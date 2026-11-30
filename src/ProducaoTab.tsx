@@ -1337,7 +1337,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
               <div className="acn-quadro-titulo">Materiais Utilizados</div>
               <ItemTable
                 itens={concluirManuForm.itens_usados}
-                setItens={(fn: any) => setConcluirManuForm(f=>({...f, itens_usados: typeof fn === 'function' ? fn(f.itens_usados) : fn}))}
+                setItens={(fn: unknown) => setConcluirManuForm(f=>({...f, itens_usados: typeof fn === 'function' ? fn(f.itens_usados) : fn}))}
               />
               <div className="form-group">
                 <label className="acn-label">Observações</label>

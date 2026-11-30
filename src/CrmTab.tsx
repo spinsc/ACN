@@ -241,7 +241,7 @@ function mascaraOpComLetra(valor: string): string {
 // PAINEL COTAÇÕES DENTRO DO CARD CRM
 // Wrapper local que carrega config de visibilidade e delega ao CotacoesCrmPanel
 // ─────────────────────────────────────────────────────────────────────────────
-function CotacoesCrmPanelCrm({ oportunidadeId, currentUser }: { oportunidadeId?: any; currentUser: UsuarioLogado }) {
+function CotacoesCrmPanelCrm({ oportunidadeId, currentUser }: { oportunidadeId?: unknown; currentUser: UsuarioLogado }) {
   const [cfg, setCfg] = React.useState({ verCustos: false, verFornec: false, verMarkup: false });
   const isAdmin = ['Admin','Gerente','Gerente Comercial'].includes(perfilComPoderes(currentUser));
 
@@ -5230,7 +5230,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         onAlterarNumero={podeAlterarNumeroOplPv(currentUser) ? async () => {
           const novo = await renomearOpl(oplEditando, currentUser);
           if (!novo) return;
-          setOplEditando((ed: any) => ed ? { ...ed, opl: novo } : ed);
+          setOplEditando((ed: unknown) => ed ? { ...ed, opl: novo } : ed);
           fetchOplsEmAberto();
         } : null}
       />

@@ -24,7 +24,7 @@ import { podeGerarOsDaGarantia, cobrancaDaOS, ROTULOS_COBRANCA } from './SacFlux
 import { CampoMoeda } from './CampoMoeda';
 
 const fmtDtHr = (d: string) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
-const brl = (v: any) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const brl = (v: unknown) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 // `recolhida` (M6, 03/11/2026): a etapa já cumprida fica fechada, só com o título e o selo; um clique abre. Sem a propriedade a seção é a de sempre (aberta, sem seta).
 function Secao({ id, titulo, selo, children, recolhida }: any) {
@@ -79,7 +79,7 @@ function SecaoAvaliacao({ g, conduz, executar, ocupado, currentUser }: any) {
     return () => { vivo = false; };
   }, [editando]);
   const salvar = async () => {
-    const r = await executar((x: any, agora: string) => registrarAvaliacao(x, currentUser, { parecer, cobertura }, apoio && !apoio.erro ? apoio : null, agora));
+    const r = await executar((x: unknown, agora: string) => registrarAvaliacao(x, currentUser, { parecer, cobertura }, apoio && !apoio.erro ? apoio : null, agora));
     if (r) setEditando(false);
   };
   return (
@@ -124,7 +124,7 @@ function SecaoFornecedor({ g, conduz, executar, ocupado, currentUser }: any) {
       : { modo: 'consulta', nome: '', protocolo: '', consultado_em: hojeISO(), prazo_resposta: '', resposta: '', decisao: '', resposta_em: '', dispensa: '' });
     setEditando(true);
   };
-  const salvar = async () => { const r = await executar((x: any, agora: string) => registrarFornecedor(x, currentUser, c, agora, hojeISO())); if (r) setEditando(false); };
+  const salvar = async () => { const r = await executar((x: unknown, agora: string) => registrarFornecedor(x, currentUser, c, agora, hojeISO())); if (r) setEditando(false); };
   const atraso = f?.modo === 'consulta' && !f.resposta && f.prazo_resposta ? diasAtraso(f.prazo_resposta) : 0;
   const selo = !f ? <Selo familia="neutro" ponto={false}>Não registrado</Selo>
     : f.modo === 'dispensa' ? <Selo familia="neutro" ponto={false}>Não se aplica</Selo>
@@ -199,7 +199,7 @@ function SecaoExecucao({ g, conduz, executar, ocupado, currentUser }: any) {
   const salvar = async () => {
     const v = lerValorDigitado(custo);
     if (tipo === 'terceiro' && v.invalido) { alert('O custo do terceiro não parece um valor em reais. Escreva, por exemplo, 350,00.'); return; }
-    const r = await executar((x: any, agora: string) => registrarExecucao(x, currentUser, { tipo, tecnicos, terceiro_nome: terceiro, terceiro_custo: v.valor ?? null }, agora));
+    const r = await executar((x: unknown, agora: string) => registrarExecucao(x, currentUser, { tipo, tecnicos, terceiro_nome: terceiro, terceiro_custo: v.valor ?? null }, agora));
     if (r) setEditando(false);
   };
   return (

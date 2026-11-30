@@ -77,7 +77,7 @@ export async function aprovarVersaoDeRegras(versao: any, nota: string, usuario: 
  * Põe as propostas do Levantamento do histórico num RASCUNHO (o aberto, ou um novo se não há). Tudo entra "a confirmar" (sem fonte): não vale para emitir e a versão não se aprova
  * enquanto a contabilidade não confirmar regra por regra. Situação (as mesmas condições) que o rascunho já tem fica como está e é contada em `puladas`. Para no primeiro erro: o que já entrou fica.
  */
-export async function gravarPropostasNoRascunho(propostas: { chave: string; form: any }[], usuario: UsuarioLogado) {
+export async function gravarPropostasNoRascunho(propostas: { chave: string; form: unknown }[], usuario: UsuarioLogado) {
   const vs = await lerVersoesDasRegras();
   if (vs.erro) return { ok: false, erro: `Não foi possível ler as versões das regras (${vs.erro}).`, gravadas: 0, puladas: 0, criou: false, versaoId: null };
   let rascunho: { id: string } | undefined = vs.versoes.find(v => v.situacao === 'rascunho');

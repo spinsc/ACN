@@ -8,7 +8,7 @@ const VALIDADE_MS = 30 * 60 * 1000;
 const ESPERA_MAXIMA_MS = 8000;
 
 const lerGuardado = () => { try { const t = localStorage.getItem(CHAVE); return t ? JSON.parse(t) : null; } catch { return null; } };
-const guardar = (dados: any) => { try { localStorage.setItem(CHAVE, JSON.stringify({ em: Date.now(), cidade: CIDADE_DO_CLIMA.nome, dados })); } catch { /* sem armazenamento: segue sem guardar */ } };
+const guardar = (dados: unknown) => { try { localStorage.setItem(CHAVE, JSON.stringify({ em: Date.now(), cidade: CIDADE_DO_CLIMA.nome, dados })); } catch { /* sem armazenamento: segue sem guardar */ } };
 
 /** `{ clima, antigo }` quando deu certo (antigo = é a resposta guardada, o serviço não respondeu agora) ou `{ erro }` quando não há nada para mostrar. */
 export async function lerClima({ forcar = false } = {}): Promise<{ clima?: any; antigo?: boolean; erro?: string }> {

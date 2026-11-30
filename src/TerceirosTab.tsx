@@ -45,7 +45,7 @@ import './terceiros.css';
 
 const VAZIO = { lista: [] as any[], erro: null as string | null, lido: false };
 const SERVICOS_VAZIOS = { lista: [] as any[], erro: null as string | null, lido: false, escondidos: 0, desde: null as string | null };
-const CONFIG_VAZIA = { config: null as any, erro: null as string | null, lido: false };
+const CONFIG_VAZIA = { config: null, erro: null as string | null, lido: false };
 const CHAVE_DA_VISAO = 'acn_terceiros_visao';
 const UM_MINUTO = 60000;   // a regra do custo do banco: uma consulta por minuto por tela, no máximo (CLAUDE.md, "Custo do banco")
 
@@ -64,7 +64,7 @@ const idsParaLer = (ids: any[], conhecidos: Map<string, any>, encerrado: (v: any
 /** Junta o que a leitura trouxe ao que a tela já sabia. Leitura recusada mantém o de antes e guarda o erro; o que foi pedido e não voltou (demanda apagada) sai do mapa. */
 const mesclarLeitura = (antes: any, lida: any, pedidos: string[], tudo: boolean) => {
   if (lida.erro) return { mapa: antes.mapa, erro: lida.erro, lido: true };
-  const mapa = tudo ? new Map<string, any>() : new Map<string, any>(antes.mapa);
+  const mapa = tudo ? new Map<string, unknown>() : new Map<string, unknown>(antes.mapa);
   for (const id of pedidos) mapa.delete(id);
   for (const [id, v] of lida.mapa) mapa.set(id, v);
   return { mapa, erro: null, lido: true };
@@ -188,8 +188,8 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     if (o) setOrdens((antes: any) => (o.erro ? { ...antes, erro: o.erro, lido: true } : { lista: o.lista, erro: null, lido: true }));
     else if (!r.erro) setOrdens((antes: any) => (antes.lido ? antes : { ...antes, lido: true }));
     if (!r.erro) {
-      setDemandas((antes: any) => (d ? mesclarLeitura(antes, d, idsDemandas, contar) : semNadaParaLer(antes, contar)));
-      setSaidas((antes: any) => (sa ? mesclarLeitura(antes, sa, idsSaidas, contar) : semNadaParaLer(antes, contar)));
+      setDemandas((antes: unknown) => (d ? mesclarLeitura(antes, d, idsDemandas, contar) : semNadaParaLer(antes, contar)));
+      setSaidas((antes: unknown) => (sa ? mesclarLeitura(antes, sa, idsSaidas, contar) : semNadaParaLer(antes, contar)));
     }
   }, []);
 
@@ -491,7 +491,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       )}
       {aba === 'modelo' && (
         <ModeloDoContrato config={config} podeEditar={podeEditarModeloDoContrato(currentUser)} currentUser={currentUser}
-          aoSalvar={(dados: any) => setConfig({ config: dados, erro: null, lido: true })} aoRecarregar={carregarConfig} />
+          aoSalvar={(dados: unknown) => setConfig({ config: dados, erro: null, lido: true })} aoRecarregar={carregarConfig} />
       )}
       {lido && aba === 'tipos' && (
         <TiposDeTerceiros tipos={tipos.lista} prestadores={prestadores.lista} erro={tipos.erro} onMudou={carregarCadastros} podeEditar={podeEditarTiposDeTerceiros(currentUser)} currentUser={currentUser} />
@@ -509,7 +509,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       {ordemAbertaId && (
         <ModalDaOrdem ordemId={ordemAbertaId} ordens={ordens.lista} servicos={lista} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} prestadores={prestadores.lista} hoje={hoje}
           currentUser={currentUser} verValor={verValor} onClose={() => setOrdemAbertaId(null)} aoAbrirServico={abrirServico} aoImprimir={imprimirDaOrdem} aoRecarregar={reler}
-          aoMudou={(r: any, ordemAntes: any, antes: any[], frase: string) => gravouOrdem(r, ordemAntes, antes, frase)} {...aoPagamentoESaida} />
+          aoMudou={(r: unknown, ordemAntes: unknown, antes: unknown[], frase: string) => gravouOrdem(r, ordemAntes, antes, frase)} {...aoPagamentoESaida} />
       )}
       {grupo && (
         <ModalDoGrupo ids={grupo.ids} statusInicial={grupo.status} servicos={lista} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} prestadores={prestadores.lista}
@@ -538,7 +538,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       )}
       {montando && (
         <ModalMontarOrdem servicos={montando} tipos={tipos.lista} prestadores={prestadores.lista} onClose={() => setMontando(null)} aoRecarregar={reler}
-          aoGravar={(r: any, antes: any[]) => {
+          aoGravar={(r: any, antes: unknown[]) => {
             setMontando(null); setDetalheId(null); setGrupo(null);
             gravouOrdem(r, null, antes, `Ordem ${r.ordem.numero} montada com ${r.servicos.length} serviço${r.servicos.length === 1 ? '' : 's'}. Imprima a ordem, leve ao prestador para assinar e anexe a cópia para enviar as peças.`);
             setOrdemAbertaId(r.ordem.id);

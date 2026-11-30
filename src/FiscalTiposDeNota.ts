@@ -46,7 +46,7 @@ export type NotasQueAOpPede = {
   motivos: string[];
 };
 
-const ehFrete = (nome: any) => /\bFRETE\b|TRANSPORTE DE MERCADORIA/.test(chaveDoNome(nome));
+const ehFrete = (nome: unknown) => /\bFRETE\b|TRANSPORTE DE MERCADORIA/.test(chaveDoNome(nome));
 
 /** O que a OP vende e, por isso, que notas ela pede. Usa o mesmo cadastro da prontidão (`catalogo` = itens que as OPs citam). Sem item lançado, `indefinida`: nunca se inventa. */
 export function notasQueAOpPede(op: Opl, catalogo: any[]): NotasQueAOpPede {

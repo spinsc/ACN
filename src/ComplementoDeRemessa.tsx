@@ -37,7 +37,7 @@ export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser
   useEffect(() => { recarregar(); }, [opl.id]);
 
   // remessas que a janela mostra: as que ainda têm item por enviar e as que já têm complemento (para poder cancelar um complemento registrado por engano)
-  const comPendencia = ativas.filter((r: any) => pendenteDaRemessa(r, complementos).length);
+  const comPendencia = ativas.filter((r: unknown) => pendenteDaRemessa(r, complementos).length);
   const selecionaveis = ativas.filter((r: any) => pendenteDaRemessa(r, complementos).length || complementos.some(c => c.remessa_id === r.id));
   // a remessa escolhida: a primeira que ainda tem pendência, até a pessoa trocar
   useEffect(() => {

@@ -25,7 +25,7 @@ export function ehEu(currentUser: UsuarioLogado, linha: any, colunaNome: string)
 }
 
 /** A mesma pergunta quando só se tem o nome (e talvez o ID) de outra pessoa, sem a linha inteira. */
-export function mesmaPessoa(currentUser: UsuarioLogado, nome: any, idPessoa?: any): boolean {
+export function mesmaPessoa(currentUser: UsuarioLogado, nome: unknown, idPessoa?: unknown): boolean {
   if (!currentUser) return false;
   if (idPessoa && currentUser.id) return idPessoa === currentUser.id;
   return mesmoTexto(nome, currentUser.nome);

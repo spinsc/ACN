@@ -62,10 +62,10 @@ export function reservasQueSeSobrepoem(r: { id?: any; frota_id: any; data_inicio
 }
 
 /** As frases do aviso de conflito da viagem por causa das reservas (vão junto das frases das outras viagens). */
-export const frasesDeReserva = (v: any, reservas: any[], hoje?: string): string[] => reservasQueConflitam(v, reservas, hoje).map(fraseDaReserva);
+export const frasesDeReserva = (v: unknown, reservas: unknown[], hoje?: string): string[] => reservasQueConflitam(v, reservas, hoje).map(fraseDaReserva);
 
 /** O que a trava de saída da viagem lista por causa das reservas (vazio = nenhuma reserva em cima). Vai como 3º argumento de faltaParaMover / saidaPertoComFalta. */
-export function travaPorReserva(v: any, reservas: any[], hoje?: string): string[] {
+export function travaPorReserva(v: unknown, reservas: unknown[], hoje?: string): string[] {
   return reservasQueConflitam(v, reservas, hoje).map(r => `liberar o veículo, que está reservado para uso interno (${rotuloDaReserva(r)}) de ${textoDoPeriodo(periodoDaReserva(r))} (Adaptação: trocar o veículo ou a data)`);
 }
 

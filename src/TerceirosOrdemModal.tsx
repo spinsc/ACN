@@ -258,11 +258,11 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
       )}
       {passo === 'retorno' && (
         <ModalRetornoDaOrdem ordem={ordem} servicos={doBanco} currentUser={currentUser} onClose={() => setPasso(null)} aoRecarregar={aoRecarregar}
-          aoGravar={(r: any) => gravou(r, doBanco, `Ordem ${ordem.numero} fechada: ${doBanco.length} serviço${doBanco.length === 1 ? '' : 's'} dado${doBanco.length === 1 ? '' : 's'} como realizado${doBanco.length === 1 ? '' : 's'}.`)} />
+          aoGravar={(r: unknown) => gravou(r, doBanco, `Ordem ${ordem.numero} fechada: ${doBanco.length} serviço${doBanco.length === 1 ? '' : 's'} dado${doBanco.length === 1 ? '' : 's'} como realizado${doBanco.length === 1 ? '' : 's'}.`)} />
       )}
       {passo === 'editar' && (
         <ModalEditarOrdem ordem={ordem} servicos={doBanco} prestadores={prestadores} onClose={() => setPasso(null)} aoRecarregar={aoRecarregar}
-          aoGravar={(r: any) => gravou(r, doBanco, `Ordem ${ordem.numero} alterada.`)} />
+          aoGravar={(r: unknown) => gravou(r, doBanco, `Ordem ${ordem.numero} alterada.`)} />
       )}
       {passo === 'incluir' && (
         <ModalIncluirNaOrdem ordem={ordem} todos={servicos} mapaTipos={mapaTipos} prestador={prestador} onClose={() => setPasso(null)} aoRecarregar={aoRecarregar}

@@ -469,7 +469,7 @@ export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, orige
     return () => { supabase.removeChannel(ch); };
   }, [load]);
 
-  const concluirSetor = async (setor: any, sol: any) => {
+  const concluirSetor = async (setor: any, sol: unknown) => {
     if (!await confirmar(`Concluir a análise do setor ${setor?.setor || setor?.nome || ''}?`)) return;
     setFinalizando(setor.id);
     const usuario = currentUser?.nome || currentUser?.email || 'Sistema';

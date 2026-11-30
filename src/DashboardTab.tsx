@@ -719,7 +719,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
         try { guardado = JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch (_) {}
         const merged = { ...currentUserProp, ...(guardado.id === currentUserProp.id ? guardado : {}), ...data };
         // só troca o estado quando algo mudou de fato (nome, perfil, abas…): evita refazer a tela toda a cada volta à aba
-        setCurrentUser((prev: any) => JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged);
+        setCurrentUser((prev: unknown) => JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged);
         // Atualiza localStorage para próximo login não precisar recarregar
         try { localStorage.setItem('user', JSON.stringify(merged)); } catch(_) {}
       });
@@ -1101,8 +1101,8 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       data: {
         labels: METRICAS_CONFIG.map(m => m.nome),
         datasets: [
-          { label: 'Meta',       data: METRICAS_CONFIG.map(m => m.meta),                       borderColor:'#1b7f43', borderDash:[5,5], fill:false, type:'line', pointRadius:0, tension:0 } as any,
-          { label: 'Tolerância', data: METRICAS_CONFIG.map(m => m.tol),                        borderColor:'#9a5708', borderDash:[5,5], fill:false, type:'line', pointRadius:0, tension:0 } as any,
+          { label: 'Meta',       data: METRICAS_CONFIG.map(m => m.meta),                       borderColor:'#1b7f43', borderDash:[5,5], fill:false, type:'line', pointRadius:0, tension:0 },
+          { label: 'Tolerância', data: METRICAS_CONFIG.map(m => m.tol),                        borderColor:'#9a5708', borderDash:[5,5], fill:false, type:'line', pointRadius:0, tension:0 },
           { label: 'Realizado',  data: METRICAS_CONFIG.map(m => realizados[m.key] ?? 0),       backgroundColor:'#0e7068', borderColor:'#0a5c55', borderWidth:0, borderRadius:4, maxBarThickness:36 },
         ],
       },
@@ -1205,7 +1205,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       case 'nfc':          return <VeiculosNfcTab currentUser={currentUser} />;
       case 'clientes':     return <ClientesTab currentUser={currentUser} />;
       case 'crm':          return <CrmTab currentUser={currentUser} />;
-      case 'cotacoes':     return <CotacoesTab currentUser={currentUser} onAbrirCrmCard={(id: any) => { irParaRegistro('crm', 'card', String(id), { dica: 'analise' }); }} />;
+      case 'cotacoes':     return <CotacoesTab currentUser={currentUser} onAbrirCrmCard={(id: unknown) => { irParaRegistro('crm', 'card', String(id), { dica: 'analise' }); }} />;
       case 'licitacoes':   return <LicitacoesTab currentUser={currentUser} />;
       case 'rh':           return <RHTab currentUser={currentUser} />;
       case 'comissoes_tecnicos': return <ComissoesTecnicosStandalone currentUser={currentUser} />;
@@ -1727,7 +1727,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
                                   </div>
                                 ) : <div className="acn-fraco acn-dir">—</div>}
                               </td>
-                              <td><Selo familia={fam as any}>{st.cls === 'st-ok' ? 'No prazo' : st.cls === 'st-warn' ? 'Atenção' : st.cls === 'st-crit' ? 'Crítico' : 'Sem dados'}</Selo></td>
+                              <td><Selo familia={fam}>{st.cls === 'st-ok' ? 'No prazo' : st.cls === 'st-warn' ? 'Atenção' : st.cls === 'st-crit' ? 'Crítico' : 'Sem dados'}</Selo></td>
                               <td className="acn-fraco acn-kpi-diretriz">{m.diretriz}</td>
                             </tr>
                           );

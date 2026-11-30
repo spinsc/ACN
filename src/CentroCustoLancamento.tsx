@@ -30,7 +30,7 @@ export const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 
 const p2 = (n: number) => String(n).padStart(2, '0');
 const r2 = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
 const reais = (v: any) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const paraCampo = (v: any) => String(v).replace('.', ',');
+const paraCampo = (v: unknown) => String(v).replace('.', ',');
 export const ultimoDiaDoMes = (ano: number, mes: number) => new Date(ano, mes, 0).getDate();
 
 // ─── RATEIO ───────────────────────────────────────────────────────────────────
@@ -73,7 +73,7 @@ export function montarLinhasDespesa({ base, valor, centroId, partes }: { base: a
   return ratearValor(valor, partes).map(p => ({ ...base, centro_custo_id: p.centroId, valor: p.valor, rateio_grupo_id: grupo, rateio_percentual: p.percentual }));
 }
 
-const opcoesCentro = (centros: any[], atual: string | null) => centrosParaApontar(centros, atual || null);
+const opcoesCentro = (centros: unknown[], atual: string | null) => centrosParaApontar(centros, atual || null);
 const rotuloOpcao = (c: any) => `${'　'.repeat(c.nivel)}${c.nivel > 0 ? '└ ' : ''}${c.codigo} — ${c.nome}${c.bloqueado ? ` (${motivoBloqueio(c)})` : ''}`;
 
 // ─── A JANELA DE LANÇAR DESPESA ───────────────────────────────────────────────

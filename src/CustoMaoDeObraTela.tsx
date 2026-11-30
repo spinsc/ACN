@@ -33,7 +33,7 @@ function Indicadores({ itens }: { itens: any[] }) {
 export default function CustoMaoDeObraTela() {
   const [mes, setMes] = useState(hojeISO().slice(0, 7));
   const [encargosTxt, setEncargosTxt] = useState('0');
-  const [funcs, setFuncs] = useState<any[]>([]);
+  const [funcs, setFuncs] = useState<unknown[]>([]);
   const [ordemDeptos, setOrdemDeptos] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');

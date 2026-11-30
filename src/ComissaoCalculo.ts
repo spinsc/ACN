@@ -52,7 +52,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
       osQuery,
       fechamento && modoFatura === 'faturada'
         ? supabase.from('rh_comissoes_fechamento').select('*').eq('mes', fechamento.mes).eq('ano', fechamento.ano)
-        : Promise.resolve({ data: [] as any[] }),
+        : Promise.resolve({ data: [] as unknown[] }),
     ]);
 
     // o valor e a mão de obra da OP moram em `oples_valores` (V2b do "ver valores no banco", 24/11/2026); leitura recusada para a conta: comissão com valor zero seria pagar a menos sem avisar
@@ -62,7 +62,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     // Origem "Adaptação": OPs (toda fabricação/transformação de veículo) +
     // só as OS de manutenção veicular — exclui SAC de equipamento/rádio avulso.
     const oss: any[] = (osRes.data || []).filter((os) => filtroOrigem === 'todos' || os.is_manutencao_veicular === true);
-    const fechamentos: any[] = fechRes.data || [];
+    const fechamentos: unknown[] = fechRes.data || [];
 
     // OP "mãe" com vários veículos (ex.: OPL A1419.2607/01..90, 90 carros): o valor lançado em cada veículo é o do LOTE inteiro, então divide
     // pelo nº de veículos antes de usar como base de comissão. Desde a Etapa 7.25 (01/10/2026) a regra mora em OpLotes.ts, que o relatório de
@@ -224,7 +224,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     Object.values(mapa).forEach((tec) => [...tec.ops, ...tec.oss].forEach((i) => cobertos.add(i.id)));
     const semTecnico: any[] = (Object.values(itemById).filter((i) => !cobertos.has(i.id))
       .sort((a, b) => String(a.tipo).localeCompare(String(b.tipo)) || String(a.numero).localeCompare(String(b.numero), 'pt-BR', { numeric: true })));
-    const dados: any[] = Object.values(mapa);
+    const dados: unknown[] = Object.values(mapa);
     // Empate em nº de OP/OS: desempata pelo nome (30/09/2026). Antes a ordem dos cartões empatados era a
     // ordem em que o banco devolvia as linhas da equipe — que muda sozinha quando a consulta muda — e
     // dois cartões com a mesma contagem trocavam de lugar entre uma abertura e outra.

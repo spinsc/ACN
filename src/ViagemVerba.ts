@@ -24,7 +24,7 @@ export function situacaoDaVerba(v: any): SituacaoDaVerba {
 }
 
 /** O que a trava de saída diz que falta da parte do Financeiro; vazio = a verba está liberada. */
-export function faltaDaVerba(v: any): string {
+export function faltaDaVerba(v: unknown): string {
   const s = situacaoDaVerba(v);
   if (s === 'sem_verba') return 'a verba total (Financeiro)';
   if (s === 'a_liberar') return 'a liberação da verba (Financeiro)';

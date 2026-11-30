@@ -22,7 +22,7 @@ export const MAX_DIAS_APOS_CHEGADA = 3650;
 export const somenteDigitos = (texto: any): string => String(texto ?? '').replace(/\D/g, '').slice(0, 4);
 
 /** O que falta nos dias (texto para a pessoa) ou null se está certo. Vazio não vale: o campo é obrigatório na OP de adaptação. */
-export function erroDosDias(texto: any): string | null {
+export function erroDosDias(texto: unknown): string | null {
   const t = String(texto ?? '').trim();
   if (!t) return 'Informe o prazo em dias, contado da chegada do veículo.';
   if (!/^\d+$/.test(t)) return `Prazo em dias inválido: "${t}". Use só um número inteiro, por exemplo 30.`;

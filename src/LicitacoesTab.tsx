@@ -450,9 +450,9 @@ function PipelineCardsLicitacoes({ licitacoes, total = null, verValores = true, 
   // L1 (30/11/2026): o cartão "Aguardando faturamento" saiu: contava exatamente as mesmas licitações e o mesmo valor de "Ganhas" (a tabela não tem como separar "vencida e ainda não
   // faturada"; ver o comentário acima), então a faixa mostrava a mesma informação duas vezes. Quando esse rastreamento existir ele volta.
 
-  const totalNegociacao = emNegociacao.reduce((s:number,l:any) => s + valorDe(l), 0);
-  const totalPerdidas    = perdidas.reduce((s:number,l:any) => s + valorDe(l), 0);
-  const totalGanhas      = ganhas.reduce((s:number,l:any) => s + valorDe(l), 0);
+  const totalNegociacao = emNegociacao.reduce((s:number,l:unknown) => s + valorDe(l), 0);
+  const totalPerdidas    = perdidas.reduce((s:number,l:unknown) => s + valorDe(l), 0);
+  const totalGanhas      = ganhas.reduce((s:number,l:unknown) => s + valorDe(l), 0);
 
   const cartoes = [
     { rot: 'Em negociação', n: emNegociacao.length, total: totalNegociacao, cor: '',                sub: 'licitações abertas ou em andamento' },

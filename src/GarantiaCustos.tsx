@@ -111,7 +111,7 @@ export function SecaoCustos({ g, conduz, executar, ocupado, currentUser }: any) 
       {conduz && !editando && (
         <div className="acn-dev-acoes">
           <Botao pequeno disabled={ocupado} onClick={abrir}>{linhas.length ? 'Editar o quadro' : 'Lançar custos'}</Botao>
-          {podeLancar && <Botao pequeno variante="discreto" disabled={ocupado} onClick={() => executar((x: any, agora: string) => lancarCustoDoTerceiro(x, currentUser, agora))}>Lançar o custo do terceiro ({brl(t.custo_previsto)})</Botao>}
+          {podeLancar && <Botao pequeno variante="discreto" disabled={ocupado} onClick={() => executar((x: unknown, agora: string) => lancarCustoDoTerceiro(x, currentUser, agora))}>Lançar o custo do terceiro ({brl(t.custo_previsto)})</Botao>}
         </div>
       )}
     </Secao>
@@ -126,7 +126,7 @@ export function SecaoCliente({ g, conduz, executar, ocupado, currentUser }: any)
   const [c, setC] = useState<any>({});
   const abrir = () => { setC({ quem_falou: g.cliente_nome || '', quando: hojeISO(), canal: 'telefone', combinado: '', aceitou: 'aguardando' }); setEditando(true); };
   const mudar = (k: string, v: any) => setC((x: any) => ({ ...x, [k]: v }));
-  const salvar = async () => { const r = await executar((x: any, agora: string) => registrarAlinhamento(x, currentUser, c, agora, hojeISO())); if (r) setEditando(false); };
+  const salvar = async () => { const r = await executar((x: unknown, agora: string) => registrarAlinhamento(x, currentUser, c, agora, hojeISO())); if (r) setEditando(false); };
   const fora = g.avaliacao?.cobertura === 'fora';
   return (
     <Secao id="cliente" titulo="Alinhamento com o cliente" selo={atual ? <Selo familia={atual.aceitou === 'sim' ? 'ok' : atual.aceitou === 'nao' ? 'erro' : 'atencao'} ponto={false}>{ACEITES_CLIENTE[atual.aceitou]}</Selo> : <Selo familia={fora ? 'erro' : 'neutro'} ponto={false}>{fora ? 'Obrigatório (fora da garantia)' : 'Não registrado'}</Selo>}>
@@ -195,12 +195,12 @@ export function SecaoDirecao({ g, conduz, executar, ocupado, currentUser }: any)
             <div className="acn-dev-acoes">
               <Botao variante="primario" pequeno disabled={ocupado} onClick={async () => {
                 if (!await confirmar(`Autorizar ${TIPOS_AUTORIZACAO[a.tipo].toLowerCase()} de ${brl(a.valor)}?`)) return;
-                executar((x: any, agora: string) => decidirAutorizacao(x, a.id, currentUser, { decisao: 'aprovou' }, agora));
+                executar((x: unknown, agora: string) => decidirAutorizacao(x, a.id, currentUser, { decisao: 'aprovou' }, agora));
               }}>Aprovar</Botao>
               <Botao variante="perigo-sec" pequeno disabled={ocupado} onClick={async () => {
                 const t = await pedirTexto('Por que a autorização foi negada? (fica registrado)');
                 if (!t || !String(t).trim()) return;
-                executar((x: any, agora: string) => decidirAutorizacao(x, a.id, currentUser, { decisao: 'negou', texto: t }, agora));
+                executar((x: unknown, agora: string) => decidirAutorizacao(x, a.id, currentUser, { decisao: 'negou', texto: t }, agora));
               }}>Negar</Botao>
             </div>
           )}
@@ -208,7 +208,7 @@ export function SecaoDirecao({ g, conduz, executar, ocupado, currentUser }: any)
             <div><Botao variante="discreto" pequeno disabled={ocupado} onClick={async () => {
               const t = await pedirTexto('Motivo do cancelamento deste pedido:');
               if (!t || !String(t).trim()) return;
-              executar((x: any, agora: string) => cancelarAutorizacao(x, a.id, currentUser, t, agora));
+              executar((x: unknown, agora: string) => cancelarAutorizacao(x, a.id, currentUser, t, agora));
             }}>Cancelar o pedido</Botao></div>
           )}
         </div>

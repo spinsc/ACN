@@ -31,7 +31,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 
 const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBr = (d: string) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
-const numBr = (v: any) => {
+const numBr = (v: unknown) => {
   let t = String(v ?? '').replace(/[R$\s]/g, '');
   if (!t) return NaN;
   const neg = /^\(.*\)$/.test(t) || /-$/.test(t);

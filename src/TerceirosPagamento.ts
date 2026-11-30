@@ -100,7 +100,7 @@ export function motivoQueNaoPedePagamento(servicos: ServicoDeTerceiro[], u: any,
 }
 
 /** Os serviços entre os dados que podem pedir pagamento agora (para o botão de uma janela que mostra vários). */
-export const servicosQuePedemPagamento = (servicos: ServicoDeTerceiro[], u: any, tipoDe: (s: ServicoDeTerceiro) => any): ServicoDeTerceiro[] =>
+export const servicosQuePedemPagamento = (servicos: ServicoDeTerceiro[], u: unknown, tipoDe: (s: ServicoDeTerceiro) => unknown): ServicoDeTerceiro[] =>
   servicos.filter(s => motivoQueNaoPedePagamento([s], u, tipoDe) === null);
 
 /** Soma dos valores finais (para a janela mostrar, a quem vê valores, o que o banco vai somar). */

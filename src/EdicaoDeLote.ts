@@ -23,7 +23,7 @@ import type { Opl } from './OpTipo';
 /** "A1704.2610/05" → "A1704.2610" */
 export const baseDoLoteDe = (opl: any) => String(opl || '').trim().replace(/\/\d+$/, '');
 /** "A1704.2610/05" → "05" */
-export const sufixoDoLoteDe = (opl: any) => (String(opl || '').match(/\/(\d+)$/) || [])[1] || '';
+export const sufixoDoLoteDe = (opl: unknown) => (String(opl || '').match(/\/(\d+)$/) || [])[1] || '';
 /** A OP é uma unidade de lote (tem o sufixo /NN)? */
 export const ehUnidadeDeLote = (opl: any) => /\/\d+$/.test(String(opl || '').trim());
 

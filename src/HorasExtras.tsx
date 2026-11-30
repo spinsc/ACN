@@ -22,7 +22,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 // sem saber quem aprova). Agora cada ponto devolve o motivo e quem chama decide; o motivo vai em português (ErroDoBanco.ts), sem o ponto
 // final, para caber entre dois-pontos e parênteses nas frases dos avisos.
 const motivoDe = (erro: any) => explicarErroDoBanco(erro).replace(/[.\s]+$/, '');
-const fechada = (t: any) => { const s = String(t || '').trim(); return /[.!?]$/.test(s) ? s : s + '.'; };
+const fechada = (t: unknown) => { const s = String(t || '').trim(); return /[.!?]$/.test(s) ? s : s + '.'; };
 const comFalhas = (base: string, falhas: string[]) => (falhas.length ? `${base} ${falhas.join(' ')}` : base);
 
 // ─── Pessoas ───────────────────────────────────────────────────────────────────
@@ -63,7 +63,7 @@ export async function nomesDoUsuarioComErro(u: any): Promise<{ nomes: string[]; 
   });
   return { nomes: [...new Set(nomes.map(normNome).filter(Boolean))], erro: error ? motivoDe(error) : '' };
 }
-export async function nomesDoUsuario(u: any) {
+export async function nomesDoUsuario(u: unknown) {
   return (await nomesDoUsuarioComErro(u)).nomes;
 }
 // Nome com que a pessoa aparece como responsável nas tarefas (cadastro do RH) ou o do login
@@ -150,7 +150,7 @@ async function mencionar(dest: any, registro: any, texto: string, user: UsuarioL
   }
 }
 async function resolverPedido(registro: any, user: UsuarioLogado): Promise<string> {
-  const falha = (e: any) => `Não foi possível retirar o aviso do pedido da caixa de Menções de quem aprova: ${motivoDe(e)}.`;
+  const falha = (e: unknown) => `Não foi possível retirar o aviso do pedido da caixa de Menções de quem aprova: ${motivoDe(e)}.`;
   try {
     // 26/11/2026 (Etapa 17, onda 4d): o aviso é de cada aprovador; quem decide resolve o dos outros pela função do banco
     const { error } = await supabase.rpc('mencoes_resolver_todos', {

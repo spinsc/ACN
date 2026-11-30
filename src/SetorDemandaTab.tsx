@@ -442,9 +442,9 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   // aba do setor genérica.
   useEffect(() => {
     const tentarAbrir = () => {
-      const pend = (window as any).__acnDeepLink;
+      const pend = window.__acnDeepLink;
       if (!pend || pend.contexto !== 'demanda_cotacao') return;
-      (window as any).__acnDeepLink = null;
+      window.__acnDeepLink = null;
       supabase.from('demandas_setoriais').select('*').eq('id', pend.contextoId).maybeSingle()
         .then(async ({ data }) => { if (data) setModalVer((await anexarValoresDasDemandas([data])).demandas[0]); });
     };
@@ -472,7 +472,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
           .in('id', sacIds as string[]);
         if (erroOs) setErroLeitura(erroOs.message);   // 7.53: sem a OS os botões de diagnóstico/reparo somem sem aviso
         else {
-        const map: Record<string,any> = {};
+        const map: Record<string,unknown> = {};
         (osData||[]).forEach(o => { map[o.id] = o; });
         setSacOrdensMap(map);
         }
@@ -492,7 +492,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   };
 
   // ── INICIAR ───────────────────────────────────────────────────────────────
-  const abrirIniciar = (d: any) => { setModalIniciar(d); setResponsavelIniciar(currentUser?.nome||''); };
+  const abrirIniciar = (d: unknown) => { setModalIniciar(d); setResponsavelIniciar(currentUser?.nome||''); };
 
   const confirmarIniciar = umaVez('iniciar', async () => {
     if (!responsavelIniciar.trim()) { alert('Informe o responsável!'); return; }
@@ -797,7 +797,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   };
 
   // ── Ações por linha ───────────────────────────────────────────────────────
-  const abrirObs = (d: any) => { setModalObs(d); setObsTexto(''); };
+  const abrirObs = (d: unknown) => { setModalObs(d); setObsTexto(''); };
   const botaoPausa = (d: any) => d.pausado
     ? <Botao key="ret" pequeno icone={mdiPlay} onClick={()=>retomar(d)}>RETOMAR</Botao>
     : <Botao key="pau" pequeno icone={mdiPause} onClick={()=>pausar(d)}>PAUSAR</Botao>;

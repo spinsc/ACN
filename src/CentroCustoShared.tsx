@@ -696,7 +696,7 @@ export function ModalEditarPedidoCompra({ pedido, currentUser, onClose, onSalvo 
   const mesFechado = !!travaMes && !travaMes.falhaLeitura;
 
   // Etapa 7.47: `lerValorBR`, como nas outras janelas do centro (a conta de antes lia "100.50" como R$ 10.050)
-  const num = (v: any) => { const n = lerValorBR(v); return n == null ? NaN : n; };
+  const num = (v: unknown) => { const n = lerValorBR(v); return n == null ? NaN : n; };
   const v = num(valor);
   const trocouCentro = (centroId || null) !== (pedido?.centro_custo_id || null);
 

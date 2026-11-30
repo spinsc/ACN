@@ -306,16 +306,16 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
 
   // orçamento: o que está no banco (para saber o que apagar) e o que a pessoa está digitando, por ano
   const [anoOrc, setAnoOrc] = useState(anoInicial || anoAtual);
-  const [orcDb, setOrcDb] = useState<Record<number, any[]>>({});
+  const [orcDb, setOrcDb] = useState<Record<number, unknown[]>>({});
   const [orcTxt, setOrcTxt] = useState<Record<number, string[]>>({});
   const [sujos, setSujos] = useState<number[]>([]);
   const [orcPronto, setOrcPronto] = useState(!centro);      // centro novo não tem o que ler
   const [orcErro, setOrcErro] = useState('');
   const [anualTxt, setAnualTxt] = useState('');
-  const [linhasFilhos, setLinhasFilhos] = useState<any[]>([]);
+  const [linhasFilhos, setLinhasFilhos] = useState<unknown[]>([]);
 
   const temFilhos = !!centro && centros.some((c: any) => c.parent_id === centro.id);
-  const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
 
   useEffect(() => {
     supabase.from('auth_usuarios').select('nome,email,ativo').order('nome')

@@ -13,7 +13,7 @@ import {
 import { imprimirRelatorio } from './TerceirosRelatorioImpressao';
 import type { UsuarioLogado } from './UsuarioLogado';
 
-const LEITURA_VAZIA = { lista: [] as any[], erro: null as string | null, erroDosPagamentos: null as string | null, lido: false, mes: '' };
+const LEITURA_VAZIA = { lista: [] as unknown[], erro: null as string | null, erroDosPagamentos: null as string | null, lido: false, mes: '' };
 const FAMILIA_DO_PAGAMENTO: Record<string, Familia> = { 'Pago': 'ok', 'Pedido ao Financeiro': 'info', 'A pedir': 'atencao', 'Não conferido': 'neutro', 'Sem valor a pagar': 'neutro' };
 
 const Diferenca = ({ valor }: { valor: number | null }) => {

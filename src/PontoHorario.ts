@@ -25,7 +25,7 @@ export function horaCurta(t: any): string {
 }
 
 /** Minutos desde a meia-noite de um "HH:MM"; -1 se o texto não é hora. */
-export function minutosDoRelogio(t: any): number {
+export function minutosDoRelogio(t: unknown): number {
   const c = horaCurta(t);
   return c ? Number(c.slice(0, 2)) * 60 + Number(c.slice(3, 5)) : -1;
 }
@@ -44,7 +44,7 @@ export function horarioDaPessoa(p: any): Horario {
 }
 
 /** Diz o que está errado no horário digitado na ficha ("" quando está certo ou vazio): as duas horas juntas e a saída depois da entrada. */
-export function erroDoHorario(entrada: any, saida: any): string {
+export function erroDoHorario(entrada: unknown, saida: unknown): string {
   const e = String(entrada ?? '').trim(), s = String(saida ?? '').trim();
   if (!e && !s) return '';
   if (!e || !s) return 'Informe a entrada e a saída juntas (ou deixe as duas vazias para valer o horário padrão).';
@@ -54,7 +54,7 @@ export function erroDoHorario(entrada: any, saida: any): string {
 }
 
 /** Para gravar: as duas horas em "HH:MM" ou as duas nulas. */
-export function horarioParaGravar(entrada: any, saida: any): { jornada_entrada: string | null; jornada_saida: string | null } {
+export function horarioParaGravar(entrada: unknown, saida: unknown): { jornada_entrada: string | null; jornada_saida: string | null } {
   return erroDoHorario(entrada, saida) || !horaCurta(entrada)
     ? { jornada_entrada: null, jornada_saida: null }
     : { jornada_entrada: horaCurta(entrada), jornada_saida: horaCurta(saida) };

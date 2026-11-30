@@ -90,7 +90,7 @@ export async function dadosParaGerarOs(v: any): Promise<{ dados?: any; erro?: st
 
 /** Imprime a ficha da equipe COM os veículos a atender. A janela abre já no clique (senão o navegador a bloqueia por vir depois da leitura) e a folha é escrita quando os veículos chegam;
  *  se a leitura falhar, a ficha sai sem a lista e o aviso diz isso. Devolve o texto do aviso ('' quando deu tudo certo). */
-export async function imprimirFichaDaViagem(v: any): Promise<string> {
+export async function imprimirFichaDaViagem(v: unknown): Promise<string> {
   const w = window.open('', '_blank', 'width=860,height=720');
   if (!w) return 'O navegador bloqueou a janela de impressão. Libere pop-ups para este site e tente de novo.';
   const r = await lerVeiculosDaViagem(v);

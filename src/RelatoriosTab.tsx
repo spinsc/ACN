@@ -26,7 +26,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 
 
 const SETORES_DEMANDA = ['Chicotes','Serralheria','Laboratorio','Compras'];
-const semDado = (v: any) => !v || !String(v).trim();
+const semDado = (v: unknown) => !v || !String(v).trim();
 
 function fmtDt(d: any) { return d ? new Date(d).toLocaleString('pt-BR') : '—'; }
 // Etapa 7.33 (R16, resposta do usuário em 01/10/2026): new Date("2026-10-02") é meia-noite de Londres, que no Brasil ainda é o dia 1 — a data de entrada e a previsão de entrega das OPs

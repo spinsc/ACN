@@ -90,7 +90,7 @@ function StatusBadge({ status }: { status?: any }) {
 function gerarPropostaHTML(cotacao: any, proposta: any, { orgaoCliente, validade, refPv, formato, prazoEntrega, incluirFotos = true, descricaoServico }: any) {
   const prms     = cotacao.parametros_globais || {};
   const itens    = cotacao.itens || [];
-  const results  = itens.map((it: any) => calcItem(it, prms));
+  const results  = itens.map((it: unknown) => calcItem(it, prms));
   // total já × quantidade do item/subgrupo (produto = 1 unidade) — FormacaoCalculo.ts
   const totalBruto = estruturaFormacao(itens, prms, calcItem).geral.totVendas;
   const descPct  = proposta?.desconto_pct || 0;
@@ -105,7 +105,7 @@ function gerarPropostaHTML(cotacao: any, proposta: any, { orgaoCliente, validade
   const logoBase = 'https://spinsc.github.io/ACN/';
   const apl = window.location.hostname === 'localhost' ? '/' : logoBase;
 
-  const fmtBRL = (v: any) => Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  const fmtBRL = (v: unknown) => Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 
   // A proposta ao cliente mostra UMA linha consolidada (a descrição do
   // serviço/produto, editável pelo vendedor na emissão) em vez do
@@ -128,7 +128,7 @@ function gerarPropostaHTML(cotacao: any, proposta: any, { orgaoCliente, validade
   <div class="bloco">
     <h2>&#128247; Fotos do Produto</h2>
     <div style="display:flex;flex-wrap:wrap;gap:12px">
-      ${todasFotos.map((url: any) => `<img src="${url}" style="height:120px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0" />`).join('')}
+      ${todasFotos.map((url: unknown) => `<img src="${url}" style="height:120px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0" />`).join('')}
     </div>
     ${itens.some((it: any) => it.catalogo_url) ? `<p style="margin-top:8px;font-size:9pt"><a href="${itens.find((it: any)=>it.catalogo_url)?.catalogo_url}" target="_blank" style="color:#1e3a5f">&#128196; Ver cat\u00e1logo completo do produto</a></p>` : ''}
   </div>` : '';

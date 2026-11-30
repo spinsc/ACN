@@ -34,7 +34,7 @@ export function horaDoDia(minutos: number) {
 }
 
 /** "08:30" → 510; texto que não é hora cai no padrão (8:00). */
-export function minutosDaHora(t: any, padrao = 8 * 60) {
+export function minutosDaHora(t: unknown, padrao = 8 * 60) {
   const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
   if (!m) return padrao;
   const h = Number(m[1]), mi = Number(m[2]);

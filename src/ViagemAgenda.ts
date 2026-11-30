@@ -14,7 +14,7 @@ import { statusDaViagem } from './ViagemFluxo';
 import { reservaAtiva, periodoDaReserva } from './ViagemReservas';
 
 // `viagem` OU `reserva`: a barra é de uma viagem ou de uma reserva do veículo
-export type Barra = { viagem?: any; reserva?: any; de: number; ate: number; faixa: number; deOntem: boolean; paraDepois: boolean };
+export type Barra = { viagem?: unknown; reserva?: unknown; de: number; ate: number; faixa: number; deOntem: boolean; paraDepois: boolean };
 export type LinhaDaAgenda = { chave: string; rotulo: string; sub?: string; barras: Barra[]; faixas: number; conflito: boolean };
 
 const OCUPAM = ['aberta', 'em_aprovacao', 'provisionamento', 'andamento'];

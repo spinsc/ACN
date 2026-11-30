@@ -64,7 +64,7 @@ export function useCentroObrigatorio(): boolean {
 // faz a conta e devolve SÓ a faixa e o percentual, sem reais, e quem não tem Financeiro, Relatórios, Compras ou Admin deixou de poder ler
 // as despesas e o orçamento dos centros. A conta do banco repete a de CentroCustoPainel (`calcularCentro` / `somarPeriodo` / `faixaDoConsumo`).
 // Uma consulta por centro e por minuto (a janela de solicitação troca de centro várias vezes).
-const cacheAvisos = new Map<string, { quando: number; dados: any }>();
+const cacheAvisos = new Map<string, { quando: number; dados: unknown }>();
 async function lerAvisoDoCentro(centroId: string) {
   const guardado = cacheAvisos.get(centroId);
   if (guardado && Date.now() - guardado.quando < 60000) return guardado.dados;
@@ -73,7 +73,7 @@ async function lerAvisoDoCentro(centroId: string) {
   cacheAvisos.set(centroId, { quando: Date.now(), dados: data });
   return data;
 }
-const pctTexto = (p: any) => String(p).replace('.', ',');
+const pctTexto = (p: unknown) => String(p).replace('.', ',');
 
 /** Faixa de aviso sob o seletor de centro. SÓ AVISA: a compra segue normalmente. Sem orçamento, abaixo de 80% ou com leitura falhando: não mostra nada. */
 export function AvisoSaldoCentro({ centroId }: { centroId: string | null }) {

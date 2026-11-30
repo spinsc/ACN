@@ -28,7 +28,7 @@ export async function carregarComprasDeOp() {
   const comValor = await anexarValoresDosPedidos(comprasLidas);
   if (comValor.erro) throw new Error('Não foi possível ler os valores das compras: ' + comValor.erro);
   const compras = comValor.pedidos;
-  const faturamentos: any[] = [];
+  const faturamentos: unknown[] = [];
   const ids = compras.map((c) => c.id);
   for (let i = 0; i < ids.length; i += 150) {
     const { data, error } = await supabase.from('pcp_pedidos_faturamento').select('id,pedido_id,valor,data_pagamento').in('pedido_id', ids.slice(i, i + 150));

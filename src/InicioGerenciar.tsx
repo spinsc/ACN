@@ -65,7 +65,7 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: any) {
     img.onload = () => setDimensao({ l: img.naturalWidth, a: img.naturalHeight });
     img.src = url;
   };
-  const abrirEdicao = (s: any) => { setEditando(s); setF(formDoSlide(s)); setArquivo(null); setPrevia(''); setDimensao(null); if (entrada.current) entrada.current.value = ''; };
+  const abrirEdicao = (s: unknown) => { setEditando(s); setF(formDoSlide(s)); setArquivo(null); setPrevia(''); setDimensao(null); if (entrada.current) entrada.current.value = ''; };
 
   const proporcaoFora = dimensao && Math.abs(dimensao.l / dimensao.a - 8 / 3) / (8 / 3) > 0.15;
   const imagemMostrada = previa || (editando && enderecos[editando.imagem_path]) || '';

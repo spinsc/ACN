@@ -134,10 +134,10 @@ export default function ContatoComercialAlertWidget({ currentUser }: { currentUs
   return (
     <>
       {showHoje && alertasHoje.length > 0 && (
-        <BannerComercial contatos={alertasHoje} titulo="Contato comercial HOJE" icone={mdiPhoneOutline} tom="erro" onClose={fecharHoje} onAbrir={(c: any) => abrirNoCrm(c, 'hoje')} />
+        <BannerComercial contatos={alertasHoje} titulo="Contato comercial HOJE" icone={mdiPhoneOutline} tom="erro" onClose={fecharHoje} onAbrir={(c: unknown) => abrirNoCrm(c, 'hoje')} />
       )}
       {showAmanha && alertasAmanha.length > 0 && (
-        <BannerComercial contatos={alertasAmanha} titulo="Contato comercial amanhã" icone={mdiCalendarOutline} tom="atencao" onClose={fecharAmanha} onAbrir={(c: any) => abrirNoCrm(c, 'amanha')} acima={showHoje && alertasHoje.length > 0} />
+        <BannerComercial contatos={alertasAmanha} titulo="Contato comercial amanhã" icone={mdiCalendarOutline} tom="atencao" onClose={fecharAmanha} onAbrir={(c: unknown) => abrirNoCrm(c, 'amanha')} acima={showHoje && alertasHoje.length > 0} />
       )}
     </>
   );

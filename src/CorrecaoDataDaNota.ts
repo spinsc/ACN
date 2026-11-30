@@ -155,10 +155,10 @@ export const correcaoComProblema = (r: ResultadoCorrecao) => !!r.erro || r.falha
 const COLUNAS = 'id,opl,cliente_nome,numero_nf,numero_nf_servico,data_emissao_nf,status_geral,faturamento_empresa,quantidade';
 
 /** Tira do texto digitado o que tem sentido de comando no filtro do banco (vírgula, parênteses, aspas, curinga). */
-export const textoDeBuscaSeguro = (t: any): string => String(t ?? '').replace(/[,()"'*%\\]/g, ' ').replace(/\s+/g, ' ').trim();
+export const textoDeBuscaSeguro = (t: unknown): string => String(t ?? '').replace(/[,()"'*%\\]/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** Procura notas já emitidas por OP, número da nota (NF-e ou NFS-e) ou cliente. Só OPs com data de emissão; as mais recentes primeiro. Leitura que falha devolve o erro, nunca "nada achado". */
-export async function buscarNotasEmitidas(termo: any, limite = 30): Promise<{ lista: any[]; erro: string }> {
+export async function buscarNotasEmitidas(termo: unknown, limite = 30): Promise<{ lista: unknown[]; erro: string }> {
   const t = textoDeBuscaSeguro(termo);
   if (t.length < 2) return { lista: [], erro: '' };
   const { data, error } = await supabase.from('oples').select(COLUNAS).not('data_emissao_nf', 'is', null)

@@ -19,7 +19,7 @@ const FAMILIA_PEDIDO: Record<string, Familia> = { Pendente: 'atencao', Realizado
 const FAMILIA_TIPO: Record<string, Familia> = { Foto: 'ok', Video: 'info', 'Foto e Video': 'marca' };
 
 
-const semDado = (v: any) => !v || !String(v).trim();
+const semDado = (v: unknown) => !v || !String(v).trim();
 const CATEGORIAS = ['Producao em Linha','Acabamento e Detalhes','Antes e Depois','Entrega ao Cliente','Equipe de Trabalho','Equipamento Instalado','Teste e Demonstracao','Evento ou Feira','Geral'];
 const TURNOS = ['Manha (06h-14h)','Tarde (14h-22h)','Noite (22h-06h)','Horario Especifico'];
 const TIPOS_REG = ['Foto','Video','Foto e Video'];

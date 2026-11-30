@@ -293,7 +293,7 @@ function ModalFuncionario({ func, onClose, onSaved, currentUser, departamentos =
 
   const isFuncionario = form.tipo_colaborador === 'Funcionário';
   // total da planilha = salário base + adicional de cargo de confiança + insalubridade em R$ (a ajuda de custo e a alimentação não entram); só aparece com o salário base preenchido
-  const numOuZero = (v: any) => (String(v).trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : 0);
+  const numOuZero = (v: unknown) => (String(v).trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : 0);
   const totalMensal = String(form.salario).trim() === '' || !Number.isFinite(Number(form.salario)) ? null
     : Math.round((numOuZero(form.salario) + (form.cargo_confianca ? numOuZero(form.adicional_cargo_confianca) : 0) + numOuZero(form.insalubridade_valor)) * 100) / 100;
 
@@ -1472,7 +1472,7 @@ const TabelaPreview = ({ linhas }: { linhas: any[] }) => {
   );
 };
 
-function imprimirRelatorio(titulo: string, periodoLabel: string, linhas: any[]) {
+function imprimirRelatorio(titulo: string, periodoLabel: string, linhas: unknown[]) {
   const totais = somarTotais(linhas);
   const html = gerarHtmlRelatorio(titulo, periodoLabel, linhas, totais);
   const w = window.open('', '_blank');
@@ -1494,7 +1494,7 @@ function contarTamanhos(funcs: any[], campo: string, ordem: string[]) {
 // 14/10/2026 (PLANO_RH_DEPARTAMENTOS_ENVIOS.md, fatia 4): o resumo por tamanho sai separado por sexo — MASCULINO e FEMININO (pedido do usuário: "MASCULINO 5 G, 5 GG… FEMININO 2 P, 2 M…"),
 // porque a compra da grade é por sexo. Quem ainda não tem o sexo informado fica num grupo à parte, com aviso; o resumo de antes (todos juntos) continua no fim, como "Total geral".
 const GRUPOS_SEXO: [string, string][] = [['Masculino', 'MASCULINO'], ['Feminino', 'FEMININO'], ['', 'SEXO NÃO INFORMADO']];
-const totaisDeUniformes = (pessoas: any[]) => [
+const totaisDeUniformes = (pessoas: unknown[]) => [
   ['Camiseta', contarTamanhos(pessoas, 'tamanho_camiseta', TAMANHOS_CAMISETA)],
   ['Calça', contarTamanhos(pessoas, 'tamanho_calca', TAMANHOS_CALCA)],
   ['Sapato', contarTamanhos(pessoas, 'tamanho_sapato', TAMANHOS_SAPATO)],
@@ -2295,7 +2295,7 @@ function ComissoesRH({ funcionarios, currentUser }: { funcionarios?: any; curren
   );
 }
 
-function HistoricoComissoes({ funcionarios }: { funcionarios?: any }) {
+function HistoricoComissoes({ funcionarios }: { funcionarios?: unknown }) {
   const [collapsed, setCollapsed] = useState(false);
   const hoje = new Date();
   const [mes, setMes] = useState(hoje.getMonth()+1);
@@ -2382,7 +2382,7 @@ function HistoricoComissoes({ funcionarios }: { funcionarios?: any }) {
 // DashboardTab.tsx e a seção "RH — Acesso Restrito" em AdminTab.tsx).
 // ─────────────────────────────────────────────────────────────────────────────
 export function ComissoesTecnicosStandalone({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [funcionarios, setFuncionarios] = useState<any[]>([]);
+  const [funcionarios, setFuncionarios] = useState<unknown[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -2421,7 +2421,7 @@ function PontoDeHojeNaVisaoGeral({ funcionarios, onIrPara }: { funcionarios?: an
   }, [hoje]);
   const agoraMin = useMinutoAgora();   // 30/11/2026: cada pessoa vale pelo SEU horário (quem entra à tarde não é "ainda não bateu" de manhã)
   const sit = (p: any) => { const l = e.linhas.find((x: any) => x.rh_id === p.id); return l ? situacaoDoDia(l.valores, hoje, hoje, { horario: horarioDaPessoa(p), agoraMin }).id : 'sem_dados'; };
-  const conta = (ids: string[]) => devem.filter((p: any) => ids.includes(sit(p))).length;
+  const conta = (ids: string[]) => devem.filter((p: unknown) => ids.includes(sit(p))).length;
   return (
     <div className="sec-card acn-rh-cartao">
       <div className="acn-rh-cartao-cab">
@@ -2507,10 +2507,10 @@ function VisaoGeralRH({ resumo, funcionarios, incompletos, onAbrirFicha, onIrPar
 // ─────────────────────────────────────────────────────────────────────────────
 export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [funcionarios, setFuncionarios]   = useState<any[]>([]);
-  const [desligados, setDesligados]       = useState<any[]>([]);
+  const [desligados, setDesligados]       = useState<unknown[]>([]);
   const [modalDesligar, setModalDesligar] = useState<any>(null);
-  const [lancamentos, setLancamentos]     = useState<any[]>([]);
-  const [autorizacoes, setAutorizacoes]   = useState<any[]>([]);
+  const [lancamentos, setLancamentos]     = useState<unknown[]>([]);
+  const [autorizacoes, setAutorizacoes]   = useState<unknown[]>([]);
   const [loading, setLoading]             = useState(true);
   const [departamentos, setDepartamentos] = useState<any[]>([]);
   const [erroDeptos, setErroDeptos]       = useState('');
@@ -2524,12 +2524,12 @@ export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [modalAut, setModalAut]           = useState(false);
   // 20/11/2026: o RH é um sistema de abas. Quem chega pelo botão da tela Ponto (window.__acnDeepLink.rhAba) cai direto na aba pedida.
   // 25/11/2026: o aviso de ponto do Calendário leva direto à parte "A tratar" do Relógio Ponto (`pontoVisao`); lido ANTES do rhAba, que limpa o pedido
-  const [visaoDoPonto] = useState(() => String((window as any).__acnDeepLink?.pontoVisao || ''));
+  const [visaoDoPonto] = useState(() => String(window.__acnDeepLink?.pontoVisao || ''));
   // 26/11/2026 (Fase 4 do plano de endereços): a aba tem endereço (#/rh/ponto…); Visão geral é a padrão. O recado rhAba é só a aba de partida: se o endereço já traz uma aba, é ele que vale
   // (o recado é lido e apagado do mesmo jeito).
   const [aba, setAba] = useAbaNoEndereco({ tela: 'rh', inicial: () => {
-    const pedida = (window as any).__acnDeepLink?.rhAba;
-    if (pedida) { (window as any).__acnDeepLink = null; return ['geral','colaboradores','ponto','comissoes','relatorios','autorizacoes'].includes(pedida) ? pedida : 'geral'; }
+    const pedida = window.__acnDeepLink?.rhAba;
+    if (pedida) { window.__acnDeepLink = null; return ['geral','colaboradores','ponto','comissoes','relatorios','autorizacoes'].includes(pedida) ? pedida : 'geral'; }
     return 'geral';
   } });
 
@@ -2582,7 +2582,7 @@ export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
     afastados: funcionarios.filter(f=>f.status_presenca==='Afastado').length,
   };
   const incompletos = funcionarios.map(f => ({ f, falta: faltasDoCadastro(f) })).filter(x => x.falta.length > 0);
-  const abrirFicha = (f: any) => setModalFunc(f);
+  const abrirFicha = (f: unknown) => setModalFunc(f);
 
   // 20/11/2026 (pedido do usuário): o RH vira um sistema de ABAS, como o Comercial, em vez de uma coluna única com 12 quadros.
   const itensAbas = [
@@ -2612,8 +2612,8 @@ export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
           <PainelStatus
             funcionarios={funcionarios}
             onRefresh={fetch}
-            onEdit={(f: any)=>setModalFunc(f)}
-            onDesligar={(f: any)=>setModalDesligar({ func: f, corrigindo: false })}
+            onEdit={(f: unknown)=>setModalFunc(f)}
+            onDesligar={(f: unknown)=>setModalDesligar({ func: f, corrigindo: false })}
             currentUser={currentUser}
             onDelete={async (f: any)=>{
               if (!await confirmar(`Excluir o funcionário "${f.nome}"?\n\nEsta ação irá desativá-lo do sistema.`)) return;
@@ -2623,7 +2623,7 @@ export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
             }}
           />
           <PainelDesligados desligados={desligados}
-            onCorrigir={(f: any)=>setModalDesligar({ func: f, corrigindo: true })}
+            onCorrigir={(f: unknown)=>setModalDesligar({ func: f, corrigindo: true })}
             onReativar={reativar} />
         </>
       ) : aba === 'ponto' ? (
@@ -2664,7 +2664,7 @@ export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
           <ListaAutorizacoes
             funcionarios={comDesligados}
             autorizacoes={autorizacoes}
-            onImprimir={(a: any, f: any) => imprimirAutorizacao(a, f)}
+            onImprimir={(a: unknown, f: unknown) => imprimirAutorizacao(a, f)}
           />
         </>
       )}

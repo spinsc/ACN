@@ -258,7 +258,7 @@ export type ClimaMontado = {
 export function montarClima(json: any): ClimaMontado | null {
   const c = json?.current, d = json?.daily;
   if (!c || !d || !Array.isArray(d.time) || !d.time.length) return null;
-  const n = (v: any) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   if (n(c.temperature_2m) == null || n(c.weather_code) == null) return null;
   const dias = d.time.map((data: string, i: number) => {
     const t = climaDoCodigo(d.weather_code?.[i]);

@@ -44,7 +44,7 @@ export function PainelAvisos() {
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
   const [form, setForm] = useState<any>({ ...VAZIO });
-  const [original, setOriginal] = useState<any>({ ...VAZIO });   // o que o formulário tinha ao abrir: serve para saber se há algo digitado a perder
+  const [original, setOriginal] = useState<unknown>({ ...VAZIO });   // o que o formulário tinha ao abrir: serve para saber se há algo digitado a perder
   const [editId, setEditId] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<'todos' | 'ativos' | 'expirados'>('ativos');
   const pedido = useRef(0);
@@ -71,7 +71,7 @@ export function PainelAvisos() {
     if (await excluirAviso({ av, usuario: currentUser }) && editId === av.id) zerarForm();   // o formulário apontava para uma linha que acabou de sair
   });
 
-  const alternarAtivo = (av: any) => comTrava(async () => { await alternarAtivoDoAviso({ av, usuario: currentUser }); });
+  const alternarAtivo = (av: unknown) => comTrava(async () => { await alternarAtivoDoAviso({ av, usuario: currentUser }); });
 
   const iniciarEdicao = async (av: any) => {
     if (trava.current || !podeMexerNoAviso(currentUser, av) || editId === av.id) return;

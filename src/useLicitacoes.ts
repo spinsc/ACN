@@ -27,7 +27,7 @@ export function useLicitacoes() {
       .order('criado_em', { ascending: false });
     if (error) { setErroLista(error.message); setLoading(false); return; }   // mantém a lista que já estava na tela
     setErroLista('');
-    setLicitacoes((data as any[]) || []);
+    setLicitacoes((data as unknown[]) || []);
     // Termômetro de markup — busca em lote (1x por tela), não bloqueia o load principal
     recarregarMarkup();
     setLoading(false);

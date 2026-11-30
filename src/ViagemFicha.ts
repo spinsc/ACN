@@ -62,7 +62,7 @@ export function htmlDaFicha(v: any, veiculos: any[] = []): string {
 }
 
 /** Abre a janela de impressão da ficha. Devolve falso se o navegador bloqueou a janela. */
-export function abrirFicha(v: any, veiculos: any[] = []): boolean {
+export function abrirFicha(v: unknown, veiculos: unknown[] = []): boolean {
   const w = window.open('', '_blank', 'width=860,height=720');
   if (!w) return false;
   w.document.write(htmlDaFicha(v, veiculos)); w.document.close();

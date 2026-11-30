@@ -198,7 +198,7 @@ export function SimuladorDaEstrutura({ veiculo, itens, combinacao, sinal }: { ve
   }, [veiculo?.id, conjunto?.id, vendidos.join(',')]);
 
   const calc = useMemo(() => (base?.aplicavel ? calcularDaEstrutura(base, respostas) : null), [base, respostas]);
-  const auto = useMemo(() => (base?.aplicavel ? respostasAutomaticas(base.perguntas, base.idsVendidos) : {} as Record<string, any>), [base]);
+  const auto = useMemo(() => (base?.aplicavel ? respostasAutomaticas(base.perguntas, base.idsVendidos) : {} as Record<string, unknown>), [base]);
   const pendentes = useMemo(() => new Set(calc ? perguntasPendentes(base.perguntas, calc.respostas).map(p => p.id) : []), [calc]);
   const visiveis = calc ? base.perguntas.filter((p: any) => calc.respostas[p.id] || pendentes.has(p.id)) : [];
 

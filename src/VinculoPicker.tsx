@@ -81,7 +81,7 @@ export async function abrirVinculo(v: VinculoValue | null | undefined) {
     aba = data?.setor_destino ? (SETOR_DESTINO_ABA[data.setor_destino] || null) : null;
   }
 
-  (window as any).__acnDeepLink = { contexto, contextoId: v.id };
+  window.__acnDeepLink = { contexto, contextoId: v.id };
   window.dispatchEvent(new CustomEvent('acn:abrir-registro', { detail: { contexto, contextoId: v.id } }));
   if (aba) window.dispatchEvent(new CustomEvent('acn:trocar-aba', { detail: { aba } }));
 }

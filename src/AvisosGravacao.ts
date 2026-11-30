@@ -43,7 +43,7 @@ export async function salvarAviso({ form, editId, avisos, usuario }: { form: any
   // aviso com validade que já passou nasce expirado: ninguém o veria (suposição minha: perguntar, não barrar)
   if (v.passada && !await confirmar(perguntaValidadePassada(v.data as Date))) return false;
   const payload: any = payloadDoAviso(form, v.expira);
-  let r: any;
+  let r: unknown;
   if (editId) {
     // editar NÃO mexe em "ativo": antes o payload forçava ativo:true e editar um aviso desativado o reativava
     r = await supabase.from(TABELA_AVISOS).update(payload).eq('id', editId).select('id');

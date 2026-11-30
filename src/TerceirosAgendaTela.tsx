@@ -146,7 +146,7 @@ export function AgendaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choque
                   <div key={d} data-dia={d} data-rotulo={`${DIAS_DA_SEMANA[i % 7]} ${diaCurto(d)}`}
                     className={'acn-terc-ag-mdia' + marcaDoDia(d) + (outro ? ' outro' : '') + (doDia.length ? '' : ' vazia') + (doDia.some((v: any) => v.choque) ? ' choque' : '')}>
                     <span className="acn-terc-ag-mdia-num">{Number(d.slice(8))}</span>
-                    {aparecem.map((v: any) => chip(v, false))}
+                    {aparecem.map((v: unknown) => chip(v, false))}
                     {doDia.length > aparecem.length && (
                       <Botao pequeno variante="discreto" className="acn-terc-ag-mais" onClick={() => irParaASemanaDe(d)} title="Abrir a semana deste dia">mais {doDia.length - aparecem.length}</Botao>
                     )}

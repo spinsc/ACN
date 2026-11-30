@@ -11,7 +11,7 @@ export async function emitirRelatorioGarantia(modelo: any, { salvar = true } = {
   const L = 12, LARG = 297 - 2 * L;
   let y = 14;
   const nova = (precisa = 14) => { if (y + precisa > 196) { doc.addPage(); y = 14; } };
-  const texto = (t: string, { tam = 8, negrito = false, cor = [0, 0, 0], x = L, largura = LARG } = {} as any) => {
+  const texto = (t: string, { tam = 8, negrito = false, cor = [0, 0, 0], x = L, largura = LARG } = {}) => {
     doc.setFont('helvetica', negrito ? 'bold' : 'normal'); doc.setFontSize(tam); doc.setTextColor(cor[0], cor[1], cor[2]);
     const linhas = doc.splitTextToSize(String(t), largura);
     nova(linhas.length * (tam * 0.42) + 2);

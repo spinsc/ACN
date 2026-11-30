@@ -264,7 +264,7 @@ export function PainelMarkupCfg() {
   useEffect(() => {
     if (!leitura.dados) return;
     const mapa = leitura.dados;
-    const inicial: Record<string, any> = {};
+    const inicial: Record<string, unknown> = {};
     for (const [tipo, slug] of Object.entries(SLUG_TIPO_NEGOCIO)) {
       const ativaStr = mapa[`markup_regua_${slug}_ativa`];
       inicial[tipo] = {

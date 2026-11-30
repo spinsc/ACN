@@ -25,7 +25,7 @@ export function itensSemComprovante(v: any): string[] {
   return ITENS_DE_COMPROVANTE.filter(k => Number(real[k]) > 0 && comprovantesDoItem(v, k).length === 0);
 }
 
-export async function anexarComprovante(viagem: any, item: string, arquivos: File[], currentUser: UsuarioLogado): Promise<{ lista: any[]; erro: string }> {
+export async function anexarComprovante(viagem: any, item: string, arquivos: File[], currentUser: UsuarioLogado): Promise<{ lista: unknown[]; erro: string }> {
   const atuais = Array.isArray(viagem.comprovantes) ? viagem.comprovantes : [];
   const novos: any[] = [];
   let erro = '';

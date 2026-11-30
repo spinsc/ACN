@@ -21,7 +21,7 @@ export function ModalPrestador({ prestador = null, existentes, tipos, onClose, a
   const [form, setForm] = useState(() => formDoPrestador(prestador));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
 
   // um tipo desativado depois de o prestador marcá-lo continua na lista dele: senão salvar sem querer o tiraria sem ninguém pedir
   const opcoesDeTipos = useMemo(() => tipos

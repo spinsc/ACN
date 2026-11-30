@@ -60,7 +60,7 @@ export function resumoDoPagamento(g: any): string {
 
 /** Os campos do pedido (usados na Nova Demanda e na edição do quadro). */
 export function CamposDoPagamento({ valor, onChange }: any) {
-  const set = (k: string, x: any) => onChange({ ...valor, [k]: x });
+  const set = (k: string, x: unknown) => onChange({ ...valor, [k]: x });
   return (
     <div className="acn-pgt-grade">
       <div className="acn-pgt-campo acn-pgt-largo"><label className="acn-label" htmlFor="pgt-favorecido">Favorecido (quem recebe) *</label>

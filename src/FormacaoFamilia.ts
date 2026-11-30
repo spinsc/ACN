@@ -10,8 +10,8 @@ export const ultimaVersaoDe = (lista: any[]) =>
   [...lista].sort((a, b) => (b.versao || 1) - (a.versao || 1) || String(b.criado_em).localeCompare(String(a.criado_em)))[0];
 
 /** Agrupa linhas de formação por família e devolve a última versão de cada uma: [{ raiz, cot }]. */
-export function familiasDe(cotacoes: any[]): { raiz: string; cot: any }[] {
-  const porFamilia = new Map<string, any[]>();
+export function familiasDe(cotacoes: unknown[]): { raiz: string; cot: unknown }[] {
+  const porFamilia = new Map<string, unknown[]>();
   (cotacoes || []).forEach((c) => { const k = raizDaCotacao(c); porFamilia.set(k, [...(porFamilia.get(k) || []), c]); });
   return [...porFamilia.entries()].map(([raiz, lista]) => ({ raiz, cot: ultimaVersaoDe(lista) }));
 }

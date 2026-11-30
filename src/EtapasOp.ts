@@ -91,7 +91,7 @@ export const mesmaEtapa = (a: any, b: any) =>
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 /** Dia (AAAA-MM-DD) no fuso de Brasília, para data pura ou carimbo com hora. */
-const diaDe = (v: any): string | null => {
+const diaDe = (v: unknown): string | null => {
   if (!v) return null;
   const s = String(v);
   if (DIA.test(s)) return s;

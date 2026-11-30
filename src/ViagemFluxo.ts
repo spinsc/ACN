@@ -43,7 +43,7 @@ export function statusDaViagem(v: any): StatusViagem {
   if (POR_ID[s]) return s as StatusViagem;
   return ANTIGOS[s] || 'aberta';
 }
-export const colunaDaViagem = (v: any) => POR_ID[statusDaViagem(v)];
+export const colunaDaViagem = (v: unknown) => POR_ID[statusDaViagem(v)];
 export const rotuloDoStatus = (s: string) => POR_ID[s]?.rotulo || ANTIGOS[s] && POR_ID[ANTIGOS[s]].rotulo || s;
 
 export type Movimento = {
@@ -61,7 +61,7 @@ function podeAvancar(de: StatusViagem, usuario: UsuarioLogado): boolean {
 }
 
 /** Os passos que ESTA pessoa pode dar a partir da coluna em que a viagem está. */
-export function movimentosDaViagem(v: any, usuario: UsuarioLogado): Movimento[] {
+export function movimentosDaViagem(v: unknown, usuario: UsuarioLogado): Movimento[] {
   const de = statusDaViagem(v);
   const direcao = temPoderDeGerente(usuario);
   const l: Movimento[] = [];
@@ -85,7 +85,7 @@ export function movimentosDaViagem(v: any, usuario: UsuarioLogado): Movimento[] 
 }
 
 /** Soltar o cartão numa coluna (arrastar): o passo que leva até ela, ou o porquê de não poder. */
-export function movimentoParaAColuna(v: any, destino: string, usuario: UsuarioLogado): { movimento?: Movimento; porque?: string } {
+export function movimentoParaAColuna(v: unknown, destino: string, usuario: UsuarioLogado): { movimento?: Movimento; porque?: string } {
   const de = statusDaViagem(v);
   if (de === destino) return {};
   const m = movimentosDaViagem(v, usuario).find(x => x.para === destino);
@@ -165,7 +165,7 @@ export function permissoesDaViagem(usuario: UsuarioLogado): PermissoesDaViagem {
 }
 
 /** A parte "Provisionamento" da viagem (equipe, veículo, serviço, contrato, verba, pedágio e hotel) aparece quando a viagem já foi aprovada. */
-export const temProvisionamento = (v: any) => ['provisionamento', 'andamento', 'finalizada'].includes(statusDaViagem(v));
+export const temProvisionamento = (v: unknown) => ['provisionamento', 'andamento', 'finalizada'].includes(statusDaViagem(v));
 
 /** A viagem que a OP gerou ainda não foi aprovada: a OP não aparece na fila da Adaptação até a viagem chegar a Provisionamento. */
 export const viagemSeguraAOp = (v: any) => ['aberta', 'em_aprovacao', 'nao_aprovada'].includes(statusDaViagem(v));
@@ -186,10 +186,10 @@ export function patchDoMovimento(v: any, m: Movimento, por: string | null, motiv
 }
 
 /** Acrescenta no histórico que o roteiro ou o orçamento foram alterados DEPOIS de a viagem sair de Aberta (o valor aprovado não muda sem deixar rastro). */
-export function entradaDeAlteracao(v: any, orcamentoAntes: number | null, orcamentoDepois: number | null, por: string | null, agora = new Date().toISOString()): EntradaDoHistorico {
+export function entradaDeAlteracao(v: unknown, orcamentoAntes: number | null, orcamentoDepois: number | null, por: string | null, agora = new Date().toISOString()): EntradaDoHistorico {
   const st = statusDaViagem(v);
   const mudouValor = Math.round(Number(orcamentoAntes || 0) * 100) !== Math.round(Number(orcamentoDepois || 0) * 100);
-  const fmt = (n: any) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const fmt = (n: unknown) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   return { em: agora, por, de: st, para: st, nota: `Viagem alterada em "${rotuloDoStatus(st)}"${mudouValor ? `: orçamento de ${fmt(orcamentoAntes)} para ${fmt(orcamentoDepois)}` : ''}.` };
 }
 
@@ -227,7 +227,7 @@ export function textoParaBusca(v: any): string {
  * vermelho e o banco avisa, de segunda a sexta às 8h, o setor que falta (Adaptação e Financeiro). Devolve nulo quando não há o que alertar.
  */
 export const DIAS_DO_ALERTA_DE_SAIDA = 2;
-export function saidaPertoComFalta(v: any, hoje: string, travasExtras: string[] = []): { dias: number; falta: string[] } | null {
+export function saidaPertoComFalta(v: unknown, hoje: string, travasExtras: string[] = []): { dias: number; falta: string[] } | null {
   if (statusDaViagem(v) !== 'provisionamento') return null;
   const dias = diasParaSair(v, hoje);
   if (dias === null || dias > DIAS_DO_ALERTA_DE_SAIDA) return null;

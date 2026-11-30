@@ -12,9 +12,9 @@ export type Caixa = { peso: string; altura: string; largura: string; comprimento
 
 export const caixaVazia = (): Caixa => ({ peso: '', altura: '', largura: '', comprimento: '' });
 
-const numero = (v: any): number => Number(String(v ?? '').replace(',', '.'));
-const positivo = (v: any): boolean => numero(v) > 0;
-const fmt = (v: any) => numero(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+const numero = (v: unknown): number => Number(String(v ?? '').replace(',', '.'));
+const positivo = (v: unknown): boolean => numero(v) > 0;
+const fmt = (v: unknown) => numero(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
 /** Só as linhas que a pessoa começou a preencher valem como volume; sempre sobra pelo menos uma (a janela nunca fica sem volume). */
 export const caixasDoForm = (f: any): Caixa[] => (Array.isArray(f?.caixas) && f.caixas.length ? f.caixas : [caixaVazia()]);

@@ -132,7 +132,7 @@ export async function anosDoModelo(modelo: any, tipo: any) {
 
   const { data: marca } = await supabase.from('veiculos_fipe_marcas')
     .select('codigo_fipe,tipo').eq('id', modelo.marca_id).maybeSingle();
-  if (!marca) return { anos: [] as any[], erro: 'Marca não encontrada no espelho da FIPE.' };
+  if (!marca) return { anos: [] as unknown[], erro: 'Marca não encontrada no espelho da FIPE.' };
 
   try {
     const resp = await buscarJson(`${FIPE}/${marca.tipo || tipo}/marcas/${marca.codigo_fipe}/modelos/${modelo.codigo_fipe}/anos`);
@@ -172,7 +172,7 @@ export async function anosDoModelo(modelo: any, tipo: any) {
  * representante. Cada versão é consultada uma vez e fica guardada no banco, então
  * a segunda abertura é instantânea.
  */
-export async function anosDoGrupo(grupo: any, tipo: any, aoAndar: any = null) {
+export async function anosDoGrupo(grupo: any, tipo: unknown, aoAndar: any = null) {
   const versoes = grupo?.versoes?.length ? grupo.versoes : [grupo];
   const porAno = new Map();
   const erros = [];
@@ -184,7 +184,7 @@ export async function anosDoGrupo(grupo: any, tipo: any, aoAndar: any = null) {
   const BLOCO = 10;
   for (let i = 0; i < versoes.length; i += BLOCO) {
     const bloco = versoes.slice(i, i + BLOCO);
-    const res = await Promise.all(bloco.map((v: any) => anosDoModelo(v, tipo).then(r => ({ v, r }))));
+    const res = await Promise.all(bloco.map((v: unknown) => anosDoModelo(v, tipo).then(r => ({ v, r }))));
     for (const { v, r } of res) {
       if (r.erro) { erros.push(r.erro); continue; }
       for (const a of r.anos || []) {

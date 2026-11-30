@@ -109,7 +109,7 @@ function itemParaLinhaExport(it: any) {
   return linha;
 }
 
-function exportarItens(itens: any[], nomeArquivo: string) {
+function exportarItens(itens: unknown[], nomeArquivo: string) {
   const linhas = itens.map(itemParaLinhaExport);
   const ws = XLSX.utils.json_to_sheet(linhas, { header: TEMPLATE_COLS.map(c => c.label) });
   ws['!cols'] = TEMPLATE_COLS.map(() => ({ wch: 16 }));
@@ -573,7 +573,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
   const [busca, setBusca]           = useState('');
   const [filtCat, setFiltCat]       = useState('');
   const [filtAtivo, setFiltAtivo]   = useState<'todos' | 'ativo' | 'inativo'>('ativo');
-  const [modal, setModal]           = useState<any>(null); // null | {} | item
+  const [modal, setModal]           = useState<unknown>(null); // null | {} | item
   const [deletando, setDeletando]   = useState<string | null>(null);
   const [categorias, setCategorias] = useState<string[]>([...CATEGORIAS_DEFAULT]);
   const [ordenar, setOrdenar]       = useState<{ col: string; dir: 'asc' | 'desc' }>({ col: 'nome', dir: 'asc' });

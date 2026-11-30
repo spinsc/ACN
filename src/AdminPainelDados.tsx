@@ -175,7 +175,7 @@ const getDataCol = (r: any) => r.data_abertura || r.criado_em || r.data_interaca
 
 // 26/11/2026 (V4d do "ver valores no banco"): as colunas de dinheiro destas três tabelas ficam sempre nulas; o valor mora nas tabelas `*_valores`. Sem recolocá-lo a lista mostraria "—"
 // e o JSON do registro, nulo. A cópia na Lixeira do que se deleta pela seleção leva o valor junto.
-async function recolocarValores(tabela: string, linhas: any[]) {
+async function recolocarValores(tabela: string, linhas: unknown[]) {
   const r = tabela === 'pcp_pedidos_faturamento' ? await anexarValoresDoFaturamento(linhas).then(x => ({ linhas: x.faturamentos, erro: x.erro }))
     : tabela === 'pcp_cotacoes_fretes' ? await anexarValoresDasCotacoesDeFrete(linhas).then(x => ({ linhas: x.cotacoes, erro: x.erro }))
     : tabela === 'pcp_fretes' ? await anexarValoresDosFretes(linhas).then(x => ({ linhas: x.fretes, erro: x.erro }))

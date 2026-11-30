@@ -13,7 +13,7 @@ import { textosDasOps, legendaDasUnidades } from './TextosDaOp';
 // cada uma está, valor por veículo e do lote, os itens vendidos (e se são os mesmos em todas as unidades) e o que falta cadastrar. Abrir unidade por unidade continua existindo para quem
 // precisa (Almoxarifado, Adaptação). As ações do lote inteiro (pedido de compra, liberar para o Fiscal) saem daqui também.
 // ─────────────────────────────────────────────────────────────────────────────
-const reais = (v: any) => (v == null || Number.isNaN(Number(v))) ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const reais = (v: unknown) => (v == null || Number.isNaN(Number(v))) ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dia = (d: any) => !d ? '' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
 const vazio = (v: any) => v == null || String(v).trim() === '' || String(v).trim() === '—';
 
@@ -24,7 +24,7 @@ export const assinaturaDeItens = (o: any): string => JSON.stringify(
     .sort((a: any, b: any) => String(a[0] + a[1]).localeCompare(String(b[0] + b[1]))));
 
 /** Todas as unidades têm os mesmos itens vendidos? (usado também pelo Engenharia/PCP para tratar o lote como uma coisa só) */
-export const lotePedidoIgual = (irmaos: any[]): boolean => {
+export const lotePedidoIgual = (irmaos: unknown[]): boolean => {
   if (!irmaos?.length) return false;
   const a = assinaturaDeItens(irmaos[0]);
   return irmaos.every(o => assinaturaDeItens(o) === a);

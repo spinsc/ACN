@@ -44,7 +44,7 @@ export type ComparacaoComOPedido = { tom: 'neutro' | 'atencao'; frase: string };
  *  - hoje: só as batidas até agora (o dia não acabou);
  *  - dia que passou: se não houve nenhuma batida, ou se a Secullum não calculou hora extra, o tom é âmbar ("confira"); se calculou, vai em tom neutro com o valor.
  */
-export function compararComOPedido(valores: any, dia: string, hoje: string, minutosDoPedido: number): ComparacaoComOPedido {
+export function compararComOPedido(valores: unknown, dia: string, hoje: string, minutosDoPedido: number): ComparacaoComOPedido {
   if (dia > hoje) return { tom: 'neutro', frase: 'Dia que ainda não chegou: o ponto só existe depois.' };
   if (!valores) return { tom: 'neutro', frase: 'O ponto deste dia ainda não foi lido da Secullum.' };
   const r = resumoDoPontoDoDia(valores, dia, hoje);

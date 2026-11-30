@@ -140,7 +140,7 @@ export function montarModeloTecnicos({ periodo, situacao, origem, tecnicos, grup
   const depto = (t: any) => String(departamentoPrincipal(t.func, ORDEM_DEPTO)).trim().toUpperCase() || 'SEM DEPARTAMENTO';
   const HEAD = ['Tipo', 'Função', 'Nº', 'Cliente', 'NF', 'Produção concluída', 'NF emitida em', 'Entregue em', 'Valor total', 'Mão de obra', 'Base', 'Comissão'];
 
-  const linhaDe = (i: any, t: any) => {
+  const linhaDe = (i: any, t: unknown) => {
     const mdo = i.papel === 'serralheria' ? i.valor_mao_de_obra_serralheria : i.valor_mao_de_obra;
     return [
       i.tipo, PAPEL[i.papel] || 'Responsável', `${i.numero || '—'}${i.qtdVeiculosLote > 1 ? ` (lote/${i.qtdVeiculosLote})` : ''}`, i.cliente || '—',
@@ -158,7 +158,7 @@ export function montarModeloTecnicos({ periodo, situacao, origem, tecnicos, grup
       regra: `${pct(t.percentual)} sobre ${t.incideEm}`, semPercentual: semPercentual(t.percentual),
       qtdOp: t.ops.length, qtdOs: t.oss.length, base: r2(t.totalBase), comissao: r2(t.totalComissao),
       situacao: apr ? `Aprovado por ${apr.aprovado_por}${apr.aprovado_em ? ` em ${dataBR(apr.aprovado_em)}` : ''}` : (semPercentual(t.percentual) && !itens.some((i: any) => i.papel === 'apoio') ? 'Sem percentual cadastrado' : 'Em cálculo'),
-      head: HEAD, body: itens.map((i: any) => linhaDe(i, t)),
+      head: HEAD, body: itens.map((i: unknown) => linhaDe(i, t)),
       subtotal: ['', '', '', '', '', '', '', `Subtotal (${itens.length})`, '', '', reais(t.totalBase), reais(t.totalComissao)],
     };
   });

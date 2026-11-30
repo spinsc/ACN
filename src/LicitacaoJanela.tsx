@@ -689,7 +689,7 @@ function QuadroParceiros({ licitacaoId, parceiros, erro, aoMudar, currentUser, e
 // vinculada. Só leitura; atualiza sozinho quando a formação é salva. Com parceiros (22/10/2026), cada FAMÍLIA de formação (a raiz das versões) mostra de qual parceiro é,
 // com a escolha ali mesmo; sem parceiro nem outra formação, fica como sempre foi.
 function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: any) {
-  const [cots, setCots] = useState<any[]>([]);
+  const [cots, setCots] = useState<unknown[]>([]);
   const [ligacoes, setLigacoes] = useState<Record<string, string>>({});   // raiz da formação → parceiro
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);

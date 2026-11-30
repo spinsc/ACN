@@ -76,8 +76,8 @@ const ENCERRADA = (st: string) => st === 'Concluída' || st === 'Cancelada';
 // ─────────────────────────────────────────────────────────────────────────────
 // 12e67 (16/10/2026): a cor de cada status, prioridade e atraso saiu do código (era um mapa de cores soltas lido por dezenas de estilos): o estado virou modificador de classe
 // (st-pendente…, prio-alta…, al-vencida/al-urgente) e o CSS (design.css, bloco acn-dav-*) dá a cor.
-const chaveStatus = (st: string) => (({ 'Pendente': 'pendente', 'Em Andamento': 'andamento', 'Concluída': 'concluida', 'Cancelada': 'cancelada' }) as any)[st] || 'outro';
-const chavePrio = (p: string) => (({ 'Alta': 'alta', 'Média': 'media', 'Baixa': 'baixa' }) as any)[p] || 'outro';
+const chaveStatus = (st: string) => ({ 'Pendente': 'pendente', 'Em Andamento': 'andamento', 'Concluída': 'concluida', 'Cancelada': 'cancelada' })[st] || 'outro';
+const chavePrio = (p: string) => ({ 'Alta': 'alta', 'Média': 'media', 'Baixa': 'baixa' })[p] || 'outro';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -1239,7 +1239,7 @@ const etapaVazia = (num: number) => ({
   responsavel_email: '',
   prazo: '',
   obs_criacao: '',
-  obs_execucao: [] as any[],
+  obs_execucao: [] as unknown[],
   status: 'Pendente',
   data_inicio: null as string | null,
   data_fim: null as string | null,
@@ -1778,9 +1778,9 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
   // existe DEPOIS do mount — o global cobre esse caso lendo no próprio efeito.
   useEffect(() => {
     const tentarAbrir = () => {
-      const pend = (window as any).__acnDeepLink;
+      const pend = window.__acnDeepLink;
       if (!pend || pend.contexto !== 'demanda_avulsa') return;
-      (window as any).__acnDeepLink = null;
+      window.__acnDeepLink = null;
       supabase.from('demandas_avulsas').select('*').eq('id', pend.contextoId).maybeSingle()
         .then(({ data }) => { if (data) setSelected(data); });
     };

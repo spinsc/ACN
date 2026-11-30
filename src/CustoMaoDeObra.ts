@@ -31,7 +31,7 @@ export const SEM_DEPARTAMENTO = 'Sem departamento';
  * Conta: saída − entrada, descontando 1 hora de intervalo só quando o dia passa de 6 horas (acima disso a lei pede intervalo de 1 hora; no padrão 8:00–17:48 dá os mesmos
  * 8h48). Jornada de até 6 horas não desconta nada. Suposição minha, a confirmar com o RH. Sem horário próprio (ou terceiro) vale o padrão.
  */
-export function horasPorDiaDaPessoa(f: any): { horas: number; proprio: boolean; texto: string } {
+export function horasPorDiaDaPessoa(f: unknown): { horas: number; proprio: boolean; texto: string } {
   const h = ehTerceiro(f) ? null : horarioDaPessoa(f);
   if (!h || !h.proprio) return { horas: JORNADA_HORAS_POR_DIA, proprio: false, texto: '' };
   const bruto = minutosDoRelogio(h.saida) - minutosDoRelogio(h.entrada);

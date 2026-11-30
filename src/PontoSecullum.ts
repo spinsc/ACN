@@ -13,7 +13,7 @@ import { minutosDoRelogio, textoDoHorario, type Horario } from './PontoHorario';
 
 // ── Horas ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** "08:48", "-02:51" ou "181:38" (a Secullum passa de 100 horas nos totais). Qualquer outra coisa (FOLGA, vazio) não é hora. */
-export const ehHora = (s: any): boolean => /^-?\d{1,4}:\d{2}$/.test(String(s ?? '').trim());
+export const ehHora = (s: unknown): boolean => /^-?\d{1,4}:\d{2}$/.test(String(s ?? '').trim());
 
 /** Minutos de um texto de hora; texto que não é hora vale 0 (a coluna vazia da Secullum é "00:00" ou ausente). */
 export function paraMinutos(s: any): number {
@@ -233,8 +233,8 @@ export async function atualizarPontoAgora(): Promise<{ ok: boolean; mensagem: st
   const { data, error } = await supabase.functions.invoke('ponto-secullum', { body: { acao: 'sincronizar', origem: 'botao' } });
   if (error) {
     let motivo = '';
-    try { const corpo = await (error as any).context?.json?.(); motivo = String(corpo?.erro || ''); } catch { /* sem corpo legível */ }
-    return { ok: false, mensagem: `Falha ao atualizar o ponto: ${motivo || (error as any).message || 'a função não respondeu'}` };
+    try { const corpo = await error.context?.json?.(); motivo = String(corpo?.erro || ''); } catch { /* sem corpo legível */ }
+    return { ok: false, mensagem: `Falha ao atualizar o ponto: ${motivo || error.message || 'a função não respondeu'}` };
   }
   if (data?.erro) return { ok: false, mensagem: `Falha ao atualizar o ponto: ${data.erro}` };
   const sem = Number(data?.erros || 0);
@@ -254,7 +254,7 @@ export async function lerDiasDoMesDeTodos(mes: string): Promise<Lido<any[]>> {
 }
 
 /** Os usuários ativos do sistema (id, nome e e-mail), para o RH escolher com quem ligar a ficha. */
-export async function lerUsuariosAtivos(): Promise<Lido<any[]>> {
+export async function lerUsuariosAtivos(): Promise<Lido<unknown[]>> {
   const { data, error } = await supabase.from('auth_usuarios').select('id, nome, email').eq('ativo', true).order('nome');
   return error ? { erro: falha(error), dados: [] } : { erro: null, dados: data || [] };
 }

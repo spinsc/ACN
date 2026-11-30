@@ -189,7 +189,7 @@ function custoRealParaGravar(c: any) {
 }
 
 /** Sobe os arquivos do contrato e grava a lista JÁ (só a coluna do contrato): o arquivo não se perde se a pessoa fechar a janela sem salvar. */
-export async function anexarContrato(viagem: any, arquivos: File[], currentUser: UsuarioLogado): Promise<{ lista: any[]; erro: string }> {
+export async function anexarContrato(viagem: any, arquivos: File[], currentUser: UsuarioLogado): Promise<{ lista: unknown[]; erro: string }> {
   const atuais = Array.isArray(viagem.contrato_anexos) ? viagem.contrato_anexos : [];
   const novos: any[] = [];
   let erro = '';
@@ -345,7 +345,7 @@ export function FrotaModal({ currentUser, aoFechar, aoMudar }: any) {
 }
 
 // ── histórico de km e manutenção de um veículo (04/11/2026) ───────────────────
-const FORM_MANUT: Record<string, any> = { data: '', tipo: 'Revisão', descricao: '', km: null, custo: null, proxima_km: null, proxima_data: '' };
+const FORM_MANUT: Record<string, unknown> = { data: '', tipo: 'Revisão', descricao: '', km: null, custo: null, proxima_km: null, proxima_data: '' };
 
 function HistoricoDoVeiculo({ veiculo, manutencoes, viagens, currentUser, aoMudar, aoFechar }: any) {
   const hoje = hojeISO();

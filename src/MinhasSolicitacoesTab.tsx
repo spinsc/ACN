@@ -55,7 +55,7 @@ const demandaFamilia = (st: string) => {
 };
 
 const dh = (v: any) => v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
-const primeiraLinha = (t: any) => String(t || '').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
+const primeiraLinha = (t: unknown) => String(t || '').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
 // compra: o texto começa pelo título, que às vezes é só "COMPRA"; as duas primeiras linhas dizem mais (o título e o 1º item)
 const duasLinhas = (t: any) => String(t || '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 2).join(' — ').slice(0, 140);
 
@@ -335,8 +335,8 @@ function JanelaSolicitacao({ item, verValores, solicitante, currentUser, onClose
   useEffect(() => {
     let vivo = true;
     (async () => {
-      const erros: string[] = []; let anexos: any[] = []; let reservas: any[] = []; const frota: any = {};
-      let entregas: any[] = []; let entregasLidas = false;
+      const erros: string[] = []; let anexos: unknown[] = []; let reservas: any[] = []; const frota: any = {};
+      let entregas: unknown[] = []; let entregasLidas = false;
       if (item.tipo === 'compra') {
         const { data, error } = await supabase.from('pcp_pedidos_compra_anexos').select('id,nome,url,criado_em').eq('pedido_id', b.id).order('criado_em');
         if (error) erros.push('os anexos (' + error.message + ')'); else anexos = data || [];

@@ -12,7 +12,7 @@ import { bancoCompras as supabase } from './banco';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { PedidoCompra } from './PedidoCompraTipo';
 
-type Item = { indice: number; nome: string; [k: string]: any };
+type Item = { indice: number; nome: string; [k: string]: unknown };
 
 const numerados = (pedido: PedidoCompra): Item[] => Array.isArray(pedido?.itens)
   ? pedido.itens.map((i, indice: number) => ({ ...i, indice })).filter((i) => String(i?.nome || '').trim()) : [];

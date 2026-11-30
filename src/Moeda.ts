@@ -14,7 +14,7 @@
 import { lerValorDigitado } from './LerValor';
 
 /** Valor qualquer (texto digitado, número, texto do banco) → texto canônico com ponto decimal ("45000.5") ou '' se vazio/inválido. */
-export function valorCanonico(v: any, casas = 2): string {
+export function valorCanonico(v: unknown, casas = 2): string {
   const f = 10 ** casas;
   if (v === null || v === undefined || v === '') return '';
   if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? String(Math.round(v * f) / f) : '';

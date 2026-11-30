@@ -608,7 +608,7 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
 
                 <div className="acn-cet-copiar">
                   <label className="acn-label">COPIAR AS REGRAS DE OUTRO VEÍCULO PARA ESTE</label>
-                  <SelectVeiculo valor="" onChange={(id: any, v: any) => { if (id) copiarDe(id, { nome: nomeDoVeiculo(v) }); }}
+                  <SelectVeiculo valor="" onChange={(id: unknown, v: unknown) => { if (id) copiarDe(id, { nome: nomeDoVeiculo(v) }); }}
                     currentUser={currentUser} compacto placeholder="Veículo de origem" />
                 </div>
               </>
@@ -753,7 +753,7 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
   const listaDeItens = (ids: any) => ((ids || []).length ? ids.map((id: any) => rotuloDoItem(itens, id)).join(' + ') : '(nenhum)');
   const codigosDaCondicao = (p: any) => (p.quando_itens || []).map((id: any) => itens.find((i: any) => i.id === id)?.codigo || '?').join(', ');
   const textoUso = (n: any) => (n ? `${n} uso${n === 1 ? '' : 's'}` : 'sem uso');
-  const textoRegras = (n: any) => (n ? `${n} regra${n === 1 ? '' : 's'}` : 'sem regra');
+  const textoRegras = (n: unknown) => (n ? `${n} regra${n === 1 ? '' : 's'}` : 'sem regra');
 
   return (
     <div className="acn-cet-perguntas">
@@ -858,7 +858,7 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
                 {editor?.tipo === 'auto' && editor.id === o.id && (
                   <EditorDeItens titulo={`"${o.rotulo}" é marcada sozinha quando estes itens estiverem na venda`} idsIniciais={o.auto_quando_itens} itens={itens}
                     ajuda="Caso real: parachoque de impulsão + slimled — os slimled prendem direto no parachoque, então o suporte deles sai da lista e ninguém precisa ser perguntado."
-                    aoSalvar={(ids: any) => salvarAutomatica(o, ids)} aoCancelar={() => setEditor(null)} />
+                    aoSalvar={(ids: unknown) => salvarAutomatica(o, ids)} aoCancelar={() => setEditor(null)} />
                 )}
               </React.Fragment>
             ))}

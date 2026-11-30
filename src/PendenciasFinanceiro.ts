@@ -19,7 +19,7 @@ import { nomeCurto } from './ViagemRota';
 
 export const PRAZO_CUSTO_REAL_DIAS = 7;
 export type TipoDePendencia = 'verba' | 'custo_real' | 'comprovante';
-export type Pendencia = { chave: string; tipo: TipoDePendencia; viagem: any; o_que: string; prazo: string; urgente: boolean; ordem: number };
+export type Pendencia = { chave: string; tipo: TipoDePendencia; viagem: unknown; o_que: string; prazo: string; urgente: boolean; ordem: number };
 
 export const ROTULO_DO_TIPO: Record<TipoDePendencia, string> = { verba: 'Verba a liberar', custo_real: 'Custo real a lançar', comprovante: 'Comprovantes a anexar' };
 const NOME_DO_ITEM: Record<string, string> = { combustivel: 'Combustível', pedagios: 'Pedágios', hospedagem: 'Hospedagem', alimentacao: 'Alimentação', outros: 'Outros custos' };

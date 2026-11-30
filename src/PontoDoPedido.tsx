@@ -9,7 +9,7 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 
 /** Quem pode ver o ponto dos outros, e as fichas básicas do RH (sem CPF nem salário) para achar a pessoa do pedido. */
 export function usePontoParaAprovar(ativo: boolean) {
-  const [estado, setEstado] = useState<{ pronto: boolean; verTodos: boolean; fichas: any[]; erro: string }>({ pronto: false, verTodos: false, fichas: [], erro: '' });
+  const [estado, setEstado] = useState<{ pronto: boolean; verTodos: boolean; fichas: unknown[]; erro: string }>({ pronto: false, verTodos: false, fichas: [], erro: '' });
   useEffect(() => {
     if (!ativo) return;
     let vivo = true;

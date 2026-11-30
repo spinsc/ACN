@@ -35,11 +35,11 @@ export async function listarEsperandoAprovacao(): Promise<{ pedidos: any[]; alca
   // As alçadas são um complemento: se só a leitura delas falhar, a lista das compras em "Aguardando Aprovação" continua valendo (como era antes da R6) e quem chama avisa
   // que as compras que esperam só por uma alçada podem estar faltando — não some o painel inteiro nem vira "nada espera".
   if (erroAlc) return { pedidos: aguardando || [], alcadas: {}, erroAlcadas: erroAlc.message };
-  const alcadas: Record<string, any[]> = {};
+  const alcadas: Record<string, unknown[]> = {};
   (pendentes || []).forEach((a) => { (alcadas[a.pedido_id] = alcadas[a.pedido_id] || []).push(a); });
   const jaTenho = new Set((aguardando || []).map((p) => p.id));
   const faltam = Object.keys(alcadas).filter(id => !jaTenho.has(id));
-  let extras: any[] = [];
+  let extras: unknown[] = [];
   if (faltam.length) {
     const { data, error } = await supabase.from('pcp_pedidos_compra').select('*').in('id', faltam);
     // sem os pedidos das alçadas, vale o que já temos, com o aviso (mesma regra de acima)

@@ -606,7 +606,7 @@ export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCust
   const mudou = (c: CampoCom) => {
     const antes = opl?.[c.campo];
     const agora = form?.[c.campo];
-    const norm = (v: any) => v == null ? '' : (c.tipo === 'data' ? String(v).slice(0, 10) : String(v));
+    const norm = (v: unknown) => v == null ? '' : (c.tipo === 'data' ? String(v).slice(0, 10) : String(v));
     return norm(antes) !== norm(agora);
   };
   const qtdAlterados = CAMPOS_OPL_COMERCIAL.filter(c => visivel(c) && mudou(c)).length;

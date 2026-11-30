@@ -18,7 +18,7 @@ const fmtR = (v: any) => (v != null && v !== '' ? new Intl.NumberFormat('pt-BR',
 
 /** Abre o pedido no Compras (a Mesa de Cotações dele), pelo mesmo recado das Menções: `acn:ir-para-aba` troca a aba e o Compras lê o `__acnDeepLink` ao montar. */
 export function abrirPedidoNoCompras(pedidoId: string) {
-  (window as any).__acnDeepLink = { contexto: 'compra', contextoId: pedidoId };
+  window.__acnDeepLink = { contexto: 'compra', contextoId: pedidoId };
   window.dispatchEvent(new CustomEvent('acn:ir-para-aba', { detail: { aba: 'compras' } }));
 }
 
@@ -111,7 +111,7 @@ export function OrdensDeCompraDaFormacao({ cotacaoId, currentUser }: any) {
 
 // ─── NO COMPRAS: a(s) formação(ões) ligada(s) a este pedido (resumo da requisição e Mesa de Cotações) ─
 export function FormacoesDoPedidoDeCompra({ pedidoId }: any) {
-  const [formacoes, setFormacoes] = useState<any[]>([]);
+  const [formacoes, setFormacoes] = useState<unknown[]>([]);
   const [erro, setErro] = useState('');
   useEffect(() => {
     let vivo = true;

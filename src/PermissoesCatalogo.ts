@@ -120,7 +120,7 @@ export function extraLigada(u: any, e: Extra): boolean {
 }
 
 /** Os campos a gravar quando a caixa muda. */
-export function mudarExtra(u: any, e: Extra, ligar: boolean): Record<string, any> {
+export function mudarExtra(u: any, e: Extra, ligar: boolean): Record<string, unknown> {
   if (e.lista) {
     const atual: string[] = Array.isArray(u?.[e.lista]) ? u[e.lista] : [];
     return { [e.lista]: ligar ? Array.from(new Set([...atual, e.valor as string])) : atual.filter(x => x !== e.valor) };
@@ -129,7 +129,7 @@ export function mudarExtra(u: any, e: Extra, ligar: boolean): Record<string, any
 }
 
 /** Os nomes curtos do que a pessoa tem além das abas, para a lista de usuários. */
-export function resumoDosExtras(u: any): string[] {
+export function resumoDosExtras(u: unknown): string[] {
   return TODOS_OS_EXTRAS.filter(e => e.ligadaPorPadrao ? !extraLigada(u, e) : extraLigada(u, e)).map(e => e.ligadaPorPadrao ? 'Sem ver valores' : e.rotulo.replace(/ \(.*$/, ''));
 }
 
@@ -160,7 +160,7 @@ export function formDosExtras(extras: any): Record<string, any> {
 
 /** O que o modelo liga numa pessoa (o formulário dela é `u`): só acrescenta. */
 export function ligarExtrasDoModelo(u: any, extras: any): Record<string, any> {
-  const patch: Record<string, any> = {};
+  const patch: Record<string, unknown> = {};
   for (const e of EXTRAS_DO_MODELO) {
     if (e.lista) continue;
     if (extras?.[e.campo as string] === true) patch[e.campo as string] = true;

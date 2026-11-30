@@ -495,7 +495,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   // a menção "orçamento do centro" abre o painel do centro (a caixa de menções guarda o destino no global e dispara este evento)
   useEffect(() => {
     const abrir = (d: any) => { if (d?.contexto === 'centro_custo' && d?.contextoId) setPainelCentro(String(d.contextoId)); };
-    abrir((window as any).__acnDeepLink);
+    abrir(window.__acnDeepLink);
     const ouvir = (e: any) => abrir(e?.detail);
     window.addEventListener('acn:abrir-registro', ouvir);
     return () => window.removeEventListener('acn:abrir-registro', ouvir);

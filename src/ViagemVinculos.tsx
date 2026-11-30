@@ -16,7 +16,7 @@ import { mdiClose, mdiLinkVariant, mdiMapMarkerPath } from '@mdi/js';
 export const TIPOS_DA_VIAGEM = ['op', 'os', 'pv', 'licitacao'];   // 05/11/2026: a viagem também se liga a uma OS do SAC
 
 /** O texto curto que o quadro e a busca usam ("A1710.2610, PV 4321"): o começo de cada descrição, antes do " — ". */
-export const textoDosVinculos = (lista: any[]) => (Array.isArray(lista) ? lista : []).map((x: any) => String(x?.descricao || '').split(' — ')[0].trim()).filter(Boolean).join(', ');
+export const textoDosVinculos = (lista: unknown[]) => (Array.isArray(lista) ? lista : []).map((x: any) => String(x?.descricao || '').split(' — ')[0].trim()).filter(Boolean).join(', ');
 
 export function VinculosDaViagem({ v, set, pode, aoAbrir }: any) {
   const lista = Array.isArray(v.vinculos) ? v.vinculos : [];

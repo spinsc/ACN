@@ -137,7 +137,7 @@ export async function pedirServicos(p: PedidoDeServicos): Promise<RespostaDoBanc
 
 /** Altera os dados de UM serviço (descrição, prestador, valor combinado, local, dia desejado, observação, peças e anexos); só vale se ele ainda está em `statusEsperado`. */
 export async function atualizarServico(id: string, dados: Record<string, any>, statusEsperado: string): Promise<RespostaDoBanco<ServicoDeTerceiro>> {
-  const r = await chamar<any>('terceiros_atualizar', { p_id: id, p_dados: dados, p_status_esperado: statusEsperado });
+  const r = await chamar<unknown>('terceiros_atualizar', { p_id: id, p_dados: dados, p_status_esperado: statusEsperado });
   if (!r.ok) return falhou<ServicoDeTerceiro>(r.erro, r.codigo);
   const c = conferirLinhas(r.dados, [id]);
   return c.ok ? deu(c.dados![0]) : falhou<ServicoDeTerceiro>(c.erro, c.codigo);
@@ -145,23 +145,23 @@ export async function atualizarServico(id: string, dados: Record<string, any>, s
 
 /** O mesmo ajuste em vários serviços (prestador, valor combinado, local, dia desejado, observação): tudo ou nada. */
 export async function atualizarVarios(ids: string[], dados: Record<string, any>, statusEsperado: string): Promise<RespostaDoBanco<ServicoDeTerceiro[]>> {
-  const r = await chamar<any>('terceiros_atualizar_varios', { p_ids: ids, p_dados: dados, p_status_esperado: statusEsperado });
+  const r = await chamar<unknown>('terceiros_atualizar_varios', { p_ids: ids, p_dados: dados, p_status_esperado: statusEsperado });
   return r.ok ? conferirLinhas(r.dados, ids) : falhou<ServicoDeTerceiro[]>(r.erro, r.codigo);
 }
 
 export async function agendarServicos(ids: string[], prestadorId: string | null, data: string, periodo: string, statusEsperado: string, motivo?: string | null): Promise<RespostaDoBanco<ServicoDeTerceiro[]>> {
-  const r = await chamar<any>('terceiros_agendar', { p_ids: ids, p_prestador_id: prestadorId || null, p_data: data, p_periodo: periodo, p_status_esperado: statusEsperado, p_motivo: motivo?.trim() || null });
+  const r = await chamar<unknown>('terceiros_agendar', { p_ids: ids, p_prestador_id: prestadorId || null, p_data: data, p_periodo: periodo, p_status_esperado: statusEsperado, p_motivo: motivo?.trim() || null });
   return r.ok ? conferirLinhas(r.dados, ids) : falhou<ServicoDeTerceiro[]>(r.erro, r.codigo);
 }
 
 export async function realizarServicos(ids: string[], dataRealizada: string, valorFinal: number, statusEsperado: string, observacao?: string | null): Promise<RespostaDoBanco<ServicoDeTerceiro[]>> {
-  const r = await chamar<any>('terceiros_realizar', { p_ids: ids, p_data_realizada: dataRealizada, p_valor_final: valorFinal, p_status_esperado: statusEsperado, p_observacao: observacao?.trim() || null });
+  const r = await chamar<unknown>('terceiros_realizar', { p_ids: ids, p_data_realizada: dataRealizada, p_valor_final: valorFinal, p_status_esperado: statusEsperado, p_observacao: observacao?.trim() || null });
   return r.ok ? conferirLinhas(r.dados, ids) : falhou<ServicoDeTerceiro[]>(r.erro, r.codigo);
 }
 
 /** Volta uma coluna: Agendado → A definir (tira o dia) ou Realizado → Agendado (reabre). O motivo tem de ter 5 letras ou mais. */
 export async function voltarServicos(ids: string[], para: 'solicitado' | 'agendado', motivo: string, statusEsperado: string): Promise<RespostaDoBanco<ServicoDeTerceiro[]>> {
-  const r = await chamar<any>('terceiros_voltar', { p_ids: ids, p_para: para, p_motivo: motivo, p_status_esperado: statusEsperado });
+  const r = await chamar<unknown>('terceiros_voltar', { p_ids: ids, p_para: para, p_motivo: motivo, p_status_esperado: statusEsperado });
   return r.ok ? conferirLinhas(r.dados, ids) : falhou<ServicoDeTerceiro[]>(r.erro, r.codigo);
 }
 
@@ -201,7 +201,7 @@ export function auditarServicos(antes: ServicoDeTerceiro[], depois: ServicoDeTer
   })();
 }
 
-export function auditarPedido(novos: ServicoPedido[], resumo: Record<string, any>, user: UsuarioLogado): void {
+export function auditarPedido(novos: ServicoPedido[], resumo: Record<string, unknown>, user: UsuarioLogado): void {
   void (async () => {
     for (const n of novos) {
       try {
@@ -221,7 +221,7 @@ export const MAXIMO_DE_ANEXOS_NO_PEDIDO = 10;
 
 /** Uma pasta nova por pedido (o serviço só ganha número DEPOIS de gravado, então a pasta não pode usar o id dele). */
 export function novaPastaDeAnexos(): string {
-  const c: any = (globalThis as any).crypto;
+  const c: any = globalThis.crypto;
   const id = c && typeof c.randomUUID === 'function' ? c.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   return `${PASTA_DOS_ANEXOS}/${id}`;
 }

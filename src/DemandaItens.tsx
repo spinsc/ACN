@@ -44,7 +44,7 @@ export type ItemDemanda = {
   // Pedido do usuário em 20/10/2026: na solicitação de compra o fornecedor e o link são POR ITEM (antes eram um só para a lista toda e o comprador não os via)
   fornecedor_sugerido?: string;
   link_url?: string;
-  estrutura?: any[];                 // por unidade do produto
+  estrutura?: unknown[];                 // por unidade do produto
 };
 
 export const itemVazio = (): ItemDemanda => ({ nome: '', quantidade: 1, descricao: '' });
@@ -186,7 +186,7 @@ export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categori
               <BuscaCadastro valor={it.nome} categoriaPreferida={categoriaPreferida}
                 placeholder={categoriaPreferida ? `Modelo (${categoriaPreferida}) ou nome do item` : 'Nome do item — digite ou busque no cadastro'}
                 onTexto={(v: string) => set(i, { nome: v, ...(it.produto_id || it.item_id ? { produto_id: null, item_id: null, produto_codigo: null, estrutura: [] } : {}) })}
-                onEscolher={(s: any) => escolher(i, s)} />
+                onEscolher={(s: unknown) => escolher(i, s)} />
               <input type="number" min="0" step="any" value={it.quantidade} aria-label="Quantidade" className="acn-input acn-dmi-qtd"
                 onChange={e => set(i, { quantidade: e.target.value })} />
               {comSetor && (
@@ -452,7 +452,7 @@ export const fabricacaoVazia = () => Object.fromEntries(SETORES_FABRICACAO.map(s
 const semAcento = (t: any) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 
 export async function sugerirFabricacao(ops: any[]) {
-  const vazio = { achados: [] as any[], origem: '' };
+  const vazio = { achados: [] as unknown[], origem: '' };
   const base = ops?.[0];
   if (!base) return vazio;
   const daBom = Array.isArray(base.bom_itens) && base.bom_itens.length;
@@ -466,7 +466,7 @@ export async function sugerirFabricacao(ops: any[]) {
   const porId = new Map((data || []).map((i) => [i.id, i]));
   if (!porId.size) return vazio;
 
-  const achados: any[] = [];
+  const achados: unknown[] = [];
   for (const l of linhas) {
     const item: any = porId.get(l.item_id);
     if (!item?.setor_fabricante) continue;

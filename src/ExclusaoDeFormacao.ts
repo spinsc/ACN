@@ -14,7 +14,7 @@ export type Escopo = 'versao' | 'formacao';
 export type Conferencia = { erro?: string; id?: string; nome?: string; versao?: number; n_versoes?: number; escopo?: Escopo; versoes?: string; raiz_id?: string; criado_por?: string; bloqueios: string[]; desligados: string[]; avisos: string[] };
 
 /** O motivo vale com 5 letras ou mais (o banco confere do mesmo jeito). */
-export function motivoValido(motivo: any): boolean {
+export function motivoValido(motivo: unknown): boolean {
   return String(motivo ?? '').trim().length >= 5;
 }
 
@@ -83,7 +83,7 @@ export async function excluirFormacao(p: { id: string; escopo: Escopo; motivo: s
 }
 
 /** As formações excluídas, só para Admin e gerentes (o banco confere). Leitura recusada devolve `erro`. */
-export async function lerFormacoesExcluidas(): Promise<{ lista: any[]; erro?: string }> {
+export async function lerFormacoesExcluidas(): Promise<{ lista: unknown[]; erro?: string }> {
   const { data, error } = await supabase.rpc('formacoes_excluidas');
   if (error) return { lista: [], erro: explicarErroDoBanco(error) };
   return { lista: data || [] };

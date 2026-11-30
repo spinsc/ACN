@@ -31,7 +31,7 @@ export default function FiscalItemCampos({ itemId, ncm, ipiPct, currentUser, pod
     return () => { vivo = false; };
   }, [itemId]);
 
-  const set = (k: string, v: any) => { setAlterado(true); setAviso(null); setForm(f => ({ ...f, [k]: v })); };
+  const set = (k: string, v: unknown) => { setAlterado(true); setAviso(null); setForm(f => ({ ...f, [k]: v })); };
   // o NCM e o IPI (%) vêm do cadastro do item, que a pessoa pode estar editando agora: a conta usa o que está na tela
   const faltas = faltasDoItem({ ncm, ipi_pct: ipiPct }, linha);
   const rotuloDaFalta = (c: string) => CAMPOS_FISCAIS_DO_ITEM.find(x => x.chave === c)?.rotulo || c;

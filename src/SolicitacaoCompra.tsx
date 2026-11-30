@@ -29,7 +29,7 @@ import { mdiAutoFix } from '@mdi/js';
 
 export const solicitacaoCompraVazia = (inicial: any = {}) => ({
   titulo: '', descricao: '', itens: [itemVazio()], prioridade: 'Média', prazo: '',
-  centroCustoId: null as string | null, vinculo: null as any, fornecedor: '', linkUrl: '',
+  centroCustoId: null as string | null, vinculo: null, fornecedor: '', linkUrl: '',
   comprador: '', anexos: [] as File[], observacoes: '',
   ...inicial,
 });

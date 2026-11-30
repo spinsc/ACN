@@ -153,7 +153,7 @@ export async function lerCoberturaDosAniversarios(): Promise<{ cobertura?: { ati
   if (error) return { erro: explicarErroDoBanco(error) };
   const linha = Array.isArray(data) ? data[0] : data;
   // vazio ou nulo não é zero (o aviso diria "ninguém tem a data" sem ter lido isso)
-  const numero = (v: any) => (v === null || v === undefined || String(v).trim() === '' ? NaN : Number(v));
+  const numero = (v: unknown) => (v === null || v === undefined || String(v).trim() === '' ? NaN : Number(v));
   if (!linha || !Number.isFinite(numero(linha.ativos)) || !Number.isFinite(numero(linha.com_nascimento))) return { erro: 'a resposta veio incompleta' };
   return { cobertura: { ativos: numero(linha.ativos), com_nascimento: numero(linha.com_nascimento) } };
 }

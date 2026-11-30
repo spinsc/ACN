@@ -183,7 +183,7 @@ function PainelDadosDoLote({ base, usuario, aoFechar, aoSalvar }: any) {
     try { await salvarAgora(); } finally { travado.current = false; setSalvando(false); }
   };
   const salvarAgora = async () => {
-    const mudados: Record<string, any> = {};
+    const mudados: Record<string, unknown> = {};
     for (const c of campos) {
       const bruto = String(v[c.campo] ?? '').trim();
       if (!bruto) continue;

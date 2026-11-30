@@ -326,7 +326,7 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
         window.dispatchEvent(new CustomEvent('analise:abrir-origem', { detail: { origem: m.contexto, origemId: m.contexto_id } }));
       } else {
         const detail = { contexto: m.contexto, contextoId: m.contexto_id };
-        (window as any).__acnDeepLink = detail;
+        window.__acnDeepLink = detail;
         window.dispatchEvent(new CustomEvent('acn:abrir-registro', { detail }));
       }
     }

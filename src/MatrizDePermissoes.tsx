@@ -78,7 +78,7 @@ export default function MatrizDePermissoes({ usuarios }: { usuarios: any[] }) {
   };
 
   const baixar = () => {
-    const q = (v: any) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const q = (v: unknown) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
     const linhaCsv = (cel: any[]) => cel.map(q).join(';');
     const csv = '﻿' + [linhaCsv(['Pessoa', 'Perfil', 'Situação', ...colunas.map(c => c.rotulo)]),
       ...linhas.map(u => linhaCsv([u.nome, u.perfil, u.ativo ? 'Ativo' : 'Inativo', ...colunas.map(c => { const v = valorDe(u, c); return v === 'sim' ? 'Sim' : v === 'perfil' ? 'Sim (pelo perfil)' : ''; })]))].join('\r\n');
