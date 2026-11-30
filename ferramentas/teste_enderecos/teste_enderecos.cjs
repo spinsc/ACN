@@ -1832,15 +1832,15 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     confere('nenhum aviso', al.length === 0, JSON.stringify(al));
   });
 
-  // C48 (Fase 4): Admin. A barra dele é de botões (`.acn-tab-btn`, tela clássica não migrada), não a barra de abas padrão: por isso o cenário é próprio.
+  // C48 (Fase 4): Admin. Desde a 12e97 (30/11/2026) a barra dele é a de abas do guia (`Abas`, classe `acn-adm-abas`; antes eram botões `.acn-tab-btn`); o cenário segue próprio porque ela quebra linha em vez de rolar.
   await cenario('C48 Admin: as 23 abas ganham endereço (um passo por troca); F5, link colado, Voltar e Avançar seguem o endereço', {}, async ({ page }) => {
     const ids = ROTAS.ABAS_DAS_TELAS.admin.abas;
     const est = () => page.evaluate(() => {
-      const bs = [...document.querySelectorAll('.acn-main .acn-tab-btn')];
-      return { hash: location.hash, historico: history.length, n: bs.length, ativos: bs.map((b, i) => b.classList.contains('ativo') ? i : -1).filter(i => i >= 0), rotulos: bs.map(b => b.innerText.trim()) };
+      const bs = [...document.querySelectorAll('.acn-main .acn-adm-abas .acn-aba')];
+      return { hash: location.hash, historico: history.length, n: bs.length, ativos: bs.map((b, i) => b.getAttribute('aria-selected') === 'true' ? i : -1).filter(i => i >= 0), rotulos: bs.map(b => b.innerText.trim()) };
     });
-    const clicar = (i) => page.evaluate((i) => { [...document.querySelectorAll('.acn-main .acn-tab-btn')][i].click(); }, i);
-    const esperarBarra = () => page.waitForFunction(() => document.querySelectorAll('.acn-main .acn-tab-btn').length > 0, { timeout: 40000 });
+    const clicar = (i) => page.evaluate((i) => { [...document.querySelectorAll('.acn-main .acn-adm-abas .acn-aba')][i].click(); }, i);
+    const esperarBarra = () => page.waitForFunction(() => document.querySelectorAll('.acn-main .acn-adm-abas .acn-aba').length > 0, { timeout: 40000 });
     const end = (i) => ROTAS.montarEnderecoDaAba('admin', [ids[i]]);
     await page.goto(BASE + '#/admin', { waitUntil: 'domcontentloaded' });
     await esperarSistema(page); await esperarBarra(); await espera(900);

@@ -7969,3 +7969,10 @@ html body .modal-box.acn-modal-cadastro.acn-usr-jan { width: min(860px, 96vw); m
 .acn-usr-campos .acn-input { width: 100%; min-width: 0; box-sizing: border-box; }
 .acn-usr-campos .acn-b { justify-self: start; }
 @media (max-width: 640px) { .acn-usr-campos { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── 12e97 (30/11/2026): fileira de abas do Admin (AdminTab) ──
+   As 23 abas quebram linha (rolar para o lado esconderia a maioria). */
+.acn-adm-casca { margin-bottom: 10px; }
+.acn-adm-casca .sec-body { padding: 6px 10px; }
+html body .acn-abas.acn-adm-abas { flex-wrap: wrap !important; overflow-x: visible; gap: 0 16px; border-bottom: 0; }
+.acn-adm-abas .acn-aba { font-size: 12px; white-space: nowrap; }
