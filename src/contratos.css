@@ -1,0 +1,62 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   CONTRATOS E ATAS — a aba, o formulário e a página do instrumento (L2, 30/11/2026, PLANO_LICITACOES_CONTRATOS.md).
+   Arquivo próprio, como o licitacoes.css: o design.css compartilhado não é tocado. Só aparência; o comportamento está nos .tsx.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* A janela do cadastro abre POR CIMA da janela da licitação (z-index 1000), que é de onde também se cadastra. */
+html body .modal-overlay.acn-lic-overlay.acn-ct-ov { z-index: 1010; }
+html body .modal-box.acn-modal-cadastro.acn-lic-jan.acn-ct-form { width: min(760px, 95vw); max-width: 760px; max-height: 90vh; }
+.acn-ct-form:focus { outline: none; box-shadow: none; }
+.acn-ct-origem { margin: 0 0 10px; }
+.acn-ct-grade { align-items: start; }
+@media (max-width: 639.98px) { .acn-ct-grade { grid-template-columns: minmax(0, 1fr); } }
+.acn-ct-grade > * { min-width: 0; }
+.acn-ct-grupo { border: 1px solid var(--acn-line); border-radius: var(--acn-r3); padding: 10px 12px 12px; margin: 12px 0 0; min-width: 0; display: grid; gap: 8px; }
+.acn-ct-grupo legend { padding: 0 6px; font-size: 12px; font-weight: 600; color: var(--acn-muted); }
+.acn-ct-marca { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--acn-ink); }
+
+/* A aba */
+.acn-ct-aba { display: grid; gap: 12px; }
+.acn-ct-cartao { padding: 12px; }
+.acn-ct-filtros { padding: 10px 12px; }
+/* A busca é o campo principal: ocupa o que sobra da linha (no celular, a linha inteira) em vez de ficar cortada no meio do texto de ajuda */
+.acn-ct-campo-busca { flex: 1 1 240px; min-width: min(240px, 100%); max-width: 480px; }
+html body .acn-ct-campo-busca .acn-ct-busca { width: 100%; min-width: 0; box-sizing: border-box; }
+@media (max-width: 639.98px) { .acn-ct-campo-busca { flex-basis: 100%; max-width: none; } }
+/* O valor em reais é o número mais comprido da aba: no celular não pode passar da borda do cartão */
+.acn-ct-aba .acn-kpi { min-width: 0; }
+.acn-ct-aba .acn-kpi .val { overflow-wrap: anywhere; }
+@media (max-width: 639.98px) { .acn-ct-aba .acn-kpi .val { font-size: clamp(16px, 4.4vw, 20px); } }
+/* No tablet (de 640 px a ~1000 px) quatro cartões de 187 px não comportam "R$ 1.000.000,50" em 24 px: o número quebrava no meio. Cartão com pelo menos 230 px: 3 por linha no tablet, 4 no computador. */
+@media (min-width: 640px) { .acn-ct-aba .acn-kpis { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); } }
+/* O órgão e, embaixo, a licitação de origem (duas linhas no máximo; o texto inteiro fica na dica): sem isso o título da licitação ocupava sete linhas no tablet */
+.acn-ct-orgao { min-width: 220px; max-width: 380px; }
+.acn-ct-orgao-lic { margin: 2px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.acn-ct-contagem { margin: 0 0 8px; }
+.acn-ct-legenda { caption-side: top; text-align: left; font-size: 12px; color: var(--acn-muted); padding: 0 0 8px; }
+.acn-ct-acoes-linha { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* A página do instrumento */
+.acn-ct-pagina { display: grid; gap: 12px; }
+.acn-ct-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.acn-ct-cab-acoes { display: flex; gap: 6px; flex-wrap: wrap; }
+.acn-ct-titulo h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; color: var(--acn-ink); overflow-wrap: anywhere; }
+.acn-ct-titulo .acn-ajuda { margin: 6px 0 0; }
+.acn-ct-selos { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.acn-ct-dados { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 16px; margin: 0; padding: 14px 16px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r3); }
+.acn-ct-dado { min-width: 0; }
+.acn-ct-dado dt { font-size: 12px; font-weight: 500; color: var(--acn-muted); }
+.acn-ct-dado dd { margin: 2px 0 0; font-size: 14px; color: var(--acn-ink); overflow-wrap: anywhere; }
+.acn-ct-painel { padding: 12px 4px; }
+.acn-ct-historico { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.acn-ct-historico li { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--acn-ink); }
+.acn-ct-hist-quando { color: var(--acn-muted); white-space: nowrap; min-width: 140px; }
+
+/* O bloco "Atas e contratos" dentro da janela da licitação */
+.acn-ct-na-licitacao { display: grid; gap: 6px; }
+.acn-ct-na-licitacao ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.acn-ct-na-licitacao li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+body.dark .acn-ct-dados { background: #1e293b; border-color: #334155; }
+body.dark .acn-ct-dado dd, body.dark .acn-ct-titulo h2 { color: #f1f5f9; }
+body.dark .acn-ct-grupo { border-color: #334155; }

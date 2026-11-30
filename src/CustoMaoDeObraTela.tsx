@@ -73,7 +73,7 @@ export default function CustoMaoDeObraTela() {
       'Custo dos serviços (R$)': Number(d.terceiro.custo.toFixed(2)), 'R$/hora': custoDaHora(d.terceiro) === null ? '' : Number(custoDaHora(d.terceiro).toFixed(2)),
     }));
     const pes = rel.pessoas.map(l => ({
-      Nome: l.nome, Tipo: l.tipo, Departamento: l.departamento, 'De': diaBR(l.de), 'Até': diaBR(l.ate), 'Dias úteis': l.diasUteis, 'Horas instaladas': Number(l.horas.toFixed(1)),
+      Nome: l.nome, Tipo: l.tipo, Departamento: l.departamento, 'De': diaBR(l.de), 'Até': diaBR(l.ate), 'Dias úteis': l.diasUteis, 'Horas por dia': Number(l.horasPorDia.toFixed(2)), 'Horário próprio': l.horarioProprio, 'Horas instaladas': Number(l.horas.toFixed(1)),
       'Custo do mês cheio (R$)': l.custoDoMes === null ? '' : l.custoDoMes, 'Custo no período (R$)': l.custoNoPeriodo === null ? '' : Number(l.custoNoPeriodo.toFixed(2)),
     }));
     const wb = XLSX.utils.book_new();
@@ -113,6 +113,10 @@ export default function CustoMaoDeObraTela() {
             <strong>Horas instaladas</strong> são as horas que cada pessoa fica à disposição da empresa, pela jornada — não as horas apontadas em tarefa. Jornada: {JORNADA_TEXTO}.
             Em {labelMes} são <strong>{rel.diasUteisDoMes} dias úteis</strong> (sem feriados nacionais), ou seja, <strong>{fmtHoras(rel.horasPorPessoaNoMes)}</strong> por pessoa que ficou o mês inteiro.
             Quem entrou ou saiu no meio do mês conta só os dias em que esteve na empresa. Quem está em mais de um departamento conta inteiro no primeiro.
+            {rel.comJornadaPropria.length > 0 && (
+              <> <strong>{rel.comJornadaPropria.length} pessoa(s) têm horário próprio no RH</strong> ({rel.comJornadaPropria.map(l => `${l.nome}: ${l.horarioProprio}, ${fmtHoras(l.horasPorDia)} por dia`).join('; ')}) e contam por ele, não pelas 8h48;
+              o intervalo de 1 hora só é descontado quando o dia passa de 6 horas.</>
+            )}
           </Faixa>
 
           {rel.semCusto.length > 0 && (
@@ -220,13 +224,15 @@ export default function CustoMaoDeObraTela() {
             {mostrarPessoas && (
               <div className="sec-body acn-rolagem">
                 <table className="acn-tabela">
-                  <thead><tr><th>Nome</th><th>Tipo</th><th>Departamento</th><th>De</th><th>Até</th><th className="acn-dir">Dias úteis</th><th className="acn-dir">Horas</th><th className="acn-dir">Custo do mês cheio</th><th className="acn-dir">Custo no período</th></tr></thead>
+                  <thead><tr><th>Nome</th><th>Tipo</th><th>Departamento</th><th>De</th><th>Até</th><th className="acn-dir">Dias úteis</th><th className="acn-dir">Horas por dia</th><th className="acn-dir">Horas</th><th className="acn-dir">Custo do mês cheio</th><th className="acn-dir">Custo no período</th></tr></thead>
                   <tbody>
                     {rel.pessoas.map(l => (
                       <tr key={l.id}>
                         <td className="acn-forte">{l.nome}</td><td>{l.tipo}</td><td>{l.departamento}</td>
                         <td className="acn-fraco">{diaBR(l.de)}</td><td className="acn-fraco">{diaBR(l.ate)}</td>
-                        <td className="acn-dir acn-num">{l.diasUteis}</td><td className="acn-dir acn-num">{fmtHoras(l.horas)}</td>
+                        <td className="acn-dir acn-num">{l.diasUteis}</td>
+                        <td className="acn-dir acn-num" title={l.horarioProprio ? `Horário próprio: ${l.horarioProprio}` : 'Jornada padrão'}>{fmtHoras(l.horasPorDia)}{l.horarioProprio ? ' *' : ''}</td>
+                        <td className="acn-dir acn-num">{fmtHoras(l.horas)}</td>
                         <td className="acn-dir acn-num">{fmtReais(l.custoDoMes)}</td><td className="acn-dir acn-num">{fmtReais(l.custoNoPeriodo)}</td>
                       </tr>
                     ))}
