@@ -25,19 +25,19 @@ import { lerEntregasDosPedidos, entregasDoPedido, estaAtrasada, esperadoDaEntreg
 
 
 const SETORES_DEMANDA = ['Chicotes','Serralheria','Laboratorio','Compras'];
-const semDado = (v) => !v || !String(v).trim();
+const semDado = (v: any) => !v || !String(v).trim();
 
-function fmtDt(d) { return d ? new Date(d).toLocaleString('pt-BR') : '—'; }
+function fmtDt(d: any) { return d ? new Date(d).toLocaleString('pt-BR') : '—'; }
 // Etapa 7.33 (R16, resposta do usuário em 01/10/2026): new Date("2026-10-02") é meia-noite de Londres, que no Brasil ainda é o dia 1 — a data de entrada e a previsão de entrega das OPs
 // (colunas do tipo DATE) e a previsão de recebimento das compras (guardada como meia-noite UTC) saíam UM DIA ANTES, em todos os relatórios. O dia sai direto do texto; só a data com hora
 // de verdade (data_abertura, data_entrega…) continua pelo fuso de quem usa. Mesma regra já aplicada na Logística (7.10) e no RH (7.15).
-function fmtData(d) {
+function fmtData(d: any) {
   if (!d) return '—';
   const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ]00:00(?::00(?:\.0+)?)?(?:Z|\+00(?::?00)?)?)?$/);
   if (m) return `${m[3]}/${m[2]}/${m[1]}`;
   return new Date(d).toLocaleDateString('pt-BR');
 }
-function fmtH(h) { return h != null ? Number(h).toFixed(1)+'h' : '—'; }
+function fmtH(h: any) { return h != null ? Number(h).toFixed(1)+'h' : '—'; }
 function iniPeriodo() {
   const d = new Date(); d.setDate(d.getDate()-30);
   return diaISO(d);
@@ -48,13 +48,13 @@ function iniPeriodo() {
 // os selos de status (uma tabela de cores hex só para isso) e a barra de abas. Agora usam o design system (Botao, Chips, Selo,
 // Tag, Faixa, acn-kpi, acn-tabela, acn-filtros, acn-linha-*): o status tem uma cor por família, igual em todas as telas.
 // Só aparência — as consultas, as contas e o que cada tabela mostra são os mesmos de antes.
-const TOM = { neutro:'var(--acn-neutral)', atencao:'var(--acn-warn)', info:'var(--acn-info)', ok:'var(--acn-ok)', erro:'var(--acn-bad)', marca:'var(--acn-brand)' };
+const TOM: Record<string, string> = { neutro:'var(--acn-neutral)', atencao:'var(--acn-warn)', info:'var(--acn-info)', ok:'var(--acn-ok)', erro:'var(--acn-bad)', marca:'var(--acn-brand)' };
 
 // cartões de resumo: { l: rótulo, v: valor, tom, onClick?, apagado? }
-function Indicadores({ itens, carregando = false }) {
+function Indicadores({ itens, carregando = false }: { itens?: any; carregando?: any }) {
   return (
     <div className="acn-kpis">
-      {itens.map(k => (
+      {itens.map((k: any) => (
         <div key={k.l} className={'acn-kpi' + (k.onClick ? ' clicavel' : '') + (k.apagado ? ' apagado' : '')}
           onClick={k.onClick} role={k.onClick ? 'button' : undefined} tabIndex={k.onClick ? 0 : undefined}>
           <span className="rot"><i style={{ background: TOM[k.tom || 'neutro'] }} />{k.l}</span>
@@ -66,7 +66,7 @@ function Indicadores({ itens, carregando = false }) {
 }
 
 // "De / Até / Filtrar" (+ Imprimir); o que mais o relatório tiver de filtro entra como children
-function FiltroPeriodo({ ini, setIni, fim, setFim, onFiltrar, imprimir = false, children = null }) {
+function FiltroPeriodo({ ini, setIni, fim, setFim, onFiltrar, imprimir = false, children = null }: { ini?: any; setIni?: any; fim?: any; setFim?: any; onFiltrar?: any; imprimir?: any; children?: any }) {
   return (
     <div className="acn-filtros acn-filtros-campos">
       <div className="form-group"><label className="acn-label">De</label><input type="date" className="acn-input" value={ini} onChange={e=>setIni(e.target.value)}/></div>
@@ -309,7 +309,7 @@ function RelOplsGeral() {
   const [filtroStatus, setFiltroStatus] = useState('Todos');
   const [carregando, setCarregando] = useState(false);
 
-  const GRUPOS = {
+  const GRUPOS: Record<string, string[]> = {
     'Em Andamento': ['Em Espera PCP','Em Analise Engenharia','Aguardando Almox','Kit OK - Pronto para Producao','Aguardando Inicio Producao','Em Producao','Aguardando CQ'],
     'Paradas': ['Devolvida para Engenharia','Devolvida Comercial','Retrabalho'],
     'Finalizadas': [STATUS_AGUARDANDO_LIBERACAO_COMERCIAL,'Aguarda Emissao NF','Faturado e Disponivel para Entrega','Faturado'],
@@ -469,7 +469,7 @@ function RelOplsFinalizadas() {
 function RelOplsPorSetor() {
   const [ops, setOps] = useState([]);
   const [carregando, setCarregando] = useState(false);
-  const SETORES_STATUS = {
+  const SETORES_STATUS: Record<string, string[]> = {
     'Engenharia':     ['Em Espera Engenharia','Em Analise Engenharia','Devolvida para Engenharia'],
     'PCP/Almox':      ['Em Espera PCP','Aguardando Almox','Kit OK - Aguardando PCP','Devolvida PCP'],
     'Produção':       ['Aguardando Inicio Producao','Em Producao','Retrabalho'],
@@ -567,8 +567,8 @@ function RelOplsAtrasadas() {
     'Qualidade':['Aguardando CQ'],
     'Comercial':[STATUS_AGUARDANDO_LIBERACAO_COMERCIAL,'Aguarda Emissao NF','Devolvida Comercial'],
   };
-  const porSetor = (o) => Object.entries(SETORES_STATUS).find(([,ss])=>ss.includes(o.status_geral))?.[0] || 'Outros';
-  const diasAtraso = (o) => Math.floor((agora.getTime()-new Date(o.data_prevista_entrega).getTime())/86400000);
+  const porSetor = (o: any) => Object.entries(SETORES_STATUS).find(([,ss])=>ss.includes(o.status_geral))?.[0] || 'Outros';
+  const diasAtraso = (o: any) => Math.floor((agora.getTime()-new Date(o.data_prevista_entrega).getTime())/86400000);
 
   return (
     <div>
@@ -680,7 +680,7 @@ function RelRecebimentosEnvios() {
   };
   useEffect(()=>{ buscar(); },[]);
 
-  const fmtVal = (v) => v ? new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v) : '—';
+  const fmtVal = (v: any) => v ? new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v) : '—';
 
   return (
     <div>
@@ -822,7 +822,7 @@ function RelOplsParadas() {
   useEffect(()=>{ buscar(); },[]);
 
   const agora = new Date();
-  const diasParada = (o) => Math.floor((agora.getTime()-new Date(o.data_entrada).getTime())/86400000);
+  const diasParada = (o: any) => Math.floor((agora.getTime()-new Date(o.data_entrada).getTime())/86400000);
 
   return (
     <div>
@@ -893,8 +893,8 @@ function RelCentroCusto() {
   const despesasComoLinhas = despesas
     .filter((d: any) => d.centro_custo_id)
     .map((d: any) => ({
-      id: `desp-${d.id}`, numero_pedido: null, descricao_material: d.descricao || 'Despesa avulsa',
-      fornecedor: d.criado_por_nome || null, valor_total: d.valor, centro_custo: null,
+      id: `desp-${d.id}`, numero_pedido: null as string | null, descricao_material: d.descricao || 'Despesa avulsa',
+      fornecedor: d.criado_por_nome || null, valor_total: d.valor, centro_custo: null as string | null,
       centro_custo_id: d.centro_custo_id, status_compra: 'Despesa avulsa', data_pedido: d.data,
       isDespesa: true,
     }));
@@ -1019,7 +1019,7 @@ function RelMarkupVendedor() {
       const cotacaoIds = [...new Set(vinc.map((v) => v.cotacao_id))];
       const { data: cotacoes } = await supabase.from('cotacoes_precos')
         .select('id, itens, vencedora, versao, criado_em').in('id', cotacaoIds);
-      const cotacaoPorId = {};
+      const cotacaoPorId: Record<string, any> = {};
       (cotacoes || []).forEach((c) => { cotacaoPorId[c.id] = c; });
 
       // Agrupa por processo (tipo+id) — pode haver várias versões da mesma cotação
@@ -1050,8 +1050,8 @@ function RelMarkupVendedor() {
         processosCrm.length ? supabase.from('crm_oportunidades_basico').select('id, responsavel_nome').in('id', processosCrm) : Promise.resolve({ data: [] }),
         processosLic.length ? supabase.from('licitacoes_basico').select('id, operador, analista_nome').in('id', processosLic) : Promise.resolve({ data: [] }),
       ]);
-      const nomeCrm = {}; (crmData || []).forEach((o) => { nomeCrm[o.id] = o.responsavel_nome || null; });
-      const nomeLic = {}; (licData || []).forEach((l) => { nomeLic[l.id] = l.operador || l.analista_nome || null; });
+      const nomeCrm: Record<string, any> = {}; (crmData || []).forEach((o) => { nomeCrm[o.id] = o.responsavel_nome || null; });
+      const nomeLic: Record<string, any> = {}; (licData || []).forEach((l) => { nomeLic[l.id] = l.operador || l.analista_nome || null; });
 
       // Agrupa por vendedor (nome + funil, pra não misturar quem atua nos 2)
       const porVendedor: Record<string, any> = {};
@@ -1174,7 +1174,7 @@ function RelComissoes() {
   // do mesmo mês: Vendedores (como sempre) e Produção (a mesma conta do RH › Comissões de Técnicos, vinda de ComissaoCalculo.ts).
   const [visao, setVisao] = useState<'vendedores'|'producao'>('vendedores');
 
-  const fmtR = (v) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
+  const fmtR = (v: any) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
 
   useEffect(() => {
     const carregar = async () => {
@@ -1221,8 +1221,8 @@ function RelComissoes() {
 
   // Etapa 7.25 (01/10/2026, pedido do usuário): OP de lote (vários veículos) guarda em cada veículo o valor do LOTE inteiro — a base da comissão é o valor de UM veículo, como na
   // Comissão de Técnicos do RH (OpLotes.ts). Exemplo real: o lote 1560.2608 tem 16 veículos de R$ 46.636,32 e só o /15 foi faturado: a base é R$ 2.914,77, não os R$ 46.636,32.
-  const divisorDe = (o) => divisorLote[baseOplDe(o.opl)] || 1;
-  const valorDe = (o) => o.valor_total != null ? Number(o.valor_total) / divisorDe(o) : o.valor_total;
+  const divisorDe = (o: any) => divisorLote[baseOplDe(o.opl)] || 1;
+  const valorDe = (o: any) => o.valor_total != null ? Number(o.valor_total) / divisorDe(o) : o.valor_total;
 
   // Calcular comissão por vendedor
   const comissoes = funcionarios.map(f => {
@@ -1248,12 +1248,12 @@ function RelComissoes() {
   // 05/10/2026 (ao testar a comissão de outubro): a OP de um vendedor sem "Recebe comissão" no RH (ou sem vendedor na OP) não entrava em bloco nenhum — só o nome do vendedor
   // aparecia num aviso, e parecia que a tela "não trazia" a nota. Agora cada uma dessas OPs aparece numa tabela com o motivo; e o vendedor com comissão mas SEM percentual
   // (a comissão sai R$ 0,00) é avisado. Quem cadastra o percentual continua sendo o RH.
-  const nomeNorm = (s) => String(s || '').toLowerCase().trim();
+  const nomeNorm = (s: any) => String(s || '').toLowerCase().trim();
   const opsSemComissao = ops.filter(o => !funcionarios.some(f => nomeNorm(f.nome) === nomeNorm(o.responsavel_comercial)));
   const vendedoresSemPercentual = comissoes.filter(c => c.opsVendedor.length > 0 && c.opsVendedor.some((o: any) => !(o._pct > 0)));
   // Quem tem "Recebe comissão" mas não vendeu nada no mês e NÃO é do Comercial/Licitações é técnico (Produção, Serralheria, Adaptação): a comissão dele está na visão Produção, e o bloco vazio aqui só confundia.
   // (14/10/2026: quem já foi desligado só aparece se vendeu no mês — o bloco vazio de um desligado ficaria na tela para sempre)
-  const ehDoComercial = (f) => f.ativo !== false && /COMERCIAL|LICITA/i.test(departamentosTexto(f, ' '));
+  const ehDoComercial = (f: any) => f.ativo !== false && /COMERCIAL|LICITA/i.test(departamentosTexto(f, ' '));
   const comissoesVisiveis = comissoes.filter(c => c.opsVendedor.length > 0 || ehDoComercial(c));
   const foraDaVisao = comissoes.filter(c => !comissoesVisiveis.includes(c));
 
@@ -1400,7 +1400,7 @@ function RelComissoes() {
                         </tr>
                       </thead>
                       <tbody>
-                        {c.opsVendedor.map((o) => {
+                        {c.opsVendedor.map((o: any) => {
                           const comOp = (Number(valorDe(o))||0) * ((Number(o._pct)||0)/100);
                           return (
                             <tr key={o.id}>
@@ -1437,7 +1437,7 @@ function RelComissoes() {
 // ── COMISSÃO DA PRODUÇÃO, SERRALHERIA E ADAPTAÇÃO ──
 // 06/10/2026 (pedido do usuário): o relatório só trazia os vendedores. Esta visão usa a MESMA conta do RH › Comissões de Técnicos (ComissaoCalculo.ts) — o número daqui é o de lá;
 // o crédito vem de quem foi apontado em "Equipe" da OP/OS (responsaveis_producao). Aprovar o fechamento continua sendo no RH.
-function RelComissoesProducao({ mes, labelMes, periodo }) {
+function RelComissoesProducao({ mes, labelMes, periodo }: { mes?: any; labelMes?: any; periodo?: any }) {
   const [situacao, setSituacao] = useState<'faturada'|'a_faturar'>('faturada');
   const [origem, setOrigem] = useState<'todos'|'adaptacao'>('todos');
   const [res, setRes] = useState<any>(null);
@@ -1445,7 +1445,7 @@ function RelComissoesProducao({ mes, labelMes, periodo }) {
   const [erro, setErro] = useState('');
   const [emitindo, setEmitindo] = useState(false);
 
-  const fmtR = (v) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
+  const fmtR = (v: any) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
 
   useEffect(() => {
     let vivo = true;
@@ -1480,12 +1480,12 @@ function RelComissoesProducao({ mes, labelMes, periodo }) {
 
   const ORDEM = ['PRODUÇÃO', 'SERRALHERIA'];
   // 14/10/2026: antes lia o texto livre do cadastro, que trazia nome de empresa de prestador ("LIFE WORK BRASIL CONSULT", "DETECH COMERCIO…") e grafias (RADIO) como se fossem departamentos
-  const depto = (t) => String(departamentoPrincipal(t.func, ORDEM)).trim().toUpperCase() || 'SEM DEPARTAMENTO';
+  const depto = (t: any) => String(departamentoPrincipal(t.func, ORDEM)).trim().toUpperCase() || 'SEM DEPARTAMENTO';
   const deptos = [...new Set(dados.map(depto))].sort((a: any, b: any) => {
     const ia = ORDEM.indexOf(a), ib = ORDEM.indexOf(b);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || String(a).localeCompare(String(b), 'pt-BR');
   });
-  const comissaoDoItem = (i, t) => i.papel === 'apoio' ? i.base * 0.001 : i.base * (Number(t.percentual) || 0) / 100;
+  const comissaoDoItem = (i: any, t: any) => i.papel === 'apoio' ? i.base * 0.001 : i.base * (Number(t.percentual) || 0) / 100;
   const totalBase = dados.reduce((s, t) => s + t.totalBase, 0);
   const totalComissao = dados.reduce((s, t) => s + t.totalComissao, 0);
   const qtdItens = new Set(dados.flatMap(t => [...t.ops, ...t.oss].map(i => i.id))).size;
@@ -1667,7 +1667,7 @@ function RelComissoesProducao({ mes, labelMes, periodo }) {
 const OP_STATUS_FINALIZADOS = [STATUS_AGUARDANDO_LIBERACAO_COMERCIAL,'Aguarda Emissao NF','Faturado e Disponivel para Entrega','Faturado'];
 const OS_STATUS_FINALIZADOS = ['Entregue','Cancelada'];
 
-function obsResumoOpl(o) {
+function obsResumoOpl(o: any) {
   const partes = [];
   if (o.observacoes_atencao) partes.push(`Atenção: ${o.observacoes_atencao}`);
   if (o.obs_devolucao) partes.push(`Devolução: ${o.obs_devolucao}`);
@@ -1678,7 +1678,7 @@ function obsResumoOpl(o) {
   return partes.join(' | ');
 }
 
-function obsResumoOs(o) {
+function obsResumoOs(o: any) {
   const partes = [];
   if (o.observacoes) partes.push(o.observacoes);
   if (o.observacoes_manutencao) partes.push(`Manutenção: ${o.observacoes_manutencao}`);
@@ -1692,8 +1692,8 @@ function obsResumoOs(o) {
 // mesma convenção de baseOplDe() usada em Engenharia/PCP/Almoxarifado/Produção.
 // (a função baseOplDe vem de OpLotes.ts, importada no topo — a mesma conta que havia aqui)
 
-function agruparLinhas(registros) {
-  const grupos = {};
+function agruparLinhas(registros: any) {
+  const grupos: Record<string, any[]> = {};
   const ordem = [];
   for (const r of registros) {
     const base = baseOplDe(r.numero);
@@ -1703,11 +1703,11 @@ function agruparLinhas(registros) {
   return ordem.map(base => {
     const itens = grupos[base];
     if (itens.length === 1) return { ...itens[0], qtd: 1, statusLista: [{ status: itens[0].status, qtd: 1 }] };
-    const lead = itens.find(i => i.numero === base) || itens[0];
-    const contagemStatus = {};
+    const lead = itens.find((i: any) => i.numero === base) || itens[0];
+    const contagemStatus: Record<string, number> = {};
     for (const i of itens) contagemStatus[i.status] = (contagemStatus[i.status] || 0) + 1;
     const statusLista = Object.entries(contagemStatus).map(([status, qtd]) => ({ status, qtd }));
-    const obsPorUnidade = itens.filter(i => i.obs && i.obs !== '—').map(i => `${i.numero}: ${i.obs}`);
+    const obsPorUnidade = itens.filter((i: any) => i.obs && i.obs !== '—').map((i: any) => `${i.numero}: ${i.obs}`);
     return {
       tipo: lead.tipo, numero: base, qtd: itens.length,
       placa: lead.placa, chassi: lead.chassi, modelo: lead.modelo, cliente: lead.cliente,
@@ -1716,7 +1716,7 @@ function agruparLinhas(registros) {
   });
 }
 
-const statusResumoTexto = (l) => l.statusLista.map(s => (l.qtd > 1 ? `${s.qtd}x ${s.status}` : s.status)).join(' | ');
+const statusResumoTexto = (l: any) => l.statusLista.map((s: any) => (l.qtd > 1 ? `${s.qtd}x ${s.status}` : s.status)).join(' | ');
 
 function RelOpsOssEmServico() {
   const [linhas, setLinhas] = useState([]);
@@ -1818,7 +1818,7 @@ function RelOpsOssEmServico() {
                     <td className="acn-texto-longo" title={l.cliente}>{l.cliente}</td>
                     <td>
                       <div className="acn-selos">
-                        {l.statusLista.map((s,si)=>(
+                        {l.statusLista.map((s: any,si: any)=>(
                           <Selo key={si} status={s.status}>
                             {l.qtd>1 ? `${s.qtd}x ` : ''}{rotuloStatus(s.status)}
                           </Selo>
@@ -1837,7 +1837,7 @@ function RelOpsOssEmServico() {
   );
 }
 
-export default function RelatoriosTab({ currentUser }) {
+export default function RelatoriosTab({ currentUser }: { currentUser?: any }) {
   // o relatório aberto tem endereço (#/relatorios/atrasadas); o Custo da mão de obra só abre para quem tem a aba RH e vê valores (a mesma regra da lista abaixo)
   const [aba, setAba] = useAbaNoEndereco({ tela: 'relatorios', permitida: a => a !== 'custohora' || (temAbaDe(currentUser, 'rh') && podeVerValores(currentUser)) });
   const ABAS = [

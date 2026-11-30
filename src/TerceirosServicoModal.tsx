@@ -60,7 +60,7 @@ function porQueSemPassos(s: any, tipo: any): string {
  * T4 (23/11/2026): `aoAbrirOrdem(id)` abre a ordem de serviço em que o serviço está, `aoImprimir(servicos)` abre a impressão do contrato e `aoMontarOrdem(servicos)` a janela de montar a ordem.
  * T5 (23/11/2026): `aoPedirPagamento(servicos)` abre o pedido de pagamento ao Financeiro; `aoRegistrarSaida`, `aoLigarSaida` e `aoDesligarSaida` cuidam da saída da Vistoria de pátio (cada uma recebe os serviços).
  */
-export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadores, choques, hoje, currentUser, verValor, onClose, aoMover, aoMudou, aoRecarregar, aoIrParaRegistro, aoAbrirOrdem, aoImprimir, aoMontarOrdem, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }) {
+export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadores, choques, hoje, currentUser, verValor, onClose, aoMover, aoMudou, aoRecarregar, aoIrParaRegistro, aoAbrirOrdem, aoImprimir, aoMontarOrdem, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }: { servico?: any; mapaTipos?: any; mapaPrestadores?: any; prestadores?: any; choques?: any; hoje?: any; currentUser?: any; verValor?: any; onClose?: any; aoMover?: any; aoMudou?: any; aoRecarregar?: any; aoIrParaRegistro?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMontarOrdem?: any; aoPedirPagamento?: any; aoRegistrarSaida?: any; aoLigarSaida?: any; aoDesligarSaida?: any }) {
   const s = servico;
   const tipo = mapaTipos.get(s.tipo_id);
   const prestador = s.prestador_id ? mapaPrestadores.get(s.prestador_id) : null;
@@ -407,7 +407,7 @@ const AJUSTE_VAZIO = { prestador_id: '', valor: '', onde: '', data_desejada: '',
  * Os carros de um cartão de grupo. `ids` são os do cartão no momento em que a janela abriu e `statusInicial` a coluna em que estavam: a janela mostra só os que AINDA estão nessa coluna
  * (um carro que saiu por um passo, pelo menu dele ou por outra pessoa, some da lista) e fecha sozinha quando não sobra nenhum.
  */
-export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPrestadores, prestadores, choques, hoje, currentUser, verValor, onClose, aoAbrir, aoMover, aoMudou, aoRecarregar, aoAbrirOrdem, aoImprimir, aoMontarOrdem, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }) {
+export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPrestadores, prestadores, choques, hoje, currentUser, verValor, onClose, aoAbrir, aoMover, aoMudou, aoRecarregar, aoAbrirOrdem, aoImprimir, aoMontarOrdem, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }: { ids?: any; statusInicial?: any; servicos?: any; mapaTipos?: any; mapaPrestadores?: any; prestadores?: any; choques?: any; hoje?: any; currentUser?: any; verValor?: any; onClose?: any; aoAbrir?: any; aoMover?: any; aoMudou?: any; aoRecarregar?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMontarOrdem?: any; aoPedirPagamento?: any; aoRegistrarSaida?: any; aoLigarSaida?: any; aoDesligarSaida?: any }) {
   const tipoDe = (s: any) => mapaTipos.get(s.tipo_id);
   const chaveDosIds = ids.join(',');
   const linhas = useMemo(

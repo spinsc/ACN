@@ -6,7 +6,7 @@ import { confirmarRemocao } from './Feedback';
 import React, { useState, useEffect, useRef } from 'react';
 import { DemandaFooter } from './AcnTabShared';
 import { logChange, useFieldHighlight, useUnreadMap } from './AuditSystem';
-import { hojeISO, diaISO, Faixa, Botao, Selo } from './Interface';
+import { hojeISO, diaISO, Faixa, Botao, Selo, type Familia } from './Interface';
 import { confirmar } from './Feedback';
 import Icone from './Icone';
 import { mdiCarSearchOutline, mdiMapMarkerPath, mdiHistory, mdiFilePdfBox, mdiLink } from '@mdi/js';
@@ -17,7 +17,7 @@ import { ligarSaida } from './TerceirosVistoria';
 // quadro e as classes acn-tabela / acn-vis-*), no lugar do estilo pintado à mão em cada elemento. Só aparência: os campos, os
 // textos, as consultas, as gravações e as regras são os da Etapa 7.41.
 // Cor do estado: "Saiu" (em campo) pede atenção; "Retornou" está resolvido.
-const FAMILIA_STATUS = { Saiu: 'atencao', Retornou: 'ok' };
+const FAMILIA_STATUS: Record<string, Familia> = { Saiu: 'atencao', Retornou: 'ok' };
 
 
 const TIPOS_SERVICO = [
@@ -28,11 +28,11 @@ const TIPOS_SERVICO = [
 // carregava (ficava velho com o sistema aberto), e saía pelo toISOString, que é a hora de Londres: o campo
 // mostrava 3h à frente. Agora é "agora" no relógio de quem está na tela, a cada novo envio.
 const agoraLocal = () => {
-  const d = new Date(); const dois = (n) => String(n).padStart(2, '0');
+  const d = new Date(); const dois = (n: any) => String(n).padStart(2, '0');
   return `${diaISO(d)}T${dois(d.getHours())}:${dois(d.getMinutes())}`;
 };
 // O responsável já nasce com o nome de quem está logado: antes o campo "voltava" para o nome ao ser apagado.
-const formVazio = (usuario) => ({
+const formVazio = (usuario: any) => ({
   tipo_servico: 'Mecanica', veiculo_placa: '', veiculo_modelo: '', km_saida: '',
   numero_documento: '', tipo_documento: 'OPL', solicitante: '',
   destino: '', responsavel_envio: usuario?.nome || '', data_saida: agoraLocal(),
@@ -42,10 +42,10 @@ const formVazio = (usuario) => ({
 // A previsão de retorno é coluna "date" (AAAA-MM-DD). new Date('2026-09-30') é meia-noite de Londres, que no
 // Brasil ainda é 29/09: a lista, a janela e o PDF mostravam o dia anterior (R16, decidida em 01/10/2026: o dia
 // sai direto do texto, nunca de new Date(texto)).
-const fmtDia = (d) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
+const fmtDia = (d: any) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
 const AVISO_ASSINATURA = 'Há uma assinatura desenhada que ainda não foi salva (botão "Salvar" logo abaixo do quadro). Registrar mesmo assim, sem ela?';
 
-function SignatureCanvas({ label, onSave, savedUrl, onRascunho }) {
+function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: any; onSave?: any; savedUrl?: any; onRascunho?: any }) {
   const ref = useRef(null);
   const drawing = useRef(false);
   const [has, setHas] = useState(false);
@@ -60,15 +60,15 @@ function SignatureCanvas({ label, onSave, savedUrl, onRascunho }) {
   useEffect(() => { onRascunho?.(has && !savedUrl); }, [has, savedUrl]);
   useEffect(() => () => onRascunho?.(false), []);
 
-  const getXY = (e) => {
+  const getXY = (e: any) => {
     const r = ref.current.getBoundingClientRect();
     // escala: no celular o canvas encolhe para caber na tela (no computador clientWidth = width, escala 1)
     const sx = ref.current.width / (ref.current.clientWidth || ref.current.width), sy = ref.current.height / (ref.current.clientHeight || ref.current.height);
     if (e.touches) return { x: (e.touches[0].clientX - r.left) * sx, y: (e.touches[0].clientY - r.top) * sy };
     return { x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sy };
   };
-  const start = (e) => { e.preventDefault(); drawing.current=true; const {x,y}=getXY(e); ref.current.getContext('2d').beginPath(); ref.current.getContext('2d').moveTo(x,y); };
-  const move = (e) => { e.preventDefault(); if(!drawing.current)return; const{x,y}=getXY(e); const ctx=ref.current.getContext('2d'); ctx.lineTo(x,y); ctx.stroke(); setHas(true); };
+  const start = (e: any) => { e.preventDefault(); drawing.current=true; const {x,y}=getXY(e); ref.current.getContext('2d').beginPath(); ref.current.getContext('2d').moveTo(x,y); };
+  const move = (e: any) => { e.preventDefault(); if(!drawing.current)return; const{x,y}=getXY(e); const ctx=ref.current.getContext('2d'); ctx.lineTo(x,y); ctx.stroke(); setHas(true); };
   const end = () => { drawing.current=false; };
   const clear = () => { ref.current.getContext('2d').clearRect(0,0,ref.current.width,ref.current.height); setHas(false); };
   const save = () => { if(has) onSave(ref.current.toDataURL('image/png')); };
@@ -102,7 +102,7 @@ function SignatureCanvas({ label, onSave, savedUrl, onRascunho }) {
 // destaque quando o campo mudou e ainda não foi visto por este usuário,
 // mesma receita do CRM/Licitações/RH.
 // ─────────────────────────────────────────────────────────────────────────────
-function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }) {
+function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }: { vistoria?: any; onClose?: any; currentUser?: any; fmtDt?: any; gerarPDF?: any }) {
   const { campoDestaque, marcarComoLido } = useFieldHighlight('vistorias_patio', v?.id, currentUser);
   const fechar = () => { marcarComoLido(); onClose(); };
 
@@ -151,7 +151,7 @@ function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }
             <div>
               <div className="acn-forte acn-vis-rotulo">Fotos de Saida:</div>
               <div className="acn-vis-fotos">
-                {v.fotos_saida.map((url,i) => (
+                {v.fotos_saida.map((url: any,i: any) => (
                   <LinkDeArquivo key={i} valor={url}>
                     <ImagemPrivada valor={url} alt="foto" className="acn-vis-foto" />
                   </LinkDeArquivo>
@@ -190,7 +190,7 @@ function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }
   );
 }
 
-export default function VistoriasPatio({ currentUser }) {
+export default function VistoriasPatio({ currentUser }: { currentUser?: any }) {
   const [vistorias, setVistorias] = useState([]);
   // começa "carregando": sem isso o primeiro desenho da tela dizia "Nenhuma vistoria registrada" antes de a leitura começar
   const [loading, setLoading] = useState(true);
@@ -208,8 +208,8 @@ export default function VistoriasPatio({ currentUser }) {
   // leitura da lista que falhou: sem isso a tela ficava em branco e parecia "nenhum veículo em campo"
   const [erroLista, setErroLista] = useState('');
   // assinatura desenhada e ainda não salva, por quadro (envio, recebimento no destino, retorno)
-  const [rascunho, setRascunho] = useState({ envio: false, receb: false, ret: false });
-  const marcaRascunho = (qual) => (v) => setRascunho(r => r[qual] === v ? r : { ...r, [qual]: v });
+  const [rascunho, setRascunho] = useState<Record<string, boolean>>({ envio: false, receb: false, ret: false });
+  const marcaRascunho = (qual: any) => (v: any) => setRascunho(r => r[qual] === v ? r : { ...r, [qual]: v });
   // trava de clique duplo (o estado só vale depois do próximo desenho da tela; a trava vale na hora)
   const salvandoRef = useRef(false);
   const retornandoRef = useRef(false);
@@ -245,7 +245,7 @@ export default function VistoriasPatio({ currentUser }) {
     setShowForm(true);
   }, []);
 
-  const abrirRetorno = (v) => { setModalRetorno(v); setRetornoForm({ km_retorno: '', obs_retorno: '', responsavel_recebimento: currentUser?.nome || '' }); setSigRet(null); };
+  const abrirRetorno = (v: any) => { setModalRetorno(v); setRetornoForm({ km_retorno: '', obs_retorno: '', responsavel_recebimento: currentUser?.nome || '' }); setSigRet(null); };
   // 26/10/2026: a Logística (aba "Aguardando Recebimento") lista as saídas que ainda não voltaram e o botão "Registrar retorno" de lá chega aqui com o id da saída em
   // window.__acnDeepLink (a aba monta depois do clique, então o recado fica no global e é lido quando a lista já carregou, como nas outras abas).
   useEffect(() => {
@@ -268,7 +268,7 @@ export default function VistoriasPatio({ currentUser }) {
 
   // Foto ou assinatura que não sobe NÃO é mais descartada em silêncio (Etapa 7.41, 05/10/2026): o envio
   // para e o motivo aparece, em vez de registrar a saída "sem foto" sem ninguém saber.
-  const uploadFotos = async (files, prefix) => {
+  const uploadFotos = async (files: any, prefix: any) => {
     const urls = []; const falhas = [];
     for (const f of files) {
       const ext = f.name.split('.').pop();
@@ -283,7 +283,7 @@ export default function VistoriasPatio({ currentUser }) {
     return urls;
   };
 
-  const uploadSig = async (dataUrl, name) => {
+  const uploadSig = async (dataUrl: any, name: any) => {
     if (!dataUrl) return null;
     try {
       const blob = await (await fetch(dataUrl)).blob();
@@ -367,14 +367,14 @@ export default function VistoriasPatio({ currentUser }) {
     } finally { retornandoRef.current = false; setRetornando(false); }
   };
 
-  const carregarScript = (url) => new Promise<void>((res, rej) => {
+  const carregarScript = (url: any) => new Promise<void>((res, rej) => {
     if (document.querySelector(`script[src="${url}"]`)) { res(); return; }
     const s = document.createElement('script'); s.src = url;
     s.onload = () => res(); s.onerror = rej;
     document.head.appendChild(s);
   });
 
-  const gerarPDF = async (v) => {
+  const gerarPDF = async (v: any) => {
     try {
       await carregarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
       await carregarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
@@ -382,7 +382,7 @@ export default function VistoriasPatio({ currentUser }) {
 
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const fmtD = (d) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+    const fmtD = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
     const fmtData = fmtDia;
 
     // Cabecalho
@@ -436,7 +436,7 @@ export default function VistoriasPatio({ currentUser }) {
     doc.text('ASSINATURAS', 14, y); y += 4;
     doc.setFont('helvetica', 'normal');
 
-    const addSig = async (url, label, x, yPos) => {
+    const addSig = async (url: any, label: any, x: any, yPos: any) => {
       doc.setFontSize(8); doc.text(label, x, yPos);
       if (url) {
         try {
@@ -497,7 +497,7 @@ export default function VistoriasPatio({ currentUser }) {
     doc.save(`Vistoria_${v.veiculo_placa||'patio'}_${hojeISO()}.pdf`);
   };
 
-  const fmtDt = (d) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+  const fmtDt = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
   const pendentes = vistorias.filter(v => v.status !== 'Retornou');
   const concluidas = vistorias.filter(v => v.status === 'Retornou');
   const { naoLidoSet: vistoriasNaoLidas } = useUnreadMap('vistorias_patio', vistorias.map(v => v.id), currentUser);

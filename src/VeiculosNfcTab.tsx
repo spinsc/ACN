@@ -11,7 +11,7 @@ import { mdiPlus } from '@mdi/js';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function calcGarantia(dataFim) {
+function calcGarantia(dataFim: any) {
   if (!dataFim) return null;
   const hoje = new Date();
   const fim  = new Date(dataFim + 'T23:59:59');
@@ -19,18 +19,18 @@ function calcGarantia(dataFim) {
 }
 
 // 7.x do NFC (23/10/2026): copiar pode falhar (navegador sem permissão, página sem https). Antes a tela dizia "URL copiada!" mesmo assim, ou não dizia nada.
-async function copiarTexto(texto) {
+async function copiarTexto(texto: any) {
   try { await navigator.clipboard.writeText(texto); return true; }
   catch { alert('Não foi possível copiar. Selecione o endereço e copie à mão.'); return false; }
 }
 
-function fmtData(d) {
+function fmtData(d: any) {
   if (!d) return '—';
   const [y, m, day] = d.split('-');
   return `${day}/${m}/${y}`;
 }
 
-function GarantiaBadge({ dataFim }) {
+function GarantiaBadge({ dataFim }: { dataFim?: any }) {
   const ativa = calcGarantia(dataFim);
   if (ativa === null) return <span className="acn-nfc-s36">Sem data</span>;
   return (
@@ -42,14 +42,14 @@ function GarantiaBadge({ dataFim }) {
 
 // ─── Autocomplete de OP/OS ───────────────────────────────────────────────────
 
-const STATUS_CLASSE = {
+const STATUS_CLASSE: Record<string, string> = {
   'Faturado':           'ok',
   'Aguarda Emissao NF': 'atencao',
   'Em Producao':        'info',
   'Finalizado':         'ok',
 };
 
-function OplAutocomplete({ oplNumero, oplId, onChange }) {
+function OplAutocomplete({ oplNumero, oplId, onChange }: { oplNumero?: any; oplId?: any; onChange?: any }) {
   // onChange(numero, id) — preenche ambos os campos
   const [busca,     setBusca]     = useState(oplNumero || '');
   const [resultados,setResultados]= useState([]);
@@ -62,12 +62,12 @@ function OplAutocomplete({ oplNumero, oplId, onChange }) {
 
   // Fecha dropdown ao clicar fora
   useEffect(() => {
-    const handler = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setAberto(false); };
+    const handler = (e: any) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setAberto(false); };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const pesquisar = (texto) => {
+  const pesquisar = (texto: any) => {
     setBusca(texto);
     if (timerRef.current) clearTimeout(timerRef.current);
     seqRef.current++;
@@ -91,7 +91,7 @@ function OplAutocomplete({ oplNumero, oplId, onChange }) {
     }, 300);
   };
 
-  const selecionar = (item) => {
+  const selecionar = (item: any) => {
     setBusca(item.opl);
     setAberto(false);
     onChange(item); // passa objeto completo
@@ -167,7 +167,7 @@ function OplAutocomplete({ oplNumero, oplId, onChange }) {
 
 // ─── Modal: Gravar Tag NFC ────────────────────────────────────────────────────
 
-function ModalGravarTag({ url, chassi, onClose }) {
+function ModalGravarTag({ url, chassi, onClose }: { url?: any; chassi?: any; onClose?: any }) {
   const [gravando,  setGravando]  = useState(false);
   const [resultado, setResultado] = useState(null); // null | 'ok' | 'erro' | 'unsupported'
   const [erroMsg,   setErroMsg]   = useState('');
@@ -329,9 +329,9 @@ const FORM_VAZIO = {
   manual_pdf_url: '', pin_acesso: '123456',
 };
 
-function ModalVeiculo({ veiculo, onClose, onSalvo }) {
+function ModalVeiculo({ veiculo, onClose, onSalvo }: { veiculo?: any; onClose?: any; onSalvo?: any }) {
   const editando = !!veiculo?.id;
-  const [form, setForm] = useState(editando ? {
+  const [form, setForm] = useState<Record<string, any>>(editando ? {
     chassi:           veiculo.chassi           || '',
     placa:            veiculo.placa             || '',
     modelo:           veiculo.modelo            || '',
@@ -391,7 +391,7 @@ function ModalVeiculo({ veiculo, onClose, onSalvo }) {
     }));
   };
 
-  const set = (k, v) => {
+  const set = (k: any, v: any) => {
     setForm(f => {
       const next = { ...f, [k]: v };
       // Recalcular datas de garantia quando data_entrega muda
@@ -438,7 +438,7 @@ function ModalVeiculo({ veiculo, onClose, onSalvo }) {
     onClose();
   };
 
-  const campo = (label, key, type = 'text', extra = {}) => (
+  const campo = (label: any, key: any, type = 'text', extra = {}) => (
     <div className="acn-nfc-c318-2">
       <label className="acn-nfc-lb115">
         {label}
@@ -470,7 +470,7 @@ function ModalVeiculo({ veiculo, onClose, onSalvo }) {
           <OplAutocomplete
             oplNumero={form.opl_numero}
             oplId={form.opl_id}
-            onChange={(item) => setForm(f => ({
+            onChange={(item: any) => setForm(f => ({
               ...f,
               opl_numero: item.opl,
               opl_id:     item.id,
@@ -595,7 +595,7 @@ function ModalVeiculo({ veiculo, onClose, onSalvo }) {
 
 // ─── Painel de Detalhe do Veículo ─────────────────────────────────────────────
 
-function PainelDetalhe({ veiculo, baseUrl, portalBaseUrl, enderecos, isAdmin, onEditar, onDeletar, onClose, carregarVeiculos }) {
+function PainelDetalhe({ veiculo, baseUrl, portalBaseUrl, enderecos, isAdmin, onEditar, onDeletar, onClose, carregarVeiculos }: { veiculo?: any; baseUrl?: any; portalBaseUrl?: any; enderecos?: any; isAdmin?: any; onEditar?: any; onDeletar?: any; onClose?: any; carregarVeiculos?: any }) {
   const [servicos, setServicos] = useState([]);
   const [chamados, setChamados] = useState([]);
   const [servLido, setServLido] = useState(false);   // 7.x: a leitura recusada não pode parecer "nenhum serviço"
@@ -673,7 +673,7 @@ function PainelDetalhe({ veiculo, baseUrl, portalBaseUrl, enderecos, isAdmin, on
     carregarServicos();
   };
 
-  const deletarServico = async (id) => {
+  const deletarServico = async (id: any) => {
     if (!await confirmar('Remover este serviço?')) return;
     const { data: apagados, error } = await supabase.from('servicos_executados_nfc').delete().eq('id', id).select('id');
     if (error || !(apagados || []).length) { alert('Não foi possível remover o serviço: ' + (error?.message || 'o banco não apagou nada') + '.'); carregarServicos(); return; }
@@ -757,7 +757,7 @@ function PainelDetalhe({ veiculo, baseUrl, portalBaseUrl, enderecos, isAdmin, on
                   </tr>
                 </thead>
                 <tbody>
-                  {(veiculo.produtos_instalados || []).map((p, i) => {
+                  {(veiculo.produtos_instalados || []).map((p: any, i: any) => {
                     // O fim da garantia vale até o fim do dia (R16, 05/10/2026): a mesma conta do selo da lista (`calcGarantia`).
                     // Antes, `new Date("AAAA-MM-DD")` era a meia-noite de Londres e a garantia virava "Expirada" no último dia.
                     const ativa = calcGarantia(p.data_fim_garantia);
@@ -1008,7 +1008,7 @@ function PainelDetalhe({ veiculo, baseUrl, portalBaseUrl, enderecos, isAdmin, on
 
 // ─── MAIN: VeiculosNfcTab ─────────────────────────────────────────────────────
 
-export default function VeiculosNfcTab({ currentUser }) {
+export default function VeiculosNfcTab({ currentUser }: { currentUser?: any }) {
   const [veiculos,    setVeiculos]    = useState([]);
   const [carregando,  setCarregando]  = useState(true);
   const [busca,       setBusca]       = useState('');
@@ -1031,7 +1031,7 @@ export default function VeiculosNfcTab({ currentUser }) {
     setCarregando(false);
   }, []);
 
-  const deletarVeiculo = async (v) => {
+  const deletarVeiculo = async (v: any) => {
     const confirm1 = await confirmar(
       `Excluir o veículo "${v.chassi}"?\n\n` +
       `Isso também irá:\n` +
@@ -1061,7 +1061,7 @@ export default function VeiculosNfcTab({ currentUser }) {
     }
 
     // Fechar painel de detalhe se estiver aberto para esse veículo
-    setDetalhe(d => (d?.id === v.id ? null : d));
+    setDetalhe((d: any) => (d?.id === v.id ? null : d));
     carregarVeiculos();
   };
 
@@ -1080,7 +1080,7 @@ export default function VeiculosNfcTab({ currentUser }) {
 
   useEffect(() => { carregarVeiculos(); carregarConfig(); }, [carregarVeiculos, carregarConfig]);
 
-  const desativarVeiculo = async (id) => {
+  const desativarVeiculo = async (id: any) => {
     if (!await confirmar('Desativar este veículo? Ele deixará de aparecer na listagem.')) return;
     await supabase.from('veiculos_nfc').update({ ativo: false }).eq('id', id);
     carregarVeiculos();
@@ -1218,8 +1218,8 @@ export default function VeiculosNfcTab({ currentUser }) {
           portalBaseUrl={portalUrl}
           enderecos={enderecos}
           isAdmin={isAdmin}
-          onEditar={(v) => { setDetalhe(null); setModalForm(v); }}
-          onDeletar={(v) => { setDetalhe(null); deletarVeiculo(v); }}
+          onEditar={(v: any) => { setDetalhe(null); setModalForm(v); }}
+          onDeletar={(v: any) => { setDetalhe(null); deletarVeiculo(v); }}
           onClose={() => setDetalhe(null)}
           carregarVeiculos={carregarVeiculos}
         />

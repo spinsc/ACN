@@ -15,7 +15,7 @@ import { horasUteis } from './utils/horasUteis';
 import { abrirVinculo, TIPO_LABEL } from './VinculoPicker';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
 import { confirmar, pedirTexto } from './Feedback';
-import { hojeISO, diaISO, Faixa, Botao, Chips, Abas, Selo } from './Interface';
+import { hojeISO, diaISO, Faixa, Botao, Chips, Abas, Selo, type Familia } from './Interface';
 import Icone from './Icone';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): a OFI aberta tem endereço próprio
@@ -28,7 +28,7 @@ import { CampoMoeda } from './CampoMoeda';
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, aberta pelo botão da Serralheria (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
 
-function fmtHHMMSS(horas) {
+function fmtHHMMSS(horas: any) {
   const total = Math.max(0, Math.floor(horas * 3600));
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
@@ -37,7 +37,7 @@ function fmtHHMMSS(horas) {
 }
 
 // SAC OS status → família de cor do guia (Etapa 12e15)
-const SAC_STATUS_FAMILIA = {
+const SAC_STATUS_FAMILIA: Record<string, Familia> = {
   'Diagnóstico':'info','Orçamento Pronto':'marca','Orç. Enviado':'atencao',
   'Aprovado':'ok','Reprovado':'erro','Em Execução':'marca',
   'Concluído':'ok','Entregue':'ok',
@@ -47,7 +47,7 @@ const SAC_STATUS_FAMILIA = {
 // Mostrada só para setores que fabricam internamente (Chicotes/Serralheria/
 // Laboratorio) — recebe pedidos roteados pelo PCP a partir da Solicitação de
 // Reposição do Almoxarifado (ver AlmoxarifadoTab.tsx/PCPTab.tsx).
-function OfiQueueSection({ setor, cor, currentUser, telaEndereco = '' }) {
+function OfiQueueSection({ setor, cor, currentUser, telaEndereco = '' }: { setor?: any; cor?: any; currentUser?: any; telaEndereco?: any }) {
   const [ofis, setOfis] = useState<any[]>([]);
   const [modalVerOfi, setModalVerOfi] = useState<any>(null);
   const [atualizando, setAtualizando] = useState<string|null>(null);
@@ -155,7 +155,7 @@ function OfiQueueSection({ setor, cor, currentUser, telaEndereco = '' }) {
 }
 
 // ─── Relatórios do Setor ──────────────────────────────────────────────────────
-function RelatoriosSetor({ setor, cor }) {
+function RelatoriosSetor({ setor, cor }: { setor?: any; cor?: any }) {
   const [filtroInicio, setFiltroInicio] = useState(() => {
     const d = new Date(); d.setDate(d.getDate() - 30);
     return diaISO(d);
@@ -183,9 +183,9 @@ function RelatoriosSetor({ setor, cor }) {
     setCarregando(false);
   };
 
-  const fmtDt   = (d) => d ? new Date(d).toLocaleDateString('pt-BR') : '—';
-  const fmtDtHr = (d) => d ? new Date(d).toLocaleString('pt-BR') : '—';
-  const fmtH    = (h) => h != null ? `${Number(h).toFixed(1)}h` : '—';
+  const fmtDt   = (d: any) => d ? new Date(d).toLocaleDateString('pt-BR') : '—';
+  const fmtDtHr = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+  const fmtH    = (h: any) => h != null ? `${Number(h).toFixed(1)}h` : '—';
 
   const agora      = new Date();
   const pendentes  = dados.filter(d => d.status === 'Pendente');
@@ -204,7 +204,7 @@ function RelatoriosSetor({ setor, cor }) {
   const porOpl: Record<string, any[]> = dados.reduce((acc: Record<string, any[]>, d)=>{ const k=d.numero_opl||'Sem OP'; if(!acc[k]) acc[k]=[]; acc[k].push(d); return acc; }, {} as Record<string, any[]>);
   const porResp: Record<string, any[]> = dados.reduce((acc: Record<string, any[]>, d)=>{ const k=d.responsavel_nome||'Nao iniciada'; if(!acc[k]) acc[k]=[]; acc[k].push(d); return acc; }, {} as Record<string, any[]>);
   // Etapa 12e15 (06/10/2026): a cor de cada situação vem da família do guia, não de hex escrito à mão.
-  const famS    = (s) => ({Pendente:'atencao','Em Andamento':'info',Concluido:'ok'})[s]||'neutro';
+  const famS    = (s: any) => ({Pendente:'atencao','Em Andamento':'info',Concluido:'ok'} as Record<string, Familia>)[s]||'neutro';
 
   const total = dados.length;
 
@@ -395,7 +395,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   const [erroLeitura, setErroLeitura] = useState('');
   const [erroCentros, setErroCentros] = useState('');
   const emAcao = useRef(new Set());
-  const umaVez = (chave, fn) => async (...args) => {
+  const umaVez = (chave: any, fn: any) => async (...args: any[]) => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -483,7 +483,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   };
 
   // ── Timer de horas úteis ──────────────────────────────────────────────────
-  const timerUteis = (d) => {
+  const timerUteis = (d: any) => {
     if (d.status !== 'Em Andamento' || !d.data_inicio) return null;
     const fim = d.pausado && d.data_pausa ? new Date(d.data_pausa) : new Date();
     const h = Math.max(0, horasUteis(new Date(d.data_inicio), fim) - (d.tempo_pausado_horas||0));
@@ -491,7 +491,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   };
 
   // ── INICIAR ───────────────────────────────────────────────────────────────
-  const abrirIniciar = (d) => { setModalIniciar(d); setResponsavelIniciar(currentUser?.nome||''); };
+  const abrirIniciar = (d: any) => { setModalIniciar(d); setResponsavelIniciar(currentUser?.nome||''); };
 
   const confirmarIniciar = umaVez('iniciar', async () => {
     if (!responsavelIniciar.trim()) { alert('Informe o responsável!'); return; }
@@ -536,8 +536,8 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   });
 
   // ── CONCLUIR (demanda regular) ────────────────────────────────────────────
-  const concluir = (d) => umaVez('concluir-' + d.id, concluirDemanda)(d);
-  const concluirDemanda = async (d) => {
+  const concluir = (d: any) => umaVez('concluir-' + d.id, concluirDemanda)(d);
+  const concluirDemanda = async (d: any) => {
     // Demanda que aponta para um item do cadastro vira saldo na prateleira, e
     // para isso precisamos saber quanto saiu da bancada DE VERDADE: pediram 44
     // e o setor pode ter feito 40 porque acabou o fio. É a mesma regra da
@@ -702,7 +702,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   });
 
   // ── PAUSAR / RETOMAR ──────────────────────────────────────────────────────
-  const pausar = (d) => umaVez('pausa-' + d.id, async () => {
+  const pausar = (d: any) => umaVez('pausa-' + d.id, async () => {
     const agora = new Date().toISOString();
     const logs = [...(d.logs_demanda||[]), { texto:'Tarefa pausada manualmente.', usuario:currentUser?.nome, hora:agora }];
     const { error } = await supabase.from('demandas_setoriais').update({ pausado:true, data_pausa:agora, logs_demanda:logs }).eq('id',d.id);
@@ -710,7 +710,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
     fetchDemandas();
   })();
 
-  const retomar = (d) => umaVez('pausa-' + d.id, async () => {
+  const retomar = (d: any) => umaVez('pausa-' + d.id, async () => {
     const agora = new Date().toISOString();
     const horasPausadas = d.data_pausa ? horasUteis(new Date(d.data_pausa), new Date()) : 0;
     const novoTotal = (d.tempo_pausado_horas||0) + horasPausadas;
@@ -758,9 +758,9 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
 
   // ── HELPERS ───────────────────────────────────────────────────────────────
   // Etapa 12e15 (06/10/2026): a cor de cada situação vem da família do guia (a cor do setor, `cor`, deixa de pintar o cabeçalho).
-  const statusFam = { Pendente:'atencao','Em Andamento':'info',Concluido:'ok' };
-  const fmtDt = (d) => d ? new Date(d).toLocaleString('pt-BR') : '—';
-  const fmtH  = (h) => h != null ? `${Number(h).toFixed(1)}h úteis` : '—';
+  const statusFam: Record<string, Familia> = { Pendente:'atencao','Em Andamento':'info',Concluido:'ok' };
+  const fmtDt = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+  const fmtH  = (h: any) => h != null ? `${Number(h).toFixed(1)}h úteis` : '—';
 
   const pendentes = demandas.filter(d=>d.status==='Pendente').length;
   const andamento = demandas.filter(d=>d.status==='Em Andamento').length;
@@ -768,8 +768,8 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   const mediaT    = tempos.length ? tempos.reduce((a,b)=>a+b,0)/tempos.length : null;
 
   // ── Badges e marca da linha para SAC ──────────────────────────────────────
-  const sacOs = (d) => d.sac_os_id ? sacOrdensMap[d.sac_os_id] : null;
-  const sacRowClasse = (d, isAjuste) => {
+  const sacOs = (d: any) => d.sac_os_id ? sacOrdensMap[d.sac_os_id] : null;
+  const sacRowClasse = (d: any, isAjuste: any) => {
     const os = sacOs(d);
     if (os) {
       if (os.status==='Reprovado') return 'acn-linha-alerta';
@@ -779,13 +779,13 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
     return undefined;
   };
 
-  const sacBadge = (d) => {
+  const sacBadge = (d: any) => {
     const os = sacOs(d);
     if (!os) return null;
     return <div className="acn-set-selo-linha"><Selo familia={SAC_STATUS_FAMILIA[os.status]||'neutro'} ponto={false}>{os.numero_os}</Selo></div>;
   };
 
-  const sacFlagBadge = (d) => {
+  const sacFlagBadge = (d: any) => {
     const os = sacOs(d);
     if (!os) return null;
     if (os.status==='Reprovado') return <Selo familia="erro" ponto={false}>REPROVADO</Selo>;
@@ -796,11 +796,11 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   };
 
   // ── Ações por linha ───────────────────────────────────────────────────────
-  const abrirObs = (d) => { setModalObs(d); setObsTexto(''); };
-  const botaoPausa = (d) => d.pausado
+  const abrirObs = (d: any) => { setModalObs(d); setObsTexto(''); };
+  const botaoPausa = (d: any) => d.pausado
     ? <Botao key="ret" pequeno icone={mdiPlay} onClick={()=>retomar(d)}>RETOMAR</Botao>
     : <Botao key="pau" pequeno icone={mdiPause} onClick={()=>pausar(d)}>PAUSAR</Botao>;
-  const renderAcoes = (d) => {
+  const renderAcoes = (d: any) => {
     const isAjuste = d.descricao?.startsWith('[AJUSTE]');
     const os = sacOs(d);
 
@@ -1071,7 +1071,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
             <div className="acn-modal-corpo acn-form-cheio">
               {(modalObs.logs_demanda||[]).length>0 && (
                 <div className="acn-quadro acn-eng-logs">
-                  {(modalObs.logs_demanda||[]).map((l,i)=>(
+                  {(modalObs.logs_demanda||[]).map((l: any,i: any)=>(
                     <div key={i} className="acn-eng-log">
                       <span className="acn-ajuda">{l.hora?new Date(l.hora).toLocaleString('pt-BR'):''} · {l.usuario||''}</span>
                       <div>{l.texto}</div>

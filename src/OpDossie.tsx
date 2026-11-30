@@ -32,10 +32,10 @@ import { QuadroServicosLigados } from './TerceirosLigados';
 import { QuadroFiscalDaOp } from './FiscalProntidaoTela';
 
 // Entrada, prazo e data do pedido são colunas do tipo date, e a data dos vínculos mistura date e data com hora: `diaBR` lê do texto a data pura e converte a que tem hora (R16, 05/10/2026; antes `new Date(d)`: 0 de 32 batiam com o banco).
-const fmtD   = (d) => diaBR(d);
-const fmtDH  = (d) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
-const fmtR   = (v) => (v == null || v === '' ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
-const fmtH   = (h) => `${Number(h || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h`;
+const fmtD   = (d: any) => diaBR(d);
+const fmtDH  = (d: any) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
+const fmtR   = (v: any) => (v == null || v === '' ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+const fmtH   = (h: any) => `${Number(h || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h`;
 
 // `tom` escolhe a cor do título da seção por token do guia (antes cada grupo tinha o seu hexadecimal escrito à mão; o roxo virou a cor da marca)
 const GRUPOS = [
@@ -51,7 +51,7 @@ const GRUPOS = [
 
 /** O que a faixa e o PDF dizem quando o banco recusou alguma leitura. Leitura que falha não vale como "nenhum". */
 const AVISO_INCOMPLETO = 'Este dossiê pode estar incompleto: o que não foi lido não aparece aqui, e isso não quer dizer que não exista.';
-export const frasePorFalhas = (falhas) => `Não foi possível ler: ${(falhas || []).join(', ')}. ${AVISO_INCOMPLETO}`;
+export const frasePorFalhas = (falhas: any) => `Não foi possível ler: ${(falhas || []).join(', ')}. ${AVISO_INCOMPLETO}`;
 
 const Secao = ({ titulo, tom = 'ink', children, vazio = undefined }: { titulo: any; tom?: string; children?: any; vazio?: any }) => (
   <div className="acn-dos-sec" data-tom={tom}>
@@ -60,19 +60,19 @@ const Secao = ({ titulo, tom = 'ink', children, vazio = undefined }: { titulo: a
   </div>
 );
 
-const Campo = ({ rot, children }) => (
+const Campo = ({ rot, children }: { rot?: any; children?: any }) => (
   <div>
     <div className="acn-dos-rot">{rot}</div>
     <div className="acn-dos-val">{children ?? '—'}</div>
   </div>
 );
 
-const Grade = ({ children, min = 150 }) => (
+const Grade = ({ children, min = 150 }: { children?: any; min?: any }) => (
   <div className={'acn-dos-grade' + (min === 120 ? ' m120' : min === 160 ? ' m160' : '')}>{children}</div>
 );
 
 // ── Lista de vínculos de um grupo ────────────────────────────────────────────
-function ListaVinculos({ itens, valorNaoLido }) {
+function ListaVinculos({ itens, valorNaoLido }: { itens?: any; valorNaoLido?: any }) {
   if (!itens.length) return null;
   return (
     <div className="acn-rolagem">
@@ -82,7 +82,7 @@ function ListaVinculos({ itens, valorNaoLido }) {
           <th>Responsável</th><th>Aberto em</th><th className="acn-dir">Valor</th>
         </tr></thead>
         <tbody>
-          {itens.map(v => (
+          {itens.map((v: any) => (
             <tr key={`${v.tipo}:${v.id}`}>
               <td>
                 <div className="acn-dos-vinc-nome">
@@ -111,7 +111,7 @@ function ListaVinculos({ itens, valorNaoLido }) {
 }
 
 // ── O dossiê ─────────────────────────────────────────────────────────────────
-export function DossieOp({ op, dossieCarregado = null }) {
+export function DossieOp({ op, dossieCarregado = null }: { op?: any; dossieCarregado?: any }) {
   const [d, setD] = useState(dossieCarregado);
   const [carregando, setCarregando] = useState(!dossieCarregado);
   const [gerandoPdf, setGerandoPdf] = useState(false);
@@ -142,8 +142,8 @@ export function DossieOp({ op, dossieCarregado = null }) {
   const valorDaOpNaoLido = falhas.includes('valor da OP');
   const valorDasComprasNaoLido = falhas.includes('valor das compras');
   if (verLote) return <DossieLote base={baseDoLote(o.opl)} onVoltar={() => setVerLote(false)} />;
-  const porGrupo = (g) => vinculos.filter(v => v.grupo === g);
-  const totalHoras = tempos.reduce((s, t) => s + t.horas, 0);
+  const porGrupo = (g: any) => vinculos.filter((v: any) => v.grupo === g);
+  const totalHoras = tempos.reduce((s: any, t: any) => s + t.horas, 0);
 
   const baixarPdf = async () => {
     if (pdfOcupado.current) return;
@@ -194,7 +194,7 @@ export function DossieOp({ op, dossieCarregado = null }) {
             ⚠️ {pendencias.length} pendência(s) em aberto nesta OP
           </div>
           <div className="acn-dos-pend-txt">
-            {pendencias.map(p => `${p.setor || p.grupo}: ${p.titulo}`).join(' · ')}
+            {pendencias.map((p: any) => `${p.setor || p.grupo}: ${p.titulo}`).join(' · ')}
           </div>
         </div>
       )}
@@ -218,14 +218,14 @@ export function DossieOp({ op, dossieCarregado = null }) {
           </Grade>
           {irmas.length > 0 && (
             <div className="acn-dos-lote">
-              Lote: mais {irmas.length} unidade(s) — {irmas.map(i => i.opl).join(', ')}
+              Lote: mais {irmas.length} unidade(s) — {irmas.map((i: any) => i.opl).join(', ')}
             </div>
           )}
         </Secao>
 
         {/* ── Origem da venda ── */}
         <Secao titulo="Origem da venda" tom="info"
-          vazio={falhas.some(f => /card do CRM|pedido da licitação|licitação|formação/i.test(f))
+          vazio={falhas.some((f: any) => /card do CRM|pedido da licitação|licitação|formação/i.test(f))
             ? 'Não foi possível ler a origem da venda agora (veja o aviso no alto).'
             : 'Sem card do CRM nem empenho de licitação ligados — OP criada direto.'}>
           {(origem.oportunidade || origem.licitacao || origem.formacoes.length) ? (
@@ -243,7 +243,7 @@ export function DossieOp({ op, dossieCarregado = null }) {
               {origem.formacoes.length > 0 && (
                 <div className="acn-dos-formacao">
                   <strong>Formação de preços:</strong>{' '}
-                  {origem.formacoes.map(f => `${f.nome || 'sem nome'} v${f.versao || 1}${f.vencedora ? ' (oficial)' : ''}`).join(' · ')}
+                  {origem.formacoes.map((f: any) => `${f.nome || 'sem nome'} v${f.versao || 1}${f.vencedora ? ' (oficial)' : ''}`).join(' · ')}
                 </div>
               )}
             </>
@@ -306,7 +306,7 @@ export function DossieOp({ op, dossieCarregado = null }) {
         {tempos.length > 0 && (
           <Secao titulo={`Tempo por setor — ${fmtH(totalHoras)} no total`} tom="marca">
             <Grade min={120}>
-              {tempos.map(t => <Campo key={t.setor} rot={t.setor}>{fmtH(t.horas)}</Campo>)}
+              {tempos.map((t: any) => <Campo key={t.setor} rot={t.setor}>{fmtH(t.horas)}</Campo>)}
             </Grade>
           </Secao>
         )}
@@ -315,7 +315,7 @@ export function DossieOp({ op, dossieCarregado = null }) {
         {marcos.length > 0 && (
           <Secao titulo="Marcos" tom="info">
             <Grade min={160}>
-              {marcos.map(m => <Campo key={m.etapa} rot={m.etapa}>{fmtDH(m.data)}</Campo>)}
+              {marcos.map((m: any) => <Campo key={m.etapa} rot={m.etapa}>{fmtDH(m.data)}</Campo>)}
             </Grade>
           </Secao>
         )}
@@ -323,7 +323,7 @@ export function DossieOp({ op, dossieCarregado = null }) {
         {/* ── Acompanhamento do comercial ── */}
         {acompanhamentos.length > 0 && (
           <Secao titulo={`Acompanhamento (${acompanhamentos.length})`} tom="atencao">
-            {acompanhamentos.map(a => (
+            {acompanhamentos.map((a: any) => (
               <div key={a.id} className="acn-dos-nota">
                 <div className="acn-dos-meta">{fmtDH(a.criado_em)} · {a.usuario_nome || '—'}{a.setor ? ` · ${a.setor}` : ''}</div>
                 <div className="acn-dos-nota-texto">{a.texto}</div>
@@ -337,7 +337,7 @@ export function DossieOp({ op, dossieCarregado = null }) {
           vazio={falhas.includes('histórico') ? 'Não foi possível ler o histórico agora (veja o aviso no alto).' : 'Sem eventos registrados.'}>
           {logs.length ? (
             <div className="acn-dos-log">
-              {logs.map(l => (
+              {logs.map((l: any) => (
                 <div key={l.id} className="acn-dos-log-item">
                   <div className="acn-dos-meta">
                     {fmtDH(l.data_hora)} · <strong>{l.setor || '—'}</strong> · {l.usuario_nome || '—'}
@@ -357,7 +357,7 @@ export function DossieOp({ op, dossieCarregado = null }) {
 }
 
 // ── PDF ──────────────────────────────────────────────────────────────────────
-async function gerarPdfDossie(d, setGerando) {
+async function gerarPdfDossie(d: any, setGerando: any) {
   setGerando(true);
   try {
     const { jsPDF } = await import('jspdf');
@@ -368,13 +368,13 @@ async function gerarPdfDossie(d, setGerando) {
     let y = 16;
 
     const novaPagina = (precisa = 12) => { if (y + precisa > 285) { doc.addPage(); y = 16; } };
-    const titulo = (t, cor = [15, 118, 110]) => {
+    const titulo = (t: any, cor = [15, 118, 110]) => {
       novaPagina(14);
       doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5);
       doc.setTextColor(cor[0], cor[1], cor[2]);
       doc.text(t, 14, y); doc.setTextColor(0, 0, 0); y += 5;
     };
-    const tabela = (head, body) => {
+    const tabela = (head: any, body: any) => {
       if (!body.length) return;
       autoTable(doc, {
         head: [head], body, startY: y, theme: 'grid',
@@ -417,18 +417,18 @@ async function gerarPdfDossie(d, setGerando) {
       ['Licitação', origem.licitacao ? `${origem.licitacao.numero || ''} —${origem.licitacao.orgao || ''}` : '—'],
       ['Empenho / pedido', origem.pedido ? `${origem.pedido.documento || 's/ documento'} — ${origem.pedido.quantidade} un. em ${fmtD(origem.pedido.data_pedido)}` : '—'],
       ['Formação de preços', origem.formacoes.length
-        ? origem.formacoes.map(f => `${f.nome || 'sem nome'} v${f.versao || 1}${f.vencedora ? ' (oficial)' : ''}`).join('; ') : '—'],
+        ? origem.formacoes.map((f: any) => `${f.nome || 'sem nome'} v${f.versao || 1}${f.vencedora ? ' (oficial)' : ''}`).join('; ') : '—'],
     ]);
 
     const vendidos = o.itens_vendidos || [], bom = o.bom_itens || [], conf = o.kit_conferencia?.linhas || [];
     if (vendidos.length || bom.length) {
       titulo('VENDIDO × BOM × SEPARADO');
       if (vendidos.length) tabela(['Vendido ao cliente', 'Qt', 'Descrição'],
-        vendidos.map(i => [i.nome || '—', String(i.quantidade ?? '—'), i.descricao || '']));
+        vendidos.map((i: any) => [i.nome || '—', String(i.quantidade ?? '—'), i.descricao || '']));
       if (bom.length) {
         // 06/11/2026: por ITEM, como a separação do Almoxarifado (os itens iguais da BOM somados; a conferência antiga, linha a linha, vem somada por item)
         const itensDaBom = conferenciaInicial(o);
-        const comSerial = conf.some(x => String(x?.seriais || '').trim());   // o serial de cada item (separação do Almoxarifado, 23/10/2026) só ganha coluna quando existe
+        const comSerial = conf.some((x: any) => String(x?.seriais || '').trim());   // o serial de cada item (separação do Almoxarifado, 23/10/2026) só ganha coluna quando existe
         tabela(['BOM (material da OP)', 'Qt', 'Separado', ...(comSerial ? ['Serial(is)'] : []), 'Observação'],
           itensDaBom.map(b => [b.nome || '—', String(b.planejado ?? '—'), conf.length ? String(b.separado ?? '—') : '—', ...(comSerial ? [b.seriais || ''] : []), conf.length ? (b.obs || '') : '']));
       }
@@ -437,16 +437,16 @@ async function gerarPdfDossie(d, setGerando) {
     if (pendencias.length) {
       titulo(`PENDÊNCIAS EM ABERTO (${pendencias.length})`, [180, 83, 9]);
       tabela(['Setor', 'O quê', 'Situação', 'Responsável', 'Aberto em'],
-        pendencias.map(p => [p.setor || p.grupo, p.titulo, p.status || '—', p.responsavel || '—', fmtD(p.data)]));
+        pendencias.map((p: any) => [p.setor || p.grupo, p.titulo, p.status || '—', p.responsavel || '—', fmtD(p.data)]));
     }
 
     const valorDasComprasNaoLido = falhas.includes('valor das compras');
     GRUPOS.forEach(g => {
-      const itens = vinculos.filter(v => v.grupo === g.id);
+      const itens = vinculos.filter((v: any) => v.grupo === g.id);
       if (!itens.length) return;
       titulo(`${g.titulo.replace(/^[^ ]+ /, '').toUpperCase()} (${itens.length})`);
       tabela(['Nº', 'O quê', 'Setor', 'Situação', 'Responsável', 'Data', 'Valor'],
-        itens.map(v => [
+        itens.map((v: any) => [
           v.numero || '—', `${v.titulo}${v.porTexto ? ' [por menção]' : ''}`, v.setor || '—',
           v.status || '—', v.responsavel || '—', fmtD(v.data), g.id === 'compra' && valorDasComprasNaoLido ? 'não lido' : v.valor != null ? fmtR(v.valor) : '—',
         ]));
@@ -454,16 +454,16 @@ async function gerarPdfDossie(d, setGerando) {
 
     if (tempos.length) {
       titulo('TEMPO POR SETOR', [124, 58, 237]);
-      tabela(['Setor', 'Horas'], tempos.map(t => [t.setor, fmtH(t.horas)]));
+      tabela(['Setor', 'Horas'], tempos.map((t: any) => [t.setor, fmtH(t.horas)]));
     }
     if (marcos.length) {
       titulo('MARCOS', [8, 145, 178]);
-      tabela(['Etapa', 'Quando'], marcos.map(m => [m.etapa, fmtDH(m.data)]));
+      tabela(['Etapa', 'Quando'], marcos.map((m: any) => [m.etapa, fmtDH(m.data)]));
     }
     if (logs.length) {
       titulo(`LINHA DO TEMPO (${logs.length})`, [51, 65, 85]);
       tabela(['Quando', 'Setor', 'Usuário', 'Evento'],
-        logs.map(l => [fmtDH(l.data_hora), l.setor || '—', l.usuario_nome || '—', l.evento || '']));
+        logs.map((l: any) => [fmtDH(l.data_hora), l.setor || '—', l.usuario_nome || '—', l.evento || '']));
     }
 
     const paginas = doc.getNumberOfPages();
@@ -492,17 +492,17 @@ export function RelDossieOp() {
   const [lote, setLote] = useState(null);
   const lotesAchados = (() => {
     const porBase = new Map();
-    (opcoes || []).forEach(op => { if (/\/\d+$/.test(String(op.opl || '').trim())) porBase.set(baseDoLote(op.opl), (porBase.get(baseDoLote(op.opl)) || 0) + 1); });
+    (opcoes || []).forEach((op: any) => { if (/\/\d+$/.test(String(op.opl || '').trim())) porBase.set(baseDoLote(op.opl), (porBase.get(baseDoLote(op.opl)) || 0) + 1); });
     return [...porBase.entries()].filter(([, n]) => n > 1);
   })();
 
-  const buscar = async (e) => {
+  const buscar = async (e: any) => {
     e?.preventDefault?.();
     if (!termo.trim() || ocupado.current) return;
     ocupado.current = true;
     setBuscando(true); setDossie(null); setLote(null); setErro('');
     try {
-      const falhas = [];
+      const falhas: string[] = [];
       const ops = await buscarOps(termo, falhas);
       if (!ops.length && falhas.length) { setOpcoes(null); setErro('Não foi possível buscar agora: o banco não respondeu. Isso não quer dizer que a OP não exista — tente de novo.'); return; }
       setOpcoes(ops);
@@ -515,7 +515,7 @@ export function RelDossieOp() {
     }
   };
 
-  const abrir = async (op) => {
+  const abrir = async (op: any) => {
     setMontando(true); setErro('');
     try {
       const d = await carregarDossie(op.id);
@@ -553,7 +553,7 @@ export function RelDossieOp() {
           ))}
           <div className="acn-dos-opcoes-tit">{opcoes.length} OPs encontradas — escolha uma:</div>
           <div className="acn-dos-opcoes-lista">
-            {opcoes.map(op => (
+            {opcoes.map((op: any) => (
               <Botao key={op.id} className="acn-dos-opcao" onClick={() => abrir(op)}>
                 <strong>{op.opl}</strong> — {op.cliente_nome || '—'} · {op.status_geral}
               </Botao>
@@ -577,7 +577,7 @@ export function RelDossieOp() {
 }
 
 // ── Modal: o dossiê aberto por cima do detalhe da OP ─────────────────────────
-export function ModalDossieOp({ op, onClose }) {
+export function ModalDossieOp({ op, onClose }: { op?: any; onClose?: any }) {
   return (
     <div className="modal-overlay acn-dos-fundo"
       onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>

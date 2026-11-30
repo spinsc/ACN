@@ -22,24 +22,24 @@ import { podeVerValores } from './utils/permissoes';
 import { tratarFalhaDeArquivoNovo } from './VersaoNova';
 import { LinkOpl } from './AcnTabShared';
 
-const fmtD  = (d) => diaBR(d);
-const fmtDH = (d) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
-const fmtR  = (v) => (v == null || v === '' ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+const fmtD  = (d: any) => diaBR(d);
+const fmtDH = (d: any) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
+const fmtR  = (v: any) => (v == null || v === '' ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 
 /** "A1704.2610/05" → "A1704.2610" (o número do lote). */
-export const baseDoLote = (opl) => String(opl || '').trim().replace(/\/\d+$/, '');
+export const baseDoLote = (opl: any) => String(opl || '').trim().replace(/\/\d+$/, '');
 /** "A1704.2610/05" → "05" (o número da unidade; "—" se a OP não tiver sufixo). */
 import { textosDasOps, legendaDasUnidades } from './TextosDaOp';
-const sufixoDe = (opl) => (String(opl || '').match(/\/(\d+)$/) || [])[1] || '—';
+const sufixoDe = (opl: any) => (String(opl || '').match(/\/(\d+)$/) || [])[1] || '—';
 
-const TITULO_GRUPO = {
+const TITULO_GRUPO: Record<string, string> = {
   demanda: 'Demandas dos setores', compra: 'Compras', engenharia: 'Engenharia', ajuste: 'Ajustes',
   qualidade: 'Qualidade', frete: 'Frete', agendamento: 'Agendamentos', anexo: 'Anexos',
 };
 const ORDEM_GRUPOS = ['demanda', 'compra', 'engenharia', 'ajuste', 'qualidade', 'frete', 'agendamento', 'anexo'];
 
 /** Lê todas as OPs do lote e o dossiê de cada uma (de 4 em 4, para não afogar o banco). `aoProgresso(feitas, total)` avisa a tela. */
-export async function carregarLote(base, aoProgresso: (feitas: number, total: number) => void = () => {}) {
+export async function carregarLote(base: any, aoProgresso: (feitas: number, total: number) => void = () => {}) {
   const b = baseDoLote(base);
   // o próprio número do lote (OP sem sufixo) também entra, caso exista
   const [sufixadas, avulsa] = await Promise.all([
@@ -60,11 +60,11 @@ export async function carregarLote(base, aoProgresso: (feitas: number, total: nu
 }
 
 /** Tudo o que a tela e o PDF mostram, já calculado (puro: não lê nada do banco). */
-export function resumirLote(dados) {
+export function resumirLote(dados: any) {
   const ds = dados.dossies;
-  const ops = ds.map(d => d.op);
+  const ops = ds.map((d: any) => d.op);
   const primeira = ops[0] || {};
-  const unidades = ds.map(d => {
+  const unidades = ds.map((d: any) => {
     const o = d.op;
     const et = etapaDaOp(o.status_geral, o);
     const desde = desdeQuandoNaEtapa(o, d.logs);
@@ -78,56 +78,56 @@ export function resumirLote(dados) {
   });
   // quantas unidades em cada situação
   const porSituacao = new Map();
-  unidades.forEach(u => porSituacao.set(u.situacao, (porSituacao.get(u.situacao) || 0) + 1));
+  unidades.forEach((u: any) => porSituacao.set(u.situacao, (porSituacao.get(u.situacao) || 0) + 1));
   // itens vendidos: o que é igual em todas as unidades aparece uma vez; se diferirem, cada variação vem com as suas unidades
   const gruposDeItens = new Map();
-  ds.forEach(d => {
+  ds.forEach((d: any) => {
     const itens = Array.isArray(d.op.itens_vendidos) ? d.op.itens_vendidos : [];
-    const chave = JSON.stringify(itens.map(i => [i.nome || '', i.quantidade ?? '', i.descricao || '']));
+    const chave = JSON.stringify(itens.map((i: any) => [i.nome || '', i.quantidade ?? '', i.descricao || '']));
     if (!gruposDeItens.has(chave)) gruposDeItens.set(chave, { itens, unidades: [] });
     gruposDeItens.get(chave).unidades.push(sufixoDe(d.op.opl));
   });
   // vínculos (compras, demandas, frete...): o mesmo registro ligado a várias unidades vira uma linha só, com a lista das unidades
   const unicos = new Map();
-  ds.forEach(d => d.vinculos.forEach(v => {
+  ds.forEach((d: any) => d.vinculos.forEach((v: any) => {
     const k = `${v.grupo}|${v.tipo}:${v.id}`;
     if (!unicos.has(k)) unicos.set(k, { ...v, unidades: [] });
     unicos.get(k).unidades.push(sufixoDe(d.op.opl));
   }));
   const vinculos = [...unicos.values()];
   const pendencias = pendenciasEmAberto(vinculos);
-  const valorTotal = ops.reduce((s, o) => s + (Number(o.valor_total) || 0), 0);
+  const valorTotal = ops.reduce((s: any, o: any) => s + (Number(o.valor_total) || 0), 0);
   // 12e77: o que o dossiê de cada unidade NÃO conseguiu ler (nomes de `carregarDossie().falhas`), com as unidades afetadas. Leitura que falha não vale como "nenhuma":
   // a tela e o PDF avisam que o dossiê está incompleto, e o valor do lote não é mostrado como número se o valor de alguma OP não foi lido (a soma sairia menor, calada)
   const falhasPorNome = new Map();
-  ds.forEach(d => (d.falhas || []).forEach(nome => falhasPorNome.set(nome, [...(falhasPorNome.get(nome) || []), sufixoDe(d.op.opl)])));
+  ds.forEach((d: any) => (d.falhas || []).forEach((nome: any) => falhasPorNome.set(nome, [...(falhasPorNome.get(nome) || []), sufixoDe(d.op.opl)])));
   const falhas = [...falhasPorNome.entries()].map(([rotulo, unidades]) => ({ rotulo, unidades }));
   const valorNaoLido = falhasPorNome.has('valor da OP');
   // fluxo misto (M2): o fluxo do lote deixa de ser "o da primeira OP"; o destino também pode mudar de uma unidade para outra
   const fluxos = resumoDosFluxosDoLote(ops);
   const porDestino = new Map();
-  ops.forEach(o => { const d = [o.destino_cidade, o.destino_uf].filter(Boolean).join('/'); if (d) porDestino.set(d, [...(porDestino.get(d) || []), sufixoDe(o.opl)]); });
+  ops.forEach((o: any) => { const d = [o.destino_cidade, o.destino_uf].filter(Boolean).join('/'); if (d) porDestino.set(d, [...(porDestino.get(d) || []), sufixoDe(o.opl)]); });
   const destino = porDestino.size <= 1 ? ([...porDestino.keys()][0] || '') : [...porDestino.entries()].map(([d, us]) => `${d} (${textoUnidades(us, ops.length)})`).join(' · ');
   return {
     base: dados.base, n: ops.length, primeira, origem: ds[0]?.origem || {}, unidades, porSituacao: [...porSituacao.entries()], fluxos, destino,
     gruposDeItens: [...gruposDeItens.values()], vinculos, pendencias, valorTotal, falhas, valorNaoLido,
     textos: textosDasOps(ops, o => '/' + sufixoDe(o.opl)),
-    prazoMin: ops.map(o => o.prazo_entrega_comercial || o.data_prevista_entrega).filter(Boolean).sort()[0] || null,
-    prazoMax: ops.map(o => o.prazo_entrega_comercial || o.data_prevista_entrega).filter(Boolean).sort().slice(-1)[0] || null,
+    prazoMin: ops.map((o: any) => o.prazo_entrega_comercial || o.data_prevista_entrega).filter(Boolean).sort()[0] || null,
+    prazoMax: ops.map((o: any) => o.prazo_entrega_comercial || o.data_prevista_entrega).filter(Boolean).sort().slice(-1)[0] || null,
   };
 }
 
 /** "todas (20)" quando a linha vale para todas as unidades; senão "/01, /02". */
-const textoUnidades = (lista, total) => (lista.length >= total && total > 1 ? `todas (${total})` : lista.map(s => '/' + s).join(', '));
+const textoUnidades = (lista: any, total: any) => (lista.length >= total && total > 1 ? `todas (${total})` : lista.map((s: any) => '/' + s).join(', '));
 
 /** 12e77: "compras (todas (20)), fretes (/02)" — o que não foi lido e em quais unidades; vazio se tudo foi lido. */
-export const fraseDasFalhas = (falhas, total) => (falhas || []).map(f => `${f.rotulo} (${textoUnidades(f.unidades, total)})`).join(', ');
+export const fraseDasFalhas = (falhas: any, total: any) => (falhas || []).map((f: any) => `${f.rotulo} (${textoUnidades(f.unidades, total)})`).join(', ');
 const AVISO_INCOMPLETO = 'Este dossiê pode estar incompleto: o que não foi lido não aparece aqui, e isso não quer dizer que não exista.';
 /** O valor do lote só vira número quando o valor de todas as OPs foi lido. */
-const valorDoLoteTexto = (r, valor) => (r.valorNaoLido ? 'não lido' : valor);
+const valorDoLoteTexto = (r: any, valor: any) => (r.valorNaoLido ? 'não lido' : valor);
 
 /** Monta o PDF do lote e devolve o documento (quem chama salva). `comHistorico`: inclui a linha do tempo de cada OP. */
-export async function montarPdfDossieLote(dados, { comHistorico = true, verValores = true } = {}) {
+export async function montarPdfDossieLote(dados: any, { comHistorico = true, verValores = true } = {}) {
   const { jsPDF } = await import('jspdf');
   const autoTable = (await import('jspdf-autotable')).default;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -135,11 +135,11 @@ export async function montarPdfDossieLote(dados, { comHistorico = true, verValor
   const o = r.primeira;
   let y = 16;
   const novaPagina = (precisa = 12) => { if (y + precisa > 285) { doc.addPage(); y = 16; } };
-  const titulo = (t, cor = [15, 118, 110]) => {
+  const titulo = (t: any, cor = [15, 118, 110]) => {
     novaPagina(14); doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5);
     doc.setTextColor(cor[0], cor[1], cor[2]); doc.text(t, 14, y); doc.setTextColor(0, 0, 0); y += 5;
   };
-  const tabela = (head, body, extra = {}) => {
+  const tabela = (head: any, body: any, extra = {}) => {
     if (!body.length) return;
     autoTable(doc, { head: [head], body, startY: y, theme: 'grid',
       headStyles: { fillColor: [30, 41, 59], fontSize: 7, textColor: 255 }, bodyStyles: { fontSize: 7, cellPadding: 1.4 },
@@ -187,13 +187,13 @@ export async function montarPdfDossieLote(dados, { comHistorico = true, verValor
   titulo('ITENS VENDIDOS (POR CARRO)');
   r.gruposDeItens.forEach(g => {
     if (r.gruposDeItens.length > 1) { novaPagina(10); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.text(`Unidades ${textoUnidades(g.unidades, r.n)}:`, 14, y); y += 4; }
-    tabela(['Item', 'Qt por carro', 'Descrição'], g.itens.map(i => [i.nome || '—', String(i.quantidade ?? '—'), i.descricao || '']));
+    tabela(['Item', 'Qt por carro', 'Descrição'], g.itens.map((i: any) => [i.nome || '—', String(i.quantidade ?? '—'), i.descricao || '']));
   });
   if (!r.gruposDeItens.some(g => g.itens.length)) { doc.setFontSize(8); doc.text('Nenhum item vendido registrado.', 14, y); y += 6; }
 
   titulo('CARRO A CARRO');
   tabela(['Unid.', ...(r.fluxos.misto ? ['Fluxo'] : []), 'Modelo', 'Chassi', 'Placa', 'Situação', 'Onde está', 'Há', 'Pend.'],
-    r.unidades.map(u => ['/' + u.sufixo, ...(r.fluxos.misto ? [u.fluxo] : []), u.modelo || '—', u.chassi || (r.fluxos.misto && u.envio ? 'envio' : '—'), u.placa || (r.fluxos.misto && u.envio ? 'envio' : '—'), u.situacao, u.onde, u.desde, u.pendencias ? String(u.pendencias) : '—']));
+    r.unidades.map((u: any) => ['/' + u.sufixo, ...(r.fluxos.misto ? [u.fluxo] : []), u.modelo || '—', u.chassi || (r.fluxos.misto && u.envio ? 'envio' : '—'), u.placa || (r.fluxos.misto && u.envio ? 'envio' : '—'), u.situacao, u.onde, u.desde, u.pendencias ? String(u.pendencias) : '—']));
 
   if (r.pendencias.length) {
     titulo(`PENDÊNCIAS EM ABERTO (${r.pendencias.length})`, [180, 83, 9]);
@@ -210,11 +210,11 @@ export async function montarPdfDossieLote(dados, { comHistorico = true, verValor
   });
 
   if (comHistorico) {
-    dados.dossies.forEach(d => {
+    dados.dossies.forEach((d: any) => {
       if (!d.logs.length) return;
       doc.addPage(); y = 16;
       titulo(`HISTÓRICO — ${d.op.opl} (${d.logs.length} evento(s))`, [51, 65, 85]);
-      tabela(['Quando', 'Setor', 'Usuário', 'Evento'], d.logs.map(l => [fmtDH(l.data_hora), l.setor || '—', l.usuario_nome || '—', l.evento || '']),
+      tabela(['Quando', 'Setor', 'Usuário', 'Evento'], d.logs.map((l: any) => [fmtDH(l.data_hora), l.setor || '—', l.usuario_nome || '—', l.evento || '']),
         { columnStyles: { 0: { cellWidth: 28 }, 1: { cellWidth: 22 }, 2: { cellWidth: 28 } } });
     });
   }
@@ -237,7 +237,7 @@ const Secao = ({ titulo, tom = undefined, children }: { titulo: any; tom?: any; 
 );
 
 /** `semTitulo`: quando embutido na janela do lote (OpLote.tsx), que já tem o título; cada unidade da tabela abre o detalhe da sua OP. */
-export function DossieLote({ base, onVoltar = null, semTitulo = false }) {
+export function DossieLote({ base, onVoltar = null, semTitulo = false }: { base?: any; onVoltar?: any; semTitulo?: any }) {
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
   const [progresso, setProgresso] = useState({ feitas: 0, total: 0 });
@@ -341,7 +341,7 @@ export function DossieLote({ base, onVoltar = null, semTitulo = false }) {
             {g.itens.length ? (
               <table className="acn-dlote-tab">
                 <thead><tr><th>Item</th><th>Qt por carro</th><th>Descrição</th></tr></thead>
-                <tbody>{g.itens.map((it, k) => (
+                <tbody>{g.itens.map((it: any, k: any) => (
                   <tr key={k}><td>{it.nome || '—'}</td><td><strong>{it.quantidade ?? '—'}</strong></td><td className="acn-dlote-mudo">{it.descricao || ''}</td></tr>
                 ))}</tbody>
               </table>
@@ -354,7 +354,7 @@ export function DossieLote({ base, onVoltar = null, semTitulo = false }) {
         <div className="acn-rolagem">
           <table className="acn-dlote-tab larga">
             <thead><tr><th>Unid.</th>{r.fluxos.misto && <th>Fluxo</th>}<th>Modelo</th><th>Chassi</th><th>Placa</th><th>Situação</th><th>Onde está</th><th>Há</th><th>Pend.</th></tr></thead>
-            <tbody>{r.unidades.map(u => (
+            <tbody>{r.unidades.map((u: any) => (
               <tr key={u.id}>
                 <td><LinkOpl opl={u.opl} currentUser={usuario} /></td>{r.fluxos.misto && <td>{u.fluxo}</td>}<td>{u.modelo || '—'}</td>
                 {r.fluxos.misto && u.envio
@@ -402,11 +402,11 @@ export function DossieLote({ base, onVoltar = null, semTitulo = false }) {
       })}
 
       <Secao titulo="Histórico de cada OP">
-        {dados.dossies.map(d => (
+        {dados.dossies.map((d: any) => (
           <details key={d.op.id} className="acn-dlote-det">
             <summary>{d.op.opl} — {d.logs.length} evento(s)</summary>
             <table className="acn-dlote-tab">
-              <tbody>{d.logs.map((l, k) => (
+              <tbody>{d.logs.map((l: any, k: any) => (
                 <tr key={k}><td className="acn-nowrap">{fmtDH(l.data_hora)}</td><td>{l.setor || '—'}</td><td>{l.usuario_nome || '—'}</td><td>{l.evento}</td></tr>
               ))}</tbody>
             </table>

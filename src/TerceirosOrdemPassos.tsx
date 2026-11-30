@@ -33,7 +33,7 @@ function opcoesDoPrestadorDaOrdem(prestadores: any[], servicos: any[], atualId =
     .map(p => ({ id: p.id, rotulo: p.ativo ? p.nome : `${p.nome} (inativo)` }));
 }
 
-const CabecalhoDaJanela = ({ titulo, onClose }) => (
+const CabecalhoDaJanela = ({ titulo, onClose }: { titulo?: any; onClose?: any }) => (
   <div className="acn-modal-cab">
     <span className="modal-title">{titulo}</span>
     <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
@@ -41,7 +41,7 @@ const CabecalhoDaJanela = ({ titulo, onClose }) => (
 );
 
 /** A escolha de arquivos da cópia assinada: lista o que foi escolhido, com o botão de tirar cada um. */
-function EscolhaDeArquivos({ arquivos, setArquivos, desabilitado, id }) {
+function EscolhaDeArquivos({ arquivos, setArquivos, desabilitado, id }: { arquivos?: any; setArquivos?: any; desabilitado?: any; id?: any }) {
   const ref = useRef<HTMLInputElement>(null);
   const escolher = (lista: FileList | null) => {
     const novos = Array.from(lista || []);
@@ -80,7 +80,7 @@ function erroDosArquivos(arquivos: File[], jaTem = 0): string | null {
 
 // ═══ MONTAR ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** `aoGravar(resposta, servicosDeAntes)` recebe o que o banco confirmou (a ordem e todos os serviços). */
-export function ModalMontarOrdem({ servicos, tipos, prestadores, onClose, aoGravar, aoRecarregar }) {
+export function ModalMontarOrdem({ servicos, tipos, prestadores, onClose, aoGravar, aoRecarregar }: { servicos?: any; tipos?: any; prestadores?: any; onClose?: any; aoGravar?: any; aoRecarregar?: any }) {
   const hoje = hojeISO();
   const ids = servicos.map((s: any) => s.id);
   const opcoes = useMemo(() => opcoesDoPrestadorDaOrdem(prestadores, servicos), [prestadores, ids.join(',')]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -146,7 +146,7 @@ export function ModalMontarOrdem({ servicos, tipos, prestadores, onClose, aoGrav
 }
 
 // ═══ ENVIAR ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-export function ModalEnviarOrdem({ ordem, servicos, onClose, aoGravar, aoRecarregar }) {
+export function ModalEnviarOrdem({ ordem, servicos, onClose, aoGravar, aoRecarregar }: { ordem?: any; servicos?: any; onClose?: any; aoGravar?: any; aoRecarregar?: any }) {
   const hoje = hojeISO();
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [dataReal, setDataReal] = useState(hoje);
@@ -209,7 +209,7 @@ export function ModalEnviarOrdem({ ordem, servicos, onClose, aoGravar, aoRecarre
 
 // ═══ RETORNO ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** Fecha a ordem: o dia em que as peças voltaram e o valor final de CADA serviço (obrigatório, até para quem não vê valores: o mesmo do "dar como realizado"). */
-export function ModalRetornoDaOrdem({ ordem, servicos, currentUser, onClose, aoGravar, aoRecarregar }) {
+export function ModalRetornoDaOrdem({ ordem, servicos, currentUser, onClose, aoGravar, aoRecarregar }: { ordem?: any; servicos?: any; currentUser?: any; onClose?: any; aoGravar?: any; aoRecarregar?: any }) {
   const hoje = hojeISO();
   const veV = veValores(currentUser);
   const ids = servicos.map((s: any) => s.id);
@@ -234,7 +234,7 @@ export function ModalRetornoDaOrdem({ ordem, servicos, currentUser, onClose, aoG
     if (e) { setErro(e); return; }
     if (!(await confirmar(`Fechar a ordem ${ordem.numero}?\n\nOs ${servicos.length} serviços serão dados como realizados em ${diaCompleto(data)}, cada um com o valor final que você informou, e o sistema guarda o seu nome como quem conferiu. Não dá para fechar só parte da ordem.`))) return;
     setErro(''); setOcupado(true);
-    const r = await realizarOrdem(ordem.id, data, ids.map(id => ({ servico_id: id, valor_final: valorFinalParaGravar(valores[id]) })), observacao, ordem.status);
+    const r = await realizarOrdem(ordem.id, data, ids.map((id: any) => ({ servico_id: id, valor_final: valorFinalParaGravar(valores[id]) })), observacao, ordem.status);
     setOcupado(false);
     if (!r.ok) { setErro(r.erro); if (r.reler) aoRecarregar?.(); return; }
     aoGravar(r.dados);
@@ -289,7 +289,7 @@ export function ModalRetornoDaOrdem({ ordem, servicos, currentUser, onClose, aoG
 
 // ═══ EDITAR ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** Antes do envio: prestador, dia do envio, previsão e observação. Depois do envio: previsão, observação e a cópia assinada (trocar ou acrescentar). */
-export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGravar, aoRecarregar }) {
+export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGravar, aoRecarregar }: { ordem?: any; servicos?: any; prestadores?: any; onClose?: any; aoGravar?: any; aoRecarregar?: any }) {
   const hoje = hojeISO();
   const montada = ordem.status === 'montada';
   const opcoes = useMemo(() => opcoesDoPrestadorDaOrdem(prestadores, servicos, ordem.prestador_id), [prestadores, servicos.length, ordem.prestador_id]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -385,7 +385,7 @@ export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGrav
 }
 
 // ═══ INCLUIR MAIS SERVIÇOS ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-export function ModalIncluirNaOrdem({ ordem, todos, mapaTipos, prestador, onClose, aoGravar, aoRecarregar }) {
+export function ModalIncluirNaOrdem({ ordem, todos, mapaTipos, prestador, onClose, aoGravar, aoRecarregar }: { ordem?: any; todos?: any; mapaTipos?: any; prestador?: any; onClose?: any; aoGravar?: any; aoRecarregar?: any }) {
   const candidatos = useMemo(() => candidatosParaOrdem(todos, mapaTipos).filter((s: any) => !prestador || prestadorFazOTipo(prestador, s.tipo_id)), [todos, mapaTipos, prestador]);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [erro, setErro] = useState('');

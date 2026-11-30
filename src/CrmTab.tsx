@@ -240,7 +240,7 @@ function mascaraOpComLetra(valor: string): string {
 // PAINEL COTAÇÕES DENTRO DO CARD CRM
 // Wrapper local que carrega config de visibilidade e delega ao CotacoesCrmPanel
 // ─────────────────────────────────────────────────────────────────────────────
-function CotacoesCrmPanelCrm({ oportunidadeId, currentUser }) {
+function CotacoesCrmPanelCrm({ oportunidadeId, currentUser }: { oportunidadeId?: any; currentUser?: any }) {
   const [cfg, setCfg] = React.useState({ verCustos: false, verFornec: false, verMarkup: false });
   const isAdmin = ['Admin','Gerente','Gerente Comercial'].includes(perfilComPoderes(currentUser));
 
@@ -665,7 +665,7 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
     if (modalOp?.cliente_id) {
       supabase.from('clientes').select('id,nome').eq('id', modalOp.cliente_id).single()
         .then(({ data }) => {
-          if (data) setFormOp(f => ({ ...f, _cliente_nome: data.nome }));
+          if (data) setFormOp((f: any) => ({ ...f, _cliente_nome: data.nome }));
         });
     }
   }, [modalOp]);
@@ -3640,9 +3640,9 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                   </thead>
                   <tbody>
                     {(() => {
-                      const baseOplDe = (opl) => (opl || '').replace(/\/\d+$/, '');
-                      const sufixoNum = (opl) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
-                      const semDado = (v) => !v || !String(v).trim();
+                      const baseOplDe = (opl: any) => (opl || '').replace(/\/\d+$/, '');
+                      const sufixoNum = (opl: any) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
+                      const semDado = (v: any) => !v || !String(v).trim();
                       const hoje = hojeISO();
 
                       const basesJaRenderizadas = new Set();
@@ -3793,9 +3793,9 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                         const rep = irmaos[0];
                         // fluxo misto (M2): a unidade de envio não tem chassi nem placa, então não entra na conta do que falta
                         const irmaosComVeiculo = loteTemEnvioEProducao(irmaos) ? irmaos.filter((o: any) => !ehUnidadeDeEnvio(o)) : irmaos;
-                        const qtdSemChassi = irmaosComVeiculo.filter(o => semDado(o.chassi)).length;
-                        const qtdSemPlaca  = irmaosComVeiculo.filter(o => semDado(o.placa)).length;
-                        const qtdSemModelo = irmaosComVeiculo.filter(o => semDado(o.modelo)).length;
+                        const qtdSemChassi = irmaosComVeiculo.filter((o: any) => semDado(o.chassi)).length;
+                        const qtdSemPlaca  = irmaosComVeiculo.filter((o: any) => semDado(o.placa)).length;
+                        const qtdSemModelo = irmaosComVeiculo.filter((o: any) => semDado(o.modelo)).length;
                         const todasLoteSelecionadas = irmaos.every((o:any) => oplsSelecionadas.has(o.id));
                         const maisParada = irmaos.map((o:any) => desdeOpls[o.id]).filter(Boolean)
                           .sort((a:any, b:any) => new Date(a.data).getTime() - new Date(b.data).getTime())[0];
@@ -3872,7 +3872,7 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                                 </div>
                               </td>
                             </tr>
-                            {expandido && irmaos.map(o => renderLinhaOpl(o))}
+                            {expandido && irmaos.map((o: any) => renderLinhaOpl(o))}
                           </React.Fragment>
                         );
                       });
@@ -3983,9 +3983,9 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                 <div key={key}>
                   <label className="acn-label">{label}</label>
                   {key === 'valor_registrado'
-                    ? <CampoMoeda className="acn-input" value={formOp[key]||''} placeholder={placeholder} onChange={reais => setFormOp(f => ({...f, [key]: reais}))} />
+                    ? <CampoMoeda className="acn-input" value={formOp[key]||''} placeholder={placeholder} onChange={reais => setFormOp((f: any) => ({...f, [key]: reais}))} />
                     : <input className="acn-input" type={type||'text'} value={formOp[key]||''} placeholder={placeholder}
-                        onChange={e => setFormOp(f => ({...f, [key]: e.target.value}))} />}
+                        onChange={e => setFormOp((f: any) => ({...f, [key]: e.target.value}))} />}
                 </div>
               ))}
 
@@ -3993,8 +3993,8 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                 <label className="acn-label">Cliente (opcional)</label>
                 <ClienteAutocomplete
                   value={formOp._cliente_nome || ''}
-                  onChange={v => setFormOp(f => ({ ...f, _cliente_nome: v, cliente_id: null }))}
-                  onSelect={c => setFormOp(f => ({ ...f, _cliente_nome: c.nome, cliente_id: c.id }))}
+                  onChange={v => setFormOp((f: any) => ({ ...f, _cliente_nome: v, cliente_id: null }))}
+                  onSelect={c => setFormOp((f: any) => ({ ...f, _cliente_nome: c.nome, cliente_id: c.id }))}
                   placeholder="Vincular cliente do cadastro..."
                 />
                 {formOp.cliente_id && (
@@ -4008,7 +4008,7 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                 <label className="acn-label">Responsável / Operador</label>
                 <ColaboradorSelect departamentos={DEPTOS.comercial}
                   value={formOp.responsavel_nome||''}
-                  onChange={v => setFormOp(f => ({...f, responsavel_nome: v}))}
+                  onChange={v => setFormOp((f: any) => ({...f, responsavel_nome: v}))}
                   placeholder="Selecione o operador"
                 />
               </div>
@@ -4020,33 +4020,33 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                 <div>
                   <label className="acn-label">Nome *</label>
                   <input className="acn-input" placeholder="Nome do contato"
-                    value={formOp.nome_contato||''} onChange={e => setFormOp(f => ({...f, nome_contato: e.target.value}))} />
+                    value={formOp.nome_contato||''} onChange={e => setFormOp((f: any) => ({...f, nome_contato: e.target.value}))} />
                 </div>
                 <div className="acn-grade-2">
                   <div>
                     <label className="acn-label">Telefone</label>
                     <CampoTelefone valor={formOp.contato||''} placeholder="(99) 99999-9999"
-                      onChange={v => setFormOp(f => ({...f, contato: v}))} />
+                      onChange={v => setFormOp((f: any) => ({...f, contato: v}))} />
                   </div>
                   <div>
                     <label className="acn-label">E-mail</label>
                     <input className="acn-input" placeholder="email@exemplo.com"
-                      value={formOp.contato_email||''} onChange={e => setFormOp(f => ({...f, contato_email: e.target.value}))} />
+                      value={formOp.contato_email||''} onChange={e => setFormOp((f: any) => ({...f, contato_email: e.target.value}))} />
                   </div>
                 </div>
                 <div className="acn-grade-2">
                   <div>
                     <label className="acn-label">Próximo Contato</label>
                     <input type="date" className="acn-input"
-                      value={formOp.prox_contato||''} onChange={e => setFormOp(f => ({...f, prox_contato: e.target.value}))} />
+                      value={formOp.prox_contato||''} onChange={e => setFormOp((f: any) => ({...f, prox_contato: e.target.value}))} />
                   </div>
                   <div>
                     <label className="acn-label">Hora do Contato</label>
                     <input type="time" className="acn-input"
-                      value={formOp.hora_prox_contato||''} onChange={e => setFormOp(f => ({...f, hora_prox_contato: e.target.value}))} />
+                      value={formOp.hora_prox_contato||''} onChange={e => setFormOp((f: any) => ({...f, hora_prox_contato: e.target.value}))} />
                   </div>
                 </div>
-                <ParticipantesPicker value={participantesDe(formOp)} onChange={v => setFormOp(f => ({...f, participantes: v}))} donoEmail={currentUser?.email} rotulo="Quem mais acompanha este contato (aparece na agenda deles)" />
+                <ParticipantesPicker value={participantesDe(formOp)} onChange={v => setFormOp((f: any) => ({...f, participantes: v}))} donoEmail={currentUser?.email} rotulo="Quem mais acompanha este contato (aparece na agenda deles)" />
               </div>
 
               {/* ── Empresa / Faturamento ── */}
@@ -4377,7 +4377,7 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                 <RichTextInput
                   mencoes
                   value={novoAndamento}
-                  onChange={v => setNovoAndamento(v)}
+                  onChange={(v: any) => setNovoAndamento(v)}
                   placeholder="Descreva o andamento da negociação... @Nome pra mencionar, selecione um trecho pra formatar"
                   minHeight={54}
                   style={{ fontSize:11 }} />
@@ -4567,7 +4567,7 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                 <label className="acn-label">Nº da OP Vinculada (formato XXXX.XXXX)</label>
                 <input className="acn-input" value={formVenda.numero_op||''} placeholder="Ex: 2024.0001"
                   maxLength={9}
-                  onChange={e => setFormVenda(f => ({...f, numero_op: mascaraOp(e.target.value)}))}
+                  onChange={e => setFormVenda((f: any) => ({...f, numero_op: mascaraOp(e.target.value)}))}
                 />
                 <div className="acn-ajuda">Formato XXXX.XXXX — identifica a OP de produção desta venda filha</div>
               </div>
@@ -4582,15 +4582,15 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                 <div key={key}>
                   <label className="acn-label">{label}</label>
                   {key.startsWith('valor_')
-                    ? <CampoMoeda className="acn-input" value={formVenda[key]||''} placeholder={placeholder} onChange={reais => setFormVenda(f => ({...f,[key]:reais}))} />
+                    ? <CampoMoeda className="acn-input" value={formVenda[key]||''} placeholder={placeholder} onChange={reais => setFormVenda((f: any) => ({...f,[key]:reais}))} />
                     : <input className="acn-input" value={formVenda[key]||''} placeholder={placeholder}
-                        onChange={e => setFormVenda(f => ({...f,[key]:e.target.value}))} />}
+                        onChange={e => setFormVenda((f: any) => ({...f,[key]:e.target.value}))} />}
                 </div>
               ))}
 
               <div>
                 <label className="acn-label">Status Faturamento</label>
-                <select className="acn-input" value={formVenda.status_faturamento} onChange={e => setFormVenda(f => ({...f, status_faturamento: e.target.value}))}>
+                <select className="acn-input" value={formVenda.status_faturamento} onChange={e => setFormVenda((f: any) => ({...f, status_faturamento: e.target.value}))}>
                   <option value="pendente">Pendente</option>
                   <option value="faturado">✓ Faturado</option>
                   <option value="cancelado">✕ Cancelado</option>
@@ -4602,13 +4602,13 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                   <div>
                     <label className="acn-label">Número da NF</label>
                     <input className="acn-input" value={formVenda.numero_nf||''} placeholder="Ex: 004821"
-                      onChange={e => setFormVenda(f => ({...f, numero_nf:e.target.value}))}
+                      onChange={e => setFormVenda((f: any) => ({...f, numero_nf:e.target.value}))}
                     />
                   </div>
                   <div>
                     <label className="acn-label">Data do Faturamento</label>
                     <input className="acn-input" type="date" value={formVenda.data_faturamento||''}
-                      onChange={e => setFormVenda(f => ({...f, data_faturamento:e.target.value}))}
+                      onChange={e => setFormVenda((f: any) => ({...f, data_faturamento:e.target.value}))}
                     />
                   </div>
                 </>
@@ -4618,7 +4618,7 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                 <label className="acn-label">Operador Responsável (Vendedor)</label>
                 <ColaboradorSelect departamentos={DEPTOS.comercial}
                   value={formVenda.operador_nome||''}
-                  onChange={v => setFormVenda(f => ({...f, operador_nome:v}))}
+                  onChange={v => setFormVenda((f: any) => ({...f, operador_nome:v}))}
                   placeholder="Selecione o operador"
                 />
               </div>
@@ -4627,7 +4627,7 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                 <label className="acn-label">Observações</label>
                 <MencaoTextarea value={formVenda.observacoes||''} rows={2}
                   placeholder="Notas adicionais sobre esta venda / adesão... @Nome para mencionar"
-                  onChange={v => setFormVenda(f => ({...f, observacoes:v}))} />
+                  onChange={v => setFormVenda((f: any) => ({...f, observacoes:v}))} />
               </div>
             </div>
 
@@ -4724,7 +4724,7 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                     <div className="acn-crm-ab-radios">
                       {([['ordinaria','📄 Ordinária'],['ata','📋 Ata de Registro']] as const).map(([t,label]) => (
                         <label key={t} className="acn-crm-ab-radio">
-                          <input type="radio" checked={formOp.tipo_licitacao===t} onChange={() => setFormOp(f => ({...f, tipo_licitacao:t}))} />
+                          <input type="radio" checked={formOp.tipo_licitacao===t} onChange={() => setFormOp((f: any) => ({...f, tipo_licitacao:t}))} />
                           {label}
                         </label>
                       ))}
@@ -4749,9 +4749,9 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                   <div key={key} className="acn-crm-ab-campo" style={campoDestaque(key)}>
                     <div className="acn-label">{label}</div>
                     {key === 'valor_registrado'
-                      ? <CampoMoeda className="acn-input" value={formOp[key]||''} placeholder={placeholder} onChange={reais => setFormOp(f => ({...f, [key]: reais}))} />
+                      ? <CampoMoeda className="acn-input" value={formOp[key]||''} placeholder={placeholder} onChange={reais => setFormOp((f: any) => ({...f, [key]: reais}))} />
                       : <input className="acn-input" type={type||'text'} value={formOp[key]||''} placeholder={placeholder}
-                          onChange={e => setFormOp(f => ({...f, [key]: e.target.value}))} />}
+                          onChange={e => setFormOp((f: any) => ({...f, [key]: e.target.value}))} />}
                   </div>
                 ))}
 
@@ -4771,14 +4771,14 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                       <input className="acn-input" type="text" value={formOp.numero_pv||''} placeholder="0000" maxLength={4}
                         disabled={pvTravado}
                         title={pvTravado ? 'PV já atribuído. Só administradores e gerentes podem alterar o número.' : undefined}
-                        onChange={e => setFormOp(f => ({...f, numero_pv: e.target.value.replace(/\D/g, '').slice(0, 4)}))} />
+                        onChange={e => setFormOp((f: any) => ({...f, numero_pv: e.target.value.replace(/\D/g, '').slice(0, 4)}))} />
                     </div>
                   );
                 })()}
 
                 <div className="acn-crm-ab-campo" style={campoDestaque('estagio_id')}>
                   <div className="acn-label">Estágio</div>
-                  <select className="acn-input" value={formOp.estagio_id||''} onChange={e => setFormOp(f => ({...f, estagio_id: e.target.value}))}>
+                  <select className="acn-input" value={formOp.estagio_id||''} onChange={e => setFormOp((f: any) => ({...f, estagio_id: e.target.value}))}>
                     <option value="">— Selecione —</option>
                     {estagiosFunil.map(e => (
                       <option key={e.id} value={e.id}>{e.nome}</option>
@@ -4813,14 +4813,14 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                     <div className="acn-label">Carros previstos <span className="acn-crm-ab-dica">· quantos carros se espera empenhar</span></div>
                     <input className="acn-input acn-crm-prev-in" type="text" inputMode="numeric" placeholder="qtd" aria-label="Carros previstos"
                       value={formOp.carros_previstos ?? ''}
-                      onChange={e => setFormOp(f => ({ ...f, carros_previstos: e.target.value.replace(/\D/g, '').slice(0, 5) }))} />
+                      onChange={e => setFormOp((f: any) => ({ ...f, carros_previstos: e.target.value.replace(/\D/g, '').slice(0, 5) }))} />
                   </div>
                 )}
 
                 {isGanho(getEst(formOp.estagio_id)) && (
                   <div className="acn-crm-ab-campo" style={campoDestaque('empresa_vencedora')}>
                     <div className="acn-label">Empresa Vencedora *</div>
-                    <Chips ativo={formOp.empresa_vencedora || ''} onChange={emp => setFormOp(f => ({...f, empresa_vencedora: emp}))} rotulo="Empresa vencedora"
+                    <Chips ativo={formOp.empresa_vencedora || ''} onChange={emp => setFormOp((f: any) => ({...f, empresa_vencedora: emp}))} rotulo="Empresa vencedora"
                       itens={[{ id: 'ACN', rotulo: 'ACN' }, { id: 'DETECH', rotulo: 'DETECH' }]} />
                   </div>
                 )}
@@ -4828,7 +4828,7 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                 {isPerdido(getEst(formOp.estagio_id)) && (
                   <div className="acn-crm-ab-campo" style={campoDestaque('motivo_perda')}>
                     <div className="acn-label">Motivo da Perda</div>
-                    <textarea className="acn-input" value={formOp.motivo_perda||''} onChange={e => setFormOp(f => ({...f, motivo_perda: e.target.value}))}
+                    <textarea className="acn-input" value={formOp.motivo_perda||''} onChange={e => setFormOp((f: any) => ({...f, motivo_perda: e.target.value}))}
                       rows={2} placeholder="Descreva o motivo..." />
                   </div>
                 )}
@@ -4837,14 +4837,14 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                   <div className="acn-label">Cliente (opcional)</div>
                   <ClienteAutocomplete
                     value={formOp._cliente_nome || ''}
-                    onChange={v => setFormOp(f => ({ ...f, _cliente_nome: v, cliente_id: null }))}
-                    onSelect={c => setFormOp(f => ({ ...f, _cliente_nome: c.nome, cliente_id: c.id }))}
+                    onChange={v => setFormOp((f: any) => ({ ...f, _cliente_nome: v, cliente_id: null }))}
+                    onSelect={c => setFormOp((f: any) => ({ ...f, _cliente_nome: c.nome, cliente_id: c.id }))}
                     placeholder="Vincular cliente..." />
                 </div>
 
                 <div className="acn-crm-ab-campo" style={campoDestaque('responsavel_nome')}>
                   <div className="acn-label">Responsável</div>
-                  <ColaboradorSelect departamentos={DEPTOS.comercial} value={formOp.responsavel_nome||''} onChange={v => setFormOp(f => ({...f, responsavel_nome: v}))} placeholder="Selecione o operador" />
+                  <ColaboradorSelect departamentos={DEPTOS.comercial} value={formOp.responsavel_nome||''} onChange={v => setFormOp((f: any) => ({...f, responsavel_nome: v}))} placeholder="Selecione o operador" />
                 </div>
 
                 <div className="acn-crm-ab-contato">
@@ -4853,34 +4853,34 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
                   <div className="acn-crm-ab-campo" style={campoDestaque('nome_contato')}>
                     <div className="acn-label">Nome *</div>
                     <input className="acn-input" placeholder="Nome do contato"
-                      value={formOp.nome_contato||''} onChange={e => setFormOp(f => ({...f, nome_contato: e.target.value}))} />
+                      value={formOp.nome_contato||''} onChange={e => setFormOp((f: any) => ({...f, nome_contato: e.target.value}))} />
                   </div>
                   <div className="acn-crm-ab-grade2">
                     <div className="acn-crm-ab-campo" style={campoDestaque('contato')}>
                       <div className="acn-label">Telefone</div>
                       <CampoTelefone valor={formOp.contato||''} placeholder="(99) 99999-9999"
-                        onChange={v => setFormOp(f => ({...f, contato: v}))} />
+                        onChange={v => setFormOp((f: any) => ({...f, contato: v}))} />
                     </div>
                     <div className="acn-crm-ab-campo" style={campoDestaque('contato_email')}>
                       <div className="acn-label">E-mail</div>
                       <input className="acn-input" placeholder="email@exemplo.com"
-                        value={formOp.contato_email||''} onChange={e => setFormOp(f => ({...f, contato_email: e.target.value}))} />
+                        value={formOp.contato_email||''} onChange={e => setFormOp((f: any) => ({...f, contato_email: e.target.value}))} />
                     </div>
                   </div>
                   <div className="acn-crm-ab-grade2">
                     <div className="acn-crm-ab-campo" style={campoDestaque('prox_contato')}>
                       <div className="acn-label acn-crm-ab-rot-icone"><Icone path={mdiCalendarOutline} size={12} /> Próximo Contato</div>
                       <input type="date" className="acn-input"
-                        value={formOp.prox_contato||''} onChange={e => setFormOp(f => ({...f, prox_contato: e.target.value}))} />
+                        value={formOp.prox_contato||''} onChange={e => setFormOp((f: any) => ({...f, prox_contato: e.target.value}))} />
                     </div>
                     <div className="acn-crm-ab-campo" style={campoDestaque('hora_prox_contato')}>
                       <div className="acn-label acn-crm-ab-rot-icone"><Icone path={mdiClockOutline} size={12} /> Hora do Contato</div>
                       <input type="time" className="acn-input"
-                        value={formOp.hora_prox_contato||''} onChange={e => setFormOp(f => ({...f, hora_prox_contato: e.target.value}))} />
+                        value={formOp.hora_prox_contato||''} onChange={e => setFormOp((f: any) => ({...f, hora_prox_contato: e.target.value}))} />
                     </div>
                   </div>
                   <div>
-                    <ParticipantesPicker value={participantesDe(formOp)} onChange={v => setFormOp(f => ({...f, participantes: v}))} donoEmail={currentUser?.email} rotulo="Quem mais acompanha este contato (aparece na agenda deles)" />
+                    <ParticipantesPicker value={participantesDe(formOp)} onChange={v => setFormOp((f: any) => ({...f, participantes: v}))} donoEmail={currentUser?.email} rotulo="Quem mais acompanha este contato (aparece na agenda deles)" />
                   </div>
                 </div>
               </div>

@@ -25,7 +25,7 @@ const LIMITE_LISTA = 200;
 
 const CLIENTE_VAZIO = {
   nome: '', tipo: 'PF', documento: '', nome_contato: '', cargo_contato: '',
-  empresa: '', empresa_id: null, _empresa_nome: '',
+  empresa: '', empresa_id: null as string | null, _empresa_nome: '',
   telefones: [{ numero: '', tipo: 'Principal' }],
   emails: [{ email: '', tipo: 'Principal' }],
   endereco: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '', cep: '', observacoes: '',
@@ -34,27 +34,27 @@ const CLIENTE_VAZIO = {
 const ESTADOS_BR = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
 
 // ─── TelefoneList ─────────────────────────────────────────────────────────────
-function TelefoneList({ list, setList, readonly }) {
+function TelefoneList({ list, setList, readonly }: { list?: any; setList?: any; readonly?: any }) {
   return (
     <div>
-      {list.map((t, i) => (
+      {list.map((t: any, i: any) => (
         <div key={i} className="acn-cli-linha">
           <CampoTelefone className="acn-input acn-cli-in2" placeholder="Telefone / WhatsApp" semAviso
             valor={t.numero} disabled={readonly}
-            onChange={v => setList(l => l.map((x, j) => j===i ? {...x, numero:v} : x))} />
+            onChange={v => setList((l: any) => l.map((x: any, j: any) => j===i ? {...x, numero:v} : x))} />
           <select className="acn-input acn-cli-in1" value={t.tipo} disabled={readonly}
-            onChange={e => setList(l => l.map((x, j) => j===i ? {...x, tipo:e.target.value} : x))}>
+            onChange={e => setList((l: any) => l.map((x: any, j: any) => j===i ? {...x, tipo:e.target.value} : x))}>
             {['Principal','Celular','WhatsApp','Fixo','Comercial','Outro'].map(o => <option key={o}>{o}</option>)}
           </select>
           {!readonly && list.length > 1 && (
             <Botao pequeno variante="perigo-sec"
-              onClick={async () => { if (!await confirmarRemocao('este telefone', !t.numero)) return; setList(l => l.filter((_,j) => j!==i)); }}>×</Botao>
+              onClick={async () => { if (!await confirmarRemocao('este telefone', !t.numero)) return; setList((l: any) => l.filter((_: any,j: any) => j!==i)); }}>×</Botao>
           )}
         </div>
       ))}
       {!readonly && (
         <Botao pequeno
-          onClick={() => setList(l => [...l, { numero:'', tipo:'Celular' }])}>
+          onClick={() => setList((l: any) => [...l, { numero:'', tipo:'Celular' }])}>
           + Telefone
         </Botao>
       )}
@@ -63,27 +63,27 @@ function TelefoneList({ list, setList, readonly }) {
 }
 
 // ─── EmailList ────────────────────────────────────────────────────────────────
-function EmailList({ list, setList, readonly }) {
+function EmailList({ list, setList, readonly }: { list?: any; setList?: any; readonly?: any }) {
   return (
     <div>
-      {list.map((e, i) => (
+      {list.map((e: any, i: any) => (
         <div key={i} className="acn-cli-linha">
           <input type="email" className="acn-input acn-cli-in2" placeholder="email@exemplo.com"
             value={e.email} disabled={readonly}
-            onChange={ev => setList(l => l.map((x,j) => j===i ? {...x, email:ev.target.value} : x))} />
+            onChange={ev => setList((l: any) => l.map((x: any,j: any) => j===i ? {...x, email:ev.target.value} : x))} />
           <select className="acn-input acn-cli-in1" value={e.tipo} disabled={readonly}
-            onChange={ev => setList(l => l.map((x,j) => j===i ? {...x, tipo:ev.target.value} : x))}>
+            onChange={ev => setList((l: any) => l.map((x: any,j: any) => j===i ? {...x, tipo:ev.target.value} : x))}>
             {['Principal','Comercial','NFe','Contato','Outro'].map(o => <option key={o}>{o}</option>)}
           </select>
           {!readonly && list.length > 1 && (
             <Botao pequeno variante="perigo-sec"
-              onClick={async () => { if (!await confirmarRemocao('este e-mail', !e.email)) return; setList(l => l.filter((_,j) => j!==i)); }}>×</Botao>
+              onClick={async () => { if (!await confirmarRemocao('este e-mail', !e.email)) return; setList((l: any) => l.filter((_: any,j: any) => j!==i)); }}>×</Botao>
           )}
         </div>
       ))}
       {!readonly && (
         <Botao pequeno
-          onClick={() => setList(l => [...l, { email:'', tipo:'Contato' }])}>
+          onClick={() => setList((l: any) => [...l, { email:'', tipo:'Contato' }])}>
           + Email
         </Botao>
       )}
@@ -92,7 +92,7 @@ function EmailList({ list, setList, readonly }) {
 }
 
 // ─── FormCliente ──────────────────────────────────────────────────────────────
-function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, topo, currentUser }) {
+function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, topo, currentUser }: { initial?: any; onSave?: any; onCancel?: any; readonly?: any; onEditarVinculado?: any; topo?: any; currentUser?: any }) {
   const [f, setF]               = useState({ ...CLIENTE_VAZIO, ...initial });
   const [telefones, setTelefones] = useState(initial?.telefones?.length ? initial.telefones : [{ numero:'', tipo:'Principal' }]);
   const [emails,    setEmails]    = useState(initial?.emails?.length    ? initial.emails    : [{ email:'', tipo:'Principal' }]);
@@ -118,7 +118,7 @@ function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, t
     }
   }, [f.tipo, initial?.id]);
 
-  const set = (k, v) => setF(x => ({ ...x, [k]: v }));
+  const set = (k: any, v: any) => setF((x: any) => ({ ...x, [k]: v }));
 
   const salvar = async () => {
     if (!f.nome.trim()) { alert('Nome obrigatório!'); return; }
@@ -126,7 +126,7 @@ function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, t
     const recusaCep = await conferirCepAntesDeSalvar(f.cep, 'CEP', initial?.cep);
     if (recusaCep) { alert(recusaCep); return; }
     // 04/11/2026 (pedido do usuário): todo telefone preenchido precisa ser completo (DDD + número) e vai gravado no padrão (51) 98644-0747
-    const recusaTel = telefones.map(t => erroDeTelefone(t.numero)).find(Boolean);
+    const recusaTel = telefones.map((t: any) => erroDeTelefone(t.numero)).find(Boolean);
     if (recusaTel) { alert(recusaTel); return; }
     setSalvando(true);
     const payload: Record<string, any> = { // aberto: `criado_em` só entra mais abaixo, na criação
@@ -137,8 +137,8 @@ function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, t
       cargo_contato: f.cargo_contato || null,
       empresa:       f.empresa || null,
       empresa_id:    f.tipo === 'PF' ? (f.empresa_id || null) : null,
-      telefones:     telefones.filter(t => t.numero.trim()).map(t => ({ ...t, numero: telefoneParaGravar(t.numero) })),
-      emails:        emails.filter(e => e.email.trim()),
+      telefones:     telefones.filter((t: any) => t.numero.trim()).map((t: any) => ({ ...t, numero: telefoneParaGravar(t.numero) })),
+      emails:        emails.filter((e: any) => e.email.trim()),
       endereco:      f.endereco || null,
       numero:        f.numero   || null,
       complemento:   f.complemento || null,
@@ -163,8 +163,8 @@ function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, t
     onSave();
   };
 
-  const lbl = (txt) => <label className="acn-label">{txt}</label>;
-  const inp = (k, placeholder?, type?) => (
+  const lbl = (txt: any) => <label className="acn-label">{txt}</label>;
+  const inp = (k: any, placeholder?: any, type?: any) => (
     <input type={type||'text'} className="acn-input"
       value={f[k]||''} placeholder={placeholder||''} disabled={readonly}
       onChange={e => set(k, e.target.value)} />
@@ -319,7 +319,7 @@ function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, t
       <div>
         {lbl('Observações')}
         <RichTextInput value={f.observacoes||''} disabled={readonly}
-          onChange={html => set('observacoes', html)}
+          onChange={(html: any) => set('observacoes', html)}
           placeholder="Informações adicionais... (selecione um trecho pra formatar)" minHeight={44} />
       </div>
 
@@ -386,7 +386,7 @@ function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, t
 }
 
 // ─── ClientesTab ──────────────────────────────────────────────────────────────
-export default function ClientesTab({ currentUser }) {
+export default function ClientesTab({ currentUser }: { currentUser?: any }) {
   const [clientes, setClientes]   = useState<any[]>([]);
   const [loading, setLoading]     = useState(false);
   const [busca, setBusca]         = useState('');
@@ -588,7 +588,7 @@ export default function ClientesTab({ currentUser }) {
               readonly={modoForm==='ver'}
               onSave={() => { setModalForm(null); load(); }}
               onCancel={() => setModalForm(null)}
-              onEditarVinculado={id => abrirPorId(id)}
+              onEditarVinculado={(id: any) => abrirPorId(id)}
               currentUser={currentUser}
               topo={<>
                 {modoForm==='ver' && !podeEditar && (

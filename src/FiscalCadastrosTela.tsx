@@ -48,7 +48,7 @@ export function Janela({ titulo, onClose, pequena = false, children, rodape = un
 }
 
 // ═══ Empresas que emitem a nota ═══════════════════════════════════════════════════════════════
-function ModalEmitente({ emitente, currentUser, onClose, aoSalvar }) {
+function ModalEmitente({ emitente, currentUser, onClose, aoSalvar }: { emitente?: any; currentUser?: any; onClose?: any; aoSalvar?: any }) {
   const [form, setForm] = useState(() => formDoEmitente(emitente));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -97,7 +97,7 @@ function ModalEmitente({ emitente, currentUser, onClose, aoSalvar }) {
   );
 }
 
-function EmpresasEmitentes({ currentUser, podeEditar }) {
+function EmpresasEmitentes({ currentUser, podeEditar }: { currentUser?: any; podeEditar?: any }) {
   const [dados, setDados] = useState<any>({ lista: [], erro: '', lido: false });
   const [modal, setModal] = useState<any>(null);
   const carregar = () => lerEmitentes().then(r => setDados({ ...r, lido: true }));
@@ -136,7 +136,7 @@ function EmpresasEmitentes({ currentUser, podeEditar }) {
 }
 
 // ═══ Transportadoras ═════════════════════════════════════════════════════════════════════════
-function ModalTransportadora({ transportadora, currentUser, onClose, aoSalvar }) {
+function ModalTransportadora({ transportadora, currentUser, onClose, aoSalvar }: { transportadora?: any; currentUser?: any; onClose?: any; aoSalvar?: any }) {
   const [form, setForm] = useState(() => formDaTransportadora(transportadora));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -177,7 +177,7 @@ function ModalTransportadora({ transportadora, currentUser, onClose, aoSalvar })
   );
 }
 
-function TransportadorasFiscais({ currentUser, podeEditar }) {
+function TransportadorasFiscais({ currentUser, podeEditar }: { currentUser?: any; podeEditar?: any }) {
   const [dados, setDados] = useState<any>({ lista: [], erro: '', lido: false });
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('ativos');
@@ -240,7 +240,7 @@ function TransportadorasFiscais({ currentUser, podeEditar }) {
 }
 
 // ═══ Pendências: clientes ═════════════════════════════════════════════════════════════════════
-function PendenciasDosClientes({ currentUser }) {
+function PendenciasDosClientes({ currentUser }: { currentUser?: any }) {
   const podeEditar = podeEditarCadastroFiscal(currentUser);
   const [d, setD] = useState<any>({ clientes: [], fiscais: new Map(), erro: '', lido: false });
   const [carregando, setCarregando] = useState(true);
@@ -256,9 +256,9 @@ function PendenciasDosClientes({ currentUser }) {
   const resumo = useMemo(() => {
     const porCampo: Record<string, number> = {};
     for (const { falta } of linhas) for (const f of falta) porCampo[f] = (porCampo[f] || 0) + 1;
-    return { total: linhas.length, completos: linhas.filter(l => !l.falta.length).length, porCampo };
+    return { total: linhas.length, completos: linhas.filter((l: any) => !l.falta.length).length, porCampo };
   }, [linhas]);
-  const filtradas = useMemo(() => linhas.filter(({ c, falta }) => {
+  const filtradas = useMemo(() => linhas.filter(({ c, falta }: any) => {
     if (soPendentes === 'sim' && !falta.length) return false;
     if (tipo && c.tipo !== tipo) return false;
     if (campo && !falta.includes(campo)) return false;
@@ -268,7 +268,7 @@ function PendenciasDosClientes({ currentUser }) {
 
   const exportar = async () => {
     await baixarPlanilha('Clientes_pendencias_fiscais', [{ nome: 'Clientes', colunas: [{ rotulo: 'Cliente', largura: 40 }, { rotulo: 'Tipo' }, { rotulo: 'CNPJ/CPF', largura: 20 }, { rotulo: 'Cidade', largura: 24 }, { rotulo: 'UF' }, { rotulo: 'Falta', largura: 50 }],
-      linhas: filtradas.map(({ c, falta }) => [c.nome, c.tipo, c.documento || '', c.cidade || '', c.estado || '', falta.map(rotulo).join(', ')]) }]);
+      linhas: filtradas.map(({ c, falta }: any) => [c.nome, c.tipo, c.documento || '', c.cidade || '', c.estado || '', falta.map(rotulo).join(', ')]) }]);
   };
 
   return (
@@ -292,12 +292,12 @@ function PendenciasDosClientes({ currentUser }) {
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Cliente</th><th>Tipo</th><th>Cidade</th><th>O que falta</th><th>Ações</th></tr></thead>
           <tbody>
-            {filtradas.slice(0, LIMITE_NA_TELA).map(({ c, falta }) => (
+            {filtradas.slice(0, LIMITE_NA_TELA).map(({ c, falta }: any) => (
               <tr key={c.id}>
                 <td><strong>{c.nome}</strong>{c.documento && <div className="acn-fraco acn-fcad-num">{c.documento}</div>}</td>
                 <td><Selo familia={c.tipo === 'PJ' ? 'info' : 'ok'} ponto={false}>{c.tipo}</Selo></td>
                 <td>{[c.cidade, c.estado].filter(Boolean).join(' / ') || '—'}</td>
-                <td>{falta.length ? <div className="acn-fcad-faltas">{falta.map(f => <Selo key={f} familia="atencao" ponto={false}>{rotulo(f)}</Selo>)}</div> : <Selo familia="ok" ponto={false}>Completo</Selo>}</td>
+                <td>{falta.length ? <div className="acn-fcad-faltas">{falta.map((f: any) => <Selo key={f} familia="atencao" ponto={false}>{rotulo(f)}</Selo>)}</div> : <Selo familia="ok" ponto={false}>Completo</Selo>}</td>
                 <td><div className="acn-fcad-acoes"><Botao pequeno onClick={() => setAberto(c)}>{podeEditar ? 'Preencher' : 'Ver'}</Botao></div></td>
               </tr>
             ))}
@@ -317,7 +317,7 @@ function PendenciasDosClientes({ currentUser }) {
 }
 
 // ═══ Pendências: itens ════════════════════════════════════════════════════════════════════════
-function PendenciasDosItens({ currentUser }) {
+function PendenciasDosItens({ currentUser }: { currentUser?: any }) {
   const podeEditar = podeEditarCadastroFiscal(currentUser);
   const [d, setD] = useState<any>({ itens: [], fiscais: new Map(), erro: '', lido: false });
   const [carregando, setCarregando] = useState(true);
@@ -336,9 +336,9 @@ function PendenciasDosItens({ currentUser }) {
   const resumo = useMemo(() => {
     const porCampo: Record<string, number> = {};
     for (const { falta } of linhas) for (const f of falta) porCampo[f] = (porCampo[f] || 0) + 1;
-    return { total: linhas.length, completos: linhas.filter(l => !l.falta.length).length, porCampo };
+    return { total: linhas.length, completos: linhas.filter((l: any) => !l.falta.length).length, porCampo };
   }, [linhas]);
-  const filtradas = useMemo(() => linhas.filter(({ it, falta }) => {
+  const filtradas = useMemo(() => linhas.filter(({ it, falta }: any) => {
     if (soPendentes === 'sim' && !falta.length) return false;
     if (campo && !falta.includes(campo)) return false;
     return !busca.trim() || combinaBusca([it.nome, it.codigo, it.ncm].join(' '), busca);
@@ -346,7 +346,7 @@ function PendenciasDosItens({ currentUser }) {
   const rotulo = (k: string) => CAMPOS_FISCAIS_DO_ITEM.find(x => x.chave === k)?.rotulo || k;
 
   const alternar = (id: string) => setMarcados(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const marcarFiltrados = () => setMarcados(new Set(filtradas.map(({ it }) => it.id)));
+  const marcarFiltrados = () => setMarcados(new Set(filtradas.map(({ it }: any) => it.id)));
 
   const aplicar = async (campos: any, descricao: string) => {
     if (aplicando || !marcados.size) return;
@@ -362,7 +362,7 @@ function PendenciasDosItens({ currentUser }) {
 
   const exportar = async () => {
     await baixarPlanilha('Itens_pendencias_fiscais', [{ nome: 'Itens', colunas: [{ rotulo: 'Código', largura: 14 }, { rotulo: 'Item', largura: 50 }, { rotulo: 'NCM', largura: 12 }, { rotulo: 'IPI %', formato: 'inteiro' }, { rotulo: 'Falta', largura: 40 }],
-      linhas: filtradas.map(({ it, falta }) => [it.codigo || '', it.nome, it.ncm || '', Number(it.ipi_pct) || 0, falta.map(rotulo).join(', ')]) }]);
+      linhas: filtradas.map(({ it, falta }: any) => [it.codigo || '', it.nome, it.ncm || '', Number(it.ipi_pct) || 0, falta.map(rotulo).join(', ')]) }]);
   };
 
   return (
@@ -398,13 +398,13 @@ function PendenciasDosItens({ currentUser }) {
         <table className="acn-tabela acn-densa">
           <thead><tr>{podeEditar && <th></th>}<th>Código</th><th>Item</th><th>NCM</th><th>O que falta</th><th>Ações</th></tr></thead>
           <tbody>
-            {filtradas.slice(0, LIMITE_NA_TELA).map(({ it, falta }) => (
+            {filtradas.slice(0, LIMITE_NA_TELA).map(({ it, falta }: any) => (
               <tr key={it.id}>
                 {podeEditar && <td><input type="checkbox" checked={marcados.has(it.id)} onChange={() => alternar(it.id)} aria-label={`Marcar ${it.nome}`} /></td>}
                 <td className="acn-fcad-num">{it.codigo || '—'}</td>
                 <td><strong>{it.nome}</strong></td>
                 <td className="acn-fcad-num">{it.ncm ? formatarNcm(it.ncm) : <Selo familia="atencao" ponto={false}>Sem NCM</Selo>}</td>
-                <td>{falta.length ? <div className="acn-fcad-faltas">{falta.map(f => <Selo key={f} familia="atencao" ponto={false}>{rotulo(f)}</Selo>)}</div> : <Selo familia="ok" ponto={false}>Completo</Selo>}</td>
+                <td>{falta.length ? <div className="acn-fcad-faltas">{falta.map((f: any) => <Selo key={f} familia="atencao" ponto={false}>{rotulo(f)}</Selo>)}</div> : <Selo familia="ok" ponto={false}>Completo</Selo>}</td>
                 <td><div className="acn-fcad-acoes"><Botao pequeno onClick={() => setAberto(it)}>{podeEditar ? 'Preencher' : 'Ver'}</Botao></div></td>
               </tr>
             ))}
@@ -425,7 +425,7 @@ function PendenciasDosItens({ currentUser }) {
 
 // ═══ OPs sem cliente: ligar a OP ao cliente do cadastro (27/11/2026) ═════════════════════════
 // A OP só guardava o nome escrito do cliente; a nota precisa dos dados fiscais do cadastro. Aqui o Fiscal liga cada nome ao cadastro: uma escolha vale para todas as OPs que dizem aquele cliente.
-function OpsSemCliente({ currentUser }) {
+function OpsSemCliente({ currentUser }: { currentUser?: any }) {
   const podeEditar = podeEditarCadastroFiscal(currentUser);
   const [d, setD] = useState<any>({ ops: [], clientes: [], erro: '' });
   const [carregando, setCarregando] = useState(true);
@@ -448,7 +448,7 @@ function OpsSemCliente({ currentUser }) {
   const candidatos = useMemo(() => {
     if (!escolhendo) return [];
     const q = buscaCadastro.trim() || escolhendo.nome;
-    return d.clientes.filter(c => combinaBusca([c.nome, c.documento].join(' '), q)).slice(0, 30);
+    return d.clientes.filter((c: any) => combinaBusca([c.nome, c.documento].join(' '), q)).slice(0, 30);
   }, [escolhendo, buscaCadastro, d.clientes]);
 
   const ligar = async (g: any, cliente: any) => {
@@ -535,13 +535,13 @@ function OpsSemCliente({ currentUser }) {
       {escolhendo && (
         <Janela titulo={`Ligar "${escolhendo.nome}" a um cliente do cadastro`} onClose={() => setEscolhendo(null)}
           rodape={<Botao onClick={() => setEscolhendo(null)}>Cancelar</Botao>}>
-          <p className="acn-fcad-dica">{escolhendo.ops.length === 1 ? 'A OP' : `As ${escolhendo.ops.length} OPs`} {escolhendo.ops.slice(0, 6).map(o => o.opl).join(', ')}{escolhendo.ops.length > 6 ? ' e outras' : ''} passam a usar o cadastro que você escolher. Cliente que não está na lista se cadastra em Clientes.</p>
+          <p className="acn-fcad-dica">{escolhendo.ops.length === 1 ? 'A OP' : `As ${escolhendo.ops.length} OPs`} {escolhendo.ops.slice(0, 6).map((o: any) => o.opl).join(', ')}{escolhendo.ops.length > 6 ? ' e outras' : ''} passam a usar o cadastro que você escolher. Cliente que não está na lista se cadastra em Clientes.</p>
           <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" autoFocus value={buscaCadastro} onChange={e => setBuscaCadastro(e.target.value)} aria-label="Buscar no cadastro de clientes" placeholder={`Buscar no cadastro (começa por "${escolhendo.nome}")`} /></div>
           <div className="acn-rolagem">
             <table className="acn-tabela acn-densa">
               <thead><tr><th>Cliente</th><th>CPF/CNPJ</th><th>Cidade</th><th>Ações</th></tr></thead>
               <tbody>
-                {candidatos.map(c => (
+                {candidatos.map((c: any) => (
                   <tr key={c.id}>
                     <td><strong>{c.nome}</strong></td>
                     <td className="acn-fcad-num">{c.documento ? formatarDocumento(c.documento) : '—'}</td>
@@ -560,7 +560,7 @@ function OpsSemCliente({ currentUser }) {
 }
 
 // ═══ A aba ════════════════════════════════════════════════════════════════════════════════════
-export default function FiscalCadastrosTela({ currentUser }) {
+export default function FiscalCadastrosTela({ currentUser }: { currentUser?: any }) {
   const [visao, setVisao] = useAbaNoEndereco({ tela: 'fiscal', nivel: 1, pai: 'cadastros' });
   const podeEditar = podeEditarCadastroFiscal(currentUser);
   const transportadoraPode = podeEditar || (Array.isArray(currentUser?.abas_permitidas) && currentUser.abas_permitidas.includes('logistica'));
