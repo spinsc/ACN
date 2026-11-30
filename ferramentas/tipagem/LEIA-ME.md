@@ -1,4 +1,6 @@
-# Ferramentas da tipagem (PLANO_TIPAGEM.md, 27/11/2026)
+# Ferramentas da tipagem (PLANOS CONCLUIDOS/PLANO_TIPAGEM.md, 27/11/2026)
+
+> Desde a leva 16 (30/11/2026) o `tsconfig.app.json` já liga o `strict` completo, então o `typecheck` e o `tsconfig.estrito.json` fazem a mesma conta; o orçamento de erros segue como trava (vazio).
 
 Tudo aqui é só do navegador/código: **nada toca o banco**. Rode da raiz do projeto.
 

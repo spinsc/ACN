@@ -45,7 +45,7 @@ jobs:
           cache: npm
 
       - run: npm ci
-      # 27/11/2026 (PLANO_TIPAGEM.md, etapa 0): o vite build NAO checa tipos; sem esta linha um erro de tipo
+      # 27/11/2026 (PLANOS CONCLUIDOS/PLANO_TIPAGEM.md, etapa 0): o vite build NAO checa tipos; sem esta linha um erro de tipo
       # (ou um @ts-nocheck novo) chegava ao ar sem ninguem ver. Falhar aqui impede a publicacao.
       - run: npm run conferir
       - run: npx vite build
