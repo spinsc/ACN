@@ -128,8 +128,8 @@ export function QuadroDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choque
     const caminhos = alvos.map(s => movimentoParaAColuna(s, tipoDe(s), colunaId, currentUser));
     const barrado = caminhos.find(c => !c.movimento);
     if (barrado) { mostrarAviso(barrado.porque || 'Não dá para levar este cartão para essa coluna.', 'atencao'); return; }
-    const acao = caminhos[0].movimento.acao;
-    if (!caminhos.every(c => c.movimento.acao === acao)) { mostrarAviso('Os carros deste cartão não fazem o mesmo passo até essa coluna. Abra o cartão e mova os carros um a um.', 'atencao'); return; }
+    const acao = caminhos[0].movimento!.acao;
+    if (!caminhos.every(c => c.movimento!.acao === acao)) { mostrarAviso('Os carros deste cartão não fazem o mesmo passo até essa coluna. Abra o cartão e mova os carros um a um.', 'atencao'); return; }
     aoMover(caminhos[0].movimento, alvos);
   };
 

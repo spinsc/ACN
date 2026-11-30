@@ -95,7 +95,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
   const [opsLigadas, setOpsLigadas] = useState<any[]>([]);
   // null = "o padrão": marcado quando o NOME mudou, desmarcado quando não mudou. Uma escolha do
   // usuário na caixinha vale sobre o padrão (ver `trocarModeloDasOps`).
-  const [trocaOps, setTrocaOps] = useState(null);
+  const [trocaOps, setTrocaOps] = useState<any>(null);
   const tocouTipo = useRef(false);
 
   useEffect(() => {
@@ -532,7 +532,7 @@ export function VeiculoDaOp({ veiculoId, onChange, currentUser, compacto = false
  * do projeto é não apagar dado do usuário.
  */
 export function PainelFichasVeiculos({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [fichas, setFichas] = useState(null);
+  const [fichas, setFichas] = useState<any>(null);
   const [usos, setUsos] = useState<Record<string, number>>({});
   const [busca, setBusca] = useState('');
   const [editando, setEditando] = useState(null);

@@ -558,7 +558,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // 7.62: a leitura que falhava virava lista vazia — o quadro aparecia sem cartão nenhum, como se não houvesse oportunidade. Agora a lista que
     // já estava na tela fica, e a faixa diz o motivo.
     const falhou = [r1, r2, r3, r4, r5].find(r => r.error);
-    if (falhou) { setErroCarga(falhou.error.message); if (!silent) setLoading(false); return; }
+    if (falhou) { setErroCarga(falhou.error!.message); if (!silent) setLoading(false); return; }
     setErroCarga('');
     setEstagios(r1.data || []);
     setOps(r2.data || []);

@@ -204,14 +204,14 @@ export function ModalEditarOpl({ opl, currentUser, onClose, onSalvo }: { opl?: a
     if (!alterados.length) { mostrarAviso('Nenhum campo foi alterado.', 'atencao'); return; }
     if (!motivo.trim()) { mostrarAviso('Informe o motivo da alteração.', 'atencao'); return; }
     const mudadosOp = Object.fromEntries(alterados.map(c => [c.campo, paraBanco(c, form[c.campo])]));
-    const noLote = escopo === 'lote' && tamanhoDoLote > 1;
+    const noLote = escopo === 'lote' && tamanhoDoLote! > 1;
     // 25/11/2026: trocar de ou para "Somente serviço de terceiro" muda a etapa e pede os serviços de CADA unidade: nunca vai para o lote de uma vez, só para a unidade aberta
     const trocaDeTerceiros = 'fluxo_entrega' in mudadosOp && (soTerceiros(opl.fluxo_entrega) || soTerceiros(mudadosOp.fluxo_entrega));
     const mudadosLote = trocaDeTerceiros ? Object.fromEntries(Object.entries(mudadosOp).filter(([k]) => k !== 'fluxo_entrega')) : mudadosOp;
     const camposLote = noLote ? camposDoLote(mudadosLote) : [];
     if (noLote && camposLote.length) {
       const rotulo = (k: string) => CAMPOS_OPL.find(x => x.campo === k)?.rotulo || k;
-      if (!await confirmar(`Aplicar também nas outras ${tamanhoDoLote - 1} unidades do lote?\n\n${camposLote.map(k => `• ${rotulo(k)}`).join('\n')}\n\nChassi, placa, veículo, status e NF não mudam nas outras, e unidade já faturada ou cancelada não é mexida.`)) return;
+      if (!await confirmar(`Aplicar também nas outras ${tamanhoDoLote! - 1} unidades do lote?\n\n${camposLote.map(k => `• ${rotulo(k)}`).join('\n')}\n\nChassi, placa, veículo, status e NF não mudam nas outras, e unidade já faturada ou cancelada não é mexida.`)) return;
     }
     setSalvando(true);
     // 25/11/2026 (7.x da 12e78): qualquer exceção no meio da gravação deixava o botão em "Salvando..." para sempre; agora volta e diz o que houve

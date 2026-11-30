@@ -21,7 +21,7 @@ export function ModalDepartamentos({ departamentos, funcionarios, onClose, onMud
     const r = await criarDepartamento(novo, departamentos, currentUser?.nome);
     setOcupado(false);
     if (r.erro) { setErro(r.erro); return; }
-    logChange({ module: 'rh', entityType: 'rh_departamentos', entityId: r.departamento.id, changeType: 'CREATE', newRow: r.departamento, user: currentUser });
+    logChange({ module: 'rh', entityType: 'rh_departamentos', entityId: r.departamento!.id, changeType: 'CREATE', newRow: r.departamento, user: currentUser });
     setNovo(''); resetColaboradoresCache(); onMudou();
   };
 

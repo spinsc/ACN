@@ -209,7 +209,7 @@ export function respostasDaUnidade(respostas: any, un: any) {
  */
 // 7.x do NovaOpOsModal (14/10/2026): devolve null quando deu certo (ou quando não havia o que gravar) e um texto com o que NÃO foi gravado quando uma gravação foi recusada — antes
 // os erros das duas gravações eram ignorados e a OP nascia sem as respostas do carro e sem a lista de material, sem ninguém saber. A OP continua valendo: nunca derruba a venda.
-export async function gravarConfiguracaoDaOp({ opl, respostas, currentUser }: { opl?: any; respostas?: any; currentUser: UsuarioLogado }): Promise<string | null> {
+export async function gravarConfiguracaoDaOp({ opl, respostas, currentUser }: { opl?: any; respostas?: any; currentUser: UsuarioLogado }): Promise<string | null | undefined> {
   const falhas: string[] = [];
   try {
     // linha sem o vínculo com o cadastro é procurada pelo nome (OP A1741.2610, 27/10/2026)

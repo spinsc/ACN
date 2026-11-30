@@ -322,7 +322,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
                   {ignoradas.semVeiculo > 0 && <div>{ignoradas.semVeiculo} OP(s) ficam de fora: sem veículo do catálogo.</div>}
                   {ignoradas.bloqueadas.length > 0 && (
                     <div>
-                      {ignoradas.bloqueadas.length} OP(s) ficam de fora e não trocam resposta por aqui: {ignoradas.bloqueadas.slice(0, 4).map(b => `${b.opl} (${b.motivo})`).join(', ')}
+                      {ignoradas.bloqueadas.length} OP(s) ficam de fora e não trocam resposta por aqui: {ignoradas.bloqueadas.slice(0, 4).map((b: any) => `${b.opl} (${b.motivo})`).join(', ')}
                       {ignoradas.bloqueadas.length > 4 ? ` … e mais ${ignoradas.bloqueadas.length - 4}` : ''}. Para trocar, devolva a OP ao PCP ("PCP — rever a BOM"): ela volta sem BOM e solta a reserva.
                     </div>
                   )}

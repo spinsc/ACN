@@ -1022,7 +1022,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       lic.length ? supabase.from('licitacoes_basico').select('id,data_disputa').in('id', lic) : Promise.resolve({ data: [], error: null }),
       crm.length ? supabase.from('crm_oportunidades_basico').select('id,data_sessao').in('id', crm) : Promise.resolve({ data: [], error: null }),
     ]);
-    if (rl.error || rc.error) { setErroTelecom((rl.error || rc.error).message); return; }
+    if (rl.error || rc.error) { setErroTelecom((rl.error || rc.error)!.message); return; }
     const quando: Record<string, number> = {};
     (rl.data || []).forEach((l: any) => { if (l.data_disputa) quando[l.id] = new Date(l.data_disputa).getTime(); });
     (rc.data || []).forEach((c: any) => { if (c.data_sessao) quando[c.id] = new Date(String(c.data_sessao).slice(0, 10) + 'T23:59:59').getTime(); });

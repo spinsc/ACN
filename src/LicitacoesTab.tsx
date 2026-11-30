@@ -239,7 +239,7 @@ function LicitCard({ l, onClick, unread = false, markup = undefined }: { l?: any
           {l.epp && <Selo familia="neutro" ponto={false}>EPP</Selo>}
           {l.classificacao && <Selo familia="neutro" ponto={false}>{l.classificacao}</Selo>}
           {infoTemp(l.temperatura) && (
-            <span title={`Temperatura: ${infoTemp(l.temperatura).label}`} className="acn-lic-temp-emoji">{infoTemp(l.temperatura).emoji}</span>
+            <span title={`Temperatura: ${infoTemp(l.temperatura)!.label}`} className="acn-lic-temp-emoji">{infoTemp(l.temperatura)!.emoji}</span>
           )}
           <button type="button" className="acn-licit-titulo" onClick={onClick}>{l.numero || '—'}</button>
         </h6>

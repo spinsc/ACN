@@ -445,7 +445,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
           if (!endereco) throw new Error('assinatura indisponível');
           const resp = await fetch(endereco);
           const blob = await resp.blob();
-          const dataUrl = await new Promise(r => { const fr = new FileReader(); fr.onload=e=>r(e.target.result); fr.readAsDataURL(blob); });
+          const dataUrl = await new Promise(r => { const fr = new FileReader(); fr.onload=e=>r(e.target!.result); fr.readAsDataURL(blob); });
           doc.addImage(dataUrl, 'PNG', x, yPos+2, 80, 22);
         } catch { doc.text('(imagem indisponivel)', x, yPos+8); }
       } else {
@@ -483,7 +483,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
           const blob = await resp.blob();
           const ext = blob.type.includes('png') ? 'PNG' : 'JPEG';
           const dataUrl = await new Promise(r => {
-            const fr = new FileReader(); fr.onload = e => r(e.target.result); fr.readAsDataURL(blob);
+            const fr = new FileReader(); fr.onload = e => r(e.target!.result); fr.readAsDataURL(blob);
           });
           const x = 14 + col * (IMG_W + GAP);
           if (y + IMG_H > 280) { doc.addPage(); y = 14; col = 0; }

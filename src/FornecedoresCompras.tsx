@@ -32,7 +32,7 @@ export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '
     const r = await salvarFornecedor(form, existentes, currentUser, fornecedor?.id || null);
     setOcupado(false);
     if (r.erro) { setErro(r.erro); return; }
-    logChange({ module: 'compras', entityType: 'compras_fornecedores', entityId: r.fornecedor.id, changeType: fornecedor ? 'UPDATE' : 'CREATE',
+    logChange({ module: 'compras', entityType: 'compras_fornecedores', entityId: r.fornecedor!.id, changeType: fornecedor ? 'UPDATE' : 'CREATE',
       oldRow: r.antes || undefined, newRow: r.fornecedor, user: currentUser });
     aoSalvar(r.fornecedor);
   };

@@ -398,7 +398,7 @@ export function ModalIniciarCotacao({ pedido, currentUser, onClose, onFeito }: a
     supabase.from('auth_usuarios').select('email, nome, perfil').eq('ativo', true).in('perfil', ['Compras', 'Admin'])
       .order('nome').then(({ data, error }) => {
         if (error) setErroCompradores(error.message);   // 7.58: a lista de compradores vazia por falha parecia "não há comprador"
-        const lista: Array<{ email: string; nome: string; perfil?: string }> = data || [];
+        const lista: Array<{ email: string; nome: string; perfil?: string | null }> = data || [];
         if (currentUser?.email && !lista.some((u: any) => u.email === currentUser.email)) lista.unshift({ email: currentUser.email, nome: currentUser.nome });
         setCompradores(lista);
         const doSetor = lista.find((u: any) => u.perfil === 'Compras');
@@ -881,7 +881,7 @@ export async function dispararMencoesEntrega(alertas: any[], user: any) {
   for (const lista of grupos.values()) {
     const a = lista[0];
     const marcou = a.entrega ? await marcarAvisoDaEntrega(a.pedido, a.entrega) : (await supabase.from('pcp_pedidos_compra').update({ alerta_entrega_mencionado_em: new Date().toISOString() })
-      .eq('id', a.pedido.id).is('alerta_entrega_mencionado_em', null).select('id')).data?.length > 0;
+      .eq('id', a.pedido.id).is('alerta_entrega_mencionado_em', null).select('id')).data?.length! > 0;
     if (!marcou) continue;
     const nomes = lista.map(x => x.entrega.fornecedor);
     const quem = lista.length > 1 ? `os fornecedores ${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]} tinham` : a.varias ? `o fornecedor ${a.entrega.fornecedor} tinha` : 'tinha';

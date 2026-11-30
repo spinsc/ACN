@@ -75,8 +75,8 @@ function NotaModal({ linha, eventos, emitentes, verValores, onClose }: { linha?:
         {!verValores ? <p className="acn-fcad-dica">O XML traz os valores: quem não vê valores não o abre.</p>
           : !xml.lido ? <p className="acn-fcad-dica">Lendo o XML…</p>
           : xml.erro ? <Faixa tom="erro">{xml.erro}</Faixa>
-          : !achados.length ? <Selo familia="ok" ponto={false}>Nenhum achado</Selo>
-          : achados.map((a, i) => (
+          : !achados!.length ? <Selo familia="ok" ponto={false}>Nenhum achado</Selo>
+          : achados!.map((a, i) => (
             <div key={i} className={'acn-fcad-achado ' + (a.nivel === 'bloqueia' ? 'acn-fcad-achado-b' : 'acn-fcad-achado-a')}>
               <Selo familia={a.nivel === 'bloqueia' ? 'erro' : 'atencao'} ponto={false}>{a.nivel === 'bloqueia' ? 'Bloqueia' : 'Alerta'}</Selo>
               <span><strong>{NOMES_DAS_REGRAS[a.regra] || a.regra}.</strong> {a.texto}</span>

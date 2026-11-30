@@ -30,7 +30,7 @@ export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }
     const r = await salvarTipo(form, tipos, currentUser, tipo?.id || null);
     setOcupado(false);
     if (r.erro) { setErro(r.erro); return; }
-    logChange({ module: 'terceiros', entityType: 'terceiros_tipos', entityId: r.tipo.id, changeType: tipo ? 'UPDATE' : 'CREATE', oldRow: r.antes || undefined, newRow: r.tipo, user: currentUser });
+    logChange({ module: 'terceiros', entityType: 'terceiros_tipos', entityId: r.tipo!.id, changeType: tipo ? 'UPDATE' : 'CREATE', oldRow: r.antes || undefined, newRow: r.tipo, user: currentUser });
     aoSalvar(r.tipo);
   };
 

@@ -188,9 +188,9 @@ export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, curre
       // primeiro o prestador, só nos que não tinham (o dos outros não se mexe); se o passo seguinte falhar, o prestador já escolhido fica, sem prejuízo
       const p = await atualizarVarios(semPrestador.map((s: any) => s.id), { prestador_id: prestadorId }, statusAtual);
       if (!p.ok) { setOcupado(false); setErro(p.erro); if (p.reler) aoRecarregar?.(); return; }
-      atuais = servicos.map((s: any) => p.dados.find((x: any) => x.id === s.id) || s);
+      atuais = servicos.map((s: any) => p.dados!.find((x: any) => x.id === s.id) || s);
     }
-    const r = await realizarServicos(ids, data, v, statusAtual, observacao);
+    const r = await realizarServicos(ids, data, v!, statusAtual, observacao);
     setOcupado(false);
     if (!r.ok) { setErro(r.erro + (semPrestador.length ? ' (o prestador já foi guardado nos serviços que não tinham.)' : '')); if (r.reler) aoRecarregar?.(); return; }
     aoGravar(r.dados, atuais);

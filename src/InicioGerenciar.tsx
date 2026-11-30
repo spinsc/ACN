@@ -75,7 +75,7 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: any) {
     const erro = erroDoSlide(dados2, { temImagem: !!arquivo || !!editando });
     if (erro) { mostrarAviso(erro, 'atencao'); return; }
     setOcupado(true);
-    const r = editando ? await editarSlide(editando, dados2, arquivo, currentUser) : await criarSlide(dados2, arquivo, dados.lista, currentUser);
+    const r = editando ? await editarSlide(editando, dados2, arquivo, currentUser) : await criarSlide(dados2, arquivo!, dados.lista, currentUser);
     setOcupado(false);
     if (r.erro) { mostrarAviso(r.erro); return; }
     mostrarAviso(editando ? 'Slide atualizado.' : comoRascunho ? 'Slide guardado como rascunho.' : 'Slide publicado.', 'ok');

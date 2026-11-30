@@ -237,7 +237,7 @@ export function ChecklistPendencias({ op, vinculos, modo = 'ver', currentUser, o
 /** Carrega os vínculos e desenha o checklist — para telas que não têm a lista. */
 export function ChecklistPendenciasAuto({ op, modo = 'ver', currentUser, onMudou, compacto = false }: { op?: any; modo?: any; currentUser: UsuarioLogado; onMudou?: any; compacto?: any }) {
   const [vinculos, setVinculos] = useState<any>(null);
-  const [falhas, setFalhas] = useState([]);   // 12e80: o que o banco recusou ler; leitura recusada não vale como "nenhuma pendência"
+  const [falhas, setFalhas] = useState<string[]>([]);   // 12e80: o que o banco recusou ler; leitura recusada não vale como "nenhuma pendência"
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     if (!op?.id) return;

@@ -50,7 +50,7 @@ export function CamposDaReserva({ f, setF, desabilitado, aoConflitar }: any) {
   const viagensEmCima = useMemo(() => viagensQueConflitam(f, viagens, hoje), [f.frota_id, f.data_inicio, f.data_fim, viagens]);
   const reservasEmCima = useMemo(() => reservasQueSeSobrepoem(f, outras), [f.id, f.frota_id, f.data_inicio, f.data_fim, outras]);
   const frasesDoConflito = [
-    ...viagensEmCima.map((v: any) => `O veículo está na viagem «${v.titulo}» (${textoDoPeriodo(periodoDaViagem(v, hoje))}).`),
+    ...viagensEmCima.map((v: any) => `O veículo está na viagem «${v.titulo}» (${textoDoPeriodo(periodoDaViagem(v, hoje)!)}).`),
     ...reservasEmCima.map((r: any) => `O veículo já está reservado (${rotuloDaReserva(r)}) de ${textoDoPeriodo({ de: String(r.data_inicio).slice(0, 10), ate: String(r.data_fim).slice(0, 10) })}${r.responsavel_nome ? ', com ' + r.responsavel_nome : ''}.`),
   ];
   const chave = frasesDoConflito.join('|');

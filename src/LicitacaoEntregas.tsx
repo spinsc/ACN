@@ -187,7 +187,7 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: any; currentU
   const [form, setForm] = useState<any>(null);      // { tipo:'item'|'pedido'|'aditivo', itemId?, ...campos }
   const [salvando, setSalvando] = useState(false);
   const [importando, setImportando] = useState(false);
-  const [opPara, setOpPara] = useState(null);  // pedido em "Gerar OP"
+  const [opPara, setOpPara] = useState<any>(null);  // pedido em "Gerar OP"
   const ocupado = useRef(false);                 // dois cliques no mesmo instante: o estado só muda depois do desenho
 
   const carregar = useCallback(async () => {

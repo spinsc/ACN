@@ -1010,7 +1010,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
         .eq('licitacao_id', licit.id).eq('tipo', 'andamento')
         .order('criado_em', { ascending: false }),
     ]);
-    if (novosRes.error || legacyRes.error) { setErroAndamento((novosRes.error || legacyRes.error).message); setLoadingAndDocs(false); return; }   // 7.61: lia como "nenhum andamento"
+    if (novosRes.error || legacyRes.error) { setErroAndamento((novosRes.error || legacyRes.error)!.message); setLoadingAndDocs(false); return; }   // 7.61: lia como "nenhum andamento"
     setErroAndamento('');
     setAndDocs(novosRes.data || []);
     setAndDocsLegacy(legacyRes.data || []);

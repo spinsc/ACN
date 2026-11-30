@@ -51,7 +51,7 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
   const emailsVisiveis = () => {
     if (escopo.modo === 'todas') return null;
     if (escopo.modo === 'setor') {
-      const doSetor = usuarios.filter(u => escopo.perfis.includes(String(u.perfil || '').trim()));
+      const doSetor = usuarios.filter(u => escopo.perfis!.includes(String(u.perfil || '').trim()));
       return [...new Set([currentUser?.email, ...doSetor.map(u => u.email)].filter(Boolean))];
     }
     return [currentUser?.email].filter(Boolean);

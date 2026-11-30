@@ -314,7 +314,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   // por unidade do lote: o grupo dela (só no fluxo misto), se é de envio (sem chassi nem placa) e se o seletor de veículo aparece (a configuração do fluxo daquele grupo)
   const grupoDaUnidade = (i: number) => (ehFluxoMisto ? grupos[unidadesDosGrupos(grupos)[i]?.grupo] : null);
   const unidadeSoEnvio = (i: number) => grupoEhDeEnvio(grupoDaUnidade(i));
-  const mostraVeiculoDaUnidade = (i: number) => (ehFluxoMisto ? modosPorFluxo[grupoDaUnidade(i)?.fluxo]?.modo !== 'oculto' : mostraVeiculo);
+  const mostraVeiculoDaUnidade = (i: number) => (ehFluxoMisto ? modosPorFluxo[grupoDaUnidade(i)?.fluxo!]?.modo !== 'oculto' : mostraVeiculo);
   const [savedOp, setSavedOp] = useState<any>(null); // passo 2: documentos
 
   // Catálogo de modelos de reboque — cadastrável direto por aqui, fica salvo
@@ -495,7 +495,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
       if (falhou) { setTentativaModo(n => n + 1); setErro(`Não foi possível conferir se este tipo de venda exige o veículo (${falhou.erro}). Tente de novo em instantes.`); return; }
       const semVeiculoMisto = unidadesDosGrupos(grupos)
         .map((u, i) => ({ i, g: grupos[u.grupo] }))
-        .filter(({ i, g }) => modosPorFluxo[g.fluxo]?.modo === 'obrigatorio' && !((form.veiculos || [])[i]?.veiculo_id || form.veiculo_id));
+        .filter(({ i, g }) => modosPorFluxo[g.fluxo!]?.modo === 'obrigatorio' && !((form.veiculos || [])[i]?.veiculo_id || form.veiculo_id));
       if (semVeiculoMisto.length) { setErro(`Este tipo de venda exige o veículo. Falta escolher o veículo da(s) unidade(s): ${semVeiculoMisto.map(x => String(x.i + 1).padStart(2, '0')).join(', ')}.`); return; }
     }
     // 7.x (14/10/2026): a lista de unidades (form.veiculos) só existe quando a quantidade passa de 1 — com UM veículo ela vinha vazia, "faltaEmAlguma" dava falso e o veículo obrigatório nunca barrava (desde 28/09/2026, 7 OPs de Adaptação na matriz saíram sem veículo).

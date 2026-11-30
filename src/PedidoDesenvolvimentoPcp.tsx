@@ -87,7 +87,7 @@ export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: any)
     const ids = ((demanda.opl_ids || []).length ? demanda.opl_ids : [demanda.opl_id]).filter(Boolean);
     const { data: ops, error: erroOps } = (ids.length ? await supabase.from('oples').select('id,opl,status_geral').in('id', ids) : { data: [], error: null }) as { data: any[] | null; error: any };
     if (!erroOps && (ops || []).length) {
-      await supabase.from('logs_movimentacao_opl').insert(ops.map((o: any) => ({
+      await supabase.from('logs_movimentacao_opl').insert(ops!.map((o: any) => ({
         opl_id: o.id, numero_opl: o.opl, setor: 'Engenharia',
         evento: todosFechados ? `Engenharia concluiu o pedido de desenvolvimento: ${resumo}. O PCP já pode liberar a pendência.` : 'Pedido de desenvolvimento reaberto pela Engenharia.',
         status_anterior: o.status_geral, status_novo: o.status_geral,

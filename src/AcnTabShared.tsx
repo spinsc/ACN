@@ -1731,8 +1731,8 @@ export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string
       if (resposta === null) return;
       // mesma leitura do valor digitado da Nova OP: "1.000" é mil (antes virava 1), "12,5" é doze e meio, texto é recusado
       const lido = lerValorDigitado(resposta);
-      if (!(lido.valor > 0)) { alert('Informe uma quantidade maior que zero.'); return; }     // em branco e ilegível voltam sem valor
-      produzida = lido.valor;
+      if (!(lido.valor! > 0)) { alert('Informe uma quantidade maior que zero.'); return; }     // em branco e ilegível voltam sem valor
+      produzida = lido.valor!;
     } else if (!await confirmar(`Concluir a demanda${d?.numero_opl ? ` da OP ${d.numero_opl}` : ''}? Ela sai da lista de pendentes.`)) {
       return;
     }

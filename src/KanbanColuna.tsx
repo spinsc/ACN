@@ -27,8 +27,8 @@ export const CARDS_VISIVEIS = 10;
  * 2px absorve o tremor de meio pixel que a barra de rolagem causa.
  */
 export function useAlturaDeCards(quantosCabem = CARDS_VISIVEIS) {
-  const ref = useRef(null);
-  const [altura, setAltura] = useState(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const [altura, setAltura] = useState<number | null>(null);
 
   const medir = useCallback(() => {
     const el = ref.current;
@@ -58,7 +58,7 @@ export function useAlturaDeCards(quantosCabem = CARDS_VISIVEIS) {
     return () => window.removeEventListener('resize', medir);
   }, [medir]);
 
-  return [ref, altura];
+  return [ref, altura] as const;
 }
 
 export default function KanbanColuna({

@@ -2115,7 +2115,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     const { data: pedidoVenc, error: erroVenc } = await supabase.from('pcp_pedidos_compra')
       .select('id,vencedora_id,vencedoras').eq('id', modalCotacoes.id).maybeSingle();
     // 7.57: falha de leitura aqui criava uma segunda linha de aprovação pendente para o mesmo nível
-    if (erroJa || erroVenc) { setVerificandoSenha(false); setErroSenha('Não foi possível conferir as aprovações do pedido: ' + (erroJa || erroVenc).message); return; }
+    if (erroJa || erroVenc) { setVerificandoSenha(false); setErroSenha('Não foi possível conferir as aprovações do pedido: ' + (erroJa || erroVenc)!.message); return; }
     // V3c (24/11/2026): o valor das vencedoras já escolhidas mora na tabela nova; sem ele a SOMA gravada em valor_compra sairia menor
     const pedidoVencBruto = pedidoVenc;
     const venc3 = await anexarValoresDoPedido(pedidoVencBruto);

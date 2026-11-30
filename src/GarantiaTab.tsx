@@ -257,7 +257,7 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
           {g.situacao === 'encerrado' && <Faixa tom="ok">Atendimento encerrado por {g.encerramento?.por || '—'} em {diaBR(g.encerramento?.em)}. {g.encerramento?.texto}</Faixa>}
           {estaParada(g, hoje) && <Faixa tom="atencao">Atendimento parado: sem nenhum movimento na ficha há {diasParada(g, hoje)} dias (último: {fraseDoEvento(ultimaMovimentacao(g).evento || {})}). O relatório semanal cobra a partir de {PRAZO_PARADO_DIAS} dias.</Faixa>}
           {(() => { const passo = proximoPassoDaGarantia(g, hoje); return passo && (
-            <Faixa tom="info" acao={passo.secao ? <Botao pequeno onClick={() => irParaSecao(passo.secao)}>Ir para a seção</Botao> : undefined}>
+            <Faixa tom="info" acao={passo.secao ? <Botao pequeno onClick={() => irParaSecao(passo.secao!)}>Ir para a seção</Botao> : undefined}>
               <strong>Próximo passo:</strong> {passo.texto}.
             </Faixa>
           ); })()}

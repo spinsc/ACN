@@ -631,7 +631,7 @@ function RelRecebimentosEnvios() {
           if (!e.data_prevista || e.data_prevista < ini || e.data_prevista > fim) continue;
           const venc = (p.vencedoras || []).find((v: any) => String(v.cotacao_id) === String(e.cotacao_id));
           linhas.push({ chave: p.id + '|' + chaveDaEntrega(e), pedido: p, fornecedor: e.fornecedor, data: e.data_prevista, valor: venc?.valor ?? null,
-            qtd: esperadoDaEntrega(p, e) || null, descricao: (e.itens?.length ? itens.filter((i: any) => e.itens.includes(i.indice)).map((i: any) => String(i.nome)).join(' · ') : '') || p.descricao_material,
+            qtd: esperadoDaEntrega(p, e) || null, descricao: (e.itens?.length ? itens.filter((i: any) => e.itens!.includes(i.indice)).map((i: any) => String(i.nome)).join(' · ') : '') || p.descricao_material,
             situacao: e.situacao === 'recebida' ? 'Recebido' : e.situacao === 'divergencia' ? 'Divergência' : (p.status_compra || ''), atrasada: estaAtrasada(e, hoje) });
         }
       } else {
@@ -1760,7 +1760,7 @@ function RelOpsOssEmServico() {
     }));
     const ws = XLSX.utils.json_to_sheet(dados);
     ws['!cols'] = [{wch:6},{wch:24},{wch:6},{wch:18},{wch:18},{wch:12},{wch:28},{wch:34},{wch:70}];
-    ws['!autofilter'] = { ref: ws['!ref'] };
+    ws['!autofilter'] = { ref: ws['!ref']! };
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Em Serviço');
     XLSX.writeFile(wb, `Relatorio_OPs_OSs_em_Servico_${hojeISO()}.xlsx`);

@@ -4,7 +4,9 @@
 // 7.x (14/10/2026): o valor digitado era lido tirando TODOS os pontos e trocando a vírgula por ponto — "1500.50" virava 150.050 (cem vezes mais) e texto ("abc", "R$ 45000", "12x") virava vazio, sem avisar.
 // Agora: com vírgula, o ponto é separador de milhar ("45.000,50"); sem vírgula, ponto seguido de 3 dígitos é milhar ("45.000") e ponto seguido de 1 ou 2 dígitos é decimal ("1500.50"); "R$" é ignorado;
 // o que não for número (ou for negativo) é recusado com a mensagem. Retorna { vazio } quando o campo está em branco.
-export function lerValorDigitado(texto: any): { vazio?: true; valor?: number; invalido?: true } {
+// união (etapa 5 da tipagem, 30/11/2026): depois de conferir `vazio` e `invalido`, o tipo já sabe que `valor` é número
+export type ValorLido = { vazio: true; valor?: undefined; invalido?: undefined } | { invalido: true; valor?: undefined; vazio?: undefined } | { valor: number; vazio?: undefined; invalido?: undefined };
+export function lerValorDigitado(texto: any): ValorLido {
   const t = String(texto ?? '').replace(/R\$/gi, '').replace(/\s+/g, '');
   if (!t) return { vazio: true };
   let n: string;

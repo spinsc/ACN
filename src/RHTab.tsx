@@ -1890,7 +1890,7 @@ function RelatorioTecnicos({ funcionarios }: { funcionarios?: any }) {
       `<table><thead><tr><th>Nr</th><th>Tipo</th><th>Cliente</th><th>Status</th><th>Periodo</th></tr></thead>` +
       `<tbody>${rows}</tbody></table>` +
       `<scr` + `ipt>window.onload=function(){window.print()}<\/scr` + `ipt></body></html>`;
-    const w = window.open('','_blank'); w.document.write(html); w.document.close();
+    const w = window.open('','_blank')!; w.document.write(html); w.document.close();
   };
 
   // Etapa 12c3 (01/10/2026): o quadro vira cartão como os outros do RH (a classe de recolhido segue o estado, como na Etapa 7.16). Só aparência:

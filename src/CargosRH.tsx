@@ -21,7 +21,7 @@ export function ModalCargos({ cargos, funcionarios, erroCargos, onClose, onMudou
     const r = await criarCargo(novo, cargos, currentUser?.nome);
     setOcupado(false);
     if (r.erro) { setErro(r.erro); return; }
-    logChange({ module: 'rh', entityType: 'rh_cargos', entityId: r.cargo.id, changeType: 'CREATE', newRow: r.cargo, user: currentUser });
+    logChange({ module: 'rh', entityType: 'rh_cargos', entityId: r.cargo!.id, changeType: 'CREATE', newRow: r.cargo, user: currentUser });
     setNovo(''); resetColaboradoresCache(); onMudou();
   };
 

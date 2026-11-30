@@ -80,7 +80,7 @@ export function FiscalAntecipadas({ currentUser }: any) {
     // `dataDaNota` e não `data`: dentro do laço, `data` é a resposta do banco
     const dataDaNota = resolverDataDaNota(dataNota);
     if (dataDaNota.erro) { alert(dataDaNota.erro); return; }
-    const fechamentos = dataDaNota.retroativa ? await lerFechamentosAprovadosDoMes(supabase, dataDaNota.dia) : null;
+    const fechamentos = dataDaNota.retroativa ? await lerFechamentosAprovadosDoMes(supabase, dataDaNota.dia!) : null;
     if (!await confirmar(`Registrar ${notas} em ${alvos.length} OP(s) com a adaptação ainda em andamento?\n\nA OP continua na adaptação; só a nota fica registrada.${avisoDaDataRetroativa(dataDaNota, { tipo: 'op', fechamentos })}`)) return;
     setGravando(true);
     const agora = new Date().toISOString(); const falhas: string[] = [];

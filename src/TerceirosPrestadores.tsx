@@ -40,7 +40,7 @@ export function ModalPrestador({ prestador = null, existentes, tipos, onClose, a
     setOcupado(false);
     if (r.erro) { setErro(r.erro); return; }
     logChange({
-      module: 'terceiros', entityType: 'terceiros_prestadores', entityId: r.prestador.id, changeType: prestador ? 'UPDATE' : 'CREATE',
+      module: 'terceiros', entityType: 'terceiros_prestadores', entityId: r.prestador!.id, changeType: prestador ? 'UPDATE' : 'CREATE',
       oldRow: r.antes || undefined, newRow: r.prestador, user: currentUser,
       // no histórico os tipos aparecem pelo nome, não pelo código
       formatters: { tipos_ids: (v: any) => (Array.isArray(v) && v.length ? v.map((id: string) => nomeDoTipo[id] || id).join(', ') : 'qualquer serviço') },

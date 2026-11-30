@@ -135,7 +135,7 @@ export function QuadroFiscalDaOp({ op, currentUser }: { op?: any; currentUser: U
     <div className="acn-fcad-secao-sem-linha">
       <div className="acn-fcad-dica">Nota informada pelo Fiscal na OP: {numeros.join(', ')}{op.faturamento_empresa ? ` · ${op.faturamento_empresa}` : ''}.</div>
       {confere && confere.situacao !== 'sem_nota' && (confere.situacao === 'confere'
-        ? <div className="acn-fcad-achado"><Selo familia="ok" ponto={false}>Confere</Selo><span>As notas informadas combinam com o que a OP vende ({ROTULO_DO_PEDIDO[pedeDaOp.pede]}).</span></div>
+        ? <div className="acn-fcad-achado"><Selo familia="ok" ponto={false}>Confere</Selo><span>As notas informadas combinam com o que a OP vende ({ROTULO_DO_PEDIDO[pedeDaOp!.pede]}).</span></div>
         : confere.situacao === 'diverge'
           ? <div className="acn-fcad-achado"><Selo familia="atencao" ponto={false}>Confira</Selo><span>{confere.divergencias.join('; ')}. O Fiscal pode ter motivo: isto é só um aviso.</span></div>
           : <div className="acn-fcad-dica">Não dá para conferir o tipo de nota: a OP não tem itens lançados que digam o que ela vende.</div>)}
