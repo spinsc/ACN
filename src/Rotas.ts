@@ -58,11 +58,11 @@ export type TipoDeRegistro = 'op' | 'viagem' | 'demanda';
 const PALAVRA_DO_REGISTRO: Record<TipoDeRegistro, string> = { op: 'op', viagem: 'viagem', demanda: 'demanda' };
 
 /** Os registros que moram DENTRO de uma tela (Fase 3): a palavra de cada um no endereço, depois do nome da tela. */
-export type TipoDeRegistroDaTela = 'licitacao' | 'card' | 'pedido' | 'os' | 'servico' | 'ficha' | 'tarefa' | 'ofi' | 'vistoria' | 'projeto' | 'preco';   // `preco` = o detalhe de uma formação em Preços Formados (Fase 6, 26/11/2026); `projeto` = a demanda do Desenvolvimento da Engenharia, numa janela própria (Fase 6, 26/11/2026); `vistoria` = a ficha (janela VER) da vistoria de pátio (Fase 6, 26/11/2026); `ofi` = a ordem de fabricação interna (Fase 6, 26/11/2026; mora nas filas de Serralheria, Chicotes e Laboratório); `tarefa` = a tarefa do Financeiro (Fase 6, 26/11/2026); `servico` = o serviço de terceiro (Fase 5, 26/11/2026); `ficha` = a ficha de atendimento em garantia (Fase 6, 26/11/2026)
+export type TipoDeRegistroDaTela = 'licitacao' | 'contrato' | 'card' | 'pedido' | 'os' | 'servico' | 'ficha' | 'tarefa' | 'ofi' | 'vistoria' | 'projeto' | 'preco';   // `preco` = o detalhe de uma formação em Preços Formados (Fase 6, 26/11/2026); `projeto` = a demanda do Desenvolvimento da Engenharia, numa janela própria (Fase 6, 26/11/2026); `vistoria` = a ficha (janela VER) da vistoria de pátio (Fase 6, 26/11/2026); `ofi` = a ordem de fabricação interna (Fase 6, 26/11/2026; mora nas filas de Serralheria, Chicotes e Laboratório); `tarefa` = a tarefa do Financeiro (Fase 6, 26/11/2026); `servico` = o serviço de terceiro (Fase 5, 26/11/2026); `ficha` = a ficha de atendimento em garantia (Fase 6, 26/11/2026)
 
 /** Quais registros cada tela conhece (id interno da tela → as palavras que valem depois do nome dela). Tela que não está aqui não tem endereço de registro. */
 export const REGISTROS_DAS_TELAS: Readonly<Record<string, readonly TipoDeRegistroDaTela[]>> = {
-  licitacoes: ['licitacao'],
+  licitacoes: ['licitacao', 'contrato'],   // `contrato` = a página de uma ata ou contrato (L2, 30/11/2026); a palavra não colide com a aba `contratos-atas`
   crm: ['card'],
   compras: ['pedido'],
   sac: ['os', 'ficha'],   // a ficha da Garantia mora na aba Garantia do SAC (a palavra não pode ser `garantia`: é o nome da aba)
@@ -230,8 +230,8 @@ export const ABAS_DAS_TELAS: Readonly<Record<string, QuadroDeAbas>> = {
   fiscal: { padrao: 'faturamento', abas: ['faturamento', 'arquivo', 'cadastros', 'conferidor'], filhas: { arquivo: { padrao: 'notas', abas: ['notas', 'numeracao', 'sem_xml'] }, cadastros: { padrao: 'empresas', abas: ['empresas', 'transportadoras', 'clientes', 'itens', 'ops', 'tipos', 'regras'] } } },
   terceiros: { padrao: 'quadro', abas: ['quadro', 'agenda', 'lista', 'relatorio', 'ordens', 'prestadores', 'tipos', 'modelo'] },
   // Licitações (L1, 30/11/2026, PLANO_LICITACOES_CONTRATOS.md): a lista de processos é a aba de sempre (`#/licitacoes`, com os filtros depois do `?` como já eram); Relatório e Últimas visualizadas, que eram botões
-  // que trocavam a lista, passam a ser abas com endereço. A palavra do registro (`licitacao`) não colide com nenhuma delas. Na L2 entra a aba `contratos`.
-  licitacoes: { padrao: 'processos', abas: ['processos', 'relatorio', 'recentes'] },
+  // que trocavam a lista, passam a ser abas com endereço. A palavra do registro (`licitacao`) não colide com nenhuma delas. Na L2 (30/11/2026) entra a aba `contratos_atas` (`#/licitacoes/contratos-atas`) e a página de cada ata ou contrato, `#/licitacoes/contrato/<código>`.
+  licitacoes: { padrao: 'processos', abas: ['processos', 'contratos_atas', 'relatorio', 'recentes'] },
 };
 
 /**
@@ -375,6 +375,8 @@ export function ehCodigoInterno(chave: unknown): boolean {
 const REGISTRO_DO_CONTEXTO: Readonly<Record<string, { tela: string | readonly string[]; tipo: TipoDeRegistroDaTela; dica?: string }>> = {
   crm: { tela: 'crm', tipo: 'card' },
   licitacao: { tela: 'licitacoes', tipo: 'licitacao' },
+  // L2 (30/11/2026): o aviso de vigência (Calendário integrado, fonte `contrato_vigencia`) traz o código do instrumento
+  contrato_vigencia: { tela: 'licitacoes', tipo: 'contrato' },
   compra: { tela: 'compras', tipo: 'pedido' },
   compra_aprovacao: { tela: 'compras', tipo: 'pedido' },
   // a Menção e o vínculo "OS X" sempre abriram o Acompanhamento da OS (a tela do SAC lê o recado), e continuam abrindo: o recado carrega essa dica
