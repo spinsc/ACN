@@ -170,7 +170,7 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
   }, []);
   useEffect(() => { lerVersoes(); lerEmitentes().then(r => { if (!r.erro) setEmitentes(r.lista || []); }); }, [lerVersoes]);
 
-  const versao = useMemo(() => v.versoes.find(x => x.id === escolhida) || null, [v, escolhida]);
+  const versao = useMemo(() => v.versoes.find((x: any) => x.id === escolhida) || null, [v, escolhida]);
   const lerRegras = useCallback(async (ver: any) => {
     if (!ver) { setRg({ id: null, regras: [], base: null, erro: '', lendo: false }); return; }
     setRg(r => ({ ...r, id: ver.id, lendo: true, erro: '' }));
@@ -181,7 +181,7 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
   }, []);
   useEffect(() => { lerRegras(versao); }, [versao?.id, versao?.atualizada_em, lerRegras]);
 
-  const rascunho = v.versoes.find(x => x.situacao === 'rascunho');
+  const rascunho = v.versoes.find((x: any) => x.situacao === 'rascunho');
   const editavel = podeEditar && versao?.situacao === 'rascunho';
   const regras = rg.id === versao?.id ? rg.regras : [];
   const problemas = useMemo(() => (versao?.situacao === 'rascunho' ? problemasParaAprovar(regras) : []), [versao, regras]);
@@ -191,13 +191,13 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
 
   const novaVersao = async () => {
     if (ocupado) return;
-    const vigente = v.versoes.find(x => x.situacao === 'aprovada');
+    const vigente = v.versoes.find((x: any) => x.situacao === 'aprovada');
     if (!await confirmar(vigente ? `Abrir um rascunho novo, começando como cópia da versão ${vigente.numero} (a vigente)?\n\nA vigente não muda enquanto o rascunho não for aprovado.` : 'Abrir o primeiro rascunho das regras fiscais (vazio)?')) return;
     setOcupado(true); setAviso(null);
     const r = await criarVersaoDeRegras(null, '', currentUser);
     setOcupado(false);
     if (!r.ok) { falha(r.erro); return; }
-    await lerVersoes(r.id); ok('Rascunho aberto.');
+    await lerVersoes(r.id!); ok('Rascunho aberto.');
   };
   const descartar = async () => {
     if (!versao || ocupado) return;
@@ -211,7 +211,7 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
   const aprovar = async () => {
     if (!versao || ocupado) return;
     const proprio = versao.ultimo_editor_id && versao.ultimo_editor_id === currentUser?.id;
-    if (!await confirmar(`Aprovar a versão ${versao.numero} com ${regras.length} regra(s)?\n\nDepois de aprovada ela fica CONGELADA (para mudar, abre-se uma versão nova) e passa a ser a vigente${v.versoes.some(x => x.situacao === 'aprovada') ? '; a atual vira "substituída"' : ''}.${proprio ? '\n\nAtenção: você foi a última pessoa a editar esta versão. Como Admin você pode aprovar, mas isso fica registrado.' : ''}`)) return;
+    if (!await confirmar(`Aprovar a versão ${versao.numero} com ${regras.length} regra(s)?\n\nDepois de aprovada ela fica CONGELADA (para mudar, abre-se uma versão nova) e passa a ser a vigente${v.versoes.some((x: any) => x.situacao === 'aprovada') ? '; a atual vira "substituída"' : ''}.${proprio ? '\n\nAtenção: você foi a última pessoa a editar esta versão. Como Admin você pode aprovar, mas isso fica registrado.' : ''}`)) return;
     const nota = await pedirTexto('Nota da aprovação: o que mudou e quem conferiu (pelo menos 5 letras).');
     if (nota === null) return;
     setOcupado(true); setAviso(null);
@@ -246,7 +246,7 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Versão</th><th>Situação</th><th>Última alteração</th><th>Aprovação</th><th /></tr></thead>
           <tbody>
-            {v.versoes.map(x => (
+            {v.versoes.map((x: any) => (
               <tr key={x.id} className={x.id === escolhida ? 'acn-fcad-linha-ativa' : ''}>
                 <td><strong>Versão {x.numero}</strong><div className="acn-fraco">{x.titulo}</div></td>
                 <td><Selo familia={SITUACAO[x.situacao].familia} ponto={false}>{SITUACAO[x.situacao].rotulo}</Selo></td>
@@ -279,7 +279,7 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
             <table className="acn-tabela acn-densa">
               <thead><tr><th>Regra</th><th>Quando vale</th><th>O sistema manda</th><th>Situação</th>{editavel && <th />}</tr></thead>
               <tbody>
-                {regras.map(r => {
+                {regras.map((r: any) => {
                   const conds = resumoDasCondicoes(r, nomeDaOperacao);
                   return (
                     <tr key={r.id}>

@@ -63,7 +63,7 @@ export default function RelatorioPersonalizadoRH({ funcionarios, desligados, dep
 
   const { lista, semNascimento, semAdmissao } = useMemo(() => filtrarPessoas(base, cfg.filtros, hoje), [base, cfg.filtros, hoje]);
   const grupos = useMemo(() => agruparPessoas(ordenarPessoas(lista, cfg.ordenarPor, cfg.crescente, hoje), cfg.agrupar), [lista, cfg.ordenarPor, cfg.crescente, cfg.agrupar, hoje]);
-  const colunas = cfg.colunas.filter(id => podePonto || !ehColunaDePonto(id)).map(colunaPorId).filter(Boolean);
+  const colunas = cfg.colunas.filter(id => podePonto || !ehColunaDePonto(id)).map(colunaPorId).filter(Boolean) as NonNullable<ReturnType<typeof colunaPorId>>[];
   const semLeituraDoMes = usaPonto && podePonto && !lendoPonto && !erroPonto ? lista.filter(f => !f.__ponto).length : 0;
 
   const opcoes = useMemo(() => ({

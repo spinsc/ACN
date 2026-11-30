@@ -259,7 +259,7 @@ export async function receberEntrega(pedido: any, entrega: { id: string | null; 
         campos: { numero_nf: nf || null, data_recebimento_real: dia, quantidade_recebida: r.quantidade_recebida, tem_divergencia: !r.confere },
       };
     }
-    const novas = virtuais.map(e => ({ pedido_id: pedido.id, cotacao_id: e.cotacao_id, fornecedor: e.fornecedor, itens: e.itens, data_prevista: e.data_prevista, alerta_mencionado_em: e.alerta_mencionado_em, criado_por: r.user?.email || null }));
+    const novas = virtuais.map(e => ({ pedido_id: pedido.id, cotacao_id: e.cotacao_id, fornecedor: e.fornecedor, itens: e.itens, data_prevista: e.data_prevista!, alerta_mencionado_em: e.alerta_mencionado_em, criado_por: r.user?.email || null }));
     if (novas.some(l => !l.data_prevista)) return falha('o pedido não tem data de entrega para todos os fornecedores; informe a data de cada um em "Alterar prazo de entrega" e receba de novo');
     const { data: criadas, error: erroCriar } = await supabase.from('compras_entregas').insert(novas).select('*');
     if (erroCriar) {
@@ -354,7 +354,7 @@ export async function salvarDatasDasEntregas(pedido: any, todas: Entrega[], nova
   if (virtuais.length > 1) {
     const linhas = virtuais.map(e => ({
       pedido_id: pedido.id, cotacao_id: e.cotacao_id, fornecedor: e.fornecedor, itens: e.itens, situacao: e.situacao,
-      data_prevista: diaDe(novas[chaveDaEntrega(e)]) || e.data_prevista, criado_por: user?.email || null,
+      data_prevista: (diaDe(novas[chaveDaEntrega(e)]) || e.data_prevista)!, criado_por: user?.email || null,
       alerta_mencionado_em: diaDe(novas[chaveDaEntrega(e)]) && diaDe(novas[chaveDaEntrega(e)]) !== e.data_prevista ? null : e.alerta_mencionado_em,
     }));
     if (linhas.some(l => !l.data_prevista)) return resultado('o pedido não tem data de entrega para todos os fornecedores; informe a data de cada um');
@@ -368,7 +368,7 @@ export async function salvarDatasDasEntregas(pedido: any, todas: Entrega[], nova
   } else {
     for (const m of mudancas) {
       const { data, error } = await supabase.from('compras_entregas').update({ data_prevista: m.para, alerta_mencionado_em: null })
-        .eq('id', m.entrega.id).eq('data_prevista', m.de).neq('situacao', 'recebida').select('id');
+        .eq('id', m.entrega!.id!).eq('data_prevista', m.de!).neq('situacao', 'recebida').select('id');
       if (error) return resultado(explicarErroDoBanco(error));
       if (!data?.length) return resultado(`a data de ${m.entrega.fornecedor} já mudou ou a entrega já foi recebida; atualize a tela (as datas anteriores a esta já foram gravadas)`);
     }
@@ -437,7 +437,7 @@ export async function registrarPosicaoDaEntrega(pedido: any, entrega: Entrega, t
   if (virtuais.length > 1) {
     const escolhida = (e: Entrega) => chaveDaEntrega(e) === chaveDaEntrega(entrega);
     const linhas = virtuais.map(e => ({
-      pedido_id: pedido.id, cotacao_id: e.cotacao_id, fornecedor: e.fornecedor, itens: e.itens, situacao: e.situacao, data_prevista: e.data_prevista,
+      pedido_id: pedido.id, cotacao_id: e.cotacao_id, fornecedor: e.fornecedor, itens: e.itens, situacao: e.situacao, data_prevista: e.data_prevista!,
       alerta_mencionado_em: escolhida(e) ? null : e.alerta_mencionado_em, posicao_em: escolhida(e) ? agora : null, criado_por: user?.email || null,
     }));
     if (linhas.some(l => !l.data_prevista)) return { erro: 'o pedido não tem data de entrega para todos os fornecedores' };

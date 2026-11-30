@@ -199,7 +199,7 @@ export default function ProducaoKanban({ opls, onAction, onPrioridade, currentUs
   if (celular) {
     const etapas = COLUNAS.map(c => ({ ...c, total: porColuna(c.id).length }));
     const ativa = etapas.find(e => e.id === etapaCel) ? etapaCel : etapaInicial(etapas);
-    const col = COLUNAS.find(c => c.id === ativa);
+    const col = COLUNAS.find(c => c.id === ativa)!;
     return (
       <div>
         <SeletorEtapas etapas={etapas} ativa={ativa} onChange={setEtapaCel} />

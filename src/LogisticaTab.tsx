@@ -1183,12 +1183,12 @@ function FretesPanel({ currentUser }: any) {
       {!loading && (() => {
         const semEntrega = fretes.map((f: any) => ({ f, a: freteSemEntrega(f) })).filter(x => x.a);
         if (!semEntrega.length) return null;
-        const maisAntigo = semEntrega.reduce((m, x) => ((x.a.dias ?? 0) > (m.a.dias ?? 0) ? x : m), semEntrega[0]);
+        const maisAntigo = semEntrega.reduce((m, x) => ((x.a!.dias ?? 0) > (m.a!.dias ?? 0) ? x : m), semEntrega[0]);
         return (
           <div className="sec-body">
             <Faixa tom="erro" icone={mdiAlertOutline}>
               <strong>{semEntrega.length} frete{semEntrega.length === 1 ? '' : 's'} em trânsito sem entrega confirmada.</strong>{' '}
-              O mais antigo é {maisAntigo.f.descricao}{maisAntigo.a.dias != null ? `, que saiu há ${maisAntigo.a.dias} dia${maisAntigo.a.dias === 1 ? '' : 's'}` : ''}.
+              O mais antigo é {maisAntigo.f.descricao}{maisAntigo.a!.dias != null ? `, que saiu há ${maisAntigo.a!.dias} dia${maisAntigo.a!.dias === 1 ? '' : 's'}` : ''}.
               Confirme a chegada e anexe o canhoto (botão "Canhoto"), ou cancele o frete se ele não saiu. O vendedor da OP também é avisado, pelas Menções.
             </Faixa>
           </div>
@@ -1655,7 +1655,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   const abertas = abertasDoPedido(todas);
   const varias = carregou && todas.length > 1;
   const escolhida = (chave && abertas.find((e: any) => chaveDaEntrega(e) === chave)) || (abertas.length === 1 ? abertas[0] : null);
-  const itensDela = varias && escolhida?.itens?.length ? itensComPosicao(pedido).filter((i: any) => escolhida.itens.includes(i.indice)) : [];
+  const itensDela = varias && escolhida?.itens?.length ? itensComPosicao(pedido).filter((i: any) => escolhida.itens!.includes(i.indice)) : [];
   const jaRecebidas = varias ? todas.filter((e: any) => e.situacao === 'recebida') : [];
   const outrasAbertas = varias && escolhida ? abertas.filter((e: any) => chaveDaEntrega(e) !== chaveDaEntrega(escolhida)) : [];
   // com vários fornecedores, o esperado é o do fornecedor escolhido; com um só, o do pedido, como sempre foi
@@ -2101,7 +2101,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
           const blob = await resp.blob();
           const ext = blob.type.includes('png') ? 'PNG' : 'JPEG';
           const dataUrl = await new Promise(r => {
-            const fr = new FileReader(); fr.onload = e => r(e.target.result); fr.readAsDataURL(blob);
+            const fr = new FileReader(); fr.onload = e => r(e.target!.result); fr.readAsDataURL(blob);
           });
           const x = 14 + col * (IMG_W + GAP);
           if (y + IMG_H > 272) { doc.addPage(); y = 14; col = 0; }

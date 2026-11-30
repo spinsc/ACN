@@ -582,7 +582,7 @@ function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
   const [buscandoOp,  setBuscandoOp]  = useState(false);
   const [vinculando,  setVinculando]  = useState(false);
   const [emitindoProposta, setEmitindoProposta] = useState<any>(null);
-  const timerRef = useRef(null);
+  const timerRef = useRef<any>(null);
   const [erroLeitura, setErroLeitura] = useState('');   // 7.60: leitura que falha não pode parecer "sem propostas"
   const emAcaoRef = useRef(false);   // 7.60: vincular, desvincular e responder uma vez só (o clique duplo gravava duas vezes)
 
@@ -1112,12 +1112,12 @@ function ModalNovaCotacao({ currentUser, onClose, onSalvo }: { currentUser: Usua
   const [nomeCliente,  setNomeCliente]  = useState('');
   const [opNumero,     setOpNumero]     = useState('');
   const [busca,        setBusca]        = useState('');
-  const [resultados,   setResultados]   = useState([]);
+  const [resultados,   setResultados]   = useState<any[]>([]);
   const [selecionados, setSelecionados] = useState<any[]>([]); // {produto, qt}
   const [salvando,     setSalvando]     = useState(false);
   const [erroBusca,    setErroBusca]    = useState('');   // 7.60: busca que falha não pode parecer "nenhum produto"
   const emAcao = useRef(false);   // 7.60: o clique duplo criava duas cotações iguais
-  const busRef = useRef(null);
+  const busRef = useRef<any>(null);
 
   useEffect(() => {
     if (!busca.trim()) { setResultados([]); return; }

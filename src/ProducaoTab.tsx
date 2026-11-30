@@ -138,7 +138,7 @@ function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, nao
               <LinkOpl opl={o} currentUser={currentUser} color="var(--acn-brand-ink)" />
             </span>
             {qtd > 1 && <small>{qtd} unidades</small>}
-            {qtdAnexos > 0 && <small>{qtdAnexos} anexo{qtdAnexos !== 1 ? 's' : ''}</small>}
+            {qtdAnexos! > 0 && <small>{qtdAnexos} anexo{qtdAnexos !== 1 ? 's' : ''}</small>}
             {o.liberado_divulgacao && !retrabalho && !emRetrab && <small data-acn-familia="marca" className="acn-prod-mkt">Autorização de marketing</small>}
             {/* Andamento da serralheria — visível em qualquer fila, porque numa
                 adaptação ela é etapa e quem acompanha precisa ver ali mesmo. */}
@@ -577,7 +577,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
   const [provisionarForm, setProvisionarForm]               = useState({ data_provisao:'', periodo:'Manhã' });
   const [modalConfirmarChegada, setModalConfirmarChegada]   = useState<any>(null);
   const [modalVerificacao, setModalVerificacao]             = useState<any>(null);
-  const [verificacaoItens, setVerificacaoItens]             = useState([]);
+  const [verificacaoItens, setVerificacaoItens]             = useState<any[]>([]);
   const [modalConcluirManu, setModalConcluirManu]           = useState<any>(null);
   const [concluirManuForm, setConcluirManuForm]             = useState<Record<string, any>>({ observacoes:'', itens_usados:[] });
   const [modalIniciarManu, setModalIniciarManu]             = useState<any>(null);
@@ -2067,7 +2067,7 @@ function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList,
       if (seed.length > 0) {
         const { error: erroSeed } = await inserirResponsaveisSemRepetir(seed.map(r => ({
           tipo: 'op', referencia_id: alvo.id, papel: 'responsavel',
-          tecnico_id: r.tecnico_id, tecnico_nome: r.tecnico_nome,
+          tecnico_id: r!.tecnico_id, tecnico_nome: r!.tecnico_nome,
           adicionado_por: currentUser?.email, adicionado_por_nome: currentUser?.nome,
         })));
         if (erroSeed) pendencias.push(`${alvo.opl}: lista de responsáveis não gravada (${erroSeed.message})`);
@@ -2879,7 +2879,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
                         selecionado={selecionados.has(item.row.id)} onToggleSelecionar={toggleSelecionar}
                         naoLido={oplsNaoLidas.has(String(item.row.id))} onSerralheria={setSerralheria} />;
                     }
-                    const grupo = item;
+                    const grupo = item as typeof item & { irmaos: any[] };
                     const expandido = !!lotesExpandidos[grupo.base];
                     const qtdAguardando  = grupo.irmaos.filter(o => o.status_geral === 'Aguardando Inicio Producao').length;
                     const qtdEmProducao  = grupo.irmaos.filter(o => o.status_geral === 'Em Producao').length;

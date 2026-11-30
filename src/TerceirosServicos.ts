@@ -69,7 +69,8 @@ export async function lerHistoricoDoServico(id: string): Promise<{ historico: Ev
 // `ok` verdadeiro traz `dados`; falso traz a frase em `erro` e, se o banco deu um, o `codigo` (TS001 = já existe serviço igual em aberto).
 // `reler` vem ligado quando o banco diz que o serviço mudou de situação enquanto a janela estava aberta (alguém mexeu antes): a tela de trás ainda mostra a coluna de antes,
 // e quem recebe a resposta lê a lista de novo, sem esperar a pessoa clicar em "Atualizar" (teste da T2, 23/11/2026: o cartão ficava na coluna velha).
-export type RespostaDoBanco<T> = { ok: boolean; dados?: T; erro: string; codigo: string; reler?: boolean };
+// união (etapa 5 da tipagem, 30/11/2026): depois de conferir `ok`, o tipo já sabe que `dados` existe
+export type RespostaDoBanco<T> = { ok: true; dados: T; erro: string; codigo: string; reler?: boolean } | { ok: false; dados?: undefined; erro: string; codigo: string; reler?: boolean };
 export const deu = <T>(dados: T): RespostaDoBanco<T> => ({ ok: true, dados, erro: '', codigo: '' });
 export const falhou = <T>(erro: string, codigo = ''): RespostaDoBanco<T> => {
   // a frase do banco termina em "Atualize a tela."; como a tela se atualiza sozinha, a frase passa a dizer o que de fato acontece

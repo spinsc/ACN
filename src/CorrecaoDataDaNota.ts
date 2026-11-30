@@ -73,10 +73,10 @@ export function planejarCorrecao({ itens, entrada, agora = new Date() }: { itens
   if (nova.erro) return vazio(nova.erro);
   const aplicar: any[] = [], iguais: any[] = [];
   for (const o of itens) (diaDaNota(o.data_emissao_nf) === nova.dia ? iguais : aplicar).push(o);
-  if (!aplicar.length) return vazio(itens.length > 1 ? `As notas marcadas já estão em ${dataBR(nova.dia)}. Escolha outro dia.` : `A nota já está em ${dataBR(nova.dia)}. Escolha outro dia.`);
+  if (!aplicar.length) return vazio(itens.length > 1 ? `As notas marcadas já estão em ${dataBR(nova.dia!)}. Escolha outro dia.` : `A nota já está em ${dataBR(nova.dia!)}. Escolha outro dia.`);
   return {
     nova, instante: nova.retroativa && nova.iso ? nova.iso : agora.toISOString(), aplicar, iguais,
-    mesesDe: [...new Set(aplicar.map(o => diaDaNota(o.data_emissao_nf).slice(0, 7)))].sort(), mesPara: nova.dia.slice(0, 7),
+    mesesDe: [...new Set(aplicar.map(o => diaDaNota(o.data_emissao_nf).slice(0, 7)))].sort(), mesPara: nova.dia!.slice(0, 7),
   };
 }
 
@@ -100,7 +100,7 @@ export function avisoDaCorrecao(plano: PlanoDaCorrecao, fechamentos: Record<stri
 
 /** A linha do histórico da OP: a data de antes e de depois, as notas, o motivo e o dia da correção. */
 export function textoDaCorrecao(o: any, nova: any, motivo: string, quem: string, agora: Date = new Date()): string {
-  return `Data da nota corrigida por ${quem || '—'}: ${dataBR(diaDaNota(o.data_emissao_nf))} → ${dataBR(nova.dia)} (${descricaoDasNotas(o)}). Motivo: ${limpo(motivo)}. Correção feita em ${dataBR(diaLocal(agora))}.`;
+  return `Data da nota corrigida por ${quem || '—'}: ${dataBR(diaDaNota(o.data_emissao_nf))} → ${dataBR(nova.dia!)} (${descricaoDasNotas(o)}). Motivo: ${limpo(motivo)}. Correção feita em ${dataBR(diaLocal(agora))}.`;
 }
 
 export type ResultadoCorrecao = {

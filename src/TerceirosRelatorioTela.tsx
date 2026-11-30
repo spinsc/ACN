@@ -50,7 +50,7 @@ export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, cur
     [temDados, leitura.lista, mes, mapaPrestadores, mapaTipos, verValor],
   );
   const tipoDe = (id: string) => mapaTipos.get(id)?.nome || 'Tipo não encontrado';
-  const t = resumo?.total;
+  const t = resumo?.total!;
   const nadaNoMes = !!resumo && t.realizados === 0 && t.aFazer === 0 && t.anteriores === 0;
 
   const alternar = (chave: string) => setAbertos((a: Set<string>) => { const n = new Set(a); if (n.has(chave)) n.delete(chave); else n.add(chave); return n; });

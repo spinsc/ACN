@@ -57,7 +57,7 @@ function OplAutocomplete({ oplNumero, oplId, onChange }: { oplNumero?: any; oplI
   const [aberto,    setAberto]    = useState(false);
   const [buscando,  setBuscando]  = useState(false);
   const [erroBusca, setErroBusca] = useState('');
-  const timerRef = useRef(null);
+  const timerRef = useRef<any>(null);
   const wrapRef  = useRef<any>(null);
   const seqRef   = useRef(0);   // 7.x (23/10/2026): resposta de uma busca antiga não pode sobrescrever a da busca mais nova
 
@@ -170,7 +170,7 @@ function OplAutocomplete({ oplNumero, oplId, onChange }: { oplNumero?: any; oplI
 
 function ModalGravarTag({ url, chassi, onClose }: { url?: any; chassi?: any; onClose: () => void }) {
   const [gravando,  setGravando]  = useState(false);
-  const [resultado, setResultado] = useState(null); // null | 'ok' | 'erro' | 'unsupported'
+  const [resultado, setResultado] = useState<any>(null); // null | 'ok' | 'erro' | 'unsupported'
   const [erroMsg,   setErroMsg]   = useState('');
   const [copiado,   setCopiado]   = useState(false);
 

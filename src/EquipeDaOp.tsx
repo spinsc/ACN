@@ -105,9 +105,9 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
   const usuario = currentUser || lerUsuario();
   const { list: colaboradores } = useColaboradores();
   const [op, setOp] = useState<any>(null);
-  const [linhas, setLinhas] = useState([]);
+  const [linhas, setLinhas] = useState<any[]>([]);
   const [cadastroRh, setCadastroRh] = useState<Record<string, any>>({});
-  const [unidades, setUnidades] = useState([]);
+  const [unidades, setUnidades] = useState<any[]>([]);
   const [valeParaLote, setValeParaLote] = useState(false);
   const [novo, setNovo] = useState<Record<string, string>>({ responsavel: '', apoio: '', serralheria: '' });
   const [ocupado, setOcupado] = useState(false);

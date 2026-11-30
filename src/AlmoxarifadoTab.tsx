@@ -1239,7 +1239,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                         ); })()}
                         {(remessasPorOp.get(String(o.id)) || []).length > 0 && (
                           <div className="acn-alm-embalar"><Selo familia="atencao" ponto={false} title="Envio parcial: cada remessa tem o seu frete; a OP só segue quando tudo tiver saído">
-                            <Icone path={mdiTruckOutline} size={13} /> ENVIO PARCIAL — {resumoDeRemessas(o, remessasPorOp.get(String(o.id)))}
+                            <Icone path={mdiTruckOutline} size={13} /> ENVIO PARCIAL — {resumoDeRemessas(o, remessasPorOp.get(String(o.id))!)}
                           </Selo></div>
                         )}
                         {/* E3 (03/11/2026): a OP só sai da fila com kits E itens completos. Vermelho porque é pendência que alguém precisa resolver; passou do prazo, o selo diz. */}
@@ -1333,7 +1333,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                   return itens.map(item => {
                     if (item.tipo === 'single') return renderLinhaOpl(item.row);
 
-                    const { base, irmaos } = item;
+                    const { base, irmaos } = item as { base: any; irmaos: any[] };
                     const expandido = !!lotesExpandidos[base];
                     const rep = irmaos[0];
                     // Fluxo misto (M2, 27/10/2026): num lote com unidades de produção E de envio, o kit em lote, o "falta material" e o "com pendência" valem só para as de PRODUÇÃO (as de envio são

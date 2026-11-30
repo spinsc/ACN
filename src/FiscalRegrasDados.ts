@@ -11,13 +11,13 @@ export async function lerVersoesDasRegras() {
   const { data, error } = await supabase.from('fiscal_regras_versoes').select('*').order('numero', { ascending: false });
   if (error) return { versoes: [], erro: explicarErroDoBanco(error) };
   const versoes = data || [];
-  const ids = [...new Set(versoes.flatMap(v => [v.aprovada_por_id, v.ultimo_editor_id]).filter(Boolean))];
+  const ids = [...new Set(versoes.flatMap(v => [v.aprovada_por_id, v.ultimo_editor_id]).filter(Boolean) as string[])];
   const nomes = new Map<string, string>();
   if (ids.length) {
     const r = await supabase.from('auth_usuarios').select('id, nome').in('id', ids);
     for (const u of r.data || []) nomes.set(u.id, u.nome);   // sem o nome a tela mostra "—": não vale erro, a regra não depende disso
   }
-  return { versoes: versoes.map(v => ({ ...v, aprovada_por_nome: nomes.get(v.aprovada_por_id) || '', ultimo_editor_nome: nomes.get(v.ultimo_editor_id) || '' })), erro: '' };
+  return { versoes: versoes.map(v => ({ ...v, aprovada_por_nome: nomes.get(v.aprovada_por_id!) || '', ultimo_editor_nome: nomes.get(v.ultimo_editor_id!) || '' })), erro: '' };
 }
 
 export async function lerRegrasDaVersao(versaoId: string) {
@@ -51,7 +51,7 @@ export async function apagarRegra(regra: any, usuario: any) {
 
 /** Abre um rascunho: cópia da vigente (ou de `baseId`, ou vazio se não há nenhuma). */
 export async function criarVersaoDeRegras(baseId: string | null, titulo: string, usuario: any) {
-  const { data, error } = await supabase.rpc('fiscal_regras_nova_versao', { p_base: baseId, p_titulo: titulo || null });
+  const { data, error } = await supabase.rpc('fiscal_regras_nova_versao', { p_base: baseId as string, p_titulo: (titulo || null) as string });
   if (error) return { ok: false, erro: mensagemDaRegra(error), id: null };
   logChange({ module: 'fiscal', entityType: 'fiscal_regras_versoes', entityId: data, changeType: 'CREATE', newRow: { id: data, baseada_em: baseId, titulo }, user: usuario });
   return { ok: true, erro: '', id: data };
@@ -84,7 +84,7 @@ export async function gravarPropostasNoRascunho(propostas: { chave: string; form
   if (!rascunho) {
     const c = await criarVersaoDeRegras(null, 'Rascunho a partir do histórico de XMLs', usuario);
     if (!c.ok) return { ok: false, erro: c.erro, gravadas: 0, puladas: 0, criou: false, versaoId: null };
-    rascunho = { id: c.id }; criou = true;
+    rascunho = { id: c.id! }; criou = true;
   }
   const rg = await lerRegrasDaVersao(rascunho.id);
   if (rg.erro) return { ok: false, erro: `Não foi possível ler as regras do rascunho (${rg.erro}).`, gravadas: 0, puladas: 0, criou, versaoId: rascunho.id };

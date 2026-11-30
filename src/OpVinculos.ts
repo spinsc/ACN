@@ -94,12 +94,12 @@ export async function origemDaOp(op: any, falhas?: string[]) {
       ? tentar(supabase.from('crm_oportunidades_basico')
           .select('id,titulo,numero_pv,responsavel_nome,orgao,valor_registrado,estagio_id,licitacao_processo_id')
           .eq('id', op.crm_oportunidade_id).maybeSingle(), falhas, 'card do CRM')
-      : Promise.resolve([]),
+      : Promise.resolve([] as any[]),
     tentar(supabase.from('licitacao_pedidos')
       .select('id,licitacao_id,item_id,quantidade,data_pedido,prazo_entrega,documento,opl,opl_id')
       .or(`opl_id.eq.${op.id},opl.eq.${txt(op.opl)}`), falhas, 'pedido da licitação'),
   ]);
-  const oportunidade = crm[0] || null;
+  const oportunidade: Record<string, any> | null = crm[0] || null;
   const pedido = pedidos[0] || null;
   const licitacaoId = pedido?.licitacao_id || oportunidade?.licitacao_processo_id || null;
 
@@ -109,12 +109,12 @@ export async function origemDaOp(op: any, falhas?: string[]) {
       // `numero` e `objeto_principal`; `numero_processo` e `objeto` não existem e a consulta falhava calada
       ? tentar(supabase.from('licitacoes_basico').select('id,numero,nome_projeto,orgao,objeto_principal,status,operador,analista_nome')
           .eq('id', licitacaoId).maybeSingle(), falhas, 'licitação')
-      : Promise.resolve([]),
+      : Promise.resolve([] as any[]),
     // a formação de preços se liga ao PROCESSO (card do CRM ou licitação), não à OP
     (oportunidade?.id || licitacaoId)
       ? tentar(supabase.from('cotacoes_precos_vinculos').select('cotacao_id,tipo,processo_id')
           .in('processo_id', [oportunidade?.id, licitacaoId].filter(Boolean)), falhas, 'formação de preços')
-      : Promise.resolve([]),
+      : Promise.resolve([] as any[]),
   ]);
 
   const idsFormacao = vinculosFormacao.map((v: any) => v.cotacao_id).filter(Boolean);

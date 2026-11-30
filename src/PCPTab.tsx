@@ -103,7 +103,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [filtroTriagem, setFiltroTriagem] = useState('todas');
   // Vínculo pronto pra abrir a Nova Demanda Avulsa já ligada àquela OP — ver
   // botão "+Demanda" por linha da tabela e o painel montado mais abaixo.
-  const [pendingVinculoOP, setPendingVinculoOP] = useState(null);
+  const [pendingVinculoOP, setPendingVinculoOP] = useState<any>(null);
   // OPs desmembradas (mesmo numero base, sufixo /01../NN) agrupadas numa
   // linha de lote — mesmo padrao da Engenharia (EngenhariaTab.tsx).
   const [lotesExpandidos, setLotesExpandidos] = useState<Record<string, any>>({});
@@ -155,7 +155,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         .eq('status', 'Aguardando Liberação PCP').order('criado_em', { ascending: false }),
     ]);
     const falhas = [oplsRes, faltaRes, serralheriaRes, solicRes].map(r => r.error).filter(Boolean);
-    setErroLeitura(falhas.length ? falhas[0].message : '');
+    setErroLeitura(falhas.length ? falhas[0]!.message : '');
     if (!oplsRes.error) { setOpls(oplsRes.data || []); lerCatalogoDasOps(oplsRes.data || []); }
     if (!faltaRes.error) setOplsFalta(faltaRes.data || []);
     carregarPendenciasAbertas();
@@ -792,7 +792,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   return itens.map(item => {
                     if (item.tipo === 'single') return renderLinhaOpl(item.row);
 
-                    const { base, irmaos } = item;
+                    const { base, irmaos } = item as { base: any; irmaos: any[] };
                     const expandido = !!lotesExpandidos[base];
                     const rep = irmaos[0];
                     const qtdEspera = irmaos.filter(o => o.status_geral === 'Em Espera PCP').length;
@@ -841,13 +841,13 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                               {qtdEspera > 0 && (
                                 <Botao variante="secundario" pequeno icone={mdiClipboardTextOutline} disabled={processandoLote}
                                   title="Em lote: estrutura do veículo, perguntas do carro e BOM das unidades que ainda estão na triagem"
-                                  onClick={()=>setModalConfig({ ops: item.irmaos.filter(x => x.status_geral === 'Em Espera PCP'), base })}>
+                                  onClick={()=>setModalConfig({ ops: irmaos.filter(x => x.status_geral === 'Em Espera PCP'), base })}>
                                   {/* 16/11/2026: igual à linha avulsa (REVER BOM × CONFIGURAR): com a BOM de todas as unidades na triagem já liberada, o botão é "rever"; textos curtos a pedido do usuário, para ganhar espaço (o "em lote" fica no balão) */}
                                   {irmaos.filter(x => x.status_geral === 'Em Espera PCP').every(x => x.status_bom === 'BOM Liberado') ? 'REVER' : 'CONFIGURAR'} ({qtdEspera})
                                 </Botao>
                               )}
                               {qtdEspera > 0 && (
-                                <Botao variante="primario" pequeno icone={mdiPackageVariantClosed} disabled={processandoLote} title="Libera o kiting de todas as unidades que ainda estão na triagem" onClick={()=>abrirKiting(item.irmaos.filter(x => x.status_geral === 'Em Espera PCP'), item)}>
+                                <Botao variante="primario" pequeno icone={mdiPackageVariantClosed} disabled={processandoLote} title="Libera o kiting de todas as unidades que ainda estão na triagem" onClick={()=>abrirKiting(irmaos.filter(x => x.status_geral === 'Em Espera PCP'), item)}>
                                   KITING ({qtdEspera})
                                 </Botao>
                               )}

@@ -1724,7 +1724,7 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: any) {
           {linhas.map((l, i) => {
             const saldo = l.item ? num(l.item.estoque_atual) : null;
             const pedido = num(l.quantidade);
-            const passaDoSaldo = l.item && pedido > saldo;
+            const passaDoSaldo = l.item && pedido > saldo!;
             return (
               <div className="acn-est-mr-linha" key={l.chave}>
                 <div className="acn-est-mr-item">
@@ -2048,7 +2048,7 @@ function ModalCategoriasEstoque({ categorias, itens, currentUser, onClose, onMud
     const r1 = await supabase.from('estoque_categorias').update({ ordem: ordB === ordA ? ordA + delta : ordB }).eq('id', a.id);
     const r2 = await supabase.from('estoque_categorias').update({ ordem: ordA }).eq('id', b.id);
     setOcupado(false);
-    if (r1.error || r2.error) { alert('Não foi possível mudar a ordem: ' + (r1.error || r2.error).message); }
+    if (r1.error || r2.error) { alert('Não foi possível mudar a ordem: ' + (r1.error || r2.error)!.message); }
     onMudou();
   };
   const apagar = async (c: any) => {
@@ -2072,7 +2072,7 @@ function ModalCategoriasEstoque({ categorias, itens, currentUser, onClose, onMud
         {categorias.map((c: any, idx: number) => (
           <div className="acn-est-mc-linha" key={c.id}>
             {editando?.id === c.id ? (<>
-              <input className="acn-input acn-est-cresce" autoFocus value={editando.nome} onChange={e => setEditando({ id: c.id, nome: e.target.value })}
+              <input className="acn-input acn-est-cresce" autoFocus value={editando!.nome} onChange={e => setEditando({ id: c.id, nome: e.target.value })}
                 onKeyDown={e => { if (e.key === 'Enter') renomear(); }} />
               <Botao className="acn-est-b acn-est-bt verde" disabled={ocupado} onClick={renomear}>Salvar</Botao>
               <Botao className="acn-est-b acn-est-bt cinza" onClick={() => setEditando(null)}>Cancelar</Botao>

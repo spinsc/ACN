@@ -123,7 +123,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   // 26/11/2026: o ouvinte `engenharia:abrir-desenvolvimento` (busca do topo → aba Desenvolvimento com a busca preenchida) saiu: ninguém mais o disparava, porque a busca geral abre a demanda pelo endereço `#/engenharia/projeto/<código>`.
   // Menção de hora extra (painel de Menções) abre Horas/Tarefas › Horas extras. Usa o
   // global __acnDeepLink porque a aba pode montar depois do clique (mesmo padrão de Compras).
-  const [horasAbaInicial, setHorasAbaInicial] = useState(undefined);
+  const [horasAbaInicial, setHorasAbaInicial] = useState<any>(undefined);
   useEffect(() => {
     const tentarAbrir = () => {
       const pend = (window as any).__acnDeepLink;
@@ -581,7 +581,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       {/* SELETOR DE SUB-ABAS */}
       <Abas className="acn-eng-abas" ativa={abaEng} onChange={trocarAba} itens={[
         { id: 'analise', rotulo: 'Análise', icone: mdiRulerSquareCompass },
-        { id: 'desenvolvimento', rotulo: 'Desenvolvimento', icone: mdiCogOutline, contagem: pedidosAbertos > 0 ? pedidosAbertos : undefined },
+        { id: 'desenvolvimento', rotulo: 'Desenvolvimento', icone: mdiCogOutline, contagem: pedidosAbertos! > 0 ? pedidosAbertos! : undefined },
         { id: 'estruturas', rotulo: 'Estruturas', icone: mdiPuzzleOutline },
         { id: 'horas', rotulo: 'Horas/Tarefas', icone: mdiTimerOutline },
       ]} />
@@ -766,7 +766,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
                   return itens.map(item => {
                     if (item.tipo === 'single') return renderLinhaOpl(item.row);
 
-                    const { base, irmaos } = item;
+                    const { base, irmaos } = item as { base: any; irmaos: any[] };
                     const expandido = !!lotesExpandidos[base];
                     const qtdEspera = irmaos.filter(o => o.status_geral === 'Em Espera Engenharia' || o.status_geral === 'Devolvida para Engenharia').length;
                     const qtdAndamento = irmaos.filter(o => o.status_geral === 'Em Analise Engenharia').length;
