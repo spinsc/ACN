@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoCadastros as supabase } from './banco';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Botao, Chips, Selo, Faixa } from './Interface';
 import { CampoTelefone } from './CampoTelefone';

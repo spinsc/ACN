@@ -19,7 +19,7 @@
 // liberação também passem a consultar daqui — "tem demanda de fabricação em
 // aberto?" é a mesma pergunta que esta função já responde.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDaOp } from './OpValores';
 import { anexarValoresDosFretes } from './FreteValores';

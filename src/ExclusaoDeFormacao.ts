@@ -4,7 +4,7 @@
 // na aprovação de cotações ou ligada a uma ordem de compra do Compras). Card do CRM/licitação e proposta salva não barram: a janela avisa o que sai junto.
 // As regras de verdade moram no banco (supabase/sql/formacao_excluir.sql: formacao_excluir_conferir, formacao_excluir, formacoes_excluidas), que não confia na tela:
 // a conferência do perfil, do autor e dos bloqueios precisa valer mesmo para uma janela antiga. Aqui só se pergunta, se mostra e se grava.
-import { supabase } from './supabaseClient';
+import { bancoFormacao as supabase } from './banco';
 import { ehAdminOuGerente } from './utils/permissoes';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { raizDaCotacao } from './FormacaoFamilia';
@@ -76,7 +76,7 @@ export async function conferirExclusaoDeFormacao(id: string, escopo: Escopo): Pr
 /** Grava a exclusão. Só vale se a formação ainda é a que a janela viu (`atualizadoEm`); tudo ou nada. */
 export async function excluirFormacao(p: { id: string; escopo: Escopo; motivo: string; atualizadoEm?: string | null }): Promise<{ erro?: string; resultado?: any }> {
   const { data, error } = await supabase.rpc('formacao_excluir', {
-    p_id: p.id, p_escopo: p.escopo, p_motivo: String(p.motivo).trim(), p_atualizado_em: p.atualizadoEm || null,
+    p_id: p.id, p_escopo: p.escopo, p_motivo: String(p.motivo).trim(), p_atualizado_em: (p.atualizadoEm || null) as string | undefined,
   });
   if (error) return { erro: explicarErroDoBanco(error) };
   return { resultado: data };

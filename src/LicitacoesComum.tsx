@@ -2,7 +2,7 @@
 // L0b (30/11/2026, PLANO_LICITACOES_CONTRATOS.md): saíram do LicitacoesTab.tsx, sem mudar nada do que fazem, para a janela poder morar em arquivo próprio
 // (a tela e a aba nova de Contratos e Atas importam daqui, nunca uma da outra).
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoLicitacoes as supabase } from './banco';
 import { registrarFalhaDeEnvio } from './ErroDeArquivo';
 import { contentTypeUpload } from './FormatosArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado'; // 26/11/2026 (plano do bucket privado, B4)
@@ -75,13 +75,13 @@ export const erroDaGravacao = (r: { error: any; data?: any }): string =>
 // Agora: lê o registro INTEIRO (a lista da licitação não traz as Áreas Livres, e a cópia saía sem elas), guarda a cópia, só então apaga,
 // e se apagar falhar a cópia é descartada. Devolve true só quando excluiu de verdade.
 export async function excluirComUndo(tabela: string, id: string, deletadoPor: string, rotulo: string | ((reg: any) => string)): Promise<boolean> {
-  const { data: reg, error: erroLeitura } = await supabase.from(tabela).select('*').eq('id', id).maybeSingle();
+  const { data: reg, error: erroLeitura } = await (supabase as any).from(tabela).select('*').eq('id', id).maybeSingle();
   if (erroLeitura || !reg) { alert('Não foi possível ler o registro antes de excluir (' + (erroLeitura?.message || 'não encontrado') + '). Nada foi excluído.'); return false; }
   const { data: lix, error: erroLixeira } = await supabase.from('lixeira').insert([{
     tabela, registro_id: reg.id, dados: reg, deletado_por: deletadoPor,
   }]).select('id').single();
   if (erroLixeira || !lix?.id) { alert('Não foi possível guardar a cópia de segurança (' + (erroLixeira?.message || 'sem resposta') + '). Nada foi excluído.'); return false; }
-  const { data: apagados, error: erroExclusao } = await supabase.from(tabela).delete().eq('id', id).select('id');
+  const { data: apagados, error: erroExclusao } = await (supabase as any).from(tabela).delete().eq('id', id).select('id');
   if (erroExclusao || !apagados?.length) {
     await supabase.from('lixeira').delete().eq('id', lix.id);   // o registro continua aí: a cópia não vale
     alert('Não foi possível excluir (' + (erroExclusao?.message || 'o banco não apagou nada') + ').');
@@ -109,7 +109,7 @@ export function UndoToast({ onRestaurado }: { onRestaurado?: () => void }) {
     if (!pendente) return;
     const { data: item } = await supabase.from('lixeira').select('*').eq('id', pendente.lixeiraId).maybeSingle();
     if (!item || item.restaurado) { setPendente(null); return; }
-    const { error } = await supabase.from(item.tabela).insert([item.dados]);
+    const { error } = await (supabase as any).from(item.tabela).insert([item.dados]);
     if (error) { alert('Não foi possível desfazer: ' + error.message); return; }
     await supabase.from('lixeira').update({ restaurado: true, restaurado_em: new Date().toISOString() }).eq('id', item.id);
     setPendente(null);

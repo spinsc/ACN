@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoMencoes as supabase } from './banco';
 import Linkify from './Linkify';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { confirmar } from './Feedback';
@@ -60,7 +60,7 @@ export default function AvisoSistemaWidget({ currentUser }: any) {
       .maybeSingle()
       .then(({ data }) => {
         if (!data) return;
-        setPodePublicar(podePublicarAviso(data));
+        setPodePublicar(podePublicarAviso(data as any));
         setEhDev(data.eh_dev === true);
         try {
           const stored = JSON.parse(localStorage.getItem('user') || '{}');

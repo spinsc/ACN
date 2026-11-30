@@ -6,7 +6,7 @@
 // RH, Admin e gerentes veem todos; cada pessoa vê só o próprio ponto. Aqui ficam as contas (horas, pares de batida, situação do dia, extras) e as leituras.
 // Datas sempre como texto AAAA-MM-DD (nunca `new Date(texto)`, que muda o dia pelo fuso).
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoPonto as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { lerPaginado } from './LerPaginado';
 import { minutosDoRelogio, textoDoHorario, type Horario } from './PontoHorario';

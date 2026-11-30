@@ -242,6 +242,8 @@ assinatura de função), não correção de defeito atual.
 > **nenhum defeito real** do código atual. Decisão: **fatias por módulo**. Cada módulo usa um cliente tipado só com as tabelas e funções que ele lê
 > (`src/banco/index.ts`: `bancoFiscal`, `bancoCompras`, `bancoFinanceiro`); é o mesmo objeto `supabase` em tempo de execução, então o JS emitido só muda na linha do import (conferido: 23 arquivos, 2 linhas cada).
 > Com as 3 fatias o `tsc` leva ~57 s e fecha com 0 erros. O que a fatia pega: tabela, coluna (`.eq`, `.update`, `.insert`) e função (`rpc`) que não existem. O que NÃO pega: coluna errada dentro do texto do `select('a,b')` (só aparece quando o dado é lido). O arquivo com todas as tabelas fica fora do git; o repositório só leva as fatias.
+> **Leva 15 (30/11/2026): mais 13 fatias** (formação de preços, cotações, chat, calendário, admin, ponto, desenvolvimento, garantia, vistoria, menções, cadastros, op e demandas; o gerador ganhou `jsonComoAny` e a captura de `const TABELA = '…'`; 27 fatias no total, `tsc` estrito, `typecheck`, oxlint, rotas, build e fumaça das 38 vistas verdes, JS emitido igual ao de antes: só import e parênteses). O que sobra: Compras/PCP/Financeiro/Fiscal em telas pequenas que ainda leem pelo cliente sem tipo, o Início e os utilitários soltos.
+>
 > **Leva 14 (30/11/2026): fatias novas de Logística, Almoxarifado, CRM, Licitações, Produção, RH, SAC, PCP, Engenharia, Viagens e Terceiros** (a tela principal de cada uma lê pelo cliente tipado; o gerador ganhou `visoes`). O que sobra: as telas menores e os módulos de apoio (Admin, Calendário, Início, Ponto, Cotações, Chat…), uma fatia por vez.
 
 É aqui que mora o ganho grande de segurança: hoje toda linha lida do banco é `any`, então um erro de digitação em

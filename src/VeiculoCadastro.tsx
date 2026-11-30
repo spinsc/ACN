@@ -11,7 +11,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { mdiPencilOutline, mdiCarOutline, mdiPlus, mdiCheck } from '@mdi/js';
 import Icone from './Icone';
-import { supabase } from './supabaseClient';
+import { bancoCadastros as supabase } from './banco';
 import { normalizarBusca, combinaBusca } from './SearchUtils';
 import { SelectBusca, Botao, Faixa, Selo, Chips } from './Interface';
 import { confirmar } from './Feedback';
@@ -200,7 +200,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
     }
 
     setSalvando(true);
-    const { data, error } = await supabase.from('veiculos').update(novo).eq('id', veiculo.id).select('*').single();
+    const { data, error } = await supabase.from('veiculos').update(novo as any).eq('id', veiculo.id).select('*').single();
     if (error) { setSalvando(false); alert('Não foi possível salvar: ' + error.message); return; }
 
     const vistos = ['tipo', 'marca', 'nome_exibicao', 'ano_de', 'ano_ate', 'observacoes'];

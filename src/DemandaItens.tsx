@@ -13,7 +13,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
 import { confirmarRemocao } from './Feedback';
-import { supabase } from './supabaseClient';
+import { bancoDemandas as supabase } from './banco';
 import { buscarPorPalavras } from './SearchUtils';
 import { estruturaDoKit } from './KitEstrutura';
 import { VinculoPicker, abrirVinculo, TIPO_LABEL, TIPOS_DEMANDA_AVULSA } from './VinculoPicker';
@@ -462,7 +462,7 @@ export async function sugerirFabricacao(ops: any[]) {
 
   const { data } = await supabase.from('cadastro_itens')
     .select('id,nome,origem_producao,setor_fabricante')
-    .in('id', ids).eq('origem_producao', 'interna');
+    .in('id', ids as string[]).eq('origem_producao', 'interna');
   const porId = new Map((data || []).map((i: any) => [i.id, i]));
   if (!porId.size) return vazio;
 

@@ -24,7 +24,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { confirmar } from './Feedback';
 import { Botao, Chips } from './Interface';
 import Icone from './Icone';
@@ -266,7 +266,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
         opl_id: o.id, numero_opl: o.opl, setor: currentUser?.perfil || 'Engenharia',
         evento: `Respostas sobre o carro registradas: ${texto}`.slice(0, 900),
         status_anterior: o.status_geral, status_novo: o.status_geral,
-        usuario_nome: currentUser?.nome || null, usuario_email: currentUser?.email || null, data_hora: agora,
+        usuario_nome: (currentUser?.nome || null) as string, usuario_email: currentUser?.email || null, data_hora: agora,
       })));
       if (eh) console.warn('Histórico das respostas não gravado:', eh.message);
       // etapa 4: ajusta a BOM gravada; relê a lista na hora (pode ter sido mexida depois que a tela abriu) e cada falha é dita
@@ -282,7 +282,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
             opl_id: o.id, numero_opl: o.opl, setor: currentUser?.perfil || 'Engenharia',
             evento: `BOM ajustada pela troca de respostas: ${textoDaDiferenca(dif)}`.slice(0, 900),
             status_anterior: o.status_geral, status_novo: o.status_geral,
-            usuario_nome: currentUser?.nome || null, usuario_email: currentUser?.email || null, data_hora: agora,
+            usuario_nome: (currentUser?.nome || null) as string, usuario_email: currentUser?.email || null, data_hora: agora,
           }]);
           if (el) console.warn('Histórico do ajuste da BOM não gravado:', el.message);
           const nao = avisoDoQueNaoFoiTirado(r.naoAchou);

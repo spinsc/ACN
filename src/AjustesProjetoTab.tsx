@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoDemandas as supabase } from './banco';
 import React, { useState, useEffect } from 'react';
 import { OplMovimentadas, DemandaFooter } from './AcnTabShared';
 import { logChange, useUnreadMap, useMarkAsRead } from './AuditSystem';

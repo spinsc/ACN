@@ -10,7 +10,7 @@
 // A fabricação interna (chicotes e serralheria) NÃO aparece aqui: o PCP já a sugere na janela do kiting, que é o próximo passo.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { PainelConferenciaEstrutura } from './AplicarEstrutura';
 import { itensConjunto } from './ConfigEstrutura';
 import ModalSolicitarDesenvolvimento from './SolicitarDesenvolvimento';

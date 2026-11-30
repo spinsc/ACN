@@ -5,7 +5,7 @@ import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { useJanelaDialogo } from './JanelaDialogo';   // L1 (30/11/2026): a janela é um diálogo para o teclado e o leitor de tela
 import { CampoRotulado } from './CampoRotulado';      // L1 (30/11/2026): rótulo ligado ao campo
 import { confirmarRemocao } from './Feedback';
-import { supabase } from './supabaseClient';
+import { bancoLicitacoes as supabase } from './banco';
 import { motivoDoUltimoEnvio } from './ErroDeArquivo';
 import { EXT_PLANILHAS } from './FormatosArquivo';
 import { ModalSolicitarAnalise, AnaliseStatusPanel } from './AnaliseWidget';
@@ -1143,7 +1143,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
       atualizado_em: agora,
     } as Record<string, any>;
     if (herdadoTravado) for (const k of ['faturamento_empresa', 'fluxo_entrega', 'prazo_entrega', 'destino_cidade', 'destino_uf', 'destino_cep']) delete novoRow[k];   // L2: quem manda é o instrumento
-    const msgErroSalvar = erroDaGravacao(await supabase.from('licitacoes').update(novoRow).eq('id', licit.id).select('id'));
+    const msgErroSalvar = erroDaGravacao(await supabase.from('licitacoes').update(novoRow as any).eq('id', licit.id).select('id'));
     if (msgErroSalvar) { alert('Erro ao salvar: ' + msgErroSalvar); }
     else {
       logChange({ module: 'licitacoes', entityType: 'licitacoes', entityId: licit.id, changeType: 'UPDATE',
@@ -1326,7 +1326,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
     const hist = [...(Array.isArray(atualHist.historico) ? atualHist.historico : []), { status: novoStatus, usuario: currentUser?.nome, data: agora,
       obs: [obsEncerramento || '', nomeVencedor ? `Parceiro vencedor: ${nomeVencedor}` : ''].filter(Boolean).join(' · ') }];
     const novoRow = { status: novoStatus, historico: hist, obs_encerramento: obsEncerramento || null, atualizado_em: agora };
-    const erroStatus = erroDaGravacao(await supabase.from('licitacoes').update(novoRow).eq('id', licit.id).select('id'));
+    const erroStatus = erroDaGravacao(await supabase.from('licitacoes').update(novoRow as any).eq('id', licit.id).select('id'));
     // 7.61: o erro era ignorado — a janela fechava como se a licitação tivesse mudado de status (inclusive "Vencida") e o histórico registrava a troca
     if (erroStatus) { alert('Não foi possível mudar o status para "' + novoStatus + '": ' + erroStatus); setSalvando(false); return; }
     logChange({ module: 'licitacoes', entityType: 'licitacoes', entityId: licit.id, changeType: 'UPDATE',

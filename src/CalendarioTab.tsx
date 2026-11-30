@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoCalendario as supabase } from './banco';
 import { confirmar } from './Feedback';
 import { abrirRegistroDoAviso } from './CalendarioAviso';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)

@@ -10,7 +10,7 @@
 // mesma demanda não passam mais uma por cima da outra (cada gravação relê a demanda antes de mexer).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoDesenvolvimento as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
 import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { explicarErroDeEnvio } from './ErroDeArquivo';

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoCadastros as supabase } from './banco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { ehEu } from './QuemFez';   // 24/11/2026 (plano pessoa por ID, U4): "é meu" olha o ID da pessoa, não o nome
 import { ColaboradorSelect } from './ColaboradorSelect';

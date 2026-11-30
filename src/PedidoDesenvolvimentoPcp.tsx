@@ -18,7 +18,7 @@
 // (OpPendencias.tsx), e o PCP então a libera para a produção. Reabrir um item reabre o pedido.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoDesenvolvimento as supabase } from './banco';
 import { rotuloDoTipo } from './DesenvolvimentoTipos';
 import { OplDetalheModal } from './AcnTabShared';
 import { logChange } from './AuditSystem';

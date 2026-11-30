@@ -30,7 +30,7 @@
 // ───────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mdiAccountCancelOutline, mdiAccountCheckOutline, mdiClose, mdiEyeOutline, mdiHistory, mdiLightningBolt, mdiPencilOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
-import { supabase } from './supabaseClient';
+import { bancoAdmin as supabase } from './banco';
 import { iniciarVerComo } from './VerComo';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Chips, Faixa, MenuAcoes, Selo, Tag } from './Interface';

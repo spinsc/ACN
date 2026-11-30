@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import * as XLSX from 'xlsx';
-import { supabase } from './supabaseClient';
+import { bancoCadastros as supabase } from './banco';
 import { normalizarBusca, combinaBusca } from './SearchUtils';
 import { custoComImpostos, precoUnitario } from './FormacaoCalculo';
 import { lerPlanilha, primeiraAbaComDados } from './LerPlanilha';

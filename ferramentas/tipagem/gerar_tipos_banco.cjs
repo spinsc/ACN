@@ -57,7 +57,7 @@ for (const [nome, def] of Object.entries(config)) {
   const faltam = [];
   const linhasTabelas = [], linhasFuncoes = [], linhasVisoes = [];
   for (const v of def.visoes || []) { const e = todasVisoes.get(v); if (!e) faltam.push('visão ' + v); else linhasVisoes.push(...e); }
-  for (const t of def.tabelas || []) { const e = todasTabelas.get(t); if (!e) faltam.push('tabela ' + t); else linhasTabelas.push(...e); }
+  for (const t of def.tabelas || []) { const e = todasTabelas.get(t); if (!e) faltam.push('tabela ' + t); else linhasTabelas.push(...(def.jsonComoAny ? e.map(l => l.replace(/^(\s+[a-z_0-9]+\??: )Json( \| null)?(\s*)$/, '$1any$3')) : e)); }   // `jsonComoAny` (leva 15): coluna jsonb vira `any`, porque a tela lê a lista ou o objeto de dentro dela sem cast em cada uso
   for (const f of def.funcoes || []) {
     let e = todasFuncoes.get(f);
     if (!e) { faltam.push('função ' + f); continue; }

@@ -174,7 +174,14 @@
       "licitacao_instrumentos_valores",
       "licitacao_pedidos",
       "licitacoes",
-      "visualizacoes_recentes"
+      "visualizacoes_recentes",
+      "licitacao_documentos",
+      "licitacao_parceiros",
+      "licitacao_formacao_parceiro",
+      "licitacao_anexos",
+      "registro_leituras",
+      "oples",
+      "lixeira"
     ],
     "funcoes": [
       "licitacao_empenho_cancelar",
@@ -277,5 +284,276 @@
       "vistorias_patio"
     ],
     "funcoes": []
+  },
+  "formacao": {
+    "tabelas": [
+      "oples",
+      "formacao_precos_tipos",
+      "cotacoes_precos",
+      "cadastro_itens",
+      "cadastro_produtos",
+      "cotacoes_propostas",
+      "cotacoes_precos_relacionadas",
+      "cotacoes_precos_vinculos",
+      "cotacoes_precos_log",
+      "plataformas_licitacao",
+      "opl_anexos",
+      "cotacoes_precos_ordens_compra",
+      "pcp_pedidos_compra"
+    ],
+    "visoes": [
+      "crm_oportunidades_basico",
+      "licitacoes_basico"
+    ],
+    "funcoes": [
+      "auth_confirmar_senha",
+      "formacao_excluir_conferir",
+      "formacao_excluir",
+      "formacoes_excluidas"
+    ],
+    "jsonComoAny": true,
+    "retornos": {
+      "formacao_excluir_conferir": "any",
+      "formacao_excluir": "any"
+    }
+  },
+  "cotacoes": {
+    "tabelas": [
+      "cotacoes_propostas",
+      "cotacoes_aprovacoes",
+      "cotacoes_precos",
+      "oples",
+      "cadastro_produtos",
+      "cadastro_produtos_itens",
+      "configuracoes_sistema",
+      "cotacoes_precos_vinculos"
+    ],
+    "funcoes": [],
+    "jsonComoAny": true
+  },
+  "chat": {
+    "tabelas": [
+      "chat_mensagens",
+      "chat_salas",
+      "auth_usuarios"
+    ],
+    "visoes": [
+      "rh_funcionarios_basico"
+    ],
+    "funcoes": [],
+    "jsonComoAny": true
+  },
+  "calendario": {
+    "tabelas": [
+      "agenda_compromissos",
+      "auth_usuarios"
+    ],
+    "funcoes": [
+      "calendario_eventos"
+    ],
+    "jsonComoAny": true
+  },
+  "admin": {
+    "tabelas": [
+      "auth_usuarios",
+      "admin_perfis_sistema",
+      "usuarios_renomeios",
+      "configuracoes_sistema",
+      "lixeira",
+      "pcp_aprovacoes",
+      "pcp_aprovacoes_fretes",
+      "contratos_padrao"
+    ],
+    "funcoes": [
+      "auth_admin_definir_senha",
+      "auth_confirmar_senha"
+    ],
+    "jsonComoAny": true
+  },
+  "ponto": {
+    "tabelas": [
+      "ponto_totais",
+      "ponto_dias",
+      "ponto_rodadas",
+      "auth_usuarios",
+      "rh_funcionarios",
+      "feriados",
+      "horas_extras",
+      "mencoes"
+    ],
+    "visoes": [
+      "rh_funcionarios_basico"
+    ],
+    "funcoes": [
+      "ponto_pode_ver_todos",
+      "pode_ver_rh",
+      "ponto_meu_rh_id",
+      "ponto_ligacoes",
+      "mencoes_resolver_todos"
+    ],
+    "jsonComoAny": true
+  },
+  "desenvolvimento": {
+    "tabelas": [
+      "veiculo_item_materiais",
+      "veiculos",
+      "engenharia_desenvolvimento",
+      "oples",
+      "engenharia_desenvolvimento_itens",
+      "logs_movimentacao_opl"
+    ],
+    "funcoes": [],
+    "jsonComoAny": true
+  },
+  "garantia": {
+    "tabelas": [
+      "auth_usuarios",
+      "mencoes",
+      "oples",
+      "sac_ordens_servico",
+      "garantia_atendimentos"
+    ],
+    "funcoes": [
+      "garantia_abrir"
+    ],
+    "jsonComoAny": true
+  },
+  "vistoria": {
+    "tabelas": [
+      "vistorias_patio"
+    ],
+    "funcoes": [],
+    "jsonComoAny": true
+  },
+  "mencoes": {
+    "tabelas": [
+      "crm_historico",
+      "licitacao_documentos",
+      "pcp_pedidos_compra",
+      "sac_ordens_servico",
+      "engenharia_desenvolvimento",
+      "demandas_avulsas",
+      "demandas_setoriais",
+      "op_acompanhamentos",
+      "mencoes",
+      "auth_usuarios",
+      "analise_setores",
+      "analise_solicitacoes",
+      "analise_logs",
+      "analise_anexos",
+      "avisos_sistema"
+    ],
+    "visoes": [
+      "licitacoes_basico",
+      "crm_oportunidades_basico"
+    ],
+    "funcoes": [
+      "mencoes_resolver_todos",
+      "mencoes_ja_pendente"
+    ],
+    "jsonComoAny": true
+  },
+  "cadastros": {
+    "tabelas": [
+      "cadastro_itens",
+      "cadastro_produtos",
+      "cadastro_produtos_itens",
+      "itens_unificacoes",
+      "clientes",
+      "crm_contatos",
+      "crm_interacoes",
+      "oples",
+      "veiculos_nfc",
+      "servicos_executados_nfc",
+      "chamados_suporte",
+      "configuracoes_sistema",
+      "veiculos_fipe_marcas",
+      "veiculos_fipe_modelos",
+      "veiculos",
+      "veiculos_fipe_sync",
+      "veiculos_fipe_anos"
+    ],
+    "visoes": [
+      "crm_oportunidades_basico"
+    ],
+    "funcoes": [],
+    "jsonComoAny": true
+  },
+  "op": {
+    "tabelas": [
+      "opl_anexos",
+      "demandas_setoriais",
+      "logs_movimentacao_opl",
+      "oples",
+      "pcp_pedidos_compra",
+      "cq_auditorias",
+      "veiculos",
+      "op_acompanhamentos",
+      "configuracoes_sistema",
+      "sac_ordens_servico",
+      "clientes",
+      "oples_reboque_modelos",
+      "cotacoes_precos_vinculos",
+      "cotacoes_precos",
+      "cadastro_itens",
+      "cadastro_produtos",
+      "demandas_avulsas",
+      "engenharia_desenvolvimento",
+      "licitacao_pedidos",
+      "pcp_fretes",
+      "engenharia_horas_tarefas",
+      "ajustes_trabalhos",
+      "agendamentos_manutencao",
+      "veiculo_regras",
+      "item_perguntas",
+      "item_pergunta_opcoes",
+      "veiculo_item_materiais",
+      "veiculo_regra_condicoes",
+      "veiculo_regra_materiais",
+      "op_configuracao_respostas",
+      "fluxo_config",
+      "responsaveis_producao",
+      "crm_anexos"
+    ],
+    "visoes": [
+      "crm_oportunidades_basico",
+      "licitacoes_basico",
+      "rh_funcionarios_basico",
+      "vw_estoque_disponivel"
+    ],
+    "funcoes": [
+      "proximo_numero_os",
+      "estrutura_gravar_regra",
+      "estrutura_copiar_regras",
+      "estrutura_copiar_item",
+      "estrutura_onde_item_e_usado"
+    ],
+    "jsonComoAny": true,
+    "retornos": {
+      "estrutura_copiar_item": "any",
+      "estrutura_onde_item_e_usado": "any"
+    }
+  },
+  "demandas": {
+    "tabelas": [
+      "auth_usuarios",
+      "demandas_avulsas",
+      "demanda_avulsa_anexos",
+      "pcp_pedidos_compra",
+      "ofis",
+      "demandas_setoriais",
+      "centros_custo",
+      "oples",
+      "sac_ordens_servico",
+      "logs_movimentacao_opl",
+      "mencoes",
+      "cadastro_produtos",
+      "cadastro_itens",
+      "cadastro_produtos_itens",
+      "engenharia_horas_tarefas",
+      "horas_extras"
+    ],
+    "funcoes": [],
+    "jsonComoAny": true
   }
 }

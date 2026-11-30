@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoMencoes as supabase } from './banco';
 import { confirmar } from './Feedback';
 import { Botao, Chips, Tag, Selo } from './Interface';
 import Icone from './Icone';

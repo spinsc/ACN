@@ -33,7 +33,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mdiClose, mdiPencilOutline, mdiPlus } from '@mdi/js';
-import { supabase } from './supabaseClient';
+import { bancoAdmin as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Faixa, Selo, ChipsMultiplos } from './Interface';
