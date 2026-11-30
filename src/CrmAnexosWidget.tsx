@@ -9,7 +9,6 @@ import { Botao, Chips } from './Interface';
 import Icone from './Icone';
 import { mdiPaperclip, mdiClose, mdiClipboardTextOutline, mdiBriefcaseOutline, mdiNoteTextOutline, mdiHandshakeOutline, mdiImageOutline, mdiFileDocumentOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Opl } from './OpTipo';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONFIG
@@ -51,7 +50,7 @@ function sanitize(name: string) {
 // ─────────────────────────────────────────────────────────────────────────────
 // MODAL COMPLETO
 // ─────────────────────────────────────────────────────────────────────────────
-function ModalAnexos({ op, currentUser, onClose }: { op: Opl; currentUser: UsuarioLogado; onClose: () => void }) {
+function ModalAnexos({ op, currentUser, onClose }: { op: any; currentUser: UsuarioLogado; onClose: () => void }) {
   const [anexos, setAnexos]         = useState<any[]>([]);
   const [loading, setLoading]       = useState(true);
   const [uploading, setUploading]   = useState(false);
@@ -253,7 +252,7 @@ export default function CrmAnexosWidget({
   op,
   currentUser,
 }: {
-  op: Opl;
+  op: any;
   currentUser: UsuarioLogado;
 }) {
   const [count, setCount]   = useState<number | null>(null);

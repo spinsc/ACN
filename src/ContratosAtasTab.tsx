@@ -14,6 +14,7 @@ import {
 import { textoDoResumoDeSaldo, type ResumoDeSaldo } from './ContratosItens';
 import { useSaldosDosInstrumentos } from './ContratosItensDados';
 import './contratos.css';
+import type { Licitacao } from './DominioTipos';
 
 type Props = {
   instrumentos: Instrumento[];

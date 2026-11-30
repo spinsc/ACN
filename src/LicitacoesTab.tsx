@@ -3,7 +3,7 @@ import { useJanelaDialogo } from './JanelaDialogo';   // L1 (30/11/2026)
 import { CampoRotulado } from './CampoRotulado';      // L1 (30/11/2026)
 import './licitacoes.css';                            // L1 (30/11/2026): o que é novo das Licitações (diálogo, abas, cartão) mora aqui, fora do design.css compartilhado
 import { useFiltroNoEndereco } from './FiltroNoEndereco'; // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
-import { supabase } from './supabaseClient';
+import { bancoLicitacoes as supabase } from './banco';
 import { useLicitacoes } from './useLicitacoes';   // L0b (30/11/2026): a lista de licitações e o que depende dela
 import { FaixaDoMarkup, MarkupBadge, MarkupBarraDistribuicao, OPCOES_FAIXA_MARKUP, idFaixaMarkup } from './MarkupTermometro';
 import AgendaWidget from './AgendaWidget';
@@ -26,6 +26,7 @@ import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 import { podeVerValores } from './utils/permissoes';
 import { useInstrumentos, lerInstrumentoPorCodigo } from './ContratosAtasDados';       // L2 (30/11/2026): atas e contratos das licitações vencidas
 import { contarVencendo, instrumentosDaLicitacao, type Instrumento } from './ContratosAtas';
+import type { Licitacao } from './DominioTipos';
 // a aba, a página e o formulário só são baixados quando a pessoa os abre (a tela de Licitações abre na lista de processos)
 const ContratosAtasTab = telaSobDemanda(() => import('./ContratosAtasTab'), m => m.ContratosAtasTab);
 const ContratoPagina = telaSobDemanda(() => import('./ContratoPagina'), m => m.ContratoPagina);

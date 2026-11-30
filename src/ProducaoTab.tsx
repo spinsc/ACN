@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoProducao as supabase } from './banco';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { ColaboradorSelect, useColaboradores } from './ColaboradorSelect';
 import { DEPTOS } from './RhDepartamentos';
@@ -2057,7 +2057,8 @@ function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList,
         upd.status_geral = 'Em Producao';
         upd.data_inicio_producao = agora;
       }
-      const { error } = await supabase.from('oples').update(upd).eq('id', alvo.id);
+      // `upd` é montado campo a campo em tempo de execução (só as colunas que mudaram): o tipo do banco não o acompanha
+      const { error } = await supabase.from('oples').update(upd as any).eq('id', alvo.id);
       // 7.56: o lote passava para as OPs seguintes depois de uma falha; agora para na primeira que não grava e diz até onde foi.
       if (error) { falhas++; motivo = `${alvo.opl}: ${error.message}`; naoTentadas = plano.length - ok - falhas; break; }
       ok++;

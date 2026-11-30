@@ -46,6 +46,7 @@ function entradasDoBloco(nome) {
 }
 const todasTabelas = entradasDoBloco('Tables');
 const todasFuncoes = entradasDoBloco('Functions');
+const todasVisoes = entradasDoBloco('Views');   // leva 14 (30/11/2026): visões (`*_basico`, `vw_*`) que o módulo lê entram na fatia por `visoes`
 const cabecalho = L.slice(0, iPublic + 1).join('\n');   // o tipo Json, o começo de Database e a versão do PostgREST
 
 let falhou = false;
@@ -54,7 +55,8 @@ fs.mkdirSync(pasta, { recursive: true });
 for (const [nome, def] of Object.entries(config)) {
   if (nome.startsWith('_')) continue;
   const faltam = [];
-  const linhasTabelas = [], linhasFuncoes = [];
+  const linhasTabelas = [], linhasFuncoes = [], linhasVisoes = [];
+  for (const v of def.visoes || []) { const e = todasVisoes.get(v); if (!e) faltam.push('visão ' + v); else linhasVisoes.push(...e); }
   for (const t of def.tabelas || []) { const e = todasTabelas.get(t); if (!e) faltam.push('tabela ' + t); else linhasTabelas.push(...e); }
   for (const f of def.funcoes || []) {
     let e = todasFuncoes.get(f);
@@ -77,7 +79,7 @@ for (const [nome, def] of Object.entries(config)) {
     ...linhasTabelas,
     '    }',
     '    Views: {',
-    '      [_ in never]: never',
+    ...(linhasVisoes.length ? linhasVisoes : ['      [_ in never]: never']),
     '    }',
     '    Functions: {',
     ...linhasFuncoes,

@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoSac as supabase } from './banco';
 import { registrarFalhaDeEnvio, motivoDoUltimoEnvio } from './ErroDeArquivo';
 import { confirmarRemocao } from './Feedback';
 import { EXT_PLANILHAS, nomeSeguroDeArquivo } from './FormatosArquivo';
@@ -1589,7 +1589,7 @@ OK = ACN   |   Cancelar = DETECH`;
       const feitas: any[] = []; const falhas: string[] = []; const semRecado: string[] = [];
       for (const os of escolhidas) {
         const patch = patchDoRegistroDoAtendimento(os, dados, currentUser, agora);
-        const { data, error } = await supabase.from('sac_ordens_servico').update(patch).eq('id', os.id).eq('status', os.status).select('id');
+        const { data, error } = await supabase.from('sac_ordens_servico').update(patch as any).eq('id', os.id).eq('status', os.status).select('id');   // `patch` é montado campo a campo em tempo de execução
         if (error) { falhas.push(`${os.numero_os}: ${explicarErroDoBanco(error)}`); continue; }
         if (!data || data.length === 0) { falhas.push(`${os.numero_os}: já mudou de etapa (outra pessoa mexeu nela)`); continue; }
         feitas.push(os);
@@ -1655,7 +1655,7 @@ OK = ACN   |   Cancelar = DETECH`;
     try {
       const agora = new Date().toISOString();
       const patch = { ...patchDoMovimento(os, mov, dados, agora), atualizado_em: agora };
-      const { data, error } = await supabase.from('sac_ordens_servico').update(patch).eq('id', os.id).eq('status', os.status).select('id');
+      const { data, error } = await supabase.from('sac_ordens_servico').update(patch as any).eq('id', os.id).eq('status', os.status).select('id');   // `patch` é montado campo a campo em tempo de execução
       if (error) { alert('Não foi possível mover a OS: ' + explicarErroDoBanco(error)); return; }
       if (!data || data.length === 0) { alert(`A ${os.numero_os} já mudou de etapa (outra pessoa mexeu nela). A lista foi atualizada: confira e tente de novo.`); setMovDados(null); fetchOrdens(); return; }
       logChange({ module: 'sac', entityType: 'sac_ordens_servico', entityId: os.id, changeType: 'UPDATE', oldRow: { status: os.status }, newRow: { ...patch, motivo_da_mudanca: String(dados?.motivo || '').trim() || undefined }, user: currentUser });
@@ -1691,7 +1691,7 @@ OK = ACN   |   Cancelar = DETECH`;
           abertas = demandasAbertasDaOS(dem || []);
         }
         const patch = patchDaPassagem(os, movimento, dados, currentUser, agora);
-        const { data, error } = await supabase.from('sac_ordens_servico').update(patch).eq('id', os.id).eq('status', os.status).select('id');
+        const { data, error } = await supabase.from('sac_ordens_servico').update(patch as any).eq('id', os.id).eq('status', os.status).select('id');   // `patch` é montado campo a campo em tempo de execução
         if (error) { falhas.push(`${os.numero_os}: ${explicarErroDoBanco(error)}`); continue; }
         if (!data || data.length === 0) { falhas.push(`${os.numero_os}: já mudou de etapa (outra pessoa mexeu nela)`); continue; }
         feitas.push(os);

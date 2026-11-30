@@ -20,7 +20,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
 import { confirmarRemocao } from './Feedback';
-import { supabase } from './supabaseClient';
+import { bancoAlmoxarifado as supabase } from './banco';
 import { ehAdminOuGerente } from './utils/permissoes';
 import { combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { lerValorDigitado } from './LerValor';
@@ -31,6 +31,7 @@ import { SelectBusca, MenuAcoes, Botao } from './Interface';
 import { itensAtivosDoCatalogo } from './ConfigEstrutura';
 import { centroDisponivel } from './CentroCustoShared';
 import { mdiPencilOutline, mdiCloseCircleOutline } from '@mdi/js';
+import type { ItemCadastro } from './DominioTipos';
 
 /** Requisição de reposição aberta = ainda não virou material na prateleira.
  *  'Concluído' era o nome antigo de 'Recebido' e foi unificado em 24/09/2026
@@ -72,7 +73,7 @@ export const fmtQtd = (v: any) => {
 const FABRICACAO_ENCERRADA = ['Concluido', 'Concluída', 'Cancelada'];
 
 /** O item é feito aqui dentro? Então quem repõe é o setor, não o Compras. */
-export const ehFabricacaoInterna = (item: any) =>
+export const ehFabricacaoInterna = (item: ItemCadastro) =>
   String(item?.origem_producao || '').trim() === 'interna' && !!String(item?.setor_fabricante || '').trim();
 
 /**
@@ -177,7 +178,7 @@ function motivoDaReposicao({ item, saldo, reservado, disponivel, op, jaPedido }:
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Item guardado em dois estados. */
-export const temDoisEstados = (item: any) => !!item?.tem_inacabado;
+export const temDoisEstados = (item: ItemCadastro) => !!item?.tem_inacabado;
 
 const SERVICOS: Record<string, any> = {
   acabamento: { vinculo: 'estoque_acabamento', rotulo: 'acabamento',
@@ -187,7 +188,7 @@ const SERVICOS: Record<string, any> = {
 };
 
 /** Requisição deste serviço já aberta para este item? Evita pedir duas vezes. */
-async function servicoEmAberto(item: any, servico: 'acabamento' | 'bruto') {
+async function servicoEmAberto(item: ItemCadastro, servico: 'acabamento' | 'bruto') {
   const { data, error } = await supabase.from('pcp_pedidos_compra')
     .select('id,numero_pedido,status_compra')
     .eq('vinculo_tipo', SERVICOS[servico].vinculo).eq('vinculo_id', String(item.id))
@@ -380,7 +381,7 @@ export async function varrerMinimos({ currentUser }: any) {
     // select montado em texto (CAMPOS_DOIS_ESTADOS): o tipo do cliente não lê a lista de colunas, então o resultado é tratado como livre
     const { data: item, error: erroItem } = (await supabase.from('cadastro_itens')
       .select('id,codigo,nome,unidade,estoque_minimo,estoque_ideal,origem_producao,setor_fabricante,' + CAMPOS_DOIS_ESTADOS)
-      .eq('id', linha.item_id).maybeSingle()) as { data: any; error: any };
+      .eq('id', linha.item_id!).maybeSingle()) as { data: any; error: any };
     // 7.x: o item que não vinha do cadastro era contado como "abaixo do mínimo" e sumia do relatório (nem aberto, nem pulado, nem falha)
     if (erroItem || !item) { falhas.push({ item: { nome: linha.nome || 'item sem nome' }, erro: erroItem ? erroItem.message : 'item não encontrado no cadastro' }); continue; }
     // Item guardado nos dois estados: o que repõe a prateleira é um dos dois serviços da cadeia, não a compra da peça (mesma regra do movimento de estoque)
@@ -596,7 +597,7 @@ export async function reservarParaOp({ oplId, currentUser }: any) {
  * liberadas em 03/11 pediram 36, 40, 37 e 41 para precisar de 4. Cada OP nova só pede o que falta ALÉM do que as outras já pediram.
  * Leitura recusada devolve `erro`: nunca vale como "nada pedido", senão a escada volta.
  */
-export async function quantidadeJaPedidaParaOps(item: any) {
+export async function quantidadeJaPedidaParaOps(item: ItemCadastro) {
   const { data: fab, error: erroFab } = await supabase.from('demandas_setoriais')
     .select('quantidade').eq('item_id', String(item.id)).eq('tipo_solicitacao', 'falta_op')
     .not('status', 'in', `(${FABRICACAO_ENCERRADA.map(s => `"${s}"`).join(',')})`);
@@ -638,7 +639,7 @@ async function pedirOQueFaltou({ itemIds, op, currentUser, necessidades }: any) 
     // select montado em texto (CAMPOS_DOIS_ESTADOS): o tipo do cliente não lê a lista de colunas, então o resultado é tratado como livre
     const { data: item, error: erroItem } = (await supabase.from('cadastro_itens')
       .select('id,codigo,nome,unidade,estoque_minimo,estoque_ideal,origem_producao,setor_fabricante,' + CAMPOS_DOIS_ESTADOS)
-      .eq('id', linha.item_id).maybeSingle()) as { data: any; error: any };
+      .eq('id', linha.item_id!).maybeSingle()) as { data: any; error: any };
     if (erroItem || !item) { falhas.push(`${linha.nome || 'item sem nome'}: ${erroItem ? erroItem.message : 'item não encontrado no cadastro'}`); continue; }
 
     // Item guardado nos dois estados: o que repõe é um dos dois serviços da cadeia, não a compra da peça (mesma regra do movimento de estoque)
@@ -922,7 +923,7 @@ export async function movimentarEstoque({
     p_motivo: motivo,
     p_observacoes: observacoes,
     p_vinculo_tipo: vinculo?.tipo || null,
-    p_vinculo_id: vinculo?.id ? String(vinculo.id) : null,
+    p_vinculo_id: (vinculo?.id ? String(vinculo.id) : null) as string,
     p_vinculo_descricao: vinculo?.descricao || null,
     p_retirado_por_nome: retiradoPor || null,
     p_criado_por: currentUser?.email || null,
@@ -1031,7 +1032,7 @@ export async function saldosDoKit({ opl, linhas }: any) {
   const ids = [...new Set((linhas || []).map((l: any) => l?.item_id).filter(Boolean))];
   if (!ids.length) return {};
   const { data: itens } = await supabase.from('cadastro_itens')
-    .select('id,estoque_atual,controla_estoque,unidade').in('id', ids);
+    .select('id,estoque_atual,controla_estoque,unidade').in('id', ids as string[]);
   const jaBaixado = (await lerJaBaixadoNaOp(opl.id)).mapa;
   const mapa: any = {};
   (itens || []).forEach((i: any) => {
@@ -1248,7 +1249,7 @@ export async function carregarItensControlados() {
 }
 
 /** Situação do item: só para pintar a tela, a conta que vale é a do banco. */
-export function situacaoEstoque(item: any) {
+export function situacaoEstoque(item: ItemCadastro) {
   const saldo = num(item?.estoque_atual);
   const minimo = item?.estoque_minimo == null ? null : num(item.estoque_minimo);
   // 12e66 (16/10/2026): a cor do selo saiu daqui — quem pinta é a classe com o nome da situação (`acn-est-selo` e `acn-est-pe-sit` + `chave`), no `design.css`
@@ -2164,7 +2165,7 @@ export function PainelEstoque({ currentUser }: any) {
     return () => { vale = false; clearTimeout(t); };
   }, [procurarNovo]);
 
-  const ligarControle = async (item: any) => {
+  const ligarControle = async (item: ItemCadastro) => {
     if (!await confirmar(`Colocar "${item.nome}" sob controle de estoque?\n\nEle começa com saldo zero — conte a prateleira logo em seguida, senão a primeira saída já vai acusar falta.`)) return;
     const { error } = await supabase.from('cadastro_itens').update({ controla_estoque: true }).eq('id', item.id);
     // 7.x: o erro era ignorado — a lista de resultados sumia como se o item tivesse entrado no controle
@@ -2191,8 +2192,8 @@ export function PainelEstoque({ currentUser }: any) {
     recarregar();
   };
 
-  const abrirLimites = (item: any) => {
-    setFormLimites({ minimo: item.estoque_minimo ?? '', ideal: item.estoque_ideal ?? '' });
+  const abrirLimites = (item: ItemCadastro) => {
+    setFormLimites({ minimo: (item.estoque_minimo ?? '') as string, ideal: (item.estoque_ideal ?? '') as string });   // o campo guarda número ou texto
     setDefinindo(item);
   };
 
@@ -2215,7 +2216,7 @@ export function PainelEstoque({ currentUser }: any) {
   /** Desligar o controle não apaga o saldo: se o item voltar para o controle
    *  depois, o número anterior continua lá — mas provavelmente estará velho,
    *  e por isso o aviso pede uma contagem na volta. */
-  const desabilitarControle = async (item: any) => {
+  const desabilitarControle = async (item: ItemCadastro) => {
     if (!await confirmar(
       `Tirar "${item.nome}" do controle de estoque?\n\n` +
       `Ele volta a circular como qualquer outro item: não dá mais baixa, não confere mínimo, ` +

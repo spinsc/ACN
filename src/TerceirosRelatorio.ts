@@ -11,7 +11,7 @@
 //  • datas são texto AAAA-MM-DD (nunca `new Date(texto)` para o dia); o mês é o texto AAAA-MM.
 // A leitura é por demanda da pessoa (abrir a aba, trocar de mês, "Atualizar"): não há consulta de minuto em minuto. Lê só as colunas que o relatório usa, só os realizados do mês e os agendados até o fim dele
 // (a tabela tem algumas centenas de linhas por ano: uma leitura de varredura é barata, e ninguém abre este relatório a cada tela).
-import { supabase } from './supabaseClient';
+import { bancoTerceiros as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { lerDemandasDePagamento, anexarPagamentos } from './TerceirosPagamento';

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
-import { supabase } from './supabaseClient';
+import { bancoRh as supabase } from './banco';
 import { logChange, useFieldHighlight, useUnreadMap } from './AuditSystem';
 import { combinaBusca } from './SearchUtils';
 import { confirmar } from './Feedback';

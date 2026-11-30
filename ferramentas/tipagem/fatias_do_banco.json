@@ -83,5 +83,190 @@
       "renomear_codigo_centro_custo": "{ compras?: number; faturamentos?: number; demandas_setores?: number; demandas_avulsas?: number; ops?: number } | null",
       "aplicar_centro_em_compras": "{ aplicados?: number; ja_tinham_centro?: number } | null"
     }
+  },
+  "logistica": {
+    "tabelas": [
+      "auth_usuarios",
+      "demandas_setoriais",
+      "fretes_alcadas_aprovacao",
+      "licitacao_documentos",
+      "logistica_manifestos",
+      "logs_movimentacao_opl",
+      "mencoes",
+      "op_acompanhamentos",
+      "op_remessa_complementos",
+      "op_remessas",
+      "oples",
+      "pcp_aprovacoes_fretes",
+      "pcp_cotacoes_fretes",
+      "pcp_fretes",
+      "pcp_pedidos_compra",
+      "pcp_pedidos_faturamento"
+    ],
+    "visoes": [
+      "licitacoes_basico"
+    ],
+    "funcoes": []
+  },
+  "almoxarifado": {
+    "tabelas": [
+      "almoxarifado_solicitacoes_reposicao",
+      "cadastro_itens",
+      "centros_custo",
+      "chicote_materiais",
+      "demandas_setoriais",
+      "estoque_categorias",
+      "estoque_movimentos",
+      "estoque_reservas",
+      "logs_movimentacao_opl",
+      "op_acompanhamentos",
+      "op_remessas",
+      "oples",
+      "pcp_fretes",
+      "pcp_pedidos_compra"
+    ],
+    "visoes": [
+      "vw_estoque_disponivel"
+    ],
+    "funcoes": [
+      "estoque_movimentar",
+      "oples_gravar_parte_envio"
+    ],
+    "retornos": {
+      "estoque_movimentar": "Record<string, any>",
+      "oples_gravar_parte_envio": "Record<string, any>"
+    }
+  },
+  "crm": {
+    "tabelas": [
+      "agenda_compromissos",
+      "auth_usuarios",
+      "centros_custo",
+      "clientes",
+      "configuracoes_sistema",
+      "crm_checklist_itens",
+      "crm_checklist_progresso",
+      "crm_estagios_funil",
+      "crm_historico",
+      "crm_oportunidades",
+      "crm_vendas",
+      "licitacao_contatos",
+      "licitacao_documentos",
+      "licitacoes",
+      "logs_movimentacao_opl",
+      "oples",
+      "pcp_pedidos_compra",
+      "visualizacoes_recentes"
+    ],
+    "funcoes": [
+      "crm_reordenar_cards"
+    ]
+  },
+  "licitacoes": {
+    "tabelas": [
+      "cotacoes_precos",
+      "cotacoes_precos_vinculos",
+      "licitacao_aditivos",
+      "licitacao_contatos",
+      "licitacao_contrato_itens",
+      "licitacao_enderecos",
+      "licitacao_instrumentos",
+      "licitacao_instrumentos_valores",
+      "licitacao_pedidos",
+      "licitacoes",
+      "visualizacoes_recentes"
+    ],
+    "funcoes": [
+      "licitacao_instrumento_gravar"
+    ],
+    "retornos": {
+      "licitacao_instrumento_gravar": "Record<string, any>"
+    }
+  },
+  "producao": {
+    "tabelas": [
+      "agendamentos_manutencao",
+      "auth_usuarios",
+      "logs_movimentacao_opl",
+      "mencoes",
+      "op_acompanhamentos",
+      "oples",
+      "producao_equipes",
+      "responsaveis_producao",
+      "sac_ordens_servico",
+      "tipos_servico_voucher",
+      "viagens",
+      "vouchers_servico"
+    ],
+    "funcoes": []
+  },
+  "rh": {
+    "tabelas": [
+      "oples",
+      "rh_autorizacoes",
+      "rh_comissoes_fechamento",
+      "rh_fechamentos",
+      "rh_funcionarios",
+      "rh_lancamentos",
+      "sac_ordens_servico"
+    ],
+    "funcoes": []
+  },
+  "sac": {
+    "tabelas": [
+      "chamados_suporte",
+      "demandas_setoriais",
+      "garantia_atendimentos",
+      "sac_categorias",
+      "sac_equipamentos",
+      "sac_ordens_servico",
+      "sac_tipos_servico"
+    ],
+    "visoes": [
+      "crm_oportunidades_basico"
+    ],
+    "funcoes": [
+      "proximo_numero_os"
+    ]
+  },
+  "pcp": {
+    "tabelas": [
+      "almoxarifado_solicitacoes_reposicao",
+      "cadastro_itens",
+      "logs_movimentacao_opl",
+      "ofis",
+      "oples",
+      "pcp_pedidos_compra",
+      "veiculos"
+    ],
+    "funcoes": []
+  },
+  "engenharia": {
+    "tabelas": [
+      "demandas_setoriais",
+      "engenharia_desenvolvimento",
+      "logs_movimentacao_opl",
+      "oples",
+      "sac_ordens_servico"
+    ],
+    "funcoes": []
+  },
+  "viagens": {
+    "tabelas": [
+      "viagens"
+    ],
+    "funcoes": []
+  },
+  "terceiros": {
+    "tabelas": [
+      "demandas_avulsas",
+      "oples",
+      "sac_ordens_servico",
+      "terceiros_config",
+      "terceiros_ordens",
+      "terceiros_servicos",
+      "vistorias_patio"
+    ],
+    "funcoes": []
   }
 }

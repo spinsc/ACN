@@ -18,6 +18,7 @@ import {
   type FormInstrumento, type Instrumento,
 } from './ContratosAtas';
 import './contratos.css';
+import type { Licitacao } from './DominioTipos';
 
 type Props = {
   /** A licitação de origem (quem cadastra) ou a do instrumento que se edita. */

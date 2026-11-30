@@ -3,7 +3,7 @@
 //  • o texto que veio com o sistema é uma MINUTA minha (não sou advogado): enquanto o Admin não aprovar, toda folha impressa leva a faixa vermelha "MINUTA". Mudou o texto ou os dados, a aprovação cai;
 //  • só o Admin grava (a função do banco `terceiros_config_salvar` confere; a tela só deixa de oferecer o botão); todos leem, porque quem imprime o contrato precisa do texto;
 //  • leitura recusada devolve o erro, nunca "modelo vazio": a tela não imprime contrato sem cláusulas (a falha não pode parecer "o contrato não tem cláusulas").
-import { supabase } from './supabaseClient';
+import { bancoTerceiros as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { chamar, falhou, deu } from './TerceirosServicos';
 import type { RespostaDoBanco } from './TerceirosServicos';

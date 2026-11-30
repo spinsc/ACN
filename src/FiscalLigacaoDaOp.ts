@@ -3,6 +3,7 @@
 // O Fiscal liga POR NOME: todas as OPs que dizem o mesmo cliente (os carros de um lote, as OPs do mesmo pedido) viram uma linha só, e uma escolha vale para todas.
 import { acharCliente, chaveDoNome } from './FiscalProntidao.ts';
 import type { Opl } from './OpTipo';
+import type { Cliente } from './DominioTipos';
 
 /** OP que ainda vai virar nota: viva (nem cancelada nem já faturada) e sem número de nota. */
 export function opPrecisaDeLigacao(op: Opl): boolean {

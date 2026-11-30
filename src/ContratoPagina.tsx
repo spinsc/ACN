@@ -16,6 +16,7 @@ import { ContratosItensTab } from './ContratosItensTab';
 import { ContratosEmpenhosTab } from './ContratosEmpenhosTab';
 import { FLUXOS } from './FluxoEntrega';
 import './contratos.css';
+import type { Licitacao } from './DominioTipos';
 
 const ABAS_DE_DENTRO = [
   { id: 'empenhos', rotulo: 'Empenhos e entregas' },

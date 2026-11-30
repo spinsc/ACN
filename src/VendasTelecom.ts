@@ -13,6 +13,7 @@ import { lerValorDigitado } from './LerValor';
 import { TIPO_RADIO } from './SeparacaoEnvio';
 import { diaISO } from './Interface';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { CardCrm } from './DominioTipos';
 
 export const SETOR_VENDA_TELECOM = 'telecom';
 

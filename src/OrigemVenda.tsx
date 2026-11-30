@@ -14,7 +14,6 @@ import React from 'react';
 import Icone from './Icone';
 import { mdiBank, mdiHandshakeOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Opl } from './OpTipo';
 
 export type OrigemVenda = 'licitacao' | 'venda_direta';
 
@@ -28,7 +27,7 @@ export const ORIGENS: { valor: OrigemVenda; label: string; emoji: string; icone:
 export const origemInfo = (v: any) => ORIGENS.find(o => o.valor === v) || null;
 
 /** Origem de uma OP criada a partir de uma oportunidade do CRM. */
-export const origemDeOportunidade = (op: Opl): OrigemVenda =>
+export const origemDeOportunidade = (op: any): OrigemVenda =>
   op?.funil === 'licitacao' ? 'licitacao' : 'venda_direta';
 
 /** Quem pode definir/trocar a origem de uma OP já criada. */
