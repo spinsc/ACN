@@ -8,7 +8,7 @@ import { lerFiscalDosItens, salvarFiscalDoItem } from './FiscalDados';
 import { ORIGENS_FISCAIS, FISCAL_ITEM_VAZIO, formDoFiscalItem, faltasDoItem, formatarCest, CAMPOS_FISCAIS_DO_ITEM } from './FiscalRegras';
 import './fiscal.css';
 
-export default function FiscalItemCampos({ itemId, ncm, ipiPct, currentUser, podeEditar }) {
+export default function FiscalItemCampos({ itemId, ncm, ipiPct, currentUser, podeEditar }: { itemId?: any; ncm?: any; ipiPct?: any; currentUser?: any; podeEditar?: any }) {
   const [linha, setLinha] = useState<any>(null);
   const [form, setForm] = useState({ ...FISCAL_ITEM_VAZIO });
   const [carregando, setCarregando] = useState(!!itemId);

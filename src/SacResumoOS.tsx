@@ -23,12 +23,12 @@ const sim = (v: any) => v === true ? 'Sim' : v === false ? 'Não' : '';
 const lista = (v: any): any[] => Array.isArray(v) ? v : [];
 
 function Grupo({ titulo, linhas, children }: any) {
-  const comValor = (linhas || []).filter(([, v]) => v !== '' && v != null && v !== false);
+  const comValor = (linhas || []).filter(([, v]: any[]) => v !== '' && v != null && v !== false);
   if (!comValor.length && !children) return null;
   return (
     <div className="acn-quadro">
       <div className="acn-quadro-titulo">{titulo}</div>
-      {comValor.map(([rot, v]) => (
+      {comValor.map(([rot, v]: any[]) => (
         <div key={rot} className="acn-ficha-linha"><span>{rot}</span><span>{v}</span></div>
       ))}
       {children}

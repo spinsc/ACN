@@ -46,7 +46,7 @@ const posicaoDaChave = (chave: any): number | null => { const m = /^i(\d+)$/.exe
 export function chegadaDoItem(pedido: any, chegadas: any[], item: { chave: string; nome: string; quantidade?: number | null }, linhasEntregas: any[] = []) {
   if (pedido?.status_compra === 'Recebido') return { chegou: true, quantidade: item.quantidade ?? null, pelaOC: true, pelaEntrega: null, em: pedido.data_recebimento_real || pedido.data_conclusao || null, por: null };
   const c = (chegadas || []).find((x: any) => String(x.pedido_id) === String(pedido?.id) && x.chave === item.chave && mesmoNome(x.nome, item.nome) && Number(x.quantidade) > 0);
-  if (c) return { chegou: true, quantidade: Number(c.quantidade), pelaOC: false, pelaEntrega: null, em: c.em || null, por: c.por || null };
+  if (c) return { chegou: true, quantidade: Number(c.quantidade), pelaOC: false, pelaEntrega: null as any, em: c.em || null, por: c.por || null };
   const pos = posicaoDaChave(item.chave);
   const dela = pos === null ? [] : entregasDoItem(entregasDoPedido(pedido, linhasEntregas), pos);
   if (dela.length && dela.every(e => e.situacao === 'recebida')) {
@@ -161,7 +161,7 @@ export async function marcarChegada({ pedido_id, chave, nome, quantidade, por }:
 }
 
 // ── operações sobre a demanda (puras: recebem a linha lida agora, devolvem { erro } ou { patch }) ────────────────────────
-const evento = (tipo: string, u: any, texto: string, agora: string) => ({ em: agora, por: u?.nome || '', tipo, etapa: null, texto });
+const evento = (tipo: string, u: any, texto: string, agora: string) => ({ em: agora, por: u?.nome || '', tipo, etapa: null as string | null, texto });
 const finalizada = (d: any) => (d?.etapas || []).length > 0 && (d.etapas || []).every((e: any) => e.status === 'concluida');
 const ehAbertaParaMudar = (d: any) => d?.situacao === 'cancelada' ? 'A demanda foi cancelada.' : d?.origem === 'pcp' ? 'O pedido do PCP não tem etapas: a espera por material não se aplica.' : '';
 
@@ -181,7 +181,7 @@ export function ligarItens(d: any, itens: any[], avisar: any[], u: any, jaChegar
   const historico = copiar(d.historico) || [];
   const resumo = lista.map(i => `${i.nome}${i.numero ? ` (${i.numero})` : ''}`).join('; ');
   historico.push(evento('espera_ligada', u, `${antes?.itens?.length ? 'Itens alterados' : 'Esperando'}: ${resumo}${jaChegaram ? '. Todos já chegaram.' : ''}`, agora));
-  return { patch: { espera_material: { itens: lista, avisar: quem, ligada_em: antes?.ligada_em || agora, ligada_por: antes?.ligada_por || u?.nome || '', chegou_em: jaChegaram ? agora : null, liberada: null }, historico } };
+  return { patch: { espera_material: { itens: lista, avisar: quem, ligada_em: antes?.ligada_em || agora, ligada_por: antes?.ligada_por || u?.nome || '', chegou_em: jaChegaram ? agora : null, liberada: null as any }, historico } };
 }
 
 export function retirarEspera(d: any, u: any, motivo: string, agora: string) {
@@ -191,7 +191,7 @@ export function retirarEspera(d: any, u: any, motivo: string, agora: string) {
   if (m.length < 3) return { erro: 'Escreva o motivo de retirar a espera.' };
   const historico = copiar(d.historico) || [];
   historico.push(evento('espera_retirada', u, m, agora));
-  return { patch: { espera_material: null, historico } };
+  return { patch: { espera_material: null as any, historico } };
 }
 
 /** Só Admin ou gerente: libera o desenvolvimento ANTES do material chegar (o projeto pode começar sem a peça). Fica no histórico com o motivo. */

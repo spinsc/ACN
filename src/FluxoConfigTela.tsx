@@ -22,7 +22,7 @@ const MODOS = [
   { valor: 'obrigatorio', rotulo: 'Obrigatório',   ajuda: 'Não abre a OP sem escolher o veículo do catálogo.' },
 ];
 
-export default function FluxoConfigTela({ currentUser }) {
+export default function FluxoConfigTela({ currentUser }: { currentUser?: any }) {
   const [config, setConfig] = useState({});
   const [salvando, setSalvando] = useState('');
   const pode = ehAdminOuGerente(currentUser);
@@ -33,7 +33,7 @@ export default function FluxoConfigTela({ currentUser }) {
   };
   useEffect(() => { recarregar(); }, []);
 
-  const trocar = async (fluxo, modo) => {
+  const trocar = async (fluxo: string, modo: string) => {
     setSalvando(fluxo);
     setConfig(c => ({ ...c, [fluxo]: modo }));
     const { error } = await supabase.from('fluxo_config').upsert([{
@@ -61,7 +61,7 @@ export default function FluxoConfigTela({ currentUser }) {
           <div key={f.valor} className="acn-fct-linha">
             <div className="acn-fct-nome">{f.label}</div>
             <div className="acn-ajuda">{f.ajuda}</div>
-            <Chips ativo={config[f.valor] || 'opcional'} onChange={modo => trocar(f.valor, modo)}
+            <Chips ativo={(config as Record<string, string>)[f.valor] || 'opcional'} onChange={modo => trocar(f.valor, modo)}
               desativado={!pode || salvando === f.valor} rotulo={`Veículo em: ${f.label}`}
               itens={MODOS.map(m => ({ id: m.valor, rotulo: m.rotulo, titulo: m.ajuda }))} />
           </div>

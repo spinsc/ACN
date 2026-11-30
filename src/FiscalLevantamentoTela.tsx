@@ -17,7 +17,7 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
 const aliquota = (v: number | null) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}%`);
 const nomeDaOperacao = (id: string) => ORIGENS_DE_NOTA.find(o => o.id === id)?.origem || id;
 
-export default function FiscalLevantamentoTela({ notas, emitentes, canceladas, currentUser }) {
+export default function FiscalLevantamentoTela({ notas, emitentes, canceladas, currentUser }: { notas?: any; emitentes?: any; canceladas?: any; currentUser?: any }) {
   const [tipoPorNatureza, setTipoPorNatureza] = useState<Record<string, string>>({});
   const [mostrar, setMostrar] = useState('todos');
   const [ocupado, setOcupado] = useState(false);

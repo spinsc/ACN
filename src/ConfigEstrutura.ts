@@ -135,7 +135,7 @@ export const valorDeQuantidade = (v: any): number | null =>
 /** Do mapa de respostas para as colunas do banco. */
 export const camposDaResposta = (v: string) => {
   const n = valorDeQuantidade(v);
-  return n === null ? { opcao_id: v, valor_numerico: null } : { opcao_id: null, valor_numerico: n };
+  return n === null ? { opcao_id: v, valor_numerico: null as number | null } : { opcao_id: null as string | null, valor_numerico: n };
 };
 /** Da linha do banco para o valor do mapa de respostas. */
 export const valorSalvo = (r: any): string =>
@@ -171,7 +171,7 @@ export function respostasAutomaticas(perguntas: any[], itensVendidosIds: string[
     for (const o of p.opcoes || []) {
       const combo = (o.auto_quando_itens || []).map(String).filter(Boolean);
       if (!combo.length) continue;
-      if (combo.every(id => vendidos.has(id))) { auto[p.id] = o.id; break; }
+      if (combo.every((id: any) => vendidos.has(id))) { auto[p.id] = o.id; break; }
     }
   }
   return auto;
@@ -440,7 +440,7 @@ export async function copiarEstruturaDeItem({ origemId, destinoId, opcoes, curre
   if (error || !data) return { erro: error?.message || 'sem resposta do banco', desfeito: true };
   return {
     perguntas: Number(data.perguntas) || 0, respostas: Number(data.respostas) || 0, materiais: Number(data.materiais) || 0, regras: Number(data.regras) || 0,
-    materiaisSemResposta: Number(data.materiais_sem_resposta) || 0, regrasPuladas: Number(data.regras_puladas) || 0, erro: null,
+    materiaisSemResposta: Number(data.materiais_sem_resposta) || 0, regrasPuladas: Number(data.regras_puladas) || 0, erro: null as string | null,
   };
 }
 

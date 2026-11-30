@@ -179,7 +179,7 @@ function motivoDaReposicao({ item, saldo, reservado, disponivel, op, jaPedido }:
 /** Item guardado em dois estados. */
 export const temDoisEstados = (item: any) => !!item?.tem_inacabado;
 
-const SERVICOS = {
+const SERVICOS: Record<string, any> = {
   acabamento: { vinculo: 'estoque_acabamento', rotulo: 'acabamento',
                 campo: 'servico_acabamento', padrao: 'Pintura' },
   bruto:      { vinculo: 'estoque_bruto', rotulo: 'corte e dobra',
@@ -540,7 +540,7 @@ async function linhasControladasDaOp(oplId: string) {
   if (!comItem.length) return { op, linhas: [] };
   const { data: itens, error: erroItens } = await supabase.from('cadastro_itens')
     .select('id,nome,controla_estoque').in('id', comItem.map((l: any) => l.item_id));
-  if (erroItens) return { op, linhas: [], erro: `não foi possível ler o cadastro dos itens da OP (${erroItens.message})` };
+  if (erroItens) return { op, linhas: [] as any[], erro: `não foi possível ler o cadastro dos itens da OP (${erroItens.message})` };
   const controlados = new Set((itens || []).filter((i: any) => i.controla_estoque).map((i: any) => i.id));
   // a mesma peça pode aparecer em mais de uma linha da BOM; soma antes de reservar
   const somado = new Map<string, number>();
@@ -1531,7 +1531,7 @@ export function CamposEstruturaChicote({ item, currentUser }: any) {
 // ─────────────────────────────────────────────────────────────────────────────
 // `chave` identifica a linha: a retirada registrada pela metade tira da lista só as linhas que saíram (7.x, 15/10/2026), e para isso a linha precisa de um nome que não mude quando a pessoa digita
 let contadorLinhaRetirada = 0;
-const linhaRetiradaVazia = () => ({ chave: ++contadorLinhaRetirada, item: null, quantidade: '' });
+const linhaRetiradaVazia = () => ({ chave: ++contadorLinhaRetirada, item: null as any, quantidade: '' });
 
 export function ModalRetirada({ currentUser, onClose, onFeito }: any) {
   const [linhas, setLinhas] = useState<any[]>([linhaRetiradaVazia()]);

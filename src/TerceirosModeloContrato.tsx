@@ -13,7 +13,7 @@ import { momentoBR } from './TerceirosPecas';
 const MAXIMO_DE_EMPRESAS = 6;
 const mesmaEmpresa = (a: any, b: any) => CAMPOS_DA_EMPRESA.every(c => String(a[c.id] || '') === String(b[c.id] || '')) && a.id === b.id;
 
-export function ModeloDoContrato({ config, podeEditar, aoSalvar, aoRecarregar, currentUser }) {
+export function ModeloDoContrato({ config, podeEditar, aoSalvar, aoRecarregar, currentUser }: { config?: any; podeEditar?: any; aoSalvar?: any; aoRecarregar?: any; currentUser?: any }) {
   const modelo = config?.config || null;
   const [empresas, setEmpresas] = useState<any[]>(() => modelo?.empresas || []);
   const [clausulas, setClausulas] = useState<string>(() => modelo?.clausulas || '');

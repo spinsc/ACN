@@ -22,7 +22,7 @@ const CATEGORIAS_DEFAULT = [
   'Estrutural', 'Chicote', 'Acessório', 'Consumível', 'Serviço', 'Outro',
 ];
 
-const ITEM_VAZIO = {
+const ITEM_VAZIO: Record<string, any> = {
   codigo: '', nome: '', descricao: '', unidade: 'UN', categoria: '',
   ncm: '', marca: '', fornecedor: '', moeda: 'REAL', custo_unit: 0, compra_multiplo: 1, custo_embalagem: null,
   ipi_pct: 0, st_pct: 0, difal_pct: 0, imposto_pct: 16,   // DIFAL começa zerado (depende do destino da venda)

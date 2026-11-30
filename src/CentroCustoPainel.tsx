@@ -97,7 +97,7 @@ function itemDaCompra(p: any, pagoPorPedido: Record<string, number>) {
   } else previsto = valor;
   return {
     chave: 'c' + p.id, tipo: 'compra', centroId: p.centro_custo_id || null, data, ano: Number(data.slice(0, 4)), mes: Number(data.slice(5, 7)),
-    numero: p.numero_pedido || '', descricao: primeiraLinha(p.descricao_material), fornecedor: String(p.fornecedor || '').trim(), categoriaId: null,
+    numero: p.numero_pedido || '', descricao: primeiraLinha(p.descricao_material), fornecedor: String(p.fornecedor || '').trim(), categoriaId: null as string | null,
     status: p.status_compra, valor, realizado: r2(realizado), comprometido: r2(comprometido), previsto: r2(previsto),
     opId: ehCompraDeOp(p) ? String(p.vinculo_id) : null, opRotulo: ehCompraDeOp(p) ? String(p.vinculo_descricao || '').trim() : '',
   };
@@ -507,7 +507,7 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
   const comp = useMemo(() => (centro && mov ? comparativoDoMes({ centro, centros, itens, ano, mes }) : null), [centro, centros, itens, ano, mes, mov]);
   const opsTodas = useMemo(() => (calc ? agruparPorOp(calc.itens) : []), [calc]);
   const porOp = useMemo(() => opsTodas.slice(0, 10), [opsTodas]);
-  const nenhumPagamento = !!calc && calc.itens.some(i => i.tipo === 'compra' && i.comprometido > 0) && !calc.itens.some(i => i.tipo === 'compra' && i.realizado > 0);
+  const nenhumPagamento = !!calc && calc.itens.some((i: any) => i.tipo === 'compra' && i.comprometido > 0) && !calc.itens.some((i: any) => i.tipo === 'compra' && i.realizado > 0);
   const anos = Array.from(new Set([agora.getFullYear() - 1, agora.getFullYear(), agora.getFullYear() + 1, ano])).sort();
   const codigoDe = (id: string) => centros.find((c: any) => c.id === id)?.codigo || '';
   const maxFornecedor = Math.max(1, ...porFornecedor.map(f => f.total));

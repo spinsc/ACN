@@ -48,7 +48,7 @@ import {
 
 const novoId = () => Math.random().toString(36).slice(2, 8);
 const diaBR = (d: string) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('pt-BR') : '—');
-const viagemVazia = () => ({ titulo: '', status: 'aberta', data_saida: '', pessoas: 1, vinculo: '', vinculos: [], origem: null, paradas: [], ida_e_volta: true, otimizar_ordem: true, rota: null, custos: { ...CUSTOS_PADRAO } });
+const viagemVazia = () => ({ titulo: '', status: 'aberta', data_saida: '', pessoas: 1, vinculo: '', vinculos: [] as any[], origem: null as any, paradas: [] as any[], ida_e_volta: true, otimizar_ordem: true, rota: null as any, custos: { ...CUSTOS_PADRAO } });
 
 // ── peças pequenas ───────────────────────────────────────────────────────────
 

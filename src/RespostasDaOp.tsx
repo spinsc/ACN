@@ -17,7 +17,7 @@ import { ehAdminOuGerente } from './utils/permissoes';
 
 const usuarioAtual = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 
-export function RespostasDaOp({ op }) {
+export function RespostasDaOp({ op }: { op?: any }) {
   const [estado, setEstado] = useState(null);   // { aplicavel, perguntas, respostas, pendentes, sit }
   const [falha, setFalha] = useState('');
   const [editando, setEditando] = useState(false);
@@ -43,20 +43,20 @@ export function RespostasDaOp({ op }) {
   if (!estado?.aplicavel || !estado.perguntas.length) return null;
 
   const { perguntas, respostas, pendentes, sit } = estado;
-  const rotulo = (p) => {
+  const rotulo = (p: any) => {
     const v = respostas[p.id];
     if (!v) return null;
     const n = valorDeQuantidade(v);
-    return n !== null ? String(n) : ((p.opcoes || []).find(o => o.id === v)?.rotulo || '—');
+    return n !== null ? String(n) : ((p.opcoes || []).find((o: any) => o.id === v)?.rotulo || '—');
   };
-  const visiveis = perguntas.filter(p => respostas[p.id] || pendentes.includes(p));
+  const visiveis = perguntas.filter((p: any) => respostas[p.id] || pendentes.includes(p));
 
   return (
     <div style={{ marginTop: 10, padding: '8px 10px', border: '1px solid #e2e8f0', borderRadius: 6 }}>
       <div style={{ fontSize: 10.5, fontWeight: 800, color: '#6d28d9', textTransform: 'uppercase', letterSpacing: '.3px', marginBottom: 4 }}>
         Respostas sobre o carro
       </div>
-      {visiveis.map(p => (
+      {visiveis.map((p: any) => (
         <div key={p.id} style={{ fontSize: 11.5, padding: '1px 0' }}>
           {p.texto} <span style={{ color: '#94a3b8' }}>({donaDaPergunta(p)})</span>{' '}
           {rotulo(p) !== null ? <b>{rotulo(p)}</b> : <span style={{ color: '#b45309' }}>sem resposta</span>}

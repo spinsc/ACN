@@ -42,7 +42,7 @@ const fmtQ = (v: any) => num(v).toLocaleString('pt-BR', { maximumFractionDigits:
 /** Itens da formação de preços ligada à venda (card do CRM e/ou licitação) */
 export async function itensDaFormacao({ crmId, licitacaoId }: { crmId?: string | null; licitacaoId?: string | null }) {
   const filtros = [crmId ? `and(tipo.eq.crm,processo_id.eq.${crmId})` : null, licitacaoId ? `and(tipo.eq.licitacao,processo_id.eq.${licitacaoId})` : null].filter(Boolean);
-  if (!filtros.length) return { formacao: null, itens: [] };
+  if (!filtros.length) return { formacao: null as any, itens: [] as any[] };
   const { data: vinc } = await supabase.from('cotacoes_precos_vinculos').select('cotacao_id').or(filtros.join(','));
   const ids = [...new Set((vinc || []).map((v: any) => v.cotacao_id))];
   if (!ids.length) return { formacao: null, itens: [] };
@@ -160,7 +160,7 @@ export function ItensVendidosEditor({ itens, onChange, crmId, licitacaoId, unida
 }
 
 // ── 2. BOM ───────────────────────────────────────────────────────────────────
-export const linhaBomVazia = () => ({ item_id: null, codigo: '', nome: '', unidade: 'UN', quantidade: 1, descricao: '', nao_cadastrado: false });
+export const linhaBomVazia = () => ({ item_id: null as string | null, codigo: '', nome: '', unidade: 'UN', quantidade: 1, descricao: '', nao_cadastrado: false });
 /** Ordem em que as linhas aparecem na tela: a lista de sempre, ou em árvore (pai e, logo abaixo, os filhos) quando a BOM tem filhos. `i` é sempre o índice na lista (a edição continua por índice). */
 export function ordemParaTela(lista: any[]): any[] {
   if (!temFilhos(lista)) return (lista || []).map((l, i) => ({ l, i, filha: false }));
@@ -446,8 +446,8 @@ export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permit
         ) : (
           <div key={i} className={'acn-opit-linha' + (filha ? ' filha' : '')} data-teste={filha ? 'bom-filha' : undefined}>
             <BuscaCadastro valor={l.nome} placeholder="Item do cadastro (ou kit, que abre nos itens)"
-              onTexto={v => set(i, { nome: v, item_id: null, codigo: '', nao_cadastrado: true })}
-              onEscolher={s => escolher(i, s)} />
+              onTexto={(v: string) => set(i, { nome: v, item_id: null, codigo: '', nao_cadastrado: true })}
+              onEscolher={(s: any) => escolher(i, s)} />
             {l.codigo && <span className="acn-opit-cod">{l.codigo}</span>}
             {String(l.nome || '').trim() && !l.item_id && (
               <span title="Item fora do Cadastro de Itens — cadastre para controlar o estoque" className="acn-opit-naocad">não cadastrado</span>

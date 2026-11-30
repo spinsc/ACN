@@ -9,7 +9,7 @@ import { lerFiscalDosClientes, salvarFiscalDoCliente } from './FiscalDados';
 import { OPCOES_INDICADOR_IE, OPCOES_TIPO_ORGAO, FISCAL_CLIENTE_VAZIO, formDoFiscalCliente, faltasDoCliente, CAMPOS_FISCAIS_DO_CLIENTE } from './FiscalRegras';
 import './fiscal.css';
 
-export default function FiscalClienteCampos({ clienteId, currentUser, podeEditar }) {
+export default function FiscalClienteCampos({ clienteId, currentUser, podeEditar }: { clienteId?: any; currentUser?: any; podeEditar?: any }) {
   const [linha, setLinha] = useState<any>(null);          // a linha gravada (ou null = ninguém respondeu)
   const [form, setForm] = useState({ ...FISCAL_CLIENTE_VAZIO });
   const [carregando, setCarregando] = useState(!!clienteId);

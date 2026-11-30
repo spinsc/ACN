@@ -28,8 +28,8 @@ const LISTAS = [
 ];
 
 const amanhaISO = () => { const d = new Date(); d.setDate(d.getDate() + 1); return diaISO(d); };
-const fmt = (d) => (d ? d.split('-').reverse().join('/') : '—');
-const diasAtraso = (d) =>
+const fmt = (d: any) => (d ? d.split('-').reverse().join('/') : '—');
+const diasAtraso = (d: any) =>
   Math.round((new Date(hojeISO() + 'T12:00').getTime() - new Date(d + 'T12:00').getTime()) / 86400000);
 
 export default function PainelProducaoTV() {
@@ -72,7 +72,7 @@ export default function PainelProducaoTV() {
     };
   }, []);
 
-  const entrarTelaCheia = async (e) => {
+  const entrarTelaCheia = async (e: any) => {
     e.stopPropagation();   // o mesmo clique não pode chegar no "clique para sair"
     try {
       await raizRef.current.requestFullscreen({ navigationUI: 'hide' });
@@ -179,7 +179,7 @@ export default function PainelProducaoTV() {
   }, [rodando]);
 
   const hoje = hojeISO(), amanha = amanhaISO();
-  const separar = (id) => opls.filter(o => {
+  const separar = (id: any) => opls.filter(o => {
     const d = o.data_prevista_entrega;
     if (!d) return false;
     if (id === 'atrasados') return d < hoje;
@@ -191,7 +191,7 @@ export default function PainelProducaoTV() {
   const itens     = separar(ativa);
   const mostrados = itens.slice(0, MAX_LINHAS);
   const ocultos   = itens.length - mostrados.length;
-  const responsavelDe = (o) => (o.modo_execucao === 'equipe' ? o.equipe_nome : o.responsavel_producao) || null;
+  const responsavelDe = (o: any) => (o.modo_execucao === 'equipe' ? o.equipe_nome : o.responsavel_producao) || null;
 
   return (
     <div ref={raizRef} onClick={telaCheia ? sairTelaCheia : undefined}

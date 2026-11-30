@@ -19,7 +19,7 @@ const fmtDtHr = (d: string) => (d ? new Date(d).toLocaleString('pt-BR') : '—')
 const FAMILIA: Record<string, Familia> = { pedida: 'atencao', aprovada: 'info', implementada: 'ok', recusada: 'erro', cancelada: 'neutro' };
 
 function FormularioDePedido({ onEnviar, onCancelar, ocupado }: any) {
-  const [x, setX] = useState({ motivo: '', o_que_muda: '', impacto_custo: '', impacto_ops: '' });
+  const [x, setX] = useState<Record<string, string>>({ motivo: '', o_que_muda: '', impacto_custo: '', impacto_ops: '' });
   const campo = (k: string, rotulo: string, ph: string, linhas = 2) => (
     <div><label className="acn-label">{rotulo} *</label>
       <textarea className="acn-input" rows={linhas} aria-label={rotulo} placeholder={ph} value={x[k]} onChange={e => setX({ ...x, [k]: e.target.value })} /></div>
@@ -52,7 +52,7 @@ function NovaRevisao({ demanda, m, currentUser, executar, ocupado }: any) {
     try {
       const { enviados, falhas } = await enviarArquivos(demanda.id, 'Desenvolvimento', 'desenhos', arquivos, currentUser);
       if (falhas.length) { alert('Não foi possível anexar estes arquivos, e a revisão não foi registrada:\n\n' + falhas.join('\n')); return; }
-      await executar((d, agora) => implementarMudanca(d, m.id, currentUser, { descricao, anexos: enviados.map((a: any) => ({ nome: a.nome, url: a.url })) }, agora));
+      await executar((d: any, agora: any) => implementarMudanca(d, m.id, currentUser, { descricao, anexos: enviados.map((a: any) => ({ nome: a.nome, url: a.url })) }, agora));
     } finally { setEnviando(false); }
   };
   return (

@@ -394,10 +394,10 @@ export default function CalendarioTab({ currentUser }: { currentUser: any }) {
         </div>
 
         {modo === 'mes' ? (
-          <MesGrid dias={dias} cursor={cursor} eventosPorDia={eventosPorDia} onDiaClick={d => setDiaAberto({ data: d })} />
+          <MesGrid dias={dias} cursor={cursor} eventosPorDia={eventosPorDia} onDiaClick={(d: any) => setDiaAberto({ data: d })} />
         ) : (
           <SemanaGrid dias={dias} eventosPorDia={eventosPorDia}
-            onSlotClick={(d, h) => setDiaAberto({ data: d, hora: h })} />
+            onSlotClick={(d: any, h: any) => setDiaAberto({ data: d, hora: h })} />
         )}
       </div>
 

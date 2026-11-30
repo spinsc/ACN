@@ -221,7 +221,7 @@ export async function tirarContrato(viagem: any, indice: number, currentUser: an
 }
 
 // ── o cadastro de frota ──────────────────────────────────────────────────────
-const FORM_FROTA = { id: null, apelido: '', modelo: '', placa: '', km_atual: null, ativo: true };
+const FORM_FROTA: Record<string, any> = { id: null, apelido: '', modelo: '', placa: '', km_atual: null, ativo: true };
 
 export function FrotaModal({ currentUser, aoFechar, aoMudar }: any) {
   const [lista, setLista] = useState<any[]>([]);
@@ -344,7 +344,7 @@ export function FrotaModal({ currentUser, aoFechar, aoMudar }: any) {
 }
 
 // ── histórico de km e manutenção de um veículo (04/11/2026) ───────────────────
-const FORM_MANUT = { data: '', tipo: 'Revisão', descricao: '', km: null, custo: null, proxima_km: null, proxima_data: '' };
+const FORM_MANUT: Record<string, any> = { data: '', tipo: 'Revisão', descricao: '', km: null, custo: null, proxima_km: null, proxima_data: '' };
 
 function HistoricoDoVeiculo({ veiculo, manutencoes, viagens, currentUser, aoMudar, aoFechar }: any) {
   const hoje = hojeISO();

@@ -48,7 +48,7 @@ export function etapasIniciais() {
   return ETAPAS_DEV.map(nome => ({
     nome, status: 'pendente', // pendente | em_andamento | concluida
     responsavel: '', data_prevista: '',
-    data_inicio: null, data_conclusao: null,
+    data_inicio: null as string | null, data_conclusao: null as string | null,
     observacoes: [] as { texto: string; usuario: string; hora: string }[],
   }));
 }
@@ -94,7 +94,7 @@ async function lerColunaFresca(id: string, coluna: string) {
   const { data, error } = await supabase.from('engenharia_desenvolvimento').select(coluna).eq('id', id).maybeSingle();
   if (error) return { erro: error.message };
   if (!data) return { erro: 'a demanda não existe mais' };
-  return { valor: data[coluna] };
+  return { valor: (data as Record<string, any>)[coluna] };
 }
 
 // ─── Anexos inline (armazenados no próprio registro, coluna `anexos`) ────────
