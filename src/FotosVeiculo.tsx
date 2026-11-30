@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useRef } from 'react';
 import { confirmarRemocao } from './Feedback';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
 import { LinkDeArquivo, ImagemPrivada } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { explicarErroDeEnvio } from './ErroDeArquivo';

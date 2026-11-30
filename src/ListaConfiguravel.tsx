@@ -7,7 +7,7 @@
 // classificação de quem já foi lançado. A tabela precisa ter (id, nome, ativo, ordem) e nome único sem diferenciar maiúscula.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoDinamico as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { Botao, Faixa } from './Interface';
 import { mdiPlus, mdiArrowUp, mdiArrowDown } from '@mdi/js';

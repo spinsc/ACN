@@ -18,7 +18,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mdiAlertOutline, mdiDeleteOutline, mdiRefresh } from '@mdi/js';
-import { supabase } from './supabaseClient';
+import { bancoDinamico as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { anexarValoresDosFretes, anexarValoresDasCotacoesDeFrete, anexarValoresDoFaturamento } from './FreteValores';
 import { confirmar, mostrarAviso } from './Feedback';

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { Botao } from './Interface';
 import { guardarSessao, limparSessao, EXIGIR_CRACHA } from './SessaoBanco';
 import FaixaDeConexao from './FaixaDeConexao';

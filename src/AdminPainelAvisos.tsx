@@ -21,7 +21,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mdiClose, mdiPause, mdiPencilOutline, mdiPlay, mdiTrashCanOutline } from '@mdi/js';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { confirmar } from './Feedback';
 import { Botao, Chips, Faixa, Selo } from './Interface';

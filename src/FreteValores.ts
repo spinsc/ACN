@@ -9,7 +9,7 @@
 //
 // V4b (26/11/2026): só as telas que LEEM passaram por aqui. As colunas antigas ainda guardam o dinheiro até a V4d; enquanto isso, quem grava
 // a partir de uma leitura (escolher a cotação vencedora, por exemplo) confere se o valor veio, para nunca gravar nulo por cima do valor de verdade (`valorDaCotacaoOuNulo`).
-import { supabase } from './supabaseClient';
+import { bancoDinamico as supabase } from './banco';
 
 /** Frase para quem tentou gravar a partir de um valor que a sua conta não vê (ou cuja leitura falhou). */
 export const AVISO_SEM_VALOR_DO_FRETE = 'Esta ação usa o valor da cotação, e a sua conta não o vê (ou a leitura falhou). Peça a quem tem a permissão "Ver valores".';
