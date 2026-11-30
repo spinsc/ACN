@@ -43,6 +43,7 @@ import { ETAPAS_COMPRA, DESCARTADA, COR_ETAPA_COMPRA, ETAPA_ANTERIOR, PROXIMA_ET
   podeEditarSolicitacao, registrarHistorico, mencionarSolicitante, ModalVoltarEtapa, ModalDescartar, ModalReativar,
   ModalIniciarCotacao, ModalConfirmarCompra, ModalEditarSolicitacao, AnexosCompra, HistoricoCompra, origemDaRequisicao,
   podeAprovarCompra, carregarAprovadoresCompra, lerAprovadoresCompra, QuadroDaSolicitacao, ehColeta, aguardandoColeta, mencionarPerfis } from './ComprasFluxo';
+import type { PedidoCompra } from './PedidoCompraTipo';
 
 const VAZIO_COTACAO = {
   fornecedor_nome: '', fornecedor_id: '', valor_unitario: '', quantidade: '', condicao_pagamento: '', prazo_entrega: '',
@@ -1168,8 +1169,8 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   const [etapaCel, setEtapaCel] = useState<string | null>(null);
 
   // Fluxo: voltar etapa (reprocesso), descartar, reativar, iniciar, confirmar compra, editar, receber
-  const [modalFluxo, setModalFluxo] = useState<{ tipo: string; pedido: any } | null>(null);
-  const abrirFluxo = (tipo: string, pedido: any) => setModalFluxo({ tipo, pedido });
+  const [modalFluxo, setModalFluxo] = useState<{ tipo: string; pedido: PedidoCompra } | null>(null);
+  const abrirFluxo = (tipo: string, pedido: PedidoCompra) => setModalFluxo({ tipo, pedido });
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [colunaAlvo, setColunaAlvo] = useState<string | null>(null);
 
@@ -1588,9 +1589,9 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   // ── Aprovação por Departamento ────────────────────────────────────────────
   // Devolve { erro } se a aprovação não nasceu e { avisoFalhou } se nasceu mas o aviso aos aprovadores não saiu (7.57).
   // Lê o departamento do pedido no banco na hora (não da lista da tela): lista vazia por falha de leitura pulava a aprovação.
-  const dispararAprovacaoDepartamento = async (pedido: any): Promise<{ erro?: string; avisoFalhou?: boolean }> => {
+  const dispararAprovacaoDepartamento = async (pedido: PedidoCompra): Promise<{ erro?: string; avisoFalhou?: boolean }> => {
     const { data: departamento, error: erroDepLer } = await supabase.from('compras_departamentos')
-      .select('*').eq('id', pedido.departamento_id).eq('ativo', true).maybeSingle();
+      .select('*').eq('id', pedido.departamento_id!).eq('ativo', true).maybeSingle();
     if (erroDepLer) return { erro: 'não foi possível ler o departamento (' + erroDepLer.message + ')' };
     if (!departamento) return {};
     const { error: erroApr } = await supabase.from('pcp_aprovacoes').insert([{
@@ -1609,7 +1610,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   // qualquer caminho. O nome do departamento continua no texto, porque ajuda
   // a entender de onde veio o pedido.
   // Devolve true se TODOS os avisos saíram (7.57: a falha era engolida e quem aprova nunca ficava sabendo).
-  const notificarGestorDepartamento = async (pedido: any, departamento: any): Promise<boolean> => {
+  const notificarGestorDepartamento = async (pedido: PedidoCompra, departamento: any): Promise<boolean> => {
     try {
       const { data: aprovadores, error: erroAp } = await lerAprovadoresCompra();
       if (erroAp) { console.warn('Falha ao ler quem aprova:', erroAp); return false; }
@@ -1731,7 +1732,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
 
   // ── Alçadas de Aprovação (Fase 2) ─────────────────────────────────────────
   // Devolve true se TODOS os avisos saíram (7.57).
-  const notificarAprovadoresNivel = async (pedido: any, nivelRow: any): Promise<boolean> => {
+  const notificarAprovadoresNivel = async (pedido: PedidoCompra, nivelRow: any): Promise<boolean> => {
     try {
       // Avisa TODOS que podem aprovar, não os que têm certo perfil: o pedido
       // fica na caixa dos quatro e qualquer um resolve (regra de 24/09/2026).
@@ -1766,7 +1767,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     } catch (e) { console.warn('Falha ao notificar aprovadores:', e); return false; }
   };
 
-  const notificarCriadorPedido = async (pedido: any, mensagem: string) => {
+  const notificarCriadorPedido = async (pedido: PedidoCompra, mensagem: string) => {
     try {
       if (!pedido.criado_por) return;
       const { data: criador } = await supabase.from('auth_usuarios')
@@ -1873,7 +1874,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   // como parâmetro (em vez de ler do state) pra poder ser chamada logo após um
   // fetch fresco, sem depender do próximo render pra enxergar dados recém-criados.
   // Devolve { erro } se alguma gravação falhou (7.57) e { avisoFalhou } se o aviso ao próximo nível não saiu.
-  const resolverPendenciaComoAprovada = async (lista: any[], pedido: any): Promise<{ erro?: string; avisoFalhou?: boolean }> => {
+  const resolverPendenciaComoAprovada = async (lista: any[], pedido: PedidoCompra): Promise<{ erro?: string; avisoFalhou?: boolean }> => {
     const nivelAtivo = lista.find(a => a.status === 'pendente');
     if (!nivelAtivo) return {};
     let avisoFalhou = false;
@@ -1922,7 +1923,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   // (status_compra='Comprado'), gera número de OC (trigger) e cria a demanda de
   // acompanhamento — antes disso, o pedido fica em 'Aprovado' esperando essa
   // confirmação, mesmo que quem aprovou também tenha alçada pra isso.
-  const confirmarCompra = async (pedido: any, prazo?: string, qtdComprada?: number, itensComprados?: any[] | null, forma: 'envio' | 'coleta' = 'envio', datasPorFornecedor?: any[]) => {
+  const confirmarCompra = async (pedido: PedidoCompra, prazo?: string, qtdComprada?: number, itensComprados?: any[] | null, forma: 'envio' | 'coleta' = 'envio', datasPorFornecedor?: any[]) => {
     const upd: any = { status_compra: 'Comprado' };
     if (prazo) upd.data_prevista_recebimento = prazo;
     // 20/10/2026: o fornecedor envia ou o Compras coleta; na coleta a data é o dia da coleta e ela ainda não foi feita

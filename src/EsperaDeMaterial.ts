@@ -14,6 +14,7 @@
 import { supabase } from './supabaseClient';
 import { ehGerenteDev, estadoGuardadoDaEspera } from './DesenvolvimentoModelo';
 import { lerEntregas, entregasDoPedido, entregasDoItem } from './ComprasEntregas';
+import type { PedidoCompra } from './PedidoCompraTipo';
 
 export const MAX_ITENS_ESPERA = 20;
 export const MAX_AVISAR = 20;
@@ -43,7 +44,7 @@ const posicaoDaChave = (chave: any): number | null => { const m = /^i(\d+)$/.exe
  * Só a entrega "recebida" vale: com divergência ela segue aberta, e a Logística marca a chegada à mão se o item veio. `chegadas` = linhas de `compras_chegadas_itens`; `linhasEntregas` = linhas de `compras_entregas`.
  * A mesma conta está no banco (`engenharia_item_chegou`), que é quem libera e avisa.
  */
-export function chegadaDoItem(pedido: any, chegadas: any[], item: { chave: string; nome: string; quantidade?: number | null }, linhasEntregas: any[] = []) {
+export function chegadaDoItem(pedido: PedidoCompra, chegadas: any[], item: { chave: string; nome: string; quantidade?: number | null }, linhasEntregas: any[] = []) {
   if (pedido?.status_compra === 'Recebido') return { chegou: true, quantidade: item.quantidade ?? null, pelaOC: true, pelaEntrega: null, em: pedido.data_recebimento_real || pedido.data_conclusao || null, por: null };
   const c = (chegadas || []).find((x: any) => String(x.pedido_id) === String(pedido?.id) && x.chave === item.chave && mesmoNome(x.nome, item.nome) && Number(x.quantidade) > 0);
   if (c) return { chegou: true, quantidade: Number(c.quantidade), pelaOC: false, pelaEntrega: null as any, em: c.em || null, por: c.por || null };
@@ -57,7 +58,7 @@ export function chegadaDoItem(pedido: any, chegadas: any[], item: { chave: strin
 }
 
 /** A entrega que traz o item (a data e o fornecedor dele): a única que o cobre, ou a mais distante se mais de uma o cobre (cauteloso). Sem entrega, vazio. */
-export function entregaQueTrazOItem(pedido: any, linhasEntregas: any[], item: { chave: string }) {
+export function entregaQueTrazOItem(pedido: PedidoCompra, linhasEntregas: any[], item: { chave: string }) {
   const pos = posicaoDaChave(item.chave);
   if (pos === null) return null;
   const dela = entregasDoItem(entregasDoPedido(pedido, linhasEntregas), pos).filter(e => e.data_prevista);

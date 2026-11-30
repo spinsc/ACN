@@ -14,6 +14,7 @@
 import { bancoCompras as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { PedidoCompra } from './PedidoCompraTipo';
 
 export type SituacaoDaEntrega = 'aguardando' | 'divergencia' | 'recebida';
 
@@ -23,11 +24,11 @@ export const dataBr = (d: any): string => { const s = diaDe(d); return s ? `${s.
 export const dataCurta = (d: any): string => { const s = diaDe(d); return s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : '—'; };
 
 /** Os itens do pedido com a posição de cada um (a mesma numeração da Mesa de Cotações e das vencedoras). */
-export const itensComPosicao = (pedido: any): any[] => Array.isArray(pedido?.itens)
+export const itensComPosicao = (pedido: PedidoCompra): any[] => Array.isArray(pedido?.itens)
   ? pedido.itens.map((i: any, indice: number) => ({ ...i, indice })).filter((i: any) => String(i?.nome || '').trim()) : [];
 
 /** Só pedido já comprado tem entrega. */
-export const temEntrega = (pedido: any) => ['Comprado', 'Recebido'].includes(pedido?.status_compra);
+export const temEntrega = (pedido: PedidoCompra) => ['Comprado', 'Recebido'].includes(pedido?.status_compra!);
 
 // ── De quem é cada entrega, na hora de comprar ──────────────────────────────
 
@@ -37,7 +38,7 @@ export type EntregaPlanejada = { cotacao_id: string | null; fornecedor: string; 
  * Os fornecedores a quem este pedido será comprado, cada um com os itens que entrega: uma entrega por cotação vencedora.
  * Pedido de um fornecedor só (a maioria) = uma entrega, com o pedido todo.
  */
-export function entregasPlanejadas(pedido: any): EntregaPlanejada[] {
+export function entregasPlanejadas(pedido: PedidoCompra): EntregaPlanejada[] {
   const vencedoras = Array.isArray(pedido?.vencedoras) ? pedido.vencedoras.filter((v: any) => v?.cotacao_id) : [];
   const itens = itensComPosicao(pedido);
   if (vencedoras.length) {
@@ -73,7 +74,7 @@ const daLinha = (l: any): Entrega => ({
 });
 
 /** A entrega "de antes": o pedido sem linhas inteiro como uma entrega só. */
-export function entregaVirtualDoPedido(pedido: any): Entrega {
+export function entregaVirtualDoPedido(pedido: PedidoCompra): Entrega {
   const recebido = pedido?.status_compra === 'Recebido';
   return {
     id: null, virtual: true, pedido_id: pedido?.id, cotacao_id: pedido?.vencedora_id || null,
@@ -89,7 +90,7 @@ export function entregaVirtualDoPedido(pedido: any): Entrega {
  * O pedido sem linhas: uma entrega só ou, se ele tem mais de um fornecedor vencedor (compras de antes desta mudança), uma por fornecedor, todas com a data do pedido.
  * Assim a data de cada um pode ser corrigida sem regravar nada de antemão (a linha nasce na primeira correção: ver `mudarDataDaEntrega`).
  */
-export function entregasVirtuaisDoPedido(pedido: any): Entrega[] {
+export function entregasVirtuaisDoPedido(pedido: PedidoCompra): Entrega[] {
   const base = entregaVirtualDoPedido(pedido);
   const plano = entregasPlanejadas(pedido);
   if (plano.length < 2) return [base];
@@ -100,7 +101,7 @@ export function entregasVirtuaisDoPedido(pedido: any): Entrega[] {
  * As entregas do pedido, da mais próxima para a mais distante. `linhas` são as linhas de `compras_entregas` JÁ lidas (de qualquer pedido: filtra aqui);
  * sem nenhuma linha do pedido, devolve a(s) entrega(s) virtual(is). Pedido que ainda não foi comprado não tem entrega.
  */
-export function entregasDoPedido(pedido: any, linhas: any[] = []): Entrega[] {
+export function entregasDoPedido(pedido: PedidoCompra, linhas: any[] = []): Entrega[] {
   if (!temEntrega(pedido)) return [];
   const dele = (linhas || []).filter((l: any) => String(l.pedido_id) === String(pedido.id)).map(daLinha);
   const lista = dele.length ? dele : entregasVirtuaisDoPedido(pedido);
@@ -135,7 +136,7 @@ export function resumoDasEntregas(entregas: Entrega[], opcoes: { comAno?: boolea
 }
 
 /** Quantidade que se espera ver chegar daquele fornecedor: a soma do que foi comprado nos itens dele (ou do pedido todo, sem lista de itens). */
-export function esperadoDaEntrega(pedido: any, entrega: { itens: number[] | null }): number {
+export function esperadoDaEntrega(pedido: PedidoCompra, entrega: { itens: number[] | null }): number {
   const itens = itensComPosicao(pedido);
   if (!itens.length) return num(pedido?.quantidade_comprada ?? pedido?.quantidade);
   const dela = entrega?.itens?.length ? itens.filter((i: any) => entrega.itens!.includes(i.indice)) : itens;
@@ -244,7 +245,7 @@ export type ResultadoDoRecebimento = {
  *  • recebimento de quem já foi recebido por outra pessoa é recusado (`.neq('situacao','recebida')` + conferência da linha devolvida).
  * Esta função NÃO mexe no pedido: quem chama grava com `atualizarPedidoAposRecebimento`.
  */
-export async function receberEntrega(pedido: any, entrega: { id: string | null; cotacao_id: string | null; fornecedor: string }, r: RecebimentoDaEntrega): Promise<ResultadoDoRecebimento> {
+export async function receberEntrega(pedido: PedidoCompra, entrega: { id: string | null; cotacao_id: string | null; fornecedor: string }, r: RecebimentoDaEntrega): Promise<ResultadoDoRecebimento> {
   const falha = (erro: string): ResultadoDoRecebimento => ({ erro, fechouPedido: false, total: 0, faltam: [], campos: null, dataDoPedido: null });
   const { data: lidas, error: erroLer } = await supabase.from('compras_entregas').select('*').eq('pedido_id', pedido.id);
   if (erroLer) return falha(explicarErroDoBanco(erroLer));
@@ -302,7 +303,7 @@ export async function receberEntrega(pedido: any, entrega: { id: string | null; 
  * Só grava se o pedido ainda está em "Comprado" (a conferência da linha devolvida evita gravar por cima de quem o mexeu).
  * `observacoes`: o texto livre do recebimento só vai para o pedido quando ele tem UM fornecedor só (como sempre foi); com vários, fica na entrega de cada um.
  */
-export async function atualizarPedidoAposRecebimento(pedido: any, res: ResultadoDoRecebimento, observacoes?: string | null): Promise<{ erro: string | null }> {
+export async function atualizarPedidoAposRecebimento(pedido: PedidoCompra, res: ResultadoDoRecebimento, observacoes?: string | null): Promise<{ erro: string | null }> {
   if (res.erro || !res.campos) return { erro: res.erro || 'recebimento sem resultado' };
   const upd: any = { ...res.campos };
   if (res.total <= 1 && observacoes !== undefined) upd.observacoes = observacoes || null;
@@ -341,7 +342,7 @@ export type MudancaDeData = { fornecedor: string; de: string | null; para: strin
  *    o corrigido com a nova) e o pedido guarda a data mais distante.
  * `todas` são as entregas do pedido como a tela as mostra.
  */
-export async function salvarDatasDasEntregas(pedido: any, todas: Entrega[], novas: Record<string, string>, user: UsuarioLogado): Promise<{ erro: string | null; mudancas: MudancaDeData[] }> {
+export async function salvarDatasDasEntregas(pedido: PedidoCompra, todas: Entrega[], novas: Record<string, string>, user: UsuarioLogado): Promise<{ erro: string | null; mudancas: MudancaDeData[] }> {
   const mudancas: { entrega: Entrega; de: string | null; para: string }[] = [];
   for (const e of todas) {
     if (e.situacao === 'recebida') continue;
@@ -392,7 +393,7 @@ export async function sincronizarDataDoPedido(pedidoId: string): Promise<{ erro:
 }
 
 /** O que a entrega dos pedidos antigos e das novas diz, em frase curta, para a pessoa que olha o pedido ("Chega em 20/11" ou "A: 20/11 · B: 25/11"). */
-export function textoDaPrevisao(pedido: any, linhas: any[] = [], coleta = false): string {
+export function textoDaPrevisao(pedido: PedidoCompra, linhas: any[] = [], coleta = false): string {
   const e = entregasDoPedido(pedido, linhas);
   if (!e.length) return '';
   const abertas = abertasDoPedido(e);
@@ -407,7 +408,7 @@ export function textoDaPrevisao(pedido: any, linhas: any[] = [], coleta = false)
  * Marca, de forma atômica, que o aviso de atraso desta entrega vai ser enviado agora: devolve false se outra tela já o marcou (ninguém envia duas vezes).
  * Entrega com linha marca a própria linha; a "virtual" (pedido sem linhas) marca o pedido, como sempre foi.
  */
-export async function marcarAvisoDaEntrega(pedido: any, entrega: Entrega): Promise<boolean> {
+export async function marcarAvisoDaEntrega(pedido: PedidoCompra, entrega: Entrega): Promise<boolean> {
   const agora = new Date().toISOString();
   if (entrega.id) {
     const { data } = await supabase.from('compras_entregas').update({ alerta_mencionado_em: agora }).eq('id', entrega.id).is('alerta_mencionado_em', null).select('id');
@@ -426,7 +427,7 @@ export async function marcarAvisoDaEntrega(pedido: any, entrega: Entrega): Promi
  *  • entrega virtual de um fornecedor só: não há o que marcar na entrega; o aviso do pedido é reaberto e a movimentação do pedido, que o histórico atualiza, silencia o alerta.
  * `todas` são as entregas do pedido como o alerta as viu.
  */
-export async function registrarPosicaoDaEntrega(pedido: any, entrega: Entrega, todas: Entrega[], user: UsuarioLogado): Promise<{ erro: string | null }> {
+export async function registrarPosicaoDaEntrega(pedido: PedidoCompra, entrega: Entrega, todas: Entrega[], user: UsuarioLogado): Promise<{ erro: string | null }> {
   const agora = new Date().toISOString();
   if (entrega.id) {
     const { data, error } = await supabase.from('compras_entregas').update({ posicao_em: agora, alerta_mencionado_em: null }).eq('id', entrega.id).neq('situacao', 'recebida').select('id');

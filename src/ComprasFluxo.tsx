@@ -39,6 +39,7 @@ import { FormacoesDoPedidoDeCompra } from './FormacaoOrdensCompra';
 import { entregasPlanejadas, erroDasDatas, reabrirEntregasDoPedido, fornecedoresJaRecebidos, entregasDoPedido, abertasDoPedido, lerEntregas, chaveDaEntrega, marcarAvisoDaEntrega, registrarPosicaoDaEntrega } from './ComprasEntregas';
 import { mdiPaperclip, mdiTrashCanOutline, mdiUpload, mdiClose } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { PedidoCompra } from './PedidoCompraTipo';
 
 // A última etapa se chama RECEBIDO (era "Concluído" até 22/09/2026): o que
 // encerra a compra é o material chegar, e o nome antigo confundia com a
@@ -104,7 +105,7 @@ function useUmaVez() {
   };
 }
 
-async function inserirMencao(dest: { id: any; nome: string }, pedido: any, texto: string, user: UsuarioLogado, campo: string) {
+async function inserirMencao(dest: { id: any; nome: string }, pedido: PedidoCompra, texto: string, user: UsuarioLogado, campo: string) {
   await supabase.from('mencoes').insert({
     mencionado_id: String(dest.id), mencionado_nome: dest.nome,
     mencionante_id: String(user?.id || ''), mencionante_nome: user?.nome || 'Sistema',
@@ -114,7 +115,7 @@ async function inserirMencao(dest: { id: any; nome: string }, pedido: any, texto
   });
 }
 
-export async function mencionarSolicitante(pedido: any, texto: string, user: UsuarioLogado, campo = 'fluxo_compra') {
+export async function mencionarSolicitante(pedido: PedidoCompra, texto: string, user: UsuarioLogado, campo = 'fluxo_compra') {
   try {
     if (!pedido?.criado_por) return;
     const { data: criador } = await supabase.from('auth_usuarios').select('id, nome').ilike('email', pedido.criado_por).maybeSingle();
@@ -146,7 +147,7 @@ export async function lerAprovadoresCompra(): Promise<{ data: any[]; error: stri
   return { data: data || [], error: error ? error.message : null };
 }
 
-export async function mencionarPerfis(perfis: string[], pedido: any, texto: string, user: UsuarioLogado, campo: string) {
+export async function mencionarPerfis(perfis: string[], pedido: PedidoCompra, texto: string, user: UsuarioLogado, campo: string) {
   try {
     const { data } = await supabase.from('auth_usuarios').select('id, nome').in('perfil', perfis).eq('ativo', true);
     for (const u of data || []) await inserirMencao(u, pedido, texto, user, campo);

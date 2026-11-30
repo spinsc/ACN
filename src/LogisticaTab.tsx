@@ -32,6 +32,7 @@ import { documentoDaOp, valorDaNfDaOp, formatarDocumento, erroDoDocumentoDoClien
 import { lerClientesDasOps, gravarDocumentoDaOp, pedirDocumentoAoVendedor } from './ClienteDocumentoOpDados';   // 27/11/2026: CPF/CNPJ do cliente e valor da NF-e na janela do frete
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { PedidoCompra } from './PedidoCompraTipo';
 
 
 const TIPOS_MANIFESTO = ['Recebimento','Envio','Transferencia'];
@@ -1670,7 +1671,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
 
   // Mesmo padrão de notificarCriadorPedido (ComprasTab.tsx) / notificarCriadorFrete
   // (FretesPanel acima) — avisa quem fez a compra que a divergência precisa ser resolvida.
-  const notificarComprador = async (pedido: any, mensagem: string) => {
+  const notificarComprador = async (pedido: PedidoCompra, mensagem: string) => {
     try {
       if (!pedido.criado_por) return;
       const { data: criador } = await supabase.from('auth_usuarios').select('id, nome').eq('email', pedido.criado_por).maybeSingle();
