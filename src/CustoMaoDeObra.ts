@@ -12,17 +12,31 @@
 //
 // Departamento: a pessoa que está em mais de um conta INTEIRA no primeiro da lista do RH (decisão do usuário em 13/11/2026); sem nenhum, "Sem departamento".
 // Quem entrou ou saiu no meio do mês conta só os dias úteis em que esteve na casa, e o custo do mês vem na mesma proporção.
+// Quem tem horário de trabalho PRÓPRIO na ficha do RH (30/11/2026) conta por ele, não pelas 8h48: ver `horasPorDiaDaPessoa`. Terceiro sempre conta pelo padrão.
 // Pessoa sem custo cadastrado (salário ou valor de serviços vazio) entra nas horas, mas FICA FORA do custo da hora: senão o valor da hora cairia sem motivo.
 // Datas são sempre texto AAAA-MM-DD (nunca `new Date` para o dia: vira o dia de Londres).
 // ─────────────────────────────────────────────────────────────────────────────
 import { feriadosDoAno, somarDias } from './InicioModelo';
 import { departamentoPrincipal } from './RhDepartamentos';
+import { horarioDaPessoa, minutosDoRelogio } from './PontoHorario';
 
 /** 8:00 às 17:48 = 588 min, menos 1 h de intervalo. */
 export const JORNADA_MINUTOS_POR_DIA = 528;
 export const JORNADA_HORAS_POR_DIA = JORNADA_MINUTOS_POR_DIA / 60;   // 8,8 h = 8 h 48 min
 export const JORNADA_TEXTO = 'segunda a sexta, das 8h às 17h48, com 1 hora de intervalo (8h48 por dia útil)';
 export const SEM_DEPARTAMENTO = 'Sem departamento';
+
+/**
+ * Horas por dia útil de quem tem horário de trabalho PRÓPRIO na ficha do RH (pedido do RH em 30/11/2026: a estagiária que entra e sai em outro horário não conta 8h48).
+ * Conta: saída − entrada, descontando 1 hora de intervalo só quando o dia passa de 6 horas (acima disso a lei pede intervalo de 1 hora; no padrão 8:00–17:48 dá os mesmos
+ * 8h48). Jornada de até 6 horas não desconta nada. Suposição minha, a confirmar com o RH. Sem horário próprio (ou terceiro) vale o padrão.
+ */
+export function horasPorDiaDaPessoa(f: any): { horas: number; proprio: boolean; texto: string } {
+  const h = ehTerceiro(f) ? null : horarioDaPessoa(f);
+  if (!h || !h.proprio) return { horas: JORNADA_HORAS_POR_DIA, proprio: false, texto: '' };
+  const bruto = minutosDoRelogio(h.saida) - minutosDoRelogio(h.entrada);
+  return { horas: (bruto > 360 ? bruto - 60 : bruto) / 60, proprio: true, texto: `${h.entrada} às ${h.saida}` };
+}
 
 export type Periodo = { ini: string; fim: string };
 
@@ -80,6 +94,8 @@ export function custoMensalDaPessoa(f: any): { custo: number | null; folha: numb
 export type LinhaPessoa = {
   id: string; nome: string; tipo: 'CLT' | 'Terceiro'; departamento: string;
   de: string; ate: string; diasUteis: number; horas: number;
+  /** Horas por dia útil desta pessoa e, se ela tem horário próprio na ficha, o horário ("13:00 às 17:00"; vazio = padrão). */
+  horasPorDia: number; horarioProprio: string;
   custoDoMes: number | null; custoNoPeriodo: number | null; beneficios: number; origem: string;
   semDataDeEntrada: boolean;
 };
@@ -96,9 +112,10 @@ export function linhaDaPessoa(f: any, p: Periodo, feriados: Set<string>, diasUte
   const dias = diasUteisEntre(de, ate, feriados);
   const c = custoMensalDaPessoa(f);
   const proporcao = diasUteisDoMes > 0 ? dias / diasUteisDoMes : 0;
+  const jornada = horasPorDiaDaPessoa(f);
   return {
     id: f.id, nome: f.nome || '(sem nome)', tipo: ehTerceiro(f) ? 'Terceiro' : 'CLT', departamento: departamentoPrincipal(f) || SEM_DEPARTAMENTO,
-    de, ate, diasUteis: dias, horas: dias * JORNADA_HORAS_POR_DIA,
+    de, ate, diasUteis: dias, horas: dias * jornada.horas, horasPorDia: jornada.horas, horarioProprio: jornada.texto,
     custoDoMes: c.custo, custoNoPeriodo: c.custo === null ? null : c.custo * proporcao, beneficios: c.beneficios * proporcao, origem: c.origem,
     semDataDeEntrada: !adm,
   };
@@ -110,7 +127,7 @@ export type Resultado = {
   periodo: Periodo; diasUteisDoMes: number; horasPorPessoaNoMes: number;
   pessoas: LinhaPessoa[]; departamentos: LinhaDepartamento[];
   totalClt: Bloco; totalTerceiro: Bloco;
-  semCusto: LinhaPessoa[]; semDataDeEntrada: LinhaPessoa[]; terceiroComSalario: LinhaPessoa[]; desligadosSemData: number;
+  semCusto: LinhaPessoa[]; semDataDeEntrada: LinhaPessoa[]; terceiroComSalario: LinhaPessoa[]; comJornadaPropria: LinhaPessoa[]; desligadosSemData: number;
 };
 
 const blocoVazio = (): Bloco => ({ pessoas: 0, horas: 0, horasComCusto: 0, custo: 0 });
@@ -151,6 +168,7 @@ export function montarRelatorio(funcionarios: any[], mes: string, ordemDosDepart
     semCusto: pessoas.filter(l => l.custoNoPeriodo === null),
     semDataDeEntrada: pessoas.filter(l => l.semDataDeEntrada),
     terceiroComSalario: pessoas.filter(l => l.origem === 'salario_do_terceiro'),
+    comJornadaPropria: pessoas.filter(l => !!l.horarioProprio),
     desligadosSemData,
   };
 }
