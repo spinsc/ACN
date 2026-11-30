@@ -64,9 +64,13 @@ for (const [nome, def] of Object.entries(config)) {
     // `retornos`: função que devolve `Json` ganha o tipo do que a tela de fato lê (o gerador do Supabase só sabe dizer `Json`)
     const ret = (def.retornos || {})[f];
     if (ret) {
-      const i = e.findIndex(l => /^\s*Returns: Json\s*$/.test(l));
+      // o gerador do Supabase escreve a função de duas formas: com `Returns: Json` numa linha só dele (várias linhas) ou tudo numa linha, `{ Args: { p_id: string }; Returns: Json }`
+      // (a função sem argumento opcional); a primeira a usar a segunda foi `licitacao_instrumento_detalhe`, em 30/11/2026, e a regra antiga (linha SÓ com o retorno) a recusava
+      // dizendo que "o retorno já não é Json". O `Json` tem de vir seguido de `}` ou do fim da linha, para não pegar `Json[]` nem `Json | null`.
+      const ehRetornoJson = /Returns: Json(?=\s*(?:\}|$))/;
+      const i = e.findIndex(l => ehRetornoJson.test(l));
       if (i < 0) { faltam.push('função ' + f + ' (o retorno dela já não é Json: tire o ajuste de "retornos")'); continue; }
-      e = e.slice(); e[i] = e[i].replace('Returns: Json', 'Returns: ' + ret);
+      e = e.slice(); e[i] = e[i].replace(ehRetornoJson, 'Returns: ' + ret);
     }
     linhasFuncoes.push(...e);
   }

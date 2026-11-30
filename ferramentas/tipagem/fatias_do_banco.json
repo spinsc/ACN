@@ -177,10 +177,19 @@
       "visualizacoes_recentes"
     ],
     "funcoes": [
-      "licitacao_instrumento_gravar"
+      "licitacao_empenho_cancelar",
+      "licitacao_empenho_gravar",
+      "licitacao_instrumento_detalhe",
+      "licitacao_instrumento_gravar",
+      "licitacao_instrumentos_saldos",
+      "licitacao_itens_gravar"
     ],
     "retornos": {
-      "licitacao_instrumento_gravar": "Record<string, any>"
+      "licitacao_empenho_cancelar": "Record<string, any>",
+      "licitacao_empenho_gravar": "Record<string, any>",
+      "licitacao_instrumento_detalhe": "Record<string, any>",
+      "licitacao_instrumento_gravar": "Record<string, any>",
+      "licitacao_itens_gravar": "Record<string, any>"
     }
   },
   "producao": {

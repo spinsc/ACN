@@ -4,9 +4,10 @@
 // A GRAVAÇÃO só passa pelas funções do banco `licitacao_itens_gravar`, `licitacao_empenho_gravar` e `licitacao_empenho_cancelar` (tudo ou nada, travam o instrumento, conferem o saldo,
 // a trava por `atualizado_em` e o "Ver valores"): as tabelas não têm política de escrita.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoLicitacoes as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import type { AvisoDoEmpenho, Empenho, EntradaDoHistoricoDoEmpenho, ItemDoInstrumento, LinhaDoEmpenho, ResumoDeSaldo } from './ContratosItens';
+import type { Json } from './banco/tipos.licitacoes';
 
 const numeroOuNulo = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number(v));
 
@@ -89,7 +90,7 @@ const semResposta = 'O banco não respondeu o que era esperado.';
 
 /** Grava itens (novos, alterados, retirados ou de volta à lista) de uma vez: tudo ou nada. Item com `id` é alterado e, se leva `atualizado_em`, só se ninguém mexeu nele depois. */
 export async function gravarItens(instrumentoId: string, itens: Record<string, unknown>[]): Promise<ResultadoDosItens> {
-  const { data, error } = await supabase.rpc('licitacao_itens_gravar', { p_instrumento_id: instrumentoId, p_itens: itens });
+  const { data, error } = await supabase.rpc('licitacao_itens_gravar', { p_instrumento_id: instrumentoId, p_itens: itens as Json });
   if (error) return { ok: false, erro: explicarErroDoBanco(error) };
   const r: any = data;
   if (!r || r.ok !== true) return { ok: false, erro: String(r?.erro || semResposta), codigo: r?.codigo, reler: !!r?.reler };
@@ -108,14 +109,15 @@ function lerResultadoDoEmpenho(data: any): ResultadoDoEmpenho {
  * (adesão acima do limite, ata parada, data fora da vigência), que avisam e não impedem. `atualizadoEm` é o carimbo que a tela leu: se outra pessoa mexeu depois, o banco recusa e `reler` diz para reler.
  */
 export async function gravarEmpenho(id: string | null, dados: Record<string, unknown>, atualizadoEm: string | null): Promise<ResultadoDoEmpenho> {
-  const { data, error } = await supabase.rpc('licitacao_empenho_gravar', { p_id: id, p_dados: dados, p_atualizado_em: atualizadoEm });
+  // `id` nulo = empenho novo e `atualizadoEm` nulo = sem carimbo para conferir: a função aceita os dois (os tipos gerados só dizem `string`), por isso a anotação
+  const { data, error } = await supabase.rpc('licitacao_empenho_gravar', { p_id: id as string, p_dados: dados as Json, p_atualizado_em: atualizadoEm as string });
   if (error) return { ok: false, erro: explicarErroDoBanco(error) };
   return lerResultadoDoEmpenho(data);
 }
 
 /** Cancela o empenho (devolve o saldo; nada se apaga). O motivo é obrigatório (5 letras ou mais). */
 export async function cancelarEmpenho(id: string, motivo: string, atualizadoEm: string | null): Promise<ResultadoDoEmpenho> {
-  const { data, error } = await supabase.rpc('licitacao_empenho_cancelar', { p_id: id, p_motivo: motivo, p_atualizado_em: atualizadoEm });
+  const { data, error } = await supabase.rpc('licitacao_empenho_cancelar', { p_id: id, p_motivo: motivo, p_atualizado_em: atualizadoEm as string });
   if (error) return { ok: false, erro: explicarErroDoBanco(error) };
   return lerResultadoDoEmpenho(data);
 }
