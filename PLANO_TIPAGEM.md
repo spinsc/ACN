@@ -5,7 +5,7 @@
 > o `tsc` passa com 0 erros e `nocheck.lista.txt` está vazia. O que mudou no JS emitido (comparando arquivo a arquivo, sem tipos nem
 > comentários, contra a base publicada) são só parênteses, parâmetros com valor padrão `undefined`, `.then(() => f())` no lugar de `.then(f)`
 > quando o retorno é `undefined`, `+data − +data` no lugar de `data − data` e o `import` de `createPortal` no lugar do `require`; um defeito antigo foi
-> **mantido de propósito** (o filtro de vigência dos centros de custo, ver o relato da etapa 2).
+> **mantido de propósito** (o filtro de vigência dos centros de custo, ver o relato da etapa 2) — **corrigido em 30/11/2026 com o OK do usuário, em commit separado** (a vigência passou a ser checada no CRM e no Estoque; nenhum dos 39 centros estava fora da vigência, então nada sumiu das listas).
 > Etapa 0: três arquivos mortos apagados, `npm run conferir` criado e rodando no deploy, trava das diretivas em `ferramentas/tipagem/`.
 > Etapa 1: `@ts-nocheck` tirado de 203 arquivos (50 módulos, 139 componentes, 14 telas) — **de 283 para 80 arquivos com a diretiva**; só a linha saiu,
 > JS e CSS do build idênticos. O `CLAUDE.md` já usa o texto da seção 8 (adaptado). As medições abaixo são de antes das etapas 0 e 1.

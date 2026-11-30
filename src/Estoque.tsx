@@ -1569,7 +1569,7 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: any) {
     if (qual === 'centro') {
       // Etapa 15a (05/10/2026): só os que recebem lançamento e estão na vigência
       const { data, error } = await supabase.from('centros_custo').select('id,codigo,nome,ativo,recebe_lancamento,vigencia_inicio,vigencia_fim').eq('ativo', true).order('nome');
-      if (error) setErroDestino(`Não foi possível ler os centros de custo (${error.message}).`); else setCentros((data || []).filter(centroDisponivel as (c: any) => boolean));   // 27/11/2026 (tipagem): comportamento antigo mantido — o filter passa o índice como `hoje` e a vigência não é checada (ver CrmTab)
+      if (error) setErroDestino(`Não foi possível ler os centros de custo (${error.message}).`); else setCentros((data || []).filter((c: any) => centroDisponivel(c)));   // 30/11/2026: a vigência passou a ser checada (antes o filter passava o índice como `hoje`; ver CrmTab)
     }
   };
   useEffect(() => {

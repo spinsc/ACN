@@ -609,8 +609,8 @@ export default function CrmTab({ currentUser }: { currentUser: any }) {
   useEffect(() => {
     // Etapa 15a (05/10/2026): só os que recebem lançamento e estão na vigência (o código já gravado na OP continua aparecendo no campo)
     supabase.from('centros_custo').select('codigo,nome,ativo,recebe_lancamento,vigencia_inicio,vigencia_fim').eq('ativo', true).order('codigo')
-      // 27/11/2026 (tipagem): o filter também passa o índice como 2º argumento (`hoje`), o que desliga a checagem de vigência — comportamento antigo mantido de propósito (ver o relato da etapa 2 da tipagem).
-      .then(({ data }) => setCentrosCusto((data || []).filter(centroDisponivel as (c: any) => boolean)));
+      // 30/11/2026 (pedido do usuário): o filter(centroDisponivel) passava o índice como 2º argumento (`hoje`) e desligava a checagem de vigência; agora só a função recebe o centro e a data de hoje é a dela. Na correção nenhum dos 39 centros estava fora da vigência.
+      .then(({ data }) => setCentrosCusto((data || []).filter((c: any) => centroDisponivel(c))));
   }, []);
 
   useEffect(() => {
