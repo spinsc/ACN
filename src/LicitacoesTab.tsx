@@ -73,6 +73,11 @@ const FATURAMENTO_OPTIONS = ['ACN','Detech','ACN e Detech'];
 const TIPO_CONTATO_OPCOES = ['Pregoeiro','Secretário','Supervisor','Diretor','Comprador','Outro'];
 const MESES_NOMES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const fmtDataCurta = (d: Date) => d.toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' });
+// L0b (30/11/2026, parecer de front-end do PLANO_LICITACOES_CONTRATOS.md): o banco responde "ok, 0 linhas" a um UPDATE negado ou de um registro que sumiu,
+// e a tela mostrava "salvo". A gravação passa a pedir a linha de volta (`.select('id')`) e só vale se ela veio. Devolve o texto do erro, ou '' quando gravou.
+const erroDaGravacao = (r: { error: any; data?: any }): string =>
+  r.error ? (r.error.message || 'erro do banco')
+    : (!r.data || (Array.isArray(r.data) && r.data.length === 0)) ? 'o banco não gravou nada (sem permissão, ou o registro não existe mais)' : '';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // UNDO (Ctrl+Z) DE EXCLUSÕES — reaproveita a tabela `lixeira` já usada pelo
@@ -634,12 +639,13 @@ function AreaLivre({ licitacaoId, tabKey, areasLivres, onAreasLivresChange, curr
     const html = limparParaGravar(el.innerHTML);   // B4b: tira o endereço assinado (expira em 1 hora) e deixa só a marca da imagem
     setSalvando(true);
     const novasAreas = { ...(areasLivres || {}), [tabKey]: html };
-    const { error } = await supabase.from('licitacoes')
+    const resp = await supabase.from('licitacoes')
       .update({ areas_livres: novasAreas, atualizado_em: new Date().toISOString() })
-      .eq('id', licitacaoId);
+      .eq('id', licitacaoId).select('id');
+    const msgErro = erroDaGravacao(resp);   // L0b: "ok, 0 linhas" também é falha (antes mostrava o "salvo" verde sem ter gravado)
     setSalvando(false);
-    setErroSalvar(error ? error.message : '');
-    if (!error) {
+    setErroSalvar(msgErro);
+    if (!msgErro) {
       onAreasLivresChange(novasAreas);
       setSalvo(true);
       setTimeout(() => setSalvo(false), 2000);
@@ -1237,8 +1243,9 @@ function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefresh, onE
     const { error: e1 } = await supabase.from('licitacao_parceiros').update({ vencedor: false }).eq('licitacao_id', licit.id).eq('vencedor', true);
     if (e1) return e1.message;
     if (parceiroId) {
-      const { error: e2 } = await supabase.from('licitacao_parceiros').update({ vencedor: true }).eq('id', parceiroId);
-      if (e2) return e2.message;
+      const r2 = await supabase.from('licitacao_parceiros').update({ vencedor: true }).eq('id', parceiroId).select('id');
+      const e2 = erroDaGravacao(r2);   // L0b: parceiro que não existe mais devolvia "ok, 0 linhas" e a tela dizia que o vencedor foi gravado
+      if (e2) return e2;
     }
     await carregarParceiros();
     return null;
@@ -1434,8 +1441,8 @@ function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefresh, onE
         .map(k => [k, editaveis[k] === '' || editaveis[k] == null ? null : Number(editaveis[k])])),
       atualizado_em: agora,
     };
-    const { error } = await supabase.from('licitacoes').update(novoRow).eq('id', licit.id);
-    if (error) { alert('Erro ao salvar: ' + error.message); }
+    const msgErroSalvar = erroDaGravacao(await supabase.from('licitacoes').update(novoRow).eq('id', licit.id).select('id'));
+    if (msgErroSalvar) { alert('Erro ao salvar: ' + msgErroSalvar); }
     else {
       logChange({ module: 'licitacoes', entityType: 'licitacoes', entityId: licit.id, changeType: 'UPDATE',
         oldRow: licit, newRow: { ...licit, ...novoRow }, user: currentUser });
@@ -1610,12 +1617,15 @@ function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefresh, onE
     setSalvando(true);
     const agora = new Date().toISOString();
     const nomeVencedor = exigeVencedor ? (vencedorSel === 'direta' ? 'venda direta (sem parceiro)' : parceiros.find((p: any) => p.id === vencedorSel)?.nome || '') : '';
-    const hist = [...(licit.historico || []), { status: novoStatus, usuario: currentUser?.nome, data: agora,
+    // L0b (30/11/2026): o histórico é lido de novo do banco. `licit` é a cópia tirada na abertura da janela: partir dela apagava as entradas que outra pessoa (ou "OP lançada") tivesse acrescentado depois
+    const { data: atualHist, error: erroLerHist } = await supabase.from('licitacoes').select('historico').eq('id', licit.id).maybeSingle();
+    if (erroLerHist || !atualHist) { alert('Não foi possível ler o histórico da licitação antes de mudar o status (' + (erroLerHist?.message || 'registro não encontrado') + '). Nada foi alterado.'); setSalvando(false); return; }
+    const hist = [...(Array.isArray(atualHist.historico) ? atualHist.historico : []), { status: novoStatus, usuario: currentUser?.nome, data: agora,
       obs: [obsEncerramento || '', nomeVencedor ? `Parceiro vencedor: ${nomeVencedor}` : ''].filter(Boolean).join(' · ') }];
     const novoRow = { status: novoStatus, historico: hist, obs_encerramento: obsEncerramento || null, atualizado_em: agora };
-    const { error: erroStatus } = await supabase.from('licitacoes').update(novoRow).eq('id', licit.id);
+    const erroStatus = erroDaGravacao(await supabase.from('licitacoes').update(novoRow).eq('id', licit.id).select('id'));
     // 7.61: o erro era ignorado — a janela fechava como se a licitação tivesse mudado de status (inclusive "Vencida") e o histórico registrava a troca
-    if (erroStatus) { alert('Não foi possível mudar o status para "' + novoStatus + '": ' + erroStatus.message); setSalvando(false); return; }
+    if (erroStatus) { alert('Não foi possível mudar o status para "' + novoStatus + '": ' + erroStatus); setSalvando(false); return; }
     logChange({ module: 'licitacoes', entityType: 'licitacoes', entityId: licit.id, changeType: 'UPDATE',
       oldRow: licit, newRow: { ...licit, ...novoRow }, user: currentUser });
     if (exigeVencedor) {
@@ -1645,11 +1655,11 @@ function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefresh, onE
   const alternarEpp = async () => {
     const novo = !formEdit.epp;
     setFormEdit((f: any) => ({ ...f, epp: novo }));
-    const { error } = await supabase.from('licitacoes')
-      .update({ epp: novo, atualizado_em: new Date().toISOString() }).eq('id', licit.id);
-    if (error) {
+    const erro = erroDaGravacao(await supabase.from('licitacoes')
+      .update({ epp: novo, atualizado_em: new Date().toISOString() }).eq('id', licit.id).select('id'));
+    if (erro) {
       setFormEdit((f: any) => ({ ...f, epp: !novo }));
-      alert('Não foi possível salvar o EPP: ' + error.message);
+      alert('Não foi possível salvar o EPP: ' + erro);
       return;
     }
     onRefresh();
@@ -1659,11 +1669,11 @@ function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefresh, onE
     const nova = formEdit.temperatura === t ? null : t;   // clicar de novo limpa
     const antes = formEdit.temperatura || null;
     setFormEdit((f: any) => ({ ...f, temperatura: nova }));
-    const { error } = await supabase.from('licitacoes')
-      .update({ temperatura: nova, atualizado_em: new Date().toISOString() }).eq('id', licit.id);
-    if (error) {
+    const erro = erroDaGravacao(await supabase.from('licitacoes')
+      .update({ temperatura: nova, atualizado_em: new Date().toISOString() }).eq('id', licit.id).select('id'));
+    if (erro) {
       setFormEdit((f: any) => ({ ...f, temperatura: antes }));
-      alert('Não foi possível salvar a temperatura: ' + error.message);
+      alert('Não foi possível salvar a temperatura: ' + erro);
       return;
     }
     onRefresh();
@@ -1674,13 +1684,13 @@ function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefresh, onE
     marcadoresRef.current = novos;
     setMarcadores(novos);                       // acende/apaga NA HORA
     filaMarcadoresRef.current = filaMarcadoresRef.current.then(async () => {
-      const { error } = await supabase.from('licitacoes')
-        .update({ marcadores: novos, atualizado_em: new Date().toISOString() }).eq('id', licit.id);
-      if (error) {
+      const erro = erroDaGravacao(await supabase.from('licitacoes')
+        .update({ marcadores: novos, atualizado_em: new Date().toISOString() }).eq('id', licit.id).select('id'));
+      if (erro) {
         // desfaz só este marcador, sem perder os outros cliques
         marcadoresRef.current = alternar(marcadoresRef.current, m);
         setMarcadores(marcadoresRef.current);
-        alert('Não foi possível salvar o marcador "' + m + '": ' + error.message);
+        alert('Não foi possível salvar o marcador "' + m + '": ' + erro);
         return;
       }
       onRefresh();                               // atualiza o card na lista
@@ -2972,26 +2982,44 @@ export default function LicitacoesTab({ currentUser }: any) {
 
   useEffect(() => { fetchLicit(); }, [fetchLicit]);
 
+  // L0b (30/11/2026): depois de gravar na janela (marcador, EPP, temperatura, status, formulário) só ESTA linha é relida, com as colunas da lista (sem `areas_livres`, que pesa até 2 MB), e
+  // mesclada na lista e na licitação aberta. Antes cada clique recarregava as 224 licitações (a lista piscava "Carregando…"), o termômetro de markup de todas as formações e um `select('*')`.
+  // Leitura recusada deixa a linha como está: a gravação já valeu e a lista se acerta na próxima abertura.
+  const atualizarUma = useCallback(async (id: string) => {
+    const { data: lida, error } = await supabase.from('licitacoes').select(COLUNAS_LISTA_LICITACOES).eq('id', id).maybeSingle();
+    if (error || !lida) return;
+    const data: any = lida;   // a lista de colunas é um texto montado em pedaços: o tipo do banco não a decifra
+    setLicitacoes(lista => lista.map(l => l.id === data.id ? { ...l, ...data } : l));
+    setSelected((sel: any) => sel && sel.id === data.id ? { ...sel, ...data } : sel);
+  }, []);
+
   // Filtro "por Análise" — mapeia licitação → setores com solicitação de
   // análise pendente (analise_solicitacoes/analise_setores, mesma estrutura
   // usada em AnaliseWidget.tsx). Busca em lote, refeita sempre que a lista
   // de licitações mudar.
+  // L0b (30/11/2026): antes o efeito rodava a CADA mudança da lista (qualquer marcador, EPP ou temperatura) e pedia `.in('origem_id', <224 ids>)`, um endereço de ~8,3 mil
+  // caracteres, perto do limite que o `MarkupTermometro` já registra (~8 mil): se o servidor recusasse, o filtro "Análise" ficava vazio sem avisar.
+  // Agora a conta depende só do CONJUNTO de ids (muda quando entra ou sai licitação), pede só as análises em andamento (16 hoje) e confere os ids aqui;
+  // leitura recusada deixa o mapa que já estava na tela, nunca o zera.
+  const idsDasLicitacoes = licitacoes.map(l => l.id).join(',');
   useEffect(() => {
-    const ids = licitacoes.map(l => l.id);
-    if (!ids.length) { setAnalisesPendentesPorLicit({}); return; }
+    if (!idsDasLicitacoes) { setAnalisesPendentesPorLicit({}); return; }
+    const ids = new Set(idsDasLicitacoes.split(','));
+    let vivo = true;
     supabase.from('analise_solicitacoes')
       .select('origem_id, analise_setores(setor, status)')
       .eq('origem', 'licitacao').eq('status', 'em_andamento')
-      .in('origem_id', ids)
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (!vivo || error) return;
         const mapa: Record<string,string[]> = {};
-        (data || []).forEach((sol: any) => {
+        (data || []).filter((sol: any) => ids.has(sol.origem_id)).forEach((sol: any) => {
           const pendentes = (sol.analise_setores || []).filter((s: any) => s.status === 'pendente').map((s: any) => s.setor);
           if (pendentes.length) mapa[sol.origem_id] = [...(mapa[sol.origem_id]||[]), ...pendentes];
         });
         setAnalisesPendentesPorLicit(mapa);
       });
-  }, [licitacoes]);
+    return () => { vivo = false; };
+  }, [idsDasLicitacoes]);
 
   // "Últimas Visualizadas" — ignora os demais filtros/ordenação, mostra
   // exatamente as 20 mais recentes do usuário, na ordem em que foram vistas.
@@ -3249,11 +3277,7 @@ export default function LicitacoesTab({ currentUser }: any) {
           currentUser={currentUser}
           onClose={() => setSelected(null)}
           onExcluir={() => excluirLicitacao(selected)}
-          onRefresh={() => {
-            fetchLicit();
-            supabase.from('licitacoes').select('*').eq('id', selected.id).single()
-              .then(({ data }) => { if (data) setSelected(data); });
-          }}
+          onRefresh={() => atualizarUma(selected.id)}
         />
       )}
     </div>
