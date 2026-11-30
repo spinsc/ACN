@@ -1,0 +1,158 @@
+// Leitura e gravação dos itens e dos empenhos da ata ou do contrato (L3a, 30/11/2026, PLANO_LICITACOES_CONTRATOS.md). As regras estão em `ContratosItens.ts`.
+// Leitura recusada devolve `erro`, nunca "nenhum item" ou "nenhum empenho": a lista vazia e a lista que não carregou são coisas diferentes (a tela diz qual).
+// A LEITURA da página é uma função do banco só (`licitacao_instrumento_detalhe`): itens, empenhos e linhas de uma vez, com o preço só para quem vê valores.
+// A GRAVAÇÃO só passa pelas funções do banco `licitacao_itens_gravar`, `licitacao_empenho_gravar` e `licitacao_empenho_cancelar` (tudo ou nada, travam o instrumento, conferem o saldo,
+// a trava por `atualizado_em` e o "Ver valores"): as tabelas não têm política de escrita.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { supabase } from './supabaseClient';
+import { explicarErroDoBanco } from './ErroDoBanco';
+import type { AvisoDoEmpenho, Empenho, EntradaDoHistoricoDoEmpenho, ItemDoInstrumento, LinhaDoEmpenho, ResumoDeSaldo } from './ContratosItens';
+
+const numeroOuNulo = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number(v));
+
+/** O item como o banco o devolve, com os números como número (o preço só existe para quem vê valores: a chave não vem para os outros). */
+export function normalizarItem(x: any): ItemDoInstrumento {
+  const item: ItemDoInstrumento = {
+    id: String(x.id), instrumento_id: String(x.instrumento_id), ordem: Number(x.ordem) || 0, numero: x.numero ?? null, descricao: String(x.descricao ?? ''), unidade: String(x.unidade ?? 'un'),
+    quantidade_registrada: Number(x.quantidade_registrada), situacao: x.situacao === 'retirado' ? 'retirado' : 'ativo', observacao: x.observacao ?? null,
+    criado_por_nome: x.criado_por_nome ?? null, criado_em: String(x.criado_em ?? ''), atualizado_por_nome: x.atualizado_por_nome ?? null, atualizado_em: String(x.atualizado_em ?? ''),
+  };
+  if ('valor_unitario' in x) item.valor_unitario = numeroOuNulo(x.valor_unitario);
+  return item;
+}
+export function normalizarLinha(x: any): LinhaDoEmpenho {
+  const linha: LinhaDoEmpenho = { id: String(x.id), empenho_id: String(x.empenho_id), item_id: String(x.item_id), quantidade: Number(x.quantidade) };
+  if ('valor_unitario' in x) linha.valor_unitario = numeroOuNulo(x.valor_unitario);
+  return linha;
+}
+export function normalizarEmpenho(x: any): Empenho {
+  return {
+    id: String(x.id), instrumento_id: String(x.instrumento_id), numero_ne: String(x.numero_ne ?? ''), forma: x.forma ?? null, orgao: x.orgao ?? null,
+    data_emissao: x.data_emissao ?? null, recebida_em: x.recebida_em ?? null, prazo_dias: numeroOuNulo(x.prazo_dias), prazo_unidade: x.prazo_unidade ?? null, data_limite: x.data_limite ?? null,
+    local_entrega: x.local_entrega ?? null, observacao: x.observacao ?? null,
+    situacao: x.situacao === 'cancelado' ? 'cancelado' : 'ativo', motivo_cancelamento: x.motivo_cancelamento ?? null, cancelado_em: x.cancelado_em ?? null, cancelado_por_nome: x.cancelado_por_nome ?? null,
+    historico: Array.isArray(x.historico) ? (x.historico as EntradaDoHistoricoDoEmpenho[]) : null,
+    criado_por_nome: x.criado_por_nome ?? null, criado_em: String(x.criado_em ?? ''), atualizado_por_nome: x.atualizado_por_nome ?? null, atualizado_em: String(x.atualizado_em ?? ''),
+    linhas: Array.isArray(x.linhas) ? x.linhas.map(normalizarLinha) : [],
+  };
+}
+
+export type DetalheDoInstrumento = {
+  itens: ItemDoInstrumento[]; empenhos: Empenho[];
+  /** O banco diz se esta pessoa vê valores (quem não vê recebe tudo sem a chave de preço). */
+  veValores: boolean;
+};
+export type LeituraDoDetalhe = { detalhe: DetalheDoInstrumento | null; erro: string };
+
+/** Os itens e os empenhos (com as linhas) de uma ata ou de um contrato, numa chamada só. */
+export async function lerDetalheDoInstrumento(instrumentoId: string): Promise<LeituraDoDetalhe> {
+  try {
+    const { data, error } = await supabase.rpc('licitacao_instrumento_detalhe', { p_id: instrumentoId });
+    if (error) return { detalhe: null, erro: explicarErroDoBanco(error) };
+    const d: any = data;
+    if (!d || !Array.isArray(d.itens) || !Array.isArray(d.empenhos)) return { detalhe: null, erro: 'O banco não respondeu o que era esperado.' };
+    return { detalhe: { itens: d.itens.map(normalizarItem), empenhos: d.empenhos.map(normalizarEmpenho), veValores: d.ve_valores === true }, erro: '' };
+  } catch (e: any) {
+    return { detalhe: null, erro: String(e?.message || 'sem resposta') };
+  }
+}
+
+/**
+ * Os itens e os empenhos da página do instrumento, lidos quando ela abre e de novo depois de cada gravação (`recarregar`). A leitura que falha mantém o que já estava na tela e
+ * diz que falhou (`erro`); a resposta de uma leitura antiga que chega depois da de agora é descartada.
+ */
+export function useDetalheDoInstrumento(instrumentoId: string) {
+  const [detalhe, setDetalhe] = useState<DetalheDoInstrumento | null>(null);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState('');
+  const sequencia = useRef(0);
+
+  const recarregar = useCallback(async () => {
+    const minha = ++sequencia.current;
+    setCarregando(true);
+    const r = await lerDetalheDoInstrumento(instrumentoId);
+    if (minha !== sequencia.current) return;
+    if (r.detalhe) { setDetalhe(r.detalhe); setErro(''); } else setErro(r.erro);
+    setCarregando(false);
+  }, [instrumentoId]);
+  // outra ata na mesma página: o que estava na tela era da anterior, não se mostra enquanto a nova não chega
+  useEffect(() => { setDetalhe(null); setErro(''); recarregar(); }, [recarregar]);
+
+  return { detalhe, carregando, erro, recarregar };
+}
+
+// um tipo só (e não duas formas): o TypeScript não separa as duas formas pelo `ok` neste projeto (o mesmo motivo de `ResultadoDaGravacao` em ContratosAtasDados.ts)
+export type ResultadoDosItens = { ok: boolean; novos?: number; alterados?: number; retirados?: number; reativados?: number; semMudanca?: boolean; erro?: string; codigo?: string; reler?: boolean };
+export type ResultadoDoEmpenho = { ok: boolean; id?: string; atualizado_em?: string; semMudanca?: boolean; avisos?: AvisoDoEmpenho[]; erro?: string; codigo?: string; reler?: boolean };
+
+const semResposta = 'O banco não respondeu o que era esperado.';
+
+/** Grava itens (novos, alterados, retirados ou de volta à lista) de uma vez: tudo ou nada. Item com `id` é alterado e, se leva `atualizado_em`, só se ninguém mexeu nele depois. */
+export async function gravarItens(instrumentoId: string, itens: Record<string, unknown>[]): Promise<ResultadoDosItens> {
+  const { data, error } = await supabase.rpc('licitacao_itens_gravar', { p_instrumento_id: instrumentoId, p_itens: itens });
+  if (error) return { ok: false, erro: explicarErroDoBanco(error) };
+  const r: any = data;
+  if (!r || r.ok !== true) return { ok: false, erro: String(r?.erro || semResposta), codigo: r?.codigo, reler: !!r?.reler };
+  return { ok: true, semMudanca: !!r.sem_mudanca, novos: Number(r.novos) || 0, alterados: Number(r.alterados) || 0, retirados: Number(r.retirados) || 0, reativados: Number(r.reativados) || 0 };
+}
+
+function lerResultadoDoEmpenho(data: any): ResultadoDoEmpenho {
+  const r: any = data;
+  if (!r || r.ok !== true) return { ok: false, erro: String(r?.erro || semResposta), codigo: r?.codigo, reler: !!r?.reler };
+  const avisos: AvisoDoEmpenho[] = Array.isArray(r.avisos) ? r.avisos.map((a: any) => ({ codigo: String(a?.codigo ?? ''), texto: String(a?.texto ?? '') })).filter((a: AvisoDoEmpenho) => a.texto) : [];
+  return { ok: true, id: r.id ? String(r.id) : undefined, atualizado_em: r.atualizado_em ? String(r.atualizado_em) : undefined, semMudanca: !!r.sem_mudanca, avisos };
+}
+
+/**
+ * Registra (id vazio, com `instrumento_id` dentro de `dados`) ou altera um empenho. O banco trava a ata, confere o saldo de verdade (a tela pode estar velha) e devolve `avisos`
+ * (adesão acima do limite, ata parada, data fora da vigência), que avisam e não impedem. `atualizadoEm` é o carimbo que a tela leu: se outra pessoa mexeu depois, o banco recusa e `reler` diz para reler.
+ */
+export async function gravarEmpenho(id: string | null, dados: Record<string, unknown>, atualizadoEm: string | null): Promise<ResultadoDoEmpenho> {
+  const { data, error } = await supabase.rpc('licitacao_empenho_gravar', { p_id: id, p_dados: dados, p_atualizado_em: atualizadoEm });
+  if (error) return { ok: false, erro: explicarErroDoBanco(error) };
+  return lerResultadoDoEmpenho(data);
+}
+
+/** Cancela o empenho (devolve o saldo; nada se apaga). O motivo é obrigatório (5 letras ou mais). */
+export async function cancelarEmpenho(id: string, motivo: string, atualizadoEm: string | null): Promise<ResultadoDoEmpenho> {
+  const { data, error } = await supabase.rpc('licitacao_empenho_cancelar', { p_id: id, p_motivo: motivo, p_atualizado_em: atualizadoEm });
+  if (error) return { ok: false, erro: explicarErroDoBanco(error) };
+  return lerResultadoDoEmpenho(data);
+}
+
+// ── o resumo para a lista da aba Contratos e Atas (só quantidades) ──
+export type LeituraDosSaldos = { saldos: Record<string, ResumoDeSaldo>; erro: string };
+export async function lerSaldosDosInstrumentos(): Promise<LeituraDosSaldos> {
+  try {
+    const { data, error } = await supabase.rpc('licitacao_instrumentos_saldos');
+    if (error) return { saldos: {}, erro: explicarErroDoBanco(error) };
+    if (!Array.isArray(data)) return { saldos: {}, erro: 'O banco não respondeu o que era esperado.' };
+    const saldos: Record<string, ResumoDeSaldo> = {};
+    for (const x of data as any[]) {
+      saldos[String(x.instrumento_id)] = {
+        itens: Number(x.itens) || 0, esgotados: Number(x.esgotados) || 0, unidades: Number(x.unidades) || 0, registrada: Number(x.registrada) || 0,
+        empenhada: Number(x.empenhada) || 0, adesao: Number(x.adesao) || 0, empenhos: Number(x.empenhos) || 0,
+      };
+    }
+    return { saldos, erro: '' };
+  } catch (e: any) {
+    return { saldos: {}, erro: String(e?.message || 'sem resposta') };
+  }
+}
+
+/** O resumo de saldo de cada instrumento, lido uma vez quando a lista abre (`ativo`). Instrumento sem item não aparece no mapa: a lista diz "sem itens". */
+export function useSaldosDosInstrumentos(ativo: boolean) {
+  const [saldos, setSaldos] = useState<Record<string, ResumoDeSaldo>>({});
+  const [erro, setErro] = useState('');
+  const [lido, setLido] = useState(false);
+  useEffect(() => {
+    if (!ativo) return;
+    let vivo = true;
+    lerSaldosDosInstrumentos().then(r => {
+      if (!vivo) return;
+      if (r.erro) setErro(r.erro); else { setSaldos(r.saldos); setErro(''); setLido(true); }
+    });
+    return () => { vivo = false; };
+  }, [ativo]);
+  return { saldos, erro, lido };
+}

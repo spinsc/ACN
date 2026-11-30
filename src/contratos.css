@@ -60,3 +60,36 @@ html body .acn-ct-campo-busca .acn-ct-busca { width: 100%; min-width: 0; box-siz
 body.dark .acn-ct-dados { background: #1e293b; border-color: #334155; }
 body.dark .acn-ct-dado dd, body.dark .acn-ct-titulo h2 { color: #f1f5f9; }
 body.dark .acn-ct-grupo { border-color: #334155; }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   L3a (30/11/2026): itens, saldo e empenhos dentro da página do instrumento.
+   ───────────────────────────────────────────────────────────────────────────── */
+.acn-ct-aba-interna { display: grid; gap: 12px; }
+.acn-ct-aba-interna .acn-kpis { margin-bottom: 0; }
+.acn-ct-aba-interna .acn-kpi { min-width: 0; }
+.acn-ct-aba-interna .acn-kpi .val { overflow-wrap: anywhere; }
+@media (max-width: 639.98px) { .acn-ct-aba-interna .acn-kpi .val { font-size: clamp(16px, 4.4vw, 20px); } }
+@media (min-width: 640px) { .acn-ct-aba-interna .acn-kpis { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); } }
+/* os botões da barra de filtros ficam à direita da linha; quando não cabem, descem inteiros para a linha de baixo */
+.acn-ct-barra-acoes { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.acn-ct-subtitulo { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--acn-ink); }
+.acn-ct-avisos { margin: 6px 0 0; padding-left: 18px; }
+.acn-ct-avisos li { margin: 2px 0; }
+.acn-ct-desc { min-width: 200px; max-width: 460px; overflow-wrap: anywhere; }
+.acn-ct-saldo { min-width: 150px; }
+html body table.acn-tabela tr.acn-ct-retirado > td { color: var(--acn-muted); }
+
+/* A janela do empenho e a da colagem de itens têm tabela: mais largas que a do cadastro do instrumento */
+html body .modal-box.acn-modal-cadastro.acn-lic-jan.acn-ct-form.acn-ct-form-larga { width: min(1040px, 96vw); max-width: 1040px; }
+/* o corpo da janela é uma coluna que rola: sem isto os grupos encolhem e o texto de um passa por cima do outro */
+.acn-ct-form .acn-modal-corpo > * { flex-shrink: 0; }
+.acn-ct-colar { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.45; white-space: pre; overflow: auto; min-height: 130px; }
+html body .acn-form-cheio .acn-input.acn-ct-qtd { width: 104px; min-width: 0; text-align: right; }
+.acn-ct-rolagem-linhas { max-height: min(46vh, 420px); overflow: auto; }
+.acn-ct-rolagem-linhas thead th { position: sticky; top: 0; z-index: 1; background: var(--acn-surface); }
+.acn-ct-rodape-empenho { flex-wrap: wrap; align-items: center; }
+.acn-ct-rodape-espaco { flex: 1 1 auto; }
+.acn-ct-sugestao { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+body.dark .acn-ct-subtitulo { color: #f1f5f9; }
+body.dark .acn-ct-rolagem-linhas thead th { background: #1e293b; }

@@ -36,6 +36,9 @@ const DEFEITOS = [
   ['cs', 'o número do selo da aba deixa de contar o instrumento já vencido', 'return c.vencido + c.ate30;', 'return c.ate30;'],
   ['ct', 'o selo do vencimento em até 30 dias deixa de ser vermelho', "if (f === 'vencido' || f === 'ate30') return 'erro';", "if (f === 'vencido') return 'erro';"],
   ['cu', 'a janela da licitação passa a listar instrumentos de outras licitações', 'instrumentos.filter(i => i.licitacao_id === licitacaoId)', 'instrumentos'],
+  ['cv', 'o histórico passa a ignorar o texto pronto que o banco escreve', 'if (h.texto) return h.texto;', ''],
+  ['cw', 'a mudança de situação deixa de aparecer no histórico', 'return h.situacao_de && h.situacao_para && h.situacao_de !== h.situacao_para ? ', 'return false ? '],
+  ['cx', 'o histórico do cadastro passa a dizer "alterou"', "if (h.acao === 'criado') return 'cadastrou o instrumento';", ''],
 ];
 
 const rodar = (modulo) => spawnSync(process.execPath, [path.join(AQUI, 'teste_contratos_regras.mjs')], { env: { ...process.env, MODULO_CONTRATOS_ATAS: modulo }, encoding: 'utf8' });

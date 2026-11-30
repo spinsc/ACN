@@ -47,6 +47,10 @@ function montarFixtures() {
 /** As leituras do instrumento (lista, um só, valores) e a das licitações com instrumento (a conferência da exclusão). */
 function simularInstrumentos(extra = {}) {
   return (url, r) => {
+    // L3a (30/11/2026): a página lê os itens e os empenhos por `licitacao_instrumento_detalhe` e a lista lê o resumo de saldo por `licitacao_instrumentos_saldos` (POST que só lê):
+    // aqui os dois sem nenhum item e nenhum empenho, como o banco de hoje (o que a L3a faz com itens e empenhos está em teste_contratos_itens.cjs)
+    if (/\/rest\/v1\/rpc\/licitacao_instrumento_detalhe/.test(url)) return { body: { ve_valores: extra.veValores !== false, itens: [], empenhos: [] } };
+    if (/\/rest\/v1\/rpc\/licitacao_instrumentos_saldos/.test(url)) return { body: [] };
     const unico = /pgrst\.object/.test(r.headers().accept || '');
     if (/\/rest\/v1\/licitacao_instrumentos_valores\?/.test(url)) {
       const m = /[?&]instrumento_id=eq\.([0-9a-f-]{36})/i.exec(url);
@@ -92,6 +96,8 @@ const abas = (page) => page.evaluate(() => {
   return { rotulos: bs.map(b => ((b.querySelector('span') || b).innerText || '').replace(/\s*\d+\s*$/, '').trim()), ativas: bs.filter(b => b.getAttribute('aria-selected') === 'true').map(b => ((b.querySelector('span') || b).innerText || '').replace(/\s*\d+\s*$/, '').trim()), textos: bs.map(b => b.innerText.replace(/\s+/g, ' ').trim()) };
 });
 const clicarAba = (page, rotulo) => page.evaluate((r) => { const l = document.querySelector('.acn-main [role="tablist"]'); const b = [...l.querySelectorAll('[role="tab"]')].find(x => ((x.querySelector('span') || x).innerText || '').replace(/\s*\d+\s*$/, '').trim() === r); if (!b) throw new Error('aba não achada ' + r); b.click(); }, rotulo);
+// as abas de DENTRO da página da ata ou do contrato (a contagem do fim do rótulo não conta)
+const clicarAbaDeDentro = (page, rotulo) => page.evaluate((r) => { const l = document.querySelector('.acn-ct-pagina [role="tablist"]'); const b = [...l.querySelectorAll('[role="tab"]')].find(x => ((x.querySelector('span') || x).innerText || '').trim() === r); if (!b) throw new Error('aba de dentro não achada ' + r); b.click(); }, rotulo);
 const clicarBotao = (page, texto, dentro = 'body') => page.evaluate((t, d) => { const raiz = document.querySelector(d) || document.body; const b = [...raiz.querySelectorAll('button')].find(x => x.innerText.replace(/\s+/g, ' ').trim() === t && !x.disabled); if (!b) throw new Error('botão não achado: ' + t); b.click(); }, texto, dentro);
 const esperarTexto = (page, texto, ms = 40000) => page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: ms }, texto);
 const kpis = (page) => page.evaluate(() => [...document.querySelectorAll('.acn-ct-aba .acn-kpi')].map(k => ({ rot: k.querySelector('.rot').innerText.trim(), val: k.querySelector('.val').innerText.trim() })));
@@ -153,12 +159,15 @@ const esperarAba = async (page) => { await page.waitForSelector('.acn-ct-aba', {
     const h0 = await historico(page);
     await clicarBotao(page, 'Contrato 45/2025'); await page.waitForSelector('.acn-ct-pagina', { timeout: 20000 }); await espera(500);
     confere('o clique abre a página com o endereço do instrumento, um passo no histórico', (await hash(page)) === `#/licitacoes/contrato/${uuid(2)}` && (await historico(page)) === h0 + 1, `${await hash(page)} h0=${h0} h=${await historico(page)}`);
-    const p = await page.evaluate(() => ({ h2: document.querySelector('.acn-ct-pagina h2').innerText, faixa: (document.querySelector('.acn-faixa.tom-erro') || {}).innerText || '', abasDentro: [...document.querySelectorAll('.acn-ct-pagina [role=tab]')].map(b => b.innerText.trim()), ativa: (document.querySelector('.acn-ct-pagina [role=tab][aria-selected=true]') || {}).innerText, titulo: document.title }));
-    confere('a página mostra o nome, o aviso de vigência vencida e as cinco abas de dentro (Histórico ativa)', p.h2 === 'Contrato 45/2025' && /vigência acabou/.test(p.faixa) && JSON.stringify(p.abasDentro) === JSON.stringify(['Empenhos e entregas', 'Itens e saldo', 'Notas fiscais', 'Documentos', 'Histórico']) && p.ativa === 'Histórico', JSON.stringify(p));
+    // (a L3a pôs a contagem ao lado de "Empenhos e entregas" e de "Itens e saldo" e fez "Empenhos e entregas" a aba de abertura; o número do fim sai da conta)
+    const p = await page.evaluate(() => { const sem = (t) => String(t || '').replace(/\s*\d+\s*$/, '').trim(); return { h2: document.querySelector('.acn-ct-pagina h2').innerText, faixa: (document.querySelector('.acn-faixa.tom-erro') || {}).innerText || '', abasDentro: [...document.querySelectorAll('.acn-ct-pagina [role=tab]')].map(b => sem(b.innerText)), ativa: sem((document.querySelector('.acn-ct-pagina [role=tab][aria-selected=true]') || {}).innerText), titulo: document.title }; });
+    confere('a página mostra o nome, o aviso de vigência vencida e as cinco abas de dentro (Empenhos e entregas ativa)', p.h2 === 'Contrato 45/2025' && /vigência acabou/.test(p.faixa) && JSON.stringify(p.abasDentro) === JSON.stringify(['Empenhos e entregas', 'Itens e saldo', 'Notas fiscais', 'Documentos', 'Histórico']) && p.ativa === 'Empenhos e entregas', JSON.stringify(p));
     const abasTopo = await abas(page);
     confere('a aba "Contratos e Atas" fica marcada com a página aberta', abasTopo.ativas[0] === 'Contratos e Atas', JSON.stringify(abasTopo));
-    await clicarBotao(page, 'Empenhos e entregas'); await espera(300);
-    confere('as abas de dentro dizem quando chegam (sem fingir dado)', /chegam na próxima etapa/.test(await page.evaluate(() => document.querySelector('.acn-ct-painel').innerText)));
+    await clicarAbaDeDentro(page, 'Notas fiscais'); await espera(300);
+    confere('as abas que ainda não existem dizem quando chegam (sem fingir dado)', /chegam numa etapa seguinte/.test(await page.evaluate(() => document.querySelector('.acn-ct-painel').innerText)));
+    await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(300);
+    confere('"Empenhos e entregas" é a aba de abertura e, sem nenhum item, convida a cadastrar os itens (e o botão de registrar fica desligado)', await page.evaluate(() => { const t = document.querySelector('.acn-ct-painel').innerText; const b = [...document.querySelectorAll('.acn-ct-painel button')].find(x => x.innerText.trim() === 'Registrar empenho'); return /ainda não tem itens/.test(t) && !!b && b.disabled; }));
     await foto(page, 'pagina');
     await page.goBack(); await espera(900);
     confere('Voltar fecha a página e o endereço volta ao da aba', !(await page.$('.acn-ct-pagina')) && (await hash(page)) === '#/licitacoes/contratos-atas', await hash(page));
@@ -261,7 +270,7 @@ const esperarAba = async (page) => { await page.waitForSelector('.acn-ct-aba', {
   });
 
   // ───────────────────────────────────────────────────────────────────────────────────────────────
-  await cenario('S6 Sem "Ver valores": só quantidades (aba, página, formulário, pipeline e relatório)', { usuario: { ...USUARIO_ADMIN, ver_valores: false }, simular: simularInstrumentos() }, async ({ page }) => {
+  await cenario('S6 Sem "Ver valores": só quantidades (aba, página, formulário, pipeline e relatório)', { usuario: { ...USUARIO_ADMIN, ver_valores: false }, simular: simularInstrumentos({ veValores: false }) }, async ({ page }) => {
     await abrirLink(page, '#/licitacoes/contratos-atas'); await esperarAba(page);
     const k = await kpis(page);
     const cab = await page.evaluate(() => [...document.querySelectorAll('.acn-ct-cartao thead th')].map(t => t.innerText.trim()));

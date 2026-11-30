@@ -11,6 +11,8 @@ import {
   ordenarInstrumentos, rotuloDaSituacao, textoDosDias,
   type FiltrosDosInstrumentos, type Instrumento, type OrdemDosInstrumentos,
 } from './ContratosAtas';
+import { textoDoResumoDeSaldo, type ResumoDeSaldo } from './ContratosItens';
+import { useSaldosDosInstrumentos } from './ContratosItensDados';
 import './contratos.css';
 
 type Props = {
@@ -29,6 +31,18 @@ type Props = {
   aoAbrirLicitacao: (licitacao: any) => void;
 };
 
+/** O saldo de um instrumento na lista: a porcentagem (ou a contagem de itens, quando as unidades são diferentes) e, embaixo, o detalhe. Sem item cadastrado, diz isso. */
+function SaldoNaLista({ resumo }: { resumo: ResumoDeSaldo | undefined }) {
+  const t = textoDoResumoDeSaldo(resumo);
+  if (t.vazio) return <span className="acn-ajuda">{t.principal}</span>;
+  return (
+    <div>
+      <span className="acn-num">{t.principal}</span>{t.esgotada ? <> <Selo familia="info" ponto={false}>Esgotado</Selo></> : null}
+      <div className="acn-ajuda">{t.detalhe}</div>
+    </div>
+  );
+}
+
 export function ContratosAtasTab(p: Props) {
   const { instrumentos, carregando, erro, erroValores, recarregar, licitacoes, carregandoLicitacoes, erroLicitacoes, verValores, podeCadastrar } = p;
   const hoje = hojeISO();
@@ -44,6 +58,8 @@ export function ContratosAtasTab(p: Props) {
   const vencendo = contarVencendo(instrumentos, hoje);
   const visaoAtual = visao ?? (!carregando && !erro && instrumentos.length === 0 && fila.length > 0 ? 'a_cadastrar' : 'cadastrados');
 
+  // L3a: o saldo de cada ata e contrato (uma leitura só, quando a lista abre; só quantidades). Leitura recusada diz que falhou, nunca "sem itens".
+  const { saldos, erro: erroSaldos, lido: saldosLidos } = useSaldosDosInstrumentos(visaoAtual === 'cadastrados');
   const lista = useMemo(() => ordenarInstrumentos(filtrarInstrumentos(instrumentos, filtros, hoje, licitacoesPorId), ordem), [instrumentos, filtros, ordem, hoje, licitacoesPorId]);
   const filtrando = filtros.faixa !== 'todas' || filtros.tipo !== 'todos' || filtros.empresa !== 'todas' || filtros.situacao !== 'ativos' || !!filtros.busca.trim();
 
@@ -55,6 +71,7 @@ export function ContratosAtasTab(p: Props) {
     <div className="acn-ct-aba">
       {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={recarregar}>Tentar de novo</Botao>}>Não foi possível ler as atas e os contratos ({erro}). Isso não quer dizer que não haja nenhum{instrumentos.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.</Faixa>}
       {erroLicitacoes && <Faixa tom="atencao">Não foi possível ler as licitações ({erroLicitacoes}). A fila "A cadastrar" pode estar incompleta.</Faixa>}
+      {visaoAtual === 'cadastrados' && erroSaldos && <Faixa tom="atencao">Não foi possível ler o saldo das atas e dos contratos ({erroSaldos}). A coluna Saldo fica em branco, mas isso não quer dizer que não haja empenho.</Faixa>}
       {verValores && erroValores && <Faixa tom="atencao">Não foi possível ler os valores globais ({erroValores}). Eles não aparecem, mas isso não quer dizer que sejam zero.</Faixa>}
 
       <div className="acn-kpis" role="group" aria-label="Resumo">
@@ -142,7 +159,7 @@ export function ContratosAtasTab(p: Props) {
                 <div className="acn-rolagem">
                   <table className="acn-tabela">
                     <thead><tr>
-                      <th scope="col">Instrumento</th><th scope="col">Órgão · licitação</th><th scope="col">Empresa</th><th scope="col">Vigência</th><th scope="col">Situação</th><th scope="col">Responsável</th>
+                      <th scope="col">Instrumento</th><th scope="col">Órgão · licitação</th><th scope="col">Empresa</th><th scope="col">Vigência</th><th scope="col">Situação</th><th scope="col" title="Quanto dos itens já foi empenhado">Saldo</th><th scope="col">Responsável</th>
                       {verValores && <th scope="col">Valor global</th>}
                     </tr></thead>
                     <tbody>
@@ -162,6 +179,7 @@ export function ContratosAtasTab(p: Props) {
                               {i.situacao === 'em_vigor' && <Selo familia={familiaDaVigencia(i, hoje)}>{textoDosDias(dias)}</Selo>}
                             </td>
                             <td><Selo familia={familiaDaSituacao(i.situacao)}>{rotuloDaSituacao(i.situacao)}</Selo></td>
+                            <td className="acn-ct-saldo">{saldosLidos ? <SaldoNaLista resumo={saldos[i.id]} /> : erroSaldos ? '—' : '…'}</td>
                             <td>{i.responsavel_nome || '—'}</td>
                             {verValores && <td className="acn-num">{i.valor_global === undefined ? '—' : fmtReais(i.valor_global)}</td>}
                           </tr>

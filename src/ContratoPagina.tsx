@@ -1,14 +1,19 @@
 // A página de uma ata ou de um contrato (L2, 30/11/2026, PLANO_LICITACOES_CONTRATOS.md): endereço próprio (`#/licitacoes/contrato/<código>`), os dados do instrumento,
-// as ações e as abas de dentro (Empenhos e entregas · Itens e saldo · Notas fiscais · Documentos · Histórico). Na L2 só o Histórico tem conteúdo: as outras quatro dizem
-// quando chegam (empenhos e itens na L3; notas e documentos na L4) em vez de fingir que estão vazias de dado.
-import React, { useState } from 'react';
+// as ações e as abas de dentro (Empenhos e entregas · Itens e saldo · Notas fiscais · Documentos · Histórico).
+// L3a (30/11/2026): "Empenhos e entregas" (só os empenhos por enquanto) e "Itens e saldo" ganharam conteúdo; os itens e os empenhos são lidos UMA vez aqui (uma função do banco) e valem
+// para as duas abas e para o resumo do saldo no alto. As outras abas dizem quando chegam (notas e documentos na L4) em vez de fingir que estão vazias de dado.
+import React, { useMemo, useState } from 'react';
 import { mdiArrowLeft, mdiFileDocumentEditOutline, mdiFilePlusOutline, mdiLink, mdiOpenInNew } from '@mdi/js';
 import { Abas, Botao, Faixa, Selo, hojeISO } from './Interface';
 import { copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';
 import {
-  dataBR, diasAteOFim, familiaDaSituacao, familiaDaVigencia, fmtReais, nomeDoInstrumento, numeroLimpo, rotuloDaSituacao, rotuloDoTipo, textoDoPrazoDeEntrega, textoDosDias,
+  dataBR, diasAteOFim, familiaDaSituacao, familiaDaVigencia, fmtReais, nomeDoInstrumento, numeroLimpo, rotuloDaSituacao, rotuloDoTipo, textoDaEntradaDoHistorico, textoDoPrazoDeEntrega, textoDosDias,
   type EntradaDoHistorico, type Instrumento,
 } from './ContratosAtas';
+import { contasDosItens, resumoDoSaldo, textoDoResumoDeSaldo, type Empenho, type ItemDoInstrumento } from './ContratosItens';
+import { useDetalheDoInstrumento } from './ContratosItensDados';
+import { ContratosItensTab } from './ContratosItensTab';
+import { ContratosEmpenhosTab } from './ContratosEmpenhosTab';
 import { FLUXOS } from './FluxoEntrega';
 import './contratos.css';
 
@@ -21,33 +26,48 @@ const ABAS_DE_DENTRO = [
 ];
 /** Quando cada aba de dentro chega (a página não finge que há dado onde ainda não há onde guardar). */
 const QUANDO_CHEGA: Record<string, string> = {
-  empenhos: 'Os empenhos e as entregas, com o saldo de cada item e o alerta de prazo, chegam na próxima etapa do projeto.',
-  itens: 'Os itens da ata ou do contrato e o saldo deles chegam na próxima etapa do projeto.',
   notas: 'As notas fiscais, ligadas ao empenho e ao Fiscal, chegam numa etapa seguinte do projeto.',
   documentos: 'Os documentos da ata ou do contrato (PDF assinado, aditivos, anexos) chegam numa etapa seguinte do projeto. Por enquanto, os arquivos continuam na janela da licitação.',
 };
+// listas vazias que não mudam de identidade: a página ainda não leu nada e não deve refazer as contas a cada desenho
+const SEM_ITENS: ItemDoInstrumento[] = [];
+const SEM_EMPENHOS: Empenho[] = [];
 
 function Dado({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return <div className="acn-ct-dado"><dt>{rotulo}</dt><dd>{children}</dd></div>;
 }
 
-export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValores, aoVoltar, aoEditar, aoCadastrarOutro, aoAbrirLicitacao }: {
+export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValores, podeEditar, aoVoltar, aoEditar, aoCadastrarOutro, aoAbrirLicitacao, aoRelerInstrumento }: {
   instrumento: Instrumento;
   /** A licitação de origem; `null` se a lista dela ainda não chegou (os botões que dependem dela ficam desligados). */
   licitacao: any | null;
   verValores: boolean;
   erroValores?: string;
+  /** Quem pode registrar itens e empenhos (o banco confere de novo ao gravar). */
+  podeEditar: boolean;
   aoVoltar: () => void;
   aoEditar: () => void;
   aoCadastrarOutro: () => void;
   aoAbrirLicitacao: () => void;
+  /** Os itens e os empenhos escrevem no histórico do instrumento: quem chama o relê, para a aba Histórico mostrar o fato novo. */
+  aoRelerInstrumento: () => void;
 }) {
-  const [aba, setAba] = useState('historico');
+  const [aba, setAba] = useState('empenhos');
   const hoje = hojeISO();
   const dias = diasAteOFim(i, hoje);
   const fluxo = i.fluxo_entrega ? FLUXOS.find(f => f.valor === i.fluxo_entrega)?.label || i.fluxo_entrega : '';
   const destino = [i.destino_cidade, i.destino_uf].filter(Boolean).join('/') + (i.destino_cep ? ` · CEP ${i.destino_cep}` : '');
   const historico: EntradaDoHistorico[] = (Array.isArray(i.historico) ? [...i.historico] : []).reverse();
+
+  const { detalhe, carregando, erro, recarregar } = useDetalheDoInstrumento(i.id);
+  const itens = detalhe ? detalhe.itens : SEM_ITENS;
+  const empenhos = detalhe ? detalhe.empenhos : SEM_EMPENHOS;
+  // quem diz se esta pessoa vê o preço é o banco (ele só devolve o preço a quem pode); antes da leitura vale o que a tela já sabe
+  const comPrecos = detalhe ? detalhe.veValores : verValores;
+  const resumo = useMemo(() => resumoDoSaldo(contasDosItens(itens, empenhos), empenhos), [itens, empenhos]);
+  const saldo = textoDoResumoDeSaldo(resumo);
+  const depoisDeGravar = () => { recarregar(); aoRelerInstrumento(); };
+  const abas = ABAS_DE_DENTRO.map(a => (detalhe && a.id === 'empenhos' ? { ...a, contagem: resumo.empenhos } : detalhe && a.id === 'itens' ? { ...a, contagem: resumo.itens } : a));
 
   return (
     <section className="acn-ct-pagina" aria-label={nomeDoInstrumento(i)}>
@@ -69,6 +89,7 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
           {i.situacao === 'em_vigor' && <Selo familia={familiaDaVigencia(i, hoje)}>{textoDosDias(dias)}</Selo>}
           <Selo familia="neutro" ponto={false}>{i.empresa}</Selo>
           {i.tipo === 'ata_srp' && i.aceita_adesao && <Selo familia="info" ponto={false}>Aceita adesão</Selo>}
+          {detalhe && resumo.itens > 0 && resumo.esgotados >= resumo.itens && <Selo familia="info" ponto={false}>Saldo esgotado</Selo>}
         </div>
         <p className="acn-ajuda">
           {rotuloDoTipo(i.tipo)}{i.orgao_gerenciador ? ` · ${i.orgao_gerenciador}` : ''}
@@ -92,12 +113,19 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
           ? `${i.limite_adesao_pct !== null ? `${numeroLimpo(i.limite_adesao_pct)}% por órgão` : '—'} · ${i.limite_adesoes_total_x !== null ? `${numeroLimpo(i.limite_adesoes_total_x)}× no total` : '—'}` : '—'}</Dado>}
         <Dado rotulo="Responsável">{i.responsavel_nome || 'Ninguém em especial (o aviso vai ao perfil Licitações)'}</Dado>
         {verValores && <Dado rotulo="Valor global">{i.valor_global === undefined ? '—' : fmtReais(i.valor_global)}</Dado>}
+        {detalhe && <Dado rotulo="Saldo dos itens">{saldo.vazio ? 'Sem itens cadastrados' : `${saldo.principal} · ${saldo.detalhe}`}</Dado>}
         {i.observacao && <Dado rotulo="Observação">{i.observacao}</Dado>}
       </dl>
 
-      <Abas ativa={aba} onChange={setAba} itens={ABAS_DE_DENTRO} />
+      <Abas ativa={aba} onChange={setAba} itens={abas} />
       <div className="acn-ct-painel" role="region" aria-label={ABAS_DE_DENTRO.find(a => a.id === aba)?.rotulo}>
-        {aba !== 'historico' ? (
+        {aba === 'empenhos' ? (
+          <ContratosEmpenhosTab instrumento={i} itens={itens} empenhos={empenhos} verValores={comPrecos} podeEditar={podeEditar}
+            carregando={carregando} erro={erro} aoRecarregar={depoisDeGravar} aoIrParaItens={() => setAba('itens')} />
+        ) : aba === 'itens' ? (
+          <ContratosItensTab instrumento={i} itens={itens} empenhos={empenhos} verValores={comPrecos} podeEditar={podeEditar}
+            carregando={carregando} erro={erro} aoRecarregar={depoisDeGravar} />
+        ) : aba !== 'historico' ? (
           <div className="acn-empty">{QUANDO_CHEGA[aba]}</div>
         ) : !historico.length ? (
           <div className="acn-empty">Nenhuma alteração registrada.</div>
@@ -106,8 +134,7 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
             {historico.map((h, n) => (
               <li key={n}>
                 <span className="acn-ct-hist-quando">{h.em ? new Date(h.em).toLocaleString('pt-BR') : '—'}</span>
-                <span><strong>{h.por || '—'}</strong> {h.acao === 'criado' ? 'cadastrou o instrumento' : `alterou: ${(h.campos || []).join(', ') || 'dados'}`}
-                  {h.situacao_de && h.situacao_para && h.situacao_de !== h.situacao_para ? ` (situação: ${rotuloDaSituacao(h.situacao_de)} → ${rotuloDaSituacao(h.situacao_para)})` : ''}</span>
+                <span><strong>{h.por || '—'}</strong> {textoDaEntradaDoHistorico(h)}</span>
               </li>
             ))}
           </ol>

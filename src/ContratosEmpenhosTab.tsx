@@ -1,0 +1,205 @@
+// A aba "Empenhos e entregas" da página da ata ou do contrato (L3a, 30/11/2026, PLANO_LICITACOES_CONTRATOS.md): as notas de empenho (NE) que o órgão mandou, uma por linha,
+// com o que pede de cada item, o prazo de entrega e a situação. Na L3a só os empenhos (as entregas e o alerta de prazo chegam na L3b).
+// O saldo de cada item mora na aba "Itens e saldo" e é conta de leitura sobre os empenhos ATIVOS: cancelar um empenho devolve o saldo, e a adesão (carona) tem conta própria
+// (painel abaixo), contra os limites da ata, que só AVISAM. Dinheiro só com "Ver valores" (decisão de 30/11/2026). Os itens e os empenhos chegam lidos da página (uma leitura só para as duas abas).
+import React, { useMemo, useState } from 'react';
+import { mdiEyeOutline, mdiPencilOutline, mdiPlus, mdiRefresh } from '@mdi/js';
+import { Botao, Chips, Faixa, Selo, hojeISO } from './Interface';
+import { CampoRotulado } from './CampoRotulado';
+import { ModalDoEmpenho } from './ContratosEmpenhoForm';
+import { dataBR, fmtReais, type Instrumento } from './ContratosAtas';
+import {
+  FORMAS_DO_EMPENHO, contaDaAdesao, contasDosItens, distanciaDoDia, empenhoCombinaComABusca, ordenarItens, origemDoEmpenho, proximoPrazoDosEmpenhos, qtdBR,
+  resumoDasLinhasDoEmpenho, rotuloDoItem, valorDoEmpenho,
+  type AvisoDoEmpenho, type Empenho, type FormaDoEmpenho, type ItemDoInstrumento,
+} from './ContratosItens';
+import './contratos.css';
+
+type Props = {
+  instrumento: Instrumento;
+  itens: ItemDoInstrumento[];
+  empenhos: Empenho[];
+  /** A leitura disse que a pessoa vê valores (o preço do item e da linha vem junto). */
+  verValores: boolean;
+  podeEditar: boolean;
+  carregando: boolean;
+  erro: string;
+  /** Relê a página (itens, empenhos e o histórico do instrumento). */
+  aoRecarregar: () => void;
+  /** Pula para a aba "Itens e saldo" (quando ainda não há item para empenhar). */
+  aoIrParaItens: () => void;
+};
+
+export function ContratosEmpenhosTab({ instrumento, itens, empenhos, verValores, podeEditar, carregando, erro, aoRecarregar, aoIrParaItens }: Props) {
+  const hoje = hojeISO();
+  const [busca, setBusca] = useState('');
+  const [mostrar, setMostrar] = useState<'ativos' | 'cancelados' | 'todos'>('ativos');
+  const [forma, setForma] = useState<'todas' | FormaDoEmpenho>('todas');
+  // o empenho aberto é o retrato de quando a janela abriu: o carimbo dele é o que vai ao banco, e se outra pessoa mexeu depois o banco recusa em vez de apagar o trabalho dela
+  const [aberto, setAberto] = useState<Empenho | 'novo' | null>(null);
+  const [aviso, setAviso] = useState<{ numero: string; avisos: AvisoDoEmpenho[] } | null>(null);
+
+  const ehAta = instrumento.tipo === 'ata_srp';
+  const ordenados = useMemo(() => ordenarItens(itens), [itens]);
+  const contas = useMemo(() => contasDosItens(ordenados, empenhos), [ordenados, empenhos]);
+  const ativos = useMemo(() => empenhos.filter(e => e.situacao === 'ativo'), [empenhos]);
+  const cancelados = empenhos.length - ativos.length;
+  const itensNaLista = itens.filter(i => i.situacao === 'ativo').length;
+  const proximo = useMemo(() => proximoPrazoDosEmpenhos(empenhos, hoje), [empenhos, hoje]);
+  const valorDosAtivos = useMemo(() => {
+    let total = 0, semPreco = 0;
+    for (const e of ativos) { const v = valorDoEmpenho(e); total += v.total; semPreco += v.semPreco; }
+    return { total: Math.round(total * 100) / 100, semPreco };
+  }, [ativos]);
+  const linhasDeAdesao = useMemo(() => (ehAta ? contaDaAdesao(instrumento, contas) : []), [ehAta, instrumento, contas]);
+  const adesoesAtivas = ativos.filter(e => e.forma === 'adesao').length;
+
+  const passaNaSituacao = (e: Empenho) => mostrar === 'todos' || (mostrar === 'ativos' ? e.situacao === 'ativo' : e.situacao === 'cancelado');
+  const visiveis = empenhos.filter(e => passaNaSituacao(e) && (forma === 'todas' || e.forma === forma) && empenhoCombinaComABusca(e, busca, itens));
+  const filtrando = !!busca.trim() || mostrar !== 'ativos' || forma !== 'todas';
+  const contarForma = (f: FormaDoEmpenho) => empenhos.filter(e => passaNaSituacao(e) && e.forma === f).length;
+
+  const depoisDeGravar = (avisos: AvisoDoEmpenho[], numero: string) => {
+    setAberto(null);
+    setAviso(avisos.length ? { numero, avisos } : null);
+    aoRecarregar();
+  };
+
+  return (
+    <div className="acn-ct-aba-interna">
+      {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={aoRecarregar}>Tentar de novo</Botao>}>Não foi possível ler os itens e os empenhos ({erro}). Isso não quer dizer que não haja nenhum{empenhos.length ? '; o que aparece abaixo é da última leitura que deu certo' : ''}.</Faixa>}
+      {aviso && (
+        <Faixa tom="erro" acao={<Botao pequeno onClick={() => setAviso(null)}>Entendi</Botao>}>
+          <strong>O empenho {aviso.numero} foi gravado, mas atenção:</strong>
+          <ul className="acn-ct-avisos">{aviso.avisos.map((a, n) => <li key={`${a.codigo}-${n}`}>{a.texto}</li>)}</ul>
+        </Faixa>
+      )}
+      {!erro && !carregando && podeEditar && !itensNaLista && (
+        <Faixa tom="info" acao={<Botao pequeno onClick={aoIrParaItens}>Ir para Itens e saldo</Botao>}>
+          {ehAta ? 'Esta ata ainda não tem itens' : 'Este contrato ainda não tem itens'}: cadastre os itens do edital antes de registrar um empenho, porque cada empenho pede quantidades dos itens e o saldo sai daí.
+        </Faixa>
+      )}
+
+      <div className="acn-kpis" role="group" aria-label="Resumo dos empenhos">
+        <div className="acn-kpi"><span className="rot">Empenhos ativos</span><span className="val acn-num">{carregando && !empenhos.length ? '…' : ativos.length}</span>
+          <span className="sub">{cancelados ? `${cancelados} cancelado${cancelados === 1 ? '' : 's'}` : 'nenhum cancelado'}{adesoesAtivas ? ` · ${adesoesAtivas} de adesão` : ''}</span></div>
+        <div className="acn-kpi"><span className="rot">Próximo prazo de entrega</span><span className="val acn-num">{proximo ? dataBR(proximo.dia) : '—'}</span>
+          <span className="sub">{proximo ? `${proximo.empenho.numero_ne} · ${distanciaDoDia(proximo.dia, hoje)}` : 'nenhum empenho ativo com prazo pela frente'}</span></div>
+        {verValores && <div className="acn-kpi"><span className="rot">Valor dos empenhos ativos</span><span className="val acn-num">{fmtReais(valorDosAtivos.total)}</span>
+          <span className="sub">{valorDosAtivos.semPreco ? `${valorDosAtivos.semPreco} ${valorDosAtivos.semPreco === 1 ? 'linha sem preço' : 'linhas sem preço'}: o total é parcial` : 'quantidade × preço de cada linha'}</span></div>}
+      </div>
+
+      {linhasDeAdesao.length > 0 && (
+        <div className="sec-card acn-ct-cartao">
+          <h3 className="acn-ct-subtitulo">Adesões (carona): conta própria</h3>
+          <p className="acn-ajuda">
+            A adesão não gasta o saldo da ata: ela tem limite por órgão{instrumento.limite_adesao_pct !== null ? ` (${qtdBR(instrumento.limite_adesao_pct)}% do registrado)` : ' (a ata não definiu)'} e no total
+            {instrumento.limite_adesoes_total_x !== null ? ` (${qtdBR(instrumento.limite_adesoes_total_x)} vezes o registrado)` : ' (a ata não definiu)'}. Passar do limite só avisa, ninguém é barrado: confirme os números com o jurídico.
+          </p>
+          {!instrumento.aceita_adesao && <Faixa tom="erro">Esta ata está marcada como NÃO aceita adesão, e mesmo assim há empenho de adesão registrado. Confira com quem cuida da ata.</Faixa>}
+          <div className="acn-rolagem">
+            <table className="acn-tabela">
+              <thead><tr>
+                <th scope="col">Nº</th><th scope="col">Item</th><th scope="col">Un</th><th scope="col">Registrada</th><th scope="col">Adesões (total)</th><th scope="col">Limite total</th><th scope="col">Por órgão</th>
+              </tr></thead>
+              <tbody>
+                {linhasDeAdesao.map(l => (
+                  <tr key={l.item.id} className={l.acimaDoTotal || l.orgaos.some(o => o.acima) ? 'acn-linha-alerta' : undefined}>
+                    <td className="acn-num">{rotuloDoItem(l.item)}</td>
+                    <td className="acn-ct-desc">{l.item.descricao}</td>
+                    <td>{l.item.unidade}</td>
+                    <td className="acn-num">{qtdBR(l.registrada)}</td>
+                    <td className="acn-num"><span className={l.acimaDoTotal ? 'acn-txt-erro' : undefined}>{qtdBR(l.total)}</span>{l.acimaDoTotal ? <> <Selo familia="erro" ponto={false}>acima do limite</Selo></> : null}</td>
+                    <td className="acn-num">{l.limiteTotal === null ? '—' : qtdBR(l.limiteTotal)}</td>
+                    <td>
+                      {l.orgaos.map(o => (
+                        <div key={o.chave}>
+                          {o.orgao || '(órgão sem nome)'}: <span className={o.acima ? 'acn-txt-erro' : undefined}>{qtdBR(o.quantidade)}</span>{o.limite !== null ? ` de ${qtdBR(o.limite)}` : ''}
+                          {o.acima ? <> <Selo familia="erro" ponto={false}>acima</Selo></> : null}
+                        </div>
+                      ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <div className="sec-card acn-ct-filtros">
+        <div className="acn-filtros" role="group" aria-label="Filtros dos empenhos">
+          <CampoRotulado rotulo="Buscar" className="acn-ct-campo-busca">{id => <input id={id} type="search" className="acn-input acn-ct-busca" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Número do empenho, órgão, item, local…" autoComplete="off" />}</CampoRotulado>
+          <Chips rotulo="Mostrar" ativo={mostrar} onChange={id => setMostrar(id as 'ativos' | 'cancelados' | 'todos')}
+            itens={[{ id: 'ativos', rotulo: 'Ativos', contagem: ativos.length }, { id: 'cancelados', rotulo: 'Cancelados', contagem: cancelados }, { id: 'todos', rotulo: 'Todos', contagem: empenhos.length }]} />
+          {ehAta && (
+            <Chips rotulo="Origem" ativo={forma} onChange={id => setForma(id as 'todas' | FormaDoEmpenho)}
+              itens={[{ id: 'todas', rotulo: 'Todas' }, ...FORMAS_DO_EMPENHO.map(f => ({ id: f.valor, rotulo: f.rotulo, contagem: contarForma(f.valor), titulo: f.ajuda }))]} />
+          )}
+          {filtrando && <Botao pequeno variante="discreto" onClick={() => { setBusca(''); setMostrar('ativos'); setForma('todas'); }}>Limpar filtros</Botao>}
+          <div className="acn-ct-barra-acoes">
+            <Botao pequeno variante="discreto" icone={mdiRefresh} onClick={aoRecarregar} title="Ler os empenhos de novo" aria-label="Ler os empenhos de novo" />
+            {podeEditar && <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => setAberto('novo')} disabled={!itensNaLista}
+              title={itensNaLista ? 'Registrar uma nota de empenho' : 'Cadastre os itens antes de registrar um empenho'}>Registrar empenho</Botao>}
+          </div>
+        </div>
+      </div>
+
+      <div className="sec-card acn-ct-cartao">
+        <p className="acn-ajuda acn-ct-contagem" role="status">{visiveis.length} {visiveis.length === 1 ? 'empenho' : 'empenhos'}{filtrando ? ` de ${empenhos.length}` : ''}</p>
+        {carregando && !empenhos.length ? <div className="acn-empty">Carregando...</div>
+          : !visiveis.length ? (
+            <div className="acn-empty">
+              {erro ? 'Não foi possível ler os empenhos (veja o aviso acima).'
+                : !empenhos.length ? 'Nenhum empenho registrado ainda. Quando o órgão mandar a nota de empenho (NE), registre aqui para o sistema controlar o saldo de cada item.'
+                : 'Nenhum empenho com os filtros de agora.'}
+            </div>
+          ) : (
+            <div className="acn-rolagem">
+              <table className="acn-tabela">
+                <thead><tr>
+                  <th scope="col">Empenho (NE)</th>
+                  <th scope="col">{ehAta ? 'Origem' : 'Órgão'}</th>
+                  <th scope="col" title="Número do item: quantidade pedida">Itens</th>
+                  <th scope="col">Recebido em</th>
+                  <th scope="col">Data limite</th>
+                  {verValores && <th scope="col">Valor</th>}
+                  <th scope="col">Situação</th>
+                  <th scope="col">Ações</th>
+                </tr></thead>
+                <tbody>
+                  {visiveis.map(e => {
+                    const cancelado = e.situacao === 'cancelado';
+                    const v = verValores ? valorDoEmpenho(e) : null;
+                    return (
+                      <tr key={e.id} className={cancelado ? 'acn-ct-retirado' : undefined}>
+                        <td><strong>{e.numero_ne}</strong>{e.data_emissao ? <div className="acn-ajuda">emitido em {dataBR(e.data_emissao)}</div> : null}</td>
+                        <td>{ehAta ? origemDoEmpenho(e) : (e.orgao || instrumento.orgao_gerenciador || '—')}</td>
+                        <td className="acn-ct-desc" title={e.linhas.map(l => { const i = itens.find(x => x.id === l.item_id); return i ? `${rotuloDoItem(i)} · ${i.descricao}: ${qtdBR(l.quantidade)} ${i.unidade}` : `?: ${qtdBR(l.quantidade)}`; }).join('\n')}>
+                          {resumoDasLinhasDoEmpenho(e, itens)}
+                        </td>
+                        <td className="acn-num">{dataBR(e.recebida_em)}</td>
+                        <td className="acn-num">{dataBR(e.data_limite)}{!cancelado && e.data_limite ? <div className="acn-ajuda">{distanciaDoDia(e.data_limite, hoje)}</div> : null}</td>
+                        {verValores && v && <td className="acn-num">{fmtReais(v.total)}{v.semPreco ? <div className="acn-ajuda">parcial</div> : null}</td>}
+                        <td>{cancelado ? <Selo familia="neutro">Cancelado</Selo> : <Selo familia="ok">Ativo</Selo>}</td>
+                        <td>
+                          <Botao pequeno variante="discreto" icone={cancelado || !podeEditar ? mdiEyeOutline : mdiPencilOutline} onClick={() => setAberto(e)}
+                            title={cancelado || !podeEditar ? `Ver o empenho ${e.numero_ne}` : `Abrir o empenho ${e.numero_ne}`}>{cancelado || !podeEditar ? 'Ver' : 'Abrir'}</Botao>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        <p className="acn-ajuda">A data limite é a que o órgão deu para entregar. As entregas de cada empenho e o alerta de prazo chegam na próxima etapa do projeto: por enquanto o sistema só guarda a data, ainda não sabe se foi entregue.</p>
+      </div>
+
+      {aberto && (
+        <ModalDoEmpenho instrumento={instrumento} itens={itens} empenhos={empenhos} empenho={aberto === 'novo' ? null : aberto} verValores={verValores} podeEditar={podeEditar}
+          aoConcluir={depoisDeGravar} aoAtualizarSaldos={aoRecarregar} aoReler={() => { setAberto(null); aoRecarregar(); }} aoFechar={() => setAberto(null)} />
+      )}
+    </div>
+  );
+}

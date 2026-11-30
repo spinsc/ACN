@@ -8,7 +8,7 @@ const RAIZ = fileURLToPath(new URL('../../src', import.meta.url));
 const C = await import(pathToFileURL(process.env.MODULO_CONTRATOS_ATAS || (RAIZ + '/ContratosAtas.ts')).href);
 const { diasEntre, diaExiste, dataBR, faixaDeVencimento, contarFaixas, contarVencendo, textoDosDias, familiaDaVigencia, erroDoFormulario, payloadDoFormulario, formDaLicitacao, formDoInstrumento,
   FORM_VAZIO, filtrarInstrumentos, FILTROS_PADRAO, ordenarInstrumentos, licitacoesACadastrar, instrumentosDaLicitacao, motivoQueTravaALicitacao, textoDoPrazoDeEntrega, numeroLimpo, fmtReais,
-  nomeDoInstrumento, rotuloDoTipo, rotuloDaSituacao, familiaDaSituacao, formMudou, textoDeBusca } = C;
+  nomeDoInstrumento, rotuloDoTipo, rotuloDaSituacao, familiaDaSituacao, formMudou, textoDeBusca, textoDaEntradaDoHistorico } = C;
 
 let ok = 0;
 const t = (nome, fn) => { try { fn(); ok++; } catch (e) { console.error(`FALHOU: ${nome}\n  ${e.message}`); process.exitCode = 1; } };
@@ -132,5 +132,18 @@ t('motivoQueTravaALicitacao: nenhum = livre; um e vários, no singular e no plur
 // ── o resto dos textos ──
 t('textoDoPrazoDeEntrega', () => { assert.equal(textoDoPrazoDeEntrega({ prazo_entrega_dias: 30, prazo_entrega_unidade: 'corridos', prazo_entrega_regra: 'após o empenho' }), '30 dias corridos · após o empenho'); assert.equal(textoDoPrazoDeEntrega({ prazo_entrega_dias: 1, prazo_entrega_unidade: 'uteis', prazo_entrega_regra: null }), '1 dia úteis'); assert.equal(textoDoPrazoDeEntrega({ prazo_entrega_dias: null, prazo_entrega_unidade: null, prazo_entrega_regra: '  ' }), '—'); assert.equal(textoDoPrazoDeEntrega({ prazo_entrega_dias: null, prazo_entrega_unidade: null, prazo_entrega_regra: 'a combinar' }), 'a combinar'); });
 t('numeroLimpo e fmtReais', () => { assert.equal(numeroLimpo('30.00'), '30'); assert.equal(numeroLimpo(12.5), '12,5'); assert.equal(numeroLimpo(null), '—'); assert.equal(numeroLimpo(''), '—'); assert.equal(fmtReais(null), '—'); assert.equal(fmtReais(undefined), '—'); assert.match(fmtReais(1000000.5), /R\$\s?1\.000\.000,50/); assert.match(fmtReais(0), /R\$\s?0,00/); });
+
+// ── o histórico (L3a, 30/11/2026: os fatos dos itens e dos empenhos chegam já em frase, escrita pelo banco, sem dinheiro) ──
+t('textoDaEntradaDoHistorico: cadastro, alteração com mudança de situação e o texto pronto que o banco escreve', () => {
+  const h = (extra) => textoDaEntradaDoHistorico({ em: 'x', por: 'a', ...extra });
+  assert.equal(h({ acao: 'criado' }), 'cadastrou o instrumento');
+  assert.equal(h({ acao: 'editado', campos: ['vigência', 'responsável'] }), 'alterou: vigência, responsável');
+  assert.equal(h({ acao: 'editado' }), 'alterou: dados');
+  assert.equal(h({ acao: 'editado', campos: ['situação'], situacao_de: 'em_vigor', situacao_para: 'suspenso' }), 'alterou: situação (situação: Em vigor → Suspenso)');
+  assert.equal(h({ acao: 'editado', campos: ['x'], situacao_de: 'em_vigor', situacao_para: 'em_vigor' }), 'alterou: x');
+  assert.equal(h({ acao: 'empenho_registrado', texto: 'registrou o empenho NE1' }), 'registrou o empenho NE1');
+  assert.equal(h({ acao: 'itens', texto: 'incluiu 3 itens' }), 'incluiu 3 itens');
+  assert.equal(h({ acao: 'criado', texto: 'o texto pronto vence' }), 'o texto pronto vence');
+});
 
 console.log(`${ok} conferências passaram` + (process.exitCode ? ', COM FALHAS' : ''));

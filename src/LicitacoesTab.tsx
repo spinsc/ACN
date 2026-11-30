@@ -548,6 +548,16 @@ export default function LicitacoesTab({ currentUser }: any) {
       setContratoAberto(linha);
     }
   };
+  /** Os itens e os empenhos escrevem no histórico do instrumento (sem mexer no carimbo dele): relê a linha para a aba Histórico mostrar o fato novo. Leitura recusada deixa a que está na tela. */
+  const relerInstrumentoAberto = async () => {
+    const id = contratoAberto?.id;
+    if (!id) return;
+    const r = await lerInstrumentoPorCodigo(id, verValores);
+    if (!r.registro) return;
+    const linha = r.registro as Instrumento;
+    substituirInstr(linha);
+    setContratoAberto(c => c && c.id === linha.id ? { ...c, ...linha } : c);
+  };
   const abrirInstrumentoDaJanela = (i: Instrumento) => {
     const f = fecharLicitacaoRef.current; if (f) f(); else setSelected(null);
     setContratoAberto(i);
@@ -865,7 +875,7 @@ export default function LicitacoesTab({ currentUser }: any) {
               licitacao={licitacoes.find(l => l.id === contratoAberto.licitacao_id) || null}
               verValores={verValores}
               erroValores={erroValoresInstr}
-              aoVoltar={() => setContratoAberto(null)}
+              aoVoltar={() => setContratoAberto(null)} podeEditar={isAnalista} aoRelerInstrumento={relerInstrumentoAberto}
               aoEditar={() => setFormInstrumento({ licitacao: licitacoes.find(l => l.id === contratoAberto.licitacao_id) || null, instrumento: contratoAberto })}
               aoCadastrarOutro={() => { const l = licitacoes.find(x => x.id === contratoAberto.licitacao_id); if (l) setFormInstrumento({ licitacao: l }); }}
               aoAbrirLicitacao={() => { const l = licitacoes.find(x => x.id === contratoAberto.licitacao_id); if (l) setSelected(l); }}

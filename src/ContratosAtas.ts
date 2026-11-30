@@ -22,7 +22,14 @@ export type Instrumento = {
   valor_global?: number | null;
 };
 
-export type EntradaDoHistorico = { em: string; por: string; acao: 'criado' | 'editado'; campos?: string[]; situacao_de?: string | null; situacao_para?: string | null };
+/**
+ * O que aconteceu com o instrumento. `criado` e `editado` são os dados da ata (campos e situação); a L3a (30/11/2026) acrescentou os fatos dos itens e dos empenhos, que o banco escreve
+ * já como frase em `texto` (sem número de dinheiro: quem lê o histórico pode não ver valores).
+ */
+export type EntradaDoHistorico = {
+  em: string; por: string; acao: 'criado' | 'editado' | 'itens' | 'empenho_registrado' | 'empenho_alterado' | 'empenho_cancelado';
+  campos?: string[]; situacao_de?: string | null; situacao_para?: string | null; texto?: string;
+};
 
 export const TIPOS_DE_INSTRUMENTO: { valor: Instrumento['tipo']; rotulo: string; curto: string }[] = [
   { valor: 'ata_srp', rotulo: 'Ata de registro de preços', curto: 'Ata' },
@@ -281,3 +288,14 @@ export function textoDoPrazoDeEntrega(i: Pick<Instrumento, 'prazo_entrega_dias' 
 
 /** O número digitado no campo (limites) para mostrar sem casas inúteis: "30,00" vira "30". */
 export const numeroLimpo = (n: number | string | null | undefined): string => (n === null || n === undefined || n === '' ? '—' : String(Number(n)).replace('.', ','));
+
+/**
+ * A frase de uma entrada do histórico do instrumento ("cadastrou o instrumento", "alterou: prazo de entrega", "registrou o empenho 2026NE000001 (2 itens)").
+ * Os fatos dos itens e dos empenhos (L3a) já vêm do banco como frase em `texto`; os dados da ata vêm como lista de campos e, se mudou, a situação de antes e a de depois.
+ */
+export function textoDaEntradaDoHistorico(h: EntradaDoHistorico): string {
+  if (h.texto) return h.texto;
+  if (h.acao === 'criado') return 'cadastrou o instrumento';
+  const campos = `alterou: ${(h.campos || []).join(', ') || 'dados'}`;
+  return h.situacao_de && h.situacao_para && h.situacao_de !== h.situacao_para ? `${campos} (situação: ${rotuloDaSituacao(h.situacao_de)} → ${rotuloDaSituacao(h.situacao_para)})` : campos;
+}
