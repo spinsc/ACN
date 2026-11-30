@@ -15,7 +15,7 @@ import {
 } from './ComprasFornecedores';
 
 /** Janela de cadastro/edição. `aoSalvar(fornecedor)` recebe o registro gravado (a cotação o usa para já escolher o fornecedor). `nomeInicial` vem do que a pessoa digitou na cotação. */
-export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '', onClose, aoSalvar, currentUser }) {
+export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '', onClose, aoSalvar, currentUser }: { fornecedor?: any; existentes?: any; nomeInicial?: any; onClose?: any; aoSalvar?: any; currentUser?: any }) {
   const [form, setForm] = useState(() => ({ ...formDoFornecedor(fornecedor), ...(fornecedor ? {} : { nome: nomeInicial }) }));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -92,7 +92,7 @@ export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '
 }
 
 /** A aba "Fornecedores": lista, busca, filtro por situação, cadastrar, editar, desativar e reativar. */
-export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }) {
+export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }: { fornecedores?: any; erro?: any; onMudou?: any; currentUser?: any }) {
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('ativos');
   const [modal, setModal] = useState<any>(null);       // { fornecedor } | {}
@@ -101,7 +101,7 @@ export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }
 
   useEffect(() => { contarCotacoesDosFornecedores().then(setUsos); }, [fornecedores]);
 
-  const lista = useMemo(() => fornecedores.filter(f => {
+  const lista = useMemo(() => fornecedores.filter((f: any) => {
     if (situacao === 'ativos' && !f.ativo) return false;
     if (situacao === 'inativos' && f.ativo) return false;
     return !busca.trim() || combinaBusca([f.nome, f.razao_social, f.cnpj_cpf, f.contato_nome, f.email, f.cidade, f.uf, (f.categorias || []).join(' ')].join(' '), busca);
@@ -139,7 +139,7 @@ export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Fornecedor</th><th>CNPJ / CPF</th><th>Contato</th><th>Cidade</th><th>Fornece</th><th>Cotações</th><th /></tr></thead>
           <tbody>
-            {lista.map(f => (
+            {lista.map((f: any) => (
               <tr key={f.id} className={f.ativo ? '' : 'acn-forn-inativo'}>
                 <td>
                   <strong>{f.nome}</strong>{!f.ativo && <> <Selo familia="neutro" ponto={false}>Inativo</Selo></>}

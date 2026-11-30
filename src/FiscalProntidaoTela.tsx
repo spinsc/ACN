@@ -9,19 +9,19 @@ import { prontidaoDaOp, oQueAsOpsCitam } from './FiscalProntidao';
 import { canceladas, situacaoDaNota, notasDaOp, numerosDaNotaDaOp, ROTULO_DA_SITUACAO, soDigitos } from './FiscalArquivo';
 import { podeVerArquivoFiscal } from './utils/permissoes';
 
-const ROTULO_DO_GRUPO = { empresa: 'Empresa', cliente: 'Cliente', item: 'Item' };
+const ROTULO_DO_GRUPO: Record<string, string> = { empresa: 'Empresa', cliente: 'Cliente', item: 'Item' };
 const FAMILIA_DA_SITUACAO: Record<string, Familia> = { emitida: 'ok', cancelada: 'neutro', sem_protocolo: 'atencao', rejeitada: 'erro' };
 
 /**
  * A conferência de uma lista de OPs. Lê UMA vez quando a lista (ou o que ela vende) muda: a tela do Faturamento reabre a lista de 30 em 30 s e isto não pode acompanhá-la.
  * `mapa` = id da OP → prontidão; `erro` = o banco recusou alguma leitura (nenhuma OP é dada como pronta nem como incompleta); `carregando` = ainda não leu.
  */
-export function useProntidaoDasOps(ops) {
+export function useProntidaoDasOps(ops: any) {
   const [estado, setEstado] = useState({ ctx: null, erro: '', lido: false });
   const [tentativa, setTentativa] = useState(0);
   const chave = useMemo(() => {
     const c = oQueAsOpsCitam(ops || []);
-    return [(ops || []).map(o => o.id).sort().join(','), c.itemIds.slice().sort().join(','), c.nomes.slice().sort().join(',')].join('|');
+    return [(ops || []).map((o: any) => o.id).sort().join(','), c.itemIds.slice().sort().join(','), c.nomes.slice().sort().join(',')].join('|');
   }, [ops]);
   useEffect(() => {
     if (!(ops || []).length) { setEstado({ ctx: null, erro: '', lido: true }); return undefined; }
@@ -40,7 +40,7 @@ export function useProntidaoDasOps(ops) {
 const ROTULO_CURTO_DO_PEDIDO = { material: 'NF-e', servico: 'NFS-e', material_e_servico: 'NF-e + NFS-e', indefinida: 'não sei' };
 
 /** O tipo de nota que a OP pede pelo que vende (mercadoria = NF-e, serviço = NFS-e). Só informa; `catalogo` é o da prontidão. Sem catálogo lido não mostra nada. */
-export function SeloDoTipoDeNota({ op, catalogo }) {
+export function SeloDoTipoDeNota({ op, catalogo }: { op?: any; catalogo?: any }) {
   const pede = useMemo(() => (catalogo ? notasQueAOpPede(op, catalogo) : null), [op, catalogo]);
   if (!pede) return null;
   return <Selo familia="neutro" ponto={false} title={`${ROTULO_DO_PEDIDO[pede.pede]}${pede.motivos.length ? `: ${pede.motivos.join(' · ')}` : ''}`}>Nota: {ROTULO_CURTO_DO_PEDIDO[pede.pede]}</Selo>;
@@ -52,7 +52,7 @@ export function SeloDaProntidao({ p, onClick }: { p: any; onClick?: any }) {
   const pronta = p.situacao === 'pronta';
   const dica = pronta
     ? 'Cliente, itens e empresa com os dados fiscais completos. Clique para ver o que foi conferido.'
-    : p.pendencias.map(x => `${x.titulo}: ${x.faltas.join(', ')}`).join('\n');
+    : p.pendencias.map((x: any) => `${x.titulo}: ${x.faltas.join(', ')}`).join('\n');
   return (
     <Selo familia={pronta ? 'ok' : 'atencao'} ponto={false} title={dica} onClick={onClick}>
       {pronta ? 'Pronta para a nota' : `Faltam dados fiscais (${p.totalDeFaltas})`}
@@ -67,10 +67,10 @@ export function DetalheDaProntidao({ p, aoIrAosCadastros }: { p: any; aoIrAosCad
     <div className="acn-fcad-prontidao">
       {p.situacao === 'pronta'
         ? <div className="acn-fcad-achado"><Selo familia="ok" ponto={false}>Pronta</Selo><span>Empresa, cliente e {p.itensConferidos} item(ns) com os dados fiscais completos.</span></div>
-        : p.pendencias.map((x, i) => (
+        : p.pendencias.map((x: any, i: number) => (
           <div key={i} className="acn-fcad-pend">
             <div className="acn-fcad-pend-tit"><Selo familia="neutro" ponto={false}>{ROTULO_DO_GRUPO[x.grupo]}</Selo><strong>{x.titulo}</strong></div>
-            <ul className="acn-fcad-lista">{x.faltas.map(f => <li key={f}>{f}</li>)}</ul>
+            <ul className="acn-fcad-lista">{x.faltas.map((f: string) => <li key={f}>{f}</li>)}</ul>
           </div>
         ))}
       {p.itensIgnorados > 0 && <p className="acn-fcad-dica">{p.itensIgnorados} linha(s) de serviço ou item genérico não entram nesta conferência (não levam NCM, CEST nem origem).</p>}
@@ -85,7 +85,7 @@ export function DetalheDaProntidao({ p, aoIrAosCadastros }: { p: any; aoIrAosCad
  * O quadro "Nota fiscal" do Dossiê da OP: se a OP ainda não tem nota, a prontidão (cada OP mostra cedo o que vai travar a nota); se tem, a nota guardada no arquivo do Fiscal
  * (número, série, empresa, dia, situação e chave). O arquivo só é lido por quem tem a aba Fiscal: para os outros a tela não afirma nem "tem" nem "não tem" XML guardado.
  */
-export function QuadroFiscalDaOp({ op, currentUser }) {
+export function QuadroFiscalDaOp({ op, currentUser }: { op?: any; currentUser?: any }) {
   const numeros = useMemo(() => [...new Set(numerosDaNotaDaOp(op?.numero_nf))], [op?.numero_nf]);
   const temNota = numeros.length > 0;
   const verArquivo = podeVerArquivoFiscal(currentUser);
@@ -115,7 +115,7 @@ export function QuadroFiscalDaOp({ op, currentUser }) {
   const confere = useMemo(() => (pedeDaOp && temNota ? conferirNotasInformadas(pedeDaOp, op) : null), [pedeDaOp, op, temNota]);
   const canc = useMemo(() => canceladas(arq.eventos || []), [arq]);
   const guardadas = useMemo(() => (arq.lido && !arq.erro ? notasDaOp(op, arq.notas, arq.codigoDoCnpj) : []), [arq, op]);
-  const tentarDeNovo = (aoClicar) => <Botao pequeno onClick={aoClicar}>Tentar de novo</Botao>;
+  const tentarDeNovo = (aoClicar: any) => <Botao pequeno onClick={aoClicar}>Tentar de novo</Botao>;
 
   if (!temNota) {
     if (pront.carregando) return <div className="acn-dos-nada">Conferindo os dados fiscais…</div>;

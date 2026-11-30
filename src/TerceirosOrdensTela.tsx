@@ -23,7 +23,7 @@ const semAcento = (t: unknown): string => String(t ?? '').normalize('NFD').repla
  * `ordens` = a lista lida; `erro` = a falha da leitura das ordens (a lista de antes continua na tela). `aoMontar(servicosMarcados)` abre a janela de montar.
  * `aoAbrirOrdem(id)` e `aoAbrirServico(s)` abrem as janelas por cima desta aba.
  */
-export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrestadores, hoje, currentUser, aoAbrirOrdem, aoAbrirServico, aoMontar, aoRecarregar }) {
+export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrestadores, hoje, currentUser, aoAbrirOrdem, aoAbrirServico, aoMontar, aoRecarregar }: { ordens?: any; erro?: any; servicos?: any; mapaTipos?: any; mapaPrestadores?: any; hoje?: any; currentUser?: any; aoAbrirOrdem?: any; aoAbrirServico?: any; aoMontar?: any; aoRecarregar?: any }) {
   const podeMexer = podeMexerNaOrdem(currentUser);
   const [situacao, setSituacao] = useState('andamento');
   const [busca, setBusca] = useState('');

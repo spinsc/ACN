@@ -12,17 +12,17 @@ import { statusAposCQ } from './SacFluxo';
 import Icone from './Icone';
 import { mdiClipboardCheckOutline, mdiWrenchOutline, mdiEyeOutline, mdiCheck, mdiClose } from '@mdi/js';
 
-const semDado = (v) => !v || !String(v).trim();
+const semDado = (v: any) => !v || !String(v).trim();
 
 // 10/11/2026 (pedido do usuário): o CQ NÃO pede mais os seriais dos itens instalados na vistoria do carro. Serial é informado só pelo Almoxarifado (separação/embalagem).
 // A regra de 07/10/2026 (CQ obrigava um serial por item vendido) saiu; as auditorias antigas que já guardam `cq_auditorias.seriais_instalados` continuam sendo mostradas no dossiê.
 
-function SignatureCanvas({ onSave }) {
+function SignatureCanvas({ onSave }: { onSave?: any }) {
   const ref = useRef(null);
   const drawing = useRef(false);
   const [hasStrokes, setHasStrokes] = useState(false);
 
-  const getXY = (e) => {
+  const getXY = (e: any) => {
     const rect = ref.current.getBoundingClientRect();
     // escala: no celular o canvas encolhe para caber na tela (no computador clientWidth = width, escala 1)
     const sx = ref.current.width / (ref.current.clientWidth || ref.current.width), sy = ref.current.height / (ref.current.clientHeight || ref.current.height);
@@ -32,8 +32,8 @@ function SignatureCanvas({ onSave }) {
     return { x: (e.clientX - rect.left) * sx, y: (e.clientY - rect.top) * sy };
   };
 
-  const start = (e) => { e.preventDefault(); drawing.current = true; const {x,y} = getXY(e); const ctx = ref.current.getContext('2d'); ctx.beginPath(); ctx.moveTo(x,y); };
-  const move = (e) => { e.preventDefault(); if (!drawing.current) return; const {x,y} = getXY(e); const ctx = ref.current.getContext('2d'); ctx.lineTo(x,y); ctx.stroke(); setHasStrokes(true); };
+  const start = (e: any) => { e.preventDefault(); drawing.current = true; const {x,y} = getXY(e); const ctx = ref.current.getContext('2d'); ctx.beginPath(); ctx.moveTo(x,y); };
+  const move = (e: any) => { e.preventDefault(); if (!drawing.current) return; const {x,y} = getXY(e); const ctx = ref.current.getContext('2d'); ctx.lineTo(x,y); ctx.stroke(); setHasStrokes(true); };
   const end = () => { drawing.current = false; };
   const clear = () => { const ctx = ref.current.getContext('2d'); ctx.clearRect(0,0,ref.current.width,ref.current.height); setHasStrokes(false); };
   const save = () => { if (hasStrokes) onSave(ref.current.toDataURL('image/png')); };
@@ -57,14 +57,14 @@ function SignatureCanvas({ onSave }) {
   );
 }
 
-export default function QualidadeTab({ currentUser }) {
+export default function QualidadeTab({ currentUser }: { currentUser?: any }) {
   const [opls, setOpls] = useState([]);
   const [ordensOS, setOrdensOS] = useState([]);
   const [loading, setLoading] = useState(false);
   const [checklist, setChecklist] = useState([]);
   const [modalAudit, setModalAudit] = useState(null);
   const [modalVer, setModalVer] = useState(null);
-  const [checkStates, setCheckStates] = useState({});
+  const [checkStates, setCheckStates] = useState<Record<string, any>>({});
   const [busca, setBusca] = useState('');
   const [obsAudit, setObsAudit] = useState('');
   const [signData, setSignData] = useState(null);
@@ -95,8 +95,8 @@ export default function QualidadeTab({ currentUser }) {
   };
 
   // checkStates: null=PENDENTE, true=OK, false=NOK, 'na'=N/A
-  const abrirAuditoria = (row) => {
-    const states = {};
+  const abrirAuditoria = (row: any) => {
+    const states: Record<string, any> = {};
     checklist.forEach(it => states[it.id] = null);
     setCheckStates(states);
     setObsAudit('');

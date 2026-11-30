@@ -17,7 +17,7 @@ import { logChange } from './AuditSystem';
 import { liberarReservaDaOp } from './Estoque';
 import { Botao } from './Interface';
 
-export const DESTINOS_DEVOLUCAO = {
+export const DESTINOS_DEVOLUCAO: Record<string, any> = {
   almox: {
     rotulo: 'Almoxarifado — refazer o kiting',
     ajuda: 'Kit errado, serial trocado ou item faltando. A OP volta para o Almoxarifado com o kit zerado.',
@@ -40,7 +40,7 @@ export const DESTINOS_DEVOLUCAO = {
   },
 };
 
-export async function devolverOp({ opl, destino, motivo, setorOrigem, currentUser }) {
+export async function devolverOp({ opl, destino, motivo, setorOrigem, currentUser }: { opl?: any; destino?: any; motivo?: any; setorOrigem?: any; currentUser?: any }) {
   const d = DESTINOS_DEVOLUCAO[destino];
   const agora = new Date().toISOString();
   const texto = `${setorOrigem}: ${motivo}`;
@@ -74,7 +74,7 @@ export async function devolverOp({ opl, destino, motivo, setorOrigem, currentUse
   return null;
 }
 
-export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], currentUser, onClose, onFeito }) {
+export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], currentUser, onClose, onFeito }: { opl?: any; setorOrigem?: any; destinos?: any; currentUser?: any; onClose?: any; onFeito?: any }) {
   const [destino, setDestino] = useState(destinos[0]);
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -96,7 +96,7 @@ export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], curren
         <div className="acn-modal-corpo">
           <label className="acn-label">Para onde?</label>
           <div role="radiogroup" className="acn-dvo-opcoes">
-            {destinos.map(k => {
+            {destinos.map((k: string) => {
               const d = DESTINOS_DEVOLUCAO[k];
               const sel = destino === k;
               return (

@@ -14,7 +14,7 @@ const ORDENS = [
   { id: 'prestador', rotulo: 'Prestador' },
   { id: 'tipo', rotulo: 'Tipo de serviço' },
 ];
-const RANK_SITUACAO = { solicitado: 0, agendado: 1, realizado: 2, cancelado: 3 };
+const RANK_SITUACAO: Record<string, number> = { solicitado: 0, agendado: 1, realizado: 2, cancelado: 3 };
 const nulosPorUltimo = (a: any, b: any) => (!a && !b ? 0 : !a ? 1 : !b ? -1 : (a < b ? -1 : a > b ? 1 : 0));
 
 function ordenar(lista: any[], ordem: string, mapaTipos: Map<string, any>, mapaPrestadores: Map<string, any>) {
@@ -33,7 +33,7 @@ function ordenar(lista: any[], ordem: string, mapaTipos: Map<string, any>, mapaP
   return c;
 }
 
-export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover }) {
+export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover }: { servicos?: any; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje?: any; currentUser?: any; verValor?: any; aoAbrir?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any }) {
   const [ordem, setOrdem] = useState('situacao');
   const linhas = useMemo(() => ordenar(servicos, ordem, mapaTipos, mapaPrestadores), [servicos, ordem, mapaTipos, mapaPrestadores]);
   const totais = useMemo(() => {

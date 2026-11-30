@@ -718,7 +718,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
         try { guardado = JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch (_) {}
         const merged = { ...currentUserProp, ...(guardado.id === currentUserProp.id ? guardado : {}), ...data };
         // só troca o estado quando algo mudou de fato (nome, perfil, abas…): evita refazer a tela toda a cada volta à aba
-        setCurrentUser(prev => JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged);
+        setCurrentUser((prev: any) => JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged);
         // Atualiza localStorage para próximo login não precisar recarregar
         try { localStorage.setItem('user', JSON.stringify(merged)); } catch(_) {}
       });
@@ -1204,7 +1204,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       case 'nfc':          return <VeiculosNfcTab currentUser={currentUser} />;
       case 'clientes':     return <ClientesTab currentUser={currentUser} />;
       case 'crm':          return <CrmTab currentUser={currentUser} />;
-      case 'cotacoes':     return <CotacoesTab currentUser={currentUser} onAbrirCrmCard={(id) => { irParaRegistro('crm', 'card', String(id), { dica: 'analise' }); }} />;
+      case 'cotacoes':     return <CotacoesTab currentUser={currentUser} onAbrirCrmCard={(id: any) => { irParaRegistro('crm', 'card', String(id), { dica: 'analise' }); }} />;
       case 'licitacoes':   return <LicitacoesTab currentUser={currentUser} />;
       case 'rh':           return <RHTab currentUser={currentUser} />;
       case 'comissoes_tecnicos': return <ComissoesTecnicosStandalone currentUser={currentUser} />;
@@ -1314,13 +1314,13 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
         ['titulo_norm', 'numero_opl_norm', 'cliente_nome_norm', 'descricao_norm'], termo).limit(6),
     ]);
     const res = [
-      ...(r1.data||[]).map(r => ({ _tipo:'crm', ...r })),
-      ...(r2.data||[]).map(r => ({ _tipo:'opl', ...r })),
-      ...(r3.data||[]).map(r => ({ _tipo:'os',  ...r })),
-      ...(r4.data||[]).map(r => ({ _tipo:'licitacao', ...r })),
-      ...(r5.data||[]).map(r => ({ _tipo:'item',       ...r })),
-      ...(r6.data||[]).map(r => ({ _tipo:'produto',    ...r })),
-      ...(r7.data||[]).map(r => ({ _tipo:'engenharia', ...r })),
+      ...(r1.data||[]).map((r: any) => ({ _tipo:'crm', ...r })),
+      ...(r2.data||[]).map((r: any) => ({ _tipo:'opl', ...r })),
+      ...(r3.data||[]).map((r: any) => ({ _tipo:'os',  ...r })),
+      ...(r4.data||[]).map((r: any) => ({ _tipo:'licitacao', ...r })),
+      ...(r5.data||[]).map((r: any) => ({ _tipo:'item',       ...r })),
+      ...(r6.data||[]).map((r: any) => ({ _tipo:'produto',    ...r })),
+      ...(r7.data||[]).map((r: any) => ({ _tipo:'engenharia', ...r })),
     ];
     setGlobalResultados(res);
     setGlobalBuscando(false);
@@ -1835,7 +1835,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       <AvisoSistemaWidget currentUser={currentUser} />
       <ContatoAlertWidget currentUser={currentUser} />
       <ContatoComercialAlertWidget currentUser={currentUser} />
-      <ChatWidget currentUser={currentUser} onNavigate={(tab) => { irParaTela(tab); }} />
+      <ChatWidget currentUser={currentUser} onNavigate={(tab: string) => { irParaTela(tab); }} />
       {/* 04/11/2026: a viagem aberta pela Menção para quem não tem a aba Viagens (Adaptação, Financeiro, Comercial preenchem a sua parte). 26/11/2026 (Fase 5): agora é a janela da viagem aberta pelo
           endereço (#/viagem/<código>), para qualquer pessoa, também depois de um F5 e em link colado */}
       <ViagemDoEndereco currentUser={currentUser} />
@@ -1871,9 +1871,9 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       {/* Painel de Avisos: datas do calendário para cuidar + andamento das OPs */}
       {showAvisosOp && (
         <AvisosOpPanel currentUser={currentUser} onClose={() => setShowAvisosOp(false)}
-          onCountChange={n => setAvisosOpCount(n)}
-          onCountChangeCalendario={n => setAvisosCalCount(n)}
-          onNavigate={(tab) => { setShowAvisosOp(false); irParaTela(tab); }} />
+          onCountChange={(n: number) => setAvisosOpCount(n)}
+          onCountChangeCalendario={(n: number) => setAvisosCalCount(n)}
+          onNavigate={(tab: string) => { setShowAvisosOp(false); irParaTela(tab); }} />
       )}
 
       {/* Painel lateral de Menções */}

@@ -98,7 +98,7 @@ export async function estruturaParaDemanda(produtoId: string) {
 }
 
 // ── Busca no cadastro (produtos e itens do catálogo) ─────────────────────────
-export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categoriaPreferida = '' }) {
+export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categoriaPreferida = '' }: { valor?: any; onTexto?: any; onEscolher?: any; placeholder?: any; categoriaPreferida?: any }) {
   const [sugestoes, setSugestoes] = useState<any[]>([]);
   const [aberto, setAberto] = useState(false);
   const timer = useRef<any>(null);
@@ -163,7 +163,7 @@ export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categori
     if (s.tipo === 'produto') {
       set(i, { nome: s.nome, produto_id: s.id, produto_codigo: s.codigo || null, item_id: null, estrutura: [], ...marcaDoCadastro(s) });
       const estrutura = s.temEstrutura ? await estruturaParaDemanda(s.id) : [];
-      onChange(itens.map((x, j) => j === i ? { ...x, nome: s.nome, produto_id: s.id, produto_codigo: s.codigo || null, item_id: null, estrutura, ...marcaDoCadastro(s) } : x));
+      onChange(itens.map((x, j) => j === i ? { ...x, nome: s.nome, produto_id: s.id, produto_codigo: s.codigo || null, item_id: null as string | null, estrutura, ...marcaDoCadastro(s) } : x));
     } else {
       set(i, { nome: s.nome, item_id: s.id, produto_id: null, produto_codigo: s.codigo || null, estrutura: [], ...marcaDoCadastro(s) });
     }
@@ -184,8 +184,8 @@ export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categori
             <div className="acn-dmi-linha">
               <BuscaCadastro valor={it.nome} categoriaPreferida={categoriaPreferida}
                 placeholder={categoriaPreferida ? `Modelo (${categoriaPreferida}) ou nome do item` : 'Nome do item — digite ou busque no cadastro'}
-                onTexto={v => set(i, { nome: v, ...(it.produto_id || it.item_id ? { produto_id: null, item_id: null, produto_codigo: null, estrutura: [] } : {}) })}
-                onEscolher={s => escolher(i, s)} />
+                onTexto={(v: string) => set(i, { nome: v, ...(it.produto_id || it.item_id ? { produto_id: null, item_id: null, produto_codigo: null, estrutura: [] } : {}) })}
+                onEscolher={(s: any) => escolher(i, s)} />
               <input type="number" min="0" step="any" value={it.quantidade} aria-label="Quantidade" className="acn-input acn-dmi-qtd"
                 onChange={e => set(i, { quantidade: e.target.value })} />
               {comSetor && (
@@ -229,7 +229,7 @@ export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categori
   );
 }
 
-function TabelaEstrutura({ estrutura, quantidade }) {
+function TabelaEstrutura({ estrutura, quantidade }: { estrutura?: any; quantidade?: any }) {
   return (
     <table className="acn-dmi-estr">
       <thead>
@@ -241,7 +241,7 @@ function TabelaEstrutura({ estrutura, quantidade }) {
         </tr>
       </thead>
       <tbody>
-        {(estrutura || []).map((e, k) => (
+        {(estrutura || []).map((e: any, k: number) => (
           <tr key={k}>
             <td className="cod">{e.codigo || '—'}</td>
             <td>{e.nome}</td>

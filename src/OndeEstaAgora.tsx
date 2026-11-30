@@ -19,9 +19,9 @@ import { mdiMapMarkerOutline, mdiTimerOutline, mdiAlertOutline, mdiTruckOutline,
 
 /** A faixa, com os dados já em mãos (o Dossiê carrega os seus e repassa). */
 /** 12e80 (25/11/2026): `falhas` = nomes do que não se conseguiu ler (vêm de `carregarDossie().falhas`). A faixa nunca afirma "sem pendência", "sem frete" ou "sem registro" quando foi a leitura que falhou. */
-export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = null, carregando = false, falhas = [] }) {
+export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = null, carregando = false, falhas = [] }: { op?: any; vinculos?: any; logs?: any; onAbrirDossie?: any; carregando?: any; falhas?: any }) {
   if (!op) return null;
-  const naoLeu = (re) => (falhas || []).some(f => re.test(f));
+  const naoLeu = (re: RegExp) => (falhas || []).some((f: string) => re.test(f));
   const semPendencias = naoLeu(/demandas|compras|ajustes/i);
   const semFrete = naoLeu(/fretes/i);
   const semHistorico = naoLeu(/hist[óo]rico/i);
@@ -31,8 +31,8 @@ export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = nu
   const desde = desdeQuandoNaEtapa(op, logs);
   const dias = desde ? diasDesde(desde.data) : null;
   const pend = pendenciasEmAberto(vinculos);
-  const fretes = vinculos.filter(v => v.grupo === 'frete')
-    .sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')));
+  const fretes = vinculos.filter((v: any) => v.grupo === 'frete')
+    .sort((a: any, b: any) => String(b.data || '').localeCompare(String(a.data || '')));
   const frete = fretes[0];
   const nf = op.numero_nf || op.nfe;
 
@@ -106,7 +106,7 @@ export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = nu
  *  decisão do usuário em 29/09/2026. `pendencias` são só as de fabricação/compra que ainda
  *  não fecharam as três etapas (índice de OpPendencias); o Dossiê conta mais tipos. */
 /** 26/11/2026 (pendências não lidas): `pendenciasNaoLidas` = nomes do que o banco recusou ler. Sem número de pendências na célula não quer dizer "nenhuma": com a leitura recusada ela diz, em vermelho, que não leu. */
-export function OndeEstaCelula({ op, desde = null, pendencias = [], pendenciasNaoLidas = [] }) {
+export function OndeEstaCelula({ op, desde = null, pendencias = [], pendenciasNaoLidas = [] }: { op?: any; desde?: any; pendencias?: any; pendenciasNaoLidas?: any }) {
   if (!op) return null;
   const et = etapaDaOp(op.status_geral, op);
   const dias = desde ? diasDesde(desde.data) : null;
@@ -133,7 +133,7 @@ export function OndeEstaCelula({ op, desde = null, pendencias = [], pendenciasNa
       )}
       {pendencias.length > 0 && (
         <div className="acn-oea-cel-pend"
-          title={pendencias.map(p => `${p.setor || 'Setor'}: ${p.titulo}`).join('\n')}>
+          title={pendencias.map((p: any) => `${p.setor || 'Setor'}: ${p.titulo}`).join('\n')}>
           <Icone path={mdiAlertOutline} size={12} /> {pendencias.length} pend.
         </div>
       )}
@@ -143,7 +143,7 @@ export function OndeEstaCelula({ op, desde = null, pendencias = [], pendenciasNa
 
 /** Versão que busca os próprios dados: para o detalhe da OP, que pode receber uma linha
  *  parcial de uma lista (sem as datas dos marcos) — por isso relê a OP inteira. */
-export function OndeEstaAgoraAuto({ op, onAbrirDossie = null }) {
+export function OndeEstaAgoraAuto({ op, onAbrirDossie = null }: { op?: any; onAbrirDossie?: any }) {
   const [dados, setDados] = useState(null);
   useEffect(() => {
     if (!op?.id) return;

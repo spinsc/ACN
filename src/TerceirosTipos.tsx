@@ -11,7 +11,7 @@ import {
 } from './TerceirosModelo';
 
 /** Janela de cadastro/edição de um tipo. */
-export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }) {
+export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }: { tipo?: any; tipos?: any; onClose?: any; aoSalvar?: any; currentUser?: any }) {
   const [form, setForm] = useState(() => formDoTipo(tipo, tipos));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -83,7 +83,7 @@ export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }
 }
 
 /** A aba "Tipos de serviço": a lista com as regras de cada um; cadastrar, editar, desativar e reativar (o Admin e quem ele autorizou). */
-export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar, currentUser }) {
+export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar, currentUser }: { tipos?: any; prestadores?: any; erro?: any; onMudou?: any; podeEditar?: any; currentUser?: any }) {
   const [modal, setModal] = useState<any>(null);       // { tipo } | {}
   const [aviso, setAviso] = useState('');
 
@@ -123,7 +123,7 @@ export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Tipo</th><th>Quem marca a data</th><th>Onde costuma ser feito</th><th title="Usa ordem de serviço em lote: vários carros ou peças vão juntos numa só ordem, assinada pelo prestador">Ordem em lote</th><th>Prestadores</th>{podeEditar && <th>Posição</th>}{podeEditar && <th>Ações</th>}</tr></thead>
           <tbody>
-            {tipos.map(t => (
+            {tipos.map((t: any) => (
               <tr key={t.id} className={t.ativo ? '' : 'acn-terc-inativo'}>
                 <td><strong>{t.nome}</strong>{!t.ativo && <> <Selo familia="neutro" ponto={false}>Inativo</Selo></>}</td>
                 <td>{rotuloDeQuemMarca(t.quem_marca_data)}</td>

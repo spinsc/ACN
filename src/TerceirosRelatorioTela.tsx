@@ -12,7 +12,7 @@ import {
 } from './TerceirosRelatorio';
 import { imprimirRelatorio } from './TerceirosRelatorioImpressao';
 
-const LEITURA_VAZIA = { lista: [], erro: null, erroDosPagamentos: null, lido: false, mes: '' };
+const LEITURA_VAZIA = { lista: [] as any[], erro: null as string | null, erroDosPagamentos: null as string | null, lido: false, mes: '' };
 const FAMILIA_DO_PAGAMENTO: Record<string, Familia> = { 'Pago': 'ok', 'Pedido ao Financeiro': 'info', 'A pedir': 'atencao', 'Não conferido': 'neutro', 'Sem valor a pagar': 'neutro' };
 
 const Diferenca = ({ valor }: { valor: number | null }) => {
@@ -22,7 +22,7 @@ const Diferenca = ({ valor }: { valor: number | null }) => {
 };
 const plural = (n: number, um: string, varios: string): string => `${n} ${n === 1 ? um : varios}`;
 
-export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, currentUser, hoje, aoAbrirServico }) {
+export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, currentUser, hoje, aoAbrirServico }: { mapaTipos?: any; mapaPrestadores?: any; verValor?: any; currentUser?: any; hoje?: any; aoAbrirServico?: any }) {
   const mesDeHoje = mesDaData(hoje);
   const [mes, setMes] = useState<string>(mesDeHoje);
   const [leitura, setLeitura] = useState<any>(LEITURA_VAZIA);
@@ -219,7 +219,7 @@ export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, cur
 }
 
 /** A lista de um prestador: o que ele fez no mês e, abaixo, o que ainda está agendado (e o que ficou sem baixa de meses anteriores). */
-function DetalheDoPrestador({ dele, tipoDe, verValor, aoAbrirServico }) {
+function DetalheDoPrestador({ dele, tipoDe, verValor, aoAbrirServico }: { dele?: any; tipoDe?: any; verValor?: any; aoAbrirServico?: any }) {
   const linhaDoRealizado = (s: any) => {
     const pag = rotuloDoPagamentoNoRelatorio(s);
     return (
