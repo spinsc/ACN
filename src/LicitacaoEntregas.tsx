@@ -26,12 +26,12 @@ import { CampoCep } from './CampoCep';
 import { conferirCepAntesDeSalvar, cepParaGravar } from './Cep';
 import { explicarErroDoBanco } from './ErroDoBanco';
 
-const n = (v) => Number(String(v ?? '').replace(',', '.')) || 0;
-const fmtQ = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-const fmtD = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
+const n = (v: any) => Number(String(v ?? '').replace(',', '.')) || 0;
+const fmtQ = (v: any) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+const fmtD = (d: any) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
 const hoje = () => hojeISO();
 
-export const textoEndereco = (e) => e
+export const textoEndereco = (e: any) => e
   ? [e.identificacao, [e.cidade, e.uf].filter(Boolean).join('/')].filter(Boolean).join(' — ') || '(endereço sem nome)'
   : '—';
 
@@ -42,7 +42,7 @@ const SEM_LINHA = 'o banco não alterou nenhuma linha (o registro pode ter sido 
 // ═════════════════════════════════════════════════════════════════════════════
 const END_VAZIO = { identificacao:'', endereco:'', cidade:'', uf:'', cep:'' };
 
-export function EnderecosEntrega({ licitacaoId }) {
+export function EnderecosEntrega({ licitacaoId }: { licitacaoId?: any }) {
   const [lista, setLista] = useState([]);
   const [leu, setLeu] = useState(false);            // já leu ao menos uma vez com sucesso
   const [erroLeitura, setErroLeitura] = useState('');
@@ -59,7 +59,7 @@ export function EnderecosEntrega({ licitacaoId }) {
   }, [licitacaoId]);
   useEffect(() => { carregar(); }, [carregar]);
 
-  const abrir = (e) => { setEditando(e ? e.id : 'novo'); setForm(e ? { ...END_VAZIO, ...e } : END_VAZIO); };
+  const abrir = (e: any) => { setEditando(e ? e.id : 'novo'); setForm(e ? { ...END_VAZIO, ...e } : END_VAZIO); };
 
   const salvar = async () => {
     if (ocupado.current) return;
@@ -84,7 +84,7 @@ export function EnderecosEntrega({ licitacaoId }) {
     } finally { ocupado.current = false; setSalvando(false); }
   };
 
-  const remover = async (e) => {
+  const remover = async (e: any) => {
     // pedido que usava este endereço fica sem endereço (on delete set null), não some
     if (!await confirmar(`Remover o endereço "${textoEndereco(e)}"?`)) return;
     const { data, error } = await supabase.from('licitacao_enderecos').delete().eq('id', e.id).select('id');
@@ -148,10 +148,10 @@ export function EnderecosEntrega({ licitacaoId }) {
 
 /** Formação de preço de onde importar os itens do edital: a vencedora; senão a
  *  finalizada mais recente; senão a mais recente. Devolve { formacao, erro }: leitura recusada NÃO é "sem formação". */
-async function formacaoDaLicitacao(licitacaoId) {
+async function formacaoDaLicitacao(licitacaoId: any) {
   const { data: vinc, error: erroVinc } = await supabase.from('cotacoes_precos_vinculos').select('cotacao_id')
     .eq('tipo', 'licitacao').eq('processo_id', licitacaoId);
-  if (erroVinc) return { formacao: null, erro: erroVinc };
+  if (erroVinc) return { formacao: null as any, erro: erroVinc };
   const ids = (vinc || []).map(v => v.cotacao_id);
   let q = supabase.from('cotacoes_precos').select('id,nome,versao,vencedora,status,itens,parametros_globais,criado_em');
   q = ids.length ? q.or(`licitacao_id.eq.${licitacaoId},id.in.(${ids.join(',')})`) : q.eq('licitacao_id', licitacaoId);
@@ -163,7 +163,7 @@ async function formacaoDaLicitacao(licitacaoId) {
 
 /** Liga o pedido à OP que acabou de ser criada. Devolve { ok, erro }; "0 linhas" conta como falha: o pedido continuaria
  *  oferecendo "Gerar OP" e uma segunda OP seria criada para o mesmo pedido. */
-export async function ligarPedidoAOp(pedidoId, op) {
+export async function ligarPedidoAOp(pedidoId: any, op: any) {
   const base = String(op?.opl || '').replace(/\/\d+$/, '');   // lote: liga ao número base
   const { data, error } = await supabase.from('licitacao_pedidos').update({ opl_id: op.id, opl: base }).eq('id', pedidoId).select('id');
   if (error) return { ok: false, erro: explicarErroDoBanco(error) };
@@ -171,11 +171,11 @@ export async function ligarPedidoAOp(pedidoId, op) {
   return { ok: true, erro: '' };
 }
 
-function Linha({ children, adit = false }) {
+function Linha({ children, adit = false }: { children?: any; adit?: any }) {
   return <div className={`acn-ce-linha${adit ? ' adit' : ''}`}>{children}</div>;
 }
 
-export function ContratoEntregas({ licit, currentUser }) {
+export function ContratoEntregas({ licit, currentUser }: { licit?: any; currentUser?: any }) {
   const [itens, setItens] = useState([]);
   const [pedidos, setPedidos] = useState([]);
   const [aditivos, setAditivos] = useState([]);
@@ -208,7 +208,7 @@ export function ContratoEntregas({ licit, currentUser }) {
   }, [licit.id, leu]);
   useEffect(() => { carregar(); }, [licit.id]);
 
-  const saldoDe = (item) => {
+  const saldoDe = (item: any) => {
     const adit = aditivos.filter(x => x.item_id === item.id).reduce((s, x) => s + n(x.quantidade), 0);
     const ped  = pedidos.filter(x => x.item_id === item.id).reduce((s, x) => s + n(x.quantidade), 0);
     return { adit, ped, total: n(item.quantidade_contratada) + adit, saldo: n(item.quantidade_contratada) + adit - ped };
@@ -284,7 +284,7 @@ export function ContratoEntregas({ licit, currentUser }) {
     } finally { ocupado.current = false; setSalvando(false); }
   };
 
-  const remover = async (tabela, reg, descricao, pergunta = undefined) => {
+  const remover = async (tabela: any, reg: any, descricao: any, pergunta: any = undefined) => {
     if (tabela === 'licitacao_pedidos' && reg.opl && !await confirmar(`Este pedido já gerou a OP ${reg.opl}. Remover o pedido NÃO apaga a OP.\n\nRemover o pedido mesmo assim?`)) return;
     if (tabela !== 'licitacao_pedidos' || !reg.opl) { if (!await confirmar(pergunta || `Remover ${descricao}?`)) return; }
     const { data, error } = await supabase.from(tabela).delete().eq('id', reg.id).select('id');
@@ -293,7 +293,7 @@ export function ContratoEntregas({ licit, currentUser }) {
     carregar();
   };
   // o item some com todos os pedidos e aditivos: a pergunta diz quantos são, e se algum pedido já virou OP (a OP não é apagada)
-  const removerItem = (item) => {
+  const removerItem = (item: any) => {
     const peds = pedidos.filter(p => p.item_id === item.id), adits = aditivos.filter(a => a.item_id === item.id);
     const comOp = peds.filter(p => p.opl).map(p => p.opl);
     const contagem = `${peds.length} pedido(s) e ${adits.length} aditivo(s)`;
@@ -302,7 +302,7 @@ export function ContratoEntregas({ licit, currentUser }) {
   };
 
   // ── pedido → OP (abre a Nova OP já preenchida; ao salvar, liga a OP ao pedido) ──
-  const gerarOp = (pedido) => {
+  const gerarOp = (pedido: any) => {
     const item = itens.find(i => i.id === pedido.item_id);
     const end = enderecos.find(e => e.id === pedido.endereco_id);
     const qtd = Math.max(1, Math.round(n(pedido.quantidade)));
@@ -331,7 +331,7 @@ export function ContratoEntregas({ licit, currentUser }) {
     try { localStorage.setItem('acn_nova_op_prefill', JSON.stringify(prefill)); } catch {}
     setOpPara(pedido);
   };
-  const aoCriarOp = async (op, tipo) => {
+  const aoCriarOp = async (op: any, tipo: any) => {
     if (!opPara) return;
     if (tipo && tipo !== 'op') {
       mostrarAviso(`Foi criada uma ${String(tipo).toUpperCase()}, e não uma OP: o pedido continua sem OP. Se queria a OP, use "Gerar OP" de novo.`, 'atencao');
@@ -349,7 +349,7 @@ export function ContratoEntregas({ licit, currentUser }) {
   if (carregando) return <div className="acn-ce-mudo acn-ce-carregando">Carregando contrato...</div>;
 
   const F = form;
-  const campo = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const campo = (k: any, v: any) => setForm((f: any) => ({ ...f, [k]: v }));
   const falhouTudo = !leu;   // a primeira leitura não deu certo: nada de mostrar "contrato vazio" nem oferecer importar ou + Item
 
   return (

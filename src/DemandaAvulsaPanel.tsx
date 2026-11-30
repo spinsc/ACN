@@ -142,7 +142,7 @@ function etapaVencida(e: any) {
 // ─────────────────────────────────────────────────────────────────────────────
 // CARD DE ETAPA (dentro do ModalDetalhe)
 // ─────────────────────────────────────────────────────────────────────────────
-function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora }) {
+function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora }: { etapa?: any; idx?: any; total?: any; onUpdate?: any; currentUser?: any; demandaId?: any; agora?: any }) {
   const [obsExec, setObsExec] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [mostrarReprog, setMostrarReprog] = useState(false);
@@ -398,7 +398,7 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
 // MODAL DE DETALHE / EDIÇÃO
 // ─────────────────────────────────────────────────────────────────────────────
 // 26/11/2026 (Fase 5 do plano de endereços): exportada para o `DemandaDoEndereco` abri-la por cima de qualquer tela, quando o endereço #/demanda/<código> a pede
-export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh }) {
+export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh }: { demanda?: any; currentUser?: any; onClose?: any; onRefresh?: any }) {
   const [d, setD] = useState(initial);
   useEnderecoDaDemanda(d, onClose);   // a janela da demanda tem endereço próprio (#/demanda/<código>), seja qual for o painel que a abriu
   const agora = useAgora();   // o relógio da tela: a pausa das 17:48 aparece sem ninguém recarregar
@@ -1218,7 +1218,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
   );
 }
 
-function InfoBlock({ label, value, alert = null, tom = null }) {   // `tom` no lugar da cor escrita: "prio-alta", "info"…
+function InfoBlock({ label, value, alert = null, tom = null }: { label?: any; value?: any; alert?: any; tom?: any }) {   // `tom` no lugar da cor escrita: "prio-alta", "info"…
   return (
     <div className="acn-dav-inf-1">
       <div className="acn-dav-inf-2">{label}</div>
@@ -1238,15 +1238,15 @@ const etapaVazia = (num: number) => ({
   responsavel_email: '',
   prazo: '',
   obs_criacao: '',
-  obs_execucao: [],
+  obs_execucao: [] as any[],
   status: 'Pendente',
-  data_inicio: null,
-  data_fim: null,
+  data_inicio: null as string | null,
+  data_fim: null as string | null,
   // Vínculo opcional dessa etapa específica a um processo (OP/OS/PV/Compra/OFI)
   // — independente do vínculo (também opcional) da demanda como um todo.
-  vinculo_tipo: null,
-  vinculo_id: null,
-  vinculo_descricao: null,
+  vinculo_tipo: null as string | null,
+  vinculo_id: null as string | null,
+  vinculo_descricao: null as string | null,
 });
 
 export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoInicial, origem, onClose, onSaved }: {
@@ -1508,7 +1508,7 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
               </label>
               <MencaoTextarea className="acn-dav-g-6" value={form.descricao} onChange={v=>set('descricao',v)} rows={2} />
             </div>
-            {campos.pintura && <PinturaCampos valor={pintura} onChange={v => setPintura(p => ({ ...p, ...v }))} />}
+            {campos.pintura && <PinturaCampos valor={pintura} onChange={(v: any) => setPintura(p => ({ ...p, ...v }))} />}
             <ItensDemandaEditor itens={itens} onChange={setItens} categoriaPreferida={CATEGORIA_DO_SETOR[setorAlvo] || ''}
               comValor={!!campos.valorItens} comFornecedor={!!campos.valorItens} dica={campos.valorItens ? 'Valor é opcional: se não souber, o comprador completa.' : ''}
               titulo={setorAlvo === 'Compras' ? 'Itens a comprar' : CATEGORIA_DO_SETOR[setorAlvo] ? 'Modelos e quantidades' : 'Itens (opcional)'} />

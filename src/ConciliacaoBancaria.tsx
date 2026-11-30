@@ -118,7 +118,7 @@ function lerCsv(texto: string) {
     vistos[base] = (vistos[base] || 0) + 1;
     return { data, valor, descricao, documento: cDoc >= 0 ? c[cDoc] || null : null, chave: `${base}|${vistos[base]}` };
   }).filter(l => l.data && Number.isFinite(l.valor) && l.valor !== 0 && !/saldo/i.test(l.descricao || ''));
-  return { conta: '', lancamentos, saldoFinal: null };
+  return { conta: '', lancamentos, saldoFinal: null as number | null };
 }
 
 // ── Candidatos do sistema para conciliar ─────────────────────────────────────
@@ -167,7 +167,7 @@ async function carregarCandidatos() {
   ].filter(c => Number.isFinite(c.valor) && c.valor > 0);
   return { lista, erro: falhas.length ? `Não foi possível ler ${falhas.join('; ')}. As sugestões de conciliação podem estar incompletas.` : '' };
 }
-const ROTULO_TIPO = { opl: 'OP faturada', faturamento_compra: 'Faturamento de compra', compra: 'Pedido de compra', despesa: 'Despesa', centro_custo: 'Centro de custo' };
+const ROTULO_TIPO: Record<string, string> = { opl: 'OP faturada', faturamento_compra: 'Faturamento de compra', compra: 'Pedido de compra', despesa: 'Despesa', centro_custo: 'Centro de custo' };
 
 function sugestoes(l: any, candidatos: any[], jaUsados: Set<string>) {
   const alvo = Math.abs(Number(l.valor));
@@ -181,7 +181,7 @@ function sugestoes(l: any, candidatos: any[], jaUsados: Set<string>) {
 }
 
 // Cartão de resumo do topo: a cor mora no ponto do rótulo (família do design system); o número fica na cor do texto.
-function Kpi({ rotulo, valor, tom, sub = '' }) {
+function Kpi({ rotulo, valor, tom, sub = '' }: { rotulo?: any; valor?: any; tom?: any; sub?: any }) {
   return (
     <div className="acn-kpi">
       <span className="rot"><i data-acn-familia={tom} />{rotulo}</span>
@@ -192,7 +192,7 @@ function Kpi({ rotulo, valor, tom, sub = '' }) {
 }
 
 // ── Importação ──────────────────────────────────────────────────────────────
-function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }) {
+function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { currentUser?: any; contaPadrao?: any; onClose?: any; onImportado?: any }) {
   const [lido, setLido] = useState<any>(null);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [conta, setConta] = useState(contaPadrao || '');
@@ -274,14 +274,14 @@ function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }) {
 }
 
 // ── Conciliar um lançamento ─────────────────────────────────────────────────
-function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, onFeito, onFechar }) {
+function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, onFeito, onFechar }: { l?: any; candidatos?: any; jaUsados?: any; leituraFalhou?: any; currentUser?: any; onFeito?: any; onFechar?: any }) {
   const [busca, setBusca] = useState('');
   const [centro, setCentro] = useState<string | null>(l.centro_custo_id || null);
   const [obs, setObs] = useState(l.observacao || '');
   const sug = useMemo(() => sugestoes(l, candidatos, jaUsados), [l, candidatos, jaUsados]);
   const sentido = l.valor > 0 ? 1 : -1;
   const achados = busca.trim().length >= 2
-    ? candidatos.filter(c => c.sentido === sentido && combinaBusca(`${c.descricao} ${c.valor}`, busca)).slice(0, 8) : [];
+    ? candidatos.filter((c: any) => c.sentido === sentido && combinaBusca(`${c.descricao} ${c.valor}`, busca)).slice(0, 8) : [];
   const gravar = async (patch: any) => {
     const { error } = await supabase.from('conciliacao_lancamentos').update({
       ...patch, observacao: obs.trim() || null, conciliado_por: currentUser?.nome || null, conciliado_em: new Date().toISOString(),
@@ -290,7 +290,7 @@ function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, 
     onFeito();
   };
   const vincular = (c: any) => gravar({ status: 'conciliado', vinculo_tipo: c.tipo, vinculo_id: c.id, vinculo_descricao: c.descricao, centro_custo_id: centro });
-  const Linha = ({ c }) => (
+  const Linha = ({ c }: { c?: any }) => (
     <div className="acn-conc-linha">
       <span className="acn-conc-tipo">{ROTULO_TIPO[c.tipo]}</span>
       <span className="acn-conc-registro">{c.descricao}</span>
@@ -309,7 +309,7 @@ function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, 
       )}
       <input className="acn-input" value={busca} onChange={e => setBusca(e.target.value)}
         placeholder={sentido > 0 ? 'Procurar OP, cliente, NF...' : 'Procurar fornecedor, OC, NF, despesa...'} aria-label="Procurar registro para conciliar" />
-      {achados.map(c => <Linha key={'b' + c.tipo + c.id} c={c} />)}
+      {achados.map((c: any) => <Linha key={'b' + c.tipo + c.id} c={c} />)}
       <div className="acn-conc-centro">
         <span className="acn-label">Centro de custo</span>
         <CentroCustoSelect value={centro} onChange={setCentro} className="acn-input acn-conc-sel" />
@@ -332,7 +332,7 @@ function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, 
 }
 
 // ── Tela ─────────────────────────────────────────────────────────────────────
-export default function ConciliacaoBancaria({ currentUser }) {
+export default function ConciliacaoBancaria({ currentUser }: { currentUser?: any }) {
   const hoje = new Date();
   const [mes, setMes] = useState(String(hoje.getMonth() + 1).padStart(2, '0'));
   const [ano, setAno] = useState(String(hoje.getFullYear()));

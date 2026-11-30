@@ -14,7 +14,7 @@ import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { creditarCompraRecebida, fmtQtd, avisosDaReposicao } from './Estoque';
 import { nomeDoPedido } from './NomeDoPedido';
 import { lerEntregas, entregasDoPedido, abertasDoPedido, chaveDaEntrega, itensComPosicao, esperadoDaEntrega, receberEntrega, atualizarPedidoAposRecebimento, dataBr, dataCurta, diaDe, lerEntregasDosPedidos, frasePorFornecedor } from './ComprasEntregas';
-import { hojeISO, diaISO, Botao, Abas, Chips, Selo, Faixa, Tag } from './Interface';
+import { hojeISO, diaISO, Botao, Abas, Chips, Selo, Faixa, Tag, type Familia } from './Interface';
 import Icone from './Icone';
 import { mdiPackageDown, mdiClipboardTextClockOutline, mdiChartBar, mdiTruckOutline, mdiTrayArrowDown, mdiCheck, mdiAlertOutline, mdiPlus, mdiEyeOutline, mdiFilePdfBox, mdiImagePlusOutline, mdiClose, mdiTrashCanOutline, mdiContentSaveOutline, mdiLinkVariant, mdiLightbulbOnOutline, mdiMapMarkerOutline, mdiTruckFastOutline, mdiTrayArrowUp, mdiTagOutline, mdiPaperclip, mdiClockOutline, mdiPencilOutline } from '@mdi/js';
 import { liberarOpQuandoOFreteSai, freteSemEntrega, rotuloSemEntrega, explicacaoSemEntrega } from './FreteDaOp';
@@ -46,11 +46,11 @@ const FORM_VAZIO = {
 // ─── Peças visuais da Logística (Etapa 12b1, 30/09/2026) ─────────────────────
 // Só aparência: o filtro, as contas e o que cada tabela mostra são os de antes. Os cartões de resumo viram `acn-kpi` e o
 // tipo do manifesto vira `Selo` (uma cor por família, igual às outras telas: recebimento verde, envio azul, transferência âmbar).
-const TOM_KPI = { neutro: 'var(--acn-neutral)', atencao: 'var(--acn-warn)', info: 'var(--acn-info)', ok: 'var(--acn-ok)', erro: 'var(--acn-bad)' };
-function Indicadores({ itens, carregando = false }) {
+const TOM_KPI: Record<string, string> = { neutro: 'var(--acn-neutral)', atencao: 'var(--acn-warn)', info: 'var(--acn-info)', ok: 'var(--acn-ok)', erro: 'var(--acn-bad)' };
+function Indicadores({ itens, carregando = false }: { itens?: any; carregando?: any }) {
   return (
     <div className="acn-kpis">
-      {itens.map(k => (
+      {itens.map((k: any) => (
         <div key={k.l} className="acn-kpi">
           <span className="rot"><i style={{ background: TOM_KPI[k.tom || 'neutro'] }} />{k.l}</span>
           <span className="val acn-num">{carregando ? '...' : k.v}</span>
@@ -60,8 +60,8 @@ function Indicadores({ itens, carregando = false }) {
     </div>
   );
 }
-const FAMILIA_TIPO = { Recebimento: 'ok', Envio: 'info', Transferencia: 'atencao' };
-const SeloTipo = ({ tipo }) => <Selo familia={FAMILIA_TIPO[tipo] || 'neutro'} ponto={false}>{tipo}</Selo>;
+const FAMILIA_TIPO: Record<string, Familia> = { Recebimento: 'ok', Envio: 'info', Transferencia: 'atencao' };
+const SeloTipo = ({ tipo }: { tipo?: any }) => <Selo familia={FAMILIA_TIPO[tipo] || 'neutro'} ponto={false}>{tipo}</Selo>;
 
 // ─── Relatório de Movimentação (IN/OUT) por Período e Tipo ───────────────────
 function RelatorioLogistica() {
@@ -83,13 +83,13 @@ function RelatorioLogistica() {
     setCarregando(false);
   };
 
-  const fmtDt = (d) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
+  const fmtDt = (d: any) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
 
   const recebimentos   = dados.filter(m => m.tipo === 'Recebimento');
   const envios         = dados.filter(m => m.tipo === 'Envio');
   const transferencias = dados.filter(m => m.tipo === 'Transferencia');
-  const somaQtd  = (lista) => lista.reduce((a,m)=>a+(Number(m.quantidade)||0),0);
-  const somaPeso = (lista) => lista.reduce((a,m)=>a+(Number(m.peso)||0),0);
+  const somaQtd  = (lista: any) => lista.reduce((a: any,m: any)=>a+(Number(m.quantidade)||0),0);
+  const somaPeso = (lista: any) => lista.reduce((a: any,m: any)=>a+(Number(m.peso)||0),0);
   const saldoQtd = somaQtd(recebimentos) - somaQtd(envios);
 
   // Agrupado por tipo de mercadoria
@@ -203,7 +203,7 @@ const VAZIO_FRETE = {
   valor_nota: '', quantidade_volumes: '', peso_total: '',
   medida_altura: '', medida_largura: '', medida_comprimento: '',
   // Vínculo a processo (OP/OS ou Licitação) — null = motivo só em texto livre (descricao)
-  vinculo_tipo: null, vinculo_id: null, vinculo_desc: '',
+  vinculo_tipo: null as string | null, vinculo_id: null as string | null, vinculo_desc: '',
 };
 const VAZIO_COTACAO_FRETE = { transportadora_nome: '', valor: '', condicao_pagamento: '', prazo_entrega: '' };
 
@@ -835,7 +835,7 @@ function FretesPanel({ currentUser }: any) {
     resolverMencoesRespondidas({ contexto: 'frete_aprovacao', contextoId: modalFrete.id, autorId: currentUser?.id, autorNome: currentUser?.nome });
     await supabase.from('pcp_aprovacoes_fretes').update({ status: 'cancelado' })
       .eq('frete_id', modalFrete.id).eq('status', 'pendente');
-    const novoRowRej = { status: 'Cotação', vencedora_id: null, justificativa_vencedora: null };
+    const novoRowRej = { status: 'Cotação', vencedora_id: null as string | null, justificativa_vencedora: null as string | null };
     await supabase.from('pcp_fretes').update(novoRowRej).eq('id', modalFrete.id);
     logChange({ module: 'logistica', entityType: 'pcp_fretes', entityId: modalFrete.id, changeType: 'UPDATE',
       oldRow: modalFrete, newRow: { ...modalFrete, ...novoRowRej }, user: currentUser,
@@ -1990,7 +1990,7 @@ function PainelRecebimento({ currentUser }: any) {
   );
 }
 
-export default function LogisticaTab({ currentUser }) {
+export default function LogisticaTab({ currentUser }: { currentUser?: any }) {
   // 26/11/2026 (plano de endereços, Fase 4): a aba aberta tem endereço na barra (`#/logistica/fretes`); a aba de sempre, o Histórico, é `#/logistica`.
   // 26/11/2026: o recado da Menção de frete (`frete_aprovacao`) só é atendido pelo painel de Fretes, que só existe com a aba Fretes aberta; a Logística abre no Histórico e o clique
   // na Menção não abria o frete (o recado ficava guardado, esperando). Quem chega com esse recado parte da aba Fretes (`inicial`: o endereço, se disser a aba, manda) e, com a tela
@@ -2014,14 +2014,14 @@ export default function LogisticaTab({ currentUser }) {
   const [modalDetalhes, setModalDetalhes] = useState(null);
   const fileRef = useRef(null);
 
-  const carregarScript = (url) => new Promise<any>((res: (v?: any) => void, rej) => {
+  const carregarScript = (url: any) => new Promise<any>((res: (v?: any) => void, rej) => {
     if (document.querySelector(`script[src="${url}"]`)) { res(); return; }
     const s = document.createElement('script'); s.src = url;
     s.onload = res; s.onerror = rej;
     document.head.appendChild(s);
   });
 
-  const gerarPDF = async (m) => {
+  const gerarPDF = async (m: any) => {
     try {
       await carregarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
       await carregarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
@@ -2029,11 +2029,11 @@ export default function LogisticaTab({ currentUser }) {
 
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const fmtDt = (d) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
-    const fmtDtHr = (d) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+    const fmtDt = (d: any) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
+    const fmtDtHr = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
 
     // Cor do tipo
-    const corTipoRGB = { Recebimento:[34,197,94], Envio:[59,130,246], Transferencia:[245,158,11] }[m.tipo] || [148,163,184];
+    const corTipoRGB = ({ Recebimento:[34,197,94], Envio:[59,130,246], Transferencia:[245,158,11] } as Record<string, number[]>)[m.tipo] || [148,163,184];
 
     // Cabecalho principal
     doc.setFillColor(30, 41, 59);
@@ -2175,12 +2175,12 @@ export default function LogisticaTab({ currentUser }) {
     setLoading(false);
   };
 
-  const handleFotos = (e) => {
+  const handleFotos = (e: any) => {
     const files = Array.from(e.target.files || []);
     setFotos(prev => [...prev, ...files].slice(0, 6));
   };
 
-  const removerFoto = async (i) => { if (!await confirmarRemocao('esta foto')) return; setFotos(prev => prev.filter((_,idx)=>idx!==i)); };
+  const removerFoto = async (i: any) => { if (!await confirmarRemocao('esta foto')) return; setFotos(prev => prev.filter((_,idx)=>idx!==i)); };
 
   const salvar = async () => {
     if (!form.descricao || !form.remetente) { alert('Preencha remetente e descricao!'); return; }
@@ -2272,7 +2272,7 @@ export default function LogisticaTab({ currentUser }) {
     setUploading(false);
   };
 
-  const fmtDt = (d) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
+  const fmtDt = (d: any) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
 
   return (
     <div>
@@ -2480,7 +2480,7 @@ export default function LogisticaTab({ currentUser }) {
       {/* MODAL DETALHES */}
       {modalDetalhes && (() => {
         const m = modalDetalhes;
-        const linha = (rotulo, val) => (
+        const linha = (rotulo: any, val: any) => (
           <div className="acn-ficha-linha">
             <span className="acn-fraco">{rotulo}</span>
             <span>{val || '—'}</span>
@@ -2512,7 +2512,7 @@ export default function LogisticaTab({ currentUser }) {
                 <div className="acn-ficha-fotos">
                   <div className="acn-quadro-titulo">Fotos ({m.fotos.length})</div>
                   <div className="acn-fotos">
-                    {m.fotos.map((url,i) => (
+                    {m.fotos.map((url: any,i: any) => (
                       <LinkDeArquivo key={i} valor={url}>
                         <ImagemPrivada valor={url} alt={`foto ${i+1}`} className="acn-foto-grande" />
                       </LinkDeArquivo>
@@ -2536,7 +2536,7 @@ export default function LogisticaTab({ currentUser }) {
           <div className="modal-box acn-modal-media">
             <div className="modal-title">Fotos — {modalVer.tipo} {fmtDt(modalVer.data)}</div>
             <div className="acn-fotos acn-fotos-centro">
-              {(modalVer.fotos||[]).map((url,i) => (
+              {(modalVer.fotos||[]).map((url: any,i: any) => (
                 <LinkDeArquivo key={i} valor={url}>
                   <ImagemPrivada valor={url} alt={`foto ${i+1}`} className="acn-foto-grande" />
                 </LinkDeArquivo>

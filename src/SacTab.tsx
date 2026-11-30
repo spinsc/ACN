@@ -105,12 +105,12 @@ const isVeicular = (tp: string) => {
 };
 
 // ─── Canvas de Assinatura ────────────────────────────────────────────────────
-function SignCanvas({ onSave }) {
+function SignCanvas({ onSave }: { onSave?: any }) {
   const ref = useRef(null);
   const drawing = useRef(false);
   const [has, setHas] = useState(false);
 
-  const xy = (e) => {
+  const xy = (e: any) => {
     const r = ref.current.getBoundingClientRect();
     // escala: no celular o canvas encolhe para caber na tela (no computador clientWidth = width, escala 1)
     const sx = ref.current.width / (ref.current.clientWidth || ref.current.width), sy = ref.current.height / (ref.current.clientHeight || ref.current.height);
@@ -118,8 +118,8 @@ function SignCanvas({ onSave }) {
       ? { x: (e.touches[0].clientX - r.left) * sx, y: (e.touches[0].clientY - r.top) * sy }
       : { x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sy };
   };
-  const start = (e) => { e.preventDefault(); drawing.current = true; const {x,y}=xy(e); const c=ref.current.getContext('2d'); c.beginPath(); c.moveTo(x,y); };
-  const move  = (e) => { e.preventDefault(); if (!drawing.current) return; const {x,y}=xy(e); const c=ref.current.getContext('2d'); c.lineTo(x,y); c.stroke(); setHas(true); };
+  const start = (e: any) => { e.preventDefault(); drawing.current = true; const {x,y}=xy(e); const c=ref.current.getContext('2d'); c.beginPath(); c.moveTo(x,y); };
+  const move  = (e: any) => { e.preventDefault(); if (!drawing.current) return; const {x,y}=xy(e); const c=ref.current.getContext('2d'); c.lineTo(x,y); c.stroke(); setHas(true); };
   const end   = () => { drawing.current = false; };
   const clear = () => { ref.current.getContext('2d').clearRect(0,0,460,130); setHas(false); };
 
@@ -276,12 +276,12 @@ function EtiquetaEmpresaOS({ os, onTrocar }: { os: any; onTrocar: (os: any) => v
 
 // G5 (20/10/2026): quem é copiado numa garantia recebe o aviso mesmo sem ter a aba SAC liberada. Para essa pessoa o link do aviso abre só a Garantia — as outras abas do SAC
 // (ordens de serviço, chamados, cadastros) continuam fechadas, como estão para ela no menu. A regra (`semAcessoAoSac`) mora em `utils/permissoes.ts`, porque a casca também a usa (26/11/2026).
-export default function SacTab({ currentUser }) {
+export default function SacTab({ currentUser }: { currentUser?: any }) {
   if (semAcessoAoSac(currentUser)) return <div className="acn-sac-so-garantia"><GarantiaTab currentUser={currentUser} /></div>;
   return <SacTabCompleto currentUser={currentUser} />;
 }
 
-function SacTabCompleto({ currentUser }) {
+function SacTabCompleto({ currentUser }: { currentUser?: any }) {
   // 26/11/2026 (Fase 4 do plano de endereços): a aba da tela tem endereço (#/sac/garantia…); a aba das OS é a padrão e fica sem nome na barra. O link de um aviso da Garantia
   // (recado __acnDeepLink) só dá o valor de partida: se o endereço já traz uma aba, é ele que vale.
   // Fase 6 (26/11/2026): o endereço de uma ficha da Garantia (`#/sac/ficha/<código>`) também parte na aba Garantia, que é onde a janela da ficha mora.
@@ -965,7 +965,7 @@ function SacTabCompleto({ currentUser }) {
 
   const enviarCotacaoCliente = async (os: any) => {
     const agora = new Date().toISOString();
-    const total = (os.itens_cotacao||[]).reduce((s,i)=>s+(i.quantidade||1)*(i.valor_unitario||0),0);
+    const total = (os.itens_cotacao||[]).reduce((s: any,i: any)=>s+(i.quantidade||1)*(i.valor_unitario||0),0);
     // Etapa 7.22 (01/10/2026): as ações da lista que gravam direto ignoravam o resultado — com a gravação recusada elas seguiam como se tivesse dado certo e esta
     // ainda mandava o aviso de WhatsApp de uma cotação que não foi enviada. Agora a falha avisa o erro e NADA mais acontece (nem o aviso, nem a atualização da lista).
     const { error } = await supabase.from('sac_ordens_servico').update({
@@ -1274,13 +1274,13 @@ OK = ACN   |   Cancelar = DETECH`;
   };
 
   const fmtDt  = fmtDataSAC;
-  const fmtVal = (v) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits:2 })}` : '—';
+  const fmtVal = (v: any) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits:2 })}` : '—';
 
   // ── AÇÕES POR STATUS ──────────────────────────────────────────────────────
   // Etapa 12d3 (01/10/2026): só aparência. Os textos, a ordem e o que cada botão faz são os de antes; cada botão ganha ícone e a variante pela importância:
   // o passo que a OS espera do SAC naquele status é o botão cheio (primário) e recusar é vermelho vazado. Escolha do usuário em 01/10/2026 (com a lista real medida: tudo à vista deixava
   // a lista 60% mais alta, de 1.590 para 2.593 px): o que TODA OS tem — Resp., Financeiro, Anexar e PDF — vai para o menu ⋯ da linha, como no PCP, no Fiscal e na Produção; o Acomp. fica à vista.
-  const renderAcoes = (os) => {
+  const renderAcoes = (os: any) => {
     const btns = [
       // Botão de acompanhamento — sempre visível em qualquer status
       <Botao key="acomp" pequeno icone={mdiMessageTextOutline}
@@ -1316,7 +1316,7 @@ OK = ACN   |   Cancelar = DETECH`;
       if (os.status === 'Em Cotação' && !cotacaoSemSentido(os)) {
         btns.push(
           <Botao key="itens" pequeno icone={mdiClipboardListOutline}
-            onClick={()=>{ setLocalItens(Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map(i=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setHorasCobradas(os.horas_cobradas_cotacao!=null?String(os.horas_cobradas_cotacao):''); setModalItens(os); }}>
+            onClick={()=>{ setLocalItens(Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map((i: any)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setHorasCobradas(os.horas_cobradas_cotacao!=null?String(os.horas_cobradas_cotacao):''); setModalItens(os); }}>
             Itens
           </Botao>,
           <Botao key="enviar" pequeno variante="primario" icone={mdiSendOutline}
@@ -1337,11 +1337,11 @@ OK = ACN   |   Cancelar = DETECH`;
           // Presencial: orçamento de verificação aguardando → aprovação inicia manutenção
           btns.push(
             <Botao key="ver" pequeno icone={mdiEyeOutline}
-              onClick={()=>{ setOrcProdItens(Array.isArray(os.itens_cotacao)?os.itens_cotacao.map(i=>({...i})):[]); setOrcProdModo('ver'); setModalOrcProd(os); }}>
+              onClick={()=>{ setOrcProdItens(Array.isArray(os.itens_cotacao)?os.itens_cotacao.map((i: any)=>({...i})):[]); setOrcProdModo('ver'); setModalOrcProd(os); }}>
               Ver orçamento
             </Botao>,
             <Botao key="edit" pequeno icone={mdiPencilOutline}
-              onClick={()=>{ setOrcProdItens(Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map(i=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setOrcProdModo('editar'); setModalOrcProd(os); }}>
+              onClick={()=>{ setOrcProdItens(Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map((i: any)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setOrcProdModo('editar'); setModalOrcProd(os); }}>
               Editar
             </Botao>,
             <Botao key="aprov" pequeno variante="primario" icone={mdiCheck} onClick={()=>aprovarOrcamentoPresencial(os)}>Aprovado</Botao>,
@@ -1846,7 +1846,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
     fetchEquipamentos();
   };
 
-  const toggleEquipamento = async (e) => {
+  const toggleEquipamento = async (e: any) => {
     if (e.ativo && !await confirmar(`Desativar o equipamento "${e.nome}"?\n\nEle deixa de aparecer na Nova OS. As OS que já existem não mudam.`)) return;
     const { error } = await supabase.from('sac_equipamentos').update({ ativo: !e.ativo }).eq('id', e.id);
     if (error) { alert('Erro: ' + explicarErroDoBanco(error)); return; }
@@ -1869,7 +1869,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
     fetchCategorias();
   };
 
-  const toggleCategoria = async (c) => {
+  const toggleCategoria = async (c: any) => {
     if (c.ativo && !await confirmar(`Desativar a categoria "${c.nome}"?\n\nEla deixa de aparecer na Nova OS. As OS que já existem não mudam.` + (isVeicular(c.nome) ? '\n\nAtenção: o sistema reconhece a OS de veículo pelo nome desta categoria. Sem ela, a OS nova de veículo deixa de seguir o caminho do veículo.' : ''))) return;
     const { error } = await supabase.from('sac_categorias').update({ ativo: !c.ativo }).eq('id', c.id);
     if (error) { alert('Erro: ' + explicarErroDoBanco(error)); return; }
@@ -1891,7 +1891,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
   };
 
   // `fechamento` (A6, 03/11/2026): a nota obrigatória de quem conclui o chamado; vai para o fim das notas e, como no Atender, quem clicou passa a constar como atendente
-  const atualizarStatusNfc = async (id, novoStatus, notas?, fechamento?: string) => {
+  const atualizarStatusNfc = async (id: any, novoStatus: any, notas?: any, fechamento?: string) => {
     const payload: any = { status: novoStatus, atualizado_em: new Date().toISOString() };
     // Regra definida com o usuário em 01/10/2026 (R24): consta como atendente SÓ quem clicou em Atender ou Concluir. Salvar apenas as notas
     // (notas !== undefined) não troca o atendente — antes, quem editava as notas de um chamado já atendido passava a constar como o atendente.
@@ -1905,7 +1905,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
     const { error } = await supabase.from('chamados_suporte').update(payload).eq('id', id);
     if (error) { alert('Erro ao gravar o chamado: ' + explicarErroDoBanco(error)); return false; }
     carregarChamadosNfc();
-    if (modalNfc?.id === id) setModalNfc(prev => ({ ...prev, status: novoStatus, ...payload }));
+    if (modalNfc?.id === id) setModalNfc((prev: any) => ({ ...prev, status: novoStatus, ...payload }));
     return true;
   };
 
@@ -2149,13 +2149,13 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                       <tr key={c.id} className={c.ativo || editCat?.id === c.id ? '' : 'acn-linha-inativa'}>
                         <td className={editCat?.id === c.id ? '' : 'acn-forte'}>
                           {editCat?.id === c.id ? (
-                            <input className="acn-input" value={editCat.nome} onChange={e=>setEditCat(f=>({...f,nome:e.target.value}))} />
+                            <input className="acn-input" value={editCat.nome} onChange={e=>setEditCat((f: any)=>({...f,nome:e.target.value}))} />
                           ) : c.nome}
                         </td>
                         <td>
                           {editCat?.id === c.id ? (
                             <label className="acn-cad-check">
-                              <input type="checkbox" checked={editCat.tem_despesas} onChange={e=>setEditCat(f=>({...f,tem_despesas:e.target.checked}))} />
+                              <input type="checkbox" checked={editCat.tem_despesas} onChange={e=>setEditCat((f: any)=>({...f,tem_despesas:e.target.checked}))} />
                               Sim
                             </label>
                           ) : (
@@ -2447,7 +2447,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                     <td className="acn-num acn-dir acn-sac-valor">{(() => {
                       const v = Number(o.valor_orcamento) || 0;
                       const itensTotal = Array.isArray(o.itens_cotacao) && o.itens_cotacao.length
-                        ? o.itens_cotacao.reduce((s,i)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0), 0)
+                        ? o.itens_cotacao.reduce((s: any,i: any)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0), 0)
                         : 0;
                       const total = v > 0 ? v : (itensTotal > 0 ? itensTotal : null);
                       return fmtVal(total);
@@ -2636,7 +2636,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                            em vez de texto livre. O texto do modelo continua sendo gravado (relatórios e busca antigos seguem enxergando) e o id da ficha fica junto na lista de equipamentos da OS. */
                         <SelectVeiculo valor={eq.veiculo_id || ''} currentUser={currentUser}
                           placeholder="Procure o veículo (marca, modelo ou ano)"
-                          onChange={(id, ficha) => setEquipLista(l => l.map((x, i) => i === idx ? { ...x, veiculo_id: id || '', modelo: ficha?.nome_exibicao || (id ? x.modelo : ''), marca: ficha?.marca || x.marca } : x))} />
+                          onChange={(id: any, ficha: any) => setEquipLista(l => l.map((x, i) => i === idx ? { ...x, veiculo_id: id || '', modelo: ficha?.nome_exibicao || (id ? x.modelo : ''), marca: ficha?.marca || x.marca } : x))} />
                       ) : (
                         <input className="acn-input" value={eq.modelo}
                           onChange={e=>setEquipLista(l=>l.map((x,i)=>i===idx?{...x,modelo:e.target.value}:x))} />
@@ -3005,7 +3005,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                     <img src={aprovForm.sig} alt="Assinatura" />
                     <Botao pequeno variante="discreto" onClick={()=>setAprovForm(f=>({...f,sig:null}))}>Limpar</Botao>
                   </div>
-                ) : <SignCanvas onSave={(d)=>setAprovForm(f=>({...f,sig:d}))} />}
+                ) : <SignCanvas onSave={(d: any)=>setAprovForm(f=>({...f,sig:d}))} />}
               </div>
             </div>
             <div className="acn-modal-rodape acn-sac-rodape">
@@ -3083,7 +3083,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                     <img src={saidaForm.sig} alt="Assinatura" />
                     <Botao pequeno variante="discreto" onClick={()=>setSaidaForm(f=>({...f,sig:null}))}>Limpar</Botao>
                   </div>
-                ) : <SignCanvas onSave={(d)=>setSaidaForm(f=>({...f,sig:d}))} />}
+                ) : <SignCanvas onSave={(d: any)=>setSaidaForm(f=>({...f,sig:d}))} />}
               </div>
             </div>
             <div className="acn-modal-rodape acn-sac-rodape">
@@ -3207,7 +3207,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                     <img src={saidaForm.sig} alt="Assinatura" />
                     <Botao pequeno variante="discreto" onClick={()=>setSaidaForm(f=>({...f,sig:null}))}>Limpar</Botao>
                   </div>
-                ) : <SignCanvas onSave={(d)=>setSaidaForm(f=>({...f,sig:d}))} />}
+                ) : <SignCanvas onSave={(d: any)=>setSaidaForm(f=>({...f,sig:d}))} />}
               </div>
             </div>
             <div className="acn-modal-rodape acn-sac-rodape">
@@ -3373,7 +3373,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
 
               {/* Tabs Ver / Editar */}
               <Chips ativo={orcProdModo} rotulo="Modo do orçamento"
-                onChange={id=>{ if (id==='ver') { setOrcProdModo('ver'); return; } if(orcProdModo==='ver') setOrcProdItens(Array.isArray(modalOrcProd.itens_cotacao)&&modalOrcProd.itens_cotacao.length>0?modalOrcProd.itens_cotacao.map(i=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setOrcProdModo('editar'); }}
+                onChange={id=>{ if (id==='ver') { setOrcProdModo('ver'); return; } if(orcProdModo==='ver') setOrcProdItens(Array.isArray(modalOrcProd.itens_cotacao)&&modalOrcProd.itens_cotacao.length>0?modalOrcProd.itens_cotacao.map((i: any)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setOrcProdModo('editar'); }}
                 itens={[{ id:'ver', rotulo:'Visualizar', icone:mdiEyeOutline }, { id:'editar', rotulo:'Editar', icone:mdiPencilOutline }]} />
 
               {orcProdModo === 'ver' ? (

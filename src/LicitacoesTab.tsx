@@ -342,7 +342,7 @@ function PrazoBadge({ label, value }: { label:string; value:string }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // CONTATOS DO PROCESSO
 // ─────────────────────────────────────────────────────────────────────────────
-function ContatosSection({ licitacaoId, currentUser }) {
+function ContatosSection({ licitacaoId, currentUser }: { licitacaoId?: any; currentUser?: any }) {
   const [contatos, setContatos] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [expandido, setExpandido] = useState(false);
@@ -492,7 +492,7 @@ function ContatosSection({ licitacaoId, currentUser }) {
       </div>
       <div>
         <label className="acn-label">OBSERVAÇÃO</label>
-        <RichTextInput value={form.observacao} onChange={html=>setF('observacao',html)}
+        <RichTextInput value={form.observacao} onChange={(html: any)=>setF('observacao',html)}
           style={{ width:'100%' }} minHeight={40} placeholder="Observações... (selecione um trecho pra formatar)" />
       </div>
       <div className="acn-lic-form-botoes">
@@ -1987,7 +1987,7 @@ function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefresh, onE
                 {/* Nova entrada */}
                 <div className="acn-quadro tom-ok acn-lic-and-nova">
                   <div className="acn-lic-and-nova-tit"><Icone path={mdiPencilOutline} size={14} />Nova Atualização</div>
-                  <RichTextInput mencoes value={novoText} onChange={v=>setNovoText(v)}
+                  <RichTextInput mencoes value={novoText} onChange={(v: any)=>setNovoText(v)}
                     placeholder="Descreva o andamento... @Nome para mencionar, selecione um trecho pra formatar" minHeight={54}
                     style={{ fontSize:11 }} />
                   <div className="acn-lic-and-anexos">
@@ -2016,7 +2016,7 @@ function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefresh, onE
                     <div className="acn-lic-and-corpo">
                       {editandoDocId === d.id ? (
                         <div>
-                          <RichTextInput mencoes value={editandoDocTexto} onChange={v=>setEditandoDocTexto(v)}
+                          <RichTextInput mencoes value={editandoDocTexto} onChange={(v: any)=>setEditandoDocTexto(v)}
                             minHeight={54} style={{ fontSize:11 }} />
                           <div className="acn-lic-form-botoes acn-lic-and-edit-botoes">
                             <Botao variante="primario" pequeno icone={mdiContentSaveOutline} onClick={salvarEdicaoAndamento}>
@@ -2157,7 +2157,7 @@ function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefresh, onE
                       itens={[...parceiros.map((p: any) => ({ id: p.id, rotulo: p.nome })), { id: 'direta', rotulo: 'Venda direta (sem parceiro)' }]} />
                   </div>
                 )}
-                <RichTextInput value={obsEncerramento} onChange={html=>setObsEncerramento(html)}
+                <RichTextInput value={obsEncerramento} onChange={(html: any)=>setObsEncerramento(html)}
                   placeholder="Observação (opcional)... (selecione um trecho pra formatar)" minHeight={36}
                   style={{ width:'100%' }} />
                 <div className="acn-lic-form-botoes">
@@ -2431,7 +2431,7 @@ function ModalNovaInput({ label, field, value, onChange, type='text', required=f
   );
 }
 
-function ModalNova({ currentUser, onClose, onSaved }) {
+function ModalNova({ currentUser, onClose, onSaved }: { currentUser?: any; onClose?: any; onSaved?: any }) {
   const [form, setForm] = useState({ ...LICIT_VAZIO });
   const [salvando, setSalvando] = useState(false);
   const emAcao = useRef(false);   // 7.61: o clique duplo criava a licitação duas vezes
@@ -2587,7 +2587,7 @@ function ModalNova({ currentUser, onClose, onSaved }) {
 // Família de cor de cada status — o card da lista e o relatório por status usam a mesma
 const FAMILIA_STATUS_LICIT: Record<string, Familia> = { 'Aberta':'info', 'Em Andamento':'info', 'Vencida':'ok', 'Finalizada':'ok', 'Perdida':'erro', 'Descartada':'neutro', 'Suspenso':'atencao' };
 
-function LicitCard({ l, onClick, unread = false, markup = undefined }) {
+function LicitCard({ l, onClick, unread = false, markup = undefined }: { l?: any; onClick?: any; unread?: any; markup?: any }) {
   const dias = diasRestantes(l.data_disputa);
   const urgente = isDiaDisputa(l.data_disputa);
   const vencidoDisputa = dias !== null && dias < 0 && ['Aberta','Em Andamento'].includes(l.status);
@@ -2605,7 +2605,7 @@ function LicitCard({ l, onClick, unread = false, markup = undefined }) {
             Projeto", e `nome_projeto` é o "Nome completo do Órgão" — por isso o
             título usa `numero`, e não `nome_projeto`. */}
         <h6>
-          {(Array.isArray(l.marcadores) ? l.marcadores : []).map(m => (
+          {(Array.isArray(l.marcadores) ? l.marcadores : []).map((m: any) => (
             <Selo key={m} familia={FAMILIA_MARCADOR[m] || 'erro'} ponto={false}>{m}</Selo>
           ))}
           {l.epp && <Selo familia="neutro" ponto={false}>EPP</Selo>}
@@ -2644,8 +2644,8 @@ function LicitCard({ l, onClick, unread = false, markup = undefined }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // RELATÓRIO DE STATUS
 // ─────────────────────────────────────────────────────────────────────────────
-const fmtDtRel = (v) => v ? new Date(v).toLocaleDateString('pt-BR') : '—';
-const fmtValRel = (v) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
+const fmtDtRel = (v: any) => v ? new Date(v).toLocaleDateString('pt-BR') : '—';
+const fmtValRel = (v: any) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
 
 // Cada grupo tem a sua família de cor (o ponto do cartão e a barrinha do título vêm dela)
 const GRUPOS_RELATORIO = [
@@ -2658,21 +2658,21 @@ const GRUPOS_RELATORIO = [
   { rot:'Suspensas',       key:'Suspenso',     familia:'atencao' },
 ];
 
-function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {} }) {
+function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {} }: { licitacoes?: any; loading?: any; onOpenLicit?: any; markupPorLicit?: any }) {
   const [anoFiltro, setAnoFiltro] = useState('');
 
   const anos = [...new Set<number>(
-    licitacoes.map(l => l.data_disputa ? new Date(l.data_disputa).getFullYear() : null).filter(Boolean)
+    licitacoes.map((l: any) => l.data_disputa ? new Date(l.data_disputa).getFullYear() : null).filter(Boolean)
   )].sort((a,b) => b - a);
 
   const filtradas = anoFiltro
-    ? licitacoes.filter(l => l.data_disputa && new Date(l.data_disputa).getFullYear() === Number(anoFiltro))
+    ? licitacoes.filter((l: any) => l.data_disputa && new Date(l.data_disputa).getFullYear() === Number(anoFiltro))
     : licitacoes;
 
   // Montar grupos
-  const getGrupo = (key) => {
-    if (key === '__adesao') return filtradas.filter(l => l.classificacao === 'Adesão a ATA');
-    return filtradas.filter(l => l.status === key);
+  const getGrupo = (key: any) => {
+    if (key === '__adesao') return filtradas.filter((l: any) => l.classificacao === 'Adesão a ATA');
+    return filtradas.filter((l: any) => l.status === key);
   };
 
   if (loading) return <div className="acn-empty acn-lic-vazio">Carregando...</div>;
@@ -2698,8 +2698,8 @@ function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}
               <span className="rot"><i data-acn-familia={g.familia} />{g.rot}</span>
               <span className="val acn-num">{grupo.length}</span>
               <span className="sub">
-                {grupo.filter(l => l.valor_proposta || l.valor_estimado).length > 0
-                  ? fmtValRel(grupo.reduce((s,l) => s + (Number(l.valor_proposta) || Number(l.valor_estimado) || 0), 0))
+                {grupo.filter((l: any) => l.valor_proposta || l.valor_estimado).length > 0
+                  ? fmtValRel(grupo.reduce((s: any,l: any) => s + (Number(l.valor_proposta) || Number(l.valor_estimado) || 0), 0))
                   : 'sem valores'}
               </span>
             </div>
@@ -2708,7 +2708,7 @@ function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}
       </div>
 
       <MarkupBarraDistribuicao valores={
-        filtradas.filter(l => l.status === 'Em Andamento' || l.status === 'Aberta').map(l => markupPorLicit[l.id]?.pct)
+        filtradas.filter((l: any) => l.status === 'Em Andamento' || l.status === 'Aberta').map((l: any) => markupPorLicit[l.id]?.pct)
       } />
 
       {/* Tabelas por grupo */}
@@ -2736,7 +2736,7 @@ function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}
                   </tr>
                 </thead>
                 <tbody>
-                  {grupo.map(l => (
+                  {grupo.map((l: any) => (
                     <tr key={l.id} className="acn-lic-linha" onClick={() => onOpenLicit(l)}>
                       <td className="acn-forte acn-lic-nowrap">{l.numero || '—'}</td>
                       <td className="acn-lic-projeto">

@@ -122,7 +122,7 @@ function Entrada({ c, valor, onChange, onVeiculo, onCep, currentUser }: { c: Cam
   if (c.tipo === 'cep') return <CampoCep valor={valor} onChange={onChange} className="acn-input acn-oe-campo" rotulo={c.rotulo} onResultado={onCep} />;
   if (c.tipo === 'telefone') return <CampoTelefone valor={valor} onChange={onChange} className="acn-input acn-oe-campo" />;
   if (c.tipo === 'veiculo') {
-    return <VeiculoDaOp veiculoId={valor} currentUser={currentUser} onChange={onVeiculo || ((p) => onChange(p.veiculo_id))} />;
+    return <VeiculoDaOp veiculoId={valor} currentUser={currentUser} onChange={onVeiculo || ((p: any) => onChange(p.veiculo_id))} />;
   }
   if (c.tipo === 'select') {
     const ops = c.opcoes || [];
@@ -190,7 +190,7 @@ async function aplicar(ops: any[], mudancas: (op: any) => Record<string, any>, m
 }
 
 // ── Edição completa de uma OP ────────────────────────────────────────────────
-export function ModalEditarOpl({ opl, currentUser, onClose, onSalvo }) {
+export function ModalEditarOpl({ opl, currentUser, onClose, onSalvo }: { opl?: any; currentUser?: any; onClose?: any; onSalvo?: any }) {
   const [form, setForm] = useState<Record<string, string>>(() => Object.fromEntries(CAMPOS_OPL.map(c => [c.campo, paraForm(c, opl[c.campo])])));
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -296,7 +296,7 @@ export function ModalEditarOpl({ opl, currentUser, onClose, onSalvo }) {
 }
 
 // ── Edição em lote: um campo, um valor, várias OPs ───────────────────────────
-export function ModalEditarOplLote({ ops, currentUser, onClose, onSalvo }) {
+export function ModalEditarOplLote({ ops, currentUser, onClose, onSalvo }: { ops?: any; currentUser?: any; onClose?: any; onSalvo?: any }) {
   const [campo, setCampo] = useState(CAMPOS_OPL[0].campo);
   const c = CAMPOS_OPL.find(x => x.campo === campo)!;
   const [valor, setValor] = useState('');
@@ -328,13 +328,13 @@ export function ModalEditarOplLote({ ops, currentUser, onClose, onSalvo }) {
       setSalvando(false);
     }
   };
-  const iguais = ops.filter(o => String(o[c.campo] ?? '').slice(0, c.tipo === 'data' ? 10 : undefined) === String(paraBanco(c, valor) ?? '')).length;
+  const iguais = ops.filter((o: any) => String(o[c.campo] ?? '').slice(0, c.tipo === 'data' ? 10 : undefined) === String(paraBanco(c, valor) ?? '')).length;
   return (
     <div className="modal-overlay acn-oe-overlay">
       <div className="modal-box acn-oe-janela-lote">
         <div className="modal-title">✏️ Editar {ops.length} OPs de uma vez</div>
         <div className="acn-oe-intro lote">
-          {ops.map(o => o.opl).join(' · ')}
+          {ops.map((o: any) => o.opl).join(' · ')}
         </div>
         <label className="acn-label">Campo</label>
         <select className="acn-input acn-oe-campo-lote" value={campo} onChange={e => setCampo(e.target.value)} aria-label="Campo a alterar">
@@ -500,14 +500,14 @@ export const CAMPOS_OPL_COMERCIAL: CampoCom[] = [
 const GRUPOS_COM = [...new Set(CAMPOS_OPL_COMERCIAL.map(c => c.grupo))];
 
 /** Campo do formulário. Controlado: quem guarda o estado é a tela do CRM. */
-function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo = null, onCep = null, currentUser = null }) {
+function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo = null, onCep = null, currentUser = null }: { c?: any; valor?: any; onChange?: any; centrosCusto?: any; tiposProjeto?: any; onVeiculo?: any; onCep?: any; currentUser?: any }) {
   const txt = valor == null ? '' : String(valor);
 
   if (c.tipo === 'cep') return <CampoCep valor={txt} onChange={onChange} className="acn-input acn-oe-campo" rotulo={c.rotulo} onResultado={onCep || undefined} />;
   if (c.tipo === 'telefone') return <CampoTelefone valor={txt} onChange={onChange} className="acn-input acn-oe-campo" />;
 
   if (c.tipo === 'veiculo') {
-    return <VeiculoDaOp veiculoId={txt} currentUser={currentUser} onChange={onVeiculo || ((p) => onChange(p.veiculo_id))} />;
+    return <VeiculoDaOp veiculoId={txt} currentUser={currentUser} onChange={onVeiculo || ((p: any) => onChange(p.veiculo_id))} />;
   }
 
   if (c.tipo === 'colaborador') {
@@ -526,7 +526,7 @@ function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo 
     const marcados: string[] = Array.isArray(valor) ? valor : [];
     return (
       <div className="acn-oe-multi">
-        {(c.opcoes || []).map(o => {
+        {(c.opcoes || []).map((o: any) => {
           const sel = marcados.includes(o.valor);
           return (
             <label key={o.valor} data-sel={sel ? '' : undefined}>
@@ -553,10 +553,10 @@ function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo 
     const ops = c.campo === 'tipo_projeto'
       ? [{ valor: '', label: '— Tipo de projeto —' }, ...(tiposProjeto || []).map((t: string) => ({ valor: t, label: t }))]
       : (c.opcoes || []);
-    const conhecido = ops.some(o => o.valor === txt);
+    const conhecido = ops.some((o: any) => o.valor === txt);
     return (
       <select value={txt} onChange={e => onChange(e.target.value)} className="acn-oe-campo" aria-label={c.rotulo}>
-        {ops.map(o => <option key={o.valor} value={o.valor}>{o.label}</option>)}
+        {ops.map((o: any) => <option key={o.valor} value={o.valor}>{o.label}</option>)}
         {/* valor antigo que saiu da lista continua visível, para não sumir sozinho */}
         {txt && !conhecido && <option value={txt}>{txt} (descontinuado)</option>}
       </select>
@@ -584,7 +584,7 @@ function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo 
 }
 
 export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCusto = [], tiposProjeto = [],
-                                    salvando = false, onSalvar, onCancelar, onAlterarNumero = null }) {
+                                    salvando = false, onSalvar, onCancelar, onAlterarNumero = null }: { opl?: any; form?: any; onCampo?: any; currentUser?: any; centrosCusto?: any[]; tiposProjeto?: any[]; salvando?: boolean; onSalvar?: any; onCancelar?: any; onAlterarNumero?: any }) {
   // OP de lote: "esta alteração vale para só esta unidade ou o lote inteiro" (16/10/2026); a gravação mora em CrmTab.salvarOplEdit + EdicaoDeLote.ts
   const tamanhoDoLote = useTamanhoDoLote(opl?.opl);
   const envio = soEnvio(form?.fluxo_entrega ?? opl?.fluxo_entrega);

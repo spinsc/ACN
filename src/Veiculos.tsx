@@ -40,13 +40,13 @@ export const TIPOS_VEICULO = [
 /** Quantos dias o catálogo pode envelhecer antes de a tela reclamar. */
 export const DIAS_ATE_ENVELHECER = 15;
 
-const rotuloTipo = (t) => (TIPOS_VEICULO.find(x => x.chave === t) || {}).rotulo || t;
+const rotuloTipo = (t: any) => (TIPOS_VEICULO.find(x => x.chave === t) || {}).rotulo || t;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Sincronização
 // ─────────────────────────────────────────────────────────────────────────────
 
-const buscarJson = async (url) => {
+const buscarJson = async (url: any) => {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`FIPE respondeu ${r.status}`);
   return await r.json();
@@ -59,7 +59,7 @@ const buscarJson = async (url) => {
  * isso é de propósito — veículo que a fábrica já adaptou não pode sumir do
  * cadastro porque a FIPE mudou de ideia.
  */
-export async function sincronizarFipe({ currentUser, onProgresso }) {
+export async function sincronizarFipe({ currentUser, onProgresso }: { currentUser?: any; onProgresso?: any }) {
   let totalMarcas = 0, totalModelos = 0;
   const falhas = [];
 
@@ -72,7 +72,7 @@ export async function sincronizarFipe({ currentUser, onProgresso }) {
       continue;
     }
 
-    const linhasMarca = marcas.map(m => ({
+    const linhasMarca = marcas.map((m: any) => ({
       tipo, codigo_fipe: String(m.codigo), nome: m.nome,
       nome_norm: normalizarBusca(m.nome), atualizado_em: new Date().toISOString(),
     }));
@@ -92,7 +92,7 @@ export async function sincronizarFipe({ currentUser, onProgresso }) {
         const resp = await buscarJson(`${FIPE}/${tipo}/marcas/${m.codigo}/modelos`);
         const marcaId = idPorCodigo.get(String(m.codigo));
         if (!marcaId) continue;
-        const linhas = (resp.modelos || []).map(mo => ({
+        const linhas = (resp.modelos || []).map((mo: any) => ({
           marca_id: marcaId, codigo_fipe: String(mo.codigo), nome: mo.nome,
           nome_norm: normalizarBusca(mo.nome), atualizado_em: new Date().toISOString(),
         }));
@@ -124,18 +124,18 @@ export async function sincronizarFipe({ currentUser, onProgresso }) {
  * Anos de um modelo. Procura no banco; se nunca foi buscado, pede à FIPE uma
  * vez e guarda. Depois disso aquele modelo nunca mais depende da internet.
  */
-export async function anosDoModelo(modelo, tipo) {
+export async function anosDoModelo(modelo: any, tipo: any) {
   const { data: guardados } = await supabase.from('veiculos_fipe_anos')
     .select('id,codigo_fipe,nome,ano').eq('modelo_id', modelo.id).order('ano', { ascending: false });
   if (guardados?.length) return { anos: guardados, deOnde: 'banco' };
 
   const { data: marca } = await supabase.from('veiculos_fipe_marcas')
     .select('codigo_fipe,tipo').eq('id', modelo.marca_id).maybeSingle();
-  if (!marca) return { anos: [], erro: 'Marca não encontrada no espelho da FIPE.' };
+  if (!marca) return { anos: [] as any[], erro: 'Marca não encontrada no espelho da FIPE.' };
 
   try {
     const resp = await buscarJson(`${FIPE}/${marca.tipo || tipo}/marcas/${marca.codigo_fipe}/modelos/${modelo.codigo_fipe}/anos`);
-    const linhas = (resp || []).map(a => {
+    const linhas = (resp || []).map((a: any) => {
       // "2015 Flex" → 2015. O ano 32000 é como a FIPE marca o zero-km: não é
       // ano nenhum, e mostrar "32000 Flex" numa lista de anos parece defeito.
       const n = parseInt(String(a.nome).slice(0, 4), 10);
@@ -149,7 +149,7 @@ export async function anosDoModelo(modelo, tipo) {
     if (linhas.length) {
       await supabase.from('veiculos_fipe_anos').upsert(linhas, { onConflict: 'modelo_id,codigo_fipe' });
     }
-    return { anos: linhas.sort((a, b) => (b.ano || 0) - (a.ano || 0)), deOnde: 'fipe' };
+    return { anos: linhas.sort((a: any, b: any) => (b.ano || 0) - (a.ano || 0)), deOnde: 'fipe' };
   } catch (e) {
     return { anos: [], erro: `Não deu para buscar os anos na FIPE: ${e.message}` };
   }
@@ -171,7 +171,7 @@ export async function anosDoModelo(modelo, tipo) {
  * representante. Cada versão é consultada uma vez e fica guardada no banco, então
  * a segunda abertura é instantânea.
  */
-export async function anosDoGrupo(grupo, tipo, aoAndar = null) {
+export async function anosDoGrupo(grupo: any, tipo: any, aoAndar: any = null) {
   const versoes = grupo?.versoes?.length ? grupo.versoes : [grupo];
   const porAno = new Map();
   const erros = [];
@@ -183,7 +183,7 @@ export async function anosDoGrupo(grupo, tipo, aoAndar = null) {
   const BLOCO = 10;
   for (let i = 0; i < versoes.length; i += BLOCO) {
     const bloco = versoes.slice(i, i + BLOCO);
-    const res = await Promise.all(bloco.map(v => anosDoModelo(v, tipo).then(r => ({ v, r }))));
+    const res = await Promise.all(bloco.map((v: any) => anosDoModelo(v, tipo).then(r => ({ v, r }))));
     for (const { v, r } of res) {
       if (r.erro) { erros.push(r.erro); continue; }
       for (const a of r.anos || []) {
@@ -210,7 +210,7 @@ export async function carregarVeiculos() {
 }
 
 /** A faixa de anos da ficha: "2022–2024", "2026+" (em diante) ou "2015" (um ano só). */
-export function faixaDeAnos(v) {
+export function faixaDeAnos(v: any) {
   if (!v) return '';
   return v.ano_de && v.ano_ate && v.ano_de !== v.ano_ate ? `${v.ano_de}–${v.ano_ate}`
        : v.ano_de && !v.ano_ate ? `${v.ano_de}+`
@@ -218,16 +218,16 @@ export function faixaDeAnos(v) {
 }
 
 /** Como o veículo aparece numa lista: nome mais a faixa de anos. */
-export function textoVeiculo(v) {
+export function textoVeiculo(v: any) {
   if (!v) return '';
   const faixa = faixaDeAnos(v);
   return `${v.marca} ${v.nome_exibicao}${faixa ? ` · ${faixa}` : ''}`;
 }
 
 /** O veículo do catálogo que cobre marca+modelo+ano, se houver. */
-export function veiculoQueCobre(veiculos, { marca, modelo, ano }) {
+export function veiculoQueCobre(veiculos: any, { marca, modelo, ano }: any) {
   const m = normalizarBusca(marca || ''), mo = normalizarBusca(modelo || '');
-  return (veiculos || []).find(v =>
+  return (veiculos || []).find((v: any) =>
     normalizarBusca(v.marca) === m && normalizarBusca(v.modelo) === mo
     && (!v.ano_de || !ano || ano >= v.ano_de)
     && (!v.ano_ate || !ano || ano <= v.ano_ate)) || null;
@@ -237,10 +237,10 @@ export function veiculoQueCobre(veiculos, { marca, modelo, ano }) {
 // Telas
 // ─────────────────────────────────────────────────────────────────────────────
 
-const diasDesde = (d) => d ? Math.floor((Date.now() - new Date(d).getTime()) / 86400000) : null;
+const diasDesde = (d: any) => d ? Math.floor((Date.now() - new Date(d).getTime()) / 86400000) : null;
 
 /** Painel da administração: estado do espelho da FIPE e o botão de atualizar. */
-export function PainelFipeSync({ currentUser }) {
+export function PainelFipeSync({ currentUser }: { currentUser?: any }) {
   const [sync, setSync] = useState(null);
   const [rodando, setRodando] = useState(false);
   const [passo, setPasso] = useState('');

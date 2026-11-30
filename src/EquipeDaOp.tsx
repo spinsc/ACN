@@ -43,18 +43,18 @@ export const PAPEIS_EQUIPE = [
 ];
 
 /** OP que o Fiscal já faturou: a equipe fecha aqui, porque a comissão sai em cima dela. */
-export function equipeTravada(opl) {
+export function equipeTravada(opl: any) {
   return !!opl?.data_emissao_nf || /^(faturado|entregue)/i.test(String(opl?.status_geral || ''));
 }
 
-const diaBR = (d) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '';
+const diaBR = (d: any) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '';
 const lerUsuario = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 
 // Unidades do mesmo lote (BASE/01, BASE/02...). Mesma regra do detalhe da OP (AcnTabShared.tsx), repetida
 // aqui porque aquele arquivo importa este e um importando o outro não fecha.
-const baseDoLote = (n) => String(n || '').trim().replace(/\/\d+$/, '');
-const escLike = (v) => v.replace(/[\\%_]/g, m => '\\' + m);
-async function unidadesDoLote(numero) {
+const baseDoLote = (n: any) => String(n || '').trim().replace(/\/\d+$/, '');
+const escLike = (v: any) => v.replace(/[\\%_]/g, (m: any) => '\\' + m);
+async function unidadesDoLote(numero: any) {
   const base = baseDoLote(numero);
   if (!base) return [];
   const { data } = await supabase.from('oples').select('id,opl,status_geral,data_emissao_nf')
@@ -65,7 +65,7 @@ async function unidadesDoLote(numero) {
 
 const COLUNAS_OP = 'id,opl,status_geral,data_emissao_nf,tem_mo_adaptacao,tem_mo_serralheria';   // marcas no lugar dos valores (V2b, 24/11/2026): quem não vê valores também precisa saber que falta apontar a equipe
 
-export async function carregarEquipeDaOp(oplId) {
+export async function carregarEquipeDaOp(oplId: any) {
   const [{ data: op }, { data: linhas }] = await Promise.all([
     supabase.from('oples').select(COLUNAS_OP).eq('id', oplId).maybeSingle(),
     supabase.from('responsaveis_producao').select('*').eq('tipo', 'op').eq('referencia_id', oplId).order('criado_em'),
@@ -76,21 +76,21 @@ export async function carregarEquipeDaOp(oplId) {
 /** Por OP: quantas pessoas há em cada papel. Serve à tela do Fiscal, que avisa antes de faturar. */
 // 7.x (24/11/2026): antes devolvia só o mapa e a leitura recusada virava `{}` ("nenhuma OP tem equipe"), o que apagava o aviso "Equipe não apontada" do Fiscal
 // logo antes de ele faturar (e depois de faturar a equipe trava, sem comissão). Agora devolve também o erro; quem chama decide o que mostrar.
-export async function lerSituacaoDaEquipe(ids) {
+export async function lerSituacaoDaEquipe(ids: any) {
   if (!ids?.length) return { mapa: {}, erro: null };
   const { data, error } = await supabase.from('responsaveis_producao').select('referencia_id,papel')
     .eq('tipo', 'op').in('referencia_id', ids);
   if (error) return { mapa: {}, erro: error.message || 'falha na leitura' };
-  const mapa = {};
+  const mapa: Record<string, any> = {};
   (data || []).forEach(r => {
     const s = (mapa[r.referencia_id] ||= { responsavel: 0, apoio: 0, serralheria: 0 });
     if (s[r.papel] != null) s[r.papel]++;
   });
-  return { mapa, erro: null };
+  return { mapa, erro: null as string | null };
 }
 
 /** A OP tem mão de obra lançada e ninguém apontado para recebê-la? Então não sai comissão. */
-export function faltaApontar(op, situacao) {
+export function faltaApontar(op: any, situacao: any) {
   const s = situacao || {};
   const adaptacao = (op?.tem_mo_adaptacao === true || Number(op?.valor_mao_de_obra) > 0) && !(s.responsavel > 0);
   const serralheria = (op?.tem_mo_serralheria === true || Number(op?.valor_mao_de_obra_serralheria) > 0) && !(s.serralheria > 0);
@@ -105,10 +105,10 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
   const { list: colaboradores } = useColaboradores();
   const [op, setOp] = useState(null);
   const [linhas, setLinhas] = useState([]);
-  const [cadastroRh, setCadastroRh] = useState({});
+  const [cadastroRh, setCadastroRh] = useState<Record<string, any>>({});
   const [unidades, setUnidades] = useState([]);
   const [valeParaLote, setValeParaLote] = useState(false);
-  const [novo, setNovo] = useState({ responsavel: '', apoio: '', serralheria: '' });
+  const [novo, setNovo] = useState<Record<string, string>>({ responsavel: '', apoio: '', serralheria: '' });
   const [ocupado, setOcupado] = useState(false);
 
   const carregar = async () => {
@@ -141,8 +141,8 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
     return (data || []).filter(o => !equipeTravada(o));
   };
 
-  const registrarNoHistorico = (lista, evento, setor) => lista.length
-    ? supabase.from('logs_movimentacao_opl').insert(lista.map(o => ({
+  const registrarNoHistorico = (lista: any, evento: any, setor: any) => lista.length
+    ? supabase.from('logs_movimentacao_opl').insert(lista.map((o: any) => ({
         opl_id: o.id, numero_opl: o.opl, setor, evento,
         status_anterior: o.status_geral, status_novo: o.status_geral,
         usuario_nome: usuario?.nome || '—', usuario_email: usuario?.email || null,
@@ -150,7 +150,7 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
       })))
     : Promise.resolve();
 
-  const adicionar = async (p) => {
+  const adicionar = async (p: any) => {
     const nome = novo[p.papel];
     if (!nome) { alert('Selecione uma pessoa.'); return; }
     const col = colaboradores.find(c => c.nome === nome);
@@ -177,7 +177,7 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
     } finally { setOcupado(false); }
   };
 
-  const remover = async (m) => {
+  const remover = async (m: any) => {
     const p = PAPEIS_EQUIPE.find(x => x.papel === m.papel);
     const noLote = valeParaLote && temLote;
     if (!await confirmar(`Remover ${m.tecnico_nome} (${p?.rotulo || m.papel}) ${noLote ? 'desta OP e das outras unidades do lote ainda não faturadas' : 'desta OP'}?`)) return;
@@ -290,7 +290,7 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
 // ─────────────────────────────────────────────────────────────────────────────
 // O resumo que o detalhe da OP mostra (quem trabalhou) + o botão que abre a janela
 // ─────────────────────────────────────────────────────────────────────────────
-export function EquipeDaOpResumo({ opl, currentUser }) {
+export function EquipeDaOpResumo({ opl, currentUser }: { opl?: any; currentUser?: any }) {
   const usuario = currentUser || lerUsuario();
   const [dados, setDados] = useState(null);
   const [abrindo, setAbrindo] = useState(false);
@@ -298,11 +298,11 @@ export function EquipeDaOpResumo({ opl, currentUser }) {
   useEffect(() => { recarregar(); }, [opl?.id]);
 
   if (!dados) return null;
-  const nomes = (papel) => dados.linhas.filter(l => l.papel === papel).map(l => l.tecnico_nome);
+  const nomes = (papel: any) => dados.linhas.filter((l: any) => l.papel === papel).map((l: any) => l.tecnico_nome);
   const travada = equipeTravada(dados.op || opl);
   const podeEditar = podeEditarEquipeDaOp(usuario) && !travada;
   // 12e51 (09/10/2026): só aparência — as três colunas viram uma coluna só em tela estreita (antes ficavam espremidas)
-  const coluna = (titulo, lista) => (
+  const coluna = (titulo: any, lista: any) => (
     <div className="acn-eqp-col">
       <div className="acn-eqp-col-tit">{titulo}</div>
       <div className="acn-eqp-col-val">{lista.length ? lista.join(', ') : '—'}</div>

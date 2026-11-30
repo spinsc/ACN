@@ -41,7 +41,7 @@ const ANO_CORTE = 2010;   // de 2010 pra frente aparece direto; antes, sob pedid
  * O representante é a primeira linha do grupo: é dela que saem os anos oferecidos. Como o ano
  * continua digitável, isso é conveniência, não regra.
  */
-export function agruparModelos(linhas) {
+export function agruparModelos(linhas: any) {
   const grupos = new Map();
   for (const m of linhas || []) {
     const chave = m.nome_simplificado || m.nome;
@@ -69,7 +69,7 @@ export function agruparModelos(linhas) {
  * oferece trocar também o "Modelo" das OPs ligadas — sempre com a contagem na tela, uma confirmação
  * antes de gravar e o registro da troca no histórico de cada OP.
  */
-export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo = null }) {
+export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo = null }: { currentUser?: any; aoSalvar?: any; aoFechar?: any; veiculo?: any }) {
   const editando = !!veiculo;
   const [tipo, setTipo] = useState(veiculo?.tipo || 'carros');
   const [marcas, setMarcas] = useState([]);
@@ -132,7 +132,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
     })();
   }, [marcaId]);
 
-  const escolherModelo = async (id) => {
+  const escolherModelo = async (id: any) => {
     setModeloId(id);
     setVersaoFipeId('');
     const modelo = modelos.find(m => m.id === id);
@@ -143,17 +143,17 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
     setBuscandoAnos(true); setErroAnos(''); setAnos([]); setProgresso(null);
     // os anos são a união de TODAS as versões do grupo — buscar só a primeira
     // mostrava anos velhos e parecia FIPE desatualizada (ver anosDoGrupo)
-    const r = await anosDoGrupo(modelo, tipo, (p) => { setAnos(p.anos); setProgresso(p); });
+    const r = await anosDoGrupo(modelo, tipo, (p: any) => { setAnos(p.anos); setProgresso(p); });
     setBuscandoAnos(false); setProgresso(null);
     if (r.erro) setErroAnos(r.erro);
     setAnos(r.anos || []);
   };
 
   /** Quem precisa do nome exato da FIPE escolhe a versão aqui. */
-  const escolherVersaoFipe = async (versaoId) => {
+  const escolherVersaoFipe = async (versaoId: any) => {
     setVersaoFipeId(versaoId);
     const g = modelos.find(m => m.id === modeloId);
-    const v = g?.versoes?.find(x => x.id === versaoId);
+    const v = g?.versoes?.find((x: any) => x.id === versaoId);
     if (!v) { if (g) setForm(f => ({ ...f, nome: g.nome })); return; }
     setForm(f => ({ ...f, nome: v.nome.trim() }));
   };
@@ -168,7 +168,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
   const opsAfetadas = opsLigadas.filter(o => String(o.modelo || '') !== nomeNovo);
   const trocarModeloDasOps = trocaOps ?? (editando && nomeNovo !== String(veiculo.nome_exibicao || ''));
 
-  const gravarEdicao = async ({ marca, nome, de, ate, anoEscolhido }) => {
+  const gravarEdicao = async ({ marca, nome, de, ate, anoEscolhido }: any) => {
     const novo: Record<string, any> = {
       tipo, marca, modelo: nome, nome_exibicao: nome,
       nome_norm: normalizarBusca(marca + ' ' + nome),
@@ -189,7 +189,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
     if (afetadas.length) {
       // o campo "Modelo" da OP guarda até 100 letras
       if (nome.length > 100) { alert('O nome passa de 100 letras e não cabe no campo "Modelo" da OP. Encurte o nome.'); return; }
-      const porTexto = {};
+      const porTexto: Record<string, number> = {};
       afetadas.forEach(o => { const k = o.modelo || '(vazio)'; porTexto[k] = (porTexto[k] || 0) + 1; });
       const resumo = Object.entries(porTexto).map(([k, n]) => `• "${k}" em ${n} OP(s)`).join('\n');
       const ok = await confirmar(
@@ -203,7 +203,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
     if (error) { setSalvando(false); alert('Não foi possível salvar: ' + error.message); return; }
 
     const vistos = ['tipo', 'marca', 'nome_exibicao', 'ano_de', 'ano_ate', 'observacoes'];
-    const recorte = (o) => Object.fromEntries(vistos.map(c => [c, o[c]]));
+    const recorte = (o: any) => Object.fromEntries(vistos.map(c => [c, o[c]]));
     await logChange({ module: 'comercial', entityType: 'veiculos', entityId: veiculo.id, changeType: 'UPDATE',
       oldRow: recorte(veiculo), newRow: recorte(data), user: currentUser });
 
@@ -312,7 +312,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
                       <select className="acn-input acn-vcd-versao"
                         value={versaoFipeId} onChange={e => escolherVersaoFipe(e.target.value)}>
                         <option value="">— usar “{modeloEscolhido.nome}” —</option>
-                        {modeloEscolhido.versoes.map(v => (
+                        {modeloEscolhido.versoes.map((v: any) => (
                           <option key={v.id} value={v.id}>{v.nome.trim()}</option>
                         ))}
                       </select>
@@ -486,12 +486,12 @@ export function SelectVeiculo({ valor, onChange, currentUser, style, compacto = 
       {editandoFicha && fichaAtual && (
         <ModalCadastrarVeiculo currentUser={currentUser} veiculo={fichaAtual}
           aoFechar={() => setEditandoFicha(false)}
-          aoSalvar={(v) => { setEditandoFicha(false); recarregar(); onChange?.(v.id, v); }} />
+          aoSalvar={(v: any) => { setEditandoFicha(false); recarregar(); onChange?.(v.id, v); }} />
       )}
       {cadastrando && (
         <ModalCadastrarVeiculo currentUser={currentUser}
           aoFechar={() => setCadastrando(false)}
-          aoSalvar={(v) => { setCadastrando(false); recarregar(); onChange?.(v.id, v); }} />
+          aoSalvar={(v: any) => { setCadastrando(false); recarregar(); onChange?.(v.id, v); }} />
       )}
     </>
   );
@@ -511,7 +511,7 @@ export function VeiculoDaOp({ veiculoId, onChange, currentUser, compacto = false
   return (
     <SelectVeiculo valor={veiculoId || ''} currentUser={currentUser} compacto={compacto}
       placeholder={placeholder} style={style}
-      onChange={(id, ficha) => onChange?.({
+      onChange={(id: any, ficha: any) => onChange?.({
         veiculo_id: id || '',
         ...(ficha ? { modelo: ficha.nome_exibicao } : {}),
       })} />
@@ -530,9 +530,9 @@ export function VeiculoDaOp({ veiculoId, onChange, currentUser, compacto = false
  * decisão de 04/10/2026, Etapa 7.38). Não há "excluir": ficha em uso por OP não sai do catálogo, e a regra
  * do projeto é não apagar dado do usuário.
  */
-export function PainelFichasVeiculos({ currentUser }) {
+export function PainelFichasVeiculos({ currentUser }: { currentUser?: any }) {
   const [fichas, setFichas] = useState(null);
-  const [usos, setUsos] = useState({});
+  const [usos, setUsos] = useState<Record<string, number>>({});
   const [busca, setBusca] = useState('');
   const [editando, setEditando] = useState(null);
   const pode = temPoderDeGerente(currentUser);
@@ -541,7 +541,7 @@ export function PainelFichasVeiculos({ currentUser }) {
     const lista = await carregarVeiculos();
     // a consulta devolve no máximo 1000 linhas por vez: lê em páginas para a conta não parar
     // no milésimo vínculo quando houver muitas OPs
-    const contagem = {};
+    const contagem: Record<string, number> = {};
     for (let de = 0; ; de += 1000) {
       const { data } = await supabase.from('oples').select('veiculo_id')
         .not('veiculo_id', 'is', null).order('id').range(de, de + 999);
@@ -552,9 +552,9 @@ export function PainelFichasVeiculos({ currentUser }) {
   };
   useEffect(() => { recarregar(); }, []);
 
-  const visiveis = (fichas || []).filter(v =>
+  const visiveis = (fichas || []).filter((v: any) =>
     combinaBusca([v.marca, v.nome_exibicao, v.ano_de, v.ano_ate, v.criado_por_nome, v.observacoes], busca));
-  const rotuloTipo = (t) => (TIPOS_VEICULO.find(x => x.chave === t) || {}).rotulo || t;
+  const rotuloTipo = (t: any) => (TIPOS_VEICULO.find(x => x.chave === t) || {}).rotulo || t;
 
   return (
     <div className="sec-card acn-vcd-fichas">
@@ -575,7 +575,7 @@ export function PainelFichasVeiculos({ currentUser }) {
               <th>Cadastrado por</th><th>Observações</th>{pode && <th></th>}
             </tr></thead>
             <tbody>
-              {visiveis.map(v => (
+              {visiveis.map((v: any) => (
                 <tr key={v.id}>
                   <td><strong>{v.marca}</strong> {v.nome_exibicao}</td>
                   <td>{rotuloTipo(v.tipo)}</td>

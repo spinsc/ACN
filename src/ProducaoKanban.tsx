@@ -21,9 +21,9 @@ import { Botao, Selo, Tag, hojeISO, diaISO } from './Interface';
 import { statusDaViagem, rotuloDoStatus } from './ViagemFluxo';
 import { mdiSwapVertical, mdiMessageTextOutline, mdiAccountGroupOutline, mdiPlay, mdiCheck, mdiTrayArrowDown, mdiChevronUp, mdiChevronDown } from '@mdi/js';
 
-const maisDias = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return diaISO(d); };
-const fmt = (d) => (d ? d.split('-').reverse().join('/') : '—');
-const diasAtraso = (d) =>
+const maisDias = (n: any) => { const d = new Date(); d.setDate(d.getDate() + n); return diaISO(d); };
+const fmt = (d: any) => (d ? d.split('-').reverse().join('/') : '—');
+const diasAtraso = (d: any) =>
   Math.round((new Date(hojeISO() + 'T12:00').getTime() - new Date(d + 'T12:00').getTime()) / 86400000);
 
 export const COLUNAS = [
@@ -35,7 +35,7 @@ export const COLUNAS = [
   { id: 'sem_prazo', titulo: 'Sem prazo',    cor: '#64748b', fundo: '#f8fafc' },
 ];
 
-export function colunaDe(o) {
+export function colunaDe(o: any) {
   const d = o?.data_prevista_entrega;
   if (!d) return 'sem_prazo';
   const hoje = hojeISO();
@@ -48,7 +48,7 @@ export function colunaDe(o) {
 
 /** Data primeiro (contratual), prioridade só desempata o mesmo dia.
  *  Sem prioridade vai depois das priorizadas daquele dia. */
-export function ordenar(a, b) {
+export function ordenar(a: any, b: any) {
   const da = a.data_prevista_entrega || '9999-12-31';
   const db = b.data_prevista_entrega || '9999-12-31';
   if (da !== db) return da < db ? -1 : 1;
@@ -58,18 +58,18 @@ export function ordenar(a, b) {
   return (a.opl || '').localeCompare(b.opl || '');
 }
 
-const baseOplDe = (opl) => (opl || '').replace(/\/\d+$/, '');
-const sufixoNum = (opl) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
+const baseOplDe = (opl: any) => (opl || '').replace(/\/\d+$/, '');
+const sufixoNum = (opl: any) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 
 // Unidades do mesmo lote (/01, /02...) na mesma coluna viram UM cartão de lote,
 // como na visão em tabela — antes um lote de 18 enchia a coluna com 18 cartões.
-function agruparLotes(lista) {
+function agruparLotes(lista: any) {
   const feitos = new Set();
   const out = [];
   for (const o of lista) {
     const base = baseOplDe(o.opl);
     if (feitos.has(base)) continue;
-    const irmaos = /\/\d+$/.test(o.opl || '') ? lista.filter(x => baseOplDe(x.opl) === base) : [o];
+    const irmaos = /\/\d+$/.test(o.opl || '') ? lista.filter((x: any) => baseOplDe(x.opl) === base) : [o];
     if (irmaos.length > 1) {
       feitos.add(base);
       out.push({ _lote: true, base, irmaos: [...irmaos].sort((a, b) => sufixoNum(a.opl) - sufixoNum(b.opl)) });
@@ -81,12 +81,12 @@ function agruparLotes(lista) {
 }
 
 export default function ProducaoKanban({ opls, onAction, onPrioridade, currentUser, onImportarLote }: any) {
-  const porColuna = (id) => opls.filter(o => colunaDe(o) === id).sort(ordenar);
+  const porColuna = (id: any) => opls.filter((o: any) => colunaDe(o) === id).sort(ordenar);
   const celular = useCelular();
   const [etapaCel, setEtapaCel] = useState(null);
-  const [lotesAbertos, setLotesAbertos] = useState({});
+  const [lotesAbertos, setLotesAbertos] = useState<Record<string, boolean>>({});
 
-  const card = (o) => {
+  const card = (o: any) => {
     const emProd     = o.status_geral === 'Em Producao';
     const retrabalho = o.status_geral === 'Retrabalho' || o.status_geral === 'Em Retrabalho';
     const semDono    = !o.responsavel_producao && !o.equipe_nome;
@@ -144,15 +144,15 @@ export default function ProducaoKanban({ opls, onAction, onPrioridade, currentUs
     );
   };
 
-  const cardLote = (g, colId) => {
+  const cardLote = (g: any, colId: any) => {
     const chave = `${colId}::${g.base}`;
     const aberto = !!lotesAbertos[chave];
     const primeiro = g.irmaos[0];
-    const qtdAguardando = g.irmaos.filter(o => o.status_geral === 'Aguardando Inicio Producao').length;
-    const qtdEmProd     = g.irmaos.filter(o => o.status_geral === 'Em Producao').length;
-    const qtdRetrab     = g.irmaos.filter(o => o.status_geral === 'Retrabalho' || o.status_geral === 'Em Retrabalho').length;
-    const qtdSemDono    = g.irmaos.filter(o => !o.responsavel_producao && !o.equipe_nome).length;
-    const datas = g.irmaos.map(o => o.data_prevista_entrega).filter(Boolean).sort();
+    const qtdAguardando = g.irmaos.filter((o: any) => o.status_geral === 'Aguardando Inicio Producao').length;
+    const qtdEmProd     = g.irmaos.filter((o: any) => o.status_geral === 'Em Producao').length;
+    const qtdRetrab     = g.irmaos.filter((o: any) => o.status_geral === 'Retrabalho' || o.status_geral === 'Em Retrabalho').length;
+    const qtdSemDono    = g.irmaos.filter((o: any) => !o.responsavel_producao && !o.equipe_nome).length;
+    const datas = g.irmaos.map((o: any) => o.data_prevista_entrega).filter(Boolean).sort();
     return (
       <div key={'lote-' + chave} className={'acn-kcard ' + (qtdRetrab ? 'alerta' : 'lote')}>
         <div className="acn-kmeta">
@@ -193,7 +193,7 @@ export default function ProducaoKanban({ opls, onAction, onPrioridade, currentUs
       </div>
     );
   };
-  const renderDaColuna = (colId) => (x) => (x._lote ? cardLote(x, colId) : card(x));
+  const renderDaColuna = (colId: any) => (x: any) => (x._lote ? cardLote(x, colId) : card(x));
 
   // Celular: uma coluna por vez, escolhida na faixa de etapas
   if (celular) {

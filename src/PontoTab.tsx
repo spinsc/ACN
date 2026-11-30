@@ -19,13 +19,13 @@ import {
 import './ponto.css';
 
 const nomeCurto = (n: any) => String(n || '(sem nome)');
-const textoDosPares = (pares) => pares.length ? pares.map(p => `${p.entrada || '—'} – ${p.saida || '…'}`).join(' · ') : '—';
+const textoDosPares = (pares: any) => pares.length ? pares.map((p: any) => `${p.entrada || '—'} – ${p.saida || '…'}`).join(' · ') : '—';
 
 // 20/11/2026: a cor do indicador é a família do design system (data-acn-familia), não um estilo escrito à mão; a aba RH › Relógio Ponto usa as mesmas peças
-export function Indicadores({ itens }) {
+export function Indicadores({ itens }: { itens?: any }) {
   return (
     <div className="acn-kpis">
-      {itens.map(k => (
+      {itens.map((k: any) => (
         <div key={k.l} className="acn-kpi" title={k.dica}>
           <span className="rot"><i data-acn-familia={k.tom || 'neutro'} />{k.l}</span>
           <span className="val acn-num">{k.v}</span>
@@ -39,7 +39,7 @@ const tom = { ok: 'ok', erro: 'erro', atencao: 'atencao', info: 'info' };
 export const Carregando = () => <div className="acn-empty">Carregando…</div>;
 
 // ── O mês de UMA pessoa: totais e dia a dia ──────────────────────────────────────────────────────────────────────────────────────────────
-export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }) {
+export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }: { rhId?: any; mes?: any; versao?: any; ehMeu?: any }) {
   const hoje = hojeISO();
   const [estado, setEstado] = useState({ carregando: true, erro: '', totais: null, dias: [] });
   useEffect(() => {
@@ -111,9 +111,9 @@ export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }) {
 }
 
 // ── Equipe hoje ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-const PESO_DA_SITUACAO = { ainda_nao_bateu: 0, incompleto: 1, sem_batida: 1, falta: 1, trabalhando: 2, saiu: 3, completo: 3, justificado: 4, marcado: 5, sem_jornada: 6 };
+const PESO_DA_SITUACAO: Record<string, number> = { ainda_nao_bateu: 0, incompleto: 1, sem_batida: 1, falta: 1, trabalhando: 2, saiu: 3, completo: 3, justificado: 4, marcado: 5, sem_jornada: 6 };
 
-function EquipeHoje({ versao, abrirPessoa }) {
+function EquipeHoje({ versao, abrirPessoa }: { versao?: any; abrirPessoa?: any }) {
   const hoje = hojeISO();
   const [estado, setEstado] = useState({ carregando: true, erro: '', linhas: [], atualizadoEm: null });
   useEffect(() => {
@@ -139,7 +139,7 @@ function EquipeHoje({ versao, abrirPessoa }) {
   if (estado.carregando) return <Carregando />;
   if (estado.erro) return <Faixa tom="erro">Não foi possível ler o ponto da equipe: {estado.erro}</Faixa>;
   if (!estado.linhas.length) return <Faixa tom="info">Ainda não há ponto guardado. A primeira atualização é às 8h30 ou pelo botão "Atualizar ponto agora".</Faixa>;
-  const conta = (ids) => estado.linhas.filter(l => ids.includes(l.sit.id)).length;
+  const conta = (ids: any) => estado.linhas.filter(l => ids.includes(l.sit.id)).length;
   return (
     <>
       <Indicadores itens={[
@@ -169,7 +169,7 @@ function EquipeHoje({ versao, abrirPessoa }) {
 }
 
 // ── Resumo do mês e horas extras (a mesma leitura, duas tabelas) ──────────────────────────────────────────────────────────────────────────
-function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }) {
+function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes?: any; versao?: any; abrirPessoa?: any; soExtras?: any }) {
   const [estado, setEstado] = useState({ carregando: true, erro: '', linhas: [] });
   useEffect(() => {
     let vivo = true;
@@ -218,7 +218,7 @@ function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }) {
                   {soExtras ? (
                     <>
                       <td className="num">{paraTexto(l.extras.total)}</td>
-                      <td>{l.extras.partes.map(p => `${p.rotulo} ${paraTexto(p.min)}`).join(' · ')}</td>
+                      <td>{l.extras.partes.map((p: any) => `${p.rotulo} ${paraTexto(p.min)}`).join(' · ')}</td>
                     </>
                   ) : (
                     <>
@@ -244,7 +244,7 @@ function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }) {
 }
 
 // ── A tela ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-export default function PontoTab({ currentUser }) {
+export default function PontoTab({ currentUser }: { currentUser?: any }) {
   const hoje = hojeISO();
   const [perm, setPerm] = useState(null);
   const [meses, setMeses] = useState([]);
@@ -279,7 +279,7 @@ export default function PontoTab({ currentUser }) {
       setRodadas(r.dados);
       const ult = r.dados.find(x => x.terminada_em);
       const ids = ult?.detalhes?.sem_par || [];
-      if (ids.length) { const n = await lerPessoas(ids); setSemPar(ids.map(id => nomeCurto(n.dados.get(id)?.nome))); } else setSemPar([]);
+      if (ids.length) { const n = await lerPessoas(ids); setSemPar(ids.map((id: any) => nomeCurto(n.dados.get(id)?.nome))); } else setSemPar([]);
     }
   }, [hoje]);
   useEffect(() => { carregar(); }, [carregar]);
@@ -339,11 +339,11 @@ export default function PontoTab({ currentUser }) {
           <PontoDaPessoa rhId={aberta.id} mes={mes} versao={versao} />
         </>
       ) : visao === 'hoje' ? (
-        <EquipeHoje versao={versao} abrirPessoa={(id, nome) => { setMes(primeiroDiaDoMes(hoje)); setAberta({ id, nome: nomeCurto(nome) }); }} />
+        <EquipeHoje versao={versao} abrirPessoa={(id: any, nome: any) => { setMes(primeiroDiaDoMes(hoje)); setAberta({ id, nome: nomeCurto(nome) }); }} />
       ) : visao === 'mes' ? (
-        <EquipeNoMes mes={mes} versao={versao} abrirPessoa={(id, nome) => setAberta({ id, nome: nomeCurto(nome) })} />
+        <EquipeNoMes mes={mes} versao={versao} abrirPessoa={(id: any, nome: any) => setAberta({ id, nome: nomeCurto(nome) })} />
       ) : visao === 'extras' ? (
-        <EquipeNoMes mes={mes} versao={versao} soExtras abrirPessoa={(id, nome) => setAberta({ id, nome: nomeCurto(nome) })} />
+        <EquipeNoMes mes={mes} versao={versao} soExtras abrirPessoa={(id: any, nome: any) => setAberta({ id, nome: nomeCurto(nome) })} />
       ) : perm.meuRhId ? (
         <PontoDaPessoa rhId={perm.meuRhId} mes={mes} versao={versao} ehMeu />
       ) : (

@@ -24,7 +24,7 @@ import { supabase } from './supabaseClient';
 // em", geridos pelo próprio salvamento, não são "uma alteração" em si).
 const CAMPOS_IGNORADOS = new Set(['atualizado_em', 'updated_at', 'criado_em', 'created_at', 'id']);
 
-const fmtValor = (v) => {
+const fmtValor = (v: any) => {
   if (v === null || v === undefined || v === '') return '—';
   if (typeof v === 'boolean') return v ? 'Sim' : 'Não';
   if (v instanceof Date) return v.toLocaleString('pt-BR');
@@ -110,7 +110,7 @@ export async function logChange({ module, entityType, entityId, changeType, oldR
 // ─────────────────────────────────────────────────────────────────────────────
 // useAuditHistory — histórico paginado de um registro específico.
 // ─────────────────────────────────────────────────────────────────────────────
-export function useAuditHistory(entityType, entityId, { pageSize = 20 } = {}) {
+export function useAuditHistory(entityType: any, entityId: any, { pageSize = 20 } = {}) {
   const [itens, setItens] = useState([]);
   const [loading, setLoading] = useState(false);
   const [temMais, setTemMais] = useState(false);
@@ -144,7 +144,7 @@ export function useAuditHistory(entityType, entityId, { pageSize = 20 } = {}) {
 // tempo real do banco, que era o maior gasto de CPU). Relê ao voltar para a aba do
 // navegador, no máximo uma vez por minuto; nenhuma consulta periódica nova.
 // ─────────────────────────────────────────────────────────────────────────────
-export function useUnreadChanges(entityType, entityId, currentUser) {
+export function useUnreadChanges(entityType: any, entityId: any, currentUser: any) {
   const [naoLidos, setNaoLidos] = useState([]); // linhas de audit_log não vistas
   const [loading, setLoading] = useState(true);
 
@@ -194,7 +194,7 @@ export function useUnreadChanges(entityType, entityId, currentUser) {
 // usuário atual. 26/11/2026 (alívio de CPU do Supabase, F0.4 do plano de migração): não escuta mais o audit_log ao vivo; recalcula
 // quando a lista muda ou quando a pessoa volta para a aba (no máximo uma vez por minuto).
 // ─────────────────────────────────────────────────────────────────────────────
-export function useUnreadMap(entityType, entityIds, currentUser) {
+export function useUnreadMap(entityType: any, entityIds: any, currentUser: any) {
   const [naoLidoSet, setNaoLidoSet] = useState(() => new Set());
   const [releitura, setReleitura] = useState(0);
   const idsKey = (entityIds || []).filter(Boolean).map(String).sort().join(',');
@@ -265,7 +265,7 @@ export function useUnreadMap(entityType, entityIds, currentUser) {
 
   // Atualização otimista: chamar depois de marcarComoLido() (useMarkAsRead) pra
   // sumir com o destaque do card/linha na hora, sem esperar o Realtime/reload.
-  const marcarLidoLocal = useCallback((entityId) => {
+  const marcarLidoLocal = useCallback((entityId: any) => {
     setNaoLidoSet(prev => { const next = new Set(prev); next.delete(String(entityId)); return next; });
   }, []);
 
@@ -276,7 +276,7 @@ export function useUnreadMap(entityType, entityIds, currentUser) {
 // useMarkAsRead — expõe marcarComoLido(), pra chamar explicitamente ao SAIR da
 // tela (fechar modal) — nunca automaticamente só porque os dados carregaram.
 // ─────────────────────────────────────────────────────────────────────────────
-export function useMarkAsRead(entityType, entityId, currentUser) {
+export function useMarkAsRead(entityType: any, entityId: any, currentUser: any) {
   const marcarComoLido = useCallback(async () => {
     if (!entityType || !entityId || !currentUser?.id) return;
     await supabase.from('entity_views').upsert({
@@ -301,7 +301,7 @@ export function useMarkAsRead(entityType, entityId, currentUser) {
 //   <div style={itemNaoLido(item.id) ? {background:'#fefce8', border:'1px solid #fde047'} : {}}>...</div>
 //   const fechar = () => { marcarComoLido(); setModal(null); };
 // ─────────────────────────────────────────────────────────────────────────────
-export function useFieldHighlight(entityType, entityId, currentUser) {
+export function useFieldHighlight(entityType: any, entityId: any, currentUser: any) {
   const { camposNaoLidos, naoLidos, temNaoLidos, limparLocal } = useUnreadChanges(entityType, entityId, currentUser);
   const marcarComoLidoBase = useMarkAsRead(entityType, entityId, currentUser);
   // Marca no banco E limpa o destaque local na hora — importante pra telas
@@ -309,14 +309,14 @@ export function useFieldHighlight(entityType, entityId, currentUser) {
   // no banco deixaria o destaque preso até o próximo fetch/Realtime.
   const marcarComoLido = useCallback(() => { marcarComoLidoBase(); limparLocal(); }, [marcarComoLidoBase, limparLocal]);
 
-  const campoDestaque = useCallback((field) => ({
+  const campoDestaque = useCallback((field: any) => ({
     borderRadius: 5, padding: '4px 6px', margin: '0 -6px 7px -6px',
     background: camposNaoLidos.has(field) ? '#fefce8' : 'transparent',
     border: `1px solid ${camposNaoLidos.has(field) ? '#fde047' : 'transparent'}`,
   }), [camposNaoLidos]);
 
-  const itemNaoLido = useCallback((itemId) => naoLidos.some((n) => n.metadata?.ref_id === itemId), [naoLidos]);
-  const itemDestaque = useCallback((itemId) => itemNaoLido(itemId)
+  const itemNaoLido = useCallback((itemId: any) => naoLidos.some((n) => n.metadata?.ref_id === itemId), [naoLidos]);
+  const itemDestaque = useCallback((itemId: any) => itemNaoLido(itemId)
     ? { background: '#fefce8', border: '1px solid #fde047' }
     : {}, [itemNaoLido]);
 
@@ -327,7 +327,7 @@ export function useFieldHighlight(entityType, entityId, currentUser) {
 // <ChangeHighlight> — destaque sutil (sem popup) em torno de um valor que
 // mudou e ainda não foi visto por este usuário.
 // ─────────────────────────────────────────────────────────────────────────────
-export function ChangeHighlight({ field, camposNaoLidos, children, title }) {
+export function ChangeHighlight({ field, camposNaoLidos, children, title }: { field?: any; camposNaoLidos?: any; children?: any; title?: any }) {
   const unread = camposNaoLidos?.has?.(field);
   if (!unread) return children;
   return (
@@ -345,9 +345,9 @@ export function ChangeHighlight({ field, camposNaoLidos, children, title }) {
 // fieldLabels (opcional): { campo: 'Rótulo amigável' } — sem isso usa o nome
 // bruto da coluna.
 // ─────────────────────────────────────────────────────────────────────────────
-export function AuditHistory({ entityType, entityId, fieldLabels = {} }) {
+export function AuditHistory({ entityType, entityId, fieldLabels = {} }: { entityType?: any; entityId?: any; fieldLabels?: any }) {
   const { itens, loading, temMais, carregarMais } = useAuditHistory(entityType, entityId);
-  const fmtDt = (d) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+  const fmtDt = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
 
   if (itens.length === 0 && !loading) {
     return <div style={{ fontSize: 10, color: '#94a3b8', padding: '8px 0' }}>Nenhuma alteração registrada ainda.</div>;
