@@ -115,7 +115,7 @@ export function QuadroFiscalDaOp({ op, currentUser }: { op?: any; currentUser: U
   }, [op, temNota, cat, pront.catalogo]);
   const confere = useMemo(() => (pedeDaOp && temNota ? conferirNotasInformadas(pedeDaOp, op) : null), [pedeDaOp, op, temNota]);
   const canc = useMemo(() => canceladas(arq.eventos || []), [arq]);
-  const guardadas = useMemo(() => (arq.lido && !arq.erro ? notasDaOp(op, arq.notas, arq.codigoDoCnpj) : []), [arq, op]);
+  const guardadas = useMemo<any[]>(() => (arq.lido && !arq.erro ? notasDaOp(op, arq.notas, arq.codigoDoCnpj) : []), [arq, op]);
   const tentarDeNovo = (aoClicar: any) => <Botao pequeno onClick={aoClicar}>Tentar de novo</Botao>;
 
   if (!temNota) {
