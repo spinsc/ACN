@@ -10,7 +10,7 @@
 // Mostra o milhar com ponto e a vírgula nos centavos enquanto se digita, só aceita dígito e uma vírgula, e ao sair do campo completa os centavos ("45.000,00").
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { mascararMoeda, moedaParaExibir, posicaoDoCursor, valorCanonico } from './Moeda';
+import { canonicoDoTextoMostrado, mascararMoeda, moedaParaExibir, posicaoDoCursor, valorCanonico } from './Moeda';
 
 type PropsDoCampoMoeda = { value?: any; onChange?: (reais: string, numero: number | null) => void; placeholder?: string; onBlur?: (e: any) => void; casas?: number; [outra: string]: any };
 export function CampoMoeda({ value, onChange, placeholder = '0,00', onBlur, casas = 2, ...resto }: PropsDoCampoMoeda) {
@@ -23,7 +23,7 @@ export function CampoMoeda({ value, onChange, placeholder = '0,00', onBlur, casa
   // Campo apagado ('') com o valor 0 de quem guarda número em estado NÃO é troca por fora: senão não se conseguiria apagar o campo.
   useEffect(() => {
     const dele = valorCanonico(value, casas);
-    const meu = valorCanonico(txt, casas);
+    const meu = canonicoDoTextoMostrado(txt, casas);   // o que está na tela usa o ponto só como milhar: ver o porquê em Moeda.ts
     if (meu !== dele && !(meu === '' && dele === '0')) setTxt(moedaParaExibir(value, casas));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
@@ -44,7 +44,7 @@ export function CampoMoeda({ value, onChange, placeholder = '0,00', onBlur, casa
     colando.current = false;
     cursor.current = posicaoDoCursor(novo, antes);
     setTxt(novo);
-    const canon = valorCanonico(novo, casas);
+    const canon = canonicoDoTextoMostrado(novo, casas);
     onChange?.(canon, canon === '' ? null : Number(canon));
   };
 
@@ -53,7 +53,7 @@ export function CampoMoeda({ value, onChange, placeholder = '0,00', onBlur, casa
       value={txt}
       onPaste={() => { colando.current = true; }}
       onChange={mudar}
-      onBlur={e => { setTxt(moedaParaExibir(txt, casas)); onBlur?.(e); }} />
+      onBlur={e => { setTxt(moedaParaExibir(canonicoDoTextoMostrado(txt, casas), casas)); onBlur?.(e); }} />
   );
 }
 

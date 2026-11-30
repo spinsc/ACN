@@ -33,6 +33,20 @@ export function moedaParaExibir(v: any, casas = 2): string {
 }
 
 /**
+ * O texto que o campo MOSTRA enquanto se digita ("1.250", "1.500,5": milhar com ponto, vírgula nos centavos) → o texto canônico ("1250", "1500.5").
+ * NÃO use `valorCanonico` para isso: com mais de 2 casas ela lê "1.250" como o canônico de 3 casas (1,25: assim vem do banco o preço por litro, "5.899"), mas no texto
+ * mostrado o ponto é só o milhar. Até 30/11/2026 isso valia em todo campo de 3 ou 4 casas (custo unitário do Cadastro de itens e da Formação de Preços, preço por litro e por km):
+ * digitar 1250 gravava 1,25 e 12500 gravava 12,5, mil vezes menos, e ao sair do campo a tela ainda "consertava" o texto para o valor errado (achado ao testar o valor unitário do
+ * item da ata, que usa 4 casas). Com 2 casas a conta é a mesma de `valorCanonico`: nada muda nos campos de reais e centavos.
+ */
+export function canonicoDoTextoMostrado(texto: any, casas = 2): string {
+  const r = lerValorDigitado(texto);
+  if (r.vazio || r.invalido || r.valor === undefined) return '';
+  const f = 10 ** casas;
+  return String(Math.round(r.valor * f) / f);
+}
+
+/**
  * O que o campo mostra ENQUANTO a pessoa digita: só dígitos e uma vírgula, milhar com ponto, no máximo 2 casas depois da vírgula.
  * `colado`: o texto veio de "colar" — nesse caso "1500.50" é 1.500,50 (ponto com 1 ou 2 dígitos depois é decimal, a mesma regra do lerValorDigitado);
  * digitando, o ponto é só separador de milhar e é ignorado.
