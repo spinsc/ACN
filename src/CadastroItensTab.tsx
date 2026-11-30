@@ -14,6 +14,7 @@ import { anexarValoresAosItens, gravarValoresDoItem, gravarValoresPorCodigo, sep
 import FiscalItemCampos from './FiscalItemCampos';
 import { podeEditarCadastroFiscal } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { ItemCadastro } from './DominioTipos';
 
 // ─── Constantes ──────────────────────────────────────────────────────────────
 const MOEDAS   = ['REAL', 'USD', 'EUR'];
@@ -659,7 +660,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
     await carregar();
   };
 
-  const toggleAtivo = async (item: any) => {
+  const toggleAtivo = async (item: ItemCadastro) => {
     const { error } = await supabase.from('cadastro_itens').update({ ativo: !item.ativo }).eq('id', item.id);
     if (error) { alert('Não foi possível alterar o item: ' + error.message); return; }
     setItens(prev => prev.map(i => i.id === item.id ? { ...i, ativo: !i.ativo } : i));

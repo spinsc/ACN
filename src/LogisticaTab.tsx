@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoLogistica as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDosFretes, anexarValoresDoFrete, anexarValoresDasCotacoesDeFrete, anexarValoresDasAprovacoesDeFrete, valorDaCotacaoOuNulo, AVISO_SEM_VALOR_DO_FRETE } from './FreteValores';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
@@ -906,7 +906,7 @@ function FretesPanel({ currentUser }: any) {
         });
         if (lib.motivo === 'outros') {
           await supabase.from('op_acompanhamentos').insert({
-            referencia_id: lib.opl, referencia_tipo: 'op', referencia_desc: frete.vinculo_desc, setor: 'Logística',
+            referencia_id: lib.opl!, referencia_tipo: 'op', referencia_desc: frete.vinculo_desc, setor: 'Logística',
             texto: `Este frete foi entregue, mas ainda há ${lib.abertos} frete(s) de outras remessas sem sair: a OP segue para a liberação comercial quando todos saírem.`,
             usuario_id: String(currentUser?.id || ''), usuario_nome: currentUser?.nome || 'Sistema', criado_em: new Date().toISOString(),
           });
@@ -2257,14 +2257,14 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
         if (!atualizado.erro) {
           const { data: pedidoInteiro } = await supabase.from('pcp_pedidos_compra').select('*').eq('id', pedidoDoRecebimento.id).maybeSingle();
           if (String(pedidoInteiro?.vinculo_tipo || '').startsWith('estoque')) {
-            const qtd = informada > 0 ? informada : (Number(pedidoInteiro.quantidade_comprada ?? pedidoInteiro.quantidade) || 0);
+            const qtd = informada > 0 ? informada : (Number(pedidoInteiro!.quantidade_comprada ?? pedidoInteiro!.quantidade) || 0);
             const credito = await creditarCompraRecebida({ pedido: pedidoInteiro, quantidade: qtd, currentUser });
             if (credito?.erro) {
               alert('Recebimento registrado, mas não foi possível creditar o estoque: ' + credito.erro);
             } else if (credito?.naoSeAplica) {
               alert('Recebimento registrado, mas NADA entrou no estoque: ' + (credito.motivo || 'não foi possível identificar o item.') + ' Faça a entrada pela tela do Estoque.');
             } else if (credito?.ok) {
-              await supabase.from('pcp_pedidos_compra').update({ quantidade_recebida: qtd }).eq('id', pedidoInteiro.id);
+              await supabase.from('pcp_pedidos_compra').update({ quantidade_recebida: qtd }).eq('id', pedidoInteiro!.id);
               alert(`Estoque atualizado: entraram ${fmtQtd(qtd)}, saldo agora ${fmtQtd(credito.saldo_depois)}.` + avisosDaReposicao(credito).map(a => `\n\n⚠️ ${a}`).join(''));
             }
           }

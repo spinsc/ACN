@@ -8,7 +8,7 @@
 //  • a ordem NÃO tem política de gravação: tudo passa pelas funções `terceiros_ordem_*` (tudo ou nada, conferem a situação de antes e quem pode, deixam o histórico na ordem e em cada serviço);
 //  • leitura recusada devolve o erro, nunca "sem ordens": a tela mantém a lista de antes e avisa em vermelho;
 //  • toda gravação confere a resposta: a ordem e todos os serviços que o banco devia devolver; se faltar um, a tela diz que não foi confirmado.
-import { supabase } from './supabaseClient';
+import { bancoTerceiros as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 import { logChange } from './AuditSystem';
 import { explicarErroDoBanco } from './ErroDoBanco';
@@ -82,7 +82,7 @@ export async function lerHistoricoDaOrdem(id: string): Promise<{ historico: Even
     const { data, error } = await supabase.from('terceiros_ordens').select('historico').eq('id', id).maybeSingle();
     if (error) return { historico: [], erro: explicarErroDoBanco(error) };
     if (!data) return { historico: [], erro: 'A ordem não foi encontrada.' };
-    return { historico: Array.isArray(data.historico) ? data.historico : [], erro: null };
+    return { historico: Array.isArray(data.historico) ? data.historico as EventoDoServico[] : [], erro: null };
   } catch (e: any) {
     return { historico: [], erro: explicarErroDoBanco(e) };
   }

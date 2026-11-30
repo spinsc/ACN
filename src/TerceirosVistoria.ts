@@ -5,7 +5,7 @@
 //  • quem liga e desliga é o BANCO (`terceiros_vistoria_ligar` e `_desligar`, tudo ou nada, com o histórico do serviço); a tela só deixa de oferecer o que ele recusaria;
 //  • o serviço guarda só o id da saída: o estado dela (saiu ou voltou, o destino e a previsão) é lido da própria vistoria, então o retorno registrado lá aparece aqui sem ninguém repetir nada;
 //  • leitura recusada devolve o erro, nunca "a saída não existe": o serviço mostra "Saída ligada" sem afirmar se já voltou.
-import { supabase } from './supabaseClient';
+import { bancoTerceiros as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { diaISO } from './Interface';
 import { chamar, deu, falhou, descreverNumeros } from './TerceirosServicos';

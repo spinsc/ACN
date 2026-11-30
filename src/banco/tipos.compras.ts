@@ -1641,6 +1641,7 @@ export type Database = {
           frete_valor: number | null
           id: string
           itens: Json | null
+          observacoes: string | null
           outras_taxas: number | null
           pedido_id: string
           prazo_entrega: string | null
@@ -1669,6 +1670,7 @@ export type Database = {
           frete_valor?: number | null
           id?: string
           itens?: Json | null
+          observacoes?: string | null
           outras_taxas?: number | null
           pedido_id: string
           prazo_entrega?: string | null
@@ -1697,6 +1699,7 @@ export type Database = {
           frete_valor?: number | null
           id?: string
           itens?: Json | null
+          observacoes?: string | null
           outras_taxas?: number | null
           pedido_id?: string
           prazo_entrega?: string | null

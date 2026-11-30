@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoEngenharia as supabase } from './banco';
 import { intervaloVisivel } from './IntervaloVisivel';
 import ResumoLoteOpl, { lotePedidoIgual } from './ResumoLoteOpl';
 import React, { useState, useEffect, useRef } from 'react';

@@ -3,11 +3,12 @@
 // A GRAVAÇÃO só passa pela função do banco `licitacao_instrumento_gravar` (tudo ou nada, confere a licitação, a trava por `atualizado_em` e o "Ver valores"): a tabela não tem política de escrita.
 // O valor global mora numa tabela-irmã de acesso restrito (`licitacao_instrumentos_valores`); quem não vê valores recebe a lista sem ele e `valor_global` fica `undefined`.
 import { useCallback, useEffect, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoLicitacoes as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { lerPorCodigo, type LeituraDoRegistro } from './RegistroNoEndereco';
 import type { Instrumento } from './ContratosAtas';
+import type { Json } from './banco/tipos.licitacoes';
 
 export type LeituraDosInstrumentos = { lista: Instrumento[]; erro: string; erroValores: string };
 
@@ -54,7 +55,7 @@ export type ResultadoDaGravacao = { ok: boolean; id?: string; atualizado_em?: st
  * pessoa mexeu depois, o banco recusa (LI002) e `reler` diz para a tela reler antes de tentar de novo.
  */
 export async function gravarInstrumento(id: string | null, dados: Record<string, unknown>, atualizadoEm: string | null): Promise<ResultadoDaGravacao> {
-  const { data, error } = await supabase.rpc('licitacao_instrumento_gravar', { p_id: id, p_dados: dados, p_atualizado_em: atualizadoEm });
+  const { data, error } = await supabase.rpc('licitacao_instrumento_gravar', { p_id: id as string, p_dados: dados as Json, p_atualizado_em: atualizadoEm as string });
   if (error) return { ok: false, erro: explicarErroDoBanco(error) };
   const r: any = data;
   if (!r || r.ok !== true) return { ok: false, erro: String(r?.erro || 'O banco não respondeu o que era esperado.'), codigo: r?.codigo, reler: !!r?.reler };

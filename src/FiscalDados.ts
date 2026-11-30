@@ -13,6 +13,7 @@ import {
 } from './FiscalRegras';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { Cliente } from './DominioTipos';
 
 const TAMANHO_DO_BLOCO = 150;
 const idDe = (usuario: UsuarioLogado) => usuario?.id || null;   // currentUser.id é o auth_usuarios.id (plano "pessoa é o ID")

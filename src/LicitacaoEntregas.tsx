@@ -16,7 +16,7 @@
 // ao pedido avisa em vermelho (o pedido seguia oferecendo "Gerar OP" e dava para criar uma segunda).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoLicitacoes as supabase } from './banco';
 import { quantidadesDosItens } from './FormacaoCalculo';
 import { UFS, soEnvio } from './FluxoEntrega';
 import NovaOpOsModal from './NovaOpOsModal';
@@ -77,7 +77,7 @@ export function EnderecosEntrega({ licitacaoId }: { licitacaoId?: any }) {
       };
       const { data, error } = editando === 'novo'
         ? await supabase.from('licitacao_enderecos').insert([{ ...payload, licitacao_id: licitacaoId, ordem: lista.length }]).select('id')
-        : await supabase.from('licitacao_enderecos').update(payload).eq('id', editando).select('id');
+        : await supabase.from('licitacao_enderecos').update(payload).eq('id', editando!).select('id');
       if (error) { mostrarAviso(`Não foi possível salvar o endereço: ${explicarErroDoBanco(error)}`, 'erro'); return; }
       if (!data?.length) { mostrarAviso(`Não foi possível salvar o endereço: ${SEM_LINHA}`, 'erro'); return; }
       setEditando(null); carregar();

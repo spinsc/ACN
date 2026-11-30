@@ -7,6 +7,7 @@
 // "Detech"). Por isso a ligação com o cadastro é DITA em voz alta: cliente que não se acha (ou se acha em dois) é uma pendência com esse nome, nunca "pronta".
 import { faltasDoCliente, faltasDoItem, faltasDoEmitente, documentoValido, CAMPOS_FISCAIS_DO_CLIENTE, CAMPOS_FISCAIS_DO_ITEM, soDigitos } from './FiscalRegras.ts';
 import type { Opl } from './OpTipo';
+import type { Cliente } from './DominioTipos';
 
 /** Tira o acento, a caixa e os espaços repetidos ("  Detech  Ltda" → "DETECH LTDA"). */
 export const chaveDoNome = (s: any): string => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();

@@ -26,6 +26,7 @@ import {
   OPCOES_CRT, ORIGENS_FISCAIS, UFS, formDoEmitente, faltasDoEmitente, formDaTransportadora, faltasDoCliente, faltasDoItem, CAMPOS_FISCAIS_DO_CLIENTE, CAMPOS_FISCAIS_DO_ITEM, soDigitos, formatarNcm,
 } from './FiscalRegras';
 import './fiscal.css';
+import type { Cliente } from './DominioTipos';
 
 const LIMITE_NA_TELA = 200;   // linhas desenhadas por vez nas listas de pendências (a busca e os filtros afinam; o aviso diz quantas ficaram de fora)
 

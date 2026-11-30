@@ -12,6 +12,7 @@ import {
   type FiltrosDosInstrumentos, type Instrumento, type OrdemDosInstrumentos,
 } from './ContratosAtas';
 import './contratos.css';
+import type { Licitacao } from './DominioTipos';
 
 type Props = {
   instrumentos: Instrumento[];

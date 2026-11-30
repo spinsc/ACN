@@ -7,7 +7,7 @@
 //  • a situação do pagamento NÃO é guardada no serviço: ela é lida da demanda (concluída = pago, cancelada = pode pedir de novo). Leitura da demanda recusada vira 'desconhecido' e a tela
 //    não afirma nada em cima do que não conseguiu ler (nem "a pagar", nem "pago"), como nas leituras das ordens e dos prestadores;
 //  • o valor só aparece para quem vê valores, mas qualquer pessoa que mexe no serviço pode pedir o pagamento (o banco soma sozinho).
-import { supabase } from './supabaseClient';
+import { bancoTerceiros as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { chamar, deu, falhou } from './TerceirosServicos';
 import type { RespostaDoBanco } from './TerceirosServicos';

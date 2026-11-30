@@ -5,6 +5,7 @@ import { CampoTelefone } from './CampoTelefone';
 import { erroDeTelefone, telefoneParaGravar } from './Telefone';
 import Icone from './Icone';
 import { mdiMagnify, mdiPlus, mdiAccountOutline, mdiDomain, mdiCheck, mdiAlertOutline, mdiFileDocumentOutline, mdiCellphone, mdiMapMarkerOutline, mdiEmailOutline, mdiContentSaveOutline, mdiRefresh } from '@mdi/js';
+import type { Cliente } from './DominioTipos';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 export const fmtTelefones = (t: any[]) =>

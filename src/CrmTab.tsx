@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoCrm as supabase } from './banco';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B4)
@@ -81,7 +81,6 @@ import { diasParaGravar } from './ChegadaDoVeiculo';
 import { CampoMoeda } from './CampoMoeda';
 import { numeroOuNulo } from './LerValor';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Opl } from './OpTipo';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -200,7 +199,7 @@ const TIPOS_PROJETO_OPL = [
 // usado em todo lugar que abre o modal de oportunidade, pra garantir que
 // valor_registrado/valor_acn sempre entrem no <input> já formatados em
 // pt-BR (ver fmtValorEdit acima).
-const formOpFromOp = (op: Opl) => ({
+const formOpFromOp = (op: any) => ({
   ...VAZIO_OP, ...op,
   valor_registrado: fmtValorEdit(op?.valor_registrado),
   valor_acn:        fmtValorEdit(op?.valor_acn),
@@ -871,7 +870,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     }
   };
 
-  const abrirAndamento = async (op: Opl) => {
+  const abrirAndamento = async (op: any) => {
     setModalAndamento(op);
     setNovoAndamento('');
     setErroAndamentoModal('');
@@ -1624,7 +1623,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
   useEffect(() => { contarDevolvidasComercial(); }, []);
 
-  const fetchAbrirTabContent = async (op: Opl, tab: string) => {
+  const fetchAbrirTabContent = async (op: any, tab: string) => {
     setAbrirDocs([]);
     setAbrirAndamentoHist([]);
     // 7.62: a leitura que falhava virava "Nenhuma atualização/nenhum documento registrado" — agora a aba mostra o motivo
@@ -1731,7 +1730,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const msg = label ? `Excluir "${label}"?` : 'Excluir este registro?';
     if (!await confirmar(msg)) return;
     await umaVez('excluir-' + id, async () => {
-      const { error } = await supabase.from(tabela).delete().eq('id', id);
+      const { error } = await supabase.from(tabela as 'crm_historico' | 'licitacao_documentos').delete().eq('id', id);   // as duas tabelas que a tela apaga
       // 7.62: o erro era ignorado — a lista era relida e o registro continuava lá, sem dizer por quê
       if (error) { mostrarAviso(`Não foi possível excluir\n${error.message}`, 'erro'); return; }
       await fetchAbrirTabContent(modalAbrir, abrirTabDir);
@@ -1739,7 +1738,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
 
   // ── Nota Livre (editor rico) ──
-  const carregarNotaLivre = async (op: Opl, tab: string) => {
+  const carregarNotaLivre = async (op: any, tab: string) => {
     // a mais recente (se por qualquer motivo houver duas linhas, "maybeSingle" sozinho falhava e a nota aparecia vazia)
     const { data, error } = await supabase.from('licitacao_documentos')
       .select('conteudo').eq('licitacao_id', op.id).eq('categoria', 'nota__' + tab).eq('nome', '__nota_livre__')
@@ -1987,7 +1986,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // OP vinculada, não há aviso: é o esperado, não uma falha.
   // O tom vai explícito porque o Feedback adivinha pelo texto, e "não foi
   // criada" casa com "criad" e sairia verde, como se tivesse dado certo.
-  const criarOpAutomatica = async (op: Opl, empresa: 'ACN'|'DETECH'): Promise<{ opl: string|null; aviso: { tom: 'atencao'|'erro'; texto: string }|null; faltam?: string[] }> => {
+  const criarOpAutomatica = async (op: any, empresa: 'ACN'|'DETECH'): Promise<{ opl: string|null; aviso: { tom: 'atencao'|'erro'; texto: string }|null; faltam?: string[] }> => {
     if (!op.numero_pv) {
       return { opl: null, aviso: { tom: 'atencao', texto: 'A OP não foi criada sozinha\nEsta oportunidade não tem PV atribuído, então não deu para gerar o número. Use "Lançar OP" no menu do card.' } };
     }
@@ -2086,10 +2085,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         // Monta dados para o formulário SAC
         const nomeCliente = clienteObj?.nome || op.orgao || op.titulo;
         const fones = Array.isArray(clienteObj?.telefones) && clienteObj.telefones.length
-          ? (clienteObj.telefones[0]?.numero || clienteObj.telefones[0] || '')
+          ? ((clienteObj.telefones as any[])[0]?.numero || (clienteObj.telefones as any[])[0] || '')
           : '';
         const emails = Array.isArray(clienteObj?.emails) && clienteObj.emails.length
-          ? (clienteObj.emails[0]?.email || clienteObj.emails[0] || '')
+          ? ((clienteObj.emails as any[])[0]?.email || (clienteObj.emails as any[])[0] || '')
           : '';
         const endereco = [clienteObj?.endereco, clienteObj?.numero, clienteObj?.complemento].filter(Boolean).join(', ');
         sessionStorage.setItem('pendingOsFromCrm', JSON.stringify({
@@ -2301,7 +2300,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // (ver MarkupTermometro.tsx). Edição direta no select do card, sem modal —
   // é só uma classificação, não precisa do fluxo de confirmação da temperatura.
   // ─────────────────────────────────────────────────────────────────────────
-  const atualizarTipoNegocio = async (op: Opl, novoTipo: string | null) => {
+  const atualizarTipoNegocio = async (op: any, novoTipo: string | null) => {
     setOps(prev => prev.map(o => o.id === op.id ? { ...o, tipo_negocio: novoTipo } : o)); // otimista
     const { error } = await supabase.from('crm_oportunidades').update({
       tipo_negocio: novoTipo, atualizado_em: new Date().toISOString(),
@@ -2323,7 +2322,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ─────────────────────────────────────────────────────────────────────────
   // CARROS PREVISTOS (coluna Aguardando empenho — pedido do usuário em 23/10/2026): quantos carros se espera empenhar. Edição direta no card, sem janela.
   // ─────────────────────────────────────────────────────────────────────────
-  const salvarCarrosPrevistos = async (op: Opl, texto: string) => {
+  const salvarCarrosPrevistos = async (op: any, texto: string) => {
     const novo = inteiroOuNull(texto);
     if (novo === (op.carros_previstos ?? null)) return;
     setOps(prev => prev.map(o => o.id === op.id ? { ...o, carros_previstos: novo } : o)); // otimista
@@ -2380,7 +2379,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (errHist) mostrarAviso(`A desistência foi registrada, mas o histórico não foi gravado\n${errHist.message}`, 'atencao');
   });
 
-  const reativarOp = async (op: Opl) => {
+  const reativarOp = async (op: any) => {
     const first = estagiosFunil.find(e => !isGanho(e) && !isPerdido(e) && !isDesistencia(e));
     if (!first) return;
     await umaVez('reativar-' + op.id, async () => {
@@ -2453,7 +2452,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (falhas.length) mostrarAviso('O card foi salvo, mas não foi possível avisar: ' + falhas.join('; '), 'atencao');
   };
 
-  const excluirOp = async (op: Opl) => {
+  const excluirOp = async (op: any) => {
     // Regra de 07/10/2026 (pedido do usuário): só Admin e o Gerente Comercial excluem um card; e com OP/OS lançada, vendas registradas ou formação de preços vinculada o card NÃO é excluído (ver ExclusaoDeCard.ts).
     if (!podeExcluirCardComercial(currentUser)) { mostrarAviso('Só o Admin e o Gerente Comercial podem excluir um card.', 'atencao'); return; }
     const bloq = await bloqueiosDeExclusao('crm', op.id);
@@ -2476,7 +2475,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ─────────────────────────────────────────────────────────────────────────
   // CARD
   // ─────────────────────────────────────────────────────────────────────────
-  const renderCard = (op: Opl, col?: any) => {
+  const renderCard = (op: any, col?: any) => {
     const est    = getEst(op.estagio_id);
     const ganho      = isGanho(est);
     const perdido    = isPerdido(est);
@@ -3394,7 +3393,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             opl_id: o.id, numero_opl: o.opl, setor: 'Comercial',
             evento: 'OP liberada para emissão de NF pelo Fiscal.',
             status_anterior: o.status_geral, status_novo: 'Aguarda Emissao NF',
-            usuario_nome: currentUser?.nome || null, data_hora: agora,
+            usuario_nome: (currentUser?.nome || null) as string, data_hora: agora,
           }]);
           if (errLog) mostrarAviso(`A OP foi liberada, mas o registro no histórico dela não foi gravado\n${errLog.message}`, 'atencao');   // 7.62: o erro era ignorado
           fetchOplsEmAberto();
@@ -3457,7 +3456,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             opl_id: o.id, numero_opl: o.opl, setor: 'Comercial',
             evento: `OP reenviada para ${d.para} após correção do Comercial.`,
             status_anterior: 'Devolvida Comercial', status_novo: d.status,
-            usuario_nome: currentUser?.nome || null, data_hora: agora,
+            usuario_nome: (currentUser?.nome || null) as string, data_hora: agora,
           }]);
           if (errLogReenvio) mostrarAviso(`A OP foi reenviada, mas o registro no histórico dela não foi gravado\n${errLogReenvio.message}`, 'atencao');   // 7.62: o erro era ignorado
           logChange({ module: 'comercial', entityType: 'oples', entityId: o.id, changeType: 'UPDATE',
@@ -3512,7 +3511,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               opl_id: o.id, numero_opl: o.opl, setor: 'Comercial',
               evento: 'OP liberada para emissão de NF pelo Fiscal (ação em lote).',
               status_anterior: o.status_geral, status_novo: 'Aguarda Emissao NF',
-              usuario_nome: currentUser?.nome || null, data_hora: agora,
+              usuario_nome: (currentUser?.nome || null) as string, data_hora: agora,
             }]);
             if (errLogLib) semHistoricoLib.push(`${o.opl}: ${errLogLib.message}`);
           }
@@ -3543,7 +3542,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               opl_id: o.id, numero_opl: o.opl, setor: 'Comercial',
               evento: `Equipamento entregue. Recebeu: ${nomeRecebeuLote.trim()}`,
               status_anterior: o.status_geral, status_novo: 'Faturado',
-              usuario_nome: currentUser?.nome || null, data_hora: agora,
+              usuario_nome: (currentUser?.nome || null) as string, data_hora: agora,
             }]);
             if (errLogEntrega) semHistoricoEntrega.push(`${o.opl}: ${errLogEntrega.message}`);
           }

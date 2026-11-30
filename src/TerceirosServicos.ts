@@ -7,7 +7,7 @@
 //    com os meses o quadro ficaria pesado, e o "Mostrar mais antigos" lê tudo. O número escondido é contado à parte, para a tela dizer quantos são.
 //  • toda gravação confere a resposta: o banco devolve as linhas gravadas e, se faltar uma, a tela diz que não foi confirmado (nunca "deu certo" sem ter dado).
 //  • os anexos sobem para o armazenamento ANTES de o pedido ser gravado, e, se o pedido falha, os arquivos recém-enviados são retirados (nada fica solto).
-import { supabase } from './supabaseClient';
+import { bancoTerceiros as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 import { logChange } from './AuditSystem';
 import { nomeSeguroDeArquivo, contentTypeUpload } from './FormatosArquivo';
@@ -59,7 +59,7 @@ export async function lerHistoricoDoServico(id: string): Promise<{ historico: Ev
     const { data, error } = await supabase.from('terceiros_servicos').select('historico').eq('id', id).maybeSingle();
     if (error) return { historico: [], erro: explicarErroDoBanco(error) };
     if (!data) return { historico: [], erro: 'O serviço não foi encontrado.' };
-    return { historico: Array.isArray(data.historico) ? data.historico : [], erro: null };
+    return { historico: Array.isArray(data.historico) ? data.historico as EventoDoServico[] : [], erro: null };
   } catch (e: any) {
     return { historico: [], erro: explicarErroDoBanco(e) };
   }
@@ -94,7 +94,7 @@ export function fraseDoErroDeServico(erro: any): string {
 /** Chama uma função `terceiros_*` do banco. As funções da ordem (TerceirosOrdens.ts) e o modelo do contrato (TerceirosConfig.ts) usam a mesma, para a frase do erro e o `reler` valerem igual. */
 export async function chamar<T>(funcao: string, args: Record<string, any>): Promise<RespostaDoBanco<T>> {
   try {
-    const { data, error } = await supabase.rpc(funcao, args);
+    const { data, error } = await supabase.rpc(funcao as never, args as never);   // o nome da função chega de fora: quem chama escolhe uma das `terceiros_*`
     if (error) return falhou<T>(fraseDoErroDeServico(error), String(error.code || ''));
     return deu(data as T);
   } catch (e: any) {

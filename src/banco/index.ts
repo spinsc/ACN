@@ -15,3 +15,36 @@ export const bancoCompras = supabase as unknown as SupabaseClient<BancoComprasTi
 import type { Database as BancoFinanceiroTipos } from './tipos.financeiro';
 
 export const bancoFinanceiro = supabase as unknown as SupabaseClient<BancoFinanceiroTipos>;
+import type { Database as BancoLogisticaTipos } from './tipos.logistica';
+
+export const bancoLogistica = supabase as unknown as SupabaseClient<BancoLogisticaTipos>;
+import type { Database as BancoAlmoxarifadoTipos } from './tipos.almoxarifado';
+
+export const bancoAlmoxarifado = supabase as unknown as SupabaseClient<BancoAlmoxarifadoTipos>;
+import type { Database as BancoCrmTipos } from './tipos.crm';
+
+export const bancoCrm = supabase as unknown as SupabaseClient<BancoCrmTipos>;
+import type { Database as BancoLicitacoesTipos } from './tipos.licitacoes';
+
+export const bancoLicitacoes = supabase as unknown as SupabaseClient<BancoLicitacoesTipos>;
+import type { Database as BancoProducaoTipos } from './tipos.producao';
+
+export const bancoProducao = supabase as unknown as SupabaseClient<BancoProducaoTipos>;
+import type { Database as BancoRhTipos } from './tipos.rh';
+
+export const bancoRh = supabase as unknown as SupabaseClient<BancoRhTipos>;
+import type { Database as BancoSacTipos } from './tipos.sac';
+
+export const bancoSac = supabase as unknown as SupabaseClient<BancoSacTipos>;
+import type { Database as BancoPcpTipos } from './tipos.pcp';
+
+export const bancoPcp = supabase as unknown as SupabaseClient<BancoPcpTipos>;
+import type { Database as BancoEngenhariaTipos } from './tipos.engenharia';
+
+export const bancoEngenharia = supabase as unknown as SupabaseClient<BancoEngenhariaTipos>;
+import type { Database as BancoViagensTipos } from './tipos.viagens';
+
+export const bancoViagens = supabase as unknown as SupabaseClient<BancoViagensTipos>;
+import type { Database as BancoTerceirosTipos } from './tipos.terceiros';
+
+export const bancoTerceiros = supabase as unknown as SupabaseClient<BancoTerceirosTipos>;
