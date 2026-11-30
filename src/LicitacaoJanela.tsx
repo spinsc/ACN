@@ -24,7 +24,9 @@ import { hidratarImagens, limparParaGravar, enviarImagemDeTexto, HtmlComImagens 
 import { CampoTelefone } from './CampoTelefone';
 import { conferirContatoDeLicitacao, licitacaoTemContato, mensagemContatoDaLicitacao, mensagemLicitacaoSemContato, lerContatosDaLicitacao, STATUS_QUE_NAO_PEDEM_CONTATO } from './ContatoObrigatorio';
 import { podeExcluirLicitacao } from './ExclusaoDeCard';
-import { Botao, Chips, Selo, Faixa, Abas, SelectMultiplo } from './Interface';
+import { Botao, Chips, Selo, Faixa, Abas, SelectMultiplo, hojeISO } from './Interface';
+import { mdiFileDocumentPlusOutline, mdiOpenInNew } from '@mdi/js';
+import { diasAteOFim, familiaDaVigencia, motivoQueTravaALicitacao, nomeDoInstrumento, textoDosDias, type Instrumento } from './ContratosAtas';   // L2 (30/11/2026): atas e contratos da licitação vencida
 import { podeEditarAtualizacao } from './utils/permissoes';
 import { MarcaAtualizacaoEditada } from './AtualizacaoEditavel';
 import Icone from './Icone';
@@ -787,8 +789,12 @@ function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: any) {
   return <>{blocos}</>;
 }
 
-export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefresh, onExcluir, fecharRef }: any) {
+export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefresh, onExcluir, fecharRef, instrumentos = [], instrumentosLidos = true, verValores = true, aoCadastrarInstrumento, aoAbrirInstrumento }: any) {
   const [licit, setLicit] = useState<any>(licitProp);
+  // L2 (30/11/2026, PLANO_LICITACOES_CONTRATOS.md): com ata ou contrato cadastrado, o instrumento passa a mandar na empresa, no prazo e no fluxo de entrega (decisão do usuário): aqui eles ficam só para
+  // consulta e o "Salvar Alterações" não os regrava. A licitação com instrumento também não volta de fase nem se exclui (o instrumento nasceu do resultado dela).
+  const listaDeInstrumentos: Instrumento[] = instrumentos;
+  const herdadoTravado = listaDeInstrumentos.length > 0;
 
   // Marcadores têm estado PRÓPRIO. `licit` acima é uma cópia tirada só na
   // abertura do card e nunca é atualizada, então ler os marcadores dele dava
@@ -1134,7 +1140,8 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
       ...Object.fromEntries(Object.keys(editaveis).filter(k => k.startsWith('valor_'))
         .map(k => [k, editaveis[k] === '' || editaveis[k] == null ? null : Number(editaveis[k])])),
       atualizado_em: agora,
-    };
+    } as Record<string, any>;
+    if (herdadoTravado) for (const k of ['faturamento_empresa', 'fluxo_entrega', 'prazo_entrega', 'destino_cidade', 'destino_uf', 'destino_cep']) delete novoRow[k];   // L2: quem manda é o instrumento
     const msgErroSalvar = erroDaGravacao(await supabase.from('licitacoes').update(novoRow).eq('id', licit.id).select('id'));
     if (msgErroSalvar) { alert('Erro ao salvar: ' + msgErroSalvar); }
     else {
@@ -1484,12 +1491,15 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   // troca, então retroceder é seguro (só grava mais uma entrada no histórico).
   const statusAnterior = (): string | null => {
     if (s === 'Em Andamento') return 'Aberta';
+    if (['Vencida','Finalizada'].includes(s) && herdadoTravado) return null;   // L2: tem ata ou contrato cadastrado
     if (['Vencida','Finalizada','Perdida','Descartada','Suspenso'].includes(s)) return 'Em Andamento';
     return null;
   };
   const voltarFase = async () => {
     const anterior = statusAnterior();
     if (!anterior) return;
+    // sem conseguir ler as atas e os contratos, não se sabe se a licitação pode voltar (leitura recusada nunca vale como "sem instrumento")
+    if (['Vencida','Finalizada'].includes(s) && !instrumentosLidos) { alert('Não foi possível conferir se esta licitação já tem ata ou contrato. Tente de novo em instantes.'); return; }
     if (!await confirmar(`Voltar de "${s}" para "${anterior}"?`)) return;
     mudarStatus(anterior);
   };
@@ -1573,7 +1583,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
             {/* Seletores compactos: faturamento, classificação e tipo numa linha */}
             <div className="acn-grade-3">
               <CampoRotulado rotulo="ACN / Detech" className={campoCls('faturamento_empresa')}>{id => (
-                <select id={id} value={formEdit.faturamento_empresa||''} onChange={e=>setF('faturamento_empresa',e.target.value)} className="acn-input acn-lic-cheio">
+                <select id={id} value={formEdit.faturamento_empresa||''} onChange={e=>setF('faturamento_empresa',e.target.value)} className="acn-input acn-lic-cheio" disabled={herdadoTravado} title={herdadoTravado ? 'Definido na ata ou no contrato cadastrado' : undefined}>
                   {!formEdit.faturamento_empresa && <option value="">—</option>}
                   {FATURAMENTO_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                 </select>
@@ -1593,6 +1603,30 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
 
             <div className={campoCls('numero')}><FInput label="Nome do Projeto" value={formEdit.numero} onChange={v=>setF('numero',v)} /></div>
 
+            {(ehVencida || s === 'Finalizada' || herdadoTravado) && (
+              <div className="acn-quadro acn-ct-na-licitacao">
+                <div className="acn-quadro-titulo">ATAS E CONTRATOS</div>
+                {!instrumentosLidos ? <p className="acn-ajuda">Não foi possível ler as atas e os contratos desta licitação agora.</p>
+                  : !herdadoTravado ? <p className="acn-ajuda">Nenhuma ata ou contrato cadastrado. Cadastre para o sistema acompanhar a vigência e avisar o vencimento.</p>
+                  : (
+                    <ul>
+                      {listaDeInstrumentos.map(i => (
+                        <li key={i.id}>
+                          <Botao pequeno variante="discreto" icone={mdiOpenInNew} onClick={() => aoAbrirInstrumento?.(i)} title="Abrir a página desta ata ou contrato">{nomeDoInstrumento(i)}</Botao>
+                          {i.situacao === 'em_vigor'
+                            ? <Selo familia={familiaDaVigencia(i, hojeISO())}>{textoDosDias(diasAteOFim(i, hojeISO()))}</Selo>
+                            : <Selo familia="neutro" ponto={false}>{i.situacao === 'suspenso' ? 'Suspenso' : 'Encerrado'}</Selo>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                {herdadoTravado && <p className="acn-ajuda">A empresa, o prazo e o fluxo de entrega passam a valer pela ata ou contrato: aqui ficam só para consulta.</p>}
+                {aoCadastrarInstrumento && (ehVencida || s === 'Finalizada') && instrumentosLidos && (
+                  <Botao pequeno icone={mdiFileDocumentPlusOutline} onClick={aoCadastrarInstrumento}>Cadastrar ata ou contrato</Botao>
+                )}
+              </div>
+            )}
+
             {/* Fluxo de Entrega e endereços: só em Vencida (nos outros status não
                 há o que entregar ainda). Mesma classificação usada na OP. */}
             {ehVencida && (<>
@@ -1602,7 +1636,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                   ? FLUXOS.find(f => f.valor === formEdit.fluxo_entrega)?.ajuda
                   : 'Define se, ao virar OP, o processo vai para a Adaptação, para a Fabricação ou direto para envio.'}
               </div>}>{id => (
-              <select id={id} value={formEdit.fluxo_entrega||''} onChange={e=>setF('fluxo_entrega',e.target.value)} className="acn-input acn-lic-cheio">
+              <select id={id} value={formEdit.fluxo_entrega||''} onChange={e=>setF('fluxo_entrega',e.target.value)} className="acn-input acn-lic-cheio" disabled={herdadoTravado} title={herdadoTravado ? 'Definido na ata ou no contrato cadastrado' : undefined}>
                 <option value="">— Ainda não definido —</option>
                 {FLUXOS.map(f => <option key={f.valor} value={f.valor}>{f.label}</option>)}
               </select>
@@ -1617,7 +1651,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
             {/* 22/10/2026 (pedido do usuário): Portal, valor previsto, julgamento e forma de disputa numa linha só */}
             <div className="acn-lic-linha-valor">
               <div className={campoCls('orgao', 'acn-lic-c-portal')}><FInput label="Portal" value={formEdit.orgao} onChange={v=>setF('orgao',v)} /></div>
-              <div className={campoCls('valor_estimado', 'acn-lic-c-valor')}><FInput label="Valor Global Previsto (R$)" value={formEdit.valor_estimado} onChange={v=>setF('valor_estimado',v)} type="money" /></div>
+              {verValores && <div className={campoCls('valor_estimado', 'acn-lic-c-valor')}><FInput label="Valor Global Previsto (R$)" value={formEdit.valor_estimado} onChange={v=>setF('valor_estimado',v)} type="money" /></div>}
               <div className={campoCls('julgamento', 'acn-lic-c-julg')}>
                 <label className="acn-label">Julgamento</label>
                 <SelectMultiplo rotulo="Julgamento" placeholder="—" opcoes={JULGAMENTO_OPCOES.map(o => ({ valor: o, rotulo: o }))}
@@ -1641,7 +1675,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
               <div className="acn-grade-2">
                 <div className={campoCls('data_limite_proposta')}><FInput label="Limite Proposta" value={formEdit.data_limite_proposta} onChange={v=>setF('data_limite_proposta',v)} type="datetime-local" /></div>
                 <div className={campoCls('data_disputa')}><FInput label="Data/Hora de Disputa" value={formEdit.data_disputa} onChange={v=>setF('data_disputa',v)} type="datetime-local" /></div>
-                <div className={campoCls('prazo_entrega')}><FInput label="Prazo de Entrega" value={formEdit.prazo_entrega} onChange={v=>setF('prazo_entrega',v)} placeholder="Ex.: 30 dias após o empenho" /></div>
+                <div className={campoCls('prazo_entrega')}><FInput label="Prazo de Entrega" value={formEdit.prazo_entrega} onChange={v=>setF('prazo_entrega',v)} placeholder="Ex.: 30 dias após o empenho" disabled={herdadoTravado} /></div>
               </div>
             </div>
 
@@ -1914,6 +1948,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                     Voltar Fase (para {statusAnterior()})
                   </Botao>
                 )}
+                {['Vencida','Finalizada'].includes(s) && herdadoTravado && <p className="acn-ajuda">{motivoQueTravaALicitacao(listaDeInstrumentos.length)}</p>}
 
                 {/* "Solicitar Análise" saiu daqui: fica só o do Andamento (corpo do card) */}
                 <div className="acn-lic-rodape-fim">
@@ -2083,7 +2118,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
 // LicitacaoModal, uma nova função seria criada a cada re-render/tecla
 // digitada, fazendo o React desmontar e remontar o <input> e tirar o foco).
 // ─────────────────────────────────────────────────────────────────────────────
-function FInput({ label, value, onChange, type='text', placeholder }: { label:string; value:any; onChange:(v:string)=>void; type?:string; placeholder?:string }) {
+function FInput({ label, value, onChange, type='text', placeholder, disabled }: { label:string; value:any; onChange:(v:string)=>void; type?:string; placeholder?:string; disabled?:boolean }) {
   const id = useId();   // L1 (30/11/2026): o rótulo passa a estar ligado ao campo
   if (type === 'money') {
     return (
@@ -2097,7 +2132,7 @@ function FInput({ label, value, onChange, type='text', placeholder }: { label:st
   return (
     <div>
       <label className="acn-label" htmlFor={id}>{label}</label>
-      <input id={id} type={type} value={value||''} onChange={e=>onChange(e.target.value)} placeholder={placeholder} className="acn-input acn-lic-cheio" />
+      <input id={id} type={type} value={value||''} onChange={e=>onChange(e.target.value)} placeholder={placeholder} className="acn-input acn-lic-cheio" disabled={disabled} />
     </div>
   );
 }
