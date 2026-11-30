@@ -38,6 +38,8 @@ import { AvisoSaldoCentro } from './CentroCustoUso';
 import { FormacoesDoPedidoDeCompra } from './FormacaoOrdensCompra';
 import { entregasPlanejadas, erroDasDatas, reabrirEntregasDoPedido, fornecedoresJaRecebidos, entregasDoPedido, abertasDoPedido, lerEntregas, chaveDaEntrega, marcarAvisoDaEntrega, registrarPosicaoDaEntrega } from './ComprasEntregas';
 import { mdiPaperclip, mdiTrashCanOutline, mdiUpload, mdiClose } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
+import type { PedidoCompra } from './PedidoCompraTipo';
 
 // A última etapa se chama RECEBIDO (era "Concluído" até 22/09/2026): o que
 // encerra a compra é o material chegar, e o nome antigo confundia com a
@@ -83,7 +85,7 @@ const horasTexto = (h: number) => h < 1 ? 'menos de 1 h' : h < 10 ? `${h.toFixed
 
 // ── Histórico e avisos ───────────────────────────────────────────────────────
 // Devolve false se o registro não foi gravado (Etapa 7.58, 06/10/2026: quem precisa do registro — a justificativa obrigatória — não sabia).
-export async function registrarHistorico(pedidoId: string, reg: any, user: any): Promise<boolean> {
+export async function registrarHistorico(pedidoId: string, reg: any, user: UsuarioLogado): Promise<boolean> {
   const { error } = await supabase.from('pcp_pedidos_compra_historico').insert([{
     pedido_id: pedidoId, tipo: reg.tipo, status_de: reg.de || null, status_para: reg.para || null,
     motivo: reg.motivo || null, dados: reg.dados || null,
@@ -103,7 +105,7 @@ function useUmaVez() {
   };
 }
 
-async function inserirMencao(dest: { id: any; nome: string }, pedido: any, texto: string, user: any, campo: string) {
+async function inserirMencao(dest: { id: any; nome: string }, pedido: PedidoCompra, texto: string, user: UsuarioLogado, campo: string) {
   await supabase.from('mencoes').insert({
     mencionado_id: String(dest.id), mencionado_nome: dest.nome,
     mencionante_id: String(user?.id || ''), mencionante_nome: user?.nome || 'Sistema',
@@ -113,7 +115,7 @@ async function inserirMencao(dest: { id: any; nome: string }, pedido: any, texto
   });
 }
 
-export async function mencionarSolicitante(pedido: any, texto: string, user: any, campo = 'fluxo_compra') {
+export async function mencionarSolicitante(pedido: PedidoCompra, texto: string, user: UsuarioLogado, campo = 'fluxo_compra') {
   try {
     if (!pedido?.criado_por) return;
     const { data: criador } = await supabase.from('auth_usuarios').select('id, nome').ilike('email', pedido.criado_por).maybeSingle();
@@ -145,7 +147,7 @@ export async function lerAprovadoresCompra(): Promise<{ data: any[]; error: stri
   return { data: data || [], error: error ? error.message : null };
 }
 
-export async function mencionarPerfis(perfis: string[], pedido: any, texto: string, user: any, campo: string) {
+export async function mencionarPerfis(perfis: string[], pedido: PedidoCompra, texto: string, user: UsuarioLogado, campo: string) {
   try {
     const { data } = await supabase.from('auth_usuarios').select('id, nome').in('perfil', perfis).eq('ativo', true);
     for (const u of data || []) await inserirMencao(u, pedido, texto, user, campo);
@@ -559,7 +561,7 @@ export function ModalConfirmarCompra({ pedido, onClose, onConfirmar }: any) {
 }
 
 // ── Anexos da requisição ─────────────────────────────────────────────────────
-export async function enviarAnexosCompra(pedidoId: string, arquivos: File[], user: any) {
+export async function enviarAnexosCompra(pedidoId: string, arquivos: File[], user: UsuarioLogado) {
   const erros: string[] = [];
   const enviados: string[] = [];
   for (const f of arquivos) {
@@ -870,7 +872,7 @@ export async function carregarAlertasCompras() {
 // Menção de entrega atrasada: uma por ocorrência (a marcação é feita antes, de forma atômica).
 // 17/11/2026 (E3): a ocorrência é a ENTREGA de cada fornecedor (a marca fica na própria entrega). A entrega "virtual" de um pedido de vários fornecedores que ainda não tem
 // linhas divide a marca do pedido, então os fornecedores atrasados dele saem juntos numa menção só (a regra de antes, para não repetir o aviso que o pedido já mandou).
-export async function dispararMencoesEntrega(alertas: any[], user: any) {
+export async function dispararMencoesEntrega(alertas: any[], user: UsuarioLogado) {
   const grupos = new Map<string, any[]>();
   for (const a of alertas.filter(x => x.tipo === 'entrega')) {
     const e = a.entrega;
@@ -888,12 +890,12 @@ export async function dispararMencoesEntrega(alertas: any[], user: any) {
     const dia = a.entrega?.data_prevista || a.pedido.data_prevista_recebimento;
     await mencionarPerfis(['Compras', 'Almoxarifado'], a.pedido,
       `${a.coleta ? 'Coleta atrasada' : 'Entrega atrasada'}: a requisição ${a.pedido.numero_pedido}${a.pedido.numero_oc ? ` (${a.pedido.numero_oc})` : ''} — ${nomeDoPedido(a.pedido)} — ${quem} ${a.coleta ? 'coleta marcada' : 'entrega prevista'} para ${fmtData(dia)} e ${a.coleta ? 'a coleta ainda não foi registrada' : 'ainda não foi recebida'}. Registre a posição em Avisos.`,
-      { id: '', nome: 'Sistema' }, 'entrega_atrasada');
+      { id: '', nome: 'Sistema' } as UsuarioLogado, 'entrega_atrasada');
   }
 }
 
 // Devolve false se o registro não foi gravado (7.58: a janela obrigatória fechava e a justificativa se perdia).
-export async function registrarJustificativa(alerta: any, texto: string, user: any): Promise<boolean> {
+export async function registrarJustificativa(alerta: any, texto: string, user: UsuarioLogado): Promise<boolean> {
   const p = alerta.pedido;
   if (alerta.tipo === 'entrega') {
     const e = alerta.entrega;

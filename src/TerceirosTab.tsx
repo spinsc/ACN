@@ -360,7 +360,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     const s = lista.find((x: any) => x.id === pendente.id);
     if (s) {
       if (estaEmOrdemAtiva(s)) {   // a visita de uma ordem em lote é a própria ordem
-        abrirOrdem(s.ordem_id); setPendente(null);
+        abrirOrdem(s.ordem_id!); setPendente(null);
         if (pendente.doEndereco) tirarEnderecoDoRegistro('terceiros');   // a janela da ordem não tem endereço (Fase 5): o endereço do serviço sairia da barra sem janela que o mostrasse
         return;
       }

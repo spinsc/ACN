@@ -378,7 +378,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   const [modalVer, setModalVer]         = useState<any>(null);
 
   // Modal Finalizar Orçamento (Lab SAC)
-  const [modalFinalizarOrc, setModalFinalizarOrc]     = useState(null);
+  const [modalFinalizarOrc, setModalFinalizarOrc]     = useState<any>(null);
   const [finalizarOrcForm, setFinalizarOrcForm] = useState({ observacoes:'', valor:'', condicoes:'' });
 
   // Modal Concluir Compra (setor Compras)

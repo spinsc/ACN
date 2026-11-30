@@ -17,6 +17,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { normalizarBusca } from './SearchUtils';
+import type { Opl } from './OpTipo';
 
 // a mesma leitura de número do OpItens: "1.000,5" é mil e meio, "12,5" é doze e meio
 const num = (v: any) => {
@@ -64,7 +65,7 @@ export function agruparItensIguais(linhas: any[]): any[] {
  * Começa VAZIO (quem marca é o Almoxarifado, conforme coloca a peça na caixa — decidido com o usuário em 28/09/2026) e uma separação salva pela metade volta de onde parou.
  * `completo` é o kiting em lote, onde não há conferência linha a linha e a BOM inteira entra como separada.
  */
-export function conferenciaPorItem(opl: any, { completo = false }: any = {}): any[] {
+export function conferenciaPorItem(opl: Opl, { completo = false }: any = {}): any[] {
   const bom = opl?.bom_itens || [];
   const reg = opl?.kit_conferencia;
   const anteriores = reg?.linhas || [];

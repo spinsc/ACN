@@ -15,6 +15,7 @@ import {
   perguntasDaVenda, respostasAutomaticas, materiaisDoVeiculo, montarMaterial, itensSemEstrutura,
   itensConjunto, vendaTemConjunto, linhasParaEstrutura, completarItensPeloNome, itensInclusos, podarRespostas, regrasDoVeiculo, avaliarRegras, valorSalvo,
 } from './ConfigEstrutura';
+import type { Opl } from './OpTipo';
 
 const num = (v: any) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 const chaveLinha = (l: any) => l?.item_id || `txt:${l?.nome}`;

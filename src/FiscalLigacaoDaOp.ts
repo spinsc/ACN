@@ -2,9 +2,10 @@
 // Por quê: a OP só guardava o NOME escrito do cliente; a nota precisa do cadastro (IE, município, tipo de órgão...). A ligação é a coluna `oples.cliente_id`.
 // O Fiscal liga POR NOME: todas as OPs que dizem o mesmo cliente (os carros de um lote, as OPs do mesmo pedido) viram uma linha só, e uma escolha vale para todas.
 import { acharCliente, chaveDoNome } from './FiscalProntidao.ts';
+import type { Opl } from './OpTipo';
 
 /** OP que ainda vai virar nota: viva (nem cancelada nem já faturada) e sem número de nota. */
-export function opPrecisaDeLigacao(op: any): boolean {
+export function opPrecisaDeLigacao(op: Opl): boolean {
   if (!op || op.cliente_id) return false;
   const status = String(op.status_geral || '').trim();
   if (status === 'Cancelado' || status === 'Faturado') return false;

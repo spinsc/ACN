@@ -8,6 +8,7 @@
 // Regras puras, sem banco (o teste as carrega direto no Node). O que lê e grava está em ClienteDocumentoOpDados.ts.
 // ─────────────────────────────────────────────────────────────────
 import { soDigitos, documentoValido } from './FiscalRegras';
+import type { Opl } from './OpTipo';
 
 /** A OP pede o documento do cliente quando ALGUM dos fluxos dela é envio de material (a Nova OP mista passa o fluxo de cada grupo). */
 export function fluxoPedeDocumentoDoCliente(fluxos: any): boolean {
@@ -50,7 +51,7 @@ export type DocumentoDaOp = { documento: string; origem: OrigemDoDocumento } | n
  * nome escrito, só quando UM cliente tem aquele nome; por último o CNPJ de faturamento da OP (pode ser de outra empresa, então a tela pede para conferir
  * e nunca o grava como se fosse do cliente). `clientes` = linhas de `clientes` (id, nome, documento). Nada achado = null: nunca se inventa.
  */
-export function documentoDaOp(op: any, clientes: any[]): DocumentoDaOp {
+export function documentoDaOp(op: Opl, clientes: any[]): DocumentoDaOp {
   const daOp = documentoParaGravar(op?.cliente_documento);
   if (daOp) return { documento: daOp, origem: 'op' };
   const lista = clientes || [];
@@ -81,12 +82,12 @@ export const RODAPE_DA_ORIGEM: Record<OrigemDoDocumento, string> = {
 };
 
 /** O valor da NF-e do envio de material = o valor total da OP (escolha do usuário em 27/11/2026). Vazio ou zero = sem valor (a tela mostra "não informado"). */
-export function valorDaNfDaOp(op: any): number | null {
+export function valorDaNfDaOp(op: Opl): number | null {
   const n = Number(op?.valor_total);
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 /** O texto do pedido ao vendedor (menção + andamento da OP). */
-export function textoDoPedidoDeDocumento({ op, quem }: { op: any; quem: string }): string {
+export function textoDoPedidoDeDocumento({ op, quem }: { op: Opl; quem: string }): string {
   return `Falta o CPF/CNPJ do cliente na OP ${op?.opl}: ${quem} não consegue cotar o frete do envio de material sem ele. Preencha na edição da OP (campo "CPF/CNPJ do cliente").`;
 }

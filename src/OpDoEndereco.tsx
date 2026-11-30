@@ -16,9 +16,10 @@ import { ehCodigoInterno, normalizarChave } from './Rotas';
 import { chaveDaOpNoEndereco, informarTelaDeBaixo, janelaDaOpEstaAberta, tirarEnderecoDaOp } from './OpNoEndereco';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './endereco.css';
+import type { Opl } from './OpTipo';
 
 /** Lê a OP pela chave do endereço: o código interno (uuid) ou o número. Devolve `{ op, erro }`: `erro` preenchido = a leitura falhou; os dois vazios = não achou. */
-async function lerOpDoEndereco(chave: string): Promise<{ op: any | null; erro: string }> {
+async function lerOpDoEndereco(chave: string): Promise<{ op: Opl | null; erro: string }> {
   let r;
   if (ehCodigoInterno(chave)) {
     r = await supabase.from('oples').select('*').eq('id', chave.trim()).maybeSingle();

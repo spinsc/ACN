@@ -5,6 +5,7 @@
 // quantidade comprada) não é dinheiro e nunca sai. Só mexe no que o pedido TEM na leitura: se a consulta não pediu `vencedoras`, nada é acrescentado.
 // Leitura recusada devolve `erro` (nunca "sem valores"): quem calcula ou mostra dinheiro avisa em vez de contar com zero.
 import { supabase } from './supabaseClient';
+import type { PedidoCompra } from './PedidoCompraTipo';
 
 /** Lê as linhas de valor dos pedidos. `ids` vazio com `todos` lê a tabela inteira (uma consulta só, para as listas completas). */
 export async function lerValoresDosPedidos(ids: string[], todos = false) {

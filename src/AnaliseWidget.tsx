@@ -125,7 +125,7 @@ export async function concluirAnaliseSetor(setor: any, solicitacao: any, opts: {
 // cancelar_analises_origem (migration analise_cancelamento).
 // Setores já analisados ficam como estão: o parecer continua como registro.
 // ─────────────────────────────────────────────────────────────────────────────
-export function podeCancelarAnalise(sol: any, usuario: any): boolean {
+export function podeCancelarAnalise(sol: any, usuario: UsuarioLogado): boolean {
   if (!sol || sol.status !== 'em_andamento' || !usuario) return false;
   if (ehAdminOuGerente(usuario)) return true;
   const quem = String(sol.criado_por || '').trim().toLowerCase();
@@ -134,7 +134,7 @@ export function podeCancelarAnalise(sol: any, usuario: any): boolean {
 }
 
 /** Pergunta o motivo e cancela. Devolve true se cancelou. */
-export async function cancelarSolicitacaoAnalise(sol: any, usuario: any): Promise<boolean> {
+export async function cancelarSolicitacaoAnalise(sol: any, usuario: UsuarioLogado): Promise<boolean> {
   if (!podeCancelarAnalise(sol, usuario)) {
     alert('Só quem pediu a análise, administradores e gerentes podem cancelá-la.');
     return false;
@@ -184,7 +184,7 @@ export async function reabrirAnaliseSetor(setor: any) {
 // A edição guarda quem e quando (notas_editado_*) para a tela mostrar a marca discreta "editada", e deixa uma linha 'analise_editada' no histórico (analise_logs);
 // o texto original continua na linha 'analise_finalizada'. Não muda o status, o autor nem a data da análise.
 // ─────────────────────────────────────────────────────────────────────────────
-export async function editarParecerAnalise(setor: any, solicitacao: any, novoTexto: string, usuario: any): Promise<{ ok: boolean; motivo?: string }> {
+export async function editarParecerAnalise(setor: any, solicitacao: any, novoTexto: string, usuario: UsuarioLogado): Promise<{ ok: boolean; motivo?: string }> {
   if (!podeEditarParecerDaAnalise(usuario, setor)) return { ok: false, motivo: 'Só quem fez a análise pode editar o parecer.' };
   const notas = String(novoTexto ?? '').trim() || null;
   if (notas === (String(setor.notas || '').trim() || null)) return { ok: false, motivo: 'O texto não mudou.' };

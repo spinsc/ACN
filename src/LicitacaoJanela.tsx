@@ -37,6 +37,7 @@ import { copiarLinkDoRegistroComAviso } from './RegistroNoEndereco'; // 26/11/20
 import { mdiClipboardTextOutline, mdiPlus, mdiClose, mdiArrowLeft, mdiTrashCanOutline, mdiCheck, mdiChevronDown, mdiChevronRight, mdiPencilOutline, mdiEmailOutline, mdiCellphone, mdiPhoneOutline, mdiPaperclip, mdiAccountOutline, mdiClockOutline, mdiContentSaveOutline, mdiAlertOutline, mdiFormatBold, mdiFormatItalic, mdiFormatUnderline, mdiFormatStrikethrough, mdiPalette, mdiFormatColorHighlight, mdiLinkVariant, mdiImageOutline, mdiTablePlus, mdiTableRemove, mdiWindowMinimize, mdiTrophyOutline, mdiCheckCircleOutline, mdiPackageVariantClosed, mdiRocketLaunchOutline, mdiChevronUp, mdiNoteTextOutline, mdiLink } from '@mdi/js';
 import { AJUDA_MARCADOR, ANO_MAX, ANO_MIN, FAMILIA_STATUS_LICIT, FATURAMENTO_OPTIONS, FORMA_DISPUTA_OPCOES, JULGAMENTO_OPCOES, MARCADORES, SUBQUADROS_ARQUIVOS, TABS_DESTACAVEIS, TABS_DIREITO, TEMPERATURAS, TIPO_CONTATO_OPCOES, dataForaDeFaixa, erroDaGravacao, excluirComUndo, fmtDT, fmtMoedaBR, inputBRParaUtc, maskMoedaBR, uploadAnexo, utcParaInputBR } from './LicitacoesComum';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONTATOS DO PROCESSO
@@ -1453,7 +1454,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
     try { localStorage.setItem('acn_nova_op_prefill', JSON.stringify(prefill)); } catch { /* o prefill é conveniência: se falhar, a Nova OP abre em branco */ }
     setNovaOpAberta(true);
   });
-  const aoLancarOp = async (op: any) => {
+  const aoLancarOp = async (op: Opl) => {
     if (!op?.id) return;
     const base = String(op.opl || '').replace(/\/\d+$/, '');
     // o histórico é lido de novo do banco: `licit` é a cópia da abertura e pode estar velha (ex.: a licitação acabou de virar Vencida nesta mesma janela)
@@ -1854,7 +1855,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
             {novaOpAberta && (
               <NovaOpOsModal isOpen currentUser={currentUser}
                 onClose={() => setNovaOpAberta(false)}
-                onSaved={(op: any) => aoLancarOp(op)} />
+                onSaved={(op: Opl) => aoLancarOp(op)} />
             )}
 
             {showAcoesVencida && (

@@ -17,9 +17,10 @@ import {
   lerSlides, enderecosDasImagens, criarSlide, editarSlide, apagarSlide, mudarRascunho, salvarOrdem, lerTodasAsDatas, erroDaData, gravarData, apagarData,
 } from './InicioDados';
 import { mdiClose, mdiPlus, mdiPencilOutline, mdiTrashCanOutline, mdiArrowUp, mdiArrowDown, mdiEyeOffOutline, mdiEyeOutline, mdiImageOutline, mdiContentSaveOutline, mdiImagePlusOutline, mdiCalendarStar } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const FAMILIA_DA_SITUACAO: Record<string, Familia> = { no_ar: 'ok', agendado: 'info', encerrado: 'neutro', rascunho: 'atencao' };
-const formVazio = (usuario: any) => ({ titulo: '', legenda: '', area: usuario?.perfil && usuario.perfil !== 'Admin' ? usuario.perfil : '', exibir_de: '', exibir_ate: '', link_tipo: 'nenhum', link_destino: '', rascunho: false });
+const formVazio = (usuario: UsuarioLogado) => ({ titulo: '', legenda: '', area: usuario?.perfil && usuario.perfil !== 'Admin' ? usuario.perfil : '', exibir_de: '', exibir_ate: '', link_tipo: 'nenhum', link_destino: '', rascunho: false });
 const formDoSlide = (s: any) => ({ titulo: s.titulo || '', legenda: s.legenda || '', area: s.area || '', exibir_de: String(s.exibir_de || '').slice(0, 10), exibir_ate: String(s.exibir_ate || '').slice(0, 10), link_tipo: s.link_tipo || 'nenhum', link_destino: s.link_destino || '', rascunho: !!s.rascunho });
 
 // ── os slides ────────────────────────────────────────────────────────────────────────────────────────────

@@ -20,6 +20,7 @@ import { LinkOpl } from './AcnTabShared';
 import { Botao, Selo, Tag, hojeISO, diaISO } from './Interface';
 import { statusDaViagem, rotuloDoStatus } from './ViagemFluxo';
 import { mdiSwapVertical, mdiMessageTextOutline, mdiAccountGroupOutline, mdiPlay, mdiCheck, mdiTrayArrowDown, mdiChevronUp, mdiChevronDown } from '@mdi/js';
+import type { Opl } from './OpTipo';
 
 const maisDias = (n: any) => { const d = new Date(); d.setDate(d.getDate() + n); return diaISO(d); };
 const fmt = (d: any) => (d ? d.split('-').reverse().join('/') : '—');
@@ -199,7 +200,7 @@ export default function ProducaoKanban({ opls, onAction, onPrioridade, currentUs
   if (celular) {
     const etapas = COLUNAS.map(c => ({ ...c, total: porColuna(c.id).length }));
     const ativa = etapas.find(e => e.id === etapaCel) ? etapaCel : etapaInicial(etapas);
-    const col = COLUNAS.find(c => c.id === ativa);
+    const col = COLUNAS.find(c => c.id === ativa)!;
     return (
       <div>
         <SeletorEtapas etapas={etapas} ativa={ativa} onChange={setEtapaCel} />

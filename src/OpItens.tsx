@@ -27,6 +27,7 @@ import { conferenciaPorItem, listaPorItem } from './ItensAgrupados';
 import Icone from './Icone';
 import { mdiPackageVariantClosed, mdiArrowDown, mdiClipboardTextOutline, mdiClose, mdiToolboxOutline, mdiAutoFix, mdiPrinterOutline, mdiDeleteSweepOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 const num = (v: any) => {
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
@@ -523,7 +524,7 @@ export const textoDosSeriais = (linhas: any[], outros: any = '') => [
   ...String(outros ?? '').split(/\r?\n/).map(s => s.trim()).filter(Boolean),
 ].join('\n');
 /** Os seriais que não são de um item da lista: os guardados em kit_conferencia.seriais_outros; numa OP em que o texto antigo (uma caixa só) é tudo o que existe, ele inteiro. */
-export const seriaisOutrosDaOp = (opl: any) => {
+export const seriaisOutrosDaOp = (opl: Opl) => {
   const reg = opl?.kit_conferencia;
   if (typeof reg?.seriais_outros === 'string') return reg.seriais_outros;
   const temPorItem = (reg?.linhas || []).some((l: any) => String(l?.seriais || '').trim());
@@ -682,7 +683,7 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
 }
 
 // ── Leitura: Vendido × BOM × Separado (detalhe da OP) ─────────────────────────
-export function QuadroItensOp({ opl }: { opl: any }) {
+export function QuadroItensOp({ opl }: { opl: Opl }) {
   const vendidos = opl?.itens_vendidos || [];
   const bom = opl?.bom_itens || [];
   // 06/11/2026: "BOM × separado" é POR ITEM, como a separação do Almoxarifado (os itens iguais da BOM somados); a conferência antiga, linha a linha, também vem somada por item.

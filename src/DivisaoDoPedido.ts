@@ -9,14 +9,16 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { bancoCompras as supabase } from './banco';
+import type { UsuarioLogado } from './UsuarioLogado';
+import type { PedidoCompra } from './PedidoCompraTipo';
 
 type Item = { indice: number; nome: string; [k: string]: any };
 
-const numerados = (pedido: any): Item[] => Array.isArray(pedido?.itens)
+const numerados = (pedido: PedidoCompra): Item[] => Array.isArray(pedido?.itens)
   ? pedido.itens.map((i: any, indice: number) => ({ ...i, indice })).filter((i: any) => String(i?.nome || '').trim()) : [];
 
 /** A lista de itens do pedido foi editada depois das cotações? (a cotação aponta para a posição do item; o nome na posição tem de ser o mesmo) */
-export function listaAlteradaDepoisDeCotar(pedido: any, cotacoes: any[]): boolean {
+export function listaAlteradaDepoisDeCotar(pedido: PedidoCompra, cotacoes: any[]): boolean {
   const nomeDe = (s: any) => String(s ?? '').trim().toLowerCase();
   return (cotacoes || []).some((c: any) => Array.isArray(c.itens) && c.itens.some((ci: any) => nomeDe(ci.nome) !== nomeDe(pedido?.itens?.[Number(ci.indice)]?.nome)));
 }
@@ -28,7 +30,7 @@ export function listaAlteradaDepoisDeCotar(pedido: any, cotacoes: any[]): boolea
  * pedido inteiro: então não existe item "sem cotação".
  */
 export function situacaoDaDivisao({ pedido, cotacoes, vencedoras, escolhidos, cotacaoId, vencedoraId }: {
-  pedido: any; cotacoes: any[]; vencedoras: any[]; escolhidos: number[]; cotacaoId: string; vencedoraId?: string | null;
+  pedido: PedidoCompra; cotacoes: any[]; vencedoras: any[]; escolhidos: number[]; cotacaoId: string; vencedoraId?: string | null;
 }): { pode: boolean; fora: Item[] } {
   const nao = { pode: false, fora: [] as Item[] };
   const itens = numerados(pedido);
@@ -57,9 +59,9 @@ export function renumerarVencedoras(vencedoras: any[], mapa: Record<string, numb
 }
 
 /** Separa os itens `indicesFora` num pedido novo. Devolve { novo_id, novo_numero, mapa } ou { erro }. */
-export async function dividirPedido(pedidoId: string, indicesFora: number[], user: any): Promise<any> {
+export async function dividirPedido(pedidoId: string, indicesFora: number[], user: UsuarioLogado): Promise<any> {
   const { data, error } = await supabase.rpc('compras_dividir_pedido', {
-    p_pedido_id: pedidoId, p_indices_fora: indicesFora, p_usuario_email: user?.email || null, p_usuario_nome: user?.nome || null,
+    p_pedido_id: pedidoId, p_indices_fora: indicesFora, p_usuario_email: (user?.email || null) as string, p_usuario_nome: (user?.nome || null) as string,
   });
   if (error) return { erro: error.message };
   return data;

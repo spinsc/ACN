@@ -187,7 +187,7 @@ export default function PainelProducaoTV() {
     return d === amanha;
   });
 
-  const lista     = LISTAS.find(l => l.id === ativa);
+  const lista     = LISTAS.find(l => l.id === ativa)!;
   const itens     = separar(ativa);
   const mostrados = itens.slice(0, MAX_LINHAS);
   const ocultos   = itens.length - mostrados.length;

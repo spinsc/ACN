@@ -90,7 +90,7 @@ function SituacaoDoPainel({ unidades, erro, tentarDeNovo, base }: any) {
 // ── Painel: itens vendidos do lote inteiro ───────────────────────────────────
 function PainelItensDoLote({ base, usuario, aoFechar, aoSalvar }: any) {
   const lido = useUnidadesDoLote(base);
-  const { unidades } = lido;
+  const { unidades } = lido as typeof lido & { unidades: any[] };
   const [itens, setItens] = useState<any[]>([]);
   const [salvando, setSalvando] = useState(false);
   const travado = useRef(false);   // a trava vale na hora: o `disabled` só pega depois do desenho
@@ -158,7 +158,7 @@ const CAMPOS_DO_LOTE = [
 
 function PainelDadosDoLote({ base, usuario, aoFechar, aoSalvar }: any) {
   const lido = useUnidadesDoLote(base);
-  const { unidades } = lido;
+  const { unidades } = lido as typeof lido & { unidades: any[] };
   const [v, setV] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
   const travado = useRef(false);   // a trava vale na hora: o `disabled` só pega depois do desenho

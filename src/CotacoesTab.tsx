@@ -15,6 +15,7 @@ import { mdiTimerSand, mdiLinkVariant, mdiFormatListBulleted, mdiChartBar, mdiPl
   mdiWeb, mdiPrinterOutline, mdiCameraOutline, mdiEmailOutline, mdiPackageVariantClosed, mdiMagnify } from '@mdi/js';
 import { perfilComPoderes } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 // ─── Constantes ──────────────────────────────────────────────────────────────
 const SUPABASE_URL = 'https://qgemelnuqdilnggxmrdw.supabase.co';
@@ -582,7 +583,7 @@ function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
   const [buscandoOp,  setBuscandoOp]  = useState(false);
   const [vinculando,  setVinculando]  = useState(false);
   const [emitindoProposta, setEmitindoProposta] = useState<any>(null);
-  const timerRef = useRef(null);
+  const timerRef = useRef<any>(null);
   const [erroLeitura, setErroLeitura] = useState('');   // 7.60: leitura que falha não pode parecer "sem propostas"
   const emAcaoRef = useRef(false);   // 7.60: vincular, desvincular e responder uma vez só (o clique duplo gravava duas vezes)
 
@@ -619,7 +620,7 @@ function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
     }, 260);
   };
 
-  const vincularOp = (op: any) => umaVezDetalhe(async () => {
+  const vincularOp = (op: Opl) => umaVezDetalhe(async () => {
     setVinculando(true);
     const novoRow = { opl_id: op.id, opl_numero: op.opl, status: 'vinculada' };
     const { error } = await supabase.from('cotacoes_precos').update(novoRow).eq('id', cotacao.id);
@@ -1112,12 +1113,12 @@ function ModalNovaCotacao({ currentUser, onClose, onSalvo }: { currentUser: Usua
   const [nomeCliente,  setNomeCliente]  = useState('');
   const [opNumero,     setOpNumero]     = useState('');
   const [busca,        setBusca]        = useState('');
-  const [resultados,   setResultados]   = useState([]);
+  const [resultados,   setResultados]   = useState<any[]>([]);
   const [selecionados, setSelecionados] = useState<any[]>([]); // {produto, qt}
   const [salvando,     setSalvando]     = useState(false);
   const [erroBusca,    setErroBusca]    = useState('');   // 7.60: busca que falha não pode parecer "nenhum produto"
   const emAcao = useRef(false);   // 7.60: o clique duplo criava duas cotações iguais
-  const busRef = useRef(null);
+  const busRef = useRef<any>(null);
 
   useEffect(() => {
     if (!busca.trim()) { setResultados([]); return; }

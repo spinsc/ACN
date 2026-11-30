@@ -134,7 +134,7 @@ const uuidOuNulo = (v: any) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}
 // 7.x (09/11/2026): o aviso em Menções e a baixa do aviso do aprovador ignoravam o erro do banco — a decisão ficava gravada e a pessoa nunca
 // soube. Os dois devolvem a frase do que falhou (vazia quando deu certo); a gravação principal nunca é desfeita por causa deles, e quem
 // grava junta as frases no aviso final. A Menções é o canal do aviso (o aviso por WhatsApp saiu em 26/11/2026).
-async function mencionar(dest: any, registro: any, texto: string, user: any, campo: 'aprovacao' | 'resposta'): Promise<string> {
+async function mencionar(dest: any, registro: any, texto: string, user: UsuarioLogado, campo: 'aprovacao' | 'resposta'): Promise<string> {
   if (!dest?.id || String(dest.id) === String(user?.id)) return '';
   try {
     const { error } = await supabase.from('mencoes').insert({
@@ -149,7 +149,7 @@ async function mencionar(dest: any, registro: any, texto: string, user: any, cam
     return `Não foi possível avisar ${dest.nome} em Menções: ${motivoDe(e)}.`;
   }
 }
-async function resolverPedido(registro: any, user: any): Promise<string> {
+async function resolverPedido(registro: any, user: UsuarioLogado): Promise<string> {
   const falha = (e: any) => `Não foi possível retirar o aviso do pedido da caixa de Menções de quem aprova: ${motivoDe(e)}.`;
   try {
     // 26/11/2026 (Etapa 17, onda 4d): o aviso é de cada aprovador; quem decide resolve o dos outros pela função do banco

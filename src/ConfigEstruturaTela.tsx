@@ -46,7 +46,7 @@ import { ehAdminOuGerente } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
 
 function useItens() {
-  const [itens, setItens] = useState([]);
+  const [itens, setItens] = useState<any[]>([]);
   useEffect(() => {
     // paginado: o servidor corta em 1.000 linhas (achado A8, 29/09/2026)
     itensAtivosDoCatalogo('id,codigo,nome,unidade,controla_estoque,eh_conjunto_instalacao')
@@ -73,16 +73,16 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
   const [falhaPerguntas, setFalhaPerguntas] = useState('');
   const [regras, setRegras] = useState<any[]>([]);
   const [falhaRegras, setFalhaRegras] = useState('');
-  const [uso, setUso] = useState(null);                       // quantas regras e linhas de material usam cada resposta
+  const [uso, setUso] = useState<any>(null);                       // quantas regras e linhas de material usam cada resposta
   const [falhaUso, setFalhaUso] = useState('');
   const [combinacaoSim, setCombinacaoSim] = useState<any>(null);   // { respostas, sinal }: "Simular" na tabela da cobertura
-  const [pedidoDeRegra, setPedidoDeRegra] = useState(null);   // { condicoes, sinal }: "Criar regra" na tabela da cobertura
+  const [pedidoDeRegra, setPedidoDeRegra] = useState<any>(null);   // { condicoes, sinal }: "Criar regra" na tabela da cobertura
   const itens = useItens();
   const loteRegras = useRef(0);
   const loteMateriais = useRef(0);
   const [usoDoItem, setUsoDoItem] = useState<any>(null);           // { frase } ou { falha }: onde o item escolhido já é usado na estrutura (Fase 2, 16/10/2026)
   const loteUsoItem = useRef(0);
-  const [matPorItem, setMatPorItem] = useState(null);         // { lista } ou { falha }: o material por item do veículo escolhido (Fase 3, 16/10/2026)
+  const [matPorItem, setMatPorItem] = useState<any>(null);         // { lista } ou { falha }: o material por item do veículo escolhido (Fase 3, 16/10/2026)
   const loteMatPorItem = useRef(0);
   const [multiplicam, setMultiplicam] = useState(() => new Set<string>());   // perguntas de quantidade que o material do veículo usa para multiplicar (Slimled, 22/10/2026)
   // 18d (13/10/2026): quem desenvolve o item cadastra a estrutura dele no veículo (decisão do usuário em 12/10/2026) — a Engenharia entra junto do PCP

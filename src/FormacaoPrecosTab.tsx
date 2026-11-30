@@ -31,6 +31,7 @@ import { mdiClose, mdiPlus, mdiPencilOutline, mdiTagOutline, mdiContentSaveOutli
   mdiFileMultipleOutline, mdiContentCopy, mdiEyeOutline, mdiChevronRight, mdiPrinterOutline, mdiChartBar, mdiUndo, mdiNotebookEditOutline, mdiAlertOutline,
   mdiLockOutline, mdiTrophyOutline, mdiClockOutline, mdiLinkVariantOff, mdiHistory, mdiPaperclip, mdiOfficeBuildingOutline, mdiStorefrontOutline, mdiSync,
   mdiTrashCanOutline, mdiPuzzleOutline, mdiAccountOutline } from '@mdi/js';
+import type { Opl } from './OpTipo';
 
 // ─── CONSTANTS ───────────────────────────────────────────────────────────────
 const MOEDAS = ['REAL', 'DOLAR', 'EURO'];
@@ -152,7 +153,7 @@ function OplAutocomplete({ value, onSelect }: { value?: any; onSelect?: any }) {
   const [resultados, setRes]    = useState<any[]>([]);
   const [buscando, setBuscando] = useState(false);
   const [aberto, setAberto]     = useState(false);
-  const timerRef                = useRef(null);
+  const timerRef                = useRef<any>(null);
 
   useEffect(() => {
     if (value) setQuery(value.opl);
@@ -175,7 +176,7 @@ function OplAutocomplete({ value, onSelect }: { value?: any; onSelect?: any }) {
     }, 300);
   };
 
-  const selecionar = (op: any) => {
+  const selecionar = (op: Opl) => {
     setQuery(op.opl);
     setAberto(false);
     setRes([]);
@@ -315,7 +316,7 @@ function ModalSalvar({ onSalvar, onClose, salvando, nomeInicial, tipoInicial, ed
       .then(({ data }) => {
         setTipos(data || []);
         setCarregandoTipos(false);
-        if (!tipoInicial && (data || []).length > 0) setTipo(data[0].nome);
+        if (!tipoInicial && (data || []).length > 0) setTipo(data![0].nome);
       });
   }, []);
 
@@ -707,7 +708,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: any;
   // busca falha, a opção "Criar no catálogo" some, para ninguém cadastrar em duplicata um item que só não apareceu
   const [erroBusca, setErroBusca] = useState('');
   const ref   = useRef<any>(null);
-  const deb   = useRef(null);
+  const deb   = useRef<any>(null);
 
   // mantém o campo sincronizado quando o item é preenchido externamente (load de modelo)
   useEffect(() => { setQ(value || ''); }, [value]);
@@ -819,7 +820,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: any;
               <div className="acn-fp-ac-tit" data-acn-familia="marca">
                 <Icone path={mdiPackageVariantClosed} size={13} /> Itens do Catálogo
               </div>
-              {res.itens.map(it => (
+              {res.itens.map((it: any) => (
                 <div key={it.id} className="acn-fp-ac-item" onClick={() => selecionarItem(it)}>
                   <div>
                     <div className="acn-fp-ac-nome">{it.nome}</div>
@@ -851,7 +852,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: any;
               <div className="acn-fp-ac-tit" data-acn-familia="info">
                 <Icone path={mdiFactory} size={13} /> Produtos Compostos (BOM)
               </div>
-              {res.produtos.map(p => (
+              {res.produtos.map((p: any) => (
                 <div key={p.id} className="acn-fp-ac-prod">
                   <div className="acn-fp-ac-item sem-borda">
                     <div>
@@ -1946,7 +1947,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const [oplVinculada, setOplVinculada]     = useState<any>(null);
   const [descontoMaximoPct, setDescontoMax] = useState(0);
   const [finalizando, setFinalizando]       = useState(false);
-  const [editandoId, setEditandoId]         = useState(null); // id da cotação em edição
+  const [editandoId, setEditandoId]         = useState<any>(null); // id da cotação em edição
 
   // ── Versionamento / log de alterações pós-finalização ──────────────────────
   // statusCotacao/versaoAtual/etc refletem a linha carregada em editandoId.
@@ -1957,7 +1958,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const [versaoAtual, setVersaoAtual]           = useState(1);
   const [versaoRaizId, setVersaoRaizId]         = useState(null); // id da 1ª versão do grupo (null = esta linha É a raiz)
   const [finalizadaPorNome, setFinalizadaPorNome] = useState(null);
-  const [finalizadaEm, setFinalizadaEm]         = useState(null);
+  const [finalizadaEm, setFinalizadaEm]         = useState<any>(null);
   const [vencedoraAtual, setVencedoraAtual]     = useState(false);
   const [modalSenha, setModalSenha]             = useState(false); // confirmação de senha pra "Registrar Versão Final"
   const [senhaConfirm, setSenhaConfirm]         = useState('');
@@ -2367,7 +2368,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const itemCalcAtivo = estrutura.itens.find(x => x.lote === loteAtivoValido && x.nome === grupoAtivoValido) || null;
   const subsDoItem    = [...new Set(itens.filter(doItemAtivo).map(subgrupoDe).filter(Boolean))] as string[];
   const temSubgrupos  = subsDoItem.length > 0;
-  const subAtivoValido = temSubgrupos ? (subsDoItem.includes(subgrupoAtivo) ? subgrupoAtivo : subsDoItem[0]) : null;
+  const subAtivoValido = temSubgrupos ? (subsDoItem.includes(subgrupoAtivo!) ? subgrupoAtivo : subsDoItem[0]) : null;
   // a lista de produtos mostra o subgrupo ativo (item com subgrupos) ou o item inteiro
   const idxDoGrupo    = itens.map((it, i) => ({ it, i }))
     .filter(({ it }) => doItemAtivo(it) && (!temSubgrupos || subgrupoDe(it) === subAtivoValido)).map(({ i }) => i);
@@ -3763,7 +3764,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
               <Botao pequeno icone={mdiContentCopy} onClick={() => novoSubgrupo(subAtivoValido)} title={`Novo subgrupo começando com os produtos de "${subAtivoValido}"`}>
                 Duplicar "{subAtivoValido}"
               </Botao>
-              <Botao variante="perigo-sec" pequeno icone={mdiTrashCanOutline} onClick={() => removerSubgrupo(subAtivoValido)}
+              <Botao variante="perigo-sec" pequeno icone={mdiTrashCanOutline} onClick={() => removerSubgrupo(subAtivoValido!)}
                 title={`Remover o subgrupo "${subAtivoValido}"`} aria-label={`Remover o subgrupo "${subAtivoValido}"`} />
             </div>
           )}

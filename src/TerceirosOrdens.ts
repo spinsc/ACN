@@ -19,6 +19,7 @@ import { somarDiasISO, estaEmOrdemAtiva, motivoValido } from './TerceirosFluxo';
 import type { ServicoDeTerceiro, AnexoDoServico, EventoDoServico, SituacaoDaOrdem, FamiliaDoSelo } from './TerceirosFluxo';
 import type { TipoDeServico } from './TerceirosModelo';
 import { podeMontarOrdemDeTerceiros } from './utils/permissoes';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export type OrdemDeServico = {
   id: string; numero: string; prestador_id: string; status: SituacaoDaOrdem; status_desde: string;
@@ -227,7 +228,7 @@ export const motivoDaOrdemValido = motivoValido;
 
 // ═══ AUDITORIA (o histórico geral do sistema; o histórico da ordem e o de cada serviço o banco já grava) ═══════════════════════════════════════════════
 /** Registra a mudança da ordem no histórico geral, em segundo plano; nunca atrapalha quem trabalha. */
-export function auditarOrdem(antes: OrdemDeServico | null, depois: OrdemDeServico, user: any): void {
+export function auditarOrdem(antes: OrdemDeServico | null, depois: OrdemDeServico, user: UsuarioLogado): void {
   const recorte = (o: OrdemDeServico | null) => (o ? { status: o.status, prestador_id: o.prestador_id, data_envio_prevista: o.data_envio_prevista, previsao_retorno: o.previsao_retorno, data_envio_real: o.data_envio_real, data_retorno_real: o.data_retorno_real } : null);
   void (async () => {
     try {

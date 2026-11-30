@@ -13,6 +13,7 @@ import { bloqueioForaDaGarantia, podeVerGarantia, COBERTURAS_GARANTIA } from './
 import { lerValorDigitado } from './LerValor';
 import { telefoneComFormatoValido } from './Telefone';
 import type { Familia } from './Interface';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export type Cobranca = 'garantia' | 'cobrada';
 export const ROTULOS_COBRANCA: Record<Cobranca, string> = { garantia: 'Sem cobrança (garantia ou cortesia)', cobrada: 'Cobrada do cliente' };
@@ -180,7 +181,7 @@ export const estaComOLaboratorio = (os: any): boolean => os?.quem_executa === 'l
 export const numeroPvParaOS = (pv: any): string | null => String(pv ?? '').replace(/\D/g, '').slice(0, 4) || null;
 
 /** A demanda de execução do Laboratório que nasce junto da OS do card (mesma forma da que a garantia cria na Nova OS do SAC). */
-export function demandaDeExecucaoDaOsDoCrm({ numero, equipamento, defeito, usuario, agora, osId }: { numero: string; equipamento?: string; defeito?: string; usuario: any; agora: string; osId: string }) {
+export function demandaDeExecucaoDaOsDoCrm({ numero, equipamento, defeito, usuario, agora, osId }: { numero: string; equipamento?: string; defeito?: string; usuario: UsuarioLogado; agora: string; osId: string }) {
   return {
     setor_destino: 'Laboratorio',
     descricao: `[SAC-EXEC] ${numero} — ${equipamento || '—'} | ${String(defeito || '').trim() || 'Ver OS'}`,
@@ -274,11 +275,11 @@ export const demandasAbertasDaOS = (demandas: any[]): any[] =>
   (demandas || []).filter((d: any) => !['Concluido', 'Concluida', 'Concluído', 'Concluída', 'Cancelada', 'Cancelado'].includes(String(d?.status || '')));
 
 /** O recado que vai no histórico da demanda aberta quando a OS é cancelada. */
-export const recadoDoCancelamento = (os: any, motivo: string, usuario: any, agora: string) =>
+export const recadoDoCancelamento = (os: any, motivo: string, usuario: UsuarioLogado, agora: string) =>
   ({ texto: `OS ${os?.numero_os || ''} CANCELADA pelo SAC. Motivo: ${String(motivo).trim()}. Encerre esta demanda.`, usuario: usuario?.nome, hora: agora });
 
 /** O que a gravação do cancelamento põe na OS. */
-export const camposDoCancelamento = (motivo: string, usuario: any, agora: string) =>
+export const camposDoCancelamento = (motivo: string, usuario: UsuarioLogado, agora: string) =>
   ({ status: STATUS_OS_CANCELADA, motivo_cancelamento: String(motivo).trim(), cancelada_em: agora, cancelada_por: usuario?.nome || usuario?.email || null, atualizado_em: agora });
 
 /** O painel "o que está com o SAC hoje": quantas OS em andamento há com cada um que tem que agir, quantas já estão paradas e a lista do que é do SAC (as mais paradas primeiro). */
@@ -419,7 +420,7 @@ export function validarDadosDoRegistro(dados: any, hoje: string): string[] {
 }
 
 /** O que o registro grava na OS (a tela acrescenta nada: `atualizado_em` já vai aqui). O registro guarda a etapa de antes, para quem ler depois saber de onde a OS veio. */
-export function patchDoRegistroDoAtendimento(os: any, dados: any, usuario: any, agora: string): Record<string, any> {
+export function patchDoRegistroDoAtendimento(os: any, dados: any, usuario: UsuarioLogado, agora: string): Record<string, any> {
   return {
     status: 'Concluído',
     atendimento_externo: {
@@ -435,7 +436,7 @@ export function patchDoRegistroDoAtendimento(os: any, dados: any, usuario: any, 
 }
 
 /** O recado que a demanda aberta do setor (Laboratório/Engenharia) recebe: a OS foi concluída por fora dela; o setor encerra a demanda. */
-export const recadoDoRegistro = (os: any, dados: any, usuario: any, agora: string) =>
+export const recadoDoRegistro = (os: any, dados: any, usuario: UsuarioLogado, agora: string) =>
   ({ texto: `OS ${os?.numero_os || ''}: o SAC registrou o atendimento como JÁ REALIZADO (feito em ${String(dados?.data || '').split('-').reverse().join('/')} por ${String(dados?.executor || '').trim()}). A OS foi de "${os?.status}" para "Concluído". Encerre esta demanda.`, usuario: usuario?.nome, hora: agora });
 
 /**
@@ -586,7 +587,7 @@ export function patchDoMovimento(os: any, movimento: Movimento, dados: any, agor
 }
 
 /** O recado que fica no histórico da demanda aberta do setor quando o SAC move a OS por fora dela. */
-export const recadoDoMovimento = (os: any, movimento: Movimento, dados: any, usuario: any, agora: string) =>
+export const recadoDoMovimento = (os: any, movimento: Movimento, dados: any, usuario: UsuarioLogado, agora: string) =>
   ({ texto: `OS ${os?.numero_os || ''} movida pelo SAC de "${os?.status}" para "${movimento.para}"${String(dados?.motivo || '').trim() ? `. Motivo: ${String(dados.motivo).trim()}` : ''}${String(dados?.observacao || '').trim() ? `. ${String(dados.observacao).trim()}` : ''}. Confira esta demanda.`, usuario: usuario?.nome, hora: agora });
 
 // ── NOVA OS: o que falta para abrir (PLANO_SAC_MELHORIAS_UX.md, M1, 03/11/2026) ─────────────────────────────────────────────────────────────────────
@@ -647,7 +648,7 @@ export function validarDadosDaPassagem(processo: string, dados: any): string[] {
 }
 
 /** O que a passagem grava na OS (já com `atualizado_em`). "Seguir sem cotação" é o de sempre da OS sem cobrança: segue para o provisionamento (a Produção marca a data). */
-export function patchDaPassagem(os: any, movimento: Movimento, dados: any, usuario: any, agora: string): Record<string, any> {
+export function patchDaPassagem(os: any, movimento: Movimento, dados: any, usuario: UsuarioLogado, agora: string): Record<string, any> {
   if (movimento.processo === 'cancelar') return camposDoCancelamento(dados?.motivo, usuario, agora);
   if (movimento.processo === 'seguir_sem_cotacao') return { status: 'Em Provisionamento', cobranca: 'garantia', tipo_avaliacao: 'Presencial', atualizado_em: agora };
   return { ...patchDoMovimento(os, movimento, dados, agora), atualizado_em: agora };

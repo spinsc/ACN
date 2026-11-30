@@ -13,9 +13,10 @@ import { confirmar, mostrarAviso } from './Feedback';
 import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiTrashCanOutline, mdiPaperclip } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 /** Sobe os arquivos e liga cada um a todas as despesas de `despesaIds`. Devolve a lista de erros (vazia = tudo certo). */
-export async function enviarAnexosDespesa(despesaIds: string[], arquivos: File[], user: any): Promise<string[]> {
+export async function enviarAnexosDespesa(despesaIds: string[], arquivos: File[], user: UsuarioLogado): Promise<string[]> {
   const erros: string[] = [];
   if (!despesaIds.length) return erros;
   for (const f of arquivos) {

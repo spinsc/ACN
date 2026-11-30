@@ -151,7 +151,7 @@ function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor?
 // ─────────────────────────────────────────────────────────────────────────────
 // CARD DE COMPROMISSO
 // ─────────────────────────────────────────────────────────────────────────────
-function CompromissoCard({ item, onConcluir, onExcluir, podeEditar, usuario }: { item?: any; onConcluir?: any; onExcluir?: any; podeEditar?: any; usuario?: any }) {
+function CompromissoCard({ item, onConcluir, onExcluir, podeEditar, usuario }: { item?: any; onConcluir?: any; onExcluir?: any; podeEditar?: any; usuario?: UsuarioLogado }) {
   const minutos = minutosRestantes(item.data_hora);
   const nivel = alertLevel(minutos);
   const label = ROTULO_NIVEL[nivel];

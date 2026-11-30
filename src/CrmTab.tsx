@@ -81,6 +81,7 @@ import { diasParaGravar } from './ChegadaDoVeiculo';
 import { CampoMoeda } from './CampoMoeda';
 import { numeroOuNulo } from './LerValor';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -199,7 +200,7 @@ const TIPOS_PROJETO_OPL = [
 // usado em todo lugar que abre o modal de oportunidade, pra garantir que
 // valor_registrado/valor_acn sempre entrem no <input> já formatados em
 // pt-BR (ver fmtValorEdit acima).
-const formOpFromOp = (op: any) => ({
+const formOpFromOp = (op: Opl) => ({
   ...VAZIO_OP, ...op,
   valor_registrado: fmtValorEdit(op?.valor_registrado),
   valor_acn:        fmtValorEdit(op?.valor_acn),
@@ -870,7 +871,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     }
   };
 
-  const abrirAndamento = async (op: any) => {
+  const abrirAndamento = async (op: Opl) => {
     setModalAndamento(op);
     setNovoAndamento('');
     setErroAndamentoModal('');
@@ -1623,7 +1624,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
   useEffect(() => { contarDevolvidasComercial(); }, []);
 
-  const fetchAbrirTabContent = async (op: any, tab: string) => {
+  const fetchAbrirTabContent = async (op: Opl, tab: string) => {
     setAbrirDocs([]);
     setAbrirAndamentoHist([]);
     // 7.62: a leitura que falhava virava "Nenhuma atualização/nenhum documento registrado" — agora a aba mostra o motivo
@@ -1738,7 +1739,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
 
   // ── Nota Livre (editor rico) ──
-  const carregarNotaLivre = async (op: any, tab: string) => {
+  const carregarNotaLivre = async (op: Opl, tab: string) => {
     // a mais recente (se por qualquer motivo houver duas linhas, "maybeSingle" sozinho falhava e a nota aparecia vazia)
     const { data, error } = await supabase.from('licitacao_documentos')
       .select('conteudo').eq('licitacao_id', op.id).eq('categoria', 'nota__' + tab).eq('nome', '__nota_livre__')
@@ -1986,7 +1987,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // OP vinculada, não há aviso: é o esperado, não uma falha.
   // O tom vai explícito porque o Feedback adivinha pelo texto, e "não foi
   // criada" casa com "criad" e sairia verde, como se tivesse dado certo.
-  const criarOpAutomatica = async (op: any, empresa: 'ACN'|'DETECH'): Promise<{ opl: string|null; aviso: { tom: 'atencao'|'erro'; texto: string }|null; faltam?: string[] }> => {
+  const criarOpAutomatica = async (op: Opl, empresa: 'ACN'|'DETECH'): Promise<{ opl: string|null; aviso: { tom: 'atencao'|'erro'; texto: string }|null; faltam?: string[] }> => {
     if (!op.numero_pv) {
       return { opl: null, aviso: { tom: 'atencao', texto: 'A OP não foi criada sozinha\nEsta oportunidade não tem PV atribuído, então não deu para gerar o número. Use "Lançar OP" no menu do card.' } };
     }
@@ -2300,7 +2301,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // (ver MarkupTermometro.tsx). Edição direta no select do card, sem modal —
   // é só uma classificação, não precisa do fluxo de confirmação da temperatura.
   // ─────────────────────────────────────────────────────────────────────────
-  const atualizarTipoNegocio = async (op: any, novoTipo: string | null) => {
+  const atualizarTipoNegocio = async (op: Opl, novoTipo: string | null) => {
     setOps(prev => prev.map(o => o.id === op.id ? { ...o, tipo_negocio: novoTipo } : o)); // otimista
     const { error } = await supabase.from('crm_oportunidades').update({
       tipo_negocio: novoTipo, atualizado_em: new Date().toISOString(),
@@ -2322,7 +2323,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ─────────────────────────────────────────────────────────────────────────
   // CARROS PREVISTOS (coluna Aguardando empenho — pedido do usuário em 23/10/2026): quantos carros se espera empenhar. Edição direta no card, sem janela.
   // ─────────────────────────────────────────────────────────────────────────
-  const salvarCarrosPrevistos = async (op: any, texto: string) => {
+  const salvarCarrosPrevistos = async (op: Opl, texto: string) => {
     const novo = inteiroOuNull(texto);
     if (novo === (op.carros_previstos ?? null)) return;
     setOps(prev => prev.map(o => o.id === op.id ? { ...o, carros_previstos: novo } : o)); // otimista
@@ -2379,7 +2380,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (errHist) mostrarAviso(`A desistência foi registrada, mas o histórico não foi gravado\n${errHist.message}`, 'atencao');
   });
 
-  const reativarOp = async (op: any) => {
+  const reativarOp = async (op: Opl) => {
     const first = estagiosFunil.find(e => !isGanho(e) && !isPerdido(e) && !isDesistencia(e));
     if (!first) return;
     await umaVez('reativar-' + op.id, async () => {
@@ -2452,7 +2453,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (falhas.length) mostrarAviso('O card foi salvo, mas não foi possível avisar: ' + falhas.join('; '), 'atencao');
   };
 
-  const excluirOp = async (op: any) => {
+  const excluirOp = async (op: Opl) => {
     // Regra de 07/10/2026 (pedido do usuário): só Admin e o Gerente Comercial excluem um card; e com OP/OS lançada, vendas registradas ou formação de preços vinculada o card NÃO é excluído (ver ExclusaoDeCard.ts).
     if (!podeExcluirCardComercial(currentUser)) { mostrarAviso('Só o Admin e o Gerente Comercial podem excluir um card.', 'atencao'); return; }
     const bloq = await bloqueiosDeExclusao('crm', op.id);
@@ -2475,7 +2476,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ─────────────────────────────────────────────────────────────────────────
   // CARD
   // ─────────────────────────────────────────────────────────────────────────
-  const renderCard = (op: any, col?: any) => {
+  const renderCard = (op: Opl, col?: any) => {
     const est    = getEst(op.estagio_id);
     const ganho      = isGanho(est);
     const perdido    = isPerdido(est);

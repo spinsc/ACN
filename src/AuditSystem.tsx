@@ -19,7 +19,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from './supabaseClient';
-import type { UsuarioLogado } from './UsuarioLogado';
+import type { UsuarioLogado, UsuarioParcial } from './UsuarioLogado';
 
 // Campos técnicos que nunca fazem sentido auditar (timestamps de "atualizado
 // em", geridos pelo próprio salvamento, não são "uma alteração" em si).
@@ -65,7 +65,7 @@ export type MudancaParaAuditar = {
   changeType: string; // 'CREATE' | 'UPDATE' | 'DELETE'
   oldRow?: any;
   newRow?: any;
-  user: any;
+  user: UsuarioParcial;
   formatters?: Record<string, (valorCru: any) => string>;
   metadata?: any;
   field?: string;

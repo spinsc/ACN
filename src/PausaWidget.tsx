@@ -18,6 +18,7 @@ import { horasUteis, dentroDoExpediente } from './utils/horasUteis';
 import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPlay, mdiPause } from '@mdi/js';
+import type { Opl } from './OpTipo';
 
 // Tempo decorrido útil (já descontando pausas manuais e horário fora do
 // expediente) de uma etapa com `inicio`. Só liga o intervalo de 1s quando
@@ -54,13 +55,13 @@ export function BotaoPausar({ pausado, fontSize = 9, onPausar, onRetomar }: { pa
 
 // Helpers de update — reutilizados nos handlers de pausar/retomar de cada
 // tela (Engenharia/Produção), sempre sobre a tabela `oples`.
-export async function pausarOpl(supabase: any, opl: any) {
+export async function pausarOpl(supabase: any, opl: Opl) {
   await supabase.from('oples').update({
     pausado: true, data_pausa: new Date().toISOString(),
   }).eq('id', opl.id);
 }
 
-export async function retomarOpl(supabase: any, opl: any) {
+export async function retomarOpl(supabase: any, opl: Opl) {
   const acumulado = (Number(opl.tempo_pausado_horas) || 0) + horasUteis(opl.data_pausa, new Date());
   await supabase.from('oples').update({
     pausado: false, data_pausa: null, tempo_pausado_horas: acumulado,

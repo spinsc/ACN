@@ -8,6 +8,7 @@ import { LinkOpl } from './AcnTabShared';
 import { STATUS_AGUARDANDO_LIBERACAO_COMERCIAL } from './FluxoEntrega';
 import CampoDataDaNota from './CampoDataDaNota';
 import { resolverDataDaNota, avisoDaDataRetroativa, textoDaDataNoHistorico, instanteDaNota, lerFechamentosAprovadosDoMes } from './DataDaNota';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FATURAMENTO ANTECIPADO — faturar sem terminar a adaptação (08/10/2026)
@@ -27,7 +28,7 @@ export const podeFaturarAntes = (o: any): boolean =>
   !!o && !o.fat_antecipado_em && !JA_NO_COMERCIAL_OU_DEPOIS.includes(o.status_geral);
 
 /** Grava a liberação antecipada (com a justificativa) em cada OP e registra no histórico. Devolve { ok: [...opl], falhas: [...texto] }. */
-export async function liberarFaturamentoAntecipado(ops: any[], motivo: string, usuario: any) {
+export async function liberarFaturamentoAntecipado(ops: any[], motivo: string, usuario: UsuarioLogado) {
   const agora = new Date().toISOString();
   const nome = usuario?.nome || usuario?.email || 'Sistema';
   const ok: string[] = []; const falhas: string[] = [];

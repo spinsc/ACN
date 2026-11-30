@@ -1,3 +1,4 @@
+import type { Opl } from './OpTipo';
 // BOX do carro na Adaptação (pedido do usuário em 16/11/2026): quem inicia o trabalho informa em qual BOX o carro está.
 // Regras decididas com o usuário: BOX 01 a 09 e um BOX EXTRA (para quando o carro não está em nenhum BOX); uma OP pode ocupar mais de um (veículo grande);
 // o BOX pode ser trocado durante o trabalho e fica guardado por onde o carro já passou (oples.boxes_historico).
@@ -11,7 +12,7 @@ export type PassagemPorBox = { boxes: string[]; entrou_em: string; saiu_em: stri
 const STATUS_NO_BOX = ['Em Producao', 'Em Retrabalho'];
 
 /** Os BOX da OP, na ordem da lista (nunca na ordem do clique) e só os que existem. */
-export const boxesDaOp = (op: any): string[] => {
+export const boxesDaOp = (op: Opl): string[] => {
   const v: string[] = Array.isArray(op?.boxes) ? op.boxes : [];
   return BOXES.filter(b => v.includes(b));
 };
@@ -19,7 +20,7 @@ export const boxesDaOp = (op: any): string[] => {
 export const textoDosBoxes = (boxes: string[] | null | undefined): string => (boxes || []).join(' + ');
 
 /** A OP está em produção (ou retrabalho) e por isso ocupa o BOX. */
-export const estaNoBox = (op: any): boolean => STATUS_NO_BOX.includes(op?.status_geral);
+export const estaNoBox = (op: Opl): boolean => STATUS_NO_BOX.includes(op?.status_geral);
 
 /** Erro ao iniciar ou trocar: pelo menos um BOX, e só da lista. Devolve a frase para a pessoa, ou null. */
 export function erroDosBoxes(boxes: string[]): string | null {
@@ -55,7 +56,7 @@ export const mesmosBoxes = (a: string[] | null | undefined, b: string[] | null |
  * O que gravar ao informar ou trocar o BOX: os BOX de agora e o histórico com a passagem anterior fechada e a nova aberta.
  * Devolve null quando nada mudou (mesmos BOX). Uma passagem anterior já fechada nunca é reaberta.
  */
-export function planejarTrocaDeBox(op: any, novos: string[], quem: string | null, agoraISO: string): { boxes: string[]; boxes_historico: PassagemPorBox[] } | null {
+export function planejarTrocaDeBox(op: Opl, novos: string[], quem: string | null, agoraISO: string): { boxes: string[]; boxes_historico: PassagemPorBox[] } | null {
   const ordenados = BOXES.filter(b => novos.includes(b));
   const atuais = boxesDaOp(op);
   if (mesmosBoxes(atuais, ordenados)) return null;

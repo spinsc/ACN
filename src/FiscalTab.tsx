@@ -18,6 +18,7 @@ import CorrigirDataDaNotaModal from './CorrigirDataDaNotaModal';
 import { equipamentoDaOsParaOFiscal, dataDeFaturamentoDaNota, STATUS_AGUARDANDO_NOTA, STATUS_OS_FATURADA } from './SacFluxo';
 import { SeloFluxosDoLote } from './FluxoMistoTela';
 import { resolverDataDaNota, avisoDaDataRetroativa, textoDaDataNoHistorico, instanteDaNota, lerFechamentosAprovadosDoMes } from './DataDaNota';
+import type { Opl } from './OpTipo';
 
 const semDado = (v: any) => !v || !String(v).trim();
 const STATUS_FATURADA = ['Faturado e Disponivel para Entrega', 'Faturado'];
@@ -61,7 +62,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
   // Quem trabalhou em cada OP (30/09/2026): a comissão dos técnicos sai do apontamento quando o Fiscal
   // fatura, e depois de faturar ele trava. Por isso o aviso e a correção aparecem AQUI, antes do clique.
   const [modalEquipe, setModalEquipe] = useState(null);
-  const [situacaoEquipe, setSituacaoEquipe] = useState(null);   // null = ainda não carregou (sem falso alarme)
+  const [situacaoEquipe, setSituacaoEquipe] = useState<any>(null);   // null = ainda não carregou (sem falso alarme)
   const [busca, setBusca] = useState('');
   const [modalDevolver, setModalDevolver] = useState<any>(null);
   const [obsDevolver, setObsDevolver] = useState('');
@@ -78,10 +79,10 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
   const [nfLote, setNfLote] = useState('');
   const [nfServicoLote, setNfServicoLote] = useState('');
   const [faturandoLote, setFaturandoLote] = useState(false);
-  const [faturandoId, setFaturandoId] = useState(null);
+  const [faturandoId, setFaturandoId] = useState<any>(null);
   // Todas as unidades de cada lote, em qualquer fase (base -> [{id, opl, status_geral, numero_nf}]).
   // null = ainda não carregou: o bloco do lote não acusa "faltam unidades" sem ter certeza.
-  const [unidadesDoLote, setUnidadesDoLote] = useState(null);
+  const [unidadesDoLote, setUnidadesDoLote] = useState<any>(null);
   const [lotesDesmarcados, setLotesDesmarcados] = useState(() => new Set());   // unidades que o Fiscal tirou da nota
   const [lotesAbertos, setLotesAbertos] = useState<Record<string, any>>({});
 
@@ -148,7 +149,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     const dataNota = resolverDataDaNota(entrada);
     if (dataNota.erro) { alert(dataNota.erro); return null; }
     // a comissão da OS também lê o dia da nota (S2 do SAC, 27/10/2026): a conferência do mês aprovado vale para as duas
-    const fechamentos = dataNota.retroativa ? await lerFechamentosAprovadosDoMes(supabase, dataNota.dia) : null;
+    const fechamentos = dataNota.retroativa ? await lerFechamentosAprovadosDoMes(supabase, dataNota.dia!) : null;
     return { dataNota, aviso: avisoDaDataRetroativa(dataNota, { tipo, fechamentos }) };
   };
   const limparDataNota = (chave: any) => setDatasNota(prev => { const n = { ...prev }; delete n[chave]; return n; });
@@ -282,7 +283,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     fetchAll();
   };
 
-  const faturar = async (opl: any) => {
+  const faturar = async (opl: Opl) => {
     // OP que saiu em remessas (2 ou mais): uma NF-e para todas (o campo de sempre) ou, se o Fiscal ligou, uma NF-e por remessa; a OP guarda os números distintos juntos ("111 / 222")
     const rems = remessasPorOp.get(opl.id) || [];
     const porRemessa = rems.length >= 2 && oplsNfPorRemessa.has(opl.id);

@@ -64,10 +64,10 @@ export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }: { rhId?: any
   }
   const r = resumoDoMes(estado.totais?.valores);
   const extras = extrasDoMes(estado.totais?.valores);
-  const usaTerceiroPar = estado.dias.some(d => (paresDoDia(d.valores).length > 2));
+  const usaTerceiroPar = estado.dias.some((d: any) => (paresDoDia(d.valores).length > 2));
   const colunasDePares = usaTerceiroPar ? 3 : 2;
-  const falhas = estado.dias.filter(d => situacaoDoDia(d.valores, String(d.dia).slice(0, 10), hoje).familia === 'erro').length;
-  const trabalhados = estado.dias.filter(d => paresDoDia(d.valores).length > 0).length;
+  const falhas = estado.dias.filter((d: any) => situacaoDoDia(d.valores, String(d.dia).slice(0, 10), hoje).familia === 'erro').length;
+  const trabalhados = estado.dias.filter((d: any) => paresDoDia(d.valores).length > 0).length;
 
   return (
     <>
@@ -90,7 +90,7 @@ export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }: { rhId?: any
             </tr>
           </thead>
           <tbody>
-            {estado.dias.map(d => {
+            {estado.dias.map((d: any) => {
               const dia = String(d.dia).slice(0, 10), v = d.valores || {};
               const pares = paresDoDia(v), sit = situacaoDoDia(v, dia, hoje), ex = extrasDoMes(v).total, banco = paraMinutos(v['BTotal']);
               return (
@@ -191,14 +191,14 @@ function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes?: any
   }, [mes, versao]);
 
   const linhas = useMemo(() => {
-    const base = soExtras ? estado.linhas.filter(l => l.extras.total !== 0) : estado.linhas;
+    const base = soExtras ? estado.linhas.filter((l: any) => l.extras.total !== 0) : estado.linhas;
     return [...base].sort((a, b) => soExtras ? b.extras.total - a.extras.total : nomeCurto(a.pessoa?.nome).localeCompare(nomeCurto(b.pessoa?.nome), 'pt-BR'));
   }, [estado.linhas, soExtras]);
 
   if (estado.carregando) return <Carregando />;
   if (estado.erro) return <Faixa tom="erro">Não foi possível ler os totais do mês: {estado.erro}</Faixa>;
   if (!estado.linhas.length) return <Faixa tom="info">Não há ponto guardado de {rotuloDoMes(mes)}.</Faixa>;
-  const ate = estado.linhas.reduce((m, l) => (l.ateDia > m ? l.ateDia : m), '');
+  const ate = estado.linhas.reduce((m: string, l: any) => (l.ateDia > m ? l.ateDia : m), '');
   const somaExtras = linhas.reduce((s, l) => s + l.extras.total, 0);
 
   return (

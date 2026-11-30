@@ -11,6 +11,8 @@
 import { bancoFiscal as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { resolverDataDaNota, diaLocal, dataBR, mesPorExtenso } from './DataDaNota';
+import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 const limpo = (v: any) => String(v ?? '').trim();
 
@@ -37,7 +39,7 @@ const porNumero = (a: any, b: any) => String(a.opl || '').localeCompare(String(b
  * As OPs que a MESMA nota cobre: o mesmo número, a mesma empresa que faturou (ACN e Detech têm séries de numeração separadas: o "1234" de uma não é o "1234" da outra) e o mesmo dia.
  * A OP escolhida sempre entra. Sem número guardado, a nota é só a dela.
  */
-export function dasMesmaNota(op: any, candidatas: any[]): any[] {
+export function dasMesmaNota(op: Opl, candidatas: any[]): any[] {
   const chave = chaveDaNota(op);
   if (!chave) return [op];
   const empresa = limpo(op.faturamento_empresa);
@@ -73,10 +75,10 @@ export function planejarCorrecao({ itens, entrada, agora = new Date() }: { itens
   if (nova.erro) return vazio(nova.erro);
   const aplicar: any[] = [], iguais: any[] = [];
   for (const o of itens) (diaDaNota(o.data_emissao_nf) === nova.dia ? iguais : aplicar).push(o);
-  if (!aplicar.length) return vazio(itens.length > 1 ? `As notas marcadas já estão em ${dataBR(nova.dia)}. Escolha outro dia.` : `A nota já está em ${dataBR(nova.dia)}. Escolha outro dia.`);
+  if (!aplicar.length) return vazio(itens.length > 1 ? `As notas marcadas já estão em ${dataBR(nova.dia!)}. Escolha outro dia.` : `A nota já está em ${dataBR(nova.dia!)}. Escolha outro dia.`);
   return {
     nova, instante: nova.retroativa && nova.iso ? nova.iso : agora.toISOString(), aplicar, iguais,
-    mesesDe: [...new Set(aplicar.map(o => diaDaNota(o.data_emissao_nf).slice(0, 7)))].sort(), mesPara: nova.dia.slice(0, 7),
+    mesesDe: [...new Set(aplicar.map(o => diaDaNota(o.data_emissao_nf).slice(0, 7)))].sort(), mesPara: nova.dia!.slice(0, 7),
   };
 }
 
@@ -100,7 +102,7 @@ export function avisoDaCorrecao(plano: PlanoDaCorrecao, fechamentos: Record<stri
 
 /** A linha do histórico da OP: a data de antes e de depois, as notas, o motivo e o dia da correção. */
 export function textoDaCorrecao(o: any, nova: any, motivo: string, quem: string, agora: Date = new Date()): string {
-  return `Data da nota corrigida por ${quem || '—'}: ${dataBR(diaDaNota(o.data_emissao_nf))} → ${dataBR(nova.dia)} (${descricaoDasNotas(o)}). Motivo: ${limpo(motivo)}. Correção feita em ${dataBR(diaLocal(agora))}.`;
+  return `Data da nota corrigida por ${quem || '—'}: ${dataBR(diaDaNota(o.data_emissao_nf))} → ${dataBR(nova.dia!)} (${descricaoDasNotas(o)}). Motivo: ${limpo(motivo)}. Correção feita em ${dataBR(diaLocal(agora))}.`;
 }
 
 export type ResultadoCorrecao = {
@@ -115,7 +117,7 @@ export type ResultadoCorrecao = {
  * Grava a correção, uma OP por vez. Cada gravação só pega se a data AINDA for a que a janela mostrou (outra pessoa pode ter corrigido nesse meio-tempo): a linha devolvida confirma.
  * Só a data muda — número da nota, etapa, responsável fiscal e tempo do Fiscal ficam como estão. Cada OP corrigida ganha a auditoria (com a data de antes) e a linha no histórico.
  */
-export async function corrigirDataDaNota({ plano, motivo, usuario, agora = new Date() }: { plano: PlanoDaCorrecao; motivo: string; usuario: any; agora?: Date }): Promise<ResultadoCorrecao> {
+export async function corrigirDataDaNota({ plano, motivo, usuario, agora = new Date() }: { plano: PlanoDaCorrecao; motivo: string; usuario: UsuarioLogado; agora?: Date }): Promise<ResultadoCorrecao> {
   const r: ResultadoCorrecao = { corrigidas: [], mudaram: [], falhas: [], semHistorico: [] };
   if (plano.erro || !plano.nova || !plano.instante) { r.erro = plano.erro || 'Plano de correção inválido.'; return r; }
   if (limpo(motivo).length < 3) { r.erro = 'Escreva o motivo da correção: ele vai no histórico de cada OP.'; return r; }
@@ -129,7 +131,7 @@ export async function corrigirDataDaNota({ plano, motivo, usuario, agora = new D
       oldRow: { data_emissao_nf: o.data_emissao_nf }, newRow: { data_emissao_nf: plano.instante }, user: usuario });
     const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
       opl_id: o.id, numero_opl: o.opl, setor: 'Fiscal', evento: textoDaCorrecao(o, plano.nova, motivo, usuario?.nome, agora),
-      status_anterior: o.status_geral, status_novo: o.status_geral, usuario_nome: usuario?.nome || null, usuario_email: usuario?.email || null, data_hora: agoraISO,
+      status_anterior: o.status_geral, status_novo: o.status_geral, usuario_nome: (usuario?.nome || null) as string, usuario_email: usuario?.email || null, data_hora: agoraISO,
     }]);
     if (erroLog) r.semHistorico.push({ opl: o.opl, motivo: erroLog.message });
     r.corrigidas.push(o.opl);
@@ -167,7 +169,7 @@ export async function buscarNotasEmitidas(termo: any, limite = 30): Promise<{ li
 }
 
 /** As OPs que têm o mesmo número de nota da OP escolhida (a conferência de empresa e dia é de `dasMesmaNota`). Leitura que falha devolve o erro. */
-export async function lerOPsDoMesmoNumero(op: any): Promise<{ lista: any[]; erro: string }> {
+export async function lerOPsDoMesmoNumero(op: Opl): Promise<{ lista: any[]; erro: string }> {
   const chave = chaveDaNota(op);
   if (!chave) return { lista: [], erro: '' };
   const coluna = chave.startsWith('nfe:') ? 'numero_nf' : 'numero_nf_servico';

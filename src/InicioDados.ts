@@ -9,6 +9,7 @@ import { supabase } from './supabaseClient';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { registrarFalhaDeEnvio } from './ErroDeArquivo';
 import { caminhoDaImagem, proximaOrdem, ordenarSlides } from './InicioModelo';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const BUCKET = 'acn-inicio';
 export const VALIDADE_DO_ENDERECO_S = 3600;
@@ -30,7 +31,7 @@ export async function enderecosDasImagens(caminhos: string[]): Promise<{ mapa: R
   return { mapa };
 }
 
-const camposDoSlide = (f: any, usuario: any) => ({
+const camposDoSlide = (f: any, usuario: UsuarioLogado) => ({
   titulo: String(f.titulo || '').trim(),
   legenda: String(f.legenda || '').trim() || null,
   area: String(f.area || '').trim() || null,
@@ -46,7 +47,7 @@ const camposDoSlide = (f: any, usuario: any) => ({
 const removerImagem = async (caminho: string) => { if (!caminho) return; try { await supabase.storage.from(BUCKET).remove([caminho]); } catch { /* sobra de arquivo não atrapalha: o slide já está certo */ } };
 
 /** Slide novo: sobe a imagem primeiro; se gravar a linha falhar, tira a imagem de volta (nada fica solto). */
-export async function criarSlide(f: any, arquivo: File, todos: any[], usuario: any): Promise<{ erro?: string; slide?: any }> {
+export async function criarSlide(f: any, arquivo: File, todos: any[], usuario: UsuarioLogado): Promise<{ erro?: string; slide?: any }> {
   const id = crypto.randomUUID();
   const caminho = caminhoDaImagem(id, arquivo.name);
   const up = await supabase.storage.from(BUCKET).upload(caminho, arquivo, { contentType: arquivo.type, upsert: false });
@@ -58,7 +59,7 @@ export async function criarSlide(f: any, arquivo: File, todos: any[], usuario: a
 }
 
 /** Edita um slide; `arquivoNovo` troca a imagem (a antiga só sai depois que a gravação deu certo). */
-export async function editarSlide(slide: any, f: any, arquivoNovo: File | null, usuario: any): Promise<{ erro?: string }> {
+export async function editarSlide(slide: any, f: any, arquivoNovo: File | null, usuario: UsuarioLogado): Promise<{ erro?: string }> {
   let caminhoNovo = '';
   const mudanca: any = camposDoSlide(f, usuario);
   if (arquivoNovo) {
@@ -84,7 +85,7 @@ export async function apagarSlide(slide: any): Promise<{ erro?: string }> {
 }
 
 /** Tira do ar (rascunho) ou volta ao ar sem mexer em mais nada. */
-export async function mudarRascunho(slide: any, rascunho: boolean, usuario: any): Promise<{ erro?: string }> {
+export async function mudarRascunho(slide: any, rascunho: boolean, usuario: UsuarioLogado): Promise<{ erro?: string }> {
   const { data, error } = await supabase.from('inicio_slides').update({ rascunho, atualizado_por_nome: usuario?.nome || usuario?.email || null, atualizado_em: new Date().toISOString() }).eq('id', slide.id).select('id');
   if (error || !data?.length) return { erro: 'Não foi possível mudar o slide: ' + (error ? explicarErroDoBanco(error) : 'ele não foi encontrado ou você não tem permissão.') };
   return {};
@@ -117,7 +118,7 @@ export function erroDaData(f: any): string {
   if (f?.hora && !/^[0-2]\d:[0-5]\d$/.test(String(f.hora))) return 'A hora não é válida.';
   return '';
 }
-export async function gravarData(f: any, usuario: any): Promise<{ erro?: string }> {
+export async function gravarData(f: any, usuario: UsuarioLogado): Promise<{ erro?: string }> {
   const linha = { titulo: String(f.titulo).trim(), data: f.data, hora: f.hora || null, local: String(f.local || '').trim() || null };
   if (f.id) {
     const { data, error } = await supabase.from('inicio_datas').update(linha).eq('id', f.id).select('id');

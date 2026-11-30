@@ -211,12 +211,12 @@ export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categori
                 <input value={it.link_url || ''} onChange={e => set(i, { link_url: e.target.value })} placeholder="Link do produto (opcional)" aria-label="Link do item" className="acn-input" />
               </div>
             )}
-            {(it.produto_codigo || it.estrutura?.length > 0) && (
+            {(it.produto_codigo || it.estrutura?.length! > 0) && (
               <div className="acn-dmi-meta">
                 {it.produto_codigo && <span>Cadastro: {it.produto_codigo}</span>}
-                {it.estrutura?.length > 0 && (
+                {it.estrutura?.length! > 0 && (
                   <Botao variante="discreto" pequeno icone={mdiPuzzleOutline} className="acn-dmi-estr-bt" onClick={() => setAbertos(a => ({ ...a, [i]: !a[i] }))}>
-                    estrutura com {it.estrutura.length} item(ns) <Icone path={abertos[i] ? mdiChevronUp : mdiChevronDown} size={12} />
+                    estrutura com {it.estrutura!.length} item(ns) <Icone path={abertos[i] ? mdiChevronUp : mdiChevronDown} size={12} />
                   </Botao>
                 )}
               </div>
@@ -305,7 +305,7 @@ export function ItensDemandaView({ itens, mostrarValor = false, onSalvarValores 
               {it.nome}
               {it.produto_codigo && <span className="acn-dmi-view-cod">{it.produto_codigo}</span>}
             </span>
-            {it.estrutura?.length > 0 && (
+            {it.estrutura?.length! > 0 && (
               <Botao variante="discreto" pequeno icone={mdiPuzzleOutline} className="acn-dmi-estr-bt" onClick={() => setAbertos(a => ({ ...a, [i]: !a[i] }))}>
                 estrutura <Icone path={abertos[i] ? mdiChevronUp : mdiChevronDown} size={12} />
               </Botao>

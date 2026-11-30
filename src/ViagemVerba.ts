@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { supabase } from './supabaseClient';
 import { logChange } from './AuditSystem';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export type SituacaoDaVerba = 'sem_verba' | 'a_liberar' | 'mudou' | 'liberada';
 
@@ -44,7 +45,7 @@ export function textoDaVerba(v: any): string {
  * Libera a verba da viagem GRAVADA no banco (`v` é a linha como ela está lá, não o formulário): só vale se a viagem ainda está na mesma coluna e com a mesma verba total (duas pessoas
  * não liberam duas vezes, e o valor liberado é o que o Financeiro viu). Deixa a linha no histórico da viagem e na auditoria.
  */
-export async function liberarVerba(v: any, usuario: any): Promise<{ erro: string }> {
+export async function liberarVerba(v: any, usuario: UsuarioLogado): Promise<{ erro: string }> {
   const s = situacaoDaVerba(v);
   if (!['provisionamento', 'aprovada'].includes(String(v?.status))) return { erro: 'Não foi possível liberar a verba: só se libera a verba de uma viagem em Provisionamento.' };
   if (s === 'sem_verba') return { erro: 'Não foi possível liberar a verba: informe a verba total e salve a viagem antes.' };

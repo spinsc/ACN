@@ -25,6 +25,7 @@ import { TIPO_VENDA_ENVIO } from './FluxoEntrega';
 import Icone from './Icone';
 import { mdiCheck, mdiAlertOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 const num = (v: any) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 const fmt = (v: any) => Number.isInteger(num(v)) ? String(num(v)) : num(v).toFixed(2).replace('.', ',');
@@ -52,11 +53,11 @@ export async function previsaoDeFalta(linhas: any) {
  * `opsParaResponder`: as OPs que o botão "Responder agora" atende de uma vez. Na liberação individual é só a própria
  * OP; na liberação em LOTE são todas as marcadas (a tela de resposta em lote existe justamente para elas).
  */
-export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUser, opsParaResponder = undefined, onRespondido = undefined, onSolicitarDesenvolvimento = undefined, onAjustarBom = undefined }: { opl: any; onUsar?: any; currentUser: UsuarioLogado; opsParaResponder?: any; onRespondido?: any; onSolicitarDesenvolvimento?: any; onAjustarBom?: any }) {
+export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUser, opsParaResponder = undefined, onRespondido = undefined, onSolicitarDesenvolvimento = undefined, onAjustarBom = undefined }: { opl: Opl; onUsar?: any; currentUser: UsuarioLogado; opsParaResponder?: any; onRespondido?: any; onSolicitarDesenvolvimento?: any; onAjustarBom?: any }) {
   const [estado, setEstado] = useState<Record<string, any>>({ carregando: true });
   // etapa 4 (15/10/2026): o material da primeira conta desta janela — o que a BOM em edição representa. `onAjustarBom(diferenca, nomeDoConjunto)` aplica na BOM
   // da janela só o que mudou depois que uma resposta foi trocada (quem abre o painel dentro de um editor de BOM passa esse retorno).
-  const linhasBase = useRef(null);
+  const linhasBase = useRef<any[] | null>(null);
   const [responder, setResponder] = useState(false);
   const [tick, setTick] = useState(0);   // sobe quando as respostas mudam, para o painel recalcular o material
 
@@ -70,9 +71,9 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
       }
       const { respostas, doRegras, linhas } = calcularDaEstrutura(base, await respostasSalvasDaOp(opl.id));
       const falta = await previsaoDeFalta(linhas);
-      const pendentes = perguntasPendentes(base.perguntas, respostas);
+      const pendentes = perguntasPendentes(base.perguntas!, respostas);
       // item vendido que uma regra do veículo usa como condição (ex.: a sirene) já está "adaptado" neste carro: não cobrar de novo
-      const nomesSem = base.vendidos.filter(v => base.semEstrutura.includes(String(v.item_id)) && !doRegras.itensCobertos.has(String(v.item_id)));
+      const nomesSem = base.vendidos!.filter(v => base.semEstrutura!.includes(String(v.item_id)) && !doRegras.itensCobertos.has(String(v.item_id)));
       // só diz "sem regra" depois que as perguntas foram respondidas: pergunta pendente já tem o seu aviso
       const semRegra = doRegras.semRegra;
 
@@ -81,7 +82,7 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
       const mudou = diferencaDeMaterial(linhasBase.current, linhas);
 
       setEstado({ carregando: false, temConjunto: true, conj: base.conj, linhas, falta, pendentes, semRegra, mudou,
-        semEstrutura: nomesSem, respondidas: Object.keys(respostas).length, totalPerguntas: base.perguntas.length });
+        semEstrutura: nomesSem, respondidas: Object.keys(respostas).length, totalPerguntas: base.perguntas!.length });
     })().catch((err) => {
       // 15/10/2026: a leitura das perguntas da OP lança erro de propósito; sem este desvio o painel ficaria em "Conferindo…" para sempre
       setEstado({ carregando: false, falhou: err?.message || 'Não foi possível ler as perguntas.' });

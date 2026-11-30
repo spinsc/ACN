@@ -65,12 +65,12 @@ export default function CustoMaoDeObraTela() {
     if (!rel) return;
     const clt = rel.departamentos.filter(d => d.clt.pessoas).map(d => ({
       Departamento: d.departamento, Pessoas: d.clt.pessoas, 'Horas instaladas': Number(d.clt.horas.toFixed(1)),
-      'Custo da folha (R$)': Number(d.clt.custo.toFixed(2)), 'R$/hora (folha)': custoDaHora(d.clt) === null ? '' : Number(custoDaHora(d.clt).toFixed(2)),
-      [`Custo com ${pct}% de encargos (R$)`]: Number(custoComEncargos(d.clt, pct).toFixed(2)), 'R$/hora (com encargos)': custoDaHora(d.clt, pct) === null ? '' : Number(custoDaHora(d.clt, pct).toFixed(2)),
+      'Custo da folha (R$)': Number(d.clt.custo.toFixed(2)), 'R$/hora (folha)': custoDaHora(d.clt) === null ? '' : Number(custoDaHora(d.clt)!.toFixed(2)),
+      [`Custo com ${pct}% de encargos (R$)`]: Number(custoComEncargos(d.clt, pct).toFixed(2)), 'R$/hora (com encargos)': custoDaHora(d.clt, pct) === null ? '' : Number(custoDaHora(d.clt, pct)!.toFixed(2)),
     }));
     const ter = rel.departamentos.filter(d => d.terceiro.pessoas).map(d => ({
       Departamento: d.departamento, Pessoas: d.terceiro.pessoas, 'Horas instaladas': Number(d.terceiro.horas.toFixed(1)),
-      'Custo dos serviços (R$)': Number(d.terceiro.custo.toFixed(2)), 'R$/hora': custoDaHora(d.terceiro) === null ? '' : Number(custoDaHora(d.terceiro).toFixed(2)),
+      'Custo dos serviços (R$)': Number(d.terceiro.custo.toFixed(2)), 'R$/hora': custoDaHora(d.terceiro) === null ? '' : Number(custoDaHora(d.terceiro)!.toFixed(2)),
     }));
     const pes = rel.pessoas.map(l => ({
       Nome: l.nome, Tipo: l.tipo, Departamento: l.departamento, 'De': diaBR(l.de), 'Até': diaBR(l.ate), 'Dias úteis': l.diasUteis, 'Horas por dia': Number(l.horasPorDia.toFixed(2)), 'Horário próprio': l.horarioProprio, 'Horas instaladas': Number(l.horas.toFixed(1)),

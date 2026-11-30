@@ -28,6 +28,7 @@ import { conferirCepAntesDeSalvar, cepParaGravar, soDigitosCep } from './Cep';
 import { somenteDigitos, diasParaGravar } from './ChegadaDoVeiculo';
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 export const podeEditarOplCompleta = (u: any) => ehAdminOuGerente(u);
 
@@ -144,7 +145,7 @@ function Entrada({ c, valor, onChange, onVeiculo, onCep, currentUser }: { c: Cam
 }
 
 /** Aplica as alterações em cada OP, com histórico e auditoria. Devolve as falhas (a OP NÃO foi alterada) e os avisos (a OP foi alterada, mas algo ficou sem registro). */
-async function aplicar(ops: any[], mudancas: (op: any) => Record<string, any>, motivo: string, currentUser: UsuarioLogado, origem: string) {
+async function aplicar(ops: any[], mudancas: (op: Opl) => Record<string, any>, motivo: string, currentUser: UsuarioLogado, origem: string) {
   const falhas: string[] = [];
   const avisos: string[] = [];
   const agora = new Date().toISOString();

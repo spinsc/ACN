@@ -81,7 +81,7 @@ export function proximaData(dataISO: any, recorrencia: any) {
   const base = new Date(String(dataISO || hojeISO()).slice(0, 10) + 'T12:00:00');
   if (r.dias) { base.setDate(base.getDate() + r.dias); return base.toLocaleDateString('sv-SE'); }
   const dia = base.getDate();
-  const alvo = new Date(base.getFullYear(), base.getMonth() + r.meses, 1, 12, 0, 0);
+  const alvo = new Date(base.getFullYear(), base.getMonth() + r.meses!, 1, 12, 0, 0);
   const ultimo = new Date(alvo.getFullYear(), alvo.getMonth() + 1, 0).getDate();
   alvo.setDate(Math.min(dia, ultimo));
   return alvo.toLocaleDateString('sv-SE');
@@ -104,7 +104,7 @@ export function calcularAvisosFinanceiro(tarefas: any) {
     const dias = diasAte(t.data_vencimento);
     if (dias === 1) avisos.push({ tipo: 'amanha', tarefa: t, dias });
     else if (dias === 0) avisos.push({ tipo: 'hoje', tarefa: t, dias });
-    else if (dias < 0) avisos.push({ tipo: 'vencida', tarefa: t, dias: -dias });
+    else if (dias! < 0) avisos.push({ tipo: 'vencida', tarefa: t, dias: -dias! });
   }
   return avisos;
 }
@@ -141,7 +141,7 @@ function CartaoVencida({ tarefa, currentUser, onResolvida }: { tarefa?: any; cur
     <div className="acn-quadro tom-erro">
       <div className="acn-kb-nome">{tarefa.titulo}</div>
       <div className="acn-txt-erro">
-        Venceu em {fmtDt(tarefa.data_vencimento)} — {diasAte(tarefa.data_vencimento) * -1} dia(s) de atraso
+        Venceu em {fmtDt(tarefa.data_vencimento)} — {diasAte(tarefa.data_vencimento)! * -1} dia(s) de atraso
       </div>
       <textarea className="acn-input acn-kb-largo" rows={2} aria-label="Motivo do atraso"
         placeholder="Motivo do atraso *" value={motivo} onChange={e => setMotivo(e.target.value)} />
@@ -570,10 +570,10 @@ function AgendaTarefas({ tarefas, nomeTipo, onEditar }: { tarefas?: any; nomeTip
           </div>
           {lista.map((t: any) => {
             const dias = diasAte(t.data_vencimento);
-            const familia = dias < 0 ? 'erro' : dias <= 1 ? 'atencao' : 'neutro';
+            const familia = dias! < 0 ? 'erro' : dias! <= 1 ? 'atencao' : 'neutro';
             return (
               <div key={t.id} onClick={() => onEditar(t)} className="acn-kb-agenda-item" data-acn-familia={familia}>
-                <div className={'acn-kb-agenda-data ' + (dias < 0 ? 'acn-txt-erro' : dias <= 1 ? 'acn-txt-atencao' : 'acn-ajuda')}>{fmtDt(t.data_vencimento)}</div>
+                <div className={'acn-kb-agenda-data ' + (dias! < 0 ? 'acn-txt-erro' : dias! <= 1 ? 'acn-txt-atencao' : 'acn-ajuda')}>{fmtDt(t.data_vencimento)}</div>
                 <div className="acn-kb-cresce">
                   <div className="acn-kb-nome">{t.titulo}</div>
                   <div className="acn-ajuda">

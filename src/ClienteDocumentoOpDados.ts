@@ -2,6 +2,8 @@
 import { supabase } from './supabaseClient';
 import { documentoParaGravar, erroDoDocumentoDoCliente, textoDoPedidoDeDocumento } from './ClienteDocumentoOp';
 import { quemCorrigeOEndereco } from './EnderecoDoComercial';
+import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 /** Lê no cadastro os clientes que as OPs citam (pelo id gravado e, na falta dele, pelo nome escrito). Leitura recusada devolve `erro`: nunca "sem clientes". */
 export async function lerClientesDasOps(ops: any[]): Promise<{ clientes: any[]; erro?: string }> {
@@ -29,7 +31,7 @@ export type ResultadoDaGravacao = { ok: boolean; erro?: string; semHistorico?: s
  * Grava o documento do cliente na OP (só dígitos). Confere a linha devolvida ("ok, 0 linhas" é falha). Se a OP está ligada a um cliente do cadastro
  * que ainda NÃO tem documento, completa o cadastro também (nunca troca um documento que já existe). O histórico da OP guarda quem informou.
  */
-export async function gravarDocumentoDaOp({ op, valor, usuario }: { op: any; valor: any; usuario: any }): Promise<ResultadoDaGravacao> {
+export async function gravarDocumentoDaOp({ op, valor, usuario }: { op: Opl; valor: any; usuario: UsuarioLogado }): Promise<ResultadoDaGravacao> {
   const erro = erroDoDocumentoDoCliente(valor, true);
   if (erro) return { ok: false, erro };
   const doc = documentoParaGravar(valor);
@@ -50,7 +52,7 @@ export async function gravarDocumentoDaOp({ op, valor, usuario }: { op: any; val
 }
 
 /** Põe na caixa de Menções do vendedor da OP o pedido do documento (e uma linha no andamento da OP). Nunca avisa quem pede nem a conta de teste. */
-export async function pedirDocumentoAoVendedor({ op, usuario, setor }: { op: any; usuario: any; setor?: string }): Promise<{ ok: boolean; erro?: string; avisados?: string[]; semHistorico?: string }> {
+export async function pedirDocumentoAoVendedor({ op, usuario, setor }: { op: Opl; usuario: UsuarioLogado; setor?: string }): Promise<{ ok: boolean; erro?: string; avisados?: string[]; semHistorico?: string }> {
   if (!op?.opl) return { ok: false, erro: 'Não achei a OP para avisar o vendedor.' };
   const quem = usuario?.nome || 'O setor';
   const quando = new Date().toISOString();

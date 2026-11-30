@@ -10,6 +10,7 @@ import { mdiDeleteOutline, mdiEyeOutline, mdiChevronDown, mdiChevronUp } from '@
 import Icone from './Icone';
 import { supabase } from './supabaseClient';
 import { Botao, Faixa, Selo } from './Interface';
+import type { Opl } from './OpTipo';
 
 const quando = (v: any) => { try { return v ? new Date(v).toLocaleString('pt-BR') : '—'; } catch { return '—'; } };
 const dia = (v: any) => (v ? new Date(String(v).slice(0, 10) + 'T12:00').toLocaleDateString('pt-BR') : '—');
@@ -19,7 +20,7 @@ function Linha({ rotulo, children }: { rotulo: string; children: any }) {
   return <div className="acn-ajuda"><strong>{rotulo}:</strong> {children}</div>;
 }
 
-export function OpExcluidaModal({ op, onClose }: { op: any; onClose: () => void }) {
+export function OpExcluidaModal({ op, onClose }: { op: Opl; onClose: () => void }) {
   const [logs, setLogs] = useState<any[]>([]);
   const [erroLogs, setErroLogs] = useState('');
   useEffect(() => {

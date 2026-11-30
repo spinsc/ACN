@@ -33,7 +33,7 @@ const agoraLocal = () => {
   return `${diaISO(d)}T${dois(d.getHours())}:${dois(d.getMinutes())}`;
 };
 // O responsável já nasce com o nome de quem está logado: antes o campo "voltava" para o nome ao ser apagado.
-const formVazio = (usuario: any) => ({
+const formVazio = (usuario: UsuarioLogado) => ({
   tipo_servico: 'Mecanica', veiculo_placa: '', veiculo_modelo: '', km_saida: '',
   numero_documento: '', tipo_documento: 'OPL', solicitante: '',
   destino: '', responsavel_envio: usuario?.nome || '', data_saida: agoraLocal(),

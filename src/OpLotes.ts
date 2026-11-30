@@ -17,6 +17,7 @@
 import { supabase } from './supabaseClient';
 import { loteNasceuDoFluxoMisto } from './FluxoMisto';
 import { anexarValoresDasOps } from './OpValores';
+import type { Opl } from './OpTipo';
 
 /** "1560.2608/15" → "1560.2608": a base que une os veículos do mesmo lote. */
 export const baseOplDe = (opl: any): string => String(opl || '').replace(/\/\d+$/, '');

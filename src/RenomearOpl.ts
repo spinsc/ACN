@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient';
 import { confirmar, pedirTexto } from './Feedback';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // Troca o número de uma OP já criada. Só Admin e gerentes (a tela esconde o
 // botão — podeAlterarNumeroOplPv — e o banco confere de novo).
@@ -7,7 +8,7 @@ import { confirmar, pedirTexto } from './Feedback';
 // histórico, CQ, anexos...), então a troca é feita pela função renomear_opl
 // (sql/renomear_opl.sql): OP, desmembradas /NN e referências numa transação só.
 // Retorna o número novo, ou null se cancelou ou deu erro.
-export async function renomearOpl(op: { id: string; opl: string }, usuario: any): Promise<string | null> {
+export async function renomearOpl(op: { id: string; opl: string }, usuario: UsuarioLogado): Promise<string | null> {
   const bruto = String(op?.opl || '');
   const atual = bruto.trim();
   const digitado = await pedirTexto(`Novo número para a OP ${atual}:`, atual);

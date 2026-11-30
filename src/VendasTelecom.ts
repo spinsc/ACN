@@ -12,6 +12,7 @@ import { conferirContatoDoCard } from './ContatoObrigatorio';
 import { lerValorDigitado } from './LerValor';
 import { TIPO_RADIO } from './SeparacaoEnvio';
 import { diaISO } from './Interface';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export const SETOR_VENDA_TELECOM = 'telecom';
 
@@ -110,7 +111,7 @@ export function camposDoCard(f: any) {
 }
 
 /** O card novo: nasce em Lead, no funil de venda direta, marcado do Telecom, com a mesma base que o CRM grava (tipo de licitação e situação padrão, faturamento ACN). */
-export function payloadDoCardNovo(f: any, estagioLeadId: string, usuario: any) {
+export function payloadDoCardNovo(f: any, estagioLeadId: string, usuario: UsuarioLogado) {
   return {
     ...camposDoCard(f), funil: 'venda_direta', setor_venda: SETOR_VENDA_TELECOM, estagio_id: estagioLeadId,
     tipo_licitacao: 'ordinaria', sub_status: 'andamento', faturamento_empresa: 'ACN', tipo_negocio: 'Venda',

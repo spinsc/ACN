@@ -12,6 +12,8 @@
 import { supabase } from './supabaseClient';
 import { soDigitosCep, cepComFormatoValido } from './Cep';
 import { exigeEnderecoCompleto, enderecoQueFalta } from './EnderecoEntrega';
+import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 // o mesmo critério de nome de ChegadaDoVeiculo.ts: sem acento, maiúsculo, espaços juntos
 const semAcentoMaiusculo = (v: any) => String(v ?? '').normalize('NFD').replace(new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']', 'g'), '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -46,7 +48,7 @@ export type DestinatarioComercial = { id: string; nome: string };
  * Quem é avisado: o responsável comercial e o vendedor da OP; se nenhum for usuário ativo do sistema, quem abriu a OP. Nunca quem aciona o botão
  * (se quem aciona é o próprio vendedor, a lista fica vazia e a tela diz isso) e nunca a conta de teste. Puro, para testar sem banco.
  */
-export function quemCorrigeOEndereco({ op, usuarios, autorId = null }: { op: any; usuarios: any[]; autorId?: any }): DestinatarioComercial[] {
+export function quemCorrigeOEndereco({ op, usuarios, autorId = null }: { op: Opl; usuarios: any[]; autorId?: any }): DestinatarioComercial[] {
   const ativos = (usuarios || []).filter(u => u && u.ativo !== false && !ehContaDeTeste(u));
   let alvos = ativos.filter(u => ehConta(u, op?.responsavel_comercial) || ehConta(u, op?.vendedor));
   if (!alvos.length && (op?.criado_por || op?.criado_por_nome)) {
@@ -64,7 +66,7 @@ export function quemCorrigeOEndereco({ op, usuarios, autorId = null }: { op: any
 }
 
 /** O texto do aviso: diz a OP, quem avisa e o que falta. */
-export function textoDoAvisoDeEndereco({ op, quem, faltas }: { op: any; quem: string; faltas: string[] }): string {
+export function textoDoAvisoDeEndereco({ op, quem, faltas }: { op: Opl; quem: string; faltas: string[] }): string {
   return `Endereço de entrega da OP ${op?.opl} precisa ser corrigido pelo Comercial — ${quem} não consegue embalar o envio. Falta: ${faltas.join('; ')}.`
     + ' Corrija na edição da OP; o setor reabre a janela de embalagem depois.';
 }
@@ -75,7 +77,7 @@ export type ResultadoDoAviso = { ok: boolean; erro?: string; avisados?: string[]
  * Avisa o vendedor da OP. Falha nunca é silenciosa: `erro` volta em português para a tela mostrar em vermelho. O andamento da OP é gravado
  * junto (a menção do campo `acompanhamento` abre essa caixa); se só ele falhar, o aviso já saiu e a falha vem em `semHistorico`.
  */
-export async function avisarComercialDoEndereco({ op, usuario, faltas, setor }: { op: any; usuario: any; faltas: string[]; setor?: string }): Promise<ResultadoDoAviso> {
+export async function avisarComercialDoEndereco({ op, usuario, faltas, setor }: { op: Opl; usuario: UsuarioLogado; faltas: string[]; setor?: string }): Promise<ResultadoDoAviso> {
   if (!op?.opl) return { ok: false, erro: 'Não achei a OP para avisar o Comercial.' };
   if (!faltas?.length) return { ok: false, erro: 'O endereço desta OP está completo: não há o que avisar.' };
   const quem = usuario?.nome || 'O setor';

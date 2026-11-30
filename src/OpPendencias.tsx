@@ -28,6 +28,7 @@ import { lerEntregasDosPedidos, chegadaDoPedido, frasePorFornecedor } from './Co
 import Icone from './Icone';
 import { mdiCheck, mdiCheckboxMarkedOutline, mdiCheckboxBlankOutline, mdiCheckCircleOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 /** Setores cuja demanda em aberto segura a OP. Engenharia e Laboratório ficam
  *  de fora de propósito: são apoio e nem sempre a OP depende deles para sair. */
@@ -65,7 +66,7 @@ const seguraAOp = (v: any) => {
 };
 
 /** Etapas de uma pendência. `op.pendencias_kit[id]` guarda as etapas 2 e 3. */
-export function etapasDaPendencia(v: any, op: any) {
+export function etapasDaPendencia(v: any, op: Opl) {
   const reg = (op?.pendencias_kit || {})[v.id] || {};
   return {
     setor:    !v.aberto,                 // status da própria demanda
@@ -75,19 +76,19 @@ export function etapasDaPendencia(v: any, op: any) {
     quemLiberou:  reg.liberado || null,
   };
 }
-export const pendenciaFechada = (v: any, op: any) => {
+export const pendenciaFechada = (v: any, op: Opl) => {
   const e = etapasDaPendencia(v, op);
   return e.setor && e.recebido && e.liberado;
 };
 
 /** Pendências da OP: as demandas de fabricação/compra que ainda não fecharam
  *  as três etapas. Lista vazia = OP sem nada segurando. */
-export function pendenciasDaOp(vinculos: any, op: any) {
+export function pendenciasDaOp(vinculos: any, op: Opl) {
   return (vinculos || []).filter(seguraAOp).filter((v: any) => !pendenciaFechada(v, op));
 }
 
 /** Quantas das 3 etapas já foram cumpridas, somando todas as pendências. */
-export function progressoPendencias(vinculos: any, op: any) {
+export function progressoPendencias(vinculos: any, op: Opl) {
   const todas = (vinculos || []).filter(seguraAOp);
   if (!todas.length) return { total: 0, feitas: 0, pct: 100, pendentes: [] };
   // o pedido de desenvolvimento do PCP tem 2 etapas (a Engenharia entrega, o PCP libera): o recebimento do Almoxarifado não conta
@@ -102,7 +103,7 @@ export function progressoPendencias(vinculos: any, op: any) {
 /** Carrega as pendências de uma OP (usado pelas telas que precisam travar).
  *  12e80 (25/11/2026): `falhas` diz o NOME do que o banco recusou ler. Antes a leitura recusada virava "nenhuma pendência" e a Produção concluía a OP
  *  com compra e fabricação ainda em aberto: quem trava (a conclusão da Produção) tem de olhar `falhas` e NÃO seguir quando ela não está vazia. */
-export async function carregarPendencias(op: any) {
+export async function carregarPendencias(op: Opl) {
   const falhas: string[] = [];
   const vinculos = await vinculosDaOp(op, falhas);
   const todas = vinculos.filter(seguraAOp);
@@ -121,7 +122,7 @@ export function motivoBloqueio(abertas: any, acao: any) {
 }
 
 // ── Gravação das etapas 2 e 3 ────────────────────────────────────────────────
-async function marcarEtapa(op: any, vinculo: any, etapa: any, currentUser: UsuarioLogado, onFeito: any) {
+async function marcarEtapa(op: Opl, vinculo: any, etapa: any, currentUser: UsuarioLogado, onFeito: any) {
   const agora = new Date().toISOString();
   const atual = { ...(op.pendencias_kit || {}) };
   const reg = { ...(atual[vinculo.id] || {}) };
@@ -356,7 +357,7 @@ export async function indicePendencias() {
 }
 
 /** O registro das etapas 2 e 3 de uma pendência do índice. Para o pedido de desenvolvimento do PCP (`semRecebimento`) o "recebido" já vem cumprido. */
-const registroDaPendencia = (p: any, op: any) => {
+const registroDaPendencia = (p: any, op: Opl) => {
   const reg = { ...((op?.pendencias_kit || {})[p.id] || {}) };
   if (p.semRecebimento && !reg.recebido) reg.recebido = { por: 'não se aplica', em: null };
   if (compraJaRecebida(p) && !reg.recebido) reg.recebido = { por: 'compra recebida', em: null };
@@ -370,7 +371,7 @@ export const naoTravaOKit = (p: any) => norm(p?.setor) === 'serralheria';
 
 /** O Almoxarifado só fecha "Kit 100%" quando tem tudo em mãos: nenhuma demanda
  *  de Chicotes, Compras ou desenvolvimento do PCP pode estar em aberto nem esperando o recebimento. */
-export function travaKit100(pendenciasDaOp: any, op: any) {
+export function travaKit100(pendenciasDaOp: any, op: Opl) {
   const faltando = (pendenciasDaOp || []).filter((p: any) => {
     if (naoTravaOKit(p)) return false;
     const reg = registroDaPendencia(p, op);
@@ -383,7 +384,7 @@ export function travaKit100(pendenciasDaOp: any, op: any) {
  *  o recebimento — a etapa que só ele cumpre. Diferente de travaKit100 (que
  *  também lista o que o setor ainda nem terminou): aqui é só o que dá pra agir
  *  agora. Usado no painel de OPs que já saíram do kiting (ver AlmoxarifadoTab). */
-export function travaRecebimento(pendenciasDaOp: any, op: any) {
+export function travaRecebimento(pendenciasDaOp: any, op: Opl) {
   return (pendenciasDaOp || []).filter((p: any) => {
     const reg = registroDaPendencia(p, op);
     return !p.aberto && !reg.recebido;
@@ -393,7 +394,7 @@ export function travaRecebimento(pendenciasDaOp: any, op: any) {
 /** Só o que o PCP pode fazer AGORA: o setor já concluiu, o Almoxarifado já recebeu e falta o "PCP
  *  liberou". É a mesma condição do botão "✔ Liberar" do checklist, para a tela do PCP contar quantas
  *  OPs pedem ação dele e quantas só aguardam outro setor (Etapa 9 do plano de UX, 30/09/2026). */
-export function liberaveisPeloPcp(pendenciasDaOp: any, op: any) {
+export function liberaveisPeloPcp(pendenciasDaOp: any, op: Opl) {
   return (pendenciasDaOp || []).filter((p: any) => {
     const reg = registroDaPendencia(p, op);
     return !p.aberto && !!reg.recebido && !reg.liberado;
@@ -401,7 +402,7 @@ export function liberaveisPeloPcp(pendenciasDaOp: any, op: any) {
 }
 
 /** A Produção só conclui com as três etapas cumpridas em todas as pendências. */
-export function travaConclusaoProducao(pendenciasDaOp: any, op: any) {
+export function travaConclusaoProducao(pendenciasDaOp: any, op: Opl) {
   return (pendenciasDaOp || []).filter((p: any) => {
     const reg = registroDaPendencia(p, op);
     return p.aberto || !reg.recebido || !reg.liberado;

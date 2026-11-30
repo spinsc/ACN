@@ -6,6 +6,7 @@
 // A mão de obra também decide ROTA (fila da Serralheria, "falta apontar equipe"): para isso as telas usam as marcas
 // `tem_mo_adaptacao` e `tem_mo_serralheria` da própria OP (não são valores, todos leem), nunca o valor.
 import { supabase } from './supabaseClient';
+import type { Opl } from './OpTipo';
 
 export const CAMPOS_DE_VALOR_DA_OP = ['valor_total', 'valor_mao_de_obra', 'valor_mao_de_obra_serralheria'];
 
@@ -36,7 +37,7 @@ export async function anexarValoresDasOps(ops: any[]) {
 }
 
 /** O mesmo para UMA OP (ou nenhuma). */
-export async function anexarValoresDaOp(op: any) {
+export async function anexarValoresDaOp(op: Opl) {
   if (!op) return { op, erro: '' };
   const r = await anexarValoresDasOps([op]);
   return { op: r.ops[0], erro: r.erro };
