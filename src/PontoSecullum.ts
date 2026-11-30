@@ -9,6 +9,7 @@
 import { supabase } from './supabaseClient';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { lerPaginado } from './LerPaginado';
+import { minutosDoRelogio, textoDoHorario, type Horario } from './PontoHorario';
 
 // ── Horas ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** "08:48", "-02:51" ou "181:38" (a Secullum passa de 100 horas nos totais). Qualquer outra coisa (FOLGA, vazio) não é hora. */
@@ -72,7 +73,10 @@ export function paresDoDia(valores: any): { entrada: string | null; saida: strin
   return pares;
 }
 
-export type SituacaoDoDia = { id: 'trabalhando' | 'saiu' | 'completo' | 'incompleto' | 'falta' | 'sem_batida' | 'ainda_nao_bateu' | 'justificado' | 'marcado' | 'sem_jornada'; rotulo: string; familia: 'ok' | 'atencao' | 'erro' | 'info' | 'neutro'; dica?: string };
+export type SituacaoDoDia = { id: 'trabalhando' | 'saiu' | 'completo' | 'incompleto' | 'falta' | 'sem_batida' | 'ainda_nao_bateu' | 'antes_do_horario' | 'justificado' | 'marcado' | 'sem_jornada'; rotulo: string; familia: 'ok' | 'atencao' | 'erro' | 'info' | 'neutro'; dica?: string };
+
+/** O contexto de "agora" que só importa para o dia de hoje: o horário de trabalho da pessoa e o minuto atual (ver PontoHorario.ts). Sem ele a conta é a de sempre. */
+export type ContextoDeHoje = { horario?: Horario; agoraMin?: number };
 
 /**
  * Em que pé está o dia da pessoa. Regras (todas lidas só das colunas que a Secullum devolve):
@@ -82,9 +86,12 @@ export type SituacaoDoDia = { id: 'trabalhando' | 'saiu' | 'completo' | 'incompl
  *  - sem batida: Faltas preenchida = falta; abono ou justificativa = justificado; dia com jornada prevista (Carga) = "Ainda não bateu" hoje e
  *    "Sem batida" nos dias que passaram (vermelho); sem jornada prevista = "Sem jornada" (fim de semana, folga).
  */
-export function situacaoDoDia(valores: any, dia: string, hoje: string): SituacaoDoDia {
+export function situacaoDoDia(valores: any, dia: string, hoje: string, contexto: ContextoDeHoje = {}): SituacaoDoDia {
   const v = valores || {};
-  const marca = marcadorDoDia(v);
+  // 30/11/2026: até a pessoa bater, a Secullum escreve a marca FALTA no dia CORRENTE (visto no dado real da estagiária da tarde, de manhã: "FALTA" com jornada de 04:00).
+  // Hoje a marca é provisória, igual às "Faltas" que a função de servidor já descarta: ela some e o dia segue como "ainda não bateu".
+  const marcaBruta = marcadorDoDia(v);
+  const marca = dia === hoje && marcaBruta && marcaBruta.trim().toUpperCase() === 'FALTA' ? null : marcaBruta;
   // Achado de 25/11/2026: nos dias de falta a Secullum escreve a marca FALTA no lugar das batidas (e preenche "Faltas"). Antes ela caía no aviso neutro
   // "Falta" e nunca chegava ao "A tratar". Só vale de dia que já passou (o de hoje a Secullum conta como falta antes de acabar) e com horas de falta;
   // a mesma conta está em SQL: `ponto_ocorrencia_do_dia` (supabase/sql/ponto_p3.sql).
@@ -103,7 +110,10 @@ export function situacaoDoDia(valores: any, dia: string, hoje: string): Situacao
   if (dia !== hoje && paraMinutos(v['Faltas']) > 0) return { id: 'falta', rotulo: 'Falta', familia: 'erro' };
   if (['Abono2', 'Abono3', 'Abono4', 'JustPa.', 'Ajuste'].some(c => v[c] && String(v[c]) !== '00:00')) return { id: 'justificado', rotulo: 'Abonado', familia: 'neutro', dica: 'O dia tem abono, justificativa ou ajuste lançado na Secullum.' };
   if (paraMinutos(v['Carga']) > 0) {
-    return dia === hoje ? { id: 'ainda_nao_bateu', rotulo: 'Ainda não bateu', familia: 'atencao' }
+    if (dia === hoje && contexto.horario && contexto.agoraMin !== undefined && contexto.agoraMin < minutosDoRelogio(contexto.horario.entrada)) {
+      return { id: 'antes_do_horario', rotulo: `Entra às ${contexto.horario.entrada}`, familia: 'neutro', dica: `Ainda não chegou a hora de entrada desta pessoa (${textoDoHorario(contexto.horario)}).` };
+    }
+    return dia === hoje ? { id: 'ainda_nao_bateu', rotulo: 'Ainda não bateu', familia: 'atencao', dica: contexto.horario ? `Já passou da hora de entrada (${contexto.horario.entrada}) e a Secullum ainda não recebeu a batida.` : undefined }
       : dia < hoje ? { id: 'sem_batida', rotulo: 'Sem batida', familia: 'erro', dica: 'Havia jornada prevista e nenhuma batida.' } : { id: 'sem_jornada', rotulo: '—', familia: 'neutro' };
   }
   return { id: 'sem_jornada', rotulo: 'Sem jornada', familia: 'neutro' };
@@ -200,7 +210,7 @@ export async function lerDiaDeTodos(dia: string): Promise<Lido<any[]>> {
 export async function lerPessoas(ids: string[]): Promise<Lido<Map<string, any>>> {
   const mapa = new Map<string, any>();
   if (!ids.length) return { erro: null, dados: mapa };
-  const { data, error } = await supabase.from('rh_funcionarios_basico').select('id, nome, departamento, cargo').in('id', ids);
+  const { data, error } = await supabase.from('rh_funcionarios_basico').select('id, nome, departamento, cargo, jornada_entrada, jornada_saida').in('id', ids);
   if (error) return { erro: falha(error), dados: mapa };
   (data || []).forEach((p: any) => mapa.set(p.id, p));
   return { erro: null, dados: mapa };

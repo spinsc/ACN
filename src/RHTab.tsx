@@ -18,6 +18,7 @@ import { ModalCargos } from './CargosRH';
 import RelatorioPersonalizadoRH from './RelatorioPersonalizadoRH';
 import RelogioPonto from './RelogioPonto';
 import { cpfValido, deveBaterPonto } from './PontoRh';
+import { horarioDaPessoa, useMinutoAgora, erroDoHorario, horarioParaGravar, horaCurta, HORARIO_PADRAO } from './PontoHorario';
 import { lerDiaDeTodos, situacaoDoDia } from './PontoSecullum';
 import { resetColaboradoresCache } from './ColaboradorSelect';
 import { TIPOS_NEGOCIO_CRM } from './MarkupTermometro';
@@ -185,7 +186,7 @@ function ModalFuncionario({ func, onClose, onSaved, currentUser, departamentos =
   const vazio = {
     nome:'', email:'', cpf:'', cnpj:'', cargo:'', cargo_ids: [] as string[], dep_ids: [] as string[], data_admissao:'', data_nascimento:'',
     tipo_colaborador:'Funcionário',
-    salario:'', valor_servicos:'', cargo_confianca: false, nao_bate_ponto: false,
+    salario:'', valor_servicos:'', cargo_confianca: false, nao_bate_ponto: false, jornada_entrada: '', jornada_saida: '',
     recebe_comissao: false, percentual_comissao:'', incide_em:'Faturamento', pct_tipo: {} as Record<string, string>,
     ...Object.fromEntries(CAMPOS_EXTRAS_FUNC.map(k => [k, ''])),
     ...Object.fromEntries(CAMPOS_VALOR_FUNC.map(k => [k, ''])),
@@ -199,6 +200,7 @@ function ModalFuncionario({ func, onClose, onSaved, currentUser, departamentos =
     salario: func.salario!=null ? String(func.salario) : '',
     valor_servicos: func.valor_servicos!=null ? String(func.valor_servicos) : '',
     cargo_confianca: !!func.cargo_confianca, nao_bate_ponto: !!func.nao_bate_ponto,
+    jornada_entrada: horaCurta(func.jornada_entrada), jornada_saida: horaCurta(func.jornada_saida),
     ...Object.fromEntries(CAMPOS_VALOR_FUNC.map(k => [k, func[k] != null ? String(func[k]) : ''])),
     recebe_comissao: func.recebe_comissao||false,
     percentual_comissao: func.percentual_comissao!=null ? String(func.percentual_comissao) : '',
@@ -231,6 +233,9 @@ function ModalFuncionario({ func, onClose, onSaved, currentUser, departamentos =
     if (recusaCep) { alert(recusaCep); return; }
     const recusaTel = erroDeTelefone(form.emergencia_telefone, 'telefone do contato de emergência');   // 04/11/2026: telefone preenchido precisa ser completo
     if (recusaTel) { alert(recusaTel); return; }
+    // 30/11/2026: horário de trabalho próprio (entrada e saída juntas, saída depois da entrada); vazio = vale o padrão do sistema
+    const recusaHorario = form.tipo_colaborador === 'Funcionário' ? erroDoHorario(form.jornada_entrada, form.jornada_saida) : '';
+    if (recusaHorario) { alert(recusaHorario); return; }
     setSalvando(true);
     const payload = {
       nome: form.nome.trim(), email: form.email.trim(), cpf: form.cpf.trim(), cnpj: form.cnpj.trim()||null,
@@ -245,6 +250,8 @@ function ModalFuncionario({ func, onClose, onSaved, currentUser, departamentos =
       cargo_confianca: !!form.cargo_confianca,
       // a marca só vale para CLT; ao virar terceiro ela é desligada (terceiro nunca bate ponto na Secullum, a regra já o deixa de fora)
       nao_bate_ponto: form.tipo_colaborador === 'Funcionário' && !!form.nao_bate_ponto,
+      // o horário próprio também só vale para CLT (as duas horas ou nenhuma)
+      ...(form.tipo_colaborador === 'Funcionário' ? horarioParaGravar(form.jornada_entrada, form.jornada_saida) : { jornada_entrada: null, jornada_saida: null }),
       ...Object.fromEntries(CAMPOS_VALOR_FUNC.map(k => [k, String(form[k]).trim() !== '' && Number.isFinite(Number(form[k])) ? Number(form[k]) : null])),
       adicional_cargo_confianca: form.cargo_confianca && String(form.adicional_cargo_confianca).trim() !== '' && Number.isFinite(Number(form.adicional_cargo_confianca)) ? Number(form.adicional_cargo_confianca) : null,   // sem cargo de confiança não há adicional
       recebe_comissao: form.recebe_comissao,
@@ -347,7 +354,29 @@ function ModalFuncionario({ func, onClose, onSaved, currentUser, departamentos =
                 {lbl('Não bate ponto na Secullum?')}
                 <Chips ativo={form.nao_bate_ponto ? 'sim' : 'nao'} onChange={v => set('nao_bate_ponto', v === 'sim')}
                   itens={[{ id: 'nao', rotulo: 'Bate ponto' }, { id: 'sim', rotulo: 'Não bate ponto' }]} />
-                <div className="acn-ajuda">Marque para quem não precisa estar no ponto (a pessoa deixa de aparecer como pendência e de gerar aviso de falta ou batida incompleta).</div>
+                <div className="acn-ajuda">Marque para quem não precisa estar no ponto: a pessoa deixa de ser lida na Secullum e de aparecer como pendência ou gerar aviso de falta ou batida incompleta. O que já estava guardado do ponto dela fica como está.</div>
+              </div>
+            )}
+            {/* 30/11/2026 (pedido do RH): horário de entrada e saída diferente do padrão (a estagiária da tarde, por exemplo); vazio = 08:00 às 17:48 */}
+            {isFuncionario && !form.nao_bate_ponto && (
+              <div style={campoDestaque('jornada_entrada')}>
+                {lbl('Horário de trabalho')}
+                <div className="acn-grade-2">
+                  <div>
+                    <label className="acn-label" htmlFor="rh-jornada-entrada">Entrada</label>
+                    <input id="rh-jornada-entrada" type="time" className="acn-input" value={form.jornada_entrada} onChange={e => set('jornada_entrada', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="acn-label" htmlFor="rh-jornada-saida">Saída</label>
+                    <input id="rh-jornada-saida" type="time" className="acn-input" value={form.jornada_saida} onChange={e => set('jornada_saida', e.target.value)} />
+                  </div>
+                </div>
+                <div className="acn-ajuda">
+                  {form.jornada_entrada || form.jornada_saida
+                    ? <>Horário próprio desta pessoa. <Botao pequeno variante="discreto" onClick={() => { set('jornada_entrada', ''); set('jornada_saida', ''); }}>Voltar ao padrão</Botao></>
+                    : <>Vale o horário padrão ({HORARIO_PADRAO.entrada} às {HORARIO_PADRAO.saida}). Preencha só para quem entra e sai em outro horário.</>}
+                  {' '}O Relógio Ponto usa este horário para dizer "Ainda não é a hora" a quem ainda não chegou na hora dele, em vez de "Ainda não bateu". A conta de atraso, falta e hora extra dos dias fechados continua sendo a da Secullum: a jornada dela precisa estar certa lá também.
+                </div>
               </div>
             )}
             <div>
@@ -2390,7 +2419,8 @@ function PontoDeHojeNaVisaoGeral({ funcionarios, onIrPara }: { funcionarios?: an
     lerDiaDeTodos(hoje).then(r => { if (vivo) setE({ carregando: false, erro: r.erro || '', linhas: r.dados }); });
     return () => { vivo = false; };
   }, [hoje]);
-  const sit = (p: any) => { const l = e.linhas.find((x: any) => x.rh_id === p.id); return l ? situacaoDoDia(l.valores, hoje, hoje).id : 'sem_dados'; };
+  const agoraMin = useMinutoAgora();   // 30/11/2026: cada pessoa vale pelo SEU horário (quem entra à tarde não é "ainda não bateu" de manhã)
+  const sit = (p: any) => { const l = e.linhas.find((x: any) => x.rh_id === p.id); return l ? situacaoDoDia(l.valores, hoje, hoje, { horario: horarioDaPessoa(p), agoraMin }).id : 'sem_dados'; };
   const conta = (ids: string[]) => devem.filter((p: any) => ids.includes(sit(p))).length;
   return (
     <div className="sec-card acn-rh-cartao">
@@ -2406,7 +2436,8 @@ function PontoDeHojeNaVisaoGeral({ funcionarios, onIrPara }: { funcionarios?: an
             { l: 'Trabalhando', v: conta(['trabalhando']), tom: 'info' },
             { l: 'Já saíram', v: conta(['saiu', 'completo']), tom: 'ok' },
             { l: 'Ainda não bateram', v: conta(['ainda_nao_bateu']), tom: conta(['ainda_nao_bateu']) ? 'atencao' : undefined },
-            { l: 'Outros', v: devem.length - conta(['trabalhando', 'saiu', 'completo', 'ainda_nao_bateu']) },
+            { l: 'Ainda não é a hora', v: conta(['antes_do_horario']) },
+            { l: 'Outros', v: devem.length - conta(['trabalhando', 'saiu', 'completo', 'ainda_nao_bateu', 'antes_do_horario']) },
           ]} />
         )}
     </div>
