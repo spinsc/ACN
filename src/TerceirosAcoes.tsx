@@ -20,7 +20,7 @@ export function movimentosEmComum(servicos: any[], tipoDe: (s: any) => any, u: a
   return listas[0].filter(m => listas.every(l => l.some(x => x.acao === m.acao)));
 }
 
-const ICONE_DO_PASSO = { agendar: mdiCalendarOutline, reagendar: mdiCalendarClockOutline, realizar: mdiCheckBold, voltar_a_definir: mdiUndo, reabrir: mdiUndo, cancelar: mdiCancel };
+const ICONE_DO_PASSO: Record<string, string> = { agendar: mdiCalendarOutline, reagendar: mdiCalendarClockOutline, realizar: mdiCheckBold, voltar_a_definir: mdiUndo, reabrir: mdiUndo, cancelar: mdiCancel };
 
 /** Os itens do menu "⋯": primeiro o que a tela quiser (`extras`, por exemplo "Abrir"), depois "Passar para" e, separado, "Encerrar". */
 export function itensDoMenu(movimentos: any[], aoEscolher: (m: any) => void, extras: any[] = []) {
@@ -77,7 +77,7 @@ export function resumoDosServicos(servicos: any[], tipoDe: (s: any) => any): str
 
 // ═══ AGENDAR ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** Agendar (de "A definir" para "Agendado") ou reagendar. `aoGravar(linhasGravadas, linhasDeAntes)` recebe o que o banco confirmou. */
-export function ModalAgendar({ servicos, statusAtual, todos, tipos, prestadores, onClose, aoGravar, aoRecarregar }) {
+export function ModalAgendar({ servicos, statusAtual, todos, tipos, prestadores, onClose, aoGravar, aoRecarregar }: { servicos?: any; statusAtual?: any; todos?: any; tipos?: any; prestadores?: any; onClose?: any; aoGravar?: any; aoRecarregar?: any }) {
   const hoje = hojeISO();
   const base = servicos[0];
   const tipoDe = (s: any) => tipos.find((t: any) => t.id === s.tipo_id);
@@ -158,7 +158,7 @@ export function ModalAgendar({ servicos, statusAtual, todos, tipos, prestadores,
  * Dar como realizado: o dia em que foi feito, o valor final cobrado e quem conferiu (quem está agindo, o banco guarda). O valor final é obrigatório mesmo para quem não vê valores
  * (suposição minha, a confirmar: dúvida 9 do plano). Serviço sem prestador pede o prestador aqui mesmo, para a pessoa não ter de agendar só para poder dar como feito.
  */
-export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, currentUser, onClose, aoGravar, aoRecarregar }) {
+export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, currentUser, onClose, aoGravar, aoRecarregar }: { servicos?: any; statusAtual?: any; tipos?: any; prestadores?: any; currentUser?: any; onClose?: any; aoGravar?: any; aoRecarregar?: any }) {
   const hoje = hojeISO();
   const base = servicos[0];
   const tipoDe = (s: any) => tipos.find((t: any) => t.id === s.tipo_id);

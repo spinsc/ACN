@@ -64,7 +64,7 @@ const interacaoVazia = (): any => ({
 // mantém a ordem estável entre um bloco e outro) e devolve no mesmo formato { data, error } do resto da tela; se qualquer bloco falhar, a leitura inteira conta como falha
 // (melhor a faixa "Não foi possível carregar" do que uma lista pela metade que parece completa).
 const lerTudo = async (montar: () => any) => {
-  try { return { data: await lerPaginado(montar), error: null }; }
+  try { return { data: await lerPaginado(montar), error: null as any }; }
   catch (e: any) { return { data: null, error: { message: e?.message || String(e) } }; }
 };
 
@@ -245,7 +245,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
       const { data, error } = await supabase.storage.from('crm-audios').upload(path, file, { upsert: true });
       if (error || !data) { alert('Não foi possível enviar o áudio: ' + explicarErroDeEnvio(error, file)); return; }
       const { data: pub } = supabase.storage.from('crm-audios').getPublicUrl(path);
-      setFormI(f => ({ ...f, audio_url: pub?.publicUrl || null }));
+      setFormI((f: any) => ({ ...f, audio_url: pub?.publicUrl || null }));
     } finally {
       setEnviandoAudio(false);
       if (audioRef.current) audioRef.current.value = '';   // 7.x: depois de um erro, escolher o MESMO arquivo de novo não fazia nada (o campo ficava preenchido)
@@ -260,7 +260,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
         body: { audio_url: formI.audio_url },
       });
       if (error || !data?.transcricao) throw error || new Error('Sem transcrição');
-      setFormI(f => ({ ...f, transcricao: data.transcricao, descricao: f.descricao || data.transcricao }));
+      setFormI((f: any) => ({ ...f, transcricao: data.transcricao, descricao: f.descricao || data.transcricao }));
     } catch (e: any) {
       alert('Erro na transcrição: ' + (e?.message || 'Verifique a Edge Function e a chave OpenAI.'));
     }
@@ -558,7 +558,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
               <div className="acn-ctt-larga">
                 <div className="acn-ctt-rot">Nome *</div>
                 <input value={formC.nome||''} placeholder="Nome completo"
-                  onChange={e => setFormC(f => ({...f, nome:e.target.value}))}
+                  onChange={e => setFormC((f: any) => ({...f, nome:e.target.value}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -567,7 +567,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
               <div>
                 <div className="acn-ctt-rot">Cargo</div>
                 <input value={formC.cargo||''} placeholder="Ex: Diretor de Compras"
-                  onChange={e => setFormC(f => ({...f, cargo:e.target.value}))}
+                  onChange={e => setFormC((f: any) => ({...f, cargo:e.target.value}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -576,7 +576,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
               <div>
                 <div className="acn-ctt-rot">Empresa / Órgão</div>
                 <input value={formC.empresa||''} placeholder="Ex: Prefeitura de SP"
-                  onChange={e => setFormC(f => ({...f, empresa:e.target.value}))}
+                  onChange={e => setFormC((f: any) => ({...f, empresa:e.target.value}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -584,7 +584,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
               {/* Cliente vinculado */}
               <div className="acn-ctt-larga">
                 <div className="acn-ctt-rot">Vincular a Cliente Cadastrado (opcional)</div>
-                <select value={formC.cliente_id||''} onChange={e => setFormC(f => ({...f, cliente_id: e.target.value||null}))}
+                <select value={formC.cliente_id||''} onChange={e => setFormC((f: any) => ({...f, cliente_id: e.target.value||null}))}
                   className="acn-ctt-campo">
                   <option value="">— Sem vínculo —</option>
                   {clientes.map(cl => <option key={cl.id} value={cl.id}>{cl.nome}</option>)}
@@ -595,7 +595,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
               <div>
                 <div className="acn-ctt-rot">WhatsApp (DDD + número)</div>
                 <CampoTelefone whatsapp valor={formC.whatsapp||''} placeholder="(11) 98765-4321"
-                  onChange={v => setFormC(f => ({...f, whatsapp:v}))}
+                  onChange={v => setFormC((f: any) => ({...f, whatsapp:v}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -604,7 +604,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
               <div>
                 <div className="acn-ctt-rot">E-mail</div>
                 <input type="email" value={formC.email||''} placeholder="contato@empresa.com"
-                  onChange={e => setFormC(f => ({...f, email:e.target.value}))}
+                  onChange={e => setFormC((f: any) => ({...f, email:e.target.value}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -613,7 +613,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
               <div>
                 <div className="acn-ctt-rot">Telefone fixo</div>
                 <CampoTelefone valor={formC.telefone||''} placeholder="(11) 3000-0000"
-                  onChange={v => setFormC(f => ({...f, telefone:v}))}
+                  onChange={v => setFormC((f: any) => ({...f, telefone:v}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -622,7 +622,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
               <div>
                 <div className="acn-ctt-rot">LinkedIn</div>
                 <input value={formC.linkedin||''} placeholder="https://linkedin.com/in/..."
-                  onChange={e => setFormC(f => ({...f, linkedin:e.target.value}))}
+                  onChange={e => setFormC((f: any) => ({...f, linkedin:e.target.value}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -633,7 +633,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
                   <div className="acn-ctt-rot">Operador Responsável</div>
                   <ColaboradorSelect departamentos={DEPTOS.comercial}
                     value={formC.operador_nome||''}
-                    onChange={v => setFormC(f => ({...f, operador_nome:v}))}
+                    onChange={v => setFormC((f: any) => ({...f, operador_nome:v}))}
                     placeholder="Selecione o operador"
                   />
                 </div>
@@ -643,7 +643,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
               <div className="acn-ctt-larga">
                 <div className="acn-ctt-rot">Observações</div>
                 <RichTextInput value={formC.observacoes||''} placeholder="Notas importantes sobre este contato... (selecione um trecho pra formatar)"
-                  onChange={html => setFormC(f => ({...f, observacoes:html}))}
+                  onChange={(html: any) => setFormC((f: any) => ({...f, observacoes:html}))}
                   minHeight={60}
                 />
               </div>
@@ -654,7 +654,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
                   Foco ID <span className="acn-ctt-rot-dica">(integração futura)</span>
                 </div>
                 <input value={formC.foco_id||''} placeholder="ID do contato no Sistema Foco"
-                  onChange={e => setFormC(f => ({...f, foco_id:e.target.value}))}
+                  onChange={e => setFormC((f: any) => ({...f, foco_id:e.target.value}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -691,7 +691,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
               <div className="acn-ctt-pilulas">
                 {['ligacao','whatsapp','email','reuniao','visita','outro'].map(t => (
                   <Botao key={t} className={'acn-ctt-b acn-ctt-pilula' + (formI.tipo===t ? ' ativa' : '')} data-tipo={t}
-                    onClick={() => setFormI(f => ({...f, tipo:t}))}>
+                    onClick={() => setFormI((f: any) => ({...f, tipo:t}))}>
                     {TIPO_ICON[t]} {t.charAt(0).toUpperCase()+t.slice(1)}
                   </Botao>
                 ))}
@@ -704,7 +704,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
               <div className="acn-ctt-pilulas">
                 {[['positivo','✅'],['neutro','➖'],['negativo','❌']].map(([r, icon]) => (
                   <Botao key={r} className={'acn-ctt-b acn-ctt-pilula' + (formI.resultado===r ? ' ativa' : '')} data-res={r}
-                    onClick={() => setFormI(f => ({...f, resultado:r}))}>
+                    onClick={() => setFormI((f: any) => ({...f, resultado:r}))}>
                     {icon} {r.charAt(0).toUpperCase()+r.slice(1)}
                   </Botao>
                 ))}
@@ -715,7 +715,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
             <div className="acn-ctt-grupo">
               <div className="acn-ctt-rot">Data e Hora</div>
               <input type="datetime-local" value={formI.data_interacao}
-                onChange={e => setFormI(f => ({...f, data_interacao:e.target.value}))}
+                onChange={e => setFormI((f: any) => ({...f, data_interacao:e.target.value}))}
                 className="acn-ctt-campo"
               />
             </div>
@@ -723,7 +723,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
             {/* Descrição */}
             <div className="acn-ctt-grupo">
               <div className="acn-ctt-rot">Resumo da interação *</div>
-              <textarea value={formI.descricao} onChange={e => setFormI(f => ({...f, descricao:e.target.value}))}
+              <textarea value={formI.descricao} onChange={e => setFormI((f: any) => ({...f, descricao:e.target.value}))}
                 placeholder="O que foi conversado? Qual o próximo passo?"
                 className="acn-ctt-campo acn-ctt-campo-ta"
               />
@@ -732,7 +732,7 @@ export default function ContactosSection({ currentUser }: { currentUser: any }) 
             {/* Vincular oportunidade */}
             <div className="acn-ctt-grupo">
               <div className="acn-ctt-rot">Vincular a Oportunidade (opcional)</div>
-              <select value={formI.oportunidade_id||''} onChange={e => setFormI(f => ({...f, oportunidade_id:e.target.value||null}))}
+              <select value={formI.oportunidade_id||''} onChange={e => setFormI((f: any) => ({...f, oportunidade_id:e.target.value||null}))}
                 className="acn-ctt-campo">
                 <option value="">— Sem vínculo —</option>
                 {oportunidades.map(op => <option key={op.id} value={op.id}>{op.funil==='licitacao'?'':''} {op.titulo}</option>)}

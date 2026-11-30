@@ -26,7 +26,7 @@ export default function FiscalTiposDeNotaTela() {
     return { op, pede, conferencia: conferirNotasInformadas(pede, op) };
   })), [d]);
   const resumo = useMemo(() => resumoDaConferencia(linhas), [linhas]);
-  const filtradas = useMemo(() => linhas.filter(({ op, conferencia }) => {
+  const filtradas = useMemo(() => linhas.filter(({ op, conferencia }: any) => {
     if (filtro === 'diverge' && conferencia.situacao !== 'diverge') return false;
     if (filtro === 'sem_base' && conferencia.situacao !== 'sem_base') return false;
     if (filtro === 'confere' && conferencia.situacao !== 'confere') return false;
@@ -35,7 +35,7 @@ export default function FiscalTiposDeNotaTela() {
 
   const exportar = async () => {
     await baixarPlanilha('OPs_tipo_de_nota', [{ nome: 'OPs', colunas: [{ rotulo: 'OP', largura: 16 }, { rotulo: 'Cliente', largura: 36 }, { rotulo: 'A OP vende', largura: 40 }, { rotulo: 'NF-e informada', largura: 16 }, { rotulo: 'NFS-e informada', largura: 16 }, { rotulo: 'Situação', largura: 16 }, { rotulo: 'O que diverge', largura: 50 }],
-      linhas: filtradas.map(({ op, pede, conferencia }) => [op.opl, op.cliente_nome || '', ROTULO_DO_PEDIDO[pede.pede], conferencia.informadas.material, conferencia.informadas.servico, ROTULO_DA_SITUACAO[conferencia.situacao], conferencia.divergencias.join('; ')]) }]);
+      linhas: filtradas.map(({ op, pede, conferencia }: any) => [op.opl, op.cliente_nome || '', ROTULO_DO_PEDIDO[pede.pede as keyof typeof ROTULO_DO_PEDIDO], conferencia.informadas.material, conferencia.informadas.servico, ROTULO_DA_SITUACAO[conferencia.situacao], conferencia.divergencias.join('; ')]) }]);
   };
 
   return (
@@ -83,15 +83,15 @@ export default function FiscalTiposDeNotaTela() {
             <table className="acn-tabela acn-densa">
               <thead><tr><th>OP</th><th>Cliente</th><th>A OP vende</th><th>Nota informada</th><th>Situação</th></tr></thead>
               <tbody>
-                {filtradas.slice(0, LIMITE_NA_TELA).map(({ op, pede, conferencia }) => (
+                {filtradas.slice(0, LIMITE_NA_TELA).map(({ op, pede, conferencia }: any) => (
                   <tr key={op.id}>
                     <td className="acn-fcad-num"><strong>{op.opl}</strong></td>
                     <td>{op.cliente_nome || '—'}</td>
-                    <td><div>{ROTULO_DO_PEDIDO[pede.pede]}</div><div className="acn-fraco">{pede.motivos.join(' · ') || '—'}</div></td>
+                    <td><div>{ROTULO_DO_PEDIDO[pede.pede as keyof typeof ROTULO_DO_PEDIDO]}</div><div className="acn-fraco">{pede.motivos.join(' · ') || '—'}</div></td>
                     <td className="acn-fcad-num">{[conferencia.informadas.material && `NF-e ${conferencia.informadas.material}`, conferencia.informadas.servico && `NFS-e ${conferencia.informadas.servico}`].filter(Boolean).join(' · ') || '—'}</td>
                     <td>
                       <Selo familia={SITUACAO[conferencia.situacao].familia} ponto={false}>{ROTULO_DA_SITUACAO[conferencia.situacao]}</Selo>
-                      {conferencia.divergencias.map(x => <div key={x} className="acn-fraco">{x}</div>)}
+                      {conferencia.divergencias.map((x: any) => <div key={x} className="acn-fraco">{x}</div>)}
                     </td>
                   </tr>
                 ))}
@@ -105,5 +105,5 @@ export default function FiscalTiposDeNotaTela() {
   );
 }
 
-const ROTULO_DA_SITUACAO = { confere: 'Confere', diverge: 'Diverge', sem_base: 'Sem como conferir', sem_nota: 'Sem nota' };
-const SITUACAO = { confere: { familia: 'ok' }, diverge: { familia: 'atencao' }, sem_base: { familia: 'neutro' }, sem_nota: { familia: 'neutro' } };
+const ROTULO_DA_SITUACAO: Record<string, string> = { confere: 'Confere', diverge: 'Diverge', sem_base: 'Sem como conferir', sem_nota: 'Sem nota' };
+const SITUACAO: Record<string, { familia: Familia }> = { confere: { familia: 'ok' }, diverge: { familia: 'atencao' }, sem_base: { familia: 'neutro' }, sem_nota: { familia: 'neutro' } };

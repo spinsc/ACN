@@ -664,7 +664,7 @@ function VinculoLinkCompra({ p, compacto = false }: { p: any; compacto?: boolean
   );
 }
 
-function ModalVinculoCompra({ pedido, onClose, onSalvo }) {
+function ModalVinculoCompra({ pedido, onClose, onSalvo }: { pedido?: any; onClose?: any; onSalvo?: any }) {
   const [vinculo, setVinculo] = useState(pedido.vinculo_tipo ? { tipo: pedido.vinculo_tipo, id: pedido.vinculo_id, descricao: pedido.vinculo_descricao } : null);
   const [link, setLink] = useState(pedido.link_url || '');
   const [salvando, setSalvando] = useState(false);
@@ -715,7 +715,7 @@ function ModalVinculoCompra({ pedido, onClose, onSalvo }) {
 // ─── TODOS OS RECEBIDOS ───────────────────────────────────────────────────────
 // A coluna do quadro mostra só os 10 mais recentes; o histórico inteiro fica
 // aqui, em lista, com busca — é consulta, não fila de trabalho.
-function ModalRecebidos({ lista, canVerValor, onAbrir, onClose }) {
+function ModalRecebidos({ lista, canVerValor, onAbrir, onClose }: { lista?: any; canVerValor?: any; onAbrir?: any; onClose?: any }) {
   const [busca, setBusca] = useState('');
   const moedaBr = (v:any) => v ? new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' }).format(v) : '—';
   const dataBr  = (d:any) => d ? new Date(String(d).slice(0,10) + 'T00:00:00').toLocaleDateString('pt-BR') : '—';
@@ -854,7 +854,7 @@ function ModalColetas({ onRegistrar, onMudarDia, onAbrir, onClose }: any) {
   );
 }
 
-function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, currentUser }) {
+function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, currentUser }: { pedido?: any; canVerValor?: any; departamentos?: any; onClose?: any; currentUser?: any }) {
   const [cotacoes, setCotacoes] = useState<any[] | null>(null);
   const [aprovacoes, setAprovacoes] = useState<any[]>([]);
   const [acomp, setAcomp] = useState<any[]>([]);
@@ -877,7 +877,7 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
   const data = (d: any) => d ? new Date(String(d).length <= 10 ? d + 'T00:00:00' : d).toLocaleDateString('pt-BR') : '—';
   const dep = (departamentos || []).find((d: any) => d.id === p.departamento_id);
   const entregasResumo = entregasDoPedido(p, linhasEntregas);
-  const Linha = ({ k, v }) => (v === null || v === undefined || v === '' ? null : (
+  const Linha = ({ k, v }: { k?: any; v?: any }) => (v === null || v === undefined || v === '' ? null : (
     <div className="acn-ficha-linha acn-cmp-ficha">
       <span>{k}</span><span>{v}</span>
     </div>
@@ -1035,7 +1035,7 @@ function PainelEsperandoMinhaAprovacao({ lista, outros, canVerValor, fmt, onAbri
   );
 }
 
-export default function ComprasTab({ currentUser }) {
+export default function ComprasTab({ currentUser }: { currentUser?: any }) {
   const [pedidos, setPedidos]   = useState([]);
   // 17/11/2026 (entrega por fornecedor): as datas de cada fornecedor dos pedidos já comprados (tabela compras_entregas); sem linhas o pedido vale como uma entrega só
   const [entregasLinhas, setEntregasLinhas] = useState<any[]>([]);
@@ -1043,7 +1043,7 @@ export default function ComprasTab({ currentUser }) {
   // Etapa 7.57: um clique duplo em salvar/aprovar/rejeitar/excluir gravava duas vezes (duas linhas de aprovação, duas cotações
   // iguais, dois avisos aos aprovadores) — uma ação por tipo (e por registro).
   const emAcao = useRef(new Set());
-  const umaVez = (chave, fn) => async (...args) => {
+  const umaVez = (chave: any, fn: any) => async (...args: any[]) => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }

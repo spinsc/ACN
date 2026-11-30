@@ -117,7 +117,7 @@ function Entregavel({ demanda, etapa, idx, ent, travado, executar, ocupado, curr
   const comFormulario = temFormulario(ent.id);
   const faltas = comFormulario ? faltaNoEntregavel(ent.id, estado.dados, demanda) : [];
   const salvarFormulario = async (dados: any) => {
-    const r = await executar((d, agora) => salvarDados(d, idx, ent.id, dados, currentUser, agora));
+    const r = await executar((d: any, agora: any) => salvarDados(d, idx, ent.id, dados, currentUser, agora));
     if (r) setEditandoForm(false);
   };
 
@@ -127,7 +127,7 @@ function Entregavel({ demanda, etapa, idx, ent, travado, executar, ocupado, curr
     try {
       const { enviados, falhas } = await enviarArquivos(demanda.id, etapa.nome, ent.id, files, currentUser);
       if (enviados.length) {
-        const r = await executar((d, agora) => atualizarEntregavel(d, idx, ent.id, currentUser, agora, e => { e.anexos = [...(e.anexos || []), ...enviados]; }));
+        const r = await executar((d: any, agora: any) => atualizarEntregavel(d, idx, ent.id, currentUser, agora, e => { e.anexos = [...(e.anexos || []), ...enviados]; }));
         if (!r) falhas.push('os arquivos subiram, mas não foram gravados no entregável');
       }
       if (ref.current) ref.current.value = '';
@@ -137,10 +137,10 @@ function Entregavel({ demanda, etapa, idx, ent, travado, executar, ocupado, curr
 
   const tirarAnexo = async (a: any) => {
     if (!await confirmar(`Tirar o anexo "${a.nome}" deste entregável?`)) return;
-    executar((d, agora) => atualizarEntregavel(d, idx, ent.id, currentUser, agora, e => { e.anexos = (e.anexos || []).filter((x: any) => x.url !== a.url); }));
+    executar((d: any, agora: any) => atualizarEntregavel(d, idx, ent.id, currentUser, agora, e => { e.anexos = (e.anexos || []).filter((x: any) => x.url !== a.url); }));
   };
   const salvarNota = async () => {
-    const r = await executar((d, agora) => atualizarEntregavel(d, idx, ent.id, currentUser, agora, e => { e.nota = nota.trim(); }));
+    const r = await executar((d: any, agora: any) => atualizarEntregavel(d, idx, ent.id, currentUser, agora, e => { e.nota = nota.trim(); }));
     if (r) setEditandoNota(false);
   };
 
@@ -151,7 +151,7 @@ function Entregavel({ demanda, etapa, idx, ent, travado, executar, ocupado, curr
           <input type="checkbox" checked={!!estado.feito} disabled={travado || ocupado || (!estado.feito && faltas.length > 0)}
             title={!estado.feito && faltas.length ? `Falta preencher: ${faltas.join('; ')}` : undefined}
             // o valor é lido AGORA: a operação roda depois da leitura do banco, quando a caixa controlada já voltou ao valor antigo
-            onChange={e => { const marcado = e.target.checked; executar((d, agora) => marcarFeito(d, idx, ent.id, marcado, currentUser, agora)); }} />
+            onChange={e => { const marcado = e.target.checked; executar((d: any, agora: any) => marcarFeito(d, idx, ent.id, marcado, currentUser, agora)); }} />
           <strong>{ent.nome}</strong>
         </label>
         <Selo familia={ent.obrigatorio ? 'marca' : 'neutro'} ponto={false}>{ent.obrigatorio ? 'Obrigatório' : 'Opcional'}</Selo>
@@ -208,8 +208,8 @@ function PortaDaEtapa({ demanda, etapa, idx, executar, ocupado, currentUser }: a
   const solic = solicitanteDaDemanda(demanda);
   const anteriores = etapa.porta?.anteriores || [];
 
-  const pedir = () => executar((d, agora) => pedirPorta(d, idx, currentUser, agora));
-  const retirar = () => executar((d, agora) => retirarPedido(d, idx, currentUser, agora));
+  const pedir = () => executar((d: any, agora: any) => pedirPorta(d, idx, currentUser, agora));
+  const retirar = () => executar((d: any, agora: any) => retirarPedido(d, idx, currentUser, agora));
   const aprovar = async () => {
     // D4: quem aprova pela Qualidade escreve o parecer (fica na decisão e no histórico); os outros papéis só confirmam
     let parecer: string | null = null;
@@ -217,19 +217,19 @@ function PortaDaEtapa({ demanda, etapa, idx, executar, ocupado, currentUser }: a
       parecer = await pedirTexto(`Parecer da Qualidade sobre a etapa "${etapa.nome}" (obrigatório para aprovar):`);
       if (!parecer || !String(parecer).trim()) return;
     } else if (!await confirmar(`Aprovar a etapa "${etapa.nome}" como ${meus.map(m => ROTULO_PAPEL[m]).join(' e ')}?`)) return;
-    const r = await executar((d, agora) => decidirPorta(d, idx, currentUser, { decisao: 'aprovou', texto: parecer }, agora));
+    const r = await executar((d: any, agora: any) => decidirPorta(d, idx, currentUser, { decisao: 'aprovou', texto: parecer }, agora));
     if (r?.concluiu) alert(`Etapa ${etapa.nome} concluída: todas as aprovações foram dadas.`);
   };
   const ressalva = async () => {
     const texto = await pedirTexto('Escreva a ressalva: o que precisa ser resolvido depois (a etapa segue, e a ressalva fica em aberto na demanda).');
     if (!texto || !String(texto).trim()) return;
-    const r = await executar((d, agora) => decidirPorta(d, idx, currentUser, { decisao: 'ressalva', texto }, agora));
+    const r = await executar((d: any, agora: any) => decidirPorta(d, idx, currentUser, { decisao: 'ressalva', texto }, agora));
     if (r?.concluiu) alert(`Etapa ${etapa.nome} concluída com ressalva.`);
   };
   const devolver = async () => {
     const texto = await pedirTexto('O que precisa ser ajustado? A etapa volta para a Engenharia trabalhar de novo.');
     if (!texto || !String(texto).trim()) return;
-    executar((d, agora) => decidirPorta(d, idx, currentUser, { decisao: 'devolveu', texto }, agora));
+    executar((d: any, agora: any) => decidirPorta(d, idx, currentUser, { decisao: 'devolveu', texto }, agora));
   };
 
   return (

@@ -18,7 +18,7 @@ import './fiscal.css';
 
 const nomeDaOperacao = (id: string) => ORIGENS_DE_NOTA.find(o => o.id === id)?.origem || id;
 const dataBR = (iso: any) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
-const SITUACAO = { rascunho: { rotulo: 'Rascunho', familia: 'atencao' }, aprovada: { rotulo: 'Vigente', familia: 'ok' }, substituida: { rotulo: 'Substituída', familia: 'neutro' } };
+const SITUACAO: Record<string, { rotulo: string; familia: Familia }> = { rascunho: { rotulo: 'Rascunho', familia: 'atencao' }, aprovada: { rotulo: 'Vigente', familia: 'ok' }, substituida: { rotulo: 'Substituída', familia: 'neutro' } };
 
 const Campo = ({ id, rotulo, largo = false, dica = undefined, children }: { id: string; rotulo: string; largo?: boolean; dica?: string; children?: any }) => (
   <div className={'acn-fcad-campo' + (largo ? ' acn-fcad-largo' : '')}>
@@ -26,7 +26,7 @@ const Campo = ({ id, rotulo, largo = false, dica = undefined, children }: { id: 
   </div>
 );
 /** A moldura de janela (a mesma do resto dos cadastros; copiada aqui para esta tela não depender da tela que a hospeda). */
-function Janela({ titulo, onClose, children, rodape }) {
+function Janela({ titulo, onClose, children, rodape }: { titulo?: any; onClose?: any; children?: any; rodape?: any }) {
   return (
     <div className="modal-overlay">
       <div className="modal-box acn-modal-cadastro acn-fcad-box" role="dialog" aria-label={titulo}>
@@ -39,7 +39,7 @@ function Janela({ titulo, onClose, children, rodape }) {
 }
 
 // ═══ A janela de uma regra ═══════════════════════════════════════════════════════════════════
-function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }) {
+function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }: { regra?: any; versao?: any; emitentes?: any; currentUser?: any; onClose?: any; aoSalvar?: any }) {
   const [form, setForm] = useState(() => formDaRegra(regra));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -68,7 +68,7 @@ function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }
       <h4 className="acn-fcad-secao-tit">Quando vale (situação)</h4>
       <div className="acn-fcad-grade">
         <Campo id="rg-emit" rotulo={ROTULO_DO_CAMPO.emitente}>
-          <select id="rg-emit" className="acn-input" value={form.emitente} onChange={e => set('emitente', e.target.value)}><option value="">Qualquer empresa</option>{emitentes.map(e => <option key={e.codigo} value={e.codigo}>{e.codigo}{e.razao_social ? ` — ${e.razao_social}` : ''}</option>)}</select>
+          <select id="rg-emit" className="acn-input" value={form.emitente} onChange={e => set('emitente', e.target.value)}><option value="">Qualquer empresa</option>{emitentes.map((e: any) => <option key={e.codigo} value={e.codigo}>{e.codigo}{e.razao_social ? ` — ${e.razao_social}` : ''}</option>)}</select>
         </Campo>
         <Campo id="rg-op" rotulo={ROTULO_DO_CAMPO.tipo_operacao}>
           <select id="rg-op" className="acn-input" value={form.tipo_operacao} onChange={e => set('tipo_operacao', e.target.value)}><option value="">Qualquer operação</option>{ORIGENS_DE_NOTA.map(o => <option key={o.id} value={o.id}>{o.origem}</option>)}</select>
@@ -111,7 +111,7 @@ function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }
 
 // ═══ O simulador ═════════════════════════════════════════════════════════════════════════════
 const CONTEXTO_VAZIO = { emitente: '', tipo_operacao: '', destino: '', tipo_orgao: '', indicador_ie: '', ncm: '', origem_fiscal: '', monofasico: '' };
-function Simulador({ regras, emitentes, versao }) {
+function Simulador({ regras, emitentes, versao }: { regras?: any; emitentes?: any; versao?: any }) {
   const [ctx, setCtx] = useState(CONTEXTO_VAZIO);
   const set = (k: string, v: string) => setCtx(c => ({ ...c, [k]: v }));
   const escolha = useMemo(() => escolherRegra({ ...ctx, origem_fiscal: ctx.origem_fiscal === '' ? null : Number(ctx.origem_fiscal), monofasico: ctx.monofasico || null }, regras), [ctx, regras]);
@@ -123,7 +123,7 @@ function Simulador({ regras, emitentes, versao }) {
       <h3 className="acn-fcad-secao-tit">Simulador</h3>
       <p className="acn-fcad-dica">Diga a situação e veja qual regra da versão {versao.numero} valeria. Campo em branco quer dizer "não sei": o simulador avisa quando isso muda a resposta. <strong>Só simula: nada é emitido.</strong></p>
       <div className="acn-fcad-grade">
-        <Campo id="sm-emit" rotulo="Empresa que emite"><select id="sm-emit" className="acn-input" value={ctx.emitente} onChange={e => set('emitente', e.target.value)}><option value="">Não sei</option>{emitentes.map(e => <option key={e.codigo} value={e.codigo}>{e.codigo}</option>)}</select></Campo>
+        <Campo id="sm-emit" rotulo="Empresa que emite"><select id="sm-emit" className="acn-input" value={ctx.emitente} onChange={e => set('emitente', e.target.value)}><option value="">Não sei</option>{emitentes.map((e: any) => <option key={e.codigo} value={e.codigo}>{e.codigo}</option>)}</select></Campo>
         <Campo id="sm-op" rotulo="Tipo de operação"><select id="sm-op" className="acn-input" value={ctx.tipo_operacao} onChange={e => set('tipo_operacao', e.target.value)}><option value="">Não sei</option>{ORIGENS_DE_NOTA.map(o => <option key={o.id} value={o.id}>{o.origem}</option>)}</select></Campo>
         <Campo id="sm-dest" rotulo="Destino"><select id="sm-dest" className="acn-input" value={ctx.destino} onChange={e => set('destino', e.target.value)}><option value="">Não sei</option>{OPCOES_DESTINO.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</select></Campo>
         <Campo id="sm-org" rotulo="Tipo de órgão"><select id="sm-org" className="acn-input" value={ctx.tipo_orgao} onChange={e => set('tipo_orgao', e.target.value)}><option value="">Não sei</option>{OPCOES_TIPO_ORGAO.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</select></Campo>
@@ -151,7 +151,7 @@ function Simulador({ regras, emitentes, versao }) {
 }
 
 // ═══ A tela ══════════════════════════════════════════════════════════════════════════════════
-export default function FiscalRegrasTela({ currentUser }) {
+export default function FiscalRegrasTela({ currentUser }: { currentUser?: any }) {
   const podeEditar = podeEditarCadastroFiscal(currentUser);
   const podeAprovar = ehAdminOuGerente(currentUser);
   const [v, setV] = useState({ lido: false, versoes: [], erro: '' });

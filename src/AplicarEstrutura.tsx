@@ -25,12 +25,12 @@ import { TIPO_VENDA_ENVIO } from './FluxoEntrega';
 import Icone from './Icone';
 import { mdiCheck, mdiAlertOutline } from '@mdi/js';
 
-const num = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
-const fmt = (v) => Number.isInteger(num(v)) ? String(num(v)) : num(v).toFixed(2).replace('.', ',');
+const num = (v: any) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+const fmt = (v: any) => Number.isInteger(num(v)) ? String(num(v)) : num(v).toFixed(2).replace('.', ',');
 
 /** O que vai faltar, se estas linhas forem separadas. Não reserva nada. */
-export async function previsaoDeFalta(linhas) {
-  const ids = (linhas || []).map(l => l.item_id).filter(Boolean);
+export async function previsaoDeFalta(linhas: any) {
+  const ids = (linhas || []).map((l: any) => l.item_id).filter(Boolean);
   if (!ids.length) return [];
   const { data } = await supabase.from('vw_estoque_disponivel').select('*').in('item_id', ids);
   const porId = new Map((data || []).map(d => [d.item_id, d]));
@@ -132,7 +132,7 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
         <Caixa tom="atencao">
           <b><Icone path={mdiAlertOutline} size={14} /> As respostas mudaram: o material calculado não é mais o que a BOM desta janela tem.</b>
           <div className="acn-aep-sub">
-            {e.mudou.map(d => (
+            {e.mudou.map((d: any) => (
               <div key={d.item_id || d.nome} className="acn-aep-linha">
                 • {d.delta < 0 ? 'sai' : 'entra'} {fmt(Math.abs(d.delta))} {d.unidade || 'UN'} — {d.codigo ? d.codigo + ' ' : ''}{d.nome}
               </div>
@@ -160,7 +160,7 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
         <Caixa tom="erro">
           <b><Icone path={mdiAlertOutline} size={14} /> {e.semEstrutura.length} item(ns) nunca foram adaptados neste carro.</b>
           <div className="acn-aep-sub">
-            {e.semEstrutura.map(v => `• ${v.nome}`).join('  ')}
+            {e.semEstrutura.map((v: any) => `• ${v.nome}`).join('  ')}
           </div>
           {/* 18c (13/10/2026): no PCP, quem cadastra a composição é a Engenharia, a pedido — o botão abre o pedido já com estes itens */}
           {onSolicitarDesenvolvimento ? (
@@ -190,7 +190,7 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
         <Caixa tom="atencao">
           <b><Icone path={mdiAlertOutline} size={14} /> Chicote/suporte a definir: {e.semRegra.length} resposta(s) sem regra neste veículo.</b>
           <div className="acn-aep-sub">
-            {e.semRegra.map(s => <div key={s.pergunta_id}>• {s.texto} → <b>{s.resposta}</b></div>)}
+            {e.semRegra.map((s: any) => <div key={s.pergunta_id}>• {s.texto} → <b>{s.resposta}</b></div>)}
           </div>
           {onSolicitarDesenvolvimento ? (
             <>
@@ -200,7 +200,7 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
               </div>
               <div className="acn-aep-acoes">
                 <Botao pequeno variante="primario"
-                  onClick={() => onSolicitarDesenvolvimento(e.semRegra.map(s => ({ nome: `chicote/suporte para "${s.texto}" = ${s.resposta}`, item_id: null })))}>
+                  onClick={() => onSolicitarDesenvolvimento(e.semRegra.map((s: any) => ({ nome: `chicote/suporte para "${s.texto}" = ${s.resposta}`, item_id: null as string | null })))}>
                   Solicitar desenvolvimento
                 </Botao>
               </div>
@@ -242,7 +242,7 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
         <Caixa tom="ok">
           <b>Material de instalação calculado ({e.linhas.length}):</b>
           <div className="acn-aep-sub">
-            {e.linhas.map(l => (
+            {e.linhas.map((l: any) => (
               <div key={`${l.pai_item_id || ''}|${l.item_id}`} className="acn-aep-linha">
                 • {fmt(l.quantidade)} {l.unidade || 'UN'} — {l.codigo ? l.codigo + ' ' : ''}{l.nome}{l.pai_nome ? <span className="acn-ajuda"> · instala {l.pai_nome}</span> : null}
               </div>
@@ -253,8 +253,8 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
               também recebe os ids do conjunto para tirar a linha dele da BOM (as OPs criadas antes do fluxo automático
               partiam da sugestão antiga, que ainda traz o 1687). */}
           <Botao pequeno variante="primario" icone={mdiCheck} className="acn-aep-bom" onClick={() => onUsar?.(
-              e.linhas.map(l => ({ ...l, descricao: l.descricao || (l.pai_item_id ? '' : `do ${e.conj?.[0]?.nome || 'CONJUNTO ELETRICO'}`) })),   // com pai, a árvore da BOM já diz de quem é a linha
-              (e.conj || []).map(c => String(c.id)))}>
+              e.linhas.map((l: any) => ({ ...l, descricao: l.descricao || (l.pai_item_id ? '' : `do ${e.conj?.[0]?.nome || 'CONJUNTO ELETRICO'}`) })),   // com pai, a árvore da BOM já diz de quem é a linha
+              (e.conj || []).map((c: any) => String(c.id)))}>
             Jogar na BOM
           </Botao>
         </Caixa>
@@ -263,7 +263,7 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
       {e.falta?.length > 0 && (
         <Caixa tom="erro">
           <b><Icone path={mdiAlertOutline} size={14} /> Vai faltar material:</b>
-          {e.falta.map(f => (
+          {e.falta.map((f: any) => (
             <div key={f.codigo + f.nome} className="acn-aep-linha">
               • {f.nome}: precisa de {fmt(f.precisa)}, disponível {fmt(f.disponivel)} — faltam {fmt(f.falta)}
             </div>
@@ -278,7 +278,7 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
   );
 }
 
-const Caixa = ({ tom, children }) => (
+const Caixa = ({ tom, children }: { tom?: any; children?: any }) => (
   <div className="acn-aep-caixa" data-tom={tom}>
     {children}
   </div>
