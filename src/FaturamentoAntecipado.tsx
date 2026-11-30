@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
-import { supabase } from './supabaseClient';
+import { bancoFiscal as supabase } from './banco';
 import { confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
 import { Botao, Selo, Faixa } from './Interface';

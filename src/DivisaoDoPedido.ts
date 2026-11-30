@@ -8,7 +8,7 @@
 // POSIÇÃO do item, e ela muda quando os itens saem, então o banco renumera tudo junto e devolve o mapa (posição antiga → nova).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { supabase } from './supabaseClient';
+import { bancoCompras as supabase } from './banco';
 
 type Item = { indice: number; nome: string; [k: string]: any };
 

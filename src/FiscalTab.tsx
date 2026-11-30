@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoFiscal as supabase } from './banco';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { confirmar, mostrarAviso } from './Feedback';
 import { lerRemessasAtivasDe } from './Remessas';

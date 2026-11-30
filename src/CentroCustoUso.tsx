@@ -11,7 +11,7 @@
 // Visão por gestor (cada responsável vê só os seus centros) está FORA da etapa por decisão dele.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoFinanceiro as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import Icone from './Icone';
 import { logChange } from './AuditSystem';

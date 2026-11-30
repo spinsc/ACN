@@ -8,7 +8,7 @@
 // só 1 das 54 compras tinha vínculo com OP, e a tela nasce quase vazia — ela enche conforme os pedidos novos forem ligados a OP).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoFinanceiro as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDoFaturamento } from './FreteValores';
 import Icone from './Icone';

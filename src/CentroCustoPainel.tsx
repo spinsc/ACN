@@ -20,7 +20,7 @@
 // A conciliação bancária (hoje vazia) NÃO entra: quando houver dado, só vale o que não estiver ligado a compra ou despesa.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useMemo } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoFinanceiro as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDoFaturamento } from './FreteValores';
 import { lerPaginado } from './LerPaginado';

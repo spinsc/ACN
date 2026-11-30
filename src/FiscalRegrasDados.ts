@@ -1,7 +1,7 @@
 // Leitura e gravação das regras fiscais versionadas (módulo fiscal, Etapa 3, 27/11/2026; as regras puras estão em FiscalMotor.ts e as tabelas em supabase/sql/fiscal_regras.sql).
 // Padrão do sistema: leitura recusada devolve `erro` (nunca "sem regras"), e a gravação confere a linha devolvida (o banco responde "ok, 0 linhas" a um UPDATE negado).
 // As VERSÕES só mudam pelas funções do banco (criar, descartar, aprovar); as REGRAS de um rascunho se gravam direto, e o banco recusa mexer em versão aprovada.
-import { supabase } from './supabaseClient';
+import { bancoFiscal as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { logChange } from './AuditSystem';
 import { erroDaRegra, regraParaGravar, chaveDasCondicoes } from './FiscalMotor';
@@ -79,7 +79,7 @@ export async function aprovarVersaoDeRegras(versao: any, nota: string, usuario: 
 export async function gravarPropostasNoRascunho(propostas: { chave: string; form: any }[], usuario: any) {
   const vs = await lerVersoesDasRegras();
   if (vs.erro) return { ok: false, erro: `Não foi possível ler as versões das regras (${vs.erro}).`, gravadas: 0, puladas: 0, criou: false, versaoId: null };
-  let rascunho = vs.versoes.find(v => v.situacao === 'rascunho');
+  let rascunho: { id: string } | undefined = vs.versoes.find(v => v.situacao === 'rascunho');
   let criou = false;
   if (!rascunho) {
     const c = await criarVersaoDeRegras(null, 'Rascunho a partir do histórico de XMLs', usuario);

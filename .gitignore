@@ -38,3 +38,7 @@ ferramentas/fumaca/saida/
 
 # Módulo fiscal (26/11/2026): plano e perguntas trazem achados fiscais internos e dados das empresas. Ficam só na máquina enquanto o repositório for público.
 MODULO_FISCAL/
+
+# Tipagem (etapa 3, 27/11/2026): o arquivo com TODAS as tabelas do banco (saída do gerador de tipos do Supabase) fica só na máquina;
+# o que vai para o repositório são as fatias por módulo (src/banco/tipos.<fatia>.ts), geradas dele.
+ferramentas/tipagem/banco.completo.ts

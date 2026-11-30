@@ -12,7 +12,7 @@
 // lançamento tem uma chave (FITID do OFX, ou data+valor+descrição no CSV).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoFinanceiro as supabase } from './banco';
 import { anexarValoresDasOps } from './OpValores';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDoFaturamento } from './FreteValores';

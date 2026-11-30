@@ -13,7 +13,7 @@
 // Este arquivo é o painel de gestão que Admin, Compras e Financeiro reaproveitam (antes morava em CentroCustoShared).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoFinanceiro as supabase } from './banco';
 import Icone from './Icone';
 import { logChange } from './AuditSystem';
 import { confirmar, mostrarAviso } from './Feedback';

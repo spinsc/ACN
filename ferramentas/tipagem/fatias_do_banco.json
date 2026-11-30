@@ -1,0 +1,87 @@
+{
+  "_leia": "Cada fatia é um pedaço do esquema do banco: só as tabelas e funções que um módulo usa. O módulo lê o banco por um cliente tipado com a fatia dele (src/banco/index.ts). Fatia nova: acrescente aqui e rode `node ferramentas/tipagem/gerar_tipos_banco.cjs`.",
+  "fiscal": {
+    "tabelas": [
+      "fiscal_itens",
+      "fiscal_transportadoras",
+      "fiscal_regras",
+      "fiscal_clientes",
+      "fiscal_notas",
+      "fiscal_eventos",
+      "fiscal_emitentes",
+      "fiscal_regras_versoes",
+      "fiscal_notas_valores",
+      "fiscal_inutilizacoes",
+      "fiscal_arquivos",
+      "oples",
+      "op_remessas",
+      "clientes",
+      "cadastro_itens",
+      "sac_ordens_servico",
+      "logs_movimentacao_opl",
+      "auth_usuarios"
+    ],
+    "funcoes": [
+      "fiscal_guardar",
+      "fiscal_regras_aprovar",
+      "fiscal_regras_descartar",
+      "fiscal_regras_nova_versao"
+    ]
+  },
+  "compras": {
+    "tabelas": [
+      "auth_usuarios",
+      "centros_custo",
+      "compras_alcadas_aprovacao",
+      "compras_departamentos",
+      "compras_entregas",
+      "compras_fornecedores",
+      "demandas_setoriais",
+      "mencoes",
+      "op_acompanhamentos",
+      "oples",
+      "pcp_aprovacoes",
+      "pcp_cotacoes_fornecedores",
+      "pcp_pedidos_compra",
+      "pcp_pedidos_compra_anexos",
+      "pcp_pedidos_compra_historico"
+    ],
+    "funcoes": [
+      "auth_confirmar_senha",
+      "compras_dividir_pedido"
+    ]
+  },
+  "financeiro": {
+    "tabelas": [
+      "auth_usuarios",
+      "centro_custo_categorias",
+      "centro_custo_despesas",
+      "centro_custo_fechamentos",
+      "centro_custo_recorrencias",
+      "centros_custo",
+      "centros_custo_alertas",
+      "centros_custo_orcamento",
+      "centros_custo_tipos",
+      "conciliacao_extratos",
+      "conciliacao_lancamentos",
+      "configuracoes_sistema",
+      "financeiro_tarefa_anexos",
+      "financeiro_tarefas",
+      "financeiro_tipos_tarefa",
+      "mencoes",
+      "oples",
+      "pcp_pedidos_compra",
+      "pcp_pedidos_faturamento",
+      "viagens"
+    ],
+    "funcoes": [
+      "aplicar_centro_em_compras",
+      "centro_aviso_saldo",
+      "renomear_codigo_centro_custo"
+    ],
+    "retornos": {
+      "renomear_codigo_centro_custo": "{ compras?: number; faturamentos?: number; demandas_setores?: number; demandas_avulsas?: number; ops?: number } | null",
+      "aplicar_centro_em_compras": "{ aplicados?: number; ja_tinham_centro?: number } | null"
+    }
+  }
+}

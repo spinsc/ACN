@@ -1,0 +1,2232 @@
+// GERADO por ferramentas/tipagem/gerar_tipos_banco.cjs — NÃO editar à mão. Fatia "financeiro" do esquema do banco (só nomes e tipos de coluna).
+// Para mudar o que entra aqui: ferramentas/tipagem/fatias_do_banco.json. Para atualizar depois de uma migração: ver o começo do gerador.
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.5"
+  }
+  public: {
+    Tables: {
+      auth_usuarios: {
+        Row: {
+          abas_permitidas: Json | null
+          ativo: boolean | null
+          auth_id: string | null
+          created_at: string | null
+          eh_dev: boolean
+          email: string
+          gestor_id: string | null
+          id: string
+          nome: string
+          perfil: string | null
+          permissoes_crm: string[] | null
+          permissoes_rh: string[] | null
+          pode_alterar_numero_op: boolean
+          pode_aprovar_compra: boolean
+          pode_autorizar_rh: boolean | null
+          pode_copiar_op: boolean
+          pode_corrigir_data_nota: boolean
+          pode_deletar_anexos: boolean | null
+          pode_excluir_formacao: boolean
+          pode_excluir_op: boolean
+          pode_excluir_registros: boolean
+          pode_gerir_terceiros: boolean
+          pode_postar_inicio: boolean
+          primeiro_acesso: boolean | null
+          recebe_alerta_analise: boolean | null
+          ultimo_login: string | null
+          ve_todas_tarefas_financeiro: boolean
+          ver_valores: boolean | null
+          whatsapp: string | null
+        }
+        Insert: {
+          abas_permitidas?: Json | null
+          ativo?: boolean | null
+          auth_id?: string | null
+          created_at?: string | null
+          eh_dev?: boolean
+          email: string
+          gestor_id?: string | null
+          id?: string
+          nome: string
+          perfil?: string | null
+          permissoes_crm?: string[] | null
+          permissoes_rh?: string[] | null
+          pode_alterar_numero_op?: boolean
+          pode_aprovar_compra?: boolean
+          pode_autorizar_rh?: boolean | null
+          pode_copiar_op?: boolean
+          pode_corrigir_data_nota?: boolean
+          pode_deletar_anexos?: boolean | null
+          pode_excluir_formacao?: boolean
+          pode_excluir_op?: boolean
+          pode_excluir_registros?: boolean
+          pode_gerir_terceiros?: boolean
+          pode_postar_inicio?: boolean
+          primeiro_acesso?: boolean | null
+          recebe_alerta_analise?: boolean | null
+          ultimo_login?: string | null
+          ve_todas_tarefas_financeiro?: boolean
+          ver_valores?: boolean | null
+          whatsapp?: string | null
+        }
+        Update: {
+          abas_permitidas?: Json | null
+          ativo?: boolean | null
+          auth_id?: string | null
+          created_at?: string | null
+          eh_dev?: boolean
+          email?: string
+          gestor_id?: string | null
+          id?: string
+          nome?: string
+          perfil?: string | null
+          permissoes_crm?: string[] | null
+          permissoes_rh?: string[] | null
+          pode_alterar_numero_op?: boolean
+          pode_aprovar_compra?: boolean
+          pode_autorizar_rh?: boolean | null
+          pode_copiar_op?: boolean
+          pode_corrigir_data_nota?: boolean
+          pode_deletar_anexos?: boolean | null
+          pode_excluir_formacao?: boolean
+          pode_excluir_op?: boolean
+          pode_excluir_registros?: boolean
+          pode_gerir_terceiros?: boolean
+          pode_postar_inicio?: boolean
+          primeiro_acesso?: boolean | null
+          recebe_alerta_analise?: boolean | null
+          ultimo_login?: string | null
+          ve_todas_tarefas_financeiro?: boolean
+          ver_valores?: boolean | null
+          whatsapp?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "auth_usuarios_gestor_id_fkey"
+            columns: ["gestor_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      centro_custo_categorias: {
+        Row: {
+          ativo: boolean
+          criado_em: string
+          id: string
+          nome: string
+          ordem: number
+        }
+        Insert: {
+          ativo?: boolean
+          criado_em?: string
+          id?: string
+          nome: string
+          ordem?: number
+        }
+        Update: {
+          ativo?: boolean
+          criado_em?: string
+          id?: string
+          nome?: string
+          ordem?: number
+        }
+        Relationships: []
+      }
+      centro_custo_despesas: {
+        Row: {
+          categoria_id: string | null
+          centro_custo_id: string
+          competencia: string | null
+          criado_em: string | null
+          criado_por: string | null
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          criado_por_pessoa_id: string | null
+          data: string
+          descricao: string
+          despesa_pai_id: string | null
+          fornecedor: string | null
+          id: string
+          num_parcelas: number | null
+          numero_nf: string | null
+          parcelado: boolean | null
+          rateio_grupo_id: string | null
+          rateio_percentual: number | null
+          recorrencia_id: string | null
+          valor: number
+          valor_total_negociado: number | null
+        }
+        Insert: {
+          categoria_id?: string | null
+          centro_custo_id: string
+          competencia?: string | null
+          criado_em?: string | null
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          data?: string
+          descricao: string
+          despesa_pai_id?: string | null
+          fornecedor?: string | null
+          id?: string
+          num_parcelas?: number | null
+          numero_nf?: string | null
+          parcelado?: boolean | null
+          rateio_grupo_id?: string | null
+          rateio_percentual?: number | null
+          recorrencia_id?: string | null
+          valor: number
+          valor_total_negociado?: number | null
+        }
+        Update: {
+          categoria_id?: string | null
+          centro_custo_id?: string
+          competencia?: string | null
+          criado_em?: string | null
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          data?: string
+          descricao?: string
+          despesa_pai_id?: string | null
+          fornecedor?: string | null
+          id?: string
+          num_parcelas?: number | null
+          numero_nf?: string | null
+          parcelado?: boolean | null
+          rateio_grupo_id?: string | null
+          rateio_percentual?: number | null
+          recorrencia_id?: string | null
+          valor?: number
+          valor_total_negociado?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "centro_custo_despesas_categoria_id_fkey"
+            columns: ["categoria_id"]
+            isOneToOne: false
+            referencedRelation: "centro_custo_categorias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "centro_custo_despesas_centro_custo_id_fkey"
+            columns: ["centro_custo_id"]
+            isOneToOne: false
+            referencedRelation: "centros_custo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "centro_custo_despesas_despesa_pai_id_fkey"
+            columns: ["despesa_pai_id"]
+            isOneToOne: false
+            referencedRelation: "centro_custo_despesas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "centro_custo_despesas_recorrencia_id_fkey"
+            columns: ["recorrencia_id"]
+            isOneToOne: false
+            referencedRelation: "centro_custo_recorrencias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      centro_custo_fechamentos: {
+        Row: {
+          ano: number
+          fechado_em: string
+          fechado_por_email: string | null
+          fechado_por_nome: string | null
+          fechado_por_nome_pessoa_id: string | null
+          id: string
+          mes: number
+          motivo_reabertura: string | null
+          reaberto_em: string | null
+          reaberto_por_email: string | null
+          reaberto_por_nome: string | null
+          reaberto_por_nome_pessoa_id: string | null
+        }
+        Insert: {
+          ano: number
+          fechado_em?: string
+          fechado_por_email?: string | null
+          fechado_por_nome?: string | null
+          fechado_por_nome_pessoa_id?: string | null
+          id?: string
+          mes: number
+          motivo_reabertura?: string | null
+          reaberto_em?: string | null
+          reaberto_por_email?: string | null
+          reaberto_por_nome?: string | null
+          reaberto_por_nome_pessoa_id?: string | null
+        }
+        Update: {
+          ano?: number
+          fechado_em?: string
+          fechado_por_email?: string | null
+          fechado_por_nome?: string | null
+          fechado_por_nome_pessoa_id?: string | null
+          id?: string
+          mes?: number
+          motivo_reabertura?: string | null
+          reaberto_em?: string | null
+          reaberto_por_email?: string | null
+          reaberto_por_nome?: string | null
+          reaberto_por_nome_pessoa_id?: string | null
+        }
+        Relationships: []
+      }
+      centro_custo_recorrencias: {
+        Row: {
+          ativo: boolean
+          categoria_id: string | null
+          centro_custo_id: string | null
+          criado_em: string
+          criado_por: string | null
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          criado_por_pessoa_id: string | null
+          descricao: string
+          dia_do_mes: number
+          fim: string | null
+          fornecedor: string | null
+          id: string
+          inicio: string
+          rateio: Json | null
+          valor: number
+        }
+        Insert: {
+          ativo?: boolean
+          categoria_id?: string | null
+          centro_custo_id?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          descricao: string
+          dia_do_mes: number
+          fim?: string | null
+          fornecedor?: string | null
+          id?: string
+          inicio: string
+          rateio?: Json | null
+          valor: number
+        }
+        Update: {
+          ativo?: boolean
+          categoria_id?: string | null
+          centro_custo_id?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          descricao?: string
+          dia_do_mes?: number
+          fim?: string | null
+          fornecedor?: string | null
+          id?: string
+          inicio?: string
+          rateio?: Json | null
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "centro_custo_recorrencias_categoria_id_fkey"
+            columns: ["categoria_id"]
+            isOneToOne: false
+            referencedRelation: "centro_custo_categorias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "centro_custo_recorrencias_centro_custo_id_fkey"
+            columns: ["centro_custo_id"]
+            isOneToOne: false
+            referencedRelation: "centros_custo"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      centros_custo: {
+        Row: {
+          ativo: boolean | null
+          codigo: string
+          codigo_anterior: string | null
+          criado_em: string | null
+          descricao: string | null
+          empresa: string | null
+          id: string
+          nome: string
+          orcamento_modo: string
+          parent_id: string | null
+          recebe_lancamento: boolean
+          responsavel_email: string | null
+          responsavel_nome: string | null
+          responsavel_nome_pessoa_id: string | null
+          tipo_id: string | null
+          vigencia_fim: string | null
+          vigencia_inicio: string | null
+        }
+        Insert: {
+          ativo?: boolean | null
+          codigo: string
+          codigo_anterior?: string | null
+          criado_em?: string | null
+          descricao?: string | null
+          empresa?: string | null
+          id?: string
+          nome: string
+          orcamento_modo?: string
+          parent_id?: string | null
+          recebe_lancamento?: boolean
+          responsavel_email?: string | null
+          responsavel_nome?: string | null
+          responsavel_nome_pessoa_id?: string | null
+          tipo_id?: string | null
+          vigencia_fim?: string | null
+          vigencia_inicio?: string | null
+        }
+        Update: {
+          ativo?: boolean | null
+          codigo?: string
+          codigo_anterior?: string | null
+          criado_em?: string | null
+          descricao?: string | null
+          empresa?: string | null
+          id?: string
+          nome?: string
+          orcamento_modo?: string
+          parent_id?: string | null
+          recebe_lancamento?: boolean
+          responsavel_email?: string | null
+          responsavel_nome?: string | null
+          responsavel_nome_pessoa_id?: string | null
+          tipo_id?: string | null
+          vigencia_fim?: string | null
+          vigencia_inicio?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "centros_custo_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "centros_custo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "centros_custo_tipo_id_fkey"
+            columns: ["tipo_id"]
+            isOneToOne: false
+            referencedRelation: "centros_custo_tipos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      centros_custo_alertas: {
+        Row: {
+          ano: number
+          centro_id: string
+          criado_em: string
+          faixa: number
+          id: string
+          mes: number
+          percentual: number | null
+        }
+        Insert: {
+          ano: number
+          centro_id: string
+          criado_em?: string
+          faixa: number
+          id?: string
+          mes: number
+          percentual?: number | null
+        }
+        Update: {
+          ano?: number
+          centro_id?: string
+          criado_em?: string
+          faixa?: number
+          id?: string
+          mes?: number
+          percentual?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "centros_custo_alertas_centro_id_fkey"
+            columns: ["centro_id"]
+            isOneToOne: false
+            referencedRelation: "centros_custo"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      centros_custo_orcamento: {
+        Row: {
+          ano: number
+          atualizado_em: string
+          atualizado_por: string | null
+          atualizado_por_pessoa_id: string | null
+          centro_id: string
+          id: string
+          mes: number
+          valor: number
+        }
+        Insert: {
+          ano: number
+          atualizado_em?: string
+          atualizado_por?: string | null
+          atualizado_por_pessoa_id?: string | null
+          centro_id: string
+          id?: string
+          mes: number
+          valor?: number
+        }
+        Update: {
+          ano?: number
+          atualizado_em?: string
+          atualizado_por?: string | null
+          atualizado_por_pessoa_id?: string | null
+          centro_id?: string
+          id?: string
+          mes?: number
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "centros_custo_orcamento_centro_id_fkey"
+            columns: ["centro_id"]
+            isOneToOne: false
+            referencedRelation: "centros_custo"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      centros_custo_tipos: {
+        Row: {
+          ativo: boolean
+          criado_em: string
+          id: string
+          nome: string
+          ordem: number
+        }
+        Insert: {
+          ativo?: boolean
+          criado_em?: string
+          id?: string
+          nome: string
+          ordem?: number
+        }
+        Update: {
+          ativo?: boolean
+          criado_em?: string
+          id?: string
+          nome?: string
+          ordem?: number
+        }
+        Relationships: []
+      }
+      conciliacao_extratos: {
+        Row: {
+          arquivo_nome: string | null
+          conta: string
+          formato: string | null
+          id: string
+          importado_em: string
+          importado_por: string | null
+          importado_por_pessoa_id: string | null
+          periodo_fim: string | null
+          periodo_inicio: string | null
+          qtd_lancamentos: number
+          saldo_final: number | null
+        }
+        Insert: {
+          arquivo_nome?: string | null
+          conta: string
+          formato?: string | null
+          id?: string
+          importado_em?: string
+          importado_por?: string | null
+          importado_por_pessoa_id?: string | null
+          periodo_fim?: string | null
+          periodo_inicio?: string | null
+          qtd_lancamentos?: number
+          saldo_final?: number | null
+        }
+        Update: {
+          arquivo_nome?: string | null
+          conta?: string
+          formato?: string | null
+          id?: string
+          importado_em?: string
+          importado_por?: string | null
+          importado_por_pessoa_id?: string | null
+          periodo_fim?: string | null
+          periodo_inicio?: string | null
+          qtd_lancamentos?: number
+          saldo_final?: number | null
+        }
+        Relationships: []
+      }
+      conciliacao_lancamentos: {
+        Row: {
+          centro_custo_id: string | null
+          chave: string
+          conciliado_em: string | null
+          conciliado_por: string | null
+          conciliado_por_pessoa_id: string | null
+          conta: string
+          criado_em: string
+          data: string
+          descricao: string | null
+          documento: string | null
+          extrato_id: string | null
+          id: string
+          observacao: string | null
+          status: string
+          valor: number
+          vinculo_descricao: string | null
+          vinculo_id: string | null
+          vinculo_tipo: string | null
+        }
+        Insert: {
+          centro_custo_id?: string | null
+          chave: string
+          conciliado_em?: string | null
+          conciliado_por?: string | null
+          conciliado_por_pessoa_id?: string | null
+          conta: string
+          criado_em?: string
+          data: string
+          descricao?: string | null
+          documento?: string | null
+          extrato_id?: string | null
+          id?: string
+          observacao?: string | null
+          status?: string
+          valor: number
+          vinculo_descricao?: string | null
+          vinculo_id?: string | null
+          vinculo_tipo?: string | null
+        }
+        Update: {
+          centro_custo_id?: string | null
+          chave?: string
+          conciliado_em?: string | null
+          conciliado_por?: string | null
+          conciliado_por_pessoa_id?: string | null
+          conta?: string
+          criado_em?: string
+          data?: string
+          descricao?: string | null
+          documento?: string | null
+          extrato_id?: string | null
+          id?: string
+          observacao?: string | null
+          status?: string
+          valor?: number
+          vinculo_descricao?: string | null
+          vinculo_id?: string | null
+          vinculo_tipo?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conciliacao_lancamentos_centro_custo_id_fkey"
+            columns: ["centro_custo_id"]
+            isOneToOne: false
+            referencedRelation: "centros_custo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conciliacao_lancamentos_extrato_id_fkey"
+            columns: ["extrato_id"]
+            isOneToOne: false
+            referencedRelation: "conciliacao_extratos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      configuracoes_sistema: {
+        Row: {
+          agendas_setores: Json | null
+          atualizado_em: string
+          atualizado_por: string | null
+          atualizado_por_pessoa_id: string | null
+          chave: string
+          descricao: string | null
+          valor: string
+        }
+        Insert: {
+          agendas_setores?: Json | null
+          atualizado_em?: string
+          atualizado_por?: string | null
+          atualizado_por_pessoa_id?: string | null
+          chave: string
+          descricao?: string | null
+          valor?: string
+        }
+        Update: {
+          agendas_setores?: Json | null
+          atualizado_em?: string
+          atualizado_por?: string | null
+          atualizado_por_pessoa_id?: string | null
+          chave?: string
+          descricao?: string | null
+          valor?: string
+        }
+        Relationships: []
+      }
+      financeiro_tarefa_anexos: {
+        Row: {
+          criado_em: string
+          criado_por: string | null
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          criado_por_pessoa_id: string | null
+          id: string
+          nome: string
+          tamanho: number | null
+          tarefa_id: string
+          url: string
+        }
+        Insert: {
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          id?: string
+          nome: string
+          tamanho?: number | null
+          tarefa_id: string
+          url: string
+        }
+        Update: {
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          id?: string
+          nome?: string
+          tamanho?: number | null
+          tarefa_id?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_tarefa_anexos_tarefa_id_fkey"
+            columns: ["tarefa_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_tarefas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      financeiro_tarefas: {
+        Row: {
+          atraso_motivo: string | null
+          atraso_registrado_em: string | null
+          atualizado_em: string
+          concluido_em: string | null
+          criado_em: string
+          criado_por: string | null
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          criado_por_pessoa_id: string | null
+          data_vencimento: string | null
+          descricao: string | null
+          etapa: string
+          gerada_de_id: string | null
+          id: string
+          observacoes: Json
+          participantes: Json
+          recorrencia: string | null
+          recorrencia_ativa: boolean
+          responsavel_email: string | null
+          responsavel_nome: string | null
+          responsavel_nome_pessoa_id: string | null
+          tipo_id: string | null
+          titulo: string
+        }
+        Insert: {
+          atraso_motivo?: string | null
+          atraso_registrado_em?: string | null
+          atualizado_em?: string
+          concluido_em?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          data_vencimento?: string | null
+          descricao?: string | null
+          etapa?: string
+          gerada_de_id?: string | null
+          id?: string
+          observacoes?: Json
+          participantes?: Json
+          recorrencia?: string | null
+          recorrencia_ativa?: boolean
+          responsavel_email?: string | null
+          responsavel_nome?: string | null
+          responsavel_nome_pessoa_id?: string | null
+          tipo_id?: string | null
+          titulo: string
+        }
+        Update: {
+          atraso_motivo?: string | null
+          atraso_registrado_em?: string | null
+          atualizado_em?: string
+          concluido_em?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          data_vencimento?: string | null
+          descricao?: string | null
+          etapa?: string
+          gerada_de_id?: string | null
+          id?: string
+          observacoes?: Json
+          participantes?: Json
+          recorrencia?: string | null
+          recorrencia_ativa?: boolean
+          responsavel_email?: string | null
+          responsavel_nome?: string | null
+          responsavel_nome_pessoa_id?: string | null
+          tipo_id?: string | null
+          titulo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_tarefas_gerada_de_id_fkey"
+            columns: ["gerada_de_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_tarefas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_tarefas_tipo_id_fkey"
+            columns: ["tipo_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_tipos_tarefa"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      financeiro_tipos_tarefa: {
+        Row: {
+          ativo: boolean
+          cor: string | null
+          criado_em: string
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          id: string
+          nome: string
+        }
+        Insert: {
+          ativo?: boolean
+          cor?: string | null
+          criado_em?: string
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          id?: string
+          nome: string
+        }
+        Update: {
+          ativo?: boolean
+          cor?: string | null
+          criado_em?: string
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          id?: string
+          nome?: string
+        }
+        Relationships: []
+      }
+      mencoes: {
+        Row: {
+          aba_destino: string | null
+          campo: string | null
+          contexto: string
+          contexto_descricao: string | null
+          contexto_id: string | null
+          criado_em: string | null
+          id: string
+          lida: boolean | null
+          mencionado_id: string | null
+          mencionado_nome: string | null
+          mencionado_nome_pessoa_id: string | null
+          mencionante_id: string | null
+          mencionante_nome: string | null
+          mencionante_nome_pessoa_id: string | null
+          resolvida: boolean
+          resolvida_em: string | null
+          resolvida_por: string | null
+          resolvida_por_pessoa_id: string | null
+          texto_trecho: string | null
+        }
+        Insert: {
+          aba_destino?: string | null
+          campo?: string | null
+          contexto: string
+          contexto_descricao?: string | null
+          contexto_id?: string | null
+          criado_em?: string | null
+          id?: string
+          lida?: boolean | null
+          mencionado_id?: string | null
+          mencionado_nome?: string | null
+          mencionado_nome_pessoa_id?: string | null
+          mencionante_id?: string | null
+          mencionante_nome?: string | null
+          mencionante_nome_pessoa_id?: string | null
+          resolvida?: boolean
+          resolvida_em?: string | null
+          resolvida_por?: string | null
+          resolvida_por_pessoa_id?: string | null
+          texto_trecho?: string | null
+        }
+        Update: {
+          aba_destino?: string | null
+          campo?: string | null
+          contexto?: string
+          contexto_descricao?: string | null
+          contexto_id?: string | null
+          criado_em?: string | null
+          id?: string
+          lida?: boolean | null
+          mencionado_id?: string | null
+          mencionado_nome?: string | null
+          mencionado_nome_pessoa_id?: string | null
+          mencionante_id?: string | null
+          mencionante_nome?: string | null
+          mencionante_nome_pessoa_id?: string | null
+          resolvida?: boolean
+          resolvida_em?: string | null
+          resolvida_por?: string | null
+          resolvida_por_pessoa_id?: string | null
+          texto_trecho?: string | null
+        }
+        Relationships: []
+      }
+      oples: {
+        Row: {
+          almox_falta_material: string | null
+          almox_observacoes: string | null
+          almox_tem_pendencia: boolean | null
+          assinatura_cq_url: string | null
+          atualizado_por: string | null
+          bom: string | null
+          bom_especificacao: string | null
+          bom_itens: Json
+          bom_liberado: boolean | null
+          boxes: string[] | null
+          boxes_historico: Json | null
+          canal_venda: string | null
+          categoria_servico: string | null
+          centro_custo: string | null
+          chassi: string | null
+          cliente_documento: string | null
+          cliente_final: string | null
+          cliente_id: string | null
+          cliente_nome: string | null
+          cliente_nome_norm: string | null
+          cliente_recebeu_nome: string | null
+          cnpj_faturamento: string | null
+          composicao_comercial: Json | null
+          cq_auditor: string | null
+          cq_auditor_pessoa_id: string | null
+          criado_por: string | null
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          criado_por_pessoa_id: string | null
+          criado_por_setor: string | null
+          crm_oportunidade_id: string | null
+          data_aceite_cliente: string | null
+          data_agendamento_manutencao: string | null
+          data_atualizacao: string | null
+          data_chegada_pcp: string | null
+          data_chegada_veiculo: string | null
+          data_conclusao_producao: string | null
+          data_cq: string | null
+          data_criacao: string | null
+          data_emissao_nf: string | null
+          data_entrada: string
+          data_entrada_cq: string | null
+          data_entrega: string | null
+          data_fim_lead_time: string | null
+          data_fim_processo: string | null
+          data_fim_producao: string | null
+          data_inicio_engenharia: string | null
+          data_inicio_lead_time: string | null
+          data_inicio_processo: string | null
+          data_inicio_producao: string | null
+          data_inicio_retrabalho: string | null
+          data_kiting: string | null
+          data_liberacao_almox: string | null
+          data_liberacao_bom: string | null
+          data_liberacao_comercial: string | null
+          data_liberacao_engenharia: string | null
+          data_liberacao_entrega: string | null
+          data_liberacao_pcp: string | null
+          data_nf: string | null
+          data_pausa: string | null
+          data_prevista_entrega: string | null
+          data_qualidade: string | null
+          data_recebimento_almox: string | null
+          data_recebimento_engenharia: string | null
+          data_recebimento_pcp: string | null
+          destino_bairro: string | null
+          destino_cep: string | null
+          destino_cidade: string | null
+          destino_complemento: string | null
+          destino_destinatario: string | null
+          destino_logradouro: string | null
+          destino_numero: string | null
+          destino_telefone: string | null
+          destino_uf: string | null
+          detalhes_pendencia: string | null
+          devolucao_comercial: Json | null
+          devolucao_pcp: Json | null
+          edital: string | null
+          envio_obs: string | null
+          envio_partes: Json | null
+          equipe_id: string | null
+          equipe_nome: string | null
+          especificacoes: string | null
+          estagio_producao: string | null
+          excluida_desligado: Json | null
+          excluida_em: string | null
+          excluida_motivo: string | null
+          excluida_por: string | null
+          excluida_por_pessoa_id: string | null
+          excluida_status_anterior: string | null
+          fat_antecipado_em: string | null
+          fat_antecipado_motivo: string | null
+          fat_antecipado_por: string | null
+          fat_antecipado_por_pessoa_id: string | null
+          faturamento_empresa: string | null
+          fiscal_nome: string | null
+          fluxo_entrega: string | null
+          fotos_veiculo: Json
+          frete_responsavel: string | null
+          frete_responsavel_pessoa_id: string | null
+          id: string
+          is_demanda_direta_engenharia: boolean | null
+          item_envio: boolean | null
+          itens_vendidos: Json
+          kit_conferencia: Json | null
+          kit_itens: Json | null
+          kit_nome: string | null
+          kit_produto_id: string | null
+          kiting_eletrica: boolean | null
+          kiting_estrutura: boolean | null
+          kiting_fixadores: boolean | null
+          kiting_hidraulica: boolean | null
+          lead_time_total_horas: number | null
+          liberacoes: Json | null
+          liberado_com_pendencia: boolean | null
+          liberado_divulgacao: boolean | null
+          liberado_producao_por: string | null
+          liberado_producao_por_pessoa_id: string | null
+          licitacao_id: string | null
+          local_instalacao: string | null
+          logs_engenharia: Json | null
+          logs_operacionais_tracking: Json | null
+          modelo: string | null
+          modelo_norm: string | null
+          modo_execucao: string | null
+          motivo_rejeicao: string | null
+          nao_conformidades_cq: string | null
+          nfe: string | null
+          numero_nf: string | null
+          numero_nf_servico: string | null
+          obs_almox: string | null
+          obs_devolucao: string | null
+          obs_devolucao_pcp: string | null
+          obs_devolucao_producao: string | null
+          obs_fiscal: string | null
+          obs_liberacao_bom: string | null
+          obs_reprovacao_cq: string | null
+          obs_servico_terceiro: string | null
+          observacoes_atencao: string | null
+          observacoes_comercial: string | null
+          observacoes_cq: string | null
+          observacoes_faturamento: string | null
+          opl: string
+          opl_norm: string | null
+          origem_venda: string | null
+          pausado: boolean | null
+          pendencia_almoxarifado: boolean | null
+          pendencias_abertas: Json | null
+          pendencias_kit: Json
+          pendencias_setores: Json | null
+          periodo_agendamento: string | null
+          placa: string | null
+          prazo_dias_apos_chegada: number | null
+          prazo_entrega_comercial: string | null
+          prazo_entrega_producao: string | null
+          prazo_garantia: string | null
+          prioridade_dia: number | null
+          proposta: string | null
+          quantidade: number | null
+          quantidade_ajustes_abertos: number | null
+          razao_social_faturamento: string | null
+          responsavel_almox: string | null
+          responsavel_almox_pessoa_id: string | null
+          responsavel_comercial: string | null
+          responsavel_comercial_pessoa_id: string | null
+          responsavel_engenharia: string | null
+          responsavel_engenharia_pessoa_id: string | null
+          responsavel_entrega: string | null
+          responsavel_entrega_pessoa_id: string | null
+          responsavel_fiscal: string | null
+          responsavel_fiscal_pessoa_id: string | null
+          responsavel_producao: string | null
+          responsavel_producao_pessoa_id: string | null
+          responsavel_qualidade: string | null
+          responsavel_qualidade_pessoa_id: string | null
+          resultado_cq: string | null
+          resumo_servicos: string | null
+          retornado_da_producao: boolean | null
+          retrabalho: boolean | null
+          seriais_equipamentos: string | null
+          seriais_itens: Json | null
+          serralheria_status: string | null
+          servico_terceiro: boolean | null
+          setores_com_pendencia: string[] | null
+          status_almox: string | null
+          status_almoxarifado: string | null
+          status_bom: string | null
+          status_engenharia: string | null
+          status_fiscal: string | null
+          status_geral: string | null
+          status_kiting: string | null
+          status_logistica: string | null
+          status_pcp: string | null
+          status_producao: string | null
+          status_qualidade: string | null
+          tecnico: string | null
+          tecnico_pessoa_id: string | null
+          tecnico_producao_2_id: string | null
+          tecnico_producao_2_nome: string | null
+          tecnico_producao_2_nome_pessoa_id: string | null
+          tecnico_producao_id: string | null
+          tecnicos_producao: Json | null
+          tem_ajustes_abertos: boolean | null
+          tem_mo_adaptacao: boolean
+          tem_mo_serralheria: boolean
+          tem_pendencia_almoxarifado: boolean | null
+          tem_pendencia_chicotes: boolean | null
+          tem_pendencia_compras: boolean | null
+          tem_pendencia_laboratorio: boolean | null
+          tem_pendencia_serralheria: boolean | null
+          tempo_almox_horas: number | null
+          tempo_almoxarifado_horas: number | null
+          tempo_chicotes_horas: number | null
+          tempo_compras_horas: number | null
+          tempo_engenharia_horas: number | null
+          tempo_fiscal_horas: number | null
+          tempo_laboratorio_horas: number | null
+          tempo_logistica_horas: number | null
+          tempo_pausado_horas: number | null
+          tempo_pcp_horas: number | null
+          tempo_producao_horas: number | null
+          tempo_qualidade_horas: number | null
+          tempo_retrabalho_horas: number | null
+          tempo_serralheria_horas: number | null
+          tipo_op: string | null
+          tipo_projeto: string | null
+          tipo_servico_terceiro: string | null
+          tipos_servico_terceiro: Json | null
+          ts_bom: string | null
+          ts_entrada: string | null
+          ts_faturamento_lib: string | null
+          ts_fim_checklist: string | null
+          ts_fim_prod: string | null
+          ts_inicio_prod: string | null
+          ts_kiting_fim: string | null
+          ts_nf: string | null
+          ts_sol_checklist: string | null
+          ts_sol_kiting: string | null
+          updated_at: string | null
+          usuario_liberacao_almox: string | null
+          usuario_liberacao_almox_pessoa_id: string | null
+          usuario_liberacao_bom: string | null
+          usuario_liberacao_bom_pessoa_id: string | null
+          usuario_liberacao_engenharia: string | null
+          usuario_liberacao_engenharia_pessoa_id: string | null
+          usuario_liberacao_pcp: string | null
+          usuario_liberacao_pcp_pessoa_id: string | null
+          valor_mao_de_obra: number | null
+          valor_mao_de_obra_serralheria: number | null
+          valor_total: number | null
+          veiculo: string | null
+          veiculo_chegou_em: string | null
+          veiculo_chegou_por: string | null
+          veiculo_chegou_por_pessoa_id: string | null
+          veiculo_id: string | null
+          veiculo_norm: string | null
+          veio_com_bypass: boolean | null
+          vendedor: string | null
+          vendedor_pessoa_id: string | null
+        }
+        Insert: {
+          almox_falta_material?: string | null
+          almox_observacoes?: string | null
+          almox_tem_pendencia?: boolean | null
+          assinatura_cq_url?: string | null
+          atualizado_por?: string | null
+          bom?: string | null
+          bom_especificacao?: string | null
+          bom_itens?: Json
+          bom_liberado?: boolean | null
+          boxes?: string[] | null
+          boxes_historico?: Json | null
+          canal_venda?: string | null
+          categoria_servico?: string | null
+          centro_custo?: string | null
+          chassi?: string | null
+          cliente_documento?: string | null
+          cliente_final?: string | null
+          cliente_id?: string | null
+          cliente_nome?: string | null
+          cliente_nome_norm?: string | null
+          cliente_recebeu_nome?: string | null
+          cnpj_faturamento?: string | null
+          composicao_comercial?: Json | null
+          cq_auditor?: string | null
+          cq_auditor_pessoa_id?: string | null
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          criado_por_setor?: string | null
+          crm_oportunidade_id?: string | null
+          data_aceite_cliente?: string | null
+          data_agendamento_manutencao?: string | null
+          data_atualizacao?: string | null
+          data_chegada_pcp?: string | null
+          data_chegada_veiculo?: string | null
+          data_conclusao_producao?: string | null
+          data_cq?: string | null
+          data_criacao?: string | null
+          data_emissao_nf?: string | null
+          data_entrada?: string
+          data_entrada_cq?: string | null
+          data_entrega?: string | null
+          data_fim_lead_time?: string | null
+          data_fim_processo?: string | null
+          data_fim_producao?: string | null
+          data_inicio_engenharia?: string | null
+          data_inicio_lead_time?: string | null
+          data_inicio_processo?: string | null
+          data_inicio_producao?: string | null
+          data_inicio_retrabalho?: string | null
+          data_kiting?: string | null
+          data_liberacao_almox?: string | null
+          data_liberacao_bom?: string | null
+          data_liberacao_comercial?: string | null
+          data_liberacao_engenharia?: string | null
+          data_liberacao_entrega?: string | null
+          data_liberacao_pcp?: string | null
+          data_nf?: string | null
+          data_pausa?: string | null
+          data_prevista_entrega?: string | null
+          data_qualidade?: string | null
+          data_recebimento_almox?: string | null
+          data_recebimento_engenharia?: string | null
+          data_recebimento_pcp?: string | null
+          destino_bairro?: string | null
+          destino_cep?: string | null
+          destino_cidade?: string | null
+          destino_complemento?: string | null
+          destino_destinatario?: string | null
+          destino_logradouro?: string | null
+          destino_numero?: string | null
+          destino_telefone?: string | null
+          destino_uf?: string | null
+          detalhes_pendencia?: string | null
+          devolucao_comercial?: Json | null
+          devolucao_pcp?: Json | null
+          edital?: string | null
+          envio_obs?: string | null
+          envio_partes?: Json | null
+          equipe_id?: string | null
+          equipe_nome?: string | null
+          especificacoes?: string | null
+          estagio_producao?: string | null
+          excluida_desligado?: Json | null
+          excluida_em?: string | null
+          excluida_motivo?: string | null
+          excluida_por?: string | null
+          excluida_por_pessoa_id?: string | null
+          excluida_status_anterior?: string | null
+          fat_antecipado_em?: string | null
+          fat_antecipado_motivo?: string | null
+          fat_antecipado_por?: string | null
+          fat_antecipado_por_pessoa_id?: string | null
+          faturamento_empresa?: string | null
+          fiscal_nome?: string | null
+          fluxo_entrega?: string | null
+          fotos_veiculo?: Json
+          frete_responsavel?: string | null
+          frete_responsavel_pessoa_id?: string | null
+          id?: string
+          is_demanda_direta_engenharia?: boolean | null
+          item_envio?: boolean | null
+          itens_vendidos?: Json
+          kit_conferencia?: Json | null
+          kit_itens?: Json | null
+          kit_nome?: string | null
+          kit_produto_id?: string | null
+          kiting_eletrica?: boolean | null
+          kiting_estrutura?: boolean | null
+          kiting_fixadores?: boolean | null
+          kiting_hidraulica?: boolean | null
+          lead_time_total_horas?: number | null
+          liberacoes?: Json | null
+          liberado_com_pendencia?: boolean | null
+          liberado_divulgacao?: boolean | null
+          liberado_producao_por?: string | null
+          liberado_producao_por_pessoa_id?: string | null
+          licitacao_id?: string | null
+          local_instalacao?: string | null
+          logs_engenharia?: Json | null
+          logs_operacionais_tracking?: Json | null
+          modelo?: string | null
+          modelo_norm?: string | null
+          modo_execucao?: string | null
+          motivo_rejeicao?: string | null
+          nao_conformidades_cq?: string | null
+          nfe?: string | null
+          numero_nf?: string | null
+          numero_nf_servico?: string | null
+          obs_almox?: string | null
+          obs_devolucao?: string | null
+          obs_devolucao_pcp?: string | null
+          obs_devolucao_producao?: string | null
+          obs_fiscal?: string | null
+          obs_liberacao_bom?: string | null
+          obs_reprovacao_cq?: string | null
+          obs_servico_terceiro?: string | null
+          observacoes_atencao?: string | null
+          observacoes_comercial?: string | null
+          observacoes_cq?: string | null
+          observacoes_faturamento?: string | null
+          opl: string
+          opl_norm?: string | null
+          origem_venda?: string | null
+          pausado?: boolean | null
+          pendencia_almoxarifado?: boolean | null
+          pendencias_abertas?: Json | null
+          pendencias_kit?: Json
+          pendencias_setores?: Json | null
+          periodo_agendamento?: string | null
+          placa?: string | null
+          prazo_dias_apos_chegada?: number | null
+          prazo_entrega_comercial?: string | null
+          prazo_entrega_producao?: string | null
+          prazo_garantia?: string | null
+          prioridade_dia?: number | null
+          proposta?: string | null
+          quantidade?: number | null
+          quantidade_ajustes_abertos?: number | null
+          razao_social_faturamento?: string | null
+          responsavel_almox?: string | null
+          responsavel_almox_pessoa_id?: string | null
+          responsavel_comercial?: string | null
+          responsavel_comercial_pessoa_id?: string | null
+          responsavel_engenharia?: string | null
+          responsavel_engenharia_pessoa_id?: string | null
+          responsavel_entrega?: string | null
+          responsavel_entrega_pessoa_id?: string | null
+          responsavel_fiscal?: string | null
+          responsavel_fiscal_pessoa_id?: string | null
+          responsavel_producao?: string | null
+          responsavel_producao_pessoa_id?: string | null
+          responsavel_qualidade?: string | null
+          responsavel_qualidade_pessoa_id?: string | null
+          resultado_cq?: string | null
+          resumo_servicos?: string | null
+          retornado_da_producao?: boolean | null
+          retrabalho?: boolean | null
+          seriais_equipamentos?: string | null
+          seriais_itens?: Json | null
+          serralheria_status?: string | null
+          servico_terceiro?: boolean | null
+          setores_com_pendencia?: string[] | null
+          status_almox?: string | null
+          status_almoxarifado?: string | null
+          status_bom?: string | null
+          status_engenharia?: string | null
+          status_fiscal?: string | null
+          status_geral?: string | null
+          status_kiting?: string | null
+          status_logistica?: string | null
+          status_pcp?: string | null
+          status_producao?: string | null
+          status_qualidade?: string | null
+          tecnico?: string | null
+          tecnico_pessoa_id?: string | null
+          tecnico_producao_2_id?: string | null
+          tecnico_producao_2_nome?: string | null
+          tecnico_producao_2_nome_pessoa_id?: string | null
+          tecnico_producao_id?: string | null
+          tecnicos_producao?: Json | null
+          tem_ajustes_abertos?: boolean | null
+          tem_mo_adaptacao?: boolean
+          tem_mo_serralheria?: boolean
+          tem_pendencia_almoxarifado?: boolean | null
+          tem_pendencia_chicotes?: boolean | null
+          tem_pendencia_compras?: boolean | null
+          tem_pendencia_laboratorio?: boolean | null
+          tem_pendencia_serralheria?: boolean | null
+          tempo_almox_horas?: number | null
+          tempo_almoxarifado_horas?: number | null
+          tempo_chicotes_horas?: number | null
+          tempo_compras_horas?: number | null
+          tempo_engenharia_horas?: number | null
+          tempo_fiscal_horas?: number | null
+          tempo_laboratorio_horas?: number | null
+          tempo_logistica_horas?: number | null
+          tempo_pausado_horas?: number | null
+          tempo_pcp_horas?: number | null
+          tempo_producao_horas?: number | null
+          tempo_qualidade_horas?: number | null
+          tempo_retrabalho_horas?: number | null
+          tempo_serralheria_horas?: number | null
+          tipo_op?: string | null
+          tipo_projeto?: string | null
+          tipo_servico_terceiro?: string | null
+          tipos_servico_terceiro?: Json | null
+          ts_bom?: string | null
+          ts_entrada?: string | null
+          ts_faturamento_lib?: string | null
+          ts_fim_checklist?: string | null
+          ts_fim_prod?: string | null
+          ts_inicio_prod?: string | null
+          ts_kiting_fim?: string | null
+          ts_nf?: string | null
+          ts_sol_checklist?: string | null
+          ts_sol_kiting?: string | null
+          updated_at?: string | null
+          usuario_liberacao_almox?: string | null
+          usuario_liberacao_almox_pessoa_id?: string | null
+          usuario_liberacao_bom?: string | null
+          usuario_liberacao_bom_pessoa_id?: string | null
+          usuario_liberacao_engenharia?: string | null
+          usuario_liberacao_engenharia_pessoa_id?: string | null
+          usuario_liberacao_pcp?: string | null
+          usuario_liberacao_pcp_pessoa_id?: string | null
+          valor_mao_de_obra?: number | null
+          valor_mao_de_obra_serralheria?: number | null
+          valor_total?: number | null
+          veiculo?: string | null
+          veiculo_chegou_em?: string | null
+          veiculo_chegou_por?: string | null
+          veiculo_chegou_por_pessoa_id?: string | null
+          veiculo_id?: string | null
+          veiculo_norm?: string | null
+          veio_com_bypass?: boolean | null
+          vendedor?: string | null
+          vendedor_pessoa_id?: string | null
+        }
+        Update: {
+          almox_falta_material?: string | null
+          almox_observacoes?: string | null
+          almox_tem_pendencia?: boolean | null
+          assinatura_cq_url?: string | null
+          atualizado_por?: string | null
+          bom?: string | null
+          bom_especificacao?: string | null
+          bom_itens?: Json
+          bom_liberado?: boolean | null
+          boxes?: string[] | null
+          boxes_historico?: Json | null
+          canal_venda?: string | null
+          categoria_servico?: string | null
+          centro_custo?: string | null
+          chassi?: string | null
+          cliente_documento?: string | null
+          cliente_final?: string | null
+          cliente_id?: string | null
+          cliente_nome?: string | null
+          cliente_nome_norm?: string | null
+          cliente_recebeu_nome?: string | null
+          cnpj_faturamento?: string | null
+          composicao_comercial?: Json | null
+          cq_auditor?: string | null
+          cq_auditor_pessoa_id?: string | null
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          criado_por_setor?: string | null
+          crm_oportunidade_id?: string | null
+          data_aceite_cliente?: string | null
+          data_agendamento_manutencao?: string | null
+          data_atualizacao?: string | null
+          data_chegada_pcp?: string | null
+          data_chegada_veiculo?: string | null
+          data_conclusao_producao?: string | null
+          data_cq?: string | null
+          data_criacao?: string | null
+          data_emissao_nf?: string | null
+          data_entrada?: string
+          data_entrada_cq?: string | null
+          data_entrega?: string | null
+          data_fim_lead_time?: string | null
+          data_fim_processo?: string | null
+          data_fim_producao?: string | null
+          data_inicio_engenharia?: string | null
+          data_inicio_lead_time?: string | null
+          data_inicio_processo?: string | null
+          data_inicio_producao?: string | null
+          data_inicio_retrabalho?: string | null
+          data_kiting?: string | null
+          data_liberacao_almox?: string | null
+          data_liberacao_bom?: string | null
+          data_liberacao_comercial?: string | null
+          data_liberacao_engenharia?: string | null
+          data_liberacao_entrega?: string | null
+          data_liberacao_pcp?: string | null
+          data_nf?: string | null
+          data_pausa?: string | null
+          data_prevista_entrega?: string | null
+          data_qualidade?: string | null
+          data_recebimento_almox?: string | null
+          data_recebimento_engenharia?: string | null
+          data_recebimento_pcp?: string | null
+          destino_bairro?: string | null
+          destino_cep?: string | null
+          destino_cidade?: string | null
+          destino_complemento?: string | null
+          destino_destinatario?: string | null
+          destino_logradouro?: string | null
+          destino_numero?: string | null
+          destino_telefone?: string | null
+          destino_uf?: string | null
+          detalhes_pendencia?: string | null
+          devolucao_comercial?: Json | null
+          devolucao_pcp?: Json | null
+          edital?: string | null
+          envio_obs?: string | null
+          envio_partes?: Json | null
+          equipe_id?: string | null
+          equipe_nome?: string | null
+          especificacoes?: string | null
+          estagio_producao?: string | null
+          excluida_desligado?: Json | null
+          excluida_em?: string | null
+          excluida_motivo?: string | null
+          excluida_por?: string | null
+          excluida_por_pessoa_id?: string | null
+          excluida_status_anterior?: string | null
+          fat_antecipado_em?: string | null
+          fat_antecipado_motivo?: string | null
+          fat_antecipado_por?: string | null
+          fat_antecipado_por_pessoa_id?: string | null
+          faturamento_empresa?: string | null
+          fiscal_nome?: string | null
+          fluxo_entrega?: string | null
+          fotos_veiculo?: Json
+          frete_responsavel?: string | null
+          frete_responsavel_pessoa_id?: string | null
+          id?: string
+          is_demanda_direta_engenharia?: boolean | null
+          item_envio?: boolean | null
+          itens_vendidos?: Json
+          kit_conferencia?: Json | null
+          kit_itens?: Json | null
+          kit_nome?: string | null
+          kit_produto_id?: string | null
+          kiting_eletrica?: boolean | null
+          kiting_estrutura?: boolean | null
+          kiting_fixadores?: boolean | null
+          kiting_hidraulica?: boolean | null
+          lead_time_total_horas?: number | null
+          liberacoes?: Json | null
+          liberado_com_pendencia?: boolean | null
+          liberado_divulgacao?: boolean | null
+          liberado_producao_por?: string | null
+          liberado_producao_por_pessoa_id?: string | null
+          licitacao_id?: string | null
+          local_instalacao?: string | null
+          logs_engenharia?: Json | null
+          logs_operacionais_tracking?: Json | null
+          modelo?: string | null
+          modelo_norm?: string | null
+          modo_execucao?: string | null
+          motivo_rejeicao?: string | null
+          nao_conformidades_cq?: string | null
+          nfe?: string | null
+          numero_nf?: string | null
+          numero_nf_servico?: string | null
+          obs_almox?: string | null
+          obs_devolucao?: string | null
+          obs_devolucao_pcp?: string | null
+          obs_devolucao_producao?: string | null
+          obs_fiscal?: string | null
+          obs_liberacao_bom?: string | null
+          obs_reprovacao_cq?: string | null
+          obs_servico_terceiro?: string | null
+          observacoes_atencao?: string | null
+          observacoes_comercial?: string | null
+          observacoes_cq?: string | null
+          observacoes_faturamento?: string | null
+          opl?: string
+          opl_norm?: string | null
+          origem_venda?: string | null
+          pausado?: boolean | null
+          pendencia_almoxarifado?: boolean | null
+          pendencias_abertas?: Json | null
+          pendencias_kit?: Json
+          pendencias_setores?: Json | null
+          periodo_agendamento?: string | null
+          placa?: string | null
+          prazo_dias_apos_chegada?: number | null
+          prazo_entrega_comercial?: string | null
+          prazo_entrega_producao?: string | null
+          prazo_garantia?: string | null
+          prioridade_dia?: number | null
+          proposta?: string | null
+          quantidade?: number | null
+          quantidade_ajustes_abertos?: number | null
+          razao_social_faturamento?: string | null
+          responsavel_almox?: string | null
+          responsavel_almox_pessoa_id?: string | null
+          responsavel_comercial?: string | null
+          responsavel_comercial_pessoa_id?: string | null
+          responsavel_engenharia?: string | null
+          responsavel_engenharia_pessoa_id?: string | null
+          responsavel_entrega?: string | null
+          responsavel_entrega_pessoa_id?: string | null
+          responsavel_fiscal?: string | null
+          responsavel_fiscal_pessoa_id?: string | null
+          responsavel_producao?: string | null
+          responsavel_producao_pessoa_id?: string | null
+          responsavel_qualidade?: string | null
+          responsavel_qualidade_pessoa_id?: string | null
+          resultado_cq?: string | null
+          resumo_servicos?: string | null
+          retornado_da_producao?: boolean | null
+          retrabalho?: boolean | null
+          seriais_equipamentos?: string | null
+          seriais_itens?: Json | null
+          serralheria_status?: string | null
+          servico_terceiro?: boolean | null
+          setores_com_pendencia?: string[] | null
+          status_almox?: string | null
+          status_almoxarifado?: string | null
+          status_bom?: string | null
+          status_engenharia?: string | null
+          status_fiscal?: string | null
+          status_geral?: string | null
+          status_kiting?: string | null
+          status_logistica?: string | null
+          status_pcp?: string | null
+          status_producao?: string | null
+          status_qualidade?: string | null
+          tecnico?: string | null
+          tecnico_pessoa_id?: string | null
+          tecnico_producao_2_id?: string | null
+          tecnico_producao_2_nome?: string | null
+          tecnico_producao_2_nome_pessoa_id?: string | null
+          tecnico_producao_id?: string | null
+          tecnicos_producao?: Json | null
+          tem_ajustes_abertos?: boolean | null
+          tem_mo_adaptacao?: boolean
+          tem_mo_serralheria?: boolean
+          tem_pendencia_almoxarifado?: boolean | null
+          tem_pendencia_chicotes?: boolean | null
+          tem_pendencia_compras?: boolean | null
+          tem_pendencia_laboratorio?: boolean | null
+          tem_pendencia_serralheria?: boolean | null
+          tempo_almox_horas?: number | null
+          tempo_almoxarifado_horas?: number | null
+          tempo_chicotes_horas?: number | null
+          tempo_compras_horas?: number | null
+          tempo_engenharia_horas?: number | null
+          tempo_fiscal_horas?: number | null
+          tempo_laboratorio_horas?: number | null
+          tempo_logistica_horas?: number | null
+          tempo_pausado_horas?: number | null
+          tempo_pcp_horas?: number | null
+          tempo_producao_horas?: number | null
+          tempo_qualidade_horas?: number | null
+          tempo_retrabalho_horas?: number | null
+          tempo_serralheria_horas?: number | null
+          tipo_op?: string | null
+          tipo_projeto?: string | null
+          tipo_servico_terceiro?: string | null
+          tipos_servico_terceiro?: Json | null
+          ts_bom?: string | null
+          ts_entrada?: string | null
+          ts_faturamento_lib?: string | null
+          ts_fim_checklist?: string | null
+          ts_fim_prod?: string | null
+          ts_inicio_prod?: string | null
+          ts_kiting_fim?: string | null
+          ts_nf?: string | null
+          ts_sol_checklist?: string | null
+          ts_sol_kiting?: string | null
+          updated_at?: string | null
+          usuario_liberacao_almox?: string | null
+          usuario_liberacao_almox_pessoa_id?: string | null
+          usuario_liberacao_bom?: string | null
+          usuario_liberacao_bom_pessoa_id?: string | null
+          usuario_liberacao_engenharia?: string | null
+          usuario_liberacao_engenharia_pessoa_id?: string | null
+          usuario_liberacao_pcp?: string | null
+          usuario_liberacao_pcp_pessoa_id?: string | null
+          valor_mao_de_obra?: number | null
+          valor_mao_de_obra_serralheria?: number | null
+          valor_total?: number | null
+          veiculo?: string | null
+          veiculo_chegou_em?: string | null
+          veiculo_chegou_por?: string | null
+          veiculo_chegou_por_pessoa_id?: string | null
+          veiculo_id?: string | null
+          veiculo_norm?: string | null
+          veio_com_bypass?: boolean | null
+          vendedor?: string | null
+          vendedor_pessoa_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "oples_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oples_kit_produto_id_fkey"
+            columns: ["kit_produto_id"]
+            isOneToOne: false
+            referencedRelation: "cadastro_produtos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oples_licitacao_id_fkey"
+            columns: ["licitacao_id"]
+            isOneToOne: false
+            referencedRelation: "licitacoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oples_licitacao_id_fkey"
+            columns: ["licitacao_id"]
+            isOneToOne: false
+            referencedRelation: "licitacoes_basico"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oples_tecnico_producao_id_fkey"
+            columns: ["tecnico_producao_id"]
+            isOneToOne: false
+            referencedRelation: "rh_comissoes"
+            referencedColumns: ["operador_id"]
+          },
+          {
+            foreignKeyName: "oples_tecnico_producao_id_fkey"
+            columns: ["tecnico_producao_id"]
+            isOneToOne: false
+            referencedRelation: "rh_funcionarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oples_tecnico_producao_id_fkey"
+            columns: ["tecnico_producao_id"]
+            isOneToOne: false
+            referencedRelation: "rh_funcionarios_basico"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oples_veiculo_id_fkey"
+            columns: ["veiculo_id"]
+            isOneToOne: false
+            referencedRelation: "veiculos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pcp_pedidos_compra: {
+        Row: {
+          alerta_entrega_mencionado_em: string | null
+          centro_custo: string | null
+          centro_custo_id: string | null
+          codigo_antigo: string | null
+          coletado_em: string | null
+          coletado_por_nome: string | null
+          coletado_por_nome_pessoa_id: string | null
+          comprador_email: string | null
+          comprador_nome: string | null
+          comprador_nome_pessoa_id: string | null
+          criado_por: string | null
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          criado_por_pessoa_id: string | null
+          criado_por_setor: string | null
+          data_atualizacao: string | null
+          data_conclusao: string | null
+          data_criacao: string | null
+          data_prevista_recebimento: string | null
+          data_recebimento_real: string | null
+          data_solicitacao: string | null
+          demanda_avulsa_id: string | null
+          departamento_id: string | null
+          descartado_em: string | null
+          descartado_por_nome: string | null
+          descartado_por_nome_pessoa_id: string | null
+          descricao_material: string | null
+          forma_recebimento: string | null
+          fornecedor: string | null
+          id: string
+          itens: Json
+          justificativa_vencedora: string | null
+          link_url: string | null
+          motivo_descarte: string | null
+          numero_nf: string | null
+          numero_oc: string | null
+          numero_pedido: string | null
+          observacoes: string | null
+          observacoes_compra: string | null
+          opl: string | null
+          oportunidade_id: string | null
+          prazo_entrega: string | null
+          prazo_prometido_destino: string | null
+          prazo_prometido_entrega: string | null
+          quantidade: number | null
+          quantidade_comprada: number | null
+          quantidade_recebida: number | null
+          reprocessos: number
+          status_antes_descarte: string | null
+          status_compra: string | null
+          status_execucao: string | null
+          tem_divergencia: boolean | null
+          tempo_compra_horas: number | null
+          ultima_movimentacao_em: string | null
+          valor_compra: number | null
+          vencedora_id: string | null
+          vencedoras: Json | null
+          vinculo_descricao: string | null
+          vinculo_id: string | null
+          vinculo_tipo: string | null
+        }
+        Insert: {
+          alerta_entrega_mencionado_em?: string | null
+          centro_custo?: string | null
+          centro_custo_id?: string | null
+          codigo_antigo?: string | null
+          coletado_em?: string | null
+          coletado_por_nome?: string | null
+          coletado_por_nome_pessoa_id?: string | null
+          comprador_email?: string | null
+          comprador_nome?: string | null
+          comprador_nome_pessoa_id?: string | null
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          criado_por_setor?: string | null
+          data_atualizacao?: string | null
+          data_conclusao?: string | null
+          data_criacao?: string | null
+          data_prevista_recebimento?: string | null
+          data_recebimento_real?: string | null
+          data_solicitacao?: string | null
+          demanda_avulsa_id?: string | null
+          departamento_id?: string | null
+          descartado_em?: string | null
+          descartado_por_nome?: string | null
+          descartado_por_nome_pessoa_id?: string | null
+          descricao_material?: string | null
+          forma_recebimento?: string | null
+          fornecedor?: string | null
+          id?: string
+          itens?: Json
+          justificativa_vencedora?: string | null
+          link_url?: string | null
+          motivo_descarte?: string | null
+          numero_nf?: string | null
+          numero_oc?: string | null
+          numero_pedido?: string | null
+          observacoes?: string | null
+          observacoes_compra?: string | null
+          opl?: string | null
+          oportunidade_id?: string | null
+          prazo_entrega?: string | null
+          prazo_prometido_destino?: string | null
+          prazo_prometido_entrega?: string | null
+          quantidade?: number | null
+          quantidade_comprada?: number | null
+          quantidade_recebida?: number | null
+          reprocessos?: number
+          status_antes_descarte?: string | null
+          status_compra?: string | null
+          status_execucao?: string | null
+          tem_divergencia?: boolean | null
+          tempo_compra_horas?: number | null
+          ultima_movimentacao_em?: string | null
+          valor_compra?: number | null
+          vencedora_id?: string | null
+          vencedoras?: Json | null
+          vinculo_descricao?: string | null
+          vinculo_id?: string | null
+          vinculo_tipo?: string | null
+        }
+        Update: {
+          alerta_entrega_mencionado_em?: string | null
+          centro_custo?: string | null
+          centro_custo_id?: string | null
+          codigo_antigo?: string | null
+          coletado_em?: string | null
+          coletado_por_nome?: string | null
+          coletado_por_nome_pessoa_id?: string | null
+          comprador_email?: string | null
+          comprador_nome?: string | null
+          comprador_nome_pessoa_id?: string | null
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          criado_por_setor?: string | null
+          data_atualizacao?: string | null
+          data_conclusao?: string | null
+          data_criacao?: string | null
+          data_prevista_recebimento?: string | null
+          data_recebimento_real?: string | null
+          data_solicitacao?: string | null
+          demanda_avulsa_id?: string | null
+          departamento_id?: string | null
+          descartado_em?: string | null
+          descartado_por_nome?: string | null
+          descartado_por_nome_pessoa_id?: string | null
+          descricao_material?: string | null
+          forma_recebimento?: string | null
+          fornecedor?: string | null
+          id?: string
+          itens?: Json
+          justificativa_vencedora?: string | null
+          link_url?: string | null
+          motivo_descarte?: string | null
+          numero_nf?: string | null
+          numero_oc?: string | null
+          numero_pedido?: string | null
+          observacoes?: string | null
+          observacoes_compra?: string | null
+          opl?: string | null
+          oportunidade_id?: string | null
+          prazo_entrega?: string | null
+          prazo_prometido_destino?: string | null
+          prazo_prometido_entrega?: string | null
+          quantidade?: number | null
+          quantidade_comprada?: number | null
+          quantidade_recebida?: number | null
+          reprocessos?: number
+          status_antes_descarte?: string | null
+          status_compra?: string | null
+          status_execucao?: string | null
+          tem_divergencia?: boolean | null
+          tempo_compra_horas?: number | null
+          ultima_movimentacao_em?: string | null
+          valor_compra?: number | null
+          vencedora_id?: string | null
+          vencedoras?: Json | null
+          vinculo_descricao?: string | null
+          vinculo_id?: string | null
+          vinculo_tipo?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pcp_pedidos_compra_centro_custo_id_fkey"
+            columns: ["centro_custo_id"]
+            isOneToOne: false
+            referencedRelation: "centros_custo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pcp_pedidos_compra_departamento_id_fkey"
+            columns: ["departamento_id"]
+            isOneToOne: false
+            referencedRelation: "compras_departamentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pcp_pedidos_compra_vencedora_fk"
+            columns: ["vencedora_id"]
+            isOneToOne: false
+            referencedRelation: "pcp_cotacoes_fornecedores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pcp_pedidos_faturamento: {
+        Row: {
+          centro_custo: string | null
+          criado_em: string
+          data_pagamento: string | null
+          fornecedor: string | null
+          id: string
+          nf_fornecedor_numero: string | null
+          nf_fornecedor_url: string | null
+          numero_oc: string | null
+          numero_pedido: string | null
+          observacoes: string | null
+          pedido_id: string
+          recebimento_confirmado: boolean
+          recebimento_confirmado_em: string | null
+          status_faturamento: string
+          valor: number | null
+        }
+        Insert: {
+          centro_custo?: string | null
+          criado_em?: string
+          data_pagamento?: string | null
+          fornecedor?: string | null
+          id?: string
+          nf_fornecedor_numero?: string | null
+          nf_fornecedor_url?: string | null
+          numero_oc?: string | null
+          numero_pedido?: string | null
+          observacoes?: string | null
+          pedido_id: string
+          recebimento_confirmado?: boolean
+          recebimento_confirmado_em?: string | null
+          status_faturamento?: string
+          valor?: number | null
+        }
+        Update: {
+          centro_custo?: string | null
+          criado_em?: string
+          data_pagamento?: string | null
+          fornecedor?: string | null
+          id?: string
+          nf_fornecedor_numero?: string | null
+          nf_fornecedor_url?: string | null
+          numero_oc?: string | null
+          numero_pedido?: string | null
+          observacoes?: string | null
+          pedido_id?: string
+          recebimento_confirmado?: boolean
+          recebimento_confirmado_em?: string | null
+          status_faturamento?: string
+          valor?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pcp_pedidos_faturamento_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: true
+            referencedRelation: "pcp_pedidos_compra"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      viagens: {
+        Row: {
+          atualizado_em: string
+          atualizado_por_nome: string | null
+          atualizado_por_nome_pessoa_id: string | null
+          aviso_saida_em: string | null
+          chave_origem: string | null
+          comprovantes: Json
+          contrato_anexos: Json
+          contrato_obs: string | null
+          criado_em: string
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          custo_real: Json | null
+          custos: Json
+          data_saida: string | null
+          equipe: Json
+          frota_id: string | null
+          historico: Json
+          horas_viagem: number | null
+          hotel: Json | null
+          id: string
+          ida_e_volta: boolean
+          km_saida: number | null
+          km_total: number | null
+          km_volta: number | null
+          op_ids: string[]
+          origem: Json | null
+          otimizar_ordem: boolean
+          paradas: Json
+          pedagio_modo: string | null
+          pessoas: number
+          rota: Json | null
+          servico_descricao: string | null
+          status: string
+          status_desde: string
+          sugestao_destino: string | null
+          titulo: string
+          total_custo: number | null
+          total_orcamento: number | null
+          veiculo_nome: string | null
+          veiculo_placa: string | null
+          verba_liberada_em: string | null
+          verba_liberada_por: string | null
+          verba_liberada_por_pessoa_id: string | null
+          verba_liberada_valor: number | null
+          verba_total: number | null
+          vinculo: string | null
+          vinculos: Json
+        }
+        Insert: {
+          atualizado_em?: string
+          atualizado_por_nome?: string | null
+          atualizado_por_nome_pessoa_id?: string | null
+          aviso_saida_em?: string | null
+          chave_origem?: string | null
+          comprovantes?: Json
+          contrato_anexos?: Json
+          contrato_obs?: string | null
+          criado_em?: string
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          custo_real?: Json | null
+          custos?: Json
+          data_saida?: string | null
+          equipe?: Json
+          frota_id?: string | null
+          historico?: Json
+          horas_viagem?: number | null
+          hotel?: Json | null
+          id?: string
+          ida_e_volta?: boolean
+          km_saida?: number | null
+          km_total?: number | null
+          km_volta?: number | null
+          op_ids?: string[]
+          origem?: Json | null
+          otimizar_ordem?: boolean
+          paradas?: Json
+          pedagio_modo?: string | null
+          pessoas?: number
+          rota?: Json | null
+          servico_descricao?: string | null
+          status?: string
+          status_desde?: string
+          sugestao_destino?: string | null
+          titulo: string
+          total_custo?: number | null
+          total_orcamento?: number | null
+          veiculo_nome?: string | null
+          veiculo_placa?: string | null
+          verba_liberada_em?: string | null
+          verba_liberada_por?: string | null
+          verba_liberada_por_pessoa_id?: string | null
+          verba_liberada_valor?: number | null
+          verba_total?: number | null
+          vinculo?: string | null
+          vinculos?: Json
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por_nome?: string | null
+          atualizado_por_nome_pessoa_id?: string | null
+          aviso_saida_em?: string | null
+          chave_origem?: string | null
+          comprovantes?: Json
+          contrato_anexos?: Json
+          contrato_obs?: string | null
+          criado_em?: string
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          custo_real?: Json | null
+          custos?: Json
+          data_saida?: string | null
+          equipe?: Json
+          frota_id?: string | null
+          historico?: Json
+          horas_viagem?: number | null
+          hotel?: Json | null
+          id?: string
+          ida_e_volta?: boolean
+          km_saida?: number | null
+          km_total?: number | null
+          km_volta?: number | null
+          op_ids?: string[]
+          origem?: Json | null
+          otimizar_ordem?: boolean
+          paradas?: Json
+          pedagio_modo?: string | null
+          pessoas?: number
+          rota?: Json | null
+          servico_descricao?: string | null
+          status?: string
+          status_desde?: string
+          sugestao_destino?: string | null
+          titulo?: string
+          total_custo?: number | null
+          total_orcamento?: number | null
+          veiculo_nome?: string | null
+          veiculo_placa?: string | null
+          verba_liberada_em?: string | null
+          verba_liberada_por?: string | null
+          verba_liberada_por_pessoa_id?: string | null
+          verba_liberada_valor?: number | null
+          verba_total?: number | null
+          vinculo?: string | null
+          vinculos?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "viagens_frota_id_fkey"
+            columns: ["frota_id"]
+            isOneToOne: false
+            referencedRelation: "frota_veiculos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      aplicar_centro_em_compras: {
+        Args: {
+          p_itens: Json
+          p_usuario_email?: string
+          p_usuario_nome?: string
+        }
+        Returns: { aplicados?: number; ja_tinham_centro?: number } | null
+      }
+      centro_aviso_saldo: {
+        Args: { p_ano?: number; p_centro: string; p_mes?: number }
+        Returns: Json
+      }
+      renomear_codigo_centro_custo: {
+        Args: { p_id: string; p_novo: string }
+        Returns: { compras?: number; faturamentos?: number; demandas_setores?: number; demandas_avulsas?: number; ops?: number } | null
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import { nomeDoPedido } from './NomeDoPedido';
 import React, { useState, useEffect, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoFinanceiro as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDoFaturamento } from './FreteValores';
 import { explicarErroDeEnvio } from './ErroDeArquivo';

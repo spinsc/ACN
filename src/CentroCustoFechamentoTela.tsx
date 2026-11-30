@@ -6,7 +6,7 @@
 // no banco) estão em CentroCustoFechamento.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoFinanceiro as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { Botao, Selo, Faixa } from './Interface';

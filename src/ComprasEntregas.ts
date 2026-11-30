@@ -11,7 +11,7 @@
 //    serve às telas que ainda mostram um valor único. Tela migrada mostra uma data por fornecedor.
 //  • Datas sempre como texto AAAA-MM-DD (nunca `new Date` para o dia: o dia de Londres ≠ o dia de Palhoça).
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoCompras as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 
 export type SituacaoDaEntrega = 'aguardando' | 'divergencia' | 'recebida';

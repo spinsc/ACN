@@ -23,7 +23,7 @@
 import { nomeDoPedido } from './NomeDoPedido';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { confirmarRemocao } from './Feedback';
-import { supabase } from './supabaseClient';
+import { bancoCompras as supabase } from './banco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';

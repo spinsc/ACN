@@ -10,7 +10,7 @@
 //     outras filas paradas do sistema).
 //   • COMPROVANTES A ANEXAR: viagem finalizada com custo lançado e algum item com valor sem nenhum comprovante. Âmbar: é lembrete, não trava nada.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoFinanceiro as supabase } from './banco';
 import { diasParaSair, diasNaColuna, statusDaViagem, DIAS_DO_ALERTA_DE_SAIDA } from './ViagemFluxo';
 import { situacaoDaVerba, textoDaVerba } from './ViagemVerba';
 import { itensSemComprovante } from './ViagemComprovantes';

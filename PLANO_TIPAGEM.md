@@ -1,6 +1,6 @@
 # PLANO_TIPAGEM — sair do `// @ts-nocheck`, por etapas, sem mexer no que está no ar
 
-> **Status (27/11/2026): etapas 0, 1 e 2 FEITAS (0 e 1 já publicadas; a 2 commitada localmente, sem publicar); etapas 3 a 5 seguem como proposta.**
+> **Status (27/11/2026): etapas 0, 1 e 2 FEITAS e publicadas; etapa 3 EM ANDAMENTO (3 fatias do banco feitas, commitadas localmente); etapas 4 e 5 seguem como proposta.**
 > Etapa 2 (27/11/2026): os 80 arquivos restantes foram zerados só com anotação de tipo e **não há mais nenhum `@ts-nocheck` em `src/`**;
 > o `tsc` passa com 0 erros e `nocheck.lista.txt` está vazia. O que mudou no JS emitido (comparando arquivo a arquivo, sem tipos nem
 > comentários, contra a base publicada) são só parênteses, parâmetros com valor padrão `undefined`, `.then(() => f())` no lugar de `.then(f)`
@@ -235,7 +235,14 @@ assinatura de função), não correção de defeito atual.
   tem a diretiva".
 - **Reverter:** por commit.
 
-### Etapa 3 — Tipos do banco no cliente Supabase (experimento de ½ dia, depois **estimativa 1 a 2 semanas**)
+### Etapa 3 — Tipos do banco no cliente Supabase (experimento de ½ dia, depois **estimativa 1 a 2 semanas**) — **EM ANDAMENTO (27/11/2026): fatias fiscal, compras e financeiro feitas**
+
+> **Resultado do experimento (27/11/2026, medido):** o banco inteiro num cliente só (`createClient<Database>`, 17.310 linhas de tipos) fez o `tsc` ir de **42 s para 4 min 8 s** e
+> gerou **154 erros novos**, quase todos ruído (funções do banco que devolvem `Json`, colunas `Json`, `insert`/`update` com objeto montado em tempo de execução, 7 "tipo fundo demais"),
+> **nenhum defeito real** do código atual. Decisão: **fatias por módulo**. Cada módulo usa um cliente tipado só com as tabelas e funções que ele lê
+> (`src/banco/index.ts`: `bancoFiscal`, `bancoCompras`, `bancoFinanceiro`); é o mesmo objeto `supabase` em tempo de execução, então o JS emitido só muda na linha do import (conferido: 23 arquivos, 2 linhas cada).
+> Com as 3 fatias o `tsc` leva ~57 s e fecha com 0 erros. O que a fatia pega: tabela, coluna (`.eq`, `.update`, `.insert`) e função (`rpc`) que não existem. O que NÃO pega: coluna errada dentro do texto do `select('a,b')` (só aparece quando o dado é lido). O arquivo com todas as tabelas fica fora do git; o repositório só leva as fatias.
+> Falta: as outras telas (Logística, Almoxarifado, CRM, Licitações, Produção, RH…), uma fatia por vez, o que exige tipar o retorno das funções que devolvem `Json` (`retornos` em `fatias_do_banco.json`).
 
 É aqui que mora o ganho grande de segurança: hoje toda linha lida do banco é `any`, então um erro de digitação em
 `select('codigo,nome')` ou em `.eq('opl_id', …)` só aparece quando alguém usa a tela.

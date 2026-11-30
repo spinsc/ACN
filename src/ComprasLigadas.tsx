@@ -7,7 +7,7 @@
 // Aqui só se desenha o quadro "Compras desta OS/OP": o que já foi pedido (com o andamento) e o botão que abre a mesma janela de solicitação já ligada ao registro.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoCompras as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { Botao, Selo, Faixa } from './Interface';
 import { ModalSolicitarCompra } from './SolicitacaoCompra';

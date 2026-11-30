@@ -8,7 +8,7 @@
 // corrigida de uma vez em todas as OPs dela, com a possibilidade de desmarcar; (3) quem tem a aba Fiscal corrige, com motivo obrigatório, histórico da OP e auditoria com a data de antes.
 // Sem tela: é a regra e a gravação, para testar sem navegador. A janela está em CorrigirDataDaNotaModal.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoFiscal as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { resolverDataDaNota, diaLocal, dataBR, mesPorExtenso } from './DataDaNota';
 

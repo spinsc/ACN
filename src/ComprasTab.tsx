@@ -1,5 +1,5 @@
 import { nomeDoPedido } from './NomeDoPedido';
-import { supabase } from './supabaseClient';
+import { bancoCompras as supabase } from './banco';
 import { anexarValoresDosPedidos, anexarValoresDoPedido, vencedorasSemValor, AVISO_SEM_VALORES } from './PedidoValores';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { explicarErroDeEnvio } from './ErroDeArquivo';

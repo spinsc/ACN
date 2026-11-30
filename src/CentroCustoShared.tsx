@@ -10,7 +10,7 @@
 // vigência, orçamento mensal), mora em CentroCustoFicha.tsx — aqui ficam as regras e as peças que as outras telas usam.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoFinanceiro as supabase } from './banco';
 import { ehAdminOuGerente } from './utils/permissoes';
 import { logChange } from './AuditSystem';
 import { confirmar } from './Feedback';

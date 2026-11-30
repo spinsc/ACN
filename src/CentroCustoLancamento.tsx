@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { confirmarRemocao } from './Feedback';
-import { supabase } from './supabaseClient';
+import { bancoFinanceiro as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Chips, Selo, Faixa, diaBR, hojeISO } from './Interface';

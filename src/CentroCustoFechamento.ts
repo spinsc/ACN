@@ -11,7 +11,7 @@
 // O MÊS de cada coisa é o mesmo que o painel do centro usa: a despesa vale no mês da COMPETÊNCIA (sem ela, no da data); a compra, no mês em que
 // foi CRIADA. Pagamento de compra e a tela do Compras não são travados (o total do mês não muda: só a divisão entre pago e a pagar).
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoFinanceiro as supabase } from './banco';
 import { diaISO } from './Interface';
 import { ehAdminOuGerente } from './utils/permissoes';
 

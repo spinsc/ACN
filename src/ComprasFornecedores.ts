@@ -2,7 +2,7 @@
 // "Fornecedores" do Compras (ou pelo atalho da própria cotação). Cadastro "mais completo" (escolha do usuário): nome, razão social, CNPJ/CPF, contato, telefone, e-mail,
 // endereço, condição de pagamento padrão, categorias e observação. Os nomes digitados nas 382 cotações antigas NÃO foram importados (escolha do usuário): elas seguem com o
 // nome escrito, sem fornecedor_id, e a tela as distingue como "fornecedor sem cadastro".
-import { supabase } from './supabaseClient';
+import { bancoCompras as supabase } from './banco';
 import { normalizarBusca } from './SearchUtils';
 import { erroDeTelefone } from './Telefone';
 import { cepParaGravar } from './Cep';
