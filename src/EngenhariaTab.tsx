@@ -30,6 +30,7 @@ import Icone from './Icone';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { aoMudarEndereco, enderecoAtual } from './EnderecoDoNavegador';
 import { registroDaTelaNoEndereco } from './Rotas';
+import type { UsuarioLogado } from './UsuarioLogado';
 import {
   mdiRulerSquareCompass, mdiCogOutline, mdiPuzzleOutline, mdiTimerOutline, mdiTrayArrowUp, mdiWrenchOutline, mdiCheckCircleOutline, mdiClockAlertOutline,
   mdiPauseCircleOutline, mdiEyeOutline, mdiNoteTextOutline, mdiPowerPlugOutline, mdiArrowULeftTop, mdiLinkVariant, mdiPlayOutline, mdiClipboardTextOutline,
@@ -104,7 +105,7 @@ function InfoOplEngenharia({ o, colunas, className }: { o?: any; colunas?: any; 
   );
 }
 
-export default function EngenhariaTab({ currentUser }: { currentUser?: any }) {
+export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLogado }) {
   // Etapa 18e (13/10/2026): a Engenharia só recebe pedidos de desenvolvimento, então a aba de abertura é a de Desenvolvimento
   // 26/11/2026 (Fase 4 do plano de endereços): a aba tem endereço (#/engenharia/estruturas…); Desenvolvimento é a padrão e fica sem nome na barra
   const [abaEng, setAbaEng] = useAbaNoEndereco({ tela: 'engenharia' });
@@ -138,12 +139,12 @@ export default function EngenhariaTab({ currentUser }: { currentUser?: any }) {
     window.addEventListener('acn:abrir-registro', tentarAbrir);
     return () => window.removeEventListener('acn:abrir-registro', tentarAbrir);
   }, []);
-  const [opls, setOpls] = useState([]);
+  const [opls, setOpls] = useState<any[]>([]);
   // Linhas com alteração não vista por este usuário ganham borda amarela —
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
   const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o: any) => o.id), currentUser);
   const [loading, setLoading] = useState(false);
-  const [modalBom, setModalBom] = useState(null);
+  const [modalBom, setModalBom] = useState<any>(null);
   // chicotes/serralheria indicados na liberação da BOM (viram demandas dos setores)
   const [fabBom, setFabBom] = useState<any>(fabricacaoVazia());
   const [pinturaBom, setPinturaBom] = useState({ pintura: false, pintura_tipo: '' });
@@ -177,14 +178,14 @@ export default function EngenhariaTab({ currentUser }: { currentUser?: any }) {
   // Liberação parcial de BOM p/ Serralheria — Engenharia antecipa a parte
   // metálica/estrutural sem esperar terminar o resto do BOM. Trilha própria
   // (oples.serralheria_status), não mexe no status_geral normal.
-  const [modalSerralheria, setModalSerralheria] = useState(null);
+  const [modalSerralheria, setModalSerralheria] = useState<any>(null);
   const [obsSerralheria, setObsSerralheria] = useState('');
   const [enviandoSerralheria, setEnviandoSerralheria] = useState(false);
   // Liberação de BOM em lote — OPs desmembradas (mesmo número base, sufixo
   // /01../NN) costumam compartilhar o mesmo BOM, então liberar uma por uma
   // é retrabalho. selecionadosLote guarda os ids marcados no modal (todos
   // marcados por padrão, dá pra desmarcar exceções antes de confirmar).
-  const [modalBomLote, setModalBomLote] = useState(null); // { base, irmaos: [] }
+  const [modalBomLote, setModalBomLote] = useState<any>(null); // { base, irmaos: [] }
   const [obsBomLote, setObsBomLote] = useState('');
   const [selecionadosLote, setSelecionadosLote] = useState<Record<string, boolean>>({});
   const [liberandoLote, setLiberandoLote] = useState(false);
@@ -193,18 +194,18 @@ export default function EngenhariaTab({ currentUser }: { currentUser?: any }) {
   // Grupos desmembrados aparecem colapsados numa única linha "LOTE" na
   // tabela — expande[base]=true mostra as unidades individuais por baixo.
   const [lotesExpandidos, setLotesExpandidos] = useState<Record<string, boolean>>({});
-  const [modalObs, setModalObs] = useState(null);
+  const [modalObs, setModalObs] = useState<any>(null);
   const [novaObs, setNovaObs] = useState('');
-  const [modalDevolver, setModalDevolver] = useState(null);
+  const [modalDevolver, setModalDevolver] = useState<any>(null);
   const [obsDevolver, setObsDevolver] = useState('');
-  const [modalIniciar, setModalIniciar] = useState(null);
+  const [modalIniciar, setModalIniciar] = useState<any>(null);
   const [responsavelEng, setResponsavelEng] = useState('');
   const [precisaDesenvolvimento, setPrecisaDesenvolvimento] = useState(false);
   const [descDesenvolvimento, setDescDesenvolvimento] = useState('');
 
   // Acompanhamento SAC Veicular
-  const [osAcomp, setOsAcomp] = useState([]);
-  const [modalObsAcomp, setModalObsAcomp] = useState(null);
+  const [osAcomp, setOsAcomp] = useState<any[]>([]);
+  const [modalObsAcomp, setModalObsAcomp] = useState<any>(null);
   const [modalVer, setModalVer] = useState(null);
   const [resumoLote, setResumoLote] = useState<any>(null);   // { base, irmaos }: cartão de resumo do lote como uma coisa só (08/10/2026)
   const [novaObsAcomp, setNovaObsAcomp] = useState('');

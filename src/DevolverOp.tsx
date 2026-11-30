@@ -16,6 +16,7 @@ import { supabase } from './supabaseClient';
 import { logChange } from './AuditSystem';
 import { liberarReservaDaOp } from './Estoque';
 import { Botao } from './Interface';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export const DESTINOS_DEVOLUCAO: Record<string, any> = {
   almox: {
@@ -40,7 +41,7 @@ export const DESTINOS_DEVOLUCAO: Record<string, any> = {
   },
 };
 
-export async function devolverOp({ opl, destino, motivo, setorOrigem, currentUser }: { opl?: any; destino?: any; motivo?: any; setorOrigem?: any; currentUser?: any }) {
+export async function devolverOp({ opl, destino, motivo, setorOrigem, currentUser }: { opl?: any; destino?: any; motivo?: any; setorOrigem?: any; currentUser: UsuarioLogado }) {
   const d = DESTINOS_DEVOLUCAO[destino];
   const agora = new Date().toISOString();
   const texto = `${setorOrigem}: ${motivo}`;
@@ -74,7 +75,7 @@ export async function devolverOp({ opl, destino, motivo, setorOrigem, currentUse
   return null;
 }
 
-export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], currentUser, onClose, onFeito }: { opl?: any; setorOrigem?: any; destinos?: any; currentUser?: any; onClose?: any; onFeito?: any }) {
+export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], currentUser, onClose, onFeito }: { opl?: any; setorOrigem?: any; destinos?: any; currentUser: UsuarioLogado; onClose: () => void; onFeito?: any }) {
   const [destino, setDestino] = useState(destinos[0]);
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);

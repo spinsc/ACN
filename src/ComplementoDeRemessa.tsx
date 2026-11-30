@@ -14,16 +14,17 @@ import { Botao, Faixa, diaBR, hojeISO } from './Interface';
 import Icone from './Icone';
 import { mdiClose, mdiTruckOutline } from '@mdi/js';
 import { lerComplementos, pendenteDaRemessa, pendenteDaOp, chaveDoItemFaltando, erroDoComplemento, itensDoComplemento, erroDaDataDeEnvio, dataDaRemessa, saldoDeUnidades, textoDoQueFalta } from './Remessas';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const resumoItens = (itens: any) => (itens || []).map((i: any) => `${i.unidades} × ${i.nome}`).join(', ');
 
-export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser, modulo, onFechar, onGravado }: { opl?: any; remessas?: any; setor?: any; currentUser?: any; modulo?: any; onFechar?: any; onGravado?: any }) {
+export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser, modulo, onFechar, onGravado }: { opl?: any; remessas?: any; setor?: any; currentUser: UsuarioLogado; modulo?: any; onFechar: () => void; onGravado?: any }) {
   const ativas = useMemo(() => (remessas || []).filter((r: any) => !r.cancelada), [remessas]);
-  const [complementos, setComplementos] = useState([]);
+  const [complementos, setComplementos] = useState<any[]>([]);
   const [erroLeitura, setErroLeitura] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [remessaId, setRemessaId] = useState('');
-  const [linhas, setLinhas] = useState([]);
+  const [linhas, setLinhas] = useState<any[]>([]);
   const [form, setForm] = useState({ data_envio: hojeISO(), rastreio: '', nf_numero: '', observacoes: '' });
   const [salvando, setSalvando] = useState(false);
 

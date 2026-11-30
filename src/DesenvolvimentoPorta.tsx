@@ -23,6 +23,7 @@ import {
   temFormulario, faltaNoEntregavel, salvarDados, esperaBloqueia,
 } from './DesenvolvimentoModelo';
 import { FormularioDoEntregavel, ResumoDoEntregavel } from './DesenvolvimentoFormularios';
+import type { UsuarioLogado } from './UsuarioLogado';
 import {
   mdiPaperclip, mdiPlay, mdiNoteEditOutline, mdiCheck, mdiClose, mdiSendOutline, mdiUndoVariant, mdiPauseCircleOutline, mdiPlayCircleOutline,
   mdiCancel, mdiBackupRestore, mdiSwapHorizontal, mdiCheckCircleOutline,
@@ -49,7 +50,7 @@ export async function gravarDemanda(id: string, operacao: (linha: any, agora: st
 }
 
 /** Envia os arquivos de um entregável ao armazenamento (pasta da etapa, nome seguro). Devolve o que subiu e a frase de cada falha. */
-export async function enviarArquivos(demandaId: string, etapaNome: string, entId: string, files: FileList | File[], currentUser: any) {
+export async function enviarArquivos(demandaId: string, etapaNome: string, entId: string, files: FileList | File[], currentUser: UsuarioLogado) {
   const enviados: any[] = []; const falhas: string[] = [];
   for (let i = 0; i < files.length; i++) {
     const f = files[i];

@@ -25,6 +25,7 @@ import {
   mdiFactory, mdiLinkVariant, mdiPlayOutline, mdiCheckCircleOutline, mdiPlay, mdiPause, mdiWrenchOutline, mdiMagnify, mdiPrinterOutline, mdiClockOutline, mdiChevronUp, mdiChevronDown, mdiMicroscope, mdiCartOutline, mdiCashMultiple, mdiCalendarOutline, mdiTagOutline, mdiPaperclip, mdiReceiptTextOutline, mdiAccountWrenchOutline, mdiLink,
 } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
+import type { UsuarioLogado } from './UsuarioLogado';
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, aberta pelo botão da Serralheria (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
 
@@ -47,7 +48,7 @@ const SAC_STATUS_FAMILIA: Record<string, Familia> = {
 // Mostrada só para setores que fabricam internamente (Chicotes/Serralheria/
 // Laboratorio) — recebe pedidos roteados pelo PCP a partir da Solicitação de
 // Reposição do Almoxarifado (ver AlmoxarifadoTab.tsx/PCPTab.tsx).
-function OfiQueueSection({ setor, cor, currentUser, telaEndereco = '' }: { setor?: any; cor?: any; currentUser?: any; telaEndereco?: any }) {
+function OfiQueueSection({ setor, cor, currentUser, telaEndereco = '' }: { setor?: any; cor?: any; currentUser: UsuarioLogado; telaEndereco?: any }) {
   const [ofis, setOfis] = useState<any[]>([]);
   const [modalVerOfi, setModalVerOfi] = useState<any>(null);
   const [atualizando, setAtualizando] = useState<string|null>(null);
@@ -161,7 +162,7 @@ function RelatoriosSetor({ setor, cor }: { setor?: any; cor?: any }) {
     return diaISO(d);
   });
   const [filtroFim, setFiltroFim] = useState(hojeISO());
-  const [dados, setDados]     = useState([]);
+  const [dados, setDados]     = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [abaRelat, setAbaRelat]    = useState('resumo');
 
@@ -353,7 +354,7 @@ function RelatoriosSetor({ setor, cor }: { setor?: any; cor?: any }) {
 // 26/11/2026 (Fase 4 do plano de endereços): `telaEndereco` é o id da tela quando este componente É a tela inteira (Serralheria, Chicotes, Laboratório): aí as abas Demandas e
 // Relatórios ganham endereço. Dentro de outra tela (a aba do Telecom, por exemplo) ele não passa nada e as abas ficam só locais, como antes.
 export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico = false, slotRequisicoes = null, telaEndereco = '' }: any) {
-  const [demandas, setDemandas]       = useState([]);
+  const [demandas, setDemandas]       = useState<any[]>([]);
   const [sacOrdensMap, setSacOrdensMap] = useState<Record<string,any>>({});
   const [loading, setLoading]         = useState(false);
   const [filtro, setFiltro]           = useState('Todos');
@@ -370,18 +371,18 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   const [pedindoTerceiro, setPedindoTerceiro] = useState(false);   // janela "Solicitar serviço de terceiro" (só na Serralheria, T2 de Serviços de terceiros, 23/11/2026)
 
   // Modais demanda
-  const [modalIniciar, setModalIniciar] = useState(null);
+  const [modalIniciar, setModalIniciar] = useState<any>(null);
   const [responsavelIniciar, setResponsavelIniciar] = useState('');
-  const [modalObs, setModalObs]         = useState(null);
+  const [modalObs, setModalObs]         = useState<any>(null);
   const [obsTexto, setObsTexto]         = useState('');
-  const [modalVer, setModalVer]         = useState(null);
+  const [modalVer, setModalVer]         = useState<any>(null);
 
   // Modal Finalizar Orçamento (Lab SAC)
   const [modalFinalizarOrc, setModalFinalizarOrc]     = useState(null);
   const [finalizarOrcForm, setFinalizarOrcForm] = useState({ observacoes:'', valor:'', condicoes:'' });
 
   // Modal Concluir Compra (setor Compras)
-  const [modalConcluirCompra, setModalConcluirCompra] = useState(null);
+  const [modalConcluirCompra, setModalConcluirCompra] = useState<any>(null);
   const [compraForm, setCompraForm] = useState({ valor:'', prazo:'', centro_custo_id:'', numero_opl:'' });
   const [centrosCusto, setCentrosCusto] = useState<any[]>([]);
   const [opBuscaCompra, setOpBuscaCompra] = useState('');

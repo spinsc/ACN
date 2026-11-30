@@ -482,9 +482,9 @@ async function gerarPdfDossie(d: any, setGerando: any) {
 // ── Relatórios: busca por OPL ou PV e mostra o dossiê ────────────────────────
 export function RelDossieOp() {
   const [termo, setTermo] = useState('');
-  const [opcoes, setOpcoes] = useState(null);
+  const [opcoes, setOpcoes] = useState<any>(null);
   const [buscando, setBuscando] = useState(false);
-  const [dossie, setDossie] = useState(null);
+  const [dossie, setDossie] = useState<any>(null);
   const [montando, setMontando] = useState(false);
   const [erro, setErro] = useState('');   // a busca ou a leitura da OP recusada pelo banco: nunca vale como "nenhuma OP"
   const ocupado = useRef(false);
@@ -577,7 +577,7 @@ export function RelDossieOp() {
 }
 
 // ── Modal: o dossiê aberto por cima do detalhe da OP ─────────────────────────
-export function ModalDossieOp({ op, onClose }: { op?: any; onClose?: any }) {
+export function ModalDossieOp({ op, onClose }: { op?: any; onClose: () => void }) {
   return (
     <div className="modal-overlay acn-dos-fundo"
       onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>

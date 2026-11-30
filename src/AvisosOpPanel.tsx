@@ -16,18 +16,19 @@ import { Botao, Selo, Faixa, hojeISO } from './Interface';
 import Icone from './Icone';
 import { abrirRegistroDoAviso, diaDoAvisoDoCalendario, rotuloDoAvisoDoCalendario } from './CalendarioAviso';
 import { mdiBullhornOutline, mdiTrashCanOutline, mdiClose, mdiWrenchOutline, mdiOpenInNew, mdiCheck } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export const CONTEXTO_AVISO_OP = 'op_adaptacao';
 // 17/11/2026 (pedido do usuário, bug da Renata): os avisos de data do calendário (rotina `calendario_avisar`) não são menções; ficam aqui, em "Datas para cuidar".
 // Continuam na tabela `mencoes`, com contexto 'calendario'. "Já cuidei" marca o aviso como resolvido pela pessoa e a rotina não o recria mais (só se a data do item mudar).
 export const CONTEXTO_AVISO_CALENDARIO = 'calendario';
 
-function filtroDoUsuario(currentUser: any) {
+function filtroDoUsuario(currentUser: UsuarioLogado) {
   // 26/11/2026 (lentidão): só pelo ID da pessoa, como em Menções. O nome por trecho (`ilike %nome%`) não usa índice e pegava avisos de quem tem nome parecido.
   return `mencionado_id.eq.${String(currentUser?.id || '')}`;
 }
 
-export async function contarAvisosOp(currentUser: any): Promise<number> {
+export async function contarAvisosOp(currentUser: UsuarioLogado): Promise<number> {
   if (!currentUser?.id) return 0;
   const { count } = await supabase.from('mencoes')
     .select('id', { count: 'exact', head: true })
@@ -36,7 +37,7 @@ export async function contarAvisosOp(currentUser: any): Promise<number> {
   return count || 0;
 }
 
-export async function contarAvisosCalendario(currentUser: any): Promise<number> {
+export async function contarAvisosCalendario(currentUser: UsuarioLogado): Promise<number> {
   if (!currentUser?.id) return 0;
   const { count } = await supabase.from('mencoes')
     .select('id', { count: 'exact', head: true })

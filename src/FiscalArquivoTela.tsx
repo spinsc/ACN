@@ -16,6 +16,7 @@ import { lerArquivoDeNotas, lerEmitentes, lerXmlGuardado } from './FiscalDados';
 import { lerArquivoFiscal, conferirNota, NOMES_DAS_REGRAS } from './FiscalXml';
 import { canceladas, situacaoDaNota, ROTULO_DA_SITUACAO, lacunasDaNumeracao, textoDaFaixa, opsDaNota, opsSemXml, soDigitos } from './FiscalArquivo';
 import { Janela } from './FiscalCadastrosTela';
+import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 
 const LIMITE_NA_TELA = 200;
@@ -30,7 +31,7 @@ function baixarTexto(nome: string, texto: string) {
 }
 
 // ═══ A janela de uma nota ═════════════════════════════════════════════════════════════════════
-function NotaModal({ linha, eventos, emitentes, verValores, onClose }: { linha?: any; eventos?: any; emitentes?: any; verValores?: any; onClose?: any }) {
+function NotaModal({ linha, eventos, emitentes, verValores, onClose }: { linha?: any; eventos?: any; emitentes?: any; verValores?: any; onClose: () => void }) {
   const { n, sit, valor, ops, empresa } = linha;
   const [xml, setXml] = useState<{ texto: string; erro: string; lido: boolean }>({ texto: '', erro: '', lido: !verValores });
   useEffect(() => {
@@ -86,7 +87,7 @@ function NotaModal({ linha, eventos, emitentes, verValores, onClose }: { linha?:
 }
 
 // ═══ A aba ════════════════════════════════════════════════════════════════════════════════════
-export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { currentUser?: any; aoIrAoConferidor?: any }) {
+export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { currentUser: UsuarioLogado; aoIrAoConferidor?: any }) {
   const verValores = podeVerValores(currentUser);
   const [visao, setVisao] = useAbaNoEndereco({ tela: 'fiscal', nivel: 1, pai: 'arquivo' });
   const [d, setD] = useState<any>(null);

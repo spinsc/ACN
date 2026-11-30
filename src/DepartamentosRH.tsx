@@ -7,8 +7,9 @@ import { confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
 import { criarDepartamento, excluirDepartamento } from './RhDepartamentos';
 import { resetColaboradoresCache } from './ColaboradorSelect';
+import type { UsuarioLogado } from './UsuarioLogado';
 
-export function ModalDepartamentos({ departamentos, funcionarios, onClose, onMudou, currentUser }: { departamentos?: any; funcionarios?: any; onClose?: any; onMudou?: any; currentUser?: any }) {
+export function ModalDepartamentos({ departamentos, funcionarios, onClose, onMudou, currentUser }: { departamentos?: any; funcionarios?: any; onClose: () => void; onMudou?: any; currentUser: UsuarioLogado }) {
   const [novo, setNovo] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');

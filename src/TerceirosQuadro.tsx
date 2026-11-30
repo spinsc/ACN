@@ -13,6 +13,7 @@ import {
 } from './TerceirosFluxo';
 import { itensDoMenu, movimentosEmComum, extrasDoServico } from './TerceirosAcoes';
 import { SelosDoServico, juntarSelos, textoDoDia } from './TerceirosPecas';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const TEXTO_DA_COLUNA_VAZIA = {
   solicitado: 'Nenhum pedido esperando prestador e dia.',
@@ -29,7 +30,7 @@ function valorDoCartao(s: any) {
   return v == null ? null : { texto: reaisDoServico(v), titulo: s.status === 'realizado' ? 'Valor final cobrado' : 'Valor combinado' };
 }
 
-function CartaoDeServico({ s, tipo, prestador, selos, verValor, currentUser, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover, aoComecarArraste, aoTerminarArraste }: { s?: any; tipo?: any; prestador?: any; selos?: any; verValor?: any; currentUser?: any; aoAbrir?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any; aoComecarArraste?: any; aoTerminarArraste?: any }) {
+function CartaoDeServico({ s, tipo, prestador, selos, verValor, currentUser, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover, aoComecarArraste, aoTerminarArraste }: { s?: any; tipo?: any; prestador?: any; selos?: any; verValor?: any; currentUser: UsuarioLogado; aoAbrir?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any; aoComecarArraste?: any; aoTerminarArraste?: any }) {
   const movs = movimentosDoServico(s, tipo, currentUser);
   const valor = verValor ? valorDoCartao(s) : null;
   return (
@@ -69,7 +70,7 @@ function somaDoGrupo(servicos: any[]) {
   return { total: Math.round(total * 100) / 100, semValor, final };
 }
 
-function CartaoDeGrupo({ cartao, tipo, prestador, selos, verValor, tipoDe, currentUser, aoAbrirGrupo, aoAbrirOrdem, aoImprimir, aoMover, aoComecarArraste, aoTerminarArraste }: { cartao?: any; tipo?: any; prestador?: any; selos?: any; verValor?: any; tipoDe?: any; currentUser?: any; aoAbrirGrupo?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any; aoComecarArraste?: any; aoTerminarArraste?: any }) {
+function CartaoDeGrupo({ cartao, tipo, prestador, selos, verValor, tipoDe, currentUser, aoAbrirGrupo, aoAbrirOrdem, aoImprimir, aoMover, aoComecarArraste, aoTerminarArraste }: { cartao?: any; tipo?: any; prestador?: any; selos?: any; verValor?: any; tipoDe?: any; currentUser: UsuarioLogado; aoAbrirGrupo?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any; aoComecarArraste?: any; aoTerminarArraste?: any }) {
   const { servicos, base } = cartao;
   const movs = movimentosEmComum(servicos, tipoDe, currentUser);
   const soma = verValor ? somaDoGrupo(servicos) : null;
@@ -111,7 +112,7 @@ function CartaoDeGrupo({ cartao, tipo, prestador, selos, verValor, tipoDe, curre
   );
 }
 
-export function QuadroDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, ver, aoAbrir, aoAbrirGrupo, aoAbrirOrdem, aoImprimir, aoMover }: { servicos?: any; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje?: any; currentUser?: any; verValor?: any; ver?: any; aoAbrir?: any; aoAbrirGrupo?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any }) {
+export function QuadroDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, ver, aoAbrir, aoAbrirGrupo, aoAbrirOrdem, aoImprimir, aoMover }: { servicos?: any; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: any; ver?: any; aoAbrir?: any; aoAbrirGrupo?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any }) {
   const arrastando = useRef<any[] | null>(null);
   const [soltarEm, setSoltarEm] = useState<string | null>(null);
   const tipoDe = (s: any) => mapaTipos.get(s.tipo_id);

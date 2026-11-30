@@ -9,6 +9,7 @@ import { mdiCalendarMonthOutline, mdiAccountGroupOutline, mdiAccountOutline } fr
 import { ehAdminOuGerente } from './utils/permissoes';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import { ParticipantesPicker, ListaParticipantes, participantesDe, ehDonoDoItem, filtroDonoOuParticipante, novosParticipantes, notificarParticipantes } from './Participantes';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // Etapa 12e5 (04/10/2026): a parte visual desta tela passou para as peças do design system (Chips, Botao, Faixa, a janela do sistema
 // e as classes acn-cal-*), no lugar do estilo pintado à mão em cada elemento. Só aparência: os cliques, as gravações, as leituras,
@@ -265,7 +266,7 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
 // ─────────────────────────────────────────────────────────────────────────────
 // CALENDÁRIO TAB
 // ─────────────────────────────────────────────────────────────────────────────
-export default function CalendarioTab({ currentUser }: { currentUser: any }) {
+export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [modo, setModo]           = useState<'mes' | 'semana'>('mes');
   const [cursor, setCursor]       = useState(new Date());
   const [setorFiltro, setSetorFiltro] = useFiltroNoEndereco({ tela: 'calendario', chave: 'setor', padrao: 'todos', validar: v => SETORES.some(s => s.id === v) });   // `#/calendario?setor=sac`

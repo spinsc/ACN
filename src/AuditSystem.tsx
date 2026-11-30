@@ -19,6 +19,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from './supabaseClient';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // Campos técnicos que nunca fazem sentido auditar (timestamps de "atualizado
 // em", geridos pelo próprio salvamento, não são "uma alteração" em si).
@@ -111,7 +112,7 @@ export async function logChange({ module, entityType, entityId, changeType, oldR
 // useAuditHistory — histórico paginado de um registro específico.
 // ─────────────────────────────────────────────────────────────────────────────
 export function useAuditHistory(entityType: any, entityId: any, { pageSize = 20 } = {}) {
-  const [itens, setItens] = useState([]);
+  const [itens, setItens] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [temMais, setTemMais] = useState(false);
   const paginaRef = useRef(0);
@@ -144,8 +145,8 @@ export function useAuditHistory(entityType: any, entityId: any, { pageSize = 20 
 // tempo real do banco, que era o maior gasto de CPU). Relê ao voltar para a aba do
 // navegador, no máximo uma vez por minuto; nenhuma consulta periódica nova.
 // ─────────────────────────────────────────────────────────────────────────────
-export function useUnreadChanges(entityType: any, entityId: any, currentUser: any) {
-  const [naoLidos, setNaoLidos] = useState([]); // linhas de audit_log não vistas
+export function useUnreadChanges(entityType: any, entityId: any, currentUser: UsuarioLogado) {
+  const [naoLidos, setNaoLidos] = useState<any[]>([]); // linhas de audit_log não vistas
   const [loading, setLoading] = useState(true);
 
   const buscar = useCallback(async () => {
@@ -194,7 +195,7 @@ export function useUnreadChanges(entityType: any, entityId: any, currentUser: an
 // usuário atual. 26/11/2026 (alívio de CPU do Supabase, F0.4 do plano de migração): não escuta mais o audit_log ao vivo; recalcula
 // quando a lista muda ou quando a pessoa volta para a aba (no máximo uma vez por minuto).
 // ─────────────────────────────────────────────────────────────────────────────
-export function useUnreadMap(entityType: any, entityIds: any, currentUser: any) {
+export function useUnreadMap(entityType: any, entityIds: any, currentUser: UsuarioLogado) {
   const [naoLidoSet, setNaoLidoSet] = useState(() => new Set());
   const [releitura, setReleitura] = useState(0);
   const idsKey = (entityIds || []).filter(Boolean).map(String).sort().join(',');
@@ -276,7 +277,7 @@ export function useUnreadMap(entityType: any, entityIds: any, currentUser: any) 
 // useMarkAsRead — expõe marcarComoLido(), pra chamar explicitamente ao SAIR da
 // tela (fechar modal) — nunca automaticamente só porque os dados carregaram.
 // ─────────────────────────────────────────────────────────────────────────────
-export function useMarkAsRead(entityType: any, entityId: any, currentUser: any) {
+export function useMarkAsRead(entityType: any, entityId: any, currentUser: UsuarioLogado) {
   const marcarComoLido = useCallback(async () => {
     if (!entityType || !entityId || !currentUser?.id) return;
     await supabase.from('entity_views').upsert({
@@ -301,7 +302,7 @@ export function useMarkAsRead(entityType: any, entityId: any, currentUser: any) 
 //   <div style={itemNaoLido(item.id) ? {background:'#fefce8', border:'1px solid #fde047'} : {}}>...</div>
 //   const fechar = () => { marcarComoLido(); setModal(null); };
 // ─────────────────────────────────────────────────────────────────────────────
-export function useFieldHighlight(entityType: any, entityId: any, currentUser: any) {
+export function useFieldHighlight(entityType: any, entityId: any, currentUser: UsuarioLogado) {
   const { camposNaoLidos, naoLidos, temNaoLidos, limparLocal } = useUnreadChanges(entityType, entityId, currentUser);
   const marcarComoLidoBase = useMarkAsRead(entityType, entityId, currentUser);
   // Marca no banco E limpa o destaque local na hora — importante pra telas

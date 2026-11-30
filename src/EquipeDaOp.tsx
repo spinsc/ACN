@@ -29,6 +29,7 @@ import { confirmar } from './Feedback';
 import { ColaboradorSelect, useColaboradores } from './ColaboradorSelect';
 import { DEPTOS } from './RhDepartamentos';
 import { podeEditarEquipeDaOp } from './utils/permissoes';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export const PAPEIS_EQUIPE = [
   { papel: 'responsavel', titulo: 'Adaptação — responsáveis', rotulo: 'Responsável', setorLog: 'Producao',
@@ -100,10 +101,10 @@ export function faltaApontar(op: any, situacao: any) {
 // ─────────────────────────────────────────────────────────────────────────────
 // A janela
 // ─────────────────────────────────────────────────────────────────────────────
-export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }: { opl: any; currentUser: any; aoFechar: any; aoMudar?: any }) {
+export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }: { opl: any; currentUser: UsuarioLogado; aoFechar: () => void; aoMudar?: any }) {
   const usuario = currentUser || lerUsuario();
   const { list: colaboradores } = useColaboradores();
-  const [op, setOp] = useState(null);
+  const [op, setOp] = useState<any>(null);
   const [linhas, setLinhas] = useState([]);
   const [cadastroRh, setCadastroRh] = useState<Record<string, any>>({});
   const [unidades, setUnidades] = useState([]);
@@ -290,9 +291,9 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
 // ─────────────────────────────────────────────────────────────────────────────
 // O resumo que o detalhe da OP mostra (quem trabalhou) + o botão que abre a janela
 // ─────────────────────────────────────────────────────────────────────────────
-export function EquipeDaOpResumo({ opl, currentUser }: { opl?: any; currentUser?: any }) {
+export function EquipeDaOpResumo({ opl, currentUser }: { opl?: any; currentUser: UsuarioLogado }) {
   const usuario = currentUser || lerUsuario();
-  const [dados, setDados] = useState(null);
+  const [dados, setDados] = useState<any>(null);
   const [abrindo, setAbrindo] = useState(false);
   const recarregar = async () => { if (opl?.id) setDados(await carregarEquipeDaOp(opl.id)); };
   useEffect(() => { recarregar(); }, [opl?.id]);

@@ -9,10 +9,11 @@ import { Botao, Faixa, Selo } from './Interface';
 import { resumoDosServicos } from './TerceirosAcoes';
 import { diaCurto, diaCompleto, diaDoInstante } from './TerceirosPecas';
 import { lerSaidasEmAberto, ligarSaida, servicosQueLigamSaida, servicosQueDesligamSaida, podeIrParaAVistoria } from './TerceirosVistoria';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ═══ LIGAR A UMA SAÍDA QUE JÁ EXISTE ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** `aoGravar(linhasGravadas, servicosDeAntes)` recebe o que o banco confirmou. A lista são as saídas que ainda não voltaram (as 200 mais recentes). */
-export function ModalLigarSaida({ servicos, tipos, onClose, aoGravar, aoRecarregar }: { servicos?: any; tipos?: any; onClose?: any; aoGravar?: any; aoRecarregar?: any }) {
+export function ModalLigarSaida({ servicos, tipos, onClose, aoGravar, aoRecarregar }: { servicos?: any; tipos?: any; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
   const tipoDe = (s: any) => tipos.find((t: any) => t.id === s.tipo_id);
   const ids = servicos.map((s: any) => s.id);
   const [saidas, setSaidas] = useState<any>({ lista: [], erro: null, lendo: true });
@@ -91,7 +92,7 @@ function porSaida(ligados: any[]): { id: string; base: any; quantos: number }[] 
  * Como está a saída da vistoria do que a janela mostra e o que dá para fazer: `aoRegistrar(servicos)` leva à Vistoria já preenchida, `aoLigar(servicos)` abre a janela de escolha e
  * `aoDesligar(servicos)` pede o motivo e desliga. Cada botão recebe só os serviços que a pessoa pode mexer e que a regra aceita (cancelados e já ligados ficam de fora do que liga).
  */
-export function CaixaDaSaida({ servicos, currentUser, tipoDe, hoje, aoRegistrar, aoLigar, aoDesligar }: { servicos?: any; currentUser?: any; tipoDe?: any; hoje?: any; aoRegistrar?: any; aoLigar?: any; aoDesligar?: any }) {
+export function CaixaDaSaida({ servicos, currentUser, tipoDe, hoje, aoRegistrar, aoLigar, aoDesligar }: { servicos?: any; currentUser: UsuarioLogado; tipoDe?: any; hoje?: any; aoRegistrar?: any; aoLigar?: any; aoDesligar?: any }) {
   const ativos = servicos.filter((s: any) => s.status !== 'cancelado');
   if (!ativos.length) return null;
   const ligados = ativos.filter((s: any) => s.vistoria_id);

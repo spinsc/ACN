@@ -13,6 +13,7 @@ import { confirmar } from './Feedback';
 import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPaperclip, mdiClose, mdiPencilRulerOutline, mdiLoading } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export async function arquivosDoProduto(produtoId: string) {
   if (!produtoId) return [];
@@ -22,7 +23,7 @@ export async function arquivosDoProduto(produtoId: string) {
 }
 
 export function ProdutoArquivos({ produtoId, currentUser, somenteLeitura = false, compacto = false }: {
-  produtoId: string; currentUser?: any; somenteLeitura?: boolean; compacto?: boolean;
+  produtoId: string; currentUser?: UsuarioLogado; somenteLeitura?: boolean; compacto?: boolean;
 }) {
   const [lista, setLista] = useState<any[]>([]);
   const [enviando, setEnviando] = useState(false);

@@ -11,6 +11,7 @@ import { Faixa, Botao } from './Interface';
 import { ProdutoArquivos } from './ProdutoArquivos';
 import { custoComImpostos, precoUnitario } from './FormacaoCalculo';
 import { CampoMoeda } from './CampoMoeda';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const CATEGORIAS_DEFAULT = [
@@ -1161,7 +1162,7 @@ function BomViewer({ produto, onClose }: any) {
 }
 
 // ─── Componente principal ─────────────────────────────────────────────────────
-export default function CadastroProdutosTab({ currentUser }: { currentUser: any }) {
+export default function CadastroProdutosTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [produtos, setProdutos]       = useState<any[]>([]);
   const [loading, setLoading]         = useState(true);
   const [busca, setBusca]             = useState('');

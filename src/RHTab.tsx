@@ -27,6 +27,7 @@ import Icone from './Icone';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { mdiFilePdfBox, mdiPlus, mdiClipboardTextOutline, mdiPrinterOutline, mdiChevronDown, mdiChevronRight, mdiChevronUp, mdiPencilOutline, mdiTrashCanOutline, mdiAccountGroupOutline, mdiAccountOffOutline, mdiTimerOutline, mdiChartBoxOutline, mdiClose, mdiCheck, mdiInformationOutline, mdiTshirtCrewOutline, mdiFileDocumentOutline, mdiCalendarRange, mdiAccountOutline, mdiAccountWrenchOutline, mdiCashMultiple, mdiMagnify, mdiCheckCircleOutline, mdiClockOutline, mdiAccountMultipleOutline } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONSTANTES
@@ -178,7 +179,7 @@ const CAMPOS_EXTRAS_FUNC = ['sexo', 'empresa', 'nome_completo', 'atividades_exer
 
 // R17 (13/10/2026): a consulta de CEP própria do RH (só o ViaCEP) saiu; o cadastro usa o CampoCep de todo o sistema (ViaCEP e BrasilAPI, Cep.ts)
 
-function ModalFuncionario({ func, onClose, onSaved, currentUser, departamentos = [], erroDepartamentos = '', cargos = [], erroCargos = '' }: { func?: any; onClose?: any; onSaved?: any; currentUser?: any; departamentos?: any; erroDepartamentos?: any; cargos?: any; erroCargos?: any }) {
+function ModalFuncionario({ func, onClose, onSaved, currentUser, departamentos = [], erroDepartamentos = '', cargos = [], erroCargos = '' }: { func?: any; onClose: () => void; onSaved?: any; currentUser: UsuarioLogado; departamentos?: any; erroDepartamentos?: any; cargos?: any; erroCargos?: any }) {
   const { campoDestaque, marcarComoLido } = useFieldHighlight('rh_funcionarios', func?.id, currentUser);
   const fecharModal = () => { marcarComoLido(); onClose(); };
   const vazio = {
@@ -571,7 +572,7 @@ function ModalFuncionario({ func, onClose, onSaved, currentUser, departamentos =
 // ─────────────────────────────────────────────────────────────────────────────
 // MODAL — LANÇAR HORAS
 // ─────────────────────────────────────────────────────────────────────────────
-function ModalLancamento({ funcionarios, onClose, onSaved, lancEdit }: { funcionarios?: any; onClose?: any; onSaved?: any; lancEdit?: any }) {
+function ModalLancamento({ funcionarios, onClose, onSaved, lancEdit }: { funcionarios?: any; onClose: () => void; onSaved?: any; lancEdit?: any }) {
   const hoje = hojeISO();
   const [form, setForm] = useState(lancEdit ? {
     funcionario_id: lancEdit.funcionario_id,
@@ -688,7 +689,7 @@ function ModalLancamento({ funcionarios, onClose, onSaved, lancEdit }: { funcion
 // ─────────────────────────────────────────────────────────────────────────────
 // MODAL — AUTORIZAÇÃO DE SAÍDA/ENTRADA
 // ─────────────────────────────────────────────────────────────────────────────
-function ModalAutorizacao({ funcionarios, onClose, onSaved }: { funcionarios?: any; onClose?: any; onSaved?: any }) {
+function ModalAutorizacao({ funcionarios, onClose, onSaved }: { funcionarios?: any; onClose: () => void; onSaved?: any }) {
   const hoje = hojeISO();
   const [form, setForm] = useState({ funcionario_id:'', tipo:'Saída Antecipada', data:hoje, hora_saida:'', hora_retorno:'', motivo:'', aprovado_por:'' });
   const [salvando, setSalvando] = useState(false);
@@ -799,7 +800,7 @@ function ModalAutorizacao({ funcionarios, onClose, onSaved }: { funcionarios?: a
 // ─────────────────────────────────────────────────────────────────────────────
 // SEÇÃO — PAINEL DE STATUS
 // ─────────────────────────────────────────────────────────────────────────────
-function PainelStatus({ funcionarios, onRefresh, onEdit, onDelete, onDesligar, currentUser }: { funcionarios?: any; onRefresh?: any; onEdit?: any; onDelete?: any; onDesligar?: any; currentUser?: any }) {
+function PainelStatus({ funcionarios, onRefresh, onEdit, onDelete, onDesligar, currentUser }: { funcionarios?: any; onRefresh?: any; onEdit?: any; onDelete?: any; onDesligar?: any; currentUser: UsuarioLogado }) {
   const [collapsed, setCollapsed] = useState(false);
   const ativos = funcionarios.filter((f: any) => f.ativo);
   const { naoLidoSet } = useUnreadMap('rh_funcionarios', ativos.map((f: any) => f.id), currentUser);
@@ -892,7 +893,7 @@ const MOTIVOS_DESLIGAMENTO = [
 ];
 const diaBR = (d: any) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
 
-function ModalDesligar({ func, corrigindo, onClose, onSalvo, currentUser }: { func?: any; corrigindo?: any; onClose?: any; onSalvo?: any; currentUser?: any }) {
+function ModalDesligar({ func, corrigindo, onClose, onSalvo, currentUser }: { func?: any; corrigindo?: any; onClose: () => void; onSalvo?: any; currentUser: UsuarioLogado }) {
   const [data, setData] = useState(func.data_desligamento ? String(func.data_desligamento).slice(0, 10) : hojeISO());
   const [motivo, setMotivo] = useState(func.motivo_desligamento || '');
   const [salvando, setSalvando] = useState(false);
@@ -993,7 +994,7 @@ function PainelDesligados({ desligados, onCorrigir, onReativar }: { desligados?:
 // ─────────────────────────────────────────────────────────────────────────────
 // SEÇÃO — BANCO DE HORAS
 // ─────────────────────────────────────────────────────────────────────────────
-function BancoHoras({ funcionarios, lancamentos, currentUser, onRefresh }: { funcionarios?: any; lancamentos?: any; currentUser?: any; onRefresh?: any }) {
+function BancoHoras({ funcionarios, lancamentos, currentUser, onRefresh }: { funcionarios?: any; lancamentos?: any; currentUser: UsuarioLogado; onRefresh?: any }) {
   const hoje = new Date();
   const [mes, setMes] = useState(hoje.getMonth()+1);
   const [ano, setAno] = useState(hoje.getFullYear());
@@ -1737,7 +1738,7 @@ function RelatoriosRH({ funcionarios, lancamentos }: { funcionarios?: any; lanca
 // SEÇÃO — RELATÓRIO DE TÉCNICOS
 // ─────────────────────────────────────────────────────────────────────────────
 function RelatorioTecnicos({ funcionarios }: { funcionarios?: any }) {
-  const [dados, setDados] = useState([]);
+  const [dados, setDados] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
   const [filtroNome, setFiltroNome] = useState('');
@@ -1976,7 +1977,7 @@ function RelatorioTecnicos({ funcionarios }: { funcionarios?: any }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // SEÇÃO — COMISSÕES DE TÉCNICOS
 // ─────────────────────────────────────────────────────────────────────────────
-function ComissoesRH({ funcionarios, currentUser }: { funcionarios?: any; currentUser?: any }) {
+function ComissoesRH({ funcionarios, currentUser }: { funcionarios?: any; currentUser: UsuarioLogado }) {
   const hoje = new Date();
   const [mes, setMes]     = useState(hoje.getMonth() + 1);
   const [ano, setAno]     = useState(hoje.getFullYear());
@@ -2351,7 +2352,7 @@ function HistoricoComissoes({ funcionarios }: { funcionarios?: any }) {
 // não a aba "rh" inteira liberada (ver isVisible/SIDEBAR_GROUPS em
 // DashboardTab.tsx e a seção "RH — Acesso Restrito" em AdminTab.tsx).
 // ─────────────────────────────────────────────────────────────────────────────
-export function ComissoesTecnicosStandalone({ currentUser }: { currentUser?: any }) {
+export function ComissoesTecnicosStandalone({ currentUser }: { currentUser: UsuarioLogado }) {
   const [funcionarios, setFuncionarios] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -2473,7 +2474,7 @@ function VisaoGeralRH({ resumo, funcionarios, incompletos, onAbrirFicha, onIrPar
 // ─────────────────────────────────────────────────────────────────────────────
 // COMPONENTE PRINCIPAL
 // ─────────────────────────────────────────────────────────────────────────────
-export default function RHTab({ currentUser }: { currentUser?: any }) {
+export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [funcionarios, setFuncionarios]   = useState<any[]>([]);
   const [desligados, setDesligados]       = useState<any[]>([]);
   const [modalDesligar, setModalDesligar] = useState<any>(null);

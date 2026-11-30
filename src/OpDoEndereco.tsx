@@ -14,6 +14,7 @@ import { anexarValoresDaOp } from './OpValores';
 import { aoMudarEndereco } from './EnderecoDoNavegador';
 import { ehCodigoInterno, normalizarChave } from './Rotas';
 import { chaveDaOpNoEndereco, informarTelaDeBaixo, janelaDaOpEstaAberta, tirarEnderecoDaOp } from './OpNoEndereco';
+import type { UsuarioLogado } from './UsuarioLogado';
 import './endereco.css';
 
 /** Lê a OP pela chave do endereço: o código interno (uuid) ou o número. Devolve `{ op, erro }`: `erro` preenchido = a leitura falhou; os dois vazios = não achou. */
@@ -33,7 +34,7 @@ async function lerOpDoEndereco(chave: string): Promise<{ op: any | null; erro: s
   return { op: comValor.op, erro: '' };
 }
 
-export default function OpDoEndereco({ currentUser, tela }: { currentUser?: any; tela?: string }) {
+export default function OpDoEndereco({ currentUser, tela }: { currentUser: UsuarioLogado; tela?: string }) {
   const [chave, setChave] = useState<string | null>(() => chaveDaOpNoEndereco());
   const [op, setOp] = useState<any | null>(null);
   const [carregando, setCarregando] = useState(false);

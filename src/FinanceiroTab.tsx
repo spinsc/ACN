@@ -32,6 +32,7 @@ import { useAbaNoEndereco } from './AbaNoEndereco';
 import { aoMudarEndereco, enderecoAtual } from './EnderecoDoNavegador';
 import { registroDaTelaNoEndereco } from './Rotas';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // Abas do Financeiro: centros de custo (o que já existia), conciliação bancária, o kanban de tarefas e (Etapa 15e) o custo por OP.
 // Etapa 12e9 (05/10/2026): o seletor escuro escrito à mão virou as abas do guia (`Abas`); os nomes e a ordem são os de antes.
@@ -407,7 +408,7 @@ function SecaoFaturamentoCompras({ faturamentos, onAtualizar, currentUser }: any
 }
 
 // ─── Componente principal ─────────────────────────────────────────────────────
-export default function FinanceiroTab({ currentUser }: { currentUser: any }) {
+export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [centros,  setCentros]  = useState<any[]>([]);
   const [compras,  setCompras]  = useState<any[]>([]);
   const [despesas, setDespesas] = useState<any[]>([]);

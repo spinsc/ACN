@@ -91,9 +91,10 @@ import OpDoEndereco from './OpDoEndereco';
 import { abrirOpPeloEndereco } from './OpNoEndereco';
 import { normalizarBusca, palavrasDaBusca, combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { ligarColunaDeAcoesFixa } from './ColunaAcoesFixa';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 
-interface Props { currentUser: any; onLogout: () => void; }
+interface Props { currentUser: UsuarioLogado; onLogout: () => void; }
 
 const METRICAS_CONFIG = [
   { key: 'engenharia',   nome: 'Engenharia',   desc: 'Lead time liberação BOM',               meta: 8,  tol: 16,  campo: 'tempo_engenharia_horas',   diretriz: 'Parâmetros normais mantidos.' },

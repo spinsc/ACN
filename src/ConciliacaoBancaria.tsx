@@ -23,6 +23,7 @@ import { diaISO, Faixa, Botao, Selo } from './Interface';
 import { lerEntregasDosPedidos, entregasDoPedido } from './ComprasEntregas';
 import Icone from './Icone';
 import { mdiTrayArrowDown, mdiTagOutline } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // Etapa 12e3 (04/10/2026): a parte visual desta tela passou para as peças do design system (Botao, Selo, Faixa e as
 // classes acn-kpi / acn-filtros / acn-tabela / acn-quadro), no lugar do estilo pintado à mão em cada elemento. Só aparência:
@@ -192,7 +193,7 @@ function Kpi({ rotulo, valor, tom, sub = '' }: { rotulo?: any; valor?: any; tom?
 }
 
 // ── Importação ──────────────────────────────────────────────────────────────
-function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { currentUser?: any; contaPadrao?: any; onClose?: any; onImportado?: any }) {
+function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { currentUser: UsuarioLogado; contaPadrao?: any; onClose: () => void; onImportado?: any }) {
   const [lido, setLido] = useState<any>(null);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [conta, setConta] = useState(contaPadrao || '');
@@ -274,7 +275,7 @@ function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { cur
 }
 
 // ── Conciliar um lançamento ─────────────────────────────────────────────────
-function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, onFeito, onFechar }: { l?: any; candidatos?: any; jaUsados?: any; leituraFalhou?: any; currentUser?: any; onFeito?: any; onFechar?: any }) {
+function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, onFeito, onFechar }: { l?: any; candidatos?: any; jaUsados?: any; leituraFalhou?: any; currentUser: UsuarioLogado; onFeito?: any; onFechar: () => void }) {
   const [busca, setBusca] = useState('');
   const [centro, setCentro] = useState<string | null>(l.centro_custo_id || null);
   const [obs, setObs] = useState(l.observacao || '');
@@ -332,7 +333,7 @@ function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, 
 }
 
 // ── Tela ─────────────────────────────────────────────────────────────────────
-export default function ConciliacaoBancaria({ currentUser }: { currentUser?: any }) {
+export default function ConciliacaoBancaria({ currentUser }: { currentUser: UsuarioLogado }) {
   const hoje = new Date();
   const [mes, setMes] = useState(String(hoje.getMonth() + 1).padStart(2, '0'));
   const [ano, setAno] = useState(String(hoje.getFullYear()));

@@ -5,6 +5,7 @@ import { mdiClose } from '@mdi/js';
 import { supabase } from './supabaseClient';
 import { Botao, Faixa, SelectMultiplo } from './Interface';
 import { logChange } from './AuditSystem';
+import type { UsuarioLogado } from './UsuarioLogado';
 import {
   BOXES, boxesDaOp, textoDosBoxes, erroDosBoxes, ocupacaoDosBoxes, conflitosDeBox, planejarTrocaDeBox, fraseDaTroca, estaNoBox,
 } from './ProducaoBoxes';
@@ -29,7 +30,7 @@ export function SeletorDeBoxes({ valores, onChange, ocupacao = {} }: { valores: 
 }
 
 /** Janela "BOX do carro": informa ou troca o BOX de uma OP em produção, guardando por onde o carro já passou. */
-export function ModalBoxDaOp({ opl, opls = [], currentUser, onClose, onSaved }: { opl?: any; opls?: any; currentUser?: any; onClose?: any; onSaved?: any }) {
+export function ModalBoxDaOp({ opl, opls = [], currentUser, onClose, onSaved }: { opl?: any; opls?: any; currentUser: UsuarioLogado; onClose: () => void; onSaved?: any }) {
   const [boxes, setBoxes] = useState<string[]>(boxesDaOp(opl));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);

@@ -7,8 +7,9 @@ import React from 'react';
 import { CamposDaReserva } from './ReservaDeVeiculoModal';
 import { erroDaReserva } from './ViagemReservas';
 import { hojeISO } from './Interface';
+import type { UsuarioLogado } from './UsuarioLogado';
 
-export const veiculoVazio = (currentUser?: any) => ({ usar: false, frota_id: '', data_inicio: hojeISO(), data_fim: hojeISO(), motivo: '', observacao: '', responsavel_nome: currentUser?.nome || '' });
+export const veiculoVazio = (currentUser: UsuarioLogado) => ({ usar: false, frota_id: '', data_inicio: hojeISO(), data_fim: hojeISO(), motivo: '', observacao: '', responsavel_nome: currentUser?.nome || '' });
 
 /** O que falta para a reserva da Nova Demanda poder ser gravada; vazio = pode (ou a demanda não usa veículo). */
 export const erroDoVeiculoDaDemanda = (v: any) => (v?.usar ? erroDaReserva(v, hojeISO(), true) : '');

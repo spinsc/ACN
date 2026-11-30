@@ -10,12 +10,13 @@ import { combinaBusca } from './SearchUtils';
 import { CampoTelefone } from './CampoTelefone';
 import { CampoCep } from './CampoCep';
 import { conferirCepAntesDeSalvar } from './Cep';
+import type { UsuarioLogado } from './UsuarioLogado';
 import {
   CATEGORIAS_DE_FORNECEDOR, FORM_VAZIO_FORNECEDOR, formDoFornecedor, formatarDocumento, salvarFornecedor, mudarAtivoDoFornecedor, contarCotacoesDosFornecedores,
 } from './ComprasFornecedores';
 
 /** Janela de cadastro/edição. `aoSalvar(fornecedor)` recebe o registro gravado (a cotação o usa para já escolher o fornecedor). `nomeInicial` vem do que a pessoa digitou na cotação. */
-export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '', onClose, aoSalvar, currentUser }: { fornecedor?: any; existentes?: any; nomeInicial?: any; onClose?: any; aoSalvar?: any; currentUser?: any }) {
+export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '', onClose, aoSalvar, currentUser }: { fornecedor?: any; existentes?: any; nomeInicial?: any; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
   const [form, setForm] = useState(() => ({ ...formDoFornecedor(fornecedor), ...(fornecedor ? {} : { nome: nomeInicial }) }));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -92,7 +93,7 @@ export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '
 }
 
 /** A aba "Fornecedores": lista, busca, filtro por situação, cadastrar, editar, desativar e reativar. */
-export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }: { fornecedores?: any; erro?: any; onMudou?: any; currentUser?: any }) {
+export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }: { fornecedores?: any; erro?: any; onMudou?: any; currentUser: UsuarioLogado }) {
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('ativos');
   const [modal, setModal] = useState<any>(null);       // { fornecedor } | {}

@@ -52,6 +52,7 @@ import { Faixa, hojeISO, Botao } from './Interface';
 // pausa e horas úteis (16/10/2026): a conta fica em HorarioDemanda.ts, o relógio e as perguntas da tela em PausaDaDemanda.tsx
 import { abrirTrecho, fecharTrecho, situacaoDoRelogio, fmtTempo, dentroDoExpediente } from './HorarioDemanda';
 import { useAgora, confirmarAbertura, entradaDoRelogio, FaixaDoRelogio, tempoEmTexto, tempoDasEtapas, tempoDaDemandaComEtapas } from './PausaDaDemanda';
+import type { UsuarioLogado } from './UsuarioLogado';
 import {
   ItensDemandaEditor, ItensDemandaView, VinculosEditor, VinculosView, CATEGORIA_DO_SETOR,
   itemVazio, itensPreenchidos, vinculosDaDemanda, camposDosVinculos,
@@ -142,7 +143,7 @@ function etapaVencida(e: any) {
 // ─────────────────────────────────────────────────────────────────────────────
 // CARD DE ETAPA (dentro do ModalDetalhe)
 // ─────────────────────────────────────────────────────────────────────────────
-function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora }: { etapa?: any; idx?: any; total?: any; onUpdate?: any; currentUser?: any; demandaId?: any; agora?: any }) {
+function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora }: { etapa?: any; idx?: any; total?: any; onUpdate?: any; currentUser: UsuarioLogado; demandaId?: any; agora?: any }) {
   const [obsExec, setObsExec] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [mostrarReprog, setMostrarReprog] = useState(false);
@@ -398,7 +399,7 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
 // MODAL DE DETALHE / EDIÇÃO
 // ─────────────────────────────────────────────────────────────────────────────
 // 26/11/2026 (Fase 5 do plano de endereços): exportada para o `DemandaDoEndereco` abri-la por cima de qualquer tela, quando o endereço #/demanda/<código> a pede
-export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh }: { demanda?: any; currentUser?: any; onClose?: any; onRefresh?: any }) {
+export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh }: { demanda?: any; currentUser: UsuarioLogado; onClose: () => void; onRefresh?: any }) {
   const [d, setD] = useState(initial);
   useEnderecoDaDemanda(d, onClose);   // a janela da demanda tem endereço próprio (#/demanda/<código>), seja qual for o painel que a abriu
   const agora = useAgora();   // o relógio da tela: a pausa das 17:48 aparece sem ninguém recarregar
@@ -1250,7 +1251,7 @@ const etapaVazia = (num: number) => ({
 });
 
 export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoInicial, origem, onClose, onSaved }: {
-  currentUser: any;
+  currentUser: UsuarioLogado;
   setor?: string;
   // Quando presente com mais de 1 opção, mostra um seletor "Setor de Destino"
   // no topo do form — substitui o antigo "Enviar Demanda para Setor" (botões
@@ -1718,7 +1719,7 @@ function DemandaCard({ d, onClick, grupo, agora }: any) {
 // PAINEL PRINCIPAL
 // ─────────────────────────────────────────────────────────────────────────────
 export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino, abrirComVinculo, onAbrirComVinculoConsumido }: {
-  currentUser: any;
+  currentUser: UsuarioLogado;
   setor: string;
   // Quando presente, o "+ Nova Demanda" ganha um seletor de setor de destino
   // (substitui o antigo "Enviar Demanda para Setor" que existia em algumas telas).

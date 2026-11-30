@@ -20,6 +20,7 @@ import { enviarAnexos, retirarArquivosSoltos, enderecoDoAnexo, tamanhoLegivel, d
 import { juntarPecas, textoDasPecas } from './TerceirosContrato';
 import { lerValorDigitado } from './LerValor';
 import { diaCompleto } from './TerceirosPecas';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const comum = (servicos: any[], campo: string): string => {
   const v = new Set(servicos.map(s => s[campo] || ''));
@@ -33,7 +34,7 @@ function opcoesDoPrestadorDaOrdem(prestadores: any[], servicos: any[], atualId =
     .map(p => ({ id: p.id, rotulo: p.ativo ? p.nome : `${p.nome} (inativo)` }));
 }
 
-const CabecalhoDaJanela = ({ titulo, onClose }: { titulo?: any; onClose?: any }) => (
+const CabecalhoDaJanela = ({ titulo, onClose }: { titulo?: any; onClose: () => void }) => (
   <div className="acn-modal-cab">
     <span className="modal-title">{titulo}</span>
     <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
@@ -80,7 +81,7 @@ function erroDosArquivos(arquivos: File[], jaTem = 0): string | null {
 
 // ═══ MONTAR ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** `aoGravar(resposta, servicosDeAntes)` recebe o que o banco confirmou (a ordem e todos os serviços). */
-export function ModalMontarOrdem({ servicos, tipos, prestadores, onClose, aoGravar, aoRecarregar }: { servicos?: any; tipos?: any; prestadores?: any; onClose?: any; aoGravar?: any; aoRecarregar?: any }) {
+export function ModalMontarOrdem({ servicos, tipos, prestadores, onClose, aoGravar, aoRecarregar }: { servicos?: any; tipos?: any; prestadores?: any; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
   const hoje = hojeISO();
   const ids = servicos.map((s: any) => s.id);
   const opcoes = useMemo(() => opcoesDoPrestadorDaOrdem(prestadores, servicos), [prestadores, ids.join(',')]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -146,7 +147,7 @@ export function ModalMontarOrdem({ servicos, tipos, prestadores, onClose, aoGrav
 }
 
 // ═══ ENVIAR ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-export function ModalEnviarOrdem({ ordem, servicos, onClose, aoGravar, aoRecarregar }: { ordem?: any; servicos?: any; onClose?: any; aoGravar?: any; aoRecarregar?: any }) {
+export function ModalEnviarOrdem({ ordem, servicos, onClose, aoGravar, aoRecarregar }: { ordem?: any; servicos?: any; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
   const hoje = hojeISO();
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [dataReal, setDataReal] = useState(hoje);
@@ -209,7 +210,7 @@ export function ModalEnviarOrdem({ ordem, servicos, onClose, aoGravar, aoRecarre
 
 // ═══ RETORNO ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** Fecha a ordem: o dia em que as peças voltaram e o valor final de CADA serviço (obrigatório, até para quem não vê valores: o mesmo do "dar como realizado"). */
-export function ModalRetornoDaOrdem({ ordem, servicos, currentUser, onClose, aoGravar, aoRecarregar }: { ordem?: any; servicos?: any; currentUser?: any; onClose?: any; aoGravar?: any; aoRecarregar?: any }) {
+export function ModalRetornoDaOrdem({ ordem, servicos, currentUser, onClose, aoGravar, aoRecarregar }: { ordem?: any; servicos?: any; currentUser: UsuarioLogado; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
   const hoje = hojeISO();
   const veV = veValores(currentUser);
   const ids = servicos.map((s: any) => s.id);
@@ -289,7 +290,7 @@ export function ModalRetornoDaOrdem({ ordem, servicos, currentUser, onClose, aoG
 
 // ═══ EDITAR ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** Antes do envio: prestador, dia do envio, previsão e observação. Depois do envio: previsão, observação e a cópia assinada (trocar ou acrescentar). */
-export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGravar, aoRecarregar }: { ordem?: any; servicos?: any; prestadores?: any; onClose?: any; aoGravar?: any; aoRecarregar?: any }) {
+export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGravar, aoRecarregar }: { ordem?: any; servicos?: any; prestadores?: any; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
   const hoje = hojeISO();
   const montada = ordem.status === 'montada';
   const opcoes = useMemo(() => opcoesDoPrestadorDaOrdem(prestadores, servicos, ordem.prestador_id), [prestadores, servicos.length, ordem.prestador_id]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -385,7 +386,7 @@ export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGrav
 }
 
 // ═══ INCLUIR MAIS SERVIÇOS ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-export function ModalIncluirNaOrdem({ ordem, todos, mapaTipos, prestador, onClose, aoGravar, aoRecarregar }: { ordem?: any; todos?: any; mapaTipos?: any; prestador?: any; onClose?: any; aoGravar?: any; aoRecarregar?: any }) {
+export function ModalIncluirNaOrdem({ ordem, todos, mapaTipos, prestador, onClose, aoGravar, aoRecarregar }: { ordem?: any; todos?: any; mapaTipos?: any; prestador?: any; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
   const candidatos = useMemo(() => candidatosParaOrdem(todos, mapaTipos).filter((s: any) => !prestador || prestadorFazOTipo(prestador, s.tipo_id)), [todos, mapaTipos, prestador]);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [erro, setErro] = useState('');

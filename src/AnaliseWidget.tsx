@@ -9,6 +9,7 @@ import { pedirTexto, confirmar } from './Feedback';
 import { diaBR, Botao, Selo } from './Interface';
 import Icone from './Icone';
 import { mdiPencilOutline, mdiClose, mdiCheck, mdiTimerSand, mdiMagnify, mdiPlus, mdiCancel, mdiCheckCircleOutline, mdiNoteTextOutline, mdiPaperclip, mdiFileDocumentOutline, mdiGavel, mdiHandshakeOutline, mdiCalendarClockOutline, mdiLinkVariant, mdiChevronUp, mdiChevronDown, mdiChevronRight } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONSTANTES DE SETORES
@@ -638,7 +639,7 @@ export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, orige
 // ─────────────────────────────────────────────────────────────────────────────
 // ANALISE WIDGET  (embutido nas abas de destino — Comercial, Engenharia, etc.)
 // ─────────────────────────────────────────────────────────────────────────────
-export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { setor: string; currentUser: any; onAbrirOrigem?: (origem: string, origemId: string) => void }) {
+export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { setor: string; currentUser: UsuarioLogado; onAbrirOrigem?: (origem: string, origemId: string) => void }) {
   const [analises, setAnalises]     = useState<any[]>([]);
   const [loading, setLoading]       = useState(true);
   const [expandido, setExpandido]   = useState<string|null>(null);

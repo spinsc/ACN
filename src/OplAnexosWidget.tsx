@@ -9,6 +9,7 @@ import { confirmar } from './Feedback';
 import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPaperclip, mdiClose, mdiClipboardTextOutline, mdiCurrencyUsd, mdiFileDocumentOutline, mdiImageOutline, mdiCheckCircleOutline, mdiFolderOutline } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -55,7 +56,7 @@ async function uploadOplAnexo(file: File, oplNumero: string): Promise<string | n
 // ─────────────────────────────────────────────────────────────────────────────
 // MODAL DE ANEXOS
 // ─────────────────────────────────────────────────────────────────────────────
-export function ModalAnexos({ opl, setor, currentUser, tipo: tipoFixo, onClose }: { opl?: any; setor?: any; currentUser?: any; tipo?: any; onClose?: any }) {
+export function ModalAnexos({ opl, setor, currentUser, tipo: tipoFixo, onClose }: { opl?: any; setor?: any; currentUser: UsuarioLogado; tipo?: any; onClose: () => void }) {
   const [anexos, setAnexos] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -250,7 +251,7 @@ export function useContagemAnexos(oplId: any): [number | null, () => void] {
   return [count, recarregar];
 }
 
-export default function OplAnexosWidget({ opl, setor, currentUser, tipoFixo = null, compact = true }: { opl?: any; setor?: any; currentUser?: any; tipoFixo?: any; compact?: any }) {
+export default function OplAnexosWidget({ opl, setor, currentUser, tipoFixo = null, compact = true }: { opl?: any; setor?: any; currentUser: UsuarioLogado; tipoFixo?: any; compact?: any }) {
   const [count, setCount] = useState<number | null>(null);
   const [modal, setModal] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);

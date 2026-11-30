@@ -18,7 +18,7 @@ import { ehAdminOuGerente } from './utils/permissoes';
 const usuarioAtual = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 
 export function RespostasDaOp({ op }: { op?: any }) {
-  const [estado, setEstado] = useState(null);   // { aplicavel, perguntas, respostas, pendentes, sit }
+  const [estado, setEstado] = useState<any>(null);   // { aplicavel, perguntas, respostas, pendentes, sit }
   const [falha, setFalha] = useState('');
   const [editando, setEditando] = useState(false);
   const [tick, setTick] = useState(0);

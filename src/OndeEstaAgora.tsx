@@ -144,7 +144,7 @@ export function OndeEstaCelula({ op, desde = null, pendencias = [], pendenciasNa
 /** Versão que busca os próprios dados: para o detalhe da OP, que pode receber uma linha
  *  parcial de uma lista (sem as datas dos marcos) — por isso relê a OP inteira. */
 export function OndeEstaAgoraAuto({ op, onAbrirDossie = null }: { op?: any; onAbrirDossie?: any }) {
-  const [dados, setDados] = useState(null);
+  const [dados, setDados] = useState<any>(null);
   useEffect(() => {
     if (!op?.id) return;
     let vivo = true;

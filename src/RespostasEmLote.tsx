@@ -29,6 +29,7 @@ import { confirmar } from './Feedback';
 import { Botao, Chips } from './Interface';
 import Icone from './Icone';
 import { mdiCarOutline, mdiAlertOutline } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 import {
   perguntasDaVenda, donaDaPergunta, ehPerguntaDaOp, respostasAutomaticas, itensConjunto, vendaTemConjunto, completarItensPeloNome,
   podarRespostas, respostasDasOps,
@@ -102,13 +103,13 @@ function ListaDePerguntas({ perguntas, efetivas, auto, onEscolher, resumo }: { p
  * "sai este, entra aquele" e, com a confirmação, ajusta a BOM gravada. Dentro de um editor de BOM (PCP/Engenharia) fica desligado: ali o painel de conferência mostra a
  * diferença e aplica na lista da própria janela — gravar a BOM por aqui seria desfeito quando a janela salvasse a lista que ela tem na tela.
  */
-export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaBom = false }: { ops?: any; currentUser?: any; onClose?: any; onSalvo?: any; aplicarNaBom?: any }) {
+export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaBom = false }: { ops?: any; currentUser: UsuarioLogado; onClose: () => void; onSalvo?: any; aplicarNaBom?: any }) {
   const [carregando, setCarregando] = useState(true);
   const [falha, setFalha] = useState('');
-  const [perguntas, setPerguntas] = useState([]);
+  const [perguntas, setPerguntas] = useState<any[]>([]);
   const [salvas, setSalvas] = useState<Record<string, any>>({});          // opl_id → { pergunta_id → { opcao_id, automatica } }
-  const [aplicaveis, setAplicaveis] = useState([]);
-  const [ignoradas, setIgnoradas] = useState({ semVeiculo: 0, semConjunto: 0, bloqueadas: [] });
+  const [aplicaveis, setAplicaveis] = useState<any[]>([]);
+  const [ignoradas, setIgnoradas] = useState<Record<string, any>>({ semVeiculo: 0, semConjunto: 0, bloqueadas: [] });
   const [padrao, setPadrao] = useState<Record<string, any>>({});          // pergunta_id → opcao_id, vale para todas
   const [excecoes, setExcecoes] = useState<Record<string, any>>({});      // opl_id → { pergunta_id → opcao_id }
   const [abertas, setAbertas] = useState<Record<string, any>>({});        // opl_id → mostrando as perguntas do carro

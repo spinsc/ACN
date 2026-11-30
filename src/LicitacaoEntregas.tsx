@@ -25,6 +25,7 @@ import { hojeISO, Botao, Faixa, Selo } from './Interface';
 import { CampoCep } from './CampoCep';
 import { conferirCepAntesDeSalvar, cepParaGravar } from './Cep';
 import { explicarErroDoBanco } from './ErroDoBanco';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const n = (v: any) => Number(String(v ?? '').replace(',', '.')) || 0;
 const fmtQ = (v: any) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
@@ -43,7 +44,7 @@ const SEM_LINHA = 'o banco não alterou nenhuma linha (o registro pode ter sido 
 const END_VAZIO = { identificacao:'', endereco:'', cidade:'', uf:'', cep:'' };
 
 export function EnderecosEntrega({ licitacaoId }: { licitacaoId?: any }) {
-  const [lista, setLista] = useState([]);
+  const [lista, setLista] = useState<any[]>([]);
   const [leu, setLeu] = useState(false);            // já leu ao menos uma vez com sucesso
   const [erroLeitura, setErroLeitura] = useState('');
   const [editando, setEditando] = useState(null);   // null | 'novo' | id
@@ -175,15 +176,15 @@ function Linha({ children, adit = false }: { children?: any; adit?: any }) {
   return <div className={`acn-ce-linha${adit ? ' adit' : ''}`}>{children}</div>;
 }
 
-export function ContratoEntregas({ licit, currentUser }: { licit?: any; currentUser?: any }) {
-  const [itens, setItens] = useState([]);
-  const [pedidos, setPedidos] = useState([]);
-  const [aditivos, setAditivos] = useState([]);
-  const [enderecos, setEnderecos] = useState([]);
+export function ContratoEntregas({ licit, currentUser }: { licit?: any; currentUser: UsuarioLogado }) {
+  const [itens, setItens] = useState<any[]>([]);
+  const [pedidos, setPedidos] = useState<any[]>([]);
+  const [aditivos, setAditivos] = useState<any[]>([]);
+  const [enderecos, setEnderecos] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [leu, setLeu] = useState(false);             // as quatro leituras já deram certo ao menos uma vez
   const [erroLeitura, setErroLeitura] = useState('');
-  const [form, setForm] = useState(null);      // { tipo:'item'|'pedido'|'aditivo', itemId?, ...campos }
+  const [form, setForm] = useState<any>(null);      // { tipo:'item'|'pedido'|'aditivo', itemId?, ...campos }
   const [salvando, setSalvando] = useState(false);
   const [importando, setImportando] = useState(false);
   const [opPara, setOpPara] = useState(null);  // pedido em "Gerar OP"

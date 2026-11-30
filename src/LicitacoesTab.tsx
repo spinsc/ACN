@@ -21,6 +21,7 @@ import { combinaBusca } from './SearchUtils';
 import { mdiPlus, mdiClose, mdiUpdate } from '@mdi/js';
 import { COLUNAS_LISTA_LICITACOES, FAMILIA_MARCADOR, FAMILIA_STATUS_LICIT, FATURAMENTO_OPTIONS, FORMA_DISPUTA_OPCOES, JULGAMENTO_OPCOES, LICIT_VAZIO, SORT_OPTIONS, STATUS_LIST, TEMPERATURAS, UndoToast, bucketPeriodo, diasRestantes, excluirComUndo, fmtDT, fmtMoedaBR, infoTemp, inputBRParaUtc, isDiaDisputa, maskMoedaBR } from './LicitacoesComum';
 import { LicitacaoModal } from './LicitacaoJanela';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // MODAL NOVA LICITAÇÃO
 // Definido FORA de ModalNova: se ficasse dentro, uma nova função seria criada a
@@ -54,7 +55,7 @@ function ModalNovaInput({ label, field, value, onChange, type='text', required=f
   );
 }
 
-function ModalNova({ currentUser, onClose, onSaved }: { currentUser?: any; onClose?: any; onSaved?: any }) {
+function ModalNova({ currentUser, onClose, onSaved }: { currentUser: UsuarioLogado; onClose: () => void; onSaved?: any }) {
   const [form, setForm] = useState({ ...LICIT_VAZIO });
   const [salvando, setSalvando] = useState(false);
   const emAcao = useRef(false);   // 7.61: o clique duplo criava a licitação duas vezes

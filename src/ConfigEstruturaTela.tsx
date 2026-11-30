@@ -43,6 +43,7 @@ import { perguntasDoItem, perguntasDaOp, materiaisDoVeiculo, itensAtivosDoCatalo
 import { coberturaDoVeiculo, perguntasSemRegra, lerUsoDasRespostas, usosDaResposta, oQueApagarRespostaLeva, oQueApagarPerguntaLeva, fraseDoQueLeva } from './CoberturaDaEstrutura';
 import { EditorDeItens, FraseDaRegra, CoberturaDasRegras, SimuladorDaEstrutura, rotuloDoItem } from './ConfigEstruturaPecas';
 import { ehAdminOuGerente } from './utils/permissoes';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 function useItens() {
   const [itens, setItens] = useState([]);
@@ -58,28 +59,28 @@ const opcoesDeItem = (itens: any) => itens.map((i: any) => ({
 }));
 const nomeDoVeiculo = (v: any) => (v ? (v.nome_exibicao || [v.marca, v.modelo].filter(Boolean).join(' ')) : '');
 
-export default function ConfigEstruturaTela({ currentUser, itemInicial = '', veiculoInicial = '' }: { currentUser?: any; itemInicial?: any; veiculoInicial?: any }) {
+export default function ConfigEstruturaTela({ currentUser, itemInicial = '', veiculoInicial = '' }: { currentUser: UsuarioLogado; itemInicial?: any; veiculoInicial?: any }) {
   // 18d (13/10/2026): o atalho "Cadastrar estrutura" do pedido de desenvolvimento abre a tela já no item e no veículo daquela linha
   const [itemId, setItemId] = useState(itemInicial || '');
   // 16/10/2026: um veículo só para a tela inteira (antes: um seletor em cada quadro)
   const [veiculo, setVeiculo] = useState({ id: veiculoInicial || '', nome: '' });
   const veiculoId = veiculo.id;
-  const [perguntas, setPerguntas] = useState([]);
-  const [materiais, setMateriais] = useState([]);
-  const [perguntasOp, setPerguntasOp] = useState([]);
+  const [perguntas, setPerguntas] = useState<any[]>([]);
+  const [materiais, setMateriais] = useState<any[]>([]);
+  const [perguntasOp, setPerguntasOp] = useState<any[]>([]);
   const [falhaOp, setFalhaOp] = useState('');
-  const [perguntasTodas, setPerguntasTodas] = useState([]);   // as da OP e as de todos os itens, para montar as condições das regras
+  const [perguntasTodas, setPerguntasTodas] = useState<any[]>([]);   // as da OP e as de todos os itens, para montar as condições das regras
   const [falhaPerguntas, setFalhaPerguntas] = useState('');
-  const [regras, setRegras] = useState([]);
+  const [regras, setRegras] = useState<any[]>([]);
   const [falhaRegras, setFalhaRegras] = useState('');
   const [uso, setUso] = useState(null);                       // quantas regras e linhas de material usam cada resposta
   const [falhaUso, setFalhaUso] = useState('');
-  const [combinacaoSim, setCombinacaoSim] = useState(null);   // { respostas, sinal }: "Simular" na tabela da cobertura
+  const [combinacaoSim, setCombinacaoSim] = useState<any>(null);   // { respostas, sinal }: "Simular" na tabela da cobertura
   const [pedidoDeRegra, setPedidoDeRegra] = useState(null);   // { condicoes, sinal }: "Criar regra" na tabela da cobertura
   const itens = useItens();
   const loteRegras = useRef(0);
   const loteMateriais = useRef(0);
-  const [usoDoItem, setUsoDoItem] = useState(null);           // { frase } ou { falha }: onde o item escolhido já é usado na estrutura (Fase 2, 16/10/2026)
+  const [usoDoItem, setUsoDoItem] = useState<any>(null);           // { frase } ou { falha }: onde o item escolhido já é usado na estrutura (Fase 2, 16/10/2026)
   const loteUsoItem = useRef(0);
   const [matPorItem, setMatPorItem] = useState(null);         // { lista } ou { falha }: o material por item do veículo escolhido (Fase 3, 16/10/2026)
   const loteMatPorItem = useRef(0);
@@ -260,11 +261,11 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
  * O catálogo tem muitas variantes do mesmo produto (17 de slimled); o que uma tem de pergunta, material e regra serve para as outras. A cópia sempre SOMA ao que
  * este item já tem. O "escopo de veículos" vale para o material e as regras: todos os veículos, ou só o que está escolhido na tela.
  */
-function CopiarEstruturaDeItem({ itemId, itens, veiculoId, currentUser, aoCopiar }: { itemId?: any; itens?: any; veiculoId?: any; currentUser?: any; aoCopiar?: any }) {
+function CopiarEstruturaDeItem({ itemId, itens, veiculoId, currentUser, aoCopiar }: { itemId?: any; itens?: any; veiculoId?: any; currentUser: UsuarioLogado; aoCopiar?: any }) {
   const [origem, setOrigem] = useState('');
   const [escopo, setEscopo] = useState('todos');      // 'todos' | 'veiculo'
   const [marcas, setMarcas] = useState({ perguntas: true, materiais: true, regras: true });
-  const [resumo, setResumo] = useState(null);
+  const [resumo, setResumo] = useState<any>(null);
   const [falha, setFalha] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const veiculoDoEscopo = escopo === 'veiculo' && veiculoId ? veiculoId : null;
@@ -339,16 +340,16 @@ function CopiarEstruturaDeItem({ itemId, itens, veiculoId, currentUser, aoCopiar
  * muda e a antiga segue valendo. (Na Fase 1 eram passos soltos feitos pelo navegador, e uma queda entre a nova e o apagar da antiga deixava as duas valendo, com o material
  * somando em dobro.)
  */
-function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, currentUser, aoMudar, pedidoDeRegra, matPorItem, aoAbrirItem }: { veiculo?: any; regras?: any; falha?: any; perguntas?: any; itens?: any; pode?: any; currentUser?: any; aoMudar?: any; pedidoDeRegra?: any; matPorItem?: any; aoAbrirItem?: any }) {
+function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, currentUser, aoMudar, pedidoDeRegra, matPorItem, aoAbrirItem }: { veiculo?: any; regras?: any; falha?: any; perguntas?: any; itens?: any; pode?: any; currentUser: UsuarioLogado; aoMudar?: any; pedidoDeRegra?: any; matPorItem?: any; aoAbrirItem?: any }) {
   const [nome, setNome] = useState('');
-  const [condicoes, setCondicoes] = useState([]);
-  const [saidas, setSaidas] = useState([]);
+  const [condicoes, setCondicoes] = useState<any[]>([]);
+  const [saidas, setSaidas] = useState<any[]>([]);
   const [cond, setCond] = useState({ tipo: 'resposta', opcao_id: '', item_id: '', pergunta_id: '', valor: '' });
   const [mat, setMat] = useState({ material_item_id: '', quantidade: '1', acao: 'adicionar' });
   const [erroForm, setErroForm] = useState('');
-  const [editando, setEditando] = useState(null);   // { id, ordem, nome } da regra que está sendo refeita
+  const [editando, setEditando] = useState<any>(null);   // { id, ordem, nome } da regra que está sendo refeita
   const [ocupado, setOcupado] = useState(false);
-  const refForm = useRef(null);
+  const refForm = useRef<any>(null);
   const irParaForm = () => setTimeout(() => refForm.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
 
   useEffect(() => { setEditando(null); setErroForm(''); }, [veiculo.id]);
@@ -639,10 +640,10 @@ function MarcaConjunto({ item }: { item: any; pode?: any }) { // `pode` ainda é
 // `itemId` nulo = perguntas da OP (sem item). `titulo` e `ajuda` só mudam o texto.
 // 16/10/2026: as perguntas vêm recolhidas (a resposta de cada uma aparece como etiqueta com o uso dela); abrir mostra as respostas e os botões. `uso` é o contador de
 // quantas regras e linhas de material usam cada resposta (nulo se a leitura falhou: sem contador em vez de um "sem uso" falso).
-function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar, uso, titulo = '', ajuda = '' }: { itemId?: any; perguntas?: any; itens?: any; pode?: any; currentUser?: any; aoMudar?: any; uso?: any; titulo?: any; ajuda?: any }) {
+function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar, uso, titulo = '', ajuda = '' }: { itemId?: any; perguntas?: any; itens?: any; pode?: any; currentUser: UsuarioLogado; aoMudar?: any; uso?: any; titulo?: any; ajuda?: any }) {
   const daOp = !itemId;
   const [abertas, setAbertas] = useState(() => new Set());
-  const [editor, setEditor] = useState(null);   // { tipo: 'cond' | 'auto', id }
+  const [editor, setEditor] = useState<any>(null);   // { tipo: 'cond' | 'auto', id }
   useEffect(() => { setAbertas(new Set()); setEditor(null); }, [itemId]);
   const alternar = (id: any) => setAbertas(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const nivelDe = (p: any, visto = 0): number => {
@@ -878,7 +879,7 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
   );
 }
 
-function MaterialNoVeiculo({ veiculoId, itemId, materiais, perguntas, itens, pode, currentUser, aoMudar }: { veiculoId?: any; itemId?: any; materiais?: any; perguntas?: any; itens?: any; pode?: any; currentUser?: any; aoMudar?: any }) {
+function MaterialNoVeiculo({ veiculoId, itemId, materiais, perguntas, itens, pode, currentUser, aoMudar }: { veiculoId?: any; itemId?: any; materiais?: any; perguntas?: any; itens?: any; pode?: any; currentUser: UsuarioLogado; aoMudar?: any }) {
   const [novo, setNovo] = useState({ material_item_id: '', quantidade: '1', acao: 'adicionar', opcao_id: '', multiplicar_pergunta_id: '' });
   // perguntas de quantidade DESTE item ("Quantos na frente?"): a linha pode multiplicar por elas em vez de pela quantidade vendida (Slimled, 22/10/2026)
   const perguntasDeQuantidade = perguntas.filter((p: any) => ehQuantidade(p));

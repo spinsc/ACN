@@ -18,6 +18,7 @@ import { Faixa, MenuAcoes, Botao } from './Interface';
 import { mdiLink } from '@mdi/js';
 import { LinkOpl } from './AcnTabShared';
 import { ModalAnexosTarefa, contarAnexosDasTarefas } from './TarefaAnexos';
+import type { UsuarioLogado } from './UsuarioLogado';
 import {
   ehGestorEngenharia, mesmaPessoa, normNome, nomesDoUsuario, nomesDoUsuarioComErro, carregarContextoHorario, extrasAprovadas, horasExtrasDaPessoa,
   textoPeriodo, CONTEXTO_VAZIO, PainelHorasExtras, ModalHoraExtra, type ContextoHorario,
@@ -1043,7 +1044,7 @@ function JanelaDaTarefa({ tarefa, agora, ctx, ctxPronto, currentUser, onFechar }
 }
 
 // ─── Componente principal ─────────────────────────────────────────────────────
-export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUser: any; abaInicial?: string }) {
+export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUser: UsuarioLogado; abaInicial?: string }) {
   // o Relatório gerencial só existe para o gestor da Engenharia (a mesma regra dos botões abaixo): link dele colado por quem não é gestor cai em Tarefas
   const [aba, setAba] = useAbaNoEndereco({ tela: 'engenharia', nivel: 1, pai: 'horas', inicial: () => abaInicial, permitida: a => a !== 'gerencial' || ehGestorEngenharia(currentUser) });   // Tarefas, Relatório por Período, Horas extras e gerencial: #/engenharia/horas/extras (a Menção de hora extra continua pedindo `extras` por `abaInicial`)
   const gestor = ehGestorEngenharia(currentUser);

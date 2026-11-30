@@ -28,6 +28,7 @@ import { SelectBusca, Botao } from './Interface';
 import Icone from './Icone';
 import { mdiCarOutline, mdiRefresh, mdiTimerSandEmpty } from '@mdi/js';
 import { ehAdminOuGerente } from './utils/permissoes';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const FIPE = 'https://parallelum.com.br/fipe/api/v1';
 
@@ -59,7 +60,7 @@ const buscarJson = async (url: any) => {
  * isso é de propósito — veículo que a fábrica já adaptou não pode sumir do
  * cadastro porque a FIPE mudou de ideia.
  */
-export async function sincronizarFipe({ currentUser, onProgresso }: { currentUser?: any; onProgresso?: any }) {
+export async function sincronizarFipe({ currentUser, onProgresso }: { currentUser: UsuarioLogado; onProgresso?: any }) {
   let totalMarcas = 0, totalModelos = 0;
   const falhas = [];
 
@@ -240,8 +241,8 @@ export function veiculoQueCobre(veiculos: any, { marca, modelo, ano }: any) {
 const diasDesde = (d: any) => d ? Math.floor((Date.now() - new Date(d).getTime()) / 86400000) : null;
 
 /** Painel da administração: estado do espelho da FIPE e o botão de atualizar. */
-export function PainelFipeSync({ currentUser }: { currentUser?: any }) {
-  const [sync, setSync] = useState(null);
+export function PainelFipeSync({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [sync, setSync] = useState<any>(null);
   const [rodando, setRodando] = useState(false);
   const [passo, setPasso] = useState('');
   const [contagem, setContagem] = useState({ marcas: 0, modelos: 0 });

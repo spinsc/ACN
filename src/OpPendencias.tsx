@@ -27,6 +27,7 @@ import { Botao, Faixa, hojeISO } from './Interface';
 import { lerEntregasDosPedidos, chegadaDoPedido, frasePorFornecedor } from './ComprasEntregas';
 import Icone from './Icone';
 import { mdiCheck, mdiCheckboxMarkedOutline, mdiCheckboxBlankOutline, mdiCheckCircleOutline } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 /** Setores cuja demanda em aberto segura a OP. Engenharia e Laboratório ficam
  *  de fora de propósito: são apoio e nem sempre a OP depende deles para sair. */
@@ -120,7 +121,7 @@ export function motivoBloqueio(abertas: any, acao: any) {
 }
 
 // ── Gravação das etapas 2 e 3 ────────────────────────────────────────────────
-async function marcarEtapa(op: any, vinculo: any, etapa: any, currentUser: any, onFeito: any) {
+async function marcarEtapa(op: any, vinculo: any, etapa: any, currentUser: UsuarioLogado, onFeito: any) {
   const agora = new Date().toISOString();
   const atual = { ...(op.pendencias_kit || {}) };
   const reg = { ...(atual[vinculo.id] || {}) };
@@ -160,7 +161,7 @@ const Passo = ({ ok, texto, quem }: { ok: any; texto: any; quem?: any }) => (
  *       'pcp'    → botão de liberar a pendência
  *       'ver'    → só leitura (Produção, dossiê, detalhe da OP)
  */
-export function ChecklistPendencias({ op, vinculos, modo = 'ver', currentUser, onMudou, compacto = false }: { op?: any; vinculos?: any; modo?: any; currentUser?: any; onMudou?: any; compacto?: any }) {
+export function ChecklistPendencias({ op, vinculos, modo = 'ver', currentUser, onMudou, compacto = false }: { op?: any; vinculos?: any; modo?: any; currentUser: UsuarioLogado; onMudou?: any; compacto?: any }) {
   const [reg, setReg] = useState(op?.pendencias_kit || {});
   const [salvando, setSalvando] = useState(null);
   const ocupado = useRef(false);   // 12e80: dois cliques no mesmo instante gravavam duas vezes (o botão só desliga depois do desenho)
@@ -234,8 +235,8 @@ export function ChecklistPendencias({ op, vinculos, modo = 'ver', currentUser, o
 }
 
 /** Carrega os vínculos e desenha o checklist — para telas que não têm a lista. */
-export function ChecklistPendenciasAuto({ op, modo = 'ver', currentUser, onMudou, compacto = false }: { op?: any; modo?: any; currentUser?: any; onMudou?: any; compacto?: any }) {
-  const [vinculos, setVinculos] = useState(null);
+export function ChecklistPendenciasAuto({ op, modo = 'ver', currentUser, onMudou, compacto = false }: { op?: any; modo?: any; currentUser: UsuarioLogado; onMudou?: any; compacto?: any }) {
+  const [vinculos, setVinculos] = useState<any>(null);
   const [falhas, setFalhas] = useState([]);   // 12e80: o que o banco recusou ler; leitura recusada não vale como "nenhuma pendência"
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {

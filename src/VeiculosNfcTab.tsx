@@ -8,6 +8,7 @@ import { confirmar } from './Feedback';
 import { perfilComPoderes } from './utils/permissoes';
 import { CabecalhoTela, Botao, Faixa, diaISO } from './Interface';
 import { mdiPlus } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -52,12 +53,12 @@ const STATUS_CLASSE: Record<string, string> = {
 function OplAutocomplete({ oplNumero, oplId, onChange }: { oplNumero?: any; oplId?: any; onChange?: any }) {
   // onChange(numero, id) — preenche ambos os campos
   const [busca,     setBusca]     = useState(oplNumero || '');
-  const [resultados,setResultados]= useState([]);
+  const [resultados,setResultados]= useState<any[]>([]);
   const [aberto,    setAberto]    = useState(false);
   const [buscando,  setBuscando]  = useState(false);
   const [erroBusca, setErroBusca] = useState('');
   const timerRef = useRef(null);
-  const wrapRef  = useRef(null);
+  const wrapRef  = useRef<any>(null);
   const seqRef   = useRef(0);   // 7.x (23/10/2026): resposta de uma busca antiga não pode sobrescrever a da busca mais nova
 
   // Fecha dropdown ao clicar fora
@@ -167,7 +168,7 @@ function OplAutocomplete({ oplNumero, oplId, onChange }: { oplNumero?: any; oplI
 
 // ─── Modal: Gravar Tag NFC ────────────────────────────────────────────────────
 
-function ModalGravarTag({ url, chassi, onClose }: { url?: any; chassi?: any; onClose?: any }) {
+function ModalGravarTag({ url, chassi, onClose }: { url?: any; chassi?: any; onClose: () => void }) {
   const [gravando,  setGravando]  = useState(false);
   const [resultado, setResultado] = useState(null); // null | 'ok' | 'erro' | 'unsupported'
   const [erroMsg,   setErroMsg]   = useState('');
@@ -329,7 +330,7 @@ const FORM_VAZIO = {
   manual_pdf_url: '', pin_acesso: '123456',
 };
 
-function ModalVeiculo({ veiculo, onClose, onSalvo }: { veiculo?: any; onClose?: any; onSalvo?: any }) {
+function ModalVeiculo({ veiculo, onClose, onSalvo }: { veiculo?: any; onClose: () => void; onSalvo?: any }) {
   const editando = !!veiculo?.id;
   const [form, setForm] = useState<Record<string, any>>(editando ? {
     chassi:           veiculo.chassi           || '',
@@ -595,9 +596,9 @@ function ModalVeiculo({ veiculo, onClose, onSalvo }: { veiculo?: any; onClose?: 
 
 // ─── Painel de Detalhe do Veículo ─────────────────────────────────────────────
 
-function PainelDetalhe({ veiculo, baseUrl, portalBaseUrl, enderecos, isAdmin, onEditar, onDeletar, onClose, carregarVeiculos }: { veiculo?: any; baseUrl?: any; portalBaseUrl?: any; enderecos?: any; isAdmin?: any; onEditar?: any; onDeletar?: any; onClose?: any; carregarVeiculos?: any }) {
-  const [servicos, setServicos] = useState([]);
-  const [chamados, setChamados] = useState([]);
+function PainelDetalhe({ veiculo, baseUrl, portalBaseUrl, enderecos, isAdmin, onEditar, onDeletar, onClose, carregarVeiculos }: { veiculo?: any; baseUrl?: any; portalBaseUrl?: any; enderecos?: any; isAdmin?: any; onEditar?: any; onDeletar?: any; onClose: () => void; carregarVeiculos?: any }) {
+  const [servicos, setServicos] = useState<any[]>([]);
+  const [chamados, setChamados] = useState<any[]>([]);
   const [servLido, setServLido] = useState(false);   // 7.x: a leitura recusada não pode parecer "nenhum serviço"
   const [erroServ, setErroServ] = useState('');
   const [erroCham, setErroCham] = useState('');
@@ -1008,13 +1009,13 @@ function PainelDetalhe({ veiculo, baseUrl, portalBaseUrl, enderecos, isAdmin, on
 
 // ─── MAIN: VeiculosNfcTab ─────────────────────────────────────────────────────
 
-export default function VeiculosNfcTab({ currentUser }: { currentUser?: any }) {
-  const [veiculos,    setVeiculos]    = useState([]);
+export default function VeiculosNfcTab({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [veiculos,    setVeiculos]    = useState<any[]>([]);
   const [carregando,  setCarregando]  = useState(true);
   const [busca,       setBusca]       = useState('');
   const [filtroGar,   setFiltroGar]   = useState(''); // '' | 'ativa' | 'expirada'
   const [detalhe,     setDetalhe]     = useState(null);
-  const [modalForm,   setModalForm]   = useState(null); // null | {} (novo) | {...veiculo} (editar)
+  const [modalForm,   setModalForm]   = useState<any>(null); // null | {} (novo) | {...veiculo} (editar)
   const [baseUrl,     setBaseUrl]     = useState('https://seudominio.com.br/veiculo.html');
   const [portalUrl,   setPortalUrl]   = useState('https://seudominio.com.br/portal.html');
   const [enderecos,   setEnderecos]   = useState({ base: false, portal: false, lido: false, erro: '' });   // 7.x: o endereço de exemplo nunca vale como configurado

@@ -9,11 +9,12 @@ import { logChange } from './AuditSystem';
 import { CAMPOS_DA_EMPRESA, codigoNovoDeEmpresa, erroDoModelo, salvarConfigDoContrato, clausulasEmLista, nomeNoContrato } from './TerceirosConfig';
 import { imprimirExemploDoContrato } from './TerceirosContrato';
 import { momentoBR } from './TerceirosPecas';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const MAXIMO_DE_EMPRESAS = 6;
 const mesmaEmpresa = (a: any, b: any) => CAMPOS_DA_EMPRESA.every(c => String(a[c.id] || '') === String(b[c.id] || '')) && a.id === b.id;
 
-export function ModeloDoContrato({ config, podeEditar, aoSalvar, aoRecarregar, currentUser }: { config?: any; podeEditar?: any; aoSalvar?: any; aoRecarregar?: any; currentUser?: any }) {
+export function ModeloDoContrato({ config, podeEditar, aoSalvar, aoRecarregar, currentUser }: { config?: any; podeEditar?: any; aoSalvar?: any; aoRecarregar?: any; currentUser: UsuarioLogado }) {
   const modelo = config?.config || null;
   const [empresas, setEmpresas] = useState<any[]>(() => modelo?.empresas || []);
   const [clausulas, setClausulas] = useState<string>(() => modelo?.clausulas || '');

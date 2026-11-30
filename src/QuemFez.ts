@@ -3,9 +3,10 @@
 // tem o ID ao lado (`<coluna>_pessoa_id`), mantido por gatilho; renomear um usuário leva o nome novo a todas elas. Estas funções são o jeito de a tela
 // perguntar "é a mesma pessoa?" e "quem está gravando?" sem montar isso à mão e sem depender de o nome ter ficado igual.
 import { normalizarBusca } from './SearchUtils';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 /** Quem está gravando: o ID para identificar e o nome (atual) para mostrar. Em "Ver como", é a pessoa vista (a mesma regra do banco, `uid_efetivo`). */
-export function quemFez(currentUser: any): { id: string | null; nome: string } {
+export function quemFez(currentUser: UsuarioLogado): { id: string | null; nome: string } {
   return { id: currentUser?.id || null, nome: String(currentUser?.nome || '') };
 }
 
@@ -16,7 +17,7 @@ const mesmoTexto = (a: any, b: any) => !!normalizarBusca(a) && normalizarBusca(a
  * linha sem o ID (a consulta não pediu a coluna, ou a pessoa não tem usuário) cai para o nome, sem acento e sem diferenciar maiúscula.
  * Ex.: `ehEu(currentUser, card, 'responsavel_nome')`.
  */
-export function ehEu(currentUser: any, linha: any, colunaNome: string): boolean {
+export function ehEu(currentUser: UsuarioLogado, linha: any, colunaNome: string): boolean {
   if (!currentUser || !linha) return false;
   const idDaLinha = linha[colunaNome + '_pessoa_id'];
   if (idDaLinha && currentUser.id) return idDaLinha === currentUser.id;
@@ -24,7 +25,7 @@ export function ehEu(currentUser: any, linha: any, colunaNome: string): boolean 
 }
 
 /** A mesma pergunta quando só se tem o nome (e talvez o ID) de outra pessoa, sem a linha inteira. */
-export function mesmaPessoa(currentUser: any, nome: any, idPessoa?: any): boolean {
+export function mesmaPessoa(currentUser: UsuarioLogado, nome: any, idPessoa?: any): boolean {
   if (!currentUser) return false;
   if (idPessoa && currentUser.id) return idPessoa === currentUser.id;
   return mesmoTexto(nome, currentUser.nome);

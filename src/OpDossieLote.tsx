@@ -238,7 +238,7 @@ const Secao = ({ titulo, tom = undefined, children }: { titulo: any; tom?: any; 
 
 /** `semTitulo`: quando embutido na janela do lote (OpLote.tsx), que já tem o título; cada unidade da tabela abre o detalhe da sua OP. */
 export function DossieLote({ base, onVoltar = null, semTitulo = false }: { base?: any; onVoltar?: any; semTitulo?: any }) {
-  const [dados, setDados] = useState(null);
+  const [dados, setDados] = useState<any>(null);
   const [erro, setErro] = useState('');
   const [progresso, setProgresso] = useState({ feitas: 0, total: 0 });
   const [comHistorico, setComHistorico] = useState(true);

@@ -28,6 +28,7 @@ import { UFS } from './FluxoEntrega';
 import { resumoDosFluxosDoLote, CAMPOS_QUE_DEPENDEM_DO_FLUXO } from './FluxoMisto';
 import { CampoMoeda } from './CampoMoeda';
 import { explicarErroDoBanco } from './ErroDoBanco';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const usuarioDaSessao = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 /** Quem muda o lote inteiro: Admin, Gerente e Comercial (decidido com o usuário em 16/10/2026). */
@@ -36,7 +37,7 @@ const podeMudarOLote = (u: any) => ehAdminOuGerente(u) || /comercial|crm|licita/
 const lotePorBase = (base: string) => ({ id: null as string | null, opl: base });
 
 /** O número do lote, clicável: abre a janela do lote. `tag` mantém o elemento que cada lista já usava. */
-export function LinkLote({ base, currentUser, className = 'acn-alm-lote', tag = 'strong', tamanho = 14 }: { base: string; currentUser?: any; className?: string; tag?: string; tamanho?: number }) {
+export function LinkLote({ base, currentUser, className = 'acn-alm-lote', tag = 'strong', tamanho = 14 }: { base: string; currentUser: UsuarioLogado; className?: string; tag?: string; tamanho?: number }) {
   const [aberto, setAberto] = useState(false);
   const Etiqueta: any = tag;
   const abrir = (e: any) => { e.stopPropagation(); setAberto(true); };
@@ -267,7 +268,7 @@ function PainelDadosDoLote({ base, usuario, aoFechar, aoSalvar }: any) {
 }
 
 // ── A janela do lote ─────────────────────────────────────────────────────────
-export function ModalLote({ base, currentUser, onClose }: { base: string; currentUser?: any; onClose: () => void }) {
+export function ModalLote({ base, currentUser, onClose }: { base: string; currentUser: UsuarioLogado; onClose: () => void }) {
   const usuario = currentUser || usuarioDaSessao();
   const pode = podeMudarOLote(usuario);
   const [painel, setPainel] = useState<'itens' | 'dados' | null>(null);

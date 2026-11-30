@@ -12,6 +12,7 @@ import { logChange } from './AuditSystem';
 import { nomeSeguroDeArquivo } from './FormatosArquivo';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export const LIMITE_COMPROVANTE = 20 * 1024 * 1024;
 export const ITENS_DE_COMPROVANTE = ['combustivel', 'pedagios', 'hospedagem', 'alimentacao', 'outros'];
@@ -24,7 +25,7 @@ export function itensSemComprovante(v: any): string[] {
   return ITENS_DE_COMPROVANTE.filter(k => Number(real[k]) > 0 && comprovantesDoItem(v, k).length === 0);
 }
 
-export async function anexarComprovante(viagem: any, item: string, arquivos: File[], currentUser: any): Promise<{ lista: any[]; erro: string }> {
+export async function anexarComprovante(viagem: any, item: string, arquivos: File[], currentUser: UsuarioLogado): Promise<{ lista: any[]; erro: string }> {
   const atuais = Array.isArray(viagem.comprovantes) ? viagem.comprovantes : [];
   const novos: any[] = [];
   let erro = '';
@@ -44,7 +45,7 @@ export async function anexarComprovante(viagem: any, item: string, arquivos: Fil
   return { lista, erro };
 }
 
-export async function tirarComprovante(viagem: any, indice: number, currentUser: any): Promise<{ lista: any[]; erro: string }> {
+export async function tirarComprovante(viagem: any, indice: number, currentUser: UsuarioLogado): Promise<{ lista: any[]; erro: string }> {
   const atuais = Array.isArray(viagem.comprovantes) ? viagem.comprovantes : [];
   const alvo = atuais[indice];
   if (!alvo) return { lista: atuais, erro: '' };

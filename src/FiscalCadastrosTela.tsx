@@ -21,6 +21,7 @@ import {
 import { agruparParaLigar, resumoDasLigacoes, gruposComSugestao } from './FiscalLigacaoDaOp';
 import FiscalTiposDeNotaTela from './FiscalTiposDeNotaTela';
 import FiscalRegrasTela from './FiscalRegrasTela';
+import type { UsuarioLogado } from './UsuarioLogado';
 import {
   OPCOES_CRT, ORIGENS_FISCAIS, UFS, formDoEmitente, faltasDoEmitente, formDaTransportadora, faltasDoCliente, faltasDoItem, CAMPOS_FISCAIS_DO_CLIENTE, CAMPOS_FISCAIS_DO_ITEM, soDigitos, formatarNcm,
 } from './FiscalRegras';
@@ -35,7 +36,7 @@ const Campo = ({ id, rotulo, largo = false, dica = undefined, children }: { id: 
 );
 
 /** Moldura de janela dos cadastros (a janela do sistema: cabeçalho, corpo que rola e rodapé fixo). */
-export function Janela({ titulo, onClose, pequena = false, children, rodape = undefined }: { titulo: string; onClose: any; pequena?: boolean; children?: any; rodape?: any }) {
+export function Janela({ titulo, onClose, pequena = false, children, rodape = undefined }: { titulo: string; onClose: () => void; pequena?: boolean; children?: any; rodape?: any }) {
   return (
     <div className="modal-overlay">
       <div className={'modal-box acn-modal-cadastro ' + (pequena ? 'acn-fcad-box-p' : 'acn-fcad-box')} role="dialog" aria-label={titulo}>
@@ -48,7 +49,7 @@ export function Janela({ titulo, onClose, pequena = false, children, rodape = un
 }
 
 // ═══ Empresas que emitem a nota ═══════════════════════════════════════════════════════════════
-function ModalEmitente({ emitente, currentUser, onClose, aoSalvar }: { emitente?: any; currentUser?: any; onClose?: any; aoSalvar?: any }) {
+function ModalEmitente({ emitente, currentUser, onClose, aoSalvar }: { emitente?: any; currentUser: UsuarioLogado; onClose: () => void; aoSalvar?: any }) {
   const [form, setForm] = useState(() => formDoEmitente(emitente));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -97,7 +98,7 @@ function ModalEmitente({ emitente, currentUser, onClose, aoSalvar }: { emitente?
   );
 }
 
-function EmpresasEmitentes({ currentUser, podeEditar }: { currentUser?: any; podeEditar?: any }) {
+function EmpresasEmitentes({ currentUser, podeEditar }: { currentUser: UsuarioLogado; podeEditar?: any }) {
   const [dados, setDados] = useState<any>({ lista: [], erro: '', lido: false });
   const [modal, setModal] = useState<any>(null);
   const carregar = () => lerEmitentes().then(r => setDados({ ...r, lido: true }));
@@ -136,7 +137,7 @@ function EmpresasEmitentes({ currentUser, podeEditar }: { currentUser?: any; pod
 }
 
 // ═══ Transportadoras ═════════════════════════════════════════════════════════════════════════
-function ModalTransportadora({ transportadora, currentUser, onClose, aoSalvar }: { transportadora?: any; currentUser?: any; onClose?: any; aoSalvar?: any }) {
+function ModalTransportadora({ transportadora, currentUser, onClose, aoSalvar }: { transportadora?: any; currentUser: UsuarioLogado; onClose: () => void; aoSalvar?: any }) {
   const [form, setForm] = useState(() => formDaTransportadora(transportadora));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -177,7 +178,7 @@ function ModalTransportadora({ transportadora, currentUser, onClose, aoSalvar }:
   );
 }
 
-function TransportadorasFiscais({ currentUser, podeEditar }: { currentUser?: any; podeEditar?: any }) {
+function TransportadorasFiscais({ currentUser, podeEditar }: { currentUser: UsuarioLogado; podeEditar?: any }) {
   const [dados, setDados] = useState<any>({ lista: [], erro: '', lido: false });
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('ativos');
@@ -240,7 +241,7 @@ function TransportadorasFiscais({ currentUser, podeEditar }: { currentUser?: any
 }
 
 // ═══ Pendências: clientes ═════════════════════════════════════════════════════════════════════
-function PendenciasDosClientes({ currentUser }: { currentUser?: any }) {
+function PendenciasDosClientes({ currentUser }: { currentUser: UsuarioLogado }) {
   const podeEditar = podeEditarCadastroFiscal(currentUser);
   const [d, setD] = useState<any>({ clientes: [], fiscais: new Map(), erro: '', lido: false });
   const [carregando, setCarregando] = useState(true);
@@ -317,7 +318,7 @@ function PendenciasDosClientes({ currentUser }: { currentUser?: any }) {
 }
 
 // ═══ Pendências: itens ════════════════════════════════════════════════════════════════════════
-function PendenciasDosItens({ currentUser }: { currentUser?: any }) {
+function PendenciasDosItens({ currentUser }: { currentUser: UsuarioLogado }) {
   const podeEditar = podeEditarCadastroFiscal(currentUser);
   const [d, setD] = useState<any>({ itens: [], fiscais: new Map(), erro: '', lido: false });
   const [carregando, setCarregando] = useState(true);
@@ -425,7 +426,7 @@ function PendenciasDosItens({ currentUser }: { currentUser?: any }) {
 
 // ═══ OPs sem cliente: ligar a OP ao cliente do cadastro (27/11/2026) ═════════════════════════
 // A OP só guardava o nome escrito do cliente; a nota precisa dos dados fiscais do cadastro. Aqui o Fiscal liga cada nome ao cadastro: uma escolha vale para todas as OPs que dizem aquele cliente.
-function OpsSemCliente({ currentUser }: { currentUser?: any }) {
+function OpsSemCliente({ currentUser }: { currentUser: UsuarioLogado }) {
   const podeEditar = podeEditarCadastroFiscal(currentUser);
   const [d, setD] = useState<any>({ ops: [], clientes: [], erro: '' });
   const [carregando, setCarregando] = useState(true);
@@ -560,7 +561,7 @@ function OpsSemCliente({ currentUser }: { currentUser?: any }) {
 }
 
 // ═══ A aba ════════════════════════════════════════════════════════════════════════════════════
-export default function FiscalCadastrosTela({ currentUser }: { currentUser?: any }) {
+export default function FiscalCadastrosTela({ currentUser }: { currentUser: UsuarioLogado }) {
   const [visao, setVisao] = useAbaNoEndereco({ tela: 'fiscal', nivel: 1, pai: 'cadastros' });
   const podeEditar = podeEditarCadastroFiscal(currentUser);
   const transportadoraPode = podeEditar || (Array.isArray(currentUser?.abas_permitidas) && currentUser.abas_permitidas.includes('logistica'));

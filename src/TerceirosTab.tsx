@@ -40,6 +40,7 @@ import { ModalImprimir } from './TerceirosImprimir';
 import { ModeloDoContrato } from './TerceirosModeloContrato';
 import { RelatorioDeTerceiros } from './TerceirosRelatorioTela';
 import { diaCompleto } from './TerceirosPecas';
+import type { UsuarioLogado } from './UsuarioLogado';
 import './terceiros.css';
 
 const VAZIO = { lista: [] as any[], erro: null as string | null, lido: false };
@@ -87,7 +88,7 @@ const fraseDoAgendamento = (linhas: any[], statusAntes: string): string => {
 };
 const fraseDaConclusao = (linhas: any[]): string => `${descreverNumeros(linhas)} dado${linhas.length > 1 ? 's' : ''} como realizado${linhas.length > 1 ? 's' : ''}.`;
 
-export default function TerceirosTab({ currentUser }: { currentUser?: any }) {
+export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLogado }) {
   // 26/11/2026 (Fase 4 do plano de endereços): a aba aberta mora também no endereço (`#/terceiros/agenda`; `#/terceiros` é o Quadro). Sem a aba no endereço, a tela abre na última visão que a pessoa usou (`visaoGuardada`), como sempre.
   const [aba, setAba] = useAbaNoEndereco({ tela: 'terceiros', inicial: visaoGuardada });
   const [tipos, setTipos] = useState<any>(VAZIO);

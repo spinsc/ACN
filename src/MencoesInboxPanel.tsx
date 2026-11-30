@@ -8,6 +8,7 @@ import { abrirOpPeloEndereco } from './OpNoEndereco';
 import { abrirDemandaPeloEndereco } from './DemandaNoEndereco';
 import { ehCodigoInterno } from './Rotas';
 import { mdiMessageTextOutline, mdiRefresh, mdiClose, mdiCheck, mdiCheckAll, mdiReply, mdiSend, mdiUndoVariant } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Painel Inbox de Menções (@usuário)
@@ -69,7 +70,7 @@ const CONTEXTOS_SEM_RESPOSTA = new Set(['compra_aprovacao', 'frete_aprovacao', '
 // pendente(s) do autor naquele registro como resolvidas. Um `null` de
 // retorno sinaliza "sem alvo conhecido pra esse contexto" — o chamador cai
 // pro botão manual de "Marcar como resolvida" nesse caso.
-async function responderMencao(m: any, texto: string, currentUser: any): Promise<boolean> {
+async function responderMencao(m: any, texto: string, currentUser: UsuarioLogado): Promise<boolean> {
   const contextoId = m.contexto_id;
   const nome = currentUser?.nome || currentUser?.email || 'Usuário';
   const agora = new Date().toISOString();
@@ -156,7 +157,7 @@ const fmtDT = (v: string) => {
 };
 
 interface Props {
-  currentUser: any;
+  currentUser: UsuarioLogado;
   onClose: () => void;
   onCountChange?: (n: number) => void;
   onNavigate?: (tab: string) => void;

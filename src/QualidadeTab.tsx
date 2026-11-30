@@ -11,6 +11,7 @@ import { Botao, Faixa } from './Interface';
 import { statusAposCQ } from './SacFluxo';
 import Icone from './Icone';
 import { mdiClipboardCheckOutline, mdiWrenchOutline, mdiEyeOutline, mdiCheck, mdiClose } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const semDado = (v: any) => !v || !String(v).trim();
 
@@ -18,7 +19,7 @@ const semDado = (v: any) => !v || !String(v).trim();
 // A regra de 07/10/2026 (CQ obrigava um serial por item vendido) saiu; as auditorias antigas que já guardam `cq_auditorias.seriais_instalados` continuam sendo mostradas no dossiê.
 
 function SignatureCanvas({ onSave }: { onSave?: any }) {
-  const ref = useRef(null);
+  const ref = useRef<any>(null);
   const drawing = useRef(false);
   const [hasStrokes, setHasStrokes] = useState(false);
 
@@ -57,12 +58,12 @@ function SignatureCanvas({ onSave }: { onSave?: any }) {
   );
 }
 
-export default function QualidadeTab({ currentUser }: { currentUser?: any }) {
-  const [opls, setOpls] = useState([]);
-  const [ordensOS, setOrdensOS] = useState([]);
+export default function QualidadeTab({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [opls, setOpls] = useState<any[]>([]);
+  const [ordensOS, setOrdensOS] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const [checklist, setChecklist] = useState([]);
-  const [modalAudit, setModalAudit] = useState(null);
+  const [checklist, setChecklist] = useState<any[]>([]);
+  const [modalAudit, setModalAudit] = useState<any>(null);
   const [modalVer, setModalVer] = useState(null);
   const [checkStates, setCheckStates] = useState<Record<string, any>>({});
   const [busca, setBusca] = useState('');

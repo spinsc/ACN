@@ -5,6 +5,7 @@ import { MenuAcoes, Selo } from './Interface';
 import { rotuloDaSituacao, colunaDoServico, rotuloDaLigacao, selosDoServico, movimentosDoServico, dataDeReferencia, reaisDoServico, textoDaDiferenca, veiculoParaMostrar, veiculoSemDado, textoDasPecas, rotuloDasPecas } from './TerceirosFluxo';
 import { itensDoMenu, extrasDoServico } from './TerceirosAcoes';
 import { SelosDoServico, textoDoDia } from './TerceirosPecas';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const ORDENS = [
   { id: 'situacao', rotulo: 'Situação e dia' },
@@ -33,7 +34,7 @@ function ordenar(lista: any[], ordem: string, mapaTipos: Map<string, any>, mapaP
   return c;
 }
 
-export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover }: { servicos?: any; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje?: any; currentUser?: any; verValor?: any; aoAbrir?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any }) {
+export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover }: { servicos?: any; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: any; aoAbrir?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any }) {
   const [ordem, setOrdem] = useState('situacao');
   const linhas = useMemo(() => ordenar(servicos, ordem, mapaTipos, mapaPrestadores), [servicos, ordem, mapaTipos, mapaPrestadores]);
   const totais = useMemo(() => {

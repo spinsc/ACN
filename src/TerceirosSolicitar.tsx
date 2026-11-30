@@ -14,6 +14,7 @@ import { opcoesDePrestador } from './TerceirosAcoes';
 import { podeGerirPrestadoresDeTerceiros } from './utils/permissoes';
 import { FORM_PEDIDO_VAZIO, ROTULO_DA_LIGACAO, erroDoPedido, pecasParaGravar, valorDigitadoOuNulo, veValores, rotuloDasPecas } from './TerceirosFluxo';
 import { lerTipos, lerPrestadores } from './TerceirosModelo';
+import type { UsuarioLogado } from './UsuarioLogado';
 import {
   pedirServicos, enviarAnexos, retirarArquivosSoltos, novaPastaDeAnexos, lerUnidadesDaOp, lerServicosAbertosDasLigacoes, auditarPedido,
   MAXIMO_DE_ANEXOS_NO_PEDIDO, LIMITE_DE_ANEXO, tamanhoLegivel,
@@ -26,7 +27,7 @@ const UNIDADES_VAZIAS = { lista: [] as any[], base: '', erro: null as string | n
  * pode vir travada (`bloquearLigacao`): quem pede dali não troca o carro, mas ainda escolhe quais carros do lote levam o serviço.
  * `aoPedido(servicosPedidos)` é chamado depois de gravar (a janela já mostrou o aviso de sucesso); `aoCadastrarPrestador(prestador)` avisa a tela de trás que a lista de prestadores mudou.
  */
-export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null, onClose, aoPedido, aoCadastrarPrestador }: { tipos: any; prestadores: any; currentUser: any; preset?: any; onClose: any; aoPedido: any; aoCadastrarPrestador?: any }) {
+export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null, onClose, aoPedido, aoCadastrarPrestador }: { tipos: any; prestadores: any; currentUser: UsuarioLogado; preset?: any; onClose: () => void; aoPedido: any; aoCadastrarPrestador?: any }) {
   const hoje = hojeISO();
   const veValor = veValores(currentUser);
   const tiposAtivos = useMemo(() => tipos.filter((t: any) => t.ativo), [tipos]);
@@ -313,7 +314,7 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
  * A janela de pedir para quem chama de OUTRA tela (OP, OS, Engenharia, Serralheria, Almoxarifado): lê os tipos e os prestadores sozinha e abre o pedido já com o `preset`.
  * Leitura que falha mostra o aviso vermelho em vez de uma janela com listas vazias (a falha não pode parecer "não há tipos").
  */
-export function SolicitarServicoDeTerceiro({ currentUser, preset = null, onClose, aoPedido }: { currentUser?: any; preset?: any; onClose?: any; aoPedido?: any }) {
+export function SolicitarServicoDeTerceiro({ currentUser, preset = null, onClose, aoPedido }: { currentUser: UsuarioLogado; preset?: any; onClose: () => void; aoPedido?: any }) {
   const [dados, setDados] = useState<any>(null);
   useEffect(() => {
     let vivo = true;

@@ -1,3 +1,4 @@
+import type { UsuarioLogado, UsuarioParcial } from '../UsuarioLogado';
 // ============================================
 // ARQUIVO: src/utils/permissoes.ts
 // Sistema de Permissões de Edição e Deleção
@@ -7,7 +8,7 @@
  * Verifica se o usuário pode editar um registro
  * Regra: Apenas o setor que criou pode editar
  */
-export function podeEditarRegistro(registro: any, usuarioAtual: any): boolean {
+export function podeEditarRegistro(registro: any, usuarioAtual: UsuarioParcial): boolean {
   if (!usuarioAtual) return false;
 
   // Admin pode editar tudo
@@ -28,7 +29,7 @@ export function podeEditarRegistro(registro: any, usuarioAtual: any): boolean {
  * Verifica se o usuário pode deletar um registro
  * Regra: Apenas Admin pode deletar
  */
-export function podeDeletarRegistro(usuarioAtual: any): boolean {
+export function podeDeletarRegistro(usuarioAtual: UsuarioParcial): boolean {
   if (!usuarioAtual) return false;
 
   // Admin, ou quem recebeu a caixa "Excluir registros" no cadastro (24/11/2026, revisão de permissões; só regra de tela)
@@ -42,7 +43,7 @@ export function podeDeletarRegistro(usuarioAtual: any): boolean {
  * proposta e a OP nasce com o número na abertura.
  * A troca do número da OP é conferida de novo no banco (renomear_opl).
  */
-export function podeAlterarNumeroOplPv(usuarioAtual: any): boolean {
+export function podeAlterarNumeroOplPv(usuarioAtual: UsuarioParcial): boolean {
   // 24/11/2026: também quem recebeu a caixa "Alterar nº da OP/PV" (o banco, renomear_opl, confere a mesma marca)
   return temPoderDeGerente(usuarioAtual) || usuarioAtual?.pode_alterar_numero_op === true;
 }
@@ -63,27 +64,27 @@ const GERENTE_DO_SETOR: Record<string, string> = {
 const semAcento = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 /** Perfil usado nas conferências de permissão: a equipe de Comercial/CRM e Licitações vale como o gerente do setor. */
-export function perfilComPoderes(usuarioAtual: any): string {
+export function perfilComPoderes(usuarioAtual: UsuarioParcial): string {
   const perfil = String(usuarioAtual?.perfil || '').trim();
   return GERENTE_DO_SETOR[semAcento(perfil)] || perfil;
 }
 
 /** Admin, gerente, ou equipe com os poderes do gerente (Comercial/CRM e Licitações). */
-export function temPoderDeGerente(usuarioAtual: any): boolean {
+export function temPoderDeGerente(usuarioAtual: UsuarioParcial): boolean {
   return ehAdminOuGerente({ perfil: perfilComPoderes(usuarioAtual) });
 }
 
 /** Admin ou qualquer perfil "Gerente ..." (Comercial, Administrativo, Produção...). */
-export function ehAdminOuGerente(usuarioAtual: any): boolean {
+export function ehAdminOuGerente(usuarioAtual: UsuarioParcial): boolean {
   const perfil = String(usuarioAtual?.perfil || '').trim();
   return perfil === 'Admin' || /^gerente/i.test(perfil);
 }
 
 /** Copiar OP (24/11/2026): poder de gerente ou a caixa "Copiar OP" do cadastro. Só regra de tela. */
-export const podeCopiarOp = (usuarioAtual: any): boolean => temPoderDeGerente(usuarioAtual) || usuarioAtual?.pode_copiar_op === true;
+export const podeCopiarOp = (usuarioAtual: UsuarioParcial): boolean => temPoderDeGerente(usuarioAtual) || usuarioAtual?.pode_copiar_op === true;
 
 /** Corrigir a data de uma nota já emitida (24/11/2026, decidido com o usuário): Admin, gerentes e quem recebeu a caixa; ter só a aba Fiscal não basta mais. Só regra de tela. */
-export const podeCorrigirDataDaNota = (usuarioAtual: any): boolean => ehAdminOuGerente(usuarioAtual) || usuarioAtual?.pode_corrigir_data_nota === true;
+export const podeCorrigirDataDaNota = (usuarioAtual: UsuarioParcial): boolean => ehAdminOuGerente(usuarioAtual) || usuarioAtual?.pode_corrigir_data_nota === true;
 
 /**
  * Quem corrige a equipe de uma OP (quem trabalhou na adaptação e na serralheria) — decidido com o
@@ -91,7 +92,7 @@ export const podeCorrigirDataDaNota = (usuarioAtual: any): boolean => ehAdminOuG
  * e o Gerente administrativo, que fatura) e quem já tem a aba "Adaptação" — a mesma gente que já
  * mexia na Equipe dentro da Produção. A trava de "até o Fiscal faturar" está em EquipeDaOp.tsx.
  */
-export function podeEditarEquipeDaOp(usuarioAtual: any): boolean {
+export function podeEditarEquipeDaOp(usuarioAtual: UsuarioParcial): boolean {
   if (ehAdminOuGerente(usuarioAtual)) return true;
   const abas = usuarioAtual?.abas_permitidas;
   return Array.isArray(abas) && abas.includes('producao');
@@ -115,7 +116,7 @@ export function getMensagemPermissao(acao: string, setor: string): string {
 /**
  * Adiciona informação de quem criou o registro
  */
-export function adicionarCriador(dados: any, usuarioAtual: any): any {
+export function adicionarCriador(dados: any, usuarioAtual: UsuarioLogado): any {
   return {
     ...dados,
     criado_por: usuarioAtual.email,
@@ -151,7 +152,7 @@ const EQUIPE_DO_GERENTE: Record<string, string[]> = {
  * R7 (13/10/2026): quem tem a marca "ver valores" desligada no Admin não vê valores em reais. A marca chega à sessão pelo login (função auth_login), pelo "ver como" e pela
  * atualização da sessão (DashboardTab); vazio vale como "vê" (o padrão da coluna). Antes a marca nem chegava ao navegador, então nenhuma tela podia obedecê-la.
  */
-export const podeVerValores = (usuarioAtual: any): boolean => usuarioAtual?.ver_valores !== false;
+export const podeVerValores = (usuarioAtual: UsuarioParcial): boolean => usuarioAtual?.ver_valores !== false;
 
 /**
  * `gerente` (o perfil) é gerente de quem tem o perfil `pessoa`? Usa o mesmo mapa das demandas; o próprio gerente não é gerente de si.
@@ -170,7 +171,7 @@ export function ehGerenteDoPerfil(gerente: string, pessoa: string): boolean {
  *   { modo: 'setor', perfis: [...] }     → gerente: o setor dele
  *   { modo: 'proprias' }                 → todo o resto
  */
-export function escopoDeDemandas(usuarioAtual: any): { modo: 'todas' | 'setor' | 'proprias'; perfis?: string[] } {
+export function escopoDeDemandas(usuarioAtual: UsuarioParcial): { modo: 'todas' | 'setor' | 'proprias'; perfis?: string[] } {
   const perfil = String(usuarioAtual?.perfil || '').trim();
   if (perfil === 'Admin') return { modo: 'todas' };
   const equipe = EQUIPE_DO_GERENTE[semAcento(perfil)];
@@ -184,18 +185,18 @@ export function escopoDeDemandas(usuarioAtual: any): { modo: 'todas' | 'setor' |
 // Só Admin publica. Editar, pausar e excluir uma nota: só o AUTOR dela ou quem tem a marca DEV (auth_usuarios.eh_dev: Matheus e Luciano Spinelli, que são Admin e
 // DEV). A marca é do cadastro e não um nome escrito aqui: assim a regra aparece no banco e muda por lá. Como o resto do sistema, é regra de tela (a tabela não tem
 // como saber quem está logado: o login é próprio, não o do Supabase).
-export function podePublicarAviso(usuarioAtual: any): boolean {
+export function podePublicarAviso(usuarioAtual: UsuarioParcial): boolean {
   return usuarioAtual?.perfil === 'Admin';
 }
-export function ehDev(usuarioAtual: any): boolean {
+export function ehDev(usuarioAtual: UsuarioParcial): boolean {
   return usuarioAtual?.eh_dev === true;
 }
-export function ehAutorDoAviso(usuarioAtual: any, aviso: any): boolean {
+export function ehAutorDoAviso(usuarioAtual: UsuarioParcial, aviso: any): boolean {
   const eu = String(usuarioAtual?.email || '').trim().toLowerCase();
   const autor = String(aviso?.criado_por || '').trim().toLowerCase();
   return !!eu && !!autor && eu === autor;
 }
-export function podeMexerNoAviso(usuarioAtual: any, aviso: any): boolean {
+export function podeMexerNoAviso(usuarioAtual: UsuarioParcial, aviso: any): boolean {
   return podePublicarAviso(usuarioAtual) && (ehDev(usuarioAtual) || ehAutorDoAviso(usuarioAtual, aviso));
 }
 
@@ -204,7 +205,7 @@ export function podeMexerNoAviso(usuarioAtual: any, aviso: any): boolean {
 // EDITAR (postar slides do carrossel, mudar a ordem, tirar do ar, apagar e lançar as datas da empresa) é só do Admin e de quem recebeu a permissão no cadastro
 // (Admin → Usuários → caixa "Pode postar na tela Início", coluna auth_usuarios.pode_postar_inicio). Perfil RH sozinho NÃO basta: o RH pede ao Admin a caixa.
 // O banco confere de novo: a função pode_postar_inicio() das regras das tabelas e do bucket tem exatamente esta mesma conta (perfil Admin ou a marca, usuário ativo).
-export function podePostarNoInicio(usuarioAtual: any): boolean {
+export function podePostarNoInicio(usuarioAtual: UsuarioParcial): boolean {
   return usuarioAtual?.perfil === 'Admin' || usuarioAtual?.pode_postar_inicio === true;
 }
 
@@ -216,13 +217,13 @@ export function podePostarNoInicio(usuarioAtual: any): boolean {
  * Quem LÊ o arquivo de notas emitidas (26/11/2026): é a mesma conta do banco (`tem_alguma_aba(['fiscal'])`: Admin, lista de abas vazia ou a aba Fiscal). Gerente sem a aba NÃO lê:
  * o banco responde "nenhuma linha", e a tela não pode dizer "sem nota guardada" a quem não tem como ver.
  */
-export function podeVerArquivoFiscal(usuarioAtual: any): boolean {
+export function podeVerArquivoFiscal(usuarioAtual: UsuarioParcial): boolean {
   if (String(usuarioAtual?.perfil || '').trim() === 'Admin') return true;
   const abas = usuarioAtual?.abas_permitidas;
   return !Array.isArray(abas) || abas.length === 0 || abas.includes('fiscal');
 }
 
-export function podeEditarCadastroFiscal(usuarioAtual: any): boolean {
+export function podeEditarCadastroFiscal(usuarioAtual: UsuarioParcial): boolean {
   if (ehAdminOuGerente(usuarioAtual)) return true;
   const abas = usuarioAtual?.abas_permitidas;
   return !Array.isArray(abas) || abas.length === 0 || abas.includes('fiscal');
@@ -232,7 +233,7 @@ export function podeEditarCadastroFiscal(usuarioAtual: any): boolean {
 // Cadastro de PRESTADORES: Admin, qualquer "Gerente …" e quem tem a aba Adaptação (`producao`; lista de abas vazia = todas, a mesma regra do menu). É a conta da função do banco
 // `terceiros_pode_gerir_prestadores()`, que as políticas da tabela usam: a tela só esconde o botão, quem recusa é o banco. Os TIPOS de serviço são só do Admin (`eh_admin()` no banco).
 // As duas regras são suposições minhas, a confirmar com o usuário (plano, seção 6). Na fatia T1 a aba só aparece para quem cadastra; da T2 em diante todos veem e todos pedem.
-export function podeGerirPrestadoresDeTerceiros(usuarioAtual: any): boolean {
+export function podeGerirPrestadoresDeTerceiros(usuarioAtual: UsuarioParcial): boolean {
   if (ehAdminOuGerente(usuarioAtual)) return true;
   // 24/11/2026 (pedido do usuário): o Admin pode dar a permissão a uma pessoa (Admin → Usuários, caixa "Pode gerir serviços de terceiros"); o banco repete a conta
   if (usuarioAtual?.pode_gerir_terceiros === true) return true;
@@ -240,33 +241,33 @@ export function podeGerirPrestadoresDeTerceiros(usuarioAtual: any): boolean {
   return !Array.isArray(abas) || abas.length === 0 || abas.includes('producao');
 }
 // 24/11/2026 (pedido do usuário): os TIPOS de serviço também podem ser dados pessoa a pessoa, pela mesma caixa "Pode gerir serviços de terceiros" (o banco confere em terceiros_pode_gerir_tipos).
-export function podeEditarTiposDeTerceiros(usuarioAtual: any): boolean {
+export function podeEditarTiposDeTerceiros(usuarioAtual: UsuarioParcial): boolean {
   return usuarioAtual?.perfil === 'Admin' || usuarioAtual?.pode_gerir_terceiros === true;
 }
 // T4 (23/11/2026, decidido com o usuário): montar, enviar, alterar, cancelar e fechar a ORDEM DE SERVIÇO EM LOTE é do Admin, dos gerentes e da Adaptação (a mesma conta de quem cadastra prestador);
 // quem só pediu o serviço vê a ordem e o selo, mas não mexe. É a conta da função do banco `terceiros_pode_ordem`, que as funções `terceiros_ordem_*` conferem de novo.
 // O texto do MODELO DO CONTRATO (as cláusulas) é só do Admin: o banco confere em `terceiros_config_salvar`.
-export const podeMontarOrdemDeTerceiros = (usuarioAtual: any): boolean => podeGerirPrestadoresDeTerceiros(usuarioAtual);
-export const podeEditarModeloDoContrato = (usuarioAtual: any): boolean => usuarioAtual?.perfil === 'Admin';
+export const podeMontarOrdemDeTerceiros = (usuarioAtual: UsuarioParcial): boolean => podeGerirPrestadoresDeTerceiros(usuarioAtual);
+export const podeEditarModeloDoContrato = (usuarioAtual: UsuarioParcial): boolean => usuarioAtual?.perfil === 'Admin';
 
 // ── Parecer da análise entre setores (07/10/2026, pedido do usuário) ───────────────────────────────────────────────────
 // Depois de concluído, o parecer de um setor (analise_setores.notas) pode ser editado SÓ por quem fez a análise (analise_setores.analisado_por): nem Admin nem
 // Gerente — foi o que o usuário pediu, para o parecer continuar sendo a palavra de quem o assinou. A comparação é pelo nome (ou e-mail), sem diferenciar maiúscula,
 // como em podeCancelarAnalise; e, como o resto do sistema, é regra de tela (o login é próprio, não o do Supabase).
-export function ehAutorDaAnalise(usuarioAtual: any, setor: any): boolean {
+export function ehAutorDaAnalise(usuarioAtual: UsuarioParcial, setor: any): boolean {
   const autor = String(setor?.analisado_por || '').trim().toLowerCase();
   if (!autor) return false;
   return autor === String(usuarioAtual?.nome || '').trim().toLowerCase()
       || autor === String(usuarioAtual?.email || '').trim().toLowerCase();
 }
-export function podeEditarParecerDaAnalise(usuarioAtual: any, setor: any): boolean {
+export function podeEditarParecerDaAnalise(usuarioAtual: UsuarioParcial, setor: any): boolean {
   return setor?.status === 'analisado' && ehAutorDaAnalise(usuarioAtual, setor);
 }
 
 // ── Atualização (andamento) dos cards de Comercial e Licitações (07/10/2026, decidido com o usuário) ───────────────────────────────────────────
 // Editar uma atualização já registrada: só o AUTOR dela e quem tem a marca DEV (a mesma regra dos avisos do sistema). Admin e gerente, por si, não editam a palavra de outra pessoa.
 // O autor é comparado por nome ou e-mail, sem diferenciar maiúscula (crm_historico guarda só o nome; licitacao_documentos guarda os dois).
-export function podeEditarAtualizacao(usuarioAtual: any, autorNome?: any, autorEmail?: any): boolean {
+export function podeEditarAtualizacao(usuarioAtual: UsuarioParcial, autorNome?: any, autorEmail?: any): boolean {
   if (ehDev(usuarioAtual)) return true;
   const eu = [usuarioAtual?.nome, usuarioAtual?.email].map(v => String(v || '').trim().toLowerCase()).filter(Boolean);
   const autor = [autorNome, autorEmail].map(v => String(v || '').trim().toLowerCase()).filter(Boolean);

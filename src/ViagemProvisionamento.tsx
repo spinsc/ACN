@@ -24,6 +24,7 @@ import { CampoNumero } from './ViagemCampos';
 import { fmtReais } from './ViagemCalculo';
 import { situacaoDaVerba, textoDaVerba } from './ViagemVerba';
 import { mdiPlus, mdiClose, mdiPaperclip, mdiContentSaveOutline, mdiPencilOutline, mdiCarOutline, mdiHistory, mdiCashCheck } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const LIMITE_ANEXO = 20 * 1024 * 1024;   // contrato escaneado cabe; vídeo não
 
@@ -188,7 +189,7 @@ function custoRealParaGravar(c: any) {
 }
 
 /** Sobe os arquivos do contrato e grava a lista JÁ (só a coluna do contrato): o arquivo não se perde se a pessoa fechar a janela sem salvar. */
-export async function anexarContrato(viagem: any, arquivos: File[], currentUser: any): Promise<{ lista: any[]; erro: string }> {
+export async function anexarContrato(viagem: any, arquivos: File[], currentUser: UsuarioLogado): Promise<{ lista: any[]; erro: string }> {
   const atuais = Array.isArray(viagem.contrato_anexos) ? viagem.contrato_anexos : [];
   const novos: any[] = [];
   let erro = '';
@@ -208,7 +209,7 @@ export async function anexarContrato(viagem: any, arquivos: File[], currentUser:
   return { lista, erro };
 }
 
-export async function tirarContrato(viagem: any, indice: number, currentUser: any): Promise<{ lista: any[]; erro: string }> {
+export async function tirarContrato(viagem: any, indice: number, currentUser: UsuarioLogado): Promise<{ lista: any[]; erro: string }> {
   const atuais = Array.isArray(viagem.contrato_anexos) ? viagem.contrato_anexos : [];
   const alvo = atuais[indice];
   if (!alvo) return { lista: atuais, erro: '' };

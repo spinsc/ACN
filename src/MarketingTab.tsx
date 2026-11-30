@@ -9,6 +9,7 @@ import { Faixa, Botao, Selo, Chips, Abas, type Familia } from './Interface';
 import Icone from './Icone';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { mdiCameraOutline, mdiVideoOutline, mdiChevronDown, mdiChevronUp, mdiTruckFastOutline } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // Etapa 12e4 (04/10/2026): a parte visual desta tela passou para as peças do design system (Abas, Chips, Botao, Selo, Faixa e as
 // classes acn-tabela / acn-quadro / acn-mkt-*), no lugar do estilo pintado à mão em cada elemento. Só aparência: os cliques, as
@@ -73,7 +74,7 @@ function PipelineStatus({ opl }: { opl?: any }) {
 // só pra poder chamar useMarkAsRead por linha, igual ao padrão já usado em
 // FinanceiroTab.tsx pra Faturamento de Compras (também sem tela de detalhe:
 // "visto" aqui é clicar em qualquer lugar da linha).
-function LinhaPedido({ p, fmtDtHr, atualizarStatusPedido, naoLido, marcarLidoLocal, currentUser }: { p?: any; fmtDtHr?: any; atualizarStatusPedido?: any; naoLido?: any; marcarLidoLocal?: any; currentUser?: any }) {
+function LinhaPedido({ p, fmtDtHr, atualizarStatusPedido, naoLido, marcarLidoLocal, currentUser }: { p?: any; fmtDtHr?: any; atualizarStatusPedido?: any; naoLido?: any; marcarLidoLocal?: any; currentUser: UsuarioLogado }) {
   const marcarComoLido = useMarkAsRead('mkt_pedidos_registro', p.id, currentUser);
   const marcarVisto = () => { if (naoLido) { marcarComoLido(); marcarLidoLocal?.(p.id); } };
   // O fundo colorido da linha por status saiu (o status já está no selo); só a linha "não vista" ganha o filete amarelo do sistema.
@@ -112,7 +113,7 @@ function LinhaPedido({ p, fmtDtHr, atualizarStatusPedido, naoLido, marcarLidoLoc
 }
 
 // Card de uma OPL com intervenções
-function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervencao }: { opl?: any; currentUser?: any; intervencoes?: any; leituraFalhou?: any; onAddIntervencao?: any }) {
+function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervencao }: { opl?: any; currentUser: UsuarioLogado; intervencoes?: any; leituraFalhou?: any; onAddIntervencao?: any }) {
   const [expanded, setExpanded] = useState(false);
   const [novaObs, setNovaObs] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -219,10 +220,10 @@ function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervenc
   );
 }
 
-export default function MarketingTab({ currentUser }: { currentUser?: any }) {
-  const [opls, setOpls] = useState([]);
-  const [intervencoes, setIntervencoes] = useState([]);
-  const [pedidos, setPedidos] = useState([]);
+export default function MarketingTab({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [opls, setOpls] = useState<any[]>([]);
+  const [intervencoes, setIntervencoes] = useState<any[]>([]);
+  const [pedidos, setPedidos] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   // 26/11/2026 (Fase 4 do plano de endereços): a aba tem endereço (#/marketing/pedidos); OPs liberadas é a padrão
   const [aba, setAba] = useAbaNoEndereco({ tela: 'marketing' }); // opls | pedidos

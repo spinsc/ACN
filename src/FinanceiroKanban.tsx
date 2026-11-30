@@ -31,6 +31,7 @@ import { Faixa, Botao, Selo, Tag, type Familia } from './Interface';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): a tarefa aberta tem endereço próprio
 import { ehEu } from './QuemFez';   // 24/11/2026 (plano pessoa por ID, U4): "é meu" olha o ID da pessoa, não o nome
 import Icone from './Icone';
+import type { UsuarioLogado } from './UsuarioLogado';
 import {
   mdiClipboardTextOutline, mdiCalendarMonthOutline, mdiTagOutline, mdiBellOutline, mdiRepeat,
   mdiAccountOutline, mdiCommentOutline, mdiCalendarOutline, mdiAlertOutline, mdiArrowLeft, mdiArrowRight,
@@ -112,7 +113,7 @@ const avisosDoUsuario = (avisos: any, u: any) =>
   avisos.filter((a: any) => a.tarefa.responsavel_nome && a.tarefa.responsavel_nome === u?.nome);
 
 // ─── Cartão de justificativa (aviso obrigatório de tarefa vencida) ────────────
-function CartaoVencida({ tarefa, currentUser, onResolvida }: { tarefa?: any; currentUser?: any; onResolvida?: any }) {
+function CartaoVencida({ tarefa, currentUser, onResolvida }: { tarefa?: any; currentUser: UsuarioLogado; onResolvida?: any }) {
   const [motivo, setMotivo] = useState('');
   const [novaData, setNovaData] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -157,7 +158,7 @@ function CartaoVencida({ tarefa, currentUser, onResolvida }: { tarefa?: any; cur
 }
 
 /** Janela bloqueada: não fecha sozinha enquanto sobrar tarefa vencida do usuário. */
-function JanelaVencidasObrigatoria({ tarefas, currentUser, onMudou }: { tarefas?: any; currentUser?: any; onMudou?: any }) {
+function JanelaVencidasObrigatoria({ tarefas, currentUser, onMudou }: { tarefas?: any; currentUser: UsuarioLogado; onMudou?: any }) {
   const minhas = avisosDoUsuario(calcularAvisosFinanceiro(tarefas), currentUser).filter((a: any) => a.tipo === 'vencida');
   if (!minhas.length) return null;
   return (
@@ -178,7 +179,7 @@ function JanelaVencidasObrigatoria({ tarefas, currentUser, onMudou }: { tarefas?
 }
 
 // ─── Painel de avisos (informativo — amanhã / hoje / vencidas de todo mundo) ──
-function PainelAvisos({ tarefas, currentUser, isAdmin, onClose }: { tarefas?: any; currentUser?: any; isAdmin?: any; onClose?: any }) {
+function PainelAvisos({ tarefas, currentUser, isAdmin, onClose }: { tarefas?: any; currentUser: UsuarioLogado; isAdmin?: any; onClose: () => void }) {
   const todos = calcularAvisosFinanceiro(tarefas);
   const meus = avisosDoUsuario(todos, currentUser);
   const listaBase = isAdmin ? todos : meus;
@@ -227,10 +228,10 @@ function PainelAvisos({ tarefas, currentUser, isAdmin, onClose }: { tarefas?: an
 // `financeiro_tarefa_anexos` guardando nome, url e quem subiu. O que circula
 // numa tarefa do Financeiro é boleto, guia e comprovante — ia por fora e se
 // perdia (28/09/2026).
-function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: any; currentUser?: any }) {
-  const [lista, setLista] = useState([]);
+function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: any; currentUser: UsuarioLogado }) {
+  const [lista, setLista] = useState<any[]>([]);
   const [subindo, setSubindo] = useState(false);
-  const entrada = useRef(null);
+  const entrada = useRef<any>(null);
 
   // Etapa 7.48 (06/10/2026): leitura que falha não pode parecer "Anexos (0)" — a pessoa
   // acharia que o boleto não foi anexado e subiria de novo.
@@ -318,7 +319,7 @@ function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: any; cur
 }
 
 // ─── Modal de nova tarefa / edição ─────────────────────────────────────────────
-function ModalTarefa({ tarefa, tipos = [], currentUser, onClose, onSalvo }: { tarefa?: any; tipos?: any; currentUser?: any; onClose?: any; onSalvo?: any }) {
+function ModalTarefa({ tarefa, tipos = [], currentUser, onClose, onSalvo }: { tarefa?: any; tipos?: any; currentUser: UsuarioLogado; onClose: () => void; onSalvo?: any }) {
   const editando = !!tarefa?.id;
   const [titulo, setTitulo] = useState(tarefa?.titulo || '');
   const [descricao, setDescricao] = useState(tarefa?.descricao || '');
@@ -487,7 +488,7 @@ function ModalTarefa({ tarefa, tipos = [], currentUser, onClose, onSalvo }: { ta
 
 // ─── Tipos de tarefa — cadastrados pelo próprio setor ───────────────────────
 // Sem isto, "tipo" viraria texto livre e cada pessoa escreveria de um jeito.
-function ModalTiposTarefa({ tipos, currentUser, onClose, onMudou }: { tipos?: any; currentUser?: any; onClose?: any; onMudou?: any }) {
+function ModalTiposTarefa({ tipos, currentUser, onClose, onMudou }: { tipos?: any; currentUser: UsuarioLogado; onClose: () => void; onMudou?: any }) {
   const [novo, setNovo] = useState('');
   const [salvando, setSalvando] = useState(false);
 
@@ -662,12 +663,12 @@ async function lerVeTudo(email: string): Promise<{ veTudo: boolean; erro: string
 }
 
 // ─── Componente principal ───────────────────────────────────────────────────
-export default function FinanceiroKanban({ currentUser }: { currentUser?: any }) {
-  const [tarefas, setTarefas] = useState([]);
+export default function FinanceiroKanban({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [tarefas, setTarefas] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [modalTarefa, setModalTarefa] = useState(null); // {} = nova; objeto = editar
+  const [modalTarefa, setModalTarefa] = useState<any>(null); // {} = nova; objeto = editar
   const [painelAvisos, setPainelAvisos] = useState(false);
-  const [tipos, setTipos] = useState([]);
+  const [tipos, setTipos] = useState<any[]>([]);
   const [modalTipos, setModalTipos] = useState(false);
   const [vista, setVista] = useState('quadro');          // quadro | agenda
   const [filtroResp, setFiltroResp] = useState('');

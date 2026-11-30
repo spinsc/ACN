@@ -177,7 +177,7 @@ export function CoberturaDasRegras({ cobertura, semRegra, totalDeRegras, pode, a
 export function SimuladorDaEstrutura({ veiculo, itens, combinacao, sinal }: { veiculo?: any; itens?: any; combinacao?: any; sinal?: any }) {
   const [vendidos, setVendidos] = useState([]);          // itens vendidos além do Conjunto Elétrico
   const [respostas, setRespostas] = useState<Record<string, any>>({});        // pergunta_id → opcao_id | "q:N"
-  const [base, setBase] = useState(null);
+  const [base, setBase] = useState<any>(null);
   const [erro, setErro] = useState('');
   const [lendo, setLendo] = useState(false);
   const conjunto = (itens || []).find((i: any) => i.eh_conjunto_instalacao);

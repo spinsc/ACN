@@ -7,6 +7,7 @@ import { escopoDeDemandas } from './utils/permissoes';
 import { Botao, Selo, Faixa } from './Interface';
 import Icone from './Icone';
 import { mdiClipboardTextOutline, mdiPlus, mdiContentSaveOutline, mdiHistory } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // Ajustes registrados ANTES desta unificação vivem em demandas_setoriais
 // com descricao prefixada [AJUSTE] — a tabela abaixo ("Ajustes em Aberto" /
@@ -25,11 +26,11 @@ import { mdiClipboardTextOutline, mdiPlus, mdiContentSaveOutline, mdiHistory } f
 // A demanda cai na aba "Demandas" do Financeiro.
 const SETORES_DESTINO = ['Comercial','Serralheria','Chicotes','Laboratorio','Telecom','Compras','Almoxarifado','Engenharia','Producao','PCP','Financeiro'];
 
-export default function AjustesProjetoTab({ currentUser }: { currentUser?: any }) {
-  const [ajustes, setAjustes] = useState([]);
+export default function AjustesProjetoTab({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [ajustes, setAjustes] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalNova, setModalNova] = useState(false);
-  const [modalObs, setModalObs] = useState(null);
+  const [modalObs, setModalObs] = useState<any>(null);
   const [novaObs, setNovaObs] = useState('');
   const [tick, setTick] = useState(0);
   // Etapa 7.34 (02/10/2026): leitura que falha avisa em vez de parecer "Nenhuma demanda em aberto" (antes só ia para o console, ou nem isso)
@@ -40,8 +41,8 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser?: any }
   // Quem abria uma demanda aqui não tinha como acompanhá-la: ela caía na tela
   // do setor de destino e sumia da vista de quem pediu. Agora esta tela mostra
   // o que a pessoa abriu — e, para gerente e Admin, também o que a equipe abriu.
-  const [minhas, setMinhas] = useState([]);
-  const [usuarios, setUsuarios] = useState([]);
+  const [minhas, setMinhas] = useState<any[]>([]);
+  const [usuarios, setUsuarios] = useState<any[]>([]);
   const [filtroUsuario, setFiltroUsuario] = useState('');   // '' = todos do meu alcance
   const [verConcluidas, setVerConcluidas] = useState(false);
   const escopo = escopoDeDemandas(currentUser);

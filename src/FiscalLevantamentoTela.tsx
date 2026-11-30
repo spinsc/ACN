@@ -10,6 +10,7 @@ import { podeEditarCadastroFiscal } from './utils/permissoes';
 import { ORIGENS_DE_NOTA } from './FiscalTiposDeNota';
 import { levantar, propostasDoHistorico, coberturaDosMaiores, ROTULO_DO_DESTINO, ROTULO_DA_IE } from './FiscalLevantamento';
 import { gravarPropostasNoRascunho } from './FiscalRegrasDados';
+import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 
 const LIMITE_NA_TELA = 200;
@@ -17,7 +18,7 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
 const aliquota = (v: number | null) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}%`);
 const nomeDaOperacao = (id: string) => ORIGENS_DE_NOTA.find(o => o.id === id)?.origem || id;
 
-export default function FiscalLevantamentoTela({ notas, emitentes, canceladas, currentUser }: { notas?: any; emitentes?: any; canceladas?: any; currentUser?: any }) {
+export default function FiscalLevantamentoTela({ notas, emitentes, canceladas, currentUser }: { notas?: any; emitentes?: any; canceladas?: any; currentUser: UsuarioLogado }) {
   const [tipoPorNatureza, setTipoPorNatureza] = useState<Record<string, string>>({});
   const [mostrar, setMostrar] = useState('todos');
   const [ocupado, setOcupado] = useState(false);

@@ -7,10 +7,11 @@ import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiAlertCircleOutline } from '@mdi/js';
 import { marcarVistos, chaveDoUsuario } from './PendenciasSanadas';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const quandoBR = (v: any) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR'); };
 
-export default function AvisoPendenciaSanada({ avisos, currentUser, onEntendi }: { avisos?: any; currentUser?: any; onEntendi?: any }) {
+export default function AvisoPendenciaSanada({ avisos, currentUser, onEntendi }: { avisos?: any; currentUser: UsuarioLogado; onEntendi?: any }) {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   if (!avisos?.length) return null;

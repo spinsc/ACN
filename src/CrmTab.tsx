@@ -80,6 +80,7 @@ import { ViagensLigadas } from './ViagemVinculos';
 import { diasParaGravar } from './ChegadaDoVeiculo';
 import { CampoMoeda } from './CampoMoeda';
 import { numeroOuNulo } from './LerValor';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -240,7 +241,7 @@ function mascaraOpComLetra(valor: string): string {
 // PAINEL COTAÇÕES DENTRO DO CARD CRM
 // Wrapper local que carrega config de visibilidade e delega ao CotacoesCrmPanel
 // ─────────────────────────────────────────────────────────────────────────────
-function CotacoesCrmPanelCrm({ oportunidadeId, currentUser }: { oportunidadeId?: any; currentUser?: any }) {
+function CotacoesCrmPanelCrm({ oportunidadeId, currentUser }: { oportunidadeId?: any; currentUser: UsuarioLogado }) {
   const [cfg, setCfg] = React.useState({ verCustos: false, verFornec: false, verMarkup: false });
   const isAdmin = ['Admin','Gerente','Gerente Comercial'].includes(perfilComPoderes(currentUser));
 
@@ -299,7 +300,7 @@ function ColunaRolavel({ children }: any) {
   );
 }
 
-export default function CrmTab({ currentUser }: { currentUser: any }) {
+export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) {
   // 26/11/2026 (Fase 3): saíram as propriedades `autoOpenOpId` e `onAutoOpenConsumed` (o card a abrir quando a lista carregasse): o card abre pelo endereço, `#/crm/card/<código>`, ver `useRegistroNoEndereco` abaixo.
   // ── permissões ──
   const pcrm = currentUser?.permissoes_crm || [];

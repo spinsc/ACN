@@ -23,6 +23,7 @@ import {
   mdiClipboardTextOutline, mdiCogOutline, mdiCancel, mdiPackageVariantClosed, mdiWrenchOutline, mdiToolboxOutline, mdiTrayArrowUp, mdiEyeOutline, mdiPlus, mdiArrowULeftTop, mdiLinkVariant, mdiFactory, mdiChevronUp, mdiChevronDown, mdiCheckCircleOutline, mdiCheckboxMarkedOutline, mdiCheckboxBlankOutline,
 } from '@mdi/js';
 import { reservarParaOp, textoPedidosDaReserva, textoFalhasDosPedidos } from './Estoque';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 
 // setores que recebem demanda avulsa (cada um tem o seu painel)
@@ -69,14 +70,14 @@ function PilulaAcao({ acao, textoAcao, textoAcomp }: any) {
   );
 }
 
-export default function PCPTab({ currentUser }: { currentUser?: any }) {
-  const [opls, setOpls] = useState([]);
-  const [oplsFalta, setOplsFalta] = useState([]);
+export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [opls, setOpls] = useState<any[]>([]);
+  const [oplsFalta, setOplsFalta] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   // Linhas com alteração não vista por este usuário ganham borda amarela —
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
   const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o: any) => o.id), currentUser);
-  const [modalDevolver, setModalDevolver] = useState(null);
+  const [modalDevolver, setModalDevolver] = useState<any>(null);
   const [modalVer, setModalVer] = useState(null);
   // Etapa 18b (13/10/2026): o PCP passa a configurar a OP (estrutura, perguntas do carro e BOM) e a pedir a liberação parcial da Serralheria —
   // antes eram janelas da Engenharia (decisão do usuário em 12/10/2026: a OP cai direto no PCP)
@@ -116,14 +117,14 @@ export default function PCPTab({ currentUser }: { currentUser?: any }) {
   // aparecem aqui mesmo antes de "Em Espera PCP" (a trilha é independente do
   // status_geral normal). PCP acompanha e "sana" a pendência quando a
   // Serralheria termina.
-  const [oplsSerralheria, setOplsSerralheria] = useState([]);
+  const [oplsSerralheria, setOplsSerralheria] = useState<any[]>([]);
   const [sanandoSerralheria, setSanandoSerralheria] = useState(null);
   // (o abrir/recolher do painel de Serralheria era um estado próprio; foi para o recolhimento global do
   // cartão — dois controles para a mesma coisa brigariam com o estado inicial da Etapa 9)
   // Solicitações de reposição do Almoxarifado aguardando liberação do PCP —
   // ver AlmoxarifadoTab.tsx (onde são criadas) e a rota de liberarSolicitacaoAlmox
   // abaixo (roteia pra OFI se fabricação interna, senão pra Compras).
-  const [solicitacoesAlmox, setSolicitacoesAlmox] = useState([]);
+  const [solicitacoesAlmox, setSolicitacoesAlmox] = useState<any[]>([]);
   const [liberandoSolic, setLiberandoSolic] = useState(null);
 
   useEffect(() => { fetchAll(); const t = intervaloVisivel(()=>fetchAll(true),30000); return ()=>clearInterval(t); }, []);
@@ -231,7 +232,7 @@ export default function PCPTab({ currentUser }: { currentUser?: any }) {
   // ── Pendências de fabricação/compra que o PCP precisa liberar ─────────────
   // Depois que o setor conclui e o Almoxarifado confirma o recebimento, é o PCP
   // que solta aquela peça para a produção. Sem isso a produção não fecha a OP.
-  const [oplsPendencia, setOplsPendencia] = useState([]);
+  const [oplsPendencia, setOplsPendencia] = useState<any[]>([]);
   const [pendPorOp, setPendPorOp] = useState(new Map());
   const carregarPendenciasAbertas = async () => {
     const mapa = await indicePendencias();
@@ -377,7 +378,7 @@ export default function PCPTab({ currentUser }: { currentUser?: any }) {
   // e OP sem nada marcado sai sem demanda nenhuma (regra de 21/09/2026).
   // Quando o estoque estiver controlado, com saldo e estoque mínimo, a marcação
   // passa a ser automática para o que faltar.
-  const [sugestaoFab, setSugestaoFab] = useState(null);
+  const [sugestaoFab, setSugestaoFab] = useState<any>(null);
   const [fabPedidos, setFabPedidos] = useState(new Set());
   const [pinturaKiting, setPinturaKiting] = useState({ pintura: false, pintura_tipo: '' });
   const abrirKiting = async (ops: any, grupo: any = null) => {

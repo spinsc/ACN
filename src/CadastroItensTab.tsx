@@ -13,6 +13,7 @@ import { CampoMoeda } from './CampoMoeda';
 import { anexarValoresAosItens, gravarValoresDoItem, gravarValoresPorCodigo, separarValores } from './CadastroItensValores';
 import FiscalItemCampos from './FiscalItemCampos';
 import { podeEditarCadastroFiscal } from './utils/permissoes';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─── Constantes ──────────────────────────────────────────────────────────────
 const MOEDAS   = ['REAL', 'USD', 'EUR'];
@@ -197,7 +198,7 @@ function ItemModal({
   item, onSave, onClose, categorias, currentUser,
 }: {
   item: any; onSave: (data: any) => void; onClose: () => void;
-  categorias: string[]; currentUser: any;
+  categorias: string[]; currentUser: UsuarioLogado;
 }) {
   const [form, setForm] = useState<any>({ ...ITEM_VAZIO, ...item });
   const [salvando, setSalvando] = useState(false);
@@ -565,7 +566,7 @@ function ItemModal({
 }
 
 // ─── Componente principal ─────────────────────────────────────────────────────
-export default function CadastroItensTab({ currentUser }: { currentUser: any }) {
+export default function CadastroItensTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [itens, setItens]           = useState<any[]>([]);
   const [loading, setLoading]       = useState(true);
   const [busca, setBusca]           = useState('');

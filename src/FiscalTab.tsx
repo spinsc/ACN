@@ -37,11 +37,12 @@ import FiscalArquivoTela from './FiscalArquivoTela';
 import { Janela } from './FiscalCadastrosTela';
 import { useProntidaoDasOps, SeloDaProntidao, DetalheDaProntidao, SeloDoTipoDeNota } from './FiscalProntidaoTela';
 import { resumoDasProntidoes } from './FiscalProntidao';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // O que era a tela inteira do Fiscal virou a aba "Faturamento" (26/11/2026, preparação do módulo fiscal): nada dentro dela mudou.
-function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser?: any; aoIrAosCadastros?: any }) {
-  const [opls, setOpls] = useState([]);
-  const [ordensOS, setOrdensOS] = useState([]);
+function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: UsuarioLogado; aoIrAosCadastros?: any }) {
+  const [opls, setOpls] = useState<any[]>([]);
+  const [ordensOS, setOrdensOS] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [nfs, setNfs] = useState<Record<string, any>>({});
   // Nota de serviço (NFS-e) ao lado da NF-e de material — só os faturamentos que saem com as duas preenchem (05/10/2026)
@@ -62,9 +63,9 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser?: 
   const [modalEquipe, setModalEquipe] = useState(null);
   const [situacaoEquipe, setSituacaoEquipe] = useState(null);   // null = ainda não carregou (sem falso alarme)
   const [busca, setBusca] = useState('');
-  const [modalDevolver, setModalDevolver] = useState(null);
+  const [modalDevolver, setModalDevolver] = useState<any>(null);
   const [obsDevolver, setObsDevolver] = useState('');
-  const [modalEntregue, setModalEntregue] = useState(null);
+  const [modalEntregue, setModalEntregue] = useState<any>(null);
   const [nomeRecebeu, setNomeRecebeu] = useState('');
   // 7.x (24/11/2026): leitura que falha não vale como "fila vazia", nem como "lote completo", nem como "equipe toda apontada":
   // a tela guarda o que não deu para ler, mantém o que já estava e avisa em vermelho (antes a atualização de 30 s apagava a fila em silêncio).
@@ -466,7 +467,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser?: 
   // Lê UMA vez quando o conjunto de OPs muda (não acompanha a atualização de 30 s); leitura recusada vira a faixa vermelha, nunca "pronta".
   const prontidao = useProntidaoDasOps(aguardando);
   const resumoProntidao = resumoDasProntidoes([...prontidao.mapa.values()]);
-  const [verProntidao, setVerProntidao] = useState(null);
+  const [verProntidao, setVerProntidao] = useState<any>(null);
 
   const contagemPorBase: Record<string, number> = {};
   aguardando.forEach(o => { const b = baseOplDe(o.opl); contagemPorBase[b] = (contagemPorBase[b]||0) + 1; });
@@ -1006,7 +1007,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser?: 
 
 // A casca do Fiscal (26/11/2026, preparação do módulo fiscal): quatro abas. O faturamento de sempre, o arquivo das notas emitidas, os cadastros que a nota vai exigir e o conferidor de XML.
 // Cada aba tem endereço (#/fiscal, #/fiscal/arquivo, #/fiscal/cadastros, #/fiscal/conferidor); o arquivo se divide em três visões e os cadastros em quatro.
-export default function FiscalTab({ currentUser }: { currentUser?: any }) {
+export default function FiscalTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [aba, setAba] = useAbaNoEndereco({ tela: 'fiscal' });
   return (
     <div>

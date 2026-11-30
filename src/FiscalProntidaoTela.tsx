@@ -8,6 +8,7 @@ import { notasQueAOpPede, conferirNotasInformadas, ROTULO_DO_PEDIDO } from './Fi
 import { prontidaoDaOp, oQueAsOpsCitam } from './FiscalProntidao';
 import { canceladas, situacaoDaNota, notasDaOp, numerosDaNotaDaOp, ROTULO_DA_SITUACAO, soDigitos } from './FiscalArquivo';
 import { podeVerArquivoFiscal } from './utils/permissoes';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const ROTULO_DO_GRUPO: Record<string, string> = { empresa: 'Empresa', cliente: 'Cliente', item: 'Item' };
 const FAMILIA_DA_SITUACAO: Record<string, Familia> = { emitida: 'ok', cancelada: 'neutro', sem_protocolo: 'atencao', rejeitada: 'erro' };
@@ -17,7 +18,7 @@ const FAMILIA_DA_SITUACAO: Record<string, Familia> = { emitida: 'ok', cancelada:
  * `mapa` = id da OP → prontidão; `erro` = o banco recusou alguma leitura (nenhuma OP é dada como pronta nem como incompleta); `carregando` = ainda não leu.
  */
 export function useProntidaoDasOps(ops: any) {
-  const [estado, setEstado] = useState({ ctx: null, erro: '', lido: false });
+  const [estado, setEstado] = useState<Record<string, any>>({ ctx: null, erro: '', lido: false });
   const [tentativa, setTentativa] = useState(0);
   const chave = useMemo(() => {
     const c = oQueAsOpsCitam(ops || []);
@@ -85,13 +86,13 @@ export function DetalheDaProntidao({ p, aoIrAosCadastros }: { p: any; aoIrAosCad
  * O quadro "Nota fiscal" do Dossiê da OP: se a OP ainda não tem nota, a prontidão (cada OP mostra cedo o que vai travar a nota); se tem, a nota guardada no arquivo do Fiscal
  * (número, série, empresa, dia, situação e chave). O arquivo só é lido por quem tem a aba Fiscal: para os outros a tela não afirma nem "tem" nem "não tem" XML guardado.
  */
-export function QuadroFiscalDaOp({ op, currentUser }: { op?: any; currentUser?: any }) {
+export function QuadroFiscalDaOp({ op, currentUser }: { op?: any; currentUser: UsuarioLogado }) {
   const numeros = useMemo(() => [...new Set(numerosDaNotaDaOp(op?.numero_nf))], [op?.numero_nf]);
   const temNota = numeros.length > 0;
   const verArquivo = podeVerArquivoFiscal(currentUser);
   const ops = useMemo(() => [op], [op]);
   const pront = useProntidaoDasOps(temNota ? [] : ops);
-  const [arq, setArq] = useState({ lido: false, notas: [], eventos: [], codigoDoCnpj: new Map(), erro: '' });
+  const [arq, setArq] = useState<Record<string, any>>({ lido: false, notas: [], eventos: [], codigoDoCnpj: new Map(), erro: '' });
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     if (!temNota || !verArquivo) return undefined;
@@ -101,7 +102,7 @@ export function QuadroFiscalDaOp({ op, currentUser }: { op?: any; currentUser?: 
   }, [op?.id, op?.numero_nf, temNota, verArquivo, tentativa]);
 
   const p = pront.mapa.get(op?.id);
-  const [cat, setCat] = useState({ lido: false, catalogo: [], erro: '' });
+  const [cat, setCat] = useState<Record<string, any>>({ lido: false, catalogo: [], erro: '' });
   useEffect(() => {
     if (!temNota) return undefined;
     let vivo = true;

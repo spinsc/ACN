@@ -7,8 +7,9 @@ import { confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
 import { criarCargo, excluirCargo } from './RhCargos';
 import { resetColaboradoresCache } from './ColaboradorSelect';
+import type { UsuarioLogado } from './UsuarioLogado';
 
-export function ModalCargos({ cargos, funcionarios, erroCargos, onClose, onMudou, currentUser }: { cargos?: any; funcionarios?: any; erroCargos?: any; onClose?: any; onMudou?: any; currentUser?: any }) {
+export function ModalCargos({ cargos, funcionarios, erroCargos, onClose, onMudou, currentUser }: { cargos?: any; funcionarios?: any; erroCargos?: any; onClose: () => void; onMudou?: any; currentUser: UsuarioLogado }) {
   const [novo, setNovo] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');

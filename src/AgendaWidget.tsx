@@ -5,6 +5,7 @@ import { confirmar } from './Feedback';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import { Faixa, Botao } from './Interface';
 import { ParticipantesPicker, ListaParticipantes, participantesDe, ehDonoDoItem, filtroDonoOuParticipante, novosParticipantes, notificarParticipantes } from './Participantes';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -75,7 +76,7 @@ const intervaloPeriodo = (periodo: 'hoje'|'semana'|'mes'|'todos'): [string,strin
 // ─────────────────────────────────────────────────────────────────────────────
 // FORM NOVO COMPROMISSO
 // ─────────────────────────────────────────────────────────────────────────────
-function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor?: any; currentUser?: any; onSalvo?: any; onCancel?: any }) {
+function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor?: any; currentUser: UsuarioLogado; onSalvo?: any; onCancel: () => void }) {
   const [titulo, setTitulo] = useState('');
   const [descricao, setDescricao] = useState('');
   const [dataHora, setDataHora] = useState('');
@@ -207,7 +208,7 @@ function CompromissoCard({ item, onConcluir, onExcluir, podeEditar, usuario }: {
 // ─────────────────────────────────────────────────────────────────────────────
 // `compactoSeVazio` (L1 das Licitações, 30/11/2026): sem nenhum compromisso no período a agenda vira só a barra do cabeçalho (com "Nada agendado"), em vez de um cartão inteiro com a frase "Nenhum compromisso…".
 // Só quem pede muda: CRM, Engenharia e SAC seguem como estavam.
-export default function AgendaWidget({ setor, currentUser, compactoSeVazio = false }: { setor: string; currentUser: any; compactoSeVazio?: boolean }) {
+export default function AgendaWidget({ setor, currentUser, compactoSeVazio = false }: { setor: string; currentUser: UsuarioLogado; compactoSeVazio?: boolean }) {
   const [compromissos, setCompromissos] = useState<any[]>([]);
   const [loading, setLoading]           = useState(true);
   const [erroLeitura, setErroLeitura]   = useState('');   // Etapa 7.x (12/10/2026): leitura que falha não pode parecer agenda vazia

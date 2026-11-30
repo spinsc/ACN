@@ -10,12 +10,13 @@ import { imprimirContrato } from './TerceirosContrato';
 import { imprimirOrdemDeServico } from './TerceirosOrdemImpressao';
 import { veValores } from './TerceirosFluxo';
 import { descreverNumeros } from './TerceirosServicos';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 /**
  * `tipo` = 'contrato' (um contrato para os serviços dados) ou 'ordem' (a ordem de serviço em lote, que precisa de `ordem`).
  * `config` é o estado da leitura do modelo: { config, erro, lido }. Sem o modelo lido a janela não imprime: a folha sem cláusulas seria um contrato vazio.
  */
-export function ModalImprimir({ tipo, servicos, ordem, config, tipos, prestadores, currentUser, onClose }: { tipo?: any; servicos?: any; ordem?: any; config?: any; tipos?: any; prestadores?: any; currentUser?: any; onClose?: any }) {
+export function ModalImprimir({ tipo, servicos, ordem, config, tipos, prestadores, currentUser, onClose }: { tipo?: any; servicos?: any; ordem?: any; config?: any; tipos?: any; prestadores?: any; currentUser: UsuarioLogado; onClose: () => void }) {
   const modelo = config?.config || null;
   const ativos = useMemo(() => servicos.filter((s: any) => s.status !== 'cancelado'), [servicos]);
   const [empresaId, setEmpresaId] = useState(() => empresaDePartida(ativos[0]?.ligacao_rotulo, modelo?.empresas || [])?.id || '');

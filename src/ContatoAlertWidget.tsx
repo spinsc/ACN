@@ -4,6 +4,7 @@ import { supabase } from './supabaseClient';
 import { hojeISO, diaISO, Botao } from './Interface';
 import Icone from './Icone';
 import { mdiBellRingOutline, mdiCalendarOutline, mdiClockOutline, mdiAccountOutline, mdiCellphone, mdiDomain, mdiCheck, mdiClose } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 function hojeStr() {
@@ -46,7 +47,7 @@ function dismiss(id: string, tipo: string) {
 
 // ─── POPUP 15 MINUTOS ─────────────────────────────────────────────────────────
 // 12e48 (09/10/2026): só a aparência (classes acn-cta-* em design.css); a janela de 15 minutos e o banner de 2 dias dizem e fazem o mesmo de antes
-function Popup15Min({ contatos, onClose }: { contatos?: any; onClose?: any }) {
+function Popup15Min({ contatos, onClose }: { contatos?: any; onClose: () => void }) {
   return (
     <div className="modal-overlay acn-cta-ov">
       <div className="modal-box acn-modal-cadastro acn-cta-jan" role="alertdialog" aria-label="Contato em 15 minutos">
@@ -88,7 +89,7 @@ function Popup15Min({ contatos, onClose }: { contatos?: any; onClose?: any }) {
 }
 
 // ─── BANNER 2 DIAS ────────────────────────────────────────────────────────────
-function Banner2Dias({ contatos, onClose }: { contatos?: any; onClose?: any }) {
+function Banner2Dias({ contatos, onClose }: { contatos?: any; onClose: () => void }) {
   return (
     <div className="acn-cta-banner atencao">
       <div className="acn-cta-banner-cab">
@@ -114,7 +115,7 @@ function Banner2Dias({ contatos, onClose }: { contatos?: any; onClose?: any }) {
 }
 
 // ─── COMPONENTE PRINCIPAL ─────────────────────────────────────────────────────
-export default function ContatoAlertWidget({ currentUser }: { currentUser?: any }) {
+export default function ContatoAlertWidget({ currentUser }: { currentUser: UsuarioLogado }) {
   const [alertas15, setAlertas15]   = useState<any[]>([]);
   const [alertas2d, setAlertas2d]   = useState<any[]>([]);
   const [popup15, setPopup15]       = useState(false);

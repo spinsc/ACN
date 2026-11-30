@@ -11,6 +11,7 @@ import { lerEmitentes, guardarNoArquivo } from './FiscalDados';
 import { podeEditarCadastroFiscal, podeVerValores } from './utils/permissoes';
 import { lerArquivoFiscal, montarLote, conferirNota, conferirLote, chavesCanceladas, NOMES_DAS_REGRAS } from './FiscalXml';
 import FiscalLevantamentoTela from './FiscalLevantamentoTela';
+import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 
 const LIMITE_NA_TELA = 300;
@@ -19,7 +20,7 @@ const BLOCO = 25;           // arquivos lidos por vez, para a tela não congelar
 const dinheiro = (v: number | null) => (v == null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const dataCurta = (iso: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso || '—'); };
 
-export default function FiscalConferidorTela({ currentUser }: { currentUser?: any }) {
+export default function FiscalConferidorTela({ currentUser }: { currentUser: UsuarioLogado }) {
   const [arquivos, setArquivos] = useState<any[]>([]);       // o que foi lido (nota, evento, inutilização, outro)
   const [emitentes, setEmitentes] = useState<any[]>([]);
   const [erroEmit, setErroEmit] = useState('');

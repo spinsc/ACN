@@ -14,6 +14,7 @@ import { mdiTimerSand, mdiLinkVariant, mdiFormatListBulleted, mdiChartBar, mdiPl
   mdiBankOutline, mdiClose, mdiCheckCircleOutline, mdiCloseCircleOutline, mdiCheck, mdiFileDocumentOutline, mdiSendOutline, mdiContentSaveOutline,
   mdiWeb, mdiPrinterOutline, mdiCameraOutline, mdiEmailOutline, mdiPackageVariantClosed, mdiMagnify } from '@mdi/js';
 import { perfilComPoderes } from './utils/permissoes';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─── Constantes ──────────────────────────────────────────────────────────────
 const SUPABASE_URL = 'https://qgemelnuqdilnggxmrdw.supabase.co';
@@ -280,7 +281,7 @@ ${formato === 'pdf' ? '<script>window.onload=()=>{window.print();}<\/script>' : 
 }
 
 // ─── Modal para emitir proposta final (HTML / PDF) ────────────────────────────
-function ModalEmitirProposta({ cotacao, proposta, onClose }: { cotacao?: any; proposta?: any; onClose?: any }) {
+function ModalEmitirProposta({ cotacao, proposta, onClose }: { cotacao?: any; proposta?: any; onClose: () => void }) {
   const [orgaoCliente, setOrgaoCliente] = useState(cotacao.orgao_cliente || '');
   const [validade,     setValidade]     = useState('30');
   const [refPv,        setRefPv]        = useState(cotacao.opl_numero || '');
@@ -412,7 +413,7 @@ ${cotacao.criado_por || 'ACN'}`
   );
 }
 
-function ModalDesconto({ cotacao, currentUser, onClose, onSalvo, verCustos, verMarkup }: { cotacao: any; currentUser: any; onClose: any; onSalvo: any; verCustos: any; verMarkup: any; pedirAprovacao?: any }) {
+function ModalDesconto({ cotacao, currentUser, onClose, onSalvo, verCustos, verMarkup }: { cotacao: any; currentUser: UsuarioLogado; onClose: () => void; onSalvo: any; verCustos: any; verMarkup: any; pedirAprovacao?: any }) {
   const [desconto, setDesconto] = useState(0);
   const [obs,      setObs]      = useState('');
   const [prazoEntrega, setPrazoEntrega] = useState('');
@@ -573,11 +574,11 @@ function ModalDesconto({ cotacao, currentUser, onClose, onSalvo, verCustos, verM
 
 // ─── Modal Detalhe de Cotação ─────────────────────────────────────────────────
 function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
-  onClose, onAbrirDesconto, onOpenCrm, recarregar }: { cotacao: any; currentUser: any; verCustos: any; verFornec: any; verMarkup: any; onClose: any; onAbrirDesconto: any; onVincularOp?: any; onOpenCrm: any; recarregar: any }) {
-  const [propostas,   setPropostas]   = useState([]);
-  const [aprovacoes,  setAprovacoes]  = useState([]);
+  onClose, onAbrirDesconto, onOpenCrm, recarregar }: { cotacao: any; currentUser: UsuarioLogado; verCustos: any; verFornec: any; verMarkup: any; onClose: () => void; onAbrirDesconto: any; onVincularOp?: any; onOpenCrm: any; recarregar: any }) {
+  const [propostas,   setPropostas]   = useState<any[]>([]);
+  const [aprovacoes,  setAprovacoes]  = useState<any[]>([]);
   const [opBusca,     setOpBusca]     = useState('');
-  const [opOpts,      setOpOpts]      = useState([]);
+  const [opOpts,      setOpOpts]      = useState<any[]>([]);
   const [buscandoOp,  setBuscandoOp]  = useState(false);
   const [vinculando,  setVinculando]  = useState(false);
   const [emitindoProposta, setEmitindoProposta] = useState<any>(null);
@@ -899,8 +900,8 @@ function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
 }
 
 // ─── Painel de Aprovações Pendentes (para Admin/Gestor) ───────────────────────
-function PainelAprovacoes({ currentUser, onClose }: { currentUser?: any; onClose?: any }) {
-  const [lista, setLista]   = useState([]);
+function PainelAprovacoes({ currentUser, onClose }: { currentUser: UsuarioLogado; onClose: () => void }) {
+  const [lista, setLista]   = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [erroLeitura, setErroLeitura] = useState('');   // 7.60: leitura que falha não pode parecer "nenhuma aprovação pendente"
   const emAcaoRef = useRef(false);   // 7.60: aprovar/rejeitar uma vez só (o clique duplo gravava duas vezes)
@@ -995,7 +996,7 @@ function PainelAprovacoes({ currentUser, onClose }: { currentUser?: any; onClose
 }
 
 // ─── MODAL: Combinar múltiplas formações em uma proposta ─────────────────────
-function ModalCombinarPropostas({ cotacoes, currentUser, onClose, onSalvo }: { cotacoes?: any; currentUser?: any; onClose?: any; onSalvo?: any }) {
+function ModalCombinarPropostas({ cotacoes, currentUser, onClose, onSalvo }: { cotacoes?: any; currentUser: UsuarioLogado; onClose: () => void; onSalvo?: any }) {
   const [nome,     setNome]     = useState(`Proposta Combinada — ${new Date().toLocaleDateString('pt-BR')}`);
   const [desconto, setDesconto] = useState(0);
   const [salvando, setSalvando] = useState(false);
@@ -1107,12 +1108,12 @@ function ModalCombinarPropostas({ cotacoes, currentUser, onClose, onSalvo }: { c
 }
 
 // ─── Modal: Nova Cotação a partir do Catálogo de Produtos ────────────────────
-function ModalNovaCotacao({ currentUser, onClose, onSalvo }: { currentUser?: any; onClose?: any; onSalvo?: any }) {
+function ModalNovaCotacao({ currentUser, onClose, onSalvo }: { currentUser: UsuarioLogado; onClose: () => void; onSalvo?: any }) {
   const [nomeCliente,  setNomeCliente]  = useState('');
   const [opNumero,     setOpNumero]     = useState('');
   const [busca,        setBusca]        = useState('');
   const [resultados,   setResultados]   = useState([]);
-  const [selecionados, setSelecionados] = useState([]); // {produto, qt}
+  const [selecionados, setSelecionados] = useState<any[]>([]); // {produto, qt}
   const [salvando,     setSalvando]     = useState(false);
   const [erroBusca,    setErroBusca]    = useState('');   // 7.60: busca que falha não pode parecer "nenhum produto"
   const emAcao = useRef(false);   // 7.60: o clique duplo criava duas cotações iguais
@@ -1334,13 +1335,13 @@ function ModalNovaCotacao({ currentUser, onClose, onSalvo }: { currentUser?: any
 }
 
 // ─── MAIN: CotacoesTab ────────────────────────────────────────────────────────
-export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUser?: any; onAbrirCrmCard?: any }) {
-  const [cotacoes,    setCotacoes]    = useState([]);
+export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUser: UsuarioLogado; onAbrirCrmCard?: any }) {
+  const [cotacoes,    setCotacoes]    = useState<any[]>([]);
   const [carregando,  setCarregando]  = useState(true);
   const [busca,       setBusca]       = useState('');
   const [filtroStatus,setFiltroStatus]= useState('');
   const [abaLista,    setAbaLista]    = useAbaNoEndereco({ tela: 'cotacoes' }); // 'todas' | 'avulsas': #/cotacoes/avulsas
-  const [modalDetalhe,setModalDetalhe]= useState(null);
+  const [modalDetalhe,setModalDetalhe]= useState<any>(null);
   const [modalDesc,   setModalDesc]   = useState(null);
   const [modalAprovs, setModalAprovs] = useState(false);
   const [pendCount,   setPendCount]   = useState(0);
@@ -1661,8 +1662,8 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUs
 }
 
 // ─── Componente embutido para uso dentro do card CRM ─────────────────────────
-export function CotacoesCrmPanel({ oportunidadeId, currentUser, verCustos, verFornec, verMarkup }: { oportunidadeId?: any; currentUser?: any; verCustos?: any; verFornec?: any; verMarkup?: any }) {
-  const [cotacoes,   setCotacoes]   = useState([]);
+export function CotacoesCrmPanel({ oportunidadeId, currentUser, verCustos, verFornec, verMarkup }: { oportunidadeId?: any; currentUser: UsuarioLogado; verCustos?: any; verFornec?: any; verMarkup?: any }) {
+  const [cotacoes,   setCotacoes]   = useState<any[]>([]);
   const [loading,    setLoading]    = useState(true);
   const [modalDesc,  setModalDesc]  = useState(null);
   const [erroLeitura, setErroLeitura] = useState('');   // 7.60: leitura que falha não pode parecer "nenhuma cotação vinculada"

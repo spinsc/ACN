@@ -22,6 +22,7 @@ import CustoMaoDeObraTela from './CustoMaoDeObraTela';
 import { temAbaDe } from './ViagemFluxo';
 import { podeVerValores } from './utils/permissoes';
 import { lerEntregasDosPedidos, entregasDoPedido, estaAtrasada, esperadoDaEntrega, itensComPosicao, chaveDaEntrega } from './ComprasEntregas';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 
 const SETORES_DEMANDA = ['Chicotes','Serralheria','Laboratorio','Compras'];
@@ -95,7 +96,7 @@ function RelAreaDemandas() {
   const [setor, setSetor] = useFiltroNoEndereco({ tela: 'relatorios', aba: 'area', chave: 'setor', padrao: 'Chicotes', validar: v => SETORES_DEMANDA.includes(v) });
   const [ini, setIni] = useState(iniPeriodo);
   const [fim, setFim] = useState(hojeISO());
-  const [dados, setDados] = useState([]);
+  const [dados, setDados] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
 
   const buscar = async () => {
@@ -185,7 +186,7 @@ function RelAreaDemandas() {
 function RelProducao() {
   const [ini, setIni] = useState(iniPeriodo);
   const [fim, setFim] = useState(hojeISO());
-  const [ops, setOps] = useState([]);
+  const [ops, setOps] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [agrupar, setAgrupar] = useState(true);
 
@@ -305,7 +306,7 @@ function RelProducao() {
 function RelOplsGeral() {
   const [ini, setIni] = useState(iniPeriodo);
   const [fim, setFim] = useState(hojeISO());
-  const [ops, setOps] = useState([]);
+  const [ops, setOps] = useState<any[]>([]);
   const [filtroStatus, setFiltroStatus] = useState('Todos');
   const [carregando, setCarregando] = useState(false);
 
@@ -403,7 +404,7 @@ function RelOplsGeral() {
 function RelOplsFinalizadas() {
   const [ini, setIni] = useState(iniPeriodo);
   const [fim, setFim] = useState(hojeISO());
-  const [ops, setOps] = useState([]);
+  const [ops, setOps] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
 
   const STATUS_FINAL = [STATUS_AGUARDANDO_LIBERACAO_COMERCIAL,'Aguarda Emissao NF','Faturado e Disponivel para Entrega','Faturado'];
@@ -467,7 +468,7 @@ function RelOplsFinalizadas() {
 
 // ── Relatório: OPLs por Setor (onde estão agora) ──
 function RelOplsPorSetor() {
-  const [ops, setOps] = useState([]);
+  const [ops, setOps] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
   const SETORES_STATUS: Record<string, string[]> = {
     'Engenharia':     ['Em Espera Engenharia','Em Analise Engenharia','Devolvida para Engenharia'],
@@ -540,7 +541,7 @@ function RelOplsPorSetor() {
 
 // ── Relatório: OPLs Atrasadas por Setor ──
 function RelOplsAtrasadas() {
-  const [ops, setOps] = useState([]);
+  const [ops, setOps] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
 
   const STATUS_FINAL = ['Faturado','Cancelado'];
@@ -610,9 +611,9 @@ function RelOplsAtrasadas() {
 function RelRecebimentosEnvios() {
   const [ini, setIni] = useState(iniPeriodo);
   const [fim, setFim] = useState(hojeISO());
-  const [recebimentos, setRecebimentos] = useState([]);
+  const [recebimentos, setRecebimentos] = useState<any[]>([]);
   const [erroEntregas, setErroEntregas] = useState('');
-  const [envios, setEnvios] = useState([]);
+  const [envios, setEnvios] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [aba, setAba] = useState('rec');
 
@@ -752,7 +753,7 @@ function RelRecebimentosEnvios() {
 function RelDemandasAvulsas() {
   const [ini, setIni] = useState(iniPeriodo);
   const [fim, setFim] = useState(hojeISO());
-  const [dados, setDados] = useState([]);
+  const [dados, setDados] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
 
   const buscar = async () => {
@@ -805,7 +806,7 @@ function RelDemandasAvulsas() {
 
 // ── Relatório: OPLs Paradas ──
 function RelOplsParadas() {
-  const [ops, setOps] = useState([]);
+  const [ops, setOps] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
 
   const STATUS_PARADA = ['Devolvida para Engenharia','Devolvida PCP','Devolvida Comercial','Retrabalho','Aguardando Agendamento Manutenção'];
@@ -1005,7 +1006,7 @@ function RelMarkupVendedor() {
   const hoje = new Date();
   const [mes, setMes]     = useMesDoRelatorio('markup');
   const [funil, setFunil] = useState('todos'); // 'todos' | 'crm' | 'licitacao'
-  const [linhas, setLinhas] = useState([]);
+  const [linhas, setLinhas] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -1163,8 +1164,8 @@ function RelMarkupVendedor() {
 function RelComissoes() {
   const hoje = new Date();
   const [mes, setMes] = useMesDoRelatorio('comissoes');
-  const [funcionarios, setFuncionarios] = useState([]);
-  const [ops, setOps] = useState([]);
+  const [funcionarios, setFuncionarios] = useState<any[]>([]);
+  const [ops, setOps] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState('');
   const [divisorLote, setDivisorLote] = useState<Record<string, number>>({});
@@ -1719,7 +1720,7 @@ function agruparLinhas(registros: any) {
 const statusResumoTexto = (l: any) => l.statusLista.map((s: any) => (l.qtd > 1 ? `${s.qtd}x ${s.status}` : s.status)).join(' | ');
 
 function RelOpsOssEmServico() {
-  const [linhas, setLinhas] = useState([]);
+  const [linhas, setLinhas] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [filtroTipo, setFiltroTipo] = useState('Todos');
 
@@ -1837,7 +1838,7 @@ function RelOpsOssEmServico() {
   );
 }
 
-export default function RelatoriosTab({ currentUser }: { currentUser?: any }) {
+export default function RelatoriosTab({ currentUser }: { currentUser: UsuarioLogado }) {
   // o relatório aberto tem endereço (#/relatorios/atrasadas); o Custo da mão de obra só abre para quem tem a aba RH e vê valores (a mesma regra da lista abaixo)
   const [aba, setAba] = useAbaNoEndereco({ tela: 'relatorios', permitida: a => a !== 'custohora' || (temAbaDe(currentUser, 'rh') && podeVerValores(currentUser)) });
   const ABAS = [

@@ -11,6 +11,7 @@ import { useAbaNoEndereco } from './AbaNoEndereco';   // 26/11/2026 (Fase 5, par
 import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
 import { mdiRefresh } from '@mdi/js';
 import { CabecalhoTela, Chips, Botao, Faixa, Selo, hojeISO } from './Interface';
+import type { UsuarioLogado } from './UsuarioLogado';
 import {
   lerPermissoes, lerMesesComDados, lerTotais, lerDiasDaPessoa, lerDiaDeTodos, lerPessoas, lerUltimasRodadas, lerPessoasSemUsuario, atualizarPontoAgora,
   paresDoDia, situacaoDoDia, resumoDoMes, extrasDoMes, paraMinutos, paraTexto, rotuloDoDia, rotuloDoMes, primeiroDiaDoMes, quandoFoi, horasDesde,
@@ -41,7 +42,7 @@ export const Carregando = () => <div className="acn-empty">Carregando…</div>;
 // ── O mês de UMA pessoa: totais e dia a dia ──────────────────────────────────────────────────────────────────────────────────────────────
 export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }: { rhId?: any; mes?: any; versao?: any; ehMeu?: any }) {
   const hoje = hojeISO();
-  const [estado, setEstado] = useState({ carregando: true, erro: '', totais: null, dias: [] });
+  const [estado, setEstado] = useState<Record<string, any>>({ carregando: true, erro: '', totais: null, dias: [] });
   useEffect(() => {
     let vivo = true;
     setEstado(e => ({ ...e, carregando: true }));
@@ -115,7 +116,7 @@ const PESO_DA_SITUACAO: Record<string, number> = { ainda_nao_bateu: 0, incomplet
 
 function EquipeHoje({ versao, abrirPessoa }: { versao?: any; abrirPessoa?: any }) {
   const hoje = hojeISO();
-  const [estado, setEstado] = useState({ carregando: true, erro: '', linhas: [], atualizadoEm: null });
+  const [estado, setEstado] = useState<Record<string, any>>({ carregando: true, erro: '', linhas: [], atualizadoEm: null });
   useEffect(() => {
     let vivo = true;
     setEstado(e => ({ ...e, carregando: true }));
@@ -170,7 +171,7 @@ function EquipeHoje({ versao, abrirPessoa }: { versao?: any; abrirPessoa?: any }
 
 // ── Resumo do mês e horas extras (a mesma leitura, duas tabelas) ──────────────────────────────────────────────────────────────────────────
 function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes?: any; versao?: any; abrirPessoa?: any; soExtras?: any }) {
-  const [estado, setEstado] = useState({ carregando: true, erro: '', linhas: [] });
+  const [estado, setEstado] = useState<Record<string, any>>({ carregando: true, erro: '', linhas: [] });
   useEffect(() => {
     let vivo = true;
     setEstado(e => ({ ...e, carregando: true }));
@@ -244,10 +245,10 @@ function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes?: any
 }
 
 // ── A tela ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-export default function PontoTab({ currentUser }: { currentUser?: any }) {
+export default function PontoTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const hoje = hojeISO();
-  const [perm, setPerm] = useState(null);
-  const [meses, setMeses] = useState([]);
+  const [perm, setPerm] = useState<any>(null);
+  const [meses, setMeses] = useState<any[]>([]);
   // o mês aberto no endereço (`#/ponto/mes?mes=2026-10-01`); o mês de agora é o padrão e não aparece. Só vale mês que já começou e de 2020 em diante (a lista de meses com dados chega depois)
   const [mes, setMes] = useFiltroNoEndereco({ tela: 'ponto', chave: 'mes', padrao: primeiroDiaDoMes(hoje), validar: v => /^\d{4}-\d{2}-01$/.test(v) && v >= '2020-01-01' && v <= primeiroDiaDoMes(hoje) });
   // as partes da tela têm endereço: `#/ponto` é a equipe hoje (a padrão), `#/ponto/mes`, `#/ponto/extras` e `#/ponto/meu`. Quem só vê o próprio ponto tem uma parte só: mostra `meu` e,
@@ -257,13 +258,13 @@ export default function PontoTab({ currentUser }: { currentUser?: any }) {
   useEffect(() => {
     if (perm && !perm.verTodos && visaoDoEndereco !== 'hoje') trocarSemPasso('hoje');
   }, [perm, visaoDoEndereco]);
-  const [aberta, setAberta] = useState(null); // { id, nome }: a equipe abre o mês de uma pessoa
-  const [rodadas, setRodadas] = useState([]);
+  const [aberta, setAberta] = useState<any>(null); // { id, nome }: a equipe abre o mês de uma pessoa
+  const [rodadas, setRodadas] = useState<any[]>([]);
   const [semPar, setSemPar] = useState([]);
   const [semUsuario, setSemUsuario] = useState([]);
   const [ultima, setUltima] = useState('');
   const [atualizando, setAtualizando] = useState(false);
-  const [aviso, setAviso] = useState(null);
+  const [aviso, setAviso] = useState<any>(null);
   const [versao, setVersao] = useState(0);
 
   const carregar = useCallback(async () => {

@@ -149,7 +149,7 @@ const fmtPct = (v: any) => {
 // ─── OP AUTOCOMPLETE ──────────────────────────────────────────────────────────
 function OplAutocomplete({ value, onSelect }: { value?: any; onSelect?: any }) {
   const [query, setQuery]       = useState(value?.opl || '');
-  const [resultados, setRes]    = useState([]);
+  const [resultados, setRes]    = useState<any[]>([]);
   const [buscando, setBuscando] = useState(false);
   const [aberto, setAberto]     = useState(false);
   const timerRef                = useRef(null);
@@ -254,7 +254,7 @@ const TituloCategoria = ({ nome, qtd }: { nome?: any; qtd?: any }) => (
 );
 
 function GerenciarCategorias({ onMudou }: { onMudou?: any }) {
-  const [cats, setCats] = useState([]);
+  const [cats, setCats] = useState<any[]>([]);
   const carregar = () => supabase.from('formacao_precos_tipos').select('id,nome,ativo').order('nome').then(({ data }) => setCats(data || []));
   useEffect(() => { carregar(); }, []);
   const criar = async () => {
@@ -299,10 +299,10 @@ function GerenciarCategorias({ onMudou }: { onMudou?: any }) {
   );
 }
 
-function ModalSalvar({ onSalvar, onClose, salvando, nomeInicial, tipoInicial, editando, podeGerirCategorias }: { onSalvar?: any; onClose?: any; salvando?: any; nomeInicial?: any; tipoInicial?: any; editando?: any; podeGerirCategorias?: any }) {
+function ModalSalvar({ onSalvar, onClose, salvando, nomeInicial, tipoInicial, editando, podeGerirCategorias }: { onSalvar?: any; onClose: () => void; salvando?: any; nomeInicial?: any; tipoInicial?: any; editando?: any; podeGerirCategorias?: any }) {
   const [nome, setNome] = useState(nomeInicial || '');
   const [tipo, setTipo] = useState(tipoInicial || '');
-  const [tipos, setTipos] = useState([]);
+  const [tipos, setTipos] = useState<any[]>([]);
   const [carregandoTipos, setCarregandoTipos] = useState(true);
   const [gerindo, setGerindo] = useState(false);
 
@@ -371,7 +371,7 @@ function ModalSalvar({ onSalvar, onClose, salvando, nomeInicial, tipoInicial, ed
 }
 
 // ─── MODAL DE CARREGAR TEMPLATE ───────────────────────────────────────────────
-function ModalCarregar({ modelos, carregando, onCarregar, onExcluir, onClose, erro = '', podeExcluirLinha = (_m: any) => true }: { modelos?: any; carregando?: any; onCarregar?: any; onExcluir?: any; onClose?: any; erro?: any; podeExcluirLinha?: any }) {
+function ModalCarregar({ modelos, carregando, onCarregar, onExcluir, onClose, erro = '', podeExcluirLinha = (_m: any) => true }: { modelos?: any; carregando?: any; onCarregar?: any; onExcluir?: any; onClose: () => void; erro?: any; podeExcluirLinha?: any }) {
   const [cat, setCat] = useState('');
   const lista = modelos.filter((m: any) => !cat || categoriaDe(m) === cat);
   return (
@@ -420,7 +420,7 @@ function ModalCarregar({ modelos, carregando, onCarregar, onExcluir, onClose, er
 // Diferente de "Carregar Modelo" (que só copia valores pra um registro novo),
 // isto vincula de verdade o registro escolhido a este processo — o registro
 // continua existindo em "Formação de Preços", agora com o vínculo atualizado.
-function ModalImportar({ modelos, carregando, vinculo, vinculoLabels, vinculosPorCotacao, onImportar, onClose, erro = '' }: { modelos?: any; carregando?: any; vinculo?: any; vinculoLabels?: any; vinculosPorCotacao?: any; onImportar?: any; onClose?: any; erro?: any }) {
+function ModalImportar({ modelos, carregando, vinculo, vinculoLabels, vinculosPorCotacao, onImportar, onClose, erro = '' }: { modelos?: any; carregando?: any; vinculo?: any; vinculoLabels?: any; vinculosPorCotacao?: any; onImportar?: any; onClose: () => void; erro?: any }) {
   const [cat, setCat] = useState('');
   const [selecionadas, setSelecionadas] = useState<string[]>([]);
   const [importando, setImportando] = useState(false);
@@ -537,7 +537,7 @@ function CalcMarkupReverso() {
   const [precoVenda, setPrecoVenda] = useState('');
   const [custoFob, setCustoFob]     = useState('');
   const [difal, setDifal]           = useState('0');
-  const [resultado, setResultado]   = useState(null);
+  const [resultado, setResultado]   = useState<any>(null);
 
   const calcular = () => {
     const pv = parseNumBr(precoVenda);
@@ -579,7 +579,7 @@ function CalcMarkupReverso() {
 function CalcImpostoReverso() {
   const [precoComImposto, setPrecoComImposto] = useState('');
   const [imposto, setImposto]                 = useState('16');
-  const [resultado, setResultado]             = useState(null);
+  const [resultado, setResultado]             = useState<any>(null);
 
   const calcular = () => {
     const p = parseNumBr(precoComImposto);
@@ -614,7 +614,7 @@ function CalcImpostoReverso() {
 }
 
 // ─── MODAL RÁPIDO: CRIAR NOVO ITEM NO CATÁLOGO ───────────────────────────────
-function CriarItemModal({ nomeInicial, onSalvo, onClose }: { nomeInicial?: any; onSalvo?: any; onClose?: any }) {
+function CriarItemModal({ nomeInicial, onSalvo, onClose }: { nomeInicial?: any; onSalvo?: any; onClose: () => void }) {
   const [form, setForm] = useState<Record<string, any>>({
     nome: nomeInicial || '', marca: '', fornecedor: '', moeda: 'REAL',
     custo_unit: 0, ipi_pct: 0, st_pct: 0, tipo_calculo: 'CUSTO', markup_pct: 30,
@@ -699,14 +699,14 @@ function CriarItemModal({ nomeInicial, onSalvo, onClose }: { nomeInicial?: any; 
 // ─── AUTOCOMPLETE: BUSCA EM CADASTRO_ITENS + CADASTRO_PRODUTOS ────────────────
 function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: any; onFill?: any; onExpand?: any; params?: any }) {
   const [q, setQ]           = useState(value || '');
-  const [res, setRes]       = useState({ itens: [], produtos: [] });
+  const [res, setRes]       = useState<Record<string, any>>({ itens: [], produtos: [] });
   const [open, setOpen]     = useState(false);
   const [buscando, setBuscando] = useState(false);
   const [criando, setCriando]   = useState(false);
   // 13/10/2026 (pendência guardada de 07/10, aprovada pelo caminho conservador): leitura do catálogo que falha não pode parecer "Nenhum item encontrado" — e, com a
   // busca falha, a opção "Criar no catálogo" some, para ninguém cadastrar em duplicata um item que só não apareceu
   const [erroBusca, setErroBusca] = useState('');
-  const ref   = useRef(null);
+  const ref   = useRef<any>(null);
   const deb   = useRef(null);
 
   // mantém o campo sincronizado quando o item é preenchido externamente (load de modelo)
@@ -1179,14 +1179,14 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
 
 // ─── ABA PREÇOS FORMADOS (Vendedores + Todos) ─────────────────────────────────
 function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRegistro = null, onAbriu = null, pedirFechar = 0, onDetalhe = null }: any) {
-  const [cotacoes, setCotacoes]         = useState([]);
+  const [cotacoes, setCotacoes]         = useState<any[]>([]);
   const [carregando, setCarregando]     = useState(true);
-  const [cotacaoAberta, setAberta]      = useState(null);
+  const [cotacaoAberta, setAberta]      = useState<any>(null);
   const [desconto, setDesconto]         = useState(0);
   const [obs, setObs]                   = useState('');
   const [salvando, setSalvando]         = useState(false);
   const salvandoPropostaRef = useRef(false);
-  const [propostas, setPropostas]       = useState([]);
+  const [propostas, setPropostas]       = useState<any[]>([]);
   const [filtroCat, setFiltroCat]       = useState('');
   // Pedido do usuário em 07/10/2026: pesquisar por texto dentro dos preços formados (nome, empresa, OP, autor, categoria e os nomes dos itens).
   const [buscaPF, setBuscaPF]               = useState('');
@@ -1680,7 +1680,7 @@ function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, 
 // Impressão pelo navegador ("Salvar como PDF").
 const escHtmlF = (v: any) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' } as any)[c]);
 
-function ResumoFormacaoModal({ estrutura, isVendedor, titulo, categoria, versao, multiplicador, plataforma, onClose }: { estrutura?: any; isVendedor?: any; titulo?: any; categoria?: any; versao?: any; multiplicador?: any; plataforma?: any; onClose?: any }) {
+function ResumoFormacaoModal({ estrutura, isVendedor, titulo, categoria, versao, multiplicador, plataforma, onClose }: { estrutura?: any; isVendedor?: any; titulo?: any; categoria?: any; versao?: any; multiplicador?: any; plataforma?: any; onClose: () => void }) {
   const g = estrutura.geral;
   const cols = isVendedor ? ['Lote / Item', 'Qtd.', 'Unitário', 'Total'] : ['Lote / Item', 'Qtd.', 'Unitário', 'Total', 'Custos', 'Margem', 'Lucro %'];
   const linhas: any[] = [];
@@ -1902,7 +1902,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const [subgrupoAtivo, setSubgrupoAtivo] = useState<string | null>(null); // subgrupo ativo do item (se houver)
   const [usarGlobais, setUsarGlobais]             = useState(true);
   const [usarMarkupGlobal, setUsarMarkupGlobal]   = useState(false);
-  const [modelos, setModelos]         = useState([]);
+  const [modelos, setModelos]         = useState<any[]>([]);
   const [modalSalvar, setModalSalvar]     = useState(false);
   const [modalCarregar, setModalCarregar] = useState(false);
   const [excluindoFormacao, setExcluindoFormacao] = useState<any>(null);   // a formação (ou versão) que está na janela "Excluir formação" (17/11/2026)
@@ -1914,8 +1914,8 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const [tipoCotacao, setTipoCotacao] = useState('');   // categoria da formação carregada
   const [modalResumo, setModalResumo] = useState(false);
   const [empresa, setEmpresa]         = useState('ACN');
-  const [plataformas, setPlataformas]                 = useState([]);
-  const [plataformaSelecionada, setPlataformaSelecionada] = useState(null);
+  const [plataformas, setPlataformas]                 = useState<any[]>([]);
+  const [plataformaSelecionada, setPlataformaSelecionada] = useState<any>(null);
 
   // Novos estados
   // 26/11/2026 (Fase 4 do plano de endereços): as duas abas têm endereço (#/formacao-precos/precos-formados); Formação é a padrão. Embutida no CRM ou numa licitação a tela não tem
@@ -1943,7 +1943,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     setAbaAtiva(a);
     if (noDetalhe) irParaEndereco(montarEnderecoDaAba('formacao_precos', [a]), { substituir: true });
   };
-  const [oplVinculada, setOplVinculada]     = useState(null);
+  const [oplVinculada, setOplVinculada]     = useState<any>(null);
   const [descontoMaximoPct, setDescontoMax] = useState(0);
   const [finalizando, setFinalizando]       = useState(false);
   const [editandoId, setEditandoId]         = useState(null); // id da cotação em edição

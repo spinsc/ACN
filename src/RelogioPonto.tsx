@@ -14,6 +14,7 @@ import { confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
 import { departamentosTexto } from './RhDepartamentos';
 import { Indicadores, Carregando, PontoDaPessoa } from './PontoTab';
+import type { UsuarioLogado } from './UsuarioLogado';
 import {
   lerPermissoes, lerMesesComDados, lerTotais, lerDiasDoMesDeTodos, lerUltimasRodadas, lerUsuariosAtivos, ligarUsuarioAFicha, atualizarPontoAgora,
   paresDoDia, situacaoDoDia, resumoDoMes, extrasDoMes, paraTexto, paraMinutos, rotuloDoDia, rotuloDoMes, primeiroDiaDoMes, quandoFoi, horasDesde, ehFimDeSemana,
@@ -38,7 +39,7 @@ function baixarPlanilha(arquivo: string, cabecalho: string[], linhas: any[][]) {
 
 /** O mês de todos: totais por pessoa + o dia a dia, lidos uma vez e usados pelas partes Mês, A tratar e Horas extras. */
 function usePontoDoMes(mes: string, versao: number) {
-  const [e, setE] = useState({ carregando: true, erro: '', totais: new Map(), dias: [], porPessoa: new Map() });
+  const [e, setE] = useState<Record<string, any>>({ carregando: true, erro: '', totais: new Map(), dias: [], porPessoa: new Map() });
   useEffect(() => {
     let vivo = true;
     setE(x => ({ ...x, carregando: true }));
@@ -343,7 +344,7 @@ function VisaoExtras({ devem, dados, mes, hoje, abrir }: { devem?: any; dados?: 
 // ── Vínculos: quem está ligado a quem ────────────────────────────────────────────────────────────────────────────────────────────────────
 function VisaoVinculos({ funcionarios, devem, dados, rodadas, usuarios, abrirFicha, aoMudar, usuario }: { funcionarios?: any; devem?: any; dados?: any; rodadas?: any; usuarios?: any; abrirFicha?: any; aoMudar?: any; usuario?: any }) {
   const [gravando, setGravando] = useState('');
-  const [aviso, setAviso] = useState(null);
+  const [aviso, setAviso] = useState<any>(null);
   const ultima = rodadas.find((r: any) => r.terminada_em && r.detalhes);
   const semParIds = ultima?.detalhes?.sem_par || [];
   const paresDaSecullum = new Map((ultima?.detalhes?.pares || []).map((x: any) => [x.rh_id, x.nome]));
@@ -460,21 +461,21 @@ function VisaoVinculos({ funcionarios, devem, dados, rodadas, usuarios, abrirFic
 }
 
 // ── A tela ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-export default function RelogioPonto({ funcionarios, desligados, currentUser, onAbrirFicha, onMudou, horasLancadas, onLancarHoras, visaoInicial = '' }: { funcionarios?: any; desligados?: any; currentUser?: any; onAbrirFicha?: any; onMudou?: any; horasLancadas?: any; onLancarHoras?: any; visaoInicial?: any }) {
+export default function RelogioPonto({ funcionarios, desligados, currentUser, onAbrirFicha, onMudou, horasLancadas, onLancarHoras, visaoInicial = '' }: { funcionarios?: any; desligados?: any; currentUser: UsuarioLogado; onAbrirFicha?: any; onMudou?: any; horasLancadas?: any; onLancarHoras?: any; visaoInicial?: any }) {
   const hoje = hojeISO();
   const mesAtual = primeiroDiaDoMes(hoje);
-  const [perm, setPerm] = useState(null);
+  const [perm, setPerm] = useState<any>(null);
   // as partes do Relógio Ponto têm endereço (#/rh/ponto/mes); o pedido que vem de um aviso (visaoInicial) só vale quando o endereço não traz a parte
   const [visao, setVisao] = useAbaNoEndereco({ tela: 'rh', nivel: 1, pai: 'ponto', inicial: () => visaoInicial });
   const [mes, setMes] = useState(mesAtual);
-  const [meses, setMeses] = useState([]);
-  const [aberta, setAberta] = useState(null);
-  const [rodadas, setRodadas] = useState([]);
-  const [usuarios, setUsuarios] = useState([]);
+  const [meses, setMeses] = useState<any[]>([]);
+  const [aberta, setAberta] = useState<any>(null);
+  const [rodadas, setRodadas] = useState<any[]>([]);
+  const [usuarios, setUsuarios] = useState<any[]>([]);
   const [erroUsuarios, setErroUsuarios] = useState('');
   const [versao, setVersao] = useState(0);
   const [atualizando, setAtualizando] = useState(false);
-  const [aviso, setAviso] = useState(null);
+  const [aviso, setAviso] = useState<any>(null);
 
   const mesEfetivo = visao === 'hoje' || visao === 'vinculos' ? mesAtual : (aberta ? mes : mes);
   const dados = usePontoDoMes(aberta ? mes : mesEfetivo, versao);

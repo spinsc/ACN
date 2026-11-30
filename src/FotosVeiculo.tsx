@@ -21,6 +21,7 @@ import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiCameraOutline, mdiClose } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const BUCKET = 'acn-media';
 
@@ -48,10 +49,10 @@ const fmtTam = (n: any) => {
  * `valor` é o array que vai para `oples.fotos_veiculo`; `onChange` devolve o
  * array novo. Não grava nada na OP — quem grava é quem criou o formulário.
  */
-export default function FotosVeiculo({ valor = [], onChange, currentUser, pasta = 'ops-em-criacao' }: { valor?: any; onChange?: any; currentUser?: any; pasta?: any }) {
+export default function FotosVeiculo({ valor = [], onChange, currentUser, pasta = 'ops-em-criacao' }: { valor?: any; onChange?: any; currentUser: UsuarioLogado; pasta?: any }) {
   const [subindo, setSubindo] = useState(false);
   const [erro, setErro] = useState('');
-  const entrada = useRef(null);
+  const entrada = useRef<any>(null);
   const fotos = Array.isArray(valor) ? valor : [];
 
   const subir = async (e: any) => {

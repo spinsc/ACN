@@ -38,9 +38,10 @@ import { conferirCepAntesDeSalvar, cepParaGravar } from './Cep';
 import { FLUXO_MISTO, ROTULO_FLUXO_MISTO, validarFluxosDosGrupos, ajustarOpPeloFluxoDoGrupo, dividirSoEntreElegiveis, grupoEhDeEnvio, grupoPrecisaFrete, resumoDosFluxos } from './FluxoMisto';
 import { CampoMoeda } from './CampoMoeda';
 import { fluxoPedeDocumentoDoCliente, formatarDocumento, documentoParaGravar, erroDoDocumentoDoCliente } from './ClienteDocumentoOp';   // 27/11/2026
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─── Upload inline de anexos (pós-criação da OP) ─────────────────────────────
-function UploadAnexosInline({ oplId, oplNumero, currentUser }: { oplId?: any; oplNumero?: any; currentUser?: any }) {
+function UploadAnexosInline({ oplId, oplNumero, currentUser }: { oplId?: any; oplNumero?: any; currentUser: UsuarioLogado }) {
   const [arquivos, setArquivos] = useState<{nome:string;url:string}[]>([]);
   const [uploading, setUploading] = useState(false);
   // 7.x (14/10/2026): arquivo que não subiu (ou que subiu e não foi registrado na OP) aparecia como se nada tivesse acontecido, ou pior, como "✅" na lista

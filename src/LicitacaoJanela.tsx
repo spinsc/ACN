@@ -34,11 +34,12 @@ import { ViagensLigadas } from './ViagemVinculos';
 import { copiarLinkDoRegistroComAviso } from './RegistroNoEndereco'; // 26/11/2026 (Fase 3 do plano de endereços): a licitação aberta tem endereço próprio
 import { mdiClipboardTextOutline, mdiPlus, mdiClose, mdiArrowLeft, mdiTrashCanOutline, mdiCheck, mdiChevronDown, mdiChevronRight, mdiPencilOutline, mdiEmailOutline, mdiCellphone, mdiPhoneOutline, mdiPaperclip, mdiAccountOutline, mdiClockOutline, mdiContentSaveOutline, mdiAlertOutline, mdiFormatBold, mdiFormatItalic, mdiFormatUnderline, mdiFormatStrikethrough, mdiPalette, mdiFormatColorHighlight, mdiLinkVariant, mdiImageOutline, mdiTablePlus, mdiTableRemove, mdiWindowMinimize, mdiTrophyOutline, mdiCheckCircleOutline, mdiPackageVariantClosed, mdiRocketLaunchOutline, mdiChevronUp, mdiNoteTextOutline, mdiLink } from '@mdi/js';
 import { AJUDA_MARCADOR, ANO_MAX, ANO_MIN, FAMILIA_STATUS_LICIT, FATURAMENTO_OPTIONS, FORMA_DISPUTA_OPCOES, JULGAMENTO_OPCOES, MARCADORES, SUBQUADROS_ARQUIVOS, TABS_DESTACAVEIS, TABS_DIREITO, TEMPERATURAS, TIPO_CONTATO_OPCOES, dataForaDeFaixa, erroDaGravacao, excluirComUndo, fmtDT, fmtMoedaBR, inputBRParaUtc, maskMoedaBR, uploadAnexo, utcParaInputBR } from './LicitacoesComum';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONTATOS DO PROCESSO
 // ─────────────────────────────────────────────────────────────────────────────
-function ContatosSection({ licitacaoId, currentUser }: { licitacaoId?: any; currentUser?: any }) {
+function ContatosSection({ licitacaoId, currentUser }: { licitacaoId?: any; currentUser: UsuarioLogado }) {
   const [contatos, setContatos] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [expandido, setExpandido] = useState(false);

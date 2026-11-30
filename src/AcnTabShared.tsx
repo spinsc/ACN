@@ -55,6 +55,7 @@ import { EquipeDaOpResumo } from './EquipeDaOp';
 import { lerValorDigitado } from './LerValor';
 import { ChegadaDoVeiculo } from './ChegadaDoVeiculoBotao';
 import { diaEmBrasilia } from './ChegadaDoVeiculo';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─── Divisão de valor no desmembramento (1 OP com N veículos → N OPs) ────────
 // O resto de arredondamento (centavos) fica todo na última unidade, pra soma
@@ -676,7 +677,7 @@ export function ResumoLoteModal({ opl, onClose, verValores = true }: { opl: stri
 }
 
 // ─── Modal de Detalhes da OPL ────────────────────────────────────────────────
-export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: any; onClose: () => void; currentUser?: any }) {
+export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: any; onClose: () => void; currentUser: UsuarioLogado }) {
   const [opl, setOpl]       = useState<any>(oplProp);
   const [logs, setLogs]     = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -1503,7 +1504,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: a
 // Usar em qualquer lugar onde o número da OP aparece como texto.
 // Recebe o objeto OPL completo OU apenas o número (string) — abre OplDetalheModal ao clicar.
 // Quando recebe string, busca o objeto completo no banco ao clicar.
-export function LinkOpl({ opl, currentUser, color, discreto = false }: { opl: any; currentUser?: any; color?: string; discreto?: boolean }) {
+export function LinkOpl({ opl, currentUser, color, discreto = false }: { opl: any; currentUser: UsuarioLogado; color?: string; discreto?: boolean }) {
   const [open, setOpen]       = useState(false);
   const [fetched, setFetched] = useState<any>(null);
   const [loading, setLoading] = useState(false);
@@ -1608,7 +1609,7 @@ function dentroHorarioComercial(): boolean {
   return dentroDoExpediente();
 }
 
-export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string; cor?: string; currentUser: any }) {
+export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string; cor?: string; currentUser: UsuarioLogado }) {
   const [demandas, setDemandas] = useState<any[]>([]);
   const [modalIniciar, setModalIniciar] = useState<any>(null);
   const [modalObs, setModalObs] = useState<any>(null);

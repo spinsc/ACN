@@ -30,6 +30,7 @@ import { useAbaNoEndereco } from './AbaNoEndereco';
 import { anexarValoresDaOp } from './OpValores';
 import { documentoDaOp, valorDaNfDaOp, formatarDocumento, erroDoDocumentoDoCliente, RODAPE_DA_ORIGEM } from './ClienteDocumentoOp';
 import { lerClientesDasOps, gravarDocumentoDaOp, pedirDocumentoAoVendedor } from './ClienteDocumentoOpDados';   // 27/11/2026: CPF/CNPJ do cliente e valor da NF-e na janela do frete
+import type { UsuarioLogado } from './UsuarioLogado';
 
 
 const TIPOS_MANIFESTO = ['Recebimento','Envio','Transferencia'];
@@ -68,7 +69,7 @@ function RelatorioLogistica() {
   const [de, setDe]     = useState(() => { const d = new Date(); d.setDate(d.getDate()-30); return diaISO(d); });
   const [ate, setAte]   = useState(() => hojeISO());
   const [tipo, setTipo] = useState('Todos');
-  const [dados, setDados] = useState([]);
+  const [dados, setDados] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
 
   useEffect(() => { buscar(); }, []);
@@ -1990,7 +1991,7 @@ function PainelRecebimento({ currentUser }: any) {
   );
 }
 
-export default function LogisticaTab({ currentUser }: { currentUser?: any }) {
+export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLogado }) {
   // 26/11/2026 (plano de endereços, Fase 4): a aba aberta tem endereço na barra (`#/logistica/fretes`); a aba de sempre, o Histórico, é `#/logistica`.
   // 26/11/2026: o recado da Menção de frete (`frete_aprovacao`) só é atendido pelo painel de Fretes, que só existe com a aba Fretes aberta; a Logística abre no Histórico e o clique
   // na Menção não abria o frete (o recado ficava guardado, esperando). Quem chega com esse recado parte da aba Fretes (`inicial`: o endereço, se disser a aba, manda) e, com a tela
@@ -2002,17 +2003,17 @@ export default function LogisticaTab({ currentUser }: { currentUser?: any }) {
     window.addEventListener('acn:abrir-registro', irParaFretes);
     return () => window.removeEventListener('acn:abrir-registro', irParaFretes);
   }, []);
-  const [manifestos, setManifestos] = useState([]);
-  const [pedidosCompra, setPedidosCompra] = useState([]);
+  const [manifestos, setManifestos] = useState<any[]>([]);
+  const [pedidosCompra, setPedidosCompra] = useState<any[]>([]);
   const [entregasDosPedidos, setEntregasDosPedidos] = useState<{ linhas: any[]; erro: string | null }>({ linhas: [], erro: null });
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(FORM_VAZIO);
-  const [fotos, setFotos] = useState([]);
+  const [fotos, setFotos] = useState<any[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [modalVer, setModalVer] = useState(null);
-  const [modalDetalhes, setModalDetalhes] = useState(null);
-  const fileRef = useRef(null);
+  const [modalVer, setModalVer] = useState<any>(null);
+  const [modalDetalhes, setModalDetalhes] = useState<any>(null);
+  const fileRef = useRef<any>(null);
 
   const carregarScript = (url: any) => new Promise<any>((res: (v?: any) => void, rej) => {
     if (document.querySelector(`script[src="${url}"]`)) { res(); return; }

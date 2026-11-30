@@ -41,6 +41,7 @@ import {
   diasNaColuna, diasParaSair, saidaAtrasada, textoParaBusca, permissoesDaViagem, temProvisionamento, saidaPertoComFalta,
 } from './ViagemFluxo';
 import type { Movimento } from './ViagemFluxo';
+import type { UsuarioLogado } from './UsuarioLogado';
 import {
   mdiPlus, mdiClose, mdiArrowUp, mdiArrowDown, mdiMagnify, mdiContentSaveOutline, mdiContentCopy, mdiPrinterOutline,
   mdiTrashCanOutline, mdiMapMarkerPath, mdiMapMarker, mdiRefresh, mdiArrowRight, mdiOpenInNew, mdiCarOutline, mdiFileDocumentOutline, mdiLink,
@@ -639,7 +640,7 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
 
 // ── passar a viagem de coluna (pelo quadro, pelo menu ou arrastando) ──────────
 /** Passa a viagem para outra coluna: confere o que falta, pede o motivo quando a passagem pede e só grava se ela ainda está na coluna que a pessoa viu. */
-async function moverViagem(v: any, m: Movimento, currentUser: any): Promise<boolean> {
+async function moverViagem(v: any, m: Movimento, currentUser: UsuarioLogado): Promise<boolean> {
   let travas: string[] = [];
   if (m.para === 'andamento') {   // reserva do veículo para uso interno trava a saída (04/11/2026); a leitura é feita agora, não a da tela
     const rr = await lerReservas(hojeISO());

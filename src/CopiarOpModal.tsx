@@ -13,10 +13,11 @@ import { supabase } from './supabaseClient';
 import { Botao, Faixa, Chips } from './Interface';
 import { mostrarAviso } from './Feedback';
 import { copiarOp, numerosDasCopias, buscarCardsPorPv, cardDaCopia, pvDoNumero, MAX_COPIAS, LEVA_DA_OP, NAO_LEVA_DA_OP } from './CopiarOpOs';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const ROTULO_ESCOLHA = { mesmo: 'Mesmo card da OP de origem', proprio: 'Card do pedido de venda', nenhum: 'Sem card' };
 
-export default function CopiarOpModal({ origem, currentUser, onClose, onCriadas }: { origem: any; currentUser?: any; onClose: () => void; onCriadas?: (criadas: any[]) => void }) {
+export default function CopiarOpModal({ origem, currentUser, onClose, onCriadas }: { origem: any; currentUser: UsuarioLogado; onClose: () => void; onCriadas?: (criadas: any[]) => void }) {
   const [texto, setTexto] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');

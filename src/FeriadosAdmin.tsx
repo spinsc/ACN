@@ -7,12 +7,13 @@ import { useEffect, useState } from 'react';
 import { supabase } from './supabaseClient';
 import { confirmar } from './Feedback';
 import { Botao, Chips, Tag } from './Interface';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const ABRANGENCIAS: Record<string, string> = { nacional: 'Nacional', estadual: 'Estadual', municipal: 'Municipal', ponte: 'Ponte (folga da empresa)' };
 
 const usuarioLogado = () => { try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; } };
 
-export default function PainelFeriados({ currentUser }: { currentUser?: any }) {
+export default function PainelFeriados({ currentUser }: { currentUser?: UsuarioLogado }) {
   const usuario = currentUser || usuarioLogado();
   const [feriados, setFeriados] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(true);

@@ -702,7 +702,7 @@ export function HistoricoCompra({ pedidoId, recarregar = 0 }: any) {
 
 // ── Editar a solicitação ─────────────────────────────────────────────────────
 export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito }: any) {
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<Record<string, any>>({
     descricao_material: pedido.descricao_material || '',
     quantidade: pedido.quantidade ?? 1,
     fornecedor: pedido.fornecedor || '',

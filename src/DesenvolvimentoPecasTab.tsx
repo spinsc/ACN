@@ -36,6 +36,7 @@ import { hojeISO } from './Interface';
 import { PainelGuiado, FaixaDeTipo, RessalvasAbertas, HistoricoDaDemanda, MenuDaDemanda } from './DesenvolvimentoPorta';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): a demanda aberta em janela tem endereço próprio
 import { mdiLink, mdiOpenInNew, mdiCogOutline, mdiPlus, mdiPaperclip, mdiContentSaveOutline, mdiPlay, mdiCheck, mdiNoteEditOutline, mdiMagnify, mdiRefresh, mdiAccountWrenchOutline } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, ligada ao projeto (corte e dobra com o desenho anexado, pintura, o que o projeto pedir); importação preguiçosa que não divide o pacote (ver o comentário do AcnTabShared)
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
 
@@ -597,7 +598,7 @@ function ModalNovaDemanda({ onClose, onCriado, currentUser }: any) {
 }
 
 // ─── Componente principal ─────────────────────────────────────────────────────
-export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: any }) {
+export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [demandas, setDemandas] = useState<any[] | null>(null);   // null = ainda não leu; depois da primeira leitura a lista fica na tela enquanto recarrega
   const [erroLista, setErroLista] = useState('');
   const [filtro, setFiltro] = useState<'todas' | 'andamento' | 'concluidas' | 'canceladas'>('todas');

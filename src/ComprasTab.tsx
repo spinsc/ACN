@@ -38,6 +38,7 @@ import { useAbaNoEndereco } from './AbaNoEndereco';
 import { listarEsperandoAprovacao, rotuloDaAlcada } from './AprovacaoCompras';
 import { CampoMoeda } from './CampoMoeda';
 import { numeroOuNulo } from './LerValor';
+import type { UsuarioLogado } from './UsuarioLogado';
 import { ETAPAS_COMPRA, DESCARTADA, COR_ETAPA_COMPRA, ETAPA_ANTERIOR, PROXIMA_ETAPA, podeGerirCompras, ehSolicitante,
   podeEditarSolicitacao, registrarHistorico, mencionarSolicitante, ModalVoltarEtapa, ModalDescartar, ModalReativar,
   ModalIniciarCotacao, ModalConfirmarCompra, ModalEditarSolicitacao, AnexosCompra, HistoricoCompra, origemDaRequisicao,
@@ -664,7 +665,7 @@ function VinculoLinkCompra({ p, compacto = false }: { p: any; compacto?: boolean
   );
 }
 
-function ModalVinculoCompra({ pedido, onClose, onSalvo }: { pedido?: any; onClose?: any; onSalvo?: any }) {
+function ModalVinculoCompra({ pedido, onClose, onSalvo }: { pedido?: any; onClose: () => void; onSalvo?: any }) {
   const [vinculo, setVinculo] = useState(pedido.vinculo_tipo ? { tipo: pedido.vinculo_tipo, id: pedido.vinculo_id, descricao: pedido.vinculo_descricao } : null);
   const [link, setLink] = useState(pedido.link_url || '');
   const [salvando, setSalvando] = useState(false);
@@ -715,7 +716,7 @@ function ModalVinculoCompra({ pedido, onClose, onSalvo }: { pedido?: any; onClos
 // ─── TODOS OS RECEBIDOS ───────────────────────────────────────────────────────
 // A coluna do quadro mostra só os 10 mais recentes; o histórico inteiro fica
 // aqui, em lista, com busca — é consulta, não fila de trabalho.
-function ModalRecebidos({ lista, canVerValor, onAbrir, onClose }: { lista?: any; canVerValor?: any; onAbrir?: any; onClose?: any }) {
+function ModalRecebidos({ lista, canVerValor, onAbrir, onClose }: { lista?: any; canVerValor?: any; onAbrir?: any; onClose: () => void }) {
   const [busca, setBusca] = useState('');
   const moedaBr = (v:any) => v ? new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' }).format(v) : '—';
   const dataBr  = (d:any) => d ? new Date(String(d).slice(0,10) + 'T00:00:00').toLocaleDateString('pt-BR') : '—';
@@ -854,7 +855,7 @@ function ModalColetas({ onRegistrar, onMudarDia, onAbrir, onClose }: any) {
   );
 }
 
-function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, currentUser }: { pedido?: any; canVerValor?: any; departamentos?: any; onClose?: any; currentUser?: any }) {
+function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, currentUser }: { pedido?: any; canVerValor?: any; departamentos?: any; onClose: () => void; currentUser: UsuarioLogado }) {
   const [cotacoes, setCotacoes] = useState<any[] | null>(null);
   const [aprovacoes, setAprovacoes] = useState<any[]>([]);
   const [acomp, setAcomp] = useState<any[]>([]);
@@ -1035,8 +1036,8 @@ function PainelEsperandoMinhaAprovacao({ lista, outros, canVerValor, fmt, onAbri
   );
 }
 
-export default function ComprasTab({ currentUser }: { currentUser?: any }) {
-  const [pedidos, setPedidos]   = useState([]);
+export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [pedidos, setPedidos]   = useState<any[]>([]);
   // 17/11/2026 (entrega por fornecedor): as datas de cada fornecedor dos pedidos já comprados (tabela compras_entregas); sem linhas o pedido vale como uma entrega só
   const [entregasLinhas, setEntregasLinhas] = useState<any[]>([]);
   const [erroEntregas, setErroEntregas] = useState('');

@@ -26,6 +26,7 @@ import { agruparEmArvore, temFilhos } from './BomEmArvore';
 import { conferenciaPorItem, listaPorItem } from './ItensAgrupados';
 import Icone from './Icone';
 import { mdiPackageVariantClosed, mdiArrowDown, mdiClipboardTextOutline, mdiClose, mdiToolboxOutline, mdiAutoFix, mdiPrinterOutline, mdiDeleteSweepOutline } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const num = (v: any) => {
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
@@ -354,7 +355,7 @@ export function CopiarBomDeOutraOp({ oplAtual, onCopiar }: any) {
 
 // `permiteLimpar` (05/11/2026, pedido do usuário): o PCP, na janela Configurar OP, ganha o botão "Limpar a BOM" para recomeçar a lista do zero (a estrutura do carro e "Sugerir pelo que foi vendido" montam de novo).
 // Só liga onde foi pedido (a janela do PCP); a liberação da BOM pela Engenharia segue como estava.
-export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permiteLimpar = false }: { linhas: any[]; onChange: (v: any[]) => void; vendidos?: any[]; currentUser?: any; permiteLimpar?: boolean }) {
+export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permiteLimpar = false }: { linhas: any[]; onChange: (v: any[]) => void; vendidos?: any[]; currentUser: UsuarioLogado; permiteLimpar?: boolean }) {
   const [sugerindo, setSugerindo] = useState(false);
   const lista = linhas.length ? linhas : [linhaBomVazia()];
   // "Serial" por linha (27/10/2026): quem monta a BOM diz se o item recebe número de série e isso é gravado no próprio item do Cadastro (vale para todas as OPs) — é a marca que monta a lista de seriais do Almoxarifado
@@ -528,7 +529,7 @@ export const seriaisOutrosDaOp = (opl: any) => {
   const temPorItem = (reg?.linhas || []).some((l: any) => String(l?.seriais || '').trim());
   return temPorItem ? '' : String(opl?.seriais_equipamentos || '');
 };
-export const registroConferencia = (linhas: any[], currentUser: any, emLote = false, outrosSeriais: any = '') => ({
+export const registroConferencia = (linhas: any[], currentUser: UsuarioLogado, emLote = false, outrosSeriais: any = '') => ({
   linhas: (linhas || []).map(l => ({
     item_id: l.item_id, codigo: l.codigo, nome: l.nome, unidade: l.unidade, planejado: num(l.planejado), separado: num(l.separado), obs: String(l.obs || '').trim(),
     ...(listaDeSeriais(l.seriais).length ? { seriais: listaDeSeriais(l.seriais).join(', ') } : {}),

@@ -27,6 +27,7 @@ import { supabase } from './supabaseClient';
 import { logChange } from './AuditSystem';
 import { lerPaginado } from './LerPaginado';
 import { normalizarBusca } from './SearchUtils';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const num = (v: any) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 
@@ -367,7 +368,7 @@ export async function todasAsPerguntas() {
  * chama avisa. Desde 16/10/2026 (Fase 2 da Estrutura) é UMA chamada à função `estrutura_copiar_regras` do banco: tudo ou nada. Antes eram 3 gravações por regra
  * feitas pelo navegador, com desfazer manual, e uma queda no meio deixava o destino com parte das regras ("Foram copiadas 3 de 7").
  */
-export async function copiarRegras(origemId: string, destinoId: string, currentUser: any) {
+export async function copiarRegras(origemId: string, destinoId: string, currentUser: UsuarioLogado) {
   if (!origemId || !destinoId || origemId === destinoId) return { copiadas: 0, erro: 'Escolha dois veículos diferentes.' };
   const { data, error } = await supabase.rpc('estrutura_copiar_regras', {
     p_origem: origemId, p_destino: destinoId, p_criado_por_nome: currentUser?.nome || '—',
@@ -430,7 +431,7 @@ export async function resumoDaCopia(origemId: string, veiculoId: string | null) 
   return { perguntas: o.perguntas.length, respostas: o.opcoes.length, materiais: o.materiais.length, regras: o.regras.length };
 }
 
-export async function copiarEstruturaDeItem({ origemId, destinoId, opcoes, currentUser }: { origemId: string; destinoId: string; opcoes: OpcoesDaCopia; currentUser: any }) {
+export async function copiarEstruturaDeItem({ origemId, destinoId, opcoes, currentUser }: { origemId: string; destinoId: string; opcoes: OpcoesDaCopia; currentUser: UsuarioLogado }) {
   if (!origemId || !destinoId || origemId === destinoId) return { erro: 'Escolha um item de origem diferente deste.' };
   const { data, error } = await supabase.rpc('estrutura_copiar_item', {
     p_origem: origemId, p_destino: destinoId,
@@ -449,7 +450,7 @@ export async function copiarEstruturaDeItem({ origemId, destinoId, opcoes, curre
 // Antes, ninguém sabia quem mudou uma regra, uma pergunta ou o material de um carro — e uma OP que saiu com o chicote errado não tinha de onde tirar o motivo.
 // Cada mudança da tela grava uma linha em `audit_log` (módulo "estrutura"), como o resto do projeto faz com `logChange`; a frase vai em `metadata.descricao`.
 // O histórico NUNCA atrapalha a ação: a gravação do banco já foi feita, e falha ao registrar é ignorada (só aparece no console).
-export async function registrarNaEstrutura(currentUser: any, { entidade, id, acao, descricao, antes, depois, formatadores, detalhes }: {
+export async function registrarNaEstrutura(currentUser: UsuarioLogado, { entidade, id, acao, descricao, antes, depois, formatadores, detalhes }: {
   entidade: string; id: string; acao: 'CREATE' | 'UPDATE' | 'DELETE'; descricao: string; antes?: any; depois?: any; formatadores?: any; detalhes?: any;
 }) {
   try {

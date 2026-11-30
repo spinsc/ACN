@@ -18,6 +18,7 @@ import { lerHistoricoDaOrdem, rotuloDaOrdem, familiaDaOrdem, ordemEstaAtiva, pod
 import { ModalEnviarOrdem, ModalRetornoDaOrdem, ModalEditarOrdem, ModalIncluirNaOrdem } from './TerceirosOrdemPassos';
 import { CaixaDoPagamento } from './TerceirosPagamentoTela';
 import { CaixaDaSaida } from './TerceirosVistoriaTela';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const ROTULO_NO_HISTORICO: Record<string, string> = {
   montada: 'Ordem montada', incluiu: 'Serviços incluídos', tirou: 'Serviços tirados', alterada: 'Ordem alterada', enviada: 'Peças enviadas', fechada: 'Ordem fechada', cancelada: 'Ordem cancelada',
@@ -38,7 +39,7 @@ function Item({ rotulo, children, largo = false }: { rotulo: string; children: a
  * T5 (23/11/2026): `aoPedirPagamento(servicos)` pede UM pagamento para a ordem (ao fechar, os serviços ficam realizados com o valor final de cada um); `aoRegistrarSaida`, `aoLigarSaida`
  * e `aoDesligarSaida` cuidam da saída da Vistoria de pátio das peças.
  */
-export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestadores, prestadores, hoje, currentUser, verValor, onClose, aoAbrirServico, aoImprimir, aoMudou, aoRecarregar, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }: { ordemId?: any; ordens?: any; servicos?: any; mapaTipos?: any; mapaPrestadores?: any; prestadores?: any; hoje?: any; currentUser?: any; verValor?: any; onClose?: any; aoAbrirServico?: any; aoImprimir?: any; aoMudou?: any; aoRecarregar?: any; aoPedirPagamento?: any; aoRegistrarSaida?: any; aoLigarSaida?: any; aoDesligarSaida?: any }) {
+export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestadores, prestadores, hoje, currentUser, verValor, onClose, aoAbrirServico, aoImprimir, aoMudou, aoRecarregar, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }: { ordemId?: any; ordens?: any; servicos?: any; mapaTipos?: any; mapaPrestadores?: any; prestadores?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: any; onClose: () => void; aoAbrirServico?: any; aoImprimir?: any; aoMudou?: any; aoRecarregar?: any; aoPedirPagamento?: any; aoRegistrarSaida?: any; aoLigarSaida?: any; aoDesligarSaida?: any }) {
   const ordem = ordens.find((o: any) => o.id === ordemId) || null;
   const doBanco = useMemo(() => (ordem ? servicosDaOrdem(servicos, ordem.id) : []), [servicos, ordem?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const podeMexer = podeMexerNaOrdem(currentUser);

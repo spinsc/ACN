@@ -11,6 +11,7 @@ import {
   lerServicosDoMes, resumoDoMes, mesDaData, rotuloDoMes, somarMeses, folhasDaPlanilha, nomeDaPlanilha, rotuloDoPagamentoNoRelatorio, diferencaDoServico, ligacaoDoServico, reais,
 } from './TerceirosRelatorio';
 import { imprimirRelatorio } from './TerceirosRelatorioImpressao';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const LEITURA_VAZIA = { lista: [] as any[], erro: null as string | null, erroDosPagamentos: null as string | null, lido: false, mes: '' };
 const FAMILIA_DO_PAGAMENTO: Record<string, Familia> = { 'Pago': 'ok', 'Pedido ao Financeiro': 'info', 'A pedir': 'atencao', 'Não conferido': 'neutro', 'Sem valor a pagar': 'neutro' };
@@ -22,7 +23,7 @@ const Diferenca = ({ valor }: { valor: number | null }) => {
 };
 const plural = (n: number, um: string, varios: string): string => `${n} ${n === 1 ? um : varios}`;
 
-export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, currentUser, hoje, aoAbrirServico }: { mapaTipos?: any; mapaPrestadores?: any; verValor?: any; currentUser?: any; hoje?: any; aoAbrirServico?: any }) {
+export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, currentUser, hoje, aoAbrirServico }: { mapaTipos?: any; mapaPrestadores?: any; verValor?: any; currentUser: UsuarioLogado; hoje?: any; aoAbrirServico?: any }) {
   const mesDeHoje = mesDaData(hoje);
   const [mes, setMes] = useState<string>(mesDeHoje);
   const [leitura, setLeitura] = useState<any>(LEITURA_VAZIA);

@@ -23,6 +23,7 @@ import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPuzzleOutline, mdiPackageVariantClosed, mdiCurrencyUsd, mdiCheck, mdiLinkVariant, mdiClose, mdiChevronUp, mdiChevronDown, mdiChevronRight, mdiPowerPlugOutline } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // Fabricação interna: cada setor fabricante tem a sua categoria de produto
 // (os modelos ficam em Produtos e mercadorias, com a estrutura de cada um)
@@ -518,7 +519,7 @@ export function FabricacaoInternaEditor({ valor, onChange, qtdOps = 1, pinturaSl
 
 /** Abre uma demanda avulsa por setor com itens. Quantidade do editor é por OP. */
 export async function gerarDemandasFabricacao({ valor, ops, origem, currentUser, obs = '', pintura = null }: {
-  valor: any; ops: any[]; origem: string; currentUser: any; obs?: string;
+  valor: any; ops: any[]; origem: string; currentUser: UsuarioLogado; obs?: string;
   /** Só para a Serralheria: { pintura, pintura_tipo } — ver PinturaSerralheria.tsx */
   pintura?: any;
 }) {

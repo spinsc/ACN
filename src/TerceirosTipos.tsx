@@ -6,12 +6,13 @@ import { mdiClose, mdiPlus, mdiPencilOutline, mdiCancel, mdiRestore } from '@mdi
 import { Botao, Faixa, Selo } from './Interface';
 import { confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
+import type { UsuarioLogado } from './UsuarioLogado';
 import {
   OPCOES_QUEM_MARCA_DATA, formDoTipo, salvarTipo, mudarAtivoDoTipo, rotuloDeQuemMarca, rotuloDoOnde,
 } from './TerceirosModelo';
 
 /** Janela de cadastro/edição de um tipo. */
-export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }: { tipo?: any; tipos?: any; onClose?: any; aoSalvar?: any; currentUser?: any }) {
+export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }: { tipo?: any; tipos?: any; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
   const [form, setForm] = useState(() => formDoTipo(tipo, tipos));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -83,7 +84,7 @@ export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }
 }
 
 /** A aba "Tipos de serviço": a lista com as regras de cada um; cadastrar, editar, desativar e reativar (o Admin e quem ele autorizou). */
-export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar, currentUser }: { tipos?: any; prestadores?: any; erro?: any; onMudou?: any; podeEditar?: any; currentUser?: any }) {
+export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar, currentUser }: { tipos?: any; prestadores?: any; erro?: any; onMudou?: any; podeEditar?: any; currentUser: UsuarioLogado }) {
   const [modal, setModal] = useState<any>(null);       // { tipo } | {}
   const [aviso, setAviso] = useState('');
 

@@ -15,6 +15,7 @@ import { ColaboradorSelect } from './ColaboradorSelect';
 import { Faixa, Selo, Chips, Botao, type Familia } from './Interface';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import PontoDoPedido, { usePontoParaAprovar } from './PontoDoPedido';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─── Texto dos erros ───────────────────────────────────────────────────────────
 // 7.x (09/11/2026): leitura ou gravação recusada pelo banco passava em silêncio por toda a tela (lista vazia, aviso que não sai, pedido
@@ -211,7 +212,7 @@ export async function registrarHoraExtra({ pessoaNome, inicio, fim, motivo, tare
   return { registro, direto, aprovadores, falhas };
 }
 
-export async function decidirHoraExtra(registro: any, aprovar: boolean, currentUser: any, ajuste: { inicio?: Date; fim?: Date; resposta?: string } = {}) {
+export async function decidirHoraExtra(registro: any, aprovar: boolean, currentUser: UsuarioLogado, ajuste: { inicio?: Date; fim?: Date; resposta?: string } = {}) {
   const agora = new Date().toISOString();
   const payload: any = {
     status: aprovar ? 'aprovada' : 'recusada', resposta: ajuste.resposta?.trim() || null,
@@ -252,7 +253,7 @@ export async function decidirHoraExtra(registro: any, aprovar: boolean, currentU
   return { registro: atualizado, falhas };
 }
 
-export async function cancelarHoraExtra(registro: any, currentUser: any) {
+export async function cancelarHoraExtra(registro: any, currentUser: UsuarioLogado) {
   const { data, error } = await supabase.from('horas_extras').update({
     status: 'cancelada', resposta: 'Cancelado por quem pediu', decidido_por_nome: currentUser?.nome || null, decidido_em: new Date().toISOString(),
   }).eq('id', registro.id).eq('status', 'pendente').select('id');

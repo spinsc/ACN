@@ -29,6 +29,7 @@ import { EditorDeViagem } from './ViagensTab';
 import { statusDaViagem, rotuloDoStatus, viagemSeguraAOp } from './ViagemFluxo';
 import { CabecalhoTela, Abas, Chips, Botao, MenuAcoes, Faixa, Selo, Tag, rotuloStatus, diasAtraso, type Familia } from './Interface';
 import { CampoMoeda } from './CampoMoeda';
+import type { UsuarioLogado } from './UsuarioLogado';
 import { mdiTableLarge, mdiViewColumnOutline, mdiCameraOutline, mdiFilterVariant, mdiPlay, mdiTicketPercentOutline, mdiCarWrench,
   mdiCogOutline, mdiTagOutline, mdiCalendarMonthOutline, mdiAccountMultipleOutline, mdiPencilOutline, mdiArrowULeftTop, mdiEyeOutline,
   mdiMessageTextOutline, mdiPause, mdiCheck, mdiChevronDown, mdiChevronUp, mdiTrayArrowDown, mdiHammerWrench, mdiClose,
@@ -66,7 +67,7 @@ const RECADOS_PRODUCAO = [
 // Veicular para não divergir quando o fluxo mudar de novo.
 const STATUSES_VEICULAR_ATIVAS = ['Em Provisionamento','Aguardando Aceite SAC','Provisionada','Aguardando Início','Verificação e Orçamento','Aguardando Aprovação Cliente','Em Manutenção','Em Execução'];
 
-function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, naoLido, onSerralheria }: { o?: any; onAction?: any; currentUser?: any; selecionado?: any; onToggleSelecionar?: any; naoLido?: any; onSerralheria?: any }) {
+function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, naoLido, onSerralheria }: { o?: any; onAction?: any; currentUser: UsuarioLogado; selecionado?: any; onToggleSelecionar?: any; naoLido?: any; onSerralheria?: any }) {
   const emProd       = o.status_geral === 'Em Producao';
   const aguardando   = o.status_geral === 'Aguardando Inicio Producao';
   const retrabalho   = o.status_geral === 'Retrabalho';
@@ -206,17 +207,17 @@ function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, nao
 // ─────────────────────────────────────────────────────────────────────────────
 // CALENDÁRIO DE MANUTENÇÃO
 // ─────────────────────────────────────────────────────────────────────────────
-function CalendarioManutencao({ currentUser }: { currentUser?: any }) {
+function CalendarioManutencao({ currentUser }: { currentUser: UsuarioLogado }) {
   const hoje = new Date();
   const [mes, setMes] = useState(hoje.getMonth());
   const [ano, setAno] = useState(hoje.getFullYear());
-  const [agendamentos, setAgendamentos] = useState([]);
-  const [aguardando, setAguardando] = useState([]);
-  const [modalAgendar, setModalAgendar] = useState(null);
+  const [agendamentos, setAgendamentos] = useState<any[]>([]);
+  const [aguardando, setAguardando] = useState<any[]>([]);
+  const [modalAgendar, setModalAgendar] = useState<any>(null);
   const [formAg, setFormAg] = useState<any>({ data:'', periodo:'Manhã', obs:'', participantes: [] });   // participantes: pedido do usuário em 07/10/2026
   const [salvando, setSalvando] = useState(false);
   const [vistaLista, setVistaLista] = useState(false);
-  const [sacOrdens, setSacOrdens]   = useState([]);
+  const [sacOrdens, setSacOrdens]   = useState<any[]>([]);
 
   // Etapa 7.56 (06/10/2026): leitura que falha não pode parecer "Nenhum agendamento" nem sumir com o painel de OPs aguardando
   // (a lista que já estava na tela fica); e um clique duplo em agendar/cancelar gravava duas vezes — uma ação por tipo (e agendamento).
@@ -567,19 +568,19 @@ function ItemTable({ itens, setItens }: { itens?: any; setItens?: any }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // PAINEL SAC VEICULAR — ações exclusivas da Produção no fluxo de manutenção
 // ─────────────────────────────────────────────────────────────────────────────
-function PainelSacVeicular({ currentUser }: { currentUser?: any }) {
-  const [ordens, setOrdens] = useState([]);
+function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [ordens, setOrdens] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const { list: colaboradoresList } = useColaboradores();
 
-  const [modalProvisionar, setModalProvisionar]             = useState(null);
+  const [modalProvisionar, setModalProvisionar]             = useState<any>(null);
   const [provisionarForm, setProvisionarForm]               = useState({ data_provisao:'', periodo:'Manhã' });
-  const [modalConfirmarChegada, setModalConfirmarChegada]   = useState(null);
-  const [modalVerificacao, setModalVerificacao]             = useState(null);
+  const [modalConfirmarChegada, setModalConfirmarChegada]   = useState<any>(null);
+  const [modalVerificacao, setModalVerificacao]             = useState<any>(null);
   const [verificacaoItens, setVerificacaoItens]             = useState([]);
-  const [modalConcluirManu, setModalConcluirManu]           = useState(null);
-  const [concluirManuForm, setConcluirManuForm]             = useState({ observacoes:'', itens_usados:[] });
-  const [modalIniciarManu, setModalIniciarManu]             = useState(null);
+  const [modalConcluirManu, setModalConcluirManu]           = useState<any>(null);
+  const [concluirManuForm, setConcluirManuForm]             = useState<Record<string, any>>({ observacoes:'', itens_usados:[] });
+  const [modalIniciarManu, setModalIniciarManu]             = useState<any>(null);
   const [iniciarManuTecnico, setIniciarManuTecnico]         = useState('');
   const [iniciarManuTecnicoId, setIniciarManuTecnicoId]     = useState<string|null>(null);
   // Modo de execução (individual/dupla/equipe) — mesmo padrão da Produção de OPL
@@ -588,11 +589,11 @@ function PainelSacVeicular({ currentUser }: { currentUser?: any }) {
   const [iniciarManuTecnico2Id, setIniciarManuTecnico2Id]     = useState<string|null>(null);
   const [equipesManu, setEquipesManu]                         = useState<any[]>([]);
   const [iniciarManuEquipeSel, setIniciarManuEquipeSel]       = useState<any>(null);
-  const [modalObsProd, setModalObsProd]                     = useState(null);
+  const [modalObsProd, setModalObsProd]                     = useState<any>(null);
   const [obsText, setObsText]                               = useState('');
   // Ver diagnóstico/relato da OS antes de provisionar (estimar tempo) — só leitura, sem query nova (registro já em memória)
-  const [modalVerOs, setModalVerOs]                         = useState(null);
-  const [modalItensExecucao, setModalItensExecucao]         = useState(null);
+  const [modalVerOs, setModalVerOs]                         = useState<any>(null);
+  const [modalItensExecucao, setModalItensExecucao]         = useState<any>(null);
   const [itensExecucao, setItensExecucao]                   = useState([]);
   // Gerenciar equipe (responsáveis/apoios livres pós-início) — OS
   const [modalGerenciarEquipeOS, setModalGerenciarEquipeOS] = useState<any>(null);
@@ -1450,12 +1451,12 @@ function VoucherItemTable({ itens, setItens }: { itens?: any; setItens?: any }) 
   );
 }
 
-function VoucherServicos({ currentUser }: { currentUser?: any }) {
-  const [vouchers, setVouchers]         = useState([]);
+function VoucherServicos({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [vouchers, setVouchers]         = useState<any[]>([]);
   const [loading, setLoading]           = useState(false);
   const [form, setForm]                 = useState({ ...VOUCHER_VAZIO, itens:[{ ...ITEM_VOUCHER_VAZIO }] });
   const [salvando, setSalvando]         = useState(false);
-  const [tiposServico, setTiposServico] = useState([]);
+  const [tiposServico, setTiposServico] = useState<any[]>([]);
   const [novoTipo, setNovoTipo]         = useState('');
   const [addingTipo, setAddingTipo]     = useState(false);
   const [salvandoTipo, setSalvandoTipo] = useState(false);
@@ -1794,7 +1795,7 @@ function VoucherServicos({ currentUser }: { currentUser?: any }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // CADASTRO DE EQUIPES DE PRODUÇÃO
 // ─────────────────────────────────────────────────────────────────────────────
-function EquipesSection({ currentUser }: { currentUser?: any }) {
+function EquipesSection({ currentUser }: { currentUser: UsuarioLogado }) {
   const { list: colabs } = useColaboradores();
   const [equipes, setEquipes]   = useState<any[]>([]);
   const [modal, setModal]       = useState<'nova'|'editar'|null>(null);
@@ -2021,10 +2022,10 @@ function calcularPlanoImportacaoTecnicos(linhasRaw: any, irmaos: any, equipesLis
   return { plano, naoReconhecidas };
 }
 
-function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList, currentUser, onClose, onImportado }: { base?: any; irmaos?: any; equipes?: any; colaboradoresList?: any; currentUser?: any; onClose?: any; onImportado?: any }) {
+function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList, currentUser, onClose, onImportado }: { base?: any; irmaos?: any; equipes?: any; colaboradoresList?: any; currentUser: UsuarioLogado; onClose: () => void; onImportado?: any }) {
   const [texto, setTexto] = useState('');
   const [salvando, setSalvando] = useState(false);
-  const [resultado, setResultado] = useState(null);
+  const [resultado, setResultado] = useState<any>(null);
   // Etapa 7.56 (06/10/2026): um clique duplo em "Confirmar e aplicar" rodava o lote duas vezes (dois históricos por OP).
   const aplicando = useRef(false);
 
@@ -2174,8 +2175,8 @@ function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList,
   );
 }
 
-export default function ProducaoTab({ currentUser }: { currentUser?: any }) {
-  const [opls, setOpls] = useState([]);
+export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [opls, setOpls] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const { list: colaboradoresList } = useColaboradores();
 
@@ -2224,13 +2225,13 @@ export default function ProducaoTab({ currentUser }: { currentUser?: any }) {
     return novo;
   });
   const [aplicandoIniciarLote, setAplicandoIniciarLote] = useState(false);
-  const [modalDevolver, setModalDevolver] = useState(null);
+  const [modalDevolver, setModalDevolver] = useState<any>(null);
   const [modalVerOpl, setModalVerOpl]     = useState<any>(null);
   const [modalViagem, setModalViagem]     = useState<any>(null);   // a viagem da OP de Adaptação externa (fatia 2 das Viagens, 04/11/2026)
   const [esperandoViagem, setEsperandoViagem] = useState<any[]>([]);   // OPs que o PCP já liberou mas cuja viagem ainda não foi aprovada
   const [modalAcomp,  setModalAcomp]      = useState<any>(null);
   const [obsDevolver, setObsDevolver] = useState('');
-  const [modalIniciar, setModalIniciar] = useState(null);
+  const [modalIniciar, setModalIniciar] = useState<any>(null);
   // 16/11/2026 (pedido do usuário): ao iniciar o trabalho informa-se a equipe E o BOX do carro; o BOX também se troca depois (modalBox)
   const [boxesIniciar, setBoxesIniciar] = useState<string[]>([]);
   const [modalBox, setModalBox] = useState<any>(null);

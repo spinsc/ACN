@@ -5,6 +5,7 @@ import { Botao, Chips, Tag, Selo } from './Interface';
 import Icone from './Icone';
 import { mdiBellOutline, mdiRefresh, mdiClose, mdiCheck, mdiCheckCircleOutline, mdiTimerSand, mdiCancel, mdiBriefcaseOutline, mdiGavel, mdiNoteTextOutline, mdiChevronUp, mdiChevronDown } from '@mdi/js';
 import { SETOR_LABEL, concluirAnaliseSetor, reabrirAnaliseSetor, podeCancelarAnalise, cancelarSolicitacaoAnalise, MarcaEditada, ParecerEditavel, autoriaDoParecer } from './AnaliseWidget';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Painel Inbox de Análises Orçamentárias
@@ -39,7 +40,7 @@ const SETOR_ABA: Record<string, string | null> = {
 
 // Setores que a pessoa pode analisar: os das abas que ela acessa (Admin: todos).
 // "Orçamento" não tem aba — fica com quem tem "recebe alerta de análise".
-export function setoresQueAnalisa(currentUser: any): string[] {
+export function setoresQueAnalisa(currentUser: UsuarioLogado): string[] {
   const abas = currentUser?.abas_permitidas;
   const admin = currentUser?.perfil === 'Admin';
   const semRestricao = admin || !Array.isArray(abas) || abas.length === 0;
@@ -51,7 +52,7 @@ export function setoresQueAnalisa(currentUser: any): string[] {
 }
 
 /** Solicitações em andamento com pelo menos um setor DESTA pessoa ainda pendente. */
-export async function contarAnalisesDoUsuario(currentUser: any): Promise<number> {
+export async function contarAnalisesDoUsuario(currentUser: UsuarioLogado): Promise<number> {
   const meus = setoresQueAnalisa(currentUser);
   if (!meus.length) return 0;
   const { data } = await supabase.from('analise_setores')
@@ -62,7 +63,7 @@ export async function contarAnalisesDoUsuario(currentUser: any): Promise<number>
 }
 
 interface Props {
-  currentUser: any;
+  currentUser: UsuarioLogado;
   onClose: () => void;
   onCountChange?: (n: number) => void;
   onNavigate?: (tab: string) => void;

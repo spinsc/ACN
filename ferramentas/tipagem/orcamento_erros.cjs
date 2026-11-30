@@ -1,9 +1,9 @@
-// Trava do orçamento de `noImplicitAny` (PLANO_TIPAGEM.md, etapa 4, 27/11/2026).
+// Trava do orçamento de tipos (PLANO_TIPAGEM.md, etapa 4, 27/11/2026; etapa 5 em 30/11/2026: agora também `strictNullChecks`).
 //
 // O `tsc` não tem "estrito só nestes arquivos". Então roda-se o `tsc` UMA vez com o tsconfig.estrito.json (o mesmo do app + `noImplicitAny`)
 // e confere-se, ARQUIVO POR ARQUIVO, quantos erros de "tipo implícito" (TS7xxx: parâmetro sem tipo, desestruturação sem tipo, acesso por chave
 // de texto...) ele tem contra o orçamento guardado em orcamento_erros.json:
-//   - erro que NÃO é de tipo implícito (qualquer outro código)  = falha (é o typecheck de sempre: esta trava o substitui, não precisa rodar os dois);
+//   - TODO erro de tipo do tsc conta no arquivo (esta trava substitui o typecheck: não precisa rodar os dois);
 //   - arquivo com MAIS erros que o orçamento                     = falha (a dívida nunca sobe);
 //   - arquivo que NÃO está no orçamento                          = orçamento zero: arquivo novo já nasce estrito;
 //   - arquivo com MENOS erros que o orçamento                    = falha pedindo para regravar (o orçamento tem de contar a verdade, senão a dívida
@@ -39,8 +39,9 @@ for (const l of saidaDoTsc().split(/\r?\n/)) {
   const m = LINHA.exec(l);
   if (!m) continue;
   const arq = m[1].replace(/\\/g, '/');
-  if (/^TS70\d\d$/.test(m[4])) contagem.set(arq, (contagem.get(arq) || 0) + 1);
-  else outros.push(l);
+  // desde 30/11/2026 (etapa 5) o tsc roda com noImplicitAny E strictNullChecks e TODO erro conta no orçamento do arquivo (nenhum é "de outro tipo"):
+  // a dívida de nulos (`useState(null)`, `x.prop` de algo que pode ser nulo) só baixa, e arquivo novo nasce com zero erro de qualquer tipo
+  contagem.set(arq, (contagem.get(arq) || 0) + 1);
 }
 
 const orcamento = fs.existsSync(arquivoOrcamento) ? JSON.parse(fs.readFileSync(arquivoOrcamento, 'utf8')) : {};
@@ -84,7 +85,7 @@ if (args.includes('--gravar')) {
 }
 
 if (subiu.length || novos.length) {
-  console.error('FALHA: a dívida de "tipo implícito" subiu (o orçamento só baixa; arquivo novo nasce sem dívida):');
+  console.error('FALHA: a dívida de tipo (implícito e nulos) subiu (o orçamento só baixa; arquivo novo nasce sem dívida):');
   [...subiu, ...novos].forEach(l => console.error('  ' + l));
   console.error('Dê tipo ao que o tsc aponta (rode com --lista para ver o quadro, ou `npx tsc --noEmit -p tsconfig.estrito.json` para ver cada linha).');
   process.exit(1);
@@ -95,4 +96,4 @@ if (baixou.length) {
   process.exit(1);
 }
 const total = [...contagem.values()].reduce((s, n) => s + n, 0);
-console.log(`Orçamento conferido: ${contagem.size} arquivo(s) com dívida de tipo implícito (${total} erro(s)), nenhum acima do orçamento e nenhum erro de outro tipo.`);
+console.log(`Orçamento conferido: ${contagem.size} arquivo(s) com dívida de tipo (${total} erro(s)), nenhum acima do orçamento.`);

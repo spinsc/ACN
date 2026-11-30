@@ -18,6 +18,7 @@ import { confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
 import { temPoderDeGerente } from './utils/permissoes';
 import { TIPOS_VEICULO, anosDoModelo, anosDoGrupo, carregarVeiculos, textoVeiculo, faixaDeAnos } from './Veiculos';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const ANO_CORTE = 2010;   // de 2010 pra frente aparece direto; antes, sob pedido
 
@@ -69,21 +70,21 @@ export function agruparModelos(linhas: any) {
  * oferece trocar também o "Modelo" das OPs ligadas — sempre com a contagem na tela, uma confirmação
  * antes de gravar e o registro da troca no histórico de cada OP.
  */
-export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo = null }: { currentUser?: any; aoSalvar?: any; aoFechar?: any; veiculo?: any }) {
+export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo = null }: { currentUser?: UsuarioLogado | null; aoSalvar?: any; aoFechar: () => void; veiculo?: any }) {
   const editando = !!veiculo;
   const [tipo, setTipo] = useState(veiculo?.tipo || 'carros');
-  const [marcas, setMarcas] = useState([]);
+  const [marcas, setMarcas] = useState<any[]>([]);
   const [marcaId, setMarcaId] = useState('');
-  const [modelos, setModelos] = useState([]);
+  const [modelos, setModelos] = useState<any[]>([]);
   const [modeloId, setModeloId] = useState('');
-  const [anos, setAnos] = useState([]);
+  const [anos, setAnos] = useState<any[]>([]);
   const [buscandoAnos, setBuscandoAnos] = useState(false);
   const [erroAnos, setErroAnos] = useState('');
   const [verAntigos, setVerAntigos] = useState(false);
   // ficha que nasceu "à mão" (sem ligação com a FIPE) abre direto no modo manual
   const [manual, setManual] = useState(editando && !veiculo.fipe_modelo_id);
   const [versaoFipeId, setVersaoFipeId] = useState('');
-  const [progresso, setProgresso] = useState(null);
+  const [progresso, setProgresso] = useState<any>(null);
   const [salvando, setSalvando] = useState(false);
   const [form, setForm] = useState(editando ? {
     marca: veiculo.marca || '', nome: veiculo.nome_exibicao || '',
@@ -91,7 +92,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
     ano_ate: veiculo.ano_ate == null ? '' : String(veiculo.ano_ate),
     observacoes: veiculo.observacoes || '',
   } : { marca: '', nome: '', ano_de: '', ano_ate: '', observacoes: '' });
-  const [opsLigadas, setOpsLigadas] = useState([]);
+  const [opsLigadas, setOpsLigadas] = useState<any[]>([]);
   // null = "o padrão": marcado quando o NOME mudou, desmarcado quando não mudou. Uma escolha do
   // usuário na caixinha vale sobre o padrão (ver `trocarModeloDasOps`).
   const [trocaOps, setTrocaOps] = useState(null);
@@ -444,8 +445,8 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
  *  agora no "+ Novo" não estava nela, o texto "Modelo" da OP ficava em branco e as listas
  *  passavam a dizer "sem modelo" (foi o que aconteceu no lote 1673.2609). */
 export function SelectVeiculo({ valor, onChange, currentUser, style, compacto = false,
-                               recarregarEm, placeholder }: { valor: any; onChange: any; currentUser: any; style?: any; compacto?: boolean; recarregarEm?: any; placeholder?: any }) {
-  const [veiculos, setVeiculos] = useState([]);
+                               recarregarEm, placeholder }: { valor: any; onChange: any; currentUser?: UsuarioLogado | null; style?: any; compacto?: boolean; recarregarEm?: any; placeholder?: any }) {
+  const [veiculos, setVeiculos] = useState<any[]>([]);
   const [cadastrando, setCadastrando] = useState(false);
   const [editandoFicha, setEditandoFicha] = useState(false);
 
@@ -507,7 +508,7 @@ export function SelectVeiculo({ valor, onChange, currentUser, style, compacto = 
  * `onChange` devolve os dois de uma vez. Ficha vazia limpa só o `veiculo_id`: o texto que já estava
  * na OP não é apagado por engano.
  */
-export function VeiculoDaOp({ veiculoId, onChange, currentUser, compacto = false, placeholder = undefined, style = undefined }: { veiculoId: any; onChange: any; currentUser: any; compacto?: boolean; placeholder?: any; style?: any }) {
+export function VeiculoDaOp({ veiculoId, onChange, currentUser, compacto = false, placeholder = undefined, style = undefined }: { veiculoId: any; onChange: any; currentUser?: UsuarioLogado | null; compacto?: boolean; placeholder?: any; style?: any }) {
   return (
     <SelectVeiculo valor={veiculoId || ''} currentUser={currentUser} compacto={compacto}
       placeholder={placeholder} style={style}
@@ -530,7 +531,7 @@ export function VeiculoDaOp({ veiculoId, onChange, currentUser, compacto = false
  * decisão de 04/10/2026, Etapa 7.38). Não há "excluir": ficha em uso por OP não sai do catálogo, e a regra
  * do projeto é não apagar dado do usuário.
  */
-export function PainelFichasVeiculos({ currentUser }: { currentUser?: any }) {
+export function PainelFichasVeiculos({ currentUser }: { currentUser: UsuarioLogado }) {
   const [fichas, setFichas] = useState(null);
   const [usos, setUsos] = useState<Record<string, number>>({});
   const [busca, setBusca] = useState('');

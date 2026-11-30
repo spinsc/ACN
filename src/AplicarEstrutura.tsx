@@ -24,6 +24,7 @@ import { Botao } from './Interface';
 import { TIPO_VENDA_ENVIO } from './FluxoEntrega';
 import Icone from './Icone';
 import { mdiCheck, mdiAlertOutline } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const num = (v: any) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 const fmt = (v: any) => Number.isInteger(num(v)) ? String(num(v)) : num(v).toFixed(2).replace('.', ',');
@@ -51,7 +52,7 @@ export async function previsaoDeFalta(linhas: any) {
  * `opsParaResponder`: as OPs que o botão "Responder agora" atende de uma vez. Na liberação individual é só a própria
  * OP; na liberação em LOTE são todas as marcadas (a tela de resposta em lote existe justamente para elas).
  */
-export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUser, opsParaResponder = undefined, onRespondido = undefined, onSolicitarDesenvolvimento = undefined, onAjustarBom = undefined }: { opl: any; onUsar?: any; currentUser: any; opsParaResponder?: any; onRespondido?: any; onSolicitarDesenvolvimento?: any; onAjustarBom?: any }) {
+export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUser, opsParaResponder = undefined, onRespondido = undefined, onSolicitarDesenvolvimento = undefined, onAjustarBom = undefined }: { opl: any; onUsar?: any; currentUser: UsuarioLogado; opsParaResponder?: any; onRespondido?: any; onSolicitarDesenvolvimento?: any; onAjustarBom?: any }) {
   const [estado, setEstado] = useState<Record<string, any>>({ carregando: true });
   // etapa 4 (15/10/2026): o material da primeira conta desta janela — o que a BOM em edição representa. `onAjustarBom(diferenca, nomeDoConjunto)` aplica na BOM
   // da janela só o que mudou depois que uma resposta foi trocada (quem abre o painel dentro de um editor de BOM passa esse retorno).

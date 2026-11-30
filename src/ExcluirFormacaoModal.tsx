@@ -12,6 +12,7 @@ import { Botao, Faixa } from './Interface';
 import { confirmar, mostrarAviso } from './Feedback';
 import { logChange } from './AuditSystem';
 import { escoposPermitidos, lerFamiliaDaFormacao, conferirExclusaoDeFormacao, excluirFormacao, motivoValido, frasePorExtenso } from './ExclusaoDeFormacao';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 type Props = {
   id: string;
@@ -19,7 +20,7 @@ type Props = {
   nome?: string;
   /** O `atualizado_em` que a tela de origem viu; se a formação mudou depois, o banco recusa. Sem ele vale o que a janela leu ao abrir. */
   atualizadoEm?: string | null;
-  currentUser?: any;
+  currentUser: UsuarioLogado;
   onClose: () => void;
   onExcluida?: (r: { escopo: string; ids: string[] }) => void;
 };

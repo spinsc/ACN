@@ -12,8 +12,9 @@ import { Botao, Faixa, hojeISO } from './Interface';
 import { confirmar, mostrarAviso } from './Feedback';
 import { dataBR, lerFechamentosAprovadosDoMes } from './DataDaNota';
 import { buscarNotasEmitidas, lerOPsDoMesmoNumero, dasMesmaNota, planejarCorrecao, avisoDaCorrecao, corrigirDataDaNota, textoDoResultadoCorrecao, correcaoComProblema, diaDaNota, descricaoDasNotas } from './CorrecaoDataDaNota';
+import type { UsuarioLogado } from './UsuarioLogado';
 
-export default function CorrigirDataDaNotaModal({ currentUser, inicial = null, onClose, onCorrigida }: { currentUser?: any; inicial?: any; onClose: () => void; onCorrigida?: () => void }) {
+export default function CorrigirDataDaNotaModal({ currentUser, inicial = null, onClose, onCorrigida }: { currentUser: UsuarioLogado; inicial?: any; onClose: () => void; onCorrigida?: () => void }) {
   const [termo, setTermo] = useState('');
   const [busca, setBusca] = useState<{ lista: any[]; erro: string; carregando: boolean; feita: boolean }>({ lista: [], erro: '', carregando: false, feita: false });
   const [escolhida, setEscolhida] = useState<any>(inicial);

@@ -33,12 +33,12 @@ const diasAtraso = (d: any) =>
   Math.round((new Date(hojeISO() + 'T12:00').getTime() - new Date(d + 'T12:00').getTime()) / 86400000);
 
 export default function PainelProducaoTV() {
-  const [opls, setOpls]                 = useState([]);
+  const [opls, setOpls]                 = useState<any[]>([]);
   const [carregando, setCarregando]     = useState(true);
   const [ativa, setAtiva]               = useState('atrasados');
   const [rodando, setRodando]           = useState(false);
   const [restante, setRestante]         = useState(SEG_ROTACAO);
-  const [atualizadoEm, setAtualizadoEm] = useState(null);
+  const [atualizadoEm, setAtualizadoEm] = useState<any>(null);
 
   // ── TELA CHEIA ─────────────────────────────────────────────────────────
   // Usa a API de tela cheia do NAVEGADOR no próprio painel, e não um overlay
@@ -50,7 +50,7 @@ export default function PainelProducaoTV() {
   // — é trava de segurança do navegador. No Chrome/Edge dá para chegar perto:
   // o Keyboard Lock faz um toque rápido no ESC não sair mais; só SEGURAR o ESC
   // por uns 2 segundos sai (e o próprio navegador avisa isso na tela).
-  const raizRef = useRef(null);
+  const raizRef = useRef<any>(null);
   const [telaCheia, setTelaCheia]       = useState(false);
   const [cursorOculto, setCursorOculto] = useState(false);
 

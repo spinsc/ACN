@@ -46,6 +46,7 @@ import { semAcessoAoSac } from './utils/permissoes';
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
 import { SelectVeiculo } from './VeiculoCadastro';
 import { CampoMoeda } from './CampoMoeda';
+import type { UsuarioLogado } from './UsuarioLogado';
 import { mdiContentCopy, mdiShieldCheckOutline, mdiClipboardTextOutline, mdiCellphoneNfc, mdiCogOutline, mdiRefresh, mdiPhoneOutline, mdiDomain, mdiPlay, mdiCheck, mdiNoteEditOutline, mdiClose, mdiContentSaveOutline, mdiPlus, mdiPencilOutline, mdiCarOutline, mdiRadioHandheld, mdiShapeOutline, mdiClipboardListOutline,
   mdiMessageTextOutline, mdiSendOutline, mdiEyeOutline, mdiTruckDeliveryOutline, mdiAccountEditOutline, mdiPaperclip, mdiClipboardCheckOutline, mdiAlertOutline, mdiAccessPoint, mdiMapMarkerOutline, mdiMenuUp, mdiMenuDown, mdiCurrencyUsd, mdiTimerOutline, mdiWrenchOutline, mdiArrowRight, mdiPrinterOutline, mdiBankOutline, mdiBriefcaseOutline, mdiLinkVariant, mdiUpload, mdiFileDocumentOutline, mdiCloseCircleOutline, mdiCheckCircleOutline, mdiCartOutline, mdiCalendarClock } from '@mdi/js';
 
@@ -106,7 +107,7 @@ const isVeicular = (tp: string) => {
 
 // ─── Canvas de Assinatura ────────────────────────────────────────────────────
 function SignCanvas({ onSave }: { onSave?: any }) {
-  const ref = useRef(null);
+  const ref = useRef<any>(null);
   const drawing = useRef(false);
   const [has, setHas] = useState(false);
 
@@ -276,12 +277,12 @@ function EtiquetaEmpresaOS({ os, onTrocar }: { os: any; onTrocar: (os: any) => v
 
 // G5 (20/10/2026): quem é copiado numa garantia recebe o aviso mesmo sem ter a aba SAC liberada. Para essa pessoa o link do aviso abre só a Garantia — as outras abas do SAC
 // (ordens de serviço, chamados, cadastros) continuam fechadas, como estão para ela no menu. A regra (`semAcessoAoSac`) mora em `utils/permissoes.ts`, porque a casca também a usa (26/11/2026).
-export default function SacTab({ currentUser }: { currentUser?: any }) {
+export default function SacTab({ currentUser }: { currentUser: UsuarioLogado }) {
   if (semAcessoAoSac(currentUser)) return <div className="acn-sac-so-garantia"><GarantiaTab currentUser={currentUser} /></div>;
   return <SacTabCompleto currentUser={currentUser} />;
 }
 
-function SacTabCompleto({ currentUser }: { currentUser?: any }) {
+function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   // 26/11/2026 (Fase 4 do plano de endereços): a aba da tela tem endereço (#/sac/garantia…); a aba das OS é a padrão e fica sem nome na barra. O link de um aviso da Garantia
   // (recado __acnDeepLink) só dá o valor de partida: se o endereço já traz uma aba, é ele que vale.
   // Fase 6 (26/11/2026): o endereço de uma ficha da Garantia (`#/sac/ficha/<código>`) também parte na aba Garantia, que é onde a janela da ficha mora.
@@ -291,11 +292,11 @@ function SacTabCompleto({ currentUser }: { currentUser?: any }) {
   const [nfcStatus,    setNfcStatus]    = useState('');
   const [nfcAbertos,   setNfcAbertos]   = useState(0); // total REAL de chamados "Aberto" (R25): não depende do filtro nem do que está carregado
   const [modalNfc,     setModalNfc]     = useState<any>(null);
-  const [ordens, setOrdens]             = useState([]);
+  const [ordens, setOrdens]             = useState<any[]>([]);
   // Linhas/cards com alteração não vista por este usuário — mesmo padrão
   // usado nas telas de OP (ver AuditSystem.tsx).
   const { naoLidoSet: ordensNaoLidas } = useUnreadMap('sac_ordens_servico', ordens.map((o: any) => o.id), currentUser);
-  const [equipamentos, setEquipamentos] = useState([]); // só os ATIVOS: é a lista do campo "Tipo de Equipamento" da Nova OS
+  const [equipamentos, setEquipamentos] = useState<any[]>([]); // só os ATIVOS: é a lista do campo "Tipo de Equipamento" da Nova OS
   const [equipamentosTodos, setEquipamentosTodos] = useState<any[]>([]); // ativos e desativados: é a lista da aba Cadastros
   const [categorias, setCategorias]     = useState<any[]>([]);
   const [loading, setLoading]           = useState(false);
@@ -353,24 +354,24 @@ function SacTabCompleto({ currentUser }: { currentUser?: any }) {
   const [crmBusca, setCrmBusca]         = useState('');
   const [crmSugestoes, setCrmSugestoes] = useState<any[]>([]);
   const [crmBuscando, setCrmBuscando]   = useState(false);
-  const [modalOrc, setModalOrc]         = useState(null);
-  const [modalAprov, setModalAprov]     = useState(null);
+  const [modalOrc, setModalOrc]         = useState<any>(null);
+  const [modalAprov, setModalAprov]     = useState<any>(null);
   const [modalAprovCotacao, setModalAprovCotacao] = useState<any>(null);
   const [aprovCotacaoNome, setAprovCotacaoNome]   = useState('');
-  const [modalRepr, setModalRepr]       = useState(null);
-  const [modalSaida, setModalSaida]     = useState(null);
+  const [modalRepr, setModalRepr]       = useState<any>(null);
+  const [modalSaida, setModalSaida]     = useState<any>(null);
   const [modalNovoEquip, setModalNovoEquip] = useState(false);
 
   const [form, setForm]                 = useState<typeof FORM_VAZIO>({ ...FORM_VAZIO });
   const [acessInput, setAcessInput]     = useState('');
-  const [fotosEntradaFiles, setFotosEntradaFiles] = useState([]);
+  const [fotosEntradaFiles, setFotosEntradaFiles] = useState<any[]>([]);
   const [salvando, setSalvando]         = useState(false);
 
   const [orcForm, setOrcForm]           = useState({ valor:'', condicoes:'' });
   const [aprovForm, setAprovForm]       = useState({ nome:'', sig: null as string|null, data_entrega:'' });
   const [reprForm, setReprForm]         = useState({ motivo:'', data_retirada:'', nome_retirada:'' });
   const [saidaForm, setSaidaForm]       = useState({ nome:'', sig: null as string|null });
-  const [fotosSaidaFiles, setFotosSaidaFiles] = useState([]);
+  const [fotosSaidaFiles, setFotosSaidaFiles] = useState<any[]>([]);
   const [novoEquip, setNovoEquip]       = useState('');
 
   // Manutenção Veicular — modais extras

@@ -13,6 +13,7 @@ import { CampoTelefone } from './CampoTelefone';
 import { erroDeTelefone, telefoneParaGravar } from './Telefone';
 import { perfilComPoderes } from './utils/permissoes';
 import { lerPaginado } from './LerPaginado';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -71,7 +72,7 @@ const lerTudo = async (montar: () => any) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // COMPONENTE PRINCIPAL
 // ─────────────────────────────────────────────────────────────────────────────
-export default function ContactosSection({ currentUser }: { currentUser: any }) {
+export default function ContactosSection({ currentUser }: { currentUser: UsuarioLogado }) {
   // Ver os contatos de todos e filtrar por operador: só gerentes. As demais funções
   // de gerente (trocar operador) valem para a equipe comercial.
   const veTodos = ['Admin', 'Gerente Comercial'].includes(currentUser?.perfil);

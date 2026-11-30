@@ -42,26 +42,27 @@ import {
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, aberta pelo botão do Almoxarifado (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
 import { PainelEstoque, PainelFabricacaoRecebimento, baixarKitDaOp, textoDaBaixa, faltaDeEstoqueNoKit, textoFaltaEstoque, reservaDeOutrasNoKit, textoReservaDeOutras, saldosDoKit } from './Estoque';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const semDado = (v: any) => !v || !String(v).trim();
 
 // `setor` (pedido do usuário em 22/10/2026): a mesma tela serve ao Telecom. OP de RÁDIO em envio é separada, serializada e embalada pelo Telecom, com o MESMO processo do
 // Almoxarifado, só que SEM ESTOQUE por enquanto (nada dá baixa, nada é reservado, sem painel de estoque nem reposição). Quem decide de quem é cada OP é `estaNaFilaDe` (as linhas vendidas e a venda composta, T2 e T3)
 // (SeparacaoEnvio.ts); cada fila mostra só as suas. O padrão é o Almoxarifado: sem a propriedade, a tela se comporta exatamente como sempre.
-export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFADO }: { currentUser?: any; setor?: any }) {
+export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFADO }: { currentUser: UsuarioLogado; setor?: any }) {
   const doTelecom = setor === SETOR_TELECOM;
   const modulo = doTelecom ? 'telecom' : 'almoxarifado';   // módulo do histórico de alterações (AuditSystem)
   const [pedindoTerceiro, setPedindoTerceiro] = useState(false);   // janela "Solicitar serviço de terceiro" (só no Almoxarifado, T2 de Serviços de terceiros, 23/11/2026)
-  const [opls, setOpls] = useState([]);
+  const [opls, setOpls] = useState<any[]>([]);
   // vendas compostas em que este setor já embalou a sua parte e o outro ainda não (Telecom, T3, 22/10/2026)
   const [aguardandoOutro, setAguardandoOutro] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   // Linhas com alteração não vista por este usuário ganham borda amarela —
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
   const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o: any) => o.id), currentUser);
-  const [modalPend, setModalPend] = useState(null);
+  const [modalPend, setModalPend] = useState<any>(null);
   const [obsPend, setObsPend] = useState('');
-  const [modalFalta, setModalFalta] = useState(null);
+  const [modalFalta, setModalFalta] = useState<any>(null);
   const [modalVer, setModalVer] = useState(null);
   const [obsFalta, setObsFalta] = useState('');
   const [busca, setBusca] = useState('');
@@ -69,22 +70,22 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // linha de lote — mesmo padrao de EngenhariaTab.tsx / PCPTab.tsx.
   const [lotesExpandidos, setLotesExpandidos] = useState<Record<string, boolean>>({});
   const [processandoLote, setProcessandoLote] = useState(false);
-  const [modalLoteAcao, setModalLoteAcao] = useState(null); // { tipo:'falta'|'pendencia', base, irmaos }
+  const [modalLoteAcao, setModalLoteAcao] = useState<any>(null); // { tipo:'falta'|'pendencia', base, irmaos }
   const [obsLoteAcao, setObsLoteAcao] = useState('');
   // Numeros de serie agora sao informados aqui, no kiting, antes de liberar
   // para o PCP mandar para producao (antes eram no Comercial, na liberacao
   // para o Fiscal — mudou porque o produto ja deve sair do Almoxarifado
   // com o serial aplicado).
-  const [modalSeriais, setModalSeriais] = useState(null); // opl aguardando confirmacao de kiting
+  const [modalSeriais, setModalSeriais] = useState<any>(null); // opl aguardando confirmacao de kiting
   const [seriaisKitForm, setSeriaisKitForm] = useState('');
   // Importação em lote dos seriais — uma linha colada por unidade, na
   // ordem /01../NN (cada unidade tem equipamentos/seriais diferentes, não
   // dá para repetir o mesmo valor para todas de uma vez).
-  const [modalSeriaisLote, setModalSeriaisLote] = useState(null); // { base, irmaos }
+  const [modalSeriaisLote, setModalSeriaisLote] = useState<any>(null); // { base, irmaos }
   const [seriaisLoteTexto, setSeriaisLoteTexto] = useState('');
   const [aplicandoSeriaisLote, setAplicandoSeriaisLote] = useState(false);
   // Venda para Envio: kiting 100% do lote com os seriais de todos os produtos
-  const [modalKitEnvioLote, setModalKitEnvioLote] = useState(null); // { base, ops }
+  const [modalKitEnvioLote, setModalKitEnvioLote] = useState<any>(null); // { base, ops }
   // Remessas (envio parcial de Venda para Envio — fatia 5 do PLANO_RH_DEPARTAMENTOS_ENVIOS.md, 14/10/2026): as remessas ativas de cada OP da fila (a linha mostra "enviadas 2 de 5")
   // e, com a janela de embalagem aberta, as da OP dela (todas, inclusive canceladas: o número da próxima depende delas)
   const [remessasPorOp, setRemessasPorOp] = useState<Map<string, any[]>>(new Map());
@@ -124,11 +125,11 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // saldo de cada item da lista, para o checklist saber o que dá para marcar
   const [saldosKit, setSaldosKit] = useState({});
   const [salvandoSeparacao, setSalvandoSeparacao] = useState(false);
-  const [modalDevolver, setModalDevolver] = useState(null);
+  const [modalDevolver, setModalDevolver] = useState<any>(null);
   // Solicitação de reposição de estoque (nova) — pedido de compra/fabricação
   // interna que precisa de liberação do PCP antes de cair no setor certo.
   const [modalReposicao, setModalReposicao] = useState(false);
-  const [minhasSolicitacoes, setMinhasSolicitacoes] = useState([]);
+  const [minhasSolicitacoes, setMinhasSolicitacoes] = useState<any[]>([]);
 
   useEffect(() => { fetchAll(); const t = intervaloVisivel(()=>fetchAll(true),30000); return ()=>clearInterval(t); }, []);
   useEffect(() => { if (!doTelecom) fetchSolicitacoes(); }, []);   // reposição de estoque é do Almoxarifado
@@ -166,9 +167,9 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // Almoxarifado (que só mostra "Aguardando Almox"/"Aguardando Embalagem") e
   // ninguém consegue mais confirmar o recebimento — a pendência trava a
   // Produção para sempre. Achado em 23/09/2026 com as OPs 1653.2609/01 e /02.
-  const [oplsPendenciaAlmox, setOplsPendenciaAlmox] = useState([]);
+  const [oplsPendenciaAlmox, setOplsPendenciaAlmox] = useState<any[]>([]);
   // O aviso grande de pendência sanada (27/10/2026): compra recebida ou fabricação concluída de OP que está com este setor; cada pessoa vê até clicar "Entendi" (PendenciasSanadas.ts)
-  const [avisosSanados, setAvisosSanados] = useState([]);
+  const [avisosSanados, setAvisosSanados] = useState<any[]>([]);
 
   const fetchAll = async (silent=false) => {
     if (!silent) setLoading(true);
@@ -2028,7 +2029,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 // que então roteia pra uma OFI (fabricação interna) ou pra Compras, conforme
 // cadastro_itens.origem_producao/setor_fabricante daquele item.
 // ─────────────────────────────────────────────────────────────────────────────
-function ModalSolicitarReposicao({ currentUser, onClose, onSaved }: { currentUser?: any; onClose?: any; onSaved?: any }) {
+function ModalSolicitarReposicao({ currentUser, onClose, onSaved }: { currentUser: UsuarioLogado; onClose: () => void; onSaved?: any }) {
   const [q, setQ] = useState('');
   const [sugestoes, setSugestoes] = useState<any[]>([]);
   const [item, setItem] = useState<any>(null);

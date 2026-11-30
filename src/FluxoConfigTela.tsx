@@ -15,6 +15,7 @@ import { ehAdminOuGerente } from './utils/permissoes';
 import { Chips } from './Interface';
 import Icone from './Icone';
 import { mdiTrafficLight } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const MODOS = [
   { valor: 'oculto',      rotulo: 'Não pergunta',  ajuda: 'O campo de veículo nem aparece. Fica o modelo em texto livre.' },
@@ -22,7 +23,7 @@ const MODOS = [
   { valor: 'obrigatorio', rotulo: 'Obrigatório',   ajuda: 'Não abre a OP sem escolher o veículo do catálogo.' },
 ];
 
-export default function FluxoConfigTela({ currentUser }: { currentUser?: any }) {
+export default function FluxoConfigTela({ currentUser }: { currentUser: UsuarioLogado }) {
   const [config, setConfig] = useState({});
   const [salvando, setSalvando] = useState('');
   const pode = ehAdminOuGerente(currentUser);

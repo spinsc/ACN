@@ -14,6 +14,7 @@ import {
 } from './FiscalMotor';
 import { ORIGENS_DE_NOTA } from './FiscalTiposDeNota';
 import { OPCOES_TIPO_ORGAO, OPCOES_INDICADOR_IE, ORIGENS_FISCAIS } from './FiscalRegras';
+import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 
 const nomeDaOperacao = (id: string) => ORIGENS_DE_NOTA.find(o => o.id === id)?.origem || id;
@@ -26,7 +27,7 @@ const Campo = ({ id, rotulo, largo = false, dica = undefined, children }: { id: 
   </div>
 );
 /** A moldura de janela (a mesma do resto dos cadastros; copiada aqui para esta tela não depender da tela que a hospeda). */
-function Janela({ titulo, onClose, children, rodape }: { titulo?: any; onClose?: any; children?: any; rodape?: any }) {
+function Janela({ titulo, onClose, children, rodape }: { titulo?: any; onClose: () => void; children?: any; rodape?: any }) {
   return (
     <div className="modal-overlay">
       <div className="modal-box acn-modal-cadastro acn-fcad-box" role="dialog" aria-label={titulo}>
@@ -39,7 +40,7 @@ function Janela({ titulo, onClose, children, rodape }: { titulo?: any; onClose?:
 }
 
 // ═══ A janela de uma regra ═══════════════════════════════════════════════════════════════════
-function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }: { regra?: any; versao?: any; emitentes?: any; currentUser?: any; onClose?: any; aoSalvar?: any }) {
+function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }: { regra?: any; versao?: any; emitentes?: any; currentUser: UsuarioLogado; onClose: () => void; aoSalvar?: any }) {
   const [form, setForm] = useState(() => formDaRegra(regra));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -151,13 +152,13 @@ function Simulador({ regras, emitentes, versao }: { regras?: any; emitentes?: an
 }
 
 // ═══ A tela ══════════════════════════════════════════════════════════════════════════════════
-export default function FiscalRegrasTela({ currentUser }: { currentUser?: any }) {
+export default function FiscalRegrasTela({ currentUser }: { currentUser: UsuarioLogado }) {
   const podeEditar = podeEditarCadastroFiscal(currentUser);
   const podeAprovar = ehAdminOuGerente(currentUser);
-  const [v, setV] = useState({ lido: false, versoes: [], erro: '' });
-  const [emitentes, setEmitentes] = useState([]);
+  const [v, setV] = useState<Record<string, any>>({ lido: false, versoes: [], erro: '' });
+  const [emitentes, setEmitentes] = useState<any[]>([]);
   const [escolhida, setEscolhida] = useState<string | null>(null);
-  const [rg, setRg] = useState({ id: null, regras: [], base: null, erro: '', lendo: false });
+  const [rg, setRg] = useState<Record<string, any>>({ id: null, regras: [], base: null, erro: '', lendo: false });
   const [janela, setJanela] = useState<any>(null);   // { regra } (regra null = nova)
   const [aviso, setAviso] = useState<{ tom: Tom; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);

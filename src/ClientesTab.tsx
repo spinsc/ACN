@@ -15,6 +15,7 @@ import { erroDeTelefone, telefoneParaGravar } from './Telefone';
 import { conferirCepAntesDeSalvar, cepParaGravar } from './Cep';
 import FiscalClienteCampos from './FiscalClienteCampos';
 import { podeEditarCadastroFiscal } from './utils/permissoes';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // Etapa 12e7 (04/10/2026): a parte visual desta tela passou para as peças do design system (Botao, Selo, Chips, Faixa, a janela do
 // sistema, o quadro e as classes acn-tabela / acn-cli-*), no lugar do estilo pintado à mão em cada elemento. Só aparência: os
@@ -92,7 +93,7 @@ function EmailList({ list, setList, readonly }: { list?: any; setList?: any; rea
 }
 
 // ─── FormCliente ──────────────────────────────────────────────────────────────
-function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, topo, currentUser }: { initial?: any; onSave?: any; onCancel?: any; readonly?: any; onEditarVinculado?: any; topo?: any; currentUser?: any }) {
+function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, topo, currentUser }: { initial?: any; onSave?: any; onCancel: () => void; readonly?: any; onEditarVinculado?: any; topo?: any; currentUser: UsuarioLogado }) {
   const [f, setF]               = useState({ ...CLIENTE_VAZIO, ...initial });
   const [telefones, setTelefones] = useState(initial?.telefones?.length ? initial.telefones : [{ numero:'', tipo:'Principal' }]);
   const [emails,    setEmails]    = useState(initial?.emails?.length    ? initial.emails    : [{ email:'', tipo:'Principal' }]);
@@ -386,7 +387,7 @@ function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, t
 }
 
 // ─── ClientesTab ──────────────────────────────────────────────────────────────
-export default function ClientesTab({ currentUser }: { currentUser?: any }) {
+export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [clientes, setClientes]   = useState<any[]>([]);
   const [loading, setLoading]     = useState(false);
   const [busca, setBusca]         = useState('');

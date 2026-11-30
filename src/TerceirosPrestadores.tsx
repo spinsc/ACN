@@ -11,12 +11,13 @@ import { combinaBusca } from './SearchUtils';
 import { CampoTelefone } from './CampoTelefone';
 import { CampoCep } from './CampoCep';
 import { conferirCepAntesDeSalvar } from './Cep';
+import type { UsuarioLogado } from './UsuarioLogado';
 import {
   formatarDocumento, formDoPrestador, salvarPrestador, mudarAtivoDoPrestador, contarServicosDosPrestadores, nomesDosTiposDoPrestador, prestadorFazOTipo,
 } from './TerceirosModelo';
 
 /** Janela de cadastro/edição. `aoSalvar(prestador)` recebe o registro gravado (a janela de pedir, na T2, a usa para já escolher o prestador recém-cadastrado). */
-export function ModalPrestador({ prestador = null, existentes, tipos, onClose, aoSalvar, currentUser }: { prestador?: any; existentes?: any; tipos?: any; onClose?: any; aoSalvar?: any; currentUser?: any }) {
+export function ModalPrestador({ prestador = null, existentes, tipos, onClose, aoSalvar, currentUser }: { prestador?: any; existentes?: any; tipos?: any; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
   const [form, setForm] = useState(() => formDoPrestador(prestador));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -102,7 +103,7 @@ export function ModalPrestador({ prestador = null, existentes, tipos, onClose, a
 }
 
 /** A aba "Prestadores": lista, busca, filtro por situação e por tipo, cadastrar, editar, desativar e reativar. Quem não cadastra só lê. */
-export function PrestadoresDeTerceiros({ prestadores, tipos, erro, onMudou, podeCadastrar, currentUser }: { prestadores?: any; tipos?: any; erro?: any; onMudou?: any; podeCadastrar?: any; currentUser?: any }) {
+export function PrestadoresDeTerceiros({ prestadores, tipos, erro, onMudou, podeCadastrar, currentUser }: { prestadores?: any; tipos?: any; erro?: any; onMudou?: any; podeCadastrar?: any; currentUser: UsuarioLogado }) {
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('ativos');
   const [tipoId, setTipoId] = useState('');

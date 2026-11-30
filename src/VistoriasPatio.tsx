@@ -12,6 +12,7 @@ import Icone from './Icone';
 import { mdiCarSearchOutline, mdiMapMarkerPath, mdiHistory, mdiFilePdfBox, mdiLink } from '@mdi/js';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): a ficha da vistoria aberta tem endereço próprio
 import { ligarSaida } from './TerceirosVistoria';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // Etapa 12e8 (05/10/2026): a parte visual desta tela passou para as peças do design system (Botao, Selo, a janela do sistema, o
 // quadro e as classes acn-tabela / acn-vis-*), no lugar do estilo pintado à mão em cada elemento. Só aparência: os campos, os
@@ -46,7 +47,7 @@ const fmtDia = (d: any) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').to
 const AVISO_ASSINATURA = 'Há uma assinatura desenhada que ainda não foi salva (botão "Salvar" logo abaixo do quadro). Registrar mesmo assim, sem ela?';
 
 function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: any; onSave?: any; savedUrl?: any; onRascunho?: any }) {
-  const ref = useRef(null);
+  const ref = useRef<any>(null);
   const drawing = useRef(false);
   const [has, setHas] = useState(false);
 
@@ -102,7 +103,7 @@ function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: any;
 // destaque quando o campo mudou e ainda não foi visto por este usuário,
 // mesma receita do CRM/Licitações/RH.
 // ─────────────────────────────────────────────────────────────────────────────
-function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }: { vistoria?: any; onClose?: any; currentUser?: any; fmtDt?: any; gerarPDF?: any }) {
+function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }: { vistoria?: any; onClose: () => void; currentUser: UsuarioLogado; fmtDt?: any; gerarPDF?: any }) {
   const { campoDestaque, marcarComoLido } = useFieldHighlight('vistorias_patio', v?.id, currentUser);
   const fechar = () => { marcarComoLido(); onClose(); };
 
@@ -190,18 +191,18 @@ function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }
   );
 }
 
-export default function VistoriasPatio({ currentUser }: { currentUser?: any }) {
-  const [vistorias, setVistorias] = useState([]);
+export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [vistorias, setVistorias] = useState<any[]>([]);
   // começa "carregando": sem isso o primeiro desenho da tela dizia "Nenhuma vistoria registrada" antes de a leitura começar
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(() => formVazio(currentUser));
-  const [fotos, setFotos] = useState([]);
+  const [fotos, setFotos] = useState<any[]>([]);
   const [sigEnvio, setSigEnvio] = useState(null);
   const [sigRecebimento, setSigRecebimento] = useState(null);
   const [uploading, setUploading] = useState(false);
-  const [modalVer, setModalVer] = useState(null);
-  const [modalRetorno, setModalRetorno] = useState(null);
+  const [modalVer, setModalVer] = useState<any>(null);
+  const [modalRetorno, setModalRetorno] = useState<any>(null);
   const [retornoForm, setRetornoForm] = useState({ km_retorno:'', obs_retorno:'', responsavel_recebimento:'' });
   const [sigRet, setSigRet] = useState(null);
   const [retornando, setRetornando] = useState(false);
@@ -213,9 +214,9 @@ export default function VistoriasPatio({ currentUser }: { currentUser?: any }) {
   // trava de clique duplo (o estado só vale depois do próximo desenho da tela; a trava vale na hora)
   const salvandoRef = useRef(false);
   const retornandoRef = useRef(false);
-  const fileRef = useRef(null);
+  const fileRef = useRef<any>(null);
   // 23/11/2026 (Serviços de terceiros, T5): a saída que está sendo registrada a partir de um serviço de terceiros (ids e números dos serviços); ao salvar, a saída é ligada a eles.
-  const [terceiroLigado, setTerceiroLigado] = useState(null);
+  const [terceiroLigado, setTerceiroLigado] = useState<any>(null);
 
   useEffect(() => { fetchAll(); }, []);
   // 26/11/2026 (plano de endereços e rotas, Fase 6): a ficha da vistoria (janela VER) tem endereço próprio, `#/vistorias/vistoria/<código>` (F5, Voltar, Avançar e link colado abrem a mesma ficha).

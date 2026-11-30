@@ -28,6 +28,7 @@ import {
   FOCOS, passaNoFoco, cardParado, diasSemMovimento, resumoDasPerdas, itensDoTexto, textoDosItens,
 } from './VendasTelecom';
 import { CampoMoeda } from './CampoMoeda';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 /** Campo de descrição do item com busca no Cadastro de itens (pedido do usuário em 04/11/2026): digitar livre continua valendo; ao digitar 2 letras ou mais aparecem os itens do cadastro (código ou nome, sem acento) e escolher um preenche a descrição com o nome dele. Só texto: o card guarda o mesmo texto de sempre. */
 function BuscaItemDoCadastro({ valor, rotulo, onTexto, onEscolher, onEnter }: { valor: string; rotulo: string; onTexto: (v: string) => void; onEscolher: (item: any) => void; onEnter: () => void }) {
@@ -104,7 +105,7 @@ function ItensDoCliente({ valor, onChange }: { valor: string; onChange: (texto: 
 const reais = (v: any) => v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const agoraISO = () => new Date().toISOString();
 
-export default function VendasTelecomTab({ currentUser }: { currentUser?: any }) {
+export default function VendasTelecomTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [estagios, setEstagios] = useState<any[]>([]);
   const [cards, setCards] = useState<any[]>([]);
   const [erro, setErro] = useState('');
@@ -359,7 +360,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser?: any })
 }
 
 // ── Contato novo ou aberto: dados do cliente, próximo contato e o andamento (a mesma tabela de histórico do CRM) ──
-function JanelaDoContato({ card, encerrado, currentUser, umaVez, estagioLeadId, onFechar, onGravado }: { card?: any; encerrado?: any; currentUser?: any; umaVez?: any; estagioLeadId?: any; onFechar?: any; onGravado?: any }) {
+function JanelaDoContato({ card, encerrado, currentUser, umaVez, estagioLeadId, onFechar, onGravado }: { card?: any; encerrado?: any; currentUser: UsuarioLogado; umaVez?: any; estagioLeadId?: any; onFechar: () => void; onGravado?: any }) {
   const [form, setForm] = useState(card ? formDoCard(card) : { ...FORM_VAZIO });
   const [salvando, setSalvando] = useState(false);
   const [historico, setHistorico] = useState<any[]>([]);
@@ -508,7 +509,7 @@ function RelatorioDePerdas({ resumo, periodo, onPeriodo, onAbrir }: { resumo?: a
 }
 
 // ── Enviar a proposta: o CRM exige PV de 4 dígitos, temperatura e o próximo contato; a agenda e o histórico acompanham ──
-function JanelaEnvioDaProposta({ card, currentUser, umaVez, estagioEnviadoId, nomeEtapa, onFechar, onGravado }: { card?: any; currentUser?: any; umaVez?: any; estagioEnviadoId?: any; nomeEtapa?: any; onFechar?: any; onGravado?: any }) {
+function JanelaEnvioDaProposta({ card, currentUser, umaVez, estagioEnviadoId, nomeEtapa, onFechar, onGravado }: { card?: any; currentUser: UsuarioLogado; umaVez?: any; estagioEnviadoId?: any; nomeEtapa?: any; onFechar: () => void; onGravado?: any }) {
   const [pv, setPv] = useState(card.numero_pv || '');
   const [temp, setTemp] = useState(card.temperatura || '');
   const [dia, setDia] = useState(card.prox_contato && card.prox_contato >= hojeISO() ? card.prox_contato : '');
@@ -585,7 +586,7 @@ function JanelaEnvioDaProposta({ card, currentUser, umaVez, estagioEnviadoId, no
 
 // ── Cotação: a mesma Formação de Preços do card do CRM, embutida e ligada ao card (a conta de preço é a oficial do sistema; markup, custo e DIFAL são da formação) ──
 // Só fecha pelo botão: o clique fora da janela perderia uma formação ainda não salva. O catálogo é o inteiro (não há marca de "item de telecom" nos itens).
-function JanelaDaCotacao({ card, currentUser, onFechar }: { card?: any; currentUser?: any; onFechar?: any }) {
+function JanelaDaCotacao({ card, currentUser, onFechar }: { card?: any; currentUser: UsuarioLogado; onFechar: () => void }) {
   return (
     <div className="modal-overlay">
       <div className="modal-box acn-modal-cadastro acn-vtel-janela-larga" role="dialog" aria-label="Cotação" data-teste="vtel-cotacao">
@@ -600,7 +601,7 @@ function JanelaDaCotacao({ card, currentUser, onFechar }: { card?: any; currentU
 }
 
 // ── Pedido fechado: o card vai a "Empenhado" com a empresa que fatura (como a janela "Qual empresa venceu?" do CRM) e a OP é lançada em seguida ──
-function JanelaPedidoFechado({ card, estagioGanho, currentUser, umaVez, onFechar, onGravado }: { card?: any; estagioGanho?: any; currentUser?: any; umaVez?: any; onFechar?: any; onGravado?: any }) {
+function JanelaPedidoFechado({ card, estagioGanho, currentUser, umaVez, onFechar, onGravado }: { card?: any; estagioGanho?: any; currentUser: UsuarioLogado; umaVez?: any; onFechar: () => void; onGravado?: any }) {
   const [empresa, setEmpresa] = useState(/detech/i.test(card.faturamento_empresa || '') ? 'DETECH' : 'ACN');
   const [salvando, setSalvando] = useState(false);
   const confirmar = umaVez('pedido-fechado', async () => {
@@ -639,7 +640,7 @@ function JanelaPedidoFechado({ card, estagioGanho, currentUser, umaVez, onFechar
 }
 
 // ── Perda ou desistência: o motivo é obrigatório e vai para o histórico do card ──
-function JanelaDeEncerramento({ card, tipo, estagio, currentUser, umaVez, onFechar, onGravado }: { card?: any; tipo?: any; estagio?: any; currentUser?: any; umaVez?: any; onFechar?: any; onGravado?: any }) {
+function JanelaDeEncerramento({ card, tipo, estagio, currentUser, umaVez, onFechar, onGravado }: { card?: any; tipo?: any; estagio?: any; currentUser: UsuarioLogado; umaVez?: any; onFechar: () => void; onGravado?: any }) {
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
   const perda = tipo === 'perda';
