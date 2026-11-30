@@ -419,6 +419,28 @@ const DEFEITOS = [
   { id: 'pi', nome: 'o recado da Menção (contexto desenvolvimento) deixa de virar o endereço da demanda', cenarios: '^C106', trocas: [
     { arquivo: 'src/Rotas.ts', de: "  desenvolvimento: { tela: 'engenharia', tipo: 'projeto' },", para: "  // desenvolvimento: { tela: 'engenharia', tipo: 'projeto' }," },
   ] },
+  // ── L1 das Licitações (30/11/2026): abas com endereço e a janela como diálogo ──
+  { id: 'la', nome: 'a aba de Licitações volta a ser só estado da tela (o endereço não diz a aba)', cenarios: '^C119', trocas: [
+    { arquivo: 'src/LicitacoesTab.tsx', de: "const [aba, setAba] = useAbaNoEndereco({ tela: 'licitacoes' });", para: "const [aba, setAba] = useState<string>('processos');" },
+  ] },
+  { id: 'lb', nome: 'o Esc fecha a janela da licitação sem perguntar mesmo com alteração por salvar', cenarios: '^C119', trocas: [
+    { arquivo: 'src/LicitacaoJanela.tsx', de: 'if (retratoDoForm(formEdit) !== formSalvoRef.current', para: 'if (false && retratoDoForm(formEdit) !== formSalvoRef.current' },
+  ] },
+  { id: 'lc', nome: 'o foco não entra na janela ao abrir', cenarios: '^C119', trocas: [
+    { arquivo: 'src/JanelaDialogo.ts', de: 'if (!janela.contains(document.activeElement)) janela.focus({ preventScroll: true });', para: '' },
+  ] },
+  { id: 'ld', nome: 'ao fechar a janela o foco não volta ao título do cartão', cenarios: '^C119', trocas: [
+    { arquivo: 'src/JanelaDialogo.ts', de: 'if (anterior && anterior.isConnected) anterior.focus({ preventScroll: true });', para: '' },
+  ] },
+  { id: 'le', nome: 'o Tab sai da janela e vai para a página de trás', cenarios: '^C119', trocas: [
+    { arquivo: 'src/JanelaDialogo.ts', de: "      if (e.shiftKey && atual === primeiro) { e.preventDefault(); ultimo.focus(); }\n      else if (!e.shiftKey && atual === ultimo) { e.preventDefault(); primeiro.focus(); }", para: '' },
+  ] },
+  { id: 'lf', nome: 'o título do cartão deixa de abrir a licitação', cenarios: '^C119', trocas: [
+    { arquivo: 'src/LicitacoesTab.tsx', de: '<button type="button" className="acn-licit-titulo" onClick={onClick}>', para: '<button type="button" className="acn-licit-titulo">' },
+  ] },
+  { id: 'lg', nome: 'a janela perde o nome de diálogo (role)', cenarios: '^C119', trocas: [
+    { arquivo: 'src/LicitacaoJanela.tsx', de: 'role="dialog" aria-modal="true" aria-label={\'Licitação \'', para: 'aria-label={\'Licitação \'' },
+  ] },
   { id: 'ea', nome: 'a tela da Engenharia deixa de conhecer a tarefa como registro (o endereço #/engenharia/tarefa/<código> não é lido)', cenarios: '^C1(0[7-9]|1[0-2])', trocas: [
     { arquivo: 'src/Rotas.ts', de: "  engenharia: ['projeto', 'tarefa'],", para: "  engenharia: ['projeto']," },
   ] },

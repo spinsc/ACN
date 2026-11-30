@@ -229,6 +229,9 @@ export const ABAS_DAS_TELAS: Readonly<Record<string, QuadroDeAbas>> = {
   // Fiscal (26/11/2026, preparação do módulo fiscal): antes era uma página só; agora tem o Faturamento de sempre (`#/fiscal`), os Cadastros fiscais (com quatro visões de dentro) e o Conferidor de XML.
   fiscal: { padrao: 'faturamento', abas: ['faturamento', 'arquivo', 'cadastros', 'conferidor'], filhas: { arquivo: { padrao: 'notas', abas: ['notas', 'numeracao', 'sem_xml'] }, cadastros: { padrao: 'empresas', abas: ['empresas', 'transportadoras', 'clientes', 'itens', 'ops', 'tipos', 'regras'] } } },
   terceiros: { padrao: 'quadro', abas: ['quadro', 'agenda', 'lista', 'relatorio', 'ordens', 'prestadores', 'tipos', 'modelo'] },
+  // Licitações (L1, 30/11/2026, PLANO_LICITACOES_CONTRATOS.md): a lista de processos é a aba de sempre (`#/licitacoes`, com os filtros depois do `?` como já eram); Relatório e Últimas visualizadas, que eram botões
+  // que trocavam a lista, passam a ser abas com endereço. A palavra do registro (`licitacao`) não colide com nenhuma delas. Na L2 entra a aba `contratos`.
+  licitacoes: { padrao: 'processos', abas: ['processos', 'relatorio', 'recentes'] },
 };
 
 /**
