@@ -8,7 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { supabase } from './supabaseClient';
+import { bancoPonto as supabase } from './banco';
 import { normalizarBusca } from './SearchUtils';
 import { HORARIO_CONTAGEM_TEXTO, diaChave, type Intervalo } from './HorarioContagem';
 import { ColaboradorSelect } from './ColaboradorSelect';
@@ -154,7 +154,7 @@ async function resolverPedido(registro: any, user: UsuarioLogado): Promise<strin
   try {
     // 26/11/2026 (Etapa 17, onda 4d): o aviso é de cada aprovador; quem decide resolve o dos outros pela função do banco
     const { error } = await supabase.rpc('mencoes_resolver_todos', {
-      p_contexto: 'hora_extra', p_contexto_id: String(registro.id), p_por: user?.nome || null, p_campo: 'aprovacao',
+      p_contexto: 'hora_extra', p_contexto_id: String(registro.id), p_por: (user?.nome || null) as string | undefined, p_campo: 'aprovacao',
     });
     return error ? falha(error) : '';
   } catch (e: any) {

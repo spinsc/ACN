@@ -14,7 +14,7 @@
 // Tabela: op_acompanhamentos (acn_acompanhamentos.sql)
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { notificarEnvolvidosOp } from './NotificarEnvolvidos';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import Linkify from './Linkify';

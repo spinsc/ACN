@@ -14,7 +14,7 @@
 //  • os `alert()` viraram avisos do sistema e o texto de resultado que sumia em 3 s virou aviso (o de erro fica até a pessoa fechar).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoAdmin as supabase } from './banco';
 import { mostrarAviso } from './Feedback';
 import { Botao } from './Interface';
 import { explicarErroDoBanco } from './ErroDoBanco';

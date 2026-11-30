@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
-import { supabase } from './supabaseClient';
+import { bancoCalendario as supabase } from './banco';
 import { confirmar } from './Feedback';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import { Faixa, Botao } from './Interface';

@@ -7,7 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useRef, useEffect } from 'react';
 import Icone from './Icone';
-import { supabase } from './supabaseClient';
+import { bancoDesenvolvimento as supabase } from './banco';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { lerPaginado } from './LerPaginado';
 import { itensAtivosDoCatalogo } from './ConfigEstrutura';

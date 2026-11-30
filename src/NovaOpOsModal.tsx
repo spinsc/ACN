@@ -3,7 +3,7 @@
 // Pode ser chamado de qualquer aba: Comercial/CRM, card CRM, SAC, etc.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
 import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { explicarErroDoBanco } from './ErroDoBanco';

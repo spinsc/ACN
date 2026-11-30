@@ -21,7 +21,7 @@
 // (medido em 25/09/2026).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoCadastros as supabase } from './banco';
 import { normalizarBusca, combinaBusca } from './SearchUtils';
 import { confirmar } from './Feedback';
 import { SelectBusca, Botao } from './Interface';

@@ -1,7 +1,7 @@
 import { intervaloVisivel } from './IntervaloVisivel';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { confirmarRemocao } from './Feedback';
-import { supabase } from './supabaseClient';
+import { bancoChat as supabase } from './banco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado, useUrlDoArquivo, abrirArquivo } from './ArquivoPrivado';   // 26/11/2026 (Etapa 17, onda 5b): o anexo do chat mora no bucket PRIVADO, só os membros da sala o leem
 import Linkify from './Linkify';
@@ -286,7 +286,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
       if (!previews[m.sala_id]) previews[m.sala_id] = m; // primeira ocorrência = mais recente (desc)
       if (String(m.remetente_id) === uid) continue;
       if (m.criado_em > getLastRead(m.sala_id)) {
-        porSala[m.sala_id] = (porSala[m.sala_id] || 0) + 1;
+        porSala[m.sala_id!] = (porSala[m.sala_id!] || 0) + 1;
         total++;
       }
     }
@@ -312,7 +312,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
 
     const todas = data;
     const previews: Record<string, any> = {};
-    for (const m of todas) if (!previews[m.sala_id]) previews[m.sala_id] = m;
+    for (const m of todas) if (!previews[m.sala_id!]) previews[m.sala_id!] = m;
     setUltimasMsg(prev => ({ ...prev, ...previews }));
 
     const naoLidasList = todas.filter((m: any) =>
@@ -322,7 +322,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     const count = naoLidasList.length;
 
     const porSala: Record<string, number> = {};
-    for (const m of naoLidasList) porSala[m.sala_id] = (porSala[m.sala_id] || 0) + 1;
+    for (const m of naoLidasList) porSala[m.sala_id!] = (porSala[m.sala_id!] || 0) + 1;
     setNaoLidas(count);
     setNaoLidasPorSala(porSala);
 
@@ -371,7 +371,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
         if (salaAtivaRef.current?.id === msg.sala_id) {
           setMensagens(prev => {
             if (prev.find((m: any) => m.id === msg.id)) return prev;
-            markRead(msg.sala_id, msg.criado_em);
+            markRead(msg.sala_id!, msg.criado_em!);
             atualizarContadorEPreview();
             return [...prev, msg];
           });
@@ -384,7 +384,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
         setToast({ sala, remetente_nome: msg.remetente_nome, texto: msg.texto || msg.anexo_nome || msg.ref_desc || '' });
         playAlerta();
         setNaoLidas(prev => { const n = prev + 1; prevCountRef.current = n; return n; });
-        setNaoLidasPorSala(prev => ({ ...prev, [msg.sala_id]: (prev[msg.sala_id] || 0) + 1 }));
+        setNaoLidasPorSala(prev => ({ ...prev, [msg.sala_id!]: (prev[msg.sala_id!] || 0) + 1 }));
       })
       .subscribe();
 
@@ -413,7 +413,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
         const assinatura = (l: any[]) => l.length + ':' + l.filter((m: any) => m.apagada_em || m.anexo_apagado_em).length;
         if (assinatura(data) === assinatura(real) || data.length < real.length) return prev;
         const ultima = data.at(-1);
-        if (data.length > real.length) markRead(salaId, ultima?.criado_em);
+        if (data.length > real.length) markRead(salaId, ultima?.criado_em as string | undefined);
         atualizarContadorEPreview();
         return data;
       });
@@ -486,7 +486,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     setErroMensagens(null);
     setMensagens(data);
     const ultima = data.at(-1);
-    markRead(salaId, ultima?.criado_em);
+    markRead(salaId, ultima?.criado_em as string | undefined);
     atualizarContadorEPreview();
   };
 
@@ -637,7 +637,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     }
     if (inserido) {
       setMensagens(prev => prev.map(m => m.id === tempId ? inserido : m));
-      markRead(salaAtiva.id, inserido.criado_em);
+      markRead(salaAtiva.id, inserido.criado_em as string | undefined);
       setUltimasMsg(prev => ({ ...prev, [salaAtiva.id]: inserido }));
       broadcastRef.current?.send({
         type: 'broadcast', event: 'nova_msg',
@@ -690,7 +690,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     const todos: any[] = [];
     let erro: string | null = null;
     for (const rt of REF_TIPOS) {
-      const { data, error } = await buscarPorPalavras(supabase.from(rt.tabela).select(rt.campos), rt.colunasBusca, texto).limit(6);
+      const { data, error } = await buscarPorPalavras((supabase as any).from(rt.tabela).select(rt.campos), rt.colunasBusca, texto).limit(6);
       if (error) { erro = error.message; continue; }
       (data || []).forEach((r: any) => todos.push({ ...r, _tipo: rt }));
     }

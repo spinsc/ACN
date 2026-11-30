@@ -21,7 +21,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mdiClose, mdiLightningBolt, mdiPencilOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
-import { supabase } from './supabaseClient';
+import { bancoAdmin as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { normalizarBusca } from './SearchUtils';
 import { confirmar, mostrarAviso } from './Feedback';

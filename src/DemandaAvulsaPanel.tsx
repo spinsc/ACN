@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { departamentosDoSetor } from './RhDepartamentos';
-import { supabase } from './supabaseClient';
+import { bancoDemandas as supabase } from './banco';
 import { anexarValoresDoPedido } from './PedidoValores';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)

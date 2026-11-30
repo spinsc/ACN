@@ -7,7 +7,7 @@
 // depois) e na auditoria (logChange). Nada é apagado.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { anexarValoresDaOp, CAMPOS_DE_VALOR_DA_OP } from './OpValores';
 import { logChange } from './AuditSystem';
 import { FLUXOS, soEnvio, terminaEmEnvio, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, STATUS_AGUARDANDO_TERCEIRO, FLUXO_SO_TERCEIROS_DEF, soTerceiros } from './FluxoEntrega';
@@ -169,7 +169,7 @@ async function aplicar(ops: any[], mudancas: (op: Opl) => Record<string, any>, m
     }
     const alteracao = Object.fromEntries(campos.map(k => [k, upd[k]]));
     // 25/11/2026 (7.x da 12e78): `.select('id')` confere a linha devolvida; o banco responde "ok, 0 linhas" a uma gravação negada, e a tela seguia como se tivesse salvo (e ainda escrevia o histórico)
-    const { data: gravadas, error } = await supabase.from('oples').update(alteracao).eq('id', op.id).select('id');
+    const { data: gravadas, error } = await supabase.from('oples').update(alteracao as any).eq('id', op.id).select('id');
     if (error) { falhas.push(`${op.opl}: ${explicarErroDoBanco(error)}`); continue; }
     if (!gravadas?.length) { falhas.push(`${op.opl}: o banco não alterou a OP (ela pode ter sido excluída ou você não tem permissão para mudá-la). Atualize a tela e confira.`); continue; }
     logChange({ module: 'oples', entityType: 'oples', entityId: op.id, changeType: 'UPDATE',
@@ -183,7 +183,7 @@ async function aplicar(ops: any[], mudancas: (op: Opl) => Record<string, any>, m
       opl_id: op.id, numero_opl: op.opl, setor: currentUser?.perfil || 'Admin',
       evento: `${origem} por ${currentUser?.nome || '—'} — ${texto}. Motivo: ${motivo}`,
       status_anterior: op.status_geral, status_novo: alteracao.status_geral ?? op.status_geral,
-      usuario_nome: currentUser?.nome || null, usuario_email: currentUser?.email || null, data_hora: agora,
+      usuario_nome: (currentUser?.nome || null) as string, usuario_email: currentUser?.email || null, data_hora: agora,
     }]);
     // 25/11/2026: a OP já mudou; o histórico que não gravou NÃO pode passar calado (a janela promete "cada campo alterado fica no histórico")
     if (erroHistorico) avisos.push(`${op.opl}: a OP foi alterada, mas o registro no histórico NÃO foi gravado (${explicarErroDoBanco(erroHistorico)}). Anote a mudança (${texto}) à mão.`);

@@ -14,7 +14,7 @@
 // Cliente que traz suporte e chicote de terceiros não leva conjunto.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { perguntasPendentes } from './ConfigEstrutura';
 import {
   lerBaseDaEstrutura, respostasSalvasDaOp, calcularDaEstrutura, diferencaDeMaterial, textoDaDiferenca,

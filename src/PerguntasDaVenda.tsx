@@ -21,7 +21,7 @@ import {
   ehQuantidade, valorDeQuantidade, respostaDeQuantidade, camposDaResposta,
   regrasDoVeiculo, avaliarRegras, podarRespostas,
 } from './ConfigEstrutura';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { sugerirBom } from './OpItens';
 import { Botao, Chips } from './Interface';
 import Icone from './Icone';

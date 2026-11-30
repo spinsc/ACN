@@ -6,7 +6,7 @@
 // gravação, o UPDATE não pega nenhuma linha (a gravação confere `atualizado_em`) e a tela avisa em vez de passar por cima.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoDesenvolvimento as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
 import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { explicarErroDeEnvio } from './ErroDeArquivo';

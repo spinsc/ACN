@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { confirmarRemocao } from './Feedback';
-import { supabase } from './supabaseClient';
+import { bancoFormacao as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import Linkify from './Linkify';
@@ -2267,7 +2267,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     // a coluna antiga (crm_oportunidade_id / licitacao_id) também apontava para cá
     const coluna = vinculo.tipo === 'crm' ? 'crm_oportunidade_id' : 'licitacao_id';
     // 7.59: estes dois passos ignoravam o erro; a coluna antiga que sobrava fazia a formação continuar aparecendo neste processo
-    const { error: erroColuna } = await supabase.from('cotacoes_precos').update({ [coluna]: null }).eq('id', editandoId).eq(coluna, vinculo.id);
+    const { error: erroColuna } = await supabase.from('cotacoes_precos').update({ [coluna]: null } as any).eq('id', editandoId).eq(coluna, vinculo.id);
     if (erroColuna) alert('Desvinculada, mas a ligação antiga da formação com este processo NÃO foi limpa (' + erroColuna.message + '): ela pode continuar aparecendo aqui.');
     const { error: erroLogDes } = await supabase.from('cotacoes_precos_log').insert([{
       cotacao_id: editandoId, tipo: 'desvinculada',

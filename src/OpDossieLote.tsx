@@ -10,7 +10,7 @@
 // e por Relatórios) e a busca de Relatórios, que oferece o lote inteiro quando o número digitado casa com várias unidades.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { carregarDossie, pendenciasEmAberto } from './OpVinculos';
 import { etapaDaOp, desdeQuandoNaEtapa, diasDesde, textoDias } from './EtapasOp';
 import { fluxoLabel, fluxoEfetivo } from './FluxoEntrega';

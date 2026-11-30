@@ -6,7 +6,7 @@
 // Compras só abre com a avaliação feita e a consulta ao fornecedor respondida (ou a justificativa de que não se aplica).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGarantia as supabase } from './banco';
 import { lerValorDigitado } from './LerValor';
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { ModalSolicitarCompra } from './SolicitacaoCompra';

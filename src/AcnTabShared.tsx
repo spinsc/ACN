@@ -2,7 +2,7 @@ import { nomeDoPedido } from './NomeDoPedido';
 import { formatarDocumento } from './ClienteDocumentoOp';   // 27/11/2026
 import { lerEntregasDosPedidos, temEntrega, chegadaDoPedido } from './ComprasEntregas';
 import { PrevisaoDoPedido } from './ComprasEntregasView';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { confirmar, pedirTexto } from './Feedback';

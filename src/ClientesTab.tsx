@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoCadastros as supabase } from './banco';
 import { confirmarRemocao } from './Feedback';
 import React, { useState, useEffect } from 'react';
 import { ClienteAutocomplete, fmtTelefones, fmtEmails } from './ClienteUtils';
@@ -154,10 +154,10 @@ function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, t
     // perdia e a lista recarregava como se o cliente tivesse sido salvo. Agora avisa o erro e a janela continua aberta com os dados.
     let error;
     if (initial?.id) {
-      ({ error } = await supabase.from('clientes').update(payload).eq('id', initial.id));
+      ({ error } = await supabase.from('clientes').update(payload as any).eq('id', initial.id));
     } else {
       payload.criado_em = new Date().toISOString();
-      ({ error } = await supabase.from('clientes').insert([payload]));
+      ({ error } = await supabase.from('clientes').insert([payload as any]));
     }
     setSalvando(false);
     if (error) { alert('Não foi possível salvar o cliente: ' + error.message); return; }

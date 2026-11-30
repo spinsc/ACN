@@ -23,7 +23,7 @@
 // Só regra e leitura; as telas moram em ConfigEstruturaTela.tsx e
 // AplicarEstrutura.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { lerPaginado } from './LerPaginado';
 import { normalizarBusca } from './SearchUtils';
@@ -404,7 +404,7 @@ async function lerOrigemDaCopia(origemId: string, veiculoId: string | null) {
   const regraIds = new Set<string>();
   const achar = async (coluna: string, valores: string[]) => {
     for (let i = 0; i < valores.length; i += 100) {
-      ler(await supabase.from('veiculo_regra_condicoes').select('regra_id').in(coluna, valores.slice(i, i + 100))).forEach((c: any) => regraIds.add(c.regra_id));
+      ler(await (supabase as any).from('veiculo_regra_condicoes').select('regra_id').in(coluna, valores.slice(i, i + 100))).forEach((c: any) => regraIds.add(c.regra_id));
     }
   };
   await achar('pergunta_id', perguntaIds);
@@ -436,7 +436,7 @@ export async function copiarEstruturaDeItem({ origemId, destinoId, opcoes, curre
   const { data, error } = await supabase.rpc('estrutura_copiar_item', {
     p_origem: origemId, p_destino: destinoId,
     p_perguntas: !!opcoes.perguntas, p_materiais: !!opcoes.materiais, p_regras: !!opcoes.regras,
-    p_veiculo: opcoes.veiculoId || null, p_criado_por_nome: currentUser?.nome || '—',
+    p_veiculo: (opcoes.veiculoId || null) as string | undefined, p_criado_por_nome: currentUser?.nome || '—',
   });
   if (error || !data) return { erro: error?.message || 'sem resposta do banco', desfeito: true };
   return {
@@ -602,7 +602,7 @@ export async function completarItensPeloNome(vendidos: any[]): Promise<any[]> {
   const { data, error } = await supabase.from('cadastro_itens').select('id,nome_norm').in('nome_norm', chaves).neq('ativo', false);
   if (error) throw new Error('não foi possível procurar os itens vendidos no cadastro pelo nome (' + error.message + ')');
   const porNome = new Map<string, string[]>();
-  for (const c of (data || [])) porNome.set(c.nome_norm, [...(porNome.get(c.nome_norm) || []), c.id]);
+  for (const c of (data || [])) porNome.set(c.nome_norm!, [...(porNome.get(c.nome_norm!) || []), c.id]);
   return lista.map(v => {
     if (!v || v.item_id || v.produto_id || !String(v.nome || '').trim()) return v;
     const achados = porNome.get(normalizarBusca(String(v.nome)).trim()) || [];

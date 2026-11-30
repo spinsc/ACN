@@ -5,7 +5,7 @@
 // que fecha as tabelas operacionais por perfil); a ficha também guarda o histórico dela mesma (`historico`), sem passar pelo audit_log.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGarantia as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 import { combinaBusca } from './SearchUtils';
 import Icone from './Icone';

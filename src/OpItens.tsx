@@ -16,7 +16,7 @@ import React, { useState, useEffect } from 'react';
 import { confirmar, confirmarRemocao, mostrarAviso } from './Feedback';
 import { lerMarcasDeSerial, gravarMarcaDeSerial } from './SerialDosItens';
 import { imprimirListaDeSeparacao } from './ListaDeSeparacao';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { BuscaCadastro, ItensDemandaEditor, itemVazio, itensPreenchidos, estruturaParaDemanda } from './DemandaItens';
 import { SelectBusca, Botao, Selo } from './Interface';
 import { ehEnvioDeMaterial, ehVendaComposta, setorDaLinha, setorPadraoDaVenda, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_TELECOM } from './SeparacaoEnvio';
@@ -71,7 +71,7 @@ export async function itensDaFormacao({ crmId, licitacaoId }: { crmId?: string |
   let erroSetor = '';
   const idsDosItens = [...new Set(itens.map((l: any) => l.item_id).filter(Boolean))];
   if (idsDosItens.length) {
-    const { data: cad, error: erroCad } = await supabase.from('cadastro_itens').select('id,setor_separacao').in('id', idsDosItens);
+    const { data: cad, error: erroCad } = await supabase.from('cadastro_itens').select('id,setor_separacao').in('id', idsDosItens as string[]);
     if (erroCad) erroSetor = erroCad.message;
     else {
       const porId = new Map((cad || []).map((c: any) => [String(c.id), c.setor_separacao]));

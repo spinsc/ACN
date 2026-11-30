@@ -6,7 +6,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { createPortal } from 'react-dom';
-import { supabase } from './supabaseClient';
+import { bancoDemandas as supabase } from './banco';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): a tarefa aberta em janela tem endereço próprio
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 26/11/2026 (Fase 5, parte 2): a visão tem endereço (#/<tela>/<visão>)
 import { ColaboradorSelect } from './ColaboradorSelect';
@@ -554,7 +554,7 @@ function RelatorioGerencial() {
     let mapa: Record<string, string> = {};
     const faltou: string[] = [];
     if (ids.length) {
-      const { data: ops, error: erroOps } = await supabase.from('oples').select('id, cliente_nome').in('id', ids);
+      const { data: ops, error: erroOps } = await supabase.from('oples').select('id, cliente_nome').in('id', ids as string[]);
       if (erroOps) faltou.push('os nomes dos clientes (' + erroOps.message + ')');
       mapa = Object.fromEntries((ops || []).map(o => [o.id, o.cliente_nome || '—']));
     }

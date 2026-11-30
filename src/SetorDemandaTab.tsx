@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoDemandas as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
 import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { anexarValoresDasDemandas } from './PedidoValores';
@@ -469,7 +469,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
       if (sacIds.length > 0) {
         const { data: osData, error: erroOs } = await supabase.from('sac_ordens_servico')
           .select('id, numero_os, status, valor_orcamento, condicoes_pagamento, data_abertura, data_inicio_execucao_lab, observacoes_lab')
-          .in('id', sacIds);
+          .in('id', sacIds as string[]);
         if (erroOs) setErroLeitura(erroOs.message);   // 7.53: sem a OS os botões de diagnóstico/reparo somem sem aviso
         else {
         const map: Record<string,any> = {};
@@ -565,7 +565,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
       usuario:currentUser?.nome, hora:agora }];
     const campos: Record<string, any> = { status:'Concluido', data_conclusao:agora, tempo_execucao_horas:tempo, logs_demanda:logs };
     if (produzida != null) campos.quantidade_produzida = produzida;
-    const { error: erroConc } = await supabase.from('demandas_setoriais').update(campos).eq('id',d.id);
+    const { error: erroConc } = await supabase.from('demandas_setoriais').update(campos as any).eq('id',d.id);
     // 7.53: gravação recusada seguia como "Demanda concluída com N un" (e liberava a OS do SAC e o aviso ao PCP)
     if (erroConc) { alert('Não foi possível concluir a demanda: ' + erroConc.message); return; }
     if (produzida != null) {

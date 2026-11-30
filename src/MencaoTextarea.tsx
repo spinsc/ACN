@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { supabase } from './supabaseClient';
+import { bancoMencoes as supabase } from './banco';
 import { combinaBusca } from './SearchUtils';
 import Icone from './Icone';
 import { mdiAccountOutline } from '@mdi/js';
@@ -93,7 +93,7 @@ export async function resolverMencoesDeTodos(opts: {
   // 26/11/2026 (Etapa 17, onda 4d): cada pessoa só mexe nas menções que são dela; resolver as dos OUTROS avisados é função do banco
   // (`mencoes_resolver_todos`), que só marca como resolvida, nunca apaga, e devolve quantas marcou.
   const { data, error } = await supabase.rpc('mencoes_resolver_todos', {
-    p_contexto: contexto, p_contexto_id: String(contextoId), p_por: opts.porNome || null,
+    p_contexto: contexto, p_contexto_id: String(contextoId), p_por: (opts.porNome || null) as string | undefined,
   });
   if (error) { console.error('[resolverMencoesDeTodos] erro:', error.message); opts.aoFalhar?.(error.message); return 0; }
   return Number(data) || 0;

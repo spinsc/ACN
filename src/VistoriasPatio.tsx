@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoVistoria as supabase } from './banco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado, urlDoArquivo } from './ArquivoPrivado';   // 26/11/2026 (Etapa 17, onda 5b): as assinaturas moram no bucket PRIVADO
 import { ImagemPrivada, LinkDeArquivo } from './ArquivoPrivadoTela';

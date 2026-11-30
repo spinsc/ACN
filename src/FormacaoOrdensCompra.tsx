@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoFormacao as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { confirmar } from './Feedback';
 import { Botao, Selo, SelectBusca } from './Interface';
@@ -72,7 +72,7 @@ export function OrdensDeCompraDaFormacao({ cotacaoId, currentUser }: any) {
   };
   const desvincular = async (p: any) => {
     if (!await confirmar(`Desvincular a OC ${p.numero_oc} desta formação?\n\nNem a formação nem a OC são apagadas; só deixam de estar ligadas.`)) return;
-    const { error } = await supabase.from('cotacoes_precos_ordens_compra').delete().eq('raiz_id', raiz).eq('pedido_id', p.id);
+    const { error } = await supabase.from('cotacoes_precos_ordens_compra').delete().eq('raiz_id', raiz!).eq('pedido_id', p.id);
     if (error) { alert('Não foi possível desvincular: ' + error.message); return; }
     carregar();
   };

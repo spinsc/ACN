@@ -18,7 +18,7 @@
 // que segura, em que etapa está, e se desenha o checklist.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { vinculosDaOp } from './OpVinculos';
 import { confirmar, mostrarAviso } from './Feedback';
 import { explicarErroDoBanco } from './ErroDoBanco';

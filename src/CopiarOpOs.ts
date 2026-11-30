@@ -10,7 +10,7 @@
 // Por que uma lista do que COPIA (e não do que deixa de fora): a OP tem mais de 200 colunas, a maioria é andamento (status, datas de cada setor, tempos, NF, CQ, equipe da produção).
 // Uma coluna nova de andamento que alguém criar amanhã nunca pode vir junto por esquecimento; a dos dados da venda entra aqui de propósito, com a decisão registrada.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
 import { hojeISO } from './Interface';
 import { soTerceiros, statusInicialDaOp } from './FluxoEntrega';
@@ -202,7 +202,7 @@ export async function copiarOp({ origem, numeros, usuario, crmPorNumero }: { ori
   }
   // histórico: cada OP nova diz de onde veio, e a de origem diz para onde foi copiada
   const agoraIso = new Date().toISOString();
-  const quem = { usuario_nome: usuario?.nome || null, usuario_email: usuario?.email || null, data_hora: agoraIso };
+  const quem = { usuario_nome: (usuario?.nome || null) as string, usuario_email: usuario?.email || null, data_hora: agoraIso };
   const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([
     ...criadas.map(c => ({ opl_id: c.id, numero_opl: c.numero, setor: usuario?.perfil || 'Comercial', evento: `OP criada como cópia da OP ${lida.opl}`, status_anterior: null as string | null, status_novo: statusInicialDaOp(lida.fluxo_entrega), ...quem })),
     { opl_id: lida.id, numero_opl: lida.opl, setor: usuario?.perfil || 'Comercial', evento: `OP copiada ${criadas.length === 1 ? 'para' : `${criadas.length} vezes, para`}: ${criadas.map(c => c.numero).join(', ')}`, status_anterior: lida.status_geral, status_novo: lida.status_geral, ...quem },

@@ -33,7 +33,7 @@
 // futuras. Por isso os dois ficam, e a tela passou a (a) dizer a diferença de quantidade nos dois lugares e (b) mostrar, ao lado das regras, o material por item do veículo, com atalho para abrir o item.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { confirmar, pedirTexto } from './Feedback';
 import { SelectBusca, Botao, Selo, Faixa } from './Interface';
 import Icone from './Icone';
@@ -421,7 +421,7 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
       // nenhuma (vale para toda OP do veículo), e as duas regras valendo somam o material em dobro; com a função, nenhum dos dois sobra por queda de internet
       const antiga = editando ? regras.find((r: any) => r.id === editando.id) : null;
       const { data: novaId, error } = await supabase.rpc('estrutura_gravar_regra', {
-        p_veiculo_id: veiculo.id, p_nome: nome.trim() || null, p_ordem: editando ? editando.ordem : regras.length,
+        p_veiculo_id: veiculo.id, p_nome: (nome.trim() || null) as string, p_ordem: editando ? editando.ordem : regras.length,
         p_condicoes: condicoes, p_materiais: saidas, p_criado_por_nome: currentUser?.nome || '—', p_substitui_id: editando?.id || null,
       });
       if (error || !novaId) {

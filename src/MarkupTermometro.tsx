@@ -11,7 +11,7 @@
 // ao contrário de AnaliseStatusBadge, pra evitar N+1 queries por card).
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useRef, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoCotacoes as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { lerPaginado } from './LerPaginado';
 import { Botao, Faixa } from './Interface';

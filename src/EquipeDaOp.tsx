@@ -23,7 +23,7 @@
 import React, { useState, useEffect } from 'react';
 import { mdiTrashCanOutline, mdiPlus, mdiPencilOutline, mdiAccountGroupOutline } from '@mdi/js';
 import Icone from './Icone';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { Botao, Faixa, Selo } from './Interface';
 import { confirmar } from './Feedback';
 import { ColaboradorSelect, useColaboradores } from './ColaboradorSelect';

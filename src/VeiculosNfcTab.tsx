@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { confirmarRemocao } from './Feedback';
 // 23/10/2026: usa o cliente compartilhado (que leva o crachá de quem entrou). Esta tela tinha um cliente PRÓPRIO só com a chave pública: desde a Etapa 17 (22/10) o banco
 // recusa essa chave para gravar em veiculos_nfc e servicos_executados_nfc e para ler oples e cadastro_produtos — salvar, editar, apagar e a busca de OP ficavam sem funcionar.
-import { supabase } from './supabaseClient';
+import { bancoCadastros as supabase } from './banco';
 import { combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { confirmar } from './Feedback';
 import { perfilComPoderes } from './utils/permissoes';
