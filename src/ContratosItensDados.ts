@@ -14,6 +14,8 @@ import type { AvisoDaEntrega } from './ContratosEntregas';
 import type { Json } from './banco/tipos.licitacoes';
 
 const numeroOuNulo = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number(v));
+// texto que o banco devolve (ou nulo): o mesmo `?? null` de sempre, só dito em tipo para a normalização das entregas não precisar de `any` (a trava do `any` explícito, 30/11/2026)
+const txt = (v: unknown): string | null => (v ?? null) as string | null;
 
 /** O item como o banco o devolve, com os números como número (o preço só existe para quem vê valores: a chave não vem para os outros). */
 export function normalizarItem(x: any): ItemDoInstrumento {
@@ -30,16 +32,16 @@ export function normalizarLinha(x: any): LinhaDoEmpenho {
   if ('valor_unitario' in x) linha.valor_unitario = numeroOuNulo(x.valor_unitario);
   return linha;
 }
-export function normalizarLinhaDaEntrega(x: any): LinhaDaEntrega {
+export function normalizarLinhaDaEntrega(x: Record<string, unknown>): LinhaDaEntrega {
   return { id: String(x.id), entrega_id: String(x.entrega_id), item_id: String(x.item_id), quantidade: Number(x.quantidade) };
 }
-export function normalizarEntrega(x: any): Entrega {
+export function normalizarEntrega(x: Record<string, unknown>): Entrega {
   return {
     id: String(x.id), instrumento_id: String(x.instrumento_id), empenho_id: String(x.empenho_id), numero: Number(x.numero) || 0, data_entrega: String(x.data_entrega ?? ''),
-    quem_recebeu: x.quem_recebeu ?? null, observacao: x.observacao ?? null,
-    situacao: x.situacao === 'cancelada' ? 'cancelada' : 'ativa', motivo_cancelamento: x.motivo_cancelamento ?? null, cancelado_em: x.cancelado_em ?? null, cancelado_por_nome: x.cancelado_por_nome ?? null,
+    quem_recebeu: txt(x.quem_recebeu), observacao: txt(x.observacao),
+    situacao: x.situacao === 'cancelada' ? 'cancelada' : 'ativa', motivo_cancelamento: txt(x.motivo_cancelamento), cancelado_em: txt(x.cancelado_em), cancelado_por_nome: txt(x.cancelado_por_nome),
     historico: Array.isArray(x.historico) ? (x.historico as EntradaDoHistoricoDaEntrega[]) : null,
-    criado_por_nome: x.criado_por_nome ?? null, criado_em: String(x.criado_em ?? ''), atualizado_por_nome: x.atualizado_por_nome ?? null, atualizado_em: String(x.atualizado_em ?? ''),
+    criado_por_nome: txt(x.criado_por_nome), criado_em: String(x.criado_em ?? ''), atualizado_por_nome: txt(x.atualizado_por_nome), atualizado_em: String(x.atualizado_em ?? ''),
     linhas: Array.isArray(x.linhas) ? x.linhas.map(normalizarLinhaDaEntrega) : [],
   };
 }
@@ -144,10 +146,10 @@ export async function cancelarEmpenho(id: string, motivo: string, atualizadoEm: 
 // `completa` = o empenho ficou todo entregue com esta entrega; `avisos` = o dia fora do esperado (antes de recebermos o empenho, depois da data limite): avisam e não impedem.
 export type ResultadoDaEntrega = { ok: boolean; id?: string; numero?: number; atualizado_em?: string; semMudanca?: boolean; avisos?: AvisoDaEntrega[]; completa?: boolean; erro?: string; codigo?: string; reler?: boolean };
 
-function lerResultadoDaEntrega(data: any): ResultadoDaEntrega {
-  const r: any = data;
-  if (!r || r.ok !== true) return { ok: false, erro: String(r?.erro || semResposta), codigo: r?.codigo, reler: !!r?.reler };
-  const avisos: AvisoDaEntrega[] = Array.isArray(r.avisos) ? r.avisos.map((a: any) => ({ codigo: String(a?.codigo ?? ''), texto: String(a?.texto ?? '') })).filter((a: AvisoDaEntrega) => a.texto) : [];
+function lerResultadoDaEntrega(data: unknown): ResultadoDaEntrega {
+  const r = (data ?? null) as Record<string, unknown> | null;
+  if (!r || r.ok !== true) return { ok: false, erro: String(r?.erro || semResposta), codigo: r?.codigo as string | undefined, reler: !!r?.reler };
+  const avisos: AvisoDaEntrega[] = Array.isArray(r.avisos) ? r.avisos.map(a => ({ codigo: String(a?.codigo ?? ''), texto: String(a?.texto ?? '') })).filter((a: AvisoDaEntrega) => a.texto) : [];
   return { ok: true, id: r.id ? String(r.id) : undefined, numero: r.numero !== undefined && r.numero !== null ? Number(r.numero) : undefined, atualizado_em: r.atualizado_em ? String(r.atualizado_em) : undefined, semMudanca: !!r.sem_mudanca, avisos, completa: r.completa === true };
 }
 
