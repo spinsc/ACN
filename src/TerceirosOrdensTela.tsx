@@ -31,9 +31,9 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
 
   const candidatos = useMemo(() => candidatosParaOrdem(servicos, mapaTipos), [servicos, mapaTipos]);
-  const algumTipoComOrdem = useMemo(() => [...mapaTipos.values()].some((t: any) => t.ativo && t.usa_ordem_em_lote), [mapaTipos]);
+  const algumTipoComOrdem = useMemo(() => [...mapaTipos.values()].some((t) => t.ativo && t.usa_ordem_em_lote), [mapaTipos]);
   // quem saiu da fila (entrou numa ordem, foi cancelado, mudou de coluna) sai também dos marcados
-  const marcadosValidos = useMemo(() => new Set([...marcados].filter(id => candidatos.some((s: any) => s.id === id))), [marcados, candidatos]);
+  const marcadosValidos = useMemo(() => new Set([...marcados].filter(id => candidatos.some((s) => s.id === id))), [marcados, candidatos]);
   const escolhidos = candidatos.filter((s: any) => marcadosValidos.has(s.id));
   const todosMarcados = candidatos.length > 0 && escolhidos.length === candidatos.length;
 
@@ -55,7 +55,7 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
       });
   }, [ordens, situacao, q, mapaPrestadores, hoje]);
 
-  const alternar = (id: string) => setMarcados(m => { const n = new Set([...m].filter(x => candidatos.some((s: any) => s.id === x))); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const alternar = (id: string) => setMarcados(m => { const n = new Set([...m].filter(x => candidatos.some((s) => s.id === x))); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   return (
     <div className="acn-terc">
@@ -78,7 +78,7 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
                 </p>
                 <div className="acn-terc-grupo-barra">
                   <label className="acn-terc-marca">
-                    {podeMexer && <input type="checkbox" checked={todosMarcados} onChange={() => setMarcados(todosMarcados ? new Set() : new Set(candidatos.map((s: any) => s.id)))} aria-label="Marcar todos os serviços" />}
+                    {podeMexer && <input type="checkbox" checked={todosMarcados} onChange={() => setMarcados(todosMarcados ? new Set() : new Set(candidatos.map((s) => s.id)))} aria-label="Marcar todos os serviços" />}
                     <span>{candidatos.length} serviço{candidatos.length === 1 ? '' : 's'} na fila{podeMexer && escolhidos.length ? ` · ${escolhidos.length} marcado${escolhidos.length === 1 ? '' : 's'}` : ''}</span>
                   </label>
                   {podeMexer && (
@@ -91,7 +91,7 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
                   <table className="acn-tabela acn-densa">
                     <thead><tr>{podeMexer && <th aria-label="Marcar"></th>}<th>Nº</th><th>Ligação</th><th>Peças</th><th>Prestador</th><th>Dia</th><th>Situação</th></tr></thead>
                     <tbody>
-                      {candidatos.map((s: any) => {
+                      {candidatos.map((s) => {
                         const p = s.prestador_id ? mapaPrestadores.get(s.prestador_id) : null;
                         return (
                           <tr key={s.id} className="acn-terc-linha" data-servico={s.id} onClick={() => aoAbrirServico(s)}>

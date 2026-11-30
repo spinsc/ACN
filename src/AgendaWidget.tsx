@@ -233,7 +233,7 @@ export default function AgendaWidget({ setor, currentUser, compactoSeVazio = fal
   useEffect(() => {
     if (!currentUser?.id) return;
     supabase.from('auth_usuarios').select('email').eq('gestor_id', currentUser.id)
-      .then(({ data }) => setEquipeEmails((data || []).map((u: any) => u.email).filter(Boolean)));
+      .then(({ data }) => setEquipeEmails((data || []).map((u) => u.email).filter(Boolean)));
   }, [currentUser?.id]);
 
   const carregar = useCallback(async () => {

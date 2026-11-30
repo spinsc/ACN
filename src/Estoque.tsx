@@ -387,8 +387,8 @@ export async function varrerMinimos({ currentUser }: any) {
     // Item guardado nos dois estados: o que repõe a prateleira é um dos dois serviços da cadeia, não a compra da peça (mesma regra do movimento de estoque)
     if (temDoisEstados(item)) {
       const feitos = await conferirDoisEstados({ item, reservado: linha.reservado, currentUser });
-      feitos.filter((p: any) => p?.erro).forEach((p: any) => falhas.push({ item, erro: p.erro }));
-      feitos.filter((p: any) => p?.criada).forEach((p: any) => abertos.push({ item, ...p }));
+      feitos.filter((p) => p?.erro).forEach((p) => falhas.push({ item, erro: p.erro }));
+      feitos.filter((p) => p?.criada).forEach((p) => abertos.push({ item, ...p }));
       if (!feitos.length) pulados.push({ item, caminho: 'compra', status: 'o serviço já está pedido' });
       continue;
     }
@@ -512,7 +512,7 @@ export async function lerReservadoPorItem(itemIds?: string[]) {
   if (itemIds?.length) q = q.in('item_id', itemIds);
   const { data, error } = await q;
   const mapa = new Map<string, number>();
-  (data || []).forEach((r: any) => mapa.set(r.item_id, (mapa.get(r.item_id) || 0) + num(r.quantidade)));
+  (data || []).forEach((r) => mapa.set(r.item_id, (mapa.get(r.item_id) || 0) + num(r.quantidade)));
   return { mapa, erro: error ? error.message : '' };
 }
 export async function reservadoPorItem(itemIds?: string[]) {
@@ -524,7 +524,7 @@ export async function lerReservaDaOp(oplId: string) {
   const { data, error } = await supabase.from('estoque_reservas')
     .select('id,item_id,quantidade').eq('opl_id', oplId).eq('situacao', 'reservada');
   const mapa = new Map<string, number>();
-  (data || []).forEach((r: any) => mapa.set(r.item_id, (mapa.get(r.item_id) || 0) + num(r.quantidade)));
+  (data || []).forEach((r) => mapa.set(r.item_id, (mapa.get(r.item_id) || 0) + num(r.quantidade)));
   return { mapa, erro: error ? error.message : '' };
 }
 export async function reservaDaOp(oplId: string) {
@@ -537,15 +537,15 @@ async function linhasControladasDaOp(oplId: string) {
   // 7.x: leitura recusada da OP ou do cadastro virava "nada sob controle nesta OP" e a reserva simplesmente não acontecia, sem aviso
   if (erroOp) return { op: null, linhas: [], erro: `não foi possível ler a lista de material da OP (${erroOp.message})` };
   const linhas = Array.isArray(op?.bom_itens) ? op.bom_itens : [];
-  const comItem = linhas.filter((l: any) => l?.item_id);
+  const comItem = linhas.filter((l) => l?.item_id);
   if (!comItem.length) return { op, linhas: [] };
   const { data: itens, error: erroItens } = await supabase.from('cadastro_itens')
-    .select('id,nome,controla_estoque').in('id', comItem.map((l: any) => l.item_id));
+    .select('id,nome,controla_estoque').in('id', comItem.map((l) => l.item_id));
   if (erroItens) return { op, linhas: [] as any[], erro: `não foi possível ler o cadastro dos itens da OP (${erroItens.message})` };
-  const controlados = new Set((itens || []).filter((i: any) => i.controla_estoque).map((i: any) => i.id));
+  const controlados = new Set((itens || []).filter((i) => i.controla_estoque).map((i) => i.id));
   // a mesma peça pode aparecer em mais de uma linha da BOM; soma antes de reservar
   const somado = new Map<string, number>();
-  comItem.forEach((l: any) => {
+  comItem.forEach((l) => {
     if (!controlados.has(l.item_id)) return;
     somado.set(l.item_id, (somado.get(l.item_id) || 0) + num(l.quantidade));
   });
@@ -606,8 +606,8 @@ export async function quantidadeJaPedidaParaOps(item: ItemCadastro) {
     .select('itens').eq('vinculo_tipo', 'estoque').eq('vinculo_id', String(item.id)).not('opl', 'is', null)
     .not('status_compra', 'in', `(${COMPRA_ENCERRADA.map(s => `"${s}"`).join(',')})`);
   if (erroCompras) return { erro: `não foi possível conferir as compras em aberto (${erroCompras.message})` };
-  const deFab = (fab || []).reduce((t: number, d: any) => t + num(d.quantidade), 0);
-  const deCompra = (compras || []).reduce((t: number, c: any) => t + (Array.isArray(c.itens) ? c.itens.reduce((u: number, i: any) => u + num(i?.quantidade), 0) : 0), 0);
+  const deFab = (fab || []).reduce((t: number, d) => t + num(d.quantidade), 0);
+  const deCompra = (compras || []).reduce((t: number, c) => t + (Array.isArray(c.itens) ? c.itens.reduce((u: number, i) => u + num(i?.quantidade), 0) : 0), 0);
   return { total: deFab + deCompra };
 }
 
@@ -645,8 +645,8 @@ async function pedirOQueFaltou({ itemIds, op, currentUser, necessidades }: any) 
     // Item guardado nos dois estados: o que repõe é um dos dois serviços da cadeia, não a compra da peça (mesma regra do movimento de estoque)
     if (temDoisEstados(item)) {
       const feitos = await conferirDoisEstados({ item, reservado: linha.reservado, currentUser });
-      feitos.filter((p: any) => p?.erro).forEach((p: any) => falhas.push(`${item.nome}: ${p.erro}`));
-      feitos.filter((p: any) => p?.criada).forEach((p: any) => abertos.push({ nome: item.nome, para: n.faltaOp > 0 ? 'OP' : 'estoque', ...p }));
+      feitos.filter((p) => p?.erro).forEach((p) => falhas.push(`${item.nome}: ${p.erro}`));
+      feitos.filter((p) => p?.criada).forEach((p) => abertos.push({ nome: item.nome, para: n.faltaOp > 0 ? 'OP' : 'estoque', ...p }));
       continue;
     }
 
@@ -1012,7 +1012,7 @@ async function lerJaBaixadoNaOp(oplId: string) {
     .select('item_id,tipo,quantidade')
     .eq('vinculo_tipo', 'op').eq('vinculo_id', String(oplId)).eq('motivo', MOTIVO.KITING);
   const mapa = new Map<string, number>();
-  (data || []).forEach((m: any) => {
+  (data || []).forEach((m) => {
     const sinal = m.tipo === 'saida' ? 1 : -1;
     mapa.set(m.item_id, (mapa.get(m.item_id) || 0) + sinal * num(m.quantidade));
   });
@@ -1035,7 +1035,7 @@ export async function saldosDoKit({ opl, linhas }: any) {
     .select('id,estoque_atual,controla_estoque,unidade').in('id', ids as string[]);
   const jaBaixado = (await lerJaBaixadoNaOp(opl.id)).mapa;
   const mapa: any = {};
-  (itens || []).forEach((i: any) => {
+  (itens || []).forEach((i) => {
     mapa[i.id] = {
       controla: !!i.controla_estoque, saldo: num(i.estoque_atual),
       jaBaixado: jaBaixado.get(i.id) || 0, unidade: i.unidade || 'UN',
@@ -1060,7 +1060,7 @@ export async function faltaDeEstoqueNoKit({ opl, linhas }: any) {
   // 7.x (15/10/2026): esta é a TRAVA do Kit 100%. Leitura recusada devolvia "nenhum item controlado" e a trava abria sozinha. Agora devolve uma linha de erro,
   // que o chamador mostra na lista do que impede o fechamento (textoFaltaEstoque) — e o kit não fecha sem a conferência.
   if (erroItens) return [{ erro: `não foi possível conferir o estoque (${erroItens.message}); tente de novo` }];
-  const controlados = new Map((itens || []).filter((i: any) => i.controla_estoque).map((i: any) => [i.id, i]));
+  const controlados = new Map((itens || []).filter((i) => i.controla_estoque).map((i) => [i.id, i]));
   if (!controlados.size) return [];
 
   const lidoBaixado = await lerJaBaixadoNaOp(opl.id);
@@ -1115,7 +1115,7 @@ export async function reservaDeOutrasNoKit({ opl, linhas }: any) {
   const reservadoDestaOp = lidoDaOp.mapa;
   const { data: itens } = await supabase.from('cadastro_itens')
     .select('id,nome,unidade,estoque_atual,controla_estoque').in('id', comItem.map((l: any) => l.item_id));
-  const porId = new Map((itens || []).filter((i: any) => i.controla_estoque).map((i: any) => [i.id, i]));
+  const porId = new Map((itens || []).filter((i) => i.controla_estoque).map((i) => [i.id, i]));
   const avisos: any[] = [];
   for (const l of comItem) {
     const item: any = porId.get(l.item_id);
@@ -1570,7 +1570,7 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: any) {
     if (qual === 'centro') {
       // Etapa 15a (05/10/2026): só os que recebem lançamento e estão na vigência
       const { data, error } = await supabase.from('centros_custo').select('id,codigo,nome,ativo,recebe_lancamento,vigencia_inicio,vigencia_fim').eq('ativo', true).order('nome');
-      if (error) setErroDestino(`Não foi possível ler os centros de custo (${error.message}).`); else setCentros((data || []).filter((c: any) => centroDisponivel(c)));   // 30/11/2026: a vigência passou a ser checada (antes o filter passava o índice como `hoje`; ver CrmTab)
+      if (error) setErroDestino(`Não foi possível ler os centros de custo (${error.message}).`); else setCentros((data || []).filter((c) => centroDisponivel(c)));   // 30/11/2026: a vigência passou a ser checada (antes o filter passava o índice como `hoje`; ver CrmTab)
     }
   };
   useEffect(() => {
@@ -1989,7 +1989,7 @@ export function PainelFabricacaoRecebimento({ currentUser, onCreditou }: any) {
               <div className="acn-est-pf-aviso">
                 🧵 Esta entrada também vai descontar da estrutura do chicote:
                 <ul className="acn-est-pf-lista">
-                  {consumoPrevisto.map((m: any) => (
+                  {consumoPrevisto.map((m) => (
                     <li key={m.id}>{fmtQtd(m.aConsumir)} {m.material?.unidade || 'UN'} de {m.material?.nome}</li>
                   ))}
                 </ul>

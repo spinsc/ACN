@@ -2303,17 +2303,17 @@ export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogad
     // Viagens, fatia 2 (decidido com o usuário em 04/11/2026): a OP de Adaptação externa tem uma viagem, gerada quando o Almoxarifado fecha o kit; o cartão só chega à
     // Adaptação depois que a viagem é aprovada (Provisionamento). OP sem viagem ligada, ou viagem que não deu para ler, segue como sempre foi: a leitura que falha
     // nunca esconde trabalho.
-    const externas = lista.filter((o: any) => o.fluxo_entrega === 'adaptacao_externa');
+    const externas = lista.filter((o) => o.fluxo_entrega === 'adaptacao_externa');
     let espera: any[] = [];
     if (externas.length) {
-      const { data: viagens, error: erroViagens } = await supabase.from('viagens').select('*').overlaps('op_ids', externas.map((o: any) => o.id));
+      const { data: viagens, error: erroViagens } = await supabase.from('viagens').select('*').overlaps('op_ids', externas.map((o) => o.id));
       if (!erroViagens && viagens?.length) {
-        lista = lista.map((o: any) => {
+        lista = lista.map((o) => {
           const v = viagens.find((x: any) => (x.op_ids || []).includes(o.id));
           return v ? { ...o, _viagem: v } : o;
         });
         espera = lista.filter((o: any) => o.status_geral === 'Aguardando Inicio Producao' && o._viagem && viagemSeguraAOp(o._viagem));
-        lista = lista.filter((o: any) => !espera.includes(o));
+        lista = lista.filter((o) => !espera.includes(o));
       }
     }
     setEsperandoViagem(espera);
@@ -2410,7 +2410,7 @@ export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogad
   // depois via "📥 Importar Técnicos/Equipes" na mesma seleção. Só afeta as
   // que ainda estão "Aguardando Inicio Producao"; ignora as demais.
   const iniciarProducaoEmLote = async () => {
-    const alvos = opls.filter((o: any) => selecionados.has(o.id) && o.status_geral === 'Aguardando Inicio Producao');
+    const alvos = opls.filter((o) => selecionados.has(o.id) && o.status_geral === 'Aguardando Inicio Producao');
     if (alvos.length === 0) { alert('Nenhuma das OPs selecionadas está "Aguardando Início Produção".'); return; }
     if (!await confirmar(`Iniciar produção de ${alvos.length} OP(s) selecionada(s)? Você atribui o técnico/equipe depois, na mesma seleção.`)) return;
     setAplicandoIniciarLote(true);
@@ -2437,7 +2437,7 @@ export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogad
   // Libera para CQ todas as selecionadas que estão "Em Producao" de uma vez
   // — mesmo cálculo de tempo de produção do botão individual "LIB. CQ".
   const liberarChecklistEmLote = async () => {
-    const alvos = opls.filter((o: any) => selecionados.has(o.id) && o.status_geral === 'Em Producao');
+    const alvos = opls.filter((o) => selecionados.has(o.id) && o.status_geral === 'Em Producao');
     if (alvos.length === 0) { alert('Nenhuma das OPs selecionadas está "Em Produção".'); return; }
     if (!await confirmar(`Liberar ${alvos.length} OP(s) selecionada(s) para o CQ?`)) return;
     setAplicandoIniciarLote(true);
@@ -2784,7 +2784,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
       )}
       {esperandoViagem.length > 0 && (
         <Faixa tom="info">
-          {esperandoViagem.length === 1 ? '1 OP de Adaptação externa espera' : esperandoViagem.length + ' OPs de Adaptação externa esperam'} a aprovação da viagem para chegar{esperandoViagem.length === 1 ? '' : 'em'} aqui: {esperandoViagem.map((o: any) => o.opl).join(', ')}.
+          {esperandoViagem.length === 1 ? '1 OP de Adaptação externa espera' : esperandoViagem.length + ' OPs de Adaptação externa esperam'} a aprovação da viagem para chegar{esperandoViagem.length === 1 ? '' : 'em'} aqui: {esperandoViagem.map((o) => o.opl).join(', ')}.
         </Faixa>
       )}
       {/* ALERTA RETRABALHO */}
@@ -2886,8 +2886,8 @@ ${frasePendenciasNaoLidas(falhas)}`);
                     const qtdAguardando  = grupo.irmaos.filter(o => o.status_geral === 'Aguardando Inicio Producao').length;
                     const qtdEmProducao  = grupo.irmaos.filter(o => o.status_geral === 'Em Producao').length;
                     const qtdRetrabalho  = grupo.irmaos.filter(o => o.status_geral === 'Retrabalho' || o.status_geral === 'Em Retrabalho').length;
-                    const todosSelecionados = grupo.irmaos.every((o:any) => selecionados.has(o.id));
-                    const loteNaoLido = grupo.irmaos.some((o:any) => oplsNaoLidas.has(String(o.id)));
+                    const todosSelecionados = grupo.irmaos.every((o) => selecionados.has(o.id));
+                    const loteNaoLido = grupo.irmaos.some((o) => oplsNaoLidas.has(String(o.id)));
                     return (
                       <React.Fragment key={grupo.base}>
                         <tr className={loteNaoLido ? 'acn-linha-nova' : 'acn-linha-marca'}>
@@ -2895,7 +2895,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
                             <input type="checkbox" checked={todosSelecionados} title="Selecionar todas as unidades deste lote"
                               onChange={()=>setSelecionados(prev => {
                                 const novo = new Set(prev);
-                                grupo.irmaos.forEach((o:any) => { if (todosSelecionados) novo.delete(o.id); else novo.add(o.id); });
+                                grupo.irmaos.forEach((o) => { if (todosSelecionados) novo.delete(o.id); else novo.add(o.id); });
                                 return novo;
                               })} />
                           </td>
@@ -3137,7 +3137,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
         <div className="acn-barra-selecao">
           <strong className="acn-num">{selecionados.size} selecionada{selecionados.size!==1?'s':''}</strong>
           <Botao pequeno variante="secundario" icone={mdiTrayArrowDown}
-            onClick={()=>setModalImportarLoteProducao({base:'Seleção', irmaos: opls.filter((o:any)=>selecionados.has(o.id))})}>
+            onClick={()=>setModalImportarLoteProducao({base:'Seleção', irmaos: opls.filter((o)=>selecionados.has(o.id))})}>
             Atribuir técnicos/equipes
           </Botao>
           <Botao pequeno variante="secundario" icone={mdiCheckAll} disabled={aplicandoIniciarLote} onClick={liberarChecklistEmLote}>

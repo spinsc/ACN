@@ -60,12 +60,12 @@ export function CaixaDeEspera({ demanda, currentUser, onAtualizado }: any) {
   const retirar = async () => {
     const motivo = await pedirTexto('Por que este desenvolvimento deixa de esperar o material? O motivo fica no histórico da demanda.');
     if (motivo === null) return;
-    await executar((d: any, agora: string) => retirarEspera(d, currentUser, motivo, agora));
+    await executar((d, agora: string) => retirarEspera(d, currentUser, motivo, agora));
   };
   const liberar = async () => {
     const motivo = await pedirTexto('Liberar o desenvolvimento ANTES de o material chegar? Escreva o motivo: ele fica no histórico e a Engenharia deixa de esperar o aviso.');
     if (motivo === null) return;
-    await executar((d: any, agora: string) => liberarEspera(d, currentUser, motivo, agora));
+    await executar((d, agora: string) => liberarEspera(d, currentUser, motivo, agora));
   };
 
   return (

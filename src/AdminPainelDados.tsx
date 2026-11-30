@@ -272,13 +272,13 @@ export function PainelDados() {
       const bk = await guardarNaLixeira(tabelaAtiva, linhas);
       if (!bk.ok) { mostrarAviso(`Nada foi deletado: não foi possível guardar a cópia na Lixeira (${bk.erro}).`, 'erro'); return; }
       const { error, data } = await supabase.from(tabelaAtiva).delete().in('id', ids).select('id');
-      const apagados = new Set((data || []).map((x: any) => String(x.id)));
+      const apagados = new Set((data || []).map((x) => String(x.id)));
       if (error || apagados.size === 0) {
         await tirarDaLixeira(bk.itens);
         mostrarAviso(`Não foi possível deletar: ${error ? explicarErroDoBanco(error) : 'o banco não apagou nenhum registro (você não tem permissão ou eles já não existem)'}. Nada foi deletado.`, 'erro');
         return;
       }
-      const sobras = bk.itens.filter((b: any) => !apagados.has(String(b.registro_id)));
+      const sobras = bk.itens.filter((b) => !apagados.has(String(b.registro_id)));
       if (sobras.length) await tirarDaLixeira(sobras);
       setSelecionados(new Set());
       if (apagados.size < ids.length) mostrarAviso(`Só ${apagados.size} de ${ids.length} registro(s) foram deletados; os outros continuam na tabela.`, 'erro');

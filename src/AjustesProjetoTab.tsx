@@ -77,9 +77,9 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
         .filter('membros', 'cs', JSON.stringify([{ email: currentUser.email }]))
         .order('criado_em', { ascending: false }).limit(300);
       if (erroEnv) { setErroMinhas('Não foi possível ler as demandas em que você é envolvido (' + erroEnv.message + ').'); }
-      const ja = new Set(lista.map((x: any) => x.id));
-      lista = [...lista, ...(env || []).filter((x: any) => !ja.has(x.id)).map((x: any) => ({ ...x, _envolvido: true }))]
-        .sort((a: any, b: any) => String(b.criado_em).localeCompare(String(a.criado_em)));
+      const ja = new Set(lista.map((x) => x.id));
+      lista = [...lista, ...(env || []).filter((x) => !ja.has(x.id)).map((x) => ({ ...x, _envolvido: true }))]
+        .sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em)));
     }
     setMinhas(lista);
   };

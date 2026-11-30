@@ -29,7 +29,7 @@ export async function gerarPdfDaOS(os: any, STATUS_COR: any) {
   // Impressão da OS (pedido do SAC em 27/10/2026): (1) a folha ganhou o campo de assinatura do cliente (assinatura, nome completo e documento, para preencher à mão) e (2) o layout ocupa a
   // PÁGINA TODA — o conteúdo vem no alto, em letra maior, e a assinatura fica no pé da folha, em vez de a OS ocupar só o primeiro terço do papel. As cores forçadas (print-color-adjust) existem
   // porque o navegador, por padrão, NÃO imprime fundo: o cabeçalho verde saía com letra branca sobre papel branco e os selos de status sumiam.
-  const equipRows = equipLista.map((eq: any, idx: number) => `
+  const equipRows = equipLista.map((eq, idx: number) => `
     <tr class="${idx%2===0?'zebra':''}">
       <td>${equipLista.length>1?`#${idx+1} — `:''}<strong>${os.equipamento_nome||'—'}</strong></td>
       <td>${eq.marca||'—'}</td>

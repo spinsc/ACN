@@ -161,7 +161,7 @@ export async function desdeQuandoEmLote(ids: string[]): Promise<Map<string, stri
   const respostas = await Promise.all(partes.map(p => supabase.rpc('desde_quando_na_etapa', { p_ids: p })));
   for (const r of respostas) {
     if (r.error) { console.error('"Desde quando" da lista: a função do banco falhou, usando só as datas aproximadas:', r.error); continue; }
-    (r.data || []).forEach((x: any) => { if (x?.opl_id && x?.desde) mapa.set(String(x.opl_id), x.desde); });
+    (r.data || []).forEach((x) => { if (x?.opl_id && x?.desde) mapa.set(String(x.opl_id), x.desde); });
   }
   return mapa;
 }

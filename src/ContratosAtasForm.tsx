@@ -80,7 +80,7 @@ export function FormularioInstrumento({ licitacao, instrumento, verValores, aoSa
 
   const titulo = editando ? `Editar ${nomeDoInstrumento(instrumento!)}` : 'Cadastrar ata ou contrato';
   const ehAta = form.tipo === 'ata_srp';
-  const nomesDeUsuarios = Array.from(new Set(usuarios.map((u: any) => String(u.nome).trim()))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const nomesDeUsuarios = Array.from(new Set(usuarios.map((u) => String(u.nome).trim()))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   // o responsável gravado pode ser de alguém que saiu da lista de ativos: continua aparecendo, para o campo não "esquecer" quem estava
   if (form.responsavel_nome && !nomesDeUsuarios.includes(form.responsavel_nome)) nomesDeUsuarios.unshift(form.responsavel_nome);
 

@@ -161,8 +161,8 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
           return;
         }
       }
-      idsDemandas = idsParaLer(r.lista.map((s: any) => s.pagamento_demanda_id), demandasRef.current.mapa, demandaEstaEncerrada, contar);
-      idsSaidas = idsParaLer(r.lista.map((s: any) => s.vistoria_id), saidasRef.current.mapa, saidaEstaEncerrada, contar);
+      idsDemandas = idsParaLer(r.lista.map((s) => s.pagamento_demanda_id), demandasRef.current.mapa, demandaEstaEncerrada, contar);
+      idsSaidas = idsParaLer(r.lista.map((s) => s.vistoria_id), saidasRef.current.mapa, saidaEstaEncerrada, contar);
       if (idsDemandas.length) { d = await lerDemandasDePagamento(idsDemandas); if (!montada.current) return; }
       if (idsSaidas.length) { sa = await lerSaidasPorId(idsSaidas); if (!montada.current) return; }
       if ((d || sa) && v !== versaoLocal.current) {
@@ -171,8 +171,8 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       }
       // O veículo de cada serviço (26/11/2026) vem da OP ou da OS: o carro quase não muda, então na atualização de minuto em minuto só se lê o que ainda não se sabe
       // (a leitura completa fica para a abertura da tela e o botão Atualizar). Leitura que falha NÃO apaga o que já se sabia: avisa e o serviço sem dado fica "veículo não lido".
-      const faltam = r.lista.filter((s: any) => (s.ligacao_tipo === 'op' || s.ligacao_tipo === 'os') && s.ligacao_id && (contar || !veiculosRef.current.mapa[s.ligacao_id]))
-        .map((s: any) => ({ tipo: s.ligacao_tipo, id: s.ligacao_id }));
+      const faltam = r.lista.filter((s) => (s.ligacao_tipo === 'op' || s.ligacao_tipo === 'os') && s.ligacao_id && (contar || !veiculosRef.current.mapa[s.ligacao_id]))
+        .map((s) => ({ tipo: s.ligacao_tipo, id: s.ligacao_id }));
       if (faltam.length) {
         const ve = await lerVeiculosDasLigacoes(faltam);
         if (!montada.current) return;
@@ -224,7 +224,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   const verValor = veValores(currentUser);
 
   const visiveis = useMemo(
-    () => lista.filter((s: any) => passaNosFiltros(s, filtros, { u: currentUser, hoje, tipos: mapaTipos, prestadores: mapaPrestadores, choques })),
+    () => lista.filter((s) => passaNosFiltros(s, filtros, { u: currentUser, hoje, tipos: mapaTipos, prestadores: mapaPrestadores, choques })),
     [lista, filtros, mapaTipos, mapaPrestadores, choques, hoje, currentUser],
   );
   const contagens = useMemo(
@@ -320,7 +320,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   /** Ligou: lê a saída escolhida antes de mostrar (senão o serviço apareceria um instante como "situação não lida") e junta as linhas confirmadas. */
   const aoLigouSaida = useCallback(async (linhas: any[], antes: any[]) => {
     setLigandoSaida(null);
-    const lida = await lerSaidasPorId([...new Set(linhas.map((l: any) => l.vistoria_id).filter(Boolean))] as string[]);
+    const lida = await lerSaidasPorId([...new Set(linhas.map((l) => l.vistoria_id).filter(Boolean))] as string[]);
     if (!montada.current) return;
     if (!lida.erro) setSaidas((a: any) => ({ mapa: new Map<string, any>([...a.mapa, ...lida.mapa]), erro: a.erro, lido: true }));
     gravou(linhas, antes, `${descreverNumeros(linhas)} ligad${linhas.length > 1 ? 'os' : 'o'} à saída da vistoria de pátio.${lida.erro ? ' Não foi possível ler a situação da saída agora: ela aparece na próxima atualização.' : ''}`);
@@ -329,7 +329,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     const quem = descreverNumeros(escolhidos);
     const motivo = await pedirMotivoValido(`Desligar ${quem} da saída da vistoria de pátio?\n\nA saída continua na Vistoria como está; só deixa de estar ligada ao serviço, e o histórico do serviço guarda o motivo. Escreva o motivo (pelo menos 5 letras):`);
     if (motivo === null) return;
-    const r = await desligarSaida(escolhidos.map((s: any) => s.id), motivo);
+    const r = await desligarSaida(escolhidos.map((s) => s.id), motivo);
     if (!r.ok) { mostrarAviso(r.erro, 'erro'); if (r.reler) reler(); return; }
     gravou(r.dados, escolhidos, `${quem} desligad${escolhidos.length > 1 ? 'os' : 'o'} da saída da vistoria de pátio.`);
   }, [gravou, reler]);
@@ -357,14 +357,14 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   }, []);
   useEffect(() => {
     if (!pendente || !servicos.lido || trocandoJanela) return;
-    const s = lista.find((x: any) => x.id === pendente.id);
+    const s = lista.find((x) => x.id === pendente.id);
     if (s) {
       if (estaEmOrdemAtiva(s)) {   // a visita de uma ordem em lote é a própria ordem
         abrirOrdem(s.ordem_id!); setPendente(null);
         if (pendente.doEndereco) tirarEnderecoDoRegistro('terceiros');   // a janela da ordem não tem endereço (Fase 5): o endereço do serviço sairia da barra sem janela que o mostrasse
         return;
       }
-      const cartao = cartoesDaColuna(lista, s.status).find((c: any) => (c.tipo === 'grupo' ? c.servicos.some((y: any) => y.id === s.id) : c.servico.id === s.id));
+      const cartao = cartoesDaColuna(lista, s.status).find((c) => (c.tipo === 'grupo' ? c.servicos.some((y) => y.id === s.id) : c.servico.id === s.id));
       // uma janela só (achado no teste da Fase 5, 26/11/2026): trocar de um endereço de serviço para outro deixava a janela de antes aberta por baixo da nova
       if (cartao?.tipo === 'grupo') { setDetalheId(null); abrirGrupo(cartao, s.id); } else { setGrupo(null); setDetalheId(s.id); }
       setPendente(null);

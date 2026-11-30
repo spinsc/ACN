@@ -100,7 +100,7 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: an
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
-    supabase.from('centro_custo_categorias').select('*').order('ordem').order('nome').then(({ data: d }) => setCategorias((d || []).filter((c: any) => c.ativo)));
+    supabase.from('centro_custo_categorias').select('*').order('ordem').order('nome').then(({ data: d }) => setCategorias((d || []).filter((c) => c.ativo)));
     fetchCentrosCusto().then(setCentros);
   }, []);
   useEffect(() => { if (!compManual) setCompetencia(String(data || '').slice(0, 7)); }, [data, compManual]);
@@ -165,9 +165,9 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: an
       if (recId) await supabase.from('centro_custo_recorrencias').delete().eq('id', recId);
       setSalvando(false); setErro('Erro ao lançar a despesa: ' + (error?.message || 'o banco não devolveu o registro')); return;
     }
-    criadas.forEach((c: any, i: number) => logChange({ module: 'financeiro', entityType: 'centro_custo_despesas', entityId: c.id, changeType: 'CREATE', newRow: linhas[i], user: currentUser }));
+    criadas.forEach((c, i: number) => logChange({ module: 'financeiro', entityType: 'centro_custo_despesas', entityId: c.id, changeType: 'CREATE', newRow: linhas[i], user: currentUser }));
     // 3) o comprovante (sobe uma vez e vale para todas as partes do rateio)
-    const errosAnexo = anexos.length ? await enviarAnexosDespesa(criadas.map((c: any) => c.id), anexos, currentUser) : [];
+    const errosAnexo = anexos.length ? await enviarAnexosDespesa(criadas.map((c) => c.id), anexos, currentUser) : [];
     setSalvando(false);
     const resumo = ehParcelado ? 'Contrato parcelado criado! Lance as medições (pagamentos) depois, na lista de despesas do centro.'
       : ratear ? `Despesa lançada e dividida entre ${linhas.length} centros.` : 'Despesa lançada!';
@@ -212,7 +212,7 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: an
               <label className="acn-label" htmlFor="dp-cat">Categoria</label>
               <select id="dp-cat" className="acn-input" value={categoriaId} onChange={e => setCategoriaId(e.target.value)}>
                 <option value="">— Sem categoria —</option>
-                {categorias.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
               </select>
             </div>
             <div className="form-group">
@@ -412,7 +412,7 @@ export function ModalRecorrencias({ currentUser, onClose, onMudou }: any) {
     const { data: ja, error: errJa } = await supabase.from('centro_custo_despesas').select('recorrencia_id').eq('competencia', ini).not('recorrencia_id', 'is', null);
     setOcupado(false);
     if (errJa) { setErro('Não foi possível conferir o que já foi lançado: ' + errJa.message); return; }
-    const jaIds = new Set((ja || []).map((x: any) => x.recorrencia_id));
+    const jaIds = new Set((ja || []).map((x) => x.recorrencia_id));
     const aLancar = vigentes.filter(r => !jaIds.has(r.id));
     const jaLancadas = vigentes.length - aLancar.length;
     const nomeMes = `${MESES_LONGOS[mes - 1]}/${ano}`;
@@ -438,7 +438,7 @@ export function ModalRecorrencias({ currentUser, onClose, onMudou }: any) {
         continue;
       }
       criadas += linhas.length;
-      (novas || []).forEach((n: any, i: number) => logChange({ module: 'financeiro', entityType: 'centro_custo_despesas', entityId: n.id, changeType: 'CREATE', newRow: linhas[i], user: currentUser }));
+      (novas || []).forEach((n, i: number) => logChange({ module: 'financeiro', entityType: 'centro_custo_despesas', entityId: n.id, changeType: 'CREATE', newRow: linhas[i], user: currentUser }));
     }
     setOcupado(false);
     const partesTxt = [`${criadas} lançamento(s) criado(s) em ${nomeMes}`];

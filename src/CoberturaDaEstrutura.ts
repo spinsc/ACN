@@ -123,8 +123,8 @@ export async function lerUsoDasRespostas(): Promise<UsoDasRespostas> {
     lerPaginado(() => supabase.from('veiculo_item_materiais').select('opcao_id').not('opcao_id', 'is', null).order('id')),
   ]);
   const uso: UsoDasRespostas = { regras: new Map(), materiais: new Map(), regrasPorPergunta: new Map() };
-  cond.forEach((c: any) => { if (c.tipo === 'resposta') somar(uso.regras, c.opcao_id); if (c.tipo === 'quantidade') somar(uso.regrasPorPergunta, c.pergunta_id); });
-  mats.forEach((m: any) => somar(uso.materiais, m.opcao_id));
+  cond.forEach((c) => { if (c.tipo === 'resposta') somar(uso.regras, c.opcao_id); if (c.tipo === 'quantidade') somar(uso.regrasPorPergunta, c.pergunta_id); });
+  mats.forEach((m) => somar(uso.materiais, m.opcao_id));
   return uso;
 }
 

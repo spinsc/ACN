@@ -60,7 +60,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [loading, setLoading] = useState(false);
   // Linhas com alteração não vista por este usuário ganham borda amarela —
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
-  const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o: any) => o.id), currentUser);
+  const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o) => o.id), currentUser);
   const [modalPend, setModalPend] = useState<any>(null);
   const [obsPend, setObsPend] = useState('');
   const [modalFalta, setModalFalta] = useState<any>(null);
@@ -2096,7 +2096,7 @@ function ModalSolicitarReposicao({ currentUser, onClose, onSaved }: { currentUse
                   placeholder="Buscar por código ou nome..." autoFocus />
                 {q.length >= 2 && (
                   <div className="acn-sugestao-lista">
-                    {sugestoes.map((it:any) => (
+                    {sugestoes.map((it) => (
                       <div key={it.id} className="acn-sugestao-item" onMouseDown={() => { setItem(it); setQ(''); setSugestoes([]); }}>
                         <strong>{it.codigo}</strong> — {it.nome}
                         {it.origem_producao === 'interna' && (

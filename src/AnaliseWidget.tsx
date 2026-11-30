@@ -95,7 +95,7 @@ export async function concluirAnaliseSetor(setor: any, solicitacao: any, opts: {
 
   const { data: todos } = await supabase.from('analise_setores')
     .select('status').eq('solicitacao_id', solicitacao.id);
-  const todosOk = (todos || []).every((s: any) => s.status === 'analisado');
+  const todosOk = (todos || []).every((s) => s.status === 'analisado');
   if (todosOk) {
     await supabase.from('analise_solicitacoes').update({ status: 'finalizada' }).eq('id', solicitacao.id);
   }
@@ -167,7 +167,7 @@ export async function contarAnalisesPendentesPorSetor(): Promise<Record<string, 
     .select('setor, analise_solicitacoes!inner(status)')
     .eq('status', 'pendente').eq('analise_solicitacoes.status', 'em_andamento');
   const cont: Record<string, number> = {};
-  (data || []).forEach((r: any) => { cont[r.setor] = (cont[r.setor] || 0) + 1; });
+  (data || []).forEach((r) => { cont[r.setor] = (cont[r.setor] || 0) + 1; });
   return cont;
 }
 
@@ -310,8 +310,8 @@ export function ModalSolicitarAnalise({
       .eq('status', 'em_andamento')
       .then(({ data }) => {
         const already: string[] = [];
-        (data || []).forEach((sol: any) => {
-          (sol.analise_setores || []).forEach((s: any) => {
+        (data || []).forEach((sol) => {
+          (sol.analise_setores || []).forEach((s) => {
             if (s.status === 'pendente') already.push(s.setor);
           });
         });
@@ -417,9 +417,9 @@ export async function carregarAnalisePorOrigem(origemIds: string[]): Promise<Rec
     const { data, error } = await supabase.from('analise_solicitacoes').select('origem_id, analise_setores(status)')
       .in('origem_id', ids.slice(i, i + 100)).eq('status', 'em_andamento');
     if (error) throw new Error(error.message);
-    (data || []).forEach((sol: any) => {
+    (data || []).forEach((sol) => {
       const x = (saida[sol.origem_id] ||= { total: 0, feitos: 0 });
-      (sol.analise_setores || []).forEach((s: any) => { x.total++; if (s.status === 'analisado') x.feitos++; });
+      (sol.analise_setores || []).forEach((s) => { x.total++; if (s.status === 'analisado') x.feitos++; });
     });
   }
   return saida;
@@ -744,7 +744,7 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
   const lista = (() => {
     if (setor !== 'Telecom' || ordem === 'padrao') return analises;
     const quando = (i: any) => disputas[i.analise_solicitacoes?.origem_id]?.quando?.getTime();
-    return [...analises].sort((a: any, b: any) => {
+    return [...analises].sort((a, b) => {
       const ta = quando(a), tb = quando(b);
       if (ta == null && tb == null) return 0;
       if (ta == null) return 1;

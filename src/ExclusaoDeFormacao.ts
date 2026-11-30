@@ -33,11 +33,11 @@ export function ehAutorDa(usuario: UsuarioLogado, criadoPor: any): boolean {
  * Formação de uma versão só: a versão É a formação, então vale o autor dela. O banco confere de novo.
  */
 export function escoposPermitidos(usuario: UsuarioLogado, familia: any[], id: string): { versao: boolean; formacao: boolean } {
-  const eu = (familia || []).find((l: any) => String(l.id) === String(id));
+  const eu = (familia || []).find((l) => String(l.id) === String(id));
   if (!eu) return { versao: false, formacao: false };
   // 24/11/2026: a caixa "Excluir qualquer formação" vale como a direção (formacao_excluir confere a mesma marca no banco)
   if (ehAdminOuGerente(usuario) || usuario?.pode_excluir_formacao === true) return { versao: true, formacao: true };
-  const raiz = familia.find((l: any) => String(l.id) === String(raizDaCotacao(eu))) || eu;
+  const raiz = familia.find((l) => String(l.id) === String(raizDaCotacao(eu))) || eu;
   const formacao = ehAutorDa(usuario, raiz.criado_por);
   if (familia.length <= 1) return { versao: formacao, formacao };
   return { versao: ehAutorDa(usuario, eu.criado_por), formacao };

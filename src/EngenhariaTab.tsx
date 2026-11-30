@@ -143,7 +143,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   const [opls, setOpls] = useState<any[]>([]);
   // Linhas com alteração não vista por este usuário ganham borda amarela —
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
-  const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o: any) => o.id), currentUser);
+  const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o) => o.id), currentUser);
   const [loading, setLoading] = useState(false);
   const [modalBom, setModalBom] = useState<any>(null);
   // chicotes/serralheria indicados na liberação da BOM (viram demandas dos setores)
@@ -163,7 +163,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       setter((atuais: any[]) => {
         const chave = (l: any) => l?.item_id || `txt:${l?.nome}`;
         const ja = new Set((atuais || []).map(chave));
-        return [...(atuais || []), ...sugerida.filter((l: any) => !ja.has(chave(l)))];
+        return [...(atuais || []), ...sugerida.filter((l) => !ja.has(chave(l)))];
       });
     }
   };

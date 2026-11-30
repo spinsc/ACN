@@ -31,14 +31,14 @@ export async function lerBaseDaEstrutura(opl: any) {
   // linha vendida sem o vínculo com o cadastro é procurada pelo nome (OP A1741.2610, 27/10/2026: a venda tinha o Conjunto Elétrico escrito e a estrutura dizia que não)
   const vendidos0 = await completarItensPeloNome(opl?.itens_vendidos || []);
   const conj = await itensConjunto();
-  const temConjunto = vendaTemConjunto(vendidos0, conj.map((c: any) => c.id));
+  const temConjunto = vendaTemConjunto(vendidos0, conj.map((c) => c.id));
   if (!opl?.veiculo_id || !temConjunto) return { aplicavel: false, temConjunto, semVeiculo: !opl?.veiculo_id, conj };
   // o amplificador que vem incluso com a barra G2 conta como vendido (28/10/2026): o material de instalação dele, as perguntas e as regras valem mesmo sem ele estar na venda
   // 29/10/2026 (pedido do usuário, Pulse): a linha marcada "Sem estrutura" (Interled2 com ventosa, mesmo código 225) não usa a estrutura do carro: sai da conta de material, de
   // quantidade e do aviso "nunca adaptados". Continua na venda e na BOM; só a estrutura a ignora.
-  const comEstrutura = linhasParaEstrutura(vendidos0, conj.map((c: any) => c.id));   // o Conjunto Elétrico ignora a marca (04/11/2026)
+  const comEstrutura = linhasParaEstrutura(vendidos0, conj.map((c) => c.id));   // o Conjunto Elétrico ignora a marca (04/11/2026)
   const vendidos = [...comEstrutura, ...(await itensInclusos(comEstrutura))];
-  const idsVendidos = vendidos.map((v: any) => v.item_id).filter(Boolean);
+  const idsVendidos = vendidos.map((v) => v.item_id).filter(Boolean);
 
   // o próprio conjunto não tem estrutura: ele é o recipiente. Serviço e item genérico (categoria GENERICO: película, instalação do kit, garantia estendida,
   // plotagem…) também nunca consomem material de instalação: sem esta exceção eles apareceriam para sempre como "nunca adaptados neste carro"
@@ -47,8 +47,8 @@ export async function lerBaseDaEstrutura(opl: any) {
     ? await supabase.from('cadastro_itens').select('id,categoria').in('id', idsVendidos)
     : { data: [], error: null }) as { data: any[] | null; error: any };
   if (erroCats) throw new Error(erroCats.message);
-  const genericos = new Set((cats || []).filter((c: any) => String(c.categoria || '').trim().toUpperCase() === 'GENERICO').map((c: any) => String(c.id)));
-  const idsParaEstrutura = idsVendidos.filter((id: string) => !conj.some((c: any) => c.id === id) && !genericos.has(String(id)));
+  const genericos = new Set((cats || []).filter((c) => String(c.categoria || '').trim().toUpperCase() === 'GENERICO').map((c) => String(c.id)));
+  const idsParaEstrutura = idsVendidos.filter((id: string) => !conj.some((c) => c.id === id) && !genericos.has(String(id)));
   const [perguntas, materiais, semEstrutura, regras] = await Promise.all([
     perguntasDaVenda(idsParaEstrutura, idsVendidos),   // inclui as da OP; a condição "itens vendidos juntos" já filtra
     materiaisDoVeiculo(opl.veiculo_id, idsParaEstrutura),
@@ -56,7 +56,7 @@ export async function lerBaseDaEstrutura(opl: any) {
     regrasDoVeiculo(opl.veiculo_id),
   ]);
   const qtdPorItem: Record<string, number> = {};
-  vendidos.forEach((v: any) => { if (v.item_id) qtdPorItem[v.item_id] = num(v.quantidade) || 1; });
+  vendidos.forEach((v) => { if (v.item_id) qtdPorItem[v.item_id] = num(v.quantidade) || 1; });
   return { aplicavel: true, temConjunto: true, conj, vendidos, idsVendidos, perguntas, materiais, semEstrutura, regras, qtdPorItem };
 }
 
@@ -66,7 +66,7 @@ export async function respostasSalvasDaOp(oplId: string) {
     .select('pergunta_id,opcao_id,valor_numerico,automatica').eq('opl_id', oplId);
   if (error) throw new Error(error.message);
   const mapa: Record<string, string> = {};
-  (data || []).forEach((r: any) => { mapa[r.pergunta_id] = valorSalvo(r); });
+  (data || []).forEach((r) => { mapa[r.pergunta_id] = valorSalvo(r); });
   return mapa;
 }
 
@@ -174,7 +174,7 @@ export async function situacaoParaTrocarResposta(ops: any[]) {
     const { data, error } = await supabase.from('estoque_reservas')
       .select('opl_id').in('opl_id', ids.slice(i, i + 100)).in('situacao', ['reservada', 'consumida']);
     if (error) throw new Error(error.message);
-    (data || []).forEach((r: any) => comReserva.add(String(r.opl_id)));
+    (data || []).forEach((r) => comReserva.add(String(r.opl_id)));
   }
   const mapa = new Map<string, { pode: boolean; motivo: string }>();
   for (const o of ops || []) {

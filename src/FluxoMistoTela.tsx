@@ -59,7 +59,7 @@ export function FluxoDoGrupo({ g, letra, onChange, quem: quemPassado, opcoes }: 
             </label>
             <div className="acn-lot-rot">CEP
               <CampoCep valor={destino.destino_cep} onChange={v => setD({ destino_cep: v })} rotulo={`CEP de entrega ${quem}`}
-                onResultado={(r: any) => { if (r.status === 'ok') setD({ destino_cidade: r.cidade, destino_uf: r.uf }); }} />
+                onResultado={(r) => { if (r.status === 'ok') setD({ destino_cidade: r.cidade, destino_uf: r.uf }); }} />
             </div>
           </div>
           {enderecoCompleto && (

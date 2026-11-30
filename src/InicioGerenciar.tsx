@@ -43,7 +43,7 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: any) {
     const r = await lerSlides();
     if (r.erro) { setDados((d: any) => ({ ...d, carregando: false, erro: r.erro })); return; }
     setDados({ lista: r.lista, carregando: false, erro: '' });
-    const e = await enderecosDasImagens(r.lista.map((s: any) => s.imagem_path));
+    const e = await enderecosDasImagens(r.lista.map((s) => s.imagem_path));
     setEnderecos(e.mapa);
   }, []);
   useEffect(() => { recarregar(); }, [recarregar]);
@@ -127,7 +127,7 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: any) {
         {dados.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={recarregar}>Tentar de novo</Botao>}>Não foi possível ler os slides: {dados.erro}</Faixa>}
         {dados.carregando && <div className="acn-ini-fraco">Carregando…</div>}
         {!dados.carregando && !dados.erro && !visiveis.length && <div className="acn-ini-fraco">{lista.length ? 'Nenhum slide neste filtro.' : 'Nenhum slide ainda. Preencha o quadro ao lado para postar o primeiro.'}</div>}
-        {visiveis.map((s: any) => {
+        {visiveis.map((s) => {
           const sit = situacao(s);
           return (
             <div key={s.id} className={`acn-ini-linha-slide${editando?.id === s.id ? ' editando' : ''}${sit === 'encerrado' ? ' apagada' : ''}`}>

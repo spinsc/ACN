@@ -43,7 +43,7 @@ function AbasFinanceiro({ aba, setAba }: any) {
     let vivo = true;
     const ouvir = (e: any) => setPend(e.detail);
     window.addEventListener(EVENTO_PENDENCIAS, ouvir);
-    lerPendenciasDoFinanceiro(hojeISO()).then(r => { if (vivo && !r.erro) setPend({ total: r.lista.length, urgentes: r.lista.filter((p: any) => p.urgente).length }); });
+    lerPendenciasDoFinanceiro(hojeISO()).then(r => { if (vivo && !r.erro) setPend({ total: r.lista.length, urgentes: r.lista.filter((p) => p.urgente).length }); });
     return () => { vivo = false; window.removeEventListener(EVENTO_PENDENCIAS, ouvir); };
   }, []);
   return (
@@ -458,7 +458,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
         supabase.from('centro_custo_despesas').select('*').order('data', { ascending: false }),
       ]);
     } catch (e: any) { leituras = [{ error: { message: e?.message || 'sem conexão' } }]; }
-    const falha = leituras.find((r: any) => r?.error);
+    const falha = leituras.find((r) => r?.error);
     if (falha) {
       setErroCarga(falha.error.message || 'erro desconhecido');
       setLoading(false);
@@ -636,7 +636,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
         nome: 'Consolidado por centro',
         colunas: [{ rotulo: 'Centro de Custo', largura: 48 }, { rotulo: 'Qtd. Compras', formato: 'inteiro' }, { rotulo: 'Total Gasto', formato: 'moeda' }, { rotulo: 'Recebidas', formato: 'inteiro' }, { rotulo: 'Pendentes', formato: 'inteiro' }],
         linhas: [
-          ...listacentros.map(c => [c.nome, c.count, c.total, c.compras.filter((p: any) => p.status_compra === 'Recebido').length, c.compras.filter((p: any) => p.status_compra === 'Pendente').length]),
+          ...listacentros.map(c => [c.nome, c.count, c.total, c.compras.filter((p) => p.status_compra === 'Recebido').length, c.compras.filter((p) => p.status_compra === 'Pendente').length]),
           ['TOTAL GERAL', comprasFiltradas.length + despesasFiltradas.length, totalGasto, null, null],
         ],
       }]);
@@ -728,9 +728,9 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
         <>
           {/* KPI Cards */}
           <div className="acn-kpis">
-            {kpis.map((k: any) => (
+            {kpis.map((k) => (
               <div key={k.label} className={'acn-kpi' + (k.onClick ? ' clicavel' : '')}
-                {...(k.onClick ? { onClick: k.onClick, role: 'button', tabIndex: 0, 'aria-label': `${k.label}: ${k.value}. ${k.sub}`, onKeyDown: (e: any) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); k.onClick(); } } } : {})}>
+                {...(k.onClick ? { onClick: k.onClick, role: 'button', tabIndex: 0, 'aria-label': `${k.label}: ${k.value}. ${k.sub}`, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); k.onClick(); } } } : {})}>
                 <span className="rot"><i data-acn-familia={k.tom} />{k.label}</span>
                 <span className="val acn-num">{k.value}</span>
                 <span className="sub">{k.sub}</span>

@@ -89,7 +89,7 @@ export async function gravarPropostasNoRascunho(propostas: { chave: string; form
   }
   const rg = await lerRegrasDaVersao(rascunho.id);
   if (rg.erro) return { ok: false, erro: `Não foi possível ler as regras do rascunho (${rg.erro}).`, gravadas: 0, puladas: 0, criou, versaoId: rascunho.id };
-  const jaTem = new Set(rg.regras.map((r: any) => chaveDasCondicoes(r)));
+  const jaTem = new Set(rg.regras.map((r) => chaveDasCondicoes(r)));
   let gravadas = 0, puladas = 0;
   for (const p of propostas) {
     if (jaTem.has(p.chave)) { puladas++; continue; }

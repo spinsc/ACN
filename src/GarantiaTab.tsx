@@ -35,10 +35,10 @@ async function avisarGarantia(antes: any, depois: any, autor: any): Promise<stri
   try {
     const { data, error } = await supabase.from('auth_usuarios').select('id, nome, email, perfil, ativo');
     if (error) return [`não foi possível ler os usuários (${error.message})`];
-    const usuarios = (data || []).filter((u: any) => u.ativo !== false && u.email);
+    const usuarios = (data || []).filter((u) => u.ativo !== false && u.email);
     const falhas: string[] = [];
     for (const a of avisosDaGravacao(antes, depois, autor, usuarios)) {
-      const u = usuarios.find((x: any) => String(x.email).toLowerCase() === String(a.email).toLowerCase());
+      const u = usuarios.find((x) => String(x.email).toLowerCase() === String(a.email).toLowerCase());
       if (!u) { falhas.push(`${a.nome} (usuário não encontrado)`); continue; }
       const { error: erroAviso } = await supabase.from('mencoes').insert({
         mencionado_id: String(u.id), mencionado_nome: u.nome,
@@ -198,10 +198,10 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: any)
               <input type="date" className="acn-input" aria-label="Data da ocorrência" max={hojeISO()} value={c.data_ocorrencia} onChange={e => mudar('data_ocorrencia', e.target.value)} /></div>
             <div><label className="acn-label">Responsável pelo atendimento *</label>
               <select className="acn-input" aria-label="Responsável pelo atendimento" value={c.responsavel?.email || ''}
-                onChange={e => { const u = usuarios.find((x: any) => x.email === e.target.value); mudar('responsavel', u ? { email: u.email, nome: u.nome } : null); }}>
+                onChange={e => { const u = usuarios.find((x) => x.email === e.target.value); mudar('responsavel', u ? { email: u.email, nome: u.nome } : null); }}>
                 <option value="">Escolha…</option>
-                {c.responsavel?.email && !usuarios.some((u: any) => u.email === c.responsavel.email) && <option value={c.responsavel.email}>{c.responsavel.nome}</option>}
-                {usuarios.map((u: any) => <option key={u.id} value={u.email}>{u.nome}</option>)}
+                {c.responsavel?.email && !usuarios.some((u) => u.email === c.responsavel.email) && <option value={c.responsavel.email}>{c.responsavel.nome}</option>}
+                {usuarios.map((u) => <option key={u.id} value={u.email}>{u.nome}</option>)}
               </select></div>
           </div>
 
@@ -279,7 +279,7 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
           <details className="acn-dev-historico" open>
             <summary>Histórico do atendimento ({(g.historico || []).length})</summary>
             <ul>
-              {[...(g.historico || [])].reverse().map((e: any, i: number) => (
+              {[...(g.historico || [])].reverse().map((e, i: number) => (
                 <li key={i}><span className="acn-ajuda">{fmtDtHr(e.em)} · {e.por}</span><div>{fraseDoEvento(e)}</div></li>
               ))}
             </ul>

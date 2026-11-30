@@ -76,7 +76,7 @@ export async function lerOutrasUnidadesDoLote(op: any): Promise<{ lista: any[]; 
   const comValor = await anexarValoresDasOps(dadosSemValor || []);
   if (comValor.erro) return { lista: [], erro: 'não foi possível ler os valores das unidades: ' + comValor.erro };
   const data = comValor.ops;
-  return { lista: (data || []).filter((o: any) => o.id !== op.id), erro: '' };
+  return { lista: (data || []).filter((o) => o.id !== op.id), erro: '' };
 }
 
 /**

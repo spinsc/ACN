@@ -35,7 +35,7 @@ async function loadUsers() {
       if (data.length < PAGE) break; // última página
       from += PAGE;
     }
-    _cache  = all.filter((u: any) => u.nome?.trim());
+    _cache  = all.filter((u) => u.nome?.trim());
     _loaded = true;
     console.log('[MencaoTextarea] usuários carregados:', _cache.length);
     _callbacks.forEach(cb => cb(_cache));
@@ -177,7 +177,7 @@ export async function salvarMencoes(opts: {
   // casa contra a lista real de nomes cadastrados.
   const { data: todosUsuarios, error: errUs } = await supabase.from('auth_usuarios').select('id, nome');
   if (errUs) { console.error('[salvarMencoes] busca usuários:', errUs.message); return; }
-  const nomesValidos = (todosUsuarios || []).filter((u: any) => u.nome?.trim());
+  const nomesValidos = (todosUsuarios || []).filter((u) => u.nome?.trim());
 
   // Para cada @ no texto, acha o usuário cujo nome bate ali — prioriza o nome
   // mais longo (senão "@João Silva" também "acertaria" um usuário só "João").

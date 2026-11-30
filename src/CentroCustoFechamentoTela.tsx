@@ -47,10 +47,10 @@ export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: an
       let mov: any;
       try { mov = await carregarMovimentosCentros(); }
       catch (e: any) { mostrarAviso(`Não foi possível conferir os números de ${nome}: ${e?.message || e}. O mês não foi fechado.`, 'erro'); return; }
-      const itens = normalizarMovimentos(mov).filter((i: any) => i.ano === ano && i.mes === m);
-      const soma = (k: string) => r2(itens.reduce((s: number, i: any) => s + i[k], 0));
+      const itens = normalizarMovimentos(mov).filter((i) => i.ano === ano && i.mes === m);
+      const soma = (k: string) => r2(itens.reduce((s: number, i) => s + i[k], 0));
       const realizado = soma('realizado'), comprometido = soma('comprometido'), previsto = soma('previsto');
-      const comGasto = itens.filter((i: any) => i.realizado + i.comprometido > 0).length;
+      const comGasto = itens.filter((i) => i.realizado + i.comprometido > 0).length;
       const semCentro = (mov.compras || []).filter((p: any) => !p.centro_custo_id && p.status_compra !== 'Descartada' && (() => { const r = mesDaCompra(p); return r && r.ano === ano && r.mes === m; })()).length;
       const texto = `Fechar ${nome}?\n\n`
         + `Gasto do mês nos centros: ${reais(r2(realizado + comprometido))} (realizado ${reais(realizado)} + comprometido ${reais(comprometido)}), em ${comGasto} lançamento(s).\n`

@@ -170,7 +170,7 @@ export async function copiarOp({ origem, numeros, usuario, crmPorNumero }: { ori
   const lida = comValor.op;
   const { data: existentes, error: erroExiste } = await supabase.from('oples').select('opl').in('opl', numeros);
   if (erroExiste) return vazio(`Não foi possível conferir se os números já existem (${erroExiste.message}). Nada foi criado.`);
-  if (existentes?.length) return vazio(`Já existe OP com este número: ${existentes.map((e: any) => e.opl).join(', ')}. Use números diferentes.`);
+  if (existentes?.length) return vazio(`Já existe OP com este número: ${existentes.map((e) => e.opl).join(', ')}. Use números diferentes.`);
   const { data: respostas, error: erroRespostas } = await supabase.from('op_configuracao_respostas').select('*').eq('opl_id', lida.id);
   if (erroRespostas) return vazio(`Não foi possível ler as respostas sobre o carro da OP de origem (${erroRespostas.message}). Nada foi criado.`);
   const { data: anexos, error: erroAnexos } = await supabase.from('opl_anexos').select('*').eq('opl_id', lida.id);
@@ -184,16 +184,16 @@ export async function copiarOp({ origem, numeros, usuario, crmPorNumero }: { ori
       ? 'Algum destes números acabou de ser usado por outra OP. Nada foi criado: confira os números e tente de novo.'
       : `Não foi possível criar as cópias (${erroInsere?.message || 'sem resposta'}). Nada foi criado.`);
   }
-  const criadas = novas.map((n: any) => ({ id: n.id, numero: n.opl }));
+  const criadas = novas.map((n) => ({ id: n.id, numero: n.opl }));
   const avisos: string[] = [];
 
   // as respostas sobre o carro (a lista de material já foi junto, na coluna bom_itens)
-  const respostasNovas = criadas.flatMap(c => (respostas || []).map((r: any) => { const { id, opl_id, respondido_em, ...resto } = r; return { ...resto, opl_id: c.id }; }));
+  const respostasNovas = criadas.flatMap(c => (respostas || []).map((r) => { const { id, opl_id, respondido_em, ...resto } = r; return { ...resto, opl_id: c.id }; }));
   if (respostasNovas.length) {
     const { error } = await supabase.from('op_configuracao_respostas').insert(respostasNovas);
     if (error) avisos.push(`as respostas sobre o carro não foram copiadas (${error.message})`);
   }
-  const anexosNovos = criadas.flatMap(c => (anexos || []).filter(ehAnexoDeDocumento).map((a: any) => ({
+  const anexosNovos = criadas.flatMap(c => (anexos || []).filter(ehAnexoDeDocumento).map((a) => ({
     opl_id: c.id, opl_numero: c.numero, setor: a.setor, tipo: a.tipo, nome: a.nome, url: a.url, criado_por: a.criado_por,
   })));
   if (anexosNovos.length) {

@@ -36,8 +36,8 @@ export async function lerServicosLigados(ligacaoTipo: string, ligacaoId: any) {
     const [t, p] = await Promise.all([lerTipos(), lerPrestadores()]);
     return {
       lista,
-      tipos: new Map((t.lista || []).map((x: any) => [x.id, x.nome])),
-      prestadores: new Map((p.lista || []).map((x: any) => [x.id, x.nome])),
+      tipos: new Map((t.lista || []).map((x) => [x.id, x.nome])),
+      prestadores: new Map((p.lista || []).map((x) => [x.id, x.nome])),
       // o nome que falta não esconde o serviço: a linha só diz "—" no lugar dele
       erro: '',
     };

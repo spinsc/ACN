@@ -554,7 +554,7 @@ function ModalFuncionario({ func, onClose, onSaved, currentUser, departamentos =
                         {t}
                         <input type="number" min="0" max="100" step="0.1" className="acn-input" style={{ width:90 }} aria-label={'Percentual de comissão em venda do tipo ' + t}
                           value={form.pct_tipo?.[t] ?? ''} placeholder={form.percentual_comissao || 'geral'}
-                          onChange={e => setForm((f: any) => ({ ...f, pct_tipo: { ...(f.pct_tipo || {}), [t]: e.target.value } }))} />
+                          onChange={e => setForm((f) => ({ ...f, pct_tipo: { ...(f.pct_tipo || {}), [t]: e.target.value } }))} />
                       </label>
                     ))}
                   </div>
@@ -2095,14 +2095,14 @@ function ComissoesRH({ funcionarios, currentUser }: { funcionarios?: any; curren
     setAprovando(null);
   };
 
-  const jaAprovado = (tecId: string) => fechamentos.find((f:any) => f.tecnico_id === tecId && f.status === 'aprovado');
+  const jaAprovado = (tecId: string) => fechamentos.find((f) => f.tecnico_id === tecId && f.status === 'aprovado');
 
   // Documento detalhado em PDF (pedido do usuário em 05/10/2026), do que está calculado na tela
   const emitirDocumentoPdf = async () => {
     setEmitindo(true);
     try {
       const aprovados: Record<string, any> = {};
-      fechamentos.filter((f: any) => f.status === 'aprovado').forEach((f: any) => { aprovados[f.tecnico_id] = f; });
+      fechamentos.filter((f) => f.status === 'aprovado').forEach((f) => { aprovados[f.tecnico_id] = f; });
       const modelo = montarModeloTecnicos({ ...rotuloCalculo, tecnicos: dados, grupos, semTecnico, aprovados, emitidoPor: currentUser?.nome });
       await emitirDocumento(modelo);
     } catch (e: any) { if (!tratarFalhaDeArquivoNovo(e)) alert('Não foi possível gerar o documento: ' + (e?.message || e)); }
@@ -2179,7 +2179,7 @@ function ComissoesRH({ funcionarios, currentUser }: { funcionarios?: any; curren
             <div className="acn-com-pipeline">
               <div className="acn-quadro-titulo"><Icone path={mdiChartBoxOutline} size={14} /> Pipeline — OP/OS por Técnico, Dupla e Equipe</div>
               <div className="acn-pipeline">
-                {grupos.map((g:any) => (
+                {grupos.map((g) => (
                   <div key={g.chave} className="acn-pipe-card">
                     <Selo familia={g.tipo==='equipe' ? 'marca' : g.tipo==='dupla' ? 'info' : 'neutro'} ponto={false}>
                       <Icone path={g.tipo==='equipe' ? mdiAccountGroupOutline : g.tipo==='dupla' ? mdiAccountMultipleOutline : mdiAccountOutline} size={13} />
@@ -2202,7 +2202,7 @@ function ComissoesRH({ funcionarios, currentUser }: { funcionarios?: any; curren
           {semTecnico.length > 0 && (
             <Faixa tom="atencao">
               <strong>{semTecnico.length} OP/OS com faturamento no período SEM técnico apontado (não geram comissão de produção):</strong>{' '}
-              {semTecnico.slice(0, 12).map((i: any) => i.numero).join(', ')}{semTecnico.length > 12 ? ` e mais ${semTecnico.length - 12}` : ''}.
+              {semTecnico.slice(0, 12).map((i) => i.numero).join(', ')}{semTecnico.length > 12 ? ` e mais ${semTecnico.length - 12}` : ''}.
               {' '}Aponte quem trabalhou em "Equipe" da OP/OS (Produção) e calcule de novo.
             </Faixa>
           )}
@@ -2253,7 +2253,7 @@ function ComissoesRH({ funcionarios, currentUser }: { funcionarios?: any; curren
                       <th className="acn-centro">{modoFatura==='faturada' ? 'Fat.' : 'Concl.'}</th>
                     </tr></thead>
                     <tbody>
-                      {allItems.map((item: any, i: number) => {
+                      {allItems.map((item, i: number) => {
                         const mdo = item.papel==='serralheria' ? item.valor_mao_de_obra_serralheria : item.valor_mao_de_obra;
                         return (
                           <tr key={i}>
@@ -2351,7 +2351,7 @@ function HistoricoComissoes({ funcionarios }: { funcionarios?: any }) {
               <th>Data</th>
             </tr></thead>
             <tbody>
-              {dados.map((d:any) => (
+              {dados.map((d) => (
                 <tr key={d.id}>
                   <td className="acn-forte">{d.tecnico_nome}</td>
                   <td className="acn-centro">{d.incide_em}</td>

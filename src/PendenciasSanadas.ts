@@ -87,7 +87,7 @@ export async function lerVistos(usuarioChave: string): Promise<{ erro: string | 
   if (!usuarioChave) return { erro: 'usuário sem identificação', ids: new Set() };
   const { data, error } = await supabase.from('almox_avisos_pendencia_sanada_vistos').select('pendencia_id').eq('usuario_chave', usuarioChave);
   if (error) return { erro: error.message, ids: new Set() };
-  return { erro: null, ids: new Set((data || []).map((r: any) => String(r.pendencia_id))) };
+  return { erro: null, ids: new Set((data || []).map((r) => String(r.pendencia_id))) };
 }
 
 /** Grava o "Entendi". Devolve a mensagem de erro, ou null quando gravou. */

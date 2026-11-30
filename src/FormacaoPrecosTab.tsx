@@ -321,7 +321,7 @@ function ModalSalvar({ onSalvar, onClose, salvando, nomeInicial, tipoInicial, ed
   }, []);
 
   // categoria atual que foi desativada/renomeada continua aparecendo para não sumir da tela
-  const opcoes = tipo && !tipos.some((t: any) => t.nome === tipo) ? [{ id: '_atual', nome: tipo }, ...tipos] : tipos;
+  const opcoes = tipo && !tipos.some((t) => t.nome === tipo) ? [{ id: '_atual', nome: tipo }, ...tipos] : tipos;
 
   return (
     <div className="modal-overlay acn-fp-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -351,7 +351,7 @@ function ModalSalvar({ onSalvar, onClose, salvando, nomeInicial, tipoInicial, ed
               onChange={e => setTipo(e.target.value)}>
               {carregandoTipos && <option>Carregando...</option>}
               {!carregandoTipos && !tipo && <option value="">— escolha —</option>}
-              {opcoes.map((t: any) => <option key={t.id} value={t.nome}>{t.nome}</option>)}
+              {opcoes.map((t) => <option key={t.id} value={t.nome}>{t.nome}</option>)}
             </select>
             {!podeGerirCategorias && (
               <div className="acn-ajuda">Precisa de uma categoria nova? Peça a um gerente ou administrador.</div>
@@ -457,7 +457,7 @@ function ModalImportar({ modelos, carregando, vinculo, vinculoLabels, vinculosPo
           {!carregando && agruparPorCategoria(listaFiltrada).map(g => (
             <div key={g.nome}>
               <TituloCategoria nome={g.nome} qtd={g.itens.length} />
-              {g.itens.map((m: any) => {
+              {g.itens.map((m) => {
                 const vinculosAtuais = (vinculosPorCotacao[m.id] || [])
                   .map((v:any) => vinculoLabels[(v.tipo === 'crm' ? 'crm:' : 'lic:') + v.processo_id])
                   .filter(Boolean);
@@ -1198,7 +1198,7 @@ function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRe
   const [recarregarExcluidas, setRecarregarExcluidas] = useState(0);
   const familiasDaLista = React.useMemo(() => {
     const mp = new Map<string, any[]>();
-    cotacoes.forEach((c: any) => { const k = raizDaCotacao(c); mp.set(k, [...(mp.get(k) || []), c]); });
+    cotacoes.forEach((c) => { const k = raizDaCotacao(c); mp.set(k, [...(mp.get(k) || []), c]); });
     return mp;
   }, [cotacoes]);
 
@@ -1804,7 +1804,7 @@ function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: any) {
     const { data: ligacoes, error: erroLig } = await supabase.from('cotacoes_precos_relacionadas').select('raiz_id,raiz_relacionada_id')
       .or(`raiz_id.eq.${minha},raiz_relacionada_id.eq.${minha}`);
     if (erroLig) { setErro(erroLig.message); return; }
-    const outras = [...new Set((ligacoes || []).map((l: any) => (l.raiz_id === minha ? l.raiz_relacionada_id : l.raiz_id)))];
+    const outras = [...new Set((ligacoes || []).map((l) => (l.raiz_id === minha ? l.raiz_relacionada_id : l.raiz_id)))];
     if (!outras.length) { setErro(''); setVinculadas([]); return; }
     const lista = outras.join(',');
     const { data: cots, error: erroCots } = await supabase.from('cotacoes_precos')
@@ -1812,7 +1812,7 @@ function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: any) {
     if (erroCots) { setErro(erroCots.message); return; }
     setErro('');
     const porFamilia = new Map<string, any[]>();
-    (cots || []).forEach((c: any) => { const k = raizDaCotacao(c); porFamilia.set(k, [...(porFamilia.get(k) || []), c]); });
+    (cots || []).forEach((c) => { const k = raizDaCotacao(c); porFamilia.set(k, [...(porFamilia.get(k) || []), c]); });
     setVinculadas([...porFamilia.entries()].map(([r, l]) => ({ raiz: r, cot: ultimaVersaoDe(l) })));
   }, [cotacaoId]);
   useEffect(() => { carregar(); }, [carregar]);
@@ -1821,9 +1821,9 @@ function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: any) {
     setAdicionando(true);
     const { data, error } = await supabase.from('cotacoes_precos').select('id,nome,versao,versao_raiz_id,criado_em,orgao_cliente').order('criado_em', { ascending: false });
     if (error) { setErro(error.message); setAdicionando(false); return; }
-    const jaLigadas = new Set(vinculadas.map((v: any) => v.raiz));
+    const jaLigadas = new Set(vinculadas.map((v) => v.raiz));
     const porFamilia = new Map<string, any[]>();
-    (data || []).forEach((c: any) => { const k = raizDaCotacao(c); if (k !== raiz && !jaLigadas.has(k)) porFamilia.set(k, [...(porFamilia.get(k) || []), c]); });
+    (data || []).forEach((c) => { const k = raizDaCotacao(c); if (k !== raiz && !jaLigadas.has(k)) porFamilia.set(k, [...(porFamilia.get(k) || []), c]); });
     setCandidatas([...porFamilia.entries()].map(([r, l]) => ({ raiz: r, cot: ultimaVersaoDe(l) })));
   };
   const vincular = async () => {
@@ -1853,7 +1853,7 @@ function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: any) {
       </div>
       {erro && <div className="acn-fp-relac-erro">Não foi possível ler as formações vinculadas ({erro}).</div>}
       {!erro && !vinculadas.length && !adicionando && <div className="acn-ajuda">Nenhuma. Vincule quando uma formação depender ou se relacionar com outra (por exemplo, a de um parceiro).</div>}
-      {vinculadas.map((v: any) => {
+      {vinculadas.map((v) => {
         const total = estruturaFormacao(v.cot.itens || [], v.cot.parametros_globais || {}, calcItem).geral.totVendas;
         return (
           <div key={v.raiz} className="acn-fp-relac-linha">
@@ -1866,7 +1866,7 @@ function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: any) {
       })}
       {adicionando && (
         <div className="acn-fp-relac-nova">
-          <SelectBusca opcoes={candidatas.map((c: any) => ({ valor: c.raiz, rotulo: rotulo(c.cot), busca: [c.cot.nome, c.cot.orgao_cliente] }))}
+          <SelectBusca opcoes={candidatas.map((c) => ({ valor: c.raiz, rotulo: rotulo(c.cot), busca: [c.cot.nome, c.cot.orgao_cliente] }))}
             valor={escolha} onChange={setEscolha} placeholder="Procure a formação (nome ou órgão)" />
           <Botao pequeno variante="primario" disabled={!escolha || ocupado} onClick={vincular}>Vincular</Botao>
           <Botao pequeno onClick={() => { setAdicionando(false); setEscolha(''); }}>Cancelar</Botao>
@@ -2139,7 +2139,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     setGrupoAtivo(grupoDe(itensRestaurados[0]) || 'Item 1');
     setNomeCotacao(c.nome || '');
     if (c.empresa) setEmpresa(c.empresa);
-    setPlataformaSelecionada(plataformas.find((x: any) => x.id === c.plataforma_id) || null);
+    setPlataformaSelecionada(plataformas.find((x) => x.id === c.plataforma_id) || null);
     setDescontoMax(Number(c.desconto_maximo_pct) || 0);
     setRascunhoPendente(null);
     // não mexe na geração: isto É uma alteração não salva, deve continuar marcada
@@ -2170,8 +2170,8 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   // marcada como vencedora; sem vencedora, a de maior número (a mais recente, em caso de empate) — a mesma regra do termômetro de markup (cotacaoAlvo, MarkupTermometro.tsx).
   // Uma formação = um grupo de versões ligado pela raiz (versao_raiz_id; a v1 é a própria raiz).
   const raizDe = (m: any) => m?.versao_raiz_id || m?.id;
-  const versaoFinalDe = (lista: any[]) => (lista || []).find((m: any) => m.vencedora)
-    || [...(lista || [])].sort((a: any, b: any) => (b.versao || 1) - (a.versao || 1) || String(b.criado_em).localeCompare(String(a.criado_em)))[0];
+  const versaoFinalDe = (lista: any[]) => (lista || []).find((m) => m.vencedora)
+    || [...(lista || [])].sort((a, b) => (b.versao || 1) - (a.versao || 1) || String(b.criado_em).localeCompare(String(a.criado_em)))[0];
   const [modalVersoes, setModalVersoes] = useState(false);
   const [resumoVersao, setResumoVersao]   = useState<any>(null);
 
@@ -2182,7 +2182,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     const { data: vinc, error: erroVinc } = await supabase.from('cotacoes_precos_vinculos')
       .select('cotacao_id').eq('tipo', vinculo.tipo).eq('processo_id', vinculo.id);
     if (erroVinc) { setErroVinculo(erroVinc.message); setCarregandoVinculo(false); return; }   // 7.59: lia como "nenhuma formação neste processo" (a tela abria vazia e dava para criar uma duplicada)
-    const ids = [...new Set((vinc || []).map((v: any) => v.cotacao_id))];
+    const ids = [...new Set((vinc || []).map((v) => v.cotacao_id))];
     if (!ids.length) { setErroVinculo(''); setFormacoesVinculo([]); setCarregandoVinculo(false); return; }
     const { data, error: erroForm } = await supabase.from('cotacoes_precos').select('*').in('id', ids).order('criado_em', { ascending: false });
     if (erroForm) { setErroVinculo(erroForm.message); setCarregandoVinculo(false); return; }
@@ -2204,19 +2204,19 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     const { data: vinc } = await supabase.from('cotacoes_precos_vinculos')
       .select('cotacao_id, tipo, processo_id').in('cotacao_id', ids);
     const porCotacao: Record<string, { tipo:string; processo_id:string }[]> = {};
-    (vinc || []).forEach((v: any) => { (porCotacao[v.cotacao_id] ||= []).push({ tipo: v.tipo, processo_id: v.processo_id }); });
+    (vinc || []).forEach((v) => { (porCotacao[v.cotacao_id] ||= []).push({ tipo: v.tipo, processo_id: v.processo_id }); });
     setVinculosPorCotacao(porCotacao);
 
-    const crmIds = [...new Set((vinc || []).filter((v:any) => v.tipo === 'crm').map((v:any) => v.processo_id))];
-    const licIds = [...new Set((vinc || []).filter((v:any) => v.tipo === 'licitacao').map((v:any) => v.processo_id))];
+    const crmIds = [...new Set((vinc || []).filter((v) => v.tipo === 'crm').map((v) => v.processo_id))];
+    const licIds = [...new Set((vinc || []).filter((v) => v.tipo === 'licitacao').map((v) => v.processo_id))];
     const map: Record<string, string> = {};
     if (crmIds.length) {
       const { data } = await supabase.from('crm_oportunidades_basico').select('id,titulo').in('id', crmIds);
-      (data || []).forEach((o: any) => { map['crm:' + o.id] = o.titulo || 'Oportunidade CRM'; });
+      (data || []).forEach((o) => { map['crm:' + o.id] = o.titulo || 'Oportunidade CRM'; });
     }
     if (licIds.length) {
       const { data } = await supabase.from('licitacoes_basico').select('id,numero,nome_projeto').in('id', licIds);
-      (data || []).forEach((l: any) => { map['lic:' + l.id] = `${l.numero || ''} ${l.nome_projeto || ''}`.trim(); });
+      (data || []).forEach((l) => { map['lic:' + l.id] = `${l.numero || ''} ${l.nome_projeto || ''}`.trim(); });
     }
     setVinculoLabels(map);
   }, []);
@@ -2256,7 +2256,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   // A formação continua salva e ligada a outros processos, se houver.
   const desvincularFormacao = umaVez('desvincular', async () => {
     if (!vinculo?.id || !editandoId) return;
-    const atual = formacoesVinculo.find((x: any) => x.id === editandoId);
+    const atual = formacoesVinculo.find((x) => x.id === editandoId);
     if (!atual) return;
     if (temNaoSalvo && !await confirmar('Há alterações não salvas nesta formação. Desvincular mesmo assim? (as alterações ficam só no rascunho)')) return;
     if (!await confirmar(`Desvincular "${atual.nome || 'formação sem nome'}" (v${atual.versao || 1}) deste processo?\n\n` +
@@ -2275,7 +2275,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
       usuario_id: currentUser?.id || null, usuario_nome: currentUser?.nome || currentUser?.email || 'Sistema',
     }]);
     if (erroLogDes) console.warn('Falha ao registrar a desvinculação no histórico:', erroLogDes.message);
-    const restantes = formacoesVinculo.filter((x: any) => x.id !== editandoId);
+    const restantes = formacoesVinculo.filter((x) => x.id !== editandoId);
     await carregarFormacoesVinculo();
     if (restantes.length) { carregarModelo(restantes[0]); setEditandoId(restantes[0].id); }
     else {
@@ -2622,7 +2622,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   // grava o rascunho JÁ (o automático espera 1,2s sem digitar, e a troca
   // cancelaria essa gravação pendente). Sem alteração, troca direto.
   const trocarVersao = async (id: string) => {
-    const m = formacoesVinculo.find((x: any) => x.id === id);
+    const m = formacoesVinculo.find((x) => x.id === id);
     if (!m || m.id === editandoId) return;
     if (temNaoSalvo) {
       if (!await confirmar(
@@ -2699,14 +2699,14 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
 
   // Grava o trabalho pendente como uma NOVA versão do mesmo grupo, preservando
   // intacta a versão que a outra pessoa salvou. É a saída padrão do conflito.
-  const gravarComoNovaVersao = umaVez('nova-versao', async (payload: any) => {
+  const gravarComoNovaVersao = umaVez('nova-versao', async (payload) => {
     setResolvendoConflito(true);
     const idAnterior = editandoId;
     try {
       const raizId = versaoRaizId || editandoId;
       const { data: irmaos } = await supabase.from('cotacoes_precos')
         .select('versao').or(`id.eq.${raizId},versao_raiz_id.eq.${raizId}`);
-      const proximaVersao = Math.max(1, ...(irmaos || []).map((r: any) => r.versao || 1)) + 1;
+      const proximaVersao = Math.max(1, ...(irmaos || []).map((r) => r.versao || 1)) + 1;
       const { data, error } = await supabase.from('cotacoes_precos')
         .insert([{ ...payload, versao: proximaVersao, versao_raiz_id: raizId,
                    criado_por: currentUser?.nome || 'Sistema',
@@ -2900,7 +2900,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     if (!editandoId) { setPodeExcluirAberta(false); return; }
     if (ehAdminOuGerente(currentUser)) { setPodeExcluirAberta(true); return; }
     let vivo = true;
-    lerFamiliaDaFormacao(editandoId, versaoRaizId || editandoId).then((r: any) => { if (vivo) setPodeExcluirAberta(!r.erro && podeExcluirFormacao(currentUser, r.lista, editandoId)); });
+    lerFamiliaDaFormacao(editandoId, versaoRaizId || editandoId).then((r) => { if (vivo) setPodeExcluirAberta(!r.erro && podeExcluirFormacao(currentUser, r.lista, editandoId)); });
     return () => { vivo = false; };
   }, [editandoId, versaoRaizId, currentUser?.nome, currentUser?.email, currentUser?.perfil]);
 
@@ -2917,7 +2917,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     const lista = (ids || []).map(String);
     try { lista.forEach((i: string) => localStorage.removeItem(chaveRascunho(i))); } catch { /* sem armazenamento */ }
     const abertaSaiu = !!editandoId && lista.includes(String(editandoId));
-    const restantes = vinculo ? formacoesVinculo.filter((x: any) => !lista.includes(String(x.id))) : [];
+    const restantes = vinculo ? formacoesVinculo.filter((x) => !lista.includes(String(x.id))) : [];
     carregarModelos();
     if (vinculo) await carregarFormacoesVinculo();
     if (!abertaSaiu) return;
@@ -3234,7 +3234,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
         const raizId = versaoRaizId || editandoId; // se esta já é a raiz, versaoRaizId é null
         const { data: irmaos } = await supabase.from('cotacoes_precos')
           .select('versao').or(`id.eq.${raizId},versao_raiz_id.eq.${raizId}`);
-        const proximaVersao = Math.max(1, ...(irmaos || []).map((r: any) => r.versao || 1)) + 1;
+        const proximaVersao = Math.max(1, ...(irmaos || []).map((r) => r.versao || 1)) + 1;
         const { data, error } = await supabase.from('cotacoes_precos')
           .insert([{ ...payloadBase, versao: proximaVersao, versao_raiz_id: raizId,
                      criado_por: currentUser?.nome || 'Sistema',
@@ -3300,7 +3300,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
 
   // Torna uma versão (inclusive antiga) a FINAL da formação: marca vencedora nela e desmarca nas outras do grupo — o mesmo gesto do botão "Marcar Vencedora", mas para qualquer versão da lista.
   // Só versão finalizada pode ser a final (rascunho é trabalho em andamento).
-  const tornarVersaoFinal = umaVez('versao-final', async (m: any) => {
+  const tornarVersaoFinal = umaVez('versao-final', async (m) => {
     if (!m) return;
     if (m.status !== 'finalizada') { alert('Só uma versão finalizada pode ser a versão final.'); return; }
     if (!await confirmar(`Tornar a v${m.versao || 1} a versão FINAL desta formação?\n\nÉ ela que passa a valer: abre primeiro, vale para o preço formado do card e para o termômetro de markup. As outras versões continuam guardadas em "Versões".`)) return;
@@ -3335,7 +3335,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
       .select('id,versao,finalizada_por_nome,finalizada_em,vencedora,status')
       .or(`id.eq.${raizId},versao_raiz_id.eq.${raizId}`)
       .order('versao', { ascending: true });
-    const idsGrupo = (versoes || []).map((v: any) => v.id);
+    const idsGrupo = (versoes || []).map((v) => v.id);
     const { data: logs, error: erroLogs }: any = idsGrupo.length
       ? await supabase.from('cotacoes_precos_log').select('*').in('cotacao_id', idsGrupo).order('criado_em', { ascending: false })
       : { data: [], error: null };
@@ -3451,8 +3451,8 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                 <>
                   {formacoesVinculo.length > 0 && (() => {
                     // Pedido do usuário em 07/10/2026: só a versão final fica à vista; as outras ficam no botão "Versões" (antes: um seletor com todas).
-                    const atual = formacoesVinculo.find((m: any) => m.id === editandoId);
-                    const final = atual ? versaoFinalDe(formacoesVinculo.filter((x: any) => raizDe(x) === raizDe(atual))) : null;
+                    const atual = formacoesVinculo.find((m) => m.id === editandoId);
+                    const final = atual ? versaoFinalDe(formacoesVinculo.filter((x) => raizDe(x) === raizDe(atual))) : null;
                     const antiga = !!atual && !!final && final.id !== atual.id;
                     return (<>
                       <span className="acn-fp-sel-rot">{antiga ? 'Versão aberta' : 'Versão final'}</span>
@@ -3471,7 +3471,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                       )}
                     </>);
                   })()}
-                  {editandoId && formacoesVinculo.some((m: any) => m.id === editandoId) && temPoderDeGerente(currentUser) && (
+                  {editandoId && formacoesVinculo.some((m) => m.id === editandoId) && temPoderDeGerente(currentUser) && (
                     <Botao variante="perigo-sec" pequeno icone={mdiLinkVariantOff} onClick={desvincularFormacao}
                       title="Tira esta formação deste processo (não apaga a formação) — Gerentes e Admins">
                       Desvincular
@@ -3983,7 +3983,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                               </tr>
                             </thead>
                             <tbody>
-                              {historicoVersoes.map((v: any) => (
+                              {historicoVersoes.map((v) => (
                                 <tr key={v.id} className={v.id === editandoId ? 'acn-fp-hist-atual' : undefined}>
                                   <td className="acn-forte">v{v.versao}{v.id === editandoId ? ' (atual)' : ''}</td>
                                   <td>{v.finalizada_por_nome || '—'}</td>
@@ -4012,7 +4012,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                         <div className="acn-ajuda">Nenhuma alteração registrada.</div>
                       ) : (
                         <div>
-                          {historicoLogs.map((l: any) => (
+                          {historicoLogs.map((l) => (
                             <div key={l.id} className="acn-fp-hist-log">
                               <div>{l.descricao}</div>
                               <div className="acn-ajuda">
@@ -4035,9 +4035,9 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           {modalVersoes && (() => {
             // Lista das versões ligadas a este processo, agrupadas por formação (a mais recente primeiro) e, dentro de cada uma, da maior versão para a menor.
             const grupos: Record<string, any[]> = {};
-            formacoesVinculo.forEach((m: any) => { (grupos[raizDe(m)] ||= []).push(m); });
+            formacoesVinculo.forEach((m) => { (grupos[raizDe(m)] ||= []).push(m); });
             const ordenados = Object.values(grupos)
-              .map(g => [...g].sort((a: any, b: any) => (b.versao || 1) - (a.versao || 1)))
+              .map(g => [...g].sort((a, b) => (b.versao || 1) - (a.versao || 1)))
               .sort((a, b) => String(b[0]?.criado_em).localeCompare(String(a[0]?.criado_em)));
             return (
               <div className="modal-overlay acn-fp-overlay" onClick={e => { if (e.target === e.currentTarget) setModalVersoes(false); }}>
@@ -4059,7 +4059,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                               </tr>
                             </thead>
                             <tbody>
-                              {g.map((m: any) => {
+                              {g.map((m) => {
                                 const tot = estruturaFormacao(m.itens || [], m.parametros_globais || {}, calcItem).geral.totVendas;
                                 const ehFinal = final?.id === m.id;
                                 return (

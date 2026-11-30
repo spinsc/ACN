@@ -719,7 +719,7 @@ export default function LicitacoesTab({ currentUser }: any) {
   const gruposPeriodo = (agrupamentoPeriodo && !modoRecentes) ? (() => {
     const mapa: Record<string, { label: string; itens: any[] }> = {};
     const semPrevisao: any[] = [];
-    lista.forEach((l: any) => {
+    lista.forEach((l) => {
       if (!l.data_disputa) { semPrevisao.push(l); return; }
       const { key, label } = bucketPeriodo(l.data_disputa, agrupamentoPeriodo);
       if (!mapa[key]) mapa[key] = { label, itens: [] };
@@ -911,7 +911,7 @@ export default function LicitacoesTab({ currentUser }: any) {
                   <span>{g.label}</span><em>{g.itens.length}</em>
                 </div>
                 <div role="list" aria-label={g.label}>
-                  {g.itens.map((l:any) => <LicitCard key={l.id} l={l} unread={licitacoesNaoLidas.has(String(l.id))} onClick={() => setSelected(l)} markup={markupPorLicit[l.id]} />)}
+                  {g.itens.map((l) => <LicitCard key={l.id} l={l} unread={licitacoesNaoLidas.has(String(l.id))} onClick={() => setSelected(l)} markup={markupPorLicit[l.id]} />)}
                 </div>
               </div>
             ))

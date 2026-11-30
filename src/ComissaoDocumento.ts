@@ -241,8 +241,8 @@ export async function emitirDocumento(modelo: any, { salvar = true } = {}) {
       headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 7, cellPadding: 1.6 },
       bodyStyles: { fontSize: 7, cellPadding: 1.4, textColor: 20 },
       alternateRowStyles: { fillColor: [248, 250, 252] },
-      columnStyles: Object.fromEntries(head.map((_: any, c: number) => [c, { ...(colunasDir.includes(c) ? { halign: 'right' } : {}), ...(larguras ? { cellWidth: larguras[c] } : {}) }])),
-      didParseCell: (d: any) => {
+      columnStyles: Object.fromEntries(head.map((_, c: number) => [c, { ...(colunasDir.includes(c) ? { halign: 'right' } : {}), ...(larguras ? { cellWidth: larguras[c] } : {}) }])),
+      didParseCell: (d) => {
         if (rodape && d.section === 'body' && d.row.index === body.length) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = [226, 232, 240]; }
         if (destaque && d.section === 'body' && d.row.index === body.length - 1 && destaque === 'subtotal') { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = [241, 245, 249]; }
       },

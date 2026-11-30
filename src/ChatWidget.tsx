@@ -169,7 +169,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     const marca = soAnexo ? { anexo_apagado_em: agora } : { apagada_em: agora, apagada_por: uid };
     const { error } = await supabase.from('chat_mensagens').update(marca).eq('id', m.id).eq('remetente_id', uid);
     if (error) { mostrarAviso('Não foi possível apagar: ' + error.message, 'erro'); return; }
-    setMensagens(prev => prev.map((x: any) => x.id === m.id ? { ...x, ...marca } : x));
+    setMensagens(prev => prev.map((x) => x.id === m.id ? { ...x, ...marca } : x));
     atualizarContadorEPreview();
   };
 
@@ -266,7 +266,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
   // conversa nunca aberta, inclusive de outras pessoas, contava como "não
   // lida" e o bullet nunca zerava de verdade).
   const atualizarContadorEPreview = useCallback(async (lista?: any[]) => {
-    const idsMinhasSalas = salasRef.current.map((s: any) => s.id);
+    const idsMinhasSalas = salasRef.current.map((s) => s.id);
     if (idsMinhasSalas.length === 0) { setNaoLidas(0); setNaoLidasPorSala({}); setUltimasMsg({}); return 0; }
     let data = lista;
     if (!data) {
@@ -329,7 +329,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     if (prevCountRef.current >= 0 && count > prevCountRef.current && naoLidasList.length > 0) {
       const latest = naoLidasList[0];
       if (!salaAtivaRef.current || salaAtivaRef.current.id !== latest.sala_id) {
-        const sala = salasRef.current.find((s: any) => s.id === latest.sala_id);
+        const sala = salasRef.current.find((s) => s.id === latest.sala_id);
         if (sala) {
           setToast({ sala, remetente_nome: latest.remetente_nome, texto: latest.texto || latest.anexo_nome || latest.ref_desc || '' });   // 7.x: mensagem só com anexo ou processo também diz o que é (o aviso que chega pelo canal ao vivo já dizia)
           playAlerta();
@@ -370,7 +370,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
 
         if (salaAtivaRef.current?.id === msg.sala_id) {
           setMensagens(prev => {
-            if (prev.find((m: any) => m.id === msg.id)) return prev;
+            if (prev.find((m) => m.id === msg.id)) return prev;
             markRead(msg.sala_id!, msg.criado_em!);
             atualizarContadorEPreview();
             return [...prev, msg];
@@ -378,7 +378,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
           return;
         }
 
-        const sala = salasRef.current.find((s: any) => s.id === msg.sala_id)
+        const sala = salasRef.current.find((s) => s.id === msg.sala_id)
           || { id: msg.sala_id, nome: null, tipo: 'direto', membros: payload.membros || [] };
 
         setToast({ sala, remetente_nome: msg.remetente_nome, texto: msg.texto || msg.anexo_nome || msg.ref_desc || '' });
@@ -408,9 +408,9 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
       if (error || !data) return;
       setErroMensagens(null);   // 7.x: a leitura voltou — some a faixa de "não foi possível carregar as mensagens"
       setMensagens(prev => {
-        const real = prev.filter((m: any) => !m._temp);
+        const real = prev.filter((m) => !m._temp);
         // Assinatura: quantas mensagens e quantas apagadas (mensagem ou anexo). Apagar não muda a contagem, então só ela não bastava (05/10/2026).
-        const assinatura = (l: any[]) => l.length + ':' + l.filter((m: any) => m.apagada_em || m.anexo_apagado_em).length;
+        const assinatura = (l: any[]) => l.length + ':' + l.filter((m) => m.apagada_em || m.anexo_apagado_em).length;
         if (assinatura(data) === assinatura(real) || data.length < real.length) return prev;
         const ultima = data.at(-1);
         if (data.length > real.length) markRead(salaId, ultima?.criado_em as string | undefined);
@@ -475,7 +475,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     // 14/10/2026 (Etapa 17b): lê a visão rh_funcionarios_basico (só nome, cargo, departamento, situação e comissão) em vez da tabela inteira, que traz CPF e salário e vai fechar para quem não é do RH
     const { data } = await supabase.from('rh_funcionarios_basico')
       .select('nome,status_presenca').in('status_presenca', ['Afastado', 'Férias']);
-    setAusentesNomes(new Set((data || []).map((f: any) => (f.nome || '').trim().toUpperCase())));
+    setAusentesNomes(new Set((data || []).map((f) => (f.nome || '').trim().toUpperCase())));
   };
 
   const fetchMensagens = async (salaId: string) => {

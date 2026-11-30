@@ -63,7 +63,7 @@ export function PainelDepartamentosCompras() {
     if (trava.current || erro || !lido) return;
     const nome = form.nome.trim();
     if (!nome || !form.gestor_id) { mostrarAviso('Informe o nome e o gestor responsável.', 'atencao'); return; }
-    const igual = departamentos.find((d: any) => d.id !== editando?.id && normalizarBusca(d.nome) === normalizarBusca(nome));
+    const igual = departamentos.find((d) => d.id !== editando?.id && normalizarBusca(d.nome) === normalizarBusca(nome));
     if (igual) { mostrarAviso(`Já existe um departamento chamado "${igual.nome}"${igual.ativo ? '' : ' (desativado)'}. Use outro nome${igual.ativo ? '' : ' ou reative o que existe'}.`, 'erro'); return; }
     trava.current = true; setOcupado(true);
     try {
@@ -131,12 +131,12 @@ export function PainelDepartamentosCompras() {
               <label className="acn-label" htmlFor="acn-dep-gestor">Gestor responsável *</label>
               <select id="acn-dep-gestor" className="acn-input" value={form.gestor_id}
                 onChange={e => {
-                  const u = usuarios.find((x: any) => String(x.id) === e.target.value);
+                  const u = usuarios.find((x) => String(x.id) === e.target.value);
                   setForm(f => ({ ...f, gestor_id: e.target.value, gestor_nome: u ? u.nome : '' }));
                 }}>
                 <option value="">Selecione...</option>
                 {gestorForaDaLista && <option value={String(form.gestor_id)}>{form.gestor_nome} (inativo)</option>}
-                {usuarios.map((u: any) => <option key={u.id} value={String(u.id)}>{u.nome}</option>)}
+                {usuarios.map((u) => <option key={u.id} value={String(u.id)}>{u.nome}</option>)}
               </select>
             </div>
             <div className="acn-dep-acoes">
@@ -153,7 +153,7 @@ export function PainelDepartamentosCompras() {
             <table className="acn-tabela">
               <thead><tr><th>Nome</th><th>Gestor responsável</th><th>Situação</th><th>Ações</th></tr></thead>
               <tbody>
-                {departamentos.map((d: any) => (
+                {departamentos.map((d) => (
                   <tr key={d.id} className={d.ativo ? '' : 'acn-dep-inativo'}>
                     <td className="acn-forte">{d.nome}</td>
                     <td>

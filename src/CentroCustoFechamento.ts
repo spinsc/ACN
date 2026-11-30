@@ -75,7 +75,7 @@ export async function conferirMesesAbertos(refs: Array<MesRef | null | undefined
   const anos = [...new Set([...unicos.values()].map(r => r.ano))];
   const { data, error } = await supabase.from('centro_custo_fechamentos').select('ano,mes,fechado_em,fechado_por_nome').in('ano', anos).is('reaberto_em', null);
   if (error) return { ok: false, falhaLeitura: true, mensagem: `Não foi possível conferir se o mês está fechado (${error.message}). Nada foi gravado: tente de novo.` };
-  const fechados = [...unicos.values()].filter(r => (data || []).some((f: any) => f.ano === r.ano && f.mes === r.mes));
+  const fechados = [...unicos.values()].filter(r => (data || []).some((f) => f.ano === r.ano && f.mes === r.mes));
   if (!fechados.length) return { ok: true };
-  return { ok: false, fechados, mensagem: mensagemMesFechado(fechados.map(r => ({ ref: r, f: (data || []).find((f: any) => f.ano === r.ano && f.mes === r.mes) }))) };
+  return { ok: false, fechados, mensagem: mensagemMesFechado(fechados.map(r => ({ ref: r, f: (data || []).find((f) => f.ano === r.ano && f.mes === r.mes) }))) };
 }

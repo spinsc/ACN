@@ -119,7 +119,7 @@ export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, cur
           ) : (
             <>
               <div className="acn-kpis">
-                <div className="acn-kpi"><div className="rot">Serviços realizados</div><div className="val acn-num">{t.realizados}</div><div className="sub">{plural(resumo.porPrestador.filter((l: any) => l.realizados > 0).length, 'prestador', 'prestadores')}</div></div>
+                <div className="acn-kpi"><div className="rot">Serviços realizados</div><div className="val acn-num">{t.realizados}</div><div className="sub">{plural(resumo.porPrestador.filter((l) => l.realizados > 0).length, 'prestador', 'prestadores')}</div></div>
                 {verValor && <div className="acn-kpi"><div className="rot">Combinado</div><div className="val acn-num">{reais(t.combinado)}</div><div className="sub">{t.semCombinado > 0 ? `${plural(t.semCombinado, 'serviço', 'serviços')} sem valor combinado` : 'dos realizados'}</div></div>}
                 {verValor && <div className="acn-kpi"><div className="rot">Cobrado</div><div className="val acn-num">{reais(t.cobrado)}</div><div className="sub">{t.semFinal > 0 ? `${plural(t.semFinal, 'serviço', 'serviços')} sem valor final` : 'valor final dos realizados'}</div></div>}
                 {verValor && <div className="acn-kpi"><div className="rot">Diferença</div><div className="val acn-num"><Diferenca valor={t.diferenca} /></div><div className="sub">cobrado menos combinado</div></div>}
@@ -139,7 +139,7 @@ export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, cur
                       </tr>
                     </thead>
                     <tbody>
-                      {resumo.porPrestador.map((l: any) => {
+                      {resumo.porPrestador.map((l) => {
                         const aberto = abertos.has(l.chave);
                         const dele = resumo.servicosDoPrestador.get(l.chave) || { realizados: [], aFazer: [], anteriores: [] };
                         return (
@@ -200,7 +200,7 @@ export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, cur
                       </tr>
                     </thead>
                     <tbody>
-                      {resumo.porTipo.map((l: any) => (
+                      {resumo.porTipo.map((l) => (
                         <tr key={l.chave}>
                           <td>{l.nome}</td><td className="dir acn-num">{l.realizados}</td>
                           {verValor && <><td className="dir acn-num">{reais(l.combinado)}</td><td className="dir acn-num">{reais(l.cobrado)}</td><td className="dir acn-num"><Diferenca valor={l.diferenca} /></td></>}

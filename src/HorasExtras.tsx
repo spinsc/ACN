@@ -58,7 +58,7 @@ export function mesmaPessoa(nomeTarefa: any, nomesUsuario: string[]) {
 export async function nomesDoUsuarioComErro(u: any): Promise<{ nomes: string[]; erro: string }> {
   const nomes = [u?.nome];
   const { data, error } = await supabase.from('rh_funcionarios_basico').select('nome, email, usuario_id');
-  (data || []).forEach((f: any) => {
+  (data || []).forEach((f) => {
     if ((u?.id && f.usuario_id === u.id) || (u?.email && f.email && normNome(f.email) === normNome(u.email))) nomes.push(f.nome);
   });
   return { nomes: [...new Set(nomes.map(normNome).filter(Boolean))], erro: error ? motivoDe(error) : '' };
@@ -69,15 +69,15 @@ export async function nomesDoUsuario(u: any) {
 // Nome com que a pessoa aparece como responsável nas tarefas (cadastro do RH) ou o do login
 async function nomeNasTarefas(u: any): Promise<{ nome: string; erro: string }> {
   const { data, error } = await supabase.from('rh_funcionarios_basico' /* 17b: visão sem CPF e salário */).select('nome, email, usuario_id, ativo');
-  const rh = (data || []).filter((f: any) => f.ativo !== false);
-  const f = rh.find((f: any) => (u?.id && f.usuario_id === u.id) || (u?.email && f.email && normNome(f.email) === normNome(u.email)))
-    || rh.find((f: any) => mesmaPessoa(f.nome, [normNome(u?.nome)]));
+  const rh = (data || []).filter((f) => f.ativo !== false);
+  const f = rh.find((f) => (u?.id && f.usuario_id === u.id) || (u?.email && f.email && normNome(f.email) === normNome(u.email)))
+    || rh.find((f) => mesmaPessoa(f.nome, [normNome(u?.nome)]));
   return { nome: f?.nome || u?.nome || '', erro: error ? motivoDe(error) : '' };
 }
 
 async function usuariosAtivos(): Promise<{ usuarios: any[]; erro: string }> {
   const { data, error } = await supabase.from('auth_usuarios').select('id, nome, email, perfil, gestor_id, ativo');
-  return { usuarios: (data || []).filter((u: any) => u.ativo !== false), erro: error ? motivoDe(error) : '' };
+  return { usuarios: (data || []).filter((u) => u.ativo !== false), erro: error ? motivoDe(error) : '' };
 }
 // Login da pessoa da tarefa, o gestor dela e quem aprova (gestor ou, sem gestor, os Admins).
 // `erro` vem preenchido quando uma das leituras foi recusada: sem ela não dá para saber quem aprova (sem gestor lido, o pedido iria aos "Admins").
@@ -87,12 +87,12 @@ export async function localizarPessoa(pessoaNome: string) {
     supabase.from('rh_funcionarios_basico').select('nome, email, usuario_id'),
   ]);
   const alvo = normNome(pessoaNome);
-  const f = (rh || []).find((r: any) => normNome(r.nome) === alvo);
-  let usuario = f?.usuario_id ? usuarios.find((u: any) => u.id === f.usuario_id) : null;
-  if (!usuario && f?.email) usuario = usuarios.find((u: any) => normNome(u.email) === normNome(f.email));
-  if (!usuario) usuario = usuarios.find((u: any) => mesmaPessoa(u.nome, [alvo])) || null;
-  const gestor = usuario?.gestor_id ? usuarios.find((u: any) => u.id === usuario.gestor_id) || null : null;
-  const aprovadores = gestor ? [gestor] : usuarios.filter((u: any) => u.perfil === 'Admin');
+  const f = (rh || []).find((r) => normNome(r.nome) === alvo);
+  let usuario = f?.usuario_id ? usuarios.find((u) => u.id === f.usuario_id) : null;
+  if (!usuario && f?.email) usuario = usuarios.find((u) => normNome(u.email) === normNome(f.email));
+  if (!usuario) usuario = usuarios.find((u) => mesmaPessoa(u.nome, [alvo])) || null;
+  const gestor = usuario?.gestor_id ? usuarios.find((u) => u.id === usuario.gestor_id) || null : null;
+  const aprovadores = gestor ? [gestor] : usuarios.filter((u) => u.perfil === 'Admin');
   const erro = [...new Set([erroUsuarios, erroRh ? motivoDe(erroRh) : ''].filter(Boolean))].join('; ');
   return { usuario, gestor, aprovadores, erro };
 }
@@ -107,7 +107,7 @@ export async function carregarContextoHorario(): Promise<ContextoHorario> {
     supabase.from('horas_extras').select('*').in('status', ['pendente', 'aprovada']).order('inicio', { ascending: false }),
   ]);
   return {
-    feriados: new Set((feriados || []).map((f: any) => String(f.data).slice(0, 10))),
+    feriados: new Set((feriados || []).map((f) => String(f.data).slice(0, 10))),
     extras: extras || [],
     // 7.x (23/10/2026): leitura recusada valia como "nenhum feriado e nenhuma hora extra aprovada" — o relógio contava feriado como dia útil, escondia a hora extra e a pausa automática
     // podia parar uma tarefa que estava em hora extra aprovada. Quem usa o contexto precisa olhar `erro` antes de gravar qualquer pausa.
@@ -168,7 +168,7 @@ export async function horaExtraNoHorario(pessoaNome: string, inicio: Date, fim: 
   const { data, error } = await supabase.from('horas_extras').select('*').in('status', ['pendente', 'aprovada'])
     .lt('inicio', fim.toISOString()).gt('fim', inicio.toISOString());
   if (error) throw new Error(`não deu para conferir se já existe hora extra de ${pessoaNome} nesse horário: ${motivoDe(error)}`);
-  return (data || []).find((x: any) => mesmaPessoa(x.pessoa_nome, [normNome(pessoaNome)])) || null;
+  return (data || []).find((x) => mesmaPessoa(x.pessoa_nome, [normNome(pessoaNome)])) || null;
 }
 
 export async function registrarHoraExtra({ pessoaNome, inicio, fim, motivo, tarefaId, currentUser }: any) {
@@ -235,9 +235,9 @@ export async function decidirHoraExtra(registro: any, aprovar: boolean, currentU
       falhas.push(`Não foi possível avisar quem pediu e quem vai fazer a hora extra: ${erroUsuarios}.`);
     } else {
       const destinos = new Map<string, any>();
-      const solicitante = usuarios.find((u: any) => u.email && normNome(u.email) === normNome(atualizado.solicitado_por_email));
+      const solicitante = usuarios.find((u) => u.email && normNome(u.email) === normNome(atualizado.solicitado_por_email));
       if (solicitante) destinos.set(String(solicitante.id), solicitante);
-      const pessoa = atualizado.usuario_id ? usuarios.find((u: any) => u.id === atualizado.usuario_id) : null;
+      const pessoa = atualizado.usuario_id ? usuarios.find((u) => u.id === atualizado.usuario_id) : null;
       if (pessoa) destinos.set(String(pessoa.id), pessoa);
       const periodo = textoPeriodo(atualizado.inicio, atualizado.fim);
       const texto = aprovar

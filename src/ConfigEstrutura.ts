@@ -41,11 +41,11 @@ export async function perguntasDoItem(itemId: string) {
   const { data: opcoes } = await supabase.from('item_pergunta_opcoes')
     .select('*').in('pergunta_id', perguntas.map(p => p.id)).order('ordem');
   const porPergunta = new Map<string, any[]>();
-  (opcoes || []).forEach((o: any) => {
+  (opcoes || []).forEach((o) => {
     if (!porPergunta.has(o.pergunta_id)) porPergunta.set(o.pergunta_id, []);
     porPergunta.get(o.pergunta_id)!.push(o);
   });
-  return perguntas.map((p: any) => ({ ...p, opcoes: porPergunta.get(p.id) || [] }));
+  return perguntas.map((p) => ({ ...p, opcoes: porPergunta.get(p.id) || [] }));
 }
 
 /** Perguntas de vários itens de uma vez, para a tela da OPL. */
@@ -56,13 +56,13 @@ export async function perguntasDeVariosItens(itemIds: string[]) {
     .select('*, cadastro_itens(id,nome,codigo)').in('item_id', ids).order('ordem');
   if (!perguntas?.length) return [];
   const { data: opcoes } = await supabase.from('item_pergunta_opcoes')
-    .select('*').in('pergunta_id', perguntas.map((p: any) => p.id)).order('ordem');
+    .select('*').in('pergunta_id', perguntas.map((p) => p.id)).order('ordem');
   const porPergunta = new Map<string, any[]>();
-  (opcoes || []).forEach((o: any) => {
+  (opcoes || []).forEach((o) => {
     if (!porPergunta.has(o.pergunta_id)) porPergunta.set(o.pergunta_id, []);
     porPergunta.get(o.pergunta_id)!.push(o);
   });
-  return perguntas.map((p: any) => ({ ...p, opcoes: porPergunta.get(p.id) || [] }));
+  return perguntas.map((p) => ({ ...p, opcoes: porPergunta.get(p.id) || [] }));
 }
 
 /**
@@ -82,14 +82,14 @@ export async function perguntasDaOp() {
   if (error) throw new Error(error.message);
   if (!perguntas?.length) return [];
   const { data: opcoes, error: eo } = await supabase.from('item_pergunta_opcoes')
-    .select('*').in('pergunta_id', perguntas.map((p: any) => p.id)).order('ordem').order('id');
+    .select('*').in('pergunta_id', perguntas.map((p) => p.id)).order('ordem').order('id');
   if (eo) throw new Error(eo.message);
   const porPergunta = new Map<string, any[]>();
-  (opcoes || []).forEach((o: any) => {
+  (opcoes || []).forEach((o) => {
     if (!porPergunta.has(o.pergunta_id)) porPergunta.set(o.pergunta_id, []);
     porPergunta.get(o.pergunta_id)!.push(o);
   });
-  return perguntas.map((p: any) => ({ ...p, opcoes: porPergunta.get(p.id) || [] }));
+  return perguntas.map((p) => ({ ...p, opcoes: porPergunta.get(p.id) || [] }));
 }
 
 /**
@@ -196,7 +196,7 @@ export async function itensSemEstrutura(veiculoId: string, itemIds: string[]) {
   if (!veiculoId || !ids.length) return ids;
   const { data } = await supabase.from('veiculo_item_materiais')
     .select('item_id').eq('veiculo_id', veiculoId).in('item_id', ids);
-  const comEstrutura = new Set((data || []).map((d: any) => String(d.item_id)));
+  const comEstrutura = new Set((data || []).map((d) => String(d.item_id)));
   return ids.filter(id => !comEstrutura.has(id));
 }
 
@@ -205,7 +205,7 @@ export async function perguntasQueMultiplicamNoVeiculo(veiculoId: string) {
   if (!veiculoId) return new Set<string>();
   const linhas = await lerPaginado(() => supabase.from('veiculo_item_materiais').select('multiplicar_pergunta_id')
     .eq('veiculo_id', veiculoId).not('multiplicar_pergunta_id', 'is', null).order('id'));
-  return new Set<string>(linhas.map((l: any) => String(l.multiplicar_pergunta_id)));
+  return new Set<string>(linhas.map((l) => String(l.multiplicar_pergunta_id)));
 }
 
 /**
@@ -291,7 +291,7 @@ export async function regrasDoVeiculo(veiculoId: string) {
     .select('*').eq('veiculo_id', veiculoId).order('ordem').order('criado_em').order('id');
   if (error) throw new Error(error.message);
   if (!regras?.length) return [];
-  const ids = regras.map((r: any) => r.id);
+  const ids = regras.map((r) => r.id);
   const [rc, rm] = await Promise.all([
     supabase.from('veiculo_regra_condicoes').select('*').in('regra_id', ids),
     supabase.from('veiculo_regra_materiais')
@@ -299,9 +299,9 @@ export async function regrasDoVeiculo(veiculoId: string) {
   ]);
   if (rc.error) throw new Error(rc.error.message);
   if (rm.error) throw new Error(rm.error.message);
-  return regras.map((r: any) => ({
+  return regras.map((r) => ({
     ...r,
-    condicoes: (rc.data || []).filter((c: any) => c.regra_id === r.id),
+    condicoes: (rc.data || []).filter((c) => c.regra_id === r.id),
     materiais: (rm.data || []).filter((m: any) => m.regra_id === r.id),
   }));
 }
@@ -330,7 +330,7 @@ export function avaliarRegras(regras: any[], { respostas, vendidosIds, perguntas
   const itensCobertos = new Set<string>();
   const perguntasCobertas = new Set<string>();
   // pergunta de quantidade que o material do item usa para multiplicar (Slimled: "Quantos na frente?") já tem o que fazer: não é "chicote a definir"
-  (materiais || []).forEach((m: any) => { if (m.multiplicar_pergunta_id) perguntasCobertas.add(String(m.multiplicar_pergunta_id)); });
+  (materiais || []).forEach((m) => { if (m.multiplicar_pergunta_id) perguntasCobertas.add(String(m.multiplicar_pergunta_id)); });
   const perguntaDaOpcao = new Map<string, string>();
   (perguntas || []).forEach(p => (p.opcoes || []).forEach((o: any) => perguntaDaOpcao.set(o.id, p.id)));
   aplicadas.forEach(r => r.condicoes.forEach((c: any) => {
@@ -358,9 +358,9 @@ export async function todasAsPerguntas() {
   if (error) throw new Error(error.message);
   if (!perguntas?.length) return [];
   const { data: opcoes, error: eo } = await supabase.from('item_pergunta_opcoes')
-    .select('*').in('pergunta_id', perguntas.map((p: any) => p.id)).order('ordem').order('id');
+    .select('*').in('pergunta_id', perguntas.map((p) => p.id)).order('ordem').order('id');
   if (eo) throw new Error(eo.message);
-  return perguntas.map((p: any) => ({ ...p, opcoes: (opcoes || []).filter((o: any) => o.pergunta_id === p.id) }));
+  return perguntas.map((p) => ({ ...p, opcoes: (opcoes || []).filter((o) => o.pergunta_id === p.id) }));
 }
 
 /**
@@ -546,7 +546,7 @@ export const linhaEhOConjunto = (linha: any, idsConjunto: string[]) => !!linha?.
 
 /** As linhas da venda que a estrutura considera: sem as marcadas "Sem estrutura", MAS o Conjunto Elétrico fica sempre (a marca nele é ignorada: A1749.2611 tinha o conjunto marcado e a gravação da OP achava que a venda não o levava). */
 export function linhasParaEstrutura(vendidos: any[], idsConjunto: string[]) {
-  return (vendidos || []).filter((v: any) => !v?.sem_estrutura || linhaEhOConjunto(v, idsConjunto));
+  return (vendidos || []).filter((v) => !v?.sem_estrutura || linhaEhOConjunto(v, idsConjunto));
 }
 
 /**
@@ -567,13 +567,13 @@ export function vendaTemConjunto(vendidos: any[], idsConjunto: string[]) {
  */
 export async function itensInclusos(vendidos: any[]): Promise<any[]> {
   const lista = (Array.isArray(vendidos) ? vendidos : []).filter(v => v?.item_id);
-  const ids = [...new Set(lista.map((v: any) => String(v.item_id)))];
+  const ids = [...new Set(lista.map((v) => String(v.item_id)))];
   if (!ids.length) return [];
   const { data, error } = await supabase.from('cadastro_itens').select('id,codigo,inclui_item_id').in('id', ids).not('inclui_item_id', 'is', null);
   if (error) throw new Error('não foi possível conferir os itens que vêm incluídos (' + error.message + ')');
   const quem = new Map<string, { qtd: number; de: string[] }>();
   for (const d of (data || [])) {
-    const qtd = lista.filter((v: any) => String(v.item_id) === String(d.id)).reduce((s: number, v: any) => s + (num(v.quantidade) || 1), 0);
+    const qtd = lista.filter((v) => String(v.item_id) === String(d.id)).reduce((s: number, v) => s + (num(v.quantidade) || 1), 0);
     const alvo = String(d.inclui_item_id);
     const x = quem.get(alvo) || { qtd: 0, de: [] };
     x.qtd += qtd; x.de.push(d.codigo || ''); quem.set(alvo, x);
@@ -582,7 +582,7 @@ export async function itensInclusos(vendidos: any[]): Promise<any[]> {
   if (!faltam.length) return [];
   const { data: itens, error: e2 } = await supabase.from('cadastro_itens').select('id,codigo,nome,unidade').in('id', faltam).neq('ativo', false);
   if (e2) throw new Error('não foi possível ler os itens que vêm incluídos (' + e2.message + ')');
-  return (itens || []).map((i: any) => ({
+  return (itens || []).map((i) => ({
     item_id: i.id, codigo: i.codigo || '', nome: i.nome, unidade: i.unidade || 'UN', quantidade: quem.get(String(i.id))!.qtd,
     descricao: `incluso com o item ${quem.get(String(i.id))!.de.filter(Boolean).join(', ')}`, nao_cadastrado: false, incluso: true,
   }));
@@ -641,7 +641,7 @@ export async function respostasDasOps(oplIds: string[]) {
       .select('opl_id,pergunta_id,opcao_id,valor_numerico,automatica').in('opl_id', ids.slice(i, i + 100));
     if (error) throw new Error(error.message);
     // `opcao_id` devolve o valor já unificado ("q:4" nas perguntas de quantidade): quem lê trata como texto opaco
-    (data || []).forEach((r: any) => { (mapa[r.opl_id] ||= {})[r.pergunta_id] = { opcao_id: valorSalvo(r), automatica: !!r.automatica }; });
+    (data || []).forEach((r) => { (mapa[r.opl_id] ||= {})[r.pergunta_id] = { opcao_id: valorSalvo(r), automatica: !!r.automatica }; });
   }
   return mapa;
 }

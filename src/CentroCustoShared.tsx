@@ -266,7 +266,7 @@ export function ModalLancarMedicao({ contrato, currentUser, onClose, onSaved }: 
     supabase.from('centro_custo_despesas').select('valor').eq('despesa_pai_id', contrato.id)
       .then(({ data, error }) => {
         if (error) { setErroLeitura(error.message || 'erro desconhecido'); return; }
-        const pago = (data || []).reduce((s: number, r: any) => s + (Number(r.valor) || 0), 0);
+        const pago = (data || []).reduce((s: number, r) => s + (Number(r.valor) || 0), 0);
         setJaPago(pago); setQtdFeitas((data || []).length);
         const s = sugestao(pago, (data || []).length);
         // só preenche se a pessoa ainda não digitou nada
@@ -527,13 +527,13 @@ export function ModalEditarLancamento({ lancamento, jaPago = 0, medicoes = 0, cu
     const travaRat = await conferirMesesAbertos([mesDoLancamento(lancamento)]);
     if (!travaRat.ok) { alert(travaRat.mensagem); return; }
     const partes = irmaos.length || 1;
-    const somaTotal = irmaos.reduce((s: number, x: any) => s + (Number(x.valor) || 0), 0);
+    const somaTotal = irmaos.reduce((s: number, x) => s + (Number(x.valor) || 0), 0);
     if (!await confirmar(`Excluir o rateio inteiro?\n\n${lancamento.descricao}\n${partes} parte(s), ${moeda(somaTotal)} no total.\n\nTodas as partes saem dos totais dos centros na hora. Fica registrado na auditoria quem excluiu.`)) return;
     setSalvando(true);
     const { error } = await supabase.from('centro_custo_despesas').delete().eq('rateio_grupo_id', lancamento.rateio_grupo_id);
     setSalvando(false);
     if (error) { alert('Não foi possível excluir: ' + error.message); return; }
-    irmaos.forEach((x: any) => logChange({ module: 'financeiro', entityType: 'centro_custo_despesas', entityId: x.id, changeType: 'DELETE', oldRow: { ...lancamento, id: x.id, centro_custo_id: x.centro_custo_id, valor: x.valor }, newRow: null, user: currentUser }));
+    irmaos.forEach((x) => logChange({ module: 'financeiro', entityType: 'centro_custo_despesas', entityId: x.id, changeType: 'DELETE', oldRow: { ...lancamento, id: x.id, centro_custo_id: x.centro_custo_id, valor: x.valor }, newRow: null, user: currentUser }));
     onSalvo?.();
     onClose();
   };
@@ -615,7 +615,7 @@ export function ModalEditarLancamento({ lancamento, jaPago = 0, medicoes = 0, cu
               <label className="acn-label" htmlFor="el-cat">Categoria</label>
               <select id="el-cat" className="acn-input" value={categoriaId} onChange={e => setCategoriaId(e.target.value)}>
                 <option value="">— Sem categoria —</option>
-                {categorias.filter((c: any) => c.ativo || c.id === categoriaId).map((c: any) => <option key={c.id} value={c.id}>{c.nome}{c.ativo ? '' : ' (desativada)'}</option>)}
+                {categorias.filter((c) => c.ativo || c.id === categoriaId).map((c) => <option key={c.id} value={c.id}>{c.nome}{c.ativo ? '' : ' (desativada)'}</option>)}
               </select>
             </div>
             <div className="form-group">
@@ -642,7 +642,7 @@ export function ModalEditarLancamento({ lancamento, jaPago = 0, medicoes = 0, cu
           )}
           {lancamento?.rateio_grupo_id && (
             <Faixa tom="info">
-              Esta despesa é uma parte de um <strong>rateio</strong>{irmaos.length ? ` (${irmaos.length} partes: ${irmaos.map((x: any) => `${x.centro_custo_id === lancamento.centro_custo_id ? 'esta' : 'outra'} ${moeda(x.valor)}${x.rateio_percentual != null ? ` · ${String(Number(x.rateio_percentual)).replace('.', ',')}%` : ''}`).join(' | ')})` : ''}.
+              Esta despesa é uma parte de um <strong>rateio</strong>{irmaos.length ? ` (${irmaos.length} partes: ${irmaos.map((x) => `${x.centro_custo_id === lancamento.centro_custo_id ? 'esta' : 'outra'} ${moeda(x.valor)}${x.rateio_percentual != null ? ` · ${String(Number(x.rateio_percentual)).replace('.', ',')}%` : ''}`).join(' | ')})` : ''}.
               Mudar o valor ou o centro de uma parte não refaz as outras.
             </Faixa>
           )}

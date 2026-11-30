@@ -41,7 +41,7 @@ export async function buscarEndereco(texto: string): Promise<Ponto[]> {
   if (q.length < 3) throw new Error('escreva ao menos 3 letras do endereço ou da cidade');
   const dados = await buscar(`${NOMINATIM}?format=jsonv2&limit=5&countrycodes=br&addressdetails=0&q=${encodeURIComponent(q)}`);
   return (Array.isArray(dados) ? dados : [])
-    .map((d: any) => ({ texto: String(d.display_name || q), lat: Number(d.lat), lng: Number(d.lon) }))
+    .map((d) => ({ texto: String(d.display_name || q), lat: Number(d.lat), lng: Number(d.lon) }))
     .filter((p: Ponto) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
 }
 
@@ -125,7 +125,7 @@ export async function calcularRota({ origem, paradas, idaEVolta, otimizar }: { o
 
 function montar(legs: any[], seq: Ponto[], assinatura: string, otimizada: boolean, ordem: string[]): RotaCalculada {
   if (!Array.isArray(legs) || legs.length !== seq.length - 1) throw new Error('a resposta do serviço de rotas veio incompleta');
-  const pernas: PernaDaRota[] = legs.map((l: any, i: number) => ({
+  const pernas: PernaDaRota[] = legs.map((l, i: number) => ({
     de: seq[i].texto, para: seq[i + 1].texto, km: Math.round(Number(l.distance) / 100) / 10, horas: Math.round((Number(l.duration) / 3600) * 100) / 100,
   }));
   return {

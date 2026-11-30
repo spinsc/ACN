@@ -40,7 +40,7 @@ export function anexarCargos<T extends { id: string }>(funcs: T[], cargos: Cargo
 export async function salvarCargosDaPessoa(funcionarioId: string, cargoIds: string[], cargos: CargoRH[]): Promise<string | null> {
   const { data: atuais, error: erroLer } = await supabase.from('rh_funcionario_cargos').select('cargo_id').eq('funcionario_id', funcionarioId);
   if (erroLer || !atuais) return erroLer?.message || 'sem resposta';
-  const tem = new Set(atuais.map((a: any) => a.cargo_id));
+  const tem = new Set(atuais.map((a) => a.cargo_id));
   const quer = new Set(cargoIds);
   const sai = [...tem].filter(i => !quer.has(i));
   const entra = [...quer].filter(i => !tem.has(i));

@@ -250,7 +250,7 @@ export async function lerContextoDaProntidao(ops: any[]) {
     if (fc.erro) return { ctx: null, erro: fc.erro };
     const cat = await lerCatalogoCitado(ops);
     if (cat.erro) return { ctx: null, erro: cat.erro };
-    const fi = await lerFiscalDosItens(cat.catalogo.map((i: any) => i.id));
+    const fi = await lerFiscalDosItens(cat.catalogo.map((i) => i.id));
     if (fi.erro) return { ctx: null, erro: fi.erro };
     return { ctx: { clientes, fiscaisDosClientes: fc.mapa, catalogo: cat.catalogo, fiscaisDosItens: fi.mapa, emitentes: em.lista }, erro: '' };
   } catch (e: any) {
@@ -288,7 +288,7 @@ export async function lerCatalogoCitado(ops: any[]) {
 export async function lerOpsComNota() {
   try {
     const todas = await lerPaginado(() => supabase.from('oples').select('id,opl,cliente_nome,status_geral,tipo_projeto,fluxo_entrega,itens_vendidos,numero_nf,numero_nf_servico').or('numero_nf.neq.,numero_nf_servico.neq.').order('id'));
-    const ops = todas.filter((o: any) => String(o.numero_nf || '').trim() || String(o.numero_nf_servico || '').trim());
+    const ops = todas.filter((o) => String(o.numero_nf || '').trim() || String(o.numero_nf_servico || '').trim());
     const cat = await lerCatalogoCitado(ops);
     if (cat.erro) return { ops: [] as any[], catalogo: [] as any[], erro: cat.erro };
     return { ops, catalogo: cat.catalogo, erro: '' };
@@ -326,7 +326,7 @@ export async function ligarOpsAoCliente(ops: any[], cliente: any, usuario: Usuar
     const bloco = lista.slice(i, i + 100);
     const { data, error } = await supabase.from('oples').update({ cliente_id: cliente.id }).in('id', bloco.map(o => o.id)).is('cliente_id', null).select('id');
     if (error) return { ok: false, erro: `${explicarErroDoBanco(error)}${ligadas ? ` (${ligadas} OP(s) já foram ligadas antes de parar.)` : ''}`, ligadas };
-    const ids = new Set((data || []).map((l: any) => l.id));
+    const ids = new Set((data || []).map((l) => l.id));
     ligadas += ids.size;
     for (const o of bloco) if (ids.has(o.id)) confirmadas.push(o);
   }
@@ -351,14 +351,14 @@ export async function lerNotasDaOp(op: Opl) {
     const { data: notas, error } = await supabase.from('fiscal_notas')
       .select('chave, emitente_cnpj, emitente_nome, serie, numero, emissao_dia, autorizada, cstat, destinatario_nome, bloqueios, alertas').in('numero', numeros);
     if (error) return { ...vazio, erro: explicarErroDoBanco(error) };
-    const chaves = (notas || []).map((n: any) => n.chave);
+    const chaves = (notas || []).map((n) => n.chave);
     let eventos: any[] = [];
     if (chaves.length) {
       const r = await supabase.from('fiscal_eventos').select('chave, tp_evento').in('chave', chaves);
       if (r.error) return { ...vazio, erro: explicarErroDoBanco(r.error) };
       eventos = r.data || [];
     }
-    return { notas: notas || [], eventos, codigoDoCnpj: new Map<string, string>(em.lista.map((e: any) => [soDigitos(e.cnpj), e.codigo])), erro: '' };
+    return { notas: notas || [], eventos, codigoDoCnpj: new Map<string, string>(em.lista.map((e) => [soDigitos(e.cnpj), e.codigo])), erro: '' };
   } catch (e: any) {
     return { ...vazio, erro: explicarErroDoBanco(e) };
   }

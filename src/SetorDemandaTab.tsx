@@ -914,8 +914,8 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   };
 
   const agruparPorStatusDemanda = filtro === 'Todos';
-  const demandasAtivas     = agruparPorStatusDemanda ? demandas.filter((d:any) => d.status !== 'Concluido') : demandas;
-  const demandasConcluidas = agruparPorStatusDemanda ? demandas.filter((d:any) => d.status === 'Concluido') : [];
+  const demandasAtivas     = agruparPorStatusDemanda ? demandas.filter((d) => d.status !== 'Concluido') : demandas;
+  const demandasConcluidas = agruparPorStatusDemanda ? demandas.filter((d) => d.status === 'Concluido') : [];
 
   // Usados nas duas disposições (setor comum e tela única do Compras)
   const cardDemandas = (

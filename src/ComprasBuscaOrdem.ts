@@ -42,7 +42,7 @@ export function textoDeBuscaDoPedido(p: any, podeVerValor: boolean, departamento
     const dia = diaBR(v);
     if (dia && /(data|prazo|prev|coletado|descartado)/i.test(k)) partes.push(dia);
   }
-  const dep = (departamentos || []).find((d: any) => d.id === p?.departamento_id);
+  const dep = (departamentos || []).find((d) => d.id === p?.departamento_id);
   if (dep?.nome) partes.push(dep.nome);
   for (const i of Array.isArray(p?.itens) ? p.itens : []) {
     for (const k of ['nome', 'descricao', 'fornecedor_sugerido', 'codigo']) if (i?.[k]) partes.push(String(i[k]));

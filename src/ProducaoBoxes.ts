@@ -60,7 +60,7 @@ export function planejarTrocaDeBox(op: Opl, novos: string[], quem: string | null
   const ordenados = BOXES.filter(b => novos.includes(b));
   const atuais = boxesDaOp(op);
   if (mesmosBoxes(atuais, ordenados)) return null;
-  const hist: PassagemPorBox[] = Array.isArray(op?.boxes_historico) ? op.boxes_historico.map((p: any) => ({ ...p })) : [];
+  const hist: PassagemPorBox[] = Array.isArray(op?.boxes_historico) ? op.boxes_historico.map((p) => ({ ...p })) : [];
   // a última passagem aberta é a do BOX de antes; se a OP já tinha BOX mas nenhum histórico (não deveria), registra o que havia
   const aberta = [...hist].reverse().find(p => !p.saiu_em);
   if (aberta) aberta.saiu_em = agoraISO;

@@ -1013,8 +1013,8 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
     if (error) { setErroTelecom(error.message); return; }
     const agora = Date.now(), em7 = agora + 7 * 86400000, ha30 = agora - 30 * 86400000;
     const lista = data || [];
-    const pend = lista.filter((i: any) => i.status === 'pendente' && i.analise_solicitacoes?.status === 'em_andamento');
-    const concluidas30 = lista.filter((i: any) => i.status === 'analisado' && i.analisado_em && new Date(i.analisado_em).getTime() >= ha30).length;
+    const pend = lista.filter((i) => i.status === 'pendente' && i.analise_solicitacoes?.status === 'em_andamento');
+    const concluidas30 = lista.filter((i) => i.status === 'analisado' && i.analisado_em && new Date(i.analisado_em).getTime() >= ha30).length;
     // data de disputa do processo de origem (mesma regra da lista do Telecom, em AnaliseWidget): licitação = data_disputa (com hora); card do CRM = data_sessao (só o dia)
     const idsDe = (o: string) => [...new Set(pend.map((i: any) => i.analise_solicitacoes).filter((x: any) => x?.origem === o && x?.origem_id).map((x: any) => x.origem_id))];
     const lic = idsDe('licitacao'), crm = idsDe('crm');
@@ -1078,8 +1078,8 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       const demandasData = demandasRes.data || [];
       Object.entries(SETOR_MAP).forEach(([key, setorNome]) => {
         const vals = demandasData
-          .filter((d: any) => d.setor_destino === setorNome)
-          .map((d: any) => Number(d.tempo_execucao_horas))
+          .filter((d) => d.setor_destino === setorNome)
+          .map((d) => Number(d.tempo_execucao_horas))
           .filter(v => v > 0);
         medias[key] = vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
       });
@@ -1118,7 +1118,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
         },
       },
     });
-    }).catch((e: any) => { if (!tratarFalhaDeArquivoNovo(e)) console.error('Falha ao abrir o gráfico:', e); });
+    }).catch((e) => { if (!tratarFalhaDeArquivoNovo(e)) console.error('Falha ao abrir o gráfico:', e); });
     return () => { cancelado = true; if (chartRef.current) { chartRef.current.destroy(); chartRef.current = null; } };
   }, [activeTab, realizados]);
 

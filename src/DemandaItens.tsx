@@ -116,17 +116,17 @@ export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categor
       buscarPorPalavras(supabase.from('cadastro_itens').select('id,codigo,nome,unidade,setor_separacao'), ['nome_norm', 'codigo_norm'], q).limit(6),
     ]);
     // modelos da categoria do setor (ex.: Chicote) aparecem primeiro
-    const produtos = [...(p.data || [])].sort((a: any, b: any) =>
+    const produtos = [...(p.data || [])].sort((a, b) =>
       Number(b.categoria === categoriaPreferida) - Number(a.categoria === categoriaPreferida));
     // quais produtos têm estrutura
-    const ids = produtos.map((x: any) => x.id);
+    const ids = produtos.map((x) => x.id);
     let comEstrutura = new Set<string>();
     if (ids.length) {
       const { data } = await supabase.from('cadastro_produtos_itens').select('produto_id').in('produto_id', ids);
-      comEstrutura = new Set((data || []).map((x: any) => x.produto_id));
+      comEstrutura = new Set((data || []).map((x) => x.produto_id));
     }
     setSugestoes([
-      ...produtos.map((x: any) => ({ ...x, tipo: 'produto', temEstrutura: comEstrutura.has(x.id) })),
+      ...produtos.map((x) => ({ ...x, tipo: 'produto', temEstrutura: comEstrutura.has(x.id) })),
       ...(i.data || []).map((x: any) => ({ ...x, tipo: 'item' })),
     ]);
     setAberto(true);
@@ -378,7 +378,7 @@ export function VinculosEditor({ vinculos, onChange, tipos = TIPOS_DEMANDA_AVULS
     let vivo = true;
     supabase.from('oples').select('id,opl,cliente_nome,modelo').ilike('opl', `${base}/%`).order('opl').then(({ data }) => {
       if (!vivo) return;
-      const faltam = (data || []).filter((o: any) => !vinculos.some(v => v.tipo === 'op' && String(v.id) === String(o.id)));
+      const faltam = (data || []).filter((o) => !vinculos.some(v => v.tipo === 'op' && String(v.id) === String(o.id)));
       setLote(faltam.length ? { base, ops: faltam } : null);
     });
     return () => { vivo = false; };
@@ -386,7 +386,7 @@ export function VinculosEditor({ vinculos, onChange, tipos = TIPOS_DEMANDA_AVULS
 
   const adicionarLote = () => {
     if (!lote) return;
-    onChange([...vinculos, ...lote.ops.map((o: any) => ({ tipo: 'op', id: String(o.id), descricao: `${o.opl} — ${o.cliente_nome || o.modelo || ''}`.replace(/ — $/, '') }))]);
+    onChange([...vinculos, ...lote.ops.map((o) => ({ tipo: 'op', id: String(o.id), descricao: `${o.opl} — ${o.cliente_nome || o.modelo || ''}`.replace(/ — $/, '') }))]);
   };
 
   return (
@@ -463,7 +463,7 @@ export async function sugerirFabricacao(ops: any[]) {
   const { data } = await supabase.from('cadastro_itens')
     .select('id,nome,origem_producao,setor_fabricante')
     .in('id', ids as string[]).eq('origem_producao', 'interna');
-  const porId = new Map((data || []).map((i: any) => [i.id, i]));
+  const porId = new Map((data || []).map((i) => [i.id, i]));
   if (!porId.size) return vazio;
 
   const achados: any[] = [];

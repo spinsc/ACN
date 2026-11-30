@@ -183,7 +183,7 @@ export function proximasDatas(hoje: string, datasDaEmpresa: any[], { limite = 5,
   const ano = +hoje.slice(0, 4);
   const ate = somarDias(hoje, dias);
   const feriados = [...feriadosDoAno(ano), ...feriadosDoAno(ano + 1)].map(f => ({ ...f, detalhe: `${DIAS_DA_SEMANA[diaDaSemana(f.data)]} · ${f.detalhe}` }));
-  const empresa: DataDoCalendario[] = (datasDaEmpresa || []).map((d: any) => ({
+  const empresa: DataDoCalendario[] = (datasDaEmpresa || []).map((d) => ({
     data: String(d.data).slice(0, 10), titulo: d.titulo, hora: d.hora || null, tipo: 'empresa' as const,
     detalhe: [horaCurta(d.hora), d.local].filter(Boolean).join(' · ') || DIAS_DA_SEMANA[diaDaSemana(String(d.data).slice(0, 10))],
   }));

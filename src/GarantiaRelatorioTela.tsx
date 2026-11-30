@@ -40,7 +40,7 @@ export default function GarantiaRelatorioTela({ fichas, currentUser, onFechar }:
           {modelo.criterio.map((c: string, i: number) => <div key={i} className="acn-ajuda">{c}</div>)}
 
           <div className="acn-kpis" data-rel-resumo>
-            {modelo.resumo.map((r: any) => (
+            {modelo.resumo.map((r) => (
               <div key={r.rotulo} className={`acn-kpi${r.tom ? ' ' + r.tom : ''}`}>
                 <div className="rot">{r.rotulo}</div>
                 <div className="val">{r.valor}</div>
@@ -48,7 +48,7 @@ export default function GarantiaRelatorioTela({ fichas, currentUser, onFechar }:
             ))}
           </div>
 
-          {modelo.secoes.map((s: any) => (
+          {modelo.secoes.map((s) => (
             <div key={s.id} className="acn-gar-secao" data-rel-secao={s.id}>
               <div className="acn-pdp-rotulo">{s.titulo}</div>
               {s.info && <div className="acn-ajuda">{s.info}</div>}
@@ -60,7 +60,7 @@ export default function GarantiaRelatorioTela({ fichas, currentUser, onFechar }:
                       {s.body.map((linha: any[], i: number) => (
                         <tr key={i}>{linha.map((c, j) => <td key={j} className={(s.colunasDir || []).includes(j) ? 'acn-dir' : ''}>{c}</td>)}</tr>
                       ))}
-                      {s.rodape && <tr className="acn-gar-rel-total">{s.rodape.map((c: any, j: number) => <td key={j} className={(s.colunasDir || []).includes(j) ? 'acn-dir' : ''}><strong>{c}</strong></td>)}</tr>}
+                      {s.rodape && <tr className="acn-gar-rel-total">{s.rodape.map((c, j: number) => <td key={j} className={(s.colunasDir || []).includes(j) ? 'acn-dir' : ''}><strong>{c}</strong></td>)}</tr>}
                     </tbody>
                   </table>
                 </div>

@@ -39,7 +39,7 @@ export default function PontoDoPedido({ pedido, ponto }: { pedido: any; ponto: {
     (async () => {
       const r = await lerDiasDaPessoa(ficha.id, primeiroDiaDoMes(dia));
       if (!vivo) return;
-      const linha = (r.dados || []).find((d: any) => String(d.dia).slice(0, 10) === dia);
+      const linha = (r.dados || []).find((d) => String(d.dia).slice(0, 10) === dia);
       setLeitura({ carregando: false, erro: r.erro || '', valores: linha?.valores || null });
     })();
     return () => { vivo = false; };

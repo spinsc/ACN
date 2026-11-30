@@ -288,7 +288,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   // Prazo (24/11/2026): a OP com veículo (adaptação) pede os DIAS depois da chegada; o que sai embalado (envio, OS) segue pedindo a DATA. No fluxo misto vale cada um para as unidades do seu fluxo.
   // 25/11/2026 (pedido do usuário): a OP "Somente serviço de terceiro" não espera carro nenhum na matriz (o serviço é feito por quem é de fora), então o prazo dela é uma DATA, como no envio; não tem mão de obra nem previsão de chegada do veículo
   const soServicoDeTerceiro = form.tipo === 'OP' && !ehVendaEnvio && !ehFluxoMisto && soTerceiros(fluxoEf);
-  const pedeDocumentoDoCliente = form.tipo === 'OP' && fluxoPedeDocumentoDoCliente(ehFluxoMisto ? grupos.map((g: any) => g.fluxo) : [fluxoEf]);
+  const pedeDocumentoDoCliente = form.tipo === 'OP' && fluxoPedeDocumentoDoCliente(ehFluxoMisto ? grupos.map((g) => g.fluxo) : [fluxoEf]);
   // 27/11/2026: cliente já ligado (escolhido da lista ou vindo do card do CRM) e com documento no cadastro: o campo vem preenchido; falha de leitura só deixa o campo para digitar
   useEffect(() => {
     if (!form._cliente_id || form.cliente_documento) return;
@@ -299,11 +299,11 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
     });
     return () => { vivo = false; };
   }, [form._cliente_id]);
-  const temUnidadeDeAdaptacao = form.tipo === 'OP' && !ehVendaEnvio && !soServicoDeTerceiro && (ehFluxoMisto ? grupos.some((g: any) => !grupoEhDeEnvio(g)) : !soEnvio(fluxoEf));
-  const temUnidadeDeEnvio = form.tipo !== 'OP' || ehVendaEnvio || soServicoDeTerceiro || (ehFluxoMisto ? grupos.some((g: any) => grupoEhDeEnvio(g)) : soEnvio(fluxoEf));
+  const temUnidadeDeAdaptacao = form.tipo === 'OP' && !ehVendaEnvio && !soServicoDeTerceiro && (ehFluxoMisto ? grupos.some((g) => !grupoEhDeEnvio(g)) : !soEnvio(fluxoEf));
+  const temUnidadeDeEnvio = form.tipo !== 'OP' || ehVendaEnvio || soServicoDeTerceiro || (ehFluxoMisto ? grupos.some((g) => grupoEhDeEnvio(g)) : soEnvio(fluxoEf));
   // Fluxo misto: a regra "veículo obrigatório" é da Administração POR FLUXO, então lê-se uma vez para cada fluxo que os grupos escolheram (uma leitura que falha barra o salvar, como na venda comum)
   const [modosPorFluxo, setModosPorFluxo] = useState<Record<string, { modo: string; erro: string | null }>>({});
-  const fluxosDosGrupos = ehFluxoMisto ? [...new Set(grupos.map((g: any) => g.fluxo).filter(Boolean))].sort().join(',') : '';
+  const fluxosDosGrupos = ehFluxoMisto ? [...new Set(grupos.map((g) => g.fluxo).filter(Boolean))].sort().join(',') : '';
   useEffect(() => {
     if (!fluxosDosGrupos) return;
     let vivo = true;
@@ -553,7 +553,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
     // aparece (a venda leva o Conjunto Elétrico e algum item tem pergunta) e há veículo escolhido — sem veículo as respostas nem são gravadas. Lote misto não mostra o bloco.
     const recusaCarro = recusaPorPerguntasDoCarro({
       tipo: form.tipo, loteMisto: loteEhMisto, pendentes: perguntasCarroPendentes,
-      temVeiculo: !!form.veiculo_id || (form.veiculos || []).some((u: any) => !!u?.veiculo_id),
+      temVeiculo: !!form.veiculo_id || (form.veiculos || []).some((u) => !!u?.veiculo_id),
     });
     if (recusaCarro) { setErro(recusaCarro); return; }
     // R17 (13/10/2026): o CEP de entrega, quando informado, precisa ser válido (a mesma conferência da embalagem); continua opcional aqui
@@ -595,7 +595,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
         // 7.x: leitura que falha pulava a conferência do número repetido em silêncio — num lote, a gravação parava no meio ao bater num número existente
         if (errExistentes) { setErro(`Não foi possível conferir se o número da OP já existe (${errExistentes.message}). Tente de novo.`); setSalvando(false); return; }
         if (existentes?.length) {
-          setErro(`Já existe OP com este número: ${existentes.map((e: any) => e.opl).join(', ')}. Use um número diferente.`);
+          setErro(`Já existe OP com este número: ${existentes.map((e) => e.opl).join(', ')}. Use um número diferente.`);
           setSalvando(false);
           return;
         }

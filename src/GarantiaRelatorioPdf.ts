@@ -25,8 +25,8 @@ export async function emitirRelatorioGarantia(modelo: any, { salvar = true } = {
       headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 7, cellPadding: 1.6 },
       bodyStyles: { fontSize: 7, cellPadding: 1.4, textColor: 20 },
       alternateRowStyles: { fillColor: [248, 250, 252] },
-      columnStyles: Object.fromEntries(head.map((_: any, c: number) => [c, colunasDir.includes(c) ? { halign: 'right' } : {}])),
-      didParseCell: (d: any) => {
+      columnStyles: Object.fromEntries(head.map((_, c: number) => [c, colunasDir.includes(c) ? { halign: 'right' } : {}])),
+      didParseCell: (d) => {
         if (d.section !== 'body') return;
         if (rodape && d.row.index === body.length) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = [226, 232, 240]; }
         // a coluna de dias entra em destaque quando passa do prazo (a conta é a do modelo: o texto já é o número de dias)

@@ -51,7 +51,7 @@ function empilhar(barras: Omit<Barra, 'faixa'>[]): { barras: Barra[]; faixas: nu
 export function montarAgenda(viagens: any[], frota: any[], inicio: string, dias: number, hoje: string, reservas: any[] = []) {
   const fim = somarDias(inicio, dias - 1);
   const janela = { de: inicio, ate: fim };
-  const visiveis = (viagens || []).filter(v => OCUPAM.includes(statusDaViagem(v))).map(v => ({ v, per: periodoDaViagem(v, hoje) })).filter((x: any) => x.per && seSobrepoem(x.per, janela));
+  const visiveis = (viagens || []).filter(v => OCUPAM.includes(statusDaViagem(v))).map(v => ({ v, per: periodoDaViagem(v, hoje) })).filter((x) => x.per && seSobrepoem(x.per, janela));
   const barraDe = (x: any): Omit<Barra, 'faixa'> => {
     const de = Math.max(0, diferenca(inicio, x.per.de)), ate = Math.min(dias - 1, diferenca(inicio, x.per.ate));
     return { viagem: x.v, de, ate, deOntem: x.per.de < inicio, paraDepois: x.per.ate > fim };
@@ -63,14 +63,14 @@ export function montarAgenda(viagens: any[], frota: any[], inicio: string, dias:
   };
 
   const veiculos: LinhaDaAgenda[] = [];
-  for (const f of (frota || []).filter(f => f.ativo || visiveis.some((x: any) => String(x.v.frota_id) === String(f.id)) || reservasVisiveis.some(x => String(x.r.frota_id) === String(f.id)))) {
+  for (const f of (frota || []).filter(f => f.ativo || visiveis.some((x) => String(x.v.frota_id) === String(f.id)) || reservasVisiveis.some(x => String(x.r.frota_id) === String(f.id)))) {
     const e = empilhar([
-      ...visiveis.filter((x: any) => String(x.v.frota_id) === String(f.id)).map(barraDe),
+      ...visiveis.filter((x) => String(x.v.frota_id) === String(f.id)).map(barraDe),
       ...reservasVisiveis.filter(x => String(x.r.frota_id) === String(f.id)).map(barraDaReserva),
     ]);
     veiculos.push({ chave: 'v' + f.id, rotulo: f.apelido, sub: f.placa, ...e });
   }
-  const semVeiculo = visiveis.filter((x: any) => !x.v.frota_id).map(barraDe);
+  const semVeiculo = visiveis.filter((x) => !x.v.frota_id).map(barraDe);
   if (semVeiculo.length) { const e = empilhar(semVeiculo); veiculos.push({ chave: 'sem', rotulo: 'Sem veículo definido', ...e, conflito: false }); }
 
   const gente = new Map<string, string>();

@@ -40,11 +40,11 @@ export default function ExcluirFormacaoModal({ id, raizId = null, nome = '', atu
   }, [id, raizId]);
 
   const lista = familia.lista;
-  const eu = lista.find((l: any) => String(l.id) === String(id));
+  const eu = lista.find((l) => String(l.id) === String(id));
   const varias = lista.length > 1;
   const permitidos = useMemo(() => escoposPermitidos(currentUser, lista, id), [currentUser, lista, id]);
   const podeAlgo = permitidos.versao || permitidos.formacao;
-  const versoes = lista.map((v: any) => 'v' + (v.versao || 1)).join(', ');
+  const versoes = lista.map((v) => 'v' + (v.versao || 1)).join(', ');
 
   // começa pela escolha mais conservadora: só a versão aberta (quando a pessoa pode); formação de uma versão só não tem escolha
   useEffect(() => {

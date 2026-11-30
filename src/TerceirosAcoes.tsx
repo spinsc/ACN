@@ -38,9 +38,9 @@ export function itensDoMenu(movimentos: any[], aoEscolher: (m: any) => void, ext
 export function extrasDoServico(servicos: any[], { aoAbrir, aoAbrirOrdem, aoImprimir }: { aoAbrir?: () => void; aoAbrirOrdem?: (id: string) => void; aoImprimir?: (s: any[]) => void }) {
   const l: any[] = [];
   if (aoAbrir) l.push({ rotulo: servicos.length > 1 ? 'Abrir os carros do grupo' : 'Abrir', icone: mdiOpenInNew, onClick: aoAbrir });
-  const naOrdem = servicos.find((s: any) => s.ordem_id && s.ordem_status !== 'cancelada');
+  const naOrdem = servicos.find((s) => s.ordem_id && s.ordem_status !== 'cancelada');
   if (naOrdem && aoAbrirOrdem) l.push({ rotulo: `Abrir a ordem ${naOrdem.ordem_numero || 'de serviço'}`, icone: mdiClipboardTextOutline, onClick: () => aoAbrirOrdem(naOrdem.ordem_id) });
-  if (aoImprimir && servicos.some((s: any) => s.status !== 'cancelado')) l.push({ rotulo: 'Imprimir contrato', icone: mdiPrinterOutline, onClick: () => aoImprimir(servicos) });
+  if (aoImprimir && servicos.some((s) => s.status !== 'cancelado')) l.push({ rotulo: 'Imprimir contrato', icone: mdiPrinterOutline, onClick: () => aoImprimir(servicos) });
   return l;
 }
 

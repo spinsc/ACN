@@ -29,7 +29,7 @@ export async function carregarComprasDeOp() {
   if (comValor.erro) throw new Error('Não foi possível ler os valores das compras: ' + comValor.erro);
   const compras = comValor.pedidos;
   const faturamentos: any[] = [];
-  const ids = compras.map((c: any) => c.id);
+  const ids = compras.map((c) => c.id);
   for (let i = 0; i < ids.length; i += 150) {
     const { data, error } = await supabase.from('pcp_pedidos_faturamento').select('id,pedido_id,valor,data_pagamento').in('pedido_id', ids.slice(i, i + 150));
     if (error) throw error;
@@ -58,7 +58,7 @@ export default function CustoPorOpTab({ currentUser }: any) {
     setCarregando(true); setErro('');
     carregarComprasDeOp()
       .then(setDados)
-      .catch((e: any) => setErro(e?.message || String(e)))
+      .catch((e) => setErro(e?.message || String(e)))
       .finally(() => setCarregando(false));
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
@@ -72,7 +72,7 @@ export default function CustoPorOpTab({ currentUser }: any) {
   const ops = useMemo(() => agruparPorOp(filtrados), [filtrados]);
   const total = useMemo(() => {
     const s = { compras: 0, realizado: 0, comprometido: 0, previsto: 0 };
-    ops.forEach((o: any) => { s.compras += o.compras; s.realizado += o.realizado; s.comprometido += o.comprometido; s.previsto += o.previsto; });
+    ops.forEach((o) => { s.compras += o.compras; s.realizado += o.realizado; s.comprometido += o.comprometido; s.previsto += o.previsto; });
     const r2 = (v: number) => Math.round(v * 100) / 100;
     return { compras: s.compras, realizado: r2(s.realizado), comprometido: r2(s.comprometido), previsto: r2(s.previsto), total: r2(s.realizado + s.comprometido) };
   }, [ops]);
@@ -91,7 +91,7 @@ export default function CustoPorOpTab({ currentUser }: any) {
           colunas: [{ rotulo: 'OP', largura: 16 }, { rotulo: 'Cliente / modelo', largura: 32 }, { rotulo: 'Compras', formato: 'inteiro' }, { rotulo: 'Realizado', formato: 'moeda' },
             { rotulo: 'Comprometido', formato: 'moeda' }, { rotulo: 'Total gasto', formato: 'moeda' }, { rotulo: 'Previsto (sem aprovação)', formato: 'moeda', largura: 24 }, { rotulo: 'Centros', largura: 28 }],
           linhas: [
-            ...ops.map((o: any) => [numeroDaOp(o.rotulo) || '(sem número)', restoDaOp(o.rotulo), o.compras, o.realizado, o.comprometido, o.total, o.previsto, centrosDasOps(o)]),
+            ...ops.map((o) => [numeroDaOp(o.rotulo) || '(sem número)', restoDaOp(o.rotulo), o.compras, o.realizado, o.comprometido, o.total, o.previsto, centrosDasOps(o)]),
             ['TOTAL', '', total.compras, total.realizado, total.comprometido, total.total, total.previsto, ''],
           ],
         },
@@ -152,7 +152,7 @@ export default function CustoPorOpTab({ currentUser }: any) {
               <table className="acn-tabela acn-compacta">
                 <thead><tr><th /><th>OP</th><th>Compras</th><th>Realizado</th><th>Comprometido</th><th>Total gasto</th><th>Centros</th><th /></tr></thead>
                 <tbody>
-                  {ops.map((o: any) => {
+                  {ops.map((o) => {
                     const aberta = abertas.has(o.opId);
                     return (
                       <React.Fragment key={o.opId}>

@@ -47,7 +47,7 @@ async function prepararBom(o: any, setter: (v: any) => void) {
     // não apagar o que a pessoa já digitou nesse intervalo (mesmo cuidado de 29/09/2026 na janela da Engenharia)
     setter((atuais: any[]) => {
       const ja = new Set((atuais || []).map(chaveLinha));
-      return [...(atuais || []), ...sugerida.filter((l: any) => !ja.has(chaveLinha(l)))];
+      return [...(atuais || []), ...sugerida.filter((l) => !ja.has(chaveLinha(l)))];
     });
   }
 }

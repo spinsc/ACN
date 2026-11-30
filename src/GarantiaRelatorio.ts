@@ -44,18 +44,18 @@ export function montarRelatorio(fichas: any[], qualquerDia: string, hoje: string
 
   const abertosNaSemana = todas.filter(g => naSemana(diaLocalDoCarimbo(g.criado_em)));
   const encerradosNaSemana = todas.filter(g => g.situacao === 'encerrado' && naSemana(diaLocalDoCarimbo(g.encerramento?.em)));
-  const canceladosNaSemana = todas.filter(g => g.situacao === 'cancelado' && lista(g.historico).some((e: any) => e.tipo === 'cancelado' && naSemana(doEvento(e))));
+  const canceladosNaSemana = todas.filter(g => g.situacao === 'cancelado' && lista(g.historico).some((e) => e.tipo === 'cancelado' && naSemana(doEvento(e))));
   const movimentados = todas.filter(g => eventosDaSemana(g).length > 0).sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
   const emAberto = todas.filter(g => g.situacao === 'aberto');
   const parados = emAberto.filter(g => estaParada(g, hoje)).sort((a, b) => diasParada(b, hoje) - diasParada(a, hoje));
 
   const pecas = emAberto.flatMap(g => pecasPendentes(g, hoje).map((p: any) => ({ g, p }))).sort((a, b) => b.p.dias - a.p.dias);
-  const pedidos = emAberto.flatMap(g => lista(g.autorizacoes).filter((a: any) => a.status === 'pedida').map((a: any) => ({ g, a })))
+  const pedidos = emAberto.flatMap(g => lista(g.autorizacoes).filter((a) => a.status === 'pedida').map((a) => ({ g, a })))
     .map(x => ({ ...x, dias: Math.max(0, Math.floor((ms(hoje) - ms(diaLocalDoCarimbo(x.a.pedida_em) || hoje)) / UM_DIA)) })).sort((a, b) => b.dias - a.dias);
 
   // horas apontadas com o dia dentro da semana (todos os atendimentos que não foram cancelados)
   const horasPorTecnico: Record<string, number> = {};
-  todas.filter(g => g.situacao !== 'cancelado').forEach(g => lista(g.apontamentos).filter((a: any) => naSemana(String(a.data || ''))).forEach((a: any) => {
+  todas.filter(g => g.situacao !== 'cancelado').forEach(g => lista(g.apontamentos).filter((a) => naSemana(String(a.data || ''))).forEach((a) => {
     horasPorTecnico[a.tecnico] = r2((horasPorTecnico[a.tecnico] || 0) + Number(a.horas));
   }));
   const tecnicos = Object.keys(horasPorTecnico).sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -107,7 +107,7 @@ export function montarRelatorio(fichas: any[], qualquerDia: string, hoje: string
       id: 'pecas', titulo: `Peças em garantia que ainda não voltaram (${pecas.length})`,
       info: `Peças de atendimentos abertos que não chegaram a "retornou", "reposta" ou "descartada". Os dias contam desde o último movimento da peça; a partir de ${PRAZO_PARADO_DIAS} dias ficam em atenção.`,
       head: ['Número', 'Cliente', 'Peça', 'Qtd', 'Situação', 'Rastreio', 'Dias parada'],
-      body: pecas.map(({ g, p }) => [g.numero, g.cliente_nome, p.descricao, String(p.quantidade ?? 1), SITUACOES_PECA[p.situacao] || p.situacao, [...lista(p.movimentos)].reverse().find((m: any) => m.rastreio)?.rastreio || '—', String(p.dias)]),
+      body: pecas.map(({ g, p }) => [g.numero, g.cliente_nome, p.descricao, String(p.quantidade ?? 1), SITUACOES_PECA[p.situacao] || p.situacao, [...lista(p.movimentos)].reverse().find((m) => m.rastreio)?.rastreio || '—', String(p.dias)]),
       colunasDir: [3, 6], atencaoColuna: 6, vazio: 'Nenhuma peça pendente.',
     },
     {

@@ -100,7 +100,7 @@ export async function abrirPedidoPintura(d: any, currentUser: UsuarioLogado) {
   // O tipo vem do cadastro (o Admin pode renomear ou desativar): sem ele o pedido não nasce, e a frase diz onde consertar.
   const tipos = await lerTipos();
   if (tipos.erro) return { erro: `não foi possível ler os tipos de serviço (${tipos.erro})` };
-  const tipo = tipos.lista.find((t: any) => t.ativo && t.nome_norm === TIPO_DA_PINTURA_DA_SERRALHERIA);
+  const tipo = tipos.lista.find((t) => t.ativo && t.nome_norm === TIPO_DA_PINTURA_DA_SERRALHERIA);
   if (!tipo) return { erro: 'o tipo "Pintura eletrostática" não existe ou está desativado em Serviços de terceiros › Tipos de serviço' };
 
   const r = await pedirServicos({
@@ -110,7 +110,7 @@ export async function abrirPedidoPintura(d: any, currentUser: UsuarioLogado) {
     data_desejada: null,
     // o texto que quem abriu a demanda escreveu vai inteiro para a observação: é o que o prestador e a Adaptação precisam ler
     observacao: tipoPedido ? `Tipo de pintura pedido na Serralheria: ${tipoPedido}` : 'Peça pronta na Serralheria. O tipo de pintura não foi informado.',
-    pecas: pecas.map((i: any) => ({
+    pecas: pecas.map((i) => ({
       descricao: aparar(i.descricao ? `${i.nome} — ${i.descricao}` : i.nome, 150),
       quantidade: Math.min(99999, Math.max(1, Math.round(Number(i.quantidade) || 1))),
     })),

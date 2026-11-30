@@ -93,19 +93,19 @@ async function buscarPorTipo(tipo: string, q: string): Promise<{ id: string; des
       const { data } = await supabase.from('oples').select('id,opl,chassi,modelo,cliente_nome')
         .or(`opl.ilike.${like},chassi.ilike.${like},modelo.ilike.${like}`)
         .order('opl', { ascending: false }).limit(8);
-      return (data || []).map((r: any) => ({ id: String(r.id), descricao: `${r.opl || '—'} — ${r.cliente_nome || r.modelo || ''}`.replace(/ — $/, '') }));
+      return (data || []).map((r) => ({ id: String(r.id), descricao: `${r.opl || '—'} — ${r.cliente_nome || r.modelo || ''}`.replace(/ — $/, '') }));
     }
     if (tipo === 'os') {
       const { data } = await supabase.from('sac_ordens_servico').select('id,numero_os,cliente_nome,equipamento_nome')
         .or(`numero_os.ilike.${like},cliente_nome.ilike.${like}`)
         .order('numero_os', { ascending: false }).limit(8);
-      return (data || []).map((r: any) => ({ id: String(r.id), descricao: `${r.numero_os || '—'} — ${r.cliente_nome || r.equipamento_nome || ''}`.replace(/ — $/, '') }));
+      return (data || []).map((r) => ({ id: String(r.id), descricao: `${r.numero_os || '—'} — ${r.cliente_nome || r.equipamento_nome || ''}`.replace(/ — $/, '') }));
     }
     if (tipo === 'pv') {
       const { data } = await supabase.from('crm_oportunidades_basico').select('id,numero_pv,titulo,cliente_final')
         .or(`numero_pv.ilike.${like},titulo.ilike.${like}`)
         .order('criado_em', { ascending: false }).limit(8);
-      return (data || []).map((r: any) => ({ id: String(r.id), descricao: `${r.numero_pv || r.titulo || '—'} — ${r.cliente_final || ''}`.replace(/ — $/, '') }));
+      return (data || []).map((r) => ({ id: String(r.id), descricao: `${r.numero_pv || r.titulo || '—'} — ${r.cliente_final || ''}`.replace(/ — $/, '') }));
     }
     if (tipo === 'licitacao') {
       // a visão básica (e não a tabela cheia): ela traz só o que serve para achar o processo
@@ -115,19 +115,19 @@ async function buscarPorTipo(tipo: string, q: string): Promise<{ id: string; des
       const { data } = await supabase.from('licitacoes_basico').select('id,numero,nome_projeto,orgao')
         .or(`numero.ilike.${lk},nome_projeto.ilike.${lk},orgao.ilike.${lk}`)
         .order('criado_em', { ascending: false }).limit(8);
-      return (data || []).map((r: any) => ({ id: String(r.id), descricao: `${r.numero || 'sem nº'} — ${r.nome_projeto || r.orgao || ''}`.replace(/ — $/, '') }));
+      return (data || []).map((r) => ({ id: String(r.id), descricao: `${r.numero || 'sem nº'} — ${r.nome_projeto || r.orgao || ''}`.replace(/ — $/, '') }));
     }
     if (tipo === 'compra') {
       const { data } = await supabase.from('pcp_pedidos_compra').select('id,numero_pedido,descricao_material')
         .or(`numero_pedido.ilike.${like},descricao_material.ilike.${like}`)
         .order('data_criacao', { ascending: false }).limit(8);
-      return (data || []).map((r: any) => ({ id: String(r.id), descricao: `${r.numero_pedido || '—'} — ${r.descricao_material || ''}`.replace(/ — $/, '') }));
+      return (data || []).map((r) => ({ id: String(r.id), descricao: `${r.numero_pedido || '—'} — ${r.descricao_material || ''}`.replace(/ — $/, '') }));
     }
     if (tipo === 'ofi') {
       const { data } = await supabase.from('ofis').select('id,numero_ofi,descricao')
         .or(`numero_ofi.ilike.${like},descricao.ilike.${like}`)
         .order('criado_em', { ascending: false }).limit(8);
-      return (data || []).map((r: any) => ({ id: String(r.id), descricao: `${r.numero_ofi || '—'} — ${r.descricao || ''}`.replace(/ — $/, '') }));
+      return (data || []).map((r) => ({ id: String(r.id), descricao: `${r.numero_ofi || '—'} — ${r.descricao || ''}`.replace(/ — $/, '') }));
     }
     if (tipo === 'formacao') {
       // o texto digitado vira parte do filtro do banco: vírgula, parênteses e curingas quebram o filtro (e a lista dizia "nada encontrado"), então saem
@@ -137,7 +137,7 @@ async function buscarPorTipo(tipo: string, q: string): Promise<{ id: string; des
       const { data } = await supabase.from('cotacoes_precos').select('id,nome,numero_cotacao,versao')
         .or(`nome.ilike.${lk},numero_cotacao.ilike.${lk},empresa.ilike.${lk},orgao_cliente.ilike.${lk}`)
         .order('criado_em', { ascending: false }).limit(8);
-      return (data || []).map((r: any) => ({ id: String(r.id), descricao: `${r.numero_cotacao || 'sem nº'} — ${r.nome || 'sem nome'}${Number(r.versao) > 1 ? ' · v' + r.versao : ''}` }));
+      return (data || []).map((r) => ({ id: String(r.id), descricao: `${r.numero_cotacao || 'sem nº'} — ${r.nome || 'sem nome'}${Number(r.versao) > 1 ? ' · v' + r.versao : ''}` }));
     }
   } catch (_) { /* tabela pode não existir em algum ambiente antigo — falha silenciosa */ }
   return [];

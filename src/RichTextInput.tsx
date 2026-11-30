@@ -146,7 +146,7 @@ export default function RichTextInput({
     if (/[\s\n]/.test(frag)) { setShowDrop(false); return; }
     const filtrados = frag.length === 0
       ? usuarios.slice(0, 10)
-      : usuarios.filter((u: any) => combinaBusca(u.nome, frag)).slice(0, 10);
+      : usuarios.filter((u) => combinaBusca(u.nome, frag)).slice(0, 10);
     if (!filtrados.length) { setShowDrop(false); return; }
 
     const pos = posicaoDoOffset(editorRef.current, idx);
@@ -261,7 +261,7 @@ export default function RichTextInput({
           <div className="acn-sug-tit">
             <Icone path={mdiAccountOutline} size={12} /> MENCIONAR USUÁRIO
           </div>
-          {sugestoes.map((u: any) => (
+          {sugestoes.map((u) => (
             <div key={u.id} className="acn-sug-item" onMouseDown={e => { e.preventDefault(); selecionarMencao(u); }}>
               <span className="acn-sug-av">
                 {(u.nome || '?')[0].toUpperCase()}

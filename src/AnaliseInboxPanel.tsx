@@ -59,7 +59,7 @@ export async function contarAnalisesDoUsuario(currentUser: UsuarioLogado): Promi
     .select('solicitacao_id, analise_solicitacoes!inner(status)')
     .eq('status', 'pendente').eq('analise_solicitacoes.status', 'em_andamento')
     .in('setor', meus);
-  return new Set((data || []).map((r: any) => r.solicitacao_id)).size;
+  return new Set((data || []).map((r) => r.solicitacao_id)).size;
 }
 
 interface Props {

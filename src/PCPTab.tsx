@@ -77,7 +77,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [loading, setLoading] = useState(false);
   // Linhas com alteração não vista por este usuário ganham borda amarela —
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
-  const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o: any) => o.id), currentUser);
+  const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o) => o.id), currentUser);
   const [modalDevolver, setModalDevolver] = useState<any>(null);
   const [modalVer, setModalVer] = useState(null);
   // Etapa 18b (13/10/2026): o PCP passa a configurar a OP (estrutura, perguntas do carro e BOM) e a pedir a liberação parcial da Serralheria —
@@ -935,7 +935,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
               <PilulaAcao acao={solicitacoesAlmox.length} textoAcao="para liberar" textoAcomp="" /></span>
           </div>
           <div className="sec-body acn-alm-solic-corpo">
-            {solicitacoesAlmox.map((sol: any) => (
+            {solicitacoesAlmox.map((sol) => (
               <div key={sol.id} className="acn-alm-solic">
                 <div className="acn-alm-solic-texto">
                   <strong>{sol.item_nome}</strong> — {sol.quantidade}

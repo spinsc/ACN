@@ -36,8 +36,8 @@ export async function listarEsperandoAprovacao(): Promise<{ pedidos: any[]; alca
   // que as compras que esperam só por uma alçada podem estar faltando — não some o painel inteiro nem vira "nada espera".
   if (erroAlc) return { pedidos: aguardando || [], alcadas: {}, erroAlcadas: erroAlc.message };
   const alcadas: Record<string, any[]> = {};
-  (pendentes || []).forEach((a: any) => { (alcadas[a.pedido_id] = alcadas[a.pedido_id] || []).push(a); });
-  const jaTenho = new Set((aguardando || []).map((p: any) => p.id));
+  (pendentes || []).forEach((a) => { (alcadas[a.pedido_id] = alcadas[a.pedido_id] || []).push(a); });
+  const jaTenho = new Set((aguardando || []).map((p) => p.id));
   const faltam = Object.keys(alcadas).filter(id => !jaTenho.has(id));
   let extras: any[] = [];
   if (faltam.length) {

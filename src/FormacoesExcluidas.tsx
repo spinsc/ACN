@@ -29,7 +29,7 @@ export default function FormacoesExcluidas({ recarregar = 0 }: { recarregar?: nu
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Formação</th><th>Versão</th><th>Excluída por</th><th>Em</th><th>Motivo</th><th>Saiu junto</th></tr></thead>
           <tbody>
-            {estado.lista.map((f: any) => {
+            {estado.lista.map((f) => {
               const d = f.excluida_desligado || {};
               const extras = [...(d.desligados || []), ...(d.avisos || [])];
               return (

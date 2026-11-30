@@ -268,7 +268,7 @@ export function ModalVoltarEtapa({ pedido, currentUser, onClose, onFeito }: any)
       const { data: canceladas, error: erroCanc } = await supabase.from('pcp_aprovacoes').update({ status: 'cancelado', resposta: `Reprocesso: ${motivo.trim()}` })
         .eq('pedido_id', pedido.id).eq('status', 'pendente').select('id');
       if (erroCanc) { setSalvando(false); alert('Não foi possível cancelar as aprovações pendentes: ' + erroCanc.message + '\n\nNada foi alterado.'); return; }
-      idsCanceladas = (canceladas || []).map((a: any) => a.id);
+      idsCanceladas = (canceladas || []).map((a) => a.id);
     }
     if (destino === 'Comprado' && de === 'Recebido') upd.data_conclusao = null;
     const { error } = await supabase.from('pcp_pedidos_compra').update(upd).eq('id', pedido.id);
@@ -325,7 +325,7 @@ export function ModalDescartar({ pedido, currentUser, onClose, onFeito }: any) {
     const { data: canceladas, error: erroCanc } = await supabase.from('pcp_aprovacoes').update({ status: 'cancelado', resposta: `Descartada: ${motivo.trim()}` })
       .eq('pedido_id', pedido.id).eq('status', 'pendente').select('id');
     if (erroCanc) { setSalvando(false); alert('Não foi possível cancelar as aprovações pendentes: ' + erroCanc.message + '\n\nNada foi alterado.'); return; }
-    const idsCanceladas = (canceladas || []).map((a: any) => a.id);
+    const idsCanceladas = (canceladas || []).map((a) => a.id);
     const { error } = await supabase.from('pcp_pedidos_compra').update({
       status_compra: DESCARTADA, status_antes_descarte: de, motivo_descarte: motivo.trim(),
       descartado_por_nome: currentUser?.nome || null, descartado_em: new Date().toISOString(),
@@ -401,9 +401,9 @@ export function ModalIniciarCotacao({ pedido, currentUser, onClose, onFeito }: a
       .order('nome').then(({ data, error }) => {
         if (error) setErroCompradores(error.message);   // 7.58: a lista de compradores vazia por falha parecia "não há comprador"
         const lista: Array<{ email: string; nome: string; perfil?: string | null }> = data || [];
-        if (currentUser?.email && !lista.some((u: any) => u.email === currentUser.email)) lista.unshift({ email: currentUser.email, nome: currentUser.nome });
+        if (currentUser?.email && !lista.some((u) => u.email === currentUser.email)) lista.unshift({ email: currentUser.email, nome: currentUser.nome });
         setCompradores(lista);
-        const doSetor = lista.find((u: any) => u.perfil === 'Compras');
+        const doSetor = lista.find((u) => u.perfil === 'Compras');
         if (!['Compras'].includes(currentUser?.perfil) && doSetor) setComprador(doSetor.email);
       });
   }, []);
@@ -724,15 +724,15 @@ export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito }
     if (!form.descricao_material.trim()) { alert('A descrição não pode ficar vazia.'); return; }
     const itensNovos = itensPreenchidos(itens);
     // com lista de itens a quantidade é a soma deles (como na criação); sem lista, vale o campo
-    const qtd = itensNovos.length ? itensNovos.reduce((s: number, i: any) => s + (Number(i.quantidade) || 0), 0) : Number(String(form.quantidade).replace(',', '.'));
+    const qtd = itensNovos.length ? itensNovos.reduce((s: number, i) => s + (Number(i.quantidade) || 0), 0) : Number(String(form.quantidade).replace(',', '.'));
     if (!(qtd > 0)) { alert('Informe uma quantidade maior que zero.'); return; }
-    const chave = (l: any[]) => JSON.stringify((l || []).filter((i: any) => String(i?.nome || '').trim()).map((i: any) => [String(i.nome).trim(), Number(i.quantidade) || 1, String(i.descricao || '').trim(), i.valor_unitario ?? null, String(i.fornecedor_sugerido || '').trim(), String(i.link_url || '').trim()]));
+    const chave = (l: any[]) => JSON.stringify((l || []).filter((i) => String(i?.nome || '').trim()).map((i) => [String(i.nome).trim(), Number(i.quantidade) || 1, String(i.descricao || '').trim(), i.valor_unitario ?? null, String(i.fornecedor_sugerido || '').trim(), String(i.link_url || '').trim()]));
     const itensMudaram = chave(itensNovos) !== chave(pedido.itens);
     // Etapa 15c (05/10/2026): o centro de custo também se corrige aqui (antes só no Financeiro); o texto antigo acompanha o código
     const centroMudou = (form.centroId || null) !== (pedido.centro_custo_id || null);
     let centroTexto = pedido.centro_custo ?? null;
     if (centroMudou) {
-      if (form.centroId) { const cs = await fetchCentrosCusto(true); const cc = cs.find((x: any) => x.id === form.centroId); centroTexto = cc ? `${cc.codigo} — ${cc.nome}` : null; }
+      if (form.centroId) { const cs = await fetchCentrosCusto(true); const cc = cs.find((x) => x.id === form.centroId); centroTexto = cc ? `${cc.codigo} — ${cc.nome}` : null; }
       else centroTexto = null;
     }
     const novo: any = {
@@ -775,7 +775,7 @@ export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito }
       <div className="acn-flx-bloco acn-flx-qtdforn">
         <div><Rotulo>Quantidade *</Rotulo>
           {itensPreenchidos(itens).length
-            ? <div className="acn-ajuda">{itensPreenchidos(itens).reduce((s: number, i: any) => s + (Number(i.quantidade) || 0), 0)} (soma dos itens)</div>
+            ? <div className="acn-ajuda">{itensPreenchidos(itens).reduce((s: number, i) => s + (Number(i.quantidade) || 0), 0)} (soma dos itens)</div>
             : <input className="acn-input" type="number" min={0} step="any" value={form.quantidade} onChange={e => set('quantidade', e.target.value)} />}</div>
       </div>
       <div className="acn-flx-bloco">

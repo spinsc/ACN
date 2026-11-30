@@ -471,9 +471,9 @@ export async function salvarClienteAuto(formData: any, clienteId?: string | null
   } else {
     const telExist: any[] = existente.telefones || [];
     const emlExist: any[] = existente.emails || [];
-    const telNovos = tel && !telExist.some((t: any) => (t.numero || t) === tel)
+    const telNovos = tel && !telExist.some((t) => (t.numero || t) === tel)
       ? [...telExist, { numero: tel, tipo: 'Adicional' }] : telExist;
-    const emlNovos = eml && !emlExist.some((e: any) => (e.email || e) === eml)
+    const emlNovos = eml && !emlExist.some((e) => (e.email || e) === eml)
       ? [...emlExist, { email: eml, tipo: 'Adicional' }] : emlExist;
     const update: any = { atualizado_em: agora, telefones: telNovos, emails: emlNovos };
     if (!existente.documento && formData.cpf_cnpj)      update.documento = formData.cpf_cnpj;

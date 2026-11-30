@@ -35,7 +35,7 @@ export default function FiscalConferidorTela({ currentUser }: { currentUser: Usu
   const cancelar = useRef(false);
 
   useEffect(() => {
-    lerEmitentes().then(r => { setEmitentes((r.lista || []).filter((e: any) => e.ativo !== false).map((e: any) => ({ cnpj: e.cnpj, crt: e.crt, codigo: e.codigo }))); setErroEmit(r.erro || ''); });
+    lerEmitentes().then(r => { setEmitentes((r.lista || []).filter((e) => e.ativo !== false).map((e) => ({ cnpj: e.cnpj, crt: e.crt, codigo: e.codigo }))); setErroEmit(r.erro || ''); });
   }, []);
 
   const ler = async (lista: File[]) => {

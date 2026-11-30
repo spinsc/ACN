@@ -198,7 +198,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
     setEnviar(c);
   };
 
-  const reativar = umaVez('reativar', async (c: any) => {
+  const reativar = umaVez('reativar', async (c) => {
     const lead = estagioDoTipo('lead'); if (!lead) { mostrarAviso('Não encontrei a etapa Lead do funil. Tente atualizar a tela.', 'erro'); return; }
     const { data, error } = await supabase.from('crm_oportunidades').update({ estagio_id: lead.id, motivo_desistencia: null, atualizado_em: agoraISO() })
       .eq('id', c.id).eq('estagio_id', c.estagio_id).select('id');
@@ -349,7 +349,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
       {novaOp && (
         <NovaOpOsModal isOpen currentUser={currentUser} crmCard={novaOp} padroes={PADROES_DA_OP_TELECOM}
           onClose={() => { setNovaOp(null); carregar(true); }}
-          onSaved={(r: any) => { carregar(true); mostrarAviso(`OP ${r?.opl ? r.opl + ' ' : ''}lançada. Ela segue para o PCP e, em envio de material, cai na Separação e envio do Telecom.`, 'ok'); }} />
+          onSaved={(r) => { carregar(true); mostrarAviso(`OP ${r?.opl ? r.opl + ' ' : ''}lançada. Ela segue para o PCP e, em envio de material, cai na Separação e envio do Telecom.`, 'ok'); }} />
       )}
       {encerrar && (
         <JanelaDeEncerramento {...encerrar} currentUser={currentUser} umaVez={umaVez} estagio={estagioDoTipo(encerrar.tipo === 'perda' ? 'perdido' : 'desistencia')}

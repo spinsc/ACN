@@ -52,12 +52,12 @@ export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: any)
     if (error) { setErro(error.message); return null; }
     setErro('');
     setItens(data || []);
-    const ids = [...new Set((data || []).map((i: any) => i.item_vendido_id).filter(Boolean).map(String))];
+    const ids = [...new Set((data || []).map((i) => i.item_vendido_id).filter(Boolean).map(String))];
     if (demanda.veiculo_id && ids.length) {
       const { data: com, error: erroEst } = await supabase.from('veiculo_item_materiais').select('item_id')
         .eq('veiculo_id', demanda.veiculo_id).in('item_id', ids);
       if (erroEst) setEstrutura(null);   // sem a resposta do banco, não afirma nada
-      else { const tem = new Set((com || []).map((c: any) => String(c.item_id))); setEstrutura(new Map(ids.map(id => [id, tem.has(id)]))); }
+      else { const tem = new Set((com || []).map((c) => String(c.item_id))); setEstrutura(new Map(ids.map(id => [id, tem.has(id)]))); }
     } else setEstrutura(null);
     return data || [];
   };

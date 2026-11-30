@@ -36,7 +36,7 @@ export function useGravacaoTravada(aoTerminar: () => Promise<void>) {
 /** Publica (sem `editId`) ou salva a edição. Devolve `true` só se o banco confirmou a linha; em qualquer outro caso o aviso já foi dado e o formulário deve ficar como está. */
 export async function salvarAviso({ form, editId, avisos, usuario }: { form: any; editId: string | null; avisos: any[]; usuario: UsuarioLogado }): Promise<boolean> {
   if (faltaTextoNoAviso(form)) return false;
-  const alvo = editId ? avisos.find((x: any) => x.id === editId) : null;
+  const alvo = editId ? avisos.find((x) => x.id === editId) : null;
   if (editId ? !(alvo && podeMexerNoAviso(usuario, alvo)) : !podePublicarAviso(usuario)) { mostrarAviso(MSG_SEM_PERMISSAO, 'erro'); return false; }
   const v = validadeDoAviso(form);
   if (v.invalida) { mostrarAviso(MSG_VALIDADE_INVALIDA, 'atencao'); return false; }

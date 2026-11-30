@@ -193,7 +193,7 @@ export function auditarServicos(antes: ServicoDeTerceiro[], depois: ServicoDeTer
       try {
         await logChange({
           module: 'terceiros', entityType: 'terceiros_servicos', entityId: d.id, changeType: 'UPDATE', oldRow: recorte(anteriores.get(d.id)), newRow: recorte(d), user,
-          formatters: { status: (v: any) => (v ? rotuloDaSituacao(String(v)) : '—'), periodo: (v: any) => rotuloDoPeriodo(v), prestador_id: (v: any) => (v ? nomesDosPrestadores[v] || String(v) : 'sem prestador') },
+          formatters: { status: (v) => (v ? rotuloDaSituacao(String(v)) : '—'), periodo: (v) => rotuloDoPeriodo(v), prestador_id: (v) => (v ? nomesDosPrestadores[v] || String(v) : 'sem prestador') },
           metadata: { numero: d.numero },
         });
       } catch { /* o histórico do próprio serviço já guarda */ }

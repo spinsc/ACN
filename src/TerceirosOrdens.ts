@@ -234,7 +234,7 @@ export function auditarOrdem(antes: OrdemDeServico | null, depois: OrdemDeServic
     try {
       await logChange({
         module: 'terceiros', entityType: 'terceiros_ordens', entityId: depois.id, changeType: antes ? 'UPDATE' : 'CREATE', oldRow: recorte(antes) || undefined, newRow: recorte(depois), user,
-        formatters: { status: (v: any) => (v ? rotuloDaOrdem(String(v)) : '—') }, metadata: { numero: depois.numero },
+        formatters: { status: (v) => (v ? rotuloDaOrdem(String(v)) : '—') }, metadata: { numero: depois.numero },
       });
     } catch { /* o histórico da própria ordem já guarda */ }
   })();

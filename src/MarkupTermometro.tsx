@@ -92,7 +92,7 @@ export async function carregarBandasMarkupPorTipo(): Promise<ResultadoDasBandas>
     const chaves = Object.values(SLUG_TIPO_NEGOCIO).flatMap(s => [`markup_regua_${s}_ativa`, `markup_regua_${s}_min`, `markup_regua_${s}_bom`]);
     const { data, error } = await supabase.from('configuracoes_sistema').select('chave,valor').in('chave', chaves);
     if (error) return { bandas: {}, erro: explicarErroDoBanco(error) };
-    const mapa: Record<string, string> = Object.fromEntries((data || []).map((r: any) => [r.chave, r.valor]));
+    const mapa: Record<string, string> = Object.fromEntries((data || []).map((r) => [r.chave, r.valor]));
     const resultado: Record<string, BandaMarkupConfig> = {};
     for (const [tipo, slug] of Object.entries(SLUG_TIPO_NEGOCIO)) {
       const ativaStr = mapa[`markup_regua_${slug}_ativa`];
@@ -136,7 +136,7 @@ export async function carregarBandasMarkupPorTipo(): Promise<ResultadoDasBandas>
  * TABELA fica de fora como sempre: lá o markup_pct é desconto, não markup.
  */
 export function markupPonderadoItens(itens: any[] | null | undefined): number | null {
-  const itensCusto = (itens || []).filter((it: any) => it.tipo_calculo !== 'TABELA');
+  const itensCusto = (itens || []).filter((it) => it.tipo_calculo !== 'TABELA');
   if (!itensCusto.length) return null;
 
   const custoDa = (it: any) =>
@@ -145,20 +145,20 @@ export function markupPonderadoItens(itens: any[] | null | undefined): number | 
     * (1 + (Number(it.st_pct) || 0) / 100)
     * Math.max(Number(it.qt) || 1, 0);
 
-  const custoTotal = itensCusto.reduce((s: number, it: any) => s + custoDa(it), 0);
+  const custoTotal = itensCusto.reduce((s: number, it) => s + custoDa(it), 0);
   if (custoTotal <= 0) {
     // cotação só com itens de custo zero (serviço ainda sem custo lançado):
     // sem peso não há ponderação, então vale a média simples
-    return itensCusto.reduce((s: number, it: any) => s + (Number(it.markup_pct) || 0), 0) / itensCusto.length;
+    return itensCusto.reduce((s: number, it) => s + (Number(it.markup_pct) || 0), 0) / itensCusto.length;
   }
-  return itensCusto.reduce((s: number, it: any) => s + (Number(it.markup_pct) || 0) * custoDa(it), 0) / custoTotal;
+  return itensCusto.reduce((s: number, it) => s + (Number(it.markup_pct) || 0) * custoDa(it), 0) / custoTotal;
 }
 
 /** Menor e maior markup entre os itens — mostra a dispersão que o número
  *  ponderado esconde. É o que deixa visível "tem item a 30% aqui dentro". */
 export function faixaMarkupItens(itens: any[] | null | undefined): { min: number; max: number } | null {
-  const pcts = (itens || []).filter((it: any) => it.tipo_calculo !== 'TABELA')
-    .map((it: any) => Number(it.markup_pct) || 0);
+  const pcts = (itens || []).filter((it) => it.tipo_calculo !== 'TABELA')
+    .map((it) => Number(it.markup_pct) || 0);
   if (!pcts.length) return null;
   return { min: Math.min(...pcts), max: Math.max(...pcts) };
 }
@@ -192,7 +192,7 @@ export async function carregarMarkupPorProcesso(tipo: 'crm' | 'licitacao', total
       .order('id'));
     if (!vinc.length) return { mapa: {}, erro: '' };
 
-    const cotacaoIds = [...new Set(vinc.map((v: any) => v.cotacao_id))];
+    const cotacaoIds = [...new Set(vinc.map((v) => v.cotacao_id))];
     const blocos: any[][] = [];
     for (let i = 0; i < cotacaoIds.length; i += COTACOES_POR_LEITURA) blocos.push(cotacaoIds.slice(i, i + COTACOES_POR_LEITURA));
     const respostas = await Promise.all(blocos.map(ids => supabase
@@ -202,10 +202,10 @@ export async function carregarMarkupPorProcesso(tipo: 'crm' | 'licitacao', total
     const falhou = respostas.find(r => r.error);
     if (falhou) return { mapa: {}, erro: explicarErroDoBanco(falhou.error) };
     const cotacaoPorId: Record<string, any> = {};
-    respostas.forEach(r => (r.data || []).forEach((c: any) => { cotacaoPorId[c.id] = c; }));
+    respostas.forEach(r => (r.data || []).forEach((c) => { cotacaoPorId[c.id] = c; }));
 
     const cotacoesPorProcesso: Record<string, any[]> = {};
-    vinc.forEach((v: any) => {
+    vinc.forEach((v) => {
       const c = cotacaoPorId[v.cotacao_id];
       if (!c) return;
       (cotacoesPorProcesso[v.processo_id] ||= []).push(c);

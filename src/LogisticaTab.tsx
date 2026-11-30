@@ -337,7 +337,7 @@ function LicitacaoAutocompleteFrete({ value, onSelect }: any) {
 
 function FretesPanel({ currentUser }: any) {
   const [fretes, setFretes] = useState<any[]>([]);
-  const { naoLidoSet: fretesNaoLidos } = useUnreadMap('pcp_fretes', fretes.map((f:any)=>f.id), currentUser);
+  const { naoLidoSet: fretesNaoLidos } = useUnreadMap('pcp_fretes', fretes.map((f)=>f.id), currentUser);
   const [pedidosCompra, setPedidosCompra] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -665,7 +665,7 @@ function FretesPanel({ currentUser }: any) {
           aba_destino: 'logistica', lida: false, criado_em: new Date().toISOString(),
         });
       }
-      const emails = aprovadores.map((a:any) => a.email).filter(Boolean);
+      const emails = aprovadores.map((a) => a.email).filter(Boolean);
       if (emails.length > 0) {
         const html = `<h3>Aprovação de frete necessária</h3>
           <p><strong>Nível ${nivelRow.nivel} — ${nivelRow.nome}</strong></p>
@@ -1007,7 +1007,7 @@ function FretesPanel({ currentUser }: any) {
                 </Botao>
               </div>
               <div className="acn-aprov-itens">
-                {g.fretes.map((f:any) => (
+                {g.fretes.map((f) => (
                   <div key={f.id} className="acn-aprov-item">
                     {f.descricao} · prev. {fmtBR(f.data_prevista)}
                     {f.peso_total ? ` · ${f.peso_total} kg` : ''}
@@ -1071,7 +1071,7 @@ function FretesPanel({ currentUser }: any) {
                 <select className="acn-input" value={form.pedido_compra_id}
                   onChange={e=>setForm({...form,pedido_compra_id:e.target.value})}>
                   <option value="">— Não vincular —</option>
-                  {pedidosCompra.map((p:any) => (
+                  {pedidosCompra.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.numero_pedido ? `#${p.numero_pedido} — ` : ''}{p.descricao_material || '(sem descrição)'}
                     </option>
@@ -1183,7 +1183,7 @@ function FretesPanel({ currentUser }: any) {
 
       {/* Frete que saiu e cuja entrega ninguém confirmou (pedido do usuário em 29/10/2026): 5 dias desde a coleta ou a data prevista já passada. A mesma conta avisa o vendedor da OP nas Menções (função do banco). */}
       {!loading && (() => {
-        const semEntrega = fretes.map((f: any) => ({ f, a: freteSemEntrega(f) })).filter(x => x.a);
+        const semEntrega = fretes.map((f) => ({ f, a: freteSemEntrega(f) })).filter(x => x.a);
         if (!semEntrega.length) return null;
         const maisAntigo = semEntrega.reduce((m, x) => ((x.a!.dias ?? 0) > (m.a!.dias ?? 0) ? x : m), semEntrega[0]);
         return (
@@ -1210,7 +1210,7 @@ function FretesPanel({ currentUser }: any) {
               </tr>
             </thead>
             <tbody>
-              {fretes.map((f:any) => { const semEntrega = freteSemEntrega(f); return (
+              {fretes.map((f) => { const semEntrega = freteSemEntrega(f); return (
                 <tr key={f.id} className={fretesNaoLidos.has(String(f.id)) ? 'acn-linha-nova' : semEntrega ? 'acn-linha-alerta' : undefined}>
                   <td>
                     <span className="acn-direcao">
@@ -1410,7 +1410,7 @@ function FretesPanel({ currentUser }: any) {
                   {cotacoes.length===0 && (
                     <div className="acn-empty">Nenhuma cotação registrada ainda.</div>
                   )}
-                  {cotacoes.map((c:any) => (
+                  {cotacoes.map((c) => (
                     <label key={c.id} className={'acn-cotacao' + (vencedoraId===c.id ? ' on' : '')}>
                       <input type="radio" name="vencedoraFrete" checked={vencedoraId===c.id} onChange={()=>setVencedoraId(c.id)} />
                       <div className="acn-cotacao-corpo">
@@ -1656,10 +1656,10 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   const todas = entregasDoPedido(pedido, linhas);
   const abertas = abertasDoPedido(todas);
   const varias = carregou && todas.length > 1;
-  const escolhida = (chave && abertas.find((e: any) => chaveDaEntrega(e) === chave)) || (abertas.length === 1 ? abertas[0] : null);
-  const itensDela = varias && escolhida?.itens?.length ? itensComPosicao(pedido).filter((i: any) => escolhida.itens!.includes(i.indice)) : [];
-  const jaRecebidas = varias ? todas.filter((e: any) => e.situacao === 'recebida') : [];
-  const outrasAbertas = varias && escolhida ? abertas.filter((e: any) => chaveDaEntrega(e) !== chaveDaEntrega(escolhida)) : [];
+  const escolhida = (chave && abertas.find((e) => chaveDaEntrega(e) === chave)) || (abertas.length === 1 ? abertas[0] : null);
+  const itensDela = varias && escolhida?.itens?.length ? itensComPosicao(pedido).filter((i) => escolhida.itens!.includes(i.indice)) : [];
+  const jaRecebidas = varias ? todas.filter((e) => e.situacao === 'recebida') : [];
+  const outrasAbertas = varias && escolhida ? abertas.filter((e) => chaveDaEntrega(e) !== chaveDaEntrega(escolhida)) : [];
   // com vários fornecedores, o esperado é o do fornecedor escolhido; com um só, o do pedido, como sempre foi
   const esperado = varias ? (escolhida ? esperadoDaEntrega(pedido, escolhida) : null) : esperadoDoPedido;
 
@@ -1703,7 +1703,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
     const fresco = await lerEntregas([pedido.id]);
     if (fresco.erro) { alert('Não foi possível conferir o fornecedor antes de gravar (' + fresco.erro + '). Nada foi salvo.'); setSalvando(false); return; }
     const abertasAgora = abertasDoPedido(entregasDoPedido(pedido, fresco.linhas));
-    const alvo = varias ? abertasAgora.find((e: any) => escolhida && chaveDaEntrega(e) === chaveDaEntrega(escolhida)) : (abertasAgora[0] || null);
+    const alvo = varias ? abertasAgora.find((e) => escolhida && chaveDaEntrega(e) === chaveDaEntrega(escolhida)) : (abertasAgora[0] || null);
     if (varias && !alvo) { alert(`O recebimento de ${nomeDoFornecedor} já foi registrado por outra pessoa. Atualize a tela. Nada foi salvo.`); setSalvando(false); return; }
 
     // Registra o recebimento como manifesto de Logística também — mesma tabela/
@@ -1712,7 +1712,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
     const { error: errManifesto } = await supabase.from('logistica_manifestos').insert([{
       tipo: 'Recebimento', data: form.data_recebimento_real,
       remetente: nomeDoFornecedor, destinatario: 'ACN Sinal Verde',
-      tipo_mercadoria: 'Materiais', descricao: (varias && itensDela.length ? itensDela.map((i: any) => i.nome).join(', ') : pedido.descricao_material) || '',
+      tipo_mercadoria: 'Materiais', descricao: (varias && itensDela.length ? itensDela.map((i) => i.nome).join(', ') : pedido.descricao_material) || '',
       quantidade,
       nf_referencia: form.numero_nf.trim(),
       observacoes: form.observacoes.trim() || null,
@@ -1809,7 +1809,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
             <select className="acn-input" value={escolhida ? chaveDaEntrega(escolhida) : ''}
               onChange={e => { tocouQtd.current = false; setChave(e.target.value || null); }}>
               <option value="">Escolha o fornecedor…</option>
-              {abertas.map((e: any) => <option key={chaveDaEntrega(e)} value={chaveDaEntrega(e)}>{e.fornecedor} — prevista {dataBr(e.data_prevista)}{e.situacao === 'divergencia' ? ' (com divergência)' : ''}</option>)}
+              {abertas.map((e) => <option key={chaveDaEntrega(e)} value={chaveDaEntrega(e)}>{e.fornecedor} — prevista {dataBr(e.data_prevista)}{e.situacao === 'divergencia' ? ' (com divergência)' : ''}</option>)}
             </select>
           </div>
         )}
@@ -1817,10 +1817,10 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
           <div className="acn-quadro" data-recebimento-fornecedor={escolhida.fornecedor}>
             <div className="acn-quadro-titulo">Recebimento de um fornecedor do pedido</div>
             <div><strong>{escolhida.fornecedor}</strong> · entrega prevista em {dataBr(escolhida.data_prevista)}</div>
-            {itensDela.length > 0 && <div className="acn-ajuda">Itens dele: {itensDela.map((i: any) => i.nome).join(' · ')}</div>}
-            {jaRecebidas.length > 0 && <div className="acn-ajuda">Já recebidos: {jaRecebidas.map((e: any) => `${e.fornecedor}${e.data_recebimento_real ? ` (${dataBr(e.data_recebimento_real)})` : ''}`).join(' · ')}</div>}
+            {itensDela.length > 0 && <div className="acn-ajuda">Itens dele: {itensDela.map((i) => i.nome).join(' · ')}</div>}
+            {jaRecebidas.length > 0 && <div className="acn-ajuda">Já recebidos: {jaRecebidas.map((e) => `${e.fornecedor}${e.data_recebimento_real ? ` (${dataBr(e.data_recebimento_real)})` : ''}`).join(' · ')}</div>}
             {outrasAbertas.length > 0
-              ? <div className="acn-ajuda">Depois deste ainda faltam: {outrasAbertas.map((e: any) => `${e.fornecedor} (${dataBr(e.data_prevista)})`).join(' · ')}. O pedido só vira "Recebido" quando todos forem recebidos.</div>
+              ? <div className="acn-ajuda">Depois deste ainda faltam: {outrasAbertas.map((e) => `${e.fornecedor} (${dataBr(e.data_prevista)})`).join(' · ')}. O pedido só vira "Recebido" quando todos forem recebidos.</div>
               : <div className="acn-ajuda">É o último fornecedor a receber: ao confirmar, o pedido vira "Recebido".</div>}
           </div>
         )}
@@ -1969,7 +1969,7 @@ function PainelRecebimento({ currentUser }: any) {
                   <td>{p.numero_pedido || '—'}{p.numero_oc ? <div className="acn-fraco">{p.numero_oc}</div> : null}
                     {varias && recebidas.length > 0 && <div className="acn-fraco">Já recebidos: {recebidas.map((r: any) => `${r.fornecedor}${r.data_recebimento_real ? ` (${dataCurta(r.data_recebimento_real)})` : ''}`).join(' · ')}</div>}
                   </td>
-                  <td className="acn-texto-longo">{(varias ? nomeDoPedido(p) : p.descricao_material) || '—'}{itensDele.length > 0 && <div className="acn-fraco">{itensDele.join(' · ')}</div>}{(esperas.get(String(p.id)) || []).length > 0 && <div><Selo familia="atencao" ponto={false} title={(esperas.get(String(p.id)) || []).map((x: any) => `${x.demanda.titulo} — espera: ${x.item.nome}`).join(' | ')}>Engenharia espera item desta compra</Selo></div>}</td>
+                  <td className="acn-texto-longo">{(varias ? nomeDoPedido(p) : p.descricao_material) || '—'}{itensDele.length > 0 && <div className="acn-fraco">{itensDele.join(' · ')}</div>}{(esperas.get(String(p.id)) || []).length > 0 && <div><Selo familia="atencao" ponto={false} title={(esperas.get(String(p.id)) || []).map((x) => `${x.demanda.titulo} — espera: ${x.item.nome}`).join(' | ')}>Engenharia espera item desta compra</Selo></div>}</td>
                   <td>{varias ? e.fornecedor : (p.fornecedor || '—')}</td>
                   <td className="acn-num">{varias ? (esperadoDaEntrega(p, e) || '—') : (p.quantidade ?? '—')}</td>
                   <td className="acn-num">{fmt(varias ? valorDaEntrega(p, e) : p.valor_compra)}</td>
@@ -2200,7 +2200,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
       if (erroPd || !pd || ent.erro) { alert('Não foi possível conferir os fornecedores do pedido (' + (erroPd?.message || ent.erro || 'pedido não encontrado') + '). Nada foi salvo; tente de novo.'); setUploading(false); return; }
       const abertasDoRecebimento = abertasDoPedido(entregasDoPedido(pd, ent.linhas));
       if (abertasDoRecebimento.length > 1) {
-        alert(`O pedido ${pd.numero_pedido} tem ${abertasDoRecebimento.length} fornecedores a receber (${abertasDoRecebimento.map((e: any) => e.fornecedor).join(', ')}). O recebimento é de um fornecedor por vez: faça-o na aba "Aguardando Recebimento", no botão Receber da linha de cada fornecedor.\n\nNada foi salvo.`);
+        alert(`O pedido ${pd.numero_pedido} tem ${abertasDoRecebimento.length} fornecedores a receber (${abertasDoRecebimento.map((e) => e.fornecedor).join(', ')}). O recebimento é de um fornecedor por vez: faça-o na aba "Aguardando Recebimento", no botão Receber da linha de cada fornecedor.\n\nNada foi salvo.`);
         setUploading(false); return;
       }
       pedidoDoRecebimento = pd; entregaDoRecebimento = abertasDoRecebimento[0] || null;

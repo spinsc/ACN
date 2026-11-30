@@ -74,7 +74,7 @@ function loadUsuariosDaAba(aba: string): PromiseLike<any[]> {
     _usuariosPorAba[aba] = supabase.from('auth_usuarios')
       .select('id,nome,perfil,abas_permitidas')
       .eq('ativo', true).order('nome')
-      .then(({ data }) => (data || []).filter((u: any) =>
+      .then(({ data }) => (data || []).filter((u) =>
         u.perfil === 'Admin' || (Array.isArray(u.abas_permitidas) && u.abas_permitidas.includes(aba))));
   }
   return _usuariosPorAba[aba];

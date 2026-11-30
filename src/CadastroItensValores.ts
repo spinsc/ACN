@@ -77,7 +77,7 @@ export async function gravarValoresPorCodigo(linhas: any[]) {
     const lote = comCodigo.slice(i, i + 150);
     const { data, error } = await supabase.from('cadastro_itens').select('id,codigo').in('codigo', lote.map(l => l.codigo));
     if (error) return { erro: error.message || 'sem resposta', semItem };
-    const idPorCodigo = new Map((data || []).map((x: any) => [x.codigo, x.id]));
+    const idPorCodigo = new Map((data || []).map((x) => [x.codigo, x.id]));
     const corpo = [];
     for (const l of lote) {
       const id = idPorCodigo.get(l.codigo);

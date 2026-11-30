@@ -59,7 +59,7 @@ export function OpExcluidaModal({ op, onClose }: { op: Opl; onClose: () => void 
             <Linha rotulo="Responsável comercial">{txt(op.responsavel_comercial)}</Linha>
             {itens.length > 0 && (
               <div className="acn-ajuda"><strong>Itens vendidos:</strong>
-                {itens.map((v: any, i: number) => <div key={i}>• {v.quantidade}× {v.nome}</div>)}
+                {itens.map((v, i: number) => <div key={i}>• {v.quantidade}× {v.nome}</div>)}
               </div>
             )}
           </div>

@@ -102,7 +102,7 @@ export function PainelPlataformas() {
     if (!nome) { mostrarAviso('Informe o nome da plataforma.', 'atencao'); return; }
     if (!pctValido(form.desconto_pct)) { mostrarAviso('O desconto precisa ser um número de 0 a 100.', 'atencao'); return; }
     if (!pctValido(form.retencao_pct)) { mostrarAviso('A retenção precisa ser um número de 0 a 100.', 'atencao'); return; }
-    const igual = plataformas.find((x: any) => x.id !== modal.p?.id && normalizarBusca(x.nome) === normalizarBusca(nome));
+    const igual = plataformas.find((x) => x.id !== modal.p?.id && normalizarBusca(x.nome) === normalizarBusca(nome));
     if (igual) { mostrarAviso(`Já existe uma plataforma chamada "${igual.nome}"${igual.ativo === false ? ' (inativa: reative-a em vez de criar outra)' : ''}. Use outro nome.`, 'erro'); return; }
     const payload = { nome, desconto_pct: numero(form.desconto_pct), retencao_pct: numero(form.retencao_pct) };
     if (modal.mode === 'editar') {
@@ -180,7 +180,7 @@ export function PainelPlataformas() {
                 <th>Ações</th>
               </tr></thead>
               <tbody>
-                {plataformas.map((p: any) => {
+                {plataformas.map((p) => {
                   const ativa = p.ativo !== false;
                   return (
                     <tr key={p.id} className={ativa ? '' : 'acn-plat-inativa'}>

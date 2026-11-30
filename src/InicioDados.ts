@@ -27,7 +27,7 @@ export async function enderecosDasImagens(caminhos: string[]): Promise<{ mapa: R
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(unicos, VALIDADE_DO_ENDERECO_S);
   if (error) return { mapa: {}, erro: explicarErroDoBanco(error) };
   const mapa: Record<string, string> = {};
-  (data || []).forEach((x: any) => { if (x?.path && x?.signedUrl) mapa[x.path] = x.signedUrl; });
+  (data || []).forEach((x) => { if (x?.path && x?.signedUrl) mapa[x.path] = x.signedUrl; });
   return { mapa };
 }
 

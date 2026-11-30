@@ -185,7 +185,7 @@ export async function lerPermissoes(): Promise<{ verTodos: boolean; ehRh: boolea
 export async function lerMesesComDados(): Promise<Lido<string[]>> {
   const { data, error } = await supabase.from('ponto_totais').select('mes').order('mes', { ascending: false }).limit(300);
   if (error) return { erro: falha(error), dados: [] };
-  return { erro: null, dados: [...new Set((data || []).map((r: any) => String(r.mes).slice(0, 10)))] };
+  return { erro: null, dados: [...new Set((data || []).map((r) => String(r.mes).slice(0, 10)))] };
 }
 
 export async function lerTotais(mes: string, rhId?: string): Promise<Lido<any[]>> {
@@ -225,7 +225,7 @@ export async function lerUltimasRodadas(limite = 5): Promise<Lido<any[]>> {
 export async function lerPessoasSemUsuario(): Promise<Lido<string[]>> {
   const { data, error } = await supabase.rpc('ponto_ligacoes');
   if (error) return { erro: falha(error), dados: [] };
-  return { erro: null, dados: (data || []).filter((l: any) => !l.usuario_id).map((l: any) => String(l.rh_id)) };
+  return { erro: null, dados: (data || []).filter((l) => !l.usuario_id).map((l) => String(l.rh_id)) };
 }
 
 /** O botão "Atualizar ponto agora": chama a função de servidor, que lê a Secullum e grava a cópia. Devolve a frase para a pessoa. */

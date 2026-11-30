@@ -223,7 +223,7 @@ export function ModalComprasSemCentro({ currentUser, onClose, onGravou }: any) {
     // histórico de alterações do sistema: as compras que saíram da lista foram as gravadas
     const idsGravados = new Set(itens.map(i => i.pedido_id));
     const { data: restantes } = await supabase.from('pcp_pedidos_compra').select('id').is('centro_custo_id', null).in('id', [...idsGravados]);
-    const aindaSem = new Set((restantes || []).map((x: any) => x.id));
+    const aindaSem = new Set((restantes || []).map((x) => x.id));
     for (const p of antes) {
       if (!idsGravados.has(p.id) || aindaSem.has(p.id)) continue;
       logChange({ module: 'compras', entityType: 'pcp_pedidos_compra', entityId: p.id, changeType: 'UPDATE', oldRow: { centro_custo: p.centro_custo ?? null, centro_custo_vinculado: null }, newRow: { centro_custo: rotuloCentro(escolhas[p.id]), centro_custo_vinculado: rotuloCentro(escolhas[p.id]) }, user: currentUser });

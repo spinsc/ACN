@@ -53,7 +53,7 @@ export const departamentoPrincipal = (f: any, preferidos: string[] = []): string
 export async function salvarVinculosDaPessoa(funcionarioId: string, departamentoIds: string[]): Promise<string | null> {
   const { data: atuais, error: erroLer } = await supabase.from('rh_funcionario_departamentos').select('departamento_id').eq('funcionario_id', funcionarioId);
   if (erroLer || !atuais) return erroLer?.message || 'sem resposta';
-  const tem = new Set(atuais.map((a: any) => a.departamento_id));
+  const tem = new Set(atuais.map((a) => a.departamento_id));
   const quer = new Set(departamentoIds);
   const sai = [...tem].filter(i => !quer.has(i));
   const entra = [...quer].filter(i => !tem.has(i));

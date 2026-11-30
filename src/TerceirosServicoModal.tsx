@@ -316,7 +316,7 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
                     {historico.erro && <Faixa tom="erro">Não foi possível ler o histórico do serviço ({historico.erro}).</Faixa>}
                     {!historico.erro && !historico.lendo && historico.lista.length === 0 && <p className="acn-terc-dica">Nenhum registro no histórico.</p>}
                     <ol className="acn-terc-historico">
-                      {[...historico.lista].reverse().map((ev: any, i: number) => (
+                      {[...historico.lista].reverse().map((ev, i: number) => (
                         <li key={i}>
                           <span className="acn-terc-hist-quando">{momentoBR(ev.em)}</span>
                           <strong>{ROTULO_NO_HISTORICO[ev.acao] || ev.acao}</strong>

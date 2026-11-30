@@ -631,7 +631,7 @@ function RelRecebimentosEnvios() {
           if (!e.data_prevista || e.data_prevista < ini || e.data_prevista > fim) continue;
           const venc = (p.vencedoras || []).find((v: any) => String(v.cotacao_id) === String(e.cotacao_id));
           linhas.push({ chave: p.id + '|' + chaveDaEntrega(e), pedido: p, fornecedor: e.fornecedor, data: e.data_prevista, valor: venc?.valor ?? null,
-            qtd: esperadoDaEntrega(p, e) || null, descricao: (e.itens?.length ? itens.filter((i: any) => e.itens!.includes(i.indice)).map((i: any) => String(i.nome)).join(' · ') : '') || p.descricao_material,
+            qtd: esperadoDaEntrega(p, e) || null, descricao: (e.itens?.length ? itens.filter((i) => e.itens!.includes(i.indice)).map((i) => String(i.nome)).join(' · ') : '') || p.descricao_material,
             situacao: e.situacao === 'recebida' ? 'Recebido' : e.situacao === 'divergencia' ? 'Divergência' : (p.status_compra || ''), atrasada: estaAtrasada(e, hoje) });
         }
       } else {
@@ -663,8 +663,8 @@ function RelRecebimentosEnvios() {
     // os pedidos que entram só pela data de uma entrega de fornecedor são lidos por id, em blocos de 80
     let pedidosDoPeriodo = recRes.data || []; let erroExtras = '';
     if (!recRes.error && !entPeriodo.error) {
-      const jaLidos = new Set(pedidosDoPeriodo.map((p: any) => String(p.id)));
-      const faltam = [...new Set((entPeriodo.data || []).map((l: any) => String(l.pedido_id)))].filter(id => !jaLidos.has(id));
+      const jaLidos = new Set(pedidosDoPeriodo.map((p) => String(p.id)));
+      const faltam = [...new Set((entPeriodo.data || []).map((l) => String(l.pedido_id)))].filter(id => !jaLidos.has(id));
       for (let i = 0; i < faltam.length && !erroExtras; i += 80) {
         const { data: extras, error: erroLeitura } = await supabase.from('pcp_pedidos_compra').select('*').in('id', faltam.slice(i, i + 80));
         if (erroLeitura) erroExtras = erroLeitura.message; else pedidosDoPeriodo = [...pedidosDoPeriodo, ...(extras || [])];
@@ -881,7 +881,7 @@ function RelCentroCusto() {
       ]);
       if (!error && data) {
         const comValor = await anexarValoresDosPedidos(data, true);   // V3b: o valor da compra mora em `pcp_pedidos_compra_valores`
-        setRows(comValor.pedidos.map((p: any) => ({ ...p, valor_total: p.valor_compra, data_pedido: p.data_criacao })));
+        setRows(comValor.pedidos.map((p) => ({ ...p, valor_total: p.valor_compra, data_pedido: p.data_criacao })));
       }
       setDespesas(dData || []);
       setCentrosCusto(cData || []);
@@ -892,8 +892,8 @@ function RelCentroCusto() {
   // Normaliza despesas avulsas para o mesmo formato de linha das compras,
   // para poderem entrar na mesma tabela/agrupamento.
   const despesasComoLinhas = despesas
-    .filter((d: any) => d.centro_custo_id)
-    .map((d: any) => ({
+    .filter((d) => d.centro_custo_id)
+    .map((d) => ({
       id: `desp-${d.id}`, numero_pedido: null as string | null, descricao_material: d.descricao || 'Despesa avulsa',
       fornecedor: d.criado_por_nome || null, valor_total: d.valor, centro_custo: null as string | null,
       centro_custo_id: d.centro_custo_id, status_compra: 'Despesa avulsa', data_pedido: d.data,
@@ -905,7 +905,7 @@ function RelCentroCusto() {
   // cadeia hierárquica no rótulo) sobre o texto livre legado, propagando
   // cada item também para todos os centros ANCESTRAIS (um pedido/despesa de
   // um centro filho conta também no total do pai, do avô, etc).
-  const centrosPorId = Object.fromEntries(centrosCusto.map((c: any) => [c.id, c]));
+  const centrosPorId = Object.fromEntries(centrosCusto.map((c) => [c.id, c]));
   const ancestraisEDe = (centroId: string) => {
     const cadeia: any[] = [];
     let atual = centrosPorId[centroId];
@@ -1207,7 +1207,7 @@ function RelComissoes() {
       if (opsComValor.erro) setErro('Não foi possível ler os valores das OPs: ' + opsComValor.erro);
       setOps(opsComValor.ops);
       // 08/10/2026: tipo de negócio (Revenda/Venda/Pós-vendas) de cada OP = o do card do CRM a que ela está ligada; decide qual percentual do vendedor vale
-      const idsCrm = [...new Set((resOps.data || []).map((x: any) => x.crm_oportunidade_id).filter(Boolean))];
+      const idsCrm = [...new Set((resOps.data || []).map((x) => x.crm_oportunidade_id).filter(Boolean))];
       const tiposCrm: Record<string, string> = {};
       if (idsCrm.length) {
         const { data: cards } = await supabase.from('crm_oportunidades_basico').select('id,tipo_negocio').in('id', idsCrm);
@@ -1704,7 +1704,7 @@ function agruparLinhas(registros: any) {
   return ordem.map(base => {
     const itens = grupos[base];
     if (itens.length === 1) return { ...itens[0], qtd: 1, statusLista: [{ status: itens[0].status, qtd: 1 }] };
-    const lead = itens.find((i: any) => i.numero === base) || itens[0];
+    const lead = itens.find((i) => i.numero === base) || itens[0];
     const contagemStatus: Record<string, number> = {};
     for (const i of itens) contagemStatus[i.status] = (contagemStatus[i.status] || 0) + 1;
     const statusLista = Object.entries(contagemStatus).map(([status, qtd]) => ({ status, qtd }));

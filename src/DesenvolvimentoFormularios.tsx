@@ -234,7 +234,7 @@ function EditorDesenhos({ inicial, onSalvar, onCancelar, ocupado, enviar }: any)
   return (
     <div className="acn-dev-form">
       <div className="acn-ajuda">As revisões só se acrescentam: o que já foi registrado não se reescreve. Mudou o desenho, registre a próxima revisão.</div>
-      {[...revisoes].reverse().map((r: any) => <LinhaDeRevisao key={r.id} r={r} />)}
+      {[...revisoes].reverse().map((r) => <LinhaDeRevisao key={r.id} r={r} />)}
       <div className="acn-dev-porta-tit">Nova revisão (Rev {proxima})</div>
       <textarea className="acn-input" rows={2} aria-label="O que mudou nesta revisão" placeholder={revisoes.length ? 'O que mudou em relação à revisão anterior' : 'Primeira versão do desenho'} value={descricao} onChange={e => setDescricao(e.target.value)} />
       <div className="acn-dev-acoes">
@@ -673,7 +673,7 @@ async function lerEstruturaDoItem(itemId: string, veiculoIds: string[]) {
   if (!itemId || !veiculoIds.length) return new Set<string>();
   try {
     const linhas = await lerPaginado(() => supabase.from('veiculo_item_materiais').select('veiculo_id').eq('item_id', itemId).in('veiculo_id', veiculoIds).order('id'));
-    return new Set<string>(linhas.map((l: any) => String(l.veiculo_id)));
+    return new Set<string>(linhas.map((l) => String(l.veiculo_id)));
   } catch (e: any) {
     alert(`Não foi possível conferir a estrutura de instalação no banco (${e?.message || 'falha'}). Nada foi assumido.`);
     return null;
@@ -944,7 +944,7 @@ export function ResumoDoEntregavel({ id, dados, demanda }: any) {
   }
   if (id === 'desenhos' && (x.revisoes || []).length) return (
     <div className="acn-dev-resumo">
-      {[...x.revisoes].reverse().map((r: any) => <LinhaDeRevisao key={r.id} r={r} />)}
+      {[...x.revisoes].reverse().map((r) => <LinhaDeRevisao key={r.id} r={r} />)}
     </div>
   );
   if (id === 'bom_prelim' && (x.linhas || []).length) {
@@ -1037,7 +1037,7 @@ export function ResumoDoEntregavel({ id, dados, demanda }: any) {
       {x.itens.map((i: any) => <li key={i.norma_id}>{i.texto} <Selo familia={i.situacao === 'atende' ? 'ok' : i.situacao === 'nao_atende' ? 'erro' : 'neutro'} ponto={false}>{SITUACOES_NORMA[i.situacao] || 'Sem resposta'}</Selo>{i.obs && <span className="acn-ajuda"> — {i.obs}</span>}</li>)}
     </ul>
   );
-  const links = (arr: any[]) => (arr || []).length > 0 && <div className="acn-dev-anexos-lista">{arr.map((f: any, i: number) => f.url ? <LinkDeArquivo key={i} valor={f.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {f.nome}</LinkDeArquivo> : <span key={i} className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {f.nome}</span>)}</div>;
+  const links = (arr: any[]) => (arr || []).length > 0 && <div className="acn-dev-anexos-lista">{arr.map((f, i: number) => f.url ? <LinkDeArquivo key={i} valor={f.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {f.nome}</LinkDeArquivo> : <span key={i} className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {f.nome}</span>)}</div>;
   if (id === 'item_catalogo' && (x.item_id || x.dispensa)) return (
     <div className="acn-dev-resumo">
       {x.item_id && <div>Item do catálogo: <strong>{x.item_nome || x.item_id}</strong>{x.item_codigo ? <span className="acn-ajuda"> (código {x.item_codigo})</span> : null}</div>}

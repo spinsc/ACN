@@ -131,7 +131,7 @@ export function SecaoCliente({ g, conduz, executar, ocupado, currentUser }: any)
   return (
     <Secao id="cliente" titulo="Alinhamento com o cliente" selo={atual ? <Selo familia={atual.aceitou === 'sim' ? 'ok' : atual.aceitou === 'nao' ? 'erro' : 'atencao'} ponto={false}>{ACEITES_CLIENTE[atual.aceitou]}</Selo> : <Selo familia={fora ? 'erro' : 'neutro'} ponto={false}>{fora ? 'Obrigatório (fora da garantia)' : 'Não registrado'}</Selo>}>
       {lista.length === 0 && !editando && <div className="acn-ajuda">{fora ? 'Atendimento fora da garantia: sem o alinhamento aceito pelo cliente ele não segue.' : 'Registre o que ficou combinado com o cliente, principalmente quem paga o que não for do nosso fornecimento.'}</div>}
-      {lista.map((a: any) => (
+      {lista.map((a) => (
         <div key={a.id} className="acn-gar-pedido" data-alinhamento>
           <div><strong>{diaBR(a.quando)}</strong> · {CANAIS_CLIENTE[a.canal]} · com {a.quem_falou} — <Selo familia={a.aceitou === 'sim' ? 'ok' : a.aceitou === 'nao' ? 'erro' : 'atencao'} ponto={false}>{ACEITES_CLIENTE[a.aceitou]}</Selo></div>
           <div className="acn-gar-texto">{a.combinado}</div>
@@ -169,7 +169,7 @@ export function SecaoDirecao({ g, conduz, executar, ocupado, currentUser }: any)
   const [editando, setEditando] = useState(false);
   const [c, setC] = useState<any>({});
   const fora = g.avaliacao?.cobertura === 'fora';
-  const aprovada = lista.some((a: any) => a.status === 'aprovada');
+  const aprovada = lista.some((a) => a.status === 'aprovada');
   const pendente = lista.some((a: any) => a.status === 'pedida');
   const abrir = () => { setC({ tipo: fora ? 'fora_da_garantia' : 'cortesia', valor: texto(totaisDeCustos(g).porPagador.empresa || ''), motivo: '' }); setEditando(true); };
   const mudar = (k: string, v: any) => setC((x: any) => ({ ...x, [k]: v }));
@@ -184,7 +184,7 @@ export function SecaoDirecao({ g, conduz, executar, ocupado, currentUser }: any)
   return (
     <Secao id="direcao" titulo="Autorização da direção" selo={aprovada ? <Selo familia="ok" ponto={false}>Aprovada</Selo> : pendente ? <Selo familia="atencao" ponto={false}>Esperando a direção</Selo> : <Selo familia={fora ? 'erro' : 'neutro'} ponto={false}>{fora ? 'Obrigatória (fora da garantia)' : 'Não pedida'}</Selo>}>
       <div className="acn-ajuda">Despesa fora da garantia ou cortesia: só a direção (perfil Admin) autoriza. Fica gravado quem decidiu e quando.</div>
-      {lista.map((a: any) => (
+      {lista.map((a) => (
         <div key={a.id} className="acn-gar-pedido" data-autorizacao={a.status}>
           <div><strong>{TIPOS_AUTORIZACAO[a.tipo]}</strong> — {brl(a.valor)} <Selo familia={FAM[a.status]} ponto={false}>{ROT[a.status]}</Selo></div>
           <div className="acn-gar-texto">{a.motivo}</div>

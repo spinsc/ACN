@@ -46,7 +46,7 @@ export async function itensDaFormacao({ crmId, licitacaoId }: { crmId?: string |
   const filtros = [crmId ? `and(tipo.eq.crm,processo_id.eq.${crmId})` : null, licitacaoId ? `and(tipo.eq.licitacao,processo_id.eq.${licitacaoId})` : null].filter(Boolean);
   if (!filtros.length) return { formacao: null as any, itens: [] as any[] };
   const { data: vinc } = await supabase.from('cotacoes_precos_vinculos').select('cotacao_id').or(filtros.join(','));
-  const ids = [...new Set((vinc || []).map((v: any) => v.cotacao_id))];
+  const ids = [...new Set((vinc || []).map((v) => v.cotacao_id))];
   if (!ids.length) return { formacao: null, itens: [] };
   const { data } = await supabase.from('cotacoes_precos').select('id,nome,versao,status,vencedora,criado_em,itens').in('id', ids);
   // a oficial (vencedora); sem ela, a finalizada mais nova; senão a versão mais alta
@@ -65,7 +65,7 @@ export async function itensDaFormacao({ crmId, licitacaoId }: { crmId?: string |
   // 27/10/2026 (OP A1741.2610): linha da formação sem o vínculo com o cadastro é procurada pelo nome, para a OP nascer com o item ligado (é o vínculo que faz o sistema reconhecer o
   // Conjunto Elétrico e montar a estrutura). Se a procura falhar a lista vem como estava e a tela avisa.
   let erroVinculo = '';
-  try { const ligadas = await completarItensPeloNome(itens); ligadas.forEach((l: any, i: number) => { itens[i] = l; }); } catch (e: any) { erroVinculo = e?.message || 'falha ao procurar no cadastro'; }
+  try { const ligadas = await completarItensPeloNome(itens); ligadas.forEach((l, i: number) => { itens[i] = l; }); } catch (e: any) { erroVinculo = e?.message || 'falha ao procurar no cadastro'; }
   // Telecom, T2 (22/10/2026): a linha que vem do cadastro traz o "Quem separa" do item (só quando o cadastro diz Telecom; vazio vale o padrão da venda).
   // Se a leitura do cadastro falhar a lista vem sem a marca e a tela avisa: a marca é uma ajuda e não impede carregar a formação.
   let erroSetor = '';
@@ -74,7 +74,7 @@ export async function itensDaFormacao({ crmId, licitacaoId }: { crmId?: string |
     const { data: cad, error: erroCad } = await supabase.from('cadastro_itens').select('id,setor_separacao').in('id', idsDosItens as string[]);
     if (erroCad) erroSetor = erroCad.message;
     else {
-      const porId = new Map((cad || []).map((c: any) => [String(c.id), c.setor_separacao]));
+      const porId = new Map((cad || []).map((c) => [String(c.id), c.setor_separacao]));
       itens.forEach((l: any) => { const s = l.item_id ? porId.get(String(l.item_id)) : null; if (s) l.setor = s; });
     }
   }
@@ -90,7 +90,7 @@ export async function itensDaFormacao({ crmId, licitacaoId }: { crmId?: string |
 export function itensQueParecemTotalDoLote(itens: any[], unidades: number) {
   if (!(unidades > 1)) return [];
   return itensPreenchidos(itens || [])
-    .map((i: any) => ({ nome: String(i.nome || '').trim(), quantidade: num(i.quantidade) }))
+    .map((i) => ({ nome: String(i.nome || '').trim(), quantidade: num(i.quantidade) }))
     .filter(i => i.quantidade >= unidades && i.quantidade % unidades === 0)
     .map(i => ({ ...i, porCarro: i.quantidade / unidades }));
 }
@@ -238,7 +238,7 @@ export async function sugerirBom(vendidos: any[]) {
   if (!idsSug.length) return sugeridas;
   const { data: cats, error: erroCats } = await supabase.from('cadastro_itens').select('id,categoria').in('id', idsSug);
   if (erroCats) return sugeridas;
-  const genericos = new Set((cats || []).filter((c: any) => String(c.categoria || '').trim().toUpperCase() === 'GENERICO').map((c: any) => String(c.id)));
+  const genericos = new Set((cats || []).filter((c) => String(c.categoria || '').trim().toUpperCase() === 'GENERICO').map((c) => String(c.id)));
   const filtradas: any[] & { semCadastro?: string[] } = sugeridas.filter(l => !l.item_id || !genericos.has(String(l.item_id)));
   filtradas.semCadastro = semCadastro;
   return filtradas;
@@ -273,7 +273,7 @@ export function CopiarBomDeOutraOp({ oplAtual, onCopiar }: any) {
       .order('data_liberacao_bom', { ascending: false, nullsFirst: false })
       .limit(300);
     setOps((data || [])
-      .filter((o: any) => Array.isArray(o.bom_itens) && o.bom_itens.length && o.id !== oplAtual?.id));
+      .filter((o) => Array.isArray(o.bom_itens) && o.bom_itens.length && o.id !== oplAtual?.id));
     setCarregando(false);
   };
 
@@ -362,7 +362,7 @@ export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permit
   // "Serial" por linha (27/10/2026): quem monta a BOM diz se o item recebe número de série e isso é gravado no próprio item do Cadastro (vale para todas as OPs) — é a marca que monta a lista de seriais do Almoxarifado
   const [marcas, setMarcas] = useState<Record<string, { tem: boolean; conjunto: boolean }>>({});
   const [gravandoMarca, setGravandoMarca] = useState<string>('');
-  const idsDaLista = [...new Set(lista.map((l: any) => l.item_id).filter(Boolean).map(String))].sort().join(',');
+  const idsDaLista = [...new Set(lista.map((l) => l.item_id).filter(Boolean).map(String))].sort().join(',');
   useEffect(() => {
     const faltam = idsDaLista ? idsDaLista.split(',').filter(id => !(id in marcas)) : [];
     if (!faltam.length) return;
@@ -391,7 +391,7 @@ export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permit
       set(i, { item_id: null, codigo: s.codigo || '', nome: s.nome, nao_cadastrado: true, descricao: 'produto sem estrutura cadastrada' });
       return;
     }
-    const novas = estrutura.map((e: any) => ({ item_id: e.item_id, codigo: e.codigo || '', nome: e.nome, unidade: e.unidade || 'UN', quantidade: num(e.quantidade) * q, descricao: `do ${s.nome}`, nao_cadastrado: !e.item_id }));
+    const novas = estrutura.map((e) => ({ item_id: e.item_id, codigo: e.codigo || '', nome: e.nome, unidade: e.unidade || 'UN', quantidade: num(e.quantidade) * q, descricao: `do ${s.nome}`, nao_cadastrado: !e.item_id }));
     onChange([...lista.slice(0, i), ...novas, ...lista.slice(i + 1)]);
   };
   const sugerir = async () => {
@@ -402,8 +402,8 @@ export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permit
     if (!sug.length) { alert('Os itens vendidos não têm estrutura nem código do cadastro para sugerir a BOM' + (fora.length ? ` (não achei no cadastro: ${fora.join(', ')})` : '') + '. Monte a lista buscando os itens.'); return; }
     // a BOM já pode ter vindo preenchida pela sugestão automática da janela: o botão só acrescenta o que ainda não está na lista (antes duplicava tudo)
     const atuais = bomPreenchida(lista);
-    const jaTem = new Set(atuais.map((l: any) => l.item_id || `txt:${l.nome}`));
-    const novas = sug.filter((l: any) => !jaTem.has(l.item_id || `txt:${l.nome}`));
+    const jaTem = new Set(atuais.map((l) => l.item_id || `txt:${l.nome}`));
+    const novas = sug.filter((l) => !jaTem.has(l.item_id || `txt:${l.nome}`));
     if (!novas.length) { alert('A BOM já tem todos os itens que o vendido sugere.'); return; }
     onChange([...atuais, ...novas]);
     // o que não está no cadastro não vira linha da BOM: avisa quais ficaram de fora para a pessoa buscar à mão
@@ -714,7 +714,7 @@ export function QuadroItensOp({ opl }: { opl: Opl }) {
           <table className="acn-opit-leitura">
             <thead><tr><th>Item</th><th className="dir">BOM</th><th className="dir">Separado</th></tr></thead>
             <tbody>
-              {itensDaBom.map((b: any) => {
+              {itensDaBom.map((b) => {
                 const difere = temConf && num(b.separado) !== num(b.planejado);
                 return (
                   <tr key={b.chave} className={difere ? 'difere' : undefined}>

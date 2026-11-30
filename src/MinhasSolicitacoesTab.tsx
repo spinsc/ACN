@@ -352,7 +352,7 @@ function JanelaSolicitacao({ item, verValores, solicitante, currentUser, onClose
         ]);
         if (an.error) erros.push('os arquivos (' + an.error.message + ')'); else anexos = an.data || [];
         if (rs.erro) erros.push('o veículo da frota (' + rs.erro + ')'); else reservas = rs.lista;
-        const ids = [...new Set(reservas.map((r: any) => r.frota_id).filter(Boolean))];
+        const ids = [...new Set(reservas.map((r) => r.frota_id).filter(Boolean))];
         if (ids.length) {
           const { data, error } = await supabase.from('frota_veiculos').select('id,apelido,modelo,placa').in('id', ids);
           if (error) erros.push('o nome do veículo (' + error.message + ')'); else (data || []).forEach((v: any) => { frota[v.id] = v; });
@@ -486,7 +486,7 @@ function JanelaSolicitacao({ item, verValores, solicitante, currentUser, onClose
           {item.tipo === 'demanda' && todosAndamentos.length > 0 && (
             <Campo rot={`Andamentos (${todosAndamentos.length})`}>
               <ul className="acn-ms-itens acn-ms-rolagem">
-                {todosAndamentos.map((a: any, k: number) => <li key={k}><span className="acn-fraco">{dh(a.data || a.hora)} · {a.usuario || ''}</span> {a.texto}</li>)}
+                {todosAndamentos.map((a, k: number) => <li key={k}><span className="acn-fraco">{dh(a.data || a.hora)} · {a.usuario || ''}</span> {a.texto}</li>)}
               </ul>
             </Campo>
           )}

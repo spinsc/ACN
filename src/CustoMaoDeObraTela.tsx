@@ -20,7 +20,7 @@ const diaBR = (iso: string) => (iso ? iso.split('-').reverse().join('/') : '');
 function Indicadores({ itens }: { itens: any[] }) {
   return (
     <div className="acn-kpis">
-      {itens.map((k: any) => (
+      {itens.map((k) => (
         <div key={k.l} className="acn-kpi">
           <span className="rot"><i style={{ background: k.tom || 'var(--acn-neutral)' }} />{k.l}</span>
           <span className="val acn-num">{k.v}</span>
