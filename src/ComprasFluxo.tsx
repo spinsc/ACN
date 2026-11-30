@@ -171,7 +171,7 @@ function Janela({ titulo, subtitulo, children, onClose, largura = 520, bloqueada
 }
 
 const Rotulo = ({ children }: any) => <label className="acn-label acn-flx-rotulo">{children}</label>;
-const Texto = (props: any) => <textarea className="acn-input acn-flx-texto" rows={3} {...props} />;
+const Texto = (props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className="acn-input acn-flx-texto" rows={3} {...props} />;
 const Rodape = ({ children }: any) => <div className="acn-flx-rodape">{children}</div>;
 
 function ResumoPedido({ p }: any) {

@@ -8,14 +8,14 @@ import Icone from './Icone';
 import { Botao, Chips } from './Interface';
 import { CONTADORES_DE_TERCEIROS, FILTROS_VAZIOS, filtrosMexidos } from './TerceirosFluxo';
 
-export function BarraDeFiltros({ filtros, mudar, contagens, tipos, prestadores, servicos, verValor = false }) {
+export function BarraDeFiltros({ filtros, mudar, contagens, tipos, prestadores, servicos, verValor = false }: { filtros?: any; mudar?: any; contagens?: any; tipos?: any; prestadores?: any; servicos?: any; verValor?: any }) {
   // quem pediu e de que setor saem dos próprios serviços lidos (a tela só oferece o que existe)
   const pessoas = useMemo(() => {
     const m = new Map<string, string>();
     for (const s of servicos) if (s.solicitante_id && !m.has(s.solicitante_id)) m.set(s.solicitante_id, s.solicitante_nome || 'Sem nome');
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
   }, [servicos]);
-  const setores = useMemo(() => [...new Set<string>(servicos.map(s => s.solicitante_perfil).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR')), [servicos]);
+  const setores = useMemo(() => [...new Set<string>(servicos.map((s: any) => s.solicitante_perfil).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR')), [servicos]);
   const mexidos = filtrosMexidos(filtros);
 
   return (
@@ -30,11 +30,11 @@ export function BarraDeFiltros({ filtros, mudar, contagens, tipos, prestadores, 
         </div>
         <select className="acn-input acn-select-mini" value={filtros.tipo_id} onChange={e => mudar({ tipo_id: e.target.value })} aria-label="Filtrar por tipo de serviço">
           <option value="">Todos os tipos</option>
-          {tipos.map(t => <option key={t.id} value={t.id}>{t.ativo ? t.nome : `${t.nome} (inativo)`}</option>)}
+          {tipos.map((t: any) => <option key={t.id} value={t.id}>{t.ativo ? t.nome : `${t.nome} (inativo)`}</option>)}
         </select>
         <select className="acn-input acn-select-mini" value={filtros.prestador_id} onChange={e => mudar({ prestador_id: e.target.value })} aria-label="Filtrar por prestador">
           <option value="">Todos os prestadores</option>
-          {prestadores.map(p => <option key={p.id} value={p.id}>{p.ativo ? p.nome : `${p.nome} (inativo)`}</option>)}
+          {prestadores.map((p: any) => <option key={p.id} value={p.id}>{p.ativo ? p.nome : `${p.nome} (inativo)`}</option>)}
         </select>
         <select className="acn-input acn-select-mini" value={filtros.quem} onChange={e => mudar({ quem: e.target.value })} aria-label="Filtrar por quem pediu">
           <option value="">Quem pediu: todos</option>

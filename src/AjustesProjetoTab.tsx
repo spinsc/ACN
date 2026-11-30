@@ -25,7 +25,7 @@ import { mdiClipboardTextOutline, mdiPlus, mdiContentSaveOutline, mdiHistory } f
 // A demanda cai na aba "Demandas" do Financeiro.
 const SETORES_DESTINO = ['Comercial','Serralheria','Chicotes','Laboratorio','Telecom','Compras','Almoxarifado','Engenharia','Producao','PCP','Financeiro'];
 
-export default function AjustesProjetoTab({ currentUser }) {
+export default function AjustesProjetoTab({ currentUser }: { currentUser?: any }) {
   const [ajustes, setAjustes] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalNova, setModalNova] = useState(false);
@@ -129,9 +129,9 @@ export default function AjustesProjetoTab({ currentUser }) {
     setNovaObs(''); fecharModalObs(); fetchAll();
   };
 
-  const fmtDt = (d) => d ? new Date(d).toLocaleString('pt-BR') : '—';
-  const fmtH = (h) => h != null ? Number(h).toFixed(1) + 'h' : '—';
-  const tempoDecorrido = (inicio) => {
+  const fmtDt = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+  const fmtH = (h: any) => h != null ? Number(h).toFixed(1) + 'h' : '—';
+  const tempoDecorrido = (inicio: any) => {
     if (!inicio) return '—';
     const diff = Math.floor((Date.now() - new Date(inicio).getTime()) / 1000);
     const hh = Math.floor(diff / 3600).toString().padStart(2, '0');
@@ -141,7 +141,7 @@ export default function AjustesProjetoTab({ currentUser }) {
   };
 
   // as mesmas faixas de cor de antes (concluída verde, cancelada cinza, em andamento azul, o resto âmbar; prioridade alta vermelha, média âmbar, baixa verde), agora pela família do selo
-  const familiaDoStatus = (s) => {
+  const familiaDoStatus = (s: any) => {
     const t = String(s || '').toLowerCase();
     if (/conclu/.test(t)) return 'ok';
     if (/cancel/.test(t)) return 'neutro';
@@ -149,7 +149,7 @@ export default function AjustesProjetoTab({ currentUser }) {
     return 'atencao';
   };
 
-  const familiaPrioridade = (logs) => {
+  const familiaPrioridade = (logs: any) => {
     const txt = (logs?.[0]?.texto || '').toLowerCase();
     if (txt.includes('prioridade: alta')) return 'erro';
     if (txt.includes('prioridade: media')) return 'atencao';
@@ -157,7 +157,7 @@ export default function AjustesProjetoTab({ currentUser }) {
     return 'neutro';
   };
 
-  const getPrioridade = (logs) => {
+  const getPrioridade = (logs: any) => {
     const txt = logs?.[0]?.texto || '';
     const m = txt.match(/Prioridade:\s*(\w+)/);
     return m ? m[1] : 'Normal';
@@ -353,7 +353,7 @@ export default function AjustesProjetoTab({ currentUser }) {
               <div className="acn-quadro acn-dg-historico">
                 {(modalObs.logs_demanda||[]).length === 0
                   ? <div className="acn-ajuda">Sem historico de logs.</div>
-                  : (modalObs.logs_demanda||[]).map((l,i) => (
+                  : (modalObs.logs_demanda||[]).map((l: any, i: number) => (
                     <div key={i} className="acn-dg-log">
                       <span className="acn-ajuda">{l.hora ? new Date(l.hora).toLocaleString('pt-BR') : ''} · {l.usuario||''}</span>
                       <div>{l.texto}</div>

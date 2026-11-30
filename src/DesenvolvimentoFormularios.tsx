@@ -31,8 +31,8 @@ const dataBR = (d: string) => (d ? new Date(d + 'T00:00:00').toLocaleDateString(
 function EditorLista({ id, inicial, onSalvar, onCancelar, ocupado }: any) {
   const [itens, setItens] = useState<any[]>((inicial?.itens || []).map((i: any) => ({ ...i })));
   const [nenhum, setNenhum] = useState(!!inicial?.nenhum);
-  const rotulo = { requisitos: 'Requisito', normas: 'Norma ou exigência', similares: 'Produto similar' }[id];
-  const placeholder = { requisitos: 'Ex: resistir a chuva e poeira', normas: 'Ex: Resolução CONTRAN (número) — o que exige', similares: 'Ex: barra do fabricante X, modelo Y' }[id];
+  const rotulo = ({ requisitos: 'Requisito', normas: 'Norma ou exigência', similares: 'Produto similar' } as Record<string, string>)[id];
+  const placeholder = ({ requisitos: 'Ex: resistir a chuva e poeira', normas: 'Ex: Resolução CONTRAN (número) — o que exige', similares: 'Ex: barra do fabricante X, modelo Y' } as Record<string, string>)[id];
   const mudar = (n: number, campo: string, valor: any) => setItens(l => l.map((x, i) => (i === n ? { ...x, [campo]: valor } : x)));
   return (
     <div className="acn-dev-form">
@@ -115,7 +115,7 @@ function EditorConceitos({ inicial, onSalvar, onCancelar, ocupado }: any) {
   const [criterios, setCriterios] = useState<any[]>((inicial?.criterios || []).map((k: any) => ({ ...k })));
   const [conceitos, setConceitos] = useState<any[]>((inicial?.conceitos || []).map((c: any) => ({ ...c, notas: { ...(c.notas || {}) } })));
   const pontos = ranking({ criterios: criterios.filter(k => k.nome.trim()), conceitos: conceitos.map(c => ({ ...c, notas: c.notas })) });
-  const pontosDe = (id: string) => pontos.find(p => p.id === id);
+  const pontosDe = (id: string) => pontos.find((p: any) => p.id === id);
   const melhor = pontos[0]?.pontos;
   const mudarCrit = (n: number, campo: string, v: any) => setCriterios(l => l.map((k, i) => (i === n ? { ...k, [campo]: v } : k)));
   const mudarConc = (n: number, campo: string, v: any) => setConceitos(l => l.map((c, i) => (i === n ? { ...c, [campo]: v } : c)));
@@ -179,7 +179,7 @@ function EditorConceitos({ inicial, onSalvar, onCancelar, ocupado }: any) {
 function EditorEscolhido({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) {
   const matriz = dadosDoEntregavel(demanda, 'conceitos');
   const usaMatriz = entregaveisDaEtapa('Criação', demanda.tipo_desenvolvimento).some(e => e.id === 'conceitos');
-  const rk = usaMatriz ? ranking(matriz) : [];
+  const rk: any[] = usaMatriz ? ranking(matriz) : [];
   const [conceitoId, setConceitoId] = useState(inicial?.conceito_id || '');
   const [nome, setNome] = useState(inicial?.nome || '');
   const [just, setJust] = useState(inicial?.justificativa || '');
@@ -926,7 +926,7 @@ export function ResumoDoEntregavel({ id, dados, demanda }: any) {
     </div>
   );
   if (id === 'conceitos' && (x.conceitos || []).length) {
-    const rk = ranking(x);
+    const rk: any[] = ranking(x);
     return (
       <ol className="acn-dev-resumo acn-dev-resumo-lista">
         {rk.map((r, i) => <li key={r.id}><strong>{r.nome}</strong> — {r.pontos} de {r.maximo} pontos {i === 0 && rk.length > 1 && <Selo familia="ok" ponto={false}>Maior pontuação</Selo>}</li>)}

@@ -40,7 +40,7 @@ import { CampoMoeda } from './CampoMoeda';
 import { fluxoPedeDocumentoDoCliente, formatarDocumento, documentoParaGravar, erroDoDocumentoDoCliente } from './ClienteDocumentoOp';   // 27/11/2026
 
 // ─── Upload inline de anexos (pós-criação da OP) ─────────────────────────────
-function UploadAnexosInline({ oplId, oplNumero, currentUser }) {
+function UploadAnexosInline({ oplId, oplNumero, currentUser }: { oplId?: any; oplNumero?: any; currentUser?: any }) {
   const [arquivos, setArquivos] = useState<{nome:string;url:string}[]>([]);
   const [uploading, setUploading] = useState(false);
   // 7.x (14/10/2026): arquivo que não subiu (ou que subiu e não foi registrado na OP) aparecia como se nada tivesse acontecido, ou pior, como "✅" na lista
@@ -196,7 +196,7 @@ const VAZIO = {
 
   // ── Comum ─────────────────────────────────────────────────────────────────
   cliente_nome:           '',
-  _cliente_id:            null,
+  _cliente_id:            null as string | null,
   // 27/11/2026 (pedido do Financeiro): CPF/CNPJ do cliente, obrigatório no fluxo de envio de material (o frete é cotado com ele); `_doc_auto` marca o que veio do cadastro, para sumir se a pessoa trocar o cliente
   cliente_documento:      '',
   _doc_auto:              false,
@@ -936,7 +936,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   venda de envio não tem veículo aqui (28/09/2026). */}
               {!ehVendaEnvio && (
                 <FotosVeiculo valor={form.fotos_veiculo} currentUser={currentUser}
-                  onChange={v => setF('fotos_veiculo', v)} />
+                  onChange={(v: any) => setF('fotos_veiculo', v)} />
               )}
 
               {/* Número OP: Pedido de Venda → PPPP.YYMMM */}
@@ -1249,7 +1249,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                         <SelectVeiculo compacto style={{ minWidth: 0 }}
                           valor={v.veiculo_id || ''} currentUser={currentUser}
                           recarregarEm={form.veiculo_id}
-                          onChange={(id, ficha) => {
+                          onChange={(id: any, ficha: any) => {
                             const veiculos = [...(form.veiculos||[])];
                             // a ficha vem do próprio seletor (inclui a que acabou de ser cadastrada no
                             // "+ Novo"); a lista carregada só no início é a reserva (29/09/2026)
@@ -1340,7 +1340,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                         placeholder={veiculoObrigatorio
                           ? 'Escolha o veículo (obrigatório nesta venda)'
                           : 'Procure o veículo (marca, modelo ou ano)'}
-                        onChange={(id, ficha) => {
+                        onChange={(id: any, ficha: any) => {
                           setF('veiculo_id', id);
                           // o texto livre acompanha, para relatório antigo e
                           // busca continuarem enxergando o modelo. A ficha vem do próprio

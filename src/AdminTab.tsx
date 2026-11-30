@@ -174,7 +174,7 @@ function PainelUsuarios() {
     }
   };
 
-  const abrirEditar = (u) => {
+  const abrirEditar = (u: any) => {
     const abas = Array.isArray(u.abas_permitidas) && u.abas_permitidas.length > 0
       ? u.abas_permitidas
       : TODAS_ABAS.map(a=>a.id);
@@ -182,7 +182,7 @@ function PainelUsuarios() {
     setModalEditar(u);
   };
 
-  const definirSenhaPeloAdmin = async (usuarioId, nova) => {
+  const definirSenhaPeloAdmin = async (usuarioId: any, nova: any) => {
     const eu = JSON.parse(localStorage.getItem('user') || '{}');
     if (!senhaAdmin) { alert('Informe a sua senha (de Admin) para definir a senha de outra pessoa.'); return false; }
     const { data, error } = await supabase.rpc('auth_admin_definir_senha', { p_admin_id: eu?.id, p_admin_senha: senhaAdmin, p_usuario_id: usuarioId, p_nova: nova });
@@ -280,7 +280,7 @@ function PainelUsuarios() {
     window.location.href = window.location.origin + import.meta.env.BASE_URL;
   };
 
-  const excluirUsuario = async (u) => {
+  const excluirUsuario = async (u: any) => {
     if (!await confirmar(`Excluir permanentemente "${u.nome}"? Esta ação não pode ser desfeita.`)) return;
     await supabase.from('auth_usuarios').delete().eq('id', u.id);
     fetchUsuarios();
@@ -307,12 +307,12 @@ function PainelUsuarios() {
     setShowForm(false); fetchUsuarios();
   };
 
-  const toggleAtivo = async (u) => {
+  const toggleAtivo = async (u: any) => {
     await supabase.from('auth_usuarios').update({ ativo: !u.ativo }).eq('id', u.id);
     fetchUsuarios();
   };
 
-  const alterarPerfil = async (u, perfil) => {
+  const alterarPerfil = async (u: any, perfil: any) => {
     await supabase.from('auth_usuarios').update({ perfil }).eq('id', u.id);
     fetchUsuarios();
   };
@@ -577,7 +577,7 @@ function PainelAlcadasAprovacao() {
     load();
   };
 
-  const toggleAtivo = async (a) => {
+  const toggleAtivo = async (a: any) => {
     await supabase.from('compras_alcadas_aprovacao').update({ ativo: !a.ativo }).eq('id', a.id);
     load();
   };
@@ -758,7 +758,7 @@ function PainelAlcadasAprovacaoFretes() {
     load();
   };
 
-  const toggleAtivo = async (a) => {
+  const toggleAtivo = async (a: any) => {
     await supabase.from('fretes_alcadas_aprovacao').update({ ativo: !a.ativo }).eq('id', a.id);
     load();
   };

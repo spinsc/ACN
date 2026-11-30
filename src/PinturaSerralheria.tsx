@@ -43,7 +43,7 @@ export const pinturaJaPedida = (d: any) => !!(d?.pintura_pedido_id || d?.pintura
 
 /** Campos de pintura no formulário da demanda (só aparece para Serralheria) */
 // 12e51 (09/10/2026): só aparência — a cor laranja da pintura mora no design.css (--acn-pin-cor), com tom mais claro no tema escuro
-export function PinturaCampos({ valor, onChange, somenteLeitura = false }) {
+export function PinturaCampos({ valor, onChange, somenteLeitura = false }: { valor?: any; onChange?: any; somenteLeitura?: any }) {
   const tem = !!valor?.pintura;
   return (
     <div className="acn-pin">
@@ -70,7 +70,7 @@ export function PinturaCampos({ valor, onChange, somenteLeitura = false }) {
 }
 
 /** Selo curto para listas e detalhe */
-export function PinturaSelo({ d }) {
+export function PinturaSelo({ d }: { d?: any }) {
   if (!d?.pintura) return null;
   const feito = pinturaJaPedida(d);
   const rotulo = d.pintura_servico_id ? 'pintura em serviço de terceiros' : d.pintura_pedido_id ? 'pintura no Compras' : 'com pintura';
@@ -138,7 +138,7 @@ export async function abrirPedidoPintura(d: any, currentUser: any) {
  * Atalho da demanda JÁ concluída que ficou sem pedido de pintura (o banco ou a leitura dos tipos falhou na hora de concluir):
  * oferece pedir de novo, com confirmação. Só aparece para demanda concluída há até 30 dias (a mais antiga segue como está).
  */
-export function PinturaPedirAgora({ d, currentUser, aoFeito }) {
+export function PinturaPedirAgora({ d, currentUser, aoFeito }: { d?: any; currentUser?: any; aoFeito?: any }) {
   const [salvando, setSalvando] = useState(false);
   const concluidaRecente = d?.status === 'Concluída' && d?.data_fim && (Date.now() - new Date(d.data_fim).getTime()) < 30 * 86400000;
   if (!ehSerralheria(d?.setor) || !d?.pintura) return null;

@@ -14,7 +14,7 @@ import { excluirAviso, salvarAviso, useGravacaoTravada } from './AvisosGravacao'
 
 // A paleta por criticidade (baixa/média/alta: fundo, borda, texto e bolinha) mora no design.css, por `data-crit` (12e58→12e59, 09/10/2026).
 
-const CRIT_ORDER = { alta: 0, media: 1, baixa: 2 };
+const CRIT_ORDER: Record<string, number> = { alta: 0, media: 1, baixa: 2 };
 
 function prazoLabel(av: any): string {
   if (av.permanente) return '📌 Permanente';
@@ -84,9 +84,9 @@ export default function AvisoSistemaWidget({ currentUser }: any) {
     setErro('');
     const now = new Date();
     const ativos = (r.data || []).filter(
-      (av) => av.permanente || (av.data_expiracao && new Date(av.data_expiracao) > now),
+      (av: any) => av.permanente || (av.data_expiracao && new Date(av.data_expiracao) > now),
     );
-    ativos.sort((a, b) => (CRIT_ORDER[a.criticidade] ?? 9) - (CRIT_ORDER[b.criticidade] ?? 9));
+    ativos.sort((a: any, b: any) => (CRIT_ORDER[a.criticidade] ?? 9) - (CRIT_ORDER[b.criticidade] ?? 9));
     setAvisos(ativos);
   }, []);
   const { comTrava, ocupado, trava } = useGravacaoTravada(carregar);   // a trava vale desde o primeiro clique; a lista é relida no fim, aconteça o que acontecer

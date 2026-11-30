@@ -44,8 +44,8 @@ const situacao = (real: number | null, meta: number, tol: number): { rotulo: str
 };
 
 export function PainelKPI() {
-  const [medias, setMedias] = useState({});
-  const [contagens, setContagens] = useState({});
+  const [medias, setMedias] = useState<Record<string, number>>({});
+  const [contagens, setContagens] = useState<Record<string, number>>({});
   const [falhas, setFalhas] = useState({ ops: '', demandas: '' });   // o motivo de cada leitura recusada ('' = leu)
   const [lido, setLido] = useState(false);
   const pedido = useRef(0);
@@ -58,7 +58,7 @@ export function PainelKPI() {
       lerPaginado(() => supabase.from('demandas_setoriais').select('setor_destino, tempo_execucao_horas').eq('status', 'Concluido').gt('tempo_execucao_horas', 0).order('id')),
     ]);
     if (meu !== pedido.current) return;   // chegou depois de uma leitura mais nova: não vale
-    const m = {}, c = {};
+    const m: Record<string, number> = {}, c: Record<string, number> = {};
     if (ops.status === 'fulfilled') {
       METRICAS.filter(mt => OPL_CAMPOS.includes(mt.nome)).forEach(mt => {
         const vals = ops.value.map(r => r[mt.campo]).filter(v => v != null && v > 0);

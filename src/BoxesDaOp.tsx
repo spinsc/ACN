@@ -29,7 +29,7 @@ export function SeletorDeBoxes({ valores, onChange, ocupacao = {} }: { valores: 
 }
 
 /** Janela "BOX do carro": informa ou troca o BOX de uma OP em produção, guardando por onde o carro já passou. */
-export function ModalBoxDaOp({ opl, opls = [], currentUser, onClose, onSaved }) {
+export function ModalBoxDaOp({ opl, opls = [], currentUser, onClose, onSaved }: { opl?: any; opls?: any; currentUser?: any; onClose?: any; onSaved?: any }) {
   const [boxes, setBoxes] = useState<string[]>(boxesDaOp(opl));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -86,7 +86,7 @@ export function ModalBoxDaOp({ opl, opls = [], currentUser, onClose, onSaved }) 
 }
 
 /** O BOX de agora e os BOX por onde o carro já passou. Some quando a OP nunca teve BOX informado. */
-export function ResumoDosBoxes({ opl, semTitulo = false }) {
+export function ResumoDosBoxes({ opl, semTitulo = false }: { opl?: any; semTitulo?: any }) {
   const hist = (Array.isArray(opl?.boxes_historico) ? opl.boxes_historico : []).slice().reverse();
   if (!hist.length) return semTitulo ? null : <span className="acn-fraco">Nenhum BOX informado.</span>;
   const naProducao = estaNoBox(opl);
@@ -95,7 +95,7 @@ export function ResumoDosBoxes({ opl, semTitulo = false }) {
       {!semTitulo && <div className="acn-opl-rot">BOX do carro</div>}
       {semTitulo && <div className="acn-label">Por onde o carro já passou</div>}
       <ul className="acn-box-lista">
-        {hist.map((p, i) => (
+        {hist.map((p: any, i: number) => (
           <li key={i}>
             <strong>{textoDosBoxes(p.boxes)}</strong>
             <span className="acn-ajuda"> · de {quando(p.entrou_em)} {p.saiu_em ? `até ${quando(p.saiu_em)}` : (naProducao ? '— agora' : '— até sair da produção')}{p.por ? ` · ${p.por}` : ''}</span>

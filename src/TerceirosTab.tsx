@@ -42,14 +42,14 @@ import { RelatorioDeTerceiros } from './TerceirosRelatorioTela';
 import { diaCompleto } from './TerceirosPecas';
 import './terceiros.css';
 
-const VAZIO = { lista: [], erro: null, lido: false };
-const SERVICOS_VAZIOS = { lista: [], erro: null, lido: false, escondidos: 0, desde: null };
-const CONFIG_VAZIA = { config: null, erro: null, lido: false };
+const VAZIO = { lista: [] as any[], erro: null as string | null, lido: false };
+const SERVICOS_VAZIOS = { lista: [] as any[], erro: null as string | null, lido: false, escondidos: 0, desde: null as string | null };
+const CONFIG_VAZIA = { config: null as any, erro: null as string | null, lido: false };
 const CHAVE_DA_VISAO = 'acn_terceiros_visao';
 const UM_MINUTO = 60000;   // a regra do custo do banco: uma consulta por minuto por tela, no máximo (CLAUDE.md, "Custo do banco")
 
 const VISOES_DOS_SERVICOS = ['quadro', 'agenda', 'lista'];   // as três visões dos serviços (as outras abas são cadastros)
-const LEITURA_VAZIA = { mapa: new Map<string, any>(), erro: null, lido: false };   // o que se sabe das demandas de pagamento e das saídas da vistoria ligadas aos serviços (T5)
+const LEITURA_VAZIA = { mapa: new Map<string, any>(), erro: null as string | null, lido: false };   // o que se sabe das demandas de pagamento e das saídas da vistoria ligadas aos serviços (T5)
 
 /**
  * T5 (23/11/2026): o que ler de novo das demandas de pagamento e das saídas da vistoria. Na leitura completa (a primeira, "Atualizar", "Mostrar todos") são todas; na atualização de minuto em minuto
@@ -87,7 +87,7 @@ const fraseDoAgendamento = (linhas: any[], statusAntes: string): string => {
 };
 const fraseDaConclusao = (linhas: any[]): string => `${descreverNumeros(linhas)} dado${linhas.length > 1 ? 's' : ''} como realizado${linhas.length > 1 ? 's' : ''}.`;
 
-export default function TerceirosTab({ currentUser }) {
+export default function TerceirosTab({ currentUser }: { currentUser?: any }) {
   // 26/11/2026 (Fase 4 do plano de endereços): a aba aberta mora também no endereço (`#/terceiros/agenda`; `#/terceiros` é o Quadro). Sem a aba no endereço, a tela abre na última visão que a pessoa usou (`visaoGuardada`), como sempre.
   const [aba, setAba] = useAbaNoEndereco({ tela: 'terceiros', inicial: visaoGuardada });
   const [tipos, setTipos] = useState<any>(VAZIO);

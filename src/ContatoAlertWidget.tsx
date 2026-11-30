@@ -46,7 +46,7 @@ function dismiss(id: string, tipo: string) {
 
 // ─── POPUP 15 MINUTOS ─────────────────────────────────────────────────────────
 // 12e48 (09/10/2026): só a aparência (classes acn-cta-* em design.css); a janela de 15 minutos e o banner de 2 dias dizem e fazem o mesmo de antes
-function Popup15Min({ contatos, onClose }) {
+function Popup15Min({ contatos, onClose }: { contatos?: any; onClose?: any }) {
   return (
     <div className="modal-overlay acn-cta-ov">
       <div className="modal-box acn-modal-cadastro acn-cta-jan" role="alertdialog" aria-label="Contato em 15 minutos">
@@ -61,7 +61,7 @@ function Popup15Min({ contatos, onClose }) {
 
         {/* Lista */}
         <div className="acn-modal-corpo acn-cta-lista">
-          {contatos.map(c => (
+          {contatos.map((c: any) => (
             <div key={c.id} className="acn-cta-item">
               <div className="acn-cta-item-tit">{c.titulo}</div>
               <div className="acn-cta-quando">
@@ -88,7 +88,7 @@ function Popup15Min({ contatos, onClose }) {
 }
 
 // ─── BANNER 2 DIAS ────────────────────────────────────────────────────────────
-function Banner2Dias({ contatos, onClose }) {
+function Banner2Dias({ contatos, onClose }: { contatos?: any; onClose?: any }) {
   return (
     <div className="acn-cta-banner atencao">
       <div className="acn-cta-banner-cab">
@@ -98,7 +98,7 @@ function Banner2Dias({ contatos, onClose }) {
         <Botao variante="discreto" pequeno icone={mdiClose} className="acn-cta-banner-x" aria-label="Fechar" title="Fechar" onClick={onClose} />
       </div>
       <div className="acn-cta-banner-corpo">
-        {contatos.map(c => (
+        {contatos.map((c: any) => (
           <div key={c.id} className="acn-cta-banner-item">
             <div className="acn-cta-banner-nome">{c.titulo}</div>
             <div className="acn-cta-banner-quando">
@@ -114,7 +114,7 @@ function Banner2Dias({ contatos, onClose }) {
 }
 
 // ─── COMPONENTE PRINCIPAL ─────────────────────────────────────────────────────
-export default function ContatoAlertWidget({ currentUser }) {
+export default function ContatoAlertWidget({ currentUser }: { currentUser?: any }) {
   const [alertas15, setAlertas15]   = useState<any[]>([]);
   const [alertas2d, setAlertas2d]   = useState<any[]>([]);
   const [popup15, setPopup15]       = useState(false);

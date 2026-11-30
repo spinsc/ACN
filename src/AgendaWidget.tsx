@@ -75,7 +75,7 @@ const intervaloPeriodo = (periodo: 'hoje'|'semana'|'mes'|'todos'): [string,strin
 // ─────────────────────────────────────────────────────────────────────────────
 // FORM NOVO COMPROMISSO
 // ─────────────────────────────────────────────────────────────────────────────
-function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }) {
+function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor?: any; currentUser?: any; onSalvo?: any; onCancel?: any }) {
   const [titulo, setTitulo] = useState('');
   const [descricao, setDescricao] = useState('');
   const [dataHora, setDataHora] = useState('');
@@ -150,7 +150,7 @@ function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // CARD DE COMPROMISSO
 // ─────────────────────────────────────────────────────────────────────────────
-function CompromissoCard({ item, onConcluir, onExcluir, podeEditar, usuario }) {
+function CompromissoCard({ item, onConcluir, onExcluir, podeEditar, usuario }: { item?: any; onConcluir?: any; onExcluir?: any; podeEditar?: any; usuario?: any }) {
   const minutos = minutosRestantes(item.data_hora);
   const nivel = alertLevel(minutos);
   const label = ROTULO_NIVEL[nivel];

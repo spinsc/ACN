@@ -25,7 +25,7 @@ import { mdiCameraOutline, mdiClose } from '@mdi/js';
 const BUCKET = 'acn-media';
 
 /** Nome de arquivo que o storage aceita sem reclamar de acento e espaço. */
-function nomeSeguro(nome) {
+function nomeSeguro(nome: any) {
   const p = String(nome || '').lastIndexOf('.');
   const ext = p >= 0 ? String(nome).slice(p).toLowerCase() : '.jpg';
   const base = (p >= 0 ? String(nome).slice(0, p) : String(nome))
@@ -34,7 +34,7 @@ function nomeSeguro(nome) {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${base || 'foto'}${ext}`;
 }
 
-const fmtTam = (n) => {
+const fmtTam = (n: any) => {
   const b = Number(n) || 0;
   if (!b) return '';
   if (b < 1024) return `${b} B`;
@@ -48,13 +48,13 @@ const fmtTam = (n) => {
  * `valor` é o array que vai para `oples.fotos_veiculo`; `onChange` devolve o
  * array novo. Não grava nada na OP — quem grava é quem criou o formulário.
  */
-export default function FotosVeiculo({ valor = [], onChange, currentUser, pasta = 'ops-em-criacao' }) {
+export default function FotosVeiculo({ valor = [], onChange, currentUser, pasta = 'ops-em-criacao' }: { valor?: any; onChange?: any; currentUser?: any; pasta?: any }) {
   const [subindo, setSubindo] = useState(false);
   const [erro, setErro] = useState('');
   const entrada = useRef(null);
   const fotos = Array.isArray(valor) ? valor : [];
 
-  const subir = async (e) => {
+  const subir = async (e: any) => {
     const arquivos = [...(e.target.files || [])];
     if (!arquivos.length) return;
     setSubindo(true); setErro('');
@@ -79,7 +79,7 @@ export default function FotosVeiculo({ valor = [], onChange, currentUser, pasta 
     if (novas.length) onChange([...fotos, ...novas]);
   };
 
-  const remover = async (i) => { if (!await confirmarRemocao('esta foto')) return; onChange(fotos.filter((_, j) => j !== i)); };
+  const remover = async (i: number) => { if (!await confirmarRemocao('esta foto')) return; onChange(fotos.filter((_, j) => j !== i)); };
 
   // 12e55 (09/10/2026): só aparência — a miniatura de cada foto tem o botão de tirar redondo no canto (Botao com a classe acn-fv-x)
   return (
@@ -114,7 +114,7 @@ export default function FotosVeiculo({ valor = [], onChange, currentUser, pasta 
 }
 
 /** Miniaturas das fotos, para as telas que só mostram. */
-export function FotosVeiculoVer({ fotos = [], tamanho = 64 }) {
+export function FotosVeiculoVer({ fotos = [], tamanho = 64 }: { fotos?: any; tamanho?: any }) {
   const lista = Array.isArray(fotos) ? fotos : [];
   if (!lista.length) return null;
   return (
