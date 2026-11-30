@@ -48,7 +48,11 @@ import type { PedidoCompra } from './PedidoCompraTipo';
 const VAZIO_COTACAO = {
   fornecedor_nome: '', fornecedor_id: '', valor_unitario: '', quantidade: '', condicao_pagamento: '', prazo_entrega: '',
   frete_tipo: 'gratis', frete_valor: '', servicos: [] as { descricao: string; valor: string }[], desconto_valor: '', outras_taxas: '',
+  observacoes: '',
 };
+// 30/11/2026 (pedido do Compras): observações de CADA cotação (validade da proposta, frete por conta do fornecedor, marca ofertada…),
+// em `pcp_cotacoes_fornecedores.observacoes`. A Área Livre segue à parte, para tabela e imagem.
+const LIMITE_OBS_COTACAO = 1000;
 // Mesmo parse pt-BR já usado em todo o arquivo pra campos de valor digitados
 // (ex: "1.500,00" -> 1500.00) — separador de milhar "." e decimal ",".
 const parseValorBr = (v: any) => numeroOuNulo(v) || null; // 24/11/2026: regra única (LerValor.ts); o campo de dinheiro entrega "1500.5" e tirar todos os pontos leria 15005
@@ -123,6 +127,7 @@ function formDaCotacao(c: any, qtdPedido: any, pedido?: any) {
     frete_tipo: c.frete_tipo || 'gratis', frete_valor: valorBrTexto(c.frete_valor),
     servicos: Array.isArray(c.servicos) ? c.servicos.map((s: any) => ({ descricao: s.descricao || '', valor: valorBrTexto(s.valor) })) : [],
     desconto_valor: valorBrTexto(c.desconto_valor), outras_taxas: valorBrTexto(c.outras_taxas),
+    observacoes: c.observacoes || '',
   };
 }
 
@@ -145,6 +150,7 @@ function payloadDaCotacao(f: any) {
       .map((s: any) => ({ descricao: s.descricao.trim(), valor: parseValorBr(s.valor) || 0 })),
     desconto_valor: parseValorBr(f.desconto_valor),
     outras_taxas: parseValorBr(f.outras_taxas),
+    observacoes: String(f.observacoes || '').trim().slice(0, LIMITE_OBS_COTACAO) || null,
   };
 }
 
@@ -260,6 +266,12 @@ function ComposicaoCotacao({ form, setForm, fornecedores = [], onCadastrarFornec
             <input className="acn-input" value={form.prazo_entrega} placeholder="Ex: 10 dias úteis" onChange={e=>set('prazo_entrega', e.target.value)} />
           </div>
         </div>
+      </div>
+      <div>
+        <label className="acn-label">Observações</label>
+        <textarea className="acn-input acn-flx-texto" rows={2} maxLength={LIMITE_OBS_COTACAO} value={form.observacoes || ''}
+          placeholder="Ex.: proposta válida por 5 dias, frete por conta do fornecedor, marca ofertada…"
+          onChange={e=>set('observacoes', e.target.value)} />
       </div>
       <div className="acn-cmp-comp-resumo">
         <div className="acn-cmp-comp-linha"><span>Itens ({form.itens_cot ? `${form.itens_cot.filter((i: any) => i.marcado).length} marcado(s)` : `${form.quantidade || 0} × ${moedaBr(parseValorBr(form.valor_unitario))}`})</span><span className="acn-num">{moedaBr(t.itens)}</span></div>
@@ -1707,7 +1719,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     const { error } = await supabase.from('pcp_cotacoes_fornecedores').update(payload).eq('id', c.id);
     if (error) { setSalvandoEdicaoCotacao(false); alert('Erro ao salvar correção: ' + error.message); return; }
     logChange({ module: 'compras', entityType: 'pcp_cotacoes_fornecedores', entityId: c.id, changeType: 'UPDATE',
-      oldRow: { fornecedor_nome: c.fornecedor_nome, valor_unitario: c.valor_unitario, valor: c.valor },
+      oldRow: { fornecedor_nome: c.fornecedor_nome, valor_unitario: c.valor_unitario, valor: c.valor, observacoes: c.observacoes ?? null },
       newRow: payload, user: currentUser });
     if (comoVencedora && novoValorTotal != null) {
       // várias vencedoras: o valor da compra é a soma delas, então a lista e o total são refeitos juntos
@@ -3062,6 +3074,9 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                             {c.condicao_pagamento ? ` · ${c.condicao_pagamento}` : ''}
                             {c.prazo_entrega ? ` · prazo: ${c.prazo_entrega}` : ''}
                           </div>
+                          {c.observacoes && (
+                            <div className="acn-ajuda acn-prod-texto"><strong className="acn-forte">Obs.:</strong> <Linkify text={c.observacoes} /></div>
+                          )}
                           {c.anexo_url && (
                             <LinkDeArquivo valor={c.anexo_url} className="acn-cmp-link-web acn-prod-ic"><Icone path={mdiPaperclip} size={12} /> {c.anexo_nome}</LinkDeArquivo>
                           )}
