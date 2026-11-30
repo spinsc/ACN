@@ -17,6 +17,7 @@ import {
   paresDoDia, situacaoDoDia, resumoDoMes, extrasDoMes, paraMinutos, paraTexto, rotuloDoDia, rotuloDoMes, primeiroDiaDoMes, quandoFoi, horasDesde,
   ehFimDeSemana, HORAS_PARA_AVISAR_QUE_NAO_RODOU,
 } from './PontoSecullum';
+import { horarioDaPessoa, useMinutoAgora } from './PontoHorario';
 import './ponto.css';
 
 const nomeCurto = (n: any) => String(n || '(sem nome)');
@@ -112,11 +113,12 @@ export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }: { rhId?: any
 }
 
 // ── Equipe hoje ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-const PESO_DA_SITUACAO: Record<string, number> = { ainda_nao_bateu: 0, incompleto: 1, sem_batida: 1, falta: 1, trabalhando: 2, saiu: 3, completo: 3, justificado: 4, marcado: 5, sem_jornada: 6 };
+const PESO_DA_SITUACAO: Record<string, number> = { ainda_nao_bateu: 0, antes_do_horario: 0.5, incompleto: 1, sem_batida: 1, falta: 1, trabalhando: 2, saiu: 3, completo: 3, justificado: 4, marcado: 5, sem_jornada: 6 };
 
 function EquipeHoje({ versao, abrirPessoa }: { versao?: any; abrirPessoa?: any }) {
   const hoje = hojeISO();
   const [estado, setEstado] = useState<Record<string, any>>({ carregando: true, erro: '', linhas: [], atualizadoEm: null });
+  const agoraMin = useMinutoAgora();   // 30/11/2026: o horário de cada pessoa decide se ela "ainda não bateu" ou se ainda não é a hora dela
   useEffect(() => {
     let vivo = true;
     setEstado(e => ({ ...e, carregando: true }));
@@ -126,34 +128,37 @@ function EquipeHoje({ versao, abrirPessoa }: { versao?: any; abrirPessoa?: any }
       const p = await lerPessoas(ids);
       if (!vivo) return;
       const doDia = new Map(d.dados.map(x => [x.rh_id, x]));
-      const linhas = ids.map(id => {
-        const dia = doDia.get(id);
-        return { id, pessoa: p.dados.get(id), dia, sit: dia ? situacaoDoDia(dia.valores, hoje, hoje) : { id: 'sem_dados', rotulo: 'Sem dados do dia', familia: 'neutro' } };
-      });
-      linhas.sort((a, b) => (PESO_DA_SITUACAO[a.sit.id] ?? 7) - (PESO_DA_SITUACAO[b.sit.id] ?? 7) || nomeCurto(a.pessoa?.nome).localeCompare(nomeCurto(b.pessoa?.nome), 'pt-BR'));
+      const linhas = ids.map(id => ({ id, pessoa: p.dados.get(id), dia: doDia.get(id) }));
       const quando = t.dados.reduce((m, x) => (x.atualizado_em > m ? x.atualizado_em : m), '');
       setEstado({ carregando: false, erro: t.erro || d.erro || p.erro || '', linhas, atualizadoEm: quando });
     })();
     return () => { vivo = false; };
   }, [versao]);
 
+  // a situação é calculada na hora (e de novo a cada minuto), porque depende do minuto de agora e do horário de cada pessoa
+  const linhasComSituacao = useMemo(() => estado.linhas.map((l: any) => ({
+    ...l,
+    sit: l.dia ? situacaoDoDia(l.dia.valores, hoje, hoje, { horario: horarioDaPessoa(l.pessoa), agoraMin }) : { id: 'sem_dados', rotulo: 'Sem dados do dia', familia: 'neutro' },
+  })).sort((a: any, b: any) => (PESO_DA_SITUACAO[a.sit.id] ?? 7) - (PESO_DA_SITUACAO[b.sit.id] ?? 7) || nomeCurto(a.pessoa?.nome).localeCompare(nomeCurto(b.pessoa?.nome), 'pt-BR')), [estado.linhas, hoje, agoraMin]);
+
   if (estado.carregando) return <Carregando />;
   if (estado.erro) return <Faixa tom="erro">Não foi possível ler o ponto da equipe: {estado.erro}</Faixa>;
   if (!estado.linhas.length) return <Faixa tom="info">Ainda não há ponto guardado. A primeira atualização é às 8h30 ou pelo botão "Atualizar ponto agora".</Faixa>;
-  const conta = (ids: any) => estado.linhas.filter(l => ids.includes(l.sit.id)).length;
+  const conta = (ids: any) => linhasComSituacao.filter((l: any) => ids.includes(l.sit.id)).length;
   return (
     <>
       <Indicadores itens={[
         { l: 'Trabalhando', v: conta(['trabalhando']), tom: tom.info },
         { l: 'Já saíram', v: conta(['saiu', 'completo']), tom: tom.ok },
-        { l: 'Ainda não bateram', v: conta(['ainda_nao_bateu']), tom: conta(['ainda_nao_bateu']) ? tom.atencao : undefined, dica: 'Têm jornada prevista hoje e ainda não bateram o ponto' },
+        { l: 'Ainda não bateram', v: conta(['ainda_nao_bateu']), tom: conta(['ainda_nao_bateu']) ? tom.atencao : undefined, dica: 'Já passaram da hora de entrada e ainda não bateram o ponto' },
+        { l: 'Ainda não é a hora', v: conta(['antes_do_horario']), dica: 'Têm jornada hoje, mas a hora de entrada deles ainda não chegou' },
         { l: 'Folga, férias ou sem jornada', v: conta(['marcado', 'sem_jornada', 'justificado']) },
       ]} />
       <div className="acn-ponto-rolagem">
         <table className="acn-tabela">
           <thead><tr><th>Pessoa</th><th>Departamento</th><th>Batidas de hoje</th><th>Situação</th></tr></thead>
           <tbody>
-            {estado.linhas.map(l => (
+            {linhasComSituacao.map((l: any) => (
               <tr key={l.id} className={l.sit.familia === 'erro' ? 'acn-linha-alerta' : ''}>
                 <td><button type="button" className="acn-ponto-link" onClick={() => abrirPessoa(l.id, l.pessoa?.nome)}>{nomeCurto(l.pessoa?.nome)}</button></td>
                 <td>{l.pessoa?.departamento || '—'}</td>

@@ -160,7 +160,7 @@ const ehDetech = (empresa: any) => /detech/i.test(String(empresa || ""));
 async function acaoCruzar(token: string, bancoId: string) {
   const [doPonto, rhResp] = await Promise.all([
     lerDoPontoWeb(token, bancoId, "Funcionarios?pis="),
-    banco().from("rh_funcionarios").select("id, nome, cpf, ativo, tipo_colaborador, empresa, data_admissao, data_desligamento"),
+    banco().from("rh_funcionarios").select("id, nome, cpf, ativo, tipo_colaborador, empresa, data_admissao, data_desligamento, nao_bate_ponto"),
   ]);
   if (rhResp.error) throw new ErroDeIntegracao(`não foi possível ler o cadastro do RH: ${rhResp.error.message}`, 500);
   if (!Array.isArray(doPonto)) throw new ErroDeIntegracao("a lista de funcionários da Secullum veio em formato inesperado");
@@ -186,7 +186,7 @@ async function acaoCruzar(token: string, bancoId: string) {
     }
   }
   // quem deveria estar na Secullum: CLT ativo da Detech
-  const devemBater = rh.filter((p) => p.ativo && p.tipo_colaborador === "Funcionário" && ehDetech(p.empresa));
+  const devemBater = rh.filter((p) => p.ativo && !p.nao_bate_ponto && p.tipo_colaborador === "Funcionário" && ehDetech(p.empresa));
   const cltSemPar = devemBater.filter((p) => !cpfsDaSecullum.has(soDigitos(p.cpf))).map((p) => ({ id: p.id, nome: p.nome, cpf: mascararCpf(p.cpf) }));
   return {
     resumo: { naSecullum: doPonto.length, cltDetechAtivosNoRh: devemBater.length, achados: devemBater.length - cltSemPar.length, semPar: cltSemPar.length, soNaSecullum: soNaSecullum.length, cpfRepetidoNoRh: cpfRepetidoNoRh.length },
@@ -314,7 +314,7 @@ async function acaoSincronizar(origem: "rotina" | "botao", por: string, mesesPed
     const bancoId = await escolherBanco(token);
     const [doPonto, rhResp] = await Promise.all([
       lerDoPontoWeb(token, bancoId, "Funcionarios?pis="),
-      sb.from("rh_funcionarios").select("id, nome, cpf, ativo, tipo_colaborador, empresa"),
+      sb.from("rh_funcionarios").select("id, nome, cpf, ativo, tipo_colaborador, empresa, nao_bate_ponto"),
     ]);
     if (rhResp.error) throw new ErroDeIntegracao(`não foi possível ler o cadastro do RH: ${rhResp.error.message}`, 500);
     if (!Array.isArray(doPonto)) throw new ErroDeIntegracao("a lista de funcionários da Secullum veio em formato inesperado");
@@ -333,8 +333,9 @@ async function acaoSincronizar(origem: "rotina" | "botao", por: string, mesesPed
     // 19/11/2026: para o RH conferir o pareamento a olho, a rodada guarda quem só existe na Secullum (nome e CPF mascarado) e, de cada pessoa casada, o nome que a Secullum tem
     listaSoNaSecullum = soNaLista.map((f: any) => ({ nome: String(f?.Nome || ''), cpf: mascararCpf(f?.Cpf), admissao: f?.Admissao ?? null }));
 
-    const devem = rh.filter((p) => p.ativo && p.tipo_colaborador === "Funcionário" && ehDetech(p.empresa) && soDigitos(p.cpf).length === 11);
-    const semPar_ = rh.filter((p) => p.ativo && p.tipo_colaborador === "Funcionário" && ehDetech(p.empresa) && !porCpf.has(soDigitos(p.cpf)));
+    // 30/11/2026 (pedido do RH): quem o RH marcou "não bate ponto" na ficha nem é consultado na Secullum (não gasta consulta do limite de 100 por hora) nem conta como "sem par"
+    const devem = rh.filter((p) => p.ativo && !p.nao_bate_ponto && p.tipo_colaborador === "Funcionário" && ehDetech(p.empresa) && soDigitos(p.cpf).length === 11);
+    const semPar_ = rh.filter((p) => p.ativo && !p.nao_bate_ponto && p.tipo_colaborador === "Funcionário" && ehDetech(p.empresa) && !porCpf.has(soDigitos(p.cpf)));
     semPar = semPar_.map((p) => p.id);
 
     parada: for (const p of devem) {

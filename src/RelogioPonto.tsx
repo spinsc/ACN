@@ -24,6 +24,7 @@ import {
   TIPOS_DE_OCORRENCIA, TIPO_DE_OCORRENCIA, ocorrenciasDoMes, contarOcorrencias, diasDoMes, celulaDoDia, diasDaPessoa, deveBaterPonto, cpfMascarado,
   possivelParNaSecullum, ligacaoDoUsuario, usuariosParecidos, situacaoNaSecullum, paraCsv, proximaAtualizacao,
 } from './PontoRh';
+import { horarioDaPessoa, useMinutoAgora } from './PontoHorario';
 import './ponto.css';
 
 const nome = (p: any) => String(p?.nome || '(sem nome)');
@@ -59,17 +60,19 @@ const LinkPessoa = ({ p, onClick }: { p?: any; onClick?: any }) => <button type=
 const SecaoTitulo = ({ children, dica = undefined }: { children?: any; dica?: any }) => <h3 className="acn-ponto-secao" title={dica}>{children}</h3>;
 
 // ── Hoje ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-const PESO: Record<string, number> = { ainda_nao_bateu: 0, incompleto: 1, sem_batida: 1, falta: 1, sem_leitura: 1, trabalhando: 2, saiu: 3, completo: 3, justificado: 4, marcado: 5, sem_jornada: 6, sem_dados: 7 };
+const PESO: Record<string, number> = { ainda_nao_bateu: 0, antes_do_horario: 0.5, incompleto: 1, sem_batida: 1, falta: 1, sem_leitura: 1, trabalhando: 2, saiu: 3, completo: 3, justificado: 4, marcado: 5, sem_jornada: 6, sem_dados: 7 };
 function VisaoHoje({ devem, dados, hoje, semParIds, abrir }: { devem?: any; dados?: any; hoje?: any; semParIds?: any; abrir?: any }) {
   const [filtro, setFiltro] = useState('todos');
+  const agoraMin = useMinutoAgora();   // 30/11/2026: quem ainda não chegou na SUA hora de entrada não é "ainda não bateu"
   const linhas = useMemo(() => devem.map((p: any) => {
     const v = dados.porPessoa.get(p.id)?.get(hoje);
-    const sit = v ? situacaoDoDia(v, hoje, hoje)
+    const horario = horarioDaPessoa(p);
+    const sit = v ? situacaoDoDia(v, hoje, hoje, { horario, agoraMin })
       : semParIds.includes(p.id) ? { id: 'sem_leitura', rotulo: 'CPF não achado na Secullum', familia: 'erro', dica: 'Sem o CPF achado na Secullum não há ponto para ler: ver a parte Vínculos.' }
       : { id: 'sem_dados', rotulo: 'Sem dados do dia', familia: 'neutro', dica: 'A Secullum ainda não devolveu o dia de hoje para esta pessoa (vale depois da próxima leitura).' };
-    return { p, v, sit };
-  }).sort((a: any, b: any) => (PESO[a.sit.id] ?? 8) - (PESO[b.sit.id] ?? 8) || porNome(a.p, b.p)), [devem, dados, hoje, semParIds]);
-  const grupo = (l: any) => ['trabalhando'].includes(l.sit.id) ? 'trabalhando' : ['saiu', 'completo'].includes(l.sit.id) ? 'saiu' : l.sit.id === 'ainda_nao_bateu' ? 'nao_bateu' : 'outros';
+    return { p, v, sit, horario };
+  }).sort((a: any, b: any) => (PESO[a.sit.id] ?? 8) - (PESO[b.sit.id] ?? 8) || porNome(a.p, b.p)), [devem, dados, hoje, semParIds, agoraMin]);
+  const grupo = (l: any) => ['trabalhando'].includes(l.sit.id) ? 'trabalhando' : ['saiu', 'completo'].includes(l.sit.id) ? 'saiu' : l.sit.id === 'ainda_nao_bateu' ? 'nao_bateu' : l.sit.id === 'antes_do_horario' ? 'mais_tarde' : 'outros';
   const conta = (g: any) => linhas.filter((l: any) => grupo(l) === g).length;
   const vistas = filtro === 'todos' ? linhas : linhas.filter((l: any) => grupo(l) === filtro);
   if (!devem.length) return <Faixa tom="info">Nenhum CLT da Detech ativo no cadastro do RH.</Faixa>;
@@ -78,21 +81,23 @@ function VisaoHoje({ devem, dados, hoje, semParIds, abrir }: { devem?: any; dado
       <Indicadores itens={[
         { l: 'Trabalhando agora', v: conta('trabalhando'), tom: 'info', dica: 'Bateram a entrada e ainda não a saída' },
         { l: 'Já saíram', v: conta('saiu'), tom: 'ok' },
-        { l: 'Ainda não bateram', v: conta('nao_bateu'), tom: conta('nao_bateu') ? 'atencao' : undefined, dica: 'Têm jornada prevista hoje e ainda não bateram o ponto' },
+        { l: 'Ainda não bateram', v: conta('nao_bateu'), tom: conta('nao_bateu') ? 'atencao' : undefined, dica: 'Já passaram da hora de entrada e ainda não bateram o ponto' },
+        { l: 'Ainda não é a hora', v: conta('mais_tarde'), dica: 'Têm jornada hoje, mas a hora de entrada deles ainda não chegou' },
         { l: 'Folga, férias, sem jornada ou sem leitura', v: conta('outros') },
       ]} />
       <Chips ativo={filtro} onChange={setFiltro} rotulo="Quem mostrar" itens={[
-        { id: 'todos', rotulo: 'Todos', contagem: linhas.length }, { id: 'nao_bateu', rotulo: 'Ainda não bateram', contagem: conta('nao_bateu') },
+        { id: 'todos', rotulo: 'Todos', contagem: linhas.length }, { id: 'nao_bateu', rotulo: 'Ainda não bateram', contagem: conta('nao_bateu') }, { id: 'mais_tarde', rotulo: 'Ainda não é a hora', contagem: conta('mais_tarde') },
         { id: 'trabalhando', rotulo: 'Trabalhando', contagem: conta('trabalhando') }, { id: 'saiu', rotulo: 'Já saíram', contagem: conta('saiu') }, { id: 'outros', rotulo: 'Outros', contagem: conta('outros') },
       ]} />
       <div className="acn-ponto-rolagem">
         <table className="acn-tabela">
-          <thead><tr><th>Pessoa</th><th>Departamento</th><th className="num">Jornada de hoje</th><th>Batidas de hoje</th><th>Situação</th></tr></thead>
+          <thead><tr><th>Pessoa</th><th>Departamento</th><th>Horário</th><th className="num">Jornada de hoje</th><th>Batidas de hoje</th><th>Situação</th></tr></thead>
           <tbody>
-            {vistas.map(({ p, v, sit }: any) => (
+            {vistas.map(({ p, v, sit, horario }: any) => (
               <tr key={p.id} className={sit.familia === 'erro' ? 'acn-linha-alerta' : ''}>
                 <td><LinkPessoa p={p} onClick={() => abrir(p)} /></td>
                 <td>{departamentosTexto(p) || '—'}</td>
+                <td title={horario.proprio ? 'Horário próprio, cadastrado na ficha do RH' : 'Horário padrão'}>{horario.entrada} – {horario.saida}{horario.proprio && <> <Selo familia="info" ponto={false}>próprio</Selo></>}</td>
                 <td className="num">{v?.['Carga'] || '—'}</td>
                 <td className="num">{v ? textoDosPares(paresDoDia(v)) : '—'}</td>
                 <td><Selo familia={sit.familia} title={sit.dica}>{sit.rotulo}</Selo></td>
