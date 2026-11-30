@@ -10,7 +10,7 @@ import { baseOplDe, lerDivisorPorBaseDeLote } from './OpLotes';
 import { montarModeloTecnicos, emitirDocumento, dataBR as dataDocBR } from './ComissaoDocumento';
 import { calcularComissaoTecnicos, rotuloComissaoTecnicos } from './ComissaoCalculo';
 import { tratarFalhaDeArquivoNovo } from './VersaoNova';
-import { hojeISO, diaISO, Botao, Selo, Chips, ChipsMultiplos, SelectMultiplo, Faixa, Abas } from './Interface';
+import { hojeISO, diaISO, Botao, Selo, Chips, ChipsMultiplos, SelectMultiplo, Faixa, Abas, type Familia } from './Interface';
 import { lerDepartamentos, anexarDepartamentos, departamentosTexto, salvarVinculosDaPessoa } from './RhDepartamentos';
 import { ModalDepartamentos } from './DepartamentosRH';
 import { lerCargos, anexarCargos, salvarCargosDaPessoa, textoDosCargos } from './RhCargos';
@@ -61,15 +61,15 @@ const STATUS_COR: Record<string,string> = {
 // Só aparência: as contas, os filtros e o que cada quadro mostra são os de antes. A cor do status de presença e a do tipo de
 // lançamento vêm do `Selo` / da família (uma cor por família, igual às outras telas). Os hex de STATUS_COR e de TIPOS_LANCAMENTO
 // continuam valendo para as janelas e os relatórios que ainda não foram migrados (12c2 a 12c4).
-const FAMILIA_PRESENCA = { 'Ativo': 'ok', 'Em Viagem': 'info', 'Folga': 'info', 'Férias': 'marca', 'Afastado': 'erro', 'Desligado': 'neutro' };
-const FAMILIA_LANCAMENTO = {
+const FAMILIA_PRESENCA: Record<string, Familia> = { 'Ativo': 'ok', 'Em Viagem': 'info', 'Folga': 'info', 'Férias': 'marca', 'Afastado': 'erro', 'Desligado': 'neutro' };
+const FAMILIA_LANCAMENTO: Record<string, Familia> = {
   'Hora Extra': 'ok', 'Entrada Antecipada': 'ok', 'Atraso': 'atencao', 'Saída Antecipada': 'atencao', 'Falta': 'erro',
   'Declaração': 'atencao', 'Atestado': 'neutro', 'Férias': 'marca', 'Folga': 'info', 'Viagem': 'info',
 };
-function Indicadores({ itens, compacto = false }) {
+function Indicadores({ itens, compacto = false }: { itens?: any; compacto?: any }) {
   return (
     <div className={'acn-kpis' + (compacto ? ' acn-kpis-compactos' : '')}>
-      {itens.map(k => (
+      {itens.map((k: any) => (
         <div key={k.l} className="acn-kpi">
           <span className="rot"><i data-acn-familia={k.tom || 'neutro'} />{k.l}</span>
           <span className="val acn-num">{k.v}</span>
@@ -178,7 +178,7 @@ const CAMPOS_EXTRAS_FUNC = ['sexo', 'empresa', 'nome_completo', 'atividades_exer
 
 // R17 (13/10/2026): a consulta de CEP própria do RH (só o ViaCEP) saiu; o cadastro usa o CampoCep de todo o sistema (ViaCEP e BrasilAPI, Cep.ts)
 
-function ModalFuncionario({ func, onClose, onSaved, currentUser, departamentos = [], erroDepartamentos = '', cargos = [], erroCargos = '' }) {
+function ModalFuncionario({ func, onClose, onSaved, currentUser, departamentos = [], erroDepartamentos = '', cargos = [], erroCargos = '' }: { func?: any; onClose?: any; onSaved?: any; currentUser?: any; departamentos?: any; erroDepartamentos?: any; cargos?: any; erroCargos?: any }) {
   const { campoDestaque, marcarComoLido } = useFieldHighlight('rh_funcionarios', func?.id, currentUser);
   const fecharModal = () => { marcarComoLido(); onClose(); };
   const vazio = {
@@ -206,19 +206,19 @@ function ModalFuncionario({ func, onClose, onSaved, currentUser, departamentos =
     ...Object.fromEntries(CAMPOS_EXTRAS_FUNC.map(k => [k, func[k] || ''])),
   } : vazio);
   const [salvando, setSalvando] = useState(false);
-  const set = (k, v) => setForm(f=>({...f,[k]:v}));
+  const set = (k: any, v: any) => setForm(f=>({...f,[k]:v}));
 
-  const lbl = (txt) => (
+  const lbl = (txt: any) => (
     <label className="acn-label">{txt}</label>
   );
-  const inp = (k, placeholder='', type='text') => (
+  const inp = (k: any, placeholder='', type='text') => (
     type === 'tel'
       ? <CampoTelefone valor={form[k]} onChange={v=>set(k,v)} placeholder={placeholder} />   // 04/11/2026: telefone com máscara (51) 98644-0747
       : <input className="acn-input" type={type} value={form[k]} onChange={e=>set(k,e.target.value)} placeholder={placeholder} />
   );
   // Etapa 12c2 (01/10/2026): a fileira de botões coloridos virou o `Chips` do design system (mesmas opções, mesmo valor gravado).
-  const toggle = (options, key) => (
-    <Chips ativo={String(form[key])} onChange={v => set(key, v)} itens={options.map(([val, label]) => ({ id: val, rotulo: label }))} />
+  const toggle = (options: any, key: any) => (
+    <Chips ativo={String(form[key])} onChange={v => set(key, v)} itens={options.map(([val, label]: any[]) => ({ id: val, rotulo: label }))} />
   );
 
   const salvar = async () => {
@@ -571,7 +571,7 @@ function ModalFuncionario({ func, onClose, onSaved, currentUser, departamentos =
 // ─────────────────────────────────────────────────────────────────────────────
 // MODAL — LANÇAR HORAS
 // ─────────────────────────────────────────────────────────────────────────────
-function ModalLancamento({ funcionarios, onClose, onSaved, lancEdit }) {
+function ModalLancamento({ funcionarios, onClose, onSaved, lancEdit }: { funcionarios?: any; onClose?: any; onSaved?: any; lancEdit?: any }) {
   const hoje = hojeISO();
   const [form, setForm] = useState(lancEdit ? {
     funcionario_id: lancEdit.funcionario_id,
@@ -631,7 +631,7 @@ function ModalLancamento({ funcionarios, onClose, onSaved, lancEdit }) {
             <label className="acn-label">Funcionário *</label>
             <select className="acn-input" value={form.funcionario_id} onChange={e=>set('funcionario_id',e.target.value)}>
               <option value="">Selecione...</option>
-              {funcionarios.map(f=><option key={f.id} value={f.id}>{f.nome}</option>)}
+              {funcionarios.map((f: any)=><option key={f.id} value={f.id}>{f.nome}</option>)}
             </select>
           </div>
           <div>
@@ -688,14 +688,14 @@ function ModalLancamento({ funcionarios, onClose, onSaved, lancEdit }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // MODAL — AUTORIZAÇÃO DE SAÍDA/ENTRADA
 // ─────────────────────────────────────────────────────────────────────────────
-function ModalAutorizacao({ funcionarios, onClose, onSaved }) {
+function ModalAutorizacao({ funcionarios, onClose, onSaved }: { funcionarios?: any; onClose?: any; onSaved?: any }) {
   const hoje = hojeISO();
   const [form, setForm] = useState({ funcionario_id:'', tipo:'Saída Antecipada', data:hoje, hora_saida:'', hora_retorno:'', motivo:'', aprovado_por:'' });
   const [salvando, setSalvando] = useState(false);
   const set = (k:string,v:string) => setForm(f=>({...f,[k]:v}));
 
   // Determina se o colaborador selecionado é Terceiro
-  const funcSelecionado = funcionarios.find(f => f.id === form.funcionario_id);
+  const funcSelecionado = funcionarios.find((f: any) => f.id === form.funcionario_id);
   const isTerceiro = funcSelecionado?.tipo_colaborador === 'Terceiro';
 
   // Opções de tipo e labels conforme vínculo
@@ -706,7 +706,7 @@ function ModalAutorizacao({ funcionarios, onClose, onSaved }) {
   // Ao trocar colaborador, ajusta o tipo automaticamente
   const onChangeFuncionario = (e: any) => {
     const novoId = e.target.value;
-    const novoFunc = funcionarios.find(f => f.id === novoId);
+    const novoFunc = funcionarios.find((f: any) => f.id === novoId);
     const novoTerceiro = novoFunc?.tipo_colaborador === 'Terceiro';
     const novoTipo = form.tipo.includes('Entrada')
       ? (novoTerceiro ? 'Comunicação de Entrada Antecipada' : 'Entrada Antecipada')
@@ -749,7 +749,7 @@ function ModalAutorizacao({ funcionarios, onClose, onSaved }) {
             <label className="acn-label">Colaborador *</label>
             <select className="acn-input" value={form.funcionario_id} onChange={onChangeFuncionario}>
               <option value="">Selecione...</option>
-              {funcionarios.map(f=><option key={f.id} value={f.id}>{f.nome} {f.tipo_colaborador==='Terceiro'?'(Terceiro)':''}</option>)}
+              {funcionarios.map((f: any)=><option key={f.id} value={f.id}>{f.nome} {f.tipo_colaborador==='Terceiro'?'(Terceiro)':''}</option>)}
             </select>
           </div>
           <div>
@@ -799,10 +799,10 @@ function ModalAutorizacao({ funcionarios, onClose, onSaved }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // SEÇÃO — PAINEL DE STATUS
 // ─────────────────────────────────────────────────────────────────────────────
-function PainelStatus({ funcionarios, onRefresh, onEdit, onDelete, onDesligar, currentUser }) {
+function PainelStatus({ funcionarios, onRefresh, onEdit, onDelete, onDesligar, currentUser }: { funcionarios?: any; onRefresh?: any; onEdit?: any; onDelete?: any; onDesligar?: any; currentUser?: any }) {
   const [collapsed, setCollapsed] = useState(false);
-  const ativos = funcionarios.filter(f => f.ativo);
-  const { naoLidoSet } = useUnreadMap('rh_funcionarios', ativos.map(f => f.id), currentUser);
+  const ativos = funcionarios.filter((f: any) => f.ativo);
+  const { naoLidoSet } = useUnreadMap('rh_funcionarios', ativos.map((f: any) => f.id), currentUser);
 
   const alterarStatus = async (f: any, status: string) => {
     // Desligado pede data e motivo e tira a pessoa das listas de trabalho: tem janela própria (ModalDesligar)
@@ -835,7 +835,7 @@ function PainelStatus({ funcionarios, onRefresh, onEdit, onDelete, onDesligar, c
               </tr>
             </thead>
             <tbody>
-              {ativos.map(f => (
+              {ativos.map((f: any) => (
                 <tr key={f.id} className={naoLidoSet.has(String(f.id)) ? 'acn-linha-nova' : undefined}>
                   <td className="acn-forte">{f.nome}</td>
                   <td>
@@ -892,7 +892,7 @@ const MOTIVOS_DESLIGAMENTO = [
 ];
 const diaBR = (d: any) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
 
-function ModalDesligar({ func, corrigindo, onClose, onSalvo, currentUser }) {
+function ModalDesligar({ func, corrigindo, onClose, onSalvo, currentUser }: { func?: any; corrigindo?: any; onClose?: any; onSalvo?: any; currentUser?: any }) {
   const [data, setData] = useState(func.data_desligamento ? String(func.data_desligamento).slice(0, 10) : hojeISO());
   const [motivo, setMotivo] = useState(func.motivo_desligamento || '');
   const [salvando, setSalvando] = useState(false);
@@ -946,7 +946,7 @@ function ModalDesligar({ func, corrigindo, onClose, onSalvo, currentUser }) {
 
 }
 
-function PainelDesligados({ desligados, onCorrigir, onReativar }) {
+function PainelDesligados({ desligados, onCorrigir, onReativar }: { desligados?: any; onCorrigir?: any; onReativar?: any }) {
   const [collapsed, setCollapsed] = useState(false);
   return (
     <div className={'sec-card' + (collapsed ? ' sec-collapsed' : '')} data-rh-desligados>
@@ -966,7 +966,7 @@ function PainelDesligados({ desligados, onCorrigir, onReativar }) {
               </tr>
             </thead>
             <tbody>
-              {desligados.map(f => (
+              {desligados.map((f: any) => (
                 <tr key={f.id}>
                   <td className="acn-forte">{f.nome}</td>
                   <td>{f.tipo_colaborador || 'Funcionário'}</td>
@@ -993,7 +993,7 @@ function PainelDesligados({ desligados, onCorrigir, onReativar }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // SEÇÃO — BANCO DE HORAS
 // ─────────────────────────────────────────────────────────────────────────────
-function BancoHoras({ funcionarios, lancamentos, currentUser, onRefresh }) {
+function BancoHoras({ funcionarios, lancamentos, currentUser, onRefresh }: { funcionarios?: any; lancamentos?: any; currentUser?: any; onRefresh?: any }) {
   const hoje = new Date();
   const [mes, setMes] = useState(hoje.getMonth()+1);
   const [ano, setAno] = useState(hoje.getFullYear());
@@ -1001,11 +1001,11 @@ function BancoHoras({ funcionarios, lancamentos, currentUser, onRefresh }) {
   const [collapsed, setCollapsed] = useState(false);
 
   // Calcula saldo para cada funcionário no mês/ano selecionado
-  const lancsMes = lancamentos.filter(l => Number(l.mes) === mes && Number(l.ano) === ano);
+  const lancsMes = lancamentos.filter((l: any) => Number(l.mes) === mes && Number(l.ano) === ano);
 
   const calcSaldo = (funcId: string) => {
-    const lancs = lancsMes.filter(l => l.funcionario_id === funcId);
-    return lancs.reduce((acc, l) => acc + sinalDoTipo(l.tipo) * l.minutos, 0);
+    const lancs = lancsMes.filter((l: any) => l.funcionario_id === funcId);
+    return lancs.reduce((acc: any, l: any) => acc + sinalDoTipo(l.tipo) * l.minutos, 0);
   };
 
   const fecharMes = async (funcId: string, saldo: number) => {
@@ -1044,10 +1044,10 @@ function BancoHoras({ funcionarios, lancamentos, currentUser, onRefresh }) {
             <th>Fechar Mês</th>
           </tr></thead>
           <tbody>
-            {funcionarios.filter(f=>f.ativo).map(f=>{
-              const lancs = lancsMes.filter(l=>l.funcionario_id===f.id);
-              const credito = lancs.filter(l=>sinalDoTipo(l.tipo)>0).reduce((a,l)=>a+l.minutos,0);
-              const debito  = lancs.filter(l=>sinalDoTipo(l.tipo)<0).reduce((a,l)=>a+l.minutos,0);
+            {funcionarios.filter((f: any)=>f.ativo).map((f: any)=>{
+              const lancs = lancsMes.filter((l: any)=>l.funcionario_id===f.id);
+              const credito = lancs.filter((l: any)=>sinalDoTipo(l.tipo)>0).reduce((a: any,l: any)=>a+l.minutos,0);
+              const debito  = lancs.filter((l: any)=>sinalDoTipo(l.tipo)<0).reduce((a: any,l: any)=>a+l.minutos,0);
               const saldo   = credito - debito;
               return (
                 <tr key={f.id}>
@@ -1077,7 +1077,7 @@ function BancoHoras({ funcionarios, lancamentos, currentUser, onRefresh }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // SEÇÃO — KPI / RELATÓRIO COM GRÁFICO
 // ─────────────────────────────────────────────────────────────────────────────
-function KpiRH({ funcionarios, lancamentos }) {
+function KpiRH({ funcionarios, lancamentos }: { funcionarios?: any; lancamentos?: any }) {
   const hoje = new Date();
   const [filtroFunc, setFiltroFunc] = useState('');
   const [filtroTipo, setFiltroTipo] = useState('');
@@ -1086,7 +1086,7 @@ function KpiRH({ funcionarios, lancamentos }) {
   // no topo da tela: começa só com os totais; gráfico e lista abrem no clique
   const [collapsed, setCollapsed] = useState(true);
 
-  const filtered = lancamentos.filter(l =>
+  const filtered = lancamentos.filter((l: any) =>
     (!filtroFunc || l.funcionario_id === filtroFunc) &&
     (!filtroTipo || l.tipo === filtroTipo) &&
     (Number(l.mes) === filtroMes && Number(l.ano) === filtroAno)
@@ -1097,18 +1097,18 @@ function KpiRH({ funcionarios, lancamentos }) {
   const MINUTOS_MES = DIAS_UTEIS_MES * JORNADA_MIN;
 
   // Agrupado por funcionário para gráfico
-  const porFunc = funcionarios.filter(f=>f.ativo).map(f=>{
-    const ls = lancamentos.filter(l=>l.funcionario_id===f.id && Number(l.mes)===filtroMes && Number(l.ano)===filtroAno);
+  const porFunc = funcionarios.filter((f: any)=>f.ativo).map((f: any)=>{
+    const ls = lancamentos.filter((l: any)=>l.funcionario_id===f.id && Number(l.mes)===filtroMes && Number(l.ano)===filtroAno);
     return {
       nome: f.nome, // nome completo conforme cadastro
-      faltas: ls.filter(l=>l.tipo==='Falta').reduce((a,l)=>a+l.minutos,0),
-      atestados: ls.filter(l=>l.tipo==='Atestado').reduce((a,l)=>a+l.minutos,0),
-      atrasos: ls.filter(l=>l.tipo==='Atraso').reduce((a,l)=>a+l.minutos,0),
-      extras: ls.filter(l=>l.tipo==='Hora Extra').reduce((a,l)=>a+l.minutos,0),
+      faltas: ls.filter((l: any)=>l.tipo==='Falta').reduce((a: any,l: any)=>a+l.minutos,0),
+      atestados: ls.filter((l: any)=>l.tipo==='Atestado').reduce((a: any,l: any)=>a+l.minutos,0),
+      atrasos: ls.filter((l: any)=>l.tipo==='Atraso').reduce((a: any,l: any)=>a+l.minutos,0),
+      extras: ls.filter((l: any)=>l.tipo==='Hora Extra').reduce((a: any,l: any)=>a+l.minutos,0),
     };
   });
 
-  const maxMin = Math.max(...porFunc.map(p=>Math.max(p.faltas+p.atestados+p.atrasos, p.extras)), 1);
+  const maxMin = Math.max(...porFunc.map((p: any)=>Math.max(p.faltas+p.atestados+p.atrasos, p.extras)), 1);
 
   // Etapa 12c1 (01/10/2026): as cores do gráfico vêm das classes acn-barra-seg (famílias do design system), não de hex na tela.
 
@@ -1119,7 +1119,7 @@ function KpiRH({ funcionarios, lancamentos }) {
         <div className="acn-cab-filtros" onClick={e=>e.stopPropagation()}>
           <select className="acn-input acn-select-mini" aria-label="Funcionário" value={filtroFunc} onChange={e=>setFiltroFunc(e.target.value)}>
             <option value="">Todos os funcionários</option>
-            {funcionarios.filter(f=>f.ativo).map(f=><option key={f.id} value={f.id}>{f.nome}</option>)}
+            {funcionarios.filter((f: any)=>f.ativo).map((f: any)=><option key={f.id} value={f.id}>{f.nome}</option>)}
           </select>
           <select className="acn-input acn-select-mini" aria-label="Tipo de lançamento" value={filtroTipo} onChange={e=>setFiltroTipo(e.target.value)}>
             <option value="">Todos os tipos</option>
@@ -1138,7 +1138,7 @@ function KpiRH({ funcionarios, lancamentos }) {
 
       {/* Totais do mês — sempre visíveis */}
       {(() => {
-        const soma = (k: string) => (filtroFunc ? porFunc.filter(p => funcionarios.find(f => f.id === filtroFunc)?.nome === p.nome) : porFunc).reduce((a, p) => a + p[k], 0);
+        const soma = (k: string) => (filtroFunc ? porFunc.filter((p: any) => funcionarios.find((f: any) => f.id === filtroFunc)?.nome === p.nome) : porFunc).reduce((a: any, p: any) => a + p[k], 0);
         const ausencia = soma('faltas') + soma('atestados');
         const base = MINUTOS_MES * (filtroFunc ? 1 : Math.max(1, porFunc.length));
         const cards = [
@@ -1173,7 +1173,7 @@ function KpiRH({ funcionarios, lancamentos }) {
             ))}
           </div>
           <div className="acn-grafico-linhas">
-            {porFunc.map(p=>(
+            {porFunc.map((p: any)=>(
               <div key={p.nome} className="acn-grafico-linha">
                 <div className="acn-grafico-nome">{p.nome}</div>
                 <div className="acn-grafico-barras">
@@ -1208,8 +1208,8 @@ function KpiRH({ funcionarios, lancamentos }) {
               <th>Data</th><th>Funcionário</th><th>Tipo</th><th className="acn-dir">Duração</th><th>Observação</th>
             </tr></thead>
             <tbody>
-              {filtered.map(l=>{
-                const func = funcionarios.find(f=>f.id===l.funcionario_id);
+              {filtered.map((l: any)=>{
+                const func = funcionarios.find((f: any)=>f.id===l.funcionario_id);
                 const sinal = sinalDoTipo(l.tipo);
                 return (
                   <tr key={l.id}>
@@ -1235,7 +1235,7 @@ function KpiRH({ funcionarios, lancamentos }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // SEÇÃO — AUTORIZAÇÕES REGISTRADAS
 // ─────────────────────────────────────────────────────────────────────────────
-function ListaAutorizacoes({ funcionarios, autorizacoes, onImprimir }) {
+function ListaAutorizacoes({ funcionarios, autorizacoes, onImprimir }: { funcionarios?: any; autorizacoes?: any; onImprimir?: any }) {
   const [collapsed, setCollapsed] = useState(false);
   return (
     <div className={'sec-card' + (collapsed ? ' sec-collapsed' : '')}>
@@ -1253,8 +1253,8 @@ function ListaAutorizacoes({ funcionarios, autorizacoes, onImprimir }) {
               <th>Data</th><th>Funcionário</th><th>Tipo</th><th>Saída</th><th>Retorno</th><th>Motivo</th><th>Aprovado por</th><th></th>
             </tr></thead>
             <tbody>
-              {autorizacoes.slice(0,50).map(a=>{
-                const func = funcionarios.find(f=>f.id===a.funcionario_id);
+              {autorizacoes.slice(0,50).map((a: any)=>{
+                const func = funcionarios.find((f: any)=>f.id===a.funcionario_id);
                 return (
                   <tr key={a.id}>
                     <td className="acn-num">{fmtDate(a.data)}</td>
@@ -1469,15 +1469,15 @@ const totaisDeUniformes = (pessoas: any[]) => [
   ['Calça', contarTamanhos(pessoas, 'tamanho_calca', TAMANHOS_CALCA)],
   ['Sapato', contarTamanhos(pessoas, 'tamanho_sapato', TAMANHOS_SAPATO)],
 ] as [string, [string, number][]][];
-function RelatorioUniformes({ funcionarios }) {
+function RelatorioUniformes({ funcionarios }: { funcionarios?: any }) {
   const [collapsed, setCollapsed] = useState(true);
   const [tipo, setTipo] = useState('todos');
-  const lista = funcionarios.filter(f => tipo === 'todos' || (f.tipo_colaborador || 'Funcionário') === tipo);
-  const semTamanho = lista.filter(f => !f.tamanho_camiseta && !f.tamanho_calca && !f.tamanho_sapato).length;
+  const lista = funcionarios.filter((f: any) => tipo === 'todos' || (f.tipo_colaborador || 'Funcionário') === tipo);
+  const semTamanho = lista.filter((f: any) => !f.tamanho_camiseta && !f.tamanho_calca && !f.tamanho_sapato).length;
   const totais = totaisDeUniformes(lista);
-  const grupos = GRUPOS_SEXO.map(([chave, rotulo]) => ({ chave, rotulo, pessoas: lista.filter(f => (f.sexo || '') === chave) })).filter(g => g.pessoas.length > 0)
+  const grupos = GRUPOS_SEXO.map(([chave, rotulo]) => ({ chave, rotulo, pessoas: lista.filter((f: any) => (f.sexo || '') === chave) })).filter(g => g.pessoas.length > 0)
     .map(g => ({ ...g, totais: totaisDeUniformes(g.pessoas) }));
-  const semSexo = lista.filter(f => !f.sexo).length;
+  const semSexo = lista.filter((f: any) => !f.sexo).length;
 
   const imprimir = () => {
     const linhaHtml = (f: any) => `<tr><td>${escHtml(f.nome)}</td><td>${escHtml(f.cargo || '')}</td><td class="c">${escHtml(f.tamanho_camiseta || '—')}</td>` +
@@ -1562,7 +1562,7 @@ function RelatorioUniformes({ funcionarios }) {
                 {grupos.map(g => (
                   <React.Fragment key={g.chave || 'sem-sexo'}>
                     <tr className="acn-linha-total"><td colSpan={5}>{g.rotulo} ({g.pessoas.length})</td></tr>
-                    {g.pessoas.map(f => (
+                    {g.pessoas.map((f: any) => (
                       <tr key={f.id}>
                         <td className="acn-forte">{f.nome}</td><td>{f.cargo || '—'}</td>
                         <td>{f.tamanho_camiseta || '—'}</td><td>{f.tamanho_calca || '—'}</td><td>{f.tamanho_sapato || '—'}</td>
@@ -1582,7 +1582,7 @@ function RelatorioUniformes({ funcionarios }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // SEÇÃO — RELATÓRIOS DE HORAS
 // ─────────────────────────────────────────────────────────────────────────────
-function RelatoriosRH({ funcionarios, lancamentos }) {
+function RelatoriosRH({ funcionarios, lancamentos }: { funcionarios?: any; lancamentos?: any }) {
   const hoje = new Date();
   const [aba, setAba]           = useState<'individual'|'parcial'|'consolidado'>('individual');
   const [mes, setMes]           = useState(hoje.getMonth()+1);
@@ -1596,27 +1596,27 @@ function RelatoriosRH({ funcionarios, lancamentos }) {
   const anos  = [2024,2025,2026,2027];
 
   // ── Filtros por aba ──────────────────────────────────────────────────────
-  const lancsMenoAno = lancamentos.filter(l => Number(l.mes)===mes && Number(l.ano)===ano);
+  const lancsMenoAno = lancamentos.filter((l: any) => Number(l.mes)===mes && Number(l.ano)===ano);
 
   const lancsPeriodo = (inicio: string, fim: string) => {
     if (!inicio || !fim) return lancamentos;
-    return lancamentos.filter(l => l.data >= inicio && l.data <= fim);
+    return lancamentos.filter((l: any) => l.data >= inicio && l.data <= fim);
   };
 
   // ── Preview em tela ──────────────────────────────────────────────────────
   const linhasIndividual = (() => {
     if (!funcId) return [];
-    const f = funcionarios.find(f=>f.id===funcId);
+    const f = funcionarios.find((f: any)=>f.id===funcId);
     if (!f) return [];
-    const ls = lancsMenoAno.filter(l=>l.funcionario_id===funcId || l.funcionario_id==funcId);
+    const ls = lancsMenoAno.filter((l: any)=>l.funcionario_id===funcId || l.funcionario_id==funcId);
     return calcLinhas([f], ls);
   })();
 
   const linhasParcial = (() => {
     const ls = funcId
-      ? lancsPeriodo(dtInicio,dtFim).filter(l=>l.funcionario_id===funcId)
+      ? lancsPeriodo(dtInicio,dtFim).filter((l: any)=>l.funcionario_id===funcId)
       : lancsPeriodo(dtInicio,dtFim);
-    const funcs = funcId ? funcionarios.filter(f=>f.id===funcId) : funcionarios;
+    const funcs = funcId ? funcionarios.filter((f: any)=>f.id===funcId) : funcionarios;
     return calcLinhas(funcs, ls);
   })();
 
@@ -1638,7 +1638,7 @@ function RelatoriosRH({ funcionarios, lancamentos }) {
   const selectFuncionario = (label='Funcionário') => (
     <select className="acn-input acn-select-mini" aria-label="Funcionário" value={funcId} onChange={e=>setFuncId(e.target.value)}>
       <option value="">{label}</option>
-      {funcionarios.filter(f=>f.ativo).map(f=><option key={f.id} value={f.id}>{f.nome}</option>)}
+      {funcionarios.filter((f: any)=>f.ativo).map((f: any)=><option key={f.id} value={f.id}>{f.nome}</option>)}
     </select>
   );
 
@@ -1669,7 +1669,7 @@ function RelatoriosRH({ funcionarios, lancamentos }) {
               <Botao variante="primario" pequeno icone={mdiPrinterOutline}
                 onClick={() => {
                   if (!funcId) { alert('Selecione um funcionário!'); return; }
-                  const f = funcionarios.find(f=>f.id===funcId);
+                  const f = funcionarios.find((f: any)=>f.id===funcId);
                   imprimirRelatorio(
                     `Fechamento Individual — ${f?.nome}`,
                     `${mesNome(mes)}/${ano}`,
@@ -1697,7 +1697,7 @@ function RelatoriosRH({ funcionarios, lancamentos }) {
               <Botao variante="primario" pequeno icone={mdiPrinterOutline}
                 onClick={() => {
                   if (!dtInicio || !dtFim) { alert('Selecione o período!'); return; }
-                  const f = funcId ? funcionarios.find(f=>f.id===funcId) : null;
+                  const f = funcId ? funcionarios.find((f: any)=>f.id===funcId) : null;
                   imprimirRelatorio(
                     `Fechamento Parcial${f?` — ${f.nome}`:''}`,
                     `${fmtDate(dtInicio)} a ${fmtDate(dtFim)}`,
@@ -1736,7 +1736,7 @@ function RelatoriosRH({ funcionarios, lancamentos }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // SEÇÃO — RELATÓRIO DE TÉCNICOS
 // ─────────────────────────────────────────────────────────────────────────────
-function RelatorioTecnicos({ funcionarios }) {
+function RelatorioTecnicos({ funcionarios }: { funcionarios?: any }) {
   const [dados, setDados] = useState([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
@@ -1793,7 +1793,7 @@ function RelatorioTecnicos({ funcionarios }) {
       }
 
       const mapa: Record<string, any> = {};
-      const addEntry = (nome, entry) => {
+      const addEntry = (nome: any, entry: any) => {
         if (!nome) return;
         const key = nome.trim().toLowerCase();
         if (!mapa[key]) mapa[key] = { nome: nome.trim(), os: [], op: [] };
@@ -1814,7 +1814,7 @@ function RelatorioTecnicos({ funcionarios }) {
       });
 
       const result = Object.values(mapa).map((tec) => {
-        const func = funcionarios.find(f => f.nome.trim().toLowerCase() === tec.nome.toLowerCase());
+        const func = funcionarios.find((f: any) => f.nome.trim().toLowerCase() === tec.nome.toLowerCase());
         return { ...tec, func, totalOS: tec.os.length, totalOP: tec.op.length };
       });
       result.sort((a,b) => (b.totalOS+b.totalOP) - (a.totalOS+a.totalOP));
@@ -1829,10 +1829,10 @@ function RelatorioTecnicos({ funcionarios }) {
   // Etapa 7.15 (01/10/2026): oples.data_entrada é do tipo DATE ("2026-09-30"). new Date("2026-09-30") é meia-noite de Londres, que no Brasil
   // ainda é o dia anterior: as 200 OPs do relatório (e o HTML da impressão) mostravam um dia a menos. Texto só com a data: o dia sai direto
   // do texto. Data com hora (as OS têm) continua pelo fuso de quem usa. Mesmo erro já corrigido na Logística (Etapa 7.10).
-  const fmtDt = (d) => !d ? '—' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
+  const fmtDt = (d: any) => !d ? '—' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
   // Etapa 12c3 (01/10/2026): a cor do status da OS vem da família do selo. O jeito de reconhecer o status (pela primeira palavra) é o de antes.
-  const FAMILIA_STATUS_OS = { 'Em Execucao':'info', 'Manutencao Concluida':'ok', 'Aguardando Inicio':'atencao' };
-  const familiaStatusOS = (s) => { for (const k of Object.keys(FAMILIA_STATUS_OS)) if (s && s.includes(k.split(' ')[0])) return FAMILIA_STATUS_OS[k]; return 'neutro'; };
+  const FAMILIA_STATUS_OS: Record<string, Familia> = { 'Em Execucao':'info', 'Manutencao Concluida':'ok', 'Aguardando Inicio':'atencao' };
+  const familiaStatusOS = (s: any) => { for (const k of Object.keys(FAMILIA_STATUS_OS)) if (s && s.includes(k.split(' ')[0])) return FAMILIA_STATUS_OS[k]; return 'neutro'; };
 
   const filtrado = dados.filter(t => combinaBusca(t.nome, filtroNome));
 
@@ -1841,11 +1841,11 @@ function RelatorioTecnicos({ funcionarios }) {
       `<tr style="background:#f0f9ff"><td colspan="5" style="padding:8px 10px;font-weight:700;font-size:12px;border-top:2px solid #bfdbfe">` +
       `${tec.semResp ? 'SEM RESPONSÁVEL — informar o responsável nestas OPs' : tec.nome + ' ' + (tec.func ? '— ' + (tec.func.cargo||'') : '(nao cadastrado)')}` +
       ` <span style="font-size:10px;color:#64748b">${tec.totalOS} OS · ${tec.totalOP} OP</span></td></tr>` +
-      tec.os.map(o =>
+      tec.os.map((o: any) =>
         `<tr><td style="padding:4px 10px 4px 24px">${o.numero}</td><td>OS</td>` +
         `<td>${o.cliente}</td><td>${o.status}</td><td>${fmtDt(o.inicio)}${o.fim ? ' > ' + fmtDt(o.fim) : ''}</td></tr>`
       ).join('') +
-      tec.op.map(o =>
+      tec.op.map((o: any) =>
         `<tr><td style="padding:4px 10px 4px 24px">${o.numero||'—'}</td><td>OP</td>` +
         `<td>${o.cliente||'—'}</td><td>${o.status||'—'}</td><td>${fmtDt(o.inicio)}</td></tr>`
       ).join('')
@@ -1924,7 +1924,7 @@ function RelatorioTecnicos({ funcionarios }) {
                           <th>Conclusão</th>
                         </tr></thead>
                         <tbody>
-                          {tec.os.map((o,i)=>(
+                          {tec.os.map((o: any,i: any)=>(
                             <tr key={i}>
                               <td className="acn-forte">{o.numero}</td>
                               <td>{o.cliente}{o.veiculo ? ' — '+o.veiculo : ''}</td>
@@ -1951,7 +1951,7 @@ function RelatorioTecnicos({ funcionarios }) {
                           <th>Data</th>
                         </tr></thead>
                         <tbody>
-                          {tec.op.map((o,i)=>(
+                          {tec.op.map((o: any,i: any)=>(
                             <tr key={i}>
                               <td className="acn-forte">{o.numero||'—'}</td>
                               <td>{o.cliente||'—'}</td>
@@ -1976,7 +1976,7 @@ function RelatorioTecnicos({ funcionarios }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // SEÇÃO — COMISSÕES DE TÉCNICOS
 // ─────────────────────────────────────────────────────────────────────────────
-function ComissoesRH({ funcionarios, currentUser }) {
+function ComissoesRH({ funcionarios, currentUser }: { funcionarios?: any; currentUser?: any }) {
   const hoje = new Date();
   const [mes, setMes]     = useState(hoje.getMonth() + 1);
   const [ano, setAno]     = useState(hoje.getFullYear());
@@ -2265,7 +2265,7 @@ function ComissoesRH({ funcionarios, currentUser }) {
   );
 }
 
-function HistoricoComissoes({ funcionarios }) {
+function HistoricoComissoes({ funcionarios }: { funcionarios?: any }) {
   const [collapsed, setCollapsed] = useState(false);
   const hoje = new Date();
   const [mes, setMes] = useState(hoje.getMonth()+1);
@@ -2351,7 +2351,7 @@ function HistoricoComissoes({ funcionarios }) {
 // não a aba "rh" inteira liberada (ver isVisible/SIDEBAR_GROUPS em
 // DashboardTab.tsx e a seção "RH — Acesso Restrito" em AdminTab.tsx).
 // ─────────────────────────────────────────────────────────────────────────────
-export function ComissoesTecnicosStandalone({ currentUser }) {
+export function ComissoesTecnicosStandalone({ currentUser }: { currentUser?: any }) {
   const [funcionarios, setFuncionarios] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -2380,7 +2380,7 @@ function faltasDoCadastro(f: any): string[] {
   return falta;
 }
 
-function PontoDeHojeNaVisaoGeral({ funcionarios, onIrPara }) {
+function PontoDeHojeNaVisaoGeral({ funcionarios, onIrPara }: { funcionarios?: any; onIrPara?: any }) {
   const hoje = hojeISO();
   const devem = funcionarios.filter(deveBaterPonto);
   const [e, setE] = useState<any>({ carregando: true, erro: '', linhas: [] });
@@ -2390,7 +2390,7 @@ function PontoDeHojeNaVisaoGeral({ funcionarios, onIrPara }) {
     return () => { vivo = false; };
   }, [hoje]);
   const sit = (p: any) => { const l = e.linhas.find((x: any) => x.rh_id === p.id); return l ? situacaoDoDia(l.valores, hoje, hoje).id : 'sem_dados'; };
-  const conta = (ids: string[]) => devem.filter(p => ids.includes(sit(p))).length;
+  const conta = (ids: string[]) => devem.filter((p: any) => ids.includes(sit(p))).length;
   return (
     <div className="sec-card acn-rh-cartao">
       <div className="acn-rh-cartao-cab">
@@ -2412,11 +2412,11 @@ function PontoDeHojeNaVisaoGeral({ funcionarios, onIrPara }) {
   );
 }
 
-function VisaoGeralRH({ resumo, funcionarios, incompletos, onAbrirFicha, onIrPara }) {
+function VisaoGeralRH({ resumo, funcionarios, incompletos, onAbrirFicha, onIrPara }: { resumo?: any; funcionarios?: any; incompletos?: any; onAbrirFicha?: any; onIrPara?: any }) {
   const hoje = hojeISO();
   const mes = hoje.slice(5, 7);
-  const aniversariantes = funcionarios.filter(f => String(f.data_nascimento || '').slice(5, 7) === mes)
-    .map(f => ({ f, dia: Number(String(f.data_nascimento).slice(8, 10)) })).sort((a, b) => a.dia - b.dia || String(a.f.nome).localeCompare(String(b.f.nome), 'pt-BR'));
+  const aniversariantes = funcionarios.filter((f: any) => String(f.data_nascimento || '').slice(5, 7) === mes)
+    .map((f: any) => ({ f, dia: Number(String(f.data_nascimento).slice(8, 10)) })).sort((a: any, b: any) => a.dia - b.dia || String(a.f.nome).localeCompare(String(b.f.nome), 'pt-BR'));
   const diaHoje = Number(hoje.slice(8, 10));
   return (
     <>
@@ -2437,7 +2437,7 @@ function VisaoGeralRH({ resumo, funcionarios, incompletos, onAbrirFicha, onIrPar
           </div>
           {!aniversariantes.length ? <p className="acn-rh-vazio">Ninguém com a data de nascimento neste mês no cadastro.</p> : (
             <ul className="acn-rh-lista">
-              {aniversariantes.map(({ f, dia }) => (
+              {aniversariantes.map(({ f, dia }: any) => (
                 <li key={f.id} className={dia < diaHoje ? 'passou' : ''}>
                   <span>{f.nome}</span>
                   <span>{dia === diaHoje ? <Selo familia="marca">hoje</Selo> : `dia ${dia}`}</span>
@@ -2454,10 +2454,10 @@ function VisaoGeralRH({ resumo, funcionarios, incompletos, onAbrirFicha, onIrPar
             <table className="acn-tabela acn-compacta">
               <thead><tr><th>Pessoa</th><th>O que falta</th><th></th></tr></thead>
               <tbody>
-                {incompletos.map(({ f, falta }) => (
+                {incompletos.map(({ f, falta }: any) => (
                   <tr key={f.id}>
                     <td>{f.nome}</td>
-                    <td className="acn-rh-selos">{falta.map(x => <Selo key={x} familia={x === 'CPF' ? 'erro' : 'atencao'} ponto={false}>{x}</Selo>)}</td>
+                    <td className="acn-rh-selos">{falta.map((x: any) => <Selo key={x} familia={x === 'CPF' ? 'erro' : 'atencao'} ponto={false}>{x}</Selo>)}</td>
                     <td><Botao pequeno onClick={() => onAbrirFicha(f)}>Abrir ficha</Botao></td>
                   </tr>
                 ))}
@@ -2473,7 +2473,7 @@ function VisaoGeralRH({ resumo, funcionarios, incompletos, onAbrirFicha, onIrPar
 // ─────────────────────────────────────────────────────────────────────────────
 // COMPONENTE PRINCIPAL
 // ─────────────────────────────────────────────────────────────────────────────
-export default function RHTab({ currentUser }) {
+export default function RHTab({ currentUser }: { currentUser?: any }) {
   const [funcionarios, setFuncionarios]   = useState<any[]>([]);
   const [desligados, setDesligados]       = useState<any[]>([]);
   const [modalDesligar, setModalDesligar] = useState<any>(null);
@@ -2534,7 +2534,7 @@ export default function RHTab({ currentUser }) {
   const comDesligados = [...funcionarios, ...desligados];
   const reativar = async (f: any) => {
     if (!await confirmar(`Reativar "${f.nome}"?\n\nEla volta para as listas de trabalho com o status Ativo.`)) return;
-    const novo = { status_presenca: 'Ativo', ativo: true, data_desligamento: null, motivo_desligamento: null };
+    const novo = { status_presenca: 'Ativo', ativo: true, data_desligamento: null as string | null, motivo_desligamento: null as string | null };
     const { error } = await supabase.from('rh_funcionarios').update(novo).eq('id', f.id);
     if (error) { alert('Não foi possível reativar: ' + error.message); return; }
     logChange({ module: 'rh', entityType: 'rh_funcionarios', entityId: f.id, changeType: 'UPDATE',
@@ -2580,10 +2580,10 @@ export default function RHTab({ currentUser }) {
           <PainelStatus
             funcionarios={funcionarios}
             onRefresh={fetch}
-            onEdit={(f)=>setModalFunc(f)}
-            onDesligar={(f)=>setModalDesligar({ func: f, corrigindo: false })}
+            onEdit={(f: any)=>setModalFunc(f)}
+            onDesligar={(f: any)=>setModalDesligar({ func: f, corrigindo: false })}
             currentUser={currentUser}
-            onDelete={async (f)=>{
+            onDelete={async (f: any)=>{
               if (!await confirmar(`Excluir o funcionário "${f.nome}"?\n\nEsta ação irá desativá-lo do sistema.`)) return;
               await supabase.from('rh_funcionarios').update({ ativo: false }).eq('id', f.id);
               logChange({ module: 'rh', entityType: 'rh_funcionarios', entityId: f.id, changeType: 'DELETE', oldRow: f, user: currentUser });
@@ -2591,7 +2591,7 @@ export default function RHTab({ currentUser }) {
             }}
           />
           <PainelDesligados desligados={desligados}
-            onCorrigir={(f)=>setModalDesligar({ func: f, corrigindo: true })}
+            onCorrigir={(f: any)=>setModalDesligar({ func: f, corrigindo: true })}
             onReativar={reativar} />
         </>
       ) : aba === 'ponto' ? (
@@ -2632,7 +2632,7 @@ export default function RHTab({ currentUser }) {
           <ListaAutorizacoes
             funcionarios={comDesligados}
             autorizacoes={autorizacoes}
-            onImprimir={(a, f) => imprimirAutorizacao(a, f)}
+            onImprimir={(a: any, f: any) => imprimirAutorizacao(a, f)}
           />
         </>
       )}

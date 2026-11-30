@@ -53,12 +53,12 @@ function useItens() {
   }, []);
   return itens;
 }
-const opcoesDeItem = (itens) => itens.map(i => ({
+const opcoesDeItem = (itens: any) => itens.map((i: any) => ({
   valor: i.id, rotulo: `${i.codigo ? i.codigo + ' — ' : ''}${i.nome}`, busca: [i.codigo, i.nome],
 }));
-const nomeDoVeiculo = (v) => (v ? (v.nome_exibicao || [v.marca, v.modelo].filter(Boolean).join(' ')) : '');
+const nomeDoVeiculo = (v: any) => (v ? (v.nome_exibicao || [v.marca, v.modelo].filter(Boolean).join(' ')) : '');
 
-export default function ConfigEstruturaTela({ currentUser, itemInicial = '', veiculoInicial = '' }) {
+export default function ConfigEstruturaTela({ currentUser, itemInicial = '', veiculoInicial = '' }: { currentUser?: any; itemInicial?: any; veiculoInicial?: any }) {
   // 18d (13/10/2026): o atalho "Cadastrar estrutura" do pedido de desenvolvimento abre a tela já no item e no veículo daquela linha
   const [itemId, setItemId] = useState(itemInicial || '');
   // 16/10/2026: um veículo só para a tela inteira (antes: um seletor em cada quadro)
@@ -133,7 +133,7 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
     catch (e) { if (meu === loteMatPorItem.current) setMatPorItem({ falha: e?.message || 'falha ao ler' }); }
   };
   // do resumo do veículo para o item: escolhe o item e leva a tela até o quadro dele
-  const abrirItem = (id) => { setItemId(id); setTimeout(() => document.getElementById('acn-cet-item')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); };
+  const abrirItem = (id: any) => { setItemId(id); setTimeout(() => document.getElementById('acn-cet-item')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); };
   useEffect(() => { recPerguntasOp(); recPerguntasTodas(); recUso(); }, []);
   // aberta pelo atalho da Engenharia (veículo já escolhido): o seletor só sabe o id, então o nome vem de uma leitura — é ele que aparece em "Regras de …" e na cópia de regras
   useEffect(() => {
@@ -154,11 +154,11 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
   const falhaCobertura = falhaRegras || falhaPerguntas;
 
   // 64 combinações já enchem a tela: "Criar regra" leva as respostas daquela linha para o formulário
-  const criarRegraDaCombinacao = (respostas, eixos) => setPedidoDeRegra({
+  const criarRegraDaCombinacao = (respostas: any, eixos: any) => setPedidoDeRegra({
     sinal: Date.now(),
-    condicoes: eixos.filter(p => respostas[p.id]).map(p => ({ tipo: 'resposta', opcao_id: respostas[p.id] })),
+    condicoes: eixos.filter((p: any) => respostas[p.id]).map((p: any) => ({ tipo: 'resposta', opcao_id: respostas[p.id] })),
   });
-  const simularCombinacao = (respostas) => {
+  const simularCombinacao = (respostas: any) => {
     setCombinacaoSim({ respostas, sinal: Date.now() });
     setTimeout(() => document.getElementById('acn-cet-simulador')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
   };
@@ -179,7 +179,7 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
         </div>
 
         <label className="acn-label">VEÍCULO</label>
-        <SelectVeiculo valor={veiculoId} onChange={(id, v) => setVeiculo({ id: id || '', nome: nomeDoVeiculo(v) })} currentUser={currentUser} />
+        <SelectVeiculo valor={veiculoId} onChange={(id: any, v: any) => setVeiculo({ id: id || '', nome: nomeDoVeiculo(v) })} currentUser={currentUser} />
         {falhaUso && <Faixa tom="atencao">Não foi possível ler onde cada resposta é usada ({falhaUso}). Os contadores de uso ficam escondidos e apagar uma resposta não consegue avisar o que leva junto.</Faixa>}
 
         {/* perguntas que não são de nenhum item: valem para a OP inteira (15/10/2026) */}
@@ -260,7 +260,7 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
  * O catálogo tem muitas variantes do mesmo produto (17 de slimled); o que uma tem de pergunta, material e regra serve para as outras. A cópia sempre SOMA ao que
  * este item já tem. O "escopo de veículos" vale para o material e as regras: todos os veículos, ou só o que está escolhido na tela.
  */
-function CopiarEstruturaDeItem({ itemId, itens, veiculoId, currentUser, aoCopiar }) {
+function CopiarEstruturaDeItem({ itemId, itens, veiculoId, currentUser, aoCopiar }: { itemId?: any; itens?: any; veiculoId?: any; currentUser?: any; aoCopiar?: any }) {
   const [origem, setOrigem] = useState('');
   const [escopo, setEscopo] = useState('todos');      // 'todos' | 'veiculo'
   const [marcas, setMarcas] = useState({ perguntas: true, materiais: true, regras: true });
@@ -277,7 +277,7 @@ function CopiarEstruturaDeItem({ itemId, itens, veiculoId, currentUser, aoCopiar
     return () => { vivo = false; };
   }, [origem, escopo, veiculoId, itemId]);
 
-  const nome = (id) => { const i = itens.find(x => x.id === id); return i ? `${i.codigo ? i.codigo + ' — ' : ''}${i.nome}` : '(item)'; };
+  const nome = (id: any) => { const i = itens.find((x: any) => x.id === id); return i ? `${i.codigo ? i.codigo + ' — ' : ''}${i.nome}` : '(item)'; };
 
   const copiar = async () => {
     if (ocupado || !resumo) return;
@@ -310,7 +310,7 @@ function CopiarEstruturaDeItem({ itemId, itens, veiculoId, currentUser, aoCopiar
   return (
     <div className="acn-cet-copiar">
       <label className="acn-label">COPIAR PERGUNTAS, MATERIAL E REGRAS DE OUTRO ITEM PARA ESTE</label>
-      <SelectBusca opcoes={opcoesDeItem(itens.filter(i => i.id !== itemId))} valor={origem} onChange={setOrigem} placeholder="Item de origem (nome ou código)" />
+      <SelectBusca opcoes={opcoesDeItem(itens.filter((i: any) => i.id !== itemId))} valor={origem} onChange={setOrigem} placeholder="Item de origem (nome ou código)" />
       {falha && <div className="acn-cet-alerta"><Icone path={mdiAlertOutline} size={13} /> {falha}</div>}
       {origem && resumo && (
         <div className="acn-cet-copiar-opcoes">
@@ -339,7 +339,7 @@ function CopiarEstruturaDeItem({ itemId, itens, veiculoId, currentUser, aoCopiar
  * muda e a antiga segue valendo. (Na Fase 1 eram passos soltos feitos pelo navegador, e uma queda entre a nova e o apagar da antiga deixava as duas valendo, com o material
  * somando em dobro.)
  */
-function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, currentUser, aoMudar, pedidoDeRegra, matPorItem, aoAbrirItem }) {
+function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, currentUser, aoMudar, pedidoDeRegra, matPorItem, aoAbrirItem }: { veiculo?: any; regras?: any; falha?: any; perguntas?: any; itens?: any; pode?: any; currentUser?: any; aoMudar?: any; pedidoDeRegra?: any; matPorItem?: any; aoAbrirItem?: any }) {
   const [nome, setNome] = useState('');
   const [condicoes, setCondicoes] = useState([]);
   const [saidas, setSaidas] = useState([]);
@@ -360,18 +360,18 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
     irParaForm();
   }, [pedidoDeRegra?.sinal]);
 
-  const dona = (p) => (p.item_id ? (p.cadastro_itens?.nome || 'item') : 'da OP');
-  const opcoesDeResposta = perguntas.filter(p => !ehQuantidade(p)).flatMap(p => (p.opcoes || []).map(o => ({ id: o.id, rotulo: `${p.texto} → ${o.rotulo} (${dona(p)})` })));
-  const perguntasQtd = perguntas.filter(p => ehQuantidade(p));
-  const rotuloItem = (id) => rotuloDoItem(itens, id);
-  const textoCondicao = (c) => {
+  const dona = (p: any) => (p.item_id ? (p.cadastro_itens?.nome || 'item') : 'da OP');
+  const opcoesDeResposta = perguntas.filter((p: any) => !ehQuantidade(p)).flatMap((p: any) => (p.opcoes || []).map((o: any) => ({ id: o.id, rotulo: `${p.texto} → ${o.rotulo} (${dona(p)})` })));
+  const perguntasQtd = perguntas.filter((p: any) => ehQuantidade(p));
+  const rotuloItem = (id: any) => rotuloDoItem(itens, id);
+  const textoCondicao = (c: any) => {
     if (c.tipo === 'item') return `vendeu ${rotuloItem(c.item_id)}`;
-    if (c.tipo === 'quantidade') return `${perguntas.find(p => p.id === c.pergunta_id)?.texto || '(pergunta)'} = ${Number(c.valor_numerico ?? c.valor)}`;
-    return opcoesDeResposta.find(o => o.id === c.opcao_id)?.rotulo || '(resposta)';
+    if (c.tipo === 'quantidade') return `${perguntas.find((p: any) => p.id === c.pergunta_id)?.texto || '(pergunta)'} = ${Number(c.valor_numerico ?? c.valor)}`;
+    return opcoesDeResposta.find((o: any) => o.id === c.opcao_id)?.rotulo || '(resposta)';
   };
-  const rotuloMaterialSalvo = (m) => (m.material ? `${m.material.codigo ? m.material.codigo + ' — ' : ''}${m.material.nome}` : rotuloItem(m.material_item_id));
+  const rotuloMaterialSalvo = (m: any) => (m.material ? `${m.material.codigo ? m.material.codigo + ' — ' : ''}${m.material.nome}` : rotuloItem(m.material_item_id));
   // a regra em uma frase de texto, para o histórico (a tela mostra a mesma frase com etiquetas, em FraseDaRegra)
-  const fraseDaRegraTexto = (conds, mats) => `SE ${(conds || []).map(textoCondicao).join(' E ')} ENTÃO ${(mats || []).map(m => `${m.acao === 'remover' ? 'tira' : 'usa'} ${Number(m.quantidade)} × ${rotuloMaterialSalvo(m)}`).join(' + ')}`;
+  const fraseDaRegraTexto = (conds: any, mats: any) => `SE ${(conds || []).map(textoCondicao).join(' E ')} ENTÃO ${(mats || []).map((m: any) => `${m.acao === 'remover' ? 'tira' : 'usa'} ${Number(m.quantidade)} × ${rotuloMaterialSalvo(m)}`).join(' + ')}`;
 
   const adicionarCondicao = () => {
     let nova = null;
@@ -394,12 +394,12 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
   const limpar = () => { setNome(''); setCondicoes([]); setSaidas([]); setEditando(null); setErroForm(''); };
 
   // o formulário recebe uma regra existente (editar) ou uma cópia (duplicar)
-  const carregarNoForm = (r, comoEdicao) => {
+  const carregarNoForm = (r: any, comoEdicao: any) => {
     setNome(comoEdicao ? (r.nome || '') : (r.nome ? `${r.nome} (cópia)` : ''));
-    setCondicoes((r.condicoes || []).map(c => (c.tipo === 'item' ? { tipo: 'item', item_id: c.item_id }
+    setCondicoes((r.condicoes || []).map((c: any) => (c.tipo === 'item' ? { tipo: 'item', item_id: c.item_id }
       : c.tipo === 'quantidade' ? { tipo: 'quantidade', pergunta_id: c.pergunta_id, valor_numerico: Number(c.valor_numerico) }
       : { tipo: 'resposta', opcao_id: c.opcao_id })));
-    setSaidas((r.materiais || []).map(m => ({ material_item_id: m.material_item_id, quantidade: Number(m.quantidade), acao: m.acao })));
+    setSaidas((r.materiais || []).map((m: any) => ({ material_item_id: m.material_item_id, quantidade: Number(m.quantidade), acao: m.acao })));
     setEditando(comoEdicao ? { id: r.id, ordem: r.ordem, nome: r.nome || '' } : null);
     setErroForm('');
     irParaForm();
@@ -411,14 +411,14 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
     if (!veiculo.id) { setErroForm('Escolha o veículo.'); return; }
     if (!condicoes.length) { setErroForm('A regra precisa de pelo menos uma condição, senão valeria para toda OP deste veículo.'); return; }
     if (!saidas.length) { setErroForm('A regra precisa de pelo menos um material (o chicote ou o suporte que ela escolhe).'); return; }
-    const assinatura = (cs) => JSON.stringify(cs.map(c => `${c.tipo}:${c.opcao_id || c.item_id || c.pergunta_id}:${c.valor_numerico ?? ''}`).sort());
-    if (regras.some(r => r.id !== editando?.id && assinatura(r.condicoes) === assinatura(condicoes))
+    const assinatura = (cs: any) => JSON.stringify(cs.map((c: any) => `${c.tipo}:${c.opcao_id || c.item_id || c.pergunta_id}:${c.valor_numerico ?? ''}`).sort());
+    if (regras.some((r: any) => r.id !== editando?.id && assinatura(r.condicoes) === assinatura(condicoes))
         && !await confirmar('Este veículo já tem uma regra com exatamente estas condições. Criar outra assim mesmo? O material das duas soma.')) return;
     setOcupado(true);
     try {
       // Fase 2 (16/10/2026): regra + condições + materiais (e, ao editar, o apagar da antiga) numa transação só, no banco — regra sem condição ou sem material é pior que
       // nenhuma (vale para toda OP do veículo), e as duas regras valendo somam o material em dobro; com a função, nenhum dos dois sobra por queda de internet
-      const antiga = editando ? regras.find(r => r.id === editando.id) : null;
+      const antiga = editando ? regras.find((r: any) => r.id === editando.id) : null;
       const { data: novaId, error } = await supabase.rpc('estrutura_gravar_regra', {
         p_veiculo_id: veiculo.id, p_nome: nome.trim() || null, p_ordem: editando ? editando.ordem : regras.length,
         p_condicoes: condicoes, p_materiais: saidas, p_criado_por_nome: currentUser?.nome || '—', p_substitui_id: editando?.id || null,
@@ -447,7 +447,7 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
     } finally { setOcupado(false); }
   };
 
-  const apagar = async (r) => {
+  const apagar = async (r: any) => {
     if (!await confirmar(`Apagar a regra "${r.nome || 'sem nome'}" deste veículo?\n\nAs OPs já criadas não mudam; as próximas deixam de receber o material dela.`)) return;
     const { error } = await supabase.from('veiculo_regras').delete().eq('id', r.id);
     if (error) { alert('Não foi possível apagar a regra: ' + error.message); return; }
@@ -460,7 +460,7 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
     aoMudar();
   };
 
-  const copiarDe = async (origemId, origem) => {
+  const copiarDe = async (origemId: any, origem: any) => {
     if (!origemId || !veiculo.id) return;
     if (origemId === veiculo.id) { alert('Escolha um veículo diferente.'); return; }
     let qtd = 0;
@@ -501,7 +501,7 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
           <>
             <div className="acn-cet-sec espaco">REGRAS DE {(veiculo.nome || 'ESTE VEÍCULO').toUpperCase()} ({regras.length})</div>
             {!regras.length && !falha && <div className="acn-ajuda">Nenhuma regra ainda: nenhum chicote ou suporte é escolhido por resposta neste veículo.</div>}
-            {regras.map(r => (
+            {regras.map((r: any) => (
               <div key={r.id} className={'acn-cet-regra' + (editando?.id === r.id ? ' editando' : '')}>
                 <div className="acn-cet-regra-cab">
                   <b className="acn-cet-regra-nome">{r.nome || 'Regra sem nome'}</b>
@@ -518,14 +518,14 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
               </div>
             ))}
 
-            <div className="acn-cet-sec espaco">MATERIAL POR ITEM NESTE VEÍCULO{matPorItem?.lista?.length ? ` (${matPorItem.lista.reduce((n, m) => n + m.fixas + m.porResposta, 0)} linha(s) em ${matPorItem.lista.length} item(ns))` : ''}</div>
+            <div className="acn-cet-sec espaco">MATERIAL POR ITEM NESTE VEÍCULO{matPorItem?.lista?.length ? ` (${matPorItem.lista.reduce((n: any, m: any) => n + m.fixas + m.porResposta, 0)} linha(s) em ${matPorItem.lista.length} item(ns))` : ''}</div>
             <div className="acn-ajuda">
               Este material é cadastrado dentro de cada item (no quadro de cima) e <b>multiplica pela quantidade vendida</b> do item; as regras acima valem <b>por carro</b>.
               Os dois somam na lista de material da OP.
             </div>
             {matPorItem?.falha && <Faixa tom="atencao">Não foi possível ler o material por item deste veículo ({matPorItem.falha}).</Faixa>}
             {matPorItem?.lista && !matPorItem.lista.length && <div className="acn-ajuda">Nenhum item tem material cadastrado neste veículo.</div>}
-            {(matPorItem?.lista || []).slice().sort((a, b) => rotuloItem(a.item_id).localeCompare(rotuloItem(b.item_id))).map(m => (
+            {(matPorItem?.lista || []).slice().sort((a: any, b: any) => rotuloItem(a.item_id).localeCompare(rotuloItem(b.item_id))).map((m: any) => (
               <div key={m.item_id} className="acn-cet-linha">
                 <span className="acn-cet-mat-nome"><b>{rotuloItem(m.item_id)}</b> · {m.fixas} sempre, {m.porResposta} conforme a resposta</span>
                 <Botao variante="discreto" pequeno onClick={() => aoAbrirItem(m.item_id)}>Abrir o item</Botao>
@@ -555,7 +555,7 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
                     {cond.tipo === 'resposta' && (
                       <select className="acn-input" value={cond.opcao_id} aria-label="Resposta" onChange={e => setCond(c => ({ ...c, opcao_id: e.target.value }))}>
                         <option value="">— escolha a resposta —</option>
-                        {opcoesDeResposta.map(o => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
+                        {opcoesDeResposta.map((o: any) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
                       </select>
                     )}
                     {cond.tipo === 'item' && (
@@ -564,7 +564,7 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
                     {cond.tipo === 'quantidade' && (
                       <select className="acn-input" value={cond.pergunta_id} aria-label="Pergunta de quantidade" onChange={e => setCond(c => ({ ...c, pergunta_id: e.target.value }))}>
                         <option value="">— escolha a pergunta —</option>
-                        {perguntasQtd.map(p => <option key={p.id} value={p.id}>{p.texto} ({dona(p)})</option>)}
+                        {perguntasQtd.map((p: any) => <option key={p.id} value={p.id}>{p.texto} ({dona(p)})</option>)}
                       </select>
                     )}
                     {cond.tipo === 'quantidade'
@@ -595,7 +595,7 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
                   {(condicoes.length > 0 || saidas.length > 0) && (
                     <div className="acn-cet-previa">
                       <div className="acn-cet-sec espaco">COMO A REGRA VAI FICAR</div>
-                      <FraseDaRegra condicoes={condicoes} saidas={saidas} textoCondicao={textoCondicao} rotuloMaterial={(s) => rotuloItem(s.material_item_id)} />
+                      <FraseDaRegra condicoes={condicoes} saidas={saidas} textoCondicao={textoCondicao} rotuloMaterial={(s: any) => rotuloItem(s.material_item_id)} />
                     </div>
                   )}
                   {erroForm && <Faixa tom="erro">{erroForm}</Faixa>}
@@ -607,7 +607,7 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
 
                 <div className="acn-cet-copiar">
                   <label className="acn-label">COPIAR AS REGRAS DE OUTRO VEÍCULO PARA ESTE</label>
-                  <SelectVeiculo valor="" onChange={(id, v) => { if (id) copiarDe(id, { nome: nomeDoVeiculo(v) }); }}
+                  <SelectVeiculo valor="" onChange={(id: any, v: any) => { if (id) copiarDe(id, { nome: nomeDoVeiculo(v) }); }}
                     currentUser={currentUser} compacto placeholder="Veículo de origem" />
                 </div>
               </>
@@ -639,27 +639,27 @@ function MarcaConjunto({ item }: { item: any; pode?: any }) { // `pode` ainda é
 // `itemId` nulo = perguntas da OP (sem item). `titulo` e `ajuda` só mudam o texto.
 // 16/10/2026: as perguntas vêm recolhidas (a resposta de cada uma aparece como etiqueta com o uso dela); abrir mostra as respostas e os botões. `uso` é o contador de
 // quantas regras e linhas de material usam cada resposta (nulo se a leitura falhou: sem contador em vez de um "sem uso" falso).
-function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar, uso, titulo = '', ajuda = '' }) {
+function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar, uso, titulo = '', ajuda = '' }: { itemId?: any; perguntas?: any; itens?: any; pode?: any; currentUser?: any; aoMudar?: any; uso?: any; titulo?: any; ajuda?: any }) {
   const daOp = !itemId;
   const [abertas, setAbertas] = useState(() => new Set());
   const [editor, setEditor] = useState(null);   // { tipo: 'cond' | 'auto', id }
   useEffect(() => { setAbertas(new Set()); setEditor(null); }, [itemId]);
-  const alternar = (id) => setAbertas(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const nivelDe = (p, visto = 0) => {
+  const alternar = (id: any) => setAbertas(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const nivelDe = (p: any, visto = 0): number => {
     if (!p.opcao_pai_id || visto > 8) return 0;
-    const pai = perguntas.find(x => (x.opcoes || []).some(o => o.id === p.opcao_pai_id));
+    const pai = perguntas.find((x: any) => (x.opcoes || []).some((o: any) => o.id === p.opcao_pai_id));
     return pai ? nivelDe(pai, visto + 1) + 1 : 0;
   };
-  const temFilha = (opcaoId) => perguntas.some(p => p.opcao_pai_id === opcaoId);
+  const temFilha = (opcaoId: any) => perguntas.some((p: any) => p.opcao_pai_id === opcaoId);
   // perguntas que só aparecem depois de uma resposta (e as filhas delas): apagar a resposta leva todas junto (o banco encadeia)
-  const filhasDaOpcao = (opcaoId, visto = 0) => {
+  const filhasDaOpcao = (opcaoId: any, visto = 0) => {
     if (visto > 8) return [];
-    const diretas = perguntas.filter(p => p.opcao_pai_id === opcaoId);
-    return diretas.flatMap(p => [p, ...(p.opcoes || []).flatMap(o => filhasDaOpcao(o.id, visto + 1))]);
+    const diretas = perguntas.filter((p: any) => p.opcao_pai_id === opcaoId);
+    return diretas.flatMap((p: any) => [p, ...(p.opcoes || []).flatMap((o: any) => filhasDaOpcao(o.id, visto + 1))]);
   };
 
   // `tipo` 'quantidade' (etapa 2, 15/10/2026): quem responde digita um número em vez de escolher uma resposta cadastrada
-  const addPergunta = async (opcaoPaiId = null, tipo = 'opcoes') => {
+  const addPergunta = async (opcaoPaiId: any = null, tipo = 'opcoes') => {
     const texto = await pedirTexto(opcaoPaiId
       ? 'Pergunta que só aparece depois desta resposta:'
       : tipo === 'quantidade' ? 'Qual quantidade o vendedor deve informar?\n\nEx.: "Quantos na frente?"'
@@ -680,7 +680,7 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
     }
     aoMudar();
   };
-  const addOpcao = async (perguntaId, qtd) => {
+  const addOpcao = async (perguntaId: any, qtd: any) => {
     const rot = await pedirTexto('Resposta possível:\n\nEx.: "Tem, hack alto"', '');
     if (!rot?.trim()) return;
     const { data: nova, error } = await supabase.from('item_pergunta_opcoes').insert([{ pergunta_id: perguntaId, rotulo: rot.trim(), ordem: qtd }]).select('id').single();
@@ -688,7 +688,7 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
     if (nova?.id) {
       registrarNaEstrutura(currentUser, {
         entidade: 'item_pergunta_opcoes', id: nova.id, acao: 'CREATE',
-        descricao: `Criou a resposta "${rot.trim()}" da pergunta "${perguntas.find(p => p.id === perguntaId)?.texto || ''}"`,
+        descricao: `Criou a resposta "${rot.trim()}" da pergunta "${perguntas.find((p: any) => p.id === perguntaId)?.texto || ''}"`,
         detalhes: { pergunta_id: perguntaId },
       });
     }
@@ -698,7 +698,7 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
 
   // Apagar diz antes o que leva junto (16/10/2026). Etapa 3 (15/10/2026): se uma regra de chicote/suporte usa esta pergunta/resposta, o banco recusa de propósito
   // (apagar mudaria o que a regra faz) — e a tela explica em vez de fingir que apagou.
-  const apagarComAviso = async (tabela, id, oque, lerLeva, filhas) => {
+  const apagarComAviso = async (tabela: any, id: any, oque: any, lerLeva: any, filhas: any) => {
     let leva;
     try { leva = await lerLeva(); }
     catch (e) { alert(`Não foi possível conferir onde ${oque} é usada (${e?.message || e}). Nada foi apagado.`); return; }
@@ -723,13 +723,13 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
     });
     aoMudar();
   };
-  const apagarPergunta = (p) => apagarComAviso('item_perguntas', p.id, `a pergunta "${p.texto}"`, () => oQueApagarPerguntaLeva(p),
-    (p.opcoes || []).flatMap(o => filhasDaOpcao(o.id)));
-  const apagarOpcao = (o) => apagarComAviso('item_pergunta_opcoes', o.id, `a resposta "${o.rotulo}"`, () => oQueApagarRespostaLeva(o.id), filhasDaOpcao(o.id));
+  const apagarPergunta = (p: any) => apagarComAviso('item_perguntas', p.id, `a pergunta "${p.texto}"`, () => oQueApagarPerguntaLeva(p),
+    (p.opcoes || []).flatMap((o: any) => filhasDaOpcao(o.id)));
+  const apagarOpcao = (o: any) => apagarComAviso('item_pergunta_opcoes', o.id, `a resposta "${o.rotulo}"`, () => oQueApagarRespostaLeva(o.id), filhasDaOpcao(o.id));
 
   // "automática se…": a resposta se marca sozinha quando TODOS os itens escolhidos estão na venda. Caso real: parachoque de impulsão + slimled — os slimled
   // prendem direto no parachoque, então o suporte deles sai da lista e ninguém precisa ser perguntado. Sem itens = sem regra automática.
-  const salvarAutomatica = async (opcao, ids) => {
+  const salvarAutomatica = async (opcao: any, ids: any) => {
     const { error } = await supabase.from('item_pergunta_opcoes').update({ auto_quando_itens: ids.length ? ids : null }).eq('id', opcao.id);
     if (error) return 'Não foi possível gravar: ' + error.message;
     registrarNaEstrutura(currentUser, {
@@ -739,7 +739,7 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
     setEditor(null); aoMudar(); return '';
   };
   // "aparece só com…" (etapa 2, 15/10/2026): a pergunta só aparece quando TODOS os itens escolhidos estão na venda — "somente quando 1 ou mais itens são vendidos juntos"
-  const salvarCondicao = async (p, ids) => {
+  const salvarCondicao = async (p: any, ids: any) => {
     const { error } = await supabase.from('item_perguntas').update({ quando_itens: ids.length ? ids : null }).eq('id', p.id);
     if (error) return 'Não foi possível gravar a condição: ' + error.message;
     registrarNaEstrutura(currentUser, {
@@ -749,10 +749,10 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
     setEditor(null); aoMudar(); return '';
   };
   // o histórico guarda os itens por nome (o código sozinho não diz nada a quem lê depois)
-  const listaDeItens = (ids) => ((ids || []).length ? ids.map(id => rotuloDoItem(itens, id)).join(' + ') : '(nenhum)');
-  const codigosDaCondicao = (p) => (p.quando_itens || []).map(id => itens.find(i => i.id === id)?.codigo || '?').join(', ');
-  const textoUso = (n) => (n ? `${n} uso${n === 1 ? '' : 's'}` : 'sem uso');
-  const textoRegras = (n) => (n ? `${n} regra${n === 1 ? '' : 's'}` : 'sem regra');
+  const listaDeItens = (ids: any) => ((ids || []).length ? ids.map((id: any) => rotuloDoItem(itens, id)).join(' + ') : '(nenhum)');
+  const codigosDaCondicao = (p: any) => (p.quando_itens || []).map((id: any) => itens.find((i: any) => i.id === id)?.codigo || '?').join(', ');
+  const textoUso = (n: any) => (n ? `${n} uso${n === 1 ? '' : 's'}` : 'sem uso');
+  const textoRegras = (n: any) => (n ? `${n} regra${n === 1 ? '' : 's'}` : 'sem regra');
 
   return (
     <div className="acn-cet-perguntas">
@@ -767,11 +767,11 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
       )}
       {perguntas.length > 3 && (
         <div className="acn-cet-todas">
-          <Botao pequeno variante="discreto" className="acn-cet-mini" onClick={() => setAbertas(new Set(perguntas.map(p => p.id)))}>abrir todas</Botao>
+          <Botao pequeno variante="discreto" className="acn-cet-mini" onClick={() => setAbertas(new Set(perguntas.map((p: any) => p.id)))}>abrir todas</Botao>
           <Botao pequeno variante="discreto" className="acn-cet-mini" onClick={() => setAbertas(new Set())}>recolher todas</Botao>
         </div>
       )}
-      {perguntas.map(p => {
+      {perguntas.map((p: any) => {
         const aberta = abertas.has(p.id);
         const opcoes = p.opcoes || [];
         return (
@@ -790,7 +790,7 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
               {pode && (
                 <>
                   <Botao pequeno variante="secundario" className="acn-cet-mini" title="A pergunta só é feita quando estes itens estiverem na venda"
-                    onClick={() => setEditor(e => (e?.tipo === 'cond' && e.id === p.id ? null : { tipo: 'cond', id: p.id }))}>aparece só com…</Botao>
+                    onClick={() => setEditor((e: any) => (e?.tipo === 'cond' && e.id === p.id ? null : { tipo: 'cond', id: p.id }))}>aparece só com…</Botao>
                   {p.tipo !== 'quantidade' && (
                     <Botao pequeno variante="secundario" icone={mdiPlus} className="acn-cet-mini"
                       onClick={() => addOpcao(p.id, opcoes.length)}>resposta</Botao>
@@ -804,13 +804,13 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
             {editor?.tipo === 'cond' && editor.id === p.id && (
               <EditorDeItens titulo="Aparece só quando estes itens forem vendidos juntos" idsIniciais={p.quando_itens} itens={itens}
                 ajuda="Precisam estar todos na venda. Ex.: pergunta de quantidade do slimled que só vale quando o parachoque de impulsão também foi vendido."
-                aoSalvar={(ids) => salvarCondicao(p, ids)} aoCancelar={() => setEditor(null)} />
+                aoSalvar={(ids: any) => salvarCondicao(p, ids)} aoCancelar={() => setEditor(null)} />
             )}
 
             {/* recolhida: as respostas viram etiquetas com o uso de cada uma (âmbar = nenhuma regra nem material usa) */}
             {!aberta && opcoes.length > 0 && (
               <div className="acn-cet-resumo">
-                {opcoes.map(o => (
+                {opcoes.map((o: any) => (
                   <Selo key={o.id} familia={!uso ? 'neutro' : usosDaResposta(uso, o.id) ? 'info' : 'atencao'} ponto={false}
                     title={uso ? 'Quantas regras de veículo e linhas de material por resposta dependem desta resposta' : undefined}>
                     {o.rotulo}{uso ? ` · ${textoUso(usosDaResposta(uso, o.id))}` : ''}
@@ -829,7 +829,7 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
             {aberta && p.tipo !== 'quantidade' && !opcoes.length && (
               <div className="acn-cet-alerta"><Icone path={mdiAlertOutline} size={13} /> sem respostas — não faz nada ainda</div>
             )}
-            {aberta && opcoes.map(o => (
+            {aberta && opcoes.map((o: any) => (
               <React.Fragment key={o.id}>
                 <div className="acn-cet-opcao">
                   <span className="acn-cet-opcao-txt">
@@ -844,7 +844,7 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
                   {pode && (
                     <>
                       <Botao pequeno variante="secundario" className="acn-cet-mini" title="A resposta se marca sozinha quando estes itens estiverem na venda"
-                        onClick={() => setEditor(e => (e?.tipo === 'auto' && e.id === o.id ? null : { tipo: 'auto', id: o.id }))}>automática se…</Botao>
+                        onClick={() => setEditor((e: any) => (e?.tipo === 'auto' && e.id === o.id ? null : { tipo: 'auto', id: o.id }))}>automática se…</Botao>
                       {!temFilha(o.id) && (
                         <Botao pequeno variante="secundario" icone={mdiPlus} className="acn-cet-mini"
                           onClick={() => addPergunta(o.id)}>pergunta</Botao>
@@ -857,7 +857,7 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
                 {editor?.tipo === 'auto' && editor.id === o.id && (
                   <EditorDeItens titulo={`"${o.rotulo}" é marcada sozinha quando estes itens estiverem na venda`} idsIniciais={o.auto_quando_itens} itens={itens}
                     ajuda="Caso real: parachoque de impulsão + slimled — os slimled prendem direto no parachoque, então o suporte deles sai da lista e ninguém precisa ser perguntado."
-                    aoSalvar={(ids) => salvarAutomatica(o, ids)} aoCancelar={() => setEditor(null)} />
+                    aoSalvar={(ids: any) => salvarAutomatica(o, ids)} aoCancelar={() => setEditor(null)} />
                 )}
               </React.Fragment>
             ))}
@@ -878,11 +878,11 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
   );
 }
 
-function MaterialNoVeiculo({ veiculoId, itemId, materiais, perguntas, itens, pode, currentUser, aoMudar }) {
+function MaterialNoVeiculo({ veiculoId, itemId, materiais, perguntas, itens, pode, currentUser, aoMudar }: { veiculoId?: any; itemId?: any; materiais?: any; perguntas?: any; itens?: any; pode?: any; currentUser?: any; aoMudar?: any }) {
   const [novo, setNovo] = useState({ material_item_id: '', quantidade: '1', acao: 'adicionar', opcao_id: '', multiplicar_pergunta_id: '' });
   // perguntas de quantidade DESTE item ("Quantos na frente?"): a linha pode multiplicar por elas em vez de pela quantidade vendida (Slimled, 22/10/2026)
-  const perguntasDeQuantidade = perguntas.filter(p => ehQuantidade(p));
-  const textoDaPergunta = (id) => perguntas.find(p => p.id === id)?.texto || 'pergunta apagada';
+  const perguntasDeQuantidade = perguntas.filter((p: any) => ehQuantidade(p));
+  const textoDaPergunta = (id: any) => perguntas.find((p: any) => p.id === id)?.texto || 'pergunta apagada';
 
   const add = async () => {
     if (!novo.material_item_id) { alert('Escolha o material.'); return; }
@@ -907,9 +907,9 @@ function MaterialNoVeiculo({ veiculoId, itemId, materiais, perguntas, itens, pod
     setNovo({ material_item_id: '', quantidade: '1', acao: 'adicionar', opcao_id: '', multiplicar_pergunta_id: '' });
     aoMudar();
   };
-  const apagar = async (id) => {
+  const apagar = async (id: any) => {
     if (!await confirmar('Apagar esta linha de material?')) return;
-    const linha = materiais.find(x => x.id === id);
+    const linha = materiais.find((x: any) => x.id === id);
     const { error } = await supabase.from('veiculo_item_materiais').delete().eq('id', id);
     if (error) { alert('Não foi possível apagar: ' + error.message); return; }
     registrarNaEstrutura(currentUser, {
@@ -921,18 +921,18 @@ function MaterialNoVeiculo({ veiculoId, itemId, materiais, perguntas, itens, pod
     });
     aoMudar();
   };
-  const rotuloDaOpcao = (opcaoId) => {
+  const rotuloDaOpcao = (opcaoId: any) => {
     for (const p of perguntas) {
-      const o = (p.opcoes || []).find(x => x.id === opcaoId);
+      const o = (p.opcoes || []).find((x: any) => x.id === opcaoId);
       if (o) return `${p.texto} → ${o.rotulo}`;
     }
     return 'resposta apagada';
   };
 
-  const fixos = materiais.filter(m => !m.opcao_id);
-  const porResposta = materiais.filter(m => m.opcao_id);
+  const fixos = materiais.filter((m: any) => !m.opcao_id);
+  const porResposta = materiais.filter((m: any) => m.opcao_id);
 
-  const Linha = ({ m }) => (
+  const Linha = ({ m }: { m?: any }) => (
     <div className="acn-cet-linha">
       <span className={'acn-cet-acao' + (m.acao === 'remover' ? ' remover' : '')}>
         {m.acao === 'remover' ? '− tira' : '+ usa'} {m.quantidade}
@@ -955,14 +955,14 @@ function MaterialNoVeiculo({ veiculoId, itemId, materiais, perguntas, itens, pod
         SEMPRE, NESTE CARRO ({fixos.length})
       </div>
       {!fixos.length && <div className="acn-ajuda">Nenhum material fixo.</div>}
-      {fixos.map(m => <Linha key={m.id} m={m} />)}
+      {fixos.map((m: any) => <Linha key={m.id} m={m} />)}
 
       {porResposta.length > 0 && (
         <>
           <div className="acn-cet-sec espaco">
             CONFORME A RESPOSTA ({porResposta.length})
           </div>
-          {porResposta.map(m => (
+          {porResposta.map((m: any) => (
             <div key={m.id}>
               <div className="acn-cet-rot">{rotuloDaOpcao(m.opcao_id)}</div>
               <div className="acn-cet-ind"><Linha m={m} /></div>
@@ -985,14 +985,14 @@ function MaterialNoVeiculo({ veiculoId, itemId, materiais, perguntas, itens, pod
             </select>
             <select className="acn-input" value={novo.opcao_id} onChange={e => setNovo(f => ({ ...f, opcao_id: e.target.value }))}>
               <option value="">sempre, neste carro</option>
-              {perguntas.flatMap(p => (p.opcoes || []).map(o => (
+              {perguntas.flatMap((p: any) => (p.opcoes || []).map((o: any) => (
                 <option key={o.id} value={o.id}>{p.texto} → {o.rotulo}</option>
               )))}
             </select>
             {perguntasDeQuantidade.length > 0 && (
               <select className="acn-input" value={novo.multiplicar_pergunta_id} onChange={e => setNovo(f => ({ ...f, multiplicar_pergunta_id: e.target.value }))}>
                 <option value="">por unidade vendida</option>
-                {perguntasDeQuantidade.map(p => <option key={p.id} value={p.id}>por "{p.texto}"</option>)}
+                {perguntasDeQuantidade.map((p: any) => <option key={p.id} value={p.id}>por "{p.texto}"</option>)}
               </select>
             )}
             <Botao pequeno variante="primario" onClick={add}>Adicionar</Botao>

@@ -31,7 +31,7 @@ import { formatarCep, soDigitosCep, cepComFormatoValido, consultarCep } from './
 import { faltasDoEndereco, avisarComercialDoEndereco } from './EnderecoDoComercial';
 import { caixaVazia, caixasDoForm, formComTotais, validarCaixas, descricaoDasCaixas } from './VolumesDaEmbalagem';
 import { normalizarBusca } from './SearchUtils';
-import { diaBR, hojeISO, Faixa, Botao, Chips, Selo } from './Interface';
+import { diaBR, hojeISO, Faixa, Botao, Chips, Selo, type Familia } from './Interface';
 import Icone from './Icone';
 import {
   mdiToolboxOutline, mdiPackageVariantClosed, mdiArrowULeftTop, mdiEyeOutline, mdiLinkVariant, mdiTrayArrowDown,
@@ -43,12 +43,12 @@ import {
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
 import { PainelEstoque, PainelFabricacaoRecebimento, baixarKitDaOp, textoDaBaixa, faltaDeEstoqueNoKit, textoFaltaEstoque, reservaDeOutrasNoKit, textoReservaDeOutras, saldosDoKit } from './Estoque';
 
-const semDado = (v) => !v || !String(v).trim();
+const semDado = (v: any) => !v || !String(v).trim();
 
 // `setor` (pedido do usuário em 22/10/2026): a mesma tela serve ao Telecom. OP de RÁDIO em envio é separada, serializada e embalada pelo Telecom, com o MESMO processo do
 // Almoxarifado, só que SEM ESTOQUE por enquanto (nada dá baixa, nada é reservado, sem painel de estoque nem reposição). Quem decide de quem é cada OP é `estaNaFilaDe` (as linhas vendidas e a venda composta, T2 e T3)
 // (SeparacaoEnvio.ts); cada fila mostra só as suas. O padrão é o Almoxarifado: sem a propriedade, a tela se comporta exatamente como sempre.
-export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFADO }) {
+export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFADO }: { currentUser?: any; setor?: any }) {
   const doTelecom = setor === SETOR_TELECOM;
   const modulo = doTelecom ? 'telecom' : 'almoxarifado';   // módulo do histórico de alterações (AuditSystem)
   const [pedindoTerceiro, setPedindoTerceiro] = useState(false);   // janela "Solicitar serviço de terceiro" (só no Almoxarifado, T2 de Serviços de terceiros, 23/11/2026)
@@ -67,7 +67,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [busca, setBusca] = useState('');
   // OPs desmembradas (mesmo numero base, sufixo /01../NN) agrupadas numa
   // linha de lote — mesmo padrao de EngenhariaTab.tsx / PCPTab.tsx.
-  const [lotesExpandidos, setLotesExpandidos] = useState({});
+  const [lotesExpandidos, setLotesExpandidos] = useState<Record<string, boolean>>({});
   const [processandoLote, setProcessandoLote] = useState(false);
   const [modalLoteAcao, setModalLoteAcao] = useState(null); // { tipo:'falta'|'pendencia', base, irmaos }
   const [obsLoteAcao, setObsLoteAcao] = useState('');
@@ -98,7 +98,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [conferencia, setConferencia] = useState<any[]>([]);
   // em lote não há conferência linha a linha: registra a BOM como separada inteira
   // (`completo`, porque desde 28/09/2026 o checklist unitário começa vazio)
-  const conferenciaLote = (o) => (o?.bom_itens || []).length
+  const conferenciaLote = (o: any) => (o?.bom_itens || []).length
     ? { kit_conferencia: registroConferencia(conferenciaInicial({ bom_itens: o.bom_itens }, { completo: true }), currentUser, true) } : {};
 
   /**
@@ -114,7 +114,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
    * uma OP volte para refazer o kit, `baixarKitDaOp` trabalha por diferença e
    * não conta o material duas vezes.
    */
-  const baixarNoLote = async (o) => {
+  const baixarNoLote = async (o: any) => {
     if (doTelecom) return null;                             // Telecom: ainda não há estoque (22/10/2026)
     if (o?.status_almox) return null;                       // já passou pelo almox: ignora
     const linhas = conferenciaInicial({ bom_itens: o?.bom_itens || [] }, { completo: true });
@@ -150,12 +150,12 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [pendPorOp, setPendPorOp] = useState(new Map());
   // 12e80 (25/11/2026): o que o banco recusou ler das pendências. Leitura recusada não vale como "sem pendência": enquanto houver falha o Kit 100% e o envio ficam travados
   const [pendNaoLidas, setPendNaoLidas] = useState([]);
-  const pendenciasDe = (o) => pendPorOp.get(String(o?.id)) || [];
-  const faltandoPara = (o) => pendNaoLidas.length
+  const pendenciasDe = (o: any) => pendPorOp.get(String(o?.id)) || [];
+  const faltandoPara = (o: any) => pendNaoLidas.length
     ? [{ setor: 'Sistema', titulo: 'não foi possível conferir as pendências agora (tente de novo)', aberto: true }]
     : travaKit100(pendenciasDe(o), o);
   // Embalar e enviar também espera a pendência (pedido do usuário em 27/10/2026, OP D0797): enquanto houver fabricação, compra ou desenvolvimento que não chegou (ou chegou e aguarda o "Recebi"), o botão fica desligado, como o KITING 100%
-  const tituloEmbalar = (o, padrao) => {
+  const tituloEmbalar = (o: any, padrao: any) => {
     const falta = faltandoPara(o);
     return falta.length ? `Esperando material de fabricação/compra:\n${textoFaltando(falta)}\n\nO envio só libera quando a pendência for sanada.` : padrao;
   };
@@ -210,7 +210,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     //
     // Aparecer nos dois lugares é de propósito: em cima é a fila de separar,
     // aqui embaixo é o que dá para resolver agora.
-    let pendAlmox = [];
+    let pendAlmox: any[] = [];
     const ids = doTelecom ? [] : [...mapa.keys()];   // o painel de recebimento de pendência (fabricação/compra) é do Almoxarifado
     if (ids.length) {
       const { data: pend, error: erroPend } = await supabase.from('oples')
@@ -235,7 +235,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (!silent) setLoading(false);
   };
 
-  const setAlmox = async (opl, statusAlmox, statusGeral, obs='', extra={}) => {
+  const setAlmox = async (opl: any, statusAlmox: any, statusGeral: any, obs='', extra={}) => {
     const agora = new Date().toISOString();
     const { error: erroOp } = await supabase.from('oples').update({
       status_almox: statusAlmox,
@@ -278,37 +278,37 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // com o usuário em 13/09). Não conclui sem pelo menos um serial por unidade
   // vendida. Guardado em oples.seriais_itens e repetido em texto em
   // seriais_equipamentos (e-mail ao Fiscal e telas antigas leem esse).
-  const ehVendaEnvioOp = (o) => o?.tipo_projeto === TIPO_VENDA_ENVIO;
+  const ehVendaEnvioOp = (o: any) => o?.tipo_projeto === TIPO_VENDA_ENVIO;
   // "Venda para Envio" vale como envio mesmo sem o campo Fluxo de Entrega preenchido
-  const ehEnvio = (o) => soEnvio(fluxoEfetivo(o?.tipo_projeto, o?.fluxo_entrega));
+  const ehEnvio = (o: any) => soEnvio(fluxoEfetivo(o?.tipo_projeto, o?.fluxo_entrega));
   // a OP já teve remessa? então o botão é o da próxima (fatia 5, 14/10/2026)
   // O que ainda falta enviar da OP (itens que faltaram nas remessas, menos os complementos) e se só resta isso (todas as unidades já saíram): nesse caso a ação da fila é o complemento, não uma nova embalagem
-  const pendenteDe = (o) => pendenteDaOp(remessasPorOp.get(String(o?.id)) || [], complementosPorOp.get(String(o?.id)) || []);
-  const soComplemento = (o) => o?.tipo_projeto === TIPO_VENDA_ENVIO && (remessasPorOp.get(String(o?.id)) || []).length > 0 && saldoDeUnidades(o, remessasPorOp.get(String(o?.id)) || []) === 0 && pendenteDe(o).length > 0;
-  const rotuloEmbalar = (o) => soComplemento(o) ? 'REGISTRAR COMPLEMENTO' : (remessasPorOp.get(String(o?.id)) || []).length ? 'EMBALAR PRÓXIMA REMESSA' : 'EMBALAR E ENVIAR';
-  const abrirComplemento = async (o) => {
+  const pendenteDe = (o: any) => pendenteDaOp(remessasPorOp.get(String(o?.id)) || [], complementosPorOp.get(String(o?.id)) || []);
+  const soComplemento = (o: any) => o?.tipo_projeto === TIPO_VENDA_ENVIO && (remessasPorOp.get(String(o?.id)) || []).length > 0 && saldoDeUnidades(o, remessasPorOp.get(String(o?.id)) || []) === 0 && pendenteDe(o).length > 0;
+  const rotuloEmbalar = (o: any) => soComplemento(o) ? 'REGISTRAR COMPLEMENTO' : (remessasPorOp.get(String(o?.id)) || []).length ? 'EMBALAR PRÓXIMA REMESSA' : 'EMBALAR E ENVIAR';
+  const abrirComplemento = async (o: any) => {
     const r = await lerRemessas(o.id);
     if (r.erro) { mostrarAviso(`Não consegui ler as remessas desta OP (${r.erro}). Tente de novo.`, 'atencao'); return; }
     setModalComplemento({ opl: o, remessas: r.remessas });
   };
-  const acaoEmbalar = (o) => soComplemento(o) ? abrirComplemento(o) : abrirModalEmbalagem(o);
-  const linhasSeriaisIniciais = (o) => {
-    if (Array.isArray(o?.seriais_itens) && o.seriais_itens.length) return o.seriais_itens.map(x => ({ produto: x.produto || '', serial: x.serial || '' }));
+  const acaoEmbalar = (o: any) => soComplemento(o) ? abrirComplemento(o) : abrirModalEmbalagem(o);
+  const linhasSeriaisIniciais = (o: any) => {
+    if (Array.isArray(o?.seriais_itens) && o.seriais_itens.length) return o.seriais_itens.map((x: any) => ({ produto: x.produto || '', serial: x.serial || '' }));
     return Array.from({ length: Math.max(1, Number(o?.quantidade) || 1) }, () => ({ produto: '', serial: '' }));
   };
-  const setLinhaSerial = (i, k, v) => setEmbForm(f => ({ ...f, itens: f.itens.map((x, j) => j === i ? { ...x, [k]: v } : x) }));
+  const setLinhaSerial = (i: any, k: any, v: any) => setEmbForm((f: any) => ({ ...f, itens: f.itens.map((x: any, j: any) => j === i ? { ...x, [k]: v } : x) }));
   // Colar do Excel: cada linha "produto<TAB>serial" (ou só o serial) preenche a partir da linha clicada
-  const colarSeriais = (i, e) => {
+  const colarSeriais = (i: any, e: any) => {
     const txt = e.clipboardData?.getData('text') || '';
     if (!txt.includes('\n') && !txt.includes('\t')) return;   // colagem simples: deixa o input tratar
     e.preventDefault();
-    const linhas = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    const linhas = txt.split(/\r?\n/).map((l: any) => l.trim()).filter(Boolean).map((l: any) => {
       const c = l.split('\t');
       return c.length > 1 ? { produto: c[0].trim(), serial: c.slice(1).join(' ').trim() } : { produto: '', serial: c[0].trim() };
     });
-    setEmbForm(f => {
+    setEmbForm((f: any) => {
       const itens = [...f.itens];
-      linhas.forEach((l, k) => {
+      linhas.forEach((l: any, k: any) => {
         const alvo = i + k;
         // lista pronta (27/10/2026): só se cola o serial nas linhas que existem; o produto é o da lista e não muda
         if (f.auto && !itens[alvo]) return;
@@ -322,7 +322,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // O CEP, a cidade e a UF da embalagem NÃO são mais preenchidos nem corrigidos aqui (pedido do usuário em 26/11/2026: "endereço de envio de material é o
   // Comercial que preenche e não Almoxarifado e Telecom"). Antes (01/10/2026, Etapa 7.13) o CEP digitado trocava a cidade e a UF e o ajuste ia só para o histórico, sem o
   // vendedor saber. Agora a janela só mostra o que a OP tem; o que falta trava a embalagem e o botão "Avisar o Comercial" leva o recado ao vendedor da OP.
-  const avisarOComercial = async (faltas) => {
+  const avisarOComercial = async (faltas: any) => {
     if (avisoComercial.enviando || !modalEmbalagem) return;
     setAvisoComercial({ enviando: true, feito: '', erro: '' });
     const r = await avisarComercialDoEndereco({ op: modalEmbalagem, usuario: currentUser, faltas, setor });
@@ -332,9 +332,9 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 
   // Seriais da embalagem de envio que NÃO é "Venda para Envio" (23/10/2026): com a lista de separação na tela, cada item tem o seu serial e a caixa de texto vira "outros seriais";
   // sem lista (kit já conferido antes), a caixa de texto continua sendo a única — como sempre foi.
-  const seriaisDaEmbalagem = (f) => (conferencia.length ? textoDosSeriais(conferencia, f.seriais) : String(f.seriais || '').trim());
+  const seriaisDaEmbalagem = (f: any) => (conferencia.length ? textoDosSeriais(conferencia, f.seriais) : String(f.seriais || '').trim());
 
-  const abrirModalEmbalagem = async (opl) => {
+  const abrirModalEmbalagem = async (opl: any) => {
     // venda composta (Telecom, T3, 22/10/2026): a BOM é do material de adaptação, então o checklist de separação é da parte do Almoxarifado; a do Telecom não tem checklist
     const composta = ehVendaComposta(opl);
     // se o kit já foi conferido (kiting em lote), não pede de novo
@@ -396,10 +396,10 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // Cada setor embala a parte dele (as linhas vendidas dele). A parte é gravada em oples.envio_partes pela função do banco `oples_gravar_parte_envio` (uma gravação só, com a linha travada:
   // os dois podem embalar ao mesmo tempo sem um apagar a parte do outro); a resposta traz as partes de agora e é ela que diz quem é o ÚLTIMO. Quem não é o último deixa a OP "aguardando o
   // outro setor" (ela some da fila dele); o último abre o frete único — peso e volumes somados, as medidas de cada caixa descritas (decidido com o usuário em 22/10/2026) — e a OP segue como hoje.
-  const concluirParteDaVendaComposta = async (f, itensSeriais) => {
+  const concluirParteDaVendaComposta = async (f: any, itensSeriais: any) => {
     const opl = modalEmbalagem; const outro = outroSetor(setor); const agora = new Date().toISOString();
     const vendaEnvio = ehVendaEnvioOp(opl);
-    const num = (v) => (v === '' || v == null ? null : Number(String(v).replace(',', '.')));
+    const num = (v: any) => (v === '' || v == null ? null : Number(String(v).replace(',', '.')));
     const freteComCliente = f.frete_responsavel === 'FOB';
     setSalvandoEmb(true);
     // 1) o material do checklist (só a parte do Almoxarifado tem) dá baixa no estoque; a baixa trabalha por diferença, então repetir não conta duas vezes
@@ -409,7 +409,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // 2) grava a parte deste setor
     const parte = {
       concluida_em: agora, por: currentUser?.nome || null,
-      seriais: vendaEnvio ? itensSeriais.map(x => `${x.produto}: ${x.serial}`).join('\n') : seriaisDaEmbalagem(f),
+      seriais: vendaEnvio ? itensSeriais.map((x: any) => `${x.produto}: ${x.serial}`).join('\n') : seriaisDaEmbalagem(f),
       ...(vendaEnvio ? { seriais_itens: itensSeriais } : {}),
       peso_total: num(f.peso_total), volumes: f.volumes === '' ? null : parseInt(f.volumes, 10),
       altura: num(f.altura), largura: num(f.largura), comprimento: num(f.comprimento),
@@ -436,7 +436,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       frete_responsavel: f.frete_responsavel,
     };
     const destinoTxt = [f.destino_cidade, f.destino_uf].filter(Boolean).join('/');
-    const registrarRecado = async (texto, assunto) => {
+    const registrarRecado = async (texto: any, assunto: any) => {
       await supabase.from('op_acompanhamentos').insert({
         referencia_id: opl.opl, referencia_tipo: 'op', referencia_desc: `OP ${opl.opl}`, setor, texto,
         usuario_id: String(currentUser?.id || ''), usuario_nome: currentUser?.nome || 'Sistema', criado_em: new Date().toISOString(),
@@ -468,11 +468,11 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 
     // 4b) a última parte: as caixas de cada setor viram UM pedido de frete (peso e volumes somados; as medidas de cada caixa descritas; nas três colunas vão as da caixa maior)
     const caixas = SETORES_DE_SEPARACAO.map(s => ({ s, p: partes[s] })).filter(c => c.p);
-    const soma = (k) => caixas.reduce((t, c) => t + (Number(c.p[k]) || 0), 0);
+    const soma = (k: any) => caixas.reduce((t, c) => t + (Number(c.p[k]) || 0), 0);
     const pesoTotal = soma('peso_total'); const volumesTotal = soma('volumes') || null;
-    const volumeCm3 = (p) => (Number(p.altura) || 0) * (Number(p.largura) || 0) * (Number(p.comprimento) || 0);
+    const volumeCm3 = (p: any) => (Number(p.altura) || 0) * (Number(p.largura) || 0) * (Number(p.comprimento) || 0);
     const maior = [...caixas].sort((a, b) => volumeCm3(b.p) - volumeCm3(a.p))[0].p;
-    const fmtN = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+    const fmtN = (v: any) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
     const descCaixas = caixas.map(c => (Array.isArray(c.p.caixas) && c.p.caixas.length > 1
       ? `Caixas ${c.s} (${c.p.caixas.length} volumes): ${descricaoDasCaixas(c.p.caixas)}`   // 03/11/2026: cada volume com as suas medidas
       : `Caixa ${c.s}: ${fmtN(c.p.altura)} × ${fmtN(c.p.largura)} × ${fmtN(c.p.comprimento)} cm, ${fmtN(c.p.peso_total)} kg, ${c.p.volumes || 1} volume(s)`)).join(' · ');
@@ -525,7 +525,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
 
   // O setor que já embalou a parte dele pode desfazê-la enquanto o outro não terminou (a OP volta para a fila dele). O estoque que já deu baixa não volta sozinho: acerta-se por contagem.
-  const refazerMinhaParte = async (o) => {
+  const refazerMinhaParte = async (o: any) => {
     if (!await confirmar(`Refazer a parte do ${setor} da OP ${o.opl}?\n\nA parte que foi embalada é descartada e a OP volta para a sua fila. O estoque que já deu baixa não volta sozinho: se precisar, acerte por contagem.`)) return;
     const { error } = await supabase.rpc('oples_gravar_parte_envio', { p_id: o.id, p_setor: setor, p_parte: null });
     if (error) { alert(`Não foi possível reabrir a parte do ${setor} da OP ${o.opl}: ${error.message}`); return; }
@@ -542,7 +542,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const f = formComTotais(embForm);   // peso total, volumes e as medidas do maior volume saem das linhas de volume
     const vendaEnvio = ehVendaEnvioOp(modalEmbalagem);
     const itensSeriais = vendaEnvio
-      ? (f.itens || []).map(x => ({ produto: String(x.produto || '').trim(), serial: String(x.serial || '').trim() })).filter(x => x.serial)
+      ? (f.itens || []).map((x: any) => ({ produto: String(x.produto || '').trim(), serial: String(x.serial || '').trim() })).filter((x: any) => x.serial)
       : [];
     // fatia 5 (14/10/2026): remessa. `unidadesRemessa` = quantas unidades saem agora (o padrão da janela é o saldo inteiro: envio de uma vez só = o caminho de sempre, sem registro de remessa).
     // Parcial = menos que o saldo: grava a remessa, abre o frete dela e a OP continua na fila. Última remessa (já há remessa anterior): grava a remessa e a OP segue como sempre seguiu.
@@ -573,11 +573,11 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const comRemessa = vendaEnvio && !composta && (parcial || remessasAtivas.length > 0 || faltandoItens.length > 0 || jaSaiu || !!rastreio);
     if (vendaEnvio) {
       const qtdVendida = unidadesRemessa;
-      if (itensSeriais.some(x => !x.produto)) { alert('Informe o produto de cada serial.'); return; }
+      if (itensSeriais.some((x: any) => !x.produto)) { alert('Informe o produto de cada serial.'); return; }
       // lista pronta: cada linha da lista pede o seu serial (só o serial é digitado)
-      const semSerial = f.auto ? (f.itens || []).filter(x => !String(x.serial || '').trim()) : [];
+      const semSerial = f.auto ? (f.itens || []).filter((x: any) => !String(x.serial || '').trim()) : [];
       if (f.auto && serialObrig && semSerial.length) {
-        alert(`Falta o serial de ${semSerial.length} item(ns) da lista:\n${[...new Set(semSerial.map(x => x.produto))].map(p => '• ' + p + ' (' + semSerial.filter(x => x.produto === p).length + ')').join('\n')}`);
+        alert(`Falta o serial de ${semSerial.length} item(ns) da lista:\n${[...new Set(semSerial.map((x: any) => x.produto))].map(p => '• ' + p + ' (' + semSerial.filter((x: any) => x.produto === p).length + ')').join('\n')}`);
         return;
       }
       if (!f.auto && serialObrig && itensSeriais.length < qtdVendida) {
@@ -635,7 +635,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (jaSaiu && !await confirmar(`Esta remessa já saiu em ${diaBR(dataEnvio)}.\n\nVou registrá-la com essa data e SEM abrir pedido de frete para a Logística (não há o que cotar). Confirma?`)) return;
     setSalvandoEmb(true);
     const opl = modalEmbalagem;
-    const num = (v) => (v === '' || v == null ? null : Number(String(v).replace(',', '.')));
+    const num = (v: any) => (v === '' || v == null ? null : Number(String(v).replace(',', '.')));
     // FOB = o cliente paga o frete: não há o que a Logística cotar, então a OP
     // pula direto pra liberação comercial (regra pedida pelo usuário em
     // 24/09/2026 — ver a pergunta CIF/FOB na criação da OP, NovaOpOsModal.tsx).
@@ -671,7 +671,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const seriaisDaOp = comRemessa ? mesclarSeriais(mesclarSeriais(opl.seriais_itens, remessasAtivas.flatMap(r => r.itens || [])), itensSeriais) : itensSeriais;
     const extraOp = {
       ...(conferencia.length ? { kit_conferencia: registroConferencia(conferencia, currentUser, false, vendaEnvio ? '' : f.seriais) } : {}),
-      seriais_equipamentos: vendaEnvio ? seriaisDaOp.map(x => `${x.produto}: ${x.serial}`).join('\n') : seriaisDaEmbalagem(f),
+      seriais_equipamentos: vendaEnvio ? seriaisDaOp.map((x: any) => `${x.produto}: ${x.serial}`).join('\n') : seriaisDaEmbalagem(f),
       ...(vendaEnvio ? { seriais_itens: seriaisDaOp } : {}),
       destino_cidade: f.destino_cidade.trim(),
       destino_uf: f.destino_uf,
@@ -825,7 +825,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
 
   // E3: o último complemento fecha a OP. Não nasce frete novo (cada remessa já tem o seu): se algum frete ainda não saiu a OP espera por ele, senão vai para a liberação comercial.
-  const concluirDepoisDoComplemento = async (opl) => {
+  const concluirDepoisDoComplemento = async (opl: any) => {
     const ab = await contarFretesQueNaoSairam(opl.id);
     if (ab.erro) { mostrarAviso(`O complemento foi registrado, mas não consegui conferir os fretes (${ab.erro}); a OP ${opl.opl} continua na fila. Abra o complemento de novo para concluir.`, 'atencao'); return; }
     const statusDepois = ab.abertos > 0 ? 'Aguardando Cotacao Frete' : statusDeLiberacaoComercial(opl);
@@ -837,7 +837,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 
   // Cancelar uma remessa (fatia 5, 14/10/2026): marca como cancelada (nada é apagado), cancela o frete dela se ainda não foi entregue e devolve as unidades — e os seriais — ao saldo da OP.
   // Só existe aqui, na janela de embalagem, ou seja, enquanto a OP ainda está na fila do Almoxarifado.
-  const cancelarRemessa = async (r) => {
+  const cancelarRemessa = async (r: any) => {
     const opl = modalEmbalagem; if (!opl) return;
     const compsDaRemessa = await lerComplementos(opl.id);
     if (compsDaRemessa.erro) { mostrarAviso(`Não consegui conferir os complementos desta remessa (${compsDaRemessa.erro}). Nada foi cancelado.`, 'atencao'); return; }
@@ -873,15 +873,15 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // a janela passa a mostrar o saldo novo
     const novas = await lerRemessas(opl.id); setRemessasDaOp(novas.remessas); setErroRemessas(novas.erro || '');
     const saldo = Math.max(1, saldoDeUnidades(opl, novas.remessas));
-    setModalEmbalagem(o => o && ({ ...o, seriais_itens: sobraram }));
+    setModalEmbalagem((o: any) => o && ({ ...o, seriais_itens: sobraram }));
     const temRemessa = novas.remessas.some(x => !x.cancelada);
-    setEmbForm(fm => fm.auto
+    setEmbForm((fm: any) => fm.auto
       ? { ...fm, unidades: String(saldo), jaSerial: temRemessa ? jaSerializadoPorProduto(sobraram) : {}, itens: linhasDeSerial(fm.modeloSerial, saldo, fm.totalSerial, temRemessa ? jaSerializadoPorProduto(sobraram) : {}, []) }
       : { ...fm, unidades: String(saldo), itens: temRemessa ? Array.from({ length: saldo }, () => ({ produto: '', serial: '' })) : linhasSeriaisIniciais({ ...opl, seriais_itens: sobraram }) });
     fetchAll(true);
   };
 
-  const abrirModalSeriais = async (opl, pendenciaSanada=false) => {
+  const abrirModalSeriais = async (opl: any, pendenciaSanada=false) => {
     const linhas = conferenciaInicial(opl);
     setConferencia(linhas);
     setSaldosKit({});
@@ -1012,19 +1012,19 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
 
   // Pendencia sanada tambem libera o kit — passa pelo mesmo modal de seriais.
-  const sanarPendencia = (opl) => abrirModalSeriais(opl, true);
+  const sanarPendencia = (opl: any) => abrirModalSeriais(opl, true);
 
   // Numero base de uma OP desmembrada: "A1419.2607/02" -> "A1419.2607".
-  const baseOplDe = (opl) => (opl || '').replace(/\/\d+$/, '');
-  const sufixoNum = (opl) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
+  const baseOplDe = (opl: any) => (opl || '').replace(/\/\d+$/, '');
+  const sufixoNum = (opl: any) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 
-  const kitOkLote = async (grupo) => {
-    const comFalta = grupo.irmaos.filter(o => faltandoPara(o).length);
+  const kitOkLote = async (grupo: any) => {
+    const comFalta = grupo.irmaos.filter((o: any) => faltandoPara(o).length);
     if (comFalta.length) {
-      alert(`Não dá para fechar o Kit 100% em lote: ${comFalta.length} unidade(s) ainda esperam material de fabricação/compra (${comFalta.map(o => o.opl).join(', ')}).\n\nUse C/ PENDÊNCIA EM LOTE.`);
+      alert(`Não dá para fechar o Kit 100% em lote: ${comFalta.length} unidade(s) ainda esperam material de fabricação/compra (${comFalta.map((o: any) => o.opl).join(', ')}).\n\nUse C/ PENDÊNCIA EM LOTE.`);
       return;
     }
-    const pendentes = grupo.irmaos.filter(o => o.status_almox !== 'Kit OK');
+    const pendentes = grupo.irmaos.filter((o: any) => o.status_almox !== 'Kit OK');
     if (pendentes.length === 0) { alert('Todas as unidades deste lote ja estao com kit 100%.'); return; }
     setSeriaisLoteTexto('');
     setModalSeriaisLote({ base: grupo.base, irmaos: pendentes });
@@ -1063,7 +1063,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
 
   // O kiting em lote também traz a lista de seriais pronta (27/10/2026): lê quais itens de cada unidade têm número de série antes de abrir a janela
-  const abrirKitEnvioLote = async (base, ops) => {
+  const abrirKitEnvioLote = async (base: any, ops: any) => {
     const r = await modelosDasOps(ops);
     if (r.erro) mostrarAviso(`Não consegui conferir quais itens têm número de série (${r.erro}). Informe produto e serial à mão.`, 'atencao');
     setModalKitEnvioLote({ base, ops, modelos: r.erro ? {} : r.modelos });
@@ -1071,7 +1071,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 
   // Kit 100% do lote de Venda para Envio: seriais produto a produto (mesmo formato da
   // embalagem) e a OP segue direto para a embalagem, como no EMBALAR E ENVIAR unitário.
-  const aplicarKitEnvioLote = async (porOp) => {
+  const aplicarKitEnvioLote = async (porOp: any) => {
     const { base, ops } = modalKitEnvioLote;
     setProcessandoLote(true);
     try {
@@ -1082,7 +1082,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
         const gravou = await setAlmox(o, 'Kit OK', STATUS_EMBALAGEM,
           [`Kit 100% em lote (${ops.length} unidades de ${base})`, textoDaBaixa(baixa)].filter(Boolean).join(' · '), {
           seriais_itens: itens,
-          seriais_equipamentos: itens.map(x => `${x.produto}: ${x.serial}`).join('\n'),
+          seriais_equipamentos: itens.map((x: any) => `${x.produto}: ${x.serial}`).join('\n'),
           ...conferenciaLote(o),
         });
         if (!gravou) { parouEm = o.opl; break; }   // 7.50: para na primeira que não grava
@@ -1096,7 +1096,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     }
   };
 
-  const abrirLoteAcao = (tipo, grupo) => {
+  const abrirLoteAcao = (tipo: any, grupo: any) => {
     setObsLoteAcao('');
     setModalLoteAcao({ tipo, base: grupo.base, irmaos: grupo.irmaos });
   };
@@ -1104,7 +1104,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const confirmarLoteAcao = async () => {
     if (!obsLoteAcao.trim()) { alert('Descreva o material/pendencia.'); return; }
     const { tipo, irmaos } = modalLoteAcao;
-    const alvo = irmaos.filter(o => tipo === 'falta' ? o.status_almox !== 'Falta de Material' : o.status_almox !== 'Liberado com Pendencia');
+    const alvo = irmaos.filter((o: any) => tipo === 'falta' ? o.status_almox !== 'Falta de Material' : o.status_almox !== 'Liberado com Pendencia');
     if (alvo.length === 0) { alert('Nenhuma unidade deste lote se aplica.'); return; }
     setProcessandoLote(true);
     try {
@@ -1123,12 +1123,12 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
 
   // Data de entrada da OP é coluna do tipo date: o dia vem do texto (R16, 05/10/2026). Antes era `new Date(d)`, que mostrava o dia anterior (0 de 4 batiam com o banco).
-  const fmtDt = (d) => diaBR(d);
+  const fmtDt = (d: any) => diaBR(d);
 
   // Etapa 12e12 (06/10/2026): a tela inteira no molde do guia (tabela, selos, botões, janelas). Nenhum campo, texto, consulta,
   // gravação ou regra foi mexido: só a aparência. A cor de cada situação vem da família do guia, não de hex escrito à mão.
-  const FAMILIA_STATUS_KIT = { 'Kit OK': 'ok', 'Falta de Material': 'erro', 'Liberado com Pendencia': 'atencao' };
-  const ROTULO_STATUS_KIT = { 'Kit OK': 'Kit 100%', 'Falta de Material': 'Falta Mat.', 'Liberado com Pendencia': 'Com Pendencia' };
+  const FAMILIA_STATUS_KIT: Record<string, Familia> = { 'Kit OK': 'ok', 'Falta de Material': 'erro', 'Liberado com Pendencia': 'atencao' };
+  const ROTULO_STATUS_KIT: Record<string, string> = { 'Kit OK': 'Kit 100%', 'Falta de Material': 'Falta Mat.', 'Liberado com Pendencia': 'Com Pendencia' };
 
   return (
     <div>
@@ -1168,7 +1168,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                     <LinkOpl opl={o} currentUser={currentUser} />
                     <span className="acn-ajuda">{o.cliente_nome || '—'} · {o.status_geral}</span>
                   </div>
-                  <ChecklistPendencias op={o} vinculos={(pendPorOp.get(String(o.id)) || []).map(p => ({ ...p, grupo: 'demanda' }))}
+                  <ChecklistPendencias op={o} vinculos={(pendPorOp.get(String(o.id)) || []).map((p: any) => ({ ...p, grupo: 'demanda' }))}
                     modo="almox" currentUser={currentUser} compacto
                     onMudou={() => fetchAll(true)} />
                 </div>
@@ -1210,7 +1210,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                     }
                   }
 
-                  const renderLinhaOpl = (o) => (
+                  const renderLinhaOpl = (o: any) => (
                     <tr key={o.id} className={oplsNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
                       <td>{fmtDt(o.data_entrada)}</td>
                       <td>
@@ -1504,7 +1504,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       {modalVer && <OplDetalheModal opl={modalVer} onClose={()=>setModalVer(null)} currentUser={currentUser} />}
 
       <AvisoPendenciaSanada avisos={avisosSanados} currentUser={currentUser}
-        onEntendi={(vistos) => setAvisosSanados(atual => atual.filter(a => !vistos.some(v => v.pendenciaId === a.pendenciaId && v.opId === a.opId)))} />
+        onEntendi={(vistos: any) => setAvisosSanados(atual => atual.filter(a => !vistos.some((v: any) => v.pendenciaId === a.pendenciaId && v.opId === a.opId)))} />
 
       {/* MODAL FALTA */}
       {modalFalta && (
@@ -1586,7 +1586,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                     <span className="acn-txt-erro">— esta OP chegou sem resposta, informe agora</span>
                   )}
                 </div>
-                <Chips ativo={embForm.frete_responsavel || ''} onChange={v => setEmbForm(f => ({ ...f, frete_responsavel: v }))}
+                <Chips ativo={embForm.frete_responsavel || ''} onChange={v => setEmbForm((f: any) => ({ ...f, frete_responsavel: v }))}
                   itens={[
                     { id: 'CIF', rotulo: 'CIF — a empresa paga' },
                     { id: 'FOB', rotulo: 'FOB — o cliente paga' },
@@ -1622,7 +1622,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                     <div className="form-group">
                       <label className="acn-label" htmlFor="alm-unidades">Quantas unidades vão nesta remessa? *</label>
                       <input id="alm-unidades" className="acn-input" type="number" min={1} max={saldo} value={embForm.unidades || ''} disabled={!!erroRemessas}
-                        onChange={e => setEmbForm(f => ({ ...f, unidades: e.target.value, ...(f.auto ? { itens: linhasDeSerial(f.modeloSerial, Number(e.target.value), f.totalSerial, f.jaSerial, f.itens) } : {}) }))} />
+                        onChange={e => setEmbForm((f: any) => ({ ...f, unidades: e.target.value, ...(f.auto ? { itens: linhasDeSerial(f.modeloSerial, Number(e.target.value), f.totalSerial, f.jaSerial, f.itens) } : {}) }))} />
                       <div className="acn-ajuda">
                         {parcial
                           ? `Remessa parcial: sobram ${saldo - n} unidade(s) e a OP continua aqui no ${setor} para a próxima remessa.`
@@ -1632,11 +1632,11 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                     <div className="acn-alm-remessa-datas">
                       <div className="form-group">
                         <label className="acn-label" htmlFor="alm-data-envio">Dia em que a remessa saiu</label>
-                        <input id="alm-data-envio" className="acn-input" type="date" max={hojeISO()} value={embForm.data_envio || ''} onChange={e => setEmbForm(fm => ({ ...fm, data_envio: e.target.value }))} />
+                        <input id="alm-data-envio" className="acn-input" type="date" max={hojeISO()} value={embForm.data_envio || ''} onChange={e => setEmbForm((fm: any) => ({ ...fm, data_envio: e.target.value }))} />
                       </div>
                       <div className="form-group acn-alm-rastreio">
                         <label className="acn-label" htmlFor="alm-rastreio">Rastreio (opcional)</label>
-                        <input id="alm-rastreio" className="acn-input" placeholder="Código do correio ou da transportadora" value={embForm.rastreio || ''} onChange={e => setEmbForm(fm => ({ ...fm, rastreio: e.target.value }))} />
+                        <input id="alm-rastreio" className="acn-input" placeholder="Código do correio ou da transportadora" value={embForm.rastreio || ''} onChange={e => setEmbForm((fm: any) => ({ ...fm, rastreio: e.target.value }))} />
                       </div>
                     </div>
                     {embForm.data_envio && embForm.data_envio < hojeISO() && (
@@ -1645,28 +1645,28 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                     <div className="form-group" data-teste="quadro-faltando">
                       <div className="acn-label">Algum item ficou faltando nos kits desta remessa?</div>
                       <div className="acn-ajuda">Diga quanto falta em <strong>cada kit</strong>; o total é calculado pelas {Math.max(0, n) || 0} unidade(s) desta remessa. Depois o complemento é registrado na própria remessa.</div>
-                      {(embForm.faltando || []).map((l, i) => {
+                      {(embForm.faltando || []).map((l: any, i: any) => {
                         const por = porKitDigitado(l.por_kit);
                         return (
                           <div key={i} className="acn-alm-faltando-linha" data-teste="linha-faltando">
                             <input className={'acn-input' + (l.livre ? '' : ' acn-alm-produto-fixo')} placeholder="Item que falta" value={l.nome} readOnly={!l.livre} tabIndex={l.livre ? undefined : -1}
-                              aria-label={`Item faltando ${i + 1}`} onChange={e => setEmbForm(fm => ({ ...fm, faltando: fm.faltando.map((x, j) => j === i ? { ...x, nome: e.target.value } : x) }))} />
+                              aria-label={`Item faltando ${i + 1}`} onChange={e => setEmbForm((fm: any) => ({ ...fm, faltando: fm.faltando.map((x: any, j: any) => j === i ? { ...x, nome: e.target.value } : x) }))} />
                             <input className="acn-input" type="number" min={0} step={1} placeholder="Falta em cada kit" value={l.por_kit} aria-label={`Quanto falta em cada kit de ${l.nome || 'item ' + (i + 1)}`}
-                              onChange={e => setEmbForm(fm => ({ ...fm, faltando: fm.faltando.map((x, j) => j === i ? { ...x, por_kit: e.target.value } : x) }))} />
+                              onChange={e => setEmbForm((fm: any) => ({ ...fm, faltando: fm.faltando.map((x: any, j: any) => j === i ? { ...x, por_kit: e.target.value } : x) }))} />
                             <span className="acn-ajuda">{por > 0 ? `= ${por * (Math.max(0, n) || 0)} un.` : ''}</span>
                             <Botao variante="perigo-sec" pequeno icone={mdiClose} title="Tirar este item" aria-label="Tirar este item"
-                              onClick={() => setEmbForm(fm => ({ ...fm, faltando: fm.faltando.filter((_, j) => j !== i) }))} />
+                              onClick={() => setEmbForm((fm: any) => ({ ...fm, faltando: fm.faltando.filter((_: any, j: any) => j !== i) }))} />
                           </div>
                         );
                       })}
                       {(() => {
-                        const daBom = itensEscolhiveisDaBom(modalEmbalagem).filter(b => !(embForm.faltando || []).some(l => l.chave === b.chave));
+                        const daBom = itensEscolhiveisDaBom(modalEmbalagem).filter(b => !(embForm.faltando || []).some((l: any) => l.chave === b.chave));
                         return (
                           <select className="acn-input" data-teste="faltando-escolha" aria-label="Adicionar item que está faltando" value="" disabled={!!erroRemessas}
                             onChange={e => {
                               const v = e.target.value; if (!v) return;
                               const novo = v === '__livre__' ? { chave: 'livre-' + Date.now(), item_id: null, nome: '', codigo: null, por_kit: '1', livre: true } : (() => { const b = daBom.find(x => x.chave === v); return b ? { ...b, por_kit: '1', livre: false } : null; })();
-                              if (novo) setEmbForm(fm => ({ ...fm, faltando: [...(fm.faltando || []), novo] }));
+                              if (novo) setEmbForm((fm: any) => ({ ...fm, faltando: [...(fm.faltando || []), novo] }));
                             }}>
                             <option value="">+ Adicionar item que ficou faltando…</option>
                             {daBom.map(b => <option key={b.chave} value={b.chave}>{b.nome}{b.codigo ? ` (${b.codigo})` : ''}</option>)}
@@ -1675,7 +1675,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                         );
                       })()}
                       {!itensEscolhiveisDaBom(modalEmbalagem).length && <div className="acn-ajuda">Esta OP ainda não tem BOM liberada pelo PCP: use "Outro item" e digite o nome.</div>}
-                      {(embForm.faltando || []).some(l => porKitDigitado(l.por_kit) > 0) && <Faixa tom="erro">Com item faltando, a OP <strong>continua no {setor}</strong> até o complemento ser registrado, mesmo saindo todas as unidades.</Faixa>}
+                      {(embForm.faltando || []).some((l: any) => porKitDigitado(l.por_kit) > 0) && <Faixa tom="erro">Com item faltando, a OP <strong>continua no {setor}</strong> até o complemento ser registrado, mesmo saindo todas as unidades.</Faixa>}
                     </div>
                   </div>
                 );
@@ -1695,7 +1695,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                     </span>
                   </div>
                   <div className="acn-alm-seriais">
-                    {(embForm.itens || []).map((x, i) => (
+                    {(embForm.itens || []).map((x: any, i: any) => (
                       <div key={i} className="acn-alm-serial-linha">
                         <span className="acn-ajuda">{i + 1}</span>
                         <input className={'acn-input' + (embForm.auto ? ' acn-alm-produto-fixo' : '')} placeholder="Produto" value={x.produto} readOnly={!!embForm.auto} tabIndex={embForm.auto ? -1 : undefined}
@@ -1705,19 +1705,19 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                           onPaste={e => colarSeriais(i, e)} onChange={e => setLinhaSerial(i, 'serial', e.target.value)} />
                         {!embForm.auto && (
                         <Botao variante="perigo-sec" pequeno icone={mdiClose} title="Remover linha" aria-label="Remover linha"
-                          onClick={async () => { if (!await confirmarRemocao('esta linha do volume', !(x.produto || x.serial))) return; setEmbForm(f => ({ ...f, itens: f.itens.length > 1 ? f.itens.filter((_, j) => j !== i) : [{ produto:'', serial:'' }] })); }} />
+                          onClick={async () => { if (!await confirmarRemocao('esta linha do volume', !(x.produto || x.serial))) return; setEmbForm((f: any) => ({ ...f, itens: f.itens.length > 1 ? f.itens.filter((_: any, j: any) => j !== i) : [{ produto:'', serial:'' }] })); }} />
                         )}
                       </div>
                     ))}
                   </div>
                   <div className="acn-kb-linha">
                     {!embForm.auto && (
-                    <Botao pequeno onClick={() => setEmbForm(f => ({ ...f, itens: [...(f.itens || []), { produto:'', serial:'' }] }))}>
+                    <Botao pequeno onClick={() => setEmbForm((f: any) => ({ ...f, itens: [...(f.itens || []), { produto:'', serial:'' }] }))}>
                       + Linha
                     </Botao>
                     )}
                     {(() => {
-                      const n = (embForm.itens || []).filter(x => String(x.serial || '').trim()).length;
+                      const n = (embForm.itens || []).filter((x: any) => String(x.serial || '').trim()).length;
                       const q = embForm.auto ? (embForm.itens || []).length : Math.max(1, Math.floor(Number(embForm.unidades)) || 1);
                       return <span className={n >= q ? 'acn-txt-ok' : 'acn-txt-atencao'}>{n} de {q} serial(is)</span>;
                     })()}
@@ -1728,7 +1728,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
               <div className="form-group">
                 <label className="acn-label" htmlFor="alm-seriais">Números de série{ehVendaComposta(modalEmbalagem) && !doTelecom ? ' (opcional nesta parte)' : ' *'}</label>
                 <textarea id="alm-seriais" className="acn-input" rows={2}
-                  value={embForm.seriais||''} onChange={e=>setEmbForm(f=>({...f, seriais:e.target.value}))}
+                  value={embForm.seriais||''} onChange={e=>setEmbForm((f: any)=>({...f, seriais:e.target.value}))}
                   placeholder="Um por linha" />
               </div>
               )}
@@ -1745,7 +1745,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
               </div>
               {/* 03/11/2026: uma linha por volume. O total, a contagem e as medidas do maior volume saem daqui (VolumesDaEmbalagem.ts) */}
               {caixasDoForm(embForm).map((c, i, lista) => {
-                const muda = (k, v) => setEmbForm(f => ({ ...f, caixas: caixasDoForm(f).map((x, j) => j === i ? { ...x, [k]: v } : x) }));
+                const muda = (k: any, v: any) => setEmbForm((f: any) => ({ ...f, caixas: caixasDoForm(f).map((x, j) => j === i ? { ...x, [k]: v } : x) }));
                 const rot = lista.length > 1 ? ` do volume ${i + 1}` : '';
                 return (
                   <div key={i} className="acn-alm-grade5">
@@ -1767,13 +1767,13 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                     </div>
                     <div className="form-group">
                       {lista.length > 1 && <Botao variante="discreto" pequeno icone={mdiDeleteOutline} aria-label={`Tirar o volume ${i + 1}`} title={`Tirar o volume ${i + 1}`}
-                        onClick={() => setEmbForm(f => ({ ...f, caixas: caixasDoForm(f).filter((_, j) => j !== i) }))} />}
+                        onClick={() => setEmbForm((f: any) => ({ ...f, caixas: caixasDoForm(f).filter((_, j) => j !== i) }))} />}
                     </div>
                   </div>
                 );
               })}
               <div className="acn-alm-volumes-rodape">
-                <Botao pequeno icone={mdiPlus} onClick={() => setEmbForm(f => ({ ...f, caixas: [...caixasDoForm(f), caixaVazia()] }))}>Adicionar volume</Botao>
+                <Botao pequeno icone={mdiPlus} onClick={() => setEmbForm((f: any) => ({ ...f, caixas: [...caixasDoForm(f), caixaVazia()] }))}>Adicionar volume</Botao>
                 <span className="acn-ajuda">
                   {(() => { const t = formComTotais(embForm); return `${t.volumes} volume(s)${t.peso_total ? ' · ' + t.peso_total.replace('.', ',') + ' kg no total' : ''}`; })()}
                 </span>
@@ -1845,14 +1845,14 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                 <div className="form-group">
                   <label className="acn-label" htmlFor="alm-seriais">Outros números de série (de algo que não está na lista de separação){ehVendaComposta(modalEmbalagem) && !doTelecom ? ' — opcional' : ' — opcional se já informou nos itens'}</label>
                   <textarea id="alm-seriais" className="acn-input" rows={2}
-                    value={embForm.seriais||''} onChange={e=>setEmbForm(f=>({...f, seriais:e.target.value}))}
+                    value={embForm.seriais||''} onChange={e=>setEmbForm((f: any)=>({...f, seriais:e.target.value}))}
                     placeholder="Um por linha" />
                 </div>
               )}
               <div className="form-group">
                 <label className="acn-label" htmlFor="alm-obs">Observações</label>
                 <textarea id="alm-obs" className="acn-input" rows={2}
-                  value={embForm.observacoes||''} onChange={e=>setEmbForm(f=>({...f, observacoes:e.target.value}))} />
+                  value={embForm.observacoes||''} onChange={e=>setEmbForm((f: any)=>({...f, observacoes:e.target.value}))} />
               </div>
             </div>
 
@@ -1868,7 +1868,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                   }
                   // remessa parcial (fatia 5): a OP não anda; só nasce a remessa (e o frete dela, se CIF)
                   const n = Math.floor(Number(embForm.unidades));
-                  const parcialBtn = ehVendaEnvioOp(modalEmbalagem) && ((n >= 1 && n < Math.max(1, saldoDeUnidades(modalEmbalagem, remessasDaOp))) || (embForm.faltando || []).some(l => porKitDigitado(l.por_kit) > 0));
+                  const parcialBtn = ehVendaEnvioOp(modalEmbalagem) && ((n >= 1 && n < Math.max(1, saldoDeUnidades(modalEmbalagem, remessasDaOp))) || (embForm.faltando || []).some((l: any) => porKitDigitado(l.por_kit) > 0));
                   return salvandoEmb ? 'Salvando...'
                     : parcialBtn ? (embForm.frete_responsavel === 'FOB' ? 'Registrar remessa (frete do cliente)' : 'Registrar remessa e solicitar frete')
                     : embForm.frete_responsavel === 'FOB' ? 'Finalizar e liberar para o Comercial'
@@ -1883,7 +1883,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       {modalComplemento && (
         <ComplementoDeRemessa opl={modalComplemento.opl} remessas={modalComplemento.remessas} setor={setor} currentUser={currentUser} modulo={modulo}
           onFechar={() => setModalComplemento(null)}
-          onGravado={({ completa }) => { fetchAll(true); if (completa) concluirDepoisDoComplemento(modalComplemento.opl); }} />
+          onGravado={({ completa }: any) => { fetchAll(true); if (completa) concluirDepoisDoComplemento(modalComplemento.opl); }} />
       )}
 
       {modalSeriais && (
@@ -1897,9 +1897,9 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                 Informe o número de série de cada equipamento na linha do próprio item (coluna Serial) antes de liberar para o PCP. O produto já sai do Almoxarifado com o serial aplicado.
               </div>
               <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} comSerial opl={modalSeriais} setor={setor} />
-              <ChecklistPendencias op={modalSeriais} vinculos={pendenciasDe(modalSeriais).map(p => ({ ...p, grupo: 'demanda' }))}
+              <ChecklistPendencias op={modalSeriais} vinculos={pendenciasDe(modalSeriais).map((p: any) => ({ ...p, grupo: 'demanda' }))}
                 modo="almox" currentUser={currentUser}
-                onMudou={(novo) => setModalSeriais(m => ({ ...m, pendencias_kit: novo }))} />
+                onMudou={(novo: any) => setModalSeriais((m: any) => ({ ...m, pendencias_kit: novo }))} />
               {/* o serial de cada item vai na linha dele (coluna Serial); esta caixa é só para serial de algo que NÃO está na lista (e guarda o texto de OPs antigas) */}
               <div className="form-group">
                 <label className="acn-label" htmlFor="alm-seriais-kit">{conferencia.length ? 'Outros números de série (de algo que não está na lista acima) — opcional' : 'Números de série dos equipamentos instalados *'}</label>
@@ -1959,7 +1959,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                     <th>Serial(is) a aplicar</th>
                   </tr></thead>
                   <tbody>
-                    {modalSeriaisLote.irmaos.map((o, i) => {
+                    {modalSeriaisLote.irmaos.map((o: any, i: any) => {
                       const linha = seriaisLoteTexto.split('\n').map(l=>l.trim()).filter(Boolean)[i];
                       return (
                         <tr key={o.id}>
@@ -2028,7 +2028,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 // que então roteia pra uma OFI (fabricação interna) ou pra Compras, conforme
 // cadastro_itens.origem_producao/setor_fabricante daquele item.
 // ─────────────────────────────────────────────────────────────────────────────
-function ModalSolicitarReposicao({ currentUser, onClose, onSaved }) {
+function ModalSolicitarReposicao({ currentUser, onClose, onSaved }: { currentUser?: any; onClose?: any; onSaved?: any }) {
   const [q, setQ] = useState('');
   const [sugestoes, setSugestoes] = useState<any[]>([]);
   const [item, setItem] = useState<any>(null);

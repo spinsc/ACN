@@ -27,7 +27,7 @@ import { carregarPendencias, frasePendenciasNaoLidas } from './OpPendencias';
 import { osSemCobranca } from './SacFluxo';
 import { EditorDeViagem } from './ViagensTab';
 import { statusDaViagem, rotuloDoStatus, viagemSeguraAOp } from './ViagemFluxo';
-import { CabecalhoTela, Abas, Chips, Botao, MenuAcoes, Faixa, Selo, Tag, rotuloStatus, diasAtraso } from './Interface';
+import { CabecalhoTela, Abas, Chips, Botao, MenuAcoes, Faixa, Selo, Tag, rotuloStatus, diasAtraso, type Familia } from './Interface';
 import { CampoMoeda } from './CampoMoeda';
 import { mdiTableLarge, mdiViewColumnOutline, mdiCameraOutline, mdiFilterVariant, mdiPlay, mdiTicketPercentOutline, mdiCarWrench,
   mdiCogOutline, mdiTagOutline, mdiCalendarMonthOutline, mdiAccountMultipleOutline, mdiPencilOutline, mdiArrowULeftTop, mdiEyeOutline,
@@ -39,9 +39,9 @@ import { mdiTableLarge, mdiViewColumnOutline, mdiCameraOutline, mdiFilterVariant
   mdiLinkVariant, mdiPackageVariantClosed, mdiFolderOutline } from '@mdi/js';
 
 
-const baseOplDe = (opl) => (opl || '').replace(/\/\d+$/, '');
-const sufixoNum = (opl) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
-const semDado = (v) => !v || !String(v).trim();
+const baseOplDe = (opl: any) => (opl || '').replace(/\/\d+$/, '');
+const sufixoNum = (opl: any) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
+const semDado = (v: any) => !v || !String(v).trim();
 const MODOS_EXECUCAO = [
   { id: 'individual', rotulo: 'Individual', icone: mdiAccount },
   { id: 'dupla',      rotulo: 'Dupla',      icone: mdiAccountMultipleOutline },
@@ -66,7 +66,7 @@ const RECADOS_PRODUCAO = [
 // Veicular para não divergir quando o fluxo mudar de novo.
 const STATUSES_VEICULAR_ATIVAS = ['Em Provisionamento','Aguardando Aceite SAC','Provisionada','Aguardando Início','Verificação e Orçamento','Aguardando Aprovação Cliente','Em Manutenção','Em Execução'];
 
-function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, naoLido, onSerralheria }) {
+function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, naoLido, onSerralheria }: { o?: any; onAction?: any; currentUser?: any; selecionado?: any; onToggleSelecionar?: any; naoLido?: any; onSerralheria?: any }) {
   const emProd       = o.status_geral === 'Em Producao';
   const aguardando   = o.status_geral === 'Aguardando Inicio Producao';
   const retrabalho   = o.status_geral === 'Retrabalho';
@@ -206,7 +206,7 @@ function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, nao
 // ─────────────────────────────────────────────────────────────────────────────
 // CALENDÁRIO DE MANUTENÇÃO
 // ─────────────────────────────────────────────────────────────────────────────
-function CalendarioManutencao({ currentUser }) {
+function CalendarioManutencao({ currentUser }: { currentUser?: any }) {
   const hoje = new Date();
   const [mes, setMes] = useState(hoje.getMonth());
   const [ano, setAno] = useState(hoje.getFullYear());
@@ -222,7 +222,7 @@ function CalendarioManutencao({ currentUser }) {
   // (a lista que já estava na tela fica); e um clique duplo em agendar/cancelar gravava duas vezes — uma ação por tipo (e agendamento).
   const [erroLeitura, setErroLeitura] = useState('');
   const emAcao = useRef(new Set());
-  const umaVez = (chave, fn) => async (...args) => {
+  const umaVez = (chave: any, fn: any) => async (...args: any[]) => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -288,7 +288,7 @@ function CalendarioManutencao({ currentUser }) {
     load();
   });
 
-  const cancelarAgendamento = (ag) => umaVez('cancelar-' + ag.id, async () => {
+  const cancelarAgendamento = (ag: any) => umaVez('cancelar-' + ag.id, async () => {
     if (!await confirmar(`Cancelar agendamento de ${ag.numero_opl}?`)) return;
     const { error: errDel } = await supabase.from('agendamentos_manutencao').delete().eq('id', ag.id);
     if (errDel) { alert(`Não foi possível cancelar o agendamento de ${ag.numero_opl}: ${errDel.message}`); return; }   // 7.56
@@ -314,7 +314,7 @@ function CalendarioManutencao({ currentUser }) {
     return dt.getMonth()===mes && dt.getFullYear()===ano;
   });
 
-  const agPorDia = (d) => agDoMes.filter(ag => new Date(ag._data+'T00:00:00').getDate()===d);
+  const agPorDia = (d: any) => agDoMes.filter(ag => new Date(ag._data+'T00:00:00').getDate()===d);
 
   const imprimirLista = () => {
     const rows = agendamentos.map(ag => `<tr>
@@ -493,20 +493,20 @@ function CalendarioManutencao({ currentUser }) {
               <div className="form-group">
                 <label className="acn-label">Data de recebimento do carro *</label>
                 <input type="date" className="acn-input"
-                  value={formAg.data} onChange={e=>setFormAg(f=>({...f,data:e.target.value}))} />
+                  value={formAg.data} onChange={e=>setFormAg((f: any)=>({...f,data:e.target.value}))} />
               </div>
               <div className="form-group">
                 <label className="acn-label">Período</label>
-                <Chips rotulo="Período" ativo={formAg.periodo} onChange={p=>setFormAg(f=>({...f,periodo:p}))}
+                <Chips rotulo="Período" ativo={formAg.periodo} onChange={p=>setFormAg((f: any)=>({...f,periodo:p}))}
                   itens={[{ id:'Manhã', rotulo:'Manhã', icone: mdiWeatherSunny }, { id:'Tarde', rotulo:'Tarde', icone: mdiWeatherSunsetDown }]} />
               </div>
               <div className="form-group">
                 <label className="acn-label">Observações</label>
                 <textarea className="acn-input" rows={2}
-                  value={formAg.obs} onChange={e=>setFormAg(f=>({...f,obs:e.target.value}))}
+                  value={formAg.obs} onChange={e=>setFormAg((f: any)=>({...f,obs:e.target.value}))}
                   placeholder="Defeitos relatados, histórico, etc." />
               </div>
-              <ParticipantesPicker value={formAg.participantes || []} onChange={v => setFormAg(f => ({ ...f, participantes: v }))} donoEmail={currentUser?.email} />
+              <ParticipantesPicker value={formAg.participantes || []} onChange={v => setFormAg((f: any) => ({ ...f, participantes: v }))} donoEmail={currentUser?.email} />
             </div>
             <div className="acn-modal-rodape">
               <Botao onClick={()=>setModalAgendar(null)}>Cancelar</Botao>
@@ -524,11 +524,11 @@ function CalendarioManutencao({ currentUser }) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── Componente reutilizável de tabela de itens/materiais ───────────────────
-function ItemTable({ itens, setItens }) {
-  const total = itens.reduce((s,i)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0), 0);
-  const set = (idx, k, v) => setItens(p=>p.map((x,i)=>i===idx?{...x,[k]:v}:x));
-  const add = () => setItens(p=>[...p,{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]);
-  const rem = (idx) => setItens(p=>p.filter((_,i)=>i!==idx));
+function ItemTable({ itens, setItens }: { itens?: any; setItens?: any }) {
+  const total = itens.reduce((s: any,i: any)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0), 0);
+  const set = (idx: any, k: any, v: any) => setItens((p: any)=>p.map((x: any,i: any)=>i===idx?{...x,[k]:v}:x));
+  const add = () => setItens((p: any)=>[...p,{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]);
+  const rem = (idx: any) => setItens((p: any)=>p.filter((_: any,i: any)=>i!==idx));
   return (
     <>
       <table className="acn-tabela acn-densa acn-prod-itens">
@@ -541,7 +541,7 @@ function ItemTable({ itens, setItens }) {
           <th className="acn-prod-it-rem"></th>
         </tr></thead>
         <tbody>
-          {itens.map((item,idx)=>(
+          {itens.map((item: any,idx: any)=>(
             <tr key={idx}>
               <td><input className="acn-input" value={item.codigo} onChange={e=>set(idx,'codigo',e.target.value)} /></td>
               <td><input className="acn-input" value={item.descricao} onChange={e=>set(idx,'descricao',e.target.value)} placeholder="Peça / serviço..." /></td>
@@ -567,7 +567,7 @@ function ItemTable({ itens, setItens }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // PAINEL SAC VEICULAR — ações exclusivas da Produção no fluxo de manutenção
 // ─────────────────────────────────────────────────────────────────────────────
-function PainelSacVeicular({ currentUser }) {
+function PainelSacVeicular({ currentUser }: { currentUser?: any }) {
   const [ordens, setOrdens] = useState([]);
   const [loading, setLoading] = useState(false);
   const { list: colaboradoresList } = useColaboradores();
@@ -609,7 +609,7 @@ function PainelSacVeicular({ currentUser }) {
   const [erroEquipesManu, setErroEquipesManu] = useState('');
   const [erroEquipeOS, setErroEquipeOS]     = useState('');
   const emAcao = useRef(new Set());
-  const umaVez = (chave, fn) => async (...args) => {
+  const umaVez = (chave: any, fn: any) => async (...args: any[]) => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -635,11 +635,11 @@ function PainelSacVeicular({ currentUser }) {
   };
   useEffect(() => { fetchEquipesManu(); }, []);
 
-  const fmtVal = (v) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—';
+  const fmtVal = (v: any) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—';
 
   // Etapa 12e17 (06/10/2026): a cor do status segue a família do sistema (antes, um hexadecimal por status).
   // Suposição minha: "Em Manutenção" deixa de ser vermelho (vermelho é de problema) e fica azul, como "Em Execução".
-  const STATUS_FAM_VEI = {
+  const STATUS_FAM_VEI: Record<string, Familia> = {
     'Em Provisionamento':           'marca',
     'Aguardando Aceite SAC':        'atencao',
     'Provisionada':                 'ok',
@@ -878,7 +878,7 @@ function PainelSacVeicular({ currentUser }) {
     setModalItensExecucao(null); setItensExecucao([]); load();
   });
 
-  const isAtrasada = (os) => {
+  const isAtrasada = (os: any) => {
     if (os.status !== 'Provisionada' || !os.data_provisionamento) return false;
     const limite = new Date(new Date(os.data_provisionamento+'T23:59:59').getTime() + 2*24*60*60*1000);
     return new Date() > limite;
@@ -980,12 +980,12 @@ function PainelSacVeicular({ currentUser }) {
                           )}
                           {os.status === 'Verificação e Orçamento' && (
                             <Botao pequeno variante="primario" icone={mdiWrench}
-                              onClick={()=>{ setVerificacaoItens(Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map(i=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setModalVerificacao(os); }}>Inserir Materiais</Botao>
+                              onClick={()=>{ setVerificacaoItens(Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map((i: any)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setModalVerificacao(os); }}>Inserir Materiais</Botao>
                           )}
                           {os.status === 'Em Manutenção' && (
                             <>
                               <Botao pequeno variante="primario" icone={mdiCheck}
-                                onClick={()=>{ setModalConcluirManu(os); setConcluirManuForm({observacoes:'',itens_usados:Array.isArray(os.materiais_utilizados)?os.materiais_utilizados.map(i=>({...i})):[]}); }}>Concluir</Botao>
+                                onClick={()=>{ setModalConcluirManu(os); setConcluirManuForm({observacoes:'',itens_usados:Array.isArray(os.materiais_utilizados)?os.materiais_utilizados.map((i: any)=>({...i})):[]}); }}>Concluir</Botao>
                               <Botao pequeno icone={mdiAccountMultipleOutline} onClick={()=>abrirGerenciarEquipeOS(os)}>EQUIPE</Botao>
                             </>
                           )}
@@ -994,9 +994,9 @@ function PainelSacVeicular({ currentUser }) {
                               <Botao pequeno icone={mdiMessageTextOutline}
                                 onClick={()=>{ setObsText(os.observacoes_manutencao||''); setModalObsProd(os); }}>Obs.</Botao>
                               <Botao pequeno icone={mdiClipboardListOutline}
-                                onClick={()=>{ setItensExecucao(Array.isArray(os.materiais_utilizados)&&os.materiais_utilizados.length>0?os.materiais_utilizados.map(i=>({...i})):Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map(i=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setModalItensExecucao(os); }}>Itens</Botao>
+                                onClick={()=>{ setItensExecucao(Array.isArray(os.materiais_utilizados)&&os.materiais_utilizados.length>0?os.materiais_utilizados.map((i: any)=>({...i})):Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map((i: any)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setModalItensExecucao(os); }}>Itens</Botao>
                               <Botao pequeno variante="primario" icone={mdiCheck}
-                                onClick={()=>{ setModalConcluirManu(os); setConcluirManuForm({observacoes:'',itens_usados:Array.isArray(os.materiais_utilizados)&&os.materiais_utilizados.length>0?os.materiais_utilizados.map(i=>({...i})):Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map(i=>({...i})):[]}); }}>Concluir</Botao>
+                                onClick={()=>{ setModalConcluirManu(os); setConcluirManuForm({observacoes:'',itens_usados:Array.isArray(os.materiais_utilizados)&&os.materiais_utilizados.length>0?os.materiais_utilizados.map((i: any)=>({...i})):Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map((i: any)=>({...i})):[]}); }}>Concluir</Botao>
                               <Botao pequeno icone={mdiAccountMultipleOutline} onClick={()=>abrirGerenciarEquipeOS(os)}>EQUIPE</Botao>
                             </>
                           )}
@@ -1160,7 +1160,7 @@ function PainelSacVeicular({ currentUser }) {
                     <Icone path={mdiWrench} size={13} /> Itens já orçados {modalVerOs.valor_orcamento!=null && `— Total: ${fmtVal(modalVerOs.valor_orcamento)}`}
                   </div>
                   <div>
-                    {modalVerOs.itens_cotacao.map((it,i)=>(
+                    {modalVerOs.itens_cotacao.map((it: any,i: any)=>(
                       <div key={i} className="acn-ficha-linha acn-prod-orcado">
                         {it.quantidade||1}x {it.descricao||it.codigo||'—'} {it.valor_unitario ? `— ${fmtVal(it.valor_unitario)}` : ''}
                       </div>
@@ -1335,7 +1335,7 @@ function PainelSacVeicular({ currentUser }) {
               <div className="acn-quadro-titulo">Materiais Utilizados</div>
               <ItemTable
                 itens={concluirManuForm.itens_usados}
-                setItens={(fn) => setConcluirManuForm(f=>({...f, itens_usados: typeof fn === 'function' ? fn(f.itens_usados) : fn}))}
+                setItens={(fn: any) => setConcluirManuForm(f=>({...f, itens_usados: typeof fn === 'function' ? fn(f.itens_usados) : fn}))}
               />
               <div className="form-group">
                 <label className="acn-label">Observações</label>
@@ -1400,11 +1400,11 @@ function PainelSacVeicular({ currentUser }) {
 const ITEM_VOUCHER_VAZIO = { placa_chassi: '', modelo: '', valor: '' };
 const VOUCHER_VAZIO = { tipo_servico:'', numero_pvop:'', data_servico:'', prestador:'', autorizado_por:'', itens:[{ ...ITEM_VOUCHER_VAZIO }] };
 
-function VoucherItemTable({ itens, setItens }) {
-  const total = itens.reduce((s,i) => s + (Number(i.valor) || 0), 0);
-  const setField = (idx, k, v) => setItens(p => p.map((x,i) => i===idx ? {...x,[k]:v} : x));
-  const add = () => setItens(p => [...p, { ...ITEM_VOUCHER_VAZIO }]);
-  const rem = (idx) => setItens(p => p.filter((_,i) => i!==idx));
+function VoucherItemTable({ itens, setItens }: { itens?: any; setItens?: any }) {
+  const total = itens.reduce((s: any,i: any) => s + (Number(i.valor) || 0), 0);
+  const setField = (idx: any, k: any, v: any) => setItens((p: any) => p.map((x: any,i: any) => i===idx ? {...x,[k]:v} : x));
+  const add = () => setItens((p: any) => [...p, { ...ITEM_VOUCHER_VAZIO }]);
+  const rem = (idx: any) => setItens((p: any) => p.filter((_: any,i: any) => i!==idx));
   return (
     <>
       <table className="acn-tabela acn-densa acn-prod-itens">
@@ -1415,7 +1415,7 @@ function VoucherItemTable({ itens, setItens }) {
           <th className="acn-prod-it-rem"></th>
         </tr></thead>
         <tbody>
-          {itens.map((item,idx) => (
+          {itens.map((item: any,idx: any) => (
             <tr key={idx}>
               <td>
                 <input className="acn-input" value={item.placa_chassi}
@@ -1450,7 +1450,7 @@ function VoucherItemTable({ itens, setItens }) {
   );
 }
 
-function VoucherServicos({ currentUser }) {
+function VoucherServicos({ currentUser }: { currentUser?: any }) {
   const [vouchers, setVouchers]         = useState([]);
   const [loading, setLoading]           = useState(false);
   const [form, setForm]                 = useState({ ...VOUCHER_VAZIO, itens:[{ ...ITEM_VOUCHER_VAZIO }] });
@@ -1461,15 +1461,15 @@ function VoucherServicos({ currentUser }) {
   const [salvandoTipo, setSalvandoTipo] = useState(false);
   const base = import.meta.env.BASE_URL;
 
-  const setField = (k, v) => setForm(f => ({ ...f, [k]: v }));
-  const setItens = (fn) => setForm(f => ({ ...f, itens: typeof fn === 'function' ? fn(f.itens) : fn }));
+  const setField = (k: any, v: any) => setForm(f => ({ ...f, [k]: v }));
+  const setItens = (fn: any) => setForm(f => ({ ...f, itens: typeof fn === 'function' ? fn(f.itens) : fn }));
 
   // Etapa 7.56 (06/10/2026): leitura que falha não pode parecer "Nenhum voucher" nem lista de tipos vazia (a lista que já estava na tela
   // fica); excluir tipo/voucher ignorava o erro; e um clique duplo em salvar gravava dois vouchers — uma ação por tipo.
   const [erroLeitura, setErroLeitura] = useState('');
   const [erroTipos, setErroTipos]     = useState('');
   const emAcao = useRef(new Set());
-  const umaVez = (chave, fn) => async (...args) => {
+  const umaVez = (chave: any, fn: any) => async (...args: any[]) => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -1494,7 +1494,7 @@ function VoucherServicos({ currentUser }) {
     loadTipos();
   });
 
-  const excluirTipo = (id) => umaVez('tipo-del-' + id, async () => {
+  const excluirTipo = (id: any) => umaVez('tipo-del-' + id, async () => {
     if (!await confirmar('Remover este tipo de serviço?')) return;
     const { error } = await supabase.from('tipos_servico_voucher').delete().eq('id', id);
     if (error) { alert('Não foi possível remover o tipo de serviço: ' + error.message); return; }   // 7.56
@@ -1533,25 +1533,25 @@ function VoucherServicos({ currentUser }) {
     load();
   });
 
-  const excluir = (id) => umaVez('del-' + id, async () => {
+  const excluir = (id: any) => umaVez('del-' + id, async () => {
     if (!await confirmar('Excluir este voucher?')) return;
     const { error } = await supabase.from('vouchers_servico').delete().eq('id', id);
     if (error) { alert('Não foi possível excluir o voucher: ' + error.message); return; }   // 7.56: o voucher continuava na lista sem aviso nenhum
     load();
   })();
 
-  const imprimirVoucher = (v) => {
+  const imprimirVoucher = (v: any) => {
     const w = window.open('', '_blank', 'width=800,height=950,scrollbars=yes');
     if (!w) return;
-    const fmtVal = (val) => val != null && val !== '' ? `R$ ${Number(val).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—';
-    const fmtDt  = (d) => d ? new Date(d + 'T12:00').toLocaleDateString('pt-BR') : '—';
+    const fmtVal = (val: any) => val != null && val !== '' ? `R$ ${Number(val).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—';
+    const fmtDt  = (d: any) => d ? new Date(d + 'T12:00').toLocaleDateString('pt-BR') : '—';
     // Suporte a registros antigos (chassi_placa/modelo_carro) e novos (itens_voucher)
     const itens = Array.isArray(v.itens_voucher) && v.itens_voucher.length > 0
       ? v.itens_voucher
       : (v.chassi_placa || v.modelo_carro ? [{ placa_chassi: v.chassi_placa, modelo: v.modelo_carro, valor: v.valor_voucher }] : []);
     const total = v.valor_total != null ? v.valor_total
-      : itens.reduce((s,i) => s + (Number(i.valor)||0), 0);
-    const itensRows = itens.map((item, idx) => `<tr>
+      : itens.reduce((s: any,i: any) => s + (Number(i.valor)||0), 0);
+    const itensRows = itens.map((item: any, idx: any) => `<tr>
       <td style="padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:11px;text-align:center;width:36px;color:#64748b">${idx+1}</td>
       <td style="padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:11px;font-weight:600">${item.placa_chassi||'—'}</td>
       <td style="padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:11px">${item.modelo||'—'}</td>
@@ -1757,14 +1757,14 @@ function VoucherServicos({ currentUser }) {
                   const itens = Array.isArray(v.itens_voucher) ? v.itens_voucher : [];
                   const total = v.valor_total != null ? v.valor_total
                     : (v.valor_voucher != null ? v.valor_voucher
-                    : itens.reduce((s,i) => s+(Number(i.valor)||0), 0));
+                    : itens.reduce((s: any,i: any) => s+(Number(i.valor)||0), 0));
                   return (
                     <tr key={v.id}>
                       <td><strong className="acn-forte acn-prod-os-num">{v.numero_pvop}</strong></td>
                       <td>{v.tipo_servico}</td>
                       <td className="acn-fraco">
                         {itens.length > 0
-                          ? itens.map(i => i.placa_chassi || i.modelo || '—').filter(Boolean).join(', ')
+                          ? itens.map((i: any) => i.placa_chassi || i.modelo || '—').filter(Boolean).join(', ')
                           : (v.chassi_placa || v.modelo_carro || '—')}
                       </td>
                       <td className="acn-num acn-forte">
@@ -1794,7 +1794,7 @@ function VoucherServicos({ currentUser }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // CADASTRO DE EQUIPES DE PRODUÇÃO
 // ─────────────────────────────────────────────────────────────────────────────
-function EquipesSection({ currentUser }) {
+function EquipesSection({ currentUser }: { currentUser?: any }) {
   const { list: colabs } = useColaboradores();
   const [equipes, setEquipes]   = useState<any[]>([]);
   const [modal, setModal]       = useState<'nova'|'editar'|null>(null);
@@ -1809,7 +1809,7 @@ function EquipesSection({ currentUser }) {
   // ignoravam o erro e fechavam a janela; e um clique duplo em "Criar equipe" criava duas equipes iguais — uma ação por tipo.
   const [erroLeitura, setErroLeitura] = useState('');
   const emAcao = useRef(new Set());
-  const umaVez = (chave, fn) => async (...args) => {
+  const umaVez = (chave: any, fn: any) => async (...args: any[]) => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -1974,44 +1974,44 @@ function EquipesSection({ currentUser }) {
 // sempre pelo chassi/placa já vinculado à OP, nunca por posição.
 const REGEX_PLACA_PROD = /^[A-Z]{3}-?[0-9][A-Z0-9][0-9]{2}$/i;
 
-function resolverResponsavel(texto, equipesList, colaboradoresList) {
+function resolverResponsavel(texto: any, equipesList: any, colaboradoresList: any) {
   const t = (texto || '').trim();
   if (!t) return null;
-  const norm = (s) => s.trim().toUpperCase();
+  const norm = (s: any) => s.trim().toUpperCase();
   // Dupla: "Fulano + Beltrano" ou "Fulano / Beltrano"
   if (/[+/]/.test(t)) {
-    const partes = t.split(/[+/]/).map(p => p.trim()).filter(Boolean);
+    const partes = t.split(/[+/]/).map((p: any) => p.trim()).filter(Boolean);
     if (partes.length >= 2) {
-      const c1 = colaboradoresList.find(c => norm(c.nome) === norm(partes[0]));
-      const c2 = colaboradoresList.find(c => norm(c.nome) === norm(partes[1]));
+      const c1 = colaboradoresList.find((c: any) => norm(c.nome) === norm(partes[0]));
+      const c2 = colaboradoresList.find((c: any) => norm(c.nome) === norm(partes[1]));
       if (c1 && c2) return { modo: 'dupla', nome: c1.nome, id: c1.id, nome2: c2.nome, id2: c2.id };
     }
   }
   // Nome exato de equipe cadastrada sempre ganha (ex: "Head Line Tiago").
-  const eqPorNome = equipesList.find(e => norm(e.nome) === norm(t));
+  const eqPorNome = equipesList.find((e: any) => norm(e.nome) === norm(t));
   if (eqPorNome) return { modo: 'equipe', equipe: eqPorNome };
   // Nome de um técnico individual ganha do head_line_nome de uma equipe —
   // "JUNIOR" sozinho deve virar técnico individual, não a equipe dele.
-  const c = colaboradoresList.find(x => norm(x.nome) === norm(t));
+  const c = colaboradoresList.find((x: any) => norm(x.nome) === norm(t));
   if (c) return { modo: 'individual', nome: c.nome, id: c.id };
   // Só cai pra equipe pelo head_line_nome se não bateu como técnico —
   // cobre o caso de o head line não estar cadastrado em rh_funcionarios.
-  const eqPorHead = equipesList.find(e => norm(e.head_line_nome) === norm(t));
+  const eqPorHead = equipesList.find((e: any) => norm(e.head_line_nome) === norm(t));
   if (eqPorHead) return { modo: 'equipe', equipe: eqPorHead };
   return null;
 }
 
-function calcularPlanoImportacaoTecnicos(linhasRaw, irmaos, equipesList, colaboradoresList) {
-  const linhas = linhasRaw.map(l => l.trim()).filter(Boolean);
+function calcularPlanoImportacaoTecnicos(linhasRaw: any, irmaos: any, equipesList: any, colaboradoresList: any) {
+  const linhas = linhasRaw.map((l: any) => l.trim()).filter(Boolean);
   const plano = [];
   const naoReconhecidas = [];
   for (const linha of linhas) {
-    const partes = linha.split(/\t|;/).map(p => p.trim()).filter(Boolean);
+    const partes = linha.split(/\t|;/).map((p: any) => p.trim()).filter(Boolean);
     if (partes.length < 2) { naoReconhecidas.push({ linha, motivo: 'linha incompleta (faltou chassi/placa ou responsável)' }); continue; }
     const respTexto = partes[partes.length - 1];
     const chaves = partes.slice(0, -1);
-    const alvo = irmaos.find(o =>
-      chaves.some(k => (o.chassi && o.chassi.trim().toUpperCase() === k.trim().toUpperCase()) ||
+    const alvo = irmaos.find((o: any) =>
+      chaves.some((k: any) => (o.chassi && o.chassi.trim().toUpperCase() === k.trim().toUpperCase()) ||
                         (o.placa  && o.placa.trim().toUpperCase()  === k.trim().toUpperCase())));
     if (!alvo) { naoReconhecidas.push({ linha, motivo: `nenhuma OP do lote tem chassi/placa "${chaves.join(' / ')}"` }); continue; }
     const resp = resolverResponsavel(respTexto, equipesList, colaboradoresList);
@@ -2021,7 +2021,7 @@ function calcularPlanoImportacaoTecnicos(linhasRaw, irmaos, equipesList, colabor
   return { plano, naoReconhecidas };
 }
 
-function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList, currentUser, onClose, onImportado }) {
+function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList, currentUser, onClose, onImportado }: { base?: any; irmaos?: any; equipes?: any; colaboradoresList?: any; currentUser?: any; onClose?: any; onImportado?: any }) {
   const [texto, setTexto] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [resultado, setResultado] = useState(null);
@@ -2174,7 +2174,7 @@ function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList,
   );
 }
 
-export default function ProducaoTab({ currentUser }) {
+export default function ProducaoTab({ currentUser }: { currentUser?: any }) {
   const [opls, setOpls] = useState([]);
   const [loading, setLoading] = useState(false);
   const { list: colaboradoresList } = useColaboradores();
@@ -2213,7 +2213,7 @@ export default function ProducaoTab({ currentUser }) {
   const [filtroCliente, setFiltroCliente] = useState('');
   const [filtroEntregaDe, setFiltroEntregaDe]   = useState('');
   const [filtroEntregaAte, setFiltroEntregaAte] = useState('');
-  const [lotesExpandidos, setLotesExpandidos] = useState({});
+  const [lotesExpandidos, setLotesExpandidos] = useState<Record<string, boolean>>({});
   const [modalImportarLoteProducao, setModalImportarLoteProducao] = useState<any>(null); // { base, irmaos }
   // Seleção livre por checkbox (não precisa ser do mesmo lote/base) — pra
   // ação em massa: iniciar produção e/ou atribuir técnicos/equipes de uma vez.
@@ -2283,7 +2283,7 @@ export default function ProducaoTab({ currentUser }) {
   const [erroLeitura, setErroLeitura] = useState('');
   const [erroEquipes, setErroEquipes] = useState('');
   const emAcao = useRef(new Set());
-  const umaVez = (chave, fn) => async (...args) => {
+  const umaVez = (chave: any, fn: any) => async (...args: any[]) => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -2491,8 +2491,8 @@ export default function ProducaoTab({ currentUser }) {
   // Equipe da OP (responsáveis, apoios e serralheria): a janela mora em EquipeDaOp.tsx desde 30/09/2026,
   // para a Produção, o Fiscal e o detalhe da OP usarem a mesma e a correção valer até o Fiscal faturar.
 
-  const liberarChecklist = (opl) => umaVez('chk-' + opl.id, liberarChecklistReal)(opl);
-  const liberarChecklistReal = async (opl) => {
+  const liberarChecklist = (opl: any) => umaVez('chk-' + opl.id, liberarChecklistReal)(opl);
+  const liberarChecklistReal = async (opl: any) => {
     // A adaptação não fecha a sua etapa com peça de fabricação/compra em aberto:
     // a demanda tem que estar concluída no setor, recebida pelo Almoxarifado e
     // liberada pelo PCP (as três etapas do checklist — ver OpPendencias.tsx).
@@ -2505,7 +2505,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
       return false;
     }
     if (abertas.length) {
-      alert(`Não dá para concluir esta OP: ${abertas.length} pendência(s) de fabricação/compra ainda não fecharam.\n\n${abertas.map(v => `• ${v.setor || '—'}: ${v.titulo}`).join('\n')}\n\nCada uma precisa ser concluída no setor, recebida pelo Almoxarifado e liberada pelo PCP.`);
+      alert(`Não dá para concluir esta OP: ${abertas.length} pendência(s) de fabricação/compra ainda não fecharam.\n\n${abertas.map((v: any) => `• ${v.setor || '—'}: ${v.titulo}`).join('\n')}\n\nCada uma precisa ser concluída no setor, recebida pelo Almoxarifado e liberada pelo PCP.`);
       return false;
     }
     const agora = new Date().toISOString();
@@ -2531,7 +2531,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
     return true;
   };
 
-  const iniciarRetrabalho = (opl) => umaVez('retr-ini-' + opl.id, async () => {
+  const iniciarRetrabalho = (opl: any) => umaVez('retr-ini-' + opl.id, async () => {
     const agora = new Date().toISOString();
     const { error: erroRet } = await supabase.from('oples').update({
       status_geral: 'Em Retrabalho',
@@ -2550,7 +2550,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
     fetchAll();
   })();
 
-  const concluirRetrabalho = (opl) => umaVez('retr-fim-' + opl.id, async () => {
+  const concluirRetrabalho = (opl: any) => umaVez('retr-fim-' + opl.id, async () => {
     if (!await confirmar(`Concluir o retrabalho da OP ${opl?.opl || ''}? Ela volta para o CQ.`)) return;
     const agora = new Date().toISOString();
     const inicio = opl.data_inicio_retrabalho ? new Date(opl.data_inicio_retrabalho) : null;
@@ -2589,7 +2589,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
     setModalDevolver(null); setObsDevolver(''); fetchAll();
   });
 
-  const handleAction = (tipo, opl) => {
+  const handleAction = (tipo: any, opl: any) => {
     if (tipo === 'box')                setModalBox(opl);
     if (tipo === 'iniciar' || tipo === 'iniciar_opcoes') {
       setModalIniciar(opl); setRespNome(currentUser?.nome || '');
@@ -2845,7 +2845,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
             {loading ? <div className="acn-empty">Carregando...</div>
               : <ProducaoKanban opls={oplsFiltradas} onAction={handleAction}
                   onPrioridade={definirPrioridade} currentUser={currentUser}
-                  onImportarLote={(g) => setModalImportarLoteProducao({ base: g.base, irmaos: g.irmaos })} />}
+                  onImportarLote={(g: any) => setModalImportarLoteProducao({ base: g.base, irmaos: g.irmaos })} />}
           </div>
       )}
 
