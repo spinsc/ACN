@@ -1,14 +1,8 @@
 {
   "src/AlmoxarifadoTab.tsx": 127,
   "src/ConfigEstruturaTela.tsx": 138,
-  "src/CotacoesTab.tsx": 70,
-  "src/FinanceiroKanban.tsx": 71,
-  "src/FiscalTab.tsx": 78,
   "src/FormacaoPrecosTab.tsx": 133,
-  "src/OpPendencias.tsx": 63,
-  "src/PCPTab.tsx": 71,
   "src/ProducaoTab.tsx": 133,
   "src/RHTab.tsx": 160,
-  "src/RelogioPonto.tsx": 121,
-  "src/RespostasEmLote.tsx": 66
+  "src/RelogioPonto.tsx": 121
 }

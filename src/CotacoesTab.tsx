@@ -8,7 +8,7 @@ import { logChange, useUnreadMap, useMarkAsRead } from './AuditSystem';
 import { combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { estruturaFormacao } from './FormacaoCalculo';
 import { pedirTexto } from './Feedback';
-import { Faixa, Botao, Selo, Abas, CabecalhoTela } from './Interface';
+import { Faixa, Botao, Selo, Abas, CabecalhoTela, type Familia } from './Interface';
 import Icone from './Icone';
 import { mdiTimerSand, mdiLinkVariant, mdiFormatListBulleted, mdiChartBar, mdiPlus, mdiRefresh, mdiFolderOutline, mdiCashMultiple,
   mdiBankOutline, mdiClose, mdiCheckCircleOutline, mdiCloseCircleOutline, mdiCheck, mdiFileDocumentOutline, mdiSendOutline, mdiContentSaveOutline,
@@ -18,16 +18,16 @@ import { perfilComPoderes } from './utils/permissoes';
 // ─── Constantes ──────────────────────────────────────────────────────────────
 const SUPABASE_URL = 'https://qgemelnuqdilnggxmrdw.supabase.co';
 
-const fmtR = (v) => {
+const fmtR = (v: any) => {
   if (v == null || !isFinite(v) || isNaN(v)) return '—';
   return `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
-const fmtPct = (v) => {
+const fmtPct = (v: any) => {
   if (v == null || !isFinite(v) || isNaN(v)) return '—';
   return `${Number(v).toFixed(1)}%`;
 };
 
-function calcItem(item, params) {
+function calcItem(item: any, params: any) {
   const qt             = Number(item.qt)             || 1;
   const custo_unit     = Number(item.custo_unit)     || 0;
   const ipi_pct        = Number(item.ipi_pct)        || 0;
@@ -59,14 +59,14 @@ function calcItem(item, params) {
 // vale pra todo mundo, igual sempre foi).
 export const RESERVADO = 'reservado';
 export const SETORES_COTACAO = ['Comercial', 'Licitações'];
-const SETOR_POR_PERFIL = { 'Gerente Comercial': 'Comercial', 'Gerente de Licitações': 'Licitações' };
+const SETOR_POR_PERFIL: Record<string, string> = { 'Gerente Comercial': 'Comercial', 'Gerente de Licitações': 'Licitações' };
 /** Setor "dono" de quem está logado, pra saber o que ele cria e o que ele vê.
  *  null = perfil sem setor natural aqui (Admin, Gerente genérico...). */
-export function setorDoUsuario(perfil) {
+export function setorDoUsuario(perfil: any) {
   return SETOR_POR_PERFIL[perfil] || (SETORES_COTACAO.includes(perfil) ? perfil : null);
 }
 
-const STATUS_CORES = {
+const STATUS_CORES: Record<string, any> = {
   rascunho:          { label:'Rascunho' },
   ativa:             { label:'Ativa' },
   aprovada:          { label:'Aprovada' },
@@ -75,19 +75,19 @@ const STATUS_CORES = {
   cancelada:         { label:'Cancelada' },
 };
 // a cor de cada status vem da família do guia (Etapa 12e28, 07/10/2026)
-const FAMILIA_COTACAO = { rascunho:'neutro', ativa:'info', aprovada:'ok', proposta_gerada:'atencao', vinculada:'marca', cancelada:'erro' };
+const FAMILIA_COTACAO: Record<string, Familia> = { rascunho:'neutro', ativa:'info', aprovada:'ok', proposta_gerada:'atencao', vinculada:'marca', cancelada:'erro' };
 
-function StatusBadge({ status }) {
+function StatusBadge({ status }: { status?: any }) {
   const cfg = STATUS_CORES[status] || { label: status || '—' };
   return <Selo familia={FAMILIA_COTACAO[status] || 'neutro'} ponto={false}>{cfg.label}</Selo>;
 }
 
 // ─── Modal de Desconto / Proposta ────────────────────────────────────────────
 // ─── GERADOR DE HTML DA PROPOSTA FINAL ───────────────────────────────────────
-function gerarPropostaHTML(cotacao, proposta, { orgaoCliente, validade, refPv, formato, prazoEntrega, incluirFotos = true, descricaoServico }) {
+function gerarPropostaHTML(cotacao: any, proposta: any, { orgaoCliente, validade, refPv, formato, prazoEntrega, incluirFotos = true, descricaoServico }: any) {
   const prms     = cotacao.parametros_globais || {};
   const itens    = cotacao.itens || [];
-  const results  = itens.map(it => calcItem(it, prms));
+  const results  = itens.map((it: any) => calcItem(it, prms));
   // total já × quantidade do item/subgrupo (produto = 1 unidade) — FormacaoCalculo.ts
   const totalBruto = estruturaFormacao(itens, prms, calcItem).geral.totVendas;
   const descPct  = proposta?.desconto_pct || 0;
@@ -102,7 +102,7 @@ function gerarPropostaHTML(cotacao, proposta, { orgaoCliente, validade, refPv, f
   const logoBase = 'https://spinsc.github.io/ACN/';
   const apl = window.location.hostname === 'localhost' ? '/' : logoBase;
 
-  const fmtBRL = (v) => Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  const fmtBRL = (v: any) => Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 
   // A proposta ao cliente mostra UMA linha consolidada (a descrição do
   // serviço/produto, editável pelo vendedor na emissão) em vez do
@@ -120,14 +120,14 @@ function gerarPropostaHTML(cotacao, proposta, { orgaoCliente, validade, refPv, f
       </tr>`;
 
   // Fotos dos produtos — inclusão opcional, escolhida pelo vendedor na emissão
-  const todasFotos = incluirFotos ? itens.flatMap(it => Array.isArray(it.fotos) ? it.fotos : []).slice(0, 6) : [];
+  const todasFotos = incluirFotos ? itens.flatMap((it: any) => Array.isArray(it.fotos) ? it.fotos : []).slice(0, 6) : [];
   const fotosHTML = todasFotos.length > 0 ? `
   <div class="bloco">
     <h2>&#128247; Fotos do Produto</h2>
     <div style="display:flex;flex-wrap:wrap;gap:12px">
-      ${todasFotos.map(url => `<img src="${url}" style="height:120px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0" />`).join('')}
+      ${todasFotos.map((url: any) => `<img src="${url}" style="height:120px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0" />`).join('')}
     </div>
-    ${itens.some(it => it.catalogo_url) ? `<p style="margin-top:8px;font-size:9pt"><a href="${itens.find(it=>it.catalogo_url)?.catalogo_url}" target="_blank" style="color:#1e3a5f">&#128196; Ver cat\u00e1logo completo do produto</a></p>` : ''}
+    ${itens.some((it: any) => it.catalogo_url) ? `<p style="margin-top:8px;font-size:9pt"><a href="${itens.find((it: any)=>it.catalogo_url)?.catalogo_url}" target="_blank" style="color:#1e3a5f">&#128196; Ver cat\u00e1logo completo do produto</a></p>` : ''}
   </div>` : '';
 
   return `<!DOCTYPE html>
@@ -280,7 +280,7 @@ ${formato === 'pdf' ? '<script>window.onload=()=>{window.print();}<\/script>' : 
 }
 
 // ─── Modal para emitir proposta final (HTML / PDF) ────────────────────────────
-function ModalEmitirProposta({ cotacao, proposta, onClose }) {
+function ModalEmitirProposta({ cotacao, proposta, onClose }: { cotacao?: any; proposta?: any; onClose?: any }) {
   const [orgaoCliente, setOrgaoCliente] = useState(cotacao.orgao_cliente || '');
   const [validade,     setValidade]     = useState('30');
   const [refPv,        setRefPv]        = useState(cotacao.opl_numero || '');
@@ -604,7 +604,7 @@ function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
     try { return await fn(); } finally { emAcaoRef.current = false; }
   };
 
-  const buscarOp = (texto) => {
+  const buscarOp = (texto: any) => {
     setOpBusca(texto);
     clearTimeout(timerRef.current);
     if (!texto || texto.length < 2) { setOpOpts([]); return; }
@@ -618,7 +618,7 @@ function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
     }, 260);
   };
 
-  const vincularOp = (op) => umaVezDetalhe(async () => {
+  const vincularOp = (op: any) => umaVezDetalhe(async () => {
     setVinculando(true);
     const novoRow = { opl_id: op.id, opl_numero: op.opl, status: 'vinculada' };
     const { error } = await supabase.from('cotacoes_precos').update(novoRow).eq('id', cotacao.id);
@@ -643,7 +643,7 @@ function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
   // Decisão do usuário em 12/10/2026 (pergunta guardada de 07/10): o "Responder" do detalhe virou dois botões, "Aprovar" e "Rejeitar", como no painel de aprovações. Antes a decisão
   // saía do TEXTO digitado: qualquer resposta com "rej" dentro virava rejeição, até "aprovado, sem rejeições". Aprovar não pergunta nada (resposta fixa, como no painel); rejeitar
   // pede o motivo e, se a pessoa cancelar a janela, NÃO rejeita (no painel, cancelar rejeitava do mesmo jeito — corrigido junto, 13/10/2026).
-  const responderSolicitacao = (aprov, status) => umaVezDetalhe(async () => {
+  const responderSolicitacao = (aprov: any, status: any) => umaVezDetalhe(async () => {
     if (!podeAprovar) return;
     let resposta = 'Aprovado pelo gestor.';
     if (status === 'rejeitado') {
@@ -677,7 +677,7 @@ function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
 
   const prms      = cotacao.parametros_globais || {};
   const itens     = cotacao.itens || [];
-  const results   = itens.map(it => calcItem(it, prms));
+  const results   = itens.map((it: any) => calcItem(it, prms));
   // Totais pela mesma estrutura da Formação de Preços (× quantidade do
   // item/subgrupo; produto = 1 unidade) — ver FormacaoCalculo.ts. A margem é a
   // real (já líquida de imposto e custo fixo), não apenas venda-custo.
@@ -753,7 +753,7 @@ function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
                 </tr>
               </thead>
               <tbody>
-                {itens.map((it, i) => {
+                {itens.map((it: any, i: any) => {
                   const r = results[i];
                   return (
                     <tr key={i}>
@@ -899,7 +899,7 @@ function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
 }
 
 // ─── Painel de Aprovações Pendentes (para Admin/Gestor) ───────────────────────
-function PainelAprovacoes({ currentUser, onClose }) {
+function PainelAprovacoes({ currentUser, onClose }: { currentUser?: any; onClose?: any }) {
   const [lista, setLista]   = useState([]);
   const [loading, setLoading] = useState(true);
   const [erroLeitura, setErroLeitura] = useState('');   // 7.60: leitura que falha não pode parecer "nenhuma aprovação pendente"
@@ -917,7 +917,7 @@ function PainelAprovacoes({ currentUser, onClose }) {
 
   useEffect(() => { carregar(); }, [carregar]);
 
-  const responder = async (aprov, decisao) => {
+  const responder = async (aprov: any, decisao: any) => {
     if (emAcaoRef.current) return;
     emAcaoRef.current = true;
     try {
@@ -995,19 +995,19 @@ function PainelAprovacoes({ currentUser, onClose }) {
 }
 
 // ─── MODAL: Combinar múltiplas formações em uma proposta ─────────────────────
-function ModalCombinarPropostas({ cotacoes, currentUser, onClose, onSalvo }) {
+function ModalCombinarPropostas({ cotacoes, currentUser, onClose, onSalvo }: { cotacoes?: any; currentUser?: any; onClose?: any; onSalvo?: any }) {
   const [nome,     setNome]     = useState(`Proposta Combinada — ${new Date().toLocaleDateString('pt-BR')}`);
   const [desconto, setDesconto] = useState(0);
   const [salvando, setSalvando] = useState(false);
   const emAcao = useRef(false);   // 7.60: o clique duplo gravava a proposta combinada duas vezes
 
   // Agrega todos os itens de todas as cotações selecionadas (apenas produtos)
-  const todosItens = cotacoes.flatMap(c => (c.itens || []).map(it => ({ ...it, _origem_cotacao: c.numero_cotacao || c.id })));
+  const todosItens = cotacoes.flatMap((c: any) => (c.itens || []).map((it: any) => ({ ...it, _origem_cotacao: c.numero_cotacao || c.id })));
   // Etapa 7.60 (07/10/2026): somava o valor de cada produto SEM as quantidades do item e do subgrupo (nem o "dividir por"),
   // e o total gravado na proposta saía diferente do da Formação de Preços — a regra do projeto é uma conta só (FormacaoCalculo.ts)
-  const geraisCot = cotacoes.map(c => estruturaFormacao(c.itens || [], c.parametros_globais || {}, calcItem).geral);
-  const totalBruto = geraisCot.reduce((s, gg) => s + gg.totVendas, 0);
-  const totalImpostos = geraisCot.reduce((s, gg) => s + gg.totImposto, 0);
+  const geraisCot = cotacoes.map((c: any) => estruturaFormacao(c.itens || [], c.parametros_globais || {}, calcItem).geral);
+  const totalBruto = geraisCot.reduce((s: any, gg: any) => s + gg.totVendas, 0);
+  const totalImpostos = geraisCot.reduce((s: any, gg: any) => s + gg.totImposto, 0);
   const descVal = totalBruto * (desconto / 100);
   const totalLiquido = totalBruto - descVal;
 
@@ -1024,7 +1024,7 @@ function ModalCombinarPropostas({ cotacoes, currentUser, onClose, onSalvo }) {
       valor_total:         totalBruto,
       valor_com_desconto:  totalLiquido,
       criado_por:          currentUser?.email,
-      observacoes:         `Proposta combinada de ${cotacoes.length} formações: ${cotacoes.map(c=>c.numero_cotacao||c.nome).join(', ')}`,
+      observacoes:         `Proposta combinada de ${cotacoes.length} formações: ${cotacoes.map((c: any)=>c.numero_cotacao||c.nome).join(', ')}`,
     }]);
     setSalvando(false);
     emAcao.current = false;
@@ -1049,7 +1049,7 @@ function ModalCombinarPropostas({ cotacoes, currentUser, onClose, onSalvo }) {
           {/* Resumo das formações */}
           <div className="acn-quadro">
             <div className="acn-quadro-titulo"><Icone path={mdiPackageVariantClosed} size={14} /> Formações incluídas</div>
-            {cotacoes.map(c => {
+            {cotacoes.map((c: any) => {
               const tot  = estruturaFormacao(c.itens || [], c.parametros_globais || {}, calcItem).geral.totVendas;
               return (
                 <div key={c.id} className="acn-cot-linha-val com-borda">
@@ -1107,7 +1107,7 @@ function ModalCombinarPropostas({ cotacoes, currentUser, onClose, onSalvo }) {
 }
 
 // ─── Modal: Nova Cotação a partir do Catálogo de Produtos ────────────────────
-function ModalNovaCotacao({ currentUser, onClose, onSalvo }) {
+function ModalNovaCotacao({ currentUser, onClose, onSalvo }: { currentUser?: any; onClose?: any; onSalvo?: any }) {
   const [nomeCliente,  setNomeCliente]  = useState('');
   const [opNumero,     setOpNumero]     = useState('');
   const [busca,        setBusca]        = useState('');
@@ -1131,15 +1131,15 @@ function ModalNovaCotacao({ currentUser, onClose, onSalvo }) {
     return () => clearTimeout(busRef.current);
   }, [busca]);
 
-  const addProduto = (prod) => {
+  const addProduto = (prod: any) => {
     if (selecionados.find(s => s.produto.id === prod.id)) return;
     setSelecionados(prev => [...prev, { produto: prod, qt: 1 }]);
     setBusca('');
     setResultados([]);
   };
 
-  const removeItem = async (id) => { if (!await confirmarRemocao('este produto da cotação')) return; setSelecionados(prev => prev.filter(s => s.produto.id !== id)); };
-  const setQt = (id, qt) =>
+  const removeItem = async (id: any) => { if (!await confirmarRemocao('este produto da cotação')) return; setSelecionados(prev => prev.filter(s => s.produto.id !== id)); };
+  const setQt = (id: any, qt: any) =>
     setSelecionados(prev => prev.map(s => s.produto.id === id ? { ...s, qt: Math.max(1, Number(qt)||1) } : s));
 
   const salvar = async () => {
@@ -1334,7 +1334,7 @@ function ModalNovaCotacao({ currentUser, onClose, onSalvo }) {
 }
 
 // ─── MAIN: CotacoesTab ────────────────────────────────────────────────────────
-export default function CotacoesTab({ currentUser, onAbrirCrmCard }) {
+export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUser?: any; onAbrirCrmCard?: any }) {
   const [cotacoes,    setCotacoes]    = useState([]);
   const [carregando,  setCarregando]  = useState(true);
   const [busca,       setBusca]       = useState('');
@@ -1408,7 +1408,7 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }) {
   // Admin/Gerente decide quem vê a cotação: um setor, "reservada" (só
   // Admin/Gerente) ou "legado" (sem setor — vale pra todo mundo, como sempre
   // foi). Pedido do usuário em 24/09/2026.
-  const liberarSetor = async (cotacao, novoSetor) => {
+  const liberarSetor = async (cotacao: any, novoSetor: any) => {
     const { error } = await supabase.from('cotacoes_precos').update({ setor: novoSetor }).eq('id', cotacao.id);
     if (error) { alert('Não foi possível alterar o setor: ' + error.message); return; }
     logChange({ module: 'cotacoes', entityType: 'cotacoes_precos', entityId: cotacao.id, changeType: 'UPDATE',
@@ -1614,7 +1614,7 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }) {
           verMarkup={cfg.verMarkup}
           onClose={() => { marcarCotacaoLida(); if (modalDetalhe?.id) marcarCotacaoLidaLocal(modalDetalhe.id); setModalDetalhe(null); }}
           onAbrirDesconto={() => { setModalDesc(modalDetalhe); setModalDetalhe(null); }}
-          onOpenCrm={(opId) => {
+          onOpenCrm={(opId: any) => {
             setModalDetalhe(null);
             onAbrirCrmCard && onAbrirCrmCard(opId);
           }}
@@ -1661,7 +1661,7 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }) {
 }
 
 // ─── Componente embutido para uso dentro do card CRM ─────────────────────────
-export function CotacoesCrmPanel({ oportunidadeId, currentUser, verCustos, verFornec, verMarkup }) {
+export function CotacoesCrmPanel({ oportunidadeId, currentUser, verCustos, verFornec, verMarkup }: { oportunidadeId?: any; currentUser?: any; verCustos?: any; verFornec?: any; verMarkup?: any }) {
   const [cotacoes,   setCotacoes]   = useState([]);
   const [loading,    setLoading]    = useState(true);
   const [modalDesc,  setModalDesc]  = useState(null);
@@ -1700,7 +1700,7 @@ export function CotacoesCrmPanel({ oportunidadeId, currentUser, verCustos, verFo
       {cotacoes.map(c => {
         const itens = c.itens || [];
         const prms  = c.parametros_globais || {};
-        const results = itens.map(it => calcItem(it, prms));
+        const results = itens.map((it: any) => calcItem(it, prms));
         // 7.60: somava o valor de cada produto sem as quantidades do item e do subgrupo — o total do card saía diferente do da Formação de Preços e da lista de Cotações
         const geralCot = estruturaFormacao(itens, prms, calcItem).geral;
         const totVendas = geralCot.totVendas;
@@ -1741,7 +1741,7 @@ export function CotacoesCrmPanel({ oportunidadeId, currentUser, verCustos, verFo
                     </tr>
                   </thead>
                   <tbody>
-                    {itens.slice(0, 5).map((it, i) => {
+                    {itens.slice(0, 5).map((it: any, i: any) => {
                       const r = results[i] || {};
                       return (
                         <tr key={i}>

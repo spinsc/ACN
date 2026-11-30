@@ -27,7 +27,7 @@ import { DEPTOS } from './RhDepartamentos';
 import { confirmar } from './Feedback';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import { ParticipantesPicker, participantesDe, novosParticipantes, notificarParticipantes } from './Participantes';
-import { Faixa, Botao, Selo, Tag } from './Interface';
+import { Faixa, Botao, Selo, Tag, type Familia } from './Interface';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): a tarefa aberta tem endereço próprio
 import { ehEu } from './QuemFez';   // 24/11/2026 (plano pessoa por ID, U4): "é meu" olha o ID da pessoa, não o nome
 import Icone from './Icone';
@@ -39,7 +39,7 @@ import {
 
 const ETAPAS = ['A Fazer', 'Em Andamento', 'Concluído'];
 // Etapa 12e11 (06/10/2026): a cor de cada coluna sai do guia (uma família por etapa), não mais de hex escrito à mão.
-const FAMILIA_ETAPA = { 'A Fazer': 'neutro', 'Em Andamento': 'info', 'Concluído': 'ok' };
+const FAMILIA_ETAPA: Record<string, Familia> = { 'A Fazer': 'neutro', 'Em Andamento': 'info', 'Concluído': 'ok' };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TAREFA QUE SE REPETE (28/09/2026)
@@ -65,7 +65,7 @@ export const RECORRENCIAS = [
   { valor: 'mensal',    rotulo: 'Todo mês',        meses: 1 },
   { valor: 'anual',     rotulo: 'Todo ano',        meses: 12 },
 ];
-export const rotuloRecorrencia = (v) => RECORRENCIAS.find(r => r.valor === v)?.rotulo || '';
+export const rotuloRecorrencia = (v: any) => RECORRENCIAS.find(r => r.valor === v)?.rotulo || '';
 
 /**
  * Data da próxima ocorrência.
@@ -74,7 +74,7 @@ export const rotuloRecorrencia = (v) => RECORRENCIAS.find(r => r.valor === v)?.r
  * Quando o dia não existe no mês de destino (31 de janeiro → fevereiro), cai no
  * último dia do mês, que é o que qualquer calendário faz.
  */
-export function proximaData(dataISO, recorrencia) {
+export function proximaData(dataISO: any, recorrencia: any) {
   const r = RECORRENCIAS.find(x => x.valor === recorrencia);
   if (!r || (!r.dias && !r.meses)) return null;
   const base = new Date(String(dataISO || hojeISO()).slice(0, 10) + 'T12:00:00');
@@ -87,16 +87,16 @@ export function proximaData(dataISO, recorrencia) {
 }
 
 const hojeISO = () => new Date().toLocaleDateString('sv-SE');
-const diasAte = (dataISO) => {
+const diasAte = (dataISO: any) => {
   if (!dataISO) return null;
   const hoje = new Date(hojeISO() + 'T12:00:00');
   const alvo = new Date(String(dataISO).slice(0, 10) + 'T12:00:00');
   return Math.round((alvo.getTime() - hoje.getTime()) / 86400000);
 };
-const fmtDt = (d) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
+const fmtDt = (d: any) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
 
 /** Avisos calculados a partir das tarefas ainda não concluídas. */
-export function calcularAvisosFinanceiro(tarefas) {
+export function calcularAvisosFinanceiro(tarefas: any) {
   const avisos = [];
   for (const t of tarefas) {
     if (t.etapa === 'Concluído' || !t.data_vencimento) continue;
@@ -108,11 +108,11 @@ export function calcularAvisosFinanceiro(tarefas) {
   return avisos;
 }
 
-const avisosDoUsuario = (avisos, u) =>
-  avisos.filter(a => a.tarefa.responsavel_nome && a.tarefa.responsavel_nome === u?.nome);
+const avisosDoUsuario = (avisos: any, u: any) =>
+  avisos.filter((a: any) => a.tarefa.responsavel_nome && a.tarefa.responsavel_nome === u?.nome);
 
 // ─── Cartão de justificativa (aviso obrigatório de tarefa vencida) ────────────
-function CartaoVencida({ tarefa, currentUser, onResolvida }) {
+function CartaoVencida({ tarefa, currentUser, onResolvida }: { tarefa?: any; currentUser?: any; onResolvida?: any }) {
   const [motivo, setMotivo] = useState('');
   const [novaData, setNovaData] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -157,8 +157,8 @@ function CartaoVencida({ tarefa, currentUser, onResolvida }) {
 }
 
 /** Janela bloqueada: não fecha sozinha enquanto sobrar tarefa vencida do usuário. */
-function JanelaVencidasObrigatoria({ tarefas, currentUser, onMudou }) {
-  const minhas = avisosDoUsuario(calcularAvisosFinanceiro(tarefas), currentUser).filter(a => a.tipo === 'vencida');
+function JanelaVencidasObrigatoria({ tarefas, currentUser, onMudou }: { tarefas?: any; currentUser?: any; onMudou?: any }) {
+  const minhas = avisosDoUsuario(calcularAvisosFinanceiro(tarefas), currentUser).filter((a: any) => a.tipo === 'vencida');
   if (!minhas.length) return null;
   return (
     <div className="modal-overlay">
@@ -170,7 +170,7 @@ function JanelaVencidasObrigatoria({ tarefas, currentUser, onMudou }) {
           <div className="acn-ajuda">
             Antes de continuar, registre o motivo do atraso e uma nova data de conclusão de cada uma.
           </div>
-          {minhas.map(a => <CartaoVencida key={a.tarefa.id} tarefa={a.tarefa} currentUser={currentUser} onResolvida={onMudou} />)}
+          {minhas.map((a: any) => <CartaoVencida key={a.tarefa.id} tarefa={a.tarefa} currentUser={currentUser} onResolvida={onMudou} />)}
         </div>
       </div>
     </div>
@@ -178,13 +178,13 @@ function JanelaVencidasObrigatoria({ tarefas, currentUser, onMudou }) {
 }
 
 // ─── Painel de avisos (informativo — amanhã / hoje / vencidas de todo mundo) ──
-function PainelAvisos({ tarefas, currentUser, isAdmin, onClose }) {
+function PainelAvisos({ tarefas, currentUser, isAdmin, onClose }: { tarefas?: any; currentUser?: any; isAdmin?: any; onClose?: any }) {
   const todos = calcularAvisosFinanceiro(tarefas);
   const meus = avisosDoUsuario(todos, currentUser);
   const listaBase = isAdmin ? todos : meus;
-  const porTipo = (tipo) => listaBase.filter(a => a.tipo === tipo);
-  const LABEL = { amanha: 'Vencem amanhã', hoje: 'Vencem hoje', vencida: 'Vencidas' };
-  const FAMILIA = { amanha: 'atencao', hoje: 'atencao', vencida: 'erro' };
+  const porTipo = (tipo: any) => listaBase.filter((a: any) => a.tipo === tipo);
+  const LABEL: Record<string, string> = { amanha: 'Vencem amanhã', hoje: 'Vencem hoje', vencida: 'Vencidas' };
+  const FAMILIA: Record<string, Familia> = { amanha: 'atencao', hoje: 'atencao', vencida: 'erro' };
   return (
     <div className="acn-kb-lateral" role="dialog" aria-label="Avisos — Financeiro">
       <div className="acn-kb-lateral-fundo" onClick={onClose} />
@@ -205,7 +205,7 @@ function PainelAvisos({ tarefas, currentUser, isAdmin, onClose }) {
           {['vencida', 'hoje', 'amanha'].map(tipo => porTipo(tipo).length > 0 && (
             <div key={tipo} className="acn-kb-aviso-grupo">
               <div className="acn-quadro-titulo" data-acn-familia={FAMILIA[tipo]}>{LABEL[tipo]}</div>
-              {porTipo(tipo).map(a => (
+              {porTipo(tipo).map((a: any) => (
                 <div key={a.tarefa.id} className="acn-kb-aviso" data-acn-familia={FAMILIA[tipo]}>
                   <div className="acn-kb-nome">{a.tarefa.titulo}</div>
                   <div className="acn-ajuda">
@@ -227,7 +227,7 @@ function PainelAvisos({ tarefas, currentUser, isAdmin, onClose }) {
 // `financeiro_tarefa_anexos` guardando nome, url e quem subiu. O que circula
 // numa tarefa do Financeiro é boleto, guia e comprovante — ia por fora e se
 // perdia (28/09/2026).
-function AnexosTarefaFinanceiro({ tarefaId, currentUser }) {
+function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: any; currentUser?: any }) {
   const [lista, setLista] = useState([]);
   const [subindo, setSubindo] = useState(false);
   const entrada = useRef(null);
@@ -244,7 +244,7 @@ function AnexosTarefaFinanceiro({ tarefaId, currentUser }) {
   }, [tarefaId]);
   useEffect(() => { carregar(); }, [carregar]);
 
-  const nomeSeguro = (nome) => {
+  const nomeSeguro = (nome: any) => {
     const p = nome.lastIndexOf('.');
     const ext = p >= 0 ? nome.slice(p).toLowerCase() : '';
     const base = (p >= 0 ? nome.slice(0, p) : nome)
@@ -252,7 +252,7 @@ function AnexosTarefaFinanceiro({ tarefaId, currentUser }) {
     return `${Date.now()}-${base || 'arquivo'}${ext}`;
   };
 
-  const subir = async (e) => {
+  const subir = async (e: any) => {
     const arquivos = [...(e.target.files || [])];
     if (!arquivos.length) return;
     setSubindo(true);
@@ -275,13 +275,13 @@ function AnexosTarefaFinanceiro({ tarefaId, currentUser }) {
 
   // apagar é de quem anexou e de quem vê o quadro inteiro — quem subiu sabe se
   // errou o arquivo, os outros não (mesma regra dos anexos de Engenharia)
-  const apagar = async (a) => {
+  const apagar = async (a: any) => {
     if (!await confirmar(`Apagar o anexo "${a.nome}"?`)) return;
     const { error } = await supabase.from('financeiro_tarefa_anexos').delete().eq('id', a.id);
     if (error) { alert('Não foi possível apagar o anexo: ' + error.message); return; }
     carregar();
   };
-  const fmtTam = (n) => {
+  const fmtTam = (n: any) => {
     const b = Number(n) || 0;
     if (!b) return '';
     if (b < 1024) return `${b} B`;
@@ -318,7 +318,7 @@ function AnexosTarefaFinanceiro({ tarefaId, currentUser }) {
 }
 
 // ─── Modal de nova tarefa / edição ─────────────────────────────────────────────
-function ModalTarefa({ tarefa, tipos = [], currentUser, onClose, onSalvo }) {
+function ModalTarefa({ tarefa, tipos = [], currentUser, onClose, onSalvo }: { tarefa?: any; tipos?: any; currentUser?: any; onClose?: any; onSalvo?: any }) {
   const editando = !!tarefa?.id;
   const [titulo, setTitulo] = useState(tarefa?.titulo || '');
   const [descricao, setDescricao] = useState(tarefa?.descricao || '');
@@ -417,7 +417,7 @@ function ModalTarefa({ tarefa, tipos = [], currentUser, onClose, onSalvo }) {
               <select id="kb-tipo" className="acn-input"
                 value={tipoId} onChange={e => setTipoId(e.target.value)}>
                 <option value="">— sem tipo —</option>
-                {tipos.map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                {tipos.map((t: any) => <option key={t.id} value={t.id}>{t.nome}</option>)}
               </select>
             </div>
             <div className="form-group">
@@ -454,7 +454,7 @@ function ModalTarefa({ tarefa, tipos = [], currentUser, onClose, onSalvo }) {
                 </div>
                 <div className="acn-kb-obs-lista">
                   {obs.length === 0 && <div className="acn-ajuda">Nenhuma anotação ainda.</div>}
-                  {obs.map((o, i) => (
+                  {obs.map((o: any, i: any) => (
                     <div key={i} className="acn-kb-obs">
                       <div>{o.texto}</div>
                       <div className="acn-ajuda">
@@ -487,7 +487,7 @@ function ModalTarefa({ tarefa, tipos = [], currentUser, onClose, onSalvo }) {
 
 // ─── Tipos de tarefa — cadastrados pelo próprio setor ───────────────────────
 // Sem isto, "tipo" viraria texto livre e cada pessoa escreveria de um jeito.
-function ModalTiposTarefa({ tipos, currentUser, onClose, onMudou }) {
+function ModalTiposTarefa({ tipos, currentUser, onClose, onMudou }: { tipos?: any; currentUser?: any; onClose?: any; onMudou?: any }) {
   const [novo, setNovo] = useState('');
   const [salvando, setSalvando] = useState(false);
 
@@ -502,7 +502,7 @@ function ModalTiposTarefa({ tipos, currentUser, onClose, onMudou }) {
     setNovo(''); onMudou();
   };
   // desligar em vez de apagar: tarefa antiga continua sabendo o seu tipo
-  const desligar = async (t) => {
+  const desligar = async (t: any) => {
     if (!await confirmar(`Tirar "${t.nome}" da lista? As tarefas que já usam continuam como estão.`)) return;
     const { error } = await supabase.from('financeiro_tipos_tarefa').update({ ativo: false }).eq('id', t.id);
     if (error) { alert('Não foi possível tirar o tipo: ' + error.message); return; }
@@ -527,7 +527,7 @@ function ModalTiposTarefa({ tipos, currentUser, onClose, onMudou }) {
           </div>
           {tipos.length === 0
             ? <div className="acn-kb-vazio">Nenhum tipo cadastrado ainda.</div>
-            : tipos.map(t => (
+            : tipos.map((t: any) => (
               <div key={t.id} className="acn-kb-tipo-linha">
                 <span className="acn-kb-cresce">{t.nome}</span>
                 <Botao variante="perigo-sec" pequeno onClick={() => desligar(t)}>tirar</Botao>
@@ -544,17 +544,17 @@ function ModalTiposTarefa({ tipos, currentUser, onClose, onMudou }) {
 
 // ─── Agenda — as mesmas tarefas, na ordem do calendário ─────────────────────
 // O quadro responde "em que pé está"; a agenda responde "o que vem primeiro".
-function AgendaTarefas({ tarefas, nomeTipo, onEditar }) {
-  const pendentes = tarefas.filter(t => t.etapa !== 'Concluído' && t.data_vencimento)
-    .sort((a, b) => String(a.data_vencimento).localeCompare(String(b.data_vencimento)));
-  const semData = tarefas.filter(t => t.etapa !== 'Concluído' && !t.data_vencimento);
+function AgendaTarefas({ tarefas, nomeTipo, onEditar }: { tarefas?: any; nomeTipo?: any; onEditar?: any }) {
+  const pendentes = tarefas.filter((t: any) => t.etapa !== 'Concluído' && t.data_vencimento)
+    .sort((a: any, b: any) => String(a.data_vencimento).localeCompare(String(b.data_vencimento)));
+  const semData = tarefas.filter((t: any) => t.etapa !== 'Concluído' && !t.data_vencimento);
   const grupos = new Map();
   for (const t of pendentes) {
     const mes = String(t.data_vencimento).slice(0, 7);
     if (!grupos.has(mes)) grupos.set(mes, []);
     grupos.get(mes).push(t);
   }
-  const nomeMes = (m) => new Date(m + '-01T12:00:00')
+  const nomeMes = (m: any) => new Date(m + '-01T12:00:00')
     .toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 
   if (!pendentes.length && !semData.length) {
@@ -567,7 +567,7 @@ function AgendaTarefas({ tarefas, nomeTipo, onEditar }) {
           <div className="acn-kb-mes-titulo">
             {nomeMes(mes)} <span className="acn-ajuda">({lista.length})</span>
           </div>
-          {lista.map(t => {
+          {lista.map((t: any) => {
             const dias = diasAte(t.data_vencimento);
             const familia = dias < 0 ? 'erro' : dias <= 1 ? 'atencao' : 'neutro';
             return (
@@ -588,7 +588,7 @@ function AgendaTarefas({ tarefas, nomeTipo, onEditar }) {
       {semData.length > 0 && (
         <div>
           <div className="acn-kb-mes-titulo acn-ajuda">Sem data marcada ({semData.length})</div>
-          {semData.map(t => (
+          {semData.map((t: any) => (
             <div key={t.id} onClick={() => onEditar(t)} className="acn-kb-agenda-item sem-data">
               {t.titulo} <span className="acn-ajuda">· {t.responsavel_nome || 'sem responsável'}</span>
             </div>
@@ -600,7 +600,7 @@ function AgendaTarefas({ tarefas, nomeTipo, onEditar }) {
 }
 
 // ─── Cartão do quadro ───────────────────────────────────────────────────────
-function CartaoTarefa({ tarefa, tipo, onEditar, onMover, onExcluir, podeExcluir }) {
+function CartaoTarefa({ tarefa, tipo, onEditar, onMover, onExcluir, podeExcluir }: { tarefa?: any; tipo?: any; onEditar?: any; onMover?: any; onExcluir?: any; podeExcluir?: any }) {
   const dias = diasAte(tarefa.data_vencimento);
   const vencida = tarefa.etapa !== 'Concluído' && dias != null && dias < 0;
   const urgente = tarefa.etapa !== 'Concluído' && dias != null && dias <= 1 && dias >= 0;
@@ -662,7 +662,7 @@ async function lerVeTudo(email: string): Promise<{ veTudo: boolean; erro: string
 }
 
 // ─── Componente principal ───────────────────────────────────────────────────
-export default function FinanceiroKanban({ currentUser }) {
+export default function FinanceiroKanban({ currentUser }: { currentUser?: any }) {
   const [tarefas, setTarefas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalTarefa, setModalTarefa] = useState(null); // {} = nova; objeto = editar
@@ -713,13 +713,13 @@ export default function FinanceiroKanban({ currentUser }) {
     .filter(t => veTudo || (t.responsavel_nome && ehEu(currentUser, t, 'responsavel_nome')))
     .filter(t => !filtroResp || t.responsavel_nome === filtroResp);
   const responsaveis = [...new Set(tarefas.map(t => t.responsavel_nome).filter(Boolean))].sort();
-  const nomeTipo = (id) => tipos.find(t => t.id === id)?.nome || '';
+  const nomeTipo = (id: any) => tipos.find(t => t.id === id)?.nome || '';
 
   // 7.48: um clique duplo em "Concluído →" de uma tarefa que se repete criava DUAS próximas
   // ocorrências (o cartão só muda de coluna depois da resposta do banco). Uma tarefa por vez.
   const movendo = useRef(new Set());
 
-  const mover = async (tarefa, novaEtapa) => {
+  const mover = async (tarefa: any, novaEtapa: any) => {
     if (movendo.current.has(tarefa.id)) return;
     movendo.current.add(tarefa.id);
     try {
@@ -729,7 +729,7 @@ export default function FinanceiroKanban({ currentUser }) {
     }
   };
 
-  const moverTarefa = async (tarefa, novaEtapa) => {
+  const moverTarefa = async (tarefa: any, novaEtapa: any) => {
     const patch = { etapa: novaEtapa, atualizado_em: new Date().toISOString(),
       ...(novaEtapa === 'Concluído' ? { concluido_em: new Date().toISOString() } : {}) };
     const { error: erroMover } = await supabase.from('financeiro_tarefas').update(patch).eq('id', tarefa.id);
@@ -757,7 +757,7 @@ export default function FinanceiroKanban({ currentUser }) {
     }
   };
 
-  const excluir = async (tarefa) => {
+  const excluir = async (tarefa: any) => {
     if (!await confirmar(`Excluir a tarefa "${tarefa.titulo}"?`)) return;
     const { error } = await supabase.from('financeiro_tarefas').delete().eq('id', tarefa.id);
     if (error) { alert('Não foi possível excluir a tarefa: ' + error.message); return; }
