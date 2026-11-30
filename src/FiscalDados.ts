@@ -178,7 +178,7 @@ const EVENTOS_POR_CHAMADA = 40;
  * se uma falhar, as anteriores ficam guardadas (rodar de novo é seguro: o que já estava guardado não é regravado). Devolve os totais e quantas notas ficaram de fora por falta de dado.
  */
 export async function guardarNoArquivo(lote: any, emitentes: any[], usuario: any, aoProgredir?: (feitos: number, total: number) => void) {
-  const totais = { novas: 0, atualizadas: 0, repetidas: 0, eventos_novos: 0, eventos_repetidos: 0, inutilizacoes_novas: 0, inutilizacoes_repetidas: 0, semDado: 0 };
+  const totais: Record<string, number> = { novas: 0, atualizadas: 0, repetidas: 0, eventos_novos: 0, eventos_repetidos: 0, inutilizacoes_novas: 0, inutilizacoes_repetidas: 0, semDado: 0 };
   const notas: any[] = [];
   for (const n of lote.notas || []) {
     const r = registroDaNota(n, conferirNota(n, emitentes), n.xml || '');
@@ -198,7 +198,7 @@ export async function guardarNoArquivo(lote: any, emitentes: any[], usuario: any
     if (error || !data) {
       return { ok: false, erro: error ? explicarErroDoBanco(error) : 'O banco não confirmou a gravação.', totais, parcial: feitas > 0 };
     }
-    for (const k of Object.keys(data)) if (k in totais) totais[k] += Number(data[k]) || 0;
+    for (const k of Object.keys(data)) if (k in totais) totais[k] += Number((data as Record<string, any>)[k]) || 0;
     feitas++;
     aoProgredir?.(feitas, chamadas.length);
   }

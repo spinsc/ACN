@@ -42,9 +42,9 @@ export async function lerBaseDaEstrutura(opl: any) {
   // o próprio conjunto não tem estrutura: ele é o recipiente. Serviço e item genérico (categoria GENERICO: película, instalação do kit, garantia estendida,
   // plotagem…) também nunca consomem material de instalação: sem esta exceção eles apareceriam para sempre como "nunca adaptados neste carro"
   // (visto nas OPs do lote 1673.2609, 29/09/2026)
-  const { data: cats, error: erroCats } = idsVendidos.length
+  const { data: cats, error: erroCats } = (idsVendidos.length
     ? await supabase.from('cadastro_itens').select('id,categoria').in('id', idsVendidos)
-    : { data: [], error: null };
+    : { data: [], error: null }) as { data: any[] | null; error: any };
   if (erroCats) throw new Error(erroCats.message);
   const genericos = new Set((cats || []).filter((c: any) => String(c.categoria || '').trim().toUpperCase() === 'GENERICO').map((c: any) => String(c.id)));
   const idsParaEstrutura = idsVendidos.filter((id: string) => !conj.some((c: any) => c.id === id) && !genericos.has(String(id)));

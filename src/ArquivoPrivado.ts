@@ -17,7 +17,7 @@ export async function enviarArquivoPrivado(caminho: string, corpo: Blob | File, 
   const opcoes: any = { upsert: false };
   if (contentType) opcoes.contentType = contentType;
   const { data, error } = await supabase.storage.from(BUCKET_PRIVADO).upload(caminho, corpo, opcoes);
-  if (error || !data) return { valor: null, erro: error || new Error('o armazenamento não respondeu') };
+  if (error || !data) return { valor: null as string | null, erro: (error || new Error('o armazenamento não respondeu')) as any };
   return { valor: valorParaGravar(caminho), erro: null };
 }
 

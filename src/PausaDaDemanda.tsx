@@ -52,8 +52,8 @@ export function descricaoDoRelogio(item: ItemComRelogio, agora: Date) {
     const lim = ult && !ult.continuo ? limiteDoTrecho(new Date(ult.de)) : null;
     return { sit, extra: false, fim: lim, texto: `Pausada sozinha${lim ? ' às ' + horaDe(lim) : ' ao fim do expediente'}. O tempo não está contando: retome para continuar.` };
   }
-  if (sit === 'pausada') return { sit, extra: false, fim: null, texto: 'Pausada. O tempo não está contando.' };
-  return { sit, extra: false, fim: null, texto: '' };
+  if (sit === 'pausada') return { sit, extra: false, fim: null as Date | null, texto: 'Pausada. O tempo não está contando.' };
+  return { sit, extra: false, fim: null as Date | null, texto: '' };
 }
 
 /** Faixa no alto do detalhe da demanda simples: em execução, em hora extra ou pausada. Não aparece enquanto a tarefa não começou nem depois de concluída. */

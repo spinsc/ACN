@@ -293,7 +293,7 @@ export function ModalHoraExtra({ currentUser, pessoaNome, tarefa, acao, onClose,
     let vivo = true;
     setErroNome('');
     nomeNasTarefas(currentUser)
-      .then(r => { if (!vivo) return; setPessoa(p => p || r.nome); setErroNome(r.erro); })
+      .then(r => { if (!vivo) return; setPessoa((p: string) => p || r.nome); setErroNome(r.erro); })
       .catch(e => { if (vivo) setErroNome(motivoDe(e)); });
     return () => { vivo = false; };
   }, [tentativaNome]);

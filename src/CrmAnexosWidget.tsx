@@ -204,7 +204,7 @@ function ModalAnexos({ op, currentUser, onClose }: { op: any; currentUser: any; 
                     {/* Preview imagem */}
                     {isImg && (
                       <ImagemPrivada valor={a.url} alt={a.nome} className="acn-anx-img"
-                        onError={e => { (e.target as HTMLImageElement).style.display='none'; }}
+                        onError={(e: any) => { (e.target as HTMLImageElement).style.display='none'; }}
                       />
                     )}
                     {/* Ícone tipo */}

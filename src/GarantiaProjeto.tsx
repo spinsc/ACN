@@ -38,7 +38,7 @@ function useLeitura(carregar: () => Promise<any[]>) {
 }
 
 function FormularioDoPedido({ g, onEnviar, onCancelar, ocupado }: any) {
-  const [x, setX] = useState({ motivo: motivoInicialDoPedido(g), o_que_muda: '', impacto_custo: '', impacto_ops: '' });
+  const [x, setX] = useState<Record<string, string>>({ motivo: motivoInicialDoPedido(g), o_que_muda: '', impacto_custo: '', impacto_ops: '' });
   const campo = (k: string, rotulo: string, ph: string, linhas = 2) => (
     <div><label className="acn-label">{rotulo} *</label>
       <textarea className="acn-input" rows={linhas} aria-label={rotulo} placeholder={ph} value={x[k]} onChange={e => setX({ ...x, [k]: e.target.value })} /></div>

@@ -33,7 +33,7 @@ const usuarioDaSessao = () => { try { return JSON.parse(localStorage.getItem('us
 /** Quem muda o lote inteiro: Admin, Gerente e Comercial (decidido com o usuário em 16/10/2026). */
 const podeMudarOLote = (u: any) => ehAdminOuGerente(u) || /comercial|crm|licita/i.test(String(u?.perfil || ''));
 /** O lote como "OP de referência" para a regra: sem id, então ela alcança TODAS as unidades (nenhuma é "a aberta"). */
-const lotePorBase = (base: string) => ({ id: null, opl: base });
+const lotePorBase = (base: string) => ({ id: null as string | null, opl: base });
 
 /** O número do lote, clicável: abre a janela do lote. `tag` mantém o elemento que cada lista já usava. */
 export function LinkLote({ base, currentUser, className = 'acn-alm-lote', tag = 'strong', tamanho = 14 }: { base: string; currentUser?: any; className?: string; tag?: string; tamanho?: number }) {

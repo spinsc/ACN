@@ -1250,7 +1250,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
                   <tbody>
                     {filtradas.map(t => (
                       <LinhaTarefa key={t.id} tarefa={t} agora={tick} onAtualizado={() => carregar(true)} currentUser={currentUser}
-                        ctx={ctx} onForaDoHorario={foraDoHorario} onAbrir={t => setAbertaId(String(t.id))} />
+                        ctx={ctx} onForaDoHorario={foraDoHorario} onAbrir={(t: any) => setAbertaId(String(t.id))} />
                     ))}
                   </tbody>
                 </table>

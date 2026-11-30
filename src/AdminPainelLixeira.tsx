@@ -24,7 +24,7 @@ import { Botao, Chips, Faixa, Selo, Tag } from './Interface';
 const HORAS = 24;
 const LIMITE = 300;
 
-const LABEL_TABELA = {
+const LABEL_TABELA: Record<string, string> = {
   oples: 'OPs', sac_ordens_servico: 'SAC — OS', demandas_setoriais: 'Demandas Setoriais',
   demandas_avulsas: 'Demandas Avulsas', logistica_manifestos: 'Logística In/Out',
   rh_autorizacoes: 'Autorizações RH', logs_movimentacao_opl: 'Logs de OP',

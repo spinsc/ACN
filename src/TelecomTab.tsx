@@ -18,7 +18,7 @@ import VendasTelecomTab from './VendasTelecomTab';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { estaNaFilaDe, SETOR_TELECOM, STATUS_DE_SEPARACAO } from './SeparacaoEnvio';
 
-export default function TelecomTab({ currentUser }) {
+export default function TelecomTab({ currentUser }: { currentUser?: any }) {
   // 26/11/2026 (Fase 4 do plano de endereços): a aba tem endereço (#/telecom/vendas); Análises e demandas é a padrão. A abertura sozinha na separação (abaixo) só vale se o endereço
   // não trouxe uma aba: quem colou #/telecom/demandas pediu essa aba.
   const [aba, setAba] = useAbaNoEndereco({ tela: 'telecom' });

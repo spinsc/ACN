@@ -5,10 +5,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Botao, Faixa, Selo, hojeISO } from './Interface';
 import { EditorDeViagem } from './ViagensTab';
-import { lerPendenciasDoFinanceiro, avisarContagem, ROTULO_DO_TIPO, resumoDaViagem } from './PendenciasFinanceiro';
+import { lerPendenciasDoFinanceiro, avisarContagem, ROTULO_DO_TIPO, resumoDaViagem, type TipoDePendencia } from './PendenciasFinanceiro';
 import { mdiRefresh, mdiOpenInNew } from '@mdi/js';
 
-const TIPOS = ['verba', 'custo_real', 'comprovante'];
+const TIPOS: TipoDePendencia[] = ['verba', 'custo_real', 'comprovante'];
 const COMO_FAZER: Record<string, string> = {
   verba: 'Abra a viagem, confira a verba e clique em "Liberar verba". Sem isso a equipe não sai.',
   custo_real: 'Abra a viagem e lance o que foi gasto em "Custo real × orçado".',

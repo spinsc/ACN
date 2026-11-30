@@ -16,7 +16,7 @@ export default function LoginTab() {
   // devolve o usuário SEM nenhum segredo) e faz o que o código antigo fazia aqui: zerar a senha temporária e marcar o primeiro acesso quando
   // ela foi usada, e guardar o último acesso (devolvendo o anterior). O usuário guardado no navegador tem os mesmos campos de antes.
   // O e-mail agora é comparado por igualdade, sem diferenciar maiúscula (antes era `ilike`, em que % e _ valiam como curinga).
-  const handleLogin = async (e) => {
+  const handleLogin = async (e: any) => {
     e.preventDefault();
     setLoading(true);
     setError('');

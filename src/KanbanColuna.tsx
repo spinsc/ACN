@@ -35,7 +35,7 @@ export function useAlturaDeCards(quantosCabem = CARDS_VISIVEIS) {
     if (!el) return;
     const filhos = Array.from(el.children as HTMLCollectionOf<HTMLElement>);
     if (filhos.length <= quantosCabem) {
-      setAltura(a => (a === null ? a : null));
+      setAltura((a: number | null) => (a === null ? a : null));
       return;
     }
     const topo   = el.getBoundingClientRect().top;
@@ -44,7 +44,7 @@ export function useAlturaDeCards(quantosCabem = CARDS_VISIVEIS) {
     // sem isso a altura mudaria conforme o usuário rolasse a coluna.
     // + 10: deixa o 11º card espiando embaixo, que é o aviso de que há mais.
     const nova = Math.round(ultimo - topo + el.scrollTop) + 10;
-    setAltura(a => (a !== null && Math.abs(a - nova) <= 2 ? a : nova));
+    setAltura((a: number | null) => (a !== null && Math.abs(a - nova) <= 2 ? a : nova));
   }, [quantosCabem]);
 
   // Toda renderização: o conteúdo do card muda (badge que aparece, nome que

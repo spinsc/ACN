@@ -92,7 +92,7 @@ export function entregasVirtuaisDoPedido(pedido: any): Entrega[] {
   const base = entregaVirtualDoPedido(pedido);
   const plano = entregasPlanejadas(pedido);
   if (plano.length < 2) return [base];
-  return plano.map(p => ({ ...base, cotacao_id: p.cotacao_id, fornecedor: p.fornecedor, itens: p.itens, quantidade_recebida: null }));
+  return plano.map(p => ({ ...base, cotacao_id: p.cotacao_id, fornecedor: p.fornecedor, itens: p.itens, quantidade_recebida: null as number | null }));
 }
 
 /**

@@ -17,10 +17,10 @@ const NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', '
 const rotuloMes = (mes: string) => { const m = /^(\d{4})-(\d{2})$/.exec(mes || ''); return m ? `${NOMES_MES[+m[2] - 1]} de ${m[1]}` : 'o período'; };
 const diaBR = (iso: string) => (iso ? iso.split('-').reverse().join('/') : '');
 
-function Indicadores({ itens }) {
+function Indicadores({ itens }: { itens: any[] }) {
   return (
     <div className="acn-kpis">
-      {itens.map(k => (
+      {itens.map((k: any) => (
         <div key={k.l} className="acn-kpi">
           <span className="rot"><i style={{ background: k.tom || 'var(--acn-neutral)' }} />{k.l}</span>
           <span className="val acn-num">{k.v}</span>

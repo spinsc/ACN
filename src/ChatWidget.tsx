@@ -200,7 +200,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
   // IDs de usuários que já têm DM ativa com o usuário atual
   const idsComDM = new Set(
     salas.filter(s => s.tipo === 'direto').flatMap(d =>
-      (d.membros || []).map((m: any) => String(m.id)).filter(id => id !== uid)
+      (d.membros || []).map((m: any) => String(m.id)).filter((id: string) => id !== uid)
     )
   );
 

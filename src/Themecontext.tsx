@@ -2,7 +2,7 @@ import React, { createContext, useState, useContext } from 'react';
 
 const ThemeContext = createContext<any>(undefined);
 
-export const ThemeProvider = ({ children }) => {
+export const ThemeProvider = ({ children }: { children?: any }) => {
   const [isDarkMode, setIsDarkMode] = useState(false);
 
   const toggleDarkMode = () => {

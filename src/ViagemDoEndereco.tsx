@@ -76,7 +76,7 @@ export default function ViagemDoEndereco({ currentUser }: any) {
     return () => { vivo = false; };
   }, [chave]);
 
-  const fechar = () => setViagem(atual => (atual === viagem ? null : atual));
+  const fechar = () => setViagem((atual: any) => (atual === viagem ? null : atual));
   // salvou: a tela Viagens (se estiver por baixo) relê a lista, senão ela mostraria a viagem de antes
   const salvou = () => { fechar(); window.dispatchEvent(new CustomEvent('acn:viagens-mudaram')); };
   return (

@@ -47,7 +47,7 @@ export default function ResumoLoteOpl({ base, irmaos: irmaosDaTela, onClose, onC
     // soma das unidades e o valor por veículo é essa soma ÷ unidades, igual ao Dossiê do lote. Antes, valores iguais eram lidos como "o lote inteiro repetido": mostrava o valor de um
     // carro como total do lote e ainda o dividia pelas unidades. (A conta de comissão em OpLotes.ts ainda trata o lote antigo assim; não foi mexida.)
     const vals = irmaos.map((o: any) => o.valor_total).filter((v: any) => v != null).map(Number);
-    const totalLote = vals.length ? vals.reduce((s, v) => s + v, 0) : null;
+    const totalLote = vals.length ? vals.reduce((s: number, v: number) => s + v, 0) : null;
     const porVeiculo = totalLote != null ? totalLote / n : null;
     const grupos: Record<string, any[]> = {};
     irmaos.forEach((o: any) => { (grupos[assinaturaDeItens(o)] ||= []).push(o); });

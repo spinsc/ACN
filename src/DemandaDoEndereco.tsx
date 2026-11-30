@@ -60,11 +60,11 @@ export default function DemandaDoEndereco({ currentUser }: any) {
     return () => { vivo = false; };
   }, [chave]);
 
-  const fechar = () => setDemanda(atual => (atual === demanda ? null : atual));
+  const fechar = () => setDemanda((atual: any) => (atual === demanda ? null : atual));
   // a janela mudou algo: relê a demanda para ela não mostrar o que ficou para trás (a lista do painel, se estiver por baixo, relê sozinha a cada 30 s)
   const reler = () => {
     if (!demanda) return;
-    supabase.from('demandas_avulsas').select('*').eq('id', demanda.id).maybeSingle().then(({ data }) => { if (data) setDemanda(atual => (atual && atual.id === data.id ? data : atual)); });
+    supabase.from('demandas_avulsas').select('*').eq('id', demanda.id).maybeSingle().then(({ data }) => { if (data) setDemanda((atual: any) => (atual && atual.id === data.id ? data : atual)); });
   };
   return (
     <>

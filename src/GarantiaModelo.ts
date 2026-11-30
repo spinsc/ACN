@@ -548,7 +548,7 @@ export function reabrirGarantia(g: any, u: any, agora: string) {
   }
   const historico = copiar(g.historico) || [];
   historico.push(evento('reaberto', u, g.situacao === 'encerrado' ? 'estava encerrado' : null, agora));
-  return { patch: { situacao: 'aberto', motivo_cancelamento: null, encerramento: null, historico } };
+  return { patch: { situacao: 'aberto', motivo_cancelamento: null as string | null, encerramento: null as any, historico } };
 }
 
 // ── G6 (20/10/2026): encerramento e atendimento parado ─────────────────────────────────────────────────────────────────────

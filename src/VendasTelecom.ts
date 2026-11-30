@@ -114,7 +114,7 @@ export function payloadDoCardNovo(f: any, estagioLeadId: string, usuario: any) {
   return {
     ...camposDoCard(f), funil: 'venda_direta', setor_venda: SETOR_VENDA_TELECOM, estagio_id: estagioLeadId,
     tipo_licitacao: 'ordinaria', sub_status: 'andamento', faturamento_empresa: 'ACN', tipo_negocio: 'Venda',
-    responsavel_nome: usuario?.nome || null, participantes: [],
+    responsavel_nome: usuario?.nome || null, participantes: [] as any[],
   };
 }
 

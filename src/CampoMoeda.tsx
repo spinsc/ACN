@@ -12,7 +12,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { mascararMoeda, moedaParaExibir, posicaoDoCursor, valorCanonico } from './Moeda';
 
-export function CampoMoeda({ value, onChange, placeholder = '0,00', onBlur, casas = 2, ...resto }: any) {
+type PropsDoCampoMoeda = { value?: any; onChange?: (reais: string, numero: number | null) => void; placeholder?: string; onBlur?: (e: any) => void; casas?: number; [outra: string]: any };
+export function CampoMoeda({ value, onChange, placeholder = '0,00', onBlur, casas = 2, ...resto }: PropsDoCampoMoeda) {
   const [txt, setTxt] = useState(() => moedaParaExibir(value, casas));
   const campo = useRef<HTMLInputElement | null>(null);
   const cursor = useRef<number | null>(null);

@@ -31,7 +31,7 @@ export function PrevisaoDoPedido({ pedido, linhas, comAno = false }: any) {
   );
 }
 
-const ROTULO_SITUACAO = { aguardando: 'Aguardando', divergencia: 'Divergência', recebida: 'Recebida' };
+const ROTULO_SITUACAO: Record<string, string> = { aguardando: 'Aguardando', divergencia: 'Divergência', recebida: 'Recebida' };
 
 /** O quadro do Resumo: cada fornecedor com a sua data, os itens dele e se já chegou. */
 export function QuadroDeEntregas({ pedido, linhas, coleta = false }: any) {

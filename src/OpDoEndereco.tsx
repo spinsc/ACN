@@ -71,7 +71,7 @@ export default function OpDoEndereco({ currentUser, tela }: { currentUser?: any;
   return (
     <>
       {carregando && chave && <div className="acn-op-endereco-carregando" role="status">Abrindo a OP {chave}…</div>}
-      {op && <OplDetalheModal opl={op} currentUser={currentUser} onClose={() => setOp(atual => (atual === op ? null : atual))} />}
+      {op && <OplDetalheModal opl={op} currentUser={currentUser} onClose={() => setOp((atual: any) => (atual === op ? null : atual))} />}
     </>
   );
 }

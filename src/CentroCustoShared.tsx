@@ -176,7 +176,7 @@ export function orcamentoDoCentro(centro: any, centros: any[], linhas: any[]): n
 // ─── SELECT REUTILIZÁVEL (formulários de pedido/demanda) ──────────────────
 // `semEstilo` (Etapa 12e10, 05/10/2026): sem o estilo de caixa escrito à mão — quem usa já passa a classe do guia (`acn-input`).
 // Quem não passa continua com o estilo de sempre (os formulários de Compras e Demandas ainda não foram migrados).
-export function CentroCustoSelect({ value, onChange, permitirNenhum = true, style, className, semEstilo = false }: any) {
+export function CentroCustoSelect({ value, onChange, permitirNenhum = true, style, className, semEstilo = false }: { value?: any; onChange: (valor: string) => void; permitirNenhum?: boolean; style?: any; className?: string; semEstilo?: boolean; [outra: string]: any }) {
   const [centros, setCentros] = useState<any[]>([]);
   useEffect(() => { fetchCentrosCusto().then(setCentros); }, []);
   const arvore = centrosParaApontar(centros, value || null);

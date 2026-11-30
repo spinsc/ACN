@@ -27,14 +27,14 @@ async function lerLinhas(t: Tabela, ids: string[], todos = false) {
   if (todos) {
     const { data, error } = await supabase.from(t.tabela).select(colunas).limit(10000);
     if (error) return { mapa, erro: error.message || 'sem resposta' };
-    for (const l of data || []) mapa.set(String(l[t.chave]), l);
+    for (const l of (data || []) as any[]) mapa.set(String(l[t.chave]), l);
     return { mapa, erro: '' };
   }
   const unicos = [...new Set((ids || []).filter(Boolean).map(String))];
   for (let i = 0; i < unicos.length; i += 150) {
     const { data, error } = await supabase.from(t.tabela).select(colunas).in(t.chave, unicos.slice(i, i + 150));
     if (error) return { mapa, erro: error.message || 'sem resposta' };
-    for (const l of data || []) mapa.set(String(l[t.chave]), l);
+    for (const l of (data || []) as any[]) mapa.set(String(l[t.chave]), l);
   }
   return { mapa, erro: '' };
 }

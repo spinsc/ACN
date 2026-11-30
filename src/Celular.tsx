@@ -54,7 +54,7 @@ export function SeletorEtapas({ etapas, ativa, onChange }: any) {
   // do guia no formato de pílula. A cor da etapa (dado) fica só no pontinho antes do título, como já é no cabeçalho das colunas do Kanban (KanbanColuna).
   return (
     <div ref={ref} className="acn-set">
-      {etapas.map(e => {
+      {etapas.map((e: any) => {
         const sel = e.id === ativa;
         return (
           <Botao key={e.id} variante={sel ? 'primario' : 'secundario'} data-ativa={sel ? '1' : '0'} onClick={() => onChange(e.id)} className="acn-set-bt">

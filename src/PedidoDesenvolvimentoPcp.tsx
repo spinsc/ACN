@@ -85,7 +85,7 @@ export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: any)
     const cancelados = frescos.filter(i => i.situacao === 'cancelado').length;
     const resumo = `${entregues} item(ns) entregue(s)${cancelados ? ` e ${cancelados} cancelado(s)` : ''}`;
     const ids = ((demanda.opl_ids || []).length ? demanda.opl_ids : [demanda.opl_id]).filter(Boolean);
-    const { data: ops, error: erroOps } = ids.length ? await supabase.from('oples').select('id,opl,status_geral').in('id', ids) : { data: [], error: null };
+    const { data: ops, error: erroOps } = (ids.length ? await supabase.from('oples').select('id,opl,status_geral').in('id', ids) : { data: [], error: null }) as { data: any[] | null; error: any };
     if (!erroOps && (ops || []).length) {
       await supabase.from('logs_movimentacao_opl').insert(ops.map((o: any) => ({
         opl_id: o.id, numero_opl: o.opl, setor: 'Engenharia',

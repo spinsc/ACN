@@ -1,6 +1,6 @@
 # PLANO_TIPAGEM — sair do `// @ts-nocheck`, por etapas, sem mexer no que está no ar
 
-> **Status (27/11/2026): etapas 0, 1 e 2 FEITAS e publicadas; etapa 3 EM ANDAMENTO (3 fatias do banco feitas, commitadas localmente); etapas 4 e 5 seguem como proposta.**
+> **Status (30/11/2026): etapas 0 a 3 FEITAS e publicadas; etapa 4 EM ANDAMENTO (mecanismo pronto e primeira leva feita: dívida de `noImplicitAny` de 3.056 erros em 150 arquivos para 2.941 em 108; commitado só localmente); etapa 5 segue como proposta.**\n> Etapa 4 (30/11/2026): `tsconfig.estrito.json` + `orcamento_erros.cjs`/`orcamento_erros.json` já fazem parte do `npm run conferir`. A linha de base real é **3.056 erros em 150 arquivos** (a de 3.650 abaixo é de antes das etapas 2 e 3). Primeira leva: os 40 arquivos com 1 ou 2 erros foram zerados (raiz: `CampoMoeda` e `CentroCustoSelect` ganharam tipo de props; mapas de rótulo viraram `Record<string, …>`; `null` em objeto devolvido ganhou o tipo). O JS emitido muda só em parênteses.
 > Etapa 2 (27/11/2026): os 80 arquivos restantes foram zerados só com anotação de tipo e **não há mais nenhum `@ts-nocheck` em `src/`**;
 > o `tsc` passa com 0 erros e `nocheck.lista.txt` está vazia. O que mudou no JS emitido (comparando arquivo a arquivo, sem tipos nem
 > comentários, contra a base publicada) são só parênteses, parâmetros com valor padrão `undefined`, `.then(() => f())` no lugar de `.then(f)`

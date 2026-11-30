@@ -203,7 +203,7 @@ export async function copiarOp({ origem, numeros, usuario, crmPorNumero }: { ori
   const agoraIso = new Date().toISOString();
   const quem = { usuario_nome: usuario?.nome || null, usuario_email: usuario?.email || null, data_hora: agoraIso };
   const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([
-    ...criadas.map(c => ({ opl_id: c.id, numero_opl: c.numero, setor: usuario?.perfil || 'Comercial', evento: `OP criada como cópia da OP ${lida.opl}`, status_anterior: null, status_novo: statusInicialDaOp(lida.fluxo_entrega), ...quem })),
+    ...criadas.map(c => ({ opl_id: c.id, numero_opl: c.numero, setor: usuario?.perfil || 'Comercial', evento: `OP criada como cópia da OP ${lida.opl}`, status_anterior: null as string | null, status_novo: statusInicialDaOp(lida.fluxo_entrega), ...quem })),
     { opl_id: lida.id, numero_opl: lida.opl, setor: usuario?.perfil || 'Comercial', evento: `OP copiada ${criadas.length === 1 ? 'para' : `${criadas.length} vezes, para`}: ${criadas.map(c => c.numero).join(', ')}`, status_anterior: lida.status_geral, status_novo: lida.status_geral, ...quem },
   ]);
   if (erroLog) avisos.push(`o histórico das OPs não foi gravado (${erroLog.message})`);

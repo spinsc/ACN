@@ -23,7 +23,7 @@ import {
   mdiFileDocumentPlusOutline, mdiFormatListChecks, mdiCalendarOutline, mdiBookOpenPageVariantOutline, mdiMagnify, mdiImageOutline, mdiWeatherWindy,
 } from '@mdi/js';
 
-const ICONE_DO_CLIMA = { sol: mdiWeatherSunny, sol_nuvem: mdiWeatherPartlyCloudy, nuvem: mdiWeatherCloudy, chuva: mdiWeatherRainy, tempestade: mdiWeatherLightningRainy, neblina: mdiWeatherFog, neve: mdiWeatherSnowy };
+const ICONE_DO_CLIMA: Record<string, string> = { sol: mdiWeatherSunny, sol_nuvem: mdiWeatherPartlyCloudy, nuvem: mdiWeatherCloudy, chuva: mdiWeatherRainy, tempestade: mdiWeatherLightningRainy, neblina: mdiWeatherFog, neve: mdiWeatherSnowy };
 const IconeDoClima = ({ icone, size = 28 }: any) => <span className={`acn-ini-clima-icone ${icone}`}><Icone path={ICONE_DO_CLIMA[icone] || mdiWeatherCloudy} size={size} /></span>;
 
 // ── o carrossel ──────────────────────────────────────────────────────────────────────────────────────────

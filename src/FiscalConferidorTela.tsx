@@ -19,7 +19,7 @@ const BLOCO = 25;           // arquivos lidos por vez, para a tela não congelar
 const dinheiro = (v: number | null) => (v == null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const dataCurta = (iso: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso || '—'); };
 
-export default function FiscalConferidorTela({ currentUser }) {
+export default function FiscalConferidorTela({ currentUser }: { currentUser?: any }) {
   const [arquivos, setArquivos] = useState<any[]>([]);       // o que foi lido (nota, evento, inutilização, outro)
   const [emitentes, setEmitentes] = useState<any[]>([]);
   const [erroEmit, setErroEmit] = useState('');
@@ -46,7 +46,7 @@ export default function FiscalConferidorTela({ currentUser }) {
     for (let i = 0; i < xmls.length; i += BLOCO) {
       if (cancelar.current) break;
       const bloco = xmls.slice(i, i + BLOCO);
-      const textos = await Promise.all(bloco.map(f => f.text().then(t => ({ f, t })).catch(() => ({ f, t: null }))));
+      const textos = await Promise.all(bloco.map(f => f.text().then(t => ({ f, t })).catch(() => ({ f, t: null as string | null }))));
       for (const { f, t } of textos) lidos.push(t == null ? { tipo: 'outro', arquivo: f.name, motivo: 'não foi possível ler o arquivo' } : { ...lerArquivoFiscal(f.name, t), xml: t });   // o texto fica junto: é o que "Guardar no arquivo" envia
       setProgresso({ feitos: Math.min(i + BLOCO, xmls.length), total: xmls.length });
       await new Promise(r => setTimeout(r, 0));   // devolve a vez à tela entre um bloco e outro
