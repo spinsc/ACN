@@ -5,19 +5,19 @@
 //
 // Peças:
 //   logChange()        — grava o diff de uma alteração em audit_log
-//   useAuditHistory()  — histórico paginado de um registro
 //   useUnreadChanges() — o que mudou desde a última vez que ESTE usuário viu
 //                        este registro (watermark em entity_views + Realtime)
 //   useMarkAsRead()    — marca como visto (chamar ao FECHAR a tela, nunca no mount)
-//   <ChangeHighlight>  — destaque visual sutil em torno de um valor não-lido
-//   <AuditHistory>     — painel de histórico formatado, pronto pra usar
+//   useUnreadMap()     — o mesmo, em lote, para listas e quadros
+//   useFieldHighlight()— pacote pronto para telas de detalhe (destaque de campo e de item)
+// (30/11/2026, 12e98: saíram <ChangeHighlight>, <AuditHistory> e useAuditHistory, que nenhuma tela chamava.)
 //
 // Modelo de segurança: mesma convenção de confiança já usada no resto do
 // sistema (RLS desligado, permissão só no frontend via abas_permitidas) — o
 // sistema usa auth própria (auth_usuarios + localStorage), não Supabase Auth,
 // então o Postgres nunca vê "qual usuário" está por trás de uma query.
 // ─────────────────────────────────────────────────────────────────────────────
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { bancoGeral as supabase } from './banco';
 import type { UsuarioLogado, UsuarioParcial } from './UsuarioLogado';
 
@@ -71,18 +71,19 @@ export type MudancaParaAuditar = {
   field?: string;
 };
 
-export async function logChange({ module, entityType, entityId, changeType, oldRow, newRow, user, formatters, metadata }: MudancaParaAuditar) {
-  if (!entityId || !user) return;
+// Devolve `true` se o histórico foi gravado (ou se não havia nada a gravar) e `false` se o banco recusou: antes o erro do banco era jogado fora e
+// a alteração ficava SEM histórico sem ninguém saber (30/11/2026, 12e98). As telas continuam sem avisar a pessoa: nenhuma das 185 chamadas olha o
+// retorno e a gravação principal já foi feita; o erro fica no console para quem investigar.
+export async function logChange({ module, entityType, entityId, changeType, oldRow, newRow, user, formatters, metadata }: MudancaParaAuditar): Promise<boolean> {
+  if (!entityId || !user) return true;   // sem registro ou sem autor não há o que gravar (como sempre foi)
   const userNome = user.nome || user.email || 'Sistema';
   const base = { user_id: user.id || null, user_nome: userNome, module, entity_type: entityType, entity_id: String(entityId) };
 
   if (changeType === 'CREATE') {
-    await supabase.from('audit_log').insert([{ ...base, change_type: 'CREATE', metadata: metadata || newRow || null }]);
-    return;
+    return gravarHistorico([{ ...base, change_type: 'CREATE', metadata: metadata || newRow || null }]);
   }
   if (changeType === 'DELETE') {
-    await supabase.from('audit_log').insert([{ ...base, change_type: 'DELETE', metadata: metadata || oldRow || null }]);
-    return;
+    return gravarHistorico([{ ...base, change_type: 'DELETE', metadata: metadata || oldRow || null }]);
   }
 
   // UPDATE — um registro por campo que realmente mudou
@@ -104,37 +105,17 @@ export async function logChange({ module, entityType, entityId, changeType, oldR
       metadata: metadata || null,
     });
   }
-  if (linhas.length === 0) return;
-  await supabase.from('audit_log').insert(linhas);
+  if (linhas.length === 0) return true;
+  return gravarHistorico(linhas);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// useAuditHistory — histórico paginado de um registro específico.
-// ─────────────────────────────────────────────────────────────────────────────
-export function useAuditHistory(entityType: any, entityId: any, { pageSize = 20 } = {}) {
-  const [itens, setItens] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [temMais, setTemMais] = useState(false);
-  const paginaRef = useRef(0);
-
-  const carregar = useCallback(async (reset = false) => {
-    if (!entityType || !entityId) return;
-    setLoading(true);
-    const pagina = reset ? 0 : paginaRef.current;
-    const { data } = await supabase.from('audit_log').select('*')
-      .eq('entity_type', entityType).eq('entity_id', String(entityId))
-      .order('created_at', { ascending: false })
-      .range(pagina * pageSize, pagina * pageSize + pageSize - 1);
-    const novos = data || [];
-    setItens(prev => reset ? novos : [...prev, ...novos]);
-    setTemMais(novos.length === pageSize);
-    paginaRef.current = pagina + 1;
-    setLoading(false);
-  }, [entityType, entityId, pageSize]);
-
-  useEffect(() => { paginaRef.current = 0; carregar(true); }, [entityType, entityId]); // eslint-disable-line
-
-  return { itens, loading, temMais, carregarMais: () => carregar(false), recarregar: () => carregar(true) };
+// grava as linhas em audit_log; recusa do banco vira `false` + aviso no console, nunca erro lançado (quem chama não pode ser derrubado por isso)
+// a linha de audit_log como o banco a aceita (os campos de pessoa e de valor são opcionais: CREATE e DELETE só trazem o tipo e os metadados)
+type LinhaDeHistorico = { user_id: string | null; user_nome: string; module: string; entity_type: string; entity_id: string; change_type: string; field_name?: string; old_value?: string; new_value?: string; metadata?: any };   // metadata é livre, como a coluna
+async function gravarHistorico(linhas: LinhaDeHistorico[]): Promise<boolean> {
+  const { error } = await supabase.from('audit_log').insert(linhas);
+  if (error) { console.error('Histórico de alterações NÃO gravado:', error.message); return false; }
+  return true;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -322,65 +303,4 @@ export function useFieldHighlight(entityType: any, entityId: any, currentUser: U
     : {}, [itemNaoLido]);
 
   return { camposNaoLidos, naoLidos, temNaoLidos, campoDestaque, itemNaoLido, itemDestaque, marcarComoLido };
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// <ChangeHighlight> — destaque sutil (sem popup) em torno de um valor que
-// mudou e ainda não foi visto por este usuário.
-// ─────────────────────────────────────────────────────────────────────────────
-export function ChangeHighlight({ field, camposNaoLidos, children, title }: { field?: any; camposNaoLidos?: any; children?: any; title?: any }) {
-  const unread = camposNaoLidos?.has?.(field);
-  if (!unread) return children;
-  return (
-    <span title={title || 'Alterado — ainda não visualizado'} style={{
-      background: '#fef9c3', borderLeft: '2px solid #eab308', borderRadius: 3,
-      padding: '1px 4px', boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone',
-    }}>
-      {children}
-    </span>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// <AuditHistory> — painel de histórico formatado, paginado.
-// fieldLabels (opcional): { campo: 'Rótulo amigável' } — sem isso usa o nome
-// bruto da coluna.
-// ─────────────────────────────────────────────────────────────────────────────
-export function AuditHistory({ entityType, entityId, fieldLabels = {} }: { entityType?: any; entityId?: any; fieldLabels?: any }) {
-  const { itens, loading, temMais, carregarMais } = useAuditHistory(entityType, entityId);
-  const fmtDt = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
-
-  if (itens.length === 0 && !loading) {
-    return <div style={{ fontSize: 10, color: '#94a3b8', padding: '8px 0' }}>Nenhuma alteração registrada ainda.</div>;
-  }
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      {itens.map(item => (
-        <div key={item.id} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 5, padding: '7px 10px', fontSize: 10 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: 9, marginBottom: 3 }}>
-            <span>{fmtDt(item.created_at)}</span>
-            <span style={{ fontWeight: 700 }}>{item.user_nome}</span>
-          </div>
-          {item.change_type === 'CREATE' && <div style={{ color: '#16a34a', fontWeight: 600 }}>✚ Registro criado</div>}
-          {item.change_type === 'DELETE' && <div style={{ color: '#dc2626', fontWeight: 600 }}>🗑 Registro excluído</div>}
-          {item.change_type === 'UPDATE' && (
-            <div>
-              <strong>{fieldLabels[item.field_name] || item.field_name}</strong>
-              <div style={{ color: '#475569', marginTop: 2 }}>
-                <span style={{ textDecoration: 'line-through', color: '#94a3b8' }}>{item.old_value || '—'}</span>
-                {' → '}
-                <span style={{ fontWeight: 600 }}>{item.new_value || '—'}</span>
-              </div>
-            </div>
-          )}
-        </div>
-      ))}
-      {temMais && (
-        <button onClick={carregarMais} disabled={loading}
-          style={{ background: '#f1f5f9', border: '1px solid #d1d5db', borderRadius: 4, padding: '5px', fontSize: 9, color: '#64748b', cursor: 'pointer' }}>
-          {loading ? 'Carregando...' : 'Ver mais'}
-        </button>
-      )}
-    </div>
-  );
 }
