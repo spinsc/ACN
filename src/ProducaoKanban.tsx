@@ -82,7 +82,7 @@ function agruparLotes(lista: any) {
 }
 
 export default function ProducaoKanban({ opls, onAction, onPrioridade, currentUser, onImportarLote }: any) {
-  const porColuna = (id: any) => opls.filter((o: any) => colunaDe(o) === id).sort(ordenar);
+  const porColuna = (id: any) => opls.filter((o: unknown) => colunaDe(o) === id).sort(ordenar);
   const celular = useCelular();
   const [etapaCel, setEtapaCel] = useState(null);
   const [lotesAbertos, setLotesAbertos] = useState<Record<string, boolean>>({});

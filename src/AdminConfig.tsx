@@ -7,7 +7,7 @@
 // Agora a leitura que falha mostra a faixa vermelha com "Tentar de novo" e o Salvar fica desligado até a leitura dar certo.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoAdmin as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { Botao, Faixa } from './Interface';
 
@@ -20,7 +20,7 @@ export function useConfiguracoes(chaves: string[]): LeituraDeConfig {
     setEstado(e => ({ ...e, erro: '', lendo: true }));
     const { data, error } = await supabase.from('configuracoes_sistema').select('chave,valor').in('chave', chaves);
     if (error) { setEstado({ dados: null, erro: explicarErroDoBanco(error), lendo: false }); return; }
-    setEstado({ dados: Object.fromEntries((data || []).map((r: any) => [r.chave, r.valor])), erro: '', lendo: false });
+    setEstado({ dados: Object.fromEntries((data || []).map((r) => [r.chave, r.valor])), erro: '', lendo: false });
   }, []);
   useEffect(() => { reler(); }, [reler]);
   return { ...estado, reler };

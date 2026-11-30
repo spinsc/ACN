@@ -85,7 +85,7 @@ export function ModalMontarOrdem({ servicos, tipos, prestadores, onClose, aoGrav
   const hoje = hojeISO();
   const ids = servicos.map((s: any) => s.id);
   const opcoes = useMemo(() => opcoesDoPrestadorDaOrdem(prestadores, servicos), [prestadores, ids.join(',')]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const [prestadorId, setPrestadorId] = useState(() => { const c = comum(servicos, 'prestador_id'); return opcoes.some((o: any) => o.id === c) ? c : ''; });
+  const [prestadorId, setPrestadorId] = useState(() => { const c = comum(servicos, 'prestador_id'); return opcoes.some((o) => o.id === c) ? c : ''; });
   const [dataEnvio, setDataEnvio] = useState(() => { const c = comum(servicos, 'data_agendada') || comum(servicos, 'data_desejada'); return c && c >= hoje ? c : ''; });
   const [previsao, setPrevisao] = useState('');
   const [observacao, setObservacao] = useState('');
@@ -97,7 +97,7 @@ export function ModalMontarOrdem({ servicos, tipos, prestadores, onClose, aoGrav
 
   const gravar = async () => {
     if (ocupado) return;
-    const e = erroDaOrdemNova({ prestadorId, dataEnvio, previsao, quantos: servicos.length, prestadorFazTodos: opcoes.some((o: any) => o.id === prestadorId) }, hoje);
+    const e = erroDaOrdemNova({ prestadorId, dataEnvio, previsao, quantos: servicos.length, prestadorFazTodos: opcoes.some((o) => o.id === prestadorId) }, hoje);
     if (e) { setErro(e); return; }
     setErro(''); setOcupado(true);
     const r = await montarOrdem(ids, prestadorId, dataEnvio, previsao, observacao);
@@ -117,7 +117,7 @@ export function ModalMontarOrdem({ servicos, tipos, prestadores, onClose, aoGrav
             <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-or-prest">Prestador *</label>
               <select id="terc-or-prest" className="acn-input" value={prestadorId} onChange={e => setPrestadorId(e.target.value)} autoFocus>
                 <option value="">Escolha o prestador…</option>
-                {opcoes.map((o: any) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
+                {opcoes.map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
               </select>
               {opcoes.length === 0 && <p className="acn-terc-dica">Nenhum prestador ativo faz todos os tipos destes serviços. Cadastre um na aba Prestadores.</p>}
             </div>
@@ -346,7 +346,7 @@ export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGrav
           <div className="acn-terc-grade">
             <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-ed-prest">Prestador</label>
               <select id="terc-ed-prest" className="acn-input" value={prestadorId} disabled={!montada} onChange={e => setPrestadorId(e.target.value)}>
-                {opcoes.map((o: any) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
+                {opcoes.map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
               </select>
               {!montada && <p className="acn-terc-dica">O prestador só muda enquanto a ordem espera a assinatura.</p>}
             </div>
@@ -387,7 +387,7 @@ export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGrav
 
 // ═══ INCLUIR MAIS SERVIÇOS ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 export function ModalIncluirNaOrdem({ ordem, todos, mapaTipos, prestador, onClose, aoGravar, aoRecarregar }: { ordem?: any; todos?: any; mapaTipos?: any; prestador?: any; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
-  const candidatos = useMemo(() => candidatosParaOrdem(todos, mapaTipos).filter((s: any) => !prestador || prestadorFazOTipo(prestador, s.tipo_id)), [todos, mapaTipos, prestador]);
+  const candidatos = useMemo(() => candidatosParaOrdem(todos, mapaTipos).filter((s) => !prestador || prestadorFazOTipo(prestador, s.tipo_id)), [todos, mapaTipos, prestador]);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -395,13 +395,13 @@ export function ModalIncluirNaOrdem({ ordem, todos, mapaTipos, prestador, onClos
 
   const gravar = async () => {
     if (ocupado) return;
-    const ids = candidatos.filter((s: any) => marcados.has(s.id)).map((s: any) => s.id);
+    const ids = candidatos.filter((s) => marcados.has(s.id)).map((s) => s.id);
     if (!ids.length) { setErro('Marque pelo menos um serviço para incluir.'); return; }
     setErro(''); setOcupado(true);
     const r = await incluirNaOrdem(ordem.id, ids, ordem.status);
     setOcupado(false);
     if (!r.ok) { setErro(r.erro); if (r.reler) aoRecarregar?.(); return; }
-    aoGravar(r.dados, candidatos.filter((s: any) => marcados.has(s.id)));
+    aoGravar(r.dados, candidatos.filter((s) => marcados.has(s.id)));
   };
 
   return (
@@ -417,7 +417,7 @@ export function ModalIncluirNaOrdem({ ordem, todos, mapaTipos, prestador, onClos
                 <table className="acn-tabela acn-densa">
                   <thead><tr><th aria-label="Marcar"></th><th>Nº</th><th>Ligação</th><th>Peças</th><th>Situação</th></tr></thead>
                   <tbody>
-                    {candidatos.map((s: any) => (
+                    {candidatos.map((s) => (
                       <tr key={s.id}>
                         <td><input type="checkbox" checked={marcados.has(s.id)} onChange={() => alternar(s.id)} aria-label={`Marcar o serviço ${s.numero}`} /></td>
                         <td className="acn-num"><strong>{s.numero}</strong></td>

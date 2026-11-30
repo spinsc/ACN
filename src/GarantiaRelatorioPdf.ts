@@ -11,7 +11,7 @@ export async function emitirRelatorioGarantia(modelo: any, { salvar = true } = {
   const L = 12, LARG = 297 - 2 * L;
   let y = 14;
   const nova = (precisa = 14) => { if (y + precisa > 196) { doc.addPage(); y = 14; } };
-  const texto = (t: string, { tam = 8, negrito = false, cor = [0, 0, 0], x = L, largura = LARG } = {} as any) => {
+  const texto = (t: string, { tam = 8, negrito = false, cor = [0, 0, 0], x = L, largura = LARG } = {}) => {
     doc.setFont('helvetica', negrito ? 'bold' : 'normal'); doc.setFontSize(tam); doc.setTextColor(cor[0], cor[1], cor[2]);
     const linhas = doc.splitTextToSize(String(t), largura);
     nova(linhas.length * (tam * 0.42) + 2);
@@ -25,8 +25,8 @@ export async function emitirRelatorioGarantia(modelo: any, { salvar = true } = {
       headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 7, cellPadding: 1.6 },
       bodyStyles: { fontSize: 7, cellPadding: 1.4, textColor: 20 },
       alternateRowStyles: { fillColor: [248, 250, 252] },
-      columnStyles: Object.fromEntries(head.map((_: any, c: number) => [c, colunasDir.includes(c) ? { halign: 'right' } : {}])),
-      didParseCell: (d: any) => {
+      columnStyles: Object.fromEntries(head.map((_, c: number) => [c, colunasDir.includes(c) ? { halign: 'right' } : {}])),
+      didParseCell: (d) => {
         if (d.section !== 'body') return;
         if (rodape && d.row.index === body.length) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = [226, 232, 240]; }
         // a coluna de dias entra em destaque quando passa do prazo (a conta é a do modelo: o texto já é o número de dias)

@@ -4,7 +4,7 @@
 //    As duas são suposições minhas, a confirmar com o usuário (plano, seção 6).
 //  • nada se apaga: tipo e prestador se DESATIVAM, porque os serviços já pedidos apontam para eles. Leitura recusada devolve o erro, nunca "lista vazia" (a tela avisa).
 //  • o cadastro de prestadores é PRÓPRIO deste módulo (decidido com o usuário), não o de fornecedores do Compras: o prestador é quem faz o serviço, o fornecedor é quem vende material.
-import { supabase } from './supabaseClient';
+import { bancoTerceiros as supabase } from './banco';
 import { normalizarBusca } from './SearchUtils';
 import { erroDeTelefone } from './Telefone';
 import { cepParaGravar } from './Cep';

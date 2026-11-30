@@ -3,7 +3,7 @@
 // e o que foi desligado), some de todas as telas e só aparece, para leitura, na aba "OPs em aberto" do CRM/Comercial. O número da OP excluída fica reservado.
 // As regras de verdade moram no banco (supabase/sql/op_excluir.sql: op_excluir_conferir, op_excluir, ops_excluidas_para_o_comercial): a tela só pergunta e mostra,
 // porque a conferência do perfil, da etapa e dos bloqueios precisa valer mesmo para uma janela antiga ou para quem chamar o banco por fora.
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { ehAdminOuGerente } from './utils/permissoes';
 import { logChange } from './AuditSystem';

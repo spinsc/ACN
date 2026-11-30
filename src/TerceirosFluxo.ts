@@ -157,7 +157,7 @@ export function podeMexerNoServico(u: any, s: Pick<ServicoDeTerceiro, 'solicitan
   return tipo?.quem_marca_data === 'adaptacao' && ehDaAdaptacao(u);
 }
 /** Marca, muda e tira a data: nos tipos da Adaptação só ela (e a diretoria), mesmo que o Comercial tenha pedido; nos outros, quem pediu (e a diretoria). */
-export function podeMarcarData(u: any, s: Pick<ServicoDeTerceiro, 'solicitante_id'>, tipo: Pick<TipoDeServico, 'quem_marca_data'> | null | undefined): boolean {
+export function podeMarcarData(u: unknown, s: Pick<ServicoDeTerceiro, 'solicitante_id'>, tipo: Pick<TipoDeServico, 'quem_marca_data'> | null | undefined): boolean {
   if (!u) return false;
   if (ehDaDiretoria(u)) return true;
   if (tipo?.quem_marca_data === 'adaptacao') return ehDaAdaptacao(u);
@@ -527,7 +527,7 @@ export function textoDeBuscaDoServico(s: ServicoDeTerceiro, tipo: TipoDeServico 
 }
 
 export type ContextoDosFiltros = {
-  u: any; hoje: string; tipos: Map<string, TipoDeServico>; prestadores: Map<string, PrestadorDeTerceiros>; choques?: Map<string, string[]>;
+  u: unknown; hoje: string; tipos: Map<string, TipoDeServico>; prestadores: Map<string, PrestadorDeTerceiros>; choques?: Map<string, string[]>;
   /** true = não aplica o contador escolhido (para contar cada contador dentro dos outros filtros, como as Viagens fazem) */
   semContador?: boolean;
 };

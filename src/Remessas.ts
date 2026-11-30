@@ -8,7 +8,7 @@
 // quantidade − soma das remessas NÃO canceladas. Cancelar uma remessa não apaga nada: marca, e as unidades voltam ao saldo.
 // Quem envia tudo de uma vez não gera remessa nenhuma: o caminho é o de antes.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoLogistica as supabase } from './banco';
 import { STATUS_COTACAO_FRETE } from './FluxoEntrega';
 import type { Opl } from './OpTipo';
 
@@ -237,7 +237,7 @@ export const FRETE_AINDA_NAO_SAIU = ['Cotação', 'Aguardando Aprovação'];
 export async function contarFretesQueNaoSairam(oplId: string, ignorarFreteId?: string | null): Promise<{ abertos: number; erro: string | null }> {
   const { data, error } = await supabase.from('pcp_fretes').select('id,status').eq('vinculo_id', oplId).in('vinculo_tipo', ['op_os', 'opl']);
   if (error || !data) return { abertos: 0, erro: error ? error.message : 'sem resposta' };
-  return { abertos: data.filter((f: any) => f.id !== ignorarFreteId && FRETE_AINDA_NAO_SAIU.includes(f.status)).length, erro: null };
+  return { abertos: data.filter((f) => f.id !== ignorarFreteId && FRETE_AINDA_NAO_SAIU.includes(f.status)).length, erro: null };
 }
 
 /** A OP tem alguma remessa ativa? (a Logística só muda o jeito de liberar a OP quando tem). */

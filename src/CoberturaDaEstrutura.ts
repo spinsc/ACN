@@ -9,7 +9,7 @@
 // A cobertura não inventa uma conta nova: usa o mesmo `avaliarRegras` que a OP usa, combinação por combinação. Assim "a definir" aqui é exatamente "a definir" lá.
 // Só leitura: nada daqui grava.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 import { avaliarRegras, ehQuantidade, ehPerguntaDaOp } from './ConfigEstrutura';
 
@@ -123,8 +123,8 @@ export async function lerUsoDasRespostas(): Promise<UsoDasRespostas> {
     lerPaginado(() => supabase.from('veiculo_item_materiais').select('opcao_id').not('opcao_id', 'is', null).order('id')),
   ]);
   const uso: UsoDasRespostas = { regras: new Map(), materiais: new Map(), regrasPorPergunta: new Map() };
-  cond.forEach((c: any) => { if (c.tipo === 'resposta') somar(uso.regras, c.opcao_id); if (c.tipo === 'quantidade') somar(uso.regrasPorPergunta, c.pergunta_id); });
-  mats.forEach((m: any) => somar(uso.materiais, m.opcao_id));
+  cond.forEach((c) => { if (c.tipo === 'resposta') somar(uso.regras, c.opcao_id); if (c.tipo === 'quantidade') somar(uso.regrasPorPergunta, c.pergunta_id); });
+  mats.forEach((m) => somar(uso.materiais, m.opcao_id));
   return uso;
 }
 
@@ -152,7 +152,7 @@ export async function oQueApagarPerguntaLeva(pergunta: any) {
   const ids = (pergunta?.opcoes || []).map((o: any) => o.id);
   const somarTudo = async (tabela: string, coluna: string, extra?: (q: any) => any) => {
     if (!ids.length) return 0;
-    let q = supabase.from(tabela).select('id', { count: 'exact', head: true }).in(coluna, ids);
+    let q = (supabase as any).from(tabela).select('id', { count: 'exact', head: true }).in(coluna, ids);
     if (extra) q = extra(q);
     const { count, error } = await q;
     if (error) throw new Error(error.message);

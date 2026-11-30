@@ -115,7 +115,7 @@ export async function gravarItens(instrumentoId: string, itens: Record<string, u
   return { ok: true, semMudanca: !!r.sem_mudanca, novos: Number(r.novos) || 0, alterados: Number(r.alterados) || 0, retirados: Number(r.retirados) || 0, reativados: Number(r.reativados) || 0 };
 }
 
-function lerResultadoDoEmpenho(data: any): ResultadoDoEmpenho {
+function lerResultadoDoEmpenho(data: unknown): ResultadoDoEmpenho {
   const r: any = data;
   if (!r || r.ok !== true) return { ok: false, erro: String(r?.erro || semResposta), codigo: r?.codigo, reler: !!r?.reler };
   const avisos: AvisoDoEmpenho[] = Array.isArray(r.avisos) ? r.avisos.map((a: any) => ({ codigo: String(a?.codigo ?? ''), texto: String(a?.texto ?? '') })).filter((a: AvisoDoEmpenho) => a.texto) : [];

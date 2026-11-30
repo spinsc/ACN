@@ -88,12 +88,12 @@ export default function SacResumoOS({ os, onClose, onAcompanhamento, currentUser
           ]}>
             {equipamentos.length > 0 && (
               <div><span className="acn-fraco">Lista de equipamentos ({equipamentos.length})</span>
-                <ul className="acn-srs-lista">{equipamentos.map((x: any, i: number) => <li key={i}>{typeof x === 'string' ? x : [x.nome || x.equipamento, x.modelo, x.numero_serie && 'SN ' + x.numero_serie].filter(Boolean).join(' · ') || nomeDe(x)}</li>)}</ul>
+                <ul className="acn-srs-lista">{equipamentos.map((x, i: number) => <li key={i}>{typeof x === 'string' ? x : [x.nome || x.equipamento, x.modelo, x.numero_serie && 'SN ' + x.numero_serie].filter(Boolean).join(' · ') || nomeDe(x)}</li>)}</ul>
               </div>
             )}
             {acessorios.length > 0 && (
               <div className="acn-ficha-linha"><span>Acessórios</span><span className="acn-srs-selos">
-                {acessorios.map((a: any, i: number) => <Selo key={i} familia={a.presente === false ? 'erro' : 'ok'} ponto={false}>{a.presente === false ? '✗ ' : '✓ '}{nomeDe(a)}</Selo>)}
+                {acessorios.map((a, i: number) => <Selo key={i} familia={a.presente === false ? 'erro' : 'ok'} ponto={false}>{a.presente === false ? '✗ ' : '✓ '}{nomeDe(a)}</Selo>)}
               </span></div>
             )}
           </Grupo>
@@ -139,7 +139,7 @@ export default function SacResumoOS({ os, onClose, onAcompanhamento, currentUser
               <div className="acn-rolagem">
                 <table className="acn-tabela acn-compacta">
                   <thead><tr><th>Código</th><th>Descrição</th><th className="acn-dir">Qtd.</th><th className="acn-dir">Unitário</th><th className="acn-dir">Total</th></tr></thead>
-                  <tbody>{itens.map((i: any, k: number) => (
+                  <tbody>{itens.map((i, k: number) => (
                     <tr key={k}><td>{i.codigo || '—'}</td><td className="acn-texto-longo">{i.descricao || '—'}</td><td className="acn-dir acn-num">{i.quantidade ?? ''}</td>
                       <td className="acn-dir acn-num">{reais(i.valor_unitario)}</td><td className="acn-dir acn-num acn-forte">{reais((Number(i.quantidade) || 0) * (Number(i.valor_unitario) || 0))}</td></tr>
                   ))}</tbody>
@@ -150,7 +150,7 @@ export default function SacResumoOS({ os, onClose, onAcompanhamento, currentUser
 
           {materiais.length > 0 && (
             <Grupo titulo="Materiais utilizados">
-              <ul className="acn-srs-lista nu">{materiais.map((m: any, i: number) => <li key={i}>{typeof m === 'string' ? m : [m.descricao || m.nome, m.quantidade != null && '× ' + m.quantidade].filter(Boolean).join(' ')}</li>)}</ul>
+              <ul className="acn-srs-lista nu">{materiais.map((m, i: number) => <li key={i}>{typeof m === 'string' ? m : [m.descricao || m.nome, m.quantidade != null && '× ' + m.quantidade].filter(Boolean).join(' ')}</li>)}</ul>
             </Grupo>
           )}
 
@@ -180,7 +180,7 @@ export default function SacResumoOS({ os, onClose, onAcompanhamento, currentUser
             <div className="acn-quadro">
               <div className="acn-quadro-titulo">Arquivos e fotos</div>
               <div className="acn-srs-arquivos">
-                {arquivos.map((a: any, i: number) => <LinkDeArquivo key={'a' + i} valor={a.url}>{a.nome || 'Arquivo ' + (i + 1)}</LinkDeArquivo>)}
+                {arquivos.map((a, i: number) => <LinkDeArquivo key={'a' + i} valor={a.url}>{a.nome || 'Arquivo ' + (i + 1)}</LinkDeArquivo>)}
                 {os.assinatura_aprovacao_url && <LinkDeArquivo valor={os.assinatura_aprovacao_url}>Assinatura da aprovação</LinkDeArquivo>}
                 {os.assinatura_saida_url && <LinkDeArquivo valor={os.assinatura_saida_url}>Assinatura da saída</LinkDeArquivo>}
                 {lista(os.fotos_entrada).length > 0 && <span className="acn-fraco">{lista(os.fotos_entrada).length} foto(s) de entrada</span>}

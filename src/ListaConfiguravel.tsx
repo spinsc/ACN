@@ -7,7 +7,7 @@
 // classificação de quem já foi lançado. A tabela precisa ter (id, nome, ativo, ordem) e nome único sem diferenciar maiúscula.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoDinamico as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { Botao, Faixa } from './Interface';
 import { mdiPlus, mdiArrowUp, mdiArrowDown } from '@mdi/js';
@@ -43,7 +43,7 @@ export function ListaConfiguravelModal({ tabela, entidade, itens, usosPorId = {}
     setOcupado(true); setErro('');
     const r = await fn();
     setOcupado(false);
-    const e = Array.isArray(r) ? r.find((x: any) => x?.error)?.error : r?.error;
+    const e = Array.isArray(r) ? r.find((x) => x?.error)?.error : r?.error;
     if (e) { setErro('Não foi possível salvar: ' + traduzir(e)); return false; }
     onMudou();
     return true;
@@ -71,7 +71,7 @@ export function ListaConfiguravelModal({ tabela, entidade, itens, usosPorId = {}
     const j = i + d;
     if (j < 0 || j >= itens.length) return;
     const nova = [...itens]; [nova[i], nova[j]] = [nova[j], nova[i]];
-    await rodar(() => Promise.all(nova.map((t: any, k: number) => (t.ordem === k + 1 ? null : supabase.from(tabela).update({ ordem: k + 1 }).eq('id', t.id))).filter(Boolean)));
+    await rodar(() => Promise.all(nova.map((t, k: number) => (t.ordem === k + 1 ? null : supabase.from(tabela).update({ ordem: k + 1 }).eq('id', t.id))).filter(Boolean)));
   };
 
   return (

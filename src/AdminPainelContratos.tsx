@@ -79,7 +79,7 @@ export function PainelContratosPadrao() {
   useEffect(() => { ler(); }, [ler]);
 
   const travado = !!erro || !lido || ocupado;
-  const tipos: string[] = [...new Set<string>(contratos.map((c: any) => c.tipo))].sort();
+  const tipos: string[] = [...new Set<string>(contratos.map((c) => c.tipo))].sort();
   const listados = contratos.filter((c: any) => filtroTipo === TODOS || c.tipo === filtroTipo);
   const set = (patch: any) => setForm((f: any) => ({ ...f, ...patch }));
   const abrirNovo = () => { setForm(formVazio()); setArquivo(null); setModal({ mode: 'novo' }); };
@@ -111,9 +111,9 @@ export function PainelContratosPadrao() {
     if (!tipo || !nome) { mostrarAviso('Informe o tipo e o nome do contrato.', 'atencao'); return; }
     if (modal.mode === 'novo' && !arquivo) { mostrarAviso('Anexe o arquivo do contrato.', 'atencao'); return; }
     if (arquivo) { const m = motivoDoArquivo(arquivo); if (m) { mostrarAviso(m, 'atencao'); return; } }
-    const mesmoTipo = contratos.find((x: any) => normalizarBusca(x.tipo) === normalizarBusca(tipo));
+    const mesmoTipo = contratos.find((x) => normalizarBusca(x.tipo) === normalizarBusca(tipo));
     if (mesmoTipo) tipo = mesmoTipo.tipo;   // a mesma categoria com outra grafia não vira um filtro novo
-    const igual = contratos.find((x: any) => x.id !== modal.c?.id && normalizarBusca(x.tipo) === normalizarBusca(tipo) && normalizarBusca(x.nome) === normalizarBusca(nome));
+    const igual = contratos.find((x) => x.id !== modal.c?.id && normalizarBusca(x.tipo) === normalizarBusca(tipo) && normalizarBusca(x.nome) === normalizarBusca(nome));
     if (igual) { mostrarAviso(`Já existe o contrato "${igual.nome}" no tipo "${igual.tipo}"${igual.ativo === false ? ' (inativo: ative-o em vez de criar outro)' : ''}. Use outro nome.`, 'erro'); return; }
 
     let anexo: { valor: string; caminho: string; nome: string } | null = null;
@@ -182,7 +182,7 @@ export function PainelContratosPadrao() {
                 <th>Ações</th>
               </tr></thead>
               <tbody>
-                {listados.map((c: any) => {
+                {listados.map((c) => {
                   const ativo = c.ativo !== false;
                   return (
                     <tr key={c.id} className={ativo ? '' : 'acn-ctr-inativa'}>

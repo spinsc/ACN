@@ -33,8 +33,8 @@ export function htmlDaOrdem(item: any, solicitante = '', agora: Date = new Date(
   const itens = (Array.isArray(b.itens) ? b.itens : []).filter((x: any) => String(x?.nome || '').trim());
   const descricao = String(item?.tipo === 'compra' ? b.descricao_material : b.descricao || '').replace(/^\[AJUSTE\]\s*/, '').trim();
   const op = b.numero_opl || b.opl || '';
-  const campos: Array<[string, any]> = item?.tipo === 'compra' ? [
-    ['Nº do pedido', b.numero_pedido], ...(b.numero_oc ? [['Nº da OC', b.numero_oc] as [string, any]] : []),
+  const campos: Array<[string, unknown]> = item?.tipo === 'compra' ? [
+    ['Nº do pedido', b.numero_pedido], ...(b.numero_oc ? [['Nº da OC', b.numero_oc] as [string, unknown]] : []),
     ['OP / vínculo', b.vinculo_descricao || op], ['Centro de custo', b.centro_custo],
     ['Prazo pedido', b.prazo_entrega ? dia(b.prazo_entrega) : ''], ['Solicitado em', dataHora(item.criadoEm)],
   ] : [
@@ -78,7 +78,7 @@ export function htmlDaOrdem(item: any, solicitante = '', agora: Date = new Date(
 }
 
 /** Abre a janela de impressão. Devolve false quando o navegador bloqueou a janela (o chamador avisa). */
-export function imprimirOrdemDoSolicitante(item: any, solicitante = ''): boolean {
+export function imprimirOrdemDoSolicitante(item: unknown, solicitante = ''): boolean {
   const w = window.open('', '_blank', 'width=820,height=700');
   if (!w) return false;
   w.document.write(htmlDaOrdem(item, solicitante));

@@ -21,7 +21,7 @@ export function PrevisaoDoPedido({ pedido, linhas, comAno = false }: any) {
   if (entregas.length === 1) return <span data-previsao>{f(entregas[0].data_prevista)}</span>;
   return (
     <span className="acn-ent-lista" data-previsao>
-      {entregas.map((e: any) => (
+      {entregas.map((e) => (
         <span key={chaveDaEntrega(e)} className={'acn-ent-linha' + (estaAtrasada(e, hoje) ? ' atrasada' : e.situacao === 'recebida' ? ' recebida' : '')} title={e.fornecedor}>
           <span className="acn-ent-forn">{e.fornecedor}</span>
           <span className="acn-ent-dia">{e.situacao === 'recebida' ? `recebida ${dataCurta(e.data_recebimento_real || e.data_prevista)}` : f(e.data_prevista)}</span>
@@ -43,7 +43,7 @@ export function QuadroDeEntregas({ pedido, linhas, coleta = false }: any) {
   return (
     <div className="acn-quadro" data-entregas>
       <div className="acn-quadro-titulo">{entregas.length > 1 ? 'Entrega por fornecedor' : coleta ? 'Coleta' : 'Entrega'}</div>
-      {entregas.map((e: any) => {
+      {entregas.map((e) => {
         const atrasada = estaAtrasada(e, hoje);
         const nomes = nomesDe(e);
         return (
@@ -73,13 +73,13 @@ export function QuadroDeEntregas({ pedido, linhas, coleta = false }: any) {
 export function ModalPrazoDeEntrega({ pedido, linhas, coleta = false, onSalvar, onClose }: any) {
   const todas = entregasDoPedido(pedido, linhas);
   const abertas = abertasDoPedido(todas);
-  const [datas, setDatas] = useState<Record<string, string>>(() => Object.fromEntries(abertas.map((e: any) => [chaveDaEntrega(e), e.data_prevista || ''])));
+  const [datas, setDatas] = useState<Record<string, string>>(() => Object.fromEntries(abertas.map((e) => [chaveDaEntrega(e), e.data_prevista || ''])));
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
   const varias = todas.length > 1;
   const salvar = async () => {
     if (salvando) return;
-    if (abertas.some((e: any) => !datas[chaveDaEntrega(e)])) { alert(varias ? 'Informe a data de cada fornecedor.' : 'Informe a nova data de entrega.'); return; }
+    if (abertas.some((e) => !datas[chaveDaEntrega(e)])) { alert(varias ? 'Informe a data de cada fornecedor.' : 'Informe a nova data de entrega.'); return; }
     setSalvando(true);
     const ok = await onSalvar(datas, motivo, todas);
     setSalvando(false);
@@ -94,7 +94,7 @@ export function ModalPrazoDeEntrega({ pedido, linhas, coleta = false, onSalvar, 
         <div className="acn-modal-corpo acn-form-cheio">
           <div className="acn-ajuda">{pedido.descricao_material}</div>
           {abertas.length === 0 && <div className="acn-ajuda">Todas as entregas deste pedido já foram recebidas.</div>}
-          {abertas.map((e: any) => {
+          {abertas.map((e) => {
             const chave = chaveDaEntrega(e);
             const rotulo = varias ? `${coleta ? 'Dia da coleta' : 'Nova data de entrega'} — ${e.fornecedor} *` : (coleta ? 'Novo dia da coleta *' : 'Nova data de entrega *');
             return (

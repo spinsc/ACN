@@ -555,7 +555,7 @@ function AgendaTarefas({ tarefas, nomeTipo, onEditar }: { tarefas?: any; nomeTip
     if (!grupos.has(mes)) grupos.set(mes, []);
     grupos.get(mes).push(t);
   }
-  const nomeMes = (m: any) => new Date(m + '-01T12:00:00')
+  const nomeMes = (m: unknown) => new Date(m + '-01T12:00:00')
     .toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 
   if (!pendentes.length && !semData.length) {

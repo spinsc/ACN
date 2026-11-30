@@ -87,7 +87,7 @@ function BuscaOplTarefa({ selecionada, onSelecionar }: { selecionada: any; onSel
     setErroBusca('');
     const lista = data || [];
     setResultados(lista);
-    const exata = lista.find((o: any) => String(o.opl).trim().toLowerCase() === q.trim().toLowerCase());
+    const exata = lista.find((o) => String(o.opl).trim().toLowerCase() === q.trim().toLowerCase());
     onSelecionar(exata || null);
   };
   return (
@@ -308,7 +308,7 @@ function LinhaTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHo
   const pausaAutomatica = tarefa.status === 'pausada' && ultimaPausa?.automatica && !ultimaPausa?.retomado_em;
   const extraAgora = extras.find(([a, b]) => a <= agora && agora < b);
   const pedidoPendente = horasExtrasDaPessoa(ctx.extras, tarefa.responsavel_nome || '', 'pendente')
-    .find((x: any) => new Date(x.fim).getTime() > agora);
+    .find((x) => new Date(x.fim).getTime() > agora);
 
   const iniciar = async () => {
     if (ocupado.current) return;
@@ -1086,7 +1086,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
     mostrar: (t) => { setLida(t); setAbertaId(String(t.id)); },
     fechar: () => setAbertaId(null),
   });
-  const aberta = abertaId ? (tarefas.find((x: any) => String(x.id) === abertaId) || (lida && String(lida.id) === abertaId ? lida : null)) : null;
+  const aberta = abertaId ? (tarefas.find((x) => String(x.id) === abertaId) || (lida && String(lida.id) === abertaId ? lida : null)) : null;
 
   // tarefas + feriados e horas extras; a cada minuto em silêncio
   const carregar = async (silencioso = false) => {
@@ -1101,8 +1101,8 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
     // quantos anexos cada tarefa tem, numa consulta só para a lista inteira —
     // uma por linha deixaria a tela lenta conforme as tarefas acumulam
     const lista = data || [];
-    const contagem = await contarAnexosDasTarefas(lista.map((t: any) => t.id));
-    setTarefas(lista.map((t: any) => ({ ...t, _anexos: contagem.get(t.id) || 0 })));
+    const contagem = await contarAnexosDasTarefas(lista.map((t) => t.id));
+    setTarefas(lista.map((t) => ({ ...t, _anexos: contagem.get(t.id) || 0 })));
     setCtx(contexto); setCtxErro(contexto.erro || ''); setCtxPronto(true);
     if (!silencioso) setLoading(false);
   };
@@ -1146,7 +1146,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
   // Iniciar/retomar fora do horário: pede (ou registra) hora extra
   const foraDoHorario = (tarefa: any, acao: 'iniciar' | 'retomar') => {
     const pendente = horasExtrasDaPessoa(ctx.extras, tarefa.responsavel_nome || '', 'pendente')
-      .find((x: any) => new Date(x.fim).getTime() > Date.now());
+      .find((x) => new Date(x.fim).getTime() > Date.now());
     if (pendente && !gestor) {
       alert(`Fora do horário de contagem. O pedido de hora extra (${textoPeriodo(pendente.inicio, pendente.fim)}) ainda aguarda a aprovação de ${pendente.aprovador_nome || 'seu gestor'}.`);
       return;

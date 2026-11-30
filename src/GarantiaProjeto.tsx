@@ -6,7 +6,7 @@
 // A leitura do outro lado é só leitura; a única gravação é o pedido de mudança, pela mesma rotina do Desenvolvimento (`gravarDemanda`: relê a demanda e confere `atualizado_em`).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGarantia as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 import { Botao, Faixa, Selo } from './Interface';
 import { gravarDemanda } from './DesenvolvimentoPorta';
@@ -70,7 +70,7 @@ export function ProjetoDeOrigem({ g, currentUser, executar, ocupado }: any) {
     if (gravando) return;
     setGravando(true);
     try {
-      const r = await gravarDemanda(projeto.id, (linha: any, agora: string) => {
+      const r = await gravarDemanda(projeto.id, (linha, agora: string) => {
         const pode = podePedirMudancaDoProjeto(g, linha, currentUser); if (!pode.ok) return { erro: pode.motivo };
         return pedirMudanca(linha, currentUser, { ...campos, garantia: { id: g.id, numero: g.numero } }, agora);
       }, ler);
@@ -88,7 +88,7 @@ export function ProjetoDeOrigem({ g, currentUser, executar, ocupado }: any) {
       {estado.erro && <Faixa tom="atencao">Não foi possível ler os projetos do Desenvolvimento ({estado.erro}).</Faixa>}
       {estado.carregando && <div className="acn-ajuda">Procurando projetos do Desenvolvimento para este veículo…</div>}
       {!estado.carregando && !estado.erro && projetos.length === 0 && <div className="acn-ajuda" data-sem-projeto>Nenhum projeto do Desenvolvimento ligado a este veículo.</div>}
-      {projetos.map((p: any) => {
+      {projetos.map((p) => {
         const dem = demandas.find((d: any) => d.id === p.id);
         // só o responsável e a gerência pedem; o resto da conta (aberto, liberado, sem outra mudança) está em podePedirMudancaDoProjeto
         const pode = g.situacao === 'aberto' && podeConduzirGarantia(g, currentUser) ? podePedirMudancaDoProjeto(g, dem, currentUser) : null;
@@ -124,7 +124,7 @@ export function ProjetoDeOrigem({ g, currentUser, executar, ocupado }: any) {
       {feitos.length > 0 && (
         <div data-pedidos-feitos>
           <span className="acn-pdp-rotulo">Mudanças pedidas por este atendimento</span>
-          {feitos.map((m: any) => (
+          {feitos.map((m) => (
             <div key={m.projeto_id + m.numero} className="acn-ajuda">{m.numero} no projeto "{m.projeto_titulo}": {STATUS_MUDANCA[m.status] || m.status}{m.rev_gerada ? ` (Rev ${m.rev_gerada})` : ''}</div>
           ))}
         </div>
@@ -141,7 +141,7 @@ export function GarantiasDoProjeto({ demanda, currentUser }: any) {
     <div className="acn-dev-garantias" data-garantias>
       <div className="acn-dev-porta-tit">Atendimentos de garantia deste veículo</div>
       {estado.erro && <Faixa tom="atencao">Não foi possível ler os atendimentos de garantia ({estado.erro}).</Faixa>}
-      {lista.map((g: any) => (
+      {lista.map((g) => (
         <div key={g.id} className="acn-dev-garantia" data-garantia={g.numero}>
           <div className="acn-dev-ent-topo">
             <strong>{g.numero}</strong>

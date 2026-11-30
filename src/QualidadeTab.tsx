@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (Etapa 17, onda 5b): a assinatura do CQ mora no bucket PRIVADO
@@ -13,7 +13,7 @@ import Icone from './Icone';
 import { mdiClipboardCheckOutline, mdiWrenchOutline, mdiEyeOutline, mdiCheck, mdiClose } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 
-const semDado = (v: any) => !v || !String(v).trim();
+const semDado = (v: unknown) => !v || !String(v).trim();
 
 // 10/11/2026 (pedido do usuário): o CQ NÃO pede mais os seriais dos itens instalados na vistoria do carro. Serial é informado só pelo Almoxarifado (separação/embalagem).
 // A regra de 07/10/2026 (CQ obrigava um serial por item vendido) saiu; as auditorias antigas que já guardam `cq_auditorias.seriais_instalados` continuam sendo mostradas no dossiê.
@@ -96,7 +96,7 @@ export default function QualidadeTab({ currentUser }: { currentUser: UsuarioLoga
   };
 
   // checkStates: null=PENDENTE, true=OK, false=NOK, 'na'=N/A
-  const abrirAuditoria = (row: any) => {
+  const abrirAuditoria = (row: unknown) => {
     const states: Record<string, any> = {};
     checklist.forEach(it => states[it.id] = null);
     setCheckStates(states);

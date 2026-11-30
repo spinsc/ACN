@@ -86,7 +86,7 @@ export function diaDoAvisoDoCalendario(chave: string | null | undefined): string
 export function abrirRegistroDoAviso(aviso: { contexto_id?: string | null; aba_destino?: string | null }, irParaAba?: (aba: string) => void): boolean {
   // Ponto (P3, 25/11/2026): o aviso de batida incompleta ou falta é de um DIA e de várias pessoas, não de um registro: leva à aba RH já na parte
   // "A tratar" do Relógio Ponto (o RHTab lê o pedido ao montar e o apaga).
-  if (String(aviso.contexto_id || '').startsWith('ponto_dia:')) (window as any).__acnDeepLink = { rhAba: 'ponto', pontoVisao: 'tratar' };
+  if (String(aviso.contexto_id || '').startsWith('ponto_dia:')) window.__acnDeepLink = { rhAba: 'ponto', pontoVisao: 'tratar' };
   const alvo = alvoDoAvisoDoCalendario(aviso.contexto_id);
   if (alvo && alvo.contexto === 'demanda_avulsa' && ehCodigoInterno(alvo.id)) {
     abrirDemandaPeloEndereco(alvo.id);
@@ -103,7 +103,7 @@ export function abrirRegistroDoAviso(aviso: { contexto_id?: string | null; aba_d
     } else {
       // a tela de destino pode montar depois do clique: o global cobre esse caso, o evento cobre a tela já aberta
       const detail = { contexto: alvo.contexto, contextoId: alvo.id };
-      (window as any).__acnDeepLink = detail;
+      window.__acnDeepLink = detail;
       window.dispatchEvent(new CustomEvent('acn:abrir-registro', { detail }));
     }
   }

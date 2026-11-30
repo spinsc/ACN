@@ -3,7 +3,7 @@
 // manutenção e o próximo contato dos cards do Comercial; quem é adicionado recebe uma notificação (a mesma caixa das @menções). O dono do item continua sendo quem o criou e é o único
 // (ou a gerência) que edita/exclui: participante só enxerga.
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoCompras as supabase } from './banco';
 import { confirmarRemocao } from './Feedback';
 import { Botao } from './Interface';
 import Icone from './Icone';
@@ -64,7 +64,7 @@ export async function notificarParticipantes({ novos, autor, contexto, contextoI
   try { usuarios = await carregarUsuariosParticipar(); } catch (e: any) { return ['não foi possível ler os usuários (' + (e?.message || e) + ')']; }
   for (const p of novos) {
     if (igual(p.email, autor?.email)) continue;                       // quem criou não se avisa
-    const u = usuarios.find((x: any) => igual(x.email, p.email));
+    const u = usuarios.find((x) => igual(x.email, p.email));
     if (!u) { falhas.push(p.nome + ' (usuário não encontrado)'); continue; }
     const { error } = await supabase.from('mencoes').insert({
       mencionado_id: String(u.id), mencionado_nome: u.nome,
@@ -83,7 +83,7 @@ export function ParticipantesPicker({ value, onChange, donoEmail, rotulo = 'Quem
 }) {
   const { usuarios, erro } = useUsuariosParticipar();
   const escolhidos = value || [];
-  const disponiveis = usuarios.filter((u: any) => !igual(u.email, donoEmail) && !escolhidos.some(p => igual(p.email, u.email)));
+  const disponiveis = usuarios.filter((u) => !igual(u.email, donoEmail) && !escolhidos.some(p => igual(p.email, u.email)));
   return (
     <div className="acn-participantes">
       <label className="acn-label">{rotulo}</label>
@@ -103,13 +103,13 @@ export function ParticipantesPicker({ value, onChange, donoEmail, rotulo = 'Quem
         : (
           <div className="acn-ptp-linha">
             <select className="acn-input acn-ptp-sel" value="" aria-label="Adicionar participante"
-              onChange={e => { const u = usuarios.find((x: any) => String(x.id) === e.target.value); if (u) onChange([...escolhidos, { email: u.email, nome: u.nome }]); }}>
+              onChange={e => { const u = usuarios.find((x) => String(x.id) === e.target.value); if (u) onChange([...escolhidos, { email: u.email, nome: u.nome }]); }}>
               <option value="">+ Adicionar pessoa…</option>
-              {disponiveis.map((u: any) => <option key={u.id} value={String(u.id)}>{u.nome}</option>)}
+              {disponiveis.map((u) => <option key={u.id} value={String(u.id)}>{u.nome}</option>)}
             </select>
             {/* 08/10/2026 (pedido do usuário): selecionar todos de uma vez (quem já está na lista e o dono do item não entram duas vezes) */}
             {disponiveis.length > 1 && (
-              <Botao pequeno type="button" onClick={() => onChange([...escolhidos, ...disponiveis.map((u: any) => ({ email: u.email, nome: u.nome }))])}
+              <Botao pequeno type="button" onClick={() => onChange([...escolhidos, ...disponiveis.map((u) => ({ email: u.email, nome: u.nome }))])}
                 title={'Adiciona as ' + disponiveis.length + ' pessoas que ainda não estão na lista'}>
                 Selecionar todos ({disponiveis.length})
               </Botao>

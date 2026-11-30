@@ -377,7 +377,7 @@ function DemandaDevCard({ demanda, onAtualizado, currentUser }: any) {
 
 // o motivo da última pausa/cancelamento, para a faixa da demanda
 function ultimoMotivo(demanda: any, tipo: string) {
-  const e = [...(demanda.historico || [])].reverse().find((x: any) => x.tipo === tipo);
+  const e = [...(demanda.historico || [])].reverse().find((x) => x.tipo === tipo);
   return e?.texto ? `Motivo: ${e.texto}.` : '';
 }
 
@@ -632,7 +632,7 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
     mostrar: (d) => { setLida(d); setAbertaId(String(d.id)); },
     fechar: () => setAbertaId(null),
   });
-  const aberta = abertaId ? ((demandas || []).find((x: any) => String(x.id) === abertaId) || (lida && String(lida.id) === abertaId ? lida : null)) : null;
+  const aberta = abertaId ? ((demandas || []).find((x) => String(x.id) === abertaId) || (lida && String(lida.id) === abertaId ? lida : null)) : null;
 
   const lista = demandas || [];
   const casaBusca = (d: any) => combinaBusca([d.titulo, d.descricao, d.numero_opl, d.cliente_nome, d.veiculo_nome], busca);

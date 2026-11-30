@@ -56,7 +56,7 @@ export default function RegistrarAtendimentoModal({ candidatas, marcadasInicio, 
             {naoEntram > 0 && <div className="acn-fraco">{naoEntram} OS do mesmo lote não aparecem aqui: a fábrica já está com elas ou já foram encerradas.</div>}
           </div>
 
-          {CAMPOS_DO_REGISTRO.map((c: any) => (
+          {CAMPOS_DO_REGISTRO.map((c) => (
             <div key={c.chave} className="acn-modal-campo">
               <label className="acn-label" htmlFor={'registro-' + c.chave}>{c.rotulo}{c.obrigatorio ? ' *' : ''}</label>
               {c.tipo === 'area'

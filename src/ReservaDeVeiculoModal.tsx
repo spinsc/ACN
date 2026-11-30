@@ -5,7 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { mostrarAviso, confirmar, pedirTexto } from './Feedback';
 import { Botao, Faixa, hojeISO } from './Interface';
 import Icone from './Icone';
@@ -25,7 +25,7 @@ const em = (iso: string) => new Date(String(iso).slice(0, 10) + 'T12:00:00').toL
 export function CamposDaReserva({ f, setF, desabilitado, aoConflitar }: any) {
   const hoje = hojeISO();
   const [frota, setFrota] = useState<any[]>([]);
-  const [viagens, setViagens] = useState<any[]>([]);
+  const [viagens, setViagens] = useState<unknown[]>([]);
   const [outras, setOutras] = useState<any[]>([]);
   const [erroLeitura, setErroLeitura] = useState('');
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
@@ -50,8 +50,8 @@ export function CamposDaReserva({ f, setF, desabilitado, aoConflitar }: any) {
   const viagensEmCima = useMemo(() => viagensQueConflitam(f, viagens, hoje), [f.frota_id, f.data_inicio, f.data_fim, viagens]);
   const reservasEmCima = useMemo(() => reservasQueSeSobrepoem(f, outras), [f.id, f.frota_id, f.data_inicio, f.data_fim, outras]);
   const frasesDoConflito = [
-    ...viagensEmCima.map((v: any) => `O veículo está na viagem «${v.titulo}» (${textoDoPeriodo(periodoDaViagem(v, hoje)!)}).`),
-    ...reservasEmCima.map((r: any) => `O veículo já está reservado (${rotuloDaReserva(r)}) de ${textoDoPeriodo({ de: String(r.data_inicio).slice(0, 10), ate: String(r.data_fim).slice(0, 10) })}${r.responsavel_nome ? ', com ' + r.responsavel_nome : ''}.`),
+    ...viagensEmCima.map((v) => `O veículo está na viagem «${v.titulo}» (${textoDoPeriodo(periodoDaViagem(v, hoje)!)}).`),
+    ...reservasEmCima.map((r) => `O veículo já está reservado (${rotuloDaReserva(r)}) de ${textoDoPeriodo({ de: String(r.data_inicio).slice(0, 10), ate: String(r.data_fim).slice(0, 10) })}${r.responsavel_nome ? ', com ' + r.responsavel_nome : ''}.`),
   ];
   const chave = frasesDoConflito.join('|');
   useEffect(() => { aoConflitar?.(frasesDoConflito, !!erroLeitura); }, [chave, erroLeitura]);

@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoMencoes as supabase } from './banco';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { encerrarVerComo } from './VerComo';
 import React, { useState, useEffect, useRef } from 'react';
@@ -719,7 +719,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
         try { guardado = JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch (_) {}
         const merged = { ...currentUserProp, ...(guardado.id === currentUserProp.id ? guardado : {}), ...data };
         // só troca o estado quando algo mudou de fato (nome, perfil, abas…): evita refazer a tela toda a cada volta à aba
-        setCurrentUser((prev: any) => JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged);
+        setCurrentUser((prev: unknown) => JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged);
         // Atualiza localStorage para próximo login não precisar recarregar
         try { localStorage.setItem('user', JSON.stringify(merged)); } catch(_) {}
       });
@@ -1013,8 +1013,8 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
     if (error) { setErroTelecom(error.message); return; }
     const agora = Date.now(), em7 = agora + 7 * 86400000, ha30 = agora - 30 * 86400000;
     const lista = data || [];
-    const pend = lista.filter((i: any) => i.status === 'pendente' && i.analise_solicitacoes?.status === 'em_andamento');
-    const concluidas30 = lista.filter((i: any) => i.status === 'analisado' && i.analisado_em && new Date(i.analisado_em).getTime() >= ha30).length;
+    const pend = lista.filter((i) => i.status === 'pendente' && i.analise_solicitacoes?.status === 'em_andamento');
+    const concluidas30 = lista.filter((i) => i.status === 'analisado' && i.analisado_em && new Date(i.analisado_em).getTime() >= ha30).length;
     // data de disputa do processo de origem (mesma regra da lista do Telecom, em AnaliseWidget): licitação = data_disputa (com hora); card do CRM = data_sessao (só o dia)
     const idsDe = (o: string) => [...new Set(pend.map((i: any) => i.analise_solicitacoes).filter((x: any) => x?.origem === o && x?.origem_id).map((x: any) => x.origem_id))];
     const lic = idsDe('licitacao'), crm = idsDe('crm');
@@ -1078,8 +1078,8 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       const demandasData = demandasRes.data || [];
       Object.entries(SETOR_MAP).forEach(([key, setorNome]) => {
         const vals = demandasData
-          .filter((d: any) => d.setor_destino === setorNome)
-          .map((d: any) => Number(d.tempo_execucao_horas))
+          .filter((d) => d.setor_destino === setorNome)
+          .map((d) => Number(d.tempo_execucao_horas))
           .filter(v => v > 0);
         medias[key] = vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
       });
@@ -1101,8 +1101,8 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       data: {
         labels: METRICAS_CONFIG.map(m => m.nome),
         datasets: [
-          { label: 'Meta',       data: METRICAS_CONFIG.map(m => m.meta),                       borderColor:'#1b7f43', borderDash:[5,5], fill:false, type:'line', pointRadius:0, tension:0 } as any,
-          { label: 'Tolerância', data: METRICAS_CONFIG.map(m => m.tol),                        borderColor:'#9a5708', borderDash:[5,5], fill:false, type:'line', pointRadius:0, tension:0 } as any,
+          { label: 'Meta',       data: METRICAS_CONFIG.map(m => m.meta),                       borderColor:'#1b7f43', borderDash:[5,5], fill:false, type:'line', pointRadius:0, tension:0 },
+          { label: 'Tolerância', data: METRICAS_CONFIG.map(m => m.tol),                        borderColor:'#9a5708', borderDash:[5,5], fill:false, type:'line', pointRadius:0, tension:0 },
           { label: 'Realizado',  data: METRICAS_CONFIG.map(m => realizados[m.key] ?? 0),       backgroundColor:'#0e7068', borderColor:'#0a5c55', borderWidth:0, borderRadius:4, maxBarThickness:36 },
         ],
       },
@@ -1118,7 +1118,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
         },
       },
     });
-    }).catch((e: any) => { if (!tratarFalhaDeArquivoNovo(e)) console.error('Falha ao abrir o gráfico:', e); });
+    }).catch((e) => { if (!tratarFalhaDeArquivoNovo(e)) console.error('Falha ao abrir o gráfico:', e); });
     return () => { cancelado = true; if (chartRef.current) { chartRef.current.destroy(); chartRef.current = null; } };
   }, [activeTab, realizados]);
 
@@ -1205,7 +1205,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       case 'nfc':          return <VeiculosNfcTab currentUser={currentUser} />;
       case 'clientes':     return <ClientesTab currentUser={currentUser} />;
       case 'crm':          return <CrmTab currentUser={currentUser} />;
-      case 'cotacoes':     return <CotacoesTab currentUser={currentUser} onAbrirCrmCard={(id: any) => { irParaRegistro('crm', 'card', String(id), { dica: 'analise' }); }} />;
+      case 'cotacoes':     return <CotacoesTab currentUser={currentUser} onAbrirCrmCard={(id: unknown) => { irParaRegistro('crm', 'card', String(id), { dica: 'analise' }); }} />;
       case 'licitacoes':   return <LicitacoesTab currentUser={currentUser} />;
       case 'rh':           return <RHTab currentUser={currentUser} />;
       case 'comissoes_tecnicos': return <ComissoesTecnicosStandalone currentUser={currentUser} />;
@@ -1727,7 +1727,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
                                   </div>
                                 ) : <div className="acn-fraco acn-dir">—</div>}
                               </td>
-                              <td><Selo familia={fam as any}>{st.cls === 'st-ok' ? 'No prazo' : st.cls === 'st-warn' ? 'Atenção' : st.cls === 'st-crit' ? 'Crítico' : 'Sem dados'}</Selo></td>
+                              <td><Selo familia={fam}>{st.cls === 'st-ok' ? 'No prazo' : st.cls === 'st-warn' ? 'Atenção' : st.cls === 'st-crit' ? 'Crítico' : 'Sem dados'}</Selo></td>
                               <td className="acn-fraco acn-kpi-diretriz">{m.diretriz}</td>
                             </tr>
                           );

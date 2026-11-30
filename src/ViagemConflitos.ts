@@ -23,7 +23,7 @@ const somarDias = (iso: string, n: number) => {
 };
 
 /** Quantos dias a viagem ocupa: os do roteiro calculado; sem rota, um dia só (é o que se sabe com certeza). */
-export function diasDaViagem(v: any): number {
+export function diasDaViagem(v: unknown): number {
   try {
     const r = montarRoteiro(v);
     const n = Number(r?.totalDias);

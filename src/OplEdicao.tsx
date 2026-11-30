@@ -150,7 +150,7 @@ async function aplicar(ops: any[], mudancas: (op: Opl) => Record<string, any>, m
   const avisos: string[] = [];
   const agora = new Date().toISOString();
   // o histórico mostra o NOME do veículo, não o código da ficha
-  const fichas = new Map((await carregarVeiculos()).map((v: any) => [v.id, textoVeiculo(v)]));
+  const fichas = new Map((await carregarVeiculos()).map((v) => [v.id, textoVeiculo(v)]));
   const nomeFicha = (id: any) => id ? (fichas.get(id) || `ficha ${String(id).slice(0, 8)}`) : '—';
   for (const op of ops) {
     const upd = mudancas(op);
@@ -272,7 +272,7 @@ export function ModalEditarOpl({ opl, currentUser, onClose, onSalvo }: { opl?: a
                         {c.rotulo}{mudou ? ' • alterado' : ''}
                       </label>
                       <Entrada c={c} valor={form[c.campo]} onChange={v => setForm(f => ({ ...f, [c.campo]: v }))} currentUser={currentUser}
-                        onCep={(r: any) => { if (r.status === 'ok') setForm(f => ({ ...f, destino_cidade: r.cidade, destino_uf: r.uf })); }}
+                        onCep={(r) => { if (r.status === 'ok') setForm(f => ({ ...f, destino_cidade: r.cidade, destino_uf: r.uf })); }}
                         onVeiculo={p => setForm(f => ({ ...f, veiculo_id: p.veiculo_id, ...(p.modelo !== undefined ? { modelo: p.modelo } : {}) }))} />
                     </div>
                   );
@@ -606,7 +606,7 @@ export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCust
   const mudou = (c: CampoCom) => {
     const antes = opl?.[c.campo];
     const agora = form?.[c.campo];
-    const norm = (v: any) => v == null ? '' : (c.tipo === 'data' ? String(v).slice(0, 10) : String(v));
+    const norm = (v: unknown) => v == null ? '' : (c.tipo === 'data' ? String(v).slice(0, 10) : String(v));
     return norm(antes) !== norm(agora);
   };
   const qtdAlterados = CAMPOS_OPL_COMERCIAL.filter(c => visivel(c) && mudou(c)).length;

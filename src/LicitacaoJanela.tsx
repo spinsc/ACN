@@ -127,7 +127,7 @@ function ContatosSection({ licitacaoId, currentUser }: { licitacaoId?: any; curr
 
   const excluir = async (id: string) => {
     // 26/10/2026: não se remove o último contato que serve (nome e telefone ou e-mail): a licitação passaria a ficar sem contato do cliente. Remover um contato incompleto, ou um entre vários, segue livre.
-    if (licitacaoTemContato(contatos) && !licitacaoTemContato(contatos.filter((c: any) => c.id !== id))) {
+    if (licitacaoTemContato(contatos) && !licitacaoTemContato(contatos.filter((c) => c.id !== id))) {
       alert('Este é o único contato completo da licitação, e o contato do cliente é obrigatório. Cadastre outro contato (nome e telefone ou e-mail) antes de remover este.');
       return;
     }
@@ -229,7 +229,7 @@ function ContatosSection({ licitacaoId, currentUser }: { licitacaoId?: any; curr
             <Faixa tom="erro" acao={<Botao pequeno onClick={fetchContatos}>Tentar de novo</Botao>}>Não foi possível ler os contatos ({erroLeitura}). Isso não quer dizer que não haja contato cadastrado.</Faixa>
           )}
 
-          {contatos.map((c: any) => (
+          {contatos.map((c) => (
             <div key={c.id}>
               {editandoId === c.id ? renderFormContato() : (
                 <div className="acn-lic-contato">
@@ -689,7 +689,7 @@ function QuadroParceiros({ licitacaoId, parceiros, erro, aoMudar, currentUser, e
 // vinculada. Só leitura; atualiza sozinho quando a formação é salva. Com parceiros (22/10/2026), cada FAMÍLIA de formação (a raiz das versões) mostra de qual parceiro é,
 // com a escolha ali mesmo; sem parceiro nem outra formação, fica como sempre foi.
 function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: any) {
-  const [cots, setCots] = useState<any[]>([]);
+  const [cots, setCots] = useState<unknown[]>([]);
   const [ligacoes, setLigacoes] = useState<Record<string, string>>({});   // raiz da formação → parceiro
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
@@ -698,7 +698,7 @@ function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: any) {
     const { data: vinc, error: erroVinc } = await supabase.from('cotacoes_precos_vinculos')
       .select('cotacao_id').eq('tipo', 'licitacao').eq('processo_id', licitacaoId);
     if (erroVinc) { setErro(erroVinc.message); setCarregando(false); return; }
-    const ids = [...new Set((vinc || []).map((v: any) => v.cotacao_id))];
+    const ids = [...new Set((vinc || []).map((v) => v.cotacao_id))];
     if (!ids.length) { setCots([]); setErro(''); setCarregando(false); return; }
     const [rc, rl] = await Promise.all([
       supabase.from('cotacoes_precos').select('id,nome,versao,versao_raiz_id,criado_em,atualizado_em,itens,parametros_globais,status').in('id', ids),
@@ -707,7 +707,7 @@ function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: any) {
     if (rc.error || rl.error) { setErro((rc.error || rl.error)!.message); setCarregando(false); return; }
     setErro('');
     setCots(rc.data || []);
-    setLigacoes(Object.fromEntries((rl.data || []).map((l: any) => [l.versao_raiz_id, l.parceiro_id])));
+    setLigacoes(Object.fromEntries((rl.data || []).map((l) => [l.versao_raiz_id, l.parceiro_id])));
     setCarregando(false);
   }, [licitacaoId]);
   useEffect(() => { carregar(); }, [carregar]);
@@ -768,7 +768,7 @@ function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: any) {
             </tr>
           </thead>
           <tbody>
-            {est.lotes.map((l: any) => (
+            {est.lotes.map((l) => (
               <tr key={l.nome}>
                 <td className="esq acn-forte">{l.nome}</td>
                 <td className="dir">{brl(l.unit.totVendas)}</td>
@@ -1052,7 +1052,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
         : Promise.resolve({ data: [] }),
     ]);
     const maxPorCategoria: Record<string,string> = {};
-    (docsRes.data || []).forEach((d: any) => {
+    (docsRes.data || []).forEach((d) => {
       const ts = d.atualizado_em || d.criado_em;
       if (!ts) return;
       if (!maxPorCategoria[d.categoria] || new Date(ts) > new Date(maxPorCategoria[d.categoria])) {
@@ -1222,7 +1222,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   // "editada". Antes qualquer pessoa que abrisse a licitação editava o texto de outra, sem deixar rastro.
   const salvarEdicaoAndamento = umaVez('edicao-andamento', async () => {
     if (!editandoDocId) return;
-    const alvo = andDocs.find((x: any) => x.id === editandoDocId);
+    const alvo = andDocs.find((x) => x.id === editandoDocId);
     if (alvo && !podeEditarAtualizacao(currentUser, alvo.criado_por_nome, alvo.criado_por)) { alert('Só quem escreveu a atualização (ou a equipe DEV) pode editá-la.'); return; }
     const agoraEd = new Date().toISOString();
     const { error } = await supabase.from('licitacao_documentos')
@@ -1319,7 +1319,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
     if (!STATUS_QUE_NAO_PEDEM_CONTATO.includes(novoStatus) && !await exigirContatoDaLicitacao(`mudar o status para "${novoStatus}"`)) return;
     setSalvando(true);
     const agora = new Date().toISOString();
-    const nomeVencedor = exigeVencedor ? (vencedorSel === 'direta' ? 'venda direta (sem parceiro)' : parceiros.find((p: any) => p.id === vencedorSel)?.nome || '') : '';
+    const nomeVencedor = exigeVencedor ? (vencedorSel === 'direta' ? 'venda direta (sem parceiro)' : parceiros.find((p) => p.id === vencedorSel)?.nome || '') : '';
     // L0b (30/11/2026): o histórico é lido de novo do banco. `licit` é a cópia tirada na abertura da janela: partir dela apagava as entradas que outra pessoa (ou "OP lançada") tivesse acrescentado depois
     const { data: atualHist, error: erroLerHist } = await supabase.from('licitacoes').select('historico').eq('id', licit.id).maybeSingle();
     if (erroLerHist || !atualHist) { alert('Não foi possível ler o histórico da licitação antes de mudar o status (' + (erroLerHist?.message || 'registro não encontrado') + '). Nada foi alterado.'); setSalvando(false); return; }
@@ -1668,7 +1668,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
 
             <QuadroParceiros licitacaoId={licit.id} parceiros={parceiros} erro={erroParceiros} aoMudar={carregarParceiros} currentUser={currentUser}
               ehVencida={ehVencida} aoDefinirVencedor={trocarVencedor} />
-            <QuadroFormacaoLicitacao key={parceiros.map((p: any) => p.id).join(',')} licitacaoId={licit.id} parceiros={parceiros} />
+            <QuadroFormacaoLicitacao key={parceiros.map((p) => p.id).join(',')} licitacaoId={licit.id} parceiros={parceiros} />
 
             {/* PRAZOS */}
             <div className="acn-quadro">
@@ -1690,7 +1690,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                   onClick={() => setHistoricoExpandido(e => !e)}>
                   HISTÓRICO ({licit.historico.length})
                 </Botao>
-                {historicoExpandido && [...(licit.historico||[])].reverse().slice(0,5).map((h: any, i: number) => (
+                {historicoExpandido && [...(licit.historico||[])].reverse().slice(0,5).map((h, i: number) => (
                   <div key={i} className="acn-lic-hist" data-acn-familia={FAMILIA_STATUS_LICIT[h.status] || 'neutro'}>
                     <i className="acn-lic-hist-ponto" />
                     <div>
@@ -1747,7 +1747,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                 </div>
 
                 {/* Lista de entradas */}
-                {andDocs.map((d: any) => (
+                {andDocs.map((d) => (
                   <div key={d.id} className={'acn-lic-and' + (itemNaoLido(d.id) ? ' nao-lido' : '')}>
                     <div className="acn-lic-and-corpo">
                       {editandoDocId === d.id ? (
@@ -1800,7 +1800,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                 {andDocsLegacy.length > 0 && (
                   <>
                     <div className="acn-ajuda acn-lic-centro acn-lic-and-sep">— registros anteriores —</div>
-                    {andDocsLegacy.map((a: any) => (
+                    {andDocsLegacy.map((a) => (
                       <div key={a.id} className="acn-lic-and legado">
                         <div className="acn-lic-and-corpo">
                           <div className="acn-lic-and-txt"><Linkify text={a.conteudo} /></div>
@@ -1890,7 +1890,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                   <div className="acn-lic-parc-venc">
                     <div className="acn-label">Parceiro vencedor *</div>
                     <Chips ativo={vencedorSel} onChange={setVencedorSel} rotulo="Parceiro vencedor"
-                      itens={[...parceiros.map((p: any) => ({ id: p.id, rotulo: p.nome })), { id: 'direta', rotulo: 'Venda direta (sem parceiro)' }]} />
+                      itens={[...parceiros.map((p) => ({ id: p.id, rotulo: p.nome })), { id: 'direta', rotulo: 'Venda direta (sem parceiro)' }]} />
                   </div>
                 )}
                 <RichTextInput value={obsEncerramento} onChange={(html: any)=>setObsEncerramento(html)}
@@ -2067,7 +2067,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                 {!loadingDocs && docs.length === 0 && !erroDocs && (
                   <div className="acn-empty acn-lic-vazio">Nenhum documento nesta categoria.</div>
                 )}
-                {docs.map((d: any) => (
+                {docs.map((d) => (
                   <div key={d.id} className={'acn-lic-doc' + (itemNaoLido(d.id) ? ' nao-lido' : '')}>
                     <div className="acn-lic-doc-corpo">
                       {d.url ? (

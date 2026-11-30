@@ -12,10 +12,10 @@ import { bancoCompras as supabase } from './banco';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { PedidoCompra } from './PedidoCompraTipo';
 
-type Item = { indice: number; nome: string; [k: string]: any };
+type Item = { indice: number; nome: string; [k: string]: unknown };
 
 const numerados = (pedido: PedidoCompra): Item[] => Array.isArray(pedido?.itens)
-  ? pedido.itens.map((i: any, indice: number) => ({ ...i, indice })).filter((i: any) => String(i?.nome || '').trim()) : [];
+  ? pedido.itens.map((i, indice: number) => ({ ...i, indice })).filter((i) => String(i?.nome || '').trim()) : [];
 
 /** A lista de itens do pedido foi editada depois das cotações? (a cotação aponta para a posição do item; o nome na posição tem de ser o mesmo) */
 export function listaAlteradaDepoisDeCotar(pedido: PedidoCompra, cotacoes: any[]): boolean {
@@ -38,7 +38,7 @@ export function situacaoDaDivisao({ pedido, cotacoes, vencedoras, escolhidos, co
   // pedido do usuário em 30/10/2026: só na coluna "Aguardando Aprovação" (em "Em Andamento" o comprador só lança as cotações antes de o pedido mudar de coluna)
   if (String(pedido?.status_compra) !== 'Aguardando Aprovação') return nao;
   const lista = cotacoes || [];
-  if (!lista.length || lista.some((c: any) => !Array.isArray(c.itens) || !c.itens.length)) return nao;
+  if (!lista.length || lista.some((c) => !Array.isArray(c.itens) || !c.itens.length)) return nao;
   // as cotações apontam para a POSIÇÃO do item: se a lista foi editada depois de cotar (PC-00141), as posições já não batem e separar levaria o item errado
   if (listaAlteradaDepoisDeCotar(pedido, lista)) return nao;
   const cobertos = new Set<number>(lista.flatMap((c: any) => c.itens.map((i: any) => Number(i.indice))));
@@ -46,7 +46,7 @@ export function situacaoDaDivisao({ pedido, cotacoes, vencedoras, escolhidos, co
   const comCotacao = itens.filter(i => cobertos.has(i.indice));
   if (!fora.length || !comCotacao.length) return nao;
   const decididos = new Set<number>([
-    ...(vencedoras || []).filter((v: any) => v.cotacao_id !== cotacaoId).flatMap((v: any) => (v.itens || []).map(Number)),
+    ...(vencedoras || []).filter((v) => v.cotacao_id !== cotacaoId).flatMap((v) => (v.itens || []).map(Number)),
     ...(escolhidos || []).map(Number),
   ]);
   if (comCotacao.some(i => !decididos.has(i.indice))) return nao;
@@ -55,7 +55,7 @@ export function situacaoDaDivisao({ pedido, cotacoes, vencedoras, escolhidos, co
 
 /** Troca a posição antiga dos itens pela nova (o mapa vem do banco) nas vencedoras. */
 export function renumerarVencedoras(vencedoras: any[], mapa: Record<string, number>) {
-  return (vencedoras || []).map((v: any) => ({ ...v, itens: (v.itens || []).map((ix: number) => mapa[String(ix)]) }));
+  return (vencedoras || []).map((v) => ({ ...v, itens: (v.itens || []).map((ix: number) => mapa[String(ix)]) }));
 }
 
 /** Separa os itens `indicesFora` num pedido novo. Devolve { novo_id, novo_numero, mapa } ou { erro }. */

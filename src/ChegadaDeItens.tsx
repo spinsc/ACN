@@ -7,7 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useState } from 'react';
 import Icone from './Icone';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { Botao, Faixa, Selo } from './Interface';
 import { mostrarAviso } from './Feedback';

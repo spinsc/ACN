@@ -5,18 +5,18 @@
 export const soDigitos = (s: any): string => String(s ?? '').replace(/\D/g, '');
 
 /** O dia como a nota o escreve ("2026-11-20T10:00:00-03:00" → "2026-11-20"): nunca passa por `new Date`, que devolveria o dia de Londres. */
-export const emissaoDia = (s: any): string => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s ?? '')); return m ? `${m[1]}-${m[2]}-${m[3]}` : ''; };
+export const emissaoDia = (s: unknown): string => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s ?? '')); return m ? `${m[1]}-${m[2]}-${m[3]}` : ''; };
 
 /** "000123" → 123; vazio ou com letra → null. */
-export const numeroInteiro = (s: any): number | null => { const d = String(s ?? '').trim(); return /^\d{1,15}$/.test(d) ? Number(d) : null; };
+export const numeroInteiro = (s: unknown): number | null => { const d = String(s ?? '').trim(); return /^\d{1,15}$/.test(d) ? Number(d) : null; };
 
 /** Tira o acento, a caixa e as pontas ("Detech " → "DETECH"). */
-export const normalizar = (s: any): string => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase();
+export const normalizar = (s: unknown): string => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase();
 
 // ── O que vai ao banco ──
 type NotaLida = {
   chave: string; numero: string; serie: string; modelo: string; emitCnpj: string; emitNome: string; destDoc: string; destNome: string; destUf: string;
-  natOp: string; finNFe: string; emissao: string; valorNF: number | null; autorizada: boolean | null; cStat: string; itens: any[]; arquivo: string; xml?: string;
+  natOp: string; finNFe: string; emissao: string; valorNF: number | null; autorizada: boolean | null; cStat: string; itens: unknown[]; arquivo: string; xml?: string;
 };
 type Achado = { regra: string; nivel: 'bloqueia' | 'alerta' };
 

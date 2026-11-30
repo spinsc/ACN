@@ -16,7 +16,7 @@
 //     para anexar sujaria a contagem de horas.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
 import { LinkDeArquivo, ImagemPrivada } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { registrarFalhaDeEnvio, motivoDoUltimoEnvio } from './ErroDeArquivo';
@@ -68,7 +68,7 @@ export async function contarAnexosDasTarefas(ids: string[]) {
   if (!limpos.length) return mapa;
   const { data } = await supabase.from('engenharia_tarefas_anexos')
     .select('tarefa_id').in('tarefa_id', limpos);
-  (data || []).forEach((a: any) => mapa.set(a.tarefa_id, (mapa.get(a.tarefa_id) || 0) + 1));
+  (data || []).forEach((a) => mapa.set(a.tarefa_id, (mapa.get(a.tarefa_id) || 0) + 1));
   return mapa;
 }
 

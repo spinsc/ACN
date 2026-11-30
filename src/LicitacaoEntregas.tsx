@@ -69,7 +69,7 @@ export function EnderecosEntrega({ licitacaoId }: { licitacaoId?: any }) {
     ocupado.current = true; setSalvando(true);
     try {
       // R17 (13/10/2026): o CEP, quando informado e mexido, precisa ser válido (a conferência da embalagem); continua opcional
-      const recusaCep = await conferirCepAntesDeSalvar(form.cep, 'CEP', editando === 'novo' ? undefined : lista.find((x: any) => x.id === editando)?.cep);
+      const recusaCep = await conferirCepAntesDeSalvar(form.cep, 'CEP', editando === 'novo' ? undefined : lista.find((x) => x.id === editando)?.cep);
       if (recusaCep) { mostrarAviso(recusaCep, 'atencao'); return; }
       const payload = {
         identificacao: form.identificacao?.trim() || null, endereco: form.endereco?.trim() || null,

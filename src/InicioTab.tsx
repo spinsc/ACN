@@ -135,7 +135,7 @@ export default function InicioTab({ currentUser, podeAbrir, irPara, contagens = 
     if (r.erro) { setSlides((s: any) => ({ ...s, carregando: false, erro: r.erro })); return; }
     setSlides({ todos: r.lista, carregando: false, erro: '' });
     const doDia = slidesDoCarrossel(r.lista, diaISO(new Date()));
-    const e = await enderecosDasImagens(doDia.map((s: any) => s.imagem_path));
+    const e = await enderecosDasImagens(doDia.map((s) => s.imagem_path));
     setEnderecos(e.mapa);
     if (e.erro) setSlides((s: any) => ({ ...s, erro: 'Não foi possível abrir as imagens do carrossel (' + e.erro + ').' }));
   }, []);

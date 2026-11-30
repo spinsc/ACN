@@ -25,7 +25,7 @@ export const dataCurta = (d: any): string => { const s = diaDe(d); return s ? `$
 
 /** Os itens do pedido com a posição de cada um (a mesma numeração da Mesa de Cotações e das vencedoras). */
 export const itensComPosicao = (pedido: PedidoCompra): any[] => Array.isArray(pedido?.itens)
-  ? pedido.itens.map((i: any, indice: number) => ({ ...i, indice })).filter((i: any) => String(i?.nome || '').trim()) : [];
+  ? pedido.itens.map((i, indice: number) => ({ ...i, indice })).filter((i) => String(i?.nome || '').trim()) : [];
 
 /** Só pedido já comprado tem entrega. */
 export const temEntrega = (pedido: PedidoCompra) => ['Comprado', 'Recebido'].includes(pedido?.status_compra!);
@@ -39,19 +39,19 @@ export type EntregaPlanejada = { cotacao_id: string | null; fornecedor: string; 
  * Pedido de um fornecedor só (a maioria) = uma entrega, com o pedido todo.
  */
 export function entregasPlanejadas(pedido: PedidoCompra): EntregaPlanejada[] {
-  const vencedoras = Array.isArray(pedido?.vencedoras) ? pedido.vencedoras.filter((v: any) => v?.cotacao_id) : [];
+  const vencedoras = Array.isArray(pedido?.vencedoras) ? pedido.vencedoras.filter((v) => v?.cotacao_id) : [];
   const itens = itensComPosicao(pedido);
   if (vencedoras.length) {
-    return vencedoras.map((v: any) => {
+    return vencedoras.map((v) => {
       const pos: number[] = Array.isArray(v.itens) ? v.itens.map(Number).filter(Number.isFinite) : [];
       return {
         cotacao_id: String(v.cotacao_id), fornecedor: String(v.fornecedor || '').trim() || 'Fornecedor',
         itens: pos.length ? pos : null,
-        nomesDosItens: pos.length ? itens.filter((i: any) => pos.includes(i.indice)).map((i: any) => String(i.nome)) : itens.map((i: any) => String(i.nome)),
+        nomesDosItens: pos.length ? itens.filter((i) => pos.includes(i.indice)).map((i) => String(i.nome)) : itens.map((i) => String(i.nome)),
       };
     });
   }
-  return [{ cotacao_id: pedido?.vencedora_id ? String(pedido.vencedora_id) : null, fornecedor: String(pedido?.fornecedor || '').trim() || 'Fornecedor', itens: null, nomesDosItens: itens.map((i: any) => String(i.nome)) }];
+  return [{ cotacao_id: pedido?.vencedora_id ? String(pedido.vencedora_id) : null, fornecedor: String(pedido?.fornecedor || '').trim() || 'Fornecedor', itens: null, nomesDosItens: itens.map((i) => String(i.nome)) }];
 }
 
 // ── As entregas de um pedido ─────────────────────────────────────────────────
@@ -103,7 +103,7 @@ export function entregasVirtuaisDoPedido(pedido: PedidoCompra): Entrega[] {
  */
 export function entregasDoPedido(pedido: PedidoCompra, linhas: any[] = []): Entrega[] {
   if (!temEntrega(pedido)) return [];
-  const dele = (linhas || []).filter((l: any) => String(l.pedido_id) === String(pedido.id)).map(daLinha);
+  const dele = (linhas || []).filter((l) => String(l.pedido_id) === String(pedido.id)).map(daLinha);
   const lista = dele.length ? dele : entregasVirtuaisDoPedido(pedido);
   return lista.sort((a, b) => String(a.data_prevista || '9999').localeCompare(String(b.data_prevista || '9999')) || a.fornecedor.localeCompare(b.fornecedor, 'pt-BR'));
 }
@@ -139,8 +139,8 @@ export function resumoDasEntregas(entregas: Entrega[], opcoes: { comAno?: boolea
 export function esperadoDaEntrega(pedido: PedidoCompra, entrega: { itens: number[] | null }): number {
   const itens = itensComPosicao(pedido);
   if (!itens.length) return num(pedido?.quantidade_comprada ?? pedido?.quantidade);
-  const dela = entrega?.itens?.length ? itens.filter((i: any) => entrega.itens!.includes(i.indice)) : itens;
-  return dela.reduce((s: number, i: any) => s + num(i.quantidade_comprada ?? i.quantidade), 0);
+  const dela = entrega?.itens?.length ? itens.filter((i) => entrega.itens!.includes(i.indice)) : itens;
+  return dela.reduce((s: number, i) => s + num(i.quantidade_comprada ?? i.quantidade), 0);
 }
 
 // ── Leitura e gravação ───────────────────────────────────────────────────────
@@ -176,7 +176,7 @@ export function erroDasDatas(datas: DataDeFornecedor[], coleta = false): string 
 export async function gravarEntregas(pedidoId: string, datas: DataDeFornecedor[], user: UsuarioLogado): Promise<{ erro: string | null }> {
   const { data: antigas, error: erroLer } = await supabase.from('compras_entregas').select('id,situacao').eq('pedido_id', pedidoId);
   if (erroLer) return { erro: explicarErroDoBanco(erroLer) };
-  if ((antigas || []).some((l: any) => l.situacao === 'recebida')) return { erro: 'este pedido já tem fornecedor recebido; as datas de quem já chegou não podem ser refeitas' };
+  if ((antigas || []).some((l) => l.situacao === 'recebida')) return { erro: 'este pedido já tem fornecedor recebido; as datas de quem já chegou não podem ser refeitas' };
   if ((antigas || []).length) {
     const { error: erroDel } = await supabase.from('compras_entregas').delete().eq('pedido_id', pedidoId).neq('situacao', 'recebida');
     if (erroDel) return { erro: explicarErroDoBanco(erroDel) };
@@ -207,19 +207,19 @@ export type DoPedidoDepoisDoRecebimento = { numero_nf: string | null; data_receb
  */
 export function fechamentoDoPedido(linhas: any[]): { campos: DoPedidoDepoisDoRecebimento; faltam: string[]; dataDoPedido: string | null; fechou: boolean } {
   const lista = linhas || [];
-  const nfs = [...new Set(lista.map((l: any) => String(l.numero_nf || '').trim()).filter(Boolean))];
-  const dias = lista.map((l: any) => diaDe(l.data_recebimento_real)).filter(Boolean).sort() as string[];
-  const quantidades = lista.filter((l: any) => l.quantidade_recebida != null && l.quantidade_recebida !== '').map((l: any) => num(l.quantidade_recebida));
-  const abertas = lista.filter((l: any) => l.situacao !== 'recebida');
-  const datasAbertas = abertas.map((l: any) => diaDe(l.data_prevista)).filter(Boolean).sort() as string[];
+  const nfs = [...new Set(lista.map((l) => String(l.numero_nf || '').trim()).filter(Boolean))];
+  const dias = lista.map((l) => diaDe(l.data_recebimento_real)).filter(Boolean).sort() as string[];
+  const quantidades = lista.filter((l) => l.quantidade_recebida != null && l.quantidade_recebida !== '').map((l) => num(l.quantidade_recebida));
+  const abertas = lista.filter((l) => l.situacao !== 'recebida');
+  const datasAbertas = abertas.map((l) => diaDe(l.data_prevista)).filter(Boolean).sort() as string[];
   return {
     campos: {
       numero_nf: nfs.length ? nfs.join(' / ') : null,
       data_recebimento_real: dias.length ? dias[dias.length - 1] : null,
       quantidade_recebida: quantidades.length ? quantidades.reduce((a, b) => a + b, 0) : null,
-      tem_divergencia: lista.some((l: any) => l.situacao === 'divergencia'),
+      tem_divergencia: lista.some((l) => l.situacao === 'divergencia'),
     },
-    faltam: abertas.map((l: any) => String(l.fornecedor || '').trim() || 'Fornecedor'),
+    faltam: abertas.map((l) => String(l.fornecedor || '').trim() || 'Fornecedor'),
     dataDoPedido: datasAbertas.length ? datasAbertas[datasAbertas.length - 1] : null,
     fechou: lista.length > 0 && abertas.length === 0,
   };
@@ -272,7 +272,7 @@ export async function receberEntrega(pedido: PedidoCompra, entrega: { id: string
     } else linhas = criadas || [];
   }
 
-  if (linhas.every((l: any) => l.situacao === 'recebida')) {
+  if (linhas.every((l) => l.situacao === 'recebida')) {
     // estado de antes da E2 (pedido ainda "Comprado" com todas as entregas já recebidas): este recebimento fecha o pedido, como antes, sem marcar linha nenhuma
     return {
       erro: null, fechouPedido: r.confere, total: 1, faltam: r.confere ? [] : [String(entrega.fornecedor || 'Fornecedor')], dataDoPedido: null,
@@ -280,7 +280,7 @@ export async function receberEntrega(pedido: PedidoCompra, entrega: { id: string
     };
   }
 
-  const alvo = linhas.find((l: any) => entrega.id ? String(l.id) === String(entrega.id) : String(l.cotacao_id || '') === String(entrega.cotacao_id || '') && String(l.fornecedor) === String(entrega.fornecedor));
+  const alvo = linhas.find((l) => entrega.id ? String(l.id) === String(entrega.id) : String(l.cotacao_id || '') === String(entrega.cotacao_id || '') && String(l.fornecedor) === String(entrega.fornecedor));
   if (!alvo) return falha('a entrega deste fornecedor não foi encontrada; atualize a tela e tente de novo');
   if (alvo.situacao === 'recebida') return falha(`a entrega de ${alvo.fornecedor} já foi recebida (por outra pessoa, talvez); atualize a tela`);
 
@@ -319,7 +319,7 @@ export async function atualizarPedidoAposRecebimento(pedido: PedidoCompra, res: 
 export async function fornecedoresJaRecebidos(pedidoId: string): Promise<{ erro: string | null; recebidos: string[] }> {
   const { data, error } = await supabase.from('compras_entregas').select('fornecedor,situacao').eq('pedido_id', pedidoId);
   if (error) return { erro: explicarErroDoBanco(error), recebidos: [] };
-  return { erro: null, recebidos: (data || []).filter((l: any) => l.situacao === 'recebida').map((l: any) => String(l.fornecedor || '').trim() || 'Fornecedor') };
+  return { erro: null, recebidos: (data || []).filter((l) => l.situacao === 'recebida').map((l) => String(l.fornecedor || '').trim() || 'Fornecedor') };
 }
 
 /** Pedido que volta de "Recebido" para "Comprado" (reprocesso): as entregas voltam a "aguardando" (a NF e o dia ficam como estavam, para consulta). Sem isto a compra refeita seria recusada. */
@@ -384,8 +384,8 @@ export async function sincronizarDataDoPedido(pedidoId: string): Promise<{ erro:
   const { data: linhas, error } = await supabase.from('compras_entregas').select('data_prevista,situacao').eq('pedido_id', pedidoId);
   if (error) return { erro: explicarErroDoBanco(error), data: null };
   if (!linhas?.length) return { erro: null, data: null };
-  const abertas = linhas.filter((l: any) => l.situacao !== 'recebida');
-  const base = (abertas.length ? abertas : linhas).map((l: any) => diaDe(l.data_prevista)).filter(Boolean).sort() as string[];
+  const abertas = linhas.filter((l) => l.situacao !== 'recebida');
+  const base = (abertas.length ? abertas : linhas).map((l) => diaDe(l.data_prevista)).filter(Boolean).sort() as string[];
   const data = base[base.length - 1] || null;
   if (!data) return { erro: null, data: null };
   const { error: erroUp } = await supabase.from('pcp_pedidos_compra').update({ data_prevista_recebimento: data }).eq('id', pedidoId);
@@ -447,7 +447,7 @@ export async function registrarPosicaoDaEntrega(pedido: PedidoCompra, entrega: E
     if (!error) return { erro: null };
     // outra pessoa pode ter criado as linhas no mesmo instante (índice único): vale o que já está no banco
     const { data: dePois, error: erroDePois } = await supabase.from('compras_entregas').select('*').eq('pedido_id', pedido.id);
-    const alvo = (dePois || []).find((l: any) => String(l.cotacao_id || '') === String(entrega.cotacao_id || '') && String(l.fornecedor) === String(entrega.fornecedor));
+    const alvo = (dePois || []).find((l) => String(l.cotacao_id || '') === String(entrega.cotacao_id || '') && String(l.fornecedor) === String(entrega.fornecedor));
     if (erroDePois || !alvo) return { erro: explicarErroDoBanco(error) };
     return registrarPosicaoDaEntrega(pedido, daLinha(alvo), [], user);
   }

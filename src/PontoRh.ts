@@ -95,7 +95,7 @@ export function diasDaPessoa(dias: { dia: string; valores: any }[], hoje: string
 }
 
 // ── 3. O pareamento ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-const soDigitos = (s: any) => String(s ?? '').replace(/\D/g, '');
+const soDigitos = (s: unknown) => String(s ?? '').replace(/\D/g, '');
 export const semAcento = (s: any) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 /** "123.456.789-01" → "***.456.789-**" (o mesmo disfarce que a função de servidor usa para os CPFs da Secullum, para dar para comparar os dois lados). */
@@ -173,8 +173,8 @@ export function situacaoNaSecullum(rh: any, semParIds: string[], idsComPonto: Se
 
 // ── Planilha ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** CSV em português para o Excel (ponto e vírgula e marca UTF-8). */
-export function paraCsv(cabecalho: string[], linhas: any[][]): string {
-  const celula = (c: any) => { const t = String(c ?? ''); return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+export function paraCsv(cabecalho: string[], linhas: unknown[][]): string {
+  const celula = (c: unknown) => { const t = String(c ?? ''); return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   return '﻿' + [cabecalho, ...linhas].map(l => l.map(celula).join(';')).join('\r\n');
 }
 

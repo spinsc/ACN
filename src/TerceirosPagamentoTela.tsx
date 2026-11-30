@@ -26,7 +26,7 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
   const [ocupado, setOcupado] = useState(false);
   const varios = servicos.length > 1;
   const titulo = `Pedir pagamento${varios ? ` (${servicos.length} serviços)` : ''}`;   // o nome da janela para o leitor de tela é o mesmo título que a pessoa vê
-  const set = (k: string, v: string) => setF((a: any) => ({ ...a, [k]: v }));
+  const set = (k: string, v: string) => setF((a) => ({ ...a, [k]: v }));
   const total = somaDosValoresFinais(servicos);
   const ligacoes = [...new Set(servicos.map((s: any) => s.ligacao_rotulo ? `${String(s.ligacao_tipo || '').toUpperCase()} ${s.ligacao_rotulo}`.trim() : '').filter(Boolean))];
 

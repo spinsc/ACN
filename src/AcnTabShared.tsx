@@ -287,7 +287,7 @@ export function OplMovimentadas({ setor }: { setor: string }) {
       setErroOpls(oplsRes.error ? oplsRes.error.message : ''); if (!oplsRes.error) setOpls(oplsRes.data || []); else setOpls([]);
       setErroOperadores(opersRes.error ? opersRes.error.message : '');
       if (!opersRes.error) {
-        const uniq = [...new Set((opersRes.data || []).map((r: any) => r.usuario_nome).filter(Boolean))].sort() as string[];
+        const uniq = [...new Set((opersRes.data || []).map((r) => r.usuario_nome).filter(Boolean))].sort() as string[];
         setOperadores(uniq);
       }
     } catch (e: any) {
@@ -558,8 +558,8 @@ async function lerUnidadesDoLote(opl: string): Promise<{ lista: any[]; erro: str
   // o valor da OP mora em `oples_valores` (V2b do "ver valores no banco", 24/11/2026); quem não pode ver recebe nulo
   const comValores = await anexarValoresDasOps(data || []);
   return { erro: '', lista: comValores.ops
-    .filter((o: any) => /^\/\d+$/.test(String(o.opl).slice(base.length)))
-    .sort((a: any, b: any) => String(a.opl).localeCompare(String(b.opl), 'pt-BR', { numeric: true })) };
+    .filter((o) => /^\/\d+$/.test(String(o.opl).slice(base.length)))
+    .sort((a, b) => String(a.opl).localeCompare(String(b.opl), 'pt-BR', { numeric: true })) };
 }
 async function buscarUnidadesDoLote(opl: string) { return (await lerUnidadesDoLote(opl)).lista; }
 
@@ -803,13 +803,13 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
     const itens = itensPreenchidos(editandoVendido || []);
     if (!itens.length) { alert('A OP precisa de pelo menos 1 item vendido.'); return; }
     const noLote = escopoVendido === 'lote' && qtdLote > 1;
-    if (noLote && !await confirmar(`Aplicar estes itens vendidos nas ${qtdLote} unidades do lote?\n\n${itens.map((v: any) => `• ${v.quantidade}× ${v.nome}`).join('\n')}\n\nCada unidade fica com esta lista (por carro). Unidade já faturada ou cancelada não é mexida.`)) return;
+    if (noLote && !await confirmar(`Aplicar estes itens vendidos nas ${qtdLote} unidades do lote?\n\n${itens.map((v) => `• ${v.quantidade}× ${v.nome}`).join('\n')}\n\nCada unidade fica com esta lista (por carro). Unidade já faturada ou cancelada não é mexida.`)) return;
     const { error } = await supabase.from('oples').update({ itens_vendidos: itens }).eq('id', opl.id);
     if (error) { alert('Não foi possível salvar: ' + error.message); return; }
     await registrarNoHistorico({
       opl_id: opl.id, numero_opl: opl.opl, setor: usuario?.perfil || 'Comercial',
       // a marca de quem separa (Telecom, T2, 22/10/2026) entra no texto: mudar o setor muda quem separa a linha, e isso tem que ficar no histórico
-      evento: `Itens vendidos alterados: ${itens.map((v: any) => `${v.quantidade}× ${v.nome}${v.setor ? ` (separa: ${v.setor})` : ''}`).join('; ')}`,
+      evento: `Itens vendidos alterados: ${itens.map((v) => `${v.quantidade}× ${v.nome}${v.setor ? ` (separa: ${v.setor})` : ''}`).join('; ')}`,
       status_anterior: opl.status_geral, status_novo: opl.status_geral,
       usuario_nome: usuario?.nome || null, usuario_email: usuario?.email || null, data_hora: new Date().toISOString(),
     });
@@ -852,12 +852,12 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   const abrirEdicaoLote = async () => {
     const lote = await lerUnidadesDoLote(opl.opl);
     if (lote.erro) { alert('Não foi possível ler as unidades do lote: ' + lote.erro); return; }
-    const ids = lote.lista.map((u: any) => u.id);
+    const ids = lote.lista.map((u) => u.id);
     if (!ids.length) return;
     const { data: dadosLote, error: erroLote } = await supabase.from('oples').select('*').in('id', ids);
     if (erroLote) { alert('Não foi possível ler as unidades do lote: ' + erroLote.message); return; }
     const data = (await anexarValoresDasOps(dadosLote || [])).ops;
-    setEditandoLote([...(data || [])].sort((a: any, b: any) => String(a.opl).localeCompare(String(b.opl), 'pt-BR', { numeric: true })));
+    setEditandoLote([...(data || [])].sort((a, b) => String(a.opl).localeCompare(String(b.opl), 'pt-BR', { numeric: true })));
   };
 
   // Lote: só mostra o "Resumo do lote" se houver unidades /NN desta base
@@ -1034,7 +1034,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
         <OplAcompModal
           referenciaId={opl.opl}
           outrasChaves={[{ tipo: 'opl', id: String(opl.id) }]}
-          irmas={unidadesDoLote.map((u: any) => ({ numero: String(u.opl), desc: `OP ${u.opl}${u.cliente_nome ? ' — ' + u.cliente_nome : ''}` }))}
+          irmas={unidadesDoLote.map((u) => ({ numero: String(u.opl), desc: `OP ${u.opl}${u.cliente_nome ? ' — ' + u.cliente_nome : ''}` }))}
           referenciaDesc={`OP ${opl.opl}${opl.cliente_nome ? ' — ' + opl.cliente_nome : ''}`}
           referenciaType="op"
           setor={String(usuario?.perfil || 'Sistema').replace(/^Gerente\s+/i, '')}
@@ -1977,7 +1977,7 @@ export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string
                 <div>
                   <div className="acn-ats-dm-hist-rot">Histórico de Ações</div>
                   <div className="acn-ats-dm-hist">
-                    {logs.map((l: any, i: number) => (
+                    {logs.map((l, i: number) => (
                       <div key={i} className="acn-ats-dm-hist-it">
                         <div className="acn-ats-dm-hist-hora">
                           {l.hora ? new Date(l.hora).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—'}

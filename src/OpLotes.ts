@@ -14,7 +14,7 @@
 // lançamento único para o lote inteiro) — se já vierem com valores distintos por
 // veículo, respeita como está.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { loteNasceuDoFluxoMisto } from './FluxoMisto';
 import { anexarValoresDasOps } from './OpValores';
 import type { Opl } from './OpTipo';
@@ -25,15 +25,15 @@ export const baseOplDe = (opl: any): string => String(opl || '').replace(/\/\d+$
 /** Por base de OP, em quantos veículos o valor do lote deve ser dividido (só entram os lotes de fato). */
 export function divisorPorBaseDeLote(todasOps: any[]): Record<string, number> {
   const gruposBase: Record<string, any[]> = {};
-  (todasOps || []).forEach((o: any) => { (gruposBase[baseOplDe(o.opl)] ||= []).push(o); });
+  (todasOps || []).forEach((o) => { (gruposBase[baseOplDe(o.opl)] ||= []).push(o); });
   const divisorPorBase: Record<string, number> = {};
   Object.entries(gruposBase).forEach(([base, itens]) => {
     if (itens.length <= 1) return;
     // 27/10/2026 (fluxo misto, M2): lote que nasceu do fluxo misto (parte adaptada, parte enviada) já guarda o valor de CADA unidade (a venda foi dividida na criação, e a M.O. só nas que produzem);
     // dividir de novo pelo nº de unidades, contando as de envio, pagaria comissão a menos. Lote antigo (inclusive o que mistura envio com unidades sem fluxo) continua como estava.
     if (loteNasceuDoFluxoMisto(itens)) return;
-    const mdoVals = new Set(itens.map((i: any) => i.valor_mao_de_obra).filter((v: any) => v != null));
-    const totVals = new Set(itens.map((i: any) => i.valor_total).filter((v: any) => v != null));
+    const mdoVals = new Set(itens.map((i) => i.valor_mao_de_obra).filter((v) => v != null));
+    const totVals = new Set(itens.map((i) => i.valor_total).filter((v) => v != null));
     if (mdoVals.size <= 1 && totVals.size <= 1) divisorPorBase[base] = itens.length;
   });
   return divisorPorBase;

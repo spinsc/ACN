@@ -18,7 +18,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mdiAlertOutline, mdiDeleteOutline, mdiRefresh } from '@mdi/js';
-import { supabase } from './supabaseClient';
+import { bancoDinamico as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { anexarValoresDosFretes, anexarValoresDasCotacoesDeFrete, anexarValoresDoFaturamento } from './FreteValores';
 import { confirmar, mostrarAviso } from './Feedback';
@@ -175,7 +175,7 @@ const getDataCol = (r: any) => r.data_abertura || r.criado_em || r.data_interaca
 
 // 26/11/2026 (V4d do "ver valores no banco"): as colunas de dinheiro destas três tabelas ficam sempre nulas; o valor mora nas tabelas `*_valores`. Sem recolocá-lo a lista mostraria "—"
 // e o JSON do registro, nulo. A cópia na Lixeira do que se deleta pela seleção leva o valor junto.
-async function recolocarValores(tabela: string, linhas: any[]) {
+async function recolocarValores(tabela: string, linhas: unknown[]) {
   const r = tabela === 'pcp_pedidos_faturamento' ? await anexarValoresDoFaturamento(linhas).then(x => ({ linhas: x.faturamentos, erro: x.erro }))
     : tabela === 'pcp_cotacoes_fretes' ? await anexarValoresDasCotacoesDeFrete(linhas).then(x => ({ linhas: x.cotacoes, erro: x.erro }))
     : tabela === 'pcp_fretes' ? await anexarValoresDosFretes(linhas).then(x => ({ linhas: x.fretes, erro: x.erro }))
@@ -272,13 +272,13 @@ export function PainelDados() {
       const bk = await guardarNaLixeira(tabelaAtiva, linhas);
       if (!bk.ok) { mostrarAviso(`Nada foi deletado: não foi possível guardar a cópia na Lixeira (${bk.erro}).`, 'erro'); return; }
       const { error, data } = await supabase.from(tabelaAtiva).delete().in('id', ids).select('id');
-      const apagados = new Set((data || []).map((x: any) => String(x.id)));
+      const apagados = new Set((data || []).map((x) => String(x.id)));
       if (error || apagados.size === 0) {
         await tirarDaLixeira(bk.itens);
         mostrarAviso(`Não foi possível deletar: ${error ? explicarErroDoBanco(error) : 'o banco não apagou nenhum registro (você não tem permissão ou eles já não existem)'}. Nada foi deletado.`, 'erro');
         return;
       }
-      const sobras = bk.itens.filter((b: any) => !apagados.has(String(b.registro_id)));
+      const sobras = bk.itens.filter((b) => !apagados.has(String(b.registro_id)));
       if (sobras.length) await tirarDaLixeira(sobras);
       setSelecionados(new Set());
       if (apagados.size < ids.length) mostrarAviso(`Só ${apagados.size} de ${ids.length} registro(s) foram deletados; os outros continuam na tabela.`, 'erro');

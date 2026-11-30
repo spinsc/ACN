@@ -9,7 +9,7 @@
 const carregarXlsx = () => import('xlsx');
 
 export type ColunaPlanilha = { rotulo: string; formato?: 'texto' | 'moeda' | 'inteiro' | 'percentual'; largura?: number };
-export type FolhaPlanilha = { nome: string; colunas: ColunaPlanilha[]; linhas: any[][] };
+export type FolhaPlanilha = { nome: string; colunas: ColunaPlanilha[]; linhas: unknown[][] };
 
 // percentual: a célula guarda a fração (0,455) e o Excel mostra 45,5%
 const FORMATO: Record<string, string> = { moeda: '"R$" #,##0.00', inteiro: '0', percentual: '0.0%' };

@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useRef } from 'react';
 import { confirmarRemocao } from './Feedback';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
 import { LinkDeArquivo, ImagemPrivada } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { explicarErroDeEnvio } from './ErroDeArquivo';
@@ -26,7 +26,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 const BUCKET = 'acn-media';
 
 /** Nome de arquivo que o storage aceita sem reclamar de acento e espaço. */
-function nomeSeguro(nome: any) {
+function nomeSeguro(nome: unknown) {
   const p = String(nome || '').lastIndexOf('.');
   const ext = p >= 0 ? String(nome).slice(p).toLowerCase() : '.jpg';
   const base = (p >= 0 ? String(nome).slice(0, p) : String(nome))
@@ -35,7 +35,7 @@ function nomeSeguro(nome: any) {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${base || 'foto'}${ext}`;
 }
 
-const fmtTam = (n: any) => {
+const fmtTam = (n: unknown) => {
   const b = Number(n) || 0;
   if (!b) return '';
   if (b < 1024) return `${b} B`;
@@ -115,7 +115,7 @@ export default function FotosVeiculo({ valor = [], onChange, currentUser, pasta 
 }
 
 /** Miniaturas das fotos, para as telas que só mostram. */
-export function FotosVeiculoVer({ fotos = [], tamanho = 64 }: { fotos?: any; tamanho?: any }) {
+export function FotosVeiculoVer({ fotos = [], tamanho = 64 }: { fotos?: unknown; tamanho?: unknown }) {
   const lista = Array.isArray(fotos) ? fotos : [];
   if (!lista.length) return null;
   return (

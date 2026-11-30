@@ -183,7 +183,7 @@ export function proximasDatas(hoje: string, datasDaEmpresa: any[], { limite = 5,
   const ano = +hoje.slice(0, 4);
   const ate = somarDias(hoje, dias);
   const feriados = [...feriadosDoAno(ano), ...feriadosDoAno(ano + 1)].map(f => ({ ...f, detalhe: `${DIAS_DA_SEMANA[diaDaSemana(f.data)]} · ${f.detalhe}` }));
-  const empresa: DataDoCalendario[] = (datasDaEmpresa || []).map((d: any) => ({
+  const empresa: DataDoCalendario[] = (datasDaEmpresa || []).map((d) => ({
     data: String(d.data).slice(0, 10), titulo: d.titulo, hora: d.hora || null, tipo: 'empresa' as const,
     detalhe: [horaCurta(d.hora), d.local].filter(Boolean).join(' · ') || DIAS_DA_SEMANA[diaDaSemana(String(d.data).slice(0, 10))],
   }));
@@ -258,7 +258,7 @@ export type ClimaMontado = {
 export function montarClima(json: any): ClimaMontado | null {
   const c = json?.current, d = json?.daily;
   if (!c || !d || !Array.isArray(d.time) || !d.time.length) return null;
-  const n = (v: any) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   if (n(c.temperature_2m) == null || n(c.weather_code) == null) return null;
   const dias = d.time.map((data: string, i: number) => {
     const t = climaDoCodigo(d.weather_code?.[i]);

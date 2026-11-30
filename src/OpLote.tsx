@@ -109,7 +109,7 @@ function PainelItensDoLote({ base, usuario, aoFechar, aoSalvar }: any) {
   const salvarAgora = async () => {
     const lista = itensPreenchidos(itens || []);
     if (!lista.length) { mostrarAviso('O lote precisa de pelo menos 1 item vendido.', 'atencao'); return; }
-    if (!await confirmar(`Aplicar estes itens vendidos nas ${unidades.length} unidades do lote ${base}?\n\n${lista.map((v: any) => `• ${v.quantidade}× ${v.nome}`).join('\n')}\n\nCada unidade fica com esta lista (por carro). Unidade já faturada ou cancelada não é mexida.`)) return;
+    if (!await confirmar(`Aplicar estes itens vendidos nas ${unidades.length} unidades do lote ${base}?\n\n${lista.map((v) => `• ${v.quantidade}× ${v.nome}`).join('\n')}\n\nCada unidade fica com esta lista (por carro). Unidade já faturada ou cancelada não é mexida.`)) return;
     setSalvando(true);
     try {
       const r = await aplicarNoLote({ op: lotePorBase(base), mudados: { itens_vendidos: lista }, usuario, ehGerente: ehAdminOuGerente(usuario), origem: 'Itens vendidos alterados (tela do lote)' });
@@ -183,7 +183,7 @@ function PainelDadosDoLote({ base, usuario, aoFechar, aoSalvar }: any) {
     try { await salvarAgora(); } finally { travado.current = false; setSalvando(false); }
   };
   const salvarAgora = async () => {
-    const mudados: Record<string, any> = {};
+    const mudados: Record<string, unknown> = {};
     for (const c of campos) {
       const bruto = String(v[c.campo] ?? '').trim();
       if (!bruto) continue;

@@ -5,7 +5,7 @@
 // fazer com o formulário. Regras e frases: AvisosRegras.ts. Permissão (só Admin publica; editar, desativar e excluir só o autor ou DEV): utils/permissoes.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useRef, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { confirmar, mostrarAviso } from './Feedback';
 import { podeMexerNoAviso, podePublicarAviso } from './utils/permissoes';
@@ -36,14 +36,14 @@ export function useGravacaoTravada(aoTerminar: () => Promise<void>) {
 /** Publica (sem `editId`) ou salva a edição. Devolve `true` só se o banco confirmou a linha; em qualquer outro caso o aviso já foi dado e o formulário deve ficar como está. */
 export async function salvarAviso({ form, editId, avisos, usuario }: { form: any; editId: string | null; avisos: any[]; usuario: UsuarioLogado }): Promise<boolean> {
   if (faltaTextoNoAviso(form)) return false;
-  const alvo = editId ? avisos.find((x: any) => x.id === editId) : null;
+  const alvo = editId ? avisos.find((x) => x.id === editId) : null;
   if (editId ? !(alvo && podeMexerNoAviso(usuario, alvo)) : !podePublicarAviso(usuario)) { mostrarAviso(MSG_SEM_PERMISSAO, 'erro'); return false; }
   const v = validadeDoAviso(form);
   if (v.invalida) { mostrarAviso(MSG_VALIDADE_INVALIDA, 'atencao'); return false; }
   // aviso com validade que já passou nasce expirado: ninguém o veria (suposição minha: perguntar, não barrar)
   if (v.passada && !await confirmar(perguntaValidadePassada(v.data as Date))) return false;
   const payload: any = payloadDoAviso(form, v.expira);
-  let r: any;
+  let r: unknown;
   if (editId) {
     // editar NÃO mexe em "ativo": antes o payload forçava ativo:true e editar um aviso desativado o reativava
     r = await supabase.from(TABELA_AVISOS).update(payload).eq('id', editId).select('id');

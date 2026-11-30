@@ -73,8 +73,8 @@ function VisaoHoje({ devem, dados, hoje, semParIds, abrir }: { devem?: any; dado
     return { p, v, sit, horario };
   }).sort((a: any, b: any) => (PESO[a.sit.id] ?? 8) - (PESO[b.sit.id] ?? 8) || porNome(a.p, b.p)), [devem, dados, hoje, semParIds, agoraMin]);
   const grupo = (l: any) => ['trabalhando'].includes(l.sit.id) ? 'trabalhando' : ['saiu', 'completo'].includes(l.sit.id) ? 'saiu' : l.sit.id === 'ainda_nao_bateu' ? 'nao_bateu' : l.sit.id === 'antes_do_horario' ? 'mais_tarde' : 'outros';
-  const conta = (g: any) => linhas.filter((l: any) => grupo(l) === g).length;
-  const vistas = filtro === 'todos' ? linhas : linhas.filter((l: any) => grupo(l) === filtro);
+  const conta = (g: unknown) => linhas.filter((l: unknown) => grupo(l) === g).length;
+  const vistas = filtro === 'todos' ? linhas : linhas.filter((l: unknown) => grupo(l) === filtro);
   if (!devem.length) return <Faixa tom="info">Nenhum CLT da Detech ativo no cadastro do RH.</Faixa>;
   return (
     <>
@@ -326,7 +326,7 @@ function VisaoExtras({ devem, dados, mes, hoje, abrir }: { devem?: any; dados?: 
                 </tr>
               )];
             })}
-            <tr className="acn-linha-total"><td>Total da equipe</td><td></td>{colunas.map(c => <td key={c} className="num">{paraTexto(linhas.reduce((s: any, l: any) => s + (l.ex.partes.find((y: any) => y.coluna === c)?.min || 0), 0))}</td>)}<td className="num">{paraTexto(total)}</td><td className="num">{linhas.reduce((s: any, l: any) => s + l.dias.length, 0)}</td><td></td></tr>
+            <tr className="acn-linha-total"><td>Total da equipe</td><td></td>{colunas.map(c => <td key={c} className="num">{paraTexto(linhas.reduce((s: unknown, l: any) => s + (l.ex.partes.find((y: any) => y.coluna === c)?.min || 0), 0))}</td>)}<td className="num">{paraTexto(total)}</td><td className="num">{linhas.reduce((s: any, l: any) => s + l.dias.length, 0)}</td><td></td></tr>
           </tbody>
         </table>
       </div>
@@ -476,7 +476,7 @@ export default function RelogioPonto({ funcionarios, desligados, currentUser, on
   const [meses, setMeses] = useState<any[]>([]);
   const [aberta, setAberta] = useState<any>(null);
   const [rodadas, setRodadas] = useState<any[]>([]);
-  const [usuarios, setUsuarios] = useState<any[]>([]);
+  const [usuarios, setUsuarios] = useState<unknown[]>([]);
   const [erroUsuarios, setErroUsuarios] = useState('');
   const [versao, setVersao] = useState(0);
   const [atualizando, setAtualizando] = useState(false);
@@ -512,7 +512,7 @@ export default function RelogioPonto({ funcionarios, desligados, currentUser, on
   const ultimaComDetalhe = rodadas.find(r => r.terminada_em && r.detalhes);
   const semParIds = ultimaComDetalhe?.detalhes?.sem_par || [];
   const idsComPonto = useMemo(() => new Set([...dadosAtuais.totais.keys()]), [dadosAtuais]);
-  const pendenciasVinculo = useMemo(() => devem.filter((p: any) => situacaoNaSecullum(p, semParIds, idsComPonto).id !== 'ok' && situacaoNaSecullum(p, semParIds, idsComPonto).id !== 'sem_leitura' || !ligacaoDoUsuario(p, usuarios).usuario).length, [devem, semParIds, idsComPonto, usuarios]);
+  const pendenciasVinculo = useMemo(() => devem.filter((p: unknown) => situacaoNaSecullum(p, semParIds, idsComPonto).id !== 'ok' && situacaoNaSecullum(p, semParIds, idsComPonto).id !== 'sem_leitura' || !ligacaoDoUsuario(p, usuarios).usuario).length, [devem, semParIds, idsComPonto, usuarios]);
 
   if (!perm) return <Carregando />;
   if (perm.erro) return <Faixa tom="erro">Não foi possível conferir as suas permissões do ponto: {perm.erro}</Faixa>;

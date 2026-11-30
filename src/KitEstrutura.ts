@@ -7,7 +7,7 @@
 // partir dele. O kit responde pela COMPOSIÇÃO; custo, markup e demais valores são
 // de cada formação de preço.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoCotacoes as supabase } from './banco';
 import { anexarValoresAoItemEmbutido, anexarValoresAosItens } from './CadastroItensValores';
 
 export type LinhaKit = {
@@ -104,7 +104,7 @@ export async function kitsQueUsam(produtoId: string) {
     .select('pai:cadastro_produtos!produto_id(id, codigo, nome)')
     .eq('produto_filho_id', produtoId);
   const porId = new Map<string, any>();
-  (data || []).forEach((l: any) => { if (l.pai) porId.set(l.pai.id, l.pai); });
+  (data || []).forEach((l) => { if (l.pai) porId.set(l.pai.id, l.pai); });
   return [...porId.values()];
 }
 
@@ -124,7 +124,7 @@ export async function usosDoKitComErro(produtoId: string) {
     supabase.from('cotacoes_precos').select('id, nome, numero_cotacao, status').contains('itens', JSON.stringify([{ kit_id: produtoId }])),
   ]);
   const porId = new Map<string, any>();
-  (a.data || []).forEach((l: any) => { if (l.pai) porId.set(l.pai.id, l.pai); });
+  (a.data || []).forEach((l) => { if (l.pai) porId.set(l.pai.id, l.pai); });
   const kits = [...porId.values()];
   const formacoes = b.data || [];
   return { kits, formacoes, bloqueado: kits.length > 0 || formacoes.length > 0, erro: a.error?.message || b.error?.message || '' };

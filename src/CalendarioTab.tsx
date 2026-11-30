@@ -309,7 +309,7 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
   const eventosPorDia = useMemo(() => {
     const map: Record<string, any[]> = {};
     const hoje = hojeStr();
-    linhas.forEach((r: any) => {
+    linhas.forEach((r) => {
       const tipo = r.fonte;
       const setorDoEvento = tipo === 'compromisso' ? (r.extra?.setor || 'geral') : (SETOR_POR_FONTE[tipo] || 'geral');
       if (setorFiltro !== 'todos' && setorDoEvento !== setorFiltro) return;
@@ -335,7 +335,7 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
     return map;
   }, [linhas, setorFiltro, currentUser?.email]);
 
-  const totalEventos = Object.values(eventosPorDia).reduce((n: number, l: any) => n + l.length, 0);
+  const totalEventos = Object.values(eventosPorDia).reduce((n: number, l) => n + l.length, 0);
 
   // ── Navegação ─────────────────────────────────────────────────────────────
   const irHoje = () => setCursor(new Date());

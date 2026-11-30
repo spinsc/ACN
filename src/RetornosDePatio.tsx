@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { Botao, Selo, Faixa, hojeISO } from './Interface';
 import { mdiCarArrowRight } from '@mdi/js';
 

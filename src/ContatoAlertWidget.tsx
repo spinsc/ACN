@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { hojeISO, diaISO, Botao } from './Interface';
 import Icone from './Icone';
 import { mdiBellRingOutline, mdiCalendarOutline, mdiClockOutline, mdiAccountOutline, mdiCellphone, mdiDomain, mdiCheck, mdiClose } from '@mdi/js';
@@ -141,7 +141,7 @@ export default function ContatoAlertWidget({ currentUser }: { currentUser: Usuar
     const novos15 = data.filter(c => {
       if (c.prox_contato !== hoje) return false;
       if (!c.hora_prox_contato) return false;
-      if (isDismissed(c.id, '15min')) return false;
+      if (isDismissed(c.id!, '15min')) return false;
       const horaC = horaParaMinutos(c.hora_prox_contato);
       if (horaC === null) return false;
       const diff = horaC - agora; // positivo = ainda não chegou, negativo = passou
@@ -151,7 +151,7 @@ export default function ContatoAlertWidget({ currentUser }: { currentUser: Usuar
     // 2 dias antes: prox_contato === daqui 2 dias
     const novos2d = data.filter(c => {
       if (c.prox_contato !== em2d) return false;
-      if (isDismissed(c.id, '2dias')) return false;
+      if (isDismissed(c.id!, '2dias')) return false;
       return true;
     });
 

@@ -68,7 +68,7 @@ const estaAberto = (s: any) => {
  *  (`.maybeSingle()`, `data: Row`) — sem isso o TS inferia T como "a lista
  *  inteira" nas consultas em lista, e `tentar` devolvia lista de listas em vez
  *  de lista de linhas (pendência de 22/09/2026, só não estourava build porque
- *  quase todo uso é com `(d: any) =>`). */
+ *  quase todo uso é com `(d) =>`). */
 type LinhaDe<D> = D extends (infer L)[] ? L : D;
 
 /** Roda as consultas em paralelo e nunca deixa uma falha derrubar o dossiê.
@@ -199,8 +199,8 @@ export async function vinculosDaOp(op: Opl, falhas?: string[]): Promise<ItemVinc
     data: d.data_abertura, valor: d.valor_compra ?? null,
     porTexto, aberto: estaAberto(d.status),
   });
-  setoriais.forEach((d: any) => demandaSetorial(d));
-  setoriaisTexto.forEach((d: any) => demandaSetorial(d, true));
+  setoriais.forEach((d) => demandaSetorial(d));
+  setoriaisTexto.forEach((d) => demandaSetorial(d, true));
 
   [...avulsasDiretas, ...avulsasLista].forEach((d: any) => push({
     grupo: 'demanda', tipo: 'demandas_avulsas', id: d.id, numero: null,
@@ -217,24 +217,24 @@ export async function vinculosDaOp(op: Opl, falhas?: string[]): Promise<ItemVinc
     data: c.data_criacao, valor: c.valor_compra ?? null,
     porTexto, aberto: estaAberto(c.status_compra),
   });
-  compras.forEach((c: any) => compra(c));
-  comprasTexto.forEach((c: any) => compra(c, true));
+  compras.forEach((c) => compra(c));
+  comprasTexto.forEach((c) => compra(c, true));
 
-  fretes.forEach((f: any) => push({
+  fretes.forEach((f) => push({
     grupo: 'frete', tipo: 'pcp_fretes', id: f.id, numero: f.numero_cte,
     titulo: txt(f.descricao) || `Frete para ${f.destino || '—'}`,
     status: f.status, setor: 'Logística', responsavel: f.transportadora,
     data: f.criado_em, valor: f.valor_frete ?? null, aberto: estaAberto(f.status),
   }));
 
-  cqs.forEach((a: any) => push({
+  cqs.forEach((a) => push({
     grupo: 'qualidade', tipo: 'cq_auditorias', id: a.id, numero: a.numero_opl,
     titulo: `Auditoria CQ — ${a.resultado || '—'}`, descricao: a.observacoes,
     status: a.resultado, setor: 'CQ', responsavel: a.auditor_nome,
     data: a.data_auditoria, aberto: false,
   }));
 
-  devs.forEach((d: any) => push({
+  devs.forEach((d) => push({
     grupo: 'engenharia', tipo: 'engenharia_desenvolvimento', id: d.id, numero: d.numero_opl,
     titulo: txt(d.titulo) || 'Desenvolvimento', descricao: d.descricao,
     status: d.concluida ? 'Concluído' : 'Em desenvolvimento', setor: 'Engenharia',
@@ -247,10 +247,10 @@ export async function vinculosDaOp(op: Opl, falhas?: string[]): Promise<ItemVinc
     status: t.status, setor: 'Engenharia', responsavel: t.responsavel_nome,
     data: t.criado_em, porTexto, aberto: estaAberto(t.status),
   });
-  tarefas.forEach((t: any) => tarefa(t));
-  tarefasPorMencao.forEach((t: any) => tarefa(t, true));
+  tarefas.forEach((t) => tarefa(t));
+  tarefasPorMencao.forEach((t) => tarefa(t, true));
 
-  ajustes.forEach((a: any) => push({
+  ajustes.forEach((a) => push({
     grupo: 'ajuste', tipo: 'ajustes_trabalhos', id: a.id, numero: a.numero_ajuste,
     titulo: txt(a.descricao_defeito) || txt(a.descricao) || 'Ajuste',
     status: a.status_ajuste || a.status, setor: a.setor_origem || a.setor,
@@ -258,13 +258,13 @@ export async function vinculosDaOp(op: Opl, falhas?: string[]): Promise<ItemVinc
     porTexto: true, aberto: estaAberto(a.status_ajuste || a.status),
   }));
 
-  anexos.forEach((a: any) => push({
+  anexos.forEach((a) => push({
     grupo: 'anexo', tipo: 'opl_anexos', id: a.id, numero: null,
     titulo: txt(a.nome) || 'Anexo', descricao: String(a.url || '').startsWith('privado:') ? (a.tipo || '') : a.url,   // o valor privado não é um endereço que a pessoa leia (B2, 26/11/2026)
     setor: a.setor, responsavel: a.criado_por, data: a.criado_em, aberto: false,
   }));
 
-  agendas.forEach((a: any) => push({
+  agendas.forEach((a) => push({
     grupo: 'agendamento', tipo: 'agendamentos_manutencao', id: a.id, numero: a.numero_opl,
     titulo: `Manutenção agendada${a.periodo ? ` (${a.periodo})` : ''}`, descricao: a.observacoes,
     setor: 'Produção', responsavel: a.agendado_por, data: a.data_agendamento,
@@ -352,7 +352,7 @@ export async function buscarOps(termo: string, falhas?: string[]) {
   if (!cards.length) return [];
   return tentar(supabase.from('oples')
     .select('id,opl,cliente_nome,modelo,status_geral,data_entrada')
-    .in('crm_oportunidade_id', cards.map((c: any) => c.id)).order('opl'), falhas, 'busca de OPs');
+    .in('crm_oportunidade_id', cards.map((c) => c.id)).order('opl'), falhas, 'busca de OPs');
 }
 
 /** Quando recebe o id (texto) e o banco recusa a leitura da OP, LANÇA o erro: "OP não encontrada" é só para OP que não existe (12e80, 25/11/2026). */
@@ -386,7 +386,7 @@ export async function carregarDossie(opOuId: any) {
   return {
     op, origem, vinculos, logs, acompanhamentos: acomps,
     falhas: [...new Set(falhas)],
-    irmas: irmas.filter((x: any) => !igual(x.opl, op.opl)),
+    irmas: irmas.filter((x) => !igual(x.opl, op.opl)),
     pendencias: pendenciasEmAberto(vinculos),
     tempos: temposDaOp(op),
     marcos: marcosDaOp(op),

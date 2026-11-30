@@ -59,7 +59,7 @@ export function SecaoPecasGarantia({ g, conduz, executar, ocupado, currentUser }
             <div className="acn-ajuda">Último movimento em {diaBR(ult?.data)}{pend ? ` — há ${pend.dias} dia${pend.dias === 1 ? '' : 's'}` : ''}{ult?.rastreio ? ` · rastreio ${ult.rastreio}` : ''}{ult?.nota ? ` · ${ult.nota}` : ''}</div>
             <details className="acn-dev-historico">
               <summary>Trilha da peça ({p.movimentos.length})</summary>
-              <ul>{[...p.movimentos].reverse().map((m: any, i: number) => (
+              <ul>{[...p.movimentos].reverse().map((m, i: number) => (
                 <li key={i}><span className="acn-ajuda">{diaBR(m.data)} · {m.por}</span><div>{SITUACOES_PECA[m.situacao]}{m.rastreio ? ` — rastreio ${m.rastreio}` : ''}{m.nota ? ` — ${m.nota}` : ''}</div></li>
               ))}</ul>
             </details>
@@ -142,7 +142,7 @@ export function SecaoApontamentos({ g, conduz, executar, ocupado, currentUser }:
       {lista.length === 0 && !editando && <div className="acn-ajuda">O diário técnico: dia, técnico, horas, a falha encontrada, a solução adotada e as peças aplicadas.</div>}
       {lista.length > 0 && !editando && (
         <>
-          {[...lista].reverse().map((a: any) => (
+          {[...lista].reverse().map((a) => (
             <div key={a.id} className="acn-gar-pedido" data-apontamento>
               <div><strong>{diaBR(a.data)}</strong> · {a.tecnico} · {String(a.horas).replace('.', ',')} h</div>
               <div className="acn-gar-texto"><strong>Falha:</strong> {a.falha}</div>

@@ -409,7 +409,7 @@ export function HistoricoDaDemanda({ demanda }: any) {
     <details className="acn-dev-historico">
       <summary>Histórico da demanda ({itens.length})</summary>
       <ul>
-        {itens.map((e: any, i: number) => (
+        {itens.map((e, i: number) => (
           <li key={i}><span className="acn-ajuda">{fmtDtHr(e.em)} · {e.por}</span><div>{frasePorEvento(e)}</div></li>
         ))}
       </ul>

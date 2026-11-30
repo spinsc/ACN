@@ -13,7 +13,7 @@ import { mostrarAviso } from './Feedback';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { useRegistroNoEndereco, lerPorCodigo, tirarEnderecoDoRegistro } from './RegistroNoEndereco';   // 26/11/2026 (Fase 5 do plano de endereços): o serviço aberto tem endereço (#/terceiros/servico/<código>)
-import { supabase } from './supabaseClient';
+import { bancoTerceiros as supabase } from './banco';
 import { lerTipos, lerPrestadores } from './TerceirosModelo';
 import { podeGerirPrestadoresDeTerceiros, podeEditarTiposDeTerceiros, podeEditarModeloDoContrato } from './utils/permissoes';
 import { PrestadoresDeTerceiros } from './TerceirosPrestadores';
@@ -45,7 +45,7 @@ import './terceiros.css';
 
 const VAZIO = { lista: [] as any[], erro: null as string | null, lido: false };
 const SERVICOS_VAZIOS = { lista: [] as any[], erro: null as string | null, lido: false, escondidos: 0, desde: null as string | null };
-const CONFIG_VAZIA = { config: null as any, erro: null as string | null, lido: false };
+const CONFIG_VAZIA = { config: null, erro: null as string | null, lido: false };
 const CHAVE_DA_VISAO = 'acn_terceiros_visao';
 const UM_MINUTO = 60000;   // a regra do custo do banco: uma consulta por minuto por tela, no máximo (CLAUDE.md, "Custo do banco")
 
@@ -64,7 +64,7 @@ const idsParaLer = (ids: any[], conhecidos: Map<string, any>, encerrado: (v: any
 /** Junta o que a leitura trouxe ao que a tela já sabia. Leitura recusada mantém o de antes e guarda o erro; o que foi pedido e não voltou (demanda apagada) sai do mapa. */
 const mesclarLeitura = (antes: any, lida: any, pedidos: string[], tudo: boolean) => {
   if (lida.erro) return { mapa: antes.mapa, erro: lida.erro, lido: true };
-  const mapa = tudo ? new Map<string, any>() : new Map<string, any>(antes.mapa);
+  const mapa = tudo ? new Map<string, unknown>() : new Map<string, unknown>(antes.mapa);
   for (const id of pedidos) mapa.delete(id);
   for (const [id, v] of lida.mapa) mapa.set(id, v);
   return { mapa, erro: null, lido: true };
@@ -161,8 +161,8 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
           return;
         }
       }
-      idsDemandas = idsParaLer(r.lista.map((s: any) => s.pagamento_demanda_id), demandasRef.current.mapa, demandaEstaEncerrada, contar);
-      idsSaidas = idsParaLer(r.lista.map((s: any) => s.vistoria_id), saidasRef.current.mapa, saidaEstaEncerrada, contar);
+      idsDemandas = idsParaLer(r.lista.map((s) => s.pagamento_demanda_id), demandasRef.current.mapa, demandaEstaEncerrada, contar);
+      idsSaidas = idsParaLer(r.lista.map((s) => s.vistoria_id), saidasRef.current.mapa, saidaEstaEncerrada, contar);
       if (idsDemandas.length) { d = await lerDemandasDePagamento(idsDemandas); if (!montada.current) return; }
       if (idsSaidas.length) { sa = await lerSaidasPorId(idsSaidas); if (!montada.current) return; }
       if ((d || sa) && v !== versaoLocal.current) {
@@ -171,8 +171,8 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       }
       // O veículo de cada serviço (26/11/2026) vem da OP ou da OS: o carro quase não muda, então na atualização de minuto em minuto só se lê o que ainda não se sabe
       // (a leitura completa fica para a abertura da tela e o botão Atualizar). Leitura que falha NÃO apaga o que já se sabia: avisa e o serviço sem dado fica "veículo não lido".
-      const faltam = r.lista.filter((s: any) => (s.ligacao_tipo === 'op' || s.ligacao_tipo === 'os') && s.ligacao_id && (contar || !veiculosRef.current.mapa[s.ligacao_id]))
-        .map((s: any) => ({ tipo: s.ligacao_tipo, id: s.ligacao_id }));
+      const faltam = r.lista.filter((s) => (s.ligacao_tipo === 'op' || s.ligacao_tipo === 'os') && s.ligacao_id && (contar || !veiculosRef.current.mapa[s.ligacao_id]))
+        .map((s) => ({ tipo: s.ligacao_tipo, id: s.ligacao_id }));
       if (faltam.length) {
         const ve = await lerVeiculosDasLigacoes(faltam);
         if (!montada.current) return;
@@ -188,8 +188,8 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     if (o) setOrdens((antes: any) => (o.erro ? { ...antes, erro: o.erro, lido: true } : { lista: o.lista, erro: null, lido: true }));
     else if (!r.erro) setOrdens((antes: any) => (antes.lido ? antes : { ...antes, lido: true }));
     if (!r.erro) {
-      setDemandas((antes: any) => (d ? mesclarLeitura(antes, d, idsDemandas, contar) : semNadaParaLer(antes, contar)));
-      setSaidas((antes: any) => (sa ? mesclarLeitura(antes, sa, idsSaidas, contar) : semNadaParaLer(antes, contar)));
+      setDemandas((antes: unknown) => (d ? mesclarLeitura(antes, d, idsDemandas, contar) : semNadaParaLer(antes, contar)));
+      setSaidas((antes: unknown) => (sa ? mesclarLeitura(antes, sa, idsSaidas, contar) : semNadaParaLer(antes, contar)));
     }
   }, []);
 
@@ -224,7 +224,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   const verValor = veValores(currentUser);
 
   const visiveis = useMemo(
-    () => lista.filter((s: any) => passaNosFiltros(s, filtros, { u: currentUser, hoje, tipos: mapaTipos, prestadores: mapaPrestadores, choques })),
+    () => lista.filter((s) => passaNosFiltros(s, filtros, { u: currentUser, hoje, tipos: mapaTipos, prestadores: mapaPrestadores, choques })),
     [lista, filtros, mapaTipos, mapaPrestadores, choques, hoje, currentUser],
   );
   const contagens = useMemo(
@@ -320,7 +320,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   /** Ligou: lê a saída escolhida antes de mostrar (senão o serviço apareceria um instante como "situação não lida") e junta as linhas confirmadas. */
   const aoLigouSaida = useCallback(async (linhas: any[], antes: any[]) => {
     setLigandoSaida(null);
-    const lida = await lerSaidasPorId([...new Set(linhas.map((l: any) => l.vistoria_id).filter(Boolean))] as string[]);
+    const lida = await lerSaidasPorId([...new Set(linhas.map((l) => l.vistoria_id).filter(Boolean))] as string[]);
     if (!montada.current) return;
     if (!lida.erro) setSaidas((a: any) => ({ mapa: new Map<string, any>([...a.mapa, ...lida.mapa]), erro: a.erro, lido: true }));
     gravou(linhas, antes, `${descreverNumeros(linhas)} ligad${linhas.length > 1 ? 'os' : 'o'} à saída da vistoria de pátio.${lida.erro ? ' Não foi possível ler a situação da saída agora: ela aparece na próxima atualização.' : ''}`);
@@ -329,7 +329,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     const quem = descreverNumeros(escolhidos);
     const motivo = await pedirMotivoValido(`Desligar ${quem} da saída da vistoria de pátio?\n\nA saída continua na Vistoria como está; só deixa de estar ligada ao serviço, e o histórico do serviço guarda o motivo. Escreva o motivo (pelo menos 5 letras):`);
     if (motivo === null) return;
-    const r = await desligarSaida(escolhidos.map((s: any) => s.id), motivo);
+    const r = await desligarSaida(escolhidos.map((s) => s.id), motivo);
     if (!r.ok) { mostrarAviso(r.erro, 'erro'); if (r.reler) reler(); return; }
     gravou(r.dados, escolhidos, `${quem} desligad${escolhidos.length > 1 ? 'os' : 'o'} da saída da vistoria de pátio.`);
   }, [gravou, reler]);
@@ -357,14 +357,14 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   }, []);
   useEffect(() => {
     if (!pendente || !servicos.lido || trocandoJanela) return;
-    const s = lista.find((x: any) => x.id === pendente.id);
+    const s = lista.find((x) => x.id === pendente.id);
     if (s) {
       if (estaEmOrdemAtiva(s)) {   // a visita de uma ordem em lote é a própria ordem
         abrirOrdem(s.ordem_id!); setPendente(null);
         if (pendente.doEndereco) tirarEnderecoDoRegistro('terceiros');   // a janela da ordem não tem endereço (Fase 5): o endereço do serviço sairia da barra sem janela que o mostrasse
         return;
       }
-      const cartao = cartoesDaColuna(lista, s.status).find((c: any) => (c.tipo === 'grupo' ? c.servicos.some((y: any) => y.id === s.id) : c.servico.id === s.id));
+      const cartao = cartoesDaColuna(lista, s.status).find((c) => (c.tipo === 'grupo' ? c.servicos.some((y) => y.id === s.id) : c.servico.id === s.id));
       // uma janela só (achado no teste da Fase 5, 26/11/2026): trocar de um endereço de serviço para outro deixava a janela de antes aberta por baixo da nova
       if (cartao?.tipo === 'grupo') { setDetalheId(null); abrirGrupo(cartao, s.id); } else { setGrupo(null); setDetalheId(s.id); }
       setPendente(null);
@@ -491,7 +491,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       )}
       {aba === 'modelo' && (
         <ModeloDoContrato config={config} podeEditar={podeEditarModeloDoContrato(currentUser)} currentUser={currentUser}
-          aoSalvar={(dados: any) => setConfig({ config: dados, erro: null, lido: true })} aoRecarregar={carregarConfig} />
+          aoSalvar={(dados: unknown) => setConfig({ config: dados, erro: null, lido: true })} aoRecarregar={carregarConfig} />
       )}
       {lido && aba === 'tipos' && (
         <TiposDeTerceiros tipos={tipos.lista} prestadores={prestadores.lista} erro={tipos.erro} onMudou={carregarCadastros} podeEditar={podeEditarTiposDeTerceiros(currentUser)} currentUser={currentUser} />
@@ -509,7 +509,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       {ordemAbertaId && (
         <ModalDaOrdem ordemId={ordemAbertaId} ordens={ordens.lista} servicos={lista} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} prestadores={prestadores.lista} hoje={hoje}
           currentUser={currentUser} verValor={verValor} onClose={() => setOrdemAbertaId(null)} aoAbrirServico={abrirServico} aoImprimir={imprimirDaOrdem} aoRecarregar={reler}
-          aoMudou={(r: any, ordemAntes: any, antes: any[], frase: string) => gravouOrdem(r, ordemAntes, antes, frase)} {...aoPagamentoESaida} />
+          aoMudou={(r: unknown, ordemAntes: unknown, antes: unknown[], frase: string) => gravouOrdem(r, ordemAntes, antes, frase)} {...aoPagamentoESaida} />
       )}
       {grupo && (
         <ModalDoGrupo ids={grupo.ids} statusInicial={grupo.status} servicos={lista} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} prestadores={prestadores.lista}
@@ -538,7 +538,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       )}
       {montando && (
         <ModalMontarOrdem servicos={montando} tipos={tipos.lista} prestadores={prestadores.lista} onClose={() => setMontando(null)} aoRecarregar={reler}
-          aoGravar={(r: any, antes: any[]) => {
+          aoGravar={(r: any, antes: unknown[]) => {
             setMontando(null); setDetalheId(null); setGrupo(null);
             gravouOrdem(r, null, antes, `Ordem ${r.ordem.numero} montada com ${r.servicos.length} serviço${r.servicos.length === 1 ? '' : 's'}. Imprima a ordem, leve ao prestador para assinar e anexe a cópia para enviar as peças.`);
             setOrdemAbertaId(r.ordem.id);

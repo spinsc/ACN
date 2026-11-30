@@ -6,7 +6,7 @@
 // de cada item (a quantidade da linha vendida; numa remessa parcial, a parte proporcional às unidades que saem agora, descontando o que já foi serializado).
 // A marca começa desligada em todos os itens (ninguém foi alterado): venda sem nenhum item marcado segue com a digitação à mão de sempre.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { completarItensPeloNome } from './ConfigEstrutura';
 import { estruturaParaDemanda } from './DemandaItens';
 import { logChange } from './AuditSystem';
@@ -35,14 +35,14 @@ export async function modeloDeSeriais(vendidos: any[]): Promise<{ erro: string |
         for (const e of await estruturaParaDemanda(v.produto_id)) if (e.item_id) lista.push({ item_id: e.item_id, nome: e.nome, quantidade: (Number(e.quantidade) || 1) * q });
       }
     }
-    const ids = [...new Set(lista.map((v: any) => v?.item_id).filter(Boolean).map(String))];
+    const ids = [...new Set(lista.map((v) => v?.item_id).filter(Boolean).map(String))];
     if (!ids.length) return { erro: null, modelo: [] };
     const { data, error } = await supabase.from('cadastro_itens').select('id,tem_serial,eh_conjunto_instalacao').in('id', ids);
     if (error) return { erro: error.message, modelo: [] };
-    const com = new Set((data || []).filter((i: any) => i.tem_serial && !i.eh_conjunto_instalacao).map((i: any) => String(i.id)));
+    const com = new Set((data || []).filter((i) => i.tem_serial && !i.eh_conjunto_instalacao).map((i) => String(i.id)));
     const modelo = lista
-      .filter((v: any) => v && v.item_id && com.has(String(v.item_id)) && Number(v.quantidade) > 0 && String(v.nome || '').trim())
-      .map((v: any) => ({ produto: String(v.nome).trim(), qtd: Math.max(1, Math.round(Number(v.quantidade))) }));
+      .filter((v) => v && v.item_id && com.has(String(v.item_id)) && Number(v.quantidade) > 0 && String(v.nome || '').trim())
+      .map((v) => ({ produto: String(v.nome).trim(), qtd: Math.max(1, Math.round(Number(v.quantidade))) }));
     return { erro: null, modelo };
   } catch (e: any) {
     return { erro: String(e?.message || e), modelo: [] };
@@ -55,7 +55,7 @@ export async function lerMarcasDeSerial(ids: string[]): Promise<{ erro: string |
   if (!lista.length) return { erro: null, marcas: {} };
   const { data, error } = await supabase.from('cadastro_itens').select('id,tem_serial,eh_conjunto_instalacao').in('id', lista);
   if (error) return { erro: error.message, marcas: {} };
-  return { erro: null, marcas: Object.fromEntries((data || []).map((i: any) => [String(i.id), { tem: !!i.tem_serial && !i.eh_conjunto_instalacao, conjunto: !!i.eh_conjunto_instalacao }])) };
+  return { erro: null, marcas: Object.fromEntries((data || []).map((i) => [String(i.id), { tem: !!i.tem_serial && !i.eh_conjunto_instalacao, conjunto: !!i.eh_conjunto_instalacao }])) };
 }
 
 /**

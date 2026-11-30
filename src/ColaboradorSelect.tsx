@@ -4,7 +4,7 @@
  * Fallback para input de texto se a tabela estiver vazia ou com erro.
  */
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoChat as supabase } from './banco';
 import { normalizarBusca } from './SearchUtils';
 import { lerDepartamentos, anexarDepartamentos, chaveDepto } from './RhDepartamentos';
 import { ehAdminOuGerente } from './utils/permissoes';
@@ -74,7 +74,7 @@ function loadUsuariosDaAba(aba: string): PromiseLike<any[]> {
     _usuariosPorAba[aba] = supabase.from('auth_usuarios')
       .select('id,nome,perfil,abas_permitidas')
       .eq('ativo', true).order('nome')
-      .then(({ data }) => (data || []).filter((u: any) =>
+      .then(({ data }) => (data || []).filter((u) =>
         u.perfil === 'Admin' || (Array.isArray(u.abas_permitidas) && u.abas_permitidas.includes(aba))));
   }
   return _usuariosPorAba[aba];

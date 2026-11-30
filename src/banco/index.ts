@@ -87,3 +87,12 @@ export const bancoOp = supabase as unknown as SupabaseClient<BancoOpTipos>;
 import type { Database as BancoDemandasTipos } from './tipos.demandas';
 
 export const bancoDemandas = supabase as unknown as SupabaseClient<BancoDemandasTipos>;
+import type { Database as BancoGeralTipos } from './tipos.geral';
+
+export const bancoGeral = supabase as unknown as SupabaseClient<BancoGeralTipos>;
+
+// Cliente para as telas que escolhem a TABELA (ou a coluna) so em tempo de execucao: o Painel de dados e a lista de
+// configuracao do Admin, e a leitura generica de valores de frete. Nome de tabela vindo de variavel nao da para o TypeScript
+// conferir, entao este e o unico ponto do sistema em que o cliente fica sem tipo de proposito (30/11/2026, leva 18).
+// Tela que sabe a tabela na hora de escrever usa o cliente da fatia dela, nunca este.
+export const bancoDinamico = supabase as unknown as SupabaseClient<any>; // eslint-disable-line @typescript-eslint/no-explicit-any

@@ -31,7 +31,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 
 const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBr = (d: string) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
-const numBr = (v: any) => {
+const numBr = (v: unknown) => {
   let t = String(v ?? '').replace(/[R$\s]/g, '');
   if (!t) return NaN;
   const neg = /^\(.*\)$/.test(t) || /-$/.test(t);
@@ -137,33 +137,33 @@ async function carregarCandidatos() {
   const entregasDasCompras = await lerEntregasDosPedidos(compras.data || []);
   // o valor da OP mora em `oples_valores` (V2b do "ver valores no banco", 24/11/2026): o filtro "tem valor" passou do banco para cá
   const opsComValor = await anexarValoresDasOps(ops.data || []);
-  const opsFaturadas = opsComValor.ops.filter((o: any) => o.valor_total != null);
+  const opsFaturadas = opsComValor.ops.filter((o) => o.valor_total != null);
   // idem o pedido de compra (V3b, 24/11/2026): o valor e o de cada vencedora moram em `pcp_pedidos_compra_valores`, então o filtro "tem valor" também passou para cá
   const comprasComValor = await anexarValoresDosPedidos(compras.data || []);
-  const comprasLidas = comprasComValor.pedidos.filter((p: any) => p.valor_compra != null);
+  const comprasLidas = comprasComValor.pedidos.filter((p) => p.valor_compra != null);
   // idem o pagamento da compra (V4b, 26/11/2026): o valor mora em `pcp_pedidos_faturamento_valores`, então o filtro "tem valor" também passa para cá
   const fatsComValor = await anexarValoresDoFaturamento(fats.data || [], true);
-  const fatsLidas = fatsComValor.faturamentos.filter((f: any) => f.valor != null);
+  const fatsLidas = fatsComValor.faturamentos.filter((f) => f.valor != null);
   const falhas = [['as OPs faturadas', ops], ['os faturamentos de compra', fats], ['os pedidos de compra', compras], ['as despesas', despesas], ['os valores das OPs', { error: opsComValor.erro ? { message: opsComValor.erro } : null }], ['os valores das compras', { error: comprasComValor.erro ? { message: comprasComValor.erro } : null }], ['os valores dos pagamentos', { error: fatsComValor.erro ? { message: fatsComValor.erro } : null }], ['as datas de cada fornecedor', { error: entregasDasCompras.erro ? { message: entregasDasCompras.erro } : null }]]
     .filter(([, r]: any) => r.error).map(([nome, r]: any) => `${nome} (${r.error.message})`);
   const lista = [
-    ...opsFaturadas.map((o: any) => ({ sentido: 1, tipo: 'opl', id: String(o.id), valor: Number(o.valor_total), data: diaDoRegistro(o.data_emissao_nf || o.data_nf),
+    ...opsFaturadas.map((o) => ({ sentido: 1, tipo: 'opl', id: String(o.id), valor: Number(o.valor_total), data: diaDoRegistro(o.data_emissao_nf || o.data_nf),
       descricao: `OP ${o.opl} — ${o.cliente_nome || ''}${o.numero_nf ? ` · NF ${o.numero_nf}` : ''}${o.numero_nf_servico ? ` · NFS-e ${o.numero_nf_servico}` : ''}` })),
-    ...fatsLidas.map((f: any) => ({ sentido: -1, tipo: 'faturamento_compra', id: String(f.id), valor: Number(f.valor), data: diaDoRegistro(f.data_pagamento || f.recebimento_confirmado_em || f.criado_em),
+    ...fatsLidas.map((f) => ({ sentido: -1, tipo: 'faturamento_compra', id: String(f.id), valor: Number(f.valor), data: diaDoRegistro(f.data_pagamento || f.recebimento_confirmado_em || f.criado_em),
       descricao: `Faturamento ${f.numero_oc || f.numero_pedido || ''} — ${f.fornecedor || ''}${f.nf_fornecedor_numero ? ` · NF ${f.nf_fornecedor_numero}` : ''}` })),
-    ...comprasLidas.map((p: any) => ({ sentido: -1, tipo: 'compra', id: String(p.id), valor: Number(p.valor_compra), data: diaDoRegistro(p.data_prevista_recebimento || p.data_criacao),
+    ...comprasLidas.map((p) => ({ sentido: -1, tipo: 'compra', id: String(p.id), valor: Number(p.valor_compra), data: diaDoRegistro(p.data_prevista_recebimento || p.data_criacao),
       descricao: `Compra ${p.numero_oc || p.numero_pedido || ''} — ${p.fornecedor || ''} (${p.status_compra || ''})` })),
     // um candidato por fornecedor dos pedidos com mais de um (id composto "pedido#cotação"; some quando o pedido inteiro já foi conciliado: ver `sugestoes`)
-    ...comprasLidas.flatMap((p: any) => {
+    ...comprasLidas.flatMap((p) => {
       const entregas = entregasDoPedido(p, entregasDasCompras.linhas);
       if (entregas.length < 2 || entregasDasCompras.erro) return [];
-      return entregas.map((e: any) => {
+      return entregas.map((e) => {
         const venc = (p.vencedoras || []).find((v: any) => String(v.cotacao_id) === String(e.cotacao_id));
         return { sentido: -1, tipo: 'compra', id: `${p.id}#${e.cotacao_id || e.fornecedor}`, grupo: String(p.id), valor: Number(venc?.valor), data: diaDoRegistro(e.data_prevista || p.data_criacao),
           descricao: `Compra ${p.numero_oc || p.numero_pedido || ''} — ${e.fornecedor} (parte do pedido, ${p.status_compra || ''})` };
       });
     }),
-    ...(despesas.data || []).map((d: any) => ({ sentido: -1, tipo: 'despesa', id: String(d.id), valor: Number(d.valor), data: diaDoRegistro(d.data),
+    ...(despesas.data || []).map((d) => ({ sentido: -1, tipo: 'despesa', id: String(d.id), valor: Number(d.valor), data: diaDoRegistro(d.data),
       descricao: `Despesa — ${d.descricao || ''}` })),
   ].filter(c => Number.isFinite(c.valor) && c.valor > 0);
   return { lista, erro: falhas.length ? `Não foi possível ler ${falhas.join('; ')}. As sugestões de conciliação podem estar incompletas.` : '' };
@@ -368,8 +368,8 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
       carregarCandidatos(),
     ]);
     setLancs(data || []);
-    setContas([...new Set((todasContas || []).map((x: any) => x.conta))]);
-    setUsados(new Set((conciliados || []).filter((x: any) => x.vinculo_tipo !== 'centro_custo').map((x: any) => x.vinculo_tipo + ':' + x.vinculo_id)));
+    setContas([...new Set((todasContas || []).map((x) => x.conta))]);
+    setUsados(new Set((conciliados || []).filter((x) => x.vinculo_tipo !== 'centro_custo').map((x) => x.vinculo_tipo + ':' + x.vinculo_id)));
     setCandidatos(cand.lista);
     setErroLista(errLanc ? 'Não foi possível ler os lançamentos do extrato: ' + errLanc.message : '');
     setErroApoio([
@@ -395,7 +395,7 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
   const saidas = lancs.filter(l => l.valor < 0).reduce((s, l) => s + Number(l.valor), 0);
   const pendentes = lancs.filter(l => l.status === 'pendente');
   const resolvidos = lancs.length - pendentes.length;
-  const nomeCentro = (id: string) => { const c = centros.find((x: any) => x.id === id); return c ? `${c.codigo} — ${c.nome}` : ''; };
+  const nomeCentro = (id: string) => { const c = centros.find((x) => x.id === id); return c ? `${c.codigo} — ${c.nome}` : ''; };
   const lista = lancs.filter(l => (!status || l.status === status) && (!busca.trim() || combinaBusca(`${l.descricao} ${l.documento || ''} ${l.valor} ${l.vinculo_descricao || ''}`, busca)));
   const anos = Array.from({ length: 4 }, (_, i) => String(hoje.getFullYear() - i));
 

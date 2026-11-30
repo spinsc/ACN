@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoDemandas as supabase } from './banco';
 import { Botao, Selo } from './Interface';
 import Icone from './Icone';
 import { mdiAccountGroupOutline, mdiPuzzleOutline, mdiAccountOutline, mdiPencilOutline, mdiPlus } from '@mdi/js';

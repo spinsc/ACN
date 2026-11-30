@@ -13,7 +13,7 @@ import { textosDasOps, legendaDasUnidades } from './TextosDaOp';
 // cada uma está, valor por veículo e do lote, os itens vendidos (e se são os mesmos em todas as unidades) e o que falta cadastrar. Abrir unidade por unidade continua existindo para quem
 // precisa (Almoxarifado, Adaptação). As ações do lote inteiro (pedido de compra, liberar para o Fiscal) saem daqui também.
 // ─────────────────────────────────────────────────────────────────────────────
-const reais = (v: any) => (v == null || Number.isNaN(Number(v))) ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const reais = (v: unknown) => (v == null || Number.isNaN(Number(v))) ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dia = (d: any) => !d ? '' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
 const vazio = (v: any) => v == null || String(v).trim() === '' || String(v).trim() === '—';
 
@@ -24,7 +24,7 @@ export const assinaturaDeItens = (o: any): string => JSON.stringify(
     .sort((a: any, b: any) => String(a[0] + a[1]).localeCompare(String(b[0] + b[1]))));
 
 /** Todas as unidades têm os mesmos itens vendidos? (usado também pelo Engenharia/PCP para tratar o lote como uma coisa só) */
-export const lotePedidoIgual = (irmaos: any[]): boolean => {
+export const lotePedidoIgual = (irmaos: unknown[]): boolean => {
   if (!irmaos?.length) return false;
   const a = assinaturaDeItens(irmaos[0]);
   return irmaos.every(o => assinaturaDeItens(o) === a);
@@ -70,7 +70,7 @@ export default function ResumoLoteOpl({ base, irmaos: irmaosDaTela, onClose, onC
   const tecnicos = [...new Set(irmaos.map((o: any) => o.tecnico || o.tecnico_producao_2_nome).filter(Boolean))];
 
   // 22/10/2026: os textos da OP (resumo dos serviços, especificações, observações) também aparecem no resumo do lote
-  const textos = useMemo(() => textosDasOps(irmaos, (o: any) => '/' + (String(o.opl || '').match(/\/(\d+)$/) || [])[1]), [irmaos]);
+  const textos = useMemo(() => textosDasOps(irmaos, (o) => '/' + (String(o.opl || '').match(/\/(\d+)$/) || [])[1]), [irmaos]);
   const linha = (rot: string, v: any) => (vazio(v) ? null : <div className="acn-ficha-linha"><span>{rot}</span><span>{v}</span></div>);
   return (
     <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -101,7 +101,7 @@ export default function ResumoLoteOpl({ base, irmaos: irmaosDaTela, onClose, onC
           {textos.length > 0 && (
             <div className="acn-quadro" data-textos-op>
               <div className="acn-quadro-titulo">Descrição e observações</div>
-              {textos.map((t: any) => t.grupos.map((g: any, k: number) => (
+              {textos.map((t) => t.grupos.map((g, k: number) => (
                 <div key={t.campo + k} className="acn-ficha-linha">
                   <span className={t.atencao ? 'acn-txt-erro' : undefined}>{t.rotulo}{legendaDasUnidades(g, dados.n) ? <span className="acn-fraco"> ({legendaDasUnidades(g, dados.n)})</span> : null}</span>
                   <span className="acn-prod-texto">{g.texto}</span>
@@ -113,7 +113,7 @@ export default function ResumoLoteOpl({ base, irmaos: irmaosDaTela, onClose, onC
           <div className="acn-quadro">
             <div className="acn-quadro-titulo">Em que etapa está</div>
             <div className="acn-rlo-selos">
-              {Object.entries(dados.porStatus).sort((a: any, b: any) => b[1] - a[1]).map(([s, q]: any) => <Selo key={s} familia="neutro" ponto={false}>{q}× {s}</Selo>)}
+              {Object.entries(dados.porStatus).sort((a, b) => b[1] - a[1]).map(([s, q]: any) => <Selo key={s} familia="neutro" ponto={false}>{q}× {s}</Selo>)}
             </div>
             <div className="acn-ficha-linha"><span>Cadastro dos veículos</span>
               <span>{(dados.semModelo + dados.semChassi + dados.semPlaca) === 0 ? <span className="acn-txt-ok">✓ dados completos</span>
@@ -144,7 +144,7 @@ export default function ResumoLoteOpl({ base, irmaos: irmaosDaTela, onClose, onC
             <div className="acn-rolagem">
               <table className="acn-tabela acn-compacta">
                 <thead><tr><th>OP</th><th>Etapa</th>{fluxos.misto && <th>Fluxo</th>}<th>Modelo</th><th>Chassi</th><th>Placa</th></tr></thead>
-                <tbody>{[...irmaos].sort((a: any, b: any) => String(a.opl).localeCompare(String(b.opl), 'pt-BR', { numeric: true })).map((o: any) => (
+                <tbody>{[...irmaos].sort((a, b) => String(a.opl).localeCompare(String(b.opl), 'pt-BR', { numeric: true })).map((o) => (
                   <tr key={o.id}>
                     <td className="acn-forte">{onAbrirUnidade ? <Botao variante="discreto" pequeno className="acn-rlo-abrir" onClick={() => onAbrirUnidade(o)}>{o.opl}</Botao> : o.opl}</td>
                     <td>{o.status_geral}</td>

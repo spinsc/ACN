@@ -12,7 +12,7 @@
 //  • "ATENCAO" e "CRITICO" sem acento, em letra de 9 px e com cor solta: agora o selo do guia (Atenção, Crítico) e a linha crítica fica marcada, como no Dashboard.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoCompras as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { lerPaginado } from './LerPaginado';
 import { Botao, Faixa, Selo, type Familia } from './Interface';

@@ -473,7 +473,7 @@ async function gerarPdfDossie(d: any, setGerando: any) {
       doc.text(`Dossiê da OP ${o.opl} — página ${p} de ${paginas}`, 105, 292, { align: 'center' });
     }
     doc.save(`Dossie_${String(o.opl || 'OP').replace(/[^\w.-]/g, '_')}.pdf`);
-  } catch (e) {
+  } catch (e: any) {
     if (!tratarFalhaDeArquivoNovo(e)) mostrarAviso('Não foi possível gerar o PDF: ' + (e?.message || e), 'erro');
   } finally {
     setGerando(false);

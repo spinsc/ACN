@@ -16,7 +16,7 @@ export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }
   const [form, setForm] = useState(() => formDoTipo(tipo, tipos));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
 
   const salvar = async () => {
     if (ocupado) return;

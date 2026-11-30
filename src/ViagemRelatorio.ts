@@ -20,7 +20,7 @@ const soma = (l: number[]) => l.reduce((s, x) => s + x, 0);
 const arred = (n: number) => Math.round(n * 100) / 100;
 
 /** A viagem entra no período? Nulo/inválido entra só em "tudo". */
-export function entraNoPeriodo(v: any, periodo: PeriodoDoRelatorio, hoje: string): boolean {
+export function entraNoPeriodo(v: unknown, periodo: PeriodoDoRelatorio, hoje: string): boolean {
   if (periodo === 'tudo') return true;
   const d = diaDaViagem(v);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;

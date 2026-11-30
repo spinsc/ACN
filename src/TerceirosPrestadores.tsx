@@ -21,7 +21,7 @@ export function ModalPrestador({ prestador = null, existentes, tipos, onClose, a
   const [form, setForm] = useState(() => formDoPrestador(prestador));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
 
   // um tipo desativado depois de o prestador marcá-lo continua na lista dele: senão salvar sem querer o tiraria sem ninguém pedir
   const opcoesDeTipos = useMemo(() => tipos
@@ -43,7 +43,7 @@ export function ModalPrestador({ prestador = null, existentes, tipos, onClose, a
       module: 'terceiros', entityType: 'terceiros_prestadores', entityId: r.prestador!.id, changeType: prestador ? 'UPDATE' : 'CREATE',
       oldRow: r.antes || undefined, newRow: r.prestador, user: currentUser,
       // no histórico os tipos aparecem pelo nome, não pelo código
-      formatters: { tipos_ids: (v: any) => (Array.isArray(v) && v.length ? v.map((id: string) => nomeDoTipo[id] || id).join(', ') : 'qualquer serviço') },
+      formatters: { tipos_ids: (v) => (Array.isArray(v) && v.length ? v.map((id: string) => nomeDoTipo[id] || id).join(', ') : 'qualquer serviço') },
     });
     aoSalvar(r.prestador);
   };
@@ -75,7 +75,7 @@ export function ModalPrestador({ prestador = null, existentes, tipos, onClose, a
               <input id="terc-p-doc" className="acn-input" inputMode="numeric" value={form.cnpj_cpf} onChange={e => set('cnpj_cpf', formatarDocumento(e.target.value))} placeholder="00.000.000/0000-00" /></div>
             <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-p-cep">CEP</label>
               <CampoCep id="terc-p-cep" valor={form.cep} onChange={v => set('cep', v)}
-                onResultado={(r: any) => { if (r?.status === 'ok') setForm(f => ({ ...f, cidade: r.cidade || f.cidade, uf: r.uf || f.uf, logradouro: f.logradouro || r.logradouro || '', bairro: f.bairro || r.bairro || '' })); }} /></div>
+                onResultado={(r) => { if (r?.status === 'ok') setForm(f => ({ ...f, cidade: r.cidade || f.cidade, uf: r.uf || f.uf, logradouro: f.logradouro || r.logradouro || '', bairro: f.bairro || r.bairro || '' })); }} /></div>
             <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-p-rua">Rua</label>
               <input id="terc-p-rua" className="acn-input" value={form.logradouro} onChange={e => set('logradouro', e.target.value)} /></div>
             <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-p-num">Número</label>

@@ -127,11 +127,11 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   const [horasAbaInicial, setHorasAbaInicial] = useState<any>(undefined);
   useEffect(() => {
     const tentarAbrir = () => {
-      const pend = (window as any).__acnDeepLink;
+      const pend = window.__acnDeepLink;
       // 12/11/2026: menção na área livre de uma demanda do Desenvolvimento — só garante a sub-aba; quem abre a demanda e limpa o pedido é a própria sub-aba
       if (pend?.contexto === 'desenvolvimento') { setAbaEng('desenvolvimento'); return; }
       if (!pend || pend.contexto !== 'hora_extra') return;
-      (window as any).__acnDeepLink = null;
+      window.__acnDeepLink = null;
       setHorasAbaInicial('extras');
       setAbaEng('horas');
       window.dispatchEvent(new CustomEvent('engenharia:abrir-horas-extras'));
@@ -143,7 +143,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   const [opls, setOpls] = useState<any[]>([]);
   // Linhas com alteração não vista por este usuário ganham borda amarela —
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
-  const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o: any) => o.id), currentUser);
+  const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o) => o.id), currentUser);
   const [loading, setLoading] = useState(false);
   const [modalBom, setModalBom] = useState<any>(null);
   // chicotes/serralheria indicados na liberação da BOM (viram demandas dos setores)
@@ -160,10 +160,10 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       // A sugestão chega DEPOIS de a janela abrir (uma consulta por item vendido). Antes ela SUBSTITUÍA a lista: quem
       // clicasse em "Jogar na BOM" nesse intervalo, ou já tivesse digitado uma linha, via o material sumir quando a
       // sugestão terminava de carregar (visto em 29/09/2026, máquina lenta). Agora ela só soma o que ainda não está na lista.
-      setter((atuais: any[]) => {
+      setter((atuais: unknown[]) => {
         const chave = (l: any) => l?.item_id || `txt:${l?.nome}`;
         const ja = new Set((atuais || []).map(chave));
-        return [...(atuais || []), ...sugerida.filter((l: any) => !ja.has(chave(l)))];
+        return [...(atuais || []), ...sugerida.filter((l) => !ja.has(chave(l)))];
       });
     }
   };
@@ -1118,7 +1118,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
                 const ref = marcadas.find((o: any) => (o.itens_vendidos || []).length);
                 if (!ref) return null;
                 const chave = (o: any) => `${o.veiculo_id || ''}|${(o.itens_vendidos || []).map((v: any) => `${v.item_id}x${Number(v.quantidade) || 1}`).sort().join(',')}`;
-                const iguais = marcadas.every((o: any) => chave(o) === chave(ref));
+                const iguais = marcadas.every((o: unknown) => chave(o) === chave(ref));
                 return (
                   <>
                     {!iguais && (

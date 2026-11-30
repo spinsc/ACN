@@ -76,8 +76,8 @@ const ENCERRADA = (st: string) => st === 'Concluída' || st === 'Cancelada';
 // ─────────────────────────────────────────────────────────────────────────────
 // 12e67 (16/10/2026): a cor de cada status, prioridade e atraso saiu do código (era um mapa de cores soltas lido por dezenas de estilos): o estado virou modificador de classe
 // (st-pendente…, prio-alta…, al-vencida/al-urgente) e o CSS (design.css, bloco acn-dav-*) dá a cor.
-const chaveStatus = (st: string) => (({ 'Pendente': 'pendente', 'Em Andamento': 'andamento', 'Concluída': 'concluida', 'Cancelada': 'cancelada' }) as any)[st] || 'outro';
-const chavePrio = (p: string) => (({ 'Alta': 'alta', 'Média': 'media', 'Baixa': 'baixa' }) as any)[p] || 'outro';
+const chaveStatus = (st: string) => ({ 'Pendente': 'pendente', 'Em Andamento': 'andamento', 'Concluída': 'concluida', 'Cancelada': 'cancelada' })[st] || 'outro';
+const chavePrio = (p: string) => ({ 'Alta': 'alta', 'Média': 'media', 'Baixa': 'baixa' })[p] || 'outro';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -351,7 +351,7 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
         {/* Histórico de reprogramações da etapa */}
         {(etapa.reprogramacoes || []).length > 0 && (
           <div className="acn-dav-et-23">
-            {[...(etapa.reprogramacoes || [])].reverse().map((r: any, i: number) => (
+            {[...(etapa.reprogramacoes || [])].reverse().map((r, i: number) => (
               <div className="acn-dav-et-24" key={i}>
                 <span className="acn-dav-et-25">{r.usuario} · {fmtDT(r.data)}</span>
                 <div className="acn-dav-et-26">
@@ -365,7 +365,7 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
         {/* Histórico de obs de execução */}
         {(etapa.obs_execucao || []).length > 0 && (
           <div className="acn-dav-et-27">
-            {[...(etapa.obs_execucao || [])].reverse().map((o: any, i: number) => (
+            {[...(etapa.obs_execucao || [])].reverse().map((o, i: number) => (
               <div className="acn-dav-et-24" key={i}>
                 <span className="acn-dav-et-25">{o.usuario} · {fmtDT(o.data)}</span>
                 <div className="acn-dav-et-28">{o.texto}</div>
@@ -429,7 +429,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
     aoFalhar: (msg) => alert(`A demanda foi concluída, mas as menções dela não foram marcadas como resolvidas (${msg}). Elas continuam na caixa de quem foi mencionado.`),
   });
   const gravarCentroCusto = async (id: string | null) => {
-    const c = centrosDet.find((x: any) => x.id === id);
+    const c = centrosDet.find((x) => x.id === id);
     if (!await gravarDemanda({ centro_custo_id: id, centro_custo: c ? `${c.codigo} — ${c.nome}` : null, atualizado_em: new Date().toISOString() }, 'gravar o centro de custo')) return;
     await reload();
     onRefresh();
@@ -1177,7 +1177,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
               <div className="acn-dav-det-55">
                 Histórico ({d.informacoes.length})
               </div>
-              {[...(d.informacoes || [])].reverse().map((info: any, i: number) => {
+              {[...(d.informacoes || [])].reverse().map((info, i: number) => {
                 const isReprog = info.tipo === 'reprogramacao';
                 return (
                   <div key={i} className={'acn-dav-hist' + (isReprog ? ' reprog' : '')}>
@@ -1239,7 +1239,7 @@ const etapaVazia = (num: number) => ({
   responsavel_email: '',
   prazo: '',
   obs_criacao: '',
-  obs_execucao: [] as any[],
+  obs_execucao: [] as unknown[],
   status: 'Pendente',
   data_inicio: null as string | null,
   data_fim: null as string | null,
@@ -1302,7 +1302,7 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
   const pedePagamento = setoresAlvo.some((s: string) => camposDoSetor(s).pagamento);
   useEffect(() => { if (campos.centroCusto && !centros.length) fetchCentrosCusto().then(setCentros); }, [campos.centroCusto]);
   const nomeCentro = (id: string | null) => {
-    const c = centros.find((x: any) => x.id === id);
+    const c = centros.find((x) => x.id === id);
     return c ? `${c.codigo} — ${c.nome}` : null;
   };
   const set = (k:string, v:string) => setForm(f=>({...f,[k]:v}));
@@ -1759,7 +1759,7 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
     if (erroLer) { setErroLista(erroLer.message); if (!silent) setLoading(false); return; }
     setErroLista('');
     setDemandas(data || []);
-    const gids = [...new Set((data || []).map((x: any) => x.grupo_id).filter(Boolean))];
+    const gids = [...new Set((data || []).map((x) => x.grupo_id).filter(Boolean))];
     if (gids.length) {
       const { data: partes } = await supabase.from('demandas_avulsas').select('grupo_id,status').in('grupo_id', gids);
       const m: Record<string, { total: number; concluidas: number }> = {};
@@ -1778,9 +1778,9 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
   // existe DEPOIS do mount — o global cobre esse caso lendo no próprio efeito.
   useEffect(() => {
     const tentarAbrir = () => {
-      const pend = (window as any).__acnDeepLink;
+      const pend = window.__acnDeepLink;
       if (!pend || pend.contexto !== 'demanda_avulsa') return;
-      (window as any).__acnDeepLink = null;
+      window.__acnDeepLink = null;
       supabase.from('demandas_avulsas').select('*').eq('id', pend.contextoId).maybeSingle()
         .then(({ data }) => { if (data) setSelected(data); });
     };

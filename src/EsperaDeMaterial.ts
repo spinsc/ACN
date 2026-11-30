@@ -11,7 +11,7 @@
 // Aqui ficam as regras puras (a conta de cada item e as operações sobre a demanda, que `gravarDemanda` aplica sobre a linha lida agora) e as leituras.
 // O estado GUARDADO da espera (aguardando, chegou, liberada) está em DesenvolvimentoModelo.ts (`estadoGuardadoDaEspera`), usado pela trava de início e pelo painel.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoMencoes as supabase } from './banco';
 import { ehGerenteDev, estadoGuardadoDaEspera } from './DesenvolvimentoModelo';
 import { lerEntregas, entregasDoPedido, entregasDoItem } from './ComprasEntregas';
 import type { PedidoCompra } from './PedidoCompraTipo';
@@ -46,7 +46,7 @@ const posicaoDaChave = (chave: any): number | null => { const m = /^i(\d+)$/.exe
  */
 export function chegadaDoItem(pedido: PedidoCompra, chegadas: any[], item: { chave: string; nome: string; quantidade?: number | null }, linhasEntregas: any[] = []) {
   if (pedido?.status_compra === 'Recebido') return { chegou: true, quantidade: item.quantidade ?? null, pelaOC: true, pelaEntrega: null, em: pedido.data_recebimento_real || pedido.data_conclusao || null, por: null };
-  const c = (chegadas || []).find((x: any) => String(x.pedido_id) === String(pedido?.id) && x.chave === item.chave && mesmoNome(x.nome, item.nome) && Number(x.quantidade) > 0);
+  const c = (chegadas || []).find((x) => String(x.pedido_id) === String(pedido?.id) && x.chave === item.chave && mesmoNome(x.nome, item.nome) && Number(x.quantidade) > 0);
   if (c) return { chegou: true, quantidade: Number(c.quantidade), pelaOC: false, pelaEntrega: null as any, em: c.em || null, por: c.por || null };
   const pos = posicaoDaChave(item.chave);
   const dela = pos === null ? [] : entregasDoItem(entregasDoPedido(pedido, linhasEntregas), pos);
@@ -69,7 +69,7 @@ export function entregaQueTrazOItem(pedido: PedidoCompra, linhasEntregas: any[],
 /** A situação de cada item ligado, com o que está lido AGORA: 'chegou', 'aguardando', 'descartada' (a OC foi descartada: nunca vai chegar), 'mudou' (o item não é mais o mesmo na OC) ou 'sumiu' (a OC não foi achada). */
 export function situacaoDaEspera(espera: any, pedidos: any[], chegadas: any[], linhasEntregas: any[] = []) {
   const itens = (espera?.itens || []).map((l: any) => {
-    const pedido = (pedidos || []).find((p: any) => String(p.id) === String(l.pedido_id));
+    const pedido = (pedidos || []).find((p) => String(p.id) === String(l.pedido_id));
     if (!pedido) return { ...l, estado: 'sumiu', pedido: null };
     if (pedido.status_compra === 'Descartada') return { ...l, estado: 'descartada', pedido };
     const atual = itensDaOC(pedido).find(i => i.chave === l.chave);

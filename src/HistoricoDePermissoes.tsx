@@ -2,7 +2,7 @@
 // Lê o audit_log que o gatilho do banco preenche (auth_usuarios_registrar_permissoes): o autor é o do crachá, não um nome informado pela tela.
 // Só leitura. Leitura recusada mostra o erro, nunca "nenhuma mudança".
 import React, { useEffect, useMemo, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { Botao } from './Interface';
 import { GRUPOS_DE_ABAS, TODOS_OS_EXTRAS } from './PermissoesCatalogo';
 

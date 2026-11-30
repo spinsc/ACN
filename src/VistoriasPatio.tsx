@@ -29,7 +29,7 @@ const TIPOS_SERVICO = [
 // carregava (ficava velho com o sistema aberto), e saía pelo toISOString, que é a hora de Londres: o campo
 // mostrava 3h à frente. Agora é "agora" no relógio de quem está na tela, a cada novo envio.
 const agoraLocal = () => {
-  const d = new Date(); const dois = (n: any) => String(n).padStart(2, '0');
+  const d = new Date(); const dois = (n: unknown) => String(n).padStart(2, '0');
   return `${diaISO(d)}T${dois(d.getHours())}:${dois(d.getMinutes())}`;
 };
 // O responsável já nasce com o nome de quem está logado: antes o campo "voltava" para o nome ao ser apagado.
@@ -231,9 +231,9 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
   // 23/11/2026 (Serviços de terceiros, T5): o botão "Registrar a saída" da janela do serviço chega aqui com a saída já preenchida (prestador como destino, documento da OP e previsão de retorno)
   // em window.__acnDeepLink.vistoriaNova. Só abre o formulário e preenche: quem confere placa, responsável, fotos e assinaturas continua sendo quem registra. Não precisa da lista carregada.
   useEffect(() => {
-    const pend = (window as any).__acnDeepLink;
+    const pend = window.__acnDeepLink;
     if (!pend?.vistoriaNova) return;
-    (window as any).__acnDeepLink = null;
+    window.__acnDeepLink = null;
     const n = pend.vistoriaNova;
     setForm({
       ...formVazio(currentUser),
@@ -246,11 +246,11 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
     setShowForm(true);
   }, []);
 
-  const abrirRetorno = (v: any) => { setModalRetorno(v); setRetornoForm({ km_retorno: '', obs_retorno: '', responsavel_recebimento: currentUser?.nome || '' }); setSigRet(null); };
+  const abrirRetorno = (v: unknown) => { setModalRetorno(v); setRetornoForm({ km_retorno: '', obs_retorno: '', responsavel_recebimento: currentUser?.nome || '' }); setSigRet(null); };
   // 26/10/2026: a Logística (aba "Aguardando Recebimento") lista as saídas que ainda não voltaram e o botão "Registrar retorno" de lá chega aqui com o id da saída em
   // window.__acnDeepLink (a aba monta depois do clique, então o recado fica no global e é lido quando a lista já carregou, como nas outras abas).
   useEffect(() => {
-    const pend = (window as any).__acnDeepLink;
+    const pend = window.__acnDeepLink;
     if (!pend?.vistoriaRetorno || !vistorias.length) return;
     (window as any).__acnDeepLink = null;
     const v = vistorias.find(x => String(x.id) === String(pend.vistoriaRetorno));
@@ -269,7 +269,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
 
   // Foto ou assinatura que não sobe NÃO é mais descartada em silêncio (Etapa 7.41, 05/10/2026): o envio
   // para e o motivo aparece, em vez de registrar a saída "sem foto" sem ninguém saber.
-  const uploadFotos = async (files: any, prefix: any) => {
+  const uploadFotos = async (files: any, prefix: unknown) => {
     const urls = []; const falhas = [];
     for (const f of files) {
       const ext = f.name.split('.').pop();
@@ -284,7 +284,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
     return urls;
   };
 
-  const uploadSig = async (dataUrl: any, name: any) => {
+  const uploadSig = async (dataUrl: any, name: unknown) => {
     if (!dataUrl) return null;
     try {
       const blob = await (await fetch(dataUrl)).blob();
@@ -309,7 +309,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
         fotosUrls = await uploadFotos(fotos, 'saida');
         sigEnvioUrl = await uploadSig(sigEnvio, 'envio');
         sigRecebUrl = await uploadSig(sigRecebimento, 'recebimento_inicial');
-      } catch (e) { alert('Não foi possível enviar ' + e.message + '. A saída não foi registrada: tente de novo.'); return; }
+      } catch (e: any) { alert('Não foi possível enviar ' + e.message + '. A saída não foi registrada: tente de novo.'); return; }
 
       const novoRow = {
         ...form,
@@ -351,7 +351,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
       if (rascunho.ret && !(await confirmar(AVISO_ASSINATURA))) return;
       let sigRetUrl = null;
       try { sigRetUrl = await uploadSig(sigRet, 'retorno'); }
-      catch (e) { alert('Não foi possível enviar ' + e.message + '. O retorno não foi registrado: tente de novo.'); return; }
+      catch (e: any) { alert('Não foi possível enviar ' + e.message + '. O retorno não foi registrado: tente de novo.'); return; }
       const novoRow = {
         status: 'Retornou',
         km_retorno: retornoForm.km_retorno,

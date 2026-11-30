@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { mdiPrinterOutline, mdiFileExcelOutline } from '@mdi/js';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { Botao, Faixa, hojeISO } from './Interface';
 import { lerDepartamentos, anexarDepartamentos } from './RhDepartamentos';
 import {
@@ -20,7 +20,7 @@ const diaBR = (iso: string) => (iso ? iso.split('-').reverse().join('/') : '');
 function Indicadores({ itens }: { itens: any[] }) {
   return (
     <div className="acn-kpis">
-      {itens.map((k: any) => (
+      {itens.map((k) => (
         <div key={k.l} className="acn-kpi">
           <span className="rot"><i style={{ background: k.tom || 'var(--acn-neutral)' }} />{k.l}</span>
           <span className="val acn-num">{k.v}</span>
@@ -33,7 +33,7 @@ function Indicadores({ itens }: { itens: any[] }) {
 export default function CustoMaoDeObraTela() {
   const [mes, setMes] = useState(hojeISO().slice(0, 7));
   const [encargosTxt, setEncargosTxt] = useState('0');
-  const [funcs, setFuncs] = useState<any[]>([]);
+  const [funcs, setFuncs] = useState<unknown[]>([]);
   const [ordemDeptos, setOrdemDeptos] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');

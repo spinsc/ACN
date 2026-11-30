@@ -7,7 +7,7 @@
 // (rádio em envio de material, que cai na Separação e envio do Telecom; Fatia 2, 03/11/2026). O faturamento segue no Fiscal; a cotação é a Formação de Preços aberta do card (04/11/2026) e o acompanhamento (retornos de hoje, parados, perdas e @menção no andamento) é a Fatia 3 (04/11/2026).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoCrm as supabase } from './banco';
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 26/11/2026 (Fase 5, parte 2): a visão tem endereço (#/<tela>/<visão>)
 import { lerPaginado } from './LerPaginado';
 import { logChange } from './AuditSystem';
@@ -161,7 +161,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
         (fp || []).forEach((x: any) => { cots[x.crm_oportunidade_id] = (cots[x.crm_oportunidade_id] || 0) + 1; });
       }
       if (cotsLidas) setCotacoesPorCard(cots);
-    } catch (e) {
+    } catch (e: any) {
       // a lista que já estava na tela fica; a faixa diz o motivo (leitura recusada nunca vira "nenhum contato")
       setErro(e?.message || 'erro desconhecido');
     }
@@ -198,7 +198,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
     setEnviar(c);
   };
 
-  const reativar = umaVez('reativar', async (c: any) => {
+  const reativar = umaVez('reativar', async (c) => {
     const lead = estagioDoTipo('lead'); if (!lead) { mostrarAviso('Não encontrei a etapa Lead do funil. Tente atualizar a tela.', 'erro'); return; }
     const { data, error } = await supabase.from('crm_oportunidades').update({ estagio_id: lead.id, motivo_desistencia: null, atualizado_em: agoraISO() })
       .eq('id', c.id).eq('estagio_id', c.estagio_id).select('id');
@@ -349,7 +349,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
       {novaOp && (
         <NovaOpOsModal isOpen currentUser={currentUser} crmCard={novaOp} padroes={PADROES_DA_OP_TELECOM}
           onClose={() => { setNovaOp(null); carregar(true); }}
-          onSaved={(r: any) => { carregar(true); mostrarAviso(`OP ${r?.opl ? r.opl + ' ' : ''}lançada. Ela segue para o PCP e, em envio de material, cai na Separação e envio do Telecom.`, 'ok'); }} />
+          onSaved={(r) => { carregar(true); mostrarAviso(`OP ${r?.opl ? r.opl + ' ' : ''}lançada. Ela segue para o PCP e, em envio de material, cai na Separação e envio do Telecom.`, 'ok'); }} />
       )}
       {encerrar && (
         <JanelaDeEncerramento {...encerrar} currentUser={currentUser} umaVez={umaVez} estagio={estagioDoTipo(encerrar.tipo === 'perda' ? 'perdido' : 'desistencia')}
@@ -382,14 +382,14 @@ function JanelaDoContato({ card, encerrado, currentUser, umaVez, estagioLeadId, 
     setSalvando(true);
     if (!card) {
       const p = payloadDoCardNovo(form, estagioLeadId, currentUser);
-      const { data, error } = await supabase.from('crm_oportunidades').insert(p).select('id').single();
+      const { data, error } = await supabase.from('crm_oportunidades').insert(p as any).select('id').single();
       setSalvando(false);
       if (error || !data?.id) { mostrarAviso('Não foi possível gravar o contato: ' + (error?.message || 'sem resposta') + '. Nada foi lançado; tente de novo.', 'erro'); return; }
       logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: data.id, changeType: 'CREATE', newRow: p, user: currentUser });
       mostrarAviso('Contato lançado em Lead.', 'ok');
     } else {
       const campos = camposDoCard(form);
-      const { data, error } = await supabase.from('crm_oportunidades').update({ ...campos, atualizado_em: agoraISO() }).eq('id', card.id).select('id');
+      const { data, error } = await supabase.from('crm_oportunidades').update({ ...campos, atualizado_em: agoraISO() } as any).eq('id', card.id).select('id');
       setSalvando(false);
       if (error || !data?.length) { mostrarAviso('Não foi possível gravar o contato: ' + (error?.message || 'o registro não foi encontrado') + '.', 'erro'); return; }
       logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: card.id, changeType: 'UPDATE', oldRow: card, newRow: campos, user: currentUser });

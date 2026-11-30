@@ -10,7 +10,7 @@
 // quando") é de EtapasOp.ts, a mesma que a lista e o card do CRM vão usar.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { vinculosDaOp, linhaDoTempo, pendenciasEmAberto } from './OpVinculos';
 import { etapaDaOp, desdeQuandoNaEtapa, diasDesde, textoDias, textoData } from './EtapasOp';
 import { Selo } from './Interface';

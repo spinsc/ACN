@@ -20,7 +20,7 @@ export function htmlDaFicha(v: any, veiculos: any[] = []): string {
   const r = calcularViagem(v);
   // 05/11/2026 (pedido do usuário): os veículos a atender, das OS e das OPs da viagem; chassi e placa que o cadastro não tem saem como linha em branco, para o técnico escrever à mão
   const emBranco = '<span style="display:inline-block;min-width:120px;height:16px;border-bottom:1px solid #111"></span>';
-  const linhasVeiculos = (Array.isArray(veiculos) ? veiculos : []).map((x: any) => `<tr><td>${esc(x.origem)}</td><td>${esc(x.cliente)}</td><td>${esc(x.veiculo) || '—'}</td><td>${x.placa ? esc(placa(x.placa)) : emBranco}</td><td>${x.chassi ? esc(x.chassi) : emBranco}</td></tr>`).join('');
+  const linhasVeiculos = (Array.isArray(veiculos) ? veiculos : []).map((x) => `<tr><td>${esc(x.origem)}</td><td>${esc(x.cliente)}</td><td>${esc(x.veiculo) || '—'}</td><td>${x.placa ? esc(placa(x.placa)) : emBranco}</td><td>${x.chassi ? esc(x.chassi) : emBranco}</td></tr>`).join('');
   const roteiro = montarRoteiro(v);
   const equipe = (Array.isArray(v?.equipe) ? v.equipe : []).map((m: any) => esc(m.nome)).join(', ');
   const hotel = v?.hotel || {};
@@ -62,7 +62,7 @@ export function htmlDaFicha(v: any, veiculos: any[] = []): string {
 }
 
 /** Abre a janela de impressão da ficha. Devolve falso se o navegador bloqueou a janela. */
-export function abrirFicha(v: any, veiculos: any[] = []): boolean {
+export function abrirFicha(v: unknown, veiculos: unknown[] = []): boolean {
   const w = window.open('', '_blank', 'width=860,height=720');
   if (!w) return false;
   w.document.write(htmlDaFicha(v, veiculos)); w.document.close();

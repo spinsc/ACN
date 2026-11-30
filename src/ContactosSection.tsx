@@ -54,7 +54,7 @@ const VAZIO_CONTATO: any = {
 // 7.x (13/10/2026): o campo "Data e Hora" (datetime-local) é a hora de quem está olhando. Antes o padrão era a hora de Londres (3 h à frente de Brasília) calculada UMA vez, quando a página abriu, e o que a pessoa digitava ia ao banco sem fuso — o banco lia como Londres e a hora aparecia 3 h atrás no histórico.
 const agoraLocalInput = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const localParaIso = (v: string) => { const d = v ? new Date(v) : null; return d && !isNaN(d.getTime()) ? d.toISOString() : new Date().toISOString(); };
-const interacaoVazia = (): any => ({
+const interacaoVazia = (): unknown => ({
   tipo: 'whatsapp', descricao: '', resultado: 'positivo',
   data_interacao: agoraLocalInput(),
   oportunidade_id: null, audio_url: null, transcricao: '',
@@ -64,8 +64,8 @@ const interacaoVazia = (): any => ({
 // passando de 1.000 mensagens, interações ou contatos a tela mostraria só as primeiras 1.000, sem avisar. Agora lê em blocos de 1.000 até acabar (o desempate por "id"
 // mantém a ordem estável entre um bloco e outro) e devolve no mesmo formato { data, error } do resto da tela; se qualquer bloco falhar, a leitura inteira conta como falha
 // (melhor a faixa "Não foi possível carregar" do que uma lista pela metade que parece completa).
-const lerTudo = async (montar: () => any) => {
-  try { return { data: await lerPaginado(montar), error: null as any }; }
+const lerTudo = async (montar: () => unknown) => {
+  try { return { data: await lerPaginado(montar), error: null }; }
   catch (e: any) { return { data: null, error: { message: e?.message || String(e) } }; }
 };
 

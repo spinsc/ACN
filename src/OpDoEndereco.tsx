@@ -8,7 +8,7 @@
 // OP que não existe, que foi excluída ou que a pessoa não lê: UMA mensagem em vermelho e o endereço é limpo (nunca fica "carregando" para sempre).
 // Leitura que falha (banco fora do ar) diz isso, e não "não encontrei": a OP pode existir.
 import { useEffect, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { OplDetalheModal } from './AcnTabShared';
 import { anexarValoresDaOp } from './OpValores';
 import { aoMudarEndereco } from './EnderecoDoNavegador';
@@ -73,7 +73,7 @@ export default function OpDoEndereco({ currentUser, tela }: { currentUser: Usuar
   return (
     <>
       {carregando && chave && <div className="acn-op-endereco-carregando" role="status">Abrindo a OP {chave}…</div>}
-      {op && <OplDetalheModal opl={op} currentUser={currentUser} onClose={() => setOp((atual: any) => (atual === op ? null : atual))} />}
+      {op && <OplDetalheModal opl={op} currentUser={currentUser} onClose={() => setOp((atual: unknown) => (atual === op ? null : atual))} />}
     </>
   );
 }

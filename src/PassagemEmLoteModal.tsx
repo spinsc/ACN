@@ -23,7 +23,7 @@ export default function PassagemEmLoteModal({ oss, passagemInicial, onConfirmar,
   const [faltas, setFaltas] = useState<string[]>([]);
   if (!passagem) return null;
   const campos = camposDaPassagem(passagem.processo);
-  const lista = passagem.itens.map(i => i.os).sort((a: any, b: any) => String(a.numero_os).localeCompare(String(b.numero_os)));
+  const lista = passagem.itens.map(i => i.os).sort((a, b) => String(a.numero_os).localeCompare(String(b.numero_os)));
   const escolhidas = lista.filter((o: any) => marcadas.has(o.id));
   const todasMarcadas = escolhidas.length === lista.length;
   const set = (k: string, v: any) => setDados((d: any) => ({ ...d, [k]: v }));
@@ -36,7 +36,7 @@ export default function PassagemEmLoteModal({ oss, passagemInicial, onConfirmar,
     const f = validarDadosDaPassagem(passagem.processo, dados);
     if (!escolhidas.length) f.unshift('Marque pelo menos uma OS');
     setFaltas(f);
-    if (!f.length) onConfirmar(passagem, dados, escolhidas.map((o: any) => passagem.itens.find(i => i.os.id === o.id)));
+    if (!f.length) onConfirmar(passagem, dados, escolhidas.map((o) => passagem.itens.find(i => i.os.id === o.id)));
   };
   const cancelar = passagem.processo === 'cancelar';
   return (
@@ -61,10 +61,10 @@ export default function PassagemEmLoteModal({ oss, passagemInicial, onConfirmar,
           <div className="acn-modal-campo">
             <div className="acn-registro-cab">
               <span className="acn-label">{lista.length === 1 ? 'OS que passará' : `OS que passarão (${escolhidas.length} de ${lista.length})`}</span>
-              {lista.length > 1 && <Botao pequeno variante="discreto" disabled={salvando} onClick={() => setMarcadas(todasMarcadas ? new Set() : new Set(lista.map((o: any) => o.id)))}>{todasMarcadas ? 'Desmarcar todas' : 'Marcar todas'}</Botao>}
+              {lista.length > 1 && <Botao pequeno variante="discreto" disabled={salvando} onClick={() => setMarcadas(todasMarcadas ? new Set() : new Set(lista.map((o) => o.id)))}>{todasMarcadas ? 'Desmarcar todas' : 'Marcar todas'}</Botao>}
             </div>
             <div className="acn-registro-lista">
-              {lista.map((o: any) => (
+              {lista.map((o) => (
                 <label key={o.id} className={'acn-registro-os' + (marcadas.has(o.id) ? ' on' : '')}>
                   <input type="checkbox" checked={marcadas.has(o.id)} onChange={() => alternar(o.id)} disabled={salvando} />
                   <strong className="acn-forte">{o.numero_os}</strong>

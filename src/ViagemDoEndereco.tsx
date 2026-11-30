@@ -10,7 +10,7 @@
 // `abrirViagemPeloEndereco`. Viagem que não existe ou que a pessoa não lê: UMA mensagem em vermelho e o endereço é limpo. Leitura que falha diz isso, e nunca "não encontrei".
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoViagens as supabase } from './banco';
 import { permissoesDaViagem } from './ViagemFluxo';
 import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 // 26/11/2026 (lentidão): esta peça fica montada o tempo todo na casca; se importasse a ViagensTab direto, a tela inteira das Viagens viria junto no pacote de abertura. O editor só é baixado quando uma viagem realmente abre.
@@ -43,9 +43,9 @@ export default function ViagemDoEndereco({ currentUser }: any) {
   useEffect(() => {
     if (temAba) return;
     const abrir = () => {
-      const pend = (window as any).__acnDeepLink;
+      const pend = window.__acnDeepLink;
       if (!pend || pend.contexto !== 'viagem' || !pend.contextoId) return;
-      (window as any).__acnDeepLink = null;
+      window.__acnDeepLink = null;
       abrirViagemPeloEndereco(String(pend.contextoId));
     };
     window.addEventListener('acn:abrir-registro', abrir);
@@ -76,7 +76,7 @@ export default function ViagemDoEndereco({ currentUser }: any) {
     return () => { vivo = false; };
   }, [chave]);
 
-  const fechar = () => setViagem((atual: any) => (atual === viagem ? null : atual));
+  const fechar = () => setViagem((atual: unknown) => (atual === viagem ? null : atual));
   // salvou: a tela Viagens (se estiver por baixo) relê a lista, senão ela mostraria a viagem de antes
   const salvou = () => { fechar(); window.dispatchEvent(new CustomEvent('acn:viagens-mudaram')); };
   return (

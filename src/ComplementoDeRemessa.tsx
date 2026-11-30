@@ -6,7 +6,7 @@
 // Nada é apagado: complemento errado é cancelado com motivo e o pendente volta. Quem fecha a OP (E3) é o Almoxarifado, que recebe `completa` em onGravado.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useMemo, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoLogistica as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { mostrarAviso, pedirTexto } from './Feedback';
 import { notificarEnvolvidosOp } from './NotificarEnvolvidos';
@@ -37,7 +37,7 @@ export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser
   useEffect(() => { recarregar(); }, [opl.id]);
 
   // remessas que a janela mostra: as que ainda têm item por enviar e as que já têm complemento (para poder cancelar um complemento registrado por engano)
-  const comPendencia = ativas.filter((r: any) => pendenteDaRemessa(r, complementos).length);
+  const comPendencia = ativas.filter((r: unknown) => pendenteDaRemessa(r, complementos).length);
   const selecionaveis = ativas.filter((r: any) => pendenteDaRemessa(r, complementos).length || complementos.some(c => c.remessa_id === r.id));
   // a remessa escolhida: a primeira que ainda tem pendência, até a pessoa trocar
   useEffect(() => {

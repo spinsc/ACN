@@ -9,7 +9,7 @@
 //
 // Aqui ficam só as regras (puras, testáveis sem banco) e a gravação. A peça de tela é ChegadaDoVeiculoBotao.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoLogistica as supabase } from './banco';
 import { soEnvio, TIPO_VENDA_ENVIO } from './FluxoEntrega';
 import { ehAdminOuGerente } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -22,7 +22,7 @@ export const MAX_DIAS_APOS_CHEGADA = 3650;
 export const somenteDigitos = (texto: any): string => String(texto ?? '').replace(/\D/g, '').slice(0, 4);
 
 /** O que falta nos dias (texto para a pessoa) ou null se está certo. Vazio não vale: o campo é obrigatório na OP de adaptação. */
-export function erroDosDias(texto: any): string | null {
+export function erroDosDias(texto: unknown): string | null {
   const t = String(texto ?? '').trim();
   if (!t) return 'Informe o prazo em dias, contado da chegada do veículo.';
   if (!/^\d+$/.test(t)) return `Prazo em dias inválido: "${t}". Use só um número inteiro, por exemplo 30.`;
@@ -186,7 +186,7 @@ export async function registrarChegadaDoVeiculo({ op, usuario, agora = new Date(
   const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
     opl_id: nova.id, numero_opl: nova.opl, setor: usuario?.perfil || 'SAC',
     evento: texto.slice(0, 200), status_anterior: op.status_geral, status_novo: op.status_geral,
-    usuario_nome: usuario?.nome || null, usuario_email: usuario?.email || null, data_hora: quando,
+    usuario_nome: (usuario?.nome || null) as string, usuario_email: usuario?.email || null, data_hora: quando,
   }]);
   if (erroLog) r.semHistorico = erroLog.message;
   try {

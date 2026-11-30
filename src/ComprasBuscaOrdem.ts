@@ -28,7 +28,7 @@ export const ORDENS_DE_COMPRAS: { id: OrdemDeCompras; rotulo: string; soComValor
 export const ordensDisponiveis = (podeVerValor: boolean) => ORDENS_DE_COMPRAS.filter(o => podeVerValor || !o.soComValor);
 
 const CHAVES_DE_VALOR = /^(valor|preco|preço|custo)/i;
-const diaBR = (d: any) => { const m = String(d ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+const diaBR = (d: unknown) => { const m = String(d ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
 
 /** Todo o texto do card em que a busca procura: as colunas simples do pedido (menos as de dinheiro, para quem não vê valores), o nome do departamento, as datas também no formato
  *  dia/mês/ano e o nome, a descrição e o fornecedor sugerido de cada item da lista. Colunas com lista ou objeto (cotações, vencedoras) ficam de fora. */
@@ -42,7 +42,7 @@ export function textoDeBuscaDoPedido(p: any, podeVerValor: boolean, departamento
     const dia = diaBR(v);
     if (dia && /(data|prazo|prev|coletado|descartado)/i.test(k)) partes.push(dia);
   }
-  const dep = (departamentos || []).find((d: any) => d.id === p?.departamento_id);
+  const dep = (departamentos || []).find((d) => d.id === p?.departamento_id);
   if (dep?.nome) partes.push(dep.nome);
   for (const i of Array.isArray(p?.itens) ? p.itens : []) {
     for (const k of ['nome', 'descricao', 'fornecedor_sugerido', 'codigo']) if (i?.[k]) partes.push(String(i[k]));

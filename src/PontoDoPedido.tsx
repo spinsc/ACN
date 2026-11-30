@@ -1,7 +1,7 @@
 // O ponto do dia ao lado de um pedido de hora extra (P3, 25/11/2026): só leitura, só para quem pode ver o ponto de todos (RH, Admin e gerentes).
 // As regras estão em PontoHoraExtra.ts. A peça lê uma vez a ficha do RH da pessoa e a linha do dia em `ponto_dias`; leitura recusada diz isso e nunca vale como "sem ponto".
 import React, { useEffect, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoPonto as supabase } from './banco';
 import { hojeISO, Selo } from './Interface';
 import { lerDiasDaPessoa, lerPermissoes, primeiroDiaDoMes } from './PontoSecullum';
 import { fichaDoPedido, diaDoPedido, compararComOPedido } from './PontoHoraExtra';
@@ -9,7 +9,7 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 
 /** Quem pode ver o ponto dos outros, e as fichas básicas do RH (sem CPF nem salário) para achar a pessoa do pedido. */
 export function usePontoParaAprovar(ativo: boolean) {
-  const [estado, setEstado] = useState<{ pronto: boolean; verTodos: boolean; fichas: any[]; erro: string }>({ pronto: false, verTodos: false, fichas: [], erro: '' });
+  const [estado, setEstado] = useState<{ pronto: boolean; verTodos: boolean; fichas: unknown[]; erro: string }>({ pronto: false, verTodos: false, fichas: [], erro: '' });
   useEffect(() => {
     if (!ativo) return;
     let vivo = true;
@@ -39,7 +39,7 @@ export default function PontoDoPedido({ pedido, ponto }: { pedido: any; ponto: {
     (async () => {
       const r = await lerDiasDaPessoa(ficha.id, primeiroDiaDoMes(dia));
       if (!vivo) return;
-      const linha = (r.dados || []).find((d: any) => String(d.dia).slice(0, 10) === dia);
+      const linha = (r.dados || []).find((d) => String(d.dia).slice(0, 10) === dia);
       setLeitura({ carregando: false, erro: r.erro || '', valores: linha?.valores || null });
     })();
     return () => { vivo = false; };

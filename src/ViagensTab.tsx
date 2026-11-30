@@ -49,7 +49,7 @@ import {
 
 const novoId = () => Math.random().toString(36).slice(2, 8);
 const diaBR = (d: string) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('pt-BR') : '—');
-const viagemVazia = () => ({ titulo: '', status: 'aberta', data_saida: '', pessoas: 1, vinculo: '', vinculos: [] as any[], origem: null as any, paradas: [] as any[], ida_e_volta: true, otimizar_ordem: true, rota: null as any, custos: { ...CUSTOS_PADRAO } });
+const viagemVazia = () => ({ titulo: '', status: 'aberta', data_saida: '', pessoas: 1, vinculo: '', vinculos: [] as any[], origem: null, paradas: [] as any[], ida_e_volta: true, otimizar_ordem: true, rota: null, custos: { ...CUSTOS_PADRAO } });
 
 // ── peças pequenas ───────────────────────────────────────────────────────────
 
@@ -59,7 +59,7 @@ function BuscaDeEndereco({ rotulo, placeholder, onEscolher, semente }: any) {
   const [lista, setLista] = useState<any[] | null>(null);
   const [erro, setErro] = useState('');
   const [buscando, setBuscando] = useState(false);
-  const buscar = async (texto?: any) => {
+  const buscar = async (texto?: unknown) => {
     if (buscando) return;
     const consulta = typeof texto === 'string' ? texto : q;
     setBuscando(true); setErro(''); setLista(null);
@@ -539,7 +539,7 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
               {!roteiro.completo && <Faixa tom="atencao">A rota guardada não corresponde às paradas da tela: recalcule a rota para o roteiro ficar certo.</Faixa>}
               {rotaVelha && roteiro.completo && <Faixa tom="atencao">O roteiro mudou depois do último cálculo: recalcule a rota para os dias valerem.</Faixa>}
               <div className="acn-vg-dias">
-                {roteiro.dias.map((d: any) => (
+                {roteiro.dias.map((d) => (
                   <div key={d.n} className="acn-vg-dia">
                     <div className="acn-vg-dia-cab">
                       <strong>Dia {d.n}</strong>
@@ -548,7 +548,7 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
                       {d.minutosDirecao > 0 && <span className="acn-num">{fmtHoras(d.minutosDirecao / 60)} de direção</span>}
                     </div>
                     <ul className="acn-vg-evs">
-                      {d.eventos.map((e: any, i: number) => (
+                      {d.eventos.map((e, i: number) => (
                         <li key={i} className={'acn-vg-ev acn-vg-ev-' + e.tipo}>
                           <span className="acn-vg-ev-hora acn-num">{e.hora || ''}</span>
                           <span>{e.texto}</span>
@@ -612,7 +612,7 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
             <div className="acn-quadro">
               <div className="acn-quadro-titulo">HISTÓRICO DA VIAGEM</div>
               <ul className="acn-vg-hist">
-                {[...v.historico].reverse().map((h: any, i: number) => (
+                {[...v.historico].reverse().map((h, i: number) => (
                   <li key={i}>
                     <span className="acn-num acn-vg-hist-quando">{new Date(h.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
                     <span>{h.por || 'sistema'}</span>
@@ -766,9 +766,9 @@ export default function ViagensTab({ currentUser }: any) {
   // Menções (o aviso de que a viagem espera aprovação), o card do CRM e a licitação abrem a viagem por aqui (04/11/2026): o recado fica em window.__acnDeepLink e o evento cobre a tela já aberta
   useEffect(() => {
     const abrir = async () => {
-      const pend = (window as any).__acnDeepLink;
+      const pend = window.__acnDeepLink;
       if (!pend || pend.contexto !== 'viagem') return;
-      (window as any).__acnDeepLink = null;
+      window.__acnDeepLink = null;
       const { data, error } = await supabase.from('viagens').select('*').eq('id', pend.contextoId).maybeSingle();
       if (data) setEditando(data); else mostrarAviso('Não foi possível abrir a viagem: ' + (error?.message || 'ela não foi encontrada (pode ter sido apagada).'));
     };

@@ -53,7 +53,7 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
   useEffect(() => { if (!ordem) onClose(); }, [ordem]);   // eslint-disable-line react-hooks/exhaustive-deps
   // quem saiu da ordem sai também dos marcados
   useEffect(() => {
-    setMarcados(m => { const n = new Set([...m].filter(id => doBanco.some((s: any) => s.id === id))); return n.size === m.size ? m : n; });
+    setMarcados(m => { const n = new Set([...m].filter(id => doBanco.some((s) => s.id === id))); return n.size === m.size ? m : n; });
   }, [doBanco]);
   // o histórico só é lido quando a pessoa o abre, e de novo a cada mudança da ordem com ele aberto
   useEffect(() => {
@@ -71,10 +71,10 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
   const enviada = ordem.status === 'enviada';
   const atrasada = enviada && !!ordem.previsao_retorno && ordem.previsao_retorno < hoje;
   const veV = veValores(currentUser);
-  const marcadas = doBanco.filter((s: any) => marcados.has(s.id));
+  const marcadas = doBanco.filter((s) => marcados.has(s.id));
   const todosMarcados = doBanco.length > 0 && marcadas.length === doBanco.length;
   const pecas = juntarPecas(doBanco);
-  const tiposDaOrdem = [...new Set(doBanco.map((s: any) => mapaTipos.get(s.tipo_id)?.nome).filter(Boolean))];
+  const tiposDaOrdem = [...new Set(doBanco.map((s) => mapaTipos.get(s.tipo_id)?.nome).filter(Boolean))];
 
   const alternar = (id: string) => setMarcados(m => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const comErro = (r: any) => { setErro(r.erro); if (r.reler) aoRecarregar?.(); };
@@ -88,7 +88,7 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
     const motivo = await pedirMotivoValido(`Tirar ${quem} da ordem ${ordem.numero}?\n\nO serviço volta para "A definir" (o prestador fica; o dia marcado sai) e a ordem segue com os outros. Escreva o motivo (pelo menos 5 letras):`);
     if (motivo === null) return;
     setErro(''); setOcupado(true);
-    const r = await tirarDaOrdem(ordem.id, marcadas.map((s: any) => s.id), motivo, ordem.status);
+    const r = await tirarDaOrdem(ordem.id, marcadas.map((s) => s.id), motivo, ordem.status);
     setOcupado(false);
     if (!r.ok) { comErro(r); return; }
     gravou(r.dados, marcadas, `${quem} ${marcadas.length > 1 ? 'saíram' : 'saiu'} da ordem ${ordem.numero} e ${marcadas.length > 1 ? 'voltaram' : 'voltou'} para "A definir".`);
@@ -100,7 +100,7 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
     if (motivo === null) return;
     if (!(await confirmar(`Confirma o cancelamento da ordem ${ordem.numero}?`))) return;
     setErro(''); setOcupado(true);
-    const r = await cancelarOrdem(ordem.id, motivo, doBanco.map((s: any) => s.id), ordem.status);
+    const r = await cancelarOrdem(ordem.id, motivo, doBanco.map((s) => s.id), ordem.status);
     setOcupado(false);
     if (!r.ok) { comErro(r); return; }
     gravou(r.dados, doBanco, `Ordem ${ordem.numero} cancelada: os ${doBanco.length} serviços voltaram para "A definir".`);
@@ -177,12 +177,12 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
             {/* T5: o pagamento só aparece depois que a ordem fecha (os serviços viram realizados) e a saída da vistoria só depois que a ordem sai da fase de assinatura, ou se já há uma ligada */}
             {ordem.status !== 'cancelada' && doBanco.length > 0 && (
               <>
-                {doBanco.some((s: any) => s.status === 'realizado') && (
+                {doBanco.some((s) => s.status === 'realizado') && (
                   <Item rotulo="Pagamento ao prestador" largo>
                     <CaixaDoPagamento servicos={doBanco} currentUser={currentUser} tipoDe={(s: any) => mapaTipos.get(s.tipo_id)} aoPedir={aoPedirPagamento} />
                   </Item>
                 )}
-                {(!montada || doBanco.some((s: any) => s.vistoria_id)) && (
+                {(!montada || doBanco.some((s) => s.vistoria_id)) && (
                   <Item rotulo="Saída da vistoria de pátio" largo>
                     <CaixaDaSaida servicos={doBanco} currentUser={currentUser} tipoDe={(s: any) => mapaTipos.get(s.tipo_id)} hoje={hoje} aoRegistrar={aoRegistrarSaida} aoLigar={aoLigarSaida} aoDesligar={aoDesligarSaida} />
                   </Item>
@@ -194,7 +194,7 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
 
             <div className="acn-terc-grupo-barra">
               <label className="acn-terc-marca">
-                {podeMexer && montada && <input type="checkbox" checked={todosMarcados} onChange={() => setMarcados(todosMarcados ? new Set() : new Set(doBanco.map((l: any) => l.id)))} aria-label="Marcar todos os serviços" />}
+                {podeMexer && montada && <input type="checkbox" checked={todosMarcados} onChange={() => setMarcados(todosMarcados ? new Set() : new Set(doBanco.map((l) => l.id)))} aria-label="Marcar todos os serviços" />}
                 <span>{doBanco.length} serviço{doBanco.length === 1 ? '' : 's'} na ordem{podeMexer && montada && marcadas.length ? ` · ${marcadas.length} marcado${marcadas.length === 1 ? '' : 's'}` : ''}</span>
               </label>
             </div>
@@ -204,7 +204,7 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
                   <tr>{podeMexer && montada && <th aria-label="Marcar"></th>}<th>Nº</th><th>Ligação</th><th>Peças</th><th>Situação</th>{verValor && <th>Valor</th>}<th>Ações</th></tr>
                 </thead>
                 <tbody>
-                  {doBanco.map((s: any) => {
+                  {doBanco.map((s) => {
                     const valor = s.status === 'realizado' ? s.valor_final : s.valor_combinado;
                     return (
                       <tr key={s.id} className="acn-terc-linha" data-servico={s.id} onClick={() => aoAbrirServico(s)}>
@@ -233,7 +233,7 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
                   {historico.erro && <Faixa tom="erro">Não foi possível ler o histórico da ordem ({historico.erro}).</Faixa>}
                   {!historico.erro && !historico.lendo && historico.lista.length === 0 && <p className="acn-terc-dica">Nenhum registro no histórico.</p>}
                   <ol className="acn-terc-historico">
-                    {[...historico.lista].reverse().map((ev: any, i: number) => (
+                    {[...historico.lista].reverse().map((ev, i: number) => (
                       <li key={i}>
                         <span className="acn-terc-hist-quando">{momentoBR(ev.em)}</span>
                         <strong>{ROTULO_NO_HISTORICO[ev.acao] || ev.acao}</strong>
@@ -258,11 +258,11 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
       )}
       {passo === 'retorno' && (
         <ModalRetornoDaOrdem ordem={ordem} servicos={doBanco} currentUser={currentUser} onClose={() => setPasso(null)} aoRecarregar={aoRecarregar}
-          aoGravar={(r: any) => gravou(r, doBanco, `Ordem ${ordem.numero} fechada: ${doBanco.length} serviço${doBanco.length === 1 ? '' : 's'} dado${doBanco.length === 1 ? '' : 's'} como realizado${doBanco.length === 1 ? '' : 's'}.`)} />
+          aoGravar={(r: unknown) => gravou(r, doBanco, `Ordem ${ordem.numero} fechada: ${doBanco.length} serviço${doBanco.length === 1 ? '' : 's'} dado${doBanco.length === 1 ? '' : 's'} como realizado${doBanco.length === 1 ? '' : 's'}.`)} />
       )}
       {passo === 'editar' && (
         <ModalEditarOrdem ordem={ordem} servicos={doBanco} prestadores={prestadores} onClose={() => setPasso(null)} aoRecarregar={aoRecarregar}
-          aoGravar={(r: any) => gravou(r, doBanco, `Ordem ${ordem.numero} alterada.`)} />
+          aoGravar={(r: unknown) => gravou(r, doBanco, `Ordem ${ordem.numero} alterada.`)} />
       )}
       {passo === 'incluir' && (
         <ModalIncluirNaOrdem ordem={ordem} todos={servicos} mapaTipos={mapaTipos} prestador={prestador} onClose={() => setPasso(null)} aoRecarregar={aoRecarregar}

@@ -345,11 +345,11 @@ export default function PontoTab({ currentUser }: { currentUser: UsuarioLogado }
           <PontoDaPessoa rhId={aberta.id} mes={mes} versao={versao} />
         </>
       ) : visao === 'hoje' ? (
-        <EquipeHoje versao={versao} abrirPessoa={(id: any, nome: any) => { setMes(primeiroDiaDoMes(hoje)); setAberta({ id, nome: nomeCurto(nome) }); }} />
+        <EquipeHoje versao={versao} abrirPessoa={(id: unknown, nome: unknown) => { setMes(primeiroDiaDoMes(hoje)); setAberta({ id, nome: nomeCurto(nome) }); }} />
       ) : visao === 'mes' ? (
-        <EquipeNoMes mes={mes} versao={versao} abrirPessoa={(id: any, nome: any) => setAberta({ id, nome: nomeCurto(nome) })} />
+        <EquipeNoMes mes={mes} versao={versao} abrirPessoa={(id: unknown, nome: unknown) => setAberta({ id, nome: nomeCurto(nome) })} />
       ) : visao === 'extras' ? (
-        <EquipeNoMes mes={mes} versao={versao} soExtras abrirPessoa={(id: any, nome: any) => setAberta({ id, nome: nomeCurto(nome) })} />
+        <EquipeNoMes mes={mes} versao={versao} soExtras abrirPessoa={(id: unknown, nome: any) => setAberta({ id, nome: nomeCurto(nome) })} />
       ) : perm.meuRhId ? (
         <PontoDaPessoa rhId={perm.meuRhId} mes={mes} versao={versao} ehMeu />
       ) : (

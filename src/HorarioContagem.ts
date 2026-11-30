@@ -155,7 +155,7 @@ export function segundosPorDia(intervalos: Intervalo[]) {
 }
 
 /** Segundos contados de uma tarefa (cronômetro da lista e total gravado na conclusão) */
-export function segundosContados(t: any, agora: number, feriados: Set<string>, extras: Intervalo[]) {
+export function segundosContados(t: unknown, agora: number, feriados: Set<string>, extras: Intervalo[]) {
   const { contados } = aplicarHorario(trechosDaTarefa(t, agora).rodando, feriados, extras);
   return Math.round(somaMs(contados) / 1000);
 }

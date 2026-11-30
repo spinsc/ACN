@@ -7,7 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { supabase } from './supabaseClient';
+import { bancoViagens as supabase } from './banco';
 import { mostrarAviso, confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
 import { Botao, Selo, Faixa, Chips, SelectMultiplo, hojeISO } from './Interface';
@@ -58,7 +58,7 @@ export function BlocoProvisionamento({ v, set, pode, frota, erroFrota, orcamento
   const opcoes = colaboradores.map((c: any) => ({ valor: String(c.id), rotulo: c.nome }));
   // quem já está na equipe e saiu da lista de colaboradores (desligado depois) continua aparecendo
   const extras = (v.equipe || []).filter((m: any) => !opcoes.some((o: any) => o.valor === String(m.id))).map((m: any) => ({ valor: String(m.id), rotulo: m.nome }));
-  const escolherEquipe = (ids: string[]) => set('equipe', ids.map(id => { const o = [...opcoes, ...extras].find((x: any) => x.valor === id); return { id, nome: o?.rotulo || '—' }; }));
+  const escolherEquipe = (ids: string[]) => set('equipe', ids.map(id => { const o = [...opcoes, ...extras].find((x) => x.valor === id); return { id, nome: o?.rotulo || '—' }; }));
   const veiculos = frota.filter((f: any) => f.ativo || f.id === v.frota_id);
   const escolherVeiculo = (id: string) => {
     const f = frota.find((x: any) => x.id === id);
@@ -189,7 +189,7 @@ function custoRealParaGravar(c: any) {
 }
 
 /** Sobe os arquivos do contrato e grava a lista JÁ (só a coluna do contrato): o arquivo não se perde se a pessoa fechar a janela sem salvar. */
-export async function anexarContrato(viagem: any, arquivos: File[], currentUser: UsuarioLogado): Promise<{ lista: any[]; erro: string }> {
+export async function anexarContrato(viagem: any, arquivos: File[], currentUser: UsuarioLogado): Promise<{ lista: unknown[]; erro: string }> {
   const atuais = Array.isArray(viagem.contrato_anexos) ? viagem.contrato_anexos : [];
   const novos: any[] = [];
   let erro = '';
@@ -312,7 +312,7 @@ export function FrotaModal({ currentUser, aoFechar, aoMudar }: any) {
             <table className="acn-tabela">
               <tbody>
                 {lista.map(f => {
-                  const rev = erroHistorico ? null : situacaoDaRevisao(f, manutencoes.filter((m: any) => m.frota_id === f.id), hoje);
+                  const rev = erroHistorico ? null : situacaoDaRevisao(f, manutencoes.filter((m) => m.frota_id === f.id), hoje);
                   return (
                     <tr key={f.id}>
                       <td><strong>{f.apelido}</strong>{f.modelo ? <div className="acn-ajuda">{f.modelo}</div> : null}</td>
@@ -345,7 +345,7 @@ export function FrotaModal({ currentUser, aoFechar, aoMudar }: any) {
 }
 
 // ── histórico de km e manutenção de um veículo (04/11/2026) ───────────────────
-const FORM_MANUT: Record<string, any> = { data: '', tipo: 'Revisão', descricao: '', km: null, custo: null, proxima_km: null, proxima_data: '' };
+const FORM_MANUT: Record<string, unknown> = { data: '', tipo: 'Revisão', descricao: '', km: null, custo: null, proxima_km: null, proxima_data: '' };
 
 function HistoricoDoVeiculo({ veiculo, manutencoes, viagens, currentUser, aoMudar, aoFechar }: any) {
   const hoje = hojeISO();

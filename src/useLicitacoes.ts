@@ -2,7 +2,7 @@
 // L0b (30/11/2026, PLANO_LICITACOES_CONTRATOS.md): saiu do LicitacoesTab.tsx, sem mudar o que faz, para a casca de Licitações ter a lista num lugar só
 // (Processos, Relatório, Últimas visualizadas e, na L2, "A cadastrar" leem a mesma lista; os filtros da aba Processos NÃO moram aqui).
 import { useState, useEffect, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { useMarkupDaTela } from './MarkupTermometro';
 import { COLUNAS_LISTA_LICITACOES } from './LicitacoesComum';
 
@@ -27,7 +27,7 @@ export function useLicitacoes() {
       .order('criado_em', { ascending: false });
     if (error) { setErroLista(error.message); setLoading(false); return; }   // mantém a lista que já estava na tela
     setErroLista('');
-    setLicitacoes((data as any[]) || []);
+    setLicitacoes((data as unknown[]) || []);
     // Termômetro de markup — busca em lote (1x por tela), não bloqueia o load principal
     recarregarMarkup();
     setLoading(false);

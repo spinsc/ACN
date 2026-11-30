@@ -99,29 +99,29 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
   // 15/10/2026: perguntas da OP (sem item). Se a leitura falhar, a tela diz — lista vazia pareceria "nenhuma cadastrada" e convidaria a recadastrar em dobro
   const recPerguntasOp = async () => {
     try { setPerguntasOp(await perguntasDaOp()); setFalhaOp(''); }
-    catch (e) { setFalhaOp(e?.message || 'falha ao ler'); }
+    catch (e: any) { setFalhaOp(e?.message || 'falha ao ler'); }
   };
   const recPerguntasTodas = async () => {
     try { setPerguntasTodas(await todasAsPerguntas()); setFalhaPerguntas(''); }
-    catch (e) { setFalhaPerguntas(e?.message || 'falha ao ler as perguntas'); }
+    catch (e: any) { setFalhaPerguntas(e?.message || 'falha ao ler as perguntas'); }
   };
   const recRegras = async () => {
     const meu = ++loteRegras.current;
     if (!veiculoId) { setRegras([]); setFalhaRegras(''); return; }
     try { const lista = await regrasDoVeiculo(veiculoId); if (meu === loteRegras.current) { setRegras(lista); setFalhaRegras(''); } }
-    catch (e) { if (meu === loteRegras.current) setFalhaRegras(e?.message || 'falha ao ler as regras'); }
+    catch (e: any) { if (meu === loteRegras.current) setFalhaRegras(e?.message || 'falha ao ler as regras'); }
   };
   // contador de uso: se a leitura falhar, os contadores somem (não mostram "sem uso" de algo que é usado)
   const recUso = async () => {
     try { setUso(await lerUsoDasRespostas()); setFalhaUso(''); }
-    catch (e) { setUso(null); setFalhaUso(e?.message || 'falha ao ler o uso das respostas'); }
+    catch (e: any) { setUso(null); setFalhaUso(e?.message || 'falha ao ler o uso das respostas'); }
   };
   // leitura recusada nunca vale como "não é usado em lugar nenhum": a tela diz que não conseguiu conferir
   const recUsoDoItem = async () => {
     const meu = ++loteUsoItem.current;
     if (!itemId) { setUsoDoItem(null); return; }
     try { const u = await ondeOItemEUsado(itemId); if (meu === loteUsoItem.current) setUsoDoItem({ frase: fraseDeOndeOItemEUsado(u) }); }
-    catch (e) { if (meu === loteUsoItem.current) setUsoDoItem({ falha: e?.message || 'falha ao ler' }); }
+    catch (e: any) { if (meu === loteUsoItem.current) setUsoDoItem({ falha: e?.message || 'falha ao ler' }); }
   };
   // leitura recusada nunca vale como "nenhum item tem material": a tela diz que não conseguiu ler
   const recMatPorItem = async () => {
@@ -131,7 +131,7 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
       const [l, m] = await Promise.all([resumoDoMaterialPorItem(veiculoId), perguntasQueMultiplicamNoVeiculo(veiculoId)]);
       if (meu === loteMatPorItem.current) { setMatPorItem({ lista: l }); setMultiplicam(m); }
     }
-    catch (e) { if (meu === loteMatPorItem.current) setMatPorItem({ falha: e?.message || 'falha ao ler' }); }
+    catch (e: any) { if (meu === loteMatPorItem.current) setMatPorItem({ falha: e?.message || 'falha ao ler' }); }
   };
   // do resumo do veículo para o item: escolhe o item e leva a tela até o quadro dele
   const abrirItem = (id: any) => { setItemId(id); setTimeout(() => document.getElementById('acn-cet-item')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); };
@@ -465,7 +465,7 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
     if (!origemId || !veiculo.id) return;
     if (origemId === veiculo.id) { alert('Escolha um veículo diferente.'); return; }
     let qtd = 0;
-    try { qtd = (await regrasDoVeiculo(origemId)).length; } catch (e) { alert('Não foi possível ler as regras de origem: ' + (e?.message || e)); return; }
+    try { qtd = (await regrasDoVeiculo(origemId)).length; } catch (e: any) { alert('Não foi possível ler as regras de origem: ' + (e?.message || e)); return; }
     if (!qtd) { alert('Esse veículo não tem regras para copiar.'); return; }
     if (!await confirmar(`Copiar ${qtd} regra(s) de "${origem?.nome || 'outro veículo'}" para "${veiculo.nome || 'este veículo'}"?`
         + (regras.length ? `\n\nEste veículo já tem ${regras.length} regra(s): as copiadas se somam a elas, e regras iguais ficam duplicadas.` : ''))) return;
@@ -608,7 +608,7 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
 
                 <div className="acn-cet-copiar">
                   <label className="acn-label">COPIAR AS REGRAS DE OUTRO VEÍCULO PARA ESTE</label>
-                  <SelectVeiculo valor="" onChange={(id: any, v: any) => { if (id) copiarDe(id, { nome: nomeDoVeiculo(v) }); }}
+                  <SelectVeiculo valor="" onChange={(id: unknown, v: unknown) => { if (id) copiarDe(id, { nome: nomeDoVeiculo(v) }); }}
                     currentUser={currentUser} compacto placeholder="Veículo de origem" />
                 </div>
               </>
@@ -702,7 +702,7 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
   const apagarComAviso = async (tabela: any, id: any, oque: any, lerLeva: any, filhas: any) => {
     let leva;
     try { leva = await lerLeva(); }
-    catch (e) { alert(`Não foi possível conferir onde ${oque} é usada (${e?.message || e}). Nada foi apagado.`); return; }
+    catch (e: any) { alert(`Não foi possível conferir onde ${oque} é usada (${e?.message || e}). Nada foi apagado.`); return; }
     if (leva.regras > 0) {
       alert(`Não dá para apagar ${oque}: ela é usada por ${leva.regras} condição(ões) de regra de chicote/suporte de algum veículo. Apague ou ajuste a regra antes.`);
       return;
@@ -753,7 +753,7 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
   const listaDeItens = (ids: any) => ((ids || []).length ? ids.map((id: any) => rotuloDoItem(itens, id)).join(' + ') : '(nenhum)');
   const codigosDaCondicao = (p: any) => (p.quando_itens || []).map((id: any) => itens.find((i: any) => i.id === id)?.codigo || '?').join(', ');
   const textoUso = (n: any) => (n ? `${n} uso${n === 1 ? '' : 's'}` : 'sem uso');
-  const textoRegras = (n: any) => (n ? `${n} regra${n === 1 ? '' : 's'}` : 'sem regra');
+  const textoRegras = (n: unknown) => (n ? `${n} regra${n === 1 ? '' : 's'}` : 'sem regra');
 
   return (
     <div className="acn-cet-perguntas">
@@ -858,7 +858,7 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
                 {editor?.tipo === 'auto' && editor.id === o.id && (
                   <EditorDeItens titulo={`"${o.rotulo}" é marcada sozinha quando estes itens estiverem na venda`} idsIniciais={o.auto_quando_itens} itens={itens}
                     ajuda="Caso real: parachoque de impulsão + slimled — os slimled prendem direto no parachoque, então o suporte deles sai da lista e ninguém precisa ser perguntado."
-                    aoSalvar={(ids: any) => salvarAutomatica(o, ids)} aoCancelar={() => setEditor(null)} />
+                    aoSalvar={(ids: unknown) => salvarAutomatica(o, ids)} aoCancelar={() => setEditor(null)} />
                 )}
               </React.Fragment>
             ))}

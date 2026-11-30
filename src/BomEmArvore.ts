@@ -47,7 +47,7 @@ export function agruparEmArvore(linhas: any[]): GrupoDaArvore[] {
 }
 
 /** A lista na ordem de leitura da árvore: pai, filhos, pai, filhos… Cada item diz se é filho e de quem. Serve a quem só precisa percorrer (impressão). */
-export function linhasEmOrdemDeArvore(linhas: any[]): { idx: number; filha: boolean; paiNome: string }[] {
+export function linhasEmOrdemDeArvore(linhas: unknown[]): { idx: number; filha: boolean; paiNome: string }[] {
   const saida: { idx: number; filha: boolean; paiNome: string }[] = [];
   for (const g of agruparEmArvore(linhas)) {
     if (g.idx !== null) saida.push({ idx: g.idx, filha: false, paiNome: '' });

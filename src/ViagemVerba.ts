@@ -7,7 +7,7 @@
 // Viagem já em Andamento ou Finalizada com verba lançada antes desta regra vale como liberada: nenhuma viagem existente foi regravada. Este arquivo não importa o ViagemFluxo (é o ViagemFluxo que importa este)
 // para não haver volta de importação: aqui se trabalha com o texto do status gravado, sem `statusDaViagem`.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoViagens as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import type { UsuarioLogado } from './UsuarioLogado';
 
@@ -24,7 +24,7 @@ export function situacaoDaVerba(v: any): SituacaoDaVerba {
 }
 
 /** O que a trava de saída diz que falta da parte do Financeiro; vazio = a verba está liberada. */
-export function faltaDaVerba(v: any): string {
+export function faltaDaVerba(v: unknown): string {
   const s = situacaoDaVerba(v);
   if (s === 'sem_verba') return 'a verba total (Financeiro)';
   if (s === 'a_liberar') return 'a liberação da verba (Financeiro)';

@@ -1,5 +1,5 @@
 // Leitura e gravação do CPF/CNPJ do cliente da OP (regras puras em ClienteDocumentoOp.ts; pedido do usuário em 27/11/2026).
-import { supabase } from './supabaseClient';
+import { bancoLogistica as supabase } from './banco';
 import { documentoParaGravar, erroDoDocumentoDoCliente, textoDoPedidoDeDocumento } from './ClienteDocumentoOp';
 import { quemCorrigeOEndereco } from './EnderecoDoComercial';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -45,7 +45,7 @@ export async function gravarDocumentoDaOp({ op, valor, usuario }: { op: Opl; val
   const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
     opl_id: op.id, numero_opl: op.opl, setor: usuario?.perfil || 'Logística',
     evento: `CPF/CNPJ do cliente informado: ${doc}`, status_anterior: op.status_geral, status_novo: op.status_geral,
-    usuario_nome: usuario?.nome || null, usuario_email: usuario?.email || null, data_hora: new Date().toISOString(),
+    usuario_nome: (usuario?.nome || null) as string, usuario_email: usuario?.email || null, data_hora: new Date().toISOString(),
   }]);
   if (erroLog) r.semHistorico = erroLog.message;
   return r;

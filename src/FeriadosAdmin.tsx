@@ -4,7 +4,7 @@
 // de 2026 e 2027 vêm cadastrados; a empresa inclui estaduais, municipais e pontes.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { confirmar } from './Feedback';
 import { Botao, Chips, Tag } from './Interface';
 import type { UsuarioLogado } from './UsuarioLogado';

@@ -11,7 +11,7 @@
 // Engenharia entregar — igual ao que já vale para Serralheria, Chicotes e Compras (decisão do usuário em 12/10/2026).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoDesenvolvimento as supabase } from './banco';
 import { etapasIniciais } from './DesenvolvimentoPecasTab';
 import { TIPOS_DESENVOLVIMENTO, rotuloDoTipo } from './DesenvolvimentoTipos';
 import { logChange } from './AuditSystem';

@@ -9,7 +9,7 @@
  *   - OU existe mas lido_em < registro.atualizado_em (ou campo equivalente)
  */
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 
 export function useUnread(
   tabela: string,
@@ -35,7 +35,7 @@ export function useUnread(
       .in('registro_id', ids);
 
     const map: Record<string, string> = {};
-    (data || []).forEach(r => { map[r.registro_id] = r.lido_em; });
+    (data || []).forEach(r => { map[r.registro_id] = r.lido_em as string; });
     setLeituras(map);
   }, [tabela, usuarioEmail, registros.map(r => r.id).join(',')]);
 

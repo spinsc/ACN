@@ -241,7 +241,7 @@ function mascaraOpComLetra(valor: string): string {
 // PAINEL COTAÇÕES DENTRO DO CARD CRM
 // Wrapper local que carrega config de visibilidade e delega ao CotacoesCrmPanel
 // ─────────────────────────────────────────────────────────────────────────────
-function CotacoesCrmPanelCrm({ oportunidadeId, currentUser }: { oportunidadeId?: any; currentUser: UsuarioLogado }) {
+function CotacoesCrmPanelCrm({ oportunidadeId, currentUser }: { oportunidadeId?: unknown; currentUser: UsuarioLogado }) {
   const [cfg, setCfg] = React.useState({ verCustos: false, verFornec: false, verMarkup: false });
   const isAdmin = ['Admin','Gerente','Gerente Comercial'].includes(perfilComPoderes(currentUser));
 
@@ -373,7 +373,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const abrirEditarLoteOpls = async () => {
     const { data, error } = await supabase.from('oples').select('*').in('id', [...oplsSelecionadas]);
     if (error) { alert('Não foi possível carregar as OPs: ' + error.message); return; }
-    setEditarLoteOpls([...(data || [])].sort((a: any, b: any) => String(a.opl).localeCompare(String(b.opl), 'pt-BR', { numeric: true })));
+    setEditarLoteOpls([...(data || [])].sort((a, b) => String(a.opl).localeCompare(String(b.opl), 'pt-BR', { numeric: true })));
   };
   const toggleOplSelecionada = (id: string) => setOplsSelecionadas(prev => {
     const novo = new Set(prev);
@@ -526,7 +526,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // Um item de lista (comentário, documento) é "não lido" se existe uma linha em
   // audit_log com metadata.ref_id apontando pro id dele — ver salvarAbrirAndamento/
   // salvarAbrirDoc, que gravam esse vínculo no momento de salvar.
-  const itemNaoLido = (itemId: string) => naoLidos.some((n: any) => n.metadata?.ref_id === itemId);
+  const itemNaoLido = (itemId: string) => naoLidos.some((n) => n.metadata?.ref_id === itemId);
   const marcarComoLido = useMarkAsRead('crm_oportunidades', modalAbrir?.id, currentUser);
   const fecharModalAbrir = () => {
     marcarComoLido();
@@ -611,7 +611,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // Etapa 15a (05/10/2026): só os que recebem lançamento e estão na vigência (o código já gravado na OP continua aparecendo no campo)
     supabase.from('centros_custo').select('codigo,nome,ativo,recebe_lancamento,vigencia_inicio,vigencia_fim').eq('ativo', true).order('codigo')
       // 30/11/2026 (pedido do usuário): o filter(centroDisponivel) passava o índice como 2º argumento (`hoje`) e desligava a checagem de vigência; agora só a função recebe o centro e a data de hoje é a dela. Na correção nenhum dos 39 centros estava fora da vigência.
-      .then(({ data }) => setCentrosCusto((data || []).filter((c: any) => centroDisponivel(c))));
+      .then(({ data }) => setCentrosCusto((data || []).filter((c) => centroDisponivel(c))));
   }, []);
 
   useEffect(() => {
@@ -702,7 +702,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // Mesmo destaque, agora pra linhas de OPL (tabela "OPLs em Aberto") — ver uso em
   // oplsFiltradas mais abaixo. A mesma tabela "oples" é editada por praticamente
   // todos os módulos do sistema, não só aqui — este Set cobre a visão do CRM.
-  const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', oplsEmAberto.map((o: any) => o.id), currentUser);
+  const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', oplsEmAberto.map((o) => o.id), currentUser);
 
   const getEst       = (id: string) => estagios.find(e => e.id === id);
   const getItensEst  = (estagioId: string) => itens.filter(i => i.estagio_id === estagioId);
@@ -1420,7 +1420,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const abrirModalLote = (todas: any[]) => {
     // Fluxo misto (M2, 27/10/2026): lote com unidades de produção e de envio — chassi, placa e CNPJ só para as de produção; a colagem de chassis do Excel distribui "em ordem entre as unidades
     // sem chassi", e sem este filtro ela entregaria chassi para unidade de envio. Lote de um fluxo só (inclusive o antigo só de envio) abre com todas, como sempre.
-    const irmaos = loteTemEnvioEProducao(todas) ? todas.filter((o: any) => !ehUnidadeDeEnvio(o)) : todas;
+    const irmaos = loteTemEnvioEProducao(todas) ? todas.filter((o) => !ehUnidadeDeEnvio(o)) : todas;
     setModalLoteFora(todas.length - irmaos.length);
     const form: Record<string,any> = {};
     irmaos.forEach(o => {
@@ -1598,7 +1598,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         .in('opl_id', devolvidas).eq('status_novo', 'Devolvida Comercial')
         .order('data_hora', { ascending: false });
       const porOpl: Record<string, any> = {};
-      (logs || []).forEach((l: any) => { if (!porOpl[l.opl_id]) porOpl[l.opl_id] = l; }); // a mais recente
+      (logs || []).forEach((l) => { if (!porOpl[l.opl_id]) porOpl[l.opl_id] = l; }); // a mais recente
       if (!errLogs) setDevolucoesOpl(porOpl);   // 7.62: sem o log, "reenviar" iria sempre para a Engenharia — mantém o que havia
     } else {
       setDevolucoesOpl({});
@@ -1763,7 +1763,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       const { data: antigas, error: errLer } = await supabase.from('licitacao_documentos').select('id')
         .eq('licitacao_id', modalAbrir.id).eq('categoria', cat).eq('nome', '__nota_livre__');
       if (errLer) { mostrarAviso(`Não foi possível salvar a nota\n${errLer.message}`, 'erro'); return; }
-      const idsAntigos = (antigas || []).map((r: any) => r.id);
+      const idsAntigos = (antigas || []).map((r) => r.id);
       const temTexto = !!(html && html.replace(/<br\s*\/?>/gi,'').trim());
       if (temTexto) {
         const { error: errNova } = await supabase.from('licitacao_documentos').insert([{
@@ -3338,7 +3338,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             erroRecentes ? null : <div className="acn-empty acn-crm-vazio">Nenhuma oportunidade visualizada ainda.</div>
           ) : (
             <div className="acn-crm-rec-lista">
-              {recentesCrm.map((r: any) => {
+              {recentesCrm.map((r) => {
                 const op = ops.find(o => o.id === r.registro_id);
                 if (!op) return null;
                 return (
@@ -3487,7 +3487,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         };
         const pedirCompraDoLote = (base: string, irmaos: any[]) => {
           const rep = irmaos[0];
-          const nomes = irmaos.map((o: any) => o.opl).sort((a: any, b: any) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
+          const nomes = irmaos.map((o) => o.opl).sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
           setModalCompras({ id: rep.crm_oportunidade_id || null,
             titulo: `Lote ${base} — ${irmaos.length} unidades — ${rep.cliente_nome || rep.modelo || ''}`.replace(/ — $/, ''),
             orgao: null, _oplText: base, _oplId: rep.id, _unidadesDoLote: irmaos.length,
@@ -3496,7 +3496,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         // 08/10/2026: também serve ao botão do LOTE (idsDoLote = as unidades daquele lote, sem precisar marcar uma por uma); sem ele, vale a seleção por caixinha, como sempre
         const liberarFiscalEmLote = async (idsDoLote?: Set<string>) => {
           const escopo = idsDoLote || oplsSelecionadas;
-          const alvos = oplsEmAberto.filter((o: any) => escopo.has(o.id) && LIBERAVEIS_FISCAL.includes(o.status_geral));
+          const alvos = oplsEmAberto.filter((o) => escopo.has(o.id) && LIBERAVEIS_FISCAL.includes(o.status_geral));
           if (alvos.length === 0) { alert(idsDoLote ? 'Nenhuma unidade deste lote está pronta para liberação ao Fiscal.' : 'Nenhuma das OPs selecionadas está pronta para liberação ao Fiscal.'); return; }
           if (!await confirmar(idsDoLote ? `Liberar as ${alvos.length} unidade(s) prontas deste lote para o Fiscal emitir a NF?` : `Liberar ${alvos.length} OP(s) selecionada(s) para o Fiscal emitir a NF?`)) return;
           setAplicandoLoteOpls(true);
@@ -3607,7 +3607,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
             {/* R3 (13/10/2026): o contador no topo da lista — as devolvidas ao Comercial ficam à vista, com atalho para filtrar só elas */}
             {(() => {
-              const nDev = oplsEmAberto.filter((o: any) => o.status_geral === 'Devolvida Comercial').length;
+              const nDev = oplsEmAberto.filter((o) => o.status_geral === 'Devolvida Comercial').length;
               if (!nDev) return null;
               return (
                 <Faixa tom="atencao" icone={mdiUndoVariant}
@@ -3884,20 +3884,20 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             )}
 
             {(() => {
-              const exc = oplsExcluidas.filter((o: any) => (oplsFiltro === 'crm' ? !!o.crm_oportunidade_id : oplsFiltro === 'sem_crm' ? !o.crm_oportunidade_id : true)
+              const exc = oplsExcluidas.filter((o) => (oplsFiltro === 'crm' ? !!o.crm_oportunidade_id : oplsFiltro === 'sem_crm' ? !o.crm_oportunidade_id : true)
                 && (!filtResp || o.responsavel_comercial === filtResp) && combinaBusca([o.opl, o.cliente_nome, o.modelo], busca));
               return <QuadroOpsExcluidas lista={exc} erro={erroExcluidas} onTentarDeNovo={fetchOplsEmAberto} />;
             })()}
 
             {resumoLoteBase && (() => {
-              const irmaosDoLote = (resumoLoteCompleto && resumoLoteCompleto.length) ? resumoLoteCompleto : oplsEmAberto.filter((o: any) => (o.opl || '').replace(/\/\d+$/, '') === resumoLoteBase);
+              const irmaosDoLote = (resumoLoteCompleto && resumoLoteCompleto.length) ? resumoLoteCompleto : oplsEmAberto.filter((o) => (o.opl || '').replace(/\/\d+$/, '') === resumoLoteBase);
               if (irmaosDoLote.length === 0) return null;
-              const maisParadaLote = irmaosDoLote.map((o: any) => desdeOpls[o.id]).filter(Boolean).sort((a: any, b: any) => new Date(a.data).getTime() - new Date(b.data).getTime())[0];
+              const maisParadaLote = irmaosDoLote.map((o) => desdeOpls[o.id]).filter(Boolean).sort((a, b) => new Date(a.data).getTime() - new Date(b.data).getTime())[0];
               return (
                 <ResumoLoteOpl currentUser={currentUser} base={resumoLoteBase} irmaos={irmaosDoLote} desde={maisParadaLote ? textoDias(diasDesde(maisParadaLote.data)) : ''}
                   onClose={() => setResumoLoteBase(null)}
                   onCompra={() => { setResumoLoteBase(null); pedirCompraDoLote(resumoLoteBase, irmaosDoLote); }}
-                  onLiberarFiscal={async () => { await liberarFiscalEmLote(new Set(irmaosDoLote.map((o: any) => o.id))); setResumoLoteBase(null); }}
+                  onLiberarFiscal={async () => { await liberarFiscalEmLote(new Set(irmaosDoLote.map((o) => o.id))); setResumoLoteBase(null); }}
                   onAbrirUnidade={(o: any) => { setResumoLoteBase(null); setOplDoCardAberta(o); }} />
               );
             })()}
@@ -3910,7 +3910,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 </Botao>
                 <Botao pequeno variante="primario" icone={mdiCheckCircleOutline}
                   onClick={() => {
-                    const alvos = oplsEmAberto.filter((o:any) => oplsSelecionadas.has(o.id) && o.status_geral === 'Faturado e Disponivel para Entrega');
+                    const alvos = oplsEmAberto.filter((o) => oplsSelecionadas.has(o.id) && o.status_geral === 'Faturado e Disponivel para Entrega');
                     if (alvos.length === 0) { alert('Nenhuma das OPs selecionadas está "Faturado e Disponível para Entrega".'); return; }
                     setModalEntregaLote(alvos); setNomeRecebeuLote('');
                   }}>
@@ -4789,7 +4789,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
                 {/* 07/10/2026: o que só existia no "expandir" do card do quadro — tipo de negócio (escolhe a régua de markup), temperatura e os anexos do card */}
                 {(() => {
-                  const opAtual = ops.find((o: any) => o.id === modalAbrir.id) || modalAbrir;
+                  const opAtual = ops.find((o) => o.id === modalAbrir.id) || modalAbrir;
                   return (
                     <div className="acn-crm-ab-campo">
                       <div className="acn-label">Tipo de negócio <span className="acn-crm-ab-dica">· escolhe a régua de markup</span></div>
@@ -5230,7 +5230,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         onAlterarNumero={podeAlterarNumeroOplPv(currentUser) ? async () => {
           const novo = await renomearOpl(oplEditando, currentUser);
           if (!novo) return;
-          setOplEditando((ed: any) => ed ? { ...ed, opl: novo } : ed);
+          setOplEditando((ed: unknown) => ed ? { ...ed, opl: novo } : ed);
           fetchOplsEmAberto();
         } : null}
       />

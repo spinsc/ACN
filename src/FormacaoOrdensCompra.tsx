@@ -18,7 +18,7 @@ const fmtR = (v: any) => (v != null && v !== '' ? new Intl.NumberFormat('pt-BR',
 
 /** Abre o pedido no Compras (a Mesa de Cotações dele), pelo mesmo recado das Menções: `acn:ir-para-aba` troca a aba e o Compras lê o `__acnDeepLink` ao montar. */
 export function abrirPedidoNoCompras(pedidoId: string) {
-  (window as any).__acnDeepLink = { contexto: 'compra', contextoId: pedidoId };
+  window.__acnDeepLink = { contexto: 'compra', contextoId: pedidoId };
   window.dispatchEvent(new CustomEvent('acn:ir-para-aba', { detail: { aba: 'compras' } }));
 }
 
@@ -42,7 +42,7 @@ export function OrdensDeCompraDaFormacao({ cotacaoId, currentUser }: any) {
     setRaiz(minha);
     const { data: lig, error: erroLig } = await supabase.from('cotacoes_precos_ordens_compra').select('pedido_id').eq('raiz_id', minha);
     if (erroLig) { setErro(erroLig.message); return; }
-    const ids = (lig || []).map((l: any) => l.pedido_id);
+    const ids = (lig || []).map((l) => l.pedido_id);
     if (!ids.length) { setErro(''); setLigadas([]); return; }
     const { data: peds, error: erroPeds } = await supabase.from('pcp_pedidos_compra').select(COLUNAS_PEDIDO).in('id', ids).order('data_criacao', { ascending: false });
     if (erroPeds) { setErro(erroPeds.message); return; }
@@ -56,10 +56,10 @@ export function OrdensDeCompraDaFormacao({ cotacaoId, currentUser }: any) {
     // só pedido que já tem OC (a OC nasce quando o Compras efetiva a compra); as já ligadas não aparecem de novo
     const { data, error } = await supabase.from('pcp_pedidos_compra').select(COLUNAS_PEDIDO).not('numero_oc', 'is', null).order('data_criacao', { ascending: false }).limit(1000);
     if (error) { setErro(error.message); setAdicionando(false); return; }
-    const jaLigadas = new Set(ligadas.map((p: any) => p.id));
+    const jaLigadas = new Set(ligadas.map((p) => p.id));
     const comValor = await anexarValoresDosPedidos(data || []);   // V3b
     if (comValor.erro) setErro('Não foi possível ler os valores das OCs: ' + comValor.erro);
-    setCandidatas(comValor.pedidos.filter((p: any) => !jaLigadas.has(p.id)));
+    setCandidatas(comValor.pedidos.filter((p) => !jaLigadas.has(p.id)));
   };
   const vincular = async () => {
     if (!escolha || !raiz || ocupado) return;
@@ -79,7 +79,7 @@ export function OrdensDeCompraDaFormacao({ cotacaoId, currentUser }: any) {
 
   if (!cotacaoId) return null;
   const verValor = podeVerValores(currentUser);
-  const total = ligadas.reduce((s: number, p: any) => s + (Number(p.valor_compra) || 0), 0);
+  const total = ligadas.reduce((s: number, p) => s + (Number(p.valor_compra) || 0), 0);
   return (
     <div className="acn-quadro acn-fp-relac" data-teste="oc-da-formacao">
       <div className="acn-fp-relac-cab">
@@ -88,7 +88,7 @@ export function OrdensDeCompraDaFormacao({ cotacaoId, currentUser }: any) {
       </div>
       {erro && <div className="acn-fp-relac-erro">Não foi possível ler as ordens de compra ligadas ({erro}).</div>}
       {!erro && !ligadas.length && !adicionando && <div className="acn-ajuda">Nenhuma. Vincule a OC do Compras que atendeu esta formação (a compra feita para entregar o que foi precificado).</div>}
-      {ligadas.map((p: any) => (
+      {ligadas.map((p) => (
         <div key={p.id} className="acn-fp-relac-linha">
           <span className="acn-fp-relac-nome" title={`${rotuloDaOc(p)} — ${p.descricao_material || ''}`}><strong className="acn-forte">{p.numero_oc}</strong>{p.numero_pedido ? ` · ${p.numero_pedido}` : ''}{p.fornecedor ? ` · ${p.fornecedor}` : ''}{p.descricao_material ? ` — ${String(p.descricao_material).split('\n')[0]}` : ''}</span>
           {p.status_compra && <Selo familia="neutro" ponto={false}>{p.status_compra}</Selo>}
@@ -99,7 +99,7 @@ export function OrdensDeCompraDaFormacao({ cotacaoId, currentUser }: any) {
       ))}
       {adicionando && (
         <div className="acn-fp-relac-nova">
-          <SelectBusca opcoes={candidatas.map((p: any) => ({ valor: p.id, rotulo: rotuloDaOc(p), busca: [p.numero_oc, p.numero_pedido, p.fornecedor, p.descricao_material] }))}
+          <SelectBusca opcoes={candidatas.map((p) => ({ valor: p.id, rotulo: rotuloDaOc(p), busca: [p.numero_oc, p.numero_pedido, p.fornecedor, p.descricao_material] }))}
             valor={escolha} onChange={setEscolha} placeholder="Procure a OC (número, pedido, fornecedor ou item)" />
           <Botao pequeno variante="primario" disabled={!escolha || ocupado} onClick={vincular}>Vincular</Botao>
           <Botao pequeno onClick={() => { setAdicionando(false); setEscolha(''); }}>Cancelar</Botao>
@@ -111,7 +111,7 @@ export function OrdensDeCompraDaFormacao({ cotacaoId, currentUser }: any) {
 
 // ─── NO COMPRAS: a(s) formação(ões) ligada(s) a este pedido (resumo da requisição e Mesa de Cotações) ─
 export function FormacoesDoPedidoDeCompra({ pedidoId }: any) {
-  const [formacoes, setFormacoes] = useState<any[]>([]);
+  const [formacoes, setFormacoes] = useState<unknown[]>([]);
   const [erro, setErro] = useState('');
   useEffect(() => {
     let vivo = true;
@@ -120,7 +120,7 @@ export function FormacoesDoPedidoDeCompra({ pedidoId }: any) {
       const { data: lig, error: erroLig } = await supabase.from('cotacoes_precos_ordens_compra').select('raiz_id').eq('pedido_id', pedidoId);
       if (!vivo) return;
       if (erroLig) { setErro(erroLig.message); return; }
-      const raizes = [...new Set((lig || []).map((l: any) => l.raiz_id))];
+      const raizes = [...new Set((lig || []).map((l) => l.raiz_id))];
       if (!raizes.length) { setErro(''); setFormacoes([]); return; }
       const lista = raizes.join(',');
       const { data: cots, error: erroCots } = await supabase.from('cotacoes_precos').select('id,nome,versao,versao_raiz_id,criado_em,orgao_cliente').or(`id.in.(${lista}),versao_raiz_id.in.(${lista})`);

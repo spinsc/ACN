@@ -28,7 +28,7 @@ export function ultimaComProxima(manutencoes: any[]): any | null {
 }
 
 /** Em que pé está a revisão do veículo. `manutencoes` são só as dele. */
-export function situacaoDaRevisao(veiculo: any, manutencoes: any[], hoje: string): SituacaoDaRevisao {
+export function situacaoDaRevisao(veiculo: any, manutencoes: unknown[], hoje: string): SituacaoDaRevisao {
   const m = ultimaComProxima(manutencoes);
   if (!m) return { estado: 'sem', texto: 'Sem revisão marcada', proximaKm: null, proximaData: null };
   const proximaKm = temValor(m.proxima_km) ? Number(m.proxima_km) : null;

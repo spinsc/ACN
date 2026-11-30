@@ -9,7 +9,7 @@
 // Menção feita com @ no texto do acompanhamento continua indo para Menções.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoCompras as supabase } from './banco';
 import { OplDetalheModal } from './AcnTabShared';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Selo, Faixa, hojeISO } from './Interface';

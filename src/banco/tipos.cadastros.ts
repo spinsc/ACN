@@ -1831,6 +1831,48 @@ export type Database = {
           },
         ]
       }
+      cadastro_itens_valores: {
+        Row: {
+          atualizado_em: string
+          custo_embalagem: number | null
+          custo_fixo_pct: number
+          custo_unit: number
+          item_id: string
+          markup_pct: number
+        }
+        Insert: {
+          atualizado_em?: string
+          custo_embalagem?: number | null
+          custo_fixo_pct?: number
+          custo_unit?: number
+          item_id: string
+          markup_pct?: number
+        }
+        Update: {
+          atualizado_em?: string
+          custo_embalagem?: number | null
+          custo_fixo_pct?: number
+          custo_unit?: number
+          item_id?: string
+          markup_pct?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cadastro_itens_valores_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: true
+            referencedRelation: "cadastro_itens"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cadastro_itens_valores_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: true
+            referencedRelation: "vw_estoque_disponivel"
+            referencedColumns: ["item_id"]
+          },
+        ]
+      }
     }
     Views: {
       crm_oportunidades_basico: {

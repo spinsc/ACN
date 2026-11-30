@@ -11,7 +11,7 @@
 //      O selo e a faixa da Logística usam esta conta; o aviso na caixa de Menções do vendedor é do banco (função `fretes_avisar_sem_entrega`, rotina de dias úteis às 8h)
 //      e repete a MESMA regra — mexeu aqui, mexa lá.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoFiscal as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { STATUS_COTACAO_FRETE, statusDeLiberacaoComercial } from './FluxoEntrega';
 import { opTemRemessas, contarFretesQueNaoSairam, oFreteLiberaAOp } from './Remessas';

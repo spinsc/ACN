@@ -240,7 +240,7 @@ function BarraDaOS({ os }: { os: any }) {
 // S5 (29/10/2026): a OS de garantia aponta a ficha (a ficha já apontava a OS desde a S1); o clique abre a ficha na aba Garantia
 function SeloFichaDaOS({ os, numero, onAbrir }: { os: any; numero?: string; onAbrir: (os: any) => void }) {
   if (!os?.garantia_id) return null;
-  return <Selo familia="marca" ponto={false} title="Abrir a ficha de garantia desta OS" onClick={(e: any) => { e.stopPropagation(); onAbrir(os); }}>Ficha {numero || 'de garantia'}</Selo>;
+  return <Selo familia="marca" ponto={false} title="Abrir a ficha de garantia desta OS" onClick={(e) => { e.stopPropagation(); onAbrir(os); }}>Ficha {numero || 'de garantia'}</Selo>;
 }
 
 // S4 (29/10/2026): quem tem que agir na OS e há quantos dias ela está na etapa; vermelho quando já está parada (7 dias ou mais na mesma etapa)
@@ -295,7 +295,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   const [ordens, setOrdens]             = useState<any[]>([]);
   // Linhas/cards com alteração não vista por este usuário — mesmo padrão
   // usado nas telas de OP (ver AuditSystem.tsx).
-  const { naoLidoSet: ordensNaoLidas } = useUnreadMap('sac_ordens_servico', ordens.map((o: any) => o.id), currentUser);
+  const { naoLidoSet: ordensNaoLidas } = useUnreadMap('sac_ordens_servico', ordens.map((o) => o.id), currentUser);
   const [equipamentos, setEquipamentos] = useState<any[]>([]); // só os ATIVOS: é a lista do campo "Tipo de Equipamento" da Nova OS
   const [equipamentosTodos, setEquipamentosTodos] = useState<any[]>([]); // ativos e desativados: é a lista da aba Cadastros
   const [categorias, setCategorias]     = useState<any[]>([]);
@@ -537,7 +537,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   // S5 (29/10/2026): o número da ficha de cada OS de garantia ("GAR-0001/2026"), para o selo que abre a ficha. É só um rótulo: se a leitura falhar, o selo diz "Ficha de garantia" e abre do mesmo jeito.
   const [numerosFichas, setNumerosFichas] = useState<Record<string, string>>({});
   useEffect(() => {
-    const ids = [...new Set(ordens.map((o: any) => o.garantia_id).filter(Boolean))].filter((id: any) => !numerosFichas[id]);
+    const ids = [...new Set(ordens.map((o) => o.garantia_id).filter(Boolean))].filter((id) => !numerosFichas[id]);
     if (!ids.length) return;
     let vivo = true;
     (async () => {
@@ -545,7 +545,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
       for (let i = 0; i < ids.length; i += 100) {
         const { data, error } = await supabase.from('garantia_atendimentos').select('id,numero').in('id', ids.slice(i, i + 100));
         if (error) return;
-        (data || []).forEach((g: any) => { if (g.numero) novos[g.id] = g.numero; });
+        (data || []).forEach((g) => { if (g.numero) novos[g.id] = g.numero; });
       }
       if (vivo && Object.keys(novos).length) setNumerosFichas(p => ({ ...p, ...novos }));
     })();
@@ -617,9 +617,9 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   const fetchEquipamentos = async () => {
     const { data } = await supabase.from('sac_equipamentos').select('*').order('nome');
     const todos = data || [];
-    setEquipamentos(todos.filter((e: any) => e.ativo === true));
+    setEquipamentos(todos.filter((e) => e.ativo === true));
     // ativos primeiro, desativados depois (cada grupo em ordem de nome)
-    setEquipamentosTodos([...todos].sort((a: any, b: any) => (b.ativo === true ? 1 : 0) - (a.ativo === true ? 1 : 0) || String(a.nome).localeCompare(String(b.nome), 'pt-BR')));
+    setEquipamentosTodos([...todos].sort((a, b) => (b.ativo === true ? 1 : 0) - (a.ativo === true ? 1 : 0) || String(a.nome).localeCompare(String(b.nome), 'pt-BR')));
   };
 
   // ── Computados ────────────────────────────────────────────────────────────
@@ -825,7 +825,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
 
     // S1: a ficha da Garantia registra as OS que nasceram dela (a OS já existe; se o registro falhar, o aviso diz)
     if (isGarantia && form.garantia_id && criadas.length) {
-      await gravarGarantia(form.garantia_id, (g: any, agoraFicha: string) => registrarOsGerada(g, currentUser, criadas, cobranca, agoraFicha), currentUser);
+      await gravarGarantia(form.garantia_id, (g, agoraFicha: string) => registrarOsGerada(g, currentUser, criadas, cobranca, agoraFicha), currentUser);
     }
 
     const _savedCliente = { formData: { ...form }, clienteId: form._cliente_id };
@@ -1184,7 +1184,7 @@ OK = ACN   |   Cancelar = DETECH`;
     const { error } = await supabase.from('sac_ordens_servico')
       .update({ empresa: escolhida, atualizado_em: new Date().toISOString() }).eq('id', os.id);
     if (error) { alert('Erro ao salvar a empresa: ' + explicarErroDoBanco(error)); return; }
-    setOrdens(prev => prev.map((x: any) => x.id === os.id ? { ...x, empresa: escolhida } : x));
+    setOrdens(prev => prev.map((x) => x.id === os.id ? { ...x, empresa: escolhida } : x));
   };
 
   // ── FILTROS ───────────────────────────────────────────────────────────────
@@ -1475,11 +1475,11 @@ OK = ACN   |   Cancelar = DETECH`;
       { grupo: 'Encerrar a OS', perigo: true, rotulo: 'Cancelar OS', titulo: 'Cancela a OS (pede o motivo, que fica no histórico); a demanda aberta do setor recebe um recado e o setor é avisado', icone: mdiCloseCircleOutline, oculto: !podeCancelarOS(os), onClick: ()=>cancelarOS(os) },
       // Mover a OS entre as etapas (29/10/2026): os passos que o SAC pode fazer agora (avançar onde é ele quem age, voltar uma etapa); o mesmo que arrastar o cartão no quadro, e serve no celular
       // M4 (03/11/2026): a OS que faz parte de um lote pode passar junto com as irmãs
-      { grupo: 'Mover a OS', rotulo: 'Passar as OS do lote…', titulo: 'Aplica o mesmo passo a várias OS deste lote de uma vez (seguir sem cotação, iniciar a execução, voltar uma etapa, cancelar…)', icone: mdiArrowRight, oculto: !os.lote_id || ordens.filter((x: any) => x.lote_id === os.lote_id).length < 2 || !passagensEmLote(ordens.filter((x: any) => x.lote_id === os.lote_id)).length, onClick: () => abrirPassagemEmLote(os) },
-      ...movimentosDaOS(os).filter((m: any) => m.tipo !== 'cancelar').map((m: any) => ({
+      { grupo: 'Mover a OS', rotulo: 'Passar as OS do lote…', titulo: 'Aplica o mesmo passo a várias OS deste lote de uma vez (seguir sem cotação, iniciar a execução, voltar uma etapa, cancelar…)', icone: mdiArrowRight, oculto: !os.lote_id || ordens.filter((x) => x.lote_id === os.lote_id).length < 2 || !passagensEmLote(ordens.filter((x) => x.lote_id === os.lote_id)).length, onClick: () => abrirPassagemEmLote(os) },
+      ...movimentosDaOS(os).filter((m) => m.tipo !== 'cancelar').map((m) => ({
         grupo: 'Mover a OS', rotulo: m.menu || (m.tipo === 'voltar' ? m.rotulo : `Mover para ${m.para}`), titulo: `${m.rotulo}. ${m.ajuda}`, icone: m.tipo === 'voltar' ? mdiRefresh : m.processo === 'registrar_realizado' ? mdiCheckCircleOutline : mdiArrowRight, onClick: () => executarMovimento(os, m),
       })),
-    ].sort((a: any, b: any) => GRUPOS_DO_MENU.indexOf(a.grupo) - GRUPOS_DO_MENU.indexOf(b.grupo))} />);
+    ].sort((a, b) => GRUPOS_DO_MENU.indexOf(a.grupo) - GRUPOS_DO_MENU.indexOf(b.grupo))} />);
     return btns;
   };
 
@@ -1509,7 +1509,7 @@ OK = ACN   |   Cancelar = DETECH`;
     const motivo = await pedirTexto(`Por que a ${os.numero_os} será cancelada? (desistência do cliente, OS duplicada, aberta por engano...)\n\nO motivo fica na OS e no histórico.`);
     if (motivo === null) return;
     if (!String(motivo).trim()) { alert('Informe o motivo do cancelamento.'); return; }
-    const setores = [...new Set(abertas.map((d: any) => d.setor_destino).filter(Boolean))];
+    const setores = [...new Set(abertas.map((d) => d.setor_destino).filter(Boolean))];
     if (!await confirmar(`Cancelar a ${os.numero_os} (${os.status})?\n\nMotivo: ${String(motivo).trim()}` + (abertas.length ? `\n\nHá ${abertas.length} demanda(s) aberta(s) (${setores.join(', ')}): elas recebem um recado e o setor é avisado, mas quem encerra é o setor.` : ''))) return;
     const agora = new Date().toISOString();
     const campos = camposDoCancelamento(motivo, currentUser, agora);
@@ -1574,10 +1574,10 @@ OK = ACN   |   Cancelar = DETECH`;
   // Cada OS é gravada sozinha e só pega se ainda está na etapa que a pessoa viu (duas pessoas não registram a mesma OS); o que falhar é dito pelo número, e as outras seguem. O registro não fecha a demanda aberta do
   // Laboratório (decisão de sempre do SAC): deixa um recado e o setor encerra.
   const abrirRegistroDeAtendimento = (os: any, todasDoLote = false) => {
-    const irmas = os.lote_id ? ordens.filter((x: any) => x.lote_id === os.lote_id) : [os];
-    const candidatas = irmas.filter((x: any) => podeRegistrarAtendimentoRealizado(x)).sort((a: any, b: any) => String(a.numero_os).localeCompare(String(b.numero_os)));
-    if (!candidatas.some((x: any) => x.id === os.id)) { mostrarAviso(motivoQueNaoRegistraAtendimento(os) || 'Esta OS não pode ser registrada agora.', 'atencao'); return; }
-    setRegistroAtend({ candidatas, marcadas: todasDoLote ? candidatas.map((x: any) => x.id) : [os.id], naoEntram: irmas.length - candidatas.length });
+    const irmas = os.lote_id ? ordens.filter((x) => x.lote_id === os.lote_id) : [os];
+    const candidatas = irmas.filter((x) => podeRegistrarAtendimentoRealizado(x)).sort((a, b) => String(a.numero_os).localeCompare(String(b.numero_os)));
+    if (!candidatas.some((x) => x.id === os.id)) { mostrarAviso(motivoQueNaoRegistraAtendimento(os) || 'Esta OS não pode ser registrada agora.', 'atencao'); return; }
+    setRegistroAtend({ candidatas, marcadas: todasDoLote ? candidatas.map((x) => x.id) : [os.id], naoEntram: irmas.length - candidatas.length });
   };
   const registrarAtendimentos = async (dados: any, escolhidas: any[]) => {
     if (registroSalvando) return;
@@ -1678,7 +1678,7 @@ OK = ACN   |   Cancelar = DETECH`;
     if (passagemSalvando) return;
     const n = escolhidas.length;
     const cancelando = passagem.processo === 'cancelar';
-    if (!await confirmar(`${cancelando ? 'CANCELAR' : passagem.rotulo} ${n > 1 ? `em ${n} OS` : `na ${escolhidas[0].os.numero_os}`}?\n\n${escolhidas.map((i: any) => i.os.numero_os).join(', ')}` + (String(dados?.motivo || '').trim() ? `\n\nMotivo: ${String(dados.motivo).trim()}` : '') + (cancelando ? '\n\nElas saem do quadro e da lista; a demanda aberta de cada uma recebe um recado e o setor a encerra.' : ''))) return;
+    if (!await confirmar(`${cancelando ? 'CANCELAR' : passagem.rotulo} ${n > 1 ? `em ${n} OS` : `na ${escolhidas[0].os.numero_os}`}?\n\n${escolhidas.map((i) => i.os.numero_os).join(', ')}` + (String(dados?.motivo || '').trim() ? `\n\nMotivo: ${String(dados.motivo).trim()}` : '') + (cancelando ? '\n\nElas saem do quadro e da lista; a demanda aberta de cada uma recebe um recado e o setor a encerra.' : ''))) return;
     setPassagemSalvando(true);
     try {
       const agora = new Date().toISOString();
@@ -1707,7 +1707,7 @@ OK = ACN   |   Cancelar = DETECH`;
         }
       }
       if (feitas.length) {
-        mostrarAviso(`${passagem.rotulo}: ${feitas.length} OS${''} feita${feitas.length > 1 ? 's' : ''} (${feitas.map((o: any) => o.numero_os).join(', ')}).`, 'ok');
+        mostrarAviso(`${passagem.rotulo}: ${feitas.length} OS${''} feita${feitas.length > 1 ? 's' : ''} (${feitas.map((o) => o.numero_os).join(', ')}).`, 'ok');
       }
       if (falhas.length) mostrarAviso(`Não foi possível passar: ${falhas.join('; ')}. As outras foram feitas; confira a lista e tente de novo nas que faltam.`, 'erro');
       if (semEfeito.length) mostrarAviso(`As OS foram passadas, mas o recado ou a demanda do setor não ficou em: ${semEfeito.join('; ')}. Avise o setor.`, 'erro');
@@ -1900,7 +1900,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
       payload.atendido_por = currentUser?.nome || currentUser?.email || 'Sistema';
     }
     if (notas !== undefined) payload.notas_atendimento = notas;
-    if (fechamento) payload.notas_atendimento = textoDoFechamentoDoChamado((chamadosNfc.find((x: any) => x.id === id) || modalNfc)?.notas_atendimento, currentUser?.nome || currentUser?.email || '', new Date(), fechamento);
+    if (fechamento) payload.notas_atendimento = textoDoFechamentoDoChamado((chamadosNfc.find((x) => x.id === id) || modalNfc)?.notas_atendimento, currentUser?.nome || currentUser?.email || '', new Date(), fechamento);
     // Etapa 7.18 (01/10/2026): antes o resultado da gravação era ignorado — "Salvar Notas" dizia "Notas salvas!" mesmo com a gravação recusada, e
     // "Atender" / "Concluir" falhavam em silêncio (a pessoa achava que tinha gravado). Agora o erro aparece e a função devolve se gravou.
     const { error } = await supabase.from('chamados_suporte').update(payload).eq('id', id);
@@ -2109,7 +2109,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                   <thead><tr><th>Nome</th><th>Status</th><th>Ação</th></tr></thead>
                   <tbody>
                     {equipamentosTodos.length === 0 && <tr><td colSpan={3}><div className="acn-empty">Nenhum equipamento cadastrado.</div></td></tr>}
-                    {equipamentosTodos.map((e: any) => (
+                    {equipamentosTodos.map((e) => (
                       <tr key={e.id} className={e.ativo ? '' : 'acn-linha-inativa'}>
                         <td className="acn-forte">{e.nome}</td>
                         <td><Selo familia={e.ativo ? 'ok' : 'neutro'} ponto={false}>{e.ativo?'Ativo':'Inativo'}</Selo></td>
@@ -2146,7 +2146,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                   <thead><tr><th>Nome</th><th>Despesas de Campo</th><th>Status</th><th>Ações</th></tr></thead>
                   <tbody>
                     {categorias.length === 0 && <tr><td colSpan={4}><div className="acn-empty">Nenhuma categoria.</div></td></tr>}
-                    {categorias.map((c: any) => (
+                    {categorias.map((c) => (
                       <tr key={c.id} className={c.ativo || editCat?.id === c.id ? '' : 'acn-linha-inativa'}>
                         <td className={editCat?.id === c.id ? '' : 'acn-forte'}>
                           {editCat?.id === c.id ? (
@@ -2202,7 +2202,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                   <thead><tr><th>Nome</th><th>Status</th><th>Ação</th></tr></thead>
                   <tbody>
                     {tiposServico.length === 0 && <tr><td colSpan={3}><div className="acn-empty">Nenhum tipo de serviço cadastrado. Avise a TI.</div></td></tr>}
-                    {tiposServico.map((t: any) => (
+                    {tiposServico.map((t) => (
                       <tr key={t.id} className={t.ativo ? '' : 'acn-linha-inativa'}>
                         <td className="acn-forte">{t.nome}</td>
                         <td><Selo familia={t.ativo ? 'ok' : 'neutro'} ponto={false}>{t.ativo?'Ativo':'Inativo'}</Selo></td>
@@ -2312,7 +2312,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
           <select className="acn-input" aria-label="Tipo de serviço" value={filtroTipo} onChange={e=>setFiltroTipo(e.target.value)}>
             <option value="">Todos os tipos</option>
             {/* M9 (03/11/2026): os tipos vêm do cadastro (mais os que ainda existem em OS antigas), não de uma lista fixa de quatro nomes */}
-            {[...new Set([...tiposServico.map((x: any) => x.nome), ...ordens.map((o: any) => o.tipo_servico)].filter(Boolean))].sort((a: any, b: any) => String(a).localeCompare(String(b), 'pt-BR')).map((x: any) => <option key={x}>{x}</option>)}
+            {[...new Set([...tiposServico.map((x) => x.nome), ...ordens.map((o) => o.tipo_servico)].filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR')).map((x) => <option key={x}>{x}</option>)}
           </select>
           <select className="acn-input" aria-label="Presencial ou remota" value={filtroAvaliacao} onChange={e=>setFiltroAvaliacao(e.target.value)}>
             <option value="">Presencial / Remota</option>
@@ -2352,7 +2352,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                   const cards = itensDaColuna(col.id);
                   return (
                     <div key={col.id} aria-label={col.rotulo}
-                      className={'acn-kb-col ' + col.id + (arrastandoId ? (movimentosParaAColuna(ordens.find((x: any) => x.id === arrastandoId), col.id as any).length ? ' alvo-ok' : ' alvo-nao') + (colunaSobre === col.id ? ' sobre' : '') : '')}
+                      className={'acn-kb-col ' + col.id + (arrastandoId ? (movimentosParaAColuna(ordens.find((x) => x.id === arrastandoId), col.id as any).length ? ' alvo-ok' : ' alvo-nao') + (colunaSobre === col.id ? ' sobre' : '') : '')}
                       onDragOver={e => { if (arrastandoId) { e.preventDefault(); if (colunaSobre !== col.id) setColunaSobre(col.id); } }}
                       onDragLeave={e => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setColunaSobre(c => (c === col.id ? null : c)); }}
                       onDrop={e => { e.preventDefault(); soltarNaColuna(col.id); }}>
@@ -2365,7 +2365,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                           const valor = valorDaOS(o);
                           return (
                             <div key={o.id} className={'acn-kb-card abrivel' + (ordensNaoLidas.has(String(o.id)) ? ' nova' : '') + (arrastandoId === o.id ? ' arrastando' : '')}
-                              draggable={movimentosDaOS(o).some((m: any) => m.tipo !== 'cancelar')}
+                              draggable={movimentosDaOS(o).some((m) => m.tipo !== 'cancelar')}
                               onDragStart={e => { setArrastandoId(o.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(o.id)); }}
                               onDragEnd={() => { setArrastandoId(null); setColunaSobre(null); }}
                               title="Clique para ver o resumo completo da OS"
@@ -2595,7 +2595,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                       </Faixa>
                     )}
                     {fichas.lista.length > 0 && (
-                      <select className="acn-input" aria-label="Atendimento de garantia" value="" onChange={e=>{ const g = fichas.lista.find((x:any)=>x.id===e.target.value); if (g) escolherFicha(g); }}>
+                      <select className="acn-input" aria-label="Atendimento de garantia" value="" onChange={e=>{ const g = fichas.lista.find((x)=>x.id===e.target.value); if (g) escolherFicha(g); }}>
                         <option value="">Escolha o atendimento de garantia...</option>
                         {fichas.lista.map((g:any)=><option key={g.id} value={g.id}>{rotuloDaFicha(g)}</option>)}
                       </select>
@@ -3623,8 +3623,8 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
       {/* MODAL ACOMPANHAMENTO DA OS */}
       {movEscolha && <EscolherMovimentoModal os={movEscolha.os} movimentos={movEscolha.movs} onClose={() => setMovEscolha(null)} onEscolher={(m: any) => { const os = movEscolha.os; setMovEscolha(null); executarMovimento(os, m); }} />}
       {movDados && <DadosDoMovimentoModal os={movDados.os} movimento={movDados.mov} salvando={movSalvando} onClose={() => setMovDados(null)} onConfirmar={(d: any) => gravarMovimento(movDados.os, movDados.mov, d)} />}
-      {resumoOS && <SacResumoOS os={ordens.find((x: any) => x.id === resumoOS.id) || resumoOS} currentUser={currentUser} onClose={() => setResumoOS(null)} fichaNumero={numerosFichas[resumoOS.garantia_id]} onAbrirFicha={() => { abrirFichaDaOS(resumoOS); setResumoOS(null); }} onAcompanhamento={() => { setModalAcomp(resumoOS); setResumoOS(null); }} />}
-      {comprasOS && <ModalComprasDaOS os={ordens.find((x: any) => x.id === comprasOS.id) || comprasOS} currentUser={currentUser} onClose={() => setComprasOS(null)} />}
+      {resumoOS && <SacResumoOS os={ordens.find((x) => x.id === resumoOS.id) || resumoOS} currentUser={currentUser} onClose={() => setResumoOS(null)} fichaNumero={numerosFichas[resumoOS.garantia_id]} onAbrirFicha={() => { abrirFichaDaOS(resumoOS); setResumoOS(null); }} onAcompanhamento={() => { setModalAcomp(resumoOS); setResumoOS(null); }} />}
+      {comprasOS && <ModalComprasDaOS os={ordens.find((x) => x.id === comprasOS.id) || comprasOS} currentUser={currentUser} onClose={() => setComprasOS(null)} />}
       {terceiroOS && (
         <Suspense fallback={null}>
           <SolicitarServicoDeTerceiro currentUser={currentUser} onClose={() => setTerceiroOS(null)} aoPedido={() => setTerceiroOS(null)}

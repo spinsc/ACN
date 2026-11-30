@@ -12,13 +12,15 @@ import React, { useState, useEffect } from 'react';
 import { lerBaseDaEstrutura, calcularDaEstrutura, respostasSalvasDaOp, situacaoParaTrocarResposta } from './CalculoDaEstrutura';
 import { valorDeQuantidade, donaDaPergunta, perguntasPendentes } from './ConfigEstrutura';
 import { RespostasEmLote } from './RespostasEmLote';
-import { Botao } from './Interface';
+import { Botao, Faixa } from './Interface';
+import type { Opl } from './OpTipo';
 import { ehAdminOuGerente } from './utils/permissoes';
 
 const usuarioAtual = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 
-export function RespostasDaOp({ op }: { op?: any }) {
-  const [estado, setEstado] = useState<any>(null);   // { aplicavel, perguntas, respostas, pendentes, sit }
+export function RespostasDaOp({ op }: { op: Opl }) {
+  // { opId, aplicavel, perguntas, respostas, pendentes, sit } — o opId diz de QUAL OP é a leitura (30/11/2026, 12e99: ao trocar de OP o quadro mostrava as respostas da anterior até a leitura nova chegar)
+  const [estado, setEstado] = useState<any>(null);   // any: o formato vem de CalculoDaEstrutura, que ainda não o tipa
   const [falha, setFalha] = useState('');
   const [editando, setEditando] = useState(false);
   const [tick, setTick] = useState(0);
@@ -30,19 +32,27 @@ export function RespostasDaOp({ op }: { op?: any }) {
     (async () => {
       try {
         const base = await lerBaseDaEstrutura(op);
-        if (!base.aplicavel) { if (vivo) setEstado({ aplicavel: false }); return; }
+        if (!base.aplicavel) { if (vivo) { setEstado({ opId: String(op.id), aplicavel: false }); setFalha(''); } return; }
         const [salvas, situacao] = await Promise.all([respostasSalvasDaOp(op.id), situacaoParaTrocarResposta([op])]);
         const { respostas } = calcularDaEstrutura(base, salvas);
-        if (vivo) { setEstado({ aplicavel: true, perguntas: base.perguntas, respostas, pendentes: perguntasPendentes(base.perguntas!, respostas), sit: situacao.get(String(op.id)) }); setFalha(''); }
-      } catch (e) { if (vivo) setFalha(e?.message || 'falha ao ler as respostas'); }
+        if (vivo) { setEstado({ opId: String(op.id), aplicavel: true, perguntas: base.perguntas, respostas, pendentes: perguntasPendentes(base.perguntas!, respostas), sit: situacao.get(String(op.id)) }); setFalha(''); }
+      } catch (e: any) { if (vivo) setFalha(e?.message || 'falha ao ler as respostas'); }
     })();
     return () => { vivo = false; };
   }, [op?.id, tick]);
 
-  if (falha) return <div style={{ fontSize: 11, color: '#b45309', marginTop: 8 }}>Não foi possível ler as respostas sobre o carro ({falha}).</div>;
-  if (!estado?.aplicavel || !estado.perguntas.length) return null;
+  // leitura recusada: faixa vermelha com a saída de tentar de novo (antes, um texto âmbar sem saída: a pessoa achava que o carro não tinha perguntas)
+  if (falha) return (
+    <div className="acn-rsp-aviso">
+      <Faixa tom="erro" acao={<Botao pequeno onClick={() => { setFalha(''); setTick(t => t + 1); }}>Tentar de novo</Botao>}>
+        Não foi possível ler as respostas sobre o carro ({falha}).
+      </Faixa>
+    </div>
+  );
+  const atual = estado && estado.opId === String(op?.id) ? estado : null;   // leitura de outra OP não vale
+  if (!atual?.aplicavel || !atual.perguntas.length) return null;
 
-  const { perguntas, respostas, pendentes, sit } = estado;
+  const { perguntas, respostas, pendentes, sit } = atual;
   const rotulo = (p: any) => {
     const v = respostas[p.id];
     if (!v) return null;
@@ -52,23 +62,21 @@ export function RespostasDaOp({ op }: { op?: any }) {
   const visiveis = perguntas.filter((p: any) => respostas[p.id] || pendentes.includes(p));
 
   return (
-    <div style={{ marginTop: 10, padding: '8px 10px', border: '1px solid #e2e8f0', borderRadius: 6 }}>
-      <div style={{ fontSize: 10.5, fontWeight: 800, color: '#6d28d9', textTransform: 'uppercase', letterSpacing: '.3px', marginBottom: 4 }}>
-        Respostas sobre o carro
-      </div>
+    <div className="acn-rsp">
+      <div className="acn-rsp-tit">Respostas sobre o carro</div>
       {visiveis.map((p: any) => (
-        <div key={p.id} style={{ fontSize: 11.5, padding: '1px 0' }}>
-          {p.texto} <span style={{ color: '#94a3b8' }}>({donaDaPergunta(p)})</span>{' '}
-          {rotulo(p) !== null ? <b>{rotulo(p)}</b> : <span style={{ color: '#b45309' }}>sem resposta</span>}
+        <div key={p.id} className="acn-rsp-lin">
+          {p.texto} <span className="acn-rsp-dono">({donaDaPergunta(p)})</span>{' '}
+          {rotulo(p) !== null ? <b>{rotulo(p)}</b> : <span className="acn-rsp-sem">sem resposta</span>}
         </div>
       ))}
       {podeMexer && (
         sit?.pode ? (
-          <div style={{ marginTop: 6 }}>
+          <div className="acn-rsp-acao">
             <Botao pequeno variante="secundario" onClick={() => setEditando(true)}>Trocar respostas</Botao>
           </div>
         ) : (
-          <div style={{ marginTop: 6, fontSize: 11, color: '#64748b' }}>
+          <div className="acn-rsp-acao acn-rsp-nao">
             Não dá para trocar as respostas: a OP {sit?.motivo || 'já saiu do PCP'}. Para trocar, devolva a OP ao PCP ("PCP — rever a BOM"): ela volta sem BOM e solta a reserva.
           </div>
         )

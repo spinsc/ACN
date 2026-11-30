@@ -25,7 +25,7 @@ export default function RelatorioDeCustos({ viagens, aoAbrir }: any) {
       {r.semCusto.length > 0 && (
         <Faixa tom="erro">
           <strong>{r.semCusto.length} viagem(ns) finalizada(s) sem custo real lançado.</strong> A prestação de contas ainda não chegou ao Financeiro:{' '}
-          {r.semCusto.slice(0, 6).map((v: any, i: number) => <React.Fragment key={v.id}>{i > 0 && ', '}<button type="button" className="acn-vg-vinc-abrir" onClick={() => aoAbrir(v)}>{v.titulo}</button></React.Fragment>)}
+          {r.semCusto.slice(0, 6).map((v, i: number) => <React.Fragment key={v.id}>{i > 0 && ', '}<button type="button" className="acn-vg-vinc-abrir" onClick={() => aoAbrir(v)}>{v.titulo}</button></React.Fragment>)}
           {r.semCusto.length > 6 && ` e mais ${r.semCusto.length - 6}`}.
         </Faixa>
       )}
@@ -45,7 +45,7 @@ export default function RelatorioDeCustos({ viagens, aoAbrir }: any) {
             {!r.estouraram.length ? <div className="acn-ajuda">Nenhuma passou do orçado neste período.</div> : (
               <table className="acn-tabela">
                 <thead><tr><th>Viagem</th><th>Saída</th><th className="dir">Orçado</th><th className="dir">Gasto</th><th className="dir">Diferença</th><th className="dir">%</th></tr></thead>
-                <tbody>{r.estouraram.map((l: any) => (
+                <tbody>{r.estouraram.map((l) => (
                   <tr key={l.id} className="acn-vg-linha-tab" onClick={() => aoAbrir(viagens.find((v: any) => v.id === l.id))}>
                     <td><strong>{l.titulo}</strong><div className="acn-ajuda">{l.veiculo}</div></td><td>{diaBR(l.dia)}</td>
                     <td className="dir acn-num">{fmtReais(l.orcado)}</td><td className="dir acn-num">{fmtReais(l.real)}</td><td className="dir acn-num">{dif(l.diferenca)}</td>
@@ -61,7 +61,7 @@ export default function RelatorioDeCustos({ viagens, aoAbrir }: any) {
               <div className="acn-quadro-titulo">POR MÊS</div>
               <table className="acn-tabela">
                 <thead><tr><th>Mês</th><th className="dir">Viagens</th><th className="dir">Orçado</th><th className="dir">Gasto</th><th className="dir">Diferença</th></tr></thead>
-                <tbody>{r.porMes.map((g: any) => (
+                <tbody>{r.porMes.map((g) => (
                   <tr key={g.chave}><td>{rotuloDoMes(g.chave)}</td><td className="dir acn-num">{g.viagens}</td><td className="dir acn-num">{fmtReais(g.orcado)}</td><td className="dir acn-num">{fmtReais(g.real)}</td><td className="dir acn-num">{dif(g.real - g.orcado)}</td></tr>
                 ))}</tbody>
               </table>
@@ -70,7 +70,7 @@ export default function RelatorioDeCustos({ viagens, aoAbrir }: any) {
               <div className="acn-quadro-titulo">POR VEÍCULO</div>
               <table className="acn-tabela">
                 <thead><tr><th>Veículo</th><th className="dir">Viagens</th><th className="dir">Km rodado</th><th className="dir">Gasto</th><th className="dir">R$/km</th></tr></thead>
-                <tbody>{r.porVeiculo.map((g: any) => (
+                <tbody>{r.porVeiculo.map((g) => (
                   <tr key={g.chave}><td>{g.chave}</td><td className="dir acn-num">{g.viagens}</td><td className="dir acn-num">{g.kmRodado > 0 ? fmtKm(g.kmRodado) : '—'}</td><td className="dir acn-num">{fmtReais(g.real)}</td>
                     <td className="dir acn-num">{g.kmRodado > 0 ? fmtReais(g.real / g.kmRodado) : '—'}</td></tr>
                 ))}</tbody>

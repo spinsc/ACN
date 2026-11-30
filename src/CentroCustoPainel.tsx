@@ -380,7 +380,7 @@ export async function avaliarAlertasDeConsumo({ centros, itens, orcLinhas, ano, 
     const { data: novas, error } = await supabase.from('centros_custo_alertas')
       .upsert(faixas.map(f => ({ centro_id: c.id, ano, mes, faixa: f, percentual: s.pct })), { onConflict: 'centro_id,ano,mes,faixa', ignoreDuplicates: true }).select('faixa');
     if (error || !novas?.length) continue; // falhou, ou já tinha avisado nesta faixa neste mês
-    const mais = Math.max(...novas.map((x: any) => x.faixa));
+    const mais = Math.max(...novas.map((x) => x.faixa));
     const { data: dest } = await supabase.from('auth_usuarios').select('id,nome').eq('email', c.responsavel_email).maybeSingle();
     if (!dest) continue;
     const texto = mais >= 100
@@ -609,7 +609,7 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
                         <td className="acn-nowrap"><strong className="acn-forte">{reais(comp.atual.usado)}</strong></td>
                         <td><span className="acn-fraco">este mês</span></td>
                       </tr>
-                      {[comp.anterior, comp.anoAnterior].map((p: any, i: number) => (
+                      {[comp.anterior, comp.anoAnterior].map((p, i: number) => (
                         <tr key={i}>
                           <td>{MESES[p.mes - 1]} de {p.ano} <span className="acn-fraco">{i === 0 ? '(mês anterior)' : '(mesmo mês, ano anterior)'}</span></td>
                           <td className="acn-nowrap">{reais(p.realizado)}</td><td className="acn-nowrap">{reais(p.comprometido)}</td>
@@ -723,7 +723,7 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
                     <table className="acn-tabela acn-compacta">
                       <thead><tr><th>OP</th><th>Compras</th><th>Realizado</th><th>Comprometido</th><th>Total gasto</th><th /></tr></thead>
                       <tbody>
-                        {porOp.map((o: any) => (
+                        {porOp.map((o) => (
                           <tr key={o.opId}>
                             <td className="acn-texto-longo"><strong className="acn-forte">{numeroDaOp(o.rotulo) || '(sem número)'}</strong>{restoDaOp(o.rotulo) && <div className="acn-fraco">{restoDaOp(o.rotulo)}</div>}</td>
                             <td className="acn-nowrap">{o.compras}</td>

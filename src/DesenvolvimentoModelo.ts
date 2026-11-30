@@ -453,66 +453,66 @@ export function limparDados(id: string, dados: any) {
   const x = dados || {};
   const lista = (v: any, max: number) => (Array.isArray(v) ? v : []).slice(0, max);
   if (id === 'briefing') return { problema: txt(x.problema, 2000), aplicacao: txt(x.aplicacao, LIMITES.texto), pedido_por: txt(x.pedido_por, LIMITES.nome) };
-  if (id === 'requisitos') return { itens: lista(x.itens, LIMITES.itens).map((i: any) => ({ id: txt(i.id, 20), texto: txt(i.texto, LIMITES.texto), prioridade: i.prioridade === 'desejavel' ? 'desejavel' : 'obrigatorio' })).filter((i: any) => i.texto) };
-  if (id === 'normas' || id === 'similares') return { nenhum: !!x.nenhum, itens: lista(x.itens, LIMITES.itens).map((i: any) => ({ id: txt(i.id, 20), texto: txt(i.texto, LIMITES.texto), ...(id === 'similares' ? { link: txt(i.link, 300) } : {}) })).filter((i: any) => i.texto) };
+  if (id === 'requisitos') return { itens: lista(x.itens, LIMITES.itens).map((i) => ({ id: txt(i.id, 20), texto: txt(i.texto, LIMITES.texto), prioridade: i.prioridade === 'desejavel' ? 'desejavel' : 'obrigatorio' })).filter((i) => i.texto) };
+  if (id === 'normas' || id === 'similares') return { nenhum: !!x.nenhum, itens: lista(x.itens, LIMITES.itens).map((i) => ({ id: txt(i.id, 20), texto: txt(i.texto, LIMITES.texto), ...(id === 'similares' ? { link: txt(i.link, 300) } : {}) })).filter((i) => i.texto) };
   if (id === 'meta_custo') { const c = Number(x.custo_alvo); return { custo_alvo: Number.isFinite(c) && c > 0 ? Math.round(c * 100) / 100 : null, prazo: /^\d{4}-\d{2}-\d{2}$/.test(String(x.prazo || '')) ? x.prazo : '', quantidade: dentro(x.quantidade, 1, 1000000) }; }
   if (id === 'conceitos') {
-    const criterios = lista(x.criterios, LIMITES.criterios).map((k: any) => ({ id: txt(k.id, 20), nome: txt(k.nome, LIMITES.nome), peso: dentro(k.peso, 1, 5) ?? 3 })).filter((k: any) => k.nome);
-    const conceitos = lista(x.conceitos, LIMITES.conceitos).map((c: any) => {
+    const criterios = lista(x.criterios, LIMITES.criterios).map((k) => ({ id: txt(k.id, 20), nome: txt(k.nome, LIMITES.nome), peso: dentro(k.peso, 1, 5) ?? 3 })).filter((k) => k.nome);
+    const conceitos = lista(x.conceitos, LIMITES.conceitos).map((c) => {
       const notas: Record<string, number> = {};
-      criterios.forEach((k: any) => { const n = c.notas?.[k.id]; if (n !== undefined && n !== null && n !== '') { const v = dentro(n, 0, NOTA_MAXIMA); if (v !== null) notas[k.id] = v; } });
+      criterios.forEach((k) => { const n = c.notas?.[k.id]; if (n !== undefined && n !== null && n !== '') { const v = dentro(n, 0, NOTA_MAXIMA); if (v !== null) notas[k.id] = v; } });
       return { id: txt(c.id, 20), nome: txt(c.nome, LIMITES.nome), descricao: txt(c.descricao, LIMITES.texto), notas };
-    }).filter((c: any) => c.nome);
+    }).filter((c) => c.nome);
     return { criterios, conceitos };
   }
   if (id === 'conceito_escolhido') return { conceito_id: txt(x.conceito_id, 20) || null, nome: txt(x.nome, LIMITES.nome), justificativa: txt(x.justificativa, 2000) };
-  if (id === 'desenhos') return { revisoes: lista(x.revisoes, 60).map((r: any) => ({
+  if (id === 'desenhos') return { revisoes: lista(x.revisoes, 60).map((r) => ({
     id: txt(r.id, 20), rev: txt(r.rev, 4), descricao: txt(r.descricao, LIMITES.texto), por: txt(r.por, LIMITES.nome), em: txt(r.em, 40),
-    anexos: lista(r.anexos, 20).map((a: any) => ({ nome: txt(a.nome, 200), url: txt(a.url, 1000) })).filter((a: any) => a.nome),
+    anexos: lista(r.anexos, 20).map((a) => ({ nome: txt(a.nome, 200), url: txt(a.url, 1000) })).filter((a) => a.nome),
   })) };
   if (id === 'bom_prelim') {
     const num = (v: any) => { const n = Number(v); return v !== null && v !== undefined && v !== '' && Number.isFinite(n) && n >= 0 ? arred2(n) : null; };
-    return { linhas: lista(x.linhas, 120).map((l: any) => ({ id: txt(l.id, 20), item: txt(l.item, 120), quantidade: num(l.quantidade), unidade: txt(l.unidade, 12), custo_unit: num(l.custo_unit) })).filter((l: any) => l.item), justificativa: txt(x.justificativa, LIMITES.texto) };
+    return { linhas: lista(x.linhas, 120).map((l) => ({ id: txt(l.id, 20), item: txt(l.item, 120), quantidade: num(l.quantidade), unidade: txt(l.unidade, 12), custo_unit: num(l.custo_unit) })).filter((l) => l.item), justificativa: txt(x.justificativa, LIMITES.texto) };
   }
-  if (id === 'riscos') return { nenhum: !!x.nenhum, itens: lista(x.itens, LIMITES.itens).map((r: any) => ({ id: txt(r.id, 20), descricao: txt(r.descricao, LIMITES.texto), gravidade: dentro(r.gravidade, 1, 5) ?? 3, probabilidade: dentro(r.probabilidade, 1, 5) ?? 3, acao: txt(r.acao, LIMITES.texto), responsavel: txt(r.responsavel, LIMITES.nome) })).filter((r: any) => r.descricao) };
+  if (id === 'riscos') return { nenhum: !!x.nenhum, itens: lista(x.itens, LIMITES.itens).map((r) => ({ id: txt(r.id, 20), descricao: txt(r.descricao, LIMITES.texto), gravidade: dentro(r.gravidade, 1, 5) ?? 3, probabilidade: dentro(r.probabilidade, 1, 5) ?? 3, acao: txt(r.acao, LIMITES.texto), responsavel: txt(r.responsavel, LIMITES.nome) })).filter((r) => r.descricao) };
   if (id === 'revisao_projeto') return {
     data: /^\d{4}-\d{2}-\d{2}$/.test(String(x.data || '')) ? x.data : '',
-    participantes: lista(x.participantes, 30).map((p: any) => ({ id: txt(p.id, 20), nome: txt(p.nome, LIMITES.nome), area: AREAS_REVISAO.includes(p.area) ? p.area : 'Outra' })).filter((p: any) => p.nome),
-    pontos: lista(x.pontos, LIMITES.itens).map((p: any) => ({ id: txt(p.id, 20), texto: txt(p.texto, LIMITES.texto), resolvido: !!p.resolvido })).filter((p: any) => p.texto),
+    participantes: lista(x.participantes, 30).map((p) => ({ id: txt(p.id, 20), nome: txt(p.nome, LIMITES.nome), area: AREAS_REVISAO.includes(p.area) ? p.area : 'Outra' })).filter((p) => p.nome),
+    pontos: lista(x.pontos, LIMITES.itens).map((p) => ({ id: txt(p.id, 20), texto: txt(p.texto, LIMITES.texto), resolvido: !!p.resolvido })).filter((p) => p.texto),
     conclusao: CONCLUSOES_REVISAO[x.conclusao] ? x.conclusao : '', ata: txt(x.ata, 3000), revisao_analisada: txt(x.revisao_analisada, 4) || null,
   };
   const fotos = (v: any) => lista(v, 20).map((a: any) => ({ nome: txt(a.nome, 200), url: txt(a.url, 1000) })).filter((a: any) => a.nome);
   const diaOuVazio = (v: any) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : '');
   const numero = (v: any) => { const n = Number(v); return v !== null && v !== undefined && v !== '' && Number.isFinite(n) && n >= 0 ? arred2(n) : null; };
-  if (id === 'prototipos') return { itens: lista(x.itens, 30).map((p: any, i: number) => ({
+  if (id === 'prototipos') return { itens: lista(x.itens, 30).map((p, i: number) => ({
     id: txt(p.id, 20), numero: `P${i + 1}`, rev_desenho: txt(p.rev_desenho, 4), descricao: txt(p.descricao, LIMITES.texto), material: txt(p.material, LIMITES.texto),
     horas: numero(p.horas), custo: numero(p.custo), data: diaOuVazio(p.data), fotos: fotos(p.fotos),
-  })).filter((p: any) => p.descricao || p.material || p.fotos.length) };
-  if (id === 'problemas') return { nenhum: !!x.nenhum, itens: lista(x.itens, LIMITES.itens).map((p: any) => ({
+  })).filter((p) => p.descricao || p.material || p.fotos.length) };
+  if (id === 'problemas') return { nenhum: !!x.nenhum, itens: lista(x.itens, LIMITES.itens).map((p) => ({
     id: txt(p.id, 20), descricao: txt(p.descricao, LIMITES.texto), prototipo_id: txt(p.prototipo_id, 20) || null, acao: txt(p.acao, LIMITES.texto), rev_corrigida: txt(p.rev_corrigida, 4), resolvido: !!p.resolvido,
-  })).filter((p: any) => p.descricao) };
+  })).filter((p) => p.descricao) };
   if (id === 'circular_tecnica') return {
-    assunto: txt(x.assunto, 200), data: diaOuVazio(x.data), areas: [...new Set(lista(x.areas, 12).filter((a: any) => AREAS_REVISAO.includes(a)))],
+    assunto: txt(x.assunto, 200), data: diaOuVazio(x.data), areas: [...new Set(lista(x.areas, 12).filter((a) => AREAS_REVISAO.includes(a)))],
     prototipo_id: txt(x.prototipo_id, 20) || null, resumo: txt(x.resumo, 3000), acoes: txt(x.acoes, 3000), arquivos: fotos(x.arquivos), revisao_do_desenho: txt(x.revisao_do_desenho, 4) || null,
   };
-  if (id === 'plano_testes') return { testes: lista(x.testes, 80).map((t: any) => ({
+  if (id === 'plano_testes') return { testes: lista(x.testes, 80).map((t) => ({
     id: txt(t.id, 20), requisito_id: txt(t.requisito_id, 20) || null, risco_id: txt(t.risco_id, 20) || null, descricao: txt(t.descricao, LIMITES.texto), criterio: txt(t.criterio, LIMITES.texto),
     resultado: RESULTADOS_TESTE[t.resultado] ? t.resultado : 'pendente', evidencia: txt(t.evidencia, LIMITES.texto), data: diaOuVazio(t.data),
-  })).filter((t: any) => t.descricao) };
+  })).filter((t) => t.descricao) };
   if (id === 'teste_instalacao') return { veiculo: txt(x.veiculo, LIMITES.nome), data: diaOuVazio(x.data), resultado: RESULTADOS_TESTE[x.resultado] ? x.resultado : 'pendente', observacoes: txt(x.observacoes, 2000), fotos: fotos(x.fotos) };
   if (id === 'item_catalogo') return {
     item_id: txt(x.item_id, 60) || null, item_nome: txt(x.item_nome, 200), item_codigo: txt(x.item_codigo, 60),
-    veiculos: lista(x.veiculos, 40).map((v: any) => ({ id: txt(v.id, 60), nome: txt(v.nome, 200), estrutura: v.estrutura === true ? true : v.estrutura === false ? false : null, verificado_em: txt(v.verificado_em, 40) })).filter((v: any) => v.id),
+    veiculos: lista(x.veiculos, 40).map((v) => ({ id: txt(v.id, 60), nome: txt(v.nome, 200), estrutura: v.estrutura === true ? true : v.estrutura === false ? false : null, verificado_em: txt(v.verificado_em, 40) })).filter((v) => v.id),
     dispensa: txt(x.dispensa, LIMITES.texto),
   };
-  if (id === 'instrucao_montagem') return { passos: lista(x.passos, 60).map((p: any) => ({ id: txt(p.id, 20), texto: txt(p.texto, LIMITES.texto) })).filter((p: any) => p.texto), tempo_min: numero(x.tempo_min) };
+  if (id === 'instrucao_montagem') return { passos: lista(x.passos, 60).map((p) => ({ id: txt(p.id, 20), texto: txt(p.texto, LIMITES.texto) })).filter((p) => p.texto), tempo_min: numero(x.tempo_min) };
   if (id === 'primeira_unidade') return { data: diaOuVazio(x.data), referencia: txt(x.referencia, LIMITES.nome), resultado: RESULTADOS_UNIDADE[x.resultado] ? x.resultado : 'pendente', observacoes: txt(x.observacoes, 2000), fotos: fotos(x.fotos), revisao_conferida: txt(x.revisao_conferida, 4) || null };
   if (id === 'custo_real') return { custo_real: numero(x.custo_real), justificativa: txt(x.justificativa, LIMITES.texto), observacao: txt(x.observacao, LIMITES.texto) };
   if (id === 'padrao_acabamento') return Object.fromEntries(ITENS_DE_ACABAMENTO.map(([k]) => [k, { texto: txt(x[k]?.texto, LIMITES.texto), na: !!x[k]?.na }]));
   if (id === 'amostra') return { data: diaOuVazio(x.data), local: txt(x.local, LIMITES.nome), observacao: txt(x.observacao, LIMITES.texto), fotos: fotos(x.fotos) };
   if (id === 'pacote_tecnico') return { arquivos: fotos(x.arquivos), garantia: txt(x.garantia, 2000), revisao_do_pacote: txt(x.revisao_do_pacote, 4) || null };
   if (id === 'licoes') { const l = (v: any) => lista(v, 30).map((i: any) => ({ id: txt(i.id, 20), texto: txt(i.texto, LIMITES.texto) })).filter((i: any) => i.texto); return { funcionou: l(x.funcionou), diferente: l(x.diferente) }; }
-  if (id === 'conferencia_normas') return { itens: lista(x.itens, LIMITES.itens).map((i: any) => ({ norma_id: txt(i.norma_id, 20), texto: txt(i.texto, LIMITES.texto), situacao: SITUACOES_NORMA[i.situacao] ? i.situacao : '', obs: txt(i.obs, LIMITES.texto) })).filter((i: any) => i.norma_id) };
+  if (id === 'conferencia_normas') return { itens: lista(x.itens, LIMITES.itens).map((i) => ({ norma_id: txt(i.norma_id, 20), texto: txt(i.texto, LIMITES.texto), situacao: SITUACOES_NORMA[i.situacao] ? i.situacao : '', obs: txt(i.obs, LIMITES.texto) })).filter((i) => i.norma_id) };
   return {};
 }
 
@@ -728,7 +728,7 @@ export function implementarMudanca(d: any, id: string, u: any, { descricao, anex
   const { mudancas, historico, m } = p;
   if (m.status !== 'aprovada') return { erro: 'Só a mudança aprovada gera a nova revisão do desenho.' };
   const desc = txt(descricao, LIMITES.texto);
-  const arq = (Array.isArray(anexos) ? anexos : []).slice(0, 20).map((a: any) => ({ nome: txt(a.nome, 200), url: txt(a.url, 1000) })).filter((a: any) => a.nome);
+  const arq = (Array.isArray(anexos) ? anexos : []).slice(0, 20).map((a) => ({ nome: txt(a.nome, 200), url: txt(a.url, 1000) })).filter((a) => a.nome);
   if (!desc || !arq.length) return { erro: 'A nova revisão precisa de uma descrição do que mudou e de ao menos um arquivo.' };
   const etapas = copiar(d.etapas);
   const iDes = etapas.findIndex((e: any) => e.entregaveis?.desenhos);

@@ -29,7 +29,7 @@ import { mdiAutoFix } from '@mdi/js';
 
 export const solicitacaoCompraVazia = (inicial: any = {}) => ({
   titulo: '', descricao: '', itens: [itemVazio()], prioridade: 'Média', prazo: '',
-  centroCustoId: null as string | null, vinculo: null as any, fornecedor: '', linkUrl: '',
+  centroCustoId: null as string | null, vinculo: null, fornecedor: '', linkUrl: '',
   comprador: '', anexos: [] as File[], observacoes: '',
   ...inicial,
 });
@@ -124,7 +124,7 @@ export function CamposSolicitacaoCompra({ valor, onChange, acaoItens = null }: {
 export function itensParaOLote(itens: any[], unidades: number) {
   const n = Math.round(Number(unidades) || 0);
   if (n < 2) return itens;
-  return itens.map((i: any) => {
+  return itens.map((i) => {
     const porVeiculo = Number(i.quantidade) || 1;
     const nota = `${porVeiculo} por veículo × ${n} veículos`;
     return { ...i, quantidade: porVeiculo * n, descricao: [String(i.descricao || '').trim(), nota].filter(Boolean).join(' · ') };
@@ -138,7 +138,7 @@ export async function enviarSolicitacaoCompra({ valor, currentUser, origemSetor 
   let centro: string | null = null;
   if (valor.centroCustoId) {
     const centros = await fetchCentrosCusto(true);
-    const c = centros.find((x: any) => x.id === valor.centroCustoId);
+    const c = centros.find((x) => x.id === valor.centroCustoId);
     centro = c ? `${c.codigo} — ${c.nome}` : null;
   }
   const r: any = await criarRequisicaoCompra({
@@ -185,7 +185,7 @@ export function ModalSolicitarCompra({ currentUser, titulo = 'Solicitar compra',
       if (!sug.length) { setAvisoSugestao({ tom: 'atencao', texto: 'Os itens vendidos não têm estrutura nem código do cadastro para sugerir a lista.' + foraTxt }); return; }
       // só acrescenta o que ainda não está na lista (apertar duas vezes não duplica) e tira a linha em branco do começo
       const atuais = itensPreenchidos(valor.itens || []);
-      const jaTem = new Set(atuais.map((i: any) => i.item_id || `txt:${i.nome}`));
+      const jaTem = new Set(atuais.map((i) => i.item_id || `txt:${i.nome}`));
       const novas = sug.filter((l: any) => !jaTem.has(l.item_id || `txt:${l.nome}`))
         .map((l: any) => ({ nome: l.nome, quantidade: l.quantidade, descricao: l.descricao || '', item_id: l.item_id || null, produto_codigo: l.codigo || null }));
       if (!novas.length) { setAvisoSugestao({ tom: 'atencao', texto: 'A lista já tem todos os itens que o vendido sugere.' + foraTxt }); return; }
@@ -246,7 +246,7 @@ export function ModalSolicitarCompra({ currentUser, titulo = 'Solicitar compra',
               </div>
               {valeParaOLote && itensPreenchidos(valor.itens || []).length > 0 && (
                 <div className="acn-sco-lote-previa">
-                  {itensPreenchidos(valor.itens || []).map((i: any, k: number) => (
+                  {itensPreenchidos(valor.itens || []).map((i, k: number) => (
                     <div key={k}>{i.nome}: {i.quantidade} por veículo → <strong>{i.quantidade * unidadesDoLote}</strong> no pedido</div>
                   ))}
                 </div>

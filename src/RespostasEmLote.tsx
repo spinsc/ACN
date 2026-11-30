@@ -150,7 +150,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
           if (regs.every(r => r && !r.automatica) && new Set(regs.map(r => r.opcao_id)).size === 1) pre[p.id] = regs[0].opcao_id;
         }
         setPadrao(pre); setExcecoes({}); setAbertas({});
-      } catch (e) {
+      } catch (e: any) {
         if (vivo) setFalha(e?.message || 'Não foi possível ler as perguntas.');
       } finally { if (vivo) setCarregando(false); }
     })();
@@ -235,7 +235,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
             calcularDaEstrutura(base, plano.finaisPorOp[o.id]).linhas);
           if (dif.length) difs.push({ o, dif, conjNome: base.conj?.[0]?.nome });
         }
-      } catch (e) { setErro('Não foi possível calcular a diferença na BOM: ' + (e?.message || e) + '. Nada foi gravado.'); return; }
+      } catch (e: any) { setErro('Não foi possível calcular a diferença na BOM: ' + (e?.message || e) + '. Nada foi gravado.'); return; }
     }
     let aviso = `Gravar as respostas em ${plano.historico.length} OP(s)?`;
     if (plano.trocadas) aviso += `\n\n${plano.trocadas} resposta(s) que ${plano.opsComTroca.size} OP(s) já tinham vão ser TROCADAS.`;
@@ -292,7 +292,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
       if (falhasBom.length) alert('As respostas foram gravadas, mas a BOM pede atenção:\n' + falhasBom.join('\n'));
       onSalvo?.();
       onClose?.();
-    } catch (e) {
+    } catch (e: any) {
       // gravar é idempotente (upsert por OP + pergunta): repetir o clique completa o que faltou
       setErro('Não foi possível gravar tudo: ' + (e?.message || e) + '. Clique em salvar de novo — o que já entrou não duplica.');
     } finally { setSalvando(false); }

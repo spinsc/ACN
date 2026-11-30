@@ -45,7 +45,7 @@ async function pessoasDoPerfil(nome: string) {
 function frasePessoas(pessoas: any[] | null) {
   if (pessoas === null) return 'Não foi possível conferir quantas pessoas têm este perfil.';
   if (pessoas.length === 0) return 'Nenhuma pessoa tem este perfil.';
-  const ativas = pessoas.filter((p: any) => p.ativo !== false).length;
+  const ativas = pessoas.filter((p) => p.ativo !== false).length;
   return `${plural(pessoas.length, 'pessoa tem', 'pessoas têm')} este perfil${ativas < pessoas.length ? ` (${plural(ativas, 'ativa', 'ativas')})` : ''}.`;
 }
 
@@ -89,7 +89,7 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
     if (trava.current || erro || !lido || !modal) return;
     const nome = form.nome.trim();
     if (!nome) { mostrarAviso('Informe um nome para o perfil.', 'atencao'); return; }
-    const igual = perfis.find((p: any) => p.id !== modal.id && normalizarBusca(p.nome) === normalizarBusca(nome));
+    const igual = perfis.find((p) => p.id !== modal.id && normalizarBusca(p.nome) === normalizarBusca(nome));
     if (igual) { mostrarAviso(`Já existe um perfil chamado "${igual.nome}". Use outro nome.`, 'erro'); return; }
     trava.current = true; setOcupado(true);
     try {
@@ -147,7 +147,7 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
   const importarPadroes = async () => {
     if (trava.current || erro || !lido) return;
     // o que já existe, com qualquer grafia, não é criado de novo
-    const existentes = new Set(perfis.map((p: any) => normalizarBusca(p.nome)));
+    const existentes = new Set(perfis.map((p) => normalizarBusca(p.nome)));
     const novos = Object.entries(padroes.abas)
       .filter(([nome]) => !existentes.has(normalizarBusca(nome)))
       .map(([nome, abas]) => ({ nome, abas_permitidas: abas, pode_autorizar_rh: padroes.rh[nome] || false, descricao: '' }));
@@ -199,7 +199,7 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
                 <th>Ações</th>
               </tr></thead>
               <tbody>
-                {perfis.map((p: any) => {
+                {perfis.map((p) => {
                   const n = contarAbas(p.abas_permitidas || []);
                   const extras = Math.max(0, contarExtrasDoModelo(p.extras) - (p.extras?.pode_autorizar_rh === true ? 1 : 0));
                   return (

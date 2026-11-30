@@ -182,44 +182,44 @@ function conferirOrdem(dados: any, idDaOrdem: string, situacao: SituacaoDaOrdem 
 }
 
 export async function montarOrdem(ids: string[], prestadorId: string, dataEnvio: string, previsao: string, observacao: string | null): Promise<RespostaDoBanco<RespostaDaOrdem>> {
-  const r = await chamar<any>('terceiros_ordem_montar', { p_servicos: ids, p_prestador_id: prestadorId, p_data_envio: dataEnvio, p_previsao_retorno: previsao, p_observacao: observacao?.trim() || null });
+  const r = await chamar<unknown>('terceiros_ordem_montar', { p_servicos: ids, p_prestador_id: prestadorId, p_data_envio: dataEnvio, p_previsao_retorno: previsao, p_observacao: observacao?.trim() || null });
   if (!r.ok) return falhou<RespostaDaOrdem>(r.erro, r.codigo);
   return conferirOrdem(r.dados, '', 'montada', ids);
 }
 
 export async function incluirNaOrdem(ordemId: string, ids: string[], statusEsperado: string): Promise<RespostaDoBanco<RespostaDaOrdem>> {
-  const r = await chamar<any>('terceiros_ordem_incluir', { p_id: ordemId, p_servicos: ids, p_status_esperado: statusEsperado });
+  const r = await chamar<unknown>('terceiros_ordem_incluir', { p_id: ordemId, p_servicos: ids, p_status_esperado: statusEsperado });
   if (!r.ok) return falhou<RespostaDaOrdem>(r.erro, r.codigo);
   return conferirOrdem(r.dados, ordemId, 'montada', ids);
 }
 
 export async function tirarDaOrdem(ordemId: string, ids: string[], motivo: string, statusEsperado: string): Promise<RespostaDoBanco<RespostaDaOrdem>> {
-  const r = await chamar<any>('terceiros_ordem_tirar', { p_id: ordemId, p_servicos: ids, p_motivo: motivo, p_status_esperado: statusEsperado });
+  const r = await chamar<unknown>('terceiros_ordem_tirar', { p_id: ordemId, p_servicos: ids, p_motivo: motivo, p_status_esperado: statusEsperado });
   if (!r.ok) return falhou<RespostaDaOrdem>(r.erro, r.codigo);
   return conferirOrdem(r.dados, ordemId, 'montada', ids);
 }
 
 /** Muda prestador, dia do envio, previsão de retorno, observação ou (na ordem enviada) troca a cópia. Se nada mudou o banco devolve a ordem e nenhum serviço. */
 export async function atualizarOrdem(ordemId: string, dados: Record<string, any>, statusEsperado: string): Promise<RespostaDoBanco<RespostaDaOrdem>> {
-  const r = await chamar<any>('terceiros_ordem_atualizar', { p_id: ordemId, p_dados: dados, p_status_esperado: statusEsperado });
+  const r = await chamar<unknown>('terceiros_ordem_atualizar', { p_id: ordemId, p_dados: dados, p_status_esperado: statusEsperado });
   if (!r.ok) return falhou<RespostaDaOrdem>(r.erro, r.codigo);
   return conferirOrdem(r.dados, ordemId, statusEsperado as SituacaoDaOrdem, []);
 }
 
 export async function enviarOrdem(ordemId: string, copias: { caminho: string; nome: string; tamanho?: number | null }[], dataReal: string, previsao: string | null, ids: string[], statusEsperado: string): Promise<RespostaDoBanco<RespostaDaOrdem>> {
-  const r = await chamar<any>('terceiros_ordem_enviar', { p_id: ordemId, p_copias: copias, p_data_envio_real: dataReal, p_previsao_retorno: previsao || null, p_status_esperado: statusEsperado });
+  const r = await chamar<unknown>('terceiros_ordem_enviar', { p_id: ordemId, p_copias: copias, p_data_envio_real: dataReal, p_previsao_retorno: previsao || null, p_status_esperado: statusEsperado });
   if (!r.ok) return falhou<RespostaDaOrdem>(r.erro, r.codigo);
   return conferirOrdem(r.dados, ordemId, 'enviada', ids);
 }
 
 export async function realizarOrdem(ordemId: string, dataRetorno: string, valores: { servico_id: string; valor_final: number }[], observacao: string | null, statusEsperado: string): Promise<RespostaDoBanco<RespostaDaOrdem>> {
-  const r = await chamar<any>('terceiros_ordem_realizar', { p_id: ordemId, p_data_retorno: dataRetorno, p_valores: valores, p_observacao: observacao?.trim() || null, p_status_esperado: statusEsperado });
+  const r = await chamar<unknown>('terceiros_ordem_realizar', { p_id: ordemId, p_data_retorno: dataRetorno, p_valores: valores, p_observacao: observacao?.trim() || null, p_status_esperado: statusEsperado });
   if (!r.ok) return falhou<RespostaDaOrdem>(r.erro, r.codigo);
   return conferirOrdem(r.dados, ordemId, 'fechada', valores.map(v => v.servico_id));
 }
 
 export async function cancelarOrdem(ordemId: string, motivo: string, ids: string[], statusEsperado: string): Promise<RespostaDoBanco<RespostaDaOrdem>> {
-  const r = await chamar<any>('terceiros_ordem_cancelar', { p_id: ordemId, p_motivo: motivo, p_status_esperado: statusEsperado });
+  const r = await chamar<unknown>('terceiros_ordem_cancelar', { p_id: ordemId, p_motivo: motivo, p_status_esperado: statusEsperado });
   if (!r.ok) return falhou<RespostaDaOrdem>(r.erro, r.codigo);
   return conferirOrdem(r.dados, ordemId, 'cancelada', ids);
 }
@@ -234,7 +234,7 @@ export function auditarOrdem(antes: OrdemDeServico | null, depois: OrdemDeServic
     try {
       await logChange({
         module: 'terceiros', entityType: 'terceiros_ordens', entityId: depois.id, changeType: antes ? 'UPDATE' : 'CREATE', oldRow: recorte(antes) || undefined, newRow: recorte(depois), user,
-        formatters: { status: (v: any) => (v ? rotuloDaOrdem(String(v)) : '—') }, metadata: { numero: depois.numero },
+        formatters: { status: (v) => (v ? rotuloDaOrdem(String(v)) : '—') }, metadata: { numero: depois.numero },
       });
     } catch { /* o histórico da própria ordem já guarda */ }
   })();

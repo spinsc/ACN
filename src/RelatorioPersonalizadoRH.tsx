@@ -12,7 +12,7 @@ import { lerPermissoes, lerMesesComDados, lerTotais, primeiroDiaDoMes, rotuloDoM
 const escHtml = (v: any) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
 const MODELO_INICIAL = MODELOS[0];
 const ehColunaDePonto = (id: string) => id.startsWith('ponto_');
-const unicos = (lista: any[]) => [...new Set(lista.filter(Boolean))].sort((a: any, b: any) => String(a).localeCompare(String(b), 'pt-BR'));
+const unicos = (lista: any[]) => [...new Set(lista.filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR'));
 
 export default function RelatorioPersonalizadoRH({ funcionarios, desligados, departamentos }: { funcionarios: any[]; desligados: any[]; departamentos: any[] }) {
   const [aberto, setAberto] = useState(false);
@@ -48,7 +48,7 @@ export default function RelatorioPersonalizadoRH({ funcionarios, desligados, dep
       if (!vivo) return;
       setLendoPonto(false);
       if (r.erro) { setErroPonto(r.erro); setTotaisPonto(new Map()); return; }
-      setTotaisPonto(new Map((r.dados || []).map((x: any) => [String(x.rh_id), x.valores])));
+      setTotaisPonto(new Map((r.dados || []).map((x) => [String(x.rh_id), x.valores])));
     })();
     return () => { vivo = false; };
   }, [aberto, podePonto, usaPonto, mesPonto]);

@@ -8,7 +8,7 @@
     "build": "vite build",
     "icones": "node scripts/icones/extrair.mjs && python scripts/icones/gerar-fonte.py",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
-    "conferir": "node ferramentas/tipagem/conferir_nocheck.cjs && node ferramentas/tipagem/orcamento_erros.cjs",
+    "conferir": "node ferramentas/tipagem/conferir_nocheck.cjs && node ferramentas/tipagem/orcamento_erros.cjs && node ferramentas/tipagem/orcamento_any.cjs",
     "lint": "oxlint",
     "preview": "vite preview"
   },

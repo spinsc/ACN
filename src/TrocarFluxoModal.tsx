@@ -8,7 +8,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { mdiSwapHorizontal } from '@mdi/js';
 import Icone from './Icone';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
 import { Botao, Faixa } from './Interface';
 import { mostrarAviso } from './Feedback';

@@ -8,7 +8,7 @@
 //  - texto antigo ainda não editado continua com o endereço público inteiro no `src` e é lido igual (o ajudante tenta o privado e cai no endereço velho se a cópia ainda não foi feita).
 // A marca só vale para o caminho de uma imagem de texto (`marcaDeImagemValida`), porque o texto vem de quem edita e não pode apontar para outro arquivo privado.
 import React, { useEffect, useMemo, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { enviarArquivoPrivado, urlDoArquivo, caminhoDoValor, valorParaGravar } from './ArquivoPrivado';
 import { marcaDeImagemValida } from './ArquivoPrivadoRegras';
 import { explicarErroDeEnvio } from './ErroDeArquivo';

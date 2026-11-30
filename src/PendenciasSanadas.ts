@@ -6,7 +6,7 @@
 // até clicar "Entendi" (decidido com o usuário): o que já foi visto fica gravado por pessoa, em `almox_avisos_pendencia_sanada_vistos`, e vale em
 // qualquer computador. Aqui ficam só as regras e a gravação; a janela é `AvisoPendenciaSanada.tsx`.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 
 /** Só avisa o que foi sanado de pouco tempo para cá: o que chegou há semanas não é notícia (e evita um aviso enorme na primeira vez). */
 export const DIAS_DO_AVISO = 7;
@@ -87,7 +87,7 @@ export async function lerVistos(usuarioChave: string): Promise<{ erro: string | 
   if (!usuarioChave) return { erro: 'usuário sem identificação', ids: new Set() };
   const { data, error } = await supabase.from('almox_avisos_pendencia_sanada_vistos').select('pendencia_id').eq('usuario_chave', usuarioChave);
   if (error) return { erro: error.message, ids: new Set() };
-  return { erro: null, ids: new Set((data || []).map((r: any) => String(r.pendencia_id))) };
+  return { erro: null, ids: new Set((data || []).map((r) => String(r.pendencia_id))) };
 }
 
 /** Grava o "Entendi". Devolve a mensagem de erro, ou null quando gravou. */

@@ -2,7 +2,7 @@
 // Antes, "departamento" era um texto livre em rh_funcionarios (PRODUCAO, PRODUÇÃO, até nome de empresa de prestador). Agora há uma lista (rh_departamentos)
 // e cada pessoa pode estar em mais de um (rh_funcionario_departamentos). A coluna de texto antiga continua no banco, como histórico, e não é mais gravada.
 // A lista "Departamentos (Compras)" do Admin é OUTRA coisa (aprovação de pedido de compra) e não tem relação com esta.
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { normalizarBusca } from './SearchUtils';
 
 export type DepartamentoRH = { id: string; nome: string; nome_norm: string; ordem: number | null };
@@ -53,7 +53,7 @@ export const departamentoPrincipal = (f: any, preferidos: string[] = []): string
 export async function salvarVinculosDaPessoa(funcionarioId: string, departamentoIds: string[]): Promise<string | null> {
   const { data: atuais, error: erroLer } = await supabase.from('rh_funcionario_departamentos').select('departamento_id').eq('funcionario_id', funcionarioId);
   if (erroLer || !atuais) return erroLer?.message || 'sem resposta';
-  const tem = new Set(atuais.map((a: any) => a.departamento_id));
+  const tem = new Set(atuais.map((a) => a.departamento_id));
   const quer = new Set(departamentoIds);
   const sai = [...tem].filter(i => !quer.has(i));
   const entra = [...quer].filter(i => !tem.has(i));

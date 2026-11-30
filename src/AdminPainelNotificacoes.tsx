@@ -16,7 +16,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mdiClose } from '@mdi/js';
-import { supabase } from './supabaseClient';
+import { bancoAdmin as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Faixa, Selo } from './Interface';
@@ -88,7 +88,7 @@ export function PainelNotificacoes({ perfis = [] }: { perfis?: string[] }) {
   };
 
   // os perfis padrão, os que existem em usuários ativos e os que já têm responsável
-  const perfisDaLista = [...new Set([...perfis, ...usuariosAtivos.map((u: any) => u.perfil).filter(Boolean), ...responsaveis.map((r: any) => r.perfil)])];
+  const perfisDaLista = [...new Set([...perfis, ...usuariosAtivos.map((u) => u.perfil).filter(Boolean), ...responsaveis.map((r) => r.perfil)])];
   const travado = !!erro || !lido || ocupado;
 
   return (
@@ -107,7 +107,7 @@ export function PainelNotificacoes({ perfis = [] }: { perfis?: string[] }) {
           <div className="acn-empty">Nenhum responsável definido.</div>
         ) : (
           <ul className="acn-resp-lista">
-            {responsaveis.map((r: any) => (
+            {responsaveis.map((r) => (
               <li key={r.id} className="acn-resp-chip">
                 <strong className="acn-resp-perfil">{r.perfil}</strong>
                 <span className="acn-resp-nome">→ {r.usuario?.nome || '—'}</span>
@@ -129,7 +129,7 @@ export function PainelNotificacoes({ perfis = [] }: { perfis?: string[] }) {
             <label className="acn-label" htmlFor="acn-resp-pessoa">Pessoa</label>
             <select id="acn-resp-pessoa" className="acn-input" aria-label="Pessoa" value={novo.usuario_id} disabled={!!erro || !lido} onChange={e => setNovo(f => ({ ...f, usuario_id: e.target.value }))}>
               <option value="">Pessoa…</option>
-              {usuariosAtivos.map((u: any) => <option key={u.id} value={u.id}>{u.nome} ({u.perfil})</option>)}
+              {usuariosAtivos.map((u) => <option key={u.id} value={u.id}>{u.nome} ({u.perfil})</option>)}
             </select>
           </div>
           <Botao type="submit" variante="primario" disabled={travado}>Adicionar</Botao>

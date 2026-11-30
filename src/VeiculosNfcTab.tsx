@@ -31,7 +31,7 @@ function fmtData(d: any) {
   return `${day}/${m}/${y}`;
 }
 
-function GarantiaBadge({ dataFim }: { dataFim?: any }) {
+function GarantiaBadge({ dataFim }: { dataFim?: unknown }) {
   const ativa = calcGarantia(dataFim);
   if (ativa === null) return <span className="acn-nfc-s36">Sem data</span>;
   return (
@@ -170,7 +170,7 @@ function OplAutocomplete({ oplNumero, oplId, onChange }: { oplNumero?: any; oplI
 
 function ModalGravarTag({ url, chassi, onClose }: { url?: any; chassi?: any; onClose: () => void }) {
   const [gravando,  setGravando]  = useState(false);
-  const [resultado, setResultado] = useState<any>(null); // null | 'ok' | 'erro' | 'unsupported'
+  const [resultado, setResultado] = useState<unknown>(null); // null | 'ok' | 'erro' | 'unsupported'
   const [erroMsg,   setErroMsg]   = useState('');
   const [copiado,   setCopiado]   = useState(false);
 
@@ -191,7 +191,7 @@ function ModalGravarTag({ url, chassi, onClose }: { url?: any; chassi?: any; onC
       const ndef = new (window as any).NDEFReader();
       await ndef.write({ records: [{ recordType: 'url', data: url }] });
       setResultado('ok');
-    } catch (err) {
+    } catch (err: any) {
       setErroMsg(err?.message || 'Erro desconhecido');
       setResultado('erro');
     } finally {
@@ -1219,8 +1219,8 @@ export default function VeiculosNfcTab({ currentUser }: { currentUser: UsuarioLo
           portalBaseUrl={portalUrl}
           enderecos={enderecos}
           isAdmin={isAdmin}
-          onEditar={(v: any) => { setDetalhe(null); setModalForm(v); }}
-          onDeletar={(v: any) => { setDetalhe(null); deletarVeiculo(v); }}
+          onEditar={(v: unknown) => { setDetalhe(null); setModalForm(v); }}
+          onDeletar={(v: unknown) => { setDetalhe(null); deletarVeiculo(v); }}
           onClose={() => setDetalhe(null)}
           carregarVeiculos={carregarVeiculos}
         />

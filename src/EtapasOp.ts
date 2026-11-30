@@ -15,7 +15,7 @@ import { STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, eraLiberacaoComercial, STATUS_AG
 import { ehVendaComposta, setoresPendentes, STATUS_DE_SEPARACAO, SETOR_TELECOM } from './SeparacaoEnvio';
 import { marcosDaOp } from './OpVinculos';
 import { diaISO, hojeISO } from './Interface';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import type { Opl } from './OpTipo';
 
 export type EtapaOp = {
@@ -91,7 +91,7 @@ export const mesmaEtapa = (a: any, b: any) =>
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 /** Dia (AAAA-MM-DD) no fuso de Brasília, para data pura ou carimbo com hora. */
-const diaDe = (v: any): string | null => {
+const diaDe = (v: unknown): string | null => {
   if (!v) return null;
   const s = String(v);
   if (DIA.test(s)) return s;
@@ -161,7 +161,7 @@ export async function desdeQuandoEmLote(ids: string[]): Promise<Map<string, stri
   const respostas = await Promise.all(partes.map(p => supabase.rpc('desde_quando_na_etapa', { p_ids: p })));
   for (const r of respostas) {
     if (r.error) { console.error('"Desde quando" da lista: a função do banco falhou, usando só as datas aproximadas:', r.error); continue; }
-    (r.data || []).forEach((x: any) => { if (x?.opl_id && x?.desde) mapa.set(String(x.opl_id), x.desde); });
+    (r.data || []).forEach((x) => { if (x?.opl_id && x?.desde) mapa.set(String(x.opl_id), x.desde); });
   }
   return mapa;
 }

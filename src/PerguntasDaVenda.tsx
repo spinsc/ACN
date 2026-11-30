@@ -45,17 +45,17 @@ export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteM
       setCarregando(true);
       let conj;
       try { conj = await itensConjunto(); setFalhaLeitura(''); }
-      catch (e) { console.warn('Perguntas da venda: falha ao ler o Conjunto Elétrico', e); setPerguntas([]); setTemConjunto(false); setFalhaLeitura(e?.message || 'falha ao ler'); setCarregando(false); return; }
+      catch (e: any) { console.warn('Perguntas da venda: falha ao ler o Conjunto Elétrico', e); setPerguntas([]); setTemConjunto(false); setFalhaLeitura(e?.message || 'falha ao ler'); setCarregando(false); return; }
       const tem = vendaTemConjunto(itensVendidos, conj.map(c => c.id));
       setTemConjunto(tem);
       if (!tem) { setPerguntas([]); setCarregando(false); return; }
       // o próprio conjunto não tem perguntas: ele é o recipiente
-      const semConjunto = ids.filter((id: any) => !conj.some(c => c.id === id));
+      const semConjunto = ids.filter((id: unknown) => !conj.some(c => c.id === id));
       // as da OP (caracterizada, bateria…) vêm junto com as dos itens vendidos (15/10/2026)
       // falha de leitura NÃO pode parecer "sem perguntas": o vendedor criaria a OP sem responder e ninguém saberia
       // `ids` (a venda inteira) filtra as perguntas com a condição "só quando estes itens foram vendidos juntos" (etapa 2, 15/10/2026)
       try { setPerguntas(await perguntasDaVenda(semConjunto, ids)); setFalhaLeitura(''); }
-      catch (e) { console.warn('Perguntas da venda: falha ao ler', e); setPerguntas([]); setFalhaLeitura(e?.message || 'falha ao ler'); }
+      catch (e: any) { console.warn('Perguntas da venda: falha ao ler', e); setPerguntas([]); setFalhaLeitura(e?.message || 'falha ao ler'); }
       setCarregando(false);
     })();
   }, [chave]);

@@ -133,7 +133,7 @@ function PainelAlcadas({ modelo, perfis }: { modelo: string; perfis: string[] })
       ? 'Não foi possível conferir se há aprovações pendentes neste nível.'
       : n > 0 ? `Há ${plural(n, 'aprovação pendente', 'aprovações pendentes')} neste nível: ${acao}.` : '';
     if (desativando) {
-      const outrosAtivos = alcadas.filter((x: any) => x.id !== antes.id && x.ativo !== false).length;
+      const outrosAtivos = alcadas.filter((x) => x.id !== antes.id && x.ativo !== false).length;
       if (outrosAtivos === 0) linhas.push(`Este é o ÚNICO nível ativo: sem ele, ${M.semAlcada}.`);
       const p = pend(M.pendenteSemNivel); if (p) linhas.push(p);
     } else {
@@ -155,7 +155,7 @@ function PainelAlcadas({ modelo, perfis }: { modelo: string; perfis: string[] })
     if (lv.invalido || lv.valor < 0) { mostrarAviso('O valor mínimo precisa ser um número de zero em diante.', 'atencao'); return; }
     if ((form.perfis_aprovadores || []).length === 0) { mostrarAviso('Selecione ao menos um perfil aprovador.', 'atencao'); return; }
     const nivel = Number(String(form.nivel).trim());
-    const igual = alcadas.find((x: any) => x.id !== modal.a?.id && Number(x.nivel) === nivel);
+    const igual = alcadas.find((x) => x.id !== modal.a?.id && Number(x.nivel) === nivel);
     if (igual) { mostrarAviso(`Já existe o nível ${nivel} ("${igual.nome}"${igual.ativo === false ? ', inativo' : ''}). Use outro número${igual.ativo === false ? ' ou ative o que já existe' : ''}.`, 'erro'); return; }
     const payload = { nivel, nome, valor_minimo: lv.valor, perfis_aprovadores: form.perfis_aprovadores };
     if (lv.valor === 0 && !await confirmar(`Valor mínimo zero?\n\nTodo ${M.coisa} passa a precisar da aprovação deste nível, de qualquer valor.`)) return;   // a janela continua aberta
@@ -187,10 +187,10 @@ function PainelAlcadas({ modelo, perfis }: { modelo: string; perfis: string[] })
 
   // níveis ativos cujo valor mínimo é MENOR que o de um nível de número menor: a compra entre os dois valores pula o nível menor
   const foraDeOrdem = (() => {
-    const ativos = alcadas.filter((x: any) => x.ativo !== false).sort((x: any, y: any) => x.nivel - y.nivel);
+    const ativos = alcadas.filter((x) => x.ativo !== false).sort((x, y) => x.nivel - y.nivel);
     const achados: string[] = [];
     for (let i = 1; i < ativos.length; i++) {
-      const maior = ativos.slice(0, i).reduce((m: any, x: any) => Number(x.valor_minimo) > Number(m.valor_minimo) ? x : m, ativos[0]);
+      const maior = ativos.slice(0, i).reduce((m, x) => Number(x.valor_minimo) > Number(m.valor_minimo) ? x : m, ativos[0]);
       if (Number(ativos[i].valor_minimo) < Number(maior.valor_minimo)) achados.push(`o nível ${ativos[i].nivel} ("${ativos[i].nome}") começa em ${real(ativos[i].valor_minimo)}, abaixo do nível ${maior.nivel} (${real(maior.valor_minimo)}): ${M.coisas} entre os dois valores são decididas só pelo nível ${ativos[i].nivel}, sem passar pelo nível ${maior.nivel}`);
     }
     return achados;
@@ -230,7 +230,7 @@ function PainelAlcadas({ modelo, perfis }: { modelo: string; perfis: string[] })
                 <th>Ações</th>
               </tr></thead>
               <tbody>
-                {alcadas.map((a: any) => {
+                {alcadas.map((a) => {
                   const ativa = a.ativo !== false;
                   return (
                     <tr key={a.id} className={ativa ? '' : 'acn-alc-inativa'}>

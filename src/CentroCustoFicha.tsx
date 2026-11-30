@@ -113,7 +113,7 @@ export function CentrosCustoManager({ embutido = false, currentUser }: any = {})
   const abrirCategorias = async () => {
     const { data } = await supabase.from('centro_custo_despesas').select('categoria_id').not('categoria_id', 'is', null);
     const m: Record<string, number> = {};
-    (data || []).forEach((d: any) => { m[d.categoria_id] = (m[d.categoria_id] || 0) + 1; });
+    (data || []).forEach((d) => { m[d.categoria_id] = (m[d.categoria_id] || 0) + 1; });
     setUsosCategorias(m); setCategoriasAberto(true);
   };
 
@@ -306,20 +306,20 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
 
   // orçamento: o que está no banco (para saber o que apagar) e o que a pessoa está digitando, por ano
   const [anoOrc, setAnoOrc] = useState(anoInicial || anoAtual);
-  const [orcDb, setOrcDb] = useState<Record<number, any[]>>({});
+  const [orcDb, setOrcDb] = useState<Record<number, unknown[]>>({});
   const [orcTxt, setOrcTxt] = useState<Record<number, string[]>>({});
   const [sujos, setSujos] = useState<number[]>([]);
   const [orcPronto, setOrcPronto] = useState(!centro);      // centro novo não tem o que ler
   const [orcErro, setOrcErro] = useState('');
   const [anualTxt, setAnualTxt] = useState('');
-  const [linhasFilhos, setLinhasFilhos] = useState<any[]>([]);
+  const [linhasFilhos, setLinhasFilhos] = useState<unknown[]>([]);
 
   const temFilhos = !!centro && centros.some((c: any) => c.parent_id === centro.id);
-  const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
 
   useEffect(() => {
     supabase.from('auth_usuarios').select('nome,email,ativo').order('nome')
-      .then(({ data }) => setUsuarios((data || []).filter((u: any) => u.ativo !== false && u.email)));
+      .then(({ data }) => setUsuarios((data || []).filter((u) => u.ativo !== false && u.email)));
   }, []);
 
   // lê o orçamento já gravado deste centro (todos os anos)
@@ -358,7 +358,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
   };
   const arvore = ordenarArvore(centros);
   // um centro não pode virar filho de si mesmo nem de um descendente (criaria ciclo)
-  const paisDisponiveis = centro ? arvore.filter((c: any) => c.id !== centro.id && !descendentesDe(centro.id).has(c.id)) : arvore;
+  const paisDisponiveis = centro ? arvore.filter((c) => c.id !== centro.id && !descendentesDe(centro.id).has(c.id)) : arvore;
 
   const camposAno = (a: number) => orcTxt[a] || vazio12();
   const campos = camposAno(anoOrc);
@@ -412,7 +412,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
     }
 
     setSalvando(true);
-    const resp = usuarios.find((u: any) => u.email === form.responsavel_email);
+    const resp = usuarios.find((u) => u.email === form.responsavel_email);
     const payload: any = {
       nome: form.nome.trim(), descricao: form.descricao.trim() || null, parent_id: form.parent_id || null,
       tipo_id: form.tipo_id || null, empresa: form.empresa || null,
@@ -515,7 +515,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
               <label className="acn-label" htmlFor="cc-pai">Centro de custo pai (opcional)</label>
               <select id="cc-pai" className="acn-input" value={form.parent_id} onChange={e => { setCodigoManual(!!gravado); set('parent_id', e.target.value); }}>
                 <option value="">— Nenhum (é um centro raiz) —</option>
-                {paisDisponiveis.map((c: any) => <option key={c.id} value={c.id}>{'　'.repeat(c.nivel)}{c.nivel > 0 ? '└ ' : ''}{c.codigo} — {c.nome}</option>)}
+                {paisDisponiveis.map((c) => <option key={c.id} value={c.id}>{'　'.repeat(c.nivel)}{c.nivel > 0 ? '└ ' : ''}{c.codigo} — {c.nome}</option>)}
               </select>
             </div>
             <div className="form-group">
@@ -547,7 +547,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
                 <select id="cc-resp" className="acn-input" value={form.responsavel_email} onChange={e => set('responsavel_email', e.target.value)}>
                   <option value="">— Ninguém —</option>
                   {!respListada && <option value={form.responsavel_email}>{centro?.responsavel_nome || form.responsavel_email} (fora da lista)</option>}
-                  {usuarios.map((u: any) => <option key={u.email} value={u.email}>{u.nome}</option>)}
+                  {usuarios.map((u) => <option key={u.email} value={u.email}>{u.nome}</option>)}
                 </select>
               </div>
             </div>

@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { confirmar, pedirTexto } from './Feedback';
 import type { UsuarioLogado } from './UsuarioLogado';
 
@@ -21,7 +21,7 @@ export async function renomearOpl(op: { id: string; opl: string }, usuario: Usua
   if (!/\/\d+$/.test(bruto)) {
     const prefixo = bruto.replace(/[\\%_]/g, m => '\\' + m);
     const { data } = await supabase.from('oples').select('opl').like('opl', `${prefixo}/%`);
-    desmembradas = (data || []).map((r: any) => String(r.opl))
+    desmembradas = (data || []).map((r) => String(r.opl))
       .filter(o => o.startsWith(bruto) && /^\/\d+$/.test(o.slice(bruto.length)));
   }
   const maiorSufixo = Math.max(0, ...desmembradas.map(o => o.length - bruto.length));

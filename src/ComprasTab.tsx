@@ -72,7 +72,7 @@ const ehVencedora = (p: any, cotacaoId: string) => p?.vencedora_id === cotacaoId
 
 // Fatia de uma cotação que vence só parte dos itens: frete, serviços, taxas e desconto entram na mesma proporção dos itens.
 function valorDaFatia(valor: any, itensCot: any[], indices: number[]) {
-  const sub = (arr: any[]) => arr.reduce((s: number, i: any) => s + (Number(i.valor_unitario) || 0) * (Number(i.quantidade) || 0), 0);
+  const sub = (arr: any[]) => arr.reduce((s: number, i) => s + (Number(i.valor_unitario) || 0) * (Number(i.quantidade) || 0), 0);
   const total = sub(itensCot);
   if (!total || indices.length === itensCot.length) return Number(valor);
   return Number((Number(valor) * sub(itensCot.filter((i: any) => indices.includes(i.indice))) / total).toFixed(2));
@@ -250,7 +250,7 @@ function ComposicaoCotacao({ form, setForm, fornecedores = [], onCadastrarFornec
             <CampoMoeda className="acn-input acn-cmp-comp-sval" value={s.valor} placeholder="Valor"
               onChange={reais =>set('servicos', servicos.map((x: any, j: number) => j === i ? { ...x, valor: reais } : x))} aria-label="Valor do serviço" />
             <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Remover serviço"
-              onClick={async ()=>{ if (!await confirmarRemocao('este serviço')) return; set('servicos', servicos.filter((_: any, j: number) => j !== i)); }} />
+              onClick={async ()=>{ if (!await confirmarRemocao('este serviço')) return; set('servicos', servicos.filter((_: unknown, j: number) => j !== i)); }} />
           </div>
         ))}
         <Botao pequeno icone={mdiPlus} onClick={()=>set('servicos', [...servicos, { descricao:'', valor:'' }])}>Serviço</Botao>
@@ -336,7 +336,7 @@ function descricaoSemItens(p: any) {
 
 /** Tabela de itens para a impressão. Devolve '' quando o pedido é antigo e não
  *  tem a lista estruturada — aí a descrição em texto continua sendo tudo que há. */
-function blocoItensImpressao(p: any, moeda: (v: any) => string) {
+function blocoItensImpressao(p: unknown, moeda: (v: unknown) => string) {
   const itens = itensDoPedido(p);
   if (!itens.length) return '';
   const temValor = itens.some((i: any) => Number(i?.valor_unitario) > 0);
@@ -393,7 +393,7 @@ function datasParaImpressao(p: any, linhas: any[], fmtDt: (d: string) => string)
   if (e.length < 2) return fmtDt(p.data_prevista_recebimento);
   return e.map((x: any) => `${esc(x.fornecedor)}: ${fmtDt(x.data_prevista)}`).join('<br>');
 }
-function imprimirComEntregas(p: any, montar: (linhas: any[]) => string) {
+function imprimirComEntregas(p: any, montar: (linhas: unknown[]) => string) {
   const janela = window.open('', '_blank', 'width=800,height=600');   // abre já, no clique: depois da espera o navegador bloquearia o popup
   const ler = temEntrega(p) ? lerEntregas([p.id]) : Promise.resolve({ linhas: [], erro: null });
   ler.then(r => {
@@ -402,11 +402,11 @@ function imprimirComEntregas(p: any, montar: (linhas: any[]) => string) {
   });
 }
 
-function imprimirSolicitacao(p: any) {
+function imprimirSolicitacao(p: unknown) {
   imprimirComEntregas(p, linhas => htmlDaSolicitacao(p, linhas));
 }
 
-function htmlDaSolicitacao(p: any, linhas: any[]) {
+function htmlDaSolicitacao(p: any, linhas: unknown[]) {
   const fmt = (v: any) => v
     ? new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' }).format(v) : '—';
   // data_prevista_recebimento é timestamptz: colar 'T00:00:00' num valor que já
@@ -452,7 +452,7 @@ export function imprimirOrdemCompra(p: any) {
   imprimirComEntregas(p, linhas => htmlDaOrdemDeCompra(p, linhas));
 }
 
-function htmlDaOrdemDeCompra(p: any, linhas: any[]) {
+function htmlDaOrdemDeCompra(p: any, linhas: unknown[]) {
   const fmt = (v: any) => v
     ? new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' }).format(v) : '—';
   // data_prevista_recebimento é timestamptz: colar 'T00:00:00' num valor que já
@@ -797,14 +797,14 @@ function ModalColetas({ onRegistrar, onMudarDia, onAbrir, onClose }: any) {
       .eq('status_compra', 'Comprado').eq('forma_recebimento', 'coleta').is('coletado_em', null).order('data_prevista_recebimento', { ascending: true, nullsFirst: false })
       .then(async ({ data, error }) => {
         if (error) { setErro(error.message); setLista(prev => prev ?? []); return; }
-        const r = await lerEntregas((data || []).map((p: any) => p.id));
+        const r = await lerEntregas((data || []).map((p) => p.id));
         setErro(r.erro ? `as datas de cada fornecedor: ${r.erro}` : '');
         if (!r.erro) setLinhasEntregas(r.linhas);
         setLista(data || []);
       });
   }, [tentativa]);
   const grupos: { dia: string; itens: any[] }[] = [];
-  (lista || []).forEach((p: any) => {
+  (lista || []).forEach((p) => {
     // o pedido entra no dia da PRIMEIRA coleta que ainda falta; as datas dos outros fornecedores aparecem na própria linha
     const dia = dataMaisProxima(entregasDoPedido(p, linhasEntregas)) || String(p.data_prevista_recebimento || '').slice(0, 10) || 'sem-dia';
     const g = grupos.find(x => x.dia === dia);
@@ -844,7 +844,7 @@ function ModalColetas({ onRegistrar, onMudarDia, onAbrir, onClose }: any) {
                   <span className="acn-ajuda">{g.itens.length} compra(s)</span>
                   {g.dia <= hoje && g.itens.length > 1 && <Botao pequeno disabled={ocupado} onClick={() => registrarTodas(g)}>Todas coletadas hoje</Botao>}
                 </div>
-                {g.itens.map((p: any) => (
+                {g.itens.map((p) => (
                   <div key={p.id} className="acn-cmp-res-cot acn-cmp-col-linha">
                     <span className="acn-forte">{p.numero_pedido}{p.numero_oc ? ` · ${p.numero_oc}` : ''}</span>
                     {entregasDoPedido(p, linhasEntregas).length > 1
@@ -938,7 +938,7 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
           <div className="acn-quadro-titulo">Cotações de fornecedores</div>
           {cotacoes === null ? <div className="acn-fraco">Carregando...</div> : cotacoes.length === 0 ? (
             <div className="acn-fraco">Nenhuma cotação lançada.</div>
-          ) : cotacoes.map((c: any) => (
+          ) : cotacoes.map((c) => (
             <div key={c.id} className={'acn-cmp-res-cot' + (ehVencedora(p, c.id) ? ' venc' : '')}>
               <span className={'acn-cmp-cresce' + (ehVencedora(p, c.id) ? ' acn-forte' : '')}>{ehVencedora(p, c.id) ? <Icone path={mdiTrophyOutline} size={13} /> : null}{ehVencedora(p, c.id) ? ' ' : ''}{c.fornecedor_nome}</span>
               {canVerValor && <span className="acn-ajuda">{textoComposicao(c)}</span>}
@@ -950,7 +950,7 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
           {aprovacoes.length > 0 && (
             <>
               <div className="acn-quadro-titulo">Aprovações</div>
-              {aprovacoes.map((a: any) => (
+              {aprovacoes.map((a) => (
                 <div key={a.id} className="acn-cmp-res-apr">
                   <span className={'acn-prod-ic ' + (a.status === 'aprovado' ? 'acn-txt-ok' : a.status === 'reprovado' ? 'acn-txt-erro' : 'acn-txt-atencao')}>
                     <Icone path={a.status === 'aprovado' ? mdiCheckCircleOutline : a.status === 'reprovado' ? mdiCloseCircleOutline : mdiClockOutline} size={13} />
@@ -965,7 +965,7 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
           {acomp.length > 0 && (
             <>
               <div className="acn-quadro-titulo">Acompanhamento (últimos)</div>
-              {acomp.map((a: any) => (
+              {acomp.map((a) => (
                 <div key={a.id} className="acn-cmp-res-ac">
                   <span className="acn-ajuda">{a.criado_em ? new Date(a.criado_em).toLocaleString('pt-BR') : ''} · {a.usuario_nome}</span>
                   <div className="acn-prod-texto"><Linkify text={a.texto} /></div>
@@ -1029,7 +1029,7 @@ function PainelEsperandoMinhaAprovacao({ lista, outros, canVerValor, fmt, onAbri
             {/* R6 (13/10/2026): a alçada que ainda falta (por valor ou por departamento), e a etapa da compra quando ela ainda não chegou à aprovação */}
             {(p._alcadas || []).length > 0 && (
               <div className="acn-ajuda atencao acn-cmp-aprov-alc">
-                Pendente: {(p._alcadas || []).map((a: any) => rotuloDaAlcada(a, canVerValor)).join(' · ')}
+                Pendente: {(p._alcadas || []).map((a: unknown) => rotuloDaAlcada(a, canVerValor)).join(' · ')}
                 {p.status_compra !== 'Aguardando Aprovação' ? ` — compra em "${p.status_compra}"` : ''}
               </div>
             )}
@@ -1069,7 +1069,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   const [erroAlcadasEsperando, setErroAlcadasEsperando] = useState('');
   // Linhas com alteração não vista por este usuário ganham borda amarela —
   // mesmo padrão usado nas outras telas (ver AuditSystem.tsx).
-  const { naoLidoSet: pedidosNaoLidos } = useUnreadMap('pcp_pedidos_compra', pedidos.map((p: any) => p.id), currentUser);
+  const { naoLidoSet: pedidosNaoLidos } = useUnreadMap('pcp_pedidos_compra', pedidos.map((p) => p.id), currentUser);
   const [loading, setLoading]   = useState(false);
   const [filtro, setFiltro]     = useState('');
   // 05/11/2026 (pedido do usuário): busca geral em qualquer informação do card e escolha da ordem das colunas e da tabela (ComprasBuscaOrdem.ts)
@@ -1127,7 +1127,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   // quando um pedido vai para aprovação e para dizer na tela quem está sendo
   // esperado — antes a tela mostrava o nome do PERFIL, que não ajuda ninguém.
   const [aprovadoresCompra, setAprovadoresCompra] = useState<any[]>([]);
-  const nomesAprovadores = () => aprovadoresCompra.map((a: any) => a.nome).join(', ') || '—';
+  const nomesAprovadores = () => aprovadoresCompra.map((a) => a.nome).join(', ') || '—';
   const [respondendoAprovacao, setRespondendoAprovacao] = useState(false);
 
   // Prazo Prometido de Entrega (Fase 1)
@@ -1159,8 +1159,8 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   const [modalAcomp, setModalAcomp]             = useState<any>(null);
   // Resumo da solicitação e vínculo/link
   const [modalResumo, setModalResumo]           = useState<any>(null);
-  const [modalVinculo, setModalVinculo]         = useState<any>(null);
-  const [modalRecebidos, setModalRecebidos]     = useState<any[]|null>(null);
+  const [modalVinculo, setModalVinculo]         = useState<unknown>(null);
+  const [modalRecebidos, setModalRecebidos]     = useState<unknown[]|null>(null);
   const [modalColetas, setModalColetas]         = useState(false);
   // Fornecedores cadastrados (16/11/2026): a cotação só aceita fornecedor da lista; o cadastro é a aba "Fornecedores" e o atalho "Cadastrar fornecedor" da cotação
   // 26/11/2026 (Fase 4 do plano de endereços): a aba aberta mora também no endereço (`#/compras/fornecedores`; `#/compras` é "Requisições")
@@ -1231,9 +1231,9 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   // do mount — o global cobre esse caso lendo no próprio efeito de mount.
   useEffect(() => {
     const tentarAbrir = () => {
-      const pend = (window as any).__acnDeepLink;
+      const pend = window.__acnDeepLink;
       if (!pend || (pend.contexto !== 'compra' && pend.contexto !== 'compra_aprovacao')) return;
-      (window as any).__acnDeepLink = null;
+      window.__acnDeepLink = null;
       supabase.from('pcp_pedidos_compra').select('*').eq('id', pend.contextoId).maybeSingle()
         .then(async ({ data }) => { if (data) abrirModalCotacoes((await anexarValoresDoPedido(data)).pedido); });   // V3b: o dinheiro do pedido mora em `pcp_pedidos_compra_valores`
     };
@@ -1314,7 +1314,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       if (!centroCustom) { alert('Selecione um centro de custo.'); setSalvandoCentro(false); return; }
       // Grava a FK real (centro_custo_id) e também o texto (fallback para
       // telas que ainda leem só centro_custo — ex: agrupamento no Financeiro).
-      const centro = centrosCusto.find((c:any) => c.id === centroCustom);
+      const centro = centrosCusto.find((c) => c.id === centroCustom);
       const label = centro ? labelHierarquico(centro, centrosCusto) + ' — ' + centro.nome : '';
       const { error: erroCentro } = await supabase.from('pcp_pedidos_compra').update({ centro_custo_id: centroCustom, centro_custo: label }).eq('id', modalCentro.id);
       setSalvandoCentro(false);
@@ -1364,8 +1364,8 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     const { pedidos: peds, alcadas, erro: erroEsperando, erroAlcadas } = await listarEsperandoAprovacao();
     if (erroEsperando) { console.warn('Compras esperando aprovação: falha ao ler —', erroEsperando); return; }
     setErroAlcadasEsperando(erroAlcadas || '');
-    const ids = (peds || []).filter((p: any) => p.status_compra === 'Aguardando Aprovação').map((p: any) => p.id);
-    const idsTodos = (peds || []).map((p: any) => p.id);
+    const ids = (peds || []).filter((p) => p.status_compra === 'Aguardando Aprovação').map((p) => p.id);
+    const idsTodos = (peds || []).map((p) => p.id);
     const desde: Record<string, string> = {}, nCot: Record<string, number> = {};
     if (idsTodos.length) {
       const [{ data: hist }, { data: cots }] = await Promise.all([
@@ -1373,14 +1373,14 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
         supabase.from('pcp_cotacoes_fornecedores').select('pedido_id').in('pedido_id', idsTodos),
       ]);
       // "aguardando há": a ÚLTIMA vez que entrou na etapa (um pedido devolvido e reenviado conta de novo)
-      (hist || []).forEach((h: any) => { if (!desde[h.pedido_id] || h.criado_em > desde[h.pedido_id]) desde[h.pedido_id] = h.criado_em; });
-      (cots || []).forEach((c: any) => { nCot[c.pedido_id] = (nCot[c.pedido_id] || 0) + 1; });
+      (hist || []).forEach((h) => { if (!desde[h.pedido_id] || h.criado_em > desde[h.pedido_id]) desde[h.pedido_id] = h.criado_em; });
+      (cots || []).forEach((c) => { nCot[c.pedido_id] = (nCot[c.pedido_id] || 0) + 1; });
     }
     // a compra que só espera por uma alçada (não está na etapa "Aguardando Aprovação") conta o tempo da alçada pendente mais antiga
-    const desdeDaAlcada = (id: string) => (alcadas[id] || []).map((a: any) => a.solicitado_em || a.criado_em).filter(Boolean).sort()[0];
+    const desdeDaAlcada = (id: string) => (alcadas[id] || []).map((a) => a.solicitado_em || a.criado_em).filter(Boolean).sort()[0];
     setEsperando((peds || [])
-      .map((p: any) => ({ ...p, _desde: desde[p.id] || desdeDaAlcada(p.id) || p.ultima_movimentacao_em || p.data_criacao, _cotacoes: nCot[p.id] || 0, _alcadas: alcadas[p.id] || [] }))
-      .sort((a: any, b: any) => String(a._desde).localeCompare(String(b._desde))));
+      .map((p) => ({ ...p, _desde: desde[p.id] || desdeDaAlcada(p.id) || p.ultima_movimentacao_em || p.data_criacao, _cotacoes: nCot[p.id] || 0, _alcadas: alcadas[p.id] || [] }))
+      .sort((a, b) => String(a._desde).localeCompare(String(b._desde))));
   };
 
   const load = async (silent=false) => {
@@ -1402,20 +1402,20 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     setPedidos(comValor.pedidos);
     // As entregas dos comprados: a releitura silenciosa (30 s) refaz só os "Comprado" (os recebidos não mudam sozinhos). Leitura recusada mantém as de antes e AVISA:
     // sem elas o pedido de vários fornecedores cairia, calado, numa data só.
-    const idsEntregas = (data || []).filter((p: any) => temEntrega(p) && (!silent || p.status_compra === 'Comprado')).map((p: any) => p.id);
+    const idsEntregas = (data || []).filter((p) => temEntrega(p) && (!silent || p.status_compra === 'Comprado')).map((p) => p.id);
     lerEntregas(idsEntregas).then(r => {
       if (r.erro) { setErroEntregas(r.erro); return; }
       setErroEntregas('');
       const ids = new Set(idsEntregas.map(String));
-      setEntregasLinhas(prev => [...prev.filter((l: any) => !ids.has(String(l.pedido_id))), ...r.linhas]);
+      setEntregasLinhas(prev => [...prev.filter((l) => !ids.has(String(l.pedido_id))), ...r.linhas]);
     });
     if (silent) {
       // Refresh silencioso (polling a cada 30s): não sobrescrever edições em
       // andamento (ex: campos abertos na Mesa de Cotações) — só adiciona
       // pedidos novos que ainda não têm entrada em `inline`.
-      setInline((prev: any) => {
+      setInline((prev) => {
         const next = { ...prev };
-        (data||[]).forEach((p:any) => {
+        (data||[]).forEach((p) => {
           if (!next[p.id]) {
             next[p.id] = {
               valor:    p.valor_compra  ? String(p.valor_compra)  : '',
@@ -1428,7 +1428,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       });
     } else {
       const init: any = {};
-      (data||[]).forEach((p:any) => {
+      (data||[]).forEach((p) => {
         init[p.id] = {
           valor:    p.valor_compra  ? String(p.valor_compra)  : '',
           prazo:    p.data_prevista_recebimento || '',
@@ -1640,7 +1640,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
         });
         if (erroMen) { todos = false; console.warn('Falha ao avisar ' + ap.nome + ':', erroMen.message); }
       }
-      const emails = aprovadores.map((a: any) => a.email).filter(Boolean);
+      const emails = aprovadores.map((a) => a.email).filter(Boolean);
       if (emails.length) {
         const html = `<h3>Nova cotação para avaliar</h3>
           <p><strong>Departamento: ${departamento.nome}</strong></p>
@@ -1658,7 +1658,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     // A vencedora, uma vez que a compra já foi Aprovada/Comprada, não pode
     // simplesmente sumir — se o valor dela estava errado, o caminho é
     // corrigir (✏️ Editar), não excluir (perderia o registro/rastreio).
-    if (vencedoras.some((v: any) => v.cotacao_id === id)) {
+    if (vencedoras.some((v) => v.cotacao_id === id)) {
       mostrarAviso('Esta cotação já foi escolhida para alguns itens. Desfaça a escolha dela antes de remover.', 'atencao');
       return;
     }
@@ -1679,7 +1679,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   const desfazerEscolha = (c: any) => umaVez('desfazer-escolha-' + c.id, async () => {
     if (vencedoraId) { mostrarAviso('Todos os itens já têm vencedora e a compra foi enviada para aprovação. Para trocar, volte a demanda para "Em Andamento".', 'atencao'); return; }
     if (!await confirmar(`Desfazer a escolha da cotação de ${c.fornecedor_nome}? Os itens dela voltam a ficar sem vencedora.`)) return;
-    const nova = vencedoras.filter((v: any) => v.cotacao_id !== c.id);
+    const nova = vencedoras.filter((v) => v.cotacao_id !== c.id);
     if (vencedorasSemValor({ vencedoras: nova })) { alert(AVISO_SEM_VALORES); return; }   // V3c: regravar a lista sem os valores apagaria o das outras vencedoras
     const { error } = await supabase.from('pcp_pedidos_compra').update({ vencedoras: nova.length ? nova : null }).eq('id', modalCotacoes.id);
     if (error) { alert('Não foi possível desfazer a escolha: ' + error.message); return; }
@@ -1723,9 +1723,9 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       newRow: payload, user: currentUser });
     if (comoVencedora && novoValorTotal != null) {
       // várias vencedoras: o valor da compra é a soma delas, então a lista e o total são refeitos juntos
-      const novaLista = vencedoras.map((v: any) => v.cotacao_id === c.id ? { ...v, valor: valorDaFatia(novoValorTotal, payload.itens || [], v.itens) } : v);
+      const novaLista = vencedoras.map((v) => v.cotacao_id === c.id ? { ...v, valor: valorDaFatia(novoValorTotal, payload.itens || [], v.itens) } : v);
       const upd: any = { vencedoras: novaLista };
-      if (vencedoraId) upd.valor_compra = Number(novaLista.reduce((s: number, v: any) => s + (Number(v.valor) || 0), 0).toFixed(2));
+      if (vencedoraId) upd.valor_compra = Number(novaLista.reduce((s: number, v) => s + (Number(v.valor) || 0), 0).toFixed(2));
       const { error: erroLista } = await supabase.from('pcp_pedidos_compra').update(upd).eq('id', modalCotacoes.id);
       if (erroLista) alert('A cotação foi corrigida, mas o VALOR DO PEDIDO (que o Financeiro lê) não foi atualizado: ' + erroLista.message + '\n\nCorrija de novo para tentar outra vez.');
       else setVencedoras(novaLista);
@@ -1765,7 +1765,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
         });
         if (erroMen) { todos = false; console.warn('Falha ao avisar ' + ap.nome + ':', erroMen.message); }
       }
-      const emails = aprovadores.map((a:any) => a.email).filter(Boolean);
+      const emails = aprovadores.map((a) => a.email).filter(Boolean);
       if (emails.length > 0) {
         const html = `<h3>Aprovação de compra necessária</h3>
           <p><strong>Nível ${nivelRow.nivel} — ${nivelRow.nome}</strong></p>
@@ -1825,7 +1825,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   // Ponto único que decide, ao confirmar uma compra, se ela precisa de aprovação
   // (alçada disparada pelo valor) ou se pode ir direto pra 'Aprovado' (aguardando
   // a confirmação real da compra, ver confirmarCompra) como antes.
-  const dispararOuConfirmar = async (pedidoId: string, extraUpdates: any): Promise<{ error: any; aguardandoAprovacao?: boolean; avisoFalhou?: boolean }> => {
+  const dispararOuConfirmar = async (pedidoId: string, extraUpdates: any): Promise<{ error: unknown; aguardandoAprovacao?: boolean; avisoFalhou?: boolean }> => {
     const valorCompra = extraUpdates.valor_compra;
     // 7.57: as alçadas vêm do banco na hora da decisão. Se a leitura da tela tivesse falhado, a lista vazia dizia "nenhuma
     // alçada dispara" e a compra ia direto para "Aprovado" sem a aprovação por valor.
@@ -1956,7 +1956,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       oldRow: { status_compra: 'Aprovado', quantidade_comprada: pedido.quantidade_comprada }, newRow: upd, user: currentUser });
     const dBr = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR');
     const textoPrazo = datasPorFornecedor && datasPorFornecedor.length > 1
-      ? `${forma === 'coleta' ? 'Coleta pelo Compras marcada para' : 'Entregas:'} ${datasPorFornecedor.map((d: any) => `${d.fornecedor} ${dBr(d.data_prevista)}`).join(' · ')}`
+      ? `${forma === 'coleta' ? 'Coleta pelo Compras marcada para' : 'Entregas:'} ${datasPorFornecedor.map((d) => `${d.fornecedor} ${dBr(d.data_prevista)}`).join(' · ')}`
       : prazo ? `${forma === 'coleta' ? 'Coleta pelo Compras marcada para' : 'Prazo de entrega:'} ${dBr(prazo)}` : '';
     const difQtd = qtdComprada != null && Number(pedido.quantidade) !== qtdComprada
       ? `Pedido de ${pedido.quantidade}, comprado ${qtdComprada}.` : '';
@@ -1994,7 +1994,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   // dois caminhos, alçada por valor e departamento (decidido em 24/09/2026).
   // Antes valia o perfil, o que liberava Admin que não deve aprovar e barrava
   // quem aprova mas tem outro cargo; e o gestor aprovava o próprio setor.
-  const souAprovadorPara = (pendencia: any) => {
+  const souAprovadorPara = (pendencia: unknown) => {
     if (!pendencia) return true;
     return podeAprovarCompra(currentUser);
   };
@@ -2092,8 +2092,8 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       return;
     }
     if (Array.isArray(cotacao.itens) && cotacao.itens.length && ehDemandaDeVariosItens(modalCotacoes)) {
-      const dela = vencedoras.find((v: any) => v.cotacao_id === cotacao.id);
-      const deOutras = new Set(vencedoras.filter((v: any) => v.cotacao_id !== cotacao.id).flatMap((v: any) => v.itens));
+      const dela = vencedoras.find((v) => v.cotacao_id === cotacao.id);
+      const deOutras = new Set(vencedoras.filter((v) => v.cotacao_id !== cotacao.id).flatMap((v) => v.itens));
       setItensEscolhidos(dela ? dela.itens : cotacao.itens.map((i: any) => i.indice).filter((ix: number) => !deOutras.has(ix)));
     }
     setModalConfirmarSenha(cotacao);
@@ -2133,7 +2133,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     const pedidoVencBruto = pedidoVenc;
     const venc3 = await anexarValoresDoPedido(pedidoVencBruto);
     if (venc3.erro || (pedidoVencBruto && vencedorasSemValor(venc3.pedido) > 0)) { setVerificandoSenha(false); setErroSenha(venc3.erro ? 'Não foi possível ler os valores das cotações já escolhidas: ' + venc3.erro : AVISO_SEM_VALORES); return; }
-    const alcadaJaPendente = (jaPendentes || []).some((a: any) => a.tipo !== 'departamento');
+    const alcadaJaPendente = (jaPendentes || []).some((a) => a.tipo !== 'departamento');
     // 19/10/2026: demanda de vários itens — cada cotação aprovada fica com os itens que cobre; só quando todos os itens
     // têm vencedora a compra segue para a alçada, com o valor da SOMA das vencedoras e os fornecedores juntos.
     const porItens = Array.isArray(cotacao.itens) && cotacao.itens.length > 0 && ehDemandaDeVariosItens(modalCotacoes);
@@ -2150,14 +2150,14 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       if (conflito) { setVerificandoSenha(false); setErroSenha(`Alguns destes itens já foram escolhidos na cotação de ${conflito.fornecedor}. Desfaça aquela escolha primeiro.`); return; }
       listaVencedoras = [...atuais.filter((v: any) => v.cotacao_id !== cotacao.id),
         { cotacao_id: cotacao.id, fornecedor: cotacao.fornecedor_nome, valor: valorDaParte, itens: indices }];
-      const cobertos = new Set(listaVencedoras.flatMap((v: any) => v.itens));
+      const cobertos = new Set(listaVencedoras.flatMap((v) => v.itens));
       faltamItens = itensNumerados(modalCotacoes).some((i: any) => !cobertos.has(i.indice));
       // 30/10/2026 (pedido do usuário): o item sem cotação não trava os que têm — vira um pedido novo (PC-00123-B) e o original segue só com o que tem cotação.
       // A separação é do banco, tudo ou nada; só vale se nenhuma cotação cobre os itens que saem e se esta escolha completa os que têm cotação.
       if (faltamItens && separarOResto) {
         const sit = situacaoDaDivisao({ pedido: modalCotacoes, cotacoes, vencedoras: listaVencedoras, escolhidos: indices, cotacaoId: cotacao.id, vencedoraId });
         if (!sit.pode) { setVerificandoSenha(false); setErroSenha('Não dá para separar o resto agora: a mesa mudou. Feche, abra de novo e confira os itens.'); return; }
-        const r = await dividirPedido(modalCotacoes.id, sit.fora.map((i: any) => i.indice), currentUser);
+        const r = await dividirPedido(modalCotacoes.id, sit.fora.map((i) => i.indice), currentUser);
         if (r.erro) { setVerificandoSenha(false); setErroSenha('Não foi possível separar os itens (nada foi alterado): ' + r.erro); return; }
         divisao = r;
         listaVencedoras = renumerarVencedoras(listaVencedoras, r.mapa);
@@ -2184,8 +2184,8 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       : await dispararOuConfirmar(modalCotacoes.id, {
           vencedora_id: cotacao.id,
           justificativa_vencedora: textoJustificativa,
-          fornecedor: listaVencedoras ? listaVencedoras.map((v: any) => v.fornecedor).join(' + ') : cotacao.fornecedor_nome,
-          valor_compra: listaVencedoras ? Number(listaVencedoras.reduce((s: number, v: any) => s + (Number(v.valor) || 0), 0).toFixed(2)) : cotacao.valor,
+          fornecedor: listaVencedoras ? listaVencedoras.map((v) => v.fornecedor).join(' + ') : cotacao.fornecedor_nome,
+          valor_compra: listaVencedoras ? Number(listaVencedoras.reduce((s: number, v) => s + (Number(v.valor) || 0), 0).toFixed(2)) : cotacao.valor,
           ...(listaVencedoras ? { vencedoras: listaVencedoras } : {}),
           // sem data_prevista_recebimento: ela é do Compras, na efetivação
         });
@@ -2207,8 +2207,8 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       load();
       return;
     }
-    const pendenciaFresca = listaFresca.find((a:any) => a.status === 'pendente');
-    let avisoFalhou = !!(resDisparo as any)?.avisoFalhou;
+    const pendenciaFresca = listaFresca.find((a) => a.status === 'pendente');
+    let avisoFalhou = !!resDisparo?.avisoFalhou;
     if (pendenciaFresca && souAprovadorPara(pendenciaFresca)) {
       const res = await resolverPendenciaComoAprovada(listaFresca, modalCotacoes);
       if (res.erro) { setVerificandoSenha(false); setErroSenha('Aprovação NÃO concluída: ' + res.erro); load(); return; }   // 7.57
@@ -2305,12 +2305,12 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   // A busca e a ordem valem para o quadro e para a tabela; os totais do topo seguem contando tudo o que foi lido (o aviso "N de M" diz quando a lista está filtrada)
   const buscando = buscaGeral.trim() !== '';
   const pedidosVista = (() => {
-    const achados = buscando ? pedidos.filter((p: any) => pedidoCombinaComBusca(p, buscaGeral, canVerValor, departamentosConfig, entregasLinhas)) : pedidos;
+    const achados = buscando ? pedidos.filter((p) => pedidoCombinaComBusca(p, buscaGeral, canVerValor, departamentosConfig, entregasLinhas)) : pedidos;
     return ordem === 'padrao' ? achados : ordenarPedidos(achados, ordem as any, entregasLinhas);
   })();
   const agruparPorStatus  = filtro === '';
-  const pedidosAtivos     = agruparPorStatus ? pedidosVista.filter((p:any) => !['Recebido', DESCARTADA].includes(p.status_compra)) : pedidos;
-  const pedidosConcluidos = agruparPorStatus ? pedidosVista.filter((p:any) => ['Recebido', DESCARTADA].includes(p.status_compra)) : [];
+  const pedidosAtivos     = agruparPorStatus ? pedidosVista.filter((p) => !['Recebido', DESCARTADA].includes(p.status_compra)) : pedidos;
+  const pedidosConcluidos = agruparPorStatus ? pedidosVista.filter((p) => ['Recebido', DESCARTADA].includes(p.status_compra)) : [];
 
   const renderPedidoRow = (p: any) => {
     const row   = inline[p.id] || {valor:'',prazo:'',salvando:false};
@@ -2378,7 +2378,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
         {/* DEPARTAMENTO */}
         <td className="acn-cmp-chipcel">
           {(() => {
-            const dep = departamentosConfig.find((d:any) => d.id === p.departamento_id);
+            const dep = departamentosConfig.find((d) => d.id === p.departamento_id);
             return dep ? (
               <div className="acn-cmp-chiplinha">
                 <span className="acn-cmp-chip" data-acn-familia="ok" title={dep.nome}>
@@ -2519,7 +2519,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   };
 
   const abasDoCompras = (
-    <Abas ativa={secao} onChange={(id) => setSecao(id as any)} itens={[{ id: 'pedidos', rotulo: 'Requisições' }, { id: 'fornecedores', rotulo: 'Fornecedores', contagem: fornecedores.filter((x: any) => x.ativo).length }]} />
+    <Abas ativa={secao} onChange={(id) => setSecao(id)} itens={[{ id: 'pedidos', rotulo: 'Requisições' }, { id: 'fornecedores', rotulo: 'Fornecedores', contagem: fornecedores.filter((x) => x.ativo).length }]} />
   );
   if (secao === 'fornecedores') {
     return (
@@ -2562,7 +2562,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       {/* Só para quem aprova (a permissão marcada no Admin): o que está esperando por essa pessoa, logo de cara */}
       {esperando !== null && podeAprovarCompra(currentUser) && (
         <PainelEsperandoMinhaAprovacao lista={esperando} canVerValor={canVerValor} fmt={fmt}
-          outros={aprovadoresCompra.filter((a: any) => String(a.id) !== String(currentUser?.id)).map((a: any) => a.nome)}
+          outros={aprovadoresCompra.filter((a) => String(a.id) !== String(currentUser?.id)).map((a) => a.nome)}
           erroAlcadas={erroAlcadasEsperando} onAbrir={abrirModalCotacoes} />
       )}
 
@@ -2598,18 +2598,18 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
 
       {!loading && pedidos.length > 0 && visao === 'kanban' && (() => {
         const colunas = STATUS_COMPRAS.filter(st => !filtro || st === filtro);
-        const etapas = colunas.map(st => ({ id: st, titulo: st, cor: COR_STATUS_COMPRA[st], total: pedidosVista.filter((p:any) => p.status_compra === st).length }));
+        const etapas = colunas.map(st => ({ id: st, titulo: st, cor: COR_STATUS_COMPRA[st], total: pedidosVista.filter((p) => p.status_compra === st).length }));
         const ativa = etapas.find(e => e.id === etapaCel) ? etapaCel : etapaInicial(etapas);
         // Recebido é histórico e só cresce: a coluna mostra os 10 mais recentes
         // e o resto fica no botão "ver todos" — senão ela vira um arquivo morto
         // de centenas de cards ao lado das etapas que exigem ação.
         const recebidosOrdenados = pedidosVista
-          .filter((p:any) => p.status_compra === RECEBIDO)
-          .sort(ordem !== 'padrao' ? () => 0 : (a:any, b:any) => String(b.data_conclusao || b.ultima_movimentacao_em || b.data_criacao || '')
+          .filter((p) => p.status_compra === RECEBIDO)
+          .sort(ordem !== 'padrao' ? () => 0 : (a, b) => String(b.data_conclusao || b.ultima_movimentacao_em || b.data_criacao || '')
             .localeCompare(String(a.data_conclusao || a.ultima_movimentacao_em || a.data_criacao || '')));
         const itensDaColuna = (st:string) => st === RECEBIDO
           ? recebidosOrdenados.slice(0, RECEBIDOS_NO_QUADRO)
-          : pedidosVista.filter((p:any) => p.status_compra === st);
+          : pedidosVista.filter((p) => p.status_compra === st);
         return (<>
         {celular && <SeletorEtapas etapas={etapas} ativa={ativa} onChange={setEtapaCel} />}
         <div className="acn-cmp-quadro">
@@ -2617,7 +2617,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
             <div key={st} className={'acn-cmp-coluna' + (celular ? ' celular' : '') + (colunaAlvo === st && arrastando ? ' alvo' : '')}
               onDragOver={e => { if (!arrastando) return; e.preventDefault(); if (colunaAlvo !== st) setColunaAlvo(st); }}
               onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setColunaAlvo(c => c === st ? null : c); }}
-              onDrop={e => { e.preventDefault(); const p = pedidos.find((x:any) => x.id === arrastando); setArrastando(null); setColunaAlvo(null); if (p) moverPara(p, st); }}>
+              onDrop={e => { e.preventDefault(); const p = pedidos.find((x) => x.id === arrastando); setArrastando(null); setColunaAlvo(null); if (p) moverPara(p, st); }}>
             <div className="acn-cmp-coluna-int">
             <KanbanColuna titulo={st} cor={COR_STATUS_COMPRA[st]} fundo="#f8fafc" larguraMin={0}
               {...(celular ? { visiveis: 100000 } : { visiveis: CARDS_POR_COLUNA })}
@@ -2755,7 +2755,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                   </div>
                   {opResultados.length>0 && (
                     <div className="acn-cmp-opres">
-                      {opResultados.map((o:any)=>(
+                      {opResultados.map((o)=>(
                         <div key={o.id} onClick={()=>{setOpSelecionada(`OP ${o.opl}`);setOpBusca(o.opl);setOpResultados([]);}}
                           className={'acn-cmp-opres-item' + (opSelecionada===`OP ${o.opl}` ? ' sel' : '')}>
                           <strong>{o.opl}</strong>
@@ -2779,7 +2779,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                   ) : (
                     <div className="acn-cmp-centros">
                       {/* Etapa 15a (05/10/2026): centro que só agrupa ou está fora da vigência aparece apagado e não se escolhe */}
-                      {centrosParaApontar(centrosCusto, centroCustom).map((c:any)=>(
+                      {centrosParaApontar(centrosCusto, centroCustom).map((c)=>(
                         <div key={c.id} onClick={()=>{ if(!c.bloqueado) setCentroCustom(c.id); }} title={c.bloqueado?`Não recebe lançamento (${motivoBloqueio(c)})`:undefined}
                           className={'acn-cmp-centro' + (centroCustom===c.id ? ' sel' : '') + (c.bloqueado ? ' bloq' : '')} style={{ marginLeft: c.nivel*16 }}>
                           {c.nivel>0 && <span className="acn-fraco">└</span>}
@@ -2832,7 +2832,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                 <select className="acn-input"
                   value={departamentoSelecionado} onChange={e=>setDepartamentoSelecionado(e.target.value)}>
                   <option value="">Selecione...</option>
-                  {departamentosConfig.map((d:any) => (
+                  {departamentosConfig.map((d) => (
                     <option key={d.id} value={d.id}>{d.nome} — {d.gestor_nome}</option>
                   ))}
                 </select>
@@ -3019,15 +3019,15 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                 <div className="acn-quadro">
                   <div className="acn-quadro-titulo">Itens da demanda — quem fornece cada um</div>
                   {itensNumerados(modalCotacoes).map((i: any) => {
-                    const venc = vencedoras.find((v: any) => v.itens.includes(i.indice));
+                    const venc = vencedoras.find((v) => v.itens.includes(i.indice));
                     // comparativo: o preço unitário de cada cotação que cobre o item; o menor aparece em destaque
                     const precos = cotacoes.map((c: any) => ({ c, it: Array.isArray(c.itens) ? c.itens.find((x: any) => x.indice === i.indice) : null }))
-                      .filter((x: any) => x.it && Number(x.it.valor_unitario) > 0);
-                    const menor = precos.length ? Math.min(...precos.map((x: any) => Number(x.it.valor_unitario))) : null;
+                      .filter((x) => x.it && Number(x.it.valor_unitario) > 0);
+                    const menor = precos.length ? Math.min(...precos.map((x) => Number(x.it.valor_unitario))) : null;
                     return (
                       <div key={i.indice} className="acn-ajuda">
                         {venc ? <span className="acn-txt-ok">✓</span> : '○'} {i.nome} ({i.quantidade ?? 1}) — {venc ? <strong className="acn-forte">{venc.fornecedor}</strong> : 'sem vencedora ainda'}
-                        {precos.map((x: any) => (
+                        {precos.map((x) => (
                           <div key={x.c.id} className={Number(x.it.valor_unitario) === menor && precos.length > 1 ? 'acn-txt-ok' : 'acn-fraco'}>
                             {x.c.fornecedor_nome}: {moedaBr(x.it.valor_unitario)}{Number(x.it.valor_unitario) === menor && precos.length > 1 ? ' (menor preço)' : ''}
                           </div>
@@ -3045,11 +3045,11 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                   {cotacoes.length===0 && !erroMesa && (
                     <div className="acn-fraco acn-centro acn-cmp-mesa-vazia">Nenhuma cotação registrada ainda.</div>
                   )}
-                  {cotacoes.map((c:any) => {
+                  {cotacoes.map((c) => {
                     const compraDecidida = ['Aprovado','Comprado'].includes(modalCotacoes?.status_compra);
                     const emEdicao = editandoCotacaoId === c.id;
                     return (
-                    <div key={c.id} className={'acn-cmp-cot' + (vencedoraId===c.id || vencedoras.some((v:any)=>v.cotacao_id===c.id) ? ' venc' : '')}>
+                    <div key={c.id} className={'acn-cmp-cot' + (vencedoraId===c.id || vencedoras.some((v)=>v.cotacao_id===c.id) ? ' venc' : '')}>
                       {emEdicao ? (
                         <div className="acn-cmp-cot-edicao">
                           <ComposicaoCotacao form={editCotacaoForm} setForm={setEditCotacaoForm} fornecedores={fornecedores} onCadastrarFornecedor={() => setCadastroDaCotacao('edicao')} />
@@ -3066,7 +3066,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                         <div className="acn-cmp-cot-info">
                           <div className="acn-forte">
                             {c.fornecedor_nome}
-                            {(vencedoraId===c.id || vencedoras.some((v:any)=>v.cotacao_id===c.id)) && <span className="acn-txt-ok acn-cmp-venc">✓ VENCEDORA{Array.isArray(c.itens) && c.itens.length ? ' DOS ITENS' : ''}</span>}
+                            {(vencedoraId===c.id || vencedoras.some((v)=>v.cotacao_id===c.id)) && <span className="acn-txt-ok acn-cmp-venc">✓ VENCEDORA{Array.isArray(c.itens) && c.itens.length ? ' DOS ITENS' : ''}</span>}
                           </div>
                           <div className="acn-ajuda">
                             {textoComposicao(c) ? `${textoComposicao(c)} · ` : ''}
@@ -3089,14 +3089,14 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                       <CotacaoAreaLivre cotacao={c}
                         onSaved={(html:string)=>setCotacoes(prev=>prev.map(x=>x.id===c.id?{...x,area_livre:html}:x))} />
                       {!compraDecidida && !aprovacoesPedido.some(a => a.status === 'pendente' && a.tipo !== 'departamento')
-                        && !vencedoras.some((v:any)=>v.cotacao_id===c.id) && (
+                        && !vencedoras.some((v)=>v.cotacao_id===c.id) && (
                         <Botao variante="primario" icone={mdiCheck} className="acn-cmp-largo"
                           onClick={()=>aprovarCotacaoComoVencedora(c)}>
                           {Array.isArray(c.itens) && c.itens.length ? 'Aprovar esta cotação para os itens dela' : 'Aprovar esta cotação como vencedora'}
                         </Botao>
                       )}
                       {/* escolha parcial (faltam itens): dá para desfazer enquanto a compra não foi enviada à alçada */}
-                      {!compraDecidida && !vencedoraId && vencedoras.some((v:any)=>v.cotacao_id===c.id) && (
+                      {!compraDecidida && !vencedoraId && vencedoras.some((v)=>v.cotacao_id===c.id) && (
                         <Botao className="acn-cmp-largo" onClick={()=>desfazerEscolha(c)}>Desfazer a escolha desta cotação</Botao>
                       )}
                       {/* Aprovação de alçada JÁ pendente (30/09/2026): o painel de cima manda "aprovar clicando em
@@ -3170,7 +3170,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                 <div className="form-group">
                   <label className="acn-label">Itens que esta cotação vence</label>
                   {modalConfirmarSenha.itens.map((i: any) => {
-                    const outra = vencedoras.find((v: any) => v.cotacao_id !== modalConfirmarSenha.id && v.itens.includes(i.indice));
+                    const outra = vencedoras.find((v) => v.cotacao_id !== modalConfirmarSenha.id && v.itens.includes(i.indice));
                     return (
                       <div key={i.indice} className="acn-ajuda">
                         <label>
@@ -3194,7 +3194,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                 }
                 return (
                   <Faixa tom="atencao">
-                    {div.fora.length === 1 ? 'Este item não tem cotação' : `Estes ${div.fora.length} itens não têm cotação`}: <strong>{div.fora.map((i: any) => `${i.quantidade ?? 1}× ${i.nome}`).join('; ')}</strong>.
+                    {div.fora.length === 1 ? 'Este item não tem cotação' : `Estes ${div.fora.length} itens não têm cotação`}: <strong>{div.fora.map((i) => `${i.quantidade ?? 1}× ${i.nome}`).join('; ')}</strong>.
                     {' '}Com <em>Aprovar e separar o resto</em>, eles saem para um pedido novo ({String(modalCotacoes.numero_pedido || '').replace(/-[A-Z]$/, '')}-B…), que volta para Pendente, e este pedido segue só com o que tem cotação. Com <em>Confirmar</em>, o pedido inteiro espera.
                   </Faixa>
                 );
@@ -3214,7 +3214,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                   onClick={async () => {
                     const sit = situacaoDaDivisao({ pedido: modalCotacoes, cotacoes, vencedoras, escolhidos: itensEscolhidos, cotacaoId: modalConfirmarSenha.id, vencedoraId });
                     if (!senhaConfirmacao) { setErroSenha('Digite sua senha.'); return; }
-                    if (!(await confirmar(`Aprovar o que tem cotação e abrir um pedido novo com ${sit.fora.length} item(ns) sem cotação (${sit.fora.map((i: any) => i.nome).join(', ')})?`))) return;
+                    if (!(await confirmar(`Aprovar o que tem cotação e abrir um pedido novo com ${sit.fora.length} item(ns) sem cotação (${sit.fora.map((i) => i.nome).join(', ')})?`))) return;
                     separarOrestoRef.current = true;
                     confirmarAprovacaoComSenha();
                   }}>
@@ -3265,7 +3265,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       )}
       {modalRecebidos && (
         <ModalRecebidos lista={modalRecebidos} canVerValor={canVerValor}
-          onAbrir={(p:any)=>{ setModalRecebidos(null); setModalResumo(p); }}
+          onAbrir={(p:unknown)=>{ setModalRecebidos(null); setModalResumo(p); }}
           onClose={()=>setModalRecebidos(null)} />
       )}
       {modalVinculo && (

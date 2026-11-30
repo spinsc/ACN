@@ -14,7 +14,7 @@ export type Escopo = 'versao' | 'formacao';
 export type Conferencia = { erro?: string; id?: string; nome?: string; versao?: number; n_versoes?: number; escopo?: Escopo; versoes?: string; raiz_id?: string; criado_por?: string; bloqueios: string[]; desligados: string[]; avisos: string[] };
 
 /** O motivo vale com 5 letras ou mais (o banco confere do mesmo jeito). */
-export function motivoValido(motivo: any): boolean {
+export function motivoValido(motivo: unknown): boolean {
   return String(motivo ?? '').trim().length >= 5;
 }
 
@@ -33,11 +33,11 @@ export function ehAutorDa(usuario: UsuarioLogado, criadoPor: any): boolean {
  * Formação de uma versão só: a versão É a formação, então vale o autor dela. O banco confere de novo.
  */
 export function escoposPermitidos(usuario: UsuarioLogado, familia: any[], id: string): { versao: boolean; formacao: boolean } {
-  const eu = (familia || []).find((l: any) => String(l.id) === String(id));
+  const eu = (familia || []).find((l) => String(l.id) === String(id));
   if (!eu) return { versao: false, formacao: false };
   // 24/11/2026: a caixa "Excluir qualquer formação" vale como a direção (formacao_excluir confere a mesma marca no banco)
   if (ehAdminOuGerente(usuario) || usuario?.pode_excluir_formacao === true) return { versao: true, formacao: true };
-  const raiz = familia.find((l: any) => String(l.id) === String(raizDaCotacao(eu))) || eu;
+  const raiz = familia.find((l) => String(l.id) === String(raizDaCotacao(eu))) || eu;
   const formacao = ehAutorDa(usuario, raiz.criado_por);
   if (familia.length <= 1) return { versao: formacao, formacao };
   return { versao: ehAutorDa(usuario, eu.criado_por), formacao };
@@ -83,7 +83,7 @@ export async function excluirFormacao(p: { id: string; escopo: Escopo; motivo: s
 }
 
 /** As formações excluídas, só para Admin e gerentes (o banco confere). Leitura recusada devolve `erro`. */
-export async function lerFormacoesExcluidas(): Promise<{ lista: any[]; erro?: string }> {
+export async function lerFormacoesExcluidas(): Promise<{ lista: unknown[]; erro?: string }> {
   const { data, error } = await supabase.rpc('formacoes_excluidas');
   if (error) return { lista: [], erro: explicarErroDoBanco(error) };
   return { lista: data || [] };

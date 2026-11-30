@@ -61,12 +61,12 @@ export const ehVendaComposta = (o: any): boolean => setoresDaSeparacao(o).length
 
 /** O setor que separa, embala e abre o frete desta OP quando ela tem um setor só. Na venda composta são os dois (use `setoresPendentes`); aqui devolve o Almoxarifado,
  *  que é quem fecha a OP no caso de ela ser lida sem as partes. */
-export function setorDaSeparacao(o: any): SetorDaSeparacao {
+export function setorDaSeparacao(o: unknown): SetorDaSeparacao {
   const setores = setoresDaSeparacao(o);
   return setores.length === 1 ? setores[0] : SETOR_ALMOXARIFADO;
 }
 
-export const separaNoTelecom = (o: any): boolean => setorDaSeparacao(o) === SETOR_TELECOM;
+export const separaNoTelecom = (o: unknown): boolean => setorDaSeparacao(o) === SETOR_TELECOM;
 
 // ── Venda composta, fatia T3 (22/10/2026): uma OP, duas separações, um só frete ───────────────────────────────────────────────────────────────────────────────────────
 // Cada setor embala a sua parte e a guarda em `oples.envio_partes[setor]`; o setor que termina primeiro some da fila dele ("aguardando o outro setor") e, quando o último
@@ -97,7 +97,7 @@ export const parteConcluida = (o: any, setor: string): boolean => ehVendaCompost
 
 /** Os setores que ainda têm a separar nesta OP. Fora da venda composta é o setor da OP; na composta, os que ainda não embalaram a parte. Se as duas partes constam como embaladas
  *  e a OP ainda está na separação (não deveria acontecer), a OP volta para os dois, em vez de ficar sem dono. */
-export function setoresPendentes(o: any): SetorDaSeparacao[] {
+export function setoresPendentes(o: unknown): SetorDaSeparacao[] {
   const setores = setoresDaSeparacao(o);
   if (setores.length < 2) return setores;
   const faltam = setores.filter(s => !parteConcluida(o, s));

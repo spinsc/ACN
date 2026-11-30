@@ -48,7 +48,7 @@ export function textoDoGrupo(grupo: GrupoDoFinanceiro, v: any): string {
 
 const aparado = (x: any) => String(x ?? '').trim();
 /** O valor numérico de um item do custo real; vazio é `null` (apagar o valor também é mudar). */
-const numeroDoItem = (x: any) => (lancado(x) ? Number(x) : null);
+const numeroDoItem = (x: unknown) => (lancado(x) ? Number(x) : null);
 
 /**
  * Houve CORREÇÃO neste grupo? Só conta mexer num valor que JÁ estava gravado (mudar ou apagar). Acrescentar o que ainda estava vazio não é correção:
@@ -64,7 +64,7 @@ function houveCorrecao(grupo: GrupoDoFinanceiro, salvo: any, atual: any): boolea
 }
 
 /** Os grupos que já estavam preenchidos no que está GRAVADO e em que algum valor já gravado mudou ou foi apagado: são as correções que pedem motivo. */
-export function gruposAlterados(salvo: any, atual: any): GrupoDoFinanceiro[] {
+export function gruposAlterados(salvo: unknown, atual: unknown): GrupoDoFinanceiro[] {
   return (Object.keys(GRUPOS_DO_FINANCEIRO) as GrupoDoFinanceiro[]).filter(g => houveCorrecao(g, salvo, atual));
 }
 
@@ -75,7 +75,7 @@ export const pedidoDeMotivo = (grupos: GrupoDoFinanceiro[]) =>
   `Por que corrigir ${juntar(grupos.map(g => GRUPOS_DO_FINANCEIRO[g].rotulo))}? O motivo é obrigatório e fica no histórico da viagem, junto do valor de antes.`;
 
 /** Uma nota no histórico por grupo corrigido: quem, o quê, de quanto para quanto e por quê. */
-export function notasDasCorrecoes(grupos: GrupoDoFinanceiro[], motivo: string, salvo: any, atual: any, por: string): string[] {
+export function notasDasCorrecoes(grupos: GrupoDoFinanceiro[], motivo: string, salvo: unknown, atual: unknown, por: string): string[] {
   return grupos.map(g => `${por || 'Alguém'} corrigiu ${GRUPOS_DO_FINANCEIRO[g].rotulo} (já estava preenchido). Antes: ${textoDoGrupo(g, salvo)}. Agora: ${textoDoGrupo(g, atual)}. Motivo: ${motivo || 'não informado'}.`);
 }
 

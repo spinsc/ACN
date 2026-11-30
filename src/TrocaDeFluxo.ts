@@ -10,7 +10,7 @@
 //   • o frete único das unidades de envio NÃO é desta etapa: a Logística já sugere juntar fretes do mesmo destino e da mesma semana (AproveitamentoFrete.ts).
 // Este módulo é a regra (planejar) e a gravação (trocar); a janela está em TrocarFluxoModal.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoLogistica as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { notificarEnvolvidosOp } from './NotificarEnvolvidos';
 import { FLUXOS, soEnvio, soTerceiros, terminaEmEnvio, fluxoLabel, TIPO_VENDA_ENVIO } from './FluxoEntrega';
@@ -179,7 +179,7 @@ export async function trocarFluxoDaUnidade({ op, plano, novoFluxo, motivo, usuar
   const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
     opl_id: op.id, numero_opl: op.opl, setor: usuario?.perfil || 'PCP', evento: texto,
     status_anterior: op.status_geral, status_novo: op.status_geral,
-    usuario_nome: usuario?.nome || null, usuario_email: usuario?.email || null, data_hora: agora,
+    usuario_nome: (usuario?.nome || null) as string, usuario_email: usuario?.email || null, data_hora: agora,
   }]);
   if (erroLog) r.semHistorico = erroLog.message;
   // o recado no acompanhamento da OP e o aviso na caixa de Menções (quem abriu, quem vendeu, a Engenharia e os administradores); falha aqui não desfaz a troca

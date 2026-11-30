@@ -77,7 +77,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [loading, setLoading] = useState(false);
   // Linhas com alteração não vista por este usuário ganham borda amarela —
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
-  const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o: any) => o.id), currentUser);
+  const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o) => o.id), currentUser);
   const [modalDevolver, setModalDevolver] = useState<any>(null);
   const [modalVer, setModalVer] = useState(null);
   // Etapa 18b (13/10/2026): o PCP passa a configurar a OP (estrutura, perguntas do carro e BOM) e a pedir a liberação parcial da Serralheria —
@@ -382,7 +382,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [sugestaoFab, setSugestaoFab] = useState<any>(null);
   const [fabPedidos, setFabPedidos] = useState(new Set());
   const [pinturaKiting, setPinturaKiting] = useState({ pintura: false, pintura_tipo: '' });
-  const abrirKiting = async (ops: any, grupo: any = null) => {
+  const abrirKiting = async (ops: any, grupo: unknown = null) => {
     if (!ops.length) { alert('Nenhuma unidade deste lote esta aguardando liberacao de kiting.'); return; }
     // Etapa 18e (13/10/2026): a BOM agora é do PCP (a Engenharia não entrega mais a OP pronta): sem ela o kiting não tem o que reservar nem o que separar
     const semBom = ops.filter((o: any) => o.status_bom !== 'BOM Liberado');
@@ -423,7 +423,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         const irmaMarcada = achados.some((b: any, j: any) => j !== i && atual.has(j) && b.setor === a.setor && mesmaPeca(b, a));
         const lista = (novo[a.setor] || []).filter((x: any) => String(x.nome || '').trim());
         let nova;
-        const linhaExiste = lista.some((x: any) => mesmaPeca(x, a));      // a pessoa pode ter apagado a linha à mão
+        const linhaExiste = lista.some((x: unknown) => mesmaPeca(x, a));      // a pessoa pode ter apagado a linha à mão
         if (marcar) {
           nova = irmaMarcada && linhaExiste
             ? lista.map((x: any) => mesmaPeca(x, a) ? { ...x, quantidade: Number(x.quantidade) + Number(a.quantidade) } : x)
@@ -627,7 +627,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     producao: (o) => podeLiberar(o),
   };
   const baseTriagem = filtrarOpls(opls, busca, { catalogo: catalogoDasOps });
-  const passaFiltroTriagem = (o: any) => filtroTriagem === 'todas' || !!FILTROS_TRIAGEM[filtroTriagem]?.(o);
+  const passaFiltroTriagem = (o: unknown) => filtroTriagem === 'todas' || !!FILTROS_TRIAGEM[filtroTriagem]?.(o);
   const listaTriagem = baseTriagem.filter(passaFiltroTriagem);
   const nTriagem = (id: string) => baseTriagem.filter(FILTROS_TRIAGEM[id]).length;
 
@@ -935,7 +935,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
               <PilulaAcao acao={solicitacoesAlmox.length} textoAcao="para liberar" textoAcomp="" /></span>
           </div>
           <div className="sec-body acn-alm-solic-corpo">
-            {solicitacoesAlmox.map((sol: any) => (
+            {solicitacoesAlmox.map((sol) => (
               <div key={sol.id} className="acn-alm-solic">
                 <div className="acn-alm-solic-texto">
                   <strong>{sol.item_nome}</strong> — {sol.quantidade}

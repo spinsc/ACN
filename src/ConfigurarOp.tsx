@@ -45,9 +45,9 @@ async function prepararBom(o: any, setter: (v: any) => void) {
     const sugerida = await sugerirBom(o.itens_vendidos);
     // a sugestão chega DEPOIS de a janela abrir (uma consulta por item vendido): ela só soma o que ainda não está na lista, para
     // não apagar o que a pessoa já digitou nesse intervalo (mesmo cuidado de 29/09/2026 na janela da Engenharia)
-    setter((atuais: any[]) => {
+    setter((atuais: unknown[]) => {
       const ja = new Set((atuais || []).map(chaveLinha));
-      return [...(atuais || []), ...sugerida.filter((l: any) => !ja.has(chaveLinha(l)))];
+      return [...(atuais || []), ...sugerida.filter((l) => !ja.has(chaveLinha(l)))];
     });
   }
 }
@@ -155,7 +155,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
 
   // quando as marcadas não têm o mesmo veículo e os mesmos itens vendidos, a mesma BOM iria para todas (aviso de 29/09/2026)
   const chaveVenda = (o: any) => `${o.veiculo_id || ''}|${(o.itens_vendidos || []).map((v: any) => `${v.item_id}x${Number(v.quantidade) || 1}`).sort().join(',')}`;
-  const iguais = selecionadas.every((o: any) => chaveVenda(o) === chaveVenda(ref));
+  const iguais = selecionadas.every((o: unknown) => chaveVenda(o) === chaveVenda(ref));
 
   return (
     <div className="modal-overlay">
@@ -226,8 +226,8 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
             <PainelConferenciaEstrutura opl={refComMarcas} currentUser={currentUser}
               opsParaResponder={lote ? selecionadas : undefined}
               onRespondido={lote ? () => setVersaoRespostas(v => v + 1) : undefined}
-              onSolicitarDesenvolvimento={(itens: any[]) => setSolicitar({ itens })}
-              onUsar={(novas: any[], idsConj: string[] = []) => setLinhas(atuais => somarLinhas(atuais, novas, idsConj))}
+              onSolicitarDesenvolvimento={(itens: unknown[]) => setSolicitar({ itens })}
+              onUsar={(novas: unknown[], idsConj: string[] = []) => setLinhas(atuais => somarLinhas(atuais, novas, idsConj))}
               onAjustarBom={(dif: any[], nomeConj?: string) => {
                 // etapa 4 (15/10/2026): uma resposta mudou; entra na BOM desta janela só a diferença (o que foi ajustado à mão fica)
                 const r = aplicarDiferencaNaBom(linhas, dif, nomeConj);

@@ -98,7 +98,7 @@ export function CaixaDaSaida({ servicos, currentUser, tipoDe, hoje, aoRegistrar,
   const ligados = ativos.filter((s: any) => s.vistoria_id);
   const livres = servicosQueLigamSaida(ativos, currentUser, tipoDe);
   const desligaveis = servicosQueDesligamSaida(ativos, currentUser, tipoDe);
-  const mesmoPrestador = new Set(livres.map((s: any) => s.prestador_id || '')).size <= 1;
+  const mesmoPrestador = new Set(livres.map((s) => s.prestador_id || '')).size <= 1;
   const saidas = porSaida(ligados);
 
   return (

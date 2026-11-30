@@ -64,7 +64,7 @@ export function useCentroObrigatorio(): boolean {
 // faz a conta e devolve SÓ a faixa e o percentual, sem reais, e quem não tem Financeiro, Relatórios, Compras ou Admin deixou de poder ler
 // as despesas e o orçamento dos centros. A conta do banco repete a de CentroCustoPainel (`calcularCentro` / `somarPeriodo` / `faixaDoConsumo`).
 // Uma consulta por centro e por minuto (a janela de solicitação troca de centro várias vezes).
-const cacheAvisos = new Map<string, { quando: number; dados: any }>();
+const cacheAvisos = new Map<string, { quando: number; dados: unknown }>();
 async function lerAvisoDoCentro(centroId: string) {
   const guardado = cacheAvisos.get(centroId);
   if (guardado && Date.now() - guardado.quando < 60000) return guardado.dados;
@@ -73,7 +73,7 @@ async function lerAvisoDoCentro(centroId: string) {
   cacheAvisos.set(centroId, { quando: Date.now(), dados: data });
   return data;
 }
-const pctTexto = (p: any) => String(p).replace('.', ',');
+const pctTexto = (p: unknown) => String(p).replace('.', ',');
 
 /** Faixa de aviso sob o seletor de centro. SÓ AVISA: a compra segue normalmente. Sem orçamento, abaixo de 80% ou com leitura falhando: não mostra nada. */
 export function AvisoSaldoCentro({ centroId }: { centroId: string | null }) {
@@ -223,7 +223,7 @@ export function ModalComprasSemCentro({ currentUser, onClose, onGravou }: any) {
     // histórico de alterações do sistema: as compras que saíram da lista foram as gravadas
     const idsGravados = new Set(itens.map(i => i.pedido_id));
     const { data: restantes } = await supabase.from('pcp_pedidos_compra').select('id').is('centro_custo_id', null).in('id', [...idsGravados]);
-    const aindaSem = new Set((restantes || []).map((x: any) => x.id));
+    const aindaSem = new Set((restantes || []).map((x) => x.id));
     for (const p of antes) {
       if (!idsGravados.has(p.id) || aindaSem.has(p.id)) continue;
       logChange({ module: 'compras', entityType: 'pcp_pedidos_compra', entityId: p.id, changeType: 'UPDATE', oldRow: { centro_custo: p.centro_custo ?? null, centro_custo_vinculado: null }, newRow: { centro_custo: rotuloCentro(escolhas[p.id]), centro_custo_vinculado: rotuloCentro(escolhas[p.id]) }, user: currentUser });

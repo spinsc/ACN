@@ -5,7 +5,7 @@
 // despesas com o mesmo comprovante). Limite de 20 MB por arquivo, como nas compras.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';

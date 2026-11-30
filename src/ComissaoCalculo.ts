@@ -6,7 +6,7 @@
 // mostrarem a MESMA conta, ela foi movida para cá sem mudar a lógica: o RH e o Relatório chamam esta função e desenham o resultado.
 // Fonte única de crédito: responsaveis_producao (técnico/dupla/equipe apontados na OP/OS).
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoProducao as supabase } from './banco';
 import { baseOplDe, lerDivisorPorBaseDeLote } from './OpLotes';
 import { diaISO } from './Interface';
 import { anexarValoresDasOps } from './OpValores';
@@ -52,7 +52,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
       osQuery,
       fechamento && modoFatura === 'faturada'
         ? supabase.from('rh_comissoes_fechamento').select('*').eq('mes', fechamento.mes).eq('ano', fechamento.ano)
-        : Promise.resolve({ data: [] as any[] }),
+        : Promise.resolve({ data: [] as unknown[] }),
     ]);
 
     // o valor e a mão de obra da OP moram em `oples_valores` (V2b do "ver valores no banco", 24/11/2026); leitura recusada para a conta: comissão com valor zero seria pagar a menos sem avisar
@@ -61,8 +61,8 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     const ops: any[] = comValores.ops;
     // Origem "Adaptação": OPs (toda fabricação/transformação de veículo) +
     // só as OS de manutenção veicular — exclui SAC de equipamento/rádio avulso.
-    const oss: any[] = (osRes.data || []).filter((os: any) => filtroOrigem === 'todos' || os.is_manutencao_veicular === true);
-    const fechamentos: any[] = fechRes.data || [];
+    const oss: any[] = (osRes.data || []).filter((os) => filtroOrigem === 'todos' || os.is_manutencao_veicular === true);
+    const fechamentos: unknown[] = fechRes.data || [];
 
     // OP "mãe" com vários veículos (ex.: OPL A1419.2607/01..90, 90 carros): o valor lançado em cada veículo é o do LOTE inteiro, então divide
     // pelo nº de veículos antes de usar como base de comissão. Desde a Etapa 7.25 (01/10/2026) a regra mora em OpLotes.ts, que o relatório de
@@ -99,7 +99,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     // principal/dupla ao iniciar a OP/OS — ver ProducaoTab.tsx — e editável
     // livremente depois via "👥 Equipe"). Não usa mais oples.tecnico_producao_id
     // direto aqui, pra não contar o técnico principal duas vezes.
-    const idsRelevantes = [...ops.map((o:any)=>o.id), ...oss.map((o:any)=>o.id)];
+    const idsRelevantes = [...ops.map((o)=>o.id), ...oss.map((o)=>o.id)];
     const { data: respData, error: respErro } = idsRelevantes.length > 0
       // ordem fixa (30/09/2026): sem ela a ordem dos técnicos e das OPs na tela era a que o banco
       // devolvesse naquele momento, e mudava sozinha quando a consulta mudava
@@ -108,7 +108,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     // 08/10/2026 (PV 1325): a mesma linha (OP/OS + técnico + função) gravada duas vezes — a Produção semeava a lista ao iniciar e uma segunda gravação, 2 s depois,
     // repetia a semeadura — fazia o item do lote entrar 2x para o mesmo técnico e a comissão sair em dobro. Aqui a repetição conta uma vez só.
     const vistosResp = new Set<string>();
-    const responsaveis: any[] = (respData || []).filter((r: any) => {
+    const responsaveis: any[] = (respData || []).filter((r) => {
       const k = [r.referencia_id, r.tecnico_id, r.papel].join('|');
       if (vistosResp.has(k)) return false;
       vistosResp.add(k); return true;
@@ -131,7 +131,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
       else mapa[tecId].oss.push(item);
     };
 
-    responsaveis.forEach((r:any) => {
+    responsaveis.forEach((r) => {
       const item = itemById[r.referencia_id];
       if (!item || !r.tecnico_id) return;
       addItem(r.tecnico_id, { ...item, papel: r.papel });
@@ -140,7 +140,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     // Recalcular totais com incideEm correto. Responsáveis usam a fórmula normal
     // (base * percentual configurado do técnico); apoios sempre 0,1% fixo de
     // valor_mao_de_obra, independente do incide_em/percentual configurado.
-    Object.values(mapa).forEach((tec: any) => {
+    Object.values(mapa).forEach((tec) => {
       const allItems = [...tec.ops, ...tec.oss];
       const getBase = (i: any) => {
         // Quem trabalhou na serralheria (30/09/2026, regra do usuário): comissão em cima da mão de obra de
@@ -152,11 +152,11 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
         if (tec.incideEm === 'Serralheria') return Number(i.valor_mao_de_obra_serralheria || 0);
         return Number(i.valor_total || 0);
       };
-      allItems.forEach((i: any) => { i.base = getBase(i); });
-      const responsavelItems = allItems.filter((i:any) => i.papel !== 'apoio');
-      const apoioItems       = allItems.filter((i:any) => i.papel === 'apoio');
-      tec.totalBase = responsavelItems.reduce((s: number, i: any) => s + i.base, 0);
-      tec.totalComissaoApoio = apoioItems.reduce((s: number, i: any) => s + i.base * 0.001, 0);
+      allItems.forEach((i) => { i.base = getBase(i); });
+      const responsavelItems = allItems.filter((i) => i.papel !== 'apoio');
+      const apoioItems       = allItems.filter((i) => i.papel === 'apoio');
+      tec.totalBase = responsavelItems.reduce((s: number, i) => s + i.base, 0);
+      tec.totalComissaoApoio = apoioItems.reduce((s: number, i) => s + i.base * 0.001, 0);
       tec.totalComissao = (tec.totalBase * (tec.percentual / 100)) + tec.totalComissaoApoio;
     });
 
@@ -182,8 +182,8 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     };
 
     const mapaGrupos: Record<string, any> = {};
-    Object.values(mapa).forEach((tec: any) => {
-      [...tec.ops, ...tec.oss].forEach((item: any) => {
+    Object.values(mapa).forEach((tec) => {
+      [...tec.ops, ...tec.oss].forEach((item) => {
         if (item.papel === 'apoio' || item.papel === 'serralheria') return; // apoio e serralheria não definem o grupo, só são contabilizados dentro dele
         const g = chaveGrupo(item);
         if (!g) return;
@@ -199,36 +199,36 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     // Marca com/sem apoio (feito num 2º passo, olhando responsaveis_producao
     // diretamente por item, já que "apoio" não passa pela chaveGrupo acima).
     const apoiosPorItem: Record<string, boolean> = {};
-    responsaveis.forEach((r: any) => { if (r.papel === 'apoio') apoiosPorItem[r.referencia_id] = true; });
-    Object.values(mapaGrupos).forEach((grupo: any) => {
+    responsaveis.forEach((r) => { if (r.papel === 'apoio') apoiosPorItem[r.referencia_id] = true; });
+    Object.values(mapaGrupos).forEach((grupo) => {
       grupo.itensVistos.forEach((itemId: string) => {
         if (apoiosPorItem[itemId]) grupo.qtdComApoio++; else grupo.qtdSemApoio++;
       });
       grupo.qtdTotal = grupo.itensVistos.size;
     });
     // Soma a comissão dos apoios de cada item no total do grupo dono do item
-    Object.values(mapa).forEach((tec: any) => {
-      [...tec.ops, ...tec.oss].filter((i: any) => i.papel === 'apoio').forEach((item: any) => {
-        const grupoDono = Object.values(mapaGrupos).find((gr: any) => gr.itensVistos.has(item.id));
+    Object.values(mapa).forEach((tec) => {
+      [...tec.ops, ...tec.oss].filter((i) => i.papel === 'apoio').forEach((item) => {
+        const grupoDono = Object.values(mapaGrupos).find((gr) => gr.itensVistos.has(item.id));
         if (grupoDono) grupoDono.totalComissao += item.base * 0.001;
       });
       // quem trabalhou na serralheria entra no total do grupo da OP com o percentual próprio
-      [...tec.ops, ...tec.oss].filter((i: any) => i.papel === 'serralheria').forEach((item: any) => {
-        const grupoDono = Object.values(mapaGrupos).find((gr: any) => gr.itensVistos.has(item.id));
+      [...tec.ops, ...tec.oss].filter((i) => i.papel === 'serralheria').forEach((item) => {
+        const grupoDono = Object.values(mapaGrupos).find((gr) => gr.itensVistos.has(item.id));
         if (grupoDono) grupoDono.totalComissao += item.base * tec.percentual / 100;
       });
     });
 
     // OP/OS do período que nenhum técnico foi apontado: não geram comissão de produção e, antes, não apareciam em lugar nenhum
     const cobertos = new Set<string>();
-    Object.values(mapa).forEach((tec: any) => [...tec.ops, ...tec.oss].forEach((i: any) => cobertos.add(i.id)));
-    const semTecnico: any[] = (Object.values(itemById).filter((i: any) => !cobertos.has(i.id))
-      .sort((a: any, b: any) => String(a.tipo).localeCompare(String(b.tipo)) || String(a.numero).localeCompare(String(b.numero), 'pt-BR', { numeric: true })));
-    const dados: any[] = Object.values(mapa);
+    Object.values(mapa).forEach((tec) => [...tec.ops, ...tec.oss].forEach((i) => cobertos.add(i.id)));
+    const semTecnico: any[] = (Object.values(itemById).filter((i) => !cobertos.has(i.id))
+      .sort((a, b) => String(a.tipo).localeCompare(String(b.tipo)) || String(a.numero).localeCompare(String(b.numero), 'pt-BR', { numeric: true })));
+    const dados: unknown[] = Object.values(mapa);
     // Empate em nº de OP/OS: desempata pelo nome (30/09/2026). Antes a ordem dos cartões empatados era a
     // ordem em que o banco devolvia as linhas da equipe — que muda sozinha quando a consulta muda — e
     // dois cartões com a mesma contagem trocavam de lugar entre uma abertura e outra.
-    const grupos: any[] = (Object.values(mapaGrupos).sort((a: any, b: any) =>
+    const grupos: any[] = (Object.values(mapaGrupos).sort((a, b) =>
       b.qtdTotal - a.qtdTotal || String(a.label).localeCompare(String(b.label), 'pt-BR')));
 
     // 06/10/2026: o erro do banco vai junto — o Relatório de Comissões avisa em vez de mostrar uma tela vazia (mesma regra da Etapa 7.19). O RH ignora, como antes.

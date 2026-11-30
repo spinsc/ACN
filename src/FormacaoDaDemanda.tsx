@@ -6,7 +6,7 @@
 // Peça nova num componente à parte, no padrão do guia (classes, Botao), porque a DemandaAvulsaPanel ainda não foi migrada (ver o plano de UX, regra de dia e noite).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { confirmarRemocao } from './Feedback';
 import { VinculoPicker, abrirVinculo } from './VinculoPicker';
 import { vinculosDaDemanda, camposDosVinculos } from './DemandaItens';

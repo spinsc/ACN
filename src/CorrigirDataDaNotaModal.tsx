@@ -7,7 +7,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { mdiCalendarEditOutline } from '@mdi/js';
 import Icone from './Icone';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { Botao, Faixa, hojeISO } from './Interface';
 import { confirmar, mostrarAviso } from './Feedback';
 import { dataBR, lerFechamentosAprovadosDoMes } from './DataDaNota';

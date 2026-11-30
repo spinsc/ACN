@@ -134,14 +134,14 @@ export function saidaPreenchida(servicos: ServicoDeTerceiro[], prestador: Pick<P
 
 /** Leva à Vistoria de pátio com a saída já preenchida (o recado fica em `window.__acnDeepLink`, que a Vistoria lê ao abrir; o Dashboard só troca de aba se a pessoa a tem). */
 export function irParaRegistrarSaida(saida: SaidaPreenchida): void {
-  (window as any).__acnDeepLink = { vistoriaNova: saida };
+  window.__acnDeepLink = { vistoriaNova: saida };
   window.dispatchEvent(new CustomEvent('acn:ir-para-aba', { detail: { aba: 'vistorias' } }));
 }
 
 // ═══ A GRAVAÇÃO ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 const NAO_CONFIRMOU = 'O banco não confirmou a gravação de todos os serviços. Atualize a tela para ver como ficou antes de tentar de novo.';
 
-function conferirLinhas(dados: any, ids: string[]): RespostaDoBanco<ServicoDeTerceiro[]> {
+function conferirLinhas(dados: unknown, ids: string[]): RespostaDoBanco<ServicoDeTerceiro[]> {
   const linhas: any[] = Array.isArray(dados) ? dados : [];
   const achados = new Set(linhas.map(l => l?.id));
   if (!ids.length || !ids.every(id => achados.has(id))) return falhou<ServicoDeTerceiro[]>(NAO_CONFIRMOU);
@@ -150,12 +150,12 @@ function conferirLinhas(dados: any, ids: string[]): RespostaDoBanco<ServicoDeTer
 
 /** Liga os serviços a UMA saída da vistoria (ligar de novo à mesma não dá erro; a outra saída o banco recusa e manda desligar antes). */
 export async function ligarSaida(ids: string[], vistoriaId: string): Promise<RespostaDoBanco<ServicoDeTerceiro[]>> {
-  const r = await chamar<any>('terceiros_vistoria_ligar', { p_ids: ids, p_vistoria_id: vistoriaId });
+  const r = await chamar<unknown>('terceiros_vistoria_ligar', { p_ids: ids, p_vistoria_id: vistoriaId });
   return r.ok ? conferirLinhas(r.dados, ids) : falhou<ServicoDeTerceiro[]>(r.erro, r.codigo);
 }
 
 /** Desliga os serviços da saída (o motivo, de 5 letras ou mais, fica no histórico do serviço). */
 export async function desligarSaida(ids: string[], motivo: string): Promise<RespostaDoBanco<ServicoDeTerceiro[]>> {
-  const r = await chamar<any>('terceiros_vistoria_desligar', { p_ids: ids, p_motivo: motivo });
+  const r = await chamar<unknown>('terceiros_vistoria_desligar', { p_ids: ids, p_motivo: motivo });
   return r.ok ? conferirLinhas(r.dados, ids) : falhou<ServicoDeTerceiro[]>(r.erro, r.codigo);
 }

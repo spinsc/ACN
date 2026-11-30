@@ -79,7 +79,7 @@ function ModalEmitente({ emitente, currentUser, onClose, aoSalvar }: { emitente?
         <Campo id="em-im" rotulo="Inscrição municipal" dica="Para a nota de serviço."><input id="em-im" className="acn-input" value={form.inscricao_municipal} onChange={e => set('inscricao_municipal', e.target.value)} /></Campo>
         <Campo id="em-cnae" rotulo="CNAE principal"><input id="em-cnae" className="acn-input" inputMode="numeric" value={form.cnae} onChange={e => set('cnae', e.target.value)} /></Campo>
         <Campo id="em-cep" rotulo="CEP"><CampoCep id="em-cep" valor={form.cep} onChange={v => set('cep', v)}
-          onResultado={(r: any) => { if (r?.status === 'ok') setForm(f => ({ ...f, cidade: r.cidade || f.cidade, uf: r.uf || f.uf, logradouro: f.logradouro || r.logradouro || '', bairro: f.bairro || r.bairro || '' })); }} /></Campo>
+          onResultado={(r) => { if (r?.status === 'ok') setForm(f => ({ ...f, cidade: r.cidade || f.cidade, uf: r.uf || f.uf, logradouro: f.logradouro || r.logradouro || '', bairro: f.bairro || r.bairro || '' })); }} /></Campo>
         <Campo id="em-rua" rotulo="Rua"><input id="em-rua" className="acn-input" value={form.logradouro} onChange={e => set('logradouro', e.target.value)} /></Campo>
         <Campo id="em-num" rotulo="Número"><input id="em-num" className="acn-input" value={form.numero} onChange={e => set('numero', e.target.value)} /></Campo>
         <Campo id="em-comp" rotulo="Complemento"><input id="em-comp" className="acn-input" value={form.complemento} onChange={e => set('complemento', e.target.value)} /></Campo>
@@ -163,7 +163,7 @@ function ModalTransportadora({ transportadora, currentUser, onClose, aoSalvar }:
         <Campo id="tr-ie" rotulo="Inscrição estadual"><input id="tr-ie" className="acn-input" inputMode="numeric" value={form.inscricao_estadual} onChange={e => set('inscricao_estadual', e.target.value)} /></Campo>
         <Campo id="tr-rntrc" rotulo="RNTRC (ANTT)"><input id="tr-rntrc" className="acn-input" inputMode="numeric" value={form.rntrc} onChange={e => set('rntrc', e.target.value)} /></Campo>
         <Campo id="tr-cep" rotulo="CEP"><CampoCep id="tr-cep" valor={form.cep} onChange={v => set('cep', v)}
-          onResultado={(r: any) => { if (r?.status === 'ok') setForm(f => ({ ...f, cidade: r.cidade || f.cidade, uf: r.uf || f.uf, logradouro: f.logradouro || r.logradouro || '', bairro: f.bairro || r.bairro || '' })); }} /></Campo>
+          onResultado={(r) => { if (r?.status === 'ok') setForm(f => ({ ...f, cidade: r.cidade || f.cidade, uf: r.uf || f.uf, logradouro: f.logradouro || r.logradouro || '', bairro: f.bairro || r.bairro || '' })); }} /></Campo>
         <Campo id="tr-rua" rotulo="Rua"><input id="tr-rua" className="acn-input" value={form.logradouro} onChange={e => set('logradouro', e.target.value)} /></Campo>
         <Campo id="tr-num" rotulo="Número"><input id="tr-num" className="acn-input" value={form.numero} onChange={e => set('numero', e.target.value)} /></Campo>
         <Campo id="tr-comp" rotulo="Complemento"><input id="tr-comp" className="acn-input" value={form.complemento} onChange={e => set('complemento', e.target.value)} /></Campo>

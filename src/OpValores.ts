@@ -5,7 +5,7 @@
 // Leitura recusada devolve `erro` (nunca "sem valores"): quem calcula comissão ou relatório avisa em vez de contar com zero.
 // A mão de obra também decide ROTA (fila da Serralheria, "falta apontar equipe"): para isso as telas usam as marcas
 // `tem_mo_adaptacao` e `tem_mo_serralheria` da própria OP (não são valores, todos leem), nunca o valor.
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import type { Opl } from './OpTipo';
 
 export const CAMPOS_DE_VALOR_DA_OP = ['valor_total', 'valor_mao_de_obra', 'valor_mao_de_obra_serralheria'];

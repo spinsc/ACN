@@ -272,7 +272,7 @@ export const podeCancelarOS = (os: any): boolean => motivoQueNaoCancela(os) === 
 
 /** As demandas do Laboratório/Engenharia que ainda estão abertas (nem concluídas nem canceladas): são as que recebem o recado do cancelamento. */
 export const demandasAbertasDaOS = (demandas: any[]): any[] =>
-  (demandas || []).filter((d: any) => !['Concluido', 'Concluida', 'Concluído', 'Concluída', 'Cancelada', 'Cancelado'].includes(String(d?.status || '')));
+  (demandas || []).filter((d) => !['Concluido', 'Concluida', 'Concluído', 'Concluída', 'Cancelada', 'Cancelado'].includes(String(d?.status || '')));
 
 /** O recado que vai no histórico da demanda aberta quando a OS é cancelada. */
 export const recadoDoCancelamento = (os: any, motivo: string, usuario: UsuarioLogado, agora: string) =>

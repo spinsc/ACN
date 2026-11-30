@@ -3858,6 +3858,385 @@ export type Database = {
           },
         ]
       }
+      cq_checklist_itens: {
+        Row: {
+          ativo: boolean | null
+          categoria_nome: string | null
+          categoria_servico_id: string | null
+          created_at: string | null
+          criado_por: string | null
+          criado_por_pessoa_id: string | null
+          descricao: string | null
+          id: string
+          item_texto: string
+          ordem: number | null
+        }
+        Insert: {
+          ativo?: boolean | null
+          categoria_nome?: string | null
+          categoria_servico_id?: string | null
+          created_at?: string | null
+          criado_por?: string | null
+          criado_por_pessoa_id?: string | null
+          descricao?: string | null
+          id?: string
+          item_texto: string
+          ordem?: number | null
+        }
+        Update: {
+          ativo?: boolean | null
+          categoria_nome?: string | null
+          categoria_servico_id?: string | null
+          created_at?: string | null
+          criado_por?: string | null
+          criado_por_pessoa_id?: string | null
+          descricao?: string | null
+          id?: string
+          item_texto?: string
+          ordem?: number | null
+        }
+        Relationships: []
+      }
+      compras_entregas: {
+        Row: {
+          alerta_mencionado_em: string | null
+          atualizado_em: string
+          cotacao_id: string | null
+          criado_em: string
+          criado_por: string | null
+          criado_por_pessoa_id: string | null
+          data_prevista: string
+          data_recebimento_real: string | null
+          fornecedor: string | null
+          id: string
+          itens: any
+          numero_nf: string | null
+          observacoes: string | null
+          pedido_id: string
+          posicao_em: string | null
+          quantidade_recebida: number | null
+          recebida_em: string | null
+          recebida_por: string | null
+          recebida_por_pessoa_id: string | null
+          situacao: string
+        }
+        Insert: {
+          alerta_mencionado_em?: string | null
+          atualizado_em?: string
+          cotacao_id?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_pessoa_id?: string | null
+          data_prevista: string
+          data_recebimento_real?: string | null
+          fornecedor?: string | null
+          id?: string
+          itens?: any
+          numero_nf?: string | null
+          observacoes?: string | null
+          pedido_id: string
+          posicao_em?: string | null
+          quantidade_recebida?: number | null
+          recebida_em?: string | null
+          recebida_por?: string | null
+          recebida_por_pessoa_id?: string | null
+          situacao?: string
+        }
+        Update: {
+          alerta_mencionado_em?: string | null
+          atualizado_em?: string
+          cotacao_id?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_pessoa_id?: string | null
+          data_prevista?: string
+          data_recebimento_real?: string | null
+          fornecedor?: string | null
+          id?: string
+          itens?: any
+          numero_nf?: string | null
+          observacoes?: string | null
+          pedido_id?: string
+          posicao_em?: string | null
+          quantidade_recebida?: number | null
+          recebida_em?: string | null
+          recebida_por?: string | null
+          recebida_por_pessoa_id?: string | null
+          situacao?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compras_entregas_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "pcp_pedidos_compra"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      centro_custo_despesas: {
+        Row: {
+          categoria_id: string | null
+          centro_custo_id: string
+          competencia: string | null
+          criado_em: string | null
+          criado_por: string | null
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          criado_por_pessoa_id: string | null
+          data: string
+          descricao: string
+          despesa_pai_id: string | null
+          fornecedor: string | null
+          id: string
+          num_parcelas: number | null
+          numero_nf: string | null
+          parcelado: boolean | null
+          rateio_grupo_id: string | null
+          rateio_percentual: number | null
+          recorrencia_id: string | null
+          valor: number
+          valor_total_negociado: number | null
+        }
+        Insert: {
+          categoria_id?: string | null
+          centro_custo_id: string
+          competencia?: string | null
+          criado_em?: string | null
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          data?: string
+          descricao: string
+          despesa_pai_id?: string | null
+          fornecedor?: string | null
+          id?: string
+          num_parcelas?: number | null
+          numero_nf?: string | null
+          parcelado?: boolean | null
+          rateio_grupo_id?: string | null
+          rateio_percentual?: number | null
+          recorrencia_id?: string | null
+          valor: number
+          valor_total_negociado?: number | null
+        }
+        Update: {
+          categoria_id?: string | null
+          centro_custo_id?: string
+          competencia?: string | null
+          criado_em?: string | null
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          data?: string
+          descricao?: string
+          despesa_pai_id?: string | null
+          fornecedor?: string | null
+          id?: string
+          num_parcelas?: number | null
+          numero_nf?: string | null
+          parcelado?: boolean | null
+          rateio_grupo_id?: string | null
+          rateio_percentual?: number | null
+          recorrencia_id?: string | null
+          valor?: number
+          valor_total_negociado?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "centro_custo_despesas_categoria_id_fkey"
+            columns: ["categoria_id"]
+            isOneToOne: false
+            referencedRelation: "centro_custo_categorias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "centro_custo_despesas_centro_custo_id_fkey"
+            columns: ["centro_custo_id"]
+            isOneToOne: false
+            referencedRelation: "centros_custo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "centro_custo_despesas_despesa_pai_id_fkey"
+            columns: ["despesa_pai_id"]
+            isOneToOne: false
+            referencedRelation: "centro_custo_despesas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "centro_custo_despesas_recorrencia_id_fkey"
+            columns: ["recorrencia_id"]
+            isOneToOne: false
+            referencedRelation: "centro_custo_recorrencias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      centros_custo: {
+        Row: {
+          ativo: boolean | null
+          codigo: string
+          codigo_anterior: string | null
+          criado_em: string | null
+          descricao: string | null
+          empresa: string | null
+          id: string
+          nome: string
+          orcamento_modo: string
+          parent_id: string | null
+          recebe_lancamento: boolean
+          responsavel_email: string | null
+          responsavel_nome: string | null
+          responsavel_nome_pessoa_id: string | null
+          tipo_id: string | null
+          vigencia_fim: string | null
+          vigencia_inicio: string | null
+        }
+        Insert: {
+          ativo?: boolean | null
+          codigo: string
+          codigo_anterior?: string | null
+          criado_em?: string | null
+          descricao?: string | null
+          empresa?: string | null
+          id?: string
+          nome: string
+          orcamento_modo?: string
+          parent_id?: string | null
+          recebe_lancamento?: boolean
+          responsavel_email?: string | null
+          responsavel_nome?: string | null
+          responsavel_nome_pessoa_id?: string | null
+          tipo_id?: string | null
+          vigencia_fim?: string | null
+          vigencia_inicio?: string | null
+        }
+        Update: {
+          ativo?: boolean | null
+          codigo?: string
+          codigo_anterior?: string | null
+          criado_em?: string | null
+          descricao?: string | null
+          empresa?: string | null
+          id?: string
+          nome?: string
+          orcamento_modo?: string
+          parent_id?: string | null
+          recebe_lancamento?: boolean
+          responsavel_email?: string | null
+          responsavel_nome?: string | null
+          responsavel_nome_pessoa_id?: string | null
+          tipo_id?: string | null
+          vigencia_fim?: string | null
+          vigencia_inicio?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "centros_custo_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "centros_custo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "centros_custo_tipo_id_fkey"
+            columns: ["tipo_id"]
+            isOneToOne: false
+            referencedRelation: "centros_custo_tipos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ofis: {
+        Row: {
+          concluido_em: string | null
+          criado_em: string
+          criado_por: string | null
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          criado_por_pessoa_id: string | null
+          descricao: string
+          id: string
+          item_id: string | null
+          numero_ofi: string | null
+          observacoes: string | null
+          origem: string | null
+          origem_id: string | null
+          quantidade: number | null
+          responsavel_nome: string | null
+          responsavel_nome_pessoa_id: string | null
+          setor_destino: string
+          status: string
+          vinculo_descricao: string | null
+          vinculo_id: string | null
+          vinculo_tipo: string | null
+        }
+        Insert: {
+          concluido_em?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          descricao: string
+          id?: string
+          item_id?: string | null
+          numero_ofi?: string | null
+          observacoes?: string | null
+          origem?: string | null
+          origem_id?: string | null
+          quantidade?: number | null
+          responsavel_nome?: string | null
+          responsavel_nome_pessoa_id?: string | null
+          setor_destino: string
+          status?: string
+          vinculo_descricao?: string | null
+          vinculo_id?: string | null
+          vinculo_tipo?: string | null
+        }
+        Update: {
+          concluido_em?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          descricao?: string
+          id?: string
+          item_id?: string | null
+          numero_ofi?: string | null
+          observacoes?: string | null
+          origem?: string | null
+          origem_id?: string | null
+          quantidade?: number | null
+          responsavel_nome?: string | null
+          responsavel_nome_pessoa_id?: string | null
+          setor_destino?: string
+          status?: string
+          vinculo_descricao?: string | null
+          vinculo_id?: string | null
+          vinculo_tipo?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ofis_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "cadastro_itens"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ofis_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_disponivel"
+            referencedColumns: ["item_id"]
+          },
+        ]
+      }
     }
     Views: {
       crm_oportunidades_basico: {

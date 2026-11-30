@@ -5,7 +5,7 @@
 //  · gravação confere a linha devolvida: o banco, quando a regra de acesso nega um UPDATE/DELETE, responde "ok, 0 linhas" — e isso é falha, não sucesso.
 // As imagens ficam no bucket PRIVADO acn-inicio; a tela pede um endereço assinado de 1 hora (a imagem dos aniversariantes tem nomes de pessoas).
 // ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { registrarFalhaDeEnvio } from './ErroDeArquivo';
 import { caminhoDaImagem, proximaOrdem, ordenarSlides } from './InicioModelo';
@@ -27,7 +27,7 @@ export async function enderecosDasImagens(caminhos: string[]): Promise<{ mapa: R
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(unicos, VALIDADE_DO_ENDERECO_S);
   if (error) return { mapa: {}, erro: explicarErroDoBanco(error) };
   const mapa: Record<string, string> = {};
-  (data || []).forEach((x: any) => { if (x?.path && x?.signedUrl) mapa[x.path] = x.signedUrl; });
+  (data || []).forEach((x) => { if (x?.path && x?.signedUrl) mapa[x.path] = x.signedUrl; });
   return { mapa };
 }
 
@@ -153,7 +153,7 @@ export async function lerCoberturaDosAniversarios(): Promise<{ cobertura?: { ati
   if (error) return { erro: explicarErroDoBanco(error) };
   const linha = Array.isArray(data) ? data[0] : data;
   // vazio ou nulo não é zero (o aviso diria "ninguém tem a data" sem ter lido isso)
-  const numero = (v: any) => (v === null || v === undefined || String(v).trim() === '' ? NaN : Number(v));
+  const numero = (v: unknown) => (v === null || v === undefined || String(v).trim() === '' ? NaN : Number(v));
   if (!linha || !Number.isFinite(numero(linha.ativos)) || !Number.isFinite(numero(linha.com_nascimento))) return { erro: 'a resposta veio incompleta' };
   return { cobertura: { ativos: numero(linha.ativos), com_nascimento: numero(linha.com_nascimento) } };
 }

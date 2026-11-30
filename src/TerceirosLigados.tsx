@@ -9,7 +9,7 @@
 // Leitura recusada devolve `erro`, nunca "nenhum serviço": quem pede de novo achando que a lista está vazia abriria serviço em dobro (o banco ainda barra o repetido em aberto).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useState, lazy, Suspense } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoTerceiros as supabase } from './banco';
 import { Botao, Selo, Faixa } from './Interface';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { rotuloDaSituacao, colunaDoServico, veValores } from './TerceirosFluxo';
@@ -36,8 +36,8 @@ export async function lerServicosLigados(ligacaoTipo: string, ligacaoId: any) {
     const [t, p] = await Promise.all([lerTipos(), lerPrestadores()]);
     return {
       lista,
-      tipos: new Map((t.lista || []).map((x: any) => [x.id, x.nome])),
-      prestadores: new Map((p.lista || []).map((x: any) => [x.id, x.nome])),
+      tipos: new Map((t.lista || []).map((x) => [x.id, x.nome])),
+      prestadores: new Map((p.lista || []).map((x) => [x.id, x.nome])),
       // o nome que falta não esconde o serviço: a linha só diz "—" no lugar dele
       erro: '',
     };

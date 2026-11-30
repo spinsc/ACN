@@ -84,7 +84,7 @@ export function PainelDeMudancas({ demanda, currentUser, onAtualizado }: any) {
       {liberada(demanda) && <div className="acn-ajuda">O projeto liberado não se edita: qualquer mudança é pedida aqui, aprovada pelo solicitante e pelo gerente, e gera a próxima revisão do desenho.</div>}
       {!pedindo && liberada(demanda) && ativa && !emAndamento && <div><Botao pequeno icone={mdiPlus} onClick={() => setPedindo(true)}>Pedir uma mudança</Botao></div>}
       {pedindo && <FormularioDePedido onEnviar={pedir} onCancelar={() => setPedindo(false)} ocupado={ocupado} />}
-      {[...mudancas].reverse().map((m: any) => {
+      {[...mudancas].reverse().map((m) => {
         const ja = new Set((m.decisoes || []).flatMap((x: any) => x.papeis || []));
         const meus = m.status === 'pedida' ? papeisQueOUsuarioCobre(demanda, { nome: 'Mudança' }, currentUser).filter(p => !ja.has(p)) : [];
         const faltam = ['solicitante', 'gerente'].filter(p => !ja.has(p));

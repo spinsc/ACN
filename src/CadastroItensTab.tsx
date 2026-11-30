@@ -109,7 +109,7 @@ function itemParaLinhaExport(it: any) {
   return linha;
 }
 
-function exportarItens(itens: any[], nomeArquivo: string) {
+function exportarItens(itens: unknown[], nomeArquivo: string) {
   const linhas = itens.map(itemParaLinhaExport);
   const ws = XLSX.utils.json_to_sheet(linhas, { header: TEMPLATE_COLS.map(c => c.label) });
   ws['!cols'] = TEMPLATE_COLS.map(() => ({ wch: 16 }));
@@ -573,7 +573,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
   const [busca, setBusca]           = useState('');
   const [filtCat, setFiltCat]       = useState('');
   const [filtAtivo, setFiltAtivo]   = useState<'todos' | 'ativo' | 'inativo'>('ativo');
-  const [modal, setModal]           = useState<any>(null); // null | {} | item
+  const [modal, setModal]           = useState<unknown>(null); // null | {} | item
   const [deletando, setDeletando]   = useState<string | null>(null);
   const [categorias, setCategorias] = useState<string[]>([...CATEGORIAS_DEFAULT]);
   const [ordenar, setOrdenar]       = useState<{ col: string; dir: 'asc' | 'desc' }>({ col: 'nome', dir: 'asc' });
@@ -602,14 +602,14 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
     }
     // custo, custo da embalagem, custo fixo e markup moram em `cadastro_itens_valores` (V1 do "ver valores no banco", 24/11/2026)
     const comValores = await anexarValoresAosItens(lista, true);
-    lista = comValores.erro ? lista.map((i: any) => ({ ...i, _valoresIlegiveis: true })) : comValores.itens;
+    lista = comValores.erro ? lista.map((i) => ({ ...i, _valoresIlegiveis: true })) : comValores.itens;
     setErroLeitura(comValores.erro ? 'Os custos e markups não puderam ser lidos (' + comValores.erro + '); a lista está sem eles e o custo dos itens não será alterado ao salvar.' : '');
     setItens(lista);
 
     // Extrair categorias únicas (merge com default)
     const cats = [...new Set([
       ...CATEGORIAS_DEFAULT,
-      ...lista.map((i: any) => i.categoria).filter(Boolean),
+      ...lista.map((i) => i.categoria).filter(Boolean),
     ])].sort();
     setCategorias(cats);
     setLoading(false);
@@ -642,7 +642,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
       const { id, ...payload } = resto;
       ({ error } = await supabase.from('cadastro_itens').update(payload).eq('id', id));
       // com a leitura dos valores recusada a janela abriu com zeros: gravar por cima apagaria o custo de verdade
-      if (!error && !itens.find((i: any) => i.id === id)?._valoresIlegiveis) {
+      if (!error && !itens.find((i) => i.id === id)?._valoresIlegiveis) {
         const gv = await gravarValoresDoItem(id, valores);
         if (gv.erro) error = { message: 'os dados do item foram salvos, mas o custo e o markup não (' + gv.erro + ')' };
       }
@@ -713,13 +713,13 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
         const { data: existentes, error: erroExistentes } = await supabase
           .from('cadastro_itens').select('codigo').in('codigo', codigosLote);
         if (erroExistentes) throw new Error(`Não foi possível conferir quais itens já estão cadastrados (${erroExistentes.message}); a importação parou antes de gravar este bloco.`);
-        const codigosExistentes = new Set((existentes || []).map((e: any) => e.codigo));
+        const codigosExistentes = new Set((existentes || []).map((e) => e.codigo));
         // Unificação de itens repetidos (pedido do usuário em 29/09/2026): o item unificado fica inativo e a
         // planilha do ERP, que traz "Ativo = Sim", não pode reativá-lo — senão o repetido volta a cada importação.
         const { data: unificados, error: erroUnificados } = await supabase
           .from('itens_unificacoes').select('codigo_duplicado').in('codigo_duplicado', codigosLote);
         if (erroUnificados) throw new Error(`Não foi possível conferir os itens já unificados (${erroUnificados.message}); a importação parou antes de gravar este bloco, para não reativar item repetido.`);
-        const jaUnificados = new Set((unificados || []).map((u: any) => u.codigo_duplicado));
+        const jaUnificados = new Set((unificados || []).map((u) => u.codigo_duplicado));
         const lote = comCodigo.slice(i, i + TAM_LOTE).map(it => {
           const base = { ...it, criado_por: currentUser?.email || '' };
           if (jaUnificados.has(it.codigo)) { mantidosInativos++; return { ...base, ativo: false }; }
@@ -728,7 +728,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
           if (!codigosExistentes.has(it.codigo) && CONJUNTO_POR_PEDIDO.test(it.nome || '')) { conjuntosInativos++; return { ...base, ativo: false }; }
           return base;
         });
-        const { error } = await supabase.from('cadastro_itens').upsert(lote.map((l: any) => separarValores(l).resto), { onConflict: 'codigo' });
+        const { error } = await supabase.from('cadastro_itens').upsert(lote.map((l) => separarValores(l).resto), { onConflict: 'codigo' });
         if (error) throw error;
         const gv = await gravarValoresPorCodigo(lote);
         if (gv.erro) throw new Error('Os itens deste bloco foram gravados, mas os custos e markups não (' + gv.erro + ').');
@@ -738,8 +738,8 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
       // Itens sem código: sempre insert (não há como identificar duplicata)
       for (let i = 0; i < semCodigo.length; i += TAM_LOTE) {
         const lote = semCodigo.slice(i, i + TAM_LOTE).map(it => ({ ...it, criado_por: currentUser?.email || '' }));
-        const sep = lote.map((l: any) => separarValores(l));
-        const { data: criados, error } = await supabase.from('cadastro_itens').insert(sep.map((s: any) => s.resto)).select('id');
+        const sep = lote.map((l) => separarValores(l));
+        const { data: criados, error } = await supabase.from('cadastro_itens').insert(sep.map((s) => s.resto)).select('id');
         if (error) throw error;
         novos += lote.length;
         // os itens sem código voltam na ordem em que foram enviados

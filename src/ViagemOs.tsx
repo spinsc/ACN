@@ -9,7 +9,7 @@
 // A OS nova passa pela Nova OS do SAC (o caminho de sempre: número, cobrança, etapa); aqui só se monta o que vem preenchido.
 // ─────────────────────────────────────────────────────────────────────────────
 import React from 'react';
-import { supabase } from './supabaseClient';
+import { bancoFiscal as supabase } from './banco';
 import { Botao, Selo, Faixa, type Familia } from './Interface';
 import Icone from './Icone';
 import { gerarPdfDaOS } from './SacImpressaoOS';
@@ -30,14 +30,14 @@ export async function lerOsDaViagem(v: any): Promise<{ lista: any[]; erro: strin
 export async function ligacoesAutomaticasDasOs(viagemId: string): Promise<{ lista: any[]; erro: string }> {
   const { data, error } = await supabase.from('sac_ordens_servico').select('id,numero_os,cliente_nome').eq('viagem_id', viagemId).order('numero_os');
   if (error) return { lista: [], erro: error.message };
-  return { lista: (data || []).map((o: any) => ({ tipo: 'os', id: String(o.id), descricao: o.numero_os + (o.cliente_nome ? ' — ' + o.cliente_nome : ''), auto: true })), erro: '' };
+  return { lista: (data || []).map((o) => ({ tipo: 'os', id: String(o.id), descricao: o.numero_os + (o.cliente_nome ? ' — ' + o.cliente_nome : ''), auto: true })), erro: '' };
 }
 
 /** Junta as ligações da janela com as automáticas das OS: a automática que a janela não tinha entra, a que já estava não se repete e a automática de uma OS que deixou de ser da viagem sai. */
 export function juntarLigacoesAutomaticas(vinculos: any[], automaticas: any[]) {
-  const base = (Array.isArray(vinculos) ? vinculos : []).filter((y: any) => !(y.tipo === 'os' && y.auto && !automaticas.some((a: any) => String(a.id) === String(y.id))));
+  const base = (Array.isArray(vinculos) ? vinculos : []).filter((y) => !(y.tipo === 'os' && y.auto && !automaticas.some((a) => String(a.id) === String(y.id))));
   const jaTem = (x: any) => base.some((y: any) => y.tipo === x.tipo && String(y.id) === String(x.id));
-  return [...base.map((y: any) => (y.tipo === 'os' && automaticas.some((a: any) => String(a.id) === String(y.id)) ? { ...y, auto: true } : y)), ...automaticas.filter((a: any) => !jaTem(a))];
+  return [...base.map((y) => (y.tipo === 'os' && automaticas.some((a) => String(a.id) === String(y.id)) ? { ...y, auto: true } : y)), ...automaticas.filter((a) => !jaTem(a))];
 }
 
 /** Os veículos a atender, para a folha da equipe: um por equipamento de cada OS e um por OP da viagem. Chassi e placa que o cadastro não tem ficam vazios (a folha deixa a linha para escrever à mão). */
@@ -73,16 +73,16 @@ export async function dadosParaGerarOs(v: any): Promise<{ dados?: any; erro?: st
     ops = data || [];
   }
   const destino = v?.paradas?.[0]?.texto || v?.sugestao_destino || '';
-  const cliente = ops.find((p: any) => p.cliente_nome)?.cliente_nome || '';
+  const cliente = ops.find((p) => p.cliente_nome)?.cliente_nome || '';
   const defeito = `Atendimento externo — viagem «${v.titulo}»`;
   const equipLista = ops.length
-    ? ops.map((p: any) => ({ marca: '', modelo: p.modelo || '', numero_serie: '', chassi: p.chassi || '', placa: p.placa || '', defeito, veiculo_id: p.veiculo_id || '' }))
+    ? ops.map((p) => ({ marca: '', modelo: p.modelo || '', numero_serie: '', chassi: p.chassi || '', placa: p.placa || '', defeito, veiculo_id: p.veiculo_id || '' }))
     : [{ marca: '', modelo: '', numero_serie: '', chassi: '', defeito, veiculo_id: '' }];
   return {
     dados: {
       viagem_id: v.id, viagem_titulo: v.titulo, tipo_projeto: cats[0].nome, cliente_nome: cliente, endereco: destino,
-      equipamento_nome: ops.length ? [...new Set(ops.map((p: any) => p.modelo).filter(Boolean))].join(', ') || 'Veículo' : 'Veículo',
-      observacoes: ops.length ? 'OP(s) da viagem: ' + ops.map((p: any) => p.opl).join(', ') : '',
+      equipamento_nome: ops.length ? [...new Set(ops.map((p) => p.modelo).filter(Boolean))].join(', ') || 'Veículo' : 'Veículo',
+      observacoes: ops.length ? 'OP(s) da viagem: ' + ops.map((p) => p.opl).join(', ') : '',
       equipLista,
     },
   };
@@ -90,7 +90,7 @@ export async function dadosParaGerarOs(v: any): Promise<{ dados?: any; erro?: st
 
 /** Imprime a ficha da equipe COM os veículos a atender. A janela abre já no clique (senão o navegador a bloqueia por vir depois da leitura) e a folha é escrita quando os veículos chegam;
  *  se a leitura falhar, a ficha sai sem a lista e o aviso diz isso. Devolve o texto do aviso ('' quando deu tudo certo). */
-export async function imprimirFichaDaViagem(v: any): Promise<string> {
+export async function imprimirFichaDaViagem(v: unknown): Promise<string> {
   const w = window.open('', '_blank', 'width=860,height=720');
   if (!w) return 'O navegador bloqueou a janela de impressão. Libere pop-ups para este site e tente de novo.';
   const r = await lerVeiculosDaViagem(v);

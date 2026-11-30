@@ -146,7 +146,7 @@ async function itensPorCodigo(codigos: string[]) {
     if (error) { const e: any = new Error('Não foi possível consultar o catálogo (' + (error.message || 'falha na consulta') + ').'); e.daConsulta = true; throw e; }
     const comValores = await anexarValoresAosItens(data || []);
     if (comValores.erro) { const e: any = new Error('Não foi possível ler os custos do catálogo (' + comValores.erro + ').'); e.daConsulta = true; throw e; }
-    comValores.itens.forEach((it: any) => achados.set(normalizarBusca(String(it.codigo || '').trim()), it));
+    comValores.itens.forEach((it) => achados.set(normalizarBusca(String(it.codigo || '').trim()), it));
   }
   return achados;
 }
@@ -202,7 +202,7 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
       .then(({ data, error }) => {
         if (error) { setErroKits(error.message || 'falha na consulta'); return; }
         setErroKits('');
-        setProdutos((data || []).filter((p: any) => p.id !== produtoId));
+        setProdutos((data || []).filter((p) => p.id !== produtoId));
       });
   }, [modo, produtoId]);
 
@@ -284,7 +284,7 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
   const vincularKit = async () => {
     if (!kitSel) { alert('Escolha o kit que vai dentro deste.'); return; }
     setProcessando(true);
-    const kit = produtos.find((p: any) => p.id === kitSel);
+    const kit = produtos.find((p) => p.id === kitSel);
     const r = await onVincularKit(kit);
     if (!r.falhou) setRelatorio({ adicionados: r.novos, somados: r.somados, naoEncontrados: [], kit: kit?.nome });
     setProcessando(false);
@@ -300,8 +300,8 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
     if (error) { alert('Não foi possível ler os itens desse kit (' + (error.message || 'falha na consulta') + '). Nada foi copiado.'); setProcessando(false); return; }
     const comV = await anexarValoresAoItemEmbutido(data || []);
     if (comV.erro) { alert('Não foi possível ler os custos desse kit (' + comV.erro + '). Nada foi copiado.'); setProcessando(false); return; }
-    const itens = comV.linhas.filter((l: any) => l.cadastro_itens)
-      .map((l: any) => ({ item: l.cadastro_itens, quantidade: Number(l.quantidade) || 1, observacoes: l.observacoes || '' }));
+    const itens = comV.linhas.filter((l) => l.cadastro_itens)
+      .map((l) => ({ item: l.cadastro_itens, quantidade: Number(l.quantidade) || 1, observacoes: l.observacoes || '' }));
     if (!itens.length) { alert('Esse kit não tem itens na estrutura.'); setProcessando(false); return; }
     concluir(itens);
   };
@@ -547,7 +547,7 @@ function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: an
         setBomCarregado(true);
         setLoadingBom(false);
       })
-      .catch((e: any) => { setErroBom(e?.message || 'Falha ao ler a estrutura do kit.'); setLoadingBom(false); });
+      .catch((e) => { setErroBom(e?.message || 'Falha ao ler a estrutura do kit.'); setLoadingBom(false); });
   }, [idDoBom]);
 
   // Um item ou uma leva inteira. Item que já está no kit soma na quantidade,
@@ -649,7 +649,7 @@ function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: an
     if (isEdit) {
       const { data: antigas, error: erroAntigas } = await supabase.from('cadastro_produtos_itens').select('id').eq('produto_id', produtoIdLocal);
       if (erroAntigas) { alert('Não foi possível ler a estrutura que o produto já tem (' + erroAntigas.message + '). Nada foi gravado.'); return; }
-      idsAntigos = (antigas || []).map((a: any) => a.id);
+      idsAntigos = (antigas || []).map((a) => a.id);
       if (linhas.length === 0 && idsAntigos.length > 0
           && !await confirmar(`Este kit tem ${idsAntigos.length} item(ns) na estrutura e a lista está vazia.\n\nSalvar assim APAGA a estrutura inteira. Confirmar?`)) return;
     }
@@ -708,7 +708,7 @@ function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: an
           alert('Os dados do produto foram salvos, mas a estrutura NÃO foi gravada (a anterior continua como estava): ' + erroInsert.message);
           return;
         }
-        novosIds = (inseridas || []).map((x: any) => x.id);
+        novosIds = (inseridas || []).map((x) => x.id);
       }
       if (idsAntigos.length) {
         // 7.x: se as linhas antigas não saíram, a estrutura ficava em dobro sem aviso; desfaz as novas para a anterior continuar valendo
@@ -1220,8 +1220,8 @@ export default function CadastroProdutosTab({ currentUser }: { currentUser: Usua
     if (bloqueado) {
       setDeletando(null);
       const partes = [
-        kits.length ? `${kits.length} kit(s): ${kits.map((k: any) => k.nome).join(', ')}` : '',
-        formacoes.length ? `${formacoes.length} formação(ões) de preço: ${formacoes.map((f: any) => f.nome || f.numero_cotacao).join(', ')}` : '',
+        kits.length ? `${kits.length} kit(s): ${kits.map((k) => k.nome).join(', ')}` : '',
+        formacoes.length ? `${formacoes.length} formação(ões) de preço: ${formacoes.map((f) => f.nome || f.numero_cotacao).join(', ')}` : '',
       ].filter(Boolean);
       alert(`Este produto não pode ser excluído porque está em uso — ${partes.join(' e ')}. Tire o vínculo lá ou deixe o produto inativo.`);
       return;
