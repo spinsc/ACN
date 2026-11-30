@@ -31,8 +31,6 @@ export async function bloqueiosDeExclusao(tipo: 'crm' | 'licitacao', id: string)
     consultas.push(ler(supabase.from('crm_vendas').select('id').eq('oportunidade_id', id), l => { if (l.length) motivos.push(`${l.length} venda(s)/adesão(ões) registrada(s) no card`); }));
   } else {
     consultas.push(ler(supabase.from('licitacao_pedidos').select('opl').eq('licitacao_id', id).not('opl', 'is', null), l => { if (l.length) motivos.push(`OP lançada a partir dos pedidos: ${lista([...new Set(l.map(x => x.opl))])}`); }));
-    // L2 (30/11/2026, PLANO_LICITACOES_CONTRATOS.md): a licitação com ata ou contrato cadastrado não se exclui (o instrumento nasceu do resultado dela; no banco a ligação é `on delete restrict`)
-    consultas.push(ler(supabase.from('licitacao_instrumentos').select('tipo, numero').eq('licitacao_id', id), l => { if (l.length) motivos.push(`ata ou contrato cadastrado: ${lista(l.map(x => `${x.tipo === 'ata_srp' ? 'Ata' : 'Contrato'} ${x.numero}`))}`); }));
   }
   // formação de preços ligada (pela tabela de vínculos e pela coluna direta, que as formações antigas usam)
   const nVinc = { n: 0 };

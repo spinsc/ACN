@@ -13,7 +13,7 @@ import { confirmar, mostrarAviso } from './Feedback';
 import { CampoTelefone } from './CampoTelefone';
 import { conferirContatoDeLicitacao, mensagemContatoDaLicitacao } from './ContatoObrigatorio';
 import { podeExcluirLicitacao, bloqueiosDeExclusao } from './ExclusaoDeCard';
-import { CabecalhoTela, Abas, Botao, Chips, Selo, Faixa, SelectMultiplo, hojeISO } from './Interface';
+import { CabecalhoTela, Abas, Botao, Chips, Selo, Faixa, SelectMultiplo } from './Interface';
 import Icone from './Icone';
 import { useRegistroNoEndereco, lerPorCodigo } from './RegistroNoEndereco'; // 26/11/2026 (Fase 3 do plano de endereços): a licitação aberta tem endereço próprio
 import { useAbaNoEndereco } from './AbaNoEndereco';   // L1 (30/11/2026): Processos, Relatório e Últimas visualizadas são abas com endereço
@@ -22,14 +22,6 @@ import { mdiPlus, mdiClose, mdiUpdate } from '@mdi/js';
 import { COLUNAS_LISTA_LICITACOES, FAMILIA_MARCADOR, FAMILIA_STATUS_LICIT, FATURAMENTO_OPTIONS, FORMA_DISPUTA_OPCOES, JULGAMENTO_OPCOES, LICIT_VAZIO, SORT_OPTIONS, STATUS_LIST, TEMPERATURAS, UndoToast, bucketPeriodo, diasRestantes, excluirComUndo, fmtDT, fmtMoedaBR, infoTemp, inputBRParaUtc, isDiaDisputa, maskMoedaBR } from './LicitacoesComum';
 import { LicitacaoModal } from './LicitacaoJanela';
 import type { UsuarioLogado } from './UsuarioLogado';
-import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
-import { podeVerValores } from './utils/permissoes';
-import { useInstrumentos, lerInstrumentoPorCodigo } from './ContratosAtasDados';       // L2 (30/11/2026): atas e contratos das licitações vencidas
-import { contarVencendo, instrumentosDaLicitacao, type Instrumento } from './ContratosAtas';
-// a aba, a página e o formulário só são baixados quando a pessoa os abre (a tela de Licitações abre na lista de processos)
-const ContratosAtasTab = telaSobDemanda(() => import('./ContratosAtasTab'), m => m.ContratosAtasTab);
-const ContratoPagina = telaSobDemanda(() => import('./ContratoPagina'), m => m.ContratoPagina);
-const FormularioInstrumento = telaSobDemanda(() => import('./ContratosAtasForm'), m => m.FormularioInstrumento);
 
 // MODAL NOVA LICITAÇÃO
 // Definido FORA de ModalNova: se ficasse dentro, uma nova função seria criada a
@@ -295,7 +287,7 @@ const GRUPOS_RELATORIO = [
   { rot:'Suspensas',       key:'Suspenso',     familia:'atencao' },
 ];
 
-function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}, verValores = true }: { licitacoes?: any; loading?: any; onOpenLicit?: any; markupPorLicit?: any; verValores?: boolean }) {
+function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {} }: { licitacoes?: any; loading?: any; onOpenLicit?: any; markupPorLicit?: any }) {
   const [anoFiltro, setAnoFiltro] = useState('');
 
   const anos = [...new Set<number>(
@@ -335,8 +327,7 @@ function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}
               <span className="rot"><i data-acn-familia={g.familia} />{g.rot}</span>
               <span className="val acn-num">{grupo.length}</span>
               <span className="sub">
-                {!verValores ? 'licitações'   /* L2 (30/11/2026): sem "Ver valores" o relatório mostra só as quantidades */
-                  : grupo.filter((l: any) => l.valor_proposta || l.valor_estimado).length > 0
+                {grupo.filter((l: any) => l.valor_proposta || l.valor_estimado).length > 0
                   ? fmtValRel(grupo.reduce((s: any,l: any) => s + (Number(l.valor_proposta) || Number(l.valor_estimado) || 0), 0))
                   : 'sem valores'}
               </span>
@@ -368,7 +359,7 @@ function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}
                     <th className="esq">Nº</th>
                     <th className="esq">Projeto / Órgão</th>
                     <th className="esq">Tipo</th>
-                    {verValores && <th className="dir">Valor</th>}
+                    <th className="dir">Valor</th>
                     <th className="esq">Disputa</th>
                     <th className="esq">Status</th>
                     <th className="centro">Abrir</th>
@@ -383,9 +374,9 @@ function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}
                         <div className="acn-ajuda">{l.orgao || ''}</div>
                       </td>
                       <td>{l.classificacao || '—'}</td>
-                      {verValores && <td className="dir acn-txt-ok">
+                      <td className="dir acn-txt-ok">
                         {fmtValRel(l.valor_proposta || l.valor_estimado)}
-                      </td>}
+                      </td>
                       <td className="acn-lic-nowrap">{fmtDtRel(l.data_disputa)}</td>
                       <td><Selo familia={FAMILIA_STATUS_LICIT[l.status] || 'neutro'}>{l.status}</Selo></td>
                       <td className="centro">
@@ -431,7 +422,7 @@ function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}
 // Filtro de mês usa `atualizado_em` (data em que entrou no status atual;
 // também é tocado por edições sem troca de status).
 // ─────────────────────────────────────────────────────────────────────────────
-function PipelineCardsLicitacoes({ licitacoes, total = null, verValores = true, aoVerGanhas }: any) {
+function PipelineCardsLicitacoes({ licitacoes, total = null }: any) {
   const [mesFiltro, setMesFiltro] = useState('');
   // quando os filtros da lista recortam o pipeline, diz em cima de quantas
   // licitações ele está contando — senão o número muda e ninguém sabe por quê
@@ -465,9 +456,8 @@ function PipelineCardsLicitacoes({ licitacoes, total = null, verValores = true, 
         {cartoes.map(c => (
           <div key={c.rot}>
             <span className="rot">{c.rot}</span>
-            <span className={'val acn-num ' + c.cor}>{c.total > 0 && verValores ? fmtValRel(c.total) : c.n}</span>
+            <span className={'val acn-num ' + c.cor}>{c.total > 0 ? fmtValRel(c.total) : c.n}</span>
             <span className="sub"><span className="acn-num">{c.n}</span> {c.sub}</span>
-            {c.rot === 'Ganhas' && aoVerGanhas && <Botao pequeno variante="discreto" onClick={aoVerGanhas}>Ver em Contratos e Atas</Botao>}
           </div>
         ))}
       </div>
@@ -476,7 +466,7 @@ function PipelineCardsLicitacoes({ licitacoes, total = null, verValores = true, 
         <input id="licit-mes-pipeline" type="month" className="acn-input acn-lic-mes" value={mesFiltro} onChange={e => setMesFiltro(e.target.value)} />
         {mesFiltro && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setMesFiltro('')}>Limpar</Botao>}
         <span className="acn-ajuda">
-          {verValores && <>valores pelo <b>estimado</b></>}
+          valores pelo <b>estimado</b>
           {recortado && <> · contando <b>{licitacoes.length}</b> de {total} licitações, pelos filtros da lista</>}
         </span>
       </div>
@@ -520,40 +510,6 @@ export default function LicitacoesTab({ currentUser }: any) {
   // atualizado_em, sem saber qual campo mudou) por um destaque granular por
   // campo/item dentro do modal + borda lateral amarela no card aqui.
   const { naoLidoSet: licitacoesNaoLidas } = useUnreadMap('licitacoes', licitacoes.map(l => l.id), currentUser);
-
-  // ── L2 (30/11/2026, PLANO_LICITACOES_CONTRATOS.md): atas e contratos das licitações vencidas ─────────────────────────────────────────────────────────────────────────────────
-  // A Vencida sai da lista de Processos e vai para a aba "Contratos e Atas" (a fila "A cadastrar" e, depois, a página de cada instrumento). Quem chega por `?status=Vencida` (link antigo) cai lá.
-  // O dinheiro (valor global, valor estimado) só aparece para quem vê valores; sem a permissão ficam as quantidades. Os instrumentos são lidos UMA vez aqui e valem para a aba, a página e a janela da licitação.
-  const verValores = podeVerValores(currentUser);
-  const { instrumentos, carregando: carregandoInstr, erro: erroInstr, erroValores: erroValoresInstr, recarregar: recarregarInstr, substituir: substituirInstr } = useInstrumentos(verValores);
-  const [contratoAberto, setContratoAberto] = useState<Instrumento | null>(null);
-  const [formInstrumento, setFormInstrumento] = useState<{ licitacao: any; instrumento?: Instrumento | null } | null>(null);
-  const vencendoInstr = contarVencendo(instrumentos, hojeISO());
-  useRegistroNoEndereco({
-    tela: 'licitacoes', tipo: 'contrato', rotulo: 'a ata ou o contrato',
-    aberto: contratoAberto?.id ? String(contratoAberto.id) : null,
-    ler: (chave) => lerInstrumentoPorCodigo(chave, verValores),
-    mostrar: (i) => setContratoAberto(i as Instrumento),
-    fechar: () => setContratoAberto(null),
-  });
-  useEffect(() => { if (filtroStatus === 'Vencida') { setFiltroStatus('Aberta'); setAba('contratos_atas'); } }, [filtroStatus]);
-  /** O instrumento acabou de ser gravado (e relido): entra na lista, e o recém-cadastrado abre na própria página. */
-  const aoGravarInstrumento = (linha: Instrumento) => {
-    const eraNovo = !instrumentos.some(x => x.id === linha.id);
-    substituirInstr(linha);
-    setContratoAberto(c => c && c.id === linha.id ? { ...c, ...linha } : c);
-    setFormInstrumento(null);
-    if (eraNovo) {
-      const f = fecharLicitacaoRef.current; if (f) f(); else setSelected(null);   // cadastrou pela janela da licitação: a janela se fecha como pelo X (marca como lido)
-      setContratoAberto(linha);
-    }
-  };
-  const abrirInstrumentoDaJanela = (i: Instrumento) => {
-    const f = fecharLicitacaoRef.current; if (f) f(); else setSelected(null);
-    setContratoAberto(i);
-  };
-  /** Clicar na aba em que já está, com a página de um instrumento aberta, volta à lista (o mesmo que o "Voltar" da página). */
-  const trocarAba = (id: string) => { if (contratoAberto && id === 'contratos_atas') { setContratoAberto(null); return; } setAba(id); };
 
   // 26/11/2026 (Fase 3): o auto-abrir por `autoOpenLicitId` saiu; quem abre a licitação pelas Análises, Menções, avisos e busca geral agora escreve o endereço e o gancho de baixo a lê.
   // De quebra, a licitação passa a abrir mesmo quando o filtro da lista (status "Aberta" por padrão) não a mostra: antes ela precisava estar na lista carregada.
@@ -667,12 +623,10 @@ export default function LicitacoesTab({ currentUser }: any) {
   // 08/10/2026: o número entre parênteses de cada faixa de markup contava TODAS as licitações, ignorando os outros filtros (status, tipo, temperatura, análise,
   // período) — não batia com o que a lista mostrava ao escolher a faixa. Agora conta o que a lista mostraria: todos os filtros, menos o próprio markup.
   const qtdPorFaixaMarkup = (id: string) => baseSemStatusSemMarkup
-    .filter(l => l.status !== 'Vencida')
     .filter(l => filtroStatus === 'todas' || l.status === filtroStatus)
     .filter(l => idFaixaMarkup(markupPorLicit[l.id]?.pct) === id).length;
 
   const lista = listaRecentes || baseSemStatus
-    .filter(l => l.status !== 'Vencida')   // L2 (30/11/2026): a Vencida mora em Contratos e Atas
     .filter(l => filtroStatus === 'todas' || l.status === filtroStatus)
     .filter(l => !busca.trim() || combinaBusca([l.numero, l.nome_projeto, l.orgao, l.classificacao, l.status].filter(Boolean).join(' '), busca))
     .filter(l => {
@@ -734,15 +688,14 @@ export default function LicitacoesTab({ currentUser }: any) {
           : aba === 'recentes' ? <>{lista.length} {lista.length === 1 ? 'licitação aberta' : 'licitações abertas'} por você, da mais recente para a mais antiga</>
           : <><span className="acn-num">{licitacoes.length}</span> no total</>}</span>}
         acoes={isAnalista && <Botao variante="primario" icone={mdiPlus} onClick={() => setModalNova(true)}>Nova licitação</Botao>}
-        abas={<Abas ativa={contratoAberto ? 'contratos_atas' : aba} onChange={trocarAba} itens={[
+        abas={<Abas ativa={aba} onChange={setAba} itens={[
           { id: 'processos', rotulo: 'Processos' },
-          { id: 'contratos_atas', rotulo: 'Contratos e Atas', contagem: vencendoInstr || undefined, titulo: vencendoInstr ? `${vencendoInstr} ata(s) ou contrato(s) vencido(s) ou vencendo em até 30 dias` : undefined },
           { id: 'relatorio', rotulo: 'Relatório' },
           { id: 'recentes', rotulo: 'Últimas visualizadas' },
         ]} />}
       />
 
-      {aba === 'processos' && !contratoAberto && <>
+      {aba === 'processos' && <>
       {/* AGENDA — sem nenhum compromisso no período vira só a barra do cabeçalho */}
       <div className="acn-lic-agenda">
         <AgendaWidget setor="licitacoes" currentUser={currentUser} compactoSeVazio />
@@ -752,17 +705,17 @@ export default function LicitacoesTab({ currentUser }: any) {
       <div className="acn-lic-fixo">
         {/* Segue tipo, temperatura, setor de análise e período — só não segue
             o status, que é o eixo dos próprios cartões (ver baseSemStatus). */}
-        <PipelineCardsLicitacoes licitacoes={baseSemStatus} total={licitacoes.length} verValores={verValores} aoVerGanhas={() => setAba('contratos_atas')} />
+        <PipelineCardsLicitacoes licitacoes={baseSemStatus} total={licitacoes.length} />
       </div>
 
       <div className="sec-card acn-lic-filtros-card">
         {/* STATUS */}
         <div className="acn-filtros">
           <Chips rotulo="Status" ativo={filtroStatus} onChange={setFiltroStatus}
-            itens={[{ id:'todas', rotulo:'Todas', contagem: licitacoes.length - (conts['Vencida'] || 0) }, ...STATUS_LIST.filter(st => st !== 'Vencida').map(st => ({ id: st, rotulo: st, contagem: conts[st] || 0 }))]} />
+            itens={[{ id:'todas', rotulo:'Todas', contagem: licitacoes.length }, ...STATUS_LIST.map(st => ({ id: st, rotulo: st, contagem: conts[st] || 0 }))]} />
           {/* Temperatura das propostas — mini gráfico de barras clicável (mesmo do CRM) */}
           {(() => {
-            const base = licitacoes.filter(l => l.status !== 'Vencida' && (filtroStatus === 'todas' || l.status === filtroStatus));
+            const base = licitacoes.filter(l => filtroStatus === 'todas' || l.status === filtroStatus);
             const cont: Record<string, number> = { frio: 0, morno: 0, quente: 0 };
             base.forEach(l => { if (cont[l.temperatura] !== undefined) cont[l.temperatura]++; });
             const max = Math.max(1, cont.frio, cont.morno, cont.quente);
@@ -857,32 +810,8 @@ export default function LicitacoesTab({ currentUser }: any) {
       <FaixaDoMarkup erro={erroMarkup} temSelos={Object.keys(markupPorLicit).length > 0} onTentar={recarregarMarkup} />
 
       {/* LISTA ou RELATÓRIO */}
-      {contratoAberto || aba === 'contratos_atas' ? (
-        <TelaSobDemanda chave={contratoAberto?.id || 'aba'}>
-          {contratoAberto ? (
-            <ContratoPagina
-              instrumento={contratoAberto}
-              licitacao={licitacoes.find(l => l.id === contratoAberto.licitacao_id) || null}
-              verValores={verValores}
-              erroValores={erroValoresInstr}
-              aoVoltar={() => setContratoAberto(null)}
-              aoEditar={() => setFormInstrumento({ licitacao: licitacoes.find(l => l.id === contratoAberto.licitacao_id) || null, instrumento: contratoAberto })}
-              aoCadastrarOutro={() => { const l = licitacoes.find(x => x.id === contratoAberto.licitacao_id); if (l) setFormInstrumento({ licitacao: l }); }}
-              aoAbrirLicitacao={() => { const l = licitacoes.find(x => x.id === contratoAberto.licitacao_id); if (l) setSelected(l); }}
-            />
-          ) : (
-            <ContratosAtasTab
-              instrumentos={instrumentos} carregando={carregandoInstr} erro={erroInstr} erroValores={erroValoresInstr} recarregar={recarregarInstr}
-              licitacoes={licitacoes} carregandoLicitacoes={loading} erroLicitacoes={erroLista}
-              verValores={verValores} podeCadastrar={isAnalista}
-              aoAbrirInstrumento={setContratoAberto}
-              aoCadastrar={(l: any) => setFormInstrumento({ licitacao: l })}
-              aoAbrirLicitacao={setSelected}
-            />
-          )}
-        </TelaSobDemanda>
-      ) : vistaRelatorio ? (
-        <RelatorioStatus licitacoes={licitacoes} loading={loading} onOpenLicit={setSelected} markupPorLicit={markupPorLicit} verValores={verValores} />
+      {vistaRelatorio ? (
+        <RelatorioStatus licitacoes={licitacoes} loading={loading} onOpenLicit={setSelected} markupPorLicit={markupPorLicit} />
       ) : (
         <div className="acn-lic-lista">
           {loading || (modoRecentes && recentesLicitLoading) ? (
@@ -916,20 +845,9 @@ export default function LicitacoesTab({ currentUser }: any) {
       {modalNova && (
         <ModalNova currentUser={currentUser} onClose={() => setModalNova(false)} onSaved={fetchLicit} />
       )}
-      {formInstrumento && (
-        <TelaSobDemanda>
-          <FormularioInstrumento licitacao={formInstrumento.licitacao} instrumento={formInstrumento.instrumento || null} verValores={verValores}
-            aoSalvar={aoGravarInstrumento} aoFechar={() => setFormInstrumento(null)} />
-        </TelaSobDemanda>
-      )}
       {selected && (
         <LicitacaoModal
-          key={selected.id}
-          instrumentos={instrumentosDaLicitacao(instrumentos, selected.id)}
-          instrumentosLidos={!carregandoInstr && !erroInstr}
-          verValores={verValores}
-          aoCadastrarInstrumento={() => setFormInstrumento({ licitacao: selected })}
-          aoAbrirInstrumento={abrirInstrumentoDaJanela}   // 26/11/2026 (Fase 3): a janela guarda a licitação que recebeu ao abrir; trocar de licitação pelo endereço sem desmontá-la mostraria os dados da anterior
+          key={selected.id}   // 26/11/2026 (Fase 3): a janela guarda a licitação que recebeu ao abrir; trocar de licitação pelo endereço sem desmontá-la mostraria os dados da anterior
           licit={selected}
           fecharRef={fecharLicitacaoRef}
           currentUser={currentUser}

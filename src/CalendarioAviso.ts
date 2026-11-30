@@ -11,7 +11,7 @@ import { abrirDemandaPeloEndereco } from './DemandaNoEndereco';
 import { abrirOpPeloEndereco } from './OpNoEndereco';
 import { ehCodigoInterno } from './Rotas';
 
-export type AlvoDoAviso = { contexto: 'licitacao' | 'crm' | 'compra' | 'demanda_avulsa' | 'sac' | 'terceiro_servico' | 'op' | 'tarefa_financeiro' | 'desenvolvimento' | 'tarefa_engenharia' | 'contrato_vigencia'; id: string };
+export type AlvoDoAviso = { contexto: 'licitacao' | 'crm' | 'compra' | 'demanda_avulsa' | 'sac' | 'terceiro_servico' | 'op' | 'tarefa_financeiro' | 'desenvolvimento' | 'tarefa_engenharia'; id: string };
 
 // Só entram as fontes cuja tela de origem comprovadamente abre o registro pelo id (licitação e CRM pelo `analise:abrir-origem`; compra,
 // demanda avulsa, OS do SAC e serviço de terceiro pelo `acn:abrir-registro`). As outras fontes do calendário (chegada de veículo, entrega de OP, vistoria,
@@ -36,8 +36,6 @@ const CONTEXTO_DA_FONTE: Record<string, AlvoDoAviso['contexto']> = {
   // 26/11/2026 (Fase 5, parte 4): a data de entrega e a de chegada do veículo guardam o código da OP, e a OP tem endereço próprio: abre por cima da tela de agora
   op_entrega: 'op',
   op_chegada_veiculo: 'op',
-  // L2 (30/11/2026): o fim da vigência de uma ata ou contrato guarda o código do instrumento; ele tem página e endereço próprios (`#/licitacoes/contrato/<código>`)
-  contrato_vigencia: 'contrato_vigencia',
 };
 
 // Nome da fonte para o cabeçalho do aviso no painel Avisos (a chave começa pela fonte).
@@ -61,7 +59,6 @@ const ROTULO_DA_FONTE: Record<string, string> = {
   terceiro_servico: 'Serviço de terceiro',
   terceiro_desejado: 'Data desejada do serviço de terceiro',
   ponto_dia: 'Ponto a ajustar na Secullum',
-  contrato_vigencia: 'Vigência de ata ou contrato',
 };
 
 export function rotuloDoAvisoDoCalendario(chave: string | null | undefined): string {
