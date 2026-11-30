@@ -9,6 +9,7 @@ import { combinaBusca } from './SearchUtils';
 import { lerOpsComNota } from './FiscalDados';
 import { ORIGENS_DE_NOTA, notasQueAOpPede, conferirNotasInformadas, resumoDaConferencia, ROTULO_DO_PEDIDO } from './FiscalTiposDeNota';
 import './fiscal.css';
+import type { Opl } from './OpTipo';
 
 const LIMITE_NA_TELA = 200;
 const ROTULO_SABE = { sim: 'Sim', em_parte: 'Em parte', nao: 'Ainda não' };
@@ -21,7 +22,7 @@ export default function FiscalTiposDeNotaTela() {
   const [busca, setBusca] = useState('');
   const conferir = async () => { setCarregando(true); const r = await lerOpsComNota(); setD({ ...r, lido: true }); setCarregando(false); };
 
-  const linhas = useMemo(() => (d.erro ? [] : d.ops.map((op: any) => {
+  const linhas = useMemo(() => (d.erro ? [] : d.ops.map((op: Opl) => {
     const pede = notasQueAOpPede(op, d.catalogo);
     return { op, pede, conferencia: conferirNotasInformadas(pede, op) };
   })), [d]);

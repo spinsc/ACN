@@ -16,6 +16,7 @@ import { logChange } from './AuditSystem';
 import { STATUS_COTACAO_FRETE, statusDeLiberacaoComercial } from './FluxoEntrega';
 import { opTemRemessas, contarFretesQueNaoSairam, oFreteLiberaAOp } from './Remessas';
 import { diaISO, hojeISO } from './Interface';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 /** Dias corridos em trânsito, sem entrega confirmada, a partir dos quais o frete vira alerta. */
 export const PRAZO_FRETE_SEM_ENTREGA_DIAS = 5;
@@ -77,7 +78,7 @@ export type ResultadoLiberacaoPeloFrete = {
  * OP com envio em remessas: só segue quando NENHUM outro frete dela ficar sem sair (cotação ou aprovação). Se a conferência das remessas falhar, segue mesmo assim (melhor adiantar
  * do que deixar a OP presa sem ninguém para destravar — regra da fatia 5 das remessas, 14/10/2026).
  */
-export async function liberarOpQuandoOFreteSai({ frete, quando, usuario }: { frete: any; quando: 'saida' | 'entrega'; usuario: any }): Promise<ResultadoLiberacaoPeloFrete> {
+export async function liberarOpQuandoOFreteSai({ frete, quando, usuario }: { frete: any; quando: 'saida' | 'entrega'; usuario: UsuarioLogado }): Promise<ResultadoLiberacaoPeloFrete> {
   if (!frete || (frete.vinculo_tipo !== 'op_os' && frete.vinculo_tipo !== 'opl') || !frete.vinculo_id) return { avancou: false };
   // fat_antecipado_em e data_emissao_nf: com o faturamento antecipado a OP não espera o Comercial (statusDeLiberacaoComercial lê esses dois campos)
   const { data: opl, error: erroLeitura } = await supabase.from('oples').select('id,opl,status_geral,fat_antecipado_em,data_emissao_nf').eq('id', frete.vinculo_id).maybeSingle();

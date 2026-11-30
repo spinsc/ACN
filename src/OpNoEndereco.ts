@@ -15,9 +15,10 @@ import { useEffect, useRef } from 'react';
 import { aoMudarEndereco, enderecoAtual, irParaEndereco, temPassoAnterior, voltarUmPasso } from './EnderecoDoNavegador';
 import { mesmaChave, montarEndereco, montarEnderecoDaOp, registroDoEndereco } from './Rotas';
 import { copiarTexto } from './CopiarTexto';
+import type { Opl } from './OpTipo';
 
 /** A chave da OP no endereço: o número que a equipe usa (A1750.2611); se por algum motivo ela não tem número, o código interno. */
-export function chaveDaOp(op: any): string {
+export function chaveDaOp(op: Opl): string {
   return String(op?.opl || op?.id || '').trim();
 }
 
@@ -92,7 +93,7 @@ function devoFechar(j: Janela): boolean {
  * O gancho da janela da OP (chamado por `OplDetalheModal`). `op` é a OP que a janela mostra e `aoFechar`, a mesma ação do X.
  * Os dois podem mudar a cada desenho: o gancho guarda a última versão e se prende só ao código interno da OP.
  */
-export function useEnderecoDaOp(op: any, aoFechar: () => void): void {
+export function useEnderecoDaOp(op: Opl, aoFechar: () => void): void {
   const opRef = useRef(op);
   opRef.current = op;
   const fecharRef = useRef(aoFechar);
@@ -152,17 +153,17 @@ export function useEnderecoDaOp(op: any, aoFechar: () => void): void {
 // ── Copiar link ──
 
 /** O endereço completo da janela da OP, para colar numa mensagem ou e-mail: o endereço do sistema de agora (sem o `#` antigo) + `#/op/<número>`. */
-export function enderecoCompletoDaOp(op: any): string {
+export function enderecoCompletoDaOp(op: Opl): string {
   return window.location.href.split('#')[0] + montarEnderecoDaOp(chaveDaOp(op));
 }
 
 /** Copia o endereço da OP para a área de transferência (a mesma rotina das janelas da Fase 3: `CopiarTexto.ts`). Devolve se copiou. */
-export async function copiarLinkDaOp(op: any): Promise<boolean> {
+export async function copiarLinkDaOp(op: Opl): Promise<boolean> {
   return copiarTexto(enderecoCompletoDaOp(op));
 }
 
 /** O botão "Copiar link" da janela da OP: copia e avisa. A falha avisa em vermelho e manda copiar da barra (que, com a janela aberta, mostra o mesmo endereço). */
-export async function copiarLinkDaOpComAviso(op: any): Promise<void> {
+export async function copiarLinkDaOpComAviso(op: Opl): Promise<void> {
   const numero = chaveDaOp(op);
   const ok = await copiarLinkDaOp(op);
   if (ok) window.alert(`Link da OP ${numero} copiado. É só colar na mensagem ou no e-mail.`);

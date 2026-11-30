@@ -17,6 +17,8 @@ import { FLUXOS, soEnvio, soTerceiros, terminaEmEnvio, fluxoLabel, TIPO_VENDA_EN
 import { exigeEnderecoCompleto, enderecoQueFalta } from './EnderecoEntrega';
 import { CAMPOS_DESTINO, ajustarOpPeloFluxoDoGrupo, fluxoDaOp, ehUnidadeDeProducao, destinoVazio } from './FluxoMisto';
 import { cepParaGravar } from './Cep';
+import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 /** Etapas em que a unidade ainda pode trocar de fluxo: nada foi separado nem produzido. Decidido com o usuário em 27/10/2026 ("até o Almoxarifado fechar o kit"). */
 export const STATUS_QUE_PERMITEM_TROCAR = ['Em Espera PCP', 'Devolvida PCP', 'Aguardando Almox'];
@@ -29,7 +31,7 @@ const moeda = (v: any) => num(v).toLocaleString('pt-BR', { style: 'currency', cu
  * A unidade pode trocar de fluxo agora? Devolve o motivo em português quando não pode.
  *  `remessasAtivas`: quantas remessas parciais a OP tem (envio com remessa não troca de fluxo no meio); `erroRemessas`: a leitura falhou — na dúvida, não troca.
  */
-export function podeTrocarFluxo(op: any, { remessasAtivas = 0, erroRemessas = '' }: { remessasAtivas?: number; erroRemessas?: string } = {}): { pode: boolean; motivo: string } {
+export function podeTrocarFluxo(op: Opl, { remessasAtivas = 0, erroRemessas = '' }: { remessasAtivas?: number; erroRemessas?: string } = {}): { pode: boolean; motivo: string } {
   if (!op?.id) return { pode: false, motivo: 'Não consegui identificar a OP.' };
   if (op.tipo_projeto === TIPO_VENDA_ENVIO) return { pode: false, motivo: 'Venda para Envio é sempre envio de material: o fluxo desta OP não muda.' };
   // 25/11/2026: a OP "Somente serviço de terceiro" não passou pelo PCP e não tem kit: trocar o fluxo dela mudaria a etapa e deixaria o serviço aberto no módulo de terceiros
@@ -45,7 +47,7 @@ export function podeTrocarFluxo(op: any, { remessasAtivas = 0, erroRemessas = ''
 }
 
 /** Os fluxos para onde a unidade pode ir (todos, menos o de hoje). */
-export const fluxosDeDestino = (op: any) => FLUXOS.filter(f => f.valor !== fluxoDaOp(op));
+export const fluxosDeDestino = (op: Opl) => FLUXOS.filter(f => f.valor !== fluxoDaOp(op));
 
 /** A mão de obra que as outras unidades de produção do lote levam (sugestão para a unidade que volta à produção). Vazio quando nenhuma tem. */
 export function moSugerida(irmas: any[]): number | null {
@@ -54,7 +56,7 @@ export function moSugerida(irmas: any[]): number | null {
 }
 
 /** O destino e o frete que o formulário já traz preenchidos: o das irmãs que já estão no fluxo escolhido (mesmo destino do grupo) ou, na falta delas, o da própria unidade. */
-export function destinoInicial(op: any, irmas: any[], novoFluxo: string) {
+export function destinoInicial(op: Opl, irmas: any[], novoFluxo: string) {
   const irma = (irmas || []).find(o => fluxoDaOp(o) === novoFluxo && (limpo(o.destino_cidade) || limpo(o.destino_cep) || limpo(o.frete_responsavel)));
   const fonte = irma || op || {};
   const d: any = destinoVazio();
@@ -81,7 +83,7 @@ export type PlanoDaTroca = {
  *  • o veículo obrigatório segue a configuração da Administração para o fluxo novo (`veiculoObrigatorio`).
  */
 export function planejarTroca({ op, irmas = [], novoFluxo, destino, moNova = null, veiculoObrigatorio = false }:
-  { op: any; irmas?: any[]; novoFluxo: string; destino?: any; moNova?: number | null; veiculoObrigatorio?: boolean }): PlanoDaTroca {
+  { op: Opl; irmas?: any[]; novoFluxo: string; destino?: any; moNova?: number | null; veiculoObrigatorio?: boolean }): PlanoDaTroca {
   const vazio = (erro: string): PlanoDaTroca => ({ erro, patch: {}, perde: [], moQueSai: 0, avisos: [] });
   const atual = fluxoDaOp(op);
   if (!novoFluxo || !FLUXOS.some(f => f.valor === novoFluxo)) return vazio('Escolha o novo fluxo da unidade.');
@@ -144,7 +146,7 @@ export function planejarTroca({ op, irmas = [], novoFluxo, destino, moNova = nul
 }
 
 /** O texto do histórico da OP: o fluxo de antes e de depois, o que ficou em branco e o motivo. */
-export function textoDaTroca(op: any, plano: PlanoDaTroca, novoFluxo: string, motivo: string, quem: string): string {
+export function textoDaTroca(op: Opl, plano: PlanoDaTroca, novoFluxo: string, motivo: string, quem: string): string {
   const partes = [`Fluxo de entrega trocado por ${quem || '—'}: ${fluxoLabel(fluxoDaOp(op) || null)} → ${fluxoLabel(novoFluxo)}.`];
   if (terminaEmEnvio(novoFluxo)) partes.push(`Frete ${plano.patch.frete_responsavel || '—'}${plano.patch.destino_cidade ? `, destino ${plano.patch.destino_cidade}${plano.patch.destino_uf ? '/' + plano.patch.destino_uf : ''}` : ''}.`);
   if (plano.perde.length) partes.push(`Ficaram em branco: ${plano.perde.map(p => p.texto).join('; ')}.`);
@@ -159,7 +161,7 @@ export type ResultadoTroca = { ok: boolean; erro?: string; semHistorico?: string
  * Grava a troca. A atualização só pega se a unidade AINDA estiver numa etapa que permite e no mesmo fluxo de quando a janela abriu (outra pessoa pode ter mexido nesse meio-tempo):
  * a linha devolvida confirma que gravou. Depois vêm a auditoria, o histórico da OP, o recado no acompanhamento e o aviso na caixa de Menções de quem acompanha.
  */
-export async function trocarFluxoDaUnidade({ op, plano, novoFluxo, motivo, usuario }: { op: any; plano: PlanoDaTroca; novoFluxo: string; motivo: string; usuario: any }): Promise<ResultadoTroca> {
+export async function trocarFluxoDaUnidade({ op, plano, novoFluxo, motivo, usuario }: { op: Opl; plano: PlanoDaTroca; novoFluxo: string; motivo: string; usuario: UsuarioLogado }): Promise<ResultadoTroca> {
   if (plano.erro) return { ok: false, erro: plano.erro };
   if (limpo(motivo).length < 3) return { ok: false, erro: 'Escreva o motivo da troca: ele vai no histórico e no aviso a quem acompanha a OP.' };
   const agora = new Date().toISOString();

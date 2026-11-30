@@ -15,6 +15,7 @@ import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
 import { hojeISO } from './Interface';
 import { soTerceiros, statusInicialDaOp } from './FluxoEntrega';
 import { abrirServicosDaOp } from './TerceirosDaOp';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export const MAX_COPIAS = 30;
 
@@ -90,7 +91,7 @@ export function numerosDasCopias(texto: string, origem: any, agora: Date = new D
 
 /** Os dados da OP nova: as colunas copiadas + o que faz dela uma OP nova (número, data, status, quem criou). `crmId` é o card do CRM da cópia, escolhido por quem copia (ver `cardDaCopia`):
  *  não informado (undefined) mantém o card da OP de origem; null deixa a cópia sem card. */
-export function payloadDaCopiaDaOp(origem: any, numero: string, usuario: any, agora: Date = new Date(), crmId?: string | null) {
+export function payloadDaCopiaDaOp(origem: any, numero: string, usuario: UsuarioLogado, agora: Date = new Date(), crmId?: string | null) {
   const p: any = {};
   for (const c of CAMPOS_COPIADOS_DA_OP) if (origem?.[c] !== undefined) p[c] = clonar(origem[c]);
   if (crmId !== undefined) p.crm_oportunidade_id = crmId;
@@ -155,7 +156,7 @@ type Resultado = { criadas: { id: string; numero: string }[]; avisos: string[]; 
 
 /** Cria uma OP por número, todas de uma vez: as OPs entram numa gravação só (ou entram todas, ou nenhuma), depois vêm as respostas sobre o carro, os anexos e o histórico.
  *  Tudo o que pode falhar na LEITURA é lido antes de gravar qualquer coisa: leitura recusada não vira cópia sem as respostas ou sem os anexos. */
-export async function copiarOp({ origem, numeros, usuario, crmPorNumero }: { origem: any; numeros: string[]; usuario: any; crmPorNumero?: Record<string, string | null> }): Promise<Resultado> {
+export async function copiarOp({ origem, numeros, usuario, crmPorNumero }: { origem: any; numeros: string[]; usuario: UsuarioLogado; crmPorNumero?: Record<string, string | null> }): Promise<Resultado> {
   const vazio = (erro: string): Resultado => ({ criadas: [], avisos: [], erro });
   if (!origem?.id) return vazio('Não achei a OP de origem.');
   if (!numeros.length) return vazio('Informe o número de pelo menos uma cópia.');

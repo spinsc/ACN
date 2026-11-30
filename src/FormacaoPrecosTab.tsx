@@ -31,6 +31,7 @@ import { mdiClose, mdiPlus, mdiPencilOutline, mdiTagOutline, mdiContentSaveOutli
   mdiFileMultipleOutline, mdiContentCopy, mdiEyeOutline, mdiChevronRight, mdiPrinterOutline, mdiChartBar, mdiUndo, mdiNotebookEditOutline, mdiAlertOutline,
   mdiLockOutline, mdiTrophyOutline, mdiClockOutline, mdiLinkVariantOff, mdiHistory, mdiPaperclip, mdiOfficeBuildingOutline, mdiStorefrontOutline, mdiSync,
   mdiTrashCanOutline, mdiPuzzleOutline, mdiAccountOutline } from '@mdi/js';
+import type { Opl } from './OpTipo';
 
 // ─── CONSTANTS ───────────────────────────────────────────────────────────────
 const MOEDAS = ['REAL', 'DOLAR', 'EURO'];
@@ -175,7 +176,7 @@ function OplAutocomplete({ value, onSelect }: { value?: any; onSelect?: any }) {
     }, 300);
   };
 
-  const selecionar = (op: any) => {
+  const selecionar = (op: Opl) => {
     setQuery(op.opl);
     setAberto(false);
     setRes([]);

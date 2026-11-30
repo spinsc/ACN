@@ -23,6 +23,7 @@ import { supabase } from './supabaseClient';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDaOp } from './OpValores';
 import { anexarValoresDosFretes } from './FreteValores';
+import type { Opl } from './OpTipo';
 
 export type GrupoVinculo =
   | 'origem' | 'demanda' | 'compra' | 'frete' | 'engenharia'
@@ -88,7 +89,7 @@ async function tentar<D>(p: PromiseLike<{ data: D | null; error: any }>, falhas?
 // De onde a OP veio: card do CRM, empenho de licitação, ou nenhum dos dois
 // (OP digitada à mão). Junto vem a formação de preços do processo, que é onde
 // o preço foi realmente fechado.
-export async function origemDaOp(op: any, falhas?: string[]) {
+export async function origemDaOp(op: Opl, falhas?: string[]) {
   const [crm, pedidos] = await Promise.all([
     op?.crm_oportunidade_id
       ? tentar(supabase.from('crm_oportunidades_basico')
@@ -147,7 +148,7 @@ const comValorDoFrete = async (lista: Promise<any[]>, falhas?: string[]) => {
   if (r.erro) falhas?.push('valor dos fretes');
   return r.fretes;
 };
-export async function vinculosDaOp(op: any, falhas?: string[]): Promise<ItemVinculo[]> {
+export async function vinculosDaOp(op: Opl, falhas?: string[]): Promise<ItemVinculo[]> {
   const id = op?.id;
   const num = txt(op?.opl);
   if (!id) return [];
@@ -280,12 +281,12 @@ export function pendenciasEmAberto(vinculos: ItemVinculo[]): ItemVinculo[] {
 }
 
 // ── LINHA DO TEMPO E TEMPOS POR SETOR ────────────────────────────────────────
-export async function linhaDoTempo(op: any, falhas?: string[]) {
+export async function linhaDoTempo(op: Opl, falhas?: string[]) {
   return tentar(supabase.from('logs_movimentacao_opl').select('*')
     .eq('opl_id', op.id).order('data_hora', { ascending: true }), falhas, 'histórico');
 }
 
-export async function acompanhamentos(op: any, falhas?: string[]) {
+export async function acompanhamentos(op: Opl, falhas?: string[]) {
   // 22/10/2026: as notas do PCP, Produção e Almoxarifado são do tipo "op" com o número da OP; as antigas do CRM, "opl" com o id. O dossiê lia só as do id.
   return tentar(supabase.from('op_acompanhamentos').select('*')
     .or(`and(referencia_tipo.eq.op,referencia_id.eq."${op.opl}"),and(referencia_tipo.eq.opl,referencia_id.eq."${op.id}")`)
@@ -309,7 +310,7 @@ export const TEMPOS_SETOR: { campo: string; setor: string }[] = [
   { campo: 'tempo_logistica_horas',    setor: 'Logística' },
 ];
 
-export function temposDaOp(op: any) {
+export function temposDaOp(op: Opl) {
   return TEMPOS_SETOR
     .map(t => ({ setor: t.setor, horas: Number(op?.[t.campo]) || 0 }))
     // abaixo de 3 minutos não é tempo de setor, é o clique de quem passou a OP adiante

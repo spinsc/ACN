@@ -8,6 +8,7 @@ import Linkify from './Linkify';
 import { normalizarBusca, combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Faixa } from './Interface';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const BROADCAST_CH = 'acn-chat-v1';
 
@@ -510,7 +511,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     setModalInfoGrupo(false);
   };
 
-  const abrirDireto = async (usuario: any) => {
+  const abrirDireto = async (usuario: UsuarioLogado) => {
     // 7.x (13/10/2026): clique duplo na mesma pessoa criava duas conversas (a lista só mostra a mais recente, e as mensagens se dividiam).
     if (abrindoConversaRef.current) return;
     abrindoConversaRef.current = true;

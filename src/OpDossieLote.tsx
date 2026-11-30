@@ -21,6 +21,7 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { podeVerValores } from './utils/permissoes';
 import { tratarFalhaDeArquivoNovo } from './VersaoNova';
 import { LinkOpl } from './AcnTabShared';
+import type { Opl } from './OpTipo';
 
 const fmtD  = (d: any) => diaBR(d);
 const fmtDH = (d: any) => (d ? new Date(d).toLocaleString('pt-BR') : '—');

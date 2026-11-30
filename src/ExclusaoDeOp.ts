@@ -7,9 +7,11 @@ import { supabase } from './supabaseClient';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { ehAdminOuGerente } from './utils/permissoes';
 import { logChange } from './AuditSystem';
+import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 /** Admin e qualquer perfil "Gerente ..." — a equipe do Comercial que só vale como gerente do setor NÃO exclui OP (o banco confere o perfil real). */
-export function podeExcluirOp(usuario: any): boolean {
+export function podeExcluirOp(usuario: UsuarioLogado): boolean {
   // 24/11/2026: também quem recebeu a caixa "Excluir OP" no cadastro (op_excluir confere a mesma marca no banco)
   return ehAdminOuGerente(usuario) || usuario?.pode_excluir_op === true;
 }
@@ -25,7 +27,7 @@ export async function conferirExclusaoDeOp(opId: string): Promise<ConferenciaDaE
 }
 
 /** A pergunta com o que acontece; devolve o motivo ou null (cancelou). Motivo curto demais não vale. */
-export function textoDaPergunta(op: any, c: ConferenciaDaExclusao): string {
+export function textoDaPergunta(op: Opl, c: ConferenciaDaExclusao): string {
   const bloco = (titulo: string, xs: string[]) => (xs.length ? `\n${titulo}\n${xs.map(x => '• ' + x).join('\n')}` : '');
   return [
     `Excluir a OP ${op.opl}?`,
@@ -40,7 +42,7 @@ export function textoDaPergunta(op: any, c: ConferenciaDaExclusao): string {
  * Fluxo completo da tela: confere, mostra o que acontece, pede o motivo e grava.
  * Devolve true quando a OP foi excluída (a tela fecha a janela e atualiza as listas).
  */
-export async function excluirOpComMotivo(op: any, usuario: any): Promise<boolean> {
+export async function excluirOpComMotivo(op: Opl, usuario: UsuarioLogado): Promise<boolean> {
   if (!podeExcluirOp(usuario)) { mostrarAviso('Só Admin, gerentes e quem recebeu essa permissão podem excluir uma OP.', 'atencao'); return false; }
   const c = await conferirExclusaoDeOp(op.id);
   if (c.erro) { mostrarAviso(`Não foi possível conferir o que está ligado à OP ${op.opl} (${c.erro}). Por segurança, nada foi excluído.`, 'erro'); return false; }

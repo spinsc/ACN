@@ -14,6 +14,7 @@ import { supabase } from './supabaseClient';
 import { logChange } from './AuditSystem';
 import { periodoDaViagem, seSobrepoem, textoDoPeriodo, type Periodo } from './ViagemConflitos';
 import { statusDaViagem } from './ViagemFluxo';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export const MOTIVOS_DE_USO = ['Buscar material', 'Levar material', 'Visita ou reunião externa', 'Reparo ou revisão do veículo', 'Outro'];
 
@@ -98,7 +99,7 @@ export async function lerReservasDaDemanda(demandaId: string): Promise<{ lista: 
 }
 
 /** Grava a reserva (nova ou editada). A editada só vale se ainda estiver ativa. */
-export async function gravarReserva(f: any, usuario: any): Promise<{ erro: string; id?: string }> {
+export async function gravarReserva(f: any, usuario: UsuarioLogado): Promise<{ erro: string; id?: string }> {
   const agora = new Date().toISOString();
   const por = usuario?.nome || usuario?.email || null;
   const linha = {
@@ -118,7 +119,7 @@ export async function gravarReserva(f: any, usuario: any): Promise<{ erro: strin
 }
 
 /** Cancela a reserva (nada se apaga): guarda quem, quando e o porquê. Só cancela se ainda estiver ativa. */
-export async function cancelarReserva(r: any, motivo: string, usuario: any): Promise<{ erro: string }> {
+export async function cancelarReserva(r: any, motivo: string, usuario: UsuarioLogado): Promise<{ erro: string }> {
   const agora = new Date().toISOString();
   const por = usuario?.nome || usuario?.email || null;
   const { data, error } = await supabase.from('frota_reservas').update({ status: 'cancelada', cancelada_em: agora, cancelada_por_nome: por, motivo_cancelamento: motivo || null, atualizado_em: agora, atualizado_por_nome: por })

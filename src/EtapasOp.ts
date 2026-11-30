@@ -16,6 +16,7 @@ import { ehVendaComposta, setoresPendentes, STATUS_DE_SEPARACAO, SETOR_TELECOM }
 import { marcosDaOp } from './OpVinculos';
 import { diaISO, hojeISO } from './Interface';
 import { supabase } from './supabaseClient';
+import type { Opl } from './OpTipo';
 
 export type EtapaOp = {
   match: string[];
@@ -117,7 +118,7 @@ export function diasDesde(data: any): number | null {
  *  3. Nada: devolve null e a tela escreve "sem registro".
  * `logs` é a linha do tempo em ordem crescente (OpVinculos.linhaDoTempo).
  */
-export function desdeQuandoNaEtapa(op: any, logs: any[] = []): { data: string; fonte: 'evento' | 'marco'; marco?: string } | null {
+export function desdeQuandoNaEtapa(op: Opl, logs: any[] = []): { data: string; fonte: 'evento' | 'marco'; marco?: string } | null {
   const status = op?.status_geral;
   for (let i = (logs || []).length - 1; i >= 0; i--) {
     const l = logs[i];
@@ -167,7 +168,7 @@ export async function desdeQuandoEmLote(ids: string[]): Promise<Map<string, stri
 
 /** "Desde quando" de uma OP da lista: a data do evento (se a função do banco achou uma),
  *  senão o último marco registrado na própria OP, marcado como aproximado. */
-export function desdeQuandoDaLista(op: any, dataDoEvento?: string | null) {
+export function desdeQuandoDaLista(op: Opl, dataDoEvento?: string | null) {
   if (dataDoEvento) return { data: dataDoEvento, fonte: 'evento' as const };
   return desdeQuandoNaEtapa(op, []);
 }

@@ -18,6 +18,7 @@
 import { temPoderDeGerente } from './utils/permissoes';
 import { assinaturaDoRoteiro } from './ViagemRota';
 import { faltaDaVerba } from './ViagemVerba';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export type StatusViagem = 'aberta' | 'em_aprovacao' | 'provisionamento' | 'andamento' | 'finalizada' | 'nao_aprovada';
 export type FamiliaSelo = 'ok' | 'atencao' | 'erro' | 'info' | 'neutro' | 'marca';
@@ -54,13 +55,13 @@ export type Movimento = {
 };
 
 /** Quem manda a viagem para a frente a partir de cada coluna (voltar e recusar têm a conta própria, abaixo). */
-function podeAvancar(de: StatusViagem, usuario: any): boolean {
+function podeAvancar(de: StatusViagem, usuario: UsuarioLogado): boolean {
   if (de === 'em_aprovacao') return temPoderDeGerente(usuario);
   return true;   // aberta, provisionamento e andamento: quem tem a aba de Viagens
 }
 
 /** Os passos que ESTA pessoa pode dar a partir da coluna em que a viagem está. */
-export function movimentosDaViagem(v: any, usuario: any): Movimento[] {
+export function movimentosDaViagem(v: any, usuario: UsuarioLogado): Movimento[] {
   const de = statusDaViagem(v);
   const direcao = temPoderDeGerente(usuario);
   const l: Movimento[] = [];
@@ -84,7 +85,7 @@ export function movimentosDaViagem(v: any, usuario: any): Movimento[] {
 }
 
 /** Soltar o cartão numa coluna (arrastar): o passo que leva até ela, ou o porquê de não poder. */
-export function movimentoParaAColuna(v: any, destino: string, usuario: any): { movimento?: Movimento; porque?: string } {
+export function movimentoParaAColuna(v: any, destino: string, usuario: UsuarioLogado): { movimento?: Movimento; porque?: string } {
   const de = statusDaViagem(v);
   if (de === destino) return {};
   const m = movimentosDaViagem(v, usuario).find(x => x.para === destino);
@@ -142,7 +143,7 @@ export function faltaParaMover(v: any, para: StatusViagem, travasExtras: string[
 export type PermissoesDaViagem = { base: boolean; adaptacao: boolean; comercial: boolean; financeiro: boolean };
 
 /** Admin ou lista de abas vazia = todas as abas (a mesma regra do menu). */
-export function temAbaDe(usuario: any, ...ids: string[]): boolean {
+export function temAbaDe(usuario: UsuarioLogado, ...ids: string[]): boolean {
   if (usuario?.perfil === 'Admin') return true;
   const abas = usuario?.abas_permitidas;
   if (!Array.isArray(abas) || abas.length === 0) return true;
@@ -153,7 +154,7 @@ export function temAbaDe(usuario: any, ...ids: string[]): boolean {
  * base = roteiro, custos e dados da viagem (a aba Viagens); adaptacao = equipe, veículo e km (a aba Adaptação); comercial = serviço e contrato (CRM, Licitações ou Comercial);
  * financeiro = verba, pedágio e hotel (a aba Financeiro). A direção (Admin, gerentes e a equipe do Comercial/CRM e Licitações como gerente do setor) preenche tudo.
  */
-export function permissoesDaViagem(usuario: any): PermissoesDaViagem {
+export function permissoesDaViagem(usuario: UsuarioLogado): PermissoesDaViagem {
   const direcao = temPoderDeGerente(usuario);
   return {
     base: direcao || temAbaDe(usuario, 'viagens'),

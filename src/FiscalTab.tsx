@@ -18,6 +18,7 @@ import CorrigirDataDaNotaModal from './CorrigirDataDaNotaModal';
 import { equipamentoDaOsParaOFiscal, dataDeFaturamentoDaNota, STATUS_AGUARDANDO_NOTA, STATUS_OS_FATURADA } from './SacFluxo';
 import { SeloFluxosDoLote } from './FluxoMistoTela';
 import { resolverDataDaNota, avisoDaDataRetroativa, textoDaDataNoHistorico, instanteDaNota, lerFechamentosAprovadosDoMes } from './DataDaNota';
+import type { Opl } from './OpTipo';
 
 const semDado = (v: any) => !v || !String(v).trim();
 const STATUS_FATURADA = ['Faturado e Disponivel para Entrega', 'Faturado'];
@@ -282,7 +283,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     fetchAll();
   };
 
-  const faturar = async (opl: any) => {
+  const faturar = async (opl: Opl) => {
     // OP que saiu em remessas (2 ou mais): uma NF-e para todas (o campo de sempre) ou, se o Fiscal ligou, uma NF-e por remessa; a OP guarda os números distintos juntos ("111 / 222")
     const rems = remessasPorOp.get(opl.id) || [];
     const porRemessa = rems.length >= 2 && oplsNfPorRemessa.has(opl.id);

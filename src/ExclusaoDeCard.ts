@@ -4,12 +4,13 @@
 // Decidido com o usuário: com OP lançada ou formação de preços vinculada o card NÃO é excluído (bloqueia e diz o que está ligado). Acrescentei dois bloqueios pelo mesmo motivo
 // (apagar levaria junto dado de faturamento/execução): OS lançada a partir do card e vendas/adesões registradas nele.
 import { supabase } from './supabaseClient';
+import type { UsuarioLogado } from './UsuarioLogado';
 
-export function podeExcluirCardComercial(usuario: any): boolean {
+export function podeExcluirCardComercial(usuario: UsuarioLogado): boolean {
   const p = String(usuario?.perfil || '');
   return p === 'Admin' || p === 'Gerente Comercial';
 }
-export function podeExcluirLicitacao(usuario: any): boolean {
+export function podeExcluirLicitacao(usuario: UsuarioLogado): boolean {
   const p = String(usuario?.perfil || '');
   return p === 'Admin' || p === 'Gerente de Licitações';
 }

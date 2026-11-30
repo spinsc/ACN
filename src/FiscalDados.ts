@@ -11,9 +11,11 @@ import {
   erroDoFiscalCliente, fiscalClienteParaGravar, erroDoFiscalItem, fiscalItemParaGravar, erroDoEmitente, emitenteParaGravar,
   erroDaTransportadora, transportadoraParaGravar, soDigitos,
 } from './FiscalRegras';
+import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 const TAMANHO_DO_BLOCO = 150;
-const idDe = (usuario: any) => usuario?.id || null;   // currentUser.id é o auth_usuarios.id (plano "pessoa é o ID")
+const idDe = (usuario: UsuarioLogado) => usuario?.id || null;   // currentUser.id é o auth_usuarios.id (plano "pessoa é o ID")
 
 // ── Cliente ──
 /** Os dados fiscais de uma lista de clientes (por id). Cliente sem linha = ninguém preencheu ainda. */
@@ -35,7 +37,7 @@ export async function lerTodosOsFiscaisDosClientes() {
 }
 
 /** Grava (ou refaz) os dados fiscais de UM cliente. Devolve `{ ok, erro, linha }`. */
-export async function salvarFiscalDoCliente(clienteId: string, form: any, usuario: any, antes: any = null) {
+export async function salvarFiscalDoCliente(clienteId: string, form: any, usuario: UsuarioLogado, antes: any = null) {
   const recusa = erroDoFiscalCliente(form);
   if (recusa) return { ok: false, erro: recusa, linha: null };
   const dados = fiscalClienteParaGravar(form, idDe(usuario));
@@ -64,7 +66,7 @@ export async function lerTodosOsFiscaisDosItens() {
   catch (e: any) { return { mapa, erro: explicarErroDoBanco(e) }; }
 }
 
-export async function salvarFiscalDoItem(itemId: string, form: any, usuario: any, antes: any = null) {
+export async function salvarFiscalDoItem(itemId: string, form: any, usuario: UsuarioLogado, antes: any = null) {
   const recusa = erroDoFiscalItem(form);
   if (recusa) return { ok: false, erro: recusa, linha: null };
   const dados = fiscalItemParaGravar(form, idDe(usuario));
@@ -79,7 +81,7 @@ export async function salvarFiscalDoItem(itemId: string, form: any, usuario: any
  * Aplica a MESMA resposta a vários itens de uma vez (a origem 0 a todos os nacionais, "não é monofásico", "CEST não se aplica"). Só os campos de `campos` mudam: o resto do
  * que cada item já tinha fica como está (o `upsert` atualiza só as colunas enviadas). Devolve quantos itens o banco confirmou.
  */
-export async function aplicarFiscalEmLote(itemIds: string[], campos: { origem_fiscal?: number | null; monofasico?: boolean | null; cest_nao_se_aplica?: boolean }, usuario: any) {
+export async function aplicarFiscalEmLote(itemIds: string[], campos: { origem_fiscal?: number | null; monofasico?: boolean | null; cest_nao_se_aplica?: boolean }, usuario: UsuarioLogado) {
   const ids = [...new Set((itemIds || []).filter(Boolean))];
   if (!ids.length) return { ok: false, erro: 'Nenhum item escolhido.', gravados: 0 };
   const mudanca: any = {};
@@ -114,7 +116,7 @@ export async function lerEmitentes() {
   return { lista: error ? [] : (data || []), erro: error ? explicarErroDoBanco(error) : '' };
 }
 
-export async function salvarEmitente(id: string, form: any, usuario: any, antes: any = null) {
+export async function salvarEmitente(id: string, form: any, usuario: UsuarioLogado, antes: any = null) {
   const recusa = erroDoEmitente(form);
   if (recusa) return { ok: false, erro: recusa, linha: null };
   const { data, error } = await supabase.from('fiscal_emitentes').update(emitenteParaGravar(form, idDe(usuario))).eq('id', id).select('*');
@@ -130,7 +132,7 @@ export async function lerTransportadoras() {
   return { lista: error ? [] : (data || []), erro: error ? explicarErroDoBanco(error) : '' };
 }
 
-export async function salvarTransportadora(id: string | null, form: any, usuario: any, antes: any = null) {
+export async function salvarTransportadora(id: string | null, form: any, usuario: UsuarioLogado, antes: any = null) {
   const recusa = erroDaTransportadora(form);
   if (recusa) return { ok: false, erro: recusa, linha: null };
   const dados = transportadoraParaGravar(form, idDe(usuario));
@@ -145,7 +147,7 @@ export async function salvarTransportadora(id: string | null, form: any, usuario
   return { ok: true, erro: '', linha: data[0] };
 }
 
-export async function mudarAtivoDaTransportadora(t: any, ativo: boolean, usuario: any) {
+export async function mudarAtivoDaTransportadora(t: any, ativo: boolean, usuario: UsuarioLogado) {
   const { data, error } = await supabase.from('fiscal_transportadoras').update({ ativo, atualizado_em: new Date().toISOString(), atualizado_por_id: idDe(usuario) }).eq('id', t.id).select('id');
   if (error) return explicarErroDoBanco(error);
   if (!data?.length) return 'O banco não confirmou a mudança. Atualize a lista e tente de novo.';
@@ -177,7 +179,7 @@ const EVENTOS_POR_CHAMADA = 40;
  * Guarda no banco as notas, os eventos e as inutilizações de um lote lido pelo Conferidor. Cada chamada é tudo ou nada (a função do banco); o lote vai em várias chamadas e,
  * se uma falhar, as anteriores ficam guardadas (rodar de novo é seguro: o que já estava guardado não é regravado). Devolve os totais e quantas notas ficaram de fora por falta de dado.
  */
-export async function guardarNoArquivo(lote: any, emitentes: any[], usuario: any, aoProgredir?: (feitos: number, total: number) => void) {
+export async function guardarNoArquivo(lote: any, emitentes: any[], usuario: UsuarioLogado, aoProgredir?: (feitos: number, total: number) => void) {
   const totais: Record<string, number> = { novas: 0, atualizadas: 0, repetidas: 0, eventos_novos: 0, eventos_repetidos: 0, inutilizacoes_novas: 0, inutilizacoes_repetidas: 0, semDado: 0 };
   const notas: any[] = [];
   for (const n of lote.notas || []) {
@@ -313,7 +315,7 @@ export async function lerOpsParaLigar() {
  * Liga um conjunto de OPs a UM cliente do cadastro. Só toca as que AINDA estão sem ligação (`cliente_id is null` na própria gravação: duas pessoas não se atropelam) e confere
  * quantas linhas o banco confirmou. Nome e o resto da OP não mudam. Devolve `{ ok, erro, ligadas }`; `ligadas` < pedidas quer dizer que alguma OP já tinha sido ligada por outra pessoa.
  */
-export async function ligarOpsAoCliente(ops: any[], cliente: any, usuario: any) {
+export async function ligarOpsAoCliente(ops: any[], cliente: any, usuario: UsuarioLogado) {
   const lista = (ops || []).filter(o => o?.id);
   if (!lista.length) return { ok: false, erro: 'Nenhuma OP escolhida.', ligadas: 0 };
   if (!cliente?.id) return { ok: false, erro: 'Escolha o cliente do cadastro.', ligadas: 0 };
@@ -338,7 +340,7 @@ export async function ligarOpsAoCliente(ops: any[], cliente: any, usuario: any) 
  * As notas guardadas que uma OP cita (número digitado + empresa), os eventos delas (cancelamento) e o dicionário CNPJ → empresa. Só quem tem a aba Fiscal lê o arquivo (para os
  * outros o banco responde "nenhuma linha", não erro): quem chama NÃO deve mostrar "sem nota guardada" a quem não pode ler (use `podeVerArquivoFiscal`).
  */
-export async function lerNotasDaOp(op: any) {
+export async function lerNotasDaOp(op: Opl) {
   const vazio = { notas: [] as any[], eventos: [] as any[], codigoDoCnpj: new Map<string, string>(), erro: '' };
   const numeros = [...new Set(numerosDaNotaDaOp(op?.numero_nf))];
   if (!numeros.length) return vazio;

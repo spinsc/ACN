@@ -30,6 +30,7 @@ import { DossieLote, baseDoLote } from './OpDossieLote';
 import { QuadroComprasLigadas, podePedirCompraDaOp, usuarioAtual } from './ComprasLigadas';
 import { QuadroServicosLigados } from './TerceirosLigados';
 import { QuadroFiscalDaOp } from './FiscalProntidaoTela';
+import type { Opl } from './OpTipo';
 
 // Entrada, prazo e data do pedido são colunas do tipo date, e a data dos vínculos mistura date e data com hora: `diaBR` lê do texto a data pura e converte a que tem hora (R16, 05/10/2026; antes `new Date(d)`: 0 de 32 batiam com o banco).
 const fmtD   = (d: any) => diaBR(d);
@@ -492,7 +493,7 @@ export function RelDossieOp() {
   const [lote, setLote] = useState(null);
   const lotesAchados = (() => {
     const porBase = new Map();
-    (opcoes || []).forEach((op: any) => { if (/\/\d+$/.test(String(op.opl || '').trim())) porBase.set(baseDoLote(op.opl), (porBase.get(baseDoLote(op.opl)) || 0) + 1); });
+    (opcoes || []).forEach((op: Opl) => { if (/\/\d+$/.test(String(op.opl || '').trim())) porBase.set(baseDoLote(op.opl), (porBase.get(baseDoLote(op.opl)) || 0) + 1); });
     return [...porBase.entries()].filter(([, n]) => n > 1);
   })();
 
@@ -515,7 +516,7 @@ export function RelDossieOp() {
     }
   };
 
-  const abrir = async (op: any) => {
+  const abrir = async (op: Opl) => {
     setMontando(true); setErro('');
     try {
       const d = await carregarDossie(op.id);
@@ -553,7 +554,7 @@ export function RelDossieOp() {
           ))}
           <div className="acn-dos-opcoes-tit">{opcoes.length} OPs encontradas — escolha uma:</div>
           <div className="acn-dos-opcoes-lista">
-            {opcoes.map((op: any) => (
+            {opcoes.map((op: Opl) => (
               <Botao key={op.id} className="acn-dos-opcao" onClick={() => abrir(op)}>
                 <strong>{op.opl}</strong> — {op.cliente_nome || '—'} · {op.status_geral}
               </Botao>

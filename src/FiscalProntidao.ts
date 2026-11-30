@@ -6,6 +6,7 @@
 // que emite) e a OP não guarda o id do cadastro; os ITENS são `itens_vendidos[]`, com `item_id` em 87% das linhas (as outras se acham pelo nome); a EMPRESA é `faturamento_empresa` ("ACN" ou
 // "Detech"). Por isso a ligação com o cadastro é DITA em voz alta: cliente que não se acha (ou se acha em dois) é uma pendência com esse nome, nunca "pronta".
 import { faltasDoCliente, faltasDoItem, faltasDoEmitente, documentoValido, CAMPOS_FISCAIS_DO_CLIENTE, CAMPOS_FISCAIS_DO_ITEM, soDigitos } from './FiscalRegras.ts';
+import type { Opl } from './OpTipo';
 
 /** Tira o acento, a caixa e os espaços repetidos ("  Detech  Ltda" → "DETECH LTDA"). */
 export const chaveDoNome = (s: any): string => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
@@ -32,7 +33,7 @@ const rotuloDoCliente = Object.fromEntries(CAMPOS_FISCAIS_DO_CLIENTE.map(c => [c
 const rotuloDoItem = Object.fromEntries(CAMPOS_FISCAIS_DO_ITEM.map(c => [c.chave, c.rotulo]));
 
 /** As linhas vendidas da OP (a coluna é jsonb: lista; texto de JSON também é aceito). Linha sem nome e sem item é lixo e fica de fora. */
-export function linhasVendidas(op: any): any[] {
+export function linhasVendidas(op: Opl): any[] {
   let v = op?.itens_vendidos;
   if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = []; } }
   return (Array.isArray(v) ? v : []).filter(l => l && (l.item_id || String(l.nome || '').trim()));
@@ -46,7 +47,7 @@ export type AcheiOCliente = { situacao: 'achado' | 'sem_nome' | 'sem_cadastro' |
 /** Liga a OP a UM cliente do cadastro. Ordem (27/11/2026): 1) a ligação gravada na OP (`cliente_id`, escolhida na Nova OP ou pelo Fiscal) manda sobre tudo;
  *  2) o CPF/CNPJ da OP, quando tem e acha um só; 3) o nome idêntico (sem acento nem caixa). Dois iguais não se chuta.
  *  Id gravado que não está na lista lida NÃO cai no nome: a pessoa ligou um cadastro, e mostrar outro em silêncio seria faturar para o cliente errado. */
-export function acharCliente(op: any, clientes: any[]): AcheiOCliente {
+export function acharCliente(op: Opl, clientes: any[]): AcheiOCliente {
   if (op?.cliente_id) {
     const ligado = (clientes || []).find(c => String(c.id) === String(op.cliente_id));
     return ligado ? { situacao: 'achado', cliente: ligado, por: 'id' } : { situacao: 'sem_cadastro', cliente: null, por: 'id' };
@@ -82,7 +83,7 @@ export function acharItem(linha: any, catalogo: any[]): AcheiOItem {
 export type AcheiAEmpresa = { situacao: 'achada' | 'sem_empresa' | 'desconhecida'; emitente: any | null };
 
 /** A empresa que fatura: o `faturamento_empresa` da OP é o `codigo` do emitente ("ACN", "DETECH"), sem acento nem caixa. */
-export function acharEmitente(op: any, emitentes: any[]): AcheiAEmpresa {
+export function acharEmitente(op: Opl, emitentes: any[]): AcheiAEmpresa {
   const cod = chaveDoNome(op?.faturamento_empresa);
   if (!cod) return { situacao: 'sem_empresa', emitente: null };
   const e = (emitentes || []).find(x => chaveDoNome(x.codigo) === cod);
@@ -92,7 +93,7 @@ export function acharEmitente(op: any, emitentes: any[]): AcheiAEmpresa {
 const textoDeFalta = (chave: string, rotulos: Record<string, string>) => rotulos[chave] || chave;
 
 /** Junta o que falta para a OP virar nota. Não grava nem lê nada. */
-export function prontidaoDaOp(op: any, ctx: ContextoDaProntidao): Prontidao {
+export function prontidaoDaOp(op: Opl, ctx: ContextoDaProntidao): Prontidao {
   const pendencias: Pendencia[] = [];
 
   // ── empresa que fatura ──

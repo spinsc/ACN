@@ -1268,7 +1268,7 @@ function RelComissoes() {
   const emitirDocumentoPdf = async () => {
     setEmitindo(true);
     try {
-      let usuario: any = {}; try { usuario = JSON.parse(localStorage.getItem('user') || '{}'); } catch {}
+      let usuario: UsuarioLogado = {} as UsuarioLogado; try { usuario = JSON.parse(localStorage.getItem('user') || '{}'); } catch {}
       const modelo = montarModeloVendedores({ mesLabel: `${mesesLongos[Number(mesNumLabel)-1]} de ${anoLabel}`, comissoes, ops, valorDe, divisorDe, emitidoPor: usuario?.nome });
       await emitirDocumento(modelo);
     } catch (e) { if (!tratarFalhaDeArquivoNovo(e)) alert('Não foi possível gerar o documento: ' + (e?.message || e)); }
@@ -1495,7 +1495,7 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes?: any; labelMes?
   const emitirDocumentoPdf = async () => {
     setEmitindo(true);
     try {
-      let usuario: any = {}; try { usuario = JSON.parse(localStorage.getItem('user') || '{}'); } catch {}
+      let usuario: UsuarioLogado = {} as UsuarioLogado; try { usuario = JSON.parse(localStorage.getItem('user') || '{}'); } catch {}
       const modelo = montarModeloTecnicos({ periodo, ...rotuloComissaoTecnicos({ modoFatura: situacao, filtroOrigem: origem }), tecnicos: dados, grupos, semTecnico, aprovados, emitidoPor: usuario?.nome });
       await emitirDocumento(modelo);
     } catch (e) { if (!tratarFalhaDeArquivoNovo(e)) alert('Não foi possível gerar o documento: ' + (e?.message || e)); }

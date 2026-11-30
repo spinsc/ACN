@@ -39,6 +39,7 @@ import {
   mdiContentSaveOutline, mdiCheckCircleOutline, mdiSendOutline, mdiPlus, mdiDeleteOutline, mdiAccountWrenchOutline,
   mdiBellOutline,
 } from '@mdi/js';
+import type { Opl } from './OpTipo';
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, aberta pelo botão do Almoxarifado (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
 import { PainelEstoque, PainelFabricacaoRecebimento, baixarKitDaOp, textoDaBaixa, faltaDeEstoqueNoKit, textoFaltaEstoque, reservaDeOutrasNoKit, textoReservaDeOutras, saldosDoKit } from './Estoque';
@@ -236,7 +237,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (!silent) setLoading(false);
   };
 
-  const setAlmox = async (opl: any, statusAlmox: any, statusGeral: any, obs='', extra={}) => {
+  const setAlmox = async (opl: Opl, statusAlmox: any, statusGeral: any, obs='', extra={}) => {
     const agora = new Date().toISOString();
     const { error: erroOp } = await supabase.from('oples').update({
       status_almox: statusAlmox,
@@ -335,7 +336,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // sem lista (kit já conferido antes), a caixa de texto continua sendo a única — como sempre foi.
   const seriaisDaEmbalagem = (f: any) => (conferencia.length ? textoDosSeriais(conferencia, f.seriais) : String(f.seriais || '').trim());
 
-  const abrirModalEmbalagem = async (opl: any) => {
+  const abrirModalEmbalagem = async (opl: Opl) => {
     // venda composta (Telecom, T3, 22/10/2026): a BOM é do material de adaptação, então o checklist de separação é da parte do Almoxarifado; a do Telecom não tem checklist
     const composta = ehVendaComposta(opl);
     // se o kit já foi conferido (kiting em lote), não pede de novo
@@ -826,7 +827,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
 
   // E3: o último complemento fecha a OP. Não nasce frete novo (cada remessa já tem o seu): se algum frete ainda não saiu a OP espera por ele, senão vai para a liberação comercial.
-  const concluirDepoisDoComplemento = async (opl: any) => {
+  const concluirDepoisDoComplemento = async (opl: Opl) => {
     const ab = await contarFretesQueNaoSairam(opl.id);
     if (ab.erro) { mostrarAviso(`O complemento foi registrado, mas não consegui conferir os fretes (${ab.erro}); a OP ${opl.opl} continua na fila. Abra o complemento de novo para concluir.`, 'atencao'); return; }
     const statusDepois = ab.abertos > 0 ? 'Aguardando Cotacao Frete' : statusDeLiberacaoComercial(opl);
@@ -882,7 +883,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     fetchAll(true);
   };
 
-  const abrirModalSeriais = async (opl: any, pendenciaSanada=false) => {
+  const abrirModalSeriais = async (opl: Opl, pendenciaSanada=false) => {
     const linhas = conferenciaInicial(opl);
     setConferencia(linhas);
     setSaldosKit({});
@@ -1013,7 +1014,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
 
   // Pendencia sanada tambem libera o kit — passa pelo mesmo modal de seriais.
-  const sanarPendencia = (opl: any) => abrirModalSeriais(opl, true);
+  const sanarPendencia = (opl: Opl) => abrirModalSeriais(opl, true);
 
   // Numero base de uma OP desmembrada: "A1419.2607/02" -> "A1419.2607".
   const baseOplDe = (opl: any) => (opl || '').replace(/\/\d+$/, '');

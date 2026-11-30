@@ -8,13 +8,15 @@ import React, { useState, useRef } from 'react';
 import { Botao, Faixa } from './Interface';
 import { confirmar } from './Feedback';
 import { motivoQueNaoAciona, podeAcionarChegada, registrarChegadaDoVeiculo, explicacaoDaEntrega, diaEmBrasilia, dataBr } from './ChegadaDoVeiculo';
+import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 const horaBr = (instante: any) => {
   const t = new Date(instante);
   return isNaN(t.getTime()) ? '' : t.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 };
 
-export function ChegadaDoVeiculo({ opl, usuario, aoRegistrar }: { opl: any; usuario: any; aoRegistrar?: () => void }) {
+export function ChegadaDoVeiculo({ opl, usuario, aoRegistrar }: { opl: Opl; usuario: UsuarioLogado; aoRegistrar?: () => void }) {
   const [gravando, setGravando] = useState(false);
   const [resultado, setResultado] = useState<any>(null);
   const emCurso = useRef(false);   // clique duplo: a gravação demora e o botão só desliga depois

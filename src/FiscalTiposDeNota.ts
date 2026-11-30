@@ -6,6 +6,7 @@
 // (categoria GENERICO: instalação, plotagem, película...) saíram em NFS-e em 30 de 33; as que vendem produto e serviço, nas duas notas em 15 de 19; as só de produto, em NF-e em 29 de 34
 // (9 com as duas). Já 203 OPs com nota nunca tiveram itens lançados (OPs antigas): para elas o sistema NÃO sabe, e diz isso em vez de chutar.
 import { linhasVendidas, acharItem, ehGenerico, chaveDoNome } from './FiscalProntidao.ts';
+import type { Opl } from './OpTipo';
 
 export type BaseDaRegra = 'historico' | 'a_confirmar';
 export type OrigemDeNota = {
@@ -48,7 +49,7 @@ export type NotasQueAOpPede = {
 const ehFrete = (nome: any) => /\bFRETE\b|TRANSPORTE DE MERCADORIA/.test(chaveDoNome(nome));
 
 /** O que a OP vende e, por isso, que notas ela pede. Usa o mesmo cadastro da prontidão (`catalogo` = itens que as OPs citam). Sem item lançado, `indefinida`: nunca se inventa. */
-export function notasQueAOpPede(op: any, catalogo: any[]): NotasQueAOpPede {
+export function notasQueAOpPede(op: Opl, catalogo: any[]): NotasQueAOpPede {
   const linhas = linhasVendidas(op);
   let produtos = 0, servicos = 0, fretes = 0, naoSei = 0;
   for (const l of linhas) {
@@ -83,7 +84,7 @@ export type ConferenciaDasNotas = {
 };
 
 /** Compara o que a OP pede com os números que o Fiscal informou (`numero_nf` = NF-e, `numero_nf_servico` = NFS-e). Só informa: o Fiscal pode ter motivo (vendeu só o material, por exemplo). */
-export function conferirNotasInformadas(pede: NotasQueAOpPede, op: any): ConferenciaDasNotas {
+export function conferirNotasInformadas(pede: NotasQueAOpPede, op: Opl): ConferenciaDasNotas {
   const material = String(op?.numero_nf ?? '').trim();
   const servico = String(op?.numero_nf_servico ?? '').trim();
   const informadas = { material, servico };

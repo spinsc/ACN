@@ -13,6 +13,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoCompras as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export type SituacaoDaEntrega = 'aguardando' | 'divergencia' | 'recebida';
 
@@ -171,7 +172,7 @@ export function erroDasDatas(datas: DataDeFornecedor[], coleta = false): string 
  * ainda sem recebimento pelas novas (a data de antes fica no histórico do pedido); com recebimento já registrado, recusa (o material já entrou).
  * Devolve `erro` com a frase para a pessoa; a compra em si já foi gravada, e o pedido sem linhas segue valendo como uma entrega só.
  */
-export async function gravarEntregas(pedidoId: string, datas: DataDeFornecedor[], user: any): Promise<{ erro: string | null }> {
+export async function gravarEntregas(pedidoId: string, datas: DataDeFornecedor[], user: UsuarioLogado): Promise<{ erro: string | null }> {
   const { data: antigas, error: erroLer } = await supabase.from('compras_entregas').select('id,situacao').eq('pedido_id', pedidoId);
   if (erroLer) return { erro: explicarErroDoBanco(erroLer) };
   if ((antigas || []).some((l: any) => l.situacao === 'recebida')) return { erro: 'este pedido já tem fornecedor recebido; as datas de quem já chegou não podem ser refeitas' };
@@ -191,7 +192,7 @@ export async function gravarEntregas(pedidoId: string, datas: DataDeFornecedor[]
 const hojeLocal = () => new Date().toLocaleDateString('sv-SE');
 
 export type RecebimentoDaEntrega = {
-  confere: boolean; numero_nf: string; data_recebimento_real: string; quantidade_recebida: number | null; observacoes?: string | null; user: any;
+  confere: boolean; numero_nf: string; data_recebimento_real: string; quantidade_recebida: number | null; observacoes?: string | null; user: UsuarioLogado;
 };
 
 /** O que o pedido guarda do recebimento (as colunas `numero_nf`, `data_recebimento_real`, `quantidade_recebida` e `tem_divergencia` que já existiam nele). */
@@ -340,7 +341,7 @@ export type MudancaDeData = { fornecedor: string; de: string | null; para: strin
  *    o corrigido com a nova) e o pedido guarda a data mais distante.
  * `todas` são as entregas do pedido como a tela as mostra.
  */
-export async function salvarDatasDasEntregas(pedido: any, todas: Entrega[], novas: Record<string, string>, user: any): Promise<{ erro: string | null; mudancas: MudancaDeData[] }> {
+export async function salvarDatasDasEntregas(pedido: any, todas: Entrega[], novas: Record<string, string>, user: UsuarioLogado): Promise<{ erro: string | null; mudancas: MudancaDeData[] }> {
   const mudancas: { entrega: Entrega; de: string | null; para: string }[] = [];
   for (const e of todas) {
     if (e.situacao === 'recebida') continue;
@@ -425,7 +426,7 @@ export async function marcarAvisoDaEntrega(pedido: any, entrega: Entrega): Promi
  *  • entrega virtual de um fornecedor só: não há o que marcar na entrega; o aviso do pedido é reaberto e a movimentação do pedido, que o histórico atualiza, silencia o alerta.
  * `todas` são as entregas do pedido como o alerta as viu.
  */
-export async function registrarPosicaoDaEntrega(pedido: any, entrega: Entrega, todas: Entrega[], user: any): Promise<{ erro: string | null }> {
+export async function registrarPosicaoDaEntrega(pedido: any, entrega: Entrega, todas: Entrega[], user: UsuarioLogado): Promise<{ erro: string | null }> {
   const agora = new Date().toISOString();
   if (entrega.id) {
     const { data, error } = await supabase.from('compras_entregas').update({ posicao_em: agora, alerta_mencionado_em: null }).eq('id', entrega.id).neq('situacao', 'recebida').select('id');

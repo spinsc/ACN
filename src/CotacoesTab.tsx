@@ -15,6 +15,7 @@ import { mdiTimerSand, mdiLinkVariant, mdiFormatListBulleted, mdiChartBar, mdiPl
   mdiWeb, mdiPrinterOutline, mdiCameraOutline, mdiEmailOutline, mdiPackageVariantClosed, mdiMagnify } from '@mdi/js';
 import { perfilComPoderes } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 // ─── Constantes ──────────────────────────────────────────────────────────────
 const SUPABASE_URL = 'https://qgemelnuqdilnggxmrdw.supabase.co';
@@ -619,7 +620,7 @@ function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
     }, 260);
   };
 
-  const vincularOp = (op: any) => umaVezDetalhe(async () => {
+  const vincularOp = (op: Opl) => umaVezDetalhe(async () => {
     setVinculando(true);
     const novoRow = { opl_id: op.id, opl_numero: op.opl, status: 'vinculada' };
     const { error } = await supabase.from('cotacoes_precos').update(novoRow).eq('id', cotacao.id);

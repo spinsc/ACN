@@ -31,6 +31,7 @@ import { anexarValoresDaOp } from './OpValores';
 import { documentoDaOp, valorDaNfDaOp, formatarDocumento, erroDoDocumentoDoCliente, RODAPE_DA_ORIGEM } from './ClienteDocumentoOp';
 import { lerClientesDasOps, gravarDocumentoDaOp, pedirDocumentoAoVendedor } from './ClienteDocumentoOpDados';   // 27/11/2026: CPF/CNPJ do cliente e valor da NF-e na janela do frete
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 
 const TIPOS_MANIFESTO = ['Recebimento','Envio','Transferencia'];
@@ -247,7 +248,7 @@ function OplAutocompleteFrete({ value, onSelect }: any) {
     }, 300);
   };
 
-  const selecionar = (op: any) => {
+  const selecionar = (op: Opl) => {
     setQuery(op.opl);
     setAberto(false);
     setRes([]);

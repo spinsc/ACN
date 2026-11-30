@@ -20,6 +20,7 @@ import { LinkOpl } from './AcnTabShared';
 import { Botao, Selo, Tag, hojeISO, diaISO } from './Interface';
 import { statusDaViagem, rotuloDoStatus } from './ViagemFluxo';
 import { mdiSwapVertical, mdiMessageTextOutline, mdiAccountGroupOutline, mdiPlay, mdiCheck, mdiTrayArrowDown, mdiChevronUp, mdiChevronDown } from '@mdi/js';
+import type { Opl } from './OpTipo';
 
 const maisDias = (n: any) => { const d = new Date(); d.setDate(d.getDate() + n); return diaISO(d); };
 const fmt = (d: any) => (d ? d.split('-').reverse().join('/') : '—');

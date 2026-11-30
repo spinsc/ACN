@@ -10,22 +10,23 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { supabase } from './supabaseClient';
 import { STATUS_COTACAO_FRETE } from './FluxoEntrega';
+import type { Opl } from './OpTipo';
 
 /** Quantas unidades a OP vendeu (a "quantidade"; no mínimo 1). */
-export const unidadesDaOp = (opl: any): number => Math.max(1, Math.floor(Number(opl?.quantidade) || 1));
+export const unidadesDaOp = (opl: Opl): number => Math.max(1, Math.floor(Number(opl?.quantidade) || 1));
 
 /** Unidades que já saíram em remessas (as canceladas não contam). */
 export const unidadesEnviadas = (remessas: any[]): number =>
   (remessas || []).filter(r => !r.cancelada).reduce((s, r) => s + (Number(r.unidades) || 0), 0);
 
 /** Quantas unidades ainda faltam sair. */
-export const saldoDeUnidades = (opl: any, remessas: any[]): number => Math.max(0, unidadesDaOp(opl) - unidadesEnviadas(remessas));
+export const saldoDeUnidades = (opl: Opl, remessas: any[]): number => Math.max(0, unidadesDaOp(opl) - unidadesEnviadas(remessas));
 
 /** O número da próxima remessa: o maior número já usado (inclusive de remessa cancelada) + 1 — um número nunca é reaproveitado. */
 export const proximoNumeroDeRemessa = (remessas: any[]): number => (remessas || []).reduce((m, r) => Math.max(m, Number(r.numero) || 0), 0) + 1;
 
 /** "Enviadas 2 de 5 unidades (1 remessa) — faltam 3". Vazio quando a OP não teve nenhuma remessa. */
-export function resumoDeRemessas(opl: any, remessas: any[]): string {
+export function resumoDeRemessas(opl: Opl, remessas: any[]): string {
   const ativas = (remessas || []).filter(r => !r.cancelada);
   if (!ativas.length) return '';
   const total = unidadesDaOp(opl), env = unidadesEnviadas(ativas), falta = Math.max(0, total - env);
@@ -62,7 +63,7 @@ export function oFreteLiberaAOp({ temRemessas, outrosFretesAbertos }: { temRemes
   return !temRemessas || outrosFretesAbertos === 0;
 }
 
-export const descricaoDaRemessa = (opl: any, numero: number, unidades: number): string =>
+export const descricaoDaRemessa = (opl: Opl, numero: number, unidades: number): string =>
   `remessa ${numero} (${unidades} de ${unidadesDaOp(opl)} un.)`;
 
 // ── Envio parcial com kit incompleto (E1, pedido do usuário em 29/10/2026, OP A1562.2610) ─────────────────────────────────────────────────────────────────────
@@ -73,7 +74,7 @@ export const descricaoDaRemessa = (opl: any, numero: number, unidades: number): 
 export type ItemFaltando = { item_id: string | null; nome: string; codigo: string | null; por_kit: number; unidades: number };
 
 /** O que a pessoa pode escolher como "faltando": os itens da BOM da OP (um por nome; a BOM guarda a quantidade da OP inteira, aqui só importa o nome e o código). */
-export function itensEscolhiveisDaBom(opl: any): { chave: string; item_id: string | null; nome: string; codigo: string | null }[] {
+export function itensEscolhiveisDaBom(opl: Opl): { chave: string; item_id: string | null; nome: string; codigo: string | null }[] {
   const vistos = new Set<string>(); const lista: any[] = [];
   for (const b of Array.isArray(opl?.bom_itens) ? opl.bom_itens : []) {
     const nome = String(b?.nome || '').trim(); if (!nome) continue;

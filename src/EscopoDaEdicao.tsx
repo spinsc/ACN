@@ -8,9 +8,10 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
 import { baseDoLoteDe, sufixoDoLoteDe, ehUnidadeDeLote } from './EdicaoDeLote';
 import { Botao, Faixa } from './Interface';
+import type { Opl } from './OpTipo';
 
 /** Quantas unidades tem o lote desta OP (0 se a OP não é de lote). Só a contagem; leitura que falha vale como "não sei" (null). */
-export function useTamanhoDoLote(opl: any): number | null {
+export function useTamanhoDoLote(opl: Opl): number | null {
   const [n, setN] = useState<number | null>(0);
   useEffect(() => {
     if (!ehUnidadeDeLote(opl)) { setN(0); return; }

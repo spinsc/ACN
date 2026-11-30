@@ -90,9 +90,9 @@ function getWeekDays(ref: Date) {
 }
 
 // 10/11/2026 (pedido do usuário): o calendário diz quem criou cada compromisso — quem recebe um compromisso criado por outra pessoa não tinha como saber de quem veio.
-const nomeDoCriador = (c: any, usuario: any) =>
+const nomeDoCriador = (c: any, usuario: UsuarioLogado) =>
   (c.usuario_email && usuario?.email && c.usuario_email === usuario.email) ? 'você' : (c.usuario_nome || c.usuario_email || '—');
-const dicaDoEvento = (ev: any, usuario: any) => ev.tipo === 'compromisso' ? ev.titulo + ' — criado por ' + nomeDoCriador(ev.raw, usuario) : ev.titulo;
+const dicaDoEvento = (ev: any, usuario: UsuarioLogado) => ev.tipo === 'compromisso' ? ev.titulo + ' — criado por ' + nomeDoCriador(ev.raw, usuario) : ev.titulo;
 
 const fmtDiaLongo = (d: Date) => d.toLocaleDateString('pt-BR', {
   weekday: 'long', day: '2-digit', month: 'long', year: 'numeric',

@@ -26,6 +26,7 @@ import { CampoCep } from './CampoCep';
 import { conferirCepAntesDeSalvar, cepParaGravar } from './Cep';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 const n = (v: any) => Number(String(v ?? '').replace(',', '.')) || 0;
 const fmtQ = (v: any) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
@@ -164,7 +165,7 @@ async function formacaoDaLicitacao(licitacaoId: any) {
 
 /** Liga o pedido à OP que acabou de ser criada. Devolve { ok, erro }; "0 linhas" conta como falha: o pedido continuaria
  *  oferecendo "Gerar OP" e uma segunda OP seria criada para o mesmo pedido. */
-export async function ligarPedidoAOp(pedidoId: any, op: any) {
+export async function ligarPedidoAOp(pedidoId: any, op: Opl) {
   const base = String(op?.opl || '').replace(/\/\d+$/, '');   // lote: liga ao número base
   const { data, error } = await supabase.from('licitacao_pedidos').update({ opl_id: op.id, opl: base }).eq('id', pedidoId).select('id');
   if (error) return { ok: false, erro: explicarErroDoBanco(error) };
@@ -332,7 +333,7 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: any; currentU
     try { localStorage.setItem('acn_nova_op_prefill', JSON.stringify(prefill)); } catch {}
     setOpPara(pedido);
   };
-  const aoCriarOp = async (op: any, tipo: any) => {
+  const aoCriarOp = async (op: Opl, tipo: any) => {
     if (!opPara) return;
     if (tipo && tipo !== 'op') {
       mostrarAviso(`Foi criada uma ${String(tipo).toUpperCase()}, e não uma OP: o pedido continua sem OP. Se queria a OP, use "Gerar OP" de novo.`, 'atencao');

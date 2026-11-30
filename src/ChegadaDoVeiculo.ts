@@ -12,6 +12,8 @@
 import { supabase } from './supabaseClient';
 import { soEnvio, TIPO_VENDA_ENVIO } from './FluxoEntrega';
 import { ehAdminOuGerente } from './utils/permissoes';
+import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 /** O teto é o mesmo do banco (constraint oples_prazo_dias_apos_chegada_ck): 10 anos de prazo já é erro de digitação. */
 export const MAX_DIAS_APOS_CHEGADA = 3650;
@@ -64,7 +66,7 @@ export const dataBr = (diaISO: any): string => {
  * De que dia a entrega conta, e por quê: a chegada de verdade, se o botão já foi acionado; senão a previsão de chegada, se alguém a informou;
  * senão ainda não dá para calcular. É a mesma regra do gatilho do banco.
  */
-export function baseDaEntrega(op: any): { dia: string | null; origem: 'real' | 'previsao' | 'nenhuma' } {
+export function baseDaEntrega(op: Opl): { dia: string | null; origem: 'real' | 'previsao' | 'nenhuma' } {
   if (op?.veiculo_chegou_em) return { dia: diaEmBrasilia(op.veiculo_chegou_em), origem: 'real' };
   const prev = String(op?.data_chegada_veiculo ?? '').slice(0, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(prev)) return { dia: prev, origem: 'previsao' };
@@ -72,7 +74,7 @@ export function baseDaEntrega(op: any): { dia: string | null; origem: 'real' | '
 }
 
 /** A frase que explica a data de entrega da OP, para a janela ("chegada em 10/12/2026 + 30 dias"). Vazia se a OP não usa dias. */
-export function explicacaoDaEntrega(op: any): string {
+export function explicacaoDaEntrega(op: Opl): string {
   const dias = diasParaGravar(op?.prazo_dias_apos_chegada);
   if (dias === null) return '';
   const { dia, origem } = baseDaEntrega(op);
@@ -86,7 +88,7 @@ export function explicacaoDaEntrega(op: any): string {
 /** As abas de quem recebe e acompanha o carro: SAC (quem normalmente recebe no pátio), PCP, Adaptação e o Comercial, mais Admin e gerentes. */
 const ABAS_QUE_ACIONAM = ['sac', 'pcp', 'producao', 'crm', 'comercial'];
 
-export function podeAcionarChegada(usuario: any): boolean {
+export function podeAcionarChegada(usuario: UsuarioLogado): boolean {
   if (!usuario) return false;
   if (ehAdminOuGerente(usuario)) return true;
   const abas = usuario?.abas_permitidas;
@@ -96,7 +98,7 @@ export function podeAcionarChegada(usuario: any): boolean {
 const STATUS_FORA = ['Cancelado', 'Faturado', 'Entregue', 'Finalizado', 'Concluido', 'Concluído'];
 
 /** Por que o botão não vale para esta OP (texto para a pessoa), ou null se vale. A OP que já foi marcada mostra a chegada, não o botão. */
-export function motivoQueNaoAciona(op: any): string | null {
+export function motivoQueNaoAciona(op: Opl): string | null {
   if (!op) return 'OP não encontrada.';
   if (op.tipo_projeto === TIPO_VENDA_ENVIO || soEnvio(op.fluxo_entrega)) return 'Esta OP é de envio de material: não há veículo para chegar.';
   if (STATUS_FORA.includes(String(op.status_geral || ''))) return `A OP está ${String(op.status_geral).toLowerCase()}.`;
@@ -122,7 +124,7 @@ export type Destinatario = { id: string; nome: string; papeis: string[]; aba: st
  *  - Vendedor: o responsável comercial e o vendedor da OP; se nenhum for usuário do sistema, quem abriu a OP.
  * Uma pessoa uma vez só (os papéis se juntam) e nunca quem acionou o botão. `responsaveis` = [{ perfil, usuario_id }].
  */
-export function quemMencionar({ op, usuarios, responsaveis = [], autorId = null }: { op: any; usuarios: any[]; responsaveis?: any[]; autorId?: any }): Destinatario[] {
+export function quemMencionar({ op, usuarios, responsaveis = [], autorId = null }: { op: Opl; usuarios: any[]; responsaveis?: any[]; autorId?: any }): Destinatario[] {
   const ativos = (usuarios || []).filter(u => u && u.ativo !== false && !ehContaDeTeste(u));
   const abasDe = (u: any) => (Array.isArray(u?.abas_permitidas) ? u.abas_permitidas : []);
   const ehResp = (u: any, perfil: string) => (responsaveis || []).some(r => String(r.perfil) === perfil && String(r.usuario_id) === String(u.id));
@@ -157,7 +159,7 @@ export type ResultadoChegada = { ok: boolean; erro?: string; entrega?: string | 
  * (o banco faz a conta), escreve no histórico e no andamento da OP e menciona PCP, Adaptação e vendedor. Falha no histórico ou no aviso NÃO
  * desfaz a chegada: ela é dita no resultado, para a tela mostrar em vermelho.
  */
-export async function registrarChegadaDoVeiculo({ op, usuario, agora = new Date() }: { op: any; usuario: any; agora?: Date }): Promise<ResultadoChegada> {
+export async function registrarChegadaDoVeiculo({ op, usuario, agora = new Date() }: { op: Opl; usuario: UsuarioLogado; agora?: Date }): Promise<ResultadoChegada> {
   const motivo = motivoQueNaoAciona(op);
   if (motivo) return { ok: false, erro: motivo };
   if (!podeAcionarChegada(usuario)) return { ok: false, erro: 'Seu perfil não registra a chegada do veículo.' };

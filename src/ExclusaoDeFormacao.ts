@@ -8,6 +8,7 @@ import { supabase } from './supabaseClient';
 import { ehAdminOuGerente } from './utils/permissoes';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { raizDaCotacao } from './FormacaoFamilia';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export type Escopo = 'versao' | 'formacao';
 export type Conferencia = { erro?: string; id?: string; nome?: string; versao?: number; n_versoes?: number; escopo?: Escopo; versoes?: string; raiz_id?: string; criado_por?: string; bloqueios: string[]; desligados: string[]; avisos: string[] };
@@ -18,7 +19,7 @@ export function motivoValido(motivo: any): boolean {
 }
 
 /** Quem criou: o nome ou o e-mail do usuário igual ao `criado_por` da formação (sem diferenciar maiúscula). */
-export function ehAutorDa(usuario: any, criadoPor: any): boolean {
+export function ehAutorDa(usuario: UsuarioLogado, criadoPor: any): boolean {
   const autor = String(criadoPor ?? '').trim().toLowerCase();
   if (!autor) return false;
   const nome = String(usuario?.nome ?? '').trim().toLowerCase();
@@ -31,7 +32,7 @@ export function ehAutorDa(usuario: any, criadoPor: any): boolean {
  * Admin e gerentes: tudo. Quem criou: a versão que criou; a formação inteira só se criou a v1 (a raiz), porque excluir tudo leva as versões dos outros.
  * Formação de uma versão só: a versão É a formação, então vale o autor dela. O banco confere de novo.
  */
-export function escoposPermitidos(usuario: any, familia: any[], id: string): { versao: boolean; formacao: boolean } {
+export function escoposPermitidos(usuario: UsuarioLogado, familia: any[], id: string): { versao: boolean; formacao: boolean } {
   const eu = (familia || []).find((l: any) => String(l.id) === String(id));
   if (!eu) return { versao: false, formacao: false };
   // 24/11/2026: a caixa "Excluir qualquer formação" vale como a direção (formacao_excluir confere a mesma marca no banco)
@@ -43,7 +44,7 @@ export function escoposPermitidos(usuario: any, familia: any[], id: string): { v
 }
 
 /** Aparece o botão "Excluir"? (qualquer um dos dois escopos já basta; a janela mostra o que vale para cada um.) */
-export function podeExcluirFormacao(usuario: any, familia: any[], id: string): boolean {
+export function podeExcluirFormacao(usuario: UsuarioLogado, familia: any[], id: string): boolean {
   const e = escoposPermitidos(usuario, familia, id);
   return e.versao || e.formacao;
 }

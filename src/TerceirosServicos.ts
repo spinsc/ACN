@@ -17,6 +17,7 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { somarDiasISO, rotuloDaSituacao, rotuloDoPeriodo } from './TerceirosFluxo';
 import type { ServicoDeTerceiro, EventoDoServico, AnexoDoServico, PecaDoServico, LigacaoDoServico } from './TerceirosFluxo';
 import type { OndeSeFaz } from './TerceirosModelo';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export const DIAS_DA_JANELA_DE_LEITURA = 120;
 
@@ -185,7 +186,7 @@ const recorte = (s: any): Record<string, any> => Object.fromEntries(CAMPOS_AUDIT
  * Registra no histórico geral. Roda em segundo plano e UM serviço por vez, para um lote de 39 carros não disparar 39 pedidos de uma vez ao banco; e nunca atrapalha quem trabalha:
  * se falhar, o serviço continua com o histórico próprio (`historico`), gravado pelo próprio banco na mesma transação da mudança.
  */
-export function auditarServicos(antes: ServicoDeTerceiro[], depois: ServicoDeTerceiro[], user: any, nomesDosPrestadores: Record<string, string> = {}): void {
+export function auditarServicos(antes: ServicoDeTerceiro[], depois: ServicoDeTerceiro[], user: UsuarioLogado, nomesDosPrestadores: Record<string, string> = {}): void {
   const anteriores = new Map(antes.map(s => [s.id, s]));
   void (async () => {
     for (const d of depois) {
@@ -200,7 +201,7 @@ export function auditarServicos(antes: ServicoDeTerceiro[], depois: ServicoDeTer
   })();
 }
 
-export function auditarPedido(novos: ServicoPedido[], resumo: Record<string, any>, user: any): void {
+export function auditarPedido(novos: ServicoPedido[], resumo: Record<string, any>, user: UsuarioLogado): void {
   void (async () => {
     for (const n of novos) {
       try {

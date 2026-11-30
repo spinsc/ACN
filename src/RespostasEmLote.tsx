@@ -39,6 +39,7 @@ import {
   lerBaseDaEstrutura, calcularDaEstrutura, diferencaDeMaterial, textoDaDiferenca, aplicarDiferencaNaBom,
   avisoDoQueNaoFoiTirado, situacaoParaTrocarResposta,
 } from './CalculoDaEstrutura';
+import type { Opl } from './OpTipo';
 
 const idsVendidos = (o: any) => (o?.itens_vendidos || []).filter((v: any) => !v?.sem_estrutura).map((v: any) => v.item_id).filter(Boolean).map(String);   // "Sem estrutura" (ventosa) não entra
 // 15/10/2026: a pergunta da OP (sem item) vale para todas as OPs; as demais, só para as que venderam o item dono
@@ -170,8 +171,8 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
   // `o` nulo = o campo de quantidade foi esvaziado: a escolha sai do padrão/da exceção
   const semChave = (mapa: any, id: any) => { const c = { ...mapa }; delete c[id]; return c; };
   const escolherPadrao = (p: any, o: any) => setPadrao(r => o ? ({ ...r, [p.id]: o.id }) : semChave(r, p.id));
-  const escolherExcecao = (op: any, p: any, o: any) => setExcecoes(r => ({ ...r, [op.id]: o ? { ...(r[op.id] || {}), [p.id]: o.id } : semChave(r[op.id] || {}, p.id) }));
-  const voltarAoPadrao = (op: any) => { setExcecoes(r => { const c = { ...r }; delete c[op.id]; return c; }); setAbertas(a => ({ ...a, [op.id]: false })); };
+  const escolherExcecao = (op: Opl, p: any, o: any) => setExcecoes(r => ({ ...r, [op.id]: o ? { ...(r[op.id] || {}), [p.id]: o.id } : semChave(r[op.id] || {}, p.id) }));
+  const voltarAoPadrao = (op: Opl) => { setExcecoes(r => { const c = { ...r }; delete c[op.id]; return c; }); setAbertas(a => ({ ...a, [op.id]: false })); };
 
   // quantas OPs já respondem a pergunta e como — só informação, para não trocar às cegas
   const resumoSalvo = (p: any) => {
@@ -369,7 +370,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
                               <div className="acn-rpl-exc">
                                 <ListaDePerguntas perguntas={ps}
                                   efetivas={{ ...autoDaOp(o), ...restringir(ps, padrao), ...restringir(ps, ex || {}) }}
-                                  auto={autoDaOp(o)} onEscolher={(p: any, op: any) => escolherExcecao(o, p, op)} />
+                                  auto={autoDaOp(o)} onEscolher={(p: any, op: Opl) => escolherExcecao(o, p, op)} />
                               </div>
                             )}
                           </div>

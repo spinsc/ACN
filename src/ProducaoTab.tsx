@@ -38,6 +38,7 @@ import { mdiTableLarge, mdiViewColumnOutline, mdiCameraOutline, mdiFilterVariant
   mdiTrashCanOutline, mdiPlus, mdiTimerOutline, mdiCommentTextOutline, mdiWrench, mdiWeatherSunny, mdiWeatherSunsetDown,
   mdiBellOutline, mdiChevronLeft, mdiChevronRight, mdiFormatListBulleted, mdiPrinterOutline, mdiCrownOutline, mdiCheckboxMarkedOutline,
   mdiLinkVariant, mdiPackageVariantClosed, mdiFolderOutline } from '@mdi/js';
+import type { Opl } from './OpTipo';
 
 
 const baseOplDe = (opl: any) => (opl || '').replace(/\/\d+$/, '');
@@ -2189,7 +2190,7 @@ export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogad
 
   // Prioridade e so desempate entre OPs do MESMO dia (definicao do usuario):
   // a data manda, porque e contratual por causa das licitacoes.
-  const definirPrioridade = async (opl: any) => {
+  const definirPrioridade = async (opl: Opl) => {
     const atual = opl.prioridade_dia == null ? '' : String(opl.prioridade_dia);
     const dia = opl.data_prevista_entrega
       ? opl.data_prevista_entrega.split('-').reverse().join('/')
@@ -2365,7 +2366,7 @@ export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogad
   // Grava o início da produção. Existe separado porque duas portas levam aqui:
   // o botão INICIAR (1 clique, individual) e o modal de dupla/equipe. Uma
   // função só evita que as duas portas gravem coisas diferentes.
-  const aplicarInicio = async (opl: any, upd: any, logResp: string, agora: string, textoBox = '') => {
+  const aplicarInicio = async (opl: Opl, upd: any, logResp: string, agora: string, textoBox = '') => {
     const sufixoBox = textoBox ? ` BOX: ${textoBox}.` : '';
     const { error: erroIni } = await supabase.from('oples').update(upd).eq('id', opl.id);
     // 7.54: gravação recusada seguia como se a produção tivesse começado (sem responsável semeado, sem recado e sem aviso)
@@ -2492,8 +2493,8 @@ export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogad
   // Equipe da OP (responsáveis, apoios e serralheria): a janela mora em EquipeDaOp.tsx desde 30/09/2026,
   // para a Produção, o Fiscal e o detalhe da OP usarem a mesma e a correção valer até o Fiscal faturar.
 
-  const liberarChecklist = (opl: any) => umaVez('chk-' + opl.id, liberarChecklistReal)(opl);
-  const liberarChecklistReal = async (opl: any) => {
+  const liberarChecklist = (opl: Opl) => umaVez('chk-' + opl.id, liberarChecklistReal)(opl);
+  const liberarChecklistReal = async (opl: Opl) => {
     // A adaptação não fecha a sua etapa com peça de fabricação/compra em aberto:
     // a demanda tem que estar concluída no setor, recebida pelo Almoxarifado e
     // liberada pelo PCP (as três etapas do checklist — ver OpPendencias.tsx).
@@ -2532,7 +2533,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
     return true;
   };
 
-  const iniciarRetrabalho = (opl: any) => umaVez('retr-ini-' + opl.id, async () => {
+  const iniciarRetrabalho = (opl: Opl) => umaVez('retr-ini-' + opl.id, async () => {
     const agora = new Date().toISOString();
     const { error: erroRet } = await supabase.from('oples').update({
       status_geral: 'Em Retrabalho',
@@ -2551,7 +2552,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
     fetchAll();
   })();
 
-  const concluirRetrabalho = (opl: any) => umaVez('retr-fim-' + opl.id, async () => {
+  const concluirRetrabalho = (opl: Opl) => umaVez('retr-fim-' + opl.id, async () => {
     if (!await confirmar(`Concluir o retrabalho da OP ${opl?.opl || ''}? Ela volta para o CQ.`)) return;
     const agora = new Date().toISOString();
     const inicio = opl.data_inicio_retrabalho ? new Date(opl.data_inicio_retrabalho) : null;
@@ -2590,7 +2591,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
     setModalDevolver(null); setObsDevolver(''); fetchAll();
   });
 
-  const handleAction = (tipo: any, opl: any) => {
+  const handleAction = (tipo: any, opl: Opl) => {
     if (tipo === 'box')                setModalBox(opl);
     if (tipo === 'iniciar' || tipo === 'iniciar_opcoes') {
       setModalIniciar(opl); setRespNome(currentUser?.nome || '');
@@ -2644,7 +2645,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
   // O número que motivou isto: das 89 OPs na fila de produção, ZERO tinham
   // acompanhamento registrado; a produção escreveu 1 acompanhamento na
   // história inteira do sistema. Pedir mais digitação não ia mudar isso.
-  const registrarAndamento = async (opl: any, texto: string) => {
+  const registrarAndamento = async (opl: Opl, texto: string) => {
     if (!opl?.opl) return;
     const { error } = await supabase.from('op_acompanhamentos').insert({
       referencia_id:   opl.opl,
@@ -2668,7 +2669,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
 
   // Marca/avanca o andamento da serralheria naquela OP. Usa a coluna
   // serralheria_status, que ja existia e estava praticamente sem uso (1 linha).
-  const setSerralheria = (opl: any, novoStatus: string) => umaVez('serr-' + opl.id, async () => {
+  const setSerralheria = (opl: Opl, novoStatus: string) => umaVez('serr-' + opl.id, async () => {
     const agora = new Date().toISOString();
     // "Fabricação serralheria com envio": serralheria → ADAPTAÇÃO → CQ →
     // embalagem → frete (decidido com o usuário em 13/09). Concluída a

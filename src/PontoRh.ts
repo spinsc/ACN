@@ -8,6 +8,7 @@
 // As contas de hora e a situação do dia são as de PontoSecullum.ts: o sistema não refaz o cálculo da Secullum.
 // ─────────────────────────────────────────────────────────────────────────────
 import { paresDoDia, situacaoDoDia, paraMinutos, paraTexto, extrasDoMes, ehFimDeSemana, ultimoDiaDoMes } from './PontoSecullum';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export type Familia = 'ok' | 'erro' | 'atencao' | 'info' | 'neutro' | 'marca';
 
@@ -128,7 +129,7 @@ export function possivelParNaSecullum(nomeRh: string, soNaSecullum: { nome: stri
   return melhor;
 }
 
-export type LigacaoDoUsuario = { usuario: any | null; como: '' | 'marca' | 'e-mail' | 'nome'; observacao: string };
+export type LigacaoDoUsuario = { usuario: UsuarioLogado | null; como: '' | 'marca' | 'e-mail' | 'nome'; observacao: string };
 /**
  * Com quem o cadastro do RH está ligado no sistema, na mesma ordem do banco (`ponto_usuario_de`): a marca `usuario_id`, depois o e-mail, depois o nome inteiro,
  * e só vale se o casamento for ÚNICO. `usuarios` = os usuários ativos ({ id, nome, email }).

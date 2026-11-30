@@ -11,6 +11,7 @@ import { completarItensPeloNome } from './ConfigEstrutura';
 import { estruturaParaDemanda } from './DemandaItens';
 import { logChange } from './AuditSystem';
 import { normalizarBusca } from './SearchUtils';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export type ModeloSerial = { produto: string; qtd: number };
 export type LinhaDeSerial = { produto: string; serial: string; fixo?: boolean };
@@ -61,7 +62,7 @@ export async function lerMarcasDeSerial(ids: string[]): Promise<{ erro: string |
  * Marca (ou desmarca) que o item recebe número de série, direto no Cadastro de itens (pedido do usuário em 27/10/2026: quem monta a BOM sabe se o item leva serial e não deveria ter que ir
  * ao cadastro para dizer isso). O Conjunto Elétrico nunca tem. Devolve a mensagem de erro, ou null quando gravou; a alteração fica no histórico do item.
  */
-export async function gravarMarcaDeSerial(item: { id: string; nome?: string }, tem: boolean, user?: any): Promise<string | null> {
+export async function gravarMarcaDeSerial(item: { id: string; nome?: string }, tem: boolean, user?: UsuarioLogado): Promise<string | null> {
   const { data: atual, error: erroLeitura } = await supabase.from('cadastro_itens').select('id,tem_serial,eh_conjunto_instalacao').eq('id', item.id).maybeSingle();
   if (erroLeitura) return erroLeitura.message;
   if (!atual) return 'o item não foi encontrado no cadastro';

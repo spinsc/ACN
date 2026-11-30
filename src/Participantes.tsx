@@ -8,6 +8,7 @@ import { confirmarRemocao } from './Feedback';
 import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiClose, mdiAccountGroupOutline } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export type Participante = { email: string; nome: string };
 
@@ -42,8 +43,8 @@ export const participantesDe = (item: any): Participante[] =>
   (Array.isArray(item?.participantes) ? item.participantes : []).filter((p: any) => p?.email).map((p: any) => ({ email: String(p.email), nome: p.nome || p.email }));
 
 const igual = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-export const ehParticipante = (item: any, usuario: any) => participantesDe(item).some(p => igual(p.email, usuario?.email));
-export const ehDonoDoItem = (item: any, usuario: any, campoEmail = 'usuario_email') => igual(item?.[campoEmail], usuario?.email);
+export const ehParticipante = (item: any, usuario: UsuarioLogado) => participantesDe(item).some(p => igual(p.email, usuario?.email));
+export const ehDonoDoItem = (item: any, usuario: UsuarioLogado, campoEmail = 'usuario_email') => igual(item?.[campoEmail], usuario?.email);
 
 /** Filtro para o `.or(...)` do supabase-js: itens do usuário (coluna do dono) OU em que ele é participante. */
 export const filtroDonoOuParticipante = (colunaDono: string, email: string) =>
@@ -124,7 +125,7 @@ export function ParticipantesPicker({ value, onChange, donoEmail, rotulo = 'Quem
 }
 
 /** Mostra "👥 Fulano, Beltrano" (e, para quem só participa, a indicação). */
-export function ListaParticipantes({ item, usuario }: { item: any; usuario?: any }) {
+export function ListaParticipantes({ item, usuario }: { item: any; usuario?: UsuarioLogado }) {
   const ps = participantesDe(item);
   if (!ps.length) return null;
   return (

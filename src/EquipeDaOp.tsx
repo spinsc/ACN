@@ -30,6 +30,7 @@ import { ColaboradorSelect, useColaboradores } from './ColaboradorSelect';
 import { DEPTOS } from './RhDepartamentos';
 import { podeEditarEquipeDaOp } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 
 export const PAPEIS_EQUIPE = [
   { papel: 'responsavel', titulo: 'Adaptação — responsáveis', rotulo: 'Responsável', setorLog: 'Producao',
@@ -44,7 +45,7 @@ export const PAPEIS_EQUIPE = [
 ];
 
 /** OP que o Fiscal já faturou: a equipe fecha aqui, porque a comissão sai em cima dela. */
-export function equipeTravada(opl: any) {
+export function equipeTravada(opl: Opl) {
   return !!opl?.data_emissao_nf || /^(faturado|entregue)/i.test(String(opl?.status_geral || ''));
 }
 
@@ -91,7 +92,7 @@ export async function lerSituacaoDaEquipe(ids: any) {
 }
 
 /** A OP tem mão de obra lançada e ninguém apontado para recebê-la? Então não sai comissão. */
-export function faltaApontar(op: any, situacao: any) {
+export function faltaApontar(op: Opl, situacao: any) {
   const s = situacao || {};
   const adaptacao = (op?.tem_mo_adaptacao === true || Number(op?.valor_mao_de_obra) > 0) && !(s.responsavel > 0);
   const serralheria = (op?.tem_mo_serralheria === true || Number(op?.valor_mao_de_obra_serralheria) > 0) && !(s.serralheria > 0);
@@ -101,7 +102,7 @@ export function faltaApontar(op: any, situacao: any) {
 // ─────────────────────────────────────────────────────────────────────────────
 // A janela
 // ─────────────────────────────────────────────────────────────────────────────
-export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }: { opl: any; currentUser: UsuarioLogado; aoFechar: () => void; aoMudar?: any }) {
+export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }: { opl: Opl; currentUser: UsuarioLogado; aoFechar: () => void; aoMudar?: any }) {
   const usuario = currentUser || lerUsuario();
   const { list: colaboradores } = useColaboradores();
   const [op, setOp] = useState<any>(null);

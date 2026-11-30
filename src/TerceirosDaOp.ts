@@ -11,9 +11,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { lerTipos, chaveDoNome } from './TerceirosModelo';
 import { pedirServicos } from './TerceirosServicos';
+import type { Opl } from './OpTipo';
 
 /** Os nomes dos tipos de serviço marcados na OP, sem repetir, na ordem em que foram marcados. */
-export function tiposDaOp(op: any): string[] {
+export function tiposDaOp(op: Opl): string[] {
   const lista = Array.isArray(op?.tipos_servico_terceiro) && op.tipos_servico_terceiro.length
     ? op.tipos_servico_terceiro
     : (op?.tipo_servico_terceiro ? [op.tipo_servico_terceiro] : []);

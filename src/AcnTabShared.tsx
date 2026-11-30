@@ -10,6 +10,7 @@ import { diaBR, hojeISO, Botao, MenuAcoes, Selo } from './Interface';
 import { mdiBookOpenPageVariantOutline, mdiPencilOutline, mdiClose, mdiFormatListNumbered, mdiPencilBoxMultipleOutline, mdiLinkVariant, mdiLink, mdiContentCopy, mdiSwapHorizontal, mdiDeleteOutline, mdiMessageTextOutline, mdiAccountWrenchOutline, mdiCartOutline } from '@mdi/js';
 import Icone from './Icone';
 import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
+import type { Opl } from './OpTipo';
 
 // O dossiê importa OplProgressBar deste arquivo; para não fechar um ciclo de
 // imports, a volta é por import dinâmico (que de quebra deixa o jsPDF fora do
@@ -677,7 +678,7 @@ export function ResumoLoteModal({ opl, onClose, verValores = true }: { opl: stri
 }
 
 // ─── Modal de Detalhes da OPL ────────────────────────────────────────────────
-export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: any; onClose: () => void; currentUser: UsuarioLogado }) {
+export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: Opl; onClose: () => void; currentUser: UsuarioLogado }) {
   const [opl, setOpl]       = useState<any>(oplProp);
   const [logs, setLogs]     = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -1504,7 +1505,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: a
 // Usar em qualquer lugar onde o número da OP aparece como texto.
 // Recebe o objeto OPL completo OU apenas o número (string) — abre OplDetalheModal ao clicar.
 // Quando recebe string, busca o objeto completo no banco ao clicar.
-export function LinkOpl({ opl, currentUser, color, discreto = false }: { opl: any; currentUser: UsuarioLogado; color?: string; discreto?: boolean }) {
+export function LinkOpl({ opl, currentUser, color, discreto = false }: { opl: Opl; currentUser: UsuarioLogado; color?: string; discreto?: boolean }) {
   const [open, setOpen]       = useState(false);
   const [fetched, setFetched] = useState<any>(null);
   const [loading, setLoading] = useState(false);

@@ -13,6 +13,7 @@ import {
   MSG_SEM_PERMISSAO, MSG_VALIDADE_INVALIDA, faltaTextoNoAviso, gravouAlgo, payloadDoAviso, perguntaExcluirAviso, perguntaValidadePassada,
   textoDeFalha, textoSucessoDeAlternar, textoSucessoDeExcluir, textoSucessoDeSalvar, validadeDoAviso,
 } from './AvisosRegras';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export const TABELA_AVISOS = 'avisos_sistema';
 
@@ -33,7 +34,7 @@ export function useGravacaoTravada(aoTerminar: () => Promise<void>) {
 }
 
 /** Publica (sem `editId`) ou salva a edição. Devolve `true` só se o banco confirmou a linha; em qualquer outro caso o aviso já foi dado e o formulário deve ficar como está. */
-export async function salvarAviso({ form, editId, avisos, usuario }: { form: any; editId: string | null; avisos: any[]; usuario: any }): Promise<boolean> {
+export async function salvarAviso({ form, editId, avisos, usuario }: { form: any; editId: string | null; avisos: any[]; usuario: UsuarioLogado }): Promise<boolean> {
   if (faltaTextoNoAviso(form)) return false;
   const alvo = editId ? avisos.find((x: any) => x.id === editId) : null;
   if (editId ? !(alvo && podeMexerNoAviso(usuario, alvo)) : !podePublicarAviso(usuario)) { mostrarAviso(MSG_SEM_PERMISSAO, 'erro'); return false; }
@@ -56,7 +57,7 @@ export async function salvarAviso({ form, editId, avisos, usuario }: { form: any
 }
 
 /** Pergunta e exclui. `true` = o banco confirmou a exclusão. */
-export async function excluirAviso({ av, usuario }: { av: any; usuario: any }): Promise<boolean> {
+export async function excluirAviso({ av, usuario }: { av: any; usuario: UsuarioLogado }): Promise<boolean> {
   if (!podeMexerNoAviso(usuario, av)) return false;
   if (!await confirmar(perguntaExcluirAviso(av.titulo))) return false;
   const r = await supabase.from(TABELA_AVISOS).delete().eq('id', av.id).select('id');
@@ -66,7 +67,7 @@ export async function excluirAviso({ av, usuario }: { av: any; usuario: any }): 
 }
 
 /** Desativa ou reativa. `true` = o banco confirmou. */
-export async function alternarAtivoDoAviso({ av, usuario }: { av: any; usuario: any }): Promise<boolean> {
+export async function alternarAtivoDoAviso({ av, usuario }: { av: any; usuario: UsuarioLogado }): Promise<boolean> {
   if (!podeMexerNoAviso(usuario, av)) return false;
   const r = await supabase.from(TABELA_AVISOS).update({ ativo: !av.ativo }).eq('id', av.id).select('id');
   if (!gravouAlgo(r)) { mostrarAviso(textoDeFalha(`${av.ativo ? 'desativar' : 'reativar'} o aviso "${av.titulo}"`, 'alternar', r), 'erro'); return false; }

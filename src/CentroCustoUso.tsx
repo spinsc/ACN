@@ -22,6 +22,7 @@ import { ehAdminOuGerente } from './utils/permissoes';
 import { centrosParaApontar, centroDisponivel, motivoBloqueio } from './CentroCustoShared';
 import { lerFechamentos, fechamentoVigente, conferirMesesAbertos, mesDaCompra } from './CentroCustoFechamento';
 import { mdiMagnify, mdiRefresh } from '@mdi/js';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const reais = (v: any) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -41,7 +42,7 @@ export async function lerCentroObrigatorio(forcar = false): Promise<boolean> {
   return valor;
 }
 
-export async function gravarCentroObrigatorio(valor: boolean, usuario: any) {
+export async function gravarCentroObrigatorio(valor: boolean, usuario: UsuarioLogado) {
   const { error } = await supabase.from('configuracoes_sistema').upsert({
     chave: CHAVE_CENTRO_OBRIGATORIO, valor: valor ? 'true' : 'false',
     descricao: 'Exigir o centro de custo ao solicitar uma compra (Etapa 15c dos centros de custo)',

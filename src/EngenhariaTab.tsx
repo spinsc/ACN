@@ -36,6 +36,7 @@ import {
   mdiPauseCircleOutline, mdiEyeOutline, mdiNoteTextOutline, mdiPowerPlugOutline, mdiArrowULeftTop, mdiLinkVariant, mdiPlayOutline, mdiClipboardTextOutline,
   mdiChevronUp, mdiChevronDown, mdiCarOutline, mdiAlertOutline, mdiTagOutline,
 } from '@mdi/js';
+import type { Opl } from './OpTipo';
 
 const semDado = (v: any) => !v || !String(v).trim();
 
@@ -270,7 +271,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     setNovaObsAcomp(''); setModalObsAcomp(null); fetchOsAcomp();
   };
 
-  const abrirIniciarEng = (opl: any) => {
+  const abrirIniciarEng = (opl: Opl) => {
     setModalIniciar(opl);
     setResponsavelEng(currentUser?.nome || '');
     setPrecisaDesenvolvimento(false);
@@ -437,7 +438,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   const baseOplDe = (opl: any) => (opl || '').replace(/\/\d+$/, '');
   const sufixoNum = (opl: any) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 
-  const abrirBomLote = (opl: any) => {
+  const abrirBomLote = (opl: Opl) => {
     const base = baseOplDe(opl.opl);
     // em ordem de número (/01, /02…): antes vinha na ordem da lista, e a "OP de referência" da estrutura (a primeira marcada)
     // caía numa unidade qualquer, como a /31 (29/09/2026)

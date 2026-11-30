@@ -347,7 +347,7 @@ function VisaoExtras({ devem, dados, mes, hoje, abrir }: { devem?: any; dados?: 
 }
 
 // ── Vínculos: quem está ligado a quem ────────────────────────────────────────────────────────────────────────────────────────────────────
-function VisaoVinculos({ funcionarios, devem, dados, rodadas, usuarios, abrirFicha, aoMudar, usuario }: { funcionarios?: any; devem?: any; dados?: any; rodadas?: any; usuarios?: any; abrirFicha?: any; aoMudar?: any; usuario?: any }) {
+function VisaoVinculos({ funcionarios, devem, dados, rodadas, usuarios, abrirFicha, aoMudar, usuario }: { funcionarios?: any; devem?: any; dados?: any; rodadas?: any; usuarios?: any; abrirFicha?: any; aoMudar?: any; usuario?: UsuarioLogado }) {
   const [gravando, setGravando] = useState('');
   const [aviso, setAviso] = useState<any>(null);
   const ultima = rodadas.find((r: any) => r.terminada_em && r.detalhes);

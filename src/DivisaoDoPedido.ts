@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { bancoCompras as supabase } from './banco';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 type Item = { indice: number; nome: string; [k: string]: any };
 
@@ -57,9 +58,9 @@ export function renumerarVencedoras(vencedoras: any[], mapa: Record<string, numb
 }
 
 /** Separa os itens `indicesFora` num pedido novo. Devolve { novo_id, novo_numero, mapa } ou { erro }. */
-export async function dividirPedido(pedidoId: string, indicesFora: number[], user: any): Promise<any> {
+export async function dividirPedido(pedidoId: string, indicesFora: number[], user: UsuarioLogado): Promise<any> {
   const { data, error } = await supabase.rpc('compras_dividir_pedido', {
-    p_pedido_id: pedidoId, p_indices_fora: indicesFora, p_usuario_email: user?.email || null, p_usuario_nome: user?.nome || null,
+    p_pedido_id: pedidoId, p_indices_fora: indicesFora, p_usuario_email: (user?.email || null) as string, p_usuario_nome: (user?.nome || null) as string,
   });
   if (error) return { erro: error.message };
   return data;
