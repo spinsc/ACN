@@ -6,6 +6,7 @@ import { OplMovimentadas, DemandaFooter, OplDetalheModal, LinkOpl, BuscaOplInput
 import { LinkLote } from './OpLote';
 import { SeloFluxosDoLote } from './FluxoMistoTela';
 import { soEnvio, fluxoLabel, fluxoEfetivo, STATUS_EMBALAGEM, SERRALHERIA_SANADO } from './FluxoEntrega';
+import { nomeDeQuemSepara, statusComQuemSepara } from './SeparacaoEnvio';
 import { indicePendencias, ChecklistPendencias, travaConclusaoProducao, liberaveisPeloPcp, frasePendenciasNaoLidas } from './OpPendencias';
 import { PinturaCampos } from './PinturaSerralheria';
 import { horasUteis } from './utils/horasUteis';
@@ -147,7 +148,7 @@ export default function PCPTab({ currentUser }) {
         .order('data_entrada', { ascending: false }),
       supabase.from('oples').select('id,opl,chassi,modelo,placa,tipo_projeto,status_almox,obs_almox,responsavel_almox,data_kiting,fluxo_entrega,quantidade')
         .in('status_almox', ['Falta de Material','Liberado com Pendencia']),
-      supabase.from('oples').select('id,opl,chassi,modelo,cliente_nome,status_geral,serralheria_status,fluxo_entrega,quantidade,tipo_projeto')
+      supabase.from('oples').select('id,opl,chassi,modelo,cliente_nome,status_geral,serralheria_status,fluxo_entrega,quantidade,tipo_projeto,itens_vendidos,envio_partes')
         .in('serralheria_status', ['Pendente','Concluido']).order('data_entrada', { ascending: false }),
       supabase.from('almoxarifado_solicitacoes_reposicao').select('*')
         .eq('status', 'Aguardando Liberação PCP').order('criado_em', { ascending: false }),
@@ -240,7 +241,7 @@ export default function PCPTab({ currentUser }) {
     const ids = [...mapa.keys()];
     if (!ids.length) { setOplsPendencia([]); return; }
     const { data, error } = await supabase.from('oples')
-      .select('id,opl,cliente_nome,modelo,chassi,placa,status_geral,status_almox,pendencias_kit,quantidade,fluxo_entrega,tipo_projeto')
+      .select('id,opl,cliente_nome,modelo,chassi,placa,status_geral,status_almox,pendencias_kit,quantidade,fluxo_entrega,tipo_projeto,itens_vendidos,envio_partes')
       .in('id', ids)
       .not('status_geral', 'in', '("Faturado","Faturado e Disponivel para Entrega","Cancelado")');
     if (error) { setErroLeitura(error.message); return; }   // 7.52: fica o bloco que já estava na tela
@@ -737,7 +738,7 @@ export default function PCPTab({ currentUser }) {
                       </td>
                       <td><SeloKit o={o} /></td>
                       <td className="acn-texto-medio"><span className={o.obs_almox ? 'acn-txt-erro' : undefined}>{o.obs_almox || '—'}</span></td>
-                      <td><Selo familia={FAMILIA_STATUS_PCP[o.status_geral] || 'neutro'} ponto={false}>{o.status_geral}</Selo></td>
+                      <td><Selo familia={FAMILIA_STATUS_PCP[o.status_geral] || 'neutro'} ponto={false}>{statusComQuemSepara(o.status_geral, o)}</Selo></td>
                       <td>{fmtDt(o.data_prevista_entrega)}</td>
                       <td className="acn-eng-celula-acoes">
                         <div className="acn-acoes-linha quebra">
@@ -780,7 +781,7 @@ export default function PCPTab({ currentUser }) {
                               onClick: () => setModalDesenv({ ops: [o] }) },
                             { rotulo: 'Liberação parcial p/ Serralheria', icone: mdiWrenchOutline, titulo: 'Antecipar a parte metálica/estrutural sem esperar o resto',
                               onClick: () => setModalSerralheria(o), oculto: o.status_geral !== 'Em Espera PCP' || !!o.serralheria_status },
-                            { rotulo: o.status_geral === 'Em Espera PCP' ? 'Devolver ao Comercial' : 'Devolver ao Almoxarifado', icone: mdiArrowULeftTop, perigo: true, onClick: () => { setModalDevolver(o); setObsDevolver(''); } },
+                            { rotulo: o.status_geral === 'Em Espera PCP' ? 'Devolver ao Comercial' : `Devolver ao ${nomeDeQuemSepara(o)}`, icone: mdiArrowULeftTop, perigo: true, onClick: () => { setModalDevolver(o); setObsDevolver(''); } },
                           ]} />
                         </div>
                       </td>
@@ -1045,7 +1046,7 @@ export default function PCPTab({ currentUser }) {
                         <VeiculoOuEnvio o={o} semPlaca />
                       </td>
                       <td>{o.cliente_nome || '—'}</td>
-                      <td><span className="acn-ajuda">{o.status_geral}</span></td>
+                      <td><span className="acn-ajuda">{statusComQuemSepara(o.status_geral, o)}</span></td>
                       <td>
                         <Selo familia={o.serralheria_status==='Concluido' ? 'ok' : 'marca'} ponto={false}>
                           {o.serralheria_status==='Concluido'
@@ -1097,7 +1098,7 @@ export default function PCPTab({ currentUser }) {
               <div key={o.id} className="acn-alm-pend">
                 <div className="acn-alm-pend-titulo">
                   <LinkOpl opl={o} currentUser={currentUser} />
-                  <span className="acn-ajuda">{o.cliente_nome || '—'} · {o.status_geral}</span>
+                  <span className="acn-ajuda">{o.cliente_nome || '—'} · {statusComQuemSepara(o.status_geral, o)}</span>
                 </div>
                 <ChecklistPendencias op={o} vinculos={(pendPorOp.get(String(o.id)) || []).map(p => ({ ...p, grupo: 'demanda' }))}
                   modo="pcp" currentUser={currentUser} compacto
@@ -1146,7 +1147,7 @@ export default function PCPTab({ currentUser }) {
                           </Botao>
                         )}
                         {o.status_geral === 'Aguardando Almox' && (
-                          <span className="acn-ajuda">Almoxarifado separa e embala</span>
+                          <span className="acn-ajuda">{nomeDeQuemSepara(o)} {nomeDeQuemSepara(o).includes(' e ') ? 'separam' : 'separa'} e embala{nomeDeQuemSepara(o).includes(' e ') ? 'm' : ''}</span>
                         )}
                         <MenuAcoes rotulo="Mais ações da OP" itens={[{ rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) }, { rotulo: 'Nova demanda para esta OP', icone: mdiPlus, onClick: () => setPendingVinculoOP({ tipo:'op', id:String(o.id), descricao:`${o.opl} — ${o.cliente_nome||o.modelo||''}`.replace(/ — $/, '') }) }]} />
                       </div>

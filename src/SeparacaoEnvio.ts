@@ -77,6 +77,21 @@ export const outroSetor = (setor: string): SetorDaSeparacao => (setor === SETOR_
 /** As partes já embaladas da OP, por nome do setor (vazio quando nenhuma foi). */
 export const partesEmbaladas = (o: any): Record<string, any> => (o?.envio_partes && typeof o.envio_partes === 'object' && !Array.isArray(o.envio_partes) ? o.envio_partes : {});
 
+/** Quem tem a separação desta OP agora, para os textos das telas de OUTROS setores (PCP etc.): "Telecom", "Almoxarifado" ou, na venda composta com as duas partes
+ *  esperando, "Almoxarifado e Telecom". Pedido do usuário em 30/11/2026: a OP D0834 era do Telecom e a triagem do PCP ainda escrevia "Aguardando Almox", porque
+ *  mostrava o status cru, que é o mesmo para os dois setores. */
+export function nomeDeQuemSepara(o: any): string {
+  const pendentes = setoresPendentes(o);
+  return pendentes.length > 1 ? `${SETOR_ALMOXARIFADO} e ${SETOR_TELECOM}` : pendentes[0];
+}
+
+/** O status "Aguardando Almox" escrito com o setor certo ("Aguardando Telecom", "Aguardando Almox e Telecom"); qualquer outro status volta como está. */
+export function statusComQuemSepara(status: string, o: any): string {
+  if (status !== 'Aguardando Almox') return status;
+  const nome = nomeDeQuemSepara(o);
+  return nome === SETOR_ALMOXARIFADO ? status : `Aguardando ${nome.replace(SETOR_ALMOXARIFADO, 'Almox')}`;
+}
+
 /** A parte deste setor já foi embalada? Só conta na venda composta (se a venda deixou de ser composta, a marca antiga não segura a OP). */
 export const parteConcluida = (o: any, setor: string): boolean => ehVendaComposta(o) && !!partesEmbaladas(o)[setor]?.concluida_em;
 
