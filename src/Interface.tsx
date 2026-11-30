@@ -405,7 +405,7 @@ export function SelectBusca({
     if (e.key === 'ArrowDown') { e.preventDefault(); setMarcado(m => Math.min(m + 1, visiveis.length - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setMarcado(m => Math.max(m - 1, 0)); }
     else if (e.key === 'Enter') { e.preventDefault(); if (visiveis[marcado]) escolher(visiveis[marcado]); }
-    else if (e.key === 'Escape') { setAberto(false); setTermo(''); }
+    else if (e.key === 'Escape') { e.stopPropagation(); setAberto(false); setTermo(''); }   // L1 (30/11/2026): o Esc fecha só esta lista, não a janela que a contém
   };
 
   const campo: React.CSSProperties = {

@@ -288,7 +288,7 @@ async function abrirPelaLista(page, F) {
     await page.evaluate((re) => [...document.querySelectorAll('.acn-main button')].find(x => new RegExp(re).test(x.innerText.trim())).click(), BOTAO);
     return;
   }
-  const CARTAO = { licitacao: '.acn-licit', card: '.acn-crm-card.abrivel', os: '.acn-kb-card.abrivel' }[F.tipo];
+  const CARTAO = { licitacao: '.acn-licit .acn-licit-titulo', card: '.acn-crm-card.abrivel', os: '.acn-kb-card.abrivel' }[F.tipo];
   await page.waitForSelector(CARTAO, { timeout: 30000 });
   await page.evaluate((s) => document.querySelector(s).click(), CARTAO);
 }
@@ -316,6 +316,7 @@ const instalarClipboardDeTeste = (page) => page.evaluateOnNewDocument(() => {
 let ROTAS = null;
 const FASE4 = [
   { id: 'compras', menu: 'Compras', rotulos: { pedidos: 'Requisições', fornecedores: 'Fornecedores' } },
+  { id: 'licitacoes', menu: 'Licitações', rotulos: { processos: 'Processos', relatorio: 'Relatório', recentes: 'Últimas visualizadas' } },   // L1 (30/11/2026): Relatório e Últimas visualizadas eram botões
   { id: 'sac', menu: 'SAC', rotulos: { os: 'Ordens de Serviço', chamados_nfc: 'Chamados NFC', garantia: 'Garantia', cadastros: 'Cadastros' } },
   { id: 'formacao_precos', menu: 'Formação de preços', rotulos: { formacao: 'Formação de Preços', precos_formados: 'Preços Formados' } },
   { id: 'crm', menu: 'Comercial / CRM', rotulos: { kanban: 'Kanban', agenda: 'Agenda', recentes: 'Últimas visualizadas', relatorio: 'Relatório', opls: 'OPs em aberto', faturamentos: 'Faturamentos', demandas: 'Demandas', contatos: 'Contatos' } },
@@ -3026,6 +3027,90 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     confere('o X de um link colado troca o endereço pelo da lista JÁ COM os filtros, sem sair do sistema e sem passo', e.janelas === 0 && e.hash === '#/licitacoes?status=todas&tipo=todos' && e.origem === origem && e.historico === l.h0 && l.tipo === 'todos', JSON.stringify({ h: e.hash, j: e.janelas, o: e.origem === origem, h0: l.h0, h1: e.historico, tipo: l.tipo }));
     const st = await estadoVisoes(page, STATUS_LIC);
     confere('o chip de status mostra "Todas"', st.ativas[0] === 'Todas', JSON.stringify(st.ativas));
+    const al = await A(page);
+    confere('nenhum aviso', al.length === 0, JSON.stringify(al));
+  });
+
+  // C119 (L1 das Licitações, 30/11/2026): a janela da licitação é um diálogo (foco, Tab, Esc, aviso de alteração por salvar) e as abas Processos/Relatório/Últimas visualizadas guardam o filtro e a janela
+  await cenario('C119 Licitações: janela como diálogo (foco, Esc, Tab) e abas que mantêm o filtro e a janela', {}, async ({ page }) => {
+    const F = FASE3.find(x => x.tipo === 'licitacao');
+    await marcarHistoricoInicial(page);
+    const lerJanela = () => page.evaluate(() => { const d = document.querySelector('.acn-lic-cont'); return { aberta: !!d, role: d && d.getAttribute('role'), modal: d && d.getAttribute('aria-modal'), nome: d && d.getAttribute('aria-label'), foco: !!d && document.activeElement === d, hash: location.hash, focoClasse: (document.activeElement && document.activeElement.className) || '' }; });
+    await page.goto(BASE + '#/licitacoes?tipo=todos', { waitUntil: 'domcontentloaded' });
+    await esperarSistema(page); await esperarAbas(page, 0); await esperarVisoes(page, STATUS_LIC); await espera(2500);
+    // abas: o filtro acompanha a troca de aba e a lista de sempre volta
+    await clicarNaAba(page, 'Relatório', 0); await espera(1200);
+    let e = await estadoAbas(page, 0);
+    confere('Relatório: a barra diz #/licitacoes/relatorio e leva o filtro, sem esconder a aba', e.ativas[0] === 'Relatório' && e.hash === '#/licitacoes/relatorio?tipo=todos', JSON.stringify({ a: e.ativas, h: e.hash }));
+    const noRel = await page.evaluate(() => ({ filtros: !!document.querySelector('.acn-lic-filtros-card'), pipeline: !!document.querySelector('.acn-lic-pipe3'), agenda: !!document.querySelector('.acn-lic-agenda'), relatorio: !!document.querySelector('.acn-lic-rel') }));
+    confere('Relatório: mostra o relatório e esconde filtros, pipeline e agenda da lista', noRel.relatorio && !noRel.filtros && !noRel.pipeline && !noRel.agenda, JSON.stringify(noRel));
+    await clicarNaAba(page, 'Últimas visualizadas', 0); await espera(1500);
+    e = await estadoAbas(page, 0);
+    confere('Últimas visualizadas: #/licitacoes/recentes', e.ativas[0] === 'Últimas visualizadas' && e.hash === '#/licitacoes/recentes?tipo=todos', JSON.stringify({ a: e.ativas, h: e.hash }));
+    await clicarNaAba(page, 'Processos', 0); await espera(1200);
+    e = await estadoAbas(page, 0); let l = await lerLic(page);
+    confere('Processos: volta ao endereço curto com o filtro e a lista segue filtrada', e.ativas[0] === 'Processos' && e.hash === '#/licitacoes?tipo=todos' && l.tipo === 'todos', JSON.stringify({ a: e.ativas, h: e.hash, tipo: l.tipo }));
+    // o cartão: um botão de verdade no título, nenhum botão dentro de botão
+    const cartao = await page.evaluate(() => ({ itens: document.querySelectorAll('.acn-licit[role=listitem]').length, titulos: document.querySelectorAll('.acn-licit button.acn-licit-titulo').length, botaoDentro: document.querySelectorAll('.acn-licit [role=button]').length }));
+    confere('cartão: um botão por título e nenhum "role=button" envolvendo controles', cartao.itens > 0 && cartao.titulos === cartao.itens && cartao.botaoDentro === 0, JSON.stringify(cartao));
+    // abrir com o teclado (foco no título + Enter): a janela é um diálogo e o foco entra nela
+    await page.evaluate(() => document.querySelector('.acn-licit button.acn-licit-titulo').focus());
+    await page.keyboard.press('Enter'); await page.waitForSelector(F.janela, { timeout: 30000 }); await espera(1200);
+    let j = await lerJanela();
+    confere('janela: role=dialog, aria-modal, nome com "Licitação" e o foco dentro dela', j.aberta && j.role === 'dialog' && j.modal === 'true' && /^Licitação /.test(j.nome || '') && j.foco, JSON.stringify(j));
+    // o Tab gira dentro da janela
+    let fora = 0;
+    for (let i = 0; i < 60; i++) { await page.keyboard.press('Tab'); if (!await page.evaluate(() => !!document.activeElement.closest('.acn-lic-cont, .acn-dialogo-fundo, .modal-overlay'))) fora++; }
+    confere('janela: 60 Tab seguidos não saem dela', fora === 0, 'fora=' + fora);
+    // a janela tem mais de 60 campos: os 60 Tab acima nunca chegam à borda. A borda é testada de propósito: Tab no ÚLTIMO campo e Shift+Tab no PRIMEIRO (defeito plantado `le`).
+    const borda = async (qual) => {
+      await page.evaluate((q) => { const d = document.querySelector('.acn-lic-cont'); const f = [...d.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]')].filter(x => x.getClientRects().length > 0 && getComputedStyle(x).visibility !== 'hidden'); (q === 'ultimo' ? f[f.length - 1] : f[0]).focus(); }, qual);
+      await page.keyboard.down(qual === 'ultimo' ? 'Tab' : 'Shift'); if (qual !== 'ultimo') await page.keyboard.press('Tab');
+      await page.keyboard.up(qual === 'ultimo' ? 'Tab' : 'Shift'); await espera(200);
+      return page.evaluate(() => !!document.activeElement.closest('.acn-lic-cont'));
+    };
+    confere('janela: Tab no último campo volta ao primeiro (não sai)', await borda('ultimo'), '');
+    confere('janela: Shift+Tab no primeiro campo vai ao último (não sai)', await borda('primeiro'), '');
+    await page.evaluate(() => document.querySelector('.acn-lic-cont').focus());
+    // Esc sem alteração fecha; o foco volta ao título que abriu; o endereço volta ao da lista
+    await page.keyboard.press('Escape'); await esperarSemJanela3(page, F); await espera(900);
+    j = await lerJanela();
+    confere('Esc sem alteração: fecha, o endereço volta ao da lista e o foco volta ao título do cartão', !j.aberta && j.hash === '#/licitacoes?tipo=todos' && /acn-licit-titulo/.test(j.focoClasse), JSON.stringify(j));
+    // com alteração por salvar o Esc pergunta; Esc na pergunta mantém a janela; "Fechar mesmo assim" fecha
+    await page.evaluate(() => document.querySelector('.acn-licit button.acn-licit-titulo').click()); await page.waitForSelector(F.janela, { timeout: 30000 }); await espera(1500);
+    await page.evaluate(() => { const i = document.querySelector('.acn-lic-form input[type=text], .acn-lic-form input:not([type])'); i.focus(); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, (i.value || '') + ' X'); i.dispatchEvent(new Event('input', { bubbles: true })); });
+    await espera(300);
+    await page.keyboard.press('Escape'); await espera(800);
+    let p = await page.evaluate(() => ({ janela: !!document.querySelector('.acn-lic-cont'), pergunta: (document.querySelector('.acn-dialogo') || {}).innerText || '' }));
+    confere('Esc com alteração por salvar: a janela fica e pergunta antes de fechar', p.janela && /não foram salvas/.test(p.pergunta), JSON.stringify(p));
+    await page.keyboard.press('Escape'); await espera(700);
+    p = await page.evaluate(() => ({ janela: !!document.querySelector('.acn-lic-cont'), pergunta: !!document.querySelector('.acn-dialogo') }));
+    confere('Esc na pergunta cancela a pergunta e mantém a janela', p.janela && !p.pergunta, JSON.stringify(p));
+    await page.keyboard.press('Escape'); await espera(700);
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-dialogo button')].find(x => /Fechar mesmo|Confirmar|OK|Sim/i.test(x.innerText)) || document.querySelector('.acn-dialogo .acn-b.primario, .acn-dialogo button:last-child'); b && b.click(); });
+    await esperarSemJanela3(page, F); await espera(800);
+    j = await lerJanela();
+    confere('confirmar o aviso fecha a janela e devolve o endereço da lista', !j.aberta && j.hash === '#/licitacoes?tipo=todos', JSON.stringify(j));
+    // a janela aberta pelo Relatório volta ao Relatório (a janela não escolhe a aba)
+    await clicarNaAba(page, 'Relatório', 0); await espera(1200);
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-lic-rel button')].find(x => /^Ver$/.test(x.innerText.trim())); b && b.click(); });
+    await page.waitForSelector(F.janela, { timeout: 30000 }); await espera(1200);
+    j = await lerJanela();
+    confere('janela aberta pelo Relatório: o endereço é o da licitação (com o filtro)', j.aberta && /^#\/licitacoes\/licitacao\/[0-9a-f-]{36}\?tipo=todos$/i.test(j.hash), JSON.stringify(j));
+    await page.keyboard.press('Escape'); await esperarSemJanela3(page, F); await espera(900);
+    e = await estadoAbas(page, 0);
+    confere('Esc na janela aberta pelo Relatório: volta ao Relatório', e.ativas[0] === 'Relatório' && e.hash === '#/licitacoes/relatorio?tipo=todos', JSON.stringify({ a: e.ativas, h: e.hash }));
+    // Nova licitação: Esc fecha sem nada digitado
+    await clicarNaAba(page, 'Processos', 0); await espera(1000);
+    await page.evaluate(() => [...document.querySelectorAll('.acn-main button')].find(b => /Nova licitação/i.test(b.innerText)).click()); await espera(900);
+    const nova = await page.evaluate(() => { const d = document.querySelector('.acn-lic-nova'); return { role: d && d.getAttribute('role'), modal: d && d.getAttribute('aria-modal'), foco: !!d && document.activeElement === d, semNome: d ? [...d.querySelectorAll('input, select')].filter(el => !(el.labels && el.labels.length) && !el.getAttribute('aria-label')).length : -1 }; });
+    confere('Nova licitação: diálogo com o foco dentro e todos os campos com rótulo', nova.role === 'dialog' && nova.modal === 'true' && nova.foco && nova.semNome === 0, JSON.stringify(nova));
+    await page.keyboard.press('Escape'); await espera(700);
+    confere('Nova licitação: Esc sem nada digitado fecha', !(await page.evaluate(() => !!document.querySelector('.acn-lic-nova'))), '');
+    // link antigo (de antes das abas) segue abrindo a lista no mesmo filtro
+    await abrirComoLinkColado(page, '#/licitacoes?status=todas&tipo=todos'); await esperarSistema(page); await esperarAbas(page, 0); await espera(1500);
+    e = await estadoAbas(page, 0); l = await lerLic(page);
+    confere('link antigo #/licitacoes?status=…: abre em Processos, no mesmo filtro', e.ativas[0] === 'Processos' && l.tipo === 'todos' && /status=todas/.test(e.hash), JSON.stringify({ a: e.ativas, h: e.hash, tipo: l.tipo }));
     const al = await A(page);
     confere('nenhum aviso', al.length === 0, JSON.stringify(al));
   });

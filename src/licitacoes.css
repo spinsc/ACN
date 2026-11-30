@@ -1,0 +1,37 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   LICITAÇÕES — o que é novo da L1 (30/11/2026, PLANO_LICITACOES_CONTRATOS.md).
+   Fica num arquivo próprio, fora do design.css compartilhado: o resto das regras `acn-lic-*` continua lá. Só aparência; o comportamento está em LicitacoesTab.tsx.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* Contraste: o cinza das frases de ajuda (#6b7886 sobre branco = 4,4:1) e o verde dos selos "ok" ficavam abaixo dos 4,5:1 do WCAG AA. Valem só nesta tela e só no tema claro
+   (o escuro já tem os seus valores em `body.dark`); a troca na tela inteira do sistema é um passo à parte. */
+body:not(.dark) .acn-lic-tela { --acn-muted: #5d6a78; --acn-ok: #187a3d; }
+
+/* A janela da licitação recebe o foco por código ao abrir (para o leitor de tela dizer o nome dela): a moldura de foco só atrapalharia, os campos de dentro têm a deles. */
+.acn-lic-cont:focus, .acn-lic-nova:focus { outline: none; box-shadow: none; }
+
+/* Foco visível de verdade nos controles da tela: o anel de sombra padrão (rgba .28) é fraco sobre o fundo claro; `outline` não é cortado por `overflow: hidden` dos cartões. */
+.acn-lic-tela :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--acn-brand); outline-offset: 2px; box-shadow: none; }
+body.dark .acn-lic-tela :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline-color: var(--acn-brand-ink); }
+
+/* Cartão da lista: o título é o botão, e o `::after` dele estica a área clicável sobre o cartão inteiro; o link do portal e o botão Atualizar ficam por cima (z-index). */
+.acn-licit { position: relative; }
+html body .acn-licit h6 button.acn-licit-titulo:not(#acn) {
+  all: unset; box-sizing: border-box; cursor: pointer; color: inherit; font: inherit; line-height: inherit;
+  white-space: normal; overflow-wrap: anywhere; text-align: left;
+}
+html body .acn-licit h6 button.acn-licit-titulo:not(#acn)::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+html body .acn-licit h6 button.acn-licit-titulo:not(#acn):hover { text-decoration: underline; }
+html body .acn-licit h6 button.acn-licit-titulo:not(#acn):focus-visible { outline: 2px solid var(--acn-brand); outline-offset: 3px; border-radius: 3px; }
+body.dark .acn-licit h6 button.acn-licit-titulo:focus-visible { outline-color: var(--acn-brand-ink); }
+.acn-licit .acn-lic-orgao-link, .acn-licit .acn-licit-acoes { position: relative; z-index: 1; }
+/* o cartão acende quando qualquer coisa dentro dele tem o foco do teclado, como acende com o mouse */
+.acn-licit:focus-within { border-color: var(--acn-brand); box-shadow: var(--acn-shadow-2); }
+
+/* A faixa do pipeline agora tem três cartões (saiu o "Aguardando faturamento", que repetia o "Ganhas"). */
+html body .sec-card.acn-pipe.acn-lic-pipe3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 639.98px) { html body .sec-card.acn-pipe.acn-lic-pipe3 { grid-template-columns: minmax(0, 1fr); } }
+
+/* Campo de busca da lista: um pouco mais largo que os seletores, e encolhe no celular. */
+.acn-lic-filtros-fim .acn-lic-busca { width: 220px; max-width: 100%; }
+@media (max-width: 639.98px) { .acn-lic-filtros-fim > div:first-child { flex: 1 1 100%; } .acn-lic-filtros-fim .acn-lic-busca { width: 100%; } }

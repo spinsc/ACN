@@ -224,7 +224,7 @@ export default function RichTextInput({
 
   const handleKeyDown = (e: any) => {
     if (singleLine && e.key === 'Enter') e.preventDefault();
-    if (mencoes && e.key === 'Escape') setShowDrop(false);
+    if (mencoes && e.key === 'Escape') { if (showDrop) e.stopPropagation(); setShowDrop(false); }   // L1 (30/11/2026): com a lista de @menção aberta o Esc fecha só a lista, não a janela que contém o campo
   };
   const handleInput = () => { emitChange(); verificarMencao(); };
   const handleKeyUp = (e: any) => { mostrarToolbarNaSelecao(); if (mencoes && e.key !== 'Escape') verificarMencao(); };

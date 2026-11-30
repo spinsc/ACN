@@ -1,7 +1,9 @@
 // A janela da licitação (formulário, abas de arquivos, contatos, parceiros, formação de preços, ações da Vencida).
 // L0b (30/11/2026, PLANO_LICITACOES_CONTRATOS.md): saiu do LicitacoesTab.tsx, sem mudar nada do que faz, para a tela principal e a aba nova de Contratos e Atas
 // abrirem a mesma janela sem depender uma da outra.
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
+import { useJanelaDialogo } from './JanelaDialogo';   // L1 (30/11/2026): a janela é um diálogo para o teclado e o leitor de tela
+import { CampoRotulado } from './CampoRotulado';      // L1 (30/11/2026): rótulo ligado ao campo
 import { confirmarRemocao } from './Feedback';
 import { supabase } from './supabaseClient';
 import { motivoDoUltimoEnvio } from './ErroDeArquivo';
@@ -150,22 +152,19 @@ function ContatosSection({ licitacaoId, currentUser }: { licitacaoId?: any; curr
   const renderFormContato = () => (
     <div className="acn-quadro acn-lic-form-contato">
       <div className="acn-grade-2">
-        <div>
-          <label className="acn-label">NOME *</label>
-          <input value={form.nome} onChange={e=>setF('nome',e.target.value)} className="acn-input acn-lic-cheio" placeholder="Nome" />
-        </div>
-        <div>
-          <label className="acn-label">TIPO DE CONTATO</label>
-          <select value={form.tipo_contato} onChange={e=>setF('tipo_contato',e.target.value)} className="acn-input acn-lic-cheio">
+        <CampoRotulado rotulo="NOME *">{id => (
+          <input id={id} value={form.nome} onChange={e=>setF('nome',e.target.value)} className="acn-input acn-lic-cheio" placeholder="Nome" />
+        )}</CampoRotulado>
+        <CampoRotulado rotulo="TIPO DE CONTATO">{id => (
+          <select id={id} value={form.tipo_contato} onChange={e=>setF('tipo_contato',e.target.value)} className="acn-input acn-lic-cheio">
             <option value="">Selecione...</option>
             {TIPO_CONTATO_OPCOES.map(t => <option key={t}>{t}</option>)}
           </select>
-        </div>
+        )}</CampoRotulado>
       </div>
-      <div>
-        <label className="acn-label">E-MAIL</label>
-        <input type="email" value={form.email} onChange={e=>setF('email',e.target.value)} className="acn-input acn-lic-cheio" placeholder="email@exemplo.com" />
-      </div>
+      <CampoRotulado rotulo="E-MAIL">{id => (
+        <input id={id} type="email" value={form.email} onChange={e=>setF('email',e.target.value)} className="acn-input acn-lic-cheio" placeholder="email@exemplo.com" />
+      )}</CampoRotulado>
       <div>
         <div className="acn-label acn-lic-tel-cab">
           <span>TELEFONES</span>
@@ -173,9 +172,9 @@ function ContatosSection({ licitacaoId, currentUser }: { licitacaoId?: any; curr
         </div>
         {(form.telefones||[]).map((tel: any, i: number) => (
           <div key={i} className="acn-lic-tel-linha">
-            <CampoTelefone valor={tel.numero} onChange={v=>setTel(i,'numero',v)} semAviso
+            <CampoTelefone valor={tel.numero} onChange={v=>setTel(i,'numero',v)} semAviso aria-label={`Telefone ${i + 1}`}
               className="acn-input acn-lic-tel-num" placeholder="(11) 99999-9999" />
-            <select value={tel.tipo} onChange={e=>setTel(i,'tipo',e.target.value)} className="acn-input acn-lic-tel-tipo">
+            <select value={tel.tipo} onChange={e=>setTel(i,'tipo',e.target.value)} className="acn-input acn-lic-tel-tipo" aria-label={`Tipo do telefone ${i + 1}`}>
               <option>Celular</option><option>Fixo</option><option>WhatsApp</option>
             </select>
             {(form.telefones||[]).length > 1 && (
@@ -430,11 +429,11 @@ function AreaLivre({ licitacaoId, tabKey, areasLivres, onAreasLivresChange, curr
             escondido já usado para inserir imagem (imgInputRef abaixo). */}
         <Botao pequeno icone={mdiPalette} title="Cor do texto" aria-label="Cor do texto"
           onMouseDown={e => { e.preventDefault(); salvarSelecao(); corTextoRef.current?.click(); }} />
-        <input ref={corTextoRef} type="color" className="acn-lic-oculto"
+        <input ref={corTextoRef} type="color" className="acn-lic-oculto" aria-label="Escolher a cor do texto" tabIndex={-1}
           onChange={e => { restaurarSelecaoEAplicar('foreColor', e.target.value); autosave(); }} />
         <Botao pequeno icone={mdiFormatColorHighlight} title="Destacar / pintar fundo do texto" aria-label="Destacar o texto"
           onMouseDown={e => { e.preventDefault(); salvarSelecao(); corDestaqueRef.current?.click(); }} />
-        <input ref={corDestaqueRef} type="color" className="acn-lic-oculto"
+        <input ref={corDestaqueRef} type="color" className="acn-lic-oculto" aria-label="Escolher a cor do destaque" tabIndex={-1}
           onChange={e => { restaurarSelecaoEAplicar('hiliteColor', e.target.value); autosave(); }} />
         <Botao pequeno icone={mdiLinkVariant} title="Inserir link" aria-label="Inserir link"
           onMouseDown={async e => {
@@ -582,7 +581,7 @@ function SubQuadroDocumentos({ licitacaoId, categoria, label, currentUser, podeE
         onChange={e => setUploadFiles(Array.from(e.target.files||[]))}
         className="acn-lic-arquivo" />
       {uploadFiles.length > 0 && <div className="acn-lic-doc-anexos"><Icone path={mdiPaperclip} size={13} />{uploadFiles.length} arquivo(s)</div>}
-      <input type="text" placeholder="Descrição / legenda (opcional)" value={uploadDesc} onChange={e=>setUploadDesc(e.target.value)}
+      <input type="text" placeholder="Descrição / legenda (opcional)" aria-label="Descrição ou legenda do arquivo (opcional)" value={uploadDesc} onChange={e=>setUploadDesc(e.target.value)}
         className="acn-input acn-lic-cheio" />
       <Botao variante="primario" pequeno icone={mdiPlus} className="acn-lic-doc-add" onClick={salvar} disabled={salvando||(uploadFiles.length===0&&!uploadDesc.trim())}>
         {salvando ? 'Salvando...' : 'Adicionar'}
@@ -848,6 +847,18 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   });
   const [salvandoForm, setSalvandoForm] = useState(false);
   const setF = (k: string, v: any) => setFormEdit((f: any) => ({ ...f, [k]: v }));
+
+  // L1 (30/11/2026): o Esc fecha a janela, e o Esc é fácil de apertar sem querer; por isso ele só fecha direto se não há nada por salvar no formulário. O X continua fechando como sempre.
+  // `epp` e `temperatura` gravam na hora (cada clique), então não contam como "por salvar". `formSalvoRef` é o retrato do formulário na abertura e depois de cada "Salvar Alterações".
+  const retratoDoForm = (f: any): string => JSON.stringify({ ...f, epp: undefined, temperatura: undefined });
+  const formSalvoRef = useRef<string>('');
+  if (!formSalvoRef.current) formSalvoRef.current = retratoDoForm(formEdit);
+  const pedirParaFechar = async () => {
+    if (retratoDoForm(formEdit) !== formSalvoRef.current
+      && !await confirmar('Há alterações neste formulário que ainda não foram salvas.\nFechar mesmo assim?')) return;
+    fecharModal();
+  };
+  useJanelaDialogo(containerRef, { ativo: !minimized, aoPedirFechar: pedirParaFechar });
 
   // ── Áreas livres ──────────────────────────────────────────────────────────
   // Vindo da lista, a licitação chega sem areas_livres (pesado) — busca aqui.
@@ -1128,6 +1139,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
     else {
       logChange({ module: 'licitacoes', entityType: 'licitacoes', entityId: licit.id, changeType: 'UPDATE',
         oldRow: licit, newRow: { ...licit, ...novoRow }, user: currentUser });
+      formSalvoRef.current = retratoDoForm(formEdit);   // o que está na tela agora é o que foi gravado
       onRefresh();
     }
     setSalvandoForm(false);
@@ -1501,7 +1513,8 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   // ── Renderização principal ────────────────────────────────────────────────
   return (
     <div className="modal-overlay acn-lic-overlay acn-lic-ov-card">
-      <div ref={containerRef} className={'acn-lic-cont' + (isDragging ? ' arrastando' : '')}>
+      <div ref={containerRef} className={'acn-lic-cont' + (isDragging ? ' arrastando' : '')}
+        role="dialog" aria-modal="true" aria-label={'Licitação ' + (licit.numero || licit.nome_projeto || '')} tabIndex={-1}>
 
         {/* ══ PAINEL ESQUERDO: Formulário ══ */}
         <div className="acn-lic-esq" style={estSplit.esquerda}>
@@ -1558,26 +1571,23 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
 
             {/* Seletores compactos: faturamento, classificação e tipo numa linha */}
             <div className="acn-grade-3">
-              <div className={campoCls('faturamento_empresa')}>
-                <label className="acn-label">ACN / Detech</label>
-                <select value={formEdit.faturamento_empresa||''} onChange={e=>setF('faturamento_empresa',e.target.value)} className="acn-input acn-lic-cheio">
+              <CampoRotulado rotulo="ACN / Detech" className={campoCls('faturamento_empresa')}>{id => (
+                <select id={id} value={formEdit.faturamento_empresa||''} onChange={e=>setF('faturamento_empresa',e.target.value)} className="acn-input acn-lic-cheio">
                   {!formEdit.faturamento_empresa && <option value="">—</option>}
                   {FATURAMENTO_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                 </select>
-              </div>
-              <div className={campoCls('classificacao')}>
-                <label className="acn-label">Classificação</label>
-                <select value={formEdit.classificacao||'Direta'} onChange={e=>setF('classificacao',e.target.value)} className="acn-input acn-lic-cheio">
+              )}</CampoRotulado>
+              <CampoRotulado rotulo="Classificação" className={campoCls('classificacao')}>{id => (
+                <select id={id} value={formEdit.classificacao||'Direta'} onChange={e=>setF('classificacao',e.target.value)} className="acn-input acn-lic-cheio">
                   <option>Direta</option><option>Parceiro</option><option>Adesão a ATA</option>
                 </select>
-              </div>
-              <div className={campoCls('tipo_objeto')}>
-                <label className="acn-label">Tipo</label>
-                <select value={formEdit.tipo_objeto||''} onChange={e=>setF('tipo_objeto',e.target.value)} className="acn-input acn-lic-cheio">
+              )}</CampoRotulado>
+              <CampoRotulado rotulo="Tipo" className={campoCls('tipo_objeto')}>{id => (
+                <select id={id} value={formEdit.tipo_objeto||''} onChange={e=>setF('tipo_objeto',e.target.value)} className="acn-input acn-lic-cheio">
                   <option value="">—</option>
                   {['Registro de Preços','Contrato'].map(opt => <option key={opt} value={opt}>{opt}</option>)}
                 </select>
-              </div>
+              )}</CampoRotulado>
             </div>
 
             <div className={campoCls('numero')}><FInput label="Nome do Projeto" value={formEdit.numero} onChange={v=>setF('numero',v)} /></div>
@@ -1585,18 +1595,17 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
             {/* Fluxo de Entrega e endereços: só em Vencida (nos outros status não
                 há o que entregar ainda). Mesma classificação usada na OP. */}
             {ehVencida && (<>
-            <div className={campoCls('fluxo_entrega', 'acn-lic-fluxo')}>
-              <label className="acn-label">Fluxo de Entrega</label>
-              <select value={formEdit.fluxo_entrega||''} onChange={e=>setF('fluxo_entrega',e.target.value)} className="acn-input acn-lic-cheio">
-                <option value="">— Ainda não definido —</option>
-                {FLUXOS.map(f => <option key={f.valor} value={f.valor}>{f.label}</option>)}
-              </select>
-              <div className="acn-lic-fluxo-ajuda">
+            <CampoRotulado rotulo="Fluxo de Entrega" className={campoCls('fluxo_entrega', 'acn-lic-fluxo')}
+              dica={<div className="acn-lic-fluxo-ajuda">
                 {formEdit.fluxo_entrega
                   ? FLUXOS.find(f => f.valor === formEdit.fluxo_entrega)?.ajuda
                   : 'Define se, ao virar OP, o processo vai para a Adaptação, para a Fabricação ou direto para envio.'}
-              </div>
-            </div>
+              </div>}>{id => (
+              <select id={id} value={formEdit.fluxo_entrega||''} onChange={e=>setF('fluxo_entrega',e.target.value)} className="acn-input acn-lic-cheio">
+                <option value="">— Ainda não definido —</option>
+                {FLUXOS.map(f => <option key={f.valor} value={f.valor}>{f.label}</option>)}
+              </select>
+            )}</CampoRotulado>
 
             {/* Vários endereços (antes era um só): cada pedido de entrega escolhe o seu */}
             <EnderecosEntrega licitacaoId={licit.id} />
@@ -1613,13 +1622,12 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                 <SelectMultiplo rotulo="Julgamento" placeholder="—" opcoes={JULGAMENTO_OPCOES.map(o => ({ valor: o, rotulo: o }))}
                   valores={formEdit.julgamento || []} onChange={(v: string[]) => setF('julgamento', v)} />
               </div>
-              <div className={campoCls('forma_disputa', 'acn-lic-c-forma')}>
-                <label className="acn-label">Forma de Disputa</label>
-                <select value={formEdit.forma_disputa||''} onChange={e=>setF('forma_disputa',e.target.value)} className="acn-input acn-lic-cheio">
+              <CampoRotulado rotulo="Forma de Disputa" className={campoCls('forma_disputa', 'acn-lic-c-forma')}>{id => (
+                <select id={id} value={formEdit.forma_disputa||''} onChange={e=>setF('forma_disputa',e.target.value)} className="acn-input acn-lic-cheio">
                   <option value="">—</option>
                   {FORMA_DISPUTA_OPCOES.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                 </select>
-              </div>
+              )}</CampoRotulado>
             </div>
 
             <QuadroParceiros licitacaoId={licit.id} parceiros={parceiros} erro={erroParceiros} aoMudar={carregarParceiros} currentUser={currentUser}
@@ -2006,7 +2014,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                   {uploadFiles.length > 0 && (
                     <div className="acn-lic-doc-anexos"><Icone path={mdiPaperclip} size={13} />{uploadFiles.length} arquivo(s) selecionado(s)</div>
                   )}
-                  <input type="text" placeholder="Descrição / legenda (opcional)"
+                  <input type="text" placeholder="Descrição / legenda (opcional)" aria-label="Descrição ou legenda do arquivo (opcional)"
                     value={uploadDesc} onChange={e=>setUploadDesc(e.target.value)}
                     className="acn-input acn-lic-cheio" />
                   <Botao variante="primario" icone={mdiPlus} className="acn-lic-doc-add" onClick={salvarDoc} disabled={salvandoDoc||(uploadFiles.length===0&&!uploadDesc.trim())}>
@@ -2075,19 +2083,20 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
 // digitada, fazendo o React desmontar e remontar o <input> e tirar o foco).
 // ─────────────────────────────────────────────────────────────────────────────
 function FInput({ label, value, onChange, type='text', placeholder }: { label:string; value:any; onChange:(v:string)=>void; type?:string; placeholder?:string }) {
+  const id = useId();   // L1 (30/11/2026): o rótulo passa a estar ligado ao campo
   if (type === 'money') {
     return (
       <div>
-        <label className="acn-label">{label}</label>
-        <input type="text" inputMode="decimal" placeholder="0,00" value={fmtMoedaBR(value)} className="acn-input acn-lic-cheio"
+        <label className="acn-label" htmlFor={id}>{label}</label>
+        <input id={id} type="text" inputMode="decimal" placeholder="0,00" value={fmtMoedaBR(value)} className="acn-input acn-lic-cheio"
           onChange={e=>onChange(maskMoedaBR(e.target.value).raw)} />
       </div>
     );
   }
   return (
     <div>
-      <label className="acn-label">{label}</label>
-      <input type={type} value={value||''} onChange={e=>onChange(e.target.value)} placeholder={placeholder} className="acn-input acn-lic-cheio" />
+      <label className="acn-label" htmlFor={id}>{label}</label>
+      <input id={id} type={type} value={value||''} onChange={e=>onChange(e.target.value)} placeholder={placeholder} className="acn-input acn-lic-cheio" />
     </div>
   );
 }

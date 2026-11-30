@@ -205,7 +205,9 @@ function CompromissoCard({ item, onConcluir, onExcluir, podeEditar, usuario }: {
 // ─────────────────────────────────────────────────────────────────────────────
 // AGENDA WIDGET PRINCIPAL
 // ─────────────────────────────────────────────────────────────────────────────
-export default function AgendaWidget({ setor, currentUser }: { setor: string; currentUser: any }) {
+// `compactoSeVazio` (L1 das Licitações, 30/11/2026): sem nenhum compromisso no período a agenda vira só a barra do cabeçalho (com "Nada agendado"), em vez de um cartão inteiro com a frase "Nenhum compromisso…".
+// Só quem pede muda: CRM, Engenharia e SAC seguem como estavam.
+export default function AgendaWidget({ setor, currentUser, compactoSeVazio = false }: { setor: string; currentUser: any; compactoSeVazio?: boolean }) {
   const [compromissos, setCompromissos] = useState<any[]>([]);
   const [loading, setLoading]           = useState(true);
   const [erroLeitura, setErroLeitura]   = useState('');   // Etapa 7.x (12/10/2026): leitura que falha não pode parecer agenda vazia
@@ -291,6 +293,8 @@ export default function AgendaWidget({ setor, currentUser }: { setor: string; cu
     return min !== null && min >= 0 && min <= 1440 && !c.concluido;
   });
 
+  const vazioCompacto = compactoSeVazio && !loading && !erroLeitura && !adicionando && compromissos.length === 0;
+
   return (
     // .sec-card/.sec-hdr/.sec-body -- mesmo sistema de recolher usado no
     // resto do app (DashboardTab.tsx tem um listener global de clique em
@@ -315,6 +319,9 @@ export default function AgendaWidget({ setor, currentUser }: { setor: string; cu
               <span className="acn-agw-cont info">
                 {compromissos.length} compromisso{compromissos.length !== 1 ? 's' : ''}
               </span>
+            )}
+            {vazioCompacto && (
+              <span className="acn-agw-cont info">Nada agendado {periodo !== 'todos' ? 'neste período' : ''}</span>
             )}
           </div>
           <div className="acn-agw-cab-dir" onClick={e => e.stopPropagation()}>
@@ -350,7 +357,7 @@ export default function AgendaWidget({ setor, currentUser }: { setor: string; cu
         </div>
       </div>
 
-      <div className="sec-body">
+      {!vazioCompacto && <div className="sec-body">
         {agendaPublica && (
           <div className="acn-agw-publica">
             👥 Agenda pública do setor — todos veem os compromissos de todos; cada um só conclui/exclui os próprios.
@@ -395,7 +402,7 @@ export default function AgendaWidget({ setor, currentUser }: { setor: string; cu
             ))}
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 }
