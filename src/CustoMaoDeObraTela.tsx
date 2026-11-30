@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { mdiPrinterOutline, mdiFileExcelOutline } from '@mdi/js';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { Botao, Faixa, hojeISO } from './Interface';
 import { lerDepartamentos, anexarDepartamentos } from './RhDepartamentos';
 import {

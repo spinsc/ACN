@@ -2,7 +2,7 @@
 // Antes, "cargo" era um texto livre em rh_funcionarios.cargo (60 de 61 pessoas tinham um, com grafias soltas).
 // A coluna de texto continua sendo a que as visões (rh_funcionarios_basico), os relatórios, a comissão e o seletor de responsáveis leem: ela agora guarda os NOMES dos cargos
 // escolhidos, juntos por " / ", sempre derivados da lista. Assim nenhuma tela antiga precisou mudar e a lista é a única fonte do que se escreve nela.
-import { supabase } from './supabaseClient';
+import { bancoRh as supabase } from './banco';
 import { chaveDepto } from './RhDepartamentos';
 
 export type CargoRH = { id: string; nome: string; nome_norm: string; ordem: number | null };

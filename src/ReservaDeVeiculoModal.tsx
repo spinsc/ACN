@@ -5,7 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { mostrarAviso, confirmar, pedirTexto } from './Feedback';
 import { Botao, Faixa, hojeISO } from './Interface';
 import Icone from './Icone';

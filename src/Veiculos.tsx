@@ -68,7 +68,7 @@ export async function sincronizarFipe({ currentUser, onProgresso }: { currentUse
     let marcas;
     try {
       marcas = await buscarJson(`${FIPE}/${tipo}/marcas`);
-    } catch (e) {
+    } catch (e: any) {
       falhas.push(`${rotuloTipo(tipo)}: não deu para listar as marcas (${e.message})`);
       continue;
     }
@@ -105,7 +105,7 @@ export async function sincronizarFipe({ currentUser, onProgresso }: { currentUse
           if (error) throw new Error(error.message);
         }
         totalModelos += linhas.length;
-      } catch (e) {
+      } catch (e: any) {
         falhas.push(`${rotuloTipo(tipo)} / ${m.nome}: ${e.message}`);
       }
     }
@@ -151,7 +151,7 @@ export async function anosDoModelo(modelo: any, tipo: any) {
       await supabase.from('veiculos_fipe_anos').upsert(linhas, { onConflict: 'modelo_id,codigo_fipe' });
     }
     return { anos: linhas.sort((a: any, b: any) => (b.ano || 0) - (a.ano || 0)), deOnde: 'fipe' };
-  } catch (e) {
+  } catch (e: any) {
     return { anos: [], erro: `Não deu para buscar os anos na FIPE: ${e.message}` };
   }
 }

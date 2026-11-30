@@ -427,7 +427,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const ultima = !!partes[outro]?.concluida_em;
     // 3) dados da OP comuns aos dois casos: destino, quem paga o frete, conferência do kit e os seriais das duas partes juntos
     const serialTexto = SETORES_DE_SEPARACAO.map(s => partes[s]?.seriais).filter(Boolean).join('\n');
-    const serialItens = SETORES_DE_SEPARACAO.reduce((acc, s) => mesclarSeriais(acc, partes[s]?.seriais_itens || []), []);
+    const serialItens = SETORES_DE_SEPARACAO.reduce((acc, s) => mesclarSeriais(acc, partes[s]?.seriais_itens || []), [] as any[]);
     const extraOp = {
       ...(conferencia.length ? { kit_conferencia: registroConferencia(conferencia, currentUser, false, vendaEnvio ? '' : f.seriais) } : {}),
       seriais_equipamentos: serialTexto,

@@ -34,7 +34,7 @@ export function RespostasDaOp({ op }: { op?: any }) {
         const [salvas, situacao] = await Promise.all([respostasSalvasDaOp(op.id), situacaoParaTrocarResposta([op])]);
         const { respostas } = calcularDaEstrutura(base, salvas);
         if (vivo) { setEstado({ aplicavel: true, perguntas: base.perguntas, respostas, pendentes: perguntasPendentes(base.perguntas!, respostas), sit: situacao.get(String(op.id)) }); setFalha(''); }
-      } catch (e) { if (vivo) setFalha(e?.message || 'falha ao ler as respostas'); }
+      } catch (e: any) { if (vivo) setFalha(e?.message || 'falha ao ler as respostas'); }
     })();
     return () => { vivo = false; };
   }, [op?.id, tick]);

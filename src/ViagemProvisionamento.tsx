@@ -7,7 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { supabase } from './supabaseClient';
+import { bancoViagens as supabase } from './banco';
 import { mostrarAviso, confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
 import { Botao, Selo, Faixa, Chips, SelectMultiplo, hojeISO } from './Interface';

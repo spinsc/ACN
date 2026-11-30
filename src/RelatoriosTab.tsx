@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 26/11/2026 (Fase 5, parte 2): a visão tem endereço (#/<tela>/<visão>)
 import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
 import { baseOplDe, lerDivisorPorBaseDeLote } from './OpLotes';
@@ -1051,8 +1051,8 @@ function RelMarkupVendedor() {
         processosCrm.length ? supabase.from('crm_oportunidades_basico').select('id, responsavel_nome').in('id', processosCrm) : Promise.resolve({ data: [] }),
         processosLic.length ? supabase.from('licitacoes_basico').select('id, operador, analista_nome').in('id', processosLic) : Promise.resolve({ data: [] }),
       ]);
-      const nomeCrm: Record<string, any> = {}; (crmData || []).forEach((o) => { nomeCrm[o.id] = o.responsavel_nome || null; });
-      const nomeLic: Record<string, any> = {}; (licData || []).forEach((l) => { nomeLic[l.id] = l.operador || l.analista_nome || null; });
+      const nomeCrm: Record<string, any> = {}; (crmData || []).forEach((o) => { nomeCrm[o.id!] = o.responsavel_nome || null; });
+      const nomeLic: Record<string, any> = {}; (licData || []).forEach((l) => { nomeLic[l.id!] = l.operador || l.analista_nome || null; });
 
       // Agrupa por vendedor (nome + funil, pra não misturar quem atua nos 2)
       const porVendedor: Record<string, any> = {};
@@ -1201,7 +1201,7 @@ function RelComissoes() {
       const falha = resFuncs.error || resOps.error;
       if (falha) setErro(falha.message);
       // 14/10/2026: os departamentos vêm da lista do RH (se a leitura falhar, vale o texto antigo, que continua no cadastro) — "é do Comercial?" decide quem aparece sem ter vendido
-      setFuncionarios(resFuncs.data ? (dep.erro ? resFuncs.data : anexarDepartamentos(resFuncs.data, dep.departamentos, dep.vinculos)) : []);
+      setFuncionarios(resFuncs.data ? (dep.erro ? resFuncs.data : anexarDepartamentos(resFuncs.data as any[], dep.departamentos, dep.vinculos)) : []);
       // o valor da OP mora em `oples_valores` (V2b, 24/11/2026); leitura recusada é avisada, nunca vira comissão zerada
       const opsComValor = await anexarValoresDasOps(resOps.data || []);
       if (opsComValor.erro) setErro('Não foi possível ler os valores das OPs: ' + opsComValor.erro);
@@ -1271,7 +1271,7 @@ function RelComissoes() {
       let usuario: UsuarioLogado = {} as UsuarioLogado; try { usuario = JSON.parse(localStorage.getItem('user') || '{}'); } catch {}
       const modelo = montarModeloVendedores({ mesLabel: `${mesesLongos[Number(mesNumLabel)-1]} de ${anoLabel}`, comissoes, ops, valorDe, divisorDe, emitidoPor: usuario?.nome });
       await emitirDocumento(modelo);
-    } catch (e) { if (!tratarFalhaDeArquivoNovo(e)) alert('Não foi possível gerar o documento: ' + (e?.message || e)); }
+    } catch (e: any) { if (!tratarFalhaDeArquivoNovo(e)) alert('Não foi possível gerar o documento: ' + (e?.message || e)); }
     setEmitindo(false);
   };
 
@@ -1458,7 +1458,7 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes?: any; labelMes?
         const { data: funcs, error } = await supabase.from('rh_funcionarios_basico').select('id,nome,cargo,departamento,percentual_comissao,incide_em,recebe_comissao');
         if (error) throw error;
         const dep = await lerDepartamentos();   // 14/10/2026: o técnico é agrupado pelo departamento da lista do RH; se a leitura falhar, vale o texto antigo do cadastro
-        const funcsComDep = dep.erro ? (funcs || []) : anexarDepartamentos(funcs || [], dep.departamentos, dep.vinculos);
+        const funcsComDep = dep.erro ? (funcs || []) : anexarDepartamentos((funcs || []) as any[], dep.departamentos, dep.vinculos);
         const [a, m] = mes.split('-').map(Number);
         const r = await calcularComissaoTecnicos({
           funcionarios: funcsComDep, inicio: `${mes}-01`, fim: diaISO(new Date(a, m, 0)),
@@ -1498,7 +1498,7 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes?: any; labelMes?
       let usuario: UsuarioLogado = {} as UsuarioLogado; try { usuario = JSON.parse(localStorage.getItem('user') || '{}'); } catch {}
       const modelo = montarModeloTecnicos({ periodo, ...rotuloComissaoTecnicos({ modoFatura: situacao, filtroOrigem: origem }), tecnicos: dados, grupos, semTecnico, aprovados, emitidoPor: usuario?.nome });
       await emitirDocumento(modelo);
-    } catch (e) { if (!tratarFalhaDeArquivoNovo(e)) alert('Não foi possível gerar o documento: ' + (e?.message || e)); }
+    } catch (e: any) { if (!tratarFalhaDeArquivoNovo(e)) alert('Não foi possível gerar o documento: ' + (e?.message || e)); }
     setEmitindo(false);
   };
 
@@ -1735,13 +1735,13 @@ function RelOpsOssEmServico() {
       ).order('numero_os'),
     ]);
     const ops = (opsRes.data || [])
-      .filter(o => !OP_STATUS_FINALIZADOS.includes(o.status_geral))
+      .filter(o => !OP_STATUS_FINALIZADOS.includes(o.status_geral!))
       .map(o => ({
         tipo: 'OP', numero: o.opl, placa: o.placa || '—', chassi: o.chassi || '—', modelo: o.modelo || '—', _op: o,
         cliente: o.cliente_nome || '—', status: o.status_geral || '—', obs: obsResumoOpl(o) || '—',
       }));
     const oss = (ossRes.data || [])
-      .filter(o => !OS_STATUS_FINALIZADOS.includes(o.status))
+      .filter(o => !OS_STATUS_FINALIZADOS.includes(o.status!))
       .map(o => ({
         // sac_ordens_servico não tem coluna de placa — numero_serie faz as vezes de chassi/identificador do veículo/equipamento
         tipo: 'OS', numero: o.numero_os, placa: '—', chassi: o.numero_serie || '—', modelo: o.modelo || '—',

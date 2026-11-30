@@ -14,7 +14,7 @@
 // lançamento único para o lote inteiro) — se já vierem com valores distintos por
 // veículo, respeita como está.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { loteNasceuDoFluxoMisto } from './FluxoMisto';
 import { anexarValoresDasOps } from './OpValores';
 import type { Opl } from './OpTipo';

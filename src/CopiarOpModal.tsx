@@ -9,7 +9,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { mdiContentCopy } from '@mdi/js';
 import Icone from './Icone';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { Botao, Faixa, Chips } from './Interface';
 import { mostrarAviso } from './Feedback';
 import { copiarOp, numerosDasCopias, buscarCardsPorPv, cardDaCopia, pvDoNumero, MAX_COPIAS, LEVA_DA_OP, NAO_LEVA_DA_OP } from './CopiarOpOs';

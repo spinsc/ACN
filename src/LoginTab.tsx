@@ -51,7 +51,7 @@ export default function LoginTab() {
       // 25/11/2026 (plano de endereços e rotas): recarrega a página NO MESMO endereço. Antes ia para a raiz (`/ACN/` escrito fixo) e apagava o `#` do link que a pessoa abriu
       // antes de entrar (link → entrar → destino). Sem `#` o resultado é o de antes.
       window.location.reload();
-    } catch (err) {
+    } catch (err: any) {
       setError('Erro: ' + String(err.message).replace(/^\w*Error:\s*/, ''));   // o cliente do banco antepõe "TypeError: " ao erro de rede
     } finally {
       setLoading(false);

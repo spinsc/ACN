@@ -5,7 +5,7 @@
 // deixou de sumir com o seletor sem dizer nada (a pessoa achava que não havia lote e salvava só uma unidade).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { baseDoLoteDe, sufixoDoLoteDe, ehUnidadeDeLote } from './EdicaoDeLote';
 import { Botao, Faixa } from './Interface';
 import type { Opl } from './OpTipo';

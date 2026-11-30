@@ -32,16 +32,16 @@ export type Database = {
           data_fim: string | null
           data_inicio: string | null
           descricao: string | null
-          etapas: Json | null
+          etapas: any
           grupo_id: string | null
           id: string
-          informacoes: Json | null
-          itens: Json
-          membros: Json
+          informacoes: any
+          itens: any
+          membros: any
           motivo_cancelamento: string | null
           observacoes: string | null
           origem: string | null
-          pagamento_terceiro: Json | null
+          pagamento_terceiro: any
           pedido_compra_id: string | null
           pintura: boolean
           pintura_pedido_id: string | null
@@ -55,11 +55,11 @@ export type Database = {
           setor: string
           status: string
           titulo: string
-          trechos: Json | null
+          trechos: any
           vinculo_descricao: string | null
           vinculo_id: string | null
           vinculo_tipo: string | null
-          vinculos: Json
+          vinculos: any
         }
         Insert: {
           atualizado_em?: string | null
@@ -76,16 +76,16 @@ export type Database = {
           data_fim?: string | null
           data_inicio?: string | null
           descricao?: string | null
-          etapas?: Json | null
+          etapas?: any
           grupo_id?: string | null
           id?: string
-          informacoes?: Json | null
-          itens?: Json
-          membros?: Json
+          informacoes?: any
+          itens?: any
+          membros?: any
           motivo_cancelamento?: string | null
           observacoes?: string | null
           origem?: string | null
-          pagamento_terceiro?: Json | null
+          pagamento_terceiro?: any
           pedido_compra_id?: string | null
           pintura?: boolean
           pintura_pedido_id?: string | null
@@ -99,11 +99,11 @@ export type Database = {
           setor?: string
           status?: string
           titulo: string
-          trechos?: Json | null
+          trechos?: any
           vinculo_descricao?: string | null
           vinculo_id?: string | null
           vinculo_tipo?: string | null
-          vinculos?: Json
+          vinculos?: any
         }
         Update: {
           atualizado_em?: string | null
@@ -120,16 +120,16 @@ export type Database = {
           data_fim?: string | null
           data_inicio?: string | null
           descricao?: string | null
-          etapas?: Json | null
+          etapas?: any
           grupo_id?: string | null
           id?: string
-          informacoes?: Json | null
-          itens?: Json
-          membros?: Json
+          informacoes?: any
+          itens?: any
+          membros?: any
           motivo_cancelamento?: string | null
           observacoes?: string | null
           origem?: string | null
-          pagamento_terceiro?: Json | null
+          pagamento_terceiro?: any
           pedido_compra_id?: string | null
           pintura?: boolean
           pintura_pedido_id?: string | null
@@ -143,11 +143,11 @@ export type Database = {
           setor?: string
           status?: string
           titulo?: string
-          trechos?: Json | null
+          trechos?: any
           vinculo_descricao?: string | null
           vinculo_id?: string | null
           vinculo_tipo?: string | null
-          vinculos?: Json
+          vinculos?: any
         }
         Relationships: [
           {
@@ -175,10 +175,10 @@ export type Database = {
           atualizado_por: string | null
           bom: string | null
           bom_especificacao: string | null
-          bom_itens: Json
+          bom_itens: any
           bom_liberado: boolean | null
           boxes: string[] | null
-          boxes_historico: Json | null
+          boxes_historico: any
           canal_venda: string | null
           categoria_servico: string | null
           centro_custo: string | null
@@ -190,7 +190,7 @@ export type Database = {
           cliente_nome_norm: string | null
           cliente_recebeu_nome: string | null
           cnpj_faturamento: string | null
-          composicao_comercial: Json | null
+          composicao_comercial: any
           cq_auditor: string | null
           cq_auditor_pessoa_id: string | null
           criado_por: string | null
@@ -243,16 +243,16 @@ export type Database = {
           destino_telefone: string | null
           destino_uf: string | null
           detalhes_pendencia: string | null
-          devolucao_comercial: Json | null
-          devolucao_pcp: Json | null
+          devolucao_comercial: any
+          devolucao_pcp: any
           edital: string | null
           envio_obs: string | null
-          envio_partes: Json | null
+          envio_partes: any
           equipe_id: string | null
           equipe_nome: string | null
           especificacoes: string | null
           estagio_producao: string | null
-          excluida_desligado: Json | null
+          excluida_desligado: any
           excluida_em: string | null
           excluida_motivo: string | null
           excluida_por: string | null
@@ -265,15 +265,15 @@ export type Database = {
           faturamento_empresa: string | null
           fiscal_nome: string | null
           fluxo_entrega: string | null
-          fotos_veiculo: Json
+          fotos_veiculo: any
           frete_responsavel: string | null
           frete_responsavel_pessoa_id: string | null
           id: string
           is_demanda_direta_engenharia: boolean | null
           item_envio: boolean | null
-          itens_vendidos: Json
-          kit_conferencia: Json | null
-          kit_itens: Json | null
+          itens_vendidos: any
+          kit_conferencia: any
+          kit_itens: any
           kit_nome: string | null
           kit_produto_id: string | null
           kiting_eletrica: boolean | null
@@ -281,15 +281,15 @@ export type Database = {
           kiting_fixadores: boolean | null
           kiting_hidraulica: boolean | null
           lead_time_total_horas: number | null
-          liberacoes: Json | null
+          liberacoes: any
           liberado_com_pendencia: boolean | null
           liberado_divulgacao: boolean | null
           liberado_producao_por: string | null
           liberado_producao_por_pessoa_id: string | null
           licitacao_id: string | null
           local_instalacao: string | null
-          logs_engenharia: Json | null
-          logs_operacionais_tracking: Json | null
+          logs_engenharia: any
+          logs_operacionais_tracking: any
           modelo: string | null
           modelo_norm: string | null
           modo_execucao: string | null
@@ -315,9 +315,9 @@ export type Database = {
           origem_venda: string | null
           pausado: boolean | null
           pendencia_almoxarifado: boolean | null
-          pendencias_abertas: Json | null
-          pendencias_kit: Json
-          pendencias_setores: Json | null
+          pendencias_abertas: any
+          pendencias_kit: any
+          pendencias_setores: any
           periodo_agendamento: string | null
           placa: string | null
           prazo_dias_apos_chegada: number | null
@@ -348,7 +348,7 @@ export type Database = {
           retornado_da_producao: boolean | null
           retrabalho: boolean | null
           seriais_equipamentos: string | null
-          seriais_itens: Json | null
+          seriais_itens: any
           serralheria_status: string | null
           servico_terceiro: boolean | null
           setores_com_pendencia: string[] | null
@@ -369,7 +369,7 @@ export type Database = {
           tecnico_producao_2_nome: string | null
           tecnico_producao_2_nome_pessoa_id: string | null
           tecnico_producao_id: string | null
-          tecnicos_producao: Json | null
+          tecnicos_producao: any
           tem_ajustes_abertos: boolean | null
           tem_mo_adaptacao: boolean
           tem_mo_serralheria: boolean
@@ -395,7 +395,7 @@ export type Database = {
           tipo_op: string | null
           tipo_projeto: string | null
           tipo_servico_terceiro: string | null
-          tipos_servico_terceiro: Json | null
+          tipos_servico_terceiro: any
           ts_bom: string | null
           ts_entrada: string | null
           ts_faturamento_lib: string | null
@@ -436,10 +436,10 @@ export type Database = {
           atualizado_por?: string | null
           bom?: string | null
           bom_especificacao?: string | null
-          bom_itens?: Json
+          bom_itens?: any
           bom_liberado?: boolean | null
           boxes?: string[] | null
-          boxes_historico?: Json | null
+          boxes_historico?: any
           canal_venda?: string | null
           categoria_servico?: string | null
           centro_custo?: string | null
@@ -451,7 +451,7 @@ export type Database = {
           cliente_nome_norm?: string | null
           cliente_recebeu_nome?: string | null
           cnpj_faturamento?: string | null
-          composicao_comercial?: Json | null
+          composicao_comercial?: any
           cq_auditor?: string | null
           cq_auditor_pessoa_id?: string | null
           criado_por?: string | null
@@ -504,16 +504,16 @@ export type Database = {
           destino_telefone?: string | null
           destino_uf?: string | null
           detalhes_pendencia?: string | null
-          devolucao_comercial?: Json | null
-          devolucao_pcp?: Json | null
+          devolucao_comercial?: any
+          devolucao_pcp?: any
           edital?: string | null
           envio_obs?: string | null
-          envio_partes?: Json | null
+          envio_partes?: any
           equipe_id?: string | null
           equipe_nome?: string | null
           especificacoes?: string | null
           estagio_producao?: string | null
-          excluida_desligado?: Json | null
+          excluida_desligado?: any
           excluida_em?: string | null
           excluida_motivo?: string | null
           excluida_por?: string | null
@@ -526,15 +526,15 @@ export type Database = {
           faturamento_empresa?: string | null
           fiscal_nome?: string | null
           fluxo_entrega?: string | null
-          fotos_veiculo?: Json
+          fotos_veiculo?: any
           frete_responsavel?: string | null
           frete_responsavel_pessoa_id?: string | null
           id?: string
           is_demanda_direta_engenharia?: boolean | null
           item_envio?: boolean | null
-          itens_vendidos?: Json
-          kit_conferencia?: Json | null
-          kit_itens?: Json | null
+          itens_vendidos?: any
+          kit_conferencia?: any
+          kit_itens?: any
           kit_nome?: string | null
           kit_produto_id?: string | null
           kiting_eletrica?: boolean | null
@@ -542,15 +542,15 @@ export type Database = {
           kiting_fixadores?: boolean | null
           kiting_hidraulica?: boolean | null
           lead_time_total_horas?: number | null
-          liberacoes?: Json | null
+          liberacoes?: any
           liberado_com_pendencia?: boolean | null
           liberado_divulgacao?: boolean | null
           liberado_producao_por?: string | null
           liberado_producao_por_pessoa_id?: string | null
           licitacao_id?: string | null
           local_instalacao?: string | null
-          logs_engenharia?: Json | null
-          logs_operacionais_tracking?: Json | null
+          logs_engenharia?: any
+          logs_operacionais_tracking?: any
           modelo?: string | null
           modelo_norm?: string | null
           modo_execucao?: string | null
@@ -576,9 +576,9 @@ export type Database = {
           origem_venda?: string | null
           pausado?: boolean | null
           pendencia_almoxarifado?: boolean | null
-          pendencias_abertas?: Json | null
-          pendencias_kit?: Json
-          pendencias_setores?: Json | null
+          pendencias_abertas?: any
+          pendencias_kit?: any
+          pendencias_setores?: any
           periodo_agendamento?: string | null
           placa?: string | null
           prazo_dias_apos_chegada?: number | null
@@ -609,7 +609,7 @@ export type Database = {
           retornado_da_producao?: boolean | null
           retrabalho?: boolean | null
           seriais_equipamentos?: string | null
-          seriais_itens?: Json | null
+          seriais_itens?: any
           serralheria_status?: string | null
           servico_terceiro?: boolean | null
           setores_com_pendencia?: string[] | null
@@ -630,7 +630,7 @@ export type Database = {
           tecnico_producao_2_nome?: string | null
           tecnico_producao_2_nome_pessoa_id?: string | null
           tecnico_producao_id?: string | null
-          tecnicos_producao?: Json | null
+          tecnicos_producao?: any
           tem_ajustes_abertos?: boolean | null
           tem_mo_adaptacao?: boolean
           tem_mo_serralheria?: boolean
@@ -656,7 +656,7 @@ export type Database = {
           tipo_op?: string | null
           tipo_projeto?: string | null
           tipo_servico_terceiro?: string | null
-          tipos_servico_terceiro?: Json | null
+          tipos_servico_terceiro?: any
           ts_bom?: string | null
           ts_entrada?: string | null
           ts_faturamento_lib?: string | null
@@ -697,10 +697,10 @@ export type Database = {
           atualizado_por?: string | null
           bom?: string | null
           bom_especificacao?: string | null
-          bom_itens?: Json
+          bom_itens?: any
           bom_liberado?: boolean | null
           boxes?: string[] | null
-          boxes_historico?: Json | null
+          boxes_historico?: any
           canal_venda?: string | null
           categoria_servico?: string | null
           centro_custo?: string | null
@@ -712,7 +712,7 @@ export type Database = {
           cliente_nome_norm?: string | null
           cliente_recebeu_nome?: string | null
           cnpj_faturamento?: string | null
-          composicao_comercial?: Json | null
+          composicao_comercial?: any
           cq_auditor?: string | null
           cq_auditor_pessoa_id?: string | null
           criado_por?: string | null
@@ -765,16 +765,16 @@ export type Database = {
           destino_telefone?: string | null
           destino_uf?: string | null
           detalhes_pendencia?: string | null
-          devolucao_comercial?: Json | null
-          devolucao_pcp?: Json | null
+          devolucao_comercial?: any
+          devolucao_pcp?: any
           edital?: string | null
           envio_obs?: string | null
-          envio_partes?: Json | null
+          envio_partes?: any
           equipe_id?: string | null
           equipe_nome?: string | null
           especificacoes?: string | null
           estagio_producao?: string | null
-          excluida_desligado?: Json | null
+          excluida_desligado?: any
           excluida_em?: string | null
           excluida_motivo?: string | null
           excluida_por?: string | null
@@ -787,15 +787,15 @@ export type Database = {
           faturamento_empresa?: string | null
           fiscal_nome?: string | null
           fluxo_entrega?: string | null
-          fotos_veiculo?: Json
+          fotos_veiculo?: any
           frete_responsavel?: string | null
           frete_responsavel_pessoa_id?: string | null
           id?: string
           is_demanda_direta_engenharia?: boolean | null
           item_envio?: boolean | null
-          itens_vendidos?: Json
-          kit_conferencia?: Json | null
-          kit_itens?: Json | null
+          itens_vendidos?: any
+          kit_conferencia?: any
+          kit_itens?: any
           kit_nome?: string | null
           kit_produto_id?: string | null
           kiting_eletrica?: boolean | null
@@ -803,15 +803,15 @@ export type Database = {
           kiting_fixadores?: boolean | null
           kiting_hidraulica?: boolean | null
           lead_time_total_horas?: number | null
-          liberacoes?: Json | null
+          liberacoes?: any
           liberado_com_pendencia?: boolean | null
           liberado_divulgacao?: boolean | null
           liberado_producao_por?: string | null
           liberado_producao_por_pessoa_id?: string | null
           licitacao_id?: string | null
           local_instalacao?: string | null
-          logs_engenharia?: Json | null
-          logs_operacionais_tracking?: Json | null
+          logs_engenharia?: any
+          logs_operacionais_tracking?: any
           modelo?: string | null
           modelo_norm?: string | null
           modo_execucao?: string | null
@@ -837,9 +837,9 @@ export type Database = {
           origem_venda?: string | null
           pausado?: boolean | null
           pendencia_almoxarifado?: boolean | null
-          pendencias_abertas?: Json | null
-          pendencias_kit?: Json
-          pendencias_setores?: Json | null
+          pendencias_abertas?: any
+          pendencias_kit?: any
+          pendencias_setores?: any
           periodo_agendamento?: string | null
           placa?: string | null
           prazo_dias_apos_chegada?: number | null
@@ -870,7 +870,7 @@ export type Database = {
           retornado_da_producao?: boolean | null
           retrabalho?: boolean | null
           seriais_equipamentos?: string | null
-          seriais_itens?: Json | null
+          seriais_itens?: any
           serralheria_status?: string | null
           servico_terceiro?: boolean | null
           setores_com_pendencia?: string[] | null
@@ -891,7 +891,7 @@ export type Database = {
           tecnico_producao_2_nome?: string | null
           tecnico_producao_2_nome_pessoa_id?: string | null
           tecnico_producao_id?: string | null
-          tecnicos_producao?: Json | null
+          tecnicos_producao?: any
           tem_ajustes_abertos?: boolean | null
           tem_mo_adaptacao?: boolean
           tem_mo_serralheria?: boolean
@@ -917,7 +917,7 @@ export type Database = {
           tipo_op?: string | null
           tipo_projeto?: string | null
           tipo_servico_terceiro?: string | null
-          tipos_servico_terceiro?: Json | null
+          tipos_servico_terceiro?: any
           ts_bom?: string | null
           ts_entrada?: string | null
           ts_faturamento_lib?: string | null
@@ -1011,15 +1011,15 @@ export type Database = {
       }
       sac_ordens_servico: {
         Row: {
-          acessorios: Json | null
+          acessorios: any
           acompanhamento_engenharia: boolean | null
           aprovado: boolean | null
           aprovador_nome: string | null
           aprovador_nome_pessoa_id: string | null
-          arquivos_os: Json | null
+          arquivos_os: any
           assinatura_aprovacao_url: string | null
           assinatura_saida_url: string | null
-          atendimento_externo: Json | null
+          atendimento_externo: any
           atualizado_em: string | null
           cancelada_em: string | null
           cancelada_por: string | null
@@ -1068,24 +1068,24 @@ export type Database = {
           endereco_faturamento: string | null
           equipamento_nome: string | null
           equipamento_nome_norm: string | null
-          equipamentos_lista: Json | null
+          equipamentos_lista: any
           equipe_id: string | null
           equipe_nome: string | null
-          fotos_entrada: Json | null
-          fotos_saida: Json | null
+          fotos_entrada: any
+          fotos_saida: any
           garantia_id: string | null
           horas_cobradas_cotacao: number | null
           id: string
           is_manutencao_veicular: boolean | null
-          itens_cotacao: Json | null
-          itens_revisados: Json | null
+          itens_cotacao: any
+          itens_revisados: any
           kpi_execucao_horas: number | null
           kpi_orcamento_horas: number | null
-          logs_acompanhamento_eng: Json | null
+          logs_acompanhamento_eng: any
           lote_descricao: string | null
           lote_id: string | null
           marca: string | null
-          materiais_utilizados: Json | null
+          materiais_utilizados: any
           modelo: string | null
           modo_execucao: string | null
           motivo_cancelamento: string | null
@@ -1139,15 +1139,15 @@ export type Database = {
           viagem_id: string | null
         }
         Insert: {
-          acessorios?: Json | null
+          acessorios?: any
           acompanhamento_engenharia?: boolean | null
           aprovado?: boolean | null
           aprovador_nome?: string | null
           aprovador_nome_pessoa_id?: string | null
-          arquivos_os?: Json | null
+          arquivos_os?: any
           assinatura_aprovacao_url?: string | null
           assinatura_saida_url?: string | null
-          atendimento_externo?: Json | null
+          atendimento_externo?: any
           atualizado_em?: string | null
           cancelada_em?: string | null
           cancelada_por?: string | null
@@ -1196,24 +1196,24 @@ export type Database = {
           endereco_faturamento?: string | null
           equipamento_nome?: string | null
           equipamento_nome_norm?: string | null
-          equipamentos_lista?: Json | null
+          equipamentos_lista?: any
           equipe_id?: string | null
           equipe_nome?: string | null
-          fotos_entrada?: Json | null
-          fotos_saida?: Json | null
+          fotos_entrada?: any
+          fotos_saida?: any
           garantia_id?: string | null
           horas_cobradas_cotacao?: number | null
           id?: string
           is_manutencao_veicular?: boolean | null
-          itens_cotacao?: Json | null
-          itens_revisados?: Json | null
+          itens_cotacao?: any
+          itens_revisados?: any
           kpi_execucao_horas?: number | null
           kpi_orcamento_horas?: number | null
-          logs_acompanhamento_eng?: Json | null
+          logs_acompanhamento_eng?: any
           lote_descricao?: string | null
           lote_id?: string | null
           marca?: string | null
-          materiais_utilizados?: Json | null
+          materiais_utilizados?: any
           modelo?: string | null
           modo_execucao?: string | null
           motivo_cancelamento?: string | null
@@ -1267,15 +1267,15 @@ export type Database = {
           viagem_id?: string | null
         }
         Update: {
-          acessorios?: Json | null
+          acessorios?: any
           acompanhamento_engenharia?: boolean | null
           aprovado?: boolean | null
           aprovador_nome?: string | null
           aprovador_nome_pessoa_id?: string | null
-          arquivos_os?: Json | null
+          arquivos_os?: any
           assinatura_aprovacao_url?: string | null
           assinatura_saida_url?: string | null
-          atendimento_externo?: Json | null
+          atendimento_externo?: any
           atualizado_em?: string | null
           cancelada_em?: string | null
           cancelada_por?: string | null
@@ -1324,24 +1324,24 @@ export type Database = {
           endereco_faturamento?: string | null
           equipamento_nome?: string | null
           equipamento_nome_norm?: string | null
-          equipamentos_lista?: Json | null
+          equipamentos_lista?: any
           equipe_id?: string | null
           equipe_nome?: string | null
-          fotos_entrada?: Json | null
-          fotos_saida?: Json | null
+          fotos_entrada?: any
+          fotos_saida?: any
           garantia_id?: string | null
           horas_cobradas_cotacao?: number | null
           id?: string
           is_manutencao_veicular?: boolean | null
-          itens_cotacao?: Json | null
-          itens_revisados?: Json | null
+          itens_cotacao?: any
+          itens_revisados?: any
           kpi_execucao_horas?: number | null
           kpi_orcamento_horas?: number | null
-          logs_acompanhamento_eng?: Json | null
+          logs_acompanhamento_eng?: any
           lote_descricao?: string | null
           lote_id?: string | null
           marca?: string | null
-          materiais_utilizados?: Json | null
+          materiais_utilizados?: any
           modelo?: string | null
           modo_execucao?: string | null
           motivo_cancelamento?: string | null
@@ -1470,7 +1470,7 @@ export type Database = {
           atualizado_por: string | null
           atualizado_por_pessoa_id: string | null
           clausulas: string
-          empresas: Json
+          empresas: any
           id: number
         }
         Insert: {
@@ -1482,7 +1482,7 @@ export type Database = {
           atualizado_por?: string | null
           atualizado_por_pessoa_id?: string | null
           clausulas?: string
-          empresas?: Json
+          empresas?: any
           id?: number
         }
         Update: {
@@ -1494,7 +1494,7 @@ export type Database = {
           atualizado_por?: string | null
           atualizado_por_pessoa_id?: string | null
           clausulas?: string
-          empresas?: Json
+          empresas?: any
           id?: number
         }
         Relationships: []
@@ -1508,7 +1508,7 @@ export type Database = {
           cancelado_motivo: string | null
           cancelado_por: string | null
           cancelado_por_pessoa_id: string | null
-          copias: Json
+          copias: any
           criado_em: string
           criado_por: string | null
           criado_por_pessoa_id: string | null
@@ -1521,7 +1521,7 @@ export type Database = {
           fechada_em: string | null
           fechada_por: string | null
           fechada_por_pessoa_id: string | null
-          historico: Json
+          historico: any
           id: string
           numero: string
           observacao: string | null
@@ -1538,7 +1538,7 @@ export type Database = {
           cancelado_motivo?: string | null
           cancelado_por?: string | null
           cancelado_por_pessoa_id?: string | null
-          copias?: Json
+          copias?: any
           criado_em?: string
           criado_por?: string | null
           criado_por_pessoa_id?: string | null
@@ -1551,7 +1551,7 @@ export type Database = {
           fechada_em?: string | null
           fechada_por?: string | null
           fechada_por_pessoa_id?: string | null
-          historico?: Json
+          historico?: any
           id?: string
           numero: string
           observacao?: string | null
@@ -1568,7 +1568,7 @@ export type Database = {
           cancelado_motivo?: string | null
           cancelado_por?: string | null
           cancelado_por_pessoa_id?: string | null
-          copias?: Json
+          copias?: any
           criado_em?: string
           criado_por?: string | null
           criado_por_pessoa_id?: string | null
@@ -1581,7 +1581,7 @@ export type Database = {
           fechada_em?: string | null
           fechada_por?: string | null
           fechada_por_pessoa_id?: string | null
-          historico?: Json
+          historico?: any
           id?: string
           numero?: string
           observacao?: string | null
@@ -1602,7 +1602,7 @@ export type Database = {
       }
       terceiros_servicos: {
         Row: {
-          anexos: Json
+          anexos: any
           atualizado_em: string
           atualizado_por: string | null
           atualizado_por_pessoa_id: string | null
@@ -1620,7 +1620,7 @@ export type Database = {
           data_desejada: string | null
           data_realizada: string | null
           descricao: string
-          historico: Json
+          historico: any
           id: string
           ligacao_id: string | null
           ligacao_rotulo: string | null
@@ -1633,7 +1633,7 @@ export type Database = {
           pagamento_pedido_em: string | null
           pagamento_pedido_por: string | null
           pagamento_pedido_por_pessoa_id: string | null
-          pecas: Json
+          pecas: any
           periodo: string | null
           prestador_id: string | null
           solicitante_id: string | null
@@ -1652,7 +1652,7 @@ export type Database = {
           vistoria_ligada_por_pessoa_id: string | null
         }
         Insert: {
-          anexos?: Json
+          anexos?: any
           atualizado_em?: string
           atualizado_por?: string | null
           atualizado_por_pessoa_id?: string | null
@@ -1670,7 +1670,7 @@ export type Database = {
           data_desejada?: string | null
           data_realizada?: string | null
           descricao: string
-          historico?: Json
+          historico?: any
           id?: string
           ligacao_id?: string | null
           ligacao_rotulo?: string | null
@@ -1683,7 +1683,7 @@ export type Database = {
           pagamento_pedido_em?: string | null
           pagamento_pedido_por?: string | null
           pagamento_pedido_por_pessoa_id?: string | null
-          pecas?: Json
+          pecas?: any
           periodo?: string | null
           prestador_id?: string | null
           solicitante_id?: string | null
@@ -1702,7 +1702,7 @@ export type Database = {
           vistoria_ligada_por_pessoa_id?: string | null
         }
         Update: {
-          anexos?: Json
+          anexos?: any
           atualizado_em?: string
           atualizado_por?: string | null
           atualizado_por_pessoa_id?: string | null
@@ -1720,7 +1720,7 @@ export type Database = {
           data_desejada?: string | null
           data_realizada?: string | null
           descricao?: string
-          historico?: Json
+          historico?: any
           id?: string
           ligacao_id?: string | null
           ligacao_rotulo?: string | null
@@ -1733,7 +1733,7 @@ export type Database = {
           pagamento_pedido_em?: string | null
           pagamento_pedido_por?: string | null
           pagamento_pedido_por_pessoa_id?: string | null
-          pecas?: Json
+          pecas?: any
           periodo?: string | null
           prestador_id?: string | null
           solicitante_id?: string | null
@@ -1793,8 +1793,8 @@ export type Database = {
           data_vistoria: string | null
           descricao_vistoria: string | null
           destino: string | null
-          fotos: Json | null
-          fotos_saida: Json | null
+          fotos: any
+          fotos_saida: any
           id: string
           km_retorno: string | null
           km_saida: string | null
@@ -1836,8 +1836,8 @@ export type Database = {
           data_vistoria?: string | null
           descricao_vistoria?: string | null
           destino?: string | null
-          fotos?: Json | null
-          fotos_saida?: Json | null
+          fotos?: any
+          fotos_saida?: any
           id?: string
           km_retorno?: string | null
           km_saida?: string | null
@@ -1879,8 +1879,8 @@ export type Database = {
           data_vistoria?: string | null
           descricao_vistoria?: string | null
           destino?: string | null
-          fotos?: Json | null
-          fotos_saida?: Json | null
+          fotos?: any
+          fotos_saida?: any
           id?: string
           km_retorno?: string | null
           km_saida?: string | null
@@ -1904,6 +1904,138 @@ export type Database = {
           ts_vistoria?: string | null
           veiculo_modelo?: string | null
           veiculo_placa?: string | null
+        }
+        Relationships: []
+      }
+      terceiros_prestadores: {
+        Row: {
+          ativo: boolean
+          atualizado_em: string | null
+          atualizado_por: string | null
+          atualizado_por_pessoa_id: string | null
+          bairro: string | null
+          cep: string | null
+          cidade: string | null
+          cnpj_cpf: string | null
+          complemento: string | null
+          contato_nome: string | null
+          criado_em: string
+          criado_por: string | null
+          criado_por_pessoa_id: string | null
+          email: string | null
+          id: string
+          logradouro: string | null
+          nome: string
+          nome_norm: string
+          numero: string | null
+          observacao: string | null
+          razao_social: string | null
+          telefone: string | null
+          tipos_ids: string[]
+          uf: string | null
+        }
+        Insert: {
+          ativo?: boolean
+          atualizado_em?: string | null
+          atualizado_por?: string | null
+          atualizado_por_pessoa_id?: string | null
+          bairro?: string | null
+          cep?: string | null
+          cidade?: string | null
+          cnpj_cpf?: string | null
+          complemento?: string | null
+          contato_nome?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_pessoa_id?: string | null
+          email?: string | null
+          id?: string
+          logradouro?: string | null
+          nome: string
+          nome_norm: string
+          numero?: string | null
+          observacao?: string | null
+          razao_social?: string | null
+          telefone?: string | null
+          tipos_ids?: string[]
+          uf?: string | null
+        }
+        Update: {
+          ativo?: boolean
+          atualizado_em?: string | null
+          atualizado_por?: string | null
+          atualizado_por_pessoa_id?: string | null
+          bairro?: string | null
+          cep?: string | null
+          cidade?: string | null
+          cnpj_cpf?: string | null
+          complemento?: string | null
+          contato_nome?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_pessoa_id?: string | null
+          email?: string | null
+          id?: string
+          logradouro?: string | null
+          nome?: string
+          nome_norm?: string
+          numero?: string | null
+          observacao?: string | null
+          razao_social?: string | null
+          telefone?: string | null
+          tipos_ids?: string[]
+          uf?: string | null
+        }
+        Relationships: []
+      }
+      terceiros_tipos: {
+        Row: {
+          ativo: boolean
+          atualizado_em: string | null
+          atualizado_por: string | null
+          atualizado_por_pessoa_id: string | null
+          criado_em: string
+          criado_por: string | null
+          criado_por_pessoa_id: string | null
+          id: string
+          nome: string
+          nome_norm: string
+          onde_padrao: string | null
+          ordem: number
+          quem_marca_data: string
+          usa_ordem_em_lote: boolean
+        }
+        Insert: {
+          ativo?: boolean
+          atualizado_em?: string | null
+          atualizado_por?: string | null
+          atualizado_por_pessoa_id?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_pessoa_id?: string | null
+          id?: string
+          nome: string
+          nome_norm: string
+          onde_padrao?: string | null
+          ordem?: number
+          quem_marca_data?: string
+          usa_ordem_em_lote?: boolean
+        }
+        Update: {
+          ativo?: boolean
+          atualizado_em?: string | null
+          atualizado_por?: string | null
+          atualizado_por_pessoa_id?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_pessoa_id?: string | null
+          id?: string
+          nome?: string
+          nome_norm?: string
+          onde_padrao?: string | null
+          ordem?: number
+          quem_marca_data?: string
+          usa_ordem_em_lote?: boolean
         }
         Relationships: []
       }

@@ -8,7 +8,7 @@
 import React, { useEffect, useState } from 'react';
 import { mdiDeleteOutline, mdiEyeOutline, mdiChevronDown, mdiChevronUp } from '@mdi/js';
 import Icone from './Icone';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { Botao, Faixa, Selo } from './Interface';
 import type { Opl } from './OpTipo';
 

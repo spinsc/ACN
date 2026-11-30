@@ -13,7 +13,7 @@
 // Regras que evitam virar spam: cada pessoa recebe UMA vez (deduplicado por
 // id) e quem escreveu a atualização não é notificado do próprio texto.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoCompras as supabase } from './banco';
 
 /** Administradores que acompanham todas as adaptações. Por nome porque é como
  *  o usuário os identifica; a resolução para id é feita no banco. */
@@ -73,7 +73,7 @@ export async function notificarEnvolvidosOp(opts: {
 
     // Só interessa avisar enquanto a OP está viva; depois de faturada ou
     // cancelada a atualização não muda mais nada pra quem seria notificado.
-    if (['Faturado', 'Cancelado'].includes(op.status_geral)) return 0;
+    if (['Faturado', 'Cancelado'].includes(op.status_geral!)) return 0;
 
     const porNome  = [op.criado_por_nome, op.responsavel_engenharia, op.usuario_liberacao_engenharia,
                       op.responsavel_comercial, op.vendedor, ...ADMINS_NOTIFICADOS];

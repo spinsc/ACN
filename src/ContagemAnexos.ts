@@ -7,7 +7,7 @@
 // vezes (a Engenharia tem dois botões por OP) recebe a mesma resposta. Nada é guardado entre uma pergunta e outra: quem chama de novo (depois de anexar um
 // arquivo) recebe a contagem de agora, nunca uma antiga.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 
 const JANELA_MS = 40;

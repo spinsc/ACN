@@ -11,7 +11,7 @@
 // ficaram de fora — senão o painel vira parede de texto e perde a função.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { OrigemVendaBadge } from './OrigemVenda';
 import { temSerralheria } from './FluxoEntrega';
 import { hojeISO, diaISO } from './Interface';
@@ -77,7 +77,7 @@ export default function PainelProducaoTV() {
     try {
       await raizRef.current.requestFullscreen({ navigationUI: 'hide' });
       try { await navigator.keyboard?.lock?.(['Escape']); } catch {}
-    } catch (err) {
+    } catch (err: any) {
       alert('O navegador não permitiu a tela cheia: ' + (err?.message || err));
     }
   };

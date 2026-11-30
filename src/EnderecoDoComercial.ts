@@ -9,7 +9,7 @@
 // As regras de "o que falta" moram aqui, puras, para a tela e a conferência da gravação não dizerem coisas diferentes. O aviso grava na caixa de
 // Menções (contexto `op`, campo `acompanhamento`, como a chegada do veículo) e no andamento da OP.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoCompras as supabase } from './banco';
 import { soDigitosCep, cepComFormatoValido } from './Cep';
 import { exigeEnderecoCompleto, enderecoQueFalta } from './EnderecoEntrega';
 import type { UsuarioLogado } from './UsuarioLogado';

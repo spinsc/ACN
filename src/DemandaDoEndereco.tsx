@@ -9,7 +9,7 @@
 // Demanda que não existe ou que a pessoa não lê: UMA mensagem em vermelho e o endereço é limpo. Leitura que falha diz isso, e nunca "não encontrei".
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoDemandas as supabase } from './banco';
 import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 // 26/11/2026 (lentidão): esta peça fica montada o tempo todo na casca; se importasse o painel direto, ele inteiro viria junto no pacote de abertura. A janela só é baixada quando uma demanda abre.
 const ModalDetalhe = telaSobDemanda(() => import('./DemandaAvulsaPanel'), m => m.ModalDetalhe);

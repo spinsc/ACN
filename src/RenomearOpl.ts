@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { confirmar, pedirTexto } from './Feedback';
 import type { UsuarioLogado } from './UsuarioLogado';
 

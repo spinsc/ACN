@@ -9,7 +9,7 @@
 // A OS nova passa pela Nova OS do SAC (o caminho de sempre: número, cobrança, etapa); aqui só se monta o que vem preenchido.
 // ─────────────────────────────────────────────────────────────────────────────
 import React from 'react';
-import { supabase } from './supabaseClient';
+import { bancoFiscal as supabase } from './banco';
 import { Botao, Selo, Faixa, type Familia } from './Interface';
 import Icone from './Icone';
 import { gerarPdfDaOS } from './SacImpressaoOS';

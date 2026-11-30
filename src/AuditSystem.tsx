@@ -18,7 +18,7 @@
 // então o Postgres nunca vê "qual usuário" está por trás de uma query.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import type { UsuarioLogado, UsuarioParcial } from './UsuarioLogado';
 
 // Campos técnicos que nunca fazem sentido auditar (timestamps de "atualizado

@@ -10,7 +10,7 @@
 // `abrirViagemPeloEndereco`. Viagem que não existe ou que a pessoa não lê: UMA mensagem em vermelho e o endereço é limpo. Leitura que falha diz isso, e nunca "não encontrei".
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoViagens as supabase } from './banco';
 import { permissoesDaViagem } from './ViagemFluxo';
 import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 // 26/11/2026 (lentidão): esta peça fica montada o tempo todo na casca; se importasse a ViagensTab direto, a tela inteira das Viagens viria junto no pacote de abertura. O editor só é baixado quando uma viagem realmente abre.

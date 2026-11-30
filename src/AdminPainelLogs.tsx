@@ -12,7 +12,7 @@
 //  • escolher o setor só valia depois de clicar em Filtrar (a lista não batia com a caixa): agora o setor aplica na hora (suposição a confirmar).
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { Botao, Faixa, Tag } from './Interface';
 

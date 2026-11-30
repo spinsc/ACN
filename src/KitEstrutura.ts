@@ -7,7 +7,7 @@
 // partir dele. O kit responde pela COMPOSIÇÃO; custo, markup e demais valores são
 // de cada formação de preço.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoCotacoes as supabase } from './banco';
 import { anexarValoresAoItemEmbutido, anexarValoresAosItens } from './CadastroItensValores';
 
 export type LinhaKit = {

@@ -15,7 +15,7 @@ import { STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, eraLiberacaoComercial, STATUS_AG
 import { ehVendaComposta, setoresPendentes, STATUS_DE_SEPARACAO, SETOR_TELECOM } from './SeparacaoEnvio';
 import { marcosDaOp } from './OpVinculos';
 import { diaISO, hojeISO } from './Interface';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import type { Opl } from './OpTipo';
 
 export type EtapaOp = {

@@ -8,7 +8,7 @@
 // Suposição a confirmar com o usuário (caminho conservador): "qualquer aprovador resolve" (regra de 24/09/2026) continua valendo; a alçada AQUI só aparece, não muda quem pode
 // aprovar nem como (a decisão segue sendo na Mesa de Cotações). Quem é o "aprovador do departamento" (aprovador_nome da linha) é mostrado como informação.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoCompras as supabase } from './banco';
 
 // Compra que já foi comprada, recebida ou descartada não espera mais ninguém, mesmo que sobre uma linha de alçada pendente
 export const STATUS_SEM_ESPERA = ['Descartada', 'Recebido', 'Comprado'];

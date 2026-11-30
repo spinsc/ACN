@@ -445,6 +445,35 @@ export type Database = {
         }
         Relationships: []
       }
+      notificacoes_responsaveis: {
+        Row: {
+          criado_em: string
+          id: string
+          perfil: string
+          usuario_id: string
+        }
+        Insert: {
+          criado_em?: string
+          id?: string
+          perfil: string
+          usuario_id: string
+        }
+        Update: {
+          criado_em?: string
+          id?: string
+          perfil?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notificacoes_responsaveis_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -457,7 +486,7 @@ export type Database = {
           p_nova: string
           p_usuario_id: string
         }
-        Returns: Json
+        Returns: any
       }
       auth_confirmar_senha: {
         Args: { p_senha: string; p_usuario_id: string }

@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoMencoes as supabase } from './banco';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { encerrarVerComo } from './VerComo';
 import React, { useState, useEffect, useRef } from 'react';

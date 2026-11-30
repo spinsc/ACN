@@ -7,7 +7,7 @@
 // A regra (validação e montagem do que se grava) fica aqui em funções puras; o quadro grava na hora, com a demanda lida de novo antes, e deixa o rastro no Histórico da demanda.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { Botao, Chips, Faixa } from './Interface';
 import { lerValorDigitado } from './LerValor';
 import { logChange } from './AuditSystem';

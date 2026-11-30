@@ -87,3 +87,6 @@ export const bancoOp = supabase as unknown as SupabaseClient<BancoOpTipos>;
 import type { Database as BancoDemandasTipos } from './tipos.demandas';
 
 export const bancoDemandas = supabase as unknown as SupabaseClient<BancoDemandasTipos>;
+import type { Database as BancoGeralTipos } from './tipos.geral';
+
+export const bancoGeral = supabase as unknown as SupabaseClient<BancoGeralTipos>;

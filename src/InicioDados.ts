@@ -5,7 +5,7 @@
 //  · gravação confere a linha devolvida: o banco, quando a regra de acesso nega um UPDATE/DELETE, responde "ok, 0 linhas" — e isso é falha, não sucesso.
 // As imagens ficam no bucket PRIVADO acn-inicio; a tela pede um endereço assinado de 1 hora (a imagem dos aniversariantes tem nomes de pessoas).
 // ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { registrarFalhaDeEnvio } from './ErroDeArquivo';
 import { caminhoDaImagem, proximaOrdem, ordenarSlides } from './InicioModelo';

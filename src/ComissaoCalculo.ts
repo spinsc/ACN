@@ -6,7 +6,7 @@
 // mostrarem a MESMA conta, ela foi movida para cá sem mudar a lógica: o RH e o Relatório chamam esta função e desenham o resultado.
 // Fonte única de crédito: responsaveis_producao (técnico/dupla/equipe apontados na OP/OS).
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoProducao as supabase } from './banco';
 import { baseOplDe, lerDivisorPorBaseDeLote } from './OpLotes';
 import { diaISO } from './Interface';
 import { anexarValoresDasOps } from './OpValores';

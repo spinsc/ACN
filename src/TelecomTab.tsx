@@ -10,7 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { Abas } from './Interface';
 import SetorDemandaTab from './SetorDemandaTab';
 import AlmoxarifadoTab from './AlmoxarifadoTab';

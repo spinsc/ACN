@@ -7,7 +7,7 @@
 // Viagem já em Andamento ou Finalizada com verba lançada antes desta regra vale como liberada: nenhuma viagem existente foi regravada. Este arquivo não importa o ViagemFluxo (é o ViagemFluxo que importa este)
 // para não haver volta de importação: aqui se trabalha com o texto do status gravado, sem `statusDaViagem`.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoViagens as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import type { UsuarioLogado } from './UsuarioLogado';
 

@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (Etapa 17, onda 5b): a assinatura do CQ mora no bucket PRIVADO

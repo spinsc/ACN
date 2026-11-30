@@ -659,7 +659,7 @@ async function pedirOQueFaltou({ itemIds, op, currentUser, necessidades }: any) 
       if (ja.erro) falhas.push(`${item.nome} (para a OP): ${ja.erro}. Nada foi pedido, para não pedir em dobro`);
       else {
         // Regra de 05/11/2026 (ver PedidoDaOp.ts): o pedido da OP é só o que ela leva do item, não a falta do estoque inteiro (a OP A1749 pedia 22, 32 e 36 para precisar de 1).
-        const quantidadeOp = quantidadeDoPedidoDaOp({ faltaTotal: n.faltaOp, jaPedido: ja.total, necessidadeDaOp: necessidades?.get?.(String(linha.item_id)) });
+        const quantidadeOp = quantidadeDoPedidoDaOp({ faltaTotal: n.faltaOp, jaPedido: ja.total as number, necessidadeDaOp: necessidades?.get?.(String(linha.item_id)) });
         if (quantidadeOp > 0) {
         const r = await garantirRequisicaoReposicao({ ...comum, quantidade: quantidadeOp, op, jaPedido: ja.total });
         if (r?.criada) abertos.push({ nome: item.nome, quantidade: quantidadeOp, para: 'OP', ...r });

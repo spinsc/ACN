@@ -13,7 +13,7 @@
 //   • itens vendidos: o Comercial só mexe até a BOM da unidade ser liberada (a mesma trava da edição de uma OP só); Admin/Gerente sempre;
 //   • cada unidade alterada ganha uma linha no histórico e na auditoria.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoFiscal as supabase } from './banco';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
 import { logChange } from './AuditSystem';
 import { camposQueChegamNaUnidade, fluxoDaOp, resumoDosFluxosDoLote } from './FluxoMisto';
@@ -121,7 +121,7 @@ export async function aplicarNoLote({ op, mudados, usuario, ehGerente, origem, s
       opl_id: u.id, numero_opl: u.opl, setor: usuario?.perfil || 'Comercial',
       evento: `${origem} por ${usuario?.nome || '—'}, a partir da ${op.opl} — ${resumo}`,
       status_anterior: u.status_geral, status_novo: u.status_geral,
-      usuario_nome: usuario?.nome || null, usuario_email: usuario?.email || null, data_hora: agora,
+      usuario_nome: (usuario?.nome || null) as string, usuario_email: usuario?.email || null, data_hora: agora,
     }]);
     if (erroLog) r.semHistorico.push({ opl: u.opl, motivo: erroLog.message });
     r.atualizadas.push(u.opl);

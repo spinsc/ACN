@@ -6,7 +6,7 @@
 // tiram à mão: a viagem existe por causa delas. No sentido contrário, `ViagensLigadas` mostra, dentro do card do CRM e da licitação, as viagens ligadas a eles.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoViagens as supabase } from './banco';
 import { mostrarAviso } from './Feedback';
 import { Botao, Selo } from './Interface';
 import Icone from './Icone';

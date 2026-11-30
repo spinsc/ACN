@@ -7,7 +7,7 @@
 import React, { useState, useRef } from 'react';
 import { mdiSendOutline } from '@mdi/js';
 import Icone from './Icone';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { Botao, Faixa } from './Interface';
 import { mostrarAviso } from './Feedback';

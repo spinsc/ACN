@@ -8,7 +8,7 @@
 // quantidade − soma das remessas NÃO canceladas. Cancelar uma remessa não apaga nada: marca, e as unidades voltam ao saldo.
 // Quem envia tudo de uma vez não gera remessa nenhuma: o caminho é o de antes.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoLogistica as supabase } from './banco';
 import { STATUS_COTACAO_FRETE } from './FluxoEntrega';
 import type { Opl } from './OpTipo';
 

@@ -3,7 +3,7 @@
 // manutenção e o próximo contato dos cards do Comercial; quem é adicionado recebe uma notificação (a mesma caixa das @menções). O dono do item continua sendo quem o criou e é o único
 // (ou a gerência) que edita/exclui: participante só enxerga.
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoCompras as supabase } from './banco';
 import { confirmarRemocao } from './Feedback';
 import { Botao } from './Interface';
 import Icone from './Icone';

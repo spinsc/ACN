@@ -6,7 +6,7 @@
 // Nada é apagado: complemento errado é cancelado com motivo e o pendente volta. Quem fecha a OP (E3) é o Almoxarifado, que recebe `completa` em onGravado.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useMemo, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoLogistica as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { mostrarAviso, pedirTexto } from './Feedback';
 import { notificarEnvolvidosOp } from './NotificarEnvolvidos';

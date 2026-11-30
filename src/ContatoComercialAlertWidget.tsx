@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
-import { supabase } from './supabaseClient';
+import { bancoMencoes as supabase } from './banco';
 import { hojeISO, diaISO, Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPhoneOutline, mdiCalendarOutline, mdiClockOutline, mdiAccountOutline, mdiClose } from '@mdi/js';
@@ -96,8 +96,8 @@ export default function ContatoComercialAlertWidget({ currentUser }: { currentUs
 
     if (!data) return;
 
-    const novosHoje = data.filter(c => c.prox_contato === hoje && !isDismissed(c.id, 'hoje'));
-    const novosAmanha = data.filter(c => c.prox_contato === amanha && !isDismissed(c.id, 'amanha'));
+    const novosHoje = data.filter(c => c.prox_contato === hoje && !isDismissed(c.id!, 'hoje'));
+    const novosAmanha = data.filter(c => c.prox_contato === amanha && !isDismissed(c.id!, 'amanha'));
 
     if (novosHoje.length > 0)   { setAlertasHoje(novosHoje);     setShowHoje(true); }
     if (novosAmanha.length > 0) { setAlertasAmanha(novosAmanha); setShowAmanha(true); }

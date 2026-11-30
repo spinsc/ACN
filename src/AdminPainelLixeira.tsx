@@ -15,7 +15,7 @@
 //  • a lista pega no máximo 300 registros e não avisava; duas leituras seguidas podiam terminar na ordem errada; antes da primeira leitura a tela dizia "Lixeira vazia".
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoAdmin as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { confirmar, mostrarAviso } from './Feedback';

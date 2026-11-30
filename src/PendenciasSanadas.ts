@@ -6,7 +6,7 @@
 // até clicar "Entendi" (decidido com o usuário): o que já foi visto fica gravado por pessoa, em `almox_avisos_pendencia_sanada_vistos`, e vale em
 // qualquer computador. Aqui ficam só as regras e a gravação; a janela é `AvisoPendenciaSanada.tsx`.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 
 /** Só avisa o que foi sanado de pouco tempo para cá: o que chegou há semanas não é notícia (e evita um aviso enorme na primeira vez). */
 export const DIAS_DO_AVISO = 7;

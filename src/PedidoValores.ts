@@ -4,7 +4,7 @@
 // `anexarValoresDosPedidos` devolve o pedido com os três recolocados (ou sem eles, quando a pessoa não vê): o resto dessas listas (fornecedor, itens que cada vencedora cobre,
 // quantidade comprada) não é dinheiro e nunca sai. Só mexe no que o pedido TEM na leitura: se a consulta não pediu `vencedoras`, nada é acrescentado.
 // Leitura recusada devolve `erro` (nunca "sem valores"): quem calcula ou mostra dinheiro avisa em vez de contar com zero.
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import type { PedidoCompra } from './PedidoCompraTipo';
 
 /** Lê as linhas de valor dos pedidos. `ids` vazio com `todos` lê a tabela inteira (uma consulta só, para as listas completas). */

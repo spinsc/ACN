@@ -11,7 +11,7 @@
 // Aqui ficam as regras puras (a conta de cada item e as operações sobre a demanda, que `gravarDemanda` aplica sobre a linha lida agora) e as leituras.
 // O estado GUARDADO da espera (aguardando, chegou, liberada) está em DesenvolvimentoModelo.ts (`estadoGuardadoDaEspera`), usado pela trava de início e pelo painel.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoMencoes as supabase } from './banco';
 import { ehGerenteDev, estadoGuardadoDaEspera } from './DesenvolvimentoModelo';
 import { lerEntregas, entregasDoPedido, entregasDoItem } from './ComprasEntregas';
 import type { PedidoCompra } from './PedidoCompraTipo';

@@ -23,32 +23,32 @@ export type Database = {
           atualizado_por_nome_pessoa_id: string | null
           aviso_saida_em: string | null
           chave_origem: string | null
-          comprovantes: Json
-          contrato_anexos: Json
+          comprovantes: any
+          contrato_anexos: any
           contrato_obs: string | null
           criado_em: string
           criado_por_nome: string | null
           criado_por_nome_pessoa_id: string | null
-          custo_real: Json | null
-          custos: Json
+          custo_real: any
+          custos: any
           data_saida: string | null
-          equipe: Json
+          equipe: any
           frota_id: string | null
-          historico: Json
+          historico: any
           horas_viagem: number | null
-          hotel: Json | null
+          hotel: any
           id: string
           ida_e_volta: boolean
           km_saida: number | null
           km_total: number | null
           km_volta: number | null
           op_ids: string[]
-          origem: Json | null
+          origem: any
           otimizar_ordem: boolean
-          paradas: Json
+          paradas: any
           pedagio_modo: string | null
           pessoas: number
-          rota: Json | null
+          rota: any
           servico_descricao: string | null
           status: string
           status_desde: string
@@ -64,7 +64,7 @@ export type Database = {
           verba_liberada_valor: number | null
           verba_total: number | null
           vinculo: string | null
-          vinculos: Json
+          vinculos: any
         }
         Insert: {
           atualizado_em?: string
@@ -72,32 +72,32 @@ export type Database = {
           atualizado_por_nome_pessoa_id?: string | null
           aviso_saida_em?: string | null
           chave_origem?: string | null
-          comprovantes?: Json
-          contrato_anexos?: Json
+          comprovantes?: any
+          contrato_anexos?: any
           contrato_obs?: string | null
           criado_em?: string
           criado_por_nome?: string | null
           criado_por_nome_pessoa_id?: string | null
-          custo_real?: Json | null
-          custos?: Json
+          custo_real?: any
+          custos?: any
           data_saida?: string | null
-          equipe?: Json
+          equipe?: any
           frota_id?: string | null
-          historico?: Json
+          historico?: any
           horas_viagem?: number | null
-          hotel?: Json | null
+          hotel?: any
           id?: string
           ida_e_volta?: boolean
           km_saida?: number | null
           km_total?: number | null
           km_volta?: number | null
           op_ids?: string[]
-          origem?: Json | null
+          origem?: any
           otimizar_ordem?: boolean
-          paradas?: Json
+          paradas?: any
           pedagio_modo?: string | null
           pessoas?: number
-          rota?: Json | null
+          rota?: any
           servico_descricao?: string | null
           status?: string
           status_desde?: string
@@ -113,7 +113,7 @@ export type Database = {
           verba_liberada_valor?: number | null
           verba_total?: number | null
           vinculo?: string | null
-          vinculos?: Json
+          vinculos?: any
         }
         Update: {
           atualizado_em?: string
@@ -121,32 +121,32 @@ export type Database = {
           atualizado_por_nome_pessoa_id?: string | null
           aviso_saida_em?: string | null
           chave_origem?: string | null
-          comprovantes?: Json
-          contrato_anexos?: Json
+          comprovantes?: any
+          contrato_anexos?: any
           contrato_obs?: string | null
           criado_em?: string
           criado_por_nome?: string | null
           criado_por_nome_pessoa_id?: string | null
-          custo_real?: Json | null
-          custos?: Json
+          custo_real?: any
+          custos?: any
           data_saida?: string | null
-          equipe?: Json
+          equipe?: any
           frota_id?: string | null
-          historico?: Json
+          historico?: any
           horas_viagem?: number | null
-          hotel?: Json | null
+          hotel?: any
           id?: string
           ida_e_volta?: boolean
           km_saida?: number | null
           km_total?: number | null
           km_volta?: number | null
           op_ids?: string[]
-          origem?: Json | null
+          origem?: any
           otimizar_ordem?: boolean
-          paradas?: Json
+          paradas?: any
           pedagio_modo?: string | null
           pessoas?: number
-          rota?: Json | null
+          rota?: any
           servico_descricao?: string | null
           status?: string
           status_desde?: string
@@ -162,11 +162,109 @@ export type Database = {
           verba_liberada_valor?: number | null
           verba_total?: number | null
           vinculo?: string | null
-          vinculos?: Json
+          vinculos?: any
         }
         Relationships: [
           {
             foreignKeyName: "viagens_frota_id_fkey"
+            columns: ["frota_id"]
+            isOneToOne: false
+            referencedRelation: "frota_veiculos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      frota_veiculos: {
+        Row: {
+          apelido: string
+          ativo: boolean
+          atualizado_em: string
+          atualizado_por_nome: string | null
+          atualizado_por_nome_pessoa_id: string | null
+          criado_em: string
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          id: string
+          km_atual: number | null
+          modelo: string | null
+          placa: string
+        }
+        Insert: {
+          apelido: string
+          ativo?: boolean
+          atualizado_em?: string
+          atualizado_por_nome?: string | null
+          atualizado_por_nome_pessoa_id?: string | null
+          criado_em?: string
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          id?: string
+          km_atual?: number | null
+          modelo?: string | null
+          placa: string
+        }
+        Update: {
+          apelido?: string
+          ativo?: boolean
+          atualizado_em?: string
+          atualizado_por_nome?: string | null
+          atualizado_por_nome_pessoa_id?: string | null
+          criado_em?: string
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          id?: string
+          km_atual?: number | null
+          modelo?: string | null
+          placa?: string
+        }
+        Relationships: []
+      }
+      frota_manutencoes: {
+        Row: {
+          criado_em: string
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          custo: number | null
+          data: string
+          descricao: string | null
+          frota_id: string
+          id: string
+          km: number | null
+          proxima_data: string | null
+          proxima_km: number | null
+          tipo: string
+        }
+        Insert: {
+          criado_em?: string
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          custo?: number | null
+          data: string
+          descricao?: string | null
+          frota_id: string
+          id?: string
+          km?: number | null
+          proxima_data?: string | null
+          proxima_km?: number | null
+          tipo: string
+        }
+        Update: {
+          criado_em?: string
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          custo?: number | null
+          data?: string
+          descricao?: string | null
+          frota_id?: string
+          id?: string
+          km?: number | null
+          proxima_data?: string | null
+          proxima_km?: number | null
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "frota_manutencoes_frota_id_fkey"
             columns: ["frota_id"]
             isOneToOne: false
             referencedRelation: "frota_veiculos"

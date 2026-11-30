@@ -12,7 +12,7 @@
 // histórico da OP (logs_movimentacao_opl) e em obs_devolucao_pcp.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoFiscal as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { liberarReservaDaOp } from './Estoque';
 import { Botao } from './Interface';

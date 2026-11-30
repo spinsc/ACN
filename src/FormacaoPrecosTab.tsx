@@ -3140,7 +3140,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
       if (erroAnexoPdf) throw new Error('o PDF foi gerado e enviado, mas NÃO foi anexado à OP (' + erroAnexoPdf.message + ')');
 
       alert(`PDF gerado e anexado à OP ${oplVinculada.opl}!\n\nO arquivo está disponível nos anexos da OP.`);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
       if (!tratarFalhaDeArquivoNovo(err)) alert('Erro ao finalizar: ' + err.message);
     } finally {

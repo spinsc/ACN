@@ -2,7 +2,7 @@
 // continuava o do Admin: o banco aplicava as regras (abas, perfil, nome, Calendário, RH, Início...) à pessoa errada, e as telas mostravam mais do que a
 // pessoa vista veria. Agora o banco guarda, por sessão, quem o Admin está vendo (funções `ver_como_iniciar` / `ver_como_encerrar`, `supabase/sql/ver_como_no_banco.sql`)
 // e todas as regras passam a valer pela pessoa vista. Só um Admin de verdade consegue ligar; o registro vence em 12 horas e é renovado a cada abertura do sistema.
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 
 const CHAVE_ORIGINAL = 'admin_sessao_original';   // a mesma chave que o AdminTab e o DashboardTab já usam
 

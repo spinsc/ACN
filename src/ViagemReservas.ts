@@ -10,7 +10,7 @@
 //   • só conta reserva ATIVA; os dois dias (início e fim) valem. A regra de período é a mesma da viagem (ViagemConflitos.ts).
 // Este arquivo não é importado pelo ViagemFluxo (para não haver volta de importação): quem precisa da trava calcula `travaPorReserva` aqui e passa o texto para faltaParaMover.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { periodoDaViagem, seSobrepoem, textoDoPeriodo, type Periodo } from './ViagemConflitos';
 import { statusDaViagem } from './ViagemFluxo';

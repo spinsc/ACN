@@ -2,7 +2,7 @@
 // a janela "BOX do carro" e o resumo com o histórico, que aparece na OP aberta.
 import React, { useState } from 'react';
 import { mdiClose } from '@mdi/js';
-import { supabase } from './supabaseClient';
+import { bancoFiscal as supabase } from './banco';
 import { Botao, Faixa, SelectMultiplo } from './Interface';
 import { logChange } from './AuditSystem';
 import type { UsuarioLogado } from './UsuarioLogado';

@@ -1483,7 +1483,7 @@ function VoucherServicos({ currentUser }: { currentUser: UsuarioLogado }) {
       if (error) { setErroTipos(error.message); return; }
       setErroTipos('');
       setTiposServico(data || []);
-    } catch (e) { setErroTipos(String(e?.message || e)); }
+    } catch (e: any) { setErroTipos(String(e?.message || e)); }
   };
 
   const salvarTipo = umaVez('tipo', async () => {

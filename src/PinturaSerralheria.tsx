@@ -23,7 +23,7 @@
 // As demandas que já abriram requisição no Compras (`pintura_pedido_id`) ficam como estão.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { itensPreenchidos } from './DemandaItens';
 import { lerTipos } from './TerceirosModelo';
 import { pedirServicos } from './TerceirosServicos';

@@ -309,7 +309,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
         fotosUrls = await uploadFotos(fotos, 'saida');
         sigEnvioUrl = await uploadSig(sigEnvio, 'envio');
         sigRecebUrl = await uploadSig(sigRecebimento, 'recebimento_inicial');
-      } catch (e) { alert('Não foi possível enviar ' + e.message + '. A saída não foi registrada: tente de novo.'); return; }
+      } catch (e: any) { alert('Não foi possível enviar ' + e.message + '. A saída não foi registrada: tente de novo.'); return; }
 
       const novoRow = {
         ...form,
@@ -351,7 +351,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
       if (rascunho.ret && !(await confirmar(AVISO_ASSINATURA))) return;
       let sigRetUrl = null;
       try { sigRetUrl = await uploadSig(sigRet, 'retorno'); }
-      catch (e) { alert('Não foi possível enviar ' + e.message + '. O retorno não foi registrado: tente de novo.'); return; }
+      catch (e: any) { alert('Não foi possível enviar ' + e.message + '. O retorno não foi registrado: tente de novo.'); return; }
       const novoRow = {
         status: 'Retornou',
         km_retorno: retornoForm.km_retorno,

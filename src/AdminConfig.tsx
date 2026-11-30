@@ -7,7 +7,7 @@
 // Agora a leitura que falha mostra a faixa vermelha com "Tentar de novo" e o Salvar fica desligado até a leitura dar certo.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoAdmin as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { Botao, Faixa } from './Interface';
 

@@ -9,7 +9,7 @@
 // Leitura recusada devolve `erro`, nunca "nenhum serviço": quem pede de novo achando que a lista está vazia abriria serviço em dobro (o banco ainda barra o repetido em aberto).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useState, lazy, Suspense } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoTerceiros as supabase } from './banco';
 import { Botao, Selo, Faixa } from './Interface';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { rotuloDaSituacao, colunaDoServico, veValores } from './TerceirosFluxo';

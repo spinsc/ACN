@@ -191,7 +191,7 @@ function ModalGravarTag({ url, chassi, onClose }: { url?: any; chassi?: any; onC
       const ndef = new (window as any).NDEFReader();
       await ndef.write({ records: [{ recordType: 'url', data: url }] });
       setResultado('ok');
-    } catch (err) {
+    } catch (err: any) {
       setErroMsg(err?.message || 'Erro desconhecido');
       setResultado('erro');
     } finally {

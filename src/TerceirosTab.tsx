@@ -13,7 +13,7 @@ import { mostrarAviso } from './Feedback';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { useRegistroNoEndereco, lerPorCodigo, tirarEnderecoDoRegistro } from './RegistroNoEndereco';   // 26/11/2026 (Fase 5 do plano de endereços): o serviço aberto tem endereço (#/terceiros/servico/<código>)
-import { supabase } from './supabaseClient';
+import { bancoTerceiros as supabase } from './banco';
 import { lerTipos, lerPrestadores } from './TerceirosModelo';
 import { podeGerirPrestadoresDeTerceiros, podeEditarTiposDeTerceiros, podeEditarModeloDoContrato } from './utils/permissoes';
 import { PrestadoresDeTerceiros } from './TerceirosPrestadores';

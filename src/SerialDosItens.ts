@@ -6,7 +6,7 @@
 // de cada item (a quantidade da linha vendida; numa remessa parcial, a parte proporcional às unidades que saem agora, descontando o que já foi serializado).
 // A marca começa desligada em todos os itens (ninguém foi alterado): venda sem nenhum item marcado segue com a digitação à mão de sempre.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { completarItensPeloNome } from './ConfigEstrutura';
 import { estruturaParaDemanda } from './DemandaItens';
 import { logChange } from './AuditSystem';

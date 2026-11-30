@@ -8,7 +8,7 @@
 // registro escolhido via onSelect, quem chama decide o que fazer com ele.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoOp as supabase } from './banco';
 import { Botao, Chips } from './Interface';
 import Icone from './Icone';
 import { abrirOpPeloEndereco } from './OpNoEndereco';

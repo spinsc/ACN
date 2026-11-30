@@ -6,7 +6,7 @@
 // anexar não passa por cima do custo real que outra pessoa esteja digitando. Mesmo cuidado do contrato: nome seguro para o armazenamento, motivo da falha em português e
 // "o arquivo subiu mas não ficou ligado" quando a gravação da lista falha.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoViagens as supabase } from './banco';
 import { confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
 import { nomeSeguroDeArquivo } from './FormatosArquivo';

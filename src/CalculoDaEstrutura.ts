@@ -10,7 +10,7 @@
 // O cálculo em si (perguntas, material por item, regras do veículo) é o mesmo que o painel de conferência (AplicarEstrutura.tsx) sempre fez; foi trazido para
 // cá para o painel, a tela de respostas e a OP aberta calcularem igual.
 // ─────────────────────────────────────────────────────────────────────────────
-import { supabase } from './supabaseClient';
+import { bancoAlmoxarifado as supabase } from './banco';
 import {
   perguntasDaVenda, respostasAutomaticas, materiaisDoVeiculo, montarMaterial, itensSemEstrutura,
   itensConjunto, vendaTemConjunto, linhasParaEstrutura, completarItensPeloNome, itensInclusos, podarRespostas, regrasDoVeiculo, avaliarRegras, valorSalvo,

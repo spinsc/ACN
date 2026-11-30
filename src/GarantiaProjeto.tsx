@@ -6,7 +6,7 @@
 // A leitura do outro lado é só leitura; a única gravação é o pedido de mudança, pela mesma rotina do Desenvolvimento (`gravarDemanda`: relê a demanda e confere `atualizado_em`).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGarantia as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 import { Botao, Faixa, Selo } from './Interface';
 import { gravarDemanda } from './DesenvolvimentoPorta';

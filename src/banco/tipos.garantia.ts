@@ -1600,6 +1600,122 @@ export type Database = {
         }
         Relationships: []
       }
+      engenharia_desenvolvimento: {
+        Row: {
+          anexos: any
+          area_livre: string | null
+          atualizado_em: string
+          cliente_nome: string | null
+          cliente_nome_norm: string | null
+          concluida: boolean
+          criado_em: string
+          criado_por: string | null
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          criado_por_pessoa_id: string | null
+          descricao: string | null
+          descricao_norm: string | null
+          espera_material: any
+          etapas: any
+          historico: any
+          id: string
+          mudancas: any
+          numero_opl: string | null
+          numero_opl_norm: string | null
+          opl_id: string | null
+          opl_ids: string[]
+          origem: string
+          situacao: string
+          solicitado_por_setor: string | null
+          solicitante_email: string | null
+          solicitante_nome: string | null
+          solicitante_nome_pessoa_id: string | null
+          tipo_desenvolvimento: string | null
+          titulo: string
+          titulo_norm: string | null
+          veiculo_id: string | null
+          veiculo_nome: string | null
+        }
+        Insert: {
+          anexos?: any
+          area_livre?: string | null
+          atualizado_em?: string
+          cliente_nome?: string | null
+          cliente_nome_norm?: string | null
+          concluida?: boolean
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          descricao?: string | null
+          descricao_norm?: string | null
+          espera_material?: any
+          etapas?: any
+          historico?: any
+          id?: string
+          mudancas?: any
+          numero_opl?: string | null
+          numero_opl_norm?: string | null
+          opl_id?: string | null
+          opl_ids?: string[]
+          origem?: string
+          situacao?: string
+          solicitado_por_setor?: string | null
+          solicitante_email?: string | null
+          solicitante_nome?: string | null
+          solicitante_nome_pessoa_id?: string | null
+          tipo_desenvolvimento?: string | null
+          titulo: string
+          titulo_norm?: string | null
+          veiculo_id?: string | null
+          veiculo_nome?: string | null
+        }
+        Update: {
+          anexos?: any
+          area_livre?: string | null
+          atualizado_em?: string
+          cliente_nome?: string | null
+          cliente_nome_norm?: string | null
+          concluida?: boolean
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          criado_por_pessoa_id?: string | null
+          descricao?: string | null
+          descricao_norm?: string | null
+          espera_material?: any
+          etapas?: any
+          historico?: any
+          id?: string
+          mudancas?: any
+          numero_opl?: string | null
+          numero_opl_norm?: string | null
+          opl_id?: string | null
+          opl_ids?: string[]
+          origem?: string
+          situacao?: string
+          solicitado_por_setor?: string | null
+          solicitante_email?: string | null
+          solicitante_nome?: string | null
+          solicitante_nome_pessoa_id?: string | null
+          tipo_desenvolvimento?: string | null
+          titulo?: string
+          titulo_norm?: string | null
+          veiculo_id?: string | null
+          veiculo_nome?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "engenharia_desenvolvimento_opl_id_fkey"
+            columns: ["opl_id"]
+            isOneToOne: false
+            referencedRelation: "oples"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

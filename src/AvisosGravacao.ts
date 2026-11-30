@@ -5,7 +5,7 @@
 // fazer com o formulário. Regras e frases: AvisosRegras.ts. Permissão (só Admin publica; editar, desativar e excluir só o autor ou DEV): utils/permissoes.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useRef, useState } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { confirmar, mostrarAviso } from './Feedback';
 import { podeMexerNoAviso, podePublicarAviso } from './utils/permissoes';

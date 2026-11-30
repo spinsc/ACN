@@ -262,7 +262,7 @@ export function DossieLote({ base, onVoltar = null, semTitulo = false }: { base?
     try {
       const doc = await montarPdfDossieLote(dados, { comHistorico, verValores });
       doc.save(`Dossie_Lote_${String(dados.base).replace(/[^\w.-]/g, '_')}.pdf`);
-    } catch (e) {
+    } catch (e: any) {
       // 12e77: o aviso nativo (alert) saiu; o de erro fica na tela até a pessoa fechar
       if (!tratarFalhaDeArquivoNovo(e)) mostrarAviso('Não foi possível gerar o PDF do lote: ' + (e?.message || e), 'erro');
     } finally { setGerando(false); }

@@ -9,7 +9,7 @@
 // de como a empresa está vendendo (definido com o usuário em 28/09/2026).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { FLUXOS } from './FluxoEntrega';
 import { ehAdminOuGerente } from './utils/permissoes';
 import { Chips } from './Interface';

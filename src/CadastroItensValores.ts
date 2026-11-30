@@ -3,7 +3,7 @@
 // (cadastro_itens, cadastro_produtos, formacao_precos, cotacoes, crm, licitacoes, telecom) e ao Admin; as outras telas seguem lendo `cadastro_itens`
 // sem os valores. Tela que precisa do custo lê o item e chama `anexarValoresAosItens`, que devolve o item com os quatro campos de volta.
 // Leitura recusada devolve `erro` (nunca "sem valores"): quem calcula preço avisa em vez de calcular com custo zero.
-import { supabase } from './supabaseClient';
+import { bancoCadastros as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 
 export const CAMPOS_DE_VALOR = ['custo_unit', 'custo_embalagem', 'custo_fixo_pct', 'markup_pct'];

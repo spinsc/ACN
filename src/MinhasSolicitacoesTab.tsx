@@ -14,7 +14,7 @@
 // Só leitura: para agir, o botão leva ao módulo certo (hoje, a compra abre no Compras).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { supabase } from './supabaseClient';
+import { bancoMencoes as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import Icone from './Icone';
 import { Botao, Chips, Selo, Faixa, diaBR, type Familia } from './Interface';

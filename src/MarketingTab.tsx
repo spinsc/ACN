@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { bancoGeral as supabase } from './banco';
 import { intervaloVisivel } from './IntervaloVisivel';
 import React, { useState, useEffect } from 'react';
 import { LinkOpl, VeiculoOuEnvio } from './AcnTabShared';
