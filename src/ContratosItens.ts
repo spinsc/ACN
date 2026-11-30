@@ -24,6 +24,23 @@ export type LinhaDoEmpenho = {
   valor_unitario?: number | null;
 };
 export type EntradaDoHistoricoDoEmpenho = { em: string; por: string; acao: 'criado' | 'editado' | 'cancelado'; campos?: string[]; itens?: string[]; motivo?: string };
+// L3b (30/11/2026): as entregas de cada empenho. Uma entrega é o que o órgão recebeu num dia (parcial ou total); o saldo a entregar de cada item do empenho é o que ele pediu menos
+// o que as entregas ATIVAS já levaram (a cancelada devolve o que tinha levado e nada se apaga). Sem dinheiro: o valor do que foi entregue se calcula pela linha do empenho.
+export type LinhaDaEntrega = { id: string; entrega_id: string; item_id: string; quantidade: number };
+export type EntradaDoHistoricoDaEntrega = { em: string; por: string; acao: 'criada' | 'editada' | 'cancelada'; campos?: string[]; itens?: string[]; motivo?: string };
+export type Entrega = {
+  id: string; instrumento_id: string; empenho_id: string;
+  /** 1, 2, 3… dentro do empenho (só para a conversa: "a entrega 2 do empenho X"); nunca se reaproveita. */
+  numero: number;
+  /** O dia em que a entrega foi FEITA (o real). */
+  data_entrega: string;
+  /** Quem, no órgão, recebeu: texto livre (é gente do órgão, não do sistema). */
+  quem_recebeu: string | null; observacao: string | null;
+  situacao: 'ativa' | 'cancelada'; motivo_cancelamento: string | null; cancelado_em: string | null; cancelado_por_nome: string | null;
+  historico: EntradaDoHistoricoDaEntrega[] | null;
+  criado_por_nome: string | null; criado_em: string; atualizado_por_nome: string | null; atualizado_em: string;
+  linhas: LinhaDaEntrega[];
+};
 export type Empenho = {
   id: string; instrumento_id: string; numero_ne: string; forma: FormaDoEmpenho | null; orgao: string | null;
   data_emissao: string | null; recebida_em: string | null; prazo_dias: number | null; prazo_unidade: 'corridos' | 'uteis' | null; data_limite: string | null;
@@ -32,6 +49,8 @@ export type Empenho = {
   historico: EntradaDoHistoricoDoEmpenho[] | null;
   criado_por_nome: string | null; criado_em: string; atualizado_por_nome: string | null; atualizado_em: string;
   linhas: LinhaDoEmpenho[];
+  /** As entregas feitas contra este empenho (ativas e canceladas), em ordem de número. Vazia quando nada foi entregue. */
+  entregas: Entrega[];
 };
 
 const t = (v: unknown): string => (v === null || v === undefined ? '' : String(v));
@@ -224,6 +243,8 @@ export function contasDosItens(itens: ItemDoInstrumento[], empenhos: Empenho[], 
 }
 
 export type ResumoDeSaldo = { itens: number; esgotados: number; unidades: number; registrada: number; empenhada: number; adesao: number; empenhos: number };
+/** O resumo das entregas de um instrumento (a lista de Contratos e Atas): os empenhos ATIVOS que ainda têm item por entregar, os que já passaram da data limite e o prazo mais antigo deles (pode já ter passado). */
+export type ResumoDeEntregas = { abertas: number; atrasadas: number; proxima: string | null };
 /** O resumo do instrumento (só os itens ATIVOS): a mesma conta da função do banco `licitacao_instrumentos_saldos`, que alimenta a lista. */
 export function resumoDoSaldo(contas: ContaDoItem[], empenhos: Pick<Empenho, 'situacao'>[]): ResumoDeSaldo {
   const ativas = contas.filter(c => c.item.situacao === 'ativo');
@@ -333,6 +354,8 @@ export type ContextoDoEmpenho = {
   contasSemEste: ContaDoItem[];
   /** O código dos itens que o empenho já tem (ao editar): essas linhas não saem (para tirar um item, cancela-se o empenho). */
   jaNoEmpenho: string[];
+  /** L3b: o que as entregas ativas deste empenho já levaram de cada item (código do item → quantidade). O empenho não pode pedir menos que isso (LE043 do banco). Sem ele, nada a conferir. */
+  entregue?: Record<string, number>;
 };
 
 /** As linhas digitadas, na ordem dos itens: o que cada uma pede e se a quantidade é legível. Linha vazia não entra. */
@@ -385,6 +408,13 @@ export function erroDoEmpenho(f: FormEmpenho, ctx: ContextoDoEmpenho): string {
     if (!preenchidos.has(id)) {
       const item = ctx.itens.find(x => x.id === id);
       return `Para tirar ${item ? 'o ' + nomeDoItem(item) : 'um item'} do empenho, cancele o empenho e lance de novo (nada se apaga).`;
+    }
+  }
+  // LE043 (L3b): o empenho não pede menos do que as entregas ativas já levaram do item; a frase é a do banco
+  for (const l of linhas) {
+    const levou = ctx.entregue ? ctx.entregue[l.item.id] || 0 : 0;
+    if (levou > 0 && l.pede !== null && emMilesimos(l.pede) < emMilesimos(levou)) {
+      return `O ${nomeDoItem(l.item)} já teve ${qtdBR(levou)} ${l.item.unidade} entregues: o empenho não pode pedir menos que isso. Se a entrega foi lançada por engano, cancele a entrega.`;
     }
   }
   const estouros = estourosDoEmpenho(f, ctx);
@@ -496,7 +526,7 @@ export function valorRegistrado(itens: ItemDoInstrumento[]): { total: number; se
 }
 
 // ── a lista de empenhos ──
-/** "hoje", "amanhã", "ontem", "em 12 dias" ou "há 3 dias": só a distância até a data. Não diz se foi entregue (as entregas chegam na etapa L3b do plano); vazio se a data não vale. */
+/** "hoje", "amanhã", "ontem", "em 12 dias" ou "há 3 dias": só a distância até a data. Não diz se foi entregue (isso é `situacaoDaEntrega`, em ContratosEntregas.ts); vazio se a data não vale. */
 export function distanciaDoDia(dia: string | null | undefined, hoje: string): string {
   const n = diasEntre(hoje, dia);
   if (n === null) return '';
@@ -517,17 +547,21 @@ export function empenhoCombinaComABusca(e: Empenho, busca: string, itens: Pick<I
 }
 
 /** O que o empenho pede, em linha curta para a lista: "3: 10 un · 7: 4 un · +2" (número do item: quantidade; o que passa de `max` vira "+N"). */
-export function resumoDasLinhasDoEmpenho(e: Pick<Empenho, 'linhas'>, itens: Pick<ItemDoInstrumento, 'id' | 'numero' | 'ordem' | 'unidade'>[], max = 3): string {
+export function resumoDasLinhasDoEmpenho(e: { linhas: { item_id: string; quantidade: number }[] }, itens: Pick<ItemDoInstrumento, 'id' | 'numero' | 'ordem' | 'unidade'>[], max = 3): string {
   const porId = new Map(itens.map(i => [i.id, i]));
   const partes = e.linhas.map(l => { const i = porId.get(l.item_id); return i ? `${rotuloDoItem(i)}: ${qtdBR(l.quantidade)} ${i.unidade}` : `?: ${qtdBR(l.quantidade)}`; });
   return partes.length <= max ? partes.join(' · ') : `${partes.slice(0, max).join(' · ')} · +${partes.length - max}`;
 }
 
-/** O empenho ATIVO de prazo mais próximo que ainda não passou (data limite de hoje em diante); `null` se nenhum tem prazo à frente. */
-export function proximoPrazoDosEmpenhos(empenhos: Empenho[], hoje: string): { empenho: Empenho; dia: string } | null {
+/**
+ * O empenho ATIVO de prazo mais próximo que ainda não passou (data limite de hoje em diante); `null` se nenhum tem prazo à frente. `incluir` (L3b): só os empenhos que passam nesta conferência
+ * entram na conta (a página usa "ainda tem item por entregar": o prazo de um empenho todo entregue não é mais um prazo a cuidar).
+ */
+export function proximoPrazoDosEmpenhos(empenhos: Empenho[], hoje: string, incluir?: (e: Empenho) => boolean): { empenho: Empenho; dia: string } | null {
   let melhor: { empenho: Empenho; dia: string } | null = null;
   for (const e of empenhos) {
     if (e.situacao !== 'ativo' || !e.data_limite || !diaExiste(e.data_limite) || e.data_limite < hoje) continue;
+    if (incluir && !incluir(e)) continue;
     if (!melhor || e.data_limite < melhor.dia) melhor = { empenho: e, dia: e.data_limite };
   }
   return melhor;

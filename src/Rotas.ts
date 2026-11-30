@@ -377,6 +377,8 @@ const REGISTRO_DO_CONTEXTO: Readonly<Record<string, { tela: string | readonly st
   licitacao: { tela: 'licitacoes', tipo: 'licitacao' },
   // L2 (30/11/2026): o aviso de vigência (Calendário integrado, fonte `contrato_vigencia`) traz o código do instrumento
   contrato_vigencia: { tela: 'licitacoes', tipo: 'contrato' },
+  // L3b (30/11/2026): o aviso e a data limite de entrega de um empenho guardam `<instrumento>#<empenho>`; o aviso abre a página do instrumento (o que vem antes do "#")
+  contrato_entrega: { tela: 'licitacoes', tipo: 'contrato' },
   compra: { tela: 'compras', tipo: 'pedido' },
   compra_aprovacao: { tela: 'compras', tipo: 'pedido' },
   // a Menção e o vínculo "OS X" sempre abriram o Acompanhamento da OS (a tela do SAC lê o recado), e continuam abrindo: o recado carrega essa dica

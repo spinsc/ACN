@@ -15,7 +15,7 @@
 // casos) e o endereço é limpo. Leitura que falha (banco fora do ar) diz isso, e NUNCA "não encontrei": o registro pode existir.
 import { useEffect, useRef } from 'react';
 import { aoMudarEndereco, enderecoAtual, irParaEndereco, temPassoAnterior, voltarUmPasso } from './EnderecoDoNavegador';
-import { ehCodigoInterno, mesmaChave, montarEndereco, montarEnderecoDoRegistroDaTela, normalizarChave, registroDaTelaNoEndereco, registroDoEndereco, type TipoDeRegistroDaTela } from './Rotas';
+import { ehCodigoInterno, mesmaChave, montarEndereco, montarEnderecoComFiltros, montarEnderecoDoRegistroDaTela, normalizarChave, registroDaTelaNoEndereco, registroDoEndereco, type TipoDeRegistroDaTela } from './Rotas';
 import { copiarTexto } from './CopiarTexto';
 
 /** O resultado de ler um registro pelo código: `erro` preenchido = a leitura falhou; os dois vazios = não achou (não existe ou a pessoa não lê). */
@@ -151,16 +151,18 @@ export function useRegistroNoEndereco(entrada: EntradaDoRegistro): void {
 // ── Copiar link ──
 
 /** O endereço completo do registro, para colar numa mensagem ou e-mail: o endereço do sistema de agora (sem o `#` antigo) + `#/crm/card/<código>`. */
-export function enderecoCompletoDoRegistro(tela: string, tipo: TipoDeRegistroDaTela, chave: string): string {
-  return window.location.href.split('#')[0] + montarEnderecoDoRegistroDaTela(tela, tipo, chave);
+export function enderecoCompletoDoRegistro(tela: string, tipo: TipoDeRegistroDaTela, chave: string, filtros?: Readonly<Record<string, string>>): string {
+  const caminho = montarEnderecoDoRegistroDaTela(tela, tipo, chave);
+  // `filtros` (L3b, 30/11/2026) = o que vem depois do `?` (a aba de dentro da página de uma ata: `#/licitacoes/contrato/<código>?aba=itens`); sem eles, o link é o de sempre
+  return window.location.href.split('#')[0] + (filtros ? montarEnderecoComFiltros(caminho, filtros) : caminho);
 }
 
 /**
  * O botão "Copiar link" da janela: copia e avisa. `de` é o "do card", "da licitação", "do pedido", "da OS". A falha avisa em vermelho e manda copiar da barra
  * (que, com a janela aberta, mostra o mesmo endereço).
  */
-export async function copiarLinkDoRegistroComAviso(tela: string, tipo: TipoDeRegistroDaTela, chave: string, de: string): Promise<void> {
-  const ok = await copiarTexto(enderecoCompletoDoRegistro(tela, tipo, chave));
+export async function copiarLinkDoRegistroComAviso(tela: string, tipo: TipoDeRegistroDaTela, chave: string, de: string, filtros?: Readonly<Record<string, string>>): Promise<void> {
+  const ok = await copiarTexto(enderecoCompletoDoRegistro(tela, tipo, chave, filtros));
   if (ok) window.alert(`Link ${de} copiado. É só colar na mensagem ou no e-mail.`);
   else window.alert(`Não foi possível copiar o link ${de}. Copie o endereço que está na barra do navegador.`);
 }

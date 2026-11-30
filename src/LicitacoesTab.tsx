@@ -872,6 +872,7 @@ export default function LicitacoesTab({ currentUser }: any) {
         <TelaSobDemanda chave={contratoAberto?.id || 'aba'}>
           {contratoAberto ? (
             <ContratoPagina
+              key={contratoAberto.id}
               instrumento={contratoAberto}
               licitacao={licitacoes.find(l => l.id === contratoAberto.licitacao_id) || null}
               verValores={verValores}

@@ -93,3 +93,15 @@ html body .acn-form-cheio .acn-input.acn-ct-qtd { width: 104px; min-width: 0; te
 
 body.dark .acn-ct-subtitulo { color: #f1f5f9; }
 body.dark .acn-ct-rolagem-linhas thead th { background: #1e293b; }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   L3b (30/11/2026): as entregas de cada empenho. A janela da lista abre por cima da página; a do formulário de uma entrega, por cima da lista.
+   ───────────────────────────────────────────────────────────────────────────── */
+html body .modal-overlay.acn-lic-overlay.acn-ct-ov.acn-ct-ov-topo { z-index: 1020; }
+.acn-ct-entrega-resumo { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+.acn-ct-entrega-resumo .acn-ajuda { margin: 0; }
+/* a coluna "Entrega" e o aviso de entrega na lista de empenhos e na de atas: o selo e, embaixo, o detalhe em letra pequena */
+.acn-ct-entrega-celula { min-width: 130px; }
+.acn-ct-entrega-celula .acn-ajuda { margin-top: 2px; }
+/* os botões de uma linha de tabela (Abrir, Entregas) ficam juntos e descem inteiros quando a coluna é estreita */
+.acn-ct-acoes-linha { align-items: center; }

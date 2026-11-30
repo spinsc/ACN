@@ -2,10 +2,14 @@
 // as ações e as abas de dentro (Empenhos e entregas · Itens e saldo · Notas fiscais · Documentos · Histórico).
 // L3a (30/11/2026): "Empenhos e entregas" (só os empenhos por enquanto) e "Itens e saldo" ganharam conteúdo; os itens e os empenhos são lidos UMA vez aqui (uma função do banco) e valem
 // para as duas abas e para o resumo do saldo no alto. As outras abas dizem quando chegam (notas e documentos na L4) em vez de fingir que estão vazias de dado.
-import React, { useMemo, useState } from 'react';
+// L3b (30/11/2026): "Empenhos e entregas" ganhou as entregas de cada empenho (o resumo delas também aparece no alto), e a aba de dentro tem endereço: `#/licitacoes/contrato/<código>?aba=itens`
+// (o F5, o Voltar, o Avançar e o link colado levam à mesma aba; "Empenhos e entregas" é a de partida e não aparece na barra; trocar de aba não cria passo no histórico).
+import React, { useMemo } from 'react';
 import { mdiArrowLeft, mdiFileDocumentEditOutline, mdiFilePlusOutline, mdiLink, mdiOpenInNew } from '@mdi/js';
 import { Abas, Botao, Faixa, Selo, hojeISO } from './Interface';
 import { copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';
+import { useFiltroNoEndereco } from './FiltroNoEndereco';
+import { resumoDasEntregas } from './ContratosEntregas';
 import {
   dataBR, diasAteOFim, familiaDaSituacao, familiaDaVigencia, fmtReais, nomeDoInstrumento, numeroLimpo, rotuloDaSituacao, rotuloDoTipo, textoDaEntradaDoHistorico, textoDoPrazoDeEntrega, textoDosDias,
   type EntradaDoHistorico, type Instrumento,
@@ -53,7 +57,8 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
   /** Os itens e os empenhos escrevem no histórico do instrumento: quem chama o relê, para a aba Histórico mostrar o fato novo. */
   aoRelerInstrumento: () => void;
 }) {
-  const [aba, setAba] = useState('empenhos');
+  // a aba de dentro mora no endereço (`?aba=itens`); só vale enquanto o endereço é o da página de uma ata ou contrato (a janela de uma licitação aberta por cima não a mexe)
+  const [aba, setAba] = useFiltroNoEndereco({ tela: 'licitacoes', registro: 'contrato', chave: 'aba', padrao: 'empenhos', validar: v => ABAS_DE_DENTRO.some(a => a.id === v) });
   const hoje = hojeISO();
   const dias = diasAteOFim(i, hoje);
   const fluxo = i.fluxo_entrega ? FLUXOS.find(f => f.valor === i.fluxo_entrega)?.label || i.fluxo_entrega : '';
@@ -67,6 +72,7 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
   const comPrecos = detalhe ? detalhe.veValores : verValores;
   const resumo = useMemo(() => resumoDoSaldo(contasDosItens(itens, empenhos), empenhos), [itens, empenhos]);
   const saldo = textoDoResumoDeSaldo(resumo);
+  const entregas = useMemo(() => resumoDasEntregas(empenhos, hoje), [empenhos, hoje]);
   const depoisDeGravar = () => { recarregar(); aoRelerInstrumento(); };
   const abas = ABAS_DE_DENTRO.map(a => (detalhe && a.id === 'empenhos' ? { ...a, contagem: resumo.empenhos } : detalhe && a.id === 'itens' ? { ...a, contagem: resumo.itens } : a));
 
@@ -76,7 +82,7 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
         <Botao pequeno variante="discreto" icone={mdiArrowLeft} onClick={aoVoltar}>Voltar para Contratos e Atas</Botao>
         <div className="acn-ct-cab-acoes">
           <Botao pequeno variante="discreto" icone={mdiLink} title="Copiar o link desta ata ou contrato" aria-label="Copiar o link desta ata ou contrato"
-            onClick={() => copiarLinkDoRegistroComAviso('licitacoes', 'contrato', i.id, 'da ata ou do contrato')} />
+            onClick={() => copiarLinkDoRegistroComAviso('licitacoes', 'contrato', i.id, 'da ata ou do contrato', aba !== 'empenhos' ? { aba } : undefined)} />
           <Botao pequeno icone={mdiOpenInNew} onClick={aoAbrirLicitacao} disabled={!licitacao} title={licitacao ? 'Abrir a licitação de origem' : 'A licitação ainda está carregando'}>Abrir a licitação</Botao>
           <Botao pequeno icone={mdiFilePlusOutline} onClick={aoCadastrarOutro} disabled={!licitacao} title="Cadastrar outra ata ou contrato da mesma licitação">Outro instrumento desta licitação</Botao>
           <Botao pequeno variante="primario" icone={mdiFileDocumentEditOutline} onClick={aoEditar}>Editar</Botao>
@@ -91,6 +97,7 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
           <Selo familia="neutro" ponto={false}>{i.empresa}</Selo>
           {i.tipo === 'ata_srp' && i.aceita_adesao && <Selo familia="info" ponto={false}>Aceita adesão</Selo>}
           {detalhe && resumo.itens > 0 && resumo.esgotados >= resumo.itens && <Selo familia="info" ponto={false}>Saldo esgotado</Selo>}
+          {detalhe && entregas.atrasados > 0 && <Selo familia="erro">{entregas.atrasados === 1 ? 'Entrega atrasada' : `${entregas.atrasados} entregas atrasadas`}</Selo>}
         </div>
         <p className="acn-ajuda">
           {rotuloDoTipo(i.tipo)}{i.orgao_gerenciador ? ` · ${i.orgao_gerenciador}` : ''}
@@ -115,6 +122,13 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
         <Dado rotulo="Responsável">{i.responsavel_nome || 'Ninguém em especial (o aviso vai ao perfil Licitações)'}</Dado>
         {verValores && <Dado rotulo="Valor global">{i.valor_global === undefined ? '—' : fmtReais(i.valor_global)}</Dado>}
         {detalhe && <Dado rotulo="Saldo dos itens">{saldo.vazio ? 'Sem itens cadastrados' : `${saldo.principal} · ${saldo.detalhe}`}</Dado>}
+        {detalhe && entregas.ativos > 0 && (
+          <Dado rotulo="Entregas">
+            {entregas.abertos === 0
+              ? `Tudo o que foi empenhado já foi entregue (${entregas.entregas} ${entregas.entregas === 1 ? 'entrega' : 'entregas'})`
+              : `${entregas.abertos} de ${entregas.ativos} ${entregas.ativos === 1 ? 'empenho' : 'empenhos'} com item por entregar${entregas.atrasados ? ` · ${entregas.atrasados} com o prazo vencido` : ''}`}
+          </Dado>
+        )}
         {i.observacao && <Dado rotulo="Observação">{i.observacao}</Dado>}
       </dl>
 

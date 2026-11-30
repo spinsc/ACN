@@ -1,12 +1,14 @@
 // A aba "Itens e saldo" da página da ata ou do contrato (L3a, 30/11/2026, PLANO_LICITACOES_CONTRATOS.md): o que a ata registrou (ou o contrato contratou), item a item, e quanto
 // de cada um já foi empenhado e quanto ainda resta. O saldo é conta de leitura sobre os empenhos ATIVOS (o cancelado devolve o saldo); a adesão (carona) fica à parte, porque não gasta o saldo.
 // Dinheiro só com "Ver valores" (decisão de 30/11/2026): sem a permissão ficam as quantidades. Os itens e os empenhos chegam lidos da página (uma leitura só para as duas abas).
+// L3b (30/11/2026): a coluna "Entregue" diz quanto de cada item as entregas já levaram (de todos os empenhos ativos) e, embaixo, quanto do que foi empenhado ainda falta entregar.
 import React, { useMemo, useState } from 'react';
 import { mdiPencilOutline, mdiPlaylistPlus, mdiPlus, mdiRefresh } from '@mdi/js';
 import { Botao, Chips, Faixa, Selo } from './Interface';
 import { CampoRotulado } from './CampoRotulado';
 import { fmtReais, type Instrumento } from './ContratosAtas';
 import { ModalColarItens, ModalDoItem } from './ContratosItensForm';
+import { entregasPorItem } from './ContratosEntregas';
 import {
   contasDosItens, itemCombinaComABusca, ordenarItens, qtdBR, resumoDoSaldo, textoDoResumoDeSaldo, valorRegistrado,
   type Empenho, type ItemDoInstrumento,
@@ -35,6 +37,7 @@ export function ContratosItensTab({ instrumento, itens, empenhos, verValores, po
   const ordenados = useMemo(() => ordenarItens(itens), [itens]);
   const contas = useMemo(() => contasDosItens(ordenados, empenhos), [ordenados, empenhos]);
   const resumo = useMemo(() => resumoDoSaldo(contas, empenhos), [contas, empenhos]);
+  const entregas = useMemo(() => entregasPorItem(empenhos), [empenhos]);
   const texto = textoDoResumoDeSaldo(resumo);
   const registrado = useMemo(() => valorRegistrado(itens), [itens]);
   const ativos = itens.filter(i => i.situacao === 'ativo').length;
@@ -90,6 +93,7 @@ export function ContratosItensTab({ instrumento, itens, empenhos, verValores, po
                   <th scope="col">Nº</th><th scope="col">Descrição</th><th scope="col">Un</th>
                   <th scope="col">{ehAta ? 'Registrada' : 'Contratada'}</th><th scope="col">Empenhada</th><th scope="col">Saldo</th>
                   {ehAta && temAdesao && <th scope="col" title="O que as adesões (carona) pediram: não gasta o saldo da ata">Adesão</th>}
+                  <th scope="col" title="O que as entregas já levaram do item, somando os empenhos ativos; embaixo, o que ainda falta entregar do que foi empenhado">Entregue</th>
                   {verValores && <th scope="col">Valor unit.</th>}
                   <th scope="col">Situação</th>
                   {podeEditar && <th scope="col">Ações</th>}
@@ -110,6 +114,13 @@ export function ContratosItensTab({ instrumento, itens, empenhos, verValores, po
                           {!retirado && c.saldo <= 0 && c.registrada > 0 ? <> <Selo familia="neutro" ponto={false}>Esgotado</Selo></> : null}
                         </td>
                         {ehAta && temAdesao && <td className="acn-num">{c.adesao > 0 ? qtdBR(c.adesao) : '—'}</td>}
+                        <td className="acn-num">
+                          {(() => {
+                            const e = entregas.get(i.id);
+                            if (!e) return '—';
+                            return <>{qtdBR(e.entregue)}{e.aEntregar > 0 && <div className="acn-ajuda">faltam {qtdBR(e.aEntregar)}</div>}</>;
+                          })()}
+                        </td>
                         {verValores && <td className="acn-num">{i.valor_unitario === undefined || i.valor_unitario === null ? '—' : fmtReais(i.valor_unitario)}</td>}
                         <td>{retirado ? <Selo familia="neutro">Retirado</Selo> : <Selo familia="ok">Na lista</Selo>}</td>
                         {podeEditar && <td><Botao pequeno variante="discreto" icone={mdiPencilOutline} onClick={() => setItemAberto(i)} title={`Corrigir o item ${i.numero || i.ordem}`}>Editar</Botao></td>}

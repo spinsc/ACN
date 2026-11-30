@@ -6,6 +6,9 @@
 // são SIMULADAS por um "servidor de mentira" na memória: ele guarda os itens e os empenhos do cenário e muda quando a tela grava, então a tela relê e mostra o resultado como mostraria
 // no banco de verdade. O que o banco decide de verdade (saldo, trava, avisos) está nos testes do SQL (licitacoes_instrumentos_l3a_teste.sql); aqui se confere a TELA: o que ela mostra,
 // o que ela envia e o que ela faz com cada resposta. Cenários em série (nunca em paralelo).
+// L3b (30/11/2026): o mesmo servidor de mentira também guarda as ENTREGAS de cada empenho e responde às duas funções novas (`licitacao_entrega_gravar` e `licitacao_entrega_cancelar`), e o resumo de
+// entregas da lista; os cenários E1 a E7 conferem a coluna e o filtro "Entrega", a janela das entregas, o formulário (o que falta ao vivo, avisos, o que vai ao banco, conflito e saldo velho), o
+// empenho que não se cancela nem se baixa com entrega ativa (LE042 e LE043), o endereço das abas de dentro e dos filtros da lista, e o layout das janelas novas.
 // Como rodar (com o servidor de desenvolvimento DESTA pasta de pé; o 5199 costuma ser de outra pasta de trabalho, confira):
 //   $env:BASE = "http://localhost:5173/ACN/"; $env:NODE_PATH = "<pasta>\node_modules"; node teste_contratos_itens.cjs ["^S3"]
 process.env.BASE = process.env.BASE || 'http://localhost:5173/ACN/';
@@ -27,7 +30,10 @@ const ATA = uuid(1), CONTRATO = uuid(2);
 const iid = (n) => uuid(100 + n);        // os itens (da ata: 1 a 4; do contrato: 11)
 const eid = (n) => uuid(200 + n);        // os empenhos
 const lid = (n) => uuid(300 + n);        // as linhas dos empenhos
+const gid = (n) => uuid(400 + n);        // as entregas (L3b)
+const glid = (n) => uuid(500 + n);       // as linhas das entregas
 const STAMP0 = '2026-11-01T12:00:00.000001+00:00';
+const STAMP_G = '2026-11-20T12:00:00.000001+00:00';   // o carimbo das entregas semeadas
 
 async function lerBanco(tabela, qs) {
   const s = await crachaDeTeste();
@@ -53,6 +59,9 @@ function novoServidor({ veValores = true } = {}) {
     /** o que roda quando uma resposta recusada é devolvida (para simular "outra pessoa empenhou antes") */
     aoRecusarEmpenho: null,
     avisosDoProximoEmpenho: [],
+    /** L3b: as entregas de todos os empenhos (cada uma aponta para o seu empenho) e as respostas combinadas das duas funções novas */
+    entregas: [],
+    respostaDaProximaEntrega: null, respostaDoProximoCancelamentoDeEntrega: null, aoRecusarEntrega: null,
     instrumentos: [
       { ...base, id: ATA, licitacao_id: V[0].id, tipo: 'ata_srp', numero: '001/2026', orgao_gerenciador: 'Órgão Alfa Teste', empresa: 'ACN', vigencia_fim: dia(200), situacao: 'em_vigor',
         aceita_adesao: true, limite_adesao_pct: 50, limite_adesoes_total_x: 2, historico: [{ em: STAMP0, por: 'Fulano', acao: 'criado' }] },
@@ -94,12 +103,29 @@ function novoServidor({ veValores = true } = {}) {
   const semPreco = (x) => { if (S.veValores) return x; const { valor_unitario, ...resto } = x; return resto; };
   const anotar = (instrumentoId, texto, acao) => { const i = S.instrumentos.find(x => x.id === instrumentoId); i.historico = [...(i.historico || []), { em: carimbo(), por: 'ZZTESTE', acao, texto }]; };
 
+  // ── L3b: a conta do que falta entregar (pedido − o que as entregas ATIVAS já levaram), a mesma do banco ──
+  const levouDoItem = (empenhoId, itemId, ignorar = null) => S.entregas
+    .filter(g => g.empenho_id === empenhoId && g.situacao === 'ativa' && g.id !== ignorar)
+    .reduce((s, g) => s + g.linhas.filter(l => l.item_id === itemId).reduce((t, l) => t + l.quantidade, 0), 0);
+  S.faltaDoEmpenho = (e, ignorar = null) => e.linhas.map(l => { const entregue = levouDoItem(e.id, l.item_id, ignorar); return { item_id: l.item_id, pedido: l.quantidade, entregue, falta: Math.max(l.quantidade - entregue, 0) }; });
+  const rotuloDoItemFake = (itemId) => { const i = S.itens.find(x => x.id === itemId); return i ? (i.numero || String(i.ordem)) : '?'; };
+  const qtdTexto = (n) => String(Math.round(n * 1000) / 1000).replace('.', ',');
+  const ms = (iso) => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  const diasEntreIso = (a, b) => Math.round((ms(b) - ms(a)) / 86400000);
+  /** os avisos que o banco devolve junto da gravação (só avisam): o dia da entrega antes de recebermos o empenho e depois da data limite */
+  const avisosDoDia = (emp, diaEntrega) => {
+    const a = [];
+    if (emp.recebida_em && diaEntrega < emp.recebida_em) a.push({ codigo: 'antes_do_empenho', texto: `A data da entrega (${br(diaEntrega)}) é antes do dia em que recebemos o empenho (${br(emp.recebida_em)}). Confira as datas.` });
+    if (emp.data_limite && diaEntrega > emp.data_limite) { const n = diasEntreIso(emp.data_limite, diaEntrega); a.push({ codigo: 'depois_do_prazo', texto: `A entrega foi depois da data limite do empenho (${br(emp.data_limite)}): ${n} ${n === 1 ? 'dia' : 'dias'} de atraso.` }); }
+    return a;
+  };
+
   S.detalheDe = (id) => ({
     ve_valores: S.veValores,
     itens: S.itens.filter(i => i.instrumento_id === id).sort((a, b) => a.ordem - b.ordem).map(semPreco),
-    empenhos: S.empenhos.filter(e => e.instrumento_id === id).map(e => ({ ...e, linhas: e.linhas.map(semPreco) })),
+    empenhos: S.empenhos.filter(e => e.instrumento_id === id).map(e => ({ ...e, linhas: e.linhas.map(semPreco), entregas: S.entregas.filter(g => g.empenho_id === e.id).sort((a, b) => a.numero - b.numero) })),
   });
-  // a mesma conta da função `licitacao_instrumentos_saldos` (só os itens ativos)
+  // a mesma conta da função `licitacao_instrumentos_saldos` (só os itens ativos); a L3b acrescentou o resumo das entregas (empenho ATIVO com item por entregar, atrasado, e o prazo mais antigo dos em aberto)
   S.saldos = () => S.instrumentos.map(ins => {
     const its = S.itens.filter(i => i.instrumento_id === ins.id && i.situacao === 'ativo');
     if (!its.length) return null;
@@ -110,7 +136,14 @@ function novoServidor({ veValores = true } = {}) {
       for (const e of ativos) for (const l of e.linhas) if (l.item_id === i.id) { if (e.forma === 'adesao') ade += l.quantidade; else gasta += l.quantidade; }
       registrada += i.quantidade_registrada; empenhada += gasta; adesao += ade; if (gasta >= i.quantidade_registrada) esgotados++;
     }
-    return { instrumento_id: ins.id, itens: its.length, esgotados, unidades: new Set(its.map(i => i.unidade.trim().toLowerCase())).size, registrada, empenhada, adesao, empenhos: ativos.length };
+    let abertas = 0, atrasadas = 0, proxima = null;
+    for (const e of ativos) {
+      if (!S.faltaDoEmpenho(e).some(f => f.falta > 0)) continue;
+      abertas++; if (e.data_limite && e.data_limite < dia(0)) atrasadas++;
+      if (e.data_limite && (proxima === null || e.data_limite < proxima)) proxima = e.data_limite;
+    }
+    return { instrumento_id: ins.id, itens: its.length, esgotados, unidades: new Set(its.map(i => i.unidade.trim().toLowerCase())).size, registrada, empenhada, adesao, empenhos: ativos.length,
+      entregas_abertas: abertas, entregas_atrasadas: atrasadas, proxima_entrega: proxima };
   }).filter(Boolean);
 
   const erro500 = { status: 500, body: { code: 'XX000', message: 'falha simulada da leitura', details: null, hint: null } };
@@ -189,6 +222,15 @@ function novoServidor({ veValores = true } = {}) {
         return { body: { ok: true, id: novo.id, atualizado_em: novo.atualizado_em, avisos } };
       }
       const x = S.empenhos.find(e => e.id === c.p_id);
+      // L3b (LE043): o empenho não pede menos do que as entregas ativas já levaram do item; a frase é a do banco
+      if (Array.isArray(d.itens)) for (const it of d.itens) {
+        const linha = x.linhas.find(l => l.item_id === it.item_id), levou = levouDoItem(x.id, it.item_id);
+        if (linha && Number(it.quantidade) < levou) {
+          const item = S.itens.find(i => i.id === it.item_id);
+          return { body: { ok: false, codigo: 'LE043', erro: `O item ${rotuloDoItemFake(it.item_id)} (${item.descricao.slice(0, 50)}) já teve ${qtdTexto(levou)} ${item.unidade} entregues: o empenho não pode pedir menos que isso. Se a entrega foi lançada por engano, cancele a entrega.`, reler: false } };
+        }
+      }
+      if (Array.isArray(d.itens)) for (const it of d.itens) { const linha = x.linhas.find(l => l.item_id === it.item_id); if (linha) linha.quantidade = Number(it.quantidade); }
       Object.assign(x, { numero_ne: d.numero_ne, data_emissao: d.data_emissao || null, recebida_em: d.recebida_em || null, data_limite: d.data_limite || null, local_entrega: d.local_entrega || null, observacao: d.observacao || null, atualizado_em: carimbo() });
       anotar(x.instrumento_id, `alterou o empenho ${x.numero_ne}: dados`, 'empenho_alterado');
       return { body: { ok: true, id: x.id, atualizado_em: x.atualizado_em, avisos: [] } };
@@ -197,10 +239,61 @@ function novoServidor({ veValores = true } = {}) {
       const c = JSON.parse(corpo); S.chamadas.push({ funcao: 'cancelar', corpo: c });
       if (S.respostaDoProximoCancelamento) { const r = S.respostaDoProximoCancelamento; S.respostaDoProximoCancelamento = null; return { body: r }; }
       const x = S.empenhos.find(e => e.id === c.p_id);
+      // L3b (LE042): o empenho com entrega ativa não se cancela; a frase é a do banco
+      if (S.entregas.some(g => g.empenho_id === x.id && g.situacao === 'ativa')) {
+        return { body: { ok: false, codigo: 'LE042', erro: `O empenho ${x.numero_ne} já tem entrega registrada. Cancele as entregas dele primeiro (cada uma com o motivo) e depois cancele o empenho.`, reler: true } };
+      }
       Object.assign(x, { situacao: 'cancelado', motivo_cancelamento: c.p_motivo, cancelado_em: '2026-11-30T15:30:00+00:00', cancelado_por_nome: 'ZZTESTE', atualizado_em: carimbo() });
       x.historico = [...x.historico, { em: carimbo(), por: 'ZZTESTE', acao: 'cancelado', motivo: c.p_motivo }];
       anotar(x.instrumento_id, `cancelou o empenho ${x.numero_ne} (${c.p_motivo}); o saldo voltou para a ata`, 'empenho_cancelado');
       return { body: { ok: true, id: x.id, atualizado_em: x.atualizado_em } };
+    }
+    // ── L3b: as entregas ──
+    if (/\/rest\/v1\/rpc\/licitacao_entrega_gravar/.test(url)) {
+      const c = JSON.parse(corpo); S.chamadas.push({ funcao: 'entrega', corpo: c });
+      if (S.respostaDaProximaEntrega) {
+        const r = S.respostaDaProximaEntrega; S.respostaDaProximaEntrega = null;
+        if (S.aoRecusarEntrega) { const f = S.aoRecusarEntrega; S.aoRecusarEntrega = null; f(); }
+        return { body: r };
+      }
+      const d = c.p_dados;
+      if (c.p_id === null) {
+        const emp = S.empenhos.find(e => e.id === d.empenho_id);
+        const numero = 1 + Math.max(0, ...S.entregas.filter(g => g.empenho_id === emp.id).map(g => g.numero));
+        const n = 90 + S.entregas.length;
+        const novo = {
+          id: gid(n), instrumento_id: emp.instrumento_id, empenho_id: emp.id, numero, data_entrega: d.data_entrega, quem_recebeu: d.quem_recebeu || null, observacao: d.observacao || null,
+          situacao: 'ativa', motivo_cancelamento: null, cancelado_em: null, cancelado_por_nome: null,
+          historico: [{ em: carimbo(), por: 'ZZTESTE', acao: 'criada', itens: d.itens.map(x => `item ${rotuloDoItemFake(x.item_id)}: ${x.quantidade}`) }],
+          criado_por_nome: 'ZZTESTE', criado_em: carimbo(), atualizado_por_nome: 'ZZTESTE', atualizado_em: carimbo(),
+          linhas: d.itens.map((x, k) => ({ id: glid(n * 10 + k), entrega_id: gid(n), item_id: x.item_id, quantidade: Number(x.quantidade) })),
+        };
+        S.entregas.push(novo);
+        anotar(emp.instrumento_id, `registrou a entrega ${numero} do empenho ${emp.numero_ne} (${d.itens.length} ${d.itens.length === 1 ? 'item' : 'itens'})`, 'entrega_registrada');
+        return { body: { ok: true, id: novo.id, numero, atualizado_em: novo.atualizado_em, avisos: avisosDoDia(emp, d.data_entrega), completa: S.faltaDoEmpenho(emp).every(f => f.falta <= 0) } };
+      }
+      const g = S.entregas.find(e => e.id === c.p_id), emp = S.empenhos.find(e => e.id === g.empenho_id);
+      const mudou = [];
+      if ((d.data_entrega || null) !== (g.data_entrega || null)) mudou.push('data da entrega');
+      if ((d.quem_recebeu || null) !== (g.quem_recebeu || null)) mudou.push('quem recebeu');
+      if ((d.observacao || null) !== (g.observacao || null)) mudou.push('observação');
+      const linhasMudadas = [];
+      for (const it of d.itens || []) { const l = g.linhas.find(x => x.item_id === it.item_id); if (!l || l.quantidade !== Number(it.quantidade)) linhasMudadas.push(it); }
+      if (!mudou.length && !linhasMudadas.length) return { body: { ok: true, id: g.id, numero: g.numero, atualizado_em: g.atualizado_em, sem_mudanca: true, avisos: [] } };
+      Object.assign(g, { data_entrega: d.data_entrega, quem_recebeu: d.quem_recebeu || null, observacao: d.observacao || null, atualizado_em: carimbo() });
+      for (const it of linhasMudadas) { const l = g.linhas.find(x => x.item_id === it.item_id); if (l) l.quantidade = Number(it.quantidade); else g.linhas.push({ id: glid(g.linhas.length + 60), entrega_id: g.id, item_id: it.item_id, quantidade: Number(it.quantidade) }); }
+      g.historico = [...g.historico, { em: carimbo(), por: 'ZZTESTE', acao: 'editada', campos: mudou, itens: linhasMudadas.map(it => `item ${rotuloDoItemFake(it.item_id)}: ${it.quantidade}`) }];
+      anotar(g.instrumento_id, `alterou a entrega ${g.numero} do empenho ${emp.numero_ne}: ${[...mudou, ...linhasMudadas.map(it => `item ${rotuloDoItemFake(it.item_id)}`)].join('; ')}`, 'entrega_alterada');
+      return { body: { ok: true, id: g.id, numero: g.numero, atualizado_em: g.atualizado_em, avisos: avisosDoDia(emp, d.data_entrega), completa: S.faltaDoEmpenho(emp).every(f => f.falta <= 0) } };
+    }
+    if (/\/rest\/v1\/rpc\/licitacao_entrega_cancelar/.test(url)) {
+      const c = JSON.parse(corpo); S.chamadas.push({ funcao: 'cancelar_entrega', corpo: c });
+      if (S.respostaDoProximoCancelamentoDeEntrega) { const r = S.respostaDoProximoCancelamentoDeEntrega; S.respostaDoProximoCancelamentoDeEntrega = null; return { body: r }; }
+      const g = S.entregas.find(e => e.id === c.p_id), emp = S.empenhos.find(e => e.id === g.empenho_id);
+      Object.assign(g, { situacao: 'cancelada', motivo_cancelamento: c.p_motivo, cancelado_em: '2026-11-30T15:30:00+00:00', cancelado_por_nome: 'ZZTESTE', atualizado_em: carimbo() });
+      g.historico = [...g.historico, { em: carimbo(), por: 'ZZTESTE', acao: 'cancelada', motivo: c.p_motivo }];
+      anotar(g.instrumento_id, `cancelou a entrega ${g.numero} do empenho ${emp.numero_ne} (${c.p_motivo}); o que ela tinha entregue voltou a faltar`, 'entrega_cancelada');
+      return { body: { ok: true, id: g.id, atualizado_em: g.atualizado_em } };
     }
     return null;
   };
@@ -284,6 +377,84 @@ const abrirEmpenho = (page) => clicarBotao(page, 'Registrar empenho', '.acn-ct-p
 const DIALOGO_EMPENHO = '[role=dialog][aria-label="Registrar empenho"]';
 const chamadas = (S, funcao) => S.chamadas.filter(c => c.funcao === funcao);
 
+// ── L3b: o que os cenários das entregas usam ──
+const historico = (page) => page.evaluate(() => history.length);
+// põe o valor como o React o vê (o gravador nativo + o evento `input`): serve para o campo de data, que não se digita no Chrome sem tela
+const definir = (page, seletor, valor) => page.$eval(seletor, (el, v) => {
+  const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}, valor);
+// a janela das entregas e o formulário de UMA entrega são duas janelas empilhadas: cada uma tem o seu nome (o `aria-label`), e o seletor genérico `[role=dialog]` acharia só a de baixo
+const JANELA_ENTREGAS = (ne) => `[role=dialog][aria-label="Entregas do empenho ${ne}"]`;
+const FORM_ENTREGA_NOVA = (ne) => `[role=dialog][aria-label="Registrar entrega do empenho ${ne}"]`;
+const FORM_ENTREGA = (numero, ne, cancelada = false) => `[role=dialog][aria-label="Entrega ${numero} do empenho ${ne}${cancelada ? ' · cancelada' : ''}"]`;
+const DIALOGO_DO_EMPENHO = (ne) => `[role=dialog][aria-label="Empenho ${ne}"]`;
+const quantidadeEntregue = async (page, n, texto, dentro) => {
+  const s = `${dentro} input[aria-label="Quantidade entregue do item ${n}"]`;
+  await limpar(page, s); if (texto) await page.type(s, texto);
+};
+/** O botão "Entregas" da linha do empenho abre a janela das entregas dele. */
+const abrirEntregas = async (page, ne) => {
+  await page.evaluate((n) => {
+    const tr = [...document.querySelectorAll('.acn-ct-painel tbody tr')].find(x => x.innerText.startsWith(n)); if (!tr) throw new Error('linha não achada ' + n);
+    const b = [...tr.querySelectorAll('button')].find(x => /^Entregas/.test(x.innerText.trim())); if (!b) throw new Error('botão Entregas não achado em ' + n);
+    b.click();
+  }, ne);
+  await page.waitForSelector(JANELA_ENTREGAS(ne), { timeout: 20000 }); await espera(400);
+};
+const abrirEmpenhoDaLista = async (page, ne) => {
+  await page.evaluate((n) => { const tr = [...document.querySelectorAll('.acn-ct-painel tbody tr')].find(x => x.innerText.startsWith(n)); [...tr.querySelectorAll('button')].find(b => /^(Abrir|Ver)$/.test(b.innerText.trim())).click(); }, ne);
+  await page.waitForSelector(DIALOGO_DO_EMPENHO(ne), { timeout: 20000 }); await espera(400);
+};
+/** Na janela das entregas, o botão "Abrir" (ou "Ver") da linha da entrega `rotulo` ("Entrega 1") abre o formulário dela. */
+const abrirEntregaDaLista = async (page, ne, rotulo, formulario) => {
+  await page.evaluate((j, r) => {
+    const d = document.querySelector(j); const tr = [...d.querySelectorAll('tbody tr')].find(x => x.children[0].innerText.trim() === r); if (!tr) throw new Error('entrega não achada ' + r);
+    [...tr.querySelectorAll('button')].find(b => /^(Abrir|Ver)$/.test(b.innerText.trim())).click();
+  }, JANELA_ENTREGAS(ne), rotulo);
+  await page.waitForSelector(formulario, { timeout: 20000 }); await espera(400);
+};
+/** O que o formulário de uma entrega mostra: foco, campos sem rótulo, rótulos, cabeçalhos e uma linha por item (a quantidade digitada e se o campo está travado à parte). */
+const lerFormDeEntrega = (page, seletor) => page.evaluate((s) => {
+  const d = document.querySelector(s); if (!d) return null;
+  const lab = [...d.querySelectorAll('label')].map(l => l.textContent.replace(/\s+/g, ' ').trim());
+  const th = [...d.querySelectorAll('thead th')].map(t => t.textContent.trim());
+  const linhas = [...d.querySelectorAll('tbody tr')].map(tr => { const i = tr.querySelector('input'); return { cls: tr.className, c: [...tr.children].map(td => td.innerText.replace(/\s+/g, ' ').trim()), qtd: i ? i.value : null, off: i ? i.disabled : null, invalido: i ? i.getAttribute('aria-invalid') : null }; });
+  const semLabel = [...d.querySelectorAll('input,select,textarea')].filter(c => !c.getAttribute('aria-label') && (!c.id || !d.querySelector('label[for="' + c.id + '"]'))).length;
+  return { foco: document.activeElement === d, lab, th, linhas, semLabel, contador: ((d.querySelector('.acn-filtros .acn-ajuda') || {}).innerText || '').trim() };
+}, seletor);
+// L3b: as entregas do cenário. NE101 (itens 1 e 3): a entrega 1 levou os 4 do item 1 (o item 3 segue por entregar) e a entrega 2, CANCELADA, não conta;
+// NE103 (adesão): uma entrega levou tudo; NE102 (atrasada) e o empenho do contrato ficam sem entrega.
+const semearEntregas = (S) => {
+  const g = (n, empN, numero, quando, quem, obs, linhas, extra = {}) => ({
+    id: gid(n), instrumento_id: ATA, empenho_id: eid(empN), numero, data_entrega: quando, quem_recebeu: quem, observacao: obs,
+    situacao: 'ativa', motivo_cancelamento: null, cancelado_em: null, cancelado_por_nome: null,
+    historico: [{ em: STAMP_G, por: 'Fulano', acao: 'criada', itens: linhas.map(([i, q]) => `item ${i}: ${q}`) }],
+    criado_por_nome: 'Fulano', criado_em: STAMP_G, atualizado_por_nome: 'Fulano', atualizado_em: STAMP_G,
+    linhas: linhas.map(([i, q], k) => ({ id: glid(n * 10 + k), entrega_id: gid(n), item_id: iid(i), quantidade: q })),
+    ...extra,
+  });
+  S.entregas = [
+    g(1, 1, 1, dia(-3), 'Maria (almoxarifado)', 'Primeira leva', [[1, 4]]),
+    g(2, 1, 2, dia(-2), 'Carlos', null, [[3, 10]], { situacao: 'cancelada', motivo_cancelamento: 'Lançada no empenho errado', cancelado_em: '2026-11-25T14:00:00+00:00', cancelado_por_nome: 'Beltrano',
+      historico: [{ em: STAMP_G, por: 'Fulano', acao: 'criada', itens: ['item 3: 10'] }, { em: '2026-11-25T14:00:00+00:00', por: 'Beltrano', acao: 'cancelada', motivo: 'Lançada no empenho errado' }] }),
+    g(3, 3, 1, dia(-1), 'Equipe do Órgão Carona', null, [[1, 6]]),
+  ];
+  // o que o teste acrescenta "por outra pessoa" no meio do cenário (a janela aberta não sabe)
+  S.entregaDeOutraPessoa = (empN, itemN, qtd, numero, n) => S.entregas.push(g(n, empN, numero, dia(-1), 'Outra pessoa', null, [[itemN, qtd]]));
+};
+// clica no chip `texto` do grupo `grupo` (os grupos "Mostrar", "Origem" e "Entrega" repetem o rótulo "Todas": o botão sozinho não diz qual)
+const clicarChip = (page, grupo, texto, dentro = '.acn-ct-painel') => page.evaluate((g, t, d) => {
+  const el = [...document.querySelector(d).querySelectorAll('[role="group"]')].find(x => x.getAttribute('aria-label') === g);
+  if (!el) throw new Error('grupo de chips não achado: ' + g);
+  const b = [...el.querySelectorAll('button')].find(x => x.innerText.replace(/\s+/g, ' ').trim() === t);
+  if (!b) throw new Error('chip não achado: ' + t + ' em ' + g);
+  b.click();
+}, grupo, texto, dentro);
+// os avisos (alert) do sistema, guardados pelo navegador do teste (valem também depois de um F5)
+const lerAlertas = (page) => page.evaluate(() => { try { return JSON.parse(sessionStorage.getItem('__alertas') || '[]'); } catch (e) { return []; } });
+
 (async () => {
   V = await lerBanco('licitacoes', 'select=id,numero,nome_projeto,status&status=eq.Vencida&order=atualizado_em.desc&limit=5');
   if (V.length < 2) throw new Error('o teste precisa de pelo menos 2 licitações Vencida no banco (só para o instrumento de mentira apontar para elas)');
@@ -302,18 +473,18 @@ const chamadas = (S, funcao) => S.chamadas.filter(c => c.funcao === funcao);
       const k = await kpis(page);
       confere('KPIs: 3 itens (1 retirado), 0 esgotados, 3 empenhos ativos e o valor registrado (só quem vê valores)', k.length === 4 && k[0].val === '3' && /1 retirado da lista/.test(k[0].sub) && k[1].val === '0' && /de 3 itens/.test(k[1].sub) && k[2].rot === 'Empenhos ativos' && k[2].val === '3' && /132\.131,25/.test(k[3].val), JSON.stringify(k));
       const cab = await cabecalhos(page, 'Nº');
-      confere('as colunas: registrada, empenhada, saldo, a conta da adesão e o valor unitário (a ata tem adesão)', JSON.stringify(cab) === JSON.stringify(['Nº', 'Descrição', 'Un', 'Registrada', 'Empenhada', 'Saldo', 'Adesão', 'Valor unit.', 'Situação', 'Ações']), JSON.stringify(cab));
+      confere('as colunas: registrada, empenhada, saldo, a conta da adesão, o que já foi entregue e o valor unitário (a ata tem adesão)', JSON.stringify(cab) === JSON.stringify(['Nº', 'Descrição', 'Un', 'Registrada', 'Empenhada', 'Saldo', 'Adesão', 'Entregue', 'Valor unit.', 'Situação', 'Ações']), JSON.stringify(cab));
       let l = await linhasDaTabela(page, 'Nº');
       confere('a tabela padrão mostra os 3 itens da lista (o retirado fica de fora)', l.length === 3, JSON.stringify(l));
       const c = l.map(x => x.celulas);
-      confere('item 1: registrada 10, empenhada 7 (a adesão de 6 NÃO entra), saldo 3 e a adesão à parte', c[0][3] === '10' && c[0][4] === '7' && c[0][5] === '3' && c[0][6] === '6' && /R\$ ?12\.500,00/.test(c[0][7]) && c[0][8] === 'Na lista', JSON.stringify(c[0]));
-      confere('item 2: o empenho cancelado devolve o saldo (empenhada 0, saldo 5)', c[1][3] === '5' && c[1][4] === '0' && c[1][5] === '5' && c[1][6] === '—', JSON.stringify(c[1]));
-      confere('item 3: quantidade com casas decimais ("250,5" − "100,25" = "150,25")', c[2][2] === 'm' && c[2][3] === '250,5' && c[2][4] === '100,25' && c[2][5] === '150,25', JSON.stringify(c[2]));
+      confere('item 1: registrada 10, empenhada 7 (a adesão de 6 NÃO entra), saldo 3, a adesão à parte, nada entregue ainda ("0 faltam 13": a adesão também espera a entrega) e o preço', c[0][3] === '10' && c[0][4] === '7' && c[0][5] === '3' && c[0][6] === '6' && c[0][7] === '0 faltam 13' && /R\$ ?12\.500,00/.test(c[0][8]) && c[0][9] === 'Na lista', JSON.stringify(c[0]));
+      confere('item 2: o empenho cancelado devolve o saldo (empenhada 0, saldo 5) e não deve entrega', c[1][3] === '5' && c[1][4] === '0' && c[1][5] === '5' && c[1][6] === '—' && c[1][7] === '—', JSON.stringify(c[1]));
+      confere('item 3: quantidade com casas decimais ("250,5" − "100,25" = "150,25") e "0 faltam 100,25" de entrega', c[2][2] === 'm' && c[2][3] === '250,5' && c[2][4] === '100,25' && c[2][5] === '150,25' && c[2][7] === '0 faltam 100,25', JSON.stringify(c[2]));
       const m = await chips(page, 'Mostrar');
       confere('o filtro "Mostrar" tem Na lista 3, Retirados 1 e Todos 4', m && /Na lista\s*3/.test(m[0].t) && m[0].on && /Retirados\s*1/.test(m[1].t) && /Todos\s*4/.test(m[2].t), JSON.stringify(m));
       await clicarBotao(page, 'Retirados 1'); await espera(300);
       l = await linhasDaTabela(page, 'Nº');
-      confere('"Retirados" mostra só o item 4, apagado, com o selo "Retirado" e sem selo de esgotado', l.length === 1 && /retirado/.test(l[0].cls) && l[0].celulas[8] === 'Retirado' && !/Esgotado/.test(l[0].celulas[5]), JSON.stringify(l));
+      confere('"Retirados" mostra só o item 4, apagado, com o selo "Retirado" e sem selo de esgotado', l.length === 1 && /retirado/.test(l[0].cls) && l[0].celulas[9] === 'Retirado' && !/Esgotado/.test(l[0].celulas[5]), JSON.stringify(l));
       await foto(page, 'itens_retirados');
       await clicarBotao(page, 'Todos 4'); await espera(300);
       confere('"Todos" mostra os 4', (await linhasDaTabela(page, 'Nº')).length === 4);
@@ -339,26 +510,28 @@ const chamadas = (S, funcao) => S.chamadas.filter(c => c.funcao === funcao);
       await abrirPagina(page, ATA);
       const k = await kpis(page);
       const esperadoValor = 51253.13 + 37500 + 75000;   // E1: 4 × 12.500 + 100,25 × 12,50; E2: 3 × 12.500; E3: 6 × 12.500 (cancelado fora)
-      confere('KPIs: 3 empenhos ativos (1 cancelado, 1 de adesão), o próximo prazo e o valor dos ativos', k.length === 3 && k[0].val === '3' && /1 cancelado · 1 de adesão/.test(k[0].sub) && k[1].val === br(dia(10)) && new RegExp(`2026NE000101 · em 10 dias`).test(k[1].sub) && /163\.753,13/.test(k[2].val), JSON.stringify({ k, esperadoValor }));
+      confere('KPIs: 3 empenhos ativos (1 cancelado, 1 de adesão), 3 entregas em aberto (1 atrasada), o próximo prazo e o valor dos ativos', k.length === 4 && k[0].val === '3' && /1 cancelado · 1 de adesão/.test(k[0].sub) && k[1].rot === 'Entregas em aberto' && k[1].val === '3' && /1 atrasada: a data limite já passou/.test(k[1].sub)
+        && k[2].val === br(dia(10)) && new RegExp(`2026NE000101 · em 10 dias`).test(k[2].sub) && /163\.753,13/.test(k[3].val), JSON.stringify({ k, esperadoValor }));
       const adesao = await page.evaluate(() => { const h = [...document.querySelectorAll('.acn-ct-painel h3')].find(x => /Adesões/.test(x.innerText)); const card = h && h.closest('.acn-ct-cartao'); return { achou: !!h, texto: card ? card.innerText.replace(/\s+/g, ' ') : '' }; });
       confere('o painel "Adesões (carona): conta própria" explica que a adesão não gasta o saldo e mostra os limites da ata (50% por órgão, 2 vezes no total)', adesao.achou && /não gasta o saldo da ata/.test(adesao.texto) && /50% do registrado/.test(adesao.texto) && /2 vezes o registrado/.test(adesao.texto) && /ninguém é barrado/.test(adesao.texto), adesao.texto);
       const la = await linhasDaTabela(page, 'Nº');
       confere('a adesão do item 1: 6 de 20 no total (dentro) e "Órgão Carona: 6 de 5" acima do limite por órgão, linha em alerta e selo "acima"', la && la.length === 1 && la[0].celulas[4].startsWith('6') && !/acima do limite/.test(la[0].celulas[4]) && la[0].celulas[5] === '20' && /Órgão Carona: 6 de 5/.test(la[0].celulas[6]) && /acima/.test(la[0].celulas[6]) && /alerta/.test(la[0].cls), JSON.stringify(la));
       confere('a ata aceita adesão: não há aviso vermelho de "NÃO aceita adesão"', !(await faixasVermelhas(page, '.acn-ct-painel')).some(t => /NÃO aceita adesão/.test(t)));
       const cab = await cabecalhos(page, 'Empenho (NE)');
-      confere('as colunas da lista (na ata: "Origem"; o valor só para quem vê valores)', JSON.stringify(cab) === JSON.stringify(['Empenho (NE)', 'Origem', 'Itens', 'Recebido em', 'Data limite', 'Valor', 'Situação', 'Ações']), JSON.stringify(cab));
+      confere('as colunas da lista (na ata: "Origem"; a entrega logo depois da data limite; o valor só para quem vê valores)', JSON.stringify(cab) === JSON.stringify(['Empenho (NE)', 'Origem', 'Itens', 'Recebido em', 'Data limite', 'Entrega', 'Valor', 'Situação', 'Ações']), JSON.stringify(cab));
       let l = await linhasDaTabela(page, 'Empenho (NE)');
       const porNe = (ne) => (l || []).find(x => x.celulas[0].startsWith(ne));
       confere('a lista padrão tem os 3 empenhos ativos (o cancelado fica de fora)', l.length === 3 && !porNe('2026NE000104'), JSON.stringify(l));
       const e1 = porNe('2026NE000101'), e2 = porNe('2026NE000102'), e3 = porNe('2026NE000103');
-      confere('NE 101 (gerenciador): emitido em, origem, itens, recebido, data limite com a distância, valor e "Abrir"', e1 && e1.celulas[0] === `2026NE000101 emitido em ${br(dia(-6))}` && e1.celulas[1] === 'Gerenciador' && e1.celulas[2] === '1: 4 un · 3: 100,25 m' && e1.celulas[3] === br(dia(-5)) && e1.celulas[4] === `${br(dia(10))} em 10 dias` && /R\$ ?51\.253,13/.test(e1.celulas[5]) && e1.celulas[6] === 'Ativo' && e1.celulas[7] === 'Abrir', JSON.stringify(e1));
-      confere('NE 102 (participante): a origem diz o órgão e a data limite que já passou diz "há 2 dias"', e2 && e2.celulas[1] === 'Participante · Prefeitura de Teste' && e2.celulas[4] === `${br(dia(-2))} há 2 dias`, JSON.stringify(e2));
-      confere('NE 103 (adesão): a origem diz "Adesão · Órgão Carona"', e3 && e3.celulas[1] === 'Adesão · Órgão Carona' && e3.celulas[2] === '1: 6 un', JSON.stringify(e3));
+      confere('NE 101 (gerenciador): emitido em, origem, itens, recebido, data limite com a distância, "Nada entregue", valor e "Abrir" + "Entregas"', e1 && e1.celulas[0] === `2026NE000101 emitido em ${br(dia(-6))}` && e1.celulas[1] === 'Gerenciador' && e1.celulas[2] === '1: 4 un · 3: 100,25 m' && e1.celulas[3] === br(dia(-5)) && e1.celulas[4] === `${br(dia(10))} em 10 dias`
+        && e1.celulas[5] === 'Nada entregue 0 de 2 itens entregues' && /R\$ ?51\.253,13/.test(e1.celulas[6]) && e1.celulas[7] === 'Ativo' && e1.celulas[8] === 'Abrir Entregas', JSON.stringify(e1));
+      confere('NE 102 (participante): a origem diz o órgão, a data limite que já passou diz "há 2 dias" e a entrega diz "Atrasada" com o prazo', e2 && e2.celulas[1] === 'Participante · Prefeitura de Teste' && e2.celulas[4] === `${br(dia(-2))} há 2 dias` && e2.celulas[5] === 'Atrasada 0 de 1 item entregue · prazo há 2 dias', JSON.stringify(e2));
+      confere('NE 103 (adesão): a origem diz "Adesão · Órgão Carona" (a adesão também espera a entrega)', e3 && e3.celulas[1] === 'Adesão · Órgão Carona' && e3.celulas[2] === '1: 6 un' && e3.celulas[5] === 'Nada entregue 0 de 1 item entregue', JSON.stringify(e3));
       const m = await chips(page, 'Mostrar');
       confere('o filtro "Mostrar": Ativos 3, Cancelados 1, Todos 4', m && /Ativos\s*3/.test(m[0].t) && m[0].on && /Cancelados\s*1/.test(m[1].t) && /Todos\s*4/.test(m[2].t), JSON.stringify(m));
       await clicarBotao(page, 'Cancelados 1'); await espera(300);
       l = await linhasDaTabela(page, 'Empenho (NE)');
-      confere('"Cancelados" mostra só o 104, apagado, com o selo "Cancelado", o botão "Ver" e SEM a distância da data limite', l.length === 1 && /retirado/.test(l[0].cls) && l[0].celulas[6] === 'Cancelado' && l[0].celulas[7] === 'Ver' && l[0].celulas[4] === br(dia(-5)), JSON.stringify(l));
+      confere('"Cancelados" mostra só o 104, apagado, com o selo "Cancelado", o botão "Ver" e SEM a distância da data limite', l.length === 1 && /retirado/.test(l[0].cls) && l[0].celulas[7] === 'Cancelado' && l[0].celulas[8] === 'Ver' && l[0].celulas[4] === br(dia(-5)) && l[0].celulas[5] === '—', JSON.stringify(l));
       await clicarBotao(page, 'Todos 4'); await espera(300);
       confere('"Todos" mostra os 4', (await linhasDaTabela(page, 'Empenho (NE)')).length === 4);
       const o = await chips(page, 'Origem');
@@ -540,7 +713,7 @@ const chamadas = (S, funcao) => S.chamadas.filter(c => c.funcao === funcao);
         const dlg = document.querySelector('[role=dialog]');
         return { qtds: [...dlg.querySelectorAll('tbody input')].map(i => i.value).filter(Boolean), rodape: [...dlg.querySelectorAll('.acn-modal-rodape button')].map(b => b.innerText.trim()), historico: [...dlg.querySelectorAll('.acn-ct-historico li')].map(li => li.innerText.replace(/\s+/g, ' ')), legendas: [...dlg.querySelectorAll('legend')].map(l => l.innerText.trim()) };
       });
-      confere('o empenho abre com o que está gravado (4 do item 1 e 100,25 do item 3), o histórico dele e os três botões do rodapé', JSON.stringify(d.qtds) === JSON.stringify(['4', '100,25']) && d.historico.length === 1 && JSON.stringify(d.rodape) === JSON.stringify(['Cancelar este empenho', 'Cancelar', 'Salvar alterações']), JSON.stringify(d));
+      confere('o empenho abre com o que está gravado (4 do item 1 e 100,25 do item 3), o histórico dele e os quatro botões do rodapé (o das entregas fica ao lado do de cancelar)', JSON.stringify(d.qtds) === JSON.stringify(['4', '100,25']) && d.historico.length === 1 && JSON.stringify(d.rodape) === JSON.stringify(['Cancelar este empenho', 'Entregas', 'Cancelar', 'Salvar alterações']), JSON.stringify(d));
       confere('os campos vêm preenchidos: número, forma, prazo e data limite', (await valorDe(page, 'Número do empenho (NE) *')) === '2026NE000101' && (await valorDe(page, 'Forma *')) === 'gerenciador' && (await valorDe(page, 'Prazo de entrega (dias)')) === '15' && (await valorDe(page, 'Data limite de entrega')) === dia(10));
       await foto(page, 'empenho_aberto');
       await clicarBotao(page, 'Cancelar este empenho', '[role=dialog]');
@@ -698,9 +871,9 @@ const chamadas = (S, funcao) => S.chamadas.filter(c => c.funcao === funcao);
     await cenario('S10 Contrato (não é ata): sem forma nem adesão, "do contrato" nos textos', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
       await abrirPagina(page, CONTRATO);
       const cab = await cabecalhos(page, 'Empenho (NE)');
-      confere('na lista a coluna se chama "Órgão" (e não "Origem") e não há chips de origem nem painel de adesão', JSON.stringify(cab) === JSON.stringify(['Empenho (NE)', 'Órgão', 'Itens', 'Recebido em', 'Data limite', 'Valor', 'Situação', 'Ações']) && !(await chips(page, 'Origem')) && !(await page.evaluate(() => [...document.querySelectorAll('.acn-ct-painel h3')].some(h => /Adesões/.test(h.innerText)))), JSON.stringify(cab));
+      confere('na lista a coluna se chama "Órgão" (e não "Origem") e não há chips de origem nem painel de adesão', JSON.stringify(cab) === JSON.stringify(['Empenho (NE)', 'Órgão', 'Itens', 'Recebido em', 'Data limite', 'Entrega', 'Valor', 'Situação', 'Ações']) && !(await chips(page, 'Origem')) && !(await page.evaluate(() => [...document.querySelectorAll('.acn-ct-painel h3')].some(h => /Adesões/.test(h.innerText)))), JSON.stringify(cab));
       const l = await linhasDaTabela(page, 'Empenho (NE)');
-      confere('o empenho do contrato mostra o órgão do contrato, o item e o valor (2 × 3.500)', l.length === 1 && l[0].celulas[1] === 'Órgão Beta Teste' && l[0].celulas[2] === '1: 2 mês' && /R\$ ?7\.000,00/.test(l[0].celulas[5]), JSON.stringify(l));
+      confere('o empenho do contrato mostra o órgão do contrato, o item, a entrega ("Nada entregue") e o valor (2 × 3.500)', l.length === 1 && l[0].celulas[1] === 'Órgão Beta Teste' && l[0].celulas[2] === '1: 2 mês' && l[0].celulas[5] === 'Nada entregue 0 de 1 item entregue' && /R\$ ?7\.000,00/.test(l[0].celulas[6]), JSON.stringify(l));
       await abrirEmpenho(page);
       await page.waitForSelector(DIALOGO_EMPENHO, { timeout: 20000 }); await espera(300);
       const lab = await page.evaluate(() => [...document.querySelectorAll('[role=dialog] label')].map(x => x.textContent.replace(/\s+/g, ' ').trim()));
@@ -726,7 +899,7 @@ const chamadas = (S, funcao) => S.chamadas.filter(c => c.funcao === funcao);
       await abrirPagina(page, ATA);
       const k = await kpis(page);
       const cab = await cabecalhos(page, 'Empenho (NE)');
-      confere('Empenhos: sem o KPI de valor e sem a coluna "Valor"', k.length === 2 && !cab.includes('Valor') && !/R\$/.test(await page.$eval('.acn-ct-painel', e => e.innerText)), JSON.stringify({ k, cab }));
+      confere('Empenhos: sem o KPI de valor e sem a coluna "Valor" (as entregas continuam: são quantidades)', k.length === 3 && k[1].rot === 'Entregas em aberto' && cab.includes('Entrega') && !cab.includes('Valor') && !/R\$/.test(await page.$eval('.acn-ct-painel', e => e.innerText)), JSON.stringify({ k, cab }));
       await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
       const k2 = await kpis(page);
       const cab2 = await cabecalhos(page, 'Nº');
@@ -794,21 +967,478 @@ const chamadas = (S, funcao) => S.chamadas.filter(c => c.funcao === funcao);
       const ata = linhas.find(x => /001\/2026/.test(x.c.join(' '))), contrato = linhas.find(x => /45\/2025/.test(x.c.join(' ')));
       confere('a ata mostra "3 itens" e "0 esgotados · 3 empenhos" (com 3 unidades diferentes não se soma em porcentagem)', ata && /3 itens/.test(ata.saldo) && /0 esgotados · 3 empenhos/.test(ata.saldo), JSON.stringify(ata));
       confere('o contrato (1 item de 12 meses, 2 empenhados) mostra a porcentagem: "17% empenhado"', contrato && /17% empenhado/.test(contrato.saldo) && /2 de 12 · 1 empenho/.test(contrato.saldo), JSON.stringify(contrato));
+      // L3b: a coluna "Entregas" e o aviso do alto vêm da mesma leitura (o resumo de entregas de cada instrumento)
+      const ent = await page.evaluate(() => ({
+        cab: [...document.querySelectorAll('.acn-ct-cartao thead th')].map(t => t.textContent.trim()),
+        celulas: [...document.querySelectorAll('.acn-ct-cartao tbody tr')].map(tr => ({ linha: tr.innerText.replace(/\s+/g, ' '), entrega: (tr.querySelector('.acn-ct-entrega-celula') || {}).innerText || null })),
+        kpi: [...document.querySelectorAll('.acn-ct-aba .acn-kpi')].map(k => ({ rot: k.querySelector('.rot').textContent.trim(), val: k.querySelector('.val').innerText.trim() })),
+      }));
+      const celAta = ent.celulas.find(x => /001\/2026/.test(x.linha)), celContrato = ent.celulas.find(x => /45\/2025/.test(x.linha));
+      confere('a tabela tem a coluna "Entregas", logo depois da do saldo', ent.cab.includes('Entregas') && ent.cab.indexOf('Entregas') === ent.cab.indexOf('Saldo') + 1, JSON.stringify(ent.cab));
+      confere('a ata mostra "1 atrasada" e "3 empenhos em aberto · prazo" do mais antigo (a data que já passou)', celAta && celAta.entrega.replace(/\s+/g, ' ') === `1 atrasada 3 empenhos em aberto · prazo ${br(dia(-2))}`, JSON.stringify(celAta));
+      confere('o contrato mostra "1 empenho em aberto" e o próximo prazo, sem alerta', celContrato && celContrato.entrega.replace(/\s+/g, ' ') === `1 empenho em aberto próximo prazo ${br(dia(20))}`, JSON.stringify(celContrato));
+      confere('o KPI "Com entrega atrasada" conta 1 (só a ata) e fica em vermelho', ent.kpi.some(k => k.rot === 'Com entrega atrasada' && k.val === '1') && await page.evaluate(() => { const k = [...document.querySelectorAll('.acn-ct-aba .acn-kpi')].find(x => x.querySelector('.rot').textContent.trim() === 'Com entrega atrasada'); return !!k && k.querySelector('.val').classList.contains('acn-txt-erro'); }), JSON.stringify(ent.kpi));
       await foto(page, 'lista_saldo');
       // a leitura do saldo que falha
       S.falharSaldos = true;
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForSelector('.acn-ct-aba', { timeout: 40000 });
       await page.waitForFunction(() => !document.querySelector('.acn-ct-aba').innerText.includes('Carregando'), { timeout: 40000 }); await espera(1500);
-      const f = await page.evaluate(() => ({ faixa: [...document.querySelectorAll('.acn-ct-aba .acn-faixa')].map(x => x.innerText.replace(/\s+/g, ' ')), celulas: [...document.querySelectorAll('.acn-ct-saldo')].map(td => td.innerText.trim()) }));
+      const f = await page.evaluate(() => ({ faixa: [...document.querySelectorAll('.acn-ct-aba .acn-faixa')].map(x => x.innerText.replace(/\s+/g, ' ')), celulas: [...document.querySelectorAll('.acn-ct-saldo')].map(td => td.innerText.trim()), entregas: [...document.querySelectorAll('.acn-ct-entrega-celula')].map(td => td.innerText.trim()) }));
       confere('se o saldo não puder ser lido a lista avisa e mostra "—" (não diz "sem itens")', f.faixa.some(t => /saldo/i.test(t)) && f.celulas.length > 0 && f.celulas.every(c => c === '—'), JSON.stringify(f));
+      confere('e o mesmo vale para as entregas: a faixa diz que não deu para ler as entregas e a coluna mostra "—" (nunca "Tudo entregue")', f.faixa.some(t => /entregas/i.test(t) && /não quer dizer que não haja empenho nem entrega/.test(t)) && f.entregas.length > 0 && f.entregas.every(c => c === '—'), JSON.stringify(f));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  // L3b — as ENTREGAS de cada empenho (E1 a E6)
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor(); semearEntregas(S);
+    await cenario('E1 Entregas, leitura: a coluna e o filtro "Entrega", os números do alto, "Entregue" nos itens e a janela das entregas', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      const k = await kpis(page);
+      const vermelho = await page.evaluate(() => document.querySelectorAll('.acn-ct-painel .acn-kpi')[1].querySelector('.val').classList.contains('acn-txt-erro'));
+      confere('KPIs: 2 entregas em aberto (o 101, parcial, e o 102, atrasado), o número em vermelho, e o próximo prazo é o do 101 (o 103 já foi todo entregue)',
+        k[1].rot === 'Entregas em aberto' && k[1].val === '2' && /1 atrasada: a data limite já passou/.test(k[1].sub) && vermelho && k[2].val === br(dia(10)) && k[2].sub === '2026NE000101 · em 10 dias', JSON.stringify({ k, vermelho }));
+      let l = await linhasDaTabela(page, 'Empenho (NE)');
+      const porNe = (ne) => (l || []).find(x => x.celulas[0].startsWith(ne));
+      const e1 = porNe('2026NE000101'), e2 = porNe('2026NE000102'), e3 = porNe('2026NE000103');
+      confere('NE 101: "Parcial" (1 de 2 itens entregues) e o botão diz quantas entregas valem ("Entregas (1)": a cancelada não conta)', e1 && e1.celulas[5] === 'Parcial 1 de 2 itens entregues' && e1.celulas[8] === 'Abrir Entregas (1)', JSON.stringify(e1));
+      confere('NE 102: "Atrasada", 0 de 1 item entregue, com o prazo "há 2 dias"; sem entrega ainda o botão é só "Entregas"', e2 && e2.celulas[5] === 'Atrasada 0 de 1 item entregue · prazo há 2 dias' && e2.celulas[8] === 'Abrir Entregas', JSON.stringify(e2));
+      confere('NE 103 (adesão): "Entregue" com o dia da última entrega, e a data limite já não diz "em 30 dias" (empenho todo entregue não tem prazo a cuidar)', e3 && e3.celulas[5] === `Entregue última entrega em ${br(dia(-1))}` && e3.celulas[4] === br(dia(30)) && e3.celulas[8] === 'Abrir Entregas (1)', JSON.stringify(e3));
+      const ce = await chips(page, 'Entrega');
+      confere('o filtro "Entrega" conta Em aberto 2, Atrasadas 1 e Entregues 1', ce && ce.length === 4 && ce[0].t === 'Todas' && ce[0].on && ce[1].t === 'Em aberto 2' && ce[2].t === 'Atrasadas 1' && ce[3].t === 'Entregues 1', JSON.stringify(ce));
+      await clicarChip(page, 'Entrega', 'Em aberto 2'); await espera(300);
+      l = await linhasDaTabela(page, 'Empenho (NE)');
+      confere('"Em aberto" mostra o 101 e o 102 (e o contador diz "2 empenhos de 4")', l.length === 2 && !!porNe('2026NE000101') && !!porNe('2026NE000102') && /2 empenhos de 4/.test(await page.$eval('.acn-ct-painel .acn-ct-contagem', e => e.innerText)), JSON.stringify(l));
+      await clicarChip(page, 'Entrega', 'Atrasadas 1'); await espera(300);
+      l = await linhasDaTabela(page, 'Empenho (NE)');
+      confere('"Atrasadas" mostra só o 102', l.length === 1 && l[0].celulas[0].startsWith('2026NE000102'), JSON.stringify(l));
+      await clicarChip(page, 'Entrega', 'Entregues 1'); await espera(300);
+      l = await linhasDaTabela(page, 'Empenho (NE)');
+      confere('"Entregues" mostra só o 103', l.length === 1 && l[0].celulas[0].startsWith('2026NE000103'), JSON.stringify(l));
+      await clicarChip(page, 'Entrega', 'Todas'); await clicarChip(page, 'Mostrar', 'Cancelados 1'); await clicarChip(page, 'Entrega', 'Em aberto 2'); await espera(300);
+      confere('o empenho cancelado não deve entrega: "Cancelados" com "Em aberto" não mostra nada', (await linhasDaTabela(page, 'Empenho (NE)')) === null && /Nenhum empenho com os filtros de agora\./.test(await page.$eval('.acn-ct-painel', e => e.innerText)));
+      await clicarBotao(page, 'Limpar filtros', '.acn-ct-painel'); await espera(300);
+      l = await linhasDaTabela(page, 'Empenho (NE)');
+      confere('"Limpar filtros" volta aos 3 empenhos ativos', l && l.length === 3, JSON.stringify(l));
+      // os itens: o que cada um já entregou, somando os empenhos ativos
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
+      const it = (await linhasDaTabela(page, 'Nº')).map(x => x.celulas);
+      confere('"Itens e saldo", coluna "Entregue": item 1 "10 faltam 3" (o 102 ainda deve 3), item 2 "—" (só o cancelado o pedia) e item 3 "0 faltam 100,25" (a entrega cancelada não conta)', it[0][7] === '10 faltam 3' && it[1][7] === '—' && it[2][7] === '0 faltam 100,25', JSON.stringify(it));
+      confere('as colunas do saldo não mudaram com as entregas (item 1: empenhada 7 e saldo 3)', it[0][4] === '7' && it[0][5] === '3', JSON.stringify(it[0]));
+      await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(300);
+      // a janela das entregas do 101
+      await abrirEntregas(page, '2026NE000101');
+      const J = JANELA_ENTREGAS('2026NE000101');
+      const resumo = await page.$eval(`${J} .acn-ct-entrega-resumo`, e => e.innerText.replace(/\s+/g, ' ').trim());
+      confere('a janela do 101 diz "Parcial", a data limite com a distância, quando recebemos o empenho e o local', resumo === `Parcial Data limite ${br(dia(10))} (em 10 dias) · recebido em ${br(dia(-5))} · Florianópolis/SC`, resumo);
+      const falta = (await linhasDaTabela(page, 'Nº', J)).map(x => x.celulas);
+      confere('"O que falta entregar": o item 1 já foi todo entregue (selo "Entregue") e o item 3 ainda falta tudo (100,25)', JSON.stringify(falta) === JSON.stringify([['1', 'Carreta reboque para UTV', 'un', '4', '4', 'Entregue'], ['3', 'Cabo de aço 6 mm', 'm', '100,25', '0', '100,25']]), JSON.stringify(falta));
+      const reg = await linhasDaTabela(page, 'Entrega', J);
+      confere('"Entregas registradas": a 1 (ativa, com quem recebeu e a observação, "Abrir") e a 2 (cancelada, apagada, só "Ver")', reg && reg.length === 2 && JSON.stringify(reg[0].celulas) === JSON.stringify(['Entrega 1', br(dia(-3)), 'Maria (almoxarifado) Primeira leva', '1: 4 un', 'Ativa', 'Abrir'])
+        && JSON.stringify(reg[1].celulas) === JSON.stringify(['Entrega 2', br(dia(-2)), 'Carlos', '3: 10 m', 'Cancelada', 'Ver']) && /retirado/.test(reg[1].cls), JSON.stringify(reg));
+      const rod = await botoes(page, `${J} .acn-modal-rodape`);
+      confere('o rodapé tem "Fechar" e "Registrar entrega" (liberado: o 101 ainda tem item por entregar)', JSON.stringify(rod) === JSON.stringify([{ t: 'Fechar', off: false }, { t: 'Registrar entrega', off: false }]), JSON.stringify(rod));
+      await foto(page, 'entregas_lista');
+      await clicarBotao(page, 'Fechar', `${J} .acn-modal-rodape`); await espera(300);
+      confere('"Fechar" fecha a janela das entregas', !(await page.$(J)));
+      // o 103, todo entregue: nada a registrar
+      await abrirEntregas(page, '2026NE000103');
+      const J3 = JANELA_ENTREGAS('2026NE000103');
+      const r3 = await page.evaluate((j) => { const d = document.querySelector(j); return { selo: d.querySelector('.acn-ct-entrega-resumo').innerText.replace(/\s+/g, ' ').trim(), rodape: d.querySelector('.acn-modal-rodape').innerText.replace(/\s+/g, ' '), botao: [...d.querySelectorAll('.acn-modal-rodape button')].map(b => ({ t: b.innerText.trim(), off: b.disabled })) }; }, J3);
+      confere('o 103, todo entregue: o selo diz "Entregue", o rodapé explica que não há o que registrar e o botão "Registrar entrega" fica desligado', /^Entregue /.test(r3.selo) && /Tudo o que o empenho pediu já foi entregue\./.test(r3.rodape) && r3.botao.some(b => b.t === 'Registrar entrega' && b.off), JSON.stringify(r3));
+      await clicarBotao(page, 'Fechar', `${J3} .acn-modal-rodape`); await espera(300);
+      // o 102, sem nenhuma entrega
+      await abrirEntregas(page, '2026NE000102');
+      const t2 = await page.$eval(JANELA_ENTREGAS('2026NE000102'), e => e.innerText.replace(/\s+/g, ' '));
+      confere('o 102, sem nenhuma entrega: o selo "Atrasada" com "há 2 dias" e o convite para registrar a primeira', /Atrasada Data limite .* \(há 2 dias\)/.test(t2) && /Nenhuma entrega registrada ainda\./.test(t2), t2.slice(0, 400));
+      confere('nada foi gravado', gravadas(gravacoes).length === 0, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor(); semearEntregas(S);
+    await cenario('E2 Registrar entrega: o que falta ao vivo, o que a tela recusa, os avisos do dia, o que vai ao banco e o que a tela faz com a resposta', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      // ── a entrega parcial do 101 ──
+      const NE = '2026NE000101', LISTA = JANELA_ENTREGAS(NE), FORM = FORM_ENTREGA_NOVA(NE);
+      await abrirEntregas(page, NE);
+      await clicarBotao(page, 'Registrar entrega', LISTA);
+      await page.waitForSelector(FORM, { timeout: 20000 }); await espera(400);
+      const f0 = await lerFormDeEntrega(page, FORM);
+      confere('o formulário abre com o foco nele e todo campo com rótulo; os campos são o dia, quem recebeu e a observação', f0.foco && f0.semLabel === 0 && JSON.stringify(f0.lab) === JSON.stringify(['Dia da entrega *', 'Quem recebeu no órgão', 'Observação']), JSON.stringify(f0));
+      confere('o dia vem com hoje e a tabela tem Pedido, Entregue, Falta, Quantidade e Sobra', (await valorDe(page, 'Dia da entrega *', FORM)) === dia(0) && JSON.stringify(f0.th) === JSON.stringify(['Nº', 'Descrição', 'Un', 'Pedido', 'Entregue', 'Falta', 'Quantidade', 'Sobra']), JSON.stringify(f0.th));
+      confere('o item 1, que já foi todo entregue, vem apagado, com o selo "Entregue" e o campo travado; o item 3 mostra que falta 100,25', f0.linhas.length === 2 && /retirado/.test(f0.linhas[0].cls) && f0.linhas[0].off === true && /Entregue/.test(f0.linhas[0].c[1]) && f0.linhas[0].c[5] === '0'
+        && f0.linhas[1].off === false && f0.linhas[1].c[3] === '100,25' && f0.linhas[1].c[4] === '0' && f0.linhas[1].c[5] === '100,25', JSON.stringify(f0.linhas));
+      await foto(page, 'entrega_nova');
+      await clicarBotao(page, 'Registrar entrega', FORM); await espera(300);
+      let f = await faixasVermelhas(page, FORM);
+      confere('sem nenhuma quantidade a tela pede ao menos um item e NÃO chama o banco', f.some(t => /Escolha ao menos um item para a entrega e diga a quantidade\./.test(t)) && gravadas(gravacoes).length === 0, JSON.stringify(f));
+      // o atalho e a limpeza
+      await clicarBotao(page, 'Entregou tudo o que faltava', FORM); await espera(300);
+      let v = await lerFormDeEntrega(page, FORM);
+      confere('"Entregou tudo o que faltava" preenche só o item que ainda falta (100,25), a sobra vai a 0 e o contador diz "1 item nesta entrega"', v.linhas[0].qtd === '' && v.linhas[1].qtd === '100,25' && v.linhas[1].c[7] === '0' && v.contador === '1 item nesta entrega', JSON.stringify(v));
+      await clicarBotao(page, 'Limpar quantidades', FORM); await espera(300);
+      v = await lerFormDeEntrega(page, FORM);
+      confere('"Limpar quantidades" esvazia o campo e o contador volta a "0 itens nesta entrega"', v.linhas[1].qtd === '' && v.contador === '0 itens nesta entrega', JSON.stringify(v));
+      // o que a tela recusa
+      await quantidadeEntregue(page, 3, '1,2,3', FORM); await espera(300);
+      await clicarBotao(page, 'Registrar entrega', FORM); await espera(300);
+      f = await faixasVermelhas(page, FORM); v = await lerFormDeEntrega(page, FORM);
+      confere('quantidade "1,2,3": a tela explica que não é um número, a sobra diz "número inválido" e nada vai ao banco', f.some(t => /A quantidade "1,2,3" do Item 3 \(Cabo de aço 6 mm\) não é um número válido\./.test(t)) && v.linhas[1].c[7] === 'número inválido' && v.linhas[1].invalido === 'true' && gravadas(gravacoes).length === 0, JSON.stringify({ f, linhas: v.linhas }));
+      await quantidadeEntregue(page, 3, '0', FORM);
+      await clicarBotao(page, 'Registrar entrega', FORM); await espera(300);
+      confere('quantidade 0 é recusada ("tem de ser maior que zero")', (await faixasVermelhas(page, FORM)).some(t => /A quantidade do Item 3 \(Cabo de aço 6 mm\) tem de ser maior que zero\./.test(t)) && gravadas(gravacoes).length === 0, JSON.stringify(await faixasVermelhas(page, FORM)));
+      await quantidadeEntregue(page, 3, '120', FORM); await espera(300);
+      v = await lerFormDeEntrega(page, FORM);
+      const vivas = await faixasVermelhas(page, FORM);
+      confere('entregar 120 de um item que falta 100,25: a linha fica em alerta, a sobra diz "passa 19,75" e a faixa diz quanto falta (a conta do banco)', /alerta/.test(v.linhas[1].cls) && v.linhas[1].c[7] === 'passa 19,75' && v.linhas[1].invalido === 'true'
+        && vivas.some(t => /Passou do que falta entregar do empenho 2026NE000101\. Item 3 \(Cabo de aço 6 mm\): você entrega 120 m e faltam 100,25 m\./.test(t)), JSON.stringify({ linhas: v.linhas, vivas }));
+      await clicarBotao(page, 'Registrar entrega', FORM); await espera(300);
+      confere('gravar assim é recusado na tela (nada vai ao banco)', gravadas(gravacoes).length === 0 && chamadas(S, 'entrega').length === 0);
+      await quantidadeEntregue(page, 3, '50,5', FORM); await espera(300);
+      v = await lerFormDeEntrega(page, FORM);
+      confere('com 50,5 a sobra é 49,75, sem alerta, e o contador diz "1 item nesta entrega"', v.linhas[1].c[7] === '49,75' && !/alerta/.test(v.linhas[1].cls) && v.contador === '1 item nesta entrega', JSON.stringify(v));
+      // o dia: antes de recebermos o empenho só avisa; depois de hoje a tela recusa
+      const dDia = await campo(page, 'Dia da entrega *', FORM);
+      await definir(page, dDia, dia(-9)); await espera(300);
+      f = await faixasVermelhas(page, FORM);
+      confere('o dia antes de recebermos o empenho só AVISA, em vermelho: "antes do dia em que recebemos o empenho" e "só avisa: a entrega grava mesmo assim"',
+        f.some(t => t.includes(`A data da entrega (${br(dia(-9))}) é antes do dia em que recebemos o empenho (${br(dia(-5))}). Confira as datas.`) && /Isto só avisa: a entrega grava mesmo assim\./.test(t)), JSON.stringify(f));
+      await definir(page, dDia, dia(1)); await espera(200);
+      await clicarBotao(page, 'Registrar entrega', FORM); await espera(300);
+      confere('o dia de amanhã é recusado na tela ("é depois de hoje") e nada vai ao banco', (await faixasVermelhas(page, FORM)).some(t => /é depois de hoje\. Registre a entrega no dia em que ela acontecer\./.test(t)) && gravadas(gravacoes).length === 0, JSON.stringify(await faixasVermelhas(page, FORM)));
+      await definir(page, dDia, dia(-1)); await espera(200);
+      await digitar(page, 'Quem recebeu no órgão', 'João da Silva', FORM);
+      await digitar(page, 'Observação', 'conferido no teste', FORM);
+      await foto(page, 'entrega_preenchida');
+      await clicarBotao(page, 'Registrar entrega', FORM);
+      await esperarSumir(page, FORM); await espera(400);
+      confere('o aviso verde "Entrega registrada." aparece quando o banco confirma', (await toasts(page)).some(t => /Entrega registrada\./.test(t)), JSON.stringify(await toasts(page)));
+      const gr = gravadas(gravacoes).filter(g => /licitacao_entrega_gravar/.test(g.url));
+      confere('UMA gravação, pela função do banco, e nenhuma outra', gr.length === 1 && gravadas(gravacoes).length === 1, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+      const c = JSON.parse(gr[0].corpo), p = c.p_dados;
+      confere('o que vai ao banco: entrega nova (sem id e sem carimbo), o empenho, o dia, quem recebeu, a observação e o item com a quantidade em ponto decimal',
+        c.p_id === null && c.p_atualizado_em === null && p.empenho_id === eid(1) && p.data_entrega === dia(-1) && p.quem_recebeu === 'João da Silva' && p.observacao === 'conferido no teste' && JSON.stringify(p.itens) === JSON.stringify([{ item_id: iid(3), quantidade: '50.5' }]), JSON.stringify(c));
+      await espera(600);
+      const reg = await linhasDaTabela(page, 'Entrega', LISTA);
+      confere('a janela das entregas releu: a entrega 3 é a nova (a 2, cancelada, fica por último), com o item e a quantidade', reg && reg.length === 3 && JSON.stringify(reg.map(x => x.celulas[0])) === JSON.stringify(['Entrega 1', 'Entrega 3', 'Entrega 2'])
+        && JSON.stringify(reg[1].celulas) === JSON.stringify(['Entrega 3', br(dia(-1)), 'João da Silva conferido no teste', '3: 50,5 m', 'Ativa', 'Abrir']), JSON.stringify(reg));
+      const falta = (await linhasDaTabela(page, 'Nº', LISTA)).map(x => x.celulas);
+      confere('e o que falta do item 3 caiu para 49,75', falta[1][4] === '50,5' && falta[1][5] === '49,75', JSON.stringify(falta));
+      confere('sem aviso nenhum: o dia está dentro do prazo e o empenho ainda não ficou todo entregue', await page.evaluate((j) => !/foi gravada/.test(document.querySelector(j).innerText), LISTA));
+      await clicarBotao(page, 'Fechar', `${LISTA} .acn-modal-rodape`); await espera(300);
+      // ── a entrega que fecha o 102, depois do prazo ──
+      const NE2 = '2026NE000102', LISTA2 = JANELA_ENTREGAS(NE2), FORM2 = FORM_ENTREGA_NOVA(NE2);
+      await abrirEntregas(page, NE2);
+      await clicarBotao(page, 'Registrar entrega', LISTA2);
+      await page.waitForSelector(FORM2, { timeout: 20000 }); await espera(400);
+      const aviso0 = await faixasVermelhas(page, FORM2);
+      confere('o 102 venceu há 2 dias: ao abrir, a tela já avisa que hoje é "depois da data limite" (2 dias de atraso)', aviso0.some(t => t.includes(`A entrega foi depois da data limite do empenho (${br(dia(-2))}): 2 dias de atraso.`)), JSON.stringify(aviso0));
+      await clicarBotao(page, 'Entregou tudo o que faltava', FORM2); await espera(300);
+      await digitar(page, 'Quem recebeu no órgão', 'Equipe da Prefeitura', FORM2);
+      await clicarBotao(page, 'Registrar entrega', FORM2);
+      await esperarSumir(page, FORM2); await espera(500);
+      const av = await page.evaluate((j) => { const d = document.querySelector(j); const fx = [...d.querySelectorAll('.acn-faixa')].find(x => /foi gravada/.test(x.innerText)); return fx ? { tom: fx.className, texto: fx.innerText.replace(/\s+/g, ' '), itens: [...fx.querySelectorAll('li')].map(li => li.innerText.trim()), botao: [...fx.querySelectorAll('button')].map(b => b.innerText.trim()) } : null; }, LISTA2);
+      confere('o aviso do banco aparece em vermelho na janela: "A entrega 1 foi gravada, mas atenção", o atraso em dias e "o empenho ficou todo entregue", com "Entendi"',
+        av && /tom-erro/.test(av.tom) && /A entrega 1 foi gravada, mas atenção\./.test(av.texto) && av.itens.length === 1 && /2 dias de atraso/.test(av.itens[0]) && /O empenho 2026NE000102 ficou todo entregue\./.test(av.texto) && av.botao.includes('Entendi'), JSON.stringify(av));
+      await clicarBotao(page, 'Entendi', LISTA2); await espera(300);
+      confere('"Entendi" dispensa o aviso', await page.evaluate((j) => !/foi gravada/.test(document.querySelector(j).innerText), LISTA2));
+      const p2 = chamadas(S, 'entrega')[1].corpo;
+      confere('o que foi ao banco: o empenho 102, o dia de hoje e o item 1 com 3 (tudo o que faltava)', p2.p_dados.empenho_id === eid(2) && p2.p_dados.data_entrega === dia(0) && JSON.stringify(p2.p_dados.itens) === JSON.stringify([{ item_id: iid(1), quantidade: '3' }]), JSON.stringify(p2));
+      await clicarBotao(page, 'Fechar', `${LISTA2} .acn-modal-rodape`); await espera(400);
+      // ── o que a página mostra depois ──
+      const k = await kpis(page);
+      confere('a página relida: 1 entrega em aberto (só o 101), "nenhuma atrasada" e o número já não fica vermelho', k[1].val === '1' && k[1].sub === 'nenhuma atrasada' && !(await page.evaluate(() => document.querySelectorAll('.acn-ct-painel .acn-kpi')[1].querySelector('.val').classList.contains('acn-txt-erro'))), JSON.stringify(k[1]));
+      const l = await linhasDaTabela(page, 'Empenho (NE)');
+      const r2 = l.find(x => x.celulas[0].startsWith('2026NE000102')), r1 = l.find(x => x.celulas[0].startsWith('2026NE000101'));
+      confere('o 102 agora é "Entregue" (última entrega hoje) e o 101 segue "Parcial", com 2 entregas valendo', r2.celulas[5] === `Entregue última entrega em ${br(dia(0))}` && r2.celulas[8] === 'Abrir Entregas (1)' && r1.celulas[5] === 'Parcial 1 de 2 itens entregues' && r1.celulas[8] === 'Abrir Entregas (2)', JSON.stringify({ r1, r2 }));
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
+      const it = (await linhasDaTabela(page, 'Nº')).map(x => x.celulas);
+      confere('nos itens: o item 1 já entregou tudo ("13", sem "faltam") e o item 3 mostra "50,5 faltam 49,75"', it[0][7] === '13' && it[2][7] === '50,5 faltam 49,75', JSON.stringify(it));
+      await clicarAbaDeDentro(page, 'Histórico'); await espera(300);
+      const hist = await page.$eval('.acn-ct-painel', e => e.innerText.replace(/\s+/g, ' '));
+      confere('o Histórico da ata registra as duas entregas, sem dinheiro', /ZZTESTE registrou a entrega 3 do empenho 2026NE000101 \(1 item\)/.test(hist) && /ZZTESTE registrou a entrega 1 do empenho 2026NE000102 \(1 item\)/.test(hist) && !/R\$/.test(hist), hist.slice(0, 400));
+      confere('só duas gravações no total, as duas pela função das entregas', gravadas(gravacoes).length === 2 && gravadas(gravacoes).every(g => /licitacao_entrega_gravar/.test(g.url)), JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor(); semearEntregas(S);
+    await cenario('E3 Corrigir e cancelar uma entrega: o que abre, o que se recusa, o que vai ao banco, o conflito, o saldo velho (LG030) e o cancelamento com motivo', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      const NE = '2026NE000101', LISTA = JANELA_ENTREGAS(NE), F1 = FORM_ENTREGA(1, NE);
+      await abrirEntregas(page, NE);
+      await abrirEntregaDaLista(page, NE, 'Entrega 1', F1);
+      const f0 = await lerFormDeEntrega(page, F1);
+      const dados = [await valorDe(page, 'Dia da entrega *', F1), await valorDe(page, 'Quem recebeu no órgão', F1), await valorDe(page, 'Observação', F1)];
+      confere('a entrega 1 abre com o que está gravado: o dia, quem recebeu, a observação e os 4 do item 1 (sem ela, faltariam 4: a sobra é 0)', JSON.stringify(dados) === JSON.stringify([dia(-3), 'Maria (almoxarifado)', 'Primeira leva'])
+        && f0.linhas[0].qtd === '4' && f0.linhas[0].c[4] === '0' && f0.linhas[0].c[5] === '4' && f0.linhas[0].c[7] === '0', JSON.stringify({ dados, linhas: f0.linhas }));
+      const hist0 = await page.$$eval(`${F1} .acn-ct-historico li`, els => els.map(li => li.innerText.replace(/\s+/g, ' ').trim()));
+      const rod0 = (await botoes(page, `${F1} .acn-modal-rodape`)).map(b => b.t);
+      confere('o histórico da entrega mostra o registro (quem e o quê) e o rodapé tem "Cancelar esta entrega", "Cancelar" e "Salvar alterações"', hist0.length === 1 && /Fulano registrou a entrega: item 1: 4/.test(hist0[0]) && JSON.stringify(rod0) === JSON.stringify(['Cancelar esta entrega', 'Cancelar', 'Salvar alterações']), JSON.stringify({ hist0, rod0 }));
+      await foto(page, 'entrega_aberta');
+      await quantidadeEntregue(page, 1, '5', F1); await espera(300);
+      await clicarBotao(page, 'Salvar alterações', F1); await espera(300);
+      confere('corrigir para 5 (faltam 4 sem esta entrega) é recusado na tela, com a conta do banco', (await faixasVermelhas(page, F1)).some(t => /Passou do que falta entregar do empenho 2026NE000101\. Item 1 \(Carreta reboque para UTV\): você entrega 5 un e faltam 4 un\./.test(t)) && chamadas(S, 'entrega').length === 0);
+      await quantidadeEntregue(page, 1, '3', F1);
+      await quantidadeEntregue(page, 3, '10', F1);
+      await digitar(page, 'Quem recebeu no órgão', 'João', F1);
+      await clicarBotao(page, 'Salvar alterações', F1);
+      await esperarSumir(page, F1); await espera(500);
+      const ch = chamadas(S, 'entrega');
+      confere('o que vai ao banco: o código da entrega e o carimbo que a tela leu (a trava de quem mexeu antes), SEM o código do empenho, e as duas linhas',
+        ch.length === 1 && ch[0].corpo.p_id === gid(1) && ch[0].corpo.p_atualizado_em === STAMP_G && !('empenho_id' in ch[0].corpo.p_dados) && ch[0].corpo.p_dados.data_entrega === dia(-3) && ch[0].corpo.p_dados.quem_recebeu === 'João'
+        && JSON.stringify(ch[0].corpo.p_dados.itens) === JSON.stringify([{ item_id: iid(1), quantidade: '3' }, { item_id: iid(3), quantidade: '10' }]), JSON.stringify(ch));
+      confere('o aviso verde diz "Entrega corrigida."', (await toasts(page)).some(t => /Entrega corrigida\./.test(t)), JSON.stringify(await toasts(page)));
+      let reg = await linhasDaTabela(page, 'Entrega', LISTA);
+      let falta = (await linhasDaTabela(page, 'Nº', LISTA)).map(x => x.celulas);
+      confere('a janela das entregas releu: a entrega 1 agora leva "1: 3 un · 3: 10 m", quem recebeu "João", e falta 1 do item 1 e 90,25 do item 3', reg[0].celulas[3] === '1: 3 un · 3: 10 m' && /^João /.test(reg[0].celulas[2])
+        && falta[0][4] === '3' && falta[0][5] === '1' && falta[1][4] === '10' && falta[1][5] === '90,25', JSON.stringify({ reg, falta }));
+      // salvar sem mudar nada
+      await abrirEntregaDaLista(page, NE, 'Entrega 1', F1);
+      await clicarBotao(page, 'Salvar alterações', F1);
+      await esperarSumir(page, F1); await espera(500);
+      confere('salvar sem mudar nada diz "Nada mudou nesta entrega."', (await toasts(page)).some(t => /Nada mudou nesta entrega\./.test(t)) && chamadas(S, 'entrega').length === 2, JSON.stringify(await toasts(page)));
+      // outra pessoa mexeu (LG003)
+      await abrirEntregaDaLista(page, NE, 'Entrega 1', F1);
+      await digitar(page, 'Observação', 'mudei isto', F1);
+      S.respostaDaProximaEntrega = { ok: false, codigo: 'LG003', erro: 'Outra pessoa mexeu nesta entrega depois que você abriu. Releia e faça de novo.', reler: true };
+      await clicarBotao(page, 'Salvar alterações', F1); await espera(800);
+      const r = await page.evaluate((s) => { const fx = document.querySelector(s + ' .acn-faixa.tom-erro'); return { texto: fx ? fx.innerText.replace(/\s+/g, ' ') : '', botoes: fx ? [...fx.querySelectorAll('button')].map(b => b.innerText.trim()) : [] }; }, F1);
+      confere('o banco diz que outra pessoa mexeu: a faixa traz a mensagem e o botão "Fechar e ler de novo" (não o de atualizar saldos)', /Outra pessoa mexeu nesta entrega/.test(r.texto) && r.botoes.includes('Fechar e ler de novo') && !r.botoes.includes('Atualizar os saldos'), JSON.stringify(r));
+      await clicarBotao(page, 'Fechar e ler de novo', F1); await espera(900);
+      confere('"Fechar e ler de novo" fecha o formulário e deixa a janela das entregas aberta, relida', !(await page.$(F1)) && !!(await page.$(LISTA)));
+      // saldo velho (LG030): "outra pessoa" entregou no meio tempo
+      await clicarBotao(page, 'Registrar entrega', LISTA);
+      const FN = FORM_ENTREGA_NOVA(NE);
+      await page.waitForSelector(FN, { timeout: 20000 }); await espera(400);
+      await quantidadeEntregue(page, 3, '50', FN); await espera(300);
+      confere('com a falta de 90,25 na tela, entregar 50 está liberado (sem alerta)', !(await page.evaluate((s) => [...document.querySelectorAll(s + ' tbody tr')].some(t => /alerta/.test(t.className)), FN)));
+      S.respostaDaProximaEntrega = { ok: false, codigo: 'LG030', erro: 'Passou do que falta entregar do empenho 2026NE000101. Item 3 (Cabo de aço 6 mm): você entrega 50 m e faltam 20 m.', reler: false };
+      S.aoRecusarEntrega = () => S.entregaDeOutraPessoa(1, 3, 70.25, 9, 80);
+      await clicarBotao(page, 'Registrar entrega', FN); await espera(900);
+      const r2 = await page.evaluate((s) => { const d = document.querySelector(s); const fx = d && d.querySelector('.acn-faixa.tom-erro'); return { aberto: !!d, texto: fx ? fx.innerText.replace(/\s+/g, ' ') : '', botoes: fx ? [...fx.querySelectorAll('button')].map(b => b.innerText.trim()) : [] }; }, FN);
+      confere('o banco recusou com a falta de verdade (LG030): a mensagem dele em vermelho, com "Atualizar os saldos" (e não "Fechar e ler de novo")', r2.aberto && /você entrega 50 m e faltam 20 m/.test(r2.texto) && r2.botoes.includes('Atualizar os saldos') && !r2.botoes.includes('Fechar e ler de novo'), JSON.stringify(r2));
+      await clicarBotao(page, 'Atualizar os saldos', FN); await espera(1200);
+      const d2 = await lerFormDeEntrega(page, FN);
+      confere('depois de "Atualizar os saldos": a falta do item 3 virou 20, o "50" digitado continua e a linha mostra "passa 30"', d2 && d2.linhas[1].c[5] === '20' && d2.linhas[1].qtd === '50' && d2.linhas[1].c[7] === 'passa 30', JSON.stringify(d2 && d2.linhas));
+      await foto(page, 'entrega_saldo_velho');
+      await quantidadeEntregue(page, 3, '20', FN); await espera(300);
+      confere('corrigindo para o que falta (20) a linha sai do alerta', !(await page.evaluate((s) => [...document.querySelectorAll(s + ' tbody tr')].some(t => /alerta/.test(t.className)), FN)));
+      confere('foi uma só tentativa de gravar a entrega nova (a segunda não aconteceu)', chamadas(S, 'entrega').filter(c => c.corpo.p_id === null).length === 1);
+      await clicarBotao(page, 'Cancelar', `${FN} .acn-modal-rodape`); await espera(300);
+      // cancelar a entrega 1, com motivo
+      await abrirEntregaDaLista(page, NE, 'Entrega 1', F1);
+      const stamp = S.entregas.find(g => g.id === gid(1)).atualizado_em;
+      await clicarBotao(page, 'Cancelar esta entrega', F1);
+      await esperarPergunta(page);
+      confere('a pergunta do cancelamento diz o número da entrega e do empenho e que o que ela entregou volta a faltar', /Cancelar a entrega 1 do empenho 2026NE000101\?/.test(await page.$eval('.acn-dialogo', e => e.getAttribute('aria-label'))) && /O que ela tinha entregue volta a faltar/.test(await page.$eval('.acn-dialogo', e => e.innerText)));
+      await page.type('.acn-dialogo-campo', 'abc');
+      await clicarBotao(page, 'Confirmar', '.acn-dialogo'); await espera(500);
+      confere('motivo com menos de 5 letras é recusado na tela e NADA vai ao banco', (await faixasVermelhas(page, F1)).some(t => /Diga o motivo do cancelamento \(5 letras ou mais\)\./.test(t)) && chamadas(S, 'cancelar_entrega').length === 0);
+      await clicarBotao(page, 'Cancelar esta entrega', F1);
+      await esperarPergunta(page);
+      await page.type('.acn-dialogo-campo', 'Lançada por engano');
+      await clicarBotao(page, 'Confirmar', '.acn-dialogo');
+      await esperarSumir(page, F1); await espera(500);
+      const cc = chamadas(S, 'cancelar_entrega');
+      confere('o que vai ao banco: o código da entrega, o motivo e o carimbo que a tela leu', cc.length === 1 && cc[0].corpo.p_id === gid(1) && cc[0].corpo.p_motivo === 'Lançada por engano' && cc[0].corpo.p_atualizado_em === stamp, JSON.stringify({ cc, stamp }));
+      confere('o aviso verde diz que o que ela tinha entregue voltou a faltar', (await toasts(page)).some(t => /Entrega 1 cancelada: o que ela tinha entregue voltou a faltar\./.test(t)), JSON.stringify(await toasts(page)));
+      reg = await linhasDaTabela(page, 'Entrega', LISTA);
+      confere('na lista a entrega 1 agora é "Cancelada", com "Ver"', reg.some(x => x.celulas[0] === 'Entrega 1' && x.celulas[4] === 'Cancelada' && x.celulas[5] === 'Ver'), JSON.stringify(reg));
+      const FC = FORM_ENTREGA(1, NE, true);
+      await abrirEntregaDaLista(page, NE, 'Entrega 1', FC);
+      const ro = await page.evaluate((s) => { const d = document.querySelector(s); const controles = [...d.querySelectorAll('input,select,textarea')]; return { todosTravados: controles.every(c => c.matches(':disabled')), n: controles.length, rodape: [...d.querySelectorAll('.acn-modal-rodape button')].map(b => b.innerText.trim()), faixa: (d.querySelector('.acn-faixa.tom-erro') || {}).innerText || '' }; }, FC);
+      confere('a entrega cancelada só se lê: todos os campos travados, só o botão "Fechar" e a faixa com o motivo e quem cancelou', ro.todosTravados && ro.n > 3 && JSON.stringify(ro.rodape) === JSON.stringify(['Fechar']) && /Entrega cancelada/.test(ro.faixa) && /por ZZTESTE/.test(ro.faixa) && /Motivo: Lançada por engano\./.test(ro.faixa), JSON.stringify(ro));
+      await foto(page, 'entrega_cancelada');
+      await clicarBotao(page, 'Fechar', `${FC} .acn-modal-rodape`); await espera(300);
+      await clicarBotao(page, 'Fechar', `${LISTA} .acn-modal-rodape`); await espera(400);
+      const l = await linhasDaTabela(page, 'Empenho (NE)');
+      const e1 = l.find(x => x.celulas[0].startsWith(NE));
+      confere('na lista de empenhos o 101 conta só as entregas que valem: a cancelada saiu do número e os dois itens voltaram a faltar', e1.celulas[5] === 'Parcial 0 de 2 itens entregues' && e1.celulas[8] === 'Abrir Entregas (1)', JSON.stringify(e1));
+      confere('cinco gravações no total (a correção, a que não mudou nada, o conflito, o saldo velho e o cancelamento), todas pelas funções das entregas', gravadas(gravacoes).length === 5 && gravadas(gravacoes).every(g => /licitacao_entrega_(gravar|cancelar)/.test(g.url)), JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor(); semearEntregas(S);
+    await cenario('E4 O empenho com entrega não se cancela nem pede menos do que já foi entregue (LE042 e LE043): a tela explica antes e o banco recusa se a janela estava velha', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      // ── A: a página já sabe das entregas do 101 ──
+      const NE = '2026NE000101', D = DIALOGO_DO_EMPENHO(NE);
+      await abrirEmpenhoDaLista(page, NE);
+      const rod = (await botoes(page, `${D} .acn-modal-rodape`)).map(b => b.t);
+      confere('o empenho com entrega ativa mostra "Entregas (1)" ao lado de "Cancelar este empenho"', JSON.stringify(rod) === JSON.stringify(['Cancelar este empenho', 'Entregas (1)', 'Cancelar', 'Salvar alterações']), JSON.stringify(rod));
+      await clicarBotao(page, 'Cancelar este empenho', D); await espera(500);
+      const semPergunta = !(await page.$('.acn-dialogo'));
+      const f1 = await page.evaluate((s) => { const fx = document.querySelector(s + ' .acn-faixa.tom-erro'); return { texto: fx ? fx.innerText.replace(/\s+/g, ' ') : '', botoes: fx ? [...fx.querySelectorAll('button')].map(b => b.innerText.trim()) : [] }; }, D);
+      confere('"Cancelar este empenho" não chega a perguntar o motivo: a faixa vermelha explica (já tem entrega registrada, cancele as entregas primeiro) e oferece "Ver as entregas"; nada vai ao banco',
+        semPergunta && /O empenho 2026NE000101 já tem entrega registrada\. Cancele as entregas dele primeiro \(cada uma com o motivo\) e depois cancele o empenho\./.test(f1.texto) && f1.botoes.includes('Ver as entregas') && chamadas(S, 'cancelar').length === 0, JSON.stringify(f1));
+      await foto(page, 'empenho_com_entrega');
+      await quantidadeDoItem(page, 1, '3', D); await espera(300);
+      await clicarBotao(page, 'Salvar alterações', D); await espera(400);
+      const f2 = await faixasVermelhas(page, D);
+      confere('baixar o item 1 para 3 quando 4 já foram entregues é recusado na tela, com a explicação, e nada vai ao banco', f2.some(t => /O Item 1 \(Carreta reboque para UTV\) já teve 4 un entregues: o empenho não pode pedir menos que isso\. Se a entrega foi lançada por engano, cancele a entrega\./.test(t)) && chamadas(S, 'empenho').length === 0, JSON.stringify(f2));
+      await clicarBotao(page, 'Entregas (1)', D); await espera(500);
+      await page.waitForSelector('.acn-dialogo', { timeout: 5000 });
+      confere('ver as entregas com o que foi digitado ainda não gravado pergunta antes ("se perde")', /O que foi digitado ainda não foi gravado e se perde/.test(await page.$eval('.acn-dialogo', e => e.innerText)));
+      // a pergunta fala em "se perde": o sistema a pinta como perigo e o botão diz "Sim, continuar"
+      await clicarBotao(page, 'Sim, continuar', '.acn-dialogo'); await espera(700);
+      confere('confirmando, a janela do empenho fecha e abre a das entregas dele', !(await page.$(D)) && !!(await page.$(JANELA_ENTREGAS(NE))));
+      await clicarBotao(page, 'Fechar', `${JANELA_ENTREGAS(NE)} .acn-modal-rodape`); await espera(300);
+      await abrirEmpenhoDaLista(page, NE);
+      await clicarBotao(page, 'Cancelar este empenho', D); await espera(400);
+      await clicarBotao(page, 'Ver as entregas', D); await espera(700);
+      confere('o botão "Ver as entregas" da faixa leva direto à janela das entregas (sem nada digitado, não pergunta)', !(await page.$(D)) && !!(await page.$(JANELA_ENTREGAS(NE))) && !(await page.$('.acn-dialogo')));
+      await clicarBotao(page, 'Fechar', `${JANELA_ENTREGAS(NE)} .acn-modal-rodape`); await espera(300);
+      // ── B: o 102 não tinha entrega quando a página foi lida; "outra pessoa" registrou uma depois ──
+      const NE2 = '2026NE000102', D2 = DIALOGO_DO_EMPENHO(NE2);
+      S.entregaDeOutraPessoa(2, 1, 1, 1, 81);   // 1 dos 3 do item 1 do 102
+      await abrirEmpenhoDaLista(page, NE2);
+      const rod2 = (await botoes(page, `${D2} .acn-modal-rodape`)).map(b => b.t);
+      confere('a janela do 102 não sabe da entrega nova: o rodapé diz só "Entregas" (sem número)', JSON.stringify(rod2) === JSON.stringify(['Cancelar este empenho', 'Entregas', 'Cancelar', 'Salvar alterações']), JSON.stringify(rod2));
+      await clicarBotao(page, 'Cancelar este empenho', D2);
+      await esperarPergunta(page);
+      await page.type('.acn-dialogo-campo', 'Pedido repetido pelo órgão');
+      await clicarBotao(page, 'Confirmar', '.acn-dialogo'); await espera(900);
+      const f3 = await page.evaluate((s) => { const d = document.querySelector(s); const fx = d && d.querySelector('.acn-faixa.tom-erro'); return { aberto: !!d, texto: fx ? fx.innerText.replace(/\s+/g, ' ') : '', botoes: fx ? [...fx.querySelectorAll('button')].map(b => b.innerText.trim()) : [] }; }, D2);
+      confere('o banco recusou o cancelamento (LE042): a mensagem dele em vermelho e "Fechar e ler de novo" (a página não sabia da entrega)', f3.aberto && /O empenho 2026NE000102 já tem entrega registrada\./.test(f3.texto) && f3.botoes.includes('Fechar e ler de novo') && chamadas(S, 'cancelar').length === 1, JSON.stringify(f3));
+      await clicarBotao(page, 'Fechar e ler de novo', D2); await espera(1000);
+      const l2 = await linhasDaTabela(page, 'Empenho (NE)');
+      const r102 = l2.find(x => x.celulas[0].startsWith(NE2));
+      confere('"Fechar e ler de novo" fecha a janela e a página passa a mostrar a entrega do 102 ("Entregas (1)"; 1 dos 3 entregue, o item ainda falta)', !(await page.$(D2)) && r102.celulas[8] === 'Abrir Entregas (1)' && r102.celulas[5] === 'Atrasada 0 de 1 item entregue · prazo há 2 dias', JSON.stringify(r102));
+      // ── C: de novo o 102 (agora com 1 entrega conhecida): "outra pessoa" entregou o resto e a página não sabe ──
+      S.entregaDeOutraPessoa(2, 1, 2, 2, 82);   // os outros 2 do item 1: tudo entregue
+      await abrirEmpenhoDaLista(page, NE2);
+      await quantidadeDoItem(page, 1, '2', D2); await espera(300);
+      await clicarBotao(page, 'Salvar alterações', D2); await espera(900);
+      const f4 = await page.evaluate((s) => { const d = document.querySelector(s); const fx = d && d.querySelector('.acn-faixa.tom-erro'); return { aberto: !!d, texto: fx ? fx.innerText.replace(/\s+/g, ' ') : '', botoes: fx ? [...fx.querySelectorAll('button')].map(b => b.innerText.trim()) : [] }; }, D2);
+      confere('baixar o item 1 do 102 para 2 passa na tela (ela sabia de 1 entregue) mas o banco recusa (LE043: já foram 3): a mensagem dele e "Fechar e ler de novo"', f4.aberto && /O item 1 \(Carreta reboque para UTV\) já teve 3 un entregues: o empenho não pode pedir menos que isso\./.test(f4.texto) && f4.botoes.includes('Fechar e ler de novo') && chamadas(S, 'empenho').length === 1, JSON.stringify(f4));
+      await clicarBotao(page, 'Fechar e ler de novo', D2); await espera(1000);
+      const l3 = await linhasDaTabela(page, 'Empenho (NE)');
+      const r102b = l3.find(x => x.celulas[0].startsWith(NE2));
+      confere('depois de reler o 102 aparece todo entregue, com 2 entregas valendo', !(await page.$(D2)) && /^Entregue /.test(r102b.celulas[5]) && r102b.celulas[8] === 'Abrir Entregas (2)', JSON.stringify(r102b));
+      confere('o banco de mentira não mudou nada: o 102 segue ativo e pedindo 3; só as duas tentativas recusadas foram ao banco', S.empenhos.find(e => e.id === eid(2)).situacao === 'ativo' && S.empenhos.find(e => e.id === eid(2)).linhas[0].quantidade === 3 && gravadas(gravacoes).length === 2, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor(); semearEntregas(S);
+    await cenario('E5 As abas de dentro da página têm endereço (?aba=): trocar não cria passo, F5 e link colado abrem a mesma aba, aba que não existe volta ao padrão, "Copiar o link" leva a aba', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page }) => {
+      const ativa = async () => (await abasDeDentro(page)).find(a => a.ativa).r;
+      const esperarLista = async () => { await page.waitForSelector('.acn-ct-aba', { timeout: 40000 }); await page.waitForFunction(() => !document.querySelector('.acn-ct-aba').innerText.includes('Carregando'), { timeout: 40000 }); await espera(900); };
+      await abrirLink(page, '#/licitacoes/contratos-atas'); await esperarLista();
+      await clicarBotao(page, 'Ata 001/2026'); await page.waitForSelector('.acn-ct-pagina', { timeout: 20000 }); await esperarPainel(page);
+      confere('a página abre na aba padrão e a barra NÃO leva "?aba"', (await hash(page)) === `#/licitacoes/contrato/${ATA}` && (await ativa()) === 'Empenhos e entregas', await hash(page));
+      const h0 = await historico(page);
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
+      confere('trocar para "Itens e saldo" põe "?aba=itens" na barra e NÃO cria passo no histórico', (await hash(page)) === `#/licitacoes/contrato/${ATA}?aba=itens` && (await historico(page)) === h0, `${await hash(page)} h0=${h0} h=${await historico(page)}`);
+      await clicarAbaDeDentro(page, 'Histórico'); await espera(300);
+      confere('a aba "Histórico" vira "?aba=historico"', (await hash(page)) === `#/licitacoes/contrato/${ATA}?aba=historico`, await hash(page));
+      await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(300);
+      confere('voltar para a aba padrão tira o "?aba" da barra', (await hash(page)) === `#/licitacoes/contrato/${ATA}`, await hash(page));
+      // abrir a janela das entregas não mexe no endereço nem no histórico
+      const hAntes = await hash(page), nAntes = await historico(page);
+      await abrirEntregas(page, '2026NE000101');
+      confere('abrir a janela das entregas não muda o endereço nem cria passo', (await hash(page)) === hAntes && (await historico(page)) === nAntes, `${await hash(page)} ${await historico(page)}`);
+      await clicarBotao(page, 'Fechar', `${JANELA_ENTREGAS('2026NE000101')} .acn-modal-rodape`); await espera(300);
+      // F5
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(300);
+      await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await esperarPainel(page);
+      confere('F5 em "?aba=itens" reabre a mesma aba', (await ativa()) === 'Itens e saldo' && /\?aba=itens$/.test(await hash(page)), `${await ativa()} ${await hash(page)}`);
+      // link colado
+      await abrirLink(page, `#/licitacoes/contrato/${CONTRATO}?aba=historico`); await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await esperarPainel(page);
+      confere('link colado com "?aba=historico" abre a página do contrato já nessa aba', (await ativa()) === 'Histórico' && /Contrato 45\/2025/.test(await page.$eval('.acn-ct-pagina h2', e => e.innerText)), `${await ativa()}`);
+      await abrirLink(page, `#/licitacoes/contrato/${ATA}?aba=zzz`); await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await esperarPainel(page); await espera(700);
+      confere('"?aba=zzz" (uma aba que não existe) cai na aba padrão e a barra é corrigida', (await ativa()) === 'Empenhos e entregas' && (await hash(page)) === `#/licitacoes/contrato/${ATA}`, `${await ativa()} ${await hash(page)}`);
+      // o Voltar e o Avançar: a aba não é passo
+      await abrirLink(page, '#/licitacoes/contratos-atas'); await esperarLista();
+      await clicarBotao(page, 'Ata 001/2026'); await page.waitForSelector('.acn-ct-pagina', { timeout: 20000 }); await esperarPainel(page);
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(300);
+      await clicarAbaDeDentro(page, 'Histórico'); await espera(300);
+      await page.goBack(); await espera(1100);
+      confere('Voltar depois de trocar de aba duas vezes volta para a LISTA (a troca de aba não é passo)', !(await page.$('.acn-ct-pagina')) && (await hash(page)) === '#/licitacoes/contratos-atas', await hash(page));
+      await page.goForward(); await espera(1400);
+      confere('Avançar reabre a página já na aba em que ela estava ("Histórico")', !!(await page.$('.acn-ct-pagina')) && (await ativa()) === 'Histórico' && /\?aba=historico$/.test(await hash(page)), `${await ativa()} ${await hash(page)}`);
+      await clicarBotao(page, 'Voltar para Contratos e Atas'); await espera(1000);
+      await clicarBotao(page, 'Contrato 45/2025'); await page.waitForSelector('.acn-ct-pagina', { timeout: 20000 }); await esperarPainel(page);
+      confere('abrir OUTRA ata ou contrato começa na aba padrão (a aba é da página, não vaza para a seguinte)', (await ativa()) === 'Empenhos e entregas' && (await hash(page)) === `#/licitacoes/contrato/${CONTRATO}`, `${await ativa()} ${await hash(page)}`);
+      // "Copiar o link" leva a aba
+      await page.evaluate(() => { window.__copiado = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__copiado.push(t); return Promise.resolve(); } } }); sessionStorage.removeItem('__alertas'); });
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(300);
+      await page.click('.acn-ct-pagina [aria-label="Copiar o link desta ata ou contrato"]'); await espera(600);
+      let copiado = await page.evaluate(() => window.__copiado.slice());
+      confere('"Copiar o link" na aba "Itens e saldo" copia o endereço COM "?aba=itens" e avisa', copiado.length === 1 && copiado[0].endsWith(`#/licitacoes/contrato/${CONTRATO}?aba=itens`) && (await lerAlertas(page)).some(t => /Link da ata ou do contrato copiado\./.test(t)), JSON.stringify({ copiado, alertas: await lerAlertas(page) }));
+      await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(300);
+      await page.click('.acn-ct-pagina [aria-label="Copiar o link desta ata ou contrato"]'); await espera(600);
+      copiado = await page.evaluate(() => window.__copiado.slice());
+      confere('na aba padrão o link copiado é o de sempre, sem "?aba"', copiado.length === 2 && copiado[1].endsWith(`#/licitacoes/contrato/${CONTRATO}`), JSON.stringify(copiado));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor(); semearEntregas(S);
+    await cenario('E6 Os filtros da lista de Contratos e Atas têm endereço: filtrar não cria passo, F5 e link colado repõem, valor que não existe volta ao padrão e o Voltar da página devolve a lista com o filtro', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page }) => {
+      const esperarLista = async () => { await page.waitForSelector('.acn-ct-aba', { timeout: 40000 }); await page.waitForFunction(() => !document.querySelector('.acn-ct-aba').innerText.includes('Carregando'), { timeout: 40000 }); await espera(1300); };
+      const nomes = async () => (await page.evaluate(() => [...document.querySelectorAll('.acn-ct-cartao tbody tr')].map(tr => tr.querySelector('button').innerText.trim()))).sort();
+      const consulta = async () => Object.fromEntries(new URLSearchParams(((await hash(page)).split('?')[1]) || ''));
+      const LISTA = '.acn-ct-aba';
+      await abrirLink(page, '#/licitacoes/contratos-atas'); await esperarLista();
+      const h0 = await historico(page);
+      confere('a lista abre sem filtro e sem "?" na barra, com a ata e o contrato', (await hash(page)) === '#/licitacoes/contratos-atas' && JSON.stringify(await nomes()) === JSON.stringify(['Ata 001/2026', 'Contrato 45/2025']), `${await hash(page)} ${JSON.stringify(await nomes())}`);
+      const ce = await chips(page, 'Entrega', LISTA);
+      confere('o filtro "Entrega" conta: Todas 2, Com entrega em aberto 2 e Entrega atrasada 1', ce && ce.length === 3 && ce[0].t === 'Todas 2' && ce[1].t === 'Com entrega em aberto 2' && ce[2].t === 'Entrega atrasada 1', JSON.stringify(ce));
+      await clicarChip(page, 'Entrega', 'Entrega atrasada 1', LISTA); await espera(500);
+      confere('"Entrega atrasada" deixa só a ata, põe "?entrega=atrasadas" na barra e NÃO cria passo no histórico', JSON.stringify(await nomes()) === JSON.stringify(['Ata 001/2026']) && JSON.stringify(await consulta()) === JSON.stringify({ entrega: 'atrasadas' }) && (await historico(page)) === h0, `${await hash(page)} ${JSON.stringify(await nomes())} h0=${h0} h=${await historico(page)}`);
+      await escolher(page, 'Empresa', 'Detech', LISTA); await espera(500);
+      const c2 = await consulta();
+      confere('um segundo filtro entra na mesma barra ("empresa=Detech") e a combinação não deixa nenhuma linha, com a mensagem de lista vazia', c2.entrega === 'atrasadas' && c2.empresa === 'Detech' && (await nomes()).length === 0 && /Nenhuma ata ou contrato com os filtros de agora\./.test(await page.$eval(LISTA, e => e.innerText)), `${await hash(page)}`);
+      await escolher(page, 'Empresa', 'ACN', LISTA); await espera(500);
+      confere('com "ACN" a ata volta (a barra diz "empresa=ACN")', JSON.stringify(await nomes()) === JSON.stringify(['Ata 001/2026']) && (await consulta()).empresa === 'ACN', `${await hash(page)}`);
+      await foto(page, 'lista_filtrada');
+      // F5 repõe
+      await page.reload({ waitUntil: 'domcontentloaded' }); await esperarLista();
+      const ce2 = await chips(page, 'Entrega', LISTA);
+      confere('F5 repõe os dois filtros: a ata sozinha, o chip "Entrega atrasada" marcado e o campo Empresa em ACN', JSON.stringify(await nomes()) === JSON.stringify(['Ata 001/2026']) && ce2[2].on && (await valorDe(page, 'Empresa', LISTA)) === 'ACN', `${await hash(page)} ${JSON.stringify(ce2)}`);
+      // limpar
+      await clicarBotao(page, 'Limpar filtros', LISTA); await espera(500);
+      confere('"Limpar filtros" esvazia a barra e mostra de novo a ata e o contrato', (await hash(page)) === '#/licitacoes/contratos-atas' && JSON.stringify(await nomes()) === JSON.stringify(['Ata 001/2026', 'Contrato 45/2025']), `${await hash(page)} ${JSON.stringify(await nomes())}`);
+      // link colado, com valores bons e ruins
+      await abrirLink(page, '#/licitacoes/contratos-atas?entrega=abertas&situacao=todas&ordem=zzz&vence=zzz'); await esperarLista(); await espera(500);
+      const c3 = await consulta();
+      const ce3 = await chips(page, 'Entrega', LISTA);
+      confere('link colado: os valores bons ficam (entrega e situação) e os que não existem voltam ao padrão, com a barra corrigida', c3.entrega === 'abertas' && c3.situacao === 'todas' && !('ordem' in c3) && !('vence' in c3) && ce3[1].on && (await valorDe(page, 'Situação', LISTA)) === 'todas', `${await hash(page)} ${JSON.stringify(ce3)}`);
+      // a visão
+      await clicarChip(page, 'Visão', 'A cadastrar', LISTA).catch(() => null);
+      const visao = await chips(page, 'Visão', LISTA);
+      const rotuloACadastrar = visao && visao[1] && visao[1].t;
+      await clicarChip(page, 'Visão', rotuloACadastrar, LISTA); await espera(600);
+      confere('a visão "A cadastrar" entra na barra ("visao=a_cadastrar") e sai da lista de instrumentos', (await consulta()).visao === 'a_cadastrar' && !(await page.$(`${LISTA} .acn-ct-filtros`)), `${await hash(page)}`);
+      const rotuloCadastrados = (await chips(page, 'Visão', LISTA))[0].t;
+      await clicarChip(page, 'Visão', rotuloCadastrados, LISTA); await espera(600);
+      confere('"Cadastrados" volta à lista e a barra guarda a escolha ("visao=cadastrados")', (await consulta()).visao === 'cadastrados' && !!(await page.$(`${LISTA} .acn-ct-filtros`)), `${await hash(page)}`);
+      // o Voltar da página devolve a lista COM o filtro
+      await abrirLink(page, '#/licitacoes/contratos-atas?entrega=atrasadas'); await esperarLista();
+      confere('link colado "?entrega=atrasadas" mostra só a ata', JSON.stringify(await nomes()) === JSON.stringify(['Ata 001/2026']), `${await hash(page)} ${JSON.stringify(await nomes())}`);
+      await clicarBotao(page, 'Ata 001/2026'); await page.waitForSelector('.acn-ct-pagina', { timeout: 20000 }); await espera(600);
+      confere('abrir a página troca o endereço pelo dela (o filtro não vai junto)', (await hash(page)) === `#/licitacoes/contrato/${ATA}`, await hash(page));
+      await page.goBack(); await esperarLista();
+      confere('Voltar devolve a lista COM o filtro da barra ("?entrega=atrasadas") e só a ata', (await hash(page)) === '#/licitacoes/contratos-atas?entrega=atrasadas' && JSON.stringify(await nomes()) === JSON.stringify(['Ata 001/2026']), `${await hash(page)} ${JSON.stringify(await nomes())}`);
     });
   }
 
   // ───────────────────────────────────────────────────────────────────────────────────────────────
   for (const [nome, largura, altura, toque] of [['celular 360', 360, 740, true], ['celular 390', 390, 844, true], ['tablet 820', 820, 1180, true], ['meia tela 960', 960, 900, false], ['tablet paisagem 1180', 1180, 820, true]]) {
-    const S = novoServidor();
-    await cenario(`S14 Layout em ${nome}: sem rolagem para o lado nas duas abas e nas quatro janelas`, { largura, altura, toque, simular: S.simular, escritaSimulada: S.escrita }, async ({ page }) => {
+    const S = novoServidor(); semearEntregas(S);
+    await cenario(`S14 Layout em ${nome}: sem rolagem para o lado nas duas abas e nas seis janelas (com as entregas)`, { largura, altura, toque, simular: S.simular, escritaSimulada: S.escrita }, async ({ page }) => {
       const n = largura;
       await abrirPagina(page, ATA);
       confere(`${nome}: aba "Empenhos e entregas" sem rolagem lateral da página`, await semRolagemLateral(page), await page.evaluate(() => document.documentElement.scrollWidth + ' x ' + innerWidth));
@@ -856,6 +1486,26 @@ const chamadas = (S, funcao) => S.chamadas.filter(c => c.funcao === funcao);
       j = await dentroDaTela('[role=dialog][aria-label="Empenho 2026NE000101"]');
       confere(`${nome}: janela do empenho aberto (com o histórico) cabe na tela e o rodapé fica à vista`, j.achou && j.cabe && j.semRolagemDaMoldura && j.fora === 0 && j.botoesFora === 0 && j.rodapeNaTela, JSON.stringify(j));
       await foto(page, `layout_empenho_aberto_${n}`);
+      await clicarBotao(page, 'Cancelar', '[role=dialog][aria-label="Empenho 2026NE000101"] .acn-modal-rodape'); await espera(300);
+      if (await page.$('.acn-dialogo')) { await clicarBotao(page, 'Confirmar', '.acn-dialogo'); await espera(300); }
+      // L3b: a janela das entregas do empenho e o formulário de uma entrega nova
+      await abrirEntregas(page, '2026NE000101');
+      const LISTA_E = JANELA_ENTREGAS('2026NE000101'), FORM_E = FORM_ENTREGA_NOVA('2026NE000101');
+      j = await dentroDaTela(LISTA_E);
+      confere(`${nome}: janela das entregas do empenho cabe na tela, sem campo fora da moldura e com o rodapé à vista`, j.achou && j.cabe && j.semRolagemDaMoldura && j.fora === 0 && j.botoesFora === 0 && j.rodapeNaTela, JSON.stringify(j));
+      await foto(page, `layout_entregas_${n}`);
+      await clicarBotao(page, 'Registrar entrega', `${LISTA_E} .acn-modal-rodape`);
+      await page.waitForSelector(FORM_E, { timeout: 20000 }); await espera(500);
+      await clicarBotao(page, 'Entregou tudo o que faltava', FORM_E); await espera(300);
+      j = await dentroDaTela(FORM_E);
+      confere(`${nome}: formulário da entrega nova cabe na tela e o rodapé fica à vista`, j.achou && j.cabe && j.semRolagemDaMoldura && j.fora === 0 && j.botoesFora === 0 && j.rodapeNaTela, JSON.stringify(j));
+      const qtdEntrega = await page.evaluate((s) => { const i = document.querySelector(`${s} input[aria-label="Quantidade entregue do item 3"]`); const r = i.getBoundingClientRect(); const c = i.closest('.acn-rolagem'); const cr = c ? c.getBoundingClientRect() : null; return { dentroDaTelaOuDaRolagem: r.width > 0 && r.left >= -1 && r.right <= innerWidth + 1 && (!cr || (r.left >= cr.left - 1 && r.right <= cr.right + 1)), larg: Math.round(r.width) }; }, FORM_E);
+      confere(`${nome}: o campo da quantidade entregue aparece inteiro, sem precisar rolar a tabela para o lado`, qtdEntrega.dentroDaTelaOuDaRolagem, JSON.stringify(qtdEntrega));
+      await foto(page, `layout_entrega_${n}`);
+      // fecha as duas janelas e confere que a página (agora com a coluna e o filtro "Entrega") segue inteira na tela
+      await clicarBotao(page, 'Cancelar', `${FORM_E} .acn-modal-rodape`); await espera(300);
+      await clicarBotao(page, 'Fechar', `${LISTA_E} .acn-modal-rodape`); await espera(300);
+      confere(`${nome}: depois de fechar as janelas a página segue sem rolagem lateral`, await semRolagemLateral(page), await page.evaluate(() => document.documentElement.scrollWidth + ' x ' + innerWidth));
     });
   }
 

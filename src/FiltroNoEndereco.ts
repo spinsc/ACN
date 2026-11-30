@@ -14,13 +14,14 @@
 // Filtro de uma tela que não é a do endereço de agora (a janela de uma OP aberta por cima) não escreve na barra.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { aoMudarEndereco, enderecoAtual, irParaEndereco } from './EnderecoDoNavegador';
-import { abaNoEndereco, abasDoNivel, lerFiltros, montarEnderecoComFiltros, nomeNoEndereco, separarConsulta, telaDoEndereco } from './Rotas';
+import { abaNoEndereco, abasDoNivel, lerFiltros, montarEnderecoComFiltros, nomeNoEndereco, registroDaTelaNoEndereco, separarConsulta, telaDoEndereco, type TipoDeRegistroDaTela } from './Rotas';
 
 export type EntradaDoFiltro = {
   tela: string;                              // id interno da tela (o mesmo de `ABAS_DAS_TELAS`)
   chave: string;                             // o nome do filtro no endereço (curto, minúsculo: `saida`, `mes`, `setor`)
   padrao: string;                            // o valor de quem não filtrou: não aparece no endereço
   aba?: string;                              // filtro de UMA aba da tela (id da aba, nível 0): o gancho só age quando o endereço é dessa aba (sem isto, o filtro de um relatório limparia o do vizinho); sem `aba`, vale em qualquer parte da tela
+  registro?: TipoDeRegistroDaTela;           // filtro da PÁGINA de um registro da tela (a aba de dentro da página de uma ata: `#/licitacoes/contrato/<código>?aba=itens`, L3b, 30/11/2026): só age quando o endereço é o de um registro desse tipo; vale no lugar de `aba`
   validar?: (valor: string) => boolean;      // a tela aceita este valor? (valor inválido do endereço vira o padrão)
 };
 
@@ -31,9 +32,10 @@ export function useFiltroNoEndereco(entrada: EntradaDoFiltro): [string, (novo: A
   ref.current = entrada;
   const nomeDaTela = () => nomeNoEndereco(ref.current.tela);
   const aceita = (v: string) => !ref.current.validar || ref.current.validar(v);
-  /** O endereço é da aba deste filtro? (só vale quando a entrada diz `aba`; a aba sem nome no endereço é a padrão da tela) */
+  /** O endereço é da aba deste filtro? (só vale quando a entrada diz `aba`; a aba sem nome no endereço é a padrão da tela). Com `registro`, o endereço é o da página de um registro desse tipo. */
   const ehDaAba = (hash: string): boolean => {
-    const { tela, aba } = ref.current;
+    const { tela, aba, registro } = ref.current;
+    if (registro !== undefined) return registroDaTelaNoEndereco(hash, tela)?.tipo === registro;
     if (aba === undefined) return true;
     const l = abaNoEndereco(hash, tela, 0);
     return l.tipo === 'aba' && (l.aba ?? abasDoNivel(tela, 0)?.padrao) === aba;
@@ -84,7 +86,10 @@ export function useFiltroNoEndereco(entrada: EntradaDoFiltro): [string, (novo: A
       if (!d) return;
       if (origem === 'navegador') {              // Voltar, Avançar ou endereço digitado: o endereço manda
         if (d.valor !== valorRef.current) { valorRef.current = d.valor; setValorEstado(d.valor); }
-        if (!d.limpo) gravar(d.valor);           // valor que a tela não aceita: tira a chave suja da barra
+        // valor que a tela não aceita: tira a chave suja da barra, mas SÓ depois de todos os filtros da tela terem lido este mesmo endereço. Escrever na hora avisa os outros filtros
+        // (origem 'sistema') antes de eles terem lido o endereço novo: cada um "reafirmava" o valor VELHO e apagava da barra os filtros bons do link (achado ao testar a lista de Contratos e Atas
+        // com `?entrega=abertas&ordem=zzz`, 30/11/2026: a tela ficava com o filtro e a barra sem ele). Se o endereço mudou nesse meio tempo, quem o mudou já arrumou a barra.
+        if (!d.limpo) Promise.resolve().then(() => { if (enderecoAtual() === hash) gravar(d.valor); });
       } else {
         reafirmar();
       }
