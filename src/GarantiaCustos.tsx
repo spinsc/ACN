@@ -8,13 +8,12 @@
 import React, { useState } from 'react';
 import { lerValorDigitado } from './LerValor';
 import { confirmar, pedirTexto } from './Feedback';
-import Icone from './Icone';
-import { Botao, Selo, hojeISO, diaBR } from './Interface';
+import { Botao, BotaoTirar, Selo, hojeISO, diaBR } from './Interface';
 import {
   TIPOS_CUSTO, PAGADORES_GARANTIA, CANAIS_CLIENTE, ACEITES_CLIENTE, TIPOS_AUTORIZACAO, ehDirecaoGarantia, totaisDeCustos, custoConsiderado,
   salvarCustos, lancarCustoDoTerceiro, registrarAlinhamento, pedirAutorizacao, decidirAutorizacao, cancelarAutorizacao, podeConduzirGarantia,
 } from './GarantiaModelo';
-import { mdiPlus, mdiClose } from '@mdi/js';
+import { mdiPlus } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
 
 const fmtDtHr = (d: string) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
@@ -86,7 +85,7 @@ export function SecaoCustos({ g, conduz, executar, ocupado, currentUser }: any) 
                   {Object.entries(TIPOS_CUSTO).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
                 </select>
                 <input className="acn-input" aria-label={`Descrição do custo ${n + 1}`} placeholder="Descrição (opcional)" value={l.descricao || ''} onChange={e => mudar(n, 'descricao', e.target.value)} />
-                <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar custo ${n + 1}`} title="Tirar" onClick={() => setRascunho(r => r.filter((_, i) => i !== n))}><Icone path={mdiClose} size={15} /></button>
+                <BotaoTirar rotulo={`Tirar custo ${n + 1}`} onClick={() => setRascunho(r => r.filter((_, i) => i !== n))} />
               </div>
               <div className="acn-dev-form-linha">
                 <CampoMoeda className="acn-input acn-dev-bom-num" aria-label={`Valor previsto ${n + 1}`} placeholder="Previsto R$ *" value={l.previsto} onChange={reais => mudar(n, 'previsto', reais)} />

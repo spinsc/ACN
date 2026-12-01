@@ -6058,8 +6058,9 @@ html body .modal-box.acn-modal-cadastro.acn-ht-jan { width: min(640px, 96vw); }
 .acn-dev-nota-edicao { display: flex; flex-direction: column; gap: 6px; }
 .acn-dev-nota-edicao textarea { width: 100%; resize: vertical; }
 .acn-dev-anexo-grupo { display: inline-flex; align-items: center; gap: 2px; }
-.acn-dev-anexo-x { display: inline-flex; border: 0; background: transparent; color: var(--acn-muted); cursor: pointer; padding: 2px; border-radius: var(--acn-r1); }
-.acn-dev-anexo-x:hover { color: var(--acn-bad); background: var(--acn-bad-soft); }
+/* 12e103: o "x" é o Botao do guia (BotaoTirar); as classes do guia só mudam o tamanho e a cor por cima */
+html body .acn-b.acn-dev-anexo-x:not(#acn) { display: inline-flex; width: auto; height: auto; min-width: 0; padding: 2px; border: 0; box-shadow: none; background: transparent; color: var(--acn-muted); border-radius: var(--acn-r1); }
+html body .acn-b.acn-dev-anexo-x:hover:not(:disabled):not(#acn) { color: var(--acn-bad); background: var(--acn-bad-soft); }
 .acn-dev-porta { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r2); }
 .acn-dev-porta-tit { font-size: 12px; font-weight: 700; color: var(--acn-muted); text-transform: uppercase; }
 .acn-dev-aprov { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
