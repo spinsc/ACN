@@ -22,3 +22,5 @@ export type EquipForm = { marca: string; modelo: string; numero_serie: string; d
 export type DemandaSetorial = Tabelas['demandas_setoriais']['Row'];
 export type DemandaSetorialNova = Tabelas['demandas_setoriais']['Insert'];
 export type ChamadoNfcUpdate = Tabelas['chamados_suporte']['Update'];
+/** Os campos que cada passo da OS pede mudam com o passo (SacFluxo.CAMPOS_DO_MOVIMENTO): o objeto é aberto de propósito. */
+export type DadosDoPasso = Record<string, any>; // any-ok: campos que mudam com o passo

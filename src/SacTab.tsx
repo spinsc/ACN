@@ -47,7 +47,7 @@ const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').the
 import { SelectVeiculo } from './VeiculoCadastro';
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { DemandaSetorial, DemandaSetorialNova, ChamadoNfcUpdate } from './SacTipos';
+import type { DemandaSetorial, DemandaSetorialNova, ChamadoNfcUpdate, DadosDoPasso } from './SacTipos';
 import type { OrdemSac, ChamadoNfc, EquipamentoSac, CategoriaSac, TipoServicoSac, FichaGarantia, OportunidadeBasica, EquipForm, ItemSac } from './SacTipos';
 import type { Movimento, PassagemEmLote, ColunaDoQuadro } from './SacFluxo';
 import { mdiContentCopy, mdiShieldCheckOutline, mdiClipboardTextOutline, mdiCellphoneNfc, mdiCogOutline, mdiRefresh, mdiPhoneOutline, mdiDomain, mdiPlay, mdiCheck, mdiNoteEditOutline, mdiClose, mdiContentSaveOutline, mdiPlus, mdiPencilOutline, mdiCarOutline, mdiRadioHandheld, mdiShapeOutline, mdiClipboardListOutline,
@@ -109,8 +109,6 @@ const isVeicular = (tp: string) => {
 };
 
 // ─── Canvas de Assinatura ────────────────────────────────────────────────────
-// os campos que cada passo da OS pede mudam com o passo (SacFluxo.CAMPOS_DO_MOVIMENTO): o objeto é aberto de propósito
-type DadosDoPasso = Record<string, any>; // any-ok: campos que mudam com o passo
 // um card do quadro: uma OS sozinha ou um lote de OS
 type ItemDoQuadro = { tipo: 'os'; o: OrdemSac } | { tipo: 'lote'; id: string; oss: OrdemSac[] };
 // o documento anexado à OS (a janela de anexar e a Nova OS guardam a mesma lista)
@@ -1695,7 +1693,7 @@ OK = ACN   |   Cancelar = DETECH`;
       const agora = new Date().toISOString();
       const feitas: OrdemSac[] = []; const falhas: string[] = []; const semEfeito: string[] = [];
       for (const { os, movimento } of escolhidas) {
-        let abertas: DemandaSetorial[] = [];
+        let abertas: Pick<DemandaSetorial, 'id' | 'setor_destino' | 'status' | 'logs_demanda'>[] = [];
         if (cancelando) {
           const { data: dem, error: erroDem } = await supabase.from('demandas_setoriais').select('id,setor_destino,status,logs_demanda').eq('sac_os_id', os.id);
           if (erroDem) { falhas.push(`${os.numero_os}: não consegui conferir as demandas (${explicarErroDoBanco(erroDem)}); NÃO foi cancelada`); continue; }
@@ -2298,7 +2296,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                           onClick={() => setResumoOS(x.os)} onKeyDown={e => { if (e.key === 'Enter') setResumoOS(x.os); }}>
                           <td className="acn-forte">{x.os.numero_os}</td>
                           <td>{x.os.cliente_nome || '—'}</td>
-                          <td><Selo familia={FAMILIA_STATUS_SAC[x.os.status] || 'neutro'}>{x.os.status}</Selo></td>
+                          <td><Selo familia={FAMILIA_STATUS_SAC[x.os.status!] || 'neutro'}>{x.os.status}</Selo></td>
                           <td>{x.oque}</td>
                           <td className="acn-dir">{x.dias == null ? '—' : `${x.dias} dia${x.dias === 1 ? '' : 's'}`}</td>
                         </tr>
@@ -2363,7 +2361,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                   const cards = itensDaColuna(col.id);
                   return (
                     <div key={col.id} aria-label={col.rotulo}
-                      className={'acn-kb-col ' + col.id + (arrastandoId ? (movimentosParaAColuna(ordens.find((x) => x.id === arrastandoId), col.id as ColunaDoQuadro).length ? ' alvo-ok' : ' alvo-nao') + (colunaSobre === col.id ? ' sobre' : '') : '')}
+                      className={'acn-kb-col ' + col.id + (arrastandoId ? (movimentosParaAColuna(ordens.find((x) => x.id === arrastandoId)!, col.id as ColunaDoQuadro).length ? ' alvo-ok' : ' alvo-nao') + (colunaSobre === col.id ? ' sobre' : '') : '')}
                       onDragOver={e => { if (arrastandoId) { e.preventDefault(); if (colunaSobre !== col.id) setColunaSobre(col.id); } }}
                       onDragLeave={e => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setColunaSobre(c => (c === col.id ? null : c)); }}
                       onDrop={e => { e.preventDefault(); soltarNaColuna(col.id); }}>

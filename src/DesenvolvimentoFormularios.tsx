@@ -8,6 +8,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Icone from './Icone';
 import { bancoDesenvolvimento as supabase } from './banco';
+import type { DemandaDev, EtapaDev, DadosDev, ItemDev } from './DesenvolvimentoDominio';
+import type { UsuarioParcial } from './UsuarioLogado';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { lerPaginado } from './LerPaginado';
 import { itensAtivosDoCatalogo } from './ConfigEstrutura';
@@ -26,16 +28,20 @@ import { mdiPlus, mdiContentSaveOutline, mdiPaperclip } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
 
 const novoId = () => Math.random().toString(36).slice(2, 8);
-const brl = (v: any) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+// as propriedades que todo editor de entregavel recebe de FormularioDoEntregavel (cada um usa so as suas)
+type EnviarFn = (arquivos: FileList | File[]) => Promise<{ enviados: ItemDev[]; falhas: string[] }>;
+type PropsBase = { inicial: DadosDev | null; onSalvar: (dados: DadosDev) => Promise<void> | void; onCancelar: () => void; ocupado: boolean };
+type PropsDoEditor = PropsBase & { demanda: DemandaDev; enviar: EnviarFn };
+const brl = (v: number) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBR = (d: string) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('pt-BR') : '—');
 
 // ── Lista de linhas (requisitos, normas, similares) ───────────────────────────────────────────────────────────
-function EditorLista({ id, inicial, onSalvar, onCancelar, ocupado }: any) {
-  const [itens, setItens] = useState<any[]>((inicial?.itens || []).map((i: any) => ({ ...i })));
+function EditorLista({ id, inicial, onSalvar, onCancelar, ocupado }: PropsBase & { id: string }) {
+  const [itens, setItens] = useState<ItemDev[]>((inicial?.itens || []).map((i: ItemDev) => ({ ...i })));
   const [nenhum, setNenhum] = useState(!!inicial?.nenhum);
   const rotulo = ({ requisitos: 'Requisito', normas: 'Norma ou exigência', similares: 'Produto similar' } as Record<string, string>)[id];
   const placeholder = ({ requisitos: 'Ex: resistir a chuva e poeira', normas: 'Ex: Resolução CONTRAN (número) — o que exige', similares: 'Ex: barra do fabricante X, modelo Y' } as Record<string, string>)[id];
-  const mudar = (n: number, campo: string, valor: any) => setItens(l => l.map((x, i) => (i === n ? { ...x, [campo]: valor } : x)));
+  const mudar = (n: number, campo: string, valor: unknown) => setItens(l => l.map((x, i) => (i === n ? { ...x, [campo]: valor } : x)));
   return (
     <div className="acn-dev-form">
       {itens.map((it, n) => (
@@ -59,7 +65,7 @@ function EditorLista({ id, inicial, onSalvar, onCancelar, ocupado }: any) {
   );
 }
 
-function Rodape({ ocupado, onSalvar, onCancelar }: any) {
+function Rodape({ ocupado, onSalvar, onCancelar }: { ocupado: boolean; onSalvar: () => void | Promise<void>; onCancelar: () => void }) {
   return (
     <div className="acn-dev-acoes">
       <Botao variante="primario" pequeno icone={mdiContentSaveOutline} disabled={ocupado} onClick={onSalvar}>Salvar formulário</Botao>
@@ -69,7 +75,7 @@ function Rodape({ ocupado, onSalvar, onCancelar }: any) {
 }
 
 // ── Briefing ──────────────────────────────────────────────────────────────────────────────────────────────────────
-function EditorBriefing({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) {
+function EditorBriefing({ demanda, inicial, onSalvar, onCancelar, ocupado }: PropsBase & { demanda: DemandaDev }) {
   const [x, setX] = useState({ problema: inicial?.problema || '', aplicacao: inicial?.aplicacao || (demanda.numero_opl ? `OP ${demanda.numero_opl}` : ''), pedido_por: inicial?.pedido_por || solicitanteDaDemanda(demanda).nome });
   return (
     <div className="acn-dev-form">
@@ -87,7 +93,7 @@ function EditorBriefing({ demanda, inicial, onSalvar, onCancelar, ocupado }: any
 }
 
 // ── Meta de custo e prazo ─────────────────────────────────────────────────────────────────────────────────────────
-function EditorMeta({ inicial, onSalvar, onCancelar, ocupado }: any) {
+function EditorMeta({ inicial, onSalvar, onCancelar, ocupado }: PropsBase) {
   const [custo, setCusto] = useState(inicial?.custo_alvo ? String(inicial.custo_alvo).replace('.', ',') : '');
   const [prazo, setPrazo] = useState(inicial?.prazo || '');
   const [qtd, setQtd] = useState(inicial?.quantidade ? String(inicial.quantidade) : '');
@@ -113,14 +119,14 @@ function EditorMeta({ inicial, onSalvar, onCancelar, ocupado }: any) {
 }
 
 // ── Matriz de escolha entre conceitos ─────────────────────────────────────────────────────────────────────────────
-function EditorConceitos({ inicial, onSalvar, onCancelar, ocupado }: any) {
-  const [criterios, setCriterios] = useState<any[]>((inicial?.criterios || []).map((k: any) => ({ ...k })));
-  const [conceitos, setConceitos] = useState<any[]>((inicial?.conceitos || []).map((c: any) => ({ ...c, notas: { ...(c.notas || {}) } })));
+function EditorConceitos({ inicial, onSalvar, onCancelar, ocupado }: PropsBase) {
+  const [criterios, setCriterios] = useState<ItemDev[]>((inicial?.criterios || []).map((k: ItemDev) => ({ ...k })));
+  const [conceitos, setConceitos] = useState<ItemDev[]>((inicial?.conceitos || []).map((c: ItemDev) => ({ ...c, notas: { ...(c.notas || {}) } })));
   const pontos = ranking({ criterios: criterios.filter(k => k.nome.trim()), conceitos: conceitos.map(c => ({ ...c, notas: c.notas })) });
-  const pontosDe = (id: string) => pontos.find((p: any) => p.id === id);
+  const pontosDe = (id: string) => pontos.find((p: ItemDev) => p.id === id);
   const melhor = pontos[0]?.pontos;
-  const mudarCrit = (n: number, campo: string, v: any) => setCriterios(l => l.map((k, i) => (i === n ? { ...k, [campo]: v } : k)));
-  const mudarConc = (n: number, campo: string, v: any) => setConceitos(l => l.map((c, i) => (i === n ? { ...c, [campo]: v } : c)));
+  const mudarCrit = (n: number, campo: string, v: unknown) => setCriterios(l => l.map((k, i) => (i === n ? { ...k, [campo]: v } : k)));
+  const mudarConc = (n: number, campo: string, v: unknown) => setConceitos(l => l.map((c, i) => (i === n ? { ...c, [campo]: v } : c)));
   const nota = (n: number, critId: string, v: string) => setConceitos(l => l.map((c, i) => {
     if (i !== n) return c;
     const notas = { ...c.notas };
@@ -178,10 +184,10 @@ function EditorConceitos({ inicial, onSalvar, onCancelar, ocupado }: any) {
 }
 
 // ── Conceito escolhido ────────────────────────────────────────────────────────────────────────────────────────────
-function EditorEscolhido({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) {
+function EditorEscolhido({ demanda, inicial, onSalvar, onCancelar, ocupado }: PropsBase & { demanda: DemandaDev }) {
   const matriz = dadosDoEntregavel(demanda, 'conceitos');
   const usaMatriz = entregaveisDaEtapa('Criação', demanda.tipo_desenvolvimento).some(e => e.id === 'conceitos');
-  const rk: any[] = usaMatriz ? ranking(matriz) : [];
+  const rk: ItemDev[] = usaMatriz ? ranking(matriz) : [];
   const [conceitoId, setConceitoId] = useState(inicial?.conceito_id || '');
   const [nome, setNome] = useState(inicial?.nome || '');
   const [just, setJust] = useState(inicial?.justificativa || '');
@@ -214,7 +220,7 @@ function EditorEscolhido({ demanda, inicial, onSalvar, onCancelar, ocupado }: an
 }
 
 // ── D3: desenhos com revisão (só se acrescenta) ─────────────────────────────────────────────────────────────────
-function EditorDesenhos({ inicial, onSalvar, onCancelar, ocupado, enviar }: any) {
+function EditorDesenhos({ inicial, onSalvar, onCancelar, ocupado, enviar }: PropsBase & { enviar: EnviarFn }) {
   const revisoes = inicial?.revisoes || [];
   const [descricao, setDescricao] = useState('');
   const [arquivos, setArquivos] = useState<File[]>([]);
@@ -230,7 +236,7 @@ function EditorDesenhos({ inicial, onSalvar, onCancelar, ocupado, enviar }: any)
       const { enviados, falhas } = await enviar(arquivos);
       // revisão com arquivo faltando seria uma revisão incompleta guardada para sempre: só registra se TODOS subiram
       if (falhas.length) { mostrarAviso('Não foi possível anexar estes arquivos, e a revisão não foi registrada:\n\n' + falhas.join('\n')); return; }
-      await onSalvar({ revisoes: [...revisoes, { id: novoId(), descricao, anexos: enviados.map((a: any) => ({ nome: a.nome, url: a.url })) }] });
+      await onSalvar({ revisoes: [...revisoes, { id: novoId(), descricao, anexos: enviados.map((a: ItemDev) => ({ nome: a.nome, url: a.url })) }] });
     } finally { setEnviando(false); }
   };
   return (
@@ -251,7 +257,7 @@ function EditorDesenhos({ inicial, onSalvar, onCancelar, ocupado, enviar }: any)
     </div>
   );
 }
-function LinhaDeRevisao({ r }: any) {
+function LinhaDeRevisao({ r }: { r: ItemDev }) {
   return (
     <div className="acn-dev-revisao" data-revisao={r.rev}>
       <Selo familia="marca" ponto={false}>Rev {r.rev}</Selo>
@@ -259,7 +265,7 @@ function LinhaDeRevisao({ r }: any) {
         <div>{r.descricao}</div>
         <div className="acn-ajuda">{r.por} em {r.em ? new Date(r.em).toLocaleString('pt-BR') : '—'}</div>
         <div className="acn-dev-anexos-lista">
-          {(r.anexos || []).map((a: any, i: number) => a.url
+          {(r.anexos || []).map((a: ItemDev, i: number) => a.url
             ? <LinkDeArquivo key={i} valor={a.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo>
             : <span key={i} className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {a.nome}</span>)}
         </div>
@@ -269,9 +275,9 @@ function LinhaDeRevisao({ r }: any) {
 }
 
 // ── D3: lista de materiais preliminar e custo estimado ──────────────────────────────────────────────────────
-const comoTexto = (n: any) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
-function EditorBom({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) {
-  const [linhas, setLinhas] = useState<any[]>((inicial?.linhas || []).map((l: any) => ({ id: l.id, item: l.item, unidade: l.unidade || '', quantidade: comoTexto(l.quantidade), custo_unit: comoTexto(l.custo_unit) })));
+const comoTexto = (n: unknown) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
+function EditorBom({ demanda, inicial, onSalvar, onCancelar, ocupado }: PropsBase & { demanda: DemandaDev }) {
+  const [linhas, setLinhas] = useState<ItemDev[]>((inicial?.linhas || []).map((l: ItemDev) => ({ id: l.id, item: l.item, unidade: l.unidade || '', quantidade: comoTexto(l.quantidade), custo_unit: comoTexto(l.custo_unit) })));
   const [just, setJust] = useState(inicial?.justificativa || '');
   const meta = Number(dadosDoEntregavel(demanda, 'meta_custo')?.custo_alvo) || 0;
   const lido = (v: string) => { const r = lerValorDigitado(v); return r.valor ?? null; };
@@ -279,7 +285,7 @@ function EditorBom({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) {
   const acima = meta > 0 && total > meta;
   const mudar = (n: number, campo: string, v: string) => setLinhas(l => l.map((x, i) => (i === n ? { ...x, [campo]: v } : x)));
   const salvar = () => {
-    const convertidas: any[] = [];
+    const convertidas: ItemDev[] = [];
     for (const [n, l] of linhas.entries()) {
       if (!l.item.trim()) continue;
       const q = lerValorDigitado(l.quantidade), c = lerValorDigitado(l.custo_unit);
@@ -321,10 +327,10 @@ function EditorBom({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) {
 // ── D3: riscos ──────────────────────────────────────────────────────────────────────────────────────────────────
 const FAMILIA_RISCO: Record<string, Familia> = { alto: 'erro', medio: 'atencao', baixo: 'ok' };
 const ROTULO_RISCO: Record<string, string> = { alto: 'Risco alto', medio: 'Risco médio', baixo: 'Risco baixo' };
-function EditorRiscos({ inicial, onSalvar, onCancelar, ocupado }: any) {
-  const [itens, setItens] = useState<any[]>((inicial?.itens || []).map((i: any) => ({ ...i })));
+function EditorRiscos({ inicial, onSalvar, onCancelar, ocupado }: PropsBase) {
+  const [itens, setItens] = useState<ItemDev[]>((inicial?.itens || []).map((i: ItemDev) => ({ ...i })));
   const [nenhum, setNenhum] = useState(!!inicial?.nenhum);
-  const mudar = (n: number, campo: string, v: any) => setItens(l => l.map((x, i) => (i === n ? { ...x, [campo]: v } : x)));
+  const mudar = (n: number, campo: string, v: unknown) => setItens(l => l.map((x, i) => (i === n ? { ...x, [campo]: v } : x)));
   return (
     <div className="acn-dev-form">
       <div className="acn-ajuda">Gravidade (o estrago se acontecer) × probabilidade (a chance de acontecer), de 1 a 5. Risco médio ou alto precisa de uma ação.</div>
@@ -356,10 +362,10 @@ function EditorRiscos({ inicial, onSalvar, onCancelar, ocupado }: any) {
 }
 
 // ── D3: revisão de projeto ──────────────────────────────────────────────────────────────────────────────────────
-function EditorRevisao({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) {
+function EditorRevisao({ demanda, inicial, onSalvar, onCancelar, ocupado }: PropsBase & { demanda: DemandaDev }) {
   const [data, setData] = useState(inicial?.data || hojeISO());
-  const [participantes, setParticipantes] = useState<any[]>((inicial?.participantes || []).map((p: any) => ({ ...p })));
-  const [pontos, setPontos] = useState<any[]>((inicial?.pontos || []).map((p: any) => ({ ...p })));
+  const [participantes, setParticipantes] = useState<ItemDev[]>((inicial?.participantes || []).map((p: ItemDev) => ({ ...p })));
+  const [pontos, setPontos] = useState<ItemDev[]>((inicial?.pontos || []).map((p: ItemDev) => ({ ...p })));
   const [conclusao, setConclusao] = useState(inicial?.conclusao || '');
   const [ata, setAta] = useState(inicial?.ata || '');
   const vigente = revisaoVigente(demanda);
@@ -408,7 +414,7 @@ function EditorRevisao({ demanda, inicial, onSalvar, onCancelar, ocupado }: any)
 
 // ── D4: Prototipagem e Validação ────────────────────────────────────────────────────────────────────────────────
 /** Fotos de um registro: escolhe, envia ao armazenamento e guarda nome e endereço. Arquivo que não sobe é dito e não entra. */
-function CampoDeFotos({ fotos, onChange, enviar, rotulo }: any) {
+function CampoDeFotos({ fotos, onChange, enviar, rotulo }: { fotos: ItemDev[]; onChange: (fotos: ItemDev[]) => void; enviar: EnviarFn; rotulo?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   const [enviando, setEnviando] = useState(false);
   const anexar = async (files: FileList) => {
@@ -417,17 +423,17 @@ function CampoDeFotos({ fotos, onChange, enviar, rotulo }: any) {
     try {
       const { enviados, falhas } = await enviar(files);
       if (falhas.length) mostrarAviso('Não foi possível anexar estes arquivos:\n\n' + falhas.join('\n'));
-      if (enviados.length) onChange([...(fotos || []), ...enviados.map((a: any) => ({ nome: a.nome, url: a.url }))]);
+      if (enviados.length) onChange([...(fotos || []), ...enviados.map((a: ItemDev) => ({ nome: a.nome, url: a.url }))]);
     } finally { setEnviando(false); if (ref.current) ref.current.value = ''; }
   };
   return (
     <div className="acn-dev-anexos">
       {(fotos || []).length > 0 && (
         <div className="acn-dev-anexos-lista">
-          {fotos.map((a: any, i: number) => (
+          {fotos.map((a: ItemDev, i: number) => (
             <span key={i} className="acn-dev-anexo-grupo">
               {a.url ? <LinkDeArquivo valor={a.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo> : <span className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {a.nome}</span>}
-              <BotaoTirar rotulo={`Tirar ${a.nome}`} onClick={() => onChange(fotos.filter((_: any, k: number) => k !== i))} tamanho={13} />
+              <BotaoTirar rotulo={`Tirar ${a.nome}`} onClick={() => onChange(fotos.filter((_: ItemDev, k: number) => k !== i))} tamanho={13} />
             </span>
           ))}
         </div>
@@ -437,16 +443,16 @@ function CampoDeFotos({ fotos, onChange, enviar, rotulo }: any) {
     </div>
   );
 }
-const opcoesRevisao = (demanda: any) => (dadosDoEntregavel(demanda, 'desenhos')?.revisoes || []).map((r: any) => r.rev);
+const opcoesRevisao = (demanda: DemandaDev) => (dadosDoEntregavel(demanda, 'desenhos')?.revisoes || []).map((r: ItemDev) => r.rev);
 const num = (v: string) => { const r = lerValorDigitado(v); return r.invalido ? 'invalido' : (r.valor ?? null); };
 
-function EditorPrototipos({ demanda, inicial, onSalvar, onCancelar, ocupado, enviar }: any) {
+function EditorPrototipos({ demanda, inicial, onSalvar, onCancelar, ocupado, enviar }: PropsDoEditor) {
   const revs = opcoesRevisao(demanda);
   const vigente = revisaoVigente(demanda)?.rev || '';
-  const [itens, setItens] = useState<any[]>((inicial?.itens || []).map((p: any) => ({ ...p, horas: comoTexto(p.horas), custo: comoTexto(p.custo), fotos: [...(p.fotos || [])] })));
-  const mudar = (n: number, campo: string, v: any) => setItens(l => l.map((x, i) => (i === n ? { ...x, [campo]: v } : x)));
+  const [itens, setItens] = useState<ItemDev[]>((inicial?.itens || []).map((p: ItemDev) => ({ ...p, horas: comoTexto(p.horas), custo: comoTexto(p.custo), fotos: [...(p.fotos || [])] })));
+  const mudar = (n: number, campo: string, v: unknown) => setItens(l => l.map((x, i) => (i === n ? { ...x, [campo]: v } : x)));
   const salvar = () => {
-    const prontos: any[] = [];
+    const prontos: ItemDev[] = [];
     for (const [n, p] of itens.entries()) {
       const h = num(p.horas), c = num(p.custo);
       if (h === 'invalido' || c === 'invalido') { mostrarAviso(`No protótipo ${n + 1}, as horas ou o custo não parecem números. Escreva, por exemplo, 3,5.`); return; }
@@ -475,7 +481,7 @@ function EditorPrototipos({ demanda, inicial, onSalvar, onCancelar, ocupado, env
             <input className="acn-input acn-dev-bom-num" aria-label={`Horas do protótipo ${n + 1}`} inputMode="decimal" placeholder="Horas *" value={p.horas} onChange={e => mudar(n, 'horas', e.target.value)} />
             <CampoMoeda className="acn-input acn-dev-bom-num" aria-label={`Custo do protótipo ${n + 1}`} placeholder="Custo R$" value={p.custo} onChange={reais => mudar(n, 'custo', reais)} />
           </div>
-          <CampoDeFotos fotos={p.fotos} onChange={(f: any[]) => mudar(n, 'fotos', f)} enviar={enviar} />
+          <CampoDeFotos fotos={p.fotos} onChange={(f: ItemDev[]) => mudar(n, 'fotos', f)} enviar={enviar} />
         </div>
       ))}
       <div><Botao pequeno icone={mdiPlus} onClick={() => setItens(l => [...l, { id: novoId(), rev_desenho: vigente, descricao: '', material: '', horas: '', custo: '', data: hojeISO(), fotos: [] }])}>Adicionar protótipo</Botao></div>
@@ -485,7 +491,7 @@ function EditorPrototipos({ demanda, inicial, onSalvar, onCancelar, ocupado, env
 }
 
 // Circular técnica (pedido do usuário em 22/10/2026): o comunicado do fim do protótipo — assunto, para quais áreas, o que ficou definido ou mudou e o que cada área precisa fazer.
-function EditorCircular({ demanda, inicial, onSalvar, onCancelar, ocupado, enviar }: any) {
+function EditorCircular({ demanda, inicial, onSalvar, onCancelar, ocupado, enviar }: PropsDoEditor) {
   const vigente = revisaoVigente(demanda)?.rev;
   const prototipos = dadosDoEntregavel(demanda, 'prototipos')?.itens || [];
   const [x, setX] = useState({
@@ -514,25 +520,25 @@ function EditorCircular({ demanda, inicial, onSalvar, onCancelar, ocupado, envia
         <div><label className="acn-label">Protótipo a que se refere</label>
           <select className="acn-input acn-dev-form-prio" aria-label="Protótipo da circular" value={x.prototipo_id} onChange={e => setX({ ...x, prototipo_id: e.target.value })}>
             <option value="">— nenhum em especial —</option>
-            {prototipos.map((p: any) => <option key={p.id} value={p.id}>{p.numero}</option>)}
+            {prototipos.map((p: ItemDev) => <option key={p.id} value={p.id}>{p.numero}</option>)}
           </select></div>
       )}
       <div><label className="acn-label">Resumo técnico *</label>
         <textarea className="acn-input" rows={4} aria-label="Resumo técnico da circular" placeholder="O que o protótipo definiu ou mudou (medidas, materiais, peças, montagem)" value={x.resumo} onChange={e => setX({ ...x, resumo: e.target.value })} /></div>
       <div><label className="acn-label">O que cada área precisa fazer</label>
         <textarea className="acn-input" rows={3} aria-label="O que cada área precisa fazer" placeholder="Ex: Produção: usar o gabarito novo. Compras: cotar a chapa de 3 mm." value={x.acoes} onChange={e => setX({ ...x, acoes: e.target.value })} /></div>
-      <CampoDeFotos fotos={x.arquivos} onChange={(f: any[]) => setX({ ...x, arquivos: f })} enviar={enviar} rotulo="Anexar arquivos da circular" />
+      <CampoDeFotos fotos={x.arquivos} onChange={(f: ItemDev[]) => setX({ ...x, arquivos: f })} enviar={enviar} rotulo="Anexar arquivos da circular" />
       <Rodape ocupado={ocupado} onSalvar={() => onSalvar(x)} onCancelar={onCancelar} />
     </div>
   );
 }
 
-function EditorProblemas({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) {
+function EditorProblemas({ demanda, inicial, onSalvar, onCancelar, ocupado }: PropsBase & { demanda: DemandaDev }) {
   const revs = opcoesRevisao(demanda);
   const prototipos = dadosDoEntregavel(demanda, 'prototipos')?.itens || [];
-  const [itens, setItens] = useState<any[]>((inicial?.itens || []).map((p: any) => ({ ...p })));
+  const [itens, setItens] = useState<ItemDev[]>((inicial?.itens || []).map((p: ItemDev) => ({ ...p })));
   const [nenhum, setNenhum] = useState(!!inicial?.nenhum);
-  const mudar = (n: number, campo: string, v: any) => setItens(l => l.map((x, i) => (i === n ? { ...x, [campo]: v } : x)));
+  const mudar = (n: number, campo: string, v: unknown) => setItens(l => l.map((x, i) => (i === n ? { ...x, [campo]: v } : x)));
   return (
     <div className="acn-dev-form">
       <div className="acn-ajuda">O que deu errado no protótipo, o que foi feito a respeito e em qual revisão do desenho ficou corrigido. Só vale como feito com todos resolvidos.</div>
@@ -542,7 +548,7 @@ function EditorProblemas({ demanda, inicial, onSalvar, onCancelar, ocupado }: an
             <input className="acn-input" aria-label={`Problema ${n + 1}`} placeholder="O que deu errado" value={p.descricao} onChange={e => mudar(n, 'descricao', e.target.value)} />
             <select className="acn-input acn-dev-form-prio" aria-label={`Protótipo do problema ${n + 1}`} value={p.prototipo_id || ''} onChange={e => mudar(n, 'prototipo_id', e.target.value)}>
               <option value="">Protótipo…</option>
-              {prototipos.map((pt: any) => <option key={pt.id} value={pt.id}>{pt.numero}</option>)}
+              {prototipos.map((pt: ItemDev) => <option key={pt.id} value={pt.id}>{pt.numero}</option>)}
             </select>
             <BotaoTirar rotulo={`Tirar problema ${n + 1}`} onClick={() => setItens(l => l.filter((_, i) => i !== n))} />
           </div>
@@ -563,18 +569,18 @@ function EditorProblemas({ demanda, inicial, onSalvar, onCancelar, ocupado }: an
   );
 }
 
-function EditorTestes({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) {
+function EditorTestes({ demanda, inicial, onSalvar, onCancelar, ocupado }: PropsBase & { demanda: DemandaDev }) {
   const requisitos = dadosDoEntregavel(demanda, 'requisitos')?.itens || [];
-  const riscos = (dadosDoEntregavel(demanda, 'riscos')?.itens || []).filter((r: any) => nivelDoRisco(r.gravidade, r.probabilidade).pontos >= 8);
-  const [testes, setTestes] = useState<any[]>((inicial?.testes || []).map((t: any) => ({ ...t })));
-  const mudar = (n: number, campo: string, v: any) => setTestes(l => l.map((x, i) => (i === n ? { ...x, [campo]: v } : x)));
+  const riscos = (dadosDoEntregavel(demanda, 'riscos')?.itens || []).filter((r: ItemDev) => nivelDoRisco(r.gravidade, r.probabilidade).pontos >= 8);
+  const [testes, setTestes] = useState<ItemDev[]>((inicial?.testes || []).map((t: ItemDev) => ({ ...t })));
+  const mudar = (n: number, campo: string, v: unknown) => setTestes(l => l.map((x, i) => (i === n ? { ...x, [campo]: v } : x)));
   const semTeste = requisitosSemTeste(demanda, { testes });
   const riscosSem = riscosSemTeste(demanda, { testes });
   return (
     <div className="acn-dev-form">
       <div className="acn-ajuda">Para cada requisito obrigatório da Concepção, ao menos um teste: o que testar, o critério para passar, o resultado e a evidência.</div>
-      {semTeste.length > 0 && <Faixa tom="atencao">Requisitos obrigatórios ainda sem teste: {semTeste.map((r: any) => r.texto).join('; ')}.</Faixa>}
-      {riscosSem.length > 0 && <div className="acn-ajuda atencao">Riscos médios ou altos que nenhum teste menciona: {riscosSem.map((r: any) => r.descricao).join('; ')}.</div>}
+      {semTeste.length > 0 && <Faixa tom="atencao">Requisitos obrigatórios ainda sem teste: {semTeste.map((r: ItemDev) => r.texto).join('; ')}.</Faixa>}
+      {riscosSem.length > 0 && <div className="acn-ajuda atencao">Riscos médios ou altos que nenhum teste menciona: {riscosSem.map((r: ItemDev) => r.descricao).join('; ')}.</div>}
       {testes.map((t, n) => (
         <div key={t.id} className="acn-dev-conceito" data-teste={t.id}>
           <div className="acn-dev-form-linha">
@@ -587,12 +593,12 @@ function EditorTestes({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) 
           <div className="acn-dev-form-linha">
             <select className="acn-input" aria-label={`Requisito do teste ${n + 1}`} value={t.requisito_id || ''} onChange={e => mudar(n, 'requisito_id', e.target.value)}>
               <option value="">Sem requisito ligado</option>
-              {requisitos.map((r: any) => <option key={r.id} value={r.id}>{PRIORIDADES[r.prioridade]}: {r.texto}</option>)}
+              {requisitos.map((r: ItemDev) => <option key={r.id} value={r.id}>{PRIORIDADES[r.prioridade]}: {r.texto}</option>)}
             </select>
             {riscos.length > 0 && (
               <select className="acn-input" aria-label={`Risco do teste ${n + 1}`} value={t.risco_id || ''} onChange={e => mudar(n, 'risco_id', e.target.value)}>
                 <option value="">Sem risco ligado</option>
-                {riscos.map((r: any) => <option key={r.id} value={r.id}>Risco: {r.descricao}</option>)}
+                {riscos.map((r: ItemDev) => <option key={r.id} value={r.id}>Risco: {r.descricao}</option>)}
               </select>
             )}
           </div>
@@ -606,7 +612,7 @@ function EditorTestes({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) 
   );
 }
 
-function EditorInstalacao({ inicial, onSalvar, onCancelar, ocupado, enviar }: any) {
+function EditorInstalacao({ inicial, onSalvar, onCancelar, ocupado, enviar }: PropsBase & { enviar: EnviarFn }) {
   const [x, setX] = useState({ veiculo: inicial?.veiculo || '', data: inicial?.data || hojeISO(), resultado: inicial?.resultado || 'pendente', observacoes: inicial?.observacoes || '', fotos: [...(inicial?.fotos || [])] });
   return (
     <div className="acn-dev-form">
@@ -621,15 +627,15 @@ function EditorInstalacao({ inicial, onSalvar, onCancelar, ocupado, enviar }: an
           </select></div>
       </div>
       <textarea className="acn-input" rows={3} aria-label="Observações da instalação" placeholder="Como foi a instalação, dificuldades, ajustes" value={x.observacoes} onChange={e => setX({ ...x, observacoes: e.target.value })} />
-      <CampoDeFotos fotos={x.fotos} onChange={(f: any[]) => setX({ ...x, fotos: f })} enviar={enviar} />
+      <CampoDeFotos fotos={x.fotos} onChange={(f: ItemDev[]) => setX({ ...x, fotos: f })} enviar={enviar} />
       <Rodape ocupado={ocupado} onSalvar={() => onSalvar(x)} onCancelar={onCancelar} />
     </div>
   );
 }
 
-function EditorNormas({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) {
+function EditorNormas({ demanda, inicial, onSalvar, onCancelar, ocupado }: PropsBase & { demanda: DemandaDev }) {
   const normas = dadosDoEntregavel(demanda, 'normas')?.itens || [];
-  const [linhas, setLinhas] = useState<any[]>(normas.map((n: any) => { const a = (inicial?.itens || []).find((i: any) => i.norma_id === n.id); return { norma_id: n.id, texto: n.texto, situacao: a?.situacao || '', obs: a?.obs || '' }; }));
+  const [linhas, setLinhas] = useState<ItemDev[]>(normas.map((n: ItemDev) => { const a = (inicial?.itens || []).find((i: ItemDev) => i.norma_id === n.id); return { norma_id: n.id, texto: n.texto, situacao: a?.situacao || '', obs: a?.obs || '' }; }));
   const mudar = (n: number, campo: string, v: string) => setLinhas(l => l.map((x, i) => (i === n ? { ...x, [campo]: v } : x)));
   return (
     <div className="acn-dev-form">
@@ -655,14 +661,14 @@ function EditorNormas({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) 
 }
 
 // ── D5: Produção, Acabamento e Entrega ──────────────────────────────────────────────────────────────────────────
-function ListaDeTextos({ itens, onChange, rotulo, placeholder }: any) {
-  const mudar = (n: number, v: string) => onChange(itens.map((x: any, i: number) => (i === n ? { ...x, texto: v } : x)));
+function ListaDeTextos({ itens, onChange, rotulo, placeholder }: { itens: ItemDev[]; onChange: (itens: ItemDev[]) => void; rotulo: string; placeholder?: string }) {
+  const mudar = (n: number, v: string) => onChange(itens.map((x: ItemDev, i: number) => (i === n ? { ...x, texto: v } : x)));
   return (
     <div className="acn-dev-form-lista">
-      {itens.map((it: any, n: number) => (
+      {itens.map((it: ItemDev, n: number) => (
         <div key={it.id} className="acn-dev-form-linha">
           <input className="acn-input" aria-label={`${rotulo} ${n + 1}`} placeholder={placeholder} value={it.texto} onChange={e => mudar(n, e.target.value)} />
-          <BotaoTirar rotulo={`Tirar ${rotulo.toLowerCase()} ${n + 1}`} onClick={() => onChange(itens.filter((_: any, i: number) => i !== n))} />
+          <BotaoTirar rotulo={`Tirar ${rotulo.toLowerCase()} ${n + 1}`} onClick={() => onChange(itens.filter((_: ItemDev, i: number) => i !== n))} />
         </div>
       ))}
       <div><Botao pequeno icone={mdiPlus} onClick={() => onChange([...itens, { id: novoId(), texto: '' }])}>Adicionar {rotulo.toLowerCase()}</Botao></div>
@@ -676,17 +682,17 @@ async function lerEstruturaDoItem(itemId: string, veiculoIds: string[]) {
   try {
     const linhas = await lerPaginado(() => supabase.from('veiculo_item_materiais').select('veiculo_id').eq('item_id', itemId).in('veiculo_id', veiculoIds).order('id'));
     return new Set<string>(linhas.map((l) => String(l.veiculo_id)));
-  } catch (e: any) {
+  } catch (e: any) { // any-ok: erro de rede ou do banco, só se lê a mensagem
     mostrarAviso(`Não foi possível conferir a estrutura de instalação no banco (${e?.message || 'falha'}). Nada foi assumido.`);
     return null;
   }
 }
 
-function EditorCatalogo({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) {
-  const [itens, setItens] = useState<any[] | null>(null);
-  const [veiculos, setVeiculos] = useState<any[] | null>(null);
+function EditorCatalogo({ demanda, inicial, onSalvar, onCancelar, ocupado }: PropsBase & { demanda: DemandaDev }) {
+  const [itens, setItens] = useState<ItemDev[] | null>(null);
+  const [veiculos, setVeiculos] = useState<ItemDev[] | null>(null);
   const [itemId, setItemId] = useState(inicial?.item_id || '');
-  const [lista, setLista] = useState<any[]>((inicial?.veiculos || []).map((v: any) => ({ ...v })));
+  const [lista, setLista] = useState<ItemDev[]>((inicial?.veiculos || []).map((v: ItemDev) => ({ ...v })));
   const [dispensa, setDispensa] = useState(inicial?.dispensa || '');
   const [conferindo, setConferindo] = useState(false);
   const [veiculosErro, setVeiculosErro] = useState('');
@@ -706,7 +712,7 @@ function EditorCatalogo({ demanda, inicial, onSalvar, onCancelar, ocupado }: any
   }, [leituraVeiculos]);
   const item = (itens || []).find(i => String(i.id) === String(itemId));
   const nomeDoItem = item?.nome || inicial?.item_nome || '';
-  const conferir = async (): Promise<any[] | null> => {
+  const conferir = async (): Promise<ItemDev[] | null> => {
     setConferindo(true);
     try {
       const tem = await lerEstruturaDoItem(itemId, lista.map(v => v.id));
@@ -723,7 +729,7 @@ function EditorCatalogo({ demanda, inicial, onSalvar, onCancelar, ocupado }: any
     if (itemId && lista.length) { const c = await conferir(); if (c) vs = c; }
     onSalvar({ item_id: itemId || null, item_nome: nomeDoItem, item_codigo: item?.codigo || inicial?.item_codigo || '', veiculos: vs, dispensa });
   };
-  const abrirEstrutura = (v: any) => window.dispatchEvent(new CustomEvent('engenharia:abrir-estruturas', { detail: { item_id: itemId, veiculo_id: v.id } }));
+  const abrirEstrutura = (v: ItemDev) => window.dispatchEvent(new CustomEvent('engenharia:abrir-estruturas', { detail: { item_id: itemId, veiculo_id: v.id } }));
   return (
     <div className="acn-dev-form">
       <div className="acn-ajuda">O item do catálogo é o produto pronto para vender e instalar. A estrutura de instalação diz o que leva em cada veículo. Esta janela só liga e confere; não cria nem muda nada no catálogo.</div>
@@ -756,8 +762,8 @@ function EditorCatalogo({ demanda, inicial, onSalvar, onCancelar, ocupado }: any
   );
 }
 
-function EditorMontagem({ inicial, onSalvar, onCancelar, ocupado }: any) {
-  const [passos, setPassos] = useState<any[]>((inicial?.passos || []).map((p: any) => ({ ...p })));
+function EditorMontagem({ inicial, onSalvar, onCancelar, ocupado }: PropsBase) {
+  const [passos, setPassos] = useState<ItemDev[]>((inicial?.passos || []).map((p: ItemDev) => ({ ...p })));
   const [tempo, setTempo] = useState(comoTexto(inicial?.tempo_min));
   return (
     <div className="acn-dev-form">
@@ -770,7 +776,7 @@ function EditorMontagem({ inicial, onSalvar, onCancelar, ocupado }: any) {
   );
 }
 
-function EditorPrimeiraUnidade({ demanda, inicial, onSalvar, onCancelar, ocupado, enviar }: any) {
+function EditorPrimeiraUnidade({ demanda, inicial, onSalvar, onCancelar, ocupado, enviar }: PropsDoEditor) {
   const vigente = revisaoVigente(demanda)?.rev;
   const [x, setX] = useState({ data: inicial?.data || hojeISO(), referencia: inicial?.referencia || '', resultado: inicial?.resultado || 'pendente', observacoes: inicial?.observacoes || '', fotos: [...(inicial?.fotos || [])] });
   return (
@@ -787,13 +793,13 @@ function EditorPrimeiraUnidade({ demanda, inicial, onSalvar, onCancelar, ocupado
           </select></div>
       </div>
       <textarea className="acn-input" rows={3} aria-label="Observações da conferência" placeholder="O que foi conferido e o que apareceu" value={x.observacoes} onChange={e => setX({ ...x, observacoes: e.target.value })} />
-      <CampoDeFotos fotos={x.fotos} onChange={(f: any[]) => setX({ ...x, fotos: f })} enviar={enviar} />
+      <CampoDeFotos fotos={x.fotos} onChange={(f: ItemDev[]) => setX({ ...x, fotos: f })} enviar={enviar} />
       <Rodape ocupado={ocupado} onSalvar={() => onSalvar(x)} onCancelar={onCancelar} />
     </div>
   );
 }
 
-function EditorCustoReal({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) {
+function EditorCustoReal({ demanda, inicial, onSalvar, onCancelar, ocupado }: PropsBase & { demanda: DemandaDev }) {
   const [custo, setCusto] = useState(comoTexto(inicial?.custo_real));
   const [just, setJust] = useState(inicial?.justificativa || '');
   const [obs, setObs] = useState(inicial?.observacao || '');
@@ -817,9 +823,9 @@ function EditorCustoReal({ demanda, inicial, onSalvar, onCancelar, ocupado }: an
   );
 }
 
-function EditorAcabamento({ inicial, onSalvar, onCancelar, ocupado }: any) {
-  const [x, setX] = useState<any>(Object.fromEntries(ITENS_DE_ACABAMENTO.map(([k]) => [k, { texto: inicial?.[k]?.texto || '', na: !!inicial?.[k]?.na }])));
-  const mudar = (k: string, campo: string, v: any) => setX((s: any) => ({ ...s, [k]: { ...s[k], [campo]: v } }));
+function EditorAcabamento({ inicial, onSalvar, onCancelar, ocupado }: PropsBase) {
+  const [x, setX] = useState<Record<string, { texto: string; na: boolean }>>(Object.fromEntries(ITENS_DE_ACABAMENTO.map(([k]) => [k, { texto: inicial?.[k]?.texto || '', na: !!inicial?.[k]?.na }])));
+  const mudar = (k: string, campo: string, v: unknown) => setX((s) => ({ ...s, [k]: { ...s[k], [campo]: v } }));
   return (
     <div className="acn-dev-form">
       <div className="acn-ajuda">Como o produto sai da fábrica. Cada item: escreva o padrão ou marque que não se aplica.</div>
@@ -835,7 +841,7 @@ function EditorAcabamento({ inicial, onSalvar, onCancelar, ocupado }: any) {
   );
 }
 
-function EditorAmostra({ inicial, onSalvar, onCancelar, ocupado, enviar }: any) {
+function EditorAmostra({ inicial, onSalvar, onCancelar, ocupado, enviar }: PropsBase & { enviar: EnviarFn }) {
   const [x, setX] = useState({ data: inicial?.data || hojeISO(), local: inicial?.local || '', observacao: inicial?.observacao || '', fotos: [...(inicial?.fotos || [])] });
   return (
     <div className="acn-dev-form">
@@ -847,15 +853,15 @@ function EditorAmostra({ inicial, onSalvar, onCancelar, ocupado, enviar }: any) 
           <input className="acn-input" aria-label="Onde a amostra está guardada" placeholder="Ex: armário 3, sala da Qualidade" value={x.local} onChange={e => setX({ ...x, local: e.target.value })} /></div>
       </div>
       <textarea className="acn-input" rows={2} aria-label="Observação da amostra" value={x.observacao} onChange={e => setX({ ...x, observacao: e.target.value })} />
-      <CampoDeFotos fotos={x.fotos} onChange={(f: any[]) => setX({ ...x, fotos: f })} enviar={enviar} />
+      <CampoDeFotos fotos={x.fotos} onChange={(f: ItemDev[]) => setX({ ...x, fotos: f })} enviar={enviar} />
       <Rodape ocupado={ocupado} onSalvar={() => onSalvar(x)} onCancelar={onCancelar} />
     </div>
   );
 }
 
-function EditorPacote({ demanda, inicial, onSalvar, onCancelar, ocupado, enviar }: any) {
+function EditorPacote({ demanda, inicial, onSalvar, onCancelar, ocupado, enviar }: PropsDoEditor) {
   const vigente = revisaoVigente(demanda)?.rev;
-  const [arquivos, setArquivos] = useState<any[]>([...(inicial?.arquivos || [])]);
+  const [arquivos, setArquivos] = useState<ItemDev[]>([...(inicial?.arquivos || [])]);
   const [garantia, setGarantia] = useState(inicial?.garantia || '');
   return (
     <div className="acn-dev-form">
@@ -868,9 +874,9 @@ function EditorPacote({ demanda, inicial, onSalvar, onCancelar, ocupado, enviar 
   );
 }
 
-function EditorLicoes({ inicial, onSalvar, onCancelar, ocupado }: any) {
-  const [funcionou, setFuncionou] = useState<any[]>((inicial?.funcionou || []).map((i: any) => ({ ...i })));
-  const [diferente, setDiferente] = useState<any[]>((inicial?.diferente || []).map((i: any) => ({ ...i })));
+function EditorLicoes({ inicial, onSalvar, onCancelar, ocupado }: PropsBase) {
+  const [funcionou, setFuncionou] = useState<ItemDev[]>((inicial?.funcionou || []).map((i: ItemDev) => ({ ...i })));
+  const [diferente, setDiferente] = useState<ItemDev[]>((inicial?.diferente || []).map((i: ItemDev) => ({ ...i })));
   return (
     <div className="acn-dev-form">
       <div className="acn-dev-porta-tit">O que funcionou</div>
@@ -883,7 +889,7 @@ function EditorLicoes({ inicial, onSalvar, onCancelar, ocupado }: any) {
 }
 
 /** O formulário do entregável (abre ao clicar em Preencher/Editar). */
-export function FormularioDoEntregavel({ id, demanda, dados, onSalvar, onCancelar, ocupado, enviar }: any) {
+export function FormularioDoEntregavel({ id, demanda, dados, onSalvar, onCancelar, ocupado, enviar }: { id: string; demanda: DemandaDev; dados: DadosDev | null; onSalvar: (dados: DadosDev) => Promise<void> | void; onCancelar: () => void; ocupado: boolean; enviar: EnviarFn }) {
   const comum = { onSalvar, onCancelar, ocupado, inicial: dados, demanda, enviar };
   if (id === 'item_catalogo') return <EditorCatalogo {...comum} />;
   if (id === 'instrucao_montagem') return <EditorMontagem {...comum} />;
@@ -912,7 +918,7 @@ export function FormularioDoEntregavel({ id, demanda, dados, onSalvar, onCancela
 }
 
 /** O conteúdo já preenchido, só para ler. */
-export function ResumoDoEntregavel({ id, dados, demanda }: any) {
+export function ResumoDoEntregavel({ id, dados, demanda }: { id: string; dados: DadosDev | null; demanda: DemandaDev }) {
   const x = dados || {};
   if (id === 'briefing' && x.problema) return (
     <div className="acn-dev-resumo">
@@ -922,7 +928,7 @@ export function ResumoDoEntregavel({ id, dados, demanda }: any) {
   );
   if ((id === 'requisitos' || id === 'normas' || id === 'similares') && ((x.itens || []).length || x.nenhum)) return (
     <ul className="acn-dev-resumo acn-dev-resumo-lista">
-      {(x.itens || []).map((i: any) => (
+      {(x.itens || []).map((i: ItemDev) => (
         <li key={i.id}>
           {id === 'requisitos' && <Selo familia={i.prioridade === 'obrigatorio' ? 'marca' : 'neutro'} ponto={false}>{PRIORIDADES[i.prioridade]}</Selo>} {i.texto}
           {i.link && <> — <a href={i.link} target="_blank" rel="noreferrer">link</a></>}
@@ -937,7 +943,7 @@ export function ResumoDoEntregavel({ id, dados, demanda }: any) {
     </div>
   );
   if (id === 'conceitos' && (x.conceitos || []).length) {
-    const rk: any[] = ranking(x);
+    const rk: ItemDev[] = ranking(x);
     return (
       <ol className="acn-dev-resumo acn-dev-resumo-lista">
         {rk.map((r, i) => <li key={r.id}><strong>{r.nome}</strong> — {r.pontos} de {r.maximo} pontos {i === 0 && rk.length > 1 && <Selo familia="ok" ponto={false}>Maior pontuação</Selo>}</li>)}
@@ -945,7 +951,7 @@ export function ResumoDoEntregavel({ id, dados, demanda }: any) {
     );
   }
   if (id === 'conceito_escolhido' && (x.conceito_id || x.nome)) {
-    const nome = x.conceito_id ? (dadosDoEntregavel(demanda, 'conceitos')?.conceitos || []).find((c: any) => c.id === x.conceito_id)?.nome : x.nome;
+    const nome = x.conceito_id ? (dadosDoEntregavel(demanda, 'conceitos')?.conceitos || []).find((c: ItemDev) => c.id === x.conceito_id)?.nome : x.nome;
     return (
       <div className="acn-dev-resumo">
         {nome ? <>Escolhido: <strong>{nome}</strong></> : <span className="acn-ajuda atencao">O conceito escolhido não está mais na matriz: escolha de novo.</span>}
@@ -965,7 +971,7 @@ export function ResumoDoEntregavel({ id, dados, demanda }: any) {
     return (
       <div className="acn-dev-resumo">
         <ul className="acn-dev-resumo-lista">
-          {x.linhas.map((l: any) => <li key={l.id}>{l.item} — {l.quantidade ?? '?'} {l.unidade} × {l.custo_unit === null ? '?' : brl(l.custo_unit)}</li>)}
+          {x.linhas.map((l: ItemDev) => <li key={l.id}>{l.item} — {l.quantidade ?? '?'} {l.unidade} × {l.custo_unit === null ? '?' : brl(l.custo_unit)}</li>)}
         </ul>
         <div>Custo estimado: <strong>{brl(total)}</strong> por unidade
           {pct !== null && <> <Selo familia={pct > 0 ? 'atencao' : 'ok'} ponto={false}>{pct > 0 ? `${pct.toLocaleString('pt-BR')}% acima da meta` : `${Math.abs(pct).toLocaleString('pt-BR')}% abaixo da meta`} ({brl(meta)})</Selo></>}
@@ -976,7 +982,7 @@ export function ResumoDoEntregavel({ id, dados, demanda }: any) {
   }
   if (id === 'riscos' && ((x.itens || []).length || x.nenhum)) return (
     <ul className="acn-dev-resumo acn-dev-resumo-lista">
-      {(x.itens || []).map((r: any) => {
+      {(x.itens || []).map((r: ItemDev) => {
         const { pontos, nivel } = nivelDoRisco(r.gravidade, r.probabilidade);
         return <li key={r.id}><Selo familia={FAMILIA_RISCO[nivel]} ponto={false}>{ROTULO_RISCO[nivel]} ({pontos})</Selo> {r.descricao}{r.acao && <span className="acn-ajuda"> — ação: {r.acao}{r.responsavel ? ` (${r.responsavel})` : ''}</span>}</li>;
       })}
@@ -989,8 +995,8 @@ export function ResumoDoEntregavel({ id, dados, demanda }: any) {
     return (
       <div className="acn-dev-resumo">
         <div>Revisão de {dataBR(x.data)}: <strong>{CONCLUSOES_REVISAO[x.conclusao] || 'sem conclusão'}</strong>{x.revisao_analisada && <> · desenho na Rev {x.revisao_analisada}</>}</div>
-        {(x.participantes || []).length > 0 && <div className="acn-ajuda">Participantes: {x.participantes.map((p: any) => `${p.nome} (${p.area})`).join(', ')}</div>}
-        {(x.pontos || []).length > 0 && <ul className="acn-dev-resumo-lista">{x.pontos.map((p: any) => <li key={p.id}>{p.texto} <Selo familia={p.resolvido ? 'ok' : 'atencao'} ponto={false}>{p.resolvido ? 'Resolvido' : 'Em aberto'}</Selo></li>)}</ul>}
+        {(x.participantes || []).length > 0 && <div className="acn-ajuda">Participantes: {x.participantes.map((p: ItemDev) => `${p.nome} (${p.area})`).join(', ')}</div>}
+        {(x.pontos || []).length > 0 && <ul className="acn-dev-resumo-lista">{x.pontos.map((p: ItemDev) => <li key={p.id}>{p.texto} <Selo familia={p.resolvido ? 'ok' : 'atencao'} ponto={false}>{p.resolvido ? 'Resolvido' : 'Em aberto'}</Selo></li>)}</ul>}
         {x.ata && <div className="acn-ajuda">{x.ata}</div>}
         {velha && <div className="acn-ajuda atencao">O desenho mudou depois desta revisão (agora está na Rev {vigente}): repita a revisão de projeto.</div>}
       </div>
@@ -1000,12 +1006,12 @@ export function ResumoDoEntregavel({ id, dados, demanda }: any) {
     const vigente = revisaoVigente(demanda)?.rev;
     return (
       <ul className="acn-dev-resumo acn-dev-resumo-lista">
-        {x.itens.map((p: any) => (
+        {x.itens.map((p: ItemDev) => (
           <li key={p.id}>
             <strong>{p.numero}</strong> na Rev {p.rev_desenho || '?'} — {p.descricao}
             <span className="acn-ajuda"> ({[p.material, p.horas !== null && p.horas !== undefined ? `${p.horas} h` : '', p.custo ? brl(p.custo) : ''].filter(Boolean).join(' · ')})</span>
             {vigente && p.rev_desenho && p.rev_desenho !== vigente && <> <Selo familia="atencao" ponto={false}>desenho já está na Rev {vigente}</Selo></>}
-            {(p.fotos || []).length > 0 && <> {p.fotos.map((f: any, i: number) => f.url ? <LinkDeArquivo key={i} valor={f.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {f.nome}</LinkDeArquivo> : null)}</>}
+            {(p.fotos || []).length > 0 && <> {p.fotos.map((f: ItemDev, i: number) => f.url ? <LinkDeArquivo key={i} valor={f.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {f.nome}</LinkDeArquivo> : null)}</>}
           </li>
         ))}
       </ul>
@@ -1013,7 +1019,7 @@ export function ResumoDoEntregavel({ id, dados, demanda }: any) {
   }
   if (id === 'problemas' && ((x.itens || []).length || x.nenhum)) return (
     <ul className="acn-dev-resumo acn-dev-resumo-lista">
-      {(x.itens || []).map((p: any) => <li key={p.id}>{p.descricao} — {p.acao || 'sem ação'} {p.rev_corrigida && <span className="acn-ajuda">(corrigido na Rev {p.rev_corrigida})</span>} <Selo familia={p.resolvido ? 'ok' : 'atencao'} ponto={false}>{p.resolvido ? 'Resolvido' : 'Em aberto'}</Selo></li>)}
+      {(x.itens || []).map((p: ItemDev) => <li key={p.id}>{p.descricao} — {p.acao || 'sem ação'} {p.rev_corrigida && <span className="acn-ajuda">(corrigido na Rev {p.rev_corrigida})</span>} <Selo familia={p.resolvido ? 'ok' : 'atencao'} ponto={false}>{p.resolvido ? 'Resolvido' : 'Em aberto'}</Selo></li>)}
       {x.nenhum && !(x.itens || []).length && <li className="acn-ajuda">Nenhum problema apareceu nos protótipos.</li>}
     </ul>
   );
@@ -1023,16 +1029,16 @@ export function ResumoDoEntregavel({ id, dados, demanda }: any) {
     return (
       <div className="acn-dev-resumo">
         <ul className="acn-dev-resumo-lista">
-          {x.testes.map((t: any) => (
+          {x.testes.map((t: ItemDev) => (
             <li key={t.id}>
               <Selo familia={t.resultado === 'aprovado' ? 'ok' : t.resultado === 'reprovado' ? 'erro' : 'neutro'} ponto={false}>{RESULTADOS_TESTE[t.resultado]}</Selo> {t.descricao}
-              <span className="acn-ajuda"> — critério: {t.criterio || '—'}{t.requisito_id && requisitos.find((r: any) => r.id === t.requisito_id) ? ` · requisito: ${requisitos.find((r: any) => r.id === t.requisito_id).texto}` : ''}</span>
+              <span className="acn-ajuda"> — critério: {t.criterio || '—'}{t.requisito_id && requisitos.find((r: ItemDev) => r.id === t.requisito_id) ? ` · requisito: ${requisitos.find((r: ItemDev) => r.id === t.requisito_id).texto}` : ''}</span>
               {t.evidencia && <div className="acn-ajuda">Evidência: {t.evidencia}</div>}
             </li>
           ))}
         </ul>
-        {semTeste.length > 0 && <div className="acn-ajuda atencao">Requisitos obrigatórios sem teste: {semTeste.map((r: any) => r.texto).join('; ')}.</div>}
-        {riscosSem.length > 0 && <div className="acn-ajuda atencao">Riscos médios ou altos sem teste: {riscosSem.map((r: any) => r.descricao).join('; ')}.</div>}
+        {semTeste.length > 0 && <div className="acn-ajuda atencao">Requisitos obrigatórios sem teste: {semTeste.map((r: ItemDev) => r.texto).join('; ')}.</div>}
+        {riscosSem.length > 0 && <div className="acn-ajuda atencao">Riscos médios ou altos sem teste: {riscosSem.map((r: ItemDev) => r.descricao).join('; ')}.</div>}
       </div>
     );
   }
@@ -1040,25 +1046,25 @@ export function ResumoDoEntregavel({ id, dados, demanda }: any) {
     <div className="acn-dev-resumo">
       <div>Veículo: <strong>{x.veiculo || '—'}</strong> · {dataBR(x.data)} · <Selo familia={x.resultado === 'aprovado' ? 'ok' : x.resultado === 'reprovado' ? 'erro' : 'neutro'} ponto={false}>{RESULTADOS_TESTE[x.resultado]}</Selo></div>
       {x.observacoes && <div className="acn-ajuda">{x.observacoes}</div>}
-      {(x.fotos || []).length > 0 && <div className="acn-dev-anexos-lista">{x.fotos.map((f: any, i: number) => f.url ? <LinkDeArquivo key={i} valor={f.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {f.nome}</LinkDeArquivo> : null)}</div>}
+      {(x.fotos || []).length > 0 && <div className="acn-dev-anexos-lista">{x.fotos.map((f: ItemDev, i: number) => f.url ? <LinkDeArquivo key={i} valor={f.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {f.nome}</LinkDeArquivo> : null)}</div>}
     </div>
   );
   if (id === 'conferencia_normas' && (x.itens || []).length) return (
     <ul className="acn-dev-resumo acn-dev-resumo-lista">
-      {x.itens.map((i: any) => <li key={i.norma_id}>{i.texto} <Selo familia={i.situacao === 'atende' ? 'ok' : i.situacao === 'nao_atende' ? 'erro' : 'neutro'} ponto={false}>{SITUACOES_NORMA[i.situacao] || 'Sem resposta'}</Selo>{i.obs && <span className="acn-ajuda"> — {i.obs}</span>}</li>)}
+      {x.itens.map((i: ItemDev) => <li key={i.norma_id}>{i.texto} <Selo familia={i.situacao === 'atende' ? 'ok' : i.situacao === 'nao_atende' ? 'erro' : 'neutro'} ponto={false}>{SITUACOES_NORMA[i.situacao] || 'Sem resposta'}</Selo>{i.obs && <span className="acn-ajuda"> — {i.obs}</span>}</li>)}
     </ul>
   );
-  const links = (arr: any[]) => (arr || []).length > 0 && <div className="acn-dev-anexos-lista">{arr.map((f, i: number) => f.url ? <LinkDeArquivo key={i} valor={f.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {f.nome}</LinkDeArquivo> : <span key={i} className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {f.nome}</span>)}</div>;
+  const links = (arr: ItemDev[]) => (arr || []).length > 0 && <div className="acn-dev-anexos-lista">{arr.map((f, i: number) => f.url ? <LinkDeArquivo key={i} valor={f.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {f.nome}</LinkDeArquivo> : <span key={i} className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {f.nome}</span>)}</div>;
   if (id === 'item_catalogo' && (x.item_id || x.dispensa)) return (
     <div className="acn-dev-resumo">
       {x.item_id && <div>Item do catálogo: <strong>{x.item_nome || x.item_id}</strong>{x.item_codigo ? <span className="acn-ajuda"> (código {x.item_codigo})</span> : null}</div>}
-      {(x.veiculos || []).map((v: any) => <div key={v.id}>{v.nome} <Selo familia={v.estrutura === true ? 'ok' : v.estrutura === false ? 'erro' : 'neutro'} ponto={false}>{v.estrutura === true ? 'Estrutura cadastrada' : v.estrutura === false ? 'Sem estrutura' : 'Não conferida'}</Selo></div>)}
+      {(x.veiculos || []).map((v: ItemDev) => <div key={v.id}>{v.nome} <Selo familia={v.estrutura === true ? 'ok' : v.estrutura === false ? 'erro' : 'neutro'} ponto={false}>{v.estrutura === true ? 'Estrutura cadastrada' : v.estrutura === false ? 'Sem estrutura' : 'Não conferida'}</Selo></div>)}
       {x.dispensa && <div className="acn-ajuda">Não entra em estrutura: {x.dispensa}</div>}
     </div>
   );
   if (id === 'instrucao_montagem' && (x.passos || []).length) return (
     <div className="acn-dev-resumo">
-      <ol className="acn-dev-resumo-lista">{x.passos.map((p: any) => <li key={p.id}>{p.texto}</li>)}</ol>
+      <ol className="acn-dev-resumo-lista">{x.passos.map((p: ItemDev) => <li key={p.id}>{p.texto}</li>)}</ol>
       {x.tempo_min !== null && x.tempo_min !== undefined && <div className="acn-ajuda">Tempo de montagem: {x.tempo_min} min</div>}
     </div>
   );
@@ -1092,7 +1098,7 @@ export function ResumoDoEntregavel({ id, dados, demanda }: any) {
     </ul>
   );
   if (id === 'circular_tecnica' && (x.assunto || x.resumo)) {
-    const proto = (dadosDoEntregavel(demanda, 'prototipos')?.itens || []).find((p: any) => p.id === x.prototipo_id);
+    const proto = (dadosDoEntregavel(demanda, 'prototipos')?.itens || []).find((p: ItemDev) => p.id === x.prototipo_id);
     return (
       <div className="acn-dev-resumo">
         <div><strong>{x.assunto || '—'}</strong> · {dataBR(x.data)}{x.revisao_do_desenho ? ` · Rev ${x.revisao_do_desenho}` : ''}{proto ? ` · ${proto.numero}` : ''}</div>
@@ -1123,15 +1129,15 @@ export function ResumoDoEntregavel({ id, dados, demanda }: any) {
   }
   if (id === 'licoes' && ((x.funcionou || []).length || (x.diferente || []).length)) return (
     <div className="acn-dev-resumo">
-      {(x.funcionou || []).length > 0 && <><div className="acn-pdp-rotulo">O que funcionou</div><ul className="acn-dev-resumo-lista">{x.funcionou.map((i: any) => <li key={i.id}>{i.texto}</li>)}</ul></>}
-      {(x.diferente || []).length > 0 && <><div className="acn-pdp-rotulo">O que faria diferente</div><ul className="acn-dev-resumo-lista">{x.diferente.map((i: any) => <li key={i.id}>{i.texto}</li>)}</ul></>}
+      {(x.funcionou || []).length > 0 && <><div className="acn-pdp-rotulo">O que funcionou</div><ul className="acn-dev-resumo-lista">{x.funcionou.map((i: ItemDev) => <li key={i.id}>{i.texto}</li>)}</ul></>}
+      {(x.diferente || []).length > 0 && <><div className="acn-pdp-rotulo">O que faria diferente</div><ul className="acn-dev-resumo-lista">{x.diferente.map((i: ItemDev) => <li key={i.id}>{i.texto}</li>)}</ul></>}
     </div>
   );
   return null;
 }
 
 /** Resumo do que a Concepção e a Criação definiram, para consulta nas etapas seguintes. */
-export function ResumoDoProjeto({ demanda }: any) {
+export function ResumoDoProjeto({ demanda }: { demanda: DemandaDev }) {
   const ids = ['briefing', 'meta_custo', 'requisitos', 'normas', 'conceito_escolhido', 'desenhos', 'bom_prelim', 'riscos', 'revisao_projeto', 'prototipos', 'problemas', 'circular_tecnica', 'plano_testes', 'teste_instalacao', 'conferencia_normas', 'item_catalogo', 'instrucao_montagem', 'primeira_unidade', 'custo_real', 'padrao_acabamento', 'amostra', 'pacote_tecnico', 'licoes'];
   const rotulos: Record<string, string> = { item_catalogo: 'Item no catálogo e estrutura', instrucao_montagem: 'Instrução de montagem', primeira_unidade: 'Primeira unidade', custo_real: 'Custo real', padrao_acabamento: 'Padrão de acabamento', amostra: 'Amostra', pacote_tecnico: 'Pacote técnico', licoes: 'Lições aprendidas', prototipos: 'Protótipos', problemas: 'Problemas e ações', circular_tecnica: 'Circular técnica', plano_testes: 'Plano de testes', teste_instalacao: 'Instalação em veículo', conferencia_normas: 'Conferência das normas', briefing: 'Briefing', meta_custo: 'Meta de custo e prazo', requisitos: 'Requisitos', normas: 'Normas aplicáveis', conceito_escolhido: 'Conceito escolhido', desenhos: 'Desenhos (revisões)', bom_prelim: 'Lista de materiais e custo estimado', riscos: 'Riscos', revisao_projeto: 'Revisão de projeto' };
   const com = ids.filter(id => dadosDoEntregavel(demanda, id) && faltaNoEntregavel(id, dadosDoEntregavel(demanda, id), demanda).length === 0);

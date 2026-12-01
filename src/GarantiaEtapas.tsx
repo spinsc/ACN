@@ -6,6 +6,7 @@
 // Compras só abre com a avaliação feita e a consulta ao fornecedor respondida (ou a justificativa de que não se aplica).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
+import type { FichaG } from './GarantiaDominio';
 import { bancoGarantia as supabase } from './banco';
 import { lerValorDigitado } from './LerValor';
 import { ColaboradorSelect } from './ColaboradorSelect';
@@ -79,7 +80,7 @@ function SecaoAvaliacao({ g, conduz, executar, ocupado, currentUser }: any) {
     return () => { vivo = false; };
   }, [editando]);
   const salvar = async () => {
-    const r = await executar((x: unknown, agora: string) => registrarAvaliacao(x, currentUser, { parecer, cobertura }, apoio && !apoio.erro ? apoio : null, agora));
+    const r = await executar((x: FichaG, agora: string) => registrarAvaliacao(x, currentUser, { parecer, cobertura }, apoio && !apoio.erro ? apoio : null, agora));
     if (r) setEditando(false);
   };
   return (
@@ -124,7 +125,7 @@ function SecaoFornecedor({ g, conduz, executar, ocupado, currentUser }: any) {
       : { modo: 'consulta', nome: '', protocolo: '', consultado_em: hojeISO(), prazo_resposta: '', resposta: '', decisao: '', resposta_em: '', dispensa: '' });
     setEditando(true);
   };
-  const salvar = async () => { const r = await executar((x: unknown, agora: string) => registrarFornecedor(x, currentUser, c, agora, hojeISO())); if (r) setEditando(false); };
+  const salvar = async () => { const r = await executar((x: FichaG, agora: string) => registrarFornecedor(x, currentUser, c, agora, hojeISO())); if (r) setEditando(false); };
   const atraso = f?.modo === 'consulta' && !f.resposta && f.prazo_resposta ? diasAtraso(f.prazo_resposta) : 0;
   const selo = !f ? <Selo familia="neutro" ponto={false}>Não registrado</Selo>
     : f.modo === 'dispensa' ? <Selo familia="neutro" ponto={false}>Não se aplica</Selo>
@@ -199,7 +200,7 @@ function SecaoExecucao({ g, conduz, executar, ocupado, currentUser }: any) {
   const salvar = async () => {
     const v = lerValorDigitado(custo);
     if (tipo === 'terceiro' && v.invalido) { alert('O custo do terceiro não parece um valor em reais. Escreva, por exemplo, 350,00.'); return; }
-    const r = await executar((x: unknown, agora: string) => registrarExecucao(x, currentUser, { tipo, tecnicos, terceiro_nome: terceiro, terceiro_custo: v.valor ?? null }, agora));
+    const r = await executar((x: FichaG, agora: string) => registrarExecucao(x, currentUser, { tipo, tecnicos, terceiro_nome: terceiro, terceiro_custo: v.valor ?? null }, agora));
     if (r) setEditando(false);
   };
   return (

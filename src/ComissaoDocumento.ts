@@ -1,4 +1,9 @@
 import { departamentoPrincipal } from './RhDepartamentos';
+
+// o modelo do documento (seções, tabelas, avisos) e as linhas que o compõem são objetos montados aqui e lidos por nome na emissão: chave aberta de propósito
+type Solto = { [campo: string]: any }; // any-ok: objetos do documento montados e lidos por nome
+type ModeloDoDocumento = Solto;
+type ParametrosDoModelo = Solto;
 // ─────────────────────────────────────────────────────────────────────────────
 // DOCUMENTO DETALHADO DE COMISSÕES (pedido do usuário em 05/10/2026)
 //
@@ -17,12 +22,12 @@ import { departamentoPrincipal } from './RhDepartamentos';
 // valores já calculados pela tela, não refazem a conta).
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const reais = (v: any) => (v == null || v === '' || Number.isNaN(Number(v))) ? '—'
+export const reais = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v))) ? '—'
   : `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const r2 = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
 
 /** Dia em dd/mm/aaaa. Coluna só de data (AAAA-MM-DD) sai do texto; data com hora vai pelo fuso de quem usa (nunca new Date em coluna date). */
-export function dataBR(d: any): string {
+export function dataBR(d: unknown): string {
   if (!d) return '—';
   const t = String(d).trim();
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
@@ -31,7 +36,7 @@ export function dataBR(d: any): string {
   return Number.isNaN(dt.getTime()) ? '—' : dt.toLocaleDateString('pt-BR');
 }
 /** Dia e hora (dd/mm/aaaa hh:mm) de um carimbo; coluna só de data sai sem hora. */
-export function dataHoraBR(d: any): string {
+export function dataHoraBR(d: unknown): string {
   if (!d) return '—';
   const t = String(d).trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return dataBR(t);
@@ -40,8 +45,8 @@ export function dataHoraBR(d: any): string {
   return `${dt.toLocaleDateString('pt-BR')} ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
-export const pct = (v: any) => `${String(Number(v) || 0).replace('.', ',')}%`;
-const semPercentual = (v: any) => !(Number(v) > 0);
+export const pct = (v: unknown) => `${String(Number(v) || 0).replace('.', ',')}%`;
+const semPercentual = (v: unknown) => !(Number(v) > 0);
 
 // ─── MODELO: VENDEDORES ───────────────────────────────────────────────────────
 /**
@@ -49,10 +54,10 @@ const semPercentual = (v: any) => !(Number(v) > 0);
  * como a tela monta. `ops`: todas as OPs com NF emitida no mês. `valorDe(op)`: a base de uma OP (já com a divisão do lote).
  * `divisorDe(op)`: quantos veículos tem o lote (1 = OP comum).
  */
-export function montarModeloVendedores({ mesLabel, comissoes, ops, valorDe, divisorDe, emitidoPor, agora = new Date() }: any) {
-  const nomeNorm = (s: any) => String(s || '').toLowerCase().trim();
-  const comCadastro = new Set(comissoes.map((c: any) => nomeNorm(c.nome)));
-  const linhaOp = (o: any, c: any) => {
+export function montarModeloVendedores({ mesLabel, comissoes, ops, valorDe, divisorDe, emitidoPor, agora = new Date() }: ParametrosDoModelo) {
+  const nomeNorm = (s: unknown) => String(s || '').toLowerCase().trim();
+  const comCadastro = new Set(comissoes.map((c: Solto) => nomeNorm(c.nome)));
+  const linhaOp = (o: Solto, c: Solto) => {
     const base = Number(valorDe(o)) || 0;
     // percentual que valeu NESTA OP: o do tipo de negócio, se o vendedor tem um para o tipo (marcado com *), senão o geral (08/10/2026)
     const p = o._pct != null ? Number(o._pct) || 0 : Number(c.percentual_comissao) || 0;
@@ -68,11 +73,11 @@ export function montarModeloVendedores({ mesLabel, comissoes, ops, valorDe, divi
   };
   const HEAD_OP = ['OP', 'Cliente', 'NF', 'Produção concluída', 'NF emitida em', 'Entregue em', 'Base (valor)', '%', 'Comissão'];
 
-  const vendedores = comissoes.map((c: any) => {
-    const linhas = c.opsVendedor.map((o: any) => linhaOp(o, c).linha);
+  const vendedores = comissoes.map((c: Solto) => {
+    const linhas = c.opsVendedor.map((o: Solto) => linhaOp(o, c).linha);
     return {
       nome: c.nome, cargo: c.cargo || '', regra: `${pct(c.percentual_comissao)} sobre ${c.incide_em || 'Faturamento'}${Object.entries(c.percentuais_por_tipo || {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => ` · ${k} ${pct(v)}`).join('')}`,
-      semPercentual: c.opsVendedor.length > 0 ? c.opsVendedor.some((o: any) => !(Number(o._pct != null ? o._pct : c.percentual_comissao) > 0)) : semPercentual(c.percentual_comissao),
+      semPercentual: c.opsVendedor.length > 0 ? c.opsVendedor.some((o: Solto) => !(Number(o._pct != null ? o._pct : c.percentual_comissao) > 0)) : semPercentual(c.percentual_comissao),
       qtd: c.opsVendedor.length, base: r2(c.baseTotal), comissao: r2(c.comissao),
       head: HEAD_OP, body: linhas,
       subtotal: ['', '', '', '', '', `Subtotal (${c.opsVendedor.length} OP)`, reais(c.baseTotal), '', reais(c.comissao)],
@@ -80,7 +85,7 @@ export function montarModeloVendedores({ mesLabel, comissoes, ops, valorDe, divi
   });
 
   // OPs que não entraram em nenhum vendedor com comissão cadastrada (nem na tela, antes): sem cadastro no RH ou sem vendedor na OP
-  const atencaoLinhas = ops.filter((o: any) => !comCadastro.has(nomeNorm(o.responsavel_comercial))).map((o: any) => {
+  const atencaoLinhas = ops.filter((o: Solto) => !comCadastro.has(nomeNorm(o.responsavel_comercial))).map((o: Solto) => {
     const vendedor = String(o.responsavel_comercial || '').trim();
     return [
       `${o.opl || '—'}${divisorDe(o) > 1 ? ` (lote/${divisorDe(o)})` : ''}`, o.cliente_nome || '—', vendedor || '—',
@@ -89,10 +94,10 @@ export function montarModeloVendedores({ mesLabel, comissoes, ops, valorDe, divi
       dataHoraBR(o.data_emissao_nf), reais(Number(valorDe(o)) || 0),
     ];
   });
-  const semPct = vendedores.filter((v: any) => v.semPercentual && v.qtd > 0);
+  const semPct = vendedores.filter((v: Solto) => v.semPercentual && v.qtd > 0);
 
-  const totalBase = r2(vendedores.reduce((s: number, v: any) => s + v.base, 0));
-  const totalComissao = r2(vendedores.reduce((s: number, v: any) => s + v.comissao, 0));
+  const totalBase = r2(vendedores.reduce((s: number, v: Solto) => s + v.base, 0));
+  const totalComissao = r2(vendedores.reduce((s: number, v: Solto) => s + v.comissao, 0));
   return {
     tipo: 'vendedores',
     titulo: 'RELATÓRIO DETALHADO DE COMISSÕES — VENDEDORES',
@@ -102,15 +107,15 @@ export function montarModeloVendedores({ mesLabel, comissoes, ops, valorDe, divi
       `Período: ${mesLabel} — OPs com nota fiscal emitida no mês (data de emissão da NF), em qualquer situação da OP.`,
       'Base da comissão: valor total da OP; em OP de lote (vários veículos) conta o valor de UM veículo (valor do lote ÷ veículos).',
       'Percentual: o do cadastro do vendedor; quando ele tem percentual por tipo de venda (Revenda, Venda, Pós-vendas), vale o do tipo do card do CRM a que a OP está ligada (marcado com *).',
-      `${ops.length} OP(s) com NF emitida no mês · ${vendedores.filter((v: any) => v.qtd > 0).length} vendedor(es) com comissão calculada.`,
+      `${ops.length} OP(s) com NF emitida no mês · ${vendedores.filter((v: Solto) => v.qtd > 0).length} vendedor(es) com comissão calculada.`,
     ],
     resumo: {
       head: ['Vendedor', 'Cargo', 'Regra', 'OPs', 'Base (valor)', 'Comissão'],
       // só quem teve OP com NF no mês (o cadastro "Recebe comissão" inclui técnicos e outros, que ficariam como linhas zeradas)
-      body: vendedores.filter((v: any) => v.qtd > 0).map((v: any) => [v.nome, v.cargo || '—', v.semPercentual ? `${v.regra} — SEM PERCENTUAL CADASTRADO` : v.regra, String(v.qtd), reais(v.base), reais(v.comissao)]),
-      rodape: ['TOTAL', '', '', String(vendedores.reduce((s: number, v: any) => s + v.qtd, 0)), reais(totalBase), reais(totalComissao)],
+      body: vendedores.filter((v: Solto) => v.qtd > 0).map((v: Solto) => [v.nome, v.cargo || '—', v.semPercentual ? `${v.regra} — SEM PERCENTUAL CADASTRADO` : v.regra, String(v.qtd), reais(v.base), reais(v.comissao)]),
+      rodape: ['TOTAL', '', '', String(vendedores.reduce((s: number, v: Solto) => s + v.qtd, 0)), reais(totalBase), reais(totalComissao)],
     },
-    secoes: vendedores.filter((v: any) => v.qtd > 0).map((v: any) => ({
+    secoes: vendedores.filter((v: Solto) => v.qtd > 0).map((v: Solto) => ({
       titulo: `${v.nome}${v.cargo ? ` — ${v.cargo}` : ''}`, info: v.regra + (v.semPercentual ? ' — ATENÇÃO: sem percentual cadastrado, a comissão sai R$ 0,00' : ''),
       head: v.head, body: v.body, subtotal: v.subtotal,
     })),
@@ -119,7 +124,7 @@ export function montarModeloVendedores({ mesLabel, comissoes, ops, valorDe, divi
       info: 'Essas OPs não entram em nenhum vendedor acima. O cadastro (percentual e "Recebe comissão") é do RH › Funcionários.',
       head: ['OP', 'Cliente', 'Vendedor na OP', 'Motivo', 'NF', 'NF emitida em', 'Valor (base)'], body: atencaoLinhas,
     } : null,
-    avisos: semPct.length ? [`Vendedor(es) com OPs mas sem percentual de comissão cadastrado: ${semPct.map((v: any) => v.nome).join(', ')}.`] : [],
+    avisos: semPct.length ? [`Vendedor(es) com OPs mas sem percentual de comissão cadastrado: ${semPct.map((v: Solto) => v.nome).join(', ')}.`] : [],
     totais: { base: totalBase, comissao: totalComissao, ops: ops.length, semComissao: atencaoLinhas.length },
     arquivo: `Comissoes_Vendedores_${String(mesLabel).replace(/[^\w]+/g, '_')}.pdf`,
   };
@@ -134,13 +139,13 @@ const ORDEM_DEPTO = ['PRODUÇÃO', 'SERRALHERIA'];
  * `grupos`: o quadro de OP/OS por técnico, dupla e equipe. `semTecnico`: OP/OS do período que nenhum técnico foi apontado.
  * `aprovados`: os fechamentos já aprovados do mês (tecnico_id → { aprovado_por, aprovado_em }).
  */
-export function montarModeloTecnicos({ periodo, situacao, origem, tecnicos, grupos = [], semTecnico = [], aprovados = {}, emitidoPor, agora = new Date() }: any) {
-  const comissaoDoItem = (i: any, t: any) => (i.papel === 'apoio' ? i.base * 0.001 : i.base * (Number(t.percentual) || 0) / 100);
+export function montarModeloTecnicos({ periodo, situacao, origem, tecnicos, grupos = [], semTecnico = [], aprovados = {}, emitidoPor, agora = new Date() }: ParametrosDoModelo) {
+  const comissaoDoItem = (i: Solto, t: Solto) => (i.papel === 'apoio' ? i.base * 0.001 : i.base * (Number(t.percentual) || 0) / 100);
   // 14/10/2026: o departamento vem da lista do RH (departamentoPrincipal), não mais do texto livre, que misturava nome de empresa de prestador e grafias (RADIO)
-  const depto = (t: any) => String(departamentoPrincipal(t.func, ORDEM_DEPTO)).trim().toUpperCase() || 'SEM DEPARTAMENTO';
+  const depto = (t: Solto) => String(departamentoPrincipal(t.func, ORDEM_DEPTO)).trim().toUpperCase() || 'SEM DEPARTAMENTO';
   const HEAD = ['Tipo', 'Função', 'Nº', 'Cliente', 'NF', 'Produção concluída', 'NF emitida em', 'Entregue em', 'Valor total', 'Mão de obra', 'Base', 'Comissão'];
 
-  const linhaDe = (i: any, t: unknown) => {
+  const linhaDe = (i: Solto, t: Solto) => {
     const mdo = i.papel === 'serralheria' ? i.valor_mao_de_obra_serralheria : i.valor_mao_de_obra;
     return [
       i.tipo, PAPEL[i.papel] || 'Responsável', `${i.numero || '—'}${i.qtdVeiculosLote > 1 ? ` (lote/${i.qtdVeiculosLote})` : ''}`, i.cliente || '—',
@@ -150,30 +155,30 @@ export function montarModeloTecnicos({ periodo, situacao, origem, tecnicos, grup
     ];
   };
 
-  const lista = tecnicos.map((t: any) => {
+  const lista = tecnicos.map((t: Solto) => {
     const itens = [...t.ops, ...t.oss];
     const apr = aprovados[t.tecnicoId];
     return {
       id: t.tecnicoId, nome: t.tecnicoNome, cargo: t.func?.cargo || '', depto: depto(t),
       regra: `${pct(t.percentual)} sobre ${t.incideEm}`, semPercentual: semPercentual(t.percentual),
       qtdOp: t.ops.length, qtdOs: t.oss.length, base: r2(t.totalBase), comissao: r2(t.totalComissao),
-      situacao: apr ? `Aprovado por ${apr.aprovado_por}${apr.aprovado_em ? ` em ${dataBR(apr.aprovado_em)}` : ''}` : (semPercentual(t.percentual) && !itens.some((i: any) => i.papel === 'apoio') ? 'Sem percentual cadastrado' : 'Em cálculo'),
-      head: HEAD, body: itens.map((i: unknown) => linhaDe(i, t)),
+      situacao: apr ? `Aprovado por ${apr.aprovado_por}${apr.aprovado_em ? ` em ${dataBR(apr.aprovado_em)}` : ''}` : (semPercentual(t.percentual) && !itens.some((i: Solto) => i.papel === 'apoio') ? 'Sem percentual cadastrado' : 'Em cálculo'),
+      head: HEAD, body: itens.map((i: Solto) => linhaDe(i, t)),
       subtotal: ['', '', '', '', '', '', '', `Subtotal (${itens.length})`, '', '', reais(t.totalBase), reais(t.totalComissao)],
     };
   });
 
-  const deptos = [...new Set(lista.map((l: any) => l.depto))].sort((a: any, b: any) => {
+  const deptos: string[] = [...new Set<string>(lista.map((l: Solto) => l.depto))].sort((a, b) => {
     const ia = ORDEM_DEPTO.indexOf(a), ib = ORDEM_DEPTO.indexOf(b);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || String(a).localeCompare(String(b), 'pt-BR');
   });
-  const grupoDepto = deptos.map((d: any) => {
-    const doDepto = lista.filter((l: any) => l.depto === d);
-    return { depto: d, tecnicos: doDepto, base: r2(doDepto.reduce((s: number, l: any) => s + l.base, 0)), comissao: r2(doDepto.reduce((s: number, l: any) => s + l.comissao, 0)) };
+  const grupoDepto = deptos.map((d) => {
+    const doDepto = lista.filter((l: Solto) => l.depto === d);
+    return { depto: d, tecnicos: doDepto, base: r2(doDepto.reduce((s: number, l: Solto) => s + l.base, 0)), comissao: r2(doDepto.reduce((s: number, l: Solto) => s + l.comissao, 0)) };
   });
-  const totalBase = r2(lista.reduce((s: number, l: any) => s + l.base, 0));
-  const totalComissao = r2(lista.reduce((s: number, l: any) => s + l.comissao, 0));
-  const semPct = lista.filter((l: any) => l.semPercentual && (l.qtdOp + l.qtdOs) > 0);
+  const totalBase = r2(lista.reduce((s: number, l: Solto) => s + l.base, 0));
+  const totalComissao = r2(lista.reduce((s: number, l: Solto) => s + l.comissao, 0));
+  const semPct = lista.filter((l: Solto) => l.semPercentual && (l.qtdOp + l.qtdOs) > 0);
 
   return {
     tipo: 'tecnicos',
@@ -187,18 +192,18 @@ export function montarModeloTecnicos({ periodo, situacao, origem, tecnicos, grup
     ],
     resumo: {
       head: ['Técnico', 'Departamento', 'Regra', 'OP', 'OS', 'Base', 'Comissão', 'Situação'],
-      body: grupoDepto.flatMap((g: any) => g.tecnicos.map((l: any) => [l.nome, l.depto, l.regra, String(l.qtdOp), String(l.qtdOs), reais(l.base), reais(l.comissao), l.situacao])),
-      porDepto: grupoDepto.map((g: any) => [g.depto, `${g.tecnicos.length} técnico(s)`, '', '', '', reais(g.base), reais(g.comissao), '']),
-      rodape: ['TOTAL', '', '', String(lista.reduce((s: number, l: any) => s + l.qtdOp, 0)), String(lista.reduce((s: number, l: any) => s + l.qtdOs, 0)), reais(totalBase), reais(totalComissao), ''],
+      body: grupoDepto.flatMap((g: Solto) => g.tecnicos.map((l: Solto) => [l.nome, l.depto, l.regra, String(l.qtdOp), String(l.qtdOs), reais(l.base), reais(l.comissao), l.situacao])),
+      porDepto: grupoDepto.map((g: Solto) => [g.depto, `${g.tecnicos.length} técnico(s)`, '', '', '', reais(g.base), reais(g.comissao), '']),
+      rodape: ['TOTAL', '', '', String(lista.reduce((s: number, l: Solto) => s + l.qtdOp, 0)), String(lista.reduce((s: number, l: Solto) => s + l.qtdOs, 0)), reais(totalBase), reais(totalComissao), ''],
     },
     grupos: grupos.length ? {
       titulo: 'OP/OS por técnico, dupla e equipe',
       head: ['Tipo', 'Nome', 'OP/OS', 'Com apoio', 'Sem apoio', 'Comissão do grupo'],
-      body: grupos.map((g: any) => [g.tipo === 'equipe' ? 'Equipe' : g.tipo === 'dupla' ? 'Dupla' : 'Individual', g.label, String(g.qtdTotal), String(g.qtdComApoio || 0), String(g.qtdSemApoio || 0), reais(g.totalComissao)]),
+      body: grupos.map((g: Solto) => [g.tipo === 'equipe' ? 'Equipe' : g.tipo === 'dupla' ? 'Dupla' : 'Individual', g.label, String(g.qtdTotal), String(g.qtdComApoio || 0), String(g.qtdSemApoio || 0), reais(g.totalComissao)]),
     } : null,
-    secoesPorDepto: grupoDepto.map((g: any) => ({
+    secoesPorDepto: grupoDepto.map((g: Solto) => ({
       depto: g.depto, base: g.base, comissao: g.comissao,
-      tecnicos: g.tecnicos.filter((l: any) => l.body.length).map((l: any) => ({
+      tecnicos: g.tecnicos.filter((l: Solto) => l.body.length).map((l: Solto) => ({
         titulo: `${l.nome}${l.cargo ? ` — ${l.cargo}` : ''}`,
         info: `${l.regra} · ${l.qtdOp} OP${l.qtdOs ? ` · ${l.qtdOs} OS` : ''} · ${l.situacao}`,
         head: l.head, body: l.body, subtotal: l.subtotal,
@@ -208,9 +213,9 @@ export function montarModeloTecnicos({ periodo, situacao, origem, tecnicos, grup
       titulo: `ATENÇÃO — ${semTecnico.length} OP/OS com faturamento no período SEM técnico apontado (não geram comissão de produção)`,
       info: 'Aponte quem trabalhou em "👥 Equipe" da OP/OS (Produção) e calcule de novo.',
       head: ['Tipo', 'Nº', 'Cliente', 'NF', 'Produção concluída', 'NF emitida em', 'Valor total'],
-      body: semTecnico.map((i: any) => [i.tipo, i.numero || '—', i.cliente || '—', [i.nf, i.nf_servico ? `NFS-e ${i.nf_servico}` : ''].filter(Boolean).join(' · ') || '—', dataBR(i.data_conclusao), dataHoraBR(i.data_faturamento), reais(i.valor_total)]),
+      body: semTecnico.map((i: Solto) => [i.tipo, i.numero || '—', i.cliente || '—', [i.nf, i.nf_servico ? `NFS-e ${i.nf_servico}` : ''].filter(Boolean).join(' · ') || '—', dataBR(i.data_conclusao), dataHoraBR(i.data_faturamento), reais(i.valor_total)]),
     } : null,
-    avisos: semPct.length ? [`Técnico(s) com OP/OS mas sem percentual de comissão cadastrado (comissão R$ 0,00 como responsável): ${semPct.map((l: any) => l.nome).join(', ')}.`] : [],
+    avisos: semPct.length ? [`Técnico(s) com OP/OS mas sem percentual de comissão cadastrado (comissão R$ 0,00 como responsável): ${semPct.map((l: Solto) => l.nome).join(', ')}.`] : [],
     totais: { base: totalBase, comissao: totalComissao, tecnicos: lista.length, semTecnico: semTecnico.length },
     arquivo: `Comissoes_Producao_${String(periodo).replace(/[^\w]+/g, '_')}.pdf`,
   };
@@ -219,14 +224,14 @@ export function montarModeloTecnicos({ periodo, situacao, origem, tecnicos, grup
 // ─── DESENHO (jsPDF) ──────────────────────────────────────────────────────────
 /** Desenha o modelo em A4 paisagem e (por padrão) baixa o arquivo. Devolve { doc, paginas, arquivo } para conferência. */
 const LARG_RESUMO_TEC = [45, 52, 50, 12, 12, 30, 28, 44];
-export async function emitirDocumento(modelo: any, { salvar = true } = {}) {
+export async function emitirDocumento(modelo: ModeloDoDocumento, { salvar = true } = {}) {
   const { jsPDF } = await import('jspdf');
   const autoTable = (await import('jspdf-autotable')).default;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const L = 12, LARG = 297 - 2 * L;
   let y = 14;
   const nova = (precisa = 14) => { if (y + precisa > 196) { doc.addPage(); y = 14; } };
-  const texto = (t: string, { tam = 8, negrito = false, cor = [0, 0, 0], x = L, alinhar = 'left', largura = LARG } = {} as any) => {
+  const texto = (t: string, { tam = 8, negrito = false, cor = [0, 0, 0], x = L, alinhar = 'left', largura = LARG } = {} as Solto) => {
     doc.setFont('helvetica', negrito ? 'bold' : 'normal'); doc.setFontSize(tam); doc.setTextColor(cor[0], cor[1], cor[2]);
     const linhas = doc.splitTextToSize(String(t), largura);
     nova(linhas.length * (tam * 0.42) + 2);
@@ -235,7 +240,7 @@ export async function emitirDocumento(modelo: any, { salvar = true } = {}) {
     doc.setTextColor(0, 0, 0);
   };
   // `larguras`: milímetros por coluna (somam no máximo a largura útil da folha, 273 mm). Sem largura fixa o valor em reais quebrava em duas linhas.
-  const tabela = (head: string[], body: any[][], { rodape, destaque, colunasDir = [], larguras }: any = {}) => {
+  const tabela = (head: string[], body: unknown[][], { rodape, destaque, colunasDir = [], larguras }: Solto = {}) => {
     autoTable(doc, {
       head: [head], body: rodape ? [...body, rodape] : body, startY: y, theme: 'grid', margin: { left: L, right: L },
       headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 7, cellPadding: 1.6 },
@@ -276,7 +281,7 @@ export async function emitirDocumento(modelo: any, { salvar = true } = {}) {
   }
 
   // detalhe
-  const secao = (s: any, colunasDir: number[], larguras: number[]) => {
+  const secao = (s: Solto, colunasDir: number[], larguras: number[]) => {
     nova(24);
     texto(s.titulo, { tam: 9.5, negrito: true });
     if (s.info) texto(s.info, { tam: 7.5, cor: [100, 100, 100] });
@@ -284,13 +289,13 @@ export async function emitirDocumento(modelo: any, { salvar = true } = {}) {
   };
   if (modelo.tipo === 'vendedores') {
     if (modelo.secoes.length) texto('DETALHE POR VENDEDOR', { tam: 10, negrito: true, cor: [15, 118, 110] });
-    modelo.secoes.forEach((s: any) => secao(s, [6, 7, 8], [34, 70, 32, 26, 30, 26, 24, 10, 21]));
+    modelo.secoes.forEach((s: Solto) => secao(s, [6, 7, 8], [34, 70, 32, 26, 30, 26, 24, 10, 21]));
   } else {
-    modelo.secoesPorDepto.forEach((g: any) => {
+    modelo.secoesPorDepto.forEach((g: Solto) => {
       if (!g.tecnicos.length) return;
       nova(24);
       texto(`DEPARTAMENTO: ${g.depto} — base ${reais(g.base)} · comissão ${reais(g.comissao)}`, { tam: 10, negrito: true, cor: [15, 118, 110] });
-      g.tecnicos.forEach((s: any) => secao(s, [8, 9, 10, 11], [9, 18, 22, 44, 26, 20, 24, 18, 22, 20, 20, 22]));
+      g.tecnicos.forEach((s: Solto) => secao(s, [8, 9, 10, 11], [9, 18, 22, 44, 26, 20, 24, 18, 22, 20, 20, 22]));
     });
   }
 
