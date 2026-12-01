@@ -379,6 +379,9 @@ const REGISTRO_DO_CONTEXTO: Readonly<Record<string, { tela: string | readonly st
   contrato_vigencia: { tela: 'licitacoes', tipo: 'contrato' },
   // L3b (30/11/2026): o aviso e a data limite de entrega de um empenho guardam `<instrumento>#<empenho>`; o aviso abre a página do instrumento (o que vem antes do "#")
   contrato_entrega: { tela: 'licitacoes', tipo: 'contrato' },
+  // L5 (01/12/2026): a ata ou o contrato sem empenho abre a página na aba de sempre; o aviso de pagamento atrasado abre já na aba "Notas fiscais" (a página consome a dica)
+  contrato_sem_empenho: { tela: 'licitacoes', tipo: 'contrato' },
+  contrato_pagamento: { tela: 'licitacoes', tipo: 'contrato', dica: 'notas' },
   compra: { tela: 'compras', tipo: 'pedido' },
   compra_aprovacao: { tela: 'compras', tipo: 'pedido' },
   // a Menção e o vínculo "OS X" sempre abriram o Acompanhamento da OS (a tela do SAC lê o recado), e continuam abrindo: o recado carrega essa dica

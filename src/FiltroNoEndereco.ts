@@ -32,10 +32,20 @@ export function useFiltroNoEndereco(entrada: EntradaDoFiltro): [string, (novo: A
   ref.current = entrada;
   const nomeDaTela = () => nomeNoEndereco(ref.current.tela);
   const aceita = (v: string) => !ref.current.validar || ref.current.validar(v);
+  // L5 (01/12/2026): o filtro da PÁGINA de um registro (`registro`) é DAQUELE registro, o que o endereço pedia quando o gancho montou. Sem isto, ao abrir OUTRA ata ou contrato estando numa aba de dentro
+  // (por um aviso, uma Menção ou o Calendário), o gancho da página que está saindo via o endereço novo ainda como "de um contrato" e punha a aba DELA de volta na barra ("a barra nunca mente"), antes
+  // de a página nova montar: a página nova abria na aba da outra (achado pelo teste do painel Avisos, V5; valia desde a L3b). Com a chave guardada, o gancho que sai fica quieto.
+  const chaveDoRegistro = useRef<string | null | undefined>(undefined);
+  if (chaveDoRegistro.current === undefined) chaveDoRegistro.current = ref.current.registro !== undefined ? (registroDaTelaNoEndereco(enderecoAtual(), ref.current.tela)?.chave ?? null) : null;
   /** O endereço é da aba deste filtro? (só vale quando a entrada diz `aba`; a aba sem nome no endereço é a padrão da tela). Com `registro`, o endereço é o da página de um registro desse tipo. */
   const ehDaAba = (hash: string): boolean => {
     const { tela, aba, registro } = ref.current;
-    if (registro !== undefined) return registroDaTelaNoEndereco(hash, tela)?.tipo === registro;
+    if (registro !== undefined) {
+      const r = registroDaTelaNoEndereco(hash, tela);
+      if (r?.tipo !== registro) return false;
+      const minha = chaveDoRegistro.current;
+      return minha === null || minha === undefined || String(r.chave).toLowerCase() === String(minha).toLowerCase();   // outro registro na barra: este gancho não mexe nele
+    }
     if (aba === undefined) return true;
     const l = abaNoEndereco(hash, tela, 0);
     return l.tipo === 'aba' && (l.aba ?? abasDoNivel(tela, 0)?.padrao) === aba;

@@ -1,6 +1,6 @@
 // A aba "Notas fiscais" da página da ata ou do contrato (L4b, 01/12/2026, PLANO_LICITACOES_CONTRATOS.md): as notas fiscais lançadas à mão contra cada empenho, com o pagamento acompanhado
 // (pagamento previsto até, pago em e valor recebido) e o PDF e o XML de cada uma. A situação do pagamento (A receber, Atrasada, Paga) é derivada das datas: aqui só aparece como selo e filtro,
-// SEM alerta no Calendário nem no painel Avisos (a pergunta 12 da gerente segue sem resposta). Dinheiro só com "Ver valores" (desde a L4c, em 01/12/2026, também o PDF e o XML da nota, que trazem o valor). As notas chegam lidas da página (uma leitura só para todas as abas) e a
+// (o aviso de pagamento atrasado, UM por ata no painel Avisos e sem valores, nasceu na L5, em 01/12/2026: mora em ContratosAvisos.ts e na rotina do banco, não aqui). Dinheiro só com "Ver valores" (desde a L4c, em 01/12/2026, também o PDF e o XML da nota, que trazem o valor). As notas chegam lidas da página (uma leitura só para todas as abas) e a
 // janela de cada uma (lançar, ver, corrigir, registrar o pagamento e cancelar) mora aqui. Nada se apaga: a nota errada se cancela, com motivo, e o número dela fica livre.
 import React, { useMemo, useState } from 'react';
 import { mdiCashCheck, mdiEyeOutline, mdiFileCodeOutline, mdiFilePdfBox, mdiPencilOutline, mdiPlus, mdiRefresh } from '@mdi/js';
@@ -186,7 +186,7 @@ export function ContratosNotasTab({ instrumento, empenhos, notas, verValores, po
             </div>
           )}
         <p className="acn-ajuda">A situação do pagamento vem das datas: a nota com o dia do pagamento registrado está paga; sem ele, fica a receber, e atrasada quando o "pagamento previsto até" já passou.
-          Por enquanto o sistema só marca a nota (selo e filtro): não manda aviso no Calendário nem no painel Avisos. Para desfazer uma nota lançada por engano, cancele-a (com motivo): o número dela fica livre e a linha continua guardada.
+          Quando há nota atrasada, o sistema manda UM aviso por ata ou contrato, no painel Avisos (de segunda a sexta, às 8h), com a lista das notas e sem valores: ele some quando o pagamento é registrado. Para desfazer uma nota lançada por engano, cancele-a (com motivo): o número dela fica livre e a linha continua guardada.
           {!verValores ? ' O valor da nota, o valor recebido e o PDF e o XML dela mostram dinheiro: só quem tem a caixa "Ver valores" os vê.' : ''}</p>
       </div>
 

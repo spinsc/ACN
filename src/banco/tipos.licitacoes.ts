@@ -2514,6 +2514,11 @@ export type Database = {
         Args: { p_atualizado_em?: string; p_dados: Json; p_id: string }
         Returns: Record<string, any>
       }
+      licitacao_alertas_config_gravar: {
+        Args: { p_atualizado_em?: string; p_dados: Json }
+        Returns: Record<string, any>
+      }
+      licitacao_alertas_config_ler: { Args: never; Returns: Record<string, any> }
       licitacao_documento_cancelar: {
         Args: { p_atualizado_em?: string; p_id: string; p_motivo: string }
         Returns: Record<string, any>
