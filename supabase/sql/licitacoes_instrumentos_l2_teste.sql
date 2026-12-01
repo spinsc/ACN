@@ -125,29 +125,29 @@ begin
   if lic_user.id is null then
     r := r || 'AVISO nao ha usuario ativo com o perfil Licitacoes: o aviso por perfil nao foi provado' || E'\n';
   else
-    select count(*), max(texto_pronto) into n, txt from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id = iid::text and usuario_id = lic_user.id;
+    select count(*), max(texto_pronto) into n, txt from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id like iid::text || '#%' and usuario_id = lic_user.id;
     r := r || (case when n = 1 and txt like '%vence em 30 dias%' then 'OK    faltando 30 dias, o perfil Licitacoes recebe UM aviso com o texto certo' else '<< FALHA aviso a 30 dias: ' || n || ' / ' || coalesce(txt, '-') end) || E'\n';
     update public.licitacao_instrumentos set vigencia_fim = hoje + 60 where id = iid;
-    select count(*) into n from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id = iid::text and usuario_id = lic_user.id;
+    select count(*) into n from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id like iid::text || '#%' and usuario_id = lic_user.id;
     r := r || (case when n = 1 then 'OK    exatamente 60 dias antes ja avisa' else '<< FALHA a 60 dias' end) || E'\n';
     update public.licitacao_instrumentos set vigencia_fim = hoje + 61 where id = iid;
-    select count(*) into n from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id = iid::text;
+    select count(*) into n from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id like iid::text || '#%';
     r := r || (case when n = 0 then 'OK    com 61 dias ainda nao avisa' else '<< FALHA avisou cedo demais' end) || E'\n';
     update public.licitacao_instrumentos set vigencia_fim = hoje - 5 where id = iid;
-    select count(*), max(texto_pronto) into n, txt from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id = iid::text and usuario_id = lic_user.id;
+    select count(*), max(texto_pronto) into n, txt from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id like iid::text || '#%' and usuario_id = lic_user.id;
     r := r || (case when n = 1 and txt like '%venceu em%há 5 dias%' then 'OK    vencida ha 5 dias continua avisando, dizendo que venceu' else '<< FALHA vencida: ' || n || ' / ' || coalesce(txt, '-') end) || E'\n';
     update public.licitacao_instrumentos set vigencia_fim = hoje - 16 where id = iid;
-    select count(*) into n from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id = iid::text;
+    select count(*) into n from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id like iid::text || '#%';
     r := r || (case when n = 0 then 'OK    vencida ha mais de 15 dias sai do aviso (o mesmo limite das outras datas)' else '<< FALHA aviso eterno' end) || E'\n';
     update public.licitacao_instrumentos set vigencia_fim = hoje + 10, situacao = 'suspenso' where id = iid;
-    select count(*) into n from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id = iid::text;
+    select count(*) into n from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id like iid::text || '#%';
     update public.licitacao_instrumentos set situacao = 'encerrado' where id = iid;
-    select count(*) into n2 from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id = iid::text;
+    select count(*) into n2 from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id like iid::text || '#%';
     r := r || (case when n = 0 and n2 = 0 then 'OK    suspenso ou encerrado nao avisa' else '<< FALHA avisou instrumento parado' end) || E'\n';
     -- a pessoa responsavel (qualquer perfil) tambem recebe
     select u.id, u.nome into resp from public.auth_usuarios u where coalesce(u.ativo, false) and u.perfil not in ('Licitações', 'Gerente de Licitações') and lower(u.email) not like '%@teste.acn.invalid' limit 1;
     update public.licitacao_instrumentos set situacao = 'em_vigor', vigencia_fim = hoje + 20, responsavel_nome = resp.nome, responsavel_nome_pessoa_id = resp.id where id = iid;
-    select count(*) into n from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id = iid::text and usuario_id = resp.id;
+    select count(*) into n from public.calendario_alvos(hoje) where fonte = 'contrato_vigencia' and ref_id like iid::text || '#%' and usuario_id = resp.id;
     r := r || (case when n = 1 then 'OK    a pessoa responsavel recebe o aviso mesmo de outro perfil' else '<< FALHA responsavel sem aviso' end) || E'\n';
   end if;
   -- a rotina antiga continua igual: as datas das licitacoes seguem entrando

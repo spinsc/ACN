@@ -130,3 +130,26 @@ html body .acn-form-cheio .acn-input.acn-ct-arquivo-campo { width: 100%; min-wid
 .acn-ct-pgto-linha { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; margin: 0; }
 .acn-ct-nota-arquivos { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
 .acn-ct-nota-arquivos a { display: inline-flex; align-items: center; gap: 4px; }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   L5 (01/12/2026): o cartão "Quando o sistema avisa" (no fim da aba) e a janela que ajusta os dias dos avisos.
+   ───────────────────────────────────────────────────────────────────────────── */
+.acn-ct-avisos-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.acn-ct-avisos-cab .acn-ct-subtitulo { margin: 0; display: inline-flex; align-items: center; gap: 6px; }
+.acn-ct-avisos-lista { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 759.98px) { .acn-ct-avisos-lista { grid-template-columns: minmax(0, 1fr); } }
+.acn-ct-avisos-lista li { min-width: 0; padding: 8px 10px; border: 1px solid var(--acn-line); border-radius: var(--acn-r3); display: grid; gap: 2px; align-content: start; }
+.acn-ct-avisos-lista li strong { font-size: 13px; color: var(--acn-ink); display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.acn-ct-avisos-lista li .acn-ajuda { margin: 0; overflow-wrap: anywhere; }
+.acn-ct-aviso-off strong { color: var(--acn-muted); }
+.acn-ct-avisos-cartao > .acn-ajuda { margin: 4px 0 0; }
+/* o campo dos dias ("60, 30 e 7") é texto curto: não estica até a borda da janela nem passa dela */
+html body .acn-form-cheio .acn-input.acn-ct-dias { width: 240px; max-width: 100%; min-width: 0; box-sizing: border-box; }
+/* o aviso desligado mantém os campos (os dias ficam prontos para quando ele for religado), só esmaecidos */
+.acn-ct-campo-off { opacity: 0.62; }
+/* a dica de cada campo fica EMBAIXO dele (o texto inline ao lado de um campo de 240 px quebrava a linha no meio da frase) */
+.acn-ct-avisos-janela .acn-ct-grupo .acn-ajuda { display: block; margin-top: 4px; }
+
+body.dark .acn-ct-avisos-lista li { border-color: #334155; }
+body.dark .acn-ct-avisos-lista li strong { color: #f1f5f9; }
+body.dark .acn-ct-aviso-off strong { color: #94a3b8; }

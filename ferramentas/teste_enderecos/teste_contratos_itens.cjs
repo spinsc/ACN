@@ -17,6 +17,9 @@
 // (`licitacao_documento_gravar` e `licitacao_documento_cancelar`); a leitura da página passou a trazer `documentos` (só os que a pessoa pode ver) e `documentos_ocultos` (quantos ativos ela NÃO vê, porque
 // mostram valores). O PDF e o XML das notas agora só vêm para quem vê valores (o N12 confere). Os cenários D1 a D9 conferem a aba, os filtros, a janela de anexar (o arquivo sobe ao bucket privado antes da
 // gravação), corrigir, cancelar, as recusas do banco, a leitura incompleta, a pessoa sem "Ver valores" e o layout.
+// L5 (01/12/2026): o mesmo servidor de mentira também guarda a configuração dos avisos (`licitacao_alertas_config_ler` e `licitacao_alertas_config_gravar`) e, ligado `simularMencoes`, os avisos do painel Avisos; os cenários
+// V1 e V2 conferem o cartão "Quando o sistema avisa" (quem pode ajustar, leitura que falha), V3 e V4 a janela de ajuste (o que a tela recusa, só o que mudou vai ao banco, as recusas do banco, o "Ler os dados de novo"
+// sem desfazer o ajuste de outra pessoa), V5 o painel Avisos (o selo de cada etapa e o "Abrir" que leva às notas) e V6 o layout.
 // Como rodar (com o servidor de desenvolvimento DESTA pasta de pé; o 5199 costuma ser de outra pasta de trabalho, confira):
 //   $env:BASE = "http://localhost:5173/ACN/"; $env:NODE_PATH = "<pasta>\node_modules"; node teste_contratos_itens.cjs ["^S3"]
 process.env.BASE = process.env.BASE || 'http://localhost:5173/ACN/';
@@ -49,6 +52,7 @@ const STAMP_G = '2026-11-20T12:00:00.000001+00:00';   // o carimbo das entregas 
 const STAMP_A = '2026-11-22T12:00:00.000001+00:00';   // o carimbo dos aditivos semeados
 const STAMP_N = '2026-11-28T12:00:00.000001+00:00';   // o carimbo das notas semeadas
 const STAMP_D = '2026-11-29T12:00:00.000001+00:00';   // o carimbo dos documentos semeados
+const STAMP_V = '2026-12-01T09:00:00.000001+00:00';   // o carimbo da configuração dos avisos (L5)
 /** A chave que diz se duas notas são a mesma (a conta da função `licitacao_nota_chave` do banco, escrita de novo aqui de propósito: o teste não pode usar o código que está testando). */
 const chaveDaNotaDeMentira = (p) => { const x = String(p ?? '').trim(); return /^[0-9]+$/.test(x) ? (x.replace(/^0+/, '') || '0') : x.toLowerCase(); };
 
@@ -92,6 +96,13 @@ function novoServidor({ veValores = true } = {}) {
     documentos: [],
     respostaDoProximoDocumento: null, respostaDoProximoCancelamentoDeDocumento: null, aoRecusarDocumento: null,
     semChaveDeDocumentos: false, ocultosQueNaoEhNumero: false,
+    /** L5: a configuração dos avisos (a linha única do banco) e quem pode ajustá-la; `falhar` = a leitura devolve erro HTTP; `semAba` = a recusa LC000; `foraDoFormato` = a leitura que vem sem os campos;
+     *  `respostaDaProximaGravacaoDosAvisos` = a resposta combinada da PRÓXIMA gravação; `aoGravarAvisos` roda antes de a gravação ser conferida (simula "outra pessoa ajustou antes");
+     *  `mencoes` = os avisos de data do painel Avisos (contexto "calendario"), só respondidos quando `simularMencoes` está ligado (os outros cenários seguem lendo o banco como sempre) */
+    avisos: { podeAjustar: true, falhar: false, semAba: false, foraDoFormato: false,
+      config: { vigencia_ativo: true, vigencia_dias: [60, 30, 7], entrega_ativo: true, entrega_dias: [15, 5], dias_apos: 15, sem_empenho_ativo: true, sem_empenho_dias: 60,
+        pagamento_ativo: true, pagamento_tolerancia_dias: 0, atualizado_por_nome: null, atualizado_em: STAMP_V } },
+    leiturasDosAvisos: 0, respostaDaProximaGravacaoDosAvisos: null, aoGravarAvisos: null, mencoes: [], simularMencoes: false,
     instrumentos: [
       { ...base, id: ATA, licitacao_id: V[0].id, tipo: 'ata_srp', numero: '001/2026', orgao_gerenciador: 'Órgão Alfa Teste', empresa: 'ACN', vigencia_fim: dia(200), situacao: 'em_vigor',
         aceita_adesao: true, limite_adesao_pct: 50, limite_adesoes_total_x: 2, historico: [{ em: STAMP0, por: 'Fulano', acao: 'criado' }] },
@@ -201,6 +212,15 @@ function novoServidor({ veValores = true } = {}) {
 
   /** As leituras: os instrumentos (REST, como no teste_contratos.cjs) e as duas funções que só leem. */
   S.simular = (url, r) => {
+    // L5: a leitura dos avisos das atas e dos contratos (o cartão do fim da aba Contratos e Atas) e, quando o cenário liga `simularMencoes`, os avisos de data do painel Avisos
+    if (/\/rest\/v1\/rpc\/licitacao_alertas_config_ler/.test(url)) {
+      S.leiturasDosAvisos++;
+      if (S.avisos.falhar) return erro500;
+      if (S.avisos.semAba) return { body: { ok: false, codigo: 'LC000', erro: 'Você não tem acesso às Licitações para ver os avisos das atas e dos contratos.' } };
+      if (S.avisos.foraDoFormato) return { body: { ok: true, pode_ajustar: S.avisos.podeAjustar, config: { vigencia_ativo: 'sim' } } };
+      return { body: { ok: true, pode_ajustar: S.avisos.podeAjustar, config: { ...S.avisos.config } } };
+    }
+    if (S.simularMencoes && r.method() === 'GET' && /\/rest\/v1\/mencoes\?/.test(url)) return { body: /contexto=eq\.calendario/.test(url) ? S.mencoes.filter(m => !m.resolvida) : [] };
     if (/\/rest\/v1\/rpc\/licitacao_instrumento_detalhe/.test(url)) {
       if (S.falharLeitura) return erro500;
       S.leituras = (S.leituras || 0) + 1;   // quantas vezes a página leu a ata (os cenários das notas conferem que "Ler os dados de novo" lê de novo)
@@ -697,6 +717,31 @@ function novoServidor({ veValores = true } = {}) {
       anotar(x.instrumento_id, `cancelou ${x.mostra_valores ? `um documento (${rotuloDoTipoNoBanco(x.tipo)})` : `o documento «${x.titulo}» (${rotuloDoTipoNoBanco(x.tipo)})`} (${motivo})`, 'documento_cancelado');
       return { body: { ok: true, id: x.id, atualizado_em: agora } };
     }
+    // ── L5: ajustar os dias dos avisos (a função repete as recusas e a conta do banco: só Admin e Gerente de Licitações, o carimbo velho vira LC002, e o que não muda não renova o carimbo) ──
+    if (/\/rest\/v1\/rpc\/licitacao_alertas_config_gravar/.test(url)) {
+      const c = JSON.parse(corpo); S.chamadas.push({ funcao: 'avisos', corpo: c });
+      if (S.aoGravarAvisos) { const f = S.aoGravarAvisos; S.aoGravarAvisos = null; f(); }   // "outra pessoa ajustou antes de eu gravar"
+      if (S.respostaDaProximaGravacaoDosAvisos) { const r = S.respostaDaProximaGravacaoDosAvisos; S.respostaDaProximaGravacaoDosAvisos = null; return r.__http ? r.__http : { body: r }; }
+      const recusa = (codigo, erro, reler = false) => ({ body: { ok: false, codigo, erro, reler } });
+      if (!S.avisos.podeAjustar) return recusa('LC001', 'Só o Admin e o Gerente de Licitações ajustam os avisos das atas e dos contratos.');
+      const atual = S.avisos.config;
+      if (c.p_atualizado_em && c.p_atualizado_em !== atual.atualizado_em) return recusa('LC002', 'Outra pessoa ajustou os avisos depois que você abriu. Releia e faça de novo.', true);
+      const mudou = Object.keys(c.p_dados || {}).filter(k => JSON.stringify(c.p_dados[k]) !== JSON.stringify(atual[k]));
+      if (!mudou.length) return { body: { ok: true, sem_mudanca: true, pode_ajustar: true, config: { ...atual } } };
+      const nova = { ...atual };
+      for (const k of mudou) nova[k] = c.p_dados[k];
+      Object.assign(nova, { atualizado_por_nome: 'ZZTESTE', atualizado_em: carimbo() });
+      S.avisos.config = nova;
+      return { body: { ok: true, pode_ajustar: true, config: { ...nova } } };
+    }
+    // ── L5: o "Já cuidei" do painel Avisos (a gravação de sempre em `mencoes`, só respondida quando o cenário liga `simularMencoes`) ──
+    if (metodo === 'PATCH' && S.simularMencoes && /\/rest\/v1\/mencoes\?/.test(url) && /contexto=eq\.calendario/.test(url)) {
+      const ids = ((/[?&]id=in\.\(([^)]*)\)/.exec(url) || [])[1] || '').split(',').map(x => x.replace(/"/g, '').trim()).filter(Boolean);
+      S.chamadas.push({ funcao: 'ja_cuidei', ids, corpo: JSON.parse(corpo) });
+      const feitos = S.mencoes.filter(m => ids.includes(m.id));
+      feitos.forEach(m => { m.resolvida = true; });
+      return { body: feitos.map(m => ({ id: m.id })) };
+    }
     // ── L4b: o armazenamento privado (o PDF e o XML da nota sobem antes da gravação; abrir um arquivo pede o endereço assinado na hora do clique) ──
     if (metodo === 'POST' && /\/storage\/v1\/object\/acn-privado\//.test(url)) {
       const caminho = url.split('/storage/v1/object/acn-privado/')[1].split('?')[0];
@@ -1029,6 +1074,18 @@ const semearDocumentos = (S) => {
 };
 
 (async () => {
+  // 01/12/2026 (manual de Contratos e Atas, MANUAIS/licitacoes/fotos.cjs): com `FOTOS_MANUAL` este arquivo não testa nada. Ele entrega o servidor de mentira e os ajudantes ao módulo das fotos, que usa
+  // licitações INVENTADAS (nada do banco real pode aparecer no manual, que vai para o repositório público) e tira as fotos das telas. Os cenários abaixo não rodam nesse modo.
+  if (process.env.FOTOS_MANUAL) {
+    const fotos = require(process.env.FOTOS_MANUAL);
+    V = fotos.licitacoesDeExemplo();
+    await fotos.rodar({
+      novoServidor, semearEntregas, semearAditivos, semearNotas, semearDocumentos, cenario, abrirLink, abrirPagina, esperarPainel, clicarAbaDeDentro, abasDeDentro, clicarBotao, botoes, chips,
+      campo, digitar, escolher, valorDe, colar, quantidadeDoItem, esperarSumir, esperarTexto, abrirEntregas, abrirEmpenhoDaLista, abrirAditivoDaLista, abrirNotaDaLista, NOVA_NOTA, NOVO_ADITIVO,
+      ATA, CONTRATO, eid, iid, gid, nid, did, aid, uuid, dia, br, STAMP_V, STAMP0, espera, esperarSistema, BASE, USUARIO_ADMIN, getV: () => V,
+    });
+    return;
+  }
   V = await lerBanco('licitacoes', 'select=id,numero,nome_projeto,status&status=eq.Vencida&order=atualizado_em.desc&limit=5');
   if (V.length < 2) throw new Error('o teste precisa de pelo menos 2 licitações Vencida no banco (só para o instrumento de mentira apontar para elas)');
   console.log(`licitações Vencida lidas: ${V.length}`);
@@ -4248,6 +4305,392 @@ const semearDocumentos = (S) => {
       await foto(page, `layout_documento_cancelado_${n}`);
       await clicarBotao(page, 'Fechar', `${J0} .acn-modal-rodape`); await espera(300);
       confere(`${nome}: de volta à lista, sem rolagem lateral`, await semRolagemLateral(page));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  // L5 (01/12/2026): "Quando o sistema avisa" — o cartão no fim da aba Contratos e Atas, a janela que ajusta os dias e os avisos novos no painel Avisos. O servidor de mentira também guarda a
+  // configuração dos avisos (uma linha só) e responde às duas funções novas (`licitacao_alertas_config_ler` e `licitacao_alertas_config_gravar`, que repete as recusas LC001 e LC002 do banco) e,
+  // quando o cenário liga `S.simularMencoes`, os avisos do painel Avisos (`mencoes` com contexto "calendario"). O que o banco decide de verdade (as etapas, as chaves, quem recebe, o "Já cuidei"
+  // que vale) está em supabase/sql/licitacoes_instrumentos_l5_teste.sql (44 conferências); aqui se confere a TELA. V1 e V2 conferem o cartão (quem pode ajustar, leitura que falha), V3 e V4 a janela
+  // (o que a tela recusa, só o que mudou vai ao banco, as recusas do banco e o "Ler os dados de novo" sem desfazer o ajuste de outra pessoa), V5 o painel Avisos e V6 o layout.
+  const CARTAO_AVISOS = '.acn-ct-avisos-cartao';
+  const JANELA_AVISOS = '[role=dialog][aria-label="Ajustar os avisos das atas e dos contratos"]';
+  const ROTULOS_AVISOS = { vig: 'Quantos dias antes do fim', ent: 'Quantos dias antes da data limite', sem: 'A partir de quantos dias antes do fim', tol: 'Tolerância depois do dia previsto (dias)', apos: 'Quantos dias o aviso continua depois da data' };
+  const esperarCartaoDosAvisos = async (page) => {
+    await page.waitForSelector(CARTAO_AVISOS, { timeout: 40000 });
+    await page.waitForFunction((s) => { const c = document.querySelector(s); return !!c && !c.innerText.includes('Carregando'); }, { timeout: 40000 }, CARTAO_AVISOS);
+    await espera(600);
+  };
+  const abrirListaDosAvisos = async (page) => { await abrirLink(page, '#/licitacoes/contratos-atas'); await esperarCartaoDosAvisos(page); };
+  const recarregarListaDosAvisos = async (page) => { await page.reload({ waitUntil: 'domcontentloaded' }); await esperarCartaoDosAvisos(page); };
+  /** As quatro linhas do cartão: o título, se está desligada (a classe e o selo "Desligado") e o texto de cada uma. */
+  const linhasDoCartaoDosAvisos = (page) => page.evaluate((s) => [...document.querySelectorAll(`${s} .acn-ct-avisos-lista li`)].map(li => ({
+    titulo: li.querySelector('strong').firstChild.textContent.trim(), desligado: li.classList.contains('acn-ct-aviso-off'), selo: !!li.querySelector('strong .acn-selo'),
+    texto: li.querySelector('.acn-ajuda').innerText.replace(/\s+/g, ' ').trim() })), CARTAO_AVISOS);
+  const textoDoCartaoDosAvisos = (page) => page.$eval(CARTAO_AVISOS, e => e.innerText.replace(/\s+/g, ' ').trim());
+  const abrirJanelaDosAvisos = async (page) => { await clicarBotao(page, 'Ajustar os avisos', CARTAO_AVISOS); await page.waitForSelector(JANELA_AVISOS, { timeout: 20000 }); await espera(450); };
+  const lerJanelaDosAvisos = async (page) => {
+    const v = {};
+    for (const [k, r] of Object.entries(ROTULOS_AVISOS)) v[k] = await valorDe(page, r, JANELA_AVISOS);
+    return { ...v, caixas: await page.$$eval(`${JANELA_AVISOS} .acn-ct-marca input`, els => els.map(e => e.checked)) };
+  };
+  const digitarNosAvisos = (page, k, texto) => digitar(page, ROTULOS_AVISOS[k], texto, JANELA_AVISOS);
+  const clicarCaixaDosAvisos = (page, n) => page.$$eval(`${JANELA_AVISOS} .acn-ct-marca input`, (els, i) => els[i].click(), n);
+  const faixaDaJanelaDosAvisos = (page) => page.evaluate((s) => [...document.querySelector(s).querySelectorAll('.acn-faixa.tom-erro')].map(f => f.innerText.replace(/\s+/g, ' ').trim()), JANELA_AVISOS);
+  const botoesDaJanelaDosAvisos = async (page) => (await botoes(page, JANELA_AVISOS)).map(b => b.t).filter(Boolean);
+  const salvarAvisos = async (page, ms = 900) => { await clicarBotao(page, 'Salvar os avisos', `${JANELA_AVISOS} .acn-modal-rodape`); await espera(ms); };
+  const ordenado = (o) => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]));
+  const FRASE_AJUSTADO = 'Avisos ajustados. Valem a partir da próxima rodada (de segunda a sexta, às 8h).';
+  const janelaDosAvisosAberta = (page) => page.evaluate((s) => !!document.querySelector(s), JANELA_AVISOS);
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor();
+    await cenario('V1 Avisos, o cartão "Quando o sistema avisa": as quatro linhas com os dias de partida, quem recebe, quem ajustou por último e o botão só para quem pode ajustar', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirListaDosAvisos(page);
+      const l = await linhasDoCartaoDosAvisos(page);
+      confere('o cartão traz as quatro linhas, na ordem: fim da vigência, entrega dos empenhos, sem nenhum empenho e pagamento atrasado', JSON.stringify(l.map(x => x.titulo)) === JSON.stringify(['Fim da vigência', 'Entrega dos empenhos', 'Sem nenhum empenho', 'Pagamento atrasado']), JSON.stringify(l));
+      confere('a vigência avisa 60, 30 e 7 dias antes, continua 15 dias depois do fim e cada etapa tem o seu "Já cuidei"', l[0].texto === 'Avisa 60, 30 e 7 dias antes do fim da vigência e continua por mais 15 dias depois do fim. Cada etapa tem o seu "Já cuidei".', l[0].texto);
+      confere('a entrega avisa 15 e 5 dias antes da data limite de cada empenho que ainda deve item e continua 15 dias depois dela', l[1].texto === 'Avisa 15 e 5 dias antes da data limite de cada empenho que ainda deve item e continua por mais 15 dias depois dela.', l[1].texto);
+      confere('"sem nenhum empenho" avisa quando faltam 60 dias para o fim', l[2].texto === 'Avisa quando a ata ou o contrato em vigor chega a 60 dias do fim sem nenhum empenho registrado e continua por mais 15 dias depois do fim.', l[2].texto);
+      confere('o pagamento avisa a partir do dia seguinte ao previsto, num aviso só por ata ou contrato', l[3].texto === 'Avisa quando uma nota fiscal fica sem pagamento depois do dia previsto (a partir do dia seguinte), num aviso só por ata ou contrato.', l[3].texto);
+      confere('nenhuma das quatro está desligada (nenhum selo "Desligado")', l.every(x => !x.desligado && !x.selo), JSON.stringify(l));
+      const rodape = await textoDoCartaoDosAvisos(page);
+      confere('o cartão diz quem recebe os avisos (perfil Licitações, Gerente de Licitações e o responsável da ata) e que eles não mostram valores em reais', /Os avisos vão ao perfil Licitações, ao Gerente de Licitações e ao responsável pela ata ou pelo contrato, no painel Avisos/.test(rodape) && /Eles não mostram valores em reais\./.test(rodape), rodape);
+      confere('ninguém ajustou ainda: "Valem os dias de partida: ninguém os ajustou ainda."', /Valem os dias de partida: ninguém os ajustou ainda\./.test(rodape), rodape);
+      const abaixo = await page.evaluate((s) => { const t = document.querySelector('.acn-ct-cartao:not(.acn-ct-avisos-cartao)'); const c = document.querySelector(s); return !!t && !!c && !!(t.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING); }, CARTAO_AVISOS);
+      confere('o cartão fica DEPOIS da tabela das atas e dos contratos', abaixo);
+      const bs = await botoes(page, CARTAO_AVISOS);
+      confere('quem pode ajustar vê o botão "Ajustar os avisos" (ligado) e o cartão NÃO diz que só o Admin ajusta', bs.some(b => b.t === 'Ajustar os avisos' && !b.off) && !/Só o Admin e o Gerente de Licitações ajustam os dias/.test(rodape), JSON.stringify(bs));
+      confere('a leitura dos avisos foi feita ao abrir a lista (uma vez; o servidor de desenvolvimento pode montar a tela duas vezes)', S.leiturasDosAvisos >= 1 && S.leiturasDosAvisos <= 2, String(S.leiturasDosAvisos));
+      await page.$eval(CARTAO_AVISOS, e => e.scrollIntoView({ block: 'center' })); await espera(300);
+      await foto(page, 'avisos_cartao');
+      // ── quem só lê: sem o botão, com a frase de quem ajusta, o autor do último ajuste e um aviso desligado ──
+      S.avisos.podeAjustar = false;
+      S.avisos.config = { ...S.avisos.config, pagamento_ativo: false, atualizado_por_nome: 'Beltrana', atualizado_em: '2026-11-25T13:00:00.000001+00:00' };
+      await recarregarListaDosAvisos(page);
+      const l2 = await linhasDoCartaoDosAvisos(page);
+      const rodape2 = await textoDoCartaoDosAvisos(page);
+      confere('quem só lê NÃO vê o botão "Ajustar os avisos" e o cartão diz que só o Admin e o Gerente de Licitações ajustam os dias', !(await botoes(page, CARTAO_AVISOS)).some(b => b.t === 'Ajustar os avisos') && /Só o Admin e o Gerente de Licitações ajustam os dias\./.test(rodape2), rodape2);
+      confere('o cartão diz quem ajustou os dias por último e quando: "ajustados por Beltrana em 25/11/2026"', /Os dias foram ajustados por Beltrana em 25\/11\/2026\./.test(rodape2) && !/Valem os dias de partida/.test(rodape2), rodape2);
+      confere('o aviso desligado diz "Desligado: este aviso não é enviado." e leva o selo "Desligado"; os outros três seguem ligados', l2[3].desligado && l2[3].selo && l2[3].texto === 'Desligado: este aviso não é enviado.' && l2.slice(0, 3).every(x => !x.desligado), JSON.stringify(l2));
+      confere('nada foi gravado', gravadas(gravacoes).length === 0, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor();
+    await cenario('V2 Avisos, leitura que falha: o cartão diz que não leu (nunca "avisos desligados"), "Tentar de novo" lê, a resposta fora do formato e a pessoa sem a aba valem como leitura que falhou', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      const faixaDoCartao = () => page.evaluate((s) => [...document.querySelector(s).querySelectorAll('.acn-faixa.tom-erro')].map(f => f.innerText.replace(/\s+/g, ' ').trim()), CARTAO_AVISOS);
+      const esperarFaixa = () => page.waitForFunction((s) => !!document.querySelector(`${s} .acn-faixa.tom-erro`), { timeout: 40000 }, CARTAO_AVISOS);
+      // ── A: o banco responde com erro ──
+      S.avisos.falhar = true;
+      await abrirLink(page, '#/licitacoes/contratos-atas'); await esperarFaixa(); await espera(400);
+      let f = await faixaDoCartao();
+      confere('leitura recusada: uma faixa vermelha "Não foi possível ler quando o sistema avisa (…). Isso não quer dizer que os avisos estejam desligados."', f.length === 1 && /^Não foi possível ler quando o sistema avisa \(.+\)\. Isso não quer dizer que os avisos estejam desligados\./.test(f[0]), JSON.stringify(f));
+      const texto1 = await textoDoCartaoDosAvisos(page);
+      confere('o cartão NÃO mostra as quatro linhas, nem "Desligado", nem "Valem os dias de partida", nem o botão de ajustar', (await linhasDoCartaoDosAvisos(page)).length === 0 && !/Desligado|Valem os dias de partida/.test(texto1) && !(await botoes(page, CARTAO_AVISOS)).some(b => b.t === 'Ajustar os avisos'), texto1);
+      confere('a faixa traz o botão "Tentar de novo"', (await botoes(page, CARTAO_AVISOS)).some(b => b.t === 'Tentar de novo' && !b.off), JSON.stringify(await botoes(page, CARTAO_AVISOS)));
+      await foto(page, 'avisos_cartao_falha');
+      const antes = S.leiturasDosAvisos;
+      await clicarBotao(page, 'Tentar de novo', CARTAO_AVISOS); await espera(1200);
+      confere('"Tentar de novo" lê de novo e, ainda recusada, a faixa continua (nunca vira "nenhum aviso")', S.leiturasDosAvisos === antes + 1 && (await faixaDoCartao()).length === 1 && (await linhasDoCartaoDosAvisos(page)).length === 0, `${S.leiturasDosAvisos}/${antes} ${JSON.stringify(await faixaDoCartao())}`);
+      S.avisos.falhar = false;
+      await clicarBotao(page, 'Tentar de novo', CARTAO_AVISOS); await espera(1200);
+      confere('com o banco de volta, "Tentar de novo" mostra as quatro linhas e tira a faixa', (await linhasDoCartaoDosAvisos(page)).length === 4 && (await faixaDoCartao()).length === 0, JSON.stringify(await faixaDoCartao()));
+      // ── B: a resposta vem sem o formato esperado (uma caixa que não é verdadeiro ou falso, dias que faltam) ──
+      S.avisos.foraDoFormato = true;
+      await recarregarListaDosAvisos(page).catch(() => null); await esperarFaixa(); await espera(300);
+      f = await faixaDoCartao();
+      confere('resposta fora do formato: a mesma faixa, dizendo "O banco não respondeu o que era esperado." (nunca "tudo desligado")', f.length === 1 && /Não foi possível ler quando o sistema avisa \(O banco não respondeu o que era esperado\.\)/.test(f[0]) && (await linhasDoCartaoDosAvisos(page)).length === 0, JSON.stringify(f));
+      S.avisos.foraDoFormato = false;
+      // ── C: a pessoa não tem a aba (a recusa LC000 do banco) ──
+      S.avisos.semAba = true;
+      await recarregarListaDosAvisos(page).catch(() => null); await esperarFaixa(); await espera(300);
+      f = await faixaDoCartao();
+      confere('sem a aba Licitações o banco recusa (LC000) e o cartão mostra a frase do banco na faixa vermelha', f.length === 1 && /Você não tem acesso às Licitações para ver os avisos das atas e dos contratos\./.test(f[0]), JSON.stringify(f));
+      confere('em nenhuma das três falhas a tela mostra o botão "Ajustar os avisos"', !(await botoes(page, CARTAO_AVISOS)).some(b => b.t === 'Ajustar os avisos'));
+      confere('nada foi gravado', gravadas(gravacoes).length === 0, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor();
+    await cenario('V3 Avisos, a janela de ajuste: os campos de partida, o que a tela recusa antes de gravar, só o que mudou vai ao banco, o aviso na tela, o cartão novo, "Voltar aos padrões" e fechar sem perder', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirListaDosAvisos(page);
+      const leiturasAoAbrir = S.leiturasDosAvisos;
+      await abrirJanelaDosAvisos(page);
+      const f0 = await lerJanelaDosAvisos(page);
+      confere('a janela abre com os dias de partida ("60, 30 e 7", "15 e 5", 60, 0 e 15) e as quatro caixas marcadas', JSON.stringify(f0) === JSON.stringify({ vig: '60, 30 e 7', ent: '15 e 5', sem: '60', tol: '0', apos: '15', caixas: [true, true, true, true] }), JSON.stringify(f0));
+      const bs0 = await botoesDaJanelaDosAvisos(page);
+      confere('nos dias de partida não há "Voltar aos padrões"; o rodapé tem só "Cancelar" e "Salvar os avisos"', !bs0.includes('Voltar aos padrões') && bs0.includes('Cancelar') && bs0.includes('Salvar os avisos'), JSON.stringify(bs0));
+      const sem = await semRotulo(page, JANELA_AVISOS);
+      confere('todos os campos da janela têm nome para quem lê a tela (rótulo ligado ao campo ou envolvendo a caixa)', sem === 0, String(sem));
+      await foto(page, 'avisos_janela');
+      // ── sem mudar nada: avisa e fecha, sem ir ao banco ──
+      await salvarAvisos(page, 700);
+      confere('"Salvar" sem mudar nada diz "Nada mudou nos avisos.", fecha a janela e não chama o banco', !(await janelaDosAvisosAberta(page)) && (await toasts(page)).some(t => /Nada mudou nos avisos\./.test(t)) && chamadas(S, 'avisos').length === 0, JSON.stringify({ t: await toasts(page), n: chamadas(S, 'avisos').length }));
+      // ── o que a tela recusa antes de gravar ──
+      await abrirJanelaDosAvisos(page);
+      const recusas = [
+        ['vig', '0', 'Os dias do aviso de vigência ficam entre 1 e 365.'],
+        ['vig', '', 'Diga pelo menos um dia para o aviso de vigência (por exemplo, 60, 30 e 7).'],
+        ['vig', '60 60', 'O dia 60 está repetido no aviso de vigência.'],
+        ['vig', '1 2 3 4 5', 'Use no máximo 4 dias para o aviso de vigência.'],
+        ['vig', 'abc', 'Os dias do aviso de vigência são números inteiros (por exemplo, 60, 30 e 7).'],
+      ];
+      for (const [k, texto, esperada] of recusas) {
+        await digitarNosAvisos(page, k, texto); await salvarAvisos(page, 400);
+        const fx = await faixaDaJanelaDosAvisos(page);
+        confere(`vigência "${texto}": a janela fica aberta com a faixa vermelha "${esperada}" e nada vai ao banco`, (await janelaDosAvisosAberta(page)) && fx.length === 1 && fx[0] === esperada && chamadas(S, 'avisos').length === 0, JSON.stringify({ fx, n: chamadas(S, 'avisos').length }));
+      }
+      await digitarNosAvisos(page, 'vig', '60, 30 e 7');
+      await digitarNosAvisos(page, 'ent', '181'); await salvarAvisos(page, 400);
+      let fx = await faixaDaJanelaDosAvisos(page);
+      confere('entrega "181": o limite da entrega é 180 dias ("Os dias do aviso de entrega ficam entre 1 e 180.")', fx.length === 1 && fx[0] === 'Os dias do aviso de entrega ficam entre 1 e 180.', JSON.stringify(fx));
+      await digitarNosAvisos(page, 'ent', '15 e 5');
+      await digitarNosAvisos(page, 'apos', '61'); await salvarAvisos(page, 400);
+      fx = await faixaDaJanelaDosAvisos(page);
+      confere('"depois da data" 61: a frase diz o intervalo (0 a 60)', fx.length === 1 && fx[0] === 'A quantidade de dias de aviso depois da data tem de ser um número inteiro entre 0 e 60.', JSON.stringify(fx));
+      await digitarNosAvisos(page, 'apos', '15');
+      // o aviso desligado também tem os dias conferidos (os dias ficam prontos para quando ele for ligado de novo)
+      await clicarCaixaDosAvisos(page, 0); await digitarNosAvisos(page, 'vig', '0'); await salvarAvisos(page, 400);
+      fx = await faixaDaJanelaDosAvisos(page);
+      confere('com o aviso da vigência DESLIGADO os dias ainda são conferidos ("0" continua recusado)', fx.length === 1 && fx[0] === 'Os dias do aviso de vigência ficam entre 1 e 365.' && chamadas(S, 'avisos').length === 0, JSON.stringify(fx));
+      await clicarCaixaDosAvisos(page, 0); await digitarNosAvisos(page, 'vig', '60, 30 e 7');
+      // ── o ajuste que vale ──
+      await digitarNosAvisos(page, 'vig', '90 e 10'); await digitarNosAvisos(page, 'ent', '20, 10 e 3'); await digitarNosAvisos(page, 'sem', '45');
+      await digitarNosAvisos(page, 'tol', '2'); await digitarNosAvisos(page, 'apos', '5'); await clicarCaixaDosAvisos(page, 3); await espera(300);
+      const f1 = await lerJanelaDosAvisos(page);
+      const bs1 = await botoesDaJanelaDosAvisos(page);
+      confere('com o formulário diferente dos padrões o botão "Voltar aos padrões" aparece, e a caixa do pagamento desmarcada esmaece o campo dele (que continua editável)', bs1.includes('Voltar aos padrões') && JSON.stringify(f1.caixas) === JSON.stringify([true, true, true, false])
+        && await page.$eval(`${JANELA_AVISOS} fieldset:nth-of-type(4) > div`, e => e.classList.contains('acn-ct-campo-off')) && !(await page.$eval(await campo(page, ROTULOS_AVISOS.tol, JANELA_AVISOS), e => e.disabled)), JSON.stringify({ bs1, f1 }));
+      await foto(page, 'avisos_janela_mexida');
+      await salvarAvisos(page, 1100);
+      const c1 = chamadas(S, 'avisos');
+      confere('o que vai ao banco é SÓ o que mudou (dias da vigência e da entrega, "depois da data", "sem empenho", tolerância e a caixa do pagamento), com os números como número e a lista como lista', c1.length === 1 && ordenado(c1[0].corpo.p_dados) === ordenado({ vigencia_dias: [90, 10], entrega_dias: [20, 10, 3], dias_apos: 5, sem_empenho_dias: 45, pagamento_tolerancia_dias: 2, pagamento_ativo: false }), JSON.stringify(c1));
+      confere('a gravação leva o carimbo que a tela leu (para o banco recusar se outra pessoa ajustou antes)', c1.length === 1 && c1[0].corpo.p_atualizado_em === STAMP_V, JSON.stringify(c1[0] && c1[0].corpo.p_atualizado_em));
+      confere('a janela só fecha depois de o banco confirmar e diz que vale a partir da próxima rodada das 8h', !(await janelaDosAvisosAberta(page)) && (await toasts(page)).some(t => t === FRASE_AJUSTADO), JSON.stringify(await toasts(page)));
+      const l1 = await linhasDoCartaoDosAvisos(page);
+      const r1 = await textoDoCartaoDosAvisos(page);
+      confere('o cartão já mostra os dias novos, sem o pagamento, e diz quem ajustou ("ZZTESTE em 30/11/2026")', l1[0].texto === 'Avisa 90 e 10 dias antes do fim da vigência e continua por mais 5 dias depois do fim. Cada etapa tem o seu "Já cuidei".'
+        && l1[1].texto === 'Avisa 20, 10 e 3 dias antes da data limite de cada empenho que ainda deve item e continua por mais 5 dias depois dela.'
+        && l1[2].texto === 'Avisa quando a ata ou o contrato em vigor chega a 45 dias do fim sem nenhum empenho registrado e continua por mais 5 dias depois do fim.'
+        && l1[3].desligado && l1[3].texto === 'Desligado: este aviso não é enviado.' && /Os dias foram ajustados por ZZTESTE em 30\/11\/2026\./.test(r1), JSON.stringify({ l1, r1 }));
+      const carimboDoAjuste1 = S.avisos.config.atualizado_em;
+      confere('o cartão usou a resposta da gravação: o banco NÃO foi lido de novo depois de gravar', S.leiturasDosAvisos === leiturasAoAbrir, `${S.leiturasDosAvisos}/${leiturasAoAbrir}`);
+      // ── abrir de novo: parte do que está valendo; mexer só na tolerância do aviso desligado leva só a tolerância, com o carimbo NOVO ──
+      await abrirJanelaDosAvisos(page);
+      const f2 = await lerJanelaDosAvisos(page);
+      confere('a janela reaberta mostra o que está valendo (90 e 10 · 20, 10 e 3 · 45 · 2 · 5 e o pagamento desmarcado)', JSON.stringify(f2) === JSON.stringify({ vig: '90 e 10', ent: '20, 10 e 3', sem: '45', tol: '2', apos: '5', caixas: [true, true, true, false] }), JSON.stringify(f2));
+      await digitarNosAvisos(page, 'tol', '3'); await salvarAvisos(page, 1100);
+      const c2 = chamadas(S, 'avisos');
+      confere('mexer só na tolerância (do aviso desligado) grava só a tolerância, com o carimbo do ajuste anterior', c2.length === 2 && ordenado(c2[1].corpo.p_dados) === ordenado({ pagamento_tolerancia_dias: 3 }) && c2[1].corpo.p_atualizado_em === carimboDoAjuste1, JSON.stringify(c2[1]));
+      // ── "Voltar aos padrões": põe os de partida na janela, sem gravar; só grava ao salvar, e só o que difere do que vale ──
+      await abrirJanelaDosAvisos(page);
+      await clicarBotao(page, 'Voltar aos padrões', JANELA_AVISOS); await espera(300);
+      const f3 = await lerJanelaDosAvisos(page);
+      confere('"Voltar aos padrões" põe 60, 30 e 7 · 15 e 5 · 60 · 0 · 15 com as quatro caixas marcadas e some', JSON.stringify(f3) === JSON.stringify({ vig: '60, 30 e 7', ent: '15 e 5', sem: '60', tol: '0', apos: '15', caixas: [true, true, true, true] }) && !(await botoesDaJanelaDosAvisos(page)).includes('Voltar aos padrões'), JSON.stringify(f3));
+      confere('e ainda não gravou nada (só vale depois de "Salvar os avisos")', chamadas(S, 'avisos').length === 2);
+      await salvarAvisos(page, 1100);
+      const c3 = chamadas(S, 'avisos');
+      confere('ao salvar os padrões vão só as seis coisas que diferem do que valia (as caixas da vigência, da entrega e do "sem empenho" não mudaram e ficam de fora)', c3.length === 3 && ordenado(c3[2].corpo.p_dados) === ordenado({ vigencia_dias: [60, 30, 7], entrega_dias: [15, 5], dias_apos: 15, sem_empenho_dias: 60, pagamento_ativo: true, pagamento_tolerancia_dias: 0 }), JSON.stringify(c3[2]));
+      // ── fechar sem perder: sem mudança fecha direto; com mudança pergunta ──
+      await abrirJanelaDosAvisos(page);
+      await clicarBotao(page, 'Cancelar', `${JANELA_AVISOS} .acn-modal-rodape`); await espera(400);
+      confere('"Cancelar" sem ter mexido em nada fecha direto, sem pergunta', !(await janelaDosAvisosAberta(page)) && !(await page.$('.acn-dialogo')));
+      await abrirJanelaDosAvisos(page);
+      await digitarNosAvisos(page, 'apos', '9');
+      await clicarBotao(page, 'Cancelar', `${JANELA_AVISOS} .acn-modal-rodape`); await esperarPergunta(page);
+      const pergunta = await page.$eval('.acn-dialogo', e => e.innerText.replace(/\s+/g, ' ').trim());
+      confere('com o que foi digitado, "Cancelar" pergunta antes ("O que foi mexido ainda não foi gravado e se perde. Fechar mesmo assim?")', /O que foi mexido ainda não foi gravado e se perde\./.test(pergunta) && /Fechar mesmo assim\?/.test(pergunta), pergunta);
+      await clicarBotao(page, 'Cancelar', '.acn-dialogo'); await espera(400);
+      confere('responder "Cancelar" à pergunta mantém a janela aberta com o que foi digitado', (await janelaDosAvisosAberta(page)) && (await lerJanelaDosAvisos(page)).apos === '9', JSON.stringify(await lerJanelaDosAvisos(page)));
+      await page.keyboard.press('Escape'); await esperarPergunta(page);
+      confere('a tecla Esc faz a mesma pergunta', !!(await page.$('.acn-dialogo')));
+      await clicarBotao(page, 'Sim, continuar', '.acn-dialogo'); await espera(500);
+      confere('"Sim, continuar" fecha a janela sem gravar nada (continuam 3 chamadas)', !(await janelaDosAvisosAberta(page)) && chamadas(S, 'avisos').length === 3, String(chamadas(S, 'avisos').length));
+      confere('toda gravação foi a função dos avisos (nunca insert ou update direto na tabela)', gravadas(gravacoes).length === 3 && gravadas(gravacoes).every(g => /\/rpc\/licitacao_alertas_config_gravar/.test(g.url)), JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor();
+    await cenario('V4 Avisos, as recusas do banco: quem não pode ajustar (LC001), o erro do banco, a resposta sem o formato, a falha da rede, o clique duplo e outra pessoa que ajustou antes (LC002, "Ler os dados de novo" sem desfazer o ajuste dela)', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirListaDosAvisos(page);
+      await abrirJanelaDosAvisos(page);
+      // ── A: a pessoa perdeu o direito de ajustar (LC001): a frase do banco, sem "Ler os dados de novo", e o digitado fica ──
+      await digitarNosAvisos(page, 'vig', '45');
+      S.respostaDaProximaGravacaoDosAvisos = { ok: false, codigo: 'LC001', erro: 'Só o Admin e o Gerente de Licitações ajustam os avisos das atas e dos contratos.', reler: false };
+      await salvarAvisos(page, 700);
+      let fx = await faixaDaJanelaDosAvisos(page);
+      confere('LC001: a faixa vermelha traz a frase do banco, a janela fica aberta, o digitado fica e NÃO há "Ler os dados de novo"', (await janelaDosAvisosAberta(page)) && fx.length === 1 && fx[0] === 'Só o Admin e o Gerente de Licitações ajustam os avisos das atas e dos contratos.'
+        && (await lerJanelaDosAvisos(page)).vig === '45' && !(await botoesDaJanelaDosAvisos(page)).includes('Ler os dados de novo'), JSON.stringify({ fx, f: await lerJanelaDosAvisos(page) }));
+      // ── B: o banco recusa um valor que a tela deixou passar (LC011): a frase dele e o digitado fica ──
+      S.respostaDaProximaGravacaoDosAvisos = { ok: false, codigo: 'LC011', erro: 'Cada dia do aviso de vigência tem de estar entre 1 e 365.', reler: false };
+      await salvarAvisos(page, 700);
+      fx = await faixaDaJanelaDosAvisos(page);
+      confere('LC011: a faixa traz a frase do banco e nada se perde', fx.length === 1 && fx[0] === 'Cada dia do aviso de vigência tem de estar entre 1 e 365.' && (await lerJanelaDosAvisos(page)).vig === '45', JSON.stringify(fx));
+      // ── C: a resposta vem "ok" mas sem a configuração: o banco não confirmou nada ──
+      S.respostaDaProximaGravacaoDosAvisos = { ok: true, pode_ajustar: true };
+      await salvarAvisos(page, 700);
+      fx = await faixaDaJanelaDosAvisos(page);
+      confere('resposta "ok" sem a configuração: a tela NÃO diz que gravou ("O banco não respondeu o que era esperado.") e a janela fica aberta', (await janelaDosAvisosAberta(page)) && fx.length === 1 && fx[0] === 'O banco não respondeu o que era esperado.' && !(await toasts(page)).some(t => t === FRASE_AJUSTADO), JSON.stringify({ fx, t: await toasts(page) }));
+      // ── D: a rede cai na gravação ──
+      S.respostaDaProximaGravacaoDosAvisos = { __http: { status: 500, body: { code: 'XX000', message: 'falha simulada da gravação', details: null, hint: null } } };
+      await salvarAvisos(page, 900);
+      fx = await faixaDaJanelaDosAvisos(page);
+      confere('erro do servidor: faixa vermelha, janela aberta e o digitado fica (nada é dado como gravado)', (await janelaDosAvisosAberta(page)) && fx.length === 1 && fx[0].length > 0 && (await lerJanelaDosAvisos(page)).vig === '45' && !(await toasts(page)).some(t => t === FRASE_AJUSTADO), JSON.stringify({ fx }));
+      confere('a recusa não grava nada: a configuração do servidor segue com os dias de partida', JSON.stringify(S.avisos.config.vigencia_dias) === JSON.stringify([60, 30, 7]), JSON.stringify(S.avisos.config));
+      // ── E: o clique duplo no "Salvar" grava UMA vez ──
+      const chamadasAntesDoClique = chamadas(S, 'avisos').length;
+      await page.evaluate((s) => { const b = [...document.querySelectorAll(`${s} .acn-modal-rodape button`)].find(x => x.innerText.trim() === 'Salvar os avisos'); b.click(); b.click(); }, JANELA_AVISOS);
+      await espera(1200);
+      confere('o clique duplo em "Salvar os avisos" chama o banco UMA vez, a janela fecha e o ajuste vale', chamadas(S, 'avisos').length === chamadasAntesDoClique + 1 && !(await janelaDosAvisosAberta(page)) && JSON.stringify(S.avisos.config.vigencia_dias) === '[45]', JSON.stringify({ antes: chamadasAntesDoClique, depois: chamadas(S, 'avisos').length, cfg: S.avisos.config.vigencia_dias }));
+      // ── F: outra pessoa ajustou antes (LC002) ──
+      const carimboDaMinha = S.avisos.config.atualizado_em;
+      await abrirJanelaDosAvisos(page);
+      await digitarNosAvisos(page, 'vig', '90 e 10');
+      S.aoGravarAvisos = () => { S.avisos.config = { ...S.avisos.config, entrega_dias: [25, 7], dias_apos: 30, atualizado_por_nome: 'Beltrana', atualizado_em: '2026-12-01T10:00:00.000001+00:00' }; };
+      const leiturasAntes = S.leiturasDosAvisos;
+      await salvarAvisos(page, 900);
+      fx = await faixaDaJanelaDosAvisos(page);
+      confere('LC002: a faixa diz que outra pessoa ajustou antes, traz o botão "Ler os dados de novo" e a janela fica aberta com o digitado', (await janelaDosAvisosAberta(page)) && fx.length === 1 && fx[0].startsWith('Outra pessoa ajustou os avisos depois que você abriu.')
+        && (await botoesDaJanelaDosAvisos(page)).includes('Ler os dados de novo') && (await lerJanelaDosAvisos(page)).vig === '90 e 10', JSON.stringify({ fx, bs: await botoesDaJanelaDosAvisos(page) }));
+      confere('a gravação recusada levou o carimbo de antes (o que a tela tinha lido)', chamadas(S, 'avisos').at(-1).corpo.p_atualizado_em === carimboDaMinha, JSON.stringify(chamadas(S, 'avisos').at(-1).corpo));
+      await foto(page, 'avisos_janela_ler_de_novo');
+      await clicarBotao(page, 'Ler os dados de novo', JANELA_AVISOS); await espera(1200);
+      const f4 = await lerJanelaDosAvisos(page);
+      confere('"Ler os dados de novo" lê o banco UMA vez, tira a faixa e NÃO fecha a janela', S.leiturasDosAvisos === leiturasAntes + 1 && (await faixaDaJanelaDosAvisos(page)).length === 0 && (await janelaDosAvisosAberta(page)), `${S.leiturasDosAvisos}/${leiturasAntes}`);
+      confere('o que a pessoa mexeu (a vigência, "90 e 10") fica como digitou e o que ela NÃO tocou passa a mostrar o ajuste da outra pessoa (entrega "25 e 7", "depois da data" 30)', f4.vig === '90 e 10' && f4.ent === '25 e 7' && f4.apos === '30' && f4.sem === '60' && f4.tol === '0', JSON.stringify(f4));
+      await salvarAvisos(page, 1100);
+      const ult = chamadas(S, 'avisos').at(-1).corpo;
+      confere('ao salvar de novo vai SÓ a vigência (o ajuste da outra pessoa não é desfeito) e com o carimbo NOVO', ordenado(ult.p_dados) === ordenado({ vigencia_dias: [90, 10] }) && ult.p_atualizado_em === '2026-12-01T10:00:00.000001+00:00', JSON.stringify(ult));
+      const l4 = await linhasDoCartaoDosAvisos(page);
+      confere('o cartão mostra os dois ajustes juntos (a vigência de quem salvou e a entrega e o "depois da data" da outra pessoa)', l4[0].texto === 'Avisa 90 e 10 dias antes do fim da vigência e continua por mais 30 dias depois do fim. Cada etapa tem o seu "Já cuidei".' && l4[1].texto === 'Avisa 25 e 7 dias antes da data limite de cada empenho que ainda deve item e continua por mais 30 dias depois dela.', JSON.stringify(l4));
+      confere('nenhuma gravação fora da função dos avisos', gravadas(gravacoes).every(g => /\/rpc\/licitacao_alertas_config_gravar/.test(g.url)), JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  const AVISO = (n, chave, texto, extra = {}) => ({ id: uuid(9000 + n), mencionado_id: 'x', contexto: 'calendario', contexto_id: chave, texto_trecho: texto, mencionante_nome: 'Sistema', criado_em: new Date(Date.now() - n * 60000).toISOString(), resolvida: false, lida: false, aba_destino: 'licitacoes', ...extra });
+  const semearAvisosDoPainel = (S) => {
+    S.simularMencoes = true;
+    S.mencoes = [
+      AVISO(1, `contrato_vigencia:${ATA}#60:${dia(45)}`, 'Ata 001/2026 vence em 45 dias. Confira a vigência: prorrogue ou encerre.'),
+      AVISO(2, `contrato_vigencia:${CONTRATO}#7:${dia(1)}`, 'Contrato 45/2025 vence amanhã. Confira a vigência: prorrogue ou encerre.'),
+      AVISO(3, `contrato_vigencia:${CONTRATO}#7:${dia(-3)}`, 'Contrato 45/2025 venceu há 3 dias. Confira a vigência: prorrogue ou encerre.'),
+      AVISO(4, `contrato_entrega:${ATA}#${eid(1)}#5:${dia(0)}`, 'Empenho 2026NE000101 da Ata 001/2026: a data limite de entrega é hoje e ainda faltam itens.'),
+      AVISO(5, `contrato_entrega:${ATA}#${eid(2)}#5:${dia(-2)}`, 'Empenho 2026NE000102 da Ata 001/2026: a data limite de entrega passou há 2 dias e ainda faltam itens.'),
+      AVISO(6, `contrato_sem_empenho:${CONTRATO}:${dia(20)}`, 'Contrato 45/2025 vence em 20 dias e ainda não tem nenhum empenho registrado.'),
+      AVISO(7, `contrato_sem_empenho:${ATA}:${dia(-4)}`, 'Ata 001/2026 venceu há 4 dias sem nenhum empenho registrado.'),
+      AVISO(8, `contrato_pagamento:${ATA}:${dia(-3)}`, 'Ata 001/2026: 2 notas fiscais estão com o pagamento atrasado (NF 1001; NF 1002). Confira com o órgão e registre o pagamento quando chegar.'),
+      AVISO(9, `licitacao:${V[0].id}#disputa:${dia(0)}`, 'Licitação com a disputa marcada para hoje.'),
+      AVISO(10, `licitacao:${V[1].id}#disputa:${dia(-1)}`, 'Licitação com a disputa de ontem.'),
+    ];
+  };
+  const abrirPainelDosAvisos = async (page) => {
+    await page.evaluate(() => { const n = [...document.querySelectorAll('.acn-notif')].find(x => { const r = x.querySelector('.acn-rotulo'); return !!r && r.textContent.trim() === 'Avisos'; }); if (!n) throw new Error('não achei o botão Avisos'); n.click(); });
+    await page.waitForSelector('.acn-gav-painel[aria-label="Avisos"]', { timeout: 20000 });
+    await page.waitForFunction(() => { const p = document.querySelector('.acn-gav-painel'); return !!p && !p.innerText.includes('Carregando'); }, { timeout: 20000 });
+    await espera(500);
+  };
+  const itensDoPainelDosAvisos = (page) => page.evaluate(() => [...document.querySelectorAll('.acn-gav-painel .acn-avo-item')].map(i => {
+    const s = i.querySelector('.acn-selo');
+    return { desc: i.querySelector('.acn-avo-desc').innerText.trim(), selo: s ? s.innerText.trim() : null, tom: s ? s.getAttribute('data-acn-familia') : null, texto: i.querySelector('.acn-avo-texto').innerText.replace(/\s+/g, ' ').trim() };
+  }));
+  const clicarNoAvisoDoPainel = (page, quemTem, botao) => page.evaluate((q, b) => {
+    const i = [...document.querySelectorAll('.acn-gav-painel .acn-avo-item')].find(x => x.innerText.includes(q));
+    if (!i) throw new Error('aviso não achado no painel: ' + q);
+    const bt = [...i.querySelectorAll('button')].find(x => x.innerText.trim() === b);
+    if (!bt) throw new Error('botão não achado no aviso: ' + b);
+    bt.click();
+  }, quemTem, botao);
+
+  {
+    const S = novoServidor(); semearAvisosDoPainel(S);
+    await cenario('V5 Avisos, o painel Avisos: o selo diz a verdade para cada etapa ("Vence em 45 dias", "Vence amanhã", "Vigência vencida", "Entrega atrasada", "Pagamento atrasado"), as outras fontes seguem como eram, "Já cuidei" e "Abrir" (o pagamento abre as notas)', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirLink(page, '#/inicio'); await espera(1200);
+      await abrirPainelDosAvisos(page);
+      const it = await itensDoPainelDosAvisos(page);
+      const esperado = [
+        ['Vigência de ata ou contrato', 'Vence em 45 dias', 'atencao'], ['Vigência de ata ou contrato', 'Vence amanhã', 'atencao'], ['Vigência de ata ou contrato', 'Vigência vencida', 'erro'],
+        ['Entrega de empenho (ata ou contrato)', 'Vence hoje', 'atencao'], ['Entrega de empenho (ata ou contrato)', 'Entrega atrasada', 'erro'],
+        ['Ata ou contrato sem empenho', 'Vence em 20 dias', 'atencao'], ['Ata ou contrato sem empenho', 'Vigência vencida', 'erro'],
+        ['Pagamento de nota fiscal (ata ou contrato)', 'Pagamento atrasado', 'erro'],
+        ['Licitação', 'Vence hoje', 'atencao'], ['Licitação', 'Data vencida', 'erro'],
+      ];
+      confere('o painel mostra os 10 avisos de data, cada um com o nome da fonte, o selo e a cor certos (vermelho só para o que já passou ou está atrasado; âmbar para o que ainda vem)', it.length === 10 && esperado.every((e, i) => it[i].desc === e[0] && it[i].selo === e[1] && it[i].tom === e[2]), JSON.stringify(it.map(x => [x.desc, x.selo, x.tom])));
+      confere('o texto do aviso é o que o banco gravou (a vigência de 45 dias diz "vence em 45 dias"; o pagamento lista as notas)', it[0].texto.startsWith('Ata 001/2026 vence em 45 dias.') && /NF 1001; NF 1002/.test(it[7].texto), JSON.stringify([it[0].texto, it[7].texto]));
+      const dica = await page.$eval('.acn-gav-painel .acn-avo-item .acn-avo-pe button', b => b.title);
+      confere('o "Já cuidei" diz que a próxima etapa do aviso avisa de novo (vigência e entrega)', /próxima etapa do aviso \(vigência e entrega de ata ou contrato\)/.test(dica), dica);
+      await foto(page, 'avisos_painel');
+      // ── "Já cuidei" no aviso de 45 dias: some da lista e grava só esse ──
+      await clicarNoAvisoDoPainel(page, 'vence em 45 dias', 'Já cuidei'); await espera(1000);
+      const it2 = await itensDoPainelDosAvisos(page);
+      const ja = chamadas(S, 'ja_cuidei');
+      confere('"Já cuidei" tira só esse aviso do painel e grava só o id dele, marcando a pessoa que cuidou', it2.length === 9 && !it2.some(x => x.selo === 'Vence em 45 dias') && ja.length === 1 && ja[0].ids.length === 1 && ja[0].ids[0] === uuid(9001) && ja[0].corpo.resolvida === true, JSON.stringify({ n: it2.length, ja }));
+      // ── "Abrir" no pagamento atrasado: a página da ata, já na aba das notas, em UM passo do histórico ──
+      const h0 = await historico(page);
+      await clicarNoAvisoDoPainel(page, 'pagamento atrasado', 'Abrir');
+      await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await esperarPainel(page);
+      const abas = await abasDeDentro(page);
+      confere('"Abrir" no aviso de pagamento abre a PÁGINA da ata já na aba "Notas fiscais" (o endereço leva "?aba=notas") e o painel se fecha', (await hash(page)) === `#/licitacoes/contrato/${ATA}?aba=notas` && abas.find(a => a.ativa).r === 'Notas fiscais' && !(await page.$('.acn-gav-painel')), JSON.stringify({ h: await hash(page), abas }));
+      confere('abrir foi UM passo do histórico (trocar para a aba das notas não cria passo)', (await historico(page)) === h0 + 1, `${h0} -> ${await historico(page)}`);
+      await foto(page, 'avisos_abre_notas');
+      // ── a página já aberta em outra aba: o aviso de pagamento leva às notas sem recarregar ──
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
+      confere('de volta à aba "Itens e saldo"', (await hash(page)) === `#/licitacoes/contrato/${ATA}?aba=itens`, await hash(page));
+      await abrirPainelDosAvisos(page);
+      await clicarNoAvisoDoPainel(page, 'pagamento atrasado', 'Abrir'); await espera(1200);
+      const abas2 = await abasDeDentro(page);
+      confere('com a página da ata JÁ aberta em outra aba, "Abrir" no aviso de pagamento leva às "Notas fiscais" (o endereço volta a "?aba=notas")', abas2.find(a => a.ativa).r === 'Notas fiscais' && (await hash(page)) === `#/licitacoes/contrato/${ATA}?aba=notas`, JSON.stringify({ h: await hash(page), abas2 }));
+      // ── o aviso de vigência abre a página da ata na aba de partida (sem dica) ──
+      await abrirPainelDosAvisos(page);
+      await clicarNoAvisoDoPainel(page, 'Contrato 45/2025 vence amanhã', 'Abrir');
+      await page.waitForFunction((id) => location.hash.startsWith(`#/licitacoes/contrato/${id}`), { timeout: 20000 }, CONTRATO); await espera(900);
+      confere('"Abrir" no aviso de vigência abre a página do contrato certo, na aba de partida (sem "?aba=")', (await hash(page)) === `#/licitacoes/contrato/${CONTRATO}` && (await page.evaluate(() => document.querySelector('.acn-ct-pagina h2').innerText)) === 'Contrato 45/2025', await hash(page));
+      const escritas = gravadas(gravacoes).filter(g => !/\/storage\/v1\/object\/sign\//.test(g.url));   // (pedir o endereço assinado de uma imagem do Início é leitura, mesmo sendo POST)
+      confere('nada foi gravado além do "Já cuidei"', escritas.length === 1 && /\/rest\/v1\/mencoes/.test(escritas[0].url), JSON.stringify(escritas.map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  for (const [nome, largura, altura, toque] of [['celular 360', 360, 740, true], ['celular 390', 390, 844, true], ['tablet 820', 820, 1180, true], ['meia tela 960', 960, 900, false], ['tablet paisagem 1180', 1180, 820, true]]) {
+    const S = novoServidor(); semearAvisosDoPainel(S);
+    await cenario(`V6 Layout em ${nome}: o cartão dos avisos, a janela de ajuste (também com a faixa do "Ler os dados de novo") e o painel Avisos sem rolagem para o lado e com o rodapé à vista`, { largura, altura, toque, simular: S.simular, escritaSimulada: S.escrita }, async ({ page }) => {
+      const n = largura;
+      await abrirListaDosAvisos(page);
+      confere(`${nome}: a lista com o cartão dos avisos sem rolagem lateral da página`, await semRolagemLateral(page), await page.evaluate(() => document.documentElement.scrollWidth + ' x ' + innerWidth));
+      const cart = await page.evaluate((s) => { const c = document.querySelector(s); const r = c.getBoundingClientRect(); const fora = [...c.querySelectorAll('li, button, p')].filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > r.right + 1 || b.left < r.left - 1); }).length; return { dentro: r.left >= -1 && r.right <= innerWidth + 1, fora }; }, CARTAO_AVISOS);
+      confere(`${nome}: o cartão cabe na tela e nada dentro dele passa da borda`, cart.dentro && cart.fora === 0, JSON.stringify(cart));
+      await page.$eval(CARTAO_AVISOS, e => e.scrollIntoView({ block: 'center' })); await espera(300);
+      await foto(page, `layout_avisos_cartao_${n}`);
+      await abrirJanelaDosAvisos(page);
+      let j = await dentroDaTelaDe(page, JANELA_AVISOS);
+      confere(`${nome}: a janela de ajuste cabe na tela, sem campo fora da moldura e com o rodapé à vista`, boaNaTela(j), JSON.stringify(j));
+      await foto(page, `layout_avisos_janela_${n}`);
+      await digitarNosAvisos(page, 'vig', '90 e 10');
+      S.aoGravarAvisos = () => { S.avisos.config = { ...S.avisos.config, dias_apos: 30, atualizado_por_nome: 'Beltrana', atualizado_em: '2026-12-01T10:00:00.000001+00:00' }; };
+      await salvarAvisos(page, 900);
+      confere(`${nome}: com a faixa vermelha e o botão "Ler os dados de novo" (outra pessoa ajustou antes) a janela continua cabendo e o botão fica na tela`, boaNaTela(await dentroDaTelaDe(page, JANELA_AVISOS)) && (await botoesDaJanelaDosAvisos(page)).includes('Ler os dados de novo'), JSON.stringify(await dentroDaTelaDe(page, JANELA_AVISOS)));
+      await foto(page, `layout_avisos_janela_faixa_${n}`);
+      await page.keyboard.press('Escape'); await esperarPergunta(page);
+      await clicarBotao(page, 'Sim, continuar', '.acn-dialogo'); await espera(500);
+      confere(`${nome}: de volta à lista, sem rolagem lateral`, await semRolagemLateral(page));
+      // ── o painel Avisos com os dez avisos ──
+      await abrirPainelDosAvisos(page);
+      const pn = await page.evaluate(() => {
+        const p = document.querySelector('.acn-gav-painel'); const r = p.getBoundingClientRect();
+        const fora = [...p.querySelectorAll('.acn-avo-item, .acn-selo, .acn-avo-pe button')].filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > r.right + 1 || b.left < r.left - 1); }).length;
+        return { dentro: r.left >= -1 && r.right <= innerWidth + 1, semRolagem: p.scrollWidth <= p.clientWidth + 1, fora };
+      });
+      confere(`${nome}: o painel Avisos cabe na tela, sem rolagem para o lado e com os selos e botões dentro da moldura`, pn.dentro && pn.semRolagem && pn.fora === 0, JSON.stringify(pn));
+      await foto(page, `layout_avisos_painel_${n}`);
     });
   }
 

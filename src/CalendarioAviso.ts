@@ -11,7 +11,7 @@ import { abrirDemandaPeloEndereco } from './DemandaNoEndereco';
 import { abrirOpPeloEndereco } from './OpNoEndereco';
 import { ehCodigoInterno } from './Rotas';
 
-export type AlvoDoAviso = { contexto: 'licitacao' | 'crm' | 'compra' | 'demanda_avulsa' | 'sac' | 'terceiro_servico' | 'op' | 'tarefa_financeiro' | 'desenvolvimento' | 'tarefa_engenharia' | 'contrato_vigencia' | 'contrato_entrega'; id: string };
+export type AlvoDoAviso = { contexto: 'licitacao' | 'crm' | 'compra' | 'demanda_avulsa' | 'sac' | 'terceiro_servico' | 'op' | 'tarefa_financeiro' | 'desenvolvimento' | 'tarefa_engenharia' | 'contrato_vigencia' | 'contrato_entrega' | 'contrato_sem_empenho' | 'contrato_pagamento'; id: string };
 
 // Só entram as fontes cuja tela de origem comprovadamente abre o registro pelo id (licitação e CRM pelo `analise:abrir-origem`; compra,
 // demanda avulsa, OS do SAC e serviço de terceiro pelo `acn:abrir-registro`). As outras fontes do calendário (chegada de veículo, entrega de OP, vistoria,
@@ -38,8 +38,12 @@ const CONTEXTO_DA_FONTE: Record<string, AlvoDoAviso['contexto']> = {
   op_chegada_veiculo: 'op',
   // L2 (30/11/2026): o fim da vigência de uma ata ou contrato guarda o código do instrumento; ele tem página e endereço próprios (`#/licitacoes/contrato/<código>`)
   contrato_vigencia: 'contrato_vigencia',
-  // L3b (30/11/2026): a data limite de entrega de um empenho guarda `<instrumento>#<empenho>` (e o aviso, `…#15` ou `…#5`); o que vem antes do primeiro "#" é o instrumento, que abre na própria página
+  // L3b (30/11/2026): a data limite de entrega de um empenho guarda `<instrumento>#<empenho>` (e o aviso, `<instrumento>#<empenho>#<etapa>`); o que vem antes do primeiro "#" é o instrumento, que abre na própria página
   contrato_entrega: 'contrato_entrega',
+  // L5 (01/12/2026): o aviso de vigência passou a ter UMA chave por etapa (`<instrumento>#60`, `#30`, `#7`: o "Já cuidei" de uma etapa não cala as outras); a ata ou o contrato sem nenhum empenho e a nota com o
+  // pagamento atrasado guardam só o código do instrumento (um aviso por ata). O de pagamento abre a página já na aba "Notas fiscais" (ver `REGISTRO_DO_CONTEXTO`, em Rotas.ts)
+  contrato_sem_empenho: 'contrato_sem_empenho',
+  contrato_pagamento: 'contrato_pagamento',
 };
 
 // Nome da fonte para o cabeçalho do aviso no painel Avisos (a chave começa pela fonte).
@@ -65,6 +69,8 @@ const ROTULO_DA_FONTE: Record<string, string> = {
   ponto_dia: 'Ponto a ajustar na Secullum',
   contrato_vigencia: 'Vigência de ata ou contrato',
   contrato_entrega: 'Entrega de empenho (ata ou contrato)',
+  contrato_sem_empenho: 'Ata ou contrato sem empenho',
+  contrato_pagamento: 'Pagamento de nota fiscal (ata ou contrato)',
 };
 
 export function rotuloDoAvisoDoCalendario(chave: string | null | undefined): string {
@@ -76,6 +82,33 @@ export function rotuloDoAvisoDoCalendario(chave: string | null | undefined): str
 export function diaDoAvisoDoCalendario(chave: string | null | undefined): string {
   const m = String(chave || '').match(/(\d{4}-\d{2}-\d{2})$/);
   return m ? m[1] : '';
+}
+
+/** O que o selo do aviso diz: `texto` e o `tom` (vermelho se a data já passou; âmbar se é hoje ou ainda vai chegar). */
+export type SituacaoDoAviso = { texto: string; tom: 'erro' | 'atencao' };
+
+/** Quantos dias faltam de `hoje` até `dia` (os dois AAAA-MM-DD; negativo = a data já passou), contados no calendário, sem fuso; `null` se algum dos dois não é uma data. */
+export function diasAteODia(hoje: string, dia: string): number | null {
+  const a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(hoje || ''));
+  const b = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dia || ''));
+  if (!a || !b) return null;
+  return Math.round((Date.UTC(Number(b[1]), Number(b[2]) - 1, Number(b[3])) - Date.UTC(Number(a[1]), Number(a[2]) - 1, Number(a[3]))) / 86400000);
+}
+
+/**
+ * O selo do aviso no painel Avisos (L5, 01/12/2026). Até a L4c todo aviso chegava no dia da data ou depois, e o selo só dizia "Vence hoje" ou "Data vencida"; o aviso de vigência de uma ata ou contrato agora
+ * chega ANTES (60, 30 e 7 dias antes do fim) e o painel dizia "Vence hoje" para o que ainda faltava 60 dias. A data é a do fim da chave (`fonte:ref:AAAA-MM-DD`).
+ * Vigência e ata sem empenho vencidas dizem "Vigência vencida"; a entrega, "Entrega atrasada"; o pagamento (a data da chave é a do último previsto vencido) é sempre "Pagamento atrasado"; as outras fontes
+ * seguem como sempre foram ("Data vencida" e "Vence hoje"). Chave sem data legível continua valendo como "Vence hoje".
+ */
+export function situacaoDoAvisoDoCalendario(chave: string | null | undefined, hoje: string): SituacaoDoAviso {
+  const fonte = String(chave || '').split(':')[0];
+  if (fonte === 'contrato_pagamento') return { texto: 'Pagamento atrasado', tom: 'erro' };
+  const dias = diasAteODia(hoje, diaDoAvisoDoCalendario(chave));
+  if (dias === null) return { texto: 'Vence hoje', tom: 'atencao' };
+  if (dias < 0) return { texto: fonte === 'contrato_vigencia' || fonte === 'contrato_sem_empenho' ? 'Vigência vencida' : fonte === 'contrato_entrega' ? 'Entrega atrasada' : 'Data vencida', tom: 'erro' };
+  if (dias === 0) return { texto: 'Vence hoje', tom: 'atencao' };
+  return { texto: dias === 1 ? 'Vence amanhã' : `Vence em ${dias} dias`, tom: 'atencao' };
 }
 
 /**

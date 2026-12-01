@@ -2,7 +2,7 @@
 // Datas só de DIA (AAAA-MM-DD) saem de texto, nunca de `new Date(texto)` (a meia-noite de Londres é o dia anterior no Brasil); instantes (criado_em, historico[].em) usam o relógio da pessoa.
 import React from 'react';
 import { Selo } from './Interface';
-import { rotuloDoPeriodo } from './TerceirosFluxo';
+import { rotuloDoPeriodo, corDoTipo } from './TerceirosFluxo';
 
 const PARTES_DA_DATA = /^(\d{4})-(\d{2})-(\d{2})/;
 
@@ -27,6 +27,11 @@ export function textoDoDia(s: any): string {
   if (s.status === 'realizado') return s.data_realizada ? `Feito em ${diaCurto(s.data_realizada)}` : 'Realizado';
   if (s.status === 'cancelado') return s.cancelado_em ? `Cancelado em ${diaDoInstante(s.cancelado_em)}` : 'Cancelado';
   return s.data_desejada ? `Desejado para ${diaCurto(s.data_desejada)}` : 'Sem data desejada';
+}
+
+/** A etiqueta pequena do tipo do serviço, com uma cor por tipo para achar de relance (a cor sai do nome do tipo: `corDoTipo`). */
+export function EtiquetaDoTipo({ nome }: { nome?: string | null }) {
+  return <span className={`acn-terc-tipo t${corDoTipo(nome)}`} title={`Tipo de serviço: ${nome || 'tipo removido'}`}>{nome || 'Tipo removido'}</span>;
 }
 
 /** Os selos calculados do serviço (a cor é a família do design system: erro = vermelho, atenção = âmbar). */

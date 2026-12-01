@@ -14,7 +14,7 @@ import { OplDetalheModal } from './AcnTabShared';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Selo, Faixa, hojeISO } from './Interface';
 import Icone from './Icone';
-import { abrirRegistroDoAviso, diaDoAvisoDoCalendario, rotuloDoAvisoDoCalendario } from './CalendarioAviso';
+import { abrirRegistroDoAviso, rotuloDoAvisoDoCalendario, situacaoDoAvisoDoCalendario } from './CalendarioAviso';
 import { mdiBullhornOutline, mdiTrashCanOutline, mdiClose, mdiWrenchOutline, mdiOpenInNew, mdiCheck } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 
@@ -188,18 +188,17 @@ export default function AvisosOpPanel({ currentUser, onClose, onCountChange, onC
           )}
           {datas.length > 0 && <div className="acn-label">Datas para cuidar</div>}
           {datas.map(a => {
-            const dia = diaDoAvisoDoCalendario(a.contexto_id);
-            const vencido = !!dia && dia < hojeISO();
+            const situacao = situacaoDoAvisoDoCalendario(a.contexto_id, hojeISO());   // L5: o aviso de ata ou contrato chega antes da data ("Vence em 45 dias")
             return (
               <div key={a.id} className="acn-avo-item">
                 <div className="acn-avo-cab">
                   <span className="acn-avo-desc">{rotuloDoAvisoDoCalendario(a.contexto_id)}</span>
-                  <Selo familia={vencido ? 'erro' : 'atencao'} ponto={false}>{vencido ? 'Data vencida' : 'Vence hoje'}</Selo>
+                  <Selo familia={situacao.tom} ponto={false}>{situacao.texto}</Selo>
                   <span className="acn-ajuda acn-avo-quando">{fmtDT(a.criado_em)}</span>
                 </div>
                 <div className="acn-avo-texto">{a.texto_trecho}</div>
                 <div className="acn-avo-pe">
-                  <Botao pequeno icone={mdiCheck} onClick={() => dispensarUm(a)} title="Já cuidei: o aviso some e não volta (só volta se a data do item mudar)">Já cuidei</Botao>
+                  <Botao pequeno icone={mdiCheck} onClick={() => dispensarUm(a)} title="Já cuidei: este aviso some e não volta. Só aparece de novo se a data do item mudar ou se chegar a próxima etapa do aviso (vigência e entrega de ata ou contrato)">Já cuidei</Botao>
                   <Botao pequeno icone={mdiOpenInNew} className="acn-avo-abrir" onClick={() => abrirData(a)}>Abrir</Botao>
                 </div>
               </div>

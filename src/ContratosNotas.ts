@@ -1,7 +1,7 @@
 // As notas fiscais da ata ou do contrato (L4b, 01/12/2026, PLANO_LICITACOES_CONTRATOS.md): as regras, todas puras (sem banco e sem tela).
 // A nota é lançada à mão contra UM empenho (e, se a pessoa quiser, contra a ENTREGA dele que ela cobre) e tem o pagamento acompanhado em três campos: "pagamento previsto até", "pago em" e
 // "valor recebido". A situação do pagamento (A receber, Atrasada, Paga) é DERIVADA das datas na leitura, como o prazo da OP e o aviso do frete: nada de "atrasada" gravada que fique velha
-// na manhã seguinte. Só selo e filtro: SEM alerta no Calendário nem no painel Avisos (a pergunta 12 da gerente segue sem resposta; decidido com o usuário em 01/12/2026).
+// na manhã seguinte. A nota só tem selo e filtro; o aviso de pagamento atrasado (UM por ata, no painel Avisos, sem valores) nasceu na L5, em 01/12/2026, e vive em ContratosAvisos.ts e na rotina do banco.
 // As regras de gravação repetem as das funções do banco `licitacao_nota_gravar` (códigos LN010 a LN030) e `licitacao_nota_cancelar` (LN040 a LN042): o banco não confia na tela, e a tela
 // avisa antes de ir ao banco. O que a tela mostra pode estar velho (outra pessoa pode ter mexido depois que a janela abriu); quem decide é o banco, que trava a ata e confere de verdade.
 // Dinheiro (o valor da nota, o valor recebido e, desde a L4c, o PDF e o XML da nota, que trazem o valor) só existe para quem vê valores; as somas são feitas em centavos inteiros. Datas sempre como texto AAAA-MM-DD (nunca `new Date(texto)`

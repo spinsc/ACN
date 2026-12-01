@@ -11,10 +11,10 @@
 // L4c (01/12/2026): a aba "Documentos" ganhou conteúdo (PDF assinado, nota de empenho, termo aditivo, garantia, ofício e comprovante de entrega, cada um ligável a UM registro da ata). Os documentos vêm
 // na MESMA leitura e valem para a aba e para o resumo do alto; quem não tem a caixa "Ver valores" não recebe os que mostram valores (a página sabe só QUANTOS são) nem o PDF e o XML das notas.
 // Todas as abas de dentro têm conteúdo agora: não sobrou aba que "chega numa etapa seguinte".
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { mdiArrowLeft, mdiFileDocumentEditOutline, mdiFilePlusOutline, mdiLink, mdiOpenInNew } from '@mdi/js';
 import { Abas, Botao, Faixa, Selo, hojeISO } from './Interface';
-import { copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';
+import { consumirDicaDeAbertura, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { resumoDasEntregas } from './ContratosEntregas';
 import {
@@ -71,6 +71,17 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
 }) {
   // a aba de dentro mora no endereço (`?aba=itens`); só vale enquanto o endereço é o da página de uma ata ou contrato (a janela de uma licitação aberta por cima não a mexe)
   const [aba, setAba] = useFiltroNoEndereco({ tela: 'licitacoes', registro: 'contrato', chave: 'aba', padrao: 'empenhos', validar: v => ABAS_DE_DENTRO.some(a => a.id === v) });
+  // L5 (01/12/2026): o aviso de "pagamento atrasado" (painel Avisos) abre esta página já na aba "Notas fiscais". A troca de tela guardou a dica (de uso único, vale 15 s) e quem abre a página a consome ao montar;
+  // com a página desta ata JÁ aberta ela não monta de novo, e o recado chega pelo evento que o botão "Abrir" do aviso dispara (o recado ainda está em `__acnDeepLink` enquanto o evento corre).
+  useEffect(() => { if (consumirDicaDeAbertura('licitacoes', 'contrato', i.id) === 'notas') setAba('notas'); }, [i.id]);
+  useEffect(() => {
+    const aoAbrir = () => {
+      const recado = window.__acnDeepLink as { contexto?: unknown; contextoId?: unknown } | null | undefined;
+      if (recado && recado.contexto === 'contrato_pagamento' && String(recado.contextoId ?? '').toLowerCase() === String(i.id).toLowerCase()) setAba('notas');
+    };
+    window.addEventListener('acn:abrir-registro', aoAbrir);
+    return () => window.removeEventListener('acn:abrir-registro', aoAbrir);
+  }, [i.id, setAba]);
   const hoje = hojeISO();
   const dias = diasAteOFim(i, hoje);
   const fluxo = i.fluxo_entrega ? FLUXOS.find(f => f.valor === i.fluxo_entrega)?.label || i.fluxo_entrega : '';

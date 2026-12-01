@@ -17,6 +17,7 @@ import { textoDoResumoDeSaldo, type ResumoDeEntregas, type ResumoDeSaldo } from 
 import { FILTROS_DE_ENTREGA, passaNoFiltroDeEntrega, textoDasEntregasNaLista, type FiltroDeEntrega } from './ContratosEntregas';
 import { useSaldosDosInstrumentos } from './ContratosItensDados';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
+import { CartaoDosAvisos } from './ContratosAvisosTela';
 import './contratos.css';
 import type { Licitacao } from './DominioTipos';
 
@@ -224,6 +225,9 @@ export function ContratosAtasTab(p: Props) {
                 </div>
               )}
           </div>
+
+          {/* L5 (01/12/2026): os dias dos avisos de vigência, entrega, ata sem empenho e pagamento atrasado, com o botão de ajuste para quem pode */}
+          <CartaoDosAvisos />
         </>
       )}
     </div>

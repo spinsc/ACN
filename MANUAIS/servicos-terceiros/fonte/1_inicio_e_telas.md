@@ -35,6 +35,8 @@ FLUXO: A definir > Agendado > Realizado
 
 Voltar um serviço de coluna ou cancelar **sempre pede um motivo**, que fica no histórico. **Nada se apaga.**
 
+O **título do cartão** é o número do serviço e o da OP (ou da OS) que ele atende, por exemplo **TS-00290 - A1742.2611/01**, e ao lado vai uma **etiqueta colorida com o tipo** (Película, Plotagem, Pintura…; cada tipo tem a sua cor, também na Lista). O cartão de **vários carros** mostra, logo abaixo do título, os números dos serviços (**TS-00290 a TS-00294**), para você conferir o que está juntando antes de **marcar** os serviços e pedir o pagamento de uma nota só.
+
 As colunas **Pagamento solicitado** e **Pago** são **calculadas pela situação da demanda do Financeiro**: o serviço realizado com o pagamento pedido vai para a primeira; quando o Financeiro conclui a demanda, passa para a segunda; se ele cancelar a demanda, o serviço volta para **Realizado** (com o selo **A pagar**). Você pode **arrastar** um serviço realizado para **Pagamento solicitado** (abre a janela do pedido), mas **não** para **Pago**: só o Financeiro dá o pagamento como feito.
 
 Várias coisas **não são colunas**, são **selos** que o sistema calcula sozinho no cartão: *Sem prestador*, *Sem data*, *Atrasado*, *Choque de data*, *Hoje*, *No prestador desde…*, *A pagar*, *Pagamento pedido* e *Pago*. Assim ninguém precisa de um passo a mais para atualizar.

@@ -1,6 +1,6 @@
 // A aba "Empenhos e entregas" da página da ata ou do contrato (L3a, 30/11/2026, PLANO_LICITACOES_CONTRATOS.md): as notas de empenho (NE) que o órgão mandou, uma por linha,
 // com o que pede de cada item, o prazo de entrega e a situação. A L3b (30/11/2026) acrescentou as ENTREGAS: cada empenho mostra se está entregue, parcial, nada entregue ou atrasado, e o botão
-// "Entregas" abre a janela com o que falta de cada item e as entregas já feitas (o alerta de prazo no Calendário é do banco: 15 e 5 dias antes da data limite, enquanto faltar entregar).
+// "Entregas" abre a janela com o que falta de cada item e as entregas já feitas (o alerta de prazo é do banco e os dias antes e depois da data limite são ajustáveis desde a L5: 15 e 5 dias antes e 15 depois é só o ponto de partida; enquanto faltar entregar).
 // O saldo de cada item mora na aba "Itens e saldo" e é conta de leitura sobre os empenhos ATIVOS: cancelar um empenho devolve o saldo, e a adesão (carona) tem conta própria
 // (painel abaixo), contra os limites da ata, que só AVISAM. Dinheiro só com "Ver valores" (decisão de 30/11/2026). Os itens e os empenhos chegam lidos da página (uma leitura só para as duas abas).
 // L4b (01/12/2026): o botão "Notas" de cada empenho leva à aba "Notas fiscais" já filtrada por ele (com a conta das notas ativas do empenho); as notas chegam lidas na mesma leitura da página.
@@ -234,7 +234,7 @@ export function ContratosEmpenhosTab({ instrumento, itens, empenhos, notas, verV
               </table>
             </div>
           )}
-        <p className="acn-ajuda">A data limite é a que o órgão deu para entregar. Registre cada entrega no botão "Entregas" da linha: enquanto faltar entregar algum item, o sistema avisa o perfil Licitações e o responsável pela ata a partir de 15 dias antes da data limite (de novo quando faltarem 5 dias) e segue avisando até 15 dias depois dela, no painel Avisos e no Calendário.</p>
+        <p className="acn-ajuda">A data limite é a que o órgão deu para entregar. Registre cada entrega no botão "Entregas" da linha: enquanto faltar entregar algum item, o sistema avisa o perfil Licitações e o responsável pela ata antes da data limite e segue avisando por alguns dias depois dela, no painel Avisos e no Calendário. Quantos dias antes e depois: no cartão "Quando o sistema avisa", na lista de Contratos e Atas.</p>
       </div>
 
       {aberto && (
