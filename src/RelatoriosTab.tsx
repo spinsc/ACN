@@ -23,22 +23,24 @@ import { temAbaDe } from './ViagemFluxo';
 import { podeVerValores } from './utils/permissoes';
 import { lerEntregasDosPedidos, entregasDoPedido, estaAtrasada, esperadoDaEntrega, itensComPosicao, chaveDaEntrega } from './ComprasEntregas';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './RelatoriosTipos';
+import type { PedidoCompra } from './PedidoCompraTipo';
 
 
 const SETORES_DEMANDA = ['Chicotes','Serralheria','Laboratorio','Compras'];
 const semDado = (v: unknown) => !v || !String(v).trim();
 
-function fmtDt(d: any) { return d ? new Date(d).toLocaleString('pt-BR') : '—'; }
+function fmtDt(d: unknown) { return d ? new Date(d as string).toLocaleString('pt-BR') : '—'; }
 // Etapa 7.33 (R16, resposta do usuário em 01/10/2026): new Date("2026-10-02") é meia-noite de Londres, que no Brasil ainda é o dia 1 — a data de entrada e a previsão de entrega das OPs
 // (colunas do tipo DATE) e a previsão de recebimento das compras (guardada como meia-noite UTC) saíam UM DIA ANTES, em todos os relatórios. O dia sai direto do texto; só a data com hora
 // de verdade (data_abertura, data_entrega…) continua pelo fuso de quem usa. Mesma regra já aplicada na Logística (7.10) e no RH (7.15).
-function fmtData(d: any) {
+function fmtData(d: unknown) {
   if (!d) return '—';
   const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ]00:00(?::00(?:\.0+)?)?(?:Z|\+00(?::?00)?)?)?$/);
   if (m) return `${m[3]}/${m[2]}/${m[1]}`;
-  return new Date(d).toLocaleDateString('pt-BR');
+  return new Date(d as string).toLocaleDateString('pt-BR');
 }
-function fmtH(h: any) { return h != null ? Number(h).toFixed(1)+'h' : '—'; }
+function fmtH(h: unknown) { return h != null ? Number(h).toFixed(1)+'h' : '—'; }
 function iniPeriodo() {
   const d = new Date(); d.setDate(d.getDate()-30);
   return diaISO(d);
@@ -52,10 +54,10 @@ function iniPeriodo() {
 const TOM: Record<string, string> = { neutro:'var(--acn-neutral)', atencao:'var(--acn-warn)', info:'var(--acn-info)', ok:'var(--acn-ok)', erro:'var(--acn-bad)', marca:'var(--acn-brand)' };
 
 // cartões de resumo: { l: rótulo, v: valor, tom, onClick?, apagado? }
-function Indicadores({ itens, carregando = false }: { itens?: any; carregando?: any }) {
+function Indicadores({ itens, carregando = false }: { itens: Livre[]; carregando?: boolean }) {
   return (
     <div className="acn-kpis">
-      {itens.map((k: any) => (
+      {itens.map((k: Livre) => (
         <div key={k.l} className={'acn-kpi' + (k.onClick ? ' clicavel' : '') + (k.apagado ? ' apagado' : '')}
           onClick={k.onClick} role={k.onClick ? 'button' : undefined} tabIndex={k.onClick ? 0 : undefined}>
           <span className="rot"><i style={{ background: TOM[k.tom || 'neutro'] }} />{k.l}</span>
@@ -67,7 +69,7 @@ function Indicadores({ itens, carregando = false }: { itens?: any; carregando?: 
 }
 
 // "De / Até / Filtrar" (+ Imprimir); o que mais o relatório tiver de filtro entra como children
-function FiltroPeriodo({ ini, setIni, fim, setFim, onFiltrar, imprimir = false, children = null }: { ini?: any; setIni?: any; fim?: any; setFim?: any; onFiltrar?: any; imprimir?: any; children?: any }) {
+function FiltroPeriodo({ ini, setIni, fim, setFim, onFiltrar, imprimir = false, children = null }: { ini: string; setIni: (v: string) => void; fim: string; setFim: (v: string) => void; onFiltrar: () => void; imprimir?: boolean; children?: React.ReactNode }) {
   return (
     <div className="acn-filtros acn-filtros-campos">
       <div className="form-group"><label className="acn-label">De</label><input type="date" className="acn-input" value={ini} onChange={e=>setIni(e.target.value)}/></div>
@@ -96,7 +98,7 @@ function RelAreaDemandas() {
   const [setor, setSetor] = useFiltroNoEndereco({ tela: 'relatorios', aba: 'area', chave: 'setor', padrao: 'Chicotes', validar: v => SETORES_DEMANDA.includes(v) });
   const [ini, setIni] = useState(iniPeriodo);
   const [fim, setFim] = useState(hojeISO());
-  const [dados, setDados] = useState<any[]>([]);
+  const [dados, setDados] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
 
   const buscar = async () => {
@@ -186,7 +188,7 @@ function RelAreaDemandas() {
 function RelProducao() {
   const [ini, setIni] = useState(iniPeriodo);
   const [fim, setFim] = useState(hojeISO());
-  const [ops, setOps] = useState<any[]>([]);
+  const [ops, setOps] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [agrupar, setAgrupar] = useState(true);
 
@@ -206,12 +208,12 @@ function RelProducao() {
   useEffect(()=>{ buscar(); },[]);
 
   // agrupa por responsavel
-  const porResp: Record<string, any[]> = ops.reduce((acc: Record<string, any[]>, o) => {
+  const porResp: Record<string, Livre[]> = ops.reduce((acc: Record<string, Livre[]>, o) => {
     const resp = o.responsavel_producao || 'Não informado';
     if (!acc[resp]) acc[resp] = [];
     acc[resp].push(o);
     return acc;
-  }, {} as Record<string, any[]>);
+  }, {} as Record<string, Livre[]>);
 
   const agora = new Date();
   const emProd = ops.filter(o=>o.status_geral==='Em Producao').length;
@@ -306,7 +308,7 @@ function RelProducao() {
 function RelOplsGeral() {
   const [ini, setIni] = useState(iniPeriodo);
   const [fim, setFim] = useState(hojeISO());
-  const [ops, setOps] = useState<any[]>([]);
+  const [ops, setOps] = useState<Livre[]>([]);
   const [filtroStatus, setFiltroStatus] = useState('Todos');
   const [carregando, setCarregando] = useState(false);
 
@@ -404,7 +406,7 @@ function RelOplsGeral() {
 function RelOplsFinalizadas() {
   const [ini, setIni] = useState(iniPeriodo);
   const [fim, setFim] = useState(hojeISO());
-  const [ops, setOps] = useState<any[]>([]);
+  const [ops, setOps] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
 
   const STATUS_FINAL = [STATUS_AGUARDANDO_LIBERACAO_COMERCIAL,'Aguarda Emissao NF','Faturado e Disponivel para Entrega','Faturado'];
@@ -468,7 +470,7 @@ function RelOplsFinalizadas() {
 
 // ── Relatório: OPLs por Setor (onde estão agora) ──
 function RelOplsPorSetor() {
-  const [ops, setOps] = useState<any[]>([]);
+  const [ops, setOps] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
   const SETORES_STATUS: Record<string, string[]> = {
     'Engenharia':     ['Em Espera Engenharia','Em Analise Engenharia','Devolvida para Engenharia'],
@@ -541,7 +543,7 @@ function RelOplsPorSetor() {
 
 // ── Relatório: OPLs Atrasadas por Setor ──
 function RelOplsAtrasadas() {
-  const [ops, setOps] = useState<any[]>([]);
+  const [ops, setOps] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
 
   const STATUS_FINAL = ['Faturado','Cancelado'];
@@ -568,8 +570,8 @@ function RelOplsAtrasadas() {
     'Qualidade':['Aguardando CQ'],
     'Comercial':[STATUS_AGUARDANDO_LIBERACAO_COMERCIAL,'Aguarda Emissao NF','Devolvida Comercial'],
   };
-  const porSetor = (o: any) => Object.entries(SETORES_STATUS).find(([,ss])=>ss.includes(o.status_geral))?.[0] || 'Outros';
-  const diasAtraso = (o: any) => Math.floor((agora.getTime()-new Date(o.data_prevista_entrega).getTime())/86400000);
+  const porSetor = (o: Livre) => Object.entries(SETORES_STATUS).find(([,ss])=>ss.includes(o.status_geral))?.[0] || 'Outros';
+  const diasAtraso = (o: Livre) => Math.floor((agora.getTime()-new Date(o.data_prevista_entrega).getTime())/86400000);
 
   return (
     <div>
@@ -611,25 +613,25 @@ function RelOplsAtrasadas() {
 function RelRecebimentosEnvios() {
   const [ini, setIni] = useState(iniPeriodo);
   const [fim, setFim] = useState(hojeISO());
-  const [recebimentos, setRecebimentos] = useState<any[]>([]);
+  const [recebimentos, setRecebimentos] = useState<Livre[]>([]);
   const [erroEntregas, setErroEntregas] = useState('');
-  const [envios, setEnvios] = useState<any[]>([]);
+  const [envios, setEnvios] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [aba, setAba] = useState('rec');
 
   // E4 (17/11/2026): cada fornecedor de um pedido com mais de um entra no relatório com a SUA data e o SEU valor ("dados reais de quando chega o que"). O pedido de um fornecedor só
   // continua sendo uma linha, como sempre; o pedido de vários traz uma linha por entrega cuja data cai no período (a data do pedido é só a mais distante).
-  const montarLinhasDeRecebimento = async (pedidos: any[], ini: string, fim: string) => {
+  const montarLinhasDeRecebimento = async (pedidos: PedidoCompra[], ini: string, fim: string) => {
     const ent = await lerEntregasDosPedidos(pedidos);
     const hoje = hojeISO();
-    const linhas: any[] = [];
+    const linhas: Livre[] = [];
     for (const p of pedidos) {
       const entregas = entregasDoPedido(p, ent.linhas);
       if (entregas.length > 1 && !ent.erro) {
         const itens = itensComPosicao(p);
         for (const e of entregas) {
           if (!e.data_prevista || e.data_prevista < ini || e.data_prevista > fim) continue;
-          const venc = (p.vencedoras || []).find((v: any) => String(v.cotacao_id) === String(e.cotacao_id));
+          const venc = (p.vencedoras || []).find((v: Livre) => String(v.cotacao_id) === String(e.cotacao_id));
           linhas.push({ chave: p.id + '|' + chaveDaEntrega(e), pedido: p, fornecedor: e.fornecedor, data: e.data_prevista, valor: venc?.valor ?? null,
             qtd: esperadoDaEntrega(p, e) || null, descricao: (e.itens?.length ? itens.filter((i) => e.itens!.includes(i.indice)).map((i) => String(i.nome)).join(' · ') : '') || p.descricao_material,
             situacao: e.situacao === 'recebida' ? 'Recebido' : e.situacao === 'divergencia' ? 'Divergência' : (p.status_compra || ''), atrasada: estaAtrasada(e, hoje) });
@@ -681,7 +683,7 @@ function RelRecebimentosEnvios() {
   };
   useEffect(()=>{ buscar(); },[]);
 
-  const fmtVal = (v: any) => v ? new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v) : '—';
+  const fmtVal = (v: unknown) => v ? new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v as number) : '—';
 
   return (
     <div>
@@ -753,7 +755,7 @@ function RelRecebimentosEnvios() {
 function RelDemandasAvulsas() {
   const [ini, setIni] = useState(iniPeriodo);
   const [fim, setFim] = useState(hojeISO());
-  const [dados, setDados] = useState<any[]>([]);
+  const [dados, setDados] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
 
   const buscar = async () => {
@@ -806,7 +808,7 @@ function RelDemandasAvulsas() {
 
 // ── Relatório: OPLs Paradas ──
 function RelOplsParadas() {
-  const [ops, setOps] = useState<any[]>([]);
+  const [ops, setOps] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
 
   const STATUS_PARADA = ['Devolvida para Engenharia','Devolvida PCP','Devolvida Comercial','Retrabalho','Aguardando Agendamento Manutenção'];
@@ -823,7 +825,7 @@ function RelOplsParadas() {
   useEffect(()=>{ buscar(); },[]);
 
   const agora = new Date();
-  const diasParada = (o: any) => Math.floor((agora.getTime()-new Date(o.data_entrada).getTime())/86400000);
+  const diasParada = (o: Livre) => Math.floor((agora.getTime()-new Date(o.data_entrada).getTime())/86400000);
 
   return (
     <div>
@@ -863,9 +865,9 @@ function RelOplsParadas() {
 
 // ── REL CENTRO DE CUSTO ──
 function RelCentroCusto() {
-  const [rows, setRows] = useState<any[]>([]);
-  const [despesas, setDespesas] = useState<any[]>([]);
-  const [centrosCusto, setCentrosCusto] = useState<any[]>([]);
+  const [rows, setRows] = useState<Livre[]>([]);
+  const [despesas, setDespesas] = useState<Livre[]>([]);
+  const [centrosCusto, setCentrosCusto] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -907,13 +909,13 @@ function RelCentroCusto() {
   // um centro filho conta também no total do pai, do avô, etc).
   const centrosPorId = Object.fromEntries(centrosCusto.map((c) => [c.id, c]));
   const ancestraisEDe = (centroId: string) => {
-    const cadeia: any[] = [];
+    const cadeia: Livre[] = [];
     let atual = centrosPorId[centroId];
     let guarda = 0;
     while (atual && guarda++ < 10) { cadeia.push(atual); atual = atual.parent_id ? centrosPorId[atual.parent_id] : null; }
     return cadeia;
   };
-  const grupos: Record<string,any[]> = {};
+  const grupos: Record<string, Livre[]> = {};
   for (const r of todasLinhas) {
     if (r.centro_custo_id && centrosPorId[r.centro_custo_id]) {
       for (const c of ancestraisEDe(r.centro_custo_id)) {
@@ -929,8 +931,8 @@ function RelCentroCusto() {
   }
   const centros = Object.keys(grupos).sort();
 
-  const fmt = (v:any) => v!=null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—';
-  const total = (g:any[]) => g.reduce((s,r)=>s+Number(r.valor_total||0),0);
+  const fmt = (v: unknown) => v!=null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—';
+  const total = (g: Livre[]) => g.reduce((s,r)=>s+Number(r.valor_total||0),0);
 
   if (loading) return <div className="acn-empty">Carregando...</div>;
   if (centros.length===0) return <div className="acn-empty">Nenhuma compra ou despesa com centro de custo definido.</div>;
@@ -1006,7 +1008,7 @@ function RelMarkupVendedor() {
   const hoje = new Date();
   const [mes, setMes]     = useMesDoRelatorio('markup');
   const [funil, setFunil] = useState('todos'); // 'todos' | 'crm' | 'licitacao'
-  const [linhas, setLinhas] = useState<any[]>([]);
+  const [linhas, setLinhas] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -1020,11 +1022,11 @@ function RelMarkupVendedor() {
       const cotacaoIds = [...new Set(vinc.map((v) => v.cotacao_id))];
       const { data: cotacoes } = await supabase.from('cotacoes_precos')
         .select('id, itens, vencedora, versao, criado_em').in('id', cotacaoIds);
-      const cotacaoPorId: Record<string, any> = {};
+      const cotacaoPorId: Record<string, Livre> = {};
       (cotacoes || []).forEach((c) => { cotacaoPorId[c.id] = c; });
 
       // Agrupa por processo (tipo+id) — pode haver várias versões da mesma cotação
-      const cotsPorProcesso: Record<string, any[]> = {};
+      const cotsPorProcesso: Record<string, Livre[]> = {};
       vinc.forEach((v) => {
         const c = cotacaoPorId[v.cotacao_id];
         if (!c) return;
@@ -1034,8 +1036,8 @@ function RelMarkupVendedor() {
 
       // Resolve a cotação alvo de cada processo, filtra por mês (criado_em) e
       // calcula a média — separa os ids por tipo pra buscar o nome do vendedor
-      const processosCrm: any[] = [], processosLic: any[] = [];
-      const alvoPorProcesso: Record<string, any> = {};
+      const processosCrm: string[] = [], processosLic: string[] = [];
+      const alvoPorProcesso: Record<string, Livre> = {};
       Object.entries(cotsPorProcesso).forEach(([chave, cots]) => {
         const [tipo, processoId] = chave.split(':');
         const alvo = cotacaoAlvo(cots);
@@ -1051,11 +1053,11 @@ function RelMarkupVendedor() {
         processosCrm.length ? supabase.from('crm_oportunidades_basico').select('id, responsavel_nome').in('id', processosCrm) : Promise.resolve({ data: [] }),
         processosLic.length ? supabase.from('licitacoes_basico').select('id, operador, analista_nome').in('id', processosLic) : Promise.resolve({ data: [] }),
       ]);
-      const nomeCrm: Record<string, any> = {}; (crmData || []).forEach((o) => { nomeCrm[o.id!] = o.responsavel_nome || null; });
-      const nomeLic: Record<string, any> = {}; (licData || []).forEach((l) => { nomeLic[l.id!] = l.operador || l.analista_nome || null; });
+      const nomeCrm: Record<string, string | null> = {}; (crmData || []).forEach((o) => { nomeCrm[o.id!] = o.responsavel_nome || null; });
+      const nomeLic: Record<string, string | null> = {}; (licData || []).forEach((l) => { nomeLic[l.id!] = l.operador || l.analista_nome || null; });
 
       // Agrupa por vendedor (nome + funil, pra não misturar quem atua nos 2)
-      const porVendedor: Record<string, any> = {};
+      const porVendedor: Record<string, Livre> = {};
       Object.values(alvoPorProcesso).forEach(({ tipo, processoId, media }) => {
         const nome = tipo === 'crm' ? nomeCrm[processoId] : nomeLic[processoId];
         if (!nome) return;
@@ -1068,7 +1070,7 @@ function RelMarkupVendedor() {
       });
 
       const resultado = Object.values(porVendedor)
-        .map((v) => ({ ...v, mediaMarkup: v.soma / v.qtd }))
+        .map((v): Livre => ({ ...v, mediaMarkup: v.soma / v.qtd }))
         .sort((a, b) => b.qtd - a.qtd);
       setLinhas(resultado);
       setLoading(false);
@@ -1164,8 +1166,8 @@ function RelMarkupVendedor() {
 function RelComissoes() {
   const hoje = new Date();
   const [mes, setMes] = useMesDoRelatorio('comissoes');
-  const [funcionarios, setFuncionarios] = useState<any[]>([]);
-  const [ops, setOps] = useState<any[]>([]);
+  const [funcionarios, setFuncionarios] = useState<Livre[]>([]);
+  const [ops, setOps] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState('');
   const [divisorLote, setDivisorLote] = useState<Record<string, number>>({});
@@ -1175,7 +1177,7 @@ function RelComissoes() {
   // do mesmo mês: Vendedores (como sempre) e Produção (a mesma conta do RH › Comissões de Técnicos, vinda de ComissaoCalculo.ts).
   const [visao, setVisao] = useState<'vendedores'|'producao'>('vendedores');
 
-  const fmtR = (v: any) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
+  const fmtR = (v: unknown) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
 
   useEffect(() => {
     const carregar = async () => {
@@ -1201,7 +1203,7 @@ function RelComissoes() {
       const falha = resFuncs.error || resOps.error;
       if (falha) setErro(falha.message);
       // 14/10/2026: os departamentos vêm da lista do RH (se a leitura falhar, vale o texto antigo, que continua no cadastro) — "é do Comercial?" decide quem aparece sem ter vendido
-      setFuncionarios(resFuncs.data ? (dep.erro ? resFuncs.data : anexarDepartamentos(resFuncs.data as any[], dep.departamentos, dep.vinculos)) : []);
+      setFuncionarios(resFuncs.data ? (dep.erro ? resFuncs.data : anexarDepartamentos(resFuncs.data as { id: string }[], dep.departamentos, dep.vinculos)) : []);
       // o valor da OP mora em `oples_valores` (V2b, 24/11/2026); leitura recusada é avisada, nunca vira comissão zerada
       const opsComValor = await anexarValoresDasOps(resOps.data || []);
       if (opsComValor.erro) setErro('Não foi possível ler os valores das OPs: ' + opsComValor.erro);
@@ -1211,9 +1213,9 @@ function RelComissoes() {
       const tiposCrm: Record<string, string> = {};
       if (idsCrm.length) {
         const { data: cards } = await supabase.from('crm_oportunidades_basico').select('id,tipo_negocio').in('id', idsCrm);
-        (cards || []).forEach((c: any) => { if (c.tipo_negocio) tiposCrm[c.id] = c.tipo_negocio; });
+        (cards || []).forEach((c: Livre) => { if (c.tipo_negocio) tiposCrm[c.id] = c.tipo_negocio; });
       }
-      setTipoPorOp(Object.fromEntries((resOps.data || []).map((x: any) => [x.id, tiposCrm[x.crm_oportunidade_id] || null])));
+      setTipoPorOp(Object.fromEntries((resOps.data || []).map((x: Livre) => [x.id, tiposCrm[x.crm_oportunidade_id] || null])));
       setDivisorLote(divisores);
       setLoading(false);
     };
@@ -1222,11 +1224,11 @@ function RelComissoes() {
 
   // Etapa 7.25 (01/10/2026, pedido do usuário): OP de lote (vários veículos) guarda em cada veículo o valor do LOTE inteiro — a base da comissão é o valor de UM veículo, como na
   // Comissão de Técnicos do RH (OpLotes.ts). Exemplo real: o lote 1560.2608 tem 16 veículos de R$ 46.636,32 e só o /15 foi faturado: a base é R$ 2.914,77, não os R$ 46.636,32.
-  const divisorDe = (o: any) => divisorLote[baseOplDe(o.opl)] || 1;
-  const valorDe = (o: any) => o.valor_total != null ? Number(o.valor_total) / divisorDe(o) : o.valor_total;
+  const divisorDe = (o: Livre) => divisorLote[baseOplDe(o.opl)] || 1;
+  const valorDe = (o: Livre) => o.valor_total != null ? Number(o.valor_total) / divisorDe(o) : o.valor_total;
 
   // Calcular comissão por vendedor
-  const comissoes = funcionarios.map(f => {
+  const comissoes = funcionarios.map((f): Livre => {
     const opsVendedor = ops.filter(o =>
       (o.responsavel_comercial || '').toLowerCase().trim() === (f.nome || '').toLowerCase().trim()
     );
@@ -1249,12 +1251,12 @@ function RelComissoes() {
   // 05/10/2026 (ao testar a comissão de outubro): a OP de um vendedor sem "Recebe comissão" no RH (ou sem vendedor na OP) não entrava em bloco nenhum — só o nome do vendedor
   // aparecia num aviso, e parecia que a tela "não trazia" a nota. Agora cada uma dessas OPs aparece numa tabela com o motivo; e o vendedor com comissão mas SEM percentual
   // (a comissão sai R$ 0,00) é avisado. Quem cadastra o percentual continua sendo o RH.
-  const nomeNorm = (s: any) => String(s || '').toLowerCase().trim();
+  const nomeNorm = (s: unknown) => String(s || '').toLowerCase().trim();
   const opsSemComissao = ops.filter(o => !funcionarios.some(f => nomeNorm(f.nome) === nomeNorm(o.responsavel_comercial)));
-  const vendedoresSemPercentual = comissoes.filter(c => c.opsVendedor.length > 0 && c.opsVendedor.some((o: any) => !(o._pct > 0)));
+  const vendedoresSemPercentual = comissoes.filter(c => c.opsVendedor.length > 0 && c.opsVendedor.some((o: Livre) => !(o._pct > 0)));
   // Quem tem "Recebe comissão" mas não vendeu nada no mês e NÃO é do Comercial/Licitações é técnico (Produção, Serralheria, Adaptação): a comissão dele está na visão Produção, e o bloco vazio aqui só confundia.
   // (14/10/2026: quem já foi desligado só aparece se vendeu no mês — o bloco vazio de um desligado ficaria na tela para sempre)
-  const ehDoComercial = (f: any) => f.ativo !== false && /COMERCIAL|LICITA/i.test(departamentosTexto(f, ' '));
+  const ehDoComercial = (f: Livre) => f.ativo !== false && /COMERCIAL|LICITA/i.test(departamentosTexto(f, ' '));
   const comissoesVisiveis = comissoes.filter(c => c.opsVendedor.length > 0 || ehDoComercial(c));
   const foraDaVisao = comissoes.filter(c => !comissoesVisiveis.includes(c));
 
@@ -1271,7 +1273,8 @@ function RelComissoes() {
       let usuario: UsuarioLogado = {} as UsuarioLogado; try { usuario = JSON.parse(localStorage.getItem('user') || '{}'); } catch {}
       const modelo = montarModeloVendedores({ mesLabel: `${mesesLongos[Number(mesNumLabel)-1]} de ${anoLabel}`, comissoes, ops, valorDe, divisorDe, emitidoPor: usuario?.nome });
       await emitirDocumento(modelo);
-    } catch (e: any) { if (!tratarFalhaDeArquivoNovo(e)) alert('Não foi possível gerar o documento: ' + (e?.message || e)); }
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
+      if (!tratarFalhaDeArquivoNovo(e)) alert('Não foi possível gerar o documento: ' + (e?.message || e)); }
     setEmitindo(false);
   };
 
@@ -1284,7 +1287,7 @@ function RelComissoes() {
             <label className="acn-label">Mês de Referência</label>
             <input type="month" className="acn-input" value={mes} onChange={e=>setMes(e.target.value)} />
           </div>
-          <Chips ativo={visao} onChange={id => setVisao(id as any)} rotulo="Quem aparece no relatório" itens={[
+          <Chips ativo={visao} onChange={id => setVisao(id as typeof visao)} rotulo="Quem aparece no relatório" itens={[
             { id:'vendedores', rotulo:'Vendedores' },
             { id:'producao',   rotulo:'Produção, Serralheria e Adaptação' },
           ]} />
@@ -1401,7 +1404,7 @@ function RelComissoes() {
                         </tr>
                       </thead>
                       <tbody>
-                        {c.opsVendedor.map((o: any) => {
+                        {c.opsVendedor.map((o: Livre) => {
                           const comOp = (Number(valorDe(o))||0) * ((Number(o._pct)||0)/100);
                           return (
                             <tr key={o.id}>
@@ -1438,15 +1441,15 @@ function RelComissoes() {
 // ── COMISSÃO DA PRODUÇÃO, SERRALHERIA E ADAPTAÇÃO ──
 // 06/10/2026 (pedido do usuário): o relatório só trazia os vendedores. Esta visão usa a MESMA conta do RH › Comissões de Técnicos (ComissaoCalculo.ts) — o número daqui é o de lá;
 // o crédito vem de quem foi apontado em "Equipe" da OP/OS (responsaveis_producao). Aprovar o fechamento continua sendo no RH.
-function RelComissoesProducao({ mes, labelMes, periodo }: { mes?: any; labelMes?: any; periodo?: any }) {
+function RelComissoesProducao({ mes, labelMes, periodo }: { mes: string; labelMes: string; periodo: string }) {
   const [situacao, setSituacao] = useState<'faturada'|'a_faturar'>('faturada');
   const [origem, setOrigem] = useState<'todos'|'adaptacao'>('todos');
-  const [res, setRes] = useState<any>(null);
+  const [res, setRes] = useState<Livre | null>(null);
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState('');
   const [emitindo, setEmitindo] = useState(false);
 
-  const fmtR = (v: any) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
+  const fmtR = (v: unknown) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
 
   useEffect(() => {
     let vivo = true;
@@ -1458,7 +1461,7 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes?: any; labelMes?
         const { data: funcs, error } = await supabase.from('rh_funcionarios_basico').select('id,nome,cargo,departamento,percentual_comissao,incide_em,recebe_comissao');
         if (error) throw error;
         const dep = await lerDepartamentos();   // 14/10/2026: o técnico é agrupado pelo departamento da lista do RH; se a leitura falhar, vale o texto antigo do cadastro
-        const funcsComDep = dep.erro ? (funcs || []) : anexarDepartamentos((funcs || []) as any[], dep.departamentos, dep.vinculos);
+        const funcsComDep = dep.erro ? (funcs || []) : anexarDepartamentos((funcs || []) as { id: string }[], dep.departamentos, dep.vinculos);
         const [a, m] = mes.split('-').map(Number);
         const r = await calcularComissaoTecnicos({
           funcionarios: funcsComDep, inicio: `${mes}-01`, fim: diaISO(new Date(a, m, 0)),
@@ -1467,26 +1470,27 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes?: any; labelMes?
         if (!vivo) return;
         if (r.erro) setErro(r.erro);
         setRes(r);
-      } catch (e: any) { if (vivo) setErro(e?.message || String(e)); }
+      } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
+      if (vivo) setErro(e?.message || String(e)); }
       if (vivo) setLoading(false);
     })();
     return () => { vivo = false; };
   }, [mes, situacao, origem]);
 
-  const dados: any[] = res?.dados || [];
-  const grupos: any[] = res?.grupos || [];
-  const semTecnico: any[] = res?.semTecnico || [];
-  const aprovados: Record<string, any> = {};
-  (res?.fechamentos || []).filter((f: any) => f.status === 'aprovado').forEach((f: any) => { aprovados[f.tecnico_id] = f; });
+  const dados: Livre[] = res?.dados || [];
+  const grupos: Livre[] = res?.grupos || [];
+  const semTecnico: Livre[] = res?.semTecnico || [];
+  const aprovados: Record<string, Livre> = {};
+  (res?.fechamentos || []).filter((f: Livre) => f.status === 'aprovado').forEach((f: Livre) => { aprovados[f.tecnico_id] = f; });
 
   const ORDEM = ['PRODUÇÃO', 'SERRALHERIA'];
   // 14/10/2026: antes lia o texto livre do cadastro, que trazia nome de empresa de prestador ("LIFE WORK BRASIL CONSULT", "DETECH COMERCIO…") e grafias (RADIO) como se fossem departamentos
-  const depto = (t: any) => String(departamentoPrincipal(t.func, ORDEM)).trim().toUpperCase() || 'SEM DEPARTAMENTO';
-  const deptos = [...new Set(dados.map(depto))].sort((a: any, b: any) => {
+  const depto = (t: Livre) => String(departamentoPrincipal(t.func, ORDEM)).trim().toUpperCase() || 'SEM DEPARTAMENTO';
+  const deptos = [...new Set(dados.map(depto))].sort((a, b) => {
     const ia = ORDEM.indexOf(a), ib = ORDEM.indexOf(b);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || String(a).localeCompare(String(b), 'pt-BR');
   });
-  const comissaoDoItem = (i: any, t: any) => i.papel === 'apoio' ? i.base * 0.001 : i.base * (Number(t.percentual) || 0) / 100;
+  const comissaoDoItem = (i: Livre, t: Livre) => i.papel === 'apoio' ? i.base * 0.001 : i.base * (Number(t.percentual) || 0) / 100;
   const totalBase = dados.reduce((s, t) => s + t.totalBase, 0);
   const totalComissao = dados.reduce((s, t) => s + t.totalComissao, 0);
   const qtdItens = new Set(dados.flatMap(t => [...t.ops, ...t.oss].map(i => i.id))).size;
@@ -1498,7 +1502,8 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes?: any; labelMes?
       let usuario: UsuarioLogado = {} as UsuarioLogado; try { usuario = JSON.parse(localStorage.getItem('user') || '{}'); } catch {}
       const modelo = montarModeloTecnicos({ periodo, ...rotuloComissaoTecnicos({ modoFatura: situacao, filtroOrigem: origem }), tecnicos: dados, grupos, semTecnico, aprovados, emitidoPor: usuario?.nome });
       await emitirDocumento(modelo);
-    } catch (e: any) { if (!tratarFalhaDeArquivoNovo(e)) alert('Não foi possível gerar o documento: ' + (e?.message || e)); }
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
+      if (!tratarFalhaDeArquivoNovo(e)) alert('Não foi possível gerar o documento: ' + (e?.message || e)); }
     setEmitindo(false);
   };
 
@@ -1506,11 +1511,11 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes?: any; labelMes?
     <div>
       <div className="sec-card">
         <div className="acn-filtros acn-filtros-campos">
-          <Chips ativo={situacao} onChange={id => setSituacao(id as any)} rotulo="Situação da nota fiscal" itens={[
+          <Chips ativo={situacao} onChange={id => setSituacao(id as typeof situacao)} rotulo="Situação da nota fiscal" itens={[
             { id:'faturada',  rotulo:'Faturada',  titulo:'OPs/OSs com NF emitida dentro do mês' },
             { id:'a_faturar', rotulo:'A Faturar', titulo:'Produção concluída dentro do mês, NF ainda não emitida (valores estimados)' },
           ]} />
-          <select className="acn-input acn-select-mini" aria-label="Origem" value={origem} onChange={e => setOrigem(e.target.value as any)}>
+          <select className="acn-input acn-select-mini" aria-label="Origem" value={origem} onChange={e => setOrigem(e.target.value as typeof origem)}>
             <option value="todos">Todas as origens</option>
             <option value="adaptacao">Só Adaptação (veículos)</option>
           </select>
@@ -1668,7 +1673,7 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes?: any; labelMes?
 const OP_STATUS_FINALIZADOS = [STATUS_AGUARDANDO_LIBERACAO_COMERCIAL,'Aguarda Emissao NF','Faturado e Disponivel para Entrega','Faturado'];
 const OS_STATUS_FINALIZADOS = ['Entregue','Cancelada'];
 
-function obsResumoOpl(o: any) {
+function obsResumoOpl(o: Livre) {
   const partes = [];
   if (o.observacoes_atencao) partes.push(`Atenção: ${o.observacoes_atencao}`);
   if (o.obs_devolucao) partes.push(`Devolução: ${o.obs_devolucao}`);
@@ -1679,7 +1684,7 @@ function obsResumoOpl(o: any) {
   return partes.join(' | ');
 }
 
-function obsResumoOs(o: any) {
+function obsResumoOs(o: Livre) {
   const partes = [];
   if (o.observacoes) partes.push(o.observacoes);
   if (o.observacoes_manutencao) partes.push(`Manutenção: ${o.observacoes_manutencao}`);
@@ -1693,8 +1698,8 @@ function obsResumoOs(o: any) {
 // mesma convenção de baseOplDe() usada em Engenharia/PCP/Almoxarifado/Produção.
 // (a função baseOplDe vem de OpLotes.ts, importada no topo — a mesma conta que havia aqui)
 
-function agruparLinhas(registros: any) {
-  const grupos: Record<string, any[]> = {};
+function agruparLinhas(registros: Livre[]) {
+  const grupos: Record<string, Livre[]> = {};
   const ordem = [];
   for (const r of registros) {
     const base = baseOplDe(r.numero);
@@ -1708,7 +1713,7 @@ function agruparLinhas(registros: any) {
     const contagemStatus: Record<string, number> = {};
     for (const i of itens) contagemStatus[i.status] = (contagemStatus[i.status] || 0) + 1;
     const statusLista = Object.entries(contagemStatus).map(([status, qtd]) => ({ status, qtd }));
-    const obsPorUnidade = itens.filter((i: any) => i.obs && i.obs !== '—').map((i: any) => `${i.numero}: ${i.obs}`);
+    const obsPorUnidade = itens.filter((i: Livre) => i.obs && i.obs !== '—').map((i: Livre) => `${i.numero}: ${i.obs}`);
     return {
       tipo: lead.tipo, numero: base, qtd: itens.length,
       placa: lead.placa, chassi: lead.chassi, modelo: lead.modelo, cliente: lead.cliente,
@@ -1717,10 +1722,10 @@ function agruparLinhas(registros: any) {
   });
 }
 
-const statusResumoTexto = (l: any) => l.statusLista.map((s: any) => (l.qtd > 1 ? `${s.qtd}x ${s.status}` : s.status)).join(' | ');
+const statusResumoTexto = (l: Livre) => l.statusLista.map((s: Livre) => (l.qtd > 1 ? `${s.qtd}x ${s.status}` : s.status)).join(' | ');
 
 function RelOpsOssEmServico() {
-  const [linhas, setLinhas] = useState<any[]>([]);
+  const [linhas, setLinhas] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [filtroTipo, setFiltroTipo] = useState('Todos');
 
@@ -1819,7 +1824,7 @@ function RelOpsOssEmServico() {
                     <td className="acn-texto-longo" title={l.cliente}>{l.cliente}</td>
                     <td>
                       <div className="acn-selos">
-                        {l.statusLista.map((s: any,si: any)=>(
+                        {l.statusLista.map((s: Livre, si: number)=>(
                           <Selo key={si} status={s.status}>
                             {l.qtd>1 ? `${s.qtd}x ` : ''}{rotuloStatus(s.status)}
                           </Selo>

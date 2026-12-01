@@ -38,18 +38,20 @@ import { mdiClipboardTextOutline, mdiPlus, mdiClose, mdiArrowLeft, mdiTrashCanOu
 import { AJUDA_MARCADOR, ANO_MAX, ANO_MIN, FAMILIA_STATUS_LICIT, FATURAMENTO_OPTIONS, FORMA_DISPUTA_OPCOES, JULGAMENTO_OPCOES, MARCADORES, SUBQUADROS_ARQUIVOS, TABS_DESTACAVEIS, TABS_DIREITO, TEMPERATURAS, TIPO_CONTATO_OPCOES, dataForaDeFaixa, erroDaGravacao, excluirComUndo, fmtDT, fmtMoedaBR, inputBRParaUtc, maskMoedaBR, uploadAnexo, utcParaInputBR } from './LicitacoesComum';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { Livre, AreasLivres } from './LicitacaoTipos';
+import type { Licitacao } from './DominioTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONTATOS DO PROCESSO
 // ─────────────────────────────────────────────────────────────────────────────
-function ContatosSection({ licitacaoId, currentUser }: { licitacaoId?: any; currentUser: UsuarioLogado }) {
-  const [contatos, setContatos] = useState<any[]>([]);
+function ContatosSection({ licitacaoId, currentUser }: { licitacaoId: string; currentUser: UsuarioLogado }) {
+  const [contatos, setContatos] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(false);
   const [expandido, setExpandido] = useState(false);
   const [adicionando, setAdicionando] = useState(false);
   const [editandoId, setEditandoId] = useState<string|null>(null);
   const contatoVazio = { nome:'', tipo_contato:'', email:'', observacao:'', telefones:[{ numero:'', tipo:'Celular' }] };
-  const [form, setForm] = useState<any>(contatoVazio);
+  const [form, setForm] = useState<Livre>(contatoVazio);
   const [erroLeitura, setErroLeitura] = useState('');   // 7.61: leitura que falha não pode parecer "nenhum contato"
   const emAcao = useRef(false);   // 7.61: salvar/excluir uma vez só (o clique duplo gravava duas vezes)
 
@@ -67,28 +69,28 @@ function ContatosSection({ licitacaoId, currentUser }: { licitacaoId?: any; curr
 
   // 26/10/2026: quando salvar ou mudar o status é barrado por falta de contato, a licitação abre esta seção (recolhida por padrão) já com o formulário de novo contato.
   useEffect(() => {
-    const abrir = (e: any) => { if (e?.detail?.id === licitacaoId) { setExpandido(true); setAdicionando(true); setEditandoId(null); setForm(contatoVazio); } };
-    window.addEventListener('acn:licitacao-contatos-abrir', abrir);
-    return () => window.removeEventListener('acn:licitacao-contatos-abrir', abrir);
+    const abrir = (e: CustomEvent) => { if (e?.detail?.id === licitacaoId) { setExpandido(true); setAdicionando(true); setEditandoId(null); setForm(contatoVazio); } };
+    window.addEventListener('acn:licitacao-contatos-abrir', abrir as EventListener);
+    return () => window.removeEventListener('acn:licitacao-contatos-abrir', abrir as EventListener);
   }, [licitacaoId]);
 
   // Recarrega se um contato excluído foi restaurado via Ctrl+Z (UndoToast).
   useEffect(() => {
-    const onRestaurado = (e: any) => { if (e.detail?.tabela === 'licitacao_contatos') fetchContatos(); };
-    window.addEventListener('acn:undo-restaurado', onRestaurado);
-    return () => window.removeEventListener('acn:undo-restaurado', onRestaurado);
+    const onRestaurado = (e: CustomEvent) => { if (e.detail?.tabela === 'licitacao_contatos') fetchContatos(); };
+    window.addEventListener('acn:undo-restaurado', onRestaurado as EventListener);
+    return () => window.removeEventListener('acn:undo-restaurado', onRestaurado as EventListener);
   }, [fetchContatos]);
 
-  const setF = (k: string, v: any) => setForm((f: any) => ({ ...f, [k]: v }));
+  const setF = (k: string, v: unknown) => setForm((f) => ({ ...f, [k]: v }));
 
-  const addTelefone = () => setForm((f: any) => ({ ...f, telefones: [...(f.telefones||[]), { numero:'', tipo:'Celular' }] }));
-  const setTel = (i: number, k: string, v: string) => setForm((f: any) => {
+  const addTelefone = () => setForm((f) => ({ ...f, telefones: [...(f.telefones||[]), { numero:'', tipo:'Celular' }] }));
+  const setTel = (i: number, k: string, v: string) => setForm((f) => {
     const tels = [...(f.telefones||[])];
     tels[i] = { ...tels[i], [k]: v };
     return { ...f, telefones: tels };
   });
-  const removeTel = (i: number) => setForm((f: any) => {
-    const tels = (f.telefones||[]).filter((_: any, idx: number) => idx !== i);
+  const removeTel = (i: number) => setForm((f) => {
+    const tels = (f.telefones||[]).filter((_: unknown, idx: number) => idx !== i);
     return { ...f, telefones: tels.length ? tels : [{ numero:'', tipo:'Celular' }] };
   });
 
@@ -138,7 +140,7 @@ function ContatosSection({ licitacaoId, currentUser }: { licitacaoId?: any; curr
     fetchContatos();
   };
 
-  const iniciarEdicao = (c: any) => {
+  const iniciarEdicao = (c: Livre) => {
     setEditandoId(c.id);
     setForm({ nome: c.nome||'', tipo_contato: c.tipo_contato||'', email: c.email||'', observacao: c.observacao||'', telefones: c.telefones?.length ? c.telefones : [{ numero:'', tipo:'Celular' }] });
     setAdicionando(false);
@@ -174,7 +176,7 @@ function ContatosSection({ licitacaoId, currentUser }: { licitacaoId?: any; curr
           <span>TELEFONES</span>
           <Botao pequeno icone={mdiPlus} onClick={addTelefone}>Adicionar</Botao>
         </div>
-        {(form.telefones||[]).map((tel: any, i: number) => (
+        {(form.telefones||[]).map((tel: Livre, i: number) => (
           <div key={i} className="acn-lic-tel-linha">
             <CampoTelefone valor={tel.numero} onChange={v=>setTel(i,'numero',v)} semAviso aria-label={`Telefone ${i + 1}`}
               className="acn-input acn-lic-tel-num" placeholder="(11) 99999-9999" />
@@ -189,7 +191,7 @@ function ContatosSection({ licitacaoId, currentUser }: { licitacaoId?: any; curr
       </div>
       <div>
         <label className="acn-label">OBSERVAÇÃO</label>
-        <RichTextInput value={form.observacao} onChange={(html: any)=>setF('observacao',html)}
+        <RichTextInput value={form.observacao} onChange={(html: string)=>setF('observacao',html)}
           className="cheio" minHeight={40} placeholder="Observações... (selecione um trecho pra formatar)" />
       </div>
       <div className="acn-lic-form-botoes">
@@ -245,7 +247,7 @@ function ContatosSection({ licitacaoId, currentUser }: { licitacaoId?: any; curr
                     )}
                     {(c.telefones||[]).length > 0 && (
                       <div className="acn-lic-tels">
-                        {(c.telefones||[]).map((tel: any, i: number) => (
+                        {(c.telefones||[]).map((tel: Livre, i: number) => (
                           <span key={i} className="acn-lic-tel">
                             {isMobile(tel.tipo) ? (
                               <span className="acn-lic-tel-fixo"><Icone path={mdiCellphone} size={14} />{tel.numero}</span>
@@ -289,13 +291,13 @@ const FERRAMENTAS_AREA_LIVRE = [
   { cmd: 'strikeThrough', rot: 'Tachado',    icone: mdiFormatStrikethrough },
 ] as const;
 
-function AreaLivre({ licitacaoId, tabKey, areasLivres, onAreasLivresChange, currentUser, naoLida }: any) {
-  const editorRef  = useRef<any>(null);
-  const imgInputRef = useRef<any>(null);
-  const corTextoRef = useRef<any>(null);
-  const corDestaqueRef = useRef<any>(null);
+function AreaLivre({ licitacaoId, tabKey, areasLivres, onAreasLivresChange, currentUser, naoLida }: { licitacaoId: string; tabKey: string; areasLivres: AreasLivres | null; onAreasLivresChange: (a: AreasLivres) => void; currentUser: UsuarioLogado; naoLida?: boolean }) {
+  const editorRef  = useRef<HTMLDivElement>(null);
+  const imgInputRef = useRef<HTMLInputElement>(null);
+  const corTextoRef = useRef<HTMLInputElement>(null);
+  const corDestaqueRef = useRef<HTMLInputElement>(null);
   const savedRangeRef = useRef<Range|null>(null);
-  const timerRef   = useRef<any>(null);
+  const timerRef   = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // O <input type="color"> nativo rouba o foco do editor ao abrir — sem isso
   // a seleção de texto se perde e a cor não teria o que colorir. Salva a
@@ -404,11 +406,11 @@ function AreaLivre({ licitacaoId, tabKey, areasLivres, onAreasLivresChange, curr
     autosave();
   };
 
-  const handlePaste = (e: any) => {
+  const handlePaste = (e: React.ClipboardEvent) => {
     const items = Array.from(e.clipboardData?.items || []);
     // Se há HTML no clipboard (Excel/Word), deixa o browser colar a tabela
-    const hasHtml = items.some((i: any) => i.type === 'text/html');
-    const imageItem = items.find((i: any) => i.type.startsWith('image/')) as any;
+    const hasHtml = items.some((i) => i.type === 'text/html');
+    const imageItem = items.find((i) => i.type.startsWith('image/'));
     if (imageItem && !hasHtml) {
       e.preventDefault();
       const file = imageItem.getAsFile();
@@ -484,13 +486,13 @@ function AreaLivre({ licitacaoId, tabKey, areasLivres, onAreasLivresChange, curr
 // visíveis ao mesmo tempo na tela, ao contrário do bloco genérico de
 // documentos que segue a aba única selecionada (tabDir).
 // ─────────────────────────────────────────────────────────────────────────────
-function SubQuadroDocumentos({ licitacaoId, categoria, label, currentUser, podeExcluir, areasLivres, onAreasLivresChange, itemNaoLido, areaLivreNaoLida }: any) {
-  const [docs, setDocs] = useState<any[]>([]);
+function SubQuadroDocumentos({ licitacaoId, categoria, label, currentUser, podeExcluir, areasLivres, onAreasLivresChange, itemNaoLido, areaLivreNaoLida }: { licitacaoId: string; categoria: string; label: string; currentUser: UsuarioLogado; podeExcluir: boolean; areasLivres: AreasLivres | null; onAreasLivresChange: (a: AreasLivres) => void; itemNaoLido: (id: string) => boolean; areaLivreNaoLida?: boolean }) {
+  const [docs, setDocs] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const [uploadDesc, setUploadDesc] = useState('');
   const [salvando, setSalvando] = useState(false);
-  const uploadRef = useRef<any>(null);
+  const uploadRef = useRef<HTMLInputElement>(null);
   const [erroLeitura, setErroLeitura] = useState('');   // 7.61: leitura que falha não pode parecer "nenhum documento"
   const emAcao = useRef(false);   // 7.61: adicionar/excluir uma vez só
 
@@ -515,9 +517,9 @@ function SubQuadroDocumentos({ licitacaoId, categoria, label, currentUser, podeE
   // Ctrl+Z (UndoToast) — o evento não sabe a categoria, então sempre
   // recarrega quando a tabela bate; é uma query leve.
   useEffect(() => {
-    const onRestaurado = (e: any) => { if (e.detail?.tabela === 'licitacao_documentos') fetchDocs(); };
-    window.addEventListener('acn:undo-restaurado', onRestaurado);
-    return () => window.removeEventListener('acn:undo-restaurado', onRestaurado);
+    const onRestaurado = (e: CustomEvent) => { if (e.detail?.tabela === 'licitacao_documentos') fetchDocs(); };
+    window.addEventListener('acn:undo-restaurado', onRestaurado as EventListener);
+    return () => window.removeEventListener('acn:undo-restaurado', onRestaurado as EventListener);
   }, [fetchDocs]);
 
   const salvar = async () => {
@@ -568,7 +570,7 @@ function SubQuadroDocumentos({ licitacaoId, categoria, label, currentUser, podeE
     }
   };
 
-  const excluir = async (d: any) => {
+  const excluir = async (d: Livre) => {
     if (!podeExcluir) { alert('Você não tem permissão para excluir arquivos.'); return; }
     if (!await confirmar('Remover este registro?')) return;
     if (emAcao.current) return;
@@ -635,13 +637,13 @@ function SubQuadroDocumentos({ licitacaoId, categoria, label, currentUser, podeE
 // de preços vinculada. Só leitura; atualiza sozinho quando a formação é salva.
 // PARCEIROS DA LICITAÇÃO (pedido do usuário em 22/10/2026): pode haver vários, cada um com a sua formação de preços, e ao marcar a licitação como Vencida escolhe-se
 // o parceiro vencedor. "Venda direta" (sem parceiro) é uma das escolhas possíveis do vencedor — fica como "nenhum parceiro marcado".
-function QuadroParceiros({ licitacaoId, parceiros, erro, aoMudar, currentUser, ehVencida, aoDefinirVencedor }: any) {
+function QuadroParceiros({ licitacaoId, parceiros, erro, aoMudar, currentUser, ehVencida, aoDefinirVencedor }: { licitacaoId: string; parceiros: Livre[]; erro?: string | null; aoMudar: () => void | Promise<void>; currentUser: UsuarioLogado; ehVencida?: boolean; aoDefinirVencedor: (id: string | null) => void | Promise<void> }) {
   const [nome, setNome] = useState('');
   const [salvando, setSalvando] = useState(false);
   const adicionar = async () => {
     const n = nome.trim().replace(/\s+/g, ' ');
     if (!n || salvando) return;
-    if (parceiros.some((p: any) => p.nome.trim().toLowerCase() === n.toLowerCase())) { alert('Este parceiro já está na lista.'); return; }
+    if (parceiros.some((p) => p.nome.trim().toLowerCase() === n.toLowerCase())) { alert('Este parceiro já está na lista.'); return; }
     setSalvando(true);
     const { error } = await supabase.from('licitacao_parceiros')
       .insert([{ licitacao_id: licitacaoId, nome: n, criado_por_nome: currentUser?.nome || currentUser?.email || null }]);
@@ -650,19 +652,19 @@ function QuadroParceiros({ licitacaoId, parceiros, erro, aoMudar, currentUser, e
     setNome('');
     aoMudar();
   };
-  const remover = async (p: any) => {
+  const remover = async (p: Livre) => {
     if (!await confirmar(`Remover o parceiro "${p.nome}" desta licitação?\n\nAs formações de preços dele continuam na licitação; só deixam de estar ligadas a ele.`)) return;
     const { error } = await supabase.from('licitacao_parceiros').delete().eq('id', p.id);
     if (error) { alert('Não foi possível remover o parceiro: ' + error.message); return; }
     aoMudar();
   };
-  const vencedor = parceiros.find((p: any) => p.vencedor);
+  const vencedor = parceiros.find((p) => p.vencedor);
   return (
     <div className="acn-quadro acn-lic-parceiros">
       <div className="acn-quadro-titulo">PARCEIROS ({parceiros.length})</div>
       {erro && <div className="acn-lic-parc-erro">Não foi possível ler os parceiros ({erro}). Recarregue a licitação antes de mexer neles.</div>}
       {!erro && !parceiros.length && <div className="acn-ajuda">Nenhum parceiro. Quando houver, cada um pode ter a sua formação de preços.</div>}
-      {parceiros.map((p: any) => (
+      {parceiros.map((p) => (
         <div key={p.id} className="acn-lic-parc-linha">
           <span className="acn-forte">{p.nome}</span>
           {p.vencedor && <Selo familia="ok" ponto={false}>Vencedor</Selo>}
@@ -673,7 +675,7 @@ function QuadroParceiros({ licitacaoId, parceiros, erro, aoMudar, currentUser, e
         <div className="acn-lic-parc-venc">
           <div className="acn-label">Parceiro vencedor</div>
           <Chips ativo={vencedor?.id || 'direta'} rotulo="Parceiro vencedor" onChange={(id: string) => aoDefinirVencedor(id === 'direta' ? null : id)}
-            itens={[...parceiros.map((p: any) => ({ id: p.id, rotulo: p.nome })), { id: 'direta', rotulo: 'Venda direta (sem parceiro)' }]} />
+            itens={[...parceiros.map((p) => ({ id: p.id, rotulo: p.nome })), { id: 'direta', rotulo: 'Venda direta (sem parceiro)' }]} />
         </div>
       )}
       <div className="acn-lic-parc-novo">
@@ -688,12 +690,12 @@ function QuadroParceiros({ licitacaoId, parceiros, erro, aoMudar, currentUser, e
 // Quadro no formulário da licitação (lado esquerdo): valor de cada lote e o unitário do lote (total ÷ soma das quantidades dos itens) da ÚLTIMA versão de cada formação de preços
 // vinculada. Só leitura; atualiza sozinho quando a formação é salva. Com parceiros (22/10/2026), cada FAMÍLIA de formação (a raiz das versões) mostra de qual parceiro é,
 // com a escolha ali mesmo; sem parceiro nem outra formação, fica como sempre foi.
-function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: any) {
-  const [cots, setCots] = useState<unknown[]>([]);
+function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: { licitacaoId: string; parceiros?: Livre[] }) {
+  const [cots, setCots] = useState<Livre[]>([]);
   const [ligacoes, setLigacoes] = useState<Record<string, string>>({});   // raiz da formação → parceiro
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
-  const raizDe = (m: any) => m?.versao_raiz_id || m?.id;
+  const raizDe = (m: Livre) => m?.versao_raiz_id || m?.id;
   const carregar = useCallback(async () => {
     const { data: vinc, error: erroVinc } = await supabase.from('cotacoes_precos_vinculos')
       .select('cotacao_id').eq('tipo', 'licitacao').eq('processo_id', licitacaoId);
@@ -712,9 +714,9 @@ function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: any) {
   }, [licitacaoId]);
   useEffect(() => { carregar(); }, [carregar]);
   useEffect(() => {
-    const h = (e: any) => { if (!e.detail?.vinculo || e.detail.vinculo.id === licitacaoId) carregar(); };
-    window.addEventListener('acn:formacao-salva', h);
-    return () => window.removeEventListener('acn:formacao-salva', h);
+    const h = (e: CustomEvent) => { if (!e.detail?.vinculo || e.detail.vinculo.id === licitacaoId) carregar(); };
+    window.addEventListener('acn:formacao-salva', h as EventListener);
+    return () => window.removeEventListener('acn:formacao-salva', h as EventListener);
   }, [carregar, licitacaoId]);
 
   const trocarParceiro = async (raizId: string, parceiroId: string) => {
@@ -727,20 +729,20 @@ function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: any) {
 
   if (erro) return <div className="acn-lic-parc-erro">Não foi possível ler a formação de preços desta licitação ({erro}).</div>;
   if (carregando || !cots.length) return null;
-  const ultimaDe = (lista: any[]) => [...lista].sort((a: any, b: any) =>
+  const ultimaDe = (lista: Livre[]) => [...lista].sort((a, b) =>
     (b.versao || 1) - (a.versao || 1) || String(b.criado_em).localeCompare(String(a.criado_em)))[0];
-  const porFamilia = new Map<string, any[]>();
+  const porFamilia = new Map<string, Livre[]>();
   cots.forEach(c => { const k = raizDe(c); porFamilia.set(k, [...(porFamilia.get(k) || []), c]); });
   // o que mostra é a última versão de cada família; a do parceiro vencedor vem primeiro
   const familias = [...porFamilia.entries()].map(([raizId, lista]) => ({ raizId, cot: ultimaDe(lista), parceiroId: ligacoes[raizId] || '' }))
-    .sort((a, b) => Number(!!parceiros.find((p: any) => p.id === b.parceiroId && p.vencedor)) - Number(!!parceiros.find((p: any) => p.id === a.parceiroId && p.vencedor))
+    .sort((a, b) => Number(!!parceiros.find((p) => p.id === b.parceiroId && p.vencedor)) - Number(!!parceiros.find((p) => p.id === a.parceiroId && p.vencedor))
       || String(a.cot.criado_em).localeCompare(String(b.cot.criado_em)));
   const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const porParceiro = parceiros.length > 0 || familias.length > 1;
   const blocos = familias.map(({ raizId, cot, parceiroId }) => {
     const est = estruturaFormacao(cot.itens || [], cot.parametros_globais || {}, calcItem);
     if (!est.lotes.length) return null;
-    const parceiro = parceiros.find((p: any) => p.id === parceiroId);
+    const parceiro = parceiros.find((p) => p.id === parceiroId);
     return (
       <div key={raizId} className="acn-quadro tom-info acn-lic-formacao">
         <div className="acn-lic-formacao-cab">
@@ -755,7 +757,7 @@ function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: any) {
             <label className="acn-label" htmlFor={`parc-${raizId}`}>Parceiro desta formação</label>
             <select id={`parc-${raizId}`} className="acn-input acn-lic-parc-sel" value={parceiroId} onChange={e => trocarParceiro(raizId, e.target.value)}>
               <option value="">— venda direta (sem parceiro) —</option>
-              {parceiros.map((p: any) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+              {parceiros.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
             </select>
           </div>
         )}
@@ -790,8 +792,13 @@ function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: any) {
   return <>{blocos}</>;
 }
 
-export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefresh, onExcluir, fecharRef, instrumentos = [], instrumentosLidos = true, verValores = true, aoCadastrarInstrumento, aoAbrirInstrumento }: any) {
-  const [licit, setLicit] = useState<any>(licitProp);
+type PropsDaLicitacaoModal = {
+  licit: Licitacao; currentUser: UsuarioLogado; onClose: () => void; onRefresh: () => void | Promise<void>; onExcluir?: () => void;
+  fecharRef?: React.MutableRefObject<(() => void) | null>; instrumentos?: Instrumento[]; instrumentosLidos?: boolean; verValores?: boolean;
+  aoCadastrarInstrumento?: () => void; aoAbrirInstrumento?: (i: Instrumento) => void;
+};
+export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefresh, onExcluir, fecharRef, instrumentos = [], instrumentosLidos = true, verValores = true, aoCadastrarInstrumento, aoAbrirInstrumento }: PropsDaLicitacaoModal) {
+  const [licit, setLicit] = useState<Licitacao>(licitProp);
   // L2 (30/11/2026, PLANO_LICITACOES_CONTRATOS.md): com ata ou contrato cadastrado, o instrumento passa a mandar na empresa, no prazo e no fluxo de entrega (decisão do usuário): aqui eles ficam só para
   // consulta e o "Salvar Alterações" não os regrava. A licitação com instrumento também não volta de fase nem se exclui (o instrumento nasceu do resultado dela).
   const listaDeInstrumentos: Instrumento[] = instrumentos;
@@ -811,14 +818,14 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   const marcadoresRef = useRef<string[]>(marcadoresIniciais);
   // Gravações em fila: duas requisições em paralelo podem chegar ao banco fora
   // de ordem, e a mais antiga sobrescreveria a mais nova.
-  const filaMarcadoresRef = useRef<Promise<any>>(Promise.resolve());
+  const filaMarcadoresRef = useRef<Promise<unknown>>(Promise.resolve());
 
   // ── auditoria/colaboração (mesmo padrão do CRM, ver AuditSystem.tsx) ───────
   const { camposNaoLidos, naoLidos } = useUnreadChanges('licitacoes', licit?.id, currentUser);
   // Um item de lista (comentário, documento) é "não lido" se existe uma linha em
   // audit_log com metadata.ref_id apontando pro id dele — ver salvarAndamento/
   // salvarDoc/SubQuadroDocumentos.salvar, que gravam esse vínculo ao salvar.
-  const itemNaoLido = (itemId: string) => naoLidos.some((n: any) => n.metadata?.ref_id === itemId);
+  const itemNaoLido = (itemId: string) => naoLidos.some((n) => n.metadata?.ref_id === itemId);
   const marcarComoLidoAudit = useMarkAsRead('licitacoes', licit?.id, currentUser);
   // Caixa de destaque sutil em volta do campo inteiro (rótulo + input) quando ele
   // mudou e ainda não foi visto por este usuário — mesma receita do CRM.
@@ -838,7 +845,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   const [modoSplit, setModoSplit] = useModoSplit('licitacao');
   const estSplit = estilosSplit(modoSplit, leftWidth, 260);
   const [isDragging, setIsDragging] = useState(false);
-  const containerRef = useRef<any>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const dragStartX = useRef(0);
   const dragStartWidth = useRef(0);
 
@@ -846,19 +853,19 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   const [minimized, setMinimized] = useState(false);
 
   // ── LEFT FORM ─────────────────────────────────────────────────────────────
-  const [formEdit, setFormEdit] = useState<any>({
+  const [formEdit, setFormEdit] = useState<Livre>({
     ...licit,
-    data_limite_esclarecimentos: utcParaInputBR(licit.data_limite_esclarecimentos),
-    data_limite_proposta:        utcParaInputBR(licit.data_limite_proposta),
-    data_disputa:                utcParaInputBR(licit.data_disputa),
-    data_limite_analise_tecnica: utcParaInputBR(licit.data_limite_analise_tecnica),
+    data_limite_esclarecimentos: utcParaInputBR(licit.data_limite_esclarecimentos!),
+    data_limite_proposta:        utcParaInputBR(licit.data_limite_proposta!),
+    data_disputa:                utcParaInputBR(licit.data_disputa!),
+    data_limite_analise_tecnica: utcParaInputBR(licit.data_limite_analise_tecnica!),
   });
   const [salvandoForm, setSalvandoForm] = useState(false);
-  const setF = (k: string, v: any) => setFormEdit((f: any) => ({ ...f, [k]: v }));
+  const setF = (k: string, v: unknown) => setFormEdit((f) => ({ ...f, [k]: v }));
 
   // L1 (30/11/2026): o Esc fecha a janela, e o Esc é fácil de apertar sem querer; por isso ele só fecha direto se não há nada por salvar no formulário. O X continua fechando como sempre.
   // `epp` e `temperatura` gravam na hora (cada clique), então não contam como "por salvar". `formSalvoRef` é o retrato do formulário na abertura e depois de cada "Salvar Alterações".
-  const retratoDoForm = (f: any): string => JSON.stringify({ ...f, epp: undefined, temperatura: undefined });
+  const retratoDoForm = (f: Livre): string => JSON.stringify({ ...f, epp: undefined, temperatura: undefined });
   const formSalvoRef = useRef<string>('');
   if (!formSalvoRef.current) formSalvoRef.current = retratoDoForm(formEdit);
   const pedirParaFechar = async () => {
@@ -872,7 +879,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   // Vindo da lista, a licitação chega sem areas_livres (pesado) — busca aqui.
   // Enquanto não chegou fica null e a Área Livre não aparece: salvar sobre um
   // objeto vazio apagaria o texto das outras áreas.
-  const [areasLivres, setAreasLivres] = useState<any>(licitProp.areas_livres === undefined ? null : (licitProp.areas_livres || {}));
+  const [areasLivres, setAreasLivres] = useState<AreasLivres | null>(licitProp.areas_livres === undefined ? null : (licitProp.areas_livres || {}));
   const [erroAreas, setErroAreas] = useState('');
   useEffect(() => {
     if (licitProp.areas_livres !== undefined) return;
@@ -890,15 +897,15 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   }, [licitProp.id]);
 
   // ── ANDAMENTO — agora fixo abaixo do formulário da esquerda, não é mais aba ─
-  const [andDocs, setAndDocs] = useState<any[]>([]);
-  const [andDocsLegacy, setAndDocsLegacy] = useState<any[]>([]);
+  const [andDocs, setAndDocs] = useState<Livre[]>([]);
+  const [andDocsLegacy, setAndDocsLegacy] = useState<Livre[]>([]);
   const [loadingAndDocs, setLoadingAndDocs] = useState(false);
   const [novoText, setNovoText] = useState('');
   const [novoAnexoFiles, setNovoAnexoFiles] = useState<File[]>([]);
   const [salvandoAndamento, setSalvandoAndamento] = useState(false);
   const [editandoDocId, setEditandoDocId] = useState<string|null>(null);
   const [editandoDocTexto, setEditandoDocTexto] = useState('');
-  const novoAnexoRef = useRef<any>(null);
+  const novoAnexoRef = useRef<HTMLInputElement>(null);
   // Recolhido por padrão, mesmo padrão hide/show de CONTATOS DO PROCESSO —
   // histórico é consulta ocasional, não precisa ocupar espaço sempre.
   const [historicoExpandido, setHistoricoExpandido] = useState(false);
@@ -909,12 +916,12 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   // de aba desmontava o componente e a edição ainda não salva (ex.: markup) sumia.
   const [formacaoMontada, setFormacaoMontada] = useState(false);
   useEffect(() => { if (tabDir === 'formacao_precos') setFormacaoMontada(true); }, [tabDir]);
-  const [docs, setDocs] = useState<any[]>([]);
+  const [docs, setDocs] = useState<Livre[]>([]);
   const [loadingDocs, setLoadingDocs] = useState(false);
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const [salvandoDoc, setSalvandoDoc] = useState(false);
   const [uploadDesc, setUploadDesc] = useState('');
-  const uploadRef = useRef<any>(null);
+  const uploadRef = useRef<HTMLInputElement>(null);
 
   // ── Abas destacadas (alteração desde a última vez que o usuário abriu a aba)
   const [abaAlteracoes, setAbaAlteracoes] = useState<Record<string,string>>({}); // categoria -> última alteração
@@ -929,7 +936,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   const [obsEncerramento, setObsEncerramento] = useState('');
   const [confirmStatus, setConfirmStatus] = useState<string|null>(null);
   // parceiros da licitação (22/10/2026): lista, erro de leitura e o vencedor escolhido na janela "Mover para Vencida"
-  const [parceiros, setParceiros] = useState<any[]>([]);
+  const [parceiros, setParceiros] = useState<Livre[]>([]);
   const [erroParceiros, setErroParceiros] = useState('');
   const [vencedorSel, setVencedorSel] = useState('');   // id do parceiro, 'direta' (sem parceiro) ou '' (ainda não escolheu)
   const carregarParceiros = useCallback(async () => {
@@ -957,7 +964,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   };
   // 7.61: uma ação por vez nos botões que gravam — o estado `salvando` só muda no desenho seguinte e o clique duplo gravava duas vezes
   const emAcao = useRef(new Set<string>());
-  const umaVez = (chave: string, fn: (...a: any[]) => Promise<any>) => async (...args: any[]) => {
+  const umaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => async (...args: A) => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -1029,11 +1036,11 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   // Recarrega docs/andamento se um registro excluído foi restaurado via
   // Ctrl+Z (UndoToast) — inclui licitacao_anexos (formato legado).
   useEffect(() => {
-    const onRestaurado = (e: any) => {
+    const onRestaurado = (e: CustomEvent) => {
       if (['licitacao_documentos','licitacao_anexos'].includes(e.detail?.tabela)) { fetchDocs(); fetchAndamento(); }
     };
-    window.addEventListener('acn:undo-restaurado', onRestaurado);
-    return () => window.removeEventListener('acn:undo-restaurado', onRestaurado);
+    window.addEventListener('acn:undo-restaurado', onRestaurado as EventListener);
+    return () => window.removeEventListener('acn:undo-restaurado', onRestaurado as EventListener);
   }, [fetchDocs, fetchAndamento]);
 
   // ── Fetch alterações por aba (destaque na barra de abas) ────────────────────
@@ -1060,9 +1067,9 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
       }
     });
     const lidoMap: Record<string,string> = {};
-    (leiturasRes.data || []).forEach((r: any) => {
+    (leiturasRes.data || []).forEach((r) => {
       const cat = r.registro_id.split(':')[1];
-      lidoMap[cat] = r.lido_em;
+      lidoMap[cat] = r.lido_em!;
     });
     setAbaAlteracoes(maxPorCategoria);
     setAbaLidoEm(lidoMap);
@@ -1118,7 +1125,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
       ['data_disputa','Data da Disputa'],
     ];  // Prazo de Entrega agora é texto livre
     for (const [campo, rotulo] of camposData) {
-      if (dataForaDeFaixa((formEdit as any)[campo])) {
+      if (dataForaDeFaixa(formEdit[campo])) {
         alert(`${rotulo}: ano fora da faixa (${ANO_MIN}–${ANO_MAX}). Confira se não sobrou um dígito a mais.`);
         return;
       }
@@ -1141,9 +1148,9 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
       ...Object.fromEntries(Object.keys(editaveis).filter(k => k.startsWith('valor_'))
         .map(k => [k, editaveis[k] === '' || editaveis[k] == null ? null : Number(editaveis[k])])),
       atualizado_em: agora,
-    } as Record<string, any>;
+    } as Livre;
     if (herdadoTravado) for (const k of ['faturamento_empresa', 'fluxo_entrega', 'prazo_entrega', 'destino_cidade', 'destino_uf', 'destino_cep']) delete novoRow[k];   // L2: quem manda é o instrumento
-    const msgErroSalvar = erroDaGravacao(await supabase.from('licitacoes').update(novoRow as any).eq('id', licit.id).select('id'));
+    const msgErroSalvar = erroDaGravacao(await supabase.from('licitacoes').update(novoRow as any).eq('id', licit.id).select('id')); // any-ok: objeto montado em tempo de execução (só as colunas editáveis)
     if (msgErroSalvar) { alert('Erro ao salvar: ' + msgErroSalvar); }
     else {
       logChange({ module: 'licitacoes', entityType: 'licitacoes', entityId: licit.id, changeType: 'UPDATE',
@@ -1326,7 +1333,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
     const hist = [...(Array.isArray(atualHist.historico) ? atualHist.historico : []), { status: novoStatus, usuario: currentUser?.nome, data: agora,
       obs: [obsEncerramento || '', nomeVencedor ? `Parceiro vencedor: ${nomeVencedor}` : ''].filter(Boolean).join(' · ') }];
     const novoRow = { status: novoStatus, historico: hist, obs_encerramento: obsEncerramento || null, atualizado_em: agora };
-    const erroStatus = erroDaGravacao(await supabase.from('licitacoes').update(novoRow as any).eq('id', licit.id).select('id'));
+    const erroStatus = erroDaGravacao(await supabase.from('licitacoes').update(novoRow as any).eq('id', licit.id).select('id')); // any-ok: objeto montado em tempo de execução (só as colunas editáveis)
     // 7.61: o erro era ignorado — a janela fechava como se a licitação tivesse mudado de status (inclusive "Vencida") e o histórico registrava a troca
     if (erroStatus) { alert('Não foi possível mudar o status para "' + novoStatus + '": ' + erroStatus); setSalvando(false); return; }
     logChange({ module: 'licitacoes', entityType: 'licitacoes', entityId: licit.id, changeType: 'UPDATE',
@@ -1348,7 +1355,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   // 05/10/2026: abre a MESMA solicitação de compra de todo o sistema (lista de itens, prioridade, anexos...). Antes gravava uma linha com o
   // número da licitação como "material" e quantidade 1, e quem precisava listar o material escrevia na descrição.
   const emitirPedidoCompra = () => setModalCompraAberto(true);
-  const aoCriarCompraLicit = (r: any) => setPedidoEmitido(r.numero_pedido);
+  const aoCriarCompraLicit = (r: Livre) => setPedidoEmitido(r.numero_pedido);
 
   // ── Toggle marcador ───────────────────────────────────────────────────────
   const alternar = (lista: string[], m: string) =>
@@ -1357,11 +1364,11 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   // EPP fica no topo junto dos marcadores e grava na hora, como eles
   const alternarEpp = async () => {
     const novo = !formEdit.epp;
-    setFormEdit((f: any) => ({ ...f, epp: novo }));
+    setFormEdit((f) => ({ ...f, epp: novo }));
     const erro = erroDaGravacao(await supabase.from('licitacoes')
       .update({ epp: novo, atualizado_em: new Date().toISOString() }).eq('id', licit.id).select('id'));
     if (erro) {
-      setFormEdit((f: any) => ({ ...f, epp: !novo }));
+      setFormEdit((f) => ({ ...f, epp: !novo }));
       alert('Não foi possível salvar o EPP: ' + erro);
       return;
     }
@@ -1371,11 +1378,11 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   const trocarTemperatura = async (t: string) => {
     const nova = formEdit.temperatura === t ? null : t;   // clicar de novo limpa
     const antes = formEdit.temperatura || null;
-    setFormEdit((f: any) => ({ ...f, temperatura: nova }));
+    setFormEdit((f) => ({ ...f, temperatura: nova }));
     const erro = erroDaGravacao(await supabase.from('licitacoes')
       .update({ temperatura: nova, atualizado_em: new Date().toISOString() }).eq('id', licit.id).select('id'));
     if (erro) {
-      setFormEdit((f: any) => ({ ...f, temperatura: antes }));
+      setFormEdit((f) => ({ ...f, temperatura: antes }));
       alert('Não foi possível salvar a temperatura: ' + erro);
       return;
     }
@@ -1419,7 +1426,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
       supabase.from('licitacao_pedidos').select('opl').eq('licitacao_id', licit.id).not('opl', 'is', null),
     ]);
     if (a.error || b.error) return null;
-    const base = (x: any) => String(x?.opl || '').replace(/\/\d+$/, '');   // lote (/01, /02…): conta pelo número base
+    const base = (x: Livre) => String(x?.opl || '').replace(/\/\d+$/, '');   // lote (/01, /02…): conta pelo número base
     return [...new Set([...(a.data || []).map(base), ...(b.data || []).map(base)].filter(Boolean))].sort();
   };
   useEffect(() => {
@@ -1440,7 +1447,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
     const f = formEdit;   // o valor atual do formulário (`licit` é a cópia da abertura)
     const fe = String(f.faturamento_empresa || '');
     const objeto = String(licit.tipo_objeto || licit.objeto_principal || '').trim();
-    const prefill: any = {
+    const prefill: Livre = {
       cliente_nome:   licit.nome_projeto || '',          // coluna legada: é o NOME DO ÓRGÃO (a mesma leitura do "Gerar OP" do pedido)
       origem_venda:   'licitacao',
       licitacao_id:   licit.id,                           // liga a OP à licitação e habilita "Carregar da formação oficial" nos itens vendidos
@@ -1466,7 +1473,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
       const hist = [...(Array.isArray(atual.historico) ? atual.historico : []), { status: 'OP lançada', usuario: currentUser?.nome, data: agora, obs: `OP ${base}` }];
       const { error } = await supabase.from('licitacoes').update({ historico: hist, atualizado_em: agora }).eq('id', licit.id);
       if (error) mostrarAviso(`A OP ${base} foi criada\nMas não deu para registrar no histórico da licitação (${error.message}).`, 'atencao');
-      else setLicit((l: any) => ({ ...l, historico: hist }));
+      else setLicit((l) => ({ ...l, historico: hist }));
     }
     const l = await lerOpsDaLicit();
     if (l) setOpsDaLicit(l);
@@ -1723,7 +1730,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                 {/* Nova entrada */}
                 <div className="acn-quadro tom-ok acn-lic-and-nova">
                   <div className="acn-lic-and-nova-tit"><Icone path={mdiPencilOutline} size={14} />Nova Atualização</div>
-                  <RichTextInput mencoes value={novoText} onChange={(v: any)=>setNovoText(v)}
+                  <RichTextInput mencoes value={novoText} onChange={(v: string)=>setNovoText(v)}
                     placeholder="Descreva o andamento... @Nome para mencionar, selecione um trecho pra formatar" minHeight={54}
                     className="letra-padrao" />
                   <div className="acn-lic-and-anexos">
@@ -1752,7 +1759,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                     <div className="acn-lic-and-corpo">
                       {editandoDocId === d.id ? (
                         <div>
-                          <RichTextInput mencoes value={editandoDocTexto} onChange={(v: any)=>setEditandoDocTexto(v)}
+                          <RichTextInput mencoes value={editandoDocTexto} onChange={(v: string)=>setEditandoDocTexto(v)}
                             minHeight={54} className="letra-padrao" />
                           <div className="acn-lic-form-botoes acn-lic-and-edit-botoes">
                             <Botao variante="primario" pequeno icone={mdiContentSaveOutline} onClick={salvarEdicaoAndamento}>
@@ -1893,7 +1900,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                       itens={[...parceiros.map((p) => ({ id: p.id, rotulo: p.nome })), { id: 'direta', rotulo: 'Venda direta (sem parceiro)' }]} />
                   </div>
                 )}
-                <RichTextInput value={obsEncerramento} onChange={(html: any)=>setObsEncerramento(html)}
+                <RichTextInput value={obsEncerramento} onChange={(html: string)=>setObsEncerramento(html)}
                   placeholder="Observação (opcional)... (selecione um trecho pra formatar)" minHeight={36}
                   className="cheio" />
                 <div className="acn-lic-form-botoes">
@@ -2119,13 +2126,13 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
 // LicitacaoModal, uma nova função seria criada a cada re-render/tecla
 // digitada, fazendo o React desmontar e remontar o <input> e tirar o foco).
 // ─────────────────────────────────────────────────────────────────────────────
-function FInput({ label, value, onChange, type='text', placeholder, disabled }: { label:string; value:any; onChange:(v:string)=>void; type?:string; placeholder?:string; disabled?:boolean }) {
+function FInput({ label, value, onChange, type='text', placeholder, disabled }: { label:string; value:string | number | null | undefined; onChange:(v:string)=>void; type?:string; placeholder?:string; disabled?:boolean }) {
   const id = useId();   // L1 (30/11/2026): o rótulo passa a estar ligado ao campo
   if (type === 'money') {
     return (
       <div>
         <label className="acn-label" htmlFor={id}>{label}</label>
-        <input id={id} type="text" inputMode="decimal" placeholder="0,00" value={fmtMoedaBR(value)} className="acn-input acn-lic-cheio"
+        <input id={id} type="text" inputMode="decimal" placeholder="0,00" value={fmtMoedaBR(value!)} className="acn-input acn-lic-cheio"
           onChange={e=>onChange(maskMoedaBR(e.target.value).raw)} />
       </div>
     );

@@ -25,11 +25,13 @@ import {
 import { reservarParaOp, textoPedidosDaReserva, textoFalhasDosPedidos } from './Estoque';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { Livre, GrupoDeLote } from './PcpTipos';
+import type { VinculoValue } from './VinculoPicker';
 
 
 // setores que recebem demanda avulsa (cada um tem o seu painel)
 const SETORES = ['Chicotes','Serralheria','Laboratorio','Telecom','Compras','Almoxarifado','Engenharia'];
-const semDado = (v: any) => !v || !String(v).trim();
+const semDado = (v: unknown) => !v || !String(v).trim();
 
 // ─── O QUE PEDE O PCP AGORA (Etapa 9 do plano de UX, 30/09/2026) ─────────────
 // A tela empilhava a Triagem e cinco blocos de alerta com o mesmo peso: com o dado real de 30/09 eram
@@ -46,7 +48,7 @@ const irParaBloco = (id: string) => {
   card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
-function ChipPrioridade({ icone, nome, total, acao, alvo, textoAcao, textoAcomp }: any) {
+function ChipPrioridade({ icone, nome, total, acao, alvo, textoAcao, textoAcomp }: Livre) {
   const pede = acao > 0;
   return (
     <button type="button" onClick={() => irParaBloco(alvo)} data-pcp-chip={alvo} className="acn-pcp-chip" data-acn-familia={pede ? 'atencao' : 'neutro'}>
@@ -62,7 +64,7 @@ function ChipPrioridade({ icone, nome, total, acao, alvo, textoAcao, textoAcomp 
 }
 
 // aparece no cabeçalho do bloco, que continua visível quando ele está recolhido
-function PilulaAcao({ acao, textoAcao, textoAcomp }: any) {
+function PilulaAcao({ acao, textoAcao, textoAcomp }: Livre) {
   const pede = acao > 0;
   return (
     <span className="acn-pcp-pilula">
@@ -72,60 +74,60 @@ function PilulaAcao({ acao, textoAcao, textoAcomp }: any) {
 }
 
 export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [opls, setOpls] = useState<any[]>([]);
-  const [oplsFalta, setOplsFalta] = useState<any[]>([]);
+  const [opls, setOpls] = useState<Opl[]>([]);
+  const [oplsFalta, setOplsFalta] = useState<Opl[]>([]);
   const [loading, setLoading] = useState(false);
   // Linhas com alteração não vista por este usuário ganham borda amarela —
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
   const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o) => o.id), currentUser);
-  const [modalDevolver, setModalDevolver] = useState<any>(null);
-  const [modalVer, setModalVer] = useState(null);
+  const [modalDevolver, setModalDevolver] = useState<Opl | null>(null);
+  const [modalVer, setModalVer] = useState<Opl | null>(null);
   // Etapa 18b (13/10/2026): o PCP passa a configurar a OP (estrutura, perguntas do carro e BOM) e a pedir a liberação parcial da Serralheria —
   // antes eram janelas da Engenharia (decisão do usuário em 12/10/2026: a OP cai direto no PCP)
-  const [modalConfig, setModalConfig] = useState<any>(null);   // { ops, base? }
-  const [modalSerralheria, setModalSerralheria] = useState<any>(null);
-  const [modalDesenv, setModalDesenv] = useState<any>(null);   // pedido de desenvolvimento à Engenharia (Etapa 18c)
-  const [resumoLote, setResumoLote] = useState<any>(null);   // { base, irmaos }: cartão de resumo do lote como uma coisa só (08/10/2026)
+  const [modalConfig, setModalConfig] = useState<Livre | null>(null);   // { ops, base? }
+  const [modalSerralheria, setModalSerralheria] = useState<Opl | null>(null);
+  const [modalDesenv, setModalDesenv] = useState<Livre | null>(null);   // pedido de desenvolvimento à Engenharia (Etapa 18c)
+  const [resumoLote, setResumoLote] = useState<GrupoDeLote | null>(null);   // { base, irmaos }: cartão de resumo do lote como uma coisa só (08/10/2026)
   const [obsDevolver, setObsDevolver] = useState('');
   const [busca, setBusca] = useState('');
   // Busca pelo carro (05/11/2026, pedido do usuário): além do que a OP tem escrito (modelo, equipamento/veículo), a busca acha o NOME do veículo do catálogo ligado a ela
   // ("Ford Ranger Limited"). Lê só os veículos das OPs que estão na tela; se a leitura falhar, a busca segue pelo que a OP tem escrito.
-  const [catalogoDasOps, setCatalogoDasOps] = useState<Map<any, string>>(new Map());
-  const catalogoLido = useRef<Set<any>>(new Set());
-  const lerCatalogoDasOps = async (lista: any[]) => {
+  const [catalogoDasOps, setCatalogoDasOps] = useState<Map<string, string>>(new Map());
+  const catalogoLido = useRef<Set<string>>(new Set());
+  const lerCatalogoDasOps = async (lista: Opl[]) => {
     const faltam = [...new Set((lista || []).map(o => o.veiculo_id).filter(Boolean))].filter(id => !catalogoLido.current.has(id));
     if (!faltam.length) return;
     faltam.forEach(id => catalogoLido.current.add(id));   // marca já: duas atualizações seguidas da tela não leem o mesmo veículo duas vezes
     const { data, error } = await supabase.from('veiculos').select('id,marca,modelo,nome_exibicao').in('id', faltam);
     if (error || !data) { faltam.forEach(id => catalogoLido.current.delete(id)); return; }   // fica para a próxima atualização; a busca não depende disto para funcionar
-    setCatalogoDasOps(m => { const n = new Map(m); data.forEach((v: any) => n.set(v.id, [v.marca, v.nome_exibicao, v.modelo].filter(Boolean).join(' '))); return n; });
+    setCatalogoDasOps(m => { const n = new Map(m); data.forEach((v) => n.set(v.id, [v.marca, v.nome_exibicao, v.modelo].filter(Boolean).join(' '))); return n; });
   };
   // Filtro da triagem (pedido do usuário em 21/10/2026): o que falta configurar, o que já foi liberado para o kiting e o que está pronto para ir à produção
   const [filtroTriagem, setFiltroTriagem] = useState('todas');
   // Vínculo pronto pra abrir a Nova Demanda Avulsa já ligada àquela OP — ver
   // botão "+Demanda" por linha da tabela e o painel montado mais abaixo.
-  const [pendingVinculoOP, setPendingVinculoOP] = useState<any>(null);
+  const [pendingVinculoOP, setPendingVinculoOP] = useState<VinculoValue | null>(null);
   // OPs desmembradas (mesmo numero base, sufixo /01../NN) agrupadas numa
   // linha de lote — mesmo padrao da Engenharia (EngenhariaTab.tsx).
-  const [lotesExpandidos, setLotesExpandidos] = useState<Record<string, any>>({});
+  const [lotesExpandidos, setLotesExpandidos] = useState<Record<string, boolean>>({});
   const [processandoLote, setProcessandoLote] = useState(false);
   // Liberar kiting abre esta janela: dá para pedir chicotes/serralheria junto
-  const [modalKiting, setModalKiting] = useState<any>(null);   // { ops, grupo? }
-  const [fabKiting, setFabKiting] = useState<any>(fabricacaoVazia());
+  const [modalKiting, setModalKiting] = useState<Livre | null>(null);   // { ops, grupo? }
+  const [fabKiting, setFabKiting] = useState<Livre>(fabricacaoVazia());
   const [liberandoKiting, setLiberandoKiting] = useState(false);
   // Controle de liberação parcial p/ Serralheria — Engenharia pode antecipar
   // a parte metálica/estrutural sem esperar o resto do BOM, então essas OPs
   // aparecem aqui mesmo antes de "Em Espera PCP" (a trilha é independente do
   // status_geral normal). PCP acompanha e "sana" a pendência quando a
   // Serralheria termina.
-  const [oplsSerralheria, setOplsSerralheria] = useState<any[]>([]);
-  const [sanandoSerralheria, setSanandoSerralheria] = useState<any>(null);
+  const [oplsSerralheria, setOplsSerralheria] = useState<Opl[]>([]);
+  const [sanandoSerralheria, setSanandoSerralheria] = useState<string | null>(null);
   // (o abrir/recolher do painel de Serralheria era um estado próprio; foi para o recolhimento global do
   // cartão — dois controles para a mesma coisa brigariam com o estado inicial da Etapa 9)
   // Solicitações de reposição do Almoxarifado aguardando liberação do PCP —
   // ver AlmoxarifadoTab.tsx (onde são criadas) e a rota de liberarSolicitacaoAlmox
   // abaixo (roteia pra OFI se fabricação interna, senão pra Compras).
-  const [solicitacoesAlmox, setSolicitacoesAlmox] = useState<any[]>([]);
+  const [solicitacoesAlmox, setSolicitacoesAlmox] = useState<Livre[]>([]);
   const [liberandoSolic, setLiberandoSolic] = useState(null);
 
   useEffect(() => { fetchAll(); const t = intervaloVisivel(()=>fetchAll(true),30000); return ()=>clearInterval(t); }, []);
@@ -136,7 +138,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // 7.52: um clique duplo em "Liberar …" gravava duas vezes (duas linhas de histórico, dois avisos, duas reservas de estoque).
   // Uma ação por vez, por OP e tipo.
   const emAcao = useRef(new Set());
-  const umaVez = (chave: any, fn: any) => async (...args: any[]) => {
+  const umaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => async (...args: A) => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -168,7 +170,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // Libera a solicitação de reposição do Almoxarifado — roteia sozinho pra
   // uma OFI (se o item é fabricado internamente) ou pra Compras (senão),
   // reaproveitando o vínculo opcional que veio junto do pedido.
-  const liberarSolicitacaoAlmox = async (sol: any) => {
+  const liberarSolicitacaoAlmox = async (sol: Livre) => {
     setLiberandoSolic(sol.id);
     const agora = new Date().toISOString();
     const nome = currentUser?.nome || currentUser?.email || 'PCP';
@@ -233,7 +235,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ── Pendências de fabricação/compra que o PCP precisa liberar ─────────────
   // Depois que o setor conclui e o Almoxarifado confirma o recebimento, é o PCP
   // que solta aquela peça para a produção. Sem isso a produção não fecha a OP.
-  const [oplsPendencia, setOplsPendencia] = useState<any[]>([]);
+  const [oplsPendencia, setOplsPendencia] = useState<Opl[]>([]);
   const [pendPorOp, setPendPorOp] = useState(new Map());
   const carregarPendenciasAbertas = async () => {
     const mapa = await indicePendencias();
@@ -302,8 +304,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
   const liberarEmbalagemUmaVez = (opl: Opl) => umaVez('embalagem-' + opl.id, liberarEmbalagem)(opl);
 
-  const liberarEmbalagemLote = async (grupo: any) => {
-    const pendentes = grupo.irmaos.filter((o: any) => prontoParaEmbalagem(o));
+  const liberarEmbalagemLote = async (grupo: GrupoDeLote) => {
+    const pendentes = grupo.irmaos.filter((o: Opl) => prontoParaEmbalagem(o));
     if (pendentes.length === 0) { alert('Nenhuma unidade de envio deste lote está pronta para embalagem.'); return; }
     if (!await confirmar(`Liberar embalagem de ${pendentes.length} unidade(s) de ${grupo.base}?`)) return;
     setProcessandoLote(true);
@@ -336,8 +338,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
 
   // Data de entrada e previsão de entrega da OP são colunas do tipo date: o dia vem do texto (R16, 05/10/2026). Antes era `new Date(d)`, que mostrava o dia anterior (0 de 6 batiam com o banco).
-  const fmtDt = (d: any) => diaBR(d);
-  const fmtDtHr = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+  const fmtDt = (d: unknown) => diaBR(d);
+  const fmtDtHr = (d: unknown) => d ? new Date(d as string).toLocaleString('pt-BR') : '—';
 
   const liberarAlmox = async (opl: Opl) => {
     const agora = new Date().toISOString();
@@ -369,8 +371,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
 
   // Numero base de uma OP desmembrada: "A1419.2607/02" -> "A1419.2607".
-  const baseOplDe = (opl: any) => (opl || '').replace(/\/\d+$/, '');
-  const sufixoNum = (opl: any) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
+  const baseOplDe = (opl: string | null | undefined) => (opl || '').replace(/\/\d+$/, '');
+  const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 
   // Ao abrir o kiting, o sistema mostra o que naquela OP é fabricado aqui
   // dentro (lendo a BOM e o cadastro de cada item: origem_producao/
@@ -379,17 +381,17 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // e OP sem nada marcado sai sem demanda nenhuma (regra de 21/09/2026).
   // Quando o estoque estiver controlado, com saldo e estoque mínimo, a marcação
   // passa a ser automática para o que faltar.
-  const [sugestaoFab, setSugestaoFab] = useState<any>(null);
+  const [sugestaoFab, setSugestaoFab] = useState<Livre | null>(null);
   const [fabPedidos, setFabPedidos] = useState(new Set());
   const [pinturaKiting, setPinturaKiting] = useState({ pintura: false, pintura_tipo: '' });
-  const abrirKiting = async (ops: any, grupo: unknown = null) => {
+  const abrirKiting = async (ops: Opl[], grupo: unknown = null) => {
     if (!ops.length) { alert('Nenhuma unidade deste lote esta aguardando liberacao de kiting.'); return; }
     // Etapa 18e (13/10/2026): a BOM agora é do PCP (a Engenharia não entrega mais a OP pronta): sem ela o kiting não tem o que reservar nem o que separar
-    const semBom = ops.filter((o: any) => o.status_bom !== 'BOM Liberado');
+    const semBom = ops.filter((o: Opl) => o.status_bom !== 'BOM Liberado');
     if (semBom.length) {
       alert(ops.length === 1
         ? 'Configure a OP antes de liberar o kiting: feche a BOM (estrutura, perguntas do carro e lista de material) no botão CONFIGURAR.'
-        : `Configure as OPs antes de liberar o kiting. Estas ainda não têm BOM:\n\n${semBom.slice(0, 10).map((o: any) => '• ' + o.opl).join('\n')}${semBom.length > 10 ? `\n… e mais ${semBom.length - 10}` : ''}\n\nUse CONFIGURAR EM LOTE.`);
+        : `Configure as OPs antes de liberar o kiting. Estas ainda não têm BOM:\n\n${semBom.slice(0, 10).map((o: Opl) => '• ' + o.opl).join('\n')}${semBom.length > 10 ? `\n… e mais ${semBom.length - 10}` : ''}\n\nUse CONFIGURAR EM LOTE.`);
       return;
     }
     setFabKiting(fabricacaoVazia());
@@ -414,26 +416,26 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (!alvo.length) return;
     const depois = new Set(fabPedidos);
     alvo.forEach(i => { if (marcar) depois.add(i); else depois.delete(i); });
-    const mesmaPeca = (x: any, a: any) => x.nome === a.nome && (x.item_id || null) === (a.item_id || null);
-    setFabKiting((prev: any) => {
+    const mesmaPeca = (x: Livre, a: Livre) => x.nome === a.nome && (x.item_id || null) === (a.item_id || null);
+    setFabKiting((prev: Livre) => {
       const novo = { ...prev };
       const atual = new Set(fabPedidos);              // as marcas, uma a uma, na ordem em que são aplicadas
       for (const i of alvo) {
         const a = achados[i];
-        const irmaMarcada = achados.some((b: any, j: any) => j !== i && atual.has(j) && b.setor === a.setor && mesmaPeca(b, a));
-        const lista = (novo[a.setor] || []).filter((x: any) => String(x.nome || '').trim());
+        const irmaMarcada = achados.some((b: Livre, j: number) => j !== i && atual.has(j) && b.setor === a.setor && mesmaPeca(b, a));
+        const lista = (novo[a.setor] || []).filter((x: Livre) => String(x.nome || '').trim());
         let nova;
-        const linhaExiste = lista.some((x: unknown) => mesmaPeca(x, a));      // a pessoa pode ter apagado a linha à mão
+        const linhaExiste = lista.some((x: Livre) => mesmaPeca(x, a));      // a pessoa pode ter apagado a linha à mão
         if (marcar) {
           nova = irmaMarcada && linhaExiste
-            ? lista.map((x: any) => mesmaPeca(x, a) ? { ...x, quantidade: Number(x.quantidade) + Number(a.quantidade) } : x)
-            : [...lista.filter((x: any) => !mesmaPeca(x, a)), { nome: a.nome, quantidade: a.quantidade, descricao: a.descricao || '', item_id: a.item_id }];
+            ? lista.map((x: Livre) => mesmaPeca(x, a) ? { ...x, quantidade: Number(x.quantidade) + Number(a.quantidade) } : x)
+            : [...lista.filter((x: Livre) => !mesmaPeca(x, a)), { nome: a.nome, quantidade: a.quantidade, descricao: a.descricao || '', item_id: a.item_id }];
           atual.add(i);
         } else {
           nova = irmaMarcada
-            ? lista.map((x: any) => mesmaPeca(x, a) ? { ...x, quantidade: Number(x.quantidade) - Number(a.quantidade) } : x)
-                .filter((x: any) => !mesmaPeca(x, a) || Number(x.quantidade) > 0)
-            : lista.filter((x: any) => !mesmaPeca(x, a));
+            ? lista.map((x: Livre) => mesmaPeca(x, a) ? { ...x, quantidade: Number(x.quantidade) - Number(a.quantidade) } : x)
+                .filter((x: Livre) => !mesmaPeca(x, a) || Number(x.quantidade) > 0)
+            : lista.filter((x: Livre) => !mesmaPeca(x, a));
           atual.delete(i);
         }
         novo[a.setor] = [...nova, itemVazio()];
@@ -442,9 +444,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     });
     setFabPedidos(depois);
   };
-  const alternarSugestao = (a: any, i: any) => aplicarSugestoes([i], !fabPedidos.has(i));
+  const alternarSugestao = (a: Livre, i: number) => aplicarSugestoes([i], !fabPedidos.has(i));
   const confirmarKiting = umaVez('kiting', async () => {
-    const { ops, grupo } = modalKiting;
+    const { ops, grupo } = modalKiting!;
     if (liberandoKiting) return;   // 7.52: clique duplo
     setLiberandoKiting(true);
     try {
@@ -468,8 +470,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     }
   });
 
-  const liberarKitingLote = async (grupo: any, jaConfirmado = false) => {
-    const pendentes = grupo.irmaos.filter((o: any) => o.status_geral === 'Em Espera PCP');
+  const liberarKitingLote = async (grupo: GrupoDeLote, jaConfirmado = false) => {
+    const pendentes = grupo.irmaos.filter((o: Opl) => o.status_geral === 'Em Espera PCP');
     if (pendentes.length === 0) { alert('Nenhuma unidade deste lote esta aguardando liberacao de kiting.'); return; }
     if (!jaConfirmado && !await confirmar(`Liberar kiting (Almoxarifado) para ${pendentes.length} unidade(s) de ${grupo.base}?`)) return;
     setProcessandoLote(true);
@@ -522,8 +524,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     return liberouAlguma;
   };
 
-  const liberarProducaoLote = async (grupo: any) => {
-    const pendentes = grupo.irmaos.filter((o: any) => podeLiberar(o));
+  const liberarProducaoLote = async (grupo: GrupoDeLote) => {
+    const pendentes = grupo.irmaos.filter((o: Opl) => podeLiberar(o));
     if (pendentes.length === 0) { alert('Nenhuma unidade deste lote esta pronta para liberar producao (falta kit).'); return; }
     if (!await confirmar(`Liberar producao para ${pendentes.length} unidade(s) de ${grupo.base}?`)) return;
     setProcessandoLote(true);
@@ -585,29 +587,29 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // O tipo de projeto "Venda para Envio" já diz a rota: vale como envio mesmo se o
   // campo Fluxo de Entrega tiver ficado em branco. Sem isso, unidades do mesmo lote
   // se dividiam entre produção e envio conforme o campo estivesse preenchido ou não.
-  const ehEnvio = (o: any) => soEnvio(fluxoEfetivo(o.tipo_projeto, o.fluxo_entrega));
-  const podeLiberar = (o: any) =>
+  const ehEnvio = (o: Opl) => soEnvio(fluxoEfetivo(o.tipo_projeto, o.fluxo_entrega));
+  const podeLiberar = (o: Opl) =>
     !ehEnvio(o) && (
       o.status_geral === 'Kit OK - Aguardando PCP' ||         // Almox liberou 100%
       o.status_almox === 'Liberado com Pendencia'             // Almox liberou c/ pendência
     );
   // OP de envio que o Almoxarifado devolveu como "Kit OK": segue para a embalagem
-  const prontoParaEmbalagem = (o: any) => ehEnvio(o) && o.status_geral === 'Kit OK - Aguardando PCP';
+  const prontoParaEmbalagem = (o: Opl) => ehEnvio(o) && o.status_geral === 'Kit OK - Aguardando PCP';
 
   // Criterio unico de "nao tem linha de producao": vale o fluxo_entrega quando
   // estiver preenchido. O casamento por texto do tipo_projeto (criterio antigo,
   // frágil) fica so como reserva pras OPs anteriores a esta regra, que estao
   // sem fluxo -- senao os dois criterios discordariam entre si.
   const TIPOS_ENVIO_DIRETO = ['Envio de Material para Terceiro','Envio de Produto Vendido','Demanda Direta para Engenharia'];
-  const isEnvioDireto = (o: any) =>
+  const isEnvioDireto = (o: Opl) =>
     ehEnvio(o) || o.item_envio === true || TIPOS_ENVIO_DIRETO.some(t => (o.tipo_projeto||'').includes(t));
 
   // ── Etapa 9 (30/09/2026): em cada bloco, o que pede ação DO PCP e o que só acompanha ──
   // "Pede ação" segue o botão que o PCP tem na linha (sanar, liberar, kiting, embalar); o resto é
   // trabalho de outro setor que o PCP só precisa enxergar.
-  const pendenciasDe = (o: any) => pendPorOp.get(String(o.id)) || [];
-  const pcpLibera = (o: any) => liberaveisPeloPcp(pendenciasDe(o), o).length > 0;
-  const serralheriaPedeSanar = (o: any) => o.serralheria_status === 'Concluido';
+  const pendenciasDe = (o: Opl) => pendPorOp.get(String(o.id)) || [];
+  const pcpLibera = (o: Opl) => liberaveisPeloPcp(pendenciasDe(o), o).length > 0;
+  const serralheriaPedeSanar = (o: Opl) => o.serralheria_status === 'Concluido';
   const nSerralheriaSanar = oplsSerralheria.filter(serralheriaPedeSanar).length;
   const nPendenciasLiberar = oplsPendencia.filter(pcpLibera).length;
   const enviosDiretos = opls.filter(isEnvioDireto);
@@ -615,11 +617,11 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const nTriagemAgir = opls.filter(o => o.status_geral === 'Em Espera PCP' || podeLiberar(o) || prontoParaEmbalagem(o)).length;
   const temBlocoDeAlerta = oplsFalta.length + solicitacoesAlmox.length + oplsSerralheria.length + oplsPendencia.length + enviosDiretos.length > 0;
   // bloco que só acompanha abre recolhido; se passar a pedir ação, o className muda e ele abre sozinho
-  const classeBloco = (temAcao: any) => 'sec-card' + (temAcao ? '' : ' sec-collapsed');
+  const classeBloco = (temAcao: boolean) => 'sec-card' + (temAcao ? '' : ' sec-collapsed');
 
   // Os quatro recortes da triagem. "Faltam configurar" = BOM ainda não liberada (o botão CONFIGURAR é o próximo passo); "Liberados no kiting" = o PCP já liberou e o Almoxarifado está separando o material
   // ('Aguardando Almox'); "Prontos para a produção" = o Almoxarifado concluiu (kit 100% ou com pendência aceita) e o botão "Liberar produção" já está aberto para o PCP (podeLiberar; envio não vai à produção).
-  const FILTROS_TRIAGEM: Record<string, (o: any) => boolean> = {
+  const FILTROS_TRIAGEM: Record<string, (o: Opl) => boolean> = {
     faltam: (o) => o.status_bom !== 'BOM Liberado',
     // Pedido do usuário em 16/11/2026: o recorte do meio do caminho — a BOM já foi configurada e liberada, mas o kiting ainda não: a linha oferece REVER BOM ou LIBERAR KITING.
     configuradas: (o) => o.status_geral === 'Em Espera PCP' && o.status_bom === 'BOM Liberado',
@@ -627,7 +629,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     producao: (o) => podeLiberar(o),
   };
   const baseTriagem = filtrarOpls(opls, busca, { catalogo: catalogoDasOps });
-  const passaFiltroTriagem = (o: unknown) => filtroTriagem === 'todas' || !!FILTROS_TRIAGEM[filtroTriagem]?.(o);
+  const passaFiltroTriagem = (o: Opl) => filtroTriagem === 'todas' || !!FILTROS_TRIAGEM[filtroTriagem]?.(o);
   const listaTriagem = baseTriagem.filter(passaFiltroTriagem);
   const nTriagem = (id: string) => baseTriagem.filter(FILTROS_TRIAGEM[id]).length;
 
@@ -638,7 +640,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
   const FAMILIA_STATUS_KIT: Record<string, Familia> = { 'Kit OK': 'ok', 'Falta de Material': 'erro', 'Liberado com Pendencia': 'atencao' };
   const ROTULO_STATUS_KIT: Record<string, string> = { 'Kit OK': 'Kit 100%', 'Falta de Material': 'Falta Mat.', 'Liberado com Pendencia': 'Com Pendencia' };
-  const SeloKit = ({ o }: { o?: any }) => (<>
+  const SeloKit = ({ o }: { o: Opl }) => (<>
     {!o.status_almox && <Selo familia="neutro" ponto={false}>Pendente</Selo>}
     {FAMILIA_STATUS_KIT[o.status_almox] && <Selo familia={FAMILIA_STATUS_KIT[o.status_almox]} ponto={false}>{ROTULO_STATUS_KIT[o.status_almox]}</Selo>}
   </>);
@@ -721,7 +723,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   }
                   if (!itens.length) return (<tr><td colSpan={11} className="acn-centro acn-fraco">Nenhuma OP neste filtro{busca.trim() ? ' com essa busca' : ''}.</td></tr>);
 
-                  const renderLinhaOpl = (o: any) => (
+                  const renderLinhaOpl = (o: Opl) => (
                     <tr key={o.id} className={isEnvioDireto(o) ? 'acn-linha-envio' : oplsNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
                       <td>{fmtDt(o.data_entrada)}</td>
                       <td><LinkOpl opl={o} currentUser={currentUser} /></td>
@@ -734,7 +736,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                         {o.status_bom === 'BOM Liberado'
                           ? <Selo familia="ok" ponto={false}>BOM OK</Selo>
                           : <Selo familia="atencao" ponto={false}>Aguard. BOM</Selo>}
-                        {pendenciasDe(o).some((p: any) => p.tipo === 'engenharia_desenvolvimento' && p.aberto) && (
+                        {pendenciasDe(o).some((p: Livre) => p.tipo === 'engenharia_desenvolvimento' && p.aberto) && (
                           <div><Selo familia="info" ponto={false} title="Pedido de desenvolvimento aberto na Engenharia: a OP segue, o kit sai com pendência">Desenv. pedido</Selo></div>
                         )}
                       </td>
@@ -793,7 +795,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   return itens.map(item => {
                     if (item.tipo === 'single') return renderLinhaOpl(item.row);
 
-                    const { base, irmaos } = item as { base: any; irmaos: any[] };
+                    const { base, irmaos } = item as GrupoDeLote;
                     const expandido = !!lotesExpandidos[base];
                     const rep = irmaos[0];
                     const qtdEspera = irmaos.filter(o => o.status_geral === 'Em Espera PCP').length;
@@ -853,12 +855,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                 </Botao>
                               )}
                               {qtdProntoProducao > 0 && (
-                                <Botao variante="primario" pequeno icone={mdiFactory} disabled={processandoLote} title="Libera a produção de todas as unidades do lote que estão prontas" onClick={()=>liberarProducaoLote(item)}>
+                                <Botao variante="primario" pequeno icone={mdiFactory} disabled={processandoLote} title="Libera a produção de todas as unidades do lote que estão prontas" onClick={()=>liberarProducaoLote(item as GrupoDeLote)}>
                                   PRODUÇÃO ({qtdProntoProducao})
                                 </Botao>
                               )}
                               {qtdProntoEmbalagem > 0 && (
-                                <Botao variante="primario" pequeno icone={mdiPackageVariantClosed} disabled={processandoLote} title="Libera a embalagem de todas as unidades do lote que estão prontas" onClick={()=>liberarEmbalagemLote(item)}>
+                                <Botao variante="primario" pequeno icone={mdiPackageVariantClosed} disabled={processandoLote} title="Libera a embalagem de todas as unidades do lote que estão prontas" onClick={()=>liberarEmbalagemLote(item as GrupoDeLote)}>
                                   EMBALAGEM ({qtdProntoEmbalagem})
                                 </Botao>
                               )}
@@ -977,19 +979,19 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   {/* Etapa 10 (30/09/2026): marcar vários de uma vez. Continua sendo um clique da pessoa — nada vem marcado sozinho. */}
                   {(() => {
                     const achados = sugestaoFab.achados;
-                    const todos = achados.map((_: any, i: any) => i);
-                    const setoresDaLista = SETORES_FABRICACAO.filter(s => achados.some((a: any) => a.setor === s));
+                    const todos = achados.map((_: unknown, i: number) => i);
+                    const setoresDaLista = SETORES_FABRICACAO.filter(s => achados.some((a: Livre) => a.setor === s));
                     return (
                       <div data-kiting-acoes className="acn-acoes-linha quebra">
                         <span data-kiting-contagem className="acn-txt-info">
                           {fabPedidos.size} de {achados.length} marcados
                         </span>
-                        {todos.some((i: any) => !fabPedidos.has(i)) && (
+                        {todos.some((i: number) => !fabPedidos.has(i)) && (
                           <Botao pequeno icone={mdiCheckboxMarkedOutline} onClick={() => aplicarSugestoes(todos, true)}>Marcar todos ({achados.length})</Botao>
                         )}
                         {setoresDaLista.length > 1 && setoresDaLista.map(s => {
-                          const doSetor = todos.filter((i: any) => achados[i].setor === s);
-                          if (doSetor.every((i: any) => fabPedidos.has(i))) return null;
+                          const doSetor = todos.filter((i: number) => achados[i].setor === s);
+                          if (doSetor.every((i: number) => fabPedidos.has(i))) return null;
                           return <Botao key={s} pequeno icone={mdiCheckboxMarkedOutline} onClick={() => aplicarSugestoes(doSetor, true)}>Todos de {s} ({doSetor.length})</Botao>;
                         })}
                         {fabPedidos.size > 0 && (
@@ -998,7 +1000,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                       </div>
                     );
                   })()}
-                  {sugestaoFab.achados.map((a: any, i: any) => (
+                  {sugestaoFab.achados.map((a: Livre, i: number) => (
                     <label key={`${a.item_id}-${i}`} className="acn-pcp-sugestao">
                       <input type="checkbox" checked={fabPedidos.has(i)} onChange={() => alternarSugestao(a, i)} />
                       <span>
@@ -1013,7 +1015,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 </div>
               )}
               <FabricacaoInternaEditor valor={fabKiting} onChange={setFabKiting} qtdOps={modalKiting.ops.length}
-                pinturaSlot={<PinturaCampos valor={pinturaKiting} onChange={(v: any) => setPinturaKiting(p => ({ ...p, ...v }))} />} />
+                pinturaSlot={<PinturaCampos valor={pinturaKiting} onChange={(v: Livre) => setPinturaKiting(p => ({ ...p, ...v }))} />} />
             </div>
             <div className="acn-modal-rodape acn-sac-rodape">
               <Botao variante="primario" disabled={liberandoKiting} onClick={confirmarKiting}>
@@ -1102,7 +1104,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   <LinkOpl opl={o} currentUser={currentUser} />
                   <span className="acn-ajuda">{o.cliente_nome || '—'} · {statusComQuemSepara(o.status_geral, o)}</span>
                 </div>
-                <ChecklistPendencias op={o} vinculos={(pendPorOp.get(String(o.id)) || []).map((p: any) => ({ ...p, grupo: 'demanda' }))}
+                <ChecklistPendencias op={o} vinculos={(pendPorOp.get(String(o.id)) || []).map((p: Livre) => ({ ...p, grupo: 'demanda' }))}
                   modo="pcp" currentUser={currentUser} compacto
                   onMudou={() => carregarPendenciasAbertas()} />
               </div>
@@ -1169,7 +1171,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       <DemandaFooter setor="PCP" />
 
       {modalVer && <OplDetalheModal opl={modalVer} onClose={()=>setModalVer(null)} currentUser={currentUser} />}
-      {resumoLote && <ResumoLoteOpl currentUser={currentUser} base={resumoLote.base} irmaos={opls.filter(x => baseOplDe(x.opl) === resumoLote.base)} onClose={() => setResumoLote(null)} onAbrirUnidade={(u: any) => { setResumoLote(null); setModalVer(u); }} />}
+      {resumoLote && <ResumoLoteOpl currentUser={currentUser} base={resumoLote.base} irmaos={opls.filter(x => baseOplDe(x.opl) === resumoLote.base)} onClose={() => setResumoLote(null)} onAbrirUnidade={(u: Opl) => { setResumoLote(null); setModalVer(u); }} />}
 
       {/* MODAL DEVOLVER — OP ainda na triagem volta ao Comercial (faltam dados); OP que já passou pelo kiting volta ao Almoxarifado (refazer o kit).
           Desde a Etapa 18e (13/10/2026) não há mais "devolver à Engenharia": ela não recebe OP. */}
@@ -1184,7 +1186,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         <ModalConfigurarOp ops={modalConfig.ops} base={modalConfig.base} currentUser={currentUser}
           onClose={() => setModalConfig(null)}
           onPedido={() => fetchAll()}
-          onSalvo={(salvas: any, completo: any) => { fetchAll(); if (completo) setModalConfig(null); }} />
+          onSalvo={(salvas: unknown, completo: unknown) => { fetchAll(); if (completo) setModalConfig(null); }} />
       )}
       {modalDesenv && (
         <ModalSolicitarDesenvolvimento ops={modalDesenv.ops} base={modalDesenv.base} currentUser={currentUser}

@@ -253,7 +253,7 @@ function mascaraOpComLetra(valor: string): string {
 // PAINEL COTAÇÕES DENTRO DO CARD CRM
 // Wrapper local que carrega config de visibilidade e delega ao CotacoesCrmPanel
 // ─────────────────────────────────────────────────────────────────────────────
-function CotacoesCrmPanelCrm({ oportunidadeId, currentUser }: { oportunidadeId?: unknown; currentUser: UsuarioLogado }) {
+function CotacoesCrmPanelCrm({ oportunidadeId, currentUser }: { oportunidadeId?: string; currentUser: UsuarioLogado }) {
   const [cfg, setCfg] = React.useState({ verCustos: false, verFornec: false, verMarkup: false });
   const isAdmin = ['Admin','Gerente','Gerente Comercial'].includes(perfilComPoderes(currentUser));
 
