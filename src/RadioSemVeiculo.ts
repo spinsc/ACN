@@ -13,6 +13,10 @@
 import { fluxoEfetivo, statusInicialDaOp } from './FluxoEntrega';
 import { TIPO_RADIO } from './SeparacaoEnvio';
 
+/** O que a regra lê da OP. A assinatura de índice deixa passar uma linha inteira de `oples` (a `Opl` só declara `id` e `opl`): sem ela o TypeScript recusa por "nenhuma propriedade em comum"
+ *  (checagem de tipo fraco), erro que apareceu na junção de 01/12/2026 com a tipagem do Almoxarifado. */
+export type OpParaRadio = { tipo_projeto?: unknown; fluxo_entrega?: unknown; veiculo_id?: unknown; [coluna: string]: unknown };
+
 /** O fluxo que a OP de Rádio sem veículo tem: só separar, embalar e enviar. */
 export const FLUXO_DO_RADIO_SEM_VEICULO = 'envio_material';
 
@@ -36,17 +40,17 @@ export const modoDoVeiculoDoTipo = <M extends string | undefined>(tipoProjeto: u
 
 /** A OP (linha de `oples`, ou o molde dela antes de gravar) vai direto para o Telecom: Rádio, sem veículo vinculado e em envio de material. O fluxo também é conferido para
  *  a cópia de uma OP antiga de Rádio sem veículo que não esteja em envio (nunca caindo na fila do Telecom por engano, que não a leria). */
-export function vaiDiretoAoTelecom(op: { tipo_projeto?: unknown; fluxo_entrega?: unknown; veiculo_id?: unknown } | null | undefined): boolean {
+export function vaiDiretoAoTelecom(op: OpParaRadio | null | undefined): boolean {
   if (!op || !ehRadioSemVeiculo(op.tipo_projeto, !!op.veiculo_id)) return false;
   return fluxoEfetivo(op.tipo_projeto as string, op.fluxo_entrega as string) === FLUXO_DO_RADIO_SEM_VEICULO;
 }
 
 /** A etapa em que uma OP nova nasce: direto no Telecom (Rádio sem veículo), no serviço de terceiro (OP só de serviço) ou no PCP (todas as outras). */
-export const statusInicialDaOpNova = (op: { tipo_projeto?: unknown; fluxo_entrega?: unknown; veiculo_id?: unknown } | null | undefined): string =>
+export const statusInicialDaOpNova = (op: OpParaRadio | null | undefined): string =>
   vaiDiretoAoTelecom(op) ? STATUS_DIRETO_AO_TELECOM : statusInicialDaOp(op?.fluxo_entrega);
 
 /** A OP não passa pelo PCP ao nascer: o relógio dele (`data_chegada_pcp`) não começa. */
-export const naoPassaPeloPcp = (op: { tipo_projeto?: unknown; fluxo_entrega?: unknown; veiculo_id?: unknown } | null | undefined): boolean =>
+export const naoPassaPeloPcp = (op: OpParaRadio | null | undefined): boolean =>
   statusInicialDaOpNova(op) !== 'Em Espera PCP';
 
 /** O que o histórico da OP diz quando ela nasce direto no Telecom. */
