@@ -217,7 +217,9 @@
       "licitacao_instrumento_detalhe",
       "licitacao_instrumento_gravar",
       "licitacao_instrumentos_saldos",
-      "licitacao_itens_gravar"
+      "licitacao_itens_gravar",
+      "licitacao_nota_cancelar",
+      "licitacao_nota_gravar"
     ],
     "retornos": {
       "licitacao_aditivo_cancelar": "Record<string, any>",
@@ -228,7 +230,9 @@
       "licitacao_entrega_gravar": "Record<string, any>",
       "licitacao_instrumento_detalhe": "Record<string, any>",
       "licitacao_instrumento_gravar": "Record<string, any>",
-      "licitacao_itens_gravar": "Record<string, any>"
+      "licitacao_itens_gravar": "Record<string, any>",
+      "licitacao_nota_cancelar": "Record<string, any>",
+      "licitacao_nota_gravar": "Record<string, any>"
     },
     "jsonComoAny": true
   },

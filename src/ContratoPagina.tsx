@@ -6,6 +6,9 @@
 // (o F5, o Voltar, o Avançar e o link colado levam à mesma aba; "Empenhos e entregas" é a de partida e não aparece na barra; trocar de aba não cria passo no histórico).
 // L4a (30/11/2026): a aba "Histórico" ganhou os ADITIVOS (a prorrogação e o acréscimo ou a supressão de itens, com o botão "Registrar aditivo"); a janela do aditivo mora aqui, na página, porque a faixa
 // de "a vigência acabou" também a abre, e o aviso do banco depois de gravar (ata "não prorrogável", acréscimo em ata de registro de preços) aparece em qualquer aba.
+// L4b (01/12/2026): a aba "Notas fiscais" ganhou conteúdo (as notas lançadas à mão contra cada empenho, com o pagamento e o PDF e o XML de cada uma). As notas vêm na MESMA leitura dos itens e dos
+// empenhos e valem para a aba e para o resumo do alto (uma linha, e o selo vermelho se algum pagamento passou do previsto); o botão "Notas" de um empenho leva à aba já filtrada por ele.
+// Só a aba "Documentos" ainda diz que chega numa etapa seguinte (L4c).
 import React, { useMemo, useState } from 'react';
 import { mdiArrowLeft, mdiFileDocumentEditOutline, mdiFilePlusOutline, mdiLink, mdiOpenInNew } from '@mdi/js';
 import { Abas, Botao, Faixa, Selo, hojeISO } from './Interface';
@@ -17,11 +20,13 @@ import {
   type Instrumento,
 } from './ContratosAtas';
 import { resumoDosAditivos, textoDoResumoDeAditivos, type Aditivo, type AvisoDoAditivo, type TipoDeAditivo } from './ContratosAditivos';
+import { resumoDasNotas, textoDoResumoDeNotas, type Nota } from './ContratosNotas';
 import { contasDosItens, resumoDoSaldo, textoDoResumoDeSaldo, type Empenho, type ItemDoInstrumento } from './ContratosItens';
 import { useDetalheDoInstrumento } from './ContratosItensDados';
 import { ContratosItensTab } from './ContratosItensTab';
 import { ContratosEmpenhosTab } from './ContratosEmpenhosTab';
 import { ContratosHistoricoTab } from './ContratosHistoricoTab';
+import { ContratosNotasTab } from './ContratosNotasTab';
 import { ModalDoAditivo } from './ContratosAditivosForm';
 import { FLUXOS } from './FluxoEntrega';
 import './contratos.css';
@@ -36,13 +41,13 @@ const ABAS_DE_DENTRO = [
 ];
 /** Quando cada aba de dentro chega (a página não finge que há dado onde ainda não há onde guardar). */
 const QUANDO_CHEGA: Record<string, string> = {
-  notas: 'As notas fiscais, ligadas ao empenho e ao Fiscal, chegam numa etapa seguinte do projeto.',
   documentos: 'Os documentos da ata ou do contrato (PDF assinado, anexos) chegam numa etapa seguinte do projeto. Por enquanto, os arquivos continuam na janela da licitação.',
 };
 // listas vazias que não mudam de identidade: a página ainda não leu nada e não deve refazer as contas a cada desenho
 const SEM_ITENS: ItemDoInstrumento[] = [];
 const SEM_EMPENHOS: Empenho[] = [];
 const SEM_ADITIVOS: Aditivo[] = [];
+const SEM_NOTAS: Nota[] = [];
 
 function Dado({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return <div className="acn-ct-dado"><dt>{rotulo}</dt><dd>{children}</dd></div>;
@@ -74,12 +79,16 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
   const itens = detalhe ? detalhe.itens : SEM_ITENS;
   const empenhos = detalhe ? detalhe.empenhos : SEM_EMPENHOS;
   const aditivos = detalhe ? detalhe.aditivos : SEM_ADITIVOS;
+  const notas = detalhe ? detalhe.notas : SEM_NOTAS;
   // quem diz se esta pessoa vê o preço é o banco (ele só devolve o preço a quem pode); antes da leitura vale o que a tela já sabe
   const comPrecos = detalhe ? detalhe.veValores : verValores;
   const resumo = useMemo(() => resumoDoSaldo(contasDosItens(itens, empenhos), empenhos), [itens, empenhos]);
   const saldo = textoDoResumoDeSaldo(resumo);
   const entregas = useMemo(() => resumoDasEntregas(empenhos, hoje), [empenhos, hoje]);
   const resumoDeAditivos = useMemo(() => resumoDosAditivos(aditivos), [aditivos]);
+  const resumoDeNotas = useMemo(() => resumoDasNotas(notas, hoje), [notas, hoje]);
+  // o empenho escolhido no filtro da aba "Notas fiscais" (o botão "Notas" de cada empenho o põe e abre a aba)
+  const [empenhoDasNotas, setEmpenhoDasNotas] = useState('');
   // a janela do aditivo: `aditivo` nulo = registrar um novo (com `tipo` se o botão já sabia: a faixa "Registrar prorrogação"); com ele, ver, corrigir os textos e cancelar
   const [aditivoAberto, setAditivoAberto] = useState<{ aditivo: Aditivo | null; tipo: '' | TipoDeAditivo } | null>(null);
   const [avisoDoAditivo, setAvisoDoAditivo] = useState<{ nome: string; avisos: AvisoDoAditivo[] } | null>(null);
@@ -90,7 +99,7 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
     setAvisoDoAditivo(avisos.length ? { nome, avisos } : null);
     depoisDeGravar();
   };
-  const abas = ABAS_DE_DENTRO.map(a => (detalhe && a.id === 'empenhos' ? { ...a, contagem: resumo.empenhos } : detalhe && a.id === 'itens' ? { ...a, contagem: resumo.itens } : a));
+  const abas = ABAS_DE_DENTRO.map(a => (detalhe && a.id === 'empenhos' ? { ...a, contagem: resumo.empenhos } : detalhe && a.id === 'itens' ? { ...a, contagem: resumo.itens } : detalhe && a.id === 'notas' ? { ...a, contagem: resumoDeNotas.ativas } : a));
 
   return (
     <section className="acn-ct-pagina" aria-label={nomeDoInstrumento(i)}>
@@ -114,6 +123,7 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
           {i.tipo === 'ata_srp' && i.aceita_adesao && <Selo familia="info" ponto={false}>Aceita adesão</Selo>}
           {detalhe && resumo.itens > 0 && resumo.esgotados >= resumo.itens && <Selo familia="info" ponto={false}>Saldo esgotado</Selo>}
           {detalhe && entregas.atrasados > 0 && <Selo familia="erro">{entregas.atrasados === 1 ? 'Entrega atrasada' : `${entregas.atrasados} entregas atrasadas`}</Selo>}
+          {detalhe && resumoDeNotas.atrasadas > 0 && <Selo familia="erro">{resumoDeNotas.atrasadas === 1 ? 'Pagamento atrasado' : `${resumoDeNotas.atrasadas} pagamentos atrasados`}</Selo>}
         </div>
         <p className="acn-ajuda">
           {rotuloDoTipo(i.tipo)}{i.orgao_gerenciador ? ` · ${i.orgao_gerenciador}` : ''}
@@ -157,17 +167,26 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
               : `${entregas.abertos} de ${entregas.ativos} ${entregas.ativos === 1 ? 'empenho' : 'empenhos'} com item por entregar${entregas.atrasados ? ` · ${entregas.atrasados} com o prazo vencido` : ''}`}
           </Dado>
         )}
+        {detalhe && resumoDeNotas.ativas > 0 && (
+          <Dado rotulo="Notas fiscais">
+            {textoDoResumoDeNotas(resumoDeNotas)}{comPrecos && resumoDeNotas.faturado > 0 ? ` · faturado ${fmtReais(resumoDeNotas.faturado)}` : ''}
+          </Dado>
+        )}
         {i.observacao && <Dado rotulo="Observação">{i.observacao}</Dado>}
       </dl>
 
       <Abas ativa={aba} onChange={setAba} itens={abas} />
       <div className="acn-ct-painel" role="region" aria-label={ABAS_DE_DENTRO.find(a => a.id === aba)?.rotulo}>
         {aba === 'empenhos' ? (
-          <ContratosEmpenhosTab instrumento={i} itens={itens} empenhos={empenhos} verValores={comPrecos} podeEditar={podeEditar}
-            carregando={carregando} erro={erro} aoRecarregar={depoisDeGravar} aoIrParaItens={() => setAba('itens')} />
+          <ContratosEmpenhosTab instrumento={i} itens={itens} empenhos={empenhos} notas={notas} verValores={comPrecos} podeEditar={podeEditar}
+            carregando={carregando} erro={erro} aoRecarregar={depoisDeGravar} aoIrParaItens={() => setAba('itens')}
+            aoVerNotas={id => { setEmpenhoDasNotas(id); setAba('notas'); }} />
         ) : aba === 'itens' ? (
           <ContratosItensTab instrumento={i} itens={itens} empenhos={empenhos} aditivos={aditivos} verValores={comPrecos} podeEditar={podeEditar}
             carregando={carregando} erro={erro} aoRecarregar={depoisDeGravar} />
+        ) : aba === 'notas' ? (
+          <ContratosNotasTab instrumento={i} empenhos={empenhos} notas={notas} verValores={comPrecos} podeEditar={podeEditar} carregando={carregando} erro={erro} pronto={!!detalhe}
+            empenhoFiltro={empenhoDasNotas} aoMudarEmpenhoFiltro={setEmpenhoDasNotas} aoRecarregar={depoisDeGravar} />
         ) : aba === 'historico' ? (
           <ContratosHistoricoTab instrumento={i} itens={itens} aditivos={aditivos} carregando={carregando} erro={erro} podeEditar={podeEditar} pronto={!!detalhe}
             aoRecarregar={depoisDeGravar} aoRegistrar={() => setAditivoAberto({ aditivo: null, tipo: '' })} aoAbrir={a => setAditivoAberto({ aditivo: a, tipo: '' })} />
