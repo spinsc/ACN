@@ -17,12 +17,14 @@ import {
 import './contratos.css';
 
 /** O item do edital: cadastrar um novo ou corrigir um que já existe (a quantidade registrada não desce abaixo do que já foi empenhado; o item que algum empenho vivo usa não sai da lista). */
-export function ModalDoItem({ instrumento, item, empenhada, verValores, aoSalvar, aoReler, aoFechar }: {
+export function ModalDoItem({ instrumento, item, empenhada, dosAditivos, verValores, aoSalvar, aoReler, aoFechar }: {
   instrumento: Instrumento;
   /** Sem ele, cadastra um item novo; com ele, corrige. */
   item: ItemDoInstrumento | null;
   /** O que já foi empenhado do item (sem a adesão): a quantidade registrada não pode ficar abaixo disso. */
   empenhada: number;
+  /** L4a: a frase "edital 10 · aditivos +5" quando algum aditivo de quantidade ativo mexeu no item (a quantidade registrada JÁ inclui o aditivo: quem corrige à mão precisa saber). */
+  dosAditivos?: string;
   verValores: boolean;
   /** O banco confirmou: quem chama relê a página e fecha a janela. */
   aoSalvar: () => void;
@@ -79,7 +81,7 @@ export function ModalDoItem({ instrumento, item, empenhada, verValores, aoSalvar
                 <datalist id="acn-ct-unidades">{UNIDADES_COMUNS.map(u => <option key={u} value={u} />)}</datalist>
               </>
             )}</CampoRotulado>
-            <CampoRotulado rotulo="Quantidade registrada *" dica={<span className="acn-ajuda">Use a vírgula para as casas (2,5). Até 3 casas.</span>}>{id => (
+            <CampoRotulado rotulo="Quantidade registrada *" dica={<span className="acn-ajuda">Use a vírgula para as casas (2,5). Até 3 casas.{dosAditivos ? ` Esta quantidade já inclui os aditivos (${dosAditivos}): para acrescentar ou suprimir por aditivo, use a aba Histórico.` : ''}</span>}>{id => (
               <input id={id} inputMode="decimal" className="acn-input acn-lic-cheio" value={form.quantidade} onChange={e => set('quantidade', e.target.value.replace(/[^\d.,]/g, ''))} placeholder="Ex.: 1.250" autoComplete="off" />
             )}</CampoRotulado>
             {verValores && (

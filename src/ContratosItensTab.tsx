@@ -2,6 +2,7 @@
 // de cada um já foi empenhado e quanto ainda resta. O saldo é conta de leitura sobre os empenhos ATIVOS (o cancelado devolve o saldo); a adesão (carona) fica à parte, porque não gasta o saldo.
 // Dinheiro só com "Ver valores" (decisão de 30/11/2026): sem a permissão ficam as quantidades. Os itens e os empenhos chegam lidos da página (uma leitura só para as duas abas).
 // L3b (30/11/2026): a coluna "Entregue" diz quanto de cada item as entregas já levaram (de todos os empenhos ativos) e, embaixo, quanto do que foi empenhado ainda falta entregar.
+// L4a (30/11/2026): o aditivo de quantidade MEXE na quantidade registrada, então a coluna "Registrada" já mostra a quantidade de agora e, embaixo, o que veio do edital e o que os aditivos mudaram.
 import React, { useMemo, useState } from 'react';
 import { mdiPencilOutline, mdiPlaylistPlus, mdiPlus, mdiRefresh } from '@mdi/js';
 import { Botao, Chips, Faixa, Selo } from './Interface';
@@ -9,6 +10,7 @@ import { CampoRotulado } from './CampoRotulado';
 import { fmtReais, type Instrumento } from './ContratosAtas';
 import { ModalColarItens, ModalDoItem } from './ContratosItensForm';
 import { entregasPorItem } from './ContratosEntregas';
+import { aditivosPorItem, textoDosAditivosDoItem, type Aditivo } from './ContratosAditivos';
 import {
   contasDosItens, itemCombinaComABusca, ordenarItens, qtdBR, resumoDoSaldo, textoDoResumoDeSaldo, valorRegistrado,
   type Empenho, type ItemDoInstrumento,
@@ -19,6 +21,8 @@ type Props = {
   instrumento: Instrumento;
   itens: ItemDoInstrumento[];
   empenhos: Empenho[];
+  /** Os aditivos da ata (ativos e cancelados): só os de quantidade ativos aparecem embaixo da quantidade registrada. */
+  aditivos: Aditivo[];
   /** A leitura disse que a pessoa vê valores (o preço do item vem junto). */
   verValores: boolean;
   podeEditar: boolean;
@@ -28,7 +32,7 @@ type Props = {
   aoRecarregar: () => void;
 };
 
-export function ContratosItensTab({ instrumento, itens, empenhos, verValores, podeEditar, carregando, erro, aoRecarregar }: Props) {
+export function ContratosItensTab({ instrumento, itens, empenhos, aditivos, verValores, podeEditar, carregando, erro, aoRecarregar }: Props) {
   const [busca, setBusca] = useState('');
   const [mostrar, setMostrar] = useState<'ativos' | 'retirados' | 'todos'>('ativos');
   const [itemAberto, setItemAberto] = useState<ItemDoInstrumento | 'novo' | null>(null);
@@ -38,6 +42,7 @@ export function ContratosItensTab({ instrumento, itens, empenhos, verValores, po
   const contas = useMemo(() => contasDosItens(ordenados, empenhos), [ordenados, empenhos]);
   const resumo = useMemo(() => resumoDoSaldo(contas, empenhos), [contas, empenhos]);
   const entregas = useMemo(() => entregasPorItem(empenhos), [empenhos]);
+  const dosAditivos = useMemo(() => aditivosPorItem(aditivos), [aditivos]);
   const texto = textoDoResumoDeSaldo(resumo);
   const registrado = useMemo(() => valorRegistrado(itens), [itens]);
   const ativos = itens.filter(i => i.situacao === 'ativo').length;
@@ -107,7 +112,10 @@ export function ContratosItensTab({ instrumento, itens, empenhos, verValores, po
                         <td className="acn-num">{i.numero || i.ordem}</td>
                         <td className="acn-ct-desc">{i.descricao}{i.observacao ? <div className="acn-ajuda">{i.observacao}</div> : null}</td>
                         <td>{i.unidade}</td>
-                        <td className="acn-num">{qtdBR(c.registrada)}</td>
+                        <td className="acn-num">{qtdBR(c.registrada)}{(() => {
+                          const dos = textoDosAditivosDoItem(c.registrada, dosAditivos[i.id]);
+                          return dos ? <div className="acn-ajuda">{dos}</div> : null;
+                        })()}</td>
                         <td className="acn-num">{qtdBR(c.empenhada)}</td>
                         <td className="acn-num">
                           <span className={c.saldo < 0 ? 'acn-txt-erro' : undefined}>{qtdBR(c.saldo)}</span>
@@ -135,6 +143,7 @@ export function ContratosItensTab({ instrumento, itens, empenhos, verValores, po
 
       {itemAberto && (
         <ModalDoItem instrumento={instrumento} item={itemAberto === 'novo' ? null : itemAberto} empenhada={itemAberto === 'novo' ? 0 : empenhadaDe(itemAberto.id)} verValores={verValores}
+          dosAditivos={itemAberto === 'novo' ? undefined : textoDosAditivosDoItem(itemAberto.quantidade_registrada, dosAditivos[itemAberto.id]) || undefined}
           aoSalvar={depoisDeGravar} aoReler={depoisDeGravar} aoFechar={() => setItemAberto(null)} />
       )}
       {colando && <ModalColarItens instrumento={instrumento} existentes={itens} verValores={verValores} aoSalvar={depoisDeGravar} aoFechar={() => setColando(false)} />}

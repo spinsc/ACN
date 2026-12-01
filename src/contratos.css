@@ -105,3 +105,9 @@ html body .modal-overlay.acn-lic-overlay.acn-ct-ov.acn-ct-ov-topo { z-index: 102
 .acn-ct-entrega-celula .acn-ajuda { margin-top: 2px; }
 /* os botões de uma linha de tabela (Abrir, Entregas) ficam juntos e descem inteiros quando a coluna é estreita */
 .acn-ct-acoes-linha { align-items: center; }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   L4a (30/11/2026): os aditivos e a aba Histórico. A janela do aditivo de quantidade tem tabela (mesma largura da janela do empenho); a de prazo é a janela estreita de sempre.
+   ───────────────────────────────────────────────────────────────────────────── */
+/* o "Acrescentar / Suprimir" de cada item: o mesmo cuidado do campo de quantidade (a regra genérica de campo da janela o esticaria até cobrir a coluna do lado) */
+html body .acn-form-cheio .acn-input.acn-ct-sentido { width: 132px; min-width: 0; }

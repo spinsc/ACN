@@ -23,11 +23,11 @@ export type Instrumento = {
 };
 
 /**
- * O que aconteceu com o instrumento. `criado` e `editado` são os dados da ata (campos e situação); a L3a (30/11/2026) acrescentou os fatos dos itens e dos empenhos, que o banco escreve
- * já como frase em `texto` (sem número de dinheiro: quem lê o histórico pode não ver valores).
+ * O que aconteceu com o instrumento. `criado` e `editado` são os dados da ata (campos e situação); a L3a (30/11/2026) acrescentou os fatos dos itens e dos empenhos, e a L4a os dos aditivos
+ * (`aditivo`, `aditivo_editado`, `aditivo_cancelado`), que o banco escreve já como frase em `texto` (sem número de dinheiro: quem lê o histórico pode não ver valores).
  */
 export type EntradaDoHistorico = {
-  em: string; por: string; acao: 'criado' | 'editado' | 'itens' | 'empenho_registrado' | 'empenho_alterado' | 'empenho_cancelado';
+  em: string; por: string; acao: 'criado' | 'editado' | 'itens' | 'empenho_registrado' | 'empenho_alterado' | 'empenho_cancelado' | 'aditivo' | 'aditivo_editado' | 'aditivo_cancelado';
   campos?: string[]; situacao_de?: string | null; situacao_para?: string | null; texto?: string;
 };
 

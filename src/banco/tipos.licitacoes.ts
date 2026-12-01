@@ -2506,6 +2506,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      licitacao_aditivo_cancelar: {
+        Args: { p_atualizado_em?: string; p_id: string; p_motivo: string }
+        Returns: Record<string, any>
+      }
+      licitacao_aditivo_gravar: {
+        Args: { p_atualizado_em?: string; p_dados: Json; p_id: string }
+        Returns: Record<string, any>
+      }
       licitacao_empenho_cancelar: {
         Args: { p_atualizado_em?: string; p_id: string; p_motivo: string }
         Returns: Record<string, any>
