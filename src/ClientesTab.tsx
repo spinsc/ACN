@@ -16,6 +16,11 @@ import { conferirCepAntesDeSalvar, cepParaGravar } from './Cep';
 import FiscalClienteCampos from './FiscalClienteCampos';
 import { podeEditarCadastroFiscal } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
+import type { Cliente } from './DominioTipos';
+
+type Tel = { numero: string; tipo: string };
+type Eml = { email: string; tipo: string };
 
 // Etapa 12e7 (04/10/2026): a parte visual desta tela passou para as peças do design system (Botao, Selo, Chips, Faixa, a janela do
 // sistema, o quadro e as classes acn-tabela / acn-cli-*), no lugar do estilo pintado à mão em cada elemento. Só aparência: os
@@ -35,27 +40,27 @@ const CLIENTE_VAZIO = {
 const ESTADOS_BR = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
 
 // ─── TelefoneList ─────────────────────────────────────────────────────────────
-function TelefoneList({ list, setList, readonly }: { list?: any; setList?: any; readonly?: any }) {
+function TelefoneList({ list, setList, readonly }: { list: Tel[]; setList: React.Dispatch<React.SetStateAction<Tel[]>>; readonly?: boolean }) {
   return (
     <div>
-      {list.map((t: any, i: any) => (
+      {list.map((t, i) => (
         <div key={i} className="acn-cli-linha">
           <CampoTelefone className="acn-input acn-cli-in2" placeholder="Telefone / WhatsApp" semAviso
             valor={t.numero} disabled={readonly}
-            onChange={v => setList((l: any) => l.map((x: any, j: any) => j===i ? {...x, numero:v} : x))} />
+            onChange={v => setList((l) => l.map((x, j) => j===i ? {...x, numero:v} : x))} />
           <select className="acn-input acn-cli-in1" value={t.tipo} disabled={readonly}
-            onChange={e => setList((l: any) => l.map((x: any, j: any) => j===i ? {...x, tipo:e.target.value} : x))}>
+            onChange={e => setList((l) => l.map((x, j) => j===i ? {...x, tipo:e.target.value} : x))}>
             {['Principal','Celular','WhatsApp','Fixo','Comercial','Outro'].map(o => <option key={o}>{o}</option>)}
           </select>
           {!readonly && list.length > 1 && (
             <Botao pequeno variante="perigo-sec"
-              onClick={async () => { if (!await confirmarRemocao('este telefone', !t.numero)) return; setList((l: any) => l.filter((_: any,j: any) => j!==i)); }}>×</Botao>
+              onClick={async () => { if (!await confirmarRemocao('este telefone', !t.numero)) return; setList((l) => l.filter((_, j) => j!==i)); }}>×</Botao>
           )}
         </div>
       ))}
       {!readonly && (
         <Botao pequeno
-          onClick={() => setList((l: any) => [...l, { numero:'', tipo:'Celular' }])}>
+          onClick={() => setList((l) => [...l, { numero:'', tipo:'Celular' }])}>
           + Telefone
         </Botao>
       )}
@@ -64,27 +69,27 @@ function TelefoneList({ list, setList, readonly }: { list?: any; setList?: any; 
 }
 
 // ─── EmailList ────────────────────────────────────────────────────────────────
-function EmailList({ list, setList, readonly }: { list?: any; setList?: any; readonly?: any }) {
+function EmailList({ list, setList, readonly }: { list: Eml[]; setList: React.Dispatch<React.SetStateAction<Eml[]>>; readonly?: boolean }) {
   return (
     <div>
-      {list.map((e: any, i: any) => (
+      {list.map((e, i) => (
         <div key={i} className="acn-cli-linha">
           <input type="email" className="acn-input acn-cli-in2" placeholder="email@exemplo.com"
             value={e.email} disabled={readonly}
-            onChange={ev => setList((l: any) => l.map((x: any,j: any) => j===i ? {...x, email:ev.target.value} : x))} />
+            onChange={ev => setList((l) => l.map((x, j) => j===i ? {...x, email:ev.target.value} : x))} />
           <select className="acn-input acn-cli-in1" value={e.tipo} disabled={readonly}
-            onChange={ev => setList((l: any) => l.map((x: any,j: any) => j===i ? {...x, tipo:ev.target.value} : x))}>
+            onChange={ev => setList((l) => l.map((x, j) => j===i ? {...x, tipo:ev.target.value} : x))}>
             {['Principal','Comercial','NFe','Contato','Outro'].map(o => <option key={o}>{o}</option>)}
           </select>
           {!readonly && list.length > 1 && (
             <Botao pequeno variante="perigo-sec"
-              onClick={async () => { if (!await confirmarRemocao('este e-mail', !e.email)) return; setList((l: any) => l.filter((_: any,j: any) => j!==i)); }}>×</Botao>
+              onClick={async () => { if (!await confirmarRemocao('este e-mail', !e.email)) return; setList((l) => l.filter((_, j) => j!==i)); }}>×</Botao>
           )}
         </div>
       ))}
       {!readonly && (
         <Botao pequeno
-          onClick={() => setList((l: any) => [...l, { email:'', tipo:'Contato' }])}>
+          onClick={() => setList((l) => [...l, { email:'', tipo:'Contato' }])}>
           + Email
         </Botao>
       )}
@@ -93,14 +98,14 @@ function EmailList({ list, setList, readonly }: { list?: any; setList?: any; rea
 }
 
 // ─── FormCliente ──────────────────────────────────────────────────────────────
-function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, topo, currentUser }: { initial?: any; onSave?: any; onCancel: () => void; readonly?: any; onEditarVinculado?: any; topo?: any; currentUser: UsuarioLogado }) {
-  const [f, setF]               = useState({ ...CLIENTE_VAZIO, ...initial });
-  const [telefones, setTelefones] = useState(initial?.telefones?.length ? initial.telefones : [{ numero:'', tipo:'Principal' }]);
-  const [emails,    setEmails]    = useState(initial?.emails?.length    ? initial.emails    : [{ email:'', tipo:'Principal' }]);
+function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, topo, currentUser }: { initial?: Livre; onSave?: () => void; onCancel: () => void; readonly?: boolean; onEditarVinculado?: (id: string) => void; topo?: React.ReactNode; currentUser: UsuarioLogado }) {
+  const [f, setF]               = useState<Livre>({ ...CLIENTE_VAZIO, ...initial });
+  const [telefones, setTelefones] = useState<Tel[]>(initial?.telefones?.length ? initial.telefones : [{ numero:'', tipo:'Principal' }]);
+  const [emails,    setEmails]    = useState<Eml[]>(initial?.emails?.length    ? initial.emails    : [{ email:'', tipo:'Principal' }]);
   const [salvando,  setSalvando]  = useState(false);
 
   // Contatos PF vinculados (só para PJ com id)
-  const [contatosVinculados, setContatosVinculados] = useState<any[]>([]);
+  const [contatosVinculados, setContatosVinculados] = useState<Livre[]>([]);
   const [loadingContatos, setLoadingContatos] = useState(false);
   // Etapa 7.40 (04/10/2026): leitura que falha não pode virar "nenhum contato vinculado".
   const [erroContatos, setErroContatos] = useState('');
@@ -119,7 +124,7 @@ function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, t
     }
   }, [f.tipo, initial?.id]);
 
-  const set = (k: any, v: any) => setF((x: any) => ({ ...x, [k]: v }));
+  const set = (k: string, v: unknown) => setF((x) => ({ ...x, [k]: v }));
 
   const salvar = async () => {
     if (!f.nome.trim()) { alert('Nome obrigatório!'); return; }
@@ -127,10 +132,10 @@ function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, t
     const recusaCep = await conferirCepAntesDeSalvar(f.cep, 'CEP', initial?.cep);
     if (recusaCep) { alert(recusaCep); return; }
     // 04/11/2026 (pedido do usuário): todo telefone preenchido precisa ser completo (DDD + número) e vai gravado no padrão (51) 98644-0747
-    const recusaTel = telefones.map((t: any) => erroDeTelefone(t.numero)).find(Boolean);
+    const recusaTel = telefones.map((t) => erroDeTelefone(t.numero)).find(Boolean);
     if (recusaTel) { alert(recusaTel); return; }
     setSalvando(true);
-    const payload: Record<string, any> = { // aberto: `criado_em` só entra mais abaixo, na criação
+    const payload: Livre = { // aberto: `criado_em` só entra mais abaixo, na criação
       nome:          f.nome.trim().toUpperCase(),
       tipo:          f.tipo,
       documento:     f.documento || null,
@@ -138,8 +143,8 @@ function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, t
       cargo_contato: f.cargo_contato || null,
       empresa:       f.empresa || null,
       empresa_id:    f.tipo === 'PF' ? (f.empresa_id || null) : null,
-      telefones:     telefones.filter((t: any) => t.numero.trim()).map((t: any) => ({ ...t, numero: telefoneParaGravar(t.numero) })),
-      emails:        emails.filter((e: any) => e.email.trim()),
+      telefones:     telefones.filter((t) => t.numero.trim()).map((t) => ({ ...t, numero: telefoneParaGravar(t.numero) })),
+      emails:        emails.filter((e) => e.email.trim()),
       endereco:      f.endereco || null,
       numero:        f.numero   || null,
       complemento:   f.complemento || null,
@@ -154,18 +159,18 @@ function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, t
     // perdia e a lista recarregava como se o cliente tivesse sido salvo. Agora avisa o erro e a janela continua aberta com os dados.
     let error;
     if (initial?.id) {
-      ({ error } = await supabase.from('clientes').update(payload as any).eq('id', initial.id));
+      ({ error } = await supabase.from('clientes').update(payload as any).eq('id', initial.id)); // any-ok: payload montado em tempo de execução
     } else {
       payload.criado_em = new Date().toISOString();
-      ({ error } = await supabase.from('clientes').insert([payload as any]));
+      ({ error } = await supabase.from('clientes').insert([payload as any])); // any-ok: payload montado em tempo de execução
     }
     setSalvando(false);
     if (error) { alert('Não foi possível salvar o cliente: ' + error.message); return; }
-    onSave();
+    onSave!();
   };
 
-  const lbl = (txt: any) => <label className="acn-label">{txt}</label>;
-  const inp = (k: any, placeholder?: any, type?: any) => (
+  const lbl = (txt: React.ReactNode) => <label className="acn-label">{txt}</label>;
+  const inp = (k: string, placeholder?: string, type?: string) => (
     <input type={type||'text'} className="acn-input"
       value={f[k]||''} placeholder={placeholder||''} disabled={readonly}
       onChange={e => set(k, e.target.value)} />
@@ -320,7 +325,7 @@ function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, t
       <div>
         {lbl('Observações')}
         <RichTextInput value={f.observacoes||''} disabled={readonly}
-          onChange={(html: any) => set('observacoes', html)}
+          onChange={(html: string) => set('observacoes', html)}
           placeholder="Informações adicionais... (selecione um trecho pra formatar)" minHeight={44} />
       </div>
 
@@ -388,11 +393,11 @@ function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, t
 
 // ─── ClientesTab ──────────────────────────────────────────────────────────────
 export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [clientes, setClientes]   = useState<any[]>([]);
+  const [clientes, setClientes]   = useState<Cliente[]>([]);
   const [loading, setLoading]     = useState(false);
   const [busca, setBusca]         = useState('');
   const [filtroTipo, setFiltroTipo] = useState<''|'PF'|'PJ'>('');
-  const [modalForm, setModalForm] = useState<any>(null); // null | {} | cliente
+  const [modalForm, setModalForm] = useState<Livre | null>(null); // null | {} | cliente
   const [modoForm, setModoForm]   = useState<'novo'|'editar'|'ver'>('ver');
 
   // Quem cria e edita: Admin, gerentes e a equipe de Comercial/CRM e Licitações (a regra do sistema de 17/09/2026, escolha do
@@ -418,10 +423,10 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
 
   useEffect(() => { load(); }, [busca, filtroTipo]);
 
-  const fmtTel = (t: any[]) => Array.isArray(t) ? t.map(x => x.numero||x).filter(Boolean).join(' / ') : '';
-  const fmtEml = (e: any[]) => Array.isArray(e) ? e.map(x => x.email||x).filter(Boolean).join(' / ') : '';
+  const fmtTel = (t: Livre[]) => Array.isArray(t) ? t.map(x => x.numero||x).filter(Boolean).join(' / ') : '';
+  const fmtEml = (e: Livre[]) => Array.isArray(e) ? e.map(x => x.email||x).filter(Boolean).join(' / ') : '';
 
-  const excluir = async (c: any) => {
+  const excluir = async (c: Cliente) => {
     if (!await confirmar(`Excluir cliente "${c.nome}"? Esta ação não pode ser desfeita.`)) return;
     const { error } = await supabase.from('clientes').delete().eq('id', c.id);
     // Etapa 7.40: o resultado não era conferido. Cliente com oportunidade ou venda no CRM (119 oportunidades apontam para clientes)
@@ -443,7 +448,7 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
     setModoForm('ver');
   };
 
-  const abrirModal = (c: any, modo: 'novo'|'editar'|'ver') => {
+  const abrirModal = (c: Livre, modo: 'novo'|'editar'|'ver') => {
     setModalForm({ ...c, _empresa_nome: c.empresa_vinculada?.nome || '' });
     setModoForm(modo);
   };
@@ -471,7 +476,7 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
               placeholder="Buscar por nome, CNPJ/CPF, empresa, cidade..."
               value={busca} onChange={e => setBusca(e.target.value)} />
             {/* Filtro tipo */}
-            <Chips rotulo="Tipo" ativo={filtroTipo} onChange={setFiltroTipo as any} itens={[
+            <Chips rotulo="Tipo" ativo={filtroTipo} onChange={setFiltroTipo as (v: string) => void} itens={[
               { id: '', rotulo: 'Todos' },
               { id: 'PF', rotulo: 'PF', icone: mdiAccountOutline },
               { id: 'PJ', rotulo: 'PJ', icone: mdiDomain },
@@ -522,7 +527,7 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
                       <td>
                         {c.tipo === 'PF' && c.empresa_id && (
                           <Botao pequeno variante="discreto" icone={mdiDomain}
-                            onClick={() => abrirPorId(c.empresa_id)}
+                            onClick={() => abrirPorId(c.empresa_id!)}
                             title="Ver empresa vinculada">
                             {c.empresa_vinculada?.nome || '—'}
                           </Botao>
@@ -589,7 +594,7 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
               readonly={modoForm==='ver'}
               onSave={() => { setModalForm(null); load(); }}
               onCancel={() => setModalForm(null)}
-              onEditarVinculado={(id: any) => abrirPorId(id)}
+              onEditarVinculado={(id: string) => abrirPorId(id)}
               currentUser={currentUser}
               topo={<>
                 {modoForm==='ver' && !podeEditar && (

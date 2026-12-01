@@ -27,6 +27,7 @@ import { Botao, Chips } from './Interface';
 import Icone from './Icone';
 import { mdiCarOutline, mdiCheck } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteMisto = false,
                                    respostas, onChange, onPendentes }: { itensVendidos?: any; veiculoId?: any; unidades?: number; loteMisto?: boolean; respostas?: any; onChange?: any; onPendentes?: any }) {
@@ -282,7 +283,7 @@ export async function gravarConfiguracaoDaOp({ opl, respostas, currentUser }: { 
     const naVenda = conj.find(c => vendidos.some(v => String(v.item_id) === String(c.id)));
     const base = await sugerirBom(todosVendidos.filter(v => !ehConj(v.item_id)));
     // com pai, a própria árvore diz de quem é a linha; só a linha sem pai (BOM em lista plana) leva o "do CONJUNTO ELÉTRICO"
-    const conteudo = linhas.map(l => ({
+    const conteudo = linhas.map((l): Livre => ({
       ...l, descricao: l.descricao || (l.pai_item_id ? '' : `do ${naVenda?.nome || 'CONJUNTO ELÉTRICO'}`),
     }));
 

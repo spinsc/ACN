@@ -17,7 +17,7 @@ import { confirmar, confirmarRemocao, mostrarAviso } from './Feedback';
 import { lerMarcasDeSerial, gravarMarcaDeSerial } from './SerialDosItens';
 import { imprimirListaDeSeparacao } from './ListaDeSeparacao';
 import { bancoOp as supabase } from './banco';
-import { BuscaCadastro, ItensDemandaEditor, itemVazio, itensPreenchidos, estruturaParaDemanda } from './DemandaItens';
+import { BuscaCadastro, ItensDemandaEditor, itemVazio, itensPreenchidos, estruturaParaDemanda, type ItemDemanda } from './DemandaItens';
 import { SelectBusca, Botao, Selo } from './Interface';
 import { ehEnvioDeMaterial, ehVendaComposta, setorDaLinha, setorPadraoDaVenda, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_TELECOM } from './SeparacaoEnvio';
 import { normalizarBusca } from './SearchUtils';
@@ -28,15 +28,16 @@ import Icone from './Icone';
 import { mdiPackageVariantClosed, mdiArrowDown, mdiClipboardTextOutline, mdiClose, mdiToolboxOutline, mdiAutoFix, mdiPrinterOutline, mdiDeleteSweepOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
-const num = (v: any) => {
+const num = (v: unknown) => {
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
   let t = String(v ?? '').trim();
   if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
   const n = Number(t);
   return Number.isFinite(n) ? n : 0;
 };
-const fmtQ = (v: any) => num(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+const fmtQ = (v: unknown) => num(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 // 12e43 (09/10/2026): a aparência vive em design.css (classes acn-opit-*); aqui ficam só as regras e os textos
 
 // ── 1. VENDIDO ───────────────────────────────────────────────────────────────
@@ -44,18 +45,18 @@ const fmtQ = (v: any) => num(v).toLocaleString('pt-BR', { maximumFractionDigits:
 /** Itens da formação de preços ligada à venda (card do CRM e/ou licitação) */
 export async function itensDaFormacao({ crmId, licitacaoId }: { crmId?: string | null; licitacaoId?: string | null }) {
   const filtros = [crmId ? `and(tipo.eq.crm,processo_id.eq.${crmId})` : null, licitacaoId ? `and(tipo.eq.licitacao,processo_id.eq.${licitacaoId})` : null].filter(Boolean);
-  if (!filtros.length) return { formacao: null as any, itens: [] as any[] };
+  if (!filtros.length) return { formacao: null as Livre | null, itens: [] as Livre[] };
   const { data: vinc } = await supabase.from('cotacoes_precos_vinculos').select('cotacao_id').or(filtros.join(','));
   const ids = [...new Set((vinc || []).map((v) => v.cotacao_id))];
   if (!ids.length) return { formacao: null, itens: [] };
   const { data } = await supabase.from('cotacoes_precos').select('id,nome,versao,status,vencedora,criado_em,itens').in('id', ids);
   // a oficial (vencedora); sem ela, a finalizada mais nova; senão a versão mais alta
-  const f = [...(data || [])].sort((a: any, b: any) =>
+  const f = [...(data || [])].sort((a: Livre, b: Livre) =>
     Number(!!b.vencedora) - Number(!!a.vencedora)
     || Number(b.status === 'finalizada') - Number(a.status === 'finalizada') || (b.versao || 1) - (a.versao || 1)
     || String(b.criado_em).localeCompare(String(a.criado_em)))[0];
   if (!f) return { formacao: null, itens: [] };
-  const itens = (f.itens || []).filter((l: any) => String(l.produto || '').trim()).map((l: any) => ({
+  const itens = (f.itens || []).filter((l: Livre) => String(l.produto || '').trim()).map((l: Livre) => ({
     nome: String(l.produto).trim(),
     quantidade: num(l.qt) || 1,
     descricao: [l.marca, l.modelo, l.lote_nome && (/^lote/i.test(String(l.lote_nome).trim()) ? l.lote_nome : `Lote ${l.lote_nome}`)].filter(Boolean).join(' · '),
@@ -65,17 +66,17 @@ export async function itensDaFormacao({ crmId, licitacaoId }: { crmId?: string |
   // 27/10/2026 (OP A1741.2610): linha da formação sem o vínculo com o cadastro é procurada pelo nome, para a OP nascer com o item ligado (é o vínculo que faz o sistema reconhecer o
   // Conjunto Elétrico e montar a estrutura). Se a procura falhar a lista vem como estava e a tela avisa.
   let erroVinculo = '';
-  try { const ligadas = await completarItensPeloNome(itens); ligadas.forEach((l, i: number) => { itens[i] = l; }); } catch (e: any) { erroVinculo = e?.message || 'falha ao procurar no cadastro'; }
+  try { const ligadas = await completarItensPeloNome(itens); ligadas.forEach((l, i: number) => { itens[i] = l; }); } catch (e: any) { erroVinculo = e?.message || 'falha ao procurar no cadastro'; } // any-ok: erro qualquer, só se lê a mensagem
   // Telecom, T2 (22/10/2026): a linha que vem do cadastro traz o "Quem separa" do item (só quando o cadastro diz Telecom; vazio vale o padrão da venda).
   // Se a leitura do cadastro falhar a lista vem sem a marca e a tela avisa: a marca é uma ajuda e não impede carregar a formação.
   let erroSetor = '';
-  const idsDosItens = [...new Set(itens.map((l: any) => l.item_id).filter(Boolean))];
+  const idsDosItens = [...new Set(itens.map((l: Livre) => l.item_id).filter(Boolean))];
   if (idsDosItens.length) {
     const { data: cad, error: erroCad } = await supabase.from('cadastro_itens').select('id,setor_separacao').in('id', idsDosItens as string[]);
     if (erroCad) erroSetor = erroCad.message;
     else {
       const porId = new Map((cad || []).map((c) => [String(c.id), c.setor_separacao]));
-      itens.forEach((l: any) => { const s = l.item_id ? porId.get(String(l.item_id)) : null; if (s) l.setor = s; });
+      itens.forEach((l: Livre) => { const s = l.item_id ? porId.get(String(l.item_id)) : null; if (s) l.setor = s; });
     }
   }
   return { formacao: f, itens, erroSetor: erroSetor || (erroVinculo ? 'vínculo com o cadastro: ' + erroVinculo : '') };
@@ -87,7 +88,7 @@ export async function itensDaFormacao({ crmId, licitacaoId }: { crmId?: string |
  * Instalações (o total) deixou cada carro com 80, 20 e 20 — foi o que aconteceu no lote A1704. A quantidade que "parece o total" é a que é múltiplo exato
  * do número de carros (e pelo menos esse número): 80 e 20 num lote de 20. É só um palpite para avisar; quem tem certeza de que é por carro segue.
  */
-export function itensQueParecemTotalDoLote(itens: any[], unidades: number) {
+export function itensQueParecemTotalDoLote(itens: ItemDemanda[], unidades: number) {
   if (!(unidades > 1)) return [];
   return itensPreenchidos(itens || [])
     .map((i) => ({ nome: String(i.nome || '').trim(), quantidade: num(i.quantidade) }))
@@ -97,7 +98,7 @@ export function itensQueParecemTotalDoLote(itens: any[], unidades: number) {
 
 /** Editor dos itens vendidos, com "carregar da formação" e "dividir por unidade" */
 export function ItensVendidosEditor({ itens, onChange, crmId, licitacaoId, unidades = 1, comSetor = false, setorPadrao = 'Almoxarifado' }: {
-  itens: any[]; onChange: (v: any[]) => void; crmId?: string | null; licitacaoId?: string | null; unidades?: number;
+  itens: ItemDemanda[]; onChange: (v: ItemDemanda[]) => void; crmId?: string | null; licitacaoId?: string | null; unidades?: number;
   /** Telecom, T2 (22/10/2026): mostra o "Quem separa" de cada linha; só faz sentido quando a rota é envio de material. `setorPadrao` é o que vale para a linha sem marca. */
   comSetor?: boolean; setorPadrao?: string;
 }) {
@@ -164,9 +165,9 @@ export function ItensVendidosEditor({ itens, onChange, crmId, licitacaoId, unida
 // ── 2. BOM ───────────────────────────────────────────────────────────────────
 export const linhaBomVazia = () => ({ item_id: null as string | null, codigo: '', nome: '', unidade: 'UN', quantidade: 1, descricao: '', nao_cadastrado: false });
 /** Ordem em que as linhas aparecem na tela: a lista de sempre, ou em árvore (pai e, logo abaixo, os filhos) quando a BOM tem filhos. `i` é sempre o índice na lista (a edição continua por índice). */
-export function ordemParaTela(lista: any[]): any[] {
+export function ordemParaTela(lista: Livre[]): Livre[] {
   if (!temFilhos(lista)) return (lista || []).map((l, i) => ({ l, i, filha: false }));
-  const saida: any[] = [];
+  const saida: Livre[] = [];
   for (const g of agruparEmArvore(lista)) {
     if (g.idx === null) saida.push({ cabecalho: g });   // o pai não está na BOM (ex.: o Conjunto Elétrico não é separado): só um título
     else saida.push({ l: lista[g.idx], i: g.idx, filha: false });
@@ -175,9 +176,9 @@ export function ordemParaTela(lista: any[]): any[] {
   return saida;
 }
 
-export const bomPreenchida = (linhas: any[]) => (linhas || [])
+export const bomPreenchida = (linhas: Livre[]) => (linhas || [])
   .filter(l => String(l.nome || '').trim())
-  .map(l => ({ ...l, nome: String(l.nome).trim(), descricao: String(l.descricao || '').trim(), quantidade: num(l.quantidade) || 1, nao_cadastrado: !l.item_id }));
+  .map((l): Livre => ({ ...l, nome: String(l.nome).trim(), descricao: String(l.descricao || '').trim(), quantidade: num(l.quantidade) || 1, nao_cadastrado: !l.item_id }));
 
 /**
  * O cadastro de um item vendido que veio só com o NOME (21/10/2026). OP aberta por lote, importação ou texto digitado à mão guarda o item sem `item_id`/`produto_id`, e a BOM sugerida
@@ -196,15 +197,15 @@ async function acharNoCadastroPeloNome(nome: string): Promise<{ item_id?: string
 }
 
 /** BOM sugerida pelo vendido: kit/produto com estrutura abre nos itens; item do catálogo entra direto. Item vendido só com o nome é procurado no cadastro pelo nome; o que não se achou vai em `semCadastro` do resultado. */
-export async function sugerirBom(vendidos: any[]) {
-  const porItem = new Map<string, any>();
-  const somar = (l: any) => {
+export async function sugerirBom(vendidos: Livre[]) {
+  const porItem = new Map<string, Livre>();
+  const somar = (l: Livre) => {
     const chave = l.item_id || `txt:${l.nome}`;
     const atual = porItem.get(chave);
     if (atual) atual.quantidade += l.quantidade; else porItem.set(chave, { ...l });
   };
   const semCadastro: string[] = [];
-  const resolvidos: any[] = [];   // as linhas vendidas já ligadas ao cadastro (para achar o que vem incluso)
+  const resolvidos: Livre[] = [];   // as linhas vendidas já ligadas ao cadastro (para achar o que vem incluso)
   for (const v0 of vendidos || []) {
     let v = v0;
     if (!v.produto_id && !v.item_id && String(v.nome || '').trim()) {
@@ -216,7 +217,7 @@ export async function sugerirBom(vendidos: any[]) {
     if (!v.produto_id && !v.item_id) semCadastro.push(String(v.nome || '').trim());
     if (v.produto_id) {
       const estrutura = v.estrutura?.length ? v.estrutura : await estruturaParaDemanda(v.produto_id);
-      estrutura.forEach((e: any) => somar({ item_id: e.item_id, codigo: e.codigo || '', nome: e.nome, unidade: e.unidade || 'UN', quantidade: num(e.quantidade) * q, descricao: `do ${v.nome}`, nao_cadastrado: !e.item_id }));
+      estrutura.forEach((e: Livre) => somar({ item_id: e.item_id, codigo: e.codigo || '', nome: e.nome, unidade: e.unidade || 'UN', quantidade: num(e.quantidade) * q, descricao: `do ${v.nome}`, nao_cadastrado: !e.item_id }));
     } else if (v.item_id) {
       const { data } = await supabase.from('cadastro_itens').select('id,codigo,nome,unidade').eq('id', v.item_id).maybeSingle();
       if (data) somar({ item_id: data.id, codigo: data.codigo || '', nome: data.nome, unidade: data.unidade || 'UN', quantidade: q, descricao: '', nao_cadastrado: false });
@@ -229,17 +230,17 @@ export async function sugerirBom(vendidos: any[]) {
   // O item que vem INCLUSO com um vendido (barra G2 → amplificador, regra do usuário em 28/10/2026) entra na lista mesmo sem estar na venda; se a venda já o traz, não soma de novo.
   try {
     for (const l of await itensInclusos(resolvidos)) { if (!porItem.has(l.item_id)) porItem.set(l.item_id, { ...l }); }
-  } catch (e: any) {
+  } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
     mostrarAviso(`Não consegui conferir os itens que vêm incluídos (${e?.message || e}). Confira se o amplificador da barra G2 está na lista.`, 'atencao');
   }
-  const sugeridas: any[] & { semCadastro?: string[] } = [...porItem.values()];
+  const sugeridas: Livre[] & { semCadastro?: string[] } = [...porItem.values()];
   sugeridas.semCadastro = semCadastro;
   const idsSug = sugeridas.map(l => l.item_id).filter(Boolean);
   if (!idsSug.length) return sugeridas;
   const { data: cats, error: erroCats } = await supabase.from('cadastro_itens').select('id,categoria').in('id', idsSug);
   if (erroCats) return sugeridas;
   const genericos = new Set((cats || []).filter((c) => String(c.categoria || '').trim().toUpperCase() === 'GENERICO').map((c) => String(c.id)));
-  const filtradas: any[] & { semCadastro?: string[] } = sugeridas.filter(l => !l.item_id || !genericos.has(String(l.item_id)));
+  const filtradas: Livre[] & { semCadastro?: string[] } = sugeridas.filter(l => !l.item_id || !genericos.has(String(l.item_id)));
   filtradas.semCadastro = semCadastro;
   return filtradas;
 }
@@ -256,9 +257,9 @@ export async function sugerirBom(vendidos: any[]) {
  * quantidades diferem, o painel ajusta na proporção e diz que está ajustando —
  * com como desligar, para o caso de a lista de origem já ser por unidade.
  */
-export function CopiarBomDeOutraOp({ oplAtual, onCopiar }: any) {
+export function CopiarBomDeOutraOp({ oplAtual, onCopiar }: { oplAtual: Opl; onCopiar: (linhas: Livre[], modo: string) => void }) {
   const [aberto, setAberto] = useState(false);
-  const [ops, setOps] = useState<any[]>([]);
+  const [ops, setOps] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [escolhidaId, setEscolhidaId] = useState('');
   const [ajustar, setAjustar] = useState(true);
@@ -283,10 +284,10 @@ export function CopiarBomDeOutraOp({ oplAtual, onCopiar }: any) {
   const precisaAjuste = qtdOrigem !== qtdAtual;
   const fator = precisaAjuste && ajustar ? qtdAtual / qtdOrigem : 1;
 
-  const linhasCopiadas = () => (origem?.bom_itens || []).map((l: any) => ({
+  const linhasCopiadas = () => (origem?.bom_itens || []).map((l: Livre) => ({
     ...l,
     quantidade: Math.round(num(l.quantidade) * fator * 1000) / 1000,
-    descricao: [l.descricao, `copiado da OP ${origem.opl}`].filter(Boolean).join(' · '),
+    descricao: [l.descricao, `copiado da OP ${origem!.opl}`].filter(Boolean).join(' · '),
   }));
 
   if (!aberto) {
@@ -335,7 +336,7 @@ export function CopiarBomDeOutraOp({ oplAtual, onCopiar }: any) {
               )}
               <div className="acn-ajuda">
                 {origem.bom_itens.length} item(ns):{' '}
-                {origem.bom_itens.slice(0, 4).map((l: any) => `${fmtQ(num(l.quantidade) * fator)}× ${l.nome}`).join(' · ')}
+                {origem.bom_itens.slice(0, 4).map((l: Livre) => `${fmtQ(num(l.quantidade) * fator)}× ${l.nome}`).join(' · ')}
                 {origem.bom_itens.length > 4 ? ` … e mais ${origem.bom_itens.length - 4}` : ''}
               </div>
               <div className="acn-opit-botoes">
@@ -356,7 +357,7 @@ export function CopiarBomDeOutraOp({ oplAtual, onCopiar }: any) {
 
 // `permiteLimpar` (05/11/2026, pedido do usuário): o PCP, na janela Configurar OP, ganha o botão "Limpar a BOM" para recomeçar a lista do zero (a estrutura do carro e "Sugerir pelo que foi vendido" montam de novo).
 // Só liga onde foi pedido (a janela do PCP); a liberação da BOM pela Engenharia segue como estava.
-export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permiteLimpar = false }: { linhas: any[]; onChange: (v: any[]) => void; vendidos?: any[]; currentUser: UsuarioLogado; permiteLimpar?: boolean }) {
+export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permiteLimpar = false }: { linhas: Livre[]; onChange: (v: Livre[]) => void; vendidos?: Livre[]; currentUser: UsuarioLogado; permiteLimpar?: boolean }) {
   const [sugerindo, setSugerindo] = useState(false);
   const lista = linhas.length ? linhas : [linhaBomVazia()];
   // "Serial" por linha (27/10/2026): quem monta a BOM diz se o item recebe número de série e isso é gravado no próprio item do Cadastro (vale para todas as OPs) — é a marca que monta a lista de seriais do Almoxarifado
@@ -370,7 +371,7 @@ export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permit
     lerMarcasDeSerial(faltam).then(r => { if (vivo && !r.erro) setMarcas(m => ({ ...m, ...r.marcas })); });   // leitura que falha só deixa a caixa de fora
     return () => { vivo = false; };
   }, [idsDaLista]);
-  const alternarSerial = async (l: any, tem: boolean) => {
+  const alternarSerial = async (l: Livre, tem: boolean) => {
     setGravandoMarca(String(l.item_id));
     const erro = await gravarMarcaDeSerial({ id: l.item_id, nome: l.nome }, tem, currentUser);
     setGravandoMarca('');
@@ -378,8 +379,8 @@ export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permit
     setMarcas(m => ({ ...m, [String(l.item_id)]: { tem, conjunto: false } }));
     mostrarAviso(tem ? `"${l.nome}" passou a ter número de série (fica no Cadastro de itens, vale para todas as OPs).` : `"${l.nome}" deixou de ter número de série.`, 'ok');
   };
-  const set = (i: number, patch: any) => onChange(lista.map((l, j) => j === i ? { ...l, ...patch } : l));
-  const escolher = async (i: number, s: any) => {
+  const set = (i: number, patch: Livre) => onChange(lista.map((l, j) => j === i ? { ...l, ...patch } : l));
+  const escolher = async (i: number, s: Livre) => {
     if (s.tipo === 'item') {
       set(i, { item_id: s.id, codigo: s.codigo || '', nome: s.nome, unidade: s.unidade || 'UN', nao_cadastrado: false });
       return;
@@ -398,7 +399,7 @@ export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permit
     setSugerindo(true);
     const sug = await sugerirBom(vendidos);
     setSugerindo(false);
-    const fora: string[] = (sug as any).semCadastro || [];
+    const fora: string[] = (sug as { semCadastro?: string[] }).semCadastro || [];
     if (!sug.length) { alert('Os itens vendidos não têm estrutura nem código do cadastro para sugerir a BOM' + (fora.length ? ` (não achei no cadastro: ${fora.join(', ')})` : '') + '. Monte a lista buscando os itens.'); return; }
     // a BOM já pode ter vindo preenchida pela sugestão automática da janela: o botão só acrescenta o que ainda não está na lista (antes duplicava tudo)
     const atuais = bomPreenchida(lista);
@@ -449,7 +450,7 @@ export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permit
           <div key={i} className={'acn-opit-linha' + (filha ? ' filha' : '')} data-teste={filha ? 'bom-filha' : undefined}>
             <BuscaCadastro valor={l.nome} placeholder="Item do cadastro (ou kit, que abre nos itens)"
               onTexto={(v: string) => set(i, { nome: v, item_id: null, codigo: '', nao_cadastrado: true })}
-              onEscolher={(s: any) => escolher(i, s)} />
+              onEscolher={(s: Livre) => escolher(i, s)} />
             {l.codigo && <span className="acn-opit-cod">{l.codigo}</span>}
             {String(l.nome || '').trim() && !l.item_id && (
               <span title="Item fora do Cadastro de Itens — cadastre para controlar o estoque" className="acn-opit-naocad">não cadastrado</span>
@@ -499,13 +500,13 @@ export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permit
  * somada (ItensAgrupados.ts), e a conferência gravada antes da mudança, linha a
  * linha, é lida e somada por item.
  */
-export const conferenciaInicial = (opl: any, { completo = false }: any = {}) => conferenciaPorItem(opl, { completo });
-export const divergencias = (linhas: any[]) => (linhas || []).filter(l => num(l.separado) !== num(l.planejado));
+export const conferenciaInicial = (opl: Livre, { completo = false }: { completo?: boolean } = {}) => conferenciaPorItem(opl as Opl, { completo });
+export const divergencias = (linhas: Livre[]) => (linhas || []).filter(l => num(l.separado) !== num(l.planejado));
 /** Texto curto das diferenças (vai para a observação do kit) */
-export const resumoDivergencias = (linhas: any[]) => divergencias(linhas)
+export const resumoDivergencias = (linhas: Livre[]) => divergencias(linhas)
   .map(l => `${l.nome}: BOM ${fmtQ(l.planejado)}, separado ${fmtQ(l.separado)}${l.obs ? ` (${l.obs})` : ''}`).join('; ');
 /** Valida: toda diferença precisa de observação. Devolve mensagem de erro ou '' */
-export const validarConferencia = (linhas: any[]) => {
+export const validarConferencia = (linhas: Livre[]) => {
   const semObs = divergencias(linhas).filter(l => !String(l.obs || '').trim());
   return semObs.length ? `Explique a diferença em: ${semObs.map(l => l.nome).join(', ')}.` : '';
 };
@@ -515,11 +516,11 @@ export const validarConferencia = (linhas: any[]) => {
 // (e-mail ao Fiscal, dossiê e telas antigas leem esse) é montado daqui: uma linha por item ("ITEM: SN1, SN2"). Sobrou uma caixa pequena para os "outros seriais" (de algo que não está na
 // lista); numa OP antiga, o texto de seriais que já existia entra nela inteiro, para nada se perder (kit_conferencia.seriais_outros).
 /** Unidades em que cada peça é uma unidade (e pode ter o seu serial): UN, PC, CJ, KIT, PAR. Metro, quilo e litro não têm um serial por unidade. */
-export const ehUnidadeContada = (u: any) => /^(un|und|unid|unidade|pc|pç|pca|peça|peca|cj|conjunto|kit|par)s?\.?$/i.test(String(u ?? '').trim());
+export const ehUnidadeContada = (u: unknown) => /^(un|und|unid|unidade|pc|pç|pca|peça|peca|cj|conjunto|kit|par)s?\.?$/i.test(String(u ?? '').trim());
 /** "SN1, SN2" ou um por linha → lista sem vazios nem repetidos */
-export const listaDeSeriais = (t: any): string[] => [...new Set(String(t ?? '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean))];
+export const listaDeSeriais = (t: unknown): string[] => [...new Set(String(t ?? '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean))];
 /** O texto de oples.seriais_equipamentos: uma linha por item com serial, depois os "outros seriais" como foram digitados. */
-export const textoDosSeriais = (linhas: any[], outros: any = '') => [
+export const textoDosSeriais = (linhas: Livre[], outros: unknown = '') => [
   ...(linhas || []).map(l => { const s = listaDeSeriais(l?.seriais); return s.length ? `${l.nome}: ${s.join(', ')}` : ''; }).filter(Boolean),
   ...String(outros ?? '').split(/\r?\n/).map(s => s.trim()).filter(Boolean),
 ].join('\n');
@@ -527,10 +528,10 @@ export const textoDosSeriais = (linhas: any[], outros: any = '') => [
 export const seriaisOutrosDaOp = (opl: Opl) => {
   const reg = opl?.kit_conferencia;
   if (typeof reg?.seriais_outros === 'string') return reg.seriais_outros;
-  const temPorItem = (reg?.linhas || []).some((l: any) => String(l?.seriais || '').trim());
+  const temPorItem = (reg?.linhas || []).some((l: Livre) => String(l?.seriais || '').trim());
   return temPorItem ? '' : String(opl?.seriais_equipamentos || '');
 };
-export const registroConferencia = (linhas: any[], currentUser: UsuarioLogado, emLote = false, outrosSeriais: any = '') => ({
+export const registroConferencia = (linhas: Livre[], currentUser: UsuarioLogado, emLote = false, outrosSeriais: unknown = '') => ({
   linhas: (linhas || []).map(l => ({
     item_id: l.item_id, codigo: l.codigo, nome: l.nome, unidade: l.unidade, planejado: num(l.planejado), separado: num(l.separado), obs: String(l.obs || '').trim(),
     ...(listaDeSeriais(l.seriais).length ? { seriais: listaDeSeriais(l.seriais).join(', ') } : {}),
@@ -551,7 +552,7 @@ export const registroConferencia = (linhas: any[], currentUser: UsuarioLogado, e
  * Numa separação salva pela metade o saldo já caiu do que saiu antes, então o
  * que falta tirar é o planejado menos o que esta OP já baixou.
  */
-export const situacaoDaLinha = (l: any, saldos: any = {}) => {
+export const situacaoDaLinha = (l: Livre, saldos: Livre = {}) => {
   const s = saldos?.[l?.item_id] || null;
   const aTirar = num(l.planejado) - num(s?.jaBaixado || 0);
   const semSaldo = !!s?.controla && aTirar > 0 && num(s.saldo) < aTirar;
@@ -573,9 +574,9 @@ export const situacaoDaLinha = (l: any, saldos: any = {}) => {
 // `semEstoque` (22/10/2026): o Telecom usa o mesmo checklist, mas ainda não tem estoque — o texto de rodapé não pode prometer baixa
 // `comSerial` (23/10/2026): cada linha ganha o seu campo de serial (kiting e embalagem de envio); sem ele a tabela é a de sempre
 // `opl` (27/10/2026): com a OP à mão o cabeçalho ganha o botão "Imprimir lista" (item, código e quantidade a separar — ListaDeSeparacao.ts); `setor` é o nome que sai no papel
-export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = false, comSerial = false, opl = null, setor = 'Almoxarifado' }: { linhas: any[]; onChange: (v: any[]) => void; saldos?: any; semEstoque?: boolean; comSerial?: boolean; opl?: any; setor?: string }) {
+export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = false, comSerial = false, opl = null, setor = 'Almoxarifado' }: { linhas: Livre[]; onChange: (v: Livre[]) => void; saldos?: Livre; semEstoque?: boolean; comSerial?: boolean; opl?: Opl | null; setor?: string }) {
   if (!linhas?.length) return null;
-  const set = (i: number, patch: any) => onChange(linhas.map((l, j) => j === i ? { ...l, ...patch } : l));
+  const set = (i: number, patch: Livre) => onChange(linhas.map((l, j) => j === i ? { ...l, ...patch } : l));
   const div = divergencias(linhas).length;
   const prontas = linhas.filter(l => num(l.separado) >= num(l.planejado) && num(l.planejado) > 0).length;
   const tudo = prontas === linhas.length;
@@ -691,7 +692,7 @@ export function QuadroItensOp({ opl }: { opl: Opl }) {
   const temConf = !!opl?.kit_conferencia?.linhas?.length;
   const itensDaBom = conferenciaInicial(opl);
   // Telecom, T2 (22/10/2026): numa venda de envio de material com linha do Telecom, cada linha diz quem a separa (sem ruído nas OPs que são todas do Almoxarifado)
-  const mostraSetor = ehEnvioDeMaterial(opl) && (ehVendaComposta(opl) || setorPadraoDaVenda(opl) === SETOR_TELECOM || vendidos.some((v: any) => v?.setor === SETOR_TELECOM));
+  const mostraSetor = ehEnvioDeMaterial(opl) && (ehVendaComposta(opl) || setorPadraoDaVenda(opl) === SETOR_TELECOM || vendidos.some((v: Livre) => v?.setor === SETOR_TELECOM));
   if (!vendidos.length && !bom.length) return null;
   return (
     <div className="acn-opit-grade">
@@ -699,7 +700,7 @@ export function QuadroItensOp({ opl }: { opl: Opl }) {
         <div className="acn-opit-box-cab"><Icone path={mdiPackageVariantClosed} size={14} />Vendido ({vendidos.length})</div>
         {vendidos.length ? (
           <table className="acn-opit-leitura"><tbody>
-            {vendidos.map((v: any, i: number) => (
+            {vendidos.map((v: Livre, i: number) => (
               <tr key={i}><td className="qtd">{fmtQ(v.quantidade)}×</td>
                 <td>{v.nome}{mostraSetor && <> <Selo familia={setorDaLinha(v, opl) === SETOR_TELECOM ? 'info' : 'neutro'} ponto={false} title="Quem separa, serializa e embala esta linha">{setorDaLinha(v, opl)}</Selo></>}{v.descricao && <div className="acn-opit-peq bloco">{v.descricao}</div>}</td></tr>
             ))}

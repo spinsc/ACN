@@ -26,12 +26,13 @@ import { ColaboradorSelect } from './ColaboradorSelect';
 import { DEPTOS } from './RhDepartamentos';
 import { confirmar } from './Feedback';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
-import { ParticipantesPicker, participantesDe, novosParticipantes, notificarParticipantes } from './Participantes';
+import { ParticipantesPicker, participantesDe, novosParticipantes, notificarParticipantes, type Participante } from './Participantes';
 import { Faixa, Botao, Selo, Tag, type Familia } from './Interface';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): a tarefa aberta tem endereço próprio
 import { ehEu } from './QuemFez';   // 24/11/2026 (plano pessoa por ID, U4): "é meu" olha o ID da pessoa, não o nome
 import Icone from './Icone';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 import {
   mdiClipboardTextOutline, mdiCalendarMonthOutline, mdiTagOutline, mdiBellOutline, mdiRepeat,
   mdiAccountOutline, mdiCommentOutline, mdiCalendarOutline, mdiAlertOutline, mdiArrowLeft, mdiArrowRight,
@@ -66,7 +67,7 @@ export const RECORRENCIAS = [
   { valor: 'mensal',    rotulo: 'Todo mês',        meses: 1 },
   { valor: 'anual',     rotulo: 'Todo ano',        meses: 12 },
 ];
-export const rotuloRecorrencia = (v: any) => RECORRENCIAS.find(r => r.valor === v)?.rotulo || '';
+export const rotuloRecorrencia = (v: unknown) => RECORRENCIAS.find(r => r.valor === v)?.rotulo || '';
 
 /**
  * Data da próxima ocorrência.
@@ -75,7 +76,7 @@ export const rotuloRecorrencia = (v: any) => RECORRENCIAS.find(r => r.valor === 
  * Quando o dia não existe no mês de destino (31 de janeiro → fevereiro), cai no
  * último dia do mês, que é o que qualquer calendário faz.
  */
-export function proximaData(dataISO: any, recorrencia: any) {
+export function proximaData(dataISO: string, recorrencia: string) {
   const r = RECORRENCIAS.find(x => x.valor === recorrencia);
   if (!r || (!r.dias && !r.meses)) return null;
   const base = new Date(String(dataISO || hojeISO()).slice(0, 10) + 'T12:00:00');
@@ -88,16 +89,16 @@ export function proximaData(dataISO: any, recorrencia: any) {
 }
 
 const hojeISO = () => new Date().toLocaleDateString('sv-SE');
-const diasAte = (dataISO: any) => {
+const diasAte = (dataISO: string) => {
   if (!dataISO) return null;
   const hoje = new Date(hojeISO() + 'T12:00:00');
   const alvo = new Date(String(dataISO).slice(0, 10) + 'T12:00:00');
   return Math.round((alvo.getTime() - hoje.getTime()) / 86400000);
 };
-const fmtDt = (d: any) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
+const fmtDt = (d: unknown) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
 
 /** Avisos calculados a partir das tarefas ainda não concluídas. */
-export function calcularAvisosFinanceiro(tarefas: any) {
+export function calcularAvisosFinanceiro(tarefas: Livre[]) {
   const avisos = [];
   for (const t of tarefas) {
     if (t.etapa === 'Concluído' || !t.data_vencimento) continue;
@@ -109,11 +110,11 @@ export function calcularAvisosFinanceiro(tarefas: any) {
   return avisos;
 }
 
-const avisosDoUsuario = (avisos: any, u: any) =>
-  avisos.filter((a: any) => a.tarefa.responsavel_nome && a.tarefa.responsavel_nome === u?.nome);
+const avisosDoUsuario = (avisos: Livre[], u: UsuarioLogado | null | undefined) =>
+  avisos.filter((a: Livre) => a.tarefa.responsavel_nome && a.tarefa.responsavel_nome === u?.nome);
 
 // ─── Cartão de justificativa (aviso obrigatório de tarefa vencida) ────────────
-function CartaoVencida({ tarefa, currentUser, onResolvida }: { tarefa?: any; currentUser: UsuarioLogado; onResolvida?: any }) {
+function CartaoVencida({ tarefa, currentUser, onResolvida }: { tarefa: Livre; currentUser: UsuarioLogado; onResolvida: () => unknown }) {
   const [motivo, setMotivo] = useState('');
   const [novaData, setNovaData] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -158,8 +159,8 @@ function CartaoVencida({ tarefa, currentUser, onResolvida }: { tarefa?: any; cur
 }
 
 /** Janela bloqueada: não fecha sozinha enquanto sobrar tarefa vencida do usuário. */
-function JanelaVencidasObrigatoria({ tarefas, currentUser, onMudou }: { tarefas?: any; currentUser: UsuarioLogado; onMudou?: any }) {
-  const minhas = avisosDoUsuario(calcularAvisosFinanceiro(tarefas), currentUser).filter((a: any) => a.tipo === 'vencida');
+function JanelaVencidasObrigatoria({ tarefas, currentUser, onMudou }: { tarefas: Livre[]; currentUser: UsuarioLogado; onMudou: () => unknown }) {
+  const minhas = avisosDoUsuario(calcularAvisosFinanceiro(tarefas), currentUser).filter((a: Livre) => a.tipo === 'vencida');
   if (!minhas.length) return null;
   return (
     <div className="modal-overlay">
@@ -171,7 +172,7 @@ function JanelaVencidasObrigatoria({ tarefas, currentUser, onMudou }: { tarefas?
           <div className="acn-ajuda">
             Antes de continuar, registre o motivo do atraso e uma nova data de conclusão de cada uma.
           </div>
-          {minhas.map((a: any) => <CartaoVencida key={a.tarefa.id} tarefa={a.tarefa} currentUser={currentUser} onResolvida={onMudou} />)}
+          {minhas.map((a: Livre) => <CartaoVencida key={a.tarefa.id} tarefa={a.tarefa} currentUser={currentUser} onResolvida={onMudou} />)}
         </div>
       </div>
     </div>
@@ -179,11 +180,11 @@ function JanelaVencidasObrigatoria({ tarefas, currentUser, onMudou }: { tarefas?
 }
 
 // ─── Painel de avisos (informativo — amanhã / hoje / vencidas de todo mundo) ──
-function PainelAvisos({ tarefas, currentUser, isAdmin, onClose }: { tarefas?: any; currentUser: UsuarioLogado; isAdmin?: any; onClose: () => void }) {
+function PainelAvisos({ tarefas, currentUser, isAdmin, onClose }: { tarefas: Livre[]; currentUser: UsuarioLogado; isAdmin?: boolean; onClose: () => void }) {
   const todos = calcularAvisosFinanceiro(tarefas);
   const meus = avisosDoUsuario(todos, currentUser);
   const listaBase = isAdmin ? todos : meus;
-  const porTipo = (tipo: any) => listaBase.filter((a: any) => a.tipo === tipo);
+  const porTipo = (tipo: string) => listaBase.filter((a: Livre) => a.tipo === tipo);
   const LABEL: Record<string, string> = { amanha: 'Vencem amanhã', hoje: 'Vencem hoje', vencida: 'Vencidas' };
   const FAMILIA: Record<string, Familia> = { amanha: 'atencao', hoje: 'atencao', vencida: 'erro' };
   return (
@@ -206,7 +207,7 @@ function PainelAvisos({ tarefas, currentUser, isAdmin, onClose }: { tarefas?: an
           {['vencida', 'hoje', 'amanha'].map(tipo => porTipo(tipo).length > 0 && (
             <div key={tipo} className="acn-kb-aviso-grupo">
               <div className="acn-quadro-titulo" data-acn-familia={FAMILIA[tipo]}>{LABEL[tipo]}</div>
-              {porTipo(tipo).map((a: any) => (
+              {porTipo(tipo).map((a: Livre) => (
                 <div key={a.tarefa.id} className="acn-kb-aviso" data-acn-familia={FAMILIA[tipo]}>
                   <div className="acn-kb-nome">{a.tarefa.titulo}</div>
                   <div className="acn-ajuda">
@@ -228,24 +229,24 @@ function PainelAvisos({ tarefas, currentUser, isAdmin, onClose }: { tarefas?: an
 // `financeiro_tarefa_anexos` guardando nome, url e quem subiu. O que circula
 // numa tarefa do Financeiro é boleto, guia e comprovante — ia por fora e se
 // perdia (28/09/2026).
-function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: any; currentUser: UsuarioLogado }) {
-  const [lista, setLista] = useState<any[]>([]);
+function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: string; currentUser: UsuarioLogado }) {
+  const [lista, setLista] = useState<Livre[]>([]);
   const [subindo, setSubindo] = useState(false);
-  const entrada = useRef<any>(null);
+  const entrada = useRef<HTMLInputElement>(null);
 
   // Etapa 7.48 (06/10/2026): leitura que falha não pode parecer "Anexos (0)" — a pessoa
   // acharia que o boleto não foi anexado e subiria de novo.
   const [erroLeitura, setErroLeitura] = useState('');
   const carregar = useCallback(async () => {
     const { data, error } = await supabase.from('financeiro_tarefa_anexos')
-      .select('*').eq('tarefa_id', tarefaId).order('criado_em', { ascending: false });
+      .select('*').eq('tarefa_id', tarefaId!).order('criado_em', { ascending: false });
     if (error) { setErroLeitura(error.message); return; }
     setErroLeitura('');
     setLista(data || []);
   }, [tarefaId]);
   useEffect(() => { carregar(); }, [carregar]);
 
-  const nomeSeguro = (nome: any) => {
+  const nomeSeguro = (nome: string) => {
     const p = nome.lastIndexOf('.');
     const ext = p >= 0 ? nome.slice(p).toLowerCase() : '';
     const base = (p >= 0 ? nome.slice(0, p) : nome)
@@ -253,7 +254,7 @@ function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: any; cur
     return `${Date.now()}-${base || 'arquivo'}${ext}`;
   };
 
-  const subir = async (e: any) => {
+  const subir = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const arquivos = [...(e.target.files || [])];
     if (!arquivos.length) return;
     setSubindo(true);
@@ -264,7 +265,7 @@ function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: any; cur
       if (erroEnvio || !valor) { alert(`Não subiu "${f.name}": ${explicarErroDeEnvio(erroEnvio, f)}`); continue; }
       // 7.48: se a linha não grava, o arquivo subiu mas não aparece na lista — a pessoa precisa saber
       const { error: erroLinha } = await supabase.from('financeiro_tarefa_anexos').insert([{
-        tarefa_id: tarefaId, nome: f.name, url: valor, tamanho: f.size,
+        tarefa_id: tarefaId!, nome: f.name, url: valor, tamanho: f.size,
         criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
       }]);
       if (erroLinha) alert(`"${f.name}" subiu, mas não foi registrado na tarefa: ${erroLinha.message}`);
@@ -276,13 +277,13 @@ function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: any; cur
 
   // apagar é de quem anexou e de quem vê o quadro inteiro — quem subiu sabe se
   // errou o arquivo, os outros não (mesma regra dos anexos de Engenharia)
-  const apagar = async (a: any) => {
+  const apagar = async (a: Livre) => {
     if (!await confirmar(`Apagar o anexo "${a.nome}"?`)) return;
     const { error } = await supabase.from('financeiro_tarefa_anexos').delete().eq('id', a.id);
     if (error) { alert('Não foi possível apagar o anexo: ' + error.message); return; }
     carregar();
   };
-  const fmtTam = (n: any) => {
+  const fmtTam = (n: number) => {
     const b = Number(n) || 0;
     if (!b) return '';
     if (b < 1024) return `${b} B`;
@@ -319,7 +320,7 @@ function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: any; cur
 }
 
 // ─── Modal de nova tarefa / edição ─────────────────────────────────────────────
-function ModalTarefa({ tarefa, tipos = [], currentUser, onClose, onSalvo }: { tarefa?: any; tipos?: any; currentUser: UsuarioLogado; onClose: () => void; onSalvo?: any }) {
+function ModalTarefa({ tarefa, tipos = [], currentUser, onClose, onSalvo }: { tarefa?: Livre | null; tipos?: Livre[]; currentUser: UsuarioLogado; onClose: () => void; onSalvo: () => unknown }) {
   const editando = !!tarefa?.id;
   const [titulo, setTitulo] = useState(tarefa?.titulo || '');
   const [descricao, setDescricao] = useState(tarefa?.descricao || '');
@@ -329,7 +330,7 @@ function ModalTarefa({ tarefa, tipos = [], currentUser, onClose, onSalvo }: { ta
   const [recorrencia, setRecorrencia] = useState(tarefa?.recorrencia || '');
   const [recAtiva, setRecAtiva] = useState(tarefa?.recorrencia_ativa !== false);
   const [salvando, setSalvando] = useState(false);
-  const [participantes, setParticipantes] = useState<any[]>(participantesDe(tarefa));   // pedido do usuário em 07/10/2026: quem mais participa (aparece no calendário deles)
+  const [participantes, setParticipantes] = useState<Participante[]>(participantesDe(tarefa));   // pedido do usuário em 07/10/2026: quem mais participa (aparece no calendário deles)
   // diário da tarefa: cada anotação fica com quem escreveu e quando
   const [obs, setObs] = useState(Array.isArray(tarefa?.observacoes) ? tarefa.observacoes : []);
   const [novaObs, setNovaObs] = useState('');
@@ -418,7 +419,7 @@ function ModalTarefa({ tarefa, tipos = [], currentUser, onClose, onSalvo }: { ta
               <select id="kb-tipo" className="acn-input"
                 value={tipoId} onChange={e => setTipoId(e.target.value)}>
                 <option value="">— sem tipo —</option>
-                {tipos.map((t: any) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                {tipos.map((t: Livre) => <option key={t.id} value={t.id}>{t.nome}</option>)}
               </select>
             </div>
             <div className="form-group">
@@ -455,7 +456,7 @@ function ModalTarefa({ tarefa, tipos = [], currentUser, onClose, onSalvo }: { ta
                 </div>
                 <div className="acn-kb-obs-lista">
                   {obs.length === 0 && <div className="acn-ajuda">Nenhuma anotação ainda.</div>}
-                  {obs.map((o: any, i: any) => (
+                  {obs.map((o: Livre, i: number) => (
                     <div key={i} className="acn-kb-obs">
                       <div>{o.texto}</div>
                       <div className="acn-ajuda">
@@ -488,7 +489,7 @@ function ModalTarefa({ tarefa, tipos = [], currentUser, onClose, onSalvo }: { ta
 
 // ─── Tipos de tarefa — cadastrados pelo próprio setor ───────────────────────
 // Sem isto, "tipo" viraria texto livre e cada pessoa escreveria de um jeito.
-function ModalTiposTarefa({ tipos, currentUser, onClose, onMudou }: { tipos?: any; currentUser: UsuarioLogado; onClose: () => void; onMudou?: any }) {
+function ModalTiposTarefa({ tipos, currentUser, onClose, onMudou }: { tipos: Livre[]; currentUser: UsuarioLogado; onClose: () => void; onMudou: () => unknown }) {
   const [novo, setNovo] = useState('');
   const [salvando, setSalvando] = useState(false);
 
@@ -503,7 +504,7 @@ function ModalTiposTarefa({ tipos, currentUser, onClose, onMudou }: { tipos?: an
     setNovo(''); onMudou();
   };
   // desligar em vez de apagar: tarefa antiga continua sabendo o seu tipo
-  const desligar = async (t: any) => {
+  const desligar = async (t: Livre) => {
     if (!await confirmar(`Tirar "${t.nome}" da lista? As tarefas que já usam continuam como estão.`)) return;
     const { error } = await supabase.from('financeiro_tipos_tarefa').update({ ativo: false }).eq('id', t.id);
     if (error) { alert('Não foi possível tirar o tipo: ' + error.message); return; }
@@ -528,7 +529,7 @@ function ModalTiposTarefa({ tipos, currentUser, onClose, onMudou }: { tipos?: an
           </div>
           {tipos.length === 0
             ? <div className="acn-kb-vazio">Nenhum tipo cadastrado ainda.</div>
-            : tipos.map((t: any) => (
+            : tipos.map((t: Livre) => (
               <div key={t.id} className="acn-kb-tipo-linha">
                 <span className="acn-kb-cresce">{t.nome}</span>
                 <Botao variante="perigo-sec" pequeno onClick={() => desligar(t)}>tirar</Botao>
@@ -545,10 +546,10 @@ function ModalTiposTarefa({ tipos, currentUser, onClose, onMudou }: { tipos?: an
 
 // ─── Agenda — as mesmas tarefas, na ordem do calendário ─────────────────────
 // O quadro responde "em que pé está"; a agenda responde "o que vem primeiro".
-function AgendaTarefas({ tarefas, nomeTipo, onEditar }: { tarefas?: any; nomeTipo?: any; onEditar?: any }) {
-  const pendentes = tarefas.filter((t: any) => t.etapa !== 'Concluído' && t.data_vencimento)
-    .sort((a: any, b: any) => String(a.data_vencimento).localeCompare(String(b.data_vencimento)));
-  const semData = tarefas.filter((t: any) => t.etapa !== 'Concluído' && !t.data_vencimento);
+function AgendaTarefas({ tarefas, nomeTipo, onEditar }: { tarefas: Livre[]; nomeTipo: (id: string) => string; onEditar: (t: Livre) => unknown }) {
+  const pendentes = tarefas.filter((t: Livre) => t.etapa !== 'Concluído' && t.data_vencimento)
+    .sort((a: Livre, b: Livre) => String(a.data_vencimento).localeCompare(String(b.data_vencimento)));
+  const semData = tarefas.filter((t: Livre) => t.etapa !== 'Concluído' && !t.data_vencimento);
   const grupos = new Map();
   for (const t of pendentes) {
     const mes = String(t.data_vencimento).slice(0, 7);
@@ -568,7 +569,7 @@ function AgendaTarefas({ tarefas, nomeTipo, onEditar }: { tarefas?: any; nomeTip
           <div className="acn-kb-mes-titulo">
             {nomeMes(mes)} <span className="acn-ajuda">({lista.length})</span>
           </div>
-          {lista.map((t: any) => {
+          {lista.map((t: Livre) => {
             const dias = diasAte(t.data_vencimento);
             const familia = dias! < 0 ? 'erro' : dias! <= 1 ? 'atencao' : 'neutro';
             return (
@@ -589,7 +590,7 @@ function AgendaTarefas({ tarefas, nomeTipo, onEditar }: { tarefas?: any; nomeTip
       {semData.length > 0 && (
         <div>
           <div className="acn-kb-mes-titulo acn-ajuda">Sem data marcada ({semData.length})</div>
-          {semData.map((t: any) => (
+          {semData.map((t: Livre) => (
             <div key={t.id} onClick={() => onEditar(t)} className="acn-kb-agenda-item sem-data">
               {t.titulo} <span className="acn-ajuda">· {t.responsavel_nome || 'sem responsável'}</span>
             </div>
@@ -601,7 +602,7 @@ function AgendaTarefas({ tarefas, nomeTipo, onEditar }: { tarefas?: any; nomeTip
 }
 
 // ─── Cartão do quadro ───────────────────────────────────────────────────────
-function CartaoTarefa({ tarefa, tipo, onEditar, onMover, onExcluir, podeExcluir }: { tarefa?: any; tipo?: any; onEditar?: any; onMover?: any; onExcluir?: any; podeExcluir?: any }) {
+function CartaoTarefa({ tarefa, tipo, onEditar, onMover, onExcluir, podeExcluir }: { tarefa: Livre; tipo?: string; onEditar: (t: Livre) => unknown; onMover: (t: Livre, etapa: string) => unknown; onExcluir: (t: Livre) => unknown; podeExcluir?: boolean }) {
   const dias = diasAte(tarefa.data_vencimento);
   const vencida = tarefa.etapa !== 'Concluído' && dias != null && dias < 0;
   const urgente = tarefa.etapa !== 'Concluído' && dias != null && dias <= 1 && dias >= 0;
@@ -664,11 +665,11 @@ async function lerVeTudo(email: string): Promise<{ veTudo: boolean; erro: string
 
 // ─── Componente principal ───────────────────────────────────────────────────
 export default function FinanceiroKanban({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [tarefas, setTarefas] = useState<any[]>([]);
+  const [tarefas, setTarefas] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(true);
-  const [modalTarefa, setModalTarefa] = useState<any>(null); // {} = nova; objeto = editar
+  const [modalTarefa, setModalTarefa] = useState<Livre | null>(null); // {} = nova; objeto = editar
   const [painelAvisos, setPainelAvisos] = useState(false);
-  const [tipos, setTipos] = useState<any[]>([]);
+  const [tipos, setTipos] = useState<Livre[]>([]);
   const [modalTipos, setModalTipos] = useState(false);
   const [vista, setVista] = useState('quadro');          // quadro | agenda
   const [filtroResp, setFiltroResp] = useState('');
@@ -714,13 +715,13 @@ export default function FinanceiroKanban({ currentUser }: { currentUser: Usuario
     .filter(t => veTudo || (t.responsavel_nome && ehEu(currentUser, t, 'responsavel_nome')))
     .filter(t => !filtroResp || t.responsavel_nome === filtroResp);
   const responsaveis = [...new Set(tarefas.map(t => t.responsavel_nome).filter(Boolean))].sort();
-  const nomeTipo = (id: any) => tipos.find(t => t.id === id)?.nome || '';
+  const nomeTipo = (id: string) => tipos.find(t => t.id === id)?.nome || '';
 
   // 7.48: um clique duplo em "Concluído →" de uma tarefa que se repete criava DUAS próximas
   // ocorrências (o cartão só muda de coluna depois da resposta do banco). Uma tarefa por vez.
   const movendo = useRef(new Set());
 
-  const mover = async (tarefa: any, novaEtapa: any) => {
+  const mover = async (tarefa: Livre, novaEtapa: string) => {
     if (movendo.current.has(tarefa.id)) return;
     movendo.current.add(tarefa.id);
     try {
@@ -730,7 +731,7 @@ export default function FinanceiroKanban({ currentUser }: { currentUser: Usuario
     }
   };
 
-  const moverTarefa = async (tarefa: any, novaEtapa: any) => {
+  const moverTarefa = async (tarefa: Livre, novaEtapa: string) => {
     const patch = { etapa: novaEtapa, atualizado_em: new Date().toISOString(),
       ...(novaEtapa === 'Concluído' ? { concluido_em: new Date().toISOString() } : {}) };
     const { error: erroMover } = await supabase.from('financeiro_tarefas').update(patch).eq('id', tarefa.id);
@@ -758,7 +759,7 @@ export default function FinanceiroKanban({ currentUser }: { currentUser: Usuario
     }
   };
 
-  const excluir = async (tarefa: any) => {
+  const excluir = async (tarefa: Livre) => {
     if (!await confirmar(`Excluir a tarefa "${tarefa.titulo}"?`)) return;
     const { error } = await supabase.from('financeiro_tarefas').delete().eq('id', tarefa.id);
     if (error) { alert('Não foi possível excluir a tarefa: ' + error.message); return; }

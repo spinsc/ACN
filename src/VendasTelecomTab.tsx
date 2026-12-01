@@ -29,19 +29,25 @@ import {
 } from './VendasTelecom';
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
+import type { ItemDoCliente } from './VendasTelecom';
+import type { CardCrm, EstagioCrm } from './CrmTipos';
 
 /** Campo de descrição do item com busca no Cadastro de itens (pedido do usuário em 04/11/2026): digitar livre continua valendo; ao digitar 2 letras ou mais aparecem os itens do cadastro (código ou nome, sem acento) e escolher um preenche a descrição com o nome dele. Só texto: o card guarda o mesmo texto de sempre. */
-function BuscaItemDoCadastro({ valor, rotulo, onTexto, onEscolher, onEnter }: { valor: string; rotulo: string; onTexto: (v: string) => void; onEscolher: (item: any) => void; onEnter: () => void }) {
-  const [sugestoes, setSugestoes] = useState<any[]>([]);
+/** a função `umaVez` do cartão: uma ação por vez em cada botão que grava */
+type UmaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => (...args: A) => Promise<R | undefined>;
+
+function BuscaItemDoCadastro({ valor, rotulo, onTexto, onEscolher, onEnter }: { valor: string; rotulo: string; onTexto: (v: string) => void; onEscolher: (item: Livre) => void; onEnter: () => void }) {
+  const [sugestoes, setSugestoes] = useState<Livre[]>([]);
   const [aberto, setAberto] = useState(false);
   const [falhou, setFalhou] = useState(false);
-  const timer = useRef<any>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seq = useRef(0);
-  const caixa = useRef<any>(null);
+  const caixa = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const fora = (e: MouseEvent) => { if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false); };
     document.addEventListener('mousedown', fora);
-    return () => { document.removeEventListener('mousedown', fora); clearTimeout(timer.current); };
+    return () => { document.removeEventListener('mousedown', fora); clearTimeout(timer.current!); };
   }, []);
   const buscar = async (q: string) => {
     const minha = ++seq.current;
@@ -53,7 +59,7 @@ function BuscaItemDoCadastro({ valor, rotulo, onTexto, onEscolher, onEnter }: { 
     setSugestoes(error ? [] : (data || []));
     setAberto(true);
   };
-  const digitou = (v: string) => { onTexto(v); clearTimeout(timer.current); timer.current = setTimeout(() => buscar(v), 300); };
+  const digitou = (v: string) => { onTexto(v); clearTimeout(timer.current!); timer.current = setTimeout(() => buscar(v), 300); };
   return (
     <div ref={caixa} className="acn-dmi-busca">
       <input className="acn-input" value={valor} placeholder="Digite ou busque no cadastro de itens" aria-label={rotulo} autoComplete="off"
@@ -64,7 +70,7 @@ function BuscaItemDoCadastro({ valor, rotulo, onTexto, onEscolher, onEnter }: { 
         <div className="acn-dmi-sugestoes" data-teste="vtel-sugestoes">
           {falhou && <div className="acn-dmi-sug">Não foi possível buscar no cadastro agora; pode digitar o item à mão.</div>}
           {sugestoes.map(s => (
-            <div key={s.id} className="acn-dmi-sug" onMouseDown={() => { clearTimeout(timer.current); seq.current++; setAberto(false); setSugestoes([]); onEscolher(s); }}>
+            <div key={s.id} className="acn-dmi-sug" onMouseDown={() => { clearTimeout(timer.current!); seq.current++; setAberto(false); setSugestoes([]); onEscolher(s); }}>
               <span className="acn-dmi-tipo item">ITEM</span>
               {s.codigo && <span className="acn-dmi-cod">{s.codigo}</span>}
               <span className="acn-dmi-nome">{s.nome}</span>
@@ -80,9 +86,9 @@ function BuscaItemDoCadastro({ valor, rotulo, onTexto, onEscolher, onEnter }: { 
 function ItensDoCliente({ valor, onChange }: { valor: string; onChange: (texto: string) => void }) {
   const [linhas, setLinhas] = useState(() => { const l = itensDoTexto(valor); return l.length ? l : [{ qtd: '', descricao: '' }]; });
   const [foco, setFoco] = useState<number | null>(null);
-  const refs = useRef<any[]>([]);
+  const refs = useRef<(HTMLInputElement | null)[]>([]);
   useEffect(() => { if (foco != null) { refs.current[foco]?.focus(); setFoco(null); } }, [foco, linhas.length]);
-  const mudar = (novas: any[]) => { setLinhas(novas); onChange(textoDosItens(novas)); };
+  const mudar = (novas: ItemDoCliente[]) => { setLinhas(novas); onChange(textoDosItens(novas)); };
   const trocar = (i: number, campo: string, v: string) => mudar(linhas.map((l, j) => j === i ? { ...l, [campo]: campo === 'qtd' ? v.replace(/\D/g, '').slice(0, 5) : v } : l));
   const acrescentar = () => { mudar([...linhas, { qtd: '', descricao: '' }]); setFoco(linhas.length); };
   const tirar = (i: number) => mudar(linhas.length > 1 ? linhas.filter((_, j) => j !== i) : [{ qtd: '', descricao: '' }]);
@@ -102,32 +108,32 @@ function ItensDoCliente({ valor, onChange }: { valor: string; onChange: (texto: 
   );
 }
 
-const reais = (v: any) => v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const reais = (v: unknown) => v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const agoraISO = () => new Date().toISOString();
 
 export default function VendasTelecomTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [estagios, setEstagios] = useState<any[]>([]);
-  const [cards, setCards] = useState<any[]>([]);
+  const [estagios, setEstagios] = useState<Livre[]>([]);
+  const [cards, setCards] = useState<CardCrm[]>([]);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [visao, setVisao] = useAbaNoEndereco({ tela: 'telecom', nivel: 1, pai: 'vendas' });   // Quadro, Lista e Perdas: #/telecom/vendas/lista (este componente só existe com a aba Vendas aberta)
   const [busca, setBusca] = useState('');
   const [foco, setFoco] = useState('todos');          // Fatia 3: todos, retornos de hoje, contato atrasado ou parados
   const [periodoPerdas, setPeriodoPerdas] = useState('90');
-  const [janela, setJanela] = useState<any>(null);      // { card } — card null = contato novo
-  const [enviar, setEnviar] = useState<any>(null);      // card que vai receber a proposta
-  const [encerrar, setEncerrar] = useState<any>(null);  // { card, tipo: 'perda' | 'desistencia' }
-  const [fechar, setFechar] = useState<any>(null);      // card que vai a Pedido fechado
-  const [novaOp, setNovaOp] = useState<any>(null);      // card para o qual se lança a OP (a janela Nova OP já preenchida)
+  const [janela, setJanela] = useState<{ card: CardCrm | null } | null>(null);      // { card } — card null = contato novo
+  const [enviar, setEnviar] = useState<CardCrm | null>(null);      // card que vai receber a proposta
+  const [encerrar, setEncerrar] = useState<{ card: CardCrm; tipo: 'perda' | 'desistencia' } | null>(null);  // { card, tipo: 'perda' | 'desistencia' }
+  const [fechar, setFechar] = useState<CardCrm | null>(null);      // card que vai a Pedido fechado
+  const [novaOp, setNovaOp] = useState<CardCrm | null>(null);      // card para o qual se lança a OP (a janela Nova OP já preenchida)
   const [opsPorCard, setOpsPorCard] = useState<Record<string, string[]>>({});
-  const [cotar, setCotar] = useState<any>(null);      // card cuja cotação (Formação de Preços) está aberta
+  const [cotar, setCotar] = useState<CardCrm | null>(null);      // card cuja cotação (Formação de Preços) está aberta
   const [cotacoesPorCard, setCotacoesPorCard] = useState<Record<string, number>>({});   // quantas formações cada card já tem (leitura que falha: sem selo, nunca "zero" afirmado)
   const [opsLidas, setOpsLidas] = useState(false);       // false = não deu para ler as OPs dos cards: não se afirma que "não tem OP"
   const hoje = hojeISO();
 
   // uma ação por vez nos botões que gravam (o clique duplo gravava duas vezes)
   const emAcao = useRef(new Set<string>());
-  const umaVez = (chave: string, fn: (...a: any[]) => Promise<any>) => async (...args: any[]) => {
+  const umaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => async (...args: A) => {
     if (emAcao.current.has(chave)) return undefined;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -148,7 +154,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
       for (let i = 0; i < ids.length && lidas; i += 100) {
         const { data: ops, error: errOps } = await supabase.from('oples').select('opl,crm_oportunidade_id').in('crm_oportunidade_id', ids.slice(i, i + 100)).order('opl');
         if (errOps) { lidas = false; break; }
-        (ops || []).forEach((o: any) => { (porCard[o.crm_oportunidade_id] = porCard[o.crm_oportunidade_id] || []).push(o.opl); });
+        (ops || []).forEach((o: Livre) => { (porCard[o.crm_oportunidade_id] = porCard[o.crm_oportunidade_id] || []).push(o.opl); });
       }
       if (lidas) setOpsPorCard(porCard);
       setOpsLidas(lidas);
@@ -158,10 +164,10 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
       for (let i = 0; i < ids.length && cotsLidas; i += 100) {
         const { data: fp, error: errFp } = await supabase.from('cotacoes_precos').select('id,crm_oportunidade_id').in('crm_oportunidade_id', ids.slice(i, i + 100));
         if (errFp) { cotsLidas = false; break; }
-        (fp || []).forEach((x: any) => { cots[x.crm_oportunidade_id] = (cots[x.crm_oportunidade_id] || 0) + 1; });
+        (fp || []).forEach((x: Livre) => { cots[x.crm_oportunidade_id] = (cots[x.crm_oportunidade_id] || 0) + 1; });
       }
       if (cotsLidas) setCotacoesPorCard(cots);
-    } catch (e: any) {
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
       // a lista que já estava na tela fica; a faixa diz o motivo (leitura recusada nunca vira "nenhum contato")
       setErro(e?.message || 'erro desconhecido');
     }
@@ -174,48 +180,48 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
   }, [carregar]);
 
   const estagioPorId = useMemo(() => new Map(estagios.map(e => [e.id, e])), [estagios]);
-  const tipoDe = (c: any) => estagioPorId.get(c.estagio_id)?.tipo;
+  const tipoDe = (c: CardCrm) => estagioPorId.get(c.estagio_id!)?.tipo;
   const estagioDoTipo = (tipo: string) => estagios.find(e => e.tipo === tipo);
   const buscados = useMemo(() => cards.filter(c => combinaBusca([c.titulo, c.orgao, c.nome_contato, c.objeto_principal, c.numero_pv], busca)), [cards, busca]);
   const visiveis = useMemo(() => buscados.filter(c => passaNoFoco(foco, c, hoje, tipoDe(c))), [buscados, foco, hoje, estagios]);
-  const doTipoColuna = (col: any) => visiveis.filter(c => col.tipos.includes(String(tipoDe(c) || '')) || (col.id === 'lead' && !estagioPorId.has(c.estagio_id)));
+  const doTipoColuna = (col: Livre) => visiveis.filter(c => col.tipos.includes(String(tipoDe(c) || '')) || (col.id === 'lead' && !estagioPorId.has(c.estagio_id!)));
   const emAndamento = cards.filter(c => ['estimativa', 'lead', 'enviado', 'aguardando_empenho'].includes(String(tipoDe(c) || ''))).length;
   const atrasados = cards.filter(c => contatoAtrasado(c, hoje, tipoDe(c))).length;
   const contagemDoFoco = (id: string) => cards.filter(c => passaNoFoco(id, c, hoje, tipoDe(c))).length;
   const perdas = useMemo(() => resumoDasPerdas(buscados, tipoDe, hoje, Number(periodoPerdas)), [buscados, periodoPerdas, hoje, estagios]);
 
   const podeCrm = (currentUser?.abas_permitidas || []).includes('crm');
-  const abrirNoCrm = (c: any) => {
+  const abrirNoCrm = (c: CardCrm) => {
     if (!podeCrm) { mostrarAviso('Você não tem a aba CRM liberada. Peça ao Comercial para abrir este card por lá.', 'atencao'); return; }
-    (window as any).__acnDeepLink = { contexto: 'crm', contextoId: c.id };
+    (window as Livre).__acnDeepLink = { contexto: 'crm', contextoId: c.id };
     window.dispatchEvent(new CustomEvent('acn:ir-para-aba', { detail: { aba: 'crm' } }));
   };
 
   // ── enviar a proposta: a mesma exigência do CRM (PV de 4 dígitos, temperatura e dia do próximo contato) ──
-  const comecarEnvio = (c: any) => {
+  const comecarEnvio = (c: CardCrm) => {
     const contato = conferirContatoDoCard(c);
     if (!contato.ok) { mostrarAviso(mensagemContatoDoCard(contato, true) + '\nO contato foi aberto para você preencher.', 'atencao'); setJanela({ card: c }); return; }
     setEnviar(c);
   };
 
-  const reativar = umaVez('reativar', async (c) => {
+  const reativar = umaVez('reativar', async (c: CardCrm) => {
     const lead = estagioDoTipo('lead'); if (!lead) { mostrarAviso('Não encontrei a etapa Lead do funil. Tente atualizar a tela.', 'erro'); return; }
     const { data, error } = await supabase.from('crm_oportunidades').update({ estagio_id: lead.id, motivo_desistencia: null, atualizado_em: agoraISO() })
-      .eq('id', c.id).eq('estagio_id', c.estagio_id).select('id');
+      .eq('id', c.id).eq('estagio_id', c.estagio_id!).select('id');
     if (error || !data?.length) { mostrarAviso('Não foi possível reativar o contato: ' + (error?.message || 'ele mudou de etapa enquanto você olhava; atualize a tela') + '.', 'erro'); await carregar(true); return; }
     logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: c.id, changeType: 'UPDATE', oldRow: { estagio: 'Desistência' }, newRow: { estagio: 'Lead' }, user: currentUser });
     await carregar(true);
   });
 
   // lançar a OP: abre a Nova OP com o card, o PV e os itens da formação já preenchidos e o tipo/fluxo do Telecom (rádio em envio de material)
-  const lancarOp = async (c: any) => {
+  const lancarOp = async (c: CardCrm) => {
     const jaTem = opsPorCard[c.id] || [];
     if (!opsLidas) { if (!await confirmar('Não consegui conferir se este contato já tem OP.\n\nLançar uma OP assim mesmo?')) return; }
     else if (jaTem.length && !await confirmar(`Este contato já tem ${jaTem.length === 1 ? 'a OP ' + jaTem[0] : 'as OPs ' + jaTem.join(', ')}.\n\nLançar mais uma OP para o mesmo contato?`)) return;
     setNovaOp(c);
   };
 
-  const itensDoMenu = (c: any) => {
+  const itensDoMenu = (c: CardCrm) => {
     const mov = movimentosDoTipo(tipoDe(c));
     return [
       { rotulo: 'Abrir e anotar', onClick: () => setJanela({ card: c }) },
@@ -230,7 +236,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
     ];
   };
 
-  const Cartao = ({ c }: { c?: any }) => {
+  const Cartao = ({ c }: { c: CardCrm }) => {
     const tipo = tipoDe(c);
     const atrasado = contatoAtrasado(c, hoje, tipo);
     const parado = cardParado(c, hoje, tipo);
@@ -288,7 +294,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
       )}
 
       {visao === 'perdas' ? (
-        <RelatorioDePerdas resumo={perdas} periodo={periodoPerdas} onPeriodo={setPeriodoPerdas} onAbrir={(c: any) => setJanela({ card: c })} />
+        <RelatorioDePerdas resumo={perdas} periodo={periodoPerdas} onPeriodo={setPeriodoPerdas} onAbrir={(c: CardCrm) => setJanela({ card: c })} />
       ) : visao === 'quadro' ? (
         <div className="acn-vtel-quadro">
           {COLUNAS_VENDAS.map(col => {
@@ -344,7 +350,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
       {fechar && (
         <JanelaPedidoFechado card={fechar} currentUser={currentUser} umaVez={umaVez} estagioGanho={estagioDoTipo('ganho')}
           onFechar={() => setFechar(null)}
-          onGravado={async (cardAtualizado: any) => { setFechar(null); await carregar(true); setNovaOp(cardAtualizado); }} />
+          onGravado={async (cardAtualizado: CardCrm) => { setFechar(null); await carregar(true); setNovaOp(cardAtualizado); }} />
       )}
       {novaOp && (
         <NovaOpOsModal isOpen currentUser={currentUser} crmCard={novaOp} padroes={PADROES_DA_OP_TELECOM}
@@ -360,13 +366,13 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
 }
 
 // ── Contato novo ou aberto: dados do cliente, próximo contato e o andamento (a mesma tabela de histórico do CRM) ──
-function JanelaDoContato({ card, encerrado, currentUser, umaVez, estagioLeadId, onFechar, onGravado }: { card?: any; encerrado?: any; currentUser: UsuarioLogado; umaVez?: any; estagioLeadId?: any; onFechar: () => void; onGravado?: any }) {
+function JanelaDoContato({ card, encerrado, currentUser, umaVez, estagioLeadId, onFechar, onGravado }: { card: CardCrm | null; encerrado: boolean; currentUser: UsuarioLogado; umaVez: UmaVez; estagioLeadId?: string; onFechar: () => void; onGravado: () => unknown }) {
   const [form, setForm] = useState(card ? formDoCard(card) : { ...FORM_VAZIO });
   const [salvando, setSalvando] = useState(false);
-  const [historico, setHistorico] = useState<any[]>([]);
+  const [historico, setHistorico] = useState<Livre[]>([]);
   const [erroHistorico, setErroHistorico] = useState('');
   const [nota, setNota] = useState('');
-  const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
 
   const lerHistorico = useCallback(async () => {
     if (!card) return;
@@ -381,15 +387,15 @@ function JanelaDoContato({ card, encerrado, currentUser, umaVez, estagioLeadId, 
     if (!card && !estagioLeadId) { mostrarAviso('Não encontrei a etapa Lead do funil. Feche e abra a aba de novo.', 'erro'); return; }
     setSalvando(true);
     if (!card) {
-      const p = payloadDoCardNovo(form, estagioLeadId, currentUser);
-      const { data, error } = await supabase.from('crm_oportunidades').insert(p as any).select('id').single();
+      const p = payloadDoCardNovo(form, estagioLeadId!, currentUser);
+      const { data, error } = await supabase.from('crm_oportunidades').insert(p as any).select('id').single(); // any-ok: payload montado em tempo de execução
       setSalvando(false);
       if (error || !data?.id) { mostrarAviso('Não foi possível gravar o contato: ' + (error?.message || 'sem resposta') + '. Nada foi lançado; tente de novo.', 'erro'); return; }
       logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: data.id, changeType: 'CREATE', newRow: p, user: currentUser });
       mostrarAviso('Contato lançado em Lead.', 'ok');
     } else {
       const campos = camposDoCard(form);
-      const { data, error } = await supabase.from('crm_oportunidades').update({ ...campos, atualizado_em: agoraISO() } as any).eq('id', card.id).select('id');
+      const { data, error } = await supabase.from('crm_oportunidades').update({ ...campos, atualizado_em: agoraISO() } as any).eq('id', card.id).select('id'); // any-ok: campos montados em tempo de execução (só as colunas editadas)
       setSalvando(false);
       if (error || !data?.length) { mostrarAviso('Não foi possível gravar o contato: ' + (error?.message || 'o registro não foi encontrado') + '.', 'erro'); return; }
       logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: card.id, changeType: 'UPDATE', oldRow: card, newRow: campos, user: currentUser });
@@ -474,7 +480,7 @@ function JanelaDoContato({ card, encerrado, currentUser, umaVez, estagioLeadId, 
 }
 
 // ── Relatório de perdas: por que os contatos foram perdidos ou desistiram, no período escolhido ──
-function RelatorioDePerdas({ resumo, periodo, onPeriodo, onAbrir }: { resumo?: any; periodo?: any; onPeriodo?: any; onAbrir?: any }) {
+function RelatorioDePerdas({ resumo, periodo, onPeriodo, onAbrir }: { resumo: Livre; periodo: string; onPeriodo: (p: string) => unknown; onAbrir: (c: CardCrm) => unknown }) {
   return (
     <div className="acn-vtel-perdas" data-teste="vtel-perdas">
       <div className="acn-vtel-barra">
@@ -484,7 +490,7 @@ function RelatorioDePerdas({ resumo, periodo, onPeriodo, onAbrir }: { resumo?: a
       {!resumo.total ? <div className="acn-vtel-vazio">Nenhuma perda ou desistência neste período.</div> : (
         <>
           <div className="acn-vtel-motivos">
-            {resumo.porMotivo.map((m: any) => (
+            {resumo.porMotivo.map((m: Livre) => (
               <div key={m.motivo} className="acn-vtel-motivo"><strong>{m.qtd}</strong><span>{m.motivo}</span>{m.valor ? <em>{reais(m.valor)}</em> : null}</div>
             ))}
           </div>
@@ -492,7 +498,7 @@ function RelatorioDePerdas({ resumo, periodo, onPeriodo, onAbrir }: { resumo?: a
             <table className="acn-vtel-tabela">
               <thead><tr><th>Quando</th><th>Cliente</th><th>Assunto</th><th>Situação</th><th>Motivo</th><th>Valor</th><th>Responsável</th></tr></thead>
               <tbody>
-                {resumo.linhas.map((l: any) => (
+                {resumo.linhas.map((l: Livre) => (
                   <tr key={l.card.id} onClick={() => onAbrir(l.card)}>
                     <td>{l.quando ? diaBR(l.quando) : '—'}</td><td><strong>{l.card.orgao || '—'}</strong></td><td>{l.card.titulo}</td>
                     <td><Selo familia={String(l.tipo) === 'desistencia' ? 'neutro' : 'erro'} ponto={false}>{String(l.tipo) === 'desistencia' ? 'Desistiu' : 'Perdido'}</Selo></td>
@@ -509,7 +515,7 @@ function RelatorioDePerdas({ resumo, periodo, onPeriodo, onAbrir }: { resumo?: a
 }
 
 // ── Enviar a proposta: o CRM exige PV de 4 dígitos, temperatura e o próximo contato; a agenda e o histórico acompanham ──
-function JanelaEnvioDaProposta({ card, currentUser, umaVez, estagioEnviadoId, nomeEtapa, onFechar, onGravado }: { card?: any; currentUser: UsuarioLogado; umaVez?: any; estagioEnviadoId?: any; nomeEtapa?: any; onFechar: () => void; onGravado?: any }) {
+function JanelaEnvioDaProposta({ card, currentUser, umaVez, estagioEnviadoId, nomeEtapa, onFechar, onGravado }: { card: CardCrm; currentUser: UsuarioLogado; umaVez: UmaVez; estagioEnviadoId?: string; nomeEtapa?: string; onFechar: () => void; onGravado: () => unknown }) {
   const [pv, setPv] = useState(card.numero_pv || '');
   const [temp, setTemp] = useState(card.temperatura || '');
   const [dia, setDia] = useState(card.prox_contato && card.prox_contato >= hojeISO() ? card.prox_contato : '');
@@ -536,7 +542,7 @@ function JanelaEnvioDaProposta({ card, currentUser, umaVez, estagioEnviadoId, no
 
     const campos = { estagio_id: estagioEnviadoId, numero_pv: numero, temperatura: temp, prox_contato: dia, hora_prox_contato: hora || null, atualizado_em: agoraISO() };
     // só grava se o contato ainda está na etapa em que a tela o mostrou (outra pessoa pode tê-lo movido)
-    const { data: ok, error: errCard } = await supabase.from('crm_oportunidades').update(campos).eq('id', card.id).eq('estagio_id', card.estagio_id).select('id');
+    const { data: ok, error: errCard } = await supabase.from('crm_oportunidades').update(campos).eq('id', card.id).eq('estagio_id', card.estagio_id!).select('id');
     if (errCard || !ok?.length) return parar('Não foi possível enviar a proposta: ' + (errCard?.message || 'o contato mudou de etapa enquanto a janela estava aberta; atualize a tela') + '.');
     logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: card.id, changeType: 'UPDATE', oldRow: card, newRow: campos, user: currentUser });
 
@@ -586,7 +592,7 @@ function JanelaEnvioDaProposta({ card, currentUser, umaVez, estagioEnviadoId, no
 
 // ── Cotação: a mesma Formação de Preços do card do CRM, embutida e ligada ao card (a conta de preço é a oficial do sistema; markup, custo e DIFAL são da formação) ──
 // Só fecha pelo botão: o clique fora da janela perderia uma formação ainda não salva. O catálogo é o inteiro (não há marca de "item de telecom" nos itens).
-function JanelaDaCotacao({ card, currentUser, onFechar }: { card?: any; currentUser: UsuarioLogado; onFechar: () => void }) {
+function JanelaDaCotacao({ card, currentUser, onFechar }: { card: CardCrm; currentUser: UsuarioLogado; onFechar: () => void }) {
   return (
     <div className="modal-overlay">
       <div className="modal-box acn-modal-cadastro acn-vtel-janela-larga" role="dialog" aria-label="Cotação" data-teste="vtel-cotacao">
@@ -601,7 +607,7 @@ function JanelaDaCotacao({ card, currentUser, onFechar }: { card?: any; currentU
 }
 
 // ── Pedido fechado: o card vai a "Empenhado" com a empresa que fatura (como a janela "Qual empresa venceu?" do CRM) e a OP é lançada em seguida ──
-function JanelaPedidoFechado({ card, estagioGanho, currentUser, umaVez, onFechar, onGravado }: { card?: any; estagioGanho?: any; currentUser: UsuarioLogado; umaVez?: any; onFechar: () => void; onGravado?: any }) {
+function JanelaPedidoFechado({ card, estagioGanho, currentUser, umaVez, onFechar, onGravado }: { card: CardCrm; estagioGanho?: Livre; currentUser: UsuarioLogado; umaVez: UmaVez; onFechar: () => void; onGravado: (c: CardCrm) => unknown }) {
   const [empresa, setEmpresa] = useState(/detech/i.test(card.faturamento_empresa || '') ? 'DETECH' : 'ACN');
   const [salvando, setSalvando] = useState(false);
   const confirmar = umaVez('pedido-fechado', async () => {
@@ -610,7 +616,7 @@ function JanelaPedidoFechado({ card, estagioGanho, currentUser, umaVez, onFechar
     setSalvando(true);
     const campos = { estagio_id: estagioGanho.id, empresa_vencedora: empresa, atualizado_em: agoraISO() };
     // só grava se o contato ainda está na etapa em que a tela o mostrou
-    const { data, error } = await supabase.from('crm_oportunidades').update(campos).eq('id', card.id).eq('estagio_id', card.estagio_id).select('id');
+    const { data, error } = await supabase.from('crm_oportunidades').update(campos).eq('id', card.id).eq('estagio_id', card.estagio_id!).select('id');
     if (error || !data?.length) { setSalvando(false); mostrarAviso('Não foi possível fechar o pedido: ' + (error?.message || 'o contato mudou de etapa enquanto a janela estava aberta; atualize a tela') + '.', 'erro'); return; }
     logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: card.id, changeType: 'UPDATE', oldRow: card, newRow: campos, user: currentUser });
     const { error: errHist } = await supabase.from('crm_historico').insert({
@@ -640,7 +646,7 @@ function JanelaPedidoFechado({ card, estagioGanho, currentUser, umaVez, onFechar
 }
 
 // ── Perda ou desistência: o motivo é obrigatório e vai para o histórico do card ──
-function JanelaDeEncerramento({ card, tipo, estagio, currentUser, umaVez, onFechar, onGravado }: { card?: any; tipo?: any; estagio?: any; currentUser: UsuarioLogado; umaVez?: any; onFechar: () => void; onGravado?: any }) {
+function JanelaDeEncerramento({ card, tipo, estagio, currentUser, umaVez, onFechar, onGravado }: { card: CardCrm; tipo: 'perda' | 'desistencia'; estagio?: Livre; currentUser: UsuarioLogado; umaVez: UmaVez; onFechar: () => unknown; onGravado: () => unknown }) {
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
   const perda = tipo === 'perda';
@@ -650,7 +656,7 @@ function JanelaDeEncerramento({ card, tipo, estagio, currentUser, umaVez, onFech
     if (!estagio) { mostrarAviso('Não encontrei a etapa no funil. Feche e abra a aba de novo.', 'erro'); return; }
     setSalvando(true);
     const campos = { estagio_id: estagio.id, atualizado_em: agoraISO(), ...(perda ? { motivo_perda: texto } : { motivo_desistencia: texto }) };
-    const { data, error } = await supabase.from('crm_oportunidades').update(campos).eq('id', card.id).eq('estagio_id', card.estagio_id).select('id');
+    const { data, error } = await supabase.from('crm_oportunidades').update(campos).eq('id', card.id).eq('estagio_id', card.estagio_id!).select('id');
     if (error || !data?.length) { setSalvando(false); mostrarAviso(`Não foi possível registrar ${perda ? 'a perda' : 'a desistência'}: ` + (error?.message || 'o contato mudou de etapa enquanto a janela estava aberta; atualize a tela') + '.', 'erro'); return; }
     logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: card.id, changeType: 'UPDATE', oldRow: card, newRow: campos, user: currentUser });
     const { error: errHist } = await supabase.from('crm_historico').insert({
