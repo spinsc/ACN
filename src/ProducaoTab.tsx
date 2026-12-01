@@ -20,7 +20,7 @@ import { logChange, useUnreadMap } from './AuditSystem';
 import { ModalBoxDaOp, SeletorDeBoxes } from './BoxesDaOp';
 import { boxesDaOp, textoDosBoxes, erroDosBoxes, ocupacaoDosBoxes, planejarTrocaDeBox } from './ProducaoBoxes';
 import { confirmar, pedirTexto } from './Feedback';
-import { ParticipantesPicker, novosParticipantes, notificarParticipantes } from './Participantes';
+import { ParticipantesPicker, novosParticipantes, notificarParticipantes, type Participante } from './Participantes';
 import Icone from './Icone';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { carregarPendencias, frasePendenciasNaoLidas } from './OpPendencias';
@@ -39,11 +39,20 @@ import { mdiTableLarge, mdiViewColumnOutline, mdiCameraOutline, mdiFilterVariant
   mdiBellOutline, mdiChevronLeft, mdiChevronRight, mdiFormatListBulleted, mdiPrinterOutline, mdiCrownOutline, mdiCheckboxMarkedOutline,
   mdiLinkVariant, mdiPackageVariantClosed, mdiFolderOutline } from '@mdi/js';
 import type { Opl } from './OpTipo';
+import type { OrdemServico, AgendamentoManutencao, EquipeProducao, ResponsavelProducao, ItemMaterial, ItemVoucher, VoucherServico, TipoServicoVoucher, OplUpdate, OsUpdate, LogMovimentacaoInsert } from './ProducaoTipos';
 
 
-const baseOplDe = (opl: any) => (opl || '').replace(/\/\d+$/, '');
-const sufixoNum = (opl: any) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
-const semDado = (v: any) => !v || !String(v).trim();
+const baseOplDe = (opl: string | null | undefined) => (opl || '').replace(/\/\d+$/, '');
+const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
+const semDado = (v: unknown) => !v || !String(v).trim();
+// A entrada do calendário de manutenção: um agendamento de OP ou uma OS veicular provisionada (a OS não tem os campos do agendamento)
+type EntradaDoCalendario = Partial<AgendamentoManutencao> & { id: string; _tipo: string; _data: string | null; _periodo: string | null; _label: string | null; status?: string | null };
+// a equipe que a pessoa escolhe para a OP: só o que a tela grava na OP
+// um membro de equipe como fica gravado em `producao_equipes.membros` (jsonb)
+type MembroEquipe = { id: string | null; nome: string };
+type ColaboradorBasico = { id: string; nome: string };
+type RespostaDoResponsavel = { modo: 'dupla'; nome: string; id: string; nome2: string; id2: string } | { modo: 'equipe'; equipe: EquipeProducao } | { modo: 'individual'; nome: string; id: string };
+type EquipeEscolhida = Pick<EquipeProducao, 'id' | 'nome' | 'head_line_nome'> & { head_line_id?: string | null };
 const MODOS_EXECUCAO = [
   { id: 'individual', rotulo: 'Individual', icone: mdiAccount },
   { id: 'dupla',      rotulo: 'Dupla',      icone: mdiAccountMultipleOutline },
@@ -68,7 +77,7 @@ const RECADOS_PRODUCAO = [
 // Veicular para não divergir quando o fluxo mudar de novo.
 const STATUSES_VEICULAR_ATIVAS = ['Em Provisionamento','Aguardando Aceite SAC','Provisionada','Aguardando Início','Verificação e Orçamento','Aguardando Aprovação Cliente','Em Manutenção','Em Execução'];
 
-function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, naoLido, onSerralheria }: { o?: any; onAction?: any; currentUser: UsuarioLogado; selecionado?: any; onToggleSelecionar?: any; naoLido?: any; onSerralheria?: any }) {
+function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, naoLido, onSerralheria }: { o: Opl; onAction: (tipo: string, o: Opl) => void; currentUser: UsuarioLogado; selecionado?: boolean; onToggleSelecionar?: (id: string) => void; naoLido?: boolean; onSerralheria?: (o: Opl, status: string) => void }) {
   const emProd       = o.status_geral === 'Em Producao';
   const aguardando   = o.status_geral === 'Aguardando Inicio Producao';
   const retrabalho   = o.status_geral === 'Retrabalho';
@@ -212,19 +221,19 @@ function CalendarioManutencao({ currentUser }: { currentUser: UsuarioLogado }) {
   const hoje = new Date();
   const [mes, setMes] = useState(hoje.getMonth());
   const [ano, setAno] = useState(hoje.getFullYear());
-  const [agendamentos, setAgendamentos] = useState<any[]>([]);
-  const [aguardando, setAguardando] = useState<any[]>([]);
-  const [modalAgendar, setModalAgendar] = useState<any>(null);
-  const [formAg, setFormAg] = useState<any>({ data:'', periodo:'Manhã', obs:'', participantes: [] });   // participantes: pedido do usuário em 07/10/2026
+  const [agendamentos, setAgendamentos] = useState<AgendamentoManutencao[]>([]);
+  const [aguardando, setAguardando] = useState<Opl[]>([]);
+  const [modalAgendar, setModalAgendar] = useState<Opl | null>(null);
+  const [formAg, setFormAg] = useState<{ data: string; periodo: string; obs: string; participantes: Participante[] }>({ data:'', periodo:'Manhã', obs:'', participantes: [] });   // participantes: pedido do usuário em 07/10/2026
   const [salvando, setSalvando] = useState(false);
   const [vistaLista, setVistaLista] = useState(false);
-  const [sacOrdens, setSacOrdens]   = useState<any[]>([]);
+  const [sacOrdens, setSacOrdens]   = useState<Pick<OrdemServico, 'id' | 'numero_os' | 'cliente_nome' | 'veiculo_modelo' | 'numero_serie' | 'data_provisionamento' | 'periodo_provisionamento' | 'status'>[]>([]);
 
   // Etapa 7.56 (06/10/2026): leitura que falha não pode parecer "Nenhum agendamento" nem sumir com o painel de OPs aguardando
   // (a lista que já estava na tela fica); e um clique duplo em agendar/cancelar gravava duas vezes — uma ação por tipo (e agendamento).
   const [erroLeitura, setErroLeitura] = useState('');
-  const emAcao = useRef(new Set());
-  const umaVez = (chave: any, fn: any) => async (...args: any[]) => {
+  const emAcao = useRef(new Set<string>());
+  const umaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => async (...args: A): Promise<R | undefined> => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -253,7 +262,7 @@ function CalendarioManutencao({ currentUser }: { currentUser: UsuarioLogado }) {
   const confirmarAgendamento = umaVez('agendar', async () => {
     if (!formAg.data) { alert('Selecione uma data.'); return; }
     setSalvando(true);
-    const opl = modalAgendar;
+    const opl = modalAgendar!;
     const { data: criado, error: errAg } = await supabase.from('agendamentos_manutencao').insert([{
       opl_id: opl.id, numero_opl: opl.opl, chassi: opl.chassi,
       cliente_nome: opl.cliente_nome, modelo: opl.modelo,
@@ -290,11 +299,11 @@ function CalendarioManutencao({ currentUser }: { currentUser: UsuarioLogado }) {
     load();
   });
 
-  const cancelarAgendamento = (ag: any) => umaVez('cancelar-' + ag.id, async () => {
+  const cancelarAgendamento = (ag: AgendamentoManutencao) => umaVez('cancelar-' + ag.id, async () => {
     if (!await confirmar(`Cancelar agendamento de ${ag.numero_opl}?`)) return;
     const { error: errDel } = await supabase.from('agendamentos_manutencao').delete().eq('id', ag.id);
     if (errDel) { alert(`Não foi possível cancelar o agendamento de ${ag.numero_opl}: ${errDel.message}`); return; }   // 7.56
-    const { error: errOpl } = await supabase.from('oples').update({ status_geral: 'Aguardando Agendamento Manutenção' }).eq('id', ag.opl_id);
+    const { error: errOpl } = await supabase.from('oples').update({ status_geral: 'Aguardando Agendamento Manutenção' }).eq('id', ag.opl_id!);
     if (errOpl) alert(`O agendamento foi cancelado, mas a OP ${ag.numero_opl} não voltou para "Aguardando agendamento": ${errOpl.message}`);
     load();
   })();
@@ -305,7 +314,7 @@ function CalendarioManutencao({ currentUser }: { currentUser: UsuarioLogado }) {
   const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
   const DIAS  = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 
-  const allEntries = [
+  const allEntries: EntradaDoCalendario[] = [
     ...agendamentos.map(ag => ({ ...ag, _tipo: 'opl', _data: ag.data_agendamento, _periodo: ag.periodo, _label: ag.numero_opl })),
     ...sacOrdens.map(os => ({ id: os.id, _tipo: 'sac', _data: os.data_provisionamento, _periodo: os.periodo_provisionamento||'Manhã', _label: os.numero_os, numero_opl: os.numero_os, chassi: os.numero_serie||'—', cliente_nome: os.cliente_nome, modelo: os.veiculo_modelo, status: os.status })),
   ];
@@ -316,7 +325,7 @@ function CalendarioManutencao({ currentUser }: { currentUser: UsuarioLogado }) {
     return dt.getMonth()===mes && dt.getFullYear()===ano;
   });
 
-  const agPorDia = (d: any) => agDoMes.filter(ag => new Date(ag._data+'T00:00:00').getDate()===d);
+  const agPorDia = (d: number) => agDoMes.filter(ag => new Date(ag._data+'T00:00:00').getDate()===d);
 
   const imprimirLista = () => {
     const rows = agendamentos.map(ag => `<tr>
@@ -424,7 +433,7 @@ function CalendarioManutencao({ currentUser }: { currentUser: UsuarioLogado }) {
                         <div key={ag.id+(ag._tipo||'')} title={ag._label+' · '+ag.chassi+' · '+ag.cliente_nome+(isSac?' [SAC '+ag.status+']':'')}
                           className={'acn-prod-cal-chip' + (isSac ? '' : ' clicavel')}
                           data-acn-familia={isSac ? (manha ? 'ok' : 'marca') : (manha ? 'info' : 'atencao')}
-                          onClick={()=>{ if(!isSac) cancelarAgendamento(ag); }}>
+                          onClick={()=>{ if(!isSac) cancelarAgendamento(ag as AgendamentoManutencao); }}>
                           <Icone path={isSac ? mdiWrench : mdiPackageVariantClosed} size={11} /> {ag._label}
                         </div>
                       );
@@ -495,20 +504,20 @@ function CalendarioManutencao({ currentUser }: { currentUser: UsuarioLogado }) {
               <div className="form-group">
                 <label className="acn-label">Data de recebimento do carro *</label>
                 <input type="date" className="acn-input"
-                  value={formAg.data} onChange={e=>setFormAg((f: any)=>({...f,data:e.target.value}))} />
+                  value={formAg.data} onChange={e=>setFormAg((f)=>({...f,data:e.target.value}))} />
               </div>
               <div className="form-group">
                 <label className="acn-label">Período</label>
-                <Chips rotulo="Período" ativo={formAg.periodo} onChange={p=>setFormAg((f: any)=>({...f,periodo:p}))}
+                <Chips rotulo="Período" ativo={formAg.periodo} onChange={p=>setFormAg((f)=>({...f,periodo:p}))}
                   itens={[{ id:'Manhã', rotulo:'Manhã', icone: mdiWeatherSunny }, { id:'Tarde', rotulo:'Tarde', icone: mdiWeatherSunsetDown }]} />
               </div>
               <div className="form-group">
                 <label className="acn-label">Observações</label>
                 <textarea className="acn-input" rows={2}
-                  value={formAg.obs} onChange={e=>setFormAg((f: any)=>({...f,obs:e.target.value}))}
+                  value={formAg.obs} onChange={e=>setFormAg((f)=>({...f,obs:e.target.value}))}
                   placeholder="Defeitos relatados, histórico, etc." />
               </div>
-              <ParticipantesPicker value={formAg.participantes || []} onChange={v => setFormAg((f: any) => ({ ...f, participantes: v }))} donoEmail={currentUser?.email} />
+              <ParticipantesPicker value={formAg.participantes || []} onChange={v => setFormAg((f) => ({ ...f, participantes: v }))} donoEmail={currentUser?.email} />
             </div>
             <div className="acn-modal-rodape">
               <Botao onClick={()=>setModalAgendar(null)}>Cancelar</Botao>
@@ -526,11 +535,11 @@ function CalendarioManutencao({ currentUser }: { currentUser: UsuarioLogado }) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── Componente reutilizável de tabela de itens/materiais ───────────────────
-function ItemTable({ itens, setItens }: { itens?: any; setItens?: any }) {
-  const total = itens.reduce((s: any,i: any)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0), 0);
-  const set = (idx: any, k: any, v: any) => setItens((p: any)=>p.map((x: any,i: any)=>i===idx?{...x,[k]:v}:x));
-  const add = () => setItens((p: any)=>[...p,{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]);
-  const rem = (idx: any) => setItens((p: any)=>p.filter((_: any,i: any)=>i!==idx));
+function ItemTable({ itens, setItens }: { itens: ItemMaterial[]; setItens: React.Dispatch<React.SetStateAction<ItemMaterial[]>> }) {
+  const total = itens.reduce((s,i)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0), 0);
+  const set = (idx: number, k: keyof ItemMaterial, v: string | number) => setItens((p)=>p.map((x,i)=>i===idx?{...x,[k]:v}:x));
+  const add = () => setItens((p)=>[...p,{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]);
+  const rem = (idx: number) => setItens((p)=>p.filter((_,i)=>i!==idx));
   return (
     <>
       <table className="acn-tabela acn-densa acn-prod-itens">
@@ -543,7 +552,7 @@ function ItemTable({ itens, setItens }: { itens?: any; setItens?: any }) {
           <th className="acn-prod-it-rem"></th>
         </tr></thead>
         <tbody>
-          {itens.map((item: any,idx: any)=>(
+          {itens.map((item,idx)=>(
             <tr key={idx}>
               <td><input className="acn-input" value={item.codigo} onChange={e=>set(idx,'codigo',e.target.value)} /></td>
               <td><input className="acn-input" value={item.descricao} onChange={e=>set(idx,'descricao',e.target.value)} placeholder="Peça / serviço..." /></td>
@@ -570,35 +579,35 @@ function ItemTable({ itens, setItens }: { itens?: any; setItens?: any }) {
 // PAINEL SAC VEICULAR — ações exclusivas da Produção no fluxo de manutenção
 // ─────────────────────────────────────────────────────────────────────────────
 function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [ordens, setOrdens] = useState<any[]>([]);
+  const [ordens, setOrdens] = useState<OrdemServico[]>([]);
   const [loading, setLoading] = useState(false);
   const { list: colaboradoresList } = useColaboradores();
 
-  const [modalProvisionar, setModalProvisionar]             = useState<any>(null);
+  const [modalProvisionar, setModalProvisionar]             = useState<OrdemServico | null>(null);
   const [provisionarForm, setProvisionarForm]               = useState({ data_provisao:'', periodo:'Manhã' });
-  const [modalConfirmarChegada, setModalConfirmarChegada]   = useState<any>(null);
-  const [modalVerificacao, setModalVerificacao]             = useState<any>(null);
-  const [verificacaoItens, setVerificacaoItens]             = useState<any[]>([]);
-  const [modalConcluirManu, setModalConcluirManu]           = useState<any>(null);
-  const [concluirManuForm, setConcluirManuForm]             = useState<Record<string, any>>({ observacoes:'', itens_usados:[] });
-  const [modalIniciarManu, setModalIniciarManu]             = useState<any>(null);
+  const [modalConfirmarChegada, setModalConfirmarChegada]   = useState<OrdemServico | null>(null);
+  const [modalVerificacao, setModalVerificacao]             = useState<OrdemServico | null>(null);
+  const [verificacaoItens, setVerificacaoItens]             = useState<ItemMaterial[]>([]);
+  const [modalConcluirManu, setModalConcluirManu]           = useState<OrdemServico | null>(null);
+  const [concluirManuForm, setConcluirManuForm]             = useState<{ observacoes: string; itens_usados: ItemMaterial[] }>({ observacoes:'', itens_usados:[] });
+  const [modalIniciarManu, setModalIniciarManu]             = useState<OrdemServico | null>(null);
   const [iniciarManuTecnico, setIniciarManuTecnico]         = useState('');
   const [iniciarManuTecnicoId, setIniciarManuTecnicoId]     = useState<string|null>(null);
   // Modo de execução (individual/dupla/equipe) — mesmo padrão da Produção de OPL
   const [iniciarManuModo, setIniciarManuModo]                 = useState<string>('individual');
   const [iniciarManuTecnico2, setIniciarManuTecnico2]         = useState('');
   const [iniciarManuTecnico2Id, setIniciarManuTecnico2Id]     = useState<string|null>(null);
-  const [equipesManu, setEquipesManu]                         = useState<any[]>([]);
-  const [iniciarManuEquipeSel, setIniciarManuEquipeSel]       = useState<any>(null);
-  const [modalObsProd, setModalObsProd]                     = useState<any>(null);
+  const [equipesManu, setEquipesManu]                         = useState<EquipeProducao[]>([]);
+  const [iniciarManuEquipeSel, setIniciarManuEquipeSel]       = useState<EquipeEscolhida | null>(null);
+  const [modalObsProd, setModalObsProd]                     = useState<OrdemServico | null>(null);
   const [obsText, setObsText]                               = useState('');
   // Ver diagnóstico/relato da OS antes de provisionar (estimar tempo) — só leitura, sem query nova (registro já em memória)
-  const [modalVerOs, setModalVerOs]                         = useState<any>(null);
-  const [modalItensExecucao, setModalItensExecucao]         = useState<any>(null);
-  const [itensExecucao, setItensExecucao]                   = useState([]);
+  const [modalVerOs, setModalVerOs]                         = useState<OrdemServico | null>(null);
+  const [modalItensExecucao, setModalItensExecucao]         = useState<OrdemServico | null>(null);
+  const [itensExecucao, setItensExecucao]                   = useState<ItemMaterial[]>([]);
   // Gerenciar equipe (responsáveis/apoios livres pós-início) — OS
-  const [modalGerenciarEquipeOS, setModalGerenciarEquipeOS] = useState<any>(null);
-  const [equipeAtualOS, setEquipeAtualOS]                   = useState<any[]>([]);
+  const [modalGerenciarEquipeOS, setModalGerenciarEquipeOS] = useState<OrdemServico | null>(null);
+  const [equipeAtualOS, setEquipeAtualOS]                   = useState<ResponsavelProducao[]>([]);
   const [novoRespNomeOS, setNovoRespNomeOS]                 = useState('');
   const [novoRespIdOS, setNovoRespIdOS]                     = useState<string|null>(null);
   const [novoApoioNomeOS, setNovoApoioNomeOS]               = useState('');
@@ -610,14 +619,14 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
   const [erroLeitura, setErroLeitura]       = useState('');
   const [erroEquipesManu, setErroEquipesManu] = useState('');
   const [erroEquipeOS, setErroEquipeOS]     = useState('');
-  const emAcao = useRef(new Set());
-  const umaVez = (chave: any, fn: any) => async (...args: any[]) => {
+  const emAcao = useRef(new Set<string>());
+  const umaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => async (...args: A): Promise<R | undefined> => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
   };
 
-  const load = async (silent: any = false) => {   // o botão Atualizar passa o clique aqui (conta como "silencioso"): comportamento antigo, só o tipo foi aberto
+  const load = async (silent: unknown = false) => {   // o botão Atualizar passa o clique aqui (conta como "silencioso"): comportamento antigo, só o tipo foi aberto
     if (!silent) setLoading(true);
     const { data, error } = await supabase.from('sac_ordens_servico').select('*')
       .eq('is_manutencao_veicular', true)
@@ -637,7 +646,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
   };
   useEffect(() => { fetchEquipesManu(); }, []);
 
-  const fmtVal = (v: any) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—';
+  const fmtVal = (v: unknown) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—';
 
   // Etapa 12e17 (06/10/2026): a cor do status segue a família do sistema (antes, um hexadecimal por status).
   // Suposição minha: "Em Manutenção" deixa de ser vermelho (vermelho é de problema) e fica azul, como "Em Execução".
@@ -655,7 +664,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
   // Produção define data → status: Aguardando Aceite SAC
   const salvarProvisionamento = umaVez('provisionar', async () => {
     if (!provisionarForm.data_provisao) { alert('Informe a data!'); return; }
-    const os = modalProvisionar;
+    const os = modalProvisionar!;
     const agora = new Date().toISOString();
     const { error: erroProv } = await supabase.from('sac_ordens_servico').update({
       status: 'Aguardando Aceite SAC',
@@ -673,7 +682,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
   // que a cotação é feita antes de agendar) — então esta função é sempre
   // presencial na prática, sem precisar checar tipo_avaliacao aqui.
   const confirmarChegada = umaVez('chegada', async () => {
-    const os = modalConfirmarChegada;
+    const os = modalConfirmarChegada!;
     const agora = new Date().toISOString();
     // Decidido com o usuário em 03/11/2026 (A8 do PLANO_SAC_MELHORIAS_UX): o veículo SEM cobrança (garantia ou cortesia) não tem orçamento nem aprovação do cliente; ao chegar vai direto a "Aguardando Início". Antes toda OS passava por "Verificação e Orçamento" e pedia a aprovação do SAC.
     const novoStatus = osSemCobranca(os) ? 'Aguardando Início' : 'Verificação e Orçamento';
@@ -681,7 +690,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
       status: novoStatus,
       data_chegada_veiculo: agora,
       atualizado_em: agora,
-    }).eq('id', os.id).eq('status', os.status).select('id');
+    }).eq('id', os.id).eq('status', os.status!).select('id');
     if (erroCheg) { alert(`Não foi possível confirmar a chegada da OS ${os.numero_os}: ${erroCheg.message}`); return; }   // 7.55
     if (!chegou?.length) { alert(`Não foi possível confirmar a chegada da OS ${os.numero_os}: ela mudou de etapa enquanto a janela estava aberta. Atualize a tela.`); setModalConfirmarChegada(null); load(); return; }
     setModalConfirmarChegada(null); load();
@@ -689,7 +698,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
 
   // Produção insere materiais e envia ao SAC → Aguardando Aprovação Cliente
   const enviarVerificacao = umaVez('verificacao', async () => {
-    const os = modalVerificacao;
+    const os = modalVerificacao!;
     if (!verificacaoItens.length) { alert('Adicione pelo menos um item!'); return; }
     const total = verificacaoItens.reduce((s,i)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0), 0);
     const agora = new Date().toISOString();
@@ -709,7 +718,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
   // valor com o cliente — a OS fica parada (não avança pro CQ) até isso ser
   // resolvido em SacTab.tsx (botão "🔁 Resolver Revisão").
   // 7.55: devolve se o aviso saiu — antes o alerta dizia "o SAC foi avisado" mesmo sem aviso (OS sem e-mail do criador, criador não achado, menção recusada).
-  const notificarRevisaoOrcamento = async (os: any, novoTotal: number): Promise<boolean> => {
+  const notificarRevisaoOrcamento = async (os: OrdemServico, novoTotal: number): Promise<boolean> => {
     try {
       if (!os.criado_por_email) return false;
       const { data: criador } = await supabase.from('auth_usuarios')
@@ -734,12 +743,12 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
   // se não bater, a OS permanece onde está (não avança) e o SAC é avisado
   // pra negociar o novo valor com o cliente.
   const salvarConclusao = umaVez('concluir-manu', async () => {
-    const os = modalConcluirManu;
+    const os = modalConcluirManu!;
     const agora = new Date().toISOString();
     const kpi = os.data_inicio_manutencao
       ? Number(horasUteis(os.data_inicio_manutencao, new Date()).toFixed(2))
       : null;
-    const novoTotal = concluirManuForm.itens_usados.reduce((s:number,i:any)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0), 0);
+    const novoTotal = concluirManuForm.itens_usados.reduce((s:number,i)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0), 0);
     const totalAprovado = Number(os.valor_orcamento) || 0;
     // OS sem cobrança não tem orçamento aprovado para comparar (A8, 03/11/2026): sem isto a OS de garantia, com materiais lançados, ficava presa em "revisão pendente"
     const bateu = osSemCobranca(os) || Math.abs(novoTotal - totalAprovado) < 0.01;
@@ -778,9 +787,9 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
   // Produção inicia manutenção: registra técnico(s)/equipe + inicia KPI —
   // mesmo padrão individual/dupla/equipe da Produção de OPL.
   const iniciarManutencao = umaVez('iniciar-manu', async () => {
-    const os = modalIniciarManu;
+    const os = modalIniciarManu!;
     const agora = new Date().toISOString();
-    let upd: any = { status: 'Em Execução', data_inicio_manutencao: agora, atualizado_em: agora, modo_execucao: iniciarManuModo };
+    let upd: OsUpdate = { status: 'Em Execução', data_inicio_manutencao: agora, atualizado_em: agora, modo_execucao: iniciarManuModo };
 
     if (iniciarManuModo === 'individual') {
       if (!iniciarManuTecnico.trim()) { alert('Informe o nome do técnico!'); return; }
@@ -804,9 +813,9 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
     const seedResponsaveis = [
       upd.tecnico_producao_id ? { tecnico_id: upd.tecnico_producao_id, tecnico_nome: upd.tecnico_responsavel } : null,
       upd.tecnico_producao_2_id ? { tecnico_id: upd.tecnico_producao_2_id, tecnico_nome: upd.tecnico_producao_2_nome } : null,
-    ].filter(Boolean);
+    ].filter(Boolean) as { tecnico_id: string; tecnico_nome: string | null | undefined }[];
     if (seedResponsaveis.length > 0) {
-      const { error: erroSeedManu } = await inserirResponsaveisSemRepetir(seedResponsaveis.map((r: any) => ({
+      const { error: erroSeedManu } = await inserirResponsaveisSemRepetir(seedResponsaveis.map((r) => ({
         tipo: 'os', referencia_id: os.id, papel: 'responsavel',
         tecnico_id: r.tecnico_id, tecnico_nome: r.tecnico_nome,
         adicionado_por: currentUser?.email, adicionado_por_nome: currentUser?.nome,
@@ -819,7 +828,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
   });
 
   // ── Gerenciar Equipe (responsáveis/apoios livres, pós-início) — OS ─────────
-  const carregarEquipeAtualOS = async (os: any) => {
+  const carregarEquipeAtualOS = async (os: OrdemServico) => {
     const { data, error } = await supabase.from('responsaveis_producao')
       .select('*').eq('tipo', 'os').eq('referencia_id', os.id).order('criado_em');
     if (error) { setErroEquipeOS(error.message); return; }   // 7.55: leitura que falha parecia "Nenhum responsável ainda"
@@ -827,7 +836,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
     setEquipeAtualOS(data || []);
   };
 
-  const abrirGerenciarEquipeOS = (os: any) => {
+  const abrirGerenciarEquipeOS = (os: OrdemServico) => {
     setModalGerenciarEquipeOS(os);
     setEquipeAtualOS([]); setErroEquipeOS('');   // 7.55: não mostrar a equipe da OS anterior se a leitura desta falhar
     setNovoRespNomeOS(''); setNovoRespIdOS(null);
@@ -836,7 +845,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
   };
 
   const adicionarMembroEquipeOS = (papel: 'responsavel'|'apoio') => umaVez('equipe-add-' + papel, async () => {
-    const os = modalGerenciarEquipeOS;
+    const os = modalGerenciarEquipeOS!;
     if (!os) return;
     const nome = papel === 'responsavel' ? novoRespNomeOS : novoApoioNomeOS;
     const id   = papel === 'responsavel' ? novoRespIdOS   : novoApoioIdOS;
@@ -851,11 +860,11 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
     carregarEquipeAtualOS(os);
   })();
 
-  const removerMembroEquipeOS = (membro: any) => umaVez('equipe-rem-' + membro.id, async () => {
+  const removerMembroEquipeOS = (membro: ResponsavelProducao) => umaVez('equipe-rem-' + membro.id, async () => {
     if (!await confirmar(`Remover ${membro.tecnico_nome} (${membro.papel})?`)) return;
     const { error: erroRem } = await supabase.from('responsaveis_producao').delete().eq('id', membro.id);
     if (erroRem) { alert(`Não foi possível remover ${membro.tecnico_nome}: ${erroRem.message}`); return; }   // 7.55
-    carregarEquipeAtualOS(modalGerenciarEquipeOS);
+    carregarEquipeAtualOS(modalGerenciarEquipeOS!);
   })();
 
   // Salva observação de produção sem concluir (durante execução)
@@ -863,14 +872,14 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
     const { error: erroObs } = await supabase.from('sac_ordens_servico').update({
       observacoes_manutencao: obsText.trim() || null,
       atualizado_em: new Date().toISOString(),
-    }).eq('id', modalObsProd.id);
-    if (erroObs) { alert(`Não foi possível salvar a observação da OS ${modalObsProd.numero_os}: ${erroObs.message}`); return; }   // 7.55: fechava a janela e perdia o texto
+    }).eq('id', modalObsProd!.id);
+    if (erroObs) { alert(`Não foi possível salvar a observação da OS ${modalObsProd!.numero_os}: ${erroObs.message}`); return; }   // 7.55: fechava a janela e perdia o texto
     setModalObsProd(null); setObsText(''); load();
   });
 
   // Produção salva itens conferidos durante execução (sem concluir)
   const salvarItensExecucao = umaVez('itens-exec', async () => {
-    const os = modalItensExecucao;
+    const os = modalItensExecucao!;
     const agora = new Date().toISOString();
     const { error: erroItens } = await supabase.from('sac_ordens_servico').update({
       materiais_utilizados: itensExecucao,
@@ -880,7 +889,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
     setModalItensExecucao(null); setItensExecucao([]); load();
   });
 
-  const isAtrasada = (os: any) => {
+  const isAtrasada = (os: OrdemServico) => {
     if (os.status !== 'Provisionada' || !os.data_provisionamento) return false;
     const limite = new Date(new Date(os.data_provisionamento+'T23:59:59').getTime() + 2*24*60*60*1000);
     return new Date() > limite;
@@ -944,7 +953,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
                       </td>
                       <td>
                         <div className="acn-duas acn-prod-duas-ini">
-                          <Selo familia={STATUS_FAM_VEI[os.status]||'neutro'}>{os.status}</Selo>
+                          <Selo familia={STATUS_FAM_VEI[os.status!]||'neutro'}>{os.status}</Selo>
                           {os.revisao_pendente && (
                             <small className="acn-txt-erro acn-forte acn-prod-ic"><Icone path={mdiAlertOutline} size={12} /> Revisão pendente — aguardando SAC</small>
                           )}
@@ -982,12 +991,12 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
                           )}
                           {os.status === 'Verificação e Orçamento' && (
                             <Botao pequeno variante="primario" icone={mdiWrench}
-                              onClick={()=>{ setVerificacaoItens(Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map((i: any)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setModalVerificacao(os); }}>Inserir Materiais</Botao>
+                              onClick={()=>{ setVerificacaoItens(Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map((i)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setModalVerificacao(os); }}>Inserir Materiais</Botao>
                           )}
                           {os.status === 'Em Manutenção' && (
                             <>
                               <Botao pequeno variante="primario" icone={mdiCheck}
-                                onClick={()=>{ setModalConcluirManu(os); setConcluirManuForm({observacoes:'',itens_usados:Array.isArray(os.materiais_utilizados)?os.materiais_utilizados.map((i: any)=>({...i})):[]}); }}>Concluir</Botao>
+                                onClick={()=>{ setModalConcluirManu(os); setConcluirManuForm({observacoes:'',itens_usados:Array.isArray(os.materiais_utilizados)?os.materiais_utilizados.map((i)=>({...i})):[]}); }}>Concluir</Botao>
                               <Botao pequeno icone={mdiAccountMultipleOutline} onClick={()=>abrirGerenciarEquipeOS(os)}>EQUIPE</Botao>
                             </>
                           )}
@@ -996,9 +1005,9 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
                               <Botao pequeno icone={mdiMessageTextOutline}
                                 onClick={()=>{ setObsText(os.observacoes_manutencao||''); setModalObsProd(os); }}>Obs.</Botao>
                               <Botao pequeno icone={mdiClipboardListOutline}
-                                onClick={()=>{ setItensExecucao(Array.isArray(os.materiais_utilizados)&&os.materiais_utilizados.length>0?os.materiais_utilizados.map((i: any)=>({...i})):Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map((i: any)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setModalItensExecucao(os); }}>Itens</Botao>
+                                onClick={()=>{ setItensExecucao(Array.isArray(os.materiais_utilizados)&&os.materiais_utilizados.length>0?os.materiais_utilizados.map((i)=>({...i})):Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map((i)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setModalItensExecucao(os); }}>Itens</Botao>
                               <Botao pequeno variante="primario" icone={mdiCheck}
-                                onClick={()=>{ setModalConcluirManu(os); setConcluirManuForm({observacoes:'',itens_usados:Array.isArray(os.materiais_utilizados)&&os.materiais_utilizados.length>0?os.materiais_utilizados.map((i: any)=>({...i})):Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map((i: any)=>({...i})):[]}); }}>Concluir</Botao>
+                                onClick={()=>{ setModalConcluirManu(os); setConcluirManuForm({observacoes:'',itens_usados:Array.isArray(os.materiais_utilizados)&&os.materiais_utilizados.length>0?os.materiais_utilizados.map((i)=>({...i})):Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map((i)=>({...i})):[]}); }}>Concluir</Botao>
                               <Botao pequeno icone={mdiAccountMultipleOutline} onClick={()=>abrirGerenciarEquipeOS(os)}>EQUIPE</Botao>
                             </>
                           )}
@@ -1137,7 +1146,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
             <div className="acn-modal-corpo">
               <div className="acn-prod-ver-selos">
                 {modalVerOs.tipo_avaliacao && <Tag>{modalVerOs.tipo_avaliacao}</Tag>}
-                <Selo familia={STATUS_FAM_VEI[modalVerOs.status]||'neutro'}>{modalVerOs.status}</Selo>
+                <Selo familia={STATUS_FAM_VEI[modalVerOs.status!]||'neutro'}>{modalVerOs.status}</Selo>
               </div>
               <div>
                 <div className="acn-ficha-linha"><span>Veículo/Equipamento:</span><span>{modalVerOs.equipamento_nome||'—'}</span></div>
@@ -1162,7 +1171,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
                     <Icone path={mdiWrench} size={13} /> Itens já orçados {modalVerOs.valor_orcamento!=null && `— Total: ${fmtVal(modalVerOs.valor_orcamento)}`}
                   </div>
                   <div>
-                    {modalVerOs.itens_cotacao.map((it: any,i: any)=>(
+                    {modalVerOs.itens_cotacao.map((it,i)=>(
                       <div key={i} className="acn-ficha-linha acn-prod-orcado">
                         {it.quantidade||1}x {it.descricao||it.codigo||'—'} {it.valor_unitario ? `— ${fmtVal(it.valor_unitario)}` : ''}
                       </div>
@@ -1399,14 +1408,16 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
 //   criado_em timestamptz DEFAULT now()
 // );
 // ─────────────────────────────────────────────────────────────────────────────
-const ITEM_VOUCHER_VAZIO = { placa_chassi: '', modelo: '', valor: '' };
+const ITEM_VOUCHER_VAZIO: ItemVoucher = { placa_chassi: '', modelo: '', valor: '' };
 const VOUCHER_VAZIO = { tipo_servico:'', numero_pvop:'', data_servico:'', prestador:'', autorizado_por:'', itens:[{ ...ITEM_VOUCHER_VAZIO }] };
+// o item de voucher como vem gravado: os vouchers antigos não têm a lista e trazem só chassi/placa, modelo e valor soltos
+type ItemDeVoucherGravado = { placa_chassi?: string | null; modelo?: string | null; valor?: number | string | null };
 
-function VoucherItemTable({ itens, setItens }: { itens?: any; setItens?: any }) {
-  const total = itens.reduce((s: any,i: any) => s + (Number(i.valor) || 0), 0);
-  const setField = (idx: any, k: any, v: any) => setItens((p: any) => p.map((x: any,i: any) => i===idx ? {...x,[k]:v} : x));
-  const add = () => setItens((p: any) => [...p, { ...ITEM_VOUCHER_VAZIO }]);
-  const rem = (idx: any) => setItens((p: any) => p.filter((_: any,i: any) => i!==idx));
+function VoucherItemTable({ itens, setItens }: { itens: ItemVoucher[]; setItens: React.Dispatch<React.SetStateAction<ItemVoucher[]>> }) {
+  const total = itens.reduce((s,i) => s + (Number(i.valor) || 0), 0);
+  const setField = (idx: number, k: keyof ItemVoucher, v: string) => setItens((p) => p.map((x,i) => i===idx ? {...x,[k]:v} : x));
+  const add = () => setItens((p) => [...p, { ...ITEM_VOUCHER_VAZIO }]);
+  const rem = (idx: number) => setItens((p) => p.filter((_,i) => i!==idx));
   return (
     <>
       <table className="acn-tabela acn-densa acn-prod-itens">
@@ -1417,7 +1428,7 @@ function VoucherItemTable({ itens, setItens }: { itens?: any; setItens?: any }) 
           <th className="acn-prod-it-rem"></th>
         </tr></thead>
         <tbody>
-          {itens.map((item: any,idx: any) => (
+          {itens.map((item,idx) => (
             <tr key={idx}>
               <td>
                 <input className="acn-input" value={item.placa_chassi}
@@ -1453,25 +1464,25 @@ function VoucherItemTable({ itens, setItens }: { itens?: any; setItens?: any }) 
 }
 
 function VoucherServicos({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [vouchers, setVouchers]         = useState<any[]>([]);
+  const [vouchers, setVouchers]         = useState<VoucherServico[]>([]);
   const [loading, setLoading]           = useState(false);
   const [form, setForm]                 = useState({ ...VOUCHER_VAZIO, itens:[{ ...ITEM_VOUCHER_VAZIO }] });
   const [salvando, setSalvando]         = useState(false);
-  const [tiposServico, setTiposServico] = useState<any[]>([]);
+  const [tiposServico, setTiposServico] = useState<TipoServicoVoucher[]>([]);
   const [novoTipo, setNovoTipo]         = useState('');
   const [addingTipo, setAddingTipo]     = useState(false);
   const [salvandoTipo, setSalvandoTipo] = useState(false);
   const base = import.meta.env.BASE_URL;
 
-  const setField = (k: any, v: any) => setForm(f => ({ ...f, [k]: v }));
-  const setItens = (fn: any) => setForm(f => ({ ...f, itens: typeof fn === 'function' ? fn(f.itens) : fn }));
+  const setField = (k: Exclude<keyof typeof VOUCHER_VAZIO, 'itens'>, v: string) => setForm(f => ({ ...f, [k]: v }));
+  const setItens: React.Dispatch<React.SetStateAction<ItemVoucher[]>> = (fn) => setForm(f => ({ ...f, itens: typeof fn === 'function' ? fn(f.itens) : fn }));
 
   // Etapa 7.56 (06/10/2026): leitura que falha não pode parecer "Nenhum voucher" nem lista de tipos vazia (a lista que já estava na tela
   // fica); excluir tipo/voucher ignorava o erro; e um clique duplo em salvar gravava dois vouchers — uma ação por tipo.
   const [erroLeitura, setErroLeitura] = useState('');
   const [erroTipos, setErroTipos]     = useState('');
-  const emAcao = useRef(new Set());
-  const umaVez = (chave: any, fn: any) => async (...args: any[]) => {
+  const emAcao = useRef(new Set<string>());
+  const umaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => async (...args: A): Promise<R | undefined> => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -1483,7 +1494,7 @@ function VoucherServicos({ currentUser }: { currentUser: UsuarioLogado }) {
       if (error) { setErroTipos(error.message); return; }
       setErroTipos('');
       setTiposServico(data || []);
-    } catch (e: any) { setErroTipos(String(e?.message || e)); }
+    } catch (e) { setErroTipos(String((e as Error | undefined)?.message || e)); }
   };
 
   const salvarTipo = umaVez('tipo', async () => {
@@ -1496,7 +1507,7 @@ function VoucherServicos({ currentUser }: { currentUser: UsuarioLogado }) {
     loadTipos();
   });
 
-  const excluirTipo = (id: any) => umaVez('tipo-del-' + id, async () => {
+  const excluirTipo = (id: string) => umaVez('tipo-del-' + id, async () => {
     if (!await confirmar('Remover este tipo de serviço?')) return;
     const { error } = await supabase.from('tipos_servico_voucher').delete().eq('id', id);
     if (error) { alert('Não foi possível remover o tipo de serviço: ' + error.message); return; }   // 7.56
@@ -1535,25 +1546,25 @@ function VoucherServicos({ currentUser }: { currentUser: UsuarioLogado }) {
     load();
   });
 
-  const excluir = (id: any) => umaVez('del-' + id, async () => {
+  const excluir = (id: string) => umaVez('del-' + id, async () => {
     if (!await confirmar('Excluir este voucher?')) return;
     const { error } = await supabase.from('vouchers_servico').delete().eq('id', id);
     if (error) { alert('Não foi possível excluir o voucher: ' + error.message); return; }   // 7.56: o voucher continuava na lista sem aviso nenhum
     load();
   })();
 
-  const imprimirVoucher = (v: any) => {
+  const imprimirVoucher = (v: VoucherServico) => {
     const w = window.open('', '_blank', 'width=800,height=950,scrollbars=yes');
     if (!w) return;
-    const fmtVal = (val: any) => val != null && val !== '' ? `R$ ${Number(val).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—';
-    const fmtDt  = (d: any) => d ? new Date(d + 'T12:00').toLocaleDateString('pt-BR') : '—';
+    const fmtVal = (val: unknown) => val != null && val !== '' ? `R$ ${Number(val).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—';
+    const fmtDt  = (d: string | null | undefined) => d ? new Date(d + 'T12:00').toLocaleDateString('pt-BR') : '—';
     // Suporte a registros antigos (chassi_placa/modelo_carro) e novos (itens_voucher)
-    const itens = Array.isArray(v.itens_voucher) && v.itens_voucher.length > 0
+    const itens: ItemDeVoucherGravado[] = Array.isArray(v.itens_voucher) && v.itens_voucher.length > 0
       ? v.itens_voucher
       : (v.chassi_placa || v.modelo_carro ? [{ placa_chassi: v.chassi_placa, modelo: v.modelo_carro, valor: v.valor_voucher }] : []);
     const total = v.valor_total != null ? v.valor_total
-      : itens.reduce((s: any,i: any) => s + (Number(i.valor)||0), 0);
-    const itensRows = itens.map((item: any, idx: any) => `<tr>
+      : itens.reduce((s,i) => s + (Number(i.valor)||0), 0);
+    const itensRows = itens.map((item, idx) => `<tr>
       <td style="padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:11px;text-align:center;width:36px;color:#64748b">${idx+1}</td>
       <td style="padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:11px;font-weight:600">${item.placa_chassi||'—'}</td>
       <td style="padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:11px">${item.modelo||'—'}</td>
@@ -1759,14 +1770,14 @@ function VoucherServicos({ currentUser }: { currentUser: UsuarioLogado }) {
                   const itens = Array.isArray(v.itens_voucher) ? v.itens_voucher : [];
                   const total = v.valor_total != null ? v.valor_total
                     : (v.valor_voucher != null ? v.valor_voucher
-                    : itens.reduce((s: any,i: any) => s+(Number(i.valor)||0), 0));
+                    : itens.reduce((s,i) => s+(Number(i.valor)||0), 0));
                   return (
                     <tr key={v.id}>
                       <td><strong className="acn-forte acn-prod-os-num">{v.numero_pvop}</strong></td>
                       <td>{v.tipo_servico}</td>
                       <td className="acn-fraco">
                         {itens.length > 0
-                          ? itens.map((i: any) => i.placa_chassi || i.modelo || '—').filter(Boolean).join(', ')
+                          ? itens.map((i) => i.placa_chassi || i.modelo || '—').filter(Boolean).join(', ')
                           : (v.chassi_placa || v.modelo_carro || '—')}
                       </td>
                       <td className="acn-num acn-forte">
@@ -1798,20 +1809,20 @@ function VoucherServicos({ currentUser }: { currentUser: UsuarioLogado }) {
 // ─────────────────────────────────────────────────────────────────────────────
 function EquipesSection({ currentUser }: { currentUser: UsuarioLogado }) {
   const { list: colabs } = useColaboradores();
-  const [equipes, setEquipes]   = useState<any[]>([]);
+  const [equipes, setEquipes]   = useState<EquipeProducao[]>([]);
   const [modal, setModal]       = useState<'nova'|'editar'|null>(null);
-  const [editando, setEditando] = useState<any>(null);
+  const [editando, setEditando] = useState<EquipeProducao | null>(null);
   const [salvando, setSalvando] = useState(false);
 
-  const FORM_VAZIO = { nome:'', head_line_id:'', head_line_nome:'', membros:[] as any[] };
+  const FORM_VAZIO = { nome:'', head_line_id:'', head_line_nome:'', membros:[] as MembroEquipe[] };
   const [form, setForm] = useState({ ...FORM_VAZIO });
   const [membroAdd, setMembroAdd] = useState('');
 
   // Etapa 7.56 (06/10/2026): leitura que falha não pode parecer "Nenhuma equipe cadastrada" (a lista na tela fica); salvar e excluir
   // ignoravam o erro e fechavam a janela; e um clique duplo em "Criar equipe" criava duas equipes iguais — uma ação por tipo.
   const [erroLeitura, setErroLeitura] = useState('');
-  const emAcao = useRef(new Set());
-  const umaVez = (chave: any, fn: any) => async (...args: any[]) => {
+  const emAcao = useRef(new Set<string>());
+  const umaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => async (...args: A): Promise<R | undefined> => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -1826,8 +1837,8 @@ function EquipesSection({ currentUser }: { currentUser: UsuarioLogado }) {
   useEffect(() => { load(); }, []);
 
   const abrirNova = () => { setForm({ ...FORM_VAZIO }); setEditando(null); setModal('nova'); };
-  const abrirEditar = (eq: any) => {
-    setForm({ nome: eq.nome, head_line_id: eq.head_line_id || '', head_line_nome: eq.head_line_nome, membros: eq.membros || [] });
+  const abrirEditar = (eq: EquipeProducao) => {
+    setForm({ nome: eq.nome, head_line_id: eq.head_line_id || '', head_line_nome: eq.head_line_nome, membros: (eq.membros as MembroEquipe[] | null) || [] });
     setEditando(eq);
     setModal('editar');
   };
@@ -1849,7 +1860,7 @@ function EquipesSection({ currentUser }: { currentUser: UsuarioLogado }) {
     setSalvando(false); setModal(null); setEditando(null); load();
   });
 
-  const excluir = (eq: any) => umaVez('del-' + eq.id, async () => {
+  const excluir = (eq: EquipeProducao) => umaVez('del-' + eq.id, async () => {
     if (!await confirmar(`Excluir equipe "${eq.nome}"?`)) return;
     const { error } = await supabase.from('producao_equipes').update({ ativa: false }).eq('id', eq.id);
     if (error) { alert(`Não foi possível excluir a equipe "${eq.nome}": ${error.message}`); return; }   // 7.56
@@ -1892,7 +1903,7 @@ function EquipesSection({ currentUser }: { currentUser: UsuarioLogado }) {
                 </div>
                 {(eq.membros || []).length > 0 && (
                   <div className="acn-prod-tipos">
-                    {(eq.membros || []).map((m: any) => (
+                    {((eq.membros as MembroEquipe[] | null) || []).map((m) => (
                       <span key={m.nome} className="acn-prod-membro-tag">
                         <Icone path={mdiAccount} size={12} /> {m.nome}
                       </span>
@@ -1976,44 +1987,44 @@ function EquipesSection({ currentUser }: { currentUser: UsuarioLogado }) {
 // sempre pelo chassi/placa já vinculado à OP, nunca por posição.
 const REGEX_PLACA_PROD = /^[A-Z]{3}-?[0-9][A-Z0-9][0-9]{2}$/i;
 
-function resolverResponsavel(texto: any, equipesList: any, colaboradoresList: any) {
+function resolverResponsavel(texto: string | null | undefined, equipesList: EquipeProducao[], colaboradoresList: ColaboradorBasico[]): RespostaDoResponsavel | null {
   const t = (texto || '').trim();
   if (!t) return null;
-  const norm = (s: any) => s.trim().toUpperCase();
+  const norm = (s: string | null | undefined) => (s as string).trim().toUpperCase();
   // Dupla: "Fulano + Beltrano" ou "Fulano / Beltrano"
   if (/[+/]/.test(t)) {
-    const partes = t.split(/[+/]/).map((p: any) => p.trim()).filter(Boolean);
+    const partes = t.split(/[+/]/).map((p) => p.trim()).filter(Boolean);
     if (partes.length >= 2) {
-      const c1 = colaboradoresList.find((c: any) => norm(c.nome) === norm(partes[0]));
-      const c2 = colaboradoresList.find((c: any) => norm(c.nome) === norm(partes[1]));
+      const c1 = colaboradoresList.find((c) => norm(c.nome) === norm(partes[0]));
+      const c2 = colaboradoresList.find((c) => norm(c.nome) === norm(partes[1]));
       if (c1 && c2) return { modo: 'dupla', nome: c1.nome, id: c1.id, nome2: c2.nome, id2: c2.id };
     }
   }
   // Nome exato de equipe cadastrada sempre ganha (ex: "Head Line Tiago").
-  const eqPorNome = equipesList.find((e: any) => norm(e.nome) === norm(t));
+  const eqPorNome = equipesList.find((e) => norm(e.nome) === norm(t));
   if (eqPorNome) return { modo: 'equipe', equipe: eqPorNome };
   // Nome de um técnico individual ganha do head_line_nome de uma equipe —
   // "JUNIOR" sozinho deve virar técnico individual, não a equipe dele.
-  const c = colaboradoresList.find((x: any) => norm(x.nome) === norm(t));
+  const c = colaboradoresList.find((x) => norm(x.nome) === norm(t));
   if (c) return { modo: 'individual', nome: c.nome, id: c.id };
   // Só cai pra equipe pelo head_line_nome se não bateu como técnico —
   // cobre o caso de o head line não estar cadastrado em rh_funcionarios.
-  const eqPorHead = equipesList.find((e: any) => norm(e.head_line_nome) === norm(t));
+  const eqPorHead = equipesList.find((e) => norm(e.head_line_nome) === norm(t));
   if (eqPorHead) return { modo: 'equipe', equipe: eqPorHead };
   return null;
 }
 
-function calcularPlanoImportacaoTecnicos(linhasRaw: any, irmaos: any, equipesList: any, colaboradoresList: any) {
-  const linhas = linhasRaw.map((l: any) => l.trim()).filter(Boolean);
+function calcularPlanoImportacaoTecnicos(linhasRaw: string[], irmaos: Opl[], equipesList: EquipeProducao[], colaboradoresList: ColaboradorBasico[]) {
+  const linhas = linhasRaw.map((l) => l.trim()).filter(Boolean);
   const plano = [];
   const naoReconhecidas = [];
   for (const linha of linhas) {
-    const partes = linha.split(/\t|;/).map((p: any) => p.trim()).filter(Boolean);
+    const partes = linha.split(/\t|;/).map((p) => p.trim()).filter(Boolean);
     if (partes.length < 2) { naoReconhecidas.push({ linha, motivo: 'linha incompleta (faltou chassi/placa ou responsável)' }); continue; }
     const respTexto = partes[partes.length - 1];
     const chaves = partes.slice(0, -1);
-    const alvo = irmaos.find((o: any) =>
-      chaves.some((k: any) => (o.chassi && o.chassi.trim().toUpperCase() === k.trim().toUpperCase()) ||
+    const alvo = irmaos.find((o) =>
+      chaves.some((k) => (o.chassi && o.chassi.trim().toUpperCase() === k.trim().toUpperCase()) ||
                         (o.placa  && o.placa.trim().toUpperCase()  === k.trim().toUpperCase())));
     if (!alvo) { naoReconhecidas.push({ linha, motivo: `nenhuma OP do lote tem chassi/placa "${chaves.join(' / ')}"` }); continue; }
     const resp = resolverResponsavel(respTexto, equipesList, colaboradoresList);
@@ -2023,10 +2034,10 @@ function calcularPlanoImportacaoTecnicos(linhasRaw: any, irmaos: any, equipesLis
   return { plano, naoReconhecidas };
 }
 
-function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList, currentUser, onClose, onImportado }: { base?: any; irmaos?: any; equipes?: any; colaboradoresList?: any; currentUser: UsuarioLogado; onClose: () => void; onImportado?: any }) {
+function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList, currentUser, onClose, onImportado }: { base: string; irmaos: Opl[]; equipes: EquipeProducao[]; colaboradoresList: ColaboradorBasico[]; currentUser: UsuarioLogado; onClose: () => void; onImportado: () => void }) {
   const [texto, setTexto] = useState('');
   const [salvando, setSalvando] = useState(false);
-  const [resultado, setResultado] = useState<any>(null);
+  const [resultado, setResultado] = useState<{ ok: number; falhas: number; naoTentadas: number; motivo: string; pendencias: string[] } | null>(null);
   // Etapa 7.56 (06/10/2026): um clique duplo em "Confirmar e aplicar" rodava o lote duas vezes (dois históricos por OP).
   const aplicando = useRef(false);
 
@@ -2037,10 +2048,10 @@ function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList,
     aplicando.current = true;
     setSalvando(true);
     let ok = 0, falhas = 0, naoTentadas = 0, motivo = '';
-    const pendencias = [];
+    const pendencias: string[] = [];
     const agora = new Date().toISOString();
     for (const { alvo, resp } of plano) {
-      let upd: Record<string, any> = { modo_execucao: resp.modo };
+      let upd: OplUpdate = { modo_execucao: resp.modo };
       if (resp.modo === 'individual') {
         upd = { ...upd, responsavel_producao: resp.nome, tecnico_producao_id: resp.id,
                  tecnico_producao_2_nome: null, tecnico_producao_2_id: null, equipe_id: null, equipe_nome: null };
@@ -2057,8 +2068,8 @@ function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList,
         upd.status_geral = 'Em Producao';
         upd.data_inicio_producao = agora;
       }
-      // `upd` é montado campo a campo em tempo de execução (só as colunas que mudaram): o tipo do banco não o acompanha
-      const { error } = await supabase.from('oples').update(upd as any).eq('id', alvo.id);
+      // `upd` é montado campo a campo (só as colunas que mudaram)
+      const { error } = await supabase.from('oples').update(upd).eq('id', alvo.id);
       // 7.56: o lote passava para as OPs seguintes depois de uma falha; agora para na primeira que não grava e diz até onde foi.
       if (error) { falhas++; motivo = `${alvo.opl}: ${error.message}`; naoTentadas = plano.length - ok - falhas; break; }
       ok++;
@@ -2178,7 +2189,7 @@ function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList,
 }
 
 export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [opls, setOpls] = useState<any[]>([]);
+  const [opls, setOpls] = useState<Opl[]>([]);
   const [loading, setLoading] = useState(false);
   const { list: colaboradoresList } = useColaboradores();
 
@@ -2217,7 +2228,7 @@ export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogad
   const [filtroEntregaDe, setFiltroEntregaDe]   = useState('');
   const [filtroEntregaAte, setFiltroEntregaAte] = useState('');
   const [lotesExpandidos, setLotesExpandidos] = useState<Record<string, boolean>>({});
-  const [modalImportarLoteProducao, setModalImportarLoteProducao] = useState<any>(null); // { base, irmaos }
+  const [modalImportarLoteProducao, setModalImportarLoteProducao] = useState<{ base: string; irmaos: Opl[] } | null>(null);
   // Seleção livre por checkbox (não precisa ser do mesmo lote/base) — pra
   // ação em massa: iniciar produção e/ou atribuir técnicos/equipes de uma vez.
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
@@ -2227,43 +2238,43 @@ export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogad
     return novo;
   });
   const [aplicandoIniciarLote, setAplicandoIniciarLote] = useState(false);
-  const [modalDevolver, setModalDevolver] = useState<any>(null);
-  const [modalVerOpl, setModalVerOpl]     = useState<any>(null);
-  const [modalViagem, setModalViagem]     = useState<any>(null);   // a viagem da OP de Adaptação externa (fatia 2 das Viagens, 04/11/2026)
-  const [esperandoViagem, setEsperandoViagem] = useState<any[]>([]);   // OPs que o PCP já liberou mas cuja viagem ainda não foi aprovada
-  const [modalAcomp,  setModalAcomp]      = useState<any>(null);
+  const [modalDevolver, setModalDevolver] = useState<Opl | null>(null);
+  const [modalVerOpl, setModalVerOpl]     = useState<Opl | null>(null);
+  const [modalViagem, setModalViagem]     = useState<Opl | null>(null);   // a viagem da OP de Adaptação externa (fatia 2 das Viagens, 04/11/2026)
+  const [esperandoViagem, setEsperandoViagem] = useState<Opl[]>([]);   // OPs que o PCP já liberou mas cuja viagem ainda não foi aprovada
+  const [modalAcomp,  setModalAcomp]      = useState<Opl | null>(null);
   const [obsDevolver, setObsDevolver] = useState('');
-  const [modalIniciar, setModalIniciar] = useState<any>(null);
+  const [modalIniciar, setModalIniciar] = useState<Opl | null>(null);
   // 16/11/2026 (pedido do usuário): ao iniciar o trabalho informa-se a equipe E o BOX do carro; o BOX também se troca depois (modalBox)
   const [boxesIniciar, setBoxesIniciar] = useState<string[]>([]);
-  const [modalBox, setModalBox] = useState<any>(null);
+  const [modalBox, setModalBox] = useState<Opl | null>(null);
   const [respNome, setRespNome] = useState('');
   const [respId, setRespId] = useState<string|null>(null);
   // Dupla / Equipe
   const [modoExecucao, setModoExecucao] = useState<string>('individual');
   const [respNome2, setRespNome2] = useState('');
   const [respId2, setRespId2] = useState<string|null>(null);
-  const [equipes, setEquipes] = useState<any[]>([]);
-  const [equipeSel, setEquipeSel] = useState<any>(null);
+  const [equipes, setEquipes] = useState<EquipeProducao[]>([]);
+  const [equipeSel, setEquipeSel] = useState<EquipeEscolhida | null>(null);
   // Editar responsável
-  const [modalEditResp, setModalEditResp] = useState<any>(null);
+  const [modalEditResp, setModalEditResp] = useState<Opl | null>(null);
   const [editModo, setEditModo] = useState<string>('individual');
   const [editResp1Nome, setEditResp1Nome] = useState('');
   const [editResp1Id, setEditResp1Id] = useState<string|null>(null);
   const [editResp2Nome, setEditResp2Nome] = useState('');
   const [editResp2Id, setEditResp2Id] = useState<string|null>(null);
-  const [editEquipeSel, setEditEquipeSel] = useState<any>(null);
+  const [editEquipeSel, setEditEquipeSel] = useState<EquipeEscolhida | null>(null);
   // Gerenciar equipe (responsáveis/apoios livres pós-início)
-  const [modalGerenciarEquipe, setModalGerenciarEquipe] = useState<any>(null);
+  const [modalGerenciarEquipe, setModalGerenciarEquipe] = useState<Opl | null>(null);
 
   // Deep-link vindo de um chip de vínculo (VinculoPicker.tsx) ou de qualquer
   // outro lugar que aponte pra uma OP — abre o OplDetalheModal direto, mesmo
   // padrão já usado em SacTab.tsx/ComprasTab.tsx pros contextos 'sac'/'compra'.
   useEffect(() => {
     const tentarAbrir = () => {
-      const pend = (window as any).__acnDeepLink;
+      const pend = window.__acnDeepLink;
       if (!pend || pend.contexto !== 'op') return;
-      (window as any).__acnDeepLink = null;
+      window.__acnDeepLink = null;
       // 16/11/2026: a menção feita numa atualização da OP guarda o NÚMERO da OP (A1749.2611), não o id; por isso o campo de busca depende de qual dos dois chegou
       const ehId = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(pend.contextoId));
       supabase.from('oples').select('*').eq(ehId ? 'id' : 'opl', pend.contextoId).limit(1).maybeSingle()
@@ -2285,8 +2296,8 @@ export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogad
   // que falhar não esvazia a fila); e um clique duplo em iniciar/concluir/devolver gravava duas vezes — uma ação por OP e tipo.
   const [erroLeitura, setErroLeitura] = useState('');
   const [erroEquipes, setErroEquipes] = useState('');
-  const emAcao = useRef(new Set());
-  const umaVez = (chave: any, fn: any) => async (...args: any[]) => {
+  const emAcao = useRef(new Set<string>());
+  const umaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => async (...args: A): Promise<R | undefined> => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -2299,20 +2310,20 @@ export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogad
       .order('data_entrada', { ascending: false });
     if (error) { setErroLeitura(error.message); if (!silent) setLoading(false); return; }
     setErroLeitura('');
-    let lista = data || [];
+    let lista: Opl[] = data || [];
     // Viagens, fatia 2 (decidido com o usuário em 04/11/2026): a OP de Adaptação externa tem uma viagem, gerada quando o Almoxarifado fecha o kit; o cartão só chega à
     // Adaptação depois que a viagem é aprovada (Provisionamento). OP sem viagem ligada, ou viagem que não deu para ler, segue como sempre foi: a leitura que falha
     // nunca esconde trabalho.
     const externas = lista.filter((o) => o.fluxo_entrega === 'adaptacao_externa');
-    let espera: any[] = [];
+    let espera: Opl[] = [];
     if (externas.length) {
       const { data: viagens, error: erroViagens } = await supabase.from('viagens').select('*').overlaps('op_ids', externas.map((o) => o.id));
       if (!erroViagens && viagens?.length) {
         lista = lista.map((o) => {
-          const v = viagens.find((x: any) => (x.op_ids || []).includes(o.id));
+          const v = viagens.find((x) => (x.op_ids || []).includes(o.id));
           return v ? { ...o, _viagem: v } : o;
         });
-        espera = lista.filter((o: any) => o.status_geral === 'Aguardando Inicio Producao' && o._viagem && viagemSeguraAOp(o._viagem));
+        espera = lista.filter((o) => o.status_geral === 'Aguardando Inicio Producao' && o._viagem && viagemSeguraAOp(o._viagem));
         lista = lista.filter((o) => !espera.includes(o));
       }
     }
@@ -2329,11 +2340,11 @@ export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogad
   };
 
   const iniciarProducao = umaVez('iniciar-modal', async () => {
-    const opl = modalIniciar;
+    const opl = modalIniciar!;
     const agora = new Date().toISOString();
     const erroBox = erroDosBoxes(boxesIniciar);
     if (erroBox) { alert(erroBox); return; }
-    let upd: any = { status_geral: 'Em Producao', data_inicio_producao: agora, modo_execucao: modoExecucao,
+    let upd: OplUpdate = { status_geral: 'Em Producao', data_inicio_producao: agora, modo_execucao: modoExecucao,
       pausado: false, data_pausa: null, tempo_pausado_horas: 0,
       ...(planejarTrocaDeBox(opl, boxesIniciar, currentUser?.nome || null, agora) || {}) };   // BOX informado ao iniciar (null = os mesmos BOX que a OP já tinha)
     let logResp = '';
@@ -2367,7 +2378,7 @@ export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogad
   // Grava o início da produção. Existe separado porque duas portas levam aqui:
   // o botão INICIAR (1 clique, individual) e o modal de dupla/equipe. Uma
   // função só evita que as duas portas gravem coisas diferentes.
-  const aplicarInicio = async (opl: Opl, upd: any, logResp: string, agora: string, textoBox = '') => {
+  const aplicarInicio = async (opl: Opl, upd: OplUpdate, logResp: string, agora: string, textoBox = '') => {
     const sufixoBox = textoBox ? ` BOX: ${textoBox}.` : '';
     const { error: erroIni } = await supabase.from('oples').update(upd).eq('id', opl.id);
     // 7.54: gravação recusada seguia como se a produção tivesse começado (sem responsável semeado, sem recado e sem aviso)
@@ -2381,9 +2392,9 @@ export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogad
     const seedResponsaveis = [
       upd.tecnico_producao_id ? { tecnico_id: upd.tecnico_producao_id, tecnico_nome: upd.responsavel_producao } : null,
       upd.tecnico_producao_2_id ? { tecnico_id: upd.tecnico_producao_2_id, tecnico_nome: upd.tecnico_producao_2_nome } : null,
-    ].filter(Boolean);
+    ].filter(Boolean) as { tecnico_id: string; tecnico_nome: string | null | undefined }[];
     if (seedResponsaveis.length > 0) {
-      const { error: erroSeed } = await inserirResponsaveisSemRepetir(seedResponsaveis.map((r:any) => ({
+      const { error: erroSeed } = await inserirResponsaveisSemRepetir(seedResponsaveis.map((r) => ({
         tipo: 'op', referencia_id: opl.id, papel: 'responsavel',
         tecnico_id: r.tecnico_id, tecnico_nome: r.tecnico_nome,
         adicionado_por: currentUser?.email, adicionado_por_nome: currentUser?.nome,
@@ -2452,10 +2463,10 @@ export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogad
   };
 
   const editarResponsavel = umaVez('editar-resp', async () => {
-    const opl = modalEditResp;
+    const opl = modalEditResp!;
     if (!opl) return;
     const agora = new Date().toISOString();
-    let upd: any = { modo_execucao: editModo };
+    let upd: OplUpdate = { modo_execucao: editModo };
     let logResp = '';
 
     if (editModo === 'individual') {
@@ -2508,7 +2519,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
       return false;
     }
     if (abertas.length) {
-      alert(`Não dá para concluir esta OP: ${abertas.length} pendência(s) de fabricação/compra ainda não fecharam.\n\n${abertas.map((v: any) => `• ${v.setor || '—'}: ${v.titulo}`).join('\n')}\n\nCada uma precisa ser concluída no setor, recebida pelo Almoxarifado e liberada pelo PCP.`);
+      alert(`Não dá para concluir esta OP: ${abertas.length} pendência(s) de fabricação/compra ainda não fecharam.\n\n${abertas.map((v: { setor?: string | null; titulo?: string | null }) => `• ${v.setor || '—'}: ${v.titulo}`).join('\n')}\n\nCada uma precisa ser concluída no setor, recebida pelo Almoxarifado e liberada pelo PCP.`);
       return false;
     }
     const agora = new Date().toISOString();
@@ -2576,7 +2587,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
   })();
 
   const devolverPCP = umaVez('devolver', async () => {
-    const opl = modalDevolver;
+    const opl = modalDevolver!;
     const agora = new Date().toISOString();
     const { error: erroDev } = await supabase.from('oples').update({
       status_geral: 'Devolvida PCP',
@@ -2592,7 +2603,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
     setModalDevolver(null); setObsDevolver(''); fetchAll();
   });
 
-  const handleAction = (tipo: any, opl: Opl) => {
+  const handleAction = (tipo: string, opl: Opl) => {
     if (tipo === 'box')                setModalBox(opl);
     if (tipo === 'iniciar' || tipo === 'iniciar_opcoes') {
       setModalIniciar(opl); setRespNome(currentUser?.nome || '');
@@ -2609,7 +2620,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
     if (tipo === 'concluir_retrabalho') concluirRetrabalho(opl);
     if (tipo === 'editar_resp') {
       setModalEditResp(opl);
-      setEditModo((opl.modo_execucao as any) || 'individual');
+      setEditModo((opl.modo_execucao as string | null) || 'individual');
       setEditResp1Nome(opl.responsavel_producao || '');
       setEditResp1Id(opl.tecnico_producao_id || null);
       setEditResp2Nome(opl.tecnico_producao_2_nome || '');
@@ -2684,7 +2695,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
       `Como esta venda é "fabricação serralheria com envio", a OP passa para a fila da ADAPTAÇÃO ` +
       `(aguardando iniciar). Depois da adaptação vai para o CQ e, aprovada, para embalagem e frete.`)) return;
 
-    const upd: any = { serralheria_status: novoStatus };
+    const upd: OplUpdate = { serralheria_status: novoStatus };
     if (vaiAdaptar) {
       Object.assign(upd, {
         status_geral: 'Aguardando Inicio Producao',
@@ -2698,7 +2709,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
     // 7.54: gravação recusada seguia como serralheria concluída (e passava a OP para a fila da Adaptação só na tela)
     if (erroSerr) { alert(`Não foi possível atualizar a serralheria da OP ${opl.opl}: ${erroSerr.message}`); return; }
 
-    const logs: any[] = [{
+    const logs: LogMovimentacaoInsert[] = [{
       opl_id: opl.id, numero_opl: opl.opl, setor: 'Serralheria',
       evento: `Serralheria: ${novoStatus} (${motivoSerralheria(opl)})`,
       status_anterior: opl.serralheria_status || '—', status_novo: novoStatus,
@@ -2848,7 +2859,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
             {loading ? <div className="acn-empty">Carregando...</div>
               : <ProducaoKanban opls={oplsFiltradas} onAction={handleAction}
                   onPrioridade={definirPrioridade} currentUser={currentUser}
-                  onImportarLote={(g: any) => setModalImportarLoteProducao({ base: g.base, irmaos: g.irmaos })} />}
+                  onImportarLote={(g: { base: string; irmaos: Opl[] }) => setModalImportarLoteProducao({ base: g.base, irmaos: g.irmaos })} />}
           </div>
       )}
 
@@ -2877,11 +2888,11 @@ ${frasePendenciasNaoLidas(falhas)}`);
                   }
                   return itens.map(item => {
                     if (item.tipo === 'single') {
-                      return <OplRow key={item.row.id} o={item.row} onAction={handleAction} currentUser={currentUser}
-                        selecionado={selecionados.has(item.row.id)} onToggleSelecionar={toggleSelecionar}
-                        naoLido={oplsNaoLidas.has(String(item.row.id))} onSerralheria={setSerralheria} />;
+                      return <OplRow key={item.row!.id} o={item.row!} onAction={handleAction} currentUser={currentUser}
+                        selecionado={selecionados.has(item.row!.id)} onToggleSelecionar={toggleSelecionar}
+                        naoLido={oplsNaoLidas.has(String(item.row!.id))} onSerralheria={setSerralheria} />;
                     }
-                    const grupo = item as typeof item & { irmaos: any[] };
+                    const grupo = item as typeof item & { irmaos: Opl[] };
                     const expandido = !!lotesExpandidos[grupo.base];
                     const qtdAguardando  = grupo.irmaos.filter(o => o.status_geral === 'Aguardando Inicio Producao').length;
                     const qtdEmProducao  = grupo.irmaos.filter(o => o.status_geral === 'Em Producao').length;
