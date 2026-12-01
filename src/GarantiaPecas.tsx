@@ -9,13 +9,12 @@ import React, { useState } from 'react';
 import { lerValorDigitado } from './LerValor';
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { confirmar, pedirTexto } from './Feedback';
-import Icone from './Icone';
-import { Botao, Selo, hojeISO, diaBR, type Familia } from './Interface';
+import { Botao, BotaoTirar, Selo, hojeISO, diaBR, type Familia } from './Interface';
 import {
   SITUACOES_PECA, seguintesDaPeca, situacaoDaPeca, ultimoMovimento, pecasPendentes, adicionarPeca, moverPeca, desfazerMovimentoDaPeca, tirarPeca,
   salvarApontamentos, totaisDeApontamentos,
 } from './GarantiaModelo';
-import { mdiPlus, mdiClose } from '@mdi/js';
+import { mdiPlus } from '@mdi/js';
 
 const FAMILIA_PECA: Record<string, Familia> = { a_enviar: 'neutro', enviada: 'info', em_analise: 'atencao', retornou: 'ok', reposta: 'ok', descartada: 'neutro' };
 const texto = (n: any) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
@@ -161,7 +160,7 @@ export function SecaoApontamentos({ g, conduz, executar, ocupado, currentUser }:
                 <input type="date" className="acn-input acn-dev-form-prio" aria-label={`Dia do apontamento ${n + 1}`} max={hojeISO()} value={a.data} onChange={e => mudar(n, 'data', e.target.value)} />
                 <div className="acn-dev-campo-resp"><ColaboradorSelect value={a.tecnico} onChange={v => mudar(n, 'tecnico', v)} placeholder="Técnico" /></div>
                 <input className="acn-input acn-dev-bom-num" aria-label={`Horas do apontamento ${n + 1}`} inputMode="decimal" placeholder="Horas *" value={a.horas} onChange={e => mudar(n, 'horas', e.target.value)} />
-                <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar apontamento ${n + 1}`} title="Tirar" onClick={() => setRascunho(r => r.filter((_, i) => i !== n))}><Icone path={mdiClose} size={15} /></button>
+                <BotaoTirar rotulo={`Tirar apontamento ${n + 1}`} onClick={() => setRascunho(r => r.filter((_, i) => i !== n))} />
               </div>
               <textarea className="acn-input" rows={2} aria-label={`Falha encontrada ${n + 1}`} placeholder="Falha encontrada *" value={a.falha} onChange={e => mudar(n, 'falha', e.target.value)} />
               <textarea className="acn-input" rows={2} aria-label={`Solução adotada ${n + 1}`} placeholder="Solução adotada (pode ficar para depois)" value={a.solucao || ''} onChange={e => mudar(n, 'solucao', e.target.value)} />
