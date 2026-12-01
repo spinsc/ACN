@@ -11,6 +11,7 @@ import { resumoDosServicos } from './TerceirosAcoes';
 import { momentoBR } from './TerceirosPecas';
 import { formInicialDoPagamento, erroDoPedidoDePagamento, motivoQueNaoPedePagamento, pedirPagamento, somaDosValoresFinais } from './TerceirosPagamento';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { ServicoDeTerceiro } from './TerceirosFluxo';
 
 // ═══ A JANELA ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /**
@@ -50,6 +51,17 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
         </div>
         <div className="acn-modal-corpo acn-form-cheio">
           <div className="acn-terc-resumo">{resumoDosServicos(servicos, tipoDe)}</div>
+          {/* 01/12/2026: o prestador emite UMA nota por período com vários serviços de várias OPs; a janela mostra o que entra no pedido, OP por OP, para conferir contra a nota */}
+          {varios && (
+            <details className="acn-terc-lote-lista" open={servicos.length <= 12}>
+              <summary>{servicos.length} serviços em {ligacoes.length || 1} {ligacoes.length === 1 ? 'OP' : 'OPs ou OS'}{verV ? ` · ${reaisDoServico(total)}` : ''}</summary>
+              <ul className="acn-terc-det-lista">
+                {[...(servicos as ServicoDeTerceiro[])].sort((a, b) => String(a.ligacao_rotulo || a.numero).localeCompare(String(b.ligacao_rotulo || b.numero), 'pt-BR', { numeric: true })).map((s) => (
+                  <li key={s.id}><strong>{s.ligacao_rotulo ? `${String(s.ligacao_tipo || '').toUpperCase()} ${s.ligacao_rotulo}` : s.numero}</strong> · {tipoDe(s)?.nome || 'serviço'} · {s.numero}{verV ? ` · ${reaisDoServico(s.valor_final)}` : ''}</li>
+                ))}
+              </ul>
+            </details>
+          )}
           <p className="acn-terc-dica">
             O pedido abre UMA demanda no Financeiro (aba Demandas), já ligada a {ligacoes.length ? ligacoes.slice(0, 3).join(', ') + (ligacoes.length > 3 ? ' e outras' : '') : 'este serviço'}.
             {verV ? ` O valor é a soma dos valores finais: ${reaisDoServico(total)}${varios ? ` (${servicos.length} serviços)` : ''}.` : ' O valor é a soma dos valores finais dos serviços e vai sozinho ao Financeiro.'}
@@ -74,8 +86,12 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
           <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-pg-dados">Dados para pagar</label>
             <input id="terc-pg-dados" className="acn-input" value={f.dados_pagamento} onChange={e => set('dados_pagamento', e.target.value)} placeholder="Chave Pix, linha digitável do boleto, banco e conta…" />
           </div>
+          <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-pg-nf">Nº da nota fiscal</label>
+            <input id="terc-pg-nf" className="acn-input" value={f.nota_fiscal || ''} onChange={e => set('nota_fiscal', e.target.value)} placeholder="A nota que o prestador emitiu cobrindo estes serviços" />
+            {varios && <p className="acn-terc-dica">Os {servicos.length} serviços entram numa demanda só no Financeiro, ligada a cada OP, com este número de nota.</p>}
+          </div>
           <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-pg-obs">Observações</label>
-            <input id="terc-pg-obs" className="acn-input" value={f.observacao} onChange={e => set('observacao', e.target.value)} placeholder="Número da nota, combinado com o prestador…" />
+            <input id="terc-pg-obs" className="acn-input" value={f.observacao} onChange={e => set('observacao', e.target.value)} placeholder="Combinado com o prestador…" />
           </div>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
         </div>

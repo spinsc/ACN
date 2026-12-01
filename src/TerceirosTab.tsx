@@ -29,9 +29,10 @@ import { ModalSolicitar } from './TerceirosSolicitar';
 import { ModalDoServico, ModalDoGrupo } from './TerceirosServicoModal';
 import { lerOrdens, anexarOrdens, auditarOrdem, ordemEstaAtiva } from './TerceirosOrdens';
 import { lerConfigDoContrato } from './TerceirosConfig';
-import { lerDemandasDePagamento, anexarPagamentos, demandaEstaEncerrada, fraseDoPagamentoPedido } from './TerceirosPagamento';
+import { lerDemandasDePagamento, anexarPagamentos, demandaEstaEncerrada, fraseDoPagamentoPedido, motivoQueNaoPedePagamento } from './TerceirosPagamento';
 import { lerSaidasPorId, anexarVistorias, saidaEstaEncerrada, desligarSaida, irParaRegistrarSaida, saidaPreenchida } from './TerceirosVistoria';
 import { ModalPedirPagamento } from './TerceirosPagamentoTela';
+import { BarraDoPagamentoEmLote, podeMarcarParaPagamento } from './TerceirosPagamentoLote';
 import { ModalLigarSaida } from './TerceirosVistoriaTela';
 import { OrdensDeTerceiros } from './TerceirosOrdensTela';
 import { ModalDaOrdem } from './TerceirosOrdemModal';
@@ -128,6 +129,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   const [trocandoJanela, setTrocandoJanela] = useState(false);   // true enquanto a leitura de "todos os dias" (ou a volta aos últimos 120) não terminou
   const [demandas, setDemandas] = useState<MapaLido<string>>(LEITURA_VAZIA);   // T5: id da demanda de pagamento → status (lido do Financeiro; o serviço só guarda o id)
   const [saidas, setSaidas] = useState<MapaLido<SaidaDaVistoria>>(LEITURA_VAZIA);   // T5: id da saída da vistoria → a saída (lida da Vistoria; o serviço só guarda o id)
+  const [marcadosPag, setMarcadosPag] = useState<Set<string>>(() => new Set());   // 01/12/2026: os serviços marcados (Quadro e Lista) para um pedido de pagamento só, o da nota do prestador
   const [pagando, setPagando] = useState<{ servicos: ServicoDeTerceiro[] } | null>(null);   // T5: os serviços do pedido de pagamento que a janela está montando
   const [ligandoSaida, setLigandoSaida] = useState<{ servicos: ServicoDeTerceiro[] } | null>(null);   // T5: os serviços que a janela "Ligar a uma saída" está ligando
   const [veiculos, setVeiculos] = useState<VeiculosLidos>({ mapa: {}, erro: null, lido: false });   // id da OP ou da OS → { modelo, placa, chassi } (26/11/2026); lido da OP/OS, o serviço só guarda o número
@@ -252,6 +254,12 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   const abertos = useMemo(() => lista.filter((s) => s.status === 'solicitado' || s.status === 'agendado').length, [lista]);
   const ordensAndando = useMemo(() => ordens.lista.filter(ordemEstaAtiva).length, [ordens.lista]);
 
+  // só vale marcado o que AINDA pode ser pedido (outra pessoa pode ter pedido, ou o serviço ter saído da lista): a barra e as caixinhas olham sempre a lista de agora
+  const marcados = useMemo(() => new Set(lista.filter((s) => marcadosPag.has(s.id) && podeMarcarParaPagamento(s)).map((s) => s.id)), [lista, marcadosPag]);
+  const servicosMarcados = useMemo(() => lista.filter((s) => marcados.has(s.id)), [lista, marcados]);
+  const marcarParaPagamento = useCallback((alvos: ServicoDeTerceiro[], marcar: boolean) => {
+    setMarcadosPag((a) => { const n = new Set(a); for (const s of alvos) { if (marcar) n.add(s.id); else n.delete(s.id); } return n; });
+  }, []);
   const mudarFiltros = useCallback((parte: Partial<FiltrosDeTerceiros>) => setFiltros((f) => ({ ...f, ...parte })), []);
   const mudarAba = (id: string) => { setAba(id); if (VISOES_DOS_SERVICOS.includes(id)) guardarVisao(id); };
   const verTodos = (valor: boolean) => {
@@ -274,6 +282,13 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     if (!alvos?.length) return;
     const statusAtual = alvos[0].status;
     if (!alvos.every((s) => s.status === statusAtual)) { mostrarAviso('Os serviços escolhidos não estão todos na mesma coluna. Atualize a tela e tente de novo.', 'atencao'); return; }
+    // arrastar o realizado para "Pagamento solicitado" (01/12/2026): abre o pedido de pagamento, já conferido; quem grava é o banco
+    if (m.acao === 'pedir_pagamento') {
+      const impede = motivoQueNaoPedePagamento(alvos, currentUser, (s) => mapaTipos.get(s.tipo_id));
+      if (impede) { mostrarAviso(impede, 'atencao'); return; }
+      setPagando({ servicos: alvos });
+      return;
+    }
     if (m.acao === 'agendar' || m.acao === 'reagendar') { setAgendar({ servicos: alvos, statusAtual }); return; }
     if (m.acao === 'realizar') { setRealizar({ servicos: alvos, statusAtual }); return; }
     const quem = descreverNumeros(alvos);
@@ -296,7 +311,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       : m.acao === 'voltar_a_definir' ? `${quem} ${varios ? 'voltaram' : 'voltou'} para "A definir".`
         : `${quem} reaberto${varios ? 's' : ''}: ${varios ? 'voltaram' : 'voltou'} para "Agendado".`;
     gravou(r.dados, alvos, frase);
-  }, [gravou, reler]);
+  }, [gravou, reler, mapaTipos, currentUser]);
 
   /** Junta o que o banco confirmou de uma ordem (a ordem e os serviços tocados), sem esperar a próxima leitura; registra no histórico geral e diz o que foi feito. */
   const gravouOrdem = useCallback((r: RespostaDaOrdem, ordemAntes: OrdemDeServico | null, antes: ServicoDeTerceiro[], frase?: string) => {
@@ -326,6 +341,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   /** O banco abriu a demanda e ligou os serviços: a tela já sabe que ela está aberta (o Financeiro ainda não concluiu) e junta as linhas confirmadas, sem esperar a próxima leitura. */
   const aoPediuPagamento = useCallback((p: PagamentoPedido, antes: ServicoDeTerceiro[]) => {
     setPagando(null);
+    setMarcadosPag(new Set());
     setDemandas((a) => ({ mapa: new Map<string, string>(a.mapa).set(p.demanda_id, 'Pendente'), erro: a.erro, lido: true }));
     gravou(p.servicos, antes, fraseDoPagamentoPedido(p, verValor));
   }, [gravou, verValor]);
@@ -483,9 +499,13 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
           {lista.length === 0 && !servicos.erro && (
             <Faixa tom="info">Ainda não há serviços de terceiros pedidos. Use "Solicitar serviço" aqui no alto ou o botão da própria OP, da OS, da Engenharia, da Serralheria e do Almoxarifado.</Faixa>
           )}
+          {(aba === 'quadro' || aba === 'lista') && (
+            <BarraDoPagamentoEmLote marcados={servicosMarcados} currentUser={currentUser} tipoDe={(s) => mapaTipos.get(s.tipo_id)} verValor={verValor}
+              nomeDoPrestador={(id) => (id ? mapaPrestadores.get(id)?.nome || 'Prestador removido' : '')} aoPedir={pedirPagamentoDe} aoLimpar={() => setMarcadosPag(new Set())} />
+          )}
           {aba === 'quadro' && (
             <QuadroDeTerceiros servicos={visiveis} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} choques={choques} hoje={hoje} currentUser={currentUser}
-              verValor={verValor} ver={filtros.ver} aoAbrir={abrirServico} aoAbrirGrupo={abrirGrupo} aoAbrirOrdem={abrirOrdem} aoImprimir={imprimirContrato} aoMover={mover} />
+              verValor={verValor} ver={filtros.ver} aoAbrir={abrirServico} aoAbrirGrupo={abrirGrupo} aoAbrirOrdem={abrirOrdem} aoImprimir={imprimirContrato} aoMover={mover} marcados={marcados} aoMarcar={marcarParaPagamento} />
           )}
           {aba === 'agenda' && (
             <AgendaDeTerceiros servicos={visiveis} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} choques={choques} hoje={hoje}
@@ -493,7 +513,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
           )}
           {aba === 'lista' && (
             <ListaDeTerceiros servicos={visiveis} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} choques={choques} hoje={hoje} currentUser={currentUser}
-              verValor={verValor} aoAbrir={abrirServico} aoAbrirOrdem={abrirOrdem} aoImprimir={imprimirContrato} aoMover={mover} />
+              verValor={verValor} aoAbrir={abrirServico} aoAbrirOrdem={abrirOrdem} aoImprimir={imprimirContrato} aoMover={mover} marcados={marcados} aoMarcar={marcarParaPagamento} />
           )}
         </>
       )}

@@ -4,8 +4,9 @@
   "titulo": "Manual dos Serviços de terceiros",
   "descricao": "Passo a passo completo dos Serviços de terceiros (película, plotagem, pintura, lavagem, funilaria, mecânica, corte e dobra e pintura eletrostática), com fotos: pedir o serviço de qualquer tela, o Quadro, a Agenda e a Lista, agendar, dar como realizado, o pedido de pagamento ao Financeiro, a saída da Vistoria de pátio, a ordem de serviço em lote da pintura eletrostática, o contrato impresso, o relatório do mês por prestador (com planilha e folha para imprimir), os cadastros de prestadores e tipos, quem recebe cada aviso, quem pode o quê e as dúvidas comuns.",
   "ordem": 3,
-  "atualizadoEm": "2026-11-26",
+  "atualizadoEm": "2026-12-01",
   "mudancas": [
+    { "data": "2026-12-01", "texto": "Três novidades: (1) o Quadro ganhou as colunas Pagamento solicitado e Pago, calculadas pela demanda do Financeiro; (2) pedido de pagamento em lote: marque no Quadro ou na Lista os serviços da mesma nota fiscal (de várias OPs, de um prestador só) e peça tudo de uma vez, com o campo Nº da nota fiscal e uma demanda só no Financeiro ligada a cada OP; (3) dá para anexar arquivo ao serviço em qualquer etapa, e tirar da lista quem pediu, a Adaptação, gerentes, Admin ou quem anexou. Texto atualizado; as fotos do Quadro e da Lista ainda são as antigas." },
     { "data": "2026-11-26", "texto": "O aviso por WhatsApp à Produção, quando a pintura da Serralheria é concluída, saiu: o serviço de Pintura eletrostática continua nascendo em A definir e aparece no quadro, sem aviso. Sem foto nova." },
     {
       "data": "2026-11-23",

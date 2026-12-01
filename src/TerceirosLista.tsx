@@ -5,7 +5,9 @@ import { MenuAcoes, Selo } from './Interface';
 import { rotuloDaSituacao, colunaDoServico, rotuloDaLigacao, selosDoServico, movimentosDoServico, dataDeReferencia, reaisDoServico, textoDaDiferenca, veiculoParaMostrar, veiculoSemDado, textoDasPecas, rotuloDasPecas } from './TerceirosFluxo';
 import { itensDoMenu, extrasDoServico } from './TerceirosAcoes';
 import { SelosDoServico, textoDoDia } from './TerceirosPecas';
+import { CaixaDeMarcar, podeMarcarParaPagamento } from './TerceirosPagamentoLote';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { ServicoDeTerceiro } from './TerceirosFluxo';
 
 const ORDENS = [
   { id: 'situacao', rotulo: 'Situação e dia' },
@@ -34,7 +36,7 @@ function ordenar(lista: any[], ordem: string, mapaTipos: Map<string, any>, mapaP
   return c;
 }
 
-export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover }: { servicos?: any; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: any; aoAbrir?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any }) {
+export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; servicos?: any; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: any; aoAbrir?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any }) {
   const [ordem, setOrdem] = useState('situacao');
   const linhas = useMemo(() => ordenar(servicos, ordem, mapaTipos, mapaPrestadores), [servicos, ordem, mapaTipos, mapaPrestadores]);
   const totais = useMemo(() => {
@@ -46,7 +48,11 @@ export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques
     }
     return { combinado: Math.round(combinado * 100) / 100, final: Math.round(final * 100) / 100, semCombinado };
   }, [servicos]);
-  const colunas = verValor ? 12 : 11;
+  const colunas = (verValor ? 12 : 11) + (aoMarcar ? 1 : 0);
+  // 01/12/2026: marcar os serviços que entram numa nota para pedir o pagamento de uma vez; só os realizados, com valor e sem pedido podem ser marcados
+  const marcaveis = useMemo(() => linhas.filter(podeMarcarParaPagamento), [linhas]);
+  const todosMarcados = marcaveis.length > 0 && marcaveis.every(s => marcados?.has(s.id));
+  const algumMarcado = marcaveis.some(s => marcados?.has(s.id));
 
   return (
     <div className="acn-terc">
@@ -62,6 +68,7 @@ export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques
         <table className="acn-tabela acn-densa">
           <thead>
             <tr>
+              {aoMarcar && <th className="acn-terc-col-marcar">{marcaveis.length > 0 && <CaixaDeMarcar marcado={todosMarcados} parcial={algumMarcado} rotulo={`Marcar os ${marcaveis.length} serviços a pagar desta lista`} aoMudar={m => aoMarcar(marcaveis, m)} />}</th>}
               <th>Nº</th><th>Tipo</th><th>Descrição</th><th>Veículo</th><th>Ligação</th><th>Prestador</th><th>Dia</th><th>Situação</th>{verValor && <th>Valor</th>}<th>Pedido por</th><th>Há</th><th>Ações</th>
             </tr>
           </thead>
@@ -74,7 +81,8 @@ export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques
               const movs = movimentosDoServico(s, tipo, currentUser);
               const dif = verValor && s.status === 'realizado' ? textoDaDiferenca(s) : '';
               return (
-                <tr key={s.id} className="acn-terc-linha" data-servico={s.id} onClick={() => aoAbrir(s)}>
+                <tr key={s.id} className={'acn-terc-linha' + (marcados?.has(s.id) ? ' marcada' : '')} data-servico={s.id} onClick={() => aoAbrir(s)}>
+                  {aoMarcar && <td className="acn-terc-col-marcar">{podeMarcarParaPagamento(s) && <CaixaDeMarcar marcado={!!marcados?.has(s.id)} rotulo={`Marcar o serviço ${s.numero} para o pagamento`} aoMudar={m => aoMarcar([s], m)} />}</td>}
                   <td className="acn-num"><strong>{s.numero}</strong></td>
                   <td>{tipo?.nome || '—'}</td>
                   <td className="acn-terc-celula-desc" title={s.descricao}>

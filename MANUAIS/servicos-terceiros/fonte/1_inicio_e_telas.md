@@ -29,9 +29,13 @@ FLUXO: A definir > Agendado > Realizado
 | **A definir** | O serviço foi pedido; falta escolher o prestador e marcar o dia | Quem pediu (e, em película, plotagem e pintura, a Adaptação marca o dia) |
 | **Agendado** | Prestador, dia e período marcados | Quem pediu ou a Adaptação dá como realizado |
 | **Realizado** | O serviço foi feito e conferido, com o valor final | O Financeiro recebe o pedido de pagamento |
+| **Pagamento solicitado** | O serviço foi realizado e o pagamento já foi pedido ao Financeiro | O Financeiro (concluir a demanda) |
+| **Pago** | O Financeiro concluiu a demanda de pagamento | Ninguém |
 | **Cancelado** | O pedido foi cancelado, com o motivo (não aparece no quadro; fica no filtro **Cancelados**) | Ninguém: o cancelado não volta, peça de novo |
 
 Voltar um serviço de coluna ou cancelar **sempre pede um motivo**, que fica no histórico. **Nada se apaga.**
+
+As colunas **Pagamento solicitado** e **Pago** são **calculadas pela situação da demanda do Financeiro**: o serviço realizado com o pagamento pedido vai para a primeira; quando o Financeiro conclui a demanda, passa para a segunda; se ele cancelar a demanda, o serviço volta para **Realizado** (com o selo **A pagar**). Você pode **arrastar** um serviço realizado para **Pagamento solicitado** (abre a janela do pedido), mas **não** para **Pago**: só o Financeiro dá o pagamento como feito.
 
 Várias coisas **não são colunas**, são **selos** que o sistema calcula sozinho no cartão: *Sem prestador*, *Sem data*, *Atrasado*, *Choque de data*, *Hoje*, *No prestador desde…*, *A pagar*, *Pagamento pedido* e *Pago*. Assim ninguém precisa de um passo a mais para atualizar.
 

@@ -97,12 +97,17 @@ export const estaEmOrdemAtiva = (s: Pick<ServicoDeTerceiro, 'ordem_id' | 'ordem_
   !!s.ordem_id && s.ordem_status !== 'fechada' && s.ordem_status !== 'cancelada';
 
 // ═══ AS COLUNAS ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-// Três colunas (decisão do usuário em 22/11/2026): "no prestador", atrasado, choque de data e a pagar são SELOS calculados, não colunas, para ninguém ter um passo a mais ao atualizar.
-// O Cancelado sai do quadro e fica no filtro "Cancelados".
-export const COLUNAS_TERCEIROS: { id: SituacaoDoServico; rotulo: string; ajuda: string; familia: FamiliaDoSelo }[] = [
+// Três colunas de andamento (decisão do usuário em 22/11/2026): "no prestador", atrasado, choque de data e a pagar são SELOS calculados, não colunas, para ninguém ter um passo a mais ao atualizar.
+// Desde 01/12/2026 (pedido do usuário) o quadro tem mais duas colunas, "Pagamento solicitado" e "Pago": elas NÃO são situações do serviço (ele continua "realizado" no banco), são o
+// que o pagamento diz — lido da demanda do Financeiro (`situacaoDoPagamento`) — e por isso o cartão não se arrasta PARA elas por um passo de andamento: arrastar o realizado para
+// "Pagamento solicitado" abre o pedido de pagamento, e "Pago" só o Financeiro conclui. O Cancelado sai do quadro e fica no filtro "Cancelados".
+export type ColunaDoQuadro = SituacaoDoServico | 'pagamento_pedido' | 'pago';
+export const COLUNAS_TERCEIROS: { id: ColunaDoQuadro; rotulo: string; ajuda: string; familia: FamiliaDoSelo }[] = [
   { id: 'solicitado', rotulo: 'A definir', familia: 'atencao', ajuda: 'O serviço foi pedido; falta escolher o prestador e marcar o dia.' },
   { id: 'agendado', rotulo: 'Agendado', familia: 'info', ajuda: 'Prestador, dia e período marcados.' },
-  { id: 'realizado', rotulo: 'Realizado', familia: 'ok', ajuda: 'O serviço foi feito e conferido.' },
+  { id: 'realizado', rotulo: 'Realizado', familia: 'ok', ajuda: 'O serviço foi feito e conferido, e o pagamento ainda não foi pedido ao Financeiro (ou não há o que pagar).' },
+  { id: 'pagamento_pedido', rotulo: 'Pagamento solicitado', familia: 'info', ajuda: 'O pagamento foi pedido ao Financeiro e a demanda ainda não foi concluída.' },
+  { id: 'pago', rotulo: 'Pago', familia: 'ok', ajuda: 'O Financeiro concluiu o pedido de pagamento.' },
 ];
 export const COLUNA_CANCELADO: { id: SituacaoDoServico; rotulo: string; ajuda: string; familia: FamiliaDoSelo } =
   { id: 'cancelado', rotulo: 'Cancelado', familia: 'neutro', ajuda: 'Pedido cancelado, com o motivo no histórico. Nada se apaga.' };
@@ -110,6 +115,16 @@ export const COLUNA_CANCELADO: { id: SituacaoDoServico; rotulo: string; ajuda: s
 const POR_COLUNA: Record<string, typeof COLUNAS_TERCEIROS[number]> = Object.fromEntries([...COLUNAS_TERCEIROS, COLUNA_CANCELADO].map(c => [c.id, c]));
 export const rotuloDaSituacao = (s: string): string => POR_COLUNA[s]?.rotulo || String(s);
 export const colunaDoServico = (s: Pick<ServicoDeTerceiro, 'status'>) => POR_COLUNA[s.status] || COLUNAS_TERCEIROS[0];
+/**
+ * A coluna do QUADRO em que o serviço aparece: a da situação dele, e o realizado se divide pelo pagamento. Pagamento "desconhecido" (a leitura da demanda falhou) fica em "Pagamento solicitado",
+ * porque houve um pedido (só o serviço com `pagamento_demanda_id` pode estar nesse estado) e o selo do cartão diz "situação não lida"; nunca vai a "Pago" sem a leitura ter dito.
+ */
+export function colunaDoQuadro(s: Pick<ServicoDeTerceiro, 'status' | 'pagamento_situacao'>): ColunaDoQuadro {
+  if (s.status !== 'realizado') return s.status;
+  const p = situacaoDoPagamento(s);
+  return p === 'pago' ? 'pago' : p === 'pedido' || p === 'desconhecido' ? 'pagamento_pedido' : 'realizado';
+}
+export const ehColunaDePagamento = (c: string): boolean => c === 'pagamento_pedido' || c === 'pago';
 
 export const PERIODOS: { id: PeriodoDoServico; rotulo: string }[] = [
   { id: 'manha', rotulo: 'Manhã' }, { id: 'tarde', rotulo: 'Tarde' }, { id: 'dia_todo', rotulo: 'Dia todo' },
@@ -171,7 +186,7 @@ export const explicacaoDeQuemMarcaOData = (tipo: Pick<TipoDeServico, 'quem_marca
     : 'Só quem pediu o serviço, os gerentes e o Admin marcam o dia.');
 
 // ═══ OS PASSOS (o modelo é movimentosDaViagem, de ViagemFluxo.ts) ═════════════════════════════════════════════════════════════════════════════════
-export type AcaoDoServico = 'agendar' | 'reagendar' | 'realizar' | 'voltar_a_definir' | 'reabrir' | 'cancelar';
+export type AcaoDoServico = 'agendar' | 'reagendar' | 'realizar' | 'voltar_a_definir' | 'reabrir' | 'cancelar' | 'pedir_pagamento';
 export type MovimentoDoServico = {
   acao: AcaoDoServico;
   para: SituacaoDoServico;
@@ -207,6 +222,16 @@ export function movimentosDoServico(s: ServicoDeTerceiro, tipo: TipoDeServico | 
 
 /** Soltar o cartão numa coluna (arrastar): o passo que leva até ela, ou o porquê de não poder. */
 export function movimentoParaAColuna(s: ServicoDeTerceiro, tipo: TipoDeServico | null | undefined, destino: string, u: any): { movimento?: MovimentoDoServico; porque?: string } {
+  if (colunaDoQuadro(s) === destino) return {};
+  // as duas colunas do pagamento (01/12/2026): o cartão entra em "Pagamento solicitado" pedindo o pagamento e não sai das duas por arrastar
+  const aqui0 = colunaDoQuadro(s);
+  if (aqui0 === 'pago') return { porque: 'O pagamento deste serviço já foi feito (o Financeiro concluiu a demanda): o cartão não sai da coluna "Pago".' };
+  if (aqui0 === 'pagamento_pedido') return { porque: 'O pagamento deste serviço já foi pedido ao Financeiro. Quando a demanda for concluída lá, o cartão vai sozinho para "Pago"; se o pedido for cancelado, ele volta para "Realizado".' };
+  if (destino === 'pago') return { porque: 'Quem põe o serviço em "Pago" é o Financeiro, ao concluir a demanda de pagamento. Aqui o cartão chega lá sozinho.' };
+  if (destino === 'pagamento_pedido') {
+    if (s.status !== 'realizado') return { porque: 'Só se pede o pagamento do serviço que já foi dado como realizado.' };
+    return { movimento: { acao: 'pedir_pagamento', para: 'realizado', rotulo: 'Pedir o pagamento ao Financeiro', sentido: 'avanca', pedeMotivo: false, abreJanela: true } };
+  }
   if (s.status === destino) return {};
   if (estaEmOrdemAtiva(s)) return { porque: `Este serviço anda junto com a ordem ${s.ordem_numero || 'de serviço'}: abra a ordem para enviar as peças, dar o retorno ou tirar o serviço dela.` };
   const todos = movimentosDoServico(s, tipo, u);
@@ -450,23 +475,27 @@ export function ordenarServicos(lista: ServicoDeTerceiro[], situacao: SituacaoDo
  * A chave do grupo: mesma venda, mesmo tipo, mesma coluna e a MESMA situação do cartão (mesmo prestador e mesmo dia e período), para o carro que sai do padrão
  * (outra data, outro prestador) virar cartão próprio, como o plano pede. Serviço sem venda (OS, demanda, projeto, avulso) nunca agrupa.
  */
-function chaveDoGrupo(s: ServicoDeTerceiro): string | null {
+function chaveDoGrupo(s: ServicoDeTerceiro, porPagamento = false): string | null {
+  // porPagamento (01/12/2026): no Quadro o realizado se divide em "Realizado", "Pagamento solicitado" e "Pago"; a Agenda, que também agrupa por aqui, segue agrupando só pela situação
+  const sit = porPagamento ? colunaDoQuadro(s) : s.status;
   // T4: o serviço de uma ordem agrupa pela ORDEM (a venda não importa: a ordem junta peças de vendas diferentes); a situação entra na chave para o serviço reaberto não colar nos realizados
-  if (daOrdem(s)) return ['ordem', s.ordem_id, s.status, s.status === 'agendado' ? `${s.data_agendada}|${s.periodo}` : s.status === 'realizado' ? String(s.data_realizada || '') : ''].join('§');
+  if (daOrdem(s)) return ['ordem', s.ordem_id, sit, s.status === 'agendado' ? `${s.data_agendada}|${s.periodo}` : s.status === 'realizado' ? String(s.data_realizada || '') : ''].join('§');
   if (!s.venda_base) return null;
   const parte = s.status === 'agendado' ? `${s.data_agendada}|${s.periodo}` : s.status === 'realizado' ? String(s.data_realizada || '') : s.status === 'cancelado' ? String(s.cancelado_em || '') : String(s.data_desejada || '');
-  return [s.status, s.tipo_id, s.venda_base, s.prestador_id || '', parte].join('§');
+  return [sit, s.tipo_id, s.venda_base, s.prestador_id || '', parte].join('§');
 }
 
 /** Os cartões de UMA coluna, na ordem da coluna; dois ou mais da mesma venda e situação viram um cartão de grupo. */
-export function cartoesDaColuna(servicos: ServicoDeTerceiro[], situacao: SituacaoDoServico): CartaoDoQuadro[] {
-  const ordenados = ordenarServicos(servicos.filter(s => s.status === situacao), situacao);
+export function cartoesDaColuna(servicos: ServicoDeTerceiro[], situacao: SituacaoDoServico, coluna?: ColunaDoQuadro): CartaoDoQuadro[] {
+  // `coluna` (só o Quadro a passa): a divisão do realizado pelo pagamento; sem ela (Agenda e busca do aviso) vale só a situação, como sempre foi
+  const porPagamento = !!coluna;
+  const ordenados = ordenarServicos(servicos.filter(s => s.status === situacao && (!coluna || colunaDoQuadro(s) === coluna)), situacao);
   const grupos = new Map<string, ServicoDeTerceiro[]>();
-  for (const s of ordenados) { const k = chaveDoGrupo(s); if (k) { const l = grupos.get(k); if (l) l.push(s); else grupos.set(k, [s]); } }
+  for (const s of ordenados) { const k = chaveDoGrupo(s, porPagamento); if (k) { const l = grupos.get(k); if (l) l.push(s); else grupos.set(k, [s]); } }
   const saida: CartaoDoQuadro[] = [];
   const jaFoi = new Set<string>();
   for (const s of ordenados) {
-    const k = chaveDoGrupo(s);
+    const k = chaveDoGrupo(s, porPagamento);
     const doGrupo = k ? grupos.get(k) : null;
     if (k && doGrupo && doGrupo.length > 1) {
       if (jaFoi.has(k)) continue;

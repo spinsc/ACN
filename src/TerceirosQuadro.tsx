@@ -8,17 +8,21 @@ import Icone from './Icone';
 import { MenuAcoes, Tag } from './Interface';
 import { mostrarAviso } from './Feedback';
 import {
-  COLUNAS_TERCEIROS, COLUNA_CANCELADO, cartoesDaColuna, movimentosDoServico, movimentoParaAColuna, selosDoServico, rotuloDaLigacao, diasNaColunaDoServico, reaisDoServico,
+  COLUNAS_TERCEIROS, COLUNA_CANCELADO, cartoesDaColuna, colunaDoQuadro, ehColunaDePagamento, movimentosDoServico, movimentoParaAColuna, selosDoServico, rotuloDaLigacao, diasNaColunaDoServico, reaisDoServico,
   veiculoParaMostrar, veiculoSemDado, resumoDosVeiculos, textoDasPecas, rotuloDasPecas,
 } from './TerceirosFluxo';
 import { itensDoMenu, movimentosEmComum, extrasDoServico } from './TerceirosAcoes';
 import { SelosDoServico, juntarSelos, textoDoDia } from './TerceirosPecas';
+import { CaixaDeMarcar, podeMarcarParaPagamento } from './TerceirosPagamentoLote';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { ServicoDeTerceiro, SituacaoDoServico } from './TerceirosFluxo';
 
 const TEXTO_DA_COLUNA_VAZIA = {
   solicitado: 'Nenhum pedido esperando prestador e dia.',
   agendado: 'Nada agendado.',
-  realizado: 'Nada realizado neste período.',
+  realizado: 'Nada realizado e sem pagamento pedido neste período.',
+  pagamento_pedido: 'Nenhum pagamento esperando o Financeiro.',
+  pago: 'Nenhum pagamento concluído neste período.',
   cancelado: 'Nenhum pedido cancelado.',
 };
 
@@ -30,7 +34,7 @@ function valorDoCartao(s: any) {
   return v == null ? null : { texto: reaisDoServico(v), titulo: s.status === 'realizado' ? 'Valor final cobrado' : 'Valor combinado' };
 }
 
-function CartaoDeServico({ s, tipo, prestador, selos, verValor, currentUser, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover, aoComecarArraste, aoTerminarArraste }: { s?: any; tipo?: any; prestador?: any; selos?: any; verValor?: any; currentUser: UsuarioLogado; aoAbrir?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any; aoComecarArraste?: any; aoTerminarArraste?: any }) {
+function CartaoDeServico({ s, tipo, prestador, selos, verValor, currentUser, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover, aoComecarArraste, aoTerminarArraste, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; s?: any; tipo?: any; prestador?: any; selos?: any; verValor?: any; currentUser: UsuarioLogado; aoAbrir?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any; aoComecarArraste?: any; aoTerminarArraste?: any }) {
   const movs = movimentosDoServico(s, tipo, currentUser);
   const valor = verValor ? valorDoCartao(s) : null;
   return (
@@ -41,7 +45,7 @@ function CartaoDeServico({ s, tipo, prestador, selos, verValor, currentUser, aoA
       onClick={() => aoAbrir(s)}
       onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) aoAbrir(s); }}>
       <div className="acn-terc-card-cab">
-        <div className="acn-terc-card-id"><strong>{s.numero}</strong><Tag>{tipo?.nome || 'Tipo removido'}</Tag></div>
+        <div className="acn-terc-card-id">{aoMarcar && podeMarcarParaPagamento(s) && <CaixaDeMarcar marcado={!!marcados?.has(s.id)} rotulo={`Marcar o serviço ${s.numero} para o pagamento`} aoMudar={m => aoMarcar([s], m)} />}<strong>{s.numero}</strong><Tag>{tipo?.nome || 'Tipo removido'}</Tag></div>
         <MenuAcoes rotulo={`Ações do serviço ${s.numero}`} itens={itensDoMenu(movs, m => aoMover(m, [s]), extrasDoServico([s], { aoAbrir: () => aoAbrir(s), aoAbrirOrdem, aoImprimir }))} />
       </div>
       <p className="acn-terc-card-desc">{s.descricao}</p>
@@ -70,10 +74,11 @@ function somaDoGrupo(servicos: any[]) {
   return { total: Math.round(total * 100) / 100, semValor, final };
 }
 
-function CartaoDeGrupo({ cartao, tipo, prestador, selos, verValor, tipoDe, currentUser, aoAbrirGrupo, aoAbrirOrdem, aoImprimir, aoMover, aoComecarArraste, aoTerminarArraste }: { cartao?: any; tipo?: any; prestador?: any; selos?: any; verValor?: any; tipoDe?: any; currentUser: UsuarioLogado; aoAbrirGrupo?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any; aoComecarArraste?: any; aoTerminarArraste?: any }) {
+function CartaoDeGrupo({ cartao, tipo, prestador, selos, verValor, tipoDe, currentUser, aoAbrirGrupo, aoAbrirOrdem, aoImprimir, aoMover, aoComecarArraste, aoTerminarArraste, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; cartao?: any; tipo?: any; prestador?: any; selos?: any; verValor?: any; tipoDe?: any; currentUser: UsuarioLogado; aoAbrirGrupo?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any; aoComecarArraste?: any; aoTerminarArraste?: any }) {
   const { servicos, base } = cartao;
   const movs = movimentosEmComum(servicos, tipoDe, currentUser);
   const soma = verValor ? somaDoGrupo(servicos) : null;
+  const pagaveis: ServicoDeTerceiro[] = servicos.filter(podeMarcarParaPagamento);
   const mesmoPedido = servicos.every((s: any) => s.solicitante_id === base.solicitante_id);
   // T4: o cartão dos serviços de uma ORDEM de serviço em lote diz a ordem, não a venda (a ordem junta peças de vendas diferentes)
   const daOrdem = !!base.ordem_id && base.ordem_status !== 'cancelada';
@@ -86,7 +91,7 @@ function CartaoDeGrupo({ cartao, tipo, prestador, selos, verValor, tipoDe, curre
       onClick={() => aoAbrirGrupo(cartao)}
       onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) aoAbrirGrupo(cartao); }}>
       <div className="acn-terc-card-cab">
-        <div className="acn-terc-card-id"><strong>{servicos.length} carros</strong><Tag>{tipo?.nome || 'Tipo removido'}</Tag></div>
+        <div className="acn-terc-card-id">{aoMarcar && pagaveis.length > 0 && <CaixaDeMarcar marcado={pagaveis.every((x) => marcados?.has(x.id))} parcial={pagaveis.some((x) => marcados?.has(x.id))} rotulo={`Marcar os ${pagaveis.length} carros a pagar deste cartão`} aoMudar={m => aoMarcar(pagaveis, m)} />}<strong>{servicos.length} carros</strong><Tag>{tipo?.nome || 'Tipo removido'}</Tag></div>
         <MenuAcoes rotulo={`Ações dos ${servicos.length} serviços`} itens={itensDoMenu(movs, m => aoMover(m, servicos), extrasDoServico(servicos, { aoAbrir: () => aoAbrirGrupo(cartao), aoAbrirOrdem, aoImprimir }))} />
       </div>
       <p className="acn-terc-card-desc">{base.descricao}</p>
@@ -112,7 +117,7 @@ function CartaoDeGrupo({ cartao, tipo, prestador, selos, verValor, tipoDe, curre
   );
 }
 
-export function QuadroDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, ver, aoAbrir, aoAbrirGrupo, aoAbrirOrdem, aoImprimir, aoMover }: { servicos?: any; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: any; ver?: any; aoAbrir?: any; aoAbrirGrupo?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any }) {
+export function QuadroDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, ver, aoAbrir, aoAbrirGrupo, aoAbrirOrdem, aoImprimir, aoMover, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; servicos?: any; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: any; ver?: any; aoAbrir?: any; aoAbrirGrupo?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any }) {
   const arrastando = useRef<any[] | null>(null);
   const [soltarEm, setSoltarEm] = useState<string | null>(null);
   const tipoDe = (s: any) => mapaTipos.get(s.tipo_id);
@@ -124,7 +129,7 @@ export function QuadroDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choque
     setSoltarEm(null);
     const alvos = arrastando.current;
     arrastando.current = null;
-    if (!alvos?.length || alvos[0].status === colunaId) return;
+    if (!alvos?.length || colunaDoQuadro(alvos[0]) === colunaId) return;
     const caminhos = alvos.map(s => movimentoParaAColuna(s, tipoDe(s), colunaId, currentUser));
     const barrado = caminhos.find(c => !c.movimento);
     if (barrado) { mostrarAviso(barrado.porque || 'Não dá para levar este cartão para essa coluna.', 'atencao'); return; }
@@ -137,9 +142,9 @@ export function QuadroDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choque
   const terminar = () => { arrastando.current = null; setSoltarEm(null); };
 
   return (
-    <div className={'acn-terc-quadro' + (colunas.length === 4 ? ' c4' : colunas.length === 1 ? ' c1' : '')}>
+    <div className={'acn-terc-quadro' + (colunas.length >= 4 ? ` c${colunas.length}` : colunas.length === 1 ? ' c1' : '')}>
       {colunas.map(col => {
-        const cartoes = cartoesDaColuna(servicos, col.id);
+        const cartoes = cartoesDaColuna(servicos, ehColunaDePagamento(col.id) ? 'realizado' : col.id as SituacaoDoServico, col.id);
         const quantos = cartoes.reduce((n, c) => n + (c.tipo === 'grupo' ? c.servicos.length : 1), 0);
         return (
           <section key={col.id} className={'acn-terc-col' + (soltarEm === col.id ? ' alvo' : '')} data-coluna={col.id}
@@ -153,13 +158,13 @@ export function QuadroDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choque
                   const tipo = tipoDe(c.base);
                   return <CartaoDeGrupo key={c.chave} cartao={c} tipo={tipo} prestador={c.base.prestador_id ? mapaPrestadores.get(c.base.prestador_id) : null}
                     selos={juntarSelos(c.servicos.map(s => selosDoServico(s, hoje, tipoDe(s), choques, verValor)))} verValor={verValor} tipoDe={tipoDe} currentUser={currentUser}
-                    aoAbrirGrupo={aoAbrirGrupo} aoAbrirOrdem={aoAbrirOrdem} aoImprimir={aoImprimir} aoMover={aoMover} aoComecarArraste={comecar} aoTerminarArraste={terminar} />;
+                    aoAbrirGrupo={aoAbrirGrupo} aoAbrirOrdem={aoAbrirOrdem} aoImprimir={aoImprimir} aoMover={aoMover} aoComecarArraste={comecar} aoTerminarArraste={terminar} marcados={marcados} aoMarcar={aoMarcar} />;
                 }
                 const s = c.servico;
                 const tipo = tipoDe(s);
                 return <CartaoDeServico key={c.chave} s={s} tipo={tipo} prestador={s.prestador_id ? mapaPrestadores.get(s.prestador_id) : null}
                   selos={selosDoServico(s, hoje, tipo, choques, verValor)} verValor={verValor} currentUser={currentUser}
-                  aoAbrir={aoAbrir} aoAbrirOrdem={aoAbrirOrdem} aoImprimir={aoImprimir} aoMover={aoMover} aoComecarArraste={comecar} aoTerminarArraste={terminar} />;
+                  aoAbrir={aoAbrir} aoAbrirOrdem={aoAbrirOrdem} aoImprimir={aoImprimir} aoMover={aoMover} aoComecarArraste={comecar} aoTerminarArraste={terminar} marcados={marcados} aoMarcar={aoMarcar} />;
               })}
               {cartoes.length === 0 && <div className="acn-terc-col-vazia">{TEXTO_DA_COLUNA_VAZIA[col.id]}</div>}
             </div>

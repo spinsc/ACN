@@ -114,6 +114,8 @@ Estes passos aparecem em dois lugares: no menu **⋯** do cartão (os de voltar 
 
 **Quando usar:** com o serviço **Realizado** e o valor final **maior que zero**. É o que faz o contador **A pagar** baixar.
 
+> **Dica (pagamento por período, uma nota só):** o prestador que recebe por semana, quinzena ou mês emite **uma nota** com vários serviços, de várias OPs. Na **Lista** (ou no cartão do **Quadro**) **marque a caixinha** de cada serviço da nota (na Lista, a caixa do cabeçalho marca todos os que estão na tela) e clique em **Pedir pagamento dos marcados**, na barra que aparece embaixo. Só se marcam serviços **realizados, com valor final e sem pedido**; o pedido é de **um prestador só** (a barra diz o que impede) e **as OPs não precisam estar concluídas nos outros setores**: basta o serviço estar realizado. A janela lista os serviços por OP, tem o campo **Nº da nota fiscal** e abre **uma só demanda no Financeiro**, já ligada a cada OP.
+
 **Quem faz:** quem pode mexer no serviço. (O contador **A pagar** só aparece para quem vê valores.)
 
 **Passo a passo**
@@ -131,6 +133,10 @@ Estes passos aparecem em dois lugares: no menu **⋯** do cartão (os de voltar 
 - O serviço ganha o selo **Pagamento pedido**; quando o Financeiro conclui a demanda, vira **Pago**. Se a demanda for **cancelada**, o serviço **volta a "A pagar"** e dá para pedir de novo.
 
 > **Atenção:** se o sistema **não conseguir ler** a situação da demanda do Financeiro, o selo vira o neutro **Pagamento pedido, situação não lida**. Ele **nunca** diz "a pagar" nem "pago" no escuro: a próxima leitura que der certo mostra a verdade.
+
+## Anexar arquivo a um serviço (em qualquer etapa)
+
+Na janela do serviço, o botão **Anexar arquivos** funciona **em qualquer situação**: A definir, Agendado, Realizado ou Cancelado (por exemplo, a **nota fiscal** do prestador ou o **comprovante** do pagamento). **Qualquer pessoa que entrou no sistema anexa**; o nome de quem anexou fica no arquivo e no histórico do serviço. **Tirar** um arquivo da lista é de quem pediu o serviço, da Adaptação (nos tipos dela), dos gerentes, do Admin ou de **quem anexou aquele arquivo**. O arquivo tirado da lista continua guardado, e o histórico diz o que entrou e o que saiu.
 
 ## Quando o carro ou a peça sai: a Vistoria de pátio
 
