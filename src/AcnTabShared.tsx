@@ -6,8 +6,8 @@ import { bancoOp as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { confirmar, pedirTexto } from './Feedback';
-import { diaBR, hojeISO, Botao, BotaoLink, MenuAcoes, Selo } from './Interface';
-import { mdiBookOpenPageVariantOutline, mdiPencilOutline, mdiClose, mdiFormatListNumbered, mdiPencilBoxMultipleOutline, mdiLinkVariant, mdiLink, mdiContentCopy, mdiSwapHorizontal, mdiDeleteOutline, mdiMessageTextOutline, mdiAccountWrenchOutline, mdiCartOutline } from '@mdi/js';
+import { diaBR, hojeISO, Botao, BotaoFechar, BotaoLink, MenuAcoes, Selo } from './Interface';
+import { mdiBookOpenPageVariantOutline, mdiPencilOutline, mdiFormatListNumbered, mdiPencilBoxMultipleOutline, mdiLinkVariant, mdiLink, mdiContentCopy, mdiSwapHorizontal, mdiDeleteOutline, mdiMessageTextOutline, mdiAccountWrenchOutline, mdiCartOutline } from '@mdi/js';
 import Icone from './Icone';
 import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import type { Opl } from './OpTipo';
@@ -1112,7 +1112,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
               // só Admin e gerentes de verdade (a equipe do Comercial, que vale como gerente do setor, não exclui); o banco confere o perfil de novo
               { rotulo: 'Excluir OP', icone: mdiDeleteOutline, onClick: excluirEstaOp, perigo: true, oculto: !podeExcluirOp(usuario) },
             ]} />
-            <button type="button" className="acn-opl-x" onClick={fecharEMarcarLido} aria-label="Fechar" title="Fechar"><Icone path={mdiClose} size={20} /></button>
+            <BotaoFechar onClick={fecharEMarcarLido} />
           </div>
         </header>
 

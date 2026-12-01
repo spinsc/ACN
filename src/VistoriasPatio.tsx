@@ -6,7 +6,7 @@ import { confirmarRemocao } from './Feedback';
 import React, { useState, useEffect, useRef } from 'react';
 import { DemandaFooter } from './AcnTabShared';
 import { logChange, useFieldHighlight, useUnreadMap } from './AuditSystem';
-import { hojeISO, diaISO, Faixa, Botao, Selo, type Familia } from './Interface';
+import { hojeISO, diaISO, Faixa, Botao, BotaoTirarFoto, Selo, type Familia } from './Interface';
 import { confirmar } from './Feedback';
 import Icone from './Icone';
 import { mdiCarSearchOutline, mdiMapMarkerPath, mdiHistory, mdiFilePdfBox, mdiLink } from '@mdi/js';
@@ -591,7 +591,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
                 {fotos.map((f,i) => (
                   <div key={i} className="acn-vis-miniatura">
                     <img src={URL.createObjectURL(f)} alt="foto" className="acn-vis-mini" />
-                    <button type="button" className="acn-vis-x" title="Tirar esta foto" onClick={async ()=>{ if (!await confirmarRemocao('esta foto')) return; setFotos(p=>p.filter((_,j)=>j!==i)); }}>x</button>
+                    <BotaoTirarFoto onClick={async ()=>{ if (!await confirmarRemocao('esta foto')) return; setFotos(p=>p.filter((_,j)=>j!==i)); }} />
                   </div>
                 ))}
                 {fotos.length < 6 && (
