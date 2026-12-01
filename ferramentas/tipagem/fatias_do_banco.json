@@ -210,6 +210,8 @@
     "funcoes": [
       "licitacao_aditivo_cancelar",
       "licitacao_aditivo_gravar",
+      "licitacao_documento_cancelar",
+      "licitacao_documento_gravar",
       "licitacao_empenho_cancelar",
       "licitacao_empenho_gravar",
       "licitacao_entrega_cancelar",
@@ -224,6 +226,8 @@
     "retornos": {
       "licitacao_aditivo_cancelar": "Record<string, any>",
       "licitacao_aditivo_gravar": "Record<string, any>",
+      "licitacao_documento_cancelar": "Record<string, any>",
+      "licitacao_documento_gravar": "Record<string, any>",
       "licitacao_empenho_cancelar": "Record<string, any>",
       "licitacao_empenho_gravar": "Record<string, any>",
       "licitacao_entrega_cancelar": "Record<string, any>",

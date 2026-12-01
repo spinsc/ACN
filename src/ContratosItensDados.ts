@@ -5,6 +5,9 @@
 // de uma vez, com o preço só para quem vê valores. Os aditivos são gravados por `ContratosAditivosDados.ts`.
 // L4b (01/12/2026): a mesma leitura traz as notas fiscais da ata (`notas`; o valor da nota e o recebido só para quem vê valores); resposta sem a lista de notas vale como leitura incompleta, nunca como
 // "nenhuma nota". As notas são gravadas por `ContratosNotasDados.ts` (`licitacao_nota_gravar` e `licitacao_nota_cancelar`).
+// L4c (01/12/2026): a mesma leitura traz os documentos da ata (`documentos`: só os que a pessoa pode ver) e QUANTOS ela não vê (`documentos_ocultos`: os que mostram valores, para quem não tem a caixa
+// "Ver valores"); resposta sem a lista de documentos ou sem esse número vale como leitura incompleta, nunca como "nenhum documento". O PDF e o XML da nota (`pdf_arquivo`, `xml_arquivo`…) agora
+// também só vêm para quem vê valores. Os documentos são gravados por `ContratosDocumentosDados.ts` (`licitacao_documento_gravar` e `licitacao_documento_cancelar`).
 // A GRAVAÇÃO só passa pelas funções do banco `licitacao_itens_gravar`, `licitacao_empenho_gravar`, `licitacao_empenho_cancelar`, `licitacao_entrega_gravar` e `licitacao_entrega_cancelar`
 // (tudo ou nada, travam o instrumento, conferem o saldo e o que falta entregar, a trava por `atualizado_em` e o "Ver valores"): as tabelas não têm política de escrita.
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -18,6 +21,8 @@ import type { Aditivo } from './ContratosAditivos';
 import { normalizarAditivo } from './ContratosAditivosDados';
 import type { Nota } from './ContratosNotas';
 import { normalizarNota } from './ContratosNotasDados';
+import type { DocumentoDaAta } from './ContratosDocumentos';
+import { normalizarDocumento } from './ContratosDocumentosDados';
 import type { Json } from './banco/tipos.licitacoes';
 
 const numeroOuNulo = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number(v));
@@ -71,19 +76,31 @@ export type DetalheDoInstrumento = {
   aditivos: Aditivo[];
   /** As notas fiscais da ata (ativas e canceladas), a mais nova primeiro; o valor da nota e o recebido só vêm para quem vê valores. L4b. */
   notas: Nota[];
+  /** Os documentos da ata (ativos e cancelados) que esta pessoa pode ver, o mais novo primeiro. L4c. */
+  documentos: DocumentoDaAta[];
+  /** Quantos documentos ATIVOS esta pessoa não vê (mostram valores e ela não tem a caixa "Ver valores"); 0 para quem vê valores. A tela diz só "N documentos ocultos". L4c. */
+  documentosOcultos: number;
   /** O banco diz se esta pessoa vê valores (quem não vê recebe tudo sem a chave de preço). */
   veValores: boolean;
 };
 export type LeituraDoDetalhe = { detalhe: DetalheDoInstrumento | null; erro: string };
 
-/** Os itens, os empenhos (com as linhas), os aditivos e as notas fiscais de uma ata ou de um contrato, numa chamada só. Resposta sem a lista de aditivos ou de notas é leitura incompleta (nunca "nenhum aditivo", nunca "nenhuma nota"). */
+/** Os itens, os empenhos (com as linhas), os aditivos, as notas fiscais e os documentos de uma ata ou de um contrato, numa chamada só. Resposta sem a lista de aditivos, de notas ou de documentos é leitura incompleta (nunca "nenhum aditivo", "nenhuma nota" ou "nenhum documento"). */
 export async function lerDetalheDoInstrumento(instrumentoId: string): Promise<LeituraDoDetalhe> {
   try {
     const { data, error } = await supabase.rpc('licitacao_instrumento_detalhe', { p_id: instrumentoId });
     if (error) return { detalhe: null, erro: explicarErroDoBanco(error) };
     const d: any = data;
-    if (!d || !Array.isArray(d.itens) || !Array.isArray(d.empenhos) || !Array.isArray(d.aditivos) || !Array.isArray(d.notas)) return { detalhe: null, erro: 'O banco não respondeu o que era esperado.' };
-    return { detalhe: { itens: d.itens.map(normalizarItem), empenhos: d.empenhos.map(normalizarEmpenho), aditivos: d.aditivos.map(normalizarAditivo), notas: d.notas.map(normalizarNota), veValores: d.ve_valores === true }, erro: '' };
+    if (!d || !Array.isArray(d.itens) || !Array.isArray(d.empenhos) || !Array.isArray(d.aditivos) || !Array.isArray(d.notas) || !Array.isArray(d.documentos) || typeof d.documentos_ocultos !== 'number') {
+      return { detalhe: null, erro: 'O banco não respondeu o que era esperado.' };
+    }
+    return {
+      detalhe: {
+        itens: d.itens.map(normalizarItem), empenhos: d.empenhos.map(normalizarEmpenho), aditivos: d.aditivos.map(normalizarAditivo), notas: d.notas.map(normalizarNota),
+        documentos: d.documentos.map(normalizarDocumento), documentosOcultos: Math.max(0, Math.floor(d.documentos_ocultos)), veValores: d.ve_valores === true,
+      },
+      erro: '',
+    };
   } catch (e: any) {
     return { detalhe: null, erro: String(e?.message || 'sem resposta') };
   }

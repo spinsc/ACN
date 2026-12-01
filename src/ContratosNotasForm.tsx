@@ -2,9 +2,10 @@
 // A nota é lançada à mão contra UM empenho (e, se a pessoa quiser, contra a entrega dele que ela cobre); o PDF e o XML dela sobem ao bucket privado, na pasta desta ata, ANTES da gravação (e o
 // arquivo já enviado é reaproveitado se o banco recusar a nota e a pessoa tentar de novo). O pagamento são três campos (previsto até, pago em e valor recebido) e a situação (A receber, Atrasada,
 // Paga) é derivada deles: aqui só se mostra, sem alerta. Valor da nota e valor recebido só aparecem e só vão ao banco para quem vê valores.
+// L4c (01/12/2026): o PDF e o XML trazem o valor da nota, então só quem vê valores os vê e os anexa (o banco recusa os outros, LN031): para os outros a janela diz isso e nem mostra o campo.
 // Na EDIÇÃO só vai ao banco o que mudou (o banco só mexe no que vem na chave). O empenho da nota não se muda: para trocar, cancela-se a nota e lança-se outra. Nada se apaga; a nota paga não se
 // cancela de uma vez (tire o pagamento antes). Gravar: só pelas funções do banco, e a janela só se fecha quando o banco confirmou.
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { mdiCancel, mdiClose, mdiContentSaveOutline, mdiFileDocumentOutline, mdiFilePlusOutline, mdiPaperclip } from '@mdi/js';
 import { Botao, Faixa, Selo, hojeISO } from './Interface';
 import Icone from './Icone';
@@ -126,6 +127,13 @@ export function ModalDaNota({ instrumento, empenhos, notas, nota, empenhoInicial
   const empenhoDaNota = empenhos.find(e => e.id === (nota ? nota.empenho_id : form.empenho_id));
   const opcoesDeEmpenho = nota ? empenhos.filter(e => e.id === nota.empenho_id) : empenhos.filter(e => e.situacao === 'ativo');
   const entregas = useMemo(() => entregasParaANota(empenhoDaNota, nota ? nota.entrega_id : null), [empenhoDaNota, nota]);
+  // Achado ao testar os documentos (D6, 01/12/2026), o mesmo defeito vale aqui: depois de "Ler os dados de novo" a entrega escolhida pode ter saído da lista (outra pessoa a cancelou). O campo cai em
+  // "Nenhuma entrega em especial" na tela, mas o valor guardado seguia o da entrega cancelada e a nota era recusada de novo por um motivo que a pessoa não via (e escolher "Nenhuma" não muda nada, porque
+  // já é o que o campo mostra). Aqui o valor volta ao de partida da janela (o da nota que está sendo corrigida, ou nenhum): o que se vê no campo é o que vai ao banco.
+  useEffect(() => {
+    if (!form.entrega_id || entregas.some(g => g.id === form.entrega_id)) return;
+    setForm(f => (f.entrega_id && !entregas.some(g => g.id === f.entrega_id) ? { ...f, entrega_id: inicial.current.entrega_id } : f));
+  }, [entregas, form.entrega_id]);
   const semEmpenho = !editando ? motivoQueNaoLancaNota(empenhos) : '';
   const porqueNaoCancela = nota && !cancelada ? motivoQueNaoCancelaANota(nota) : '';
   const pagamento = nota && cancelada ? null : textoDoPagamento({ situacao: 'ativa', pago_em: form.pago_em.trim() || null, pagamento_previsto_em: form.pagamento_previsto_em.trim() || null }, hoje);
@@ -164,9 +172,10 @@ export function ModalDaNota({ instrumento, empenhos, notas, nota, empenhoInicial
     if (emAcao.current) return;
     emAcao.current = true; setSalvando(true); setErro(''); setReleitura('');
     try {
-      const doPdf = await prepararArquivo('pdf', pdf);
+      // quem não vê valores nem tem o campo do arquivo na janela: o PDF e o XML da nota trazem o valor e o banco os recusa dele
+      const doPdf = verValores ? await prepararArquivo('pdf', pdf) : undefined;
       if (doPdf === 'falhou') return;
-      const doXml = await prepararArquivo('xml', xml);
+      const doXml = verValores ? await prepararArquivo('xml', xml) : undefined;
       if (doXml === 'falhou') return;
       const r = await gravarNota(nota ? nota.id : null, payloadDaNota(form, { original: nota, veValores: verValores, pdf: doPdf, xml: doXml }), nota ? nota.atualizado_em : null);
       if (!r.ok) { aposRecusa(r, 'O banco não confirmou a gravação.'); return; }
@@ -207,7 +216,7 @@ export function ModalDaNota({ instrumento, empenhos, notas, nota, empenhoInicial
         <div className="acn-modal-corpo acn-form-cheio">
           <p className="acn-ajuda acn-ct-origem">
             Da <strong>{nomeDoInstrumento(instrumento)}</strong>{instrumento.orgao_gerenciador ? ` · ${instrumento.orgao_gerenciador}` : ''}.
-            {!editando && ' A nota fiscal é lançada contra um empenho: diga qual é, o número, o dia da emissão e, quando houver, o pagamento. Os arquivos da nota (PDF e XML) são opcionais e ficam guardados com segurança.'}
+            {!editando && ` A nota fiscal é lançada contra um empenho: diga qual é, o número, o dia da emissão e, quando houver, o pagamento.${verValores ? ' Os arquivos da nota (PDF e XML) são opcionais e ficam guardados com segurança.' : ''}`}
           </p>
 
           {cancelada && nota && (
@@ -272,14 +281,18 @@ export function ModalDaNota({ instrumento, empenhos, notas, nota, empenhoInicial
             )}
           </fieldset>
 
-          <fieldset className="acn-ct-grupo" disabled={somenteLeitura}>
-            <legend>Arquivos da nota</legend>
-            <CampoDoArquivo tipo="pdf" atual={nota && nota.pdf_arquivo ? { arquivo: nota.pdf_arquivo, nome: nota.pdf_nome } : null} escolha={pdf} erro={erroDeArquivo.pdf} desligado={somenteLeitura}
-              aoEscolher={f => escolherArquivo('pdf', f)} aoMudarEscolha={e => mudarEscolha('pdf', e)} />
-            <CampoDoArquivo tipo="xml" atual={nota && nota.xml_arquivo ? { arquivo: nota.xml_arquivo, nome: nota.xml_nome } : null} escolha={xml} erro={erroDeArquivo.xml} desligado={somenteLeitura}
-              aoEscolher={f => escolherArquivo('xml', f)} aoMudarEscolha={e => mudarEscolha('xml', e)} />
-            {!somenteLeitura && <p className="acn-ajuda">Cada arquivo tem até 20 MB. Eles só abrem para quem entrou no sistema e ficam nesta nota, na pasta {ehAta ? 'da ata' : 'do contrato'}.</p>}
-          </fieldset>
+          {verValores ? (
+            <fieldset className="acn-ct-grupo" disabled={somenteLeitura}>
+              <legend>Arquivos da nota</legend>
+              <CampoDoArquivo tipo="pdf" atual={nota && nota.pdf_arquivo ? { arquivo: nota.pdf_arquivo, nome: nota.pdf_nome ?? null } : null} escolha={pdf} erro={erroDeArquivo.pdf} desligado={somenteLeitura}
+                aoEscolher={f => escolherArquivo('pdf', f)} aoMudarEscolha={e => mudarEscolha('pdf', e)} />
+              <CampoDoArquivo tipo="xml" atual={nota && nota.xml_arquivo ? { arquivo: nota.xml_arquivo, nome: nota.xml_nome ?? null } : null} escolha={xml} erro={erroDeArquivo.xml} desligado={somenteLeitura}
+                aoEscolher={f => escolherArquivo('xml', f)} aoMudarEscolha={e => mudarEscolha('xml', e)} />
+              {!somenteLeitura && <p className="acn-ajuda">Cada arquivo tem até 20 MB. Eles ficam nesta nota, na pasta {ehAta ? 'da ata' : 'do contrato'}, e só abrem para quem tem a caixa "Ver valores" (o PDF e o XML trazem o valor da nota).</p>}
+            </fieldset>
+          ) : (
+            <p className="acn-ajuda">O PDF e o XML da nota trazem o valor da nota: só quem tem a caixa "Ver valores" os vê e os anexa.</p>
+          )}
 
           <fieldset className="acn-ct-grupo" disabled={somenteLeitura}>
             <legend>Observação</legend>

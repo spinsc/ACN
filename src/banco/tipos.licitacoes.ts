@@ -2514,6 +2514,14 @@ export type Database = {
         Args: { p_atualizado_em?: string; p_dados: Json; p_id: string }
         Returns: Record<string, any>
       }
+      licitacao_documento_cancelar: {
+        Args: { p_atualizado_em?: string; p_id: string; p_motivo: string }
+        Returns: Record<string, any>
+      }
+      licitacao_documento_gravar: {
+        Args: { p_atualizado_em?: string; p_dados: Json; p_id: string }
+        Returns: Record<string, any>
+      }
       licitacao_empenho_cancelar: {
         Args: { p_atualizado_em?: string; p_id: string; p_motivo: string }
         Returns: Record<string, any>

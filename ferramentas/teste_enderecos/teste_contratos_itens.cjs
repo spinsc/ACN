@@ -13,6 +13,10 @@
 // da ata e na quantidade registrada dos itens como o banco faz, e a leitura da página (`licitacao_instrumento_detalhe`) passou a trazer `aditivos`; os cenários A1 a A8 conferem a aba "Histórico" (números,
 // filtros e tabela), a prorrogação, o aditivo de quantidade (a prévia ao vivo, o que a tela recusa, o que vai ao banco e o aviso do banco), ver, corrigir e cancelar (com a ordem dos aditivos de prazo e o saldo
 // de empenho que trava o cancelamento), as recusas do banco e a trava do fim da vigência na janela de edição da ata; A9 é o layout.
+// L4c (01/12/2026): o mesmo servidor de mentira também guarda os DOCUMENTOS da ata (PDF assinado, nota de empenho, termo aditivo, garantia, ofício, comprovante e outros) e responde às duas funções novas
+// (`licitacao_documento_gravar` e `licitacao_documento_cancelar`); a leitura da página passou a trazer `documentos` (só os que a pessoa pode ver) e `documentos_ocultos` (quantos ativos ela NÃO vê, porque
+// mostram valores). O PDF e o XML das notas agora só vêm para quem vê valores (o N12 confere). Os cenários D1 a D9 conferem a aba, os filtros, a janela de anexar (o arquivo sobe ao bucket privado antes da
+// gravação), corrigir, cancelar, as recusas do banco, a leitura incompleta, a pessoa sem "Ver valores" e o layout.
 // Como rodar (com o servidor de desenvolvimento DESTA pasta de pé; o 5199 costuma ser de outra pasta de trabalho, confira):
 //   $env:BASE = "http://localhost:5173/ACN/"; $env:NODE_PATH = "<pasta>\node_modules"; node teste_contratos_itens.cjs ["^S3"]
 process.env.BASE = process.env.BASE || 'http://localhost:5173/ACN/';
@@ -39,10 +43,12 @@ const glid = (n) => uuid(500 + n);       // as linhas das entregas
 const aid = (n) => uuid(600 + n);        // os aditivos (L4a)
 const alid = (n) => uuid(700 + n);       // as linhas dos aditivos de quantidade
 const nid = (n) => uuid(800 + n);        // as notas fiscais (L4b)
+const did = (n) => uuid(900 + n);        // os documentos (L4c)
 const STAMP0 = '2026-11-01T12:00:00.000001+00:00';
 const STAMP_G = '2026-11-20T12:00:00.000001+00:00';   // o carimbo das entregas semeadas
 const STAMP_A = '2026-11-22T12:00:00.000001+00:00';   // o carimbo dos aditivos semeados
 const STAMP_N = '2026-11-28T12:00:00.000001+00:00';   // o carimbo das notas semeadas
+const STAMP_D = '2026-11-29T12:00:00.000001+00:00';   // o carimbo dos documentos semeados
 /** A chave que diz se duas notas são a mesma (a conta da função `licitacao_nota_chave` do banco, escrita de novo aqui de propósito: o teste não pode usar o código que está testando). */
 const chaveDaNotaDeMentira = (p) => { const x = String(p ?? '').trim(); return /^[0-9]+$/.test(x) ? (x.replace(/^0+/, '') || '0') : x.toLowerCase(); };
 
@@ -81,6 +87,11 @@ function novoServidor({ veValores = true } = {}) {
     notas: [],
     respostaDaProximaNota: null, respostaDoProximoCancelamentoDeNota: null, aoRecusarNota: null,
     envios: [], assinaturas: [], falharEnvio: null, semChaveDeNotas: false,
+    /** L4c: os documentos de todas as atas e contratos (cada um aponta para o seu instrumento), as respostas combinadas das duas funções novas e as duas leituras defeituosas
+     *  (`semChaveDeDocumentos` = a leitura que chega sem a lista; `ocultosQueNaoEhNumero` = a leitura que chega com o número de ocultos em texto) */
+    documentos: [],
+    respostaDoProximoDocumento: null, respostaDoProximoCancelamentoDeDocumento: null, aoRecusarDocumento: null,
+    semChaveDeDocumentos: false, ocultosQueNaoEhNumero: false,
     instrumentos: [
       { ...base, id: ATA, licitacao_id: V[0].id, tipo: 'ata_srp', numero: '001/2026', orgao_gerenciador: 'Órgão Alfa Teste', empresa: 'ACN', vigencia_fim: dia(200), situacao: 'em_vigor',
         aceita_adesao: true, limite_adesao_pct: 50, limite_adesoes_total_x: 2, historico: [{ em: STAMP0, por: 'Fulano', acao: 'criado' }] },
@@ -120,7 +131,10 @@ function novoServidor({ veValores = true } = {}) {
   ];
 
   const semPreco = (x) => { if (S.veValores) return x; const { valor_unitario, ...resto } = x; return resto; };
-  const anotar = (instrumentoId, texto, acao) => { const i = S.instrumentos.find(x => x.id === instrumentoId); i.historico = [...(i.historico || []), { em: carimbo(), por: 'ZZTESTE', acao, texto }]; };
+  // L4c: o nome do tipo nas frases do histórico (a função `licitacao_documento_tipo_rotulo` do banco: sem o "(NE)" que a tela põe no nome da nota de empenho)
+  const TIPOS_DO_BANCO = { ata_contrato: 'Ata ou contrato assinado', nota_empenho: 'Nota de empenho', termo_aditivo: 'Termo aditivo', garantia: 'Garantia contratual', oficio: 'Ofício ou autorização', comprovante_entrega: 'Comprovante de entrega ou recebimento', outro: 'Outro' };
+  const rotuloDoTipoNoBanco = (t) => TIPOS_DO_BANCO[t] || t || '?';
+  const anotar =(instrumentoId, texto, acao) => { const i = S.instrumentos.find(x => x.id === instrumentoId); i.historico = [...(i.historico || []), { em: carimbo(), por: 'ZZTESTE', acao, texto }]; };
 
   // ── L3b: a conta do que falta entregar (pedido − o que as entregas ATIVAS já levaram), a mesma do banco ──
   const levouDoItem = (empenhoId, itemId, ignorar = null) => S.entregas
@@ -139,8 +153,9 @@ function novoServidor({ veValores = true } = {}) {
     return a;
   };
 
-  // L4b: o dinheiro da nota (o valor dela e o recebido) só vem para quem vê valores, como no banco (a tabela-irmã de acesso restrito)
-  const semDinheiro = (x) => { if (S.veValores) return x; const { valor_total, valor_pago, ...resto } = x; return resto; };
+  // L4b: o dinheiro da nota (o valor dela e o recebido) só vem para quem vê valores, como no banco (a tabela-irmã de acesso restrito).
+  // L4c: o PDF e o XML da nota também moram nessa tabela-irmã (mostram o valor): quem não vê valores recebe a nota SEM as quatro chaves dos arquivos
+  const semDinheiro = (x) => { if (S.veValores) return x; const { valor_total, valor_pago, pdf_arquivo, pdf_nome, xml_arquivo, xml_nome, ...resto } = x; return resto; };
   S.detalheDe = (id) => {
     const d = {
       ve_valores: S.veValores,
@@ -151,8 +166,14 @@ function novoServidor({ veValores = true } = {}) {
       // L4b: e as notas fiscais, a mais nova (pelo dia da emissão e, no mesmo dia, pelo lançamento) primeiro; sem a lista a tela também diz que o banco não respondeu o esperado
       notas: S.notas.filter(n => n.instrumento_id === id)
         .sort((a, b) => (a.data_emissao < b.data_emissao ? 1 : a.data_emissao > b.data_emissao ? -1 : 0) || (a.criado_em < b.criado_em ? 1 : a.criado_em > b.criado_em ? -1 : 0)).map(semDinheiro),
+      // L4c: e os documentos: o banco entrega só os que a pessoa pode ver (o que mostra valores fica escondido de quem não vê valores) e diz QUANTOS ativos ela não vê, só o número
+      documentos: S.documentos.filter(x => x.instrumento_id === id && (S.veValores || !x.mostra_valores))
+        .sort((a, b) => (a.criado_em < b.criado_em ? 1 : a.criado_em > b.criado_em ? -1 : 0) || (a.id < b.id ? -1 : 1)),
+      documentos_ocultos: S.veValores ? 0 : S.documentos.filter(x => x.instrumento_id === id && x.mostra_valores && x.situacao === 'ativo').length,
     };
     if (S.semChaveDeNotas) delete d.notas;
+    if (S.semChaveDeDocumentos) delete d.documentos;
+    if (S.ocultosQueNaoEhNumero) d.documentos_ocultos = 'muitos';
     return d;
   };
   // a mesma conta da função `licitacao_instrumentos_saldos` (só os itens ativos); a L3b acrescentou o resumo das entregas (empenho ATIVO com item por entregar, atrasado, e o prazo mais antigo dos em aberto)
@@ -449,6 +470,8 @@ function novoServidor({ veValores = true } = {}) {
       if (inserindo || tem('pagamento_previsto_em')) novo.pagamento_previsto_em = txt(d.pagamento_previsto_em);
       if (inserindo || tem('pago_em')) novo.pago_em = txt(d.pago_em);
       if (inserindo || tem('observacao')) novo.observacao = txt(d.observacao);
+      // L4c: o PDF e o XML da nota mostram o valor: quem não vê valores não os anexa, não troca e não retira (o banco recusa com LN031; a tela nem manda as chaves)
+      if (!S.veValores && (tem('pdf_arquivo') || tem('pdf_nome') || tem('xml_arquivo') || tem('xml_nome'))) return recusa('LN031', 'O PDF e o XML da nota mostram o valor: só quem tem a caixa "Ver valores" os anexa, troca ou retira.');
       const prefixo = `privado:licitacoes/${ins.licitacao_id}/instrumentos/${ins.id}/notas/`;
       for (const t of ['pdf', 'xml']) {
         if (!(inserindo || tem(`${t}_arquivo`))) continue;
@@ -551,6 +574,128 @@ function novoServidor({ veValores = true } = {}) {
         historico: [...n.historico, { em: agora, por: 'ZZTESTE', acao: 'cancelada', motivo, texto: `cancelou a nota (${motivo})` }] });
       anotar(n.instrumento_id, `cancelou a nota ${n.numero}${n.serie ? ` (série ${n.serie})` : ''} do empenho ${emp ? emp.numero_ne : '?'} (${motivo})`, 'nota_cancelada');
       return { body: { ok: true, id: n.id, atualizado_em: agora } };
+    }
+    // ── L4c: os documentos (o que o banco faz: a ligação opcional com UM registro da MESMA ata, o documento que mostra valores só para quem vê valores, o aviso da ata assinada repetida e os textos do
+    //    histórico, que nunca dizem o título de um documento restrito; as frases e os códigos são os do SQL) ──
+    if (/\/rest\/v1\/rpc\/licitacao_documento_gravar/.test(url)) {
+      const c = JSON.parse(corpo); S.chamadas.push({ funcao: 'documento', corpo: c });
+      if (S.respostaDoProximoDocumento) {
+        const r = S.respostaDoProximoDocumento; S.respostaDoProximoDocumento = null;
+        if (S.aoRecusarDocumento) { const f = S.aoRecusarDocumento; S.aoRecusarDocumento = null; f(); }
+        return r.__http ? r.__http : { body: r };
+      }
+      const d = c.p_dados || {}, tem = (k) => Object.prototype.hasOwnProperty.call(d, k);
+      const recusa = (codigo, erro, reler = false) => ({ body: { ok: false, codigo, erro, reler } });
+      const txt = (v) => { const x = String(v ?? '').trim(); return x === '' ? null : x; };
+      const inserindo = c.p_id === null;
+      let antes = null, novo, ins;
+      if (inserindo) {
+        ins = S.instrumentos.find(i => i.id === txt(d.instrumento_id));
+        if (!ins) return recusa('LD001', 'Não achei esta ata ou contrato (talvez a lista esteja antiga). Releia e faça de novo.', true);
+        novo = { id: did(90 + S.documentos.length), instrumento_id: ins.id, situacao: 'ativo', tipo: null, titulo: '', observacao: null, mostra_valores: true, empenho_id: null, entrega_id: null, aditivo_id: null, nota_id: null, arquivo: null, arquivo_nome: null };
+      } else {
+        antes = S.documentos.find(x => x.id === c.p_id);
+        // o documento que o banco esconde de quem não vê valores "não existe" para essa pessoa
+        if (!antes || (antes.mostra_valores && !S.veValores)) return recusa('LD002', 'Não achei este documento (talvez a lista esteja antiga). Releia e faça de novo.', true);
+        ins = S.instrumentos.find(i => i.id === antes.instrumento_id);
+        if (antes.situacao === 'cancelado') return recusa('LD004', 'Este documento está cancelado e não se edita.', true);
+        if (c.p_atualizado_em && antes.atualizado_em !== c.p_atualizado_em) return recusa('LD003', 'Outra pessoa mexeu neste documento depois que você abriu. Releia e faça de novo.', true);
+        novo = { ...antes };
+      }
+      if (inserindo || tem('tipo')) novo.tipo = String(d.tipo ?? '').trim().toLowerCase();
+      if (!Object.keys(TIPOS_DO_BANCO).includes(novo.tipo)) return recusa('LD012', 'Escolha o tipo do documento.');
+      if (inserindo || tem('titulo')) novo.titulo = String(d.titulo ?? '').trim();
+      if (inserindo || tem('observacao')) novo.observacao = txt(d.observacao);
+      // se a tela não disser, o documento é escondido (o erro para o lado seguro); os quatro primeiros tipos sempre mostram valores
+      if (inserindo || tem('mostra_valores')) novo.mostra_valores = d.mostra_valores === undefined || d.mostra_valores === null ? true : !!d.mostra_valores;
+      if (['ata_contrato', 'nota_empenho', 'termo_aditivo', 'garantia'].includes(novo.tipo)) novo.mostra_valores = true;
+      if (novo.mostra_valores && !S.veValores) return recusa('LD031', 'Este documento mostra valores em reais: só quem tem a caixa "Ver valores" o anexa ou o altera.');
+      if (!novo.titulo) return recusa('LD010', 'Dê um título ao documento.');
+      if (novo.titulo.length > 120) return recusa('LD011', 'O título do documento aceita até 120 letras.');
+      if ((novo.observacao || '').length > 2000) return recusa('LD013', 'A observação aceita até 2.000 letras.');
+      // o arquivo: só vale na pasta DESTA ata (a mesma regra da função `licitacao_nota_arquivo_ok`) e nunca se troca
+      const prefixo = `privado:licitacoes/${ins.licitacao_id}/instrumentos/${ins.id}/documentos/`;
+      if (inserindo) {
+        const ar = txt(d.arquivo);
+        if (ar === null) return recusa('LD024', 'Anexe o arquivo do documento.');
+        if (!ar.startsWith(prefixo) || !/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,159}$/.test(ar.slice(prefixo.length)) || ar.includes('..')) return recusa('LD023', 'O arquivo não está na pasta desta ata ou contrato. Envie o arquivo de novo.');
+        const nome = txt(d.arquivo_nome) || ar.slice(prefixo.length).replace(/^[0-9]+_/, '');
+        if (nome.length > 200) return recusa('LD014', 'O nome do arquivo aceita até 200 letras.');
+        novo.arquivo = ar; novo.arquivo_nome = nome;
+      } else if (tem('arquivo') || tem('arquivo_nome')) return recusa('LD026', 'O arquivo de um documento não se troca: anexe o novo e cancele este.');
+      // a ligação opcional: UM registro da MESMA ata; tirar a ligação é mandar os dois vazios
+      let ligTipo = null, ligRot = null;
+      if (inserindo || tem('ligacao_tipo') || tem('ligacao_id')) {
+        ligTipo = txt(d.ligacao_tipo) ? String(d.ligacao_tipo).trim().toLowerCase() : null;
+        const ligId = txt(d.ligacao_id);
+        if ((ligTipo === null) !== (ligId === null) || (ligTipo !== null && !['empenho', 'entrega', 'aditivo', 'nota'].includes(ligTipo))) return recusa('LD020', 'Escolha o registro a que o documento se liga (empenho, entrega, aditivo ou nota), ou deixe sem ligação.');
+        Object.assign(novo, { empenho_id: null, entrega_id: null, aditivo_id: null, nota_id: null });
+        if (ligTipo === 'empenho') {
+          const e = S.empenhos.find(x => x.id === ligId && x.instrumento_id === ins.id);
+          if (!e) return recusa('LD021', 'Escolha um empenho desta ata ou contrato (talvez a lista de empenhos esteja antiga). Releia e faça de novo.', true);
+          if (e.situacao !== 'ativo' && (inserindo || ligId !== antes.empenho_id)) return recusa('LD022', `O empenho ${e.numero_ne} está cancelado: escolha outro ou deixe o documento sem ligação.`, true);
+          novo.empenho_id = e.id; ligRot = `ao empenho ${e.numero_ne}`;
+        } else if (ligTipo === 'entrega') {
+          const g = S.entregas.find(x => x.id === ligId), e = g && S.empenhos.find(x => x.id === g.empenho_id && x.instrumento_id === ins.id);
+          if (!g || !e) return recusa('LD021', 'Escolha uma entrega desta ata ou contrato (talvez a lista de entregas esteja antiga). Releia e faça de novo.', true);
+          if (g.situacao !== 'ativa' && (inserindo || ligId !== antes.entrega_id)) return recusa('LD022', `A entrega ${g.numero} do empenho ${e.numero_ne} está cancelada: escolha outra ou deixe o documento sem ligação.`, true);
+          novo.entrega_id = g.id; ligRot = `à entrega ${g.numero} do empenho ${e.numero_ne}`;
+        } else if (ligTipo === 'aditivo') {
+          const a = S.aditivos.find(x => x.id === ligId && x.instrumento_id === ins.id);
+          if (!a) return recusa('LD021', 'Escolha um aditivo desta ata ou contrato (talvez a lista de aditivos esteja antiga). Releia e faça de novo.', true);
+          if (a.situacao !== 'ativo' && (inserindo || ligId !== antes.aditivo_id)) return recusa('LD022', `O aditivo ${a.numero} está cancelado: escolha outro ou deixe o documento sem ligação.`, true);
+          novo.aditivo_id = a.id; ligRot = `ao aditivo ${a.numero}`;
+        } else if (ligTipo === 'nota') {
+          const n = S.notas.find(x => x.id === ligId && x.instrumento_id === ins.id);
+          if (!n) return recusa('LD021', 'Escolha uma nota fiscal desta ata ou contrato (talvez a lista de notas esteja antiga). Releia e faça de novo.', true);
+          if (n.situacao !== 'ativa' && (inserindo || ligId !== antes.nota_id)) return recusa('LD022', `A nota ${n.numero} está cancelada: escolha outra ou deixe o documento sem ligação.`, true);
+          novo.nota_id = n.id; ligRot = `à nota ${n.numero}${n.serie ? ` (série ${n.serie})` : ''}`;
+        }
+      }
+      // o aviso: mais de uma ata ou contrato assinado ativo (o substituto entra e o antigo se cancela, com o motivo)
+      const avisos = [];
+      if (novo.tipo === 'ata_contrato' && (inserindo || antes.tipo !== 'ata_contrato')) {
+        const outras = S.documentos.filter(x => x.instrumento_id === ins.id && x.tipo === 'ata_contrato' && x.situacao === 'ativo' && x.id !== novo.id).length;
+        if (outras > 0) avisos.push({ codigo: 'outra_ata_ativa', texto: 'Já existe outro documento ativo do tipo "Ata ou contrato assinado" nesta ata. Se este é o substituto, cancele o antigo (com o motivo). Foi registrado.' });
+      }
+      const agora = carimbo();
+      if (inserindo) {
+        Object.assign(novo, { motivo_cancelamento: null, cancelado_em: null, cancelado_por_nome: null, historico: [{ em: agora, por: 'ZZTESTE', acao: 'anexado', texto: `anexou o documento${ligRot ? `, ligado ${ligRot}` : ''}` }],
+          criado_por_nome: 'ZZTESTE', criado_em: agora, atualizado_por_nome: 'ZZTESTE', atualizado_em: agora });
+        S.documentos.push(novo);
+        // a ata nunca diz o título de um documento que mostra valores (quem lê o histórico pode não ver valores)
+        anotar(ins.id, `anexou ${novo.mostra_valores ? `um documento (${rotuloDoTipoNoBanco(novo.tipo)})` : `o documento «${novo.titulo}» (${rotuloDoTipoNoBanco(novo.tipo)})`}${ligRot ? `, ligado ${ligRot}` : ''}`, 'documento_anexado');
+        return { body: { ok: true, id: novo.id, atualizado_em: agora, avisos } };
+      }
+      // daqui para baixo é a edição: o que mudou, sem número de dinheiro
+      const mudou = [];
+      if (novo.tipo !== antes.tipo) mudou.push('tipo');
+      if (novo.titulo !== antes.titulo) mudou.push('título');
+      if ((novo.observacao ?? null) !== (antes.observacao ?? null)) mudou.push('observação');
+      if (novo.mostra_valores !== antes.mostra_valores) mudou.push('marca "mostra valores"');
+      if ([novo.empenho_id, novo.entrega_id, novo.aditivo_id, novo.nota_id].join('|') !== [antes.empenho_id, antes.entrega_id, antes.aditivo_id, antes.nota_id].join('|')) mudou.push(ligTipo === null ? 'ligação retirada' : `ligado ${ligRot}`);
+      if (!mudou.length) return { body: { ok: true, id: antes.id, atualizado_em: antes.atualizado_em, sem_mudanca: true, avisos: [] } };
+      const rotuloAntes = rotuloDoTipoNoBanco(antes.tipo), tituloAntes = antes.titulo, restrito = antes.mostra_valores || novo.mostra_valores;
+      const historico = [...antes.historico, { em: agora, por: 'ZZTESTE', acao: 'editado', campos: mudou, texto: `editou o documento: ${mudou.join(', ')}` }];
+      Object.assign(antes, novo, { historico, atualizado_em: agora, atualizado_por_nome: 'ZZTESTE' });
+      anotar(ins.id, `editou ${restrito ? `um documento (${rotuloAntes})` : `o documento «${tituloAntes}» (${rotuloAntes})`}: ${mudou.join(', ')}`, 'documento_editado');
+      return { body: { ok: true, id: antes.id, atualizado_em: agora, avisos } };
+    }
+    if (/\/rest\/v1\/rpc\/licitacao_documento_cancelar/.test(url)) {
+      const c = JSON.parse(corpo); S.chamadas.push({ funcao: 'cancelar_documento', corpo: c });
+      if (S.respostaDoProximoCancelamentoDeDocumento) { const r = S.respostaDoProximoCancelamentoDeDocumento; S.respostaDoProximoCancelamentoDeDocumento = null; return r.__http ? r.__http : { body: r }; }
+      const recusa = (codigo, erro, reler = false) => ({ body: { ok: false, codigo, erro, reler } });
+      const x = S.documentos.find(d => d.id === c.p_id);
+      if (!x || (x.mostra_valores && !S.veValores)) return recusa('LD002', 'Não achei este documento (talvez a lista esteja antiga). Releia e faça de novo.', true);
+      if (x.situacao === 'cancelado') return recusa('LD041', 'Este documento já está cancelado.');
+      if (c.p_atualizado_em && x.atualizado_em !== c.p_atualizado_em) return recusa('LD003', 'Outra pessoa mexeu neste documento depois que você abriu. Releia e faça de novo.', true);
+      const motivo = String(c.p_motivo ?? '').trim();
+      if (motivo.length < 5) return recusa('LD040', 'Diga o motivo do cancelamento (5 letras ou mais).');
+      const agora = carimbo();
+      Object.assign(x, { situacao: 'cancelado', motivo_cancelamento: motivo, cancelado_em: '2026-12-01T15:30:00+00:00', cancelado_por_nome: 'ZZTESTE', atualizado_em: agora, atualizado_por_nome: 'ZZTESTE',
+        historico: [...x.historico, { em: agora, por: 'ZZTESTE', acao: 'cancelado', motivo, texto: `cancelou o documento (${motivo})` }] });
+      anotar(x.instrumento_id, `cancelou ${x.mostra_valores ? `um documento (${rotuloDoTipoNoBanco(x.tipo)})` : `o documento «${x.titulo}» (${rotuloDoTipoNoBanco(x.tipo)})`} (${motivo})`, 'documento_cancelado');
+      return { body: { ok: true, id: x.id, atualizado_em: agora } };
     }
     // ── L4b: o armazenamento privado (o PDF e o XML da nota sobem antes da gravação; abrir um arquivo pede o endereço assinado na hora do clique) ──
     if (metodo === 'POST' && /\/storage\/v1\/object\/acn-privado\//.test(url)) {
@@ -849,6 +994,40 @@ const PASTA_TEMP = require('os').tmpdir();
 /** Cria um arquivo de mentira (só para o teste "subir"); o conteúdo não importa: o armazenamento é simulado. */
 const arquivoDeMentira = (nome, bytes = 2048) => { const caminho = require('path').join(PASTA_TEMP, nome); fs.writeFileSync(caminho, Buffer.alloc(bytes, 'a')); return caminho; };
 
+// ── L4c: o que os cenários dos documentos usam ──
+// Os documentos da ata (o carimbo de criação é 2026-11-2<k>, então o de número maior é o mais novo; RESTRITO = mostra valores em reais, escondido de quem não vê valores):
+//   1 "Ata assinada" · ata_contrato · RESTRITO · sem ligação                                     5 "Planilha de preços" · outro · RESTRITO (marcado por quem anexou) · sem ligação
+//   2 "NE 2026NE000101" · nota_empenho · RESTRITO · ligado ao empenho 1                          6 "Apólice antiga" · garantia · RESTRITO · CANCELADO ("Apólice trocada pela nova")
+//   3 "Ofício de prorrogação" · oficio · ligado ao aditivo 5 (observação escrita)                7 "Termo do 1º aditivo" · termo_aditivo · RESTRITO · ligado ao aditivo 1
+//   4 "Canhoto da entrega 1" · comprovante_entrega · ligado à entrega 1                          8 "Ofício sobre a nota 1001" · oficio · ligado à nota 1
+//   9 "Contrato assinado" · ata_contrato · RESTRITO · do CONTRATO (outro instrumento: serve para provar que a lista é só da ata aberta)
+// Para quem vê valores a ata tem 7 ativos e 1 cancelado; para quem NÃO vê valores, 3 visíveis (3, 4 e 8), nenhum cancelado e 4 ocultos ativos (1, 2, 5 e 7: o cancelado escondido não entra na conta).
+const semearDocumentos = (S) => {
+  const pref = `privado:licitacoes/${V[0].id}/instrumentos/${ATA}/documentos/`;
+  const prefC = `privado:licitacoes/${V[1].id}/instrumentos/${CONTRATO}/documentos/`;
+  const ne = (k) => S.empenhos.find(e => e.id === eid(k)).numero_ne;
+  const d = (k, instrumento, tipo, titulo, restrito, arquivo, nome, extra = {}) => ({
+    id: did(k), instrumento_id: instrumento, tipo, titulo, observacao: null, mostra_valores: restrito, empenho_id: null, entrega_id: null, aditivo_id: null, nota_id: null,
+    arquivo: `${instrumento === ATA ? pref : prefC}${arquivo}`, arquivo_nome: nome,
+    situacao: 'ativo', motivo_cancelamento: null, cancelado_em: null, cancelado_por_nome: null,
+    historico: [{ em: STAMP_D, por: 'Fulano', acao: 'anexado', texto: 'anexou o documento' }],
+    criado_por_nome: 'Fulano', criado_em: `2026-11-2${k}T12:00:00.000001+00:00`, atualizado_por_nome: 'Fulano', atualizado_em: STAMP_D, ...extra,
+  });
+  const anexou = (ligado) => [{ em: STAMP_D, por: 'Fulano', acao: 'anexado', texto: `anexou o documento, ligado ${ligado}` }];
+  S.documentos = [
+    d(1, ATA, 'ata_contrato', 'Ata assinada', true, '1700000010001_ata-assinada.pdf', 'Ata assinada.pdf'),
+    d(2, ATA, 'nota_empenho', 'NE 2026NE000101', true, '1700000010002_ne-101.pdf', 'NE 101.pdf', { empenho_id: eid(1), historico: anexou(`ao empenho ${ne(1)}`) }),
+    d(3, ATA, 'oficio', 'Ofício de prorrogação', false, '1700000010003_oficio-prorrogacao.pdf', 'Ofício de prorrogação.pdf', { aditivo_id: aid(5), observacao: 'Resposta do órgão ao pedido de prorrogação', historico: anexou('ao aditivo 5') }),
+    d(4, ATA, 'comprovante_entrega', 'Canhoto da entrega 1', false, '1700000010004_canhoto-1.jpg', 'Canhoto 1.jpg', { entrega_id: gid(1), historico: anexou(`à entrega 1 do empenho ${ne(1)}`) }),
+    d(5, ATA, 'outro', 'Planilha de preços', true, '1700000010005_planilha-precos.xlsx', 'Planilha de preços.xlsx'),
+    d(6, ATA, 'garantia', 'Apólice antiga', true, '1700000010006_apolice.pdf', 'Apólice.pdf', { situacao: 'cancelado', motivo_cancelamento: 'Apólice trocada pela nova', cancelado_em: '2026-11-27T14:00:00+00:00', cancelado_por_nome: 'Beltrano',
+      historico: [{ em: STAMP_D, por: 'Fulano', acao: 'anexado', texto: 'anexou o documento' }, { em: '2026-11-27T14:00:00+00:00', por: 'Beltrano', acao: 'cancelado', motivo: 'Apólice trocada pela nova', texto: 'cancelou o documento (Apólice trocada pela nova)' }] }),
+    d(7, ATA, 'termo_aditivo', 'Termo do 1º aditivo', true, '1700000010007_termo-1.pdf', 'Termo 1.pdf', { aditivo_id: aid(1), historico: anexou('ao aditivo 1') }),
+    d(8, ATA, 'oficio', 'Ofício sobre a nota 1001', false, '1700000010008_oficio-nota-1001.pdf', 'Ofício nota 1001.pdf', { nota_id: nid(1), historico: anexou('à nota 1001 (série 1)') }),
+    d(9, CONTRATO, 'ata_contrato', 'Contrato assinado', true, '1700000010009_contrato.pdf', 'Contrato.pdf'),
+  ];
+};
+
 (async () => {
   V = await lerBanco('licitacoes', 'select=id,numero,nome_projeto,status&status=eq.Vencida&order=atualizado_em.desc&limit=5');
   if (V.length < 2) throw new Error('o teste precisa de pelo menos 2 licitações Vencida no banco (só para o instrumento de mentira apontar para elas)');
@@ -860,7 +1039,8 @@ const arquivoDeMentira = (nome, bytes = 2048) => { const caminho = require('path
     await cenario('S1 Itens e saldo: números, tabela, contas por item, filtros e busca', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
       await abrirPagina(page, ATA);
       const abas = await abasDeDentro(page);
-      confere('as abas de dentro mostram as contagens (3 empenhos ativos e 3 itens na lista) e "Empenhos e entregas" abre ativa', abas[0].r === 'Empenhos e entregas' && abas[0].c === '3' && abas[0].ativa && abas[1].r === 'Itens e saldo' && abas[1].c === '3' && !abas[2].c, JSON.stringify(abas));
+      confere('as abas de dentro mostram as contagens (3 empenhos ativos, 3 itens na lista, 0 notas e 0 documentos; o Histórico não tem contagem) e "Empenhos e entregas" abre ativa', abas[0].r === 'Empenhos e entregas' && abas[0].c === '3' && abas[0].ativa && abas[1].r === 'Itens e saldo' && abas[1].c === '3'
+        && abas[2].r === 'Notas fiscais' && abas[2].c === '0' && abas[3].r === 'Documentos' && abas[3].c === '0' && abas[4].r === 'Histórico' && !abas[4].c, JSON.stringify(abas));
       const cabecalho = await page.evaluate(() => { const d = [...document.querySelectorAll('.acn-ct-dado')].map(x => x.innerText.replace(/\s+/g, ' ')); return { saldo: d.find(t => t.startsWith('Saldo dos itens')), selo: [...document.querySelectorAll('.acn-ct-selos')].map(x => x.innerText.replace(/\s+/g, ' ')).join('|') }; });
       confere('o alto da página diz o saldo dos itens ("3 itens · 0 esgotados · 3 empenhos") e não marca "Saldo esgotado"', /3 itens · 0 esgotados · 3 empenhos/.test(cabecalho.saldo || '') && !/Saldo esgotado/.test(cabecalho.selo), JSON.stringify(cabecalho));
       await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
@@ -3010,7 +3190,7 @@ const arquivoDeMentira = (nome, bytes = 2048) => { const caminho = require('path
       let b = await blocos(NOVA_NOTA);
       confere('os dois blocos de arquivo começam vazios: "PDF da nota (DANFE)" e "XML da nota", cada um com o campo de escolher e a dica dos 20 MB',
         b.length === 2 && b[0].rotulo === 'PDF da nota (DANFE)' && b[1].rotulo === 'XML da nota' && b[0].campo === 'Escolher o PDF da nota' && b[1].campo === 'Escolher o XML da nota' && b[0].atual === '' && b[1].atual === ''
-        && (await textoDaJanela(page, NOVA_NOTA)).includes('Cada arquivo tem até 20 MB. Eles só abrem para quem entrou no sistema e ficam nesta nota, na pasta da ata.'), JSON.stringify(b));
+        && (await textoDaJanela(page, NOVA_NOTA)).includes('Cada arquivo tem até 20 MB. Eles ficam nesta nota, na pasta da ata, e só abrem para quem tem a caixa "Ver valores" (o PDF e o XML trazem o valor da nota).'), JSON.stringify(b));
       // ── C: o que a tela recusa ──
       await escolherArquivo(page, NOVA_NOTA, 'Escolher o PDF da nota', txt);
       b = await blocos(NOVA_NOTA);
@@ -3302,16 +3482,18 @@ const arquivoDeMentira = (nome, bytes = 2048) => { const caminho = require('path
         { rot: 'Pagas', val: '1', sub: 'com o dia do pagamento registrado' },
       ]), JSON.stringify(k));
       const cab = await cabecalhos(page, 'Nota');
-      confere('a tabela não tem a coluna "Valor"', JSON.stringify(cab) === JSON.stringify(['Nota', 'Empenho', 'Emissão', 'Pagamento', 'Arquivos', 'Ações']), JSON.stringify(cab));
+      // (L4c: o PDF e o XML da nota mostram o valor, então a coluna "Arquivos" também some para quem não vê valores: o banco nem os entrega)
+      confere('a tabela não tem as colunas "Valor" nem "Arquivos" (o PDF e o XML mostram o valor)', JSON.stringify(cab) === JSON.stringify(['Nota', 'Empenho', 'Emissão', 'Pagamento', 'Ações']), JSON.stringify(cab));
       const l = await linhasDasNotas(page);
       const esperadas = [
-        ['3001 ACN', '2026NE000102', br(dia(-3)), 'A receber sem data prevista', '—', 'Abrir Pagamento'],
-        ['1002 ACN', '2026NE000101', br(dia(-10)), `A receber previsto até ${br(dia(10))} · em 10 dias`, '—', 'Abrir Pagamento'],
-        ['2001 Detech', '2026NE000103', br(dia(-15)), `Paga em ${br(dia(-2))} · 3 dias depois do previsto`, 'PDF', 'Abrir'],
-        ['1001 · série 1 ACN', '2026NE000101 Entrega 1', br(dia(-20)), `Atrasada venceu em ${br(dia(-5))} · há 5 dias`, 'PDF XML', 'Abrir Pagamento'],
+        ['3001 ACN', '2026NE000102', br(dia(-3)), 'A receber sem data prevista', 'Abrir Pagamento'],
+        ['1002 ACN', '2026NE000101', br(dia(-10)), `A receber previsto até ${br(dia(10))} · em 10 dias`, 'Abrir Pagamento'],
+        ['2001 Detech', '2026NE000103', br(dia(-15)), `Paga em ${br(dia(-2))} · 3 dias depois do previsto`, 'Abrir'],
+        ['1001 · série 1 ACN', '2026NE000101 Entrega 1', br(dia(-20)), `Atrasada venceu em ${br(dia(-5))} · há 5 dias`, 'Abrir Pagamento'],
       ];
       confere('as 4 linhas são as mesmas, sem o valor e sem o "recebido" (a 2001 está paga, e a tela não afirma quanto entrou)', l.length === 4 && esperadas.every((e, i) => JSON.stringify(l[i].celulas) === JSON.stringify(e)), JSON.stringify(l.map(r => r.celulas)));
-      confere('nenhum "R$" aparece em toda a aba', !/R\$/.test(await page.$eval('.acn-ct-painel', e => e.innerText)));
+      confere('nenhum "R$" aparece em toda a aba, nenhum link de PDF ou XML e a explicação diz que o PDF e o XML também são só de quem vê valores', !/R\$/.test(await page.$eval('.acn-ct-painel', e => e.innerText))
+        && (await page.$$('.acn-ct-painel .acn-ct-nota-arquivos a')).length === 0 && /PDF e o XML dela mostram dinheiro/.test(await page.$eval('.acn-ct-painel', e => e.innerText)), await page.$eval('.acn-ct-painel', e => e.innerText.slice(-400)));
       await foto(page, 'notas_sem_valores');
       // ── a janela de lançar ──
       await abrirLancarNota(page);
@@ -3319,6 +3501,7 @@ const arquivoDeMentira = (nome, bytes = 2048) => { const caminho = require('path
       confere('a janela de lançar tem só os nove campos que não são dinheiro (sem "Valor da nota" e sem "Valor recebido") e não fala em "R$"',
         !!j0 && JSON.stringify(j0.lab) === JSON.stringify(['Empenho *', 'Entrega que a nota cobre (opcional)', 'Número da nota *', 'Série (opcional)', 'Empresa que emitiu *', 'Dia da emissão *', 'Pagamento previsto até', 'Pago em', 'Observação (opcional)'])
         && !/R\$/.test(await textoDaJanela(page, NOVA_NOTA)), JSON.stringify(j0 && j0.lab));
+      confere('e a janela de lançar não tem os blocos do PDF e do XML (campo de arquivo nenhum) e diz por quê: são só de quem vê valores', await (async () => { const t = await textoDaJanela(page, NOVA_NOTA); return (await page.$$(`${NOVA_NOTA} input[type=file]`)).length === 0 && !/PDF da nota \(DANFE\)|Escolher o (PDF|XML)/.test(t) && t.includes('O PDF e o XML da nota trazem o valor da nota: só quem tem a caixa "Ver valores" os vê e os anexa.'); })(), await textoDaJanela(page, NOVA_NOTA));
       await preencherNota(page, { empenho: eid(1), numero: '1500', emissao: dia(-1), previsto: dia(20) });
       await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 300);
       await esperarSumir(page, NOVA_NOTA); await espera(800);
@@ -3327,7 +3510,7 @@ const arquivoDeMentira = (nome, bytes = 2048) => { const caminho = require('path
         ch.length === 1 && ch[0].corpo.p_id === null && p.numero === '1500' && p.empenho_id === eid(1) && !('valor_total' in p) && !('valor_pago' in p) && (await toasts(page)).some(x => /Nota 1500 lançada\./.test(x)), JSON.stringify(ch));
       const nova = (await linhasDasNotas(page)).find(r => r.celulas[0].startsWith('1500'));
       confere('a lista relida mostra a nota nova sem valor ("A receber previsto até … · em 20 dias") e a aba passa a contar 5',
-        !!nova && JSON.stringify(nova.celulas) === JSON.stringify(['1500 ACN', '2026NE000101', br(dia(-1)), `A receber previsto até ${br(dia(20))} · em 20 dias`, '—', 'Abrir Pagamento']) && (await abasDeDentro(page)).find(a => a.r === 'Notas fiscais').c === '5', JSON.stringify(nova));
+        !!nova && JSON.stringify(nova.celulas) === JSON.stringify(['1500 ACN', '2026NE000101', br(dia(-1)), `A receber previsto até ${br(dia(20))} · em 20 dias`, 'Abrir Pagamento']) && (await abasDeDentro(page)).find(a => a.r === 'Notas fiscais').c === '5', JSON.stringify(nova));
       // ── registrar o pagamento ──
       const J2 = JANELA_DA_NOTA('Nota 1002');
       await abrirNotaDaLista(page, '1002', J2, /^Pagamento$/);
@@ -3404,6 +3587,666 @@ const arquivoDeMentira = (nome, bytes = 2048) => { const caminho = require('path
       confere(`${nome}: com a faixa vermelha que explica por que o empenho não se cancela (e o botão "Ver as notas"), a janela continua cabendo na tela`, boaNaTela(j) && fx.botoes.includes('Ver as notas'), JSON.stringify({ j, fx }));
       await foto(page, `layout_empenho_notas_${n}`);
       await clicarBotao(page, 'Cancelar', `${DE} .acn-modal-rodape`); await espera(300);
+      confere(`${nome}: de volta à lista, sem rolagem lateral`, await semRolagemLateral(page));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeNotas();
+    await cenario('N14 A entrega escolhida sai da lista (outra pessoa a cancelou): o banco recusa (LN023), "Ler os dados de novo" devolve o campo a "Nenhuma entrega em especial" e a nota grava sem a entrega, em vez de ser recusada de novo por um motivo que a pessoa não vê (achado ao testar os documentos, 01/12/2026)', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      const chamou = () => chamadas(S, 'nota').length;
+      await abrirPagina(page, ATA); await abrirAbaDasNotas(page);
+      await abrirLancarNota(page);
+      await preencherNota(page, { empenho: eid(1), entrega: gid(1), numero: '1020', valor: '700' });
+      S.entregas.find(g => g.id === gid(1)).situacao = 'cancelada';   // "outra pessoa" cancelou a entrega depois de a página ser lida
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 1200);
+      let f = await faixaDaJanela(page, NOVA_NOTA);
+      confere('o banco recusa a entrega cancelada (LN023) com a frase dele e o botão "Ler os dados de novo" (a janela segue aberta com o digitado)', f.aberto && f.texto === 'A entrega 1 está cancelada: escolha outra ou deixe a nota sem entrega.' && JSON.stringify(f.botoes) === JSON.stringify(['Ler os dados de novo'])
+        && chamou() === 1 && chamadas(S, 'nota')[0].corpo.p_dados.entrega_id === gid(1), JSON.stringify({ f, n: chamou() }));
+      await clicarBotao(page, 'Ler os dados de novo', `${NOVA_NOTA} .acn-faixa`); await espera(1500);
+      const sel = await campo(page, 'Entrega que a nota cobre (opcional)', NOVA_NOTA);
+      const estado = await page.$eval(sel, el => ({ valor: el.value, texto: el.options[el.selectedIndex] ? el.options[el.selectedIndex].text : '(nenhuma)', ofertas: [...el.options].map(o => o.value) }));
+      confere('depois de ler de novo a entrega cancelada não é mais oferecida e o campo mostra "Nenhuma entrega em especial" (o que ele GUARDA só se prova gravando: a conferência da gravação, abaixo)', estado.valor === '' && /^Nenhuma entrega em especial/.test(estado.texto) && !estado.ofertas.includes(gid(1)), JSON.stringify(estado));
+      confere('o que foi digitado fica (número e valor) e a janela segue aberta', !!(await page.$(NOVA_NOTA)) && (await valorDe(page, 'Número da nota *', NOVA_NOTA)) === '1020' && ['700', '700,00'].includes(await valorDe(page, 'Valor da nota (R$) *', NOVA_NOTA)));
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 300);
+      await esperarSumir(page, NOVA_NOTA); await espera(900);
+      const ult = chamadas(S, 'nota')[chamou() - 1].corpo;
+      confere('na segunda tentativa a nota grava SEM a entrega (entrega_id vazio) e entra na lista', chamou() === 2 && ult.p_dados.numero === '1020' && ult.p_dados.entrega_id === '' && (await linhasDasNotas(page)).some(r => r.celulas[0].startsWith('1020')), JSON.stringify({ ult, n: chamou() }));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  // L4c (01/12/2026): os DOCUMENTOS da ata ou do contrato. O servidor de mentira também guarda os documentos e responde às duas funções novas (`licitacao_documento_gravar` e `licitacao_documento_cancelar`) e à leitura
+  // da página (`licitacao_instrumento_detalhe`, que agora traz só os documentos que a pessoa pode ver e QUANTOS ativos ela não vê). D1 e D2 conferem a aba (quem vê valores e quem não vê), D3 o anexar (o arquivo sobe ao
+  // bucket privado antes da gravação), D4 e D5 corrigir e cancelar, D6 as recusas do banco, D7 a leitura incompleta e D8 o layout. A semente é `semearDocumentos` (o quadro dos documentos está lá em cima).
+  const novoServidorDeDocumentos = (opcoes) => { const S = novoServidor(opcoes); semearEntregas(S); semearAditivos(S); semearNotas(S); semearDocumentos(S); return S; };
+  const NOVO_DOCUMENTO = '[role=dialog][aria-label="Anexar documento"]';
+  /** A janela de um documento que já existe: o nome é o título (com " · cancelado" no cancelado); o título pode ter aspas duplas, por isso as aspas simples no seletor. */
+  const JANELA_DO_DOCUMENTO = (titulo) => `[role=dialog][aria-label='${titulo}']`;
+  const abrirAbaDosDocumentos = async (page) => { await clicarAbaDeDentro(page, 'Documentos'); await espera(500); };
+  const abrirAnexar = async (page) => { await clicarBotao(page, 'Anexar documento', '.acn-ct-painel .acn-ct-barra-acoes'); await page.waitForSelector(NOVO_DOCUMENTO, { timeout: 20000 }); await espera(450); };
+  /** As linhas da tabela da aba "Documentos", uma por documento, com cada coisa que a linha diz (o selo "Restrito", o nome do arquivo, o tipo, a ligação, o dia e quem anexou, a situação e os botões). */
+  const linhasDosDocumentos = (page) => page.evaluate(() => {
+    const n = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+    const t = [...document.querySelectorAll('.acn-ct-painel table')].find(x => x.querySelector('th') && x.querySelector('th').textContent.trim() === 'Documento');
+    if (!t) return null;
+    return [...t.querySelectorAll('tbody tr')].map(tr => {
+      const c = [...tr.children];
+      return { cls: tr.className, titulo: n(c[0].querySelector('strong').innerText), restrito: /Restrito/.test(c[0].innerText), arquivo: n((c[0].querySelector('.acn-ct-nota-arquivos') || {}).innerText),
+        tipo: n(c[1].innerText), ligacao: n(c[2].innerText), anexado: n(c[3].innerText), situacao: n(c[4].innerText), acoes: n(c[5].innerText) };
+    });
+  });
+  const titulosDosDocumentos = async (page) => ((await linhasDosDocumentos(page)) || []).map(r => r.titulo);
+  /** O botão "Abrir" (ou "Ver", se está cancelado) da linha do documento de título `titulo`. */
+  const abrirDocumentoDaLista = async (page, titulo, janela) => {
+    await page.evaluate((t) => {
+      const tr = [...document.querySelectorAll('.acn-ct-painel tbody tr')].find(x => { const s = x.querySelector('td strong'); return !!s && s.innerText.trim() === t; });
+      if (!tr) throw new Error('documento não achado na lista: ' + t);
+      [...tr.querySelectorAll('button')].find(b => /^(Abrir|Ver)$/.test(b.innerText.trim())).click();
+    }, titulo);
+    await page.waitForSelector(janela, { timeout: 20000 }); await espera(400);
+  };
+  /** Preenche a janela do documento (só o que vier em `d`). */
+  const preencherDocumento = async (page, d, dentro = NOVO_DOCUMENTO) => {
+    if (d.tipo !== undefined) await escolher(page, 'Tipo *', d.tipo, dentro);
+    if (d.titulo !== undefined) await digitar(page, 'Título *', d.titulo, dentro);
+    if (d.ligacao !== undefined) await escolher(page, 'Ligado a (opcional)', d.ligacao, dentro);
+    if (d.obs !== undefined) await digitar(page, 'Observação (opcional)', d.obs, dentro);
+    await espera(300);
+  };
+  /** O que o bloco do arquivo mostra: o rótulo, o que está escolhido, o nome do campo de escolher (nulo se não há campo), o erro e os botões. */
+  const blocoDoArquivo = (page, janela) => page.evaluate((s) => {
+    const n = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+    const d = document.querySelector(s); const b = d && d.querySelector('.acn-ct-arquivo'); if (!b) return null;
+    const f = b.querySelector('input[type=file]');
+    return { rotulo: n((b.querySelector('.acn-ct-arquivo-rotulo') || {}).innerText), atual: n((b.querySelector('.acn-ct-arquivo-atual') || {}).innerText), campo: f ? f.getAttribute('aria-label') : null, erro: n((b.querySelector('.acn-txt-erro') || {}).innerText), botoes: [...b.querySelectorAll('button')].map(x => x.innerText.trim()) };
+  }, janela);
+  const faixasInfo = (page, dentro = '.acn-ct-painel') => page.evaluate((d) => [...document.querySelector(d).querySelectorAll('.acn-faixa.tom-info')].map(f => f.innerText.replace(/\s+/g, ' ').trim()), dentro);
+  const opcoesDoCampo = (page, seletor) => page.$eval(seletor, el => [...el.options].map(o => o.text));
+  /** Quantos campos da janela ficam sem nome para quem lê a tela (um rótulo que ENVOLVE o campo, como o da caixa "mostra valores", vale). */
+  const semRotulo = (page, janela) => page.$eval(janela, d => [...d.querySelectorAll('input,select,textarea')].filter(c => !c.getAttribute('aria-label') && (!c.labels || c.labels.length === 0)).length);
+  const marcaDoDocumento = (page, janela) => page.$eval(`${janela} .acn-ct-marca input`, el => ({ marcada: el.checked, desligada: el.disabled })).catch(() => null);
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeDocumentos();
+    await cenario('D1 Documentos, leitura: a aba, o resumo do alto, os números, a tabela, os filtros, a busca, o endereço e o link do arquivo', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      const abas = await abasDeDentro(page);
+      confere('a aba "Documentos" mostra a contagem dos documentos ATIVOS (7: o cancelado não conta e o documento do contrato não entra)', (abas.find(a => a.r === 'Documentos') || {}).c === '7', JSON.stringify(abas));
+      const altos = await page.evaluate(() => [...document.querySelectorAll('.acn-ct-dado')].map(x => x.innerText.replace(/\s+/g, ' ').trim()));
+      const dado = altos.find(t => t.startsWith('Documentos'));
+      confere('o alto da página resume os documentos ("7 documentos · ata ou contrato assinado anexado")', !!dado && dado.includes('7 documentos · ata ou contrato assinado anexado'), JSON.stringify(altos));
+      await abrirAbaDosDocumentos(page);
+      confere('trocar para a aba muda o endereço para "?aba=documentos"', (await hash(page)) === `#/licitacoes/contrato/${ATA}?aba=documentos`, await hash(page));
+      const k = await kpis(page);
+      confere('KPIs: 7 documentos ativos (1 cancelado) e a ata assinada "Anexada" (1 arquivo ativo deste tipo)', JSON.stringify(k) === JSON.stringify([
+        { rot: 'Documentos ativos', val: '7', sub: '1 cancelado' },
+        { rot: 'Ata ou contrato assinado', val: 'Anexada', sub: '1 arquivo ativo deste tipo' },
+      ]), JSON.stringify(k));
+      confere('quem vê valores não recebe o aviso de "documentos ocultos" (não há nenhum para ele)', (await faixasInfo(page)).length === 0, JSON.stringify(await faixasInfo(page)));
+      const cab = await cabecalhos(page, 'Documento');
+      confere('as colunas: documento, tipo, ligado a, anexado, situação e ações', JSON.stringify(cab) === JSON.stringify(['Documento', 'Tipo', 'Ligado a', 'Anexado', 'Situação', 'Ações']), JSON.stringify(cab));
+      let l = await linhasDosDocumentos(page);
+      const ent1 = `Entrega 1 · ${br(dia(-3))} (empenho 2026NE000101)`;
+      const esperadas = [
+        { titulo: 'Ofício sobre a nota 1001', restrito: false, arquivo: 'Ofício nota 1001.pdf', tipo: 'Ofício ou autorização', ligacao: 'Nota 1001 (série 1)', anexado: '28/11/2026 Fulano' },
+        { titulo: 'Termo do 1º aditivo', restrito: true, arquivo: 'Termo 1.pdf', tipo: 'Termo aditivo', ligacao: 'Aditivo 1 "1º Termo Aditivo"', anexado: '27/11/2026 Fulano' },
+        { titulo: 'Planilha de preços', restrito: true, arquivo: 'Planilha de preços.xlsx', tipo: 'Outro', ligacao: '—', anexado: '25/11/2026 Fulano' },
+        { titulo: 'Canhoto da entrega 1', restrito: false, arquivo: 'Canhoto 1.jpg', tipo: 'Comprovante de entrega ou recebimento', ligacao: ent1, anexado: '24/11/2026 Fulano' },
+        { titulo: 'Ofício de prorrogação', restrito: false, arquivo: 'Ofício de prorrogação.pdf', tipo: 'Ofício ou autorização', ligacao: 'Aditivo 5', anexado: '23/11/2026 Fulano' },
+        { titulo: 'NE 2026NE000101', restrito: true, arquivo: 'NE 101.pdf', tipo: 'Nota de empenho (NE)', ligacao: 'Empenho 2026NE000101', anexado: '22/11/2026 Fulano' },
+        { titulo: 'Ata assinada', restrito: true, arquivo: 'Ata assinada.pdf', tipo: 'Ata ou contrato assinado', ligacao: '—', anexado: '21/11/2026 Fulano' },
+      ].map(x => ({ ...x, situacao: 'Ativo', acoes: 'Abrir' }));
+      const igual = (a, b) => JSON.stringify({ ...a, cls: undefined }) === JSON.stringify({ ...b, cls: undefined });
+      confere('a tabela traz os 7 ATIVOS, do mais novo ao mais antigo, cada um com o selo "Restrito" (só os que mostram valores), o nome do arquivo, o tipo, a ligação, o dia e quem anexou', l.length === 7 && esperadas.every((e, i) => igual(l[i], e)) && l.every(r => !/retirado/.test(r.cls)), JSON.stringify(l));
+      confere('a lista é só desta ata (o "Contrato assinado" do outro instrumento não aparece) e diz "7 documentos"', !l.some(r => r.titulo === 'Contrato assinado') && (await contagemDaLista(page)) === '7 documentos', await contagemDaLista(page));
+      await foto(page, 'documentos_lista');
+      const m = await chips(page, 'Mostrar');
+      confere('o filtro "Mostrar" tem Ativos 7 (ligado), Cancelados 1 e Todos 8', !!m && /Ativos\s*7/.test(m[0].t) && m[0].on && /Cancelados\s*1/.test(m[1].t) && /Todos\s*8/.test(m[2].t), JSON.stringify(m));
+      const tipos = await opcoesDoCampo(page, await campo(page, 'Tipo', '.acn-ct-painel'));
+      confere('o filtro "Tipo" lista os sete tipos com a contagem de agora (os ativos)', JSON.stringify(tipos) === JSON.stringify(['Todos os tipos', 'Ata ou contrato assinado (1)', 'Nota de empenho (NE) (1)', 'Termo aditivo (1)', 'Garantia contratual (0)', 'Ofício ou autorização (2)', 'Comprovante de entrega ou recebimento (1)', 'Outro (1)']), JSON.stringify(tipos));
+      // ── os filtros ──
+      await clicarChip(page, 'Mostrar', 'Cancelados 1'); await espera(300);
+      l = await linhasDosDocumentos(page);
+      confere('"Cancelados" mostra só a apólice antiga, apagada, com o selo "Cancelado", o selo "Restrito" e o botão "Ver"', l.length === 1 && l[0].titulo === 'Apólice antiga' && /retirado/.test(l[0].cls) && l[0].situacao === 'Cancelado' && l[0].restrito && l[0].acoes === 'Ver' && l[0].tipo === 'Garantia contratual', JSON.stringify(l));
+      await clicarChip(page, 'Mostrar', 'Todos 8'); await espera(300);
+      confere('"Todos" mostra os 8 (os cancelados no meio, pelo dia em que foram anexados)', (await titulosDosDocumentos(page)).length === 8 && (await titulosDosDocumentos(page)).indexOf('Apólice antiga') === 2, JSON.stringify(await titulosDosDocumentos(page)));
+      await clicarChip(page, 'Mostrar', 'Ativos 7'); await espera(300);
+      await escolher(page, 'Tipo', 'oficio', '.acn-ct-painel'); await espera(300);
+      confere('o filtro "Tipo: Ofício ou autorização" deixa os 2 ofícios e a contagem dos chips acompanha o tipo (Ativos 2, Cancelados 0, Todos 2)', JSON.stringify(await titulosDosDocumentos(page)) === JSON.stringify(['Ofício sobre a nota 1001', 'Ofício de prorrogação'])
+        && /Ativos\s*2/.test((await chips(page, 'Mostrar'))[0].t) && /Cancelados\s*0/.test((await chips(page, 'Mostrar'))[1].t) && /Todos\s*2/.test((await chips(page, 'Mostrar'))[2].t), JSON.stringify(await chips(page, 'Mostrar')));
+      await clicarBotao(page, 'Limpar filtros', '.acn-ct-painel'); await espera(300);
+      confere('"Limpar filtros" volta aos 7 ativos de todos os tipos', (await titulosDosDocumentos(page)).length === 7 && (await valorDe(page, 'Tipo', '.acn-ct-painel')) === 'todos', JSON.stringify(await titulosDosDocumentos(page)));
+      // ── a busca ──
+      const BUSCA = '.acn-ct-painel .acn-ct-filtros .acn-ct-busca';
+      await page.type(BUSCA, 'CANHOTO'); await espera(300);
+      confere('a busca ignora acento e maiúscula e acha pelo título ("CANHOTO") e o contador diz "1 documento de 8"', JSON.stringify(await titulosDosDocumentos(page)) === JSON.stringify(['Canhoto da entrega 1']) && (await contagemDaLista(page)) === '1 documento de 8', await contagemDaLista(page));
+      await limpar(page, BUSCA); await page.type(BUSCA, 'oficio'); await espera(300);
+      confere('"oficio" (sem acento) acha os dois ofícios, pelo título e pelo tipo', JSON.stringify(await titulosDosDocumentos(page)) === JSON.stringify(['Ofício sobre a nota 1001', 'Ofício de prorrogação']), JSON.stringify(await titulosDosDocumentos(page)));
+      await limpar(page, BUSCA); await page.type(BUSCA, '2026NE000101'); await espera(300);
+      confere('buscar o número do empenho acha o documento ligado a ele e o ligado a uma entrega dele', JSON.stringify(await titulosDosDocumentos(page)) === JSON.stringify(['Canhoto da entrega 1', 'NE 2026NE000101']), JSON.stringify(await titulosDosDocumentos(page)));
+      await limpar(page, BUSCA); await page.type(BUSCA, 'xlsx'); await espera(300);
+      confere('buscar pelo nome do arquivo ("xlsx") acha a planilha', JSON.stringify(await titulosDosDocumentos(page)) === JSON.stringify(['Planilha de preços']), JSON.stringify(await titulosDosDocumentos(page)));
+      await limpar(page, BUSCA); await page.type(BUSCA, 'resposta do orgao'); await espera(300);
+      confere('buscar pela observação ("resposta do orgao") acha o ofício de prorrogação', JSON.stringify(await titulosDosDocumentos(page)) === JSON.stringify(['Ofício de prorrogação']), JSON.stringify(await titulosDosDocumentos(page)));
+      await limpar(page, BUSCA); await page.type(BUSCA, 'zzz'); await espera(300);
+      confere('busca sem resultado diz "Nenhum documento com os filtros de agora."', /Nenhum documento com os filtros de agora\./.test(await page.$eval('.acn-ct-painel', e => e.innerText)));
+      await clicarBotao(page, 'Limpar filtros', '.acn-ct-painel'); await espera(300);
+      confere('"Limpar filtros" volta à lista com os 7', (await titulosDosDocumentos(page)).length === 7);
+      const bs = await botoes(page, '.acn-ct-painel');
+      confere('quem pode editar vê "Anexar documento" (ligado) e "Abrir" em cada linha', bs.some(b => b.t === 'Anexar documento' && !b.off) && bs.filter(b => b.t === 'Abrir').length === 7, JSON.stringify(bs.map(b => b.t)));
+      // ── o arquivo: a página não pede nenhum endereço até o clique ──
+      confere('a página ainda não pediu NENHUM endereço assinado ao armazenamento (só se pede no clique)', S.assinaturas.length === 0, JSON.stringify(S.assinaturas));
+      await page.evaluate(() => { const tr = [...document.querySelectorAll('.acn-ct-painel tbody tr')].find(x => x.querySelector('td strong').innerText.trim() === 'Ata assinada'); tr.querySelector('.acn-ct-nota-arquivos a').click(); });
+      await espera(1200);
+      confere('clicar no arquivo da "Ata assinada" pede UM endereço assinado, do arquivo certo (sem o "privado:")', S.assinaturas.length === 1 && S.assinaturas[0] === `licitacoes/${V[0].id}/instrumentos/${ATA}/documentos/1700000010001_ata-assinada.pdf`, JSON.stringify(S.assinaturas));
+      // ── F5 volta à mesma aba ──
+      await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await esperarPainel(page);
+      const abas2 = await abasDeDentro(page);
+      confere('F5 reabre na aba "Documentos" (o endereço manda) com os mesmos 7 ativos', abas2.find(a => a.ativa).r === 'Documentos' && (await titulosDosDocumentos(page)).length === 7 && (await hash(page)) === `#/licitacoes/contrato/${ATA}?aba=documentos`, JSON.stringify(abas2));
+      confere('nada foi gravado e nada foi enviado ao armazenamento', gravadas(gravacoes).filter(g => !/\/storage\/v1\/object\/sign\//.test(g.url)).length === 0 && S.envios.length === 0, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeDocumentos({ veValores: false });
+    await cenario('D2 Sem "Ver valores": só os documentos que não mostram valores, o aviso de quantos estão ocultos, a ata assinada "incerta" e só os três tipos que não trazem valor', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      const abas = await abasDeDentro(page);
+      confere('a aba "Documentos" conta só os que a pessoa vê (3 ativos)', (abas.find(a => a.r === 'Documentos') || {}).c === '3', JSON.stringify(abas));
+      const dado = (await page.evaluate(() => [...document.querySelectorAll('.acn-ct-dado')].map(x => x.innerText.replace(/\s+/g, ' ').trim()))).find(t => t.startsWith('Documentos'));
+      confere('o alto da página diz "3 documentos · 4 ocultos (mostram valores)" e NÃO afirma nada sobre a ata assinada (ela pode estar entre os ocultos)', !!dado && dado.includes('3 documentos · 4 ocultos (mostram valores)') && !/ata ou contrato/i.test(dado.replace(/^Documentos/, '')), dado);
+      await abrirAbaDosDocumentos(page);
+      confere('o aviso azul diz "4 documentos ocultos: eles mostram valores em reais e só aparecem para quem tem a caixa "Ver valores"."', JSON.stringify(await faixasInfo(page)) === JSON.stringify(['4 documentos ocultos: eles mostram valores em reais e só aparecem para quem tem a caixa "Ver valores".']), JSON.stringify(await faixasInfo(page)));
+      const k = await kpis(page);
+      confere('KPIs: 3 ativos ("nenhum cancelado · 4 ocultos") e a ata assinada "—" com a explicação (nunca "Falta anexar")', JSON.stringify(k) === JSON.stringify([
+        { rot: 'Documentos ativos', val: '3', sub: 'nenhum cancelado · 4 ocultos' },
+        { rot: 'Ata ou contrato assinado', val: '—', sub: 'este tipo mostra valores: pode estar entre os documentos ocultos' },
+      ]), JSON.stringify(k));
+      const l = await linhasDosDocumentos(page);
+      confere('a tabela traz só os 3 que não mostram valores, sem nenhum selo "Restrito"', JSON.stringify(l.map(r => r.titulo)) === JSON.stringify(['Ofício sobre a nota 1001', 'Canhoto da entrega 1', 'Ofício de prorrogação']) && l.every(r => !r.restrito), JSON.stringify(l));
+      const m = await chips(page, 'Mostrar');
+      confere('o filtro "Mostrar" conta só o que ela vê (Ativos 3, Cancelados 0, Todos 3: o cancelado restrito nem aparece)', !!m && /Ativos\s*3/.test(m[0].t) && /Cancelados\s*0/.test(m[1].t) && /Todos\s*3/.test(m[2].t), JSON.stringify(m));
+      const t = await page.$eval('.acn-ct-painel', e => e.innerText.replace(/\s+/g, ' '));
+      confere('o texto de rodapé diz o que ela pode anexar e nenhum "Restrito" nem nome de documento restrito aparece na aba', /Você anexa ofício, comprovante de entrega e outros documentos que não mostram valores em reais/.test(t) && !/Restrito/.test(t) && !/Ata assinada|NE 2026NE000101|Planilha de preços|Termo do 1º aditivo|Apólice antiga/.test(t), t.slice(-500));
+      await foto(page, 'documentos_sem_valores');
+      // ── a janela de anexar: só os três tipos que não trazem valor e nenhuma marca "mostra valores" ──
+      await abrirAnexar(page);
+      const tipos = await opcoesDoCampo(page, await campo(page, 'Tipo *', NOVO_DOCUMENTO));
+      confere('o campo "Tipo" tem só os três tipos que não trazem valor', JSON.stringify(tipos) === JSON.stringify(['Escolha o tipo…', 'Ofício ou autorização', 'Comprovante de entrega ou recebimento', 'Outro']), JSON.stringify(tipos));
+      const j0 = await lerJanelaDaNota(page, NOVO_DOCUMENTO);
+      confere('a janela não tem a caixa "mostra valores" e diz o que ela pode anexar', !!j0 && !j0.lab.includes('Este documento mostra valores em reais') && (await marcaDoDocumento(page, NOVO_DOCUMENTO)) === null
+        && /Você anexa documentos que não mostram valores em reais/.test(await textoDaJanela(page, NOVO_DOCUMENTO)), JSON.stringify(j0 && j0.lab));
+      // ── anexar um comprovante: o que vai ao banco diz "não mostra valores" ──
+      const arq = arquivoDeMentira('Comprovante_semvalor.pdf');
+      await preencherDocumento(page, { tipo: 'comprovante_entrega' });
+      await escolherArquivo(page, NOVO_DOCUMENTO, 'Escolher o arquivo do documento', arq);
+      await gravarNaJanela(page, NOVO_DOCUMENTO, 'Anexar documento', 300);
+      await esperarSumir(page, NOVO_DOCUMENTO); await espera(1000);
+      const ch = chamadas(S, 'documento'); const p = ch.length ? ch[0].corpo.p_dados : {};
+      confere('o que vai ao banco: tipo, o título sugerido pelo nome do arquivo e "mostra_valores: false" (e nada de dinheiro)', ch.length === 1 && p.tipo === 'comprovante_entrega' && p.titulo === 'Comprovante semvalor' && p.mostra_valores === false && p.arquivo_nome === 'Comprovante_semvalor.pdf', JSON.stringify(ch));
+      const l2 = await linhasDosDocumentos(page);
+      confere('depois de gravar, a lista passa a ter 4 e o aviso dos ocultos continua dizendo 4', l2.length === 4 && l2[0].titulo === 'Comprovante semvalor' && JSON.stringify(await faixasInfo(page)) === JSON.stringify(['4 documentos ocultos: eles mostram valores em reais e só aparecem para quem tem a caixa "Ver valores".']), JSON.stringify({ l2: l2.map(r => r.titulo), f: await faixasInfo(page) }));
+      confere('só a função dos documentos foi chamada (1 gravação, mais o envio do arquivo)', gravadas(gravacoes).filter(g => !/\/storage\/v1\//.test(g.url)).length === 1 && /licitacao_documento_gravar/.test(gravadas(gravacoes).filter(g => !/\/storage\/v1\//.test(g.url))[0].url), JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeDocumentos({ veValores: false });
+    S.documentos = S.documentos.filter(x => x.mostra_valores);
+    await cenario('D2b Sem "Ver valores" e TODOS os documentos escondidos: a tela diz que existem e não os mostra (nunca "nenhum documento anexado")', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page }) => {
+      await abrirPagina(page, ATA);
+      const dado = (await page.evaluate(() => [...document.querySelectorAll('.acn-ct-dado')].map(x => x.innerText.replace(/\s+/g, ' ').trim()))).find(t => t.startsWith('Documentos'));
+      confere('o alto da página diz "nenhum documento visível · 4 ocultos (mostram valores)"', !!dado && dado.includes('nenhum documento visível · 4 ocultos (mostram valores)'), dado);
+      await abrirAbaDosDocumentos(page);
+      const t = await page.$eval('.acn-ct-painel', e => e.innerText.replace(/\s+/g, ' '));
+      const k = await kpis(page);
+      confere('a lista diz que os documentos mostram valores e só aparecem para quem tem a caixa; a tela NÃO diz "Nenhum documento anexado ainda"', /Os documentos desta ata mostram valores em reais e só aparecem para quem tem a caixa "Ver valores"\./.test(t) && !/Nenhum documento anexado ainda/.test(t), t.slice(0, 700));
+      confere('os números dizem 0 ativos com "4 ocultos" e a ata assinada fica "—"', k.length === 2 && k[0].val === '0' && /4 ocultos/.test(k[0].sub) && k[1].val === '—', JSON.stringify(k));
+      await foto(page, 'documentos_todos_ocultos');
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeDocumentos();
+    await cenario('D3 Anexar um documento: a janela, o que a tela recusa, a escolha do arquivo, as ligações, o envio ao bucket privado ANTES da gravação, o que vai ao banco e o aviso da ata assinada repetida', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA); await abrirAbaDosDocumentos(page);
+      await abrirAnexar(page);
+      const j0 = await lerJanelaDaNota(page, NOVO_DOCUMENTO);
+      confere('a janela "Anexar documento" abre com o foco, todo campo com rótulo, os quatro campos, a caixa "mostra valores" e os grupos "O documento" e "Arquivo"',
+        !!j0 && j0.foco && (await semRotulo(page, NOVO_DOCUMENTO)) === 0 && JSON.stringify(j0.lab) === JSON.stringify(['Tipo *', 'Título *', 'Ligado a (opcional)', 'Observação (opcional)', 'Este documento mostra valores em reais']) && JSON.stringify(j0.legendas) === JSON.stringify(['O documento', 'Arquivo']), JSON.stringify(j0));
+      confere('o rodapé tem "Cancelar" e "Anexar documento", os dois ligados', !!j0 && JSON.stringify(j0.rodape.map(b => [b.t, b.off])) === JSON.stringify([['Cancelar', false], ['Anexar documento', false]]), JSON.stringify(j0 && j0.rodape));
+      const tipos = await opcoesDoCampo(page, await campo(page, 'Tipo *', NOVO_DOCUMENTO));
+      confere('o campo "Tipo" tem "Escolha o tipo…" e os sete tipos', JSON.stringify(tipos) === JSON.stringify(['Escolha o tipo…', 'Ata ou contrato assinado', 'Nota de empenho (NE)', 'Termo aditivo', 'Garantia contratual', 'Ofício ou autorização', 'Comprovante de entrega ou recebimento', 'Outro']), JSON.stringify(tipos));
+      const blocoVazio = await blocoDoArquivo(page, NOVO_DOCUMENTO);
+      confere('o bloco do arquivo começa vazio, com o campo de escolher e a dica dos 20 MB', !!blocoVazio && blocoVazio.rotulo === 'O arquivo do documento (PDF, imagem, Word ou Excel) *' && blocoVazio.atual === '' && blocoVazio.campo === 'Escolher o arquivo do documento' && /até 20 MB/.test(await textoDaJanela(page, NOVO_DOCUMENTO)), JSON.stringify(blocoVazio));
+      // ── o que a tela recusa, na ordem do banco: tipo, título, arquivo ──
+      await gravarNaJanela(page, NOVO_DOCUMENTO, 'Anexar documento', 300);
+      let f = await faixaDaJanela(page, NOVO_DOCUMENTO);
+      confere('sem nada preenchido: "Escolha o tipo do documento." e NADA vai ao banco nem ao armazenamento', f.texto === 'Escolha o tipo do documento.' && chamadas(S, 'documento').length === 0 && S.envios.length === 0, JSON.stringify(f));
+      await preencherDocumento(page, { tipo: 'comprovante_entrega' });
+      await gravarNaJanela(page, NOVO_DOCUMENTO, 'Anexar documento', 300);
+      f = await faixaDaJanela(page, NOVO_DOCUMENTO);
+      confere('com o tipo e sem título: "Dê um título ao documento."', f.texto === 'Dê um título ao documento.' && chamadas(S, 'documento').length === 0, JSON.stringify(f));
+      await preencherDocumento(page, { titulo: 'Canhoto da entrega 2' });
+      await gravarNaJanela(page, NOVO_DOCUMENTO, 'Anexar documento', 300);
+      f = await faixaDaJanela(page, NOVO_DOCUMENTO);
+      confere('com o título e sem arquivo: "Anexe o arquivo do documento."', f.texto === 'Anexe o arquivo do documento.' && chamadas(S, 'documento').length === 0 && S.envios.length === 0, JSON.stringify(f));
+      // ── a escolha do arquivo ──
+      const txtInterno = arquivoDeMentira('nota-interna.txt'), vazio = arquivoDeMentira('vazio.pdf', 0), grande = arquivoDeMentira('grande.pdf', 21 * 1024 * 1024), bom = arquivoDeMentira('Canhoto_2.pdf');
+      await escolherArquivo(page, NOVO_DOCUMENTO, 'Escolher o arquivo do documento', txtInterno);
+      let b = await blocoDoArquivo(page, NOVO_DOCUMENTO);
+      confere('um arquivo de tipo que não é aceito (.txt) é recusado na tela, com a frase certa, e nada fica escolhido', b.erro === 'O arquivo "nota-interna.txt" não é de um tipo aceito. Anexe um PDF, uma imagem (PNG, JPG, WEBP ou GIF), um documento do Word (DOC ou DOCX) ou uma planilha do Excel (XLS ou XLSX).' && b.atual === '' && b.campo === 'Escolher o arquivo do documento', JSON.stringify(b));
+      await escolherArquivo(page, NOVO_DOCUMENTO, 'Escolher o arquivo do documento', vazio);
+      b = await blocoDoArquivo(page, NOVO_DOCUMENTO);
+      confere('um arquivo vazio é recusado: "O arquivo "vazio.pdf" está vazio."', b.erro === 'O arquivo "vazio.pdf" está vazio.' && b.atual === '', JSON.stringify(b));
+      await escolherArquivo(page, NOVO_DOCUMENTO, 'Escolher o arquivo do documento', grande);
+      b = await blocoDoArquivo(page, NOVO_DOCUMENTO);
+      confere('um arquivo maior que 20 MB é recusado: "O arquivo tem mais de 20 MB. Reduza o arquivo."', b.erro === 'O arquivo tem mais de 20 MB. Reduza o arquivo.' && b.atual === '', JSON.stringify(b));
+      confere('os arquivos recusados não preencheram o título (o que a pessoa digitou fica)', (await valorDe(page, 'Título *', NOVO_DOCUMENTO)) === 'Canhoto da entrega 2');
+      await escolherArquivo(page, NOVO_DOCUMENTO, 'Escolher o arquivo do documento', bom);
+      b = await blocoDoArquivo(page, NOVO_DOCUMENTO);
+      confere('o arquivo bom aparece com o nome, o tamanho e "sobe ao salvar", com "Tirar", e o erro some; o título digitado NÃO é trocado', /Canhoto_2\.pdf 2 KB · sobe ao salvar/.test(b.atual) && b.botoes.includes('Tirar') && b.campo === null && b.erro === ''
+        && (await valorDe(page, 'Título *', NOVO_DOCUMENTO)) === 'Canhoto da entrega 2', JSON.stringify(b));
+      await clicarBotao(page, 'Tirar', NOVO_DOCUMENTO); await espera(300);
+      b = await blocoDoArquivo(page, NOVO_DOCUMENTO);
+      confere('"Tirar" volta ao campo de escolher', b.atual === '' && b.campo === 'Escolher o arquivo do documento', JSON.stringify(b));
+      await digitar(page, 'Título *', '', NOVO_DOCUMENTO);
+      await escolherArquivo(page, NOVO_DOCUMENTO, 'Escolher o arquivo do documento', bom);
+      confere('com o título vazio, o nome do arquivo vira o título sugerido ("Canhoto 2": sem a extensão e sem o sublinhado)', (await valorDe(page, 'Título *', NOVO_DOCUMENTO)) === 'Canhoto 2', await valorDe(page, 'Título *', NOVO_DOCUMENTO));
+      await digitar(page, 'Título *', 'Canhoto da entrega 2', NOVO_DOCUMENTO);
+      // ── a ligação e a marca "mostra valores" ──
+      const camposLig = await campo(page, 'Ligado a (opcional)', NOVO_DOCUMENTO);
+      const grupos = await page.$eval(camposLig, el => [...el.querySelectorAll('optgroup')].map(g => ({ g: g.label, o: [...g.querySelectorAll('option')].map(x => x.text) })));
+      const ent = (n, d, ne) => `Entrega ${n} · ${br(dia(d))} (empenho ${ne})`;
+      confere('o campo "Ligado a" traz "Nenhum registro em especial" e quatro grupos, só com o que está ATIVO (nem o empenho 104, nem a entrega 2, nem o aditivo 4, nem a nota 1000)', JSON.stringify((await opcoesDoCampo(page, camposLig))[0]) === JSON.stringify('Nenhum registro em especial')
+        && JSON.stringify(grupos) === JSON.stringify([
+          { g: 'Empenhos', o: ['Empenho 2026NE000103', 'Empenho 2026NE000102', 'Empenho 2026NE000101'] },
+          { g: 'Entregas', o: [ent(1, -1, '2026NE000103'), ent(1, -3, '2026NE000101')] },
+          { g: 'Aditivos', o: ['Aditivo 1 "1º Termo Aditivo"', 'Aditivo 2', 'Aditivo 3 "2º Termo Aditivo"', 'Aditivo 5'] },
+          { g: 'Notas fiscais', o: ['Nota 3001', 'Nota 1002', 'Nota 2001', 'Nota 1001 (série 1)'] },
+        ]), JSON.stringify(grupos));
+      const marca1 = await marcaDoDocumento(page, NOVO_DOCUMENTO);
+      confere('para o comprovante de entrega a caixa "mostra valores" está livre e desmarcada', !!marca1 && !marca1.marcada && !marca1.desligada, JSON.stringify(marca1));
+      await preencherDocumento(page, { tipo: 'ata_contrato' });
+      const marca2 = await marcaDoDocumento(page, NOVO_DOCUMENTO);
+      const fa = await faixaDaJanela(page, NOVO_DOCUMENTO);
+      confere('para "Ata ou contrato assinado" a caixa fica marcada e travada (o tipo sempre mostra valores) e a janela avisa em vermelho que já existe outra ata ativa («Ata assinada»), sem impedir',
+        !!marca2 && marca2.marcada && marca2.desligada && /sempre mostra valores/.test(await textoDaJanela(page, NOVO_DOCUMENTO)) && /Já existe outro documento ativo do tipo "Ata ou contrato assinado" nesta ata \(«Ata assinada»\)/.test(fa.texto) && /Isto só avisa/.test(fa.texto), JSON.stringify({ marca2, fa }));
+      await preencherDocumento(page, { tipo: 'comprovante_entrega', ligacao: `nota:${nid(2)}`, obs: 'Entregue na recepção do órgão' });
+      confere('de volta ao comprovante o aviso da ata repetida some', !/Já existe outro documento ativo/.test(await textoDaJanela(page, NOVO_DOCUMENTO)));
+      await foto(page, 'documento_anexar');
+      // ── gravar: o arquivo sobe ANTES, depois o documento vai ao banco ──
+      await gravarNaJanela(page, NOVO_DOCUMENTO, 'Anexar documento', 300);
+      await esperarSumir(page, NOVO_DOCUMENTO); await espera(1000);
+      const envios = S.envios.map(e => e.caminho);
+      confere('o arquivo subiu ao bucket PRIVADO, na pasta desta ata, ANTES da gravação, com o nome seguro (e uma só vez)', envios.length === 1 && new RegExp(`^licitacoes/${V[0].id}/instrumentos/${ATA}/documentos/\\d+_Canhoto_2\\.pdf$`).test(envios[0]), JSON.stringify(envios));
+      let ch = chamadas(S, 'documento'); let p = ch.length ? ch[0].corpo.p_dados : {};
+      confere('o que vai ao banco: a ata, o tipo, o título, a observação, "mostra_valores: false", a ligação (tipo e código) e o endereço privado do arquivo com o nome que a pessoa deu',
+        ch.length === 1 && ch[0].corpo.p_id === null && ch[0].corpo.p_atualizado_em === null && Object.keys(p).sort().join() === 'arquivo,arquivo_nome,instrumento_id,ligacao_id,ligacao_tipo,mostra_valores,observacao,tipo,titulo'
+        && p.instrumento_id === ATA && p.tipo === 'comprovante_entrega' && p.titulo === 'Canhoto da entrega 2' && p.observacao === 'Entregue na recepção do órgão' && p.mostra_valores === false && p.ligacao_tipo === 'nota' && p.ligacao_id === nid(2)
+        && p.arquivo === 'privado:' + envios[0] && p.arquivo_nome === 'Canhoto_2.pdf', JSON.stringify(ch));
+      confere('o aviso verde diz "Documento anexado." e só a função dos documentos foi chamada (uma gravação)', (await toasts(page)).some(x => /Documento anexado\./.test(x)) && gravadas(gravacoes).filter(g => !/\/storage\/v1\//.test(g.url)).length === 1, JSON.stringify({ t: await toasts(page), g: gravadas(gravacoes).map(g => g.url) }));
+      let l = await linhasDosDocumentos(page);
+      confere('a lista relida mostra o documento novo em primeiro, com o tipo, a ligação, quem anexou e sem "Restrito"; a aba passa a contar 8 e o número do alto também',
+        l.length === 8 && l[0].titulo === 'Canhoto da entrega 2' && !l[0].restrito && l[0].tipo === 'Comprovante de entrega ou recebimento' && l[0].ligacao === 'Nota 1002' && /ZZTESTE$/.test(l[0].anexado) && l[0].arquivo === 'Canhoto_2.pdf'
+        && (await abasDeDentro(page)).find(a => a.r === 'Documentos').c === '8' && (await kpis(page))[0].val === '8', JSON.stringify({ l0: l[0], abas: await abasDeDentro(page) }));
+      const hi = S.instrumentos.find(i => i.id === ATA).historico.slice(-1)[0];
+      confere('o histórico da ata ganhou a frase do banco (com o título, porque o documento não mostra valores)', hi.acao === 'documento_anexado' && hi.texto === 'anexou o documento «Canhoto da entrega 2» (Comprovante de entrega ou recebimento), ligado à nota 1002', JSON.stringify(hi));
+      confere('a lista segue sem aviso vermelho (o banco não devolveu nenhum)', (await faixasVermelhas(page, '.acn-ct-painel')).length === 0, JSON.stringify(await faixasVermelhas(page, '.acn-ct-painel')));
+      // ── uma segunda "ata assinada": o banco registra e AVISA ──
+      await abrirAnexar(page);
+      await preencherDocumento(page, { tipo: 'ata_contrato', titulo: 'Ata assinada (versão 2)' });
+      await escolherArquivo(page, NOVO_DOCUMENTO, 'Escolher o arquivo do documento', arquivoDeMentira('Ata_v2.pdf'));
+      await gravarNaJanela(page, NOVO_DOCUMENTO, 'Anexar documento', 300);
+      await esperarSumir(page, NOVO_DOCUMENTO); await espera(1000);
+      ch = chamadas(S, 'documento'); p = ch.length > 1 ? ch[1].corpo.p_dados : {};
+      confere('a ata assinada vai ao banco com "mostra_valores: true" (o tipo sempre mostra) e sem ligação (os dois campos vazios)', ch.length === 2 && p.tipo === 'ata_contrato' && p.mostra_valores === true && p.ligacao_tipo === '' && p.ligacao_id === '', JSON.stringify(ch[1]));
+      const fx = await page.$eval('.acn-ct-painel', e => e.innerText.replace(/\s+/g, ' '));
+      confere('o aviso do banco aparece na aba, em vermelho, com o título e o texto dele, e "Entendi"', (await faixasVermelhas(page, '.acn-ct-painel')).some(t => /«Ata assinada \(versão 2\)» foi gravado, mas atenção:/.test(t) && /Já existe outro documento ativo do tipo "Ata ou contrato assinado" nesta ata\. Se este é o substituto, cancele o antigo \(com o motivo\)\. Foi registrado\./.test(t)) && /Entendi/.test(fx), fx.slice(0, 500));
+      const kA = await kpis(page);
+      confere('o quadro da ata assinada passa a dizer "2 arquivos ativos deste tipo"', kA[1].val === 'Anexada' && kA[1].sub === '2 arquivos ativos deste tipo', JSON.stringify(kA));
+      const hi2 = S.instrumentos.find(i => i.id === ATA).historico.slice(-1)[0];
+      confere('e o histórico da ata NÃO diz o título do documento restrito ("anexou um documento (Ata ou contrato assinado)")', hi2.texto === 'anexou um documento (Ata ou contrato assinado)' && !/versão 2/.test(hi2.texto), JSON.stringify(hi2));
+      await clicarBotao(page, 'Entendi', '.acn-ct-painel'); await espera(300);
+      confere('"Entendi" tira o aviso', (await faixasVermelhas(page, '.acn-ct-painel')).length === 0);
+      confere('foram duas gravações e dois envios, e mais nada', gravadas(gravacoes).filter(g => !/\/storage\/v1\//.test(g.url)).length === 2 && S.envios.length === 2, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeDocumentos();
+    await cenario('D4 Ver e corrigir um documento: a janela, o arquivo que não se troca, só o que mudou vai ao banco, a ligação, o tipo que mostra valores e o histórico', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA); await abrirAbaDosDocumentos(page);
+      const J = JANELA_DO_DOCUMENTO('Ofício de prorrogação');
+      await abrirDocumentoDaLista(page, 'Ofício de prorrogação', J);
+      const j = await lerJanelaDaNota(page, J);
+      confere('a janela abre com o foco, todo campo com rótulo, os quatro campos e a caixa, sem o bloco de escolher o arquivo', !!j && j.foco && (await semRotulo(page, J)) === 0 && JSON.stringify(j.lab) === JSON.stringify(['Tipo *', 'Título *', 'Ligado a (opcional)', 'Observação (opcional)', 'Este documento mostra valores em reais'])
+        && (await page.$(`${J} input[type=file]`)) === null && (await blocoDoArquivo(page, J)) === null, JSON.stringify(j));
+      confere('os campos vêm preenchidos (tipo, título, ligação ao aditivo 5 e observação) e a caixa "mostra valores" está livre e desmarcada',
+        (await valorDe(page, 'Tipo *', J)) === 'oficio' && (await valorDe(page, 'Título *', J)) === 'Ofício de prorrogação' && (await valorDe(page, 'Ligado a (opcional)', J)) === `aditivo:${aid(5)}` && (await valorDe(page, 'Observação (opcional)', J)) === 'Resposta do órgão ao pedido de prorrogação'
+        && JSON.stringify(await marcaDoDocumento(page, J)) === JSON.stringify({ marcada: false, desligada: false }), JSON.stringify(await marcaDoDocumento(page, J)));
+      const tx = await textoDaJanela(page, J);
+      confere('o arquivo aparece como link com o nome, a janela diz que ele não se troca e quem anexou e quando', /Ofício de prorrogação\.pdf/.test(tx) && /O arquivo de um documento não se troca: para trocar, anexe um documento novo e cancele este \(com o motivo\)\./.test(tx) && /Anexado por Fulano em 23\/11\/2026\./.test(tx), tx.slice(-700));
+      confere('o rodapé tem "Cancelar este documento", "Cancelar" e "Salvar alterações"', JSON.stringify(j.rodape.map(b => b.t)) === JSON.stringify(['Cancelar este documento', 'Cancelar', 'Salvar alterações']), JSON.stringify(j.rodape));
+      const h0 = await historicoDaNota(page, J);
+      confere('o histórico do documento tem a entrada de quando foi anexado ("Fulano anexou o documento, ligado ao aditivo 5")', h0.length === 1 && /Fulano anexou o documento, ligado ao aditivo 5$/.test(h0[0]), JSON.stringify(h0));
+      await foto(page, 'documento_aberto');
+      // ── salvar sem mexer: o banco responde "sem mudança" ──
+      await gravarNaJanela(page, J, 'Salvar alterações', 300);
+      await esperarSumir(page, J); await espera(800);
+      let ch = chamadas(S, 'documento');
+      confere('salvar sem mudar nada manda uma gravação SEM chave nenhuma e o carimbo que a tela leu; o aviso diz "Nada mudou neste documento."', ch.length === 1 && ch[0].corpo.p_id === did(3) && Object.keys(ch[0].corpo.p_dados).length === 0 && ch[0].corpo.p_atualizado_em === STAMP_D && (await toasts(page)).some(x => /Nada mudou neste documento\./.test(x)), JSON.stringify({ ch, t: await toasts(page) }));
+      // ── corrigir só o título ──
+      await abrirDocumentoDaLista(page, 'Ofício de prorrogação', J);
+      await digitar(page, 'Título *', 'Ofício de prorrogação (resposta)', J);
+      await gravarNaJanela(page, J, 'Salvar alterações', 300);
+      await esperarSumir(page, J); await espera(900);
+      ch = chamadas(S, 'documento');
+      confere('corrigir só o título manda SÓ a chave "titulo" (e o carimbo que a tela leu); o aviso diz "Documento corrigido."', ch.length === 2 && JSON.stringify(ch[1].corpo.p_dados) === JSON.stringify({ titulo: 'Ofício de prorrogação (resposta)' }) && ch[1].corpo.p_atualizado_em === STAMP_D && (await toasts(page)).some(x => /Documento corrigido\./.test(x)), JSON.stringify(ch[1]));
+      confere('a lista relida mostra o título novo (no mesmo lugar) e a janela dele agora tem 2 entradas no histórico, a mais nova primeiro', (await titulosDosDocumentos(page)).includes('Ofício de prorrogação (resposta)') && !(await titulosDosDocumentos(page)).includes('Ofício de prorrogação'), JSON.stringify(await titulosDosDocumentos(page)));
+      const J2 = JANELA_DO_DOCUMENTO('Ofício de prorrogação (resposta)');
+      await abrirDocumentoDaLista(page, 'Ofício de prorrogação (resposta)', J2);
+      const h1 = await historicoDaNota(page, J2);
+      confere('o histórico: "ZZTESTE editou o documento: título" primeiro e a entrada de quando foi anexado depois', h1.length === 2 && /ZZTESTE editou o documento: título$/.test(h1[0]) && /Fulano anexou o documento/.test(h1[1]), JSON.stringify(h1));
+      // ── trocar o tipo para um que mostra valores e a ligação para uma nota ──
+      await preencherDocumento(page, { tipo: 'garantia', ligacao: `nota:${nid(2)}` }, J2);
+      const marca = await marcaDoDocumento(page, J2);
+      confere('trocar o tipo para "Garantia contratual" marca e trava a caixa "mostra valores"', !!marca && marca.marcada && marca.desligada, JSON.stringify(marca));
+      await gravarNaJanela(page, J2, 'Salvar alterações', 300);
+      await esperarSumir(page, J2); await espera(900);
+      ch = chamadas(S, 'documento');
+      confere('o que vai ao banco: SÓ o tipo, a marca (agora verdadeira) e a ligação (tipo e código juntos); o título e a observação não vão', ch.length === 3 && Object.keys(ch[2].corpo.p_dados).sort().join() === 'ligacao_id,ligacao_tipo,mostra_valores,tipo' && ch[2].corpo.p_dados.tipo === 'garantia' && ch[2].corpo.p_dados.mostra_valores === true
+        && ch[2].corpo.p_dados.ligacao_tipo === 'nota' && ch[2].corpo.p_dados.ligacao_id === nid(2) && ch[2].corpo.p_id === did(3), JSON.stringify(ch[2]));
+      let l = await linhasDosDocumentos(page);
+      const novo = l.find(r => r.titulo === 'Ofício de prorrogação (resposta)');
+      confere('a linha passa a ser "Garantia contratual", com o selo "Restrito" e ligada à "Nota 1002"', !!novo && novo.restrito && novo.tipo === 'Garantia contratual' && novo.ligacao === 'Nota 1002', JSON.stringify(novo));
+      const hi = S.instrumentos.find(i => i.id === ATA).historico.slice(-1)[0];
+      confere('o histórico da ata NÃO diz o título (o documento passou a mostrar valores): "editou um documento (Ofício ou autorização): tipo, marca …, ligado à nota 1002"', hi.acao === 'documento_editado' && hi.texto === 'editou um documento (Ofício ou autorização): tipo, marca "mostra valores", ligado à nota 1002' && !/resposta/.test(hi.texto), JSON.stringify(hi));
+      // ── tirar a ligação ──
+      await abrirDocumentoDaLista(page, 'Ofício de prorrogação (resposta)', J2);
+      await preencherDocumento(page, { ligacao: '' }, J2);
+      await gravarNaJanela(page, J2, 'Salvar alterações', 300);
+      await esperarSumir(page, J2); await espera(900);
+      ch = chamadas(S, 'documento');
+      confere('tirar a ligação manda os dois campos vazios ("ligacao_tipo" e "ligacao_id") e mais nada', ch.length === 4 && JSON.stringify(ch[3].corpo.p_dados) === JSON.stringify({ ligacao_tipo: '', ligacao_id: '' }), JSON.stringify(ch[3]));
+      confere('a linha passa a dizer "—" na ligação', (await linhasDosDocumentos(page)).find(r => r.titulo === 'Ofício de prorrogação (resposta)').ligacao === '—');
+      // ── marcar "mostra valores" num ofício ──
+      const J8 = JANELA_DO_DOCUMENTO('Ofício sobre a nota 1001');
+      await abrirDocumentoDaLista(page, 'Ofício sobre a nota 1001', J8);
+      await page.click(`${J8} .acn-ct-marca input`); await espera(200);
+      await gravarNaJanela(page, J8, 'Salvar alterações', 300);
+      await esperarSumir(page, J8); await espera(900);
+      ch = chamadas(S, 'documento');
+      confere('marcar a caixa de um ofício manda só "mostra_valores: true" e a linha ganha o selo "Restrito"', ch.length === 5 && JSON.stringify(ch[4].corpo.p_dados) === JSON.stringify({ mostra_valores: true }) && (await linhasDosDocumentos(page)).find(r => r.titulo === 'Ofício sobre a nota 1001').restrito, JSON.stringify(ch[4]));
+      // ── fechar com o que foi digitado: o Esc pergunta antes (o botão "Cancelar" do rodapé é a saída de quem desiste de propósito, como em todas as janelas do módulo) ──
+      const JC1 = JANELA_DO_DOCUMENTO('Canhoto da entrega 1');
+      await abrirDocumentoDaLista(page, 'Canhoto da entrega 1', JC1);
+      await digitar(page, 'Título *', 'Canhoto mudado', JC1);
+      await page.keyboard.press('Escape'); await espera(500);
+      const pergunta = (await page.$('.acn-dialogo')) ? await page.$eval('.acn-dialogo', e => e.innerText.replace(/\s+/g, ' ')) : '';
+      confere('o Esc com o título mexido pergunta antes ("O que foi digitado ainda não foi gravado e se perde. Fechar mesmo assim?") e a janela segue aberta', /O que foi digitado ainda não foi gravado e se perde\. Fechar mesmo assim\?/.test(pergunta) && !!(await page.$(JC1)), pergunta);
+      await clicarBotao(page, 'Cancelar', '.acn-dialogo'); await espera(300);
+      confere('"Cancelar" na pergunta mantém a janela e o título mexido', !(await page.$('.acn-dialogo')) && (await valorDe(page, 'Título *', JC1)) === 'Canhoto mudado');
+      await page.keyboard.press('Escape'); await espera(500);
+      await clicarBotao(page, 'Sim, continuar', '.acn-dialogo'); await espera(400);
+      confere('"Sim, continuar" fecha a janela sem gravar, e nenhuma gravação a mais foi feita (o documento não foi alterado)', !(await page.$(JC1)) && !(await page.$('.acn-dialogo')) && chamadas(S, 'documento').length === 5 && gravadas(gravacoes).filter(g => !/\/storage\/v1\//.test(g.url)).length === 5 && S.envios.length === 0, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeDocumentos();
+    await cenario('D5 Cancelar um documento: a pergunta, o motivo de 5 letras, o que vai ao banco, o documento cancelado só para leitura e o arquivo que continua guardado', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA); await abrirAbaDosDocumentos(page);
+      const J = JANELA_DO_DOCUMENTO('Canhoto da entrega 1');
+      await abrirDocumentoDaLista(page, 'Canhoto da entrega 1', J);
+      const tx0 = await textoDaJanela(page, J);
+      confere('a janela diz o que o cancelamento faz ("Cancelar guarda o motivo e tira o documento da lista de ativos; a linha e o arquivo continuam guardados.")', /Cancelar guarda o motivo e tira o documento da lista de ativos; a linha e o arquivo continuam guardados\./.test(tx0), tx0.slice(-600));
+      await clicarBotao(page, 'Cancelar este documento', J);
+      await esperarPergunta(page);
+      const pergunta = await page.$eval('.acn-dialogo', e => e.innerText.replace(/\s+/g, ' '));
+      confere('a pergunta diz o título, que a linha e o arquivo continuam guardados e que o documento deixa de valer para a ata', pergunta.includes('Cancelar o documento «Canhoto da entrega 1»?') && pergunta.includes('A linha e o arquivo continuam guardados, com o motivo, mas o documento deixa de valer para a ata.'), pergunta);
+      await page.type('.acn-dialogo-campo', 'abc');
+      await clicarBotao(page, 'Confirmar', '.acn-dialogo'); await espera(500);
+      const curto = await faixasVermelhas(page, J);
+      confere('motivo com menos de 5 letras é recusado na tela e NADA vai ao banco', curto.some(t => /Diga o motivo do cancelamento \(5 letras ou mais\)\./.test(t)) && chamadas(S, 'cancelar_documento').length === 0, JSON.stringify(curto));
+      await clicarBotao(page, 'Cancelar este documento', J);
+      await esperarPergunta(page);
+      await page.type('.acn-dialogo-campo', 'Entregue ao órgão errado');
+      await clicarBotao(page, 'Confirmar', '.acn-dialogo');
+      await esperarSumir(page, J); await espera(900);
+      const ch = chamadas(S, 'cancelar_documento');
+      confere('o que vai ao banco: o código do documento, o motivo e o carimbo que a tela leu (a trava de quem mexeu antes)', ch.length === 1 && ch[0].corpo.p_id === did(4) && ch[0].corpo.p_motivo === 'Entregue ao órgão errado' && ch[0].corpo.p_atualizado_em === STAMP_D, JSON.stringify(ch));
+      confere('uma só gravação, pela função do banco, e o aviso verde diz o título', gravadas(gravacoes).length === 1 && /licitacao_documento_cancelar/.test(gravadas(gravacoes)[0].url) && (await toasts(page)).some(x => /Documento «Canhoto da entrega 1» cancelado\./.test(x)), JSON.stringify({ g: gravadas(gravacoes).map(g => g.url), t: await toasts(page) }));
+      confere('o documento sai da lista de ativos (6) e os chips passam a Ativos 6, Cancelados 2, Todos 8', !(await titulosDosDocumentos(page)).includes('Canhoto da entrega 1') && (await titulosDosDocumentos(page)).length === 6
+        && /Ativos\s*6/.test((await chips(page, 'Mostrar'))[0].t) && /Cancelados\s*2/.test((await chips(page, 'Mostrar'))[1].t) && (await abasDeDentro(page)).find(a => a.r === 'Documentos').c === '6', JSON.stringify(await chips(page, 'Mostrar')));
+      confere('a apólice e o canhoto aparecem em "Cancelados", com o selo "Cancelado" e o botão "Ver"', await (async () => { await clicarChip(page, 'Mostrar', 'Cancelados 2'); await espera(300); const l = await linhasDosDocumentos(page); return l.length === 2 && l.every(r => r.situacao === 'Cancelado' && r.acoes === 'Ver' && /retirado/.test(r.cls)); })(), JSON.stringify(await linhasDosDocumentos(page)));
+      const hi = S.instrumentos.find(i => i.id === ATA).historico.slice(-1)[0];
+      confere('o histórico da ata diz o título (o documento não mostra valores) e o motivo', hi.acao === 'documento_cancelado' && hi.texto === 'cancelou o documento «Canhoto da entrega 1» (Comprovante de entrega ou recebimento) (Entregue ao órgão errado)', JSON.stringify(hi));
+      // ── o documento cancelado só se lê ──
+      const JC = JANELA_DO_DOCUMENTO('Canhoto da entrega 1 · cancelado');
+      await abrirDocumentoDaLista(page, 'Canhoto da entrega 1', JC);
+      const jc = await lerJanelaDaNota(page, JC);
+      const fx = await faixaDaJanela(page, JC);
+      confere('a janela do cancelado tem todos os campos travados, só o botão "Fechar" e a faixa vermelha com o motivo e quem cancelou', !!jc && jc.todosTravados && JSON.stringify(jc.rodape.map(b => b.t)) === JSON.stringify(['Fechar']) && /Documento cancelado em .* por ZZTESTE\. Motivo: Entregue ao órgão errado\./.test(fx.texto) && /o arquivo continua guardado e abre pelo link abaixo/.test(fx.texto), JSON.stringify({ jc, fx }));
+      const hc = await historicoDaNota(page, JC);
+      confere('o histórico do cancelado diz "ZZTESTE cancelou o documento (Entregue ao órgão errado)" e o arquivo segue com link', hc.length === 2 && /ZZTESTE cancelou o documento \(Entregue ao órgão errado\)$/.test(hc[0]) && /Canhoto 1\.jpg/.test(await textoDaJanela(page, JC)), JSON.stringify(hc));
+      await foto(page, 'documento_cancelado');
+      await clicarBotao(page, 'Fechar', `${JC} .acn-modal-rodape`); await espera(300);
+      confere('fechar não grava nada', gravadas(gravacoes).length === 1);
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeDocumentos();
+    await cenario('D6 As recusas do banco: o arquivo recusado (e reaproveitado), a ligação que mudou (a página lê de novo sem perder o digitado), outra pessoa que mexeu, o documento que sumiu, a falha do envio e a recusa que é do que foi digitado', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA); await abrirAbaDosDocumentos(page);
+      const semStorage = () => gravadas(gravacoes).filter(g => !/\/storage\/v1\//.test(g.url));
+      // ── A: o banco recusa o ARQUIVO (LD023): só a frase, sem botão de reler; o arquivo já enviado fica para a tentativa seguinte ──
+      await abrirAnexar(page);
+      await preencherDocumento(page, { tipo: 'oficio', titulo: 'Ofício de teste', ligacao: `aditivo:${aid(2)}`, obs: 'Texto digitado' });
+      await escolherArquivo(page, NOVO_DOCUMENTO, 'Escolher o arquivo do documento', arquivoDeMentira('Oficio_recusa.pdf'));
+      S.respostaDoProximoDocumento = { ok: false, codigo: 'LD023', erro: 'O arquivo não está na pasta desta ata ou contrato. Envie o arquivo de novo.', reler: false };
+      await gravarNaJanela(page, NOVO_DOCUMENTO, 'Anexar documento', 1200);
+      let f = await faixaDaJanela(page, NOVO_DOCUMENTO);
+      confere('uma recusa que é do arquivo (LD023) mostra só a frase do banco, sem botão de reler, e a janela segue aberta com tudo digitado', f.aberto && f.texto === 'O arquivo não está na pasta desta ata ou contrato. Envie o arquivo de novo.' && f.botoes.length === 0
+        && (await valorDe(page, 'Título *', NOVO_DOCUMENTO)) === 'Ofício de teste' && S.envios.length === 1 && chamadas(S, 'documento').length === 1, JSON.stringify({ f, envios: S.envios.length }));
+      // ── B: a ligação mudou (LD021): "Ler os dados de novo", sem fechar a janela e sem perder o digitado; o MESMO arquivo é reaproveitado ──
+      S.respostaDoProximoDocumento = { ok: false, codigo: 'LD021', erro: 'Escolha um aditivo desta ata ou contrato (talvez a lista de aditivos esteja antiga). Releia e faça de novo.', reler: true };
+      await gravarNaJanela(page, NOVO_DOCUMENTO, 'Anexar documento', 1200);
+      f = await faixaDaJanela(page, NOVO_DOCUMENTO);
+      const ch2 = chamadas(S, 'documento');
+      confere('a tentativa seguinte reaproveita o MESMO arquivo (um envio só) e leva o mesmo endereço privado ao banco', S.envios.length === 1 && ch2.length === 2 && ch2[0].corpo.p_dados.arquivo === ch2[1].corpo.p_dados.arquivo && /^privado:licitacoes\//.test(ch2[1].corpo.p_dados.arquivo), JSON.stringify({ envios: S.envios.length, a: ch2.map(c => c.corpo.p_dados.arquivo) }));
+      confere('LD021 mostra a frase do banco e o botão "Ler os dados de novo" (e NÃO "Fechar e ler de novo": o que foi digitado vale)', f.texto.startsWith('Escolha um aditivo desta ata ou contrato') && f.botoes.length === 1 && f.botoes[0] === 'Ler os dados de novo', JSON.stringify(f));
+      const lidas = S.leituras;
+      await clicarBotao(page, 'Ler os dados de novo', NOVO_DOCUMENTO); await espera(1500);
+      confere('"Ler os dados de novo" lê a página (uma leitura a mais) SEM fechar a janela e sem perder o título, a observação nem o arquivo escolhido', S.leituras === lidas + 1 && !!(await page.$(NOVO_DOCUMENTO)) && (await valorDe(page, 'Título *', NOVO_DOCUMENTO)) === 'Ofício de teste'
+        && (await valorDe(page, 'Observação (opcional)', NOVO_DOCUMENTO)) === 'Texto digitado' && /Oficio_recusa\.pdf/.test((await blocoDoArquivo(page, NOVO_DOCUMENTO)).atual), JSON.stringify({ lidas, agora: S.leituras }));
+      await gravarNaJanela(page, NOVO_DOCUMENTO, 'Anexar documento', 300);
+      await esperarSumir(page, NOVO_DOCUMENTO); await espera(900);
+      const ch3 = chamadas(S, 'documento');
+      confere('a terceira tentativa grava o documento, ainda com o MESMO arquivo (um envio no total e três chamadas ao banco)', S.envios.length === 1 && ch3.length === 3 && ch3[2].corpo.p_dados.arquivo === ch3[0].corpo.p_dados.arquivo && (await titulosDosDocumentos(page))[0] === 'Ofício de teste', JSON.stringify({ envios: S.envios.length, titulos: (await titulosDosDocumentos(page)).slice(0, 2) }));
+      // ── C: o registro a que o documento se liga foi cancelado por outra pessoa (LD022 de verdade, pela regra do servidor de mentira): a janela lê de novo e a ligação sumida volta para "Nenhum" ──
+      await abrirAnexar(page);
+      await preencherDocumento(page, { tipo: 'oficio', titulo: 'Ofício da ligação', ligacao: `aditivo:${aid(3)}` });
+      await escolherArquivo(page, NOVO_DOCUMENTO, 'Escolher o arquivo do documento', arquivoDeMentira('Oficio_ligacao.pdf'));
+      S.aditivos.find(a => a.id === aid(3)).situacao = 'cancelado';   // "outra pessoa" cancelou o aditivo 3 depois de a página ser lida
+      await gravarNaJanela(page, NOVO_DOCUMENTO, 'Anexar documento', 1200);
+      f = await faixaDaJanela(page, NOVO_DOCUMENTO);
+      confere('o aditivo cancelado por outra pessoa é recusado pelo banco (LD022) com a frase dele e "Ler os dados de novo"', f.texto === 'O aditivo 3 está cancelado: escolha outro ou deixe o documento sem ligação.' && f.botoes.join() === 'Ler os dados de novo', JSON.stringify(f));
+      await clicarBotao(page, 'Ler os dados de novo', NOVO_DOCUMENTO); await espera(1500);
+      const sel = await campo(page, 'Ligado a (opcional)', NOVO_DOCUMENTO);
+      confere('depois de ler de novo, o aditivo cancelado não é mais oferecido e o campo volta a "Nenhum registro em especial" (não fica em branco)', !(await opcoesDoCampo(page, sel)).some(o => /Aditivo 3/.test(o)) && (await page.$eval(sel, el => el.options[el.selectedIndex] ? el.options[el.selectedIndex].text : '(nenhuma)')) === 'Nenhum registro em especial', await page.$eval(sel, el => el.selectedIndex + '/' + el.value));
+      await gravarNaJanela(page, NOVO_DOCUMENTO, 'Anexar documento', 300);
+      await esperarSumir(page, NOVO_DOCUMENTO); await espera(900);
+      const ch4 = chamadas(S, 'documento');
+      confere('gravar sem a ligação funciona (os dois campos vazios) e o documento entra', ch4.length === 5 && ch4[4].corpo.p_dados.ligacao_tipo === '' && ch4[4].corpo.p_dados.ligacao_id === '' && (await titulosDosDocumentos(page))[0] === 'Ofício da ligação', JSON.stringify(ch4.slice(3).map(c => c.corpo.p_dados.ligacao_tipo)));
+      // ── D: outra pessoa mexeu no documento (LD003): "Fechar e ler de novo" fecha a janela e a lista mostra o que a outra pessoa gravou ──
+      const J = JANELA_DO_DOCUMENTO('Canhoto da entrega 1');
+      await abrirDocumentoDaLista(page, 'Canhoto da entrega 1', J);
+      await digitar(page, 'Título *', 'Canhoto (minha versão)', J);
+      const doc4 = S.documentos.find(x => x.id === did(4));
+      doc4.titulo = 'Canhoto (versão da outra pessoa)'; doc4.atualizado_em = '2026-11-30T16:00:00.000001+00:00';   // a "outra pessoa" gravou depois de a janela abrir
+      await gravarNaJanela(page, J, 'Salvar alterações', 1200);
+      f = await faixaDaJanela(page, J);
+      confere('quem mexeu depois (LD003): a frase do banco e "Fechar e ler de novo" (nada é regravado por cima)', f.texto === 'Outra pessoa mexeu neste documento depois que você abriu. Releia e faça de novo.' && f.botoes.join() === 'Fechar e ler de novo' && doc4.titulo === 'Canhoto (versão da outra pessoa)', JSON.stringify(f));
+      await clicarBotao(page, 'Fechar e ler de novo', J); await espera(1500);
+      confere('"Fechar e ler de novo" fecha a janela e a lista passa a mostrar o título da outra pessoa', !(await page.$(J)) && (await titulosDosDocumentos(page)).includes('Canhoto (versão da outra pessoa)') && !(await titulosDosDocumentos(page)).includes('Canhoto (minha versão)'), JSON.stringify(await titulosDosDocumentos(page)));
+      // ── E: o documento sumiu da leitura (LD002) na hora de cancelar ──
+      const J3 = JANELA_DO_DOCUMENTO('Ofício sobre a nota 1001');
+      await abrirDocumentoDaLista(page, 'Ofício sobre a nota 1001', J3);
+      S.documentos = S.documentos.filter(x => x.id !== did(8));   // "outra pessoa" tirou o documento do banco
+      await clicarBotao(page, 'Cancelar este documento', J3);
+      await esperarPergunta(page);
+      await page.type('.acn-dialogo-campo', 'Documento duplicado');
+      await clicarBotao(page, 'Confirmar', '.acn-dialogo'); await espera(1200);
+      f = await faixaDaJanela(page, J3);
+      confere('cancelar um documento que sumiu (LD002): a frase do banco e "Fechar e ler de novo"', f.texto === 'Não achei este documento (talvez a lista esteja antiga). Releia e faça de novo.' && f.botoes.join() === 'Fechar e ler de novo' && chamadas(S, 'cancelar_documento').length === 1, JSON.stringify(f));
+      await clicarBotao(page, 'Fechar e ler de novo', J3); await espera(1500);
+      confere('depois de ler de novo o documento não está mais na lista', !(await page.$(J3)) && !(await titulosDosDocumentos(page)).includes('Ofício sobre a nota 1001'), JSON.stringify(await titulosDosDocumentos(page)));
+      // ── F: a falha do ENVIO (o armazenamento recusa o tamanho): nada é gravado e a tentativa seguinte sobe de novo ──
+      await abrirAnexar(page);
+      await preencherDocumento(page, { tipo: 'outro', titulo: 'Documento do envio' });
+      await escolherArquivo(page, NOVO_DOCUMENTO, 'Escolher o arquivo do documento', arquivoDeMentira('Envio_falha.pdf'));
+      const enviosAntes = S.envios.length, gravacoesAntes = chamadas(S, 'documento').length;
+      S.falharEnvio = { status: 413, body: { statusCode: '413', error: 'Payload too large', message: 'The object exceeded the maximum allowed size' } };
+      await gravarNaJanela(page, NOVO_DOCUMENTO, 'Anexar documento', 1200);
+      f = await faixaDaJanela(page, NOVO_DOCUMENTO);
+      confere('o envio falha: a faixa diz "Falha ao enviar o arquivo: …" com o motivo em português (o limite do sistema) e NADA é gravado', /^Falha ao enviar o arquivo: .*50 MB/.test(f.texto) && f.botoes.length === 0 && S.envios.length === enviosAntes + 1 && chamadas(S, 'documento').length === gravacoesAntes, JSON.stringify(f));
+      await gravarNaJanela(page, NOVO_DOCUMENTO, 'Anexar documento', 300);
+      await esperarSumir(page, NOVO_DOCUMENTO); await espera(900);
+      confere('na tentativa seguinte o arquivo sobe de novo (o outro não chegou a ser guardado) e o documento é gravado', S.envios.length === enviosAntes + 2 && chamadas(S, 'documento').length === gravacoesAntes + 1 && (await titulosDosDocumentos(page))[0] === 'Documento do envio', JSON.stringify({ envios: S.envios.length - enviosAntes }));
+      // ── G: uma recusa que é do que foi digitado (LD031, por exemplo): só a frase, sem botão ──
+      await abrirAnexar(page);
+      await preencherDocumento(page, { tipo: 'outro', titulo: 'Documento recusado' });
+      await escolherArquivo(page, NOVO_DOCUMENTO, 'Escolher o arquivo do documento', arquivoDeMentira('Recusado.pdf'));
+      S.respostaDoProximoDocumento = { ok: false, codigo: 'LD031', erro: 'Este documento mostra valores em reais: só quem tem a caixa "Ver valores" o anexa ou o altera.', reler: false };
+      await gravarNaJanela(page, NOVO_DOCUMENTO, 'Anexar documento', 1200);
+      f = await faixaDaJanela(page, NOVO_DOCUMENTO);
+      confere('uma recusa que não pede reler mostra só a frase e a janela segue aberta com o digitado', f.aberto && /^Este documento mostra valores em reais/.test(f.texto) && f.botoes.length === 0 && (await valorDe(page, 'Título *', NOVO_DOCUMENTO)) === 'Documento recusado', JSON.stringify(f));
+      // ── H: o servidor de rede falha (resposta HTTP de erro): a frase em português, sem "[object Object]" ──
+      S.respostaDoProximoDocumento = { __http: { status: 500, body: { code: 'XX000', message: 'falha simulada', details: null, hint: null } } };
+      await gravarNaJanela(page, NOVO_DOCUMENTO, 'Anexar documento', 1200);
+      f = await faixaDaJanela(page, NOVO_DOCUMENTO);
+      confere('uma falha de rede/servidor mostra uma frase (nunca vazia nem "[object Object]") e não fecha a janela', f.aberto && f.texto.length > 10 && !/object Object/.test(f.texto) && !!(await page.$(NOVO_DOCUMENTO)), JSON.stringify(f));
+      await page.keyboard.press('Escape'); await espera(500);
+      await clicarBotao(page, 'Sim, continuar', '.acn-dialogo'); await espera(400);
+      confere('o Esc com o digitado pergunta e "Sim, continuar" fecha; e tudo o que saiu da tela para o banco foi pelas duas funções dos documentos (nenhuma gravação direta em tabela)', !(await page.$(NOVO_DOCUMENTO)) && !(await page.$('.acn-dialogo')) && semStorage().length > 0
+        && semStorage().every(g => /\/rpc\/licitacao_documento_(gravar|cancelar)(\?|$)/.test(g.url)), JSON.stringify(semStorage().map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeDocumentos();
+    await cenario('D7 Leitura que falha: a aba dos documentos não diz "nenhum documento" nem "zero"; com documentos já na tela a leitura que falha mantém o que havia e avisa; "Tentar de novo" lê; resposta sem a lista (ou com o número de ocultos errado) vale como leitura que falhou', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      const faixaDaAba = () => page.evaluate(() => { const f = document.querySelector('.acn-ct-painel .acn-faixa.tom-erro'); return f ? f.innerText.replace(/\s+/g, ' ').trim() : ''; });
+      const esperarFaixa = async () => { await page.waitForFunction(() => /Não foi possível ler os documentos/.test(document.querySelector('.acn-ct-painel').innerText), { timeout: 30000 }); await espera(500); };
+      const lerDeNovoPeloIcone = () => page.evaluate(() => [...document.querySelectorAll('.acn-ct-painel .acn-ct-barra-acoes button')].find(b => b.getAttribute('aria-label') === 'Ler os documentos de novo').click());
+      const botaoAnexar = () => page.evaluate(() => { const b = [...document.querySelectorAll('.acn-ct-painel .acn-ct-barra-acoes button')].find(x => x.innerText.trim() === 'Anexar documento'); return b ? { off: b.disabled, title: b.getAttribute('title') } : null; });
+      // ── A: a primeira leitura falha ──
+      S.falharLeitura = true;
+      await abrirLink(page, `#/licitacoes/contrato/${ATA}?aba=documentos`);
+      await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 });
+      await esperarFaixa();
+      const t = await page.$eval('.acn-ct-painel', e => e.innerText.replace(/\s+/g, ' '));
+      confere('a faixa vermelha diz que não foi possível ler os documentos e que isso não quer dizer que não haja nenhum; a tela NÃO diz "Nenhum documento anexado ainda" e a lista manda olhar o aviso',
+        /Não foi possível ler os documentos \(.+\)\. Isso não quer dizer que não haja nenhum\./.test(t) && !/última leitura que deu certo/.test(t) && !/Nenhum documento anexado ainda/.test(t) && /Não foi possível ler os documentos \(veja o aviso acima\)\./.test(t) && /Tentar de novo/.test(t), t.slice(0, 600));
+      const k = await kpis(page);
+      confere('os números mostram "—" e "sem leitura" (nunca "0 documentos ativos")', k.length === 2 && k.every(x => x.val === '—' && x.sub === 'sem leitura'), JSON.stringify(k));
+      const abas = await abasDeDentro(page);
+      const dadoDosDocs = await page.evaluate(() => [...document.querySelectorAll('.acn-ct-dado')].some(x => x.innerText.replace(/\s+/g, ' ').trim().startsWith('Documentos')));
+      confere('a aba "Documentos" não mostra contagem e o alto da página não afirma nada sobre os documentos', abas.find(a => a.r === 'Documentos').c === null && !dadoDosDocs, JSON.stringify({ abas, dadoDosDocs }));
+      const anx = await botaoAnexar();
+      confere('"Anexar documento" fica desligado e diz o porquê (a janela precisa dos registros e dos documentos lidos)', !!anx && anx.off && anx.title === 'Espere a leitura da página (ou use "Tentar de novo")', JSON.stringify(anx));
+      await foto(page, 'documentos_leitura_falhou');
+      // ── B: "Tentar de novo" ──
+      S.falharLeitura = false;
+      await clicarBotao(page, 'Tentar de novo', '.acn-ct-painel'); await espera(1500);
+      const k2 = await kpis(page), abas2 = await abasDeDentro(page);
+      confere('"Tentar de novo" lê: a faixa some, os números voltam (7 ativos, ata "Anexada"), a aba mostra "7" e a tabela tem as 7 linhas', !(await faixaDaAba()) && k2.length === 2 && k2[0].val === '7' && k2[1].val === 'Anexada' && abas2.find(a => a.r === 'Documentos').c === '7' && (await titulosDosDocumentos(page)).length === 7, JSON.stringify({ k2, abas2 }));
+      const anx2 = await botaoAnexar();
+      confere('com a leitura feita, "Anexar documento" volta a ficar ligado', !!anx2 && !anx2.off, JSON.stringify(anx2));
+      // ── C: a página já tem os documentos e a leitura de agora falha ──
+      S.falharLeitura = true;
+      await lerDeNovoPeloIcone(); await esperarFaixa();
+      const t3 = await faixaDaAba(), k3 = await kpis(page);
+      confere('a leitura que falha com os documentos na tela mantém a lista e os números e diz que o que aparece é da última leitura que deu certo',
+        /Não foi possível ler os documentos \(.+\)\. Isso não quer dizer que não haja nenhum; o que aparece abaixo é da última leitura que deu certo\./.test(t3) && (await titulosDosDocumentos(page)).length === 7 && k3.length === 2 && k3[0].val === '7' && k3.every(x => x.val !== '—' && x.sub !== 'sem leitura'), JSON.stringify({ t3, k3 }));
+      const anx3 = await botaoAnexar();
+      confere('e "Anexar documento" segue ligado (a página ainda tem os registros da última leitura; o banco confere de qualquer jeito)', !!anx3 && !anx3.off, JSON.stringify(anx3));
+      // ── D: o banco responde, mas sem a lista de documentos: vale como leitura que falhou ──
+      S.falharLeitura = false; S.semChaveDeDocumentos = true;
+      await clicarBotao(page, 'Tentar de novo', '.acn-ct-painel'); await espera(1500);
+      const t4 = await faixaDaAba();
+      confere('uma resposta sem a lista de documentos não vira "nenhum documento": a faixa diz "O banco não respondeu o que era esperado." e os 7 da última leitura seguem na tela', /Não foi possível ler os documentos \(O banco não respondeu o que era esperado\.\)/.test(t4) && (await titulosDosDocumentos(page)).length === 7, t4);
+      S.semChaveDeDocumentos = false;
+      await clicarBotao(page, 'Tentar de novo', '.acn-ct-painel'); await espera(1500);
+      confere('com o banco respondendo direito a faixa some', !(await faixaDaAba()) && (await kpis(page))[0].val === '7', await faixaDaAba());
+      // ── E: o número de documentos ocultos que não é número também vale como leitura que falhou ──
+      S.ocultosQueNaoEhNumero = true;
+      await clicarBotao(page, 'Tentar de novo', '.acn-ct-painel').catch(() => lerDeNovoPeloIcone()); await espera(1500);
+      const t5 = await faixaDaAba();
+      confere('"documentos_ocultos" que não é número: a mesma faixa ("O banco não respondeu o que era esperado.")', /Não foi possível ler os documentos \(O banco não respondeu o que era esperado\.\)/.test(t5), t5);
+      S.ocultosQueNaoEhNumero = false;
+      // ── F: a PRIMEIRA leitura vem sem a lista ──
+      S.semChaveDeDocumentos = true;
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 });
+      await esperarFaixa();
+      const k5 = await kpis(page);
+      confere('a primeira leitura sem a lista também mostra "—" (nunca "0") e a faixa diz que o banco não respondeu o esperado', k5.length === 2 && k5.every(x => x.val === '—' && x.sub === 'sem leitura') && /O banco não respondeu o que era esperado\./.test(await faixaDaAba()), JSON.stringify({ k5, f: await faixaDaAba() }));
+      confere('nada foi gravado em nenhum momento', gravadas(gravacoes).length === 0, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  for (const [nome, largura, altura, toque] of [['celular 360', 360, 740, true], ['celular 390', 390, 844, true], ['tablet 820', 820, 1180, true], ['meia tela 960', 960, 900, false], ['tablet paisagem 1180', 1180, 820, true]]) {
+    const S = novoServidorDeDocumentos();
+    await cenario(`D8 Layout em ${nome}: a aba dos documentos e as janelas (anexar, anexar com o aviso da ata repetida, documento aberto e documento cancelado) sem rolagem para o lado e com o rodapé à vista`, { largura, altura, toque, simular: S.simular, escritaSimulada: S.escrita }, async ({ page }) => {
+      const n = largura;
+      await abrirPagina(page, ATA); await abrirAbaDosDocumentos(page);
+      confere(`${nome}: aba "Documentos" sem rolagem lateral da página`, await semRolagemLateral(page), await page.evaluate(() => document.documentElement.scrollWidth + ' x ' + innerWidth));
+      const barra = await page.evaluate(() => [...document.querySelectorAll('.acn-ct-painel .acn-ct-barra-acoes button')].map(b => { const r = b.getBoundingClientRect(); return { t: b.innerText.trim() || b.getAttribute('aria-label'), dentro: r.left >= -1 && r.right <= innerWidth + 1 }; }));
+      confere(`${nome}: os botões da barra da aba (ler de novo e "Anexar documento") ficam inteiros na tela`, barra.length === 2 && barra.every(b => b.dentro), JSON.stringify(barra));
+      const kp = await page.evaluate(() => [...document.querySelectorAll('.acn-ct-painel .acn-kpi')].map(k => { const r = k.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1; }));
+      confere(`${nome}: os dois números ficam dentro da tela`, kp.length === 2 && kp.every(Boolean), JSON.stringify(kp));
+      await foto(page, `layout_documentos_${n}`);
+      // ── a janela de anexar ──
+      await abrirAnexar(page);
+      let j = await dentroDaTelaDe(page, NOVO_DOCUMENTO);
+      confere(`${nome}: a janela "Anexar documento" cabe na tela, sem campo fora da moldura e com o rodapé à vista`, boaNaTela(j), JSON.stringify(j));
+      await foto(page, `layout_documento_anexar_${n}`);
+      await preencherDocumento(page, { tipo: 'ata_contrato', titulo: 'Ata assinada (outra versão)' });
+      await escolherArquivo(page, NOVO_DOCUMENTO, 'Escolher o arquivo do documento', arquivoDeMentira('Ata_outra_versao_com_um_nome_bem_comprido_para_testar_a_quebra_de_linha.pdf'));
+      j = await dentroDaTelaDe(page, NOVO_DOCUMENTO);
+      confere(`${nome}: com o aviso da ata repetida e um arquivo de nome comprido a janela continua cabendo na tela`, boaNaTela(j) && /Já existe outro documento ativo/.test(await textoDaJanela(page, NOVO_DOCUMENTO)), JSON.stringify(j));
+      await foto(page, `layout_documento_anexar_ata_${n}`);
+      await page.keyboard.press('Escape'); await espera(500);
+      await clicarBotao(page, 'Sim, continuar', '.acn-dialogo'); await espera(400);
+      // ── o documento aberto (com ligação, observação, arquivo e histórico) ──
+      const J1 = JANELA_DO_DOCUMENTO('Ofício de prorrogação');
+      await abrirDocumentoDaLista(page, 'Ofício de prorrogação', J1);
+      j = await dentroDaTelaDe(page, J1);
+      confere(`${nome}: a janela de um documento aberto cabe na tela`, boaNaTela(j), JSON.stringify(j));
+      await foto(page, `layout_documento_aberto_${n}`);
+      await clicarBotao(page, 'Cancelar', `${J1} .acn-modal-rodape`); await espera(300);
+      // ── o documento cancelado (só leitura, com a faixa vermelha do motivo) ──
+      await clicarChip(page, 'Mostrar', 'Cancelados 1'); await espera(300);
+      const J0 = JANELA_DO_DOCUMENTO('Apólice antiga · cancelado');
+      await abrirDocumentoDaLista(page, 'Apólice antiga', J0);
+      j = await dentroDaTelaDe(page, J0);
+      confere(`${nome}: a janela do documento cancelado cabe na tela`, boaNaTela(j), JSON.stringify(j));
+      await foto(page, `layout_documento_cancelado_${n}`);
+      await clicarBotao(page, 'Fechar', `${J0} .acn-modal-rodape`); await espera(300);
       confere(`${nome}: de volta à lista, sem rolagem lateral`, await semRolagemLateral(page));
     });
   }

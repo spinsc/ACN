@@ -8,7 +8,9 @@
 // de "a vigência acabou" também a abre, e o aviso do banco depois de gravar (ata "não prorrogável", acréscimo em ata de registro de preços) aparece em qualquer aba.
 // L4b (01/12/2026): a aba "Notas fiscais" ganhou conteúdo (as notas lançadas à mão contra cada empenho, com o pagamento e o PDF e o XML de cada uma). As notas vêm na MESMA leitura dos itens e dos
 // empenhos e valem para a aba e para o resumo do alto (uma linha, e o selo vermelho se algum pagamento passou do previsto); o botão "Notas" de um empenho leva à aba já filtrada por ele.
-// Só a aba "Documentos" ainda diz que chega numa etapa seguinte (L4c).
+// L4c (01/12/2026): a aba "Documentos" ganhou conteúdo (PDF assinado, nota de empenho, termo aditivo, garantia, ofício e comprovante de entrega, cada um ligável a UM registro da ata). Os documentos vêm
+// na MESMA leitura e valem para a aba e para o resumo do alto; quem não tem a caixa "Ver valores" não recebe os que mostram valores (a página sabe só QUANTOS são) nem o PDF e o XML das notas.
+// Todas as abas de dentro têm conteúdo agora: não sobrou aba que "chega numa etapa seguinte".
 import React, { useMemo, useState } from 'react';
 import { mdiArrowLeft, mdiFileDocumentEditOutline, mdiFilePlusOutline, mdiLink, mdiOpenInNew } from '@mdi/js';
 import { Abas, Botao, Faixa, Selo, hojeISO } from './Interface';
@@ -21,12 +23,14 @@ import {
 } from './ContratosAtas';
 import { resumoDosAditivos, textoDoResumoDeAditivos, type Aditivo, type AvisoDoAditivo, type TipoDeAditivo } from './ContratosAditivos';
 import { resumoDasNotas, textoDoResumoDeNotas, type Nota } from './ContratosNotas';
+import { resumoDosDocumentos, textoDoResumoDeDocumentos, type DocumentoDaAta, type RegistrosDaAta } from './ContratosDocumentos';
 import { contasDosItens, resumoDoSaldo, textoDoResumoDeSaldo, type Empenho, type ItemDoInstrumento } from './ContratosItens';
 import { useDetalheDoInstrumento } from './ContratosItensDados';
 import { ContratosItensTab } from './ContratosItensTab';
 import { ContratosEmpenhosTab } from './ContratosEmpenhosTab';
 import { ContratosHistoricoTab } from './ContratosHistoricoTab';
 import { ContratosNotasTab } from './ContratosNotasTab';
+import { ContratosDocumentosTab } from './ContratosDocumentosTab';
 import { ModalDoAditivo } from './ContratosAditivosForm';
 import { FLUXOS } from './FluxoEntrega';
 import './contratos.css';
@@ -39,15 +43,12 @@ const ABAS_DE_DENTRO = [
   { id: 'documentos', rotulo: 'Documentos' },
   { id: 'historico', rotulo: 'Histórico', titulo: 'Aditivos e prorrogação, e o histórico de tudo o que mudou' },
 ];
-/** Quando cada aba de dentro chega (a página não finge que há dado onde ainda não há onde guardar). */
-const QUANDO_CHEGA: Record<string, string> = {
-  documentos: 'Os documentos da ata ou do contrato (PDF assinado, anexos) chegam numa etapa seguinte do projeto. Por enquanto, os arquivos continuam na janela da licitação.',
-};
 // listas vazias que não mudam de identidade: a página ainda não leu nada e não deve refazer as contas a cada desenho
 const SEM_ITENS: ItemDoInstrumento[] = [];
 const SEM_EMPENHOS: Empenho[] = [];
 const SEM_ADITIVOS: Aditivo[] = [];
 const SEM_NOTAS: Nota[] = [];
+const SEM_DOCUMENTOS: DocumentoDaAta[] = [];
 
 function Dado({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return <div className="acn-ct-dado"><dt>{rotulo}</dt><dd>{children}</dd></div>;
@@ -80,6 +81,10 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
   const empenhos = detalhe ? detalhe.empenhos : SEM_EMPENHOS;
   const aditivos = detalhe ? detalhe.aditivos : SEM_ADITIVOS;
   const notas = detalhe ? detalhe.notas : SEM_NOTAS;
+  const documentos = detalhe ? detalhe.documentos : SEM_DOCUMENTOS;
+  const documentosOcultos = detalhe ? detalhe.documentosOcultos : 0;
+  // o que um documento pode apontar (a janela de documento e a coluna "Ligado a" leem daqui)
+  const registros = useMemo<RegistrosDaAta>(() => ({ empenhos, aditivos, notas }), [empenhos, aditivos, notas]);
   // quem diz se esta pessoa vê o preço é o banco (ele só devolve o preço a quem pode); antes da leitura vale o que a tela já sabe
   const comPrecos = detalhe ? detalhe.veValores : verValores;
   const resumo = useMemo(() => resumoDoSaldo(contasDosItens(itens, empenhos), empenhos), [itens, empenhos]);
@@ -87,6 +92,7 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
   const entregas = useMemo(() => resumoDasEntregas(empenhos, hoje), [empenhos, hoje]);
   const resumoDeAditivos = useMemo(() => resumoDosAditivos(aditivos), [aditivos]);
   const resumoDeNotas = useMemo(() => resumoDasNotas(notas, hoje), [notas, hoje]);
+  const resumoDeDocumentos = useMemo(() => resumoDosDocumentos(documentos, documentosOcultos), [documentos, documentosOcultos]);
   // o empenho escolhido no filtro da aba "Notas fiscais" (o botão "Notas" de cada empenho o põe e abre a aba)
   const [empenhoDasNotas, setEmpenhoDasNotas] = useState('');
   // a janela do aditivo: `aditivo` nulo = registrar um novo (com `tipo` se o botão já sabia: a faixa "Registrar prorrogação"); com ele, ver, corrigir os textos e cancelar
@@ -99,7 +105,8 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
     setAvisoDoAditivo(avisos.length ? { nome, avisos } : null);
     depoisDeGravar();
   };
-  const abas = ABAS_DE_DENTRO.map(a => (detalhe && a.id === 'empenhos' ? { ...a, contagem: resumo.empenhos } : detalhe && a.id === 'itens' ? { ...a, contagem: resumo.itens } : detalhe && a.id === 'notas' ? { ...a, contagem: resumoDeNotas.ativas } : a));
+  const abas = ABAS_DE_DENTRO.map(a => (detalhe && a.id === 'empenhos' ? { ...a, contagem: resumo.empenhos } : detalhe && a.id === 'itens' ? { ...a, contagem: resumo.itens }
+    : detalhe && a.id === 'notas' ? { ...a, contagem: resumoDeNotas.ativas } : detalhe && a.id === 'documentos' ? { ...a, contagem: resumoDeDocumentos.ativos } : a));
 
   return (
     <section className="acn-ct-pagina" aria-label={nomeDoInstrumento(i)}>
@@ -172,6 +179,7 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
             {textoDoResumoDeNotas(resumoDeNotas)}{comPrecos && resumoDeNotas.faturado > 0 ? ` · faturado ${fmtReais(resumoDeNotas.faturado)}` : ''}
           </Dado>
         )}
+        {detalhe && (resumoDeDocumentos.ativos > 0 || resumoDeDocumentos.ocultos > 0) && <Dado rotulo="Documentos">{textoDoResumoDeDocumentos(resumoDeDocumentos)}</Dado>}
         {i.observacao && <Dado rotulo="Observação">{i.observacao}</Dado>}
       </dl>
 
@@ -187,11 +195,12 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
         ) : aba === 'notas' ? (
           <ContratosNotasTab instrumento={i} empenhos={empenhos} notas={notas} verValores={comPrecos} podeEditar={podeEditar} carregando={carregando} erro={erro} pronto={!!detalhe}
             empenhoFiltro={empenhoDasNotas} aoMudarEmpenhoFiltro={setEmpenhoDasNotas} aoRecarregar={depoisDeGravar} />
-        ) : aba === 'historico' ? (
+        ) : aba === 'documentos' ? (
+          <ContratosDocumentosTab instrumento={i} registros={registros} documentos={documentos} ocultos={documentosOcultos} verValores={comPrecos} podeEditar={podeEditar}
+            carregando={carregando} erro={erro} pronto={!!detalhe} aoRecarregar={depoisDeGravar} />
+        ) : (
           <ContratosHistoricoTab instrumento={i} itens={itens} aditivos={aditivos} carregando={carregando} erro={erro} podeEditar={podeEditar} pronto={!!detalhe}
             aoRecarregar={depoisDeGravar} aoRegistrar={() => setAditivoAberto({ aditivo: null, tipo: '' })} aoAbrir={a => setAditivoAberto({ aditivo: a, tipo: '' })} />
-        ) : (
-          <div className="acn-empty">{QUANDO_CHEGA[aba]}</div>
         )}
       </div>
 
