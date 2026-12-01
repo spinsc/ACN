@@ -169,7 +169,7 @@ t('uma tela sem registro no endereço continua com `resto` vazio e sem a chave `
 
 // o recado interno ("abra este registro") que as Menções, o chat, os avisos e os vínculos gravam
 const recado = (contexto, contextoId) => ({ contexto, contextoId });
-const ALVOS = [['crm', 'crm', 'card'], ['licitacao', 'licitacoes', 'licitacao'], ['contrato_vigencia', 'licitacoes', 'contrato'], ['compra', 'compras', 'pedido'], ['compra_aprovacao', 'compras', 'pedido'], ['sac', 'sac', 'os'], ['garantia', 'sac', 'ficha'], ['sac_revisao_orcamento', 'sac', 'os'], ['terceiro_servico', 'terceiros', 'servico'], ['tarefa_financeiro', 'financeiro', 'tarefa']];   // a OFI (recado `ofi`) vale para as TRÊS telas que fabricam e tem teste à parte
+const ALVOS = [['crm', 'crm', 'card'], ['licitacao', 'licitacoes', 'licitacao'], ['contrato_vigencia', 'licitacoes', 'contrato'], ['contrato_entrega', 'licitacoes', 'contrato'], ['compra', 'compras', 'pedido'], ['compra_aprovacao', 'compras', 'pedido'], ['sac', 'sac', 'os'], ['garantia', 'sac', 'ficha'], ['sac_revisao_orcamento', 'sac', 'os'], ['terceiro_servico', 'terceiros', 'servico'], ['tarefa_financeiro', 'financeiro', 'tarefa']];   // a OFI (recado `ofi`) vale para as TRÊS telas que fabricam e tem teste à parte
 ALVOS.forEach(([contexto, tela, tipo]) => {
   t(`recado "${contexto}" para a tela ${tela}: vira o registro ${tipo}`, () => {
     const r = registroDoRecado(recado(contexto, U1), tela);
@@ -436,5 +436,30 @@ t('a consulta não muda o que os leitores de caminho já entendem (tela, aba, re
   assert.deepEqual(registroDoEndereco('#/op/A1562.2610%2F01?x=1'), { registro: 'op', chave: 'A1562.2610/01' });
 });
 t('o mesmo conjunto de filtros dá sempre o mesmo endereço (ordem de entrada não importa)', () => assert.equal(montarEnderecoComFiltros('#/x', { b: '2', a: '1' }), montarEnderecoComFiltros('#/x', { a: '1', b: '2' })));
+
+// ── L3b (30/11/2026): a aba de dentro da página da ata ou do contrato mora na consulta (`?aba=`) do endereço do REGISTRO ──
+const PAGINA = montarEnderecoDoRegistroDaTela('licitacoes', 'contrato', U1);
+t('o endereço da página do instrumento é #/licitacoes/contrato/<código>', () => assert.equal(PAGINA, `#/licitacoes/contrato/${U1}`));
+t('a aba entra na consulta do endereço da página: o registro continua sendo o mesmo', () => {
+  const h = montarEnderecoComFiltros(PAGINA, { aba: 'entregas' });
+  assert.equal(h, `#/licitacoes/contrato/${U1}?aba=entregas`);
+  assert.deepEqual(registroDaTelaNoEndereco(h, 'licitacoes'), { tela: 'licitacoes', tipo: 'contrato', chave: U1 });
+  assert.deepEqual(lerFiltros(h), { aba: 'entregas' });
+  assert.equal(telaDoEndereco(h), 'licitacoes');
+});
+t('a aba padrão (empenhos) não vai para a barra: o endereço limpo é o do registro', () => assert.equal(montarEnderecoComFiltros(PAGINA, { aba: '' }), PAGINA));
+t('trocar a aba troca só a consulta e mantém o código', () => {
+  const de = montarEnderecoComFiltros(PAGINA, { aba: 'itens' });
+  const para = montarEnderecoComFiltros(de, { aba: 'entregas' });
+  assert.equal(para, `#/licitacoes/contrato/${U1}?aba=entregas`);
+  assert.equal(registroDaTelaNoEndereco(para, 'licitacoes').chave, U1);
+});
+t('o endereço da página com a aba não é lido como aba de dentro da tela das licitações (é registro): o quadro de abas não o toma', () => assert.equal(abaNoEndereco(`#/licitacoes/contrato/${U1}?aba=itens`, 'licitacoes', 0).tipo, 'fora'));
+t('o código do instrumento que vem de aviso do calendário abre a mesma página (recado da entrega e da vigência dão o mesmo endereço)', () => {
+  const a = registroDoRecado(recado('contrato_entrega', U1), 'licitacoes');
+  const v = registroDoRecado(recado('contrato_vigencia', U1), 'licitacoes');
+  assert.deepEqual(a, v);
+  assert.equal(montarEnderecoDoRegistroDaTela(a.tela, a.tipo, a.chave), PAGINA);
+});
 
 console.log(`${ok} conferências passaram${process.exitCode ? ', COM FALHAS' : ''}`);

@@ -348,6 +348,30 @@ const esperarAba = async (page) => { await page.waitForSelector('.acn-ct-aba', {
     confere('o recado "contrato_vigencia" abre a página do instrumento certo, em UM passo, e é consumido', (await hash(page)) === `#/licitacoes/contrato/${uuid(2)}` && (await historico(page)) === h0 + 1 && !recado && (await page.evaluate(() => document.querySelector('.acn-ct-pagina h2').innerText)) === 'Contrato 45/2025', JSON.stringify({ h: await hash(page), h0, h1: await historico(page), recado }));
   });
 
+  // L3b (30/11/2026): a data limite de entrega de um empenho (fonte `contrato_entrega`, ref `<instrumento>#<empenho>`) abre a PÁGINA do instrumento, igual à vigência: o que vem antes do "#" é o código dele
+  await cenario('S9b Calendário e recado da ENTREGA do empenho: o botão "Abrir" e o recado abrem a página da ata ou do contrato, em um passo só', {
+    simular: (url, r) => (r.method() === 'POST' && /\/rpc\/calendario_eventos/.test(url) ? { status: 200, body: EVENTOS.lista } : null) || simularInstrumentos()(url, r),
+  }, async ({ page }) => {
+    EVENTOS.lista = [{ fonte: 'contrato_entrega', ref_id: `${uuid(1)}#${uuid(55)}`, dia: dia(0), hora: null, titulo: 'ZZ entrega do empenho 2026NE000901 (Ata 001/2026)', alerta: false, concluido: false, detalhe: 'Falta entregar o item 1', responsavel: '', extra: null }];
+    await page.goto(BASE + '#/calendario', { waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(1800);
+    await page.evaluate(() => { const d = document.querySelector('.acn-cal-dia.hoje'); if (!d) throw new Error('não achei o dia de hoje no calendário'); d.click(); });
+    await page.waitForFunction(() => [...document.querySelectorAll('.acn-cal-item')].some(i => i.innerText.includes('ZZ entrega do empenho')), { timeout: 20000 });
+    const item = await page.evaluate(() => { const i = [...document.querySelectorAll('.acn-cal-item')].find(x => x.innerText.includes('ZZ entrega do empenho')); return { texto: i.innerText.replace(/\s+/g, ' '), botoes: [...i.querySelectorAll('button')].map(b => b.innerText.trim()) }; });
+    confere('a data limite de entrega aparece no Calendário (com o nome da fonte e o botão Abrir)', item.botoes.includes('Abrir') && /Entrega de empenho \(ata ou contrato\)/.test(item.texto), JSON.stringify(item));
+    await foto(page, 'calendario_entrega');
+    await page.evaluate(() => { const i = [...document.querySelectorAll('.acn-cal-item')].find(x => x.innerText.includes('ZZ entrega do empenho')); [...i.querySelectorAll('button')].find(b => b.innerText.trim() === 'Abrir').click(); });
+    await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await espera(800);
+    confere('o botão "Abrir" abre a PÁGINA da ata (a chave composta dá o código do instrumento) pelo endereço, sem a aba na barra', (await hash(page)) === `#/licitacoes/contrato/${uuid(1)}` && (await page.evaluate(() => document.querySelector('.acn-ct-pagina h2').innerText)) === 'Ata 001/2026', await hash(page));
+    await page.goBack(); await espera(1200);
+    confere('o Voltar fecha a página e volta ao Calendário (um passo só)', !(await page.$('.acn-ct-pagina')) && (await hash(page)) === '#/calendario', await hash(page));
+    await page.goto(BASE + '#/inicio', { waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(1500);
+    const h0 = await historico(page);
+    await page.evaluate((id) => { window.__acnDeepLink = { contexto: 'contrato_entrega', contextoId: id }; window.dispatchEvent(new CustomEvent('acn:ir-para-aba', { detail: { aba: 'licitacoes' } })); }, uuid(2));
+    await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await espera(800);
+    const recado = await page.evaluate(() => window.__acnDeepLink);
+    confere('o recado "contrato_entrega" abre a página do instrumento certo, em UM passo, e é consumido', (await hash(page)) === `#/licitacoes/contrato/${uuid(2)}` && (await historico(page)) === h0 + 1 && !recado && (await page.evaluate(() => document.querySelector('.acn-ct-pagina h2').innerText)) === 'Contrato 45/2025', JSON.stringify({ h: await hash(page), h0, h1: await historico(page), recado }));
+  });
+
   for (const [nome, largura, altura, toque] of [['celular 390', 390, 844, true], ['tablet 820', 820, 1180, true]]) {
     await cenario(`S8 Layout em ${nome}: sem rolagem para o lado na aba, na página e no formulário`, { largura, altura, toque, simular: simularInstrumentos() }, async ({ page }) => {
       await abrirLink(page, '#/licitacoes/contratos-atas'); await esperarAba(page);

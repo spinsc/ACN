@@ -1,15 +1,21 @@
-// Leitura e gravação dos itens e dos empenhos da ata ou do contrato (L3a, 30/11/2026, PLANO_LICITACOES_CONTRATOS.md). As regras estão em `ContratosItens.ts`.
-// Leitura recusada devolve `erro`, nunca "nenhum item" ou "nenhum empenho": a lista vazia e a lista que não carregou são coisas diferentes (a tela diz qual).
-// A LEITURA da página é uma função do banco só (`licitacao_instrumento_detalhe`): itens, empenhos e linhas de uma vez, com o preço só para quem vê valores.
-// A GRAVAÇÃO só passa pelas funções do banco `licitacao_itens_gravar`, `licitacao_empenho_gravar` e `licitacao_empenho_cancelar` (tudo ou nada, travam o instrumento, conferem o saldo,
-// a trava por `atualizado_em` e o "Ver valores"): as tabelas não têm política de escrita.
+// Leitura e gravação dos itens, dos empenhos e das entregas da ata ou do contrato (L3a, 30/11/2026, PLANO_LICITACOES_CONTRATOS.md; as entregas são da L3b, no mesmo dia). As regras estão em
+// `ContratosItens.ts` (itens e empenhos) e `ContratosEntregas.ts` (entregas).
+// Leitura recusada devolve `erro`, nunca "nenhum item", "nenhum empenho" ou "nenhuma entrega": a lista vazia e a lista que não carregou são coisas diferentes (a tela diz qual).
+// A LEITURA da página é uma função do banco só (`licitacao_instrumento_detalhe`): itens, empenhos (com as entregas e as linhas de cada um) de uma vez, com o preço só para quem vê valores.
+// A GRAVAÇÃO só passa pelas funções do banco `licitacao_itens_gravar`, `licitacao_empenho_gravar`, `licitacao_empenho_cancelar`, `licitacao_entrega_gravar` e `licitacao_entrega_cancelar`
+// (tudo ou nada, travam o instrumento, conferem o saldo e o que falta entregar, a trava por `atualizado_em` e o "Ver valores"): as tabelas não têm política de escrita.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { bancoLicitacoes as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
-import type { AvisoDoEmpenho, Empenho, EntradaDoHistoricoDoEmpenho, ItemDoInstrumento, LinhaDoEmpenho, ResumoDeSaldo } from './ContratosItens';
+import type {
+  AvisoDoEmpenho, Empenho, Entrega, EntradaDoHistoricoDaEntrega, EntradaDoHistoricoDoEmpenho, ItemDoInstrumento, LinhaDaEntrega, LinhaDoEmpenho, ResumoDeEntregas, ResumoDeSaldo,
+} from './ContratosItens';
+import type { AvisoDaEntrega } from './ContratosEntregas';
 import type { Json } from './banco/tipos.licitacoes';
 
 const numeroOuNulo = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number(v));
+// texto que o banco devolve (ou nulo): o mesmo `?? null` de sempre, só dito em tipo para a normalização das entregas não precisar de `any` (a trava do `any` explícito, 30/11/2026)
+const txt = (v: unknown): string | null => (v ?? null) as string | null;
 
 /** O item como o banco o devolve, com os números como número (o preço só existe para quem vê valores: a chave não vem para os outros). */
 export function normalizarItem(x: any): ItemDoInstrumento {
@@ -26,6 +32,19 @@ export function normalizarLinha(x: any): LinhaDoEmpenho {
   if ('valor_unitario' in x) linha.valor_unitario = numeroOuNulo(x.valor_unitario);
   return linha;
 }
+export function normalizarLinhaDaEntrega(x: Record<string, unknown>): LinhaDaEntrega {
+  return { id: String(x.id), entrega_id: String(x.entrega_id), item_id: String(x.item_id), quantidade: Number(x.quantidade) };
+}
+export function normalizarEntrega(x: Record<string, unknown>): Entrega {
+  return {
+    id: String(x.id), instrumento_id: String(x.instrumento_id), empenho_id: String(x.empenho_id), numero: Number(x.numero) || 0, data_entrega: String(x.data_entrega ?? ''),
+    quem_recebeu: txt(x.quem_recebeu), observacao: txt(x.observacao),
+    situacao: x.situacao === 'cancelada' ? 'cancelada' : 'ativa', motivo_cancelamento: txt(x.motivo_cancelamento), cancelado_em: txt(x.cancelado_em), cancelado_por_nome: txt(x.cancelado_por_nome),
+    historico: Array.isArray(x.historico) ? (x.historico as EntradaDoHistoricoDaEntrega[]) : null,
+    criado_por_nome: txt(x.criado_por_nome), criado_em: String(x.criado_em ?? ''), atualizado_por_nome: txt(x.atualizado_por_nome), atualizado_em: String(x.atualizado_em ?? ''),
+    linhas: Array.isArray(x.linhas) ? x.linhas.map(normalizarLinhaDaEntrega) : [],
+  };
+}
 export function normalizarEmpenho(x: any): Empenho {
   return {
     id: String(x.id), instrumento_id: String(x.instrumento_id), numero_ne: String(x.numero_ne ?? ''), forma: x.forma ?? null, orgao: x.orgao ?? null,
@@ -35,6 +54,7 @@ export function normalizarEmpenho(x: any): Empenho {
     historico: Array.isArray(x.historico) ? (x.historico as EntradaDoHistoricoDoEmpenho[]) : null,
     criado_por_nome: x.criado_por_nome ?? null, criado_em: String(x.criado_em ?? ''), atualizado_por_nome: x.atualizado_por_nome ?? null, atualizado_em: String(x.atualizado_em ?? ''),
     linhas: Array.isArray(x.linhas) ? x.linhas.map(normalizarLinha) : [],
+    entregas: Array.isArray(x.entregas) ? x.entregas.map(normalizarEntrega) : [],
   };
 }
 
@@ -115,36 +135,70 @@ export async function gravarEmpenho(id: string | null, dados: Record<string, unk
   return lerResultadoDoEmpenho(data);
 }
 
-/** Cancela o empenho (devolve o saldo; nada se apaga). O motivo é obrigatório (5 letras ou mais). */
+/** Cancela o empenho (devolve o saldo; nada se apaga). O motivo é obrigatório (5 letras ou mais). O banco recusa o empenho que já tem entrega ativa (LE042): cancele as entregas antes. */
 export async function cancelarEmpenho(id: string, motivo: string, atualizadoEm: string | null): Promise<ResultadoDoEmpenho> {
   const { data, error } = await supabase.rpc('licitacao_empenho_cancelar', { p_id: id, p_motivo: motivo, p_atualizado_em: atualizadoEm as string });
   if (error) return { ok: false, erro: explicarErroDoBanco(error) };
   return lerResultadoDoEmpenho(data);
 }
 
+// ── as entregas (L3b) ──
+// `completa` = o empenho ficou todo entregue com esta entrega; `avisos` = o dia fora do esperado (antes de recebermos o empenho, depois da data limite): avisam e não impedem.
+export type ResultadoDaEntrega = { ok: boolean; id?: string; numero?: number; atualizado_em?: string; semMudanca?: boolean; avisos?: AvisoDaEntrega[]; completa?: boolean; erro?: string; codigo?: string; reler?: boolean };
+
+function lerResultadoDaEntrega(data: unknown): ResultadoDaEntrega {
+  const r = (data ?? null) as Record<string, unknown> | null;
+  if (!r || r.ok !== true) return { ok: false, erro: String(r?.erro || semResposta), codigo: r?.codigo as string | undefined, reler: !!r?.reler };
+  const avisos: AvisoDaEntrega[] = Array.isArray(r.avisos) ? r.avisos.map(a => ({ codigo: String(a?.codigo ?? ''), texto: String(a?.texto ?? '') })).filter((a: AvisoDaEntrega) => a.texto) : [];
+  return { ok: true, id: r.id ? String(r.id) : undefined, numero: r.numero !== undefined && r.numero !== null ? Number(r.numero) : undefined, atualizado_em: r.atualizado_em ? String(r.atualizado_em) : undefined, semMudanca: !!r.sem_mudanca, avisos, completa: r.completa === true };
+}
+
+/**
+ * Registra (id vazio, com `empenho_id` dentro de `dados`) ou corrige uma entrega de um empenho. O banco trava a ata, confere o que falta entregar de verdade (a tela pode estar velha: LG030) e devolve
+ * `avisos` e `completa`. `atualizadoEm` é o carimbo que a tela leu da entrega: se outra pessoa mexeu depois, o banco recusa e `reler` diz para reler.
+ */
+export async function gravarEntrega(id: string | null, dados: Record<string, unknown>, atualizadoEm: string | null): Promise<ResultadoDaEntrega> {
+  // `id` nulo = entrega nova e `atualizadoEm` nulo = sem carimbo para conferir: a função aceita os dois (os tipos gerados só dizem `string`), por isso a anotação
+  const { data, error } = await supabase.rpc('licitacao_entrega_gravar', { p_id: id as string, p_dados: dados as Json, p_atualizado_em: atualizadoEm as string });
+  if (error) return { ok: false, erro: explicarErroDoBanco(error) };
+  return lerResultadoDaEntrega(data);
+}
+
+/** Cancela a entrega (o que ela tinha entregue volta a faltar; nada se apaga). O motivo é obrigatório (5 letras ou mais). */
+export async function cancelarEntrega(id: string, motivo: string, atualizadoEm: string | null): Promise<ResultadoDaEntrega> {
+  const { data, error } = await supabase.rpc('licitacao_entrega_cancelar', { p_id: id, p_motivo: motivo, p_atualizado_em: atualizadoEm as string });
+  if (error) return { ok: false, erro: explicarErroDoBanco(error) };
+  return lerResultadoDaEntrega(data);
+}
+
 // ── o resumo para a lista da aba Contratos e Atas (só quantidades) ──
-export type LeituraDosSaldos = { saldos: Record<string, ResumoDeSaldo>; erro: string };
+export type LeituraDosSaldos = { saldos: Record<string, ResumoDeSaldo>; entregas: Record<string, ResumoDeEntregas>; erro: string };
 export async function lerSaldosDosInstrumentos(): Promise<LeituraDosSaldos> {
   try {
     const { data, error } = await supabase.rpc('licitacao_instrumentos_saldos');
-    if (error) return { saldos: {}, erro: explicarErroDoBanco(error) };
-    if (!Array.isArray(data)) return { saldos: {}, erro: 'O banco não respondeu o que era esperado.' };
+    if (error) return { saldos: {}, entregas: {}, erro: explicarErroDoBanco(error) };
+    if (!Array.isArray(data)) return { saldos: {}, entregas: {}, erro: 'O banco não respondeu o que era esperado.' };
     const saldos: Record<string, ResumoDeSaldo> = {};
+    const entregas: Record<string, ResumoDeEntregas> = {};
     for (const x of data as any[]) {
-      saldos[String(x.instrumento_id)] = {
+      const id = String(x.instrumento_id);
+      saldos[id] = {
         itens: Number(x.itens) || 0, esgotados: Number(x.esgotados) || 0, unidades: Number(x.unidades) || 0, registrada: Number(x.registrada) || 0,
         empenhada: Number(x.empenhada) || 0, adesao: Number(x.adesao) || 0, empenhos: Number(x.empenhos) || 0,
       };
+      // L3b: os empenhos ativos com item por entregar, os que já passaram da data limite e o prazo mais antigo deles (pode já ter passado)
+      entregas[id] = { abertas: Number(x.entregas_abertas) || 0, atrasadas: Number(x.entregas_atrasadas) || 0, proxima: x.proxima_entrega ? String(x.proxima_entrega) : null };
     }
-    return { saldos, erro: '' };
+    return { saldos, entregas, erro: '' };
   } catch (e: any) {
-    return { saldos: {}, erro: String(e?.message || 'sem resposta') };
+    return { saldos: {}, entregas: {}, erro: String(e?.message || 'sem resposta') };
   }
 }
 
-/** O resumo de saldo de cada instrumento, lido uma vez quando a lista abre (`ativo`). Instrumento sem item não aparece no mapa: a lista diz "sem itens". */
+/** O resumo de saldo e de entregas de cada instrumento, lido uma vez quando a lista abre (`ativo`). Instrumento sem item não aparece nos mapas: a lista diz "sem itens". */
 export function useSaldosDosInstrumentos(ativo: boolean) {
   const [saldos, setSaldos] = useState<Record<string, ResumoDeSaldo>>({});
+  const [entregas, setEntregas] = useState<Record<string, ResumoDeEntregas>>({});
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
   useEffect(() => {
@@ -152,9 +206,9 @@ export function useSaldosDosInstrumentos(ativo: boolean) {
     let vivo = true;
     lerSaldosDosInstrumentos().then(r => {
       if (!vivo) return;
-      if (r.erro) setErro(r.erro); else { setSaldos(r.saldos); setErro(''); setLido(true); }
+      if (r.erro) setErro(r.erro); else { setSaldos(r.saldos); setEntregas(r.entregas); setErro(''); setLido(true); }
     });
     return () => { vivo = false; };
   }, [ativo]);
-  return { saldos, erro, lido };
+  return { saldos, entregas, erro, lido };
 }

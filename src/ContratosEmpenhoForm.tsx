@@ -4,7 +4,7 @@
 // "Atualizar os saldos" relê a página sem perder o que foi digitado. A adesão (carona) não gasta o saldo: tem conta própria, e o que passa dos limites só AVISA (a tela mostra antes; o banco repete ao gravar).
 // Cancelar devolve o saldo à ata e nunca apaga a linha (motivo obrigatório); o empenho cancelado só se lê. Gravar: só pelas funções do banco, que confirmam antes de a janela se fechar.
 import React, { useMemo, useRef, useState } from 'react';
-import { mdiCancel, mdiClose, mdiContentSaveOutline, mdiFileDocumentOutline } from '@mdi/js';
+import { mdiCancel, mdiClose, mdiContentSaveOutline, mdiFileDocumentOutline, mdiTruckDeliveryOutline } from '@mdi/js';
 import { Botao, Faixa, Selo, hojeISO } from './Interface';
 import Icone from './Icone';
 import { CampoRotulado } from './CampoRotulado';
@@ -17,6 +17,7 @@ import {
   itemCombinaComABusca, ordenarItens, payloadDoEmpenho, previaDoEmpenho, qtdBR, rotuloDoItem, textoDaEntradaDoEmpenho,
   type AvisoDoEmpenho, type Empenho, type FormEmpenho, type ItemDoInstrumento,
 } from './ContratosItens';
+import { entregasAtivas, faltaDoEmpenho, motivoQueNaoCancelaOEmpenho } from './ContratosEntregas';
 import './contratos.css';
 
 type Props = {
@@ -35,9 +36,11 @@ type Props = {
   /** Outra pessoa mexeu no empenho: quem chama fecha a janela e relê. */
   aoReler: () => void;
   aoFechar: () => void;
+  /** L3b: leva à janela das entregas deste empenho (fechando esta). Sem ele (empenho novo), nada a ver. */
+  aoVerEntregas?: () => void;
 };
 
-export function ModalDoEmpenho({ instrumento, itens, empenhos, empenho, verValores, podeEditar, aoConcluir, aoAtualizarSaldos, aoReler, aoFechar }: Props) {
+export function ModalDoEmpenho({ instrumento, itens, empenhos, empenho, verValores, podeEditar, aoConcluir, aoAtualizarSaldos, aoReler, aoFechar, aoVerEntregas }: Props) {
   const editando = !!empenho;
   const cancelado = empenho?.situacao === 'cancelado';
   const somenteLeitura = cancelado || !podeEditar;
@@ -45,7 +48,8 @@ export function ModalDoEmpenho({ instrumento, itens, empenhos, empenho, verValor
   const inicial = useRef<FormEmpenho>(empenho ? formDoEmpenho(empenho) : formDoNovoEmpenho(instrumento, hojeISO()));
   const [form, setForm] = useState<FormEmpenho>(inicial.current);
   const [erro, setErro] = useState('');
-  const [precisaReler, setPrecisaReler] = useState<'' | 'saldos' | 'fechar'>('');
+  // 'entregas' = o erro se resolve nas entregas do empenho (o botão da faixa leva à janela delas)
+  const [precisaReler, setPrecisaReler] = useState<'' | 'saldos' | 'fechar' | 'entregas'>('');
   const [salvando, setSalvando] = useState(false);
   const [busca, setBusca] = useState('');
   const [soEscolhidos, setSoEscolhidos] = useState(false);
@@ -61,6 +65,10 @@ export function ModalDoEmpenho({ instrumento, itens, empenhos, empenho, verValor
 
   // o saldo que ESTE empenho pode pedir é o que sobra sem ele (ao corrigir, as quantidades dele já estão nas contas)
   const jaNoEmpenho = useMemo(() => (empenho ? empenho.linhas.map(l => l.item_id) : []), [empenho]);
+  // L3b: o que as entregas ativas deste empenho já levaram de cada item (ele não pode pedir menos que isso: LE043) e se ele ainda pode ser cancelado (LE042)
+  const entregue = useMemo(() => (empenho ? Object.fromEntries(faltaDoEmpenho(empenho).map(f => [f.item_id, f.entregue])) : {}), [empenho]);
+  const porqueNaoCancela = empenho ? motivoQueNaoCancelaOEmpenho(empenho) : '';
+  const nEntregas = empenho ? entregasAtivas(empenho).length : 0;
   const contasSemEste = useMemo(() => contasDosItens(itens, empenhos, empenho?.id ?? null), [itens, empenhos, empenho?.id]);
   // quem só lê (empenho cancelado, ou pessoa sem permissão para gravar) vê apenas o que o empenho pede; quem grava vê a lista ativa e mais o que o empenho já tem (item retirado depois de empenhado)
   const soOsDele = editando && somenteLeitura;
@@ -87,7 +95,7 @@ export function ModalDoEmpenho({ instrumento, itens, empenhos, empenho, verValor
   }, [verValores, previa, empenho]);
 
   const salvar = async () => {
-    const falta = erroDoEmpenho(form, { tipo: instrumento.tipo, itens: itensDaJanela, contasSemEste, jaNoEmpenho });
+    const falta = erroDoEmpenho(form, { tipo: instrumento.tipo, itens: itensDaJanela, contasSemEste, jaNoEmpenho, entregue });
     if (falta) { setErro(falta); setPrecisaReler(''); return; }
     if (emAcao.current) return;
     emAcao.current = true; setSalvando(true); setErro(''); setPrecisaReler('');
@@ -96,7 +104,8 @@ export function ModalDoEmpenho({ instrumento, itens, empenhos, empenho, verValor
       if (!r.ok) {
         setErro(r.erro || 'O banco não confirmou a gravação.');
         // o saldo passou: a tela estava velha e a mensagem já diz o saldo de verdade; o botão relê sem fechar. Outra pessoa mexeu no empenho: tem de reler fechando.
-        setPrecisaReler(r.codigo === 'LE030' ? 'saldos' : r.reler ? 'fechar' : '');
+        // LE043 (pediu menos do que já foi entregue) também: a entrega é de depois que a janela abriu e esta página não a conhece (o banco não marca `reler` nesse código).
+        setPrecisaReler(r.codigo === 'LE030' ? 'saldos' : r.reler || r.codigo === 'LE043' ? 'fechar' : '');
         return;
       }
       mostrarAviso(r.semMudanca ? 'Nada mudou neste empenho.' : editando ? 'Empenho corrigido.' : 'Empenho registrado.', 'ok');
@@ -106,16 +115,26 @@ export function ModalDoEmpenho({ instrumento, itens, empenhos, empenho, verValor
 
   const cancelar = async () => {
     if (!empenho || emAcao.current) return;
+    // o banco recusa (LE042) o empenho que já tem entrega ativa; a tela explica antes e leva às entregas
+    if (porqueNaoCancela) { setErro(porqueNaoCancela); setPrecisaReler(aoVerEntregas ? 'entregas' : ''); return; }
     const motivo = await pedirTexto(`Cancelar o empenho ${empenho.numero_ne}?\nO saldo dele volta para ${ehAta ? 'a ata' : 'o contrato'} e a linha continua guardada, com o motivo.\n\nDiga o motivo do cancelamento (5 letras ou mais):`);
     if (motivo === null) return;
     if (motivo.trim().length < 5) { setErro('Diga o motivo do cancelamento (5 letras ou mais).'); setPrecisaReler(''); return; }
     emAcao.current = true; setSalvando(true); setErro(''); setPrecisaReler('');
     try {
       const r = await cancelarEmpenho(empenho.id, motivo.trim(), empenho.atualizado_em);
+      // LE042: alguém registrou uma entrega depois que a janela abriu; a mensagem do banco já diz o que fazer, e a página precisa ser lida de novo (ela não sabia da entrega)
       if (!r.ok) { setErro(r.erro || 'O banco não confirmou o cancelamento.'); setPrecisaReler(r.reler ? 'fechar' : ''); return; }
       mostrarAviso(`Empenho ${empenho.numero_ne} cancelado: o saldo voltou para ${ehAta ? 'a ata' : 'o contrato'}.`, 'ok');
       aoConcluir([], empenho.numero_ne);
     } finally { emAcao.current = false; setSalvando(false); }
+  };
+
+  // vai à janela das entregas deste empenho; o que foi digitado aqui e não foi gravado se perde, então pergunta antes
+  const verEntregas = async () => {
+    if (!aoVerEntregas || emAcao.current) return;
+    if (!somenteLeitura && formDoEmpenhoMudou(form, inicial.current) && !await confirmar('O que foi digitado ainda não foi gravado e se perde.\nVer as entregas mesmo assim?')) return;
+    aoVerEntregas();
   };
 
   // o nome da janela para o leitor de tela é o mesmo título que se vê, com o "· cancelado" (achado ao testar a janela do empenho cancelado, 30/11/2026)
@@ -138,7 +157,7 @@ export function ModalDoEmpenho({ instrumento, itens, empenhos, empenho, verValor
               {empenho.motivo_cancelamento ? ` Motivo: ${empenho.motivo_cancelamento}.` : ''} Ele não gasta mais o saldo e não se altera; se precisar dele, registre um empenho novo.</Faixa>
           )}
           {erro && (
-            <Faixa tom="erro" acao={precisaReler === 'saldos' ? <Botao pequeno onClick={aoAtualizarSaldos}>Atualizar os saldos</Botao> : precisaReler === 'fechar' ? <Botao pequeno onClick={aoReler}>Fechar e ler de novo</Botao> : undefined}>{erro}</Faixa>
+            <Faixa tom="erro" acao={precisaReler === 'saldos' ? <Botao pequeno onClick={aoAtualizarSaldos}>Atualizar os saldos</Botao> : precisaReler === 'fechar' ? <Botao pequeno onClick={aoReler}>Fechar e ler de novo</Botao> : precisaReler === 'entregas' ? <Botao pequeno onClick={verEntregas}>Ver as entregas</Botao> : undefined}>{erro}</Faixa>
           )}
           {!somenteLeitura && !itensDaJanela.length && <Faixa tom="erro">{ehAta ? 'Esta ata ainda não tem itens' : 'Este contrato ainda não tem itens'}: cadastre os itens na aba "Itens e saldo" antes de registrar um empenho.</Faixa>}
 
@@ -249,6 +268,7 @@ export function ModalDoEmpenho({ instrumento, itens, empenhos, empenho, verValor
 
         <div className="acn-modal-rodape acn-ct-rodape-empenho">
           {editando && !somenteLeitura && <Botao variante="perigo-sec" icone={mdiCancel} onClick={cancelar} disabled={salvando}>Cancelar este empenho</Botao>}
+          {editando && aoVerEntregas && !cancelado && <Botao icone={mdiTruckDeliveryOutline} onClick={verEntregas} disabled={salvando}>{nEntregas ? `Entregas (${nEntregas})` : 'Entregas'}</Botao>}
           <span className="acn-ct-rodape-espaco" />
           <Botao onClick={aoFechar}>{somenteLeitura ? 'Fechar' : 'Cancelar'}</Botao>
           {!somenteLeitura && <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || !itensDaJanela.length}>{salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Registrar empenho'}</Botao>}

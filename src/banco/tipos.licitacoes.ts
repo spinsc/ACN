@@ -2514,6 +2514,14 @@ export type Database = {
         Args: { p_atualizado_em?: string; p_dados: Json; p_id: string }
         Returns: Record<string, any>
       }
+      licitacao_entrega_cancelar: {
+        Args: { p_atualizado_em?: string; p_id: string; p_motivo: string }
+        Returns: Record<string, any>
+      }
+      licitacao_entrega_gravar: {
+        Args: { p_atualizado_em?: string; p_dados: Json; p_id: string }
+        Returns: Record<string, any>
+      }
       licitacao_instrumento_detalhe: { Args: { p_id: string }; Returns: Record<string, any> }
       licitacao_instrumento_gravar: {
         Args: { p_atualizado_em?: string; p_dados: Json; p_id: string }
@@ -2525,9 +2533,12 @@ export type Database = {
           adesao: number
           empenhada: number
           empenhos: number
+          entregas_abertas: number
+          entregas_atrasadas: number
           esgotados: number
           instrumento_id: string
           itens: number
+          proxima_entrega: string
           registrada: number
           unidades: number
         }[]
