@@ -400,7 +400,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // os dois podem embalar ao mesmo tempo sem um apagar a parte do outro); a resposta traz as partes de agora e é ela que diz quem é o ÚLTIMO. Quem não é o último deixa a OP "aguardando o
   // outro setor" (ela some da fila dele); o último abre o frete único — peso e volumes somados, as medidas de cada caixa descritas (decidido com o usuário em 22/10/2026) — e a OP segue como hoje.
   const concluirParteDaVendaComposta = async (f: ItemE, itensSeriais: ItemE[]) => {
-    const opl = modalEmbalagem; const outro = outroSetor(setor); const agora = new Date().toISOString();
+    const opl = modalEmbalagem!; const outro = outroSetor(setor); const agora = new Date().toISOString();
     const vendaEnvio = ehVendaEnvioOp(opl!);
     const num = (v: unknown) => (v === '' || v == null ? null : Number(String(v).replace(',', '.')));
     const freteComCliente = f.frete_responsavel === 'FOB';
@@ -637,7 +637,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (composta) { await concluirParteDaVendaComposta(f, itensSeriais); return; }
     if (jaSaiu && !await confirmar(`Esta remessa já saiu em ${diaBR(dataEnvio)}.\n\nVou registrá-la com essa data e SEM abrir pedido de frete para a Logística (não há o que cotar). Confirma?`)) return;
     setSalvandoEmb(true);
-    const opl = modalEmbalagem;
+    const opl = modalEmbalagem!;
     const num = (v: unknown) => (v === '' || v == null ? null : Number(String(v).replace(',', '.')));
     // FOB = o cliente paga o frete: não há o que a Logística cotar, então a OP
     // pula direto pra liberação comercial (regra pedida pelo usuário em
@@ -911,7 +911,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // para peça de fabricação/compra que não chegou. A saída continua sendo
     // LIBERAR C/ PENDÊNCIA, que a fábrica já conhece (decidido em 24/09/2026).
     // Item sem controle não entra nesta conta.
-    const semSaldo = await faltaDeEstoqueNoKit({ opl: modalSeriais, linhas: conferencia });
+    const semSaldo = await faltaDeEstoqueNoKit({ opl: modalSeriais!, linhas: conferencia });
     if (semSaldo.length) {
       alert(`Não dá para fechar o Kit 100%: ${semSaldo.length} item(ns) sob controle sem saldo no estoque.\n\n${textoFaltaEstoque(semSaldo)}\n\nConfira a prateleira — se o material estiver lá, faça uma contagem no painel de estoque. Se não estiver, use LIBERAR C/ PENDÊNCIA.`);
       return;
@@ -920,7 +920,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // Tem saldo para esta OP, mas levar o material deixa outra OP já liberada a
     // descoberto. Não trava — quem chega primeiro leva —, só conta a verdade
     // para o Almoxarifado decidir com a informação na mão.
-    const roubandoDeOutra = await reservaDeOutrasNoKit({ opl: modalSeriais, linhas: conferencia });
+    const roubandoDeOutra = await reservaDeOutrasNoKit({ opl: modalSeriais!, linhas: conferencia });
     if (roubandoDeOutra.length) {
       const segue = await confirmar(
         `Atenção: este kit usa material que outra OP já tinha reservado.\n\n${textoReservaDeOutras(roubandoDeOutra)}\n\n`
@@ -936,7 +936,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // controle de estoque movimenta; o resto passa batido (ver Estoque.tsx).
     // A baixa é da diferença, então conferir de novo (pendência sanada) não
     // conta o material duas vezes.
-    const baixa = await baixarKitDaOp({ opl: modalSeriais, linhas: conferencia, currentUser });
+    const baixa = await baixarKitDaOp({ opl: modalSeriais!, linhas: conferencia, currentUser });
     const recado = textoDaBaixa(baixa);
 
     if (divergencias(conferencia).length) {
@@ -972,7 +972,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
    * divergência, é trabalho pela metade. A cobrança fica no fechamento.
    */
   const salvarSeparacaoParcial = async () => {
-    const opl = modalSeriais;
+    const opl = modalSeriais!;
     if (!conferencia.some(l => Number(l.separado) > 0)) {
       alert('Marque ao menos um item para salvar a separação.'); return;
     }
