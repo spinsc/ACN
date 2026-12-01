@@ -3,6 +3,8 @@
 // Leitura recusada devolve `erro`, nunca "nenhum item", "nenhum empenho" ou "nenhuma entrega": a lista vazia e a lista que não carregou são coisas diferentes (a tela diz qual).
 // A LEITURA da página é uma função do banco só (`licitacao_instrumento_detalhe`): itens, empenhos (com as entregas e as linhas de cada um) e aditivos (L4a, com as linhas dos de quantidade)
 // de uma vez, com o preço só para quem vê valores. Os aditivos são gravados por `ContratosAditivosDados.ts`.
+// L4b (01/12/2026): a mesma leitura traz as notas fiscais da ata (`notas`; o valor da nota e o recebido só para quem vê valores); resposta sem a lista de notas vale como leitura incompleta, nunca como
+// "nenhuma nota". As notas são gravadas por `ContratosNotasDados.ts` (`licitacao_nota_gravar` e `licitacao_nota_cancelar`).
 // A GRAVAÇÃO só passa pelas funções do banco `licitacao_itens_gravar`, `licitacao_empenho_gravar`, `licitacao_empenho_cancelar`, `licitacao_entrega_gravar` e `licitacao_entrega_cancelar`
 // (tudo ou nada, travam o instrumento, conferem o saldo e o que falta entregar, a trava por `atualizado_em` e o "Ver valores"): as tabelas não têm política de escrita.
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -14,6 +16,8 @@ import type {
 import type { AvisoDaEntrega } from './ContratosEntregas';
 import type { Aditivo } from './ContratosAditivos';
 import { normalizarAditivo } from './ContratosAditivosDados';
+import type { Nota } from './ContratosNotas';
+import { normalizarNota } from './ContratosNotasDados';
 import type { Json } from './banco/tipos.licitacoes';
 
 const numeroOuNulo = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number(v));
@@ -65,19 +69,21 @@ export type DetalheDoInstrumento = {
   itens: ItemDoInstrumento[]; empenhos: Empenho[];
   /** Os aditivos da ata (ativos e cancelados), em ordem de número. L4a. */
   aditivos: Aditivo[];
+  /** As notas fiscais da ata (ativas e canceladas), a mais nova primeiro; o valor da nota e o recebido só vêm para quem vê valores. L4b. */
+  notas: Nota[];
   /** O banco diz se esta pessoa vê valores (quem não vê recebe tudo sem a chave de preço). */
   veValores: boolean;
 };
 export type LeituraDoDetalhe = { detalhe: DetalheDoInstrumento | null; erro: string };
 
-/** Os itens, os empenhos (com as linhas) e os aditivos de uma ata ou de um contrato, numa chamada só. Resposta sem a lista de aditivos é leitura incompleta (nunca "nenhum aditivo"). */
+/** Os itens, os empenhos (com as linhas), os aditivos e as notas fiscais de uma ata ou de um contrato, numa chamada só. Resposta sem a lista de aditivos ou de notas é leitura incompleta (nunca "nenhum aditivo", nunca "nenhuma nota"). */
 export async function lerDetalheDoInstrumento(instrumentoId: string): Promise<LeituraDoDetalhe> {
   try {
     const { data, error } = await supabase.rpc('licitacao_instrumento_detalhe', { p_id: instrumentoId });
     if (error) return { detalhe: null, erro: explicarErroDoBanco(error) };
     const d: any = data;
-    if (!d || !Array.isArray(d.itens) || !Array.isArray(d.empenhos) || !Array.isArray(d.aditivos)) return { detalhe: null, erro: 'O banco não respondeu o que era esperado.' };
-    return { detalhe: { itens: d.itens.map(normalizarItem), empenhos: d.empenhos.map(normalizarEmpenho), aditivos: d.aditivos.map(normalizarAditivo), veValores: d.ve_valores === true }, erro: '' };
+    if (!d || !Array.isArray(d.itens) || !Array.isArray(d.empenhos) || !Array.isArray(d.aditivos) || !Array.isArray(d.notas)) return { detalhe: null, erro: 'O banco não respondeu o que era esperado.' };
+    return { detalhe: { itens: d.itens.map(normalizarItem), empenhos: d.empenhos.map(normalizarEmpenho), aditivos: d.aditivos.map(normalizarAditivo), notas: d.notas.map(normalizarNota), veValores: d.ve_valores === true }, erro: '' };
   } catch (e: any) {
     return { detalhe: null, erro: String(e?.message || 'sem resposta') };
   }

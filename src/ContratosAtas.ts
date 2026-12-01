@@ -27,7 +27,7 @@ export type Instrumento = {
  * (`aditivo`, `aditivo_editado`, `aditivo_cancelado`), que o banco escreve já como frase em `texto` (sem número de dinheiro: quem lê o histórico pode não ver valores).
  */
 export type EntradaDoHistorico = {
-  em: string; por: string; acao: 'criado' | 'editado' | 'itens' | 'empenho_registrado' | 'empenho_alterado' | 'empenho_cancelado' | 'aditivo' | 'aditivo_editado' | 'aditivo_cancelado';
+  em: string; por: string; acao: 'criado' | 'editado' | 'itens' | 'empenho_registrado' | 'empenho_alterado' | 'empenho_cancelado' | 'aditivo' | 'aditivo_editado' | 'aditivo_cancelado' | 'nota_lancada' | 'nota_editada' | 'nota_cancelada';
   campos?: string[]; situacao_de?: string | null; situacao_para?: string | null; texto?: string;
 };
 

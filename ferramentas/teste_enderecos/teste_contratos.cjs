@@ -50,7 +50,7 @@ function simularInstrumentos(extra = {}) {
     // L3a (30/11/2026): a página lê os itens e os empenhos por `licitacao_instrumento_detalhe` e a lista lê o resumo de saldo por `licitacao_instrumentos_saldos` (POST que só lê):
     // aqui os dois sem nenhum item e nenhum empenho, como o banco de hoje (o que a L3a faz com itens e empenhos está em teste_contratos_itens.cjs)
     // L4a (30/11/2026): a mesma função traz também os aditivos; resposta SEM a lista deles é leitura incompleta (a página não a trata como "nenhum aditivo"), então a simulação a leva, vazia
-    if (/\/rest\/v1\/rpc\/licitacao_instrumento_detalhe/.test(url)) return { body: { ve_valores: extra.veValores !== false, itens: [], empenhos: [], aditivos: [] } };
+    if (/\/rest\/v1\/rpc\/licitacao_instrumento_detalhe/.test(url)) return { body: { ve_valores: extra.veValores !== false, itens: [], empenhos: [], aditivos: [], notas: [] } };
     if (/\/rest\/v1\/rpc\/licitacao_instrumentos_saldos/.test(url)) return { body: [] };
     const unico = /pgrst\.object/.test(r.headers().accept || '');
     if (/\/rest\/v1\/licitacao_instrumentos_valores\?/.test(url)) {
@@ -166,8 +166,9 @@ const esperarAba = async (page) => { await page.waitForSelector('.acn-ct-aba', {
     confere('a página mostra o nome, o aviso de vigência vencida e as cinco abas de dentro (Empenhos e entregas ativa)', p.h2 === 'Contrato 45/2025' && /vigência acabou/.test(p.faixa) && JSON.stringify(p.abasDentro) === JSON.stringify(['Empenhos e entregas', 'Itens e saldo', 'Notas fiscais', 'Documentos', 'Histórico']) && p.ativa === 'Empenhos e entregas', JSON.stringify(p));
     const abasTopo = await abas(page);
     confere('a aba "Contratos e Atas" fica marcada com a página aberta', abasTopo.ativas[0] === 'Contratos e Atas', JSON.stringify(abasTopo));
-    await clicarAbaDeDentro(page, 'Notas fiscais'); await espera(300);
-    confere('as abas que ainda não existem dizem quando chegam (sem fingir dado)', /chegam numa etapa seguinte/.test(await page.evaluate(() => document.querySelector('.acn-ct-painel').innerText)));
+    // (a L4b deu conteúdo à aba "Notas fiscais": só os Documentos, da L4c, seguem sem existir)
+    await clicarAbaDeDentro(page, 'Documentos'); await espera(300);
+    confere('a aba que ainda não existe (Documentos) diz quando chega (sem fingir dado)', /chegam numa etapa seguinte/.test(await page.evaluate(() => document.querySelector('.acn-ct-painel').innerText)));
     await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(300);
     confere('"Empenhos e entregas" é a aba de abertura e, sem nenhum item, convida a cadastrar os itens (e o botão de registrar fica desligado)', await page.evaluate(() => { const t = document.querySelector('.acn-ct-painel').innerText; const b = [...document.querySelectorAll('.acn-ct-painel button')].find(x => x.innerText.trim() === 'Registrar empenho'); return /ainda não tem itens/.test(t) && !!b && b.disabled; }));
     await foto(page, 'pagina');

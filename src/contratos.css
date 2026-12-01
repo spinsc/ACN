@@ -117,3 +117,16 @@ html body .acn-form-cheio .acn-input.acn-ct-sentido { width: 132px; min-width: 0
    dentro da moldura (em 700 px sobram 47 px, e a coluna "Depois" fica na ponta), como toda tabela larga do sistema; abaixo de 640 px ela vira cartões. */
 .acn-ct-tab-aditivo .acn-ct-desc { min-width: 120px; }
 html body .acn-form-cheio .acn-ct-tab-aditivo .acn-input.acn-ct-qtd { width: 96px; }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   L4b (01/12/2026): as notas fiscais. A janela da nota tem três grupos (a nota, o pagamento e os arquivos); cada arquivo (PDF e XML) é um bloco com o rótulo, o que já está gravado e o campo para escolher
+   outro. Na tabela, os links PDF e XML de cada nota ficam juntos e descem inteiros quando a coluna é estreita.
+   ───────────────────────────────────────────────────────────────────────────── */
+.acn-ct-arquivo { display: grid; gap: 4px; min-width: 0; }
+.acn-ct-arquivo-rotulo { font-size: 12px; font-weight: 500; color: var(--acn-muted); }
+.acn-ct-arquivo-atual { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; min-width: 0; font-size: 13px; color: var(--acn-ink); overflow-wrap: anywhere; }
+/* o campo de arquivo não pode passar do grupo da janela (a regra genérica de campo o esticaria até cobrir o vizinho) */
+html body .acn-form-cheio .acn-input.acn-ct-arquivo-campo { width: 100%; min-width: 0; box-sizing: border-box; }
+.acn-ct-pgto-linha { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; margin: 0; }
+.acn-ct-nota-arquivos { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+.acn-ct-nota-arquivos a { display: inline-flex; align-items: center; gap: 4px; }

@@ -25,6 +25,11 @@ eq(caminhoEhPrivado('produtos/p/fotos/1.jpg'), false, 'produtos segue público')
 eq(caminhoEhPrivado('crm-anexos/a/x.pdf'), true, 'B3: crm-anexos é privado');
 eq(caminhoEhPrivado('crm-docs/L1/andamento/1.pdf'), true, 'B4: crm-docs é privado');
 eq(caminhoEhPrivado('licitacoes/L1/andamento/1_a.pdf'), true, 'B4: andamento da licitação é privado');
+// L4b (01/12/2026): o PDF e o XML das notas fiscais das atas e contratos moram na pasta `licitacoes` (já privada desde a B4), então não precisaram de pasta nova nem de cópia dos antigos
+eq(caminhoEhPrivado('licitacoes/L1/instrumentos/I1/notas/1700000000000_pdf_danfe-1001.pdf'), true, 'L4b: PDF da nota é privado');
+eq(caminhoEhPrivado('licitacoes/L1/instrumentos/I1/notas/1700000000000_xml_nfe-1001.xml'), true, 'L4b: XML da nota é privado');
+eq(caminhoDoValor('privado:licitacoes/L1/instrumentos/I1/notas/1700000000000_pdf_a.pdf'), { caminho: 'licitacoes/L1/instrumentos/I1/notas/1700000000000_pdf_a.pdf', antigo: false }, 'L4b: o valor que a nota guarda vira o caminho privado');
+eq(marcaDeImagemValida('privado:licitacoes/L1/instrumentos/I1/notas/1700000000000_pdf_a.pdf'), false, 'L4b: o arquivo da nota nunca vale como imagem de texto');
 eq(caminhoDoValor(P + 'licitacoes/L1/edital_anexos/1_a.pdf'), { caminho: 'licitacoes/L1/edital_anexos/1_a.pdf', antigo: true }, 'B4: url antiga de licitação vira privada');
 eq(caminhoDoValor(P + 'licitacoes/L1/area-livre/1.png'), { caminho: 'licitacoes/L1/area-livre/1.png', antigo: true }, 'B4b: url antiga de área livre vira privada');
 eq(caminhoDoValor(P + 'crm-anexos/o1/1_a.docx'), { caminho: 'crm-anexos/o1/1_a.docx', antigo: true }, 'B3: url antiga de crm-anexos vira privada');

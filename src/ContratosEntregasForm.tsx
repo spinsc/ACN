@@ -18,7 +18,10 @@ import {
   payloadDaEntrega, previaDaEntrega, quantidadesDeTudoQueFalta, resumoDasLinhasDaEntrega, rotuloDaEntrega, situacaoDaEntrega, textoDaEntradaDaEntrega, textoDaSituacaoDeEntrega,
   type AvisoDaEntrega, type FormEntrega,
 } from './ContratosEntregas';
+import { motivoQueNaoCancelaAEntregaPorNotas, type Nota } from './ContratosNotas';
 import './contratos.css';
+
+const SEM_NOTAS: Nota[] = [];
 
 // ── o formulário de UMA entrega ──
 type PropsDaEntrega = {
@@ -36,9 +39,11 @@ type PropsDaEntrega = {
   /** Outra pessoa mexeu na entrega: quem chama fecha a janela e relê. */
   aoReler: () => void;
   aoFechar: () => void;
+  /** L4b: as notas fiscais da ata (a entrega ligada a uma nota ativa não se cancela: a tela explica antes de pedir o motivo). */
+  notas?: Nota[];
 };
 
-export function ModalDaEntrega({ instrumento, itens, empenho, entrega, podeEditar, aoConcluir, aoAtualizarSaldos, aoReler, aoFechar }: PropsDaEntrega) {
+export function ModalDaEntrega({ instrumento, itens, empenho, entrega, podeEditar, aoConcluir, aoAtualizarSaldos, aoReler, aoFechar, notas = SEM_NOTAS }: PropsDaEntrega) {
   const editando = !!entrega;
   const cancelada = entrega?.situacao === 'cancelada';
   const somenteLeitura = cancelada || !podeEditar;
@@ -85,6 +90,9 @@ export function ModalDaEntrega({ instrumento, itens, empenho, entrega, podeEdita
 
   const cancelar = async () => {
     if (!entrega || emAcao.current) return;
+    // o banco recusa (LG042) a entrega ligada a uma nota fiscal ativa; a tela explica antes, sem pedir o motivo
+    const ligada = motivoQueNaoCancelaAEntregaPorNotas(entrega, notas);
+    if (ligada) { setErro(ligada); setPrecisaReler(''); return; }
     const motivo = await pedirTexto(`Cancelar a entrega ${entrega.numero} do empenho ${empenho.numero_ne}?\nO que ela tinha entregue volta a faltar e a linha continua guardada, com o motivo.\n\nDiga o motivo do cancelamento (5 letras ou mais):`);
     if (motivo === null) return;
     if (motivo.trim().length < 5) { setErro('Diga o motivo do cancelamento (5 letras ou mais).'); setPrecisaReler(''); return; }
@@ -223,9 +231,11 @@ type PropsDasEntregas = {
   /** Relê a página (as entregas mudam o que falta entregar e o histórico do instrumento). */
   aoRecarregar: () => void;
   aoFechar: () => void;
+  /** L4b: as notas fiscais da ata (para a janela de cada entrega saber se ela está ligada a uma). */
+  notas?: Nota[];
 };
 
-export function ModalDasEntregas({ instrumento, itens, empenho, podeEditar, aoRecarregar, aoFechar }: PropsDasEntregas) {
+export function ModalDasEntregas({ instrumento, itens, empenho, podeEditar, aoRecarregar, aoFechar, notas = SEM_NOTAS }: PropsDasEntregas) {
   const hoje = hojeISO();
   const caixaRef = useRef<HTMLDivElement>(null);
   const [aberta, setAberta] = useState<Entrega | 'nova' | null>(null);
@@ -342,7 +352,7 @@ export function ModalDasEntregas({ instrumento, itens, empenho, podeEditar, aoRe
     </div>
 
     {aberta && (
-      <ModalDaEntrega instrumento={instrumento} itens={itens} empenho={empenho} entrega={aberta === 'nova' ? null : aberta} podeEditar={podeEditar}
+      <ModalDaEntrega instrumento={instrumento} itens={itens} empenho={empenho} entrega={aberta === 'nova' ? null : aberta} podeEditar={podeEditar} notas={notas}
         aoConcluir={depoisDeGravar} aoAtualizarSaldos={aoRecarregar} aoReler={() => { setAberta(null); aoRecarregar(); }} aoFechar={() => setAberta(null)} />
     )}
     </>

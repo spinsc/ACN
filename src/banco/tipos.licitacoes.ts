@@ -2555,6 +2555,14 @@ export type Database = {
         Args: { p_instrumento_id: string; p_itens: Json }
         Returns: Record<string, any>
       }
+      licitacao_nota_cancelar: {
+        Args: { p_atualizado_em?: string; p_id: string; p_motivo: string }
+        Returns: Record<string, any>
+      }
+      licitacao_nota_gravar: {
+        Args: { p_atualizado_em?: string; p_dados: Json; p_id: string }
+        Returns: Record<string, any>
+      }
     }
     Enums: {
       [_ in never]: never

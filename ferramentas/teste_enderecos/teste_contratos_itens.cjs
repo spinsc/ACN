@@ -38,9 +38,13 @@ const gid = (n) => uuid(400 + n);        // as entregas (L3b)
 const glid = (n) => uuid(500 + n);       // as linhas das entregas
 const aid = (n) => uuid(600 + n);        // os aditivos (L4a)
 const alid = (n) => uuid(700 + n);       // as linhas dos aditivos de quantidade
+const nid = (n) => uuid(800 + n);        // as notas fiscais (L4b)
 const STAMP0 = '2026-11-01T12:00:00.000001+00:00';
 const STAMP_G = '2026-11-20T12:00:00.000001+00:00';   // o carimbo das entregas semeadas
 const STAMP_A = '2026-11-22T12:00:00.000001+00:00';   // o carimbo dos aditivos semeados
+const STAMP_N = '2026-11-28T12:00:00.000001+00:00';   // o carimbo das notas semeadas
+/** A chave que diz se duas notas são a mesma (a conta da função `licitacao_nota_chave` do banco, escrita de novo aqui de propósito: o teste não pode usar o código que está testando). */
+const chaveDaNotaDeMentira = (p) => { const x = String(p ?? '').trim(); return /^[0-9]+$/.test(x) ? (x.replace(/^0+/, '') || '0') : x.toLowerCase(); };
 
 async function lerBanco(tabela, qs) {
   const s = await crachaDeTeste();
@@ -72,6 +76,11 @@ function novoServidor({ veValores = true } = {}) {
     /** L4a: os aditivos de todas as atas e contratos (cada um aponta para o seu instrumento) e as respostas combinadas das duas funções novas */
     aditivos: [],
     respostaDoProximoAditivo: null, respostaDoProximoCancelamentoDeAditivo: null, aoRecusarAditivo: null,
+    /** L4b: as notas fiscais de todas as atas e contratos (cada uma aponta para o seu instrumento e o seu empenho), as respostas combinadas das duas funções novas e o armazenamento privado de mentira
+     *  (`envios` = o que a tela subiu; `assinaturas` = o que ela pediu para abrir; `falharEnvio` = a resposta de erro do PRÓXIMO envio; `semChaveDeNotas` = a leitura que chega sem a lista de notas) */
+    notas: [],
+    respostaDaProximaNota: null, respostaDoProximoCancelamentoDeNota: null, aoRecusarNota: null,
+    envios: [], assinaturas: [], falharEnvio: null, semChaveDeNotas: false,
     instrumentos: [
       { ...base, id: ATA, licitacao_id: V[0].id, tipo: 'ata_srp', numero: '001/2026', orgao_gerenciador: 'Órgão Alfa Teste', empresa: 'ACN', vigencia_fim: dia(200), situacao: 'em_vigor',
         aceita_adesao: true, limite_adesao_pct: 50, limite_adesoes_total_x: 2, historico: [{ em: STAMP0, por: 'Fulano', acao: 'criado' }] },
@@ -130,13 +139,22 @@ function novoServidor({ veValores = true } = {}) {
     return a;
   };
 
-  S.detalheDe = (id) => ({
-    ve_valores: S.veValores,
-    itens: S.itens.filter(i => i.instrumento_id === id).sort((a, b) => a.ordem - b.ordem).map(semPreco),
-    empenhos: S.empenhos.filter(e => e.instrumento_id === id).map(e => ({ ...e, linhas: e.linhas.map(semPreco), entregas: S.entregas.filter(g => g.empenho_id === e.id).sort((a, b) => a.numero - b.numero) })),
-    // L4a: a leitura da página traz os aditivos (com as linhas dos de quantidade); sem eles a tela diz que o banco não respondeu o esperado
-    aditivos: S.aditivos.filter(a => a.instrumento_id === id).sort((a, b) => a.numero - b.numero),
-  });
+  // L4b: o dinheiro da nota (o valor dela e o recebido) só vem para quem vê valores, como no banco (a tabela-irmã de acesso restrito)
+  const semDinheiro = (x) => { if (S.veValores) return x; const { valor_total, valor_pago, ...resto } = x; return resto; };
+  S.detalheDe = (id) => {
+    const d = {
+      ve_valores: S.veValores,
+      itens: S.itens.filter(i => i.instrumento_id === id).sort((a, b) => a.ordem - b.ordem).map(semPreco),
+      empenhos: S.empenhos.filter(e => e.instrumento_id === id).map(e => ({ ...e, linhas: e.linhas.map(semPreco), entregas: S.entregas.filter(g => g.empenho_id === e.id).sort((a, b) => a.numero - b.numero) })),
+      // L4a: a leitura da página traz os aditivos (com as linhas dos de quantidade); sem eles a tela diz que o banco não respondeu o esperado
+      aditivos: S.aditivos.filter(a => a.instrumento_id === id).sort((a, b) => a.numero - b.numero),
+      // L4b: e as notas fiscais, a mais nova (pelo dia da emissão e, no mesmo dia, pelo lançamento) primeiro; sem a lista a tela também diz que o banco não respondeu o esperado
+      notas: S.notas.filter(n => n.instrumento_id === id)
+        .sort((a, b) => (a.data_emissao < b.data_emissao ? 1 : a.data_emissao > b.data_emissao ? -1 : 0) || (a.criado_em < b.criado_em ? 1 : a.criado_em > b.criado_em ? -1 : 0)).map(semDinheiro),
+    };
+    if (S.semChaveDeNotas) delete d.notas;
+    return d;
+  };
   // a mesma conta da função `licitacao_instrumentos_saldos` (só os itens ativos); a L3b acrescentou o resumo das entregas (empenho ATIVO com item por entregar, atrasado, e o prazo mais antigo dos em aberto)
   S.saldos = () => S.instrumentos.map(ins => {
     const its = S.itens.filter(i => i.instrumento_id === ins.id && i.situacao === 'ativo');
@@ -164,6 +182,7 @@ function novoServidor({ veValores = true } = {}) {
   S.simular = (url, r) => {
     if (/\/rest\/v1\/rpc\/licitacao_instrumento_detalhe/.test(url)) {
       if (S.falharLeitura) return erro500;
+      S.leituras = (S.leituras || 0) + 1;   // quantas vezes a página leu a ata (os cenários das notas conferem que "Ler os dados de novo" lê de novo)
       return { body: S.detalheDe((JSON.parse(r.postData() || '{}')).p_id) };
     }
     if (/\/rest\/v1\/rpc\/licitacao_instrumentos_saldos/.test(url)) return S.falharSaldos ? erro500 : { body: S.saldos() };
@@ -251,6 +270,12 @@ function novoServidor({ veValores = true } = {}) {
       const c = JSON.parse(corpo); S.chamadas.push({ funcao: 'cancelar', corpo: c });
       if (S.respostaDoProximoCancelamento) { const r = S.respostaDoProximoCancelamento; S.respostaDoProximoCancelamento = null; return { body: r }; }
       const x = S.empenhos.find(e => e.id === c.p_id);
+      // L4b (LE044): o empenho com nota fiscal ativa não se cancela (a conta vem antes da das entregas, como no banco); a frase é a do banco e lista até 5 números
+      const notasAtivas = S.notas.filter(n => n.empenho_id === x.id && n.situacao === 'ativa');
+      if (notasAtivas.length) {
+        const nums = notasAtivas.map(n => n.numero).sort().slice(0, 5).join(', ');
+        return { body: { ok: false, codigo: 'LE044', erro: `O empenho ${x.numero_ne} tem ${notasAtivas.length === 1 ? 'uma nota fiscal lançada' : `${notasAtivas.length} notas fiscais lançadas`} (${nums}${notasAtivas.length > 5 ? ` e mais ${notasAtivas.length - 5}` : ''}). Cancele as notas dele primeiro (cada uma com o motivo) e depois cancele o empenho.`, reler: true } };
+      }
       // L3b (LE042): o empenho com entrega ativa não se cancela; a frase é a do banco
       if (S.entregas.some(g => g.empenho_id === x.id && g.situacao === 'ativa')) {
         return { body: { ok: false, codigo: 'LE042', erro: `O empenho ${x.numero_ne} já tem entrega registrada. Cancele as entregas dele primeiro (cada uma com o motivo) e depois cancele o empenho.`, reler: true } };
@@ -302,6 +327,12 @@ function novoServidor({ veValores = true } = {}) {
       const c = JSON.parse(corpo); S.chamadas.push({ funcao: 'cancelar_entrega', corpo: c });
       if (S.respostaDoProximoCancelamentoDeEntrega) { const r = S.respostaDoProximoCancelamentoDeEntrega; S.respostaDoProximoCancelamentoDeEntrega = null; return { body: r }; }
       const g = S.entregas.find(e => e.id === c.p_id), emp = S.empenhos.find(e => e.id === g.empenho_id);
+      // L4b (LG042): a entrega ligada a uma nota fiscal ativa não se cancela; a frase é a do banco e lista até 5 números
+      const ligadas = S.notas.filter(n => n.entrega_id === g.id && n.situacao === 'ativa');
+      if (ligadas.length) {
+        const nums = ligadas.map(n => n.numero).sort().slice(0, 5).join(', ');
+        return { body: { ok: false, codigo: 'LG042', erro: `A entrega ${g.numero} está ligada ${ligadas.length === 1 ? `à nota fiscal ${nums}` : `a ${ligadas.length} notas fiscais (${nums}${ligadas.length > 5 ? ` e mais ${ligadas.length - 5}` : ''})`}. Tire a ligação (editando a nota) ou cancele a nota antes de cancelar a entrega.`, reler: true } };
+      }
       Object.assign(g, { situacao: 'cancelada', motivo_cancelamento: c.p_motivo, cancelado_em: '2026-11-30T15:30:00+00:00', cancelado_por_nome: 'ZZTESTE', atualizado_em: carimbo() });
       g.historico = [...g.historico, { em: carimbo(), por: 'ZZTESTE', acao: 'cancelada', motivo: c.p_motivo }];
       anotar(g.instrumento_id, `cancelou a entrega ${g.numero} do empenho ${emp.numero_ne} (${c.p_motivo}); o que ela tinha entregue voltou a faltar`, 'entrega_cancelada');
@@ -380,6 +411,158 @@ function novoServidor({ veValores = true } = {}) {
       Object.assign(a, { situacao: 'cancelado', motivo_cancelamento: c.p_motivo, cancelado_em: '2026-11-30T15:30:00+00:00', cancelado_por_nome: 'ZZTESTE', atualizado_em: carimbo() });
       a.historico = [...a.historico, { em: carimbo(), por: 'ZZTESTE', acao: 'cancelado', motivo: c.p_motivo }];
       return { body: { ok: true, id: a.id, atualizado_em: a.atualizado_em } };
+    }
+    // ── L4b: as notas fiscais (o que o banco faz: a chave da nota, a entrega do mesmo empenho, o dinheiro só para quem vê valores, os avisos e o texto do histórico, sem número de dinheiro) ──
+    if (/\/rest\/v1\/rpc\/licitacao_nota_gravar/.test(url)) {
+      const c = JSON.parse(corpo); S.chamadas.push({ funcao: 'nota', corpo: c });
+      if (S.respostaDaProximaNota) {
+        const r = S.respostaDaProximaNota; S.respostaDaProximaNota = null;
+        if (S.aoRecusarNota) { const f = S.aoRecusarNota; S.aoRecusarNota = null; f(); }
+        return r.__http ? r.__http : { body: r };   // `__http` = uma resposta de rede com erro (o servidor lento, por exemplo), em vez de uma resposta da função
+      }
+      const d = c.p_dados || {}, tem = (k) => Object.prototype.hasOwnProperty.call(d, k);
+      const recusa = (codigo, erro, reler = false) => ({ body: { ok: false, codigo, erro, reler } });
+      const txt = (v) => { const x = String(v ?? '').trim(); return x === '' ? null : x; };
+      const inserindo = c.p_id === null;
+      let emp, antes = null, novo;
+      if (inserindo) {
+        emp = S.empenhos.find(e => e.id === d.empenho_id);
+        if (!emp) return recusa('LN001', 'Não achei este empenho (talvez a lista esteja antiga). Releia e faça de novo.', true);
+        if (emp.situacao !== 'ativo') return recusa('LN005', `O empenho ${emp.numero_ne} está cancelado: não se lança nota nele.`, true);
+        novo = { id: nid(90 + S.notas.length), instrumento_id: emp.instrumento_id, empenho_id: emp.id, situacao: 'ativa', entrega_id: null, empresa: null, numero: '', serie: null, data_emissao: null,
+          pagamento_previsto_em: null, pago_em: null, observacao: null, pdf_arquivo: null, pdf_nome: null, xml_arquivo: null, xml_nome: null, valor_total: null, valor_pago: null };
+      } else {
+        antes = S.notas.find(n => n.id === c.p_id);
+        if (!antes) return recusa('LN002', 'Não achei esta nota (talvez a lista esteja antiga). Releia e faça de novo.', true);
+        emp = S.empenhos.find(e => e.id === antes.empenho_id);
+        if (antes.situacao === 'cancelada') return recusa('LN004', 'Esta nota está cancelada e não se edita.', true);
+        if (c.p_atualizado_em && antes.atualizado_em !== c.p_atualizado_em) return recusa('LN003', 'Outra pessoa mexeu nesta nota depois que você abriu. Releia e faça de novo.', true);
+        novo = { ...antes };
+      }
+      const ins = S.instrumentos.find(i => i.id === novo.instrumento_id);
+      // o que veio na chave vale; o resto fica como estava (na nota nova, vazio)
+      if (inserindo || tem('empresa')) { const e = String(d.empresa ?? '').trim().toLowerCase(); novo.empresa = e === 'acn' ? 'ACN' : e === 'detech' ? 'Detech' : e === '' ? (inserindo ? ins.empresa : antes.empresa) : null; }
+      if (inserindo || tem('numero')) novo.numero = String(d.numero ?? '').trim();
+      if (inserindo || tem('serie')) novo.serie = txt(d.serie);
+      if (inserindo || tem('data_emissao')) novo.data_emissao = txt(d.data_emissao);
+      if (inserindo || tem('entrega_id')) novo.entrega_id = txt(d.entrega_id);
+      if (inserindo || tem('pagamento_previsto_em')) novo.pagamento_previsto_em = txt(d.pagamento_previsto_em);
+      if (inserindo || tem('pago_em')) novo.pago_em = txt(d.pago_em);
+      if (inserindo || tem('observacao')) novo.observacao = txt(d.observacao);
+      const prefixo = `privado:licitacoes/${ins.licitacao_id}/instrumentos/${ins.id}/notas/`;
+      for (const t of ['pdf', 'xml']) {
+        if (!(inserindo || tem(`${t}_arquivo`))) continue;
+        const ar = txt(d[`${t}_arquivo`]);
+        if (ar === null) { novo[`${t}_arquivo`] = null; novo[`${t}_nome`] = null; continue; }
+        // a mesma regra da função `licitacao_nota_arquivo_ok`: só dentro da pasta desta ata, com um nome simples
+        if (!ar.startsWith(prefixo) || !/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,159}$/.test(ar.slice(prefixo.length)) || ar.includes('..')) return recusa('LN024', `O ${t === 'pdf' ? 'PDF' : 'XML'} não está na pasta desta ata ou contrato. Envie o arquivo de novo.`);
+        novo[`${t}_arquivo`] = ar; novo[`${t}_nome`] = txt(d[`${t}_nome`]) || ar.slice(prefixo.length).replace(/^[0-9]+_(pdf|xml)_/, '');
+      }
+      // as regras que a tela também confere (o banco não confia na tela), as principais e na mesma ordem
+      if (!novo.numero) return recusa('LN010', 'O número da nota é obrigatório.');
+      if (!novo.empresa) return recusa('LN017', 'Diga qual empresa emitiu a nota: ACN ou Detech.');
+      if (!novo.data_emissao) return recusa('LN013', 'O dia da emissão da nota é obrigatório.');
+      if (novo.data_emissao > dia(0) || novo.data_emissao < '2000-01-01') return recusa('LN014', `O dia da emissão (${br(novo.data_emissao)}) não pode ser no futuro nem antes de 2000. Confira o dia.`);
+      if (novo.pagamento_previsto_em && novo.pagamento_previsto_em < novo.data_emissao) return recusa('LN015', 'O pagamento previsto não pode ser antes da emissão da nota.');
+      if (novo.pago_em) {
+        if (novo.pago_em < novo.data_emissao) return recusa('LN018', 'O dia do pagamento não pode ser antes da emissão da nota.');
+        if (novo.pago_em > dia(0)) return recusa('LN019', 'O dia do pagamento está no futuro. Registre só o pagamento que já aconteceu.');
+      }
+      // a entrega que a nota cobre: do MESMO empenho e ainda valendo
+      let ent = null;
+      if (novo.entrega_id) {
+        ent = S.entregas.find(g => g.id === novo.entrega_id);
+        if (!ent || ent.empenho_id !== novo.empenho_id) return recusa('LN022', 'Escolha uma entrega deste mesmo empenho (talvez a lista de entregas esteja antiga). Releia e faça de novo.', true);
+        if (ent.situacao !== 'ativa' && (inserindo || novo.entrega_id !== antes.entrega_id)) return recusa('LN023', `A entrega ${ent.numero} está cancelada: escolha outra ou deixe a nota sem entrega.`, true);
+      }
+      // o dinheiro só se grava (e só se lê) com "Ver valores"
+      const totAntes = antes ? (antes.valor_total ?? null) : null, pagoAntes = antes ? (antes.valor_pago ?? null) : null;
+      let totNovo = totAntes, pagoNovo = pagoAntes, totMudou = false, pagoMudou = false;
+      if (S.veValores) {
+        const num = (v) => { const x = String(v ?? '').trim(); return x === '' ? null : Number(x); };
+        if (tem('valor_total')) totNovo = num(d.valor_total);
+        if (tem('valor_pago')) pagoNovo = num(d.valor_pago);
+        if ((inserindo || tem('valor_total')) && totNovo === null) return recusa('LN020', 'Diga o valor da nota.');
+        if (totNovo !== null && totNovo <= 0) return recusa('LN026', 'O valor da nota tem de ser maior que zero.');
+        if (pagoNovo !== null && pagoNovo < 0) return recusa('LN029', 'O valor recebido não pode ser negativo.');
+        if (novo.pago_em === null) { if (tem('valor_pago') && pagoNovo !== null) return recusa('LN027', 'Diga o dia do pagamento para registrar o valor recebido.'); pagoNovo = null; }
+        totMudou = totNovo !== totAntes; pagoMudou = pagoNovo !== pagoAntes;
+      }
+      // a mesma nota (empresa + série + número) não pode estar ativa duas vezes no sistema inteiro: diz onde ela já está
+      if (inserindo || novo.empresa !== antes.empresa || chaveDaNotaDeMentira(novo.numero) !== chaveDaNotaDeMentira(antes.numero) || chaveDaNotaDeMentira(novo.serie) !== chaveDaNotaDeMentira(antes.serie)) {
+        const dup = S.notas.find(n => n.situacao === 'ativa' && n.empresa === novo.empresa && chaveDaNotaDeMentira(n.serie) === chaveDaNotaDeMentira(novo.serie) && chaveDaNotaDeMentira(n.numero) === chaveDaNotaDeMentira(novo.numero) && n.id !== (c.p_id || ''));
+        if (dup) {
+          const ia = S.instrumentos.find(i => i.id === dup.instrumento_id), ne = S.empenhos.find(e => e.id === dup.empenho_id);
+          return recusa('LN021', `A nota ${dup.numero}${dup.serie ? ` (série ${dup.serie})` : ''} da ${novo.empresa} já está lançada na ata ou contrato ${ia.numero}, empenho ${ne.numero_ne}. Confira o número, a série ou a empresa.`);
+        }
+      }
+      // os avisos: valem só quando o dado foi mexido agora, para a mesma observação não repetir o aviso a cada edição
+      const avisos = [];
+      if ((inserindo || tem('data_emissao')) && emp.data_emissao && novo.data_emissao < emp.data_emissao) {
+        avisos.push({ codigo: 'emissao_antes_do_empenho', texto: `A nota é de ${br(novo.data_emissao)} e o empenho ${emp.numero_ne} é de ${br(emp.data_emissao)}: a nota veio antes do empenho. Confira os dias. Ela foi registrada.` });
+      }
+      if (S.veValores && (totMudou || pagoMudou) && pagoNovo !== null && totNovo !== null && pagoNovo > totNovo) avisos.push({ codigo: 'recebido_acima_da_nota', texto: 'O valor recebido é maior que o valor da nota. Confira. Foi registrado.' });
+      const agora = carimbo();
+      if (inserindo) {
+        const texto = `lançou a nota ${novo.numero}${novo.serie ? ` (série ${novo.serie})` : ''} do empenho ${emp.numero_ne}${ent ? `, entrega ${ent.numero}` : ''}`;
+        Object.assign(novo, { historico: [{ em: agora, por: 'ZZTESTE', acao: 'criada', texto }], motivo_cancelamento: null, cancelado_em: null, cancelado_por_nome: null,
+          criado_por_nome: 'ZZTESTE', criado_em: agora, atualizado_por_nome: 'ZZTESTE', atualizado_em: agora });
+        if (S.veValores) { novo.valor_total = totNovo; novo.valor_pago = pagoNovo; }
+        S.notas.push(novo);
+        anotar(ins.id, texto, 'nota_lancada');
+        return { body: { ok: true, id: novo.id, atualizado_em: agora, avisos } };
+      }
+      // daqui para baixo é a edição: o que mudou, sem número de dinheiro
+      const mudou = [];
+      if (novo.empresa !== antes.empresa) mudou.push('empresa');
+      if (novo.numero !== antes.numero) mudou.push(`número (${antes.numero} → ${novo.numero})`);
+      if ((novo.serie ?? null) !== (antes.serie ?? null)) mudou.push('série');
+      if (novo.data_emissao !== antes.data_emissao) mudou.push('dia da emissão');
+      if ((novo.entrega_id ?? null) !== (antes.entrega_id ?? null)) mudou.push(novo.entrega_id === null ? 'ligação com a entrega retirada' : `entrega ${ent.numero} ligada`);
+      if ((novo.pagamento_previsto_em ?? null) !== (antes.pagamento_previsto_em ?? null)) mudou.push('pagamento previsto');
+      if ((novo.pago_em ?? null) !== (antes.pago_em ?? null)) mudou.push(novo.pago_em === null ? 'pagamento retirado' : antes.pago_em === null ? `pagamento registrado em ${br(novo.pago_em)}` : `dia do pagamento mudou para ${br(novo.pago_em)}`);
+      if (totMudou) mudou.push('valor da nota');
+      if (pagoMudou && novo.pago_em !== null) mudou.push('valor recebido');
+      if ((novo.observacao ?? null) !== (antes.observacao ?? null)) mudou.push('observação');
+      if ((novo.pdf_arquivo ?? null) !== (antes.pdf_arquivo ?? null)) mudou.push(novo.pdf_arquivo === null ? 'PDF retirado' : 'PDF');
+      if ((novo.xml_arquivo ?? null) !== (antes.xml_arquivo ?? null)) mudou.push(novo.xml_arquivo === null ? 'XML retirado' : 'XML');
+      if (!mudou.length) return { body: { ok: true, id: antes.id, atualizado_em: antes.atualizado_em, sem_mudanca: true, avisos: [] } };
+      const texto = `editou a nota ${antes.numero}${antes.serie ? ` (série ${antes.serie})` : ''}: ${mudou.join(', ')}`;
+      const historico = [...antes.historico, { em: agora, por: 'ZZTESTE', acao: 'editada', campos: mudou, texto }];
+      Object.assign(antes, novo, { historico, atualizado_em: agora, atualizado_por_nome: 'ZZTESTE' });
+      if (S.veValores) { antes.valor_total = totNovo; antes.valor_pago = pagoNovo; }
+      else if (antes.pago_em === null && novo.pago_em === null && pagoAntes !== null) antes.valor_pago = null;   // quem não vê valores também tira o pagamento: o valor recebido sai junto
+      anotar(ins.id, texto, 'nota_editada');
+      return { body: { ok: true, id: antes.id, atualizado_em: agora, avisos } };
+    }
+    if (/\/rest\/v1\/rpc\/licitacao_nota_cancelar/.test(url)) {
+      const c = JSON.parse(corpo); S.chamadas.push({ funcao: 'cancelar_nota', corpo: c });
+      if (S.respostaDoProximoCancelamentoDeNota) { const r = S.respostaDoProximoCancelamentoDeNota; S.respostaDoProximoCancelamentoDeNota = null; return r.__http ? r.__http : { body: r }; }
+      const recusa = (codigo, erro, reler = false) => ({ body: { ok: false, codigo, erro, reler } });
+      const n = S.notas.find(x => x.id === c.p_id);
+      if (!n) return recusa('LN002', 'Não achei esta nota (talvez a lista esteja antiga). Releia e faça de novo.', true);
+      if (n.situacao === 'cancelada') return recusa('LN041', 'Esta nota já está cancelada.');
+      if (c.p_atualizado_em && n.atualizado_em !== c.p_atualizado_em) return recusa('LN003', 'Outra pessoa mexeu nesta nota depois que você abriu. Releia e faça de novo.', true);
+      const motivo = String(c.p_motivo ?? '').trim();
+      if (motivo.length < 5) return recusa('LN040', 'Diga o motivo do cancelamento (5 letras ou mais).');
+      if (n.pago_em) return recusa('LN042', `A nota ${n.numero} tem o pagamento registrado (${br(n.pago_em)}). Tire o pagamento (editando a nota) antes de cancelar.`);
+      const emp = S.empenhos.find(e => e.id === n.empenho_id), agora = carimbo();
+      Object.assign(n, { situacao: 'cancelada', motivo_cancelamento: motivo, cancelado_em: '2026-12-01T15:30:00+00:00', cancelado_por_nome: 'ZZTESTE', atualizado_em: agora, atualizado_por_nome: 'ZZTESTE',
+        historico: [...n.historico, { em: agora, por: 'ZZTESTE', acao: 'cancelada', motivo, texto: `cancelou a nota (${motivo})` }] });
+      anotar(n.instrumento_id, `cancelou a nota ${n.numero}${n.serie ? ` (série ${n.serie})` : ''} do empenho ${emp ? emp.numero_ne : '?'} (${motivo})`, 'nota_cancelada');
+      return { body: { ok: true, id: n.id, atualizado_em: agora } };
+    }
+    // ── L4b: o armazenamento privado (o PDF e o XML da nota sobem antes da gravação; abrir um arquivo pede o endereço assinado na hora do clique) ──
+    if (metodo === 'POST' && /\/storage\/v1\/object\/acn-privado\//.test(url)) {
+      const caminho = url.split('/storage/v1/object/acn-privado/')[1].split('?')[0];
+      S.envios.push({ caminho });
+      if (S.falharEnvio) { const r = S.falharEnvio; S.falharEnvio = null; return r; }
+      return { body: { Id: `envio-${S.envios.length}`, Key: `acn-privado/${caminho}` } };
+    }
+    if (metodo === 'POST' && /\/storage\/v1\/object\/sign\/acn-privado\//.test(url)) {
+      const caminho = url.split('/storage/v1/object/sign/acn-privado/')[1].split('?')[0];
+      S.assinaturas.push(caminho);
+      return { body: { signedURL: `/object/sign/acn-privado/${caminho}?token=teste` } };
     }
     return null;
   };
@@ -599,6 +782,73 @@ const clicarChip = (page, grupo, texto, dentro = '.acn-ct-painel') => page.evalu
 // os avisos (alert) do sistema, guardados pelo navegador do teste (valem também depois de um F5)
 const lerAlertas = (page) => page.evaluate(() => { try { return JSON.parse(sessionStorage.getItem('__alertas') || '[]'); } catch (e) { return []; } });
 
+// ── L4b: o que os cenários das notas fiscais usam ──
+// As notas da ata (NE101 = empenho 1 · NE102 = empenho 2 · NE103 = empenho 3), com as datas relativas a hoje; o carimbo de todas é o STAMP_N:
+//   1 "1001" série 1 · ACN · NE101, ligada à entrega 1 · emitida há 20 dias, pagamento previsto há 5 → ATRASADA · R$ 10.000,00 · com PDF e XML
+//   2 "1002" · ACN · NE101 · há 10 dias, previsto daqui a 10 → A RECEBER · R$ 5.500,50
+//   3 "2001" · Detech · NE103 · há 15 dias, previsto há 5, PAGA há 2 dias com R$ 7.800,00 dos R$ 8.000,00 (retenção) · só o PDF
+//   4 "1000" · ACN · NE101 · CANCELADA ("Lançada no empenho errado") · R$ 3.000,00
+//   5 "3001" · ACN · NE102 · há 3 dias, sem pagamento previsto → A RECEBER sem prazo · R$ 1.200,00
+//   6 "9001" · Detech · NE201 do CONTRATO (outro instrumento: só serve para a repetição entre atas) · R$ 4.000,00
+// Ativas da ata: 1, 2, 3 e 5 (4 notas; 3 a receber, 1 atrasada; 1 paga); faturado R$ 24.700,50; recebido R$ 7.800,00; a receber R$ 16.700,50 (R$ 10.000,00 atrasados); a próxima a vencer é a 2.
+const semearNotas = (S) => {
+  const pref = `privado:licitacoes/${V[0].id}/instrumentos/${ATA}/notas/`;
+  const ne = (k) => S.empenhos.find(e => e.id === eid(k)).numero_ne;
+  const n = (k, instrumento, empN, numero, serie, empresa, emissao, previsto, pago, total, valorPago, extra = {}) => ({
+    id: nid(k), instrumento_id: instrumento, empenho_id: eid(empN), entrega_id: null, empresa, numero, serie, data_emissao: emissao, pagamento_previsto_em: previsto, pago_em: pago, observacao: null,
+    pdf_arquivo: null, pdf_nome: null, xml_arquivo: null, xml_nome: null, situacao: 'ativa', motivo_cancelamento: null, cancelado_em: null, cancelado_por_nome: null,
+    historico: [{ em: STAMP_N, por: 'Fulano', acao: 'criada', texto: `lançou a nota ${numero}${serie ? ` (série ${serie})` : ''} do empenho ${ne(empN)}` }],
+    criado_por_nome: 'Fulano', criado_em: `2026-11-2${k}T12:00:00.000001+00:00`, atualizado_por_nome: 'Fulano', atualizado_em: STAMP_N,
+    valor_total: total, valor_pago: valorPago, ...extra,
+  });
+  S.notas = [
+    n(1, ATA, 1, '1001', '1', 'ACN', dia(-20), dia(-5), null, 10000, null, { entrega_id: gid(1), pdf_arquivo: `${pref}1700000001000_pdf_danfe-1001.pdf`, pdf_nome: 'DANFE 1001.pdf', xml_arquivo: `${pref}1700000001000_xml_nfe-1001.xml`, xml_nome: 'NFe 1001.xml' }),
+    n(2, ATA, 1, '1002', null, 'ACN', dia(-10), dia(10), null, 5500.5, null),
+    n(3, ATA, 3, '2001', null, 'Detech', dia(-15), dia(-5), dia(-2), 8000, 7800, { pdf_arquivo: `${pref}1700000002000_pdf_danfe-2001.pdf`, pdf_nome: 'DANFE 2001.pdf' }),
+    n(4, ATA, 1, '1000', null, 'ACN', dia(-30), dia(-10), null, 3000, null, { situacao: 'cancelada', motivo_cancelamento: 'Lançada no empenho errado', cancelado_em: '2026-11-25T14:00:00+00:00', cancelado_por_nome: 'Beltrano',
+      historico: [{ em: STAMP_N, por: 'Fulano', acao: 'criada', texto: `lançou a nota 1000 do empenho ${ne(1)}` }, { em: '2026-11-25T14:00:00+00:00', por: 'Beltrano', acao: 'cancelada', motivo: 'Lançada no empenho errado', texto: 'cancelou a nota (Lançada no empenho errado)' }] }),
+    n(5, ATA, 2, '3001', null, 'ACN', dia(-3), null, null, 1200, null),
+    n(6, CONTRATO, 5, '9001', null, 'Detech', dia(-12), dia(20), null, 4000, null),
+  ];
+};
+const NOVA_NOTA = '[role=dialog][aria-label="Lançar nota fiscal"]';
+/** A janela de uma nota que já existe: o nome é o título (`Nota 1001 (série 1)`, com " · cancelada" na cancelada); os parênteses ficam dentro do seletor, por isso as aspas simples. */
+const JANELA_DA_NOTA = (titulo) => `[role=dialog][aria-label='${titulo}']`;
+const abrirAbaDasNotas = async (page) => { await clicarAbaDeDentro(page, 'Notas fiscais'); await espera(500); };
+/** O botão `botao` (padrão: "Abrir" ou "Ver") da linha da nota `numero` na tabela da aba. */
+const clicarNaNota = async (page, numero, botao = /^(Abrir|Ver)$/) => {
+  await page.evaluate((n, b) => {
+    const tr = [...document.querySelectorAll('.acn-ct-painel tbody tr')].find(x => x.children[0].innerText.replace(/\s+/g, ' ').trim().split(' ')[0] === n); if (!tr) throw new Error('nota não achada na lista: ' + n);
+    const alvo = [...tr.querySelectorAll('button')].find(x => new RegExp(b.fonte, b.flags).test(x.innerText.trim())); if (!alvo) throw new Error('botão não achado na nota ' + n + ': ' + b.fonte);
+    alvo.click();
+  }, numero, { fonte: botao.source, flags: botao.flags });
+};
+const abrirNotaDaLista = async (page, numero, janela, botao) => { await clicarNaNota(page, numero, botao); await page.waitForSelector(janela, { timeout: 20000 }); await espera(400); };
+/** O que a janela da nota mostra: foco, campos sem rótulo, rótulos, legendas, o rodapé (texto, se está desligado e a dica) e se todos os campos dos grupos estão travados. */
+const lerJanelaDaNota = (page, seletor) => page.evaluate((s) => {
+  const d = document.querySelector(s); if (!d) return null;
+  const semLabel = [...d.querySelectorAll('input,select,textarea')].filter(c => c.type !== 'file' && !c.getAttribute('aria-label') && (!c.id || !d.querySelector('label[for="' + c.id + '"]'))).length;
+  return {
+    foco: document.activeElement === d, semLabel,
+    lab: [...d.querySelectorAll('label')].map(x => x.textContent.replace(/\s+/g, ' ').trim()),
+    legendas: [...d.querySelectorAll('legend')].map(x => x.innerText.trim()),
+    rodape: [...d.querySelectorAll('.acn-modal-rodape button')].map(b => ({ t: b.innerText.replace(/\s+/g, ' ').trim(), off: b.disabled, title: b.getAttribute('title') || '' })),
+    todosTravados: [...d.querySelectorAll('fieldset input, fieldset select, fieldset textarea')].every(c => c.matches(':disabled')),
+  };
+}, seletor);
+/** O texto da janela da nota (para conferir frases inteiras). */
+const textoDaJanela = (page, seletor) => page.$eval(seletor, d => d.innerText.replace(/\s+/g, ' '));
+/** As linhas do histórico de uma janela da nota (a mais nova primeiro): "quando quem texto". */
+const historicoDaNota = (page, seletor) => page.$$eval(`${seletor} .acn-ct-historico li`, els => els.map(li => li.innerText.replace(/\s+/g, ' ').trim()));
+/** As linhas da tabela da aba "Notas fiscais" (o texto de cada célula) e as classes. */
+const linhasDasNotas = (page) => linhasDaTabela(page, 'Nota');
+const numerosDasNotas = async (page) => ((await linhasDasNotas(page)) || []).map(r => r.celulas[0].split(' ')[0]);
+/** Põe um arquivo no campo de arquivo `aria-label` da janela (o Chrome sem tela não abre o seletor: manda o arquivo direto ao campo). */
+const escolherArquivo = async (page, janela, rotuloDoCampo, caminho) => { const campoDeArquivo = await page.$(`${janela} input[type=file][aria-label="${rotuloDoCampo}"]`); if (!campoDeArquivo) throw new Error('campo de arquivo não achado: ' + rotuloDoCampo); await campoDeArquivo.uploadFile(caminho); await espera(300); };
+const PASTA_TEMP = require('os').tmpdir();
+/** Cria um arquivo de mentira (só para o teste "subir"); o conteúdo não importa: o armazenamento é simulado. */
+const arquivoDeMentira = (nome, bytes = 2048) => { const caminho = require('path').join(PASTA_TEMP, nome); fs.writeFileSync(caminho, Buffer.alloc(bytes, 'a')); return caminho; };
+
 (async () => {
   V = await lerBanco('licitacoes', 'select=id,numero,nome_projeto,status&status=eq.Vencida&order=atualizado_em.desc&limit=5');
   if (V.length < 2) throw new Error('o teste precisa de pelo menos 2 licitações Vencida no banco (só para o instrumento de mentira apontar para elas)');
@@ -668,7 +918,7 @@ const lerAlertas = (page) => page.evaluate(() => { try { return JSON.parse(sessi
       confere('a lista padrão tem os 3 empenhos ativos (o cancelado fica de fora)', l.length === 3 && !porNe('2026NE000104'), JSON.stringify(l));
       const e1 = porNe('2026NE000101'), e2 = porNe('2026NE000102'), e3 = porNe('2026NE000103');
       confere('NE 101 (gerenciador): emitido em, origem, itens, recebido, data limite com a distância, "Nada entregue", valor e "Abrir" + "Entregas"', e1 && e1.celulas[0] === `2026NE000101 emitido em ${br(dia(-6))}` && e1.celulas[1] === 'Gerenciador' && e1.celulas[2] === '1: 4 un · 3: 100,25 m' && e1.celulas[3] === br(dia(-5)) && e1.celulas[4] === `${br(dia(10))} em 10 dias`
-        && e1.celulas[5] === 'Nada entregue 0 de 2 itens entregues' && /R\$ ?51\.253,13/.test(e1.celulas[6]) && e1.celulas[7] === 'Ativo' && e1.celulas[8] === 'Abrir Entregas', JSON.stringify(e1));
+        && e1.celulas[5] === 'Nada entregue 0 de 2 itens entregues' && /R\$ ?51\.253,13/.test(e1.celulas[6]) && e1.celulas[7] === 'Ativo' && e1.celulas[8] === 'Abrir Entregas Notas', JSON.stringify(e1));
       confere('NE 102 (participante): a origem diz o órgão, a data limite que já passou diz "há 2 dias" e a entrega diz "Atrasada" com o prazo', e2 && e2.celulas[1] === 'Participante · Prefeitura de Teste' && e2.celulas[4] === `${br(dia(-2))} há 2 dias` && e2.celulas[5] === 'Atrasada 0 de 1 item entregue · prazo há 2 dias', JSON.stringify(e2));
       confere('NE 103 (adesão): a origem diz "Adesão · Órgão Carona" (a adesão também espera a entrega)', e3 && e3.celulas[1] === 'Adesão · Órgão Carona' && e3.celulas[2] === '1: 6 un' && e3.celulas[5] === 'Nada entregue 0 de 1 item entregue', JSON.stringify(e3));
       const m = await chips(page, 'Mostrar');
@@ -857,7 +1107,7 @@ const lerAlertas = (page) => page.evaluate(() => { try { return JSON.parse(sessi
         const dlg = document.querySelector('[role=dialog]');
         return { qtds: [...dlg.querySelectorAll('tbody input')].map(i => i.value).filter(Boolean), rodape: [...dlg.querySelectorAll('.acn-modal-rodape button')].map(b => b.innerText.trim()), historico: [...dlg.querySelectorAll('.acn-ct-historico li')].map(li => li.innerText.replace(/\s+/g, ' ')), legendas: [...dlg.querySelectorAll('legend')].map(l => l.innerText.trim()) };
       });
-      confere('o empenho abre com o que está gravado (4 do item 1 e 100,25 do item 3), o histórico dele e os quatro botões do rodapé (o das entregas fica ao lado do de cancelar)', JSON.stringify(d.qtds) === JSON.stringify(['4', '100,25']) && d.historico.length === 1 && JSON.stringify(d.rodape) === JSON.stringify(['Cancelar este empenho', 'Entregas', 'Cancelar', 'Salvar alterações']), JSON.stringify(d));
+      confere('o empenho abre com o que está gravado (4 do item 1 e 100,25 do item 3), o histórico dele e os cinco botões do rodapé (os das entregas e das notas ficam ao lado do de cancelar)', JSON.stringify(d.qtds) === JSON.stringify(['4', '100,25']) && d.historico.length === 1 && JSON.stringify(d.rodape) === JSON.stringify(['Cancelar este empenho', 'Entregas', 'Notas', 'Cancelar', 'Salvar alterações']), JSON.stringify(d));
       confere('os campos vêm preenchidos: número, forma, prazo e data limite', (await valorDe(page, 'Número do empenho (NE) *')) === '2026NE000101' && (await valorDe(page, 'Forma *')) === 'gerenciador' && (await valorDe(page, 'Prazo de entrega (dias)')) === '15' && (await valorDe(page, 'Data limite de entrega')) === dia(10));
       await foto(page, 'empenho_aberto');
       await clicarBotao(page, 'Cancelar este empenho', '[role=dialog]');
@@ -1148,9 +1398,9 @@ const lerAlertas = (page) => page.evaluate(() => { try { return JSON.parse(sessi
       let l = await linhasDaTabela(page, 'Empenho (NE)');
       const porNe = (ne) => (l || []).find(x => x.celulas[0].startsWith(ne));
       const e1 = porNe('2026NE000101'), e2 = porNe('2026NE000102'), e3 = porNe('2026NE000103');
-      confere('NE 101: "Parcial" (1 de 2 itens entregues) e o botão diz quantas entregas valem ("Entregas (1)": a cancelada não conta)', e1 && e1.celulas[5] === 'Parcial 1 de 2 itens entregues' && e1.celulas[8] === 'Abrir Entregas (1)', JSON.stringify(e1));
-      confere('NE 102: "Atrasada", 0 de 1 item entregue, com o prazo "há 2 dias"; sem entrega ainda o botão é só "Entregas"', e2 && e2.celulas[5] === 'Atrasada 0 de 1 item entregue · prazo há 2 dias' && e2.celulas[8] === 'Abrir Entregas', JSON.stringify(e2));
-      confere('NE 103 (adesão): "Entregue" com o dia da última entrega, e a data limite já não diz "em 30 dias" (empenho todo entregue não tem prazo a cuidar)', e3 && e3.celulas[5] === `Entregue última entrega em ${br(dia(-1))}` && e3.celulas[4] === br(dia(30)) && e3.celulas[8] === 'Abrir Entregas (1)', JSON.stringify(e3));
+      confere('NE 101: "Parcial" (1 de 2 itens entregues) e o botão diz quantas entregas valem ("Entregas (1)": a cancelada não conta)', e1 && e1.celulas[5] === 'Parcial 1 de 2 itens entregues' && e1.celulas[8] === 'Abrir Entregas (1) Notas', JSON.stringify(e1));
+      confere('NE 102: "Atrasada", 0 de 1 item entregue, com o prazo "há 2 dias"; sem entrega ainda o botão é só "Entregas"', e2 && e2.celulas[5] === 'Atrasada 0 de 1 item entregue · prazo há 2 dias' && e2.celulas[8] === 'Abrir Entregas Notas', JSON.stringify(e2));
+      confere('NE 103 (adesão): "Entregue" com o dia da última entrega, e a data limite já não diz "em 30 dias" (empenho todo entregue não tem prazo a cuidar)', e3 && e3.celulas[5] === `Entregue última entrega em ${br(dia(-1))}` && e3.celulas[4] === br(dia(30)) && e3.celulas[8] === 'Abrir Entregas (1) Notas', JSON.stringify(e3));
       const ce = await chips(page, 'Entrega');
       confere('o filtro "Entrega" conta Em aberto 2, Atrasadas 1 e Entregues 1', ce && ce.length === 4 && ce[0].t === 'Todas' && ce[0].on && ce[1].t === 'Em aberto 2' && ce[2].t === 'Atrasadas 1' && ce[3].t === 'Entregues 1', JSON.stringify(ce));
       await clicarChip(page, 'Entrega', 'Em aberto 2'); await espera(300);
@@ -1299,7 +1549,7 @@ const lerAlertas = (page) => page.evaluate(() => { try { return JSON.parse(sessi
       confere('a página relida: 1 entrega em aberto (só o 101), "nenhuma atrasada" e o número já não fica vermelho', k[1].val === '1' && k[1].sub === 'nenhuma atrasada' && !(await page.evaluate(() => document.querySelectorAll('.acn-ct-painel .acn-kpi')[1].querySelector('.val').classList.contains('acn-txt-erro'))), JSON.stringify(k[1]));
       const l = await linhasDaTabela(page, 'Empenho (NE)');
       const r2 = l.find(x => x.celulas[0].startsWith('2026NE000102')), r1 = l.find(x => x.celulas[0].startsWith('2026NE000101'));
-      confere('o 102 agora é "Entregue" (última entrega hoje) e o 101 segue "Parcial", com 2 entregas valendo', r2.celulas[5] === `Entregue última entrega em ${br(dia(0))}` && r2.celulas[8] === 'Abrir Entregas (1)' && r1.celulas[5] === 'Parcial 1 de 2 itens entregues' && r1.celulas[8] === 'Abrir Entregas (2)', JSON.stringify({ r1, r2 }));
+      confere('o 102 agora é "Entregue" (última entrega hoje) e o 101 segue "Parcial", com 2 entregas valendo', r2.celulas[5] === `Entregue última entrega em ${br(dia(0))}` && r2.celulas[8] === 'Abrir Entregas (1) Notas' && r1.celulas[5] === 'Parcial 1 de 2 itens entregues' && r1.celulas[8] === 'Abrir Entregas (2) Notas', JSON.stringify({ r1, r2 }));
       await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
       const it = (await linhasDaTabela(page, 'Nº')).map(x => x.celulas);
       confere('nos itens: o item 1 já entregou tudo ("13", sem "faltam") e o item 3 mostra "50,5 faltam 49,75"', it[0][7] === '13' && it[2][7] === '50,5 faltam 49,75', JSON.stringify(it));
@@ -1404,7 +1654,7 @@ const lerAlertas = (page) => page.evaluate(() => { try { return JSON.parse(sessi
       await clicarBotao(page, 'Fechar', `${LISTA} .acn-modal-rodape`); await espera(400);
       const l = await linhasDaTabela(page, 'Empenho (NE)');
       const e1 = l.find(x => x.celulas[0].startsWith(NE));
-      confere('na lista de empenhos o 101 conta só as entregas que valem: a cancelada saiu do número e os dois itens voltaram a faltar', e1.celulas[5] === 'Parcial 0 de 2 itens entregues' && e1.celulas[8] === 'Abrir Entregas (1)', JSON.stringify(e1));
+      confere('na lista de empenhos o 101 conta só as entregas que valem: a cancelada saiu do número e os dois itens voltaram a faltar', e1.celulas[5] === 'Parcial 0 de 2 itens entregues' && e1.celulas[8] === 'Abrir Entregas (1) Notas', JSON.stringify(e1));
       confere('cinco gravações no total (a correção, a que não mudou nada, o conflito, o saldo velho e o cancelamento), todas pelas funções das entregas', gravadas(gravacoes).length === 5 && gravadas(gravacoes).every(g => /licitacao_entrega_(gravar|cancelar)/.test(g.url)), JSON.stringify(gravadas(gravacoes).map(g => g.url)));
     });
   }
@@ -1418,7 +1668,7 @@ const lerAlertas = (page) => page.evaluate(() => { try { return JSON.parse(sessi
       const NE = '2026NE000101', D = DIALOGO_DO_EMPENHO(NE);
       await abrirEmpenhoDaLista(page, NE);
       const rod = (await botoes(page, `${D} .acn-modal-rodape`)).map(b => b.t);
-      confere('o empenho com entrega ativa mostra "Entregas (1)" ao lado de "Cancelar este empenho"', JSON.stringify(rod) === JSON.stringify(['Cancelar este empenho', 'Entregas (1)', 'Cancelar', 'Salvar alterações']), JSON.stringify(rod));
+      confere('o empenho com entrega ativa mostra "Entregas (1)" ao lado de "Cancelar este empenho" (e o atalho "Notas", sem número: nenhuma nota lançada)', JSON.stringify(rod) === JSON.stringify(['Cancelar este empenho', 'Entregas (1)', 'Notas', 'Cancelar', 'Salvar alterações']), JSON.stringify(rod));
       await clicarBotao(page, 'Cancelar este empenho', D); await espera(500);
       const semPergunta = !(await page.$('.acn-dialogo'));
       const f1 = await page.evaluate((s) => { const fx = document.querySelector(s + ' .acn-faixa.tom-erro'); return { texto: fx ? fx.innerText.replace(/\s+/g, ' ') : '', botoes: fx ? [...fx.querySelectorAll('button')].map(b => b.innerText.trim()) : [] }; }, D);
@@ -1446,7 +1696,7 @@ const lerAlertas = (page) => page.evaluate(() => { try { return JSON.parse(sessi
       S.entregaDeOutraPessoa(2, 1, 1, 1, 81);   // 1 dos 3 do item 1 do 102
       await abrirEmpenhoDaLista(page, NE2);
       const rod2 = (await botoes(page, `${D2} .acn-modal-rodape`)).map(b => b.t);
-      confere('a janela do 102 não sabe da entrega nova: o rodapé diz só "Entregas" (sem número)', JSON.stringify(rod2) === JSON.stringify(['Cancelar este empenho', 'Entregas', 'Cancelar', 'Salvar alterações']), JSON.stringify(rod2));
+      confere('a janela do 102 não sabe da entrega nova: o rodapé diz só "Entregas" (sem número)', JSON.stringify(rod2) === JSON.stringify(['Cancelar este empenho', 'Entregas', 'Notas', 'Cancelar', 'Salvar alterações']), JSON.stringify(rod2));
       await clicarBotao(page, 'Cancelar este empenho', D2);
       await esperarPergunta(page);
       await page.type('.acn-dialogo-campo', 'Pedido repetido pelo órgão');
@@ -1456,7 +1706,7 @@ const lerAlertas = (page) => page.evaluate(() => { try { return JSON.parse(sessi
       await clicarBotao(page, 'Fechar e ler de novo', D2); await espera(1000);
       const l2 = await linhasDaTabela(page, 'Empenho (NE)');
       const r102 = l2.find(x => x.celulas[0].startsWith(NE2));
-      confere('"Fechar e ler de novo" fecha a janela e a página passa a mostrar a entrega do 102 ("Entregas (1)"; 1 dos 3 entregue, o item ainda falta)', !(await page.$(D2)) && r102.celulas[8] === 'Abrir Entregas (1)' && r102.celulas[5] === 'Atrasada 0 de 1 item entregue · prazo há 2 dias', JSON.stringify(r102));
+      confere('"Fechar e ler de novo" fecha a janela e a página passa a mostrar a entrega do 102 ("Entregas (1)"; 1 dos 3 entregue, o item ainda falta)', !(await page.$(D2)) && r102.celulas[8] === 'Abrir Entregas (1) Notas' && r102.celulas[5] === 'Atrasada 0 de 1 item entregue · prazo há 2 dias', JSON.stringify(r102));
       // ── C: de novo o 102 (agora com 1 entrega conhecida): "outra pessoa" entregou o resto e a página não sabe ──
       S.entregaDeOutraPessoa(2, 1, 2, 2, 82);   // os outros 2 do item 1: tudo entregue
       await abrirEmpenhoDaLista(page, NE2);
@@ -1467,7 +1717,7 @@ const lerAlertas = (page) => page.evaluate(() => { try { return JSON.parse(sessi
       await clicarBotao(page, 'Fechar e ler de novo', D2); await espera(1000);
       const l3 = await linhasDaTabela(page, 'Empenho (NE)');
       const r102b = l3.find(x => x.celulas[0].startsWith(NE2));
-      confere('depois de reler o 102 aparece todo entregue, com 2 entregas valendo', !(await page.$(D2)) && /^Entregue /.test(r102b.celulas[5]) && r102b.celulas[8] === 'Abrir Entregas (2)', JSON.stringify(r102b));
+      confere('depois de reler o 102 aparece todo entregue, com 2 entregas valendo', !(await page.$(D2)) && /^Entregue /.test(r102b.celulas[5]) && r102b.celulas[8] === 'Abrir Entregas (2) Notas', JSON.stringify(r102b));
       confere('o banco de mentira não mudou nada: o 102 segue ativo e pedindo 3; só as duas tentativas recusadas foram ao banco', S.empenhos.find(e => e.id === eid(2)).situacao === 'ativo' && S.empenhos.find(e => e.id === eid(2)).linhas[0].quantidade === 3 && gravadas(gravacoes).length === 2, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
     });
   }
@@ -2222,6 +2472,939 @@ const lerAlertas = (page) => page.evaluate(() => { try { return JSON.parse(sessi
       await clicarBotao(page, 'Cancelar', `${FORM_E} .acn-modal-rodape`); await espera(300);
       await clicarBotao(page, 'Fechar', `${LISTA_E} .acn-modal-rodape`); await espera(300);
       confere(`${nome}: depois de fechar as janelas a página segue sem rolagem lateral`, await semRolagemLateral(page), await page.evaluate(() => document.documentElement.scrollWidth + ' x ' + innerWidth));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  // L4b (01/12/2026): as NOTAS FISCAIS lançadas à mão, com o pagamento acompanhado e o PDF e o XML de cada uma. O servidor de mentira também guarda as notas e responde às duas funções
+  // novas (`licitacao_nota_gravar` e `licitacao_nota_cancelar`) e ao armazenamento privado; N1 a N8 conferem a aba, a janela da nota, o que a tela envia e faz com cada resposta, o pagamento, o cancelamento e o PDF e o XML;
+  // N9 e N10 conferem o empenho e a entrega que têm nota (a tela explica antes de perguntar o motivo, e o banco recusa quando a página estava velha); N11 é a leitura que falha, N12 a pessoa sem "Ver valores" e N13 o layout.
+  // A semente de cada cenário é `semearNotas` (as datas são relativas a hoje; o quadro das notas está lá em cima, junto do `semearNotas`).
+  const novoServidorDeNotas = (opcoes) => { const S = novoServidor(opcoes); semearEntregas(S); semearNotas(S); return S; };
+  /** Preenche a janela da nota (só o que vier em `d`; as datas entram como o React as vê, porque o Chrome sem tela não digita em campo de data). */
+  const preencherNota = async (page, d, dentro = NOVA_NOTA) => {
+    if (d.empenho !== undefined) await escolher(page, 'Empenho *', d.empenho, dentro);
+    if (d.entrega !== undefined) await escolher(page, 'Entrega que a nota cobre (opcional)', d.entrega, dentro);
+    if (d.numero !== undefined) await digitar(page, 'Número da nota *', d.numero, dentro);
+    if (d.serie !== undefined) await digitar(page, 'Série (opcional)', d.serie, dentro);
+    if (d.empresa !== undefined) await escolher(page, 'Empresa que emitiu *', d.empresa, dentro);
+    if (d.emissao !== undefined) await definir(page, await campo(page, 'Dia da emissão *', dentro), d.emissao);
+    if (d.valor !== undefined) await digitar(page, 'Valor da nota (R$) *', d.valor, dentro);
+    if (d.previsto !== undefined) await definir(page, await campo(page, 'Pagamento previsto até', dentro), d.previsto);
+    if (d.pago !== undefined) await definir(page, await campo(page, 'Pago em', dentro), d.pago);
+    if (d.valorPago !== undefined) await digitar(page, 'Valor recebido (R$)', d.valorPago, dentro);
+    if (d.obs !== undefined) await digitar(page, 'Observação (opcional)', d.obs, dentro);
+    await espera(300);
+  };
+  /** A primeira faixa vermelha de uma janela: o texto e os botões dela (é o que a janela diz quando recusa). */
+  const faixaDaJanela = (page, seletor) => page.evaluate((s) => {
+    const d = document.querySelector(s); const fx = d && d.querySelector('.acn-faixa.tom-erro');
+    if (!fx) return { aberto: !!d, texto: '', botoes: [] };
+    // o texto da faixa SEM o nome dos botões dela (o `innerText` os leva junto, no fim)
+    const botoes = [...fx.querySelectorAll('button')].map(b => b.innerText.trim());
+    const texto = botoes.reduce((t, b) => t.replace(b, ''), fx.innerText).replace(/\s+/g, ' ').trim();
+    return { aberto: true, texto, botoes };
+  }, seletor);
+  const dentroDaTelaDe = (page, dialogo) => page.evaluate((s) => {
+    const d = document.querySelector(s); if (!d) return { achou: false };
+    const r = d.getBoundingClientRect();
+    const rod = d.querySelector('.acn-modal-rodape'); const rr = rod ? rod.getBoundingClientRect() : null;
+    // um campo "fora" é o que passa da moldura SEM estar numa área que rola de propósito (tabela com barra)
+    const fora = [...d.querySelectorAll('input,select,textarea')].filter(c => { const b = c.getBoundingClientRect(); if (!b.width) return false; if (c.closest('.acn-rolagem')) return false; return b.right > r.right + 1 || b.left < r.left - 1; }).length;
+    const botoesFora = rod ? [...rod.querySelectorAll('button')].filter(b => { const x = b.getBoundingClientRect(); return x.right > innerWidth + 1 || x.left < -1 || x.bottom > innerHeight + 1; }).length : 0;
+    return { achou: true, cabe: r.left >= -1 && r.right <= innerWidth + 1, semRolagemDaMoldura: d.scrollWidth <= d.clientWidth + 1, fora, botoesFora, rodapeNaTela: rr ? rr.bottom <= innerHeight + 1 : null };
+  }, dialogo);
+  const boaNaTela = (j) => !!j.achou && j.cabe && j.semRolagemDaMoldura && j.fora === 0 && j.botoesFora === 0 && !!j.rodapeNaTela;
+  const contagemDaLista = (page) => page.$eval('.acn-ct-painel .acn-ct-contagem', e => e.innerText.replace(/\s+/g, ' ').trim());
+  /** O botão "Lançar nota" da barra da aba (fora da janela). */
+  const abrirLancarNota = async (page) => { await clicarBotao(page, 'Lançar nota', '.acn-ct-painel .acn-ct-barra-acoes'); await page.waitForSelector(NOVA_NOTA, { timeout: 20000 }); await espera(450); };
+  const gravarNaJanela = async (page, janela, rotulo, ms = 800) => { await clicarBotao(page, rotulo, `${janela} .acn-modal-rodape`); await espera(ms); };
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeNotas();
+    await cenario('N1 Notas fiscais, leitura: a aba, o resumo do alto, os números, a tabela, os filtros e a busca', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      const abas = await abasDeDentro(page);
+      const abaNotas = abas.find(a => a.r === 'Notas fiscais');
+      confere('a aba "Notas fiscais" mostra a contagem das notas ATIVAS (4: a cancelada não conta)', !!abaNotas && abaNotas.c === '4', JSON.stringify(abas));
+      const alto = await page.evaluate(() => ({ dados: [...document.querySelectorAll('.acn-ct-dado')].map(x => x.innerText.replace(/\s+/g, ' ').trim()), selos: [...document.querySelectorAll('.acn-ct-selos')].map(x => x.innerText.replace(/\s+/g, ' ')).join('|') }));
+      const dado = alto.dados.find(t => t.startsWith('Notas fiscais'));
+      confere('o alto da página resume as notas ("4 notas · 3 a receber (1 atrasada) · 1 paga · faturado R$ 24.700,50") e o selo diz "Pagamento atrasado"', !!dado && dado.includes('4 notas · 3 a receber (1 atrasada) · 1 paga · faturado R$ 24.700,50') && /Pagamento atrasado/.test(alto.selos), JSON.stringify(alto));
+      await abrirAbaDasNotas(page);
+      confere('trocar para a aba muda o endereço para "?aba=notas"', (await hash(page)) === `#/licitacoes/contrato/${ATA}?aba=notas`, await hash(page));
+      const k = await kpis(page);
+      confere('KPIs: 4 notas ativas (1 cancelada), 3 a receber (1 atrasada, com os valores), 1 paga (recebido) e o faturado contra o empenhado', JSON.stringify(k) === JSON.stringify([
+        { rot: 'Notas ativas', val: '4', sub: '1 cancelada' },
+        { rot: 'A receber', val: '3', sub: '1 atrasada: o pagamento previsto já passou · R$ 16.700,50 (R$ 10.000,00 atrasados)' },
+        { rot: 'Pagas', val: '1', sub: 'recebido R$ 7.800,00' },
+        { rot: 'Faturado', val: 'R$ 24.700,50', sub: 'de R$ 163.753,13 empenhados (15%)' },
+      ]), JSON.stringify(k));
+      confere('o número "A receber" fica vermelho quando há nota atrasada', await page.$eval('.acn-ct-painel .acn-kpi:nth-child(2) .val', e => e.classList.contains('acn-txt-erro')));
+      const cab = await cabecalhos(page, 'Nota');
+      confere('as colunas: nota, empenho, emissão, valor, pagamento, arquivos e ações', JSON.stringify(cab) === JSON.stringify(['Nota', 'Empenho', 'Emissão', 'Valor', 'Pagamento', 'Arquivos', 'Ações']), JSON.stringify(cab));
+      const l = await linhasDasNotas(page);
+      const esperadas = [
+        ['3001 ACN', '2026NE000102', br(dia(-3)), 'R$ 1.200,00', 'A receber sem data prevista', '—', 'Abrir Pagamento'],
+        ['1002 ACN', '2026NE000101', br(dia(-10)), 'R$ 5.500,50', `A receber previsto até ${br(dia(10))} · em 10 dias`, '—', 'Abrir Pagamento'],
+        ['2001 Detech', '2026NE000103', br(dia(-15)), 'R$ 8.000,00 recebido R$ 7.800,00', `Paga em ${br(dia(-2))} · 3 dias depois do previsto`, 'PDF', 'Abrir'],
+        ['1001 · série 1 ACN', '2026NE000101 Entrega 1', br(dia(-20)), 'R$ 10.000,00', `Atrasada venceu em ${br(dia(-5))} · há 5 dias`, 'PDF XML', 'Abrir Pagamento'],
+      ];
+      confere('a tabela traz as 4 notas ATIVAS, da emissão mais nova para a mais velha, cada uma com série, empresa, entrega, valor (e o recebido que difere), pagamento e arquivos', l.length === 4 && esperadas.every((e, i) => JSON.stringify(l[i].celulas) === JSON.stringify(e)) && l.every(r => !/retirado/.test(r.cls)), JSON.stringify(l.map(r => r.celulas)));
+      await foto(page, 'notas_lista');
+      const m = await chips(page, 'Mostrar'), pg = await chips(page, 'Pagamento');
+      confere('os chips: Mostrar = Ativas 4 (ligado), Canceladas 1, Todas 5 · Pagamento = Todas (ligado), A receber 3, Atrasadas 1, Pagas 1', JSON.stringify(m.map(x => [x.t, x.on])) === JSON.stringify([['Ativas 4', true], ['Canceladas 1', false], ['Todas 5', false]])
+        && JSON.stringify(pg.map(x => [x.t, x.on])) === JSON.stringify([['Todas', true], ['A receber 3', false], ['Atrasadas 1', false], ['Pagas 1', false]]), JSON.stringify({ m, pg }));
+      confere('a contagem diz "4 notas" sem filtro', (await contagemDaLista(page)) === '4 notas', await contagemDaLista(page));
+      // ── os filtros de pagamento ──
+      await clicarChip(page, 'Pagamento', 'Atrasadas 1'); await espera(300);
+      confere('"Atrasadas" mostra só a 1001 e a contagem diz "1 nota de 5"', JSON.stringify(await numerosDasNotas(page)) === JSON.stringify(['1001']) && (await contagemDaLista(page)) === '1 nota de 5', JSON.stringify({ n: await numerosDasNotas(page), c: await contagemDaLista(page) }));
+      await clicarChip(page, 'Pagamento', 'A receber 3'); await espera(300);
+      confere('"A receber" mostra as 3 ainda não pagas (a atrasada também)', JSON.stringify(await numerosDasNotas(page)) === JSON.stringify(['3001', '1002', '1001']), JSON.stringify(await numerosDasNotas(page)));
+      await clicarChip(page, 'Pagamento', 'Pagas 1'); await espera(300);
+      confere('"Pagas" mostra só a 2001', JSON.stringify(await numerosDasNotas(page)) === JSON.stringify(['2001']), JSON.stringify(await numerosDasNotas(page)));
+      await clicarChip(page, 'Pagamento', 'Todas'); await clicarChip(page, 'Mostrar', 'Canceladas 1'); await espera(300);
+      const c = await linhasDasNotas(page);
+      confere('"Canceladas" mostra só a 1000, apagada, com o selo "Cancelada", sem o botão de pagamento e com "Ver"', c.length === 1 && /retirado/.test(c[0].cls)
+        && JSON.stringify(c[0].celulas) === JSON.stringify(['1000 ACN', '2026NE000101', br(dia(-30)), 'R$ 3.000,00', 'Cancelada', '—', 'Ver']), JSON.stringify(c));
+      // a célula "Pagamento" é a 5ª (a 4ª é o valor, que só existe para quem vê valores): o selo da cancelada leva o motivo no `title`
+      const dica = await page.evaluate(() => { const td = document.querySelector('.acn-ct-painel tbody tr').children[4]; const el = td && td.querySelector('[title]'); return el ? el.getAttribute('title') : null; });
+      confere('o selo "Cancelada" leva o motivo na dica', dica === 'Lançada no empenho errado', dica);
+      await clicarChip(page, 'Mostrar', 'Todas 5'); await espera(300);
+      confere('"Todas" mostra as 5 (a cancelada por último, no lugar da emissão dela)', JSON.stringify(await numerosDasNotas(page)) === JSON.stringify(['3001', '1002', '2001', '1001', '1000']), JSON.stringify(await numerosDasNotas(page)));
+      await clicarChip(page, 'Mostrar', 'Ativas 4'); await espera(300);
+      // ── a busca ──
+      const buscar = async (texto) => { await digitar(page, 'Buscar', texto, '.acn-ct-painel'); await espera(300); return numerosDasNotas(page); };
+      confere('buscar "danfe" acha pelo NOME do PDF (2001 e 1001)', JSON.stringify(await buscar('danfe')) === JSON.stringify(['2001', '1001']));
+      confere('buscar "xml" acha pelo nome do XML (só a 1001)', JSON.stringify(await buscar('xml')) === JSON.stringify(['1001']));
+      confere('buscar "detech" acha pela empresa (só a 2001)', JSON.stringify(await buscar('detech')) === JSON.stringify(['2001']));
+      confere('buscar "entrega 1" acha a nota ligada à entrega 1 (só a 1001)', JSON.stringify(await buscar('entrega 1')) === JSON.stringify(['1001']));
+      confere('buscar "000102" acha pelo número do empenho (só a 3001)', JSON.stringify(await buscar('000102')) === JSON.stringify(['3001']));
+      const nada = await buscar('zzz');
+      const vazio = await page.$eval('.acn-ct-painel', e => e.innerText.replace(/\s+/g, ' '));
+      confere('uma busca sem resposta diz "Nenhuma nota com os filtros de agora." e "0 notas de 5" (não diz que não há nota lançada)', nada.length === 0 && /Nenhuma nota com os filtros de agora\./.test(vazio) && !/Nenhuma nota fiscal lançada ainda/.test(vazio) && (await contagemDaLista(page)) === '0 notas de 5', vazio.slice(0, 400));
+      await clicarBotao(page, 'Limpar filtros', '.acn-ct-painel'); await espera(300);
+      confere('"Limpar filtros" volta às 4 ativas e some', (await numerosDasNotas(page)).length === 4 && !(await botoes(page, '.acn-ct-painel')).some(b => b.t === 'Limpar filtros') && (await valorDe(page, 'Buscar', '.acn-ct-painel')) === '', JSON.stringify(await numerosDasNotas(page)));
+      // ── o filtro por empenho ──
+      await escolher(page, 'Empenho', eid(2), '.acn-ct-painel'); await espera(300);
+      confere('o filtro "Empenho" = 102 mostra só a 3001 e liga o "Limpar filtros"', JSON.stringify(await numerosDasNotas(page)) === JSON.stringify(['3001']) && (await botoes(page, '.acn-ct-painel')).some(b => b.t === 'Limpar filtros') && (await contagemDaLista(page)) === '1 nota de 5', JSON.stringify({ n: await numerosDasNotas(page), c: await contagemDaLista(page) }));
+      await escolher(page, 'Empenho', eid(1), '.acn-ct-painel'); await espera(300);
+      await clicarChip(page, 'Mostrar', 'Todas 3'); await espera(300);
+      confere('o empenho 101 com "Todas" mostra as 3 dele (1002, 1001 e a cancelada 1000)', JSON.stringify(await numerosDasNotas(page)) === JSON.stringify(['1002', '1001', '1000']), JSON.stringify(await numerosDasNotas(page)));
+      // ── o link direto da aba ──
+      // como um link colado: põe o endereço sem o sistema perceber (`replaceState` não dispara evento) e recarrega a página (o mesmo endereço com o mesmo `#` seria só uma navegação dentro da página, e o filtro de
+      // empenho e o "Todas" ficariam como estavam; ir por "about:blank" não serve: o script que o teste injeta em toda página mexe no localStorage, que o navegador nega numa página em branco, e isso vira exceção)
+      await page.evaluate((h) => { history.replaceState(null, '', location.pathname + location.search + h); }, `#/licitacoes/contrato/${ATA}?aba=notas`);
+      await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+      await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await esperarPainel(page);
+      const depoisDoLink = { aba: ((await abasDeDentro(page)).find(a => a.ativa) || {}).r, hash: await hash(page), notas: await numerosDasNotas(page) };
+      confere('o link com "?aba=notas" abre a aba das notas e a barra continua com ele', depoisDoLink.aba === 'Notas fiscais' && depoisDoLink.hash === `#/licitacoes/contrato/${ATA}?aba=notas` && depoisDoLink.notas.length === 4, JSON.stringify(depoisDoLink));
+      confere('nada foi gravado', gravadas(gravacoes).length === 0, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeNotas();
+    await cenario('N2 Lançar uma nota: a janela, o que ela traz de partida, o que vai ao banco, o aviso verde, a lista e o histórico relidos', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA); await abrirAbaDasNotas(page);
+      const bar = await botoes(page, '.acn-ct-painel .acn-ct-barra-acoes');
+      confere('a barra da aba tem o botão só-ícone "Ler as notas de novo" e o "Lançar nota" ligado', bar.length === 2 && bar[0].t === '' && bar[1].t === 'Lançar nota' && !bar[1].off, JSON.stringify(bar));
+      await abrirLancarNota(page);
+      const j0 = await lerJanelaDaNota(page, NOVA_NOTA);
+      confere('a janela abre com o foco nela, todo campo com rótulo, os quatro grupos e os rótulos certos (com os dois campos de dinheiro: a pessoa vê valores)', !!j0 && j0.foco && j0.semLabel === 0
+        && JSON.stringify(j0.legendas) === JSON.stringify(['A nota', 'Pagamento', 'Arquivos da nota', 'Observação'])
+        && JSON.stringify(j0.lab) === JSON.stringify(['Empenho *', 'Entrega que a nota cobre (opcional)', 'Número da nota *', 'Série (opcional)', 'Empresa que emitiu *', 'Dia da emissão *', 'Valor da nota (R$) *', 'Pagamento previsto até', 'Pago em', 'Valor recebido (R$)', 'Observação (opcional)']), JSON.stringify(j0));
+      confere('o rodapé: "Cancelar" e "Lançar nota" (sem "Cancelar esta nota": a nota ainda não existe), os dois ligados', JSON.stringify(j0.rodape.map(b => [b.t, b.off])) === JSON.stringify([['Cancelar', false], ['Lançar nota', false]]), JSON.stringify(j0.rodape));
+      const ini = { empenho: await valorDe(page, 'Empenho *', NOVA_NOTA), empresa: await valorDe(page, 'Empresa que emitiu *', NOVA_NOTA), emissao: await valorDe(page, 'Dia da emissão *', NOVA_NOTA), numero: await valorDe(page, 'Número da nota *', NOVA_NOTA) };
+      const entOff = await page.$eval(await campo(page, 'Entrega que a nota cobre (opcional)', NOVA_NOTA), e => e.disabled);
+      const recOff = await page.$eval(await campo(page, 'Valor recebido (R$)', NOVA_NOTA), e => e.disabled);
+      const maxEmissao = await page.$eval(await campo(page, 'Dia da emissão *', NOVA_NOTA), e => e.max);
+      confere('de partida: nenhum empenho escolhido (são 3 ativos), a empresa da ata (ACN), a emissão é hoje (e não passa de hoje), a entrega fica desligada e o valor recebido também (sem dia de pagamento)', ini.empenho === '' && ini.empresa === 'ACN' && ini.emissao === dia(0) && maxEmissao === dia(0) && ini.numero === '' && entOff && recOff, JSON.stringify({ ini, entOff, recOff, maxEmissao }));
+      const opcoes = await page.$$eval(`${await campo(page, 'Empenho *', NOVA_NOTA)} option`, os => os.map(o => ({ t: o.textContent.trim(), v: o.value })));
+      confere('o empenho oferece "Escolha o empenho…" e só os 3 ATIVOS (o cancelado 104 não)', opcoes[0].t === 'Escolha o empenho…' && opcoes[0].v === '' && JSON.stringify(opcoes.slice(1).map(o => o.t).sort()) === JSON.stringify(['2026NE000101', '2026NE000102', '2026NE000103']), JSON.stringify(opcoes));
+      await foto(page, 'nota_nova');
+      await escolher(page, 'Empenho *', eid(1), NOVA_NOTA); await espera(300);
+      const entOpcoes = await page.$$eval(`${await campo(page, 'Entrega que a nota cobre (opcional)', NOVA_NOTA)} option`, os => os.map(o => o.textContent.trim()));
+      confere('escolhido o 101, a entrega oferece "Nenhuma entrega em especial" e só a entrega 1 (a 2 está cancelada)', JSON.stringify(entOpcoes) === JSON.stringify(['Nenhuma entrega em especial', `Entrega 1 · ${br(dia(-3))}`]), JSON.stringify(entOpcoes));
+      await preencherNota(page, { entrega: gid(1), numero: '1003', serie: '1', emissao: dia(-1), valor: '7500,50', previsto: dia(15), obs: 'Nota de teste' });
+      const mostrado = await valorDe(page, 'Valor da nota (R$) *', NOVA_NOTA);
+      confere('o campo do valor mostra o milhar com ponto e os centavos com vírgula', mostrado === '7.500,50', mostrado);
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 300);
+      await esperarSumir(page, NOVA_NOTA); await espera(800);
+      const ch = chamadas(S, 'nota'); const p = ch.length ? ch[0].corpo.p_dados : {};
+      confere('o que vai ao banco: nota NOVA (sem código nem carimbo), com o empenho, a entrega, os dados, o valor em número e os campos vazios como texto vazio — sem chave de arquivo',
+        ch.length === 1 && ch[0].corpo.p_id === null && ch[0].corpo.p_atualizado_em === null && p.empenho_id === eid(1) && p.entrega_id === gid(1) && p.numero === '1003' && p.serie === '1' && p.empresa === 'ACN'
+        && p.data_emissao === dia(-1) && Number(p.valor_total) === 7500.5 && p.pagamento_previsto_em === dia(15) && p.pago_em === '' && p.valor_pago === '' && p.observacao === 'Nota de teste' && !('pdf_arquivo' in p) && !('xml_arquivo' in p), JSON.stringify(ch));
+      confere('o aviso verde diz "Nota 1003 (série 1) lançada." e nenhuma faixa de atenção aparece', (await toasts(page)).some(t => /Nota 1003 \(série 1\) lançada\./.test(t)) && !(await page.evaluate(() => /foi gravada, mas atenção/.test(document.querySelector('.acn-ct-painel').innerText))), JSON.stringify(await toasts(page)));
+      const l = await linhasDasNotas(page);
+      confere('a lista foi relida: a 1003 é a primeira (emissão de ontem), ligada à entrega 1, "A receber" daqui a 15 dias', l.length === 5 && JSON.stringify(l[0].celulas) === JSON.stringify(['1003 · série 1 ACN', '2026NE000101 Entrega 1', br(dia(-1)), 'R$ 7.500,50', `A receber previsto até ${br(dia(15))} · em 15 dias`, '—', 'Abrir Pagamento']), JSON.stringify(l[0] && l[0].celulas));
+      const k = await kpis(page);
+      confere('os KPIs acompanham: 5 notas ativas, 4 a receber e o faturado sobe para R$ 32.201,00', k[0].val === '5' && k[1].val === '4' && k[3].val === 'R$ 32.201,00', JSON.stringify(k));
+      const dado = await page.evaluate(() => [...document.querySelectorAll('.acn-ct-dado')].map(x => x.innerText.replace(/\s+/g, ' ').trim()).find(t => t.startsWith('Notas fiscais')));
+      confere('o alto da página também: "5 notas · 4 a receber (1 atrasada) · 1 paga · faturado R$ 32.201,00"', !!dado && dado.includes('5 notas · 4 a receber (1 atrasada) · 1 paga · faturado R$ 32.201,00'), dado);
+      const J = JANELA_DA_NOTA('Nota 1003 (série 1)');
+      await abrirNotaDaLista(page, '1003', J);
+      const h = await historicoDaNota(page, J);
+      confere('a nota nova abre com o histórico: "ZZTESTE lançou a nota 1003 (série 1) do empenho 2026NE000101, entrega 1"', h.length === 1 && /ZZTESTE lançou a nota 1003 \(série 1\) do empenho 2026NE000101, entrega 1$/.test(h[0]), JSON.stringify(h));
+      await clicarBotao(page, 'Cancelar', `${J} .acn-modal-rodape`); await espera(300);
+      await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(500);
+      const e1 = (await linhasDaTabela(page, 'Empenho (NE)')).find(r => r.celulas[0].startsWith('2026NE000101'));
+      confere('na lista de empenhos o 101 passa a ter "Notas (3)" (1001, 1002 e a 1003; a cancelada não conta)', e1 && e1.celulas[8] === 'Abrir Entregas (1) Notas (3)', JSON.stringify(e1));
+      confere('uma só gravação foi ao banco: a função das notas', gravadas(gravacoes).length === 1 && /licitacao_nota_gravar/.test(gravadas(gravacoes)[0].url), JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeNotas();
+    await cenario('N3 O que a tela recusa antes de ir ao banco: empenho, número, valor, dias, nota repetida (com e sem zeros à esquerda); a mesma nota de OUTRA empresa passa', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA); await abrirAbaDasNotas(page);
+      await abrirLancarNota(page);
+      const recusa = async () => { await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 350); const f = await faixasVermelhas(page, NOVA_NOTA); return f.length ? f[0].replace(/\s+/g, ' ') : ''; };
+      const r = [];
+      r.push(['sem empenho', await recusa(), 'Escolha o empenho a que a nota pertence.']);
+      await preencherNota(page, { empenho: eid(1) });
+      r.push(['sem número', await recusa(), 'O número da nota é obrigatório.']);
+      await preencherNota(page, { numero: '1003' });
+      r.push(['sem valor', await recusa(), 'Diga o valor da nota.']);
+      await preencherNota(page, { valor: '0' });
+      r.push(['valor zero', await recusa(), 'O valor da nota tem de ser maior que zero.']);
+      await preencherNota(page, { valor: '1000', emissao: dia(2) });
+      r.push(['emissão no futuro', await recusa(), `O dia da emissão (${br(dia(2))}) não pode ser no futuro nem antes de 2000. Confira o dia.`]);
+      await preencherNota(page, { emissao: '' });
+      r.push(['sem emissão', await recusa(), 'O dia da emissão da nota é obrigatório.']);
+      await preencherNota(page, { emissao: dia(-1), previsto: dia(-3) });
+      r.push(['previsto antes da emissão', await recusa(), 'O pagamento previsto não pode ser antes da emissão da nota.']);
+      await preencherNota(page, { previsto: '', pago: dia(2) });
+      r.push(['pago no futuro', await recusa(), 'O dia do pagamento está no futuro. Registre só o pagamento que já aconteceu.']);
+      await preencherNota(page, { pago: dia(-3) });
+      r.push(['pago antes da emissão', await recusa(), 'O dia do pagamento não pode ser antes da emissão da nota.']);
+      await preencherNota(page, { pago: '' });
+      const recOff = await page.$eval(await campo(page, 'Valor recebido (R$)', NOVA_NOTA), e => e.disabled);
+      await preencherNota(page, { numero: '1002' });
+      r.push(['nota repetida', await recusa(), 'A nota 1002 da ACN já está lançada nesta ata ou contrato, empenho 2026NE000101. Confira o número, a série ou a empresa.']);
+      await preencherNota(page, { numero: '01002' });
+      r.push(['nota repetida com zeros à esquerda', await recusa(), 'A nota 1002 da ACN já está lançada nesta ata ou contrato, empenho 2026NE000101. Confira o número, a série ou a empresa.']);
+      await preencherNota(page, { numero: '1001', serie: '01' });
+      r.push(['nota repetida com série em outra grafia', await recusa(), 'A nota 1001 (série 1) da ACN já está lançada nesta ata ou contrato, empenho 2026NE000101. Confira o número, a série ou a empresa.']);
+      for (const [nome, veio, quer] of r) confere(`a tela recusa: ${nome}`, veio === quer, JSON.stringify({ veio, quer }));
+      confere('o valor recebido fica desligado enquanto não há dia de pagamento', recOff);
+      confere('nenhuma dessas recusas foi ao banco e a janela segue aberta', chamadas(S, 'nota').length === 0 && gravadas(gravacoes).length === 0 && !!(await page.$(NOVA_NOTA)), JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+      await foto(page, 'nota_recusa_da_tela');
+      // a mesma numeração em OUTRA empresa é outra nota: a tela deixa passar e o banco aceita
+      await preencherNota(page, { numero: '1002', serie: '', empresa: 'Detech' });
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 300);
+      await esperarSumir(page, NOVA_NOTA); await espera(700);
+      const ch = chamadas(S, 'nota');
+      confere('o número 1002 da Detech passa (a repetição é por empresa + série + número): a janela fecha e vai UMA gravação com a empresa Detech', ch.length === 1 && ch[0].corpo.p_dados.empresa === 'Detech' && ch[0].corpo.p_dados.numero === '1002' && (await numerosDasNotas(page)).filter(n => n === '1002').length === 2, JSON.stringify(ch.map(c => c.corpo.p_dados)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeNotas();
+    await cenario('N4 O que a tela faz com cada recusa do banco: nota repetida em outra ata, nota mexida por outra pessoa, lista velha, resposta vazia e servidor lento; o clique duplo grava uma vez só', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      const chamou = () => chamadas(S, 'nota').length;
+      await abrirPagina(page, ATA); await abrirAbaDasNotas(page);
+      // ── A: a repetição que só o banco enxerga (a 9001 da Detech é do contrato, que é outra página) ──
+      await abrirLancarNota(page);
+      await preencherNota(page, { empenho: eid(1), numero: '9001', empresa: 'Detech', valor: '1000' });
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 900);
+      let f = await faixaDaJanela(page, NOVA_NOTA);
+      confere('a nota repetida em OUTRA ata a tela deixa ir e o banco recusa dizendo onde ela já está: a frase dele em vermelho, sem botão de releitura, janela aberta',
+        chamou() === 1 && f.aberto && f.texto === 'A nota 9001 da Detech já está lançada na ata ou contrato 45/2025, empenho 2026NE000201. Confira o número, a série ou a empresa.' && f.botoes.length === 0, JSON.stringify(f));
+      await foto(page, 'nota_recusa_do_banco');
+      await preencherNota(page, { numero: '9002' });
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 300);
+      await esperarSumir(page, NOVA_NOTA); await espera(800);
+      confere('corrigido o número, a MESMA janela grava e fecha: a 9002 entra na lista e o aviso verde diz "Nota 9002 lançada."', chamou() === 2 && (await numerosDasNotas(page)).includes('9002') && (await toasts(page)).some(t => /Nota 9002 lançada\./.test(t)), JSON.stringify({ n: chamou(), l: await numerosDasNotas(page), t: await toasts(page) }));
+
+      // ── B: outra pessoa mexeu na nota depois que a janela abriu (LN003): fecha e lê de novo ──
+      const J2 = JANELA_DA_NOTA('Nota 1002');
+      await abrirNotaDaLista(page, '1002', J2);
+      const carimboNovo = '2026-11-30T16:00:00.000001+00:00';
+      S.notas.find(n => n.id === nid(2)).atualizado_em = carimboNovo;   // "outra pessoa" mexeu agora
+      let leituras = S.leituras;
+      await digitar(page, 'Observação (opcional)', 'Ligar para o órgão', J2);
+      await gravarNaJanela(page, J2, 'Salvar alterações', 900);
+      f = await faixaDaJanela(page, J2);
+      confere('a nota que outra pessoa mexeu (LN003) é recusada com a frase do banco e o botão "Fechar e ler de novo" (a nota em si mudou: a janela tem de fechar)', f.aberto && f.texto === 'Outra pessoa mexeu nesta nota depois que você abriu. Releia e faça de novo.' && JSON.stringify(f.botoes) === JSON.stringify(['Fechar e ler de novo']), JSON.stringify(f));
+      await clicarBotao(page, 'Fechar e ler de novo', `${J2} .acn-faixa`); await espera(900);
+      confere('"Fechar e ler de novo" fecha a janela e a página lê tudo de novo', !(await page.$(J2)) && S.leituras > leituras, JSON.stringify({ antes: leituras, depois: S.leituras }));
+      await abrirNotaDaLista(page, '1002', J2);
+      await digitar(page, 'Observação (opcional)', 'Ligar para o órgão', J2);
+      await gravarNaJanela(page, J2, 'Salvar alterações', 300);
+      await esperarSumir(page, J2); await espera(800);
+      let ult = chamadas(S, 'nota')[chamou() - 1].corpo;
+      confere('a janela nova leva o carimbo novo e a correção passa: só a observação vai ao banco', ult.p_id === nid(2) && ult.p_atualizado_em === carimboNovo && Object.keys(ult.p_dados).join() === 'observacao' && ult.p_dados.observacao === 'Ligar para o órgão', JSON.stringify(ult));
+
+      // ── C: a lista de entregas estava velha (LN022): "Ler os dados de novo" lê sem fechar e sem perder o digitado ──
+      await abrirLancarNota(page);
+      await preencherNota(page, { empenho: eid(1), entrega: gid(1), numero: '1010', valor: '500' });
+      S.respostaDaProximaNota = { ok: false, codigo: 'LN022', erro: 'Escolha uma entrega deste mesmo empenho (talvez a lista de entregas esteja antiga). Releia e faça de novo.', reler: true };
+      leituras = S.leituras;
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 900);
+      f = await faixaDaJanela(page, NOVA_NOTA);
+      confere('a lista velha de entregas (LN022): a frase do banco e o botão "Ler os dados de novo" (o digitado vale, então a janela não fecha)', f.aberto && /^Escolha uma entrega deste mesmo empenho/.test(f.texto) && JSON.stringify(f.botoes) === JSON.stringify(['Ler os dados de novo']), JSON.stringify(f));
+      await clicarBotao(page, 'Ler os dados de novo', `${NOVA_NOTA} .acn-faixa`); await espera(900);
+      const numeroDigitado = await valorDe(page, 'Número da nota *', NOVA_NOTA), valorDigitado = await valorDe(page, 'Valor da nota (R$) *', NOVA_NOTA);
+      confere('"Ler os dados de novo" lê a página de novo sem fechar a janela nem perder o que foi digitado (número, valor e a entrega escolhida)',
+        S.leituras > leituras && !!(await page.$(NOVA_NOTA)) && numeroDigitado === '1010' && ['500', '500,00'].includes(valorDigitado) && (await valorDe(page, 'Entrega que a nota cobre (opcional)', NOVA_NOTA)) === gid(1), JSON.stringify({ numeroDigitado, valorDigitado }));
+
+      // ── D: o banco responde sem dizer o quê, depois o servidor demora, e na terceira vez grava (a mesma janela, o mesmo digitado) ──
+      S.respostaDaProximaNota = { ok: false };
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 900);
+      f = await faixaDaJanela(page, NOVA_NOTA);
+      confere('uma resposta sem o que era esperado diz "O banco não respondeu o que era esperado." (sem botão) e a janela segue aberta', f.aberto && f.texto === 'O banco não respondeu o que era esperado.' && f.botoes.length === 0, JSON.stringify(f));
+      S.respostaDaProximaNota = { __http: { status: 500, body: { code: '57014', message: 'canceling statement due to statement timeout', details: null, hint: null } } };
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 900);
+      f = await faixaDaJanela(page, NOVA_NOTA);
+      confere('o servidor que demora (erro 500, "statement timeout") vira a frase em português, sem botão, e a janela segue aberta', f.aberto && f.texto === 'O servidor demorou demais para responder. Tente de novo em instantes.' && f.botoes.length === 0, JSON.stringify(f));
+      const antesDaTerceira = chamou();
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 300);
+      await esperarSumir(page, NOVA_NOTA); await espera(800);
+      ult = chamadas(S, 'nota')[chamou() - 1].corpo;
+      confere('na terceira tentativa a mesma janela grava (com a entrega escolhida) e fecha: a 1010 entra na lista, ligada à entrega 1', chamou() === antesDaTerceira + 1 && ult.p_dados.numero === '1010' && ult.p_dados.entrega_id === gid(1) && (await linhasDasNotas(page)).some(r => r.celulas[0].startsWith('1010') && r.celulas[1] === '2026NE000101 Entrega 1'), JSON.stringify({ ult, l: (await linhasDasNotas(page)).map(r => r.celulas.slice(0, 2)) }));
+
+      // ── E: o clique duplo no "Lançar nota" grava uma vez só ──
+      await abrirLancarNota(page);
+      await preencherNota(page, { empenho: eid(1), numero: '1012', valor: '300' });
+      const antesDoDuplo = chamou();
+      await page.evaluate((j) => { const b = [...document.querySelector(j + ' .acn-modal-rodape').querySelectorAll('button')].find(x => x.innerText.trim() === 'Lançar nota'); b.click(); b.click(); }, NOVA_NOTA);
+      await esperarSumir(page, NOVA_NOTA); await espera(800);
+      confere('dois cliques seguidos em "Lançar nota" mandam UMA gravação só e a nota entra uma vez na lista', chamou() === antesDoDuplo + 1 && (await numerosDasNotas(page)).filter(n => n === '1012').length === 1, JSON.stringify({ chamadas: chamou() - antesDoDuplo, l: await numerosDasNotas(page) }));
+      confere('só a função das notas foi chamada em todo o cenário (nenhuma outra gravação)', gravadas(gravacoes).every(g => /licitacao_nota_gravar/.test(g.url)) && gravadas(gravacoes).length === chamou(), JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeNotas();
+    await cenario('N5 Corrigir uma nota: o que a janela mostra, "nada mudou", só o que mudou vai ao banco, o histórico, o Esc que pergunta e os avisos do banco (nota antes do empenho, recebido maior que a nota)', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      const chamou = () => chamadas(S, 'nota').length;
+      await abrirPagina(page, ATA); await abrirAbaDasNotas(page);
+      const J2 = JANELA_DA_NOTA('Nota 1002');
+      await abrirNotaDaLista(page, '1002', J2);
+      const j = await lerJanelaDaNota(page, J2);
+      confere('a nota aberta: foco na janela, todo campo com rótulo, os cinco grupos (o Histórico por último) e os mesmos onze rótulos da nota nova', !!j && j.foco && j.semLabel === 0 && JSON.stringify(j.legendas) === JSON.stringify(['A nota', 'Pagamento', 'Arquivos da nota', 'Observação', 'Histórico da nota']) && j.lab.length === 11, JSON.stringify(j));
+      confere('o rodapé tem "Cancelar esta nota", "Cancelar" e "Salvar alterações", todos ligados', JSON.stringify(j.rodape.map(b => [b.t, b.off])) === JSON.stringify([['Cancelar esta nota', false], ['Cancelar', false], ['Salvar alterações', false]]), JSON.stringify(j.rodape));
+      const v = {
+        empenho: await valorDe(page, 'Empenho *', J2), empresa: await valorDe(page, 'Empresa que emitiu *', J2), numero: await valorDe(page, 'Número da nota *', J2), serie: await valorDe(page, 'Série (opcional)', J2),
+        emissao: await valorDe(page, 'Dia da emissão *', J2), valor: await valorDe(page, 'Valor da nota (R$) *', J2), previsto: await valorDe(page, 'Pagamento previsto até', J2), pago: await valorDe(page, 'Pago em', J2), obs: await valorDe(page, 'Observação (opcional)', J2),
+      };
+      const empOff = await page.$eval(await campo(page, 'Empenho *', J2), e => e.disabled), recOff = await page.$eval(await campo(page, 'Valor recebido (R$)', J2), e => e.disabled);
+      confere('os campos vêm com o que está gravado; o empenho fica travado (para trocar, cancela-se a nota) e o valor recebido também (sem dia de pagamento)',
+        v.empenho === eid(1) && v.empresa === 'ACN' && v.numero === '1002' && v.serie === '' && v.emissao === dia(-10) && ['5.500,50', '5.500,5', '5500.5'].includes(v.valor) && v.previsto === dia(10) && v.pago === '' && v.obs === '' && empOff && recOff, JSON.stringify({ v, empOff, recOff }));
+      const texto = await textoDaJanela(page, J2);
+      confere('a janela diz a situação do pagamento, quem lançou, o histórico e a dica de cancelar', texto.includes('Situação do pagamento:') && texto.includes('A receber') && texto.includes(`previsto até ${br(dia(10))} · em 10 dias`) && texto.includes('Lançada por Fulano em 22/11/2026.') && texto.includes('Cancelar guarda o motivo e libera o número para ser lançado de novo; nada se apaga.'), texto.slice(-600));
+
+      // ── salvar sem mudar nada ──
+      await gravarNaJanela(page, J2, 'Salvar alterações', 300);
+      await esperarSumir(page, J2); await espera(800);
+      let ch = chamadas(S, 'nota');
+      confere('salvar sem mudar nada manda "{}" ao banco com o carimbo da nota; o aviso diz "Nada mudou nesta nota." e a janela fecha', ch.length === 1 && ch[0].corpo.p_id === nid(2) && ch[0].corpo.p_atualizado_em === STAMP_N && JSON.stringify(ch[0].corpo.p_dados) === '{}' && (await toasts(page)).some(t => /Nada mudou nesta nota\./.test(t)), JSON.stringify(ch));
+
+      // ── corrigir o valor e a observação ──
+      await abrirNotaDaLista(page, '1002', J2);
+      await digitar(page, 'Valor da nota (R$) *', '6000', J2); await digitar(page, 'Observação (opcional)', 'Conferir com o órgão', J2);
+      await gravarNaJanela(page, J2, 'Salvar alterações', 300);
+      await esperarSumir(page, J2); await espera(800);
+      ch = chamadas(S, 'nota'); const p = ch[1] ? ch[1].corpo.p_dados : {};
+      confere('corrigir o valor e a observação: só essas duas chaves vão ao banco (o resto da nota não é reenviado)', ch.length === 2 && Object.keys(p).sort().join() === 'observacao,valor_total' && p.observacao === 'Conferir com o órgão' && Number(p.valor_total) === 6000 && ch[1].corpo.p_id === nid(2), JSON.stringify(ch[1]));
+      const l1002 = (await linhasDasNotas(page)).find(r => r.celulas[0].startsWith('1002'));
+      confere('o aviso diz "Nota 1002 corrigida." e a lista e o faturado acompanham (R$ 6.000,00 na linha, R$ 25.200,00 no total)', (await toasts(page)).some(t => /Nota 1002 corrigida\./.test(t)) && !!l1002 && l1002.celulas[3] === 'R$ 6.000,00' && (await kpis(page))[3].val === 'R$ 25.200,00', JSON.stringify({ l1002, k: await kpis(page) }));
+      await abrirNotaDaLista(page, '1002', J2);
+      const h = await historicoDaNota(page, J2);
+      confere('o histórico ganhou a linha da correção (a mais nova primeiro), sem número de dinheiro', h.length === 2 && /ZZTESTE editou a nota 1002: valor da nota, observação$/.test(h[0]) && /Fulano lançou a nota 1002/.test(h[1]), JSON.stringify(h));
+
+      // ── o Esc com o que foi digitado pergunta antes ──
+      await digitar(page, 'Observação (opcional)', 'Mais um texto', J2);
+      await page.keyboard.press('Escape'); await espera(500);
+      const pergunta = (await page.$('.acn-dialogo')) ? await page.$eval('.acn-dialogo', e => e.innerText.replace(/\s+/g, ' ')) : '';
+      confere('o Esc com algo digitado e não gravado pergunta antes ("O que foi digitado ainda não foi gravado e se perde. Fechar mesmo assim?") e a janela segue aberta', /O que foi digitado ainda não foi gravado e se perde\. Fechar mesmo assim\?/.test(pergunta) && !!(await page.$(J2)), pergunta);
+      await clicarBotao(page, 'Cancelar', '.acn-dialogo'); await espera(300);
+      confere('"Cancelar" na pergunta mantém a janela e o que foi digitado', !(await page.$('.acn-dialogo')) && (await valorDe(page, 'Observação (opcional)', J2)) === 'Mais um texto');
+      await page.keyboard.press('Escape'); await espera(500);
+      await clicarBotao(page, 'Sim, continuar', '.acn-dialogo'); await espera(500);
+      confere('"Sim, continuar" fecha a janela sem gravar nada', !(await page.$(J2)) && !(await page.$('.acn-dialogo')) && chamou() === 2);
+
+      // ── a nota lançada ANTES do empenho: grava e avisa (o banco só avisa, nunca barra) ──
+      await abrirLancarNota(page);
+      await preencherNota(page, { empenho: eid(1), numero: '1004', emissao: dia(-10), valor: '2000' });
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 300);
+      await esperarSumir(page, NOVA_NOTA); await espera(900);
+      const faixas = () => page.$$eval('.acn-ct-painel .acn-faixa.tom-erro', els => els.map(e => ({ texto: e.innerText.replace(/\s+/g, ' ').trim(), botoes: [...e.querySelectorAll('button')].map(b => b.innerText.trim()) })));
+      let fx = await faixas();
+      confere('a nota emitida antes do empenho é gravada e a aba mostra a faixa vermelha "Nota 1004 foi gravada, mas atenção:" com a frase do banco e o botão "Entendi"',
+        fx.length === 1 && fx[0].texto.startsWith('Nota 1004 foi gravada, mas atenção:') && fx[0].texto.includes(`A nota é de ${br(dia(-10))} e o empenho 2026NE000101 é de ${br(dia(-6))}: a nota veio antes do empenho. Confira os dias. Ela foi registrada.`) && fx[0].botoes.includes('Entendi'), JSON.stringify(fx));
+      await clicarBotao(page, 'Entendi', '.acn-ct-painel .acn-faixa'); await espera(300);
+      confere('"Entendi" tira a faixa e a nota 1004 está na lista', (await faixas()).length === 0 && (await numerosDasNotas(page)).includes('1004'), JSON.stringify(await faixas()));
+
+      // ── o valor recebido maior que o da nota ──
+      const J3 = JANELA_DA_NOTA('Nota 2001');
+      await abrirNotaDaLista(page, '2001', J3);
+      await digitar(page, 'Valor recebido (R$)', '8500', J3);
+      await gravarNaJanela(page, J3, 'Salvar alterações', 300);
+      await esperarSumir(page, J3); await espera(900);
+      ch = chamadas(S, 'nota'); const ultimo = ch[ch.length - 1].corpo;
+      fx = await faixas();
+      confere('corrigir só o valor recebido manda só essa chave; o recebido maior que a nota é gravado e a aba avisa "Nota 2001 foi gravada, mas atenção:" com a frase do banco',
+        ultimo.p_id === nid(3) && Object.keys(ultimo.p_dados).join() === 'valor_pago' && fx.length === 1 && fx[0].texto.startsWith('Nota 2001 foi gravada, mas atenção:') && fx[0].texto.includes('O valor recebido é maior que o valor da nota. Confira. Foi registrado.'), JSON.stringify({ ultimo, fx }));
+      const l2001 = (await linhasDasNotas(page)).find(r => r.celulas[0].startsWith('2001'));
+      confere('a linha da 2001 e o KPI "Pagas" mostram o recebido de verdade (R$ 8.500,00)', l2001.celulas[3] === 'R$ 8.000,00 recebido R$ 8.500,00' && (await kpis(page))[2].sub === 'recebido R$ 8.500,00', JSON.stringify({ l2001, k: await kpis(page) }));
+      confere('só a função das notas foi chamada (4 gravações: sem mudança, correção, nota antes do empenho e recebido maior)', gravadas(gravacoes).every(g => /licitacao_nota_gravar/.test(g.url)) && chamou() === 4, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeNotas();
+    await cenario('N6 Registrar o pagamento: a janela abre no "Pago em", só o dia vai ao banco, o valor recebido menor (retenção), tirar o pagamento e as somas acompanham', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA); await abrirAbaDasNotas(page);
+      // ── A: o botão "Pagamento" da linha de uma nota a receber ──
+      const J2 = JANELA_DA_NOTA('Nota 1002');
+      await abrirNotaDaLista(page, '1002', J2, /^Pagamento$/);
+      const seletorPago = await campo(page, 'Pago em', J2);
+      const foco = await page.evaluate((s) => document.activeElement === document.querySelector(s), seletorPago);
+      const lim = await page.evaluate((s) => { const e = document.querySelector(s); return { min: e.min, max: e.max }; }, seletorPago);
+      confere('"Pagamento" abre a janela da nota com o cursor no "Pago em" (que vai do dia da emissão até hoje)', foco && lim.min === dia(-10) && lim.max === dia(0), JSON.stringify({ foco, lim }));
+      await preencherNota(page, { pago: dia(-1) }, J2);
+      const recLigado = await page.$eval(await campo(page, 'Valor recebido (R$)', J2), e => !e.disabled);
+      const t = await textoDaJanela(page, J2);
+      confere('com o dia preenchido o valor recebido liga e a janela já mostra a situação "Paga em …" (sem "depois do previsto": o previsto é daqui a 10 dias)', recLigado && t.includes('Situação do pagamento:') && t.includes(`em ${br(dia(-1))}`) && !t.includes('depois do previsto'), t.slice(-500));
+      await gravarNaJanela(page, J2, 'Salvar alterações', 300);
+      await esperarSumir(page, J2); await espera(900);
+      let ch = chamadas(S, 'nota'); let p = ch.length ? ch[0].corpo.p_dados : {};
+      confere('registrar o pagamento manda só o dia (a chave pago_em) e o aviso diz "Nota 1002 corrigida."', ch.length === 1 && Object.keys(p).join() === 'pago_em' && p.pago_em === dia(-1) && (await toasts(page)).some(x => /Nota 1002 corrigida\./.test(x)), JSON.stringify(ch));
+      let l = (await linhasDasNotas(page)).find(r => r.celulas[0].startsWith('1002'));
+      confere('a linha da 1002 vira "Paga em …" e perde o botão "Pagamento" (fica só "Abrir")', !!l && l.celulas[4] === `Paga em ${br(dia(-1))}` && l.celulas[6] === 'Abrir', JSON.stringify(l));
+      let k = await kpis(page);
+      confere('os KPIs: 2 a receber (a 3001 e a 1001 atrasada: R$ 11.200,00, com R$ 10.000,00 atrasados) e 2 pagas (recebido R$ 13.300,50 = 7.800,00 + 5.500,50)', k[1].val === '2' && k[1].sub === '1 atrasada: o pagamento previsto já passou · R$ 11.200,00 (R$ 10.000,00 atrasados)' && k[2].val === '2' && k[2].sub === 'recebido R$ 13.300,50', JSON.stringify(k));
+
+      // ── B: o valor recebido menor que o da nota (retenção de imposto) ──
+      const J5 = JANELA_DA_NOTA('Nota 3001');
+      await abrirNotaDaLista(page, '3001', J5, /^Pagamento$/);
+      await preencherNota(page, { pago: dia(-1), valorPago: '1150' }, J5);
+      await gravarNaJanela(page, J5, 'Salvar alterações', 300);
+      await esperarSumir(page, J5); await espera(900);
+      ch = chamadas(S, 'nota'); p = ch[1] ? ch[1].corpo.p_dados : {};
+      confere('com o valor recebido menor (retenção) vão o dia e o valor, e nenhum aviso aparece (receber menos que a nota é normal)', Object.keys(p).sort().join() === 'pago_em,valor_pago' && p.pago_em === dia(-1) && Number(p.valor_pago) === 1150 && (await page.$$('.acn-ct-painel .acn-faixa.tom-erro')).length === 0, JSON.stringify(p));
+      l = (await linhasDasNotas(page)).find(r => r.celulas[0].startsWith('3001'));
+      confere('a linha mostra o valor da nota e, embaixo, o recebido; o KPI "Pagas" soma o recebido de verdade (R$ 14.450,50)', !!l && l.celulas[3] === 'R$ 1.200,00 recebido R$ 1.150,00' && (await kpis(page))[2].sub === 'recebido R$ 14.450,50', JSON.stringify({ l, k: await kpis(page) }));
+
+      // ── C: tirar o pagamento (a nota paga volta a "a receber" ou "atrasada" e perde o valor recebido) ──
+      const J3 = JANELA_DA_NOTA('Nota 2001');
+      await abrirNotaDaLista(page, '2001', J3);
+      const antes = { pago: await valorDe(page, 'Pago em', J3), rec: await valorDe(page, 'Valor recebido (R$)', J3) };
+      await preencherNota(page, { pago: '' }, J3);
+      const depois = { rec: await valorDe(page, 'Valor recebido (R$)', J3), desligado: await page.$eval(await campo(page, 'Valor recebido (R$)', J3), e => e.disabled) };
+      confere('apagar o "Pago em" desliga e esvazia o "Valor recebido" junto (nota sem pagamento não tem valor recebido)', antes.pago === dia(-2) && ['7.800,00', '7.800', '7800'].includes(antes.rec) && depois.rec === '' && depois.desligado, JSON.stringify({ antes, depois }));
+      await gravarNaJanela(page, J3, 'Salvar alterações', 300);
+      await esperarSumir(page, J3); await espera(900);
+      ch = chamadas(S, 'nota'); p = ch[2] ? ch[2].corpo.p_dados : {};
+      confere('tirar o pagamento manda o dia e o valor recebido vazios (o banco entende como "retirar")', Object.keys(p).sort().join() === 'pago_em,valor_pago' && p.pago_em === '' && p.valor_pago === '', JSON.stringify(p));
+      l = (await linhasDasNotas(page)).find(r => r.celulas[0].startsWith('2001'));
+      k = await kpis(page);
+      confere('a 2001 volta a "Atrasada" (o previsto foi há 5 dias), com o botão "Pagamento" de volta, e o KPI "Pagas" fica com 2 e recebido R$ 6.650,50', !!l && /^Atrasada venceu em /.test(l.celulas[4]) && l.celulas[6] === 'Abrir Pagamento' && k[2].val === '2' && k[2].sub === 'recebido R$ 6.650,50', JSON.stringify({ l, k }));
+      await abrirNotaDaLista(page, '2001', J3);
+      const h = await historicoDaNota(page, J3);
+      confere('o histórico da 2001 diz "pagamento retirado" (sem número de dinheiro)', /ZZTESTE editou a nota 2001: pagamento retirado$/.test(h[0] || ''), JSON.stringify(h));
+      await clicarBotao(page, 'Cancelar', `${J3} .acn-modal-rodape`); await espera(300);
+      confere('só a função das notas foi chamada (3 gravações: pagamento, retenção e pagamento retirado)', gravadas(gravacoes).every(g => /licitacao_nota_gravar/.test(g.url)) && chamadas(S, 'nota').length === 3, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeNotas();
+    await cenario('N7 Cancelar uma nota: a pergunta do motivo, o motivo curto, o número que fica livre, a nota paga que não se cancela, a recusa do banco e a nota cancelada que só se lê', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA); await abrirAbaDasNotas(page);
+      const J2 = JANELA_DA_NOTA('Nota 1002');
+      await abrirNotaDaLista(page, '1002', J2);
+      // ── A: a pergunta do motivo ──
+      await clicarBotao(page, 'Cancelar esta nota', J2); await esperarPergunta(page);
+      const perg = await page.$eval('.acn-dialogo', e => e.innerText.replace(/\s+/g, ' '));
+      confere('"Cancelar esta nota" pergunta o motivo, explicando que a linha continua guardada e o número fica livre', perg.includes('Cancelar a nota 1002?') && perg.includes('A linha continua guardada, com o motivo, e o número dela fica livre para ser lançado de novo.') && perg.includes('Diga o motivo do cancelamento (5 letras ou mais):'), perg);
+      await clicarBotao(page, 'Cancelar', '.acn-dialogo'); await espera(400);
+      confere('"Cancelar" na pergunta não grava nada e a janela segue aberta', !(await page.$('.acn-dialogo')) && !!(await page.$(J2)) && chamadas(S, 'cancelar_nota').length === 0);
+      // ── B: o motivo curto ──
+      await clicarBotao(page, 'Cancelar esta nota', J2); await esperarPergunta(page);
+      await page.type('.acn-dialogo-campo', 'abc');
+      await clicarBotao(page, 'Confirmar', '.acn-dialogo'); await espera(500);
+      let f = await faixaDaJanela(page, J2);
+      confere('um motivo de menos de 5 letras é recusado na tela, com a frase certa, e nada vai ao banco', f.aberto && f.texto === 'Diga o motivo do cancelamento (5 letras ou mais).' && chamadas(S, 'cancelar_nota').length === 0, JSON.stringify(f));
+      // ── C: cancelar de verdade ──
+      await clicarBotao(page, 'Cancelar esta nota', J2); await esperarPergunta(page);
+      await page.type('.acn-dialogo-campo', 'Número digitado errado');
+      await clicarBotao(page, 'Confirmar', '.acn-dialogo'); await espera(300);
+      await esperarSumir(page, J2); await espera(900);
+      const c = chamadas(S, 'cancelar_nota');
+      confere('o cancelamento vai ao banco com a nota, o motivo e o carimbo; o aviso diz "Nota 1002 cancelada."', c.length === 1 && c[0].corpo.p_id === nid(2) && c[0].corpo.p_motivo === 'Número digitado errado' && c[0].corpo.p_atualizado_em === STAMP_N && (await toasts(page)).some(x => /Nota 1002 cancelada\./.test(x)), JSON.stringify(c));
+      const k = await kpis(page), nums = await numerosDasNotas(page);
+      confere('a lista e os números acompanham: 3 notas ativas (2 canceladas), 2 a receber e faturado R$ 19.200,00', nums.length === 3 && !nums.includes('1002') && k[0].val === '3' && k[0].sub === '2 canceladas' && k[1].val === '2' && k[3].val === 'R$ 19.200,00', JSON.stringify({ nums, k }));
+      // o número fica livre: lançar a 1002 de novo passa na tela e no banco
+      await abrirLancarNota(page);
+      await preencherNota(page, { empenho: eid(1), numero: '1002', valor: '5500,50' });
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 300);
+      await esperarSumir(page, NOVA_NOTA); await espera(900);
+      confere('o número da nota cancelada fica livre: a 1002 pode ser lançada de novo (a tela e o banco aceitam)', chamadas(S, 'nota').length === 1 && (await numerosDasNotas(page)).filter(n => n === '1002').length === 1 && (await kpis(page))[0].val === '4', JSON.stringify({ l: await numerosDasNotas(page) }));
+      // ── D: a nota paga não se cancela ──
+      const J3 = JANELA_DA_NOTA('Nota 2001');
+      await abrirNotaDaLista(page, '2001', J3);
+      const r3 = await lerJanelaDaNota(page, J3), botaoCancelar = r3.rodape.find(b => b.t === 'Cancelar esta nota'), texto3 = await textoDaJanela(page, J3);
+      confere('a nota paga: "Cancelar esta nota" fica desligado, com a dica dizendo por quê (tire o pagamento antes) e a mesma frase no texto da janela',
+        !!botaoCancelar && botaoCancelar.off && botaoCancelar.title === `A nota 2001 tem o pagamento registrado (${br(dia(-2))}). Tire o pagamento (editando a nota) antes de cancelar.` && texto3.includes(`Esta nota não pode ser cancelada agora: A nota 2001 tem o pagamento registrado (${br(dia(-2))}).`), JSON.stringify(botaoCancelar));
+      await clicarBotao(page, 'Cancelar', `${J3} .acn-modal-rodape`); await espera(300);
+      // ── E: o banco recusa (outra pessoa registrou o pagamento depois que a janela abriu): LN042 ──
+      const J5 = JANELA_DA_NOTA('Nota 3001');
+      await abrirNotaDaLista(page, '3001', J5);
+      S.notas.find(n => n.id === nid(5)).pago_em = dia(-1);   // sem mexer no carimbo: quem recusa aqui é a regra do pagamento
+      const leituras = S.leituras;
+      await clicarBotao(page, 'Cancelar esta nota', J5); await esperarPergunta(page);
+      await page.type('.acn-dialogo-campo', 'Lançada por engano');
+      await clicarBotao(page, 'Confirmar', '.acn-dialogo'); await espera(900);
+      f = await faixaDaJanela(page, J5);
+      confere('o banco recusa a nota que ganhou o pagamento (LN042): a frase dele e "Ler os dados de novo" (a janela fica aberta)', f.aberto && f.texto === `A nota 3001 tem o pagamento registrado (${br(dia(-1))}). Tire o pagamento (editando a nota) antes de cancelar.` && JSON.stringify(f.botoes) === JSON.stringify(['Ler os dados de novo']), JSON.stringify(f));
+      await clicarBotao(page, 'Ler os dados de novo', `${J5} .acn-faixa`); await espera(900);
+      const l5 = (await linhasDasNotas(page)).find(r => r.celulas[0].startsWith('3001'));
+      confere('"Ler os dados de novo" lê a página (a linha da 3001 passa a "Paga") e a janela segue aberta', S.leituras > leituras && !!(await page.$(J5)) && !!l5 && l5.celulas[4].startsWith('Paga'), JSON.stringify(l5));
+      await clicarBotao(page, 'Cancelar', `${J5} .acn-modal-rodape`); await espera(300);
+      // ── F: a nota cancelada só se lê ──
+      await clicarChip(page, 'Mostrar', 'Canceladas 2'); await espera(300);
+      const J0 = JANELA_DA_NOTA('Nota 1000 · cancelada');
+      await abrirNotaDaLista(page, '1000', J0);
+      const r0 = await lerJanelaDaNota(page, J0), h0 = await historicoDaNota(page, J0), faixa0 = await faixaDaJanela(page, J0), arquivos0 = (await page.$$(`${J0} input[type=file]`)).length;
+      confere('a nota cancelada: o nome da janela diz "· cancelada", os campos ficam travados, o rodapé só tem "Fechar" e a faixa vermelha conta quando, quem e por quê',
+        r0.todosTravados && JSON.stringify(r0.rodape.map(b => b.t)) === JSON.stringify(['Fechar']) && /^Nota cancelada em .* por Beltrano\. Motivo: Lançada no empenho errado\. Ela não se altera, e o número dela ficou livre; se a nota existe de verdade, lance-a de novo\.$/.test(faixa0.texto), JSON.stringify({ r0, faixa0 }));
+      confere('o histórico da cancelada traz o cancelamento com o motivo (o mais novo primeiro) e a criação', h0.length === 2 && /Beltrano cancelou a nota \(Lançada no empenho errado\)$/.test(h0[0]) && /Fulano lançou a nota 1000/.test(h0[1]), JSON.stringify(h0));
+      confere('a cancelada não tem campo de arquivo (só leitura)', arquivos0 === 0, String(arquivos0));
+      await clicarBotao(page, 'Fechar', `${J0} .acn-modal-rodape`); await espera(300);
+      confere('só 3 gravações foram ao banco: o cancelamento da 1002, o lançamento dela de novo e o cancelamento recusado da 3001', gravadas(gravacoes).length === 3 && chamadas(S, 'cancelar_nota').length === 2 && chamadas(S, 'nota').length === 1, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeNotas();
+    await cenario('N8 O PDF e o XML da nota: a escolha na janela, o que a tela recusa, o envio ao bucket privado antes da gravação, a falha do envio, o arquivo reaproveitado, retirar e trocar, e o link que só pede o endereço no clique', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      const pdf = arquivoDeMentira('DANFE teste 1010.pdf', 2048), xml = arquivoDeMentira('nfe-1010.xml', 3000);
+      const txt = arquivoDeMentira('anotacoes.txt', 100), vazio = arquivoDeMentira('vazio.pdf', 0), grande = arquivoDeMentira('grande.pdf', 21 * 1024 * 1024);
+      // o que cada bloco de arquivo (o PDF e o XML) mostra: o rótulo, o que está escolhido ou gravado, os botões, o campo de escolher e o erro
+      const blocos = (janela) => page.$$eval(`${janela} .acn-ct-arquivo`, els => els.map(e => ({
+        rotulo: e.querySelector('.acn-ct-arquivo-rotulo').innerText.trim(),
+        atual: [...e.querySelectorAll('.acn-ct-arquivo-atual')].map(x => x.innerText.replace(/\s+/g, ' ').trim()).join(' | '),
+        botoes: [...e.querySelectorAll('button')].map(b => b.innerText.trim()),
+        campo: e.querySelector('input[type=file]') ? e.querySelector('input[type=file]').getAttribute('aria-label') : null,
+        erro: e.querySelector('[role=alert]') ? e.querySelector('[role=alert]').innerText.trim() : '',
+      })));
+      const noBloco = (janela, i, rotulo) => page.evaluate((j, n, r) => { const bloco = document.querySelector(j).querySelectorAll('.acn-ct-arquivo')[n]; const b = [...bloco.querySelectorAll('button')].find(x => x.innerText.trim() === r); if (!b) throw new Error('botão não achado no bloco ' + n + ': ' + r); b.click(); }, janela, i, rotulo);
+      const pref = `licitacoes/${V[0].id}/instrumentos/${ATA}/notas/`;
+      await abrirPagina(page, ATA); await abrirAbaDasNotas(page);
+      // ── A: os links que já existem na lista (o nome que a pessoa deu é a dica; nada foi pedido ao armazenamento) ──
+      const titulos = await page.evaluate(() => { const tr = [...document.querySelectorAll('.acn-ct-painel tbody tr')].find(x => x.children[0].innerText.trim().startsWith('1001')); return [...tr.querySelectorAll('a')].map(a => ({ t: a.innerText.trim(), title: a.getAttribute('title') })); });
+      confere('a 1001 mostra os links "PDF" e "XML" com o nome do arquivo na dica, e a página ainda não pediu nenhum endereço ao armazenamento', JSON.stringify(titulos) === JSON.stringify([{ t: 'PDF', title: 'DANFE 1001.pdf' }, { t: 'XML', title: 'NFe 1001.xml' }]) && S.assinaturas.length === 0, JSON.stringify({ titulos, ass: S.assinaturas.length }));
+      // ── B: a nota nova, antes de escolher qualquer arquivo ──
+      await abrirLancarNota(page);
+      await preencherNota(page, { empenho: eid(1), numero: '1010', valor: '900' });
+      let b = await blocos(NOVA_NOTA);
+      confere('os dois blocos de arquivo começam vazios: "PDF da nota (DANFE)" e "XML da nota", cada um com o campo de escolher e a dica dos 20 MB',
+        b.length === 2 && b[0].rotulo === 'PDF da nota (DANFE)' && b[1].rotulo === 'XML da nota' && b[0].campo === 'Escolher o PDF da nota' && b[1].campo === 'Escolher o XML da nota' && b[0].atual === '' && b[1].atual === ''
+        && (await textoDaJanela(page, NOVA_NOTA)).includes('Cada arquivo tem até 20 MB. Eles só abrem para quem entrou no sistema e ficam nesta nota, na pasta da ata.'), JSON.stringify(b));
+      // ── C: o que a tela recusa ──
+      await escolherArquivo(page, NOVA_NOTA, 'Escolher o PDF da nota', txt);
+      b = await blocos(NOVA_NOTA);
+      confere('um arquivo que não é .pdf no campo do PDF é recusado na tela, com a frase certa, e nada fica escolhido', b[0].erro === 'O PDF da nota tem de ser um arquivo .pdf.' && b[0].atual === '', JSON.stringify(b[0]));
+      await escolherArquivo(page, NOVA_NOTA, 'Escolher o PDF da nota', vazio);
+      b = await blocos(NOVA_NOTA);
+      confere('arquivo vazio: recusado ("O arquivo "vazio.pdf" está vazio.")', b[0].erro === 'O arquivo "vazio.pdf" está vazio.' && b[0].atual === '', JSON.stringify(b[0]));
+      await escolherArquivo(page, NOVA_NOTA, 'Escolher o PDF da nota', grande);
+      b = await blocos(NOVA_NOTA);
+      confere('maior que 20 MB: recusado ("O PDF tem mais de 20 MB. Reduza o arquivo.")', b[0].erro === 'O PDF tem mais de 20 MB. Reduza o arquivo.' && b[0].atual === '', JSON.stringify(b[0]));
+      await escolherArquivo(page, NOVA_NOTA, 'Escolher o XML da nota', pdf);
+      b = await blocos(NOVA_NOTA);
+      confere('um .pdf no campo do XML: "O XML da nota tem de ser um arquivo .xml."', b[1].erro === 'O XML da nota tem de ser um arquivo .xml.' && b[1].atual === '', JSON.stringify(b[1]));
+      // ── D: os dois escolhidos ──
+      await escolherArquivo(page, NOVA_NOTA, 'Escolher o PDF da nota', pdf);
+      await escolherArquivo(page, NOVA_NOTA, 'Escolher o XML da nota', xml);
+      b = await blocos(NOVA_NOTA);
+      confere('os dois arquivos escolhidos aparecem com o nome, o tamanho e "sobe ao salvar", cada um com "Desfazer"; os erros antigos somem',
+        /DANFE teste 1010\.pdf 2 KB · sobe ao salvar/.test(b[0].atual) && /nfe-1010\.xml 3 KB · sobe ao salvar/.test(b[1].atual) && b[0].botoes.includes('Desfazer') && b[1].botoes.includes('Desfazer') && !b[0].erro && !b[1].erro, JSON.stringify(b));
+      await foto(page, 'nota_com_arquivos');
+      // ── E: o envio do PDF falha (o armazenamento recusa o tamanho): nada é gravado ──
+      S.falharEnvio = { status: 413, body: { statusCode: '413', error: 'Payload too large', message: 'The object exceeded the maximum allowed size' } };
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 1200);
+      let f = await faixaDaJanela(page, NOVA_NOTA);
+      confere('o envio do PDF falha: a faixa diz "Falha ao enviar o PDF: …" com o motivo em português (o limite do sistema) e NADA é gravado nem enviado do XML',
+        /^Falha ao enviar o PDF: .*50 MB/.test(f.texto) && f.botoes.length === 0 && chamadas(S, 'nota').length === 0 && S.envios.length === 1, JSON.stringify({ f, envios: S.envios.length, notas: chamadas(S, 'nota').length }));
+      // ── F: na tentativa seguinte sobem os dois e a nota é gravada com o endereço privado e o nome que a pessoa deu ──
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 300);
+      await esperarSumir(page, NOVA_NOTA); await espera(1000);
+      const envios = S.envios.map(e => e.caminho);
+      let ch = chamadas(S, 'nota'); let p = ch.length ? ch[0].corpo.p_dados : {};
+      confere('os dois arquivos sobem ao bucket privado, na pasta desta ata, com a hora e o tipo no nome seguro (sem espaço nem acento): 3 envios no total, contando o que falhou',
+        envios.length === 3 && new RegExp('^' + pref + '\\d+_pdf_DANFE_teste_1010\\.pdf$').test(envios[1]) && new RegExp('^' + pref + '\\d+_xml_nfe-1010\\.xml$').test(envios[2]), JSON.stringify(envios));
+      confere('a gravação leva o endereço privado ("privado:…") e o nome que a pessoa deu a cada arquivo, e só depois de os dois subirem', ch.length === 1 && p.pdf_arquivo === 'privado:' + envios[1] && p.pdf_nome === 'DANFE teste 1010.pdf' && p.xml_arquivo === 'privado:' + envios[2] && p.xml_nome === 'nfe-1010.xml', JSON.stringify(p));
+      const l1010 = (await linhasDasNotas(page)).find(r => r.celulas[0].startsWith('1010'));
+      confere('a linha da 1010 mostra os dois links ("PDF XML")', !!l1010 && l1010.celulas[5] === 'PDF XML', JSON.stringify(l1010));
+      // ── G: o link só pede o endereço no clique ──
+      await page.evaluate(() => { const tr = [...document.querySelectorAll('.acn-ct-painel tbody tr')].find(x => x.children[0].innerText.trim().startsWith('1010')); [...tr.querySelectorAll('a')].find(a => a.innerText.trim() === 'PDF').click(); });
+      await espera(1200);
+      for (const outra of await page.browser().pages()) if (outra !== page) await outra.close().catch(() => {});
+      confere('clicar no "PDF" pede UM endereço assinado, do arquivo certo (sem o "privado:")', S.assinaturas.length === 1 && S.assinaturas[0] === envios[1], JSON.stringify(S.assinaturas));
+      // ── H: o banco recusa a nota depois de o PDF subir: o mesmo arquivo é reaproveitado ──
+      const antes = S.envios.length;
+      await abrirLancarNota(page);
+      await preencherNota(page, { empenho: eid(1), numero: '1011', valor: '800' });
+      await escolherArquivo(page, NOVA_NOTA, 'Escolher o PDF da nota', pdf);
+      S.respostaDaProximaNota = { ok: false, codigo: 'LN021', erro: 'A nota 1011 da ACN já está lançada na ata ou contrato 45/2025, empenho 2026NE000201. Confira o número, a série ou a empresa.' };
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 1000);
+      const depoisDaRecusa = S.envios.length - antes;
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 300);
+      await esperarSumir(page, NOVA_NOTA); await espera(1000);
+      ch = chamadas(S, 'nota');
+      const [c1, c2] = ch.slice(-2).map(c => c.corpo.p_dados);
+      confere('o banco recusa a nota depois de o PDF subir: na tentativa seguinte o MESMO arquivo é reaproveitado (um envio só) e a mesma chave vai ao banco', depoisDaRecusa === 1 && S.envios.length - antes === 1 && !!c1 && !!c2 && c1.pdf_arquivo === c2.pdf_arquivo && /^privado:/.test(c2.pdf_arquivo), JSON.stringify({ depoisDaRecusa, total: S.envios.length - antes, c1, c2 }));
+      // ── I: retirar e trocar, na nota que já tem os dois ──
+      const J1 = JANELA_DA_NOTA('Nota 1001 (série 1)');
+      await abrirNotaDaLista(page, '1001', J1);
+      let b1 = await blocos(J1);
+      confere('a nota com arquivos mostra o nome de cada um, o botão "Retirar" e o campo "Trocar o … da nota"', /DANFE 1001\.pdf/.test(b1[0].atual) && /NFe 1001\.xml/.test(b1[1].atual) && b1[0].botoes.includes('Retirar') && b1[0].campo === 'Trocar o PDF da nota' && b1[1].campo === 'Trocar o XML da nota', JSON.stringify(b1));
+      await noBloco(J1, 0, 'Retirar'); await espera(300);
+      b1 = await blocos(J1);
+      confere('"Retirar" mostra "O PDF será retirado da nota ao salvar." com "Desfazer" e tira o campo de escolher', b1[0].atual === 'O PDF será retirado da nota ao salvar. Desfazer' && b1[0].campo === null, JSON.stringify(b1[0]));
+      await noBloco(J1, 0, 'Desfazer'); await espera(300);
+      b1 = await blocos(J1);
+      confere('"Desfazer" volta ao arquivo gravado', /DANFE 1001\.pdf/.test(b1[0].atual) && b1[0].campo === 'Trocar o PDF da nota', JSON.stringify(b1[0]));
+      await noBloco(J1, 0, 'Retirar'); await espera(200);
+      await gravarNaJanela(page, J1, 'Salvar alterações', 300);
+      await esperarSumir(page, J1); await espera(900);
+      ch = chamadas(S, 'nota'); p = ch[ch.length - 1].corpo.p_dados;
+      confere('retirar o PDF manda só "pdf_arquivo: null" ao banco; a linha da 1001 passa a mostrar só o "XML"', JSON.stringify(p) === '{"pdf_arquivo":null}' && (await linhasDasNotas(page)).find(r => r.celulas[0].startsWith('1001')).celulas[5] === 'XML', JSON.stringify(p));
+      const e2 = S.envios.length;
+      await abrirNotaDaLista(page, '1001', J1);
+      await escolherArquivo(page, J1, 'Trocar o XML da nota', xml);
+      b1 = await blocos(J1);
+      confere('trocar o XML mostra o arquivo novo ("sobe ao salvar") no lugar do gravado', /nfe-1010\.xml 3 KB · sobe ao salvar/.test(b1[1].atual) && !/NFe 1001\.xml/.test(b1[1].atual) && b1[1].botoes.includes('Desfazer'), JSON.stringify(b1[1]));
+      await gravarNaJanela(page, J1, 'Salvar alterações', 300);
+      await esperarSumir(page, J1); await espera(1000);
+      ch = chamadas(S, 'nota'); p = ch[ch.length - 1].corpo.p_dados;
+      const titulosDepois = await page.evaluate(() => { const tr = [...document.querySelectorAll('.acn-ct-painel tbody tr')].find(x => x.children[0].innerText.trim().startsWith('1001')); return [...tr.querySelectorAll('a')].map(a => a.getAttribute('title')); });
+      confere('trocar o XML sobe o arquivo novo e manda só o endereço e o nome dele; a dica do link passa a ser o nome novo', S.envios.length === e2 + 1 && Object.keys(p).sort().join() === 'xml_arquivo,xml_nome' && p.xml_nome === 'nfe-1010.xml' && /^privado:/.test(p.xml_arquivo) && JSON.stringify(titulosDepois) === JSON.stringify(['nfe-1010.xml']), JSON.stringify({ p, titulosDepois, novos: S.envios.length - e2 }));
+      await abrirNotaDaLista(page, '1001', J1);
+      const h = await historicoDaNota(page, J1);
+      confere('o histórico da 1001 diz o que mudou em cada correção ("XML" e "PDF retirado"), sem o caminho do arquivo', h.length === 3 && /ZZTESTE editou a nota 1001 \(série 1\): XML$/.test(h[0]) && /ZZTESTE editou a nota 1001 \(série 1\): PDF retirado$/.test(h[1]), JSON.stringify(h));
+      await clicarBotao(page, 'Cancelar', `${J1} .acn-modal-rodape`); await espera(300);
+      confere('só a função das notas e o armazenamento privado foram usados (nenhuma outra gravação)', gravadas(gravacoes).every(g => /licitacao_nota_gravar|\/storage\/v1\/object\//.test(g.url)), JSON.stringify([...new Set(gravadas(gravacoes).map(g => g.url.replace(/^https?:\/\/[^/]+/, '').replace(/\/notas\/.*/, '/notas/…')))]));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeNotas();
+    await cenario('N9 O empenho e a entrega que têm nota não se cancelam: a tela explica ANTES de perguntar o motivo (LE044 e LG042), leva às notas e, tirada a ligação, deixa cancelar a entrega', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      const NE = '2026NE000101', D = DIALOGO_DO_EMPENHO(NE);
+      const linhas = await linhasDaTabela(page, 'Empenho (NE)');
+      const acoes = (ne) => (linhas.find(x => x.celulas[0].startsWith(ne)) || { celulas: [] }).celulas[8];
+      confere('a lista de empenhos mostra o atalho das notas em cada empenho ativo, com o número das notas ATIVAS: "Notas (2)" no 101 (a cancelada 1000 não conta), "Notas (1)" no 102 e no 103',
+        acoes(NE) === 'Abrir Entregas (1) Notas (2)' && acoes('2026NE000102') === 'Abrir Entregas Notas (1)' && acoes('2026NE000103') === 'Abrir Entregas (1) Notas (1)', JSON.stringify(linhas.map(x => [x.celulas[0], x.celulas[8]])));
+      await clicarChip(page, 'Mostrar', 'Cancelados 1'); await espera(300);
+      const canceladoNaLista = await linhasDaTabela(page, 'Empenho (NE)');
+      confere('o empenho cancelado só tem "Ver" (nada de entregas nem de notas para abrir)', !!canceladoNaLista && canceladoNaLista.length === 1 && canceladoNaLista[0].celulas[8] === 'Ver', JSON.stringify(canceladoNaLista));
+      await clicarChip(page, 'Mostrar', 'Ativos 3'); await espera(300);
+      // ── A: o empenho com nota ──
+      await abrirEmpenhoDaLista(page, NE);
+      const rod = (await botoes(page, `${D} .acn-modal-rodape`)).map(b => b.t);
+      confere('o empenho 101 abre com "Entregas (1)" e "Notas (2)" ao lado de "Cancelar este empenho"', JSON.stringify(rod) === JSON.stringify(['Cancelar este empenho', 'Entregas (1)', 'Notas (2)', 'Cancelar', 'Salvar alterações']), JSON.stringify(rod));
+      await clicarBotao(page, 'Cancelar este empenho', D); await espera(500);
+      const semPergunta = !(await page.$('.acn-dialogo'));
+      let f = await faixaDaJanela(page, D);
+      confere('"Cancelar este empenho" NÃO chega a perguntar o motivo: a faixa vermelha dá a frase do banco (2 notas, com os números; as notas vêm antes das entregas) e oferece "Ver as notas"; nada vai ao banco',
+        semPergunta && f.texto === 'O empenho 2026NE000101 tem 2 notas fiscais lançadas (1001, 1002). Cancele as notas dele primeiro (cada uma com o motivo) e depois cancele o empenho.' && f.botoes.includes('Ver as notas') && chamadas(S, 'cancelar').length === 0, JSON.stringify(f));
+      await foto(page, 'empenho_com_nota');
+      await clicarBotao(page, 'Ver as notas', D); await espera(900);
+      const filtro = await valorDe(page, 'Empenho', '.acn-ct-painel');
+      confere('"Ver as notas" fecha a janela e abre a aba "Notas fiscais" já filtrada pelo empenho 101: só as ativas dele (1002 e 1001) e o endereço leva "?aba=notas"',
+        !(await page.$(D)) && (await abasDeDentro(page)).find(a => a.ativa).r === 'Notas fiscais' && filtro === eid(1) && JSON.stringify(await numerosDasNotas(page)) === JSON.stringify(['1002', '1001']) && (await hash(page)) === `#/licitacoes/contrato/${ATA}?aba=notas`, JSON.stringify({ filtro, n: await numerosDasNotas(page), h: await hash(page) }));
+      // ── B: o atalho "Notas (2)" do rodapé, com e sem algo digitado ──
+      await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(500);
+      await abrirEmpenhoDaLista(page, NE);
+      await quantidadeDoItem(page, 1, '3', D); await espera(300);
+      await clicarBotao(page, 'Notas (2)', D); await espera(500);
+      await page.waitForSelector('.acn-dialogo', { timeout: 5000 });
+      const pergunta = await page.$eval('.acn-dialogo', e => e.innerText.replace(/\s+/g, ' '));
+      confere('"Notas (2)" com algo digitado e não gravado pergunta antes ("se perde. Ver as notas mesmo assim?") e a janela do empenho segue aberta', /O que foi digitado ainda não foi gravado e se perde\. Ver as notas mesmo assim\?/.test(pergunta) && !!(await page.$(D)), pergunta);
+      await clicarBotao(page, 'Sim, continuar', '.acn-dialogo'); await espera(900);
+      confere('confirmando, a janela do empenho fecha e a aba das notas abre filtrada pelo 101', !(await page.$(D)) && (await abasDeDentro(page)).find(a => a.ativa).r === 'Notas fiscais' && (await valorDe(page, 'Empenho', '.acn-ct-painel')) === eid(1));
+      // ── C: o empenho com UMA nota (a frase no singular) ──
+      await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(500);
+      const NE2 = '2026NE000102', D2 = DIALOGO_DO_EMPENHO(NE2);
+      await abrirEmpenhoDaLista(page, NE2);
+      await clicarBotao(page, 'Cancelar este empenho', D2); await espera(500);
+      f = await faixaDaJanela(page, D2);
+      confere('o empenho com uma só nota diz "tem uma nota fiscal lançada (3001)" (no singular)', f.texto === 'O empenho 2026NE000102 tem uma nota fiscal lançada (3001). Cancele as notas dele primeiro (cada uma com o motivo) e depois cancele o empenho.' && f.botoes.includes('Ver as notas') && !(await page.$('.acn-dialogo')), JSON.stringify(f));
+      await clicarBotao(page, 'Cancelar', `${D2} .acn-modal-rodape`); await espera(300);
+      // ── D: a entrega ligada à nota ──
+      await abrirEntregas(page, NE);
+      const LISTA_E = JANELA_ENTREGAS(NE), FE = FORM_ENTREGA(1, NE);
+      await abrirEntregaDaLista(page, NE, 'Entrega 1', FE);
+      await clicarBotao(page, 'Cancelar esta entrega', FE); await espera(500);
+      const semPergunta2 = !(await page.$('.acn-dialogo'));
+      f = await faixaDaJanela(page, FE);
+      confere('"Cancelar esta entrega" da entrega ligada à nota 1001 NÃO pergunta o motivo: a faixa vermelha dá a frase do banco e não há botão; nada vai ao banco',
+        semPergunta2 && f.texto === 'A entrega 1 está ligada à nota fiscal 1001. Tire a ligação (editando a nota) ou cancele a nota antes de cancelar a entrega.' && f.botoes.length === 0 && chamadas(S, 'cancelar_entrega').length === 0, JSON.stringify(f));
+      await clicarBotao(page, 'Cancelar', `${FE} .acn-modal-rodape`); await espera(300);
+      await clicarBotao(page, 'Fechar', `${LISTA_E} .acn-modal-rodape`); await espera(300);
+      // ── E: tira a ligação editando a nota e a entrega passa a poder ser cancelada ──
+      await clicarAbaDeDentro(page, 'Notas fiscais'); await espera(500);
+      const J1 = JANELA_DA_NOTA('Nota 1001 (série 1)');
+      await abrirNotaDaLista(page, '1001', J1);
+      await escolher(page, 'Entrega que a nota cobre (opcional)', '', J1);
+      await gravarNaJanela(page, J1, 'Salvar alterações', 300);
+      await esperarSumir(page, J1); await espera(900);
+      const ult = chamadas(S, 'nota').slice(-1)[0];
+      confere('tirar a ligação (editando a nota) manda só "entrega_id" vazio ao banco; a linha da 1001 deixa de citar a entrega', !!ult && Object.keys(ult.corpo.p_dados).join() === 'entrega_id' && ult.corpo.p_dados.entrega_id === '' && (await linhasDasNotas(page)).find(r => r.celulas[0].startsWith('1001')).celulas[1] === '2026NE000101', JSON.stringify(ult));
+      await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(500);
+      await abrirEntregas(page, NE);
+      await abrirEntregaDaLista(page, NE, 'Entrega 1', FE);
+      await clicarBotao(page, 'Cancelar esta entrega', FE);
+      await esperarPergunta(page);
+      confere('sem a ligação, "Cancelar esta entrega" já chega à pergunta do motivo (desistir aqui não grava nada)', !!(await page.$('.acn-dialogo-campo')) && (await faixasVermelhas(page, FE)).length === 0, JSON.stringify(await faixasVermelhas(page, FE)));
+      await clicarBotao(page, 'Cancelar', '.acn-dialogo'); await espera(400);
+      confere('só uma gravação foi ao banco em todo o cenário (a correção da nota); as explicações da tela não gravam', gravadas(gravacoes).length === 1 && /licitacao_nota_gravar/.test(gravadas(gravacoes)[0].url), JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeNotas();
+    S.notas.find(n => n.id === nid(5)).situacao = 'cancelada';   // o 102 começa sem nota ativa
+    S.notas.find(n => n.id === nid(1)).entrega_id = null;        // a entrega 1 do 101 começa sem nota
+    await cenario('N10 A página estava velha: "outra pessoa" ligou uma nota à entrega e lançou uma nota no empenho depois da leitura; o banco recusa (LG042 e LE044) e "Fechar e ler de novo" faz a tela passar a explicar', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      const NE = '2026NE000101', LISTA_E = JANELA_ENTREGAS(NE), FE = FORM_ENTREGA(1, NE);
+      // ── A: a entrega ──
+      S.notas.find(n => n.id === nid(1)).entrega_id = gid(1);   // "outra pessoa" ligou a nota 1001 à entrega 1
+      let leituras = S.leituras;
+      await abrirEntregas(page, NE);
+      await abrirEntregaDaLista(page, NE, 'Entrega 1', FE);
+      await clicarBotao(page, 'Cancelar esta entrega', FE);
+      await esperarPergunta(page);
+      await page.type('.acn-dialogo-campo', 'Lançada por engano');
+      await clicarBotao(page, 'Confirmar', '.acn-dialogo'); await espera(900);
+      let f = await faixaDaJanela(page, FE);
+      confere('a tela não sabia da ligação (passou pela conferência de antes); o banco recusa (LG042) com a frase dele e "Fechar e ler de novo"', f.aberto && f.texto === 'A entrega 1 está ligada à nota fiscal 1001. Tire a ligação (editando a nota) ou cancele a nota antes de cancelar a entrega.' && JSON.stringify(f.botoes) === JSON.stringify(['Fechar e ler de novo']) && chamadas(S, 'cancelar_entrega').length === 1, JSON.stringify(f));
+      await clicarBotao(page, 'Fechar e ler de novo', `${FE} .acn-faixa`); await espera(1200);
+      confere('"Fechar e ler de novo" fecha a janela da entrega e a página lê tudo de novo', !(await page.$(FE)) && S.leituras > leituras, JSON.stringify({ aberto: !!(await page.$(FE)), antes: leituras, depois: S.leituras }));
+      for (const aberta of [LISTA_E]) if (await page.$(aberta)) { await clicarBotao(page, 'Fechar', `${aberta} .acn-modal-rodape`); await espera(300); }
+      // ── B: agora a tela sabe: a mesma tentativa já é explicada antes de perguntar ──
+      await abrirEntregas(page, NE);
+      await abrirEntregaDaLista(page, NE, 'Entrega 1', FE);
+      await clicarBotao(page, 'Cancelar esta entrega', FE); await espera(500);
+      f = await faixaDaJanela(page, FE);
+      confere('depois de ler de novo a tela já explica antes de perguntar o motivo (sem pergunta e sem nova ida ao banco)', !(await page.$('.acn-dialogo')) && /^A entrega 1 está ligada à nota fiscal 1001\./.test(f.texto) && chamadas(S, 'cancelar_entrega').length === 1, JSON.stringify(f));
+      await clicarBotao(page, 'Cancelar', `${FE} .acn-modal-rodape`); await espera(300);
+      await clicarBotao(page, 'Fechar', `${LISTA_E} .acn-modal-rodape`); await espera(300);
+      // ── C: o empenho ──
+      const NE2 = '2026NE000102', D2 = DIALOGO_DO_EMPENHO(NE2);
+      S.notas.push({ ...S.notas.find(n => n.id === nid(5)), id: nid(70), numero: '3002', situacao: 'ativa', motivo_cancelamento: null, cancelado_em: null, cancelado_por_nome: null });   // "outra pessoa" lançou a 3002 no 102
+      await abrirEmpenhoDaLista(page, NE2);
+      const rod = (await botoes(page, `${D2} .acn-modal-rodape`)).map(b => b.t);
+      confere('a janela do 102 não sabe da nota nova: o atalho diz só "Notas" (sem número)', JSON.stringify(rod) === JSON.stringify(['Cancelar este empenho', 'Entregas', 'Notas', 'Cancelar', 'Salvar alterações']), JSON.stringify(rod));
+      leituras = S.leituras;
+      await clicarBotao(page, 'Cancelar este empenho', D2);
+      await esperarPergunta(page);
+      await page.type('.acn-dialogo-campo', 'Pedido repetido pelo órgão');
+      await clicarBotao(page, 'Confirmar', '.acn-dialogo'); await espera(900);
+      f = await faixaDaJanela(page, D2);
+      confere('o banco recusa o cancelamento do empenho (LE044): a frase dele, com o número da nota, e "Fechar e ler de novo"', f.aberto && f.texto === 'O empenho 2026NE000102 tem uma nota fiscal lançada (3002). Cancele as notas dele primeiro (cada uma com o motivo) e depois cancele o empenho.' && JSON.stringify(f.botoes) === JSON.stringify(['Fechar e ler de novo']) && chamadas(S, 'cancelar').length === 1, JSON.stringify(f));
+      await clicarBotao(page, 'Fechar e ler de novo', `${D2} .acn-faixa`); await espera(1200);
+      const l2 = (await linhasDaTabela(page, 'Empenho (NE)')).find(x => x.celulas[0].startsWith(NE2));
+      confere('"Fechar e ler de novo" fecha a janela e a lista passa a mostrar "Notas (1)" no 102', !(await page.$(D2)) && S.leituras > leituras && l2.celulas[8] === 'Abrir Entregas Notas (1)', JSON.stringify(l2));
+      confere('o empenho segue ativo e só as duas tentativas recusadas foram ao banco', S.empenhos.find(e => e.id === eid(2)).situacao === 'ativo' && S.entregas.find(g => g.id === gid(1)).situacao === 'ativa' && gravadas(gravacoes).length === 2, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeNotas();
+    await cenario('N11 Leitura que falha: a aba das notas não diz "nenhuma nota" nem "zero"; com notas já na tela a leitura que falha mantém o que havia e avisa; "Tentar de novo" lê', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      const faixaDaAba = () => page.evaluate(() => { const f = document.querySelector('.acn-ct-painel .acn-faixa.tom-erro'); return f ? f.innerText.replace(/\s+/g, ' ').trim() : ''; });
+      const esperarFaixa = async () => { await page.waitForFunction(() => /Não foi possível ler as notas fiscais/.test(document.querySelector('.acn-ct-painel').innerText), { timeout: 30000 }); await espera(500); };
+      const lerDeNovoPeloIcone = () => page.evaluate(() => [...document.querySelectorAll('.acn-ct-painel .acn-ct-barra-acoes button')].find(b => b.getAttribute('aria-label') === 'Ler as notas de novo').click());
+      const botaoLancar = () => page.evaluate(() => { const b = [...document.querySelectorAll('.acn-ct-painel .acn-ct-barra-acoes button')].find(x => x.innerText.trim() === 'Lançar nota'); return b ? { off: b.disabled, title: b.getAttribute('title') } : null; });
+      // ── A: a primeira leitura falha ──
+      S.falharLeitura = true;
+      await abrirLink(page, `#/licitacoes/contrato/${ATA}?aba=notas`);
+      await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 });
+      await esperarFaixa();
+      const t = await page.$eval('.acn-ct-painel', e => e.innerText.replace(/\s+/g, ' '));
+      confere('a faixa vermelha diz que não foi possível ler as notas e que isso não quer dizer que não haja nenhuma; a tela NÃO diz "Nenhuma nota fiscal lançada ainda" e a lista manda olhar o aviso',
+        /Não foi possível ler as notas fiscais \(.+\)\. Isso não quer dizer que não haja nenhuma\./.test(t) && !/última leitura que deu certo/.test(t) && !/Nenhuma nota fiscal lançada ainda/.test(t) && /Não foi possível ler as notas \(veja o aviso acima\)\./.test(t) && /Tentar de novo/.test(t), t.slice(0, 600));
+      const k = await kpis(page);
+      confere('os números mostram "—" e "sem leitura" (nunca "0 notas ativas"; vale também para o Faturado)', k.length >= 3 && k.every(x => x.val === '—' && x.sub === 'sem leitura'), JSON.stringify(k));
+      const abas = await abasDeDentro(page);
+      const dadoDasNotas = await page.evaluate(() => [...document.querySelectorAll('.acn-ct-dado')].some(x => x.innerText.replace(/\s+/g, ' ').trim().startsWith('Notas fiscais')));
+      confere('a aba "Notas fiscais" não mostra contagem e o alto da página não afirma nada sobre as notas', abas.find(a => a.r === 'Notas fiscais').c === null && !dadoDasNotas, JSON.stringify({ abas, dadoDasNotas }));
+      const lanc = await botaoLancar();
+      confere('"Lançar nota" fica desligado e diz o porquê (a janela precisa dos empenhos e das entregas lidos)', !!lanc && lanc.off && lanc.title === 'Espere a leitura da página (ou use "Tentar de novo")', JSON.stringify(lanc));
+      await foto(page, 'notas_leitura_falhou');
+      // ── B: "Tentar de novo" ──
+      S.falharLeitura = false;
+      await clicarBotao(page, 'Tentar de novo', '.acn-ct-painel'); await espera(1500);
+      const k2 = await kpis(page), abas2 = await abasDeDentro(page);
+      confere('"Tentar de novo" lê: a faixa some, os números voltam (4 notas ativas, 1 paga), a aba mostra "4" e a tabela tem as 4 linhas',
+        !(await faixaDaAba()) && k2.length === 4 && k2[0].val === '4' && k2[2].val === '1' && abas2.find(a => a.r === 'Notas fiscais').c === '4' && (await numerosDasNotas(page)).length === 4, JSON.stringify({ k2, abas2 }));
+      const lanc2 = await botaoLancar();
+      confere('com a leitura feita, "Lançar nota" volta a ficar ligado', !!lanc2 && !lanc2.off, JSON.stringify(lanc2));
+      // ── C: a página já tem as notas e a leitura de agora falha ──
+      S.falharLeitura = true;
+      await lerDeNovoPeloIcone(); await esperarFaixa();
+      const t3 = await faixaDaAba(), k3 = await kpis(page);
+      confere('a leitura que falha com as notas na tela mantém a lista e os números e diz que o que aparece é da última leitura que deu certo',
+        /Não foi possível ler as notas fiscais \(.+\)\. Isso não quer dizer que não haja nenhuma; o que aparece abaixo é da última leitura que deu certo\./.test(t3) && (await numerosDasNotas(page)).length === 4 && k3.length === 4 && k3[0].val === '4' && k3.every(x => x.val !== '—' && x.sub !== 'sem leitura'), JSON.stringify({ t3, k3 }));
+      const lanc3 = await botaoLancar();
+      confere('e "Lançar nota" segue ligado (a página ainda tem os empenhos e as entregas da última leitura; o banco confere o carimbo de qualquer jeito)', !!lanc3 && !lanc3.off, JSON.stringify(lanc3));
+      // ── D: o banco responde, mas sem a lista de notas: vale como leitura que falhou ──
+      S.falharLeitura = false; S.semChaveDeNotas = true;
+      await clicarBotao(page, 'Tentar de novo', '.acn-ct-painel'); await espera(1500);
+      const t4 = await faixaDaAba();
+      confere('uma resposta sem a lista de notas não vira "nenhuma nota": a faixa diz "O banco não respondeu o que era esperado." e as 4 notas da última leitura seguem na tela',
+        /Não foi possível ler as notas fiscais \(O banco não respondeu o que era esperado\.\)/.test(t4) && (await numerosDasNotas(page)).length === 4, t4);
+      S.semChaveDeNotas = false;
+      await clicarBotao(page, 'Tentar de novo', '.acn-ct-painel'); await espera(1500);
+      confere('com o banco respondendo direito a faixa some', !(await faixaDaAba()) && (await kpis(page))[0].val === '4', await faixaDaAba());
+      // ── E: a PRIMEIRA leitura vem sem a lista de notas ──
+      S.semChaveDeNotas = true;
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 });
+      await esperarFaixa();
+      const k5 = await kpis(page);
+      confere('a primeira leitura sem a lista de notas também mostra "—" (nunca "0") e a faixa diz que o banco não respondeu o esperado',
+        k5.length >= 3 && k5.every(x => x.val === '—' && x.sub === 'sem leitura') && /O banco não respondeu o que era esperado\./.test(await faixaDaAba()), JSON.stringify({ k5, f: await faixaDaAba() }));
+      confere('nada foi gravado em nenhum momento', gravadas(gravacoes).length === 0, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidorDeNotas({ veValores: false });
+    await cenario('N12 Sem "Ver valores": a aba, a janela e o que vai ao banco não têm dinheiro nenhum (nem o valor da nota, nem o recebido)', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      const dado = await page.evaluate(() => [...document.querySelectorAll('.acn-ct-dado')].map(x => x.innerText.replace(/\s+/g, ' ').trim()).find(t => t.startsWith('Notas fiscais')));
+      confere('o alto da página resume as notas SEM o "faturado" e sem "R$" ("4 notas · 3 a receber (1 atrasada) · 1 paga")', !!dado && dado.includes('4 notas · 3 a receber (1 atrasada) · 1 paga') && !/faturado|R\$/.test(dado), dado);
+      await abrirAbaDasNotas(page);
+      const k = await kpis(page);
+      confere('os números são só três (sem "Faturado") e nenhum fala em dinheiro: "Pagas" diz "com o dia do pagamento registrado" e "A receber" não traz o valor', JSON.stringify(k) === JSON.stringify([
+        { rot: 'Notas ativas', val: '4', sub: '1 cancelada' },
+        { rot: 'A receber', val: '3', sub: '1 atrasada: o pagamento previsto já passou' },
+        { rot: 'Pagas', val: '1', sub: 'com o dia do pagamento registrado' },
+      ]), JSON.stringify(k));
+      const cab = await cabecalhos(page, 'Nota');
+      confere('a tabela não tem a coluna "Valor"', JSON.stringify(cab) === JSON.stringify(['Nota', 'Empenho', 'Emissão', 'Pagamento', 'Arquivos', 'Ações']), JSON.stringify(cab));
+      const l = await linhasDasNotas(page);
+      const esperadas = [
+        ['3001 ACN', '2026NE000102', br(dia(-3)), 'A receber sem data prevista', '—', 'Abrir Pagamento'],
+        ['1002 ACN', '2026NE000101', br(dia(-10)), `A receber previsto até ${br(dia(10))} · em 10 dias`, '—', 'Abrir Pagamento'],
+        ['2001 Detech', '2026NE000103', br(dia(-15)), `Paga em ${br(dia(-2))} · 3 dias depois do previsto`, 'PDF', 'Abrir'],
+        ['1001 · série 1 ACN', '2026NE000101 Entrega 1', br(dia(-20)), `Atrasada venceu em ${br(dia(-5))} · há 5 dias`, 'PDF XML', 'Abrir Pagamento'],
+      ];
+      confere('as 4 linhas são as mesmas, sem o valor e sem o "recebido" (a 2001 está paga, e a tela não afirma quanto entrou)', l.length === 4 && esperadas.every((e, i) => JSON.stringify(l[i].celulas) === JSON.stringify(e)), JSON.stringify(l.map(r => r.celulas)));
+      confere('nenhum "R$" aparece em toda a aba', !/R\$/.test(await page.$eval('.acn-ct-painel', e => e.innerText)));
+      await foto(page, 'notas_sem_valores');
+      // ── a janela de lançar ──
+      await abrirLancarNota(page);
+      const j0 = await lerJanelaDaNota(page, NOVA_NOTA);
+      confere('a janela de lançar tem só os nove campos que não são dinheiro (sem "Valor da nota" e sem "Valor recebido") e não fala em "R$"',
+        !!j0 && JSON.stringify(j0.lab) === JSON.stringify(['Empenho *', 'Entrega que a nota cobre (opcional)', 'Número da nota *', 'Série (opcional)', 'Empresa que emitiu *', 'Dia da emissão *', 'Pagamento previsto até', 'Pago em', 'Observação (opcional)'])
+        && !/R\$/.test(await textoDaJanela(page, NOVA_NOTA)), JSON.stringify(j0 && j0.lab));
+      await preencherNota(page, { empenho: eid(1), numero: '1500', emissao: dia(-1), previsto: dia(20) });
+      await gravarNaJanela(page, NOVA_NOTA, 'Lançar nota', 300);
+      await esperarSumir(page, NOVA_NOTA); await espera(800);
+      let ch = chamadas(S, 'nota'); const p = ch.length ? ch[0].corpo.p_dados : {};
+      confere('o que vai ao banco não leva chave de dinheiro nenhuma (nem "valor_total" nem "valor_pago") e a nota é lançada com o aviso verde',
+        ch.length === 1 && ch[0].corpo.p_id === null && p.numero === '1500' && p.empenho_id === eid(1) && !('valor_total' in p) && !('valor_pago' in p) && (await toasts(page)).some(x => /Nota 1500 lançada\./.test(x)), JSON.stringify(ch));
+      const nova = (await linhasDasNotas(page)).find(r => r.celulas[0].startsWith('1500'));
+      confere('a lista relida mostra a nota nova sem valor ("A receber previsto até … · em 20 dias") e a aba passa a contar 5',
+        !!nova && JSON.stringify(nova.celulas) === JSON.stringify(['1500 ACN', '2026NE000101', br(dia(-1)), `A receber previsto até ${br(dia(20))} · em 20 dias`, '—', 'Abrir Pagamento']) && (await abasDeDentro(page)).find(a => a.r === 'Notas fiscais').c === '5', JSON.stringify(nova));
+      // ── registrar o pagamento ──
+      const J2 = JANELA_DA_NOTA('Nota 1002');
+      await abrirNotaDaLista(page, '1002', J2, /^Pagamento$/);
+      const jp = await lerJanelaDaNota(page, J2);
+      confere('a janela do pagamento também não tem campo de dinheiro (só "Pago em")', !!jp && !jp.lab.some(x => /^Valor/.test(x)) && jp.lab.includes('Pago em'), JSON.stringify(jp && jp.lab));
+      await preencherNota(page, { pago: dia(-1) }, J2);
+      await gravarNaJanela(page, J2, 'Salvar alterações', 300);
+      await esperarSumir(page, J2); await espera(900);
+      ch = chamadas(S, 'nota');
+      const p2 = ch[1] ? ch[1].corpo.p_dados : {};
+      confere('registrar o pagamento manda só o dia (a chave pago_em), sem valor recebido', ch.length === 2 && Object.keys(p2).join() === 'pago_em' && p2.pago_em === dia(-1), JSON.stringify(ch[1]));
+      const k2 = await kpis(page);
+      confere('os números acompanham sem dinheiro: 5 notas ativas, 3 a receber (a atrasada continua) e 2 pagas', k2.length === 3 && k2[0].val === '5' && k2[1].val === '3' && k2[2].val === '2' && k2[2].sub === 'com o dia do pagamento registrado', JSON.stringify(k2));
+      // ── a nota paga ──
+      const J3 = JANELA_DA_NOTA('Nota 2001');
+      await abrirNotaDaLista(page, '2001', J3);
+      const j3 = await lerJanelaDaNota(page, J3);
+      confere('a nota paga abre sem os campos de dinheiro e sem "R$" em lugar nenhum da janela (o valor recebido dela existe no banco, mas não vem para quem não vê valores)',
+        !!j3 && !j3.lab.some(x => /^Valor/.test(x)) && !/R\$/.test(await textoDaJanela(page, J3)), JSON.stringify(j3 && j3.lab));
+      await clicarBotao(page, 'Cancelar', `${J3} .acn-modal-rodape`); await espera(300);
+      confere('só a função das notas foi chamada (2 gravações)', gravadas(gravacoes).length === 2 && gravadas(gravacoes).every(g => /licitacao_nota_gravar/.test(g.url)), JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  for (const [nome, largura, altura, toque] of [['celular 360', 360, 740, true], ['celular 390', 390, 844, true], ['tablet 820', 820, 1180, true], ['meia tela 960', 960, 900, false], ['tablet paisagem 1180', 1180, 820, true]]) {
+    const S = novoServidorDeNotas();
+    await cenario(`N13 Layout em ${nome}: a aba das notas e as janelas (lançar, nota aberta, nota cancelada e empenho com o atalho das notas) sem rolagem para o lado e com o rodapé à vista`, { largura, altura, toque, simular: S.simular, escritaSimulada: S.escrita }, async ({ page }) => {
+      const n = largura, NE = '2026NE000101', DE = DIALOGO_DO_EMPENHO(NE);
+      await abrirPagina(page, ATA); await abrirAbaDasNotas(page);
+      confere(`${nome}: aba "Notas fiscais" sem rolagem lateral da página`, await semRolagemLateral(page), await page.evaluate(() => document.documentElement.scrollWidth + ' x ' + innerWidth));
+      const barra = await page.evaluate(() => [...document.querySelectorAll('.acn-ct-painel .acn-ct-barra-acoes button')].map(b => { const r = b.getBoundingClientRect(); return { t: b.innerText.trim() || b.getAttribute('aria-label'), dentro: r.left >= -1 && r.right <= innerWidth + 1 }; }));
+      confere(`${nome}: os botões da barra da aba (ler de novo e "Lançar nota") ficam inteiros na tela`, barra.length === 2 && barra.every(b => b.dentro), JSON.stringify(barra));
+      const kp = await page.evaluate(() => [...document.querySelectorAll('.acn-ct-painel .acn-kpi')].map(k => { const r = k.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1; }));
+      confere(`${nome}: os quatro números cabem na largura`, kp.length === 4 && kp.every(Boolean), JSON.stringify(kp));
+      // as fotos mostram o que a conferência mede: primeiro os números e os filtros, depois a lista (no celular a tabela vira cartões)
+      await page.evaluate(() => document.querySelector('.acn-ct-painel').scrollIntoView()); await espera(300);
+      await foto(page, `layout_notas_${n}`);
+      await page.evaluate(() => { const c = document.querySelector('.acn-ct-painel .acn-ct-cartao'); if (c) c.scrollIntoView(); }); await espera(300);
+      await foto(page, `layout_notas_lista_${n}`);
+      // ── a janela de lançar ──
+      await abrirLancarNota(page);
+      let j = await dentroDaTelaDe(page, NOVA_NOTA);
+      confere(`${nome}: a janela "Lançar nota fiscal" cabe na tela, sem campo fora da moldura e com o rodapé à vista`, boaNaTela(j), JSON.stringify(j));
+      await foto(page, `layout_nota_nova_${n}`);
+      await clicarBotao(page, 'Cancelar', `${NOVA_NOTA} .acn-modal-rodape`); await espera(300);
+      // ── a nota aberta (a 1001 tem série, entrega, PDF, XML e histórico) ──
+      const J1 = JANELA_DA_NOTA('Nota 1001 (série 1)');
+      await abrirNotaDaLista(page, '1001', J1);
+      j = await dentroDaTelaDe(page, J1);
+      confere(`${nome}: a janela de uma nota com série, entrega, PDF e XML cabe na tela`, boaNaTela(j), JSON.stringify(j));
+      await foto(page, `layout_nota_aberta_${n}`);
+      await clicarBotao(page, 'Cancelar', `${J1} .acn-modal-rodape`); await espera(300);
+      // ── a nota cancelada (só leitura, com a faixa vermelha do motivo) ──
+      await clicarChip(page, 'Mostrar', 'Canceladas 1'); await espera(300);
+      const J0 = JANELA_DA_NOTA('Nota 1000 · cancelada');
+      await abrirNotaDaLista(page, '1000', J0);
+      j = await dentroDaTelaDe(page, J0);
+      confere(`${nome}: a janela da nota cancelada cabe na tela`, boaNaTela(j), JSON.stringify(j));
+      await foto(page, `layout_nota_cancelada_${n}`);
+      await clicarBotao(page, 'Fechar', `${J0} .acn-modal-rodape`); await espera(300);
+      await clicarChip(page, 'Mostrar', 'Ativas 4'); await espera(300);
+      // ── a janela do empenho, com os cinco botões no rodapé ──
+      await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(500);
+      confere(`${nome}: a lista de empenhos (com o atalho "Notas") sem rolagem lateral da página`, await semRolagemLateral(page), await page.evaluate(() => document.documentElement.scrollWidth + ' x ' + innerWidth));
+      await abrirEmpenhoDaLista(page, NE);
+      const rod = (await botoes(page, `${DE} .acn-modal-rodape`)).map(b => b.t);
+      confere(`${nome}: o rodapé do empenho tem os cinco botões (com "Notas (2)")`, JSON.stringify(rod) === JSON.stringify(['Cancelar este empenho', 'Entregas (1)', 'Notas (2)', 'Cancelar', 'Salvar alterações']), JSON.stringify(rod));
+      j = await dentroDaTelaDe(page, DE);
+      confere(`${nome}: a janela do empenho cabe na tela com os cinco botões do rodapé à vista`, boaNaTela(j), JSON.stringify(j));
+      await clicarBotao(page, 'Cancelar este empenho', DE); await espera(500);
+      j = await dentroDaTelaDe(page, DE);
+      const fx = await faixaDaJanela(page, DE);
+      confere(`${nome}: com a faixa vermelha que explica por que o empenho não se cancela (e o botão "Ver as notas"), a janela continua cabendo na tela`, boaNaTela(j) && fx.botoes.includes('Ver as notas'), JSON.stringify({ j, fx }));
+      await foto(page, `layout_empenho_notas_${n}`);
+      await clicarBotao(page, 'Cancelar', `${DE} .acn-modal-rodape`); await espera(300);
+      confere(`${nome}: de volta à lista, sem rolagem lateral`, await semRolagemLateral(page));
     });
   }
 

@@ -3,14 +3,16 @@
 // "Entregas" abre a janela com o que falta de cada item e as entregas já feitas (o alerta de prazo no Calendário é do banco: 15 e 5 dias antes da data limite, enquanto faltar entregar).
 // O saldo de cada item mora na aba "Itens e saldo" e é conta de leitura sobre os empenhos ATIVOS: cancelar um empenho devolve o saldo, e a adesão (carona) tem conta própria
 // (painel abaixo), contra os limites da ata, que só AVISAM. Dinheiro só com "Ver valores" (decisão de 30/11/2026). Os itens e os empenhos chegam lidos da página (uma leitura só para as duas abas).
+// L4b (01/12/2026): o botão "Notas" de cada empenho leva à aba "Notas fiscais" já filtrada por ele (com a conta das notas ativas do empenho); as notas chegam lidas na mesma leitura da página.
 import React, { useMemo, useState } from 'react';
-import { mdiEyeOutline, mdiPencilOutline, mdiPlus, mdiRefresh, mdiTruckDeliveryOutline } from '@mdi/js';
+import { mdiEyeOutline, mdiPencilOutline, mdiPlus, mdiReceiptTextOutline, mdiRefresh, mdiTruckDeliveryOutline } from '@mdi/js';
 import { Botao, Chips, Faixa, Selo, hojeISO } from './Interface';
 import { CampoRotulado } from './CampoRotulado';
 import { ModalDoEmpenho } from './ContratosEmpenhoForm';
 import { ModalDasEntregas } from './ContratosEntregasForm';
 import { resumoDasEntregas, situacaoDaEntrega, textoDaSituacaoDeEntrega } from './ContratosEntregas';
 import { dataBR, fmtReais, type Instrumento } from './ContratosAtas';
+import { notasAtivasPorEmpenho, type Nota } from './ContratosNotas';
 import {
   FORMAS_DO_EMPENHO, contaDaAdesao, contasDosItens, distanciaDoDia, empenhoCombinaComABusca, ordenarItens, origemDoEmpenho, proximoPrazoDosEmpenhos, qtdBR,
   resumoDasLinhasDoEmpenho, rotuloDoItem, valorDoEmpenho,
@@ -22,6 +24,8 @@ type Props = {
   instrumento: Instrumento;
   itens: ItemDoInstrumento[];
   empenhos: Empenho[];
+  /** As notas fiscais da ata (só para contar as de cada empenho no botão "Notas"). */
+  notas: Nota[];
   /** A leitura disse que a pessoa vê valores (o preço do item e da linha vem junto). */
   verValores: boolean;
   podeEditar: boolean;
@@ -31,9 +35,11 @@ type Props = {
   aoRecarregar: () => void;
   /** Pula para a aba "Itens e saldo" (quando ainda não há item para empenhar). */
   aoIrParaItens: () => void;
+  /** Abre a aba "Notas fiscais" já filtrada por este empenho. */
+  aoVerNotas: (empenhoId: string) => void;
 };
 
-export function ContratosEmpenhosTab({ instrumento, itens, empenhos, verValores, podeEditar, carregando, erro, aoRecarregar, aoIrParaItens }: Props) {
+export function ContratosEmpenhosTab({ instrumento, itens, empenhos, notas, verValores, podeEditar, carregando, erro, aoRecarregar, aoIrParaItens, aoVerNotas }: Props) {
   const hoje = hojeISO();
   const [busca, setBusca] = useState('');
   const [mostrar, setMostrar] = useState<'ativos' | 'cancelados' | 'todos'>('ativos');
@@ -55,6 +61,7 @@ export function ContratosEmpenhosTab({ instrumento, itens, empenhos, verValores,
   const proximo = useMemo(() => proximoPrazoDosEmpenhos(empenhos, hoje, e => situacaoDaEntrega(e, hoje).aberto), [empenhos, hoje]);
   const resumoEntregas = useMemo(() => resumoDasEntregas(empenhos, hoje), [empenhos, hoje]);
   const situacoes = useMemo(() => new Map(empenhos.map(e => [e.id, situacaoDaEntrega(e, hoje)])), [empenhos, hoje]);
+  const notasPorEmpenho = useMemo(() => notasAtivasPorEmpenho(notas), [notas]);
   const empenhoDasEntregas = entregasDe ? empenhos.find(e => e.id === entregasDe) ?? null : null;
   const valorDosAtivos = useMemo(() => {
     let total = 0, semPreco = 0;
@@ -216,6 +223,8 @@ export function ContratosEmpenhosTab({ instrumento, itens, empenhos, verValores,
                               title={cancelado || !podeEditar ? `Ver o empenho ${e.numero_ne}` : `Abrir o empenho ${e.numero_ne}`}>{cancelado || !podeEditar ? 'Ver' : 'Abrir'}</Botao>
                             {!cancelado && <Botao pequeno variante="discreto" icone={mdiTruckDeliveryOutline} onClick={() => setEntregasDe(e.id)}
                               title={`Ver e registrar as entregas do empenho ${e.numero_ne}`}>Entregas{s && s.entregasAtivas ? ` (${s.entregasAtivas})` : ''}</Botao>}
+                            {!cancelado && <Botao pequeno variante="discreto" icone={mdiReceiptTextOutline} onClick={() => aoVerNotas(e.id)}
+                              title={`Ver e lançar as notas fiscais do empenho ${e.numero_ne}`}>Notas{notasPorEmpenho.get(e.id) ? ` (${notasPorEmpenho.get(e.id)})` : ''}</Botao>}
                           </div>
                         </td>
                       </tr>
@@ -229,12 +238,13 @@ export function ContratosEmpenhosTab({ instrumento, itens, empenhos, verValores,
       </div>
 
       {aberto && (
-        <ModalDoEmpenho instrumento={instrumento} itens={itens} empenhos={empenhos} empenho={aberto === 'novo' ? null : aberto} verValores={verValores} podeEditar={podeEditar}
+        <ModalDoEmpenho instrumento={instrumento} itens={itens} empenhos={empenhos} empenho={aberto === 'novo' ? null : aberto} verValores={verValores} podeEditar={podeEditar} notas={notas}
           aoConcluir={depoisDeGravar} aoAtualizarSaldos={aoRecarregar} aoReler={() => { setAberto(null); aoRecarregar(); }} aoFechar={() => setAberto(null)}
-          aoVerEntregas={aberto === 'novo' ? undefined : () => { const id = aberto.id; setAberto(null); setEntregasDe(id); }} />
+          aoVerEntregas={aberto === 'novo' ? undefined : () => { const id = aberto.id; setAberto(null); setEntregasDe(id); }}
+          aoVerNotas={aberto === 'novo' ? undefined : () => { const id = aberto.id; setAberto(null); aoVerNotas(id); }} />
       )}
       {empenhoDasEntregas && (
-        <ModalDasEntregas instrumento={instrumento} itens={itens} empenho={empenhoDasEntregas} podeEditar={podeEditar} aoRecarregar={aoRecarregar} aoFechar={() => setEntregasDe(null)} />
+        <ModalDasEntregas instrumento={instrumento} itens={itens} empenho={empenhoDasEntregas} podeEditar={podeEditar} notas={notas} aoRecarregar={aoRecarregar} aoFechar={() => setEntregasDe(null)} />
       )}
     </div>
   );
