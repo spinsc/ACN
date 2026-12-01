@@ -79,7 +79,7 @@ export default function KanbanColuna({
   // Visual do guia: coluna neutra, a cor da etapa fica só no ponto do cabeçalho
   // (`fundo` continua aceito por compatibilidade, mas não pinta mais a coluna).
   return (
-    <div className="acn-kcol" style={{ flex: `1 1 ${larguraMin}px`, minWidth: larguraMin, maxWidth: 420 }}>
+    <div className="acn-kcol acn-kcol-kb" style={{ flex: `1 1 ${larguraMin}px`, minWidth: larguraMin }}>
 
       <div className="acn-kcab">
         <i style={{ background: cor }} />
@@ -87,14 +87,8 @@ export default function KanbanColuna({
         <em>{contagem ?? total}</em>
       </div>
 
-      <div ref={refLista} className="acn-klista"
-        style={{
-          maxHeight: maxAltura || undefined,
-          overflowY: maxAltura ? 'auto' : 'visible',
-          // Reserva o espaço da barra desde sempre: sem isto ela aparece, o
-          // card fica mais estreito, o texto quebra diferente e a altura medida
-          // muda — a coluna ficaria piscando.
-          scrollbarGutter: 'stable' }}>
+      <div ref={refLista} className={'acn-klista' + (maxAltura ? ' rola' : '')}
+        style={maxAltura ? { maxHeight: maxAltura } : undefined}>
         {total === 0 ? (
           <div className="acn-kvazio">{vazio}</div>
         ) : itens.map(renderCard)}
