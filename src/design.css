@@ -8042,3 +8042,41 @@ html body .acn-selbusca-campo { width: 100%; box-sizing: border-box; }
 .acn-selbusca-det { font-size: 11px; color: var(--acn-muted); }
 .acn-selbusca-nada, .acn-selbusca-rodape { padding: 8px 10px; font-size: 12px; color: var(--acn-muted); }
 .acn-selbusca-rodape { background: var(--acn-surface-2); }
+/* Resíduos de `style` fixo · 12e106 (01/12/2026): o que era inline em Relatórios, RH, Licitações, Setor, Centro de custo e no quadro Kanban */
+.acn-rh-pct-tipos { display: flex; gap: 8px; flex-wrap: wrap; }
+/* A letra era `fontSize: 11` inline; a escala de letras (início do arquivo) eleva 11 px inline para 13 px, então a tela já mostrava 13 px: a classe diz o que a pessoa via. */
+.acn-rh-pct-tipo { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+html body .acn-input.acn-rh-pct-campo { width: 90px; }
+.acn-acoes-linha.acn-rel-markup { justify-content: flex-start; gap: 5px; }
+/* O Icone põe display:block inline (ganharia de qualquer classe): o elo vai num span, que dá a mesma geometria do svg inline-block de antes. */
+.acn-rel-elo { display: inline-block; vertical-align: -2px; margin-right: 4px; }
+.acn-rel-chips { margin-bottom: 12px; }
+.acn-sd-anexo { display: inline-flex; flex-direction: column; gap: 2px; }
+.acn-sd-anexo-desc { white-space: pre-wrap; }
+.acn-rti.cheio { width: 100%; }
+/* Os editores de texto das Licitações eram `fontSize: 11` inline e a escala de letras os mostrava com 13 px; a classe diz isso (o padrão do editor é 12 px). */
+.acn-rti.letra-padrao { font-size: 13px; }
+/* A marca de 80% da barra de consumo do centro de custo: o limite do aviso amarelo (a faixa 'atencao' em CentroCustoPainel.tsx). */
+.acn-cc-consumo-marca { left: 80%; }
+/* Coluna do quadro Kanban: a largura mínima vem das propriedades (inline); o teto de 420 px, o corte da lista e a reserva da barra de rolagem são fixos. */
+.acn-kcol.acn-kcol-kb { max-width: 420px; }
+/* Reserva o espaço da barra desde sempre: sem isto ela aparece, o card fica mais estreito, o texto quebra diferente e a altura medida muda: a coluna ficaria piscando. */
+.acn-klista { scrollbar-gutter: stable; }
+.acn-klista.rola { overflow-y: auto; }
+/* Mais resíduos de `style` fixo · 12e107 (01/12/2026) */
+.acn-app-carregando { display: flex; justify-content: center; align-items: center; min-height: 100vh; background-color: #f5f5f5; }
+.acn-app-carregando-txt { font-size: 14px; color: #666; }
+.acn-menu-item .acn-menu-vazio { width: 16px; }
+.acn-dialogo-texto { min-width: 0; flex: 1; }
+.acn-linkify { color: #2563eb; text-decoration: underline; word-break: break-all; }
+/* No escuro o link inline tinha a cor trocada pela tabela de cores do DashboardTab (a regra só vê `style` inline; o resultado na tela era #93c5fd): a classe diz a mesma cor. */
+body.dark .acn-linkify { color: #93c5fd; }
+/* A mensagem de erro do histórico de permissões era `color: var(--acn-bad)` inline; no escuro a regra `body.dark .acn-empty { color: ... !important }` vencia o inline e a mensagem saía CINZA. Agora é vermelha nos dois temas (alerta é vermelho). */
+html body:not(.dark) .acn-empty.erro { color: var(--acn-bad); }
+body.dark .acn-empty.erro { color: #fca5a5 !important; }
+.acn-hp-mais { padding: 8px; }
+.acn-nop-rot-leve { font-weight: 400; }
+.acn-vcd-sel.acn-nop-veic-un { min-width: 0; }
+.acn-sac-agenda { padding: 12px 12px 0; }
+html body .acn-input.acn-cmo-encargos { max-width: 140px; }
+.acn-crm-coluna-rol.rola { overflow-y: auto; }

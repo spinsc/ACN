@@ -11,9 +11,11 @@ import {
   fraseDoEvento, totaisDeCustos, pecasPendentes, diaLocalDoCarimbo, diasParada, estaParada, ultimaMovimentacao, etapaDaGarantia, ROTULOS_ETAPA_GARANTIA, SITUACOES_GARANTIA,
   SITUACOES_PECA, TIPOS_AUTORIZACAO, ehGerenteG, PRAZO_PARADO_DIAS,
 } from './GarantiaModelo';
+import type { FichaG, ItemG } from './GarantiaDominio';
+import type { UsuarioParcial } from './UsuarioLogado';
 
 /** Quem vê o relatório: a gerência e o Admin. */
-export const podeVerRelatorioGarantia = (u: unknown) => ehGerenteG(u);
+export const podeVerRelatorioGarantia = (u: UsuarioParcial) => ehGerenteG(u);
 
 const UM_DIA = 86400000;
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -35,7 +37,7 @@ const lista = (v: any) => (Array.isArray(v) ? v : []);
  * O modelo do relatório. `fichas` = todos os atendimentos; `qualquerDia` = um dia da semana escolhida; `hoje` = AAAA-MM-DD.
  * Devolve o resumo em números e as seções (cada uma com cabeçalho, linhas e um texto explicando o critério).
  */
-export function montarRelatorio(fichas: unknown[], qualquerDia: string, hoje: string, { emitidoPor = '', agora = new Date() }: any = {}) {
+export function montarRelatorio(fichas: FichaG[], qualquerDia: string, hoje: string, { emitidoPor = '', agora = new Date() }: { emitidoPor?: string; agora?: Date } = {}) {
   const { inicio, fim } = semanaDe(qualquerDia);
   const naSemana = (d: string) => !!d && d >= inicio && d <= fim;
   const todas = lista(fichas);
@@ -49,7 +51,7 @@ export function montarRelatorio(fichas: unknown[], qualquerDia: string, hoje: st
   const emAberto = todas.filter(g => g.situacao === 'aberto');
   const parados = emAberto.filter(g => estaParada(g, hoje)).sort((a, b) => diasParada(b, hoje) - diasParada(a, hoje));
 
-  const pecas = emAberto.flatMap(g => pecasPendentes(g, hoje).map((p: unknown) => ({ g, p }))).sort((a, b) => b.p.dias - a.p.dias);
+  const pecas = emAberto.flatMap(g => pecasPendentes(g, hoje).map((p: ItemG) => ({ g, p }))).sort((a, b) => b.p.dias - a.p.dias);
   const pedidos = emAberto.flatMap(g => lista(g.autorizacoes).filter((a) => a.status === 'pedida').map((a) => ({ g, a })))
     .map(x => ({ ...x, dias: Math.max(0, Math.floor((ms(hoje) - ms(diaLocalDoCarimbo(x.a.pedida_em) || hoje)) / UM_DIA)) })).sort((a, b) => b.dias - a.dias);
 
@@ -61,12 +63,12 @@ export function montarRelatorio(fichas: unknown[], qualquerDia: string, hoje: st
   const tecnicos = Object.keys(horasPorTecnico).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const totalHoras = r2(tecnicos.reduce((s, t) => s + horasPorTecnico[t], 0));
 
-  const custoDe = (g: unknown) => totaisDeCustos(g);
+  const custoDe = (g: FichaG) => totaisDeCustos(g);
   const custoConsiderado = r2(movimentados.filter(g => g.situacao !== 'cancelado').reduce((s, g) => s + custoDe(g).considerado, 0));
   const custoEmpresa = r2(movimentados.filter(g => g.situacao !== 'cancelado').reduce((s, g) => s + custoDe(g).porPagador.empresa, 0));
   const horasDaFicha = (g: any) => r2(lista(g.apontamentos).reduce((s: number, a: any) => s + Number(a.horas || 0), 0));
   const etapaTxt = (g: any) => (g.situacao === 'aberto' ? ROTULOS_ETAPA_GARANTIA[etapaDaGarantia(g)] : '—');
-  const ultimo = (g: unknown) => { const u = ultimaMovimentacao(g); return u.evento ? `${fraseDoEvento(u.evento)} (${dataBR(u.dia)})` : dataBR(u.dia); };
+  const ultimo = (g: FichaG) => { const u = ultimaMovimentacao(g); return u.evento ? `${fraseDoEvento(u.evento)} (${dataBR(u.dia)})` : dataBR(u.dia); };
 
   const resumo = [
     { rotulo: 'Abertos na semana', valor: String(abertosNaSemana.length) },

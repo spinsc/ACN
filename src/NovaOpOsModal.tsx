@@ -1172,7 +1172,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   e é o que a Logística vê na cotação. Cidade, UF e CEP acima passam a ser obrigatórios junto. */}
               {form.tipo === 'OP' && exigeEnderecoCompleto(form.tipo_projeto, fluxoEf, form.frete_responsavel) && (
                 <div className="acn-nop-frete-box">
-                  <div className="acn-nop-rot">📍 Endereço de entrega * <span style={{ fontWeight: 400 }}>— a Logística cota o frete com estes dados; confira com o cliente</span></div>
+                  <div className="acn-nop-rot">📍 Endereço de entrega * <span className="acn-nop-rot-leve">— a Logística cota o frete com estes dados; confira com o cliente</span></div>
                   <div className="acn-nop-gr g211">
                     <div>
                       <div className="acn-nop-rot">Rua *</div>
@@ -1277,7 +1277,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                           padrão, e o nome do veículo empurrava a Placa para
                           fora da tela. */}
                       {mostraVeiculoDaUnidade(i) ? (
-                        <SelectVeiculo compacto style={{ minWidth: 0 }}
+                        <SelectVeiculo compacto className="acn-nop-veic-un"
                           valor={v.veiculo_id || ''} currentUser={currentUser}
                           recarregarEm={form.veiculo_id}
                           onChange={(id: any, ficha: any) => {

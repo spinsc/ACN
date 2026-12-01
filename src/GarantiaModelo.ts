@@ -9,45 +9,47 @@
 // Atendimento não se apaga: edita enquanto aberto, cancela com motivo e reabre. O encerramento é da G6.
 // ─────────────────────────────────────────────────────────────────────────────
 import { telefoneComFormatoValido } from './Telefone';
+import type { FichaG, ItemG, RegistroG } from './GarantiaDominio';
+import type { UsuarioParcial } from './UsuarioLogado';
 
 export const ORIGENS_GARANTIA: Record<string, string> = { op: 'OP', os: 'OS do SAC', nf: 'Nota fiscal da venda' };
 export const SITUACOES_GARANTIA: Record<string, string> = { aberto: 'Aberto', encerrado: 'Encerrado', cancelado: 'Cancelado' };
 
-const semAcento = (t: any) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-const mesmoEmail = (a: any, b: any) => !!String(a || '').trim() && String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+const semAcento = (t: unknown) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const mesmoEmail = (a: unknown, b: unknown) => !!String(a || '').trim() && String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
 // placa e chassi sempre em maiúscula e sem espaço, traço ou ponto (como o banco guarda e como se confere)
-export const normalizarPlaca = (v: any) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-export const normalizarChassi = (v: any) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const normalizarPlaca = (v: unknown) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const normalizarChassi = (v: unknown) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 export const PLACA_VALIDA = /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/;      // modelo antigo (ABC1234) e Mercosul (ABC1D23)
 export const CHASSI_VALIDO = /^[A-HJ-NPR-Z0-9]{17}$/;               // 17 caracteres, sem I, O e Q
 
 // ── quem pode o quê ─────────────────────────────────────────────────────────────────────────────────────────
-export const ehAdminG = (u: any) => String(u?.perfil || '').trim() === 'Admin';
-export const ehGerenteG = (u: any) => ehAdminG(u) || /^gerente/i.test(String(u?.perfil || '').trim());
+export const ehAdminG = (u: UsuarioParcial) => String(u?.perfil || '').trim() === 'Admin';
+export const ehGerenteG = (u: UsuarioParcial) => ehAdminG(u) || /^gerente/i.test(String(u?.perfil || '').trim());
 /** Abre: Admin, qualquer gerente, o Comercial, o SAC e quem tem a aba SAC liberada. */
-export function podeAbrirGarantia(u: any): boolean {
+export function podeAbrirGarantia(u: UsuarioParcial): boolean {
   if (!u) return false;
   if (ehGerenteG(u)) return true;
   const perfil = semAcento(u.perfil);
   if (perfil === 'comercial' || perfil === 'sac') return true;
   return Array.isArray(u.abas_permitidas) && u.abas_permitidas.includes('sac');
 }
-const ehAutor = (g: any, u: any) => mesmoEmail(g?.aberto_por_email, u?.email);
-const ehResponsavel = (g: any, u: any) => mesmoEmail(g?.responsavel?.email, u?.email);
-const ehCopiado = (g: any, u: any) => (Array.isArray(g?.copiados) ? g.copiados : []).some((p: any) => mesmoEmail(p?.email, u?.email));
+const ehAutor = (g: FichaG, u: UsuarioParcial) => mesmoEmail(g?.aberto_por_email, u?.email);
+const ehResponsavel = (g: FichaG, u: UsuarioParcial) => mesmoEmail(g?.responsavel?.email, u?.email);
+const ehCopiado = (g: FichaG, u: UsuarioParcial) => (Array.isArray(g?.copiados) ? g.copiados : []).some((p: ItemG) => mesmoEmail(p?.email, u?.email));
 /** Vê: quem abriu, o responsável, os copiados e o Admin. */
-export const podeVerGarantia = (g: any, u: any) => !!u && (ehAdminG(u) || ehAutor(g, u) || ehResponsavel(g, u) || ehCopiado(g, u));
+export const podeVerGarantia = (g: FichaG, u: UsuarioParcial) => !!u && (ehAdminG(u) || ehAutor(g, u) || ehResponsavel(g, u) || ehCopiado(g, u));
 /** Edita, cancela e reabre: quem abriu, o responsável e a gerência. */
-export const podeMexerNaGarantia = (g: any, u: any) => !!u && (ehGerenteG(u) || ehAutor(g, u) || ehResponsavel(g, u));
+export const podeMexerNaGarantia = (g: FichaG, u: UsuarioParcial) => !!u && (ehGerenteG(u) || ehAutor(g, u) || ehResponsavel(g, u));
 
 // ── validação da abertura ───────────────────────────────────────────────────────────────────────────────────
-const diaValido = (v: any) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !isNaN(Date.parse(String(v) + 'T00:00:00Z'));
+const diaValido = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !isNaN(Date.parse(String(v) + 'T00:00:00Z'));
 
 /** Lista (em português, para a pessoa) tudo que impede de gravar; vazia = pode gravar. `hoje` é AAAA-MM-DD. */
-export function validarGarantia(c: any, hoje: string): string[] {
+export function validarGarantia(c: RegistroG, hoje: string): string[] {
   const erros: string[] = [];
-  const vazio = (v: any) => !String(v ?? '').trim();
+  const vazio = (v: unknown) => !String(v ?? '').trim();
   if (vazio(c.cliente_nome)) erros.push('o nome do cliente');
   if (vazio(c.cliente_contato)) erros.push('o contato do cliente (telefone ou e-mail)');
   // 04/11/2026: contato só com números é telefone e precisa ser completo (DDD + número); com "@" ou letras vale como e-mail e não é conferido aqui
@@ -65,17 +67,17 @@ export function validarGarantia(c: any, hoje: string): string[] {
   if (!diaValido(c.data_ocorrencia)) erros.push('a data da ocorrência');
   else if (String(c.data_ocorrencia) > hoje) erros.push('a data da ocorrência (não pode ser no futuro)');
   if (!c.responsavel?.email || vazio(c.responsavel?.nome)) erros.push('o responsável pelo atendimento');
-  const copiados = Array.isArray(c.copiados) ? c.copiados.filter((p: any) => p?.email) : [];
+  const copiados = Array.isArray(c.copiados) ? c.copiados.filter((p: ItemG) => p?.email) : [];
   if (!copiados.length) erros.push('quem é copiado (ao menos uma pessoa)');
   return erros;
 }
 
 /** O que vai ao banco: texto aparado, placa e chassi normalizados, só os campos da ficha. */
-export function cargaDaGarantia(c: any) {
-  const t = (v: any) => String(v ?? '').trim();
-  const pessoa = (p: any) => ({ email: t(p?.email), nome: t(p?.nome) || t(p?.email) });
-  const copiados: any[] = [];
-  (Array.isArray(c.copiados) ? c.copiados : []).filter((p: any) => p?.email).forEach((p: any) => { if (!copiados.some(x => mesmoEmail(x.email, p.email))) copiados.push(pessoa(p)); });
+export function cargaDaGarantia(c: RegistroG) {
+  const t = (v: unknown) => String(v ?? '').trim();
+  const pessoa = (p: ItemG) => ({ email: t(p?.email), nome: t(p?.nome) || t(p?.email) });
+  const copiados: ItemG[] = [];
+  (Array.isArray(c.copiados) ? c.copiados : []).filter((p: ItemG) => p?.email).forEach((p: ItemG) => { if (!copiados.some(x => mesmoEmail(x.email, p.email))) copiados.push(pessoa(p)); });
   return {
     cliente_nome: t(c.cliente_nome), cliente_contato: t(c.cliente_contato),
     veiculo_id: t(c.veiculo_id) || null, veiculo_nome: t(c.veiculo_nome),
@@ -88,32 +90,32 @@ export function cargaDaGarantia(c: any) {
 }
 
 // ── histórico e edição ──────────────────────────────────────────────────────────────────────────────────────
-export const evento = (tipo: string, u: any, texto: string | null, agora: string) => ({ em: agora, por: u?.nome || '', tipo, texto: texto || null });
+export const evento = (tipo: string, u: UsuarioParcial, texto: string | null, agora: string) => ({ em: agora, por: u?.nome || '', tipo, texto: texto || null });
 export const FRASES_GARANTIA: Record<string, string> = { aberto: 'Atendimento aberto', os_gerada: 'Ordem de serviço gerada', editado: 'Dados alterados', cancelado: 'Atendimento cancelado', reaberto: 'Atendimento reaberto', encerrado: 'Atendimento encerrado',
   avaliacao: 'Avaliação técnica registrada', fornecedor: 'Fornecedor', execucao: 'Quem executa definido', peca_pedida: 'Peça pedida ao Compras',
   custos: 'Quadro de custos alterado', alinhamento: 'Alinhamento com o cliente', autorizacao_pedida: 'Autorização pedida à direção', autorizacao_aprovada: 'Direção aprovou',
   autorizacao_negada: 'Direção negou', autorizacao_cancelada: 'Pedido de autorização cancelado',
   peca_adicionada: 'Peça em garantia cadastrada', peca_movimento: 'Peça em garantia', peca_movimento_desfeito: 'Movimento de peça desfeito', peca_removida: 'Peça tirada da ficha', apontamentos: 'Apontamentos alterados', mudanca_projeto: 'Mudança pedida no projeto do Desenvolvimento' };
-export const fraseDoEvento = (e: any) => (FRASES_GARANTIA[e.tipo] || e.tipo) + (e.texto && e.tipo !== 'aberto' ? `: ${e.texto}` : '');
+export const fraseDoEvento = (e: ItemG) => (FRASES_GARANTIA[e.tipo] || e.tipo) + (e.texto && e.tipo !== 'aberto' ? `: ${e.texto}` : '');
 
 const ROTULOS_CAMPO: Record<string, string> = {
   cliente_nome: 'nome do cliente', cliente_contato: 'contato do cliente', veiculo_nome: 'veículo', placa: 'placa', chassi: 'chassi', origem_tipo: 'origem', origem_ref: 'origem',
   descricao_falha: 'descrição da falha', data_ocorrencia: 'data da ocorrência', responsavel: 'responsável', copiados: 'copiados',
 };
 /** Os campos (em português, sem repetir) que mudaram entre a ficha gravada e a nova carga. */
-export function camposAlterados(antes: any, depois: any): string[] {
+export function camposAlterados(antes: RegistroG, depois: RegistroG): string[] {
   const nomes: string[] = [];
   for (const k of Object.keys(ROTULOS_CAMPO)) {
-    const a = k === 'responsavel' ? antes?.responsavel?.email : k === 'copiados' ? (antes?.copiados || []).map((p: any) => String(p.email).toLowerCase()).sort().join(',') : (antes?.[k] ?? '');
-    const b = k === 'responsavel' ? depois?.responsavel?.email : k === 'copiados' ? (depois?.copiados || []).map((p: any) => String(p.email).toLowerCase()).sort().join(',') : (depois?.[k] ?? '');
+    const a = k === 'responsavel' ? antes?.responsavel?.email : k === 'copiados' ? (antes?.copiados || []).map((p: ItemG) => String(p.email).toLowerCase()).sort().join(',') : (antes?.[k] ?? '');
+    const b = k === 'responsavel' ? depois?.responsavel?.email : k === 'copiados' ? (depois?.copiados || []).map((p: ItemG) => String(p.email).toLowerCase()).sort().join(',') : (depois?.[k] ?? '');
     if (String(a ?? '') !== String(b ?? '') && !nomes.includes(ROTULOS_CAMPO[k])) nomes.push(ROTULOS_CAMPO[k]);
   }
   return nomes;
 }
 
-const copiar = (v: any) => JSON.parse(JSON.stringify(v ?? null));
+const copiar = (v: unknown) => JSON.parse(JSON.stringify(v ?? null));
 
-export function aplicarEdicao(g: any, novos: any, u: any, hoje: string, agora: string) {
+export function aplicarEdicao(g: FichaG, novos: RegistroG, u: UsuarioParcial, hoje: string, agora: string) {
   if (g.situacao !== 'aberto') return { erro: 'Só o atendimento aberto pode ser editado. Reabra antes, se for o caso.' };
   if (!podeMexerNaGarantia(g, u)) return { erro: 'Só quem abriu, o responsável ou a gerência edita o atendimento.' };
   const erros = validarGarantia(novos, hoje);
@@ -126,7 +128,7 @@ export function aplicarEdicao(g: any, novos: any, u: any, hoje: string, agora: s
   return { patch: { ...carga, historico }, mudou };
 }
 
-export function cancelarGarantia(g: any, u: any, motivo: string, agora: string) {
+export function cancelarGarantia(g: FichaG, u: UsuarioParcial, motivo: string, agora: string) {
   if (g.situacao !== 'aberto') return { erro: 'Só o atendimento aberto pode ser cancelado.' };
   if (!podeMexerNaGarantia(g, u)) return { erro: 'Só quem abriu, o responsável ou a gerência cancela o atendimento.' };
   const m = String(motivo || '').trim();
@@ -142,13 +144,13 @@ export function cancelarGarantia(g: any, u: any, motivo: string, agora: string) 
 // fornecedor respondida (ou a justificativa de que não se aplica) — a trava vale no botão da ficha; compra aberta por outro caminho do Compras não sabe que é garantia.
 export const COBERTURAS_GARANTIA: Record<string, string> = { dentro: 'Dentro da garantia', fora: 'Fora da garantia', a_confirmar: 'A confirmar' };
 export const DECISOES_FORNECEDOR: Record<string, string> = { cobre: 'O fornecedor cobre', parcial: 'Cobre em parte', nao_cobre: 'O fornecedor não cobre' };
-export const podeConduzirGarantia = (g: any, u: any) => !!u && (ehGerenteG(u) || ehResponsavel(g, u));
+export const podeConduzirGarantia = (g: FichaG, u: UsuarioParcial) => !!u && (ehGerenteG(u) || ehResponsavel(g, u));
 
-const diaOk = (v: any) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !isNaN(Date.parse(String(v) + 'T00:00:00Z'));
-const txt = (v: any, max = 2000) => String(v ?? '').trim().slice(0, max);
+const diaOk = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !isNaN(Date.parse(String(v) + 'T00:00:00Z'));
+const txt = (v: unknown, max = 2000) => String(v ?? '').trim().slice(0, max);
 
 /** "12 MESES", "24 meses", "12" → 12 (null se não der para ler). */
-export function mesesDoPrazo(texto: any): number | null {
+export function mesesDoPrazo(texto: unknown): number | null {
   const m = /(\d{1,3})/.exec(String(texto || ''));
   const n = m ? Number(m[1]) : NaN;
   return Number.isFinite(n) && n > 0 && n <= 240 ? n : null;
@@ -161,16 +163,16 @@ const somarMeses = (iso: string, meses: number) => {
   return alvo.toISOString().slice(0, 10);
 };
 /** O apoio para quem avalia: a garantia da OP (prazo em texto e dia da entrega) contra o dia da falha. Só informa; quem decide é o técnico. */
-export function apoioDeCobertura({ prazoTexto, entregaISO }: { prazoTexto: any; entregaISO: any }, ocorrenciaISO: string) {
+export function apoioDeCobertura({ prazoTexto, entregaISO }: { prazoTexto: unknown; entregaISO: unknown }, ocorrenciaISO: string) {
   const meses = mesesDoPrazo(prazoTexto);
   if (!meses || !diaOk(entregaISO) || !diaOk(ocorrenciaISO)) return { meses, entrega: diaOk(entregaISO) ? entregaISO : null, fim: null, situacao: 'sem_dados', dias: 0 };
-  const fim = somarMeses(entregaISO, meses);
+  const fim = somarMeses(entregaISO as string, meses);
   const dias = Math.round((Date.parse(fim + 'T00:00:00Z') - Date.parse(ocorrenciaISO + 'T00:00:00Z')) / 86400000);
   return { meses, entrega: entregaISO, fim, situacao: dias >= 0 ? 'dentro' : 'fora', dias: Math.abs(dias) };
 }
 
 /** Em que ponto está o atendimento: avaliação → fornecedor → quem executa → em atendimento. */
-export function etapaDaGarantia(g: any): string {
+export function etapaDaGarantia(g: FichaG): string {
   if (!g?.avaliacao) return 'avaliacao';
   if (!fornecedorLiberado(g)) return 'fornecedor';
   if (!g.execucao) return 'execucao';
@@ -179,14 +181,14 @@ export function etapaDaGarantia(g: any): string {
 export const ROTULOS_ETAPA_GARANTIA: Record<string, string> = { abertura: 'Abertura', avaliacao: 'Avaliação técnica', fornecedor: 'Fornecedor', execucao: 'Quem executa', andamento: 'Em atendimento' };
 
 /** A consulta ao fornecedor está resolvida: respondida (com a decisão) ou dispensada com justificativa. */
-export function fornecedorLiberado(g: any): boolean {
+export function fornecedorLiberado(g: FichaG): boolean {
   const f = g?.fornecedor;
   if (!f) return false;
   if (f.modo === 'dispensa') return !!txt(f.dispensa);
   return f.modo === 'consulta' && !!txt(f.resposta) && !!DECISOES_FORNECEDOR[f.decisao] && diaOk(f.resposta_em);
 }
 /** O pedido de peça ao Compras: { ok, motivo } — motivo diz, em português, o que falta. */
-export function podePedirPeca(g: any): { ok: boolean; motivo: string } {
+export function podePedirPeca(g: FichaG): { ok: boolean; motivo: string } {
   if (g?.situacao !== 'aberto') return { ok: false, motivo: 'O atendimento não está aberto.' };
   if (!g?.avaliacao) return { ok: false, motivo: 'Registre antes a avaliação técnica.' };
   if (!fornecedorLiberado(g)) return { ok: false, motivo: g?.fornecedor?.modo === 'consulta' ? 'Falta a resposta do fornecedor (ou a justificativa de que não se aplica).' : 'Registre antes a consulta ao fornecedor (ou a justificativa de que não se aplica).' };
@@ -195,15 +197,15 @@ export function podePedirPeca(g: any): { ok: boolean; motivo: string } {
   return { ok: true, motivo: '' };
 }
 
-const preparar = (g: any, u: any, exigeAvaliacao: boolean) => {
+const preparar = (g: FichaG, u: UsuarioParcial, exigeAvaliacao: boolean) => {
   if (g?.situacao !== 'aberto') return 'Só o atendimento aberto pode receber registros.';
   if (!podeConduzirGarantia(g, u)) return 'Só o responsável pelo atendimento ou a gerência faz este registro.';
   if (exigeAvaliacao && !g?.avaliacao) return 'Sem a avaliação técnica o atendimento não segue: registre-a primeiro.';
   return '';
 };
-const comEtapa = (g: any, mudado: any) => ({ ...mudado, etapa: etapaDaGarantia({ ...g, ...mudado }) });
+const comEtapa = (g: FichaG, mudado: RegistroG) => ({ ...mudado, etapa: etapaDaGarantia({ ...g, ...mudado }) });
 
-export function registrarAvaliacao(g: any, u: any, { parecer, cobertura }: any, apoio: any, agora: string) {
+export function registrarAvaliacao(g: FichaG, u: UsuarioParcial, { parecer, cobertura }: RegistroG, apoio: RegistroG, agora: string) {
   const erro = preparar(g, u, false); if (erro) return { erro };
   const p = txt(parecer);
   if (!p) return { erro: 'Escreva o parecer técnico.' };
@@ -214,10 +216,10 @@ export function registrarAvaliacao(g: any, u: any, { parecer, cobertura }: any, 
   return { patch: comEtapa(g, { avaliacao, historico }) };
 }
 
-export function registrarFornecedor(g: any, u: any, c: any, agora: string, hoje: string) {
+export function registrarFornecedor(g: FichaG, u: UsuarioParcial, c: RegistroG, agora: string, hoje: string) {
   const erro = preparar(g, u, true); if (erro) return { erro };
   const historico = copiar(g.historico) || [];
-  let fornecedor: any;
+  let fornecedor: ItemG;
   if (c.modo === 'dispensa') {
     const j = txt(c.dispensa);
     if (!j) return { erro: 'Escreva por que a consulta ao fornecedor não se aplica.' };
@@ -242,14 +244,14 @@ export function registrarFornecedor(g: any, u: any, c: any, agora: string, hoje:
   return { patch: comEtapa(g, { fornecedor, historico }) };
 }
 
-export function registrarExecucao(g: any, u: any, { tipo, tecnicos, terceiro_nome, terceiro_custo }: any, agora: string) {
+export function registrarExecucao(g: FichaG, u: UsuarioParcial, { tipo, tecnicos, terceiro_nome, terceiro_custo }: RegistroG, agora: string) {
   const erro = preparar(g, u, true); if (erro) return { erro };
   const fora = bloqueioForaDaGarantia(g);
   if (fora.bloqueado) return { erro: `Atendimento fora da garantia não segue sem ${fora.faltas.join(' e sem ')}.` };
   const historico = copiar(g.historico) || [];
-  let execucao: any;
+  let execucao: ItemG;
   if (tipo === 'propria') {
-    const lista = (Array.isArray(tecnicos) ? tecnicos : []).map((t: any) => txt(t?.nome, 200)).filter(Boolean);
+    const lista = (Array.isArray(tecnicos) ? tecnicos : []).map((t: ItemG) => txt(t?.nome, 200)).filter(Boolean);
     const unicos = lista.filter((n, i) => lista.findIndex(x => semAcento(x) === semAcento(n)) === i);
     if (!unicos.length) return { erro: 'Escolha ao menos um técnico da equipe própria.' };
     execucao = { tipo: 'propria', tecnicos: unicos.map(nome => ({ nome })), por: u?.nome || '', em: agora };
@@ -275,14 +277,14 @@ export const CANAIS_CLIENTE: Record<string, string> = { telefone: 'Telefone', wh
 export const ACEITES_CLIENTE: Record<string, string> = { sim: 'O cliente aceitou', nao: 'O cliente não aceitou', aguardando: 'Aguardando o cliente' };
 export const TIPOS_AUTORIZACAO: Record<string, string> = { fora_da_garantia: 'Despesa fora da garantia', cortesia: 'Cortesia' };
 /** A direção: quem tem o perfil Admin. */
-export const ehDirecaoGarantia = (u: any) => ehAdminG(u);
+export const ehDirecaoGarantia = (u: UsuarioParcial) => ehAdminG(u);
 
-const reais = (v: any) => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : NaN);
-export const custoConsiderado = (l: any) => (l?.negociado !== null && l?.negociado !== undefined ? Number(l.negociado) : Number(l?.previsto) || 0);
+const reais = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : NaN);
+export const custoConsiderado = (l: ItemG) => (l?.negociado !== null && l?.negociado !== undefined ? Number(l.negociado) : Number(l?.previsto) || 0);
 /** Totais do quadro: o previsto, o considerado (o negociado quando há, senão o previsto), o já aprovado e quem paga cada parte. */
-export function totaisDeCustos(g: any) {
+export function totaisDeCustos(g: { custos?: unknown } | null | undefined) {
   const linhas = Array.isArray(g?.custos) ? g.custos : [];
-  const soma = (f: (l: any) => number) => Math.round(linhas.reduce((s: number, l: any) => s + f(l), 0) * 100) / 100;
+  const soma = (f: (l: ItemG) => number) => Math.round(linhas.reduce((s: number, l: ItemG) => s + f(l), 0) * 100) / 100;
   return {
     previsto: soma(l => Number(l.previsto) || 0),
     considerado: soma(custoConsiderado),
@@ -291,10 +293,10 @@ export function totaisDeCustos(g: any) {
   };
 }
 
-export function salvarCustos(g: any, u: any, linhas: any[], agora: string) {
+export function salvarCustos(g: FichaG, u: UsuarioParcial, linhas: ItemG[], agora: string) {
   const erro = preparar(g, u, false); if (erro) return { erro };
   const antes = Array.isArray(g.custos) ? g.custos : [];
-  const novas: any[] = [];
+  const novas: ItemG[] = [];
   for (const [n, l] of (Array.isArray(linhas) ? linhas : []).entries()) {
     if (!TIPOS_CUSTO[l?.tipo]) return { erro: `Linha ${n + 1}: escolha o tipo do custo.` };
     const previsto = reais(l.previsto);
@@ -306,7 +308,7 @@ export function salvarCustos(g: any, u: any, linhas: any[], agora: string) {
     const pagador = l.pagador || 'empresa';
     if (!PAGADORES_GARANTIA[pagador]) return { erro: `Linha ${n + 1}: escolha quem paga.` };
     const id = txt(l.id, 40) || `c${Date.parse(agora)}${n}`;
-    const anterior = antes.find((x: any) => x.id === id);
+    const anterior = antes.find((x: ItemG) => x.id === id);
     const aprovado = !!l.aprovado;
     novas.push({
       id, tipo: l.tipo, descricao: txt(l.descricao, 300), previsto, negociado, negociado_por: negociado === null ? '' : negociadoPor, pagador, origem: anterior?.origem || txt(l.origem, 20) || null,
@@ -315,28 +317,28 @@ export function salvarCustos(g: any, u: any, linhas: any[], agora: string) {
   }
   if (novas.length > 40) return { erro: 'O quadro aceita até 40 linhas.' };
   // o banco guarda jsonb e devolve as chaves em outra ordem: a comparação não pode depender dela
-  const canon = (v: any) => JSON.stringify(v, (_k, val) => (val && typeof val === 'object' && !Array.isArray(val) ? Object.keys(val).sort().reduce((o: any, k) => { o[k] = val[k]; return o; }, {}) : val));
+  const canon = (v: unknown) => JSON.stringify(v, (_k, val) => (val && typeof val === 'object' && !Array.isArray(val) ? Object.keys(val).sort().reduce((o: ItemG, k) => { o[k] = val[k]; return o; }, {}) : val));
   if (canon(novas) === canon(antes)) return { erro: 'Nada foi alterado no quadro de custos.' };
   const total = totaisDeCustos({ custos: novas });
-  const adicionadas = novas.filter(n => !antes.some((a: any) => a.id === n.id)).length;
-  const removidas = antes.filter((a: any) => !novas.some(n => n.id === a.id));
+  const adicionadas = novas.filter(n => !antes.some((a: ItemG) => a.id === n.id)).length;
+  const removidas = antes.filter((a: ItemG) => !novas.some(n => n.id === a.id));
   const historico = copiar(g.historico) || [];
-  historico.push(evento('custos', u, `${novas.length} linha(s), considerado R$ ${total.considerado.toFixed(2).replace('.', ',')}${adicionadas ? `; ${adicionadas} nova(s)` : ''}${removidas.length ? `; tirou: ${removidas.map((r: any) => `${TIPOS_CUSTO[r.tipo]}${r.descricao ? ' ' + r.descricao : ''}`).join(', ')}` : ''}`, agora));
+  historico.push(evento('custos', u, `${novas.length} linha(s), considerado R$ ${total.considerado.toFixed(2).replace('.', ',')}${adicionadas ? `; ${adicionadas} nova(s)` : ''}${removidas.length ? `; tirou: ${removidas.map((r: ItemG) => `${TIPOS_CUSTO[r.tipo]}${r.descricao ? ' ' + r.descricao : ''}`).join(', ')}` : ''}`, agora));
   return { patch: { custos: novas, historico } };
 }
 
 /** O custo previsto do terceiro (G2) entra no quadro com um clique; só uma vez. */
-export function lancarCustoDoTerceiro(g: any, u: any, agora: string) {
+export function lancarCustoDoTerceiro(g: FichaG, u: UsuarioParcial, agora: string) {
   const erro = preparar(g, u, false); if (erro) return { erro };
   const t = g?.execucao?.terceiro;
   if (g?.execucao?.tipo !== 'terceiro' || t?.custo_previsto === null || t?.custo_previsto === undefined) return { erro: 'Não há custo previsto de terceiro para lançar.' };
-  if ((g.custos || []).some((l: any) => l.origem === 'execucao')) return { erro: 'O custo do terceiro já está no quadro.' };
+  if ((g.custos || []).some((l: ItemG) => l.origem === 'execucao')) return { erro: 'O custo do terceiro já está no quadro.' };
   return salvarCustos(g, u, [...(g.custos || []), { id: '', tipo: 'terceiro', descricao: t.nome, previsto: t.custo_previsto, negociado: null, pagador: 'empresa', aprovado: false, origem: 'execucao' }], agora);
 }
 
-export const alinhamentoAtual = (g: any) => { const l = Array.isArray(g?.alinhamentos) ? g.alinhamentos : []; return l.length ? l[l.length - 1] : null; };
+export const alinhamentoAtual = (g: FichaG) => { const l = Array.isArray(g?.alinhamentos) ? g.alinhamentos : []; return l.length ? l[l.length - 1] : null; };
 /** Só se acrescenta (o que o cliente disse em cada contato fica guardado); vale o último. */
-export function registrarAlinhamento(g: any, u: any, c: any, agora: string, hoje: string) {
+export function registrarAlinhamento(g: FichaG, u: UsuarioParcial, c: RegistroG, agora: string, hoje: string) {
   const erro = preparar(g, u, false); if (erro) return { erro };
   const quem = txt(c?.quem_falou, 200), combinado = txt(c?.combinado);
   if (!quem) return { erro: 'Diga com quem do cliente se falou.' };
@@ -353,15 +355,15 @@ export function registrarAlinhamento(g: any, u: any, c: any, agora: string, hoje
 }
 
 /** Atendimento fora da garantia: o que falta para seguir. */
-export function bloqueioForaDaGarantia(g: any): { bloqueado: boolean; faltas: string[] } {
+export function bloqueioForaDaGarantia(g: FichaG): { bloqueado: boolean; faltas: string[] } {
   if (g?.avaliacao?.cobertura !== 'fora') return { bloqueado: false, faltas: [] };
   const faltas: string[] = [];
   if (alinhamentoAtual(g)?.aceitou !== 'sim') faltas.push('o alinhamento com o cliente, aceito por ele');
-  if (!(Array.isArray(g.autorizacoes) ? g.autorizacoes : []).some((a: any) => a.status === 'aprovada')) faltas.push('a autorização da direção');
+  if (!(Array.isArray(g.autorizacoes) ? g.autorizacoes : []).some((a: ItemG) => a.status === 'aprovada')) faltas.push('a autorização da direção');
   return { bloqueado: faltas.length > 0, faltas };
 }
 
-export function pedirAutorizacao(g: any, u: any, { tipo, valor, motivo }: any, agora: string) {
+export function pedirAutorizacao(g: FichaG, u: UsuarioParcial, { tipo, valor, motivo }: RegistroG, agora: string) {
   const erro = preparar(g, u, false); if (erro) return { erro };
   if (!TIPOS_AUTORIZACAO[tipo]) return { erro: 'Escolha o que está sendo pedido: despesa fora da garantia ou cortesia.' };
   const v = reais(valor);
@@ -369,7 +371,7 @@ export function pedirAutorizacao(g: any, u: any, { tipo, valor, motivo }: any, a
   const m = txt(motivo);
   if (!m) return { erro: 'Escreva o motivo do pedido.' };
   const lista = copiar(g.autorizacoes) || [];
-  if (lista.some((a: any) => a.status === 'pedida')) return { erro: 'Já há um pedido de autorização esperando a direção.' };
+  if (lista.some((a: ItemG) => a.status === 'pedida')) return { erro: 'Já há um pedido de autorização esperando a direção.' };
   lista.push({ id: `z${Date.parse(agora)}${lista.length}`, tipo, valor: v, motivo: m, status: 'pedida', pedida_por: u?.nome || '', pedida_em: agora, decisao: null });
   const historico = copiar(g.historico) || [];
   historico.push(evento('autorizacao_pedida', u, `${TIPOS_AUTORIZACAO[tipo]}, R$ ${v.toFixed(2).replace('.', ',')}`, agora));
@@ -377,11 +379,11 @@ export function pedirAutorizacao(g: any, u: any, { tipo, valor, motivo }: any, a
 }
 
 /** Só a direção decide. decisao: 'aprovou' | 'negou' (texto obrigatório). */
-export function decidirAutorizacao(g: any, id: string, u: any, { decisao, texto }: any, agora: string) {
+export function decidirAutorizacao(g: FichaG, id: string, u: UsuarioParcial, { decisao, texto }: RegistroG, agora: string) {
   if (g?.situacao !== 'aberto') return { erro: 'Só o atendimento aberto recebe decisão.' };
   if (!ehDirecaoGarantia(u)) return { erro: 'Só a direção (perfil Admin) decide a autorização.' };
   const lista = copiar(g.autorizacoes) || [];
-  const a = lista.find((x: any) => x.id === id);
+  const a = lista.find((x: ItemG) => x.id === id);
   if (!a) return { erro: 'Não foi possível achar o pedido: a ficha mudou. A tela foi atualizada.' };
   if (a.status !== 'pedida') return { erro: 'Este pedido já foi decidido ou cancelado. A tela foi atualizada.' };
   if (!['aprovou', 'negou'].includes(decisao)) return { erro: 'Escolha: aprovar ou negar.' };
@@ -394,10 +396,10 @@ export function decidirAutorizacao(g: any, id: string, u: any, { decisao, texto 
   return { patch: { autorizacoes: lista, historico } };
 }
 
-export function cancelarAutorizacao(g: any, id: string, u: any, motivo: string, agora: string) {
+export function cancelarAutorizacao(g: FichaG, id: string, u: UsuarioParcial, motivo: string, agora: string) {
   if (g?.situacao !== 'aberto') return { erro: 'Só o atendimento aberto recebe registros.' };
   const lista = copiar(g.autorizacoes) || [];
-  const a = lista.find((x: any) => x.id === id);
+  const a = lista.find((x: ItemG) => x.id === id);
   if (!a) return { erro: 'Não foi possível achar o pedido: a ficha mudou. A tela foi atualizada.' };
   if (a.status !== 'pedida') return { erro: 'Só o pedido que espera a direção pode ser cancelado.' };
   if (!(podeConduzirGarantia(g, u) || mesmoEmailG(a.pedida_por, u?.nome))) return { erro: 'Só o responsável, a gerência ou quem pediu cancela o pedido.' };
@@ -408,7 +410,7 @@ export function cancelarAutorizacao(g: any, id: string, u: any, motivo: string, 
   historico.push(evento('autorizacao_cancelada', u, t, agora));
   return { patch: { autorizacoes: lista, historico } };
 }
-const mesmoEmailG = (a: any, b: any) => semAcento(a) !== '' && semAcento(a) === semAcento(b);
+const mesmoEmailG = (a: unknown, b: unknown) => semAcento(a) !== '' && semAcento(a) === semAcento(b);
 
 // ── G4 (20/10/2026): peças em garantia (envio e retorno) e apontamentos do atendimento ─────────────────────────────────────
 // Decisão do usuário em 20/10/2026: quem registra é o responsável pelo atendimento e a gerência. Cada peça tem uma trilha de movimentos (a enviar → enviada ao fornecedor → em análise →
@@ -423,15 +425,15 @@ const SEGUINTES_PECA: Record<string, string[]> = {
 };
 export const seguintesDaPeca = (situacao: string) => SEGUINTES_PECA[situacao] || [];
 export const FINS_PECA = ['retornou', 'reposta', 'descartada'];
-export const situacaoDaPeca = (p: any) => { const m = Array.isArray(p?.movimentos) ? p.movimentos : []; return m.length ? m[m.length - 1].situacao : 'a_enviar'; };
-export const ultimoMovimento = (p: any) => { const m = Array.isArray(p?.movimentos) ? p.movimentos : []; return m.length ? m[m.length - 1] : null; };
+export const situacaoDaPeca = (p: ItemG) => { const m = Array.isArray(p?.movimentos) ? p.movimentos : []; return m.length ? m[m.length - 1].situacao : 'a_enviar'; };
+export const ultimoMovimento = (p: ItemG) => { const m = Array.isArray(p?.movimentos) ? p.movimentos : []; return m.length ? m[m.length - 1] : null; };
 const diasEntre = (de: string, ate: string) => Math.floor((Date.parse(String(ate).slice(0, 10) + 'T00:00:00Z') - Date.parse(String(de).slice(0, 10) + 'T00:00:00Z')) / 86400000);
 /** As peças que ainda não chegaram a um fim, com os dias desde o último movimento. */
-export function pecasPendentes(g: any, hoje: string) {
-  return (Array.isArray(g?.pecas) ? g.pecas : []).filter((p: any) => !FINS_PECA.includes(situacaoDaPeca(p))).map((p: any) => ({ ...p, situacao: situacaoDaPeca(p), dias: Math.max(0, diasEntre(ultimoMovimento(p)?.data || hoje, hoje)) }));
+export function pecasPendentes(g: FichaG, hoje: string) {
+  return (Array.isArray(g?.pecas) ? g.pecas : []).filter((p: ItemG) => !FINS_PECA.includes(situacaoDaPeca(p))).map((p: ItemG) => ({ ...p, situacao: situacaoDaPeca(p), dias: Math.max(0, diasEntre(ultimoMovimento(p)?.data || hoje, hoje)) }));
 }
 
-export function adicionarPeca(g: any, u: any, c: any, agora: string, hoje: string) {
+export function adicionarPeca(g: FichaG, u: UsuarioParcial, c: RegistroG, agora: string, hoje: string) {
   const erro = preparar(g, u, false); if (erro) return { erro };
   const descricao = txt(c?.descricao, 300);
   if (!descricao) return { erro: 'Descreva a peça em garantia.' };
@@ -446,10 +448,10 @@ export function adicionarPeca(g: any, u: any, c: any, agora: string, hoje: strin
   return { patch: { pecas: lista, historico } };
 }
 
-export function moverPeca(g: any, id: string, u: any, c: any, agora: string, hoje: string) {
+export function moverPeca(g: FichaG, id: string, u: UsuarioParcial, c: RegistroG, agora: string, hoje: string) {
   const erro = preparar(g, u, false); if (erro) return { erro };
   const lista = copiar(g.pecas) || [];
-  const p = lista.find((x: any) => x.id === id);
+  const p = lista.find((x: ItemG) => x.id === id);
   if (!p) return { erro: 'Não foi possível achar a peça: a ficha mudou. A tela foi atualizada.' };
   const atual = situacaoDaPeca(p);
   if (!seguintesDaPeca(atual).includes(c?.situacao)) return { erro: seguintesDaPeca(atual).length ? `De "${SITUACOES_PECA[atual]}" a peça só pode ir para: ${seguintesDaPeca(atual).map(s => SITUACOES_PECA[s]).join(', ')}.` : `A peça já está "${SITUACOES_PECA[atual]}": é o fim do caminho. Se foi engano, desfaça o último movimento.` };
@@ -466,10 +468,10 @@ export function moverPeca(g: any, id: string, u: any, c: any, agora: string, hoj
 }
 
 /** Engano acontece: desfaz o último movimento (nunca o primeiro), com motivo, que fica no histórico. */
-export function desfazerMovimentoDaPeca(g: any, id: string, u: any, motivo: string, agora: string) {
+export function desfazerMovimentoDaPeca(g: FichaG, id: string, u: UsuarioParcial, motivo: string, agora: string) {
   const erro = preparar(g, u, false); if (erro) return { erro };
   const lista = copiar(g.pecas) || [];
-  const p = lista.find((x: any) => x.id === id);
+  const p = lista.find((x: ItemG) => x.id === id);
   if (!p) return { erro: 'Não foi possível achar a peça: a ficha mudou. A tela foi atualizada.' };
   if ((p.movimentos || []).length < 2) return { erro: 'Não há movimento para desfazer: a peça está no começo. Se foi cadastrada por engano, tire a peça.' };
   const m = txt(motivo, 300);
@@ -481,22 +483,22 @@ export function desfazerMovimentoDaPeca(g: any, id: string, u: any, motivo: stri
 }
 
 /** Só se tira a peça que não saiu do começo (sem movimento além do cadastro). */
-export function tirarPeca(g: any, id: string, u: any, agora: string) {
+export function tirarPeca(g: FichaG, id: string, u: UsuarioParcial, agora: string) {
   const erro = preparar(g, u, false); if (erro) return { erro };
   const lista = copiar(g.pecas) || [];
-  const p = lista.find((x: any) => x.id === id);
+  const p = lista.find((x: ItemG) => x.id === id);
   if (!p) return { erro: 'Não foi possível achar a peça: a ficha mudou. A tela foi atualizada.' };
   if ((p.movimentos || []).length > 1) return { erro: 'A peça já tem movimento (envio, análise…). Desfaça os movimentos antes, ou deixe a trilha como está.' };
   const historico = copiar(g.historico) || [];
   historico.push(evento('peca_removida', u, p.descricao, agora));
-  return { patch: { pecas: lista.filter((x: any) => x.id !== id), historico } };
+  return { patch: { pecas: lista.filter((x: ItemG) => x.id !== id), historico } };
 }
 
 /** O diário técnico: troca a lista inteira (como o quadro de custos); o histórico diz o que entrou e o que saiu. */
-export function salvarApontamentos(g: any, u: any, linhas: any[], agora: string, hoje: string) {
+export function salvarApontamentos(g: FichaG, u: UsuarioParcial, linhas: ItemG[], agora: string, hoje: string) {
   const erro = preparar(g, u, false); if (erro) return { erro };
   const antes = Array.isArray(g.apontamentos) ? g.apontamentos : [];
-  const novas: any[] = [];
+  const novas: ItemG[] = [];
   for (const [n, l] of (Array.isArray(linhas) ? linhas : []).entries()) {
     const quem = `Apontamento ${n + 1}`;
     if (!diaOk(l?.data)) return { erro: `${quem}: informe o dia.` };
@@ -510,30 +512,30 @@ export function salvarApontamentos(g: any, u: any, linhas: any[], agora: string,
     novas.push({ id: txt(l?.id, 40) || `t${Date.parse(agora)}${n}`, data: l.data, tecnico, horas, falha, solucao: txt(l?.solucao), pecas_aplicadas: txt(l?.pecas_aplicadas, 500) });
   }
   if (novas.length > 200) return { erro: 'A ficha aceita até 200 apontamentos.' };
-  const canon = (v: any) => JSON.stringify(v, (_k, val) => (val && typeof val === 'object' && !Array.isArray(val) ? Object.keys(val).sort().reduce((o: any, k) => { o[k] = val[k]; return o; }, {}) : val));
+  const canon = (v: unknown) => JSON.stringify(v, (_k, val) => (val && typeof val === 'object' && !Array.isArray(val) ? Object.keys(val).sort().reduce((o: ItemG, k) => { o[k] = val[k]; return o; }, {}) : val));
   if (canon(novas) === canon(antes)) return { erro: 'Nada foi alterado nos apontamentos.' };
   const total = Math.round(novas.reduce((s, a) => s + a.horas, 0) * 100) / 100;
-  const entraram = novas.filter(n => !antes.some((a: any) => a.id === n.id)).length;
-  const sairam = antes.filter((a: any) => !novas.some(n => n.id === a.id)).length;
+  const entraram = novas.filter(n => !antes.some((a: ItemG) => a.id === n.id)).length;
+  const sairam = antes.filter((a: ItemG) => !novas.some(n => n.id === a.id)).length;
   const historico = copiar(g.historico) || [];
   historico.push(evento('apontamentos', u, `${novas.length} apontamento(s), ${String(total).replace('.', ',')} h no total${entraram ? `; ${entraram} novo(s)` : ''}${sairam ? `; ${sairam} tirado(s)` : ''}`, agora));
   return { patch: { apontamentos: novas, historico } };
 }
 /** Horas no total e por técnico. */
-export function totaisDeApontamentos(g: any) {
+export function totaisDeApontamentos(g: FichaG) {
   const lista = Array.isArray(g?.apontamentos) ? g.apontamentos : [];
   const porTecnico: Record<string, number> = {};
-  lista.forEach((a: any) => { porTecnico[a.tecnico] = Math.round(((porTecnico[a.tecnico] || 0) + Number(a.horas)) * 100) / 100; });
-  return { total: Math.round(lista.reduce((s: number, a: any) => s + Number(a.horas), 0) * 100) / 100, porTecnico };
+  lista.forEach((a: ItemG) => { porTecnico[a.tecnico] = Math.round(((porTecnico[a.tecnico] || 0) + Number(a.horas)) * 100) / 100; });
+  return { total: Math.round(lista.reduce((s: number, a: ItemG) => s + Number(a.horas), 0) * 100) / 100, porTecnico };
 }
 
 /** Registra na ficha o pedido que acabou de nascer no Compras. A trava é conferida aqui também (a tela só desliga o botão). */
-export function registrarPedidoDePeca(g: any, u: any, { pedido_id, numero_pedido, titulo }: any, agora: string) {
+export function registrarPedidoDePeca(g: FichaG, u: UsuarioParcial, { pedido_id, numero_pedido, titulo }: RegistroG, agora: string) {
   const erro = preparar(g, u, true); if (erro) return { erro };
   const trava = podePedirPeca(g); if (!trava.ok) return { erro: trava.motivo };
   if (!pedido_id || !numero_pedido) return { erro: 'Faltou o número do pedido de compra.' };
   const pedidos = copiar(g.pedidos_compra) || [];
-  if (pedidos.some((p: any) => p.id === pedido_id)) return { erro: 'Este pedido já está registrado na ficha.' };
+  if (pedidos.some((p: ItemG) => p.id === pedido_id)) return { erro: 'Este pedido já está registrado na ficha.' };
   pedidos.push({ id: pedido_id, numero: numero_pedido, titulo: txt(titulo, 300), em: agora, por: u?.nome || '' });
   const historico = copiar(g.historico) || [];
   historico.push(evento('peca_pedida', u, `Pedido ${numero_pedido} aberto no Compras`, agora));
@@ -541,14 +543,14 @@ export function registrarPedidoDePeca(g: any, u: any, { pedido_id, numero_pedido
 }
 
 /** Reabre o atendimento cancelado (quem abriu, o responsável e a gerência) ou encerrado (o responsável e a gerência, a mesma regra de quem encerra — G6, 20/10/2026). */
-export function reabrirGarantia(g: any, u: any, agora: string) {
+export function reabrirGarantia(g: FichaG, u: UsuarioParcial, agora: string) {
   if (g.situacao !== 'cancelado' && g.situacao !== 'encerrado') return { erro: 'Só o atendimento cancelado ou encerrado pode ser reaberto.' };
   if (g.situacao === 'encerrado' ? !podeConduzirGarantia(g, u) : !podeMexerNaGarantia(g, u)) {
     return { erro: g.situacao === 'encerrado' ? 'Só o responsável pelo atendimento ou a gerência reabre um atendimento encerrado.' : 'Só quem abriu, o responsável ou a gerência reabre o atendimento.' };
   }
   const historico = copiar(g.historico) || [];
   historico.push(evento('reaberto', u, g.situacao === 'encerrado' ? 'estava encerrado' : null, agora));
-  return { patch: { situacao: 'aberto', motivo_cancelamento: null as string | null, encerramento: null as any, historico } };
+  return { patch: { situacao: 'aberto', motivo_cancelamento: null as string | null, encerramento: null as ItemG | null, historico } };
 }
 
 // ── G6 (20/10/2026): encerramento e atendimento parado ─────────────────────────────────────────────────────────────────────
@@ -557,7 +559,7 @@ export function reabrirGarantia(g: any, u: any, agora: string) {
 // há 5 dias ou mais (o mesmo prazo vale para a peça que não voltou); o relatório semanal (GarantiaRelatorio.ts) usa essa conta.
 export const PRAZO_PARADO_DIAS = 5;
 /** O dia (AAAA-MM-DD, no fuso de quem usa) de um carimbo; coluna só de data sai do texto. */
-export const diaLocalDoCarimbo = (v: any): string => {
+export const diaLocalDoCarimbo = (v: unknown): string => {
   const t = String(v || '').trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
   const d = new Date(t);
@@ -565,28 +567,28 @@ export const diaLocalDoCarimbo = (v: any): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 /** O último movimento da ficha: o último evento do histórico (ou a abertura, se o histórico estiver vazio). */
-export function ultimaMovimentacao(g: any): { em: string; dia: string; evento: any } {
+export function ultimaMovimentacao(g: FichaG): { em: string; dia: string; evento: ItemG | null } {
   const h = Array.isArray(g?.historico) ? g.historico : [];
   const e = h.length ? h[h.length - 1] : null;
   const em = e?.em || g?.criado_em || '';
   return { em, dia: diaLocalDoCarimbo(em), evento: e };
 }
 /** Dias sem movimento na ficha até `hoje` (AAAA-MM-DD). */
-export const diasParada = (g: any, hoje: string): number => { const d = ultimaMovimentacao(g).dia; return d ? Math.max(0, diasEntre(d, hoje)) : 0; };
-export const estaParada = (g: any, hoje: string) => g?.situacao === 'aberto' && diasParada(g, hoje) >= PRAZO_PARADO_DIAS;
+export const diasParada = (g: FichaG, hoje: string): number => { const d = ultimaMovimentacao(g).dia; return d ? Math.max(0, diasEntre(d, hoje)) : 0; };
+export const estaParada = (g: FichaG, hoje: string) => g?.situacao === 'aberto' && diasParada(g, hoje) >= PRAZO_PARADO_DIAS;
 
 /** Tudo que ainda impede de encerrar, em português para a pessoa; vazio = pode encerrar. */
-export function bloqueiosParaEncerrar(g: any, hoje: string): string[] {
+export function bloqueiosParaEncerrar(g: FichaG, hoje: string): string[] {
   const falta: string[] = [];
   if (!g?.avaliacao) falta.push('registrar a avaliação técnica');
   const pend = pecasPendentes(g, hoje);
   if (pend.length) falta.push(`dar fim a ${pend.length} peça${pend.length === 1 ? '' : 's'} em garantia que ainda não voltou${pend.length === 1 ? '' : 'ram'} (retornou, reposta ou descartada)`);
-  if ((Array.isArray(g?.autorizacoes) ? g.autorizacoes : []).some((a: any) => a.status === 'pedida')) falta.push('esperar a decisão da direção (ou cancelar) o pedido de autorização');
-  if (!(Array.isArray(g?.apontamentos) ? g.apontamentos : []).some((a: any) => String(a?.solucao || '').trim())) falta.push('registrar ao menos um apontamento com a solução adotada');
+  if ((Array.isArray(g?.autorizacoes) ? g.autorizacoes : []).some((a: ItemG) => a.status === 'pedida')) falta.push('esperar a decisão da direção (ou cancelar) o pedido de autorização');
+  if (!(Array.isArray(g?.apontamentos) ? g.apontamentos : []).some((a: ItemG) => String(a?.solucao || '').trim())) falta.push('registrar ao menos um apontamento com a solução adotada');
   return falta;
 }
 
-export function encerrarGarantia(g: any, u: any, texto: string, agora: string, hoje: string) {
+export function encerrarGarantia(g: FichaG, u: UsuarioParcial, texto: string, agora: string, hoje: string) {
   const erro = preparar(g, u, false); if (erro) return { erro: erro.replace('receber registros', 'ser encerrado').replace('faz este registro', 'encerra o atendimento') };
   const t = txt(texto);
   if (!t) return { erro: 'Escreva o texto de fechamento: o que foi feito e como o atendimento terminou.' };
@@ -601,7 +603,7 @@ export function encerrarGarantia(g: any, u: any, texto: string, agora: string, h
 // ── S1 do PLANO_SAC_FLUXO.md (27/10/2026): a OS de execução gerada a partir da ficha ─────────────────────────────────────────────────────
 // A ficha é a porta de entrada da OS de garantia (decisão do usuário em 27/10/2026): a OS guarda `garantia_id` e a ficha registra no histórico que a OS nasceu (e quem é avisado: os mesmos
 // avisos de qualquer evento novo do histórico — o responsável e os copiados). `numeros`: os números das OS criadas de uma vez (campanha/lote); `cobranca`: como foram abertas.
-export function registrarOsGerada(g: any, u: any, numeros: string[], cobranca: string, agora: string) {
+export function registrarOsGerada(g: FichaG, u: UsuarioParcial, numeros: string[], cobranca: string, agora: string) {
   if (g?.situacao !== 'aberto') return { erro: 'Só o atendimento aberto recebe registros.' };
   const lista = (numeros || []).map(n => String(n || '').trim()).filter(Boolean);
   if (!lista.length) return { erro: 'Nenhuma OS para registrar.' };
@@ -612,7 +614,7 @@ export function registrarOsGerada(g: any, u: any, numeros: string[], cobranca: s
 
 /** O próximo passo da ficha aberta (SAC M6/M7, 03/11/2026): o sistema já sabe a etapa, então diz o que fazer agora, na mesma ordem em que as travas valem (sem avaliação nada segue; o fornecedor vem antes de quem executa; fora da garantia
  *  só segue com o alinhamento aceito e a autorização da direção). `secao` é a seção da ficha onde o passo se faz (null = não há uma só). Ficha que não está aberta não tem próximo passo. */
-export function proximoPassoDaGarantia(g: any, hoje: string): { texto: string; secao: string | null } | null {
+export function proximoPassoDaGarantia(g: FichaG, hoje: string): { texto: string; secao: string | null } | null {
   if (g?.situacao !== 'aberto') return null;
   if (!g.avaliacao) return { texto: 'registrar a avaliação técnica (sem ela nada mais segue)', secao: 'avaliacao' };
   if (!fornecedorLiberado(g)) return { texto: 'consultar o fornecedor da peça, ou dispensar a consulta com uma justificativa', secao: 'fornecedor' };

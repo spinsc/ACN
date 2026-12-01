@@ -24,12 +24,13 @@
 // AplicarEstrutura.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoOp as supabase } from './banco';
+import type { OpcaoE, PerguntaE, RegraE, MaterialE, ItemE } from './EstruturaDominio';
 import { logChange } from './AuditSystem';
 import { lerPaginado } from './LerPaginado';
 import { normalizarBusca } from './SearchUtils';
 import type { UsuarioLogado } from './UsuarioLogado';
 
-const num = (v: any) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+const num = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 
 // ── Perguntas (no item) ──────────────────────────────────────────────────────
 
@@ -40,7 +41,7 @@ export async function perguntasDoItem(itemId: string) {
   if (!perguntas?.length) return [];
   const { data: opcoes } = await supabase.from('item_pergunta_opcoes')
     .select('*').in('pergunta_id', perguntas.map(p => p.id)).order('ordem');
-  const porPergunta = new Map<string, any[]>();
+  const porPergunta = new Map<string, OpcaoE[]>();
   (opcoes || []).forEach((o) => {
     if (!porPergunta.has(o.pergunta_id)) porPergunta.set(o.pergunta_id, []);
     porPergunta.get(o.pergunta_id)!.push(o);
@@ -57,7 +58,7 @@ export async function perguntasDeVariosItens(itemIds: string[]) {
   if (!perguntas?.length) return [];
   const { data: opcoes } = await supabase.from('item_pergunta_opcoes')
     .select('*').in('pergunta_id', perguntas.map((p) => p.id)).order('ordem');
-  const porPergunta = new Map<string, any[]>();
+  const porPergunta = new Map<string, OpcaoE[]>();
   (opcoes || []).forEach((o) => {
     if (!porPergunta.has(o.pergunta_id)) porPergunta.set(o.pergunta_id, []);
     porPergunta.get(o.pergunta_id)!.push(o);
@@ -70,10 +71,10 @@ export async function perguntasDeVariosItens(itemIds: string[]) {
  * — mudam o chicote e o suporte independente do que foi vendido. São as mesmas perguntas do banco, só que SEM item (`item_id` nulo): assim a resposta,
  * a pergunta-filha e a tela de resposta em lote seguem iguais. Só valem, como as demais, quando a venda leva o Conjunto Elétrico.
  */
-export const ehPerguntaDaOp = (p: any) => !p?.item_id;
+export const ehPerguntaDaOp = (p: PerguntaE) => !p?.item_id;
 
 /** Rótulo curto de quem é dona da pergunta, para as telas. */
-export const donaDaPergunta = (p: any) => (ehPerguntaDaOp(p) ? 'da OP' : (p?.cadastro_itens?.nome || ''));
+export const donaDaPergunta = (p: PerguntaE) => (ehPerguntaDaOp(p) ? 'da OP' : (p?.cadastro_itens?.nome || ''));
 
 /** As perguntas da OP, com as respostas possíveis dentro. Lança erro se a leitura falhar: lista vazia por falha esconderia a pergunta do vendedor. */
 export async function perguntasDaOp() {
@@ -84,7 +85,7 @@ export async function perguntasDaOp() {
   const { data: opcoes, error: eo } = await supabase.from('item_pergunta_opcoes')
     .select('*').in('pergunta_id', perguntas.map((p) => p.id)).order('ordem').order('id');
   if (eo) throw new Error(eo.message);
-  const porPergunta = new Map<string, any[]>();
+  const porPergunta = new Map<string, OpcaoE[]>();
   (opcoes || []).forEach((o) => {
     if (!porPergunta.has(o.pergunta_id)) porPergunta.set(o.pergunta_id, []);
     porPergunta.get(o.pergunta_id)!.push(o);
@@ -115,7 +116,7 @@ export async function perguntasDaVenda(itemIds: string[], vendidosIds: string[] 
  * Decidido com o usuário em 22/10/2026: "Slimled será fixado no PCI ou na GRADE?" só aparece com parachoque de impulsão vendido junto com slimled — e slimled
  * tem vários modelos e cores, por isso o "algum de".
  */
-export function perguntaCabeNaVenda(p: any, vendidos: Set<string>) {
+export function perguntaCabeNaVenda(p: PerguntaE, vendidos: Set<string>) {
   const cond = (p?.quando_itens || []).map(String).filter(Boolean);
   const algum = (p?.quando_algum_item || []).map(String).filter(Boolean);
   const tambem = (p?.quando_tambem_algum_item || []).map(String).filter(Boolean);
@@ -128,9 +129,9 @@ export function perguntaCabeNaVenda(p: any, vendidos: Set<string>) {
  * Pergunta de QUANTIDADE ("quantos slimled na frente?"): quem responde digita um número. Para caber nos mesmos mapas das respostas por opção
  * (pergunta_id → texto), a resposta numérica viaja como "q:4". No banco vai para `valor_numerico`, com `opcao_id` nulo.
  */
-export const ehQuantidade = (p: any) => p?.tipo === 'quantidade';
+export const ehQuantidade = (p: PerguntaE) => p?.tipo === 'quantidade';
 export const respostaDeQuantidade = (n: number) => `q:${n}`;
-export const valorDeQuantidade = (v: any): number | null =>
+export const valorDeQuantidade = (v: unknown): number | null =>
   (typeof v === 'string' && v.startsWith('q:') && v.length > 2 && Number.isFinite(Number(v.slice(2)))) ? Number(v.slice(2)) : null;
 
 /** Do mapa de respostas para as colunas do banco. */
@@ -139,7 +140,7 @@ export const camposDaResposta = (v: string) => {
   return n === null ? { opcao_id: v, valor_numerico: null as number | null } : { opcao_id: null as string | null, valor_numerico: n };
 };
 /** Da linha do banco para o valor do mapa de respostas. */
-export const valorSalvo = (r: any): string =>
+export const valorSalvo = (r: ItemE): string =>
   r?.opcao_id || (r?.valor_numerico !== null && r?.valor_numerico !== undefined ? respostaDeQuantidade(Number(r.valor_numerico)) : '');
 
 /**
@@ -149,7 +150,7 @@ export const valorSalvo = (r: any): string =>
  * ela — é o que faz "hack alto ou baixo?" só aparecer depois de alguém dizer
  * que o carro tem hack.
  */
-export function perguntasPendentes(perguntas: any[], respostas: Record<string, string>) {
+export function perguntasPendentes(perguntas: PerguntaE[], respostas: Record<string, string>) {
   const escolhidas = new Set(Object.values(respostas || {}));
   return (perguntas || []).filter(p => {
     if (respostas?.[p.id]) return false;
@@ -165,14 +166,14 @@ export function perguntasPendentes(perguntas: any[], respostas: Record<string, s
  * slimled prendem direto no parachoque, então o suporte deles sai — e ninguém
  * precisa ser perguntado.
  */
-export function respostasAutomaticas(perguntas: any[], itensVendidosIds: string[]) {
+export function respostasAutomaticas(perguntas: PerguntaE[], itensVendidosIds: string[]) {
   const vendidos = new Set((itensVendidosIds || []).filter(Boolean).map(String));
   const auto: Record<string, string> = {};
   for (const p of perguntas || []) {
     for (const o of p.opcoes || []) {
       const combo = (o.auto_quando_itens || []).map(String).filter(Boolean);
       if (!combo.length) continue;
-      if (combo.every((id: any) => vendidos.has(id))) { auto[p.id] = o.id; break; }
+      if (combo.every((id: string) => vendidos.has(id))) { auto[p.id] = o.id; break; }
     }
   }
   return auto;
@@ -233,20 +234,20 @@ export async function resumoDoMaterialPorItem(veiculoId: string) {
  * suporte" não teria efeito, e a regra do parachoque falharia em silêncio — o
  * pior tipo de falha para quem separa material.
  */
-export function montarMaterial(materiais: any[], respostas: Record<string, string>, qtdPorItem: Record<string, number> = {}, nomesPai: Record<string, string> = {}) {
+export function montarMaterial(materiais: MaterialE[], respostas: Record<string, string>, qtdPorItem: Record<string, number> = {}, nomesPai: Record<string, string> = {}) {
   const escolhidas = new Set(Object.values(respostas || {}).filter(Boolean));
-  const vale = (m: any) => !m.opcao_id || escolhidas.has(m.opcao_id);
+  const vale = (m: ItemE) => !m.opcao_id || escolhidas.has(m.opcao_id);
   const linhas = (materiais || []).filter(vale);
   // 22/10/2026 (pedido do usuário, Slimled): a linha pode multiplicar pela RESPOSTA de uma pergunta de quantidade do item ("Quantos na frente?") em vez da
   // quantidade vendida — só a dianteira leva suporte e parafuso, e a venda sempre diz quantos vão na frente e quantos atrás. Sem resposta vale 0: o material
   // não entra até alguém responder (a pergunta aparece pendente na OP), em vez de entrar na quantidade errada.
-  const mult = (m: any) => m.multiplicar_pergunta_id
+  const mult = (m: ItemE) => m.multiplicar_pergunta_id
     ? (valorDeQuantidade(respostas?.[m.multiplicar_pergunta_id]) ?? 0)
     : (num(qtdPorItem?.[m.item_id]) || 1);
 
   // BOM em pai e filho (29/10/2026): o material soma POR PAI (o item que ele instala). O mesmo parafuso sob dois pais são duas linhas; quem soma por item (estoque, compras) já somava linhas repetidas.
-  const paiDe = (m: any) => (m.pai_item_id || m.item_id || null) as string | null;
-  const soma = new Map<string, any>();
+  const paiDe = (m: ItemE) => (m.pai_item_id || m.item_id || null) as string | null;
+  const soma = new Map<string, MaterialE>();
   for (const m of linhas.filter(x => x.acao !== 'remover')) {
     const it = m.material || {};
     const q = num(m.quantidade) * mult(m);
@@ -302,7 +303,7 @@ export async function regrasDoVeiculo(veiculoId: string) {
   return regras.map((r) => ({
     ...r,
     condicoes: (rc.data || []).filter((c) => c.regra_id === r.id),
-    materiais: (rm.data || []).filter((m: any) => m.regra_id === r.id),
+    materiais: (rm.data || []).filter((m: ItemE) => m.regra_id === r.id),
   }));
 }
 
@@ -314,10 +315,10 @@ export async function regrasDoVeiculo(veiculoId: string) {
  * `semRegra` é o "chicote a definir": pergunta da OP ou de quantidade que foi respondida e que NENHUMA regra aplicada deste veículo usa. Quantidade 0
  * não entra ("0 na frente" não pede chicote). Resposta de pergunta de item por opção não entra: essas seguem pelo material do item no veículo.
  */
-export function avaliarRegras(regras: any[], { respostas, vendidosIds, perguntas, materiais, conjuntoId }: { respostas: Record<string, string>; vendidosIds: string[]; perguntas: any[]; materiais?: any[]; conjuntoId?: string }) {
+export function avaliarRegras(regras: RegraE[], { respostas, vendidosIds, perguntas, materiais, conjuntoId }: { respostas: Record<string, string>; vendidosIds: string[]; perguntas: PerguntaE[]; materiais?: MaterialE[]; conjuntoId?: string }) {
   const escolhidas = new Set(Object.values(respostas || {}).filter(Boolean));
   const vendidos = new Set((vendidosIds || []).filter(Boolean).map(String));
-  const vale = (c: any) => c.tipo === 'resposta' ? escolhidas.has(c.opcao_id)
+  const vale = (c: ItemE) => c.tipo === 'resposta' ? escolhidas.has(c.opcao_id)
     : c.tipo === 'item' ? vendidos.has(String(c.item_id))
     : valorDeQuantidade(respostas?.[c.pergunta_id]) === Number(c.valor_numerico);
   // regra sem condição nenhuma não vale (valeria para toda OP): não deveria existir, e a tela não deixa criar
@@ -325,15 +326,15 @@ export function avaliarRegras(regras: any[], { respostas, vendidosIds, perguntas
 
   // BOM em pai e filho (29/10/2026, pedido do usuário): o material da regra instala o item da regra; quando a regra só depende de respostas ou quantidades (chicote principal,
   // derivação), ele instala o Conjunto Elétrico. `pai_item_id` guarda o item; o nome vem de quem monta (a venda tem o nome).
-  const paiDaRegra = (r: any) => (r.condicoes || []).find((c: any) => c.tipo === 'item' && c.item_id)?.item_id || conjuntoId || null;
-  const linhas = aplicadas.flatMap(r => (r.materiais || []).map((m: any) => ({ ...m, regra_id: r.id, opcao_id: null, item_id: null, pai_item_id: paiDaRegra(r) })));
+  const paiDaRegra = (r: ItemE) => (r.condicoes || []).find((c: ItemE) => c.tipo === 'item' && c.item_id)?.item_id || conjuntoId || null;
+  const linhas = aplicadas.flatMap(r => (r.materiais || []).map((m: ItemE) => ({ ...m, regra_id: r.id, opcao_id: null, item_id: null, pai_item_id: paiDaRegra(r) })));
   const itensCobertos = new Set<string>();
   const perguntasCobertas = new Set<string>();
   // pergunta de quantidade que o material do item usa para multiplicar (Slimled: "Quantos na frente?") já tem o que fazer: não é "chicote a definir"
   (materiais || []).forEach((m) => { if (m.multiplicar_pergunta_id) perguntasCobertas.add(String(m.multiplicar_pergunta_id)); });
   const perguntaDaOpcao = new Map<string, string>();
-  (perguntas || []).forEach(p => (p.opcoes || []).forEach((o: any) => perguntaDaOpcao.set(o.id, p.id)));
-  aplicadas.forEach(r => r.condicoes.forEach((c: any) => {
+  (perguntas || []).forEach(p => (p.opcoes || []).forEach((o: ItemE) => perguntaDaOpcao.set(o.id, p.id)));
+  aplicadas.forEach(r => r.condicoes.forEach((c: ItemE) => {
     if (c.tipo === 'item') itensCobertos.add(String(c.item_id));
     if (c.tipo === 'quantidade') perguntasCobertas.add(c.pergunta_id);
     if (c.tipo === 'resposta' && perguntaDaOpcao.has(c.opcao_id)) perguntasCobertas.add(perguntaDaOpcao.get(c.opcao_id)!);
@@ -345,8 +346,8 @@ export function avaliarRegras(regras: any[], { respostas, vendidosIds, perguntas
     if (!v || !(ehPerguntaDaOp(p) || ehQuantidade(p)) || perguntasCobertas.has(p.id)) continue;
     const n = valorDeQuantidade(v);
     if (n === 0) continue;
-    const resposta = n !== null ? String(n) : ((p.opcoes || []).find((o: any) => o.id === v)?.rotulo || '—');
-    semRegra.push({ pergunta_id: p.id, texto: p.texto, resposta });
+    const resposta = n !== null ? String(n) : ((p.opcoes || []).find((o) => o.id === v)?.rotulo || '—');
+    semRegra.push({ pergunta_id: p.id, texto: p.texto!, resposta });
   }
   return { aplicadas, linhas, itensCobertos, semRegra };
 }
@@ -391,9 +392,9 @@ export async function copiarRegras(origemId: string, destinoId: string, currentU
 export type OpcoesDaCopia = { perguntas: boolean; materiais: boolean; regras: boolean; veiculoId: string | null };   // veiculoId nulo = todos os veículos
 
 async function lerOrigemDaCopia(origemId: string, veiculoId: string | null) {
-  const ler = (r: any) => { if (r.error) throw new Error(r.error.message); return r.data || []; };
+  const ler = (r: ItemE) => { if (r.error) throw new Error(r.error.message); return r.data || []; };
   const perguntas = ler(await supabase.from('item_perguntas').select('*').eq('item_id', origemId).order('ordem').order('id'));
-  const perguntaIds = perguntas.map((p: any) => p.id);
+  const perguntaIds = perguntas.map((p: ItemE) => p.id);
   const opcoes = perguntaIds.length
     ? ler(await supabase.from('item_pergunta_opcoes').select('*').in('pergunta_id', perguntaIds).order('ordem').order('id')) : [];
   let qm = supabase.from('veiculo_item_materiais').select('*').eq('item_id', origemId).order('ordem').order('id');
@@ -404,22 +405,22 @@ async function lerOrigemDaCopia(origemId: string, veiculoId: string | null) {
   const regraIds = new Set<string>();
   const achar = async (coluna: string, valores: string[]) => {
     for (let i = 0; i < valores.length; i += 100) {
-      ler(await (supabase as any).from('veiculo_regra_condicoes').select('regra_id').in(coluna, valores.slice(i, i + 100))).forEach((c: any) => regraIds.add(c.regra_id));
+      ler(await (supabase as any /* any-ok: tabela fora da fatia tipada */).from('veiculo_regra_condicoes').select('regra_id').in(coluna, valores.slice(i, i + 100))).forEach((c: ItemE) => regraIds.add(c.regra_id));
     }
   };
   await achar('pergunta_id', perguntaIds);
-  await achar('opcao_id', opcoes.map((o: any) => o.id));
+  await achar('opcao_id', opcoes.map((o: ItemE) => o.id));
   await achar('item_id', [origemId]);
-  let regras: any[] = [];
+  let regras: RegraE[] = [];
   if (regraIds.size) {
     let qr = supabase.from('veiculo_regras').select('*').in('id', [...regraIds]).order('ordem').order('id');
     if (veiculoId) qr = qr.eq('veiculo_id', veiculoId);
     regras = ler(await qr);
     if (regras.length) {
-      const ids = regras.map((r: any) => r.id);
+      const ids = regras.map((r: ItemE) => r.id);
       const conds = ler(await supabase.from('veiculo_regra_condicoes').select('*').in('regra_id', ids));
       const mats = ler(await supabase.from('veiculo_regra_materiais').select('*').in('regra_id', ids).order('ordem'));
-      regras = regras.map((r: any) => ({ ...r, condicoes: conds.filter((c: any) => c.regra_id === r.id), materiais: mats.filter((m: any) => m.regra_id === r.id) }));
+      regras = regras.map((r: RegraE) => ({ ...r, condicoes: conds.filter((c: ItemE) => c.regra_id === r.id), materiais: mats.filter((m: ItemE) => m.regra_id === r.id) }));
     }
   }
   return { perguntas, opcoes, materiais, regras };
@@ -451,14 +452,15 @@ export async function copiarEstruturaDeItem({ origemId, destinoId, opcoes, curre
 // Cada mudança da tela grava uma linha em `audit_log` (módulo "estrutura"), como o resto do projeto faz com `logChange`; a frase vai em `metadata.descricao`.
 // O histórico NUNCA atrapalha a ação: a gravação do banco já foi feita, e falha ao registrar é ignorada (só aparece no console).
 export async function registrarNaEstrutura(currentUser: UsuarioLogado, { entidade, id, acao, descricao, antes, depois, formatadores, detalhes }: {
-  entidade: string; id: string; acao: 'CREATE' | 'UPDATE' | 'DELETE'; descricao: string; antes?: any; depois?: any; formatadores?: any; detalhes?: any;
+  entidade: string; id: string; acao: 'CREATE' | 'UPDATE' | 'DELETE'; descricao: string; antes?: ItemE | null; depois?: ItemE | null; formatadores?: ItemE; detalhes?: ItemE;
 }) {
   try {
     await logChange({
       module: 'estrutura', entityType: entidade, entityId: id, changeType: acao, oldRow: antes, newRow: depois,
       user: currentUser, formatters: formatadores, metadata: { descricao, ...(detalhes || {}) },
     });
-  } catch (e: any) { console.error('Histórico da estrutura: não foi possível registrar —', e?.message || e); }
+  } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
+    console.error('Histórico da estrutura: não foi possível registrar —', e?.message || e); }
 }
 
 /** Onde um item é usado na estrutura (perguntas, listas de "aparece só com…" e "automática se…", regras, material por carro, chicote). Só leitura; lança erro se falhar. */
@@ -475,7 +477,7 @@ export async function ondeOItemEUsado(itemId: string) {
 }
 
 /** Frase curta do que a lista de "onde é usado" mostra ("2 regras, 1 pergunta…"); vazio se o item não aparece na estrutura. */
-export function fraseDeOndeOItemEUsado(u: any) {
+export function fraseDeOndeOItemEUsado(u: ItemE) {
   if (!u) return '';
   const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
   return [
@@ -508,9 +510,9 @@ export function fraseDeOndeOItemEUsado(u: any) {
  *
  * `colunas` é a lista do `select` (ex.: 'id,codigo,nome'). Só leitura.
  */
-export async function itensAtivosDoCatalogo(colunas: string): Promise<any[]> {
+export async function itensAtivosDoCatalogo(colunas: string): Promise<ItemE[]> {
   const PAGINA_SUPABASE = 1000;
-  let lista: any[] = [];
+  let lista: ItemE[] = [];
   for (let de = 0; ; de += PAGINA_SUPABASE) {
     const { data, error } = await supabase.from('cadastro_itens').select(colunas)
       .eq('ativo', true).order('nome').order('id')
@@ -518,7 +520,7 @@ export async function itensAtivosDoCatalogo(colunas: string): Promise<any[]> {
     // falha no meio não pode passar por lista completa em silêncio — foi
     // exatamente esse silêncio que escondeu o corte de 1.000 por tanto tempo
     if (error) { console.error('Catálogo de itens: falha ao ler a página a partir de', de, error.message); break; }
-    const pagina = (data || []) as any[];
+    const pagina = (data || []) as ItemE[];
     lista = lista.concat(pagina);
     if (pagina.length < PAGINA_SUPABASE) break;
   }
@@ -542,10 +544,10 @@ export async function itensConjunto() {
 }
 
 /** O item é um dos Conjuntos Elétricos? Usado para a marca "Sem estrutura" nunca valer para ele (04/11/2026): o conjunto é o gatilho da estrutura, não uma peça que a usa. */
-export const linhaEhOConjunto = (linha: any, idsConjunto: string[]) => !!linha?.item_id && (idsConjunto || []).map(String).includes(String(linha.item_id));
+export const linhaEhOConjunto = (linha: ItemE, idsConjunto: string[]) => !!linha?.item_id && (idsConjunto || []).map(String).includes(String(linha.item_id));
 
 /** As linhas da venda que a estrutura considera: sem as marcadas "Sem estrutura", MAS o Conjunto Elétrico fica sempre (a marca nele é ignorada: A1749.2611 tinha o conjunto marcado e a gravação da OP achava que a venda não o levava). */
-export function linhasParaEstrutura(vendidos: any[], idsConjunto: string[]) {
+export function linhasParaEstrutura(vendidos: ItemE[], idsConjunto: string[]) {
   return (vendidos || []).filter((v) => !v?.sem_estrutura || linhaEhOConjunto(v, idsConjunto));
 }
 
@@ -555,7 +557,7 @@ export function linhasParaEstrutura(vendidos: any[], idsConjunto: string[]) {
  * Só se levar é que a estrutura do veículo entra. Sem conjunto, o cliente está
  * usando suporte e chicote de terceiros — e o sistema não tem o que montar.
  */
-export function vendaTemConjunto(vendidos: any[], idsConjunto: string[]) {
+export function vendaTemConjunto(vendidos: ItemE[], idsConjunto: string[]) {
   const conj = new Set((idsConjunto || []).map(String));
   return (vendidos || []).some(v => v?.item_id && conj.has(String(v.item_id)));
 }
@@ -565,7 +567,7 @@ export function vendaTemConjunto(vendidos: any[], idsConjunto: string[]) {
  * S100W nas barras G2), que NÃO está na venda mas entra na lista de material e conta como vendido no cálculo da estrutura (o material de instalação dele, as perguntas e as regras valem). Se a venda já traz o
  * item incluso, ele não é somado de novo. A quantidade é a do item que o inclui. Devolve linhas prontas para a BOM (`incluso: true`); lança erro se a leitura falhar.
  */
-export async function itensInclusos(vendidos: any[]): Promise<any[]> {
+export async function itensInclusos(vendidos: ItemE[]): Promise<ItemE[]> {
   const lista = (Array.isArray(vendidos) ? vendidos : []).filter(v => v?.item_id);
   const ids = [...new Set(lista.map((v) => String(v.item_id)))];
   if (!ids.length) return [];
@@ -594,7 +596,7 @@ export async function itensInclusos(vendidos: any[]): Promise<any[]> {
  * 27/10/2026 — tinha o 'CONJUNTO ELETRICO' escrito e o sistema dizia que a venda não leva Conjunto Elétrico, porque o interruptor só reconhece o item pelo vínculo.
  * Não grava nada: devolve cópias das linhas. A leitura que falha lança o erro (nunca vale como 'não achou').
  */
-export async function completarItensPeloNome(vendidos: any[]): Promise<any[]> {
+export async function completarItensPeloNome(vendidos: ItemE[]): Promise<ItemE[]> {
   const lista = Array.isArray(vendidos) ? vendidos : [];
   const faltam = lista.filter(v => v && !v.item_id && !v.produto_id && String(v.nome || '').trim());
   if (!faltam.length) return lista;
@@ -618,7 +620,7 @@ export async function completarItensPeloNome(vendidos: any[]): Promise<any[]> {
  * "Não tem" deixaria a resposta de "hack alto ou baixo?" ligada, e o material dela
  * continuaria entrando na BOM (`montarMaterial` conta toda opção escolhida).
  */
-export function podarRespostas(perguntas: any[], respostas: Record<string, string>) {
+export function podarRespostas(perguntas: PerguntaE[], respostas: Record<string, string>) {
   const r: Record<string, string> = { ...(respostas || {}) };
   for (let volta = 0; volta < 10; volta++) {
     const escolhidas = new Set(Object.values(r).filter(Boolean));

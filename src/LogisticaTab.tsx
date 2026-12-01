@@ -2258,7 +2258,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
           const { data: pedidoInteiro } = await supabase.from('pcp_pedidos_compra').select('*').eq('id', pedidoDoRecebimento.id).maybeSingle();
           if (String(pedidoInteiro?.vinculo_tipo || '').startsWith('estoque')) {
             const qtd = informada > 0 ? informada : (Number(pedidoInteiro!.quantidade_comprada ?? pedidoInteiro!.quantidade) || 0);
-            const credito = await creditarCompraRecebida({ pedido: pedidoInteiro, quantidade: qtd, currentUser });
+            const credito = await creditarCompraRecebida({ pedido: pedidoInteiro!, quantidade: qtd, currentUser });
             if (credito?.erro) {
               alert('Recebimento registrado, mas não foi possível creditar o estoque: ' + credito.erro);
             } else if (credito?.naoSeAplica) {

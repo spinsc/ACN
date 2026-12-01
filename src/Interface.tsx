@@ -206,7 +206,7 @@ export function MenuAcoes({ itens, rotulo = 'Mais ações', pequeno = true }: { 
               <button type="button" role="menuitem" title={it.titulo} disabled={it.desativado}
                 className={'acn-menu-item' + (it.perigo ? ' perigo' : '')}
                 onClick={() => { setAberto(false); it.onClick(); }}>
-                {it.icone ? <Icone path={it.icone} size={16} /> : <span style={{ width: 16 }} />}
+                {it.icone ? <Icone path={it.icone} size={16} /> : <span className="acn-menu-vazio" />}
                 <span>{it.rotulo}</span>
               </button>
             </React.Fragment>
