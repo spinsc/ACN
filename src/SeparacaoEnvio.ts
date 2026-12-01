@@ -41,8 +41,8 @@ export const FLUXOS_DE_ADAPTACAO: readonly string[] = ['adaptacao_matriz', 'adap
  *  Calculado da própria OP (nada é gravado a mais). Só vale para a OP que NUNCA passou pelo PCP (`data_chegada_pcp` vazio: é o que a OP direta guarda, ver `naoPassaPeloPcp`): uma OP de
  *  Rádio sem veículo que passou pelo PCP (unidade de um lote misto, fluxo trocado depois, OP de antes de 01/12/2026) segue o caminho de sempre, com o Almoxarifado e a produção,
  *  e nunca é levada ao Comercial sem produzir. Em 01/12/2026 nenhuma OP viva estava neste caso, então nenhuma fila existente muda de lugar. */
-export function ehRadioSemVeiculoEmAdaptacao(o: any): boolean {
-  return o?.tipo_projeto === TIPO_RADIO && !o?.veiculo_id && o?.data_chegada_pcp == null && FLUXOS_DE_ADAPTACAO.includes(fluxoEfetivo(o?.tipo_projeto, o?.fluxo_entrega));
+export function ehRadioSemVeiculoEmAdaptacao(o: { tipo_projeto?: unknown; fluxo_entrega?: unknown; veiculo_id?: unknown; data_chegada_pcp?: unknown } | null | undefined): boolean {
+  return o?.tipo_projeto === TIPO_RADIO && !o?.veiculo_id && o?.data_chegada_pcp == null && FLUXOS_DE_ADAPTACAO.includes(fluxoEfetivo(o?.tipo_projeto as string, o?.fluxo_entrega as string));
 }
 
 /** O setor de uma linha sem marca: Telecom numa OP de rádio em envio (ou de rádio sem veículo em adaptação), Almoxarifado em qualquer outra. */

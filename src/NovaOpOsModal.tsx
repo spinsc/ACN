@@ -683,7 +683,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
 
         // 01/12/2026: a OP de Rádio sem veículo nasce direto na fila do Telecom; o histórico dela diz por que não passou pelo PCP (e, na adaptação, para onde vai depois do Telecom).
         // A falha ao gravar o histórico não desfaz a OP, mas volta como texto para a pessoa saber. `op` é o que decide a rota: tipo, fluxo e veículo DESTA OP.
-        const registrarEventoDireto = async (data: any, op: { tipo_projeto?: unknown; fluxo_entrega?: unknown; veiculo_id?: unknown }): Promise<string> => {
+        const registrarEventoDireto = async (data: { id: string; opl: string; status_geral?: string | null }, op: { tipo_projeto?: unknown; fluxo_entrega?: unknown; veiculo_id?: unknown }): Promise<string> => {
           const evento = eventoDaOpDireta(op);
           if (!evento) return '';
           const { error: errLog } = await supabase.from('logs_movimentacao_opl').insert([{
