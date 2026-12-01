@@ -1,6 +1,6 @@
 // A aba "Notas fiscais" da página da ata ou do contrato (L4b, 01/12/2026, PLANO_LICITACOES_CONTRATOS.md): as notas fiscais lançadas à mão contra cada empenho, com o pagamento acompanhado
 // (pagamento previsto até, pago em e valor recebido) e o PDF e o XML de cada uma. A situação do pagamento (A receber, Atrasada, Paga) é derivada das datas: aqui só aparece como selo e filtro,
-// SEM alerta no Calendário nem no painel Avisos (a pergunta 12 da gerente segue sem resposta). Dinheiro só com "Ver valores". As notas chegam lidas da página (uma leitura só para todas as abas) e a
+// SEM alerta no Calendário nem no painel Avisos (a pergunta 12 da gerente segue sem resposta). Dinheiro só com "Ver valores" (desde a L4c, em 01/12/2026, também o PDF e o XML da nota, que trazem o valor). As notas chegam lidas da página (uma leitura só para todas as abas) e a
 // janela de cada uma (lançar, ver, corrigir, registrar o pagamento e cancelar) mora aqui. Nada se apaga: a nota errada se cancela, com motivo, e o número dela fica livre.
 import React, { useMemo, useState } from 'react';
 import { mdiCashCheck, mdiEyeOutline, mdiFileCodeOutline, mdiFilePdfBox, mdiPencilOutline, mdiPlus, mdiRefresh } from '@mdi/js';
@@ -105,7 +105,7 @@ export function ContratosNotasTab({ instrumento, empenhos, notas, verValores, po
 
       <div className="sec-card acn-ct-filtros">
         <div className="acn-filtros" role="group" aria-label="Filtros das notas fiscais">
-          <CampoRotulado rotulo="Buscar" className="acn-ct-campo-busca">{id => <input id={id} type="search" className="acn-input acn-ct-busca" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Número, série, empenho, observação, arquivo…" autoComplete="off" />}</CampoRotulado>
+          <CampoRotulado rotulo="Buscar" className="acn-ct-campo-busca">{id => <input id={id} type="search" className="acn-input acn-ct-busca" value={busca} onChange={e => setBusca(e.target.value)} placeholder={verValores ? 'Número, série, empenho, observação, arquivo…' : 'Número, série, empenho, observação…'} autoComplete="off" />}</CampoRotulado>
           <CampoRotulado rotulo="Empenho">{id => (
             <select id={id} className="acn-input" value={filtroDeEmpenho} onChange={e => aoMudarEmpenhoFiltro(e.target.value)}>
               <option value="">Todos os empenhos</option>
@@ -143,7 +143,7 @@ export function ContratosNotasTab({ instrumento, empenhos, notas, verValores, po
                   <th scope="col">Emissão</th>
                   {verValores && <th scope="col">Valor</th>}
                   <th scope="col" title="Se o órgão já pagou: a situação vem das datas de pagamento previsto e de pagamento">Pagamento</th>
-                  <th scope="col">Arquivos</th>
+                  {verValores && <th scope="col" title="O PDF e o XML da nota trazem o valor: só quem tem a caixa &quot;Ver valores&quot; os vê">Arquivos</th>}
                   <th scope="col">Ações</th>
                 </tr></thead>
                 <tbody>
@@ -161,13 +161,15 @@ export function ContratosNotasTab({ instrumento, empenhos, notas, verValores, po
                         {verValores && <td className="acn-num">{n.valor_total === null || n.valor_total === undefined ? '—' : fmtReais(n.valor_total)}
                           {recebidoDiferente ? <div className="acn-ajuda">recebido {fmtReais(n.valor_pago)}</div> : null}</td>}
                         <td className="acn-ct-entrega-celula"><Selo familia={p.familia} title={cancelada ? n.motivo_cancelamento || undefined : undefined}>{p.selo}</Selo>{p.detalhe ? <div className="acn-ajuda">{p.detalhe}</div> : null}</td>
-                        <td>
-                          <div className="acn-ct-nota-arquivos">
-                            {n.pdf_arquivo ? <LinkDeArquivo valor={n.pdf_arquivo} className="acn-lic-link-info" title={n.pdf_nome || 'PDF da nota'}><Icone path={mdiFilePdfBox} size={14} />PDF</LinkDeArquivo> : null}
-                            {n.xml_arquivo ? <LinkDeArquivo valor={n.xml_arquivo} className="acn-lic-link-info" title={n.xml_nome || 'XML da nota'}><Icone path={mdiFileCodeOutline} size={14} />XML</LinkDeArquivo> : null}
-                            {!n.pdf_arquivo && !n.xml_arquivo ? '—' : null}
-                          </div>
-                        </td>
+                        {verValores && (
+                          <td>
+                            <div className="acn-ct-nota-arquivos">
+                              {n.pdf_arquivo ? <LinkDeArquivo valor={n.pdf_arquivo} className="acn-lic-link-info" title={n.pdf_nome || 'PDF da nota'}><Icone path={mdiFilePdfBox} size={14} />PDF</LinkDeArquivo> : null}
+                              {n.xml_arquivo ? <LinkDeArquivo valor={n.xml_arquivo} className="acn-lic-link-info" title={n.xml_nome || 'XML da nota'}><Icone path={mdiFileCodeOutline} size={14} />XML</LinkDeArquivo> : null}
+                              {!n.pdf_arquivo && !n.xml_arquivo ? '—' : null}
+                            </div>
+                          </td>
+                        )}
                         <td>
                           <div className="acn-ct-acoes-linha">
                             <Botao pequeno variante="discreto" icone={cancelada || !podeEditar ? mdiEyeOutline : mdiPencilOutline} onClick={() => setAberto({ nota: n, foco: '', empenho: '' })}
@@ -184,7 +186,8 @@ export function ContratosNotasTab({ instrumento, empenhos, notas, verValores, po
             </div>
           )}
         <p className="acn-ajuda">A situação do pagamento vem das datas: a nota com o dia do pagamento registrado está paga; sem ele, fica a receber, e atrasada quando o "pagamento previsto até" já passou.
-          Por enquanto o sistema só marca a nota (selo e filtro): não manda aviso no Calendário nem no painel Avisos. Para desfazer uma nota lançada por engano, cancele-a (com motivo): o número dela fica livre e a linha continua guardada.</p>
+          Por enquanto o sistema só marca a nota (selo e filtro): não manda aviso no Calendário nem no painel Avisos. Para desfazer uma nota lançada por engano, cancele-a (com motivo): o número dela fica livre e a linha continua guardada.
+          {!verValores ? ' O valor da nota, o valor recebido e o PDF e o XML dela mostram dinheiro: só quem tem a caixa "Ver valores" os vê.' : ''}</p>
       </div>
 
       {aberto && (

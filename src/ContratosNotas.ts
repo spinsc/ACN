@@ -4,7 +4,7 @@
 // na manhã seguinte. Só selo e filtro: SEM alerta no Calendário nem no painel Avisos (a pergunta 12 da gerente segue sem resposta; decidido com o usuário em 01/12/2026).
 // As regras de gravação repetem as das funções do banco `licitacao_nota_gravar` (códigos LN010 a LN030) e `licitacao_nota_cancelar` (LN040 a LN042): o banco não confia na tela, e a tela
 // avisa antes de ir ao banco. O que a tela mostra pode estar velho (outra pessoa pode ter mexido depois que a janela abriu); quem decide é o banco, que trava a ata e confere de verdade.
-// Dinheiro (o valor da nota e o valor recebido) só existe para quem vê valores; as somas são feitas em centavos inteiros. Datas sempre como texto AAAA-MM-DD (nunca `new Date(texto)`
+// Dinheiro (o valor da nota, o valor recebido e, desde a L4c, o PDF e o XML da nota, que trazem o valor) só existe para quem vê valores; as somas são feitas em centavos inteiros. Datas sempre como texto AAAA-MM-DD (nunca `new Date(texto)`
 // para o dia: devolve o dia de Londres). Nada se apaga: a nota errada se cancela, com motivo, e o número dela fica livre para ser lançado de novo.
 import { dataBR, diaExiste, diasEntre, type Instrumento } from './ContratosAtas';
 import { somarMeses } from './ContratosAditivos';
@@ -30,13 +30,16 @@ export type Nota = {
   numero: string; serie: string | null;
   data_emissao: string; pagamento_previsto_em: string | null; pago_em: string | null;
   observacao: string | null;
-  /** "privado:licitacoes/…": o arquivo mora no bucket privado e se abre pelo `LinkDeArquivo` / `abrirArquivo`. O nome é o que a pessoa enviou. */
-  pdf_arquivo: string | null; pdf_nome: string | null; xml_arquivo: string | null; xml_nome: string | null;
   situacao: SituacaoDaNota; motivo_cancelamento: string | null; cancelado_em: string | null; cancelado_por_nome: string | null;
   historico: EntradaDoHistoricoDaNota[] | null;
   criado_por_nome: string | null; criado_em: string; atualizado_por_nome: string | null; atualizado_em: string;
   /** Só vêm para quem vê valores (tabela-irmã de acesso restrito); `undefined` = esta pessoa não lê o dinheiro, `null` = ninguém informou. */
   valor_total?: number | null; valor_pago?: number | null;
+  /**
+   * O PDF e o XML da nota. Desde a L4c (01/12/2026) trazem o valor da nota, então seguem a regra do dinheiro: só vêm para quem vê valores (`undefined` = esta pessoa não os lê; `null` = ninguém anexou).
+   * "privado:licitacoes/…": o arquivo mora no bucket privado e se abre pelo `LinkDeArquivo` / `abrirArquivo`. O nome é o que a pessoa enviou.
+   */
+  pdf_arquivo?: string | null; pdf_nome?: string | null; xml_arquivo?: string | null; xml_nome?: string | null;
 };
 /** O que a pessoa precisa ver depois que o banco gravou: a nota emitida antes do empenho e o valor recebido maior que o da nota (avisam e não impedem). */
 export type AvisoDaNota = { codigo: string; texto: string };
@@ -328,10 +331,13 @@ export function payloadDaNota(f: FormNota, ctx: { original: Nota | null; veValor
   if (ctx.veValores) {
     for (const campo of ['valor_total', 'valor_pago'] as const) if (mudou(campo, f, antes)) p[campo] = f[campo].trim();
   }
-  for (const [chave, a] of [['pdf', ctx.pdf], ['xml', ctx.xml]] as const) {
-    if (a === undefined) continue;
-    if (a === null) { if (ctx.original) p[`${chave}_arquivo`] = null; continue; }
-    p[`${chave}_arquivo`] = a.valor; p[`${chave}_nome`] = a.nome;
+  // o PDF e o XML trazem o valor da nota (L4c): quem não vê valores nunca manda as chaves deles (o banco recusa, LN031)
+  if (ctx.veValores) {
+    for (const [chave, a] of [['pdf', ctx.pdf], ['xml', ctx.xml]] as const) {
+      if (a === undefined) continue;
+      if (a === null) { if (ctx.original) p[`${chave}_arquivo`] = null; continue; }
+      p[`${chave}_arquivo`] = a.valor; p[`${chave}_nome`] = a.nome;
+    }
   }
   return p;
 }

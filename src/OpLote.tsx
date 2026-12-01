@@ -14,8 +14,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Icone from './Icone';
-import { mdiLinkVariant, mdiClose, mdiPencilOutline } from '@mdi/js';
-import { Botao, Faixa } from './Interface';
+import { mdiLinkVariant, mdiPencilOutline } from '@mdi/js';
+import { Botao, BotaoFechar, Faixa } from './Interface';
 import { DossieLote } from './OpDossieLote';
 import { ItensVendidosEditor } from './OpItens';
 import { itensPreenchidos } from './DemandaItens';
@@ -292,8 +292,8 @@ export function ModalLote({ base, currentUser, onClose }: { base: string; curren
                   title="Mudar prazo, destino, frete, valores por carro… de todas as unidades de uma vez">Editar dados do lote</Botao>
               </>
             )}
-            {/* o X é o mesmo botão do cabeçalho da janela da OP (`acn-opl-x`, também em AcnTabShared): migra junto com ele */}
-            <button type="button" className="acn-opl-x" onClick={onClose} aria-label="Fechar" title="Fechar"><Icone path={mdiClose} size={20} /></button>
+            {/* o X é a mesma peça do cabeçalho da janela da OP (BotaoFechar, em AcnTabShared) */}
+            <BotaoFechar onClick={onClose} />
           </div>
         </header>
         <div className="acn-opl-corpo acn-lote-corpo">

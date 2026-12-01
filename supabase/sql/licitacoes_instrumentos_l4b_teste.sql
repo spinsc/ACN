@@ -68,8 +68,9 @@ begin
   r := r || (case when (j->>'ok')::boolean and nt1 is not null and jsonb_array_length(j->'avisos') = 0 then 'OK    a primeira nota grava e nao avisa nada' else '<< FALHA nota 1: ' || j::text end) || E'\n';
   select count(*) into n from public.licitacao_notas where id = nt1 and instrumento_id = iid and empenho_id = e1 and entrega_id = g1 and empresa = 'ACN' and numero = '1234' and serie = '1'
      and data_emissao = hoje - 10 and pagamento_previsto_em = hoje + 20 and pago_em is null and observacao = 'primeira nota' and situacao = 'ativa' and jsonb_array_length(historico) = 1
-     and historico->0->>'acao' = 'criada' and criado_por_pessoa_id = eu and pdf_arquivo is null and xml_arquivo is null;
-  select count(*) into n2 from public.licitacao_notas_valores where nota_id = nt1 and valor_total = 5000.50 and valor_pago is null;
+     and historico->0->>'acao' = 'criada' and criado_por_pessoa_id = eu;
+  -- (L4c, 01/12/2026) o PDF e o XML da nota moram na tabela-irma do dinheiro: a nota nova nasce sem arquivo nenhum
+  select count(*) into n2 from public.licitacao_notas_valores where nota_id = nt1 and valor_total = 5000.50 and valor_pago is null and pdf_arquivo is null and xml_arquivo is null;
   r := r || (case when n = 1 and n2 = 1 then 'OK    dados da nota: numero e serie sem espaco, empresa igual a da ata (ACN), empenho, entrega e dias, observacao sem espaco, historico com a criacao e o ID da pessoa; o valor na tabela-irma'
              else '<< FALHA dados da nota 1: ' || n || '/' || n2 end) || E'\n';
   select historico->(jsonb_array_length(historico) - 1) into hist from public.licitacao_instrumentos where id = iid;
@@ -211,13 +212,14 @@ begin
   -- 8) os arquivos: PDF e XML so valem na pasta desta ata; o nome vem do caminho quando nao e dito; retirar leva o nome junto
   j := public.licitacao_nota_gravar(null, base || jsonb_build_object('numero', '5001', 'pdf_arquivo', pref || '1700000000000_pdf_nota-5001.pdf', 'xml_arquivo', pref || '1700000000001_xml_nota-5001.xml'));
   nt6 := (j->>'id')::uuid;
-  select count(*) into n from public.licitacao_notas where id = nt6 and pdf_arquivo = pref || '1700000000000_pdf_nota-5001.pdf' and pdf_nome = 'nota-5001.pdf' and xml_arquivo = pref || '1700000000001_xml_nota-5001.xml' and xml_nome = 'nota-5001.xml';
+  -- (L4c, 01/12/2026) os quatro campos de arquivo da nota passaram para licitacao_notas_valores (so quem ve valores le e grava)
+  select count(*) into n from public.licitacao_notas_valores where nota_id = nt6 and pdf_arquivo = pref || '1700000000000_pdf_nota-5001.pdf' and pdf_nome = 'nota-5001.pdf' and xml_arquivo = pref || '1700000000001_xml_nota-5001.xml' and xml_nome = 'nota-5001.xml';
   j2 := public.licitacao_nota_gravar(null, base || jsonb_build_object('numero', '5002', 'pdf_arquivo', pref || '1700000000002_pdf_x.pdf', 'pdf_nome', 'Nota Fiscal 5002.pdf'));
   nt7 := (j2->>'id')::uuid;
-  select count(*) into n2 from public.licitacao_notas where id = nt7 and pdf_nome = 'Nota Fiscal 5002.pdf' and xml_arquivo is null and xml_nome is null;
+  select count(*) into n2 from public.licitacao_notas_valores where nota_id = nt7 and pdf_nome = 'Nota Fiscal 5002.pdf' and xml_arquivo is null and xml_nome is null;
   r := r || (case when (j->>'ok')::boolean and n = 1 and (j2->>'ok')::boolean and n2 = 1 then 'OK    nota com PDF e XML da pasta da ata grava (o nome sai do caminho sem o prefixo de envio) e o nome dito pela tela vale' else '<< FALHA arquivos: ' || j::text || ' ' || n || '/' || n2 end) || E'\n';
   j := public.licitacao_nota_gravar(nt6, jsonb_build_object('pdf_arquivo', pref || '1700000000009_pdf_novo.pdf', 'xml_arquivo', null));
-  select count(*) into n from public.licitacao_notas where id = nt6 and pdf_nome = 'novo.pdf' and xml_arquivo is null and xml_nome is null;
+  select count(*) into n from public.licitacao_notas_valores where nota_id = nt6 and pdf_nome = 'novo.pdf' and xml_arquivo is null and xml_nome is null;
   select historico->(jsonb_array_length(historico) - 1) into hist from public.licitacao_instrumentos where id = iid;
   r := r || (case when (j->>'ok')::boolean and n = 1 and hist->>'texto' = 'editou a nota 5001: PDF, XML retirado' then 'OK    trocar o PDF e retirar o XML: o nome sai junto e o historico diz "PDF, XML retirado"' else '<< FALHA trocar arquivos: ' || j::text || ' ' || n || ' ' || coalesce(hist::text, '-') end) || E'\n';
   j := public.licitacao_nota_gravar(nt6, jsonb_build_object('pdf_arquivo', pref2 || '1700000000009_pdf_novo.pdf'));

@@ -2,6 +2,7 @@
 // A LEITURA vem junto da página do instrumento: a função do banco `licitacao_instrumento_detalhe` traz as notas (ver `ContratosItensDados.ts`); leitura recusada devolve `erro` lá, nunca "nenhuma nota".
 // A GRAVAÇÃO só passa pelas funções do banco `licitacao_nota_gravar` (lançar, editar e registrar o pagamento: é a mesma, com os campos que mudam) e `licitacao_nota_cancelar` (tudo ou nada, trancam a
 // ata como as dos empenhos, das entregas e dos aditivos, conferem a trava por `atualizado_em` e o "Ver valores"): as tabelas não têm política de escrita, então nunca `insert` ou `update` direto.
+// L4c (01/12/2026): o PDF e o XML da nota trazem o valor, então só quem vê valores os lê e os anexa (o banco os guarda na tabela do dinheiro e recusa os outros, LN031).
 // Os arquivos da nota (PDF e XML) sobem ao bucket PRIVADO antes da gravação, na pasta desta ata; se o banco recusa a nota, o arquivo já enviado fica no armazenamento sem ligação (o navegador não
 // apaga arquivo) e a janela o reaproveita na tentativa seguinte, sem enviar de novo. Arquivo da nota nunca vai por `getPublicUrl`: abre-se com `LinkDeArquivo` ou `abrirArquivo`.
 import { bancoLicitacoes as supabase } from './banco';
@@ -23,13 +24,17 @@ export function normalizarNota(x: Record<string, unknown>): Nota {
     empresa: x.empresa === 'Detech' ? 'Detech' : 'ACN',
     numero: String(x.numero ?? ''), serie: txt(x.serie), data_emissao: String(x.data_emissao ?? ''), pagamento_previsto_em: txt(x.pagamento_previsto_em), pago_em: txt(x.pago_em),
     observacao: txt(x.observacao),
-    pdf_arquivo: txt(x.pdf_arquivo), pdf_nome: txt(x.pdf_nome), xml_arquivo: txt(x.xml_arquivo), xml_nome: txt(x.xml_nome),
     situacao: x.situacao === 'cancelada' ? 'cancelada' : 'ativa', motivo_cancelamento: txt(x.motivo_cancelamento), cancelado_em: txt(x.cancelado_em), cancelado_por_nome: txt(x.cancelado_por_nome),
     historico: Array.isArray(x.historico) ? (x.historico as EntradaDoHistoricoDaNota[]) : null,
     criado_por_nome: txt(x.criado_por_nome), criado_em: String(x.criado_em ?? ''), atualizado_por_nome: txt(x.atualizado_por_nome), atualizado_em: String(x.atualizado_em ?? ''),
   };
   if ('valor_total' in x) n.valor_total = numeroOuNulo(x.valor_total);
   if ('valor_pago' in x) n.valor_pago = numeroOuNulo(x.valor_pago);
+  // o PDF e o XML trazem o valor da nota (L4c): as chaves só existem para quem vê valores
+  if ('pdf_arquivo' in x) n.pdf_arquivo = txt(x.pdf_arquivo);
+  if ('pdf_nome' in x) n.pdf_nome = txt(x.pdf_nome);
+  if ('xml_arquivo' in x) n.xml_arquivo = txt(x.xml_arquivo);
+  if ('xml_nome' in x) n.xml_nome = txt(x.xml_nome);
   return n;
 }
 

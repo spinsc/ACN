@@ -908,7 +908,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
             <div className="acn-dav-det-14">
               <span className="acn-dav-det-15">🏷️ Centro de custo</span>
               {editando || (!d.centro_custo && ehComprador(currentUser, d) && !ENCERRADA(d.status))
-                ? <CentroCustoSelect value={d.centro_custo_id} onChange={gravarCentroCusto} style={{ flex:1, minWidth:180, fontSize:11 }} />
+                ? <CentroCustoSelect value={d.centro_custo_id} onChange={gravarCentroCusto} semEstilo className="acn-dav-cc-sel" />
                 : <span className={'acn-dav-cc-txt' + (d.centro_custo ? '' : ' vazio')}>{d.centro_custo || 'não informado'}</span>}
               {!d.centro_custo && !editando && !ehComprador(currentUser, d) && (
                 <span className="acn-dav-det-16">o comprador pode completar</span>
