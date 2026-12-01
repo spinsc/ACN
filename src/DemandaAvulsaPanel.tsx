@@ -36,7 +36,7 @@ const CAMPOS_POR_SETOR: Record<string, { centroCusto?: boolean; valorItens?: boo
   Serralheria: { pintura: true },
 };
 // quem compra: completa valor dos itens e centro de custo que o solicitante deixou em branco
-const ehComprador = (u: any, d: any) =>
+const ehComprador = (u: UsuarioLogado, d: Livre) =>
   ['Admin', 'Compras'].includes(u?.perfil) || String(u?.perfil || '').startsWith('Gerente')
   || (!!u?.nome && u.nome === d?.responsavel_nome);
 const camposDoSetor = (setor: string) => CAMPOS_POR_SETOR[String(setor || '').trim()] || {};
@@ -53,6 +53,13 @@ import { Faixa, hojeISO, Botao } from './Interface';
 import { abrirTrecho, fecharTrecho, situacaoDoRelogio, fmtTempo, dentroDoExpediente } from './HorarioDemanda';
 import { useAgora, confirmarAbertura, entradaDoRelogio, FaixaDoRelogio, tempoEmTexto, tempoDasEtapas, tempoDaDemandaComEtapas } from './PausaDaDemanda';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
+import type { ItemDemanda } from './DemandaItens';
+import type { Participante } from './Participantes';
+import type { Database as BancoDem } from './banco/tipos.demandas';
+
+type DemandaAvulsaIns = BancoDem['public']['Tables']['demandas_avulsas']['Insert'];
+type DemandaAvulsaUpd = BancoDem['public']['Tables']['demandas_avulsas']['Update'];
 import {
   ItensDemandaEditor, ItensDemandaView, VinculosEditor, VinculosView, CATEGORIA_DO_SETOR,
   itemVazio, itensPreenchidos, vinculosDaDemanda, camposDosVinculos,
@@ -63,10 +70,10 @@ async function emailsDosResponsaveis(nomes: string[]) {
   const unicos = [...new Set(nomes.filter(Boolean))];
   if (!unicos.length) return {};
   const { data } = await supabase.from('auth_usuarios').select('nome,email').in('nome', unicos);
-  return Object.fromEntries((data || []).map((u: any) => [u.nome, u.email]));
+  return Object.fromEntries((data || []).map((u: Livre) => [u.nome, u.email]));
 }
 // quem abriu a demanda (ou Admin) pode cancelá-la enquanto não foi concluída
-const podeCancelar = (d: any, u: any) =>
+const podeCancelar = (d: Livre, u: UsuarioLogado) =>
   !['Concluída', 'Cancelada'].includes(d.status)
   && (u?.perfil === 'Admin' || (!!u?.email && u.email === d.criado_por) || (!!u?.nome && u.nome === d.criado_por_nome));
 const ENCERRADA = (st: string) => st === 'Concluída' || st === 'Cancelada';
@@ -129,21 +136,21 @@ async function uploadAnexo(file: File, demandaId: string): Promise<{ url: string
 }
 
 // Status geral calculado pelas etapas
-function calcStatusEtapas(etapas: any[]): string {
+function calcStatusEtapas(etapas: Livre[]): string {
   if (!etapas || etapas.length === 0) return 'Pendente';
   if (etapas.every(e => e.status === 'Concluída')) return 'Concluída';
   if (etapas.some(e => e.status === 'Em Andamento')) return 'Em Andamento';
   return 'Pendente';
 }
 
-function etapaVencida(e: any) {
+function etapaVencida(e: Livre) {
   return alertClass(e.prazo, e.status);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CARD DE ETAPA (dentro do ModalDetalhe)
 // ─────────────────────────────────────────────────────────────────────────────
-function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora }: { etapa?: any; idx?: any; total?: any; onUpdate?: any; currentUser: UsuarioLogado; demandaId?: any; agora?: any }) {
+function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora }: { etapa: Livre; idx: number; total: number; onUpdate: (idx: number, patch: Livre | ((e: Livre) => Livre), opcoes?: { informacao?: unknown }) => Promise<boolean>; currentUser: UsuarioLogado; demandaId?: string; agora: Date }) {
   const [obsExec, setObsExec] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [mostrarReprog, setMostrarReprog] = useState(false);
@@ -175,14 +182,14 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
   const pausar = async () => {
     const ag = new Date();
     setSalvando(true);
-    await onUpdate(idx, (e: any) => ({ trechos: fecharTrecho(e, ag) }), { informacao: entradaDoRelogio('pausa', nomeDeQuemMexe, ag, `a etapa ${idx + 1}`) });
+    await onUpdate(idx, (e: Livre) => ({ trechos: fecharTrecho(e, ag) }), { informacao: entradaDoRelogio('pausa', nomeDeQuemMexe, ag, `a etapa ${idx + 1}`) });
     setSalvando(false);
   };
   const retomar = async () => {
     const ag = new Date();
     if (!await confirmarAbertura(`Retomar a Etapa ${idx + 1} agora?`, `retomar a etapa ${idx + 1}`, ag)) return;
     setSalvando(true);
-    await onUpdate(idx, (e: any) => (situacaoDoRelogio(e, ag) === 'rodando' ? {} : { trechos: abrirTrecho(e, ag, nomeDeQuemMexe), data_inicio: e.data_inicio || ag.toISOString() }),
+    await onUpdate(idx, (e: Livre) => (situacaoDoRelogio(e, ag) === 'rodando' ? {} : { trechos: abrirTrecho(e, ag, nomeDeQuemMexe), data_inicio: e.data_inicio || ag.toISOString() }),
       { informacao: entradaDoRelogio('retomada', nomeDeQuemMexe, ag, `a etapa ${idx + 1}`) });
     setSalvando(false);
   };
@@ -199,7 +206,7 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
       data: agora,
     };
     // 7.x (16/10/2026): a lista de reprogramações vem da etapa lida AGORA (duas pessoas reprogramando apagavam o registro uma da outra) e, se o banco recusar, o formulário continua preenchido
-    const gravou = await onUpdate(idx, (e: any) => ({ prazo: dateToISO(reprogData), reprogramacoes: [...(e.reprogramacoes || []), entrada] }));
+    const gravou = await onUpdate(idx, (e: Livre) => ({ prazo: dateToISO(reprogData), reprogramacoes: [...(e.reprogramacoes || []), entrada] }));
     if (gravou) { setReprogData(''); setReprogMotivo(''); setMostrarReprog(false); }
     setSalvando(false);
   };
@@ -207,7 +214,7 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
     if (!await confirmar(`Concluir Etapa ${idx + 1}?`)) return;
     setSalvando(true);
     const ag = new Date();
-    await onUpdate(idx, (e: any) => ({ status: 'Concluída', data_fim: ag.toISOString(), trechos: fecharTrecho(e, ag) }));
+    await onUpdate(idx, (e: Livre) => ({ status: 'Concluída', data_fim: ag.toISOString(), trechos: fecharTrecho(e, ag) }));
     setSalvando(false);
   };
   const addObs = async () => {
@@ -215,7 +222,7 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
     setSalvando(true);
     // 7.x (16/10/2026): a observação entra na lista lida AGORA e, se o banco recusar, o texto fica na caixa e ninguém é avisado (@menção) de uma observação que não foi gravada
     const nova = { texto: obsExec, usuario: currentUser?.nome, data: new Date().toISOString() };
-    const gravou = await onUpdate(idx, (e: any) => ({ obs_execucao: [...(e.obs_execucao || []), nova] }));
+    const gravou = await onUpdate(idx, (e: Livre) => ({ obs_execucao: [...(e.obs_execucao || []), nova] }));
     if (!gravou) { setSalvando(false); return; }
     await salvarMencoes({
       texto:               obsExec,
@@ -399,26 +406,26 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
 // MODAL DE DETALHE / EDIÇÃO
 // ─────────────────────────────────────────────────────────────────────────────
 // 26/11/2026 (Fase 5 do plano de endereços): exportada para o `DemandaDoEndereco` abri-la por cima de qualquer tela, quando o endereço #/demanda/<código> a pede
-export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh }: { demanda?: any; currentUser: UsuarioLogado; onClose: () => void; onRefresh?: any }) {
+export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh }: { demanda: Livre; currentUser: UsuarioLogado; onClose: () => void; onRefresh: () => void }) {
   const [d, setD] = useState(initial);
   useEnderecoDaDemanda(d, onClose);   // a janela da demanda tem endereço próprio (#/demanda/<código>), seja qual for o painel que a abriu
   const agora = useAgora();   // o relógio da tela: a pausa das 17:48 aparece sem ninguém recarregar
-  const [anexos, setAnexos] = useState<any[]>([]);
+  const [anexos, setAnexos] = useState<Livre[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [novaInfo, setNovaInfo] = useState('');
   const [editando, setEditando] = useState(false);
   const [editForm, setEditForm] = useState({ titulo: initial.titulo, descricao: initial.descricao || '', observacoes: initial.observacoes || '', prioridade: initial.prioridade });
   const [vinculos, setVinculos] = useState<VinculoValue[]>(vinculosDaDemanda(initial));
-  const [itensEdit, setItensEdit] = useState<any[]>((initial.itens || []).length ? initial.itens : [itemVazio()]);
+  const [itensEdit, setItensEdit] = useState<ItemDemanda[]>((initial.itens || []).length ? initial.itens : [itemVazio()]);
   const [mostrarCancelar, setMostrarCancelar] = useState(false);
   const [motivoCancelar, setMotivoCancelar] = useState('');
   const [designarForm, setDesignarForm] = useState({ responsavel_nome: initial.responsavel_nome || '', responsavel_email: initial.responsavel_email || '', prazo: initial.prazo ? isoToDate(initial.prazo) : '' });
   const camposSetor = camposDoSetor(initial.setor);
-  const [centrosDet, setCentrosDet] = useState<any[]>([]);
+  const [centrosDet, setCentrosDet] = useState<Livre[]>([]);
   useEffect(() => { if (camposSetor.centroCusto) fetchCentrosCusto().then(setCentrosDet); }, [camposSetor.centroCusto]);
   // 7.x (16/10/2026): toda gravação da demanda confere a resposta do banco; se recusou, avisa o motivo e quem chamou NÃO segue como se tivesse dado certo
-  const gravarDemanda = async (campos: any, oQue: string): Promise<boolean> => {
-    const { error } = await supabase.from('demandas_avulsas').update(campos).eq('id', d.id);
+  const gravarDemanda = async (campos: Livre, oQue: string): Promise<boolean> => {
+    const { error } = await supabase.from('demandas_avulsas').update(campos as DemandaAvulsaUpd).eq('id', d.id);
     if (error) { alert(`Não foi possível ${oQue}: ${error.message}`); return false; }
     return true;
   };
@@ -448,7 +455,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
       supabase.from('demandas_avulsas').select('*').eq('id', d.id).single(),
       supabase.from('demanda_avulsa_anexos').select('*').eq('demanda_id', d.id).order('criado_em', { ascending: false }),
     ]);
-    setErroLeitura(e1 || e2 ? ((e1 || e2) as any).message : '');
+    setErroLeitura(e1 || e2 ? ((e1 || e2) as { message: string }).message : '');
     if (dem) setD(dem);
     if (!e2) setAnexos(anx || []);
   }, [d.id]);
@@ -464,7 +471,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
 
   // ── Cancelar (quem abriu a demanda) ───────────────────────────────────────
   // ── Compras: vira pedido de compra (Mesa de Cotações, aprovação, OC, valor gasto) ──
-  const [pedidoCompra, setPedidoCompra] = useState<any>(null);
+  const [pedidoCompra, setPedidoCompra] = useState<Livre | null>(null);
   useEffect(() => {
     if (!d.pedido_compra_id) { setPedidoCompra(null); return; }
     supabase.from('pcp_pedidos_compra').select('id,numero_pedido,numero_oc,status_compra,valor_compra,fornecedor,data_prevista_recebimento')
@@ -510,7 +517,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
   const meuEmail = String(currentUser?.email || '').trim().toLowerCase();
   const podeMexerNaDemanda = ehAdmin || (!!meuEmail && String(d.criado_por || '').trim().toLowerCase() === meuEmail)
     || ehEu(currentUser, d, 'criado_por_nome') || ehEu(currentUser, d, 'responsavel_nome')
-    || (Array.isArray(d.membros) && d.membros.some((m: any) => String(m?.email || '').trim().toLowerCase() === meuEmail));
+    || (Array.isArray(d.membros) && d.membros.some((m: Livre) => String(m?.email || '').trim().toLowerCase() === meuEmail));
   const [mostrarReabrir, setMostrarReabrir] = useState(false);
   const [reabrirForm, setReabrirForm] = useState({ status: 'Pendente', motivo: '' });
   const reabrirDemanda = async () => {
@@ -689,7 +696,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
   // ── Atualizar etapa individual ───────────────────────────────────────────
   // 7.x (16/10/2026): a demanda é lida de novo ANTES de gravar (duas pessoas agindo em etapas diferentes apagavam o trabalho uma da outra: cada uma regravava a lista inteira a partir do
   // que tinha na tela) e a gravação recusada avisa e devolve false — nada depois dela (pedido de pintura, limpar o formulário) acontece. `patch` pode ser uma função da etapa já lida.
-  const updateEtapa = async (idx: number, patch: any, opcoes?: { informacao?: any }): Promise<boolean> => {
+  const updateEtapa = async (idx: number, patch: Livre | ((e: Livre) => Livre), opcoes?: { informacao?: unknown }): Promise<boolean> => {
     const { data: fresca, error: erroLer } = await supabase.from('demandas_avulsas').select('etapas,status,data_inicio,informacoes').eq('id', d.id).maybeSingle();
     if (erroLer || !fresca) { alert('Não foi possível ler a demanda antes de gravar a etapa: ' + (erroLer?.message || 'demanda não encontrada') + '. Nada foi alterado.'); return false; }
     const etapas = [...(fresca.etapas || [])];
@@ -698,7 +705,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
     // Recalcula status geral
     const novoStatus = calcStatusEtapas(etapas);
     const agora = new Date().toISOString();
-    const upd: any = { etapas, atualizado_em: agora };
+    const upd: Livre = { etapas, atualizado_em: agora };
     // pausa e horas úteis (16/10/2026): pausar, retomar e iniciar fora do expediente ficam no histórico geral da demanda, com quem fez e quando
     if (opcoes?.informacao) upd.informacoes = [...(fresca.informacoes || []), opcoes.informacao];
     if (novoStatus !== fresca.status) {
@@ -772,7 +779,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
   const diasV = diasParaVencer(d.prazo);
 
   // Progresso de etapas
-  const etapas: any[] = d.etapas || [];
+  const etapas: Livre[] = d.etapas || [];
   const etapasConcluidas = etapas.filter(e => e.status === 'Concluída').length;
   const pct = etapas.length > 0 ? Math.round((etapasConcluidas / etapas.length) * 100) : 0;
 
@@ -1219,7 +1226,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
   );
 }
 
-function InfoBlock({ label, value, alert = null, tom = null }: { label?: any; value?: any; alert?: any; tom?: any }) {   // `tom` no lugar da cor escrita: "prio-alta", "info"…
+function InfoBlock({ label, value, alert = null, tom = null }: { label?: React.ReactNode; value?: React.ReactNode; alert?: string | boolean | null; tom?: string | null }) {   // `tom` no lugar da cor escrita: "prio-alta", "info"…
   return (
     <div className="acn-dav-inf-1">
       <div className="acn-dav-inf-2">{label}</div>
@@ -1267,12 +1274,12 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
 }) {
   const [form, setForm] = useState({ titulo:'', descricao:'', prioridade:'Média', observacoes:'' });
   const [pintura, setPintura] = useState({ pintura: false, pintura_tipo: '' });
-  const [pagamento, setPagamento] = useState<any>(() => pagamentoVazio());   // 05/11/2026: pedido de pagamento a terceiro, só para a demanda do Financeiro
-  const [veiculo, setVeiculo] = useState<any>(() => veiculoVazio(currentUser));   // 04/11/2026: a demanda que prende o carro da frota reserva o veículo já na criação
+  const [pagamento, setPagamento] = useState<Livre>(() => pagamentoVazio());   // 05/11/2026: pedido de pagamento a terceiro, só para a demanda do Financeiro
+  const [veiculo, setVeiculo] = useState<Livre>(() => veiculoVazio(currentUser));   // 04/11/2026: a demanda que prende o carro da frota reserva o veículo já na criação
   const [setorAlvo, setSetorAlvo] = useState(setor || setoresDestino?.[0] || '');
   // 08/10/2026 (pedidos do usuário): (1) vários setores = demanda composta, com uma PARTE por setor; (2) colaboradores envolvidos, como no Trello; (3) descrição de cada anexo.
   const [setoresAlvo, setSetoresAlvo] = useState<string[]>([setor || setoresDestino?.[0] || '']);
-  const [membros, setMembros] = useState<any[]>([]);
+  const [membros, setMembros] = useState<Participante[]>([]);
   const [descAnexos, setDescAnexos] = useState<Record<string, string>>({});
   const composta = setoresAlvo.length > 1;
   // Compras é uma solicitação de compra com formulário próprio: não se mistura com outros setores
@@ -1285,17 +1292,17 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
     if (novo.length > 1) { setQtdEtapas(1); setEtapas(prev => prev.slice(0, 1)); }   // demanda composta: cada setor define o seu responsável; sem etapas internas
   };
   const [qtdEtapas, setQtdEtapas] = useState(1);
-  const [etapas, setEtapas] = useState<any[]>([etapaVazia(1)]);
+  const [etapas, setEtapas] = useState<Livre[]>([etapaVazia(1)]);
   const [vinculos, setVinculos] = useState<VinculoValue[]>(vinculoInicial ? [vinculoInicial] : []);
   const vinculo = vinculos[0] || null;
-  const [itens, setItens] = useState<any[]>([itemVazio()]);
+  const [itens, setItens] = useState<ItemDemanda[]>([itemVazio()]);
   // Compras: a solicitação é a mesma de todo o sistema (SolicitacaoCompra.tsx) — mesmo formulário e mesma gravação (05/10/2026)
   const [sc, setSc] = useState(() => solicitacaoCompraVazia({ vinculo: vinculoInicial || null }));
   const centroObrigatorio = useCentroObrigatorio(); // regra "exigir o centro de custo" (Etapa 15c)
   const [anexos, setAnexos] = useState<File[]>([]);   // foto, planilha, PDF... enviados junto com a demanda
   const [salvando, setSalvando] = useState(false);
   const [centroCustoId, setCentroCustoId] = useState<string | null>(null);
-  const [centros, setCentros] = useState<any[]>([]);
+  const [centros, setCentros] = useState<Livre[]>([]);
   const campos = camposDoSetor(setorAlvo);
   // 05/11/2026: na demanda para vários setores o formulário olhava só o primeiro marcado (`setorAlvo`); com Comercial + Financeiro o quadro do pagamento não aparecia e a parte do Financeiro
   // seria gravada com o pedido vazio. O pagamento vale para QUALQUER setor marcado que o peça, e é validado uma vez só.
@@ -1336,7 +1343,7 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
       const falta = validarSolicitacaoCompra(sc, centroObrigatorio);
       if (falta) { alert(falta); return; }
       setSalvando(true);
-      const r: any = await enviarSolicitacaoCompra({ valor: sc, currentUser, origemSetor: origem || 'Demanda geral' });
+      const r: Livre = await enviarSolicitacaoCompra({ valor: sc, currentUser, origemSetor: origem || 'Demanda geral' });
       setSalvando(false);
       if (r.erro) { alert('Não foi possível abrir a requisição de compra: ' + r.erro); return; }
       if (r.errosAnexos?.length) alert('A requisição foi criada, mas houve falha ao enviar alguns anexos:\n\n' + r.errosAnexos.join('\n'));
@@ -1356,7 +1363,7 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
     setSalvando(true);
     const agora = new Date().toISOString();
     const emails = await emailsDosResponsaveis(etapas.map(e => e.responsavel_nome));
-    const payload: any = {
+    const payload: Livre = {
       ...form,
       setor: setorAlvo,
       status: 'Pendente',
@@ -1390,10 +1397,10 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
     // 08/10/2026: demanda para vários setores = uma PARTE por setor (linha própria em demandas_avulsas), ligadas pelo mesmo grupo_id; uma só = como sempre
     const alvos = composta ? setoresAlvo : [setorAlvo];
     const grupoId = composta ? crypto.randomUUID() : null;
-    const criadas: any[] = []; const falhasSetor: string[] = [];
+    const criadas: Livre[] = []; const falhasSetor: string[] = [];
     for (const s of alvos) {
       const cs = camposDoSetor(s);
-      const parte: any = {
+      const parte: Livre = {
         ...payload, setor: s, grupo_id: grupoId, membros,
         centro_custo_id: cs.centroCusto ? centroCustoId : null, centro_custo: cs.centroCusto ? nomeCentro(centroCustoId) : null,
         pintura: cs.pintura ? !!pintura.pintura : false,
@@ -1401,7 +1408,7 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
         ...(cs.pagamento ? { pagamento_terceiro: pagamentoParaGravar(pagamento) } : {}),   // a coluna só vai na demanda do Financeiro
       };
       if (composta) { parte.etapas = []; parte.responsavel_nome = null; parte.responsavel_email = null; parte.prazo = etapas[0].prazo ? dateToISO(etapas[0].prazo) : null; }
-      const { data: n, error: erroParte } = await supabase.from('demandas_avulsas').insert([parte]).select('id,setor').single();
+      const { data: n, error: erroParte } = await supabase.from('demandas_avulsas').insert([parte as DemandaAvulsaIns]).select('id,setor').single();
       if (erroParte || !n) falhasSetor.push(s + (erroParte ? ': ' + erroParte.message : '')); else criadas.push(n);
     }
     if (!criadas.length) { setSalvando(false); alert('Não foi possível criar a demanda: ' + falhasSetor.join('; ')); return; }
@@ -1509,7 +1516,7 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
               </label>
               <MencaoTextarea className="acn-dav-g-6" value={form.descricao} onChange={v=>set('descricao',v)} rows={2} />
             </div>
-            {campos.pintura && <PinturaCampos valor={pintura} onChange={(v: any) => setPintura(p => ({ ...p, ...v }))} />}
+            {campos.pintura && <PinturaCampos valor={pintura} onChange={(v: Livre) => setPintura(p => ({ ...p, ...v }))} />}
             <ItensDemandaEditor itens={itens} onChange={setItens} categoriaPreferida={CATEGORIA_DO_SETOR[setorAlvo] || ''}
               comValor={!!campos.valorItens} comFornecedor={!!campos.valorItens} dica={campos.valorItens ? 'Valor é opcional: se não souber, o comprador completa.' : ''}
               titulo={setorAlvo === 'Compras' ? 'Itens a comprar' : CATEGORIA_DO_SETOR[setorAlvo] ? 'Modelos e quantidades' : 'Itens (opcional)'} />
@@ -1635,11 +1642,11 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
 // ─────────────────────────────────────────────────────────────────────────────
 // CARD DA LISTA
 // ─────────────────────────────────────────────────────────────────────────────
-function DemandaCard({ d, onClick, grupo, agora }: any) {
+function DemandaCard({ d, onClick, grupo, agora }: { d: Livre; onClick: () => void; grupo?: Livre; agora: Date }) {
   const alerta = alertClass(d.prazo, d.status);
   const diasV = diasParaVencer(d.prazo);
   const modCor = alerta ? 'al-' + alerta : 'st-' + chaveStatus(d.status);   // atraso manda (borda e fundo); sem atraso vale a cor do status
-  const etapas: any[] = d.etapas || [];
+  const etapas: Livre[] = d.etapas || [];
   const temEtapas = etapas.length > 0;
   const etapasConcluidas = etapas.filter(e => e.status === 'Concluída').length;
   const pct = temEtapas ? Math.round((etapasConcluidas / etapas.length) * 100) : 0;
@@ -1730,14 +1737,14 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
   onAbrirComVinculoConsumido?: () => void;
 }) {
   const agoraDaLista = useAgora(60000);   // pausa e horas úteis (16/10/2026): o cartão troca ▶ por ⏸ às 17:48 sem recarregar
-  const [demandas, setDemandas] = useState<any[]>([]);
+  const [demandas, setDemandas] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(true);
   const [filtroStatus, setFiltroStatus] = useState<string>('ativas');
   const [filtroResp, setFiltroResp] = useState<string>('');
   const [filtroStatusSpec, setFiltroStatusSpec] = useState<string>('');
   const [modalNova, setModalNova] = useState(false);
   const [vinculoParaNova, setVinculoParaNova] = useState<VinculoValue | null>(null);
-  const [selected, setSelected] = useState<any | null>(null);
+  const [selected, setSelected] = useState<Livre | null>(null);
   const [grupos, setGrupos] = useState<Record<string, { total: number; concluidas: number }>>({});   // demanda composta: quantas partes já concluíram
   const [erroLista, setErroLista] = useState('');   // 7.x (16/10/2026): leitura recusada não pode parecer "nenhuma demanda"
 
@@ -1763,7 +1770,7 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
     if (gids.length) {
       const { data: partes } = await supabase.from('demandas_avulsas').select('grupo_id,status').in('grupo_id', gids);
       const m: Record<string, { total: number; concluidas: number }> = {};
-      (partes || []).filter((x: any) => x.status !== 'Cancelada').forEach((x: any) => { const g = (m[x.grupo_id] ||= { total: 0, concluidas: 0 }); g.total++; if (x.status === 'Concluída') g.concluidas++; });
+      (partes || []).filter((x: Livre) => x.status !== 'Cancelada').forEach((x: Livre) => { const g = (m[x.grupo_id] ||= { total: 0, concluidas: 0 }); g.total++; if (x.status === 'Concluída') g.concluidas++; });
       setGrupos(m);
     } else setGrupos({});
     if (!silent) setLoading(false);
@@ -1789,10 +1796,10 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
     return () => window.removeEventListener('acn:abrir-registro', tentarAbrir);
   }, []);
 
-  const isVencida = (d: any) => {
+  const isVencida = (d: Livre) => {
     if (ENCERRADA(d.status)) return false;
     const etapas = d.etapas || [];
-    if (etapas.length > 0) return etapas.some((e: any) => alertClass(e.prazo, e.status) === 'vencida');
+    if (etapas.length > 0) return etapas.some((e: Livre) => alertClass(e.prazo, e.status) === 'vencida');
     return alertClass(d.prazo, d.status) === 'vencida';
   };
 
@@ -1819,7 +1826,7 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
   const urgentes = demandas.filter(d => {
     if (ENCERRADA(d.status)) return false;
     const etapas = d.etapas || [];
-    if (etapas.length > 0) return etapas.some((e: any) => alertClass(e.prazo, e.status) === 'urgente') && !etapas.some((e: any) => alertClass(e.prazo, e.status) === 'vencida');
+    if (etapas.length > 0) return etapas.some((e: Livre) => alertClass(e.prazo, e.status) === 'urgente') && !etapas.some((e: Livre) => alertClass(e.prazo, e.status) === 'vencida');
     return alertClass(d.prazo, d.status) === 'urgente';
   }).length;
 

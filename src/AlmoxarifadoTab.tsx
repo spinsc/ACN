@@ -153,7 +153,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // (a Serralheria não trava o kit desde 17/11/2026: ver travaKit100 em OpPendencias.tsx).
   const [pendPorOp, setPendPorOp] = useState(new Map());
   // 12e80 (25/11/2026): o que o banco recusou ler das pendências. Leitura recusada não vale como "sem pendência": enquanto houver falha o Kit 100% e o envio ficam travados
-  const [pendNaoLidas, setPendNaoLidas] = useState([]);
+  const [pendNaoLidas, setPendNaoLidas] = useState<string[]>([]);
   const pendenciasDe = (o: Opl) => pendPorOp.get(String(o?.id)) || [];
   const faltandoPara = (o: Opl) => pendNaoLidas.length
     ? [{ setor: 'Sistema', titulo: 'não foi possível conferir as pendências agora (tente de novo)', aberto: true }]
