@@ -29,34 +29,37 @@ import Icone from './Icone';
 import { mdiCheck, mdiCheckboxMarkedOutline, mdiCheckboxBlankOutline, mdiCheckCircleOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
+
+type Lista = Livre[] | null | undefined;
 
 /** Setores cuja demanda em aberto segura a OP. Engenharia e Laboratório ficam
  *  de fora de propósito: são apoio e nem sempre a OP depende deles para sair. */
 export const SETORES_QUE_SEGURAM = ['Serralheria', 'Chicotes', 'Compras'];
 
-const norm = (s: any) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const norm = (s: unknown) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 /** Demanda/compra cancelada ou descartada não vai virar material nenhum —
  *  não é pendência, é trabalho que parou de existir. Achado em 23/09/2026:
  *  itens cancelados ficavam pedindo "recebimento pelo Almoxarifado" de algo
  *  que nunca seria fabricado, e a OP nunca mais fechava. */
-const foiCancelada = (v: any) => /cancelad|descartad/.test(norm(v.status));
+const foiCancelada = (v: Livre) => /cancelad|descartad/.test(norm(v.status));
 
 /** Pedido de desenvolvimento feito pelo PCP à Engenharia (Etapa 18c, 13/10/2026). Segura a OP como as demais pendências — decisão do usuário
  *  em 12/10/2026: a OP segue, o kit sai "com pendência" e a Produção só conclui quando a Engenharia entregar —, mas não tem material
  *  para o Almoxarifado receber: a etapa "almox recebeu" não se aplica e já vem cumprida. O desenvolvimento que a Engenharia abre por conta
  *  própria (outra origem) continua sendo só apoio, como sempre foi. */
-export const ehDesenvolvimentoDoPcp = (v: any) => v?.tipo === 'engenharia_desenvolvimento' && v?.origem === 'pcp';
+export const ehDesenvolvimentoDoPcp = (v: Livre) => v?.tipo === 'engenharia_desenvolvimento' && v?.origem === 'pcp';
 
 /** Compra com a OC já "Recebido" no Compras/Logística: quem conferiu e deu a entrada foi o próprio Almoxarifado, então a etapa "almox recebeu" já vem cumprida
  *  e não pede mais o clique em "Recebi" (decidido com o usuário em 27/10/2026, caso da OP D0793). Fabricação (Serralheria, Chicotes) continua pedindo o "Recebi". */
-export const compraJaRecebida = (v: any) => (v?.setor === 'Compras' || v?.grupo === 'compra') && /^recebid/.test(norm(v?.statusBruto ?? v?.status));
+export const compraJaRecebida = (v: Livre) => (v?.setor === 'Compras' || v?.grupo === 'compra') && /^recebid/.test(norm(v?.statusBruto ?? v?.status));
 
 /** Aviso "[COMPRA RECEBIDA]" que o Compras abre ao confirmar a compra (ComprasTab, criarDemandaComprasFinalizada): é só o acompanhamento do pedido, que já é
  *  uma pendência por conta própria (a compra). Como a demanda nasce "Pendente" e ninguém a fecha, ela segurava a conclusão da Produção para sempre — a OP D0793
  *  ficou travada com a OC já recebida (19/11/2026, relato do usuário). Não conta como pendência; o pedido de compra continua contando. */
-const ehAvisoDeCompra = (v: any) => v?.grupo === 'demanda' && /^\s*\[COMPRA RECEBIDA\]/i.test(String(v?.titulo || ''));
+const ehAvisoDeCompra = (v: Livre) => v?.grupo === 'demanda' && /^\s*\[COMPRA RECEBIDA\]/i.test(String(v?.titulo || ''));
 
-const seguraAOp = (v: any) => {
+const seguraAOp = (v: Livre) => {
   if (foiCancelada(v)) return false;
   if (ehAvisoDeCompra(v)) return false;
   if (v.tipo === 'engenharia_desenvolvimento') return v.origem === 'pcp';
@@ -66,7 +69,7 @@ const seguraAOp = (v: any) => {
 };
 
 /** Etapas de uma pendência. `op.pendencias_kit[id]` guarda as etapas 2 e 3. */
-export function etapasDaPendencia(v: any, op: Opl) {
+export function etapasDaPendencia(v: Livre, op: Opl) {
   const reg = (op?.pendencias_kit || {})[v.id] || {};
   return {
     setor:    !v.aberto,                 // status da própria demanda
@@ -76,27 +79,27 @@ export function etapasDaPendencia(v: any, op: Opl) {
     quemLiberou:  reg.liberado || null,
   };
 }
-export const pendenciaFechada = (v: any, op: Opl) => {
+export const pendenciaFechada = (v: Livre, op: Opl) => {
   const e = etapasDaPendencia(v, op);
   return e.setor && e.recebido && e.liberado;
 };
 
 /** Pendências da OP: as demandas de fabricação/compra que ainda não fecharam
  *  as três etapas. Lista vazia = OP sem nada segurando. */
-export function pendenciasDaOp(vinculos: any, op: Opl) {
-  return (vinculos || []).filter(seguraAOp).filter((v: any) => !pendenciaFechada(v, op));
+export function pendenciasDaOp(vinculos: Lista, op: Opl) {
+  return (vinculos || []).filter(seguraAOp).filter((v: Livre) => !pendenciaFechada(v, op));
 }
 
 /** Quantas das 3 etapas já foram cumpridas, somando todas as pendências. */
-export function progressoPendencias(vinculos: any, op: Opl) {
+export function progressoPendencias(vinculos: Lista, op: Opl) {
   const todas = (vinculos || []).filter(seguraAOp);
   if (!todas.length) return { total: 0, feitas: 0, pct: 100, pendentes: [] };
   // o pedido de desenvolvimento do PCP tem 2 etapas (a Engenharia entrega, o PCP libera): o recebimento do Almoxarifado não conta
-  const feitas = todas.reduce((s: any, v: any) => {
+  const feitas = todas.reduce((s: number, v: Livre) => {
     const e = etapasDaPendencia(v, op);
     return s + Number(e.setor) + (ehDesenvolvimentoDoPcp(v) ? 0 : Number(e.recebido)) + Number(e.liberado);
   }, 0);
-  const total = todas.reduce((s: any, v: any) => s + (ehDesenvolvimentoDoPcp(v) ? 2 : 3), 0);
+  const total = todas.reduce((s: number, v: Livre) => s + (ehDesenvolvimentoDoPcp(v) ? 2 : 3), 0);
   return { total, feitas, pct: Math.round((feitas / total) * 100), pendentes: pendenciasDaOp(todas, op) };
 }
 
@@ -111,18 +114,18 @@ export async function carregarPendencias(op: Opl) {
 }
 
 /** A frase que as telas mostram quando a leitura das pendências foi recusada. */
-export const frasePendenciasNaoLidas = (falhas: any) =>
+export const frasePendenciasNaoLidas = (falhas: string[] | null | undefined) =>
   `Não foi possível conferir as pendências de fabricação e compra agora (não li: ${(falhas || []).join(', ')}). Por isso não dá para dizer que não há nenhuma — tente de novo.`;
 
 /** Mensagem de bloqueio, ou '' quando pode seguir. */
-export function motivoBloqueio(abertas: any, acao: any) {
+export function motivoBloqueio(abertas: Lista, acao: string) {
   if (!abertas?.length) return '';
-  const lista = abertas.map((v: any) => `• ${v.setor || 'Setor'}: ${v.titulo}`).join('\n');
+  const lista = abertas.map((v: Livre) => `• ${v.setor || 'Setor'}: ${v.titulo}`).join('\n');
   return `${acao} com ${abertas.length} pendência(s) de fabricação/compra em aberto:\n\n${lista}`;
 }
 
 // ── Gravação das etapas 2 e 3 ────────────────────────────────────────────────
-async function marcarEtapa(op: Opl, vinculo: any, etapa: any, currentUser: UsuarioLogado, onFeito: any) {
+async function marcarEtapa(op: Opl, vinculo: Livre, etapa: string, currentUser: UsuarioLogado, onFeito: (novo: Livre) => void) {
   const agora = new Date().toISOString();
   const atual = { ...(op.pendencias_kit || {}) };
   const reg = { ...(atual[vinculo.id] || {}) };
@@ -150,7 +153,7 @@ async function marcarEtapa(op: Opl, vinculo: any, etapa: any, currentUser: Usuar
 // ── Checklist discreto ───────────────────────────────────────────────────────
 // 12e53 (09/10/2026): só aparência — a cor (âmbar enquanto falta, verde quando fecha) mora no design.css por [data-pnd]; a barra de andamento
 // passou a ser um <progress> (antes era uma div com a largura escrita no código)
-const Passo = ({ ok, texto, quem }: { ok: any; texto: any; quem?: any }) => (
+const Passo = ({ ok, texto, quem }: { ok: boolean; texto: React.ReactNode; quem?: Livre | null }) => (
   <span title={quem ? `${quem.por} · ${new Date(quem.em).toLocaleString('pt-BR')}` : undefined}
     className={'acn-pnd-passo' + (ok ? ' ok' : '')}>
     <Icone path={ok ? mdiCheckboxMarkedOutline : mdiCheckboxBlankOutline} size={13} /> {texto}
@@ -162,18 +165,18 @@ const Passo = ({ ok, texto, quem }: { ok: any; texto: any; quem?: any }) => (
  *       'pcp'    → botão de liberar a pendência
  *       'ver'    → só leitura (Produção, dossiê, detalhe da OP)
  */
-export function ChecklistPendencias({ op, vinculos, modo = 'ver', currentUser, onMudou, compacto = false }: { op?: any; vinculos?: any; modo?: any; currentUser: UsuarioLogado; onMudou?: any; compacto?: any }) {
+export function ChecklistPendencias({ op, vinculos, modo = 'ver', currentUser, onMudou, compacto = false }: { op?: Opl; vinculos?: Livre[]; modo?: string; currentUser: UsuarioLogado; onMudou?: (novo: Livre) => void; compacto?: boolean }) {
   const [reg, setReg] = useState(op?.pendencias_kit || {});
   const [salvando, setSalvando] = useState(null);
   const ocupado = useRef(false);   // 12e80: dois cliques no mesmo instante gravavam duas vezes (o botão só desliga depois do desenho)
   useEffect(() => { setReg(op?.pendencias_kit || {}); }, [op?.id, op?.pendencias_kit]);
 
-  const opAtual = { ...op, pendencias_kit: reg };
+  const opAtual = { ...op, pendencias_kit: reg } as Opl;
   const todas = (vinculos || []).filter(seguraAOp);
   if (!todas.length) return null;
   const { pct } = progressoPendencias(todas, opAtual);
 
-  const agir = async (v: any, etapa: any) => {
+  const agir = async (v: Livre, etapa: string) => {
     const pergunta = etapa === 'recebido'
       ? `Confirmar que o Almoxarifado recebeu "${v.titulo}"?`
       : `Liberar a pendência "${v.titulo}" para a produção?`;
@@ -182,7 +185,7 @@ export function ChecklistPendencias({ op, vinculos, modo = 'ver', currentUser, o
     try {
       if (!await confirmar(pergunta)) return;
       setSalvando(v.id);
-      await marcarEtapa(opAtual, v, etapa, currentUser, (novo: any) => { setReg(novo); onMudou?.(novo); });
+      await marcarEtapa(opAtual, v, etapa, currentUser, (novo) => { setReg(novo); onMudou?.(novo); });
     } catch (e) {
       mostrarAviso('Não foi possível registrar: ' + explicarErroDoBanco(e), 'erro');
     } finally {
@@ -199,7 +202,7 @@ export function ChecklistPendencias({ op, vinculos, modo = 'ver', currentUser, o
         </span>
         <progress className="acn-pnd-prog" value={pct} max={100} aria-label="Andamento das pendências" />
       </div>
-      {todas.map((v: any) => {
+      {todas.map((v: Livre) => {
         const e = etapasDaPendencia(v, opAtual);
         const fechada = e.setor && e.recebido && e.liberado;
         return (
@@ -236,8 +239,8 @@ export function ChecklistPendencias({ op, vinculos, modo = 'ver', currentUser, o
 }
 
 /** Carrega os vínculos e desenha o checklist — para telas que não têm a lista. */
-export function ChecklistPendenciasAuto({ op, modo = 'ver', currentUser, onMudou, compacto = false }: { op?: any; modo?: any; currentUser: UsuarioLogado; onMudou?: any; compacto?: any }) {
-  const [vinculos, setVinculos] = useState<any>(null);
+export function ChecklistPendenciasAuto({ op, modo = 'ver', currentUser, onMudou, compacto = false }: { op?: Opl; modo?: string; currentUser: UsuarioLogado; onMudou?: (novo: Livre) => void; compacto?: boolean }) {
+  const [vinculos, setVinculos] = useState<Livre[] | null>(null);
   const [falhas, setFalhas] = useState<string[]>([]);   // 12e80: o que o banco recusou ler; leitura recusada não vale como "nenhuma pendência"
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
@@ -280,15 +283,15 @@ const ENCERRADOS = ['Concluido', 'Concluído', 'Concluida', 'Concluída', 'Receb
 const CANCELADOS_RE = /cancelad|descartad/i;
 
 export async function indicePendencias() {
-  const mapa: any = new Map();          // opId -> [{id, setor, titulo, aberto}]
+  const mapa = new Map<string, Livre[]>() as Map<string, Livre[]> & { falhas: string[] };          // opId -> [{id, setor, titulo, aberto}]
   // 12e80 (25/11/2026): `mapa.falhas` = nomes do que o banco recusou ler. Antes a recusa virava "esta OP não tem pendência" (o Almoxarifado fechava o Kit 100% sem conferir):
   // quem trava com o índice tem de olhar `mapa.falhas` e não liberar enquanto ela não estiver vazia.
   mapa.falhas = [];
-  const add = (opId: any, item: any) => {
+  const add = (opId: unknown, item: Livre) => {
     if (!opId || CANCELADOS_RE.test(item.statusBruto || '')) return;
     const k = String(opId);
     if (!mapa.has(k)) mapa.set(k, []);
-    if (!mapa.get(k).some((x: any) => x.id === item.id)) mapa.get(k).push(item);
+    if (!mapa.get(k)!.some((x) => x.id === item.id)) mapa.get(k)!.push(item);
   };
 
   const [setoriais, avulsas, compras, desenvolvimentos] = await Promise.all([
@@ -303,7 +306,7 @@ export async function indicePendencias() {
   ]);
 
   [[setoriais, 'demandas dos setores'], [avulsas, 'demandas gerais'], [compras, 'compras'], [desenvolvimentos, 'pedidos de desenvolvimento']]
-    .forEach(([r, nome]: any) => { if (r.error) mapa.falhas.push(nome); });
+    .forEach(([r, nome]: any) => { if (r.error) mapa.falhas.push(nome); }); // any-ok: a lista mistura respostas de tabelas diferentes, só se lê o erro
 
   (setoriais.data || []).forEach(d => add(d.opl_id, {
     id: d.id, setor: d.setor_destino, titulo: d.descricao || `Demanda ${d.setor_destino}`,
@@ -357,7 +360,7 @@ export async function indicePendencias() {
 }
 
 /** O registro das etapas 2 e 3 de uma pendência do índice. Para o pedido de desenvolvimento do PCP (`semRecebimento`) o "recebido" já vem cumprido. */
-const registroDaPendencia = (p: any, op: Opl) => {
+const registroDaPendencia = (p: Livre, op: Opl) => {
   const reg = { ...((op?.pendencias_kit || {})[p.id] || {}) };
   if (p.semRecebimento && !reg.recebido) reg.recebido = { por: 'não se aplica', em: null };
   if (compraJaRecebida(p) && !reg.recebido) reg.recebido = { por: 'compra recebida', em: null };
@@ -367,12 +370,12 @@ const registroDaPendencia = (p: any, op: Opl) => {
 /** A Serralheria NÃO trava o kit (pedido do usuário em 17/11/2026): a peça de serralheria é fabricada para a OP e chega à produção por conta
  *  própria, então o Almoxarifado fecha o Kit 100% (e embala o envio) com a demanda dela ainda aberta. Ela segue sendo pendência da OP: o
  *  checklist continua mostrando as três etapas e a Produção só conclui quando ela fechar (travaConclusaoProducao não foi mexida). */
-export const naoTravaOKit = (p: any) => norm(p?.setor) === 'serralheria';
+export const naoTravaOKit = (p: Livre) => norm(p?.setor) === 'serralheria';
 
 /** O Almoxarifado só fecha "Kit 100%" quando tem tudo em mãos: nenhuma demanda
  *  de Chicotes, Compras ou desenvolvimento do PCP pode estar em aberto nem esperando o recebimento. */
-export function travaKit100(pendenciasDaOp: any, op: Opl) {
-  const faltando = (pendenciasDaOp || []).filter((p: any) => {
+export function travaKit100(pendenciasDaOp: Lista, op: Opl) {
+  const faltando = (pendenciasDaOp || []).filter((p: Livre) => {
     if (naoTravaOKit(p)) return false;
     const reg = registroDaPendencia(p, op);
     return p.aberto || !reg.recebido;
@@ -384,8 +387,8 @@ export function travaKit100(pendenciasDaOp: any, op: Opl) {
  *  o recebimento — a etapa que só ele cumpre. Diferente de travaKit100 (que
  *  também lista o que o setor ainda nem terminou): aqui é só o que dá pra agir
  *  agora. Usado no painel de OPs que já saíram do kiting (ver AlmoxarifadoTab). */
-export function travaRecebimento(pendenciasDaOp: any, op: Opl) {
-  return (pendenciasDaOp || []).filter((p: any) => {
+export function travaRecebimento(pendenciasDaOp: Lista, op: Opl) {
+  return (pendenciasDaOp || []).filter((p: Livre) => {
     const reg = registroDaPendencia(p, op);
     return !p.aberto && !reg.recebido;
   });
@@ -394,20 +397,20 @@ export function travaRecebimento(pendenciasDaOp: any, op: Opl) {
 /** Só o que o PCP pode fazer AGORA: o setor já concluiu, o Almoxarifado já recebeu e falta o "PCP
  *  liberou". É a mesma condição do botão "✔ Liberar" do checklist, para a tela do PCP contar quantas
  *  OPs pedem ação dele e quantas só aguardam outro setor (Etapa 9 do plano de UX, 30/09/2026). */
-export function liberaveisPeloPcp(pendenciasDaOp: any, op: Opl) {
-  return (pendenciasDaOp || []).filter((p: any) => {
+export function liberaveisPeloPcp(pendenciasDaOp: Lista, op: Opl) {
+  return (pendenciasDaOp || []).filter((p: Livre) => {
     const reg = registroDaPendencia(p, op);
     return !p.aberto && !!reg.recebido && !reg.liberado;
   });
 }
 
 /** A Produção só conclui com as três etapas cumpridas em todas as pendências. */
-export function travaConclusaoProducao(pendenciasDaOp: any, op: Opl) {
-  return (pendenciasDaOp || []).filter((p: any) => {
+export function travaConclusaoProducao(pendenciasDaOp: Lista, op: Opl) {
+  return (pendenciasDaOp || []).filter((p: Livre) => {
     const reg = registroDaPendencia(p, op);
     return p.aberto || !reg.recebido || !reg.liberado;
   });
 }
 
-export const textoFaltando = (faltando: any) =>
-  (faltando || []).map((p: any) => `• ${p.setor}: ${p.titulo}`).join('\n');
+export const textoFaltando = (faltando: Lista) =>
+  (faltando || []).map((p: Livre) => `• ${p.setor}: ${p.titulo}`).join('\n');
