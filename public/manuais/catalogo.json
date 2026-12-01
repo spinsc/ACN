@@ -111,6 +111,10 @@
     "mudancas": [
       {
         "data": "2026-12-01",
+        "texto": "Pedir pagamento: a janela ganhou o botão Anexar arquivos (nota fiscal, planilha de controle…, até 10 arquivos de 20 MB); os arquivos vão para a demanda aberta no Financeiro. Se algum não subir, o pedido fica feito e o sistema avisa quais anexar na demanda. Texto atualizado; a foto da janela Pedir pagamento ainda é a antiga."
+      },
+      {
+        "data": "2026-12-01",
         "texto": "Título do cartão com o número do serviço e o da OP ou OS (TS-00290 - A1742.2611/01), etiqueta pequena e colorida com o tipo do serviço (no Quadro e na Lista) e, no cartão de vários carros, os números dos serviços. Texto atualizado; as fotos do Quadro e da Lista ainda são as antigas."
       },
       {

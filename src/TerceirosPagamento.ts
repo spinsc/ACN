@@ -176,7 +176,8 @@ export async function pedirPagamento(ids: string[], f: FormDoPagamento): Promise
 }
 
 /** A frase de sucesso: quantos serviços, quanto (só para quem vê valores) e para onde foi. */
-export function fraseDoPagamentoPedido(p: PagamentoPedido, verValor: boolean): string {
+export function fraseDoPagamentoPedido(p: PagamentoPedido, verValor: boolean, arquivos = 0): string {
   const quem = p.quantidade === 1 ? 'do serviço' : `dos ${p.quantidade} serviços`;
-  return `Pagamento ${quem} pedido ao Financeiro${verValor ? ` (total ${reaisDoServico(p.total)})` : ''}. A demanda está na aba Demandas do Financeiro; aqui o serviço mostra "Pagamento pedido" e, quando o Financeiro concluir, "Pago".`;
+  const anexos = arquivos > 0 ? ` ${arquivos === 1 ? '1 arquivo anexado' : `${arquivos} arquivos anexados`} à demanda.` : '';
+  return `Pagamento ${quem} pedido ao Financeiro${verValor ? ` (total ${reaisDoServico(p.total)})` : ''}.${anexos} A demanda está na aba Demandas do Financeiro; aqui o serviço mostra "Pagamento pedido" e, quando o Financeiro concluir, "Pago".`;
 }

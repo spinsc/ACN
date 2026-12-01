@@ -339,11 +339,11 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   const tipoDoServico = useCallback((s: ServicoDeTerceiro) => mapaTipos.get(s.tipo_id), [mapaTipos]);
   const pedirPagamentoDe = useCallback((escolhidos: ServicoDeTerceiro[]) => setPagando({ servicos: escolhidos }), []);
   /** O banco abriu a demanda e ligou os serviços: a tela já sabe que ela está aberta (o Financeiro ainda não concluiu) e junta as linhas confirmadas, sem esperar a próxima leitura. */
-  const aoPediuPagamento = useCallback((p: PagamentoPedido, antes: ServicoDeTerceiro[]) => {
+  const aoPediuPagamento = useCallback((p: PagamentoPedido, antes: ServicoDeTerceiro[], arquivos = 0) => {
     setPagando(null);
     setMarcadosPag(new Set());
     setDemandas((a) => ({ mapa: new Map<string, string>(a.mapa).set(p.demanda_id, 'Pendente'), erro: a.erro, lido: true }));
-    gravou(p.servicos, antes, fraseDoPagamentoPedido(p, verValor));
+    gravou(p.servicos, antes, fraseDoPagamentoPedido(p, verValor, arquivos));
   }, [gravou, verValor]);
   /** Leva à Vistoria já preenchida: lá, ao salvar a saída, ela é ligada aos serviços (a Vistoria é quem chama `ligarSaida`). */
   const registrarSaidaDe = useCallback((escolhidos: ServicoDeTerceiro[]) => {
