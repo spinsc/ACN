@@ -23,6 +23,7 @@ import { CampoTelefone } from './CampoTelefone';
 import { pendenciasSanadas, lerVistos, chaveDoUsuario, resumoDaFalta } from './PendenciasSanadas';
 import AvisoPendenciaSanada from './AvisoPendenciaSanada';
 import { modeloDeSeriais, modelosDasOps, linhasDeSerial, jaSerializadoPorProduto } from './SerialDosItens';
+import { vaiDiretoAoTelecom } from './RadioSemVeiculo';   // 01/12/2026
 import { lerRemessas, lerRemessasAtivasDe, saldoDeUnidades, unidadesDaOp, proximoNumeroDeRemessa, resumoDeRemessas, mesclarSeriais, tirarSeriais, statusDepoisDaUltimaRemessa, contarFretesQueNaoSairam, descricaoDaRemessa,
   itensEscolhiveisDaBom, montarFaltando, erroDoFaltando, faltandoDaRemessa, textoDoQueFalta, erroDaDataDeEnvio, dataDaRemessa, porKitDigitado,
   lerComplementos, lerComplementosAtivosDe, pendenteDaOp, textoDoPendente, diasComPendencia, PRAZO_PENDENCIA_ENVIO_DIAS } from './Remessas';
@@ -1262,7 +1263,10 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                       <td>
                         {o.status_bom === 'BOM Liberado'
                           ? <Selo familia="ok" ponto={false}>BOM OK</Selo>
-                          : <Selo familia="atencao" ponto={false}>Aguard. BOM</Selo>}
+                          : vaiDiretoAoTelecom(o)
+                            // 01/12/2026: Rádio sem veículo não passa pelo PCP, então não tem BOM e nada fica esperando por ela
+                            ? <Selo familia="neutro" ponto={false} title="Rádio sem veículo: vai direto para o Telecom, sem passar pelo PCP. Não tem BOM e não precisa de uma.">Sem BOM</Selo>
+                            : <Selo familia="atencao" ponto={false}>Aguard. BOM</Selo>}
                       </td>
                       <td>
                         {!o.status_almox && <Selo familia="neutro" ponto={false}>Pendente</Selo>}
