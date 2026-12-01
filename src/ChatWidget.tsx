@@ -9,6 +9,7 @@ import { normalizarBusca, combinaBusca, buscarPorPalavras } from './SearchUtils'
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Faixa } from './Interface';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 const BROADCAST_CH = 'acn-chat-v1';
 
@@ -16,16 +17,16 @@ const BROADCAST_CH = 'acn-chat-v1';
 // que dá pra compartilhar via chat com abertura direta no processo.
 // 7.x (13/10/2026): a busca passou a usar as colunas "_norm" (sem acento) e o utilitário do projeto, que também tira os caracteres que quebram o filtro do banco.
 const REF_TIPOS = [
-  { contexto: 'licitacao', aba: 'licitacoes', tabela: 'licitacoes',        campos: 'id,numero,nome_projeto,orgao', colunasBusca: ['nome_projeto_norm', 'orgao_norm'], label: (r: any) => `${r.numero || '—'} — ${r.nome_projeto || r.orgao || ''}`, icone: '🏛️' },
-  { contexto: 'crm',       aba: 'crm',        tabela: 'crm_oportunidades', campos: 'id,titulo,orgao',              colunasBusca: ['titulo_norm', 'orgao_norm'],       label: (r: any) => r.titulo || r.orgao || '—', icone: '💼' },
+  { contexto: 'licitacao', aba: 'licitacoes', tabela: 'licitacoes',        campos: 'id,numero,nome_projeto,orgao', colunasBusca: ['nome_projeto_norm', 'orgao_norm'], label: (r: Livre) => `${r.numero || '—'} — ${r.nome_projeto || r.orgao || ''}`, icone: '🏛️' },
+  { contexto: 'crm',       aba: 'crm',        tabela: 'crm_oportunidades', campos: 'id,titulo,orgao',              colunasBusca: ['titulo_norm', 'orgao_norm'],       label: (r: Livre) => r.titulo || r.orgao || '—', icone: '💼' },
 ];
 
 // 12e62 (13/10/2026): o tamanho e o tom saem por atributo (data-t, data-tom) e o desenho fica no design.css — antes eram estilos soltos aqui dentro.
-function Avatar({ nome, size = 26, tom }: any) {
+function Avatar({ nome, size = 26, tom }: { nome?: string; size?: number; tom?: string }) {
   return <span className="acn-chat-av" data-t={size} data-tom={tom}>{(nome || '?')[0].toUpperCase()}</span>;
 }
 
-function GroupIcon({ size = 26 }: any) {
+function GroupIcon({ size = 26 }: { size?: number }) {
   return <span className="acn-chat-gi" data-t={size}>👥</span>;
 }
 
@@ -41,21 +42,21 @@ function ImagemDoChat({ valor, nome }: { valor: string; nome?: string }) {
   );
 }
 
-export default function ChatWidget({ currentUser, onNavigate }: any) {
+export default function ChatWidget({ currentUser, onNavigate }: { currentUser: UsuarioLogado; onNavigate?: (aba: string) => void }) {
   // ── State ─────────────────────────────────────────────────────────────────
   const [aberto, setAberto]       = useState(false);
   const [view, setView]           = useState<'lista' | 'sala'>('lista');
-  const [salas, setSalas]         = useState<any[]>([]); // diretos + grupos, unificado
-  const [usuarios, setUsuarios]   = useState<any[]>([]);
+  const [salas, setSalas]         = useState<Livre[]>([]); // diretos + grupos, unificado
+  const [usuarios, setUsuarios]   = useState<Livre[]>([]);
   const [ausentesNomes, setAusentesNomes] = useState<Set<string>>(new Set());
-  const [salaAtiva, setSalaAtiva] = useState<any>(null);
-  const [mensagens, setMensagens] = useState<any[]>([]);
-  const [ultimasMsg, setUltimasMsg] = useState<Record<string, any>>({});
+  const [salaAtiva, setSalaAtiva] = useState<Livre | null>(null);
+  const [mensagens, setMensagens] = useState<Livre[]>([]);
+  const [ultimasMsg, setUltimasMsg] = useState<Record<string, Livre>>({});
   const [texto, setTexto]         = useState('');
   const [naoLidas, setNaoLidas]   = useState(0);
   const [naoLidasPorSala, setNaoLidasPorSala] = useState<Record<string, number>>({});
   const [enviando, setEnviando]   = useState(false);
-  const [toast, setToast]         = useState<any>(null);
+  const [toast, setToast]         = useState<Livre | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [mutado, setMutado]       = useState(() => localStorage.getItem('acn_chat_muted') === '1');
   const [busca, setBusca]         = useState('');
@@ -74,7 +75,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
   // Fase 5 — compartilhar processo
   const [modalCompartilhar, setModalCompartilhar] = useState(false);
   const [compartilharBusca, setCompartilharBusca] = useState('');
-  const [compartilharResultados, setCompartilharResultados] = useState<any[]>([]);
+  const [compartilharResultados, setCompartilharResultados] = useState<Livre[]>([]);
   const [compartilharBuscando, setCompartilharBuscando] = useState(false);
   const [compartilharErro, setCompartilharErro] = useState<string | null>(null);
 
@@ -92,9 +93,9 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
   const buscaSeqRef       = useRef(0);                     // descarta a resposta de uma busca que já foi superada por outra
   const endRef       = useRef<HTMLDivElement>(null);
   const inputRef     = useRef<HTMLInputElement>(null);
-  const salaAtivaRef = useRef<any>(null);
-  const salasRef      = useRef<any[]>([]);
-  const broadcastRef = useRef<any>(null);
+  const salaAtivaRef = useRef<Livre | null>(null);
+  const salasRef      = useRef<Livre[]>([]);
+  const broadcastRef = useRef<Livre | null>(null);
   const prevCountRef = useRef(-1);
   const mutadoRef    = useRef(mutado);
 
@@ -111,21 +112,21 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     localStorage.setItem(lrKey(salaId), ts);
   };
 
-  const nomeDireto = (sala: any) => {
+  const nomeDireto = (sala: Livre) => {
     const membros = sala?.membros || [];
-    const outros  = membros.filter((m: any) => String(m.id) !== uid);
+    const outros  = membros.filter((m: Livre) => String(m.id) !== uid);
     if (outros.length > 0) return outros[0].nome || 'Conversa';
-    return membros.map((m: any) => m.nome).join(' ↔ ') || 'Conversa';
+    return membros.map((m: Livre) => m.nome).join(' ↔ ') || 'Conversa';
   };
-  const nomeSala  = (sala: any) => sala?.tipo === 'grupo' ? (sala.nome || 'Grupo') : nomeDireto(sala);
-  const souAdmin  = (sala: any) => sala?.tipo === 'grupo' && String(sala.criado_por) === uid;
+  const nomeSala  = (sala: Livre) => sala?.tipo === 'grupo' ? (sala.nome || 'Grupo') : nomeDireto(sala);
+  const souAdmin  = (sala: Livre) => sala?.tipo === 'grupo' && String(sala.criado_por) === uid;
 
-  const fmtHora = (d: any) =>
-    d ? new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const fmtHora = (d: unknown) =>
+    d ? new Date(d as string).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
 
-  const fmtHoraLista = (d: any) => {
+  const fmtHoraLista = (d: unknown) => {
     if (!d) return '';
-    const dt = new Date(d), hoje = new Date();
+    const dt = new Date(d as string), hoje = new Date();
     if (dt.toDateString() === hoje.toDateString()) return fmtHora(d);
     const ontem = new Date(hoje); ontem.setDate(hoje.getDate() - 1);
     if (dt.toDateString() === ontem.toDateString()) return 'Ontem';
@@ -134,9 +135,9 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     return dt.toLocaleDateString('pt-BR');
   };
 
-  const fmtData = (d: any) => {
+  const fmtData = (d: unknown) => {
     if (!d) return '';
-    const dt = new Date(d), hoje = new Date();
+    const dt = new Date(d as string), hoje = new Date();
     if (dt.toDateString() === hoje.toDateString()) return 'Hoje';
     const ontem = new Date(hoje); ontem.setDate(hoje.getDate() - 1);
     if (dt.toDateString() === ontem.toDateString()) return 'Ontem';
@@ -144,7 +145,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
   };
 
   const agrupar = () => {
-    const g: { data: string; msgs: any[] }[] = [];
+    const g: { data: string; msgs: Livre[] }[] = [];
     mensagens.forEach(m => {
       const d = fmtData(m.criado_em);
       const u = g[g.length - 1];
@@ -157,9 +158,9 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
   // Apagar "para todos" (pedido do usuário em 05/10/2026, como o WhatsApp): só quem enviou, e só enquanto a mensagem é recente (48 h).
   // A mensagem não sai do banco — fica marcada (apagada_em / anexo_apagado_em) e a tela mostra "mensagem apagada" para todos.
   const JANELA_APAGAR_MS = 48 * 60 * 60 * 1000;
-  const podeApagar = (m: any) => !m._temp && !m.apagada_em && String(m.remetente_id) === uid
+  const podeApagar = (m: Livre) => !m._temp && !m.apagada_em && String(m.remetente_id) === uid
     && (Date.now() - new Date(m.criado_em).getTime()) <= JANELA_APAGAR_MS;
-  const apagarMensagem = async (m: any, soAnexo = false) => {
+  const apagarMensagem = async (m: Livre, soAnexo = false) => {
     if (!podeApagar(m)) { mostrarAviso('Só dá para apagar a sua mensagem em até 2 dias depois de enviada.', 'atencao'); return; }
     const pergunta = soAnexo
       ? `Apagar só o anexo "${m.anexo_nome || ''}" para todos?\n\nO texto da mensagem continua.`
@@ -175,7 +176,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
 
   // Texto de prévia da última mensagem (estilo WhatsApp: "Você: ...", anexo/
   // referência viram um rótulo curto em vez do texto cru).
-  const previewMsg = (m: any) => {
+  const previewMsg = (m: Livre) => {
     if (!m) return '';
     const prefixo = String(m.remetente_id) === uid ? 'Você: ' : '';
     if (m.apagada_em) return `${prefixo}🚫 Mensagem apagada`;
@@ -201,7 +202,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
   // IDs de usuários que já têm DM ativa com o usuário atual
   const idsComDM = new Set(
     salas.filter(s => s.tipo === 'direto').flatMap(d =>
-      (d.membros || []).map((m: any) => String(m.id)).filter((id: string) => id !== uid)
+      (d.membros || []).map((m: Livre) => String(m.id)).filter((id: string) => id !== uid)
     )
   );
 
@@ -224,7 +225,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
   const playAlerta = useCallback(() => {
     if (mutadoRef.current) return;
     try {
-      const ctx  = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const ctx  = new (window.AudioContext || (window as Livre).webkitAudioContext)();
       const osc  = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.connect(gain);
@@ -265,7 +266,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
   // minha (antes buscava chat_mensagens inteiro sem filtro de sala — qualquer
   // conversa nunca aberta, inclusive de outras pessoas, contava como "não
   // lida" e o bullet nunca zerava de verdade).
-  const atualizarContadorEPreview = useCallback(async (lista?: any[]) => {
+  const atualizarContadorEPreview = useCallback(async (lista?: Livre[]) => {
     const idsMinhasSalas = salasRef.current.map((s) => s.id);
     if (idsMinhasSalas.length === 0) { setNaoLidas(0); setNaoLidasPorSala({}); setUltimasMsg({}); return 0; }
     let data = lista;
@@ -280,9 +281,9 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
       data = res.data;
     }
     const porSala: Record<string, number> = {};
-    const previews: Record<string, any> = {};
+    const previews: Record<string, Livre> = {};
     let total = 0;
-    for (const m of data as any[]) {
+    for (const m of data as Livre[]) {
       if (!previews[m.sala_id]) previews[m.sala_id] = m; // primeira ocorrência = mais recente (desc)
       if (String(m.remetente_id) === uid) continue;
       if (m.criado_em > getLastRead(m.sala_id)) {
@@ -301,7 +302,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     // 7.x (13/10/2026): se a lista de conversas ou de pessoas falhou ao carregar, tenta de novo a cada volta (antes ficava vazia até recarregar a página).
     if (erroSalasRef.current) fetchSalas();
     if (erroUsuariosRef.current) fetchUsuarios();
-    const idsMinhasSalas = salasRef.current.map((s: any) => s.id);
+    const idsMinhasSalas = salasRef.current.map((s: Livre) => s.id);
     if (idsMinhasSalas.length === 0) { setNaoLidas(0); setNaoLidasPorSala({}); prevCountRef.current = 0; return; }
     const { data, error } = await supabase.from('chat_mensagens')
       .select('id,sala_id,remetente_id,remetente_nome,texto,anexo_nome,ref_desc,criado_em,apagada_em')
@@ -311,11 +312,11 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     if (error || !data) return;   // 7.x: leitura que falha mantém o contador que já estava (ver atualizarContadorEPreview)
 
     const todas = data;
-    const previews: Record<string, any> = {};
+    const previews: Record<string, Livre> = {};
     for (const m of todas) if (!previews[m.sala_id!]) previews[m.sala_id!] = m;
     setUltimasMsg(prev => ({ ...prev, ...previews }));
 
-    const naoLidasList = todas.filter((m: any) =>
+    const naoLidasList = todas.filter((m: Livre) =>
       String(m.remetente_id) !== uid &&
       m.criado_em > getLastRead(m.sala_id)
     );
@@ -356,10 +357,10 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     init();
 
     broadcastRef.current = supabase.channel(BROADCAST_CH)
-      .on('broadcast', { event: 'nova_msg' }, async ({ payload }: any) => {
+      .on('broadcast', { event: 'nova_msg' }, async ({ payload }: { payload: Livre }) => {
         if (String(payload.sender_id) === uid) return;
 
-        const membro = (payload.membros || []).some((m: any) => String(m.id) === uid);
+        const membro = (payload.membros || []).some((m: Livre) => String(m.id) === uid);
         if (!membro) return; // não é uma conversa minha — ignora completamente
         // 26/11/2026 (pacote de segurança S6): o aviso não traz mais o conteúdo (o canal é alcançável com a chave pública, que está no site);
         // a mensagem é lida no banco pelo número, e o banco exige ter entrado no sistema. O aviso de quem ainda está com a versão antiga
@@ -410,7 +411,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
       setMensagens(prev => {
         const real = prev.filter((m) => !m._temp);
         // Assinatura: quantas mensagens e quantas apagadas (mensagem ou anexo). Apagar não muda a contagem, então só ela não bastava (05/10/2026).
-        const assinatura = (l: any[]) => l.length + ':' + l.filter((m) => m.apagada_em || m.anexo_apagado_em).length;
+        const assinatura = (l: Livre[]) => l.length + ':' + l.filter((m) => m.apagada_em || m.anexo_apagado_em).length;
         if (assinatura(data) === assinatura(real) || data.length < real.length) return prev;
         const ultima = data.at(-1);
         if (data.length > real.length) markRead(salaId, ultima?.criado_em as string | undefined);
@@ -424,33 +425,33 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
   // ── Fetches ───────────────────────────────────────────────────────────────
   // Sempre filtra pelas conversas que o usuário realmente participa — mesmo
   // Admin só vê as próprias, nunca as DMs/grupos alheios.
-  const fetchSalas = async (): Promise<any[]> => {
+  const fetchSalas = async (): Promise<Livre[]> => {
     const { data, error } = await supabase.from('chat_salas').select('*').in('tipo', ['direto', 'grupo']);
     // 7.x (13/10/2026): leitura que falha não esvazia a lista (antes a tela mostrava "nenhuma conversa" e o selo de não lidas zerava, sem aviso): mantém o que já estava e mostra a faixa com "Tentar de novo".
     if (error || !data) { erroSalasRef.current = error?.message || 'sem resposta'; setErroSalas(erroSalasRef.current); return salasRef.current; }
     erroSalasRef.current = null; setErroSalas(null);
-    const minhas = data.filter(s => (s.membros || []).some((m: any) => String(m.id) === uid));
+    const minhas = data.filter(s => (s.membros || []).some((m: Livre) => String(m.id) === uid));
 
     // DMs duplicadas (mesmo par de usuários) — fica só a mais recente.
-    const seen = new Map<string, any>();
-    const grupos: any[] = [];
+    const seen = new Map<string, Livre>();
+    const grupos: Livre[] = [];
     for (const s of minhas) {
       if (s.tipo === 'grupo') { grupos.push(s); continue; }
-      const outroId = String((s.membros || []).find((m: any) => String(m.id) !== uid)?.id || s.id);
+      const outroId = String((s.membros || []).find((m: Livre) => String(m.id) !== uid)?.id || s.id);
       const atual = seen.get(outroId);
       if (!atual || (s.criado_em || '') > (atual.criado_em || '')) seen.set(outroId, s);
     }
     const finalList = [...seen.values(), ...grupos];
     setSalas(finalList);
     if (salaAtivaRef.current) {
-      const atualizada = finalList.find(s => s.id === salaAtivaRef.current.id);
+      const atualizada = finalList.find(s => s.id === salaAtivaRef.current!.id);
       if (atualizada) { setSalaAtiva(atualizada); salaAtivaRef.current = atualizada; }
     }
     return finalList;
   };
 
   const fetchUsuarios = async () => {
-    let all: any[] = [];
+    let all: Livre[] = [];
     const PAGE = 100;
     let from = 0;
     while (true) {
@@ -491,7 +492,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
   };
 
   // ── Abrir sala ────────────────────────────────────────────────────────────
-  const abrirSala = async (sala: any) => {
+  const abrirSala = async (sala: Livre) => {
     setSalaAtiva(sala);
     salaAtivaRef.current = sala;
     setMensagens([]);
@@ -511,7 +512,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     setModalInfoGrupo(false);
   };
 
-  const abrirDireto = async (usuario: UsuarioLogado) => {
+  const abrirDireto = async (usuario: Livre) => {
     // 7.x (13/10/2026): clique duplo na mesma pessoa criava duas conversas (a lista só mostra a mais recente, e as mensagens se dividiam).
     if (abrindoConversaRef.current) return;
     abrindoConversaRef.current = true;
@@ -522,7 +523,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
       // 7.x: se a leitura falha não dá para saber se a conversa já existe — antes criava uma duplicada (e o histórico antigo sumia da lista).
       if (erroLer || !todas) { mostrarAviso('Não foi possível abrir a conversa: ' + (erroLer?.message || 'sem resposta do servidor') + '.', 'erro'); return; }
       const existente = todas.find(s => {
-        const ids = (s.membros || []).map((m: any) => String(m.id));
+        const ids = (s.membros || []).map((m: Livre) => String(m.id));
         return ids.includes(uid) && ids.includes(outroId);
       });
       if (existente) { await abrirSala(existente); return; }
@@ -537,7 +538,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     }
   };
 
-  const abrirViaToast = (t: any) => {
+  const abrirViaToast = (t: Livre) => {
     setAberto(true);
     abrirSala(t.sala);
   };
@@ -571,7 +572,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     await fetchSalas(); await abrirSala(novo);
   };
 
-  const atualizarMembrosGrupo = async (novosMembros: any[]) => {
+  const atualizarMembrosGrupo = async (novosMembros: Livre[]) => {
     if (!salaAtiva) return;
     const { data, error } = await supabase.from('chat_salas')
       .update({ membros: novosMembros }).eq('id', salaAtiva.id).select().single();
@@ -581,24 +582,24 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
   };
 
   const removerMembroGrupo = async (id: string) => {
-    const quem = (salaAtiva.membros || []).find((m: any) => String(m.id) === String(id));
+    const quem = (salaAtiva!.membros || []).find((m: Livre) => String(m.id) === String(id));
     if (!await confirmarRemocao((quem?.nome ? '"' + quem.nome + '"' : 'este membro') + ' do grupo')) return;
-    const novos = (salaAtiva.membros || []).filter((m: any) => String(m.id) !== String(id));
+    const novos = (salaAtiva!.membros || []).filter((m: Livre) => String(m.id) !== String(id));
     atualizarMembrosGrupo(novos);
   };
 
-  const adicionarMembroGrupo = (u: any) => {
+  const adicionarMembroGrupo = (u: Livre) => {
     const id = String(u.id || u.email);
-    if ((salaAtiva.membros || []).some((m: any) => String(m.id) === id)) return;
-    atualizarMembrosGrupo([...(salaAtiva.membros || []), { id, nome: u.nome || u.email }]);
+    if ((salaAtiva!.membros || []).some((m: Livre) => String(m.id) === id)) return;
+    atualizarMembrosGrupo([...(salaAtiva!.membros || []), { id, nome: u.nome || u.email }]);
   };
 
   // 7.x (13/10/2026): a sala vai como argumento. A lista chamava esta função logo depois de "ativar" a sala, mas a função ainda enxergava a sala nula e saía sem fazer nada — a pessoa tinha de clicar "Sim" duas vezes, e entre os dois cliques a sala ficava "ativa" por baixo
   // (a leitura de 2 em 2 s corria, o aviso e o som do grupo ficavam mudos e as mensagens novas entravam como lidas). "jaConfirmado": o "Sim" da lista já é a confirmação, então não pergunta de novo.
-  const sairDoGrupo = async (sala: any = salaAtiva, jaConfirmado = false) => {
+  const sairDoGrupo = async (sala: Livre = salaAtiva!, jaConfirmado = false) => {
     if (!sala) return;
     if (!jaConfirmado && !await confirmar(`Sair do grupo "${nomeSala(sala)}"?`)) return;
-    const novos = (sala.membros || []).filter((m: any) => String(m.id) !== uid);
+    const novos = (sala.membros || []).filter((m: Livre) => String(m.id) !== uid);
     const { error } = await supabase.from('chat_salas').update({ membros: novos }).eq('id', sala.id);
     if (error) { mostrarAviso('Não foi possível sair do grupo: ' + error.message + '.', 'erro'); return; }   // antes a tela agia como se tivesse saído
     setModalInfoGrupo(false);
@@ -608,7 +609,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
   };
 
   // ── Enviar mensagem (texto / anexo / referência) ────────────────────────
-  const inserirEEnviar = async (extra: any, textoTemp?: string) => {
+  const inserirEEnviar = async (extra: Livre, textoTemp?: string) => {
     if (!salaAtiva) return null;
     if (enviando) { mostrarAviso('Aguarde a mensagem anterior terminar de enviar e tente de novo.', 'atencao'); return null; }
     setEnviando(true);
@@ -644,7 +645,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
         // 26/11/2026 (pacote de segurança S6): só os números (mensagem, sala, quem mandou e os membros, sem nome); quem recebe lê o resto no banco.
         payload: {
           msg_id: inserido.id, sala_id: salaAtiva.id, sender_id: uid,
-          membros: (salaAtiva.membros || []).map((m: any) => ({ id: m.id })),
+          membros: (salaAtiva.membros || []).map((m: Livre) => ({ id: m.id })),
         },
       });
     }
@@ -687,12 +688,13 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     if (texto.trim().length < 2) { setCompartilharResultados([]); setCompartilharErro(null); setCompartilharBuscando(false); return; }
     setCompartilharBuscando(true);
     setCompartilharErro(null);
-    const todos: any[] = [];
+    const todos: Livre[] = [];
     let erro: string | null = null;
     for (const rt of REF_TIPOS) {
-      const { data, error } = await buscarPorPalavras((supabase as any).from(rt.tabela).select(rt.campos), rt.colunasBusca, texto).limit(6);
+      const { data, error } = await buscarPorPalavras((supabase as any).from(rt.tabela)  // any-ok: tabela escolhida em tempo de execução
+       .select(rt.campos), rt.colunasBusca, texto).limit(6);
       if (error) { erro = error.message; continue; }
-      (data || []).forEach((r: any) => todos.push({ ...r, _tipo: rt }));
+      (data || []).forEach((r: Livre) => todos.push({ ...r, _tipo: rt }));
     }
     if (minha !== buscaSeqRef.current) return;   // a pessoa já digitou outra coisa: esta resposta é velha
     setCompartilharResultados(todos);
@@ -700,7 +702,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     setCompartilharBuscando(false);
   };
 
-  const compartilharRegistro = async (r: any) => {
+  const compartilharRegistro = async (r: Livre) => {
     const rt = r._tipo;
     await inserirEEnviar({
       ref_contexto: rt.contexto, ref_contexto_id: String(r.id), ref_desc: rt.label(r),
@@ -710,11 +712,11 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
     setCompartilharResultados([]);
   };
 
-  const abrirReferencia = (m: any) => {
+  const abrirReferencia = (m: Livre) => {
     if (!m.ref_contexto || !m.ref_contexto_id) return;
     const rt = REF_TIPOS.find(r => r.contexto === m.ref_contexto);
-    (window as any).__acnDeepLink = { contexto: m.ref_contexto, contextoId: m.ref_contexto_id };
-    window.dispatchEvent(new CustomEvent('acn:abrir-registro', { detail: (window as any).__acnDeepLink }));
+    (window as Livre).__acnDeepLink = { contexto: m.ref_contexto, contextoId: m.ref_contexto_id };
+    window.dispatchEvent(new CustomEvent('acn:abrir-registro', { detail: (window as Livre).__acnDeepLink }));
     if (rt && onNavigate) { onNavigate(rt.aba); setAberto(false); }
   };
 
@@ -784,11 +786,11 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
             {view === 'sala' ? (
               <>
                 <Botao variante="discreto" className="acn-chat-b acn-chat-cab-bt acn-chat-cab-voltar" onClick={voltarLista}>←</Botao>
-                {salaAtiva?.tipo === 'grupo' ? <GroupIcon size={24} /> : <Avatar nome={nomeDireto(salaAtiva)} size={24} tom="azul" />}
+                {salaAtiva?.tipo === 'grupo' ? <GroupIcon size={24} /> : <Avatar nome={nomeDireto(salaAtiva!)} size={24} tom="azul" />}
                 <div className="acn-chat-cab-info" data-grupo={salaAtiva?.tipo === 'grupo' ? '1' : undefined}
                   onClick={() => salaAtiva?.tipo === 'grupo' && setModalInfoGrupo(true)}>
                   <div className="acn-chat-cab-nome">
-                    {nomeSala(salaAtiva)}
+                    {nomeSala(salaAtiva!)}
                   </div>
                   {salaAtiva?.tipo === 'grupo' && (
                     <div className="acn-chat-cab-sub">{(salaAtiva.membros || []).length} participantes · toque para ver</div>
@@ -950,7 +952,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
             <div className="acn-chat-sala-corpo">
               <div className="acn-chat-msgs">
                 {mensagens.length === 0 && erroMensagens && (
-                  <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchMensagens(salaAtiva.id)}>Tentar de novo</Botao>}>
+                  <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchMensagens(salaAtiva!.id)}>Tentar de novo</Botao>}>
                     Não foi possível carregar as mensagens ({erroMensagens}).
                   </Faixa>
                 )}
@@ -1145,7 +1147,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
               {(salaAtiva.membros || []).length} participantes
             </div>
             <div className="acn-chat-info-lista">
-              {(salaAtiva.membros || []).map((m: any) => (
+              {(salaAtiva.membros || []).map((m: Livre) => (
                 <div key={m.id} className="acn-chat-info-membro">
                   <Avatar nome={m.nome} size={28} />
                   <span className="acn-chat-info-membro-nome">
@@ -1161,7 +1163,7 @@ export default function ChatWidget({ currentUser, onNavigate }: any) {
               <div className="acn-chat-info-add">
                 <input className="acn-chat-in menor" value={addMembroBusca} onChange={e => setAddMembroBusca(e.target.value)} placeholder="+ Adicionar participante..." />
                 {addMembroBusca.trim().length > 0 && usuariosVisiveis
-                  .filter(u => !(salaAtiva.membros || []).some((m: any) => String(m.id) === String(u.id || u.email)))
+                  .filter(u => !(salaAtiva.membros || []).some((m: Livre) => String(m.id) === String(u.id || u.email)))
                   .filter(u => combinaBusca(u.nome, addMembroBusca))
                   .slice(0, 5)
                   .map(u => (

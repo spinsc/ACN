@@ -40,19 +40,21 @@ import {
   avisoDoQueNaoFoiTirado, situacaoParaTrocarResposta,
 } from './CalculoDaEstrutura';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
+import type { PerguntaE, OpcaoE } from './EstruturaDominio';
 
-const idsVendidos = (o: any) => (o?.itens_vendidos || []).filter((v: any) => !v?.sem_estrutura).map((v: any) => v.item_id).filter(Boolean).map(String);   // "Sem estrutura" (ventosa) não entra
+const idsVendidos = (o: Livre | null | undefined) => (o?.itens_vendidos || []).filter((v: Livre) => !v?.sem_estrutura).map((v: Livre) => v.item_id).filter(Boolean).map(String);   // "Sem estrutura" (ventosa) não entra
 // 15/10/2026: a pergunta da OP (sem item) vale para todas as OPs; as demais, só para as que venderam o item dono
 // Etapa 2 (15/10/2026): e só as que a condição "só quando estes itens foram vendidos juntos" deixa valer para a venda desta OP
-const perguntasDaOp = (perguntas: any, o: any) => {
+const perguntasDaOp = (perguntas: PerguntaE[], o: Livre) => {
   const ids = new Set<string>(idsVendidos(o));
-  return perguntas.filter((p: any) => (ehPerguntaDaOp(p) || ids.has(String(p.item_id))) && perguntaCabeNaVenda(p, ids));
+  return perguntas.filter((p: PerguntaE) => (ehPerguntaDaOp(p) || ids.has(String(p.item_id))) && perguntaCabeNaVenda(p, ids));
 };
-const restringir = (ps: any, mapa: any) => { const ok = new Set(ps.map((p: any) => p.id)); const r: Record<string, any> = {}; Object.entries(mapa || {}).forEach(([k, v]) => { if (ok.has(k)) r[k] = v; }); return r; };
-const rotuloDe = (perguntas: any, opcaoId: any) => { const q = valorDeQuantidade(opcaoId); if (q !== null) return String(q); for (const p of perguntas) { const o = (p.opcoes || []).find((x: any) => x.id === opcaoId); if (o) return o.rotulo; } return '—'; };
+const restringir = (ps: PerguntaE[], mapa: Livre | null | undefined) => { const ok = new Set(ps.map((p: PerguntaE) => p.id)); const r: Livre = {}; Object.entries(mapa || {}).forEach(([k, v]) => { if (ok.has(k)) r[k] = v; }); return r; };
+const rotuloDe = (perguntas: PerguntaE[], opcaoId: string) => { const q = valorDeQuantidade(opcaoId); if (q !== null) return String(q); for (const p of perguntas) { const o = (p.opcoes || []).find((x: OpcaoE) => x.id === opcaoId); if (o) return o.rotulo; } return '—'; };
 
 /** Uma linha de OPs para o cabeçalho: "1673.2609/01 … 1673.2609/39 (39 OPs)". */
-const resumoOps = (ops: any) => {
+const resumoOps = (ops: Livre[]) => {
   // em ordem de número (a lista de origem não vem ordenada: apareceu "/31 … /30")
   const o = [...ops].sort((a, b) => String(a.opl).localeCompare(String(b.opl), 'pt-BR', { numeric: true }));
   return o.length <= 4 ? o.map(x => x.opl).join(', ') : `${o[0].opl} … ${o[o.length - 1].opl} (${o.length} OPs)`;
@@ -60,13 +62,13 @@ const resumoOps = (ops: any) => {
 
 // escopo de módulo de propósito: declarado dentro do componente, remontaria os botões a cada clique
 // 12e54 (09/10/2026): só aparência — as respostas viraram o seletor do guia (Chips); a pergunta cuja resposta o sistema já sabe trava o seletor
-function ListaDePerguntas({ perguntas, efetivas, auto, onEscolher, resumo }: { perguntas: any; efetivas: any; auto: any; onEscolher: any; resumo?: any }) {
+function ListaDePerguntas({ perguntas, efetivas, auto, onEscolher, resumo }: { perguntas: PerguntaE[]; efetivas: Livre; auto: Livre; onEscolher: (p: PerguntaE, o: OpcaoE | null | undefined) => unknown; resumo?: (p: PerguntaE) => React.ReactNode }) {
   const podadas = podarRespostas(perguntas, efetivas);
   const escolhidas = new Set(Object.values(podadas).filter(Boolean));
-  const visiveis = perguntas.filter((p: any) => !p.opcao_pai_id || escolhidas.has(p.opcao_pai_id));
+  const visiveis = perguntas.filter((p: PerguntaE) => !p.opcao_pai_id || escolhidas.has(p.opcao_pai_id));
   return (
     <>
-      {visiveis.map((p: any) => {
+      {visiveis.map((p: PerguntaE) => {
         const atual = podadas[p.id];
         const ehAuto = !!auto[p.id] && auto[p.id] === atual;
         const nota = resumo ? resumo(p) : '';
@@ -82,13 +84,13 @@ function ListaDePerguntas({ perguntas, efetivas, auto, onEscolher, resumo }: { p
                 value={valorDeQuantidade(atual) ?? ''}
                 onChange={(e) => {
                   const d = e.target.value.replace(/\D/g, '').slice(0, 4);
-                  onEscolher(p, d === '' ? null : { id: respostaDeQuantidade(Number(d)) });
+                  onEscolher(p, d === '' ? null : { id: respostaDeQuantidade(Number(d)) } as OpcaoE);
                 }} />
             )}
             {!ehQuantidade(p) && (p.opcoes || []).length > 0 && (
               <Chips ativo={atual || ''} desativado={ehAuto} rotulo={p.texto}
-                onChange={(id) => onEscolher(p, (p.opcoes || []).find((x: any) => x.id === id))}
-                itens={(p.opcoes || []).map((o: any) => ({ id: o.id, rotulo: o.rotulo }))} />
+                onChange={(id) => onEscolher(p, (p.opcoes || []).find((x: OpcaoE) => x.id === id))}
+                itens={(p.opcoes || []).map((o: Livre) => ({ id: o.id, rotulo: o.rotulo }))} />
             )}
             {!ehQuantidade(p) && !(p.opcoes || []).length && <span className="acn-rpl-sem">pergunta sem respostas cadastradas</span>}
             {nota && <div className="acn-rpl-nota">{nota}</div>}
@@ -104,20 +106,20 @@ function ListaDePerguntas({ perguntas, efetivas, auto, onEscolher, resumo }: { p
  * "sai este, entra aquele" e, com a confirmação, ajusta a BOM gravada. Dentro de um editor de BOM (PCP/Engenharia) fica desligado: ali o painel de conferência mostra a
  * diferença e aplica na lista da própria janela — gravar a BOM por aqui seria desfeito quando a janela salvasse a lista que ela tem na tela.
  */
-export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaBom = false }: { ops?: any; currentUser: UsuarioLogado; onClose: () => void; onSalvo?: any; aplicarNaBom?: any }) {
+export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaBom = false }: { ops: Opl[]; currentUser: UsuarioLogado; onClose: () => void; onSalvo?: (...a: unknown[]) => unknown; aplicarNaBom?: boolean }) {
   const [carregando, setCarregando] = useState(true);
   const [falha, setFalha] = useState('');
-  const [perguntas, setPerguntas] = useState<any[]>([]);
-  const [salvas, setSalvas] = useState<Record<string, any>>({});          // opl_id → { pergunta_id → { opcao_id, automatica } }
-  const [aplicaveis, setAplicaveis] = useState<any[]>([]);
-  const [ignoradas, setIgnoradas] = useState<Record<string, any>>({ semVeiculo: 0, semConjunto: 0, bloqueadas: [] });
-  const [padrao, setPadrao] = useState<Record<string, any>>({});          // pergunta_id → opcao_id, vale para todas
-  const [excecoes, setExcecoes] = useState<Record<string, any>>({});      // opl_id → { pergunta_id → opcao_id }
-  const [abertas, setAbertas] = useState<Record<string, any>>({});        // opl_id → mostrando as perguntas do carro
+  const [perguntas, setPerguntas] = useState<PerguntaE[]>([]);
+  const [salvas, setSalvas] = useState<Livre>({});          // opl_id → { pergunta_id → { opcao_id, automatica } }
+  const [aplicaveis, setAplicaveis] = useState<Opl[]>([]);
+  const [ignoradas, setIgnoradas] = useState<Livre>({ semVeiculo: 0, semConjunto: 0, bloqueadas: [] });
+  const [padrao, setPadrao] = useState<Livre>({});          // pergunta_id → opcao_id, vale para todas
+  const [excecoes, setExcecoes] = useState<Livre>({});      // opl_id → { pergunta_id → opcao_id }
+  const [abertas, setAbertas] = useState<Livre>({});        // opl_id → mostrando as perguntas do carro
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
 
-  const chave = (ops || []).map((o: any) => o.id).join(',');
+  const chave = (ops || []).map((o: Livre) => o.id).join(',');
 
   useEffect(() => {
     let vivo = true;
@@ -127,7 +129,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
         const conj = await itensConjunto();
         const idsConj = conj.map(c => c.id);
         // a venda sem o vínculo com o cadastro é procurada pelo nome (OP A1741.2610, 27/10/2026); as OPs seguem na tela já com os itens ligados
-        const comVeiculo = await Promise.all((ops || []).filter((o: any) => o.veiculo_id).map(async (o: any) => ({ ...o, itens_vendidos: await completarItensPeloNome(o.itens_vendidos || []) })));
+        const comVeiculo = await Promise.all((ops || []).filter((o) => o.veiculo_id).map(async (o) => ({ ...o, itens_vendidos: await completarItensPeloNome(o.itens_vendidos || []) })));
         const comConjunto = comVeiculo.filter(o => vendaTemConjunto(o.itens_vendidos || [], idsConj));
         // etapa 4 (15/10/2026): OP que já saiu do PCP ou tem material reservado não troca resposta por aqui (o Almoxarifado já trabalha com a lista dela)
         const situacao = await situacaoParaTrocarResposta(comConjunto);
@@ -142,15 +144,15 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
         setAplicaveis(ok); setPerguntas(ps); setSalvas(gravadas);
         setIgnoradas({ semVeiculo: (ops || []).length - comVeiculo.length, semConjunto: comVeiculo.length - comConjunto.length, bloqueadas });
         // já vem preenchido o que TODAS as OPs que têm a pergunta já respondem igual (e não foi o sistema que respondeu)
-        const pre: Record<string, any> = {};
+        const pre: Livre = {};
         for (const p of ps) {
-          const donas = ok.filter(o => perguntasDaOp(ps, o).some((x: any) => x.id === p.id));
+          const donas = ok.filter(o => perguntasDaOp(ps, o).some((x: PerguntaE) => x.id === p.id));
           if (!donas.length) continue;
           const regs = donas.map(o => gravadas[o.id]?.[p.id]);
           if (regs.every(r => r && !r.automatica) && new Set(regs.map(r => r.opcao_id)).size === 1) pre[p.id] = regs[0].opcao_id;
         }
         setPadrao(pre); setExcecoes({}); setAbertas({});
-      } catch (e: any) {
+      } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
         if (vivo) setFalha(e?.message || 'Não foi possível ler as perguntas.');
       } finally { if (vivo) setCarregando(false); }
     })();
@@ -158,25 +160,25 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
   }, [chave]);
 
   // o que o sistema já responde pela combinação de itens: só vale como "já sabia" na tela do padrão se for igual em todas
-  const autoDaOp = (o: any) => respostasAutomaticas(perguntasDaOp(perguntas, o), idsVendidos(o));
+  const autoDaOp = (o: Opl) => respostasAutomaticas(perguntasDaOp(perguntas, o), idsVendidos(o));
   const autoComum = (() => {
-    const comum: Record<string, any> = {};
+    const comum: Livre = {};
     for (const p of perguntas) {
-      const valores = aplicaveis.filter(o => perguntasDaOp(perguntas, o).some((x: any) => x.id === p.id)).map(o => autoDaOp(o)[p.id]);
+      const valores = aplicaveis.filter(o => perguntasDaOp(perguntas, o).some((x: PerguntaE) => x.id === p.id)).map(o => autoDaOp(o)[p.id]);
       if (valores.length && valores.every(v => v && v === valores[0])) comum[p.id] = valores[0];
     }
     return comum;
   })();
 
   // `o` nulo = o campo de quantidade foi esvaziado: a escolha sai do padrão/da exceção
-  const semChave = (mapa: any, id: any) => { const c = { ...mapa }; delete c[id]; return c; };
-  const escolherPadrao = (p: any, o: any) => setPadrao(r => o ? ({ ...r, [p.id]: o.id }) : semChave(r, p.id));
-  const escolherExcecao = (op: Opl, p: any, o: any) => setExcecoes(r => ({ ...r, [op.id]: o ? { ...(r[op.id] || {}), [p.id]: o.id } : semChave(r[op.id] || {}, p.id) }));
+  const semChave = (mapa: Livre, id: string) => { const c = { ...mapa }; delete c[id]; return c; };
+  const escolherPadrao = (p: PerguntaE, o?: OpcaoE | null) => setPadrao(r => o ? ({ ...r, [p.id]: o.id }) : semChave(r, p.id));
+  const escolherExcecao = (op: Opl, p: PerguntaE, o?: OpcaoE | null) => setExcecoes(r => ({ ...r, [op.id]: o ? { ...(r[op.id] || {}), [p.id]: o.id } : semChave(r[op.id] || {}, p.id) }));
   const voltarAoPadrao = (op: Opl) => { setExcecoes(r => { const c = { ...r }; delete c[op.id]; return c; }); setAbertas(a => ({ ...a, [op.id]: false })); };
 
   // quantas OPs já respondem a pergunta e como — só informação, para não trocar às cegas
-  const resumoSalvo = (p: any) => {
-    const donas = aplicaveis.filter(o => perguntasDaOp(perguntas, o).some((x: any) => x.id === p.id));
+  const resumoSalvo = (p: PerguntaE) => {
+    const donas = aplicaveis.filter(o => perguntasDaOp(perguntas, o).some((x: PerguntaE) => x.id === p.id));
     if (!donas.length) return '';
     const cont: Record<string, number> = {}; let sem = 0;
     donas.forEach(o => { const r = salvas[o.id]?.[p.id]; if (!r) sem++; else cont[r.opcao_id] = (cont[r.opcao_id] || 0) + 1; });
@@ -188,7 +190,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
   /** Monta o que seria gravado, sem gravar. */
   const montarPlano = () => {
     const linhas = [], apagar = [], historico = [];
-    const finaisPorOp: Record<string, any> = {}, jaSalvasPorOp: Record<string, any> = {};   // para calcular a diferença na BOM (etapa 4)
+    const finaisPorOp: Livre = {}, jaSalvasPorOp: Livre = {};   // para calcular a diferença na BOM (etapa 4)
     const agora = new Date().toISOString();
     const por = currentUser?.nome || currentUser?.email || '—';
     let trocadas = 0; const opsComTroca = new Set(); const opsComBom = new Set();
@@ -196,7 +198,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
       const ps = perguntasDaOp(perguntas, o);
       const auto = autoDaOp(o);
       const explicitas = { ...restringir(ps, padrao), ...restringir(ps, excecoes[o.id] || {}) };
-      const jaSalvas: Record<string, any> = {}; Object.entries(salvas[o.id] || {}).forEach(([pid, v]: [string, any]) => { jaSalvas[pid] = v.opcao_id; });
+      const jaSalvas: Livre = {}; Object.entries((salvas[o.id] || {}) as Livre).forEach(([pid, v]) => { jaSalvas[pid] = v.opcao_id; });
       const finais = podarRespostas(ps, { ...jaSalvas, ...auto, ...explicitas });
       const desta = [];
       for (const p of ps) {
@@ -207,7 +209,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
         desta.push(`${p.texto} → ${rotuloDe(perguntas, nova)}`);
         if (antes) { trocadas++; opsComTroca.add(o.id); }
       }
-      const podadas = Object.keys(jaSalvas).filter(pid => ps.some((p: any) => p.id === pid) && !finais[pid]);
+      const podadas = Object.keys(jaSalvas).filter(pid => ps.some((p: PerguntaE) => p.id === pid) && !finais[pid]);
       if (podadas.length) { apagar.push({ opl_id: o.id, perguntas: podadas }); desta.push(`${podadas.length} resposta(s) que dependiam de uma resposta trocada foram removidas`); }
       if (desta.length) {
         historico.push({ o, texto: desta.join('; ') });
@@ -223,7 +225,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
     const plano = montarPlano();
     if (!plano.linhas.length && !plano.apagar.length) { setErro('Nada mudou: escolha uma resposta antes de salvar.'); return; }
     // etapa 4: com a BOM já montada, calcula o material antes e depois da troca e mostra a diferença; a leitura que falhar para tudo (não grava às cegas)
-    const difs: any[] = [];
+    const difs: Livre[] = [];
     if (aplicarNaBom) {
       try {
         for (const { o } of plano.historico) {
@@ -235,7 +237,8 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
             calcularDaEstrutura(base, plano.finaisPorOp[o.id]).linhas);
           if (dif.length) difs.push({ o, dif, conjNome: base.conj?.[0]?.nome });
         }
-      } catch (e: any) { setErro('Não foi possível calcular a diferença na BOM: ' + (e?.message || e) + '. Nada foi gravado.'); return; }
+      } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
+        setErro('Não foi possível calcular a diferença na BOM: ' + (e?.message || e) + '. Nada foi gravado.'); return; }
     }
     let aviso = `Gravar as respostas em ${plano.historico.length} OP(s)?`;
     if (plano.trocadas) aviso += `\n\n${plano.trocadas} resposta(s) que ${plano.opsComTroca.size} OP(s) já tinham vão ser TROCADAS.`;
@@ -292,7 +295,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
       if (falhasBom.length) alert('As respostas foram gravadas, mas a BOM pede atenção:\n' + falhasBom.join('\n'));
       onSalvo?.();
       onClose?.();
-    } catch (e: any) {
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
       // gravar é idempotente (upsert por OP + pergunta): repetir o clique completa o que faltou
       setErro('Não foi possível gravar tudo: ' + (e?.message || e) + '. Clique em salvar de novo — o que já entrou não duplica.');
     } finally { setSalvando(false); }
@@ -323,7 +326,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
                   {ignoradas.semVeiculo > 0 && <div>{ignoradas.semVeiculo} OP(s) ficam de fora: sem veículo do catálogo.</div>}
                   {ignoradas.bloqueadas.length > 0 && (
                     <div>
-                      {ignoradas.bloqueadas.length} OP(s) ficam de fora e não trocam resposta por aqui: {ignoradas.bloqueadas.slice(0, 4).map((b: any) => `${b.opl} (${b.motivo})`).join(', ')}
+                      {ignoradas.bloqueadas.length} OP(s) ficam de fora e não trocam resposta por aqui: {ignoradas.bloqueadas.slice(0, 4).map((b: Livre) => `${b.opl} (${b.motivo})`).join(', ')}
                       {ignoradas.bloqueadas.length > 4 ? ` … e mais ${ignoradas.bloqueadas.length - 4}` : ''}. Para trocar, devolva a OP ao PCP ("PCP — rever a BOM"): ela volta sem BOM e solta a reserva.
                     </div>
                   )}
@@ -346,7 +349,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
                       PARA TODAS AS {total} OPs
                     </div>
                     {/* só as perguntas que alguma destas OPs comporta: a condição "itens vendidos juntos" tira as demais (etapa 2) */}
-                    <ListaDePerguntas perguntas={perguntas.filter(p => aplicaveis.some(o => perguntasDaOp(perguntas, o).some((x: any) => x.id === p.id)))}
+                    <ListaDePerguntas perguntas={perguntas.filter(p => aplicaveis.some(o => perguntasDaOp(perguntas, o).some((x: PerguntaE) => x.id === p.id)))}
                       efetivas={efetivaPadrao} auto={autoComum}
                       onEscolher={escolherPadrao} resumo={resumoSalvo} />
                   </div>
@@ -370,7 +373,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
                               <div className="acn-rpl-exc">
                                 <ListaDePerguntas perguntas={ps}
                                   efetivas={{ ...autoDaOp(o), ...restringir(ps, padrao), ...restringir(ps, ex || {}) }}
-                                  auto={autoDaOp(o)} onEscolher={(p: any, op: Opl) => escolherExcecao(o, p, op)} />
+                                  auto={autoDaOp(o)} onEscolher={(p: PerguntaE, op?: OpcaoE | null) => escolherExcecao(o, p, op)} />
                               </div>
                             )}
                           </div>
@@ -403,16 +406,16 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
  * Aviso para a liberação de BOM em LOTE: a mesma BOM vai para todas as OPs marcadas, então
  * respostas diferentes entre elas fariam uma receber material que não é o dela.
  */
-export function AvisoRespostasDiferentes({ ops, refOpl, versao = 0 }: { ops?: any; refOpl?: any; versao?: any }) {
+export function AvisoRespostasDiferentes({ ops, refOpl, versao = 0 }: { ops: Opl[]; refOpl?: string; versao?: number }) {
   const [grupos, setGrupos] = useState(0);
-  const chave = (ops || []).map((o: any) => o.id).join(',') + '|' + versao;   // `versao` sobe quando as respostas mudam
+  const chave = (ops || []).map((o: Livre) => o.id).join(',') + '|' + versao;   // `versao` sobe quando as respostas mudam
   useEffect(() => {
     let vivo = true;
     (async () => {
       try {
         if ((ops || []).length < 2) { setGrupos(0); return; }
-        const r = await respostasDasOps(ops.map((o: any) => o.id));
-        const assinaturas = new Set(ops.map((o: any) => Object.entries(r[o.id] || {}).map(([p, v]) => `${p}:${v.opcao_id}`).sort().join('|')));
+        const r = await respostasDasOps(ops.map((o: Livre) => o.id));
+        const assinaturas = new Set(ops.map((o: Livre) => Object.entries(r[o.id] || {}).map(([p, v]) => `${p}:${v.opcao_id}`).sort().join('|')));
         if (vivo) setGrupos(assinaturas.size);
       } catch { if (vivo) setGrupos(0); }
     })();
