@@ -31,12 +31,15 @@ import { mdiClose, mdiPlus, mdiPencilOutline, mdiTagOutline, mdiContentSaveOutli
   mdiFileMultipleOutline, mdiContentCopy, mdiEyeOutline, mdiChevronRight, mdiPrinterOutline, mdiChartBar, mdiUndo, mdiNotebookEditOutline, mdiAlertOutline,
   mdiLockOutline, mdiTrophyOutline, mdiClockOutline, mdiLinkVariantOff, mdiHistory, mdiPaperclip, mdiOfficeBuildingOutline, mdiStorefrontOutline, mdiSync,
   mdiTrashCanOutline, mdiPuzzleOutline, mdiAccountOutline } from '@mdi/js';
-import type { Opl } from './OpTipo';
+import type { Formacao } from './DominioTipos';
+import type { UsuarioLogado } from './UsuarioLogado';
+import type { EstruturaFormacao } from './FormacaoCalculo';
+import type { ParamsDaFormacao, ItemDaFormacao, ResultadoDoItem, ItemDoCatalogo, ProdutoDoCatalogo, CategoriaDaFormacao, OpDaBusca, UltimaAlteracao, VinculoDaFormacao, VinculoDeCotacao, FormDoItemNovo, FormacaoVinculada, PropostaDaFormacao, PlataformaDaFormacao, ResumoDePlataforma, LinhaDoResumo, RascunhoDaFormacao, PayloadDaFormacao, ConflitoDeEdicao, LinhaDeComposicao, LogDaFormacao, VersaoDoHistorico, FormacaoParaExcluir } from './FormacaoTipos';
 
 // ─── CONSTANTS ───────────────────────────────────────────────────────────────
 const MOEDAS = ['REAL', 'DOLAR', 'EURO'];
 
-const PARAMS_PADRAO = {
+const PARAMS_PADRAO: ParamsDaFormacao = {
   ptax_dolar:     5.85,
   ptax_euro:      6.40,
   difal_pct:      0,    // começa zerado: DIFAL depende do destino da venda
@@ -52,7 +55,7 @@ const PARAMS_PADRAO = {
   qtd_subgrupo:   {} as Record<string, number>,
 };
 
-function novoItem() {
+function novoItem(): ItemDaFormacao {
   return {
     _id: Math.random().toString(36).slice(2),
     lote_nome:      'Lote 1', // LOTE do edital (agrupa itens) — ver tira de lotes
@@ -90,7 +93,7 @@ function novoItem() {
 const MARKUP_MINIMO_CUSTO_PCT    = 65;
 const DESCONTO_MAXIMO_TABELA_PCT = 17.5;
 
-export function calcItem(item: any, params: any) {
+export function calcItem(item: Partial<ItemDaFormacao>, params: Partial<ParamsDaFormacao>): ResultadoDoItem {
   const qt             = Number(item.qt)             || 1;
   const custo_unit     = Number(item.custo_unit)     || 0;
   const ipi_pct        = Number(item.ipi_pct)        || 0;
@@ -136,31 +139,31 @@ export function calcItem(item: any, params: any) {
 }
 
 // ─── FORMATTERS ───────────────────────────────────────────────────────────────
-const fmtR = (v: any) => {
-  if (v == null || !isFinite(v) || isNaN(v)) return '—';
+const fmtR = (v: number | string | null | undefined) => {
+  if (v == null || !isFinite(Number(v))) return '—';
   return `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
-const fmtPct = (v: any) => {
-  if (v == null || !isFinite(v) || isNaN(v)) return '—';
+const fmtPct = (v: number | string | null | undefined) => {
+  if (v == null || !isFinite(Number(v))) return '—';
   return `${Number(v).toFixed(1)}%`;
 };
 // Lote/Item/Subgrupo, quantidades e somas: ver FormacaoCalculo.ts (a mesma
 // conta é usada na lista de Preços Formados, nas propostas e no contrato).
 
 // ─── OP AUTOCOMPLETE ──────────────────────────────────────────────────────────
-function OplAutocomplete({ value, onSelect }: { value?: any; onSelect?: any }) {
+function OplAutocomplete({ value, onSelect }: { value?: OpDaBusca | null; onSelect: (op: OpDaBusca | null) => void }) {
   const [query, setQuery]       = useState(value?.opl || '');
-  const [resultados, setRes]    = useState<any[]>([]);
+  const [resultados, setRes]    = useState<OpDaBusca[]>([]);
   const [buscando, setBuscando] = useState(false);
   const [aberto, setAberto]     = useState(false);
-  const timerRef                = useRef<any>(null);
+  const timerRef                = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     if (value) setQuery(value.opl);
     else setQuery('');
   }, [value]);
 
-  const buscar = (texto: any) => {
+  const buscar = (texto: string) => {
     setQuery(texto);
     clearTimeout(timerRef.current);
     if (!texto || texto.length < 2) { setRes([]); setAberto(false); return; }
@@ -176,7 +179,7 @@ function OplAutocomplete({ value, onSelect }: { value?: any; onSelect?: any }) {
     }, 300);
   };
 
-  const selecionar = (op: Opl) => {
+  const selecionar = (op: OpDaBusca) => {
     setQuery(op.opl);
     setAberto(false);
     setRes([]);
@@ -228,34 +231,34 @@ const NOVO_TIPO_SENTINEL = '___NOVO___';
 // Só Gerentes e Admins criam, renomeiam e desativam categorias; quem salva a
 // formação escolhe uma. As listas de formações filtram e agrupam por ela.
 const SEM_CATEGORIA = '(sem categoria)';
-const categoriaDe = (m: any) => (m?.tipo && String(m.tipo).trim()) || SEM_CATEGORIA;
+const categoriaDe = (m: { tipo?: string | null } | null | undefined) => (m?.tipo && String(m.tipo).trim()) || SEM_CATEGORIA;
 
-function agruparPorCategoria(lista: any[]) {
-  const grupos: Record<string, any[]> = {};
+function agruparPorCategoria<T extends { tipo?: string | null }>(lista: T[]) {
+  const grupos: Record<string, T[]> = {};
   lista.forEach(m => { (grupos[categoriaDe(m)] ||= []).push(m); });
   return Object.keys(grupos)
     .sort((a, b) => a === SEM_CATEGORIA ? 1 : b === SEM_CATEGORIA ? -1 : a.localeCompare(b, 'pt-BR'))
     .map(nome => ({ nome, itens: grupos[nome] }));
 }
 
-function FiltroCategoria({ lista, valor, onChange }: { lista?: any; valor?: any; onChange?: any }) {
+function FiltroCategoria({ lista, valor, onChange }: { lista: { tipo?: string | null }[]; valor: string; onChange: (v: string) => void }) {
   const nomes = ([...new Set(lista.map(categoriaDe))] as string[]).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   return (
     <select className="acn-input acn-fp-filtro" value={valor} onChange={e => onChange(e.target.value)}>
       <option value="">Todas as categorias ({lista.length})</option>
-      {nomes.map(n => <option key={n} value={n}>{n} ({lista.filter((m: any) => categoriaDe(m) === n).length})</option>)}
+      {nomes.map(n => <option key={n} value={n}>{n} ({lista.filter((m) => categoriaDe(m) === n).length})</option>)}
     </select>
   );
 }
 
-const TituloCategoria = ({ nome, qtd }: { nome?: any; qtd?: any }) => (
+const TituloCategoria = ({ nome, qtd }: { nome: string; qtd: number }) => (
   <div className="acn-fp-cat">
     <Icone path={mdiTagOutline} size={14} /> {nome} <span>({qtd})</span>
   </div>
 );
 
-function GerenciarCategorias({ onMudou }: { onMudou?: any }) {
-  const [cats, setCats] = useState<any[]>([]);
+function GerenciarCategorias({ onMudou }: { onMudou?: () => void }) {
+  const [cats, setCats] = useState<CategoriaDaFormacao[]>([]);
   const carregar = () => supabase.from('formacao_precos_tipos').select('id,nome,ativo').order('nome').then(({ data }) => setCats(data || []));
   useEffect(() => { carregar(); }, []);
   const criar = async () => {
@@ -265,7 +268,7 @@ function GerenciarCategorias({ onMudou }: { onMudou?: any }) {
     if (error) { alert('Erro ao criar: ' + error.message); return; }
     carregar(); onMudou?.();
   };
-  const renomear = async (c: any) => {
+  const renomear = async (c: CategoriaDaFormacao) => {
     const nome = await pedirTexto('Renomear categoria:', c.nome);
     if (!nome || !nome.trim() || nome.trim() === c.nome) return;
     const { error } = await supabase.from('formacao_precos_tipos').update({ nome: nome.trim() }).eq('id', c.id);
@@ -276,7 +279,7 @@ function GerenciarCategorias({ onMudou }: { onMudou?: any }) {
     if (erroFormacoes) alert('A categoria foi renomeada, mas as formações dela NÃO acompanharam o novo nome (' + erroFormacoes.message + '). Renomeie de novo para tentar outra vez ou avise o suporte.');
     carregar(); onMudou?.();
   };
-  const alternar = async (c: any) => {
+  const alternar = async (c: CategoriaDaFormacao) => {
     const { error } = await supabase.from('formacao_precos_tipos').update({ ativo: !c.ativo }).eq('id', c.id);
     if (error) { alert('Não foi possível ' + (c.ativo ? 'desativar' : 'reativar') + ' a categoria: ' + error.message); return; }   // 7.59
     carregar(); onMudou?.();
@@ -300,10 +303,10 @@ function GerenciarCategorias({ onMudou }: { onMudou?: any }) {
   );
 }
 
-function ModalSalvar({ onSalvar, onClose, salvando, nomeInicial, tipoInicial, editando, podeGerirCategorias }: { onSalvar?: any; onClose: () => void; salvando?: any; nomeInicial?: any; tipoInicial?: any; editando?: any; podeGerirCategorias?: any }) {
+function ModalSalvar({ onSalvar, onClose, salvando, nomeInicial, tipoInicial, editando, podeGerirCategorias }: { onSalvar: (nome: string, tipo: string) => void; onClose: () => void; salvando?: boolean; nomeInicial?: string; tipoInicial?: string; editando?: boolean; podeGerirCategorias?: boolean }) {
   const [nome, setNome] = useState(nomeInicial || '');
   const [tipo, setTipo] = useState(tipoInicial || '');
-  const [tipos, setTipos] = useState<any[]>([]);
+  const [tipos, setTipos] = useState<{ id: string; nome: string }[]>([]);
   const [carregandoTipos, setCarregandoTipos] = useState(true);
   const [gerindo, setGerindo] = useState(false);
 
@@ -372,9 +375,9 @@ function ModalSalvar({ onSalvar, onClose, salvando, nomeInicial, tipoInicial, ed
 }
 
 // ─── MODAL DE CARREGAR TEMPLATE ───────────────────────────────────────────────
-function ModalCarregar({ modelos, carregando, onCarregar, onExcluir, onClose, erro = '', podeExcluirLinha = (_m: any) => true }: { modelos?: any; carregando?: any; onCarregar?: any; onExcluir?: any; onClose: () => void; erro?: any; podeExcluirLinha?: any }) {
+function ModalCarregar({ modelos, carregando, onCarregar, onExcluir, onClose, erro = '', podeExcluirLinha = (_m: Formacao) => true }: { modelos: Formacao[]; carregando: boolean; onCarregar: (m: Formacao) => void; onExcluir: (m: Formacao) => void; onClose: () => void; erro?: string; podeExcluirLinha?: (m: Formacao) => boolean }) {
   const [cat, setCat] = useState('');
-  const lista = modelos.filter((m: any) => !cat || categoriaDe(m) === cat);
+  const lista = modelos.filter((m) => !cat || categoriaDe(m) === cat);
   return (
     <div className="modal-overlay acn-fp-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal-box acn-modal-cadastro acn-fp-jan acn-fp-lista-jan" role="dialog" aria-label="Modelos Salvos">
@@ -396,9 +399,9 @@ function ModalCarregar({ modelos, carregando, onCarregar, onExcluir, onClose, er
                   <div className="acn-fp-modelo-txt">
                     <div className="acn-fp-modelo-nome">{m.nome}</div>
                     <div className="acn-ajuda">
-                      {m.itens?.length || 0} itens · por {m.criado_por} · {new Date(m.criado_em).toLocaleDateString('pt-BR')}
+                      {m.itens?.length || 0} itens · por {m.criado_por} · {new Date(m.criado_em ?? 0).toLocaleDateString('pt-BR')}
                       {m.opl_numero ? ` · OP: ${m.opl_numero}` : ''}
-                      {m.desconto_maximo_pct > 0 ? ` · Desc.máx: ${m.desconto_maximo_pct}%` : ''}
+                      {(m.desconto_maximo_pct ?? 0) > 0 ? ` · Desc.máx: ${m.desconto_maximo_pct}%` : ''}
                     </div>
                   </div>
                   <Botao variante="primario" pequeno onClick={() => onCarregar(m)}>Carregar</Botao>
@@ -421,17 +424,17 @@ function ModalCarregar({ modelos, carregando, onCarregar, onExcluir, onClose, er
 // Diferente de "Carregar Modelo" (que só copia valores pra um registro novo),
 // isto vincula de verdade o registro escolhido a este processo — o registro
 // continua existindo em "Formação de Preços", agora com o vínculo atualizado.
-function ModalImportar({ modelos, carregando, vinculo, vinculoLabels, vinculosPorCotacao, onImportar, onClose, erro = '' }: { modelos?: any; carregando?: any; vinculo?: any; vinculoLabels?: any; vinculosPorCotacao?: any; onImportar?: any; onClose: () => void; erro?: any }) {
+function ModalImportar({ modelos, carregando, vinculo, vinculoLabels, vinculosPorCotacao, onImportar, onClose, erro = '' }: { modelos: Formacao[]; carregando: boolean; vinculo: VinculoDaFormacao; vinculoLabels: Record<string, string>; vinculosPorCotacao: Record<string, Pick<VinculoDeCotacao, 'tipo' | 'processo_id'>[]>; onImportar: (escolhidas: Formacao[]) => Promise<unknown> | void; onClose: () => void; erro?: string }) {
   const [cat, setCat] = useState('');
   const [selecionadas, setSelecionadas] = useState<string[]>([]);
   const [importando, setImportando] = useState(false);
-  const jaVinculadaAqui = (m: any) =>
-    (vinculosPorCotacao[m.id] || []).some((v:any) => v.tipo === vinculo.tipo && v.processo_id === vinculo.id);
-  const disponiveis = modelos.filter((m: any) => !jaVinculadaAqui(m));
-  const listaFiltrada = disponiveis.filter((m: any) => !cat || categoriaDe(m) === cat);
+  const jaVinculadaAqui = (m: Formacao) =>
+    (vinculosPorCotacao[m.id] || []).some((v) => v.tipo === vinculo.tipo && v.processo_id === vinculo.id);
+  const disponiveis = modelos.filter((m) => !jaVinculadaAqui(m));
+  const listaFiltrada = disponiveis.filter((m) => !cat || categoriaDe(m) === cat);
   const alternar = (id: string) => setSelecionadas(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
   const importar = async () => {
-    const escolhidas = disponiveis.filter((m: any) => selecionadas.includes(m.id));
+    const escolhidas = disponiveis.filter((m) => selecionadas.includes(m.id));
     if (!escolhidas.length) return;
     setImportando(true);
     await onImportar(escolhidas);
@@ -459,7 +462,7 @@ function ModalImportar({ modelos, carregando, vinculo, vinculoLabels, vinculosPo
               <TituloCategoria nome={g.nome} qtd={g.itens.length} />
               {g.itens.map((m) => {
                 const vinculosAtuais = (vinculosPorCotacao[m.id] || [])
-                  .map((v:any) => vinculoLabels[(v.tipo === 'crm' ? 'crm:' : 'lic:') + v.processo_id])
+                  .map((v) => vinculoLabels[(v.tipo === 'crm' ? 'crm:' : 'lic:') + v.processo_id])
                   .filter(Boolean);
                 const marcada = selecionadas.includes(m.id);
                 return (
@@ -468,7 +471,7 @@ function ModalImportar({ modelos, carregando, vinculo, vinculoLabels, vinculosPo
                     <div className="acn-fp-modelo-txt">
                       <div className="acn-fp-modelo-nome">{m.nome || <em>sem nome</em>}{m.versao ? ` · v${m.versao}` : ''}</div>
                       <div className="acn-ajuda">
-                        {m.itens?.length || 0} itens · por {m.criado_por} · {new Date(m.criado_em).toLocaleDateString('pt-BR')}
+                        {m.itens?.length || 0} itens · por {m.criado_por} · {new Date(m.criado_em ?? 0).toLocaleDateString('pt-BR')}
                       </div>
                       {vinculosAtuais.length > 0 && (
                         <div className="acn-ajuda atencao">
@@ -497,14 +500,14 @@ function ModalImportar({ modelos, carregando, vinculo, vinculoLabels, vinculosPo
 // Aceita tanto "15000" quanto o formato brasileiro "15.000,50" — sem isso,
 // parseFloat("15.000") vira 15 (trunca no ponto de milhar) e o resultado
 // sai errado por um fator de 1000, sem nenhum aviso ao usuário.
-const parseNumBr = (v: any) => numeroOuNulo(String(v).trim()) || 0; // 24/11/2026: regra única (LerValor.ts); o campo de dinheiro entrega "1500.5"
+const parseNumBr = (v: unknown) => numeroOuNulo(String(v).trim()) || 0; // 24/11/2026: regra única (LerValor.ts); o campo de dinheiro entrega "1500.5"
 
 // ─── MARKUP REVERSO POR PRODUTO ───────────────────────────────────────────────
 // Inverso exato do calcItem:
 //   CUSTO : preço = custo·(1+m)/(1−difal)  →  m = preço·(1−difal)/custo − 1
 //   TABELA: preço = custo·(1−d)/(1−difal)  →  d = 1 − preço·(1−difal)/custo
 // `custoUnitBrl` já vem com IPI, ST e câmbio (é o "custo c/ impostos BRL").
-function MarkupReversoProduto({ item, custoUnitBrl, modoTabela, bloqueado, onAplicar }: { item?: any; custoUnitBrl?: any; modoTabela?: any; bloqueado?: any; onAplicar?: any }) {
+function MarkupReversoProduto({ item, custoUnitBrl, modoTabela, bloqueado, onAplicar }: { item: Partial<ItemDaFormacao>; custoUnitBrl: number; modoTabela: boolean; bloqueado: boolean; onAplicar: (valor: string) => void }) {
   const [preco, setPreco] = useState('');
   const aplicar = () => {
     const pv = parseNumBr(preco);
@@ -524,7 +527,7 @@ function MarkupReversoProduto({ item, custoUnitBrl, modoTabela, bloqueado, onApl
         <CampoMoeda className="acn-input acn-fp-ir-campo acn-fp-num"
           placeholder={bloqueado ? 'markup global' : 'R$'} value={preco} disabled={bloqueado}
           onChange={reais => setPreco(reais)}
-          onKeyDown={(e: any) => { if (e.key === 'Enter') aplicar(); }} />
+          onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter') aplicar(); }} />
         <Botao variante="primario" pequeno icone={mdiRefresh} onClick={aplicar} disabled={bloqueado || !preco}
           title={modoTabela ? 'Calcula e aplica o desconto' : 'Calcula e aplica o markup'}
           aria-label={modoTabela ? 'Calcula e aplica o desconto' : 'Calcula e aplica o markup'} />
@@ -538,7 +541,7 @@ function CalcMarkupReverso() {
   const [precoVenda, setPrecoVenda] = useState('');
   const [custoFob, setCustoFob]     = useState('');
   const [difal, setDifal]           = useState('0');
-  const [resultado, setResultado]   = useState<any>(null);
+  const [resultado, setResultado]   = useState<number | null>(null);
 
   const calcular = () => {
     const pv = parseNumBr(precoVenda);
@@ -580,7 +583,7 @@ function CalcMarkupReverso() {
 function CalcImpostoReverso() {
   const [precoComImposto, setPrecoComImposto] = useState('');
   const [imposto, setImposto]                 = useState('16');
-  const [resultado, setResultado]             = useState<any>(null);
+  const [resultado, setResultado]             = useState<{ semImposto: number; valorImposto: number } | null>(null);
 
   const calcular = () => {
     const p = parseNumBr(precoComImposto);
@@ -615,15 +618,15 @@ function CalcImpostoReverso() {
 }
 
 // ─── MODAL RÁPIDO: CRIAR NOVO ITEM NO CATÁLOGO ───────────────────────────────
-function CriarItemModal({ nomeInicial, onSalvo, onClose }: { nomeInicial?: any; onSalvo?: any; onClose: () => void }) {
-  const [form, setForm] = useState<Record<string, any>>({
+function CriarItemModal({ nomeInicial, onSalvo, onClose }: { nomeInicial?: string; onSalvo: (item: ItemDoCatalogo) => void; onClose: () => void }) {
+  const [form, setForm] = useState<FormDoItemNovo>({
     nome: nomeInicial || '', marca: '', fornecedor: '', moeda: 'REAL',
     custo_unit: 0, ipi_pct: 0, st_pct: 0, tipo_calculo: 'CUSTO', markup_pct: 30,
     difal_pct: 0, imposto_pct: 16, custo_fixo_pct: 3, unidade: 'UN', ativo: true,
   });
   const [salvando, setSalvando] = useState(false);
   const salvandoRef = useRef(false);
-  const set = (k: any, v: any) => setForm(p => ({ ...p, [k]: v }));
+  const set = <K extends keyof FormDoItemNovo>(k: K, v: FormDoItemNovo[K]) => setForm(p => ({ ...p, [k]: v }));
 
   const salvar = async () => {
     if (!form.nome?.trim() || salvando || salvandoRef.current) return;   // 7.59: o clique duplo criava o item duas vezes (o ref vale na hora; o estado só no desenho seguinte)
@@ -681,7 +684,7 @@ function CriarItemModal({ nomeInicial, onSalvo, onClose }: { nomeInicial?: any; 
             </div>
           </div>
           <div className="acn-fp-grade5">
-            {[['IPI%','ipi_pct'],['ST%','st_pct'],[form.tipo_calculo==='TABELA'?'Desconto%':'Markup%','markup_pct'],['DIFAL%','difal_pct'],['Imposto%','imposto_pct']].map(([l,k])=>(
+            {([['IPI%','ipi_pct'],['ST%','st_pct'],[form.tipo_calculo==='TABELA'?'Desconto%':'Markup%','markup_pct'],['DIFAL%','difal_pct'],['Imposto%','imposto_pct']] as [string, 'ipi_pct' | 'st_pct' | 'markup_pct' | 'difal_pct' | 'imposto_pct'][]).map(([l,k])=>(
               <div key={k}><span className="acn-label">{l}</span><input className="acn-input" type="number" min={0} step="0.5" value={form[k]} onChange={e=>set(k,e.target.value)} /></div>
             ))}
           </div>
@@ -698,22 +701,22 @@ function CriarItemModal({ nomeInicial, onSalvo, onClose }: { nomeInicial?: any; 
 }
 
 // ─── AUTOCOMPLETE: BUSCA EM CADASTRO_ITENS + CADASTRO_PRODUTOS ────────────────
-function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: any; onFill?: any; onExpand?: any; params?: any }) {
+function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: string; onFill: (dados: Partial<ItemDaFormacao>) => void; onExpand: (linhas: Partial<ItemDaFormacao>[]) => void; params?: Partial<ParamsDaFormacao> }) {
   const [q, setQ]           = useState(value || '');
-  const [res, setRes]       = useState<Record<string, any>>({ itens: [], produtos: [] });
+  const [res, setRes]       = useState<{ itens: ItemDoCatalogo[]; produtos: ProdutoDoCatalogo[] }>({ itens: [], produtos: [] });
   const [open, setOpen]     = useState(false);
   const [buscando, setBuscando] = useState(false);
   const [criando, setCriando]   = useState(false);
   // 13/10/2026 (pendência guardada de 07/10, aprovada pelo caminho conservador): leitura do catálogo que falha não pode parecer "Nenhum item encontrado" — e, com a
   // busca falha, a opção "Criar no catálogo" some, para ninguém cadastrar em duplicata um item que só não apareceu
   const [erroBusca, setErroBusca] = useState('');
-  const ref   = useRef<any>(null);
-  const deb   = useRef<any>(null);
+  const ref   = useRef<HTMLDivElement>(null);
+  const deb   = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // mantém o campo sincronizado quando o item é preenchido externamente (load de modelo)
   useEffect(() => { setQ(value || ''); }, [value]);
 
-  const buscar = (termo: any) => {
+  const buscar = (termo: string) => {
     clearTimeout(deb.current);
     if (!termo.trim()) { setRes({ itens:[], produtos:[] }); setErroBusca(''); setOpen(false); return; }
     deb.current = setTimeout(async () => {
@@ -736,13 +739,13 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: any;
   };
 
   useEffect(() => {
-    const fn = (e: any) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const fn = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
     document.addEventListener('mousedown', fn);
     return () => document.removeEventListener('mousedown', fn);
   }, []);
 
   // normaliza moeda do catálogo (USD/EUR) para o padrão do FormacaoPrecos (DOLAR/EURO)
-  const normMoeda = (m: any) => m === 'USD' ? 'DOLAR' : m === 'EUR' ? 'EURO' : m || 'REAL';
+  const normMoeda = (m?: string | null) => m === 'USD' ? 'DOLAR' : m === 'EUR' ? 'EURO' : m || 'REAL';
 
   // Markup, DIFAL, imposto e custo fixo saem dos parâmetros DESTA formação —
   // o cadastro de itens manda só o custo e os dados do produto. Assim mexer no
@@ -754,7 +757,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: any;
     custo_fixo_pct: Number(params?.custo_fixo_pct ?? 3),
   });
 
-  const selecionarItem = (it: any) => {
+  const selecionarItem = (it: ItemDoCatalogo) => {
     onFill({
       produto: it.nome, marca: it.marca || '', fornecedor: it.fornecedor || '',
       moeda: normMoeda(it.moeda), custo_unit: it.custo_unit || 0,
@@ -765,7 +768,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: any;
     setQ(it.nome); setOpen(false);
   };
 
-  const selecionarProdutoKit = (p: any) => {
+  const selecionarProdutoKit = (p: ProdutoDoCatalogo) => {
     onFill({
       kit_id: p.id, kit_nome: p.nome,
       produto: p.nome, marca: '', fornecedor: '', moeda: 'REAL',
@@ -778,7 +781,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: any;
   // Abre o kit item a item, com os sub-kits vinculados já expandidos. O kit manda
   // na COMPOSIÇÃO; custo, markup e demais valores são desta formação (começam
   // pelos do catálogo e ficam livres para ajuste aqui).
-  const expandirBom = async (p: any) => {
+  const expandirBom = async (p: ProdutoDoCatalogo) => {
     const { linhas: linhasKit, erro: erroValores } = await estruturaDoKitComValores(p.id);
     setOpen(false);
     if (erroValores) { setErroBusca('não foi possível ler os custos do kit (' + erroValores + ')'); return; }
@@ -820,7 +823,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: any;
               <div className="acn-fp-ac-tit" data-acn-familia="marca">
                 <Icone path={mdiPackageVariantClosed} size={13} /> Itens do Catálogo
               </div>
-              {res.itens.map((it: any) => (
+              {res.itens.map((it) => (
                 <div key={it.id} className="acn-fp-ac-item" onClick={() => selecionarItem(it)}>
                   <div>
                     <div className="acn-fp-ac-nome">{it.nome}</div>
@@ -852,7 +855,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: any;
               <div className="acn-fp-ac-tit" data-acn-familia="info">
                 <Icone path={mdiFactory} size={13} /> Produtos Compostos (BOM)
               </div>
-              {res.produtos.map((p: any) => (
+              {res.produtos.map((p) => (
                 <div key={p.id} className="acn-fp-ac-prod">
                   <div className="acn-fp-ac-item sem-borda">
                     <div>
@@ -860,7 +863,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: any;
                       <div className="acn-fp-ac-apoio">{p.categoria || ''} {p.codigo ? `· ${p.codigo}` : ''}</div>
                     </div>
                     <div className="acn-fp-ac-preco">
-                      {p.preco_venda > 0 && (
+                      {(p.preco_venda ?? 0) > 0 && (
                         <div className="acn-fp-ac-valor" data-acn-familia="info">
                           R$ {Number(p.preco_venda||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}
                         </div>
@@ -911,7 +914,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: any;
       {criando && (
         <CriarItemModal
           nomeInicial={q}
-          onSalvo={(item: any) => { selecionarItem(item); setCriando(false); }}
+          onSalvo={(item) => { selecionarItem(item); setCriando(false); }}
           onClose={() => setCriando(false)}
         />
       )}
@@ -920,7 +923,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: any;
 }
 
 // ─── LINHA DE ITEM ────────────────────────────────────────────────────────────
-function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGlobais, usarMarkupGlobal, params, isVendedor, onLiberarGlobais, onLiberarMarkup }: { item?: any; result?: any; onSet?: any; onFill?: any; onExpand?: any; onRemove?: any; usarParamsGlobais?: any; usarMarkupGlobal?: any; params?: any; isVendedor?: any; onLiberarGlobais?: any; onLiberarMarkup?: any }) {
+function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGlobais, usarMarkupGlobal, params, isVendedor, onLiberarGlobais, onLiberarMarkup }: { item: ItemDaFormacao; result: ResultadoDoItem; onSet: (campo: keyof ItemDaFormacao, valor: string | number) => void; onFill: (dados: Partial<ItemDaFormacao>) => void; onExpand: (linhas: Partial<ItemDaFormacao>[]) => void; onRemove: () => void; usarParamsGlobais: boolean; usarMarkupGlobal: boolean; params: ParamsDaFormacao; isVendedor: boolean; onLiberarGlobais?: () => void; onLiberarMarkup?: () => void }) {
   const { custoUnitBrl, custoTotal, valorUnit, valorTotal, totalDifal, totalImposto, margem, lucroPct, validacao } = result;
   const modoTabela = item.tipo_calculo === 'TABELA';
   const lucroFam = lucroPct >= 10 ? 'ok' : lucroPct >= 5 ? 'atencao' : 'erro';
@@ -933,12 +936,12 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
   const temDetalhe = !isVendedor;
 
   // Rótulo de seção reutilizável nas 3 seções do corpo expandido
-  const secao = (icone: any, label: any) => (
+  const secao = (icone: string, label: React.ReactNode) => (
     <div className="acn-fp-ir-secao">
       <Icone path={icone} size={14} /> {label}
     </div>
   );
-  const valor = (label: any, fam: any, texto: any) => (
+  const valor = (label: React.ReactNode, fam: string, texto: React.ReactNode) => (
     <div>
       <div className="acn-fp-ir-rot2">{label}</div>
       <div className="acn-fp-ir-val" data-acn-familia={fam}>{texto}</div>
@@ -978,8 +981,8 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
             <ProdutoAutocomplete
               value={item.produto}
               params={params}
-              onFill={(dados: any) => onFill(dados)}
-              onExpand={(linhas: any) => onExpand(linhas)}
+              onFill={(dados) => onFill(dados)}
+              onExpand={(linhas) => onExpand(linhas)}
             />
           </div>
           {/* 16/11/2026 (pedido do usuário): a quantidade por unidade sobe para a linha principal, ao lado do produto — antes ficava escondida em "Custo/impostos".
@@ -1002,7 +1005,7 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
               {modoTabela ? 'Desconto %' : 'Markup %'}
             </div>
             <input type="number"
-              className={'acn-input acn-fp-ir-campo acn-fp-num' + (usarMarkupGlobal ? ' acn-fp-mk-global' : item.markup_pct < 0 ? ' acn-fp-neg' : '')}
+              className={'acn-input acn-fp-ir-campo acn-fp-num' + (usarMarkupGlobal ? ' acn-fp-mk-global' : Number(item.markup_pct) < 0 ? ' acn-fp-neg' : '')}
               aria-label={modoTabela ? 'Desconto % do produto' : 'Markup % do produto'}
               step="0.0001" value={item.markup_pct}
               onChange={e=>{ if(!usarMarkupGlobal) onSet('markup_pct', e.target.value); }}
@@ -1090,7 +1093,7 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
                 É a mesma conta da calculadora "Markup Reverso" do rodapé, que só mostrava o número, sem aplicar em produto nenhum.
                 23/10/2026 (usuário): fica DENTRO de "Custo/impostos", não na linha de cima. */}
             <MarkupReversoProduto item={item} custoUnitBrl={custoUnitBrl} modoTabela={modoTabela}
-              bloqueado={!!usarMarkupGlobal} onAplicar={(v: any) => onSet('markup_pct', v)} />
+              bloqueado={!!usarMarkupGlobal} onAplicar={(v) => onSet('markup_pct', v)} />
           </div>
 
           {secao(mdiReceiptTextOutline, 'Impostos & Validação')}
@@ -1179,25 +1182,25 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
 }
 
 // ─── ABA PREÇOS FORMADOS (Vendedores + Todos) ─────────────────────────────────
-function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRegistro = null, onAbriu = null, pedirFechar = 0, onDetalhe = null }: any) {
-  const [cotacoes, setCotacoes]         = useState<any[]>([]);
+function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRegistro = null, onAbriu = null, pedirFechar = 0, onDetalhe = null }: { currentUser: UsuarioLogado; isVendedor: boolean; onEditar: (m: Formacao) => void; onClonar: (m: Formacao) => void; abrirRegistro?: Formacao | null; onAbriu?: (() => void) | null; pedirFechar?: number; onDetalhe?: ((id: string | null) => void) | null }) {
+  const [cotacoes, setCotacoes]         = useState<Formacao[]>([]);
   const [carregando, setCarregando]     = useState(true);
-  const [cotacaoAberta, setAberta]      = useState<any>(null);
+  const [cotacaoAberta, setAberta]      = useState<Formacao | null>(null);
   const [desconto, setDesconto]         = useState(0);
   const [obs, setObs]                   = useState('');
   const [salvando, setSalvando]         = useState(false);
   const salvandoPropostaRef = useRef(false);
-  const [propostas, setPropostas]       = useState<any[]>([]);
+  const [propostas, setPropostas]       = useState<PropostaDaFormacao[]>([]);
   const [filtroCat, setFiltroCat]       = useState('');
   // Pedido do usuário em 07/10/2026: pesquisar por texto dentro dos preços formados (nome, empresa, OP, autor, categoria e os nomes dos itens).
   const [buscaPF, setBuscaPF]               = useState('');
   const [gerindoCat, setGerindoCat]     = useState(false);
   // Excluir formação (17/11/2026): a janela que pede o motivo; a lista das excluídas é só de Admin e gerentes.
-  const [excluindo, setExcluindo]       = useState<any>(null);
+  const [excluindo, setExcluindo]       = useState<Formacao | null>(null);
   const [verExcluidas, setVerExcluidas] = useState(false);
   const [recarregarExcluidas, setRecarregarExcluidas] = useState(0);
   const familiasDaLista = React.useMemo(() => {
-    const mp = new Map<string, any[]>();
+    const mp = new Map<string, Formacao[]>();
     cotacoes.forEach((c) => { const k = raizDaCotacao(c); mp.set(k, [...(mp.get(k) || []), c]); });
     return mp;
   }, [cotacoes]);
@@ -1215,7 +1218,7 @@ function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRe
 
   useEffect(() => { carregarCotacoes(); }, [carregarCotacoes]);
 
-  const abrirCotacao = async (m: any) => {
+  const abrirCotacao = async (m: Formacao) => {
     setAberta(m);
     setDesconto(0);
     setObs('');
@@ -1271,7 +1274,7 @@ function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRe
   // ── Detalhe de cotação aberta ──
   if (cotacaoAberta) {
     const prms  = cotacaoAberta.parametros_globais || {};
-    const items = (cotacaoAberta.itens || []).map((it: any) => ({ ...it, _id: Math.random().toString(36).slice(2) }));
+    const items: ItemDaFormacao[] = (cotacaoAberta.itens || []).map((it: Partial<ItemDaFormacao>) => ({ ...it, _id: Math.random().toString(36).slice(2) }));
     const estr     = estruturaFormacao(items, prms, calcItem);   // totais já × quantidades do item/subgrupo
     const results  = estr.results;
     const { totVendas, totImposto, totDifal } = estr.geral;
@@ -1314,7 +1317,7 @@ function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRe
               </tr>
             </thead>
             <tbody>
-              {items.map((item: any, idx: any) => {
+              {items.map((item, idx) => {
                 const r = results[idx];
                 const lucroTxt = r.lucroPct >= 10 ? 'acn-txt-ok' : r.lucroPct >= 5 ? 'acn-txt-atencao' : 'acn-txt-erro';
                 return (
@@ -1404,7 +1407,7 @@ function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRe
             <div className="acn-quadro-titulo"><Icone path={mdiFileDocumentOutline} size={14} /> Propostas Salvas</div>
             {propostas.map(p => (
               <div key={p.id} className="acn-fp-prop">
-                <span className="acn-ajuda">{new Date(p.criado_em).toLocaleDateString('pt-BR')}</span>
+                <span className="acn-ajuda">{new Date(p.criado_em ?? 0).toLocaleDateString('pt-BR')}</span>
                 <span>Desc.: <strong>{p.desconto_pct}%</strong></span>
                 <span>Total: <strong className="acn-txt-info">{fmtR(p.valor_total)}</strong></span>
                 <span>c/ Desc.: <strong className="acn-txt-ok">{fmtR(p.valor_com_desconto)}</strong></span>
@@ -1420,7 +1423,7 @@ function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRe
 
   // ── Lista de cotações ──
   const cotacoesFiltradas = cotacoes.filter(m => (!filtroCat || categoriaDe(m) === filtroCat)
-    && combinaBusca([m.nome, m.empresa, m.opl_numero, m.criado_por, categoriaDe(m), ...(m.itens || []).map((i: any) => i.produto || i.nome)], buscaPF));
+    && combinaBusca([m.nome, m.empresa, m.opl_numero, m.criado_por, categoriaDe(m), ...(m.itens || []).map((i: { produto?: string; nome?: string }) => i.produto || i.nome)], buscaPF));
   return (
     <div className="acn-fp-pf">
       <div className="acn-fp-pf-lista-cab">
@@ -1461,8 +1464,8 @@ function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRe
                 <div className="acn-ajuda">
                   {m.empresa} · {items.length} {items.length === 1 ? 'item' : 'itens'}
                   {m.opl_numero ? ` · OP: ${m.opl_numero}` : ''}
-                  {m.desconto_maximo_pct > 0 ? ` · Desc.máx: ${m.desconto_maximo_pct}%` : ''}
-                  {' '}· por {m.criado_por} · {new Date(m.criado_em).toLocaleDateString('pt-BR')}
+                  {(m.desconto_maximo_pct ?? 0) > 0 ? ` · Desc.máx: ${m.desconto_maximo_pct}%` : ''}
+                  {' '}· por {m.criado_por} · {new Date(m.criado_em ?? 0).toLocaleDateString('pt-BR')}
                 </div>
               </div>
               <div className="acn-fp-card-tot">
@@ -1502,19 +1505,19 @@ function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRe
 // A composição de cada item (custos, DIFAL, impostos, margem, lucro) fica
 // recolhida e abre só quando a pessoa quer ver. Clicar no nome leva ao item.
 function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, descontoPlatPct, retencaoPlatPct,
-  descontoPlat, retencaoPlat, totalLiquidoPlat, loteAtivo, grupoAtivo, onSelecionar }: any) {
+  descontoPlat, retencaoPlat, totalLiquidoPlat, loteAtivo, grupoAtivo, onSelecionar }: { estrutura: EstruturaFormacao; isVendedor: boolean; multiplicador: number; plataforma: { nome: string } | null; descontoPlatPct: number; retencaoPlatPct: number; descontoPlat: number; retencaoPlat: number; totalLiquidoPlat: number; loteAtivo: string; grupoAtivo: string; onSelecionar: (lote: string, grupo: string) => void }) {
   const [abertos, setAbertos] = useState<Record<string, boolean>>({});
   const [recolhido, setRecolhido] = useState(false);
   const alternar = (k: string) => setAbertos(a => ({ ...a, [k]: !a[k] }));
   const g = estrutura.geral;
-  const linhasComposicao = [
+  const linhasComposicao = ([
     { label: 'Vendas',   k: 'totVendas',  fmt: fmtR,   hide: false },
     { label: 'Custos',   k: 'totCustos',  fmt: fmtR,   hide: isVendedor },
     { label: 'DIFAL',    k: 'totDifal',   fmt: fmtR,   hide: isVendedor },
     { label: 'Impostos', k: 'totImposto', fmt: fmtR,   hide: false },
     { label: 'Margem',   k: 'totMargem',  fmt: fmtR,   hide: isVendedor },
     { label: 'Lucro %',  k: 'lucroPct',   fmt: fmtPct, hide: isVendedor, semUnitario: true },
-  ].filter(x => !x.hide);
+  ] as LinhaDeComposicao[]).filter(x => !x.hide);
   const th = (h: string, esquerda = false) => (
     <th key={h} className={esquerda ? 'esq' : 'dir'}>{h}</th>
   );
@@ -1577,7 +1580,7 @@ function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, 
               </tr>
             </thead>
             <tbody>
-              {estrutura.lotes.map((lc: any) => (
+              {estrutura.lotes.map((lc) => (
                 <React.Fragment key={lc.nome}>
                   <tr className={'acn-fp-rs-lote' + (lc.nome === loteAtivo ? ' ativo' : '')}>
                     <td className="acn-fp-rs-lote-nome"><Icone path={mdiPackageVariantClosed} size={13} /> {lc.nome}</td>
@@ -1587,7 +1590,7 @@ function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, 
                     {!isVendedor && <td className={'dir acn-forte ' + tomMargem(lc.total.totMargem)}>{fmtR(lc.total.totMargem)}</td>}
                     {!isVendedor && <td className="dir acn-forte">{fmtPct(lc.total.lucroPct)}</td>}
                   </tr>
-                  {lc.itens.map((ic: any) => {
+                  {lc.itens.map((ic) => {
                     const chave = `${lc.nome}::${ic.nome}`;
                     const aberto = !!abertos[chave];
                     const ativo = lc.nome === loteAtivo && ic.nome === grupoAtivo;
@@ -1620,7 +1623,7 @@ function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, 
                                   </tr>
                                 </thead>
                                 <tbody>
-                                  {linhasComposicao.map(({ label, k, fmt, semUnitario }: any) => (
+                                  {linhasComposicao.map(({ label, k, fmt, semUnitario }) => (
                                     <tr key={label}>
                                       <td>{label}</td>
                                       <td className="dir acn-fraco">{semUnitario ? '—' : fmt(ic.unit[k])}</td>
@@ -1639,7 +1642,7 @@ function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, 
                                     </tr>
                                   </thead>
                                   <tbody>
-                                    {ic.subgrupos.map((sg: any) => (
+                                    {ic.subgrupos.map((sg) => (
                                       <tr key={sg.nome}>
                                         <td className="acn-forte">{sg.nome}</td>
                                         <td className="dir">{sg.qtd}</td>
@@ -1679,20 +1682,20 @@ function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, 
 // Por lote e item (e subgrupo): quantidade, unitário, total; total e unitário
 // do lote; total geral, margem e lucro (vendedor não vê custo/margem).
 // Impressão pelo navegador ("Salvar como PDF").
-const escHtmlF = (v: any) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' } as any)[c]);
+const escHtmlF = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' } as Record<string, string>)[c]);
 
-function ResumoFormacaoModal({ estrutura, isVendedor, titulo, categoria, versao, multiplicador, plataforma, onClose }: { estrutura?: any; isVendedor?: any; titulo?: any; categoria?: any; versao?: any; multiplicador?: any; plataforma?: any; onClose: () => void }) {
+function ResumoFormacaoModal({ estrutura, isVendedor, titulo, categoria, versao, multiplicador, plataforma, onClose }: { estrutura: EstruturaFormacao; isVendedor: boolean; titulo: string; categoria: string; versao: number | null; multiplicador: number; plataforma: ResumoDePlataforma | null; onClose: () => void }) {
   const g = estrutura.geral;
   const cols = isVendedor ? ['Lote / Item', 'Qtd.', 'Unitário', 'Total'] : ['Lote / Item', 'Qtd.', 'Unitário', 'Total', 'Custos', 'Margem', 'Lucro %'];
-  const linhas: any[] = [];
-  estrutura.lotes.forEach((lc: any) => {
+  const linhas: LinhaDoResumo[] = [];
+  estrutura.lotes.forEach((lc) => {
     linhas.push({ tipo: 'lote', nome: lc.nome, qtd: `${lc.itens.length} ${lc.itens.length === 1 ? 'item' : 'itens'}`, unit: lc.unit, total: lc.total });
-    lc.itens.forEach((ic: any) => {
+    lc.itens.forEach((ic) => {
       linhas.push({ tipo: 'item', nome: ic.nome, qtd: ic.qtd, unit: ic.unit, total: ic.total, medio: ic.subgrupos.length > 0 });
-      ic.subgrupos.forEach((sg: any) => linhas.push({ tipo: 'sub', nome: 'Subgrupo ' + sg.nome, qtd: sg.qtd, unit: sg.unit, total: sg.total }));
+      ic.subgrupos.forEach((sg) => linhas.push({ tipo: 'sub', nome: 'Subgrupo ' + sg.nome, qtd: sg.qtd, unit: sg.unit, total: sg.total }));
     });
   });
-  const celulas = (l: any) => isVendedor
+  const celulas = (l: LinhaDoResumo) => isVendedor
     ? [l.nome, l.qtd, fmtR(l.unit.totVendas), fmtR(l.total.totVendas)]
     : [l.nome, l.qtd, fmtR(l.unit.totVendas), fmtR(l.total.totVendas), fmtR(l.total.totCustos), fmtR(l.total.totMargem), fmtPct(l.total.lucroPct)];
 
@@ -1786,12 +1789,12 @@ function ResumoFormacaoModal({ estrutura, isVendedor, titulo, categoria, versao,
 // da v1) e vale nos dois sentidos: quem abre qualquer das duas vê a outra, com a última versão e o total, e abre com um clique. Só liga e desliga; não copia nem soma nada.
 // (raizDaCotacao e ultimaVersaoDe moraram aqui; foram para FormacaoFamilia.ts em 26/10/2026, porque a ligação com a Ordem de compra, no Compras, usa a mesma regra)
 
-function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: any) {
+function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: { cotacaoId: string | null; currentUser: UsuarioLogado; aoAbrir: (id: string) => void }) {
   const [raiz, setRaiz] = useState<string | null>(null);
-  const [vinculadas, setVinculadas] = useState<any[]>([]);
+  const [vinculadas, setVinculadas] = useState<{ raiz: string; cot: FormacaoVinculada }[]>([]);
   const [erro, setErro] = useState('');
   const [adicionando, setAdicionando] = useState(false);
-  const [candidatas, setCandidatas] = useState<any[]>([]);
+  const [candidatas, setCandidatas] = useState<{ raiz: string; cot: FormacaoVinculada }[]>([]);
   const [escolha, setEscolha] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
@@ -1811,7 +1814,7 @@ function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: any) {
       .select('id,nome,versao,versao_raiz_id,criado_em,itens,parametros_globais,status,orgao_cliente').or(`id.in.(${lista}),versao_raiz_id.in.(${lista})`);
     if (erroCots) { setErro(erroCots.message); return; }
     setErro('');
-    const porFamilia = new Map<string, any[]>();
+    const porFamilia = new Map<string, FormacaoVinculada[]>();
     (cots || []).forEach((c) => { const k = raizDaCotacao(c); porFamilia.set(k, [...(porFamilia.get(k) || []), c]); });
     setVinculadas([...porFamilia.entries()].map(([r, l]) => ({ raiz: r, cot: ultimaVersaoDe(l) })));
   }, [cotacaoId]);
@@ -1822,7 +1825,7 @@ function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: any) {
     const { data, error } = await supabase.from('cotacoes_precos').select('id,nome,versao,versao_raiz_id,criado_em,orgao_cliente').order('criado_em', { ascending: false });
     if (error) { setErro(error.message); setAdicionando(false); return; }
     const jaLigadas = new Set(vinculadas.map((v) => v.raiz));
-    const porFamilia = new Map<string, any[]>();
+    const porFamilia = new Map<string, FormacaoVinculada[]>();
     (data || []).forEach((c) => { const k = raizDaCotacao(c); if (k !== raiz && !jaLigadas.has(k)) porFamilia.set(k, [...(porFamilia.get(k) || []), c]); });
     setCandidatas([...porFamilia.entries()].map(([r, l]) => ({ raiz: r, cot: ultimaVersaoDe(l) })));
   };
@@ -1835,7 +1838,7 @@ function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: any) {
     setAdicionando(false); setEscolha('');
     carregar();
   };
-  const desvincular = async (v: any) => {
+  const desvincular = async (v: { raiz: string; cot: FormacaoVinculada }) => {
     if (!await confirmar(`Desvincular "${v.cot.nome || 'formação sem nome'}" desta formação?\n\nNenhuma das duas é apagada; só deixam de estar ligadas.`)) return;
     const { error } = await supabase.from('cotacoes_precos_relacionadas').delete()
       .or(`and(raiz_id.eq.${raiz},raiz_relacionada_id.eq.${v.raiz}),and(raiz_id.eq.${v.raiz},raiz_relacionada_id.eq.${raiz})`);
@@ -1844,7 +1847,7 @@ function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: any) {
   };
 
   if (!cotacaoId) return null;
-  const rotulo = (c: any) => `${c.nome || 'Formação sem nome'} · v${c.versao || 1}${c.orgao_cliente ? ' · ' + c.orgao_cliente : ''}`;
+  const rotulo = (c: FormacaoVinculada) => `${c.nome || 'Formação sem nome'} · v${c.versao || 1}${c.orgao_cliente ? ' · ' + c.orgao_cliente : ''}`;
   return (
     <div className="acn-quadro acn-fp-relac">
       <div className="acn-fp-relac-cab">
@@ -1883,11 +1886,11 @@ function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: any) {
 // as formações já vinculadas àquele processo pra carregar, e ao salvar grava
 // o vínculo automaticamente (crm_oportunidade_id/licitacao_id), sem precisar
 // procurar manualmente na tela cheia.
-export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotulo }: any = {}) {
+export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotulo }: { currentUser: UsuarioLogado; vinculo?: VinculoDaFormacao | null; embutido?: boolean; rotulo?: string }) {
   // Etapa 7.59 (07/10/2026): um clique duplo em salvar/registrar/excluir/vincular gravava duas vezes (duas formações iguais, duas
   // versões) — uma ação por tipo. E leitura que falha (modelos, formações do processo, plataformas) não pode parecer "vazio".
   const emAcao = useRef(new Set());
-  const umaVez = (chave: string, fn: (...a: any[]) => Promise<any>) => async (...args: any[]) => {
+  const umaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => async (...args: A): Promise<R | undefined> => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -1896,17 +1899,17 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const [erroVinculo, setErroVinculo]       = useState('');
   const [erroPlataformas, setErroPlataformas] = useState('');
   const plataformaCarregadaRef = useRef<string | null>(null);   // a plataforma da formação aberta, para não apagá-la ao salvar se a lista não carregou
-  const [params, setParams]           = useState<Record<string, any>>({ ...PARAMS_PADRAO });
+  const [params, setParams]           = useState<ParamsDaFormacao>({ ...PARAMS_PADRAO });
   const [itens, setItens]             = useState([novoItem()]);
   const [grupoAtivo, setGrupoAtivo]   = useState('Item 1'); // aba ativa — "Item do edital"
   const [loteAtivo, setLoteAtivo]     = useState('Lote 1'); // lote ativo — nível acima dos itens
   const [subgrupoAtivo, setSubgrupoAtivo] = useState<string | null>(null); // subgrupo ativo do item (se houver)
   const [usarGlobais, setUsarGlobais]             = useState(true);
   const [usarMarkupGlobal, setUsarMarkupGlobal]   = useState(false);
-  const [modelos, setModelos]         = useState<any[]>([]);
+  const [modelos, setModelos]         = useState<Formacao[]>([]);
   const [modalSalvar, setModalSalvar]     = useState(false);
   const [modalCarregar, setModalCarregar] = useState(false);
-  const [excluindoFormacao, setExcluindoFormacao] = useState<any>(null);   // a formação (ou versão) que está na janela "Excluir formação" (17/11/2026)
+  const [excluindoFormacao, setExcluindoFormacao] = useState<FormacaoParaExcluir | null>(null);   // a formação (ou versão) que está na janela "Excluir formação" (17/11/2026)
   const [modalImportar, setModalImportar] = useState(false);
   const [vinculoLabels, setVinculoLabels] = useState<Record<string, string>>({});
   const [salvando, setSalvando]       = useState(false);
@@ -1915,8 +1918,8 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const [tipoCotacao, setTipoCotacao] = useState('');   // categoria da formação carregada
   const [modalResumo, setModalResumo] = useState(false);
   const [empresa, setEmpresa]         = useState('ACN');
-  const [plataformas, setPlataformas]                 = useState<any[]>([]);
-  const [plataformaSelecionada, setPlataformaSelecionada] = useState<any>(null);
+  const [plataformas, setPlataformas]                 = useState<PlataformaDaFormacao[]>([]);
+  const [plataformaSelecionada, setPlataformaSelecionada] = useState<PlataformaDaFormacao | null>(null);
 
   // Novos estados
   // 26/11/2026 (Fase 4 do plano de endereços): as duas abas têm endereço (#/formacao-precos/precos-formados); Formação é a padrão. Embutida no CRM ou numa licitação a tela não tem
@@ -1926,7 +1929,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   // próprio, `#/formacao-precos/preco/<código>` (F5, Voltar, Avançar e link colado abrem o mesmo detalhe; o vínculo de uma demanda avulsa, de 16/10/2026, abre por ele). O estado do detalhe mora na lista
   // (`AbaPrecoFormados`), então o gancho fica aqui, que sempre existe: ele lê a formação pelo código, manda a lista abrir (`abrirRegistro`) ou fechar (`pedirFechar`) e recebe de volta qual está aberto
   // (`detalheId`). Dentro do CRM, das Licitações e do Telecom (`embutido`) a formação é do processo e não tem endereço próprio: a tela fica em branco para o gancho.
-  const [abrirRegistro, setAbrirRegistro] = useState<any>(null);
+  const [abrirRegistro, setAbrirRegistro] = useState<Formacao | null>(null);
   const [pedirFechar, setPedirFechar] = useState(0);
   const [detalheId, setDetalheId] = useState<string | null>(null);
   useRegistroNoEndereco({
@@ -1944,10 +1947,10 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     setAbaAtiva(a);
     if (noDetalhe) irParaEndereco(montarEnderecoDaAba('formacao_precos', [a]), { substituir: true });
   };
-  const [oplVinculada, setOplVinculada]     = useState<any>(null);
+  const [oplVinculada, setOplVinculada]     = useState<OpDaBusca | null>(null);
   const [descontoMaximoPct, setDescontoMax] = useState(0);
   const [finalizando, setFinalizando]       = useState(false);
-  const [editandoId, setEditandoId]         = useState<any>(null); // id da cotação em edição
+  const [editandoId, setEditandoId]         = useState<string | null>(null); // id da cotação em edição
 
   // ── Versionamento / log de alterações pós-finalização ──────────────────────
   // statusCotacao/versaoAtual/etc refletem a linha carregada em editandoId.
@@ -1956,17 +1959,17 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   // cotacoes_precos_log automaticamente.
   const [statusCotacao, setStatusCotacao]       = useState('rascunho');
   const [versaoAtual, setVersaoAtual]           = useState(1);
-  const [versaoRaizId, setVersaoRaizId]         = useState(null); // id da 1ª versão do grupo (null = esta linha É a raiz)
-  const [finalizadaPorNome, setFinalizadaPorNome] = useState(null);
-  const [finalizadaEm, setFinalizadaEm]         = useState<any>(null);
+  const [versaoRaizId, setVersaoRaizId]         = useState<string | null>(null); // id da 1ª versão do grupo (null = esta linha É a raiz)
+  const [finalizadaPorNome, setFinalizadaPorNome] = useState<string | null>(null);
+  const [finalizadaEm, setFinalizadaEm]         = useState<string | null>(null);
   const [vencedoraAtual, setVencedoraAtual]     = useState(false);
   const [modalSenha, setModalSenha]             = useState(false); // confirmação de senha pra "Registrar Versão Final"
   const [senhaConfirm, setSenhaConfirm]         = useState('');
   const [erroSenha, setErroSenha]               = useState('');
   const [registrandoVersao, setRegistrandoVersao] = useState(false);
   const [modalHistorico, setModalHistorico]     = useState(false);
-  const [historicoLogs, setHistoricoLogs]       = useState<any[]>([]);
-  const [historicoVersoes, setHistoricoVersoes] = useState<any[]>([]);
+  const [historicoLogs, setHistoricoLogs]       = useState<LogDaFormacao[]>([]);
+  const [historicoVersoes, setHistoricoVersoes] = useState<VersaoDoHistorico[]>([]);
   const [carregandoHistorico, setCarregandoHistorico] = useState(false);
 
   // ── Trava otimista contra edição simultânea ────────────────────────────────
@@ -1976,9 +1979,9 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   // em vez de sobrescrever calado — que era como o trabalho de um apagava o do
   // outro quando duas pessoas mexiam na mesma formação (incidente de 08/09).
   const [travaAtualizadoEm, setTravaAtualizadoEm] = useState<string | null>(null);
-  const [conflito, setConflito] = useState<any | null>(null); // { payload, dono, quando }
+  const [conflito, setConflito] = useState<ConflitoDeEdicao | null>(null); // { payload, dono, quando }
   const [resolvendoConflito, setResolvendoConflito] = useState(false);
-  const [ultimaAlteracao, setUltimaAlteracao] = useState<any | null>(null); // { em, por }
+  const [ultimaAlteracao, setUltimaAlteracao] = useState<UltimaAlteracao | null>(null); // { em, por }
 
   // ── Rascunho automático (rede de segurança) ────────────────────────────────
   // Tudo o que está na tela só existia na memória do navegador até alguém
@@ -1986,9 +1989,9 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   // perdia o trabalho inteiro. Agora o estado editável é gravado no próprio
   // navegador a cada alteração (com atraso, pra não gravar a cada tecla) e
   // oferecido de volta ao reabrir a formação.
-  const chaveRascunho = (id: any) =>
+  const chaveRascunho = (id: string | null | undefined) =>
     `acn:formacao-rascunho:${vinculo?.tipo || 'avulso'}:${vinculo?.id || '-'}:${id || 'nova'}`;
-  const [rascunhoPendente, setRascunhoPendente] = useState<any | null>(null);
+  const [rascunhoPendente, setRascunhoPendente] = useState<RascunhoDaFormacao | null>(null);
   const [temNaoSalvo, setTemNaoSalvo] = useState(false);
   // "geração" muda a cada carregar/salvar; a primeira passada do efeito depois
   // disso é o próprio carregamento (não é edição do usuário) e serve só pra
@@ -2091,7 +2094,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   // protege é o rascunho acima, que é oferecido de volta ao reabrir.)
   useEffect(() => {
     if (!temNaoSalvo) return;
-    const aviso = (e: any) => { e.preventDefault(); e.returnValue = ''; return ''; };
+    const aviso = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; return ''; };
     window.addEventListener('beforeunload', aviso);
     return () => window.removeEventListener('beforeunload', aviso);
   }, [temNaoSalvo]);
@@ -2112,14 +2115,14 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     setTemNaoSalvo(false);
   };
 
-  const descartarRascunho = (id: any) => {
+  const descartarRascunho = (id: string | null | undefined) => {
     try { localStorage.removeItem(chaveRascunho(id)); } catch { /* ignore */ }
     if (rascunhoAoSairRef.current?.chave === chaveRascunho(id)) rascunhoAoSairRef.current = null;
     setRascunhoPendente(null);
   };
 
   // Procura rascunho não salvo desta formação (chamado ao carregá-la).
-  const verificarRascunho = (id: any) => {
+  const verificarRascunho = (id: string | null | undefined) => {
     try {
       const bruto = localStorage.getItem(chaveRascunho(id));
       setRascunhoPendente(bruto ? { ...JSON.parse(bruto), id } : null);
@@ -2133,7 +2136,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     setParams({ ...PARAMS_PADRAO, ...(c.params || {}) });
     setUsarGlobais(c.params?.usar_globais ?? true);
     setUsarMarkupGlobal(c.params?.usar_markup_global ?? false);
-    const itensRestaurados = (c.itens || []).map((x: any) => ({ ...novoItem(), ...x, _id: Math.random().toString(36).slice(2) }));
+    const itensRestaurados = (c.itens || []).map((x) => ({ ...novoItem(), ...x, _id: Math.random().toString(36).slice(2) }));
     setItens(itensRestaurados.length ? itensRestaurados : [novoItem()]);
     setLoteAtivo(loteDe(itensRestaurados[0]));
     setGrupoAtivo(grupoDe(itensRestaurados[0]) || 'Item 1');
@@ -2146,14 +2149,14 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   };
 
   // ── Formações já vinculadas a este processo (modo embutido) ──
-  const [formacoesVinculo, setFormacoesVinculo]     = useState<any[]>([]);
+  const [formacoesVinculo, setFormacoesVinculo]     = useState<Formacao[]>([]);
   const [carregandoVinculo, setCarregandoVinculo]   = useState(!!vinculo);
 
   // Rótulo do botão de cada formação no seletor. Antes mostrava só `m.nome` —
   // e como nada obrigava a preencher nome, formações salvas sem nome viravam
   // pílulas VAZIAS de ~24x10px (invisíveis na prática). Agora sempre há texto:
   // versão, data, autor e os selos de finalizada/vencedora.
-  const rotuloFormacao = (m: any) => {
+  const rotuloFormacao = (m: Formacao) => {
     const dt = m.criado_em
       ? new Date(m.criado_em).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })
       : '';
@@ -2169,11 +2172,11 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   // Pedido do usuário em 07/10/2026: com a formação aberta só a VERSÃO FINAL fica à vista; as demais versões ficam num botão "Versões" (lista, resumo e troca da final). "Versão final" = a
   // marcada como vencedora; sem vencedora, a de maior número (a mais recente, em caso de empate) — a mesma regra do termômetro de markup (cotacaoAlvo, MarkupTermometro.tsx).
   // Uma formação = um grupo de versões ligado pela raiz (versao_raiz_id; a v1 é a própria raiz).
-  const raizDe = (m: any) => m?.versao_raiz_id || m?.id;
-  const versaoFinalDe = (lista: any[]) => (lista || []).find((m) => m.vencedora)
+  const raizDe = raizDaCotacao;   // a mesma regra de FormacaoFamilia.ts
+  const versaoFinalDe = (lista: Formacao[] | null | undefined) => (lista || []).find((m) => m.vencedora)
     || [...(lista || [])].sort((a, b) => (b.versao || 1) - (a.versao || 1) || String(b.criado_em).localeCompare(String(a.criado_em)))[0];
   const [modalVersoes, setModalVersoes] = useState(false);
-  const [resumoVersao, setResumoVersao]   = useState<any>(null);
+  const [resumoVersao, setResumoVersao]   = useState<Formacao | null>(null);
 
   const carregarFormacoesVinculo = useCallback(async () => {
     if (!vinculo?.id) return;
@@ -2198,7 +2201,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   // processos que aquela formação atende); vinculoLabels: "crm:id"/"lic:id"
   // -> nome legível do processo.
   const [vinculosPorCotacao, setVinculosPorCotacao] = useState<Record<string, { tipo:string; processo_id:string }[]>>({});
-  const carregarVinculoLabels = useCallback(async (lista: any[]) => {
+  const carregarVinculoLabels = useCallback(async (lista: Formacao[]) => {
     const ids = lista.map(m => m.id);
     if (!ids.length) { setVinculosPorCotacao({}); setVinculoLabels({}); return; }
     const { data: vinc } = await supabase.from('cotacoes_precos_vinculos')
@@ -2228,7 +2231,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   // formação pode atender vários processos (CRM e/ou Licitação) ao mesmo
   // tempo. Clicar "Importar" de novo no mesmo processo é inofensivo
   // (unique constraint com onConflict:'do nothing').
-  const importarEVincular = umaVez('importar', async (selecionadas: any[]) => {
+  const importarEVincular = umaVez('importar', async (selecionadas: Formacao[]) => {
     if (!vinculo?.id) return;
     const lista = Array.isArray(selecionadas) ? selecionadas : [selecionadas];
     if (!lista.length) return;
@@ -2267,7 +2270,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     // a coluna antiga (crm_oportunidade_id / licitacao_id) também apontava para cá
     const coluna = vinculo.tipo === 'crm' ? 'crm_oportunidade_id' : 'licitacao_id';
     // 7.59: estes dois passos ignoravam o erro; a coluna antiga que sobrava fazia a formação continuar aparecendo neste processo
-    const { error: erroColuna } = await supabase.from('cotacoes_precos').update({ [coluna]: null } as any).eq('id', editandoId).eq(coluna, vinculo.id);
+    const { error: erroColuna } = await supabase.from('cotacoes_precos').update({ [coluna]: null } as any).eq('id', editandoId).eq(coluna, vinculo.id);   // any-ok: coluna escolhida em tempo de execução (crm_oportunidade_id ou licitacao_id)
     if (erroColuna) alert('Desvinculada, mas a ligação antiga da formação com este processo NÃO foi limpa (' + erroColuna.message + '): ela pode continuar aparecendo aqui.');
     const { error: erroLogDes } = await supabase.from('cotacoes_precos_log').insert([{
       cotacao_id: editandoId, tipo: 'desvinculada',
@@ -2309,22 +2312,22 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     if (!formacoesVinculo.length) return; // ainda carregando, ou nenhuma ainda
     autoCarregouRef.current = chave;
     // a formação mais recente (formacoesVinculo vem por criado_em desc) e, dentro dela, a versão final
-    const inicial = versaoFinalDe(formacoesVinculo.filter((x: any) => raizDe(x) === raizDe(formacoesVinculo[0]))) || formacoesVinculo[0];
+    const inicial = versaoFinalDe(formacoesVinculo.filter((x) => raizDe(x) === raizDe(formacoesVinculo[0]))) || formacoesVinculo[0];
     carregarModelo(inicial);
     setEditandoId(inicial.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formacoesVinculo, vinculo?.id]);
 
   const isVendedor = ['Comercial', 'Licitações', 'CRM'].includes(perfilComPoderes(currentUser));
-  const setP = (k: any, v: any) => setParams(p => ({ ...p, [k]: v }));
+  const setP = (k: keyof ParamsDaFormacao, v: number) => setParams(p => ({ ...p, [k]: v }));
 
   // ── Resize da tabela de itens ─────────────────────────────────────────────
   const [tableHeight, setTableHeight] = useState(320);
-  const startResize = (e: any) => {
+  const startResize = (e: React.MouseEvent) => {
     e.preventDefault();
     const startY = e.clientY;
     const startH = tableHeight;
-    const onMove = (me: any) => setTableHeight(Math.max(160, startH + me.clientY - startY));
+    const onMove = (me: MouseEvent) => setTableHeight(Math.max(160, startH + me.clientY - startY));
     const onUp   = () => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
@@ -2340,11 +2343,11 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
       });
   }, []);
 
-  const paramEfetivo = (item: any) => {
-    let it = { ...item };
+  const paramEfetivo = <T extends Partial<ItemDaFormacao>>(item: T): T => {
+    const it: Partial<ItemDaFormacao> = { ...item };
     if (usarGlobais)       { it.difal_pct = params.difal_pct; it.imposto_pct = params.imposto_pct; it.custo_fixo_pct = params.custo_fixo_pct; }
     if (usarMarkupGlobal)  { it.markup_pct = params.markup_pct; }
-    return it;
+    return it as T;
   };
 
   // Estrutura Lote › Item › (Subgrupo) com os totais JÁ multiplicados pelas
@@ -2364,7 +2367,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const gruposNomes = [...new Set(itens.filter(it => loteDe(it) === loteAtivoValido).map(grupoDe))];  // itens DO LOTE ativo
   if (gruposNomes.length === 0) gruposNomes.push('Item 1');
   const grupoAtivoValido = gruposNomes.includes(grupoAtivo) ? grupoAtivo : gruposNomes[0];
-  const doItemAtivo = (it: any) => loteDe(it) === loteAtivoValido && grupoDe(it) === grupoAtivoValido;
+  const doItemAtivo = (it: ItemDaFormacao) => loteDe(it) === loteAtivoValido && grupoDe(it) === grupoAtivoValido;
   const itemCalcAtivo = estrutura.itens.find(x => x.lote === loteAtivoValido && x.nome === grupoAtivoValido) || null;
   const subsDoItem    = [...new Set(itens.filter(doItemAtivo).map(subgrupoDe).filter(Boolean))] as string[];
   const temSubgrupos  = subsDoItem.length > 0;
@@ -2409,7 +2412,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     });
   };
 
-  const remItem  = async (id: any) => {
+  const remItem  = async (id: string) => {
     // 07/10/2026 (pedido do usuário): tirar um item da formação também pergunta — mesmo com ela ainda em montagem.
     // 08/10/2026: a linha em branco (sem produto e sem custo) também pergunta; antes saía direto e o usuário, que testou justamente numa linha recém-criada, achou que não perguntava.
     const aRemover = itens.find(x => x._id === id);
@@ -2423,10 +2426,10 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   // Campos que geram log quando alterados pós-finalização, com um rótulo
   // legível pra descrição do log.
   const CAMPOS_LOGADOS: Record<string,string> = { custo_unit: 'Custo unitário', markup_pct: 'Markup %' };
-  const setItem  = (id: any, k: any, v: any) => {
+  const setItem  = (id: string, k: keyof ItemDaFormacao, v: string | number) => {
     if (statusCotacao === 'finalizada' && CAMPOS_LOGADOS[k]) {
       const item = itens.find(x => x._id === id);
-      const antes = item ? (item as Record<string, any>)[k] : undefined;
+      const antes = item ? item[k] : undefined;
       if (antes !== undefined && String(antes) !== String(v)) {
         registrarLog(
           k === 'custo_unit' ? 'custo_alterado' : 'markup_alterado',
@@ -2441,25 +2444,25 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   // Renomear/remover mexe só no lote ativo: "Item 1" pode existir em mais de um
   // lote. A quantidade do item (lote_por_grupo) acompanha a renomeação — antes
   // ela ficava para trás, presa ao nome velho.
-  const moverQtd = (deLote: any, deGrupo: any, paraLote: any, paraGrupo: any) => setParams(p => {
+  const moverQtd = (deLote: string, deGrupo: string, paraLote: string | null, paraGrupo: string | null) => setParams(p => {
     const m = { ...(p.lote_por_grupo || {}) };
     const antiga = m[chaveItem(deLote, deGrupo)] ?? (deLote === 'Lote 1' ? m[deGrupo] : undefined);
     delete m[chaveItem(deLote, deGrupo)];
     if (deLote === 'Lote 1') delete m[deGrupo];
-    if (antiga != null && paraLote != null) m[chaveItem(paraLote, paraGrupo)] = antiga;
+    if (antiga != null && paraLote != null && paraGrupo != null) m[chaveItem(paraLote, paraGrupo)] = antiga;
     // quantidades dos subgrupos ("lote::item::sub") acompanham o item
     const qs = { ...(p.qtd_subgrupo || {}) };
     const prefixo = chaveItem(deLote, deGrupo) + '::';
     Object.keys(qs).filter(k => k.startsWith(prefixo)).forEach(k => {
       const v = qs[k]; delete qs[k];
-      if (paraLote != null) qs[chaveItem(paraLote, paraGrupo) + '::' + k.slice(prefixo.length)] = v;
+      if (paraLote != null && paraGrupo != null) qs[chaveItem(paraLote, paraGrupo) + '::' + k.slice(prefixo.length)] = v;
     });
     return { ...p, lote_por_grupo: m, qtd_subgrupo: qs };
   });
 
   // ── Subgrupos do item (ex.: Nivus 6 un.: 3 com conjunto A, 2 com A + cela) ──
-  const setQtdSub = (sub: any, qtd: any) => setParams(p => ({ ...p,
-    qtd_subgrupo: { ...(p.qtd_subgrupo || {}), [chaveSub(loteAtivoValido, grupoAtivoValido, sub)]: Math.max(1, parseInt(qtd) || 1) } }));
+  const setQtdSub = (sub: string, qtd: string | number) => setParams(p => ({ ...p,
+    qtd_subgrupo: { ...(p.qtd_subgrupo || {}), [chaveSub(loteAtivoValido, grupoAtivoValido, sub)]: Math.max(1, parseInt(String(qtd)) || 1) } }));
   const dividirEmSubgrupos = async () => {
     const nome = await pedirTexto(`Nome do 1º subgrupo de "${grupoAtivoValido}".\nOs produtos que já estão no item vão para ele.`, 'A');
     if (!nome || !nome.trim()) return;
@@ -2522,7 +2525,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     setParams(p => { const qs = { ...(p.qtd_subgrupo || {}) }; delete qs[k]; return { ...p, qtd_subgrupo: qs }; });
     setSubgrupoAtivo(subsDoItem.find(x => x !== sub) || null);
   };
-  const linhaNova = (lote: any, grupo: any) => ({
+  const linhaNova = (lote: string, grupo: string) => ({
     ...novoItem(), lote_nome: lote, grupo_nome: grupo,
     difal_pct: params.difal_pct, imposto_pct: params.imposto_pct, custo_fixo_pct: params.custo_fixo_pct,
   });
@@ -2595,13 +2598,13 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   };
 
   // Preenche múltiplos campos de uma só vez (ao selecionar do catálogo)
-  const fillItem = (id: any, dados: any) => setItens(p => p.map(x => x._id === id ? { ...x, ...dados } : x));
+  const fillItem = (id: string, dados: Partial<ItemDaFormacao>) => setItens(p => p.map(x => x._id === id ? { ...x, ...dados } : x));
 
   // Expande produto BOM: substitui a linha atual por todas as linhas do BOM
-  const expandItem = (id: any, linhas: any) => setItens(prev => {
+  const expandItem = (id: string, linhas: Partial<ItemDaFormacao>[]) => setItens(prev => {
     const idx = prev.findIndex(x => x._id === id);
     if (idx < 0) return prev;
-    const novas = linhas.map((l: any) => ({
+    const novas = linhas.map((l) => ({
       ...novoItem(),
       // herda lote e item da linha expandida — antes as linhas do BOM nasciam
       // de um item em branco e iam parar no "Item 1", fosse qual fosse o item
@@ -2668,7 +2671,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   // Atualiza a linha SÓ se ninguém mexeu nela desde que foi carregada.
   // Retorna { conflito:true } em vez de gravar quando alguém mexeu — a decisão
   // do que fazer fica com quem chamou (ver `abrirConflito`).
-  const atualizarComTrava = async (id: string, payload: any) => {
+  const atualizarComTrava = async (id: string, payload: PayloadDaFormacao) => {
     let q = supabase.from('cotacoes_precos')
       .update({ ...payload, atualizado_por: currentUser?.nome || currentUser?.email || 'Sistema' })
       .eq('id', id);
@@ -2685,9 +2688,9 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
 
   // Descobre quem salvou por cima e abre o aviso de conflito, guardando o
   // payload pendente pra poder gravá-lo como nova versão se o usuário quiser.
-  const abrirConflito = async (payload: any) => {
+  const abrirConflito = async (payload: PayloadDaFormacao) => {
     const { data: atual } = await supabase.from('cotacoes_precos')
-      .select('atualizado_em, atualizado_por, criado_por, versao').eq('id', editandoId).maybeSingle();
+      .select('atualizado_em, atualizado_por, criado_por, versao').eq('id', editandoId!).maybeSingle();
     setConflito({
       payload,
       dono: atual?.atualizado_por || atual?.criado_por || 'outra pessoa',
@@ -2699,7 +2702,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
 
   // Grava o trabalho pendente como uma NOVA versão do mesmo grupo, preservando
   // intacta a versão que a outra pessoa salvou. É a saída padrão do conflito.
-  const gravarComoNovaVersao = umaVez('nova-versao', async (payload) => {
+  const gravarComoNovaVersao = umaVez('nova-versao', async (payload: PayloadDaFormacao) => {
     setResolvendoConflito(true);
     const idAnterior = editandoId;
     try {
@@ -2740,8 +2743,8 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
       if (vinculo?.id) carregarFormacoesVinculo();
       window.dispatchEvent(new CustomEvent('acn:formacao-salva', { detail: { vinculo } }));
       alert(`Seu trabalho foi gravado como a versão ${proximaVersao}. A versão de ${conflito?.dono || 'outra pessoa'} continua intacta.` + avisoVinculo);
-    } catch (err: any) {
-      alert('Erro ao gravar como nova versão: ' + err.message);
+    } catch (err) {
+      alert('Erro ao gravar como nova versão: ' + (err as Error).message);
     } finally {
       setResolvendoConflito(false);
     }
@@ -2750,7 +2753,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   // Descarta o trabalho local e recarrega o que a outra pessoa salvou.
   const descartarERecarregar = async () => {
     setResolvendoConflito(true);
-    const { data, error: erroRec } = await supabase.from('cotacoes_precos').select('*').eq('id', editandoId).maybeSingle();
+    const { data, error: erroRec } = await supabase.from('cotacoes_precos').select('*').eq('id', editandoId!).maybeSingle();
     // 7.59: o rascunho era apagado ANTES de a leitura dar certo; se falhasse, o trabalho local se perdia sem a versão do outro na tela
     if (erroRec) { setResolvendoConflito(false); alert('Não foi possível ler a versão salva por outra pessoa: ' + erroRec.message + '\n\nNada foi descartado — o seu trabalho continua aqui.'); return; }
     descartarRascunho(editandoId); // o trabalho local foi descartado de propósito
@@ -2760,14 +2763,14 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     setResolvendoConflito(false);
   };
 
-  const salvarModelo = umaVez('salvar', async (nome, tipo) => {
+  const salvarModelo = umaVez('salvar', async (nome: string, tipo: string) => {
     // 7.59: com a lista de plataformas sem carregar, a formação abre sem a plataforma e salvar a apagaria
     if (erroPlataformas && !plataformaSelecionada && plataformaCarregadaRef.current) {
       alert('Esta formação tem uma plataforma, mas a lista de plataformas não carregou (' + erroPlataformas + '). Recarregue a tela antes de salvar, senão a plataforma seria apagada.');
       return;
     }
     setSalvando(true);
-    const payload: any = {
+    const payload: PayloadDaFormacao = {
       nome,
       tipo,
       empresa,
@@ -2840,7 +2843,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     setSalvando(false);
   });
 
-  const carregarModelo = (m: any) => {
+  const carregarModelo = (m: Formacao) => {
     plataformaCarregadaRef.current = m.plataforma_id || null;
     // Merge com os padrões (não substitui cego pelo JSON salvo) — modelos
     // salvos antes de algum campo existir (ex: markup_pct) não têm essa
@@ -2850,7 +2853,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     // formações gravadas antes de a marcação ir para o banco mantêm o padrão da tela
     setUsarGlobais(m.parametros_globais?.usar_globais ?? true);
     setUsarMarkupGlobal(m.parametros_globais?.usar_markup_global ?? false);
-    const itensCarregados = (m.itens || []).map((x: any) => ({ ...novoItem(), ...x, _id: Math.random().toString(36).slice(2) }));
+    const itensCarregados = (m.itens || []).map((x: Partial<ItemDaFormacao>) => ({ ...novoItem(), ...x, _id: Math.random().toString(36).slice(2) }));
     setItens(itensCarregados);
     setLoteAtivo(loteDe(itensCarregados[0]));
     setGrupoAtivo(grupoDe(itensCarregados[0]) || 'Item 1');
@@ -2892,7 +2895,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
 
   // Excluir formação (pedido do usuário em 17/11/2026): deixou de apagar direto da lista de modelos. Abre a janela que pede o motivo, pergunta ao banco o que impede e
   // o que sai junto, e a formação fica guardada (marcada como excluída), sem sumir de verdade. As regras estão em ExclusaoDeFormacao.ts e no banco.
-  const excluirModelo = (m: any) => setExcluindoFormacao(m);
+  const excluirModelo = (m: Formacao) => setExcluindoFormacao(m);
 
   // Quem pode excluir a formação aberta: Admin e gerentes sempre; quem criou, só se for autor de alguma versão dela (o banco confere de novo ao excluir).
   const [podeExcluirAberta, setPodeExcluirAberta] = useState(false);
@@ -2913,7 +2916,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
 
   // Depois de excluir: apaga o rascunho guardado no navegador das versões excluídas (não têm mais para onde voltar), relê as listas e, se a formação ABERTA saiu, o editor
   // passa para outra formação do mesmo processo (a mais recente que sobrou) ou fica em branco. Nunca fica aberta uma formação que já não existe.
-  const aoExcluirFormacao = async ({ ids }: any) => {
+  const aoExcluirFormacao = async ({ ids }: { ids: string[] }) => {
     const lista = (ids || []).map(String);
     try { lista.forEach((i: string) => localStorage.removeItem(chaveRascunho(i))); } catch { /* sem armazenamento */ }
     const abertaSaiu = !!editandoId && lista.includes(String(editandoId));
@@ -2959,14 +2962,14 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   };
 
   // Carrega cotação para edição e muda para a aba de formação
-  const editarCotacao = (m: any) => {
+  const editarCotacao = (m: Formacao) => {
     carregarModelo(m);
     setEditandoId(m.id);
     setAbaAtiva('formacao');
   };
 
   // Clona cotação: salva nova cópia no banco (sem OP vinculada) e abre para edição
-  const clonarCotacao = umaVez('clonar', async (m) => {
+  const clonarCotacao = umaVez('clonar', async (m: Formacao) => {
     const novoNome = `Cópia de ${m.nome}`;
     const { data, error } = await supabase.from('cotacoes_precos').insert([{
       nome:                novoNome,
@@ -3023,13 +3026,13 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
         ? ['Produto / Descrição', 'Marca', 'Qt', 'Valor Unit.', 'Valor Total', 'Imposto']
         : ['Produto / Descrição', 'Marca', 'Qt', 'Custo Unit.', 'Valor Unit.', 'Valor Total', 'DIFAL', 'Imposto', 'Lucro%']
       ];
-      const columnStyles: Record<string, any> = isVendedor
+      const columnStyles: Record<number, { cellWidth?: number; halign?: 'right' }> = isVendedor
         ? { 0: { cellWidth: 60 }, 4: { halign: 'right' }, 5: { halign: 'right' } }
         : { 0: { cellWidth: 50 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right' } };
 
       let yCursor = y + 4;
       const variosLotes = estrutura.lotes.length > 1;
-      const linhaPdf = (texto: any, cor = [15, 118, 110]) => {
+      const linhaPdf = (texto: string, cor = [15, 118, 110]) => {
         if (yCursor > 280) { doc.addPage(); yCursor = 18; }
         doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(cor[0], cor[1], cor[2]);
         doc.text(texto, 14, yCursor);
@@ -3064,7 +3067,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
               bodyStyles: { fontSize: 7 },
               columnStyles,
             });
-            yCursor = (doc as any).lastAutoTable.finalY + 4;
+            yCursor = (doc as any).lastAutoTable.finalY + 4;   // any-ok: o plugin autotable pendura lastAutoTable no documento sem tipo
             if (b.titulo) linhaPdf(`${b.titulo}: unitário ${fmtR(b.calc.unit.totVendas)} × ${b.calc.qtd} = ${fmtR(b.calc.total.totVendas)}`, [107, 33, 168]);
           });
           const t = ic.total;
@@ -3140,9 +3143,9 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
       if (erroAnexoPdf) throw new Error('o PDF foi gerado e enviado, mas NÃO foi anexado à OP (' + erroAnexoPdf.message + ')');
 
       alert(`PDF gerado e anexado à OP ${oplVinculada.opl}!\n\nO arquivo está disponível nos anexos da OP.`);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      if (!tratarFalhaDeArquivoNovo(err)) alert('Erro ao finalizar: ' + err.message);
+      if (!tratarFalhaDeArquivoNovo(err)) alert('Erro ao finalizar: ' + (err as Error).message);
     } finally {
       setFinalizando(false);
     }
@@ -3175,7 +3178,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
       || (rotulo || '').trim()
       || `Formação ${new Date().toLocaleDateString('pt-BR')}`;
     if (nomeFinal !== nomeCotacao) setNomeCotacao(nomeFinal);
-    const payloadBase: any = {
+    const payloadBase: PayloadDaFormacao = {
       nome: nomeFinal, empresa,
       plataforma_id: plataformaSelecionada?.id || null,
       parametros_globais: paramsParaGravar(),
@@ -3227,7 +3230,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           descricao: `Formação de preços registrada como Versão 1 (final).`,
           usuario_id: currentUser?.id || null, usuario_nome: currentUser?.nome || currentUser?.email || 'Sistema',
         }]);
-        setStatusCotacao('finalizada'); setVersaoAtual(1); setFinalizadaPorNome(payloadBase.finalizada_por_nome); setFinalizadaEm(agora);
+        setStatusCotacao('finalizada'); setVersaoAtual(1); setFinalizadaPorNome(payloadBase.finalizada_por_nome ?? null); setFinalizadaEm(agora);
       } else {
         // Já finalizada antes e foi editada de novo — cria uma NOVA versão,
         // preservando a linha atual (editandoId) intocada como histórico.
@@ -3255,7 +3258,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
         }]);
         setEditandoId(data.id);
         setStatusCotacao('finalizada'); setVersaoAtual(proximaVersao); setVersaoRaizId(raizId);
-        setFinalizadaPorNome(payloadBase.finalizada_por_nome); setFinalizadaEm(agora); setVencedoraAtual(false);
+        setFinalizadaPorNome(payloadBase.finalizada_por_nome ?? null); setFinalizadaEm(agora); setVencedoraAtual(false);
       }
       setModalSenha(false); setSenhaConfirm(''); setErroSenha('');
       descartarRascunho(editandoId);
@@ -3263,8 +3266,8 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
       carregarModelos();
       window.dispatchEvent(new CustomEvent('acn:formacao-salva', { detail: { vinculo } }));
       alert('Formação de preços registrada como versão final!' + avisoVinculoVersao);
-    } catch (err: any) {
-      alert('Erro ao registrar versão: ' + err.message);
+    } catch (err) {
+      alert('Erro ao registrar versão: ' + (err as Error).message);
     } finally {
       setRegistrandoVersao(false);
     }
@@ -3300,7 +3303,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
 
   // Torna uma versão (inclusive antiga) a FINAL da formação: marca vencedora nela e desmarca nas outras do grupo — o mesmo gesto do botão "Marcar Vencedora", mas para qualquer versão da lista.
   // Só versão finalizada pode ser a final (rascunho é trabalho em andamento).
-  const tornarVersaoFinal = umaVez('versao-final', async (m) => {
+  const tornarVersaoFinal = umaVez('versao-final', async (m: Formacao) => {
     if (!m) return;
     if (m.status !== 'finalizada') { alert('Só uma versão finalizada pode ser a versão final.'); return; }
     if (!await confirmar(`Tornar a v${m.versao || 1} a versão FINAL desta formação?\n\nÉ ela que passa a valer: abre primeiro, vale para o preço formado do card e para o termômetro de markup. As outras versões continuam guardadas em "Versões".`)) return;
@@ -3336,11 +3339,11 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
       .or(`id.eq.${raizId},versao_raiz_id.eq.${raizId}`)
       .order('versao', { ascending: true });
     const idsGrupo = (versoes || []).map((v) => v.id);
-    const { data: logs, error: erroLogs }: any = idsGrupo.length
+    const { data: logs, error: erroLogs }: { data: LogDaFormacao[] | null; error: { message: string } | null } = idsGrupo.length
       ? await supabase.from('cotacoes_precos_log').select('*').in('cotacao_id', idsGrupo).order('criado_em', { ascending: false })
       : { data: [], error: null };
     // 7.59: leitura que falha parecia "histórico vazio"
-    if (erroVersoes || erroLogs) alert('Não foi possível ler o histórico completo (' + (erroVersoes || erroLogs).message + '). O que aparece pode estar incompleto.');
+    if (erroVersoes || erroLogs) alert('Não foi possível ler o histórico completo (' + (erroVersoes || erroLogs)!.message + '). O que aparece pode estar incompleto.');
     setHistoricoVersoes(versoes || []);
     setHistoricoLogs(logs || []);
     setCarregandoHistorico(false);
@@ -3590,7 +3593,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
             plataforma={plataformaSelecionada} descontoPlatPct={descontoPlatPct} retencaoPlatPct={retencaoPlatPct}
             descontoPlat={descontoPlat} retencaoPlat={retencaoPlat} totalLiquidoPlat={totalLiquidoPlat}
             loteAtivo={loteAtivoValido} grupoAtivo={grupoAtivoValido}
-            onSelecionar={(l: any, gr: any) => { setLoteAtivo(l); setGrupoAtivo(gr); setSubgrupoAtivo(null); }} />
+            onSelecionar={(l, gr) => { setLoteAtivo(l); setGrupoAtivo(gr); setSubgrupoAtivo(null); }} />
 
           {/* ── IDENTIFICAÇÃO: OP/OS, Desconto Máx., Empresa, Plataforma ──
               Um card só (antes eram 2 caixas separadas) — mesmo assunto,
@@ -3657,7 +3660,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
               <Icone path={mdiCogOutline} size={14} /> Parâmetros Globais
             </div>
             <div className="acn-fp-params">
-              {[
+              {([
                 { label:'PTAX USD (R$)',  k:'ptax_dolar',     step:'0.0001' },
                 { label:'PTAX EUR (R$)',  k:'ptax_euro',      step:'0.0001' },
                 { label:'DIFAL %',        k:'difal_pct',      step:'0.1' },
@@ -3667,7 +3670,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                 // Multiplica a formação INTEIRA (quantas vezes ela é vendida).
                 // Chamava "Qtd. Lote" e confundia com o Lote do edital.
                 { label:'Multiplicador geral', k:'lote_qtd',  step:'1' },
-              ].map(({ label, k, step }) => (
+              ] as { label: string; k: Exclude<keyof ParamsDaFormacao, 'lote_por_grupo' | 'qtd_subgrupo'>; step: string }[]).map(({ label, k, step }) => (
                 <div key={k}>
                   <div className="acn-fp-rot">{label}</div>
                   <input type="number" className="acn-input acn-fp-num acn-fp-campo-cheio"
@@ -3820,9 +3823,9 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                   key={item._id}
                   item={paramEfetivo(item)}
                   result={resultsDoGrupo[idx]}
-                  onSet={(k: any, v: any) => setItem(item._id, k, v)}
-                  onFill={(dados: any) => fillItem(item._id, dados)}
-                  onExpand={(linhas: any) => expandItem(item._id, linhas)}
+                  onSet={(k, v) => setItem(item._id, k, v)}
+                  onFill={(dados) => fillItem(item._id, dados)}
+                  onExpand={(linhas) => expandItem(item._id, linhas)}
                   onRemove={() => remItem(item._id)}
                   usarParamsGlobais={usarGlobais}
                   onLiberarGlobais={liberarGlobais}
@@ -3903,7 +3906,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
               erro={erroModelos}
               onCarregar={carregarModelo}
               onExcluir={excluirModelo}
-              podeExcluirLinha={(m: any) => podeExcluirFormacao(currentUser, modelos.filter((l: any) => raizDaCotacao(l) === raizDaCotacao(m)), m.id)}
+              podeExcluirLinha={(m) => podeExcluirFormacao(currentUser, modelos.filter((l) => raizDaCotacao(l) === raizDaCotacao(m)), m.id)}
               onClose={() => setModalCarregar(false)}
             />
           )}
@@ -4016,7 +4019,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                             <div key={l.id} className="acn-fp-hist-log">
                               <div>{l.descricao}</div>
                               <div className="acn-ajuda">
-                                <Icone path={mdiAccountOutline} size={12} /> {l.usuario_nome} · {new Date(l.criado_em).toLocaleString('pt-BR')}
+                                <Icone path={mdiAccountOutline} size={12} /> {l.usuario_nome} · {new Date(l.criado_em ?? 0).toLocaleString('pt-BR')}
                               </div>
                             </div>
                           ))}
@@ -4034,7 +4037,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
 
           {modalVersoes && (() => {
             // Lista das versões ligadas a este processo, agrupadas por formação (a mais recente primeiro) e, dentro de cada uma, da maior versão para a menor.
-            const grupos: Record<string, any[]> = {};
+            const grupos: Record<string, Formacao[]> = {};
             formacoesVinculo.forEach((m) => { (grupos[raizDe(m)] ||= []).push(m); });
             const ordenados = Object.values(grupos)
               .map(g => [...g].sort((a, b) => (b.versao || 1) - (a.versao || 1)))
@@ -4047,7 +4050,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                   </div>
                   <div className="acn-modal-corpo">
                     <div className="acn-ajuda">A versão final é a que abre primeiro e vale para o preço formado do card. Para trocar, use "Tornar final" na versão desejada (só versões finalizadas).</div>
-                    {ordenados.map((g: any[]) => {
+                    {ordenados.map((g) => {
                       const final = versaoFinalDe(g);
                       return (
                         <div key={raizDe(g[0])} className="acn-fp-pf-tabela">

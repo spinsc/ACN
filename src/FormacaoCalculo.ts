@@ -26,22 +26,24 @@
 // propostas (CotacoesTab) e pela importação de itens do contrato da licitação.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const loteDe     = (item: any): string => item?.lote_nome || 'Lote 1';
-export const grupoDe    = (item: any): string => item?.grupo_nome || 'Item 1';
-export const subgrupoDe = (item: any): string | null => (item?.subgrupo_nome ? String(item.subgrupo_nome) : null);
+import type { ItemDaFormacao, ParamsDaFormacao, ResultadoDoItem } from './FormacaoTipos';
+
+export const loteDe     = (item: Pick<Partial<ItemDaFormacao>, 'lote_nome'> | null | undefined): string => item?.lote_nome || 'Lote 1';
+export const grupoDe    = (item: Pick<Partial<ItemDaFormacao>, 'grupo_nome'> | null | undefined): string => item?.grupo_nome || 'Item 1';
+export const subgrupoDe = (item: Pick<Partial<ItemDaFormacao>, 'subgrupo_nome'> | null | undefined): string | null => (item?.subgrupo_nome ? String(item.subgrupo_nome) : null);
 
 export const chaveItem = (lote: string, grupo: string) => `${lote}::${grupo}`;
 export const chaveSub  = (lote: string, grupo: string, sub: string) => `${lote}::${grupo}::${sub}`;
 
 /** Quantidade do item (antigo "Lote deste Item"). Lê a chave "lote::item" e,
  *  para formação antiga (tudo no Lote 1), a chave velha só com o item. */
-export function qtdDoItem(params: any, lote: string, grupo: string): number {
-  const m = params?.lote_por_grupo || {};
+export function qtdDoItem(params: Partial<ParamsDaFormacao> | null | undefined, lote: string, grupo: string): number {
+  const m: Record<string, number> = params?.lote_por_grupo || {};
   const v = m[chaveItem(lote, grupo)] ?? (lote === 'Lote 1' ? m[grupo] : undefined);
   return Number(v) || 1;
 }
 
-export function qtdDoSubgrupo(params: any, lote: string, grupo: string, sub: string): number {
+export function qtdDoSubgrupo(params: Partial<ParamsDaFormacao> | null | undefined, lote: string, grupo: string, sub: string): number {
   return Number((params?.qtd_subgrupo || {})[chaveSub(lote, grupo, sub)]) || 1;
 }
 
@@ -50,7 +52,7 @@ export type Totais = { totVendas: number; totCustos: number; totDifal: number; t
 const lucro = (t: Omit<Totais, 'lucroPct'>) => (t.totVendas - t.totDifal) > 0 ? t.totMargem / (t.totVendas - t.totDifal) * 100 : 0;
 
 /** Soma resultados de calcItem() (1 unidade). */
-export function somarResultados(results: any[]): Totais {
+export function somarResultados(results: Partial<ResultadoDoItem>[]): Totais {
   const t = {
     totVendas:  results.reduce((s, r) => s + (r?.valorTotal   || 0), 0),
     totCustos:  results.reduce((s, r) => s + (r?.custoTotal   || 0), 0),
@@ -80,14 +82,14 @@ export function somarTotais(lista: Totais[]): Totais {
 export type SubgrupoCalc = { nome: string; qtd: number; indices: number[]; unit: Totais; total: Totais };
 export type ItemCalc = { lote: string; nome: string; qtd: number; indices: number[]; subgrupos: SubgrupoCalc[]; unit: Totais; total: Totais };
 export type LoteCalc = { nome: string; itens: ItemCalc[]; qtd: number; unit: Totais; total: Totais };
-export type EstruturaFormacao = { results: any[]; lotes: LoteCalc[]; itens: ItemCalc[]; geral: Totais };
+export type EstruturaFormacao<R extends Partial<ResultadoDoItem> = ResultadoDoItem> = { results: R[]; lotes: LoteCalc[]; itens: ItemCalc[]; geral: Totais };
 
 /**
  * Monta a estrutura com totais. `calc` é o calcItem da tela que chama (a tela
  * da formação aplica antes os parâmetros globais em cada componente).
  * `results[i]` corresponde a `componentes[i]`.
  */
-export function estruturaFormacao(componentes: any[], params: any, calc: (it: any, p: any) => any): EstruturaFormacao {
+export function estruturaFormacao<R extends Partial<ResultadoDoItem> = ResultadoDoItem>(componentes: Partial<ItemDaFormacao>[], params: Partial<ParamsDaFormacao> | null | undefined, calc: (it: Partial<ItemDaFormacao>, p: Partial<ParamsDaFormacao>) => R): EstruturaFormacao<R> {
   const lista = Array.isArray(componentes) ? componentes : [];
   const results = lista.map(it => calc(it, params || {}));
 
@@ -137,11 +139,11 @@ export function estruturaFormacao(componentes: any[], params: any, calc: (it: an
 }
 
 /** Quantidade de cada item (lote, item) já considerando subgrupos. */
-export function quantidadesDosItens(componentes: any[], params: any): { lote: string; grupo: string; qtd: number; produtos: string[] }[] {
+export function quantidadesDosItens(componentes: Partial<ItemDaFormacao>[], params: Partial<ParamsDaFormacao> | null | undefined): { lote: string; grupo: string; qtd: number; produtos: string[] }[] {
   const est = estruturaFormacao(componentes, params, () => ({}));
   return est.itens.map(it => ({
     lote: it.lote, grupo: it.nome, qtd: it.qtd,
-    produtos: it.indices.map(i => componentes[i]?.produto).filter(Boolean),
+    produtos: it.indices.map(i => componentes[i]?.produto).filter((p): p is string => !!p),
   }));
 }
 
@@ -163,7 +165,7 @@ export function quantidadesDosItens(componentes: any[], params: any): { lote: st
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Custo com IPI, ST e câmbio aplicados. */
-export function custoComImpostos(custo_unit: any, ipi_pct: any, st_pct: any, fx = 1): number {
+export function custoComImpostos(custo_unit: unknown, ipi_pct: unknown, st_pct: unknown, fx: unknown = 1): number {
   return (Number(custo_unit) || 0)
     * (1 + (Number(ipi_pct) || 0) / 100)
     * (1 + (Number(st_pct)  || 0) / 100)
@@ -172,7 +174,7 @@ export function custoComImpostos(custo_unit: any, ipi_pct: any, st_pct: any, fx 
 
 /** Preço unitário de venda. No modo TABELA o percentual é DESCONTO sobre o
  *  preço de tabela, não markup — mesmo campo, igual à planilha original. */
-export function precoUnitario(custoCImpostos: number, markup_pct: any, difal_pct: any, modoTabela = false): number {
+export function precoUnitario(custoCImpostos: number, markup_pct: unknown, difal_pct: unknown, modoTabela = false): number {
   const divisor = 1 - (Number(difal_pct) || 0) / 100;
   if (divisor <= 0) return 0;                       // DIFAL de 100% ou mais não tem preço possível
   const fator = modoTabela
