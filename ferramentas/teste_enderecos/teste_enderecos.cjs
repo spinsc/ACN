@@ -194,7 +194,7 @@ const FASE3 = [
     janela: '[role="dialog"][aria-label="Mesa de cotações"]', titulo: '.modal-title', fechar: null, copiar: '[role="dialog"][aria-label="Mesa de cotações"] button[aria-label="Copiar o link deste pedido"]', acoes: '[role="dialog"][aria-label="Mesa de cotações"] .acn-modal-cab' },
   { tipo: 'os', tela: 'sac', nome: 'sac', menu: 'SAC', aba: 'SAC · ACN', rotulo: 'a OS', de: 'da OS', contextoMencao: 'sac', abaMencao: 'sac',
     tabela: 'sac_ordens_servico', colunas: 'id,numero_os', filtro: 'numero_os=not.is.null', ordem: 'data_abertura.desc', esperado: (r) => 'Resumo da OS ' + r.numero_os,
-    janela: '[role="dialog"][aria-label^="Resumo da OS"]', titulo: null, fechar: '[role="dialog"][aria-label^="Resumo da OS"] button[aria-label="Fechar"]', copiar: '[role="dialog"][aria-label^="Resumo da OS"] button[aria-label="Copiar o link desta OS"]', acoes: '.acn-srs-acoes' },
+    janela: '[role="dialog"][aria-label^="Resumo da OS"]', titulo: null, fechar: '[role="dialog"][aria-label^="Resumo da OS"] button[aria-label="Fechar"]', copiar: '[role="dialog"][aria-label^="Resumo da OS"] button[aria-label="Copiar o link desta OS"]', acoes: '[role="dialog"][aria-label^="Resumo da OS"] .acn-opl-cab-acoes' },
 ];
 const enderecoDe = (F, id) => `#/${F.nome}/${F.tipo}/${id}`;
 const reRegistro = (F) => new RegExp(`^#/${F.nome}/${F.tipo}/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`, 'i');

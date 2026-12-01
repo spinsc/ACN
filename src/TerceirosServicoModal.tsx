@@ -28,7 +28,7 @@ import type { TipoDeServico, PrestadorDeTerceiros } from './TerceirosModelo';
 import type { EventoDoServico } from './TerceirosFluxo';
 import type { Livre } from './TerceirosFormularios';
 import {
-  atualizarServico, atualizarVarios, lerHistoricoDoServico, enviarAnexos, retirarArquivosSoltos, enderecoDoAnexo, tamanhoLegivel, PASTA_DOS_ANEXOS, LIMITE_DE_ANEXO,
+  atualizarServico, atualizarVarios, alterarAnexos, lerHistoricoDoServico, enviarAnexos, retirarArquivosSoltos, enderecoDoAnexo, tamanhoLegivel, PASTA_DOS_ANEXOS, LIMITE_DE_ANEXO,
 } from './TerceirosServicos';
 
 const ROTULO_NO_HISTORICO: Record<string, string> = {
@@ -79,6 +79,9 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
   const podeMontarOrdem = !!aoMontarOrdem && aberto && !emOrdem && !!tipo?.usa_ordem_em_lote && podeMexerNaOrdem(currentUser);
   const textoDaOrdem = s.ordem_status && s.ordem_status !== 'desconhecida' ? rotuloDaOrdem(s.ordem_status) : 'em andamento';
   const dif = verValor && s.status === 'realizado' ? textoDaDiferenca(s) : '';
+  // 01/12/2026 (pedido do usuário): arquivo se anexa em QUALQUER etapa (a nota do prestador e o comprovante chegam com o serviço já realizado); quem entrou anexa, e tira da lista quem pode mexer no serviço, na ordem ou quem anexou o arquivo (o banco confere)
+  const podeMexerNosAnexos = podeMexerNoServico(currentUser, s, tipo) || podeMexerNaOrdem(currentUser);
+  const podeTirarAnexo = (a: { por?: string | null }) => podeMexerNosAnexos || (!!a?.por && (a.por === currentUser?.nome || String(a.por).startsWith(`${currentUser?.nome} (`)));
 
   const [editando, setEditando] = useState(false);
   const [form, setForm] = useState<Livre>(null!);
@@ -157,7 +160,7 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
       setErro(`Não foi possível enviar os arquivos, e nada foi anexado. ${env.erros.join(' ')}`);
       return;
     }
-    const r = await atualizarServico(s.id, { anexos: [...(s.anexos || []), ...env.anexos] }, s.status);
+    const r = await alterarAnexos(s.id, [...(s.anexos || []), ...env.anexos]);
     setOcupado(false);
     if (!r.ok) {
       if (r.codigo) await retirarArquivosSoltos(env.caminhos);   // com código, o banco recusou e desfez: os arquivos recém-enviados saem
@@ -171,7 +174,7 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
     if (ocupado) return;
     if (!(await confirmar(`Tirar "${a.nome}" da lista de anexos do serviço ${s.numero}?\n\nO arquivo não é apagado do armazenamento: ele só deixa de aparecer aqui, e o histórico do serviço guarda que saiu.`))) return;
     setErro(''); setOcupado(true);
-    const r = await atualizarServico(s.id, { anexos: (s.anexos || []).filter((x) => x.caminho !== a.caminho) }, s.status);
+    const r = await alterarAnexos(s.id, (s.anexos || []).filter((x) => x.caminho !== a.caminho));
     setOcupado(false);
     if (!r.ok) { comErro(r); return; }
     aoMudou([r.dados], [s], `Anexo "${a.nome}" tirado do serviço ${s.numero}.`);
@@ -298,18 +301,16 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
                         <Icone path={mdiPaperclip} size={14} />
                         <LinkDeArquivo className="acn-terc-anexo-nome" valor={enderecoDoAnexo(a.caminho)}>{a.nome}</LinkDeArquivo>
                         <span className="acn-fraco">{[tamanhoLegivel(a.tamanho), a.por ? `por ${a.por}` : ''].filter(Boolean).join(' · ')}</span>
-                        {podeEditar && <Botao pequeno variante="discreto" icone={mdiTrashCanOutline} aria-label={`Tirar o anexo ${a.nome}`} disabled={ocupado} onClick={() => tirarAnexo(a)} />}
+                        {podeTirarAnexo(a) && <Botao pequeno variante="discreto" icone={mdiTrashCanOutline} aria-label={`Tirar o anexo ${a.nome}`} disabled={ocupado} onClick={() => tirarAnexo(a)} />}
                       </li>
                     ))}
                   </ul>
                 )}
                 {(s.anexos || []).length === 0 && <span className="acn-fraco">Nenhum anexo.</span>}
-                {podeEditar && (
-                  <div>
-                    <input ref={refArquivo} type="file" multiple hidden onChange={e => anexar(e.target.files)} />
-                    <Botao pequeno variante="secundario" icone={mdiPlus} disabled={ocupado} onClick={() => refArquivo.current?.click()}>Anexar arquivos</Botao>
-                  </div>
-                )}
+                <div>
+                  <input ref={refArquivo} type="file" multiple hidden onChange={e => anexar(e.target.files)} />
+                  <Botao pequeno variante="secundario" icone={mdiPlus} disabled={ocupado} onClick={() => refArquivo.current?.click()}>Anexar arquivos</Botao>
+                </div>
               </Item>
 
               <div className="acn-terc-det-hist">

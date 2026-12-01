@@ -37,6 +37,8 @@ html body .modal-box.acn-modal-cadastro.acn-terc-box-p { width: min(520px, 95vw)
 /* ═══ T2: quadro (o modelo é o das Viagens: grade de colunas, cada uma com a sua rolagem) ═══ */
 .acn-terc-quadro { display: grid; grid-template-columns: repeat(3, minmax(250px, 1fr)); gap: 12px; align-items: start; overflow-x: auto; padding-bottom: 6px; }
 .acn-terc-quadro.c4 { grid-template-columns: repeat(4, minmax(250px, 1fr)); }
+.acn-terc-quadro.c5 { grid-template-columns: repeat(5, minmax(235px, 1fr)); }   /* 01/12/2026: com "Pagamento solicitado" e "Pago" */
+.acn-terc-quadro.c6 { grid-template-columns: repeat(6, minmax(235px, 1fr)); }
 .acn-terc-quadro.c1 { grid-template-columns: minmax(250px, 1fr); }
 .acn-terc-col { background: var(--acn-surface-2); border: 1px solid var(--acn-line); border-radius: var(--acn-r2); display: flex; flex-direction: column; min-width: 0; }
 .acn-terc-col.alvo { border-color: var(--acn-brand); box-shadow: 0 0 0 2px var(--acn-brand-soft); }
@@ -192,9 +194,22 @@ html body .acn-terc-modelo-texto:not(#acn) { width: 100%; min-width: 0; box-sizi
 .acn-terc-modelo-lista { margin: 0; padding-left: 22px; display: grid; gap: 6px; font-size: 13px; line-height: 1.5; color: var(--acn-ink); overflow-wrap: anywhere; }
 .acn-terc-modelo-botoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 
+/* ═══ 01/12/2026: marcar serviços para o pedido de pagamento de uma nota só; a barra fica à vista no fim da tela (rótulo à esquerda, para os botões flutuantes não a cobrirem) ═══ */
+.acn-terc-marcar { width: 16px; height: 16px; margin: 0 6px 0 0; cursor: pointer; flex: 0 0 auto; accent-color: var(--acn-brand); }
+.acn-terc-col-marcar { width: 30px; text-align: center; }
+.acn-terc-col-marcar .acn-terc-marcar { margin: 0; }
+.acn-terc-linha.marcada { background: var(--acn-brand-soft); }
+.acn-terc-barra-lote { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px 16px; margin: 10px 0; padding: 10px 14px; background: var(--acn-surface); border: 1px solid var(--acn-brand); border-radius: var(--acn-r2); box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
+.acn-terc-barra-lote-txt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; min-width: 0; flex: 1 1 260px; overflow-wrap: anywhere; }
+.acn-terc-barra-lote-motivo { flex-basis: 100%; font-size: 12px; color: var(--acn-bad); }
+.acn-terc-barra-lote-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.acn-terc-lote-lista { margin: 4px 0 8px; font-size: 13px; }
+.acn-terc-lote-lista summary { cursor: pointer; font-weight: 600; }
+.acn-terc-lote-lista ul { max-height: 180px; overflow-y: auto; }
+
 /* ═══ Celular e tablet em pé: as três colunas do quadro viram uma pilha (A definir, depois Agendado, depois Realizado), sem rolar para o lado; a agenda vira uma lista de dias, só os que têm visita ═══ */
 @media (max-width: 760px) {
-  .acn-terc-quadro, .acn-terc-quadro.c4, .acn-terc-quadro.c1 { grid-template-columns: minmax(0, 1fr); overflow-x: visible; }
+  .acn-terc-quadro, .acn-terc-quadro.c4, .acn-terc-quadro.c5, .acn-terc-quadro.c6, .acn-terc-quadro.c1 { grid-template-columns: minmax(0, 1fr); overflow-x: visible; }
   .acn-terc-col-corpo { max-height: none; }
   .acn-terc-hist-quando { display: block; }
 

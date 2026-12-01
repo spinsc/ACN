@@ -143,6 +143,18 @@ export async function atualizarServico(id: string, dados: Record<string, any>, s
   return c.ok ? deu(c.dados![0]) : falhou<ServicoDeTerceiro>(c.erro, c.codigo);
 }
 
+/**
+ * Muda a lista de anexos de UM serviço em QUALQUER etapa (pedido do usuário em 01/12/2026: a nota fiscal e o comprovante chegam com o serviço já realizado).
+ * Manda a lista inteira de volta (os que ficam e os novos). Anexar vale para quem entrou; tirar da lista, para quem pode mexer no serviço ou quem anexou o arquivo (o banco confere).
+ * Diferente de `atualizarServico`, não confere a coluna do serviço: anexar não muda o andamento.
+ */
+export async function alterarAnexos(id: string, anexos: AnexoDoServico[]): Promise<RespostaDoBanco<ServicoDeTerceiro>> {
+  const r = await chamar<unknown>('terceiros_anexos_alterar', { p_id: id, p_anexos: anexos });
+  if (!r.ok) return falhou<ServicoDeTerceiro>(r.erro, r.codigo);
+  const c = conferirLinhas(r.dados, [id]);
+  return c.ok ? deu(c.dados![0]) : falhou<ServicoDeTerceiro>(c.erro, c.codigo);
+}
+
 /** O mesmo ajuste em vários serviços (prestador, valor combinado, local, dia desejado, observação): tudo ou nada. */
 export async function atualizarVarios(ids: string[], dados: Record<string, any>, statusEsperado: string): Promise<RespostaDoBanco<ServicoDeTerceiro[]>> {
   const r = await chamar<unknown>('terceiros_atualizar_varios', { p_ids: ids, p_dados: dados, p_status_esperado: statusEsperado });

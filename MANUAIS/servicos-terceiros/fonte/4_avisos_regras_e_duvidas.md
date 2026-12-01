@@ -40,7 +40,7 @@ O módulo avisa de duas formas: pelo **Calendário** e pelo painel **Avisos** (b
 | Agendar | Prestador, dia e período; o serviço não pode estar numa ordem montada ou enviada |
 | Dar como realizado | Prestador, dia (não no futuro) e **valor final** (zero vale) |
 | Voltar, reabrir, cancelar | **Motivo** com pelo menos 5 letras |
-| Pedir pagamento | Serviço realizado, valor final maior que zero, **um só prestador** e sem pedido aberto |
+| Pedir pagamento (um serviço, uma visita ou vários marcados) | Serviço realizado, valor final maior que zero, **um só prestador** e sem pedido aberto |
 | Enviar as peças (ordem) | **Cópia assinada anexada**, dia do envio (não no futuro nem mais de 60 dias atrás) e previsão de retorno |
 | Fechar a ordem | Dia do retorno e **valor final de cada serviço** |
 | Tirar serviço de uma ordem | Motivo, e a ordem não pode ficar vazia |

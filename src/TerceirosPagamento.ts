@@ -11,7 +11,7 @@ import { bancoTerceiros as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { chamar, deu, falhou } from './TerceirosServicos';
 import type { RespostaDoBanco } from './TerceirosServicos';
-import { podeMexerNoServico, situacaoDoPagamento, reaisDoServico } from './TerceirosFluxo';
+import { podeMexerNoServico, situacaoDoPagamento, reaisDoServico, estaAPagar } from './TerceirosFluxo';
 import type { ServicoDeTerceiro, SituacaoDoPagamento } from './TerceirosFluxo';
 import { podeMexerNaOrdem } from './TerceirosOrdens';
 import type { PrestadorDeTerceiros } from './TerceirosModelo';
@@ -103,16 +103,28 @@ export function motivoQueNaoPedePagamento(servicos: ServicoDeTerceiro[], u: any,
 export const servicosQuePedemPagamento = (servicos: ServicoDeTerceiro[], u: unknown, tipoDe: (s: ServicoDeTerceiro) => unknown): ServicoDeTerceiro[] =>
   servicos.filter(s => motivoQueNaoPedePagamento([s], u, tipoDe) === null);
 
+/**
+ * Os serviços MARCADOS para um pedido só (01/12/2026: o prestador é pago por período e emite uma nota só com tudo): só entram os que ainda podem ser pedidos (realizado, valor final maior
+ * que zero, sem pedido); devolve também o que impede o pedido dos marcados juntos (null = pode pedir). O banco confere de novo.
+ */
+export function resumoDoLoteDePagamento(marcados: ServicoDeTerceiro[], u: unknown, tipoDe: (s: ServicoDeTerceiro) => unknown): { servicos: ServicoDeTerceiro[]; motivo: string | null; ops: number; prestadores: number } {
+  const servicos = marcados.filter(estaAPagar);
+  const ops = new Set(servicos.map(s => s.ligacao_id || s.id)).size;
+  const prestadores = new Set(servicos.map(s => s.prestador_id || '')).size;
+  return { servicos, ops, prestadores, motivo: servicos.length ? motivoQueNaoPedePagamento(servicos, u, tipoDe) : 'Marque os serviços que entram na nota.' };
+}
+
 /** Soma dos valores finais (para a janela mostrar, a quem vê valores, o que o banco vai somar). */
 export const somaDosValoresFinais = (servicos: ServicoDeTerceiro[]): number => Math.round(servicos.reduce((t, s) => t + Number(s.valor_final || 0), 0) * 100) / 100;
 
 // ═══ O FORMULÁRIO DO PEDIDO ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-export type FormDoPagamento = { favorecido: string; documento: string; tipo: string; forma: string; vencimento: string; dados_pagamento: string; observacao: string };
+/** `nota_fiscal` (01/12/2026): o número da nota que cobre os serviços do pedido (o prestador emite UMA nota por período, com vários serviços e várias OPs); entra na observação do pedido, que o Financeiro lê. */
+export type FormDoPagamento = { favorecido: string; documento: string; tipo: string; forma: string; vencimento: string; dados_pagamento: string; observacao: string; nota_fiscal?: string };
 
 /** O pedido já nasce com o que o cadastro do prestador sabe: o favorecido (razão social, se houver) e o CNPJ ou CPF. O resto quem pede completa. */
 export function formInicialDoPagamento(prestador: Pick<PrestadorDeTerceiros, 'nome' | 'razao_social' | 'cnpj_cpf'> | null | undefined): FormDoPagamento {
   return {
-    favorecido: String(prestador?.razao_social || prestador?.nome || ''), documento: soDigitos(prestador?.cnpj_cpf), tipo: 'servico', forma: 'pix', vencimento: '', dados_pagamento: '', observacao: '',
+    favorecido: String(prestador?.razao_social || prestador?.nome || ''), documento: soDigitos(prestador?.cnpj_cpf), tipo: 'servico', forma: 'pix', vencimento: '', dados_pagamento: '', observacao: '', nota_fiscal: '',
   };
 }
 
@@ -125,14 +137,22 @@ export function erroDoPedidoDePagamento(f: FormDoPagamento): string | null {
   if (!dataValida(f.vencimento)) return 'O vencimento não é uma data válida.';
   if (!TIPOS_DE_CUSTO_DO_PEDIDO.includes(f.tipo)) return 'Escolha o tipo de custo.';
   if (!FORMAS_DO_PEDIDO.includes(f.forma)) return 'Escolha a forma de pagamento.';
+  if (String(f.nota_fiscal || '').trim().length > 40) return 'O número da nota fiscal passou de 40 letras: confira.';
   return null;
+}
+
+/** A observação que o Financeiro lê: "NF 1234 · o que a pessoa escreveu" (qualquer das duas partes pode faltar). */
+export function observacaoDoPedido(f: Pick<FormDoPagamento, 'observacao' | 'nota_fiscal'>): string | null {
+  const nf = String(f.nota_fiscal || '').trim();
+  const obs = String(f.observacao || '').trim();
+  return [nf ? `NF ${nf}` : '', obs].filter(Boolean).join(' · ') || null;
 }
 
 /** O que vai ao banco: SEM valor (quem soma é o banco, pelos serviços), com o documento só em dígitos e os textos aparados. */
 export function pagamentoParaOBanco(f: FormDoPagamento): Record<string, any> {
   return {
     favorecido: String(f.favorecido || '').trim(), documento: soDigitos(f.documento) || null, tipo: f.tipo, forma: f.forma, vencimento: String(f.vencimento || '').trim() || null,
-    dados_pagamento: String(f.dados_pagamento || '').trim() || null, observacao: String(f.observacao || '').trim() || null,
+    dados_pagamento: String(f.dados_pagamento || '').trim() || null, observacao: observacaoDoPedido(f),
   };
 }
 
