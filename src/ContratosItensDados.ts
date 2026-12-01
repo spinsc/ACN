@@ -1,7 +1,8 @@
 // Leitura e gravação dos itens, dos empenhos e das entregas da ata ou do contrato (L3a, 30/11/2026, PLANO_LICITACOES_CONTRATOS.md; as entregas são da L3b, no mesmo dia). As regras estão em
 // `ContratosItens.ts` (itens e empenhos) e `ContratosEntregas.ts` (entregas).
 // Leitura recusada devolve `erro`, nunca "nenhum item", "nenhum empenho" ou "nenhuma entrega": a lista vazia e a lista que não carregou são coisas diferentes (a tela diz qual).
-// A LEITURA da página é uma função do banco só (`licitacao_instrumento_detalhe`): itens, empenhos (com as entregas e as linhas de cada um) de uma vez, com o preço só para quem vê valores.
+// A LEITURA da página é uma função do banco só (`licitacao_instrumento_detalhe`): itens, empenhos (com as entregas e as linhas de cada um) e aditivos (L4a, com as linhas dos de quantidade)
+// de uma vez, com o preço só para quem vê valores. Os aditivos são gravados por `ContratosAditivosDados.ts`.
 // A GRAVAÇÃO só passa pelas funções do banco `licitacao_itens_gravar`, `licitacao_empenho_gravar`, `licitacao_empenho_cancelar`, `licitacao_entrega_gravar` e `licitacao_entrega_cancelar`
 // (tudo ou nada, travam o instrumento, conferem o saldo e o que falta entregar, a trava por `atualizado_em` e o "Ver valores"): as tabelas não têm política de escrita.
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -11,6 +12,8 @@ import type {
   AvisoDoEmpenho, Empenho, Entrega, EntradaDoHistoricoDaEntrega, EntradaDoHistoricoDoEmpenho, ItemDoInstrumento, LinhaDaEntrega, LinhaDoEmpenho, ResumoDeEntregas, ResumoDeSaldo,
 } from './ContratosItens';
 import type { AvisoDaEntrega } from './ContratosEntregas';
+import type { Aditivo } from './ContratosAditivos';
+import { normalizarAditivo } from './ContratosAditivosDados';
 import type { Json } from './banco/tipos.licitacoes';
 
 const numeroOuNulo = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number(v));
@@ -60,35 +63,39 @@ export function normalizarEmpenho(x: any): Empenho {
 
 export type DetalheDoInstrumento = {
   itens: ItemDoInstrumento[]; empenhos: Empenho[];
+  /** Os aditivos da ata (ativos e cancelados), em ordem de número. L4a. */
+  aditivos: Aditivo[];
   /** O banco diz se esta pessoa vê valores (quem não vê recebe tudo sem a chave de preço). */
   veValores: boolean;
 };
 export type LeituraDoDetalhe = { detalhe: DetalheDoInstrumento | null; erro: string };
 
-/** Os itens e os empenhos (com as linhas) de uma ata ou de um contrato, numa chamada só. */
+/** Os itens, os empenhos (com as linhas) e os aditivos de uma ata ou de um contrato, numa chamada só. Resposta sem a lista de aditivos é leitura incompleta (nunca "nenhum aditivo"). */
 export async function lerDetalheDoInstrumento(instrumentoId: string): Promise<LeituraDoDetalhe> {
   try {
     const { data, error } = await supabase.rpc('licitacao_instrumento_detalhe', { p_id: instrumentoId });
     if (error) return { detalhe: null, erro: explicarErroDoBanco(error) };
     const d: any = data;
-    if (!d || !Array.isArray(d.itens) || !Array.isArray(d.empenhos)) return { detalhe: null, erro: 'O banco não respondeu o que era esperado.' };
-    return { detalhe: { itens: d.itens.map(normalizarItem), empenhos: d.empenhos.map(normalizarEmpenho), veValores: d.ve_valores === true }, erro: '' };
+    if (!d || !Array.isArray(d.itens) || !Array.isArray(d.empenhos) || !Array.isArray(d.aditivos)) return { detalhe: null, erro: 'O banco não respondeu o que era esperado.' };
+    return { detalhe: { itens: d.itens.map(normalizarItem), empenhos: d.empenhos.map(normalizarEmpenho), aditivos: d.aditivos.map(normalizarAditivo), veValores: d.ve_valores === true }, erro: '' };
   } catch (e: any) {
     return { detalhe: null, erro: String(e?.message || 'sem resposta') };
   }
 }
 
 /**
- * Os itens e os empenhos da página do instrumento, lidos quando ela abre e de novo depois de cada gravação (`recarregar`). A leitura que falha mantém o que já estava na tela e
- * diz que falhou (`erro`); a resposta de uma leitura antiga que chega depois da de agora é descartada.
+ * Os itens, os empenhos e os aditivos da página do instrumento, lidos quando ela abre e de novo depois de cada gravação (`recarregar`). A leitura que falha mantém o que já estava na tela e
+ * diz que falhou (`erro`); a resposta de uma leitura antiga que chega depois da de agora é descartada. Com `null` (a janela do cadastro de uma ata NOVA) não lê nada.
  */
-export function useDetalheDoInstrumento(instrumentoId: string) {
+export function useDetalheDoInstrumento(instrumentoId: string | null) {
   const [detalhe, setDetalhe] = useState<DetalheDoInstrumento | null>(null);
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(!!instrumentoId);
   const [erro, setErro] = useState('');
   const sequencia = useRef(0);
 
   const recarregar = useCallback(async () => {
+    // sem ata (a janela do cadastro de uma ata NOVA usa o mesmo gancho) não há o que ler
+    if (!instrumentoId) return;
     const minha = ++sequencia.current;
     setCarregando(true);
     const r = await lerDetalheDoInstrumento(instrumentoId);
@@ -97,7 +104,7 @@ export function useDetalheDoInstrumento(instrumentoId: string) {
     setCarregando(false);
   }, [instrumentoId]);
   // outra ata na mesma página: o que estava na tela era da anterior, não se mostra enquanto a nova não chega
-  useEffect(() => { setDetalhe(null); setErro(''); recarregar(); }, [recarregar]);
+  useEffect(() => { setDetalhe(null); setErro(''); if (instrumentoId) recarregar(); else setCarregando(false); }, [recarregar, instrumentoId]);
 
   return { detalhe, carregando, erro, recarregar };
 }

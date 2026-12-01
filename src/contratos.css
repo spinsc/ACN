@@ -105,3 +105,15 @@ html body .modal-overlay.acn-lic-overlay.acn-ct-ov.acn-ct-ov-topo { z-index: 102
 .acn-ct-entrega-celula .acn-ajuda { margin-top: 2px; }
 /* os botões de uma linha de tabela (Abrir, Entregas) ficam juntos e descem inteiros quando a coluna é estreita */
 .acn-ct-acoes-linha { align-items: center; }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   L4a (30/11/2026): os aditivos e a aba Histórico. A janela do aditivo de quantidade tem tabela (mesma largura da janela do empenho); a de prazo é a janela estreita de sempre.
+   ───────────────────────────────────────────────────────────────────────────── */
+/* o "Acrescentar / Suprimir" de cada item: o mesmo cuidado do campo de quantidade (a regra genérica de campo da janela o esticaria até cobrir a coluna do lado) */
+html body .acn-form-cheio .acn-input.acn-ct-sentido { width: 132px; min-width: 0; }
+/* A tabela do aditivo de quantidade tem oito colunas e, na janela de um tablet em pé (820 px), passava 88 px da moldura: a coluna "Depois" (a prévia do que sobra do que foi digitado) caía para fora da vista
+   (achado nas fotos do teste de layout, 01/12/2026). A descrição cede espaço (quebra em duas linhas), o campo da quantidade fica um pouco mais estreito e a tabela usa a variante densa do guia (.acn-densa).
+   O seletor Acrescentar/Suprimir NÃO encolhe: em 120 px a palavra "Acrescentar" saía cortada. Medido em 01/12/2026: cabe sem rolar a partir de 768 px (o teste A9 fixa o 768); entre 640 e 767 px a tabela rola para o lado
+   dentro da moldura (em 700 px sobram 47 px, e a coluna "Depois" fica na ponta), como toda tabela larga do sistema; abaixo de 640 px ela vira cartões. */
+.acn-ct-tab-aditivo .acn-ct-desc { min-width: 120px; }
+html body .acn-form-cheio .acn-ct-tab-aditivo .acn-input.acn-ct-qtd { width: 96px; }

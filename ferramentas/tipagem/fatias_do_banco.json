@@ -208,6 +208,8 @@
       "crm_vendas"
     ],
     "funcoes": [
+      "licitacao_aditivo_cancelar",
+      "licitacao_aditivo_gravar",
       "licitacao_empenho_cancelar",
       "licitacao_empenho_gravar",
       "licitacao_entrega_cancelar",
@@ -218,6 +220,8 @@
       "licitacao_itens_gravar"
     ],
     "retornos": {
+      "licitacao_aditivo_cancelar": "Record<string, any>",
+      "licitacao_aditivo_gravar": "Record<string, any>",
       "licitacao_empenho_cancelar": "Record<string, any>",
       "licitacao_empenho_gravar": "Record<string, any>",
       "licitacao_entrega_cancelar": "Record<string, any>",

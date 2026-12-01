@@ -1,6 +1,7 @@
 // A janela de cadastro e de edição da ata ou do contrato (L2, 30/11/2026, PLANO_LICITACOES_CONTRATOS.md).
 // Cadastrar: nasce de uma licitação Vencida e já vem preenchida com o que ela sabe (empresa, tipo, fluxo, destino, regra do prazo); daí em diante o instrumento manda.
 // Gravar: só pela função do banco (`gravarInstrumento`), que confere a licitação, a trava de quem mexeu antes e o "Ver valores". A janela só se fecha quando o banco confirmou.
+// L4a (30/11/2026): com aditivo de PRAZO ativo o fim da vigência vem dos aditivos e o campo fica travado (o banco também recusa a mudança, LI023): a janela lê os aditivos ao abrir (só ao editar).
 import React, { useRef, useState } from 'react';
 import { mdiClose, mdiContentSaveOutline, mdiFileDocumentPlusOutline, mdiFileDocumentEditOutline } from '@mdi/js';
 import { Botao, Faixa } from './Interface';
@@ -12,6 +13,8 @@ import { useUsuariosParticipar } from './Participantes';
 import { confirmar } from './Feedback';
 import { FLUXOS } from './FluxoEntrega';
 import { gravarInstrumento, lerInstrumentoPorCodigo } from './ContratosAtasDados';
+import { useDetalheDoInstrumento } from './ContratosItensDados';
+import { travaDaVigencia } from './ContratosAditivos';
 import {
   ESFERAS, EMPRESAS_DO_INSTRUMENTO, SITUACOES_DO_INSTRUMENTO, TIPOS_DE_INSTRUMENTO,
   erroDoFormulario, formDaLicitacao, formDoInstrumento, formMudou, nomeDoInstrumento, payloadDoFormulario,
@@ -44,6 +47,9 @@ export function FormularioInstrumento({ licitacao, instrumento, verValores, aoSa
   const { usuarios } = useUsuariosParticipar();
   const caixaRef = useRef<HTMLDivElement>(null);
   const set = <K extends keyof FormInstrumento>(k: K, v: FormInstrumento[K]) => setForm(f => ({ ...f, [k]: v }));
+  // L4a: só ao editar se lê (o cadastro de uma ata nova não tem aditivo). Enquanto lê, ou se a leitura falha, o campo segue livre: o banco recusa a mudança do fim da vigência de quem tem aditivo de prazo.
+  const { detalhe: leituraDaAta, erro: erroDaLeitura } = useDetalheDoInstrumento(editando ? instrumento!.id : null);
+  const trava = editando && leituraDaAta ? travaDaVigencia(leituraDaAta.aditivos, instrumento!.vigencia_fim) : { travada: false, texto: '' };
 
   // janela de verdade para o teclado; com algo digitado o Esc pergunta antes, o X fecha como sempre (o mesmo padrão da Nova Licitação)
   useJanelaDialogo(caixaRef, { aoPedirFechar: async () => {
@@ -138,7 +144,7 @@ export function FormularioInstrumento({ licitacao, instrumento, verValores, aoSa
             <div className="acn-grade-2 acn-ct-grade">
               <CampoRotulado rotulo="Data de assinatura">{id => <input id={id} type="date" className="acn-input acn-lic-cheio" value={form.data_assinatura} onChange={e => set('data_assinatura', e.target.value)} />}</CampoRotulado>
               <CampoRotulado rotulo="Início da vigência">{id => <input id={id} type="date" className="acn-input acn-lic-cheio" value={form.vigencia_inicio} onChange={e => set('vigencia_inicio', e.target.value)} />}</CampoRotulado>
-              <CampoRotulado rotulo="Fim da vigência *" dica={<span className="acn-ajuda">É com ele que o sistema avisa o vencimento.</span>}>{id => <input id={id} type="date" className="acn-input acn-lic-cheio" value={form.vigencia_fim} onChange={e => set('vigencia_fim', e.target.value)} />}</CampoRotulado>
+              <CampoRotulado rotulo="Fim da vigência *" dica={<span className="acn-ajuda">{trava.travada ? trava.texto : erroDaLeitura ? 'É com ele que o sistema avisa o vencimento. Não deu para conferir se há aditivo de prazo: se houver, o banco recusa a mudança do fim da vigência.' : 'É com ele que o sistema avisa o vencimento.'}</span>}>{id => <input id={id} type="date" className="acn-input acn-lic-cheio" value={form.vigencia_fim} disabled={trava.travada} onChange={e => set('vigencia_fim', e.target.value)} />}</CampoRotulado>
               <CampoRotulado rotulo="Situação">{id => (
                 <select id={id} className="acn-input acn-lic-cheio" value={form.situacao} onChange={e => set('situacao', e.target.value)}>
                   {SITUACOES_DO_INSTRUMENTO.map(s => <option key={s.valor} value={s.valor}>{s.rotulo}</option>)}

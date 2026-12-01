@@ -75,7 +75,7 @@ export function ListaConfiguravelModal({ tabela, entidade, itens, usosPorId = {}
   };
 
   return (
-    <div className="modal-overlay" style={{ zIndex: 2600 }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="modal-overlay acn-cc-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal-box acn-modal-cadastro acn-cc-tipos" role="dialog" aria-label={textos.titulo}>
         <div className="acn-modal-cab"><span className="modal-title">{textos.titulo}</span></div>
         <div className="acn-modal-corpo acn-form-cheio">

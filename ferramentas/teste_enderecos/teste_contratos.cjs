@@ -49,7 +49,8 @@ function simularInstrumentos(extra = {}) {
   return (url, r) => {
     // L3a (30/11/2026): a página lê os itens e os empenhos por `licitacao_instrumento_detalhe` e a lista lê o resumo de saldo por `licitacao_instrumentos_saldos` (POST que só lê):
     // aqui os dois sem nenhum item e nenhum empenho, como o banco de hoje (o que a L3a faz com itens e empenhos está em teste_contratos_itens.cjs)
-    if (/\/rest\/v1\/rpc\/licitacao_instrumento_detalhe/.test(url)) return { body: { ve_valores: extra.veValores !== false, itens: [], empenhos: [] } };
+    // L4a (30/11/2026): a mesma função traz também os aditivos; resposta SEM a lista deles é leitura incompleta (a página não a trata como "nenhum aditivo"), então a simulação a leva, vazia
+    if (/\/rest\/v1\/rpc\/licitacao_instrumento_detalhe/.test(url)) return { body: { ve_valores: extra.veValores !== false, itens: [], empenhos: [], aditivos: [] } };
     if (/\/rest\/v1\/rpc\/licitacao_instrumentos_saldos/.test(url)) return { body: [] };
     const unico = /pgrst\.object/.test(r.headers().accept || '');
     if (/\/rest\/v1\/licitacao_instrumentos_valores\?/.test(url)) {
@@ -125,7 +126,8 @@ const esperarAba = async (page) => { await page.waitForSelector('.acn-ct-aba', {
     confere('o selo da aba conta os 2 que pedem atenção (1 vencido + 1 até 30 dias)', /Contratos e Atas\s*2$/.test(a.textos[1]), a.textos[1]);
     confere('o endereço é o da aba', (await hash(page)) === '#/licitacoes/contratos-atas', await hash(page));
     const k = await kpis(page);
-    confere('KPIs: 2 em vigor, 2 vencendo, fila certa e o valor global só com "Ver valores"', k[0].val === '2' && k[1].val === '2' && k[2].val === String(FILA) && /1\.000\.000,50/.test(k[3] && k[3].val), JSON.stringify(k));
+    // (a L3b pôs o cartão "Com entrega atrasada" no terceiro lugar: sem saldos simulados ele vale 0, e a fila e o valor global andaram uma casa)
+    confere('KPIs: 2 em vigor, 2 vencendo, nenhuma entrega atrasada, fila certa e o valor global só com "Ver valores"', k[0].val === '2' && k[1].val === '2' && k[2].val === '0' && k[3].val === String(FILA) && /1\.000\.000,50/.test(k[4] && k[4].val), JSON.stringify(k));
     const vis = await chips(page, 'Visão');
     confere('visão "Cadastrados (3)" ativa e "A cadastrar" com a fila', vis[0].on && /3$/.test(vis[0].t) && new RegExp(String(FILA) + '$').test(vis[1].t), JSON.stringify(vis));
     let l = await linhas(page);
@@ -274,7 +276,7 @@ const esperarAba = async (page) => { await page.waitForSelector('.acn-ct-aba', {
     await abrirLink(page, '#/licitacoes/contratos-atas'); await esperarAba(page);
     const k = await kpis(page);
     const cab = await page.evaluate(() => [...document.querySelectorAll('.acn-ct-cartao thead th')].map(t => t.innerText.trim()));
-    confere('a aba não tem o KPI nem a coluna de valor', k.length === 3 && !cab.includes('Valor global') && !/R\$/.test(await page.evaluate(() => document.querySelector('.acn-ct-aba').innerText)), JSON.stringify({ k, cab }));
+    confere('a aba não tem o KPI nem a coluna de valor', k.length === 4 && !k.some(x => /Valor global/.test(x.rot)) && !cab.includes('Valor global') && !/R\$/.test(await page.evaluate(() => document.querySelector('.acn-ct-aba').innerText)), JSON.stringify({ k, cab }));
     await clicarBotao(page, 'Cadastrar ata ou contrato').catch(() => {});
     await clicarBotao(page, 'A cadastrar ' + FILA); await espera(400); await clicarBotao(page, 'Cadastrar ata ou contrato'); await page.waitForSelector('[role=dialog]', { timeout: 20000 });
     confere('o formulário não tem o campo do valor global', !(await page.evaluate(() => document.querySelector('[role=dialog]').innerText.includes('Valor global'))));

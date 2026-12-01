@@ -9,6 +9,10 @@
 // L3b (30/11/2026): o mesmo servidor de mentira também guarda as ENTREGAS de cada empenho e responde às duas funções novas (`licitacao_entrega_gravar` e `licitacao_entrega_cancelar`), e o resumo de
 // entregas da lista; os cenários E1 a E7 conferem a coluna e o filtro "Entrega", a janela das entregas, o formulário (o que falta ao vivo, avisos, o que vai ao banco, conflito e saldo velho), o
 // empenho que não se cancela nem se baixa com entrega ativa (LE042 e LE043), o endereço das abas de dentro e dos filtros da lista, e o layout das janelas novas.
+// L4a (30/11/2026): o mesmo servidor de mentira também guarda os ADITIVOS (prazo e quantidade) e responde às duas funções novas (`licitacao_aditivo_gravar` e `licitacao_aditivo_cancelar`), mexendo na vigência
+// da ata e na quantidade registrada dos itens como o banco faz, e a leitura da página (`licitacao_instrumento_detalhe`) passou a trazer `aditivos`; os cenários A1 a A8 conferem a aba "Histórico" (números,
+// filtros e tabela), a prorrogação, o aditivo de quantidade (a prévia ao vivo, o que a tela recusa, o que vai ao banco e o aviso do banco), ver, corrigir e cancelar (com a ordem dos aditivos de prazo e o saldo
+// de empenho que trava o cancelamento), as recusas do banco e a trava do fim da vigência na janela de edição da ata; A9 é o layout.
 // Como rodar (com o servidor de desenvolvimento DESTA pasta de pé; o 5199 costuma ser de outra pasta de trabalho, confira):
 //   $env:BASE = "http://localhost:5173/ACN/"; $env:NODE_PATH = "<pasta>\node_modules"; node teste_contratos_itens.cjs ["^S3"]
 process.env.BASE = process.env.BASE || 'http://localhost:5173/ACN/';
@@ -32,8 +36,11 @@ const eid = (n) => uuid(200 + n);        // os empenhos
 const lid = (n) => uuid(300 + n);        // as linhas dos empenhos
 const gid = (n) => uuid(400 + n);        // as entregas (L3b)
 const glid = (n) => uuid(500 + n);       // as linhas das entregas
+const aid = (n) => uuid(600 + n);        // os aditivos (L4a)
+const alid = (n) => uuid(700 + n);       // as linhas dos aditivos de quantidade
 const STAMP0 = '2026-11-01T12:00:00.000001+00:00';
 const STAMP_G = '2026-11-20T12:00:00.000001+00:00';   // o carimbo das entregas semeadas
+const STAMP_A = '2026-11-22T12:00:00.000001+00:00';   // o carimbo dos aditivos semeados
 
 async function lerBanco(tabela, qs) {
   const s = await crachaDeTeste();
@@ -62,6 +69,9 @@ function novoServidor({ veValores = true } = {}) {
     /** L3b: as entregas de todos os empenhos (cada uma aponta para o seu empenho) e as respostas combinadas das duas funções novas */
     entregas: [],
     respostaDaProximaEntrega: null, respostaDoProximoCancelamentoDeEntrega: null, aoRecusarEntrega: null,
+    /** L4a: os aditivos de todas as atas e contratos (cada um aponta para o seu instrumento) e as respostas combinadas das duas funções novas */
+    aditivos: [],
+    respostaDoProximoAditivo: null, respostaDoProximoCancelamentoDeAditivo: null, aoRecusarAditivo: null,
     instrumentos: [
       { ...base, id: ATA, licitacao_id: V[0].id, tipo: 'ata_srp', numero: '001/2026', orgao_gerenciador: 'Órgão Alfa Teste', empresa: 'ACN', vigencia_fim: dia(200), situacao: 'em_vigor',
         aceita_adesao: true, limite_adesao_pct: 50, limite_adesoes_total_x: 2, historico: [{ em: STAMP0, por: 'Fulano', acao: 'criado' }] },
@@ -124,6 +134,8 @@ function novoServidor({ veValores = true } = {}) {
     ve_valores: S.veValores,
     itens: S.itens.filter(i => i.instrumento_id === id).sort((a, b) => a.ordem - b.ordem).map(semPreco),
     empenhos: S.empenhos.filter(e => e.instrumento_id === id).map(e => ({ ...e, linhas: e.linhas.map(semPreco), entregas: S.entregas.filter(g => g.empenho_id === e.id).sort((a, b) => a.numero - b.numero) })),
+    // L4a: a leitura da página traz os aditivos (com as linhas dos de quantidade); sem eles a tela diz que o banco não respondeu o esperado
+    aditivos: S.aditivos.filter(a => a.instrumento_id === id).sort((a, b) => a.numero - b.numero),
   });
   // a mesma conta da função `licitacao_instrumentos_saldos` (só os itens ativos); a L3b acrescentou o resumo das entregas (empenho ATIVO com item por entregar, atrasado, e o prazo mais antigo dos em aberto)
   S.saldos = () => S.instrumentos.map(ins => {
@@ -295,6 +307,80 @@ function novoServidor({ veValores = true } = {}) {
       anotar(g.instrumento_id, `cancelou a entrega ${g.numero} do empenho ${emp.numero_ne} (${c.p_motivo}); o que ela tinha entregue voltou a faltar`, 'entrega_cancelada');
       return { body: { ok: true, id: g.id, atualizado_em: g.atualizado_em } };
     }
+    // ── L4a: os aditivos (o que o banco faz: o de prazo troca o fim da vigência da ata, o de quantidade soma ou tira da quantidade registrada de cada item; os textos do histórico são os do SQL) ──
+    if (/\/rest\/v1\/rpc\/licitacao_aditivo_gravar/.test(url)) {
+      const c = JSON.parse(corpo); S.chamadas.push({ funcao: 'aditivo', corpo: c });
+      if (S.respostaDoProximoAditivo) {
+        const r = S.respostaDoProximoAditivo; S.respostaDoProximoAditivo = null;
+        if (S.aoRecusarAditivo) { const f = S.aoRecusarAditivo; S.aoRecusarAditivo = null; f(); }
+        return { body: r };
+      }
+      const d = c.p_dados;
+      if (c.p_id === null) {
+        const ins = S.instrumentos.find(i => i.id === d.instrumento_id);
+        const numero = 1 + Math.max(0, ...S.aditivos.filter(a => a.instrumento_id === ins.id).map(a => a.numero));
+        const n = 90 + S.aditivos.length, agora = carimbo();
+        const rotulo = `aditivo ${numero}${d.identificacao ? ` "${d.identificacao}"` : ''}`;
+        const novo = {
+          id: aid(n), instrumento_id: ins.id, numero, tipo: d.tipo, identificacao: d.identificacao || null, data_assinatura: d.data_assinatura || null, observacao: d.observacao || null,
+          vigencia_fim_anterior: null, vigencia_fim_nova: null, situacao: 'ativo', motivo_cancelamento: null, cancelado_em: null, cancelado_por_nome: null,
+          historico: [{ em: agora, por: 'ZZTESTE', acao: 'criado' }], criado_por_nome: 'ZZTESTE', criado_em: agora, atualizado_por_nome: 'ZZTESTE', atualizado_em: agora, linhas: [],
+        };
+        const avisos = [];
+        if (d.tipo === 'prazo') {
+          novo.vigencia_fim_anterior = ins.vigencia_fim; novo.vigencia_fim_nova = d.vigencia_fim_nova;
+          if (!ins.prorrogavel) avisos.push({ codigo: 'nao_prorrogavel', texto: 'Esta ata ou contrato está marcado como NÃO prorrogável; o aditivo foi registrado mesmo assim.' });
+          anotar(ins.id, `registrou o ${rotulo} (prazo): a vigência passou de ${br(ins.vigencia_fim)} para ${br(d.vigencia_fim_nova)}`, 'aditivo');
+          ins.vigencia_fim = d.vigencia_fim_nova; ins.atualizado_em = carimbo();
+        } else {
+          let acrescimo = false; const textos = [];
+          d.itens.forEach((it, k) => {
+            const x = S.itens.find(i => i.id === it.item_id);
+            const variacao = Number(it.variacao), antes = x.quantidade_registrada, depois = Math.round((antes + variacao) * 1000) / 1000;
+            x.quantidade_registrada = depois; x.atualizado_em = carimbo();
+            if (variacao > 0) acrescimo = true;
+            novo.linhas.push({ id: alid(n * 10 + k), aditivo_id: novo.id, item_id: x.id, variacao, quantidade_antes: antes, quantidade_depois: depois, criado_em: agora });
+            textos.push(`item ${x.numero || x.ordem}: ${variacao > 0 ? '+' : '-'}${qtdTexto(Math.abs(variacao))} ${x.unidade} (${qtdTexto(antes)} → ${qtdTexto(depois)})`);
+          });
+          if (acrescimo && ins.tipo === 'ata_srp') avisos.push({ codigo: 'acrescimo_em_ata', texto: 'Numa ata de registro de preços o acréscimo de quantidade costuma ser vedado: confira se este aditivo é cabível. Ele foi registrado.' });
+          anotar(ins.id, `registrou o ${rotulo} (quantidade): ${textos.slice(0, 6).join('; ')}${textos.length > 6 ? `; e mais ${textos.length - 6}` : ''}`, 'aditivo');
+        }
+        S.aditivos.push(novo);
+        return { body: { ok: true, id: novo.id, numero, atualizado_em: agora, avisos } };
+      }
+      // a correção só mexe nos três textos (o que o aditivo FEZ não se edita)
+      const a = S.aditivos.find(x => x.id === c.p_id), ins = S.instrumentos.find(i => i.id === a.instrumento_id);
+      const mudou = [];
+      if ((d.identificacao || null) !== (a.identificacao || null)) mudou.push('identificação');
+      if ((d.data_assinatura || null) !== (a.data_assinatura || null)) mudou.push('data de assinatura');
+      if ((d.observacao || null) !== (a.observacao || null)) mudou.push('observação');
+      if (!mudou.length) return { body: { ok: true, id: a.id, numero: a.numero, atualizado_em: a.atualizado_em, sem_mudanca: true } };
+      Object.assign(a, { identificacao: d.identificacao || null, data_assinatura: d.data_assinatura || null, observacao: d.observacao || null, atualizado_em: carimbo(), atualizado_por_nome: 'ZZTESTE' });
+      a.historico = [...a.historico, { em: carimbo(), por: 'ZZTESTE', acao: 'editado', campos: mudou }];
+      anotar(ins.id, `editou o aditivo ${a.numero}: ${mudou.join(', ')}`, 'aditivo_editado');
+      return { body: { ok: true, id: a.id, numero: a.numero, atualizado_em: a.atualizado_em, avisos: [] } };
+    }
+    if (/\/rest\/v1\/rpc\/licitacao_aditivo_cancelar/.test(url)) {
+      const c = JSON.parse(corpo); S.chamadas.push({ funcao: 'cancelar_aditivo', corpo: c });
+      if (S.respostaDoProximoCancelamentoDeAditivo) { const r = S.respostaDoProximoCancelamentoDeAditivo; S.respostaDoProximoCancelamentoDeAditivo = null; return { body: r }; }
+      const a = S.aditivos.find(x => x.id === c.p_id), ins = S.instrumentos.find(i => i.id === a.instrumento_id);
+      const rotulo = `aditivo ${a.numero}${a.identificacao ? ` "${a.identificacao}"` : ''}`;
+      if (a.tipo === 'prazo') {
+        anotar(ins.id, `cancelou o ${rotulo} (prazo; ${c.p_motivo}): a vigência voltou de ${br(ins.vigencia_fim)} para ${br(a.vigencia_fim_anterior)}`, 'aditivo_cancelado');
+        ins.vigencia_fim = a.vigencia_fim_anterior; ins.atualizado_em = carimbo();
+      } else {
+        const textos = [];
+        for (const l of a.linhas) {
+          const x = S.itens.find(i => i.id === l.item_id), antes = x.quantidade_registrada, depois = Math.round((antes - l.variacao) * 1000) / 1000;
+          x.quantidade_registrada = depois; x.atualizado_em = carimbo();
+          textos.push(`item ${x.numero || x.ordem}: ${l.variacao > 0 ? '-' : '+'}${qtdTexto(Math.abs(l.variacao))} ${x.unidade} (${qtdTexto(antes)} → ${qtdTexto(depois)})`);
+        }
+        anotar(ins.id, `cancelou o ${rotulo} (quantidade; ${c.p_motivo}): ${textos.slice(0, 6).join('; ')}${textos.length > 6 ? `; e mais ${textos.length - 6}` : ''}`, 'aditivo_cancelado');
+      }
+      Object.assign(a, { situacao: 'cancelado', motivo_cancelamento: c.p_motivo, cancelado_em: '2026-11-30T15:30:00+00:00', cancelado_por_nome: 'ZZTESTE', atualizado_em: carimbo() });
+      a.historico = [...a.historico, { em: carimbo(), por: 'ZZTESTE', acao: 'cancelado', motivo: c.p_motivo }];
+      return { body: { ok: true, id: a.id, atualizado_em: a.atualizado_em } };
+    }
     return null;
   };
   return S;
@@ -444,6 +530,64 @@ const semearEntregas = (S) => {
   // o que o teste acrescenta "por outra pessoa" no meio do cenário (a janela aberta não sabe)
   S.entregaDeOutraPessoa = (empN, itemN, qtd, numero, n) => S.entregas.push(g(n, empN, numero, dia(-1), 'Outra pessoa', null, [[itemN, qtd]]));
 };
+// ── L4a: o que os cenários dos aditivos usam ──
+// Os aditivos da ata (a quantidade registrada dos itens já é a de depois deles: o item 1 era 5 e o aditivo 2 somou 5; o item 2 era 6 e o 3 tirou 1; o item 3 era 200 e o 3 somou 50,5):
+//   1 prazo ativo ("1º Termo Aditivo": ia até dia(-165) e foi a dia(35)) · 2 quantidade ativo (item 1 +5) · 3 quantidade ativo ("2º Termo Aditivo": item 2 −1 e item 3 +50,5)
+//   4 quantidade CANCELADO (item 2 +2, "Lançado na ata errada") · 5 prazo ativo (de dia(35) a dia(200), o fim da vigência de hoje da ata).
+// O contrato não tem aditivo nenhum.
+const semearAditivos = (S) => {
+  const l = (n, k, itemN, variacao, antes) => ({ id: alid(n * 10 + k), aditivo_id: aid(n), item_id: iid(itemN), variacao, quantidade_antes: antes, quantidade_depois: Math.round((antes + variacao) * 1000) / 1000, criado_em: STAMP_A });
+  const a = (n, tipo, extra, linhas = []) => ({
+    id: aid(n), instrumento_id: ATA, numero: n, tipo, identificacao: null, data_assinatura: null, observacao: null, vigencia_fim_anterior: null, vigencia_fim_nova: null,
+    situacao: 'ativo', motivo_cancelamento: null, cancelado_em: null, cancelado_por_nome: null,
+    historico: [{ em: STAMP_A, por: 'Fulano', acao: 'criado' }], criado_por_nome: 'Fulano', criado_em: STAMP_A, atualizado_por_nome: 'Fulano', atualizado_em: STAMP_A,
+    linhas, ...extra,
+  });
+  S.aditivos = [
+    a(1, 'prazo', { identificacao: '1º Termo Aditivo', data_assinatura: dia(-170), observacao: 'Prorrogação por 12 meses', vigencia_fim_anterior: dia(-165), vigencia_fim_nova: dia(35) }),
+    a(2, 'quantidade', { data_assinatura: dia(-60) }, [l(2, 0, 1, 5, 5)]),
+    a(3, 'quantidade', { identificacao: '2º Termo Aditivo', observacao: 'Ajuste do kit e do cabo' }, [l(3, 0, 2, -1, 6), l(3, 1, 3, 50.5, 200)]),
+    a(4, 'quantidade', { situacao: 'cancelado', motivo_cancelamento: 'Lançado na ata errada', cancelado_em: '2026-11-25T14:00:00+00:00', cancelado_por_nome: 'Beltrano',
+      historico: [{ em: STAMP_A, por: 'Fulano', acao: 'criado' }, { em: '2026-11-25T14:00:00+00:00', por: 'Beltrano', acao: 'cancelado', motivo: 'Lançado na ata errada' }] }, [l(4, 0, 2, 2, 5)]),
+    a(5, 'prazo', { vigencia_fim_anterior: dia(35), vigencia_fim_nova: dia(200) }),
+  ];
+};
+// o oráculo da sugestão "mais 12 meses" (a conta do Postgres: `date + interval 'N months'`, o dia 31 que cai num mês curto vai para o último dia dele); a regra da tela tem teste próprio
+const maisMeses = (iso, n) => {
+  const [y, m, d] = iso.split('-').map(Number); const total = y * 12 + (m - 1) + n; const ano = Math.floor(total / 12), mes = total - ano * 12;
+  const ultimo = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate();
+  return `${String(ano).padStart(4, '0')}-${String(mes + 1).padStart(2, '0')}-${String(Math.min(d, ultimo)).padStart(2, '0')}`;
+};
+const NOVO_ADITIVO = '[role=dialog][aria-label="Registrar aditivo"]';
+/** A janela de um aditivo que já existe: o nome é o título (`Aditivo 3 "2º Termo Aditivo"`, com " · cancelado" no cancelado); as aspas do título vão dentro do seletor, por isso as aspas simples. */
+const JANELA_DO_ADITIVO = (titulo) => `[role=dialog][aria-label='${titulo}']`;
+/** O botão "Abrir" (ou "Ver", se está cancelado) da linha do aditivo `numero` na tabela da aba Histórico. */
+const abrirAditivoDaLista = async (page, numero, janela) => {
+  await page.evaluate((n) => {
+    const tr = [...document.querySelectorAll('.acn-ct-painel tbody tr')].find(x => new RegExp('^Aditivo ' + n + '(\\s|$)').test(x.children[0].innerText.trim())); if (!tr) throw new Error('aditivo não achado na lista: ' + n);
+    [...tr.querySelectorAll('button')].find(b => /^(Abrir|Ver)$/.test(b.innerText.trim())).click();
+  }, numero);
+  await page.waitForSelector(janela, { timeout: 20000 }); await espera(400);
+};
+/** As linhas da tabela do aditivo de quantidade (a janela de registrar): o texto de cada célula, o sentido e a quantidade digitados e se a linha está marcada como problema. */
+const linhasDoAditivoNovo = (page) => page.evaluate((s) => {
+  const d = document.querySelector(s); if (!d) return null;
+  return [...d.querySelectorAll('tbody tr')].map(tr => { const sel = tr.querySelector('select'), inp = tr.querySelector('input'); return { cls: tr.className, c: [...tr.children].map(td => td.innerText.replace(/\s+/g, ' ').trim()), sentido: sel ? sel.value : null, qtd: inp ? inp.value : null, invalido: inp ? inp.getAttribute('aria-invalid') : null }; });
+}, NOVO_ADITIVO);
+// a mesma ideia do `lerFormDeEntrega`: foco, campos sem rótulo, rótulos, legendas e cabeçalhos da janela do aditivo
+const lerJanelaDoAditivo = (page, seletor) => page.evaluate((s) => {
+  const d = document.querySelector(s); if (!d) return null;
+  const semLabel = [...d.querySelectorAll('input,select,textarea')].filter(c => !c.getAttribute('aria-label') && (!c.id || !d.querySelector('label[for="' + c.id + '"]')) && c.type !== 'checkbox').length;
+  return {
+    foco: document.activeElement === d, semLabel,
+    lab: [...d.querySelectorAll('label')].map(x => x.textContent.replace(/\s+/g, ' ').trim()),
+    legendas: [...d.querySelectorAll('legend')].map(x => x.innerText.trim()),
+    th: [...d.querySelectorAll('thead th')].map(t => t.textContent.trim()),
+    larga: d.classList.contains('acn-ct-form-larga'),
+    rodape: [...d.querySelectorAll('.acn-modal-rodape button')].map(b => ({ t: b.innerText.replace(/\s+/g, ' ').trim(), off: b.disabled, title: b.getAttribute('title') || '' })),
+    todosTravados: [...d.querySelectorAll('fieldset input, fieldset select, fieldset textarea')].every(c => c.matches(':disabled')),
+  };
+}, seletor);
 // clica no chip `texto` do grupo `grupo` (os grupos "Mostrar", "Origem" e "Entrega" repetem o rótulo "Todas": o botão sozinho não diz qual)
 const clicarChip = (page, grupo, texto, dentro = '.acn-ct-painel') => page.evaluate((g, t, d) => {
   const el = [...document.querySelector(d).querySelectorAll('[role="group"]')].find(x => x.getAttribute('aria-label') === g);
@@ -1432,6 +1576,578 @@ const lerAlertas = (page) => page.evaluate(() => { try { return JSON.parse(sessi
       confere('abrir a página troca o endereço pelo dela (o filtro não vai junto)', (await hash(page)) === `#/licitacoes/contrato/${ATA}`, await hash(page));
       await page.goBack(); await esperarLista();
       confere('Voltar devolve a lista COM o filtro da barra ("?entrega=atrasadas") e só a ata', (await hash(page)) === '#/licitacoes/contratos-atas?entrega=atrasadas' && JSON.stringify(await nomes()) === JSON.stringify(['Ata 001/2026']), `${await hash(page)} ${JSON.stringify(await nomes())}`);
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor(); semearAditivos(S);
+    await cenario('A1 Histórico, leitura: o alto da página, os números, os filtros, a tabela dos aditivos e a quantidade do edital em "Itens e saldo"', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      const dados = await page.$eval('.acn-ct-dados', e => e.innerText.replace(/\s+/g, ' '));
+      confere('o alto da página diz que a ata foi prorrogada (e até quando ia) e resume os aditivos: 2 prorrogações · 2 de quantidade',
+        new RegExp(`Vigência até ${br(dia(200))} · prorrogada \\(ia até ${br(dia(-165))}\\)`).test(dados) && /Aditivos 2 prorrogações · 2 de quantidade/.test(dados), dados);
+      confere('ao abrir não há faixa de aviso de aditivo (só aparece depois de gravar) nem a de vigência vencida', !(await faixasVermelhas(page, '.acn-ct-pagina')).some(t => /gravado, mas atenção|A vigência acabou/.test(t)));
+      await clicarAbaDeDentro(page, 'Histórico'); await espera(500);
+      const abas = await abasDeDentro(page);
+      confere('a aba "Histórico" está ativa e as cinco abas de dentro continuam lá', abas.length === 5 && abas[4].r === 'Histórico' && abas[4].ativa, JSON.stringify(abas));
+      const k = await kpis(page);
+      confere('número 1: 4 aditivos ativos (2 prorrogações · 2 de quantidade · 1 cancelado)', k.length === 3 && k[0].rot === 'Aditivos ativos' && k[0].val === '4' && k[0].sub === '2 prorrogações · 2 de quantidade · 1 cancelado', JSON.stringify(k[0]));
+      confere('número 2: o fim da vigência de hoje e "prorrogada 2 vezes: ia até …"', k[1].rot === 'Fim da vigência' && k[1].val === br(dia(200)) && k[1].sub === `prorrogada 2 vezes: ia até ${br(dia(-165))}`, JSON.stringify(k[1]));
+      confere('número 3: 3 itens com aditivo (só os de quantidade ATIVOS contam: o cancelado já foi desfeito) e "2 aditivos de quantidade em vigor"', k[2].rot === 'Itens com aditivo' && k[2].val === '3' && k[2].sub === '2 aditivos de quantidade em vigor', JSON.stringify(k[2]));
+      const cm = await chips(page, 'Mostrar'), ct = await chips(page, 'Tipo');
+      confere('filtro "Mostrar": Ativos 4 (marcado), Cancelados 1 e Todos 5', !!cm && JSON.stringify(cm.map(x => x.t)) === JSON.stringify(['Ativos 4', 'Cancelados 1', 'Todos 5']) && cm[0].on && !cm[1].on && !cm[2].on, JSON.stringify(cm));
+      confere('filtro "Tipo": Todos (marcado), Prazo 2 e Quantidade 2', !!ct && JSON.stringify(ct.map(x => x.t)) === JSON.stringify(['Todos', 'Prazo 2', 'Quantidade 2']) && ct[0].on, JSON.stringify(ct));
+      const cab = await cabecalhos(page, 'Aditivo');
+      confere('a tabela tem cabeçalhos de uma palavra (a de celular vira cartões): Aditivo · Tipo · Mudança · Assinado · Registrado · Situação · Ações', JSON.stringify(cab) === JSON.stringify(['Aditivo', 'Tipo', 'Mudança', 'Assinado', 'Registrado', 'Situação', 'Ações']), JSON.stringify(cab));
+      const t0 = await linhasDaTabela(page, 'Aditivo');
+      confere('os ativos vêm do mais novo para o mais antigo (5, 3, 2, 1): tipo, o que mudou, assinatura, quem registrou, situação e o botão "Abrir"',
+        !!t0 && t0.length === 4 && JSON.stringify(t0.map(r => r.celulas[0])) === JSON.stringify(['Aditivo 5', 'Aditivo 3 2º Termo Aditivo', 'Aditivo 2', 'Aditivo 1 1º Termo Aditivo'])
+        && t0[0].celulas[1] === 'Prazo' && t0[0].celulas[2] === `Vigência: ${br(dia(35))} → ${br(dia(200))}` && t0[0].celulas[3] === '—'
+        && t0[1].celulas[1] === 'Quantidade' && t0[1].celulas[2] === '2 itens: item 2 -1, item 3 +50,5'
+        && t0[2].celulas[2] === '1 item: item 1 +5' && t0[2].celulas[3] === br(dia(-60))
+        && t0[3].celulas[2] === `Vigência: ${br(dia(-165))} → ${br(dia(35))}` && t0[3].celulas[3] === br(dia(-170))
+        && t0.every(r => r.celulas[4] === '22/11/2026 Fulano' && r.celulas[5] === 'Ativo' && r.celulas[6] === 'Abrir'), JSON.stringify(t0));
+      confere('a contagem diz "4 aditivos" e o quadro quebra a ata em uma lista e o histórico dela', (await page.$eval('.acn-ct-painel .acn-ct-contagem', e => e.innerText.trim())) === '4 aditivos' && (await page.$$eval('.acn-ct-painel .acn-ct-subtitulo', es => es.map(e => e.innerText.trim()))).join('|') === 'Aditivos da ata|Histórico da ata');
+      const bs = await botoes(page, '.acn-ct-painel');
+      confere('quem pode editar vê o botão "Registrar aditivo" ligado e o de "Ler os aditivos de novo"', bs.some(b => b.t === 'Registrar aditivo' && !b.off) && (await page.$('.acn-ct-painel [aria-label="Ler os aditivos de novo"]')) !== null, JSON.stringify(bs));
+      await foto(page, 'aditivos_historico');
+      await clicarChip(page, 'Mostrar', 'Todos 5'); await espera(300);
+      const t1 = await linhasDaTabela(page, 'Aditivo');
+      const dica = await page.evaluate(() => { const tr = [...document.querySelectorAll('.acn-ct-painel tbody tr')].find(x => x.children[0].innerText.trim() === 'Aditivo 4'); const el = tr && tr.children[5].querySelector('[title]'); return el ? el.getAttribute('title') : null; });
+      confere('"Todos 5" traz também o cancelado (aditivo 4): linha apagada, selo "Cancelado" com o motivo na dica e o botão "Ver" no lugar de "Abrir"',
+        t1.length === 5 && t1[1].celulas[0] === 'Aditivo 4' && /acn-ct-retirado/.test(t1[1].cls) && t1[1].celulas[5] === 'Cancelado' && t1[1].celulas[6] === 'Ver' && dica === 'Lançado na ata errada', JSON.stringify({ t1: t1.map(r => r.celulas), dica }));
+      await clicarChip(page, 'Mostrar', 'Cancelados 1'); await espera(300);
+      const t2 = await linhasDaTabela(page, 'Aditivo');
+      confere('"Cancelados 1" deixa só o aditivo 4, a contagem diz "1 aditivo de 5" e aparece o "Limpar filtros"', t2.length === 1 && t2[0].celulas[0] === 'Aditivo 4' && (await page.$eval('.acn-ct-painel .acn-ct-contagem', e => e.innerText.trim())) === '1 aditivo de 5' && (await botoes(page, '.acn-ct-painel')).some(b => b.t === 'Limpar filtros'), JSON.stringify(t2));
+      await clicarChip(page, 'Mostrar', 'Ativos 4'); await clicarChip(page, 'Tipo', 'Prazo 2'); await espera(300);
+      const t3 = await linhasDaTabela(page, 'Aditivo');
+      confere('"Prazo" deixa as duas prorrogações (5 e 1) e a contagem diz "2 aditivos de 5"', t3.length === 2 && t3[0].celulas[0] === 'Aditivo 5' && t3[1].celulas[0] === 'Aditivo 1 1º Termo Aditivo' && (await page.$eval('.acn-ct-painel .acn-ct-contagem', e => e.innerText.trim())) === '2 aditivos de 5', JSON.stringify(t3));
+      await clicarChip(page, 'Tipo', 'Quantidade 2'); await clicarChip(page, 'Mostrar', 'Cancelados 1'); await espera(300);
+      const t4 = await linhasDaTabela(page, 'Aditivo');
+      confere('"Quantidade" com "Cancelados" deixa o aditivo 4; trocar para "Prazo" nos cancelados não deixa nenhum e a tela diz "Nenhum aditivo com os filtros de agora."', t4.length === 1 && t4[0].celulas[0] === 'Aditivo 4', JSON.stringify(t4));
+      await clicarChip(page, 'Tipo', 'Prazo 0'); await espera(300);
+      confere('nenhum prazo cancelado: a tela diz "Nenhum aditivo com os filtros de agora." e não confunde com "nenhum aditivo registrado"', /Nenhum aditivo com os filtros de agora\./.test(await page.$eval('.acn-ct-painel', e => e.innerText)) && !/Nenhum aditivo registrado ainda/.test(await page.$eval('.acn-ct-painel', e => e.innerText)));
+      await clicarBotao(page, 'Limpar filtros', '.acn-ct-painel'); await espera(300);
+      confere('"Limpar filtros" volta aos 4 ativos e o botão some', (await linhasDaTabela(page, 'Aditivo')).length === 4 && !(await botoes(page, '.acn-ct-painel')).some(b => b.t === 'Limpar filtros'));
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(500);
+      const it = (await linhasDaTabela(page, 'Nº')).map(r => r.celulas);
+      const de = (n) => it.find(c => c[0] === n);
+      confere('em "Itens e saldo" a quantidade registrada traz embaixo o que veio do edital e o que os aditivos mudaram (item 1 "edital 5 · aditivos +5", item 2 "edital 6 · aditivos -1", item 3 "edital 200 · aditivos +50,5"); o cancelado não conta',
+        !!de('1') && de('1')[3] === '10 edital 5 · aditivos +5' && de('2')[3] === '5 edital 6 · aditivos -1' && de('3')[3] === '250,5 edital 200 · aditivos +50,5' && (!de('4') || de('4')[3] === '3'), JSON.stringify(it));
+      confere('o saldo segue a quantidade de agora: item 1 registrada 10, empenhada 7, saldo 3', de('1')[4] === '7' && de('1')[5] === '3', JSON.stringify(de('1')));
+      confere('nada foi gravado só por ler', gravadas(gravacoes).length === 0, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor(); semearAditivos(S);
+    await cenario('A2 Registrar a prorrogação (aditivo de prazo): a sugestão de 12 meses, o que a tela recusa, o aviso de "não prorrogável", o que vai ao banco e a página relida', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      await clicarAbaDeDentro(page, 'Histórico'); await espera(400);
+      await clicarBotao(page, 'Registrar aditivo', '.acn-ct-painel');
+      await page.waitForSelector(NOVO_ADITIVO, { timeout: 20000 }); await espera(500);
+      let j = await lerJanelaDoAditivo(page, NOVO_ADITIVO);
+      confere('a janela abre com o foco nela, só o grupo "O que o aditivo muda" (os dados do aditivo esperam o tipo) e o botão "Registrar aditivo" desligado', !!j && j.foco && JSON.stringify(j.legendas) === JSON.stringify(['O que o aditivo muda']) && j.rodape.some(b => b.t === 'Registrar aditivo' && b.off) && j.rodape.some(b => b.t === 'Cancelar' && !b.off), JSON.stringify(j));
+      const ch0 = await chips(page, 'Tipo do aditivo', NOVO_ADITIVO);
+      confere('os dois tipos são chips e nenhum vem marcado: "Prazo (prorrogação)" e "Quantidade (acréscimo ou supressão)"', !!ch0 && JSON.stringify(ch0.map(x => x.t)) === JSON.stringify(['Prazo (prorrogação)', 'Quantidade (acréscimo ou supressão)']) && ch0.every(x => !x.on), JSON.stringify(ch0));
+      await clicarChip(page, 'Tipo do aditivo', 'Prazo (prorrogação)', NOVO_ADITIVO); await espera(400);
+      j = await lerJanelaDoAditivo(page, NOVO_ADITIVO);
+      confere('escolhido o prazo aparecem "Nova vigência" e "Dados do aditivo"; a janela segue estreita e todo campo tem rótulo', JSON.stringify(j.legendas) === JSON.stringify(['O que o aditivo muda', 'Nova vigência', 'Dados do aditivo']) && !j.larga && j.semLabel === 0
+        && ['Fim da vigência de hoje', 'Novo fim da vigência *', 'Identificação (opcional)', 'Data de assinatura', 'Observação'].every(r => j.lab.includes(r)) && j.rodape.some(b => b.t === 'Registrar aditivo' && !b.off), JSON.stringify(j));
+      const sHoje = await campo(page, 'Fim da vigência de hoje', NOVO_ADITIVO);
+      confere('o fim da vigência de hoje vem escrito e só para leitura', (await page.$eval(sHoje, e => ({ v: e.value, ro: e.readOnly }))).v === br(dia(200)) && (await page.$eval(sHoje, e => e.readOnly)) === true);
+      confere('a ata é "não prorrogável": a tela avisa em vermelho e diz que grava mesmo assim', (await faixasVermelhas(page, NOVO_ADITIVO)).some(t => /marcado como NÃO prorrogável/.test(t) && /Isto só avisa: o aditivo grava mesmo assim\./.test(t)), JSON.stringify(await faixasVermelhas(page, NOVO_ADITIVO)));
+      const sug = maisMeses(dia(200), 12);
+      const texto0 = await page.$eval(NOVO_ADITIVO, e => e.innerText.replace(/\s+/g, ' '));
+      confere('ao lado do campo a tela sugere "Mais 12 meses seria …" com o botão "Usar essa data"', texto0.includes(`Mais 12 meses seria ${br(sug)}.`) && (await botoes(page, NOVO_ADITIVO)).some(b => b.t === 'Usar essa data'), texto0.slice(0, 600));
+      const salvar = () => clicarBotao(page, 'Registrar aditivo', `${NOVO_ADITIVO} .acn-modal-rodape`);
+      const nada = () => chamadas(S, 'aditivo').length === 0 && gravadas(gravacoes).length === 0;
+      await salvar(); await espera(400);
+      confere('sem a nova data a tela recusa ("Diga até quando vai a nova vigência.") e NADA vai ao banco', (await faixasVermelhas(page, NOVO_ADITIVO)).some(t => /Diga até quando vai a nova vigência\./.test(t)) && nada(), JSON.stringify(await faixasVermelhas(page, NOVO_ADITIVO)));
+      await clicarBotao(page, 'Usar essa data', NOVO_ADITIVO); await espera(300);
+      const sNova = await campo(page, 'Novo fim da vigência *', NOVO_ADITIVO);
+      confere('"Usar essa data" põe a sugestão no campo e a sugestão sai de cena', (await page.$eval(sNova, e => e.value)) === sug && !(await botoes(page, NOVO_ADITIVO)).some(b => b.t === 'Usar essa data'), await page.$eval(sNova, e => e.value));
+      await definir(page, sNova, dia(200)); await salvar(); await espera(400);
+      confere('uma data que não é depois da vigência de hoje é recusada na tela, dizendo as duas datas', (await faixasVermelhas(page, NOVO_ADITIVO)).some(t => t.includes(`A nova vigência (${br(dia(200))}) tem de ser depois da atual (${br(dia(200))}).`)) && nada(), JSON.stringify(await faixasVermelhas(page, NOVO_ADITIVO)));
+      await definir(page, sNova, maisMeses(dia(200), 121)); await salvar(); await espera(400);
+      confere('uma data a mais de 10 anos da atual é recusada ("confira o ano")', (await faixasVermelhas(page, NOVO_ADITIVO)).some(t => /está a mais de 10 anos da atual: confira o ano\./.test(t)) && nada(), JSON.stringify(await faixasVermelhas(page, NOVO_ADITIVO)));
+      await definir(page, sNova, sug);
+      const sData = await campo(page, 'Data de assinatura', NOVO_ADITIVO);
+      await definir(page, sData, dia(3)); await salvar(); await espera(400);
+      confere('data de assinatura no futuro é recusada ("Confira o dia")', (await faixasVermelhas(page, NOVO_ADITIVO)).some(t => /A data de assinatura do aditivo é no futuro\. Confira o dia\./.test(t)) && nada(), JSON.stringify(await faixasVermelhas(page, NOVO_ADITIVO)));
+      await definir(page, sData, dia(-1));
+      await digitar(page, 'Identificação (opcional)', '3º Termo Aditivo', NOVO_ADITIVO);
+      await digitar(page, 'Observação', 'Prorrogação de teste', NOVO_ADITIVO);
+      await foto(page, 'aditivo_prazo');
+      await salvar();
+      await esperarSumir(page, NOVO_ADITIVO); await espera(300);
+      const ch = chamadas(S, 'aditivo');
+      confere('o que vai ao banco: aditivo novo (sem código e sem carimbo), a ata, o tipo, os textos e SÓ a vigência nova (nada de itens)', ch.length === 1 && ch[0].corpo.p_id === null && ch[0].corpo.p_atualizado_em === null
+        && JSON.stringify(ch[0].corpo.p_dados) === JSON.stringify({ instrumento_id: ATA, tipo: 'prazo', identificacao: '3º Termo Aditivo', data_assinatura: dia(-1), observacao: 'Prorrogação de teste', vigencia_fim_nova: sug }), JSON.stringify(ch));
+      confere('uma só gravação, pela função do banco', gravadas(gravacoes).length === 1 && /licitacao_aditivo_gravar/.test(gravadas(gravacoes)[0].url), JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+      confere('o aviso verde diz que o aditivo 6 foi registrado', (await toasts(page)).some(t => /Aditivo 6 "3º Termo Aditivo" registrado\./.test(t)), JSON.stringify(await toasts(page)));
+      const fp = await faixasVermelhas(page, '.acn-ct-pagina');
+      confere('a página mostra o aviso do banco (ata não prorrogável) com o botão "Entendi"', fp.some(t => /Aditivo 6 "3º Termo Aditivo": gravado, mas atenção\./.test(t) && /marcado como NÃO prorrogável; o aditivo foi registrado mesmo assim/.test(t)) && (await botoes(page, '.acn-ct-pagina')).some(b => b.t === 'Entendi'), JSON.stringify(fp));
+      await espera(800);
+      const k = await kpis(page);
+      confere('a página releu: 5 aditivos ativos, 3 prorrogações e o fim da vigência novo (o "ia até" segue o do edital)', k[0].val === '5' && /^3 prorrogações · 2 de quantidade/.test(k[0].sub) && k[1].val === br(sug) && k[1].sub === `prorrogada 3 vezes: ia até ${br(dia(-165))}`, JSON.stringify(k));
+      const t = await linhasDaTabela(page, 'Aditivo');
+      confere('o aditivo novo está no alto da lista com o que mudou', t.length === 5 && t[0].celulas[0] === 'Aditivo 6 3º Termo Aditivo' && t[0].celulas[1] === 'Prazo' && t[0].celulas[2] === `Vigência: ${br(dia(200))} → ${br(sug)}` && t[0].celulas[3] === br(dia(-1)), JSON.stringify(t[0]));
+      const h = await page.$eval('.acn-ct-painel', e => e.innerText.replace(/\s+/g, ' '));
+      confere('o histórico da ata registra a prorrogação, sem números de dinheiro', h.includes(`ZZTESTE registrou o aditivo 6 "3º Termo Aditivo" (prazo): a vigência passou de ${br(dia(200))} para ${br(sug)}`) && !/R\$/.test(h), h.slice(-500));
+      const dados = await page.$eval('.acn-ct-dados', e => e.innerText.replace(/\s+/g, ' '));
+      confere('o alto da página mostra o fim novo e "prorrogada"', dados.includes(`Vigência até ${br(sug)} · prorrogada`), dados.slice(0, 220));
+      await clicarBotao(page, 'Entendi', '.acn-ct-pagina'); await espera(300);
+      confere('"Entendi" tira o aviso da página', !(await faixasVermelhas(page, '.acn-ct-pagina')).some(x => /gravado, mas atenção/.test(x)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor(); semearAditivos(S);
+    S.instrumentos.find(i => i.id === CONTRATO).vigencia_fim = dia(-10);   // o contrato venceu há 10 dias e segue "em vigor"
+    await cenario('A3 Vigência vencida: a faixa vermelha oferece "Registrar prorrogação", que abre a janela já no prazo; gravada, a faixa some', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, CONTRATO);
+      const fx = await faixasVermelhas(page, '.acn-ct-pagina');
+      confere('a faixa diz que a vigência acabou e o que fazer (prorrogar ou encerrar)', fx.some(t => t.includes(`A vigência acabou em ${br(dia(-10))} e o instrumento continua "em vigor". Registre a prorrogação (aditivo de prazo) ou encerre.`)), JSON.stringify(fx));
+      confere('o selo do alto diz "venceu há 10 dias"', /venceu há 10 dias/.test(await page.$eval('.acn-ct-selos', e => e.innerText)));
+      await clicarBotao(page, 'Registrar prorrogação', '.acn-ct-pagina');
+      await page.waitForSelector(NOVO_ADITIVO, { timeout: 20000 }); await espera(500);
+      const ch = await chips(page, 'Tipo do aditivo', NOVO_ADITIVO);
+      confere('a janela abre já com "Prazo (prorrogação)" escolhido, o campo da nova vigência à mostra e o fim de hoje escrito', !!ch && ch[0].on && !ch[1].on && (await valorDe(page, 'Fim da vigência de hoje', NOVO_ADITIVO)) === br(dia(-10)), JSON.stringify(ch));
+      const sug = maisMeses(dia(-10), 12);
+      await clicarBotao(page, 'Usar essa data', NOVO_ADITIVO); await espera(300);
+      confere('"Usar essa data" põe a sugestão (mais 12 meses) no campo', (await valorDe(page, 'Novo fim da vigência *', NOVO_ADITIVO)) === sug, await valorDe(page, 'Novo fim da vigência *', NOVO_ADITIVO));
+      await clicarBotao(page, 'Registrar aditivo', `${NOVO_ADITIVO} .acn-modal-rodape`);
+      await esperarSumir(page, NOVO_ADITIVO); await espera(900);
+      const c = chamadas(S, 'aditivo');
+      confere('a gravação leva os textos que ficaram em branco como texto vazio e só a vigência nova', c.length === 1 && c[0].corpo.p_id === null && JSON.stringify(c[0].corpo.p_dados) === JSON.stringify({ instrumento_id: CONTRATO, tipo: 'prazo', identificacao: '', data_assinatura: '', observacao: '', vigencia_fim_nova: sug }), JSON.stringify(c));
+      confere('o aviso verde fala do "Aditivo 1" (sem identificação: só o número)', (await toasts(page)).some(t => /Aditivo 1 registrado\./.test(t)), JSON.stringify(await toasts(page)));
+      const fp = await faixasVermelhas(page, '.acn-ct-pagina');
+      confere('a faixa de vigência vencida some e o selo deixa de dizer "venceu"', !fp.some(t => /A vigência acabou/.test(t)) && !/venceu/.test(await page.$eval('.acn-ct-selos', e => e.innerText)), JSON.stringify(fp));
+      confere('o contrato também é "não prorrogável": o aviso do banco vem na página, com o nome do aditivo', fp.some(t => /Aditivo 1: gravado, mas atenção\./.test(t) && /NÃO prorrogável/.test(t)), JSON.stringify(fp));
+      const dados = await page.$eval('.acn-ct-dados', e => e.innerText.replace(/\s+/g, ' '));
+      confere('o alto da página mostra o fim novo, o fim de antes e o resumo "1 prorrogação"', dados.includes(`Vigência até ${br(sug)} · prorrogada (ia até ${br(dia(-10))})`) && /Aditivos 1 prorrogação(?! ·)/.test(dados), dados.slice(0, 260));
+      await clicarAbaDeDentro(page, 'Histórico'); await espera(400);
+      const t = await linhasDaTabela(page, 'Aditivo');
+      confere('a aba Histórico do contrato lista o aditivo 1 com "Vigência: antes → depois" e as frases dizem "do contrato"', t.length === 1 && t[0].celulas[0] === 'Aditivo 1' && t[0].celulas[2] === `Vigência: ${br(dia(-10))} → ${br(sug)}` && /Aditivos do contrato/.test(await page.$eval('.acn-ct-painel', e => e.innerText)), JSON.stringify(t));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor(); semearAditivos(S);
+    await cenario('A4 Registrar aditivo de quantidade: a prévia ao vivo, o que a tela recusa, o aviso de acréscimo em ata, o que vai ao banco e a quantidade nova em "Itens e saldo"', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      await clicarAbaDeDentro(page, 'Histórico'); await espera(400);
+      await clicarBotao(page, 'Registrar aditivo', '.acn-ct-painel');
+      await page.waitForSelector(NOVO_ADITIVO, { timeout: 20000 }); await espera(500);
+      await clicarChip(page, 'Tipo do aditivo', 'Quantidade (acréscimo ou supressão)', NOVO_ADITIVO); await espera(500);
+      const j = await lerJanelaDoAditivo(page, NOVO_ADITIVO);
+      confere('escolhida a quantidade a janela fica larga, com a tabela dos itens (cabeçalhos de uma palavra) e todo campo com rótulo', !!j && j.larga && JSON.stringify(j.th) === JSON.stringify(['Nº', 'Descrição', 'Un', 'Registrada', 'Empenhada', 'Alteração', 'Quantidade', 'Depois']) && j.semLabel === 0 && j.legendas.includes('O que o aditivo faz com cada item'), JSON.stringify(j));
+      let l = await linhasDoAditivoNovo(page);
+      confere('3 linhas (o item 4, retirado, não recebe aditivo) com a quantidade registrada e a empenhada de agora; "Acrescentar" em todas, nada digitado e "—" na coluna do que sobra',
+        !!l && l.length === 3 && l[0].c.slice(0, 5).join('|') === '1|Carreta reboque para UTV|un|10|7' && l[1].c.slice(0, 5).join('|') === '2|Kit de peças de reposição|cj|5|0' && l[2].c.slice(0, 5).join('|') === '3|Cabo de aço 6 mm|m|250,5|100,25'
+        && l.every(x => x.sentido === 'acrescimo' && x.qtd === '' && x.c[7] === '—'), JSON.stringify(l));
+      const salvar = () => clicarBotao(page, 'Registrar aditivo', `${NOVO_ADITIVO} .acn-modal-rodape`);
+      const nada = () => chamadas(S, 'aditivo').length === 0 && gravadas(gravacoes).length === 0;
+      // a faixa de erro da gravação mora no alto do corpo da janela e fica lá até a próxima tentativa; os problemas e os avisos de ao vivo moram dentro do grupo dos itens: são coisas diferentes e o teste as separa
+      const faixas = () => page.evaluate((s) => [...document.querySelector(s).querySelectorAll('.acn-modal-corpo > .acn-faixa.tom-erro')].map(f => f.innerText.replace(/\s+/g, ' ').trim()), NOVO_ADITIVO);
+      const aoVivo = () => page.evaluate((s) => [...document.querySelector(s).querySelectorAll('fieldset .acn-faixa.tom-erro')].map(f => f.innerText.replace(/\s+/g, ' ').trim()), NOVO_ADITIVO);
+      await salvar(); await espera(400);
+      confere('sem nenhuma quantidade a tela recusa ("Escolha ao menos um item…") e nada vai ao banco', (await faixas()).some(t => /Escolha ao menos um item e diga quanto acrescentar ou suprimir\./.test(t)) && nada(), JSON.stringify(await faixas()));
+      await quantidadeDoItem(page, 1, '0', NOVO_ADITIVO); await espera(300);
+      l = await linhasDoAditivoNovo(page);
+      confere('quantidade 0 deixa a linha em alerta ("número inválido", campo marcado como inválido)', l[0].invalido === 'true' && /acn-linha-alerta/.test(l[0].cls) && /número inválido/.test(l[0].c[7]), JSON.stringify(l[0]));
+      await salvar(); await espera(400);
+      confere('e a gravação é recusada com a frase do item ("não pode ser zero"), sem ir ao banco', (await faixas()).some(t => /Diga quanto acrescentar ou suprimir do Item 1 \(Carreta reboque para UTV\) \(não pode ser zero\)\./.test(t)) && nada(), JSON.stringify(await faixas()));
+      // "Só os que estou alterando": a linha digitada (mesmo a inválida) conta
+      const marca = `${NOVO_ADITIVO} .acn-ct-marca`;
+      confere('a caixa "Só os que estou alterando" conta 1 (a linha com o 0 digitado)', /Só os que estou alterando \(1\)/.test(await page.$eval(marca, e => e.innerText)), await page.$eval(marca, e => e.innerText));
+      await page.click(`${marca} input`); await espera(300);
+      l = await linhasDoAditivoNovo(page);
+      confere('marcada, a tabela mostra só o item 1', l.length === 1 && l[0].c[0] === '1', JSON.stringify(l));
+      await page.click(`${marca} input`); await espera(300);
+      confere('desmarcada, voltam as 3 linhas', (await linhasDoAditivoNovo(page)).length === 3);
+      // a supressão que deixa o item abaixo do que já foi empenhado (7)
+      await page.select(`${NOVO_ADITIVO} select[aria-label="Acrescentar ou suprimir o item 1"]`, 'supressao');
+      await quantidadeDoItem(page, 1, '4', NOVO_ADITIVO); await espera(300);
+      l = await linhasDoAditivoNovo(page);
+      confere('suprimir 4 do item 1 (10 → 6, mas 7 já estão empenhados): a linha fica em alerta, "Depois" mostra 6 e a faixa explica ao vivo', l[0].sentido === 'supressao' && /acn-linha-alerta/.test(l[0].cls) && l[0].invalido === 'true' && l[0].c[7] === '6'
+        && (await aoVivo()).some(t => t.includes('O Item 1 (Carreta reboque para UTV) já tem 7 un empenhadas: a supressão não pode deixar a quantidade registrada abaixo disso.')), JSON.stringify({ l0: l[0], f: await aoVivo() }));
+      await salvar(); await espera(400);
+      confere('gravar assim é recusado na tela, com a frase do banco (LA035) e sem ir ao banco', (await faixas()).some(t => t.includes('O Item 1 (Carreta reboque para UTV) já tem 7 un empenhadas, então a supressão não pode deixar a quantidade registrada abaixo disso.')) && nada(), JSON.stringify(await faixas()));
+      // a busca
+      await digitar(page, 'Procurar item', 'cabo', NOVO_ADITIVO); await espera(300);
+      l = await linhasDoAditivoNovo(page);
+      confere('procurar "cabo" deixa só o item 3 (e o que foi digitado no item 1 continua guardado)', l.length === 1 && l[0].c[0] === '3', JSON.stringify(l));
+      await digitar(page, 'Procurar item', '', NOVO_ADITIVO); await espera(300);
+      confere('apagada a busca, voltam as 3 linhas com o item 1 ainda em "Suprimir 4"', (await linhasDoAditivoNovo(page)).length === 3 && (await linhasDoAditivoNovo(page))[0].qtd === '4');
+      // acertando: item 1 suprime 3 (fica com 7, igual ao empenhado: vale); item 2 suprime tudo (zera); depois suprime 1; item 3 acrescenta 10
+      await quantidadeDoItem(page, 1, '3', NOVO_ADITIVO);
+      await page.select(`${NOVO_ADITIVO} select[aria-label="Acrescentar ou suprimir o item 2"]`, 'supressao');
+      await quantidadeDoItem(page, 2, '5', NOVO_ADITIVO); await espera(300);
+      confere('suprimir tudo do item 2 (5 → 0) é recusado ao vivo: "ficaria com quantidade zero ou negativa"; o item 1 em 7 (igual ao empenhado) já não é problema',
+        (await aoVivo()).some(t => t.includes('O Item 2 (Kit de peças de reposição) ficaria com quantidade zero ou negativa.')) && !(await aoVivo()).some(t => /O Item 1 \(/.test(t)), JSON.stringify(await aoVivo()));
+      await quantidadeDoItem(page, 2, '1', NOVO_ADITIVO);
+      await quantidadeDoItem(page, 3, '10', NOVO_ADITIVO); await espera(300);
+      l = await linhasDoAditivoNovo(page);
+      confere('a prévia mostra o que sobra: item 1 → 7, item 2 → 4 e item 3 → 260,5; nenhuma linha em alerta', l.map(x => x.c[7]).join('|') === '7|4|260,5' && l.every(x => !/acn-linha-alerta/.test(x.cls) && !x.invalido), JSON.stringify(l));
+      const fv = await aoVivo();
+      confere('como é ata de registro de preços e há acréscimo, a tela avisa em vermelho que o acréscimo costuma ser vedado e que grava mesmo assim; sem problema de quantidade', fv.some(t => /Numa ata de registro de preços o acréscimo de quantidade costuma ser vedado/.test(t) && /Isto só avisa: o aditivo grava mesmo assim\./.test(t)) && !fv.some(t => /ficaria com quantidade zero|já tem .* empenhadas/.test(t)), JSON.stringify(fv));
+      await digitar(page, 'Identificação (opcional)', 'Ajuste de quantidades', NOVO_ADITIVO);
+      await definir(page, await campo(page, 'Data de assinatura', NOVO_ADITIVO), dia(-2));
+      await foto(page, 'aditivo_quantidade');
+      await salvar();
+      await esperarSumir(page, NOVO_ADITIVO); await espera(300);
+      const ch = chamadas(S, 'aditivo');
+      confere('o que vai ao banco: o aditivo novo, a ata e SÓ as 3 linhas digitadas, com o sinal na variação ("-3", "-1", "10") e o carimbo que a tela leu de cada item',
+        ch.length === 1 && ch[0].corpo.p_id === null && ch[0].corpo.p_atualizado_em === null && JSON.stringify(ch[0].corpo.p_dados) === JSON.stringify({
+          instrumento_id: ATA, tipo: 'quantidade', identificacao: 'Ajuste de quantidades', data_assinatura: dia(-2), observacao: '',
+          itens: [{ item_id: iid(1), variacao: '-3', item_atualizado_em: STAMP0 }, { item_id: iid(2), variacao: '-1', item_atualizado_em: STAMP0 }, { item_id: iid(3), variacao: '10', item_atualizado_em: STAMP0 }],
+        }), JSON.stringify(ch));
+      confere('uma só gravação, pela função do banco', gravadas(gravacoes).length === 1 && /licitacao_aditivo_gravar/.test(gravadas(gravacoes)[0].url), JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+      confere('o aviso verde diz que o aditivo 6 foi registrado', (await toasts(page)).some(t => /Aditivo 6 "Ajuste de quantidades" registrado\./.test(t)), JSON.stringify(await toasts(page)));
+      const fp = await faixasVermelhas(page, '.acn-ct-pagina');
+      confere('a página mostra o aviso que o banco devolveu (acréscimo em ata) com o botão "Entendi"', fp.some(t => /Aditivo 6 "Ajuste de quantidades": gravado, mas atenção\./.test(t) && /Ele foi registrado\./.test(t)) && (await botoes(page, '.acn-ct-pagina')).some(b => b.t === 'Entendi'), JSON.stringify(fp));
+      await espera(800);
+      const t = await linhasDaTabela(page, 'Aditivo');
+      confere('o aditivo novo está no alto da lista: "3 itens: item 1 -3, item 2 -1, item 3 +10"', t.length === 5 && t[0].celulas[0] === 'Aditivo 6 Ajuste de quantidades' && t[0].celulas[1] === 'Quantidade' && t[0].celulas[2] === '3 itens: item 1 -3, item 2 -1, item 3 +10' && t[0].celulas[3] === br(dia(-2)), JSON.stringify(t[0]));
+      const k = await kpis(page);
+      confere('os números: 5 ativos (2 prorrogações · 3 de quantidade · 1 cancelado) e 3 itens com aditivo (3 aditivos de quantidade em vigor)', k[0].val === '5' && k[0].sub === '2 prorrogações · 3 de quantidade · 1 cancelado' && k[2].val === '3' && k[2].sub === '3 aditivos de quantidade em vigor', JSON.stringify(k));
+      const h = await page.$eval('.acn-ct-painel', e => e.innerText.replace(/\s+/g, ' '));
+      confere('o histórico da ata diz o que mudou, com a quantidade de antes e a de depois, sem dinheiro', h.includes('ZZTESTE registrou o aditivo 6 "Ajuste de quantidades" (quantidade): item 1: -3 un (10 → 7); item 2: -1 cj (5 → 4); item 3: +10 m (250,5 → 260,5)') && !/R\$/.test(h), h.slice(-500));
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(500);
+      const it = (await linhasDaTabela(page, 'Nº')).map(r => r.celulas);
+      const de = (n) => it.find(c => c[0] === n);
+      confere('em "Itens e saldo" a quantidade é a nova e a frase soma todos os aditivos ativos: item 1 "7 · edital 5 · aditivos +2", item 2 "4 · edital 6 · aditivos -2", item 3 "260,5 · edital 200 · aditivos +60,5"',
+        de('1')[3] === '7 edital 5 · aditivos +2' && de('2')[3] === '4 edital 6 · aditivos -2' && de('3')[3] === '260,5 edital 200 · aditivos +60,5', JSON.stringify(it));
+      confere('o saldo novo: o item 1 (registrada 7, empenhada 7) fica esgotado; o item 3 tem saldo 160,25 (260,5 − 100,25)', /^0\b/.test(de('1')[5]) && de('1')[5].includes('Esgotado') && de('3')[5] === '160,25', JSON.stringify({ i1: de('1'), i3: de('3') }));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor(); semearAditivos(S);
+    await cenario('A5 Ver, corrigir os textos e cancelar um aditivo de quantidade: o que a janela mostra, a trava do empenho, o motivo, o que vai ao banco e o efeito desfeito', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      const linhasDe = (sel) => page.evaluate((s) => [...document.querySelector(s).querySelectorAll('tbody tr')].map(tr => [...tr.children].map(td => td.innerText.replace(/\s+/g, ' ').trim())), sel);
+      const rodapeDe = (sel) => page.evaluate((s) => { const b = [...document.querySelector(s).querySelectorAll('.acn-modal-rodape button')].find(x => x.innerText.trim() === 'Cancelar este aditivo'); return b ? { off: b.disabled, title: b.getAttribute('title') || '' } : null; }, sel);
+      const ajudaDe = (sel) => page.evaluate((s) => [...document.querySelector(s).querySelectorAll('.acn-ajuda')].map(a => a.innerText.replace(/\s+/g, ' ')).join(' | '), sel);
+      const historicoDe = (sel) => page.$$eval(`${sel} .acn-ct-historico li`, els => els.map(li => li.innerText.replace(/\s+/g, ' ').trim()));
+      await abrirPagina(page, ATA);
+      await clicarAbaDeDentro(page, 'Histórico'); await espera(400);
+      // ── o aditivo 2 (item 1 +5): não se cancela, porque o item 1 ficaria com 5 e já tem 7 empenhadas ──
+      const J2 = JANELA_DO_ADITIVO('Aditivo 2');
+      await abrirAditivoDaLista(page, 2, J2);
+      const j2 = await lerJanelaDoAditivo(page, J2);
+      confere('abre com o foco nela, "O que o aditivo fez" (Antes · Variação · Depois), os dados e o histórico dele; a janela é larga (tem tabela) e não tem o grupo de escolher o tipo', !!j2 && j2.foco && j2.semLabel === 0 && JSON.stringify(j2.legendas) === JSON.stringify(['O que o aditivo fez', 'Dados do aditivo', 'Histórico do aditivo']) && JSON.stringify(j2.th) === JSON.stringify(['Nº', 'Descrição', 'Un', 'Antes', 'Variação', 'Depois']) && j2.larga, JSON.stringify(j2));
+      confere('a tabela diz o que o aditivo fez: item 1 de 5 para 10 (+5)', JSON.stringify(await linhasDe(J2)) === JSON.stringify([['1', 'Carreta reboque para UTV', 'un', '5', '+5', '10']]), JSON.stringify(await linhasDe(J2)));
+      const b2 = await rodapeDe(J2), a2 = await ajudaDe(J2);
+      confere('"Cancelar este aditivo" fica desligado e diz por quê (o item 1 ficaria abaixo do que já foi empenhado), na dica do botão e no texto da janela',
+        !!b2 && b2.off && b2.title.includes('O Item 1 (Carreta reboque para UTV) já tem 7 un empenhadas, então cancelar este acréscimo deixaria a quantidade registrada abaixo disso. Cancele antes o empenho que passa do que sobraria.') && a2.includes('Este aditivo não pode ser cancelado agora: O Item 1'), JSON.stringify({ b2, a2 }));
+      confere('os textos vêm preenchidos (data de assinatura; identificação e observação vazias) e o histórico do aditivo diz quem o registrou', (await valorDe(page, 'Data de assinatura', J2)) === dia(-60) && (await valorDe(page, 'Identificação (opcional)', J2)) === '' && (await valorDe(page, 'Observação', J2)) === '' && (await historicoDe(J2)).length === 1 && /Fulano registrou o aditivo$/.test((await historicoDe(J2))[0]), JSON.stringify(await historicoDe(J2)));
+      await clicarBotao(page, 'Cancelar', `${J2} .acn-modal-rodape`); await espera(300);
+      confere('"Cancelar" (fechar) sem ter mudado nada fecha sem perguntar e sem gravar', !(await page.$(J2)) && !(await page.$('.acn-dialogo')) && gravadas(gravacoes).length === 0);
+      // ── o aditivo 3: corrigir a observação ──
+      const T3 = 'Aditivo 3 "2º Termo Aditivo"', J3 = JANELA_DO_ADITIVO(T3);
+      await abrirAditivoDaLista(page, 3, J3);
+      confere('o aditivo 3 mostra os dois itens (item 2 de 6 para 5; item 3 de 200 para 250,5) e o cancelar está LIGADO, com a dica de que nada se apaga',
+        JSON.stringify(await linhasDe(J3)) === JSON.stringify([['2', 'Kit de peças de reposição', 'cj', '6', '-1', '5'], ['3', 'Cabo de aço 6 mm', 'm', '200', '+50,5', '250,5']]) && (await rodapeDe(J3)).off === false && (await ajudaDe(J3)).includes('Cancelar desfaz o efeito do aditivo e guarda o motivo; nada se apaga.'), JSON.stringify({ l: await linhasDe(J3), b: await rodapeDe(J3) }));
+      confere('identificação e observação vêm preenchidas', (await valorDe(page, 'Identificação (opcional)', J3)) === '2º Termo Aditivo' && (await valorDe(page, 'Observação', J3)) === 'Ajuste do kit e do cabo');
+      await digitar(page, 'Observação', 'Ajuste do kit e do cabo (corrigido)', J3);
+      await foto(page, 'aditivo_aberto');
+      await clicarBotao(page, 'Salvar alterações', `${J3} .acn-modal-rodape`);
+      await esperarSumir(page, J3); await espera(300);
+      const e1 = chamadas(S, 'aditivo');
+      confere('a correção vai pelo código do aditivo, com o carimbo que a tela leu, e SÓ os três textos (nada de itens nem de vigência)', e1.length === 1 && e1[0].corpo.p_id === aid(3) && e1[0].corpo.p_atualizado_em === STAMP_A
+        && JSON.stringify(e1[0].corpo.p_dados) === JSON.stringify({ identificacao: '2º Termo Aditivo', data_assinatura: '', observacao: 'Ajuste do kit e do cabo (corrigido)' }), JSON.stringify(e1));
+      confere('o aviso verde diz "corrigido" e foi uma só gravação, pela função do banco', (await toasts(page)).some(t => /Aditivo 3 "2º Termo Aditivo" corrigido\./.test(t)) && gravadas(gravacoes).length === 1 && /licitacao_aditivo_gravar/.test(gravadas(gravacoes)[0].url), JSON.stringify({ t: await toasts(page), g: gravadas(gravacoes).map(g => g.url) }));
+      await espera(900);
+      await abrirAditivoDaLista(page, 3, J3);
+      const h3 = await historicoDe(J3);
+      confere('reaberto: a observação nova está lá e o histórico do aditivo tem duas linhas, a nova primeiro ("alterou: observação")', (await valorDe(page, 'Observação', J3)) === 'Ajuste do kit e do cabo (corrigido)' && h3.length === 2 && /ZZTESTE alterou: observação$/.test(h3[0]) && /Fulano registrou o aditivo$/.test(h3[1]), JSON.stringify(h3));
+      await clicarBotao(page, 'Salvar alterações', `${J3} .acn-modal-rodape`);
+      await esperarSumir(page, J3); await espera(300);
+      confere('salvar sem mudar nada vai ao banco, que responde "sem mudança", e o aviso diz "Nada mudou neste aditivo."', chamadas(S, 'aditivo').length === 2 && (await toasts(page)).some(t => /Nada mudou neste aditivo\./.test(t)) && S.aditivos.find(a => a.id === aid(3)).historico.length === 2, JSON.stringify(await toasts(page)));
+      // ── cancelar o aditivo 3 ──
+      await espera(700);
+      await abrirAditivoDaLista(page, 3, J3);
+      await clicarBotao(page, 'Cancelar este aditivo', J3);
+      await esperarPergunta(page);
+      const pergunta = await page.$eval('.acn-dialogo', e => e.innerText.replace(/\s+/g, ' '));
+      confere('a pergunta do cancelamento diz o nome do aditivo, que as quantidades voltam e que a linha fica guardada com o motivo', pergunta.includes('Cancelar o Aditivo 3 "2º Termo Aditivo"?') && pergunta.includes('As quantidades dos itens voltam ao que eram antes dele e a linha continua guardada, com o motivo.'), pergunta);
+      await page.type('.acn-dialogo-campo', 'abc');
+      await clicarBotao(page, 'Confirmar', '.acn-dialogo'); await espera(500);
+      confere('motivo com menos de 5 letras é recusado na tela e NADA vai ao banco', (await faixasVermelhas(page, J3)).some(t => /Diga o motivo do cancelamento \(5 letras ou mais\)\./.test(t)) && chamadas(S, 'cancelar_aditivo').length === 0, JSON.stringify(await faixasVermelhas(page, J3)));
+      await clicarBotao(page, 'Cancelar este aditivo', J3);
+      await esperarPergunta(page);
+      await page.type('.acn-dialogo-campo', 'Lançado na ata errada');
+      const carimboAntes = S.aditivos.find(a => a.id === aid(3)).atualizado_em;
+      await clicarBotao(page, 'Confirmar', '.acn-dialogo');
+      await esperarSumir(page, J3); await espera(300);
+      const cc = chamadas(S, 'cancelar_aditivo');
+      confere('o que vai ao banco: o código, o motivo e o carimbo que a tela leu (o da última correção, não o do começo)', cc.length === 1 && cc[0].corpo.p_id === aid(3) && cc[0].corpo.p_motivo === 'Lançado na ata errada' && cc[0].corpo.p_atualizado_em === carimboAntes && carimboAntes !== STAMP_A, JSON.stringify(cc));
+      confere('o aviso verde diz que as quantidades voltaram', (await toasts(page)).some(t => /Aditivo 3 "2º Termo Aditivo" cancelado: as quantidades voltaram\./.test(t)), JSON.stringify(await toasts(page)));
+      await espera(900);
+      const k = await kpis(page);
+      confere('a página releu: 3 ativos (2 prorrogações · 1 de quantidade · 2 cancelados) e só o item 1 com aditivo', k[0].val === '3' && k[0].sub === '2 prorrogações · 1 de quantidade · 2 cancelados' && k[2].val === '1' && k[2].sub === '1 aditivo de quantidade em vigor', JSON.stringify(k));
+      confere('os ativos agora são 5, 2 e 1', JSON.stringify((await linhasDaTabela(page, 'Aditivo')).map(r => r.celulas[0].split(' ').slice(0, 2).join(' '))) === JSON.stringify(['Aditivo 5', 'Aditivo 2', 'Aditivo 1']));
+      await clicarChip(page, 'Mostrar', 'Cancelados 2'); await espera(300);
+      const JC = JANELA_DO_ADITIVO(T3 + ' · cancelado');
+      await abrirAditivoDaLista(page, 3, JC);
+      const jc = await lerJanelaDoAditivo(page, JC);
+      const faixaC = (await faixasVermelhas(page, JC))[0] || '';
+      confere('o cancelado só se lê: faixa vermelha com quem cancelou e o motivo, todos os campos travados e só o botão "Fechar"', !!jc && /Aditivo cancelado em .* por ZZTESTE\. Motivo: Lançado na ata errada\./.test(faixaC) && jc.todosTravados && JSON.stringify(jc.rodape.map(b => b.t)) === JSON.stringify(['Fechar']), JSON.stringify({ faixaC, jc }));
+      confere('e a tabela dele segue mostrando o que o aditivo tinha feito', JSON.stringify(await linhasDe(JC)) === JSON.stringify([['2', 'Kit de peças de reposição', 'cj', '6', '-1', '5'], ['3', 'Cabo de aço 6 mm', 'm', '200', '+50,5', '250,5']]), JSON.stringify(await linhasDe(JC)));
+      await foto(page, 'aditivo_cancelado');
+      await clicarBotao(page, 'Fechar', `${JC} .acn-modal-rodape`); await espera(300);
+      confere('"Fechar" fecha sem perguntar e sem gravar nada além do que já foi gravado (a correção, o "sem mudança" e o cancelamento: 3 gravações)', !(await page.$(JC)) && gravadas(gravacoes).length === 3, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+      const h = await page.$eval('.acn-ct-painel', e => e.innerText.replace(/\s+/g, ' '));
+      confere('o histórico da ata registra a correção e o cancelamento (com o que as quantidades fizeram na volta), sem dinheiro', h.includes('ZZTESTE editou o aditivo 3: observação') && h.includes('ZZTESTE cancelou o aditivo 3 "2º Termo Aditivo" (quantidade; Lançado na ata errada): item 2: +1 cj (5 → 6); item 3: -50,5 m (250,5 → 200)') && !/R\$/.test(h), h.slice(-600));
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(500);
+      const it = (await linhasDaTabela(page, 'Nº')).map(r => r.celulas);
+      const de = (n) => it.find(c => c[0] === n);
+      confere('em "Itens e saldo" as quantidades voltaram (item 2: 6; item 3: 200) e a frase dos aditivos saiu desses itens; o item 1 segue com a do aditivo 2', de('2')[3] === '6' && de('3')[3] === '200' && de('1')[3] === '10 edital 5 · aditivos +5', JSON.stringify(it));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor(); semearAditivos(S);
+    await cenario('A6 Cancelar a prorrogação: só a mais nova se cancela; a vigência volta e a mais antiga passa a poder ser cancelada; sem prorrogação volta a faixa de vigência vencida', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      const rodapeDe = (sel) => page.evaluate((s) => { const b = [...document.querySelector(s).querySelectorAll('.acn-modal-rodape button')].find(x => x.innerText.trim() === 'Cancelar este aditivo'); return b ? { off: b.disabled, title: b.getAttribute('title') || '' } : null; }, sel);
+      const ajudaDe = (sel) => page.evaluate((s) => [...document.querySelector(s).querySelectorAll('.acn-ajuda')].map(a => a.innerText.replace(/\s+/g, ' ')).join(' | '), sel);
+      const cancelar = async (janela, motivo) => {
+        await clicarBotao(page, 'Cancelar este aditivo', janela);
+        await esperarPergunta(page);
+        await page.type('.acn-dialogo-campo', motivo);
+        await clicarBotao(page, 'Confirmar', '.acn-dialogo');
+        await esperarSumir(page, janela); await espera(900);
+      };
+      await abrirPagina(page, ATA);
+      await clicarAbaDeDentro(page, 'Histórico'); await espera(400);
+      const J1 = JANELA_DO_ADITIVO('Aditivo 1 "1º Termo Aditivo"');
+      await abrirAditivoDaLista(page, 1, J1);
+      const corpo1 = await page.$eval(J1, e => e.innerText.replace(/\s+/g, ' '));
+      confere('o aditivo 1 mostra "Fim da vigência: antes → depois" (sem tabela de itens) e os textos vêm preenchidos', corpo1.includes(`Fim da vigência: ${br(dia(-165))} → ${br(dia(35))}`) && (await valorDe(page, 'Observação', J1)) === 'Prorrogação por 12 meses' && (await valorDe(page, 'Data de assinatura', J1)) === dia(-170) && !(await page.$(`${J1} table`)), corpo1.slice(0, 300));
+      const b1 = await rodapeDe(J1), a1 = await ajudaDe(J1);
+      confere('o cancelar do aditivo 1 fica desligado: há um aditivo de prazo mais novo (o 5)', !!b1 && b1.off && b1.title === 'Há um aditivo de prazo mais novo (o aditivo 5) que parte da vigência deste. Cancele primeiro o mais novo.' && a1.includes('Este aditivo não pode ser cancelado agora: Há um aditivo de prazo mais novo (o aditivo 5)'), JSON.stringify({ b1, a1 }));
+      await clicarBotao(page, 'Cancelar', `${J1} .acn-modal-rodape`); await espera(300);
+      // ── o 5 (o mais novo) se cancela ──
+      const J5 = JANELA_DO_ADITIVO('Aditivo 5');
+      await abrirAditivoDaLista(page, 5, J5);
+      confere('o aditivo 5 pode ser cancelado (o botão está ligado)', (await rodapeDe(J5)).off === false);
+      await cancelar(J5, 'Prorrogação lançada por engano');
+      const c5 = chamadas(S, 'cancelar_aditivo');
+      confere('o que vai ao banco: o aditivo 5, o motivo e o carimbo que a tela leu', c5.length === 1 && c5[0].corpo.p_id === aid(5) && c5[0].corpo.p_motivo === 'Prorrogação lançada por engano' && c5[0].corpo.p_atualizado_em === STAMP_A, JSON.stringify(c5));
+      confere('o aviso verde diz que a vigência voltou', (await toasts(page)).some(t => /Aditivo 5 cancelado: a vigência voltou\./.test(t)), JSON.stringify(await toasts(page)));
+      let k = await kpis(page);
+      const dados = await page.$eval('.acn-ct-dados', e => e.innerText.replace(/\s+/g, ' '));
+      confere('a página releu: o fim da vigência voltou para o do aditivo 1 e agora a ata foi prorrogada uma vez ("ia até" o do edital)', k[0].val === '3' && k[1].val === br(dia(35)) && k[1].sub === `prorrogada uma vez: ia até ${br(dia(-165))}` && dados.includes(`Vigência até ${br(dia(35))} · prorrogada (ia até ${br(dia(-165))})`), JSON.stringify({ k: k.slice(0, 2), dados: dados.slice(0, 200) }));
+      const h = await page.$eval('.acn-ct-painel', e => e.innerText.replace(/\s+/g, ' '));
+      confere('o histórico da ata diz que a vigência voltou de um dia para o outro', h.includes(`ZZTESTE cancelou o aditivo 5 (prazo; Prorrogação lançada por engano): a vigência voltou de ${br(dia(200))} para ${br(dia(35))}`), h.slice(-400));
+      // ── agora o 1 pode ser cancelado ──
+      await abrirAditivoDaLista(page, 1, J1);
+      confere('agora o aditivo 1 é o mais novo e o cancelar está ligado', (await rodapeDe(J1)).off === false);
+      await cancelar(J1, 'Prorrogação sem base legal');
+      confere('cancelar o aditivo 1 também vai pela função do banco, com o carimbo dele', chamadas(S, 'cancelar_aditivo').length === 2 && chamadas(S, 'cancelar_aditivo')[1].corpo.p_id === aid(1), JSON.stringify(chamadas(S, 'cancelar_aditivo')));
+      k = await kpis(page);
+      confere('sem nenhuma prorrogação ativa: "nunca prorrogada · marcada como não prorrogável" e o fim da vigência é o do edital', k[1].val === br(dia(-165)) && k[1].sub === 'nunca prorrogada · marcada como não prorrogável', JSON.stringify(k[1]));
+      const fx = await faixasVermelhas(page, '.acn-ct-pagina');
+      confere('a ata voltou a vencer há muito tempo: a faixa vermelha da vigência vencida volta e oferece "Registrar prorrogação"', fx.some(t => new RegExp(`A vigência acabou em ${br(dia(-165))}`).test(t)) && (await botoes(page, '.acn-ct-pagina')).some(b => b.t === 'Registrar prorrogação'), JSON.stringify(fx));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor(); semearAditivos(S);
+    await cenario('A7 O banco recusa: item mexido por outra pessoa (LA036), aditivo mexido (LA003), ordem dos aditivos de prazo (LA042) e uma recusa comum (LA020): o botão certo em cada caso e o digitado fica', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      const FAIXA_TOPO = '.acn-modal-corpo > .acn-faixa.tom-erro';
+      const topo = (sel) => page.evaluate((s, f) => [...document.querySelector(s).querySelectorAll(f)].map(x => ({ texto: x.innerText.replace(/\s+/g, ' ').trim(), botoes: [...x.querySelectorAll('button')].map(b => b.innerText.trim()) })), sel, FAIXA_TOPO);
+      await abrirPagina(page, ATA);
+      await clicarAbaDeDentro(page, 'Histórico'); await espera(400);
+      // ── 1. item mexido por outra pessoa (LA036) → "Ler os dados de novo": relê SEM fechar e o digitado fica ──
+      await clicarBotao(page, 'Registrar aditivo', '.acn-ct-painel');
+      await page.waitForSelector(NOVO_ADITIVO, { timeout: 20000 }); await espera(500);
+      await clicarChip(page, 'Tipo do aditivo', 'Quantidade (acréscimo ou supressão)', NOVO_ADITIVO); await espera(500);
+      await quantidadeDoItem(page, 1, '1', NOVO_ADITIVO); await espera(300);
+      const NOVA_HORA = '2026-11-30T16:00:00.000001+00:00';
+      S.respostaDoProximoAditivo = { ok: false, codigo: 'LA036', erro: 'Outra pessoa mexeu no item "Carreta reboque para UTV" depois que você abriu. Releia e faça de novo.', reler: true };
+      S.aoRecusarAditivo = () => { const x = S.itens.find(i => i.id === iid(1)); x.quantidade_registrada = 11; x.atualizado_em = NOVA_HORA; };
+      await clicarBotao(page, 'Registrar aditivo', `${NOVO_ADITIVO} .acn-modal-rodape`); await espera(700);
+      let f = await topo(NOVO_ADITIVO);
+      confere('a faixa vermelha traz a frase do banco e SÓ o botão "Ler os dados de novo"; a janela segue aberta', f.length === 1 && /Outra pessoa mexeu no item "Carreta reboque para UTV"/.test(f[0].texto) && f[0].botoes.join('|') === 'Ler os dados de novo' && !!(await page.$(NOVO_ADITIVO)), JSON.stringify(f));
+      let l = await linhasDoAditivoNovo(page);
+      confere('o que foi digitado continua lá (item 1 com 1) e o item ainda mostra a quantidade velha (10): a tela não adivinha', l[0].qtd === '1' && l[0].c[3] === '10', JSON.stringify(l[0]));
+      await clicarBotao(page, 'Ler os dados de novo', `${NOVO_ADITIVO} ${FAIXA_TOPO}`); await espera(1000);
+      l = await linhasDoAditivoNovo(page);
+      confere('"Ler os dados de novo" relê a página SEM fechar a janela: o item 1 agora mostra 11, o 1 digitado continua e a prévia diz 12', !!(await page.$(NOVO_ADITIVO)) && l[0].c[3] === '11' && l[0].qtd === '1' && l[0].c[7] === '12', JSON.stringify(l[0]));
+      await clicarBotao(page, 'Registrar aditivo', `${NOVO_ADITIVO} .acn-modal-rodape`);
+      await esperarSumir(page, NOVO_ADITIVO); await espera(500);
+      const c = chamadas(S, 'aditivo');
+      confere('a segunda tentativa leva o carimbo NOVO do item (o que a releitura trouxe) e grava: o item 1 vira 12', c.length === 2 && c[0].corpo.p_dados.itens[0].item_atualizado_em === STAMP0 && c[1].corpo.p_dados.itens[0].item_atualizado_em === NOVA_HORA
+        && S.aditivos.length === 6 && S.itens.find(i => i.id === iid(1)).quantidade_registrada === 12, JSON.stringify(c.map(x => x.corpo.p_dados.itens)));
+      // ── 2. aditivo mexido por outra pessoa (LA003) → "Fechar e ler de novo" ──
+      await espera(700);
+      const J3 = JANELA_DO_ADITIVO('Aditivo 3 "2º Termo Aditivo"');
+      await abrirAditivoDaLista(page, 3, J3);
+      await digitar(page, 'Observação', 'Mudei isto', J3);
+      S.respostaDoProximoAditivo = { ok: false, codigo: 'LA003', erro: 'Outra pessoa mexeu neste aditivo depois que você abriu. Releia e faça de novo.', reler: true };
+      await clicarBotao(page, 'Salvar alterações', `${J3} .acn-modal-rodape`); await espera(700);
+      f = await topo(J3);
+      const c3 = chamadas(S, 'aditivo')[2];
+      confere('a correção leva o código do aditivo e o carimbo que a tela leu; a recusa mostra a frase do banco e SÓ o botão "Fechar e ler de novo"', !!c3 && c3.corpo.p_id === aid(3) && c3.corpo.p_atualizado_em === STAMP_A && c3.corpo.p_dados.observacao === 'Mudei isto'
+        && f.length === 1 && /Outra pessoa mexeu neste aditivo/.test(f[0].texto) && f[0].botoes.join('|') === 'Fechar e ler de novo', JSON.stringify({ c3, f }));
+      await clicarBotao(page, 'Fechar e ler de novo', `${J3} ${FAIXA_TOPO}`); await espera(1000);
+      confere('"Fechar e ler de novo" fecha a janela e relê a página (a lista tem os 5 ativos: 6, 5, 3, 2 e 1)', !(await page.$(J3)) && (await linhasDaTabela(page, 'Aditivo')).length === 5, JSON.stringify((await linhasDaTabela(page, 'Aditivo') || []).map(r => r.celulas[0])));
+      // ── 3. a ordem dos aditivos de prazo (LA042): "Ler os dados de novo" mesmo quando o banco não pede para reler ──
+      const J5 = JANELA_DO_ADITIVO('Aditivo 5');
+      await abrirAditivoDaLista(page, 5, J5);
+      S.respostaDoProximoCancelamentoDeAditivo = { ok: false, codigo: 'LA042', erro: 'Há um aditivo de prazo mais novo (o aditivo 7) que parte da vigência deste. Cancele primeiro o mais novo.', reler: false };
+      await clicarBotao(page, 'Cancelar este aditivo', J5); await esperarPergunta(page);
+      await page.type('.acn-dialogo-campo', 'Teste da ordem');
+      await clicarBotao(page, 'Confirmar', '.acn-dialogo'); await espera(700);
+      f = await topo(J5);
+      confere('a recusa da ordem (LA042) mostra a frase do banco e o botão "Ler os dados de novo": a tela estava velha, mesmo sem o banco pedir para reler', f.length === 1 && /Há um aditivo de prazo mais novo/.test(f[0].texto) && f[0].botoes.join('|') === 'Ler os dados de novo', JSON.stringify(f));
+      await clicarBotao(page, 'Ler os dados de novo', `${J5} ${FAIXA_TOPO}`); await espera(900);
+      confere('"Ler os dados de novo" relê e a janela do aditivo segue aberta', !!(await page.$(J5)));
+      await clicarBotao(page, 'Cancelar', `${J5} .acn-modal-rodape`); await espera(300);
+      // ── 4. uma recusa que é do que foi digitado (LA020): só a frase, sem botão, e o digitado fica ──
+      await clicarBotao(page, 'Registrar aditivo', '.acn-ct-painel');
+      await page.waitForSelector(NOVO_ADITIVO, { timeout: 20000 }); await espera(500);
+      await clicarChip(page, 'Tipo do aditivo', 'Prazo (prorrogação)', NOVO_ADITIVO); await espera(300);
+      const sug = maisMeses(dia(200), 12);
+      await definir(page, await campo(page, 'Novo fim da vigência *', NOVO_ADITIVO), sug);
+      S.respostaDoProximoAditivo = { ok: false, codigo: 'LA020', erro: `A nova vigência (${br(sug)}) tem de ser depois da atual (${br(sug)}).`, reler: false };
+      await clicarBotao(page, 'Registrar aditivo', `${NOVO_ADITIVO} .acn-modal-rodape`); await espera(700);
+      f = await topo(NOVO_ADITIVO);
+      confere('uma recusa que é do que foi digitado (LA020) mostra só a frase, sem botão de reler, e a data digitada continua no campo', f.length === 1 && /tem de ser depois da atual/.test(f[0].texto) && f[0].botoes.length === 0 && (await valorDe(page, 'Novo fim da vigência *', NOVO_ADITIVO)) === sug, JSON.stringify(f));
+      confere('as quatro recusas foram 4 chamadas ao banco (3 do registrar/corrigir e 1 de cancelar) e nada mais foi gravado', chamadas(S, 'aditivo').length === 4 && chamadas(S, 'cancelar_aditivo').length === 1 && gravadas(gravacoes).length === 5, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+      // fechar com o digitado: o Esc pergunta antes
+      await page.keyboard.press('Escape'); await espera(500);
+      confere('o Esc com algo digitado pergunta antes ("O que foi digitado ainda não foi gravado e se perde") e a janela segue aberta', !!(await page.$('.acn-dialogo')) && /O que foi digitado ainda não foi gravado e se perde/.test(await page.$eval('.acn-dialogo', e => e.innerText)) && !!(await page.$(NOVO_ADITIVO)));
+      await clicarBotao(page, 'Cancelar', '.acn-dialogo'); await espera(300);
+      confere('"Cancelar" na pergunta mantém a janela e o que foi digitado', !(await page.$('.acn-dialogo')) && (await valorDe(page, 'Novo fim da vigência *', NOVO_ADITIVO)) === sug);
+      await page.keyboard.press('Escape'); await espera(500);
+      // a pergunta fala em "se perde": o sistema a pinta como perigo e o botão diz "Sim, continuar"
+      await clicarBotao(page, 'Sim, continuar', '.acn-dialogo'); await espera(400);
+      confere('"Sim, continuar" fecha a janela sem gravar', !(await page.$(NOVO_ADITIVO)) && !(await page.$('.acn-dialogo')) && chamadas(S, 'aditivo').length === 4 && gravadas(gravacoes).length === 5);
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor(); semearAditivos(S);
+    await cenario('A8 O fim da vigência vem dos aditivos de prazo: na janela de edição da ata o campo fica travado; no contrato (sem aditivo), ou com os aditivos cancelados, fica livre; se a leitura falha a tela diz', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      const abrirEdicao = async (rotulo) => {
+        await clicarBotao(page, 'Editar', '.acn-ct-cab');
+        const E = `[role=dialog][aria-label="Editar ${rotulo}"]`;
+        await page.waitForSelector(E, { timeout: 20000 }); await espera(1000);
+        return E;
+      };
+      const lerFim = async (E) => {
+        const s = await campo(page, 'Fim da vigência *', E);
+        return { ...(await page.$eval(s, e => ({ off: e.disabled, v: e.value }))), texto: await page.$eval(E, d => d.innerText.replace(/\s+/g, ' ')) };
+      };
+      await abrirPagina(page, ATA);
+      let E = await abrirEdicao('Ata 001/2026');
+      let fim = await lerFim(E);
+      confere('com aditivo de prazo ativo o campo "Fim da vigência" fica travado, com a data de hoje, e a dica diz que ela vem dos aditivos', fim.off && fim.v === dia(200) && fim.texto.includes(`O fim da vigência vem dos aditivos de prazo (hoje vai até ${br(dia(200))}). Para mudar, registre um novo aditivo ou cancele o último.`), JSON.stringify({ off: fim.off, v: fim.v, t: fim.texto.slice(0, 400) }));
+      confere('o resto da janela segue livre (a observação aceita texto)', (await page.$eval(await campo(page, 'Observação', E), e => !e.disabled)) === true);
+      await foto(page, 'ata_vigencia_travada');
+      await clicarBotao(page, 'Cancelar', `${E} .acn-modal-rodape`); await espera(300);
+      confere('fechar não grava nada', !(await page.$(E)) && gravadas(gravacoes).length === 0);
+      // ── o contrato não tem aditivo: o campo é livre e a dica é a de sempre ──
+      await abrirPagina(page, CONTRATO);
+      E = await abrirEdicao('Contrato 45/2025');
+      fim = await lerFim(E);
+      confere('no contrato (sem aditivo) o campo fica livre e a dica é a de sempre', !fim.off && fim.v === dia(90) && fim.texto.includes('É com ele que o sistema avisa o vencimento.') && !/vem dos aditivos/.test(fim.texto), JSON.stringify({ off: fim.off, v: fim.v }));
+      await clicarBotao(page, 'Cancelar', `${E} .acn-modal-rodape`); await espera(300);
+      // ── os aditivos de prazo da ata cancelados: só o ATIVO trava ──
+      S.aditivos.filter(a => a.tipo === 'prazo').forEach(a => { a.situacao = 'cancelado'; });
+      await abrirPagina(page, ATA);
+      E = await abrirEdicao('Ata 001/2026');
+      fim = await lerFim(E);
+      confere('com os aditivos de prazo todos cancelados o campo volta a ser livre (só o aditivo ativo trava)', !fim.off && !/vem dos aditivos/.test(fim.texto), JSON.stringify({ off: fim.off }));
+      await clicarBotao(page, 'Cancelar', `${E} .acn-modal-rodape`); await espera(300);
+      // ── a leitura dos aditivos falha na hora de abrir a janela: a tela não afirma que está livre ──
+      semearAditivos(S);
+      await abrirPagina(page, ATA);
+      S.falharLeitura = true;
+      E = await abrirEdicao('Ata 001/2026');
+      fim = await lerFim(E);
+      confere('se a leitura falha o campo segue livre e a dica diz que não deu para conferir (o banco recusaria a mudança)', !fim.off && fim.texto.includes('Não deu para conferir se há aditivo de prazo: se houver, o banco recusa a mudança do fim da vigência.'), JSON.stringify({ off: fim.off, t: fim.texto.slice(0, 300) }));
+      await clicarBotao(page, 'Cancelar', `${E} .acn-modal-rodape`); await espera(300);
+      confere('nada foi gravado em nenhum momento', gravadas(gravacoes).length === 0, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  for (const [nome, largura, altura, toque] of [['celular 360', 360, 740, true], ['celular 390', 390, 844, true], ['tablet 768', 768, 1024, true], ['tablet 820', 820, 1180, true], ['meia tela 960', 960, 900, false], ['tablet paisagem 1180', 1180, 820, true]]) {
+    const S = novoServidor(); semearAditivos(S);
+    await cenario(`A9 Layout em ${nome}: a aba Histórico e as janelas do aditivo sem rolagem para o lado e com o rodapé à vista`, { largura, altura, toque, simular: S.simular, escritaSimulada: S.escrita }, async ({ page }) => {
+      const n = largura;
+      const dentroDaTela = (dialogo) => page.evaluate((s) => {
+        const d = document.querySelector(s); if (!d) return { achou: false };
+        const r = d.getBoundingClientRect();
+        const rod = d.querySelector('.acn-modal-rodape'); const rr = rod ? rod.getBoundingClientRect() : null;
+        // um campo "fora" é o que passa da moldura SEM estar numa área que rola de propósito (tabela com barra)
+        const fora = [...d.querySelectorAll('input,select,textarea')].filter(c => { const b = c.getBoundingClientRect(); if (!b.width) return false; if (c.closest('.acn-rolagem')) return false; return b.right > r.right + 1 || b.left < r.left - 1; }).length;
+        const botoesFora = rod ? [...rod.querySelectorAll('button')].filter(b => { const x = b.getBoundingClientRect(); return x.right > innerWidth + 1 || x.left < -1 || x.bottom > innerHeight + 1; }).length : 0;
+        return { achou: true, cabe: r.left >= -1 && r.right <= innerWidth + 1, semRolagemDaMoldura: d.scrollWidth <= d.clientWidth + 1, fora, botoesFora, rodapeNaTela: rr ? rr.bottom <= innerHeight + 1 : null };
+      }, dialogo);
+      const bom = (j) => j.achou && j.cabe && j.semRolagemDaMoldura && j.fora === 0 && j.botoesFora === 0 && j.rodapeNaTela;
+      await abrirPagina(page, ATA);
+      await clicarAbaDeDentro(page, 'Histórico'); await espera(500);
+      confere(`${nome}: aba "Histórico" sem rolagem lateral da página`, await semRolagemLateral(page), await page.evaluate(() => document.documentElement.scrollWidth + ' x ' + innerWidth));
+      const barra = await page.evaluate(() => [...document.querySelectorAll('.acn-ct-painel .acn-ct-barra-acoes button')].map(b => { const r = b.getBoundingClientRect(); return { t: b.innerText.trim() || b.getAttribute('aria-label'), dentro: r.left >= -1 && r.right <= innerWidth + 1 }; }));
+      confere(`${nome}: os botões da barra da aba (ler de novo e "Registrar aditivo") ficam inteiros na tela`, barra.length === 2 && barra.every(b => b.dentro), JSON.stringify(barra));
+      await foto(page, `layout_historico_${n}`);
+      // a janela da prorrogação
+      await clicarBotao(page, 'Registrar aditivo', '.acn-ct-painel'); await page.waitForSelector(NOVO_ADITIVO, { timeout: 20000 }); await espera(400);
+      await clicarChip(page, 'Tipo do aditivo', 'Prazo (prorrogação)', NOVO_ADITIVO); await espera(400);
+      let j = await dentroDaTela(NOVO_ADITIVO);
+      confere(`${nome}: janela da prorrogação (com o aviso de "não prorrogável") cabe na tela, sem campo fora da moldura e com o rodapé à vista`, bom(j), JSON.stringify(j));
+      await foto(page, `layout_aditivo_prazo_${n}`);
+      // a janela do aditivo de quantidade, com o item 1 preenchido
+      await clicarChip(page, 'Tipo do aditivo', 'Quantidade (acréscimo ou supressão)', NOVO_ADITIVO); await espera(500);
+      await page.select(`${NOVO_ADITIVO} select[aria-label="Acrescentar ou suprimir o item 1"]`, 'supressao');
+      await quantidadeDoItem(page, 1, '3', NOVO_ADITIVO); await quantidadeDoItem(page, 3, '10', NOVO_ADITIVO); await espera(400);
+      j = await dentroDaTela(NOVO_ADITIVO);
+      confere(`${nome}: janela do aditivo de quantidade (com a prévia e o aviso de acréscimo em ata) cabe na tela e o rodapé fica à vista`, bom(j), JSON.stringify(j));
+      const alc = await page.evaluate((s) => {
+        const caixa = (e) => { const r = e.getBoundingClientRect(); const c = e.closest('.acn-rolagem'); const cr = c ? c.getBoundingClientRect() : null; return { inteiro: r.width > 0 && r.left >= -1 && r.right <= innerWidth + 1 && (!cr || (r.left >= cr.left - 1 && r.right <= cr.right + 1)), larg: Math.round(r.width) }; };
+        const d = document.querySelector(s);
+        return { sel: caixa(d.querySelector('select[aria-label="Acrescentar ou suprimir o item 1"]')), qtd: caixa(d.querySelector('input[aria-label="Quantidade do item 1"]')) };
+      }, NOVO_ADITIVO);
+      confere(`${nome}: o seletor "Acrescentar/Suprimir" e o campo da quantidade aparecem inteiros, sem precisar rolar a tabela para o lado`, alc.sel.inteiro && alc.qtd.inteiro, JSON.stringify(alc));
+      // a coluna "Depois" é a prévia do que sobra de cada item (o retorno do que a pessoa digitou): se ela cai para fora da tabela, a pessoa digita sem ver o resultado (achado nas fotos de 820 px, 01/12/2026)
+      const rol = await page.evaluate((s) => {
+        const d = document.querySelector(s), c = d.querySelector('.acn-ct-rolagem-linhas');
+        const th = [...d.querySelectorAll('thead th')].find(x => x.textContent.trim() === 'Depois');
+        const t = th ? th.getBoundingClientRect() : null, cr = c.getBoundingClientRect();
+        return { cartoes: getComputedStyle(d.querySelector('thead')).display === 'none', sobra: c.scrollWidth - c.clientWidth, larguraVisivel: Math.round(c.clientWidth), larguraDaTabela: Math.round(c.scrollWidth), depoisInteiro: !!t && t.left >= cr.left - 1 && t.right <= cr.right + 1 };
+      }, NOVO_ADITIVO);
+      confere(`${nome}: a tabela do aditivo de quantidade não precisa rolar para o lado: a coluna "Depois" (a prévia do que sobra) fica à vista`, rol.cartoes || (rol.sobra <= 1 && rol.depoisInteiro), JSON.stringify(rol));
+      await foto(page, `layout_aditivo_quantidade_${n}`);
+      await clicarBotao(page, 'Cancelar', `${NOVO_ADITIVO} .acn-modal-rodape`); await espera(300);
+      // um aditivo aberto (quantidade, com a tabela Antes · Variação · Depois) e um cancelado
+      const J3 = JANELA_DO_ADITIVO('Aditivo 3 "2º Termo Aditivo"');
+      await abrirAditivoDaLista(page, 3, J3);
+      j = await dentroDaTela(J3);
+      confere(`${nome}: janela do aditivo aberto (com o histórico dele) cabe na tela e o rodapé fica à vista`, bom(j), JSON.stringify(j));
+      await foto(page, `layout_aditivo_aberto_${n}`);
+      await clicarBotao(page, 'Cancelar', `${J3} .acn-modal-rodape`); await espera(300);
+      await clicarChip(page, 'Mostrar', 'Todos 5'); await espera(300);
+      const J4 = JANELA_DO_ADITIVO('Aditivo 4 · cancelado');
+      await abrirAditivoDaLista(page, 4, J4);
+      j = await dentroDaTela(J4);
+      confere(`${nome}: janela do aditivo cancelado (a faixa com o motivo) cabe na tela e o rodapé fica à vista`, bom(j), JSON.stringify(j));
+      await clicarBotao(page, 'Fechar', `${J4} .acn-modal-rodape`); await espera(300);
+      confere(`${nome}: depois de fechar as janelas a página segue sem rolagem lateral`, await semRolagemLateral(page), await page.evaluate(() => document.documentElement.scrollWidth + ' x ' + innerWidth));
     });
   }
 

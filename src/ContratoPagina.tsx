@@ -4,20 +4,25 @@
 // para as duas abas e para o resumo do saldo no alto. As outras abas dizem quando chegam (notas e documentos na L4) em vez de fingir que estão vazias de dado.
 // L3b (30/11/2026): "Empenhos e entregas" ganhou as entregas de cada empenho (o resumo delas também aparece no alto), e a aba de dentro tem endereço: `#/licitacoes/contrato/<código>?aba=itens`
 // (o F5, o Voltar, o Avançar e o link colado levam à mesma aba; "Empenhos e entregas" é a de partida e não aparece na barra; trocar de aba não cria passo no histórico).
-import React, { useMemo } from 'react';
+// L4a (30/11/2026): a aba "Histórico" ganhou os ADITIVOS (a prorrogação e o acréscimo ou a supressão de itens, com o botão "Registrar aditivo"); a janela do aditivo mora aqui, na página, porque a faixa
+// de "a vigência acabou" também a abre, e o aviso do banco depois de gravar (ata "não prorrogável", acréscimo em ata de registro de preços) aparece em qualquer aba.
+import React, { useMemo, useState } from 'react';
 import { mdiArrowLeft, mdiFileDocumentEditOutline, mdiFilePlusOutline, mdiLink, mdiOpenInNew } from '@mdi/js';
 import { Abas, Botao, Faixa, Selo, hojeISO } from './Interface';
 import { copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { resumoDasEntregas } from './ContratosEntregas';
 import {
-  dataBR, diasAteOFim, familiaDaSituacao, familiaDaVigencia, fmtReais, nomeDoInstrumento, numeroLimpo, rotuloDaSituacao, rotuloDoTipo, textoDaEntradaDoHistorico, textoDoPrazoDeEntrega, textoDosDias,
-  type EntradaDoHistorico, type Instrumento,
+  dataBR, diasAteOFim, familiaDaSituacao, familiaDaVigencia, fmtReais, nomeDoInstrumento, numeroLimpo, rotuloDaSituacao, rotuloDoTipo, textoDoPrazoDeEntrega, textoDosDias,
+  type Instrumento,
 } from './ContratosAtas';
+import { resumoDosAditivos, textoDoResumoDeAditivos, type Aditivo, type AvisoDoAditivo, type TipoDeAditivo } from './ContratosAditivos';
 import { contasDosItens, resumoDoSaldo, textoDoResumoDeSaldo, type Empenho, type ItemDoInstrumento } from './ContratosItens';
 import { useDetalheDoInstrumento } from './ContratosItensDados';
 import { ContratosItensTab } from './ContratosItensTab';
 import { ContratosEmpenhosTab } from './ContratosEmpenhosTab';
+import { ContratosHistoricoTab } from './ContratosHistoricoTab';
+import { ModalDoAditivo } from './ContratosAditivosForm';
 import { FLUXOS } from './FluxoEntrega';
 import './contratos.css';
 import type { Licitacao } from './DominioTipos';
@@ -27,16 +32,17 @@ const ABAS_DE_DENTRO = [
   { id: 'itens', rotulo: 'Itens e saldo' },
   { id: 'notas', rotulo: 'Notas fiscais' },
   { id: 'documentos', rotulo: 'Documentos' },
-  { id: 'historico', rotulo: 'Histórico' },
+  { id: 'historico', rotulo: 'Histórico', titulo: 'Aditivos e prorrogação, e o histórico de tudo o que mudou' },
 ];
 /** Quando cada aba de dentro chega (a página não finge que há dado onde ainda não há onde guardar). */
 const QUANDO_CHEGA: Record<string, string> = {
   notas: 'As notas fiscais, ligadas ao empenho e ao Fiscal, chegam numa etapa seguinte do projeto.',
-  documentos: 'Os documentos da ata ou do contrato (PDF assinado, aditivos, anexos) chegam numa etapa seguinte do projeto. Por enquanto, os arquivos continuam na janela da licitação.',
+  documentos: 'Os documentos da ata ou do contrato (PDF assinado, anexos) chegam numa etapa seguinte do projeto. Por enquanto, os arquivos continuam na janela da licitação.',
 };
 // listas vazias que não mudam de identidade: a página ainda não leu nada e não deve refazer as contas a cada desenho
 const SEM_ITENS: ItemDoInstrumento[] = [];
 const SEM_EMPENHOS: Empenho[] = [];
+const SEM_ADITIVOS: Aditivo[] = [];
 
 function Dado({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return <div className="acn-ct-dado"><dt>{rotulo}</dt><dd>{children}</dd></div>;
@@ -63,17 +69,27 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
   const dias = diasAteOFim(i, hoje);
   const fluxo = i.fluxo_entrega ? FLUXOS.find(f => f.valor === i.fluxo_entrega)?.label || i.fluxo_entrega : '';
   const destino = [i.destino_cidade, i.destino_uf].filter(Boolean).join('/') + (i.destino_cep ? ` · CEP ${i.destino_cep}` : '');
-  const historico: EntradaDoHistorico[] = (Array.isArray(i.historico) ? [...i.historico] : []).reverse();
 
   const { detalhe, carregando, erro, recarregar } = useDetalheDoInstrumento(i.id);
   const itens = detalhe ? detalhe.itens : SEM_ITENS;
   const empenhos = detalhe ? detalhe.empenhos : SEM_EMPENHOS;
+  const aditivos = detalhe ? detalhe.aditivos : SEM_ADITIVOS;
   // quem diz se esta pessoa vê o preço é o banco (ele só devolve o preço a quem pode); antes da leitura vale o que a tela já sabe
   const comPrecos = detalhe ? detalhe.veValores : verValores;
   const resumo = useMemo(() => resumoDoSaldo(contasDosItens(itens, empenhos), empenhos), [itens, empenhos]);
   const saldo = textoDoResumoDeSaldo(resumo);
   const entregas = useMemo(() => resumoDasEntregas(empenhos, hoje), [empenhos, hoje]);
+  const resumoDeAditivos = useMemo(() => resumoDosAditivos(aditivos), [aditivos]);
+  // a janela do aditivo: `aditivo` nulo = registrar um novo (com `tipo` se o botão já sabia: a faixa "Registrar prorrogação"); com ele, ver, corrigir os textos e cancelar
+  const [aditivoAberto, setAditivoAberto] = useState<{ aditivo: Aditivo | null; tipo: '' | TipoDeAditivo } | null>(null);
+  const [avisoDoAditivo, setAvisoDoAditivo] = useState<{ nome: string; avisos: AvisoDoAditivo[] } | null>(null);
   const depoisDeGravar = () => { recarregar(); aoRelerInstrumento(); };
+  // o aditivo de prazo muda o fim da vigência e o carimbo da ata: por isso relê também a ata, e não só os itens e os aditivos
+  const depoisDeGravarAditivo = (avisos: AvisoDoAditivo[], nome: string) => {
+    setAditivoAberto(null);
+    setAvisoDoAditivo(avisos.length ? { nome, avisos } : null);
+    depoisDeGravar();
+  };
   const abas = ABAS_DE_DENTRO.map(a => (detalhe && a.id === 'empenhos' ? { ...a, contagem: resumo.empenhos } : detalhe && a.id === 'itens' ? { ...a, contagem: resumo.itens } : a));
 
   return (
@@ -106,12 +122,24 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
       </header>
 
       {i.situacao === 'em_vigor' && dias !== null && dias < 0 && (
-        <Faixa tom="erro">A vigência acabou em {dataBR(i.vigencia_fim)} e o instrumento continua "em vigor". Prorrogue (editando o fim da vigência) ou encerre.</Faixa>
+        <Faixa tom="erro" acao={podeEditar && detalhe ? <Botao pequeno onClick={() => setAditivoAberto({ aditivo: null, tipo: 'prazo' })}>Registrar prorrogação</Botao> : undefined}>
+          A vigência acabou em {dataBR(i.vigencia_fim)} e o instrumento continua "em vigor". Registre a prorrogação (aditivo de prazo) ou encerre.
+        </Faixa>
+      )}
+      {avisoDoAditivo && (
+        <Faixa tom="erro" acao={<Botao pequeno onClick={() => setAvisoDoAditivo(null)}>Entendi</Botao>}>
+          <strong>{avisoDoAditivo.nome}: gravado, mas atenção.</strong>
+          <ul className="acn-ct-avisos">{avisoDoAditivo.avisos.map((a, n) => <li key={`${a.codigo}-${n}`}>{a.texto}</li>)}</ul>
+        </Faixa>
       )}
       {verValores && erroValores && <Faixa tom="atencao">Não foi possível ler o valor global ({erroValores}). Ele não aparece aqui, mas isso não quer dizer que seja zero.</Faixa>}
 
       <dl className="acn-ct-dados">
-        <Dado rotulo="Vigência">{i.vigencia_inicio ? `${dataBR(i.vigencia_inicio)} a ` : 'até '}{dataBR(i.vigencia_fim)}{i.prorrogavel ? ' · pode ser prorrogada' : ''}</Dado>
+        <Dado rotulo="Vigência">
+          {i.vigencia_inicio ? `${dataBR(i.vigencia_inicio)} a ` : 'até '}{dataBR(i.vigencia_fim)}{i.prorrogavel ? ' · pode ser prorrogada' : ''}
+          {resumoDeAditivos.vigenciaOriginal ? ` · prorrogada (ia até ${dataBR(resumoDeAditivos.vigenciaOriginal)})` : ''}
+        </Dado>
+        {detalhe && resumoDeAditivos.ativos > 0 && <Dado rotulo="Aditivos">{textoDoResumoDeAditivos(resumoDeAditivos)}</Dado>}
         <Dado rotulo="Assinatura">{dataBR(i.data_assinatura)}</Dado>
         <Dado rotulo="Prazo de entrega">{textoDoPrazoDeEntrega(i)}</Dado>
         <Dado rotulo="Fluxo de entrega">{fluxo || '—'}</Dado>
@@ -138,23 +166,20 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
           <ContratosEmpenhosTab instrumento={i} itens={itens} empenhos={empenhos} verValores={comPrecos} podeEditar={podeEditar}
             carregando={carregando} erro={erro} aoRecarregar={depoisDeGravar} aoIrParaItens={() => setAba('itens')} />
         ) : aba === 'itens' ? (
-          <ContratosItensTab instrumento={i} itens={itens} empenhos={empenhos} verValores={comPrecos} podeEditar={podeEditar}
+          <ContratosItensTab instrumento={i} itens={itens} empenhos={empenhos} aditivos={aditivos} verValores={comPrecos} podeEditar={podeEditar}
             carregando={carregando} erro={erro} aoRecarregar={depoisDeGravar} />
-        ) : aba !== 'historico' ? (
-          <div className="acn-empty">{QUANDO_CHEGA[aba]}</div>
-        ) : !historico.length ? (
-          <div className="acn-empty">Nenhuma alteração registrada.</div>
+        ) : aba === 'historico' ? (
+          <ContratosHistoricoTab instrumento={i} itens={itens} aditivos={aditivos} carregando={carregando} erro={erro} podeEditar={podeEditar} pronto={!!detalhe}
+            aoRecarregar={depoisDeGravar} aoRegistrar={() => setAditivoAberto({ aditivo: null, tipo: '' })} aoAbrir={a => setAditivoAberto({ aditivo: a, tipo: '' })} />
         ) : (
-          <ol className="acn-ct-historico">
-            {historico.map((h, n) => (
-              <li key={n}>
-                <span className="acn-ct-hist-quando">{h.em ? new Date(h.em).toLocaleString('pt-BR') : '—'}</span>
-                <span><strong>{h.por || '—'}</strong> {textoDaEntradaDoHistorico(h)}</span>
-              </li>
-            ))}
-          </ol>
+          <div className="acn-empty">{QUANDO_CHEGA[aba]}</div>
         )}
       </div>
+
+      {aditivoAberto && detalhe && (
+        <ModalDoAditivo instrumento={i} itens={itens} empenhos={empenhos} aditivos={aditivos} aditivo={aditivoAberto.aditivo} tipoInicial={aditivoAberto.tipo} podeEditar={podeEditar}
+          aoConcluir={depoisDeGravarAditivo} aoAtualizar={depoisDeGravar} aoReler={() => { setAditivoAberto(null); depoisDeGravar(); }} aoFechar={() => setAditivoAberto(null)} />
+      )}
     </section>
   );
 }
