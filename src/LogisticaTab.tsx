@@ -1,4 +1,7 @@
 import { bancoLogistica as supabase } from './banco';
+import type { FreteLog, CotacaoFrete, AlcadaFrete, AprovacaoFrete, ManifestoLog, Livre } from './LogisticaTipos';
+import type { Entrega } from './ComprasEntregas';
+import type { ResultadoDoRecebimentoNaTela } from './ComprasTipos';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDosFretes, anexarValoresDoFrete, anexarValoresDasCotacoesDeFrete, anexarValoresDasAprovacoesDeFrete, valorDaCotacaoOuNulo, AVISO_SEM_VALOR_DO_FRETE } from './FreteValores';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
@@ -50,10 +53,10 @@ const FORM_VAZIO = {
 // Só aparência: o filtro, as contas e o que cada tabela mostra são os de antes. Os cartões de resumo viram `acn-kpi` e o
 // tipo do manifesto vira `Selo` (uma cor por família, igual às outras telas: recebimento verde, envio azul, transferência âmbar).
 const TOM_KPI: Record<string, string> = { neutro: 'var(--acn-neutral)', atencao: 'var(--acn-warn)', info: 'var(--acn-info)', ok: 'var(--acn-ok)', erro: 'var(--acn-bad)' };
-function Indicadores({ itens, carregando = false }: { itens?: any; carregando?: any }) {
+function Indicadores({ itens, carregando = false }: { itens?: Livre[]; carregando?: boolean }) {
   return (
     <div className="acn-kpis">
-      {itens.map((k: any) => (
+      {itens!.map((k) => (
         <div key={k.l} className="acn-kpi">
           <span className="rot"><i style={{ background: TOM_KPI[k.tom || 'neutro'] }} />{k.l}</span>
           <span className="val acn-num">{carregando ? '...' : k.v}</span>
@@ -64,14 +67,14 @@ function Indicadores({ itens, carregando = false }: { itens?: any; carregando?: 
   );
 }
 const FAMILIA_TIPO: Record<string, Familia> = { Recebimento: 'ok', Envio: 'info', Transferencia: 'atencao' };
-const SeloTipo = ({ tipo }: { tipo?: any }) => <Selo familia={FAMILIA_TIPO[tipo] || 'neutro'} ponto={false}>{tipo}</Selo>;
+const SeloTipo = ({ tipo }: { tipo?: string | null }) => <Selo familia={FAMILIA_TIPO[tipo!] || 'neutro'} ponto={false}>{tipo}</Selo>;
 
 // ─── Relatório de Movimentação (IN/OUT) por Período e Tipo ───────────────────
 function RelatorioLogistica() {
   const [de, setDe]     = useState(() => { const d = new Date(); d.setDate(d.getDate()-30); return diaISO(d); });
   const [ate, setAte]   = useState(() => hojeISO());
   const [tipo, setTipo] = useState('Todos');
-  const [dados, setDados] = useState<any[]>([]);
+  const [dados, setDados] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
 
   useEffect(() => { buscar(); }, []);
@@ -86,17 +89,17 @@ function RelatorioLogistica() {
     setCarregando(false);
   };
 
-  const fmtDt = (d: any) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
+  const fmtDt = (d: unknown) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
 
   const recebimentos   = dados.filter(m => m.tipo === 'Recebimento');
   const envios         = dados.filter(m => m.tipo === 'Envio');
   const transferencias = dados.filter(m => m.tipo === 'Transferencia');
-  const somaQtd  = (lista: any) => lista.reduce((a: any,m: any)=>a+(Number(m.quantidade)||0),0);
-  const somaPeso = (lista: any) => lista.reduce((a: any,m: any)=>a+(Number(m.peso)||0),0);
+  const somaQtd  = (lista: Livre[]) => lista.reduce((a: number,m)=>a+(Number(m.quantidade)||0),0);
+  const somaPeso = (lista: Livre[]) => lista.reduce((a: number,m)=>a+(Number(m.peso)||0),0);
   const saldoQtd = somaQtd(recebimentos) - somaQtd(envios);
 
   // Agrupado por tipo de mercadoria
-  const porMercadoria: Record<string, any> = dados.reduce((acc: Record<string, any>, m) => {
+  const porMercadoria: Record<string, Livre> = dados.reduce((acc: Record<string, Livre>, m) => {
     const k = m.tipo_mercadoria || 'Outros';
     if (!acc[k]) acc[k] = { in:0, out:0, transf:0, qtdIn:0, qtdOut:0 };
     if (m.tipo === 'Recebimento')       { acc[k].in++;    acc[k].qtdIn  += Number(m.quantidade)||0; }
@@ -224,18 +227,18 @@ async function uploadArquivoFrete(file: File, pasta: string): Promise<{ url: str
 
 // ─── Autocomplete de OP/OS — vínculo do frete a um processo (mesmo padrão de
 // OplAutocomplete em FormacaoPrecosTab.tsx) ──────────────────────────────────
-function OplAutocompleteFrete({ value, onSelect }: any) {
+function OplAutocompleteFrete({ value, onSelect }: { value?: string; onSelect: (o: Livre | null) => void }) {
   const [query, setQuery]       = useState(value || '');
-  const [resultados, setRes]    = useState<any[]>([]);
+  const [resultados, setRes]    = useState<Opl[]>([]);
   const [buscando, setBuscando] = useState(false);
   const [aberto, setAberto]     = useState(false);
-  const timerRef                = useRef<any>(null);
+  const timerRef                = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => { setQuery(value || ''); }, [value]);
 
   const buscar = (texto: string) => {
     setQuery(texto);
-    clearTimeout(timerRef.current);
+    clearTimeout(timerRef.current!);
     if (!texto || texto.length < 2) { setRes([]); setAberto(false); return; }
     timerRef.current = setTimeout(async () => {
       setBuscando(true);
@@ -280,18 +283,18 @@ function OplAutocompleteFrete({ value, onSelect }: any) {
 }
 
 // ─── Autocomplete de Licitação — vínculo do frete a um processo ──────────────
-function LicitacaoAutocompleteFrete({ value, onSelect }: any) {
+function LicitacaoAutocompleteFrete({ value, onSelect }: { value?: string; onSelect: (l: Livre | null) => void }) {
   const [query, setQuery]       = useState(value || '');
-  const [resultados, setRes]    = useState<any[]>([]);
+  const [resultados, setRes]    = useState<Livre[]>([]);
   const [buscando, setBuscando] = useState(false);
   const [aberto, setAberto]     = useState(false);
-  const timerRef                = useRef<any>(null);
+  const timerRef                = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => { setQuery(value || ''); }, [value]);
 
   const buscar = (texto: string) => {
     setQuery(texto);
-    clearTimeout(timerRef.current);
+    clearTimeout(timerRef.current!);
     if (!texto || texto.length < 2) { setRes([]); setAberto(false); return; }
     timerRef.current = setTimeout(async () => {
       setBuscando(true);
@@ -305,7 +308,7 @@ function LicitacaoAutocompleteFrete({ value, onSelect }: any) {
     }, 300);
   };
 
-  const selecionar = (l: any) => {
+  const selecionar = (l: Livre) => {
     setQuery(`${l.numero} — ${l.nome_projeto}`);
     setAberto(false);
     setRes([]);
@@ -335,31 +338,31 @@ function LicitacaoAutocompleteFrete({ value, onSelect }: any) {
   );
 }
 
-function FretesPanel({ currentUser }: any) {
-  const [fretes, setFretes] = useState<any[]>([]);
+function FretesPanel({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [fretes, setFretes] = useState<FreteLog[]>([]);
   const { naoLidoSet: fretesNaoLidos } = useUnreadMap('pcp_fretes', fretes.map((f)=>f.id), currentUser);
-  const [pedidosCompra, setPedidosCompra] = useState<any[]>([]);
+  const [pedidosCompra, setPedidosCompra] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ ...VAZIO_FRETE });
   const [salvandoFrete, setSalvandoFrete] = useState(false);
 
-  const [modalFrete, setModalFrete] = useState<any>(null);
+  const [modalFrete, setModalFrete] = useState<FreteLog | null>(null);
   const marcarComoLidoFrete = useMarkAsRead('pcp_fretes', modalFrete?.id, currentUser);
   const fecharModalFrete = () => { marcarComoLidoFrete(); setModalFrete(null); setEditEmb(null); };
   // Edição da embalagem do frete (pedido do usuário em 15/10/2026): o Almoxarifado grava volumes, peso e medidas ao embalar,
   // e quando uma medida ficava em branco não havia onde corrigir depois. null = não está editando.
-  const [editEmb, setEditEmb] = useState<any>(null);
-  const [opDoFrete, setOpDoFrete] = useState<any>(null);   // a OP ligada ao frete aberto (para avisar se ela é FOB)
+  const [editEmb, setEditEmb] = useState<Livre | null>(null);
+  const [opDoFrete, setOpDoFrete] = useState<Opl | null>(null);   // a OP ligada ao frete aberto (para avisar se ela é FOB)
   // 27/11/2026 (pedido do Financeiro): a cotação precisa do CPF/CNPJ do cliente e do valor da NF-e; saem da OP ligada ao frete (valor da NF-e = valor total da OP)
-  const [clientesDaOp, setClientesDaOp] = useState<any[]>([]);
+  const [clientesDaOp, setClientesDaOp] = useState<Livre[]>([]);
   const [erroDadosDaOp, setErroDadosDaOp] = useState('');
   const [docDigitado, setDocDigitado] = useState('');
   const [ocupadoDoc, setOcupadoDoc] = useState('');
   const docDaOp = opDoFrete ? documentoDaOp(opDoFrete, clientesDaOp) : null;
   const valorNfDaOp = opDoFrete ? valorDaNfDaOp(opDoFrete) : null;
   const [salvandoEmb, setSalvandoEmb] = useState(false);
-  const [cotacoes, setCotacoes] = useState<any[]>([]);
+  const [cotacoes, setCotacoes] = useState<CotacaoFrete[]>([]);
   const [loadingCotacoes, setLoadingCotacoes] = useState(false);
   const [novaCotacao, setNovaCotacao] = useState({ ...VAZIO_COTACAO_FRETE });
   const [novoAnexoCotacao, setNovoAnexoCotacao] = useState<File|null>(null);
@@ -376,8 +379,8 @@ function FretesPanel({ currentUser }: any) {
   const [salvandoRastreio, setSalvandoRastreio] = useState(false);
 
   // ── Fluxo de aprovação por alçada (Fase 4 — espelha ComprasTab.tsx) ──────
-  const [alcadasFrete, setAlcadasFrete]         = useState<any[]>([]);
-  const [aprovacoesFrete, setAprovacoesFrete]   = useState<any[]>([]);
+  const [alcadasFrete, setAlcadasFrete]         = useState<AlcadaFrete[]>([]);
+  const [aprovacoesFrete, setAprovacoesFrete]   = useState<AprovacaoFrete[]>([]);
   const [respondendoAprovacao, setRespondendoAprovacao] = useState(false);
 
   // ── Aproveitamento de frete ───────────────────────────────────────────────
@@ -388,7 +391,7 @@ function FretesPanel({ currentUser }: any) {
   const [juntando, setJuntando] = useState<string|null>(null);
   const aproveitamentos = acharAproveitamentos(fretes, janelaDias);
 
-  const juntarGrupo = async (g: any) => {
+  const juntarGrupo = async (g: Livre) => {
     if (!await confirmar(
       `Juntar ${g.fretes.length} envios para ${g.regiao} numa carga só?
 
@@ -405,7 +408,7 @@ function FretesPanel({ currentUser }: any) {
     const obs = `Carga agrupada: ${g.fretes.length} envios para ${g.regiao}`;
     const { error } = await supabase.from('pcp_fretes')
       .update({ grupo_envio_id: grupoId, grupo_envio_obs: obs })
-      .in('id', g.fretes.map((f:any) => f.id));
+      .in('id', g.fretes.map((f: FreteLog) => f.id));
     setJuntando(null);
     if (error) { alert('Erro ao agrupar: ' + error.message); return; }
     alert(`${g.fretes.length} envios agrupados. Cote uma vez só para a carga inteira.`);
@@ -442,9 +445,9 @@ function FretesPanel({ currentUser }: any) {
   // aba de Logística genérica.
   useEffect(() => {
     const tentarAbrir = () => {
-      const pend = (window as any).__acnDeepLink;
+      const pend = (window as Livre).__acnDeepLink;
       if (!pend || pend.contexto !== 'frete_aprovacao') return;
-      (window as any).__acnDeepLink = null;
+      (window as Livre).__acnDeepLink = null;
       supabase.from('pcp_fretes').select('*').eq('id', pend.contextoId).maybeSingle()
         .then(async ({ data }) => { if (data) setModalFrete((await anexarValoresDoFrete(data)).frete); });
     };
@@ -459,7 +462,7 @@ function FretesPanel({ currentUser }: any) {
     const recusaCep = (await conferirCepAntesDeSalvar(form.cep_origem, 'CEP de origem')) || (await conferirCepAntesDeSalvar(form.cep_destino, 'CEP de destino'));
     if (recusaCep) { alert(recusaCep); return; }
     setSalvandoFrete(true);
-    const numOrNull = (v: any) => v === '' || v == null ? null : parseFloat(String(v).replace(',', '.'));
+    const numOrNull = (v: unknown) => v === '' || v == null ? null : parseFloat(String(v).replace(',', '.'));
     const { error } = await supabase.from('pcp_fretes').insert([{
       direcao: form.direcao,
       descricao: form.descricao.trim(),
@@ -493,20 +496,20 @@ function FretesPanel({ currentUser }: any) {
 
   // Quem corrige a embalagem: Admin e Gerente (decidido com o usuário em 15/10/2026), até o frete ser entregue.
   // Cancelado também trava: não há mais o que cotar nem transportar.
-  const podeEditarEmbalagem = (f: any) =>
+  const podeEditarEmbalagem = (f: FreteLog) =>
     ehAdminOuGerente(currentUser) && !!f && f.status !== 'Entregue' && f.status !== 'Cancelado';
 
   const abrirEdicaoEmbalagem = () => {
-    const txt = (v: any) => (v == null ? '' : String(v).replace('.', ','));
+    const txt = (v: unknown) => (v == null ? '' : String(v).replace('.', ','));
     setEditEmb({
-      volumes: txt(modalFrete.quantidade_volumes), peso: txt(modalFrete.peso_total),
-      altura: txt(modalFrete.medida_altura), largura: txt(modalFrete.medida_largura), comprimento: txt(modalFrete.medida_comprimento),
+      volumes: txt(modalFrete!.quantidade_volumes), peso: txt(modalFrete!.peso_total),
+      altura: txt(modalFrete!.medida_altura), largura: txt(modalFrete!.medida_largura), comprimento: txt(modalFrete!.medida_comprimento),
     });
   };
 
   const salvarEmbalagem = async () => {
     if (!modalFrete || !editEmb) return;
-    const n = (v: any) => { const x = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(x) ? x : 0; };
+    const n = (v: unknown) => { const x = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(x) ? x : 0; };
     const volumes = parseInt(String(editEmb.volumes), 10);
     // as três medidas e o peso são obrigatórios, como na embalagem do Almoxarifado: é por elas que a transportadora cota
     if (!(volumes >= 1)) { mostrarAviso('Informe a quantidade de volumes (pelo menos 1).', 'atencao'); return; }
@@ -529,7 +532,7 @@ function FretesPanel({ currentUser }: any) {
     logChange({ module: 'logistica', entityType: 'pcp_fretes', entityId: modalFrete.id, changeType: 'UPDATE',
       oldRow: modalFrete, newRow: { ...modalFrete, ...novo }, user: currentUser });
     setSalvandoEmb(false);
-    setModalFrete((m: any) => ({ ...m, ...novo }));
+    setModalFrete((m) => ({ ...m!, ...novo }));
     setEditEmb(null);
     fetchAll();
     if (erroRem) mostrarAviso('A embalagem do frete foi salva, mas a cópia na remessa da OP não: ' + erroRem.message, 'atencao');
@@ -537,13 +540,13 @@ function FretesPanel({ currentUser }: any) {
   };
 
   // 27/11/2026: grava o CPF/CNPJ do cliente na OP (a Logística pode completar; o vendedor também corrige pela edição da OP)
-  const gravarDocumentoNaOp = async (valor: any) => {
+  const gravarDocumentoNaOp = async (valor: unknown) => {
     if (!opDoFrete || ocupadoDoc) return;
     setOcupadoDoc('gravar');
     const r = await gravarDocumentoDaOp({ op: opDoFrete, valor, usuario: currentUser });
     setOcupadoDoc('');
     if (!r.ok) { mostrarAviso(r.erro || 'Não foi possível gravar o CPF/CNPJ.', 'erro'); return; }
-    setOpDoFrete((o: any) => ({ ...o, cliente_documento: String(valor).replace(/\D/g, '') }));
+    setOpDoFrete((o) => ({ ...o!, cliente_documento: String(valor).replace(/\D/g, '') }));
     setDocDigitado('');
     mostrarAviso(r.semHistorico ? 'CPF/CNPJ gravado na OP, mas o histórico da OP não foi atualizado: ' + r.semHistorico : 'CPF/CNPJ do cliente gravado na OP.', r.semHistorico ? 'atencao' : 'ok');
   };
@@ -556,12 +559,12 @@ function FretesPanel({ currentUser }: any) {
     mostrarAviso(`Pedido enviado na caixa de Menções de ${(r.avisados || []).join(', ')}.` + (r.semHistorico ? ' (o andamento da OP não foi atualizado)' : ''), r.semHistorico ? 'atencao' : 'ok');
   };
 
-  const abrirModalFrete = async (f: any) => {
+  const abrirModalFrete = async (f: FreteLog) => {
     setEditEmb(null);
     setOpDoFrete(null);
     if (f.vinculo_tipo === 'op_os' && f.vinculo_id) {
       setClientesDaOp([]); setErroDadosDaOp(''); setDocDigitado('');
-      supabase.from('oples').select('id,opl,frete_responsavel,status_geral,cliente_id,cliente_nome,cliente_documento,cnpj_faturamento,responsavel_comercial,vendedor,criado_por,criado_por_nome').eq('id', f.vinculo_id).maybeSingle().then(async ({ data, error }: any) => {
+      supabase.from('oples').select('id,opl,frete_responsavel,status_geral,cliente_id,cliente_nome,cliente_documento,cnpj_faturamento,responsavel_comercial,vendedor,criado_por,criado_por_nome').eq('id', f.vinculo_id).maybeSingle().then(async ({ data, error }) => {
         if (error) { setErroDadosDaOp(`Não foi possível ler os dados da OP (${error.message}).`); return; }
         if (!data) { setOpDoFrete(null); return; }
         // o valor total da OP mora em outra tabela (quem não vê valores recebe nulo)
@@ -638,12 +641,12 @@ function FretesPanel({ currentUser }: any) {
     if (!await confirmar('Remover esta cotação?')) return;
     await supabase.from('pcp_cotacoes_fretes').delete().eq('id', id);
     if (vencedoraId === id) setVencedoraId(null);
-    abrirModalFrete(modalFrete);
+    abrirModalFrete(modalFrete!);
   };
 
   // ── Notificações do fluxo de aprovação de Fretes (mesmo padrão de
   // notificarAprovadoresNivel/notificarCriadorPedido em ComprasTab.tsx) ──────
-  const notificarAprovadoresNivelFrete = async (frete: any, nivelRow: any) => {
+  const notificarAprovadoresNivelFrete = async (frete: FreteLog, nivelRow: Livre) => {
     try {
       const perfis = nivelRow.perfis_aprovadores || [];
       if (perfis.length === 0) return;
@@ -678,7 +681,7 @@ function FretesPanel({ currentUser }: any) {
     } catch (e) { console.warn('Falha ao notificar aprovadores do frete:', e); }
   };
 
-  const notificarCriadorFrete = async (frete: any, mensagem: string) => {
+  const notificarCriadorFrete = async (frete: FreteLog, mensagem: string) => {
     try {
       if (!frete.criado_por) return;
       const { data: criador } = await supabase.from('auth_usuarios')
@@ -697,7 +700,7 @@ function FretesPanel({ currentUser }: any) {
 
   // O frete saiu ("Em Trânsito"): a OP não espera mais o canhoto, segue para a liberação comercial (pedido do usuário em 29/10/2026; regra e porquê em FreteDaOp.ts).
   // Quem está na tela vê o que aconteceu; o histórico da OP e o recado no acompanhamento ficam gravados. Frete de OS, de licitação ou de OP que não esperava o frete não muda nada.
-  const liberarOpAoSairOFrete = async (frete: any) => {
+  const liberarOpAoSairOFrete = async (frete: FreteLog) => {
     const r = await liberarOpQuandoOFreteSai({ frete, quando: 'saida', usuario: currentUser });
     if (r.erro) { mostrarAviso(`O frete saiu, mas não foi possível liberar a OP ${r.opl || ''} para o Comercial: ${r.erro}\nA OP continua em "Aguardando Cotação Frete".`, 'erro'); return; }
     if (!r.opl || (!r.avancou && r.motivo !== 'outros')) return;
@@ -779,7 +782,7 @@ function FretesPanel({ currentUser }: any) {
   // Marca o nível pendente de menor número como aprovado e resolve em cascata —
   // notifica o próximo nível se sobrar alçada, ou libera pra "Em Trânsito" se
   // não sobrar nada (mesmo padrão de resolverPendenciaComoAprovada em ComprasTab.tsx).
-  const souAprovadorParaFrete = (pendencia: any) => {
+  const souAprovadorParaFrete = (pendencia: AprovacaoFrete) => {
     if (!pendencia) return true;
     const alcada = alcadasFrete.find(a => a.nivel === pendencia.nivel);
     return !!(alcada && (alcada.perfis_aprovadores||[]).includes(currentUser?.perfil)) || currentUser?.perfil === 'Admin';
@@ -860,7 +863,7 @@ function FretesPanel({ currentUser }: any) {
     }).eq('id', modalFrete.id);
     setSalvandoRastreio(false);
     if (error) { alert('Erro: ' + error.message); return; }
-    setModalFrete((f:any) => ({ ...f, numero_cte: numeroCte.trim() || null, codigo_rastreio: codigoRastreio.trim() || null, url_rastreio: urlRastreio.trim() || null }));
+    setModalFrete((f) => ({ ...f!, numero_cte: numeroCte.trim() || null, codigo_rastreio: codigoRastreio.trim() || null, url_rastreio: urlRastreio.trim() || null }));
     fetchAll();
   };
 
@@ -878,7 +881,7 @@ function FretesPanel({ currentUser }: any) {
   // "Aguardando Cotacao Frete", ela segue sozinha pra liberação comercial —
   // o mesmo destino que o caminho FOB (sem frete a cotar) já usa. Desde 29/10/2026 ela segue
   // antes, quando o frete SAI (ver `liberarOpAoSairOFrete`); a entrega só alcança a OP que ainda esperava.
-  const postarAndamentoVinculo = async (frete: any) => {
+  const postarAndamentoVinculo = async (frete: FreteLog) => {
     if (!frete.vinculo_tipo || !frete.vinculo_id) return;
     // V4c (26/11/2026): o valor do frete saiu do texto do andamento. O andamento da OP é lido por qualquer pessoa da OP, e o valor agora é dado
     // protegido por "Ver valores" no banco; gravar o dinheiro aqui o devolveria, em texto solto, a quem não pode vê-lo. O andamento já gravado não foi mexido.
@@ -945,7 +948,7 @@ function FretesPanel({ currentUser }: any) {
     fetchAll();
   };
 
-  const cancelarFrete = async (f: any) => {
+  const cancelarFrete = async (f: FreteLog) => {
     const motivo = await pedirTexto('Motivo do cancelamento:');
     if (motivo === null) return;
     const novoRow = {
@@ -960,9 +963,9 @@ function FretesPanel({ currentUser }: any) {
 
   // R7 (13/10/2026): `fmt` é o que aparece NA TELA e respeita a marca "ver valores" (desligada = ***); `fmtReal` é o valor de verdade, para os textos que vão para OUTRAS pessoas
   // (a menção de aprovação de frete precisa do valor mesmo quando quem pediu a aprovação não o vê)
-  const fmtReal = (v: any) => v
+  const fmtReal = (v: number | null | undefined) => v
     ? new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' }).format(v) : '—';
-  const fmt = (v: any) => (v && !podeVerValores(currentUser)) ? '***' : fmtReal(v);
+  const fmt = (v: number | null | undefined) => (v && !podeVerValores(currentUser)) ? '***' : fmtReal(v);
   const fmtDt = (d: string) => d ? new Date(d.slice(0,10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
   const fmtDtHr = (d: string) => d ? new Date(d).toLocaleString('pt-BR') : '—';
 
@@ -1093,13 +1096,13 @@ function FretesPanel({ currentUser }: any) {
               ]} />
             {form.vinculo_tipo === 'op_os' && (
               <OplAutocompleteFrete value={form.vinculo_desc}
-                onSelect={(o:any)=> o
+                onSelect={(o)=> o
                   ? setForm({...form, vinculo_id:o.id, vinculo_desc:`${o.opl} — ${o.cliente_nome}`})
                   : setForm({...form, vinculo_id:null, vinculo_desc:''})} />
             )}
             {form.vinculo_tipo === 'licitacao' && (
               <LicitacaoAutocompleteFrete value={form.vinculo_desc}
-                onSelect={(l:any)=> l
+                onSelect={(l)=> l
                   ? setForm({...form, vinculo_id:l.id, vinculo_desc:`${l.numero} — ${l.nome_projeto}`})
                   : setForm({...form, vinculo_id:null, vinculo_desc:''})} />
             )}
@@ -1224,7 +1227,7 @@ function FretesPanel({ currentUser }: any) {
                     {f.grupo_envio_id && (
                       <div className="acn-selos acn-agrupado">
                         <Tag title={f.grupo_envio_obs || 'Agrupado com outros envios'}>Carga agrupada</Tag>
-                        <Botao pequeno variante="discreto" title="Desfazer agrupamento" onClick={()=>desfazerGrupo(f.grupo_envio_id)}>
+                        <Botao pequeno variante="discreto" title="Desfazer agrupamento" onClick={()=>desfazerGrupo(f.grupo_envio_id!)}>
                           desfazer
                         </Botao>
                       </div>
@@ -1530,7 +1533,7 @@ function FretesPanel({ currentUser }: any) {
               <div className="acn-quadro tom-info acn-resumo">
                 <div><strong>Transportadora:</strong> {modalFrete.transportadora}</div>
                 <div><strong>Valor:</strong> {fmt(modalFrete.valor_frete)}</div>
-                <div><strong>Coletado em:</strong> {fmtDtHr(modalFrete.data_coleta)}</div>
+                <div><strong>Coletado em:</strong> {fmtDtHr(modalFrete.data_coleta!)}</div>
               </div>
               <div className="acn-quadro">
                 <div className="acn-quadro-titulo">CT-e e Rastreio</div>
@@ -1571,7 +1574,7 @@ function FretesPanel({ currentUser }: any) {
               <div className="acn-quadro tom-ok acn-resumo">
                 <div><strong>Transportadora:</strong> {modalFrete.transportadora}</div>
                 <div><strong>Valor:</strong> {fmt(modalFrete.valor_frete)}</div>
-                <div><strong>Entregue em:</strong> {fmtDtHr(modalFrete.data_entrega)}</div>
+                <div><strong>Entregue em:</strong> {fmtDtHr(modalFrete.data_entrega!)}</div>
                 {modalFrete.numero_cte && <div><strong>CT-e:</strong> {modalFrete.numero_cte}</div>}
                 {modalFrete.codigo_rastreio && <div><strong>Rastreio:</strong> {modalFrete.codigo_rastreio}</div>}
                 {modalFrete.url_rastreio && (
@@ -1617,7 +1620,7 @@ const VAZIO_RECEBIMENTO = {
 // arrastar um card para "Recebido" no kanban de Compras — o mesmo registro
 // (manifesto + fechamento + liberação do faturamento) nos dois caminhos.
 // `entrega` (opcional): o fornecedor da linha clicada na Logística; sem ela, e com mais de um fornecedor a receber, a janela pergunta qual (arrastar do Compras).
-export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaInicial, currentUser, onClose, onFeito }: any) {
+export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaInicial, currentUser, onClose, onFeito }: { pedido: PedidoCompra; entrega?: Entrega | null; currentUser: UsuarioLogado; onClose: () => void; onFeito?: (r: ResultadoDoRecebimentoNaTela) => void | Promise<void> }) {
   // O pedido que chega aqui pode ser uma linha PARCIAL de uma lista: a tela "Aguardando Recebimento" lia só
   // algumas colunas, sem o vínculo com o item de estoque e sem a quantidade comprada. Resultado (pedido PC-FU6DS9,
   // 29/09/2026): a janela abria com a quantidade PEDIDA (9) em vez da COMPRADA (10) e, ao confirmar, o crédito no
@@ -1626,7 +1629,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   const [pedido, setPedido] = useState(pedidoRecebido);
   const tocouQtd = useRef(false);
   // as entregas de cada fornecedor (compras_entregas): leitura recusada trava a confirmação, nunca vale como "sem entregas" (o pedido cairia como um fornecedor só)
-  const [linhas, setLinhas] = useState<any[]>([]);
+  const [linhas, setLinhas] = useState<Livre[]>([]);
   const [erroEntregas, setErroEntregas] = useState('');
   const [carregou, setCarregou] = useState(false);
   const [chave, setChave] = useState<string | null>(entregaInicial ? chaveDaEntrega(entregaInicial) : null);
@@ -1661,7 +1664,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   const jaRecebidas = varias ? todas.filter((e) => e.situacao === 'recebida') : [];
   const outrasAbertas = varias && escolhida ? abertas.filter((e) => chaveDaEntrega(e) !== chaveDaEntrega(escolhida)) : [];
   // com vários fornecedores, o esperado é o do fornecedor escolhido; com um só, o do pedido, como sempre foi
-  const esperado = varias ? (escolhida ? esperadoDaEntrega(pedido, escolhida) : null) : esperadoDoPedido;
+  const esperado = (varias ? (escolhida ? esperadoDaEntrega(pedido, escolhida) : null) : esperadoDoPedido) as number | string | null | undefined;
 
   // só troca o número se a pessoa ainda não digitou nada
   useEffect(() => {
@@ -1687,7 +1690,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
     } catch (e) { console.warn('Falha ao notificar comprador:', e); }
   };
 
-  const numOrNull = (v: any) => v === '' || v == null ? null : parseFloat(String(v).replace(',', '.'));
+  const numOrNull = (v: unknown) => v === '' || v == null ? null : parseFloat(String(v).replace(',', '.'));
 
   const confirmarRecebimento = async () => {
     if (!form.numero_nf.trim()) { alert('Informe o número da NF.'); return; }
@@ -1895,15 +1898,15 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   );
 }
 
-function PainelRecebimento({ currentUser }: any) {
-  const [pedidos, setPedidos] = useState<any[]>([]);
+function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [pedidos, setPedidos] = useState<PedidoCompra[]>([]);
   // as entregas de cada fornecedor (compras_entregas): a lista tem UMA LINHA POR FORNECEDOR a receber (17/11/2026, E2)
-  const [linhasEntregas, setLinhasEntregas] = useState<any[]>([]);
+  const [linhasEntregas, setLinhasEntregas] = useState<Livre[]>([]);
   const [erroEntregas, setErroEntregas] = useState('');
   const [loading, setLoading] = useState(false);
-  const [modalReceber, setModalReceber] = useState<any>(null);   // { pedido, entrega }
-  const [modalChegada, setModalChegada] = useState<any>(null);   // chegada de UM item da OC: o desenvolvimento da Engenharia que espera o item é liberado e avisado (28/10/2026)
-  const [esperas, setEsperas] = useState<Map<string, any[]>>(new Map());
+  const [modalReceber, setModalReceber] = useState<{ pedido: PedidoCompra; entrega?: Entrega | null } | null>(null);   // { pedido, entrega }
+  const [modalChegada, setModalChegada] = useState<Livre | null>(null);   // chegada de UM item da OC: o desenvolvimento da Engenharia que espera o item é liberado e avisado (28/10/2026)
+  const [esperas, setEsperas] = useState<Map<string, Livre[]>>(new Map());
 
   const fetchAll = async () => {
     setLoading(true);
@@ -1917,7 +1920,7 @@ function PainelRecebimento({ currentUser }: any) {
       .order('data_prevista_recebimento', { ascending: true, nullsFirst: false });
     const comValor = await anexarValoresDosPedidos(data || []);   // V3b (24/11/2026): o valor da compra mora em `pcp_pedidos_compra_valores`; sem direito, vem nulo
     setPedidos(comValor.pedidos);
-    const ent = await lerEntregas((data || []).map((p: any) => p.id));
+    const ent = await lerEntregas((data || []).map((p) => p.id));
     setErroEntregas(ent.erro || ''); setLinhasEntregas(ent.linhas);
     // leitura recusada aqui só tira o selo "Engenharia espera": a lista de recebimento segue igual
     const e = await lerDemandasQueEsperam();
@@ -1927,24 +1930,24 @@ function PainelRecebimento({ currentUser }: any) {
 
   useEffect(() => { fetchAll(); }, []);
 
-  const abrirReceber = (p: any, entrega: any) => setModalReceber({ pedido: p, entrega });
+  const abrirReceber = (p: PedidoCompra, entrega: Entrega | null) => setModalReceber({ pedido: p, entrega });
 
   // R7 (13/10/2026): na tela, o valor respeita a marca "ver valores" (desligada = ***)
-  const fmt = (v: any) => v != null ? (podeVerValores(currentUser) ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v) : '***') : '—';
-  const fmtDt = (d: any) => d ? new Date(d.slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
+  const fmt = (v: number | null | undefined) => v != null ? (podeVerValores(currentUser) ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v) : '***') : '—';
+  const fmtDt = (d: string | null | undefined) => d ? new Date(d.slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
   // mercadoria coletada pelo Compras já está aqui: não está "atrasada", espera a conferência
-  const atrasado = (p: any, e: any) => { const dia = diaDe(e?.data_prevista ?? p.data_prevista_recebimento); return !p.coletado_em && !!dia && dia < hojeISO(); };
+  const atrasado = (p: PedidoCompra, e: Entrega | null) => { const dia = diaDe(e?.data_prevista ?? p.data_prevista_recebimento); return !p.coletado_em && !!dia && dia < hojeISO(); };
 
   // uma linha por fornecedor a receber (pedido de um fornecedor só = uma linha, como sempre foi). Pedido "Comprado" sem entrega aberta (estado de antes da E2) volta como linha do pedido.
-  const linhasDaLista = pedidos.flatMap((p: any) => {
+  const linhasDaLista = pedidos.flatMap((p): { p: PedidoCompra; e: Entrega | null; chave: string; varias: boolean; recebidas: Entrega[] }[] => {
     const todas = entregasDoPedido(p, linhasEntregas);
     const abertas = abertasDoPedido(todas);
-    const recebidas = todas.filter((e: any) => e.situacao === 'recebida');
+    const recebidas = todas.filter((e) => e.situacao === 'recebida');
     if (!abertas.length) return [{ p, e: null, chave: String(p.id), varias: false, recebidas }];
-    return abertas.map((e: any) => ({ p, e, chave: `${p.id}:${chaveDaEntrega(e)}`, varias: todas.length > 1, recebidas }));
+    return abertas.map((e) => ({ p, e, chave: `${p.id}:${chaveDaEntrega(e)}`, varias: todas.length > 1, recebidas }));
   });
-  const nomesDosItens = (p: any, e: any) => (e?.itens?.length ? itensComPosicao(p).filter((i: any) => e.itens.includes(i.indice)) : []).map((i: any) => String(i.nome));
-  const valorDaEntrega = (p: any, e: any) => (p.vencedoras || []).find((v: any) => String(v.cotacao_id) === String(e?.cotacao_id))?.valor;
+  const nomesDosItens = (p: PedidoCompra, e: Entrega | null) => (e?.itens?.length ? itensComPosicao(p).filter((i) => e.itens!.includes(i.indice)) : []).map((i) => String(i.nome));
+  const valorDaEntrega = (p: PedidoCompra, e: Entrega | null) => (p.vencedoras || []).find((v: Livre) => String(v.cotacao_id) === String(e?.cotacao_id))?.valor;
 
   return (
     <div className="sec-card">
@@ -1961,20 +1964,20 @@ function PainelRecebimento({ currentUser }: any) {
           <table className="acn-tabela">
             <thead><tr><th>Pedido / OC</th><th>Material</th><th>Fornecedor</th><th>Qtd</th><th>Valor</th><th>Previsão</th><th>Ação</th></tr></thead>
             <tbody>
-              {linhasDaLista.map(({ p, e, chave, varias, recebidas }: any) => {
+              {linhasDaLista.map(({ p, e, chave, varias, recebidas }) => {
                 const itensDele = varias ? nomesDosItens(p, e) : [];
                 const atr = atrasado(p, e);
                 return (
-                <tr key={chave} className={atr ? 'acn-linha-alerta' : undefined} data-recebimento-pedido={p.numero_pedido} data-recebimento-fornecedor={varias ? e.fornecedor : undefined}>
+                <tr key={chave} className={atr ? 'acn-linha-alerta' : undefined} data-recebimento-pedido={p.numero_pedido} data-recebimento-fornecedor={varias ? e!.fornecedor : undefined}>
                   <td>{p.numero_pedido || '—'}{p.numero_oc ? <div className="acn-fraco">{p.numero_oc}</div> : null}
-                    {varias && recebidas.length > 0 && <div className="acn-fraco">Já recebidos: {recebidas.map((r: any) => `${r.fornecedor}${r.data_recebimento_real ? ` (${dataCurta(r.data_recebimento_real)})` : ''}`).join(' · ')}</div>}
+                    {varias && recebidas.length > 0 && <div className="acn-fraco">Já recebidos: {recebidas.map((r) => `${r.fornecedor}${r.data_recebimento_real ? ` (${dataCurta(r.data_recebimento_real)})` : ''}`).join(' · ')}</div>}
                   </td>
                   <td className="acn-texto-longo">{(varias ? nomeDoPedido(p) : p.descricao_material) || '—'}{itensDele.length > 0 && <div className="acn-fraco">{itensDele.join(' · ')}</div>}{(esperas.get(String(p.id)) || []).length > 0 && <div><Selo familia="atencao" ponto={false} title={(esperas.get(String(p.id)) || []).map((x) => `${x.demanda.titulo} — espera: ${x.item.nome}`).join(' | ')}>Engenharia espera item desta compra</Selo></div>}</td>
-                  <td>{varias ? e.fornecedor : (p.fornecedor || '—')}</td>
-                  <td className="acn-num">{varias ? (esperadoDaEntrega(p, e) || '—') : (p.quantidade ?? '—')}</td>
+                  <td>{varias ? e!.fornecedor : (p.fornecedor || '—')}</td>
+                  <td className="acn-num">{varias ? (esperadoDaEntrega(p, e!) || '—') : (p.quantidade ?? '—')}</td>
                   <td className="acn-num">{fmt(varias ? valorDaEntrega(p, e) : p.valor_compra)}</td>
                   <td>{p.coletado_em ? <>Coletado em {fmtDt(p.coletado_em)}{p.coletado_por_nome ? <div className="acn-fraco">por {p.coletado_por_nome}</div> : null}</> : fmtDt(e?.data_prevista ?? p.data_prevista_recebimento)}{p.coletado_em && <> <Selo familia="info" ponto={false}>coleta</Selo></>}{atr && <> <Selo familia="erro" ponto={false}>atrasado</Selo></>}{e?.situacao === 'divergencia' && <> <Selo familia="erro" ponto={false}>divergência</Selo></>}</td>
-                  <td><div className="acn-dev-acoes"><Botao pequeno variante="primario" icone={mdiTrayArrowDown} disabled={!!erroEntregas} title={varias ? `Receber a entrega de ${e.fornecedor}` : undefined} onClick={() => abrirReceber(p, e)}>Receber</Botao><Botao pequeno icone={mdiPackageDown} title="Marcar que chegaram unidades de um item, sem receber a OC inteira" onClick={() => setModalChegada(p)}>Chegada de itens</Botao></div></td>
+                  <td><div className="acn-dev-acoes"><Botao pequeno variante="primario" icone={mdiTrayArrowDown} disabled={!!erroEntregas} title={varias ? `Receber a entrega de ${e!.fornecedor}` : undefined} onClick={() => abrirReceber(p, e)}>Receber</Botao><Botao pequeno icone={mdiPackageDown} title="Marcar que chegaram unidades de um item, sem receber a OC inteira" onClick={() => setModalChegada(p)}>Chegada de itens</Botao></div></td>
                 </tr>
                 );
               })}
@@ -1998,33 +2001,33 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
   // 26/11/2026: o recado da Menção de frete (`frete_aprovacao`) só é atendido pelo painel de Fretes, que só existe com a aba Fretes aberta; a Logística abre no Histórico e o clique
   // na Menção não abria o frete (o recado ficava guardado, esperando). Quem chega com esse recado parte da aba Fretes (`inicial`: o endereço, se disser a aba, manda) e, com a tela
   // já aberta em outra aba, o efeito logo abaixo a troca. O recado NÃO é apagado aqui: quem o consome é o painel de Fretes, ao montar.
-  const recadoDeFrete = () => (window as any).__acnDeepLink?.contexto === 'frete_aprovacao';
+  const recadoDeFrete = () => (window as Livre).__acnDeepLink?.contexto === 'frete_aprovacao';
   const [abaLog, setAbaLog] = useAbaNoEndereco({ tela: 'logistica', inicial: () => (recadoDeFrete() ? 'fretes' : null) });
   useEffect(() => {
     const irParaFretes = () => { if (recadoDeFrete()) setAbaLog('fretes'); };
     window.addEventListener('acn:abrir-registro', irParaFretes);
     return () => window.removeEventListener('acn:abrir-registro', irParaFretes);
   }, []);
-  const [manifestos, setManifestos] = useState<any[]>([]);
-  const [pedidosCompra, setPedidosCompra] = useState<any[]>([]);
-  const [entregasDosPedidos, setEntregasDosPedidos] = useState<{ linhas: any[]; erro: string | null }>({ linhas: [], erro: null });
+  const [manifestos, setManifestos] = useState<ManifestoLog[]>([]);
+  const [pedidosCompra, setPedidosCompra] = useState<Livre[]>([]);
+  const [entregasDosPedidos, setEntregasDosPedidos] = useState<{ linhas: Livre[]; erro: string | null }>({ linhas: [], erro: null });
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(FORM_VAZIO);
-  const [fotos, setFotos] = useState<any[]>([]);
+  const [fotos, setFotos] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [modalVer, setModalVer] = useState<any>(null);
-  const [modalDetalhes, setModalDetalhes] = useState<any>(null);
-  const fileRef = useRef<any>(null);
+  const [modalVer, setModalVer] = useState<ManifestoLog | null>(null);
+  const [modalDetalhes, setModalDetalhes] = useState<ManifestoLog | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
-  const carregarScript = (url: any) => new Promise<any>((res: (v?: any) => void, rej) => {
+  const carregarScript = (url: string) => new Promise<unknown>((res: (v?: unknown) => void, rej) => {
     if (document.querySelector(`script[src="${url}"]`)) { res(); return; }
     const s = document.createElement('script'); s.src = url;
     s.onload = res; s.onerror = rej;
     document.head.appendChild(s);
   });
 
-  const gerarPDF = async (m: any) => {
+  const gerarPDF = async (m: ManifestoLog) => {
     try {
       await carregarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
       await carregarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
@@ -2032,11 +2035,11 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
 
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const fmtDt = (d: any) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
-    const fmtDtHr = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+    const fmtDt = (d: unknown) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
+    const fmtDtHr = (d: string | null | undefined) => d ? new Date(d).toLocaleString('pt-BR') : '—';
 
     // Cor do tipo
-    const corTipoRGB = ({ Recebimento:[34,197,94], Envio:[59,130,246], Transferencia:[245,158,11] } as Record<string, number[]>)[m.tipo] || [148,163,184];
+    const corTipoRGB = ({ Recebimento:[34,197,94], Envio:[59,130,246], Transferencia:[245,158,11] } as Record<string, number[]>)[m.tipo!] || [148,163,184];
 
     // Cabecalho principal
     doc.setFillColor(30, 41, 59);
@@ -2178,12 +2181,12 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
     setLoading(false);
   };
 
-  const handleFotos = (e: any) => {
+  const handleFotos = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     setFotos(prev => [...prev, ...files].slice(0, 6));
   };
 
-  const removerFoto = async (i: any) => { if (!await confirmarRemocao('esta foto')) return; setFotos(prev => prev.filter((_,idx)=>idx!==i)); };
+  const removerFoto = async (i: number) => { if (!await confirmarRemocao('esta foto')) return; setFotos(prev => prev.filter((_,idx)=>idx!==i)); };
 
   const salvar = async () => {
     if (!form.descricao || !form.remetente) { alert('Preencha remetente e descricao!'); return; }
@@ -2191,7 +2194,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
 
     // 17/11/2026 (entrega por fornecedor, E2): recebimento ligado a um pedido de VÁRIOS fornecedores não se registra por aqui — cada fornecedor é recebido
     // por vez, na aba "Aguardando Recebimento". A conferência vem ANTES de subir foto ou gravar o manifesto: se não puder seguir, nada é salvo.
-    let pedidoDoRecebimento: any = null, entregaDoRecebimento: any = null;
+    let pedidoDoRecebimento: PedidoCompra | null = null, entregaDoRecebimento: Entrega | null = null;
     if (form.tipo === 'Recebimento' && form.pedido_compra_id && form.nf_conferida) {
       const [{ data: pd, error: erroPd }, ent] = await Promise.all([
         supabase.from('pcp_pedidos_compra').select('*').eq('id', form.pedido_compra_id).maybeSingle(),
@@ -2241,7 +2244,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
         const res = await receberEntrega(pedidoDoRecebimento, entregaDoRecebimento || { id: null, cotacao_id: pedidoDoRecebimento.vencedora_id || null, fornecedor: pedidoDoRecebimento.fornecedor || 'Fornecedor' },
           { confere: true, numero_nf: String(form.nf_referencia || '').trim(), data_recebimento_real: form.data, quantidade_recebida: informada > 0 ? informada : null, observacoes: form.observacoes || null, user: currentUser });
         const atualizado = res.erro ? { erro: res.erro } : await atualizarPedidoAposRecebimento(pedidoDoRecebimento, res);
-        let errFat: any = null;
+        let errFat: { message: string } | null = null;
         if (!atualizado.erro && res.fechouPedido) {
           const r = await supabase.from('pcp_pedidos_faturamento')
             .update({ recebimento_confirmado: true, recebimento_confirmado_em: agora, status_faturamento: 'liberado' })
@@ -2275,7 +2278,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
     setUploading(false);
   };
 
-  const fmtDt = (d: any) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
+  const fmtDt = (d: unknown) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
 
   return (
     <div>
@@ -2366,7 +2369,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
                     {pedidosCompra.map(p => (
                       <option key={p.id} value={p.id}>
                         {p.numero_pedido ? `#${p.numero_pedido} — ` : ''}{p.descricao_material || '(sem descrição)'}
-                        {(() => { const e = entregasDoPedido(p, entregasDosPedidos.linhas); return e.length > 1 && !entregasDosPedidos.erro ? ` · Prev: ${frasePorFornecedor(e, hojeISO())}` : p.data_prevista_recebimento ? ` · Prev: ${new Date(p.data_prevista_recebimento.slice(0,10) + 'T12:00:00').toLocaleDateString('pt-BR')}` : ''; })()}
+                        {(() => { const e = entregasDoPedido(p as PedidoCompra, entregasDosPedidos.linhas); return e.length > 1 && !entregasDosPedidos.erro ? ` · Prev: ${frasePorFornecedor(e, hojeISO())}` : p.data_prevista_recebimento ? ` · Prev: ${new Date(p.data_prevista_recebimento.slice(0,10) + 'T12:00:00').toLocaleDateString('pt-BR')}` : ''; })()}
                       </option>
                     ))}
                   </select>
@@ -2483,7 +2486,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
       {/* MODAL DETALHES */}
       {modalDetalhes && (() => {
         const m = modalDetalhes;
-        const linha = (rotulo: any, val: any) => (
+        const linha = (rotulo: string, val: React.ReactNode) => (
           <div className="acn-ficha-linha">
             <span className="acn-fraco">{rotulo}</span>
             <span>{val || '—'}</span>
@@ -2515,7 +2518,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
                 <div className="acn-ficha-fotos">
                   <div className="acn-quadro-titulo">Fotos ({m.fotos.length})</div>
                   <div className="acn-fotos">
-                    {m.fotos.map((url: any,i: any) => (
+                    {m.fotos.map((url: string,i: number) => (
                       <LinkDeArquivo key={i} valor={url}>
                         <ImagemPrivada valor={url} alt={`foto ${i+1}`} className="acn-foto-grande" />
                       </LinkDeArquivo>
@@ -2539,7 +2542,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
           <div className="modal-box acn-modal-media">
             <div className="modal-title">Fotos — {modalVer.tipo} {fmtDt(modalVer.data)}</div>
             <div className="acn-fotos acn-fotos-centro">
-              {(modalVer.fotos||[]).map((url: any,i: any) => (
+              {(modalVer.fotos||[]).map((url: string,i: number) => (
                 <LinkDeArquivo key={i} valor={url}>
                   <ImagemPrivada valor={url} alt={`foto ${i+1}`} className="acn-foto-grande" />
                 </LinkDeArquivo>

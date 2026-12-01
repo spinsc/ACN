@@ -15,7 +15,7 @@ import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 26/11/2026 (Fase 
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { logChange } from './AuditSystem';
 import { ehAdminOuGerente } from './utils/permissoes';
-import { CabecalhoTela, Botao, Selo, Faixa, Chips, MenuAcoes, hojeISO } from './Interface';
+import { CabecalhoTela, Botao, ItemDeLista, Selo, Faixa, Chips, MenuAcoes, hojeISO } from './Interface';
 import { combinaBusca } from './SearchUtils';
 import Icone from './Icone';
 import { buscarEndereco, buscarVariosEnderecos, linhasDeEnderecos, calcularRota, nomeCurto, assinaturaDoRoteiro } from './ViagemRota';
@@ -82,9 +82,9 @@ function BuscaDeEndereco({ rotulo, placeholder, onEscolher, semente }: any) {
       {lista && lista.length > 0 && (
         <div className="acn-vg-cands" role="listbox" aria-label="Resultados da busca">
           {lista.map((c, i) => (
-            <button key={i} type="button" role="option" className="acn-vg-cand" onClick={() => { onEscolher({ id: novoId(), texto: c.texto, lat: c.lat, lng: c.lng }); setQ(''); setLista(null); }}>
+            <ItemDeLista key={i} tom="opcao" role="option" onClick={() => { onEscolher({ id: novoId(), texto: c.texto, lat: c.lat, lng: c.lng }); setQ(''); setLista(null); }}>
               <Icone path={mdiMapMarker} size={14} /> {c.texto}
-            </button>
+            </ItemDeLista>
           ))}
         </div>
       )}

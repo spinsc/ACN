@@ -127,7 +127,7 @@ async function abrirComoLinkColado(page, hash) {
     await page.goto(BASE + hash, { waitUntil: 'domcontentloaded' });
   }
 }
-const fecharJanelaOp = (page) => page.evaluate(() => { const x = document.querySelector('.acn-opl-x'); if (!x) throw new Error('não achei o X da janela da OP'); x.click(); });
+const fecharJanelaOp = (page) => page.evaluate(() => { const x = document.querySelector('.acn-fechar'); if (!x) throw new Error('não achei o X da janela da OP'); x.click(); });
 /** Digita o número na busca geral e clica no resultado do grupo "OP" cujo número é exatamente esse. */
 async function abrirOpPelaBusca(page, numero) {
   await page.click('input[aria-label="Busca geral"]');
@@ -1119,10 +1119,10 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
       const m = await page.evaluate(() => {
         const rect = (el) => { const r = el.getBoundingClientRect(); return { esq: Math.round(r.left), dir: Math.round(r.right), alt: Math.round(r.height), larg: Math.round(r.width) }; };
         const b = document.querySelector('.acn-opl-cab-acoes button[aria-label="Copiar o link desta OP"]');
-        const x = document.querySelector('.acn-opl-x');
+        const x = document.querySelector('.acn-fechar');
         const largura = window.innerWidth;
         // só os controles de ação do cabeçalho (o botão novo, o menu e o X): o título longo e o resto do cabeçalho já existiam e não são deste teste
-        const passam = [...document.querySelectorAll('.acn-opl-cab-acoes *, .acn-opl-x')].filter(el => { const q = el.getBoundingClientRect(); return q.width > 0 && (q.right > largura + 1 || q.left < -1); }).length;
+        const passam = [...document.querySelectorAll('.acn-opl-cab-acoes *, .acn-fechar')].filter(el => { const q = el.getBoundingClientRect(); return q.width > 0 && (q.right > largura + 1 || q.left < -1); }).length;
         // o texto do cabeçalho (quem é a OP) e a barra de ações não podem se cobrir: foi o defeito que a foto do celular mostrou ("Dossiê" por cima do texto)
         const txt = document.querySelector('.acn-opl-cab-txt').getBoundingClientRect();
         const acoes = document.querySelector('.acn-opl-cab-acoes').getBoundingClientRect();
@@ -1162,7 +1162,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     const fecharJanelaDe = (rot) => page.evaluate((r) => {
       const j = [...document.querySelectorAll('.acn-opl[role="dialog"]')].find(d => d.getAttribute('aria-label') === r);
       if (!j) throw new Error('não achei a janela ' + r);
-      j.querySelector('.acn-opl-x').click();
+      j.querySelector('.acn-fechar').click();
     }, rot);
     const esperarSemJanela = (rot) => page.waitForFunction((r) => ![...document.querySelectorAll('.acn-opl[role="dialog"]')].some(d => d.getAttribute('aria-label') === r), { timeout: 12000 }, rot);
 

@@ -23,7 +23,7 @@ import Linkify from './Linkify';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import Icone from './Icone';
 import { confirmar } from './Feedback';
-import { Botao, Chips, Faixa, Selo, Tag } from './Interface';
+import { Botao, Chips, Faixa, ItemDeLista, Selo, Tag } from './Interface';
 import PedidoDoPcp from './PedidoDesenvolvimentoPcp';
 import { modeloGuiado, TIPOS_DEV, rotuloDoTipoDev, mesmoNome, ehGerenteDev } from './DesenvolvimentoModelo';
 import { ResumoDoProjeto } from './DesenvolvimentoFormularios';
@@ -553,10 +553,10 @@ function ModalNovaDemanda({ onClose, onCriado, currentUser }: any) {
             {opResultados.length > 0 && (
               <div className="acn-dev-op-lista">
                 {opResultados.map(o => (
-                  <button key={o.id} type="button" className="acn-dev-op-item"
+                  <ItemDeLista key={o.id}
                     onClick={() => { ultimaBusca.current++; setOpSelecionada(o); setOpBusca(o.opl); setOpResultados([]); }}>
                     <strong>{o.opl}</strong> — {o.cliente_nome || '—'}
-                  </button>
+                  </ItemDeLista>
                 ))}
               </div>
             )}

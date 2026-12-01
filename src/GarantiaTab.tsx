@@ -11,7 +11,7 @@ import { combinaBusca } from './SearchUtils';
 import Icone from './Icone';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { CampoTelefone } from './CampoTelefone';
-import { Botao, Chips, Faixa, Selo, hojeISO, diaBR, type Familia } from './Interface';
+import { Botao, Chips, Faixa, ItemDeLista, Selo, hojeISO, diaBR, type Familia } from './Interface';
 import { SelectVeiculo } from './VeiculoCadastro';
 import { SecoesGarantia } from './GarantiaEtapas';
 import { avisosDaGravacao, descricaoDoAviso } from './GarantiaAvisos';
@@ -180,9 +180,9 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: any)
                     {resultados.length > 0 && (
                       <div className="acn-dev-op-lista">
                         {resultados.map(o => (
-                          <button key={o.id} type="button" className="acn-dev-op-item" onClick={() => escolherOrigem(o)}>
+                          <ItemDeLista key={o.id} onClick={() => escolherOrigem(o)}>
                             <strong>{c.origem_tipo === 'op' ? o.opl : o.numero_os}</strong> — {o.cliente_nome || '—'}
-                          </button>
+                          </ItemDeLista>
                         ))}
                       </div>
                     )}

@@ -1087,7 +1087,9 @@ html body .acn-vis-campos .form-row > .form-group.acn-vis-dobro { flex: 2 1 150p
 .acn-vis-miniaturas { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
 .acn-vis-miniatura { position: relative; }
 .acn-vis-mini { display: block; width: 64px; height: 64px; object-fit: cover; border: 1px solid var(--acn-line); border-radius: var(--acn-r2); }
-.acn-vis-x { position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; padding: 0; border: none; border-radius: 50%; background: var(--acn-bad); color: #fff; font-size: 11px; line-height: 18px; cursor: pointer; }
+/* BotaoTirarFoto (Interface.tsx, 12e108; era .acn-vis-x). No celular a regra geral de toque esticava o botão para 36 px de altura e a bolinha virava uma elipse de 18 x 36: aqui ela fica redonda e a área de toque é um aro invisível em volta. */
+html body .acn-tirar-foto:not(#acn) { position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; min-width: 0; min-height: 0; padding: 0; border: none; border-radius: 50%; background: var(--acn-bad); color: #fff; font-size: 11px; line-height: 18px; cursor: pointer; }
+@media (hover: none) and (pointer: coarse) { html body .acn-tirar-foto:not(#acn)::after { content: ''; position: absolute; inset: -8px; } }
 .acn-vis-add-foto { height: 44px; }
 /* assinaturas (o desenho continua num <canvas>; o fundo branco é o "papel": a tinta é escura nos dois modos) */
 .acn-vis-sigs { display: flex; gap: 16px; flex-wrap: wrap; }
@@ -1958,8 +1960,8 @@ html body .acn-vg-card-meta .acn-selo:not(#acn) { white-space: normal; overflow-
 .acn-vg-busca-linha { display: flex; align-items: center; gap: 6px; }
 .acn-vg-busca-linha .acn-input { flex: 1; min-width: 0; }
 .acn-vg-cands { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; max-height: 220px; overflow-y: auto; border: 1px solid var(--acn-line); border-radius: var(--acn-r2); padding: 4px; background: var(--acn-surface); }
-html body .acn-vg-cand { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 0; border-radius: var(--acn-r2); background: transparent; color: var(--acn-ink); font: 500 13px var(--acn-font); text-align: left; cursor: pointer; }
-html body .acn-vg-cand:hover, html body .acn-vg-cand:focus-visible { background: var(--acn-surface-2); outline: none; }
+html body .acn-item-opcao { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 0; border-radius: var(--acn-r2); background: transparent; color: var(--acn-ink); font: 500 13px var(--acn-font); text-align: left; cursor: pointer; }
+html body .acn-item-opcao:hover, html body .acn-item-opcao:focus-visible { background: var(--acn-surface-2); outline: none; }
 .acn-vg-ponto { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--acn-ink); }
 .acn-vg-parada { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--acn-line); }
 .acn-vg-n { flex: none; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--acn-brand-soft); color: var(--acn-brand-ink); font-size: 11px; font-weight: 800; }
@@ -2890,8 +2892,8 @@ html body .acn-opl { position: relative; display: flex; flex-direction: column; 
 .acn-opl-cab-tit { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 20px; font-weight: 800; color: var(--acn-ink); }
 .acn-opl-cab-fatos { margin-top: 2px; font-size: 13px; color: var(--acn-muted); }
 .acn-opl-cab-acoes { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.acn-opl-x { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: none; color: var(--acn-muted); cursor: pointer; }
-.acn-opl-x:hover { background: var(--acn-neutral-soft); color: var(--acn-ink); }
+.acn-fechar { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: none; color: var(--acn-muted); cursor: pointer; }
+.acn-fechar:hover { background: var(--acn-neutral-soft); color: var(--acn-ink); }
 .acn-opl-situacao { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r2); }
 .acn-opl-aviso { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--acn-line); font-size: 13px; }
 .acn-opl-aviso.ok { background: var(--acn-ok-soft); border-color: var(--acn-ok); }
@@ -6041,9 +6043,9 @@ html body .modal-box.acn-modal-cadastro.acn-ht-jan { width: min(640px, 96vw); }
 .acn-dev-busca { display: inline-flex; align-items: center; gap: 6px; color: var(--acn-muted); margin-left: auto; }
 .acn-dev-busca .acn-input { min-width: 240px; }
 .acn-dev-op-lista { border: 1px solid var(--acn-line); border-radius: var(--acn-r1); margin-top: 4px; max-height: 160px; overflow-y: auto; }
-.acn-dev-op-item { display: block; width: 100%; text-align: left; padding: 6px 10px; border: 0; border-bottom: 1px solid var(--acn-line-soft); background: var(--acn-surface); color: var(--acn-text); font: 13px var(--acn-font); cursor: pointer; }
-.acn-dev-op-item:last-child { border-bottom: 0; }
-.acn-dev-op-item:hover { background: var(--acn-neutral-soft); }
+.acn-item-linha { display: block; width: 100%; text-align: left; padding: 6px 10px; border: 0; border-bottom: 1px solid var(--acn-line-soft); background: var(--acn-surface); color: var(--acn-text); font: 13px var(--acn-font); cursor: pointer; }
+.acn-item-linha:last-child { border-bottom: 0; }
+.acn-item-linha:hover { background: var(--acn-neutral-soft); }
 
 /* ══ Engenharia > Desenvolvimento (D1, 19/10/2026) — entregáveis, portas, tipo e histórico ═════════════ */
 .acn-dev-selos { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -8080,3 +8082,5 @@ body.dark .acn-empty.erro { color: #fca5a5 !important; }
 .acn-sac-agenda { padding: 12px 12px 0; }
 html body .acn-input.acn-cmo-encargos { max-width: 140px; }
 .acn-crm-coluna-rol.rola { overflow-y: auto; }
+/* Centro de custo do detalhe da demanda · 12e108: era `style={{ flex: 1, minWidth: 180, fontSize: 11 }}` mais o estilo de fábrica do CentroCustoSelect (preenchimento, borda, canto). O 11 px inline já saía com 13 px pela escala de letras. */
+html body .acn-dav-cc-sel { flex: 1; min-width: 180px; padding: 4px 8px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 13px; }
