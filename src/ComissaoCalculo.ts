@@ -10,6 +10,19 @@ import { bancoProducao as supabase } from './banco';
 import { baseOplDe, lerDivisorPorBaseDeLote } from './OpLotes';
 import { diaISO } from './Interface';
 import { anexarValoresDasOps } from './OpValores';
+import type { FechamentoComissao } from './RhTipos';
+
+// O que a conta devolve (leva 22 da tipagem, 01/12/2026): cada item é uma OP ou uma OS do período, creditada a quem trabalhou nela
+export type ItemDaComissao = {
+  tipo: 'OP' | 'OS'; id: string; numero: string | null; cliente: string | null; papel?: string; base: number;
+  valor_total?: number | null; valor_mao_de_obra?: number | null; valor_mao_de_obra_serralheria?: number | null; qtdVeiculosLote?: number; data_faturamento?: string | null;
+  [outros: string]: any;   // any-ok: o item leva também colunas da OP e da OS (nota, datas, equipe) que o documento em PDF lê por nome
+};
+export type TecnicoDaComissao = {
+  tecnicoId: string; tecnicoNome: string; func?: unknown; incideEm: string; percentual: number;
+  ops: ItemDaComissao[]; oss: ItemDaComissao[]; totalBase: number; totalComissao: number; totalComissaoApoio: number;
+};
+export type GrupoDaComissao = { chave: string; label: string; tipo: 'equipe' | 'dupla' | 'individual'; itensVistos: Set<string>; qtdTotal: number; qtdComApoio: number; qtdSemApoio: number; totalComissao: number };
 
 /**
  * Calcula a comissão de cada técnico no período [inicio, fim] (AAAA-MM-DD).
@@ -52,7 +65,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
       osQuery,
       fechamento && modoFatura === 'faturada'
         ? supabase.from('rh_comissoes_fechamento').select('*').eq('mes', fechamento.mes).eq('ano', fechamento.ano)
-        : Promise.resolve({ data: [] as unknown[] }),
+        : Promise.resolve({ data: [] as FechamentoComissao[] }),
     ]);
 
     // o valor e a mão de obra da OP moram em `oples_valores` (V2b do "ver valores no banco", 24/11/2026); leitura recusada para a conta: comissão com valor zero seria pagar a menos sem avisar
@@ -62,7 +75,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     // Origem "Adaptação": OPs (toda fabricação/transformação de veículo) +
     // só as OS de manutenção veicular — exclui SAC de equipamento/rádio avulso.
     const oss: any[] = (osRes.data || []).filter((os) => filtroOrigem === 'todos' || os.is_manutencao_veicular === true);
-    const fechamentos: unknown[] = fechRes.data || [];
+    const fechamentos = fechRes.data || [];
 
     // OP "mãe" com vários veículos (ex.: OPL A1419.2607/01..90, 90 carros): o valor lançado em cada veículo é o do LOTE inteiro, então divide
     // pelo nº de veículos antes de usar como base de comissão. Desde a Etapa 7.25 (01/10/2026) a regra mora em OpLotes.ts, que o relatório de
@@ -222,13 +235,13 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     // OP/OS do período que nenhum técnico foi apontado: não geram comissão de produção e, antes, não apareciam em lugar nenhum
     const cobertos = new Set<string>();
     Object.values(mapa).forEach((tec) => [...tec.ops, ...tec.oss].forEach((i) => cobertos.add(i.id)));
-    const semTecnico: any[] = (Object.values(itemById).filter((i) => !cobertos.has(i.id))
+    const semTecnico: ItemDaComissao[] = (Object.values(itemById).filter((i) => !cobertos.has(i.id))
       .sort((a, b) => String(a.tipo).localeCompare(String(b.tipo)) || String(a.numero).localeCompare(String(b.numero), 'pt-BR', { numeric: true })));
-    const dados: unknown[] = Object.values(mapa);
+    const dados: TecnicoDaComissao[] = Object.values(mapa);
     // Empate em nº de OP/OS: desempata pelo nome (30/09/2026). Antes a ordem dos cartões empatados era a
     // ordem em que o banco devolvia as linhas da equipe — que muda sozinha quando a consulta muda — e
     // dois cartões com a mesma contagem trocavam de lugar entre uma abertura e outra.
-    const grupos: any[] = (Object.values(mapaGrupos).sort((a, b) =>
+    const grupos: GrupoDaComissao[] = (Object.values(mapaGrupos).sort((a, b) =>
       b.qtdTotal - a.qtdTotal || String(a.label).localeCompare(String(b.label), 'pt-BR')));
 
     // 06/10/2026: o erro do banco vai junto — o Relatório de Comissões avisa em vez de mostrar uma tela vazia (mesma regra da Etapa 7.19). O RH ignora, como antes.
