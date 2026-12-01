@@ -178,7 +178,7 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: an
   };
 
   return (
-    <div className="modal-overlay" style={{ zIndex: 2600 }}>
+    <div className="modal-overlay acn-cc-overlay">
       <div className="modal-box acn-modal-cadastro acn-cc-desp" role="dialog" aria-label={`Lançar despesa no centro ${centro.codigo}`}>
         <div className="acn-modal-cab"><span className="modal-title">Lançar despesa — {centro.codigo}</span></div>
         <div className="acn-modal-corpo acn-form-cheio">
@@ -332,7 +332,7 @@ function FormRecorrencia({ rec, categorias, currentUser, onClose, onSalvo }: any
     onSalvo(); onClose();
   };
   return (
-    <div className="modal-overlay" style={{ zIndex: 2700 }}>
+    <div className="modal-overlay acn-cc-overlay acn-cc-overlay-sobre">
       <div className="modal-box acn-modal-cadastro menor" role="dialog" aria-label="Editar despesa recorrente">
         <div className="acn-modal-cab"><span className="modal-title">Editar despesa recorrente</span></div>
         <div className="acn-modal-corpo acn-form-cheio">
@@ -452,7 +452,7 @@ export function ModalRecorrencias({ currentUser, onClose, onMudou }: any) {
   const anos = Array.from(new Set([agora.getFullYear() - 1, agora.getFullYear(), agora.getFullYear() + 1, ano])).sort();
   return (
     <>
-    <div className="modal-overlay" style={{ zIndex: 2600 }} onClick={e => { if (e.target === e.currentTarget && !ocupado) onClose(); }}>
+    <div className="modal-overlay acn-cc-overlay" onClick={e => { if (e.target === e.currentTarget && !ocupado) onClose(); }}>
       <div className="modal-box acn-modal-cadastro acn-cc-recorr" role="dialog" aria-label="Despesas recorrentes">
         <div className="acn-modal-cab"><span className="modal-title">Despesas recorrentes</span></div>
         <div className="acn-modal-corpo">

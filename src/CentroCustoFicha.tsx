@@ -479,7 +479,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
   const anosOpcoes = Array.from(new Set([anoAtual - 1, anoAtual, anoAtual + 1, anoAtual + 2, anoOrc, ...Object.keys(orcTxt).map(Number)])).sort();
 
   return (
-    <div className="modal-overlay" style={{ zIndex: 2600 }}>
+    <div className="modal-overlay acn-cc-overlay">
       <div className="modal-box acn-modal-cadastro acn-cc-ficha" role="dialog" aria-label={centro ? 'Editar centro de custo' : 'Novo centro de custo'}>
         <div className="acn-modal-cab">
           <span className="modal-title">{centro ? `Editar centro de custo — ${centro.codigo}` : 'Novo centro de custo'}</span>

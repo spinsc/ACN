@@ -91,7 +91,7 @@ export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: an
   };
 
   return (
-    <div className="modal-overlay" style={{ zIndex: 2600 }} onClick={e => { if (e.target === e.currentTarget && ocupado == null) onClose(); }}>
+    <div className="modal-overlay acn-cc-overlay" onClick={e => { if (e.target === e.currentTarget && ocupado == null) onClose(); }}>
       <div className="modal-box acn-modal-cadastro acn-cc-fech" role="dialog" aria-label="Fechamento do mês">
         <div className="acn-modal-cab"><span className="modal-title">Fechamento do mês</span></div>
         <div className="acn-modal-corpo">

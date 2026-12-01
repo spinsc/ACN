@@ -553,7 +553,7 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
 
   if (!centro) return null;
   return (
-    <div className="modal-overlay" style={{ zIndex: 2600 }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="modal-overlay acn-cc-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal-box acn-modal-cadastro acn-cc-painel" role="dialog" aria-label={`Painel do centro ${centro.codigo}`}>
         <div className="acn-modal-cab">
           <span className="modal-title">{centro.codigo} — {centro.nome}</span>

@@ -4,7 +4,7 @@
 // .acn-menu, .acn-faixa, .acn-selo, .acn-tag). Só aparência: cada tela continua
 // passando os mesmos cliques e regras de antes.
 // ─────────────────────────────────────────────────────────────────────────────
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icone from './Icone';
 import { combinaBusca } from './SearchUtils';
@@ -325,6 +325,10 @@ export function diasAtraso(data: string | null | undefined): number {
 // A busca é a mesma do resto do sistema (SearchUtils.combinaBusca): sem acento
 // e por PALAVRAS, todas precisam bater mas a ordem não importa. Assim "Porca M8"
 // de código 118 aparece digitando "118 m8 porca", "porca 118" ou "m8 118".
+//
+// 12e100 (30/11/2026): no padrão do guia — classes `acn-selbusca-*` no design.css, sem estilo solto (sobra só a posição da lista, que vem da conta feita na hora);
+// a prop `style` saiu (ninguém a passava) e entrou `className`, como no SelectMultiplo. Teclado: a lista rola junto com a seta, abre no item escolhido, o foco volta ao botão
+// ao fechar e o Tab fecha a lista. Valor gravado que a lista não tem aparece como "fora da lista", não como vazio.
 // ─────────────────────────────────────────────────────────────────────────────
 export type OpcaoBusca = {
   valor: string;
@@ -337,11 +341,11 @@ export type OpcaoBusca = {
 
 export function SelectBusca({
   opcoes, valor, onChange, placeholder = 'Selecione...', vazio = '— nenhum —',
-  limite = 60, style, autoFocus = false,
+  limite = 60, className, autoFocus = false,
 }: {
   opcoes: OpcaoBusca[]; valor: string | null; onChange: (v: string) => void;
   placeholder?: string; vazio?: string; limite?: number;
-  style?: React.CSSProperties; autoFocus?: boolean;
+  className?: string; autoFocus?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const [termo, setTermo] = useState('');
@@ -349,8 +353,16 @@ export function SelectBusca({
   const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
   const caixaRef = useRef<HTMLDivElement>(null);
   const listaRef = useRef<HTMLDivElement>(null);
+  const botaoRef = useRef<HTMLButtonElement>(null);
+  const voltarFoco = useRef(false);        // fechou pelo teclado ou escolhendo: o foco volta ao botão, não se perde na página
+  const rolarAteOMarcado = useRef(false);  // só a seta e a abertura rolam a lista; o mouse em cima de um item não a move
+  const idBase = useId();
+  const idLista = idBase + '-lista';
+  const idOpcao = (i: number) => idBase + '-op-' + i;
 
   const escolhida = opcoes.find(o => o.valor === valor) || null;
+  // 12e100 (30/11/2026): valor gravado que a lista não tem (item desativado, lista que mudou) não pode parecer "vazio": a pessoa salvaria sem saber
+  const foraDaLista = !!valor && !escolhida && opcoes.length > 0;
   const filtradas = termo.trim()
     ? opcoes.filter(o => combinaBusca(o.busca ?? [o.rotulo, o.detalhe], termo))
     : opcoes;
@@ -394,66 +406,93 @@ export function SelectBusca({
     };
   }, [aberto]);
 
-  useEffect(() => { setMarcado(0); }, [termo]);
+  // a busca mudou: o primeiro resultado fica marcado e a lista volta ao topo (a rolagem da lista anterior não vale para a nova)
+  useEffect(() => { setMarcado(0); if (listaRef.current) listaRef.current.scrollTop = 0; }, [termo]);
+
+  // 12e100: a seta para baixo passava do pé da lista e o item marcado sumia da vista; a lista agora rola junto (conta feita na própria lista, não no `scrollIntoView`, que também rolaria a página)
+  useEffect(() => {
+    const l = listaRef.current;
+    if (!aberto || !l || !rolarAteOMarcado.current) return;
+    rolarAteOMarcado.current = false;
+    const el = l.querySelector<HTMLElement>('[data-i="' + marcado + '"]');
+    if (!el) return;
+    if (el.offsetTop < l.scrollTop) l.scrollTop = el.offsetTop;
+    else if (el.offsetTop + el.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTop = el.offsetTop + el.offsetHeight - l.clientHeight;
+  }, [aberto, marcado, termo, pos]);
+
+  // fechou pelo teclado ou escolhendo: o campo de digitação some e o botão volta; sem isto o foco caía no <body> (quem usa o teclado perdia o lugar)
+  useEffect(() => {
+    if (aberto || !voltarFoco.current) return;
+    voltarFoco.current = false;
+    botaoRef.current?.focus();
+  }, [aberto]);
+
+  const abrir = () => {
+    // a lista abre com o item que já está escolhido marcado (e à vista); sobrava o item marcado da vez anterior
+    const i = opcoes.findIndex(o => o.valor === valor);
+    setMarcado(i >= 0 && i < limite ? i : 0);
+    rolarAteOMarcado.current = true;
+    setAberto(true);
+  };
+  const fechar = (devolverFoco: boolean) => {
+    if (devolverFoco) voltarFoco.current = true;
+    setAberto(false); setTermo('');
+  };
 
   const escolher = (o: OpcaoBusca | null) => {
     onChange(o ? o.valor : '');
-    setTermo(''); setAberto(false);
+    fechar(true);
   };
 
   const tecla = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); setMarcado(m => Math.min(m + 1, visiveis.length - 1)); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setMarcado(m => Math.max(m - 1, 0)); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); rolarAteOMarcado.current = true; setMarcado(m => Math.min(m + 1, visiveis.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); rolarAteOMarcado.current = true; setMarcado(m => Math.max(m - 1, 0)); }
     else if (e.key === 'Enter') { e.preventDefault(); if (visiveis[marcado]) escolher(visiveis[marcado]); }
-    else if (e.key === 'Escape') { e.stopPropagation(); setAberto(false); setTermo(''); }   // L1 (30/11/2026): o Esc fecha só esta lista, não a janela que a contém
-  };
-
-  const campo: React.CSSProperties = {
-    width: '100%', padding: '5px 8px', border: '1px solid #cbd5e1', borderRadius: 4,
-    fontSize: 11, boxSizing: 'border-box', fontFamily: 'inherit', background: '#fff', ...style,
+    else if (e.key === 'Escape') { e.stopPropagation(); fechar(true); }   // L1 (30/11/2026): o Esc fecha só esta lista, não a janela que a contém
   };
 
   return (
-    <div ref={caixaRef} style={{ position: 'relative' }}>
+    <div ref={caixaRef} className={'acn-selbusca' + (className ? ' ' + className : '')}>
       {aberto ? (
-        <input autoFocus value={termo} onChange={e => setTermo(e.target.value)} onKeyDown={tecla}
-          placeholder="Digite código ou nome, em qualquer ordem" style={campo} />
+        // Tab: o foco sai do campo e a lista fecha junto (antes ela ficava solta na tela, de pé, até alguém clicar fora)
+        <input autoFocus className="acn-input acn-selbusca-campo" value={termo} onChange={e => setTermo(e.target.value)} onKeyDown={tecla}
+          onBlur={e => { if (!listaRef.current?.contains(e.relatedTarget as Node | null)) fechar(false); }}
+          placeholder="Digite código ou nome, em qualquer ordem" role="combobox" aria-expanded="true" aria-controls={idLista}
+          aria-autocomplete="list" aria-label={placeholder} aria-activedescendant={visiveis[marcado] ? idOpcao(marcado) : undefined} />
       ) : (
-        <button type="button" autoFocus={autoFocus} onClick={() => setAberto(true)}
-          style={{ ...campo, textAlign: 'left', cursor: 'pointer', color: escolhida ? '#0f172a' : '#94a3b8',
-            display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {escolhida ? escolhida.rotulo : placeholder}
+        <button ref={botaoRef} type="button" autoFocus={autoFocus} className={'acn-input acn-selbusca-btn' + (foraDaLista ? ' fora' : !escolhida ? ' vazio' : '')}
+          aria-haspopup="listbox" aria-expanded="false" onClick={abrir}>
+          <span className="acn-selbusca-txt">
+            {escolhida ? escolhida.rotulo : foraDaLista ? 'Escolha atual fora da lista' : placeholder}
           </span>
-          <span style={{ color: '#94a3b8', fontSize: 9 }}>▾</span>
+          <Icone path={mdiMenuDown} size={18} />
         </button>
       )}
 
       {aberto && createPortal(
-        <div ref={listaRef} style={{ position: 'fixed', zIndex: 4000,
-          top: pos?.top ?? -9999, left: pos?.left ?? -9999, width: pos?.width ?? 240,
-          background: '#fff', border: '1px solid #cbd5e1', borderRadius: 4, boxShadow: '0 6px 20px rgba(0,0,0,.18)',
-          maxHeight: 260, overflowY: 'auto' }}>
-          <div onMouseDown={e => { e.preventDefault(); escolher(null); }}
-            style={{ padding: '5px 8px', fontSize: 10.5, color: '#94a3b8', cursor: 'pointer', borderBottom: '1px solid #f1f5f9' }}>
+        // top, left e width vêm da conta de posição feita na hora (o valor é do dado, não do visual): são o único estilo que sobra aqui
+        <div ref={listaRef} id={idLista} role="listbox" aria-label={placeholder} className="acn-selbusca-lista" onMouseDown={e => e.preventDefault()}
+          style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width: pos?.width ?? 240 }}>
+          <div role="option" aria-selected="false" className="acn-selbusca-nenhum"
+            onMouseDown={e => { e.preventDefault(); escolher(null); }}>
             {vazio}
           </div>
           {!visiveis.length && (
-            <div style={{ padding: '8px', fontSize: 10.5, color: '#94a3b8' }}>
+            <div className="acn-selbusca-nada">
               Nada encontrado para “{termo}”.
             </div>
           )}
           {visiveis.map((o, i) => (
-            <div key={o.valor} onMouseDown={e => { e.preventDefault(); escolher(o); }}
-              onMouseEnter={() => setMarcado(i)}
-              style={{ padding: '5px 8px', cursor: 'pointer', fontSize: 11,
-                background: i === marcado ? '#e0f2fe' : '#fff', borderBottom: '1px solid #f8fafc' }}>
-              <div style={{ fontWeight: o.valor === valor ? 800 : 500 }}>{o.rotulo}</div>
-              {o.detalhe && <div style={{ fontSize: 9.5, color: '#64748b' }}>{o.detalhe}</div>}
+            <div key={o.valor} id={idOpcao(i)} data-i={i} role="option" aria-selected={i === marcado}
+              className={'acn-selbusca-op' + (o.valor === valor ? ' atual' : '')}
+              onMouseDown={e => { e.preventDefault(); escolher(o); }}
+              onMouseEnter={() => setMarcado(i)}>
+              <div className="acn-selbusca-rot">{o.rotulo}</div>
+              {o.detalhe && <div className="acn-selbusca-det">{o.detalhe}</div>}
             </div>
           ))}
           {filtradas.length > visiveis.length && (
-            <div style={{ padding: '5px 8px', fontSize: 9.5, color: '#94a3b8', background: '#f8fafc' }}>
+            <div className="acn-selbusca-rodape">
               Mostrando {visiveis.length} de {filtradas.length} — escreva mais para afinar a busca.
             </div>
           )}
