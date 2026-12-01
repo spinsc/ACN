@@ -15,32 +15,35 @@ import { logChange } from './AuditSystem';
 import { departamentosTexto } from './RhDepartamentos';
 import { Indicadores, Carregando, PontoDaPessoa } from './PontoTab';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { ItemE } from './EstruturaDominio';
+import type { Funcionario } from './RhTipos';
 import {
   lerPermissoes, lerMesesComDados, lerTotais, lerDiasDoMesDeTodos, lerUltimasRodadas, lerUsuariosAtivos, ligarUsuarioAFicha, atualizarPontoAgora,
   paresDoDia, situacaoDoDia, resumoDoMes, extrasDoMes, paraTexto, paraMinutos, rotuloDoDia, rotuloDoMes, primeiroDiaDoMes, quandoFoi, horasDesde, ehFimDeSemana,
   COLUNAS_DE_EXTRA, ROTULO_DA_EXTRA, HORAS_PARA_AVISAR_QUE_NAO_RODOU,
 } from './PontoSecullum';
 import {
-  TIPOS_DE_OCORRENCIA, TIPO_DE_OCORRENCIA, ocorrenciasDoMes, contarOcorrencias, diasDoMes, celulaDoDia, diasDaPessoa, deveBaterPonto, cpfMascarado,
+  TIPOS_DE_OCORRENCIA, TIPO_DE_OCORRENCIA, type Ocorrencia, ocorrenciasDoMes, contarOcorrencias, diasDoMes, celulaDoDia, diasDaPessoa, deveBaterPonto, cpfMascarado,
   possivelParNaSecullum, ligacaoDoUsuario, usuariosParecidos, situacaoNaSecullum, paraCsv, proximaAtualizacao,
 } from './PontoRh';
 import { horarioDaPessoa, useMinutoAgora } from './PontoHorario';
 import './ponto.css';
 
-const nome = (p: any) => String(p?.nome || '(sem nome)');
-const porNome = (a: any, b: any) => nome(a).localeCompare(nome(b), 'pt-BR');
-const textoDosPares = (pares: any) => pares.length ? pares.map((p: any) => `${p.entrada || '—'} – ${p.saida || '…'}`).join(' · ') : '—';
+const nome = (p: ItemE | null | undefined) => String(p?.nome || '(sem nome)');
+const porNome = (a: ItemE | null | undefined, b: ItemE | null | undefined) => nome(a).localeCompare(nome(b), 'pt-BR');
+const textoDosPares = (pares: ItemE[]) => pares.length ? pares.map((p) => `${p.entrada || '—'} – ${p.saida || '…'}`).join(' · ') : '—';
 const dataBr = (iso: string) => String(iso || '').slice(0, 10).split('-').reverse().join('/');
 
-function baixarPlanilha(arquivo: string, cabecalho: string[], linhas: any[][]) {
+function baixarPlanilha(arquivo: string, cabecalho: string[], linhas: unknown[][]) {
   const url = URL.createObjectURL(new Blob([paraCsv(cabecalho, linhas)], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a'); a.href = url; a.download = arquivo; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+type DadosDoMes = { carregando: boolean; erro: string; totais: Map<string, ItemE>; dias: ItemE[]; porPessoa: Map<string, Map<string, ItemE>> };
 /** O mês de todos: totais por pessoa + o dia a dia, lidos uma vez e usados pelas partes Mês, A tratar e Horas extras. */
 function usePontoDoMes(mes: string, versao: number) {
-  const [e, setE] = useState<Record<string, any>>({ carregando: true, erro: '', totais: new Map(), dias: [], porPessoa: new Map() });
+  const [e, setE] = useState<DadosDoMes>({ carregando: true, erro: '', totais: new Map(), dias: [], porPessoa: new Map() });
   useEffect(() => {
     let vivo = true;
     setE(x => ({ ...x, carregando: true }));
@@ -56,25 +59,25 @@ function usePontoDoMes(mes: string, versao: number) {
   return e;
 }
 
-const LinkPessoa = ({ p, onClick }: { p?: any; onClick?: any }) => <BotaoLink tom="texto" onClick={onClick}>{nome(p)}</BotaoLink>;
-const SecaoTitulo = ({ children, dica = undefined }: { children?: any; dica?: any }) => <h3 className="acn-ponto-secao" title={dica}>{children}</h3>;
+const LinkPessoa = ({ p, onClick }: { p?: ItemE; onClick?: () => void }) => <BotaoLink tom="texto" onClick={onClick}>{nome(p)}</BotaoLink>;
+const SecaoTitulo = ({ children, dica = undefined }: { children?: React.ReactNode; dica?: string }) => <h3 className="acn-ponto-secao" title={dica}>{children}</h3>;
 
 // ── Hoje ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const PESO: Record<string, number> = { ainda_nao_bateu: 0, antes_do_horario: 0.5, incompleto: 1, sem_batida: 1, falta: 1, sem_leitura: 1, trabalhando: 2, saiu: 3, completo: 3, justificado: 4, marcado: 5, sem_jornada: 6, sem_dados: 7 };
-function VisaoHoje({ devem, dados, hoje, semParIds, abrir }: { devem?: any; dados?: any; hoje?: any; semParIds?: any; abrir?: any }) {
+function VisaoHoje({ devem, dados, hoje, semParIds, abrir }: { devem: Funcionario[]; dados: DadosDoMes; hoje: string; semParIds: string[]; abrir: (p: Funcionario) => void }) {
   const [filtro, setFiltro] = useState('todos');
   const agoraMin = useMinutoAgora();   // 30/11/2026: quem ainda não chegou na SUA hora de entrada não é "ainda não bateu"
-  const linhas = useMemo(() => devem.map((p: any) => {
+  const linhas = useMemo(() => devem.map((p) => {
     const v = dados.porPessoa.get(p.id)?.get(hoje);
     const horario = horarioDaPessoa(p);
     const sit = v ? situacaoDoDia(v, hoje, hoje, { horario, agoraMin })
       : semParIds.includes(p.id) ? { id: 'sem_leitura', rotulo: 'CPF não achado na Secullum', familia: 'erro', dica: 'Sem o CPF achado na Secullum não há ponto para ler: ver a parte Vínculos.' }
       : { id: 'sem_dados', rotulo: 'Sem dados do dia', familia: 'neutro', dica: 'A Secullum ainda não devolveu o dia de hoje para esta pessoa (vale depois da próxima leitura).' };
     return { p, v, sit, horario };
-  }).sort((a: any, b: any) => (PESO[a.sit.id] ?? 8) - (PESO[b.sit.id] ?? 8) || porNome(a.p, b.p)), [devem, dados, hoje, semParIds, agoraMin]);
-  const grupo = (l: any) => ['trabalhando'].includes(l.sit.id) ? 'trabalhando' : ['saiu', 'completo'].includes(l.sit.id) ? 'saiu' : l.sit.id === 'ainda_nao_bateu' ? 'nao_bateu' : l.sit.id === 'antes_do_horario' ? 'mais_tarde' : 'outros';
-  const conta = (g: unknown) => linhas.filter((l: unknown) => grupo(l) === g).length;
-  const vistas = filtro === 'todos' ? linhas : linhas.filter((l: unknown) => grupo(l) === filtro);
+  }).sort((a, b) => (PESO[a.sit.id] ?? 8) - (PESO[b.sit.id] ?? 8) || porNome(a.p, b.p)), [devem, dados, hoje, semParIds, agoraMin]);
+  const grupo = (l: ItemE) => ['trabalhando'].includes(l.sit.id) ? 'trabalhando' : ['saiu', 'completo'].includes(l.sit.id) ? 'saiu' : l.sit.id === 'ainda_nao_bateu' ? 'nao_bateu' : l.sit.id === 'antes_do_horario' ? 'mais_tarde' : 'outros';
+  const conta = (g: string) => linhas.filter((l) => grupo(l) === g).length;
+  const vistas = filtro === 'todos' ? linhas : linhas.filter((l) => grupo(l) === filtro);
   if (!devem.length) return <Faixa tom="info">Nenhum CLT da Detech ativo no cadastro do RH.</Faixa>;
   return (
     <>
@@ -93,7 +96,7 @@ function VisaoHoje({ devem, dados, hoje, semParIds, abrir }: { devem?: any; dado
         <table className="acn-tabela">
           <thead><tr><th>Pessoa</th><th>Departamento</th><th>Horário</th><th className="num">Jornada de hoje</th><th>Batidas de hoje</th><th>Situação</th></tr></thead>
           <tbody>
-            {vistas.map(({ p, v, sit, horario }: any) => (
+            {vistas.map(({ p, v, sit, horario }: ItemE) => (
               <tr key={p.id} className={sit.familia === 'erro' ? 'acn-linha-alerta' : ''}>
                 <td><LinkPessoa p={p} onClick={() => abrir(p)} /></td>
                 <td>{departamentosTexto(p) || '—'}</td>
@@ -112,15 +115,15 @@ function VisaoHoje({ devem, dados, hoje, semParIds, abrir }: { devem?: any; dado
 }
 
 // ── A tratar ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-function VisaoTratar({ ocorrencias, pessoas, mes, abrir }: { ocorrencias?: any; pessoas?: any; mes?: any; abrir?: any }) {
+function VisaoTratar({ ocorrencias, pessoas, mes, abrir }: { ocorrencias: Ocorrencia[]; pessoas: Map<string, Funcionario>; mes: string; abrir: (p: Funcionario) => void }) {
   const [filtro, setFiltro] = useState('ajusta');
   const [pessoaId, setPessoaId] = useState('');
   const c = useMemo(() => contarOcorrencias(ocorrencias), [ocorrencias]);
-  const daPessoa = pessoaId ? ocorrencias.filter((o: any) => o.rhId === pessoaId) : ocorrencias;
-  const vistas = daPessoa.filter((o: any) => filtro === 'todas' ? true : filtro === 'ajusta' ? TIPO_DE_OCORRENCIA[o.tipo].ajusta : o.tipo === filtro);
-  const quem = useMemo(() => [...new Set(ocorrencias.map((o: any) => o.rhId))].map(id => pessoas.get(id)).filter(Boolean).sort(porNome), [ocorrencias, pessoas]);
+  const daPessoa = pessoaId ? ocorrencias.filter((o) => o.rhId === pessoaId) : ocorrencias;
+  const vistas = daPessoa.filter((o) => filtro === 'todas' ? true : filtro === 'ajusta' ? TIPO_DE_OCORRENCIA[o.tipo].ajusta : o.tipo === filtro);
+  const quem = useMemo(() => [...new Set(ocorrencias.map((o) => o.rhId))].map(id => pessoas.get(id as string)).filter(Boolean).sort(porNome) as Funcionario[], [ocorrencias, pessoas]);
   const baixar = () => baixarPlanilha(`ocorrencias_ponto_${mes.slice(0, 7)}.csv`, ['Data', 'Pessoa', 'Departamento', 'Ocorrência', 'Detalhe'],
-    vistas.map((o: any) => [dataBr(o.dia), nome(pessoas.get(o.rhId)), departamentosTexto(pessoas.get(o.rhId) || {}), TIPO_DE_OCORRENCIA[o.tipo].rotulo, o.detalhe]));
+    vistas.map((o) => [dataBr(o.dia), nome(pessoas.get(o.rhId)), departamentosTexto(pessoas.get(o.rhId) || {}), TIPO_DE_OCORRENCIA[o.tipo].rotulo, o.detalhe]));
   return (
     <>
       <Indicadores itens={[
@@ -154,12 +157,12 @@ function VisaoTratar({ ocorrencias, pessoas, mes, abrir }: { ocorrencias?: any; 
           <table className="acn-tabela acn-compacta">
             <thead><tr><th>Data</th><th>Pessoa</th><th>Departamento</th><th>Ocorrência</th><th>Detalhe</th></tr></thead>
             <tbody>
-              {vistas.map((o: any, i: any) => {
+              {vistas.map((o, i: number) => {
                 const p = pessoas.get(o.rhId), t = TIPO_DE_OCORRENCIA[o.tipo];
                 return (
                   <tr key={`${o.rhId}${o.dia}${o.tipo}${i}`} className={t.ajusta ? 'acn-linha-alerta' : ''}>
                     <td className="acn-ponto-dia">{rotuloDoDia(o.dia)}</td>
-                    <td><LinkPessoa p={p} onClick={() => abrir(p)} /></td>
+                    <td><LinkPessoa p={p} onClick={() => abrir(p!)} /></td>
                     <td>{departamentosTexto(p || {}) || '—'}</td>
                     <td><Selo familia={t.familia} title={t.dica}>{t.rotulo}</Selo></td>
                     <td>{o.detalhe}</td>
@@ -176,28 +179,28 @@ function VisaoTratar({ ocorrencias, pessoas, mes, abrir }: { ocorrencias?: any; 
 
 // ── Mês: a grade e os totais ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const LETRA_DO_DIA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-function VisaoMes({ devem, dados, ocorrencias, mes, hoje, abrir }: { devem?: any; dados?: any; ocorrencias?: any; mes?: any; hoje?: any; abrir?: any }) {
+function VisaoMes({ devem, dados, ocorrencias, mes, hoje, abrir }: { devem: Funcionario[]; dados: DadosDoMes; ocorrencias: Ocorrencia[]; mes: string; hoje: string; abrir: (p: Funcionario) => void }) {
   const dias = useMemo(() => diasDoMes(mes), [mes]);
-  const linhas = useMemo(() => devem.filter((p: any) => dados.totais.has(p.id) || dados.porPessoa.has(p.id)).map((p: any) => {
+  const linhas = useMemo(() => devem.filter((p) => dados.totais.has(p.id) || dados.porPessoa.has(p.id)).map((p) => {
     const t = dados.totais.get(p.id);
     const lista = [...(dados.porPessoa.get(p.id) || new Map()).entries()].map(([dia, valores]) => ({ dia, valores }));
-    return { p, r: resumoDoMes(t?.valores), d: diasDaPessoa(lista, hoje), ajustes: ocorrencias.filter((o: any) => o.rhId === p.id && TIPO_DE_OCORRENCIA[o.tipo].ajusta).length };
+    return { p, r: resumoDoMes(t?.valores), d: diasDaPessoa(lista, hoje), ajustes: ocorrencias.filter((o) => o.rhId === p.id && TIPO_DE_OCORRENCIA[o.tipo].ajusta).length };
   }), [devem, dados, ocorrencias, hoje]);
   if (!linhas.length) return <Faixa tom="info">Não há ponto guardado de {rotuloDoMes(mes)}.</Faixa>;
-  const soma = (f: any) => linhas.reduce((s: any, l: any) => s + f(l), 0);
+  const soma = (f: (l: (typeof linhas)[number]) => number) => linhas.reduce((s: number, l) => s + f(l), 0);
   const ate = [...dados.totais.values()].reduce((m, t) => (t.ate_dia > m ? t.ate_dia : m), '');
   const baixar = () => baixarPlanilha(`ponto_equipe_${mes.slice(0, 7)}.csv`,
     ['Pessoa', 'Departamento', 'Dias trabalhados', 'Horas normais', 'Horas extras', 'Faltas', 'Atrasos', 'Saldo do banco de horas', 'Ocorrências a ajustar'],
-    linhas.map((l: any) => [nome(l.p), departamentosTexto(l.p), l.d.trabalhados, paraTexto(l.r.normais), paraTexto(l.r.extras), paraTexto(l.r.faltas), paraTexto(l.r.atrasos), paraTexto(l.r.bancoSaldo, true), l.ajustes]));
+    linhas.map((l) => [nome(l.p), departamentosTexto(l.p), l.d.trabalhados, paraTexto(l.r.normais), paraTexto(l.r.extras), paraTexto(l.r.faltas), paraTexto(l.r.atrasos), paraTexto(l.r.bancoSaldo, true), l.ajustes]));
   return (
     <>
       <Indicadores itens={[
         { l: 'Pessoas com ponto', v: linhas.length },
-        { l: 'Horas normais', v: paraTexto(soma((l: any) => l.r.normais)), tom: 'ok' },
-        { l: 'Horas extras', v: paraTexto(soma((l: any) => l.r.extras)), tom: soma((l: any) => l.r.extras) ? 'atencao' : undefined },
-        { l: 'Faltas', v: paraTexto(soma((l: any) => l.r.faltas)), tom: soma((l: any) => l.r.faltas) ? 'erro' : undefined },
-        { l: 'Atrasos', v: paraTexto(soma((l: any) => l.r.atrasos)), tom: soma((l: any) => l.r.atrasos) ? 'atencao' : undefined },
-        { l: 'Dias a ajustar', v: soma((l: any) => l.ajustes), tom: soma((l: any) => l.ajustes) ? 'erro' : 'ok' },
+        { l: 'Horas normais', v: paraTexto(soma((l) => l.r.normais)), tom: 'ok' },
+        { l: 'Horas extras', v: paraTexto(soma((l) => l.r.extras)), tom: soma((l) => l.r.extras) ? 'atencao' : undefined },
+        { l: 'Faltas', v: paraTexto(soma((l) => l.r.faltas)), tom: soma((l) => l.r.faltas) ? 'erro' : undefined },
+        { l: 'Atrasos', v: paraTexto(soma((l) => l.r.atrasos)), tom: soma((l) => l.r.atrasos) ? 'atencao' : undefined },
+        { l: 'Dias a ajustar', v: soma((l) => l.ajustes), tom: soma((l) => l.ajustes) ? 'erro' : 'ok' },
       ]} />
       <p className="acn-ponto-rodape acn-ponto-topo">{rotuloDoMes(mes)}, totais até {dataBr(ate)}.</p>
 
@@ -221,7 +224,7 @@ function VisaoMes({ devem, dados, ocorrencias, mes, hoje, abrir }: { devem?: any
             </tr>
           </thead>
           <tbody>
-            {linhas.map(({ p }: any) => (
+            {linhas.map(({ p }: ItemE) => (
               <tr key={p.id}>
                 <th className="acn-ponto-grade-nome"><LinkPessoa p={p} onClick={() => abrir(p)} /></th>
                 {dias.map(d => {
@@ -247,7 +250,7 @@ function VisaoMes({ devem, dados, ocorrencias, mes, hoje, abrir }: { devem?: any
         <table className="acn-tabela">
           <thead><tr><th>Pessoa</th><th>Departamento</th><th className="num">Dias trabalhados</th><th className="num">Normais</th><th className="num">Extras</th><th className="num">Faltas</th><th className="num">Atrasos</th><th className="num">Banco de horas</th><th className="num">A ajustar</th></tr></thead>
           <tbody>
-            {linhas.map(({ p, r, d, ajustes }: any) => (
+            {linhas.map(({ p, r, d, ajustes }: ItemE) => (
               <tr key={p.id}>
                 <td><LinkPessoa p={p} onClick={() => abrir(p)} /></td>
                 <td>{departamentosTexto(p) || '—'}</td>
@@ -269,15 +272,15 @@ function VisaoMes({ devem, dados, ocorrencias, mes, hoje, abrir }: { devem?: any
 }
 
 // ── Horas extras ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-function VisaoExtras({ devem, dados, mes, hoje, abrir }: { devem?: any; dados?: any; mes?: any; hoje?: any; abrir?: any }) {
+function VisaoExtras({ devem, dados, mes, hoje, abrir }: { devem: Funcionario[]; dados: DadosDoMes; mes: string; hoje: string; abrir: (p: Funcionario) => void }) {
   const [aberta, setAberta] = useState('');
-  const linhas = useMemo(() => devem.map((p: any) => {
+  const linhas = useMemo(() => devem.map((p) => {
     const t = dados.totais.get(p.id);
     const dias = [...(dados.porPessoa.get(p.id) || new Map()).entries()].filter(([dia, v]) => dia < hoje && extrasDoMes(v).total > 0).map(([dia, v]) => ({ dia, v, ex: extrasDoMes(v), pares: paresDoDia(v) })).sort((a, b) => a.dia.localeCompare(b.dia));
     return { p, ex: extrasDoMes(t?.valores), dias };
-  }).filter((l: any) => l.ex.total !== 0).sort((a: any, b: any) => b.ex.total - a.ex.total), [devem, dados, hoje]);
-  const colunas = COLUNAS_DE_EXTRA.filter(c => linhas.some((l: any) => l.ex.partes.some((x: any) => x.coluna === c)));
-  const total = linhas.reduce((s: any, l: any) => s + l.ex.total, 0);
+  }).filter((l) => l.ex.total !== 0).sort((a, b) => b.ex.total - a.ex.total), [devem, dados, hoje]);
+  const colunas = COLUNAS_DE_EXTRA.filter(c => linhas.some((l) => l.ex.partes.some((x) => x.coluna === c)));
+  const total = linhas.reduce((s: number, l) => s + l.ex.total, 0);
   const porDepto = useMemo(() => {
     const m = new Map();
     for (const l of linhas) { const d = departamentosTexto(l.p) || 'Sem departamento'; m.set(d, (m.get(d) || 0) + l.ex.total); }
@@ -286,14 +289,14 @@ function VisaoExtras({ devem, dados, mes, hoje, abrir }: { devem?: any; dados?: 
   if (dados.totais.size === 0) return <Faixa tom="info">Não há ponto guardado de {rotuloDoMes(mes)}.</Faixa>;
   if (!linhas.length) return <Faixa tom="ok">Ninguém tem hora extra em {rotuloDoMes(mes)}.</Faixa>;
   const baixar = () => baixarPlanilha(`horas_extras_${mes.slice(0, 7)}.csv`, ['Pessoa', 'Departamento', ...colunas.map(c => ROTULO_DA_EXTRA[c] || c), 'Total', 'Dias com extra'],
-    linhas.map((l: any) => [nome(l.p), departamentosTexto(l.p), ...colunas.map(c => { const x = l.ex.partes.find((y: any) => y.coluna === c); return x ? paraTexto(x.min) : ''; }), paraTexto(l.ex.total), l.dias.length]));
+    linhas.map((l) => [nome(l.p), departamentosTexto(l.p), ...colunas.map(c => { const x = l.ex.partes.find((y) => y.coluna === c); return x ? paraTexto(x.min) : ''; }), paraTexto(l.ex.total), l.dias.length]));
   return (
     <>
       <Indicadores itens={[
         { l: 'Total de horas extras', v: paraTexto(total), tom: 'atencao' },
         { l: 'Pessoas com extra', v: linhas.length },
         { l: 'Maior total', v: paraTexto(linhas[0].ex.total), dica: nome(linhas[0].p) },
-        { l: 'Dias com extra', v: linhas.reduce((s: any, l: any) => s + l.dias.length, 0), dica: 'Soma dos dias que já terminaram' },
+        { l: 'Dias com extra', v: linhas.reduce((s: number, l) => s + l.dias.length, 0), dica: 'Soma dos dias que já terminaram' },
       ]} />
       <div className="acn-ponto-secao-linha">
         <SecaoTitulo>{rotuloDoMes(mes)}</SecaoTitulo>
@@ -303,13 +306,13 @@ function VisaoExtras({ devem, dados, mes, hoje, abrir }: { devem?: any; dados?: 
         <table className="acn-tabela">
           <thead><tr><th>Pessoa</th><th>Departamento</th>{colunas.map(c => <th key={c} className="num">{ROTULO_DA_EXTRA[c] || c}</th>)}<th className="num">Total</th><th className="num">Dias</th><th></th></tr></thead>
           <tbody>
-            {linhas.flatMap((l: any) => {
+            {linhas.flatMap((l) => {
               const abertaAqui = aberta === l.p.id;
               const base = (
                 <tr key={l.p.id}>
                   <td><LinkPessoa p={l.p} onClick={() => abrir(l.p)} /></td>
                   <td>{departamentosTexto(l.p) || '—'}</td>
-                  {colunas.map(c => { const x = l.ex.partes.find((y: any) => y.coluna === c); return <td key={c} className="num">{x ? paraTexto(x.min) : '—'}</td>; })}
+                  {colunas.map(c => { const x = l.ex.partes.find((y) => y.coluna === c); return <td key={c} className="num">{x ? paraTexto(x.min) : '—'}</td>; })}
                   <td className="num"><strong>{paraTexto(l.ex.total)}</strong></td>
                   <td className="num">{l.dias.length}</td>
                   <td><Botao pequeno variante="discreto" onClick={() => setAberta(abertaAqui ? '' : l.p.id)} disabled={!l.dias.length}>{abertaAqui ? 'Fechar dias' : 'Ver dias'}</Botao></td>
@@ -320,13 +323,13 @@ function VisaoExtras({ devem, dados, mes, hoje, abrir }: { devem?: any; dados?: 
                 <tr key={l.p.id + 'd'} className="acn-linha-inativa-detalhe">
                   <td colSpan={colunas.length + 5}>
                     <ul className="acn-ponto-dias-extra">
-                      {l.dias.map((d: any) => <li key={d.dia}><strong>{rotuloDoDia(d.dia)}</strong> · {paraTexto(d.ex.total)}{d.ex.partes.length > 1 ? ` (${d.ex.partes.map((p: any) => `${p.rotulo} ${paraTexto(p.min)}`).join(', ')})` : ''} · batidas {textoDosPares(d.pares)}</li>)}
+                      {l.dias.map((d) => <li key={d.dia}><strong>{rotuloDoDia(d.dia)}</strong> · {paraTexto(d.ex.total)}{d.ex.partes.length > 1 ? ` (${d.ex.partes.map((p) => `${p.rotulo} ${paraTexto(p.min)}`).join(', ')})` : ''} · batidas {textoDosPares(d.pares)}</li>)}
                     </ul>
                   </td>
                 </tr>
               )];
             })}
-            <tr className="acn-linha-total"><td>Total da equipe</td><td></td>{colunas.map(c => <td key={c} className="num">{paraTexto(linhas.reduce((s: unknown, l: any) => s + (l.ex.partes.find((y: any) => y.coluna === c)?.min || 0), 0))}</td>)}<td className="num">{paraTexto(total)}</td><td className="num">{linhas.reduce((s: any, l: any) => s + l.dias.length, 0)}</td><td></td></tr>
+            <tr className="acn-linha-total"><td>Total da equipe</td><td></td>{colunas.map(c => <td key={c} className="num">{paraTexto(linhas.reduce((s: number, l) => s + (l.ex.partes.find((y) => y.coluna === c)?.min || 0), 0))}</td>)}<td className="num">{paraTexto(total)}</td><td className="num">{linhas.reduce((s: number, l) => s + l.dias.length, 0)}</td><td></td></tr>
           </tbody>
         </table>
       </div>
@@ -347,27 +350,27 @@ function VisaoExtras({ devem, dados, mes, hoje, abrir }: { devem?: any; dados?: 
 }
 
 // ── Vínculos: quem está ligado a quem ────────────────────────────────────────────────────────────────────────────────────────────────────
-function VisaoVinculos({ funcionarios, devem, dados, rodadas, usuarios, abrirFicha, aoMudar, usuario }: { funcionarios?: any; devem?: any; dados?: any; rodadas?: any; usuarios?: any; abrirFicha?: any; aoMudar?: any; usuario?: UsuarioLogado }) {
+function VisaoVinculos({ funcionarios, devem, dados, rodadas, usuarios, abrirFicha, aoMudar, usuario }: { funcionarios: Funcionario[]; devem: Funcionario[]; dados: DadosDoMes; rodadas: ItemE[]; usuarios: UsuarioLogado[]; abrirFicha: (p: Funcionario) => void; aoMudar: () => void; usuario: UsuarioLogado }) {
   const [gravando, setGravando] = useState('');
-  const [aviso, setAviso] = useState<any>(null);
-  const ultima = rodadas.find((r: any) => r.terminada_em && r.detalhes);
+  const [aviso, setAviso] = useState<ItemE | null>(null);
+  const ultima = rodadas.find((r) => r.terminada_em && r.detalhes);
   const semParIds = ultima?.detalhes?.sem_par || [];
-  const paresDaSecullum = new Map((ultima?.detalhes?.pares || []).map((x: any) => [x.rh_id, x.nome]));
+  const paresDaSecullum = new Map<string, string>((ultima?.detalhes?.pares || []).map((x: ItemE) => [x.rh_id, x.nome]));
   const soNaLista = Array.isArray(ultima?.detalhes?.so_na_secullum_lista) ? ultima.detalhes.so_na_secullum_lista : null;
   const idsComPonto = useMemo(() => new Set([...dados.totais.keys()]), [dados]);
-  const naoDetech = funcionarios.filter((f: any) => f.ativo && f.tipo_colaborador === 'Funcionário' && !deveBaterPonto(f) && !f.nao_bate_ponto);
-  const naoBatem = funcionarios.filter((f: any) => f.ativo && f.tipo_colaborador === 'Funcionário' && f.nao_bate_ponto);   // 25/11/2026: marcados pelo RH na ficha
+  const naoDetech = funcionarios.filter((f) => f.ativo && f.tipo_colaborador === 'Funcionário' && !deveBaterPonto(f) && !f.nao_bate_ponto);
+  const naoBatem = funcionarios.filter((f) => f.ativo && f.tipo_colaborador === 'Funcionário' && f.nao_bate_ponto);   // 25/11/2026: marcados pelo RH na ficha
 
-  const linhas = useMemo(() => devem.map((p: any) => ({
+  const linhas = useMemo(() => devem.map((p) => ({
     p, sec: situacaoNaSecullum(p, semParIds, idsComPonto), lig: ligacaoDoUsuario(p, usuarios), nomeNaSecullum: paresDaSecullum.get(p.id) || '',
     pista: semParIds.includes(p.id) && soNaLista ? possivelParNaSecullum(p.nome, soNaLista) : null,
   })), [devem, usuarios, semParIds, idsComPonto, ultima]);
   // quem usa cada usuário, para não ligar duas fichas ao mesmo usuário (o banco só abre o "Meu ponto" quando há uma ficha só)
-  const usadoPor = useMemo(() => { const m = new Map(); linhas.forEach((l: any) => { if (l.lig.usuario) m.set(l.lig.usuario.id, l.p); }); return m; }, [linhas]);
-  const pendentes = linhas.filter((l: any) => l.sec.id !== 'ok' || !l.lig.usuario).length;
+  const usadoPor = useMemo(() => { const m = new Map(); linhas.forEach((l) => { if (l.lig.usuario) m.set(l.lig.usuario.id, l.p); }); return m; }, [linhas]);
+  const pendentes = linhas.filter((l) => l.sec.id !== 'ok' || !l.lig.usuario).length;
 
-  const ligar = async (l: any, usuarioId: any) => {
-    const alvo = usuarios.find((u: any) => u.id === usuarioId);
+  const ligar = async (l: ItemE, usuarioId: string) => {
+    const alvo = usuarios.find((u) => u.id === usuarioId);
     if (!alvo) return;
     const outra = usadoPor.get(alvo.id);
     if (outra && outra.id !== l.p.id) { setAviso({ tom: 'erro', texto: `${alvo.nome} já está ligado(a) à ficha de ${nome(outra)}: o "Meu ponto" só abre quando há uma ficha por usuário. Desfaça a outra ligação antes.` }); return; }
@@ -380,7 +383,7 @@ function VisaoVinculos({ funcionarios, devem, dados, rodadas, usuarios, abrirFic
     setAviso({ tom: 'ok', texto: `${nome(l.p)} agora está ligado(a) ao usuário ${alvo.nome}.` });
     aoMudar();
   };
-  const desligar = async (l: any) => {
+  const desligar = async (l: ItemE) => {
     if (!await confirmar(`Desfazer a ligação manual de "${nome(l.p)}" com o usuário?\n\nO sistema volta a procurar pelo e-mail e pelo nome da ficha.`)) return;
     setGravando(l.p.id); setAviso(null);
     const r = await ligarUsuarioAFicha(l.p.id, null);
@@ -401,15 +404,15 @@ function VisaoVinculos({ funcionarios, devem, dados, rodadas, usuarios, abrirFic
       {aviso && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
       <Indicadores itens={[
         { l: 'CLT da Detech', v: linhas.length },
-        { l: 'Ligadas à Secullum', v: linhas.filter((l: any) => l.sec.id === 'ok').length, tom: 'ok' },
-        { l: 'Com problema no CPF', v: linhas.filter((l: any) => l.sec.id === 'sem_cpf' || l.sec.id === 'sem_par').length, tom: linhas.some((l: any) => l.sec.id === 'sem_cpf' || l.sec.id === 'sem_par') ? 'erro' : undefined },
-        { l: 'Sem usuário ligado', v: linhas.filter((l: any) => !l.lig.usuario).length, tom: linhas.some((l: any) => !l.lig.usuario) ? 'atencao' : undefined, dica: 'Quem não tem usuário ligado não consegue abrir o próprio "Meu ponto"' },
+        { l: 'Ligadas à Secullum', v: linhas.filter((l) => l.sec.id === 'ok').length, tom: 'ok' },
+        { l: 'Com problema no CPF', v: linhas.filter((l) => l.sec.id === 'sem_cpf' || l.sec.id === 'sem_par').length, tom: linhas.some((l) => l.sec.id === 'sem_cpf' || l.sec.id === 'sem_par') ? 'erro' : undefined },
+        { l: 'Sem usuário ligado', v: linhas.filter((l) => !l.lig.usuario).length, tom: linhas.some((l) => !l.lig.usuario) ? 'atencao' : undefined, dica: 'Quem não tem usuário ligado não consegue abrir o próprio "Meu ponto"' },
       ]} />
       <div className="acn-ponto-rolagem">
         <table className="acn-tabela">
           <thead><tr><th>Pessoa (ficha do RH)</th><th>CPF da ficha</th><th>Na Secullum</th><th>Usuário do sistema</th><th>Ligar ao usuário</th></tr></thead>
           <tbody>
-            {linhas.map((l: any) => (
+            {linhas.map((l) => (
               <tr key={l.p.id} className={l.sec.familia === 'erro' ? 'acn-linha-alerta' : ''}>
                 <td>
                   <BotaoLink tom="texto" onClick={() => abrirFicha(l.p)} title="Abrir a ficha para corrigir CPF, e-mail ou nome">{nome(l.p)}</BotaoLink>
@@ -445,14 +448,14 @@ function VisaoVinculos({ funcionarios, devem, dados, rodadas, usuarios, abrirFic
 
       <SecaoTitulo dica="Cadastros ativos da Secullum cujo CPF não existe em nenhuma ficha do RH">Na Secullum, sem ficha no RH</SecaoTitulo>
       {soNaLista === null ? (
-        <p className="acn-ponto-rodape">{Number.isFinite(Number(ultima?.detalhes?.so_na_secullum)) ? `${ultima.detalhes.so_na_secullum} cadastro(s) ativo(s) da Secullum não têm ficha no RH. Os nomes aparecem depois da próxima atualização.` : 'Aparece depois da próxima atualização.'}</p>
+        <p className="acn-ponto-rodape">{Number.isFinite(Number(ultima?.detalhes?.so_na_secullum)) ? `${ultima!.detalhes.so_na_secullum} cadastro(s) ativo(s) da Secullum não têm ficha no RH. Os nomes aparecem depois da próxima atualização.` : 'Aparece depois da próxima atualização.'}</p>
       ) : !soNaLista.length ? (
         <Faixa tom="ok">Todo cadastro ativo da Secullum tem ficha no RH.</Faixa>
       ) : (
         <div className="acn-ponto-rolagem acn-ponto-estreita">
           <table className="acn-tabela acn-compacta">
             <thead><tr><th>Nome na Secullum</th><th>CPF</th><th>Admissão</th></tr></thead>
-            <tbody>{soNaLista.map((s: any, i: any) => <tr key={i}><td>{s.nome || '—'}</td><td className="num">{s.cpf}</td><td>{s.admissao ? dataBr(s.admissao) : '—'}</td></tr>)}</tbody>
+            <tbody>{soNaLista.map((s: ItemE, i: number) => <tr key={i}><td>{s.nome || '—'}</td><td className="num">{s.cpf}</td><td>{s.admissao ? dataBr(s.admissao) : '—'}</td></tr>)}</tbody>
           </table>
         </div>
       )}
@@ -466,21 +469,21 @@ function VisaoVinculos({ funcionarios, devem, dados, rodadas, usuarios, abrirFic
 }
 
 // ── A tela ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-export default function RelogioPonto({ funcionarios, desligados, currentUser, onAbrirFicha, onMudou, horasLancadas, onLancarHoras, visaoInicial = '' }: { funcionarios?: any; desligados?: any; currentUser: UsuarioLogado; onAbrirFicha?: any; onMudou?: any; horasLancadas?: any; onLancarHoras?: any; visaoInicial?: any }) {
+export default function RelogioPonto({ funcionarios, desligados, currentUser, onAbrirFicha, onMudou, horasLancadas, onLancarHoras, visaoInicial = '' }: { funcionarios: Funcionario[]; desligados: Funcionario[]; currentUser: UsuarioLogado; onAbrirFicha: (p: Funcionario) => void; onMudou: () => void; horasLancadas: React.ReactNode; onLancarHoras: () => void; visaoInicial?: string }) {
   const hoje = hojeISO();
   const mesAtual = primeiroDiaDoMes(hoje);
-  const [perm, setPerm] = useState<any>(null);
+  const [perm, setPerm] = useState<ItemE | null>(null);
   // as partes do Relógio Ponto têm endereço (#/rh/ponto/mes); o pedido que vem de um aviso (visaoInicial) só vale quando o endereço não traz a parte
   const [visao, setVisao] = useAbaNoEndereco({ tela: 'rh', nivel: 1, pai: 'ponto', inicial: () => visaoInicial });
   const [mes, setMes] = useState(mesAtual);
-  const [meses, setMeses] = useState<any[]>([]);
-  const [aberta, setAberta] = useState<any>(null);
-  const [rodadas, setRodadas] = useState<any[]>([]);
-  const [usuarios, setUsuarios] = useState<unknown[]>([]);
+  const [meses, setMeses] = useState<string[]>([]);
+  const [aberta, setAberta] = useState<ItemE | null>(null);
+  const [rodadas, setRodadas] = useState<ItemE[]>([]);
+  const [usuarios, setUsuarios] = useState<UsuarioLogado[]>([]);
   const [erroUsuarios, setErroUsuarios] = useState('');
   const [versao, setVersao] = useState(0);
   const [atualizando, setAtualizando] = useState(false);
-  const [aviso, setAviso] = useState<any>(null);
+  const [aviso, setAviso] = useState<ItemE | null>(null);
 
   const mesEfetivo = visao === 'hoje' || visao === 'vinculos' ? mesAtual : (aberta ? mes : mes);
   const dados = usePontoDoMes(aberta ? mes : mesEfetivo, versao);
@@ -489,7 +492,7 @@ export default function RelogioPonto({ funcionarios, desligados, currentUser, on
 
   const carregarGeral = useCallback(async () => {
     const [p, m, r, u] = await Promise.all([lerPermissoes(), lerMesesComDados(), lerUltimasRodadas(8), lerUsuariosAtivos()]);
-    setPerm(p); setMeses(m.dados); setRodadas(r.dados); setUsuarios(u.dados); setErroUsuarios(u.erro || '');
+    setPerm(p); setMeses(m.dados); setRodadas(r.dados); setUsuarios(u.dados as UsuarioLogado[]); setErroUsuarios(u.erro || '');
   }, []);
   useEffect(() => { carregarGeral(); }, [carregarGeral, versao]);
 
@@ -520,8 +523,8 @@ export default function RelogioPonto({ funcionarios, desligados, currentUser, on
   if (!perm.verTodos) return <Faixa tom="atencao">O Relógio Ponto da equipe é de quem tem a permissão de ver o ponto de todos (RH, Admin e gerentes). O seu próprio ponto está na tela Ponto.</Faixa>;
   const listaDeMeses = [...new Set([mesAtual, ...meses])].sort().reverse().slice(0, 4);
   const mostraMes = (visao === 'tratar' || visao === 'mes' || visao === 'extras') || !!aberta;
-  const abrir = (p: any) => { if (p) setAberta({ id: p.id, nome: nome(p), ficha: p }); };
-  const mudarVisao = (v: any) => { setVisao(v); setAberta(null); };
+  const abrir = (p: ItemE) => { if (p) setAberta({ id: p.id, nome: nome(p), ficha: p }); };
+  const mudarVisao = (v: string) => { setVisao(v); setAberta(null); };
   const itens = [
     { id: 'hoje', rotulo: 'Hoje' },
     { id: 'tratar', rotulo: 'A tratar', contagem: !base.carregando && mesEfetivo === mesAtual ? contagem.ajusta : undefined, titulo: 'Batidas incompletas, dias sem batida e faltas do mês, para o RH ajustar na Secullum' },
