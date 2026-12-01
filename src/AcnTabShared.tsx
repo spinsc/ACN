@@ -6,7 +6,7 @@ import { bancoOp as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { confirmar, pedirTexto } from './Feedback';
-import { diaBR, hojeISO, Botao, MenuAcoes, Selo } from './Interface';
+import { diaBR, hojeISO, Botao, BotaoLink, MenuAcoes, Selo } from './Interface';
 import { mdiBookOpenPageVariantOutline, mdiPencilOutline, mdiClose, mdiFormatListNumbered, mdiPencilBoxMultipleOutline, mdiLinkVariant, mdiLink, mdiContentCopy, mdiSwapHorizontal, mdiDeleteOutline, mdiMessageTextOutline, mdiAccountWrenchOutline, mdiCartOutline } from '@mdi/js';
 import Icone from './Icone';
 import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
@@ -1381,7 +1381,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
                 {opl.crm_oportunidade_id && (
                   <div className="acn-opl-campo">
                     <div className="acn-opl-rot">Proposta</div>
-                    <button type="button" className="acn-opl-link" onClick={() => abrirVinculo({ tipo: 'pv', id: opl.crm_oportunidade_id, descricao: opl.opl })}>🔗 Proposta CRM</button>
+                    <BotaoLink onClick={() => abrirVinculo({ tipo: 'pv', id: opl.crm_oportunidade_id, descricao: opl.opl })}>🔗 Proposta CRM</BotaoLink>
                   </div>
                 )}
                 <Campo label="NF-e (material)"   value={opl.numero_nf} />

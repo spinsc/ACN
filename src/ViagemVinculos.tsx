@@ -8,7 +8,7 @@
 import React, { useState, useEffect } from 'react';
 import { bancoViagens as supabase } from './banco';
 import { mostrarAviso } from './Feedback';
-import { Botao, Selo } from './Interface';
+import { Botao, BotaoLink, Selo } from './Interface';
 import Icone from './Icone';
 import { VinculoPicker, abrirVinculo, TIPO_LABEL } from './VinculoPicker';
 import { mdiClose, mdiLinkVariant, mdiMapMarkerPath } from '@mdi/js';
@@ -35,7 +35,7 @@ export function VinculosDaViagem({ v, set, pode, aoAbrir }: any) {
           {lista.map((x: any) => (
             <li key={x.tipo + ':' + x.id} className="acn-vg-vinc">
               <span className="acn-vcp-tipo"><Icone path={mdiLinkVariant} size={14} />{TIPO_LABEL[x.tipo] || x.tipo}</span>
-              <button type="button" className="acn-vg-vinc-abrir" title="Abrir o registro" onClick={() => aoAbrir(x)}>{x.descricao}</button>
+              <BotaoLink title="Abrir o registro" onClick={() => aoAbrir(x)}>{x.descricao}</BotaoLink>
               {(x.tipo === 'op' && dasOps.has(String(x.id))) || (x.tipo === 'os' && x.auto)
                 ? <span className="acn-ajuda" title={x.tipo === 'os' ? 'Esta OS nasceu desta viagem ou a gerou' : 'A viagem foi gerada por esta OP'}>{x.tipo === 'os' ? 'OS da viagem' : 'gerou a viagem'}</span>
                 : pode.base && <Botao variante="discreto" pequeno icone={mdiClose} aria-label={`Tirar a ligação ${x.descricao}`} title="Tirar a ligação" onClick={() => tirar(x)} />}

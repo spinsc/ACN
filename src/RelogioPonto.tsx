@@ -9,7 +9,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 26/11/2026 (Fase 5, parte 2): a visão tem endereço (#/<tela>/<visão>)
 import { mdiRefresh, mdiDownload, mdiPlus } from '@mdi/js';
-import { Chips, Botao, Faixa, Selo, hojeISO } from './Interface';
+import { Chips, Botao, BotaoLink, Faixa, Selo, hojeISO } from './Interface';
 import { confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
 import { departamentosTexto } from './RhDepartamentos';
@@ -56,7 +56,7 @@ function usePontoDoMes(mes: string, versao: number) {
   return e;
 }
 
-const LinkPessoa = ({ p, onClick }: { p?: any; onClick?: any }) => <button type="button" className="acn-ponto-link" onClick={onClick}>{nome(p)}</button>;
+const LinkPessoa = ({ p, onClick }: { p?: any; onClick?: any }) => <BotaoLink tom="texto" onClick={onClick}>{nome(p)}</BotaoLink>;
 const SecaoTitulo = ({ children, dica = undefined }: { children?: any; dica?: any }) => <h3 className="acn-ponto-secao" title={dica}>{children}</h3>;
 
 // ── Hoje ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -412,7 +412,7 @@ function VisaoVinculos({ funcionarios, devem, dados, rodadas, usuarios, abrirFic
             {linhas.map((l: any) => (
               <tr key={l.p.id} className={l.sec.familia === 'erro' ? 'acn-linha-alerta' : ''}>
                 <td>
-                  <button type="button" className="acn-ponto-link" onClick={() => abrirFicha(l.p)} title="Abrir a ficha para corrigir CPF, e-mail ou nome">{nome(l.p)}</button>
+                  <BotaoLink tom="texto" onClick={() => abrirFicha(l.p)} title="Abrir a ficha para corrigir CPF, e-mail ou nome">{nome(l.p)}</BotaoLink>
                   <div className="acn-ponto-sub">{l.p.empresa || 'empresa não informada'}{l.p.email ? '' : ' · sem e-mail na ficha'}</div>
                 </td>
                 <td className="num">{cpfMascarado(l.p.cpf)}</td>

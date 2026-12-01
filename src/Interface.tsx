@@ -132,6 +132,19 @@ export function BotaoTirar({ rotulo, onClick, titulo = 'Tirar', tamanho = 15 }: 
   );
 }
 
+// ── Botão em forma de link (12e105, 01/12/2026) ───────────────────────────────
+// Texto sublinhado, sem caixa, que é um BOTÃO de verdade (Enter e Espaço funcionam, o leitor de tela o lê como botão): o nome da pessoa na tabela do Ponto, o "abrir" de um vínculo, "todas / nenhuma".
+// Era um botão cru com classe própria em cada tela (acn-ponto-link, acn-vg-vinc-abrir, acn-perm-link, acn-opl-link). `tom="texto"` fica na cor do texto, com o sublinhado discreto (nome numa tabela);
+// o padrão ("link") é azul. `pequeno` é a letra de 11 px. O texto longo quebra dentro do espaço em vez de vazar.
+export function BotaoLink({ tom = 'link', pequeno, className, type = 'button', children, ...resto }:
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { tom?: 'link' | 'texto'; pequeno?: boolean }) {
+  return (
+    <button type={type} {...resto} className={`acn-link-b${tom === 'texto' ? ' acn-link-b-texto' : ''}${pequeno ? ' acn-link-b-p' : ''}${className ? ' ' + className : ''}`}>
+      {children}
+    </button>
+  );
+}
+
 // ── Menu ⋯ com as ações que não são o próximo passo ───────────────────────────
 // `grupo` (SAC M2, 03/11/2026): itens seguidos com o mesmo grupo ficam sob um título pequeno e uma linha separa um grupo do outro; menu sem `grupo` fica exatamente como era.
 export type ItemMenu = { rotulo: React.ReactNode; icone?: string; onClick: () => void; perigo?: boolean; titulo?: string; oculto?: boolean; desativado?: boolean; grupo?: string };
