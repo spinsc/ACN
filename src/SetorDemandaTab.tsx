@@ -26,10 +26,14 @@ import {
 } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
+import type { Database as BancoDem } from './banco/tipos.demandas';
+
+type UmaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => (...args: A) => Promise<R | undefined>;
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, aberta pelo botão da Serralheria (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
 
-function fmtHHMMSS(horas: any) {
+function fmtHHMMSS(horas: number) {
   const total = Math.max(0, Math.floor(horas * 3600));
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
@@ -48,9 +52,9 @@ const SAC_STATUS_FAMILIA: Record<string, Familia> = {
 // Mostrada só para setores que fabricam internamente (Chicotes/Serralheria/
 // Laboratorio) — recebe pedidos roteados pelo PCP a partir da Solicitação de
 // Reposição do Almoxarifado (ver AlmoxarifadoTab.tsx/PCPTab.tsx).
-function OfiQueueSection({ setor, cor, currentUser, telaEndereco = '' }: { setor?: any; cor?: any; currentUser: UsuarioLogado; telaEndereco?: any }) {
-  const [ofis, setOfis] = useState<any[]>([]);
-  const [modalVerOfi, setModalVerOfi] = useState<any>(null);
+function OfiQueueSection({ setor, cor, currentUser, telaEndereco = '' }: { setor: string; cor?: string; currentUser: UsuarioLogado; telaEndereco?: string }) {
+  const [ofis, setOfis] = useState<Livre[]>([]);
+  const [modalVerOfi, setModalVerOfi] = useState<Livre | null>(null);
   const [atualizando, setAtualizando] = useState<string|null>(null);
 
   // Etapa 7.53 (06/10/2026): leitura que falha não pode parecer "nenhuma OFI" (e a de 30 s que falhar não esvazia a fila)
@@ -80,10 +84,10 @@ function OfiQueueSection({ setor, cor, currentUser, telaEndereco = '' }: { setor
     fechar: () => setModalVerOfi(null),
   });
 
-  const avancarStatus = async (ofi: any) => {
+  const avancarStatus = async (ofi: Livre) => {
     const proximo = ofi.status === 'Pendente' ? 'Em Andamento' : 'Concluida';
     setAtualizando(ofi.id);
-    const patch: any = { status: proximo };
+    const patch: BancoDem['public']['Tables']['ofis']['Update'] = { status: proximo };
     if (proximo === 'Concluida') { patch.concluido_em = new Date().toISOString(); patch.responsavel_nome = currentUser?.nome; }
     const { error } = await supabase.from('ofis').update(patch).eq('id', ofi.id);
     setAtualizando(null);
@@ -156,13 +160,13 @@ function OfiQueueSection({ setor, cor, currentUser, telaEndereco = '' }: { setor
 }
 
 // ─── Relatórios do Setor ──────────────────────────────────────────────────────
-function RelatoriosSetor({ setor, cor }: { setor?: any; cor?: any }) {
+function RelatoriosSetor({ setor, cor }: { setor: string; cor?: string }) {
   const [filtroInicio, setFiltroInicio] = useState(() => {
     const d = new Date(); d.setDate(d.getDate() - 30);
     return diaISO(d);
   });
   const [filtroFim, setFiltroFim] = useState(hojeISO());
-  const [dados, setDados]     = useState<any[]>([]);
+  const [dados, setDados]     = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [abaRelat, setAbaRelat]    = useState('resumo');
 
@@ -184,9 +188,9 @@ function RelatoriosSetor({ setor, cor }: { setor?: any; cor?: any }) {
     setCarregando(false);
   };
 
-  const fmtDt   = (d: any) => d ? new Date(d).toLocaleDateString('pt-BR') : '—';
-  const fmtDtHr = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
-  const fmtH    = (h: any) => h != null ? `${Number(h).toFixed(1)}h` : '—';
+  const fmtDt   = (d: string | null | undefined) => d ? new Date(d).toLocaleDateString('pt-BR') : '—';
+  const fmtDtHr = (d: string | null | undefined) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+  const fmtH    = (h: unknown) => h != null ? `${Number(h).toFixed(1)}h` : '—';
 
   const agora      = new Date();
   const pendentes  = dados.filter(d => d.status === 'Pendente');
@@ -202,10 +206,10 @@ function RelatoriosSetor({ setor, cor }: { setor?: any; cor?: any }) {
     return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null;
   })();
 
-  const porOpl: Record<string, any[]> = dados.reduce((acc: Record<string, any[]>, d)=>{ const k=d.numero_opl||'Sem OP'; if(!acc[k]) acc[k]=[]; acc[k].push(d); return acc; }, {} as Record<string, any[]>);
-  const porResp: Record<string, any[]> = dados.reduce((acc: Record<string, any[]>, d)=>{ const k=d.responsavel_nome||'Nao iniciada'; if(!acc[k]) acc[k]=[]; acc[k].push(d); return acc; }, {} as Record<string, any[]>);
+  const porOpl: Record<string, Livre[]> = dados.reduce((acc: Record<string, Livre[]>, d)=>{ const k=d.numero_opl||'Sem OP'; if(!acc[k]) acc[k]=[]; acc[k].push(d); return acc; }, {} as Record<string, any[]>);
+  const porResp: Record<string, Livre[]> = dados.reduce((acc: Record<string, Livre[]>, d)=>{ const k=d.responsavel_nome||'Nao iniciada'; if(!acc[k]) acc[k]=[]; acc[k].push(d); return acc; }, {} as Record<string, any[]>);
   // Etapa 12e15 (06/10/2026): a cor de cada situação vem da família do guia, não de hex escrito à mão.
-  const famS    = (s: any) => ({Pendente:'atencao','Em Andamento':'info',Concluido:'ok'} as Record<string, Familia>)[s]||'neutro';
+  const famS    = (s: string) => ({Pendente:'atencao','Em Andamento':'info',Concluido:'ok'} as Record<string, Familia>)[s]||'neutro';
 
   const total = dados.length;
 
@@ -353,9 +357,9 @@ function RelatoriosSetor({ setor, cor }: { setor?: any; cor?: any }) {
 // com as duas abas de sempre.
 // 26/11/2026 (Fase 4 do plano de endereços): `telaEndereco` é o id da tela quando este componente É a tela inteira (Serralheria, Chicotes, Laboratório): aí as abas Demandas e
 // Relatórios ganham endereço. Dentro de outra tela (a aba do Telecom, por exemplo) ele não passa nada e as abas ficam só locais, como antes.
-export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico = false, slotRequisicoes = null, telaEndereco = '' }: any) {
-  const [demandas, setDemandas]       = useState<any[]>([]);
-  const [sacOrdensMap, setSacOrdensMap] = useState<Record<string,any>>({});
+export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico = false, slotRequisicoes = null, telaEndereco = '' }: { currentUser: UsuarioLogado; setor: string; cor?: string; layoutUnico?: boolean; slotRequisicoes?: React.ReactNode; telaEndereco?: string }) {
+  const [demandas, setDemandas]       = useState<Livre[]>([]);
+  const [sacOrdensMap, setSacOrdensMap] = useState<Record<string, Livre>>({});
   const [loading, setLoading]         = useState(false);
   const [filtro, setFiltro]           = useState('Todos');
   const [mostrarConcluidas, setMostrarConcluidas] = useState(false);
@@ -371,22 +375,22 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   const [pedindoTerceiro, setPedindoTerceiro] = useState(false);   // janela "Solicitar serviço de terceiro" (só na Serralheria, T2 de Serviços de terceiros, 23/11/2026)
 
   // Modais demanda
-  const [modalIniciar, setModalIniciar] = useState<any>(null);
+  const [modalIniciar, setModalIniciar] = useState<Livre | null>(null);
   const [responsavelIniciar, setResponsavelIniciar] = useState('');
-  const [modalObs, setModalObs]         = useState<any>(null);
+  const [modalObs, setModalObs]         = useState<Livre | null>(null);
   const [obsTexto, setObsTexto]         = useState('');
-  const [modalVer, setModalVer]         = useState<any>(null);
+  const [modalVer, setModalVer]         = useState<Livre | null>(null);
 
   // Modal Finalizar Orçamento (Lab SAC)
-  const [modalFinalizarOrc, setModalFinalizarOrc]     = useState<any>(null);
+  const [modalFinalizarOrc, setModalFinalizarOrc]     = useState<Livre | null>(null);
   const [finalizarOrcForm, setFinalizarOrcForm] = useState({ observacoes:'', valor:'', condicoes:'' });
 
   // Modal Concluir Compra (setor Compras)
-  const [modalConcluirCompra, setModalConcluirCompra] = useState<any>(null);
+  const [modalConcluirCompra, setModalConcluirCompra] = useState<Livre | null>(null);
   const [compraForm, setCompraForm] = useState({ valor:'', prazo:'', centro_custo_id:'', numero_opl:'' });
-  const [centrosCusto, setCentrosCusto] = useState<any[]>([]);
+  const [centrosCusto, setCentrosCusto] = useState<Livre[]>([]);
   const [opBuscaCompra, setOpBuscaCompra] = useState('');
-  const [opResultadosCompra, setOpResultadosCompra] = useState<any[]>([]);
+  const [opResultadosCompra, setOpResultadosCompra] = useState<Livre[]>([]);
   // descricao do anexo (08/10/2026, pedido do usuário): texto livre que explica o arquivo; vai junto na lista JSON demandas_setoriais.anexos
   const [anexosCotacao, setAnexosCotacao] = useState<{nome:string,url:string,descricao?:string}[]>([]);
   const [enviandoAnexo, setEnviandoAnexo] = useState(false);
@@ -396,7 +400,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   const [erroLeitura, setErroLeitura] = useState('');
   const [erroCentros, setErroCentros] = useState('');
   const emAcao = useRef(new Set());
-  const umaVez = (chave: any, fn: any) => async (...args: any[]) => {
+  const umaVez: UmaVez = (chave, fn) => async (...args) => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -472,7 +476,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
           .in('id', sacIds as string[]);
         if (erroOs) setErroLeitura(erroOs.message);   // 7.53: sem a OS os botões de diagnóstico/reparo somem sem aviso
         else {
-        const map: Record<string,unknown> = {};
+        const map: Record<string, Livre> = {};
         (osData||[]).forEach(o => { map[o.id] = o; });
         setSacOrdensMap(map);
         }
@@ -484,7 +488,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   };
 
   // ── Timer de horas úteis ──────────────────────────────────────────────────
-  const timerUteis = (d: any) => {
+  const timerUteis = (d: Livre) => {
     if (d.status !== 'Em Andamento' || !d.data_inicio) return null;
     const fim = d.pausado && d.data_pausa ? new Date(d.data_pausa) : new Date();
     const h = Math.max(0, horasUteis(new Date(d.data_inicio), fim) - (d.tempo_pausado_horas||0));
@@ -492,11 +496,11 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   };
 
   // ── INICIAR ───────────────────────────────────────────────────────────────
-  const abrirIniciar = (d: unknown) => { setModalIniciar(d); setResponsavelIniciar(currentUser?.nome||''); };
+  const abrirIniciar = (d: Livre) => { setModalIniciar(d); setResponsavelIniciar(currentUser?.nome||''); };
 
   const confirmarIniciar = umaVez('iniciar', async () => {
     if (!responsavelIniciar.trim()) { alert('Informe o responsável!'); return; }
-    const d = modalIniciar;
+    const d = modalIniciar!;
     const agora = new Date().toISOString();
     const logs = [...(d.logs_demanda||[]), { texto:`Iniciado. Responsável: ${responsavelIniciar}`, usuario:currentUser?.nome, hora:agora }];
     const { error: erroIni } = await supabase.from('demandas_setoriais').update({ status:'Em Andamento', data_inicio:agora, responsavel_nome:responsavelIniciar, logs_demanda:logs }).eq('id',d.id);
@@ -520,7 +524,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   // ── OBSERVAÇÃO ────────────────────────────────────────────────────────────
   const addObservacao = umaVez('obs', async () => {
     if (!obsTexto.trim()) return;
-    const d = modalObs;
+    const d = modalObs!;
     const logs = [...(d.logs_demanda||[]), { texto:obsTexto, usuario:currentUser?.nome, hora:new Date().toISOString() }];
     const { error: erroObs } = await supabase.from('demandas_setoriais').update({ observacoes_execucao:obsTexto, logs_demanda:logs }).eq('id',d.id);
     if (erroObs) { alert('Não foi possível salvar a observação: ' + erroObs.message); return; }   // 7.53
@@ -537,8 +541,8 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   });
 
   // ── CONCLUIR (demanda regular) ────────────────────────────────────────────
-  const concluir = (d: any) => umaVez('concluir-' + d.id, concluirDemanda)(d);
-  const concluirDemanda = async (d: any) => {
+  const concluir = (d: Livre) => umaVez('concluir-' + d.id, concluirDemanda)(d);
+  const concluirDemanda = async (d: Livre) => {
     // Demanda que aponta para um item do cadastro vira saldo na prateleira, e
     // para isso precisamos saber quanto saiu da bancada DE VERDADE: pediram 44
     // e o setor pode ter feito 40 porque acabou o fio. É a mesma regra da
@@ -563,9 +567,9 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
     const logs = [...(d.logs_demanda||[]), { texto:`Concluído. Tempo útil: ${tempo.toFixed(1)}h`
       + (produzida != null ? ` Produzido: ${produzida} ${d.unidade||'un'} (pedido: ${d.quantidade||0}).` : ''),
       usuario:currentUser?.nome, hora:agora }];
-    const campos: Record<string, any> = { status:'Concluido', data_conclusao:agora, tempo_execucao_horas:tempo, logs_demanda:logs };
+    const campos: Livre = { status:'Concluido', data_conclusao:agora, tempo_execucao_horas:tempo, logs_demanda:logs };
     if (produzida != null) campos.quantidade_produzida = produzida;
-    const { error: erroConc } = await supabase.from('demandas_setoriais').update(campos as any).eq('id',d.id);
+    const { error: erroConc } = await supabase.from('demandas_setoriais').update(campos as any).eq('id',d.id); // any-ok: campos montados em tempo de execução
     // 7.53: gravação recusada seguia como "Demanda concluída com N un" (e liberava a OS do SAC e o aviso ao PCP)
     if (erroConc) { alert('Não foi possível concluir a demanda: ' + erroConc.message); return; }
     if (produzida != null) {
@@ -603,12 +607,12 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   };
 
   // ── IMPRIMIR DEMANDA ─────────────────────────────────────────────────────
-  const imprimirDemanda = (d: any) => {
+  const imprimirDemanda = (d: Livre) => {
     const fmtDtBR = (v: string) => v ? new Date(v).toLocaleString('pt-BR') : '—';
     const fmtDataBR = (v: string) => v ? new Date(v+'T00:00:00').toLocaleDateString('pt-BR') : '—';
     const fmtVal = (v: any) => v ? new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v) : null;
     const descExibida = d.descricao?.replace('[AJUSTE] ','').replace('[SAC-DIAG] ','').replace('[SAC-EXEC] ','') || '—';
-    const logs: any[] = d.logs_demanda || [];
+    const logs: Livre[] = d.logs_demanda || [];
     const corStatus: Record<string,string> = { Concluido:'#22c55e', 'Em Andamento':'#3b82f6', Pendente:'#94a3b8' };
     const html = `<html><head><title>Demanda — ${setor}</title><style>
       body{font-family:Arial,sans-serif;font-size:12px;padding:30px;color:#000}
@@ -652,14 +656,14 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   const confirmarConcluirCompra = umaVez('compra', async () => {
     if (!compraForm.prazo) { alert('Informe a previsão de recebimento.'); return; }
     if (!compraForm.centro_custo_id) { alert('Informe o centro de custo.'); return; }
-    const d = modalConcluirCompra;
+    const d = modalConcluirCompra!;
     const isCotacao = d.tipo_solicitacao === 'cotacao';
     const agora = new Date().toISOString();
     const inicio = d.data_inicio ? new Date(d.data_inicio) : new Date(d.data_abertura||agora);
     const tempo  = Math.max(0, horasUteis(inicio, new Date()) - (d.tempo_pausado_horas||0));
     const centroSel = centrosCusto.find(c => c.id === compraForm.centro_custo_id);
     const centroLabel = centroSel ? labelHierarquico(centroSel, centrosCusto) + ' — ' + centroSel.nome : '';
-    const updates: any = {
+    const updates: BancoDem['public']['Tables']['demandas_setoriais']['Update'] = {
       status: 'Concluido',
       data_conclusao: agora,
       tempo_execucao_horas: tempo,
@@ -703,7 +707,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   });
 
   // ── PAUSAR / RETOMAR ──────────────────────────────────────────────────────
-  const pausar = (d: any) => umaVez('pausa-' + d.id, async () => {
+  const pausar = (d: Livre) => umaVez('pausa-' + d.id, async () => {
     const agora = new Date().toISOString();
     const logs = [...(d.logs_demanda||[]), { texto:'Tarefa pausada manualmente.', usuario:currentUser?.nome, hora:agora }];
     const { error } = await supabase.from('demandas_setoriais').update({ pausado:true, data_pausa:agora, logs_demanda:logs }).eq('id',d.id);
@@ -711,7 +715,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
     fetchDemandas();
   })();
 
-  const retomar = (d: any) => umaVez('pausa-' + d.id, async () => {
+  const retomar = (d: Livre) => umaVez('pausa-' + d.id, async () => {
     const agora = new Date().toISOString();
     const horasPausadas = d.data_pausa ? horasUteis(new Date(d.data_pausa), new Date()) : 0;
     const novoTotal = (d.tempo_pausado_horas||0) + horasPausadas;
@@ -724,7 +728,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   // ── FINALIZAR ORÇAMENTO (Lab SAC diagnóstico) ────────────────────────────
   const finalizarOrcamento = umaVez('orcamento', async () => {
     if (!finalizarOrcForm.valor) { alert('Informe o valor do orçamento!'); return; }
-    const d  = modalFinalizarOrc;
+    const d  = modalFinalizarOrc!;
     const os = sacOrdensMap[d.sac_os_id];
     const agora = new Date().toISOString();
 
@@ -760,8 +764,8 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   // ── HELPERS ───────────────────────────────────────────────────────────────
   // Etapa 12e15 (06/10/2026): a cor de cada situação vem da família do guia (a cor do setor, `cor`, deixa de pintar o cabeçalho).
   const statusFam: Record<string, Familia> = { Pendente:'atencao','Em Andamento':'info',Concluido:'ok' };
-  const fmtDt = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
-  const fmtH  = (h: any) => h != null ? `${Number(h).toFixed(1)}h úteis` : '—';
+  const fmtDt = (d: string | null | undefined) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+  const fmtH  = (h: unknown) => h != null ? `${Number(h).toFixed(1)}h úteis` : '—';
 
   const pendentes = demandas.filter(d=>d.status==='Pendente').length;
   const andamento = demandas.filter(d=>d.status==='Em Andamento').length;
@@ -769,7 +773,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   const mediaT    = tempos.length ? tempos.reduce((a,b)=>a+b,0)/tempos.length : null;
 
   // ── Badges e marca da linha para SAC ──────────────────────────────────────
-  const sacOs = (d: any) => d.sac_os_id ? sacOrdensMap[d.sac_os_id] : null;
+  const sacOs = (d: Livre) => d.sac_os_id ? sacOrdensMap[d.sac_os_id] : null;
   const sacRowClasse = (d: any, isAjuste: any) => {
     const os = sacOs(d);
     if (os) {
@@ -780,13 +784,13 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
     return undefined;
   };
 
-  const sacBadge = (d: any) => {
+  const sacBadge = (d: Livre) => {
     const os = sacOs(d);
     if (!os) return null;
     return <div className="acn-set-selo-linha"><Selo familia={SAC_STATUS_FAMILIA[os.status]||'neutro'} ponto={false}>{os.numero_os}</Selo></div>;
   };
 
-  const sacFlagBadge = (d: any) => {
+  const sacFlagBadge = (d: Livre) => {
     const os = sacOs(d);
     if (!os) return null;
     if (os.status==='Reprovado') return <Selo familia="erro" ponto={false}>REPROVADO</Selo>;
@@ -797,11 +801,11 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   };
 
   // ── Ações por linha ───────────────────────────────────────────────────────
-  const abrirObs = (d: unknown) => { setModalObs(d); setObsTexto(''); };
-  const botaoPausa = (d: any) => d.pausado
+  const abrirObs = (d: Livre) => { setModalObs(d); setObsTexto(''); };
+  const botaoPausa = (d: Livre) => d.pausado
     ? <Botao key="ret" pequeno icone={mdiPlay} onClick={()=>retomar(d)}>RETOMAR</Botao>
     : <Botao key="pau" pequeno icone={mdiPause} onClick={()=>pausar(d)}>PAUSAR</Botao>;
-  const renderAcoes = (d: any) => {
+  const renderAcoes = (d: Livre) => {
     const isAjuste = d.descricao?.startsWith('[AJUSTE]');
     const os = sacOs(d);
 
@@ -863,7 +867,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
     return [];
   };
 
-  const renderDemandaRow = (d:any) => {
+  const renderDemandaRow = (d: Livre) => {
     const isAjuste = d.descricao?.startsWith('[AJUSTE]');
     const descExibida = isAjuste
       ? d.descricao.replace('[AJUSTE] ','').replace('[SAC-DIAG] ','').replace('[SAC-EXEC] ','')
@@ -1072,7 +1076,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
             <div className="acn-modal-corpo acn-form-cheio">
               {(modalObs.logs_demanda||[]).length>0 && (
                 <div className="acn-quadro acn-eng-logs">
-                  {(modalObs.logs_demanda||[]).map((l: any,i: any)=>(
+                  {(modalObs.logs_demanda||[]).map((l: Livre, i: number)=>(
                     <div key={i} className="acn-eng-log">
                       <span className="acn-ajuda">{l.hora?new Date(l.hora).toLocaleString('pt-BR'):''} · {l.usuario||''}</span>
                       <div>{l.texto}</div>
@@ -1140,7 +1144,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
               {Array.isArray(modalVer.anexos) && modalVer.anexos.length > 0 && (
                 <div className="acn-selos">
                   <strong>Anexos: </strong>
-                  {modalVer.anexos.map((a:any, i:number) => (
+                  {modalVer.anexos.map((a: Livre, i: number) => (
                     <span key={i} className="acn-sd-anexo">
                       <LinkDeArquivo valor={a.url} className="acn-tag"><Icone path={mdiPaperclip} size={12} /> {a.nome || 'arquivo'}</LinkDeArquivo>
                       {a.descricao && <span className="acn-ajuda acn-sd-anexo-desc">{a.descricao}</span>}
