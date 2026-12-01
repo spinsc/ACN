@@ -1,7 +1,7 @@
 // As abas e as permissões extras de UMA pessoa, agrupadas como o menu (24/11/2026, pedido do usuário). Usada no "Editar usuário" e no "Novo usuário" do Admin.
 // `valor` é o formulário (abas_permitidas e as colunas das permissões extras); `onChange(patch)` devolve só o que mudou.
 import React from 'react';
-import { Botao } from './Interface';
+import { Botao, BotaoLink } from './Interface';
 import { GRUPOS_DE_ABAS, GRUPOS_DE_EXTRAS, IDS_DAS_ABAS, TELAS_PARA_TODOS, extraLigada, mudarExtra } from './PermissoesCatalogo';
 
 export default function PermissoesDoUsuario({ valor, onChange, modelo }: { valor: any; onChange: (patch: any) => void; modelo?: boolean }) {
@@ -41,8 +41,8 @@ export default function PermissoesDoUsuario({ valor, onChange, modelo }: { valor
                 ))}
                 {ids.length > 1 && (
                   <div className="acn-perm-grupo-botoes">
-                    <button type="button" className="acn-perm-link" onClick={() => grupoTodos(ids, true)}>todas</button>
-                    <button type="button" className="acn-perm-link" onClick={() => grupoTodos(ids, false)}>nenhuma</button>
+                    <BotaoLink pequeno onClick={() => grupoTodos(ids, true)}>todas</BotaoLink>
+                    <BotaoLink pequeno onClick={() => grupoTodos(ids, false)}>nenhuma</BotaoLink>
                   </div>
                 )}
               </fieldset>

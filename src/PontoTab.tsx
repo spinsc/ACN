@@ -10,7 +10,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 26/11/2026 (Fase 5, parte 2): a visão tem endereço (#/<tela>/<visão>)
 import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
 import { mdiRefresh } from '@mdi/js';
-import { CabecalhoTela, Chips, Botao, Faixa, Selo, hojeISO } from './Interface';
+import { CabecalhoTela, Chips, Botao, BotaoLink, Faixa, Selo, hojeISO } from './Interface';
 import type { UsuarioLogado } from './UsuarioLogado';
 import {
   lerPermissoes, lerMesesComDados, lerTotais, lerDiasDaPessoa, lerDiaDeTodos, lerPessoas, lerUltimasRodadas, lerPessoasSemUsuario, atualizarPontoAgora,
@@ -160,7 +160,7 @@ function EquipeHoje({ versao, abrirPessoa }: { versao?: any; abrirPessoa?: any }
           <tbody>
             {linhasComSituacao.map((l: any) => (
               <tr key={l.id} className={l.sit.familia === 'erro' ? 'acn-linha-alerta' : ''}>
-                <td><button type="button" className="acn-ponto-link" onClick={() => abrirPessoa(l.id, l.pessoa?.nome)}>{nomeCurto(l.pessoa?.nome)}</button></td>
+                <td><BotaoLink tom="texto" onClick={() => abrirPessoa(l.id, l.pessoa?.nome)}>{nomeCurto(l.pessoa?.nome)}</BotaoLink></td>
                 <td>{l.pessoa?.departamento || '—'}</td>
                 <td className="num">{l.dia ? textoDosPares(paresDoDia(l.dia.valores)) : '—'}</td>
                 <td><Selo familia={l.sit.familia} title={l.sit.dica}>{l.sit.rotulo}</Selo></td>
@@ -219,7 +219,7 @@ function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes?: any
             <tbody>
               {linhas.map(l => (
                 <tr key={l.id}>
-                  <td><button type="button" className="acn-ponto-link" onClick={() => abrirPessoa(l.id, l.pessoa?.nome)}>{nomeCurto(l.pessoa?.nome)}</button></td>
+                  <td><BotaoLink tom="texto" onClick={() => abrirPessoa(l.id, l.pessoa?.nome)}>{nomeCurto(l.pessoa?.nome)}</BotaoLink></td>
                   <td>{l.pessoa?.departamento || '—'}</td>
                   {soExtras ? (
                     <>

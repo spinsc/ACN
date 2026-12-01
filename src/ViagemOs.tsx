@@ -10,7 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React from 'react';
 import { bancoFiscal as supabase } from './banco';
-import { Botao, Selo, Faixa, type Familia } from './Interface';
+import { Botao, BotaoLink, Selo, Faixa, type Familia } from './Interface';
 import Icone from './Icone';
 import { gerarPdfDaOS } from './SacImpressaoOS';
 import { htmlDaFicha } from './ViagemFicha';
@@ -120,7 +120,7 @@ export function OsDaViagem({ v, currentUser, podeGerar, aoGerar, aoAbrir, osLida
           {osLida.map((o: any) => (
             <li key={o.id} className="acn-vg-vinc">
               <span className="acn-vcp-tipo"><Icone path={mdiClipboardTextOutline} size={14} />OS</span>
-              <button type="button" className="acn-vg-vinc-abrir" title="Abrir no SAC (precisa da aba SAC)" onClick={() => aoAbrir({ tipo: 'os', id: String(o.id), descricao: o.numero_os })}>{o.numero_os}{o.cliente_nome ? ' — ' + o.cliente_nome : ''}</button>
+              <BotaoLink title="Abrir no SAC (precisa da aba SAC)" onClick={() => aoAbrir({ tipo: 'os', id: String(o.id), descricao: o.numero_os })}>{o.numero_os}{o.cliente_nome ? ' — ' + o.cliente_nome : ''}</BotaoLink>
               <Selo familia={SELO_FAMILIA[o.status] || 'info'} ponto={false}>{o.status}</Selo>
               {String(o.viagem_id) === String(v.id) ? null : <span className="acn-ajuda" title="Ligada à mão: a OS não nasceu desta viagem">ligada à mão</span>}
               <Botao pequeno variante="secundario" icone={mdiPrinter} title="Imprimir a OS para o técnico levar" onClick={() => imprimirOs(o)}>Imprimir</Botao>
