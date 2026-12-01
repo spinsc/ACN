@@ -444,8 +444,8 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
  *  quem chamava procurava a ficha numa lista própria, carregada uma vez só: veículo cadastrado
  *  agora no "+ Novo" não estava nela, o texto "Modelo" da OP ficava em branco e as listas
  *  passavam a dizer "sem modelo" (foi o que aconteceu no lote 1673.2609). */
-export function SelectVeiculo({ valor, onChange, currentUser, style, compacto = false,
-                               recarregarEm, placeholder }: { valor: any; onChange: any; currentUser?: UsuarioLogado | null; style?: any; compacto?: boolean; recarregarEm?: any; placeholder?: any }) {
+export function SelectVeiculo({ valor, onChange, currentUser, style, className, compacto = false,
+                               recarregarEm, placeholder }: { valor: any; onChange: any; currentUser?: UsuarioLogado | null; style?: any; className?: string; compacto?: boolean; recarregarEm?: any; placeholder?: any }) {
   const [veiculos, setVeiculos] = useState<any[]>([]);
   const [cadastrando, setCadastrando] = useState(false);
   const [editandoFicha, setEditandoFicha] = useState(false);
@@ -463,7 +463,7 @@ export function SelectVeiculo({ valor, onChange, currentUser, style, compacto = 
   // o `style` que quem chama passa (ex.: largura mínima na linha de cada unidade do lote) segue valendo, repassado à caixa
   return (
     <>
-      <div className="acn-vcd-sel" style={style}>
+      <div className={'acn-vcd-sel' + (className ? ' ' + className : '')} style={style}>
         <div className="acn-vcd-sel-campo">
           <SelectBusca
             opcoes={veiculos.map(v => ({ valor: v.id, rotulo: textoVeiculo(v),

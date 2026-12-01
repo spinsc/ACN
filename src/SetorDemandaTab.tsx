@@ -1141,9 +1141,9 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
                 <div className="acn-selos">
                   <strong>Anexos: </strong>
                   {modalVer.anexos.map((a:any, i:number) => (
-                    <span key={i} style={{ display: 'inline-flex', flexDirection: 'column', gap: 2 }}>
+                    <span key={i} className="acn-sd-anexo">
                       <LinkDeArquivo valor={a.url} className="acn-tag"><Icone path={mdiPaperclip} size={12} /> {a.nome || 'arquivo'}</LinkDeArquivo>
-                      {a.descricao && <span className="acn-ajuda" style={{ whiteSpace: 'pre-wrap' }}>{a.descricao}</span>}
+                      {a.descricao && <span className="acn-ajuda acn-sd-anexo-desc">{a.descricao}</span>}
                     </span>
                   ))}
                 </div>

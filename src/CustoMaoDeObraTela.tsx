@@ -97,7 +97,7 @@ export default function CustoMaoDeObraTela() {
           </div>
           <div className="form-group">
             <label className="acn-label">Encargos sobre a folha CLT (%)</label>
-            <input className="acn-input" inputMode="decimal" value={encargosTxt} onChange={e => setEncargosTxt(e.target.value)} placeholder="Ex.: 35" style={{ maxWidth: 140 }} />
+            <input className="acn-input acn-cmo-encargos" inputMode="decimal" value={encargosTxt} onChange={e => setEncargosTxt(e.target.value)} placeholder="Ex.: 35" />
           </div>
           <Botao variante="secundario" icone={mdiPrinterOutline} onClick={() => window.print()}>Imprimir</Botao>
           <Botao variante="secundario" icone={mdiFileExcelOutline} onClick={baixarPlanilha} disabled={!rel || loading || !!erro && !funcs.length}>Baixar planilha</Botao>
