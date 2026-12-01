@@ -948,7 +948,7 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
               {canVerValor && <span className="acn-ajuda">{textoComposicao(c)}</span>}
               {canVerValor && <span>{moeda(c.valor)}</span>}
               {c.prazo_entrega && <span className="acn-ajuda">prazo {c.prazo_entrega}</span>}
-              {c.arquivo_url && <LinkDeArquivo valor={c.arquivo_url} aria-label="Anexo da cotação"><Icone path={mdiPaperclip} size={13} /></LinkDeArquivo>}
+              {c.anexo_url && <LinkDeArquivo valor={c.anexo_url} aria-label="Anexo da cotação"><Icone path={mdiPaperclip} size={13} /></LinkDeArquivo>}
             </div>
           ))}
           {aprovacoes.length > 0 && (

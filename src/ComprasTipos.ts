@@ -34,8 +34,6 @@ export type VencedoraDoPedido = { cotacao_id: string; itens: number[]; fornecedo
 export interface CotacaoDoPedido extends Omit<Tabelas['pcp_cotacoes_fornecedores']['Row'], 'itens' | 'servicos'> {
   itens: ItemCotado[] | null;
   servicos: ServicoDaCotacao[] | null;
-  // ACHADO DA TIPAGEM (30/11/2026): esta coluna NÃO existe na tabela (o anexo da cotação é `anexo_url`); o Resumo da compra lê este nome e por isso o clipe nunca aparece. Mantido aqui só para o tipo refletir o código de hoje; a correção é um commit à parte.
-  arquivo_url?: string | null;
 }
 
 export type CentroDeCusto = Tabelas['centros_custo']['Row'];
