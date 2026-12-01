@@ -31,6 +31,8 @@ import { useAbaNoEndereco } from './AbaNoEndereco';
 import { aoMudarEndereco, enderecoAtual } from './EnderecoDoNavegador';
 import { registroDaTelaNoEndereco } from './Rotas';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre, GrupoDeLote } from './PcpTipos';
+import type { DiferencaDeMaterial } from './CalculoDaEstrutura';
 import {
   mdiRulerSquareCompass, mdiCogOutline, mdiPuzzleOutline, mdiTimerOutline, mdiTrayArrowUp, mdiWrenchOutline, mdiCheckCircleOutline, mdiClockAlertOutline,
   mdiPauseCircleOutline, mdiEyeOutline, mdiNoteTextOutline, mdiPowerPlugOutline, mdiArrowULeftTop, mdiLinkVariant, mdiPlayOutline, mdiClipboardTextOutline,
@@ -38,7 +40,7 @@ import {
 } from '@mdi/js';
 import type { Opl } from './OpTipo';
 
-const semDado = (v: any) => !v || !String(v).trim();
+const semDado = (v: unknown) => !v || !String(v).trim();
 
 // ─── Informações comerciais da OPL (logo abaixo de cada linha) ──────────────────
 // Quem projeta precisa saber sem abrir o detalhe: para quem é, de onde veio a venda
@@ -48,9 +50,9 @@ const CAMPOS_INFO_COMERCIAL = ['cliente_nome', 'origem_venda', 'responsavel_come
   'prazo_entrega_comercial', 'fluxo_entrega', 'destino_cidade', 'destino_uf', 'kit_nome', 'faturamento_empresa',
   'resumo_servicos', 'observacoes_comercial', 'observacoes_atencao'];
 // Unidade de lote com as mesmas informações da linha do lote não repete o bloco
-const mesmaInfoComercial = (a: any, b: any) => CAMPOS_INFO_COMERCIAL.every(k => String(a?.[k] ?? '').trim() === String(b?.[k] ?? '').trim());
+const mesmaInfoComercial = (a: Livre | null | undefined, b: Livre | null | undefined) => CAMPOS_INFO_COMERCIAL.every(k => String(a?.[k] ?? '').trim() === String(b?.[k] ?? '').trim());
 
-function PrazoEntregaOpl({ o }: { o?: any }) {
+function PrazoEntregaOpl({ o }: { o: Opl }) {
   const data = o.data_prevista_entrega || o.prazo_entrega_comercial;
   if (!data) return <span className="acn-ajuda">sem data</span>;
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
@@ -64,7 +66,7 @@ function PrazoEntregaOpl({ o }: { o?: any }) {
   );
 }
 
-function InfoOplEngenharia({ o, colunas, className }: { o?: any; colunas?: any; className?: any }) {
+function InfoOplEngenharia({ o, colunas, className }: { o: Opl; colunas?: number; className?: string }) {
   const [servicosAbertos, setServicosAbertos] = useState(false);
   const comercial = o.responsavel_comercial || o.vendedor;
   const outroVendedor = o.vendedor && o.responsavel_comercial && o.vendedor.trim().toUpperCase() !== o.responsavel_comercial.trim().toUpperCase() ? o.vendedor : null;
@@ -86,7 +88,7 @@ function InfoOplEngenharia({ o, colunas, className }: { o?: any; colunas?: any; 
         </div>
         {(o.itens_vendidos || []).length > 0 && (
           <div className="acn-eng-texto"><b>Vendido:</b>{' '}
-            {o.itens_vendidos.map((v: any) => `${Number(v.quantidade).toLocaleString('pt-BR')}× ${v.nome}`).join(' · ')}
+            {o.itens_vendidos.map((v: Livre) => `${Number(v.quantidade).toLocaleString('pt-BR')}× ${v.nome}`).join(' · ')}
           </div>
         )}
         {o.observacoes_atencao && <div className="acn-eng-texto acn-eng-atencao"><b>⚠ Atenção:</b> {o.observacoes_atencao}</div>}
@@ -124,7 +126,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   // 26/11/2026: o ouvinte `engenharia:abrir-desenvolvimento` (busca do topo → aba Desenvolvimento com a busca preenchida) saiu: ninguém mais o disparava, porque a busca geral abre a demanda pelo endereço `#/engenharia/projeto/<código>`.
   // Menção de hora extra (painel de Menções) abre Horas/Tarefas › Horas extras. Usa o
   // global __acnDeepLink porque a aba pode montar depois do clique (mesmo padrão de Compras).
-  const [horasAbaInicial, setHorasAbaInicial] = useState<any>(undefined);
+  const [horasAbaInicial, setHorasAbaInicial] = useState<string | undefined>(undefined);
   useEffect(() => {
     const tentarAbrir = () => {
       const pend = window.__acnDeepLink;
@@ -140,19 +142,19 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     window.addEventListener('acn:abrir-registro', tentarAbrir);
     return () => window.removeEventListener('acn:abrir-registro', tentarAbrir);
   }, []);
-  const [opls, setOpls] = useState<any[]>([]);
+  const [opls, setOpls] = useState<Opl[]>([]);
   // Linhas com alteração não vista por este usuário ganham borda amarela —
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
   const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o) => o.id), currentUser);
   const [loading, setLoading] = useState(false);
-  const [modalBom, setModalBom] = useState<any>(null);
+  const [modalBom, setModalBom] = useState<Opl | null>(null);
   // chicotes/serralheria indicados na liberação da BOM (viram demandas dos setores)
-  const [fabBom, setFabBom] = useState<any>(fabricacaoVazia());
+  const [fabBom, setFabBom] = useState<Livre>(fabricacaoVazia());
   const [pinturaBom, setPinturaBom] = useState({ pintura: false, pintura_tipo: '' });
   // BOM estruturada (material por unidade) — obrigatória para liberar
-  const [bomLinhas, setBomLinhas] = useState<any[]>([]);
-  const [bomLote, setBomLote] = useState<any[]>([]);
-  const prepararBom = async (o: any, setter: (v: any) => void) => {
+  const [bomLinhas, setBomLinhas] = useState<Livre[]>([]);
+  const [bomLote, setBomLote] = useState<Livre[]>([]);
+  const prepararBom = async (o: Opl, setter: React.Dispatch<React.SetStateAction<Livre[]>>) => {
     if ((o?.bom_itens || []).length) { setter(o.bom_itens); return; }
     setter([]);
     if ((o?.itens_vendidos || []).length) {
@@ -160,33 +162,33 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       // A sugestão chega DEPOIS de a janela abrir (uma consulta por item vendido). Antes ela SUBSTITUÍA a lista: quem
       // clicasse em "Jogar na BOM" nesse intervalo, ou já tivesse digitado uma linha, via o material sumir quando a
       // sugestão terminava de carregar (visto em 29/09/2026, máquina lenta). Agora ela só soma o que ainda não está na lista.
-      setter((atuais: unknown[]) => {
-        const chave = (l: any) => l?.item_id || `txt:${l?.nome}`;
+      setter((atuais: Livre[]) => {
+        const chave = (l: Livre) => l?.item_id || `txt:${l?.nome}`;
         const ja = new Set((atuais || []).map(chave));
         return [...(atuais || []), ...sugerida.filter((l) => !ja.has(chave(l)))];
       });
     }
   };
-  const abrirLiberarBom = (o: any) => {
+  const abrirLiberarBom = (o: Opl) => {
     setModalBom(o); setObsBom(''); setFabBom(fabricacaoVazia());
     prepararBom(o, setBomLinhas);
   };
-  const [fabBomLote, setFabBomLote] = useState<any>(fabricacaoVazia());
+  const [fabBomLote, setFabBomLote] = useState<Livre>(fabricacaoVazia());
   const [pinturaBomLote, setPinturaBomLote] = useState({ pintura: false, pintura_tipo: '' });
   // "+ Chicote/Serralheria" a qualquer momento (várias demandas por OP)
-  const [modalFabricacao, setModalFabricacao] = useState<any>(null);
+  const [modalFabricacao, setModalFabricacao] = useState<Opl | null>(null);
   const [obsBom, setObsBom] = useState('');
   // Liberação parcial de BOM p/ Serralheria — Engenharia antecipa a parte
   // metálica/estrutural sem esperar terminar o resto do BOM. Trilha própria
   // (oples.serralheria_status), não mexe no status_geral normal.
-  const [modalSerralheria, setModalSerralheria] = useState<any>(null);
+  const [modalSerralheria, setModalSerralheria] = useState<Opl | null>(null);
   const [obsSerralheria, setObsSerralheria] = useState('');
   const [enviandoSerralheria, setEnviandoSerralheria] = useState(false);
   // Liberação de BOM em lote — OPs desmembradas (mesmo número base, sufixo
   // /01../NN) costumam compartilhar o mesmo BOM, então liberar uma por uma
   // é retrabalho. selecionadosLote guarda os ids marcados no modal (todos
   // marcados por padrão, dá pra desmarcar exceções antes de confirmar).
-  const [modalBomLote, setModalBomLote] = useState<any>(null); // { base, irmaos: [] }
+  const [modalBomLote, setModalBomLote] = useState<GrupoDeLote | null>(null); // { base, irmaos: [] }
   const [obsBomLote, setObsBomLote] = useState('');
   const [selecionadosLote, setSelecionadosLote] = useState<Record<string, boolean>>({});
   const [liberandoLote, setLiberandoLote] = useState(false);
@@ -195,20 +197,20 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   // Grupos desmembrados aparecem colapsados numa única linha "LOTE" na
   // tabela — expande[base]=true mostra as unidades individuais por baixo.
   const [lotesExpandidos, setLotesExpandidos] = useState<Record<string, boolean>>({});
-  const [modalObs, setModalObs] = useState<any>(null);
+  const [modalObs, setModalObs] = useState<Opl | null>(null);
   const [novaObs, setNovaObs] = useState('');
-  const [modalDevolver, setModalDevolver] = useState<any>(null);
+  const [modalDevolver, setModalDevolver] = useState<Opl | null>(null);
   const [obsDevolver, setObsDevolver] = useState('');
-  const [modalIniciar, setModalIniciar] = useState<any>(null);
+  const [modalIniciar, setModalIniciar] = useState<Opl | null>(null);
   const [responsavelEng, setResponsavelEng] = useState('');
   const [precisaDesenvolvimento, setPrecisaDesenvolvimento] = useState(false);
   const [descDesenvolvimento, setDescDesenvolvimento] = useState('');
 
   // Acompanhamento SAC Veicular
-  const [osAcomp, setOsAcomp] = useState<any[]>([]);
-  const [modalObsAcomp, setModalObsAcomp] = useState<any>(null);
-  const [modalVer, setModalVer] = useState(null);
-  const [resumoLote, setResumoLote] = useState<any>(null);   // { base, irmaos }: cartão de resumo do lote como uma coisa só (08/10/2026)
+  const [osAcomp, setOsAcomp] = useState<Livre[]>([]);
+  const [modalObsAcomp, setModalObsAcomp] = useState<Livre | null>(null);
+  const [modalVer, setModalVer] = useState<Opl | null>(null);
+  const [resumoLote, setResumoLote] = useState<GrupoDeLote | null>(null);   // { base, irmaos }: cartão de resumo do lote como uma coisa só (08/10/2026)
   const [novaObsAcomp, setNovaObsAcomp] = useState('');
   const [busca, setBusca] = useState('');
 
@@ -219,11 +221,11 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     const { count, error } = await supabase.from('engenharia_desenvolvimento').select('id', { count: 'exact', head: true }).eq('origem', 'pcp').eq('concluida', false);
     if (!error && count != null) setPedidosAbertos(count);   // se a leitura falha, o contador some em vez de mostrar zero
   };
-  const [estruturaInicial, setEstruturaInicial] = useState<any>(null);
+  const [estruturaInicial, setEstruturaInicial] = useState<Livre | null>(null);
   useEffect(() => {
-    const handler = (e: any) => { setEstruturaInicial(e.detail || null); setAbaEng('estruturas'); };
-    window.addEventListener('engenharia:abrir-estruturas', handler);
-    return () => window.removeEventListener('engenharia:abrir-estruturas', handler);
+    const handler = (e: CustomEvent) => { setEstruturaInicial(e.detail || null); setAbaEng('estruturas'); };
+    window.addEventListener('engenharia:abrir-estruturas', handler as EventListener);
+    return () => window.removeEventListener('engenharia:abrir-estruturas', handler as EventListener);
   }, []);
   useEffect(() => { fetchAll(); fetchOsAcomp(); lerPedidosAbertos(); const t = intervaloVisivel(()=>{ fetchAll(true); fetchOsAcomp(); lerPedidosAbertos(); }, 30000); return () => clearInterval(t); }, []);
 
@@ -255,7 +257,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   // 7.51: um clique duplo em "Confirmar", "Liberar BOM" ou "Devolver" gravava duas vezes (duas linhas de histórico e dois
   // avisos no WhatsApp). Uma ação por vez, por tipo.
   const emAcao = useRef(new Set());
-  const umaVez = (chave: any, fn: any) => async (...args: any[]) => {
+  const umaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => async (...args: A) => {
     if (emAcao.current.has(chave)) return;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -263,7 +265,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
 
   const addObsAcompanhamento = async () => {
     if (!novaObsAcomp.trim()) return;
-    const os = modalObsAcomp;
+    const os = modalObsAcomp!;
     const logs = Array.isArray(os.logs_acompanhamento_eng) ? [...os.logs_acompanhamento_eng] : [];
     logs.push({ texto: novaObsAcomp, usuario: currentUser?.nome || currentUser?.email, hora: new Date().toISOString() });
     const { error } = await supabase.from('sac_ordens_servico').update({ logs_acompanhamento_eng: logs }).eq('id', os.id);
@@ -281,7 +283,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   const confirmarIniciarEng = umaVez('iniciar', async () => {
     if (!responsavelEng.trim()) { alert('Informe o responsavel pela execucao!'); return; }
     if (precisaDesenvolvimento && !descDesenvolvimento.trim()) { alert('Descreva o que precisa ser desenvolvido!'); return; }
-    const opl = modalIniciar;
+    const opl = modalIniciar!;
     const agora = new Date().toISOString();
     const { error: erroIni } = await supabase.from('oples').update({
       status_geral: 'Em Analise Engenharia',
@@ -312,7 +314,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
 
   const addObs = async () => {
     if (!novaObs.trim()) return;
-    const opl = modalObs;
+    const opl = modalObs!;
     const logs = opl.logs_engenharia || [];
     logs.push({ texto: novaObs, usuario: currentUser?.nome, hora: new Date().toISOString() });
     const { error } = await supabase.from('oples').update({ logs_engenharia: logs }).eq('id', opl.id);
@@ -330,14 +332,14 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   // (antes o `catch` devolvia true e a recusa do banco, em `indice.falhas`, nem era olhada): a pergunta
   // diz que não deu para conferir e a pessoa decide. Continua sem travar: um aviso que não carregou
   // não pode impedir a Engenharia de trabalhar, só não pode fingir que conferiu.
-  const confirmarComPendenciasAbertas = async (ops: any) => {
-    let abertas: any[] = [];
+  const confirmarComPendenciasAbertas = async (ops: Opl[]) => {
+    let abertas: Livre[] = [];
     let falhas: string[] = [];
     try {
       const indice = await indicePendencias();
       falhas = indice.falhas || [];
-      ops.forEach((o: any) => (indice.get(String(o.id)) || []).filter((p: any) => p.aberto)
-        .forEach((p: any) => abertas.push({ ...p, opl: o.opl })));
+      ops.forEach((o: Opl) => (indice.get(String(o.id)) || []).filter((p: Livre) => p.aberto)
+        .forEach((p: Livre) => abertas.push({ ...p, opl: o.opl })));
     } catch (e) {
       console.error('Não consegui checar as pendências antes de liberar a BOM:', e);
       falhas = ['pendências'];
@@ -356,7 +358,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   };
 
   const liberarBOM = umaVez('liberar-bom', async () => {
-    const opl = modalBom;
+    const opl = modalBom!;
     const bom = bomPreenchida(bomLinhas);
     if (!bom.length) { alert('Preencha a BOM com pelo menos 1 item: o material que será usado nesta OP.'); return; }
     if (!await confirmarComPendenciasAbertas([opl])) return;
@@ -404,7 +406,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   // independente de a Serralheria já ter terminado ou não.
   const liberarParcialSerralheria = async () => {
     if (!obsSerralheria.trim()) { alert('Descreva o que a Serralheria precisa fazer!'); return; }
-    const opl = modalSerralheria;
+    const opl = modalSerralheria!;
     setEnviandoSerralheria(true);
     const agora = new Date().toISOString();
     // Usa a mesma tabela/tela que a Serralheria já usa de verdade
@@ -435,8 +437,8 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   // Número base de uma OP desmembrada: "A1419.2607/02" -> "A1419.2607".
   // A unidade "01" fica sem sufixo (não renomeada, ver CrmTab/NovaOpOsModal),
   // então o próprio número original também serve de base do grupo.
-  const baseOplDe = (opl: any) => (opl || '').replace(/\/\d+$/, '');
-  const sufixoNum = (opl: any) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
+  const baseOplDe = (opl: string | null | undefined) => (opl || '').replace(/\/\d+$/, '');
+  const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 
   const abrirBomLote = (opl: Opl) => {
     const base = baseOplDe(opl.opl);
@@ -456,8 +458,8 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   // de um lote (status "Em Espera Engenharia" ou "Devolvida para
   // Engenharia") — responsavel = quem clicou. As ja iniciadas ficam como
   // estao (podem ter responsaveis/observacoes diferentes).
-  const iniciarLote = async (grupo: any) => {
-    const pendentes = grupo.irmaos.filter((o: any) => o.status_geral === 'Em Espera Engenharia' || o.status_geral === 'Devolvida para Engenharia');
+  const iniciarLote = async (grupo: GrupoDeLote) => {
+    const pendentes = grupo.irmaos.filter((o: Opl) => o.status_geral === 'Em Espera Engenharia' || o.status_geral === 'Devolvida para Engenharia');
     if (pendentes.length === 0) { alert('Todas as unidades deste lote ja foram iniciadas.'); return; }
     if (!await confirmar(`Iniciar a analise de engenharia para ${pendentes.length} unidade(s) de ${grupo.base}?\n\nResponsavel: ${currentUser?.nome}.`)) return;
     setIniciandoLote(true);
@@ -490,8 +492,8 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   };
 
   const liberarBomLote = async () => {
-    const { irmaos } = modalBomLote;
-    const selecionados = irmaos.filter((o: any) => selecionadosLote[o.id]);
+    const { irmaos } = modalBomLote!;
+    const selecionados = irmaos.filter((o: Opl) => selecionadosLote[o.id]);
     if (selecionados.length === 0) { alert('Selecione ao menos uma OP.'); return; }
     const bom = bomPreenchida(bomLote);
     if (!bom.length) { alert('Preencha a BOM com pelo menos 1 item: o material de cada unidade.'); return; }
@@ -524,7 +526,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       if (liberadas.length) {
       await supabase.from('logs_movimentacao_opl').insert(liberadas.map(opl => ({
         opl_id: opl.id, numero_opl: opl.opl, setor: 'Engenharia',
-        evento: `BOM liberado em lote (${liberadas.length} OPs do grupo ${modalBomLote.base}). Obs: ${obsBomLote || 'Sem observacoes'}.`,
+        evento: `BOM liberado em lote (${liberadas.length} OPs do grupo ${modalBomLote!.base}). Obs: ${obsBomLote || 'Sem observacoes'}.`,
         status_anterior: opl.status_geral, status_novo: 'Em Espera PCP',
         usuario_nome: currentUser?.nome, data_hora: agora,
       })));
@@ -541,7 +543,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   };
 
   const devolverComercial = umaVez('devolver', async () => {
-    const opl = modalDevolver;
+    const opl = modalDevolver!;
     const agora = new Date().toISOString();
     const { error: erroDev } = await supabase.from('oples').update({
       status_geral: 'Devolvida Comercial',
@@ -558,13 +560,13 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     setModalDevolver(null); setObsDevolver(''); fetchAll();
   });
 
-  const fmtDt = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+  const fmtDt = (d: unknown) => d ? new Date(d as string).toLocaleString('pt-BR') : '—';
   // R16 (06/10/2026): `data_entrada` é coluna do tipo *date*; `new Date('2026-09-30')` vira 29/09 às 21h em Brasília. O dia vem do texto.
-  const fmtDia = (d: any) => diaBR(d);
-  const fmtH = (h: any) => h ? `${Number(h).toFixed(1)}h` : '—';
+  const fmtDia = (d: unknown) => diaBR(d);
+  const fmtH = (h: unknown) => h ? `${Number(h).toFixed(1)}h` : '—';
 
   const TIPOS_ENVIO_DIRETO = ['Envio de Material para Terceiro','Envio de Produto Vendido','Demanda Direta para Engenharia'];
-  const isEnvioDireto = (o: any) => o.item_envio === true || TIPOS_ENVIO_DIRETO.some(t => (o.tipo_projeto||'').includes(t));
+  const isEnvioDireto = (o: Opl) => o.item_envio === true || TIPOS_ENVIO_DIRETO.some(t => (o.tipo_projeto||'').includes(t));
 
 
   // Etapa 12e13 (06/10/2026): a tela inteira no molde do guia (abas, tabela, selos, botões, janelas). Nenhum campo, texto, consulta,
@@ -573,7 +575,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     'Em Cotação': 'info', 'Aguardando Aprovação Cliente': 'atencao', 'Em Provisionamento': 'marca', 'Aguardando Aceite SAC': 'atencao',
     'Provisionada': 'ok', 'Verificação e Orçamento': 'marca', 'Em Manutenção': 'erro', 'Manutenção Concluída': 'ok',
   };
-  const trocarAba = (id: any) => { if (id === 'horas') setHorasAbaInicial(undefined); if (id === 'estruturas') setEstruturaInicial(null); setAbaEng(id); };
+  const trocarAba = (id: string) => { if (id === 'horas') setHorasAbaInicial(undefined); if (id === 'estruturas') setEstruturaInicial(null); setAbaEng(id); };
 
   return (
     <div>
@@ -661,7 +663,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
                     }
                   }
 
-                  const renderLinhaOpl = (o: any, comInfo = true) => {
+                  const renderLinhaOpl = (o: Opl, comInfo = true) => {
                     const emAndamento = o.status_geral === 'Em Analise Engenharia';
                     const inicio = o.data_inicio_engenharia ? new Date(o.data_inicio_engenharia) : null;
                     const tempo = inicio ? Math.max(0, horasUteis(inicio, new Date()) - (Number(o.tempo_pausado_horas) || 0)) : null;
@@ -765,9 +767,9 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
                   };
 
                   return itens.map(item => {
-                    if (item.tipo === 'single') return renderLinhaOpl(item.row);
+                    if (item.tipo === 'single') return renderLinhaOpl(item.row!);
 
-                    const { base, irmaos } = item as { base: any; irmaos: any[] };
+                    const { base, irmaos } = item as GrupoDeLote;
                     const expandido = !!lotesExpandidos[base];
                     const qtdEspera = irmaos.filter(o => o.status_geral === 'Em Espera Engenharia' || o.status_geral === 'Devolvida para Engenharia').length;
                     const qtdAndamento = irmaos.filter(o => o.status_geral === 'Em Analise Engenharia').length;
@@ -802,7 +804,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
                           <td className="acn-eng-celula-acoes">
                             <div className="acn-acoes-linha quebra">
                               {qtdEspera > 0 && (
-                                <Botao variante="primario" pequeno icone={mdiPlayOutline} disabled={iniciandoLote} onClick={()=>iniciarLote(item)}>
+                                <Botao variante="primario" pequeno icone={mdiPlayOutline} disabled={iniciandoLote} onClick={()=>iniciarLote(item as GrupoDeLote)}>
                                   INICIAR EM LOTE ({qtdEspera})
                                 </Botao>
                               )}
@@ -884,7 +886,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
               </div>
               {Array.isArray(modalObsAcomp.logs_acompanhamento_eng) && modalObsAcomp.logs_acompanhamento_eng.length > 0 && (
                 <div className="acn-quadro acn-eng-logs">
-                  {modalObsAcomp.logs_acompanhamento_eng.map((l: any,i: any) => (
+                  {modalObsAcomp.logs_acompanhamento_eng.map((l: Livre, i: number) => (
                     <div key={i} className="acn-eng-log">
                       <span className="acn-ajuda">{l.hora ? new Date(l.hora).toLocaleString('pt-BR') : ''} · {l.usuario||''}</span>
                       <div>{l.texto}</div>
@@ -915,7 +917,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       <DemandaFooter setor="Engenharia" />
 
       {modalVer && <OplDetalheModal opl={modalVer} onClose={()=>setModalVer(null)} currentUser={currentUser} />}
-      {resumoLote && <ResumoLoteOpl currentUser={currentUser} base={resumoLote.base} irmaos={opls.filter(x => baseOplDe(x.opl) === resumoLote.base)} onClose={() => setResumoLote(null)} onAbrirUnidade={(u: any) => { setResumoLote(null); setModalVer(u); }} />}
+      {resumoLote && <ResumoLoteOpl currentUser={currentUser} base={resumoLote.base} irmaos={opls.filter(x => baseOplDe(x.opl) === resumoLote.base)} onClose={() => setResumoLote(null)} onAbrirUnidade={(u: Opl) => { setResumoLote(null); setModalVer(u); }} />}
 
       {/* MODAL INICIAR ENGENHARIA */}
       {modalIniciar && (
@@ -994,7 +996,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
                 <div className="acn-quadro tom-info">
                   <div>
                     <strong>Vendido:</strong>{' '}
-                    {modalBom.itens_vendidos.map((v: any) => `${Number(v.quantidade).toLocaleString('pt-BR')}× ${v.nome}`).join(' · ')}
+                    {modalBom.itens_vendidos.map((v: Livre) => `${Number(v.quantidade).toLocaleString('pt-BR')}× ${v.nome}`).join(' · ')}
                   </div>
                 </div>
               )}
@@ -1002,14 +1004,14 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
                   calculado, avisa o que vai faltar e — o mais importante — cobra
                   o cadastro dos itens que nunca foram adaptados neste carro. */}
               <PainelConferenciaEstrutura opl={modalBom} currentUser={currentUser}
-                onAjustarBom={(dif: any, nomeConj: any) => {
+                onAjustarBom={(dif: DiferencaDeMaterial[], nomeConj: string) => {
                   // etapa 4 (15/10/2026): uma resposta mudou; entra na BOM desta janela só a diferença (o que foi ajustado à mão fica)
                   const r = aplicarDiferencaNaBom(bomLinhas, dif, nomeConj);
                   setBomLinhas(r.bom);
                   const aviso = avisoDoQueNaoFoiTirado(r.naoAchou);
                   if (aviso) alert(aviso);
                 }}
-                onUsar={(linhas: any, idsConj: any = []) => setBomLinhas(atuais => {
+                onUsar={(linhas: Livre[], idsConj: string[] = []) => setBomLinhas(atuais => {
                   const mapa = new Map();
                   [...(atuais || []).filter(l => (l?.item_id || String(l?.nome || '').trim()) && !idsConj.includes(String(l?.item_id))), ...linhas]
                     .forEach(l => {
@@ -1023,7 +1025,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
               {/* Carro parecido já adaptado antes tem a lista pronta — redigitar
                   item por item é onde nasce a diferença entre duas OPs que
                   deviam ser iguais (28/09/2026). */}
-              <CopiarBomDeOutraOp oplAtual={modalBom} onCopiar={(linhas: any, modo: any) => setBomLinhas(atuais => {
+              <CopiarBomDeOutraOp oplAtual={modalBom} onCopiar={(linhas: Livre[], modo: string) => setBomLinhas(atuais => {
                 if (modo === 'substituir') return linhas;
                 const mapa = new Map();
                 [...(atuais || []).filter(l => l?.item_id || String(l?.nome || '').trim()), ...linhas]
@@ -1037,7 +1039,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
               })} />
               <BomEditor linhas={bomLinhas} onChange={setBomLinhas} vendidos={modalBom.itens_vendidos || []} currentUser={currentUser} />
               <FabricacaoInternaEditor valor={fabBom} onChange={setFabBom}
-                pinturaSlot={<PinturaCampos valor={pinturaBom} onChange={(v: any) => setPinturaBom(p => ({ ...p, ...v }))} />} />
+                pinturaSlot={<PinturaCampos valor={pinturaBom} onChange={(v: Livre) => setPinturaBom(p => ({ ...p, ...v }))} />} />
               <div className="form-group">
                 <label className="acn-label" htmlFor="eng-obs-bom">Observacoes para PCP/Almoxarifado</label>
                 <textarea id="eng-obs-bom" className="acn-input" rows={4}
@@ -1101,7 +1103,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
                 (ex: alguma unidade com especificação diferente das demais).
               </div>
               <div className="acn-quadro acn-eng-selecao">
-                {modalBomLote.irmaos.map((o: any) => (
+                {modalBomLote.irmaos.map((o: Opl) => (
                   <label key={o.id} className="acn-eng-selecao-linha">
                     <input type="checkbox" checked={!!selecionadosLote[o.id]}
                       onChange={e=>setSelecionadosLote(s=>({...s,[o.id]:e.target.checked}))} />
@@ -1114,11 +1116,11 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
                   como o das 39 Renegade não usava o material calculado. A referência é a primeira OP marcada; se as marcadas
                   não têm o mesmo veículo e os mesmos itens vendidos, avisa — a mesma BOM vai para todas. */}
               {(() => {
-                const marcadas = modalBomLote.irmaos.filter((o: any) => selecionadosLote[o.id]);
-                const ref = marcadas.find((o: any) => (o.itens_vendidos || []).length);
+                const marcadas = modalBomLote.irmaos.filter((o: Opl) => selecionadosLote[o.id]);
+                const ref = marcadas.find((o: Opl) => (o.itens_vendidos || []).length);
                 if (!ref) return null;
-                const chave = (o: any) => `${o.veiculo_id || ''}|${(o.itens_vendidos || []).map((v: any) => `${v.item_id}x${Number(v.quantidade) || 1}`).sort().join(',')}`;
-                const iguais = marcadas.every((o: unknown) => chave(o) === chave(ref));
+                const chave = (o: Opl) => `${o.veiculo_id || ''}|${(o.itens_vendidos || []).map((v: Livre) => `${v.item_id}x${Number(v.quantidade) || 1}`).sort().join(',')}`;
+                const iguais = marcadas.every((o: Opl) => chave(o) === chave(ref));
                 return (
                   <>
                     {!iguais && (
@@ -1132,13 +1134,13 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
                     <div className="acn-ajuda">Estrutura calculada com base na OP <b>{ref.opl}</b>.</div>
                     <PainelConferenciaEstrutura opl={ref} currentUser={currentUser} opsParaResponder={marcadas}
                       onRespondido={() => setVersaoRespostas(v => v + 1)}
-                      onAjustarBom={(dif: any, nomeConj: any) => {
+                      onAjustarBom={(dif: DiferencaDeMaterial[], nomeConj: string) => {
                         const r = aplicarDiferencaNaBom(bomLote, dif, nomeConj);
                         setBomLote(r.bom);
                         const aviso = avisoDoQueNaoFoiTirado(r.naoAchou);
                         if (aviso) alert(aviso);
                       }}
-                      onUsar={(linhas: any, idsConj: any = []) => setBomLote(atuais => {
+                      onUsar={(linhas: Livre[], idsConj: string[] = []) => setBomLote(atuais => {
                         const mapa = new Map();
                         [...(atuais || []).filter(l => (l?.item_id || String(l?.nome || '').trim()) && !idsConj.includes(String(l?.item_id))), ...linhas]
                           .forEach(l => {
@@ -1153,10 +1155,10 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
                 );
               })()}
               <BomEditor linhas={bomLote} onChange={setBomLote} currentUser={currentUser}
-                vendidos={(modalBomLote.irmaos.find((o: any) => (o.itens_vendidos || []).length) || {}).itens_vendidos || []} />
+                vendidos={((modalBomLote.irmaos.find((o: Opl) => (o.itens_vendidos || []).length) || {}) as Livre).itens_vendidos || []} />
               <div className="acn-ajuda">A mesma BOM (por unidade) vai para todas as OPs selecionadas; ajuste uma unidade diferente depois, no detalhe dela.</div>
               <FabricacaoInternaEditor valor={fabBomLote} onChange={setFabBomLote} qtdOps={Object.values(selecionadosLote).filter(Boolean).length}
-                pinturaSlot={<PinturaCampos valor={pinturaBomLote} onChange={(v: any) => setPinturaBomLote(p => ({ ...p, ...v }))} />} />
+                pinturaSlot={<PinturaCampos valor={pinturaBomLote} onChange={(v: Livre) => setPinturaBomLote(p => ({ ...p, ...v }))} />} />
               <div className="form-group">
                 <label className="acn-label" htmlFor="eng-obs-lote">Observações para PCP/Almoxarifado (aplicadas a todas as selecionadas)</label>
                 <textarea id="eng-obs-lote" className="acn-input" rows={4}
@@ -1188,7 +1190,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
             <div className="acn-modal-corpo acn-form-cheio">
               {(modalObs.logs_engenharia||[]).length > 0 && (
                 <div className="acn-quadro acn-eng-logs">
-                  {(modalObs.logs_engenharia||[]).map((l: any,i: any) => (
+                  {(modalObs.logs_engenharia||[]).map((l: Livre, i: number) => (
                     <div key={i} className="acn-eng-log">
                       <strong>{l.usuario}</strong> — {new Date(l.hora).toLocaleString('pt-BR')}<br/>{l.texto}
                     </div>

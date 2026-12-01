@@ -42,6 +42,10 @@ import {
 } from './ViagemFluxo';
 import type { Movimento } from './ViagemFluxo';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
+import type { ResultadoViagem } from './ViagemCalculo';
+import type { VinculoValue } from './VinculoPicker';
+import type { Database as BancoViagens } from './banco/tipos.viagens';
 import {
   mdiPlus, mdiClose, mdiArrowUp, mdiArrowDown, mdiMagnify, mdiContentSaveOutline, mdiContentCopy, mdiPrinterOutline,
   mdiTrashCanOutline, mdiMapMarkerPath, mdiMapMarker, mdiRefresh, mdiArrowRight, mdiOpenInNew, mdiCarOutline, mdiFileDocumentOutline, mdiLink,
@@ -49,14 +53,14 @@ import {
 
 const novoId = () => Math.random().toString(36).slice(2, 8);
 const diaBR = (d: string) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('pt-BR') : '—');
-const viagemVazia = () => ({ titulo: '', status: 'aberta', data_saida: '', pessoas: 1, vinculo: '', vinculos: [] as any[], origem: null, paradas: [] as any[], ida_e_volta: true, otimizar_ordem: true, rota: null, custos: { ...CUSTOS_PADRAO } });
+const viagemVazia = () => ({ titulo: '', status: 'aberta', data_saida: '', pessoas: 1, vinculo: '', vinculos: [] as Livre[], origem: null, paradas: [] as Livre[], ida_e_volta: true, otimizar_ordem: true, rota: null, custos: { ...CUSTOS_PADRAO } });
 
 // ── peças pequenas ───────────────────────────────────────────────────────────
 
 /** Procura um endereço ou cidade e deixa escolher entre os candidatos. */
-function BuscaDeEndereco({ rotulo, placeholder, onEscolher, semente }: any) {
+function BuscaDeEndereco({ rotulo, placeholder, onEscolher, semente }: { rotulo: string; placeholder?: string; onEscolher: (p: Livre) => unknown; semente?: Livre | null }) {
   const [q, setQ] = useState('');
-  const [lista, setLista] = useState<any[] | null>(null);
+  const [lista, setLista] = useState<Livre[] | null>(null);
   const [erro, setErro] = useState('');
   const [buscando, setBuscando] = useState(false);
   const buscar = async (texto?: unknown) => {
@@ -67,7 +71,8 @@ function BuscaDeEndereco({ rotulo, placeholder, onEscolher, semente }: any) {
       const r = await buscarEndereco(consulta);
       if (!r.length) setErro('Nada encontrado. Tente a cidade e o estado, por exemplo "Sorocaba, SP".');
       setLista(r);
-    } catch (e: any) { setErro('Não foi possível buscar: ' + (e?.message || e)); }
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
+      setErro('Não foi possível buscar: ' + (e?.message || e)); }
     finally { setBuscando(false); }
   };
   // o destino que a OP indica: o botão da faixa manda o texto para cá e a busca já roda (04/11/2026)
@@ -96,10 +101,10 @@ function BuscaDeEndereco({ rotulo, placeholder, onEscolher, semente }: any) {
  * Cola vários endereços de uma vez (um por linha): cada linha é procurada, a pessoa confere o resultado escolhido (pode trocar entre os candidatos) e acrescenta todos às paradas.
  * As linhas que não foram achadas voltam para a caixa, para corrigir e buscar de novo sem perder as que já deram certo.
  */
-function ColarEnderecos({ onAdicionar }: any) {
+function ColarEnderecos({ onAdicionar }: { onAdicionar: (lista: Livre[]) => unknown }) {
   const [aberto, setAberto] = useState(false);
   const [texto, setTexto] = useState('');
-  const [achados, setAchados] = useState<any[]>([]);   // { linha, candidatos, idx }
+  const [achados, setAchados] = useState<Livre[]>([]);   // { linha, candidatos, idx }
   const [falhas, setFalhas] = useState<string[]>([]);
   const [progresso, setProgresso] = useState<{ feitos: number; total: number } | null>(null);
   const cancelar = React.useRef(false);
@@ -140,7 +145,7 @@ function ColarEnderecos({ onAdicionar }: any) {
             <div key={i} className="acn-vg-colar-it">
               <span className="acn-vg-colar-linha" title={a.linha}>{a.linha}</span>
               <select className="acn-input" aria-label={`Local escolhido para "${a.linha}"`} value={a.idx} onChange={e => setAchados(l => l.map((x, j) => (j === i ? { ...x, idx: Number(e.target.value) } : x)))}>
-                {a.candidatos.map((c: any, k: number) => <option key={k} value={k}>{c.texto}</option>)}
+                {a.candidatos.map((c: Livre, k: number) => <option key={k} value={k}>{c.texto}</option>)}
               </select>
               <Botao variante="discreto" pequeno icone={mdiClose} aria-label={`Tirar "${a.linha}"`} title="Tirar" onClick={() => setAchados(l => l.filter((_, j) => j !== i))} />
             </div>
@@ -154,17 +159,17 @@ function ColarEnderecos({ onAdicionar }: any) {
 }
 
 /** Lista de linhas "descrição + valor" (pedágios, outros custos). */
-function ListaDeLinhas({ titulo, linhas, onChange, placeholder, ajuda }: any) {
-  const mudar = (id: string, campo: string, v: any) => onChange(linhas.map((l: any) => (l.id === id ? { ...l, [campo]: v } : l)));
+function ListaDeLinhas({ titulo, linhas, onChange, placeholder, ajuda }: { titulo: string; linhas: Livre[]; onChange: (l: Livre[]) => unknown; placeholder?: string; ajuda?: React.ReactNode }) {
+  const mudar = (id: string, campo: string, v: unknown) => onChange(linhas.map((l: Livre) => (l.id === id ? { ...l, [campo]: v } : l)));
   return (
     <div className="acn-vg-linhas">
       <div className="acn-quadro-titulo">{titulo}</div>
       {ajuda && <div className="acn-ajuda">{ajuda}</div>}
-      {linhas.map((l: any) => (
+      {linhas.map((l: Livre) => (
         <div key={l.id} className="acn-vg-linha">
           <input className="acn-input" aria-label={`${titulo}: descrição`} placeholder={placeholder} value={l.descricao} onChange={e => mudar(l.id, 'descricao', e.target.value)} />
           <CampoNumero rotulo="" valor={l.valor} sufixo="R$" onChange={(n: number) => mudar(l.id, 'valor', n)} />
-          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Tirar esta linha" title="Tirar" onClick={() => onChange(linhas.filter((x: any) => x.id !== l.id))} />
+          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Tirar esta linha" title="Tirar" onClick={() => onChange(linhas.filter((x: Livre) => x.id !== l.id))} />
         </div>
       ))}
       <div><Botao pequeno icone={mdiPlus} onClick={() => onChange([...linhas, { id: novoId(), descricao: '', valor: 0 }])}>Adicionar linha</Botao></div>
@@ -173,11 +178,11 @@ function ListaDeLinhas({ titulo, linhas, onChange, placeholder, ajuda }: any) {
 }
 
 // ── impressão ────────────────────────────────────────────────────────────────
-function abrirImpressao(v: any, r: any) {
-  const esc = (t: any) => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
+function abrirImpressao(v: Livre, r: ResultadoViagem) {
+  const esc = (t: unknown) => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
   const texto = esc(textoDoOrcamento(v, r)).replace(/\n/g, '<br>');
   const roteiroTexto = esc(textoDoRoteiro(v, montarRoteiro(v))).replace(/\n/g, '<br>').replace(/ {2}/g, '&nbsp;&nbsp;');
-  const pernas = (v.rota?.pernas || []).map((p: any) => `<tr><td>${esc(nomeCurto(p.de))}</td><td>${esc(nomeCurto(p.para))}</td><td style="text-align:right">${fmtKm(p.km)}</td><td style="text-align:right">${fmtHoras(p.horas)}</td></tr>`).join('');
+  const pernas = (v.rota?.pernas || []).map((p: Livre) => `<tr><td>${esc(nomeCurto(p.de))}</td><td>${esc(nomeCurto(p.para))}</td><td style="text-align:right">${fmtKm(p.km)}</td><td style="text-align:right">${fmtHoras(p.horas)}</td></tr>`).join('');
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Orçamento de viagem</title>
     <style>body{font-family:Arial,sans-serif;font-size:13px;color:#111;margin:24px}h2{margin:0 0 12px}table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #ccc;padding:5px 8px;text-align:left}th{background:#f1f5f9}</style></head>
     <body><h2>Orçamento de viagem</h2><div>${texto}</div>${roteiroTexto ? `<h3>Roteiro dia a dia</h3><div>${roteiroTexto}</div>` : ''}${pernas ? `<h3>Trechos</h3><table><thead><tr><th>De</th><th>Para</th><th>Distância</th><th>Tempo</th></tr></thead><tbody>${pernas}</tbody></table>` : ''}
@@ -189,8 +194,8 @@ function abrirImpressao(v: any, r: any) {
 
 // ── o editor ─────────────────────────────────────────────────────────────────
 // `comoSetor`: quando a viagem é aberta pela tela de UM setor (hoje, as Pendências do Financeiro), só a parte desse setor edita; o resto fica só para leitura (regra do usuário em 05/11/2026)
-export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoSetor }: any) {
-  const [v, setV] = useState(() => ({ ...viagemVazia(), ...inicial, custos: { ...CUSTOS_PADRAO, ...(inicial?.custos || {}) }, paradas: inicial?.paradas || [], data_saida: inicial?.data_saida || '', vinculo: inicial?.vinculo || '', vinculos: Array.isArray(inicial?.vinculos) ? inicial.vinculos : [] }));
+export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoSetor }: { inicial: Livre; currentUser: UsuarioLogado; aoFechar: () => unknown; aoSalvar: (v?: Livre) => unknown; comoSetor?: string }) {
+  const [v, setV] = useState<Livre>(() => ({ ...viagemVazia(), ...inicial, custos: { ...CUSTOS_PADRAO, ...(inicial?.custos || {}) }, paradas: inicial?.paradas || [], data_saida: inicial?.data_saida || '', vinculo: inicial?.vinculo || '', vinculos: Array.isArray(inicial?.vinculos) ? inicial.vinculos : [] }));
   const fotoInicial = useRef('');   // o que a janela mostrava ao abrir: serve para avisar de alterações não salvas antes de sair para outro registro
   if (!fotoInicial.current) fotoInicial.current = JSON.stringify(v);
   // 26/11/2026 (Fase 5): a janela da viagem já gravada escreve o endereço dela (#/viagem/<código>); o Voltar do navegador fecha com a mesma ação do X (que nunca perguntou sobre alteração não salva)
@@ -203,23 +208,23 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
   // tem também a aba Viagens, Adaptação ou Comercial (e para a direção): o roteiro, a equipe, o veículo, o km, o serviço e o contrato ficam só para leitura. A direção edita tudo pela aba Viagens.
   const podeDaPessoa = permissoesDaViagem(currentUser);
   const pode = comoSetor === 'financeiro' ? { base: false, adaptacao: false, comercial: false, financeiro: podeDaPessoa.financeiro } : podeDaPessoa;
-  const [frota, setFrota] = useState<any[]>([]);
+  const [frota, setFrota] = useState<Livre[]>([]);
   const [erroFrota, setErroFrota] = useState('');
   const [subindoContrato, setSubindoContrato] = useState(false);
-  const [semente, setSemente] = useState<any>(null);   // manda o destino que a OP indica para a busca de parada
+  const [semente, setSemente] = useState<Livre | null>(null);   // manda o destino que a OP indica para a busca de parada
   useEffect(() => { lerFrota().then(r => { setFrota(r.lista); setErroFrota(r.erro); }); }, []);
   // as outras viagens que ainda ocupam equipe e carro, para avisar de conflito de datas (04/11/2026); leitura que falha vira aviso, nunca "sem conflito" calado
-  const [outras, setOutras] = useState<any[]>([]);
+  const [outras, setOutras] = useState<Livre[]>([]);
   const [erroOutras, setErroOutras] = useState('');
-  const [reservas, setReservas] = useState<any[]>([]);   // o carro reservado para uso interno (04/11/2026), para o aviso de conflito aparecer ao escolher o veículo
+  const [reservas, setReservas] = useState<Livre[]>([]);   // o carro reservado para uso interno (04/11/2026), para o aviso de conflito aparecer ao escolher o veículo
   const [erroReservas, setErroReservas] = useState('');
   useEffect(() => {
     if (!temProvisionamento(inicial || {})) return;
     lerReservas(hojeISO()).then(r => { setReservas(r.lista); setErroReservas(r.erro); });
-    supabase.from('viagens').select('*').in('status', ['aberta', 'em_aprovacao', 'provisionamento', 'aprovada', 'andamento']).then(({ data, error }: any) => { setErroOutras(error ? error.message : ''); setOutras(error ? [] : (data || [])); });
+    supabase.from('viagens').select('*').in('status', ['aberta', 'em_aprovacao', 'provisionamento', 'aprovada', 'andamento']).then(({ data, error }) => { setErroOutras(error ? error.message : ''); setOutras(error ? [] : (data || [])); });
   }, []);
   // as OS da viagem (05/11/2026): as que nasceram dela e as ligadas à mão; leitura recusada vira aviso, nunca "sem OS"
-  const [osLida, setOsLida] = useState<any[]>([]);
+  const [osLida, setOsLida] = useState<Livre[]>([]);
   const [erroOs, setErroOs] = useState('');
   const [carregandoOs, setCarregandoOs] = useState(!!inicial?.id);
   useEffect(() => {
@@ -228,8 +233,8 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
     lerOsDaViagem(inicial).then(r => { if (vivo) { setOsLida(r.lista); setErroOs(r.erro); setCarregandoOs(false); } });
     return () => { vivo = false; };
   }, []);
-  const set = (campo: string, valor: any) => setV((x: any) => ({ ...x, [campo]: valor }));
-  const setCusto = (campo: string, valor: any) => setV((x: any) => ({ ...x, custos: { ...x.custos, [campo]: valor } }));
+  const set = (campo: string, valor: unknown) => setV((x) => ({ ...x, [campo]: valor }));
+  const setCusto = (campo: string, valor: unknown) => setV((x) => ({ ...x, custos: { ...x.custos, [campo]: valor } }));
   const r = useMemo(() => calcularViagem(v), [v]);
   const roteiro = useMemo(() => montarRoteiro(v), [v]);
   const assinaturaAtual = assinaturaDoRoteiro(v.origem, v.paradas, v.ida_e_volta, v.otimizar_ordem);
@@ -238,24 +243,25 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
   const passos = movimentosDaViagem(inicial || v, currentUser);
   const podeApagar = !!v.id && (ehAdminOuGerente(currentUser) || String(v.criado_por_nome || '') === String(currentUser?.nome || currentUser?.email || ''));
 
-  const mover = (i: number, d: number) => setV((x: any) => {
+  const mover = (i: number, d: number) => setV((x: Livre) => {
     const l = [...x.paradas]; const j = i + d;
     if (j < 0 || j >= l.length) return x;
     [l[i], l[j]] = [l[j], l[i]];
     return { ...x, paradas: l };
   });
-  const mudarParada = (id: string, campo: string, valor: any) => set('paradas', v.paradas.map((p: any) => (p.id === id ? { ...p, [campo]: valor } : p)));
+  const mudarParada = (id: string, campo: string, valor: unknown) => set('paradas', v.paradas.map((p: Livre) => (p.id === id ? { ...p, [campo]: valor } : p)));
 
   const calcular = async () => {
     setErroRota(''); setCalculando(true);
     try {
       const rota = await calcularRota({ origem: v.origem, paradas: v.paradas, idaEVolta: v.ida_e_volta, otimizar: v.otimizar_ordem });
-      setV((x: any) => {
+      setV((x: Livre) => {
         let paradas = x.paradas;
-        if (rota.otimizada) { const porId = new Map(x.paradas.map((p: any) => [p.id, p])); paradas = rota.ordem.map((id: string) => porId.get(id)).filter(Boolean); }
+        if (rota.otimizada) { const porId = new Map(x.paradas.map((p: Livre) => [p.id, p])); paradas = rota.ordem.map((id: string) => porId.get(id)).filter(Boolean); }
         return { ...x, paradas, rota: { ...rota, assinatura: assinaturaDoRoteiro(x.origem, paradas, x.ida_e_volta, x.otimizar_ordem) } };
       });
-    } catch (e: any) { setErroRota('Não foi possível calcular a rota: ' + (e?.message || e)); }
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
+      setErroRota('Não foi possível calcular a rota: ' + (e?.message || e)); }
     finally { setCalculando(false); }
   };
 
@@ -307,15 +313,15 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
       vinculosParaGravar = juntarLigacoesAutomaticas(vinculosParaGravar, au.lista);
     }
     // cada pessoa grava só o grupo que pode editar (a parte da Adaptação, do Comercial e do Financeiro vai separada), para não passar por cima do que outro setor preencheu
-    const linhaBase: any = {
+    const linhaBase: Livre = {
       titulo: String(v.titulo).trim(), data_saida: v.data_saida || null, pessoas: Math.max(1, Math.floor(Number(v.pessoas) || 1)),
       // o texto curto sai da lista de ligações; viagem antiga, só com o texto escrito à mão, mantém o texto
       vinculos: vinculosParaGravar, vinculo: (vinculosParaGravar.length ? textoDosVinculos(vinculosParaGravar) : String(v.vinculo || '').trim()) || null, origem: v.origem, paradas: v.paradas, ida_e_volta: !!v.ida_e_volta, otimizar_ordem: !!v.otimizar_ordem,
       rota: v.rota, custos: v.custos, km_total: r.temRota ? r.km : null, horas_viagem: r.temRota ? r.horasDirecao : null, total_custo: r.custoTotal, total_orcamento: r.orcamento,
     };
-    const linha: any = { ...(pode.base ? linhaBase : {}), ...camposDoGrupo(v, pode) };
+    const linha: Livre = { ...(pode.base ? linhaBase : {}), ...camposDoGrupo(v, pode) };
     // o histórico: a criação, a passagem de coluna e, se a viagem já saiu de Aberta, o rastro de que o roteiro ou o valor mudou
-    let historico: any[] = Array.isArray(inicial?.historico) ? [...inicial.historico] : [];
+    let historico: Livre[] = Array.isArray(inicial?.historico) ? [...inicial.historico] : [];
     if (!v.id) historico.push({ em: agora, por, de: '', para: 'aberta', nota: 'Viagem criada.' });
     if (mov) {
       const p = patchDoMovimento(v.id ? inicial : { ...v, status: 'aberta' }, mov, por, motivo, agora);
@@ -341,14 +347,14 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
     // 05/11/2026: a correção de um campo do Financeiro já preenchido deixa quem, o motivo e o valor de antes no histórico (vale também quando a gravação passa a viagem de coluna)
     if (v.id && corrigidos.length) {
       const st2 = statusDaViagem(inicial);
-      for (const nota of notasDasCorrecoes(corrigidos, motivoDaCorrecao, inicial, v, por)) historico.push({ em: agora, por, de: st2, para: st2, nota });
+      for (const nota of notasDasCorrecoes(corrigidos, motivoDaCorrecao, inicial, v, por!)) historico.push({ em: agora, por, de: st2, para: st2, nota });
     }
     // só regrava o histórico quando há entrada nova: quem salva a parte de um setor não pode apagar o que outro setor acabou de registrar
     if (historico.length !== (Array.isArray(inicial?.historico) ? inicial.historico.length : 0)) linha.historico = historico;
     // a gravação de quem passa de coluna só vale se a viagem ainda está na coluna que a pessoa viu (duas pessoas não passam a mesma viagem)
     const { data, error } = v.id
       ? await (mov ? supabase.from('viagens').update({ ...linha, atualizado_em: agora, atualizado_por_nome: por }).eq('id', v.id).eq('status', inicial.status) : supabase.from('viagens').update({ ...linha, atualizado_em: agora, atualizado_por_nome: por }).eq('id', v.id)).select('id').maybeSingle()
-      : await supabase.from('viagens').insert([{ ...linha, status: linha.status || 'aberta', status_desde: linha.status_desde || agora, criado_por_nome: por, atualizado_por_nome: por }]).select('id').single();
+      : await supabase.from('viagens').insert([{ ...linha, status: linha.status || 'aberta', status_desde: linha.status_desde || agora, criado_por_nome: por, atualizado_por_nome: por } as BancoViagens['public']['Tables']['viagens']['Insert']]).select('id').single();
     setSalvando(false);
     if (error || !data) { mostrarAviso('Não foi possível salvar a viagem: ' + (error?.message || (mov ? 'ela já mudou de coluna: feche e abra de novo' : 'o banco não confirmou a gravação'))); return; }
     logChange({ module: 'viagens', entityType: 'viagens', entityId: data.id, changeType: v.id ? 'UPDATE' : 'INSERT', oldRow: v.id ? inicial : null, newRow: { ...linha }, user: currentUser });
@@ -374,7 +380,7 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
   };
 
   // o contrato sobe e a lista é gravada na hora (só essa coluna): o arquivo não se perde se a janela fechar sem salvar
-  const aoAnexarContrato = async (e: any) => {
+  const aoAnexarContrato = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const arquivos = Array.from(e.target.files || []) as File[];
     e.target.value = '';
     if (!arquivos.length || !v.id) return;
@@ -386,7 +392,7 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
   };
   // comprovantes da prestação de contas (04/11/2026): sobem e a lista é gravada na hora, como o contrato
   const [subindoComprovante, setSubindoComprovante] = useState(false);
-  const aoAnexarComprovante = async (item: string, e: any) => {
+  const aoAnexarComprovante = async (item: string, e: React.ChangeEvent<HTMLInputElement>) => {
     const arquivos = Array.from(e.target.files || []) as File[];
     e.target.value = '';
     if (!arquivos.length || !v.id) return;
@@ -420,9 +426,9 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
     if (res.erro) mostrarAviso(res.erro);
   };
   // abrir a OP, o card ou a licitação ligados: a janela da viagem sai da frente (senão ela cobre a tela que abriria), avisando se há algo não salvo
-  const abrirLigacao = async (x: any) => {
+  const abrirLigacao = async (x: Livre) => {
     if (JSON.stringify(v) !== fotoInicial.current && !await confirmar('Há alterações não salvas nesta viagem. Abrir o registro mesmo assim? O que não foi salvo se perde.')) return;
-    await abrirVinculo(x);
+    await abrirVinculo(x as VinculoValue);
     aoFechar();
   };
   const nadaParaSalvar = !pode.base && !pode.adaptacao && !pode.comercial && !pode.financeiro;
@@ -490,22 +496,22 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
               {v.origem
                 ? <div className="acn-vg-ponto"><Icone path={mdiMapMarker} size={15} /> <span title={v.origem.texto}>{nomeCurto(v.origem.texto)}</span>
                     <Botao variante="discreto" pequeno onClick={() => set('origem', null)}>trocar</Botao></div>
-                : <BuscaDeEndereco rotulo="Buscar o ponto de saída" placeholder="Endereço ou cidade de saída, ex.: Itatiba, SP" onEscolher={(p: any) => set('origem', p)} />}
+                : <BuscaDeEndereco rotulo="Buscar o ponto de saída" placeholder="Endereço ou cidade de saída, ex.: Itatiba, SP" onEscolher={(p: Livre) => set('origem', p)} />}
             </div>
 
             <div className="acn-vg-campo"><label className="acn-label">Paradas ({v.paradas.length})</label>
-              {v.paradas.map((p: any, i: number) => (
+              {v.paradas.map((p: Livre, i: number) => (
                 <div key={p.id} className="acn-vg-parada">
                   <span className="acn-vg-n">{i + 1}</span>
                   <span className="acn-vg-parada-nome" title={p.texto}>{nomeCurto(p.texto)}</span>
                   <div className="acn-vg-parada-dias"><CampoNumero rotulo="" valor={p.dias || 0} inteiro sufixo="dia(s) no local" onChange={(n: number) => mudarParada(p.id, 'dias', Math.max(0, n))} /></div>
                   <Botao variante="discreto" pequeno icone={mdiArrowUp} aria-label={`Subir a parada ${i + 1}`} title="Subir" disabled={i === 0} onClick={() => mover(i, -1)} />
                   <Botao variante="discreto" pequeno icone={mdiArrowDown} aria-label={`Descer a parada ${i + 1}`} title="Descer" disabled={i === v.paradas.length - 1} onClick={() => mover(i, 1)} />
-                  <Botao variante="discreto" pequeno icone={mdiClose} aria-label={`Tirar a parada ${i + 1}`} title="Tirar" onClick={() => set('paradas', v.paradas.filter((x: any) => x.id !== p.id))} />
+                  <Botao variante="discreto" pequeno icone={mdiClose} aria-label={`Tirar a parada ${i + 1}`} title="Tirar" onClick={() => set('paradas', v.paradas.filter((x: Livre) => x.id !== p.id))} />
                 </div>
               ))}
-              <BuscaDeEndereco rotulo="Buscar uma parada" placeholder="Cidade ou endereço da parada, ex.: Campinas, SP" semente={semente} onEscolher={(p: any) => set('paradas', [...v.paradas, { ...p, dias: 0 }])} />
-              <ColarEnderecos onAdicionar={(lista: any[]) => setV((x: any) => ({ ...x, paradas: [...x.paradas, ...lista] }))} />
+              <BuscaDeEndereco rotulo="Buscar uma parada" placeholder="Cidade ou endereço da parada, ex.: Campinas, SP" semente={semente} onEscolher={(p: Livre) => set('paradas', [...v.paradas, { ...p, dias: 0 }])} />
+              <ColarEnderecos onAdicionar={(lista: Livre[]) => setV((x: Livre) => ({ ...x, paradas: [...x.paradas, ...lista] }))} />
               <div className="acn-ajuda">"Dias no local" contam o dia da chegada como o dia 1: com 3 dias a equipe chega e trabalha no dia 1, dorme lá duas noites e sai no fim do dia 3.</div>
             </div>
 
@@ -523,7 +529,7 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
               <table className="acn-tabela acn-vg-pernas">
                 <thead><tr><th>De</th><th>Para</th><th className="dir">Distância</th><th className="dir">Tempo</th></tr></thead>
                 <tbody>
-                  {v.rota.pernas.map((p: any, i: number) => (
+                  {v.rota.pernas.map((p: Livre, i: number) => (
                     <tr key={i}><td>{nomeCurto(p.de)}</td><td>{nomeCurto(p.para)}</td><td className="dir acn-num">{fmtKm(p.km)}</td><td className="dir acn-num">{fmtHoras(p.horas)}</td></tr>
                   ))}
                   <tr className="total"><td colSpan={2}><strong>Total{v.ida_e_volta ? ' (ida e volta)' : ''}</strong></td><td className="dir acn-num"><strong>{fmtKm(v.rota.km)}</strong></td><td className="dir acn-num"><strong>{fmtHoras(v.rota.horas)}</strong></td></tr>
@@ -578,8 +584,8 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
               <CampoNumero rotulo="Valor do km rodado" valor={c.valor_km_rodado} vazioNulo sufixo="R$/km" placeholder={`custo real (${fmtReais(r.custoPorKm)})`} ajuda="O que se cobra ou reembolsa por km. Em branco = o custo real por km." onChange={(n: number | null) => setCusto('valor_km_rodado', n)} />
               <CampoNumero rotulo="Margem sobre o custo" valor={c.margem_pct} sufixo="%" onChange={(n: number) => setCusto('margem_pct', n)} />
             </div>
-            <ListaDeLinhas titulo="Pedágios" linhas={c.pedagios} placeholder="Ex.: Rodovia dos Bandeirantes (ida e volta)" ajuda="Lançados à mão: as fontes gratuitas de mapa não informam pedágio." onChange={(l: any[]) => setCusto('pedagios', l)} />
-            <ListaDeLinhas titulo="Outros custos" linhas={c.outros} placeholder="Ex.: estacionamento, balsa, aluguel de carro" onChange={(l: any[]) => setCusto('outros', l)} />
+            <ListaDeLinhas titulo="Pedágios" linhas={c.pedagios} placeholder="Ex.: Rodovia dos Bandeirantes (ida e volta)" ajuda="Lançados à mão: as fontes gratuitas de mapa não informam pedágio." onChange={(l: Livre[]) => setCusto('pedagios', l)} />
+            <ListaDeLinhas titulo="Outros custos" linhas={c.outros} placeholder="Ex.: estacionamento, balsa, aluguel de carro" onChange={(l: Livre[]) => setCusto('outros', l)} />
           </div>
           </fieldset>
 
@@ -640,7 +646,7 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
 
 // ── passar a viagem de coluna (pelo quadro, pelo menu ou arrastando) ──────────
 /** Passa a viagem para outra coluna: confere o que falta, pede o motivo quando a passagem pede e só grava se ela ainda está na coluna que a pessoa viu. */
-async function moverViagem(v: any, m: Movimento, currentUser: UsuarioLogado): Promise<boolean> {
+async function moverViagem(v: Livre, m: Movimento, currentUser: UsuarioLogado): Promise<boolean> {
   let travas: string[] = [];
   if (m.para === 'andamento') {   // reserva do veículo para uso interno trava a saída (04/11/2026); a leitura é feita agora, não a da tela
     const rr = await lerReservas(hojeISO());
@@ -666,9 +672,9 @@ async function moverViagem(v: any, m: Movimento, currentUser: UsuarioLogado): Pr
   return true;
 }
 
-const resumoRoteiro = (v: any) => [v.origem?.texto, ...(v.paradas || []).map((p: any) => p.texto)].filter(Boolean).map(nomeCurto).join(' → ') + (v.ida_e_volta && v.origem ? ' → volta' : '');
+const resumoRoteiro = (v: Livre) => [v.origem?.texto, ...(v.paradas || []).map((p: Livre) => p.texto)].filter(Boolean).map(nomeCurto).join(' → ') + (v.ida_e_volta && v.origem ? ' → volta' : '');
 /** O recado do dia da saída: atrasada (vermelho), hoje, amanhã ou em N dias. Viagem que já saiu não leva recado. */
-function recadoDaSaida(v: any, hoje: string): { texto: string; atraso: boolean } | null {
+function recadoDaSaida(v: Livre, hoje: string): { texto: string; atraso: boolean } | null {
   const st = statusDaViagem(v);
   if (st === 'andamento' || st === 'finalizada' || st === 'nao_aprovada') return null;
   const d = diasParaSair(v, hoje);
@@ -676,9 +682,9 @@ function recadoDaSaida(v: any, hoje: string): { texto: string; atraso: boolean }
   if (saidaAtrasada(v, hoje)) return { texto: `Saída atrasada há ${-d} dia(s)`, atraso: true };
   return { texto: d === 0 ? 'Sai hoje' : d === 1 ? 'Sai amanhã' : `Sai em ${d} dias`, atraso: false };
 }
-const motivoDaRecusa = (v: any) => [...(v.historico || [])].reverse().find((h: any) => h.para === 'nao_aprovada')?.motivo || null;
+const motivoDaRecusa = (v: Livre) => [...(v.historico || [])].reverse().find((h: Livre) => h.para === 'nao_aprovada')?.motivo || null;
 
-function CartaoDaViagem({ v, hoje, currentUser, aoAbrir, aoMover, aoDuplicar, reservas }: any) {
+function CartaoDaViagem({ v, hoje, currentUser, aoAbrir, aoMover, aoDuplicar, reservas }: { v: Livre; hoje: string; currentUser: UsuarioLogado; aoAbrir: (v: Livre) => unknown; aoMover: (v: Livre, m: Movimento) => unknown; aoDuplicar: (v: Livre) => unknown; reservas: Livre[] }) {
   const alertaSaida = saidaPertoComFalta(v, hoje, travaPorReserva(v, reservas || [], hoje));   // 04/11/2026: sai em até 2 dias e ainda falta parte
   const passos: Movimento[] = movimentosDaViagem(v, currentUser);
   const proximo = passos.find(m => m.sentido === 'avanca');
@@ -719,7 +725,7 @@ function CartaoDaViagem({ v, hoje, currentUser, aoAbrir, aoMover, aoDuplicar, re
       {(v.veiculo_nome || (Array.isArray(v.equipe) && v.equipe.length > 0)) && (
         <div className="acn-vg-card-meta">
           {v.veiculo_nome && <span className="acn-vg-chip" title="Veículo da frota"><Icone path={mdiCarOutline} size={13} /> {v.veiculo_nome}{v.veiculo_placa ? ' · ' + v.veiculo_placa : ''}</span>}
-          {Array.isArray(v.equipe) && v.equipe.length > 0 && <span title={v.equipe.map((m: any) => m.nome).join(', ')}>{v.equipe.length} na equipe</span>}
+          {Array.isArray(v.equipe) && v.equipe.length > 0 && <span title={v.equipe.map((m: Livre) => m.nome).join(', ')}>{v.equipe.length} na equipe</span>}
         </div>
       )}
       {recusa && <div className="acn-vg-card-recusa">Motivo: {recusa}</div>}
@@ -736,17 +742,17 @@ const FILTROS_DE_SAIDA = [
   { id: 'todas', rotulo: 'Todas as datas' }, { id: 'atrasadas', rotulo: 'Saída atrasada' }, { id: 'semana', rotulo: 'Saem em 7 dias' }, { id: 'sem_data', rotulo: 'Sem data' },
 ];
 
-export default function ViagensTab({ currentUser }: any) {
-  const [lista, setLista] = useState<any[]>([]);
+export default function ViagensTab({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [lista, setLista] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [visao, setVisao] = useAbaNoEndereco({ tela: 'viagens' });   // Quadro, Lista, Agenda e Custos: #/viagens/lista…
   const [busca, setBusca] = useState('');
   const [saida, setSaida] = useFiltroNoEndereco({ tela: 'viagens', chave: 'saida', padrao: 'todas', validar: v => FILTROS_DE_SAIDA.some(f => f.id === v) });   // `#/viagens/lista?saida=semana`: vale em qualquer visão (passa de Quadro a Lista sem perder)
-  const [editando, setEditando] = useState<any | null>(null);
+  const [editando, setEditando] = useState<Livre | null>(null);
   const [frotaAberta, setFrotaAberta] = useState(false);   // o cadastro de frota (fatia 2, 04/11/2026)
   const [soltarEm, setSoltarEm] = useState<string | null>(null);   // a coluna sobre a qual o cartão está sendo arrastado
-  const [reservasDoCarro, setReservasDoCarro] = useState<any[]>([]);   // reservas de veículo para uso interno (04/11/2026): entram no selo "Falta para sair" e na Agenda
+  const [reservasDoCarro, setReservasDoCarro] = useState<Livre[]>([]);   // reservas de veículo para uso interno (04/11/2026): entram no selo "Falta para sair" e na Agenda
   const [erroReservasDoCarro, setErroReservasDoCarro] = useState('');
   const hoje = hojeISO();
   const emAcao = React.useRef(false);
@@ -777,7 +783,7 @@ export default function ViagensTab({ currentUser }: any) {
     return () => window.removeEventListener('acn:abrir-registro', abrir);
   }, []);
 
-  const passaNaSaida = (v: any) => {
+  const passaNaSaida = (v: Livre) => {
     if (saida === 'todas') return true;
     if (saida === 'sem_data') return !v.data_saida;
     if (saida === 'atrasadas') return saidaAtrasada(v, hoje);
@@ -789,8 +795,8 @@ export default function ViagensTab({ currentUser }: any) {
     : (() => { const d = diasParaSair(v, hoje); return d !== null && d >= 0 && d <= 7 && !['andamento', 'finalizada', 'nao_aprovada'].includes(statusDaViagem(v)); })())).length;
 
   // duplicar (04/11/2026): abre uma Nova viagem já com o roteiro e os custos da escolhida; nada é gravado até a pessoa salvar
-  const duplicar = (v: any) => { setEditando({ ...viagemVazia(), ...dadosDaCopia(v) }); mostrarAviso('Cópia aberta: confira a data de saída e salve para criar a viagem.', 'info'); };
-  const mover = async (v: any, m: Movimento) => {
+  const duplicar = (v: Livre) => { setEditando({ ...viagemVazia(), ...dadosDaCopia(v) }); mostrarAviso('Cópia aberta: confira a data de saída e salve para criar a viagem.', 'info'); };
+  const mover = async (v: Livre, m: Movimento) => {
     if (emAcao.current) return;
     emAcao.current = true;
     try { if (await moverViagem(v, m, currentUser)) await carregar(); } finally { emAcao.current = false; }
