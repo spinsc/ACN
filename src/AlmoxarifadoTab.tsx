@@ -1339,7 +1339,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                   );
 
                   return itens.map(item => {
-                    if (item.tipo === 'single') return renderLinhaOpl(item.row);
+                    if (item.tipo === 'single') return renderLinhaOpl(item.row!);
 
                     const { base, irmaos } = item as { base: string; irmaos: Opl[] };
                     const expandido = !!lotesExpandidos[base];

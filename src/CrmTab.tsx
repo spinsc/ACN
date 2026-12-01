@@ -3803,7 +3803,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                       };
 
                       return itens.map((item) => {
-                        if (item.tipo === 'single') return renderLinhaOpl(item.row);
+                        if (item.tipo === 'single') return renderLinhaOpl(item.row!);
                         const { base, irmaos } = item;
                         const expandido = !!lotesExpandidosOpls[base];
                         const rep = irmaos[0];

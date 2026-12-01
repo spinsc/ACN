@@ -21,6 +21,10 @@
 //     Almoxarifado dão a posição (e recebem uma menção).
 // ─────────────────────────────────────────────────────────────────────────────
 import { nomeDoPedido } from './NomeDoPedido';
+import type { Livre, ItemDoPedido, AprovadorDeCompra, AtualizacaoDoPedido } from './ComprasTipos';
+import type { ItemDemanda } from './DemandaItens';
+import type { DataDeFornecedor } from './ComprasEntregas';
+import type { Familia } from './Interface';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { confirmarRemocao } from './Feedback';
 import { bancoCompras as supabase } from './banco';
@@ -71,21 +75,21 @@ export const PROXIMA_ETAPA: Record<string, string> = {
   'Comprado': 'Recebido',
 };
 
-export const podeGerirCompras = (u: any) =>
+export const podeGerirCompras = (u: Livre | null | undefined) =>
   ['Admin', 'Compras'].includes(u?.perfil) || String(u?.perfil || '').startsWith('Gerente');
-export const ehSolicitante = (p: any, u: any) =>
+export const ehSolicitante = (p: Livre | null | undefined, u: Livre | null | undefined) =>
   !!p?.criado_por && !!u?.email && String(p.criado_por).toLowerCase() === String(u.email).toLowerCase();
 // quem solicitou edita até a compra ser efetivada; Compras/Gerentes/Admin sempre
-export const podeEditarSolicitacao = (p: any, u: any) =>
+export const podeEditarSolicitacao = (p: Livre | null | undefined, u: Livre | null | undefined) =>
   podeGerirCompras(u) || (ehSolicitante(p, u) && ['Pendente', 'Em Andamento', 'Aguardando Aprovação', 'Aprovado'].includes(p?.status_compra));
 
-const fmtDT = (v: any) => v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
-const fmtData = (v: any) => v ? new Date(String(v).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
+const fmtDT = (v: unknown) => v ? new Date(v as string).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+const fmtData = (v: unknown) => v ? new Date(String(v).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
 const horasTexto = (h: number) => h < 1 ? 'menos de 1 h' : h < 10 ? `${h.toFixed(1).replace('.', ',')} h` : `${Math.round(h)} h`;
 
 // ── Histórico e avisos ───────────────────────────────────────────────────────
 // Devolve false se o registro não foi gravado (Etapa 7.58, 06/10/2026: quem precisa do registro — a justificativa obrigatória — não sabia).
-export async function registrarHistorico(pedidoId: string, reg: any, user: UsuarioLogado): Promise<boolean> {
+export async function registrarHistorico(pedidoId: string, reg: Livre, user: UsuarioLogado): Promise<boolean> {
   const { error } = await supabase.from('pcp_pedidos_compra_historico').insert([{
     pedido_id: pedidoId, tipo: reg.tipo, status_de: reg.de || null, status_para: reg.para || null,
     motivo: reg.motivo || null, dados: reg.dados || null,
@@ -98,14 +102,14 @@ export async function registrarHistorico(pedidoId: string, reg: any, user: Usuar
 // Etapa 7.58: um clique duplo em salvar/confirmar/descartar gravava duas vezes (dois históricos, dois avisos). Uma ação por vez em cada janela.
 function useUmaVez() {
   const em = useRef(false);
-  return (fn: (...a: any[]) => Promise<any>) => async (...args: any[]) => {
+  return <A extends unknown[], R>(fn: (...a: A) => Promise<R>) => async (...args: A) => {
     if (em.current) return;
     em.current = true;
     try { return await fn(...args); } finally { em.current = false; }
   };
 }
 
-async function inserirMencao(dest: { id: any; nome: string }, pedido: PedidoCompra, texto: string, user: UsuarioLogado, campo: string) {
+async function inserirMencao(dest: { id: string | null; nome: string }, pedido: PedidoCompra, texto: string, user: UsuarioLogado, campo: string) {
   await supabase.from('mencoes').insert({
     mencionado_id: String(dest.id), mencionado_nome: dest.nome,
     mencionante_id: String(user?.id || ''), mencionante_nome: user?.nome || 'Sistema',
@@ -133,7 +137,7 @@ export async function mencionarSolicitante(pedido: PedidoCompra, texto: string, 
  * 'Admin' para quem não deve aprovar e barrava a Bruna, que é 'Gerente
  * administrativo'. Quem liga e desliga é o Admin, no cadastro do usuário.
  */
-export const podeAprovarCompra = (u: any) => u?.pode_aprovar_compra === true;
+export const podeAprovarCompra = (u: Livre | null | undefined) => u?.pode_aprovar_compra === true;
 
 /** Os aprovadores ativos, para avisar todos e para dizer na tela quem falta. */
 export async function carregarAprovadoresCompra() {
@@ -141,7 +145,7 @@ export async function carregarAprovadoresCompra() {
 }
 
 /** Igual a `carregarAprovadoresCompra`, mas diz se a leitura falhou — vazio por erro não é "ninguém aprova" (Etapa 7.57, 06/10/2026). */
-export async function lerAprovadoresCompra(): Promise<{ data: any[]; error: string | null }> {
+export async function lerAprovadoresCompra(): Promise<{ data: AprovadorDeCompra[]; error: string | null }> {
   const { data, error } = await supabase.from('auth_usuarios')
     .select('id,nome,email').eq('ativo', true).eq('pode_aprovar_compra', true).order('nome');
   return { data: data || [], error: error ? error.message : null };
@@ -155,11 +159,11 @@ export async function mencionarPerfis(perfis: string[], pedido: PedidoCompra, te
 }
 
 // ── Janela padrão ────────────────────────────────────────────────────────────
-function Janela({ titulo, subtitulo, children, onClose, largura = 520, bloqueada = false }: any) {
+function Janela({ titulo, subtitulo, children, onClose, largura = 520, bloqueada = false }: { titulo: React.ReactNode; subtitulo?: React.ReactNode; children?: React.ReactNode; onClose?: () => void; largura?: number; bloqueada?: boolean }) {
   return (
     <div className="modal-overlay acn-flx-overlay"
       onClick={e => { if (!bloqueada && e.target === e.currentTarget) onClose?.(); }}>
-      <div className="modal-box acn-modal-cadastro acn-flx-jan" role="dialog" aria-label={typeof titulo === 'string' ? titulo : undefined} style={{ ['--acn-flx-larg' as any]: largura + 'px' }}>
+      <div className="modal-box acn-modal-cadastro acn-flx-jan" role="dialog" aria-label={typeof titulo === 'string' ? titulo : undefined} style={{ ['--acn-flx-larg' as string]: largura + 'px' }}>
         <div className="acn-modal-cab">
           <span className="modal-title">{titulo}</span>
           {subtitulo && <div className="acn-ajuda">{subtitulo}</div>}
@@ -172,11 +176,11 @@ function Janela({ titulo, subtitulo, children, onClose, largura = 520, bloqueada
   );
 }
 
-const Rotulo = ({ children }: any) => <label className="acn-label acn-flx-rotulo">{children}</label>;
+const Rotulo = ({ children }: { children?: React.ReactNode }) => <label className="acn-label acn-flx-rotulo">{children}</label>;
 const Texto = (props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className="acn-input acn-flx-texto" rows={3} {...props} />;
-const Rodape = ({ children }: any) => <div className="acn-flx-rodape">{children}</div>;
+const Rodape = ({ children }: { children?: React.ReactNode }) => <div className="acn-flx-rodape">{children}</div>;
 
-function ResumoPedido({ p }: any) {
+function ResumoPedido({ p }: { p: PedidoCompra }) {
   return (
     <div className="acn-flx-resumo">
       <div className="acn-flx-resumo-topo">
@@ -194,23 +198,23 @@ function ResumoPedido({ p }: any) {
 // Ao efetivar a compra o Compras escolhe como a mercadoria chega: o fornecedor ENVIA (como sempre) ou o Compras COLETA (fornecedores da região em que vale mais a pena buscar; o setor separa um
 // dia para buscar tudo). A data combinada fica em data_prevista_recebimento nos dois casos (na coleta é o dia da coleta), então alertas, card da OP e relatórios continuam funcionando.
 // Coleta marcada e ainda não feita = "aguardando coleta": só depois de registrada a coleta (coletado_em) a compra entra no recebimento da Logística, que confere a quantidade e credita o estoque.
-export const ehColeta = (p: any) => p?.forma_recebimento === 'coleta';
-export const aguardandoColeta = (p: any) => ehColeta(p) && !p?.coletado_em && p?.status_compra === 'Comprado';
+export const ehColeta = (p: Livre | null | undefined) => p?.forma_recebimento === 'coleta';
+export const aguardandoColeta = (p: Livre | null | undefined) => ehColeta(p) && !p?.coletado_em && p?.status_compra === 'Comprado';
 
 // ── O que foi pedido, por inteiro, para o comprador ───────────────────────────
 // Pedido do usuário em 20/10/2026: tudo que a pessoa preenche na solicitação tem de aparecer para o comprador (o fornecedor sugerido, por exemplo, não aparecia onde ele trabalha).
-const diaDoPedido = (d: any) => (d ? new Date(String(d).length <= 10 ? d + 'T12:00:00' : d).toLocaleDateString('pt-BR') : '');
-export function QuadroDaSolicitacao({ p, canVerValor = false, currentUser, mostrarSolicitante = true, podeEditarAnexos = false }: any) {
-  const itens = Array.isArray(p?.itens) ? p.itens.filter((i: any) => String(i?.nome || '').trim()) : [];
+const diaDoPedido = (d: unknown) => (d ? new Date(String(d).length <= 10 ? d + 'T12:00:00' : d as string).toLocaleDateString('pt-BR') : '');
+export function QuadroDaSolicitacao({ p, canVerValor = false, currentUser, mostrarSolicitante = true, podeEditarAnexos = false }: { p: PedidoCompra; canVerValor?: boolean; currentUser: UsuarioLogado; mostrarSolicitante?: boolean; podeEditarAnexos?: boolean }) {
+  const itens = Array.isArray(p?.itens) ? p.itens.filter((i: Livre) => String(i?.nome || '').trim()) : [];
   const obsCompra = String(p?.observacoes_compra || '');
   const prioridade = (/(?:^|\n)Prioridade:\s*(Alta|Média|Baixa)/.exec(obsCompra) || [])[1] || '';
   const observacoes = obsCompra.split('\n').filter(l => !/^Prioridade:/.test(l)).join('\n').trim();
   // a descrição guarda o título, o motivo e as linhas dos itens; as linhas dos itens já aparecem na lista abaixo
-  const geradas = new Set(itens.map((i: any) => `${i.quantidade || 1}× ${i.nome}${i.descricao ? ` (${i.descricao})` : ''}`));
+  const geradas = new Set(itens.map((i: Livre) => `${i.quantidade || 1}× ${i.nome}${i.descricao ? ` (${i.descricao})` : ''}`));
   const texto = String(p?.descricao_material || '').split('\n').filter(l => !geradas.has(l)).join('\n').trim();
   // depois da cotação escolhida, p.fornecedor passa a ser o vencedor; antes, é o que a pessoa sugeriu (solicitações antigas, com um fornecedor só para a lista toda)
-  const sugerido = ['Pendente', 'Em Andamento'].includes(p?.status_compra) ? String(p?.fornecedor || '').trim() : '';
-  const Linha = ({ k, v }: any) => (v ? <div className="acn-ficha-linha acn-cmp-ficha"><span>{k}</span><span>{v}</span></div> : null);
+  const sugerido = ['Pendente', 'Em Andamento'].includes(p?.status_compra!) ? String(p?.fornecedor || '').trim() : '';
+  const Linha = ({ k, v }: { k: string; v?: React.ReactNode }) => (v ? <div className="acn-ficha-linha acn-cmp-ficha"><span>{k}</span><span>{v}</span></div> : null);
   return (
     <div className="acn-quadro" data-solicitacao>
       <div className="acn-quadro-titulo">O que foi pedido</div>
@@ -235,8 +239,8 @@ export function QuadroDaSolicitacao({ p, canVerValor = false, currentUser, mostr
 }
 
 // ── Voltar uma etapa (reprocesso) ────────────────────────────────────────────
-export function ModalVoltarEtapa({ pedido, currentUser, onClose, onFeito }: any) {
-  const destino = ETAPA_ANTERIOR[pedido.status_compra];
+export function ModalVoltarEtapa({ pedido, currentUser, onClose, onFeito }: { pedido: PedidoCompra; currentUser: UsuarioLogado; onClose: () => void; onFeito: () => unknown }) {
+  const destino = ETAPA_ANTERIOR[pedido.status_compra!];
   const [motivo, setMotivo] = useState('');
   const [refazer, setRefazer] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -253,14 +257,14 @@ export function ModalVoltarEtapa({ pedido, currentUser, onClose, onFeito }: any)
       if (j.erro) { setSalvando(false); alert('Não foi possível conferir se algum fornecedor já foi recebido (' + j.erro + '). Nada foi alterado.'); return; }
       if (j.recebidos.length) { setSalvando(false); alert('Não dá para voltar esta compra: ' + j.recebidos.join(', ') + ' já foi recebido (o material entrou).\n\nReceba os demais fornecedores; se algo estiver errado, trate pelo Compras sem voltar a etapa.'); return; }
     }
-    const dados: any = {
+    const dados: Livre = {
       vencedora_id: pedido.vencedora_id, fornecedor: pedido.fornecedor, valor_compra: pedido.valor_compra,
       numero_oc: pedido.numero_oc, data_prevista_recebimento: pedido.data_prevista_recebimento,
       numero_nf: pedido.numero_nf, data_recebimento_real: pedido.data_recebimento_real,
     };
-    const upd: any = { status_compra: destino, reprocessos: (Number(pedido.reprocessos) || 0) + 1 };
-    let idsCanceladas: any[] = [];
-    if (destino === 'Em Andamento' && ['Aguardando Aprovação', 'Aprovado'].includes(de)) {
+    const upd: AtualizacaoDoPedido = { status_compra: destino, reprocessos: (Number(pedido.reprocessos) || 0) + 1 };
+    let idsCanceladas: string[] = [];
+    if (destino === 'Em Andamento' && ['Aguardando Aprovação', 'Aprovado'].includes(de!)) {
       // a escolha da vencedora e as aprovações em aberto são refeitas; as cotações continuam lá
       upd.vencedora_id = null; upd.justificativa_vencedora = null; upd.valor_compra = null;
       // 7.58: o cancelamento das aprovações pendentes ignorava o erro e rodava ANTES de o pedido voltar; se o pedido não voltasse,
@@ -307,7 +311,7 @@ export function ModalVoltarEtapa({ pedido, currentUser, onClose, onFeito }: any)
 }
 
 // ── Descartar / reativar ─────────────────────────────────────────────────────
-export function ModalDescartar({ pedido, currentUser, onClose, onFeito }: any) {
+export function ModalDescartar({ pedido, currentUser, onClose, onFeito }: { pedido: PedidoCompra; currentUser: UsuarioLogado; onClose: () => void; onFeito: () => unknown }) {
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
   const umaVez = useUmaVez();
@@ -359,7 +363,7 @@ export function ModalDescartar({ pedido, currentUser, onClose, onFeito }: any) {
   );
 }
 
-export function ModalReativar({ pedido, currentUser, onClose, onFeito }: any) {
+export function ModalReativar({ pedido, currentUser, onClose, onFeito }: { pedido: PedidoCompra; currentUser: UsuarioLogado; onClose: () => void; onFeito: () => unknown }) {
   const destino = pedido.status_antes_descarte && ETAPAS_COMPRA.includes(pedido.status_antes_descarte) && pedido.status_antes_descarte !== 'Recebido'
     ? pedido.status_antes_descarte : 'Pendente';
   const [motivo, setMotivo] = useState('');
@@ -389,8 +393,8 @@ export function ModalReativar({ pedido, currentUser, onClose, onFeito }: any) {
 }
 
 // ── Pendente → Em Andamento: quem vai cotar ──────────────────────────────────
-export function ModalIniciarCotacao({ pedido, currentUser, onClose, onFeito }: any) {
-  const [compradores, setCompradores] = useState<any[]>([]);
+export function ModalIniciarCotacao({ pedido, currentUser, onClose, onFeito }: { pedido: PedidoCompra; currentUser: UsuarioLogado; onClose: () => void; onFeito: () => unknown }) {
+  const [compradores, setCompradores] = useState<Livre[]>([]);
   const [comprador, setComprador] = useState(currentUser?.email || '');
   const [obs, setObs] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -448,7 +452,7 @@ export function ModalIniciarCotacao({ pedido, currentUser, onClose, onFeito }: a
 //
 // Por item quando o pedido tem a lista estruturada: um total só seria ambíguo
 // numa compra de vários materiais, e a OC lista item a item.
-export function ModalConfirmarCompra({ pedido, onClose, onConfirmar }: any) {
+export function ModalConfirmarCompra({ pedido, onClose, onConfirmar }: { pedido: PedidoCompra; onClose: () => void; onConfirmar: (pedido: PedidoCompra, prazo?: string, qtdComprada?: number, itensComprados?: ItemDoPedido[] | null, forma?: 'envio' | 'coleta', datasPorFornecedor?: DataDeFornecedor[]) => unknown }) {
   // 17/11/2026 (entrega por fornecedor): uma data para CADA fornecedor vencedor (pedido de um fornecedor só = uma data, como sempre); a primeira data de cada um vem do pedido (compra refeita)
   const planejadas = React.useMemo(() => entregasPlanejadas(pedido), [pedido?.id, pedido?.vencedoras, pedido?.vencedora_id, pedido?.fornecedor]);
   const prazoDoPedido = pedido.data_prevista_recebimento ? String(pedido.data_prevista_recebimento).slice(0, 10) : '';
@@ -459,16 +463,16 @@ export function ModalConfirmarCompra({ pedido, onClose, onConfirmar }: any) {
   const [salvando, setSalvando] = useState(false);
   const umaVez = useUmaVez();
 
-  const itensBase = Array.isArray(pedido?.itens) ? pedido.itens.filter((i: any) => String(i?.nome || '').trim()) : [];
-  const num = (v: any) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+  const itensBase = Array.isArray(pedido?.itens) ? pedido.itens.filter((i: Livre) => String(i?.nome || '').trim()) : [];
+  const num = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
   // começa igual ao pedido: o caso comum é comprar exatamente o que se pediu
   const [qtds, setQtds] = useState<string[]>(() =>
-    itensBase.map((i: any) => String(i.quantidade_comprada ?? i.quantidade ?? '')));
+    itensBase.map((i: Livre) => String(i.quantidade_comprada ?? i.quantidade ?? '')));
   const [qtdTotal, setQtdTotal] = useState(String(pedido.quantidade_comprada ?? pedido.quantidade ?? ''));
 
   const totalComprado = itensBase.length ? qtds.reduce((s, q) => s + num(q), 0) : num(qtdTotal);
   const totalPedido = itensBase.length
-    ? itensBase.reduce((s: number, i: any) => s + num(i.quantidade), 0)
+    ? itensBase.reduce((s: number, i: Livre) => s + num(i.quantidade), 0)
     : num(pedido.quantidade);
   const mudou = Math.abs(totalComprado - totalPedido) > 0.0001;
 
@@ -482,7 +486,7 @@ export function ModalConfirmarCompra({ pedido, onClose, onConfirmar }: any) {
     setSalvando(true);
     // devolve a lista com o comprado por item, para a OC sair certa
     const itensComprados = itensBase.length
-      ? itensBase.map((i: any, n: number) => ({ ...i, quantidade_comprada: num(qtds[n]) }))
+      ? itensBase.map((i: Livre, n: number) => ({ ...i, quantidade_comprada: num(qtds[n]) })) as ItemDoPedido[]
       : null;
     const ok = await onConfirmar(pedido, prazo, totalComprado, itensComprados, forma, porFornecedor);
     setSalvando(false);
@@ -502,7 +506,7 @@ export function ModalConfirmarCompra({ pedido, onClose, onConfirmar }: any) {
 
       {itensBase.length ? (
         <div className="acn-flx-itens">
-          {itensBase.map((i: any, n: number) => (
+          {itensBase.map((i: Livre, n: number) => (
             <div key={n} className="acn-flx-item">
               <span className="acn-flx-item-nome">{i.nome}</span>
               <span className="acn-ajuda acn-flx-item-ped">
@@ -579,7 +583,7 @@ export async function enviarAnexosCompra(pedidoId: string, arquivos: File[], use
     enviados.push(f.name);
   }
   // o nome dos que foram de fato (o retorno de sempre segue sendo a lista de erros)
-  (erros as any).enviados = enviados;
+  (erros as Livre).enviados = enviados;  // any-ok: a lista de erros leva também o que já subiu
   return erros;
 }
 
@@ -607,8 +611,8 @@ export function EscolherAnexos({ arquivos, onChange }: { arquivos: File[]; onCha
   );
 }
 
-export function AnexosCompra({ pedido, currentUser, podeEditar }: any) {
-  const [anexos, setAnexos] = useState<any[] | null>(null);
+export function AnexosCompra({ pedido, currentUser, podeEditar }: { pedido: PedidoCompra; currentUser: UsuarioLogado; podeEditar?: boolean }) {
+  const [anexos, setAnexos] = useState<Livre[] | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erroLeitura, setErroLeitura] = useState('');
   const umaVez = useUmaVez();
@@ -624,14 +628,14 @@ export function AnexosCompra({ pedido, currentUser, podeEditar }: any) {
     const lista = Array.from(files);   // o input é limpo logo depois; guarda os arquivos antes
     setEnviando(true);
     const erros = await enviarAnexosCompra(pedido.id, lista, currentUser);
-    const enviados: string[] = (erros as any).enviados || [];
+    const enviados: string[] = (erros as Livre).enviados || [];
     // 7.58: o histórico dizia "Anexou: <todos>" mesmo quando alguns não foram; agora só os que foram
     if (enviados.length) await registrarHistorico(pedido.id, { tipo: 'anexo', motivo: `Anexou: ${enviados.join(', ')}` }, currentUser);
     setEnviando(false);
     if (erros.length) alert('Alguns arquivos não foram enviados:\n' + erros.join('\n'));
     carregar();
   });
-  const remover = (a: any) => umaVez(async () => {
+  const remover = (a: Livre) => umaVez(async () => {
     if (!await confirmar(`Remover o anexo "${a.nome}"?`)) return;
     const { error } = await supabase.from('pcp_pedidos_compra_anexos').delete().eq('id', a.id);
     if (error) { alert('Não foi possível remover o anexo: ' + error.message); return; }   // 7.58: seguia como se tivesse removido
@@ -667,8 +671,8 @@ const TIPO_HIST: Record<string, string> = {
 };
 const FAMILIA_HIST: Record<string, string> = { retorno: 'atencao', descarte: 'erro', parado: 'atencao', posicao_entrega: 'info', coleta: 'info', divisao: 'info', avanco: 'ok', reativacao: 'ok' };
 
-export function HistoricoCompra({ pedidoId, recarregar = 0 }: any) {
-  const [itens, setItens] = useState<any[] | null>(null);
+export function HistoricoCompra({ pedidoId, recarregar = 0 }: { pedidoId: string; recarregar?: number }) {
+  const [itens, setItens] = useState<Livre[] | null>(null);
   const [erroLeitura, setErroLeitura] = useState('');
   useEffect(() => {
     supabase.from('pcp_pedidos_compra_historico').select('*').eq('pedido_id', pedidoId).order('criado_em', { ascending: false })
@@ -685,7 +689,7 @@ export function HistoricoCompra({ pedidoId, recarregar = 0 }: any) {
       {itens.map(h => (
         <div key={h.id} className="acn-flx-hist-item">
           <div className="acn-flx-hist-topo">
-            <Selo familia={(FAMILIA_HIST[h.tipo] || 'neutro') as any} ponto={false}>{TIPO_HIST[h.tipo] || h.tipo}</Selo>
+            <Selo familia={(FAMILIA_HIST[h.tipo] || 'neutro') as Familia} ponto={false}>{TIPO_HIST[h.tipo] || h.tipo}</Selo>
             {(h.status_de || h.status_para) && <span>{h.status_de || '—'} → {h.status_para || '—'}</span>}
             <span className="acn-ajuda acn-flx-hist-quem">{h.usuario_nome || '—'} · {fmtDT(h.criado_em)}</span>
           </div>
@@ -693,7 +697,7 @@ export function HistoricoCompra({ pedidoId, recarregar = 0 }: any) {
           {h.dados?.refazer && <div className="acn-fraco acn-flx-hist-motivo">Será refeito: {h.dados.refazer}</div>}
           {h.tipo === 'edicao' && Array.isArray(h.dados?.campos) && (
             <div className="acn-fraco acn-flx-hist-motivo">
-              {h.dados.campos.map((c: any, i: number) => <div key={i}>{c.campo}: "{String(c.de ?? '—').slice(0, 80)}" → "{String(c.para ?? '—').slice(0, 80)}"</div>)}
+              {h.dados.campos.map((c: Livre, i: number) => <div key={i}>{c.campo}: "{String(c.de ?? '—').slice(0, 80)}" → "{String(c.para ?? '—').slice(0, 80)}"</div>)}
             </div>
           )}
         </div>
@@ -703,8 +707,8 @@ export function HistoricoCompra({ pedidoId, recarregar = 0 }: any) {
 }
 
 // ── Editar a solicitação ─────────────────────────────────────────────────────
-export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito }: any) {
-  const [form, setForm] = useState<Record<string, any>>({
+export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito }: { pedido: PedidoCompra; currentUser: UsuarioLogado; onClose: () => void; onFeito: () => unknown }) {
+  const [form, setForm] = useState<Livre>({
     descricao_material: pedido.descricao_material || '',
     quantidade: pedido.quantidade ?? 1,
     fornecedor: pedido.fornecedor || '',
@@ -714,11 +718,11 @@ export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito }
     centroId: pedido.centro_custo_id || null,
   });
   // A lista de material é a mesma de quando se abre a solicitação (05/10/2026): dá para completar a de uma requisição antiga que nasceu sem lista.
-  const [itens, setItens] = useState<any[]>(() => (Array.isArray(pedido.itens) && pedido.itens.length ? pedido.itens : [itemVazio()]));
+  const [itens, setItens] = useState<ItemDemanda[]>(() => (Array.isArray(pedido.itens) && pedido.itens.length ? pedido.itens : [itemVazio()]));
   const [salvando, setSalvando] = useState(false);
   const umaVez = useUmaVez();
-  const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
-  const temCotacaoOuCompra = ['Aprovado', 'Comprado', 'Recebido'].includes(pedido.status_compra);
+  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
+  const temCotacaoOuCompra = ['Aprovado', 'Comprado', 'Recebido'].includes(pedido.status_compra!);
 
   const salvar = umaVez(async () => {
     if (!form.descricao_material.trim()) { alert('A descrição não pode ficar vazia.'); return; }
@@ -726,7 +730,7 @@ export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito }
     // com lista de itens a quantidade é a soma deles (como na criação); sem lista, vale o campo
     const qtd = itensNovos.length ? itensNovos.reduce((s: number, i) => s + (Number(i.quantidade) || 0), 0) : Number(String(form.quantidade).replace(',', '.'));
     if (!(qtd > 0)) { alert('Informe uma quantidade maior que zero.'); return; }
-    const chave = (l: any[]) => JSON.stringify((l || []).filter((i) => String(i?.nome || '').trim()).map((i) => [String(i.nome).trim(), Number(i.quantidade) || 1, String(i.descricao || '').trim(), i.valor_unitario ?? null, String(i.fornecedor_sugerido || '').trim(), String(i.link_url || '').trim()]));
+    const chave = (l: Livre[]) => JSON.stringify((l || []).filter((i) => String(i?.nome || '').trim()).map((i) => [String(i.nome).trim(), Number(i.quantidade) || 1, String(i.descricao || '').trim(), i.valor_unitario ?? null, String(i.fornecedor_sugerido || '').trim(), String(i.link_url || '').trim()]));
     const itensMudaram = chave(itensNovos) !== chave(pedido.itens);
     // Etapa 15c (05/10/2026): o centro de custo também se corrige aqui (antes só no Financeiro); o texto antigo acompanha o código
     const centroMudou = (form.centroId || null) !== (pedido.centro_custo_id || null);
@@ -735,7 +739,7 @@ export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito }
       if (form.centroId) { const cs = await fetchCentrosCusto(true); const cc = cs.find((x) => x.id === form.centroId); centroTexto = cc ? `${cc.codigo} — ${cc.nome}` : null; }
       else centroTexto = null;
     }
-    const novo: any = {
+    const novo: AtualizacaoDoPedido = {
       descricao_material: form.descricao_material.trim(), quantidade: qtd,
       ...(itensMudaram ? { itens: itensNovos } : {}),
       fornecedor: form.fornecedor.trim() || null, link_url: form.link_url.trim() || null,
@@ -744,8 +748,8 @@ export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito }
       ...(centroMudou ? { centro_custo_id: form.centroId || null, centro_custo: centroTexto } : {}),
     };
     const NOMES: Record<string, string> = { descricao_material: 'Descrição', quantidade: 'Quantidade', fornecedor: 'Fornecedor sugerido', link_url: 'Link', observacoes: 'Observações', vinculo_descricao: 'Vínculo', ...(centroMudou ? { centro_custo: 'Centro de custo' } : {}) };
-    const campos = Object.keys(NOMES).filter(k => String(pedido[k] ?? '') !== String(novo[k] ?? ''))
-      .map(k => ({ campo: NOMES[k], de: pedido[k], para: novo[k] }));
+    const campos = Object.keys(NOMES).filter(k => String((pedido as Livre)[k] ?? '') !== String((novo as Livre)[k] ?? ''))
+      .map(k => ({ campo: NOMES[k], de: (pedido as Livre)[k], para: (novo as Livre)[k] }));
     if (itensMudaram) campos.push({ campo: 'Itens a comprar', de: `${(pedido.itens || []).length} item(ns)`, para: `${itensNovos.length} item(ns)` });
     if (!campos.length && String(pedido.vinculo_tipo ?? '') === String(novo.vinculo_tipo ?? '')) { onClose?.(); return; }
     // V3c (24/11/2026): quem não vê valores recebe a lista sem os preços; regravá-la apagaria os preços que o comprador lançou
@@ -811,8 +815,8 @@ export const LIMITE_HORAS: Record<string, number> = { 'Pendente': 48, 'Em Andame
  * 17/11/2026 (entrega por fornecedor, E3): cada entrega ainda aberta e atrasada é UM alerta, com o seu fornecedor e a sua data. `linhasEntregas` são as linhas de
  * `compras_entregas` dos pedidos "Comprado" (pedido sem linhas vale como entrega "virtual": ver `entregasDoPedido`).
  */
-export function calcularAlertasCompras(pedidos: any[], agora = new Date(), linhasEntregas: any[] = []) {
-  const alertas: any[] = [];
+export function calcularAlertasCompras(pedidos: Livre[], agora = new Date(), linhasEntregas: Livre[] = []) {
+  const alertas: Livre[] = [];
   const hojeISO = agora.toLocaleDateString('sv-SE'); // AAAA-MM-DD no fuso local
   for (const p of pedidos) {
     const st = p.status_compra;
@@ -821,7 +825,7 @@ export function calcularAlertasCompras(pedidos: any[], agora = new Date(), linha
       const h = horasUteis(ultima, agora);
       if (h >= LIMITE_HORAS[st]) alertas.push({ tipo: 'parado', pedido: p, horas: h, limite: LIMITE_HORAS[st] });
     } else if (st === 'Comprado' && !(ehColeta(p) && p.coletado_em)) {   // coleta já feita: a mercadoria está aqui, não há o que cobrar do fornecedor
-      const todas = entregasDoPedido(p, linhasEntregas);
+      const todas = entregasDoPedido(p as PedidoCompra, linhasEntregas);
       const varias = todas.length > 1;
       // pedido de vários fornecedores que já usa a posição POR FORNECEDOR: vale a posição da própria entrega (nunca registrada = sem posição); senão, a movimentação do pedido, como sempre foi
       const porEntrega = varias && todas.some(e => e.posicao_em);
@@ -842,7 +846,7 @@ export function calcularAlertasCompras(pedidos: any[], agora = new Date(), linha
 }
 
 // Para quem é cada alerta
-export function alertasDoUsuario(alertas: any[], u: any) {
+export function alertasDoUsuario(alertas: Livre[], u: Livre | null | undefined) {
   const perfil = u?.perfil;
   return alertas.filter(a => {
     if (a.tipo === 'entrega') return ['Compras', 'Almoxarifado'].includes(perfil);
@@ -872,8 +876,8 @@ export async function carregarAlertasCompras() {
 // Menção de entrega atrasada: uma por ocorrência (a marcação é feita antes, de forma atômica).
 // 17/11/2026 (E3): a ocorrência é a ENTREGA de cada fornecedor (a marca fica na própria entrega). A entrega "virtual" de um pedido de vários fornecedores que ainda não tem
 // linhas divide a marca do pedido, então os fornecedores atrasados dele saem juntos numa menção só (a regra de antes, para não repetir o aviso que o pedido já mandou).
-export async function dispararMencoesEntrega(alertas: any[], user: UsuarioLogado) {
-  const grupos = new Map<string, any[]>();
+export async function dispararMencoesEntrega(alertas: Livre[], user: UsuarioLogado) {
+  const grupos = new Map<string, Livre[]>();
   for (const a of alertas.filter(x => x.tipo === 'entrega')) {
     const e = a.entrega;
     if (e ? e.alerta_mencionado_em : a.pedido.alerta_entrega_mencionado_em) continue;
@@ -895,7 +899,7 @@ export async function dispararMencoesEntrega(alertas: any[], user: UsuarioLogado
 }
 
 // Devolve false se o registro não foi gravado (7.58: a janela obrigatória fechava e a justificativa se perdia).
-export async function registrarJustificativa(alerta: any, texto: string, user: UsuarioLogado): Promise<boolean> {
+export async function registrarJustificativa(alerta: Livre, texto: string, user: UsuarioLogado): Promise<boolean> {
   const p = alerta.pedido;
   if (alerta.tipo === 'entrega') {
     const e = alerta.entrega;
@@ -913,7 +917,7 @@ export async function registrarJustificativa(alerta: any, texto: string, user: U
   return registrarHistorico(p.id, { tipo: 'parado', de: p.status_compra, para: p.status_compra, motivo: texto, dados: { horas_uteis_parado: Math.round(alerta.horas) } }, user);
 }
 
-function CartaoAlerta({ alerta, currentUser, onRespondido, compacto = false }: any) {
+function CartaoAlerta({ alerta, currentUser, onRespondido, compacto = false }: { alerta: Livre; currentUser: UsuarioLogado; onRespondido: () => unknown; compacto?: boolean }) {
   const [texto, setTexto] = useState('');
   const [salvando, setSalvando] = useState(false);
   const umaVez = useUmaVez();
@@ -952,8 +956,8 @@ function CartaoAlerta({ alerta, currentUser, onRespondido, compacto = false }: a
 }
 
 // Painel do botão "Avisos" para Compras (e entregas atrasadas para o Almoxarifado)
-export function AlertasComprasPanel({ currentUser, onClose, onCountChange, onAbrirCompras, onAvisosOp, qtdAvisosOp = 0 }: any) {
-  const [alertas, setAlertas] = useState<any[] | null>(null);
+export function AlertasComprasPanel({ currentUser, onClose, onCountChange, onAbrirCompras, onAvisosOp, qtdAvisosOp = 0 }: { currentUser: UsuarioLogado; onClose: () => void; onCountChange?: (n: number) => void; onAbrirCompras?: () => void; onAvisosOp?: () => void; qtdAvisosOp?: number }) {
+  const [alertas, setAlertas] = useState<Livre[] | null>(null);
   const [erroLeitura, setErroLeitura] = useState('');
   const carregar = useCallback(async () => {
     try {
@@ -962,7 +966,8 @@ export function AlertasComprasPanel({ currentUser, onClose, onCountChange, onAbr
       setErroLeitura('');
       setAlertas(meus);
       onCountChange?.(meus.length);
-    } catch (e: any) { setErroLeitura(String(e?.message || e)); setAlertas(prev => prev ?? []); }   // 7.58: lia como "Nada parado nem atrasado"
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
+      setErroLeitura(String(e?.message || e)); setAlertas(prev => prev ?? []); }   // 7.58: lia como "Nada parado nem atrasado"
   }, [currentUser?.email, currentUser?.perfil]);
   useEffect(() => { carregar(); }, [carregar]);
   const parados = (alertas || []).filter(a => a.tipo === 'parado');
@@ -998,14 +1003,14 @@ export function AlertasComprasPanel({ currentUser, onClose, onCountChange, onAbr
 }
 
 // Janela obrigatória para Compras: requisições paradas precisam de motivo antes de seguir
-export function JanelaParadasObrigatoria({ alertas, currentUser, onRespondido }: any) {
-  const parados = alertas.filter((a: any) => a.tipo === 'parado');
+export function JanelaParadasObrigatoria({ alertas, currentUser, onRespondido }: { alertas: Livre[]; currentUser: UsuarioLogado; onRespondido: () => unknown }) {
+  const parados = alertas.filter((a: Livre) => a.tipo === 'parado');
   if (!parados.length) return null;
   return (
     <Janela titulo={`${parados.length} requisição(ões) de compra parada(s)`} largura={620} bloqueada
       subtitulo="Pendente e Em Andamento podem ficar até 48h úteis sem atualização; Aprovado, até 24h úteis. Informe o motivo de cada uma — a contagem volta a correr a partir do registro.">
       <div className="acn-flx-lista">
-        {parados.map((a: any) => <CartaoAlerta key={a.pedido.id} alerta={a} currentUser={currentUser} onRespondido={onRespondido} />)}
+        {parados.map((a: Livre) => <CartaoAlerta key={a.pedido.id} alerta={a} currentUser={currentUser} onRespondido={onRespondido} />)}
       </div>
     </Janela>
   );
@@ -1023,7 +1028,7 @@ export function JanelaParadasObrigatoria({ alertas, currentUser, onRespondido }:
 // O que diferencia uma da outra é só o vínculo: requisição com OP vinculada é
 // "Demanda de OP"; sem vínculo é "Demanda geral" (ver origemDaRequisicao).
 // ─────────────────────────────────────────────────────────────────────────────
-export function origemDaRequisicao(p: any) {
+export function origemDaRequisicao(p: Livre | null | undefined) {
   // Reposição nasce sozinha quando o saldo de um item controlado bate no
   // mínimo (ver Estoque.tsx). Ganha selo próprio porque o Compras precisa
   // saber que ninguém digitou aquilo — foi o estoque que pediu (24/09/2026).
@@ -1049,10 +1054,10 @@ export async function criarRequisicaoCompra({
   responsavel_nome = null, origemSetor = 'Demanda geral', demandaAvulsaId = null, currentUser,
   // fornecedor sugerido, link e a oportunidade do CRM de onde veio (05/10/2026: a solicitação é a mesma em todo lugar — ver SolicitacaoCompra.tsx)
   fornecedor = null, linkUrl = '', oportunidadeId = null,
-}: any) {
+}: Livre) {
   const agora = new Date().toISOString();
-  const lista = (itens || []).filter((i: any) => String(i?.nome || '').trim());
-    const qtd = lista.reduce((s: number, i: any) => s + (Number(i.quantidade) || 0), 0);
+  const lista = (itens || []).filter((i: Livre) => String(i?.nome || '').trim());
+    const qtd = lista.reduce((s: number, i: Livre) => s + (Number(i.quantidade) || 0), 0);
 
   const { data, error } = await supabase.from('pcp_pedidos_compra').insert([{
     numero_pedido: `PC-${Date.now().toString(36).toUpperCase().slice(-6)}`,

@@ -793,7 +793,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   );
 
                   return itens.map(item => {
-                    if (item.tipo === 'single') return renderLinhaOpl(item.row);
+                    if (item.tipo === 'single') return renderLinhaOpl(item.row!);
 
                     const { base, irmaos } = item as GrupoDeLote;
                     const expandido = !!lotesExpandidos[base];

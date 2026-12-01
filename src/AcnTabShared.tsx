@@ -11,6 +11,10 @@ import { mdiBookOpenPageVariantOutline, mdiPencilOutline, mdiFormatListNumbered,
 import Icone from './Icone';
 import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import type { Opl } from './OpTipo';
+import type { Livre } from './AcnTabSharedTipos';
+import type { Database as BancoOp } from './banco/tipos.op';
+import type { PedidoCompra } from './PedidoCompraTipo';
+import type { ItemDemanda } from './DemandaItens';
 
 // O dossiê importa OplProgressBar deste arquivo; para não fechar um ciclo de
 // imports, a volta é por import dinâmico (que de quebra deixa o jsPDF fora do
@@ -72,13 +76,13 @@ export function dividirValorEmUnidades(valor: number|null|undefined, qtd: number
 // ─── Progresso da OP/OS ao longo do pipeline (Comercial → Faturado) ──────────
 // Os nomes e percentuais das etapas moraram aqui; agora vêm de EtapasOp.ts, que a faixa
 // "Onde está agora" também usa (Etapa 6 do PLANO_UX_FLUXO_TRABALHO.md). A barra é a mesma.
-function progressoOpl(status: string, op?: any) {
+function progressoOpl(status: string, op?: Livre | null) {
   const e = etapaDaOp(status, op);
   return { pct: e.pct, label: e.label, retrabalho: !!e.retrabalho };
 }
 
 // `op` (opcional, 22/10/2026): com a OP em mãos a etapa de separar/embalar mostra o setor certo (rádio em envio é do Telecom)
-export function OplProgressBar({ status, op }: { status: string; op?: any }) {
+export function OplProgressBar({ status, op }: { status: string; op?: Livre | null }) {
   const { pct, label, retrabalho } = progressoOpl(status, op);
   const tom = retrabalho ? 'retrab' : pct >= 100 ? 'ok' : 'and';
   return (
@@ -98,7 +102,7 @@ export function OplProgressBar({ status, op }: { status: string; op?: any }) {
 
 // ─── Lista inline de anexos (para OplDetalheModal) ───────────────────────────
 function AnexosOPSection({ oplId }: { oplId: string }) {
-  const [anexos, setAnexos] = useState<any[]>([]);
+  const [anexos, setAnexos] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
   const TIPO_ICONE: Record<string, string> = { proposta:'📋', orcamento:'💰', documento:'📄', foto:'🖼️', checklist_entrega:'✅' };
@@ -142,9 +146,9 @@ function AnexosOPSection({ oplId }: { oplId: string }) {
 
 
 // ─── Botão de Pendências por OPL ─────────────────────────────────────────────
-export function BotaoPendencias({ opl, opl_id }: { opl: string; opl_id?: any }) {
+export function BotaoPendencias({ opl, opl_id }: { opl: string; opl_id?: string }) {
   const [open, setOpen] = useState(false);
-  const [pendencias, setPendencias] = useState<any[]>([]);
+  const [pendencias, setPendencias] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -237,8 +241,8 @@ export function BotaoPendencias({ opl, opl_id }: { opl: string; opl_id?: any }) 
 export function OplMovimentadas({ setor }: { setor: string }) {
   const [open, setOpen]     = useState(false);
   const [aba, setAba]       = useState<'logs'|'processo'>('logs');
-  const [logs, setLogs]     = useState<any[]>([]);
-  const [opls, setOpls]     = useState<any[]>([]);
+  const [logs, setLogs]     = useState<Livre[]>([]);
+  const [opls, setOpls]     = useState<Livre[]>([]);
   const [operadores, setOperadores] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   // 7.x (15/10/2026): cada leitura que falha aparece, em vez de virar "Nenhum registro encontrado" / lista vazia
@@ -290,7 +294,7 @@ export function OplMovimentadas({ setor }: { setor: string }) {
         const uniq = [...new Set((opersRes.data || []).map((r) => r.usuario_nome).filter(Boolean))].sort() as string[];
         setOperadores(uniq);
       }
-    } catch (e: any) {
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
       // falha de rede: as três leituras contam como recusadas
       const m = e?.message || String(e); setErroLogs(m); setErroOpls(m); setErroOperadores(m);
     } finally {
@@ -302,8 +306,8 @@ export function OplMovimentadas({ setor }: { setor: string }) {
     setFOperador(''); setFDataInicio(''); setFDataFim('');
   };
 
-  const fmtDt = (d: any) => d
-    ? new Date(d).toLocaleDateString('pt-BR') + ' ' + new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  const fmtDt = (d: unknown) => d
+    ? new Date(d as string).toLocaleDateString('pt-BR') + ' ' + new Date(d as string).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
     : '—';
 
   const temFiltro = fOperador || fDataInicio || fDataFim;
@@ -464,7 +468,7 @@ export function OplMovimentadas({ setor }: { setor: string }) {
  *  nenhum: nem no detalhe da OP, nem no dossiê, nem para quem embalava. Aqui
  *  ela é só mostrada; quem responde e corrige são o modal de edição da OP
  *  (OplEdicao.tsx) e a tela de embalagem (AlmoxarifadoTab.tsx). */
-export function SeloFrete({ o, compacto = false }: { o: any; compacto?: boolean }) {
+export function SeloFrete({ o, compacto = false }: { o: Livre; compacto?: boolean }) {
   if (!terminaEmEnvio(o?.fluxo_entrega) && o?.tipo_projeto !== TIPO_VENDA_ENVIO) return null;
   const v = o?.frete_responsavel;
   const tom = v === 'FOB' ? 'fob' : v === 'CIF' ? 'cif' : 'nada';
@@ -483,7 +487,7 @@ export function SeloFrete({ o, compacto = false }: { o: any; compacto?: boolean 
 
 /** Alerta de frete por conta do cliente (FOB), para todo mundo que olha a OP saber de relance (pedido do usuário em 15/10/2026): a OP não passa por cotação de
  *  frete e, depois de embalada, segue para a liberação comercial e o faturamento. Só aparece em FOB; em CIF a informação está no detalhe da OP (SeloFrete). */
-export function SeloFreteCliente({ o }: { o: any }) {
+export function SeloFreteCliente({ o }: { o: Livre }) {
   if (o?.frete_responsavel !== 'FOB') return null;
   return (
     <div className="acn-ats-fob">
@@ -494,12 +498,12 @@ export function SeloFreteCliente({ o }: { o: any }) {
   );
 }
 
-export function VeiculoOuEnvio(props: { o: any; semPlaca?: boolean }) {
+export function VeiculoOuEnvio(props: { o: Livre; semPlaca?: boolean }) {
   return (<><VeiculoOuEnvioBase {...props} /><SeloFreteCliente o={props.o} /></>);
 }
 
-function VeiculoOuEnvioBase({ o, semPlaca = false }: { o: any; semPlaca?: boolean }) {
-  const vazio = (v: any) => !v || !String(v).trim();
+function VeiculoOuEnvioBase({ o, semPlaca = false }: { o: Livre; semPlaca?: boolean }) {
+  const vazio = (v: unknown) => !v || !String(v).trim();
   const alerta = (t: string) => <span className="acn-ats-alerta">⚠️ {t}</span>;
   if (o?.tipo_projeto === TIPO_VENDA_ENVIO) {
     return <div className="acn-ats-envio">📦 Venda para envio · {o.quantidade || 1} un.</div>;
@@ -522,8 +526,8 @@ function VeiculoOuEnvioBase({ o, semPlaca = false }: { o: any; semPlaca?: boolea
 
 // Mesma informação do VeiculoOuEnvio em duas linhas (tabelas do guia visual):
 // modelo em destaque com o que falta ao lado; chassi e placa na linha de apoio.
-export function VeiculoCompacto({ o, semPlaca = false, children }: { o: any; semPlaca?: boolean; children?: React.ReactNode }) {
-  const vazio = (v: any) => !v || !String(v).trim();
+export function VeiculoCompacto({ o, semPlaca = false, children }: { o: Livre; semPlaca?: boolean; children?: React.ReactNode }) {
+  const vazio = (v: unknown) => !v || !String(v).trim();
   if (o?.tipo_projeto === TIPO_VENDA_ENVIO) {
     return <div className="acn-duas"><span className="acn-forte">Venda para envio · {o.quantidade || 1} un.</span>{children}</div>;
   }
@@ -552,7 +556,7 @@ const baseDoLote = (opl: string) => String(opl || '').trim().replace(/\/\d+$/, '
 const escLike = (v: string) => v.replace(/[\\%_]/g, m => '\\' + m);
 
 // 7.x (15/10/2026): devolve também o erro da leitura — antes uma falha virava lista vazia e a tela dizia "0 unidade(s)" ou escondia o resumo do lote sem avisar
-async function lerUnidadesDoLote(opl: string): Promise<{ lista: any[]; erro: string }> {
+async function lerUnidadesDoLote(opl: string): Promise<{ lista: Livre[]; erro: string }> {
   const base = baseDoLote(opl);
   if (!base) return { lista: [], erro: '' };
   const { data, error } = await supabase.from('oples')
@@ -567,13 +571,13 @@ async function lerUnidadesDoLote(opl: string): Promise<{ lista: any[]; erro: str
 }
 async function buscarUnidadesDoLote(opl: string) { return (await lerUnidadesDoLote(opl)).lista; }
 
-const fmtBRL = (v: any) => v == null ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
-const fmtDataCurta = (d: any) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
-const escHtml = (v: any) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' } as any)[c]);
+const fmtBRL = (v: unknown) => v == null ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+const fmtDataCurta = (d: unknown) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
+const escHtml = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' } as Record<string, string>)[c]);
 
 // R7 (13/10/2026): `verValores` falso (marca "ver valores" desligada no Admin) tira o valor de cada unidade, o valor total e a coluna Valor, na tela e na impressão
 export function ResumoLoteModal({ opl, onClose, verValores = true }: { opl: string; onClose: () => void; verValores?: boolean }) {
-  const [unidades, setUnidades] = useState<any[] | null>(null);
+  const [unidades, setUnidades] = useState<Livre[] | null>(null);
   const [erroLote, setErroLote] = useState('');
   const [tentativaLote, setTentativaLote] = useState(0);
   const base = baseDoLote(opl);
@@ -583,7 +587,7 @@ export function ResumoLoteModal({ opl, onClose, verValores = true }: { opl: stri
   const porStatus: Record<string, number> = {};
   lista.forEach(u => { const k = u.status_geral || 'Sem status'; porStatus[k] = (porStatus[k] || 0) + 1; });
   const total = lista.reduce((s, u) => s + (Number(u.valor_total) || 0), 0);
-  const tecnico = (u: any) => (u.modo_execucao === 'equipe' ? u.equipe_nome : u.responsavel_producao) || '';
+  const tecnico = (u: Livre) => (u.modo_execucao === 'equipe' ? u.equipe_nome : u.responsavel_producao) || '';
   const pctMedio = lista.length ? Math.round(lista.reduce((s, u) => s + progressoOpl(u.status_geral).pct, 0) / lista.length) : 0;
 
   const imprimir = () => {
@@ -683,24 +687,24 @@ export function ResumoLoteModal({ opl, onClose, verValores = true }: { opl: stri
 
 // ─── Modal de Detalhes da OPL ────────────────────────────────────────────────
 export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: Opl; onClose: () => void; currentUser: UsuarioLogado }) {
-  const [opl, setOpl]       = useState<any>(oplProp);
-  const [logs, setLogs]     = useState<any[]>([]);
+  const [opl, setOpl]       = useState<Opl>(oplProp);
+  const [logs, setLogs]     = useState<Livre[]>([]);
   const [loading, setLoading] = useState(false);
   const [liberando, setLiberando] = useState(false);
-  const [comprasVinculadas, setComprasVinculadas] = useState<any[]>([]);
+  const [comprasVinculadas, setComprasVinculadas] = useState<PedidoCompra[]>([]);
   const [erroCompras, setErroCompras] = useState('');
   const [pedindoCompra, setPedindoCompra] = useState(false);   // janela "Solicitar compra" desta OP
   const [avisoCompra, setAvisoCompra] = useState('');
   const [tickCompras, setTickCompras] = useState(0);           // sobe depois de um pedido novo, para reler a lista de compras
   // E4 (17/11/2026): a data de cada fornecedor dos pedidos com mais de um (a leitura que falha avisa; nunca vale como "uma data só")
-  const [linhasEntregasCompras, setLinhasEntregasCompras] = useState<any[]>([]);
+  const [linhasEntregasCompras, setLinhasEntregasCompras] = useState<Livre[]>([]);
   const [erroEntregasCompras, setErroEntregasCompras] = useState('');
   // 7.x (15/10/2026): releitura da OP e do histórico que falham aparecem; antes a tela ficava com a linha velha da lista ou com "Nenhum registro de movimentação"
   const [erroOpl, setErroOpl] = useState('');
   const [erroLogs, setErroLogs] = useState('');
   const liberandoRef = useRef(false);
   // Seriais dos itens instalados, registrados pelo CQ na auditoria aprovada mais recente (pedido do usuário em 07/10/2026) — migração cq_seriais_dos_itens_instalados
-  const [seriaisCq, setSeriaisCq] = useState<any>(null);
+  const [seriaisCq, setSeriaisCq] = useState<Livre | null>(null);
   const [erroSeriaisCq, setErroSeriaisCq] = useState('');
   const [historicoAberto, setHistoricoAberto] = useState(false);
   /**
@@ -765,7 +769,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
 
   // A ficha do veículo do catálogo (marca, nome e faixa de anos) — a OP guarda só o código dela.
   // Lida por id, e não pela lista de fichas ativas, para aparecer mesmo se a ficha for desativada.
-  const [fichaVeiculo, setFichaVeiculo] = useState<any>(null);
+  const [fichaVeiculo, setFichaVeiculo] = useState<Livre | null>(null);
   useEffect(() => {
     if (!opl?.veiculo_id) { setFichaVeiculo(null); return; }
     let vivo = true;
@@ -795,9 +799,9 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   const perfilComercial = /comercial|crm|licita/i.test(String(usuario?.perfil || ''));
   const podeEditarVendido = podeEditarTudo || (opl?.status_bom !== 'BOM Liberado'
     && (perfilComercial || (!!usuario?.nome && usuario.nome === opl?.responsavel_comercial)));
-  const [editandoVendido, setEditandoVendido] = useState<any[] | null>(null);
+  const [editandoVendido, setEditandoVendido] = useState<ItemDemanda[] | null>(null);
   // 7.x (15/10/2026): a alteração já foi gravada; se o registro dela no histórico falhar, a pessoa precisa saber (antes ficava sem rastro e sem aviso)
-  const registrarNoHistorico = async (registro: any) => {
+  const registrarNoHistorico = async (registro: BancoOp['public']['Tables']['logs_movimentacao_opl']['Insert']) => {
     const { error } = await supabase.from('logs_movimentacao_opl').insert([registro]);
     if (error) alert('A alteração foi salva, mas não ficou registrada no histórico da OP: ' + error.message);
   };
@@ -815,7 +819,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
       // a marca de quem separa (Telecom, T2, 22/10/2026) entra no texto: mudar o setor muda quem separa a linha, e isso tem que ficar no histórico
       evento: `Itens vendidos alterados: ${itens.map((v) => `${v.quantidade}× ${v.nome}${v.setor ? ` (separa: ${v.setor})` : ''}`).join('; ')}`,
       status_anterior: opl.status_geral, status_novo: opl.status_geral,
-      usuario_nome: usuario?.nome || null, usuario_email: usuario?.email || null, data_hora: new Date().toISOString(),
+      usuario_nome: (usuario?.nome || null) as string, usuario_email: usuario?.email || null, data_hora: new Date().toISOString(),
     });
     if (noLote) {
       const r = await aplicarNoLote({ op: opl, mudados: { itens_vendidos: itens }, usuario, ehGerente: podeEditarTudo, origem: 'Itens vendidos alterados (vale para o lote inteiro)' });
@@ -838,12 +842,12 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   // Excluir a OP (11/11/2026): só Admin e gerentes, com motivo; a OP some das telas e fica guardada, marcada (ExclusaoDeOp.ts). A função confere o que impede, mostra o que será desligado, pede o motivo e confirma.
   const excluirEstaOp = async () => { if (await excluirOpComMotivo(opl, usuario)) onClose(); };
   const [verDossie, setVerDossie] = useState(false);
-  const [editandoLote, setEditandoLote] = useState<any[] | null>(null);
+  const [editandoLote, setEditandoLote] = useState<ItemDemanda[] | null>(null);
   const recarregarLogs = () => supabase.from('logs_movimentacao_opl').select('*').eq('opl_id', opl.id)
     .order('data_hora', { ascending: false }).limit(50).then(({ data, error }) => { setErroLogs(error ? error.message : ''); if (!error) setLogs(data || []); setLoading(false); });
   // 17/11/2026 (pedido do usuário): "Atualizações do andamento" saiu do menu "..." e virou um card acima do histórico, com a última anotação à vista.
   // A janela é a mesma de antes (OplAcompModal); o card só lê quantas anotações há e a mais recente (mesmas chaves da janela: o número da OP e, de reserva, o id).
-  const [acomps, setAcomps] = useState<{ total: number; ultima: any; erro: string }>({ total: 0, ultima: null, erro: '' });
+  const [acomps, setAcomps] = useState<{ total: number; ultima: Livre | null; erro: string }>({ total: 0, ultima: null, erro: '' });
   const recarregarAcomps = () => {
     if (!opl?.opl) return Promise.resolve();
     const chaveNumero = `and(referencia_tipo.eq.op,referencia_id.eq."${String(opl.opl).replace(/"/g, '')}")`;
@@ -868,7 +872,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   const [qtdLote, setQtdLote] = useState(0);
   const [verResumoLote, setVerResumoLote] = useState(false);
   const [abrirLote, setAbrirLote] = useState(false);   // a janela do lote inteiro (OpLote.tsx), aberta do detalhe de uma unidade
-  const [unidadesDoLote, setUnidadesDoLote] = useState<any[]>([]);   // 24/11/2026: a janela de andamento oferece gravar a mesma nota nas outras OPs do lote
+  const [unidadesDoLote, setUnidadesDoLote] = useState<Livre[]>([]);   // 24/11/2026: a janela de andamento oferece gravar a mesma nota nas outras OPs do lote
   useEffect(() => {
     if (!opl?.opl) { setQtdLote(0); setUnidadesDoLote([]); return; }
     buscarUnidadesDoLote(opl.opl).then(u => { setQtdLote(u.length); setUnidadesDoLote(u); });
@@ -893,7 +897,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   };
   const trocarNumero = async () => {
     const novo = await renomearOpl(opl, usuario);
-    if (novo) setOpl((o: any) => ({ ...o, opl: novo }));   // o efeito dos logs recarrega pelo opl.opl
+    if (novo) setOpl((o) => ({ ...o, opl: novo }));   // o efeito dos logs recarrega pelo opl.opl
   };
 
   useEffect(() => {
@@ -924,12 +928,12 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
       opl_id: opl.id, numero_opl: opl.opl, setor: 'Comercial',
       evento: 'OP liberada para emissão de NF pelo Fiscal.',
       status_anterior: opl.status_geral, status_novo: 'Aguarda Emissao NF',
-      usuario_nome: currentUser?.nome || null, data_hora: agora,
+      usuario_nome: (currentUser?.nome || null) as string, data_hora: agora,
     });
     logChange({ module: 'comercial', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
       oldRow: { status_geral: opl.status_geral }, newRow: { status_geral: 'Aguarda Emissao NF' }, user: currentUser });
     // Atualiza status local sem fechar o modal
-    setOpl((o: any) => ({ ...o, status_geral: 'Aguarda Emissao NF' }));
+    setOpl((o) => ({ ...o, status_geral: 'Aguarda Emissao NF' }));
     setLogs(prev => [{
       id: 'tmp', setor: 'Comercial', evento: 'OP liberada para emissão de NF pelo Fiscal.',
       status_anterior: opl.status_geral, status_novo: 'Aguarda Emissao NF',
@@ -942,7 +946,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
       const { data: cfgRows } = await supabase.from('configuracoes_sistema')
         .select('valor').eq('chave', 'email_fiscal_destino').maybeSingle();
       const destino = cfgRows?.valor || 'fiscal@acn.com.br';
-      const fmtDtBr = (d: any) => d ? new Date(d + 'T00:00:00').toLocaleDateString('pt-BR') : '—';
+      const fmtDtBr = (d: unknown) => d ? new Date(d + 'T00:00:00').toLocaleDateString('pt-BR') : '—';
       const html = `
         <h2>OP/OS liberada para emissão de NF</h2>
         <table cellpadding="6" style="border-collapse:collapse">
@@ -963,19 +967,19 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
       }
     } catch (e) {
       console.warn('Falha ao enviar email ao Fiscal:', e);
-      avisarEmailDoFiscal((e as any)?.message || e);
+      avisarEmailDoFiscal((e as Livre)?.message || e);
     }
   };
   // 7.x (15/10/2026): o e-mail não bloqueia a liberação, mas a falha dele não pode passar em branco (só ia para o console do navegador e o Fiscal nunca era avisado)
-  const avisarEmailDoFiscal = (motivo: any) => alert(`A OP foi liberada, mas o e-mail automático ao Fiscal não foi enviado (${String(motivo || 'sem detalhe')}). Avise o Fiscal por outro meio.`);
+  const avisarEmailDoFiscal = (motivo: unknown) => alert(`A OP foi liberada, mas o e-mail automático ao Fiscal não foi enviado (${String(motivo || 'sem detalhe')}). Avise o Fiscal por outro meio.`);
 
   // Só colunas do tipo date (entrada, recebimento do veículo, previsão, prazos, aceite): o dia vem do texto (R16, 05/10/2026).
   // Antes era `new Date(d)`, que mostrava o dia anterior em 95 de 95 datas conferidas com o banco.
-  const fmtDt  = (d: any) => diaBR(d);
-  const fmtDtH = (d: any) => d
-    ? new Date(d).toLocaleDateString('pt-BR') + ' ' + new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  const fmtDt  = (d: unknown) => diaBR(d);
+  const fmtDtH = (d: unknown) => d
+    ? new Date(d as string).toLocaleDateString('pt-BR') + ' ' + new Date(d as string).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
     : '—';
-  const fmtR$ = (v: any) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '—';
+  const fmtR$ = (v: unknown) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '—';
 
   // Campo depende de campoDestaque (vem do hook useFieldHighlight), entao nao
   // da pra subir pro escopo de modulo como o Sec. O useMemo resolve o mesmo
@@ -983,7 +987,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   // React trataria cada render como um tipo novo e remontaria os 30 campos do
   // modal a cada mudanca de estado. campoDestaque ja e estavel (useCallback).
   const Campo = useMemo(() =>
-    ({ label, value, full = false, field }: { label: string; value: any; full?: boolean; field?: string }) =>
+    ({ label, value, full = false, field }: { label: string; value: React.ReactNode; full?: boolean; field?: string }) =>
       value != null && value !== '' && value !== false ? (
         <div className={'acn-opl-campo' + (full ? ' cheio' : '')} style={field ? campoDestaque(field) : undefined}>
           <div className="acn-opl-rot">{label}</div>
@@ -1011,7 +1015,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   // ── Prazos: a lista de datas da OP, com a previsão de entrega em vermelho se já passou e a OP ainda não terminou ──
   const previsaoEntrega = String(opl.data_prevista_entrega || '').slice(0, 10);
   const entregaAtrasada = !!previsaoEntrega && previsaoEntrega < hojeISO() && !['Faturado', 'Cancelado'].includes(opl.status_geral);
-  const prazo = (label: string, valor: any, field: string, alerta = false) => {
+  const prazo = (label: string, valor: unknown, field: string, alerta = false) => {
     const v = fmtDt(valor);
     if (!valor || v === '—') return null;
     return (
@@ -1056,7 +1060,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
             origemSetor={String(usuario?.perfil || 'Sistema').replace(/^Gerente\s+/i, '')} opl={opl.opl} contexto={`OP ${opl.opl}`}
             unidadesDoLote={qtdLote} itensVendidos={Array.isArray(opl.itens_vendidos) ? opl.itens_vendidos : []}
             onClose={() => setPedindoCompra(false)}
-            onCriada={(r: any) => { setAvisoCompra(`Requisição ${r.numero_pedido} enviada ao Compras, ligada à OP ${opl.opl}.`); setTickCompras(t => t + 1); }} />
+            onCriada={(r: Livre) => { setAvisoCompra(`Requisição ${r.numero_pedido} enviada ao Compras, ligada à OP ${opl.opl}.`); setTickCompras(t => t + 1); }} />
         </Suspense>
       )}
       {pedindoTerceiro && (
@@ -1066,7 +1070,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
       )}
       {editando && (
         <ModalEditarOpl opl={opl} currentUser={usuario} onClose={() => setEditando(false)}
-          onSalvo={(nova: any) => { setOpl(nova); setEditando(false); recarregarLogs(); }} />
+          onSalvo={(nova: Opl) => { setOpl(nova); setEditando(false); recarregarLogs(); }} />
       )}
       {editandoLote && (
         <ModalEditarOplLote ops={editandoLote} currentUser={usuario} onClose={() => setEditandoLote(null)}
@@ -1211,7 +1215,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
                     <table className="acn-opl-tab">
                       <thead><tr><th>Item</th><th>Qtd</th><th>Seriais</th></tr></thead>
                       <tbody>
-                        {seriaisCq.seriais_instalados.map((s: any, k: number) => (
+                        {seriaisCq.seriais_instalados.map((s: Livre, k: number) => (
                           <tr key={k}>
                             <td>{s.item}</td><td>{s.quantidade}</td>
                             <td>{s.sem_serial ? <span className="acn-fraco">sem serial — {s.motivo || 'sem motivo'}</span> : (s.seriais || []).join(', ')}</td>
@@ -1241,7 +1245,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
                 {!comprasVinculadas.length && !erroCompras && <div className="acn-opl-card-corpo"><div className="acn-ajuda acn-centro">Nenhuma compra pedida para esta OP ainda.</div></div>}
                 {comprasVinculadas.length > 0 && <div className="acn-opl-card-corpo acn-opl-compras">
                   {comprasVinculadas.map(c => (
-                    <button key={c.id} type="button" className="acn-opl-compra" onClick={() => abrirVinculo({ tipo: 'compra', id: c.id, descricao: c.numero_pedido })}>
+                    <button key={c.id} type="button" className="acn-opl-compra" onClick={() => abrirVinculo({ tipo: 'compra', id: c.id, descricao: c.numero_pedido! })}>
                       <span className="acn-opl-compra-nome">🔗 {c.numero_pedido} — {nomeDoPedido(c)}</span>
                       <span className="acn-opl-compra-meta">
                         {currentUser?.ver_valores !== false && c.valor_compra != null && <span className="acn-txt-ok">{fmtR$(c.valor_compra)}</span>}
@@ -1511,13 +1515,13 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
 // Quando recebe string, busca o objeto completo no banco ao clicar.
 export function LinkOpl({ opl, currentUser, color, discreto = false }: { opl: Opl; currentUser: UsuarioLogado; color?: string; discreto?: boolean }) {
   const [open, setOpen]       = useState(false);
-  const [fetched, setFetched] = useState<any>(null);
+  const [fetched, setFetched] = useState<Opl | null>(null);
   const [loading, setLoading] = useState(false);
   if (!opl) return null;
   const numero = typeof opl === 'string' ? opl : opl?.opl;
   const obj    = fetched || (typeof opl === 'object' ? opl : null);
 
-  const handleClick = async (e: any) => {
+  const handleClick = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (obj) { setOpen(true); return; }
     // string-only: busca o objeto no banco
@@ -1553,7 +1557,7 @@ export function LinkOpl({ opl, currentUser, color, discreto = false }: { opl: Op
 // Filtro comum: OPL, chassi, cliente, tipo_projeto.
 // `porCarro` (05/11/2026, pedido do usuário para a triagem do PCP): passando o segundo argumento, a busca também acha pelo NOME ou MODELO do carro: o modelo e o "equipamento / veículo" escritos na
 // OP e o veículo do catálogo ligado a ela (`catalogo`: id do veículo → "marca nome modelo"). Fica ligado só onde foi pedido; as outras telas seguem buscando como antes.
-export function filtrarOpls(opls: any[], busca: string, porCarro?: { catalogo?: Map<any, string> }): any[] {
+export function filtrarOpls<T extends Livre>(opls: T[], busca: string, porCarro?: { catalogo?: Map<string, string> }): T[] {
   if (!busca) return opls;
   return opls.filter(o => combinaBusca([
     o.opl, o.chassi, o.cliente_nome, o.tipo_projeto,
@@ -1615,11 +1619,11 @@ function dentroHorarioComercial(): boolean {
 }
 
 export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string; cor?: string; currentUser: UsuarioLogado }) {
-  const [demandas, setDemandas] = useState<any[]>([]);
-  const [modalIniciar, setModalIniciar] = useState<any>(null);
-  const [modalObs, setModalObs] = useState<any>(null);
-  const [modalVer, setModalVer] = useState<any>(null);
-  const [modalAcomp, setModalAcomp] = useState<any>(null);   // OP acompanhamento
+  const [demandas, setDemandas] = useState<Livre[]>([]);
+  const [modalIniciar, setModalIniciar] = useState<Livre | null>(null);
+  const [modalObs, setModalObs] = useState<Livre | null>(null);
+  const [modalVer, setModalVer] = useState<Livre | null>(null);
+  const [modalAcomp, setModalAcomp] = useState<Livre | null>(null);   // OP acompanhamento
   const [responsavel, setResponsavel] = useState('');
   const [obsTexto, setObsTexto] = useState('');
   const [tick, setTick] = useState(0);
@@ -1642,9 +1646,9 @@ export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string
   // detalhe da demanda em vez de só cair na aba do setor genérica.
   useEffect(() => {
     const tentarAbrir = () => {
-      const pend = (window as any).__acnDeepLink;
+      const pend = (window as Livre).__acnDeepLink;
       if (!pend || pend.contexto !== 'demanda') return;
-      (window as any).__acnDeepLink = null;
+      (window as Livre).__acnDeepLink = null;
       supabase.from('demandas_setoriais').select('*').eq('id', pend.contextoId).maybeSingle()
         .then(({ data }) => { if (data) setModalVer(data); });
     };
@@ -1671,14 +1675,14 @@ export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string
     gravandoRef.current = true;
     try { await fn(); } finally { gravandoRef.current = false; }
   };
-  const gravarDemanda = async (id: any, campos: any): Promise<boolean> => {
+  const gravarDemanda = async (id: string, campos: BancoOp['public']['Tables']['demandas_setoriais']['Update']): Promise<boolean> => {
     const { error } = await supabase.from('demandas_setoriais').update(campos).eq('id', id);
     if (error) { alert('Não foi possível gravar: ' + error.message); return false; }
     return true;
   };
   // A linha de verdade, lida na hora de gravar: a da lista pode ter até 30 s e outra pessoa pode ter mexido nesse meio-tempo — gravar o histórico em cima da cópia velha apagava o que ela escreveu.
   // Se a releitura falhar, segue com a linha da lista (como era antes).
-  const linhaAtual = async (d: any) => {
+  const linhaAtual = async (d: Livre) => {
     const { data, error } = await supabase.from('demandas_setoriais').select('*').eq('id', d.id).maybeSingle();
     return !error && data ? data : d;
   };
@@ -1686,7 +1690,7 @@ export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string
 
   const iniciar = () => exclusivo(async () => {
     if (!responsavel.trim()) { alert('Informe o responsavel!'); return; }
-    const d = await linhaAtual(modalIniciar);
+    const d = await linhaAtual(modalIniciar!);
     if (d.status !== 'Pendente') { setModalIniciar(null); setResponsavel(''); mudouDeSituacao('iniciar'); return; }
     const agora = new Date().toISOString();
     const logs = [...(d.logs_demanda || []), { texto: `Iniciado. Responsavel: ${responsavel}`, usuario: currentUser?.nome, hora: agora }];
@@ -1699,7 +1703,7 @@ export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string
     fetchDemandas();
   });
 
-  const pausar = (d0: any) => exclusivo(async () => {
+  const pausar = (d0: Livre) => exclusivo(async () => {
     const d = await linhaAtual(d0);
     if (d.status !== 'Em Andamento' || d.pausado) { mudouDeSituacao('pausar'); return; }
     const agora = new Date().toISOString();
@@ -1708,7 +1712,7 @@ export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string
     fetchDemandas();
   });
 
-  const retomar = (d0: any) => exclusivo(async () => {
+  const retomar = (d0: Livre) => exclusivo(async () => {
     const d = await linhaAtual(d0);
     if (d.status !== 'Em Andamento' || !d.pausado) { mudouDeSituacao('retomar'); return; }
     const agora = new Date().toISOString();
@@ -1721,7 +1725,7 @@ export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string
     fetchDemandas();
   });
 
-  const concluir = async (d: any) => {
+  const concluir = async (d: Livre) => {
     // Demanda que aponta para um item do cadastro vira saldo na prateleira, e
     // para isso precisamos saber quanto saiu da bancada de verdade — pediram 44
     // e o setor pode ter feito 40 porque acabou o fio. Demanda de texto livre
@@ -1752,7 +1756,7 @@ export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string
           + (produzida != null ? ` Produzido: ${produzida} ${d.unidade || 'un'} (pedido: ${d.quantidade || 0}).` : ''),
         usuario: currentUser?.nome, hora: agora,
       }];
-      const campos: any = {
+      const campos: Livre = {
         status: 'Concluido', data_conclusao: agora,
         tempo_execucao_horas: tempo, logs_demanda: logs,
       };
@@ -1769,7 +1773,7 @@ export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string
 
   const salvarObs = () => exclusivo(async () => {
     if (!obsTexto.trim()) return;
-    const d = await linhaAtual(modalObs);
+    const d = await linhaAtual(modalObs!);
     const logs = [...(d.logs_demanda || []), { texto: obsTexto, usuario: currentUser?.nome, hora: new Date().toISOString() }];
     if (!await gravarDemanda(d.id, { observacoes_execucao: obsTexto, logs_demanda: logs })) return;     // a janela e o texto ficam para tentar de novo
     // Salva @menções da observação
@@ -1932,8 +1936,8 @@ export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string
         const d = modalVer;
         const isAjuste = d.descricao?.startsWith('[AJUSTE]');
         const desc = isAjuste ? d.descricao.replace('[AJUSTE] ', '') : (d.descricao || '—');
-        const logs: any[] = d.logs_demanda || [];
-        const fmt = (v: any) => v ? new Date(v).toLocaleString('pt-BR') : '—';
+        const logs: Livre[] = d.logs_demanda || [];
+        const fmt = (v: unknown) => v ? new Date(v as string).toLocaleString('pt-BR') : '—';
         const emAndamento = d.status === 'Em Andamento';
         const pausado = !!d.pausado || fora;
         const seg = emAndamento && d.data_inicio
