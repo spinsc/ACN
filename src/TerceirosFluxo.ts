@@ -136,6 +136,30 @@ export const ROTULO_DA_LIGACAO: Record<string, string> = { op: 'OP', os: 'OS', d
 export const rotuloDaLigacao = (s: Pick<ServicoDeTerceiro, 'ligacao_tipo' | 'ligacao_rotulo'>): string =>
   (s.ligacao_tipo ? `${ROTULO_DA_LIGACAO[s.ligacao_tipo] || s.ligacao_tipo}${s.ligacao_rotulo ? ' ' + s.ligacao_rotulo : ''}` : 'Sem ligação');
 
+/** O título do cartão (pedido do usuário em 01/12/2026, para achar na hora de juntar vários serviços numa nota só): "TS-00290 - A1742.2611/01" (o número do serviço e o da OP ou da OS que ele atende). Serviço avulso fica só com o número. */
+export const tituloDoServico = (s: Pick<ServicoDeTerceiro, 'numero' | 'ligacao_rotulo'>): string =>
+  (s.ligacao_rotulo ? `${s.numero} - ${s.ligacao_rotulo}` : s.numero);
+
+/** Os números dos serviços de um cartão de grupo: "TS-00290 a TS-00294" quando seguem um atrás do outro; senão os três primeiros e "+N". */
+export function numerosDoGrupo(servicos: Pick<ServicoDeTerceiro, 'numero'>[]): string {
+  const lista = servicos.map(s => String(s.numero || '')).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+  if (lista.length === 0) return '';
+  if (lista.length === 1) return lista[0];
+  const n = (t: string) => Number((/(\d+)$/.exec(t) || [])[1]);
+  const seguidos = lista.every((t, i) => i === 0 || n(t) === n(lista[i - 1]) + 1);
+  if (seguidos) return `${lista[0]} ${lista.length === 2 ? 'e' : 'a'} ${lista[lista.length - 1]}`;
+  return lista.length <= 3 ? lista.join(', ') : `${lista.slice(0, 3).join(', ')} +${lista.length - 3}`;
+}
+
+/** Uma cor fixa (0 a 11) para cada tipo de serviço que o módulo já tem, para o mesmo tipo ter a mesma cor em toda tela; tipo novo cai na cor 11. */
+const COR_DOS_TIPOS: Record<string, number> = {
+  pelicula: 0, plotagem: 1, pintura: 2, 'pintura eletrostatica': 3, lavagem: 4, funilaria: 5, mecanica: 6, 'corte e dobra': 7, blindagem: 8, outro: 9, 'adaptacao externa': 10,
+};
+export function corDoTipo(nome: string | null | undefined): number {
+  const t = String(nome || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  return t in COR_DOS_TIPOS ? COR_DOS_TIPOS[t] : 11;   // tipo que o Admin criar depois: cinza azulado, até alguém escolher uma cor fixa para ele aqui
+}
+
 // ═══ DATAS (texto AAAA-MM-DD; nunca `new Date(texto)` para o dia: a meia-noite de Londres é o dia anterior no Brasil) ══════════════════════════════
 const meioDia = (iso: string): number => new Date(`${String(iso).slice(0, 10)}T12:00:00`).getTime();
 export const diasEntreDatas = (de: string, ate: string): number => Math.round((meioDia(ate) - meioDia(de)) / 86400000);

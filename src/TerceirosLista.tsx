@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { MenuAcoes, Selo } from './Interface';
 import { rotuloDaSituacao, colunaDoServico, rotuloDaLigacao, selosDoServico, movimentosDoServico, dataDeReferencia, reaisDoServico, textoDaDiferenca, veiculoParaMostrar, veiculoSemDado, textoDasPecas, rotuloDasPecas } from './TerceirosFluxo';
 import { itensDoMenu, extrasDoServico } from './TerceirosAcoes';
-import { SelosDoServico, textoDoDia } from './TerceirosPecas';
+import { SelosDoServico, EtiquetaDoTipo, textoDoDia } from './TerceirosPecas';
 import { CaixaDeMarcar, podeMarcarParaPagamento } from './TerceirosPagamentoLote';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
@@ -84,7 +84,7 @@ export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques
                 <tr key={s.id} className={'acn-terc-linha' + (marcados?.has(s.id) ? ' marcada' : '')} data-servico={s.id} onClick={() => aoAbrir(s)}>
                   {aoMarcar && <td className="acn-terc-col-marcar">{podeMarcarParaPagamento(s) && <CaixaDeMarcar marcado={!!marcados?.has(s.id)} rotulo={`Marcar o serviço ${s.numero} para o pagamento`} aoMudar={m => aoMarcar([s], m)} />}</td>}
                   <td className="acn-num"><strong>{s.numero}</strong></td>
-                  <td>{tipo?.nome || '—'}</td>
+                  <td>{tipo ? <EtiquetaDoTipo nome={tipo.nome} /> : '—'}</td>
                   <td className="acn-terc-celula-desc" title={s.descricao}>
                     {s.descricao}
                     {textoDasPecas(s) && <div className="acn-fraco acn-terc-celula-pecas" title={`${rotuloDasPecas(tipo)}: ${textoDasPecas(s)}`}>{rotuloDasPecas(tipo)}: {textoDasPecas(s)}</div>}

@@ -5,14 +5,14 @@
 import React, { useRef, useState } from 'react';
 import { mdiLinkVariant, mdiAccountWrenchOutline, mdiCalendarOutline, mdiClipboardTextOutline, mdiCarOutline } from '@mdi/js';
 import Icone from './Icone';
-import { MenuAcoes, Tag } from './Interface';
+import { MenuAcoes } from './Interface';
 import { mostrarAviso } from './Feedback';
 import {
   COLUNAS_TERCEIROS, COLUNA_CANCELADO, cartoesDaColuna, colunaDoQuadro, ehColunaDePagamento, movimentosDoServico, movimentoParaAColuna, selosDoServico, rotuloDaLigacao, diasNaColunaDoServico, reaisDoServico,
-  veiculoParaMostrar, veiculoSemDado, resumoDosVeiculos, textoDasPecas, rotuloDasPecas,
+  veiculoParaMostrar, veiculoSemDado, resumoDosVeiculos, textoDasPecas, rotuloDasPecas, tituloDoServico, numerosDoGrupo,
 } from './TerceirosFluxo';
 import { itensDoMenu, movimentosEmComum, extrasDoServico } from './TerceirosAcoes';
-import { SelosDoServico, juntarSelos, textoDoDia } from './TerceirosPecas';
+import { SelosDoServico, EtiquetaDoTipo, juntarSelos, textoDoDia } from './TerceirosPecas';
 import { CaixaDeMarcar, podeMarcarParaPagamento } from './TerceirosPagamentoLote';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ServicoDeTerceiro, SituacaoDoServico } from './TerceirosFluxo';
@@ -45,7 +45,7 @@ function CartaoDeServico({ s, tipo, prestador, selos, verValor, currentUser, aoA
       onClick={() => aoAbrir(s)}
       onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) aoAbrir(s); }}>
       <div className="acn-terc-card-cab">
-        <div className="acn-terc-card-id">{aoMarcar && podeMarcarParaPagamento(s) && <CaixaDeMarcar marcado={!!marcados?.has(s.id)} rotulo={`Marcar o serviço ${s.numero} para o pagamento`} aoMudar={m => aoMarcar([s], m)} />}<strong>{s.numero}</strong><Tag>{tipo?.nome || 'Tipo removido'}</Tag></div>
+        <div className="acn-terc-card-id">{aoMarcar && podeMarcarParaPagamento(s) && <CaixaDeMarcar marcado={!!marcados?.has(s.id)} rotulo={`Marcar o serviço ${s.numero} para o pagamento`} aoMudar={m => aoMarcar([s], m)} />}<strong title={`Serviço ${s.numero}${s.ligacao_rotulo ? ' · ' + rotuloDaLigacao(s) : ''}`}>{tituloDoServico(s)}</strong><EtiquetaDoTipo nome={tipo?.nome} /></div>
         <MenuAcoes rotulo={`Ações do serviço ${s.numero}`} itens={itensDoMenu(movs, m => aoMover(m, [s]), extrasDoServico([s], { aoAbrir: () => aoAbrir(s), aoAbrirOrdem, aoImprimir }))} />
       </div>
       <p className="acn-terc-card-desc">{s.descricao}</p>
@@ -91,9 +91,10 @@ function CartaoDeGrupo({ cartao, tipo, prestador, selos, verValor, tipoDe, curre
       onClick={() => aoAbrirGrupo(cartao)}
       onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) aoAbrirGrupo(cartao); }}>
       <div className="acn-terc-card-cab">
-        <div className="acn-terc-card-id">{aoMarcar && pagaveis.length > 0 && <CaixaDeMarcar marcado={pagaveis.every((x) => marcados?.has(x.id))} parcial={pagaveis.some((x) => marcados?.has(x.id))} rotulo={`Marcar os ${pagaveis.length} carros a pagar deste cartão`} aoMudar={m => aoMarcar(pagaveis, m)} />}<strong>{servicos.length} carros</strong><Tag>{tipo?.nome || 'Tipo removido'}</Tag></div>
+        <div className="acn-terc-card-id">{aoMarcar && pagaveis.length > 0 && <CaixaDeMarcar marcado={pagaveis.every((x) => marcados?.has(x.id))} parcial={pagaveis.some((x) => marcados?.has(x.id))} rotulo={`Marcar os ${pagaveis.length} carros a pagar deste cartão`} aoMudar={m => aoMarcar(pagaveis, m)} />}<strong>{servicos.length} carros</strong><EtiquetaDoTipo nome={tipo?.nome} /></div>
         <MenuAcoes rotulo={`Ações dos ${servicos.length} serviços`} itens={itensDoMenu(movs, m => aoMover(m, servicos), extrasDoServico(servicos, { aoAbrir: () => aoAbrirGrupo(cartao), aoAbrirOrdem, aoImprimir }))} />
       </div>
+      <div className="acn-terc-card-numeros" title="Números dos serviços deste cartão">{numerosDoGrupo(servicos)}</div>
       <p className="acn-terc-card-desc">{base.descricao}</p>
       {resumoDosVeiculos(servicos) && <div className={'acn-terc-card-veic' + (servicos.some((s: any) => s.veiculo_nao_lido) ? ' nao-lido' : servicos.every(veiculoSemDado) ? ' sem-dado' : '')} title="Veículos"><Icone path={mdiCarOutline} size={13} />{resumoDosVeiculos(servicos)}</div>}
       {textoDasPecas(base) && <div className="acn-terc-card-pecas" title={`${rotuloDasPecas(tipo)}: ${textoDasPecas(base)}`}><strong>{rotuloDasPecas(tipo)}:</strong> {textoDasPecas(base)}</div>}

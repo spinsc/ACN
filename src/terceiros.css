@@ -55,6 +55,14 @@ html body .modal-box.acn-modal-cadastro.acn-terc-box-p { width: min(520px, 95vw)
 .acn-terc-card-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .acn-terc-card-id { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .acn-terc-card-id strong { font-size: 13px; overflow-wrap: anywhere; color: var(--acn-ink); }
+/* 01/12/2026: etiqueta pequena do tipo de serviço, uma cor por tipo (o tipo escolhe a cor pelo nome: `corDoTipo`); no escuro as cores ficam escuras com letra clara */
+.acn-terc-tipo { --h: 210; display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; background: hsl(var(--h) 70% 92%); color: hsl(var(--h) 60% 26%); border: 1px solid hsl(var(--h) 55% 78%); }
+.acn-terc-tipo.t0 { --h: 210; } .acn-terc-tipo.t1 { --h: 145; } .acn-terc-tipo.t2 { --h: 28; } .acn-terc-tipo.t3 { --h: 280; }
+.acn-terc-tipo.t4 { --h: 185; } .acn-terc-tipo.t5 { --h: 340; } .acn-terc-tipo.t6 { --h: 50; } .acn-terc-tipo.t7 { --h: 240; }
+.acn-terc-tipo.t8 { --h: 0; } .acn-terc-tipo.t9 { --h: 100; } .acn-terc-tipo.t10 { --h: 320; } .acn-terc-tipo.t11 { --h: 215; }
+.acn-terc-tipo.t11 { filter: saturate(.35); }
+body.dark .acn-terc-tipo { background: hsl(var(--h) 40% 20%); color: hsl(var(--h) 75% 86%); border-color: hsl(var(--h) 35% 34%); }
+.acn-terc-card-numeros { font-size: 12px; font-weight: 600; color: var(--acn-ink); overflow-wrap: anywhere; }
 .acn-terc-card-desc { margin: 0; color: var(--acn-text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .acn-terc-card-lig { display: flex; align-items: center; gap: 4px; color: var(--acn-muted); overflow-wrap: anywhere; }
 /* 26/11/2026: o veículo e o que será feito nele (peças) aparecem no cartão; veículo que não foi lido é vermelho (alerta), nunca "sem veículo" */
