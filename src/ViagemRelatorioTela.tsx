@@ -2,7 +2,7 @@
 // VIAGENS — a tela do relatório de custo real × orçado (04/11/2026). A conta está em ViagemRelatorio.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useMemo } from 'react';
-import { Chips, Faixa, Selo, hojeISO } from './Interface';
+import { Chips, BotaoLink, Faixa, Selo, hojeISO } from './Interface';
 import { fmtReais, fmtKm } from './ViagemCalculo';
 import { resumoDosCustos, rotuloDoMes, type PeriodoDoRelatorio } from './ViagemRelatorio';
 
@@ -25,7 +25,7 @@ export default function RelatorioDeCustos({ viagens, aoAbrir }: any) {
       {r.semCusto.length > 0 && (
         <Faixa tom="erro">
           <strong>{r.semCusto.length} viagem(ns) finalizada(s) sem custo real lançado.</strong> A prestação de contas ainda não chegou ao Financeiro:{' '}
-          {r.semCusto.slice(0, 6).map((v, i: number) => <React.Fragment key={v.id}>{i > 0 && ', '}<button type="button" className="acn-vg-vinc-abrir" onClick={() => aoAbrir(v)}>{v.titulo}</button></React.Fragment>)}
+          {r.semCusto.slice(0, 6).map((v, i: number) => <React.Fragment key={v.id}>{i > 0 && ', '}<BotaoLink onClick={() => aoAbrir(v)}>{v.titulo}</BotaoLink></React.Fragment>)}
           {r.semCusto.length > 6 && ` e mais ${r.semCusto.length - 6}`}.
         </Faixa>
       )}

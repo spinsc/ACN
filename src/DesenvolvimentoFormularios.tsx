@@ -11,7 +11,9 @@ import { bancoDesenvolvimento as supabase } from './banco';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { lerPaginado } from './LerPaginado';
 import { itensAtivosDoCatalogo } from './ConfigEstrutura';
-import { Botao, Selo, Faixa, hojeISO, SelectBusca, type Familia } from './Interface';
+import { Botao, BotaoTirar, Selo, Faixa, hojeISO, SelectBusca, type Familia } from './Interface';
+import { mostrarAviso } from './Feedback';
+import { explicarErroDoBanco } from './ErroDoBanco';
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { lerValorDigitado } from './LerValor';
 import {
@@ -20,7 +22,7 @@ import {
   RESULTADOS_TESTE, SITUACOES_NORMA, requisitosSemTeste, riscosSemTeste, normasSemResposta,
   custoRealContra, ITENS_DE_ACABAMENTO, RESULTADOS_UNIDADE,
 } from './DesenvolvimentoModelo';
-import { mdiPlus, mdiClose, mdiContentSaveOutline, mdiPaperclip } from '@mdi/js';
+import { mdiPlus, mdiContentSaveOutline, mdiPaperclip } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
 
 const novoId = () => Math.random().toString(36).slice(2, 8);
@@ -45,7 +47,7 @@ function EditorLista({ id, inicial, onSalvar, onCancelar, ocupado }: any) {
             </select>
           )}
           {id === 'similares' && <input className="acn-input acn-dev-form-link" aria-label={`Link do similar ${n + 1}`} placeholder="Link (opcional)" value={it.link || ''} onChange={e => mudar(n, 'link', e.target.value)} />}
-          <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar ${rotulo.toLowerCase()} ${n + 1}`} title="Tirar" onClick={() => setItens(l => l.filter((_, i) => i !== n))}><Icone path={mdiClose} size={15} /></button>
+          <BotaoTirar rotulo={`Tirar ${rotulo.toLowerCase()} ${n + 1}`} onClick={() => setItens(l => l.filter((_, i) => i !== n))} />
         </div>
       ))}
       <div><Botao pequeno icone={mdiPlus} onClick={() => setItens(l => [...l, { id: novoId(), texto: '', prioridade: 'obrigatorio', link: '' }])}>Adicionar {rotulo.toLowerCase()}</Botao></div>
@@ -91,7 +93,7 @@ function EditorMeta({ inicial, onSalvar, onCancelar, ocupado }: any) {
   const [qtd, setQtd] = useState(inicial?.quantidade ? String(inicial.quantidade) : '');
   const salvar = () => {
     const c = lerValorDigitado(custo);
-    if (c.invalido) { alert('O custo alvo não parece um valor em reais. Escreva, por exemplo, 1.250,00.'); return; }
+    if (c.invalido) { mostrarAviso('O custo alvo não parece um valor em reais. Escreva, por exemplo, 1.250,00.'); return; }
     onSalvar({ custo_alvo: c.valor ?? null, prazo, quantidade: qtd.trim() ? Number(qtd.replace(/\D/g, '')) || null : null });
   };
   return (
@@ -134,7 +136,7 @@ function EditorConceitos({ inicial, onSalvar, onCancelar, ocupado }: any) {
           <select className="acn-input acn-dev-form-prio" aria-label={`Peso do critério ${n + 1}`} value={k.peso} onChange={e => mudarCrit(n, 'peso', Number(e.target.value))}>
             {[1, 2, 3, 4, 5].map(p => <option key={p} value={p}>Peso {p}</option>)}
           </select>
-          <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar critério ${n + 1}`} title="Tirar" onClick={() => { setCriterios(l => l.filter((_, i) => i !== n)); }}><Icone path={mdiClose} size={15} /></button>
+          <BotaoTirar rotulo={`Tirar critério ${n + 1}`} onClick={() => { setCriterios(l => l.filter((_, i) => i !== n)); }} />
         </div>
       ))}
       <div className="acn-dev-acoes">
@@ -150,7 +152,7 @@ function EditorConceitos({ inicial, onSalvar, onCancelar, ocupado }: any) {
             <div className="acn-dev-form-linha">
               <input className="acn-input" aria-label={`Nome do conceito ${n + 1}`} placeholder="Ex: chapa dobrada e soldada" value={c.nome} onChange={e => mudarConc(n, 'nome', e.target.value)} />
               {p && criterios.length > 0 && <Selo familia={p.pontos === melhor && conceitos.length > 1 ? 'ok' : 'neutro'} ponto={false}>{p.pontos} de {p.maximo} pontos</Selo>}
-              <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar conceito ${n + 1}`} title="Tirar" onClick={() => setConceitos(l => l.filter((_, i) => i !== n))}><Icone path={mdiClose} size={15} /></button>
+              <BotaoTirar rotulo={`Tirar conceito ${n + 1}`} onClick={() => setConceitos(l => l.filter((_, i) => i !== n))} />
             </div>
             <textarea className="acn-input" rows={2} aria-label={`Descrição do conceito ${n + 1}`} placeholder="Como seria, prós e contras" value={c.descricao || ''} onChange={e => mudarConc(n, 'descricao', e.target.value)} />
             {criterios.filter(k => k.nome.trim()).length > 0 && (
@@ -221,13 +223,13 @@ function EditorDesenhos({ inicial, onSalvar, onCancelar, ocupado, enviar }: any)
   const proxima = letraDaRevisao(revisoes.length);
   const registrar = async () => {
     if (enviando) return;
-    if (!descricao.trim()) { alert('Escreva o que mudou nesta revisão.'); return; }
-    if (!arquivos.length) { alert('Anexe ao menos um arquivo do desenho desta revisão.'); return; }
+    if (!descricao.trim()) { mostrarAviso('Escreva o que mudou nesta revisão.'); return; }
+    if (!arquivos.length) { mostrarAviso('Anexe ao menos um arquivo do desenho desta revisão.'); return; }
     setEnviando(true);
     try {
       const { enviados, falhas } = await enviar(arquivos);
       // revisão com arquivo faltando seria uma revisão incompleta guardada para sempre: só registra se TODOS subiram
-      if (falhas.length) { alert('Não foi possível anexar estes arquivos, e a revisão não foi registrada:\n\n' + falhas.join('\n')); return; }
+      if (falhas.length) { mostrarAviso('Não foi possível anexar estes arquivos, e a revisão não foi registrada:\n\n' + falhas.join('\n')); return; }
       await onSalvar({ revisoes: [...revisoes, { id: novoId(), descricao, anexos: enviados.map((a: any) => ({ nome: a.nome, url: a.url })) }] });
     } finally { setEnviando(false); }
   };
@@ -281,7 +283,7 @@ function EditorBom({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) {
     for (const [n, l] of linhas.entries()) {
       if (!l.item.trim()) continue;
       const q = lerValorDigitado(l.quantidade), c = lerValorDigitado(l.custo_unit);
-      if (q.invalido || c.invalido) { alert(`Na linha ${n + 1} ("${l.item}") a quantidade ou o custo não parecem números. Escreva, por exemplo, 2,5 ou 1.250,00.`); return; }
+      if (q.invalido || c.invalido) { mostrarAviso(`Na linha ${n + 1} ("${l.item}") a quantidade ou o custo não parecem números. Escreva, por exemplo, 2,5 ou 1.250,00.`); return; }
       convertidas.push({ id: l.id, item: l.item, unidade: l.unidade, quantidade: q.valor ?? null, custo_unit: c.valor ?? null });
     }
     onSalvar({ linhas: convertidas, justificativa: just });
@@ -296,7 +298,7 @@ function EditorBom({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) {
           <input className="acn-input acn-dev-bom-un" aria-label={`Unidade do material ${n + 1}`} placeholder="un" value={l.unidade} onChange={e => mudar(n, 'unidade', e.target.value)} />
           <CampoMoeda className="acn-input acn-dev-bom-num" aria-label={`Custo unitário do material ${n + 1}`} placeholder="R$ un." value={l.custo_unit} onChange={reais => mudar(n, 'custo_unit', reais)} />
           <span className="acn-ajuda acn-dev-bom-sub">{brl((lido(l.quantidade) || 0) * (lido(l.custo_unit) || 0))}</span>
-          <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar material ${n + 1}`} title="Tirar" onClick={() => setLinhas(ls => ls.filter((_, i) => i !== n))}><Icone path={mdiClose} size={15} /></button>
+          <BotaoTirar rotulo={`Tirar material ${n + 1}`} onClick={() => setLinhas(ls => ls.filter((_, i) => i !== n))} />
         </div>
       ))}
       <div><Botao pequeno icone={mdiPlus} onClick={() => setLinhas(ls => [...ls, { id: novoId(), item: '', unidade: '', quantidade: '', custo_unit: '' }])}>Adicionar material</Botao></div>
@@ -333,7 +335,7 @@ function EditorRiscos({ inicial, onSalvar, onCancelar, ocupado }: any) {
             <div className="acn-dev-form-linha">
               <input className="acn-input" aria-label={`Risco ${n + 1}`} placeholder="O que pode dar errado" value={r.descricao} onChange={e => mudar(n, 'descricao', e.target.value)} />
               <Selo familia={FAMILIA_RISCO[nivel]} ponto={false}>{ROTULO_RISCO[nivel]} ({pontos})</Selo>
-              <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar risco ${n + 1}`} title="Tirar" onClick={() => setItens(l => l.filter((_, i) => i !== n))}><Icone path={mdiClose} size={15} /></button>
+              <BotaoTirar rotulo={`Tirar risco ${n + 1}`} onClick={() => setItens(l => l.filter((_, i) => i !== n))} />
             </div>
             <div className="acn-dev-notas">
               <label className="acn-dev-nota-campo"><span className="acn-ajuda">Gravidade</span>
@@ -384,7 +386,7 @@ function EditorRevisao({ demanda, inicial, onSalvar, onCancelar, ocupado }: any)
           <select className="acn-input acn-dev-form-prio" aria-label={`Área do participante ${n + 1}`} value={p.area} onChange={e => setParticipantes(l => l.map((x, i) => (i === n ? { ...x, area: e.target.value } : x)))}>
             {AREAS_REVISAO.map(a => <option key={a} value={a}>{a}</option>)}
           </select>
-          <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar participante ${n + 1}`} title="Tirar" onClick={() => setParticipantes(l => l.filter((_, i) => i !== n))}><Icone path={mdiClose} size={15} /></button>
+          <BotaoTirar rotulo={`Tirar participante ${n + 1}`} onClick={() => setParticipantes(l => l.filter((_, i) => i !== n))} />
         </div>
       ))}
       <div><Botao pequeno icone={mdiPlus} onClick={() => setParticipantes(l => [...l, { id: novoId(), nome: '', area: obrigatorias.find(a => !l.some(x => x.area === a)) || 'Engenharia' }])}>Adicionar participante</Botao></div>
@@ -393,7 +395,7 @@ function EditorRevisao({ demanda, inicial, onSalvar, onCancelar, ocupado }: any)
         <div key={p.id} className="acn-dev-form-linha">
           <input className="acn-input" aria-label={`Ponto ${n + 1}`} placeholder="Ex: trocar o parafuso por um de aço inox" value={p.texto} onChange={e => setPontos(l => l.map((x, i) => (i === n ? { ...x, texto: e.target.value } : x)))} />
           <label className="acn-dev-form-nenhum"><input type="checkbox" aria-label={`Ponto ${n + 1} resolvido`} checked={!!p.resolvido} onChange={e => setPontos(l => l.map((x, i) => (i === n ? { ...x, resolvido: e.target.checked } : x)))} /> Resolvido</label>
-          <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar ponto ${n + 1}`} title="Tirar" onClick={() => setPontos(l => l.filter((_, i) => i !== n))}><Icone path={mdiClose} size={15} /></button>
+          <BotaoTirar rotulo={`Tirar ponto ${n + 1}`} onClick={() => setPontos(l => l.filter((_, i) => i !== n))} />
         </div>
       ))}
       <div><Botao pequeno icone={mdiPlus} onClick={() => setPontos(l => [...l, { id: novoId(), texto: '', resolvido: false }])}>Adicionar ponto</Botao></div>
@@ -414,7 +416,7 @@ function CampoDeFotos({ fotos, onChange, enviar, rotulo }: any) {
     setEnviando(true);
     try {
       const { enviados, falhas } = await enviar(files);
-      if (falhas.length) alert('Não foi possível anexar estes arquivos:\n\n' + falhas.join('\n'));
+      if (falhas.length) mostrarAviso('Não foi possível anexar estes arquivos:\n\n' + falhas.join('\n'));
       if (enviados.length) onChange([...(fotos || []), ...enviados.map((a: any) => ({ nome: a.nome, url: a.url }))]);
     } finally { setEnviando(false); if (ref.current) ref.current.value = ''; }
   };
@@ -425,7 +427,7 @@ function CampoDeFotos({ fotos, onChange, enviar, rotulo }: any) {
           {fotos.map((a: any, i: number) => (
             <span key={i} className="acn-dev-anexo-grupo">
               {a.url ? <LinkDeArquivo valor={a.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo> : <span className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {a.nome}</span>}
-              <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar ${a.nome}`} title="Tirar" onClick={() => onChange(fotos.filter((_: any, k: number) => k !== i))}><Icone path={mdiClose} size={13} /></button>
+              <BotaoTirar rotulo={`Tirar ${a.nome}`} onClick={() => onChange(fotos.filter((_: any, k: number) => k !== i))} tamanho={13} />
             </span>
           ))}
         </div>
@@ -447,7 +449,7 @@ function EditorPrototipos({ demanda, inicial, onSalvar, onCancelar, ocupado, env
     const prontos: any[] = [];
     for (const [n, p] of itens.entries()) {
       const h = num(p.horas), c = num(p.custo);
-      if (h === 'invalido' || c === 'invalido') { alert(`No protótipo ${n + 1}, as horas ou o custo não parecem números. Escreva, por exemplo, 3,5.`); return; }
+      if (h === 'invalido' || c === 'invalido') { mostrarAviso(`No protótipo ${n + 1}, as horas ou o custo não parecem números. Escreva, por exemplo, 3,5.`); return; }
       prontos.push({ ...p, horas: h, custo: c });
     }
     onSalvar({ itens: prontos });
@@ -464,7 +466,7 @@ function EditorPrototipos({ demanda, inicial, onSalvar, onCancelar, ocupado, env
               {revs.map((r: string) => <option key={r} value={r}>Rev {r}</option>)}
             </select>
             <input type="date" className="acn-input acn-dev-form-prio" aria-label={`Data do protótipo ${n + 1}`} value={p.data || ''} onChange={e => mudar(n, 'data', e.target.value)} />
-            <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar protótipo ${n + 1}`} title="Tirar" onClick={() => setItens(l => l.filter((_, i) => i !== n))}><Icone path={mdiClose} size={15} /></button>
+            <BotaoTirar rotulo={`Tirar protótipo ${n + 1}`} onClick={() => setItens(l => l.filter((_, i) => i !== n))} />
           </div>
           {p.rev_desenho && vigente && p.rev_desenho !== vigente && <div className="acn-ajuda atencao">Este protótipo foi feito na Rev {p.rev_desenho}; o desenho hoje está na Rev {vigente}.</div>}
           <textarea className="acn-input" rows={2} aria-label={`O que foi feito no protótipo ${n + 1}`} placeholder="O que foi feito e como saiu" value={p.descricao} onChange={e => mudar(n, 'descricao', e.target.value)} />
@@ -542,7 +544,7 @@ function EditorProblemas({ demanda, inicial, onSalvar, onCancelar, ocupado }: an
               <option value="">Protótipo…</option>
               {prototipos.map((pt: any) => <option key={pt.id} value={pt.id}>{pt.numero}</option>)}
             </select>
-            <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar problema ${n + 1}`} title="Tirar" onClick={() => setItens(l => l.filter((_, i) => i !== n))}><Icone path={mdiClose} size={15} /></button>
+            <BotaoTirar rotulo={`Tirar problema ${n + 1}`} onClick={() => setItens(l => l.filter((_, i) => i !== n))} />
           </div>
           <input className="acn-input" aria-label={`Ação do problema ${n + 1}`} placeholder="O que foi feito a respeito *" value={p.acao || ''} onChange={e => mudar(n, 'acao', e.target.value)} />
           <div className="acn-dev-form-linha">
@@ -580,7 +582,7 @@ function EditorTestes({ demanda, inicial, onSalvar, onCancelar, ocupado }: any) 
             <select className="acn-input acn-dev-form-prio" aria-label={`Resultado do teste ${n + 1}`} value={t.resultado} onChange={e => mudar(n, 'resultado', e.target.value)}>
               {Object.entries(RESULTADOS_TESTE).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
             </select>
-            <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar teste ${n + 1}`} title="Tirar" onClick={() => setTestes(l => l.filter((_, i) => i !== n))}><Icone path={mdiClose} size={15} /></button>
+            <BotaoTirar rotulo={`Tirar teste ${n + 1}`} onClick={() => setTestes(l => l.filter((_, i) => i !== n))} />
           </div>
           <div className="acn-dev-form-linha">
             <select className="acn-input" aria-label={`Requisito do teste ${n + 1}`} value={t.requisito_id || ''} onChange={e => mudar(n, 'requisito_id', e.target.value)}>
@@ -660,7 +662,7 @@ function ListaDeTextos({ itens, onChange, rotulo, placeholder }: any) {
       {itens.map((it: any, n: number) => (
         <div key={it.id} className="acn-dev-form-linha">
           <input className="acn-input" aria-label={`${rotulo} ${n + 1}`} placeholder={placeholder} value={it.texto} onChange={e => mudar(n, e.target.value)} />
-          <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar ${rotulo.toLowerCase()} ${n + 1}`} title="Tirar" onClick={() => onChange(itens.filter((_: any, i: number) => i !== n))}><Icone path={mdiClose} size={15} /></button>
+          <BotaoTirar rotulo={`Tirar ${rotulo.toLowerCase()} ${n + 1}`} onClick={() => onChange(itens.filter((_: any, i: number) => i !== n))} />
         </div>
       ))}
       <div><Botao pequeno icone={mdiPlus} onClick={() => onChange([...itens, { id: novoId(), texto: '' }])}>Adicionar {rotulo.toLowerCase()}</Botao></div>
@@ -675,7 +677,7 @@ async function lerEstruturaDoItem(itemId: string, veiculoIds: string[]) {
     const linhas = await lerPaginado(() => supabase.from('veiculo_item_materiais').select('veiculo_id').eq('item_id', itemId).in('veiculo_id', veiculoIds).order('id'));
     return new Set<string>(linhas.map((l) => String(l.veiculo_id)));
   } catch (e: any) {
-    alert(`Não foi possível conferir a estrutura de instalação no banco (${e?.message || 'falha'}). Nada foi assumido.`);
+    mostrarAviso(`Não foi possível conferir a estrutura de instalação no banco (${e?.message || 'falha'}). Nada foi assumido.`);
     return null;
   }
 }
@@ -687,13 +689,21 @@ function EditorCatalogo({ demanda, inicial, onSalvar, onCancelar, ocupado }: any
   const [lista, setLista] = useState<any[]>((inicial?.veiculos || []).map((v: any) => ({ ...v })));
   const [dispensa, setDispensa] = useState(inicial?.dispensa || '');
   const [conferindo, setConferindo] = useState(false);
+  const [veiculosErro, setVeiculosErro] = useState('');
+  const [leituraVeiculos, setLeituraVeiculos] = useState(0);
   useEffect(() => {
     let vivo = true;
     itensAtivosDoCatalogo('id,codigo,nome').then(l => { if (vivo) setItens(l); });
-    lerPaginado(() => supabase.from('veiculos').select('id,nome_exibicao').eq('ativo', true).order('nome_exibicao').order('id'))
-      .then(l => { if (vivo) setVeiculos(l); }).catch(() => { if (vivo) setVeiculos([]); });
     return () => { vivo = false; };
   }, []);
+  // 12e103 (7.x, 01/12/2026): a leitura recusada virava "lista vazia" calada (a pessoa achava que não havia veículo cadastrado); agora diz que não leu e deixa tentar de novo
+  useEffect(() => {
+    let vivo = true;
+    setVeiculos(null); setVeiculosErro('');
+    lerPaginado(() => supabase.from('veiculos').select('id,nome_exibicao').eq('ativo', true).order('nome_exibicao').order('id'))
+      .then(l => { if (vivo) setVeiculos(l); }).catch(e => { if (vivo) { setVeiculos([]); setVeiculosErro(explicarErroDoBanco(e)); } });
+    return () => { vivo = false; };
+  }, [leituraVeiculos]);
   const item = (itens || []).find(i => String(i.id) === String(itemId));
   const nomeDoItem = item?.nome || inicial?.item_nome || '';
   const conferir = async (): Promise<any[] | null> => {
@@ -729,10 +739,11 @@ function EditorCatalogo({ demanda, inicial, onSalvar, onCancelar, ocupado }: any
           <strong className="acn-dev-norma-texto">{v.nome}</strong>
           <Selo familia={v.estrutura === true ? 'ok' : v.estrutura === false ? 'erro' : 'neutro'} ponto={false}>{v.estrutura === true ? 'Estrutura cadastrada' : v.estrutura === false ? 'Sem estrutura' : 'Não conferida'}</Selo>
           {itemId && v.estrutura !== true && <Botao pequeno variante="discreto" onClick={() => abrirEstrutura(v)}>Cadastrar estrutura</Botao>}
-          <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar veículo ${n + 1}`} title="Tirar" onClick={() => setLista(l => l.filter((_, i) => i !== n))}><Icone path={mdiClose} size={15} /></button>
+          <BotaoTirar rotulo={`Tirar veículo ${n + 1}`} onClick={() => setLista(l => l.filter((_, i) => i !== n))} />
         </div>
       ))}
-      {veiculos === null ? <div className="acn-ajuda">Carregando os veículos…</div>
+      {veiculosErro ? <Faixa tom="erro" acao={<Botao pequeno onClick={() => setLeituraVeiculos(x => x + 1)}>Tentar de novo</Botao>}>Não foi possível ler a lista de veículos ({veiculosErro}). Sem ela não dá para acrescentar um veículo de aplicação.</Faixa>
+        : veiculos === null ? <div className="acn-ajuda">Carregando os veículos…</div>
         : <SelectBusca opcoes={veiculos.filter(v => !lista.some(x => String(x.id) === String(v.id))).map(v => ({ valor: String(v.id), rotulo: v.nome_exibicao }))} valor={null} placeholder="Acrescentar veículo de aplicação…"
           onChange={vid => { const v = veiculos.find(x => String(x.id) === vid); if (v) setLista(l => [...l, { id: String(v.id), nome: v.nome_exibicao, estrutura: null, verificado_em: '' }]); }} />}
       <div className="acn-dev-acoes">
@@ -754,7 +765,7 @@ function EditorMontagem({ inicial, onSalvar, onCancelar, ocupado }: any) {
       <ListaDeTextos itens={passos} onChange={setPassos} rotulo="Passo" placeholder="Ex: soldar o suporte na base" />
       <div className="acn-dev-campo-data"><label className="acn-label">Tempo de montagem (minutos)</label>
         <input className="acn-input" aria-label="Tempo de montagem" inputMode="decimal" placeholder="opcional" value={tempo} onChange={e => setTempo(e.target.value)} /></div>
-      <Rodape ocupado={ocupado} onSalvar={() => { const t = num(tempo); if (t === 'invalido') { alert('O tempo de montagem não parece um número.'); return; } onSalvar({ passos, tempo_min: t }); }} onCancelar={onCancelar} />
+      <Rodape ocupado={ocupado} onSalvar={() => { const t = num(tempo); if (t === 'invalido') { mostrarAviso('O tempo de montagem não parece um número.'); return; } onSalvar({ passos, tempo_min: t }); }} onCancelar={onCancelar} />
     </div>
   );
 }
@@ -801,7 +812,7 @@ function EditorCustoReal({ demanda, inicial, onSalvar, onCancelar, ocupado }: an
       {acima && <div><label className="acn-label">Por que o custo real ficou acima da meta *</label>
         <textarea className="acn-input" rows={2} aria-label="Justificativa do custo real" value={just} onChange={e => setJust(e.target.value)} /></div>}
       <textarea className="acn-input" rows={2} aria-label="Observação do custo real" placeholder="De onde vem o número (material, horas, perdas)" value={obs} onChange={e => setObs(e.target.value)} />
-      <Rodape ocupado={ocupado} onSalvar={() => { const r = lerValorDigitado(custo); if (r.invalido) { alert('O custo real não parece um valor em reais. Escreva, por exemplo, 1.250,00.'); return; } onSalvar({ custo_real: r.valor ?? null, justificativa: just, observacao: obs }); }} onCancelar={onCancelar} />
+      <Rodape ocupado={ocupado} onSalvar={() => { const r = lerValorDigitado(custo); if (r.invalido) { mostrarAviso('O custo real não parece um valor em reais. Escreva, por exemplo, 1.250,00.'); return; } onSalvar({ custo_real: r.valor ?? null, justificativa: just, observacao: obs }); }} onCancelar={onCancelar} />
     </div>
   );
 }

@@ -456,6 +456,11 @@ body.dark .acn-barra-selecao { background: #1e293b; border-color: #334155; color
 .acn-kcard h6 { margin: 0; font-size: 13px; line-height: 1.35; font-weight: 500; color: var(--acn-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .acn-kmeta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--acn-muted); min-width: 0; overflow-wrap: anywhere; }
 .acn-kmeta .dir-auto { margin-left: auto; }
+/* Kanban da Produção · 12e104 (01/12/2026): o que era `style` fixo no cartão e no quadro */
+.acn-kmeta .acn-pk-acoes { display: flex; gap: 2px; align-items: center; }
+.acn-kmeta .acn-num.acn-pk-atrasada { color: var(--acn-bad); font-weight: 500; }
+.acn-pk-lote-filhos { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+.acn-pk-quadro { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; align-items: flex-start; }
 body.dark .acn-kcol { background: #0f172a; }
 body.dark .acn-kcab { color: #f1f5f9; }
 body.dark .acn-kvazio { border-color: #334155; color: #94a3b8; }
@@ -2847,6 +2852,28 @@ body.dark .acn-crm-col-valor { color: #8fd3a5; }
 .acn-crm-card.abrivel .acn-crm-titulo:hover { color: var(--acn-brand); text-decoration: underline; }
 button.acn-crm-temp-btn { border: 0; background: none; padding: 0 2px; cursor: pointer; border-radius: 4px; color: var(--acn-muted); }
 button.acn-crm-temp-btn:hover { background: var(--acn-neutral-soft); }
+
+/* ── CRM · 12e102 (01/12/2026): os cinco botões crus do CRM viram `Botao` e `Chips` do guia, e os `style` fixos viram classe. As classes antigas só dão o tamanho e as cores do CRM por cima do guia. ── */
+.acn-crm-carregando { padding: 20px; color: var(--acn-muted); font-size: 11px; }
+html body .acn-rti.acn-crm-andamento-rti { font-size: 11px; }
+/* a janela da OP aberta de dentro do card fica acima do card (que está em 1100); a janela da OP sozinha fica em 1000 */
+.acn-crm-opl-sobre { position: relative; z-index: 2000; }
+/* o ponto do termômetro vai para a ponta da temperatura escolhida (antes era `left` solto na tela) */
+.acn-crm-termo-ponto[data-temp="frio"] { left: 0%; }
+.acn-crm-termo-ponto[data-temp="morno"] { left: 50%; }
+.acn-crm-termo-ponto[data-temp="quente"] { left: 100%; }
+/* botão da temperatura na linha de etiquetas do cartão: fica do tamanho da etiqueta, não dos 28 px do botão pequeno */
+html body .acn-b.acn-crm-temp-btn:not(#acn) { height: auto; width: auto; font-size: inherit; }
+/* as três pílulas da sub-etapa: o `Chips` centra o texto como o botão de antes */
+.acn-ksub button { justify-content: center; }
+/* "+ Adicionar" no fim da coluna: largura toda e borda tracejada, como antes */
+html body .acn-b.acn-kadd:not(#acn) { height: auto; width: 100%; padding: 6px 8px; background: transparent; border: 1px dashed #cfd7df; box-shadow: none; font: 400 12px var(--acn-font); color: var(--acn-muted); }
+html body.dark .acn-b.acn-kadd:not(#acn) { border-color: #334155; }
+html body .acn-b.acn-kadd:hover:not(:disabled):not(#acn) { background: var(--acn-surface); color: var(--acn-ink); }
+/* as três opções de temperatura: sem a sombra do botão secundário e na altura que tinham */
+html body .acn-b.acn-crm-temp-opc:not(#acn) { height: auto; box-shadow: none; padding: 7px 4px; border-width: 2px; font: 700 12px var(--acn-font); }
+html body .acn-b.acn-crm-temp-opc:not(.on):not(#acn) { background: var(--acn-surface); border-color: var(--acn-line); color: var(--acn-muted); }
+html body.dark .acn-b.acn-crm-temp-opc:not(.on):not(#acn) { background: #1e293b; border-color: #334155; }
 .acn-crm-orgao { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acn-crm-prox { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; color: var(--acn-info); min-width: 0; }
 .acn-crm-prox.hoje { color: var(--acn-warn); }
@@ -2908,7 +2935,6 @@ html body .acn-opl { position: relative; display: flex; flex-direction: column; 
 html body .acn-opl-compra:not(#acn) { white-space: normal; max-width: 100%; }
 .acn-opl-compra-nome { flex: 1 1 260px; font-weight: 700; color: var(--acn-info); min-width: 0; overflow-wrap: anywhere; }
 .acn-opl-compra-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; flex: 0 1 auto; font-size: 12px; font-weight: 600; }
-.acn-opl-link { border: 0; background: none; padding: 0; color: var(--acn-info); font-weight: 700; font-size: 13px; text-decoration: underline; cursor: pointer; text-align: left; }
 html body select.acn-opl-sel { padding: 3px 6px; font-weight: 700; }
 html body select.acn-opl-sel.pendente { border: 1.5px dashed var(--acn-warn); background: var(--acn-warn-soft); }
 .acn-opl-status-setor { padding-top: 6px; border-top: 1px dashed var(--acn-line); }
@@ -6036,8 +6062,18 @@ html body .modal-box.acn-modal-cadastro.acn-ht-jan { width: min(640px, 96vw); }
 .acn-dev-nota-edicao { display: flex; flex-direction: column; gap: 6px; }
 .acn-dev-nota-edicao textarea { width: 100%; resize: vertical; }
 .acn-dev-anexo-grupo { display: inline-flex; align-items: center; gap: 2px; }
-.acn-dev-anexo-x { display: inline-flex; border: 0; background: transparent; color: var(--acn-muted); cursor: pointer; padding: 2px; border-radius: var(--acn-r1); }
-.acn-dev-anexo-x:hover { color: var(--acn-bad); background: var(--acn-bad-soft); }
+/* 12e103: o "x" é o Botao do guia (BotaoTirar); as classes do guia só mudam o tamanho e a cor por cima */
+html body .acn-b.acn-dev-anexo-x:not(#acn) { display: inline-flex; width: auto; height: auto; min-width: 0; padding: 2px; border: 0; box-shadow: none; background: transparent; color: var(--acn-muted); border-radius: var(--acn-r1); }
+html body .acn-b.acn-dev-anexo-x:hover:not(:disabled):not(#acn) { color: var(--acn-bad); background: var(--acn-bad-soft); }
+/* BotaoLink · 12e105 (01/12/2026): texto sublinhado que é botão (guia, Interface.tsx). Substitui acn-ponto-link, acn-vg-vinc-abrir, acn-perm-link e acn-opl-link. */
+html body .acn-link-b:not(#acn) { display: inline; height: auto; min-height: 0; min-width: 0; max-width: 100%; margin: 0; padding: 0; border: 0; border-radius: 3px; box-shadow: none; background: transparent; color: var(--acn-info); font: 600 13px var(--acn-font); line-height: inherit; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; white-space: normal; overflow-wrap: anywhere; }
+html body .acn-link-b:not(#acn):hover:not(:disabled) { text-decoration-thickness: 2px; }
+html body .acn-link-b:not(#acn):focus-visible { outline: 2px solid var(--acn-brand); outline-offset: 2px; }
+html body .acn-link-b:not(#acn):disabled { opacity: .5; cursor: not-allowed; }
+html body .acn-link-b-texto:not(#acn) { color: var(--acn-ink); text-decoration-color: var(--acn-line); text-underline-offset: 3px; }
+html body .acn-link-b-texto:not(#acn):hover:not(:disabled) { text-decoration-color: currentColor; text-decoration-thickness: 1px; }
+html body .acn-link-b-p:not(#acn) { font-size: 11px; font-weight: 400; }
+body.dark .acn-link-b:not(#acn):focus-visible { outline-color: var(--acn-brand-ink); }
 .acn-dev-porta { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r2); }
 .acn-dev-porta-tit { font-size: 12px; font-weight: 700; color: var(--acn-muted); text-transform: uppercase; }
 .acn-dev-aprov { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
@@ -7319,7 +7355,6 @@ html body .modal-box.acn-modal-cadastro.acn-vg-frota { width: min(640px, 95vw); 
 .acn-vg-vincs { display: flex; flex-direction: column; gap: 6px; }
 .acn-vg-vinc-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .acn-vg-vinc { display: flex; align-items: center; gap: 8px; min-width: 0; }
-html body .acn-vg-vinc-abrir { border: 0; background: transparent; padding: 0; font: 600 13px var(--acn-font); color: var(--acn-brand-ink); text-decoration: underline; text-align: left; cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
 .acn-vg-valor { padding: 7px 0; font-weight: 700; color: var(--acn-ink); }
 .acn-vg-comparacao { margin-top: 10px; }
 .acn-vg-ligadas { padding: 4px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0; font-size: 12px; color: var(--acn-muted); }
@@ -7510,7 +7545,6 @@ html body .acn-mkt-linha1 .acn-selo { white-space: normal; max-width: 100%; over
 .acn-perm-ajuda-extra { color: var(--acn-muted); font-size: 11px; margin: 0 0 4px 27px; }
 .acn-perm-ajuda { color: var(--acn-muted); font-size: 12px; margin-top: 8px; }
 .acn-perm-grupo-botoes { display: flex; gap: 10px; margin-top: 2px; padding-left: 4px; }
-.acn-perm-link { background: none; border: 0; padding: 0; color: var(--acn-info); font-size: 11px; cursor: pointer; text-decoration: underline; }
 .acn-perm-lista { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .acn-perm-lista-abas { font-size: 12px; font-weight: 700; color: var(--acn-info); margin-right: 2px; }
 

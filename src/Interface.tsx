@@ -8,7 +8,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'reac
 import { createPortal } from 'react-dom';
 import Icone from './Icone';
 import { combinaBusca } from './SearchUtils';
-import { mdiDotsHorizontal, mdiAlertCircleOutline, mdiInformationOutline, mdiCheckCircleOutline, mdiAlertOutline, mdiCheck, mdiMenuDown } from '@mdi/js';
+import { mdiDotsHorizontal, mdiAlertCircleOutline, mdiInformationOutline, mdiCheckCircleOutline, mdiAlertOutline, mdiCheck, mdiMenuDown, mdiClose } from '@mdi/js';
 
 // ── Cabeçalho da tela: título, resumo em uma linha, ações à direita e abas ────
 export function CabecalhoTela({ titulo, subtitulo, acoes, abas }: {
@@ -116,6 +116,30 @@ export function Botao({ variante = 'secundario', pequeno, icone, children, class
     <button type={type} {...resto}
       className={`acn-b acn-b-${variante}${pequeno ? ' acn-b-p' : ''}${soIcone ? ' acn-b-icone' : ''}${className ? ' ' + className : ''}`}>
       {icone && <Icone path={icone} size={pequeno ? 15 : 16} />}
+      {children}
+    </button>
+  );
+}
+
+// ── O "x" que tira uma linha ou um anexo de uma lista (12e103, 01/12/2026) ────
+// Era um botão cru (`acn-dev-anexo-x`) copiado em 16 pontos do Desenvolvimento e da Garantia; agora é o Botao do guia, miúdo e discreto, que fica vermelho ao passar o mouse.
+// `rotulo` é o texto lido pelo leitor de tela ("Tirar requisito 2"); `titulo` é a dica ao passar o mouse.
+export function BotaoTirar({ rotulo, onClick, titulo = 'Tirar', tamanho = 15 }: { rotulo: string; onClick: () => void; titulo?: string; tamanho?: number }) {
+  return (
+    <Botao variante="discreto" pequeno className="acn-dev-anexo-x" aria-label={rotulo} title={titulo} onClick={onClick}>
+      <Icone path={mdiClose} size={tamanho} />
+    </Botao>
+  );
+}
+
+// ── Botão em forma de link (12e105, 01/12/2026) ───────────────────────────────
+// Texto sublinhado, sem caixa, que é um BOTÃO de verdade (Enter e Espaço funcionam, o leitor de tela o lê como botão): o nome da pessoa na tabela do Ponto, o "abrir" de um vínculo, "todas / nenhuma".
+// Era um botão cru com classe própria em cada tela (acn-ponto-link, acn-vg-vinc-abrir, acn-perm-link, acn-opl-link). `tom="texto"` fica na cor do texto, com o sublinhado discreto (nome numa tabela);
+// o padrão ("link") é azul. `pequeno` é a letra de 11 px. O texto longo quebra dentro do espaço em vez de vazar.
+export function BotaoLink({ tom = 'link', pequeno, className, type = 'button', children, ...resto }:
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { tom?: 'link' | 'texto'; pequeno?: boolean }) {
+  return (
+    <button type={type} {...resto} className={`acn-link-b${tom === 'texto' ? ' acn-link-b-texto' : ''}${pequeno ? ' acn-link-b-p' : ''}${className ? ' ' + className : ''}`}>
       {children}
     </button>
   );

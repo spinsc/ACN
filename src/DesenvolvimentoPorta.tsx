@@ -15,7 +15,7 @@ import { ColaboradorSelect } from './ColaboradorSelect';
 import { DEPTOS } from './RhDepartamentos';
 import Icone from './Icone';
 import { confirmar, pedirTexto } from './Feedback';
-import { Botao, Faixa, Selo, Tag, MenuAcoes } from './Interface';
+import { Botao, BotaoTirar, Faixa, Selo, Tag, MenuAcoes } from './Interface';
 import {
   TIPOS_DEV, rotuloDoTipoDev, ROTULO_PAPEL, entregaveisDaEtapa, entregaveisQueFaltam, estadoDaPorta, papeisQueOUsuarioCobre, solicitanteDaDemanda,
   ehGerenteDev, definirTipo, iniciarEtapa, observarEtapa, atualizarEntregavel, marcarFeito, pedirPorta, retirarPedido, decidirPorta, resolverRessalva,
@@ -25,7 +25,7 @@ import {
 import { FormularioDoEntregavel, ResumoDoEntregavel } from './DesenvolvimentoFormularios';
 import type { UsuarioLogado } from './UsuarioLogado';
 import {
-  mdiPaperclip, mdiPlay, mdiNoteEditOutline, mdiCheck, mdiClose, mdiSendOutline, mdiUndoVariant, mdiPauseCircleOutline, mdiPlayCircleOutline,
+  mdiPaperclip, mdiPlay, mdiNoteEditOutline, mdiCheck, mdiSendOutline, mdiUndoVariant, mdiPauseCircleOutline, mdiPlayCircleOutline,
   mdiCancel, mdiBackupRestore, mdiSwapHorizontal, mdiCheckCircleOutline,
 } from '@mdi/js';
 
@@ -173,7 +173,7 @@ function Entregavel({ demanda, etapa, idx, ent, travado, executar, ocupado, curr
             <span key={i} className="acn-dev-anexo-grupo">
               {a.url ? <LinkDeArquivo valor={a.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo>
                 : <span className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {a.nome}</span>}
-              {!travado && <button type="button" className="acn-dev-anexo-x" aria-label={`Tirar ${a.nome}`} title="Tirar anexo" onClick={() => tirarAnexo(a)}><Icone path={mdiClose} size={13} /></button>}
+              {!travado && <BotaoTirar rotulo={`Tirar ${a.nome}`} onClick={() => tirarAnexo(a)} titulo="Tirar anexo" tamanho={13} />}
             </span>
           ))}
         </div>

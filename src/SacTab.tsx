@@ -47,6 +47,9 @@ const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').the
 import { SelectVeiculo } from './VeiculoCadastro';
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { DemandaSetorial, DemandaSetorialNova, ChamadoNfcUpdate } from './SacTipos';
+import type { OrdemSac, ChamadoNfc, EquipamentoSac, CategoriaSac, TipoServicoSac, FichaGarantia, OportunidadeBasica, EquipForm, ItemSac } from './SacTipos';
+import type { Movimento, PassagemEmLote, ColunaDoQuadro } from './SacFluxo';
 import { mdiContentCopy, mdiShieldCheckOutline, mdiClipboardTextOutline, mdiCellphoneNfc, mdiCogOutline, mdiRefresh, mdiPhoneOutline, mdiDomain, mdiPlay, mdiCheck, mdiNoteEditOutline, mdiClose, mdiContentSaveOutline, mdiPlus, mdiPencilOutline, mdiCarOutline, mdiRadioHandheld, mdiShapeOutline, mdiClipboardListOutline,
   mdiMessageTextOutline, mdiSendOutline, mdiEyeOutline, mdiTruckDeliveryOutline, mdiAccountEditOutline, mdiPaperclip, mdiClipboardCheckOutline, mdiAlertOutline, mdiAccessPoint, mdiMapMarkerOutline, mdiMenuUp, mdiMenuDown, mdiCurrencyUsd, mdiTimerOutline, mdiWrenchOutline, mdiArrowRight, mdiPrinterOutline, mdiBankOutline, mdiBriefcaseOutline, mdiLinkVariant, mdiUpload, mdiFileDocumentOutline, mdiCloseCircleOutline, mdiCheckCircleOutline, mdiCartOutline, mdiCalendarClock } from '@mdi/js';
 
@@ -96,7 +99,7 @@ const FAMILIA_STATUS_SAC: Record<string, Familia> = {
 // Etapa 7.21 (01/10/2026, R16): prazo_orcamento e data_prevista_pos_aprovacao são do tipo DATE ("2026-09-30"). new Date("2026-09-30") é meia-noite de Londres, que no
 // Brasil ainda é o dia anterior: a lista e o PDF mostravam essas datas um dia antes do real (9 das 19 OS reais têm prazo e todas apareciam um dia antes). Texto só com a data: o dia sai direto do texto.
 // Data com hora (data_abertura, data_aprovacao, data_saida...) continua pelo fuso de quem usa. Mesmo erro já corrigido na Logística (7.10) e no RH (7.15).
-const fmtDataSAC = (d: any) => !d ? '—' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
+const fmtDataSAC = (d: string | number | Date | null | undefined) => !d ? '—' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
 
 // Detecta OS de manutenção veicular
 const isVeicular = (tp: string) => {
@@ -106,12 +109,20 @@ const isVeicular = (tp: string) => {
 };
 
 // ─── Canvas de Assinatura ────────────────────────────────────────────────────
-function SignCanvas({ onSave }: { onSave?: any }) {
-  const ref = useRef<any>(null);
+// os campos que cada passo da OS pede mudam com o passo (SacFluxo.CAMPOS_DO_MOVIMENTO): o objeto é aberto de propósito
+type DadosDoPasso = Record<string, any>; // any-ok: campos que mudam com o passo
+// um card do quadro: uma OS sozinha ou um lote de OS
+type ItemDoQuadro = { tipo: 'os'; o: OrdemSac } | { tipo: 'lote'; id: string; oss: OrdemSac[] };
+// o documento anexado à OS (a janela de anexar e a Nova OS guardam a mesma lista)
+type ArquivoDaOS = { nome: string; url: string; tipo: string; enviado_em?: string; enviado_por?: string };
+// o mesmo tratador serve ao mouse e ao toque (o toque traz `touches`, o mouse traz `clientX`)
+type EventoDeDesenho = any; // any-ok: evento de mouse ou de toque
+function SignCanvas({ onSave }: { onSave: (dataUrl: string) => void }) {
+  const ref = useRef<HTMLCanvasElement>(null!);
   const drawing = useRef(false);
   const [has, setHas] = useState(false);
 
-  const xy = (e: any) => {
+  const xy = (e: EventoDeDesenho) => {
     const r = ref.current.getBoundingClientRect();
     // escala: no celular o canvas encolhe para caber na tela (no computador clientWidth = width, escala 1)
     const sx = ref.current.width / (ref.current.clientWidth || ref.current.width), sy = ref.current.height / (ref.current.clientHeight || ref.current.height);
@@ -119,13 +130,13 @@ function SignCanvas({ onSave }: { onSave?: any }) {
       ? { x: (e.touches[0].clientX - r.left) * sx, y: (e.touches[0].clientY - r.top) * sy }
       : { x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sy };
   };
-  const start = (e: any) => { e.preventDefault(); drawing.current = true; const {x,y}=xy(e); const c=ref.current.getContext('2d'); c.beginPath(); c.moveTo(x,y); };
-  const move  = (e: any) => { e.preventDefault(); if (!drawing.current) return; const {x,y}=xy(e); const c=ref.current.getContext('2d'); c.lineTo(x,y); c.stroke(); setHas(true); };
+  const start = (e: EventoDeDesenho) => { e.preventDefault(); drawing.current = true; const {x,y}=xy(e); const c=ref.current.getContext('2d')!; c.beginPath(); c.moveTo(x,y); };
+  const move  = (e: EventoDeDesenho) => { e.preventDefault(); if (!drawing.current) return; const {x,y}=xy(e); const c=ref.current.getContext('2d')!; c.lineTo(x,y); c.stroke(); setHas(true); };
   const end   = () => { drawing.current = false; };
-  const clear = () => { ref.current.getContext('2d').clearRect(0,0,460,130); setHas(false); };
+  const clear = () => { ref.current.getContext('2d')!.clearRect(0,0,460,130); setHas(false); };
 
   useEffect(() => {
-    const c = ref.current.getContext('2d');
+    const c = ref.current.getContext('2d')!;
     c.strokeStyle='#1e293b'; c.lineWidth=2; c.lineCap='round';
   }, []);
 
@@ -196,7 +207,7 @@ const FORM_VAZIO = {
   marca:'', modelo:'', numero_serie:'', quantidade:1,
   defeito_reclamado:'', observacoes:'',
   cliente_nome:'', empresa_orgao:'', endereco:'', cpf_cnpj:'', telefone:'', email:'',
-  _cliente_id: null as string|null, _cliente_obj: null as any,
+  _cliente_id: null as string|null, _cliente_obj: null as Record<string, unknown> | null,
   prazo_orcamento:'', data_prevista_entrega:'', previsao_chegada_veiculo:'',
   acessorios: [] as {descricao:string; presente:boolean}[],
   despesa_deslocamento:'', despesa_hospedagem:'', despesa_alimentacao:'',
@@ -224,7 +235,7 @@ const FORM_VAZIO = {
 // Etiqueta ACN/DETECH na lista. Clique define/troca (OS antigas não têm).
 // S5 (29/10/2026): a barra de progresso serve aos dois caminhos (Laboratório e veículo, cobrada ou sem cobrança): um bloco por etapa do caminho da OS (SacFluxo.ts, `progressoDaOS`), as feitas em verde, a atual em azul.
 // Sem barra para a OS cancelada, reprovada ou numa etapa que o caminho dela não conhece (melhor sem barra do que uma barra errada).
-function BarraDaOS({ os }: { os: any }) {
+function BarraDaOS({ os }: { os: OrdemSac }) {
   const p = progressoDaOS(os);
   if (!p) return null;
   return (
@@ -238,13 +249,13 @@ function BarraDaOS({ os }: { os: any }) {
 }
 
 // S5 (29/10/2026): a OS de garantia aponta a ficha (a ficha já apontava a OS desde a S1); o clique abre a ficha na aba Garantia
-function SeloFichaDaOS({ os, numero, onAbrir }: { os: any; numero?: string; onAbrir: (os: any) => void }) {
+function SeloFichaDaOS({ os, numero, onAbrir }: { os: OrdemSac; numero?: string; onAbrir: (os: OrdemSac) => void }) {
   if (!os?.garantia_id) return null;
   return <Selo familia="marca" ponto={false} title="Abrir a ficha de garantia desta OS" onClick={(e) => { e.stopPropagation(); onAbrir(os); }}>Ficha {numero || 'de garantia'}</Selo>;
 }
 
 // S4 (29/10/2026): quem tem que agir na OS e há quantos dias ela está na etapa; vermelho quando já está parada (7 dias ou mais na mesma etapa)
-function QuemAgeDaOS({ os }: { os: any }) {
+function QuemAgeDaOS({ os }: { os: OrdemSac }) {
   const a = quemTemQueAgir(os);
   if (!a) return null;
   const dias = diasNaEtapa(os);
@@ -260,16 +271,16 @@ function QuemAgeDaOS({ os }: { os: any }) {
 }
 
 // S3 (29/10/2026): o pedido de venda do card do CRM de onde a OS foi lançada (a OS antiga e a aberta pelo SAC não têm)
-function SeloPvDaOS({ os }: { os: any }) {
+function SeloPvDaOS({ os }: { os: OrdemSac }) {
   return os?.numero_pv ? <Selo familia="neutro" ponto={false} title="Pedido de venda do card do CRM de onde esta OS foi lançada">PV {os.numero_pv}</Selo> : null;
 }
 
-function EtiquetaEmpresaOS({ os, onTrocar }: { os: any; onTrocar: (os: any) => void }) {
+function EtiquetaEmpresaOS({ os, onTrocar }: { os: OrdemSac; onTrocar: (os: OrdemSac) => void }) {
   // Etapa 12d3: o mesmo botão de antes (clique troca a empresa), agora um Selo do guia — ACN verde-água da marca, DETECH azul, OS sem empresa cinza com "+ empresa"
   const familia = os.empresa === 'ACN' ? 'marca' : os.empresa === 'DETECH' ? 'info' : 'neutro';
   return (
     <Selo familia={familia} ponto={false} onClick={() => onTrocar(os)}
-      title={COR_EMPRESA[os.empresa] ? 'Clique para trocar a empresa desta OS' : 'OS sem empresa — clique para definir'}>
+      title={COR_EMPRESA[os.empresa!] ? 'Clique para trocar a empresa desta OS' : 'OS sem empresa — clique para definir'}>
       {os.empresa || '+ empresa'}
     </Selo>
   );
@@ -286,26 +297,26 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   // 26/11/2026 (Fase 4 do plano de endereços): a aba da tela tem endereço (#/sac/garantia…); a aba das OS é a padrão e fica sem nome na barra. O link de um aviso da Garantia
   // (recado __acnDeepLink) só dá o valor de partida: se o endereço já traz uma aba, é ele que vale.
   // Fase 6 (26/11/2026): o endereço de uma ficha da Garantia (`#/sac/ficha/<código>`) também parte na aba Garantia, que é onde a janela da ficha mora.
-  const [abaAtiva, setAbaAtiva]         = useAbaNoEndereco({ tela: 'sac', inicial: () => (registroDaTelaNoEndereco(enderecoAtual(), 'sac')?.tipo === 'ficha' || (window as any).__acnDeepLink?.contexto === 'garantia') ? 'garantia' : 'os' });
-  const [chamadosNfc,  setChamadosNfc]  = useState<any[]>([]);
+  const [abaAtiva, setAbaAtiva]         = useAbaNoEndereco({ tela: 'sac', inicial: () => (registroDaTelaNoEndereco(enderecoAtual(), 'sac')?.tipo === 'ficha' || window.__acnDeepLink?.contexto === 'garantia') ? 'garantia' : 'os' });
+  const [chamadosNfc,  setChamadosNfc]  = useState<ChamadoNfc[]>([]);
   const [loadNfc,      setLoadNfc]      = useState(false);
   const [nfcStatus,    setNfcStatus]    = useState('');
   const [nfcAbertos,   setNfcAbertos]   = useState(0); // total REAL de chamados "Aberto" (R25): não depende do filtro nem do que está carregado
-  const [modalNfc,     setModalNfc]     = useState<any>(null);
-  const [ordens, setOrdens]             = useState<any[]>([]);
+  const [modalNfc,     setModalNfc]     = useState<ChamadoNfc | null>(null);
+  const [ordens, setOrdens]             = useState<OrdemSac[]>([]);
   // Linhas/cards com alteração não vista por este usuário — mesmo padrão
   // usado nas telas de OP (ver AuditSystem.tsx).
   const { naoLidoSet: ordensNaoLidas } = useUnreadMap('sac_ordens_servico', ordens.map((o) => o.id), currentUser);
-  const [equipamentos, setEquipamentos] = useState<any[]>([]); // só os ATIVOS: é a lista do campo "Tipo de Equipamento" da Nova OS
-  const [equipamentosTodos, setEquipamentosTodos] = useState<any[]>([]); // ativos e desativados: é a lista da aba Cadastros
-  const [categorias, setCategorias]     = useState<any[]>([]);
+  const [equipamentos, setEquipamentos] = useState<EquipamentoSac[]>([]); // só os ATIVOS: é a lista do campo "Tipo de Equipamento" da Nova OS
+  const [equipamentosTodos, setEquipamentosTodos] = useState<EquipamentoSac[]>([]); // ativos e desativados: é a lista da aba Cadastros
+  const [categorias, setCategorias]     = useState<CategoriaSac[]>([]);
   const [loading, setLoading]           = useState(false);
   const [filtroStatus, setFiltroStatus]       = useState('');
   // Visão da aba Ordens de Serviço: a lista de sempre ou o quadro Kanban de 3 colunas (pedido do usuário em 05/10/2026). A escolha fica lembrada neste computador.
   // Pedido do usuário em 07/10/2026: o Kanban passa a ser a visão de partida (antes era a lista). Chave nova ("-v2") de propósito: a antiga guardava "lista" para quem só tinha aberto a tela, e
   // seguiria forçando a lista; com a chave nova todo mundo começa no Kanban e a escolha de cada um volta a ser lembrada a partir daí.
   const [visaoOS, setVisaoOS] = useState<'lista' | 'kanban'>(() => { try { return localStorage.getItem('acn-sac-visao-v2') === 'lista' ? 'lista' : 'kanban'; } catch { return 'kanban'; } });
-  const trocarVisaoOS = (v: string) => { setVisaoOS(v as any); try { localStorage.setItem('acn-sac-visao-v2', v); } catch { /* sem armazenamento: vale só nesta sessão */ } };
+  const trocarVisaoOS = (v: string) => { setVisaoOS(v as typeof visaoOS); try { localStorage.setItem('acn-sac-visao-v2', v); } catch { /* sem armazenamento: vale só nesta sessão */ } };
   const [filtroTipo, setFiltroTipo]         = useState('');
   // A1 (03/11/2026): a legenda de etapas é consulta de vez em quando; começa fechada e a escolha de cada pessoa fica lembrada neste computador
   const [legendaAberta, setLegendaAberta] = useState(() => { try { return localStorage.getItem('acn-sac-legenda') === 'aberta'; } catch { return false; } });
@@ -324,88 +335,88 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   // Mover a OS entre as etapas (29/10/2026): o cartão que está sendo arrastado e a coluna sobre a qual ele está; a janela para escolher o passo e a janela de dados do passo
   const [arrastandoId, setArrastandoId]       = useState<string | null>(null);
   const [colunaSobre, setColunaSobre]         = useState<string | null>(null);
-  const [movEscolha, setMovEscolha]           = useState<{ os: any; movs: any[] } | null>(null);
-  const [movDados, setMovDados]               = useState<{ os: any; mov: any } | null>(null);
+  const [movEscolha, setMovEscolha]           = useState<{ os: OrdemSac; movs: Movimento[] } | null>(null);
+  const [movDados, setMovDados]               = useState<{ os: OrdemSac; mov: Movimento } | null>(null);
   const [movSalvando, setMovSalvando]         = useState(false);
   // Registrar atendimento já realizado (30/10/2026): as OS que a janela oferece, quais vêm marcadas e quantas do lote ficaram de fora
-  const [registroAtend, setRegistroAtend]     = useState<{ candidatas: any[]; marcadas: string[]; naoEntram: number } | null>(null);
+  const [registroAtend, setRegistroAtend]     = useState<{ candidatas: OrdemSac[]; marcadas: string[]; naoEntram: number } | null>(null);
   const [registroSalvando, setRegistroSalvando] = useState(false);
   // M4 (03/11/2026): passagens em lote — as OS do lote e a passagem que já vem escolhida
-  const [passagemLote, setPassagemLote]       = useState<{ oss: any[]; inicial?: string } | null>(null);
+  const [passagemLote, setPassagemLote]       = useState<{ oss: OrdemSac[]; inicial?: string } | null>(null);
   const [passagemSalvando, setPassagemSalvando] = useState(false);
   // M1 (03/11/2026): a Nova OS mostra o essencial; acessórios, fotos, faturamento, valores e vínculo com o CRM ficam em "Mais dados", recolhido para todo mundo (escolha do usuário). Abre sozinho quando a OS já vem com algum desses dados (cópia, CRM, garantia).
   const [maisDados, setMaisDados] = useState(false);
   const [busca, setBusca]               = useState('');
-  const [modalAcomp, setModalAcomp]     = useState<any>(null); // acompanhamento OS
-  const [resumoOS, setResumoOS]         = useState<any>(null); // resumo completo da OS (clique no card do Kanban, 08/10/2026)
-  const [comprasOS, setComprasOS]       = useState<any>(null); // janela "Compras da OS" (menu ⋯ da OS, 26/10/2026)
-  const [terceiroOS, setTerceiroOS]     = useState<any>(null); // janela "Solicitar serviço de terceiro" ligada à OS (menu ⋯ da OS, T2 de Serviços de terceiros, 23/11/2026)
+  const [modalAcomp, setModalAcomp]     = useState<OrdemSac | null>(null); // acompanhamento OS
+  const [resumoOS, setResumoOS]         = useState<OrdemSac | null>(null); // resumo completo da OS (clique no card do Kanban, 08/10/2026)
+  const [comprasOS, setComprasOS]       = useState<OrdemSac | null>(null); // janela "Compras da OS" (menu ⋯ da OS, 26/10/2026)
+  const [terceiroOS, setTerceiroOS]     = useState<OrdemSac | null>(null); // janela "Solicitar serviço de terceiro" ligada à OS (menu ⋯ da OS, T2 de Serviços de terceiros, 23/11/2026)
 
   // Cadastros estados
   const [abaCad, setAbaCad]             = useState<'equipamentos'|'categorias'|'tipos_servico'>('equipamentos');
   const [novoEquipCad, setNovoEquipCad] = useState('');
   const [novaCat, setNovaCat]           = useState({ nome:'', tem_despesas: false });
-  const [editCat, setEditCat]           = useState<any>(null);
+  const [editCat, setEditCat]           = useState<CategoriaSac | null>(null);
   // Tipos de serviço dinâmicos
-  const [tiposServico, setTiposServico]       = useState<any[]>([]);
+  const [tiposServico, setTiposServico]       = useState<TipoServicoSac[]>([]);
   const [novoTipoServico, setNovoTipoServico] = useState('');
 
   const [modalNova, setModalNova]       = useState(false);
   const [crmBusca, setCrmBusca]         = useState('');
-  const [crmSugestoes, setCrmSugestoes] = useState<any[]>([]);
+  const [crmSugestoes, setCrmSugestoes] = useState<OportunidadeBasica[]>([]);
   const [crmBuscando, setCrmBuscando]   = useState(false);
-  const [modalOrc, setModalOrc]         = useState<any>(null);
-  const [modalAprov, setModalAprov]     = useState<any>(null);
-  const [modalAprovCotacao, setModalAprovCotacao] = useState<any>(null);
+  const [modalOrc, setModalOrc]         = useState<OrdemSac | null>(null);
+  const [modalAprov, setModalAprov]     = useState<OrdemSac | null>(null);
+  const [modalAprovCotacao, setModalAprovCotacao] = useState<OrdemSac | null>(null);
   const [aprovCotacaoNome, setAprovCotacaoNome]   = useState('');
-  const [modalRepr, setModalRepr]       = useState<any>(null);
-  const [modalSaida, setModalSaida]     = useState<any>(null);
+  const [modalRepr, setModalRepr]       = useState<OrdemSac | null>(null);
+  const [modalSaida, setModalSaida]     = useState<OrdemSac | null>(null);
   const [modalNovoEquip, setModalNovoEquip] = useState(false);
 
   const [form, setForm]                 = useState<typeof FORM_VAZIO>({ ...FORM_VAZIO });
   const [acessInput, setAcessInput]     = useState('');
-  const [fotosEntradaFiles, setFotosEntradaFiles] = useState<any[]>([]);
+  const [fotosEntradaFiles, setFotosEntradaFiles] = useState<File[]>([]);
   const [salvando, setSalvando]         = useState(false);
 
   const [orcForm, setOrcForm]           = useState({ valor:'', condicoes:'' });
   const [aprovForm, setAprovForm]       = useState({ nome:'', sig: null as string|null, data_entrega:'' });
   const [reprForm, setReprForm]         = useState({ motivo:'', data_retirada:'', nome_retirada:'' });
   const [saidaForm, setSaidaForm]       = useState({ nome:'', sig: null as string|null });
-  const [fotosSaidaFiles, setFotosSaidaFiles] = useState<any[]>([]);
+  const [fotosSaidaFiles, setFotosSaidaFiles] = useState<File[]>([]);
   const [novoEquip, setNovoEquip]       = useState('');
 
   // Manutenção Veicular — modais extras
-  const [modalAceiteSAC, setModalAceiteSAC]       = useState<any>(null);
-  const [modalItens, setModalItens]               = useState<any>(null); // ver/editar itens cotação (Em Cotação)
-  const [localItens, setLocalItens]               = useState<any[]>([]); // itens editáveis do modal de cotação
+  const [modalAceiteSAC, setModalAceiteSAC]       = useState<OrdemSac | null>(null);
+  const [modalItens, setModalItens]               = useState<OrdemSac | null>(null); // ver/editar itens cotação (Em Cotação)
+  const [localItens, setLocalItens]               = useState<ItemSac[]>([]); // itens editáveis do modal de cotação
   const [horasCobradas, setHorasCobradas]         = useState<string>(''); // horas cobradas na cotação remota
-  const [modalEnviarFiscal, setModalEnviarFiscal] = useState<any>(null); // Aguardando Envio Fiscal — captura nº de série
-  const [modalFiscalOS, setModalFiscalOS] = useState<any>(null);          // OS cobrada CONCLUÍDA do Laboratório → valor e documento da nota (S2, 27/10/2026)
-  const [fiscalItens, setFiscalItens]             = useState<any[]>([]);
-  const [modalOrcProd, setModalOrcProd]           = useState<any>(null); // ver/editar orçamento vindo da Produção
+  const [modalEnviarFiscal, setModalEnviarFiscal] = useState<OrdemSac | null>(null); // Aguardando Envio Fiscal — captura nº de série
+  const [modalFiscalOS, setModalFiscalOS] = useState<OrdemSac | null>(null);          // OS cobrada CONCLUÍDA do Laboratório → valor e documento da nota (S2, 27/10/2026)
+  const [fiscalItens, setFiscalItens]             = useState<ItemSac[]>([]);
+  const [modalOrcProd, setModalOrcProd]           = useState<OrdemSac | null>(null); // ver/editar orçamento vindo da Produção
   const [orcProdModo, setOrcProdModo]             = useState<'ver'|'editar'>('ver');
-  const [orcProdItens, setOrcProdItens]           = useState<any[]>([]);
+  const [orcProdItens, setOrcProdItens]           = useState<ItemSac[]>([]);
   const [anexosSendoUpload, setAnexosSendoUpload] = useState(false);
-  const [modalAnexar, setModalAnexar] = useState<any>(null);
+  const [modalAnexar, setModalAnexar] = useState<OrdemSac | null>(null);
   const [anexarFiles, setAnexarFiles]   = useState<File[]>([]);
-  const [modalEntregaVeic, setModalEntregaVeic] = useState<any>(null);
-  const [modalFinanceiro, setModalFinanceiro] = useState<any>(null);
-  const [financeiroForm, setFinanceiroForm] = useState({ valor_total:'', valor_mao_de_obra:'' });
+  const [modalEntregaVeic, setModalEntregaVeic] = useState<OrdemSac | null>(null);
+  const [modalFinanceiro, setModalFinanceiro] = useState<OrdemSac | null>(null);
+  const [financeiroForm, setFinanceiroForm] = useState<{ valor_total: string | number; valor_mao_de_obra: string | number }>({ valor_total:'', valor_mao_de_obra:'' });
   // Editar responsável da OS
-  const [modalEditRespOS, setModalEditRespOS] = useState<any>(null);
+  const [modalEditRespOS, setModalEditRespOS] = useState<OrdemSac | null>(null);
   const [editRespOSNome, setEditRespOSNome]   = useState('');
   // 12/11/2026: previsão de chegada do veículo, mudada depois da OS aberta (o Calendário avisa o setor por ela)
-  const [modalPrevisao, setModalPrevisao] = useState<any>(null);
+  const [modalPrevisao, setModalPrevisao] = useState<OrdemSac | null>(null);
   const [previsaoNova, setPrevisaoNova] = useState('');
   const [arquivosEntradaFiles, setArquivosEntradaFiles] = useState<File[]>([]);
 
   // Lista de equipamentos por item (cresce/diminui conforme quantidade)
-  const EQUIP_VAZIO: Record<string, any> = { marca:'', modelo:'', numero_serie:'', chassi:'', defeito:'', veiculo_id:'' };
+  const EQUIP_VAZIO: EquipForm = { marca:'', modelo:'', numero_serie:'', chassi:'', defeito:'', veiculo_id:'' };
   const [equipLista, setEquipLista]     = useState([{ ...EQUIP_VAZIO }]);
   // Lote de OS (pedido do usuário em 07/10/2026): com vários equipamentos, "uma OS para cada" — cada uma com o seu número, ligadas por lote_id; o quadro mostra o lote num card só.
   const [criarEmLote, setCriarEmLote]       = useState(false);
   // Fichas da Garantia que já podem gerar OS (avaliação feita e, fora da garantia, alinhamento e autorização); lidas quando a Nova OS é de tipo Garantia sem ficha escolhida
-  const [fichas, setFichas] = useState<{ lista: any[]; erro: string; carregando: boolean; lida: boolean }>({ lista: [], erro: '', carregando: false, lida: false });
+  const [fichas, setFichas] = useState<{ lista: FichaGarantia[]; erro: string; carregando: boolean; lida: boolean }>({ lista: [], erro: '', carregando: false, lida: false });
   const [lotesAbertos, setLotesAbertos]     = useState<Set<string>>(new Set());
 
   // Fase 6 (26/11/2026): a ficha da Garantia tem endereço (`#/sac/ficha/<código>`) e a janela dela mora na aba Garantia: com o SAC já aberto, um endereço de ficha (o Voltar, o Avançar, um link
@@ -419,8 +430,8 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   // Link de um aviso de garantia (G5, 20/10/2026) com o SAC já aberto: troca para a aba Garantia, que abre a ficha. O evento traz o mesmo dado do global; não se limpa o global aqui
   // porque quem o consome é a própria aba Garantia.
   useEffect(() => {
-    const irParaGarantia = (e?: any) => {
-      const pend = (window as any).__acnDeepLink || e?.detail;
+    const irParaGarantia = (e?: Event & { detail?: Record<string, unknown> | null }) => {
+      const pend = window.__acnDeepLink || e?.detail;
       if (pend?.contexto === 'garantia') setAbaAtiva('garantia');
     };
     window.addEventListener('acn:abrir-registro', irParaGarantia);
@@ -494,7 +505,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
         { id:'2', nome:'Conserto', ativo:true },
         { id:'3', nome:'Troca', ativo:true },
         { id:'4', nome:'Garantia', ativo:true },
-      ]);
+      ] as TipoServicoSac[]);
     }
   };
 
@@ -511,8 +522,8 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
 
   // A4 (03/11/2026, PLANO_SAC_MELHORIAS_UX.md): o sistema reconhece a OS de garantia pelo NOME "Garantia" (a Nova OS pede a ficha, a ficha abre a OS sem cobrança). Desativar esse tipo tira a garantia da Nova OS,
   // então ele é tipo do sistema: sem botão de desativar, e a função recusa mesmo que alguém chegue nela por outro caminho. Qualquer outro cadastro pede confirmação antes de sair de uso.
-  const ehTipoDoSistema = (t: any) => String(t?.nome || '').trim().toLowerCase() === 'garantia';
-  const toggleTipoServico = async (t: any) => {
+  const ehTipoDoSistema = (t: TipoServicoSac) => String(t?.nome || '').trim().toLowerCase() === 'garantia';
+  const toggleTipoServico = async (t: TipoServicoSac) => {
     if (t.ativo && ehTipoDoSistema(t)) { mostrarAviso('"Garantia" é um tipo do sistema: sem ele a Nova OS deixa de abrir a OS de garantia. Ele não pode ser desativado.', 'atencao'); return; }
     if (t.ativo && !await confirmar(`Desativar o tipo de serviço "${t.nome}"?\n\nEle deixa de aparecer na Nova OS. As OS que já existem não mudam.`)) return;
     const { error } = await supabase.from('sac_tipos_servico').update({ ativo: !t.ativo }).eq('id', t.id);
@@ -526,10 +537,10 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     if (form.tipo_servico !== 'Garantia' || form.garantia_id || fichas.lida || fichas.carregando) return;
     let vivo = true;
     setFichas(f => ({ ...f, carregando: true, erro: '' }));
-    supabase.from('garantia_atendimentos').select('*').eq('situacao', 'aberto').order('criado_em', { ascending: false }).then(({ data, error }: any) => {
+    supabase.from('garantia_atendimentos').select('*').eq('situacao', 'aberto').order('criado_em', { ascending: false }).then(({ data, error }) => {
       if (!vivo) return;
       if (error) { setFichas({ lista: [], erro: explicarErroDoBanco(error), carregando: false, lida: true }); return; }
-      setFichas({ lista: (data || []).filter((g: any) => podeGerarOsDaGarantia(g, currentUser).ok), erro: '', carregando: false, lida: true });
+      setFichas({ lista: (data || []).filter((g) => podeGerarOsDaGarantia(g, currentUser).ok), erro: '', carregando: false, lida: true });
     });
     return () => { vivo = false; };
   }, [modalNova, form.tipo_servico, form.garantia_id, fichas.lida]);
@@ -537,7 +548,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   // S5 (29/10/2026): o número da ficha de cada OS de garantia ("GAR-0001/2026"), para o selo que abre a ficha. É só um rótulo: se a leitura falhar, o selo diz "Ficha de garantia" e abre do mesmo jeito.
   const [numerosFichas, setNumerosFichas] = useState<Record<string, string>>({});
   useEffect(() => {
-    const ids = [...new Set(ordens.map((o) => o.garantia_id).filter(Boolean))].filter((id) => !numerosFichas[id]);
+    const ids = [...new Set(ordens.map((o) => o.garantia_id).filter(Boolean) as string[])].filter((id) => !numerosFichas[id]);
     if (!ids.length) return;
     let vivo = true;
     (async () => {
@@ -552,7 +563,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     return () => { vivo = false; };
   }, [ordens]);
   // o clique no selo da ficha: abre a ficha pelo endereço dela (`#/sac/ficha/<código>`, um passo no histórico: o Voltar volta à OS de antes). A aba Garantia abre sozinha pelo efeito acima.
-  const abrirFichaDaOS = (os: any) => {
+  const abrirFichaDaOS = (os: OrdemSac) => {
     irParaEndereco(montarEnderecoDoRegistroDaTela('sac', 'ficha', String(os.garantia_id)));
   };
 
@@ -561,7 +572,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     if (!silencioso) setLoading(true);
     setAtualizando(true);
     // B2 (03/11/2026): o banco corta em 1.000 linhas por leitura; sem ler em blocos, ao passar de mil as OS mais antigas sumiriam da lista sem aviso. O `id` é o desempate da ordem.
-    let data: any[] | null = null; let error: any = null;
+    let data: OrdemSac[] | null = null; let error: unknown = null;
     try { data = await lerPaginado(() => supabase.from('sac_ordens_servico').select('*').order('data_abertura', { ascending: false }).order('id')); } catch (e) { error = e; }
     if (error) mostrarAviso('Não foi possível atualizar a lista de OS agora' + (silencioso ? '; a tela mostra a última leitura' : '') + ': ' + explicarErroDoBanco(error), 'erro');
     else { setOrdens(data || []); setUltimaLeitura(new Date()); }
@@ -583,9 +594,9 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   // ProducaoTab.tsx, mas resolvido aqui via botão "🔁 Resolver Revisão").
   useEffect(() => {
     const tentarAbrir = () => {
-      const pend = (window as any).__acnDeepLink;
+      const pend = window.__acnDeepLink;
       if (!pend || (pend.contexto !== 'sac' && pend.contexto !== 'sac_revisao_orcamento')) return;
-      (window as any).__acnDeepLink = null;
+      window.__acnDeepLink = null;
       supabase.from('sac_ordens_servico').select('*').eq('id', pend.contextoId).maybeSingle()
         .then(({ data }) => { if (data) setModalAcomp(data); });
     };
@@ -670,7 +681,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
       if (!url) { alert(`Falha ao enviar a foto "${f.name}": ${motivoDoUltimoEnvio()}\n\nA OS NÃO foi aberta: corrija e tente de novo, ou tire a foto da lista.`); setSalvando(false); return; }
       urlsFotos.push(url);
     }
-    const urlsArquivos: any[] = [];
+    const urlsArquivos: ArquivoDaOS[] = [];
     for (const f of arquivosEntradaFiles) {
       const result = await uploadArquivo(f, `os_${numero.replace('/','_')}/arquivos`);
       if (!result) { alert(`Falha ao enviar o documento "${f.name}": ${motivoDoUltimoEnvio()}\n\nA OS NÃO foi aberta: corrija e tente de novo, ou tire o documento da lista.`); setSalvando(false); return; }
@@ -679,7 +690,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
 
     // Lote: uma OS por equipamento, todas com o mesmo lote_id; sem lote, uma OS só com a lista inteira (como sempre foi). O número da 1ª já foi gerado acima (e usado na pasta das fotos).
     const emLote = criarEmLote && equipLista.length > 1;
-    const unidades: any[][] = emLote ? equipLista.map(e => [e]) : [equipLista];
+    const unidades: EquipForm[][] = emLote ? equipLista.map(e => [e]) : [equipLista];
     const loteId = emLote ? crypto.randomUUID() : null;
     const loteDescricao = emLote ? `Lote de ${equipLista.length} equipamentos — ${form.cliente_nome}` : null;
     const criadas: string[] = [];
@@ -847,7 +858,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
       condicoes_pagamento: orcForm.condicoes || null,
       data_envio_orcamento: agora,
       atualizado_em: agora,
-    }).eq('id', modalOrc.id);
+    }).eq('id', modalOrc!.id);
     if (error) { alert('Erro ao enviar o orçamento: ' + explicarErroDoBanco(error)); return; }
     setModalOrc(null); setOrcForm({ valor:'', condicoes:'' }); fetchOrdens();
   };
@@ -856,7 +867,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   const salvarAprovacao = async () => {
     if (!aprovForm.nome.trim()) { alert('Informe o nome do aprovador!'); return; }
     if (!aprovForm.sig) { alert('Assinatura obrigatória!'); return; }
-    const url = await uploadAssinatura(aprovForm.sig, `os_${modalAprov.numero_os.replace('/','_')}`);
+    const url = await uploadAssinatura(aprovForm.sig, `os_${modalAprov!.numero_os.replace('/','_')}`);
     // Etapa 7.27: a assinatura que não subia era trocada por vazio ("assinatura_aprovacao_url: ''") e a aprovação seguia sem ela, mesmo a assinatura sendo obrigatória; a gravação recusada também seguia como se
     // tivesse dado certo (e criava a demanda do Laboratório e mandava o WhatsApp de uma aprovação que não foi gravada). Agora avisa e para; o que foi digitado e a assinatura desenhada continuam na janela.
     if (!url) { alert('Falha ao enviar a assinatura: ' + motivoDoUltimoEnvio() + '\n\nA aprovação NÃO foi registrada: tente de novo.'); return; }
@@ -870,28 +881,28 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
       assinatura_aprovacao_url: url,
       data_prevista_pos_aprovacao: aprovForm.data_entrega || null,
       atualizado_em: agora,
-    }).eq('id', modalAprov.id);
+    }).eq('id', modalAprov!.id);
     if (error) { alert('Erro ao registrar a aprovação: ' + explicarErroDoBanco(error)); return; }
-    logChange({ module: 'sac', entityType: 'sac_ordens_servico', entityId: modalAprov.id, changeType: 'UPDATE',
-      oldRow: { status: modalAprov.status }, newRow: { status: 'Aprovado' }, user: currentUser });
+    logChange({ module: 'sac', entityType: 'sac_ordens_servico', entityId: modalAprov!.id, changeType: 'UPDATE',
+      oldRow: { status: modalAprov!.status }, newRow: { status: 'Aprovado' }, user: currentUser });
 
     // Auto-criar demanda de EXECUÇÃO para Laboratório (Etapa 7.27: a OS já está aprovada; se a demanda não nascer, o aviso diz — o Laboratório só enxerga a OS por ela)
     const { error: errDem } = await supabase.from('demandas_setoriais').insert([{
       setor_destino: 'Laboratorio',
-      descricao: `[SAC-EXEC] ${modalAprov.numero_os} — ${modalAprov.equipamento_nome} | Aguarda execução do reparo`,
-      numero_opl: modalAprov.numero_os,
+      descricao: `[SAC-EXEC] ${modalAprov!.numero_os} — ${modalAprov!.equipamento_nome} | Aguarda execução do reparo`,
+      numero_opl: modalAprov!.numero_os,
       status: 'Pendente',
       criado_por: currentUser?.email,
       criado_por_nome: currentUser?.nome,
       data_abertura: agora,
-      sac_os_id: modalAprov.id,
+      sac_os_id: modalAprov!.id,
       sac_fase: 'execucao',
       logs_demanda: [{
-        texto: `Cliente aprovou orçamento ${fmtVal(modalAprov.valor_orcamento)}. Aprovador: ${aprovForm.nome}. Data prevista: ${aprovForm.data_entrega || 'não definida'}.`,
+        texto: `Cliente aprovou orçamento ${fmtVal(modalAprov!.valor_orcamento)}. Aprovador: ${aprovForm.nome}. Data prevista: ${aprovForm.data_entrega || 'não definida'}.`,
         usuario: currentUser?.nome, hora: agora,
       }],
     }]);
-    if (errDem) alert(`A OS ${modalAprov.numero_os} foi aprovada, mas a demanda de execução para o Laboratório não foi criada (${explicarErroDoBanco(errDem)}). Avise o PCP ou a TI: a OS existe e precisa dessa demanda para seguir.`);
+    if (errDem) alert(`A OS ${modalAprov!.numero_os} foi aprovada, mas a demanda de execução para o Laboratório não foi criada (${explicarErroDoBanco(errDem)}). Avise o PCP ou a TI: a OS existe e precisa dessa demanda para seguir.`);
 
     setModalAprov(null); setAprovForm({ nome:'', sig:null, data_entrega:'' }); fetchOrdens();
   };
@@ -907,7 +918,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
       data_retirada_reprovacao: reprForm.data_retirada || null,
       nome_retirada_reprovacao: reprForm.nome_retirada || null,
       atualizado_em: agora,
-    }).eq('id', modalRepr.id);
+    }).eq('id', modalRepr!.id);
     if (error) { alert('Erro ao registrar a reprovação: ' + explicarErroDoBanco(error)); return; }
     setModalRepr(null); setReprForm({ motivo:'', data_retirada:'', nome_retirada:'' }); fetchOrdens();
   };
@@ -916,7 +927,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   // A prova da entrega (assinatura e fotos) sobe ANTES de a OS ser gravada, e as duas entregas (Laboratório e veículo) usam este passo: a do veículo passou a pedir a mesma prova (A5, decidido com o
   // usuário em 03/11/2026). Etapa 7.27: assinatura ou foto de saída que não subia era descartada em silêncio (a OS ficava "Entregue" sem a prova da retirada) e a gravação recusada seguia como se
   // tivesse dado certo, com o WhatsApp de "OS entregue". Agora avisa e para; o formulário, a assinatura desenhada e as fotos escolhidas continuam como estão para tentar de novo. Devolve null se algo falhou.
-  const subirProvaDaEntrega = async (os: any, sig: string | null, files: File[]): Promise<{ assinatura: string; fotos: string[] } | null> => {
+  const subirProvaDaEntrega = async (os: OrdemSac, sig: string | null, files: File[]): Promise<{ assinatura: string; fotos: string[] } | null> => {
     if (!sig) { alert('Assinatura obrigatória!'); return null; }
     const pasta = os.numero_os.replace('/','_');
     const assinatura = await uploadAssinatura(sig, `os_${pasta}_saida`);
@@ -932,7 +943,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
 
   const salvarSaida = async () => {
     if (!saidaForm.nome.trim()) { alert('Informe o nome de quem retirou!'); return; }
-    const prova = await subirProvaDaEntrega(modalSaida, saidaForm.sig, fotosSaidaFiles);
+    const prova = await subirProvaDaEntrega(modalSaida!, saidaForm.sig, fotosSaidaFiles);
     if (!prova) return;
     const agora = new Date().toISOString();
     const { error } = await supabase.from('sac_ordens_servico').update({
@@ -942,7 +953,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
       data_saida: agora,
       fotos_saida: prova.fotos,
       atualizado_em: agora,
-    }).eq('id', modalSaida.id);
+    }).eq('id', modalSaida!.id);
     if (error) { alert('Erro ao registrar a entrega: ' + explicarErroDoBanco(error)); return; }
     setModalSaida(null); setSaidaForm({ nome:'', sig:null }); setFotosSaidaFiles([]); fetchOrdens();
   };
@@ -951,7 +962,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
 
   // Etapa 7.28 (02/10/2026): as janelas do fluxo veicular ignoravam o resultado da gravação — com a gravação recusada elas fechavam, o que foi digitado se perdia e o aviso de WhatsApp / o histórico
   // saía de algo que não aconteceu. Agora a falha avisa o erro e NADA mais acontece (a janela fica aberta com o que a pessoa digitou). Devolve true se gravou.
-  const salvarItensOS = async (osId: string, itens: any[], horasCobradasVal?: string): Promise<boolean> => {
+  const salvarItensOS = async (osId: string, itens: ItemSac[], horasCobradasVal?: string): Promise<boolean> => {
     const agora = new Date().toISOString();
     const hc = horasCobradasVal !== undefined && horasCobradasVal !== '' ? Number(horasCobradasVal) : null;
     const { error } = await supabase.from('sac_ordens_servico').update({
@@ -964,9 +975,9 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     return true;
   };
 
-  const enviarCotacaoCliente = async (os: any) => {
+  const enviarCotacaoCliente = async (os: OrdemSac) => {
     const agora = new Date().toISOString();
-    const total = (os.itens_cotacao||[]).reduce((s: any,i: any)=>s+(i.quantidade||1)*(i.valor_unitario||0),0);
+    const total = (os.itens_cotacao||[]).reduce((s: number,i: ItemSac)=>s+(i.quantidade||1)*(i.valor_unitario||0),0);
     // Etapa 7.22 (01/10/2026): as ações da lista que gravam direto ignoravam o resultado — com a gravação recusada elas seguiam como se tivesse dado certo e esta
     // ainda mandava o aviso de WhatsApp de uma cotação que não foi enviada. Agora a falha avisa o erro e NADA mais acontece (nem o aviso, nem a atualização da lista).
     const { error } = await supabase.from('sac_ordens_servico').update({
@@ -979,14 +990,14 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     fetchOrdens();
   };
 
-  const aprovarCotacao = (os: any) => {
+  const aprovarCotacao = (os: OrdemSac) => {
     setAprovCotacaoNome('');
     setModalAprovCotacao(os);
   };
 
   const confirmarAprovCotacao = async () => {
     if (!aprovCotacaoNome.trim()) { alert('Informe o nome de quem aprovou!'); return; }
-    const os = modalAprovCotacao;
+    const os = modalAprovCotacao!;
     const agora = new Date().toISOString();
     const { error } = await supabase.from('sac_ordens_servico').update({
       status: 'Em Provisionamento',
@@ -1000,7 +1011,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     fetchOrdens();
   }
 
-  const recusarCotacao = async (os: any) => {
+  const recusarCotacao = async (os: OrdemSac) => {
     const motivo = await pedirTexto('Motivo da recusa (opcional):');
     if (motivo === null) return;
     const agora = new Date().toISOString();
@@ -1015,7 +1026,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   };
 
   // SAC recebe OS de volta depois que Produção definiu data → confirma com cliente
-  const confirmarAceiteSAC = async (os: any) => {
+  const confirmarAceiteSAC = async (os: OrdemSac) => {
     const agora = new Date().toISOString();
     const { error } = await supabase.from('sac_ordens_servico').update({
       status: os.tipo_avaliacao === 'Remota' ? 'Aguardando Início' : 'Provisionada',
@@ -1027,7 +1038,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   };
 
   // SAC: cliente não confirmou a data → volta para Produção redefinir
-  const rejeitarAceiteSAC = async (os: any) => {
+  const rejeitarAceiteSAC = async (os: OrdemSac) => {
     if (!await confirmar('Confirmar: cliente não aceitou a data e OS voltará para Produção redefinir?')) return;
     const agora = new Date().toISOString();
     const { error } = await supabase.from('sac_ordens_servico').update({
@@ -1044,7 +1055,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   // SAC aprova orçamento de verificação presencial → Produção atribui técnico
   // (unificado com o caminho Remota: os dois passam por "Aguardando Início"
   // antes de iniciar o trabalho de fato, em vez de pular direto pra execução).
-  const aprovarOrcamentoPresencial = async (os: any) => {
+  const aprovarOrcamentoPresencial = async (os: OrdemSac) => {
     if (!await confirmar(`Confirmar aprovação do orçamento de manutenção pelo cliente — ${os.numero_os}?`)) return;
     const agora = new Date().toISOString();
     const { error } = await supabase.from('sac_ordens_servico').update({
@@ -1083,7 +1094,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   // cada item instalado (mesma lista de materiais_utilizados, agora com o
   // campo numero_serie preenchido) → Fiscal passa a enxergar essa OS.
   const enviarParaFiscal = async () => {
-    const os = modalEnviarFiscal;
+    const os = modalEnviarFiscal!;
     if (!os) return;
     const agora = new Date().toISOString();
     // S2 (27/10/2026): grava o dia do envio (o Fiscal conta o tempo dele daqui) e só pega se a OS ainda espera o envio (outra pessoa pode ter enviado); a linha devolvida confirma
@@ -1101,7 +1112,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
 
   // A5 (03/11/2026, decidido com o usuário): a entrega do veículo colhe a mesma prova da do Laboratório — nome de quem recebeu, fotos (opcionais) e assinatura (obrigatória) — e usa o mesmo formulário
   // (`saidaForm`, `fotosSaidaFiles`): só uma janela de entrega fica aberta por vez. Antes pedia só o nome.
-  const liberarEntregaVeicular = (os: any) => {
+  const liberarEntregaVeicular = (os: OrdemSac) => {
     setSaidaForm({ nome: '', sig: null }); setFotosSaidaFiles([]);
     setModalEntregaVeic(os);
   };
@@ -1109,7 +1120,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   const confirmarEntregaVeicular = async () => {
     const nome = saidaForm.nome.trim();
     if (!nome) { alert('Informe o nome de quem recebeu o veículo!'); return; }
-    const os = modalEntregaVeic;
+    const os = modalEntregaVeic!;
     const prova = await subirProvaDaEntrega(os, saidaForm.sig, fotosSaidaFiles);
     if (!prova) return;
     const agora = new Date().toISOString();
@@ -1121,7 +1132,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
       assinatura_saida_url: prova.assinatura,
       fotos_saida: prova.fotos,
       atualizado_em: agora,
-    }).eq('id', os.id).eq('status', os.status).select('id');
+    }).eq('id', os.id).eq('status', os.status!).select('id');
     if (error) { alert('Erro ao registrar a entrega do veículo: ' + explicarErroDoBanco(error)); return; }
     if (!gravadas?.length) { alert('A OS já não está esperando a entrega (outra pessoa pode ter entregado). A lista foi atualizada.'); setModalEntregaVeic(null); fetchOrdens(); return; }
     logChange({ module: 'sac', entityType: 'sac_ordens_servico', entityId: os.id, changeType: 'UPDATE',
@@ -1140,11 +1151,11 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
 
   // Etapa 7.27 (01/10/2026): devolve true se anexou. Arquivo que não subia era descartado em silêncio e a gravação recusada seguia como se tivesse dado certo (a janela limpava a seleção e dizia que
   // tinha enviado). Agora, se um arquivo não sobe ou a gravação é recusada, avisa e NADA é anexado: a seleção fica como está para tentar de novo.
-  const anexarArquivos = async (os: any, files: File[]): Promise<boolean> => {
+  const anexarArquivos = async (os: OrdemSac, files: File[]): Promise<boolean> => {
     if (!files.length) return false;
     setAnexosSendoUpload(true);
-    const existentes: any[] = Array.isArray(os.arquivos_os) ? os.arquivos_os : [];
-    const novos: any[] = [];
+    const existentes: ArquivoDaOS[] = Array.isArray(os.arquivos_os) ? os.arquivos_os : [];
+    const novos: ArquivoDaOS[] = [];
     for (const f of files) {
       const result = await uploadArquivo(f, `os_${os.numero_os.replace('/','_')}/arquivos`);
       if (!result) { alert(`Falha ao enviar o arquivo "${f.name}": ${motivoDoUltimoEnvio()}\n\nNenhum arquivo foi anexado: corrija e tente de novo, ou tire o arquivo da lista.`); setAnexosSendoUpload(false); return false; }
@@ -1171,7 +1182,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   };
 
   // Define/troca a empresa de uma OS já aberta (as antigas não têm).
-  const trocarEmpresaOS = async (os: any) => {
+  const trocarEmpresaOS = async (os: OrdemSac) => {
     const nova = os.empresa === 'ACN' ? 'DETECH' : 'ACN';
     const pergunta = os.empresa
       ? `Trocar a empresa da ${os.numero_os} de ${os.empresa} para ${nova}?`
@@ -1203,47 +1214,47 @@ OK = ACN   |   Cancelar = DETECH`;
     if (busca) return combinaBusca([o.numero_os, o.cliente_nome, o.equipamento_nome], busca);
     return true;
   });
-  const canceladasFora = ordens.filter((o: any) => o.status === STATUS_OS_CANCELADA).length;
+  const canceladasFora = ordens.filter((o) => o.status === STATUS_OS_CANCELADA).length;
 
   // KANBAN, "só pela etapa de trabalho" (escolha do usuário em pergunta clicável, 05/10/2026). S5 (29/10/2026): ganhou a coluna "No Fiscal / aguardando entrega", para a OS faturada não parecer terminada.
   // A regra de qual coluna é de cada etapa mora em SacFluxo.ts (`colunaDoQuadro`); Reprovado e Cancelada ficam FORA do quadro (vê-se na lista, no filtro de status).
   const colunaKanban = colunaDoQuadro;
   const COLUNAS_KANBAN = COLUNAS_DO_QUADRO;
-  const reprovadasFiltradas = ordensFiltradas.filter(o => colunaKanban(o.status) === null).length;
+  const reprovadasFiltradas = ordensFiltradas.filter(o => colunaKanban(o.status!) === null).length;
   // Lote no quadro (07/10/2026, decidido com o usuário): as OS de um mesmo lote viram UM card, que fica na etapa da OS mais atrasada (pendente antes de em andamento antes do Fiscal antes de concluído);
   // ao abrir o lote aparecem as OS, cada uma com o seu status e as suas ações. OS sem lote seguem como cards próprios.
   const ORDEM_COLUNA: Record<string, number> = { pendente: 0, andamento: 1, fiscal: 2, concluido: 3 };
   const itensDaColuna = (colId: string) => {
-    const vistos = new Set<string>(); const itens: any[] = [];
+    const vistos = new Set<string>(); const itens: ItemDoQuadro[] = [];
     for (const o of ordensFiltradas) {
-      const c = colunaKanban(o.status); if (c === null) continue;
+      const c = colunaKanban(o.status!); if (c === null) continue;
       if (!o.lote_id) { if (c === colId) itens.push({ tipo: 'os', o }); continue; }
       if (vistos.has(o.lote_id)) continue; vistos.add(o.lote_id);
-      const oss = ordensFiltradas.filter(x => x.lote_id === o.lote_id && colunaKanban(x.status) !== null);
-      const atrasada = Object.keys(ORDEM_COLUNA).sort((a, b) => ORDEM_COLUNA[a] - ORDEM_COLUNA[b]).find(k => oss.some(x => colunaKanban(x.status) === k));
+      const oss = ordensFiltradas.filter(x => x.lote_id === o.lote_id && colunaKanban(x.status!) !== null);
+      const atrasada = Object.keys(ORDEM_COLUNA).sort((a, b) => ORDEM_COLUNA[a] - ORDEM_COLUNA[b]).find(k => oss.some(x => colunaKanban(x.status!) === k));
       if (atrasada === colId) itens.push({ tipo: 'lote', id: o.lote_id, oss });
     }
     return itens;
   };
-  const renderCardLote = (item: any) => {
+  const renderCardLote = (item: Extract<ItemDoQuadro, { tipo: 'lote' }>) => {
     const aberto = lotesAbertos.has(item.id);
     const primeira = item.oss[0];
-    const porStatus = Object.entries(item.oss.reduce((a: any, x: any) => ({ ...a, [x.status]: (a[x.status] || 0) + 1 }), {}));
-    const naoLida = item.oss.some((x: any) => ordensNaoLidas.has(String(x.id)));
+    const porStatus = Object.entries(item.oss.reduce((a: Record<string, number>, x) => ({ ...a, [x.status!]: (a[x.status!] || 0) + 1 }), {}));
+    const naoLida = item.oss.some((x) => ordensNaoLidas.has(String(x.id)));
     return (
       <div key={'lote-' + item.id} className={'acn-kb-card acn-kb-lote' + (naoLida ? ' nova' : '')}>
         <div className="acn-kb-topo"><strong className="acn-forte">Lote · {item.oss.length} OS</strong><Selo familia="marca" ponto={false}>Lote</Selo></div>
         {primeira.cliente_nome && <div className="acn-fraco">{primeira.cliente_nome}</div>}
-        <div className="acn-kb-equip">{item.oss.map((x: any) => x.numero_os).join(' · ')}</div>
-        <div className="acn-kb-meta">{porStatus.map(([st, n]: any) => <Selo key={st} familia={FAMILIA_STATUS_SAC[st] || 'neutro'}>{n}× {st}</Selo>)}</div>
+        <div className="acn-kb-equip">{item.oss.map((x) => x.numero_os).join(' · ')}</div>
+        <div className="acn-kb-meta">{porStatus.map(([st, n]) => <Selo key={st} familia={FAMILIA_STATUS_SAC[st] || 'neutro'}>{n}× {st}</Selo>)}</div>
         <Botao pequeno variante="discreto" icone={aberto ? mdiChevronUp : mdiChevronDown} aria-expanded={aberto}
           onClick={() => setLotesAbertos(s => { const n = new Set(s); if (n.has(item.id)) n.delete(item.id); else n.add(item.id); return n; })}>
           {aberto ? 'Fechar o lote' : 'Abrir o lote'}
         </Botao>
         {/* 30/10/2026: o lote atendido fora da fábrica se registra de uma vez (a janela traz todas as OS do lote que ainda podem ser registradas, já marcadas) */}
-        {item.oss.some((x: any) => podeRegistrarAtendimentoRealizado(x)) && (
+        {item.oss.some((x) => podeRegistrarAtendimentoRealizado(x)) && (
           <Botao pequeno icone={mdiCheckCircleOutline} title="O serviço deste lote já foi feito fora da fábrica: registra a data, quem fez e o que foi feito, e as OS vão para Concluído"
-            onClick={() => abrirRegistroDeAtendimento(item.oss.find((x: any) => podeRegistrarAtendimentoRealizado(x)), true)}>Registrar atendimento já realizado</Botao>
+            onClick={() => abrirRegistroDeAtendimento(item.oss.find((x) => podeRegistrarAtendimentoRealizado(x))!, true)}>Registrar atendimento já realizado</Botao>
         )}
         {/* M4 (03/11/2026): a mesma passagem (seguir sem cotação, iniciar a execução, voltar, cancelar…) para as OS marcadas do lote, em vez de uma por uma */}
         {passagensEmLote(item.oss).length > 0 && (
@@ -1252,11 +1263,11 @@ OK = ACN   |   Cancelar = DETECH`;
         )}
         {aberto && (
           <div className="acn-kb-lote-lista">
-            {item.oss.map((o: any) => (
+            {item.oss.map((o) => (
               <div key={o.id} className="acn-kb-lote-os">
-                <div className="acn-kb-topo"><strong className="acn-forte">{o.numero_os}</strong><EtiquetaEmpresaOS os={o} onTrocar={trocarEmpresaOS} /><SeloPvDaOS os={o} /><SeloFichaDaOS os={o} numero={numerosFichas[o.garantia_id]} onAbrir={abrirFichaDaOS} /></div>
+                <div className="acn-kb-topo"><strong className="acn-forte">{o.numero_os}</strong><EtiquetaEmpresaOS os={o} onTrocar={trocarEmpresaOS} /><SeloPvDaOS os={o} /><SeloFichaDaOS os={o} numero={numerosFichas[o.garantia_id!]} onAbrir={abrirFichaDaOS} /></div>
                 <div className="acn-kb-equip">{o.equipamento_nome}{o.modelo ? ' · ' + o.modelo : ''}{o.numero_serie ? ' · SN ' + o.numero_serie : ''}</div>
-                <div className="acn-kb-meta"><Selo familia={FAMILIA_STATUS_SAC[o.status] || 'neutro'}>{o.status}</Selo></div>
+                <div className="acn-kb-meta"><Selo familia={FAMILIA_STATUS_SAC[o.status!] || 'neutro'}>{o.status}</Selo></div>
                 <QuemAgeDaOS os={o} /><BarraDaOS os={o} />
                 <div className="acn-acoes-linha quebra">{renderAcoes(o)}</div>
               </div>
@@ -1267,21 +1278,21 @@ OK = ACN   |   Cancelar = DETECH`;
     );
   };
   // o mesmo valor que a lista mostra: o do orçamento, ou a soma dos itens da cotação
-  const valorDaOS = (o: any) => {
+  const valorDaOS = (o: OrdemSac) => {
     const v = Number(o.valor_orcamento) || 0;
     const itensTotal = Array.isArray(o.itens_cotacao) && o.itens_cotacao.length
-      ? o.itens_cotacao.reduce((acc: number, i: any) => acc + (Number(i.quantidade) || 1) * (Number(i.valor_unitario) || 0), 0) : 0;
+      ? o.itens_cotacao.reduce((acc: number, i: ItemSac) => acc + (Number(i.quantidade) || 1) * (Number(i.valor_unitario) || 0), 0) : 0;
     return v > 0 ? v : (itensTotal > 0 ? itensTotal : null);
   };
 
   const fmtDt  = fmtDataSAC;
-  const fmtVal = (v: any) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits:2 })}` : '—';
+  const fmtVal = (v: unknown) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits:2 })}` : '—';
 
   // ── AÇÕES POR STATUS ──────────────────────────────────────────────────────
   // Etapa 12d3 (01/10/2026): só aparência. Os textos, a ordem e o que cada botão faz são os de antes; cada botão ganha ícone e a variante pela importância:
   // o passo que a OS espera do SAC naquele status é o botão cheio (primário) e recusar é vermelho vazado. Escolha do usuário em 01/10/2026 (com a lista real medida: tudo à vista deixava
   // a lista 60% mais alta, de 1.590 para 2.593 px): o que TODA OS tem — Resp., Financeiro, Anexar e PDF — vai para o menu ⋯ da linha, como no PCP, no Fiscal e na Produção; o Acomp. fica à vista.
-  const renderAcoes = (os: any) => {
+  const renderAcoes = (os: OrdemSac) => {
     const btns = [
       // Botão de acompanhamento — sempre visível em qualquer status
       <Botao key="acomp" pequeno icone={mdiMessageTextOutline}
@@ -1296,9 +1307,9 @@ OK = ACN   |   Cancelar = DETECH`;
       // status atual (a OS fica parada em Em Execução até isso ser resolvido).
       if (os.revisao_pendente) {
         const itensRevisao = Array.isArray(os.itens_revisados) && os.itens_revisados.length > 0
-          ? os.itens_revisados.map((i:any) => ({...i}))
+          ? os.itens_revisados.map((i) => ({...i}))
           : Array.isArray(os.itens_cotacao) && os.itens_cotacao.length > 0
-            ? os.itens_cotacao.map((i:any) => ({...i}))
+            ? os.itens_cotacao.map((i) => ({...i}))
             : [{codigo:'',descricao:'',quantidade:1,valor_unitario:0}];
         btns.push(
           <Botao key="revisao" pequeno variante="perigo" icone={mdiRefresh}
@@ -1317,7 +1328,7 @@ OK = ACN   |   Cancelar = DETECH`;
       if (os.status === 'Em Cotação' && !cotacaoSemSentido(os)) {
         btns.push(
           <Botao key="itens" pequeno icone={mdiClipboardListOutline}
-            onClick={()=>{ setLocalItens(Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map((i: any)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setHorasCobradas(os.horas_cobradas_cotacao!=null?String(os.horas_cobradas_cotacao):''); setModalItens(os); }}>
+            onClick={()=>{ setLocalItens(Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map((i)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setHorasCobradas(os.horas_cobradas_cotacao!=null?String(os.horas_cobradas_cotacao):''); setModalItens(os); }}>
             Itens
           </Botao>,
           <Botao key="enviar" pequeno variante="primario" icone={mdiSendOutline}
@@ -1338,11 +1349,11 @@ OK = ACN   |   Cancelar = DETECH`;
           // Presencial: orçamento de verificação aguardando → aprovação inicia manutenção
           btns.push(
             <Botao key="ver" pequeno icone={mdiEyeOutline}
-              onClick={()=>{ setOrcProdItens(Array.isArray(os.itens_cotacao)?os.itens_cotacao.map((i: any)=>({...i})):[]); setOrcProdModo('ver'); setModalOrcProd(os); }}>
+              onClick={()=>{ setOrcProdItens(Array.isArray(os.itens_cotacao)?os.itens_cotacao.map((i)=>({...i})):[]); setOrcProdModo('ver'); setModalOrcProd(os); }}>
               Ver orçamento
             </Botao>,
             <Botao key="edit" pequeno icone={mdiPencilOutline}
-              onClick={()=>{ setOrcProdItens(Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map((i: any)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setOrcProdModo('editar'); setModalOrcProd(os); }}>
+              onClick={()=>{ setOrcProdItens(Array.isArray(os.itens_cotacao)&&os.itens_cotacao.length>0?os.itens_cotacao.map((i)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setOrcProdModo('editar'); setModalOrcProd(os); }}>
               Editar
             </Botao>,
             <Botao key="aprov" pequeno variante="primario" icone={mdiCheck} onClick={()=>aprovarOrcamentoPresencial(os)}>Aprovado</Botao>,
@@ -1377,7 +1388,7 @@ OK = ACN   |   Cancelar = DETECH`;
           <Botao key="envfiscal" pequeno variante="primario" icone={mdiSendOutline}
             onClick={()=>{
               const itens = Array.isArray(os.materiais_utilizados) && os.materiais_utilizados.length > 0
-                ? os.materiais_utilizados.map((i:any) => ({...i}))
+                ? os.materiais_utilizados.map((i) => ({...i}))
                 : [{codigo:'',descricao:'',quantidade:1,valor_unitario:0,numero_serie:''}];
               setFiscalItens(itens); setModalEnviarFiscal(os);
             }}>
@@ -1456,10 +1467,10 @@ OK = ACN   |   Cancelar = DETECH`;
     // M2 (03/11/2026): o menu tinha até 12 itens misturados; agora três grupos (Dados da OS, Mover a OS, Encerrar a OS), o cancelamento por último e em vermelho. A ordem dentro de cada grupo é a de antes.
     const GRUPOS_DO_MENU = ['Dados da OS', 'Mover a OS', 'Encerrar a OS'];
     btns.push(<MenuAcoes key="mais" rotulo="Mais ações da OS" itens={[
-      { grupo: 'Dados da OS', rotulo: 'Responsável', titulo: 'Alterar o responsável da OS', icone: mdiAccountEditOutline, oculto: ['Entregue','Cancelada'].includes(os.status),
+      { grupo: 'Dados da OS', rotulo: 'Responsável', titulo: 'Alterar o responsável da OS', icone: mdiAccountEditOutline, oculto: ['Entregue','Cancelada'].includes(os.status!),
         onClick: ()=>{ setEditRespOSNome(os.responsavel_nome||''); setModalEditRespOS(os); } },
       { grupo: 'Dados da OS', rotulo: 'Previsão de chegada', titulo: 'Informar ou mudar o dia em que o veículo deve chegar à fábrica (aparece no Calendário)', icone: mdiCalendarClock,
-        oculto: !(os.is_manutencao_veicular && os.tipo_avaliacao !== 'Remota' && !os.data_chegada_veiculo) || ['Entregue','Cancelada'].includes(os.status),
+        oculto: !(os.is_manutencao_veicular && os.tipo_avaliacao !== 'Remota' && !os.data_chegada_veiculo) || ['Entregue','Cancelada'].includes(os.status!),
         onClick: ()=>{ setPrevisaoNova(String(os.previsao_chegada_veiculo || '').slice(0,10)); setModalPrevisao(os); } },
       { grupo: 'Dados da OS', rotulo: 'Financeiro', titulo: 'Valor total, mão de obra e data de faturamento', icone: mdiCurrencyUsd,
         onClick: ()=>{setFinanceiroForm({valor_total:os.valor_total??'',valor_mao_de_obra:os.valor_mao_de_obra??''});setModalFinanceiro(os);} },
@@ -1485,7 +1496,7 @@ OK = ACN   |   Cancelar = DETECH`;
 
   // S3 (29/10/2026): o SAC conclui a OS que ele mesmo executa (lançada pelo card do CRM com "O SAC conclui"). A gravação só pega se a OS ainda está "Em Execução": duas pessoas não concluem a mesma OS.
   // Concluída, a OS cobrada ganha o botão "Enviar ao Fiscal" (S2), que confere o valor e o CPF/CNPJ da nota.
-  const concluirOsPeloSac = async (os: any) => {
+  const concluirOsPeloSac = async (os: OrdemSac) => {
     if (!await confirmar(`Concluir a ${os.numero_os}? O serviço foi executado; a OS segue para o Fiscal (botão "Enviar ao Fiscal").`)) return;
     const agora = new Date().toISOString();
     const { data, error } = await supabase.from('sac_ordens_servico')
@@ -1500,7 +1511,7 @@ OK = ACN   |   Cancelar = DETECH`;
   // S4 (29/10/2026): cancelar a OS. Quem tem a aba SAC cancela, sempre com motivo (vai à OS, à auditoria e ao aviso). A OS que já está no Fiscal ou foi entregue não se cancela por aqui. A gravação só pega
   // se a OS ainda está na etapa que a pessoa viu. A demanda ABERTA do Laboratório/Engenharia não é fechada por mim (decisão do usuário): recebe um recado no histórico e o setor é avisado, e ele a encerra.
   // Se a leitura das demandas falhar, o cancelamento não é feito (não se finge que "não há demanda").
-  const cancelarOS = async (os: any) => {
+  const cancelarOS = async (os: OrdemSac) => {
     const naoPode = motivoQueNaoCancela(os);
     if (naoPode) { alert(naoPode); return; }
     const { data: dem, error: erroDem } = await supabase.from('demandas_setoriais').select('id,setor_destino,status,logs_demanda').eq('sac_os_id', os.id);
@@ -1513,7 +1524,7 @@ OK = ACN   |   Cancelar = DETECH`;
     if (!await confirmar(`Cancelar a ${os.numero_os} (${os.status})?\n\nMotivo: ${String(motivo).trim()}` + (abertas.length ? `\n\nHá ${abertas.length} demanda(s) aberta(s) (${setores.join(', ')}): elas recebem um recado e o setor é avisado, mas quem encerra é o setor.` : ''))) return;
     const agora = new Date().toISOString();
     const campos = camposDoCancelamento(motivo, currentUser, agora);
-    const { data, error } = await supabase.from('sac_ordens_servico').update(campos).eq('id', os.id).eq('status', os.status).select('id');
+    const { data, error } = await supabase.from('sac_ordens_servico').update(campos).eq('id', os.id).eq('status', os.status!).select('id');
     if (error) { alert('Não foi possível cancelar a OS: ' + explicarErroDoBanco(error)); return; }
     if (!data || data.length === 0) { alert(`A ${os.numero_os} já mudou de etapa (outra pessoa mexeu nela). A lista foi atualizada: confira e tente de novo.`); fetchOrdens(); return; }
     logChange({ module: 'sac', entityType: 'sac_ordens_servico', entityId: os.id, changeType: 'UPDATE', oldRow: { status: os.status }, newRow: campos, user: currentUser });
@@ -1529,7 +1540,7 @@ OK = ACN   |   Cancelar = DETECH`;
   // ── MOVER A OS ENTRE AS ETAPAS (pedido do usuário em 29/10/2026) ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
   // Arrastar o cartão para outra coluna do quadro, ou "Mover para…" no menu ⋯. As regras (quais passos o SAC faz: avançar onde é ele quem age e voltar UMA etapa com motivo) estão em SacFluxo.ts,
   // `movimentosDaOS`. O passo que já tinha janela (enviar orçamento, aprovar, reprovar, Fiscal, entrega, cotação, aceite, cancelar) abre a janela de sempre; os que não tinham pedem os dados em `DadosDoMovimentoModal`.
-  const reavaliarOS = async (os: any) => {
+  const reavaliarOS = async (os: OrdemSac) => {
     if (!await confirmar(`Reabrir a ${os.numero_os} para uma nova avaliação?`)) return;
     const para = os.is_manutencao_veicular ? (os.tipo_avaliacao === 'Remota' ? 'Em Cotação' : 'Em Provisionamento') : 'Diagnóstico';
     const { data, error } = await supabase.from('sac_ordens_servico').update({ status: para, aprovado: null, motivo_reprovacao: null, atualizado_em: new Date().toISOString() }).eq('id', os.id).eq('status', 'Reprovado').select('id');
@@ -1538,14 +1549,14 @@ OK = ACN   |   Cancelar = DETECH`;
     logChange({ module: 'sac', entityType: 'sac_ordens_servico', entityId: os.id, changeType: 'UPDATE', oldRow: { status: 'Reprovado' }, newRow: { status: para }, user: currentUser });
     fetchOrdens();
   };
-  const abrirProcessoExistente = (os: any, processo: string) => {
+  const abrirProcessoExistente = (os: OrdemSac, processo: string) => {
     switch (processo) {
       case 'enviar_orcamento': setModalOrc(os); setOrcForm({ valor: os.valor_orcamento ? String(os.valor_orcamento) : '', condicoes: os.condicoes_pagamento || '' }); break;
       case 'aprovar': setModalAprov(os); setAprovForm({ nome: '', sig: null, data_entrega: '' }); break;
       case 'reprovar': setModalRepr(os); setReprForm({ motivo: '', data_retirada: '', nome_retirada: '' }); break;
       case 'enviar_fiscal_lab': setModalFiscalOS(os); break;
       case 'enviar_fiscal_veicular': {
-        const itens = Array.isArray(os.materiais_utilizados) && os.materiais_utilizados.length > 0 ? os.materiais_utilizados.map((i: any) => ({ ...i })) : [{ codigo: '', descricao: '', quantidade: 1, valor_unitario: 0, numero_serie: '' }];
+        const itens = Array.isArray(os.materiais_utilizados) && os.materiais_utilizados.length > 0 ? os.materiais_utilizados.map((i) => ({ ...i })) : [{ codigo: '', descricao: '', quantidade: 1, valor_unitario: 0, numero_serie: '' }];
         setFiscalItens(itens); setModalEnviarFiscal(os); break;
       }
       case 'entregar_lab': setModalSaida(os); setSaidaForm({ nome: '', sig: null }); setFotosSaidaFiles([]); break;
@@ -1563,7 +1574,7 @@ OK = ACN   |   Cancelar = DETECH`;
       case 'reavaliar': reavaliarOS(os); break;
     }
   };
-  const executarMovimento = (os: any, mov: any) => {
+  const executarMovimento = (os: OrdemSac, mov: Movimento) => {
     if (mov.processo === 'registrar_realizado') { abrirRegistroDeAtendimento(os); return; }
     if (movimentoPedeDados(mov.processo)) { setMovDados({ os, mov }); return; }
     abrirProcessoExistente(os, mov.processo);
@@ -1573,23 +1584,23 @@ OK = ACN   |   Cancelar = DETECH`;
   // A janela traz a OS da pessoa e as OS do mesmo lote que também podem ser registradas. Aberta pelo menu da OS, só a dela vem marcada (as outras ela marca se quiser); aberta pelo cartão do lote, todas vêm marcadas.
   // Cada OS é gravada sozinha e só pega se ainda está na etapa que a pessoa viu (duas pessoas não registram a mesma OS); o que falhar é dito pelo número, e as outras seguem. O registro não fecha a demanda aberta do
   // Laboratório (decisão de sempre do SAC): deixa um recado e o setor encerra.
-  const abrirRegistroDeAtendimento = (os: any, todasDoLote = false) => {
+  const abrirRegistroDeAtendimento = (os: OrdemSac, todasDoLote = false) => {
     const irmas = os.lote_id ? ordens.filter((x) => x.lote_id === os.lote_id) : [os];
     const candidatas = irmas.filter((x) => podeRegistrarAtendimentoRealizado(x)).sort((a, b) => String(a.numero_os).localeCompare(String(b.numero_os)));
     if (!candidatas.some((x) => x.id === os.id)) { mostrarAviso(motivoQueNaoRegistraAtendimento(os) || 'Esta OS não pode ser registrada agora.', 'atencao'); return; }
     setRegistroAtend({ candidatas, marcadas: todasDoLote ? candidatas.map((x) => x.id) : [os.id], naoEntram: irmas.length - candidatas.length });
   };
-  const registrarAtendimentos = async (dados: any, escolhidas: any[]) => {
+  const registrarAtendimentos = async (dados: DadosDoPasso, escolhidas: OrdemSac[]) => {
     if (registroSalvando) return;
     const n = escolhidas.length;
     if (!await confirmar(`Registrar o atendimento ${n > 1 ? `de ${n} OS` : `da ${escolhidas[0].numero_os}`} como JÁ REALIZADO?\n\nFeito em ${String(dados.data).split('-').reverse().join('/')} por ${String(dados.executor).trim()}. ${n > 1 ? 'As OS vão' : 'A OS vai'} direto para "Concluído", sem passar pela Produção nem pela Qualidade.`)) return;
     setRegistroSalvando(true);
     try {
       const agora = new Date().toISOString();
-      const feitas: any[] = []; const falhas: string[] = []; const semRecado: string[] = [];
+      const feitas: OrdemSac[] = []; const falhas: string[] = []; const semRecado: string[] = [];
       for (const os of escolhidas) {
         const patch = patchDoRegistroDoAtendimento(os, dados, currentUser, agora);
-        const { data, error } = await supabase.from('sac_ordens_servico').update(patch as any).eq('id', os.id).eq('status', os.status).select('id');   // `patch` é montado campo a campo em tempo de execução
+        const { data, error } = await supabase.from('sac_ordens_servico').update(patch as any).eq('id', os.id).eq('status', os.status!).select('id');   // any-ok: `patch` é montado campo a campo em tempo de execução
         if (error) { falhas.push(`${os.numero_os}: ${explicarErroDoBanco(error)}`); continue; }
         if (!data || data.length === 0) { falhas.push(`${os.numero_os}: já mudou de etapa (outra pessoa mexeu nela)`); continue; }
         feitas.push(os);
@@ -1602,7 +1613,7 @@ OK = ACN   |   Cancelar = DETECH`;
         }
       }
       if (feitas.length) {
-        mostrarAviso(`${feitas.length} OS registrada${feitas.length > 1 ? 's' : ''} como atendimento já realizado e concluída${feitas.length > 1 ? 's' : ''}: ${feitas.map((o: any) => o.numero_os).join(', ')}.`, 'ok');
+        mostrarAviso(`${feitas.length} OS registrada${feitas.length > 1 ? 's' : ''} como atendimento já realizado e concluída${feitas.length > 1 ? 's' : ''}: ${feitas.map((o) => o.numero_os).join(', ')}.`, 'ok');
       }
       if (falhas.length) mostrarAviso(`Não foi possível registrar: ${falhas.join('; ')}. As outras foram registradas; confira a lista e tente de novo nas que faltam.`, 'erro');
       if (semRecado.length) mostrarAviso(`As OS foram concluídas, mas o recado na demanda do setor não ficou em: ${semRecado.join('; ')}. Avise o setor para encerrar a demanda.`, 'erro');
@@ -1612,28 +1623,28 @@ OK = ACN   |   Cancelar = DETECH`;
   };
   // O cartão foi solto numa coluna: sem passo possível, a frase diz por quê; com um, executa; com mais de um, a pessoa escolhe.
   const soltarNaColuna = (colId: string) => {
-    const os = ordens.find((x: any) => x.id === arrastandoId);
+    const os = ordens.find((x) => x.id === arrastandoId);
     setArrastandoId(null); setColunaSobre(null);
     if (!os) return;
     // várias etapas do SAC ficam DENTRO da mesma coluna ("Em andamento"): soltar na própria coluna oferece os passos dela, sempre pela janela de escolha (um arrasto acidental não executa nada)
-    const mesma = colunaDoQuadro(os.status) === colId;
-    const movs = movimentosParaAColuna(os, colId as any);
-    if (!movs.length) { if (!mesma) mostrarAviso(porQueNaoVaiParaAColuna(os, colId as any), 'atencao'); return; }
+    const mesma = colunaDoQuadro(os.status!) === colId;
+    const movs = movimentosParaAColuna(os, colId as ColunaDoQuadro);
+    if (!movs.length) { if (!mesma) mostrarAviso(porQueNaoVaiParaAColuna(os, colId as ColunaDoQuadro), 'atencao'); return; }
     if (movs.length === 1 && !mesma) executarMovimento(os, movs[0]); else setMovEscolha({ os, movs });
   };
   // Grava os passos da janela de dados. A gravação só pega se a OS ainda está na etapa que a pessoa viu; a demanda aberta do setor recebe um recado (não é fechada por mim); abrir o diagnóstico e
   // seguir como vendida (Laboratório) criam a demanda que a OS precisa para andar. A leitura das demandas que falhar avisa em vermelho (a OS já foi movida).
   // O que acontece com as demandas do setor depois que a OS foi movida: abrir o diagnóstico e seguir como vendida (Laboratório) criam a demanda que a OS precisa para andar; nos outros passos a demanda
   // aberta recebe um recado. Devolve o que não deu certo (a OS já foi movida). Serve ao passo de uma OS e às passagens em lote (M4).
-  const efeitosDoMovimento = async (os: any, mov: any, dados: any, agora: string): Promise<string[]> => {
+  const efeitosDoMovimento = async (os: OrdemSac, mov: Movimento, dados: DadosDoPasso, agora: string): Promise<string[]> => {
     const falhas: string[] = [];
     const defeito = os.defeito_reclamado || (Array.isArray(os.equipamentos_lista) ? os.equipamentos_lista[0]?.defeito : '') || '';
-    let novaDemanda: any = null;
+    let novaDemanda: DemandaSetorialNova | null = null;
     if (mov.processo === 'abrir_diagnostico') {
       novaDemanda = { setor_destino: 'Laboratorio', descricao: `[SAC-DIAG] ${os.numero_os} — ${os.equipamento_nome || '—'} | ${String(defeito).trim() || 'Ver OS'}`, numero_opl: os.numero_os, status: 'Pendente', criado_por: currentUser?.email, criado_por_nome: currentUser?.nome, data_abertura: agora, sac_os_id: os.id, sac_fase: 'diagnostico',
         logs_demanda: [{ texto: 'OS aberta para diagnóstico e elaboração de orçamento (movida pelo SAC).', usuario: currentUser?.nome, hora: agora }] };
     } else if (mov.processo === 'seguir_vendida' && quemExecutaValido(dados?.quem_executa) === 'laboratorio') {
-      novaDemanda = demandaDeExecucaoDaOsDoCrm({ numero: os.numero_os, equipamento: os.equipamento_nome, defeito, usuario: currentUser, agora, osId: os.id });
+      novaDemanda = demandaDeExecucaoDaOsDoCrm({ numero: os.numero_os, equipamento: os.equipamento_nome!, defeito, usuario: currentUser, agora, osId: os.id });
     }
     if (novaDemanda) {
       const { error: erroNova } = await supabase.from('demandas_setoriais').insert([novaDemanda]);
@@ -1649,13 +1660,13 @@ OK = ACN   |   Cancelar = DETECH`;
     }
     return falhas;
   };
-  const gravarMovimento = async (os: any, mov: any, dados: any) => {
+  const gravarMovimento = async (os: OrdemSac, mov: Movimento, dados: DadosDoPasso) => {
     if (movSalvando) return;
     setMovSalvando(true);
     try {
       const agora = new Date().toISOString();
       const patch = { ...patchDoMovimento(os, mov, dados, agora), atualizado_em: agora };
-      const { data, error } = await supabase.from('sac_ordens_servico').update(patch as any).eq('id', os.id).eq('status', os.status).select('id');   // `patch` é montado campo a campo em tempo de execução
+      const { data, error } = await supabase.from('sac_ordens_servico').update(patch as any).eq('id', os.id).eq('status', os.status!).select('id');   // any-ok: `patch` é montado campo a campo em tempo de execução
       if (error) { alert('Não foi possível mover a OS: ' + explicarErroDoBanco(error)); return; }
       if (!data || data.length === 0) { alert(`A ${os.numero_os} já mudou de etapa (outra pessoa mexeu nela). A lista foi atualizada: confira e tente de novo.`); setMovDados(null); fetchOrdens(); return; }
       logChange({ module: 'sac', entityType: 'sac_ordens_servico', entityId: os.id, changeType: 'UPDATE', oldRow: { status: os.status }, newRow: { ...patch, motivo_da_mudanca: String(dados?.motivo || '').trim() || undefined }, user: currentUser });
@@ -1669,12 +1680,12 @@ OK = ACN   |   Cancelar = DETECH`;
   // ── PASSAGENS EM LOTE (M4, pedido do usuário em 03/11/2026; regras em SacFluxo.ts, `passagensEmLote`) ──────────────────────────────────────────────────────────────────────
   // O SAC escolhe uma passagem, marca as OS do lote e informa os dados uma vez. Cada OS é gravada sozinha e só pega se ainda está na etapa que a pessoa viu (duas pessoas não passam a mesma OS); o que falhar é dito
   // pelo número e as outras seguem. As demandas abertas dos setores recebem o recado de sempre (não são fechadas por mim). No cancelamento a leitura das demandas vem ANTES: se falhar, aquela OS não é cancelada.
-  const abrirPassagemEmLote = (os: any, passagemInicial?: string) => {
-    const irmas = os.lote_id ? ordens.filter((x: any) => x.lote_id === os.lote_id) : [os];
+  const abrirPassagemEmLote = (os: OrdemSac, passagemInicial?: string) => {
+    const irmas = os.lote_id ? ordens.filter((x) => x.lote_id === os.lote_id) : [os];
     if (!passagensEmLote(irmas).length) { mostrarAviso('Nenhuma OS deste lote pode fazer uma passagem em lote agora: o que está com a Produção, a Qualidade ou o Fiscal se move pelo setor.', 'atencao'); return; }
     setPassagemLote({ oss: irmas, inicial: passagemInicial });
   };
-  const gravarPassagemEmLote = async (passagem: any, dados: any, escolhidas: any[]) => {
+  const gravarPassagemEmLote = async (passagem: PassagemEmLote, dados: DadosDoPasso, escolhidas: PassagemEmLote['itens']) => {
     if (passagemSalvando) return;
     const n = escolhidas.length;
     const cancelando = passagem.processo === 'cancelar';
@@ -1682,16 +1693,16 @@ OK = ACN   |   Cancelar = DETECH`;
     setPassagemSalvando(true);
     try {
       const agora = new Date().toISOString();
-      const feitas: any[] = []; const falhas: string[] = []; const semEfeito: string[] = [];
+      const feitas: OrdemSac[] = []; const falhas: string[] = []; const semEfeito: string[] = [];
       for (const { os, movimento } of escolhidas) {
-        let abertas: any[] = [];
+        let abertas: DemandaSetorial[] = [];
         if (cancelando) {
           const { data: dem, error: erroDem } = await supabase.from('demandas_setoriais').select('id,setor_destino,status,logs_demanda').eq('sac_os_id', os.id);
           if (erroDem) { falhas.push(`${os.numero_os}: não consegui conferir as demandas (${explicarErroDoBanco(erroDem)}); NÃO foi cancelada`); continue; }
           abertas = demandasAbertasDaOS(dem || []);
         }
         const patch = patchDaPassagem(os, movimento, dados, currentUser, agora);
-        const { data, error } = await supabase.from('sac_ordens_servico').update(patch as any).eq('id', os.id).eq('status', os.status).select('id');   // `patch` é montado campo a campo em tempo de execução
+        const { data, error } = await supabase.from('sac_ordens_servico').update(patch as any).eq('id', os.id).eq('status', os.status!).select('id');   // any-ok: `patch` é montado campo a campo em tempo de execução
         if (error) { falhas.push(`${os.numero_os}: ${explicarErroDoBanco(error)}`); continue; }
         if (!data || data.length === 0) { falhas.push(`${os.numero_os}: já mudou de etapa (outra pessoa mexeu nela)`); continue; }
         feitas.push(os);
@@ -1719,7 +1730,7 @@ OK = ACN   |   Cancelar = DETECH`;
   // ── COPIAR OS (pedido do usuário em 23/10/2026): várias OS iguais, cada uma com o seu número ──────────────────────────────────────────────────────────────────────────────
   // A cópia NÃO grava direto: abre a Nova OS já preenchida com a OS de origem e com um equipamento por cópia (sem serial nem chassi), no modo lote — assim a OS nasce pelo caminho de sempre
   // (status inicial pelo tipo, demanda do Laboratório ou da Engenharia, aviso) e cada uma recebe o seu número. Quem copia confere, preenche o serial de cada equipamento e cria.
-  const copiarOS = async (os: any) => {
+  const copiarOS = async (os: OrdemSac) => {
     const lista = Array.isArray(os.equipamentos_lista) ? os.equipamentos_lista.filter(Boolean) : [];
     let quantidade = 1;
     if (lista.length > 1) {
@@ -1746,13 +1757,13 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
 
   // ── GARANTIA: a OS nasce da ficha (S1 do PLANO_SAC_FLUXO.md, 27/10/2026) ─────────────────────────────────────────────────────────────────────
   // "Gerar OS" na ficha (aba Garantia) abre a Nova OS já preenchida com o cliente, o contato, o veículo, o chassi e a falha; a mesma tela serve para campanha (vários equipamentos em lote).
-  const preencherComFicha = (g: any) => {
+  const preencherComFicha = (g: FichaGarantia) => {
     const c = formularioDaOsDeGarantia(g);
     setForm(f => ({ ...f, ...c.form }));
     setEquipLista(c.equipLista); setCriarEmLote(false);
   };
-  const escolherFicha = (g: any) => preencherComFicha(g);
-  const abrirNovaOsDaGarantia = (g: any) => {
+  const escolherFicha = (g: FichaGarantia) => preencherComFicha(g);
+  const abrirNovaOsDaGarantia = (g: FichaGarantia) => {
     const c = formularioDaOsDeGarantia(g);
     setForm({ ...FORM_VAZIO, ...c.form });
     setEquipLista(c.equipLista); setCriarEmLote(false);
@@ -1761,7 +1772,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
   };
 
   // Entregar sem nota (S2, 27/10/2026): uma OS cobrada concluída que, por decisão de quem atende, não será faturada (cortesia). Motivo obrigatório; só pega se ainda estiver "Concluído".
-  const entregarSemNota = async (os: any) => {
+  const entregarSemNota = async (os: OrdemSac) => {
     const motivo = await pedirTexto(`Por que a ${os.numero_os} sai SEM nota fiscal (cortesia)? O motivo fica no histórico e a OS passa a valer como sem cobrança.`);
     if (motivo === null) return;
     if (!String(motivo).trim()) { mostrarAviso('Escreva o motivo: ele fica no histórico da OS.', 'atencao'); return; }
@@ -1775,7 +1786,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
   };
 
   // OS de garantia que nasceu em "Em Cotação" antes desta regra: não há cotação a fazer; segue para o atendimento (a Produção marca a data). Quem decide é o SAC, uma OS por vez.
-  const seguirSemCotacao = async (os: any) => {
+  const seguirSemCotacao = async (os: OrdemSac) => {
     if (!await confirmar(`A ${os.numero_os} é garantia (sem cobrança): não tem cotação a enviar ao cliente.\n\nSeguir direto para o atendimento (Produção marca a data)?`)) return;
     const agora = new Date().toISOString();
     const { error } = await supabase.from('sac_ordens_servico').update({ status: 'Em Provisionamento', cobranca: 'garantia', tipo_avaliacao: 'Presencial', atualizado_em: agora }).eq('id', os.id).eq('status', 'Em Cotação');
@@ -1818,8 +1829,8 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
   const salvarFinanceiroOS = async () => {
     if (!modalFinanceiro) return;
     // Etapa 7.29 (02/10/2026): só o campo em BRANCO vira vazio. Antes, um valor 0 que já estava gravado (o número 0 é "falso" no JavaScript) voltava como vazio ao abrir e salvar sem mexer em nada.
-    const numeroOuVazio = (v: any) => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',','.')); return Number.isNaN(n) ? null : n; };
-    const payload: any = {
+    const numeroOuVazio = (v: unknown) => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',','.')); return Number.isNaN(n) ? null : n; };
+    const payload = {
       valor_total: numeroOuVazio(financeiroForm.valor_total),
       valor_mao_de_obra: numeroOuVazio(financeiroForm.valor_mao_de_obra),
     };
@@ -1827,7 +1838,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
     if (error) { alert('Erro ao salvar: ' + explicarErroDoBanco(error)); return; }
     // Etapa 7.29 (pedido do usuário em 02/10/2026): valor e data de faturamento também entram no histórico de alterações, como o responsável — antes mudavam sem deixar rastro.
     // O histórico só grava o que realmente mudou (e nada se nada mudou); a data do banco vem como DATA (o corte em 10 letras evita acusar mudança só por vir com hora).
-    const dinheiro = (v: any) => v == null ? '—' : `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+    const dinheiro = (v: unknown) => v == null ? '—' : `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
     logChange({ module: 'sac', entityType: 'sac_ordens_servico', entityId: modalFinanceiro.id, changeType: 'UPDATE',
       oldRow: { valor_total: modalFinanceiro.valor_total ?? null, valor_mao_de_obra: modalFinanceiro.valor_mao_de_obra ?? null },
       newRow: payload, formatters: { valor_total: dinheiro, valor_mao_de_obra: dinheiro }, user: currentUser });
@@ -1836,7 +1847,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
   };
 
   // ── GERAR PDF DA OS ───────────────────────────────────────────────────────
-  const gerarPdfOS = (os: any) => gerarPdfDaOS(os, STATUS_COR);   // a folha mora em SacImpressaoOS.ts (a Viagem também imprime a OS)
+  const gerarPdfOS = (os: OrdemSac) => gerarPdfDaOS(os, STATUS_COR);   // a folha mora em SacImpressaoOS.ts (a Viagem também imprime a OS)
 
   // ── CADASTROS: salvar equipamento ─────────────────────────────────────────
   const salvarEquipamentoCad = async () => {
@@ -1847,7 +1858,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
     fetchEquipamentos();
   };
 
-  const toggleEquipamento = async (e: any) => {
+  const toggleEquipamento = async (e: EquipamentoSac) => {
     if (e.ativo && !await confirmar(`Desativar o equipamento "${e.nome}"?\n\nEle deixa de aparecer na Nova OS. As OS que já existem não mudam.`)) return;
     const { error } = await supabase.from('sac_equipamentos').update({ ativo: !e.ativo }).eq('id', e.id);
     if (error) { alert('Erro: ' + explicarErroDoBanco(error)); return; }
@@ -1870,7 +1881,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
     fetchCategorias();
   };
 
-  const toggleCategoria = async (c: any) => {
+  const toggleCategoria = async (c: CategoriaSac) => {
     if (c.ativo && !await confirmar(`Desativar a categoria "${c.nome}"?\n\nEla deixa de aparecer na Nova OS. As OS que já existem não mudam.` + (isVeicular(c.nome) ? '\n\nAtenção: o sistema reconhece a OS de veículo pelo nome desta categoria. Sem ela, a OS nova de veículo deixa de seguir o caminho do veículo.' : ''))) return;
     const { error } = await supabase.from('sac_categorias').update({ ativo: !c.ativo }).eq('id', c.id);
     if (error) { alert('Erro: ' + explicarErroDoBanco(error)); return; }
@@ -1892,8 +1903,8 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
   };
 
   // `fechamento` (A6, 03/11/2026): a nota obrigatória de quem conclui o chamado; vai para o fim das notas e, como no Atender, quem clicou passa a constar como atendente
-  const atualizarStatusNfc = async (id: any, novoStatus: any, notas?: any, fechamento?: string) => {
-    const payload: any = { status: novoStatus, atualizado_em: new Date().toISOString() };
+  const atualizarStatusNfc = async (id: string, novoStatus: string, notas?: string | null, fechamento?: string) => {
+    const payload: ChamadoNfcUpdate = { status: novoStatus, atualizado_em: new Date().toISOString() };
     // Regra definida com o usuário em 01/10/2026 (R24): consta como atendente SÓ quem clicou em Atender ou Concluir. Salvar apenas as notas
     // (notas !== undefined) não troca o atendente — antes, quem editava as notas de um chamado já atendido passava a constar como o atendente.
     if (notas === undefined && (novoStatus === 'Em Atendimento' || novoStatus === 'Concluído')) {
@@ -1906,19 +1917,19 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
     const { error } = await supabase.from('chamados_suporte').update(payload).eq('id', id);
     if (error) { alert('Erro ao gravar o chamado: ' + explicarErroDoBanco(error)); return false; }
     carregarChamadosNfc();
-    if (modalNfc?.id === id) setModalNfc((prev: any) => ({ ...prev, status: novoStatus, ...payload }));
+    if (modalNfc?.id === id) setModalNfc((prev) => ({ ...prev!, status: novoStatus, ...payload } as ChamadoNfc));
     return true;
   };
 
   // A6: concluir o chamado pede o que foi feito (ou a OS ou ficha que o resolveu); sem a nota não conclui
-  const concluirChamadoNfc = async (c: any) => {
+  const concluirChamadoNfc = async (c: ChamadoNfc) => {
     const nota = await pedirTexto(`O que foi feito no chamado de ${c.nome_solicitante || 'cliente'} (${c.chassi})? Escreva a solução ou o número da OS ou da ficha de garantia que o resolveu. A nota fica nas notas do chamado.`);
     if (nota === null) return;
     if (!String(nota).trim()) { mostrarAviso('Escreva o que foi feito: a nota é obrigatória para concluir o chamado.', 'atencao'); return; }
     await atualizarStatusNfc(c.id, 'Concluído', undefined, String(nota).trim());
   };
   // M8: a Nova OS abre preenchida com os dados do chamado
-  const abrirNovaOsDoChamado = (c: any) => {
+  const abrirNovaOsDoChamado = (c: ChamadoNfc) => {
     const f = formularioDoChamadoNfc(c);
     setForm({ ...FORM_VAZIO, ...f.form });
     setEquipLista(f.equipLista); setCriarEmLote(false);
@@ -1935,7 +1946,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
       </div>
       {/* ── SELETOR DE ABA ── */}
       {/* Etapa 12d1 (01/10/2026): só aparência — as abas viram as do sistema; quem carrega os chamados continua sendo o clique em "Chamados NFC" */}
-      <Abas className="acn-sac-abas" ativa={abaAtiva} onChange={id => { setAbaAtiva(id as any); if (id === 'chamados_nfc') carregarChamadosNfc(); }} itens={[
+      <Abas className="acn-sac-abas" ativa={abaAtiva} onChange={id => { setAbaAtiva(id as typeof abaAtiva); if (id === 'chamados_nfc') carregarChamadosNfc(); }} itens={[
         { id:'os',           rotulo:'Ordens de Serviço', icone:mdiClipboardTextOutline },
         { id:'chamados_nfc', rotulo:'Chamados NFC',      icone:mdiCellphoneNfc },
         { id:'garantia',     rotulo:'Garantia',          icone:mdiShieldCheckOutline },   // G1 do PLANO_GARANTIA.md (19/10/2026)
@@ -2012,7 +2023,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                           </div>
                         )}
                         <div className="acn-fraco acn-nfc-data">
-                          Aberto: {new Date(c.created_at).toLocaleString('pt-BR')}
+                          Aberto: {new Date(c.created_at!).toLocaleString('pt-BR')}
                           {(c.status === 'Aberto' || c.status === 'Em Atendimento') && (chamadoEsquecido(c)
                             ? <> · <Selo familia="erro" ponto={false} title={`Sem conclusão há ${PRAZO_CHAMADO_NFC_DIAS} dias ou mais`}>Aberto há {diasDoChamado(c)} dias</Selo></>
                             : ` · aberto há ${diasDoChamado(c) === 0 ? 'menos de 1 dia' : diasDoChamado(c) + (diasDoChamado(c) === 1 ? ' dia' : ' dias')}`)}
@@ -2068,7 +2079,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                   <Botao onClick={()=>setModalNfc(null)}>Fechar</Botao>
                   <Botao variante="primario" icone={mdiContentSaveOutline} onClick={async()=>{
                     const notas=(document.getElementById('nfc-notas-input') as HTMLTextAreaElement)?.value||'';
-                    if (await atualizarStatusNfc(modalNfc.id, modalNfc.status, notas)) alert('Notas salvas!');
+                    if (await atualizarStatusNfc(modalNfc.id, modalNfc.status!, notas)) alert('Notas salvas!');
                   }}>
                     Salvar Notas
                   </Botao>
@@ -2087,7 +2098,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
         <div>
           {/* Sub-abas */}
           <div className="acn-cad-sub">
-            <Chips ativo={abaCad} onChange={id=>setAbaCad(id as any)} rotulo="Cadastro" itens={[
+            <Chips ativo={abaCad} onChange={id=>setAbaCad(id as typeof abaCad)} rotulo="Cadastro" itens={[
               { id:'equipamentos',  rotulo:'Equipamentos' },
               { id:'categorias',    rotulo:'Categorias (Tipo Projeto)' },
               { id:'tipos_servico', rotulo:'Tipos de Serviço' },
@@ -2150,13 +2161,13 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                       <tr key={c.id} className={c.ativo || editCat?.id === c.id ? '' : 'acn-linha-inativa'}>
                         <td className={editCat?.id === c.id ? '' : 'acn-forte'}>
                           {editCat?.id === c.id ? (
-                            <input className="acn-input" value={editCat.nome} onChange={e=>setEditCat((f: any)=>({...f,nome:e.target.value}))} />
+                            <input className="acn-input" value={editCat.nome} onChange={e=>setEditCat((f)=>({...f!,nome:e.target.value}))} />
                           ) : c.nome}
                         </td>
                         <td>
                           {editCat?.id === c.id ? (
                             <label className="acn-cad-check">
-                              <input type="checkbox" checked={editCat.tem_despesas} onChange={e=>setEditCat((f: any)=>({...f,tem_despesas:e.target.checked}))} />
+                              <input type="checkbox" checked={editCat.tem_despesas!} onChange={e=>setEditCat((f)=>({...f!,tem_despesas:e.target.checked}))} />
                               Sim
                             </label>
                           ) : (
@@ -2352,7 +2363,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                   const cards = itensDaColuna(col.id);
                   return (
                     <div key={col.id} aria-label={col.rotulo}
-                      className={'acn-kb-col ' + col.id + (arrastandoId ? (movimentosParaAColuna(ordens.find((x) => x.id === arrastandoId), col.id as any).length ? ' alvo-ok' : ' alvo-nao') + (colunaSobre === col.id ? ' sobre' : '') : '')}
+                      className={'acn-kb-col ' + col.id + (arrastandoId ? (movimentosParaAColuna(ordens.find((x) => x.id === arrastandoId), col.id as ColunaDoQuadro).length ? ' alvo-ok' : ' alvo-nao') + (colunaSobre === col.id ? ' sobre' : '') : '')}
                       onDragOver={e => { if (arrastandoId) { e.preventDefault(); if (colunaSobre !== col.id) setColunaSobre(col.id); } }}
                       onDragLeave={e => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setColunaSobre(c => (c === col.id ? null : c)); }}
                       onDrop={e => { e.preventDefault(); soltarNaColuna(col.id); }}>
@@ -2373,12 +2384,12 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                               <div className="acn-kb-topo">
                                 <strong className="acn-forte">{o.numero_os}</strong>
                                 <EtiquetaEmpresaOS os={o} onTrocar={trocarEmpresaOS} />
-                                <SeloPvDaOS os={o} /><SeloFichaDaOS os={o} numero={numerosFichas[o.garantia_id]} onAbrir={abrirFichaDaOS} />
+                                <SeloPvDaOS os={o} /><SeloFichaDaOS os={o} numero={numerosFichas[o.garantia_id!]} onAbrir={abrirFichaDaOS} />
                               </div>
                               <div className="acn-kb-equip">{o.equipamento_nome}{o.modelo ? ' · ' + o.modelo : ''}</div>
                               {o.cliente_nome && <div className="acn-fraco">{o.cliente_nome}</div>}
                               <div className="acn-kb-meta">
-                                <Selo familia={FAMILIA_STATUS_SAC[o.status] || 'neutro'}>{o.status}</Selo>
+                                <Selo familia={FAMILIA_STATUS_SAC[o.status!] || 'neutro'}>{o.status}</Selo>
                                 {o.tipo_servico && <span className="acn-fraco">{o.tipo_servico}</span>}
                               </div>
                               <QuemAgeDaOS os={o} /><BarraDaOS os={o} />
@@ -2422,7 +2433,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                       <div className="acn-duas acn-sac-id">
                         <strong className="acn-forte">{o.numero_os}</strong>
                         <EtiquetaEmpresaOS os={o} onTrocar={trocarEmpresaOS} />
-                        <SeloPvDaOS os={o} /><SeloFichaDaOS os={o} numero={numerosFichas[o.garantia_id]} onAbrir={abrirFichaDaOS} />
+                        <SeloPvDaOS os={o} /><SeloFichaDaOS os={o} numero={numerosFichas[o.garantia_id!]} onAbrir={abrirFichaDaOS} />
                         {o.lote_id && <Selo familia="marca" ponto={false} title={o.lote_descricao || 'Faz parte de um lote de OS'}>Lote</Selo>}
                       </div>
                     </td>
@@ -2443,12 +2454,12 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                     <td className="acn-num">{fmtDt(o.data_abertura)}</td>
                     <td className="acn-num">
                       {/* a classe de cor vai no span: a regra das células da tabela vence a classe quando ela está no <td> */}
-                      <span className={o.prazo_orcamento && String(o.prazo_orcamento).slice(0,10) < hojeISO() && ['Diagnóstico','Aberta'].includes(o.status) ? 'acn-txt-erro' : ''}>{fmtDt(o.prazo_orcamento)}</span>
+                      <span className={o.prazo_orcamento && String(o.prazo_orcamento).slice(0,10) < hojeISO() && ['Diagnóstico','Aberta'].includes(o.status!) ? 'acn-txt-erro' : ''}>{fmtDt(o.prazo_orcamento)}</span>
                     </td>
                     <td className="acn-num acn-dir acn-sac-valor">{(() => {
                       const v = Number(o.valor_orcamento) || 0;
                       const itensTotal = Array.isArray(o.itens_cotacao) && o.itens_cotacao.length
-                        ? o.itens_cotacao.reduce((s: any,i: any)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0), 0)
+                        ? o.itens_cotacao.reduce((s,i)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0), 0)
                         : 0;
                       const total = v > 0 ? v : (itensTotal > 0 ? itensTotal : null);
                       return fmtVal(total);
@@ -2466,7 +2477,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                       )}
                     </td>}
                     <td>
-                      <Selo familia={FAMILIA_STATUS_SAC[o.status] || 'neutro'}>{o.status}</Selo>
+                      <Selo familia={FAMILIA_STATUS_SAC[o.status!] || 'neutro'}>{o.status}</Selo>
                       <QuemAgeDaOS os={o} /><BarraDaOS os={o} />
                       {o.revisao_pendente && (
                         <div><span className="acn-txt-erro acn-sac-icone-texto acn-sac-revisao"><Icone path={mdiAlertOutline} size={12} /> Revisão pendente</span></div>
@@ -2575,7 +2586,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                     </div>
                     <div className="form-group">
                       <label className="acn-label">Esta OS será *</label>
-                      <Chips ativo={form.cobranca || 'garantia'} rotulo="Cobrança da OS" onChange={v=>setForm(f=>({...f,cobranca:v as any}))}
+                      <Chips ativo={form.cobranca || 'garantia'} rotulo="Cobrança da OS" onChange={v=>setForm(f=>({...f,cobranca:v as typeof form.cobranca}))}
                         itens={[{ id: 'garantia', rotulo: ROTULOS_COBRANCA.garantia }, { id: 'cobrada', rotulo: ROTULOS_COBRANCA.cobrada }]} />
                       <div className="acn-ajuda">
                         {(form.cobranca || 'garantia') === 'garantia'
@@ -2597,7 +2608,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                     {fichas.lista.length > 0 && (
                       <select className="acn-input" aria-label="Atendimento de garantia" value="" onChange={e=>{ const g = fichas.lista.find((x)=>x.id===e.target.value); if (g) escolherFicha(g); }}>
                         <option value="">Escolha o atendimento de garantia...</option>
-                        {fichas.lista.map((g:any)=><option key={g.id} value={g.id}>{rotuloDaFicha(g)}</option>)}
+                        {fichas.lista.map((g)=><option key={g.id} value={g.id}>{rotuloDaFicha(g)}</option>)}
                       </select>
                     )}
                   </>
@@ -2637,7 +2648,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                            em vez de texto livre. O texto do modelo continua sendo gravado (relatórios e busca antigos seguem enxergando) e o id da ficha fica junto na lista de equipamentos da OS. */
                         <SelectVeiculo valor={eq.veiculo_id || ''} currentUser={currentUser}
                           placeholder="Procure o veículo (marca, modelo ou ano)"
-                          onChange={(id: any, ficha: any) => setEquipLista(l => l.map((x, i) => i === idx ? { ...x, veiculo_id: id || '', modelo: ficha?.nome_exibicao || (id ? x.modelo : ''), marca: ficha?.marca || x.marca } : x))} />
+                          onChange={(id: string | null, ficha?: { nome_exibicao?: string; marca?: string } | null) => setEquipLista(l => l.map((x, i) => i === idx ? { ...x, veiculo_id: id || '', modelo: ficha?.nome_exibicao || (id ? x.modelo : ''), marca: ficha?.marca || x.marca } : x))} />
                       ) : (
                         <input className="acn-input" value={eq.modelo}
                           onChange={e=>setEquipLista(l=>l.map((x,i)=>i===idx?{...x,modelo:e.target.value}:x))} />
@@ -2764,7 +2775,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                         <label key={v} className={'acn-sac-opcao' + (form.tipo_avaliacao===v ? ' on' : '')}>
                           <input type="radio" name="tipo_avaliacao" value={v}
                             checked={form.tipo_avaliacao===v}
-                            onChange={()=>setForm(f=>({...f,tipo_avaliacao:v as any}))} />
+                            onChange={()=>setForm(f=>({...f,tipo_avaliacao:v as typeof form.tipo_avaliacao}))} />
                           <Icone path={v==='Presencial'?mdiWrenchOutline:mdiAccessPoint} size={15} /> {v}
                         </label>
                       ))}
@@ -3006,7 +3017,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                     <img src={aprovForm.sig} alt="Assinatura" />
                     <Botao pequeno variante="discreto" onClick={()=>setAprovForm(f=>({...f,sig:null}))}>Limpar</Botao>
                   </div>
-                ) : <SignCanvas onSave={(d: any)=>setAprovForm(f=>({...f,sig:d}))} />}
+                ) : <SignCanvas onSave={(d)=>setAprovForm(f=>({...f,sig:d}))} />}
               </div>
             </div>
             <div className="acn-modal-rodape acn-sac-rodape">
@@ -3084,7 +3095,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                     <img src={saidaForm.sig} alt="Assinatura" />
                     <Botao pequeno variante="discreto" onClick={()=>setSaidaForm(f=>({...f,sig:null}))}>Limpar</Botao>
                   </div>
-                ) : <SignCanvas onSave={(d: any)=>setSaidaForm(f=>({...f,sig:d}))} />}
+                ) : <SignCanvas onSave={(d)=>setSaidaForm(f=>({...f,sig:d}))} />}
               </div>
             </div>
             <div className="acn-modal-rodape acn-sac-rodape">
@@ -3110,7 +3121,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                 <div className="acn-quadro">
                   <div className="acn-quadro-titulo">Arquivos já anexados</div>
                   <div className="acn-selos">
-                    {modalAnexar.arquivos_os.map((a:any,i:number)=>{
+                    {modalAnexar.arquivos_os.map((a,i:number)=>{
                       const isImg = a.tipo&&a.tipo.startsWith('image/');
                       return isImg ? (
                         <LinkDeArquivo key={i} valor={a.url} title={a.nome}>
@@ -3165,7 +3176,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
               <Faixa tom="ok">
                 <div>
                   <strong>Cliente:</strong> {modalAprovCotacao.cliente_nome}<br/>
-                  <strong>Valor:</strong> {fmtVal(modalAprovCotacao.valor_orcamento || (modalAprovCotacao.itens_cotacao||[]).reduce((s:number,i:any)=>s+(i.quantidade||1)*(i.valor_unitario||0),0))}
+                  <strong>Valor:</strong> {fmtVal(modalAprovCotacao.valor_orcamento || (modalAprovCotacao.itens_cotacao||[]).reduce((s:number,i:ItemSac)=>s+(i.quantidade||1)*(i.valor_unitario||0),0))}
                 </div>
               </Faixa>
               <div className="form-group">
@@ -3208,7 +3219,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                     <img src={saidaForm.sig} alt="Assinatura" />
                     <Botao pequeno variante="discreto" onClick={()=>setSaidaForm(f=>({...f,sig:null}))}>Limpar</Botao>
                   </div>
-                ) : <SignCanvas onSave={(d: any)=>setSaidaForm(f=>({...f,sig:d}))} />}
+                ) : <SignCanvas onSave={(d)=>setSaidaForm(f=>({...f,sig:d}))} />}
               </div>
             </div>
             <div className="acn-modal-rodape acn-sac-rodape">
@@ -3374,7 +3385,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
 
               {/* Tabs Ver / Editar */}
               <Chips ativo={orcProdModo} rotulo="Modo do orçamento"
-                onChange={id=>{ if (id==='ver') { setOrcProdModo('ver'); return; } if(orcProdModo==='ver') setOrcProdItens(Array.isArray(modalOrcProd.itens_cotacao)&&modalOrcProd.itens_cotacao.length>0?modalOrcProd.itens_cotacao.map((i: any)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setOrcProdModo('editar'); }}
+                onChange={id=>{ if (id==='ver') { setOrcProdModo('ver'); return; } if(orcProdModo==='ver') setOrcProdItens(Array.isArray(modalOrcProd.itens_cotacao)&&modalOrcProd.itens_cotacao.length>0?modalOrcProd.itens_cotacao.map((i)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setOrcProdModo('editar'); }}
                 itens={[{ id:'ver', rotulo:'Visualizar', icone:mdiEyeOutline }, { id:'editar', rotulo:'Editar', icone:mdiPencilOutline }]} />
 
               {orcProdModo === 'ver' ? (
@@ -3621,9 +3632,9 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
       )}
 
       {/* MODAL ACOMPANHAMENTO DA OS */}
-      {movEscolha && <EscolherMovimentoModal os={movEscolha.os} movimentos={movEscolha.movs} onClose={() => setMovEscolha(null)} onEscolher={(m: any) => { const os = movEscolha.os; setMovEscolha(null); executarMovimento(os, m); }} />}
-      {movDados && <DadosDoMovimentoModal os={movDados.os} movimento={movDados.mov} salvando={movSalvando} onClose={() => setMovDados(null)} onConfirmar={(d: any) => gravarMovimento(movDados.os, movDados.mov, d)} />}
-      {resumoOS && <SacResumoOS os={ordens.find((x) => x.id === resumoOS.id) || resumoOS} currentUser={currentUser} onClose={() => setResumoOS(null)} fichaNumero={numerosFichas[resumoOS.garantia_id]} onAbrirFicha={() => { abrirFichaDaOS(resumoOS); setResumoOS(null); }} onAcompanhamento={() => { setModalAcomp(resumoOS); setResumoOS(null); }} />}
+      {movEscolha && <EscolherMovimentoModal os={movEscolha.os} movimentos={movEscolha.movs} onClose={() => setMovEscolha(null)} onEscolher={(m: Movimento) => { const os = movEscolha.os; setMovEscolha(null); executarMovimento(os, m); }} />}
+      {movDados && <DadosDoMovimentoModal os={movDados.os} movimento={movDados.mov} salvando={movSalvando} onClose={() => setMovDados(null)} onConfirmar={(d: DadosDoPasso) => gravarMovimento(movDados.os, movDados.mov, d)} />}
+      {resumoOS && <SacResumoOS os={ordens.find((x) => x.id === resumoOS.id) || resumoOS} currentUser={currentUser} onClose={() => setResumoOS(null)} fichaNumero={numerosFichas[resumoOS.garantia_id!]} onAbrirFicha={() => { abrirFichaDaOS(resumoOS); setResumoOS(null); }} onAcompanhamento={() => { setModalAcomp(resumoOS); setResumoOS(null); }} />}
       {comprasOS && <ModalComprasDaOS os={ordens.find((x) => x.id === comprasOS.id) || comprasOS} currentUser={currentUser} onClose={() => setComprasOS(null)} />}
       {terceiroOS && (
         <Suspense fallback={null}>

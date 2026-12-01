@@ -118,11 +118,11 @@ export default function ProducaoKanban({ opls, onAction, onPrioridade, currentUs
         </div>
 
         <div className="acn-kmeta">
-          <span className="acn-num" style={atrasada ? { color: 'var(--acn-bad)', fontWeight: 500 } : undefined}>
+          <span className={'acn-num' + (atrasada ? ' acn-pk-atrasada' : '')}>
             {fmt(o.data_prevista_entrega)}
             {atrasada && ` · ${diasAtraso(o.data_prevista_entrega)} d`}
           </span>
-          <span className="dir-auto" style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+          <span className="dir-auto acn-pk-acoes">
             <Botao pequeno variante="discreto" icone={mdiSwapVertical} onClick={() => onPrioridade(o)}
               title="Definir prioridade no dia" aria-label="Definir prioridade no dia" />
             {/* Recado fica sempre visível: é por onde sai a informação que o
@@ -172,10 +172,10 @@ export default function ProducaoKanban({ opls, onAction, onPrioridade, currentUs
           {qtdSemDono > 0 && <Selo familia="atencao" ponto={false}>{qtdSemDono} sem responsável</Selo>}
         </div>
         <div className="acn-kmeta">
-          <span className="acn-num" style={colunaDe(primeiro) === 'atrasadas' ? { color: 'var(--acn-bad)', fontWeight: 500 } : undefined}>
+          <span className={'acn-num' + (colunaDe(primeiro) === 'atrasadas' ? ' acn-pk-atrasada' : '')}>
             {datas.length ? fmt(datas[0]) : 'Sem prazo'}{datas.length > 1 && datas[0] !== datas[datas.length - 1] ? ` a ${fmt(datas[datas.length - 1])}` : ''}
           </span>
-          <span className="dir-auto" style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+          <span className="dir-auto acn-pk-acoes">
             {onImportarLote && (
               <Botao pequeno variante="discreto" icone={mdiTrayArrowDown} onClick={() => onImportarLote(g)}
                 title="Importar técnicos/equipes para as unidades do lote" aria-label="Importar técnicos/equipes para as unidades do lote" />
@@ -187,7 +187,7 @@ export default function ProducaoKanban({ opls, onAction, onPrioridade, currentUs
           </span>
         </div>
         {aberto && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 2 }}>
+          <div className="acn-pk-lote-filhos">
             {g.irmaos.map(card)}
           </div>
         )}
@@ -212,7 +212,7 @@ export default function ProducaoKanban({ opls, onAction, onPrioridade, currentUs
   }
 
   return (
-    <div style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 6, alignItems: 'flex-start' }}>
+    <div className="acn-pk-quadro">
       {COLUNAS.map(c => (
         <KanbanColuna key={c.id} titulo={c.titulo} cor={c.cor} fundo={c.fundo}
           itens={agruparLotes(porColuna(c.id))} contagem={porColuna(c.id).length}

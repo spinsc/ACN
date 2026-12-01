@@ -12,8 +12,6 @@ html body .acn-main .acn-ponto table.acn-tabela th.num { text-align: right; font
 .acn-ponto-topo { font-weight: 600; color: var(--acn-ink); }
 .acn-ponto-voltar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .acn-ponto-meses { overflow-x: auto; }
-.acn-ponto-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--acn-ink); cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--acn-line); text-underline-offset: 3px; }
-.acn-ponto-link:hover { text-decoration-color: currentColor; }
 .acn-ponto-rodadas { font-size: 12px; color: var(--acn-muted); }
 .acn-ponto-rodadas summary { cursor: pointer; }
 .acn-ponto-rodadas ul { margin: 6px 0 0; padding-left: 18px; }

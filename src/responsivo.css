@@ -278,4 +278,7 @@
   html body .acn-b.acn-cet-mini:not(#acn) { min-height: 32px; padding: 4px 10px; }
   html body .acn-nfc-tel { min-height: 36px; padding: 8px 0; }
   html body .acn-b.acn-b-icone:not(#acn), html body .acn-b[aria-label="Fechar"]:not(#acn) { min-width: 36px; }
+  /* BotaoLink (12e105): o link do desenho tem ~19 px de altura; a área de toque fica de ~35 px por padding, e a margem negativa devolve o espaço (a linha não cresce) */
+  html body .acn-link-b:not(#acn) { display: inline-block; vertical-align: baseline; padding: 8px 0; margin: -8px 0; }
+  html body .acn-link-b-p:not(#acn) { padding: 9px 0; margin: -9px 0; }
 }
