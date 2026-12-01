@@ -41,7 +41,7 @@ import { ModeloDoContrato } from './TerceirosModeloContrato';
 import { RelatorioDeTerceiros } from './TerceirosRelatorioTela';
 import { diaCompleto } from './TerceirosPecas';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { ServicoDeTerceiro, MovimentoDoServico, FiltrosDeTerceiros, CartaoDoQuadro } from './TerceirosFluxo';
+import type { ServicoDeTerceiro, SituacaoDoServico, MovimentoDoServico, FiltrosDeTerceiros, CartaoDoQuadro } from './TerceirosFluxo';
 import type { TipoDeServico, PrestadorDeTerceiros } from './TerceirosModelo';
 import type { OrdemDeServico, RespostaDaOrdem, LeituraDeOrdens } from './TerceirosOrdens';
 import type { LeituraDeSaidas } from './TerceirosVistoria';
@@ -530,7 +530,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
           aoMudou={(r: RespostaDaOrdem, ordemAntes: OrdemDeServico | null, antes: ServicoDeTerceiro[], frase: string) => gravouOrdem(r, ordemAntes, antes, frase)} {...aoPagamentoESaida} />
       )}
       {grupo && (
-        <ModalDoGrupo ids={grupo.ids} statusInicial={grupo.status} servicos={lista} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} prestadores={prestadores.lista}
+        <ModalDoGrupo ids={grupo.ids} statusInicial={grupo.status as SituacaoDoServico} servicos={lista} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} prestadores={prestadores.lista}
           choques={choques} hoje={hoje} currentUser={currentUser} verValor={verValor} onClose={() => setGrupo(null)} aoAbrir={abrirServico} aoMover={mover} aoMudou={gravou} aoRecarregar={reler}
           aoAbrirOrdem={abrirOrdem} aoImprimir={imprimirContrato} aoMontarOrdem={comecarOrdem} {...aoPagamentoESaida} />
       )}

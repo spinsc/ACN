@@ -23,6 +23,10 @@ import { SelosDoServico, diaCompleto, momentoBR, textoDoDia } from './TerceirosP
 import { CaixaDoPagamento } from './TerceirosPagamentoTela';
 import { CaixaDaSaida } from './TerceirosVistoriaTela';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { ServicoDeTerceiro, MovimentoDoServico, SituacaoDoServico, AnexoDoServico, FormDoPedido } from './TerceirosFluxo';
+import type { TipoDeServico, PrestadorDeTerceiros } from './TerceirosModelo';
+import type { EventoDoServico } from './TerceirosFluxo';
+import type { Livre } from './TerceirosFormularios';
 import {
   atualizarServico, atualizarVarios, lerHistoricoDoServico, enviarAnexos, retirarArquivosSoltos, enderecoDoAnexo, tamanhoLegivel, PASTA_DOS_ANEXOS, LIMITE_DE_ANEXO,
 } from './TerceirosServicos';
@@ -35,9 +39,9 @@ const ROTULO_NO_HISTORICO: Record<string, string> = {
 const ROTULO_DO_LOCAL: Record<string, string> = { fabrica: 'Na fábrica', prestador: 'No prestador' };
 const MAXIMO_DE_ANEXOS_NO_SERVICO = 30;   // o limite do banco (terceiros_limpar_anexos)
 
-const numeroParaTexto = (v: any): string => (v == null || v === '' ? '' : String(v).replace('.', ','));
+const numeroParaTexto = (v: unknown): string => (v == null || v === '' ? '' : String(v).replace('.', ','));
 
-function Item({ rotulo, children, largo = false }: { rotulo: string; children: any; largo?: boolean }) {
+function Item({ rotulo, children, largo = false }: { rotulo: string; children: React.ReactNode; largo?: boolean }) {
   return (
     <div className={'acn-terc-det-item' + (largo ? ' largo' : '')}>
       <span className="acn-terc-det-rot">{rotulo}</span>
@@ -47,7 +51,7 @@ function Item({ rotulo, children, largo = false }: { rotulo: string; children: a
 }
 
 /** Por que não aparece nenhum botão de passo para esta pessoa, em palavras (o botão que o banco recusaria nem é oferecido, mas a pessoa precisa saber o motivo). */
-function porQueSemPassos(s: any, tipo: any): string {
+function porQueSemPassos(s: ServicoDeTerceiro, tipo: TipoDeServico | undefined): string {
   if (s.status === 'cancelado') return 'Este pedido foi cancelado e não volta: se o serviço ainda é necessário, peça de novo.';
   if (s.status === 'realizado') return 'Só quem pediu, a Adaptação (nos tipos dela), os gerentes e o Admin reabrem um serviço realizado.';
   if (s.status === 'solicitado') return explicacaoDeQuemMarcaOData(tipo);
@@ -61,7 +65,7 @@ function porQueSemPassos(s: any, tipo: any): string {
  * T4 (23/11/2026): `aoAbrirOrdem(id)` abre a ordem de serviço em que o serviço está, `aoImprimir(servicos)` abre a impressão do contrato e `aoMontarOrdem(servicos)` a janela de montar a ordem.
  * T5 (23/11/2026): `aoPedirPagamento(servicos)` abre o pedido de pagamento ao Financeiro; `aoRegistrarSaida`, `aoLigarSaida` e `aoDesligarSaida` cuidam da saída da Vistoria de pátio (cada uma recebe os serviços).
  */
-export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadores, choques, hoje, currentUser, verValor, onClose, aoMover, aoMudou, aoRecarregar, aoIrParaRegistro, aoAbrirOrdem, aoImprimir, aoMontarOrdem, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }: { servico?: any; mapaTipos?: any; mapaPrestadores?: any; prestadores?: any; choques?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: any; onClose: () => void; aoMover?: any; aoMudou?: any; aoRecarregar?: any; aoIrParaRegistro?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMontarOrdem?: any; aoPedirPagamento?: any; aoRegistrarSaida?: any; aoLigarSaida?: any; aoDesligarSaida?: any }) {
+export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadores, choques, hoje, currentUser, verValor, onClose, aoMover, aoMudou, aoRecarregar, aoIrParaRegistro, aoAbrirOrdem, aoImprimir, aoMontarOrdem, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }: { servico: ServicoDeTerceiro; mapaTipos: Map<string, TipoDeServico>; mapaPrestadores: Map<string, PrestadorDeTerceiros>; prestadores: PrestadorDeTerceiros[]; choques: Map<string, string[]>; hoje: string; currentUser: UsuarioLogado; verValor: boolean; onClose: () => void; aoMover: (m: MovimentoDoServico, alvos: ServicoDeTerceiro[]) => unknown; aoMudou: (linhas: ServicoDeTerceiro[], antes: ServicoDeTerceiro[], frase?: string) => unknown; aoRecarregar: () => unknown; aoAbrirOrdem?: (id: string) => unknown; aoImprimir: (s: ServicoDeTerceiro[]) => unknown; aoMontarOrdem: (s: ServicoDeTerceiro[]) => unknown; aoPedirPagamento: (s: ServicoDeTerceiro[]) => unknown; aoRegistrarSaida: (s: ServicoDeTerceiro[]) => unknown; aoLigarSaida: (s: ServicoDeTerceiro[]) => unknown; aoDesligarSaida: (s: ServicoDeTerceiro[]) => unknown; aoIrParaRegistro: () => unknown }) {
   const s = servico;
   const tipo = mapaTipos.get(s.tipo_id);
   const prestador = s.prestador_id ? mapaPrestadores.get(s.prestador_id) : null;
@@ -77,10 +81,10 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
   const dif = verValor && s.status === 'realizado' ? textoDaDiferenca(s) : '';
 
   const [editando, setEditando] = useState(false);
-  const [form, setForm] = useState<any>(null);
+  const [form, setForm] = useState<Livre>(null!);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const [historico, setHistorico] = useState<any>({ aberto: false, lista: [], erro: null, lendo: false });
+  const [historico, setHistorico] = useState<{ aberto: boolean; lista: EventoDoServico[]; erro: string | null; lendo: boolean }>({ aberto: false, lista: [], erro: null, lendo: false });
   const refArquivo = useRef<HTMLInputElement>(null);
   const opcoes = useMemo(() => opcoesDePrestador(prestadores, s.tipo_id, s.prestador_id || ''), [prestadores, s.tipo_id, s.prestador_id]);
 
@@ -88,31 +92,31 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
   useEffect(() => {
     if (!historico.aberto) return;
     let vivo = true;
-    setHistorico((h: any) => ({ ...h, lendo: true }));
-    lerHistoricoDoServico(s.id).then(r => { if (vivo) setHistorico((h: any) => ({ ...h, lista: r.erro ? h.lista : r.historico, erro: r.erro, lendo: false })); });
+    setHistorico((h) => ({ ...h, lendo: true }));
+    lerHistoricoDoServico(s.id).then(r => { if (vivo) setHistorico((h) => ({ ...h, lista: r.erro ? h.lista : r.historico, erro: r.erro, lendo: false })); });
     return () => { vivo = false; };
   }, [historico.aberto, s.id, s.atualizado_em]);
 
   // `r.reler`: alguém mexeu no serviço antes (a tela de trás ainda mostra a coluna de antes), então lê tudo de novo
-  const comErro = (r: any) => { setErro(r.erro); if (r.reler) aoRecarregar?.(); };
+  const comErro = (r: { erro: string; reler?: boolean }) => { setErro(r.erro); if (r.reler) aoRecarregar?.(); };
 
   const abrirEdicao = () => {
     setForm({
       descricao: s.descricao || '', onde: s.onde || '', prestador_id: s.prestador_id || '', valor_combinado: numeroParaTexto(s.valor_combinado), data_desejada: s.data_desejada || '',
-      observacao: s.observacao || '', pecas: (s.pecas || []).map((p: any) => ({ descricao: p.descricao || '', quantidade: p.quantidade == null ? '' : String(p.quantidade) })),
+      observacao: s.observacao || '', pecas: (s.pecas || []).map((p) => ({ descricao: p.descricao || '', quantidade: p.quantidade == null ? '' : String(p.quantidade) })),
     });
     setErro('');
     setEditando(true);
   };
-  const set = (k: string, v: any) => setForm((f: any) => ({ ...f, [k]: v }));
-  const mudarPeca = (i: number, k: string, v: string) => setForm((f: any) => ({ ...f, pecas: f.pecas.map((p: any, j: number) => (j === i ? { ...p, [k]: v } : p)) }));
+  const set = (k: string, v: unknown) => setForm((f) => ({ ...f, [k]: v }));
+  const mudarPeca = (i: number, k: string, v: string) => setForm((f) => ({ ...f, pecas: f.pecas.map((p: Livre, j: number) => (j === i ? { ...p, [k]: v } : p)) }));
 
   const salvar = async () => {
     if (ocupado) return;
     // a data que já estava (mesmo vencida) não é conferida de novo: só a que a pessoa mudou
-    const e = erroDoPedido({ ...form, tipo_id: s.tipo_id, data_desejada: form.data_desejada === (s.data_desejada || '') ? '' : form.data_desejada }, hoje, { veValor: verValor, quantidadeDeServicos: 1 });
+    const e = erroDoPedido({ ...form, tipo_id: s.tipo_id, data_desejada: form.data_desejada === (s.data_desejada || '') ? '' : form.data_desejada } as FormDoPedido, hoje, { veValor: verValor, quantidadeDeServicos: 1 });
     if (e) { setErro(e); return; }
-    const dados: Record<string, any> = {};
+    const dados: Livre = {};
     const desc = form.descricao.trim();
     if (desc !== s.descricao) dados.descricao = desc;
     if ((form.onde || '') !== (s.onde || '')) dados.onde = form.onde || null;
@@ -126,7 +130,7 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
     const obs = form.observacao.trim();
     if (obs !== (s.observacao || '')) dados.observacao = obs || null;
     const pecas = pecasParaGravar(form.pecas);
-    const pecasDeAntes = (s.pecas || []).map((p: any) => ({ descricao: p.descricao, quantidade: p.quantidade ?? null }));
+    const pecasDeAntes = (s.pecas || []).map((p) => ({ descricao: p.descricao, quantidade: p.quantidade ?? null }));
     if (JSON.stringify(pecas) !== JSON.stringify(pecasDeAntes)) dados.pecas = pecas;
     if (!Object.keys(dados).length) { setEditando(false); mostrarAviso('Nada foi alterado.', 'info'); return; }
     setErro(''); setOcupado(true);
@@ -163,18 +167,18 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
     aoMudou([r.dados], [s], env.anexos.length === 1 ? `Anexo "${env.anexos[0].nome}" incluído no serviço ${s.numero}.` : `${env.anexos.length} anexos incluídos no serviço ${s.numero}.`);
   };
 
-  const tirarAnexo = async (a: any) => {
+  const tirarAnexo = async (a: AnexoDoServico) => {
     if (ocupado) return;
     if (!(await confirmar(`Tirar "${a.nome}" da lista de anexos do serviço ${s.numero}?\n\nO arquivo não é apagado do armazenamento: ele só deixa de aparecer aqui, e o histórico do serviço guarda que saiu.`))) return;
     setErro(''); setOcupado(true);
-    const r = await atualizarServico(s.id, { anexos: (s.anexos || []).filter((x: any) => x.caminho !== a.caminho) }, s.status);
+    const r = await atualizarServico(s.id, { anexos: (s.anexos || []).filter((x) => x.caminho !== a.caminho) }, s.status);
     setOcupado(false);
     if (!r.ok) { comErro(r); return; }
     aoMudou([r.dados], [s], `Anexo "${a.nome}" tirado do serviço ${s.numero}.`);
   };
 
   const irParaALigacao = () => {
-    abrirVinculo({ tipo: s.ligacao_tipo, id: s.ligacao_id, descricao: s.ligacao_rotulo || '' });
+    abrirVinculo({ tipo: s.ligacao_tipo!, id: s.ligacao_id!, descricao: s.ligacao_rotulo || '' });
     (aoIrParaRegistro || onClose)();
   };
 
@@ -197,7 +201,7 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
                 <span className="acn-fraco" title="Desde quando o serviço está nesta coluna">desde {momentoBR(s.status_desde || s.atualizado_em)}</span>
               </div>
               {emOrdem && (
-                <Faixa tom="info" acao={aoAbrirOrdem && s.ordem_id ? <Botao pequeno variante="secundario" icone={mdiClipboardTextOutline} onClick={() => aoAbrirOrdem(s.ordem_id)}>Abrir a ordem</Botao> : null}>
+                <Faixa tom="info" acao={aoAbrirOrdem && s.ordem_id ? <Botao pequeno variante="secundario" icone={mdiClipboardTextOutline} onClick={() => aoAbrirOrdem(s.ordem_id!)}>Abrir a ordem</Botao> : null}>
                   Este serviço está na ordem de serviço {s.ordem_numero || ''} ({textoDaOrdem.toLowerCase()}). Enquanto a ordem andar, o prestador, o dia, as peças e o resto se mudam por ela: o serviço não anda sozinho.
                 </Faixa>
               )}
@@ -252,7 +256,7 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
                 {s.ordem_id && !emOrdem && (
                   <Item rotulo="Ordem de serviço">
                     <span className="acn-terc-lig-texto"><Icone path={mdiClipboardTextOutline} size={14} />{s.ordem_numero || 'Ordem'} · {textoDaOrdem}</span>
-                    {aoAbrirOrdem && <Botao pequeno variante="discreto" icone={mdiOpenInNew} onClick={() => aoAbrirOrdem(s.ordem_id)}>Abrir a ordem</Botao>}
+                    {aoAbrirOrdem && <Botao pequeno variante="discreto" icone={mdiOpenInNew} onClick={() => aoAbrirOrdem(s.ordem_id!)}>Abrir a ordem</Botao>}
                   </Item>
                 )}
                 {verValor && (
@@ -281,7 +285,7 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
               {(s.pecas || []).length > 0 && (
                 <Item rotulo={rotuloDasPecas(tipo)} largo>
                   <ul className="acn-terc-det-lista">
-                    {s.pecas.map((p: any, i: number) => <li key={i}>{p.descricao}{p.quantidade != null && <strong> × {p.quantidade}</strong>}</li>)}
+                    {s.pecas.map((p, i: number) => <li key={i}>{p.descricao}{p.quantidade != null && <strong> × {p.quantidade}</strong>}</li>)}
                   </ul>
                 </Item>
               )}
@@ -289,7 +293,7 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
               <Item rotulo={`Anexos${(s.anexos || []).length ? ` (${s.anexos.length})` : ''}`} largo>
                 {(s.anexos || []).length > 0 && (
                   <ul className="acn-terc-anexos">
-                    {s.anexos.map((a: any) => (
+                    {s.anexos.map((a) => (
                       <li key={a.caminho}>
                         <Icone path={mdiPaperclip} size={14} />
                         <LinkDeArquivo className="acn-terc-anexo-nome" valor={enderecoDoAnexo(a.caminho)}>{a.nome}</LinkDeArquivo>
@@ -309,7 +313,7 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
               </Item>
 
               <div className="acn-terc-det-hist">
-                <Botao pequeno variante="discreto" icone={mdiHistory} onClick={() => setHistorico((h: any) => ({ ...h, aberto: !h.aberto }))}>{historico.aberto ? 'Esconder o histórico' : 'Ver o histórico'}</Botao>
+                <Botao pequeno variante="discreto" icone={mdiHistory} onClick={() => setHistorico((h) => ({ ...h, aberto: !h.aberto }))}>{historico.aberto ? 'Esconder o histórico' : 'Ver o histórico'}</Botao>
                 {historico.aberto && (
                   <>
                     {historico.lendo && historico.lista.length === 0 && <p className="acn-terc-dica">Lendo o histórico…</p>}
@@ -360,16 +364,16 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
               <div className="acn-terc-campo acn-terc-largo"><span className="acn-label">{rotuloDasPecas(tipo)}</span>
                 {form.pecas.length > 0 && (
                   <div className="acn-terc-pecas">
-                    {form.pecas.map((p: any, i: number) => (
+                    {form.pecas.map((p: Livre, i: number) => (
                       <div key={i} className="acn-terc-peca">
                         <input className="acn-input" value={p.descricao} onChange={e => mudarPeca(i, 'descricao', e.target.value)} placeholder="Peça" aria-label={`Peça ${i + 1}`} />
                         <input className="acn-input" inputMode="numeric" value={p.quantidade} onChange={e => mudarPeca(i, 'quantidade', e.target.value)} placeholder="Qtd" aria-label={`Quantidade da peça ${i + 1}`} />
-                        <Botao pequeno variante="discreto" icone={mdiTrashCanOutline} aria-label={`Tirar a peça ${i + 1}`} onClick={() => setForm((f: any) => ({ ...f, pecas: f.pecas.filter((_: any, j: number) => j !== i) }))} />
+                        <Botao pequeno variante="discreto" icone={mdiTrashCanOutline} aria-label={`Tirar a peça ${i + 1}`} onClick={() => setForm((f) => ({ ...f, pecas: f.pecas.filter((_: unknown, j: number) => j !== i) }))} />
                       </div>
                     ))}
                   </div>
                 )}
-                <div><Botao pequeno variante="secundario" icone={mdiPlus} onClick={() => setForm((f: any) => ({ ...f, pecas: [...f.pecas, { descricao: '', quantidade: '' }] }))}>Adicionar peça</Botao></div>
+                <div><Botao pequeno variante="secundario" icone={mdiPlus} onClick={() => setForm((f) => ({ ...f, pecas: [...f.pecas, { descricao: '', quantidade: '' }] }))}>Adicionar peça</Botao></div>
               </div>
               <div className="acn-terc-campo acn-terc-largo"><label className="acn-label" htmlFor="terc-e-obs">Observação</label>
                 <textarea id="terc-e-obs" className="acn-input" rows={2} value={form.observacao} onChange={e => set('observacao', e.target.value)} />
@@ -408,11 +412,11 @@ const AJUSTE_VAZIO = { prestador_id: '', valor: '', onde: '', data_desejada: '',
  * Os carros de um cartão de grupo. `ids` são os do cartão no momento em que a janela abriu e `statusInicial` a coluna em que estavam: a janela mostra só os que AINDA estão nessa coluna
  * (um carro que saiu por um passo, pelo menu dele ou por outra pessoa, some da lista) e fecha sozinha quando não sobra nenhum.
  */
-export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPrestadores, prestadores, choques, hoje, currentUser, verValor, onClose, aoAbrir, aoMover, aoMudou, aoRecarregar, aoAbrirOrdem, aoImprimir, aoMontarOrdem, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }: { ids?: any; statusInicial?: any; servicos?: any; mapaTipos?: any; mapaPrestadores?: any; prestadores?: any; choques?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: any; onClose: () => void; aoAbrir?: any; aoMover?: any; aoMudou?: any; aoRecarregar?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMontarOrdem?: any; aoPedirPagamento?: any; aoRegistrarSaida?: any; aoLigarSaida?: any; aoDesligarSaida?: any }) {
-  const tipoDe = (s: any) => mapaTipos.get(s.tipo_id);
+export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPrestadores, prestadores, choques, hoje, currentUser, verValor, onClose, aoAbrir, aoMover, aoMudou, aoRecarregar, aoAbrirOrdem, aoImprimir, aoMontarOrdem, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }: { ids: string[]; statusInicial: SituacaoDoServico; servicos: ServicoDeTerceiro[]; mapaTipos: Map<string, TipoDeServico>; mapaPrestadores: Map<string, PrestadorDeTerceiros>; prestadores: PrestadorDeTerceiros[]; choques: Map<string, string[]>; hoje: string; currentUser: UsuarioLogado; verValor: boolean; onClose: () => void; aoMover: (m: MovimentoDoServico, alvos: ServicoDeTerceiro[]) => unknown; aoMudou: (linhas: ServicoDeTerceiro[], antes: ServicoDeTerceiro[], frase?: string) => unknown; aoRecarregar: () => unknown; aoAbrirOrdem?: (id: string) => unknown; aoImprimir: (s: ServicoDeTerceiro[]) => unknown; aoMontarOrdem: (s: ServicoDeTerceiro[]) => unknown; aoPedirPagamento: (s: ServicoDeTerceiro[]) => unknown; aoRegistrarSaida: (s: ServicoDeTerceiro[]) => unknown; aoLigarSaida: (s: ServicoDeTerceiro[]) => unknown; aoDesligarSaida: (s: ServicoDeTerceiro[]) => unknown; aoAbrir: (s: ServicoDeTerceiro) => unknown }) {
+  const tipoDe = (s: ServicoDeTerceiro) => mapaTipos.get(s.tipo_id);
   const chaveDosIds = ids.join(',');
   const linhas = useMemo(
-    () => servicos.filter((s: any) => ids.includes(s.id) && s.status === statusInicial).sort((a: any, b: any) => String(a.numero).localeCompare(String(b.numero))),
+    () => servicos.filter((s) => ids.includes(s.id) && s.status === statusInicial).sort((a, b) => String(a.numero).localeCompare(String(b.numero))),
     [servicos, chaveDosIds, statusInicial],
   );
   const [marcados, setMarcados] = useState<Set<string>>(() => new Set(ids));
@@ -424,28 +428,28 @@ export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPres
   useEffect(() => { if (linhas.length === 0) onClose(); }, [linhas.length]);
   // quem saiu do grupo sai também dos marcados
   useEffect(() => {
-    setMarcados(m => { const n = new Set([...m].filter(id => linhas.some((l: any) => l.id === id))); return n.size === m.size ? m : n; });
+    setMarcados(m => { const n = new Set([...m].filter(id => linhas.some((l) => l.id === id))); return n.size === m.size ? m : n; });
   }, [linhas]);
 
   if (linhas.length === 0) return null;
   const base = linhas[0];
-  const marcadas = linhas.filter((l: any) => marcados.has(l.id));
+  const marcadas = linhas.filter((l) => marcados.has(l.id));
   const todosMarcados = marcadas.length === linhas.length;
   const movs = movimentosEmComum(marcadas, tipoDe, currentUser);
   const aberto = statusInicial === 'solicitado' || statusInicial === 'agendado';
-  const podeAjustar = aberto && marcadas.length > 0 && marcadas.every((s: any) => podeMexerNoServico(currentUser, s, tipoDe(s)) && !estaEmOrdemAtiva(s));
+  const podeAjustar = aberto && marcadas.length > 0 && marcadas.every((s) => podeMexerNoServico(currentUser, s, tipoDe(s)) && !estaEmOrdemAtiva(s));
   const opcoes = opcoesDePrestador(prestadores, base.tipo_id);
   // T4 (23/11/2026): o grupo que é uma ordem de serviço (as chaves do Quadro agrupam por ordem) leva o atalho para ela; os marcados podem virar uma ordem ou ter o contrato impresso
-  const naOrdem = linhas.find((l: any) => estaEmOrdemAtiva(l));
+  const naOrdem = linhas.find((l) => estaEmOrdemAtiva(l));
   const podeMontarOrdem = !!aoMontarOrdem && aberto && marcadas.length > 0 && podeMexerNaOrdem(currentUser)
-    && marcadas.every((s: any) => !estaEmOrdemAtiva(s) && !!tipoDe(s)?.usa_ordem_em_lote);
+    && marcadas.every((s) => !estaEmOrdemAtiva(s) && !!tipoDe(s)?.usa_ordem_em_lote);
 
   const alternar = (id: string) => setMarcados(m => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const setCampo = (k: string, v: string) => setAj(a => ({ ...a, [k]: v }));
 
   const aplicar = async () => {
     if (ocupado) return;
-    const dados: Record<string, any> = {};
+    const dados: Livre = {};
     if (aj.prestador_id) dados.prestador_id = aj.prestador_id;
     if (verValor && aj.valor.trim()) {
       const v = lerValorDigitado(aj.valor);
@@ -462,7 +466,7 @@ export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPres
     if (!Object.keys(dados).length) { setErro('Preencha o que quer mudar nos carros marcados.'); return; }
     if (marcadas.length > 1 && !(await confirmar(`Aplicar esta mudança aos ${marcadas.length} carros marcados?\n\nÉ tudo ou nada: se um deles não puder receber a mudança, nenhum é alterado.`))) return;
     setErro(''); setOcupado(true);
-    const r = await atualizarVarios(marcadas.map((s: any) => s.id), dados, statusInicial);
+    const r = await atualizarVarios(marcadas.map((s) => s.id), dados, statusInicial);
     setOcupado(false);
     if (!r.ok) { setErro(r.erro); if (r.reler) aoRecarregar?.(); return; }
     setAjustando(false);
@@ -482,7 +486,7 @@ export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPres
         </div>
         <div className="acn-modal-corpo acn-form-cheio">
           {naOrdem && (
-            <Faixa tom="info" acao={aoAbrirOrdem ? <Botao pequeno variante="secundario" icone={mdiClipboardTextOutline} onClick={() => aoAbrirOrdem(naOrdem.ordem_id)}>Abrir a ordem</Botao> : null}>
+            <Faixa tom="info" acao={aoAbrirOrdem ? <Botao pequeno variante="secundario" icone={mdiClipboardTextOutline} onClick={() => aoAbrirOrdem(naOrdem.ordem_id!)}>Abrir a ordem</Botao> : null}>
               Estes serviços estão na ordem de serviço {naOrdem.ordem_numero || ''}: eles andam juntos, pela ordem.
             </Faixa>
           )}
@@ -490,7 +494,7 @@ export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPres
           {textoDasPecas(base) && <p className="acn-terc-dica"><strong>{rotuloDasPecas(tipoDe(base))}:</strong> {textoDasPecas(base)}</p>}
           <div className="acn-terc-grupo-barra">
             <label className="acn-terc-marca">
-              <input type="checkbox" checked={todosMarcados} onChange={() => setMarcados(todosMarcados ? new Set() : new Set(linhas.map((l: any) => l.id)))} />
+              <input type="checkbox" checked={todosMarcados} onChange={() => setMarcados(todosMarcados ? new Set() : new Set(linhas.map((l) => l.id)))} />
               <span>{marcadas.length} de {linhas.length} carros marcados</span>
             </label>
             <div className="acn-terc-passos" role="group" aria-label="Passos para os carros marcados">
@@ -499,15 +503,15 @@ export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPres
               ))}
               {podeAjustar && <Botao pequeno variante="secundario" icone={mdiPencilOutline} onClick={() => { setAjustando(v => !v); setErro(''); }}>{ajustando ? 'Fechar o ajuste' : 'Ajustar os marcados'}</Botao>}
               {podeMontarOrdem && <Botao pequeno variante="secundario" icone={mdiClipboardTextOutline} onClick={() => aoMontarOrdem(marcadas)}>Montar ordem de serviço</Botao>}
-              {aoImprimir && marcadas.some((s: any) => s.status !== 'cancelado') && <Botao pequeno variante="secundario" icone={mdiPrinterOutline} onClick={() => aoImprimir(marcadas)}>Imprimir contrato</Botao>}
+              {aoImprimir && marcadas.some((s) => s.status !== 'cancelado') && <Botao pequeno variante="secundario" icone={mdiPrinterOutline} onClick={() => aoImprimir(marcadas)}>Imprimir contrato</Botao>}
             </div>
           </div>
           {marcadas.length === 0 && <p className="acn-terc-dica">Marque os carros que quer mexer. Os passos e o ajuste valem só para os marcados.</p>}
           {marcadas.length > 0 && movs.length === 0 && !podeAjustar && <p className="acn-terc-dica">Para os carros marcados não há um passo em comum que você possa dar. Abra um por vez, ou marque menos carros.</p>}
           {/* T5 (23/11/2026): o pagamento (só do que já foi realizado) e a saída da vistoria valem para os carros marcados; o pedido de pagamento é um só para a visita */}
-          {marcadas.length > 0 && (statusInicial === 'realizado' || statusInicial === 'agendado' || marcadas.some((s: any) => s.vistoria_id)) && (
+          {marcadas.length > 0 && (statusInicial === 'realizado' || statusInicial === 'agendado' || marcadas.some((s) => s.vistoria_id)) && (
             <div className="acn-terc-faixas">
-              {marcadas.some((s: any) => s.status === 'realizado') && <span className="acn-terc-det-rot">Pagamento ao prestador</span>}
+              {marcadas.some((s) => s.status === 'realizado') && <span className="acn-terc-det-rot">Pagamento ao prestador</span>}
               <CaixaDoPagamento servicos={marcadas} currentUser={currentUser} tipoDe={tipoDe} aoPedir={aoPedirPagamento} />
               <span className="acn-terc-det-rot">Saída da vistoria de pátio</span>
               <CaixaDaSaida servicos={marcadas} currentUser={currentUser} tipoDe={tipoDe} hoje={hoje} aoRegistrar={aoRegistrarSaida} aoLigar={aoLigarSaida} aoDesligar={aoDesligarSaida} />
@@ -556,7 +560,7 @@ export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPres
                 <tr><th aria-label="Marcar"></th><th>Nº</th><th>Carro</th><th>Prestador</th><th>Dia</th><th>Situação</th>{verValor && <th>Valor</th>}<th>Ações</th></tr>
               </thead>
               <tbody>
-                {linhas.map((s: any) => {
+                {linhas.map((s) => {
                   const tipo = tipoDe(s);
                   const p = s.prestador_id ? mapaPrestadores.get(s.prestador_id) : null;
                   const selos = selosDoServico(s, hoje, tipo, choques, verValor);
