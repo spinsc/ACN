@@ -46,7 +46,7 @@ export default function HistoricoDePermissoes({ usuarios, pessoaInicial, aoLimpa
         <div className="acn-mx-acoes"><Botao pequeno onClick={ler} disabled={carregando}>{carregando ? 'Lendo…' : 'Atualizar'}</Botao></div>
       </div>
       <div className="acn-mx-legenda">Cada mudança de perfil, tela ou permissão extra fica registrada pelo banco, com quem fez e quando. {linhas.length} registro(s) mostrados, os mais recentes primeiro.</div>
-      {erro && <div className="acn-empty" style={{ color: 'var(--acn-bad)' }}>Não foi possível ler o histórico: {erro}</div>}
+      {erro && <div className="acn-empty erro">Não foi possível ler o histórico: {erro}</div>}
       {!erro && !carregando && linhas.length === 0 && <div className="acn-empty">Nenhuma mudança registrada{pessoa ? ' para esta pessoa' : ''} ainda. O registro começou em 24/11/2026.</div>}
       {linhas.length > 0 && (
         <div className="acn-rolagem">
@@ -68,7 +68,7 @@ export default function HistoricoDePermissoes({ usuarios, pessoaInicial, aoLimpa
           </table>
         </div>
       )}
-      {linhas.length >= limite && <div style={{ padding: 8 }}><Botao pequeno onClick={() => setLimite(l => l + 200)}>Ver mais antigas</Botao></div>}
+      {linhas.length >= limite && <div className="acn-hp-mais"><Botao pequeno onClick={() => setLimite(l => l + 200)}>Ver mais antigas</Botao></div>}
     </div>
   );
 }

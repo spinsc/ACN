@@ -161,7 +161,7 @@ function JanelaPedido({ p }: { p: Pedido }) {
       <div className="acn-dialogo" role="dialog" aria-modal="true" aria-label={titulo}>
         <div className="acn-dialogo-corpo">
           <div className={`acn-dialogo-icone ${p.perigo ? 'perigo' : ''}`}><Svg d={p.perigo ? ICONE.atencao : ICONE.info} size={20} /></div>
-          <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="acn-dialogo-texto">
             <h4>{titulo}</h4>
             {corpo && <p>{corpo}</p>}
             {p.tipo === 'texto' && (

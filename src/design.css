@@ -8063,3 +8063,20 @@ html body .acn-input.acn-rh-pct-campo { width: 90px; }
 /* Reserva o espaço da barra desde sempre: sem isto ela aparece, o card fica mais estreito, o texto quebra diferente e a altura medida muda: a coluna ficaria piscando. */
 .acn-klista { scrollbar-gutter: stable; }
 .acn-klista.rola { overflow-y: auto; }
+/* Mais resíduos de `style` fixo · 12e107 (01/12/2026) */
+.acn-app-carregando { display: flex; justify-content: center; align-items: center; min-height: 100vh; background-color: #f5f5f5; }
+.acn-app-carregando-txt { font-size: 14px; color: #666; }
+.acn-menu-item .acn-menu-vazio { width: 16px; }
+.acn-dialogo-texto { min-width: 0; flex: 1; }
+.acn-linkify { color: #2563eb; text-decoration: underline; word-break: break-all; }
+/* No escuro o link inline tinha a cor trocada pela tabela de cores do DashboardTab (a regra só vê `style` inline; o resultado na tela era #93c5fd): a classe diz a mesma cor. */
+body.dark .acn-linkify { color: #93c5fd; }
+/* A mensagem de erro do histórico de permissões era `color: var(--acn-bad)` inline; no escuro a regra `body.dark .acn-empty { color: ... !important }` vencia o inline e a mensagem saía CINZA. Agora é vermelha nos dois temas (alerta é vermelho). */
+html body:not(.dark) .acn-empty.erro { color: var(--acn-bad); }
+body.dark .acn-empty.erro { color: #fca5a5 !important; }
+.acn-hp-mais { padding: 8px; }
+.acn-nop-rot-leve { font-weight: 400; }
+.acn-vcd-sel.acn-nop-veic-un { min-width: 0; }
+.acn-sac-agenda { padding: 12px 12px 0; }
+html body .acn-input.acn-cmo-encargos { max-width: 140px; }
+.acn-crm-coluna-rol.rola { overflow-y: auto; }

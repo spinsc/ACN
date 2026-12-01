@@ -1939,7 +1939,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
   return (
     <div>
       {/* AGENDA */}
-      <div style={{ padding:'12px 12px 0' }}>
+      <div className="acn-sac-agenda">
         <AgendaWidget setor="sac" currentUser={currentUser} />
       </div>
       {/* ── SELETOR DE ABA ── */}

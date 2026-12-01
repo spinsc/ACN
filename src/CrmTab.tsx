@@ -306,7 +306,7 @@ const fmtCompacto = (v: number) => v >= 1e6 ? 'R$ ' + (v / 1e6).toLocaleString('
 function ColunaRolavel({ children }: { children: React.ReactNode }) {
   const [ref, maxAltura] = useAlturaDeCards();
   return (
-    <div ref={ref} className="acn-crm-coluna-rol" style={{ maxHeight: maxAltura || undefined, overflowY: maxAltura ? 'auto' : 'visible' }}>
+    <div ref={ref} className={'acn-crm-coluna-rol' + (maxAltura ? ' rola' : '')} style={maxAltura ? { maxHeight: maxAltura } : undefined}>
       {children}
     </div>
   );
