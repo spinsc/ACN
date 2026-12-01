@@ -2291,11 +2291,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const confirmarEdicaoTemp = umaVez('editar-temperatura', async () => {
     if (!modalEditarTemp || !tempEditSel) return;
     setSalvandoTempEdit(true);
-    const { error } = await supabase.from('crm_oportunidades').update({
+    const { data: gravadas, error } = await supabase.from('crm_oportunidades').update({
       temperatura: tempEditSel, atualizado_em: new Date().toISOString(),
-    }).eq('id', modalEditarTemp.id);
+    }).eq('id', modalEditarTemp.id).select('id');
     // 7.62: o erro era ignorado — a janela fechava e o histórico dizia "Temperatura alterada" sem ter alterado
     if (error) { setSalvandoTempEdit(false); mostrarAviso(`Não foi possível salvar a temperatura\n${error.message}`, 'erro'); return; }
+    // 12e102 (7.x): "ok, 0 linhas" (card removido ou sem permissão) fechava a janela e escrevia "Temperatura alterada" no histórico de um card que não mudou
+    if (!gravadas?.length) { setSalvandoTempEdit(false); mostrarAviso('Não foi possível salvar a temperatura\nO card não foi alterado: ele pode ter sido removido ou você não pode mais alterá-lo.', 'erro'); return; }
     const { error: errHist } = await supabase.from('crm_historico').insert({
       oportunidade_id: modalEditarTemp.id, tipo: 'observacao',
       conteudo: `Temperatura alterada para: ${tempEditSel}`, usuario_nome: currentUser?.nome,
@@ -2565,12 +2567,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           {op.tipo_licitacao === 'ata' && <Tag>Ata</Tag>}
           {op.tipo_negocio && <Tag>{op.tipo_negocio}</Tag>}
           {op.funil === 'venda_direta' && !perdido && !desistiu && (
-            <button type="button" className="acn-crm-temp-emoji acn-crm-temp-btn" data-nao-abrir
+            <Botao variante="discreto" pequeno className="acn-crm-temp-emoji acn-crm-temp-btn" data-nao-abrir
               title={op.temperatura ? `Temperatura: ${op.temperatura} — clique para mudar` : 'Definir a temperatura do lead'}
               aria-label={op.temperatura ? `Temperatura: ${op.temperatura}. Mudar` : 'Definir a temperatura'}
               onClick={e => { e.stopPropagation(); setModalEditarTemp(op); setTempEditSel((op.temperatura || '') as Temperatura); }}>
               {op.temperatura === 'quente' ? '🔥' : op.temperatura === 'morno' ? '🌤️' : op.temperatura === 'frio' ? '🧊' : <Icone path={mdiThermometer} size={13} />}
-            </button>
+            </Botao>
           )}
           {op.funil !== 'venda_direta' && op.temperatura && (
             <span title={`Temperatura: ${op.temperatura}`} className="acn-crm-temp-emoji">
@@ -2643,17 +2645,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
         {/* Sub-etapa — colunas abertas */}
         {col && !col.terminal && (
-          <div className="acn-ksub" role="group" aria-label="Sub-etapa">
-            {(['andamento','suspenso','aguardando'] as const).map(s => {
-              const ativo = (op.sub_status || 'andamento') === s;
-              return (
-                <button key={s} type="button" className={ativo ? 'on' : ''} aria-pressed={ativo}
-                  onClick={e => { e.stopPropagation(); atualizarSubStatus(op.id, s); }}>
-                  {SUB_STATUS_LABEL[s]}
-                </button>
-              );
-            })}
-          </div>
+          // 12e102: as três pílulas são o `Chips` do guia (o `acn-ksub` só as deixa miúdas e de largura igual); o clique num botão já não abre o card (ver o onClick do cartão)
+          <Chips className="acn-ksub" rotulo="Sub-etapa" ativo={op.sub_status || 'andamento'}
+            itens={(['andamento','suspenso','aguardando'] as const).map(s => ({ id: s, rotulo: SUB_STATUS_LABEL[s] }))}
+            onChange={s => atualizarSubStatus(op.id, s)} />
         )}
 
         {/* Carros previstos — coluna Aguardando empenho (campo para preencher); nas demais colunas, só aparece se já foi preenchido */}
@@ -2924,10 +2919,17 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     suspenso:  'Documental',
     aguardando:'Orçamentária',
   };
+  // 12e102 (7.x): clicar na sub-etapa que já está marcada gravava e relia o quadro INTEIRO à toa; clique repetido gravava duas vezes; e "ok, 0 linhas" (o card
+  // que a pessoa deixou de poder alterar) passava por sucesso e o quadro voltava ao que era, sem aviso
   const atualizarSubStatus = async (opId: string, novoStatus: string) => {
-    const { error } = await supabase.from('crm_oportunidades').update({ sub_status: novoStatus }).eq('id', opId);
-    if (error) { mostrarAviso(`Não foi possível trocar a sub-etapa\n${error.message}`, 'erro'); return; }   // 7.62: o erro era ignorado
-    await load();
+    const atual = ops.find(o => o.id === opId);
+    if (atual && (atual.sub_status || 'andamento') === novoStatus) return;
+    await umaVez('sub-status-' + opId, async () => {
+      const { data, error } = await supabase.from('crm_oportunidades').update({ sub_status: novoStatus }).eq('id', opId).select('id');
+      if (error) { mostrarAviso(`Não foi possível trocar a sub-etapa\n${error.message}`, 'erro'); return; }   // 7.62: o erro era ignorado
+      if (!data?.length) { mostrarAviso('Não foi possível trocar a sub-etapa\nO card não foi alterado: ele pode ter sido removido ou você não pode mais alterá-lo.', 'erro'); await load(); return; }
+      await load();
+    })();
   };
 
   // Uma coluna por estágio real (ordenado por `ordem`) — cada estágio já é
@@ -3051,7 +3053,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               {/* Adicionar (só em etapas abertas) — fica FORA da área que rola,
                   senão numa coluna cheia ele sumiria lá no fim da rolagem. */}
               {!col.terminal && estId && (
-                <button type="button" className="acn-kadd" onClick={adicionar}>+ Adicionar</button>
+                <Botao variante="discreto" pequeno className="acn-kadd" onClick={adicionar}>+ Adicionar</Botao>
               )}
             </div>
           </div>
@@ -3206,7 +3208,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ─────────────────────────────────────────────────────────────────────────
   // RENDER
   // ─────────────────────────────────────────────────────────────────────────
-  if (loading) return <div style={{ padding:20, color:'#64748b', fontSize:11 }}>Carregando CRM...</div>;
+  if (loading) return <div className="acn-crm-carregando">Carregando CRM...</div>;
 
   return (
     <div>
@@ -4202,19 +4204,19 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 <label className="acn-label">Temperatura do Lead *</label>
                 <div className="acn-crm-termo">
                   {temperaturaSel && (
-                    <div className="acn-crm-termo-ponto" style={{ left: temperaturaSel==='frio' ? '0%' : temperaturaSel==='morno' ? '50%' : '100%' }} />
+                    <div className="acn-crm-termo-ponto" data-temp={temperaturaSel} />
                   )}
                 </div>
-                <div className="acn-crm-temp-opcoes">
+                <div className="acn-crm-temp-opcoes" role="group" aria-label="Temperatura do lead">
                   {([
                     { v:'frio',   label:'🧊 Frio' },
                     { v:'morno',  label:'🌤️ Morno' },
                     { v:'quente', label:'🔥 Quente' },
                   ] as const).map(t => (
-                    <button key={t.v} type="button" onClick={() => setTemperaturaSel(t.v)} data-temp={t.v}
+                    <Botao key={t.v} onClick={() => setTemperaturaSel(t.v)} data-temp={t.v} aria-pressed={temperaturaSel===t.v}
                       className={'acn-crm-temp-opc' + (temperaturaSel===t.v ? ' on' : '')}>
                       {t.label}
-                    </button>
+                    </Botao>
                   ))}
                 </div>
               </div>
@@ -4253,19 +4255,19 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               <div>
                 <div className="acn-crm-termo">
                   {tempEditSel && (
-                    <div className="acn-crm-termo-ponto" style={{ left: tempEditSel==='frio' ? '0%' : tempEditSel==='morno' ? '50%' : '100%' }} />
+                    <div className="acn-crm-termo-ponto" data-temp={tempEditSel} />
                   )}
                 </div>
-                <div className="acn-crm-temp-opcoes">
+                <div className="acn-crm-temp-opcoes" role="group" aria-label="Temperatura do lead">
                   {([
                     { v:'frio',   label:'🧊 Frio' },
                     { v:'morno',  label:'🌤️ Morno' },
                     { v:'quente', label:'🔥 Quente' },
                   ] as const).map(t => (
-                    <button key={t.v} type="button" onClick={() => setTempEditSel(t.v)} data-temp={t.v}
+                    <Botao key={t.v} onClick={() => setTempEditSel(t.v)} data-temp={t.v} aria-pressed={tempEditSel===t.v}
                       className={'acn-crm-temp-opc' + (tempEditSel===t.v ? ' on' : '')}>
                       {t.label}
-                    </button>
+                    </Botao>
                   ))}
                 </div>
               </div>
@@ -4394,7 +4396,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   onChange={(v: string) => setNovoAndamento(v)}
                   placeholder="Descreva o andamento da negociação... @Nome pra mencionar, selecione um trecho pra formatar"
                   minHeight={54}
-                  style={{ fontSize:11 }} />
+                  className="acn-crm-andamento-rti" />
                 <Botao variante="primario" pequeno icone={mdiPlus} onClick={salvarAndamentoCrm} disabled={salvandoAndamento||!novoAndamento.trim()}>
                   {salvandoAndamento ? 'Salvando...' : 'Registrar'}
                 </Botao>
@@ -4688,7 +4690,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       )}
       {oplDoCardAberta && (
         // acima do card aberto (zIndex 1100) — o modal da OP sozinho fica em 1000
-        <div style={{ position:'relative', zIndex:2000 }}>
+        <div className="acn-crm-opl-sobre">
           <OplDetalheModal opl={oplDoCardAberta} onClose={() => setOplDoCardAberta(null)} currentUser={currentUser} />
         </div>
       )}
@@ -5049,7 +5051,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                       <div className="acn-crm-ab-nova-tit"><Icone path={mdiPencilOutline} size={14} />Nova atualização</div>
                       <MencaoTextarea value={abrirNovoText} onChange={v => setAbrirNovoText(v)}
                         placeholder="Descreva o andamento... use @Nome para mencionar alguém"
-                        rows={3} style={{ fontSize:12 }} />
+                        rows={3} />
                       <Botao variante="primario" pequeno icone={mdiPlus} onClick={salvarAbrirAndamento} disabled={abrirSalvandoDoc || !abrirNovoText.trim()}>
                         {abrirSalvandoDoc ? 'Salvando...' : 'Registrar'}
                       </Botao>

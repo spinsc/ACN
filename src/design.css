@@ -2847,6 +2847,28 @@ body.dark .acn-crm-col-valor { color: #8fd3a5; }
 .acn-crm-card.abrivel .acn-crm-titulo:hover { color: var(--acn-brand); text-decoration: underline; }
 button.acn-crm-temp-btn { border: 0; background: none; padding: 0 2px; cursor: pointer; border-radius: 4px; color: var(--acn-muted); }
 button.acn-crm-temp-btn:hover { background: var(--acn-neutral-soft); }
+
+/* ── CRM · 12e102 (01/12/2026): os cinco botões crus do CRM viram `Botao` e `Chips` do guia, e os `style` fixos viram classe. As classes antigas só dão o tamanho e as cores do CRM por cima do guia. ── */
+.acn-crm-carregando { padding: 20px; color: var(--acn-muted); font-size: 11px; }
+html body .acn-rti.acn-crm-andamento-rti { font-size: 11px; }
+/* a janela da OP aberta de dentro do card fica acima do card (que está em 1100); a janela da OP sozinha fica em 1000 */
+.acn-crm-opl-sobre { position: relative; z-index: 2000; }
+/* o ponto do termômetro vai para a ponta da temperatura escolhida (antes era `left` solto na tela) */
+.acn-crm-termo-ponto[data-temp="frio"] { left: 0%; }
+.acn-crm-termo-ponto[data-temp="morno"] { left: 50%; }
+.acn-crm-termo-ponto[data-temp="quente"] { left: 100%; }
+/* botão da temperatura na linha de etiquetas do cartão: fica do tamanho da etiqueta, não dos 28 px do botão pequeno */
+html body .acn-b.acn-crm-temp-btn:not(#acn) { height: auto; width: auto; font-size: inherit; }
+/* as três pílulas da sub-etapa: o `Chips` centra o texto como o botão de antes */
+.acn-ksub button { justify-content: center; }
+/* "+ Adicionar" no fim da coluna: largura toda e borda tracejada, como antes */
+html body .acn-b.acn-kadd:not(#acn) { height: auto; width: 100%; padding: 6px 8px; background: transparent; border: 1px dashed #cfd7df; box-shadow: none; font: 400 12px var(--acn-font); color: var(--acn-muted); }
+html body.dark .acn-b.acn-kadd:not(#acn) { border-color: #334155; }
+html body .acn-b.acn-kadd:hover:not(:disabled):not(#acn) { background: var(--acn-surface); color: var(--acn-ink); }
+/* as três opções de temperatura: sem a sombra do botão secundário e na altura que tinham */
+html body .acn-b.acn-crm-temp-opc:not(#acn) { height: auto; box-shadow: none; padding: 7px 4px; border-width: 2px; font: 700 12px var(--acn-font); }
+html body .acn-b.acn-crm-temp-opc:not(.on):not(#acn) { background: var(--acn-surface); border-color: var(--acn-line); color: var(--acn-muted); }
+html body.dark .acn-b.acn-crm-temp-opc:not(.on):not(#acn) { background: #1e293b; border-color: #334155; }
 .acn-crm-orgao { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acn-crm-prox { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; color: var(--acn-info); min-width: 0; }
 .acn-crm-prox.hoje { color: var(--acn-warn); }
