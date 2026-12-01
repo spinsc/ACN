@@ -56,8 +56,8 @@ export default function App() {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', backgroundColor: '#f5f5f5' }}>
-        <div style={{ fontSize: '14px', color: '#666' }}>Carregando...</div>
+      <div className="acn-app-carregando">
+        <div className="acn-app-carregando-txt">Carregando...</div>
       </div>
     );
   }

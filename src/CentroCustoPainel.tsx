@@ -405,7 +405,7 @@ function Barra({ s, rotulo }: any) {
       <div className="acn-cc-consumo" role="progressbar" aria-label={rotulo} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(pct))}
         aria-valuetext={s.pct == null ? 'sem orçamento' : `${s.pct}% do orçamento`}>
         <div className={'acn-cc-consumo-preenchido faixa-' + faixa} style={{ width: Math.min(100, pct) + '%' }} />
-        <span className="acn-cc-consumo-marca" style={{ left: '80%' }} aria-hidden="true" />
+        <span className="acn-cc-consumo-marca" aria-hidden="true" />
       </div>
       <div className="acn-cc-consumo-legenda">
         {s.pct == null ? <span className="acn-fraco">Sem orçamento neste período — sem alerta.</span>

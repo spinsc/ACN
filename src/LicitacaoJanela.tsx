@@ -190,7 +190,7 @@ function ContatosSection({ licitacaoId, currentUser }: { licitacaoId?: any; curr
       <div>
         <label className="acn-label">OBSERVAÇÃO</label>
         <RichTextInput value={form.observacao} onChange={(html: any)=>setF('observacao',html)}
-          style={{ width:'100%' }} minHeight={40} placeholder="Observações... (selecione um trecho pra formatar)" />
+          className="cheio" minHeight={40} placeholder="Observações... (selecione um trecho pra formatar)" />
       </div>
       <div className="acn-lic-form-botoes">
         <Botao variante="primario" icone={editandoId ? mdiContentSaveOutline : mdiPlus} className="acn-lic-cresce" onClick={salvar}>
@@ -1725,7 +1725,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                   <div className="acn-lic-and-nova-tit"><Icone path={mdiPencilOutline} size={14} />Nova Atualização</div>
                   <RichTextInput mencoes value={novoText} onChange={(v: any)=>setNovoText(v)}
                     placeholder="Descreva o andamento... @Nome para mencionar, selecione um trecho pra formatar" minHeight={54}
-                    style={{ fontSize:11 }} />
+                    className="letra-padrao" />
                   <div className="acn-lic-and-anexos">
                     <label className="acn-lic-anexar">
                       <Icone path={mdiPaperclip} size={14} />Vincular arquivo(s)
@@ -1753,7 +1753,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                       {editandoDocId === d.id ? (
                         <div>
                           <RichTextInput mencoes value={editandoDocTexto} onChange={(v: any)=>setEditandoDocTexto(v)}
-                            minHeight={54} style={{ fontSize:11 }} />
+                            minHeight={54} className="letra-padrao" />
                           <div className="acn-lic-form-botoes acn-lic-and-edit-botoes">
                             <Botao variante="primario" pequeno icone={mdiContentSaveOutline} onClick={salvarEdicaoAndamento}>
                               Salvar Nota
@@ -1895,7 +1895,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                 )}
                 <RichTextInput value={obsEncerramento} onChange={(html: any)=>setObsEncerramento(html)}
                   placeholder="Observação (opcional)... (selecione um trecho pra formatar)" minHeight={36}
-                  style={{ width:'100%' }} />
+                  className="cheio" />
                 <div className="acn-lic-form-botoes">
                   <Botao variante="primario" icone={mdiCheck} className="acn-lic-cresce" onClick={() => mudarStatus(confirmStatus)} disabled={salvando || (confirmStatus === 'Vencida' && parceiros.length > 0 && !vencedorSel)}>
                     {salvando ? '...' : 'Confirmar'}

@@ -1138,7 +1138,7 @@ function RelMarkupVendedor() {
                     <td className="acn-fraco">{v.funil === 'crm' ? 'Comercial/CRM' : 'Licitações'}</td>
                     <td className="acn-centro acn-forte">{v.qtd}</td>
                     <td>
-                      <span className="acn-acoes-linha" style={{ justifyContent: 'flex-start', gap: 5 }}>
+                      <span className="acn-acoes-linha acn-rel-markup">
                         <Termometro pct={v.mediaMarkup} size={16} />
                         <strong style={{ color: corMarkup(v.mediaMarkup).cor }}>{v.mediaMarkup.toFixed(1)}%</strong>
                       </span>
@@ -1806,7 +1806,7 @@ function RelOpsOssEmServico() {
                 {linhasFiltradas.map((l,i)=>(
                   <tr key={l.tipo+l.numero+i} className={l.qtd>1?'acn-linha-marca':undefined}>
                     <td><Selo familia={l.tipo==='OP'?'info':'marca'} ponto={false}>{l.tipo}</Selo></td>
-                    <td><strong className="acn-forte">{l.qtd>1 && <Icone path={mdiLinkVariant} size={14} style={{ display:'inline-block', verticalAlign:'-2px', marginRight:4 }} />}{l.numero}</strong></td>
+                    <td><strong className="acn-forte">{l.qtd>1 && <span className="acn-rel-elo"><Icone path={mdiLinkVariant} size={14} /></span>}{l.numero}</strong></td>
                     <td className={'acn-centro' + (l.qtd>1 ? ' acn-forte' : '')}>{l.qtd}</td>
                     <td>
                       {/* OP: mesma célula das demais listas (kit/envio não têm veículo) */}
@@ -1863,7 +1863,7 @@ export default function RelatoriosTab({ currentUser }: { currentUser: UsuarioLog
   return (
     <div>
       {/* Os 14 relatórios em "chips" que quebram de linha: todos visíveis, sem rolar para o lado (Etapa 12 do plano de UX, 30/09/2026) */}
-      <div style={{marginBottom:12}}>
+      <div className="acn-rel-chips">
         <Chips rotulo="Relatório" ativo={aba} onChange={setAba} itens={ABAS.map(a => ({ id: a.id, rotulo: a.label }))} />
       </div>
       {aba==='servico'     && <RelOpsOssEmServico />}

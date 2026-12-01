@@ -14,6 +14,9 @@
 // Demanda sem tipo (tipo_desenvolvimento nulo) = as que já existiam antes da D1: seguem no modelo antigo (concluir etapa com um clique), sem portas, até alguém escolher o tipo.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { DemandaDev, EtapaDev, DadosDev, ItemDev, RegistroDev } from './DesenvolvimentoDominio';
+import type { UsuarioParcial } from './UsuarioLogado';
+
 export const TIPOS_DEV = [
   { id: 'produto_novo', rotulo: 'Produto novo', ajuda: 'Tudo do processo: requisitos, conceitos, riscos, protótipos, testes e liberação.' },
   { id: 'adaptacao', rotulo: 'Adaptação de produto existente', ajuda: 'Parte de algo que já existe: sem a escolha entre conceitos; testa o que mudou.' },
@@ -72,24 +75,25 @@ const CATALOGO: Record<string, [string, string, string, string][]> = {
 
 export const ROTULO_PAPEL: Record<string, string> = { solicitante: 'Solicitante', gerente: 'Gerente', qualidade: 'Qualidade' };
 
-export const modeloGuiado = (d: any) => !!d?.tipo_desenvolvimento && d.tipo_desenvolvimento !== 'a_definir';
+export const modeloGuiado = (d: DemandaDev) => !!d?.tipo_desenvolvimento && d.tipo_desenvolvimento !== 'a_definir';
 
 // ── espera por material (28/10/2026, pedido do usuário) ───────────────────────────────────────────────────────────────
 // Um desenvolvimento pode depender de itens de uma OC da OP (o suporte da barra só se desenvolve quando chega o rack de teto comprado). A demanda guarda em `espera_material` os itens
 // esperados; o banco marca `chegou_em` quando todos chegaram (a Logística marca a chegada de cada item, ou a OC vira "Recebido"). Enquanto falta item e um gerente não liberou, nenhuma
 // etapa pode ser iniciada. A conta é feita pelo que está GUARDADO, uma só, para a trava, o painel e os selos dizerem a mesma coisa; os detalhes (o que falta, quando chegou) vêm de EsperaDeMaterial.ts.
 export type EstadoDaEspera = 'sem' | 'aguardando' | 'chegou' | 'liberada';
-export function estadoGuardadoDaEspera(d: any): EstadoDaEspera {
-  const e = d?.espera_material;
+// só lê a coluna da espera: aceita a demanda inteira ou só o pedaço que a leitura trouxe
+export function estadoGuardadoDaEspera(d: { espera_material?: unknown } | null | undefined): EstadoDaEspera {
+  const e = d?.espera_material as { itens?: unknown[]; liberada?: unknown; chegou_em?: unknown } | null | undefined;
   if (!e || !Array.isArray(e.itens) || e.itens.length === 0) return 'sem';
   if (e.liberada) return 'liberada';
   return e.chegou_em ? 'chegou' : 'aguardando';
 }
-export const esperaBloqueia = (d: any) => estadoGuardadoDaEspera(d) === 'aguardando';
+export const esperaBloqueia = (d: { espera_material?: unknown } | null | undefined) => estadoGuardadoDaEspera(d) === 'aguardando';
 
 /** Os entregáveis da etapa para o tipo (só os que se aplicam), com a marca de obrigatório. */
-export function entregaveisDaEtapa(nomeEtapa: string, tipo: string) {
-  const col = COLUNAS.indexOf(tipo);
+export function entregaveisDaEtapa(nomeEtapa: string, tipo: string | null | undefined) {
+  const col = COLUNAS.indexOf(tipo as string);
   if (col < 0) return [];
   return (CATALOGO[nomeEtapa] || [])
     .filter(([, , , marca]) => marca[col] !== '-')
@@ -97,28 +101,28 @@ export function entregaveisDaEtapa(nomeEtapa: string, tipo: string) {
 }
 
 /** Quem precisa aprovar a porta da etapa. */
-export function papeisExigidos(nomeEtapa: string, tipo: string): string[] {
+export function papeisExigidos(nomeEtapa: string, tipo: string | null | undefined): string[] {
   const papeis = ['solicitante', 'gerente'];
   if (nomeEtapa === 'Validação' && (tipo === 'produto_novo' || tipo === 'adaptacao')) papeis.push('qualidade');
   return papeis;
 }
 
 // ── quem é quem ────────────────────────────────────────────────────────────────────────────────────
-const semAcento = (t: any) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-export const mesmoNome = (a: any, b: any) => !!semAcento(a) && semAcento(a) === semAcento(b);
-export const ehAdminDev = (u: any) => String(u?.perfil || '').trim() === 'Admin';
-export const ehGerenteDev = (u: any) => ehAdminDev(u) || /^gerente/i.test(String(u?.perfil || '').trim());
+const semAcento = (t: unknown) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+export const mesmoNome = (a: unknown, b: unknown) => !!semAcento(a) && semAcento(a) === semAcento(b);
+export const ehAdminDev = (u: UsuarioParcial) => String(u?.perfil || '').trim() === 'Admin';
+export const ehGerenteDev = (u: UsuarioParcial) => ehAdminDev(u) || /^gerente/i.test(String(u?.perfil || '').trim());
 
-export function solicitanteDaDemanda(d: any) {
+export function solicitanteDaDemanda(d: DemandaDev) {
   return { nome: d.solicitante_nome || d.criado_por_nome || '', email: d.solicitante_email || d.criado_por || '' };
 }
-const ehOSolicitante = (d: any, u: any) => {
+const ehOSolicitante = (d: DemandaDev, u: UsuarioParcial) => {
   const s = solicitanteDaDemanda(d);
   return (!!s.email && !!u?.email && String(s.email).toLowerCase() === String(u.email).toLowerCase()) || mesmoNome(s.nome, u?.nome);
 };
 
 /** Dos papéis que a porta exige, os que esta pessoa pode preencher (Admin preenche qualquer um, e fica registrado). */
-export function papeisQueOUsuarioCobre(d: any, etapa: any, u: any): string[] {
+export function papeisQueOUsuarioCobre(d: DemandaDev, etapa: EtapaDev, u: UsuarioParcial): string[] {
   const exigidos = papeisExigidos(etapa.nome, d.tipo_desenvolvimento);
   return exigidos.filter(p => {
     if (ehAdminDev(u)) return true;
@@ -130,17 +134,17 @@ export function papeisQueOUsuarioCobre(d: any, etapa: any, u: any): string[] {
 }
 
 // ── estado de uma etapa ────────────────────────────────────────────────────────────────────────────
-export const entregavelFeito = (etapa: any, id: string) => !!etapa?.entregaveis?.[id]?.feito;
+export const entregavelFeito = (etapa: EtapaDev, id: string) => !!etapa?.entregaveis?.[id]?.feito;
 
-export function entregaveisQueFaltam(d: any, etapa: any) {
+export function entregaveisQueFaltam(d: DemandaDev, etapa: EtapaDev) {
   return entregaveisDaEtapa(etapa.nome, d.tipo_desenvolvimento).filter(e => e.obrigatorio && !entregavelFeito(etapa, e.id));
 }
 
-export function estadoDaPorta(d: any, etapa: any) {
+export function estadoDaPorta(d: DemandaDev, etapa: EtapaDev) {
   const exigidos = papeisExigidos(etapa.nome, d.tipo_desenvolvimento);
   const porta = etapa.porta || {};
   const decisoes = porta.pedida_em ? (porta.decisoes || []) : [];
-  const aprovados = new Set(decisoes.flatMap((x: any) => x.papeis || []));
+  const aprovados = new Set(decisoes.flatMap((x: ItemDev) => x.papeis || []));
   return {
     pedida: !!porta.pedida_em, pedidaEm: porta.pedida_em || null, pedidaPor: porta.pedida_por || '',
     exigidos, decisoes, faltam: exigidos.filter(p => !aprovados.has(p)),
@@ -149,12 +153,12 @@ export function estadoDaPorta(d: any, etapa: any) {
 }
 
 // ── operações (puras: recebem a demanda lida agora, devolvem { erro } ou { patch }) ─────────────────
-const copiar = (v: any) => JSON.parse(JSON.stringify(v ?? null));
-const evento = (tipo: string, etapa: string | null, u: any, texto: string | null, agora: string) => ({ em: agora, por: u?.nome || '', tipo, etapa, texto: texto || null });
-const idxAtiva = (etapas: any[]) => etapas.findIndex(e => e.status !== 'concluida');
-const naoAtiva = (d: any) => d.situacao === 'pausada' ? 'A demanda está pausada. Peça a um gerente para retomar.' : d.situacao === 'cancelada' ? 'A demanda foi cancelada.' : '';
+const copiar = (v: unknown) => JSON.parse(JSON.stringify(v ?? null));
+const evento = (tipo: string, etapa: string | null, u: UsuarioParcial, texto: string | null, agora: string) => ({ em: agora, por: u?.nome || '', tipo, etapa, texto: texto || null });
+const idxAtiva = (etapas: ItemDev[]) => etapas.findIndex(e => e.status !== 'concluida');
+const naoAtiva = (d: DemandaDev) => d.situacao === 'pausada' ? 'A demanda está pausada. Peça a um gerente para retomar.' : d.situacao === 'cancelada' ? 'A demanda foi cancelada.' : '';
 
-function preparar(d: any, idx: number, exigeGuiado = true) {
+function preparar(d: DemandaDev, idx: number, exigeGuiado = true) {
   if (exigeGuiado && !modeloGuiado(d)) return { erro: 'Defina primeiro o tipo de desenvolvimento desta demanda.' };
   const parada = naoAtiva(d);
   if (parada) return { erro: parada };
@@ -165,7 +169,7 @@ function preparar(d: any, idx: number, exigeGuiado = true) {
   return { etapas, etapa, historico };
 }
 
-export function definirTipo(d: any, tipo: string, u: any, agora: string) {
+export function definirTipo(d: DemandaDev, tipo: string, u: UsuarioParcial, agora: string) {
   if (!TIPOS_DEV.some(t => t.id === tipo)) return { erro: 'Escolha o tipo de desenvolvimento.' };
   if (d.situacao === 'cancelada') return { erro: 'A demanda foi cancelada.' };
   const concepcao = (d.etapas || [])[0];
@@ -176,7 +180,7 @@ export function definirTipo(d: any, tipo: string, u: any, agora: string) {
   return { patch: { tipo_desenvolvimento: tipo, historico } };
 }
 
-export function iniciarEtapa(d: any, idx: number, u: any, { responsavel, data_prevista, qualidade_nome }: any, agora: string) {
+export function iniciarEtapa(d: DemandaDev, idx: number, u: UsuarioParcial, { responsavel, data_prevista, qualidade_nome }: RegistroDev, agora: string) {
   const p = preparar(d, idx); if (p.erro) return p;
   const { etapas, etapa, historico } = p;
   if (etapa.status !== 'pendente') return { erro: 'Esta etapa já foi iniciada por outra pessoa. A tela foi atualizada.' };
@@ -194,7 +198,7 @@ export function iniciarEtapa(d: any, idx: number, u: any, { responsavel, data_pr
   return { patch: { etapas, historico } };
 }
 
-export function observarEtapa(d: any, idx: number, u: any, texto: string, agora: string) {
+export function observarEtapa(d: DemandaDev, idx: number, u: UsuarioParcial, texto: string, agora: string) {
   const p = preparar(d, idx, false); if (p.erro) return p;
   const { etapas, etapa } = p;
   if (!String(texto || '').trim()) return { erro: 'Escreva a observação.' };
@@ -203,7 +207,7 @@ export function observarEtapa(d: any, idx: number, u: any, texto: string, agora:
 }
 
 /** Mexe em UM entregável (feito, nota, anexos). Fechado enquanto a porta espera decisão: mudar depois do pedido invalidaria quem já olhou. */
-export function atualizarEntregavel(d: any, idx: number, id: string, u: any, agora: string, mudar: (e: any, etapa?: any) => string | void) {
+export function atualizarEntregavel(d: DemandaDev, idx: number, id: string, u: UsuarioParcial, agora: string, mudar: (e: ItemDev, etapa: EtapaDev) => string | void) {
   const p = preparar(d, idx); if (p.erro) return p;
   const { etapas, etapa } = p;
   if (etapa.status !== 'em_andamento') return { erro: 'A etapa não está em andamento.' };
@@ -216,7 +220,7 @@ export function atualizarEntregavel(d: any, idx: number, id: string, u: any, ago
   etapa.entregaveis[id] = ent;
   return { patch: { etapas } };
 }
-export const marcarFeito = (d: any, idx: number, id: string, feito: boolean, u: any, agora: string) =>
+export const marcarFeito = (d: DemandaDev, idx: number, id: string, feito: boolean, u: UsuarioParcial, agora: string) =>
   atualizarEntregavel(d, idx, id, u, agora, e => {
     // D2: o entregável que tem formulário só vale como feito com o formulário preenchido
     if (feito && temFormulario(id)) {
@@ -242,16 +246,16 @@ export const NOTA_MAXIMA = 5;
 const LIMITES = { itens: 60, conceitos: 8, criterios: 12, texto: 600, nome: 100 };
 
 /** Pontos de cada conceito (soma de peso × nota) e o máximo possível, do maior para o menor. */
-export function ranking(dados: any) {
+export function ranking(dados: DadosDev) {
   const criterios = dados?.criterios || [];
-  const maximo = criterios.reduce((s: number, c: any) => s + c.peso * NOTA_MAXIMA, 0);
+  const maximo = criterios.reduce((s: number, c: ItemDev) => s + c.peso * NOTA_MAXIMA, 0);
   return (dados?.conceitos || [])
-    .map((c: any) => ({ id: c.id, nome: c.nome, pontos: criterios.reduce((s: number, k: any) => s + k.peso * (Number(c.notas?.[k.id]) || 0), 0), maximo }))
-    .sort((a: any, b: any) => b.pontos - a.pontos);
+    .map((c: ItemDev) => ({ id: c.id, nome: c.nome, pontos: criterios.reduce((s: number, k: ItemDev) => s + k.peso * (Number(c.notas?.[k.id]) || 0), 0), maximo }))
+    .sort((a: ItemDev, b: ItemDev) => b.pontos - a.pontos);
 }
 
-const conceitosSeAplicam = (tipo: string) => entregaveisDaEtapa('Criação', tipo).some(e => e.id === 'conceitos');
-export function dadosDoEntregavel(d: any, id: string) {
+const conceitosSeAplicam = (tipo: string | null | undefined) => entregaveisDaEtapa('Criação', tipo).some(e => e.id === 'conceitos');
+export function dadosDoEntregavel(d: DemandaDev, id: string) {
   for (const e of d?.etapas || []) if (e.entregaveis?.[id]?.dados) return e.entregaveis[id].dados;
   return null;
 }
@@ -263,17 +267,17 @@ export function letraDaRevisao(n: number) {
   while (k > 0) { const r = (k - 1) % 26; s = String.fromCharCode(65 + r) + s; k = Math.floor((k - 1) / 26); }
   return s;
 }
-export function revisaoVigente(d: any) {
+export function revisaoVigente(d: DemandaDev) {
   const rs = dadosDoEntregavel(d, 'desenhos')?.revisoes || [];
   return rs.length ? rs[rs.length - 1] : null;
 }
 const arred2 = (n: number) => Math.round(n * 100) / 100;
 /** Custo estimado de UMA unidade do produto: soma de quantidade × custo unitário de cada linha da lista de materiais. */
-export function custoEstimado(dados: any) {
-  return arred2((dados?.linhas || []).reduce((s: number, l: any) => s + arred2((Number(l.quantidade) || 0) * (Number(l.custo_unit) || 0)), 0));
+export function custoEstimado(dados: DadosDev) {
+  return arred2((dados?.linhas || []).reduce((s: number, l: ItemDev) => s + arred2((Number(l.quantidade) || 0) * (Number(l.custo_unit) || 0)), 0));
 }
 /** Compara o estimado com a meta de custo da Concepção: { meta, estimado, diferenca, percentual } (nulo se ainda não há meta). */
-export function custoContraMeta(d: any) {
+export function custoContraMeta(d: DemandaDev) {
   const meta = Number(dadosDoEntregavel(d, 'meta_custo')?.custo_alvo) || 0;
   const bom = dadosDoEntregavel(d, 'bom_prelim');
   if (!meta || !bom?.linhas?.length) return null;
@@ -287,27 +291,27 @@ export function nivelDoRisco(gravidade: number, probabilidade: number) {
 }
 export const AREAS_REVISAO = ['Engenharia', 'Produção', 'Compras', 'Qualidade', 'Comercial', 'Outra'];
 export const CONCLUSOES_REVISAO: Record<string, string> = { aprovado: 'Aprovado', aprovado_com_ajustes: 'Aprovado com ajustes', reprovado: 'Reprovado' };
-const areasObrigatorias = (tipo: string) => (tipo === 'produto_novo' ? ['Produção', 'Compras', 'Qualidade'] : []);
+const areasObrigatorias = (tipo: string | null | undefined) => (tipo === 'produto_novo' ? ['Produção', 'Compras', 'Qualidade'] : []);
 
 // ── D4: protótipos, problemas, plano de testes, instalação em veículo e conferência das normas ───────────────────
 export const RESULTADOS_TESTE: Record<string, string> = { pendente: 'Ainda não testado', aprovado: 'Aprovado', reprovado: 'Reprovado' };
 export const SITUACOES_NORMA: Record<string, string> = { atende: 'Atende', nao_atende: 'Não atende', nao_se_aplica: 'Não se aplica' };
-const requisitosDoProjeto = (d: any) => dadosDoEntregavel(d, 'requisitos')?.itens || [];
-const normasDoProjeto = (d: any) => dadosDoEntregavel(d, 'normas')?.itens || [];
+const requisitosDoProjeto = (d: DemandaDev) => dadosDoEntregavel(d, 'requisitos')?.itens || [];
+const normasDoProjeto = (d: DemandaDev) => dadosDoEntregavel(d, 'normas')?.itens || [];
 /** Requisitos OBRIGATÓRIOS que nenhum teste do plano cobre (a ligação requisito → teste do modelo em V). */
-export function requisitosSemTeste(d: any, dados: any) {
+export function requisitosSemTeste(d: DemandaDev, dados: DadosDev) {
   const testes = dados?.testes || [];
-  return requisitosDoProjeto(d).filter((r: any) => r.prioridade === 'obrigatorio' && !testes.some((t: any) => t.requisito_id === r.id));
+  return requisitosDoProjeto(d).filter((r: ItemDev) => r.prioridade === 'obrigatorio' && !testes.some((t: ItemDev) => t.requisito_id === r.id));
 }
 /** Riscos médios e altos da etapa de Desenvolvimento que nenhum teste menciona (aviso, não trava). */
-export function riscosSemTeste(d: any, dados: any) {
+export function riscosSemTeste(d: DemandaDev, dados: DadosDev) {
   const testes = dados?.testes || [];
-  return (dadosDoEntregavel(d, 'riscos')?.itens || []).filter((r: any) => nivelDoRisco(r.gravidade, r.probabilidade).pontos >= 8 && !testes.some((t: any) => t.risco_id === r.id));
+  return (dadosDoEntregavel(d, 'riscos')?.itens || []).filter((r: ItemDev) => nivelDoRisco(r.gravidade, r.probabilidade).pontos >= 8 && !testes.some((t: ItemDev) => t.risco_id === r.id));
 }
 /** As normas da Concepção que a conferência ainda não respondeu. */
-export function normasSemResposta(d: any, dados: any) {
+export function normasSemResposta(d: DemandaDev, dados: DadosDev) {
   const itens = dados?.itens || [];
-  return normasDoProjeto(d).filter((n: any) => !itens.some((i: any) => i.norma_id === n.id && SITUACOES_NORMA[i.situacao]));
+  return normasDoProjeto(d).filter((n: ItemDev) => !itens.some((i: ItemDev) => i.norma_id === n.id && SITUACOES_NORMA[i.situacao]));
 }
 
 // ── D5: Produção, Acabamento e Entrega ─────────────────────────────────────────────────────────────────────────────
@@ -315,7 +319,7 @@ export const RESULTADOS_UNIDADE: Record<string, string> = { pendente: 'Ainda nã
 export const ITENS_DE_ACABAMENTO: [string, string][] = [['pintura', 'Pintura ou tratamento'], ['identificacao', 'Identificação (etiqueta, gravação)'], ['embalagem', 'Embalagem'], ['manual', 'Manual ou instrução ao cliente']];
 
 /** O custo real da primeira unidade contra a meta (Concepção) e o estimado (lista de materiais). */
-export function custoRealContra(d: any) {
+export function custoRealContra(d: DemandaDev) {
   const real = Number(dadosDoEntregavel(d, 'custo_real')?.custo_real) || 0;
   if (!real) return null;
   const meta = Number(dadosDoEntregavel(d, 'meta_custo')?.custo_alvo) || 0;
@@ -325,14 +329,14 @@ export function custoRealContra(d: any) {
 }
 
 /** O que ainda falta preencher para o formulário valer como feito (lista vazia = completo). */
-export function faltaNoEntregavel(id: string, dados: any, d: any): string[] {
+export function faltaNoEntregavel(id: string, dados: DadosDev, d: DemandaDev): string[] {
   const x = dados || {};
   const falta: string[] = [];
   if (id === 'briefing') { if (!String(x.problema || '').trim()) falta.push('o problema a resolver'); }
   else if (id === 'requisitos') {
     const itens = x.itens || [];
     if (!itens.length) falta.push('ao menos um requisito');
-    else if (!itens.some((i: any) => i.prioridade === 'obrigatorio')) falta.push('ao menos um requisito obrigatório');
+    else if (!itens.some((i: ItemDev) => i.prioridade === 'obrigatorio')) falta.push('ao menos um requisito obrigatório');
   } else if (id === 'normas' || id === 'similares') {
     if (!(x.itens || []).length && !x.nenhum) falta.push(id === 'normas' ? 'as normas, ou marcar que nenhuma se aplica' : 'os similares, ou marcar que não achou nenhum');
   } else if (id === 'meta_custo') {
@@ -342,52 +346,52 @@ export function faltaNoEntregavel(id: string, dados: any, d: any): string[] {
     const conceitos = x.conceitos || [], criterios = x.criterios || [];
     if (conceitos.length < 2) falta.push('ao menos 2 conceitos');
     if (!criterios.length) falta.push('ao menos 1 critério');
-    if (conceitos.length && criterios.length && conceitos.some((c: any) => criterios.some((k: any) => c.notas?.[k.id] === undefined || c.notas?.[k.id] === null))) falta.push('a nota de cada conceito em cada critério');
+    if (conceitos.length && criterios.length && conceitos.some((c: ItemDev) => criterios.some((k: ItemDev) => c.notas?.[k.id] === undefined || c.notas?.[k.id] === null))) falta.push('a nota de cada conceito em cada critério');
   } else if (id === 'conceito_escolhido') {
     if (conceitosSeAplicam(d?.tipo_desenvolvimento)) {
       const lista = dadosDoEntregavel(d, 'conceitos')?.conceitos || [];
-      if (!x.conceito_id || !lista.some((c: any) => c.id === x.conceito_id)) falta.push('o conceito escolhido');
+      if (!x.conceito_id || !lista.some((c: ItemDev) => c.id === x.conceito_id)) falta.push('o conceito escolhido');
     } else if (!String(x.nome || '').trim()) falta.push('o nome do conceito escolhido');
     if (!String(x.justificativa || '').trim()) falta.push('por que esse caminho');
   } else if (id === 'desenhos') {
     const rs = x.revisoes || [];
     if (!rs.length) falta.push('ao menos uma revisão do desenho');
-    else if (rs.some((r: any) => !String(r.descricao || '').trim() || !(r.anexos || []).length)) falta.push('descrição e arquivo em todas as revisões');
+    else if (rs.some((r: ItemDev) => !String(r.descricao || '').trim() || !(r.anexos || []).length)) falta.push('descrição e arquivo em todas as revisões');
   } else if (id === 'bom_prelim') {
     const ls = x.linhas || [];
     if (!ls.length) falta.push('ao menos um material');
-    else if (ls.some((l: any) => !(Number(l.quantidade) > 0) || l.custo_unit === null || l.custo_unit === undefined)) falta.push('quantidade e custo unitário de todos os materiais');
+    else if (ls.some((l: ItemDev) => !(Number(l.quantidade) > 0) || l.custo_unit === null || l.custo_unit === undefined)) falta.push('quantidade e custo unitário de todos os materiais');
     const meta = Number(dadosDoEntregavel(d, 'meta_custo')?.custo_alvo) || 0;
     if (ls.length && meta && custoEstimado(x) > meta && !String(x.justificativa || '').trim()) falta.push('a justificativa do custo estimado acima da meta');
   } else if (id === 'riscos') {
     const rs = x.itens || [];
     if (!rs.length && !x.nenhum) falta.push('os riscos, ou marcar que não viu risco relevante');
-    if (rs.some((r: any) => nivelDoRisco(r.gravidade, r.probabilidade).pontos >= 8 && !String(r.acao || '').trim())) falta.push('a ação para cada risco médio ou alto');
+    if (rs.some((r: ItemDev) => nivelDoRisco(r.gravidade, r.probabilidade).pontos >= 8 && !String(r.acao || '').trim())) falta.push('a ação para cada risco médio ou alto');
   } else if (id === 'revisao_projeto') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(x.data || ''))) falta.push('a data da revisão');
     const ps = x.participantes || [];
     if (!ps.length) falta.push('os participantes');
-    const sem = areasObrigatorias(d?.tipo_desenvolvimento).filter(a => !ps.some((p: any) => p.area === a));
+    const sem = areasObrigatorias(d?.tipo_desenvolvimento).filter(a => !ps.some((p: ItemDev) => p.area === a));
     if (ps.length && sem.length) falta.push(`participante de ${sem.join(', ')}`);
     if (!CONCLUSOES_REVISAO[x.conclusao]) falta.push('a conclusão da revisão');
     else if (x.conclusao === 'reprovado') falta.push('a revisão foi reprovada: ajuste o projeto (nova revisão do desenho) e registre a revisão de novo');
-    else if (x.conclusao === 'aprovado_com_ajustes' && (x.pontos || []).some((p: any) => !p.resolvido)) falta.push('resolver os pontos de ajuste em aberto');
+    else if (x.conclusao === 'aprovado_com_ajustes' && (x.pontos || []).some((p: ItemDev) => !p.resolvido)) falta.push('resolver os pontos de ajuste em aberto');
     const vigente = revisaoVigente(d)?.rev;
     if (vigente && x.revisao_analisada && x.revisao_analisada !== vigente) falta.push(`repetir a revisão: o desenho mudou (a revisão analisada foi a ${x.revisao_analisada}, a vigente é a ${vigente})`);
   } else if (id === 'prototipos') {
     const ps = x.itens || [];
-    const revisoes = (dadosDoEntregavel(d, 'desenhos')?.revisoes || []).map((r: any) => r.rev);
+    const revisoes = (dadosDoEntregavel(d, 'desenhos')?.revisoes || []).map((r: ItemDev) => r.rev);
     if (!ps.length) falta.push('ao menos um protótipo');
     else {
-      if (ps.some((p: any) => !String(p.descricao || '').trim())) falta.push('o que foi feito em cada protótipo');
-      if (ps.some((p: any) => !p.rev_desenho || (revisoes.length && !revisoes.includes(p.rev_desenho)))) falta.push('a revisão do desenho usada em cada protótipo');
-      if (ps.some((p: any) => p.horas === null || p.horas === undefined)) falta.push('as horas gastas em cada protótipo');
+      if (ps.some((p: ItemDev) => !String(p.descricao || '').trim())) falta.push('o que foi feito em cada protótipo');
+      if (ps.some((p: ItemDev) => !p.rev_desenho || (revisoes.length && !revisoes.includes(p.rev_desenho)))) falta.push('a revisão do desenho usada em cada protótipo');
+      if (ps.some((p: ItemDev) => p.horas === null || p.horas === undefined)) falta.push('as horas gastas em cada protótipo');
     }
   } else if (id === 'problemas') {
     const ps = x.itens || [];
     if (!ps.length && !x.nenhum) falta.push('os problemas, ou marcar que nenhum apareceu');
-    if (ps.some((p: any) => !String(p.acao || '').trim())) falta.push('a ação de cada problema');
-    if (ps.some((p: any) => !p.resolvido)) falta.push('resolver os problemas em aberto');
+    if (ps.some((p: ItemDev) => !String(p.acao || '').trim())) falta.push('a ação de cada problema');
+    if (ps.some((p: ItemDev) => !p.resolvido)) falta.push('resolver os problemas em aberto');
   } else if (id === 'circular_tecnica') {
     if (!String(x.assunto || '').trim()) falta.push('o assunto da circular');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(x.data || ''))) falta.push('a data da circular');
@@ -397,11 +401,11 @@ export function faltaNoEntregavel(id: string, dados: any, d: any): string[] {
     const ts = x.testes || [];
     if (!ts.length) falta.push('ao menos um teste');
     const semTeste = requisitosSemTeste(d, x);
-    if (semTeste.length) falta.push(`teste para o requisito: ${semTeste.map((r: any) => r.texto).join('; ')}`);
-    if (ts.some((t: any) => !String(t.criterio || '').trim())) falta.push('o critério para passar em cada teste');
-    const naoOk = ts.filter((t: any) => t.resultado !== 'aprovado');
+    if (semTeste.length) falta.push(`teste para o requisito: ${semTeste.map((r: ItemDev) => r.texto).join('; ')}`);
+    if (ts.some((t: ItemDev) => !String(t.criterio || '').trim())) falta.push('o critério para passar em cada teste');
+    const naoOk = ts.filter((t: ItemDev) => t.resultado !== 'aprovado');
     if (naoOk.length) falta.push(`${naoOk.length} teste(s) sem resultado aprovado`);
-    if (ts.some((t: any) => t.resultado === 'aprovado' && !String(t.evidencia || '').trim())) falta.push('a evidência de cada teste aprovado');
+    if (ts.some((t: ItemDev) => t.resultado === 'aprovado' && !String(t.evidencia || '').trim())) falta.push('a evidência de cada teste aprovado');
   } else if (id === 'teste_instalacao') {
     if (!String(x.veiculo || '').trim()) falta.push('o veículo do teste');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(x.data || ''))) falta.push('a data do teste');
@@ -409,14 +413,14 @@ export function faltaNoEntregavel(id: string, dados: any, d: any): string[] {
   } else if (id === 'conferencia_normas') {
     const sem = normasSemResposta(d, x);
     if (sem.length) falta.push(`a situação de cada norma (faltam ${sem.length})`);
-    if ((x.itens || []).some((i: any) => i.situacao === 'nao_atende' && normasDoProjeto(d).some((n: any) => n.id === i.norma_id))) falta.push('o produto não atende a uma norma: ajuste o projeto e confira de novo');
+    if ((x.itens || []).some((i: ItemDev) => i.situacao === 'nao_atende' && normasDoProjeto(d).some((n: ItemDev) => n.id === i.norma_id))) falta.push('o produto não atende a uma norma: ajuste o projeto e confira de novo');
   } else if (id === 'item_catalogo') {
     if (!x.item_id) falta.push('o item do catálogo');
     const vs = x.veiculos || [];
-    const sem = vs.filter((v: any) => v.estrutura !== true);
+    const sem = vs.filter((v: ItemDev) => v.estrutura !== true);
     if (x.item_id && !String(x.dispensa || '').trim()) {
       if (!vs.length) falta.push('os veículos de aplicação (ou justificar que o item não entra em estrutura)');
-      else if (sem.length) falta.push(`a estrutura de instalação em: ${sem.map((v: any) => v.nome).join(', ')} (ou justificar que não se aplica)`);
+      else if (sem.length) falta.push(`a estrutura de instalação em: ${sem.map((v: ItemDev) => v.nome).join(', ')} (ou justificar que não se aplica)`);
     }
   } else if (id === 'instrucao_montagem') {
     if (!(x.passos || []).length) falta.push('ao menos um passo da montagem');
@@ -445,13 +449,13 @@ export function faltaNoEntregavel(id: string, dados: any, d: any): string[] {
   return falta;
 }
 
-const txt = (v: any, max: number) => String(v ?? '').trim().slice(0, max);
-const dentro = (n: any, min: number, max: number) => { const v = Math.round(Number(n)); return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : null; };
+const txt = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
+const dentro = (n: unknown, min: number, max: number) => { const v = Math.round(Number(n)); return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : null; };
 
 /** Limpa o que veio da tela: corta texto, limita quantidades, descarta linha vazia e nota fora de 0 a 5. */
-export function limparDados(id: string, dados: any) {
+export function limparDados(id: string, dados: DadosDev) {
   const x = dados || {};
-  const lista = (v: any, max: number) => (Array.isArray(v) ? v : []).slice(0, max);
+  const lista = (v: unknown, max: number) => (Array.isArray(v) ? v : []).slice(0, max);
   if (id === 'briefing') return { problema: txt(x.problema, 2000), aplicacao: txt(x.aplicacao, LIMITES.texto), pedido_por: txt(x.pedido_por, LIMITES.nome) };
   if (id === 'requisitos') return { itens: lista(x.itens, LIMITES.itens).map((i) => ({ id: txt(i.id, 20), texto: txt(i.texto, LIMITES.texto), prioridade: i.prioridade === 'desejavel' ? 'desejavel' : 'obrigatorio' })).filter((i) => i.texto) };
   if (id === 'normas' || id === 'similares') return { nenhum: !!x.nenhum, itens: lista(x.itens, LIMITES.itens).map((i) => ({ id: txt(i.id, 20), texto: txt(i.texto, LIMITES.texto), ...(id === 'similares' ? { link: txt(i.link, 300) } : {}) })).filter((i) => i.texto) };
@@ -471,7 +475,7 @@ export function limparDados(id: string, dados: any) {
     anexos: lista(r.anexos, 20).map((a) => ({ nome: txt(a.nome, 200), url: txt(a.url, 1000) })).filter((a) => a.nome),
   })) };
   if (id === 'bom_prelim') {
-    const num = (v: any) => { const n = Number(v); return v !== null && v !== undefined && v !== '' && Number.isFinite(n) && n >= 0 ? arred2(n) : null; };
+    const num = (v: unknown) => { const n = Number(v); return v !== null && v !== undefined && v !== '' && Number.isFinite(n) && n >= 0 ? arred2(n) : null; };
     return { linhas: lista(x.linhas, 120).map((l) => ({ id: txt(l.id, 20), item: txt(l.item, 120), quantidade: num(l.quantidade), unidade: txt(l.unidade, 12), custo_unit: num(l.custo_unit) })).filter((l) => l.item), justificativa: txt(x.justificativa, LIMITES.texto) };
   }
   if (id === 'riscos') return { nenhum: !!x.nenhum, itens: lista(x.itens, LIMITES.itens).map((r) => ({ id: txt(r.id, 20), descricao: txt(r.descricao, LIMITES.texto), gravidade: dentro(r.gravidade, 1, 5) ?? 3, probabilidade: dentro(r.probabilidade, 1, 5) ?? 3, acao: txt(r.acao, LIMITES.texto), responsavel: txt(r.responsavel, LIMITES.nome) })).filter((r) => r.descricao) };
@@ -481,9 +485,9 @@ export function limparDados(id: string, dados: any) {
     pontos: lista(x.pontos, LIMITES.itens).map((p) => ({ id: txt(p.id, 20), texto: txt(p.texto, LIMITES.texto), resolvido: !!p.resolvido })).filter((p) => p.texto),
     conclusao: CONCLUSOES_REVISAO[x.conclusao] ? x.conclusao : '', ata: txt(x.ata, 3000), revisao_analisada: txt(x.revisao_analisada, 4) || null,
   };
-  const fotos = (v: any) => lista(v, 20).map((a: any) => ({ nome: txt(a.nome, 200), url: txt(a.url, 1000) })).filter((a: any) => a.nome);
-  const diaOuVazio = (v: any) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : '');
-  const numero = (v: any) => { const n = Number(v); return v !== null && v !== undefined && v !== '' && Number.isFinite(n) && n >= 0 ? arred2(n) : null; };
+  const fotos = (v: unknown) => lista(v, 20).map((a: ItemDev) => ({ nome: txt(a.nome, 200), url: txt(a.url, 1000) })).filter((a: ItemDev) => a.nome);
+  const diaOuVazio = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : '');
+  const numero = (v: unknown) => { const n = Number(v); return v !== null && v !== undefined && v !== '' && Number.isFinite(n) && n >= 0 ? arred2(n) : null; };
   if (id === 'prototipos') return { itens: lista(x.itens, 30).map((p, i: number) => ({
     id: txt(p.id, 20), numero: `P${i + 1}`, rev_desenho: txt(p.rev_desenho, 4), descricao: txt(p.descricao, LIMITES.texto), material: txt(p.material, LIMITES.texto),
     horas: numero(p.horas), custo: numero(p.custo), data: diaOuVazio(p.data), fotos: fotos(p.fotos),
@@ -511,22 +515,22 @@ export function limparDados(id: string, dados: any) {
   if (id === 'padrao_acabamento') return Object.fromEntries(ITENS_DE_ACABAMENTO.map(([k]) => [k, { texto: txt(x[k]?.texto, LIMITES.texto), na: !!x[k]?.na }]));
   if (id === 'amostra') return { data: diaOuVazio(x.data), local: txt(x.local, LIMITES.nome), observacao: txt(x.observacao, LIMITES.texto), fotos: fotos(x.fotos) };
   if (id === 'pacote_tecnico') return { arquivos: fotos(x.arquivos), garantia: txt(x.garantia, 2000), revisao_do_pacote: txt(x.revisao_do_pacote, 4) || null };
-  if (id === 'licoes') { const l = (v: any) => lista(v, 30).map((i: any) => ({ id: txt(i.id, 20), texto: txt(i.texto, LIMITES.texto) })).filter((i: any) => i.texto); return { funcionou: l(x.funcionou), diferente: l(x.diferente) }; }
+  if (id === 'licoes') { const l = (v: unknown) => lista(v, 30).map((i: ItemDev) => ({ id: txt(i.id, 20), texto: txt(i.texto, LIMITES.texto) })).filter((i: ItemDev) => i.texto); return { funcionou: l(x.funcionou), diferente: l(x.diferente) }; }
   if (id === 'conferencia_normas') return { itens: lista(x.itens, LIMITES.itens).map((i) => ({ norma_id: txt(i.norma_id, 20), texto: txt(i.texto, LIMITES.texto), situacao: SITUACOES_NORMA[i.situacao] ? i.situacao : '', obs: txt(i.obs, LIMITES.texto) })).filter((i) => i.norma_id) };
   return {};
 }
 
-export function salvarDados(d: any, idx: number, id: string, dados: any, u: any, agora: string) {
+export function salvarDados(d: DemandaDev, idx: number, id: string, dados: DadosDev, u: UsuarioParcial, agora: string) {
   if (!temFormulario(id)) return { erro: 'Este entregável não tem formulário.' };
-  const limpo: Record<string, any> = limparDados(id, dados);
+  const limpo: DadosDev = limparDados(id, dados);
   return atualizarEntregavel(d, idx, id, u, agora, (e, etapa) => {
     if (id === 'desenhos') {
       // revisões só se acrescentam (como no PLM: o que já foi liberado como Rev A não se reescreve; mudou, é Rev B)
       const antes = e.dados?.revisoes || [];
       const novos = limpo.revisoes;
-      if (novos.length < antes.length || antes.some((a: any, i: number) => a.descricao !== novos[i].descricao || JSON.stringify(a.anexos) !== JSON.stringify(novos[i].anexos))) return 'As revisões anteriores não podem ser alteradas: registre uma nova revisão.';
-      if (novos.slice(antes.length).some((r: any) => !r.descricao || !r.anexos.length)) return 'A nova revisão precisa de uma descrição do que mudou e de ao menos um arquivo.';
-      novos.forEach((r: any, i: number) => { r.rev = letraDaRevisao(i); if (i < antes.length) { r.id = antes[i].id; r.por = antes[i].por; r.em = antes[i].em; } else { r.por = u?.nome || ''; r.em = agora; } });
+      if (novos.length < antes.length || antes.some((a: ItemDev, i: number) => a.descricao !== novos[i].descricao || JSON.stringify(a.anexos) !== JSON.stringify(novos[i].anexos))) return 'As revisões anteriores não podem ser alteradas: registre uma nova revisão.';
+      if (novos.slice(antes.length).some((r: ItemDev) => !r.descricao || !r.anexos.length)) return 'A nova revisão precisa de uma descrição do que mudou e de ao menos um arquivo.';
+      novos.forEach((r: ItemDev, i: number) => { r.rev = letraDaRevisao(i); if (i < antes.length) { r.id = antes[i].id; r.por = antes[i].por; r.em = antes[i].em; } else { r.por = u?.nome || ''; r.em = agora; } });
       // o desenho mudou: a revisão de projeto que olhou a versão anterior deixa de valer
       const rev = etapa.entregaveis?.revisao_projeto;
       if (novos.length > antes.length && rev?.feito && rev.dados?.revisao_analisada && rev.dados.revisao_analisada !== novos[novos.length - 1].rev) { rev.feito = false; rev.feito_por = null; rev.feito_em = null; }
@@ -539,18 +543,18 @@ export function salvarDados(d: any, idx: number, id: string, dados: any, u: any,
     if (id === 'conceitos') {
       // trocar os conceitos pode apagar o que já tinha sido escolhido: a escolha volta a ficar em aberto, em vez de apontar para um conceito que não existe mais
       const esc = etapa.entregaveis?.conceito_escolhido;
-      if (esc?.dados?.conceito_id && !limpo.conceitos.some((c: any) => c.id === esc.dados.conceito_id)) {
+      if (esc?.dados?.conceito_id && !limpo.conceitos.some((c: ItemDev) => c.id === esc.dados.conceito_id)) {
         esc.dados = { ...esc.dados, conceito_id: null };
         if (esc.feito) { esc.feito = false; esc.feito_por = null; esc.feito_em = null; }
       }
     }
     // formulário "feito" que deixou de estar completo volta a não-feito
-    const copiaD = { ...d, etapas: d.etapas.map((et: any, i: number) => (i === idx ? { ...et, entregaveis: { ...(et.entregaveis || {}), [id]: { ...e } } } : et)) };
+    const copiaD = { ...d, etapas: d.etapas.map((et: ItemDev, i: number) => (i === idx ? { ...et, entregaveis: { ...(et.entregaveis || {}), [id]: { ...e } } } : et)) };
     if (e.feito && faltaNoEntregavel(id, limpo, copiaD).length) { e.feito = false; e.feito_por = null; e.feito_em = null; }
   });
 }
 
-export function pedirPorta(d: any, idx: number, u: any, agora: string) {
+export function pedirPorta(d: DemandaDev, idx: number, u: UsuarioParcial, agora: string) {
   const p = preparar(d, idx); if (p.erro) return p;
   const { etapas, etapa, historico } = p;
   if (etapa.status !== 'em_andamento') return { erro: 'A etapa não está em andamento.' };
@@ -562,7 +566,7 @@ export function pedirPorta(d: any, idx: number, u: any, agora: string) {
   return { patch: { etapas, historico } };
 }
 
-export function retirarPedido(d: any, idx: number, u: any, agora: string) {
+export function retirarPedido(d: DemandaDev, idx: number, u: UsuarioParcial, agora: string) {
   const p = preparar(d, idx); if (p.erro) return p;
   const { etapas, etapa, historico } = p;
   if (!etapa.porta?.pedida_em) return { erro: 'Não há pedido de decisão nesta etapa.' };
@@ -573,7 +577,7 @@ export function retirarPedido(d: any, idx: number, u: any, agora: string) {
 }
 
 /** decisao: 'aprovou' | 'ressalva' (texto obrigatório) | 'devolveu' (texto obrigatório; a etapa volta a ser trabalhada) */
-export function decidirPorta(d: any, idx: number, u: any, { decisao, texto }: any, agora: string) {
+export function decidirPorta(d: DemandaDev, idx: number, u: UsuarioParcial, { decisao, texto }: RegistroDev, agora: string) {
   const p = preparar(d, idx); if (p.erro) return p;
   const { etapas, etapa, historico } = p;
   if (!etapa.porta?.pedida_em) return { erro: 'A decisão da porta ainda não foi pedida (ou já foi encerrada). A tela foi atualizada.' };
@@ -601,22 +605,22 @@ export function decidirPorta(d: any, idx: number, u: any, { decisao, texto }: an
   }
   historico.push(evento(decisao === 'ressalva' ? 'ressalva' : 'aprovou', etapa.nome, u, [meus.map(m => ROTULO_PAPEL[m]).join(' e '), txt].filter(Boolean).join(' — '), agora));
   // `d` ainda não tem a decisão nova: o que falta é recalculado na etapa copiada
-  const aindaFaltam = papeisExigidos(etapa.nome, d.tipo_desenvolvimento).filter(papel => !(etapa.porta.decisoes || []).some((x: any) => (x.papeis || []).includes(papel)));
+  const aindaFaltam = papeisExigidos(etapa.nome, d.tipo_desenvolvimento).filter(papel => !(etapa.porta.decisoes || []).some((x: ItemDev) => (x.papeis || []).includes(papel)));
   if (!aindaFaltam.length) {
     etapa.status = 'concluida';
     etapa.data_conclusao = agora;
     etapa.porta.concluida_em = agora;
-    const abertas = (etapa.porta.ressalvas || []).filter((r: any) => !r.resolvida_em).length;
+    const abertas = (etapa.porta.ressalvas || []).filter((r: ItemDev) => !r.resolvida_em).length;
     historico.push(evento('etapa_concluida', etapa.nome, u, abertas ? `${abertas} ressalva(s) em aberto` : null, agora));
   }
   return { patch: { etapas, historico }, concluiu: !aindaFaltam.length };
 }
 
-export function resolverRessalva(d: any, idx: number, idRessalva: string, u: any, agora: string) {
+export function resolverRessalva(d: DemandaDev, idx: number, idRessalva: string, u: UsuarioParcial, agora: string) {
   const p = preparar(d, idx, false); if (p.erro && !/pausada|cancelada/.test(p.erro)) return p;
   const etapas = copiar(d.etapas) || [];
   const etapa = etapas[idx];
-  const r = (etapa?.porta?.ressalvas || []).find((x: any) => x.id === idRessalva);
+  const r = (etapa?.porta?.ressalvas || []).find((x: ItemDev) => x.id === idRessalva);
   if (!r) return { erro: 'Não foi possível achar a ressalva: a demanda mudou. A tela foi atualizada.' };
   if (r.resolvida_em) return { erro: 'Esta ressalva já foi resolvida.' };
   r.resolvida_em = agora; r.resolvida_por = u?.nome || '';
@@ -626,9 +630,9 @@ export function resolverRessalva(d: any, idx: number, idRessalva: string, u: any
 }
 
 // ── decisões só do gerente: voltar etapa, pausar, retomar, cancelar, reabrir ───────────────────────
-const soGerente = (u: any) => ehGerenteDev(u) ? '' : 'Só Admin ou gerente pode fazer isso.';
+const soGerente = (u: UsuarioParcial) => ehGerenteDev(u) ? '' : 'Só Admin ou gerente pode fazer isso.';
 
-export function voltarEtapa(d: any, u: any, motivo: string, agora: string) {
+export function voltarEtapa(d: DemandaDev, u: UsuarioParcial, motivo: string, agora: string) {
   if (soGerente(u)) return { erro: soGerente(u) };
   if (!modeloGuiado(d)) return { erro: 'Defina primeiro o tipo de desenvolvimento desta demanda.' };
   const parada = naoAtiva(d); if (parada) return { erro: parada };
@@ -652,7 +656,7 @@ export function voltarEtapa(d: any, u: any, motivo: string, agora: string) {
   return { patch: { etapas, historico } };
 }
 
-function mudarSituacao(d: any, u: any, de: string[], para: string, tipoEvento: string, motivo: string | null, exigeMotivo: boolean, agora: string) {
+function mudarSituacao(d: DemandaDev, u: UsuarioParcial, de: string[], para: string, tipoEvento: string, motivo: string | null, exigeMotivo: boolean, agora: string) {
   if (soGerente(u)) return { erro: soGerente(u) };
   if (!de.includes(d.situacao || 'ativa')) return { erro: 'A situação da demanda mudou. A tela foi atualizada.' };
   if (exigeMotivo && !String(motivo || '').trim()) return { erro: 'Escreva o motivo.' };
@@ -660,40 +664,40 @@ function mudarSituacao(d: any, u: any, de: string[], para: string, tipoEvento: s
   historico.push(evento(tipoEvento, null, u, motivo ? String(motivo).trim() : null, agora));
   return { patch: { situacao: para, historico } };
 }
-export const pausarDemanda = (d: any, u: any, motivo: string, agora: string) => mudarSituacao(d, u, ['ativa'], 'pausada', 'pausou', motivo, true, agora);
-export const retomarDemanda = (d: any, u: any, agora: string) => mudarSituacao(d, u, ['pausada'], 'ativa', 'retomou', null, false, agora);
-export const cancelarDemanda = (d: any, u: any, motivo: string, agora: string) => mudarSituacao(d, u, ['ativa', 'pausada'], 'cancelada', 'cancelou', motivo, true, agora);
-export const reabrirDemanda = (d: any, u: any, agora: string) => mudarSituacao(d, u, ['cancelada'], 'ativa', 'reabriu', null, false, agora);
+export const pausarDemanda = (d: DemandaDev, u: UsuarioParcial, motivo: string, agora: string) => mudarSituacao(d, u, ['ativa'], 'pausada', 'pausou', motivo, true, agora);
+export const retomarDemanda = (d: DemandaDev, u: UsuarioParcial, agora: string) => mudarSituacao(d, u, ['pausada'], 'ativa', 'retomou', null, false, agora);
+export const cancelarDemanda = (d: DemandaDev, u: UsuarioParcial, motivo: string, agora: string) => mudarSituacao(d, u, ['ativa', 'pausada'], 'cancelada', 'cancelou', motivo, true, agora);
+export const reabrirDemanda = (d: DemandaDev, u: UsuarioParcial, agora: string) => mudarSituacao(d, u, ['cancelada'], 'ativa', 'reabriu', null, false, agora);
 
 // ── texto do histórico ─────────────────────────────────────────────────────────────────────────────
 // ── pedido de mudança depois da liberação (D5, 19/10/2026) ────────────────────────────────────────────────────────
 // Regra do plano: depois que a Produção é liberada (etapa 6 concluída), mudar o projeto não é mais "voltar etapa": é um pedido curto — motivo, o que muda, impacto em custo e nas OPs
 // abertas — aprovado pelo solicitante e pelo gerente, que gera a PRÓXIMA REVISÃO do desenho. Nada de editar a revisão liberada. Fica em `mudancas` (jsonb) na própria demanda.
-export const liberada = (d: any) => d?.etapas?.[5]?.status === 'concluida';
+export const liberada = (d: DemandaDev) => d?.etapas?.[5]?.status === 'concluida';
 export const STATUS_MUDANCA: Record<string, string> = { pedida: 'Aguardando aprovação', aprovada: 'Aprovada: falta a nova revisão do desenho', implementada: 'Implementada', recusada: 'Recusada', cancelada: 'Cancelada' };
 const PAPEIS_MUDANCA = ['solicitante', 'gerente'];
-const papeisNaMudanca = (d: any, u: any) => papeisQueOUsuarioCobre(d, { nome: 'Mudança' }, u);
+const papeisNaMudanca = (d: DemandaDev, u: UsuarioParcial) => papeisQueOUsuarioCobre(d, { nome: 'Mudança' }, u);
 
-function prepararMudanca(d: any, id: string | null, exigeLiberada = true) {
+function prepararMudanca(d: DemandaDev, id: string | null, exigeLiberada = true) {
   if (!modeloGuiado(d)) return { erro: 'Defina primeiro o tipo de desenvolvimento desta demanda.' };
   const parada = naoAtiva(d); if (parada) return { erro: parada };
   if (exigeLiberada && !liberada(d)) return { erro: 'Pedido de mudança só existe depois da liberação para a Produção; antes disso, o gerente pode voltar a etapa.' };
   const mudancas = copiar(d.mudancas) || [];
   const historico = copiar(d.historico) || [];
-  const m = id ? mudancas.find((x: any) => x.id === id) : null;
+  const m = id ? mudancas.find((x: ItemDev) => x.id === id) : null;
   if (id && !m) return { erro: 'Não foi possível achar o pedido de mudança: a demanda mudou. A tela foi atualizada.' };
   return { mudancas, historico, m };
 }
 
 // 22/10/2026: o pedido pode nascer de um atendimento de garantia (`garantia: { id, numero }`): o número da garantia fica no pedido e no histórico do projeto, e a ficha da Garantia lê daqui
-export function pedirMudanca(d: any, u: any, { motivo, o_que_muda, impacto_custo, impacto_ops, garantia }: any, agora: string) {
+export function pedirMudanca(d: DemandaDev, u: UsuarioParcial, { motivo, o_que_muda, impacto_custo, impacto_ops, garantia }: RegistroDev, agora: string) {
   const p = prepararMudanca(d, null); if (p.erro) return p;
   const { mudancas, historico } = p;
   const campos = { motivo: txt(motivo, LIMITES.texto), o_que_muda: txt(o_que_muda, LIMITES.texto), impacto_custo: txt(impacto_custo, LIMITES.texto), impacto_ops: txt(impacto_ops, LIMITES.texto) };
   if (!campos.motivo) return { erro: 'Escreva o motivo da mudança.' };
   if (!campos.o_que_muda) return { erro: 'Escreva o que vai mudar no projeto.' };
   if (!campos.impacto_custo || !campos.impacto_ops) return { erro: 'Diga o impacto em custo e nas OPs abertas (se não há, escreva "nenhum").' };
-  if (mudancas.some((m: any) => m.status === 'pedida' || m.status === 'aprovada')) return { erro: 'Já há uma mudança em andamento. Conclua ou cancele antes de pedir outra.' };
+  if (mudancas.some((m: ItemDev) => m.status === 'pedida' || m.status === 'aprovada')) return { erro: 'Já há uma mudança em andamento. Conclua ou cancele antes de pedir outra.' };
   const numero = `M${mudancas.length + 1}`;
   const origem = garantia?.id ? { id: txt(String(garantia.id), 60), numero: txt(garantia.numero, 30) } : null;
   mudancas.push({ id: `m${Date.parse(agora)}${mudancas.length}`, numero, ...campos, ...(origem ? { garantia: origem } : {}), status: 'pedida', pedida_por: u?.nome || '', pedida_em: agora, decisoes: [], rev_gerada: null, implementada_em: null });
@@ -702,28 +706,28 @@ export function pedirMudanca(d: any, u: any, { motivo, o_que_muda, impacto_custo
 }
 
 /** decisao: 'aprovou' | 'recusou' (texto obrigatório). Aprovam o solicitante e o gerente; uma recusa encerra o pedido. */
-export function decidirMudanca(d: any, id: string, u: any, { decisao, texto }: any, agora: string) {
+export function decidirMudanca(d: DemandaDev, id: string, u: UsuarioParcial, { decisao, texto }: RegistroDev, agora: string) {
   const p = prepararMudanca(d, id); if (p.erro) return p;
   const { mudancas, historico, m } = p;
   if (m.status !== 'pedida') return { erro: 'Este pedido não está mais aguardando decisão. A tela foi atualizada.' };
   if (!['aprovou', 'recusou'].includes(decisao)) return { erro: 'Escolha uma decisão.' };
   const t = txt(texto, LIMITES.texto);
   if (decisao === 'recusou' && !t) return { erro: 'Escreva por que a mudança foi recusada.' };
-  const ja = new Set((m.decisoes || []).flatMap((x: any) => x.papeis || []));
+  const ja = new Set((m.decisoes || []).flatMap((x: ItemDev) => x.papeis || []));
   const meus = papeisNaMudanca(d, u).filter(papel => !ja.has(papel));
   if (!meus.length) return { erro: 'Você não pode decidir este pedido (ou já decidiu).' };
   m.decisoes = [...(m.decisoes || []), { papeis: meus, por: u?.nome || '', em: agora, decisao, texto: t || null }];
   if (decisao === 'recusou') { m.status = 'recusada'; historico.push(evento('mudanca_recusada', null, u, `${m.numero}: ${t}`, agora)); }
   else {
     historico.push(evento('mudanca_aprovou', null, u, `${m.numero} (${meus.map(x => ROTULO_PAPEL[x]).join(' e ')})`, agora));
-    const faltam = PAPEIS_MUDANCA.filter(papel => !m.decisoes.some((x: any) => (x.papeis || []).includes(papel)));
+    const faltam = PAPEIS_MUDANCA.filter(papel => !m.decisoes.some((x: ItemDev) => (x.papeis || []).includes(papel)));
     if (!faltam.length) { m.status = 'aprovada'; historico.push(evento('mudanca_aprovada', null, u, `${m.numero}: registre a nova revisão do desenho`, agora)); }
   }
   return { patch: { mudancas, historico } };
 }
 
 /** A mudança aprovada vira a próxima revisão do desenho (a única forma de mexer no desenho depois da liberação). */
-export function implementarMudanca(d: any, id: string, u: any, { descricao, anexos }: any, agora: string) {
+export function implementarMudanca(d: DemandaDev, id: string, u: UsuarioParcial, { descricao, anexos }: RegistroDev, agora: string) {
   const p = prepararMudanca(d, id); if (p.erro) return p;
   const { mudancas, historico, m } = p;
   if (m.status !== 'aprovada') return { erro: 'Só a mudança aprovada gera a nova revisão do desenho.' };
@@ -731,7 +735,7 @@ export function implementarMudanca(d: any, id: string, u: any, { descricao, anex
   const arq = (Array.isArray(anexos) ? anexos : []).slice(0, 20).map((a) => ({ nome: txt(a.nome, 200), url: txt(a.url, 1000) })).filter((a) => a.nome);
   if (!desc || !arq.length) return { erro: 'A nova revisão precisa de uma descrição do que mudou e de ao menos um arquivo.' };
   const etapas = copiar(d.etapas);
-  const iDes = etapas.findIndex((e: any) => e.entregaveis?.desenhos);
+  const iDes = etapas.findIndex((e: ItemDev) => e.entregaveis?.desenhos);
   const alvo = iDes >= 0 ? etapas[iDes] : etapas[2];
   alvo.entregaveis = alvo.entregaveis || {};
   const ent = alvo.entregaveis.desenhos = alvo.entregaveis.desenhos || { feito: true, feito_por: u?.nome || '', feito_em: agora, anexos: [], nota: '' };
@@ -743,7 +747,7 @@ export function implementarMudanca(d: any, id: string, u: any, { descricao, anex
   return { patch: { etapas, mudancas, historico } };
 }
 
-export function cancelarMudanca(d: any, id: string, u: any, motivo: string, agora: string) {
+export function cancelarMudanca(d: DemandaDev, id: string, u: UsuarioParcial, motivo: string, agora: string) {
   const p = prepararMudanca(d, id); if (p.erro) return p;
   const { mudancas, historico, m } = p;
   if (m.status !== 'pedida' && m.status !== 'aprovada') return { erro: 'Este pedido já foi encerrado. A tela foi atualizada.' };
@@ -761,12 +765,12 @@ export function cancelarMudanca(d: any, id: string, u: any, motivo: string, agor
 export const DIAS_PARADA = 7;
 const diasEntreDatas = (de: string, ate: string) => Math.floor((Date.parse(String(ate).slice(0, 10) + 'T00:00:00Z') - Date.parse(String(de).slice(0, 10) + 'T00:00:00Z')) / 86400000);
 
-export function alertasDaDemanda(d: any, u: any, hojeIso: string, agoraMs: number) {
+export function alertasDaDemanda(d: DemandaDev, u: UsuarioParcial, hojeIso: string, agoraMs: number) {
   const r = { atrasadaEtapa: 0, prazoVencido: 0, parada: 0, esperandoDecisao: false, esperandoMinha: false, custoAcima: false, ressalvas: 0, mudancaPendente: false, pausada: d?.situacao === 'pausada',
     esperandoMaterial: false, materialChegouDias: null as number | null };
   if (!d || d.origem === 'pcp' || d.situacao === 'cancelada') return r;
   const etapas = d.etapas || [];
-  const idxAtiva = etapas.findIndex((e: any) => e.status !== 'concluida');
+  const idxAtiva = etapas.findIndex((e: ItemDev) => e.status !== 'concluida');
   const finalizada = etapas.length > 0 && idxAtiva === -1;
   // espera por material: esperar já é a explicação (não conta como parada); chegou e ninguém iniciou é o que o painel precisa mostrar
   const espera = estadoGuardadoDaEspera(d);
@@ -791,18 +795,18 @@ export function alertasDaDemanda(d: any, u: any, hojeIso: string, agoraMs: numbe
     for (const m of d.mudancas || []) {
       if (m.status === 'pedida') {
         r.esperandoDecisao = true; r.mudancaPendente = true;
-        if (u) { const ja = new Set((m.decisoes || []).flatMap((x: any) => x.papeis || [])); if (papeisNaMudanca(d, u).some(p => !ja.has(p))) r.esperandoMinha = true; }
+        if (u) { const ja = new Set((m.decisoes || []).flatMap((x: ItemDev) => x.papeis || [])); if (papeisNaMudanca(d, u).some(p => !ja.has(p))) r.esperandoMinha = true; }
       } else if (m.status === 'aprovada') r.mudancaPendente = true;
     }
     const est = custoContraMeta(d), real = custoRealContra(d);
     r.custoAcima = (!!est && est.diferenca > 0) || (!!real && real.contraMeta !== null && real.contraMeta > 0);
-    for (const e of etapas) r.ressalvas += (e.porta?.ressalvas || []).filter((x: any) => !x.resolvida_em).length;
+    for (const e of etapas) r.ressalvas += (e.porta?.ressalvas || []).filter((x: ItemDev) => !x.resolvida_em).length;
   }
   return r;
 }
-export const temAlerta = (a: any) => !!(a.atrasadaEtapa || a.prazoVencido || a.parada || a.esperandoDecisao || a.custoAcima || a.ressalvas || a.materialChegouDias !== null);
+export const temAlerta = (a: ItemDev) => !!(a.atrasadaEtapa || a.prazoVencido || a.parada || a.esperandoDecisao || a.custoAcima || a.ressalvas || a.materialChegouDias !== null);
 
-const FRASES: Record<string, (e: any) => string> = {
+const FRASES: Record<string, (e: ItemDev) => string> = {
   criada: () => 'Demanda criada',
   tipo: e => e.texto || 'Tipo definido',
   etapa_iniciada: e => `Iniciou a etapa ${e.etapa}`,
@@ -830,4 +834,4 @@ const FRASES: Record<string, (e: any) => string> = {
   material_chegou: () => 'Material chegou',
   material_voltou: () => 'O material voltou a faltar',
 };
-export const frasePorEvento = (e: any) => (FRASES[e.tipo] ? FRASES[e.tipo](e) : String(e.tipo || '')) + ((e.tipo === 'tipo') || !e.texto ? '' : `: ${e.texto}`);
+export const frasePorEvento = (e: ItemDev) => (FRASES[e.tipo] ? FRASES[e.tipo](e) : String(e.tipo || '')) + ((e.tipo === 'tipo') || !e.texto ? '' : `: ${e.texto}`);

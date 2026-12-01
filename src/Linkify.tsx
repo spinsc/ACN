@@ -11,7 +11,7 @@ export default function Linkify({ text }: { text: string }) {
         i % 2 === 1 ? (
           <a key={i} href={parte} target="_blank" rel="noreferrer"
             onClick={e => e.stopPropagation()}
-            style={{ color: '#2563eb', textDecoration: 'underline', wordBreak: 'break-all' }}>
+            className="acn-linkify">
             {parte}
           </a>
         ) : parte

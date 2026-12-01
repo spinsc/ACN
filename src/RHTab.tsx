@@ -561,11 +561,11 @@ function ModalFuncionario({ func, onClose, onSaved, currentUser, departamentos =
                 </div>
                 <div style={campoDestaque('percentuais_por_tipo')}>
                   {lbl('Percentual por tipo de venda (opcional)')}
-                  <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+                  <div className="acn-rh-pct-tipos">
                     {TIPOS_NEGOCIO_CRM.map(t => (
-                      <label key={t} style={{ display:'flex', flexDirection:'column', gap:2, fontSize:11 }}>
+                      <label key={t} className="acn-rh-pct-tipo">
                         {t}
-                        <input type="number" min="0" max="100" step="0.1" className="acn-input" style={{ width:90 }} aria-label={'Percentual de comissão em venda do tipo ' + t}
+                        <input type="number" min="0" max="100" step="0.1" className="acn-input acn-rh-pct-campo" aria-label={'Percentual de comissão em venda do tipo ' + t}
                           value={form.pct_tipo?.[t] ?? ''} placeholder={form.percentual_comissao || 'geral'}
                           onChange={e => setForm((f) => ({ ...f, pct_tipo: { ...(f.pct_tipo || {}), [t]: e.target.value } }))} />
                       </label>

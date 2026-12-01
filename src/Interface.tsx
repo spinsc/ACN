@@ -145,6 +145,34 @@ export function BotaoLink({ tom = 'link', pequeno, className, type = 'button', c
   );
 }
 
+// ── O "x" que fecha uma janela (12e108, 01/12/2026) ─────────────────────────────
+// Era um botão cru (`acn-opl-x`) no cabeçalho da janela da OP e da janela do lote. É um botão de ícone de 32 px, discreto, que escurece ao passar o mouse; `rotulo` é o que o leitor de tela lê e a dica ao passar o mouse.
+export function BotaoFechar({ onClick, rotulo = 'Fechar' }: { onClick: () => void; rotulo?: string }) {
+  return (
+    <button type="button" className="acn-fechar" onClick={onClick} aria-label={rotulo} title={rotulo}>
+      <Icone path={mdiClose} size={20} />
+    </button>
+  );
+}
+
+// ── O "x" redondo e vermelho no canto de uma miniatura de foto (12e108, 01/12/2026) ─
+// Era um botão cru (`acn-vis-x`) na foto de saída da Vistoria de pátio. Fica no canto de uma caixa `position: relative`. No celular a área de toque é maior que a bolinha (um aro invisível em volta).
+export function BotaoTirarFoto({ onClick, titulo = 'Tirar esta foto' }: { onClick: () => void; titulo?: string }) {
+  return <button type="button" className="acn-tirar-foto" onClick={onClick} aria-label={titulo} title={titulo}>x</button>;
+}
+
+// ── Linha de uma lista onde se ESCOLHE um item (12e108, 01/12/2026) ───────────
+// Eram botões crus (`acn-dev-op-item`: a lista de OPs do Desenvolvimento e da Garantia; `acn-vg-cand`: os candidatos de endereço das Viagens). `tom="linha"` (o padrão) é a linha com divisória embaixo;
+// `tom="opcao"` é a opção solta, sem divisória, com o ícone ao lado do texto. Aceita `role`, `title`, `disabled` e o resto do botão.
+export function ItemDeLista({ tom = 'linha', className, type = 'button', children, ...resto }:
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { tom?: 'linha' | 'opcao' }) {
+  return (
+    <button type={type} {...resto} className={`acn-item-${tom}${className ? ' ' + className : ''}`}>
+      {children}
+    </button>
+  );
+}
+
 // ── Menu ⋯ com as ações que não são o próximo passo ───────────────────────────
 // `grupo` (SAC M2, 03/11/2026): itens seguidos com o mesmo grupo ficam sob um título pequeno e uma linha separa um grupo do outro; menu sem `grupo` fica exatamente como era.
 export type ItemMenu = { rotulo: React.ReactNode; icone?: string; onClick: () => void; perigo?: boolean; titulo?: string; oculto?: boolean; desativado?: boolean; grupo?: string };
@@ -206,7 +234,7 @@ export function MenuAcoes({ itens, rotulo = 'Mais ações', pequeno = true }: { 
               <button type="button" role="menuitem" title={it.titulo} disabled={it.desativado}
                 className={'acn-menu-item' + (it.perigo ? ' perigo' : '')}
                 onClick={() => { setAberto(false); it.onClick(); }}>
-                {it.icone ? <Icone path={it.icone} size={16} /> : <span style={{ width: 16 }} />}
+                {it.icone ? <Icone path={it.icone} size={16} /> : <span className="acn-menu-vazio" />}
                 <span>{it.rotulo}</span>
               </button>
             </React.Fragment>

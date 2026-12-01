@@ -10,6 +10,9 @@
 // Módulo sem tela: é a regra pura, para testar sem navegador.
 // ─────────────────────────────────────────────────────────────────────────────
 import { bloqueioForaDaGarantia, podeVerGarantia, COBERTURAS_GARANTIA } from './GarantiaModelo';
+import type { OrdemSac, ChamadoNfc, DemandaSetorial, EquipForm, DadosDoPasso } from './SacTipos';
+import type { FichaG, ItemG } from './GarantiaDominio';
+import type { UsuarioParcial } from './UsuarioLogado';
 import { lerValorDigitado } from './LerValor';
 import { telefoneComFormatoValido } from './Telefone';
 import type { Familia } from './Interface';
@@ -20,11 +23,11 @@ export const ROTULOS_COBRANCA: Record<Cobranca, string> = { garantia: 'Sem cobra
 export const TIPO_GARANTIA = 'Garantia';
 
 /** A OS é cobrada ou sem cobrança? A marca gravada manda; sem ela, o tipo de serviço "Garantia" é sem cobrança e o resto é cobrado. */
-export function cobrancaDaOS(os: any): Cobranca {
+export function cobrancaDaOS(os: OrdemSac): Cobranca {
   if (os?.cobranca === 'garantia' || os?.cobranca === 'cobrada') return os.cobranca;
   return os?.tipo_servico === TIPO_GARANTIA ? 'garantia' : 'cobrada';
 }
-export const osSemCobranca = (os: any): boolean => cobrancaDaOS(os) === 'garantia';
+export const osSemCobranca = (os: OrdemSac): boolean => cobrancaDaOS(os) === 'garantia';
 
 /**
  * A etapa em que a OS NASCE.
@@ -37,13 +40,13 @@ export function statusInicialDaOS({ ehVeicular, tipoAvaliacao, cobranca }: { ehV
 }
 
 /** A etapa depois que a Qualidade aprova a OS veicular: a cobrada vai ao SAC enviar ao Fiscal; a sem cobrança já está concluída e vai à entrega. */
-export const statusAposCQ = (os: any): string => (osSemCobranca(os) ? 'Concluído' : 'Aguardando Envio Fiscal');
+export const statusAposCQ = (os: OrdemSac): string => (osSemCobranca(os) ? 'Concluído' : 'Aguardando Envio Fiscal');
 
 /** OS aberta para atendimento em garantia, antes de existir a marca (OS antiga) ou pela ficha. */
-export const ehOsDeGarantia = (os: any): boolean => os?.tipo_servico === TIPO_GARANTIA || !!os?.garantia_id;
+export const ehOsDeGarantia = (os: OrdemSac): boolean => os?.tipo_servico === TIPO_GARANTIA || !!os?.garantia_id;
 
 /** "Em Cotação" de uma OS sem cobrança (as 9 OS de garantia que nasceram antes desta regra): não há cotação a fazer; a ação é seguir para o atendimento. */
-export const cotacaoSemSentido = (os: any): boolean => os?.status === 'Em Cotação' && osSemCobranca(os);
+export const cotacaoSemSentido = (os: OrdemSac): boolean => os?.status === 'Em Cotação' && osSemCobranca(os);
 
 // ── a ficha da Garantia libera a OS? ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -54,7 +57,7 @@ export const cotacaoSemSentido = (os: any): boolean => os?.status === 'Em Cotaç
  *  • fora da garantia: só com o alinhamento aceito pelo cliente e a autorização da direção (a mesma trava do restante da ficha).
  * O fornecedor e quem executa seguem em paralelo na ficha: não travam a abertura da OS (suposição minha, 27/10/2026, registrada no plano).
  */
-export function podeGerarOsDaGarantia(g: any, u: any): { ok: boolean; motivo: string } {
+export function podeGerarOsDaGarantia(g: FichaG, u: UsuarioParcial): { ok: boolean; motivo: string } {
   if (!g || g.situacao !== 'aberto') return { ok: false, motivo: 'O atendimento não está aberto.' };
   if (!podeVerGarantia(g, u)) return { ok: false, motivo: 'Você não participa deste atendimento.' };
   if (!g.avaliacao) return { ok: false, motivo: 'Falta a avaliação técnica do atendimento (é ela que diz se está dentro da garantia).' };
@@ -67,15 +70,15 @@ export function podeGerarOsDaGarantia(g: any, u: any): { ok: boolean; motivo: st
  * Como a ficha sugere cobrar a OS: dentro da garantia (ou "a confirmar", que a ficha não trava) = sem cobrança; fora da garantia = cobrada, a não ser que a direção tenha aprovado uma CORTESIA.
  * É só a sugestão: quem abre a OS vê e pode trocar.
  */
-export function cobrancaSugeridaDaGarantia(g: any): Cobranca {
+export function cobrancaSugeridaDaGarantia(g: FichaG): Cobranca {
   const cobertura = g?.avaliacao?.cobertura;
   if (cobertura !== 'fora') return 'garantia';
-  const cortesia = (Array.isArray(g?.autorizacoes) ? g.autorizacoes : []).some((a: any) => a.status === 'aprovada' && a.tipo === 'cortesia');
+  const cortesia = (Array.isArray(g?.autorizacoes) ? g.autorizacoes : []).some((a: ItemG) => a.status === 'aprovada' && a.tipo === 'cortesia');
   return cortesia ? 'garantia' : 'cobrada';
 }
 
 /** "(47) 99999-1234" ou "fulano@x.com" → o campo certo da OS. O contato da ficha é um texto só. */
-export function separarContato(contato: any): { telefone: string; email: string } {
+export function separarContato(contato: unknown): { telefone: string; email: string } {
   const t = String(contato ?? '').trim();
   if (!t) return { telefone: '', email: '' };
   if (t.includes('@')) return { telefone: '', email: t };
@@ -86,7 +89,7 @@ export function separarContato(contato: any): { telefone: string; email: string 
  * O que a ficha já sabe e vai preenchido na Nova OS: o cliente, o contato, o veículo do catálogo, o chassi e a falha. É o equipamento da OS; o tipo de equipamento e o resto o SAC completa.
  * A OS de uma ficha é sempre de veículo (a ficha exige veículo do catálogo e placa ou chassi); se o equipamento for ao Laboratório, o SAC desmarca.
  */
-export function formularioDaOsDeGarantia(g: any) {
+export function formularioDaOsDeGarantia(g: FichaG) {
   const { telefone, email } = separarContato(g?.cliente_contato);
   const form = {
     tipo_servico: TIPO_GARANTIA,
@@ -109,7 +112,7 @@ export function faltaFichaDaGarantia({ tipo_servico, garantia_id }: { tipo_servi
 }
 
 /** A linha da lista de fichas na Nova OS: "GAR-0001/2026 — cliente — veículo (dentro da garantia)". */
-export const rotuloDaFicha = (g: any): string =>
+export const rotuloDaFicha = (g: FichaG): string =>
   `${g?.numero || '—'} — ${g?.cliente_nome || '—'} — ${g?.veiculo_nome || '—'}${g?.avaliacao?.cobertura ? ` (${COBERTURAS_GARANTIA[g.avaliacao.cobertura] || g.avaliacao.cobertura})` : ''}`;
 
 // ── S2 (PLANO_SAC_FLUXO.md, 27/10/2026): a OS COBRADA concluída chega ao Fiscal ──────────────────────────────────────────────────────────────
@@ -119,17 +122,17 @@ export const STATUS_AGUARDANDO_NOTA = 'Aguardando Emissão NF';
 export const STATUS_OS_FATURADA = 'Faturada - Aguardando Entrega';
 
 /** O SAC pode enviar esta OS ao Fiscal agora? 'veicular' = depois do CQ (com os seriais dos itens); 'laboratorio' = depois de concluída (com o valor e os dados da nota). null = não. */
-export function caminhoParaOFiscal(os: any): 'veicular' | 'laboratorio' | null {
+export function caminhoParaOFiscal(os: OrdemSac): 'veicular' | 'laboratorio' | null {
   if (!os || osSemCobranca(os)) return null;
   if (os.status === 'Aguardando Envio Fiscal' && os.is_manutencao_veicular) return 'veicular';
   if (os.status === 'Concluído') return 'laboratorio';
   return null;
 }
 
-const soDigitos = (v: any) => String(v ?? '').replace(/\D/g, '');
+const soDigitos = (v: unknown) => String(v ?? '').replace(/\D/g, '');
 
 /** O que falta para o Fiscal conseguir emitir a nota de uma OS do Laboratório; vazio = pode enviar. `valor`: o número já lido (ou null). */
-export function validarEnvioAoFiscal({ valor, documento }: { valor: number | null; documento: any }): string[] {
+export function validarEnvioAoFiscal({ valor, documento }: { valor: number | null; documento: unknown }): string[] {
   const falta: string[] = [];
   if (valor == null || !(valor > 0)) falta.push('o valor total da OS (maior que zero)');
   const d = soDigitos(documento);
@@ -138,10 +141,10 @@ export function validarEnvioAoFiscal({ valor, documento }: { valor: number | nul
 }
 
 /** O que a janela "Enviar ao Fiscal" traz preenchido: o valor da OS (ou o do orçamento) e o documento de faturamento (ou o do cliente). */
-export function dadosIniciaisParaOFiscal(os: any) {
+export function dadosIniciaisParaOFiscal(os: OrdemSac) {
   const valor = os?.valor_total ?? os?.valor_orcamento;
   return {
-    valor: valor == null || valor === '' ? '' : String(valor).replace('.', ','),
+    valor: valor == null || (valor as unknown) === '' ? '' : String(valor).replace('.', ','),
     documento: String(os?.cnpj_faturamento || os?.cpf_cnpj || ''),
     razao: String(os?.razao_social_faturamento || os?.cliente_nome || ''),
     endereco: String(os?.endereco_faturamento || os?.endereco || ''),
@@ -149,10 +152,10 @@ export function dadosIniciaisParaOFiscal(os: any) {
 }
 
 /** A data de faturamento da OS é o DIA da nota (AAAA-MM-DD); qualquer outra coisa vira null (nunca grava lixo na coluna de data). */
-export const dataDeFaturamentoDaNota = (dia: any): string | null => (/^\d{4}-\d{2}-\d{2}$/.test(String(dia || '')) ? String(dia) : null);
+export const dataDeFaturamentoDaNota = (dia: unknown): string | null => (/^\d{4}-\d{2}-\d{2}$/.test(String(dia || '')) ? String(dia) : null);
 
 /** O tipo de equipamento/veículo que o Fiscal vê na linha da OS. */
-export function equipamentoDaOsParaOFiscal(os: any): { titulo: string; detalhe: string } {
+export function equipamentoDaOsParaOFiscal(os: OrdemSac): { titulo: string; detalhe: string } {
   if (os?.is_manutencao_veicular) return { titulo: String(os?.veiculo_modelo || ''), detalhe: os?.chassi ? `Chassi ${os.chassi}` : '' };
   const modelo = [os?.marca, os?.modelo].filter(Boolean).join(' ');
   return { titulo: String(os?.equipamento_nome || ''), detalhe: [modelo, os?.numero_serie ? `Série ${os.numero_serie}` : ''].filter(Boolean).join(' · ') };
@@ -166,19 +169,19 @@ export type QuemExecuta = 'laboratorio' | 'sac';
 export const ROTULOS_QUEM_EXECUTA: Record<QuemExecuta, string> = { laboratorio: 'Laboratório', sac: 'O SAC conclui' };
 
 /** Qualquer coisa que não seja 'sac' vale como Laboratório (o padrão da tela). */
-export const quemExecutaValido = (v: any): QuemExecuta => (v === 'sac' ? 'sac' : 'laboratorio');
+export const quemExecutaValido = (v: unknown): QuemExecuta => (v === 'sac' ? 'sac' : 'laboratorio');
 
 /** A etapa em que a OS lançada pelo card NASCE: o Laboratório começa "Aprovado" (a demanda de execução o põe em "Em Execução" quando ele inicia); o SAC já começa "Em Execução". */
-export const statusInicialDaOsDoCrm = (quem: any): string => (quemExecutaValido(quem) === 'sac' ? 'Em Execução' : 'Aprovado');
+export const statusInicialDaOsDoCrm = (quem: unknown): string => (quemExecutaValido(quem) === 'sac' ? 'Em Execução' : 'Aprovado');
 
 /** O SAC pode concluir esta OS agora? Só a que ele mesmo executa e está em execução. */
-export const podeConcluirPeloSac = (os: any): boolean => os?.quem_executa === 'sac' && os?.status === 'Em Execução';
+export const podeConcluirPeloSac = (os: OrdemSac): boolean => os?.quem_executa === 'sac' && os?.status === 'Em Execução';
 
 /** A OS está com o Laboratório (o SAC não tem o que fazer; é o texto que ocupa o lugar do botão)? Só a OS lançada com essa marca. */
-export const estaComOLaboratorio = (os: any): boolean => os?.quem_executa === 'laboratorio' && (os?.status === 'Aprovado' || os?.status === 'Em Execução');
+export const estaComOLaboratorio = (os: OrdemSac): boolean => os?.quem_executa === 'laboratorio' && (os?.status === 'Aprovado' || os?.status === 'Em Execução');
 
 /** O pedido de venda do card, como a OS o guarda: só os dígitos, até 4 (o padrão do `numero_pv` do CRM); vazio = sem pedido de venda. */
-export const numeroPvParaOS = (pv: any): string | null => String(pv ?? '').replace(/\D/g, '').slice(0, 4) || null;
+export const numeroPvParaOS = (pv: unknown): string | null => String(pv ?? '').replace(/\D/g, '').slice(0, 4) || null;
 
 /** A demanda de execução do Laboratório que nasce junto da OS do card (mesma forma da que a garantia cria na Nova OS do SAC). */
 export function demandaDeExecucaoDaOsDoCrm({ numero, equipamento, defeito, usuario, agora, osId }: { numero: string; equipamento?: string; defeito?: string; usuario: UsuarioLogado; agora: string; osId: string }) {
@@ -208,21 +211,21 @@ export type QuemAge = 'SAC' | 'Laboratório' | 'Produção' | 'Qualidade' | 'Fis
 export const QUEM_AGE: QuemAge[] = ['SAC', 'Laboratório', 'Produção', 'Qualidade', 'Fiscal', 'Cliente'];
 
 /** Desde quando a OS está na etapa em que está: o gatilho do banco (`status_desde`); a OS anterior à regra usa a última atualização (e, sem ela, a abertura) como aproximação. */
-export function desdeQuandoNaEtapa(os: any): Date | null {
+export function desdeQuandoNaEtapa(os: OrdemSac): Date | null {
   const bruto = os?.status_desde || os?.atualizado_em || os?.data_abertura;
   const d = bruto ? new Date(bruto) : null;
   return d && !isNaN(d.getTime()) ? d : null;
 }
 
 /** Dias corridos na etapa atual (inteiro, nunca negativo); null se a OS não tem data nenhuma. */
-export function diasNaEtapa(os: any, agora: Date = new Date()): number | null {
+export function diasNaEtapa(os: OrdemSac, agora: Date = new Date()): number | null {
   const d = desdeQuandoNaEtapa(os);
   return d ? Math.max(0, Math.floor((agora.getTime() - d.getTime()) / 86400000)) : null;
 }
 
 /** OS parada = ainda em andamento e há `limite` dias ou mais na mesma etapa. OS entregue ou cancelada nunca está parada. */
-export function osParada(os: any, limite: number = PRAZO_OS_PARADA_DIAS, agora: Date = new Date()): boolean {
-  if (!os || STATUS_OS_ENCERRADOS.includes(os.status)) return false;
+export function osParada(os: OrdemSac, limite: number = PRAZO_OS_PARADA_DIAS, agora: Date = new Date()): boolean {
+  if (!os || STATUS_OS_ENCERRADOS.includes(os.status!)) return false;
   const dias = diasNaEtapa(os, agora);
   return dias != null && dias >= limite;
 }
@@ -231,8 +234,8 @@ export function osParada(os: any, limite: number = PRAZO_OS_PARADA_DIAS, agora: 
  * Quem tem que agir agora e o que fazer, pela etapa da OS. null = a OS está encerrada (entregue ou cancelada).
  * A OS lançada pelo card (S3) segue `quem_executa`: o SAC, o Laboratório; a veicular em execução é da Produção.
  */
-export function quemTemQueAgir(os: any): { quem: QuemAge; oque: string } | null {
-  if (!os || STATUS_OS_ENCERRADOS.includes(os.status)) return null;
+export function quemTemQueAgir(os: OrdemSac): { quem: QuemAge; oque: string } | null {
+  if (!os || STATUS_OS_ENCERRADOS.includes(os.status!)) return null;
   const veicular = !!os.is_manutencao_veicular;
   switch (os.status) {
     case 'Aberta': return { quem: 'SAC', oque: 'OS sem caminho: decidir se segue, cancela ou cobra' };
@@ -260,7 +263,7 @@ export function quemTemQueAgir(os: any): { quem: QuemAge; oque: string } | null 
 }
 
 /** Por que a OS não pode ser cancelada agora; null = pode. Depois que o Fiscal recebeu a OS (nota em emissão ou emitida) ou ela foi entregue, não se cancela por aqui. */
-export function motivoQueNaoCancela(os: any): string | null {
+export function motivoQueNaoCancela(os: OrdemSac): string | null {
   if (!os) return 'OS não encontrada.';
   if (os.status === STATUS_OS_CANCELADA) return 'A OS já está cancelada.';
   if (os.status === 'Entregue') return 'A OS já foi entregue.';
@@ -268,14 +271,14 @@ export function motivoQueNaoCancela(os: any): string | null {
   return null;
 }
 
-export const podeCancelarOS = (os: any): boolean => motivoQueNaoCancela(os) === null;
+export const podeCancelarOS = (os: OrdemSac): boolean => motivoQueNaoCancela(os) === null;
 
 /** As demandas do Laboratório/Engenharia que ainda estão abertas (nem concluídas nem canceladas): são as que recebem o recado do cancelamento. */
-export const demandasAbertasDaOS = (demandas: any[]): any[] =>
+export const demandasAbertasDaOS = <T extends { status?: string | null }>(demandas: T[]): T[] =>
   (demandas || []).filter((d) => !['Concluido', 'Concluida', 'Concluído', 'Concluída', 'Cancelada', 'Cancelado'].includes(String(d?.status || '')));
 
 /** O recado que vai no histórico da demanda aberta quando a OS é cancelada. */
-export const recadoDoCancelamento = (os: any, motivo: string, usuario: UsuarioLogado, agora: string) =>
+export const recadoDoCancelamento = (os: OrdemSac, motivo: string, usuario: UsuarioLogado, agora: string) =>
   ({ texto: `OS ${os?.numero_os || ''} CANCELADA pelo SAC. Motivo: ${String(motivo).trim()}. Encerre esta demanda.`, usuario: usuario?.nome, hora: agora });
 
 /** O que a gravação do cancelamento põe na OS. */
@@ -283,10 +286,10 @@ export const camposDoCancelamento = (motivo: string, usuario: UsuarioLogado, ago
   ({ status: STATUS_OS_CANCELADA, motivo_cancelamento: String(motivo).trim(), cancelada_em: agora, cancelada_por: usuario?.nome || usuario?.email || null, atualizado_em: agora });
 
 /** O painel "o que está com o SAC hoje": quantas OS em andamento há com cada um que tem que agir, quantas já estão paradas e a lista do que é do SAC (as mais paradas primeiro). */
-export function resumoDoQueEstaComQuem(ordens: any[], limite: number = PRAZO_OS_PARADA_DIAS, agora: Date = new Date()) {
+export function resumoDoQueEstaComQuem(ordens: OrdemSac[], limite: number = PRAZO_OS_PARADA_DIAS, agora: Date = new Date()) {
   const porQuem: Record<string, { total: number; paradas: number }> = {};
   for (const q of QUEM_AGE) porQuem[q] = { total: 0, paradas: 0 };
-  const doSac: { os: any; oque: string; dias: number | null }[] = [];
+  const doSac: { os: OrdemSac; oque: string; dias: number | null }[] = [];
   for (const os of ordens || []) {
     const a = quemTemQueAgir(os);
     if (!a) continue;
@@ -316,7 +319,7 @@ export const CAMINHOS_DA_OS = {
 const ETAPA_EQUIVALENTE: Record<string, string> = { 'Aguardando Início': 'Provisionada' };
 
 /** O caminho (lista de etapas) em que a OS anda: depende de ser veicular ou do Laboratório, de ser cobrada ou sem cobrança e, no veicular cobrado, de a avaliação ser remota ou presencial. */
-export function etapasDoCaminho(os: any): readonly string[] {
+export function etapasDoCaminho(os: OrdemSac): readonly string[] {
   const semCobranca = osSemCobranca(os);
   if (os?.is_manutencao_veicular) return semCobranca ? CAMINHOS_DA_OS.veicularSemCobranca : os?.tipo_avaliacao === 'Remota' ? CAMINHOS_DA_OS.veicularRemota : CAMINHOS_DA_OS.veicularPresencial;
   return semCobranca ? CAMINHOS_DA_OS.laboratorioSemCobranca : CAMINHOS_DA_OS.laboratorio;
@@ -325,10 +328,10 @@ export function etapasDoCaminho(os: any): readonly string[] {
 export type PassoDaOS = { nome: string; estado: 'feita' | 'atual' | 'futura' };
 
 /** Onde a OS está no caminho dela: as etapas com o estado de cada uma e "etapa N de M". null = não há barra (cancelada, reprovada ou uma etapa que o caminho não conhece: melhor sem barra do que uma barra errada). */
-export function progressoDaOS(os: any): { passos: PassoDaOS[]; indice: number; total: number; percentual: number; atual: string } | null {
+export function progressoDaOS(os: OrdemSac): { passos: PassoDaOS[]; indice: number; total: number; percentual: number; atual: string } | null {
   if (!os || os.status === STATUS_OS_CANCELADA || os.status === 'Reprovado') return null;
   const etapas = etapasDoCaminho(os);
-  const atual = etapas.includes(os.status) ? os.status : (ETAPA_EQUIVALENTE[os.status] || os.status);
+  const atual = etapas.includes(os.status!) ? os.status! : (ETAPA_EQUIVALENTE[os.status!] || os.status!);
   const indice = etapas.indexOf(atual);
   if (indice < 0) return null;
   return {
@@ -383,18 +386,18 @@ const mov = (processo: string, para: string, rotulo: string, ajuda: string, tipo
 export const ETAPAS_ANTES_DA_EXECUCAO = ['Aberta', 'Diagnóstico', 'Orçamento Pronto', 'Orç. Enviado', 'Aprovado', 'Em Cotação', 'Aguardando Aprovação Cliente', 'Em Provisionamento', 'Aguardando Aceite SAC', 'Provisionada', 'Aguardando Início'];
 
 /** Por que o atendimento desta OS não pode ser registrado como já realizado; null = pode. */
-export function motivoQueNaoRegistraAtendimento(os: any): string | null {
+export function motivoQueNaoRegistraAtendimento(os: OrdemSac): string | null {
   if (!os) return 'OS não encontrada.';
   const n = os.numero_os || 'A OS';
-  if (STATUS_OS_ENCERRADOS.includes(os.status)) return `A ${n} está encerrada (${os.status}).`;
-  if (!ETAPAS_ANTES_DA_EXECUCAO.includes(os.status)) return `A ${n} está em "${os.status}": a fábrica já está com ela ou já a executou. Só se registra o atendimento de uma OS que a fábrica ainda não executou.`;
+  if (STATUS_OS_ENCERRADOS.includes(os.status!)) return `A ${n} está encerrada (${os.status}).`;
+  if (!ETAPAS_ANTES_DA_EXECUCAO.includes(os.status!)) return `A ${n} está em "${os.status}": a fábrica já está com ela ou já a executou. Só se registra o atendimento de uma OS que a fábrica ainda não executou.`;
   if (os.is_manutencao_veicular && os.data_chegada_veiculo) return `O veículo da ${n} já chegou à fábrica: o atendimento é da Produção, não um atendimento feito fora.`;
   return null;
 }
-export const podeRegistrarAtendimentoRealizado = (os: any): boolean => motivoQueNaoRegistraAtendimento(os) === null;
+export const podeRegistrarAtendimentoRealizado = (os: OrdemSac): boolean => motivoQueNaoRegistraAtendimento(os) === null;
 
 /** Para onde a OS vai depois de registrada: a cobrada ao Fiscal, a sem cobrança à entrega (a mesma regra de toda OS "Concluído"). */
-export const proximoPassoDoRegistro = (os: any): string => (osSemCobranca(os) ? 'Entrega' : 'Enviar ao Fiscal');
+export const proximoPassoDoRegistro = (os: OrdemSac): string => (osSemCobranca(os) ? 'Entrega' : 'Enviar ao Fiscal');
 
 export const CAMPOS_DO_REGISTRO: CampoDoMovimento[] = [
   { chave: 'data', rotulo: 'Data do atendimento', tipo: 'data', obrigatorio: true, ajuda: 'O dia em que o serviço foi feito (não pode ser uma data futura).' },
@@ -403,7 +406,7 @@ export const CAMPOS_DO_REGISTRO: CampoDoMovimento[] = [
 ];
 
 /** O que falta (ou está errado) no registro; vazio = pode gravar. `hoje` é o dia de hoje (AAAA-MM-DD), passado de fora para a regra ser testável. */
-export function validarDadosDoRegistro(dados: any, hoje: string): string[] {
+export function validarDadosDoRegistro(dados: DadosDoPasso, hoje: string): string[] {
   const falta: string[] = [];
   const d = String(dados?.data || '').trim();
   if (!d) falta.push('Data do atendimento: obrigatória');
@@ -420,7 +423,7 @@ export function validarDadosDoRegistro(dados: any, hoje: string): string[] {
 }
 
 /** O que o registro grava na OS (a tela acrescenta nada: `atualizado_em` já vai aqui). O registro guarda a etapa de antes, para quem ler depois saber de onde a OS veio. */
-export function patchDoRegistroDoAtendimento(os: any, dados: any, usuario: UsuarioLogado, agora: string): Record<string, any> {
+export function patchDoRegistroDoAtendimento(os: OrdemSac, dados: DadosDoPasso, usuario: UsuarioLogado, agora: string): Record<string, any> {
   return {
     status: 'Concluído',
     atendimento_externo: {
@@ -436,15 +439,15 @@ export function patchDoRegistroDoAtendimento(os: any, dados: any, usuario: Usuar
 }
 
 /** O recado que a demanda aberta do setor (Laboratório/Engenharia) recebe: a OS foi concluída por fora dela; o setor encerra a demanda. */
-export const recadoDoRegistro = (os: any, dados: any, usuario: UsuarioLogado, agora: string) =>
+export const recadoDoRegistro = (os: OrdemSac, dados: DadosDoPasso, usuario: UsuarioLogado, agora: string) =>
   ({ texto: `OS ${os?.numero_os || ''}: o SAC registrou o atendimento como JÁ REALIZADO (feito em ${String(dados?.data || '').split('-').reverse().join('/')} por ${String(dados?.executor || '').trim()}). A OS foi de "${os?.status}" para "Concluído". Encerre esta demanda.`, usuario: usuario?.nome, hora: agora });
 
 /**
  * Os movimentos que o SAC pode fazer com a OS agora (vazio = nenhum: a OS está com outro setor, ou encerrada). Cada movimento tem um `processo`: o que a tela abre (uma janela que já existia, como "Enviar
  * orçamento" ou "Enviar ao Fiscal", ou a janela de dados nova). "Cancelar" vale em qualquer etapa antes do Fiscal (a mesma regra da S4).
  */
-export function movimentosDaOS(os: any): Movimento[] {
-  if (!os || STATUS_OS_ENCERRADOS.includes(os.status)) return [];
+export function movimentosDaOS(os: OrdemSac): Movimento[] {
+  if (!os || STATUS_OS_ENCERRADOS.includes(os.status!)) return [];
   const m: Movimento[] = [];
   const veicular = !!os.is_manutencao_veicular;
   const semCobranca = osSemCobranca(os);
@@ -516,17 +519,17 @@ export function movimentosDaOS(os: any): Movimento[] {
 }
 
 /** Por que a OS não vai para a coluna do quadro onde foi solta (a frase que a pessoa lê). */
-export function porQueNaoVaiParaAColuna(os: any, coluna: ColunaDoQuadro): string {
+export function porQueNaoVaiParaAColuna(os: OrdemSac, coluna: ColunaDoQuadro): string {
   const rotulo = COLUNAS_DO_QUADRO.find(c => c.id === coluna)?.rotulo || coluna;
   if (!os) return 'OS não encontrada.';
-  if (STATUS_OS_ENCERRADOS.includes(os.status)) return `A ${os.numero_os} está encerrada (${os.status}).`;
+  if (STATUS_OS_ENCERRADOS.includes(os.status!)) return `A ${os.numero_os} está encerrada (${os.status}).`;
   const a = quemTemQueAgir(os);
   if (!movimentosDaOS(os).some(x => x.tipo !== 'cancelar')) return `A ${os.numero_os} está com ${a ? `${a.quem === 'SAC' ? 'o SAC' : a.quem === 'Cliente' ? 'o cliente' : `o setor ${a.quem}`} (${os.status}): ${a.oque.toLowerCase()}` : os.status}. O SAC não move a OS nessa etapa.`;
   return `A ${os.numero_os} não vai para "${rotulo}" a partir de "${os.status}": só se move para a etapa seguinte (ou se volta uma etapa) pelas janelas de cada passo.`;
 }
 
 /** Os movimentos da OS cujo destino fica na coluna do quadro (o arrastar). O cancelamento não tem coluna: fica no menu. */
-export const movimentosParaAColuna = (os: any, coluna: ColunaDoQuadro): Movimento[] => movimentosDaOS(os).filter(x => x.tipo !== 'cancelar' && colunaDoQuadro(x.para) === coluna);
+export const movimentosParaAColuna = (os: OrdemSac, coluna: ColunaDoQuadro): Movimento[] => movimentosDaOS(os).filter(x => x.tipo !== 'cancelar' && colunaDoQuadro(x.para) === coluna);
 
 // ── os dados que cada passo pede (só os passos SEM janela própria; os outros reaproveitam a janela que já existe) ─────────────────────────────────────
 export type CampoDoMovimento = { chave: string; rotulo: string; tipo: 'texto' | 'valor' | 'data' | 'select' | 'area'; obrigatorio?: boolean; opcoes?: { valor: string; rotulo: string }[]; ajuda?: string };
@@ -552,7 +555,7 @@ export const CAMPOS_DO_MOVIMENTO: Record<string, CampoDoMovimento[]> = {
 export const movimentoPedeDados = (processo: string): boolean => processo in CAMPOS_DO_MOVIMENTO;
 
 /** O que falta (ou está ilegível) nos dados do passo; vazio = pode gravar. */
-export function validarDadosDoMovimento(processo: string, dados: any): string[] {
+export function validarDadosDoMovimento(processo: string, dados: DadosDoPasso): string[] {
   const falta: string[] = [];
   for (const c of CAMPOS_DO_MOVIMENTO[processo] || []) {
     const v = dados?.[c.chave];
@@ -566,10 +569,10 @@ export function validarDadosDoMovimento(processo: string, dados: any): string[] 
   return falta;
 }
 
-const valorOuNull = (v: any): number | null => { const r = lerValorDigitado(v); return r.valor !== undefined ? r.valor : null; };
+const valorOuNull = (v: unknown): number | null => { const r = lerValorDigitado(v); return r.valor !== undefined ? r.valor : null; };
 
 /** O que o passo grava na OS (a tela acrescenta `atualizado_em`). Voltar para antes da aprovação limpa a marca de aprovada; o resto da OS não é mexido. */
-export function patchDoMovimento(os: any, movimento: Movimento, dados: any, agora: string): Record<string, any> {
+export function patchDoMovimento(os: OrdemSac, movimento: Movimento, dados: DadosDoPasso, agora: string): Record<string, any> {
   switch (movimento.processo) {
     case 'abrir_diagnostico': return { status: 'Diagnóstico' };
     case 'seguir_vendida': {
@@ -587,12 +590,13 @@ export function patchDoMovimento(os: any, movimento: Movimento, dados: any, agor
 }
 
 /** O recado que fica no histórico da demanda aberta do setor quando o SAC move a OS por fora dela. */
-export const recadoDoMovimento = (os: any, movimento: Movimento, dados: any, usuario: UsuarioLogado, agora: string) =>
+export const recadoDoMovimento = (os: OrdemSac, movimento: Movimento, dados: DadosDoPasso, usuario: UsuarioLogado, agora: string) =>
   ({ texto: `OS ${os?.numero_os || ''} movida pelo SAC de "${os?.status}" para "${movimento.para}"${String(dados?.motivo || '').trim() ? `. Motivo: ${String(dados.motivo).trim()}` : ''}${String(dados?.observacao || '').trim() ? `. ${String(dados.observacao).trim()}` : ''}. Confira esta demanda.`, usuario: usuario?.nome, hora: agora });
 
 // ── NOVA OS: o que falta para abrir (PLANO_SAC_MELHORIAS_UX.md, M1, 03/11/2026) ─────────────────────────────────────────────────────────────────────
 /** O que ainda falta na Nova OS, na mesma ordem em que o botão "ABRIR OS" confere (vazio = pode abrir). Aparece perto do botão para a pessoa não descobrir só depois de clicar. */
-export function faltaNaNovaOS(form: any, equipLista: any[]): string[] {
+export function faltaNaNovaOS(form: Record<string, any>, // any-ok: o formulário da Nova OS é mexido campo a campo
+   equipLista: EquipForm[]): string[] {
   const falta: string[] = [];
   const ficha = faltaFichaDaGarantia({ tipo_servico: form?.tipo_servico, garantia_id: form?.garantia_id });
   if (ficha) falta.push('a ficha de garantia (aba Garantia)');
@@ -613,10 +617,10 @@ export function faltaNaNovaOS(form: any, equipLista: any[]): string[] {
 // de cada OS. Cada OS segue a regra de sempre (`movimentosDaOS`): só entra na passagem a OS que pode fazer aquele passo agora, e a gravação de cada uma confere a etapa de antes.
 export const PROCESSOS_EM_LOTE = ['seguir_sem_cotacao', 'abrir_diagnostico', 'seguir_vendida', 'informar_orcamento', 'iniciar_execucao', 'concluir_lab', 'voltar', 'desfazer_registro', 'cancelar'];
 
-export type PassagemEmLote = { id: string; processo: string; para: string; rotulo: string; ajuda: string; tipo: TipoMovimento; itens: { os: any; movimento: Movimento }[] };
+export type PassagemEmLote = { id: string; processo: string; para: string; rotulo: string; ajuda: string; tipo: TipoMovimento; itens: { os: OrdemSac; movimento: Movimento }[] };
 
 /** As passagens que valem para pelo menos uma OS do grupo, na ordem de PROCESSOS_EM_LOTE; cada uma traz as OS que podem fazê-la (a mesma passagem com destinos diferentes, como "voltar", vira passagens separadas). */
-export function passagensEmLote(oss: any[]): PassagemEmLote[] {
+export function passagensEmLote(oss: OrdemSac[]): PassagemEmLote[] {
   const por = new Map<string, PassagemEmLote>();
   for (const os of oss || []) {
     for (const m of movimentosDaOS(os)) {
@@ -641,14 +645,14 @@ export function camposDaPassagem(processo: string): CampoDoMovimento[] {
 }
 
 /** O que falta nos dados da passagem; vazio = pode gravar. */
-export function validarDadosDaPassagem(processo: string, dados: any): string[] {
+export function validarDadosDaPassagem(processo: string, dados: DadosDoPasso): string[] {
   if (processo === 'cancelar') return String(dados?.motivo || '').trim() ? [] : ['Por que as OS serão canceladas: obrigatório'];
   if (processo === 'seguir_sem_cotacao') return [];
   return validarDadosDoMovimento(processo, dados);
 }
 
 /** O que a passagem grava na OS (já com `atualizado_em`). "Seguir sem cotação" é o de sempre da OS sem cobrança: segue para o provisionamento (a Produção marca a data). */
-export function patchDaPassagem(os: any, movimento: Movimento, dados: any, usuario: UsuarioLogado, agora: string): Record<string, any> {
+export function patchDaPassagem(os: OrdemSac, movimento: Movimento, dados: DadosDoPasso, usuario: UsuarioLogado, agora: string): Record<string, any> {
   if (movimento.processo === 'cancelar') return camposDoCancelamento(dados?.motivo, usuario, agora);
   if (movimento.processo === 'seguir_sem_cotacao') return { status: 'Em Provisionamento', cobranca: 'garantia', tipo_avaliacao: 'Presencial', atualizado_em: agora };
   return { ...patchDoMovimento(os, movimento, dados, agora), atualizado_em: agora };
@@ -659,20 +663,20 @@ export function patchDaPassagem(os: any, movimento: Movimento, dados: any, usuar
 export const PRAZO_CHAMADO_NFC_DIAS = 3;
 
 /** Dias corridos desde a abertura do chamado (inteiro, nunca negativo, contando o dia do calendário local: aberto ontem à noite = 1). */
-export function diasDoChamado(c: any, agora: Date = new Date()): number {
-  const d = new Date(c?.created_at);
+export function diasDoChamado(c: ChamadoNfc, agora: Date = new Date()): number {
+  const d = new Date(c?.created_at!);
   if (Number.isNaN(d.getTime())) return 0;
   const dia = (x: Date) => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
   return Math.max(0, Math.round((dia(agora) - dia(d)) / 86400000));
 }
 
 /** Chamado esquecido = ainda não concluído nem cancelado e aberto há `limite` dias ou mais. */
-export function chamadoEsquecido(c: any, limite: number = PRAZO_CHAMADO_NFC_DIAS, agora: Date = new Date()): boolean {
+export function chamadoEsquecido(c: ChamadoNfc, limite: number = PRAZO_CHAMADO_NFC_DIAS, agora: Date = new Date()): boolean {
   return (c?.status === 'Aberto' || c?.status === 'Em Atendimento') && diasDoChamado(c, agora) >= limite;
 }
 
 /** A Nova OS preenchida com o que o chamado já traz (cliente, contato, veículo, chassi e defeito); quem abre confere e completa. O chamado não abre a OS sozinho. */
-export function formularioDoChamadoNfc(c: any, agora: Date = new Date()) {
+export function formularioDoChamadoNfc(c: ChamadoNfc, agora: Date = new Date()) {
   const { telefone, email } = separarContato(c?.contato_telefone);
   const quem = String(c?.nome_solicitante || '').trim();
   const form = {
@@ -686,7 +690,7 @@ export function formularioDoChamadoNfc(c: any, agora: Date = new Date()) {
 }
 
 /** As notas do chamado depois de concluído: o que já estava escrito, mais uma linha com o dia, quem concluiu e o que foi feito (a nota de fechamento é obrigatória). */
-export function textoDoFechamentoDoChamado(notasAntes: any, quem: string, agora: Date, feito: string): string {
+export function textoDoFechamentoDoChamado(notasAntes: unknown, quem: string, agora: Date, feito: string): string {
   const antes = String(notasAntes || '').trim();
   const linha = `[${agora.toLocaleDateString('pt-BR')} · ${quem || 'Sistema'}] Concluído: ${String(feito).trim()}`;
   return antes ? antes + '\n\n' + linha : linha;

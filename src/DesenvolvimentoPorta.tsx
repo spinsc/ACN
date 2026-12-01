@@ -165,7 +165,7 @@ function Entregavel({ demanda, etapa, idx, ent, travado, executar, ocupado, curr
       )}
       {comFormulario && editandoForm && (
         <FormularioDoEntregavel id={ent.id} demanda={demanda} dados={estado.dados} ocupado={ocupado} onSalvar={salvarFormulario} onCancelar={() => setEditandoForm(false)}
-          enviar={(files: FileList) => enviarArquivos(demanda.id, etapa.nome, ent.id, files, currentUser)} />
+          enviar={(files: FileList | File[]) => enviarArquivos(demanda.id, etapa.nome, ent.id, files, currentUser)} />
       )}
       {(estado.anexos || []).length > 0 && (
         <div className="acn-dev-anexos-lista">

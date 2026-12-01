@@ -10,6 +10,7 @@
 // Só componentes do guia (Interface.tsx) e classes `acn-cet-*` do design.css: nenhum estilo solto.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useMemo } from 'react';
+import type { ItemE } from './EstruturaDominio';
 import { SelectBusca, Botao, Selo, Faixa } from './Interface';
 import Icone from './Icone';
 import { mdiClose, mdiPlayCircleOutline, mdiPlus } from '@mdi/js';
@@ -55,7 +56,7 @@ export function ItensEscolhidos({ ids, itens, aoMudar, placeholder = 'Acrescenta
  * Painel que abre embaixo de uma pergunta ou resposta para escolher os itens da condição. `aoSalvar(ids)` devolve um texto de erro (ou vazio se gravou).
  * Salvar sem itens apaga a condição — como o texto vazio apagava antes.
  */
-export function EditorDeItens({ titulo, ajuda, idsIniciais, itens, aoSalvar, aoCancelar }: { titulo?: any; ajuda?: any; idsIniciais?: any; itens?: any; aoSalvar?: any; aoCancelar?: any }) {
+export function EditorDeItens({ titulo, ajuda, idsIniciais, itens, aoSalvar, aoCancelar }: { titulo?: string; ajuda?: string; idsIniciais?: string[]; itens: ItemE[]; aoSalvar: (ids: string[]) => Promise<string | void> | string | void; aoCancelar: () => void }) {
   const [ids, setIds] = useState((idsIniciais || []).map(String));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);

@@ -32,6 +32,14 @@ import { itensAtivosDoCatalogo } from './ConfigEstrutura';
 import { centroDisponivel } from './CentroCustoShared';
 import { mdiPencilOutline, mdiCloseCircleOutline } from '@mdi/js';
 import type { ItemCadastro } from './DominioTipos';
+import type { Opl } from './OpTipo';
+import type { ItemE } from './EstruturaDominio';
+import type { PedidoCompra } from './PedidoCompraTipo';
+import type { UsuarioLogado, UsuarioParcial } from './UsuarioLogado';
+import type { Livre, Qtd, CategoriaEstoque, MovimentoEstoque, ReservaEstoque, MaterialDoChicote, DemandaDoSetor, LinhaDeMaterial } from './EstoqueTipos';
+
+/** o que `reposicaoEmAberto` devolve quando já há pedido do mesmo tipo (ou o erro de leitura) */
+export type ReposicaoEmAberto = { caminho?: string; referencia?: string | null; status?: string | null; erro?: string };
 
 /** Requisição de reposição aberta = ainda não virou material na prateleira.
  *  'Concluído' era o nome antigo de 'Recebido' e foi unificado em 24/09/2026
@@ -41,7 +49,7 @@ import type { ItemCadastro } from './DominioTipos';
 const COMPRA_ENCERRADA = ['Recebido', 'Concluído', 'Descartada'];
 
 /** Quem conta é quem tem o material na mão: o Almoxarifado, mais a gerência. */
-export const podeGerirEstoque = (u: any) =>
+export const podeGerirEstoque = (u: UsuarioParcial | null | undefined) =>
   String(u?.perfil || '').trim() === 'Almoxarifado' || ehAdminOuGerente(u);
 
 /** De onde veio o movimento. Texto curto, aparece no extrato. */
@@ -55,8 +63,8 @@ export const MOTIVO = {
   AJUSTE: 'ajuste',
 };
 
-const num = (v: any) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
-export const fmtQtd = (v: any) => {
+const num = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+export const fmtQtd = (v: unknown) => {
   const n = num(v);
   return Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',');
 };
@@ -83,7 +91,7 @@ export const ehFabricacaoInterna = (item: ItemCadastro) =>
  * abaixo do mínimo podia ganhar uma demanda nova a cada varredura, porque a
  * demanda anterior não era enxergada por ninguém.
  */
-export async function reposicaoEmAberto(item: any, op?: any) {
+export async function reposicaoEmAberto(item: ItemCadastro, op?: Opl | null): Promise<ReposicaoEmAberto | null> {
   // A trava é POR TIPO. Um item pode ter, ao mesmo tempo, um pedido urgente da
   // OP e um de reposição da prateleira — são dois pedidos legítimos, com
   // prioridades diferentes. O que não pode é dois do mesmo tipo.
@@ -120,12 +128,12 @@ export async function reposicaoEmAberto(item: any, op?: any) {
  * de uma OP específica. Quando a Etapa 4 do plano chegar, a falta provocada por
  * uma OP vai nascer amarrada a ela.
  */
-async function abrirFabricacaoReposicao({ item, quantidade, saldo, reservado, disponivel, op, jaPedido, currentUser }: any) {
+async function abrirFabricacaoReposicao({ item, quantidade, saldo, reservado, disponivel, op, jaPedido, currentUser }: { item: ItemCadastro; quantidade: number; saldo?: Qtd; reservado?: Qtd; disponivel?: Qtd; op?: Opl | null; jaPedido?: Qtd; currentUser?: UsuarioLogado | null }) {
   const agora = new Date().toISOString();
   const texto = `${op ? `FALTA PARA A OP ${op.opl}` : 'Reposição de estoque'} — ${item.nome}${item.codigo ? ` (${item.codigo})` : ''}`;
   const porque = motivoDaReposicao({ item, saldo, reservado, disponivel, op, jaPedido });
   const { data, error } = await supabase.from('demandas_setoriais').insert([{
-    setor_destino: item.setor_fabricante, setor_origem: 'Estoque (automático)',
+    setor_destino: item.setor_fabricante!, setor_origem: 'Estoque (automático)',
     tipo_solicitacao: op ? 'falta_op' : 'reposicao_estoque', item_id: item.id,
     descricao: `${texto}\n${porque}`, quantidade, unidade: item.unidade || 'un',
     status: 'Pendente', criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
@@ -142,7 +150,7 @@ async function abrirFabricacaoReposicao({ item, quantidade, saldo, reservado, di
 }
 
 /** Por que este pedido existe. Vai para a tela de quem vai atender. */
-function motivoDaReposicao({ item, saldo, reservado, disponivel, op, jaPedido }: any) {
+function motivoDaReposicao({ item, saldo, reservado, disponivel, op, jaPedido }: { item: ItemCadastro; saldo?: Qtd; reservado?: Qtd; disponivel?: Qtd; op?: Opl | null; jaPedido?: Qtd }) {
   const un = item.unidade || 'UN';
   const partes: string[] = [];
   if (num(reservado) > 0) {
@@ -180,7 +188,7 @@ function motivoDaReposicao({ item, saldo, reservado, disponivel, op, jaPedido }:
 /** Item guardado em dois estados. */
 export const temDoisEstados = (item: ItemCadastro) => !!item?.tem_inacabado;
 
-const SERVICOS: Record<string, any> = {
+const SERVICOS: Record<'acabamento' | 'bruto', { vinculo: string; rotulo: string; campo: 'servico_acabamento' | 'servico_bruto'; padrao: string }> = {
   acabamento: { vinculo: 'estoque_acabamento', rotulo: 'acabamento',
                 campo: 'servico_acabamento', padrao: 'Pintura' },
   bruto:      { vinculo: 'estoque_bruto', rotulo: 'corte e dobra',
@@ -206,7 +214,7 @@ async function servicoEmAberto(item: ItemCadastro, servico: 'acabamento' | 'brut
  * o comprador lê para cotar, no mesmo espírito do tipo de pintura da
  * Serralheria.
  */
-export async function pedirServicoDoItem({ item, servico, quantidade, motivo, currentUser }: any) {
+export async function pedirServicoDoItem({ item, servico, quantidade, motivo, currentUser }: { item: ItemCadastro; servico: 'acabamento' | 'bruto'; quantidade: Qtd; motivo?: string; currentUser?: UsuarioLogado | null }) {
   const s = SERVICOS[servico];
   const jaTem = await servicoEmAberto(item, servico);
   if (jaTem?.erro) return { erro: `${jaTem.erro}. Nada foi pedido, para não pedir em dobro.`, servico };
@@ -240,9 +248,9 @@ export async function pedirServicoDoItem({ item, servico, quantidade, motivo, cu
  *
  * Inacabado no mínimo: pede corte e dobra para repor a peça bruta.
  */
-export async function conferirDoisEstados({ item, reservado = 0, currentUser }: any): Promise<Record<string, any>[]> {
+export async function conferirDoisEstados({ item, reservado = 0, currentUser }: { item: ItemCadastro; reservado?: Qtd; currentUser?: UsuarioLogado | null }): Promise<Livre[]> {
   if (!temDoisEstados(item)) return [];
-  const pedidos: any[] = [];
+  const pedidos: Livre[] = [];
   const un = item.unidade || 'UN';
   const acabado = num(item.estoque_atual) - num(reservado);
   const inacabado = num(item.estoque_inacabado);
@@ -284,7 +292,7 @@ export async function conferirDoisEstados({ item, reservado = 0, currentUser }: 
   return pedidos.filter(p => p?.criada || p?.erro);
 }
 
-export async function garantirRequisicaoReposicao({ item, quantidade, saldo, reservado, disponivel, op, jaPedido, currentUser }: any): Promise<Record<string, any>> {
+export async function garantirRequisicaoReposicao({ item, quantidade, saldo, reservado, disponivel, op, jaPedido, currentUser }: { item: ItemCadastro; quantidade: Qtd; saldo?: Qtd; reservado?: Qtd; disponivel?: Qtd; op?: Opl | null; jaPedido?: Qtd; currentUser?: UsuarioLogado | null }): Promise<Livre> {
   const jaTem = await reposicaoEmAberto(item, op);
   if (jaTem?.erro) return { erro: `${jaTem.erro}. Nada foi pedido, para não pedir em dobro.` };
   if (jaTem) {
@@ -339,7 +347,7 @@ export async function garantirRequisicaoReposicao({ item, quantidade, saldo, res
  * mesmo que o ideal de prateleira seja 30 — repor até o ideal é o piso, não o
  * teto (regra do usuário em 25/09/2026).
  */
-export function necessidadeDeReposicao({ saldo, reservado, minimo, ideal }: any) {
+export function necessidadeDeReposicao({ saldo, reservado, minimo, ideal }: { saldo?: Qtd; reservado?: Qtd; minimo?: Qtd; ideal?: Qtd }) {
   const disponivel = num(saldo) - num(reservado);
   const min = num(minimo);
   const alvo = num(ideal) > 0 ? num(ideal) : min;
@@ -361,14 +369,14 @@ export function necessidadeDeReposicao({ saldo, reservado, minimo, ideal }: any)
  *  estados caía no pedido de compra comum — a peça que a fábrica manda fazer era pedida a um fornecedor (regra de 28/09/2026, ver conferirDoisEstados). */
 const CAMPOS_DOIS_ESTADOS = 'estoque_atual,tem_inacabado,estoque_inacabado,inacabado_minimo,inacabado_ideal,servico_acabamento,servico_bruto';
 
-export async function varrerMinimos({ currentUser }: any) {
+export async function varrerMinimos({ currentUser }: { currentUser?: UsuarioLogado | null }) {
   // Lê a view, que já entrega saldo, reservado e disponível prontos.
   const { data, error: erroView } = await supabase.from('vw_estoque_disponivel').select('*').order('nome');
   // 7.x (15/10/2026): leitura recusada virava "Nenhum item abaixo do mínimo. 0 item(ns) conferido(s)" — um "tudo certo" que ninguém conferiu
   if (erroView) return { erro: erroView.message };
   const itens = data || [];
 
-  const abertos: any[] = [], pulados: any[] = [], falhas: any[] = [];
+  const abertos: Livre[] = [], pulados: Livre[] = [], falhas: Livre[] = [];
   let abaixo = 0;
   for (const linha of itens) {
     const n = necessidadeDeReposicao({
@@ -381,7 +389,7 @@ export async function varrerMinimos({ currentUser }: any) {
     // select montado em texto (CAMPOS_DOIS_ESTADOS): o tipo do cliente não lê a lista de colunas, então o resultado é tratado como livre
     const { data: item, error: erroItem } = (await supabase.from('cadastro_itens')
       .select('id,codigo,nome,unidade,estoque_minimo,estoque_ideal,origem_producao,setor_fabricante,' + CAMPOS_DOIS_ESTADOS)
-      .eq('id', linha.item_id!).maybeSingle()) as { data: any; error: any };
+      .eq('id', linha.item_id!).maybeSingle()) as unknown as { data: ItemCadastro | null; error: { message: string } | null };
     // 7.x: o item que não vinha do cadastro era contado como "abaixo do mínimo" e sumia do relatório (nem aberto, nem pulado, nem falha)
     if (erroItem || !item) { falhas.push({ item: { nome: linha.nome || 'item sem nome' }, erro: erroItem ? erroItem.message : 'item não encontrado no cadastro' }); continue; }
     // Item guardado nos dois estados: o que repõe a prateleira é um dos dois serviços da cadeia, não a compra da peça (mesma regra do movimento de estoque)
@@ -407,24 +415,24 @@ export async function varrerMinimos({ currentUser }: any) {
 }
 
 /** Texto do resultado da varredura, para mostrar a quem clicou. */
-export function textoDaVarredura(r: any) {
+export function textoDaVarredura(r: { erro?: string; olhados?: number; abaixo?: number; abertos?: Livre[]; pulados?: Livre[]; falhas?: Livre[] } | null | undefined) {
   if (r?.erro) return `Não foi possível conferir os mínimos: ${r.erro}.\n\nNada foi pedido. Tente de novo.`;
   if (!r?.abaixo) return `Nenhum item abaixo do mínimo. ${r?.olhados || 0} item(ns) conferido(s).`;
   const linhas: string[] = [`${r.abaixo} item(ns) abaixo do mínimo, de ${r.olhados} conferido(s).`, ''];
-  if (r.abertos.length) {
-    linhas.push(`Pedidos abertos agora (${r.abertos.length}):`);
-    r.abertos.forEach((a: any) => linhas.push(
+  if (r.abertos!.length) {
+    linhas.push(`Pedidos abertos agora (${r.abertos!.length}):`);
+    r.abertos!.forEach((a) => linhas.push(
       `  • ${a.item.nome} — ${fmtQtd(a.quantidade)} ${a.item.unidade || 'UN'} por ${a.caminho === 'fabricacao' ? `fabricação (${a.setor})` : a.oQue ? `compra de ${a.oQue}` : 'compra'}`));
     linhas.push('');
   }
-  if (r.pulados.length) {
-    linhas.push(`Já tinham reposição a caminho (${r.pulados.length}):`);
-    r.pulados.forEach((p: any) => linhas.push(`  • ${p.item.nome} — ${p.caminho === 'fabricacao' ? 'fabricação' : 'compra'} ${p.numero_pedido || ''} (${p.status})`));
+  if (r.pulados!.length) {
+    linhas.push(`Já tinham reposição a caminho (${r.pulados!.length}):`);
+    r.pulados!.forEach((p) => linhas.push(`  • ${p.item.nome} — ${p.caminho === 'fabricacao' ? 'fabricação' : 'compra'} ${p.numero_pedido || ''} (${p.status})`));
     linhas.push('');
   }
-  if (r.falhas.length) {
-    linhas.push(`Não deu para abrir (${r.falhas.length}):`);
-    r.falhas.forEach((f: any) => linhas.push(`  • ${f.item.nome} — ${f.erro}`));
+  if (r.falhas!.length) {
+    linhas.push(`Não deu para abrir (${r.falhas!.length}):`);
+    r.falhas!.forEach((f) => linhas.push(`  • ${f.item.nome} — ${f.erro}`));
   }
   return linhas.join('\n');
 }
@@ -444,7 +452,7 @@ export function textoDaVarredura(r: any) {
  * Se mesmo com a entrada o saldo continuar no mínimo (comprou 50 dos 100 que
  * faltavam), a própria movimentação abre uma requisição nova — que é o certo.
  */
-export async function creditarCompraRecebida({ pedido, quantidade, currentUser }: any) {
+export async function creditarCompraRecebida({ pedido, quantidade, currentUser }: { pedido: PedidoCompra; quantidade: Qtd; currentUser?: UsuarioLogado | null }) {
   const tipoVinc = pedido?.vinculo_tipo;
   const ehEstoque = ['estoque', 'estoque_bruto', 'estoque_acabamento'].includes(String(tipoVinc));
   if (!ehEstoque || !pedido?.vinculo_id) return { naoSeAplica: true };
@@ -541,7 +549,7 @@ async function linhasControladasDaOp(oplId: string) {
   if (!comItem.length) return { op, linhas: [] };
   const { data: itens, error: erroItens } = await supabase.from('cadastro_itens')
     .select('id,nome,controla_estoque').in('id', comItem.map((l) => l.item_id));
-  if (erroItens) return { op, linhas: [] as any[], erro: `não foi possível ler o cadastro dos itens da OP (${erroItens.message})` };
+  if (erroItens) return { op, linhas: [] as LinhaDeMaterial[], erro: `não foi possível ler o cadastro dos itens da OP (${erroItens.message})` };
   const controlados = new Set((itens || []).filter((i) => i.controla_estoque).map((i) => i.id));
   // a mesma peça pode aparecer em mais de uma linha da BOM; soma antes de reservar
   const somado = new Map<string, number>();
@@ -560,7 +568,7 @@ async function linhasControladasDaOp(oplId: string) {
  * Idempotente: liberar a mesma OP de novo não reserva em dobro (há índice único
  * no banco garantindo isso, mas a checagem aqui evita o erro feio na tela).
  */
-export async function reservarParaOp({ oplId, currentUser }: any) {
+export async function reservarParaOp({ oplId, currentUser }: { oplId: string; currentUser?: UsuarioLogado | null }) {
   const { op, linhas, erro: erroLeitura } = await linhasControladasDaOp(oplId);
   if (erroLeitura) return { erro: `${erroLeitura}. A reserva não foi feita` };
   if (!linhas.length) return { nada: true };
@@ -568,12 +576,12 @@ export async function reservarParaOp({ oplId, currentUser }: any) {
   const lida = await lerReservaDaOp(oplId);
   if (lida.erro) return { erro: `não foi possível conferir o que a OP já reservou (${lida.erro}). A reserva não foi feita` };
   const jaTem = lida.mapa;
-  const novas = linhas.filter(l => !jaTem.has(l.item_id));
+  const novas = linhas.filter(l => !jaTem.has(l.item_id!));
   if (!novas.length) return { jaEstava: true, itens: jaTem.size };
 
   const { error } = await supabase.from('estoque_reservas').insert(
     novas.map(l => ({
-      item_id: l.item_id, opl_id: oplId, numero_opl: op?.opl || null,
+      item_id: l.item_id!, opl_id: oplId, numero_opl: op?.opl || null,
       quantidade: l.quantidade, situacao: 'reservada',
       criado_por_nome: currentUser?.nome || currentUser?.email || '—',
     })));
@@ -585,7 +593,7 @@ export async function reservarParaOp({ oplId, currentUser }: any) {
   // faltam 10 e pede sozinho, sem esperar o kiting descobrir.
   // 05/11/2026 (pedido do usuário): o pedido "falta para a OP" nasce com no máximo o que ESTA OP leva do item (a quantidade que ela acabou de reservar).
   const necessidades = new Map<string, number>(novas.map(l => [String(l.item_id), num(l.quantidade)] as [string, number]));
-  const { abertos: pedidos, falhas: falhasPedidos } = await pedirOQueFaltou({ itemIds: novas.map(l => l.item_id), op, currentUser, necessidades });
+  const { abertos: pedidos, falhas: falhasPedidos } = await pedirOQueFaltou({ itemIds: novas.map(l => l.item_id!), op, currentUser, necessidades });
   return { reservou: novas.length, itens: novas.length, pedidos, falhasPedidos };
 }
 
@@ -622,8 +630,8 @@ export async function quantidadeJaPedidaParaOps(item: ItemCadastro) {
  * Um pedido só, somando tudo, obrigaria o setor a terminar os 40 antes de
  * liberar os 10 de que a OP precisa.
  */
-async function pedirOQueFaltou({ itemIds, op, currentUser, necessidades }: any) {
-  const abertos: any[] = [], falhas: string[] = [];
+async function pedirOQueFaltou({ itemIds, op, currentUser, necessidades }: { itemIds: string[]; op?: Opl | null; currentUser?: UsuarioLogado | null; necessidades?: Map<string, number> }) {
+  const abertos: Livre[] = [], falhas: string[] = [];
   if (!itemIds?.length) return { abertos, falhas };
   const { data: linhas, error: erroView } = await supabase.from('vw_estoque_disponivel')
     .select('*').in('item_id', itemIds);
@@ -639,7 +647,7 @@ async function pedirOQueFaltou({ itemIds, op, currentUser, necessidades }: any) 
     // select montado em texto (CAMPOS_DOIS_ESTADOS): o tipo do cliente não lê a lista de colunas, então o resultado é tratado como livre
     const { data: item, error: erroItem } = (await supabase.from('cadastro_itens')
       .select('id,codigo,nome,unidade,estoque_minimo,estoque_ideal,origem_producao,setor_fabricante,' + CAMPOS_DOIS_ESTADOS)
-      .eq('id', linha.item_id!).maybeSingle()) as { data: any; error: any };
+      .eq('id', linha.item_id!).maybeSingle()) as unknown as { data: ItemCadastro | null; error: { message: string } | null };
     if (erroItem || !item) { falhas.push(`${linha.nome || 'item sem nome'}: ${erroItem ? erroItem.message : 'item não encontrado no cadastro'}`); continue; }
 
     // Item guardado nos dois estados: o que repõe é um dos dois serviços da cadeia, não a compra da peça (mesma regra do movimento de estoque)
@@ -685,7 +693,7 @@ async function pedirOQueFaltou({ itemIds, op, currentUser, necessidades }: any) 
  * separação pela metade, encerrar tudo faria o disponível mentir para mais:
  * saldo caindo 2, reservado caindo 6. O que ainda não saiu continua prometido.
  */
-async function consumirReserva({ oplId, itemId, quantidade, currentUser }: any) {
+async function consumirReserva({ oplId, itemId, quantidade, currentUser }: { oplId: string; itemId: string; quantidade: Qtd; currentUser?: UsuarioLogado | null }) {
   let resta = num(quantidade);
   if (resta <= 0) return {};
   const { data, error } = await supabase.from('estoque_reservas')
@@ -722,7 +730,7 @@ async function consumirReserva({ oplId, itemId, quantidade, currentUser }: any) 
  * corrige para 4, e 2 peças voltam. Sem isto a reserva ficaria consumida por
  * material que está de volta na prateleira, e a OP perderia a fila dele.
  */
-async function devolverReserva({ oplId, itemId, quantidade }: any) {
+async function devolverReserva({ oplId, itemId, quantidade }: { oplId: string; itemId: string; quantidade: Qtd }) {
   let resta = num(quantidade);
   if (resta <= 0) return {};
   const { data, error } = await supabase.from('estoque_reservas')
@@ -752,7 +760,7 @@ async function devolverReserva({ oplId, itemId, quantidade }: any) {
  * Devolução ao Almoxarifado para refazer o kit NÃO solta: a OP continua de pé e
  * o material continua prometido a ela.
  */
-export async function liberarReservaDaOp({ oplId, motivo, currentUser }: any) {
+export async function liberarReservaDaOp({ oplId, motivo, currentUser }: { oplId: string; motivo?: string; currentUser?: UsuarioLogado | null }) {
   const { data, error } = await supabase.from('estoque_reservas').update({
     situacao: 'liberada', encerrada_em: new Date().toISOString(),
     encerrada_por: currentUser?.nome || '—', motivo_encerramento: motivo || 'Reserva liberada',
@@ -771,19 +779,19 @@ export async function liberarReservaDaOp({ oplId, motivo, currentUser }: any) {
  * mesmo princípio de opt-in de sempre.
  */
 export async function lerMateriaisDoChicote(chicoteItemId: string) {
-  if (!chicoteItemId) return { materiais: [] as any[], erro: '' };
+  if (!chicoteItemId) return { materiais: [] as MaterialDoChicote[], erro: '' };
   const { data, error } = await supabase.from('chicote_materiais')
     .select('id,quantidade,material_item_id,material:cadastro_itens!chicote_materiais_material_item_id_fkey(id,codigo,nome,unidade,controla_estoque,estoque_atual)')
     .eq('chicote_item_id', chicoteItemId)
     .order('criado_em');
   // 7.x (15/10/2026): leitura recusada valia como "chicote sem estrutura" — a entrada creditava o chicote e não descontava fio, conexão e terminal, sem aviso
-  return { materiais: (data || []) as any[], erro: error ? error.message : '' };
+  return { materiais: (data || []) as unknown as MaterialDoChicote[], erro: error ? error.message : '' };
 }
 export async function materiaisDoChicote(chicoteItemId: string) {
   return (await lerMateriaisDoChicote(chicoteItemId)).materiais;
 }
 
-export async function adicionarMaterialChicote({ chicoteItemId, materialItemId, quantidade, currentUser }: any) {
+export async function adicionarMaterialChicote({ chicoteItemId, materialItemId, quantidade, currentUser }: { chicoteItemId: string; materialItemId: string; quantidade: Qtd; currentUser?: UsuarioLogado | null }) {
   const { error } = await supabase.from('chicote_materiais').insert({
     chicote_item_id: chicoteItemId, material_item_id: materialItemId,
     quantidade: num(quantidade), criado_por: currentUser?.email || null,
@@ -799,7 +807,7 @@ export async function removerMaterialChicote(id: string) {
 
 /** O que fabricar `quantidade` chicotes vai consumir — usado tanto para
  *  mostrar a prévia na tela quanto para de fato dar baixa (mesma conta). */
-export function materiaisAConsumir(estrutura: any[], quantidade: number) {
+export function materiaisAConsumir(estrutura: MaterialDoChicote[], quantidade: number) {
   const qtd = num(quantidade);
   return (estrutura || [])
     .filter(m => m.material)
@@ -822,7 +830,7 @@ export async function lerFabricacoesAguardandoCredito() {
     .in('status', ['Concluido', 'Concluída'])
     .order('data_conclusao', { ascending: true });
   // 7.x (15/10/2026): leitura recusada virava fila vazia e o painel inteiro sumia — o Almoxarifado achava que não havia peça pronta esperando entrada
-  return { fila: (data || []) as any[], erro: error ? error.message : '' };
+  return { fila: (data || []) as DemandaDoSetor[], erro: error ? error.message : '' };
 }
 export async function fabricacoesAguardandoCredito() {
   return (await lerFabricacoesAguardandoCredito()).fila;
@@ -837,7 +845,7 @@ export async function fabricacoesAguardandoCredito() {
  * Se mesmo com a entrada o saldo continuar no mínimo, a própria movimentação
  * abre a próxima reposição, que é o certo.
  */
-export async function creditarFabricacaoRecebida({ demanda, quantidade, currentUser }: any) {
+export async function creditarFabricacaoRecebida({ demanda, quantidade, currentUser }: { demanda: DemandaDoSetor; quantidade: Qtd; currentUser?: UsuarioLogado | null }) {
   if (!demanda?.item_id) return { naoSeAplica: true, motivo: 'Demanda sem item do cadastro.' };
   const qtd = num(quantidade);
   if (qtd <= 0) return { naoSeAplica: true, motivo: 'Sem quantidade recebida.' };
@@ -875,7 +883,7 @@ export async function creditarFabricacaoRecebida({ demanda, quantidade, currentU
   const estrutura = lidaEstrutura.materiais;
   if (estrutura.length) {
     const avisosEstrutura: string[] = [];
-    const requisicoesEstrutura: any[] = [];
+    const requisicoesEstrutura: Livre[] = [];
     for (const m of materiaisAConsumir(estrutura, qtd)) {
       const rm = await movimentarEstoque({
         itemId: m.material.id, tipo: 'saida', quantidade: m.aConsumir,
@@ -914,20 +922,20 @@ export async function movimentarEstoque({
   itemId, tipo, quantidade, motivo = null, observacoes = null,
   vinculo = null, retiradoPor = null, currentUser = null,
   estado = 'acabado',
-}: any) {
+}: { itemId?: string | null; tipo: string; quantidade: Qtd; motivo?: string | null; observacoes?: string | null; vinculo?: { tipo?: string; id?: string | number | null; [campo: string]: unknown } | null; retiradoPor?: string | null; currentUser?: UsuarioLogado | null; estado?: string }) {
   if (!itemId) return { ignorado: true, motivo: 'Sem item cadastrado.' };
   const { data, error } = await supabase.rpc('estoque_movimentar', {
     p_item_id: itemId,
     p_tipo: tipo,
     p_quantidade: num(quantidade),
-    p_motivo: motivo,
-    p_observacoes: observacoes,
-    p_vinculo_tipo: vinculo?.tipo || null,
+    p_motivo: motivo!,
+    p_observacoes: observacoes!,
+    p_vinculo_tipo: (vinculo?.tipo || null)!,
     p_vinculo_id: (vinculo?.id ? String(vinculo.id) : null) as string,
-    p_vinculo_descricao: vinculo?.descricao || null,
-    p_retirado_por_nome: retiradoPor || null,
-    p_criado_por: currentUser?.email || null,
-    p_criado_por_nome: currentUser?.nome || null,
+    p_vinculo_descricao: (vinculo?.descricao || null) as string,
+    p_retirado_por_nome: (retiradoPor || null)!,
+    p_criado_por: (currentUser?.email || null)!,
+    p_criado_por_nome: (currentUser?.nome || null)!,
     p_estado: estado || 'acabado',
   });
   if (error) return { erro: error.message };
@@ -948,11 +956,11 @@ export async function movimentarEstoque({
     const { data: item, error: erroItem } = (await supabase.from('cadastro_itens')
       .select('id,codigo,nome,unidade,estoque_atual,estoque_minimo,estoque_ideal,origem_producao,setor_fabricante,'
         + 'tem_inacabado,estoque_inacabado,inacabado_minimo,inacabado_ideal,servico_acabamento,servico_bruto')
-      .eq('id', itemId).maybeSingle()) as { data: any; error: any };
+      .eq('id', itemId).maybeSingle()) as unknown as { data: ItemCadastro | null; error: { message: string } | null };
     // 7.x (15/10/2026): leitura recusada aqui cancelava a conferência do mínimo em silêncio — a saída era gravada e o pedido de reposição nunca nascia.
     // O movimento já está gravado (e não se desfaz); o que volta é o aviso, que as telas mostram com avisosDaReposicao().
     if (lidaReservas.erro || erroItem) {
-      r.avisoReposicao = `O movimento foi gravado, mas não foi possível conferir se o item precisa de reposição (${lidaReservas.erro || erroItem.message}).`;
+      r.avisoReposicao = `O movimento foi gravado, mas não foi possível conferir se o item precisa de reposição (${lidaReservas.erro || erroItem!.message}).`;
     }
     // Item de dois estados tem regra própria: o que repõe a prateleira não é
     // uma compra, é um dos dois serviços da cadeia (corte e dobra → pintura).
@@ -984,12 +992,12 @@ export async function movimentarEstoque({
 
 /** O que deu errado na reposição automática que acompanha um movimento (7.x, 15/10/2026). O movimento em si já está gravado; sem isto, o pedido que não nasceu
  *  não era avisado a ninguém — a tela dizia "registrada" e a prateleira ficava no mínimo sem pedido aberto. Lista vazia = nada a avisar. */
-export function avisosDaReposicao(r: any): string[] {
+export function avisosDaReposicao(r: Livre): string[] {
   const avisos: string[] = [];
   const comPonto = (t: string) => (/[.!?]$/.test(t) ? t : t + '.');
   if (r?.avisoReposicao) avisos.push(comPonto(r.avisoReposicao));
   if (r?.requisicao?.erro) avisos.push(comPonto(`A reposição automática não foi aberta: ${r.requisicao.erro}`));
-  for (const s of r?.servicos || []) if (s?.erro) avisos.push(comPonto(`O pedido de ${SERVICOS[s.servico]?.rotulo || 'serviço'} não foi aberto: ${s.erro}`));
+  for (const s of r?.servicos || []) if (s?.erro) avisos.push(comPonto(`O pedido de ${SERVICOS[s.servico as keyof typeof SERVICOS]?.rotulo || 'serviço'} não foi aberto: ${s.erro}`));
   if (avisos.length) avisos[avisos.length - 1] += ' Use "Conferir mínimos" no painel de estoque, ou peça ao Compras.';
   return avisos;
 }
@@ -1028,13 +1036,13 @@ async function lerJaBaixadoNaOp(oplId: string) {
  * 100%: na prateleira vale quem chega primeiro. E vem o que esta OP já baixou,
  * porque numa separação salva pela metade o que falta tirar é a diferença.
  */
-export async function saldosDoKit({ opl, linhas }: any) {
-  const ids = [...new Set((linhas || []).map((l: any) => l?.item_id).filter(Boolean))];
+export async function saldosDoKit({ opl, linhas }: { opl: Opl; linhas: LinhaDeMaterial[] }) {
+  const ids = [...new Set((linhas || []).map((l) => l?.item_id).filter(Boolean))];
   if (!ids.length) return {};
   const { data: itens } = await supabase.from('cadastro_itens')
     .select('id,estoque_atual,controla_estoque,unidade').in('id', ids as string[]);
   const jaBaixado = (await lerJaBaixadoNaOp(opl.id)).mapa;
-  const mapa: any = {};
+  const mapa: Record<string, Livre> = {};
   (itens || []).forEach((i) => {
     mapa[i.id] = {
       controla: !!i.controla_estoque, saldo: num(i.estoque_atual),
@@ -1051,12 +1059,12 @@ export async function saldosDoKit({ opl, linhas }: any) {
  * baixado não pede material nenhum, e acusar falta aí seria mentira.
  * Devolve [] quando está tudo certo — inclusive quando não há item controlado.
  */
-export async function faltaDeEstoqueNoKit({ opl, linhas }: any) {
-  const comItem = (linhas || []).filter((l: any) => l?.item_id);
+export async function faltaDeEstoqueNoKit({ opl, linhas }: { opl: Opl; linhas: LinhaDeMaterial[] }) {
+  const comItem = (linhas || []).filter((l) => l?.item_id);
   if (!comItem.length) return [];
   const { data: itens, error: erroItens } = await supabase.from('cadastro_itens')
     .select('id,codigo,nome,unidade,estoque_atual,controla_estoque')
-    .in('id', comItem.map((l: any) => l.item_id));
+    .in('id', comItem.map((l) => l.item_id!));
   // 7.x (15/10/2026): esta é a TRAVA do Kit 100%. Leitura recusada devolvia "nenhum item controlado" e a trava abria sozinha. Agora devolve uma linha de erro,
   // que o chamador mostra na lista do que impede o fechamento (textoFaltaEstoque) — e o kit não fecha sem a conferência.
   if (erroItens) return [{ erro: `não foi possível conferir o estoque (${erroItens.message}); tente de novo` }];
@@ -1079,14 +1087,14 @@ export async function faltaDeEstoqueNoKit({ opl, linhas }: any) {
   // levar este material deixa outra OP a descoberto.
   const reservadoTotal = await reservadoPorItem([...controlados.keys()]);
   const reservadoDestaOp = await reservaDaOp(opl.id);
-  const faltando: any[] = [];
+  const faltando: Livre[] = [];
   for (const l of comItem) {
-    const item: any = controlados.get(l.item_id);
+    const item = controlados.get(l.item_id!);
     if (!item) continue;                                   // sem controle: passa batido
-    const precisa = num(l.separado) - (jaBaixado.get(l.item_id) || 0);
+    const precisa = num(l.separado) - (jaBaixado.get(l.item_id!) || 0);
     const saldo = num(item.estoque_atual);
     if (precisa > saldo) {
-      const deOutras = Math.max(0, (reservadoTotal.get(l.item_id) || 0) - (reservadoDestaOp.get(l.item_id) || 0));
+      const deOutras = Math.max(0, (reservadoTotal.get(l.item_id!) || 0) - (reservadoDestaOp.get(l.item_id!) || 0));
       faltando.push({ nome: item.nome, codigo: item.codigo, unidade: item.unidade,
         precisa, saldo, reservadoOutras: deOutras, falta: precisa - saldo });
     }
@@ -1101,10 +1109,10 @@ export async function faltaDeEstoqueNoKit({ opl, linhas }: any) {
  * Almoxarifado separaria o kit sem saber que acabou de furar o material de
  * outra OP já liberada.
  */
-export async function reservaDeOutrasNoKit({ opl, linhas }: any) {
-  const comItem = (linhas || []).filter((l: any) => l?.item_id);
+export async function reservaDeOutrasNoKit({ opl, linhas }: { opl: Opl; linhas: LinhaDeMaterial[] }) {
+  const comItem = (linhas || []).filter((l) => l?.item_id);
   if (!comItem.length) return [];
-  const lidoTotal = await lerReservadoPorItem(comItem.map((l: any) => l.item_id));
+  const lidoTotal = await lerReservadoPorItem(comItem.map((l) => l.item_id!));
   // 7.x (15/10/2026): é um AVISO (não trava). Leitura recusada o fazia sumir, e o kit levava o material de outra OP sem ninguém saber; agora volta uma linha de erro,
   // que a tela mostra na pergunta "fechar o kit assim mesmo?" (textoReservaDeOutras).
   if (lidoTotal.erro) return [{ erro: `não foi possível conferir as reservas de outras OPs (${lidoTotal.erro})` }];
@@ -1114,13 +1122,13 @@ export async function reservaDeOutrasNoKit({ opl, linhas }: any) {
   if (lidoDaOp.erro) return [{ erro: `não foi possível conferir as reservas desta OP (${lidoDaOp.erro})` }];
   const reservadoDestaOp = lidoDaOp.mapa;
   const { data: itens } = await supabase.from('cadastro_itens')
-    .select('id,nome,unidade,estoque_atual,controla_estoque').in('id', comItem.map((l: any) => l.item_id));
+    .select('id,nome,unidade,estoque_atual,controla_estoque').in('id', comItem.map((l) => l.item_id!));
   const porId = new Map((itens || []).filter((i) => i.controla_estoque).map((i) => [i.id, i]));
-  const avisos: any[] = [];
+  const avisos: Livre[] = [];
   for (const l of comItem) {
-    const item: any = porId.get(l.item_id);
+    const item = porId.get(l.item_id!);
     if (!item) continue;
-    const deOutras = Math.max(0, (reservadoTotal.get(l.item_id) || 0) - (reservadoDestaOp.get(l.item_id) || 0));
+    const deOutras = Math.max(0, (reservadoTotal.get(l.item_id!) || 0) - (reservadoDestaOp.get(l.item_id!) || 0));
     if (!deOutras) continue;
     const sobra = num(item.estoque_atual) - num(l.separado);
     if (sobra < deOutras) {
@@ -1131,19 +1139,19 @@ export async function reservaDeOutrasNoKit({ opl, linhas }: any) {
   return avisos;
 }
 
-export const textoReservaDeOutras = (avisos: any[]) =>
+export const textoReservaDeOutras = (avisos: Livre[]) =>
   (avisos || []).map(a => a.erro ? `• ${a.erro}` : `• ${a.nome}: outra(s) OP(s) contam com ${fmtQtd(a.reservadoOutras)} ${a.unidade || 'UN'}, `
     + `mas sobram ${fmtQtd(a.sobra)} — ficam ${fmtQtd(a.descoberto)} a descoberto`).join('\n');
 
 /** Texto do que falta, para a mensagem da trava. */
-export const textoFaltaEstoque = (faltando: any[]) =>
+export const textoFaltaEstoque = (faltando: Livre[]) =>
   (faltando || []).map(f => f.erro ? `• ${f.erro}` : `• ${f.codigo ? f.codigo + ' — ' : ''}${f.nome}: precisa de ${fmtQtd(f.precisa)}, `
     + `tem ${fmtQtd(f.saldo)} ${f.unidade || 'UN'} (faltam ${fmtQtd(f.falta)})`
     + (num(f.reservadoOutras) > 0 ? ` — e ${fmtQtd(f.reservadoOutras)} já está reservado para outra OP` : '')).join('\n');
 
-export async function baixarKitDaOp({ opl, linhas, currentUser }: any) {
-  const resumo = { movimentados: [] as any[], ignorados: 0, semCadastro: 0, negativos: [] as any[], erros: [] as string[], requisicoes: [] as any[] };
-  const comItem = (linhas || []).filter((l: any) => l?.item_id);
+export async function baixarKitDaOp({ opl, linhas, currentUser }: { opl: Opl; linhas: LinhaDeMaterial[]; currentUser?: UsuarioLogado | null }) {
+  const resumo = { movimentados: [] as Livre[], ignorados: 0, semCadastro: 0, negativos: [] as Livre[], erros: [] as string[], requisicoes: [] as Livre[] };
+  const comItem = (linhas || []).filter((l) => l?.item_id);
   resumo.semCadastro = (linhas || []).length - comItem.length;
   if (!comItem.length) return resumo;
 
@@ -1156,7 +1164,7 @@ export async function baixarKitDaOp({ opl, linhas, currentUser }: any) {
   const jaBaixado = lidoBaixado.mapa;
   const vinculo = { tipo: 'op', id: opl.id, descricao: `OP ${opl.opl}` };
   for (const l of comItem) {
-    const delta = num(l.separado) - (jaBaixado.get(l.item_id) || 0);
+    const delta = num(l.separado) - (jaBaixado.get(l.item_id!) || 0);
     if (delta === 0) continue;
     const r = await movimentarEstoque({
       itemId: l.item_id,
@@ -1180,8 +1188,8 @@ export async function baixarKitDaOp({ opl, linhas, currentUser }: any) {
     // segurando. E se fosse encerrada inteira numa baixa parcial, mentiria para
     // o outro lado (ver consumirReserva).
     const ajusteReserva = delta > 0
-      ? await consumirReserva({ oplId: opl.id, itemId: l.item_id, quantidade: delta, currentUser })
-      : await devolverReserva({ oplId: opl.id, itemId: l.item_id, quantidade: -delta });
+      ? await consumirReserva({ oplId: opl.id, itemId: l.item_id!, quantidade: delta, currentUser })
+      : await devolverReserva({ oplId: opl.id, itemId: l.item_id!, quantidade: -delta });
     if (ajusteReserva?.erro) resumo.erros.push(`${l.nome}: o estoque ${delta > 0 ? 'baixou' : 'recebeu a devolução'}, mas a reserva da OP não foi atualizada (${ajusteReserva.erro})`);
   }
   return resumo;
@@ -1194,7 +1202,7 @@ export function textoFalhasDosPedidos(falhas: string[]) {
 }
 
 /** Aviso do que foi pedido sozinho ao liberar a OP. */
-export function textoPedidosDaReserva(pedidos: any[]) {
+export function textoPedidosDaReserva(pedidos: Livre[]) {
   if (!pedidos?.length) return '';
   const daOp = pedidos.filter(p => p.para === 'OP');
   const doEstoque = pedidos.filter(p => p.para !== 'OP');
@@ -1214,7 +1222,7 @@ export function textoPedidosDaReserva(pedidos: any[]) {
 }
 
 /** Para quem foi o pedido de reposição — o Compras ou a bancada de um setor. */
-export function paraQuem(req: any) {
+export function paraQuem(req: Livre) {
   if (!req) return '—';
   return req.caminho === 'fabricacao'
     ? `fabricação no setor de ${req.setor || 'origem'}${req.referencia ? ` (${req.referencia})` : ''}`
@@ -1222,13 +1230,13 @@ export function paraQuem(req: any) {
 }
 
 /** Frase curta do que a baixa fez, para o aviso na tela. '' quando não houve nada. */
-export function textoDaBaixa(resumo: any) {
+export function textoDaBaixa(resumo: { movimentados?: Livre[]; negativos?: Livre[]; requisicoes?: Livre[]; erros?: string[]; ignorados?: number; semCadastro?: number } | null | undefined) {
   if (!resumo) return '';
   const partes: string[] = [];
   if (resumo.movimentados?.length) partes.push(`${resumo.movimentados.length} item(ns) deram baixa no estoque`);
   if (resumo.ignorados) partes.push(`${resumo.ignorados} sem controle (seguiram normal)`);
-  if (resumo.negativos?.length) partes.push(`⚠️ saldo negativo em: ${resumo.negativos.map((n: any) => n.nome).join(', ')}`);
-  if (resumo.requisicoes?.length) partes.push(`reposição pedida: ${resumo.requisicoes.map((r: any) => `${r.nome} → ${paraQuem(r)}`).join(', ')}`);
+  if (resumo.negativos?.length) partes.push(`⚠️ saldo negativo em: ${resumo.negativos.map((n) => n.nome).join(', ')}`);
+  if (resumo.requisicoes?.length) partes.push(`reposição pedida: ${resumo.requisicoes.map((r) => `${r.nome} → ${paraQuem(r)}`).join(', ')}`);
   if (resumo.erros?.length) partes.push(`erro em: ${resumo.erros.join(' · ')}`);
   return partes.join(' · ');
 }
@@ -1242,7 +1250,7 @@ export async function lerItensControlados() {
       + 'tem_inacabado,estoque_inacabado,inacabado_minimo,inacabado_ideal,servico_acabamento,servico_bruto,categoria_estoque_id')
     .eq('controla_estoque', true).order('nome');
   // 7.x (15/10/2026): leitura recusada virava lista vazia — o painel dizia "Nenhum item sob controle ainda" e a janela de retirada, "nenhum item"
-  return { itens: (data || []) as any[], erro: error ? error.message : '' };
+  return { itens: (data || []) as unknown as ItemCadastro[], erro: error ? error.message : '' };
 }
 export async function carregarItensControlados() {
   return (await lerItensControlados()).itens;
@@ -1260,7 +1268,7 @@ export function situacaoEstoque(item: ItemCadastro) {
 }
 
 /** Selo de saldo, para as telas que mostram item controlado. */
-export function SeloEstoque({ item, compacto = false }: any) {
+export function SeloEstoque({ item, compacto = false }: { item: ItemCadastro; compacto?: boolean }) {
   if (!item?.controla_estoque) return null;
   const s = situacaoEstoque(item);
   return (
@@ -1274,7 +1282,7 @@ export function SeloEstoque({ item, compacto = false }: any) {
 // ─────────────────────────────────────────────────────────────────────────────
 // CAMPOS NO CADASTRO DO ITEM — o checkbox que liga tudo
 // ─────────────────────────────────────────────────────────────────────────────
-export function CamposEstoqueItem({ form, set, currentUser }: any) {
+export function CamposEstoqueItem({ form, set, currentUser }: { form: ItemCadastro; set: (k: string, v: unknown) => void; currentUser?: UsuarioLogado | null }) {
   const pode = podeGerirEstoque(currentUser);
   const ligado = !!form.controla_estoque;
   const dois = !!form.tem_inacabado;
@@ -1402,7 +1410,7 @@ export function CamposEstoqueItem({ form, set, currentUser }: any) {
 // (crédito de estoque sem baixar material nenhum).
 // ─────────────────────────────────────────────────────────────────────────────
 function useTodosOsItens() {
-  const [itens, setItens] = useState<any[]>([]);
+  const [itens, setItens] = useState<ItemE[]>([]);
   useEffect(() => {
     // paginado: o servidor corta em 1.000 linhas e o material (fio, terminal…)
     // ficava restrito ao começo do alfabeto (achado A8, 29/09/2026)
@@ -1412,9 +1420,9 @@ function useTodosOsItens() {
   return itens;
 }
 
-export function CamposEstruturaChicote({ item, currentUser }: any) {
+export function CamposEstruturaChicote({ item, currentUser }: { item: ItemCadastro; currentUser?: UsuarioLogado | null }) {
   const pode = podeGerirEstoque(currentUser);
-  const [materiais, setMateriais] = useState<any[]>([]);
+  const [materiais, setMateriais] = useState<MaterialDoChicote[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [materialId, setMaterialId] = useState('');
   const [qtdNova, setQtdNova] = useState('');
@@ -1447,7 +1455,7 @@ export function CamposEstruturaChicote({ item, currentUser }: any) {
     carregar();
   };
 
-  const remover = async (m: any) => {
+  const remover = async (m: MaterialDoChicote) => {
     if (!await confirmar(`Remover "${m.material?.nome || 'este material'}" da estrutura deste chicote?`)) return;
     const r = await removerMaterialChicote(m.id);
     if (r?.erro) { alert('Não foi possível remover: ' + r.erro); return; }
@@ -1532,14 +1540,15 @@ export function CamposEstruturaChicote({ item, currentUser }: any) {
 // ─────────────────────────────────────────────────────────────────────────────
 // `chave` identifica a linha: a retirada registrada pela metade tira da lista só as linhas que saíram (7.x, 15/10/2026), e para isso a linha precisa de um nome que não mude quando a pessoa digita
 let contadorLinhaRetirada = 0;
-const linhaRetiradaVazia = () => ({ chave: ++contadorLinhaRetirada, item: null as any, quantidade: '' });
+type LinhaDeRetirada = { chave: number; item: ItemCadastro | null; quantidade: string };
+const linhaRetiradaVazia = () => ({ chave: ++contadorLinhaRetirada, item: null as ItemCadastro | null, quantidade: '' });
 
-export function ModalRetirada({ currentUser, onClose, onFeito }: any) {
-  const [linhas, setLinhas] = useState<any[]>([linhaRetiradaVazia()]);
+export function ModalRetirada({ currentUser, onClose, onFeito }: { currentUser?: UsuarioLogado | null; onClose: () => void; onFeito: () => void }) {
+  const [linhas, setLinhas] = useState<LinhaDeRetirada[]>([linhaRetiradaVazia()]);
   const [quemRetirou, setQuemRetirou] = useState('');
   const [observacoes, setObservacoes] = useState('');
   const [salvando, setSalvando] = useState(false);
-  const [disponiveis, setDisponiveis] = useState<any[]>([]);
+  const [disponiveis, setDisponiveis] = useState<ItemCadastro[]>([]);
   // PARA ONDE FOI O MATERIAL (28/09/2026)
   //
   // Saber quem levou não diz para que serviu. Sem isso, o material que sai
@@ -1550,8 +1559,8 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: any) {
   // Continua opcional: material de uso geral (fita, pano, parafuso avulso)
   // sai sem destino, como sempre saiu.
   const [destino, setDestino] = useState<'nenhum' | 'op' | 'centro'>('nenhum');
-  const [opls, setOpls] = useState<any[]>([]);
-  const [centros, setCentros] = useState<any[]>([]);
+  const [opls, setOpls] = useState<Opl[]>([]);
+  const [centros, setCentros] = useState<Record<string, any>[]>([]); // any-ok: linha de centros_custo lida só por nome (código, nome, vigência)
   const [oplId, setOplId] = useState('');
   const [centroId, setCentroId] = useState('');
 
@@ -1603,7 +1612,7 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: any) {
   };
   useEffect(() => { carregarItens(); }, []);
 
-  const set = (i: number, patch: any) => setLinhas(ls => ls.map((l, j) => j === i ? { ...l, ...patch } : l));
+  const set = (i: number, patch: Partial<LinhaDeRetirada>) => setLinhas(ls => ls.map((l, j) => j === i ? { ...l, ...patch } : l));
   const preenchidas = linhas.filter(l => l.item && num(l.quantidade) > 0);
 
   /** Confere antes de gravar: valida o que é obrigatório e abre a revisão. */
@@ -1612,7 +1621,7 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: any) {
     if (!preenchidas.length) { alert('Informe ao menos um item e a quantidade.'); return; }
     if (destino === 'op' && !oplId) { alert('Escolha a OP para onde o material foi.'); return; }
     if (destino === 'centro' && !centroId) { alert('Escolha o centro de custo.'); return; }
-    const repetidos = preenchidas.map(l => l.item.id).filter((id, i, a) => a.indexOf(id) !== i);
+    const repetidos = preenchidas.map(l => l.item!.id).filter((id, i, a) => a.indexOf(id) !== i);
     if (repetidos.length) {
       const nomes = [...new Set(repetidos)].map(id => disponiveis.find(d => d.id === id)?.nome).join(', ');
       if (!confirm(`O mesmo item aparece em mais de uma linha (${nomes}).\n\nAs quantidades vão somar. Seguir assim?`)) return;
@@ -1626,21 +1635,21 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: any) {
     const negativos: string[] = [];
     const pedidos: string[] = [];
     const semReposicao: string[] = [];
-    const registradas: any[] = [];
+    const registradas: Livre[] = [];
     const vinculo = vinculoDaRetirada();
     for (const l of preenchidas) {
       const r = await movimentarEstoque({
-        itemId: l.item.id, tipo: 'saida', quantidade: l.quantidade,
+        itemId: l.item!.id, tipo: 'saida', quantidade: l.quantidade,
         motivo: MOTIVO.RETIRADA, observacoes: observacoes.trim() || null,
         vinculo, retiradoPor: quemRetirou.trim(), currentUser,
       });
-      if (r?.erro) { falhas.push(`${l.item.nome}: ${r.erro}`); continue; }
+      if (r?.erro) { falhas.push(`${l.item!.nome}: ${r.erro}`); continue; }
       // 7.x (15/10/2026): o item que deixou de ser controlado entre a lista e o registro volta "ignorado" — nada foi movimentado, mas passava por registrado
-      if (r?.ignorado) { falhas.push(`${l.item.nome}: o item não está mais sob controle de estoque — nada foi movimentado`); continue; }
+      if (r?.ignorado) { falhas.push(`${l.item!.nome}: o item não está mais sob controle de estoque — nada foi movimentado`); continue; }
       registradas.push(l);
-      if (r?.negativo) negativos.push(`${l.item.nome} (saldo ${fmtQtd(r.saldo_depois)})`);
-      if (r?.requisicao?.criada) pedidos.push(`${l.item.nome}: ${fmtQtd(r.requisicao.quantidade)} → ${paraQuem(r.requisicao)}`);
-      avisosDaReposicao(r).forEach(a => semReposicao.push(`${l.item.nome}: ${a}`));
+      if (r?.negativo) negativos.push(`${l.item!.nome} (saldo ${fmtQtd(r.saldo_depois)})`);
+      if (r?.requisicao?.criada) pedidos.push(`${l.item!.nome}: ${fmtQtd(r.requisicao.quantidade)} → ${paraQuem(r.requisicao)}`);
+      avisosDaReposicao(r).forEach(a => semReposicao.push(`${l.item!.nome}: ${a}`));
     }
     setSalvando(false);
     setConferindo(false);
@@ -1682,7 +1691,7 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: any) {
         <label className="acn-label">Para onde foi</label>
         <div className="acn-est-mr-chips">
           {[{ v: 'nenhum', r: 'Uso geral' }, { v: 'op', r: 'Uma OP' }, { v: 'centro', r: 'Centro de custo' }].map(o => (
-            <Botao key={o.v} type="button" onClick={() => setDestino(o.v as any)}
+            <Botao key={o.v} type="button" onClick={() => setDestino(o.v as typeof destino)}
               className={'acn-est-b ' + ('acn-est-mr-chip' + (destino === o.v ? ' on' : ''))}>
               {o.r}
             </Botao>
@@ -1798,17 +1807,17 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: any) {
                 </thead>
                 <tbody>
                   {preenchidas.map((l, i) => {
-                    const saldo = num(l.item.estoque_atual);
+                    const saldo = num(l.item!.estoque_atual);
                     const sai = num(l.quantidade);
                     const fica = saldo - sai;
-                    const minimo = l.item.estoque_minimo == null ? null : num(l.item.estoque_minimo);
+                    const minimo = l.item!.estoque_minimo == null ? null : num(l.item!.estoque_minimo);
                     return (
                       <tr className="acn-est-tr" key={i}>
                         <td>
-                          {l.item.codigo ? <b>{l.item.codigo}</b> : null} {l.item.nome}
+                          {l.item!.codigo ? <b>{l.item!.codigo}</b> : null} {l.item!.nome}
                         </td>
                         <td className="acn-est-td-forte">
-                          −{fmtQtd(sai)} {l.item.unidade || 'UN'}
+                          −{fmtQtd(sai)} {l.item!.unidade || 'UN'}
                         </td>
                         <td className="acn-est-mr-td-saldo">{fmtQtd(saldo)}</td>
                         <td className={'acn-est-mr-fica ' + (fica < 0 ? 'neg' : (minimo != null && fica <= minimo) ? 'min' : 'ok')}>
@@ -1821,13 +1830,13 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: any) {
                 </tbody>
               </table>
 
-              {preenchidas.some(l => num(l.item.estoque_atual) - num(l.quantidade) < 0) && (
+              {preenchidas.some(l => num(l.item!.estoque_atual) - num(l.quantidade) < 0) && (
                 <div className="acn-est-mr-aviso-neg">
                   Algum saldo vai ficar negativo. Isso é permitido — só quer dizer que a prateleira
                   tinha mais do que o sistema achava. Vale fazer uma contagem depois.
                 </div>
               )}
-              {preenchidas.some(l => { const m = l.item.estoque_minimo; return m != null && num(l.item.estoque_atual) - num(l.quantidade) <= num(m); }) && (
+              {preenchidas.some(l => { const m = l.item!.estoque_minimo; return m != null && num(l.item!.estoque_atual) - num(l.quantidade) <= num(m); }) && (
                 <div className="acn-est-mr-aviso-min">
                   Item chegando no mínimo: a reposição vai ser pedida ao Compras sozinha ao confirmar.
                 </div>
@@ -1864,14 +1873,14 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: any) {
  * material de uma OP específica, que vai direto para o kit; este trata de
  * reposição de prateleira, que não tem OP nenhuma amarrada.
  */
-export function PainelFabricacaoRecebimento({ currentUser, onCreditou }: any) {
-  const [fila, setFila] = useState<any[]>([]);
-  const [conferindo, setConferindo] = useState<any>(null);
+export function PainelFabricacaoRecebimento({ currentUser, onCreditou }: { currentUser?: UsuarioLogado | null; onCreditou: () => void }) {
+  const [fila, setFila] = useState<DemandaDoSetor[]>([]);
+  const [conferindo, setConferindo] = useState<DemandaDoSetor | null>(null);
   const [qtd, setQtd] = useState('');
   const [salvando, setSalvando] = useState(false);
   // Estrutura do chicote (Etapa 9): mostra ANTES de confirmar o que também vai
   // ser descontado, na mesma proporção da quantidade digitada.
-  const [estrutura, setEstrutura] = useState<any[]>([]);
+  const [estrutura, setEstrutura] = useState<MaterialDoChicote[]>([]);
   const [erroEstrutura, setErroEstrutura] = useState('');
   const [erroFila, setErroFila] = useState('');
   const pode = podeGerirEstoque(currentUser);
@@ -1884,10 +1893,10 @@ export function PainelFabricacaoRecebimento({ currentUser, onCreditou }: any) {
   useEffect(() => { recarregar(); }, []);
 
   // a quantidade vai para o campo com vírgula ("0,125"): com ponto, o mesmo número seria lido como milhar
-  const textoDaQuantidade = (v: any) => (v == null ? '' : String(v).replace('.', ','));
-  const abrir = async (d: any) => {
+  const textoDaQuantidade = (v: unknown) => (v == null ? '' : String(v).replace('.', ','));
+  const abrir = async (d: DemandaDoSetor) => {
     setQtd(textoDaQuantidade(d.quantidade_produzida ?? d.quantidade));
-    const lida = await lerMateriaisDoChicote(d.item_id);
+    const lida = await lerMateriaisDoChicote(d.item_id!);
     setErroEstrutura(lida.erro);
     setEstrutura(lida.erro ? [] : lida.materiais);
     setConferindo(d);
@@ -1902,7 +1911,7 @@ export function PainelFabricacaoRecebimento({ currentUser, onCreditou }: any) {
     const n = lidaQtd.valor || 0;
     if (n <= 0) { alert('Informe quanto chegou de verdade.'); return; }
     setSalvando(true);
-    const r = await creditarFabricacaoRecebida({ demanda: conferindo, quantidade: n, currentUser });
+    const r = await creditarFabricacaoRecebida({ demanda: conferindo!, quantidade: n, currentUser });
     setSalvando(false);
     if (r?.erro) { alert('Não foi possível creditar: ' + r.erro); return; }
     if (r?.ignorado) { alert('Este item não está mais sob controle de estoque. Nada foi movimentado.'); return; }
@@ -1911,7 +1920,7 @@ export function PainelFabricacaoRecebimento({ currentUser, onCreditou }: any) {
     if (r?.avisoMarcacao) msg += `\n\n⚠️ O saldo subiu, mas a demanda não saiu da fila: ${r.avisoMarcacao}`;
     if (r?.requisicoesEstrutura?.length) {
       msg += `\n\nMaterial da estrutura também no mínimo, já pedi:\n`
-        + r.requisicoesEstrutura.map((q: any) => `• ${q.material} — ${paraQuem(q)}`).join('\n');
+        + r.requisicoesEstrutura.map((q: Livre) => `• ${q.material} — ${paraQuem(q)}`).join('\n');
     }
     if (r?.avisosEstrutura?.length) {
       msg += `\n\n⚠️ Não deu para descontar todo o material da estrutura:\n` + r.avisosEstrutura.join('\n');
@@ -2012,18 +2021,18 @@ export function PainelFabricacaoRecebimento({ currentUser, onCreditou }: any) {
 }
 
 /** Janela das categorias do estoque (Almoxarifado): criar, renomear, mudar a ordem e apagar. Apagar uma categoria não apaga item nenhum: os itens dela ficam "sem categoria". */
-function ModalCategoriasEstoque({ categorias, itens, currentUser, onClose, onMudou }: any) {
+function ModalCategoriasEstoque({ categorias, itens, currentUser, onClose, onMudou }: { categorias: CategoriaEstoque[]; itens: ItemCadastro[]; currentUser?: UsuarioLogado | null; onClose: () => void; onMudou: () => void }) {
   const [novo, setNovo] = useState('');
   const [editando, setEditando] = useState<{ id: string; nome: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const nomeJaExiste = (nome: string, ignorarId?: string) => categorias.some((c: any) => c.id !== ignorarId && c.nome.trim().toLowerCase() === nome.trim().toLowerCase());
+  const nomeJaExiste = (nome: string, ignorarId?: string) => categorias.some((c) => c.id !== ignorarId && c.nome.trim().toLowerCase() === nome.trim().toLowerCase());
 
   const criar = async () => {
     const nome = novo.trim();
     if (!nome) return;
     if (nomeJaExiste(nome)) { alert('Já existe uma categoria com esse nome.'); return; }
     setOcupado(true);
-    const ordem = Math.max(0, ...categorias.map((c: any) => c.ordem || 0)) + 1;
+    const ordem = Math.max(0, ...categorias.map((c) => c.ordem || 0)) + 1;
     const { error } = await supabase.from('estoque_categorias').insert([{ nome, ordem, criado_por_nome: currentUser?.nome || currentUser?.email || null }]);
     setOcupado(false);
     if (error) { alert('Não foi possível criar a categoria: ' + error.message); return; }
@@ -2052,8 +2061,8 @@ function ModalCategoriasEstoque({ categorias, itens, currentUser, onClose, onMud
     if (r1.error || r2.error) { alert('Não foi possível mudar a ordem: ' + (r1.error || r2.error)!.message); }
     onMudou();
   };
-  const apagar = async (c: any) => {
-    const n = itens.filter((i: any) => i.categoria_estoque_id === c.id).length;
+  const apagar = async (c: CategoriaEstoque) => {
+    const n = itens.filter((i) => i.categoria_estoque_id === c.id).length;
     if (!await confirmar(`Apagar a categoria "${c.nome}"?\n\n${n ? `${n} item(ns) dela ficam sem categoria (nenhum item é apagado).` : 'Nenhum item usa esta categoria.'}`)) return;
     setOcupado(true);
     const { error } = await supabase.from('estoque_categorias').delete().eq('id', c.id);
@@ -2070,7 +2079,7 @@ function ModalCategoriasEstoque({ categorias, itens, currentUser, onClose, onMud
           Só para organizar a lista de itens sob controle (não é a categoria fiscal do cadastro de itens). A categoria de cada item é escolhida na própria lista.
         </div>
         {categorias.length === 0 && <div className="acn-empty">Nenhuma categoria ainda. Crie a primeira abaixo.</div>}
-        {categorias.map((c: any, idx: number) => (
+        {categorias.map((c, idx: number) => (
           <div className="acn-est-mc-linha" key={c.id}>
             {editando?.id === c.id ? (<>
               <input className="acn-input acn-est-cresce" autoFocus value={editando!.nome} onChange={e => setEditando({ id: c.id, nome: e.target.value })}
@@ -2078,7 +2087,7 @@ function ModalCategoriasEstoque({ categorias, itens, currentUser, onClose, onMud
               <Botao className="acn-est-b acn-est-bt verde" disabled={ocupado} onClick={renomear}>Salvar</Botao>
               <Botao className="acn-est-b acn-est-bt cinza" onClick={() => setEditando(null)}>Cancelar</Botao>
             </>) : (<>
-              <span className="acn-est-mc-nome">{c.nome} <span className="acn-est-mc-qtd">· {itens.filter((i: any) => i.categoria_estoque_id === c.id).length} itens</span></span>
+              <span className="acn-est-mc-nome">{c.nome} <span className="acn-est-mc-qtd">· {itens.filter((i) => i.categoria_estoque_id === c.id).length} itens</span></span>
               <Botao className="acn-est-b acn-est-mc-icone" title="Subir" aria-label={'Subir ' + c.nome} disabled={ocupado || idx === 0} onClick={() => mover(idx, -1)}>▲</Botao>
               <Botao className="acn-est-b acn-est-mc-icone" title="Descer" aria-label={'Descer ' + c.nome} disabled={ocupado || idx === categorias.length - 1} onClick={() => mover(idx, 1)}>▼</Botao>
               <Botao className="acn-est-b acn-est-mc-icone" title="Renomear" aria-label={'Renomear ' + c.nome} onClick={() => setEditando({ id: c.id, nome: c.nome })}>✎</Botao>
@@ -2099,25 +2108,25 @@ function ModalCategoriasEstoque({ categorias, itens, currentUser, onClose, onMud
   );
 }
 
-export function PainelEstoque({ currentUser }: any) {
-  const [itens, setItens] = useState<any[]>([]);
+export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | null }) {
+  const [itens, setItens] = useState<ItemCadastro[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [busca, setBusca] = useState('');
-  const [contando, setContando] = useState<any>(null);   // item em contagem
+  const [contando, setContando] = useState<ItemCadastro | null>(null);   // item em contagem
   const [valorContagem, setValorContagem] = useState('');
   const [obsContagem, setObsContagem] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [procurarNovo, setProcurarNovo] = useState('');
-  const [achados, setAchados] = useState<any[]>([]);
+  const [achados, setAchados] = useState<ItemCadastro[]>([]);
   const [retirando, setRetirando] = useState(false);
   const [varrendo, setVarrendo] = useState(false);
-  const [definindo, setDefinindo] = useState<any>(null);   // item ajustando mínimo/ideal
+  const [definindo, setDefinindo] = useState<ItemCadastro | null>(null);   // item ajustando mínimo/ideal
   const [formLimites, setFormLimites] = useState({ minimo: '', ideal: '' });
-  const [movimentos, setMovimentos] = useState<any[]>([]);
+  const [movimentos, setMovimentos] = useState<MovimentoEstoque[]>([]);
   const [verExtrato, setVerExtrato] = useState(false);
   const [reservas, setReservas] = useState<Map<string, number>>(new Map());
   // Categorias do estoque (pedido do usuário em 07/10/2026): lista própria do Almoxarifado, separada da categoria fiscal do cadastro de itens.
-  const [categorias, setCategorias] = useState<any[]>([]);
+  const [categorias, setCategorias] = useState<CategoriaEstoque[]>([]);
   const [erroCategorias, setErroCategorias] = useState('');
   const [filtroCat, setFiltroCat] = useState('');          // '' = todas · 'sem' = sem categoria · senão o id da categoria
   const [gerindoCats, setGerindoCats] = useState(false);
@@ -2140,7 +2149,7 @@ export function PainelEstoque({ currentUser }: any) {
     const { data, error: errMov } = await supabase.from('estoque_movimentos')
       .select('id,item_nome,tipo,quantidade,saldo_depois,motivo,retirado_por_nome,vinculo_descricao,criado_por_nome,criado_em')
       .order('criado_em', { ascending: false }).limit(15);
-    if (errMov) falhou.extrato = errMov.message; else setMovimentos(data || []);
+    if (errMov) falhou.extrato = errMov.message; else setMovimentos((data || []) as unknown as MovimentoEstoque[]);
     setErroLeitura(falhou);
     setCarregando(false);
   };
@@ -2207,7 +2216,7 @@ export function PainelEstoque({ currentUser }: any) {
       return;
     }
     const { error } = await supabase.from('cadastro_itens')
-      .update({ estoque_minimo: min, estoque_ideal: ideal }).eq('id', definindo.id);
+      .update({ estoque_minimo: min, estoque_ideal: ideal }).eq('id', definindo!.id);
     if (error) { alert('Não foi possível salvar: ' + error.message); return; }
     setDefinindo(null);
     recarregar();
@@ -2233,7 +2242,7 @@ export function PainelEstoque({ currentUser }: any) {
     if (valorContagem === '' || !Number.isFinite(Number(valorContagem)) || Number(valorContagem) < 0) { alert('Informe a quantidade contada.'); return; }
     setSalvando(true);
     const r = await movimentarEstoque({
-      itemId: contando.id, tipo: 'contagem', quantidade: valorContagem,
+      itemId: contando!.id, tipo: 'contagem', quantidade: valorContagem,
       motivo: MOTIVO.CONTAGEM, observacoes: obsContagem.trim() || null, currentUser,
     });
     setSalvando(false);
@@ -2255,7 +2264,7 @@ export function PainelEstoque({ currentUser }: any) {
   };
 
   // Muda a categoria de estoque de um item (só quem gere o estoque). Confere o erro e só atualiza a tela se gravou.
-  const trocarCategoria = async (item: any, categoriaId: string) => {
+  const trocarCategoria = async (item: ItemCadastro, categoriaId: string) => {
     const novo = categoriaId || null;
     const { error } = await supabase.from('cadastro_itens').update({ categoria_estoque_id: novo }).eq('id', item.id);
     if (error) { alert('Não foi possível trocar a categoria: ' + error.message); return; }
