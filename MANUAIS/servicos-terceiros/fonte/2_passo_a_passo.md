@@ -123,7 +123,7 @@ Estes passos aparecem em dois lugares: no menu **⋯** do cartão (os de voltar 
 1. Abra o serviço (ou o grupo de carros) e, na caixa **Pagamento ao prestador**, clique em **Pedir pagamento · R$ …**.
 2. A janela já vem preenchida: **Favorecido (quem recebe) \***, **CNPJ ou CPF** (do cadastro do prestador).
 3. Escolha o **Tipo de custo**, o **Vencimento \***, a **Forma de pagamento** e escreva os **Dados para pagar** (chave Pix, linha digitável do boleto, banco e conta) e as **Observações**.
-4. Se quiser, clique em **Anexar arquivos** e escolha a **nota fiscal**, a **planilha de controle** ou qualquer outro arquivo (até 10 arquivos de 20 MB; dá para tirar um da lista antes de pedir). Eles vão para a demanda do Financeiro, onde o Financeiro os abre.
+4. Se quiser, clique em **Anexar arquivos** (fica no alto da janela, logo abaixo do resumo, tanto no pedido de um serviço quanto no de vários marcados) e escolha a **nota fiscal**, a **planilha de controle** ou qualquer outro arquivo (até 10 arquivos de 20 MB; dá para tirar um da lista antes de pedir). Eles vão para a demanda do Financeiro, onde o Financeiro os abre.
 5. Clique em **Pedir ao Financeiro**.
 
 > **Atenção:** o pedido é gravado primeiro e os arquivos sobem em seguida. Se algum arquivo não subir, o pedido **fica feito** e o sistema mostra, em vermelho, quais arquivos faltaram: abra a demanda no Financeiro (aba Demandas) e anexe por lá.

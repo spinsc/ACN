@@ -63,7 +63,7 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
           <div className="acn-terc-resumo">{resumoDosServicos(servicos, tipoDe)}</div>
           {/* 01/12/2026: o prestador emite UMA nota por período com vários serviços de várias OPs; a janela mostra o que entra no pedido, OP por OP, para conferir contra a nota */}
           {varios && (
-            <details className="acn-terc-lote-lista" open={servicos.length <= 12}>
+            <details className="acn-terc-lote-lista" open={servicos.length <= 4}>   {/* 01/12/2026: com muitos serviços a lista vem fechada, para o campo de arquivos não ficar escondido embaixo */}
               <summary>{servicos.length} serviços em {ligacoes.length || 1} {ligacoes.length === 1 ? 'OP' : 'OPs ou OS'}{verV ? ` · ${reaisDoServico(total)}` : ''}</summary>
               <ul className="acn-terc-det-lista">
                 {[...(servicos as ServicoDeTerceiro[])].sort((a, b) => String(a.ligacao_rotulo || a.numero).localeCompare(String(b.ligacao_rotulo || b.numero), 'pt-BR', { numeric: true })).map((s) => (
@@ -76,6 +76,26 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
             O pedido abre UMA demanda no Financeiro (aba Demandas), já ligada a {ligacoes.length ? ligacoes.slice(0, 3).join(', ') + (ligacoes.length > 3 ? ' e outras' : '') : 'este serviço'}.
             {verV ? ` O valor é a soma dos valores finais: ${reaisDoServico(total)}${varios ? ` (${servicos.length} serviços)` : ''}.` : ' O valor é a soma dos valores finais dos serviços e vai sozinho ao Financeiro.'}
           </p>
+          {/* 01/12/2026: os arquivos ficam no alto, junto do resumo do pedido: embaixo do formulário comprido o botão passava despercebido (visto no pedido de vários serviços) */}
+          <div className="acn-terc-campo"><span className="acn-label">Arquivos (nota fiscal, planilha de controle…)</span>
+            <label className="acn-b acn-b-secundario acn-b-p acn-flx-anexar">
+              <input type="file" multiple className="acn-cmp-oculto" aria-label="Anexar arquivos ao pedido"
+                onChange={e => { const novos = Array.from(e.target.files || []); if (novos.length) setArquivos(a => [...a, ...novos]); e.target.value = ''; }} />
+              📎 Anexar arquivos
+            </label>
+            <span className="acn-ajuda acn-flx-anexar-dica">Até {LIMITE_DE_ARQUIVOS_DO_PEDIDO} arquivos de {LIMITE_DO_ARQUIVO_MB} MB. Vão para a demanda do Financeiro.</span>
+            {arquivos.length > 0 && (
+              <div className="acn-flx-arquivos">
+                {arquivos.map((a, i) => (
+                  <div key={`${a.name}-${a.size}-${i}`} className="acn-flx-arquivo">
+                    <span className="acn-flx-arquivo-nome" title={a.name}>📄 {a.name}</span>
+                    <span className="acn-ajuda">{a.size >= 1048576 ? `${(a.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(a.size / 1024))} KB`}</span>
+                    <Botao pequeno variante="discreto" icone={mdiClose} aria-label={`Tirar ${a.name} da lista`} disabled={ocupado} onClick={() => setArquivos(l => l.filter((_, j) => j !== i))} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-pg-fav">Favorecido (quem recebe) *</label>
             <input id="terc-pg-fav" className="acn-input" value={f.favorecido} onChange={e => set('favorecido', e.target.value)} autoFocus />
           </div>
@@ -102,25 +122,6 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
           </div>
           <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-pg-obs">Observações</label>
             <input id="terc-pg-obs" className="acn-input" value={f.observacao} onChange={e => set('observacao', e.target.value)} placeholder="Combinado com o prestador…" />
-          </div>
-          <div className="acn-terc-campo"><span className="acn-label">Arquivos (nota fiscal, planilha de controle…)</span>
-            <label className="acn-b acn-b-secundario acn-b-p acn-flx-anexar">
-              <input type="file" multiple className="acn-cmp-oculto" aria-label="Anexar arquivos ao pedido"
-                onChange={e => { const novos = Array.from(e.target.files || []); if (novos.length) setArquivos(a => [...a, ...novos]); e.target.value = ''; }} />
-              📎 Anexar arquivos
-            </label>
-            <span className="acn-ajuda acn-flx-anexar-dica">Até {LIMITE_DE_ARQUIVOS_DO_PEDIDO} arquivos de {LIMITE_DO_ARQUIVO_MB} MB. Vão para a demanda do Financeiro.</span>
-            {arquivos.length > 0 && (
-              <div className="acn-flx-arquivos">
-                {arquivos.map((a, i) => (
-                  <div key={`${a.name}-${a.size}-${i}`} className="acn-flx-arquivo">
-                    <span className="acn-flx-arquivo-nome" title={a.name}>📄 {a.name}</span>
-                    <span className="acn-ajuda">{a.size >= 1048576 ? `${(a.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(a.size / 1024))} KB`}</span>
-                    <Botao pequeno variante="discreto" icone={mdiClose} aria-label={`Tirar ${a.name} da lista`} disabled={ocupado} onClick={() => setArquivos(l => l.filter((_, j) => j !== i))} />
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
         </div>
