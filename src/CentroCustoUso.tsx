@@ -235,7 +235,7 @@ export function ModalComprasSemCentro({ currentUser, onClose, onGravou }: any) {
   };
 
   return (
-    <div className="modal-overlay" style={{ zIndex: 2600 }} onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
+    <div className="modal-overlay acn-cc-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
       <div className="modal-box acn-modal-cadastro acn-cc-sem" role="dialog" aria-label="Compras sem centro de custo">
         <div className="acn-modal-cab"><span className="modal-title">Compras sem centro de custo</span></div>
         <div className="acn-modal-corpo">

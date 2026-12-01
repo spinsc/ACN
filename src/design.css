@@ -1766,6 +1766,12 @@ html body .acn-cmp-area-i { font-style: italic; }
 
 /* ── Compras · 12e21 (07/10/2026): as janelas e os avisos do fluxo (ComprasFluxo) ── */
 html body .modal-overlay.acn-flx-overlay { z-index: 2600; }
+
+/* ── Centros de custo · 12e101 (30/11/2026): a altura das janelas de centro de custo (e da lista de tipos, `ListaConfiguravel`) saiu do `style` solto.
+   2600 fica acima das telas do Financeiro e das janelas de Compras abertas por baixo (2000 a 2300); a edição de despesa recorrente (2700) abre POR CIMA da lista
+   de recorrentes (2600), por isso é a variante `-sobre`. Os valores são os de antes: nenhuma janela mudou de altura. ── */
+html body .modal-overlay.acn-cc-overlay { z-index: 2600; }
+html body .modal-overlay.acn-cc-overlay.acn-cc-overlay-sobre { z-index: 2700; }
 html body .modal-box.acn-modal-cadastro.acn-flx-jan { width: min(var(--acn-flx-larg, 520px), 95vw); max-width: var(--acn-flx-larg, 520px); max-height: 90vh; }
 .acn-flx-jan .acn-modal-cab { flex-direction: column; align-items: flex-start; gap: 2px; }
 .acn-flx-corpo { display: block; overflow-y: auto; }
