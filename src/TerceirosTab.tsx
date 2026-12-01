@@ -41,36 +41,54 @@ import { ModeloDoContrato } from './TerceirosModeloContrato';
 import { RelatorioDeTerceiros } from './TerceirosRelatorioTela';
 import { diaCompleto } from './TerceirosPecas';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { ServicoDeTerceiro, MovimentoDoServico, FiltrosDeTerceiros, CartaoDoQuadro } from './TerceirosFluxo';
+import type { TipoDeServico, PrestadorDeTerceiros } from './TerceirosModelo';
+import type { OrdemDeServico, RespostaDaOrdem, LeituraDeOrdens } from './TerceirosOrdens';
+import type { LeituraDeSaidas } from './TerceirosVistoria';
+import type { LeituraDeDemandas, PagamentoPedido } from './TerceirosPagamento';
+import type { ConfigDoContrato } from './TerceirosConfig';
+import type { SaidaDaVistoria } from './TerceirosVistoria';
+import type { VeiculoDaLigacao } from './TerceirosServicos';
+
+/** uma leitura guardada na tela: a lista, o erro de leitura (nunca "lista vazia") e se já foi lida */
+type Lido<T> = { lista: T[]; erro: string | null; lido: boolean };
+type ServicosLidos = Lido<ServicoDeTerceiro> & { escondidos: number | null | undefined; desde: string | null };
+type MapaLido<V> = { mapa: Map<string, V>; erro: string | null; lido: boolean };
+type PedidoDeImpressao = { tipo: string; servicos: ServicoDeTerceiro[]; ordem: OrdemDeServico | null };
+/** o recado que outra tela deixa em `window.__acnDeepLink` para abrir um registro (ver `useNavegacao.ts`) */
+type RecadoDeAbrir = { contexto?: string; contextoId?: string | number; [campo: string]: unknown };
+type JanelaComRecado = { __acnDeepLink?: RecadoDeAbrir | null };
+type VeiculosLidos = { mapa: Record<string, VeiculoDaLigacao>; erro: string | null; lido: boolean };
 import './terceiros.css';
 
-const VAZIO = { lista: [] as any[], erro: null as string | null, lido: false };
-const SERVICOS_VAZIOS = { lista: [] as any[], erro: null as string | null, lido: false, escondidos: 0, desde: null as string | null };
-const CONFIG_VAZIA = { config: null, erro: null as string | null, lido: false };
+const VAZIO = { lista: [] as never[], erro: null as string | null, lido: false };
+const SERVICOS_VAZIOS: ServicosLidos = { lista: [], erro: null as string | null, lido: false, escondidos: 0, desde: null as string | null };
+const CONFIG_VAZIA: { config: ConfigDoContrato | null; erro: string | null; lido: boolean } = { config: null, erro: null as string | null, lido: false };
 const CHAVE_DA_VISAO = 'acn_terceiros_visao';
 const UM_MINUTO = 60000;   // a regra do custo do banco: uma consulta por minuto por tela, no máximo (CLAUDE.md, "Custo do banco")
 
 const VISOES_DOS_SERVICOS = ['quadro', 'agenda', 'lista'];   // as três visões dos serviços (as outras abas são cadastros)
-const LEITURA_VAZIA = { mapa: new Map<string, any>(), erro: null as string | null, lido: false };   // o que se sabe das demandas de pagamento e das saídas da vistoria ligadas aos serviços (T5)
+const LEITURA_VAZIA = { mapa: new Map<string, never>(), erro: null as string | null, lido: false };   // o que se sabe das demandas de pagamento e das saídas da vistoria ligadas aos serviços (T5)
 
 /**
  * T5 (23/11/2026): o que ler de novo das demandas de pagamento e das saídas da vistoria. Na leitura completa (a primeira, "Atualizar", "Mostrar todos") são todas; na atualização de minuto em minuto
  * só as que ainda podem mudar (a demanda ainda aberta, a saída que ainda não voltou) ou que a tela ainda não conhece: o pagamento concluído e a saída que voltou não mudam mais, e
  * a regra do custo do banco (CLAUDE.md) é no máximo uma consulta por minuto por tela sem motivo escrito: este é o motivo.
  */
-const idsParaLer = (ids: any[], conhecidos: Map<string, any>, encerrado: (v: any) => boolean, tudo: boolean): string[] => {
+const idsParaLer = <V,>(ids: (string | null | undefined)[], conhecidos: Map<string, V>, encerrado: (v: V) => boolean, tudo: boolean): string[] => {
   const unicos = [...new Set(ids.filter(Boolean))] as string[];
-  return tudo ? unicos : unicos.filter(id => !conhecidos.has(id) || !encerrado(conhecidos.get(id)));
+  return tudo ? unicos : unicos.filter(id => !conhecidos.has(id) || !encerrado(conhecidos.get(id)!));
 };
 /** Junta o que a leitura trouxe ao que a tela já sabia. Leitura recusada mantém o de antes e guarda o erro; o que foi pedido e não voltou (demanda apagada) sai do mapa. */
-const mesclarLeitura = (antes: any, lida: any, pedidos: string[], tudo: boolean) => {
+const mesclarLeitura = <V,>(antes: MapaLido<V>, lida: { mapa: Map<string, V>; erro: string | null }, pedidos: string[], tudo: boolean): MapaLido<V> => {
   if (lida.erro) return { mapa: antes.mapa, erro: lida.erro, lido: true };
-  const mapa = tudo ? new Map<string, unknown>() : new Map<string, unknown>(antes.mapa);
+  const mapa = tudo ? new Map<string, V>() : new Map<string, V>(antes.mapa);
   for (const id of pedidos) mapa.delete(id);
   for (const [id, v] of lida.mapa) mapa.set(id, v);
   return { mapa, erro: null, lido: true };
 };
 /** Nada a ler desta vez: a leitura completa zera o que se sabia; a de minuto em minuto só tira o erro de antes (o que está guardado já é o último estado de cada um). */
-const semNadaParaLer = (antes: any, tudo: boolean) => (tudo ? { mapa: new Map<string, any>(), erro: null, lido: true } : (antes.erro || !antes.lido ? { ...antes, erro: null, lido: true } : antes));
+const semNadaParaLer = <V,>(antes: MapaLido<V>, tudo: boolean): MapaLido<V> => (tudo ? { mapa: new Map<string, V>(), erro: null, lido: true } : (antes.erro || !antes.lido ? { ...antes, erro: null, lido: true } : antes));
 
 /** A última visão que a pessoa usou (Quadro, Agenda ou Lista); o módulo abre sempre no Quadro quando não há nada guardado. O armazenamento pode falhar: aí vale o Quadro. */
 function visaoGuardada(): string {
@@ -80,44 +98,44 @@ function guardarVisao(v: string) {
   try { localStorage.setItem(CHAVE_DA_VISAO, v); } catch { /* sem armazenamento: na próxima vez abre no Quadro */ }
 }
 
-const fraseDoAgendamento = (linhas: any[], statusAntes: string): string => {
+const fraseDoAgendamento = (linhas: ServicoDeTerceiro[], statusAntes: string): string => {
   const d = linhas[0];
   const varios = linhas.length > 1;
   const verbo = statusAntes === 'agendado' ? (varios ? 'reagendados' : 'reagendado') : (varios ? 'agendados' : 'agendado');
   return `${descreverNumeros(linhas)} ${verbo} para ${diaCompleto(d.data_agendada)}, ${rotuloDoPeriodo(d.periodo).toLowerCase()}.`;
 };
-const fraseDaConclusao = (linhas: any[]): string => `${descreverNumeros(linhas)} dado${linhas.length > 1 ? 's' : ''} como realizado${linhas.length > 1 ? 's' : ''}.`;
+const fraseDaConclusao = (linhas: ServicoDeTerceiro[]): string => `${descreverNumeros(linhas)} dado${linhas.length > 1 ? 's' : ''} como realizado${linhas.length > 1 ? 's' : ''}.`;
 
 export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLogado }) {
   // 26/11/2026 (Fase 4 do plano de endereços): a aba aberta mora também no endereço (`#/terceiros/agenda`; `#/terceiros` é o Quadro). Sem a aba no endereço, a tela abre na última visão que a pessoa usou (`visaoGuardada`), como sempre.
   const [aba, setAba] = useAbaNoEndereco({ tela: 'terceiros', inicial: visaoGuardada });
-  const [tipos, setTipos] = useState<any>(VAZIO);
-  const [prestadores, setPrestadores] = useState<any>(VAZIO);
-  const [servicos, setServicos] = useState<any>(SERVICOS_VAZIOS);
-  const [ordens, setOrdens] = useState<any>(VAZIO);
-  const [config, setConfig] = useState<any>(CONFIG_VAZIA);   // o modelo do contrato (empresas e cláusulas); lido uma vez, não de minuto em minuto
+  const [tipos, setTipos] = useState<Lido<TipoDeServico>>(VAZIO);
+  const [prestadores, setPrestadores] = useState<Lido<PrestadorDeTerceiros>>(VAZIO);
+  const [servicos, setServicos] = useState<ServicosLidos>(SERVICOS_VAZIOS);
+  const [ordens, setOrdens] = useState<Lido<OrdemDeServico>>(VAZIO);
+  const [config, setConfig] = useState(CONFIG_VAZIA);   // o modelo do contrato (empresas e cláusulas); lido uma vez, não de minuto em minuto
   const [todos, setTodos] = useState(false);
-  const [filtros, setFiltros] = useState<any>({ ...FILTROS_VAZIOS });
+  const [filtros, setFiltros] = useState<FiltrosDeTerceiros>({ ...FILTROS_VAZIOS });
   const [solicitando, setSolicitando] = useState(false);
   const [detalheId, setDetalheId] = useState<string | null>(null);
-  const [grupo, setGrupo] = useState<any>(null);
-  const [agendar, setAgendar] = useState<any>(null);
-  const [realizar, setRealizar] = useState<any>(null);
-  const [pendente, setPendente] = useState<any>(null);   // o serviço que o aviso do Calendário quer abrir: { id, tentouTodos }
+  const [grupo, setGrupo] = useState<{ ids: string[]; status: string; chave: string } | null>(null);
+  const [agendar, setAgendar] = useState<{ servicos: ServicoDeTerceiro[]; statusAtual: string } | null>(null);
+  const [realizar, setRealizar] = useState<{ servicos: ServicoDeTerceiro[]; statusAtual: string } | null>(null);
+  const [pendente, setPendente] = useState<{ id: string; tentouTodos: boolean; doEndereco?: boolean } | null>(null);   // o serviço que o aviso do Calendário quer abrir: { id, tentouTodos }
   const [ordemAbertaId, setOrdemAbertaId] = useState<string | null>(null);
-  const [montando, setMontando] = useState<any[] | null>(null);   // os serviços escolhidos para a janela de montar a ordem
-  const [imprimindo, setImprimindo] = useState<any>(null);   // { tipo: 'contrato' | 'ordem', servicos, ordem }
+  const [montando, setMontando] = useState<ServicoDeTerceiro[] | null>(null);   // os serviços escolhidos para a janela de montar a ordem
+  const [imprimindo, setImprimindo] = useState<PedidoDeImpressao | null>(null);   // { tipo: 'contrato' | 'ordem', servicos, ordem }
   const [trocandoJanela, setTrocandoJanela] = useState(false);   // true enquanto a leitura de "todos os dias" (ou a volta aos últimos 120) não terminou
-  const [demandas, setDemandas] = useState<any>(LEITURA_VAZIA);   // T5: id da demanda de pagamento → status (lido do Financeiro; o serviço só guarda o id)
-  const [saidas, setSaidas] = useState<any>(LEITURA_VAZIA);   // T5: id da saída da vistoria → a saída (lida da Vistoria; o serviço só guarda o id)
-  const [pagando, setPagando] = useState<any>(null);   // T5: os serviços do pedido de pagamento que a janela está montando
-  const [ligandoSaida, setLigandoSaida] = useState<any>(null);   // T5: os serviços que a janela "Ligar a uma saída" está ligando
-  const [veiculos, setVeiculos] = useState<any>({ mapa: {}, erro: null, lido: false });   // id da OP ou da OS → { modelo, placa, chassi } (26/11/2026); lido da OP/OS, o serviço só guarda o número
-  const veiculosRef = useRef<any>({ mapa: {}, erro: null, lido: false });
+  const [demandas, setDemandas] = useState<MapaLido<string>>(LEITURA_VAZIA);   // T5: id da demanda de pagamento → status (lido do Financeiro; o serviço só guarda o id)
+  const [saidas, setSaidas] = useState<MapaLido<SaidaDaVistoria>>(LEITURA_VAZIA);   // T5: id da saída da vistoria → a saída (lida da Vistoria; o serviço só guarda o id)
+  const [pagando, setPagando] = useState<{ servicos: ServicoDeTerceiro[] } | null>(null);   // T5: os serviços do pedido de pagamento que a janela está montando
+  const [ligandoSaida, setLigandoSaida] = useState<{ servicos: ServicoDeTerceiro[] } | null>(null);   // T5: os serviços que a janela "Ligar a uma saída" está ligando
+  const [veiculos, setVeiculos] = useState<VeiculosLidos>({ mapa: {}, erro: null, lido: false });   // id da OP ou da OS → { modelo, placa, chassi } (26/11/2026); lido da OP/OS, o serviço só guarda o número
+  const veiculosRef = useRef<VeiculosLidos>({ mapa: {}, erro: null, lido: false });
   const todosRef = useRef(false);
-  const ordensRef = useRef<any>(VAZIO);
-  const demandasRef = useRef<any>(LEITURA_VAZIA);
-  const saidasRef = useRef<any>(LEITURA_VAZIA);
+  const ordensRef = useRef<Lido<OrdemDeServico>>(VAZIO);
+  const demandasRef = useRef<MapaLido<string>>(LEITURA_VAZIA);
+  const saidasRef = useRef<MapaLido<SaidaDaVistoria>>(LEITURA_VAZIA);
   const versaoLocal = useRef(0);   // sobe a cada gravação nossa: a leitura que começou antes dela não pode desfazê-la
   const montada = useRef(true);
   todosRef.current = todos;
@@ -130,8 +148,8 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   const carregarCadastros = useCallback(async () => {
     const [t, p] = await Promise.all([lerTipos(), lerPrestadores()]);
     if (!montada.current) return;
-    setTipos((antes: any) => (t.erro ? { ...antes, erro: t.erro, lido: true } : { ...t, lido: true }));
-    setPrestadores((antes: any) => (p.erro ? { ...antes, erro: p.erro, lido: true } : { ...p, lido: true }));
+    setTipos((antes) => (t.erro ? { ...antes, erro: t.erro, lido: true } : { ...t, lido: true }));
+    setPrestadores((antes) => (p.erro ? { ...antes, erro: p.erro, lido: true } : { ...p, lido: true }));
   }, []);
 
   const carregarServicos = useCallback(async (todosOsDias: boolean, contar = true, tentativas = 1) => {
@@ -146,13 +164,13 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     // As ordens de serviço vêm junto (T4, 23/11/2026): o serviço só sabe em que ordem está pelo id, e a situação dela (que o trava) está na ordem. Na atualização de minuto em minuto (`contar` falso)
     // a segunda consulta só roda quando há o que atualizar: algum serviço lido está numa ordem ou a tela já tinha uma ordem em andamento (que outra pessoa pode ter fechado ou cancelado).
     // Leitura que falha NÃO esvazia as ordens: mantém as de antes e avisa; o serviço de uma ordem desconhecida vale como preso a ela (mais seguro).
-    let o: any = null;
+    let o: LeituraDeOrdens | null = null;
     // T5 (23/11/2026): o pagamento pedido ao Financeiro e a saída da vistoria de pátio ligada ao serviço são lidos de onde moram (a demanda e a Vistoria): o serviço guarda só o id.
     // Leitura que falha NÃO apaga o que a tela já sabia: o serviço de uma demanda ou saída que não foi lida mostra "situação não lida", nunca "a pagar" nem "voltou".
-    let d: any = null, sa: any = null;
+    let d: LeituraDeDemandas | null = null, sa: LeituraDeSaidas | null = null;
     let idsDemandas: string[] = [], idsSaidas: string[] = [];
     if (!r.erro) {
-      const idsDasOrdens = r.lista.map((s: any) => s.ordem_id).filter(Boolean);
+      const idsDasOrdens = r.lista.map((s) => s.ordem_id).filter(Boolean) as string[];
       if (contar || idsDasOrdens.length > 0 || ordensRef.current.lista.some(ordemEstaAtiva)) {
         o = await lerOrdens(hojeISO(), todosOsDias, idsDasOrdens);
         if (!montada.current) return;
@@ -176,27 +194,27 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       if (faltam.length) {
         const ve = await lerVeiculosDasLigacoes(faltam);
         if (!montada.current) return;
-        setVeiculos((antes: any) => ({ mapa: { ...antes.mapa, ...ve.mapa }, erro: ve.erro, lido: true }));
+        setVeiculos((antes) => ({ mapa: { ...antes.mapa, ...ve.mapa }, erro: ve.erro, lido: true }));
       } else if (!veiculosRef.current.lido || veiculosRef.current.erro) {
         // nada a ler (nenhum serviço de OP ou OS, ou já se sabe tudo): a leitura anterior que falhou deixou de valer
-        setVeiculos((antes: any) => ({ ...antes, lido: true, erro: null }));
+        setVeiculos((antes) => ({ ...antes, lido: true, erro: null }));
       }
     }
-    setServicos((antes: any) => (r.erro
+    setServicos((antes) => (r.erro
       ? { ...antes, erro: r.erro, lido: true }
       : { lista: r.lista, erro: null, lido: true, escondidos: r.escondidos === undefined ? antes.escondidos : r.escondidos, desde: r.desde }));
-    if (o) setOrdens((antes: any) => (o.erro ? { ...antes, erro: o.erro, lido: true } : { lista: o.lista, erro: null, lido: true }));
-    else if (!r.erro) setOrdens((antes: any) => (antes.lido ? antes : { ...antes, lido: true }));
+    if (o) setOrdens((antes) => (o.erro ? { ...antes, erro: o.erro, lido: true } : { lista: o.lista, erro: null, lido: true }));
+    else if (!r.erro) setOrdens((antes) => (antes.lido ? antes : { ...antes, lido: true }));
     if (!r.erro) {
-      setDemandas((antes: unknown) => (d ? mesclarLeitura(antes, d, idsDemandas, contar) : semNadaParaLer(antes, contar)));
-      setSaidas((antes: unknown) => (sa ? mesclarLeitura(antes, sa, idsSaidas, contar) : semNadaParaLer(antes, contar)));
+      setDemandas((antes) => (d ? mesclarLeitura(antes, d, idsDemandas, contar) : semNadaParaLer(antes, contar)));
+      setSaidas((antes) => (sa ? mesclarLeitura(antes, sa, idsSaidas, contar) : semNadaParaLer(antes, contar)));
     }
   }, []);
 
   const carregarConfig = useCallback(async () => {
     const r = await lerConfigDoContrato();
     if (!montada.current) return;
-    setConfig((antes: any) => (r.erro ? { ...antes, erro: r.erro, lido: true } : { config: r.config, erro: null, lido: true }));
+    setConfig((antes) => (r.erro ? { ...antes, erro: r.erro, lido: true } : { config: r.config, erro: null, lido: true }));
   }, []);
 
   useEffect(() => {
@@ -216,9 +234,9 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     [servicos.lista, ordens.lista, demandas, saidas, veiculos],
   );
 
-  const mapaTipos = useMemo(() => new Map<string, any>(tipos.lista.map((t: any) => [t.id, t])), [tipos.lista]);
-  const mapaPrestadores = useMemo(() => new Map<string, any>(prestadores.lista.map((p: any) => [p.id, p])), [prestadores.lista]);
-  const nomesDosPrestadores = useMemo(() => Object.fromEntries(prestadores.lista.map((p: any) => [p.id, p.nome])), [prestadores.lista]);
+  const mapaTipos = useMemo(() => new Map<string, TipoDeServico>(tipos.lista.map((t) => [t.id, t])), [tipos.lista]);
+  const mapaPrestadores = useMemo(() => new Map<string, PrestadorDeTerceiros>(prestadores.lista.map((p) => [p.id, p])), [prestadores.lista]);
+  const nomesDosPrestadores = useMemo(() => Object.fromEntries(prestadores.lista.map((p) => [p.id, p.nome])), [prestadores.lista]);
   const choques = useMemo(() => choquesDeData(lista), [lista]);
   const hoje = hojeISO();
   const verValor = veValores(currentUser);
@@ -231,10 +249,10 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     () => contarPendencias(lista, filtros, { u: currentUser, hoje, tipos: mapaTipos, prestadores: mapaPrestadores, choques }),
     [lista, filtros, mapaTipos, mapaPrestadores, choques, hoje, currentUser],
   );
-  const abertos = useMemo(() => lista.filter((s: any) => s.status === 'solicitado' || s.status === 'agendado').length, [lista]);
+  const abertos = useMemo(() => lista.filter((s) => s.status === 'solicitado' || s.status === 'agendado').length, [lista]);
   const ordensAndando = useMemo(() => ordens.lista.filter(ordemEstaAtiva).length, [ordens.lista]);
 
-  const mudarFiltros = useCallback((parte: any) => setFiltros((f: any) => ({ ...f, ...parte })), []);
+  const mudarFiltros = useCallback((parte: Partial<FiltrosDeTerceiros>) => setFiltros((f) => ({ ...f, ...parte })), []);
   const mudarAba = (id: string) => { setAba(id); if (VISOES_DOS_SERVICOS.includes(id)) guardarVisao(id); };
   const verTodos = (valor: boolean) => {
     todosRef.current = valor; setTodos(valor); setTrocandoJanela(true);
@@ -243,19 +261,19 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   const reler = useCallback(() => carregarServicos(todosRef.current, true), [carregarServicos]);
 
   /** Junta à lista o que o banco confirmou (sem esperar a próxima leitura), registra no histórico geral e diz o que foi feito. */
-  const gravou = useCallback((linhas: any[], antes: any[], frase?: string) => {
+  const gravou = useCallback((linhas: ServicoDeTerceiro[], antes: ServicoDeTerceiro[], frase?: string) => {
     versaoLocal.current++;
-    const novas = new Map(linhas.map((l: any) => { const { historico, ...resto } = l; return [l.id, resto]; }));
-    setServicos((a: any) => ({ ...a, lista: a.lista.map((s: any) => (novas.has(s.id) ? { ...s, ...novas.get(s.id) } : s)) }));
+    const novas = new Map(linhas.map((l) => { const { historico, ...resto } = l; return [l.id, resto]; }));
+    setServicos((a) => ({ ...a, lista: a.lista.map((s) => (novas.has(s.id) ? { ...s, ...novas.get(s.id) } : s)) }));
     auditarServicos(antes, linhas, currentUser, nomesDosPrestadores);
     if (frase) mostrarAviso(frase, 'ok');
   }, [currentUser, nomesDosPrestadores]);
 
   /** O passo escolhido (menu do cartão, botão da janela ou arrastar para outra coluna). Agendar e realizar pedem dados, então só abrem a janela; voltar, reabrir e cancelar pedem o motivo aqui. */
-  const mover = useCallback(async (m: any, alvos: any[]) => {
+  const mover = useCallback(async (m: MovimentoDoServico, alvos: ServicoDeTerceiro[]) => {
     if (!alvos?.length) return;
     const statusAtual = alvos[0].status;
-    if (!alvos.every((s: any) => s.status === statusAtual)) { mostrarAviso('Os serviços escolhidos não estão todos na mesma coluna. Atualize a tela e tente de novo.', 'atencao'); return; }
+    if (!alvos.every((s) => s.status === statusAtual)) { mostrarAviso('Os serviços escolhidos não estão todos na mesma coluna. Atualize a tela e tente de novo.', 'atencao'); return; }
     if (m.acao === 'agendar' || m.acao === 'reagendar') { setAgendar({ servicos: alvos, statusAtual }); return; }
     if (m.acao === 'realizar') { setRealizar({ servicos: alvos, statusAtual }); return; }
     const quem = descreverNumeros(alvos);
@@ -267,8 +285,8 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
         : `Reabrir ${quem}?\n\nO serviço volta para "Agendado". O dia em que foi feito, o valor final e quem conferiu saem, e o histórico guarda os de antes. Escreva o motivo (pelo menos 5 letras):`;
     const motivo = await pedirMotivoValido(pergunta);
     if (motivo === null) return;
-    const ids = alvos.map((s: any) => s.id);
-    const r = m.acao === 'cancelar' ? await cancelarServicos(ids, motivo, statusAtual) : await voltarServicos(ids, m.para, motivo, statusAtual);
+    const ids = alvos.map((s) => s.id);
+    const r = m.acao === 'cancelar' ? await cancelarServicos(ids, motivo, statusAtual) : await voltarServicos(ids, m.para as 'solicitado' | 'agendado', motivo, statusAtual);
     if (!r.ok) {
       mostrarAviso(r.erro, 'erro');
       if (r.reler) reler();   // alguém mexeu antes: a tela de trás ainda mostra a coluna de antes
@@ -281,51 +299,51 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   }, [gravou, reler]);
 
   /** Junta o que o banco confirmou de uma ordem (a ordem e os serviços tocados), sem esperar a próxima leitura; registra no histórico geral e diz o que foi feito. */
-  const gravouOrdem = useCallback((r: any, ordemAntes: any, antes: any[], frase?: string) => {
+  const gravouOrdem = useCallback((r: RespostaDaOrdem, ordemAntes: OrdemDeServico | null, antes: ServicoDeTerceiro[], frase?: string) => {
     versaoLocal.current++;
-    setOrdens((a: any) => ({ ...a, lista: a.lista.some((o: any) => o.id === r.ordem.id) ? a.lista.map((o: any) => (o.id === r.ordem.id ? r.ordem : o)) : [...a.lista, r.ordem] }));
+    setOrdens((a) => ({ ...a, lista: a.lista.some((o) => o.id === r.ordem.id) ? a.lista.map((o) => (o.id === r.ordem.id ? r.ordem : o)) : [...a.lista, r.ordem] }));
     if (r.servicos?.length) gravou(r.servicos, antes, undefined);
     auditarOrdem(ordemAntes, r.ordem, currentUser);
     if (frase) mostrarAviso(frase, 'ok');
   }, [currentUser, gravou]);
 
-  const abrirServico = useCallback((s: any) => setDetalheId(s.id), []);
+  const abrirServico = useCallback((s: ServicoDeTerceiro) => setDetalheId(s.id), []);
   // a janela da ordem fica POR BAIXO da do serviço e da do grupo (desenhadas depois): quem abre a ordem a partir delas as fecha, e quem abre um serviço de dentro da ordem o vê por cima dela
   const abrirOrdem = useCallback((id: string) => { setDetalheId(null); setGrupo(null); setOrdemAbertaId(id); }, []);
-  const comecarOrdem = useCallback((escolhidos: any[]) => setMontando(escolhidos), []);
-  const imprimirContrato = useCallback((escolhidos: any[]) => {
+  const comecarOrdem = useCallback((escolhidos: ServicoDeTerceiro[]) => setMontando(escolhidos), []);
+  const imprimirContrato = useCallback((escolhidos: ServicoDeTerceiro[]) => {
     const ordemId = escolhidos[0]?.ordem_id;
-    const ordem = ordemId && escolhidos.every((s: any) => s.ordem_id === ordemId) ? ordens.lista.find((o: any) => o.id === ordemId && o.status !== 'cancelada') || null : null;
+    const ordem = ordemId && escolhidos.every((s) => s.ordem_id === ordemId) ? ordens.lista.find((o) => o.id === ordemId && o.status !== 'cancelada') || null : null;
     setImprimindo({ tipo: 'contrato', servicos: escolhidos, ordem });
   }, [ordens.lista]);
-  const imprimirDaOrdem = useCallback((p: any) => setImprimindo(p), []);
+  const imprimirDaOrdem = useCallback((p: PedidoDeImpressao) => setImprimindo(p), []);
   // `chave` = o serviço que o endereço nomeia (o do aviso, ou o que o endereço pediu): o grupo guarda qual é, para a janela do grupo não escrever outro endereço por cima do que a pessoa abriu
-  const abrirGrupo = useCallback((cartao: any, chave?: string) => setGrupo({ ids: cartao.servicos.map((s: any) => s.id), status: cartao.base.status, chave: chave || '' }), []);
+  const abrirGrupo = useCallback((cartao: Extract<CartaoDoQuadro, { tipo: 'grupo' }>, chave?: string) => setGrupo({ ids: cartao.servicos.map((s) => s.id), status: cartao.base.status, chave: chave || '' }), []);
 
   // ── T5 (23/11/2026): o pagamento ao prestador e a saída da vistoria de pátio ──
-  const tipoDoServico = useCallback((s: any) => mapaTipos.get(s.tipo_id), [mapaTipos]);
-  const pedirPagamentoDe = useCallback((escolhidos: any[]) => setPagando({ servicos: escolhidos }), []);
+  const tipoDoServico = useCallback((s: ServicoDeTerceiro) => mapaTipos.get(s.tipo_id), [mapaTipos]);
+  const pedirPagamentoDe = useCallback((escolhidos: ServicoDeTerceiro[]) => setPagando({ servicos: escolhidos }), []);
   /** O banco abriu a demanda e ligou os serviços: a tela já sabe que ela está aberta (o Financeiro ainda não concluiu) e junta as linhas confirmadas, sem esperar a próxima leitura. */
-  const aoPediuPagamento = useCallback((p: any, antes: any[]) => {
+  const aoPediuPagamento = useCallback((p: PagamentoPedido, antes: ServicoDeTerceiro[]) => {
     setPagando(null);
-    setDemandas((a: any) => ({ mapa: new Map<string, any>(a.mapa).set(p.demanda_id, 'Pendente'), erro: a.erro, lido: true }));
+    setDemandas((a) => ({ mapa: new Map<string, string>(a.mapa).set(p.demanda_id, 'Pendente'), erro: a.erro, lido: true }));
     gravou(p.servicos, antes, fraseDoPagamentoPedido(p, verValor));
   }, [gravou, verValor]);
   /** Leva à Vistoria já preenchida: lá, ao salvar a saída, ela é ligada aos serviços (a Vistoria é quem chama `ligarSaida`). */
-  const registrarSaidaDe = useCallback((escolhidos: any[]) => {
-    const prestador = mapaPrestadores.get(escolhidos[0].prestador_id) || null;
+  const registrarSaidaDe = useCallback((escolhidos: ServicoDeTerceiro[]) => {
+    const prestador = mapaPrestadores.get(escolhidos[0].prestador_id!) || null;
     irParaRegistrarSaida(saidaPreenchida(escolhidos, prestador, tipoDoServico, currentUser));
   }, [mapaPrestadores, tipoDoServico, currentUser]);
-  const ligarSaidaDe = useCallback((escolhidos: any[]) => setLigandoSaida({ servicos: escolhidos }), []);
+  const ligarSaidaDe = useCallback((escolhidos: ServicoDeTerceiro[]) => setLigandoSaida({ servicos: escolhidos }), []);
   /** Ligou: lê a saída escolhida antes de mostrar (senão o serviço apareceria um instante como "situação não lida") e junta as linhas confirmadas. */
-  const aoLigouSaida = useCallback(async (linhas: any[], antes: any[]) => {
+  const aoLigouSaida = useCallback(async (linhas: ServicoDeTerceiro[], antes: ServicoDeTerceiro[]) => {
     setLigandoSaida(null);
     const lida = await lerSaidasPorId([...new Set(linhas.map((l) => l.vistoria_id).filter(Boolean))] as string[]);
     if (!montada.current) return;
-    if (!lida.erro) setSaidas((a: any) => ({ mapa: new Map<string, any>([...a.mapa, ...lida.mapa]), erro: a.erro, lido: true }));
+    if (!lida.erro) setSaidas((a) => ({ mapa: new Map<string, SaidaDaVistoria>([...a.mapa, ...lida.mapa]), erro: a.erro, lido: true }));
     gravou(linhas, antes, `${descreverNumeros(linhas)} ligad${linhas.length > 1 ? 'os' : 'o'} à saída da vistoria de pátio.${lida.erro ? ' Não foi possível ler a situação da saída agora: ela aparece na próxima atualização.' : ''}`);
   }, [gravou]);
-  const desligarSaidaDe = useCallback(async (escolhidos: any[]) => {
+  const desligarSaidaDe = useCallback(async (escolhidos: ServicoDeTerceiro[]) => {
     const quem = descreverNumeros(escolhidos);
     const motivo = await pedirMotivoValido(`Desligar ${quem} da saída da vistoria de pátio?\n\nA saída continua na Vistoria como está; só deixa de estar ligada ao serviço, e o histórico do serviço guarda o motivo. Escreva o motivo (pelo menos 5 letras):`);
     if (motivo === null) return;
@@ -339,16 +357,16 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     ? `${demandas.erro ? 'a situação dos pagamentos pedidos ao Financeiro' : ''}${demandas.erro && saidas.erro ? ' e ' : ''}${saidas.erro ? 'as saídas da vistoria de pátio' : ''} (${demandas.erro || saidas.erro})`
     : '';
 
-  const detalhe = detalheId ? lista.find((s: any) => s.id === detalheId) : null;
+  const detalhe = detalheId ? lista.find((s) => s.id === detalheId) : null;
   useEffect(() => { if (detalheId && servicos.lido && !detalhe) setDetalheId(null); }, [detalheId, detalhe, servicos.lido]);
 
   // O aviso do Calendário (serviço atrasado) e o botão "Abrir" dele chegam por aqui (T3, 23/11/2026): o recado fica em window.__acnDeepLink e o evento cobre a tela já aberta, como nas Viagens.
   // O id é o do primeiro serviço da visita: o serviço sozinho abre a janela dele, e o que está num cartão de grupo (vários carros da mesma venda) abre a janela do grupo.
   useEffect(() => {
-    const pegar = (e?: any) => {
-      const pend = (window as any).__acnDeepLink || e?.detail;
+    const pegar = (e?: Event) => {
+      const pend = (window as unknown as JanelaComRecado).__acnDeepLink || (e as CustomEvent<RecadoDeAbrir> | undefined)?.detail;
       if (!pend || pend.contexto !== 'terceiro_servico' || !pend.contextoId) return;
-      (window as any).__acnDeepLink = null;
+      (window as unknown as JanelaComRecado).__acnDeepLink = null;
       setPendente({ id: String(pend.contextoId), tentouTodos: false });
     };
     pegar();
@@ -411,8 +429,8 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
             { id: 'lista', rotulo: 'Lista' },
             { id: 'relatorio', rotulo: 'Relatório do mês', titulo: 'Por prestador, no mês: quantos serviços fez, quanto estava combinado, quanto cobrou e o que falta pedir ao Financeiro' },
             { id: 'ordens', rotulo: 'Ordens de pintura', contagem: ordens.lido ? ordensAndando : null, titulo: 'Ordens de serviço em lote da pintura eletrostática: montar, enviar as peças e registrar o retorno' },
-            { id: 'prestadores', rotulo: 'Prestadores', contagem: prestadores.lido ? prestadores.lista.filter((p: any) => p.ativo).length : null },
-            { id: 'tipos', rotulo: 'Tipos de serviço', contagem: tipos.lido ? tipos.lista.filter((t: any) => t.ativo).length : null },
+            { id: 'prestadores', rotulo: 'Prestadores', contagem: prestadores.lido ? prestadores.lista.filter((p) => p.ativo).length : null },
+            { id: 'tipos', rotulo: 'Tipos de serviço', contagem: tipos.lido ? tipos.lista.filter((t) => t.ativo).length : null },
             { id: 'modelo', rotulo: 'Modelo do contrato', titulo: 'O texto e os dados das empresas que saem no contrato e na ordem de serviço impressos' },
           ]} />
         )}
@@ -447,10 +465,10 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       {lido && mostraServicos && (
         <>
           <BarraDeFiltros filtros={filtros} mudar={mudarFiltros} contagens={contagens} tipos={tipos.lista} prestadores={prestadores.lista} servicos={servicos.lista} verValor={verValor} />
-          {!todos && servicos.desde && (servicos.escondidos > 0 || servicos.escondidos === null) && (
+          {!todos && servicos.desde && (servicos.escondidos! > 0 || servicos.escondidos === null) && (
             <p className="acn-terc-janela acn-ajuda">
               Mostrando o que está em aberto e o que terminou nos últimos {DIAS_DA_JANELA_DE_LEITURA} dias.{' '}
-              {servicos.escondidos > 0
+              {servicos.escondidos! > 0
                 ? (servicos.escondidos === 1 ? '1 serviço mais antigo fica de fora.' : `${servicos.escondidos} serviços mais antigos ficam de fora.`)
                 : 'Não deu para contar os mais antigos.'}{' '}
               <Botao pequeno variante="discreto" className="acn-cmp-link" onClick={() => verTodos(true)}>Mostrar todos</Botao>
@@ -491,7 +509,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       )}
       {aba === 'modelo' && (
         <ModeloDoContrato config={config} podeEditar={podeEditarModeloDoContrato(currentUser)} currentUser={currentUser}
-          aoSalvar={(dados: unknown) => setConfig({ config: dados, erro: null, lido: true })} aoRecarregar={carregarConfig} />
+          aoSalvar={(dados: unknown) => setConfig({ config: dados as ConfigDoContrato, erro: null, lido: true })} aoRecarregar={carregarConfig} />
       )}
       {lido && aba === 'tipos' && (
         <TiposDeTerceiros tipos={tipos.lista} prestadores={prestadores.lista} erro={tipos.erro} onMudou={carregarCadastros} podeEditar={podeEditarTiposDeTerceiros(currentUser)} currentUser={currentUser} />
@@ -509,7 +527,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       {ordemAbertaId && (
         <ModalDaOrdem ordemId={ordemAbertaId} ordens={ordens.lista} servicos={lista} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} prestadores={prestadores.lista} hoje={hoje}
           currentUser={currentUser} verValor={verValor} onClose={() => setOrdemAbertaId(null)} aoAbrirServico={abrirServico} aoImprimir={imprimirDaOrdem} aoRecarregar={reler}
-          aoMudou={(r: unknown, ordemAntes: unknown, antes: unknown[], frase: string) => gravouOrdem(r, ordemAntes, antes, frase)} {...aoPagamentoESaida} />
+          aoMudou={(r: RespostaDaOrdem, ordemAntes: OrdemDeServico | null, antes: ServicoDeTerceiro[], frase: string) => gravouOrdem(r, ordemAntes, antes, frase)} {...aoPagamentoESaida} />
       )}
       {grupo && (
         <ModalDoGrupo ids={grupo.ids} statusInicial={grupo.status} servicos={lista} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} prestadores={prestadores.lista}
@@ -523,14 +541,14 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       )}
       {agendar && (
         <ModalAgendar servicos={agendar.servicos} statusAtual={agendar.statusAtual} todos={lista} tipos={tipos.lista} prestadores={prestadores.lista} onClose={() => setAgendar(null)} aoRecarregar={reler}
-          aoGravar={(linhas: any[], antes: any[]) => { setAgendar(null); gravou(linhas, antes, fraseDoAgendamento(linhas, agendar.statusAtual)); }} />
+          aoGravar={(linhas: ServicoDeTerceiro[], antes: ServicoDeTerceiro[]) => { setAgendar(null); gravou(linhas, antes, fraseDoAgendamento(linhas, agendar.statusAtual)); }} />
       )}
       {realizar && (
         <ModalRealizar servicos={realizar.servicos} statusAtual={realizar.statusAtual} tipos={tipos.lista} prestadores={prestadores.lista} currentUser={currentUser} onClose={() => setRealizar(null)} aoRecarregar={reler}
-          aoGravar={(linhas: any[], antes: any[]) => { setRealizar(null); gravou(linhas, antes, fraseDaConclusao(linhas)); }} />
+          aoGravar={(linhas: ServicoDeTerceiro[], antes: ServicoDeTerceiro[]) => { setRealizar(null); gravou(linhas, antes, fraseDaConclusao(linhas)); }} />
       )}
       {pagando && (
-        <ModalPedirPagamento servicos={pagando.servicos} prestador={mapaPrestadores.get(pagando.servicos[0].prestador_id) || null} tipos={tipos.lista} currentUser={currentUser}
+        <ModalPedirPagamento servicos={pagando.servicos} prestador={mapaPrestadores.get(pagando.servicos[0].prestador_id!) || null} tipos={tipos.lista} currentUser={currentUser}
           onClose={() => setPagando(null)} aoRecarregar={reler} aoGravar={aoPediuPagamento} />
       )}
       {ligandoSaida && (
@@ -538,7 +556,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       )}
       {montando && (
         <ModalMontarOrdem servicos={montando} tipos={tipos.lista} prestadores={prestadores.lista} onClose={() => setMontando(null)} aoRecarregar={reler}
-          aoGravar={(r: any, antes: unknown[]) => {
+          aoGravar={(r: RespostaDaOrdem, antes: ServicoDeTerceiro[]) => {
             setMontando(null); setDetalheId(null); setGrupo(null);
             gravouOrdem(r, null, antes, `Ordem ${r.ordem.numero} montada com ${r.servicos.length} serviço${r.servicos.length === 1 ? '' : 's'}. Imprima a ordem, leve ao prestador para assinar e anexe a cópia para enviar as peças.`);
             setOrdemAbertaId(r.ordem.id);
