@@ -33,7 +33,8 @@ export default function TelecomTab({ currentUser }: { currentUser: UsuarioLogado
   useEffect(() => {
     let vivo = true;
     const contar = async () => {
-      const { data, error } = await supabase.from('oples').select('id,tipo_projeto,fluxo_entrega,itens_vendidos,envio_partes').in('status_geral', STATUS_DE_SEPARACAO);
+      // veiculo_id e data_chegada_pcp entram na conta (01/12/2026): é por eles que o Rádio sem veículo em adaptação é do Telecom; sem eles a contagem inflaria com OP que é do Almoxarifado
+      const { data, error } = await supabase.from('oples').select('id,tipo_projeto,fluxo_entrega,itens_vendidos,envio_partes,veiculo_id,data_chegada_pcp').in('status_geral', STATUS_DE_SEPARACAO);
       if (!vivo || error) return;
       setEsperando((data || []).filter(o => estaNaFilaDe(o, SETOR_TELECOM)).length);
     };

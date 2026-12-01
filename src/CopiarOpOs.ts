@@ -103,7 +103,7 @@ export function payloadDaCopiaDaOp(origem: any, numero: string, usuario: Usuario
     data_entrada: hojeISO(),
     // a OP nasce direto no PCP (Etapa 18e, 13/10/2026), como a que sai da Nova OP: o relógio do PCP começa agora
     // 25/11/2026: a cópia de uma OP "Somente serviço de terceiro" também pula o PCP (os serviços são abertos por copiarOp)
-    // 01/12/2026: a cópia de uma OP de Rádio sem veículo (em envio de material) também vai direto para o Telecom, sem passar pelo PCP (RadioSemVeiculo.ts)
+    // 01/12/2026: a cópia de uma OP de Rádio sem veículo (em envio de material ou em adaptação) também vai direto para o Telecom, sem passar pelo PCP (RadioSemVeiculo.ts)
     status_geral: statusInicialDaOpNova(origem),
     data_chegada_pcp: naoPassaPeloPcp(origem) ? null : agora.toISOString(),
     criado_por: usuario?.email,

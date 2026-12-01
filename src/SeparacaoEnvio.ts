@@ -12,6 +12,7 @@
 // da venda: Telecom numa OP de rádio em envio, Almoxarifado no resto. Uma venda com linhas dos dois setores é a venda COMPOSTA (fatia T3).
 //
 // Só as OPs de ENVIO passam por aqui: adaptação, fabricação e o resto seguem no Almoxarifado como sempre — a marca da linha só vale quando a rota é "envio de material".
+// Exceção (01/12/2026): o Rádio sem veículo em adaptação na matriz ou externa também é do Telecom (`ehRadioSemVeiculoEmAdaptacao`).
 // ─────────────────────────────────────────────────────────────────────────────
 import { fluxoEfetivo } from './FluxoEntrega';
 
@@ -27,13 +28,25 @@ export const TIPO_RADIO = 'Radio';
 export const ehEnvioDeMaterial = (o: any): boolean => fluxoEfetivo(o?.tipo_projeto, o?.fluxo_entrega) === 'envio_material';
 
 /** Rádio vendido para envio: o tipo é Radio e a rota é "envio de material". Rádio com envio para adaptação de terceiro, ou com adaptação na matriz, NÃO entra:
- *  ali o Almoxarifado segue como sempre. */
+ *  ali o Almoxarifado segue como sempre (a única exceção é o Rádio SEM veículo, logo abaixo). */
 export function ehRadioEmEnvio(o: any): boolean {
   return o?.tipo_projeto === TIPO_RADIO && ehEnvioDeMaterial(o);
 }
 
-/** O setor de uma linha sem marca: Telecom numa OP de rádio em envio, Almoxarifado em qualquer outra. */
-export const setorPadraoDaVenda = (o: any): SetorDaSeparacao => (ehRadioEmEnvio(o) ? SETOR_TELECOM : SETOR_ALMOXARIFADO);
+/** Os fluxos em que a OP adapta o carro: adaptação na matriz e adaptação externa. */
+export const FLUXOS_DE_ADAPTACAO: readonly string[] = ['adaptacao_matriz', 'adaptacao_externa'];
+
+/** Rádio SEM veículo do catálogo vinculado, em adaptação na matriz ou externa (pedido do usuário em 01/12/2026): não há carro para adaptar, então a OP não passa pelo PCP nem pela
+ *  Adaptação; quem separa é o TELECOM, e dali ela segue para a liberação do Comercial (sem pedido de frete). Só o `veiculo_id` conta como veículo: o modelo escrito à mão não.
+ *  Calculado da própria OP (nada é gravado a mais). Só vale para a OP que NUNCA passou pelo PCP (`data_chegada_pcp` vazio: é o que a OP direta guarda, ver `naoPassaPeloPcp`): uma OP de
+ *  Rádio sem veículo que passou pelo PCP (unidade de um lote misto, fluxo trocado depois, OP de antes de 01/12/2026) segue o caminho de sempre, com o Almoxarifado e a produção,
+ *  e nunca é levada ao Comercial sem produzir. Em 01/12/2026 nenhuma OP viva estava neste caso, então nenhuma fila existente muda de lugar. */
+export function ehRadioSemVeiculoEmAdaptacao(o: any): boolean {
+  return o?.tipo_projeto === TIPO_RADIO && !o?.veiculo_id && o?.data_chegada_pcp == null && FLUXOS_DE_ADAPTACAO.includes(fluxoEfetivo(o?.tipo_projeto, o?.fluxo_entrega));
+}
+
+/** O setor de uma linha sem marca: Telecom numa OP de rádio em envio (ou de rádio sem veículo em adaptação), Almoxarifado em qualquer outra. */
+export const setorPadraoDaVenda = (o: any): SetorDaSeparacao => (ehRadioEmEnvio(o) || ehRadioSemVeiculoEmAdaptacao(o) ? SETOR_TELECOM : SETOR_ALMOXARIFADO);
 
 /** Linhas vendidas com nome (a linha em branco do editor não conta). */
 export const linhasVendidas = (o: any): any[] => (Array.isArray(o?.itens_vendidos) ? o.itens_vendidos : []).filter((l: any) => String(l?.nome || '').trim());
@@ -49,6 +62,7 @@ export const linhasDoSetor = (o: any, setor: string): any[] => linhasVendidas(o)
 /** Quais setores separam alguma coisa desta OP, na ordem fixa Almoxarifado → Telecom. Fora do envio de material é sempre só o Almoxarifado; OP de envio sem linhas
  *  vendidas segue o padrão da venda (assim a OP de rádio em envio de antes da T2, sem marca nas linhas, continua no Telecom). */
 export function setoresDaSeparacao(o: any): SetorDaSeparacao[] {
+  if (ehRadioSemVeiculoEmAdaptacao(o)) return [SETOR_TELECOM];   // a OP inteira é do Telecom, sem venda composta (01/12/2026)
   if (!ehEnvioDeMaterial(o)) return [SETOR_ALMOXARIFADO];
   const linhas = linhasVendidas(o);
   if (!linhas.length) return [setorPadraoDaVenda(o)];

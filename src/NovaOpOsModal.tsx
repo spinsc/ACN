@@ -13,7 +13,7 @@ import { ClienteAutocomplete } from './ClienteUtils';
 import { FLUXOS, UFS, soEnvio, TIPO_VENDA_ENVIO, fluxoEfetivo, terminaEmEnvio, FLUXO_SO_TERCEIROS_DEF, soTerceiros } from './FluxoEntrega';
 import { abrirServicosDaOp, erroDoServicoDaOp } from './TerceirosDaOp';
 import { ehEnvioDeMaterial, setorPadraoDaVenda } from './SeparacaoEnvio';
-import { ehTipoRadio, ehRadioSemVeiculo, formTemVeiculo, modoDoVeiculoDoTipo, statusInicialDaOpNova, naoPassaPeloPcp, vaiDiretoAoTelecom, FLUXO_DO_RADIO_SEM_VEICULO, EVENTO_DIRETO_AO_TELECOM } from './RadioSemVeiculo';   // 01/12/2026
+import { ehTipoRadio, formTemVeiculo, modoDoVeiculoDoTipo, statusInicialDaOpNova, naoPassaPeloPcp, rotaDoRadioSemVeiculo, eventoDaOpDireta } from './RadioSemVeiculo';   // 01/12/2026
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { DEPTOS } from './RhDepartamentos';
 import { dividirValorEmUnidades } from './AcnTabShared';
@@ -240,14 +240,15 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   const ehVendaEnvio = form.tipo_projeto === TIPO_VENDA_ENVIO;
   // FLUXO MISTO (26/10/2026, PLANO_FLUXO_MISTO.md): a venda tem unidades adaptadas aqui e unidades enviadas; cada grupo do lote escolhe o seu fluxo e cada unidade vira uma OP /NN com o fluxo do grupo.
   // "misto" é só uma opção da tela (nunca gravada): para o resto do formulário a venda não tem um fluxo único, então `fluxoEf` fica vazio e o que depende do fluxo (frete, endereço, veículo) passa a valer POR GRUPO.
-  // RÁDIO SEM VEÍCULO (pedido do usuário em 01/12/2026, RadioSemVeiculo.ts): no tipo Rádio o veículo é opcional; sem veículo do catálogo escolhido não há o que adaptar, então o
-  // fluxo vira "Envio de material" sozinho (o campo some e o fluxo misto não vale) e a OP nasce direto na fila do Telecom, sem passar pelo PCP. Escolher um veículo devolve a escolha do fluxo.
+  // RÁDIO SEM VEÍCULO (pedido do usuário em 01/12/2026, RadioSemVeiculo.ts): no tipo Rádio o veículo é opcional e o Fluxo de Entrega continua sendo escolhido. Sem veículo do catálogo,
+  // a OP em envio de material nasce direto na fila do Telecom e a em adaptação (matriz ou externa) também, mas dali segue para a liberação do Comercial, sem frete; nas duas ela
+  // não passa pelo PCP. Escolher um veículo (ou outro fluxo) devolve a OP ao caminho de sempre. `rotaDoRadio` só diz qual caminho vale agora, para a faixa e o aviso desta janela.
   const ehRadio = ehTipoRadio(form.tipo_projeto);
-  const radioSemVeiculo = form.tipo === 'OP' && !ehVendaEnvio && ehRadioSemVeiculo(form.tipo_projeto, formTemVeiculo(form));
-  const ehFluxoMisto = !ehVendaEnvio && !radioSemVeiculo && form.fluxo_entrega === FLUXO_MISTO;
-  const fluxoEf = ehFluxoMisto ? '' : radioSemVeiculo ? FLUXO_DO_RADIO_SEM_VEICULO : fluxoEfetivo(form.tipo_projeto, form.fluxo_entrega);
-  // quem separa cada linha vendida (Telecom ou Almoxarifado) depende da rota: o Rádio sem veículo já é envio de material mesmo com o campo do fluxo vazio
-  const vendaParaOSetor = radioSemVeiculo ? { ...form, fluxo_entrega: FLUXO_DO_RADIO_SEM_VEICULO } : form;
+  const ehFluxoMisto = !ehVendaEnvio && form.fluxo_entrega === FLUXO_MISTO;
+  const fluxoEf = ehFluxoMisto ? '' : fluxoEfetivo(form.tipo_projeto, form.fluxo_entrega);
+  const rotaDoRadio = form.tipo === 'OP' && !ehVendaEnvio && !ehFluxoMisto
+    ? rotaDoRadioSemVeiculo({ tipo_projeto: form.tipo_projeto, fluxo_entrega: fluxoEf, veiculo_id: formTemVeiculo(form) ? 'escolhido' : null })
+    : null;
 
   // O formulário se adapta ao tipo de venda: adaptação precisa do veículo, envio
   // nem sempre. Quem decide é a Administração (Etapa 7.2, 28/09/2026).
@@ -310,8 +311,10 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
     });
     return () => { vivo = false; };
   }, [form._cliente_id]);
-  const temUnidadeDeAdaptacao = form.tipo === 'OP' && !ehVendaEnvio && !soServicoDeTerceiro && (ehFluxoMisto ? grupos.some((g) => !grupoEhDeEnvio(g)) : !soEnvio(fluxoEf));
-  const temUnidadeDeEnvio = form.tipo !== 'OP' || ehVendaEnvio || soServicoDeTerceiro || (ehFluxoMisto ? grupos.some((g) => grupoEhDeEnvio(g)) : soEnvio(fluxoEf));
+  // 01/12/2026: Rádio sem veículo em adaptação não espera carro nenhum (não passa pelo PCP nem pela Adaptação): o prazo é uma DATA, como no envio, e não "dias depois da chegada do veículo"
+  const semCarroNaAdaptacao = rotaDoRadio === 'adaptacao';
+  const temUnidadeDeAdaptacao = form.tipo === 'OP' && !ehVendaEnvio && !soServicoDeTerceiro && !semCarroNaAdaptacao && (ehFluxoMisto ? grupos.some((g) => !grupoEhDeEnvio(g)) : !soEnvio(fluxoEf));
+  const temUnidadeDeEnvio = form.tipo !== 'OP' || ehVendaEnvio || soServicoDeTerceiro || semCarroNaAdaptacao || (ehFluxoMisto ? grupos.some((g) => grupoEhDeEnvio(g)) : soEnvio(fluxoEf));
   // Fluxo misto: a regra "veículo obrigatório" é da Administração POR FLUXO, então lê-se uma vez para cada fluxo que os grupos escolheram (uma leitura que falha barra o salvar, como na venda comum)
   const [modosPorFluxo, setModosPorFluxo] = useState<Record<string, { modo: string; erro: string | null }>>({});
   const fluxosDosGrupos = ehFluxoMisto ? [...new Set(grupos.map((g) => g.fluxo).filter(Boolean))].sort().join(',') : '';
@@ -615,7 +618,8 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
         const parseMoedaOuNull = (v: any) => { const r = lerValorDigitado(v); return r.valor !== undefined ? r.valor : null; };
 
         // o que decide a etapa em que a OP nasce: o tipo, o fluxo e o veículo DESTA unidade (ou o do cabeçalho)
-        const opParaOStatus = (veiculo?: { veiculo_id?: string }) => ({ tipo_projeto: form.tipo_projeto, fluxo_entrega: fluxoEf, veiculo_id: ehVendaEnvio ? null : ((veiculo?.veiculo_id || form.veiculo_id) || null) });
+        // 01/12/2026: se ALGUMA unidade do lote tem veículo, o lote inteiro segue o caminho de sempre (pelo PCP): não se divide um lote em dois caminhos, e o prazo em dias da adaptação vale para todas
+        const opParaOStatus = (veiculo?: { veiculo_id?: string }) => ({ tipo_projeto: form.tipo_projeto, fluxo_entrega: fluxoEf, veiculo_id: ehVendaEnvio ? null : (formTemVeiculo(form) ? ((veiculo?.veiculo_id || form.veiculo_id) || 'outra-unidade-do-lote') : null) });
         const makePayload = (oplNum: string, veiculo?: {chassi:string, placa:string, modelo?:string, veiculo_id?:string}, valores?: {total: number|null, mo: number|null, moSerr: number|null}) => ({
           opl:                    oplNum,
           tipo_op:                'OPL',
@@ -677,6 +681,18 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           fotos_veiculo:          ehVendaEnvio ? [] : (form.fotos_veiculo || []),
         });
 
+        // 01/12/2026: a OP de Rádio sem veículo nasce direto na fila do Telecom; o histórico dela diz por que não passou pelo PCP (e, na adaptação, para onde vai depois do Telecom).
+        // A falha ao gravar o histórico não desfaz a OP, mas volta como texto para a pessoa saber. `op` é o que decide a rota: tipo, fluxo e veículo DESTA OP.
+        const registrarEventoDireto = async (data: any, op: { tipo_projeto?: unknown; fluxo_entrega?: unknown; veiculo_id?: unknown }): Promise<string> => {
+          const evento = eventoDaOpDireta(op);
+          if (!evento) return '';
+          const { error: errLog } = await supabase.from('logs_movimentacao_opl').insert([{
+            opl_id: data.id, numero_opl: data.opl, setor: 'Comercial', evento,
+            status_anterior: null as string | null, status_novo: data.status_geral, usuario_nome: (currentUser?.nome || null) as string, data_hora: new Date().toISOString(),
+          }]);
+          return errLog ? errLog.message : '';
+        };
+        const avisosHistorico: string[] = [];
         let firstData: any;
         const criadasComId: any[] = [];   // 25/11/2026: as OPs gravadas (id e número), para abrir os serviços de terceiro depois
         const criadas: string[] = [];   // 7.x: o lote é gravado uma OP por vez; se uma falha no meio, a pessoa precisa saber quais já existem
@@ -724,6 +740,9 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
               currentUser,
             });
             if (falhaConfig) avisosConfig.push(`${data.opl}: ${falhaConfig}`);
+            // a mesma OP que decidiu a etapa (o fluxo misto não tem fluxo no cabeçalho, então as unidades dele seguem pelo PCP, como sempre seguiram)
+            const falhaHistorico = await registrarEventoDireto(data, opParaOStatus(veiculos[i]));
+            if (falhaHistorico) avisosHistorico.push(`${data.opl} (${falhaHistorico})`);
             if (i === 0) firstData = data;
           }
           onSaved?.(firstData, 'op');
@@ -738,6 +757,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           alert(`${qty} OPs criadas: ${baseOpl}/01 até ${baseOpl}/${String(qty).padStart(2,'0')}${ehFluxoMisto ? `\n${resumoDosFluxos(grupos)}` : ''}${avisoDosServicos}`);
           // 7.x: as respostas sobre o carro e a lista de material são gravadas depois da OP; se falharem, a OP existe e a pessoa precisa saber
           if (avisosConfig.length) mostrarAviso(`As OPs foram criadas, mas nem tudo foi gravado:\n${avisosConfig.join('\n')}\nAbra a OP e confira as respostas sobre o carro e a lista de material.`, 'atencao');
+          if (avisosHistorico.length) mostrarAviso(`As OPs foram criadas direto na fila do Telecom, mas o registro no histórico não foi gravado em: ${avisosHistorico.join('; ')}.`, 'atencao');
           onClose();
           return;
         } else {
@@ -749,13 +769,13 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           // 7.x: a OP já existe; se as respostas sobre o carro ou a lista de material não foram gravadas, o aviso fica na tela (aviso solto, porque quem chamou pode fechar este modal em seguida)
           if (falhaConfig) mostrarAviso(`A OP ${data.opl} foi criada, mas nem tudo foi gravado: ${falhaConfig}\nAbra a OP e confira as respostas sobre o carro e a lista de material.`, 'atencao');
           // 01/12/2026: Rádio sem veículo nasce na fila do Telecom; o histórico diz por que a OP não passou pelo PCP (falha ao gravar o histórico não desfaz a OP, mas aparece)
-          if (vaiDiretoAoTelecom(opParaOStatus())) {
-            const { error: errLogTelecom } = await supabase.from('logs_movimentacao_opl').insert([{
-              opl_id: data.id, numero_opl: data.opl, setor: 'Comercial', evento: EVENTO_DIRETO_AO_TELECOM,
-              status_anterior: null as string | null, status_novo: data.status_geral, usuario_nome: (currentUser?.nome || null) as string, data_hora: new Date().toISOString(),
-            }]);
-            if (errLogTelecom) mostrarAviso(`A OP ${data.opl} foi criada na fila do Telecom, mas o registro no histórico dela não foi gravado (${errLogTelecom.message}).`, 'atencao');
-            else mostrarAviso(`OP ${data.opl} criada: Rádio sem veículo vai direto para o Telecom, sem passar pelo PCP.`, 'ok');
+          const rotaDaOp = rotaDoRadioSemVeiculo(opParaOStatus());
+          if (rotaDaOp) {
+            const falhaHistorico = await registrarEventoDireto(data, opParaOStatus());
+            if (falhaHistorico) mostrarAviso(`A OP ${data.opl} foi criada na fila do Telecom, mas o registro no histórico dela não foi gravado (${falhaHistorico}).`, 'atencao');
+            else mostrarAviso(rotaDaOp === 'adaptacao'
+              ? `OP ${data.opl} criada: Rádio sem veículo vai para o Telecom e, depois dele, para a liberação do Comercial, sem passar pelo PCP.`
+              : `OP ${data.opl} criada: Rádio sem veículo vai direto para o Telecom, sem passar pelo PCP.`, 'ok');
           }
           if (soServicoDeTerceiro) {
             const feito = await abrirServicosDaOp({ ops: [{ id: data.id, opl: data.opl }], modelo: { ...data, tipos_servico_terceiro: form.tipos_servico_terceiro, obs_servico_terceiro: form.obs_servico_terceiro, cliente_nome: form.cliente_nome.trim(), data_prevista_entrega: form.prazo_entrega } });
@@ -941,7 +961,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   <ItensVendidosEditor itens={form.itens_vendidos || []} onChange={v => setF('itens_vendidos', v)}
                     crmId={oportunidadeVinculada?.id || null} licitacaoId={form.licitacao_id || null}
                     unidades={Number(form.quantidade) > 1 && !soEnvio(fluxoEf) ? Number(form.quantidade) : 1}
-                    comSetor={ehEnvioDeMaterial(vendaParaOSetor)} setorPadrao={setorPadraoDaVenda(vendaParaOSetor)} />
+                    comSetor={ehEnvioDeMaterial(form)} setorPadrao={setorPadraoDaVenda(form)} />
                 </div>
               )}
 
@@ -1072,12 +1092,6 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                 <div className="acn-nop-fluxo-env">
                   🚦 Fluxo de entrega: <strong>Envio de material</strong> (automático em Venda para Envio)
                 </div>
-              ) : radioSemVeiculo ? (
-                /* 01/12/2026: Rádio sem veículo escolhido não tem o que adaptar: o fluxo é sempre envio de material e a OP vai direto para o Telecom (RadioSemVeiculo.ts) */
-                <div className="acn-nop-fluxo-env" data-teste="radio-sem-veiculo">
-                  🚦 Fluxo de entrega: <strong>Envio de material</strong> (automático: Rádio sem veículo vai direto para o Telecom, sem passar pelo PCP).
-                  {' '}Se o rádio será instalado num carro, escolha o veículo mais abaixo e o fluxo passa a ser escolhido aqui.
-                </div>
               ) : (
               <div className="acn-nop-fluxo">
                 <div className="acn-nop-fluxo-tit">🚦 Fluxo de Entrega *</div>
@@ -1108,6 +1122,15 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                 </div>
                 {ehFluxoMisto && !(Number(form.quantidade) > 1) && (
                   <div className="acn-nop-aviso-erro">⚠️ O fluxo misto precisa de 2 ou mais unidades: aumente a quantidade, ou escolha o fluxo da venda direto.</div>
+                )}
+                {/* 01/12/2026: Rádio sem veículo escolhido não passa pelo PCP; a faixa diz para onde a OP vai com o fluxo que está escolhido (RadioSemVeiculo.ts) */}
+                {rotaDoRadio && (
+                  <div className="acn-nop-fluxo-aj" data-teste="radio-sem-veiculo" data-rota={rotaDoRadio}>
+                    {rotaDoRadio === 'adaptacao'
+                      ? '📡 Rádio sem veículo: a OP não passa pelo PCP nem pela Adaptação. O Telecom separa e ela segue para a liberação do Comercial, sem frete.'
+                      : '📡 Rádio sem veículo: a OP vai direto para o Telecom, sem passar pelo PCP. O Telecom separa, embala e abre o frete.'}
+                    {' '}Se o rádio será instalado num carro, escolha o veículo mais abaixo e a OP segue o caminho de sempre, pelo PCP.
+                  </div>
                 )}
               </div>
               )}
