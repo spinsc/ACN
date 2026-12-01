@@ -81,6 +81,10 @@ import { diasParaGravar } from './ChegadaDoVeiculo';
 import { CampoMoeda } from './CampoMoeda';
 import { numeroOuNulo } from './LerValor';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { ItemDaFormacao, ParamsDaFormacao } from './FormacaoTipos';
+import type { PedidoCompra } from './PedidoCompraTipo';
+import type { Database } from './banco/tipos.crm';
+import type { CardCrm, Opl, EstagioCrm, VendaCrm, FormDoCard, FormDaVenda, CardOuVazio, PassagemDeCard, ItemDeConferencia, ProgressoDeConferencia } from './CrmTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -99,17 +103,25 @@ const diasAte = (v: string | null) => {
   if (!v) return null;
   return Math.ceil((new Date(v + 'T12:00:00').getTime() - Date.now()) / 86400000);
 };
+type EtapaDoFunil = Partial<EstagioCrm> | null | undefined;
+type Temperatura = ''|'frio'|'morno'|'quente';
+type OpDoCard = Parameters<typeof resumoDasOps>[0][number] & { id: string };   // as OPs de um card e o "desde quando" de cada uma
+type CampoDeTexto = { label: string; key: string; placeholder: string; type?: string };
+type HistoricoCrm = Database['public']['Tables']['crm_historico']['Row'];
+type DocumentoDeLicitacao = Database['public']['Tables']['licitacao_documentos']['Row'];
+/** Quem devolveu a OP ao Comercial e quando (a linha mais recente do log). */
+type DevolucaoDaOp = { opl_id: string; setor: string | null; usuario_nome: string | null; data_hora: string | null };
 // Classificação explícita por crm_estagios_funil.tipo — não depende mais de
 // adivinhar pelo nome do estágio (que quebrava toda vez que um estágio era
 // renomeado). Mantém fallback por nome só pra estágios de outro funil
 // (licitação) que ainda não têm `tipo` preenchido.
-const isGanho       = (e: any) => e?.tipo === 'ganho'       || (!e?.tipo && /vencida|convertida/.test(e?.nome?.toLowerCase()||'') && !/não|nao /.test(e?.nome?.toLowerCase()||''));
-const isFaturado    = (e: any) => e?.tipo === 'faturado';
-const isDesistencia = (e: any) => e?.tipo === 'desistencia' || (!e?.tipo && e?.nome?.toLowerCase().includes('desist'));
-const isFinalizada  = (e: any) => e?.tipo === 'faturado'    || (!e?.tipo && e?.nome?.toLowerCase().includes('finaliz'));
-const isPerdido     = (e: any) => e?.tipo === 'perdido'     || (!e?.tipo && e?.is_final && !isGanho(e) && !isDesistencia(e) && !isFinalizada(e));
+const isGanho       = (e: EtapaDoFunil) => e?.tipo === 'ganho'       || (!e?.tipo && /vencida|convertida/.test(e?.nome?.toLowerCase()||'') && !/não|nao /.test(e?.nome?.toLowerCase()||''));
+const isFaturado    = (e: EtapaDoFunil) => e?.tipo === 'faturado';
+const isDesistencia = (e: EtapaDoFunil) => e?.tipo === 'desistencia' || (!e?.tipo && e?.nome?.toLowerCase().includes('desist'));
+const isFinalizada  = (e: EtapaDoFunil) => e?.tipo === 'faturado'    || (!e?.tipo && e?.nome?.toLowerCase().includes('finaliz'));
+const isPerdido     = (e: EtapaDoFunil) => e?.tipo === 'perdido'     || (!e?.tipo && e?.is_final && !isGanho(e) && !isDesistencia(e) && !isFinalizada(e));
 
-const VAZIO_OP: any = {
+const VAZIO_OP: FormDoCard = {
   funil: 'venda_direta',
   tipo_licitacao: 'ordinaria',
   titulo: '',
@@ -161,7 +173,7 @@ const VAZIO_OP: any = {
   ctrl_prazo_garantia:        '12 MESES',
 };
 
-const VAZIO_VENDA: any = {
+const VAZIO_VENDA: FormDaVenda = {
   orgao_aderente: '',
   cliente_id: null,
   descricao: '',
@@ -199,14 +211,14 @@ const TIPOS_PROJETO_OPL = [
 // usado em todo lugar que abre o modal de oportunidade, pra garantir que
 // valor_registrado/valor_acn sempre entrem no <input> já formatados em
 // pt-BR (ver fmtValorEdit acima).
-const formOpFromOp = (op: any) => ({
+const formOpFromOp = (op: Partial<CardCrm> | null | undefined): FormDoCard => ({
   ...VAZIO_OP, ...op,
   valor_registrado: fmtValorEdit(op?.valor_registrado),
   valor_acn:        fmtValorEdit(op?.valor_acn),
 });
 
 // Iniciais do nome ("João da Silva" → "JS") para a bolinha de responsável do card
-const iniciaisDe = (nome: any) => { const p = String(nome || '').trim().split(/\s+/).filter(w => w.length > 2 || /^[A-ZÀ-Ü]/.test(w)); return ((p[0]?.[0] || '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase() || '?'; };
+const iniciaisDe = (nome: unknown) => { const p = String(nome || '').trim().split(/\s+/).filter(w => w.length > 2 || /^[A-ZÀ-Ü]/.test(w)); return ((p[0]?.[0] || '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase() || '?'; };
 
 // Máscara de formato XXXX.XXXX para número de OP
 function mascaraOp(valor: string): string {
@@ -279,8 +291,8 @@ function CotacoesCrmPanelCrm({ oportunidadeId, currentUser }: { oportunidadeId?:
 // ─────────────────────────────────────────────────────────────────────────────
 // Pedido do usuário em 07/10/2026: no kanban, ao lado do nome de cada etapa, o total dos preços formados dos cards daquela coluna. Preço formado do card = total de vendas da formação-alvo dele
 // (a vencedora; sem vencedora, a de maior versão — a mesma que o selo de markup usa). Card sem formação não soma.
-const totalDaFormacao = (c: any): number | null => {
-  try { return estruturaFormacao(c.itens || [], c.parametros_globais || {}, calcItem).geral.totVendas; } catch { return null; }
+const totalDaFormacao = (c: { itens?: unknown; parametros_globais?: unknown }): number | null => {
+  try { return estruturaFormacao((c.itens || []) as Partial<ItemDaFormacao>[], (c.parametros_globais || {}) as Partial<ParamsDaFormacao>, calcItem).geral.totVendas; } catch { return null; }
 };
 // R$ 950 · R$ 120,5 mil · R$ 1,25 mi — cabe no cabeçalho da coluna; o valor exato vai no mouse-sobre
 const fmtCompacto = (v: number) => v >= 1e6 ? 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi'
@@ -291,7 +303,7 @@ const fmtCompacto = (v: number) => v >= 1e6 ? 'R$ ' + (v / 1e6).toLocaleString('
  *  Fica no escopo do MÓDULO, fora do CrmTab, porque componente declarado dentro de componente remonta a cada render. Estava dentro (corrigido em 29/10/2026): qualquer troca de estado
  *  do CRM (passar o cartão sobre uma coluna, digitar no filtro, o recarregamento do tempo real) refazia TODOS os cartões, e cada cartão refazia a sua consulta do selo "Análise" —
  *  na queda do sistema de 28/10/2026 isso virou ~180 consultas por segundo. */
-function ColunaRolavel({ children }: any) {
+function ColunaRolavel({ children }: { children: React.ReactNode }) {
   const [ref, maxAltura] = useAlturaDeCards();
   return (
     <div ref={ref} className="acn-crm-coluna-rol" style={{ maxHeight: maxAltura || undefined, overflowY: maxAltura ? 'auto' : 'visible' }}>
@@ -315,11 +327,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [abaCrm, setAbaCrm] = useAbaNoEndereco({ tela: 'crm', permitida: (a) => a !== 'faturamentos' || podeVerFaturamentos });
   const secaoCrm: 'funil'|'contatos' = abaCrm === 'contatos' ? 'contatos' : 'funil';
   const [funil, setFunil]           = useState<'licitacao'|'venda_direta'>('venda_direta');
-  const [estagios, setEstagios]     = useState<any[]>([]);
-  const [ops, setOps]               = useState<any[]>([]);
-  const [itens, setItens]           = useState<any[]>([]);
-  const [progresso, setProgresso]   = useState<any[]>([]);
-  const [vendas, setVendas]         = useState<any[]>([]);
+  const [estagios, setEstagios]     = useState<EstagioCrm[]>([]);
+  const [ops, setOps]               = useState<CardCrm[]>([]);
+  const [itens, setItens]           = useState<ItemDeConferencia[]>([]);
+  const [progresso, setProgresso]   = useState<ProgressoDeConferencia[]>([]);
+  const [vendas, setVendas]         = useState<VendaCrm[]>([]);
   const [loading, setLoading]       = useState(true);
   const [busca, setBusca]           = useState('');
   const abaInterna = (abaCrm === 'contatos' ? 'kanban' : abaCrm) as 'kanban'|'faturamentos'|'opls'|'relatorio'|'agenda'|'recentes'|'demandas';
@@ -327,12 +339,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const celular = useCelular();
   const toque = useToque(); // celular ou tablet: sem arrastar
   const [etapaCel, setEtapaCel] = useState<string | null>(null);
-  const [recentesCrm, setRecentesCrm] = useState<any[]>([]);
+  const [recentesCrm, setRecentesCrm] = useState<{ registro_id: string; visualizado_em: string | null }[]>([]);
   const [recentesCrmLoading, setRecentesCrmLoading] = useState(false);
-  const [oplsEmAberto, setOplsEmAberto] = useState<any[]>([]);
+  const [oplsEmAberto, setOplsEmAberto] = useState<Opl[]>([]);
   // Quem devolveu cada OP parada em "Devolvida Comercial", e quando (id da OP ->
   // linha do log). É daí que sai o destino do reenvio — ver reenviarDevolvida.
-  const [devolucoesOpl, setDevolucoesOpl] = useState<Record<string, any>>({});
+  const [devolucoesOpl, setDevolucoesOpl] = useState<Record<string, DevolucaoDaOp>>({});
   // R3 (13/10/2026): quantas OPs estão devolvidas ao Comercial — aparece na aba "OPs em aberto" mesmo com a lista fechada. null = ainda não leu (ou a leitura falhou:
   // nunca mostra "0" no lugar de uma leitura que não deu certo).
   const [devolvidasComercial, setDevolvidasComercial] = useState<number | null>(null);
@@ -342,8 +354,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // "Onde está / desde quando" de cada OP em aberto (Etapa 6.2 do PLANO_UX_FLUXO_TRABALHO.md,
   // 29/09/2026): id da OP -> desde quando; e as pendências de fabricação/compra que ainda
   // seguram cada uma. A ordem "parada há mais tempo" usa o primeiro.
-  const [desdeOpls, setDesdeOpls] = useState<Record<string, any>>({});
-  const [pendenciasOpls, setPendenciasOpls] = useState<Record<string, any[]>>({});
+  const [desdeOpls, setDesdeOpls] = useState<Record<string, ReturnType<typeof desdeQuandoDaLista>>>({});
+  const [pendenciasOpls, setPendenciasOpls] = useState<Record<string, ReturnType<typeof travaConclusaoProducao>>>({});
   // 26/11/2026 (pendências não lidas): nomes do que o banco recusou ler nas pendências (`indicePendencias().falhas`). Leitura recusada nunca vale como "a OP não tem pendência":
   // a coluna "Onde está" avisa em vermelho em cada linha e a lista ganha a faixa com "Tentar de novo".
   const [pendNaoLidasOpls, setPendNaoLidasOpls] = useState<string[]>([]);
@@ -352,7 +364,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // linha de lote — mesmo padrao de EngenhariaTab.tsx / AlmoxarifadoTab.tsx.
   const [lotesExpandidosOpls, setLotesExpandidosOpls] = useState<Record<string,boolean>>({});
   const [resumoLoteBase, setResumoLoteBase] = useState<string | null>(null);   // lote cujo cartão de resumo está aberto (08/10/2026)
-  const [resumoLoteCompleto, setResumoLoteCompleto] = useState<any[] | null>(null);   // as OPs do lote com TODAS as colunas (a lista traz só as da tabela: sem valores nem itens vendidos)
+  const [resumoLoteCompleto, setResumoLoteCompleto] = useState<Opl[] | null>(null);   // as OPs do lote com TODAS as colunas (a lista traz só as da tabela: sem valores nem itens vendidos)
   useEffect(() => {
     if (!resumoLoteBase) { setResumoLoteCompleto(null); return; }
     let vivo = true;
@@ -360,16 +372,16 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       .then(({ data }) => { if (vivo) setResumoLoteCompleto(data || null); });
     return () => { vivo = false; };
   }, [resumoLoteBase]);
-  const [oplEditando, setOplEditando]   = useState<any|null>(null);   // OPL sendo editada
-  const [oplAcomp, setOplAcomp]         = useState<any|null>(null);   // OPL com acompanhamento aberto
-  const [oplFormEdit, setOplFormEdit]   = useState<any>({});
+  const [oplEditando, setOplEditando]   = useState<Opl | null>(null);   // OPL sendo editada
+  const [oplAcomp, setOplAcomp]         = useState<Opl | null>(null);   // OPL com acompanhamento aberto
+  const [oplFormEdit, setOplFormEdit]   = useState<FormDoCard>({});
   const [oplSalvando, setOplSalvando]   = useState(false);
   // Seleção livre por checkbox (não precisa ser do mesmo lote/base) — ação
   // em massa: Liberar Fiscal e Confirmar Entrega, mesmo padrão do
   // ProducaoTab.tsx (Iniciar Produção/Liberar CQ em lote).
   const [oplsSelecionadas, setOplsSelecionadas] = useState<Set<string>>(new Set());
   // Admin/Gerente: alterar um campo (qualquer um, inclusive status) nas OPs marcadas
-  const [editarLoteOpls, setEditarLoteOpls] = useState<any[] | null>(null);
+  const [editarLoteOpls, setEditarLoteOpls] = useState<Opl[] | null>(null);
   const abrirEditarLoteOpls = async () => {
     const { data, error } = await supabase.from('oples').select('*').in('id', [...oplsSelecionadas]);
     if (error) { alert('Não foi possível carregar as OPs: ' + error.message); return; }
@@ -381,13 +393,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     return novo;
   });
   const [aplicandoLoteOpls, setAplicandoLoteOpls] = useState(false);
-  const [modalEntregaLote, setModalEntregaLote] = useState<any[]|null>(null); // OPLs selecionadas p/ confirmar entrega
+  const [modalEntregaLote, setModalEntregaLote] = useState<Opl[] | null>(null); // OPLs selecionadas p/ confirmar entrega
   const [nomeRecebeuLote, setNomeRecebeuLote] = useState('');
 
   // Lançamento em lote de chassi/placa/CNPJ por unidade desmembrada
-  const [modalLote, setModalLote]       = useState<any[]|null>(null); // irmaos do lote sendo editado
+  const [modalLote, setModalLote]       = useState<Opl[] | null>(null); // irmaos do lote sendo editado
   const [modalLoteFora, setModalLoteFora] = useState(0);              // fluxo misto (M2): quantas unidades de ENVIO ficaram fora da janela (sem chassi nem placa)
-  const [loteForm, setLoteForm]         = useState<Record<string,any>>({}); // id -> {chassi,placa,cnpj_faturamento,razao_social_faturamento}
+  const [loteForm, setLoteForm]         = useState<Record<string, Record<string, string>>>({}); // id -> {chassi,placa,cnpj_faturamento,razao_social_faturamento}
   const [loteColar, setLoteColar]       = useState('');
   const [loteSalvando, setLoteSalvando] = useState(false);
 
@@ -397,32 +409,32 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [dragOverItem, setDragOverItem] = useState<string|null>(null); // card sob o cursor (reorder)
 
   // ── modais ──
-  const [modalOp, setModalOp]               = useState<any|null>(null);
-  const [modalGate, setModalGate]           = useState<any|null>(null);
-  const [modalConverter, setModalConverter] = useState<any|null>(null);
-  const [modalConverterLicit, setModalConverterLicit] = useState<any|null>(null); // converter venda direta → licitação/ATA
-  const [modalMotivo, setModalMotivo]         = useState<any|null>(null);
-  const [modalDesist, setModalDesist]         = useState<any|null>(null);
-  const [modalEmpresaVenc, setModalEmpresaVenc] = useState<any|null>(null);
+  const [modalOp, setModalOp]               = useState<CardOuVazio | null>(null);
+  const [modalGate, setModalGate]           = useState<{ op: CardCrm; estagioDestId: string; itens: ItemDeConferencia[]; prog: ProgressoDeConferencia[] } | null>(null);
+  const [modalConverter, setModalConverter] = useState<CardCrm | null>(null);
+  const [modalConverterLicit, setModalConverterLicit] = useState<CardCrm | null>(null); // converter venda direta → licitação/ATA
+  const [modalMotivo, setModalMotivo]         = useState<PassagemDeCard | null>(null);
+  const [modalDesist, setModalDesist]         = useState<PassagemDeCard | null>(null);
+  const [modalEmpresaVenc, setModalEmpresaVenc] = useState<PassagemDeCard | null>(null);
   const [desistTexto, setDesistTexto]         = useState('');
   // ── gate Enviado: PV + temperatura + contato obrigatório ──
-  const [modalEnviado, setModalEnviado]       = useState<any|null>(null); // {op, estagioDestId}
+  const [modalEnviado, setModalEnviado]       = useState<PassagemDeCard | null>(null); // {op, estagioDestId}
   const [pvTexto, setPvTexto]                 = useState('');
   const [temperaturaSel, setTemperaturaSel]   = useState<''|'frio'|'morno'|'quente'>('');
   const [enviadoContatoData, setEnviadoContatoData] = useState('');
   const [enviadoContatoHora, setEnviadoContatoHora] = useState('');
   const [salvandoEnviado, setSalvandoEnviado] = useState(false);
   // ── vincular PV/oportunidade a um processo licitatório (estágio Vencido) ──
-  const [modalVincularLicit, setModalVincularLicit] = useState<any|null>(null); // op
+  const [modalVincularLicit, setModalVincularLicit] = useState<CardCrm | null>(null); // op
   const [buscaVincularLicit, setBuscaVincularLicit] = useState('');
-  const [resultVincularLicit, setResultVincularLicit] = useState<any[]>([]);
+  const [resultVincularLicit, setResultVincularLicit] = useState<{ id: string; numero: string; nome_projeto: string; orgao: string; status: string }[]>([]);
   // ── gate Faturado: bloqueia até a OP vinculada estar status_geral='Faturado' ──
-  const [avisoFaturadoBloq, setAvisoFaturadoBloq] = useState<any|null>(null); // {op, oplsPendentes}
+  const [avisoFaturadoBloq, setAvisoFaturadoBloq] = useState<{ op: CardCrm; semOpl: boolean; pendentes: { opl: string; status_geral: string | null }[] } | null>(null);
   // ── editar temperatura do lead a qualquer momento (não só no gate Enviado) ──
-  const [modalEditarTemp, setModalEditarTemp] = useState<any|null>(null); // op
+  const [modalEditarTemp, setModalEditarTemp] = useState<CardCrm | null>(null); // op
   const [tempEditSel, setTempEditSel]         = useState<''|'frio'|'morno'|'quente'>('');
   const [salvandoTempEdit, setSalvandoTempEdit] = useState(false);
-  const [modalVenda, setModalVenda]         = useState<any|null>(null);
+  const [modalVenda, setModalVenda]         = useState<{ op: CardCrm | undefined; venda: VendaCrm | null } | null>(null);
   const [tipoConverter, setTipoConverter]   = useState<'op'|'os'>('op');
   const [numOp, setNumOp]                   = useState('');
   const [resumoConv, setResumoConv]         = useState('');
@@ -431,19 +443,19 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [qtdVeiculosConv, setQtdVeiculosConv] = useState(1);
   const [veiculosConv, setVeiculosConv]     = useState<{chassi:string,placa:string}[]>([]);
   // ── compras ──
-  const [modalCompras, setModalCompras]     = useState<any|null>(null); // op para criar pedido compra
-  const [centrosCusto, setCentrosCusto]     = useState<any[]>([]); // cadastrados em Admin > Centros de Custo
-  const [pedidosCompra, setPedidosCompra]   = useState<any[]>([]);
+  const [modalCompras, setModalCompras]     = useState<CardOuVazio | null>(null); // op para criar pedido compra
+  const [centrosCusto, setCentrosCusto]     = useState<Parameters<typeof centroDisponivel>[0][]>([]); // cadastrados em Admin > Centros de Custo
+  const [pedidosCompra, setPedidosCompra]   = useState<PedidoCompra[]>([]);
   // E4 (17/11/2026): a data de cada fornecedor dos pedidos com mais de um (leitura que falha: o botão cai na data mais distante do pedido e avisa na dica)
-  const [entregasCompras, setEntregasCompras] = useState<{ linhas: any[]; erro: string | null }>({ linhas: [], erro: null });
+  const [entregasCompras, setEntregasCompras] = useState<Awaited<ReturnType<typeof lerEntregasDosPedidos>>>({ linhas: [], erro: null });
   // { pct ponderado pelo custo, min, max } por processo e os cortes de markup por tipo de negócio (Revenda/Venda/Pós-vendas), configurados em Admin → Faixas de Markup.
   // 12e74 (09/11/2026): o gancho do termômetro guarda os dois, mantém a última leitura boa quando uma falha e diz o erro (faixa vermelha) — ver MarkupTermometro
   const { markup: markupPorOp, bandas: bandasMarkup, erro: erroMarkup, recarregar: recarregarMarkup } = useMarkupDaTela('crm', totalDaFormacao, true);
   // ── solicitar análise ──
-  const [modalSolicitarAnalise, setModalSolicitarAnalise] = useState<any|null>(null); // op selecionada
+  const [modalSolicitarAnalise, setModalSolicitarAnalise] = useState<CardCrm | null>(null); // op selecionada
   // ── andamento ──
-  const [modalAndamento, setModalAndamento] = useState<any|null>(null); // op selecionada
-  const [andamentoHistorico, setAndamentoHistorico] = useState<any[]>([]);
+  const [modalAndamento, setModalAndamento] = useState<CardCrm | null>(null); // op selecionada
+  const [andamentoHistorico, setAndamentoHistorico] = useState<HistoricoCrm[]>([]);
   const [novoAndamento, setNovoAndamento]   = useState('');
   const [salvandoAndamento, setSalvandoAndamento] = useState(false);
   const [motivoTexto, setMotivoTexto]       = useState('');
@@ -461,7 +473,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [mesFiltroPipeline, setMesFiltroPipeline] = useState('');
   // ── cards colapsados (Set de IDs) ──
   // ── modal Nova OP/OS ──
-  const [modalNovaOpOs, setModalNovaOpOs]   = useState<{ crmCard?: any } | null>(null);
+  const [modalNovaOpOs, setModalNovaOpOs]   = useState<{ crmCard?: CardCrm | null } | null>(null);
   // Números das OPs já ligadas a cada card (id do card -> ['A1234.0926', ...]).
   // Serve para o card mostrar que a OP já existe e o menu não oferecer "Lançar
   // OP" como se ainda não houvesse — achado A4 do PLANO_UX_FLUXO_TRABALHO.md.
@@ -469,20 +481,20 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // O mesmo, com o que o selo do card precisa para dizer "onde está": id, status e desde
   // quando (id do card -> OPs). Chega depois do selo simples, porque o "desde quando" vem de
   // uma função do banco (Etapa 6.3 do PLANO_UX_FLUXO_TRABALHO.md, 29/09/2026).
-  const [oplsInfoPorCard, setOplsInfoPorCard] = useState<Record<string, any[]>>({});
+  const [oplsInfoPorCard, setOplsInfoPorCard] = useState<Record<string, OpDoCard[]>>({});
   const [cardsFob, setCardsFob] = useState<Record<string, boolean>>({});
 
   // ── modal ABRIR (split-screen CRM) ──
-  const [modalAbrir, setModalAbrir]         = useState<any|null>(null);
+  const [modalAbrir, setModalAbrir]         = useState<CardCrm | null>(null);
   const [abrirTabDir, setAbrirTabDir]       = useState<string>('andamento');
   // Formação de Preços do card continua montada (escondida) depois de aberta —
   // trocar de aba desmontava e a edição ainda não salva (ex.: markup) sumia.
   const [formacaoMontadaId, setFormacaoMontadaId] = useState<string | null>(null);
   // OPs geradas a partir desta oportunidade (PV) — botão no card aberto leva até elas
-  const [oplsDoCard, setOplsDoCard] = useState<any[]>([]);
-  const [oplDoCardAberta, setOplDoCardAberta] = useState<any | null>(null);
-  const [abrirDocs, setAbrirDocs]           = useState<any[]>([]);
-  const [abrirAndamentoHist, setAbrirAndamentoHist] = useState<any[]>([]);
+  const [oplsDoCard, setOplsDoCard] = useState<Opl[]>([]);
+  const [oplDoCardAberta, setOplDoCardAberta] = useState<Opl | null>(null);
+  const [abrirDocs, setAbrirDocs]           = useState<DocumentoDeLicitacao[]>([]);
+  const [abrirAndamentoHist, setAbrirAndamentoHist] = useState<HistoricoCrm[]>([]);
   const [abrirNovoText, setAbrirNovoText]   = useState('');
   const [abrirUploadFile, setAbrirUploadFile] = useState<File|null>(null);
   const [abrirUploadDesc, setAbrirUploadDesc] = useState('');
@@ -498,7 +510,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const abrirEstSplit = estilosSplit(abrirModoSplit, abrirLeftWidth, 280);
   const [abrirIsDragging, setAbrirIsDragging] = useState(false);
   const [abrirMinimized, setAbrirMinimized]   = useState(false);
-  const abrirContainerRef = useRef<any>(null);
+  const abrirContainerRef = useRef<HTMLDivElement>(null);
   const abrirDragStartX   = useRef(0);
   const abrirDragStartW   = useRef(0);
 
@@ -506,7 +518,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [erroCarga, setErroCarga]           = useState('');   // o quadro (estágios, oportunidades, checklist, vendas)
   const [erroOpls, setErroOpls]             = useState('');   // a lista "OPs em aberto"
   // OPs excluídas por Admin/gerente (11/11/2026): só aparecem aqui, marcadas, em quadro à parte abaixo da lista (a função do banco confere a aba CRM/Comercial)
-  const [oplsExcluidas, setOplsExcluidas]    = useState<any[]>([]);
+  const [oplsExcluidas, setOplsExcluidas]    = useState<Awaited<ReturnType<typeof lerOpsExcluidas>>['lista']>([]);
   const [erroExcluidas, setErroExcluidas]    = useState('');
   const [erroAbrir, setErroAbrir]           = useState('');   // andamento/documentos do card aberto
   const [erroNota, setErroNota]             = useState('');   // a nota livre do card aberto — sem lê-la, salvar apagaria a que existe
@@ -515,7 +527,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [erroVincular, setErroVincular]     = useState('');
   // uma ação por vez nos botões que gravam: o estado "salvando" só muda no desenho seguinte e o clique duplo gravava duas vezes
   const emAcao = useRef(new Set<string>());
-  const umaVez = (chave: string, fn: (...a: any[]) => Promise<any>) => async (...args: any[]) => {
+  const umaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => async (...args: A): Promise<R | undefined> => {
     if (emAcao.current.has(chave)) return undefined;
     emAcao.current.add(chave);
     try { return await fn(...args); } finally { emAcao.current.delete(chave); }
@@ -563,7 +575,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     setEstagios(r1.data || []);
     setOps(r2.data || []);
     // o selo "Análise x/y" dos cartões: uma consulta para o quadro inteiro (antes era uma por cartão e derrubou o banco em 28/10/2026); leitura que falha mantém o que já estava
-    carregarAnalisePorOrigem((r2.data || []).map((o: any) => o.id)).then(setAnalisePorOrigem).catch(e => console.error('Selo "Análise" dos cards:', e));
+    carregarAnalisePorOrigem((r2.data || []).map((o) => o.id)).then(setAnalisePorOrigem).catch(e => console.error('Selo "Análise" dos cards:', e));
     setItens(r3.data || []);
     setProgresso(r4.data || []);
     setVendas(r5.data || []);
@@ -580,23 +592,24 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const { data: oplsDosCards, error: errOplsCards } = await supabase
       .from('oples').select('id,opl,status_geral,tipo_projeto,fluxo_entrega,itens_vendidos,envio_partes,crm_oportunidade_id,frete_responsavel,' + COLUNAS_MARCOS_OP).not('crm_oportunidade_id', 'is', null).order('opl');
     if (errOplsCards) { recarregarMarkup(); if (!silent) setLoading(false); return; }   // mantém o selo de OP que já estava nos cards
+    const opsDosCards = (oplsDosCards || []) as unknown as Opl[];   // o select tem as colunas de `COLUNAS_MARCOS_OP` somadas em texto: o tipo do banco não o lê
     const porCard: Record<string, string[]> = {};
-    (oplsDosCards || []).forEach((o: any) => {
+    opsDosCards.forEach((o) => {
       const k = String(o.crm_oportunidade_id);
       (porCard[k] = porCard[k] || []).push(o.opl);
     });
     setOplsPorCard(porCard);
     // card cuja OP tem frete por conta do cliente (FOB): o selo aparece junto do número da OP (pedido do usuário em 15/10/2026)
     const fobPorCard: Record<string, boolean> = {};
-    (oplsDosCards || []).forEach((o: any) => { if (o.frete_responsavel === 'FOB') fobPorCard[String(o.crm_oportunidade_id)] = true; });
+    opsDosCards.forEach((o) => { if (o.frete_responsavel === 'FOB') fobPorCard[String(o.crm_oportunidade_id)] = true; });
     setCardsFob(fobPorCard);
     // "Onde está" de cada OP dos cards: fora do caminho principal (não atrasa a tela; o selo
     // simples aparece antes e ganha o setor e os dias quando a função do banco responde).
     // Encerradas não precisam de "desde quando".
-    const abertasDosCards = (oplsDosCards || []).filter((o: any) => !['Faturado', 'Cancelado'].includes(o.status_geral));
-    desdeQuandoEmLote(abertasDosCards.map((o: any) => o.id)).then(eventos => {
-      const info: Record<string, any[]> = {};
-      (oplsDosCards || []).forEach((o: any) => {
+    const abertasDosCards = opsDosCards.filter((o) => !['Faturado', 'Cancelado'].includes(o.status_geral));
+    desdeQuandoEmLote(abertasDosCards.map((o) => o.id)).then(eventos => {
+      const info: Record<string, OpDoCard[]> = {};
+      opsDosCards.forEach((o) => {
         const k = String(o.crm_oportunidade_id);
         (info[k] = info[k] || []).push({ id: o.id, opl: o.opl, status_geral: o.status_geral, tipo_projeto: o.tipo_projeto, fluxo_entrega: o.fluxo_entrega, itens_vendidos: o.itens_vendidos, envio_partes: o.envio_partes, desde: desdeQuandoDaLista(o, eventos.get(String(o.id))) });
       });
@@ -646,11 +659,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // no card do Kanban) em vez de só cair na aba.
   useEffect(() => {
     const tentarAbrir = () => {
-      const pend = (window as any).__acnDeepLink;
+      const pend = window.__acnDeepLink;
       // 03/11/2026: demanda avulsa que tem o Comercial como destino (Menções): só abre a aba Demandas; o painel dela lê o recado (não o apago aqui) ao montar e abre a demanda
       if (pend?.contexto === 'demanda_avulsa') { setAbaCrm('demandas'); return; }
       if (!pend || pend.contexto !== 'crm') return;
-      (window as any).__acnDeepLink = null;
+      window.__acnDeepLink = null;
       supabase.from('crm_oportunidades').select('*').eq('id', pend.contextoId).maybeSingle()
         .then(({ data: op }) => {
           if (op) { setFormOp(formOpFromOp(op)); setModalAbrir(op); setAbrirTabDir('andamento'); setAbrirNovoText(''); }
@@ -666,7 +679,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (modalOp?.cliente_id) {
       supabase.from('clientes').select('id,nome').eq('id', modalOp.cliente_id).single()
         .then(({ data }) => {
-          if (data) setFormOp((f: any) => ({ ...f, _cliente_nome: data.nome }));
+          if (data) setFormOp((f) => ({ ...f, _cliente_nome: data.nome }));
         });
     }
   }, [modalOp]);
@@ -676,7 +689,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ─────────────────────────────────────────────────────────────────────────
   const estagiosFunil  = estagios.filter(e => e.funil === 'venda_direta');
   const opsFunil       = ops.filter(o => o.funil === 'venda_direta');
-  const respUnicos     = [...new Set(opsFunil.map(o => o.responsavel_nome).filter(Boolean))].sort();
+  const respUnicos     = [...new Set(opsFunil.map(o => o.responsavel_nome).filter((r): r is string => !!r))].sort();
   // Contatos agendados para hoje (qualquer funil)
   const hoje           = hojeISO();
   const contatosHoje   = ops.filter(o =>
@@ -685,8 +698,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     ehEu(currentUser, o, 'responsavel_nome')
   );
   // faixa de markup do card (a mesma do selo: corte do tipo de negócio dele; sem preço formado = "neutro")
-  const faixaDoCard = (o: any) => idFaixaMarkup(markupPorOp[o.id]?.pct, o.tipo_negocio ? bandasMarkup[o.tipo_negocio] : undefined);
-  const passaSemMarkup = (o: any) => {
+  const faixaDoCard = (o: CardCrm) => idFaixaMarkup(markupPorOp[o.id]?.pct, o.tipo_negocio ? bandasMarkup[o.tipo_negocio] : undefined);
+  const passaSemMarkup = (o: CardCrm) => {
     if (filtResp && o.responsavel_nome !== filtResp) return false;
     if (filtTemp && o.temperatura !== filtTemp) return false;
     if (filtTipoNegocio && o.tipo_negocio !== filtTipoNegocio) return false;
@@ -704,12 +717,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // todos os módulos do sistema, não só aqui — este Set cobre a visão do CRM.
   const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', oplsEmAberto.map((o) => o.id), currentUser);
 
-  const getEst       = (id: string) => estagios.find(e => e.id === id);
-  const getItensEst  = (estagioId: string) => itens.filter(i => i.estagio_id === estagioId);
+  const getEst       = (id: string | null | undefined) => estagios.find(e => e.id === id);
+  const getItensEst  = (estagioId: string | null | undefined) => itens.filter(i => i.estagio_id === estagioId);
   const getProgOp    = (opId: string) => progresso.filter(p => p.oportunidade_id === opId);
   const getVendasOp  = (opId: string) => vendas.filter(v => v.oportunidade_id === opId);
 
-  const chkPct = (opId: string, estagioId: string) => {
+  const chkPct = (opId: string, estagioId: string | null | undefined) => {
     const its = getItensEst(estagioId);
     if (!its.length) return null;
     const prog = getProgOp(opId);
@@ -729,7 +742,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const handleDragEnd   = () => { setDragging(null); setDragOver(null); setDragOverItem(null); };
 
   // Reordenar dentro da mesma SUPER_COL — targetId recebido diretamente do onDrop do card wrapper
-  const handleReorderWithTarget = async (colMatch: (o: any) => boolean, targetId: string) => {
+  const handleReorderWithTarget = async (colMatch: (o: CardCrm) => boolean, targetId: string) => {
     const fromId = dragging;
     setDragging(null); setDragOver(null); setDragOverItem(null);
     if (!fromId || fromId === targetId) return;
@@ -739,7 +752,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
     const colCards = ops
       .filter(colMatch)
-      .sort((a, b) => (a.posicao ?? 0) - (b.posicao ?? 0) || new Date(b.criado_em).getTime() - new Date(a.criado_em).getTime());
+      .sort((a, b) => (a.posicao ?? 0) - (b.posicao ?? 0) || new Date(b.criado_em ?? 0).getTime() - new Date(a.criado_em ?? 0).getTime());
     const fromIdx = colCards.findIndex(c => c.id === fromId);
     const toIdx   = colCards.findIndex(c => c.id === targetId);
     if (fromIdx === -1 || toIdx === -1) return;
@@ -778,7 +791,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (estDest?.tipo === 'enviado') {
       setModalEnviado({ op, estagioDestId });
       setPvTexto(op.numero_pv || '');
-      setTemperaturaSel(op.temperatura || '');
+      setTemperaturaSel((op.temperatura || '') as Temperatura);
       setEnviadoContatoData(op.prox_contato || '');
       setEnviadoContatoHora(op.hora_prox_contato || '');
       return;
@@ -870,7 +883,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     }
   };
 
-  const abrirAndamento = async (op: any) => {
+  const abrirAndamento = async (op: CardCrm) => {
     setModalAndamento(op);
     setNovoAndamento('');
     setErroAndamentoModal('');
@@ -937,7 +950,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // 05/10/2026: a janela e a gravação da solicitação de compra são as mesmas de todo o sistema (ver SolicitacaoCompra.tsx) — lista de itens,
   // prioridade, prazo, centro de custo, vínculo, fornecedor, link, anexos e observações com @menção. O que é só do CRM fica aqui: a nota no
   // histórico do card, que só faz sentido quando a compra saiu de um card com id real (a tela "OPLs em Aberto" pode não ter oportunidade).
-  const aoCriarCompraCrm = async (r: any) => {
+  const aoCriarCompraCrm = async (r: { numero_pedido?: string | null; [campo: string]: any }) => {   // any-ok: o resto do pedido criado só é repassado
     if (modalCompras?.id) {
       const { error: errNota } = await supabase.from('crm_historico').insert({
         oportunidade_id: modalCompras.id,
@@ -957,9 +970,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // SALVAR OP
   // ─────────────────────────────────────────────────────────────────────────
   // converte string vazia → null (evita 400 em colunas date/uuid no Postgres)
-  const limpar = (v: any) => (v === '' || v === undefined) ? null : v;
+  const limpar = <T,>(v: T) => (v === '' || v === undefined) ? null : v;
   // inteiro >= 0 ou null (campo vazio = sem previsão); o banco recusa negativo
-  const inteiroOuNull = (v: any) => { const d = String(v ?? '').replace(/\D/g, ''); return d === '' ? null : Number(d.slice(0, 5)); };
+  const inteiroOuNull = (v: unknown) => { const d = String(v ?? '').replace(/\D/g, ''); return d === '' ? null : Number(d.slice(0, 5)); };
 
   const salvarOportunidade = umaVez('salvar-oportunidade', async () => {
     if (!formOp.titulo?.trim()) return;
@@ -970,7 +983,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       if (!contato.ok) { alert(mensagemContatoDoCard(contato)); return; }
     }
     setSalvando(true);
-    const p: any = {
+    const p: Database['public']['Tables']['crm_oportunidades']['Insert'] = {
       funil,
       carros_previstos:  inteiroOuNull(formOp.carros_previstos),
       titulo:            formOp.titulo?.trim() || null,
@@ -1114,7 +1127,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   /** Abre o modal de edição da OP com o formulário já preenchido. As datas vêm
    *  do banco como timestamp e o <input type="date"> só aceita AAAA-MM-DD. */
-  const abrirEdicaoOpl = async (o: any) => {
+  const abrirEdicaoOpl = async (o: Opl) => {
     // A lista só carrega ALGUMAS colunas da OP. Partir dela abria o formulário com o resto vazio —
     // resumo dos serviços, origem da venda, seriais, terceiro, veículo do catálogo... — e o "Salvar"
     // gravava tudo, inclusive esses vazios que a pessoa nunca viu (achado em 29/09/2026, na OP
@@ -1127,7 +1140,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       mostrarAviso(`Não foi possível abrir a edição\n${error?.message || 'A OP não foi encontrada — pode ter sido excluída. Atualize a tela.'}`, 'erro');
       return;
     }
-    const soData = (v: any) => (v ? String(v).slice(0, 10) : '');
+    const soData = (v: unknown) => (v ? String(v).slice(0, 10) : '');
     setOplFormEdit({
       ...completa,
       data_entrada:             soData(completa.data_entrada),
@@ -1280,15 +1293,15 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
     // Texto vazio vira null no banco; número vazio também (e não 0, que valeria
     // como "custa zero"). O modal entrega tudo como texto.
-    const txt = (v: any) => (v == null || String(v).trim() === '' ? null : String(v).trim());
-    const num = (v: any) => {
+    const txt = (v: unknown) => (v == null || String(v).trim() === '' ? null : String(v).trim());
+    const num = (v: unknown) => {
       const s = String(v ?? '').trim().replace(',', '.');
       if (!s) return null;
       const n = Number(s);
       return Number.isFinite(n) ? n : null;
     };
 
-    const oplPayload: any = {
+    const oplPayload: Database['public']['Tables']['oples']['Update'] = {
       // identificação
       cliente_nome:          txt(oplFormEdit.cliente_nome),
       cliente_final:         txt(oplFormEdit.cliente_final),
@@ -1322,7 +1335,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       frete_responsavel:     txt(oplFormEdit.frete_responsavel),
       envio_obs:             txt(oplFormEdit.envio_obs),
       // datas e prazos
-      data_entrada:            txt(oplFormEdit.data_entrada),
+      data_entrada:            txt(oplFormEdit.data_entrada) as string | undefined,   // a coluna é obrigatória: vazio é recusado pelo banco, como sempre foi
       data_chegada_veiculo:    txt(oplFormEdit.data_chegada_veiculo),
       data_prevista_entrega:   txt(oplFormEdit.data_prevista_entrega),
       prazo_entrega_comercial: txt(oplFormEdit.prazo_entrega_comercial),
@@ -1372,7 +1385,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // outro setor alterou enquanto a janela ficou aberta.
     const CAMPOS_DATA = new Set(['data_entrada', 'data_chegada_veiculo', 'data_prevista_entrega', 'prazo_entrega_comercial', 'prazo_entrega_producao', 'data_aceite_cliente']);
     const CAMPOS_NUM  = new Set(['quantidade', 'prazo_dias_apos_chegada', 'valor_total', 'valor_mao_de_obra', 'valor_mao_de_obra_serralheria']);
-    const norm = (k: string, v: any) => {
+    const norm = (k: string, v: unknown) => {
       if (k === 'servico_terceiro') return v ? '1' : '0';
       if (v == null || v === '' || (Array.isArray(v) && v.length === 0)) return '';
       if (Array.isArray(v)) return JSON.stringify(v);
@@ -1380,7 +1393,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       if (CAMPOS_NUM.has(k)) return String(Number(v));
       return String(v).trim();
     };
-    const mudados: Record<string, any> = Object.fromEntries(
+    const mudados: Record<string, unknown> = Object.fromEntries(
       Object.entries(oplPayload).filter(([k, v]) => norm(k, v) !== norm(k, oplEditando[k])));
     if (!Object.keys(mudados).length) { setOplSalvando(false); setOplEditando(null); return; }
     // "Esta alteração vale para: o lote inteiro" (16/10/2026): confirma ANTES de gravar qualquer coisa, para cancelar não deixar a OP aberta alterada e as outras não
@@ -1417,12 +1430,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   // ── Lançamento em lote: chassi/placa/CNPJ de todas as unidades de um lote ──
   // (irmaos já vem ordenado por sufixo /01../NN pelo chamador)
-  const abrirModalLote = (todas: any[]) => {
+  const abrirModalLote = (todas: Opl[]) => {
     // Fluxo misto (M2, 27/10/2026): lote com unidades de produção e de envio — chassi, placa e CNPJ só para as de produção; a colagem de chassis do Excel distribui "em ordem entre as unidades
     // sem chassi", e sem este filtro ela entregaria chassi para unidade de envio. Lote de um fluxo só (inclusive o antigo só de envio) abre com todas, como sempre.
     const irmaos = loteTemEnvioEProducao(todas) ? todas.filter((o) => !ehUnidadeDeEnvio(o)) : todas;
     setModalLoteFora(todas.length - irmaos.length);
-    const form: Record<string,any> = {};
+    const form: Record<string, Record<string, string>> = {};
     irmaos.forEach(o => {
       form[o.id] = {
         chassi: o.chassi || '', placa: o.placa || '',
@@ -1529,7 +1542,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const falhas: string[] = [];
     for (const o of modalLote) {
       const dados = loteForm[o.id] || {};
-      const upd: any = {
+      const upd: Database['public']['Tables']['oples']['Update'] = {
         chassi: dados.chassi?.trim() || null,
         placa: dados.placa?.trim() || null,
         cnpj_faturamento: dados.cnpj_faturamento?.trim() || null,
@@ -1567,22 +1580,22 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (errLista) { setErroOpls(errLista.message); setOplsLoading(false); return; }
     setErroOpls('');
     lerOpsExcluidas().then(r => { setOplsExcluidas(r.lista); setErroExcluidas(r.erro || ''); });   // a leitura das excluídas falhar não esconde a lista de abertas
-    const lista = data || [];
+    const lista = (data || []) as unknown as Opl[];   // o select é longo demais para o tipo do banco o ler: vira `GenericStringError`
     setOplsEmAberto(lista);
-    setDevolvidasComercial(lista.filter((o: any) => o.status_geral === 'Devolvida Comercial').length);
+    setDevolvidasComercial(lista.filter((o) => o.status_geral === 'Devolvida Comercial').length);
     // Onde está / desde quando (Etapa 6.2). O histórico tem mais de 1.000 linhas e o servidor
     // corta em 1.000 por leitura, então a data do evento vem de uma função do banco; onde ela
     // não achou evento, vale o último marco da própria OP (marcado como aproximado).
     // A tela só aparece depois disto (oplsLoading), então a coluna nunca surge pela metade.
     const [desdeEvento, indice] = await Promise.all([
-      desdeQuandoEmLote(lista.map((o: any) => o.id)),
+      desdeQuandoEmLote(lista.map((o) => o.id)),
       // 26/11/2026: o erro inteiro (rede, exceção) também vira "não li as pendências", nunca um mapa vazio calado
-      indicePendencias().catch((e: any) => { console.error('Pendências da lista de OPs:', e); const vazio: any = new Map(); vazio.falhas = ['pendências']; return vazio; }),
+      indicePendencias().catch((e) => { console.error('Pendências da lista de OPs:', e); const vazio = Object.assign(new Map<string, never>(), { falhas: ['pendências'] }); return vazio; }),
     ]);
     setPendNaoLidasOpls(indice.falhas || []);
-    const desdeDe: Record<string, any> = {};
-    const pendDe: Record<string, any[]> = {};
-    lista.forEach((o: any) => {
+    const desdeDe: Record<string, ReturnType<typeof desdeQuandoDaLista>> = {};
+    const pendDe: Record<string, ReturnType<typeof travaConclusaoProducao>> = {};
+    lista.forEach((o) => {
       desdeDe[o.id] = desdeQuandoDaLista(o, desdeEvento.get(String(o.id)));
       const seguram = travaConclusaoProducao(indice.get(String(o.id)), o);
       if (seguram.length) pendDe[o.id] = seguram;
@@ -1591,13 +1604,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     setPendenciasOpls(pendDe);
     // Para as OPs devolvidas ao Comercial, busca no log quem devolveu e quando
     // (a coluna obs_devolucao guarda só o motivo). Uma consulta para todas.
-    const devolvidas = lista.filter((o: any) => o.status_geral === 'Devolvida Comercial').map((o: any) => o.id);
+    const devolvidas = lista.filter((o) => o.status_geral === 'Devolvida Comercial').map((o) => o.id);
     if (devolvidas.length) {
       const { data: logs, error: errLogs } = await supabase.from('logs_movimentacao_opl')
         .select('opl_id,setor,usuario_nome,data_hora')
         .in('opl_id', devolvidas).eq('status_novo', 'Devolvida Comercial')
         .order('data_hora', { ascending: false });
-      const porOpl: Record<string, any> = {};
+      const porOpl: Record<string, DevolucaoDaOp> = {};
       (logs || []).forEach((l) => { if (!porOpl[l.opl_id]) porOpl[l.opl_id] = l; }); // a mais recente
       if (!errLogs) setDevolucoesOpl(porOpl);   // 7.62: sem o log, "reenviar" iria sempre para a Engenharia — mantém o que havia
     } else {
@@ -1623,7 +1636,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
   useEffect(() => { contarDevolvidasComercial(); }, []);
 
-  const fetchAbrirTabContent = async (op: any, tab: string) => {
+  const fetchAbrirTabContent = async (op: CardCrm, tab: string) => {
     setAbrirDocs([]);
     setAbrirAndamentoHist([]);
     // 7.62: a leitura que falhava virava "Nenhuma atualização/nenhum documento registrado" — agora a aba mostra o motivo
@@ -1717,7 +1730,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       setAbrirUploadFile(null);
       setAbrirUploadDesc('');
       if (abrirUploadRef.current) abrirUploadRef.current.value = '';
-      await fetchAbrirTabContent(modalAbrir, abrirTabDir);
+      await fetchAbrirTabContent(modalAbrir!, abrirTabDir);
     } finally {
       setAbrirSalvandoDoc(false);
     }
@@ -1733,12 +1746,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       const { error } = await supabase.from(tabela as 'crm_historico' | 'licitacao_documentos').delete().eq('id', id);   // as duas tabelas que a tela apaga
       // 7.62: o erro era ignorado — a lista era relida e o registro continuava lá, sem dizer por quê
       if (error) { mostrarAviso(`Não foi possível excluir\n${error.message}`, 'erro'); return; }
-      await fetchAbrirTabContent(modalAbrir, abrirTabDir);
+      await fetchAbrirTabContent(modalAbrir!, abrirTabDir);
     })();
   };
 
   // ── Nota Livre (editor rico) ──
-  const carregarNotaLivre = async (op: any, tab: string) => {
+  const carregarNotaLivre = async (op: CardCrm, tab: string) => {
     // a mais recente (se por qualquer motivo houver duas linhas, "maybeSingle" sozinho falhava e a nota aparecia vazia)
     const { data, error } = await supabase.from('licitacao_documentos')
       .select('conteudo').eq('licitacao_id', op.id).eq('categoria', 'nota__' + tab).eq('nome', '__nota_livre__')
@@ -1853,7 +1866,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       }
     }
     setSalvando(true);
-    const p: any = {
+    const p: Database['public']['Tables']['crm_oportunidades']['Update'] = {
       numero_pv:         numeroPvFinal,
       carros_previstos:  inteiroOuNull(formOp.carros_previstos),
       titulo:            formOp.titulo?.trim() || null,
@@ -1959,7 +1972,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       if (errLer) { mostrarAviso(`O item foi gravado, mas não deu para reler o checklist\n${errLer.message}`, 'atencao'); return; }
       setProgresso(prev => [...prev.filter(p => p.oportunidade_id !== opId), ...(data || [])]);
       if (modalGate?.op?.id === opId) {
-        setModalGate((g: any) => g ? { ...g, prog: data || [] } : null);
+        setModalGate((g) => g ? { ...g, prog: data || [] } : null);
       }
     })();
   };
@@ -1986,7 +1999,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // OP vinculada, não há aviso: é o esperado, não uma falha.
   // O tom vai explícito porque o Feedback adivinha pelo texto, e "não foi
   // criada" casa com "criad" e sairia verde, como se tivesse dado certo.
-  const criarOpAutomatica = async (op: any, empresa: 'ACN'|'DETECH'): Promise<{ opl: string|null; aviso: { tom: 'atencao'|'erro'; texto: string }|null; faltam?: string[] }> => {
+  const criarOpAutomatica = async (op: FormDoCard & { id: string }, empresa: 'ACN'|'DETECH'): Promise<{ opl: string|null; aviso: { tom: 'atencao'|'erro'; texto: string }|null; faltam?: string[] }> => {
     if (!op.numero_pv) {
       return { opl: null, aviso: { tom: 'atencao', texto: 'A OP não foi criada sozinha\nEsta oportunidade não tem PV atribuído, então não deu para gerar o número. Use "Lançar OP" no menu do card.' } };
     }
@@ -2085,10 +2098,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         // Monta dados para o formulário SAC
         const nomeCliente = clienteObj?.nome || op.orgao || op.titulo;
         const fones = Array.isArray(clienteObj?.telefones) && clienteObj.telefones.length
-          ? ((clienteObj.telefones as any[])[0]?.numero || (clienteObj.telefones as any[])[0] || '')
+          ? (((clienteObj.telefones as { numero?: string }[])[0])?.numero || (clienteObj.telefones as unknown[])[0] || '')
           : '';
         const emails = Array.isArray(clienteObj?.emails) && clienteObj.emails.length
-          ? ((clienteObj.emails as any[])[0]?.email || (clienteObj.emails as any[])[0] || '')
+          ? (((clienteObj.emails as { email?: string }[])[0])?.email || (clienteObj.emails as unknown[])[0] || '')
           : '';
         const endereco = [clienteObj?.endereco, clienteObj?.numero, clienteObj?.complemento].filter(Boolean).join(', ');
         sessionStorage.setItem('pendingOsFromCrm', JSON.stringify({
@@ -2110,8 +2123,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         window.dispatchEvent(new CustomEvent('crm:navegar-sac'));
         setSalvando(false);
         return;
-    } catch (e: any) {
-      alert('Erro ao criar: ' + (e?.message || 'Verifique o console.'));
+    } catch (e) {
+      alert('Erro ao criar: ' + ((e as Error | undefined)?.message || 'Verifique o console.'));
     }
     setSalvando(false);
     await load();
@@ -2228,7 +2241,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (!await confirmar(ata ? 'Converter em Adesão a ATA?' : 'Converter em Licitação (status: Aberta)?')) return;
     setSalvando(true);
     const agora = new Date().toISOString();
-    const op = modalConverterLicit;
+    const op = modalConverterLicit!;
     const historico = [{ status:'Aberta', usuario: currentUser?.nome, data: agora, obs: ata ? `Convertida de Venda Direta CRM (Adesão a ATA): ${op.titulo}` : `Convertida de Venda Direta CRM: ${op.titulo}` }];
     const { data: novaLic, error } = await supabase.from('licitacoes').insert([{
       numero: op.numero_edital || `${ata ? 'ATA' : 'VD'}-${op.id.slice(0,6).toUpperCase()}`,
@@ -2300,7 +2313,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // (ver MarkupTermometro.tsx). Edição direta no select do card, sem modal —
   // é só uma classificação, não precisa do fluxo de confirmação da temperatura.
   // ─────────────────────────────────────────────────────────────────────────
-  const atualizarTipoNegocio = async (op: any, novoTipo: string | null) => {
+  const atualizarTipoNegocio = async (op: CardCrm, novoTipo: string | null) => {
     setOps(prev => prev.map(o => o.id === op.id ? { ...o, tipo_negocio: novoTipo } : o)); // otimista
     const { error } = await supabase.from('crm_oportunidades').update({
       tipo_negocio: novoTipo, atualizado_em: new Date().toISOString(),
@@ -2322,7 +2335,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ─────────────────────────────────────────────────────────────────────────
   // CARROS PREVISTOS (coluna Aguardando empenho — pedido do usuário em 23/10/2026): quantos carros se espera empenhar. Edição direta no card, sem janela.
   // ─────────────────────────────────────────────────────────────────────────
-  const salvarCarrosPrevistos = async (op: any, texto: string) => {
+  const salvarCarrosPrevistos = async (op: CardCrm, texto: string) => {
     const novo = inteiroOuNull(texto);
     if (novo === (op.carros_previstos ?? null)) return;
     setOps(prev => prev.map(o => o.id === op.id ? { ...o, carros_previstos: novo } : o)); // otimista
@@ -2379,7 +2392,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (errHist) mostrarAviso(`A desistência foi registrada, mas o histórico não foi gravado\n${errHist.message}`, 'atencao');
   });
 
-  const reativarOp = async (op: any) => {
+  const reativarOp = async (op: CardCrm) => {
     const first = estagiosFunil.find(e => !isGanho(e) && !isPerdido(e) && !isDesistencia(e));
     if (!first) return;
     await umaVez('reativar-' + op.id, async () => {
@@ -2397,8 +2410,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const salvarVenda = umaVez('salvar-venda', async () => {
     if (!modalVenda || !formVenda.valor_total) return;
     setSalvando(true);
-    const p: any = {
-      oportunidade_id:   modalVenda.op.id,
+    const p: Database['public']['Tables']['crm_vendas']['Insert'] = {
+      oportunidade_id:   modalVenda.op!.id,
       orgao_aderente:    limpar(formVenda.orgao_aderente),
       cliente_id:        limpar(formVenda.cliente_id),
       descricao:         limpar(formVenda.descricao),
@@ -2406,7 +2419,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       valor_unitario:    formVenda.valor_unitario
         ? numeroOuNulo(formVenda.valor_unitario)
         : null,
-      valor_total:       numeroOuNulo(formVenda.valor_total),
+      valor_total:       numeroOuNulo(formVenda.valor_total) as number,   // a coluna é obrigatória: a janela só deixa gravar com o valor total preenchido
       status_faturamento: formVenda.status_faturamento || 'pendente',
       numero_nf:         limpar(formVenda.numero_nf),
       data_faturamento:  limpar(formVenda.data_faturamento),
@@ -2428,8 +2441,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         mencionanteId: String(currentUser?.id || ''),
         mencionanteNome: currentUser?.nome || 'Sistema',
         contexto: 'crm',
-        contextoId: String(modalVenda.op.id),
-        contextoDescricao: `Venda CRM: ${modalVenda.op.titulo || '—'}`,
+        contextoId: String(modalVenda.op!.id),
+        contextoDescricao: `Venda CRM: ${modalVenda.op!.titulo || '—'}`,
         campo: 'observacoes_venda',
         abaDestino: 'crm',
       });
@@ -2443,7 +2456,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // EXCLUIR OP
   // ─────────────────────────────────────────────────────────────────────────
   // Avisa quem entrou agora como participante do contato do card (07/10/2026). O card já está salvo: se um aviso falhar, diz quem não foi avisado. Abre o próprio card ao clicar no aviso (contexto 'crm').
-  const avisarParticipantesDoCard = async (idCard: string, anterior: any, atual: any, titulo: any) => {
+  const avisarParticipantesDoCard = async (idCard: string, anterior: FormDoCard | Partial<CardCrm> | null, atual: FormDoCard, titulo: string | null | undefined) => {
     const falhas = await notificarParticipantes({
       novos: novosParticipantes(participantesDe(anterior), participantesDe(atual)), autor: currentUser, contexto: 'crm', contextoId: String(idCard),
       descricao: 'CRM: ' + (titulo || '—'), abaDestino: 'crm',
@@ -2452,7 +2465,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (falhas.length) mostrarAviso('O card foi salvo, mas não foi possível avisar: ' + falhas.join('; '), 'atencao');
   };
 
-  const excluirOp = async (op: any) => {
+  const excluirOp = async (op: CardCrm) => {
     // Regra de 07/10/2026 (pedido do usuário): só Admin e o Gerente Comercial excluem um card; e com OP/OS lançada, vendas registradas ou formação de preços vinculada o card NÃO é excluído (ver ExclusaoDeCard.ts).
     if (!podeExcluirCardComercial(currentUser)) { mostrarAviso('Só o Admin e o Gerente Comercial podem excluir um card.', 'atencao'); return; }
     const bloq = await bloqueiosDeExclusao('crm', op.id);
@@ -2475,7 +2488,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ─────────────────────────────────────────────────────────────────────────
   // CARD
   // ─────────────────────────────────────────────────────────────────────────
-  const renderCard = (op: any, col?: any) => {
+  const renderCard = (op: CardCrm, col?: (typeof SUPER_COLS)[number]) => {
     const est    = getEst(op.estagio_id);
     const ganho      = isGanho(est);
     const perdido    = isPerdido(est);
@@ -2519,7 +2532,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // 08/10/2026 (pedido do usuário): sem a entrada "Abrir" no menu ⋯ — o clique no card (ou no título) já abre, nas mesmas condições (podeAbrir).
     const acoes = [
       { rotulo: 'Atualizar andamento', icone: mdiUpdate, onClick: () => abrirAndamento(op) },
-      { rotulo: 'Temperatura', icone: mdiThermometer, onClick: () => { setModalEditarTemp(op); setTempEditSel(op.temperatura || ''); }, oculto: funil !== 'venda_direta' || perdido || desistiu },
+      { rotulo: 'Temperatura', icone: mdiThermometer, onClick: () => { setModalEditarTemp(op); setTempEditSel((op.temperatura || '') as Temperatura); }, oculto: funil !== 'venda_direta' || perdido || desistiu },
       { rotulo: opsDoCard.length ? 'Lançar outra OP' : 'Lançar OP', icone: mdiClipboardTextOutline, onClick: lancarOp, oculto: !ganho },
       { rotulo: 'Lançar OS', icone: mdiWrenchOutline, onClick: () => { setModalConverter(op); setTipoConverter('os'); setNumOp(''); }, oculto: !(ganho && funil === 'venda_direta') },
       { rotulo: 'Nova venda', icone: mdiPlus, onClick: () => { setModalVenda({ op, venda: null }); setFormVenda({ ...VAZIO_VENDA, operador_nome: op.responsavel_nome || '' }); }, oculto: !ganho },
@@ -2555,7 +2568,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             <button type="button" className="acn-crm-temp-emoji acn-crm-temp-btn" data-nao-abrir
               title={op.temperatura ? `Temperatura: ${op.temperatura} — clique para mudar` : 'Definir a temperatura do lead'}
               aria-label={op.temperatura ? `Temperatura: ${op.temperatura}. Mudar` : 'Definir a temperatura'}
-              onClick={e => { e.stopPropagation(); setModalEditarTemp(op); setTempEditSel(op.temperatura || ''); }}>
+              onClick={e => { e.stopPropagation(); setModalEditarTemp(op); setTempEditSel((op.temperatura || '') as Temperatura); }}>
               {op.temperatura === 'quente' ? '🔥' : op.temperatura === 'morno' ? '🌤️' : op.temperatura === 'frio' ? '🧊' : <Icone path={mdiThermometer} size={13} />}
             </button>
           )}
@@ -2704,7 +2717,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         {ganho && (() => {
           const pc = pedidosCompra.filter(p => p.oportunidade_id === op.id);
           const comprado = pc.find(p => p.status_compra === 'Comprado' && p.data_prevista_recebimento);
-          const pendente = pc.find(p => ['Pendente','Em Andamento','Aguardando Aprovação','Aprovado'].includes(p.status_compra));
+          const pendente = pc.find(p => ['Pendente','Em Andamento','Aguardando Aprovação','Aprovado'].includes(p.status_compra!));
           if (comprado) {
             // E4: compra com mais de um fornecedor mostra o intervalo (a próxima e a última entrega que falta) e, na dica, a data de cada um; vermelho se algum está atrasado
             const ch = chegadaDoPedido(comprado, entregasCompras.linhas, hojeISO());
@@ -2715,14 +2728,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             return (
               <div><Botao pequeno variante={porFornecedor && ch.atrasadas.length ? 'perigo-sec' : 'secundario'} icone={mdiPackageVariantClosed}
                 title={porFornecedor ? frasePorFornecedor(ch.entregas, hojeISO()) : ch.varias && entregasCompras.erro ? `Não foi possível ler a data de cada fornecedor (${entregasCompras.erro}); a data mostrada é a mais distante.` : undefined}
-                onClick={e => { e.stopPropagation(); abrirVinculo({ tipo:'compra', id: comprado.id, descricao: comprado.numero_pedido }); }}>
+                onClick={e => { e.stopPropagation(); abrirVinculo({ tipo:'compra', id: comprado.id, descricao: comprado.numero_pedido! }); }}>
                 Entrega prev.: {rotuloData}
               </Botao></div>
             );
           }
           if (pendente) return (
             <div><Botao pequeno variante="secundario" icone={mdiPackageVariantClosed}
-              onClick={e => { e.stopPropagation(); abrirVinculo({ tipo:'compra', id: pendente.id, descricao: pendente.numero_pedido }); }}>
+              onClick={e => { e.stopPropagation(); abrirVinculo({ tipo:'compra', id: pendente.id, descricao: pendente.numero_pedido! }); }}>
               Compra em andamento
             </Botao></div>
           );
@@ -2736,7 +2749,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // RELATÓRIO POR ESTÁGIO
   // ─────────────────────────────────────────────────────────────────────────
   // Receita efetiva ACN: usa valor_acn quando é parceiro/Detech, senão valor_registrado
-  const receitaEfetiva = (o: any): number => {
+  const receitaEfetiva = (o: CardCrm): number => {
     const comParceiro = o.faturamento_empresa === 'Detech' || o.classificacao === 'Parceiro';
     if (comParceiro && o.valor_acn != null) return o.valor_acn;
     return o.valor_registrado || 0;
@@ -2747,7 +2760,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // o registro entrou no estágio atual; também é tocado por edições sem
     // troca de estágio, é a aproximação mais próxima disponível sem campo
     // novo). Vazio = todos os meses.
-    const noMes = (o: any) => !mesFiltroPipeline || (o.atualizado_em || '').slice(0,7) === mesFiltroPipeline;
+    const noMes = (o: CardCrm) => !mesFiltroPipeline || (o.atualizado_em || '').slice(0,7) === mesFiltroPipeline;
 
     // "Em Negociação" agora também exclui isFaturado explicitamente — antes
     // um negócio já faturado (estágio "Faturado", tipo 'faturado') não era
@@ -2928,7 +2941,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       bg:       est.cor || '#1e3a5f',
       dropBg:   (est.cor || '#94a3b8') + '20',
       terminal: !!est.is_final,
-      match:    (o: any) => o.estagio_id === est.id,
+      match:    (o: CardCrm) => o.estagio_id === est.id,
       estDrop:  () => est.id,
     }));
 
@@ -2956,7 +2969,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     );
   };
 
-  const renderColunaKanban = (col: any, largura: number | string) => {
+  const renderColunaKanban = (col: (typeof SUPER_COLS)[number], largura: number | string) => {
         const cards = opsFiltradas.filter(col.match);
         const estId = col.estDrop();
         const isDragOver = dragOver === col.id;
@@ -3073,10 +3086,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       )}
 
       <div className="acn-crm-fat-filtros">
-        <Chips rotulo="Situação do faturamento" ativo={filtFat} onChange={id => setFiltFat(id as any)}
+        <Chips rotulo="Situação do faturamento" ativo={filtFat} onChange={id => setFiltFat(id as typeof filtFat)}
           itens={[{ id:'todos', rotulo:'Todos' }, { id:'pendente', rotulo:'Pendentes', icone: mdiTimerSand }, { id:'faturado', rotulo:'Faturados', icone: mdiCheck }]} />
         <span className="acn-crm-fat-sep" aria-hidden="true" />
-        <Chips rotulo="Funil" ativo={filtFunil} onChange={id => setFiltFunil(id as any)}
+        <Chips rotulo="Funil" ativo={filtFunil} onChange={id => setFiltFunil(id as typeof filtFunil)}
           itens={[{ id:'todos', rotulo:'Todos' }, { id:'licitacao', rotulo:'Licitações', icone: mdiBankOutline }, { id:'venda_direta', rotulo:'V. Diretas', icone: mdiBriefcaseOutline }]} />
       </div>
 
@@ -3150,11 +3163,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const notaNaoLida = camposNaoLidos.has(`nota_${abrirTabDir}`);
   // a faixa que diz por que a aba do card (andamento/documentos) não carregou — com o botão para tentar de novo
   const faixaErroAbrir = erroAbrir ? (
-    <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAbrirTabContent(modalAbrir, abrirTabDir)}>Tentar de novo</Botao>}>Não foi possível ler esta aba ({erroAbrir}). Isso não quer dizer que não haja nada registrado.</Faixa>
+    <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAbrirTabContent(modalAbrir!, abrirTabDir)}>Tentar de novo</Botao>}>Não foi possível ler esta aba ({erroAbrir}). Isso não quer dizer que não haja nada registrado.</Faixa>
   ) : null;
   const NotaLivreEditor = (
     <div className={'acn-crm-nota' + (notaNaoLida ? ' nao-lida' : '')}>
-      {erroNota && <Faixa tom="erro" acao={<Botao pequeno onClick={() => carregarNotaLivre(modalAbrir, abrirTabDir)}>Tentar de novo</Botao>}>Não foi possível ler a nota que já existe ({erroNota}). Para não apagá-la sem você ver, o botão "Salvar Nota" fica travado até a leitura dar certo.</Faixa>}
+      {erroNota && <Faixa tom="erro" acao={<Botao pequeno onClick={() => carregarNotaLivre(modalAbrir!, abrirTabDir)}>Tentar de novo</Botao>}>Não foi possível ler a nota que já existe ({erroNota}). Para não apagá-la sem você ver, o botão "Salvar Nota" fica travado até a leitura dar certo.</Faixa>}
       <div className="acn-crm-nota-barra">
         <span className="acn-crm-nota-tit"><Icone path={mdiPinOutline} size={14} />Área Livre</span>
         <Botao pequeno icone={mdiFormatBold} title="Negrito" aria-label="Negrito" onMouseDown={e=>{ e.preventDefault(); document.execCommand('bold'); }} />
@@ -3349,7 +3362,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                       <div className="acn-ajuda">{op.orgao || '—'} · {getEst(op.estagio_id)?.nome || '—'}</div>
                     </div>
                     <div className="acn-ajuda acn-crm-rec-quando">
-                      {new Date(r.visualizado_em).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}
+                      {new Date(r.visualizado_em ?? 0).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}
                     </div>
                   </div>
                 );
@@ -3381,7 +3394,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           'Manutenção Agendada':                         'atencao',
         };
 
-        const liberarFiscalCrm = async (o: any) => {
+        const liberarFiscalCrm = async (o: Opl) => {
           if (!await confirmar(`Liberar OP ${o.opl} para o Fiscal emitir a NF?`)) return;
           const agora = new Date().toISOString();
           const { error } = await supabase.from('oples').update({
@@ -3415,7 +3428,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         // OplEdicao), vai para a Engenharia, como o botão antigo.
         // Etapa 18e (13/10/2026): a Engenharia deixou de receber OP — quem não é o Fiscal (inclusive o que foi devolvido pela Engenharia, no histórico)
         // volta para o PCP, que agora configura a OP.
-        const destinoDaDevolucao = (o: any) => {
+        const destinoDaDevolucao = (o: Opl) => {
           const dev = devolucoesOpl[o.id];
           const fiscal = dev?.setor === 'Fiscal';
           return {
@@ -3425,7 +3438,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             registrado: !!dev,
           };
         };
-        const reenviarDevolvida = async (o: any) => {
+        const reenviarDevolvida = async (o: Opl) => {
           const d = destinoDaDevolucao(o);
           const motivo = String(o.obs_devolucao || '').trim() || '—';
           // R1 (13/10/2026): para o PCP a OP só segue com os campos obrigatórios preenchidos. Lê a OP do banco agora (a lista não traz esses campos, e o Comercial pode ter
@@ -3442,7 +3455,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           }
           if (!await confirmar(`Reenviar a OP ${o.opl} para ${d.para}?\n\nMotivo apontado: ${motivo}\n\nConfirme só depois de corrigir o que foi apontado.${d.registrado ? '' : '\n\nNão há registro de quem devolveu esta OP; ela vai para o PCP.'}`)) return;
           const agora = new Date().toISOString();
-          const novo: any = { status_geral: d.status };
+          const novo: Database['public']['Tables']['oples']['Update'] = { status_geral: d.status };
           if (d.setor === 'PCP') novo.data_chegada_pcp = agora;   // o relógio do PCP recomeça quando a OP volta para ele
           // Voltando ao Fiscal, o relógio dele recomeça — mesmo que o "Liberar
           // Fiscal" faz —, senão o tempo da correção do Comercial entra na conta do Fiscal.
@@ -3473,7 +3486,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         const LIBERAVEIS_FISCAL = [STATUS_AGUARDANDO_LIBERACAO_COMERCIAL];
         // Pedido de compra do LOTE inteiro (08/10/2026): um pedido só, ligado à OP "mãe" (a primeira unidade) e com a base do lote em "opl"; a descrição diz quantas unidades e quais são.
         // Faturar ANTES de terminar a adaptação (08/10/2026, desenho aprovado pelo usuário): pede a justificativa e marca as OPs; o Fiscal as vê no quadro de faturamento antecipado.
-        const faturarAntes = async (ops: any[]) => {
+        const faturarAntes = async (ops: Opl[]) => {
           const elegiveis = ops.filter(podeFaturarAntes);
           if (!elegiveis.length) { alert('Nenhuma destas OPs pode ser liberada antes: já passaram da etapa de liberação ou já foram liberadas.'); return; }
           const quem = elegiveis.length === 1 ? `a OP ${elegiveis[0].opl}` : `${elegiveis.length} OPs`;
@@ -3485,7 +3498,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           if (r.falhas.length) mostrarAviso(`Algumas OPs não foram liberadas\n${r.falhas.join('\n')}`, 'erro');
           if (r.ok.length) alert(`${r.ok.length} OP(s) liberada(s) ao Fiscal para faturar antes. A adaptação continua.`);
         };
-        const pedirCompraDoLote = (base: string, irmaos: any[]) => {
+        const pedirCompraDoLote = (base: string, irmaos: Opl[]) => {
           const rep = irmaos[0];
           const nomes = irmaos.map((o) => o.opl).sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
           setModalCompras({ id: rep.crm_oportunidade_id || null,
@@ -3574,8 +3587,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           // "Parada há mais tempo": a data mais antiga primeiro; sem data vai para o fim. Na ordem
           // normal devolve 0 e o sort estável mantém a ordem da consulta (entrada, mais nova antes).
           if (oplsOrdem !== 'parada') return 0;
-          const ta = desdeOpls[a.id] ? new Date(desdeOpls[a.id].data).getTime() : NaN;
-          const tb = desdeOpls[b.id] ? new Date(desdeOpls[b.id].data).getTime() : NaN;
+          const ta = desdeOpls[a.id] ? new Date(desdeOpls[a.id]!.data).getTime() : NaN;
+          const tb = desdeOpls[b.id] ? new Date(desdeOpls[b.id]!.data).getTime() : NaN;
           if (isNaN(ta) && isNaN(tb)) return 0;
           if (isNaN(ta)) return 1;
           if (isNaN(tb)) return -1;
@@ -3585,7 +3598,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           <div className="acn-crm-opls">
             {/* Filtros */}
             <div className="acn-crm-opl-filtros">
-              <Chips rotulo="Vínculo com o CRM" ativo={oplsFiltro} onChange={id => setOplsFiltro(id as any)}
+              <Chips rotulo="Vínculo com o CRM" ativo={oplsFiltro} onChange={id => setOplsFiltro(id as typeof oplsFiltro)}
                 itens={[{ id:'todos', rotulo:'Todas' }, { id:'crm', rotulo:'Vinculadas ao CRM' }, { id:'sem_crm', rotulo:'Sem vínculo CRM' }]} />
               <select className={'acn-input acn-crm-opl-sel' + (filtStatusOpl ? ' ativo' : '')} value={filtStatusOpl} onChange={e => setFiltStatusOpl(e.target.value)}>
                 <option value="">Status: Todos</option>
@@ -3594,7 +3607,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               {filtStatusOpl && (
                 <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltStatusOpl('')} title="Limpar filtro de status" aria-label="Limpar filtro de status" />
               )}
-              <select className={'acn-input acn-crm-opl-sel' + (oplsOrdem === 'parada' ? ' ativo' : '')} value={oplsOrdem} onChange={e => setOplsOrdem(e.target.value as any)}
+              <select className={'acn-input acn-crm-opl-sel' + (oplsOrdem === 'parada' ? ' ativo' : '')} value={oplsOrdem} onChange={e => setOplsOrdem(e.target.value as typeof oplsOrdem)}
                 title="Parada há mais tempo: a OP que entrou na etapa de hoje há mais dias vem primeiro; o lote fica junto, na posição da unidade mais parada">
                 <option value="entrada">Ordem: entrada (mais recentes)</option>
                 <option value="parada">Ordem: parada há mais tempo</option>
@@ -3641,13 +3654,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   </thead>
                   <tbody>
                     {(() => {
-                      const baseOplDe = (opl: any) => (opl || '').replace(/\/\d+$/, '');
-                      const sufixoNum = (opl: any) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
-                      const semDado = (v: any) => !v || !String(v).trim();
+                      const baseOplDe = (opl: string | null | undefined) => (opl || '').replace(/\/\d+$/, '');
+                      const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
+                      const semDado = (v: unknown) => !v || !String(v).trim();
                       const hoje = hojeISO();
 
                       const basesJaRenderizadas = new Set();
-                      const itens: any[] = [];
+                      const itens: ({ tipo: 'lote'; base: string; irmaos: Opl[] } | { tipo: 'single'; row: Opl })[] = [];
                       for (const o of oplsFiltradas) {
                         const base = baseOplDe(o.opl);
                         const irmaos = oplsFiltradas.filter(x => baseOplDe(x.opl) === base);
@@ -3664,7 +3677,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                       // da OP (ver ModalOplComercial em OplEdicao.tsx) — antes a
                       // própria linha virava formulário e abria uma faixa extra
                       // embaixo, onde só cabia parte dos dados (24/09/2026).
-                      const renderLinhaOpl = (o: any) => {
+                      const renderLinhaOpl = (o: Opl) => {
                         const atrasada = o.data_prevista_entrega && o.data_prevista_entrega < hoje;
                         const crmCard  = ops.find(op => op.id === o.crm_oportunidade_id);
                         const oplNaoLida = oplsNaoLidas.has(String(o.id));
@@ -3793,13 +3806,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                         const expandido = !!lotesExpandidosOpls[base];
                         const rep = irmaos[0];
                         // fluxo misto (M2): a unidade de envio não tem chassi nem placa, então não entra na conta do que falta
-                        const irmaosComVeiculo = loteTemEnvioEProducao(irmaos) ? irmaos.filter((o: any) => !ehUnidadeDeEnvio(o)) : irmaos;
-                        const qtdSemChassi = irmaosComVeiculo.filter((o: any) => semDado(o.chassi)).length;
-                        const qtdSemPlaca  = irmaosComVeiculo.filter((o: any) => semDado(o.placa)).length;
-                        const qtdSemModelo = irmaosComVeiculo.filter((o: any) => semDado(o.modelo)).length;
-                        const todasLoteSelecionadas = irmaos.every((o:any) => oplsSelecionadas.has(o.id));
-                        const maisParada = irmaos.map((o:any) => desdeOpls[o.id]).filter(Boolean)
-                          .sort((a:any, b:any) => new Date(a.data).getTime() - new Date(b.data).getTime())[0];
+                        const irmaosComVeiculo = loteTemEnvioEProducao(irmaos) ? irmaos.filter((o) => !ehUnidadeDeEnvio(o)) : irmaos;
+                        const qtdSemChassi = irmaosComVeiculo.filter((o) => semDado(o.chassi)).length;
+                        const qtdSemPlaca  = irmaosComVeiculo.filter((o) => semDado(o.placa)).length;
+                        const qtdSemModelo = irmaosComVeiculo.filter((o) => semDado(o.modelo)).length;
+                        const todasLoteSelecionadas = irmaos.every((o) => oplsSelecionadas.has(o.id));
+                        const maisParada = irmaos.map((o) => desdeOpls[o.id]).filter(Boolean)
+                          .sort((a, b) => new Date(a!.data).getTime() - new Date(b!.data).getTime())[0];
                         return (
                           <React.Fragment key={base}>
                             <tr className="acn-crm-opl-lote">
@@ -3807,7 +3820,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                 <input type="checkbox" className="acn-crm-opl-check" checked={todasLoteSelecionadas} title="Selecionar todas as unidades deste lote"
                                   onChange={()=>setOplsSelecionadas(prev => {
                                     const novo = new Set(prev);
-                                    irmaos.forEach((o:any) => { if (todasLoteSelecionadas) novo.delete(o.id); else novo.add(o.id); });
+                                    irmaos.forEach((o) => { if (todasLoteSelecionadas) novo.delete(o.id); else novo.add(o.id); });
                                     return novo;
                                   })} />
                               </td>
@@ -3864,16 +3877,16 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                       Fat. antes
                                     </Botao>
                                   )}
-                                  {irmaos.some((o:any) => LIBERAVEIS_FISCAL.includes(o.status_geral)) && (
+                                  {irmaos.some((o) => LIBERAVEIS_FISCAL.includes(o.status_geral)) && (
                                     <Botao pequeno variante="primario" icone={mdiSendOutline} disabled={aplicandoLoteOpls} title="Libera para o Fiscal as unidades do lote que aguardam a liberação comercial"
-                                      onClick={()=>liberarFiscalEmLote(new Set(irmaos.map((o:any) => o.id)))}>
+                                      onClick={()=>liberarFiscalEmLote(new Set(irmaos.map((o) => o.id)))}>
                                       Fiscal
                                     </Botao>
                                   )}
                                 </div>
                               </td>
                             </tr>
-                            {expandido && irmaos.map((o: any) => renderLinhaOpl(o))}
+                            {expandido && irmaos.map((o) => renderLinhaOpl(o))}
                           </React.Fragment>
                         );
                       });
@@ -3892,13 +3905,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             {resumoLoteBase && (() => {
               const irmaosDoLote = (resumoLoteCompleto && resumoLoteCompleto.length) ? resumoLoteCompleto : oplsEmAberto.filter((o) => (o.opl || '').replace(/\/\d+$/, '') === resumoLoteBase);
               if (irmaosDoLote.length === 0) return null;
-              const maisParadaLote = irmaosDoLote.map((o) => desdeOpls[o.id]).filter(Boolean).sort((a, b) => new Date(a.data).getTime() - new Date(b.data).getTime())[0];
+              const maisParadaLote = irmaosDoLote.map((o) => desdeOpls[o.id]).filter(Boolean).sort((a, b) => new Date(a!.data).getTime() - new Date(b!.data).getTime())[0];
               return (
                 <ResumoLoteOpl currentUser={currentUser} base={resumoLoteBase} irmaos={irmaosDoLote} desde={maisParadaLote ? textoDias(diasDesde(maisParadaLote.data)) : ''}
                   onClose={() => setResumoLoteBase(null)}
                   onCompra={() => { setResumoLoteBase(null); pedirCompraDoLote(resumoLoteBase, irmaosDoLote); }}
                   onLiberarFiscal={async () => { await liberarFiscalEmLote(new Set(irmaosDoLote.map((o) => o.id))); setResumoLoteBase(null); }}
-                  onAbrirUnidade={(o: any) => { setResumoLoteBase(null); setOplDoCardAberta(o); }} />
+                  onAbrirUnidade={(o: Opl) => { setResumoLoteBase(null); setOplDoCardAberta(o); }} />
               );
             })()}
             {/* ── Barra de ação em lote — seleção livre por checkbox, não precisa ser do mesmo lote/base ── */}
@@ -3980,13 +3993,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               {([
                 { label:'Título *', key:'titulo', placeholder:'Ex: Projeto Rádios SESP 2025' },
                 { label:'Valor Estimado (R$)', key:'valor_registrado', placeholder:'Ex: 280000' },
-              ] as any[]).map(({ label, key, placeholder, type }) => (
+              ] as CampoDeTexto[]).map(({ label, key, placeholder, type }) => (
                 <div key={key}>
                   <label className="acn-label">{label}</label>
                   {key === 'valor_registrado'
-                    ? <CampoMoeda className="acn-input" value={formOp[key]||''} placeholder={placeholder} onChange={reais => setFormOp((f: any) => ({...f, [key]: reais}))} />
+                    ? <CampoMoeda className="acn-input" value={formOp[key]||''} placeholder={placeholder} onChange={reais => setFormOp((f) => ({...f, [key]: reais}))} />
                     : <input className="acn-input" type={type||'text'} value={formOp[key]||''} placeholder={placeholder}
-                        onChange={e => setFormOp((f: any) => ({...f, [key]: e.target.value}))} />}
+                        onChange={e => setFormOp((f) => ({...f, [key]: e.target.value}))} />}
                 </div>
               ))}
 
@@ -3994,8 +4007,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 <label className="acn-label">Cliente (opcional)</label>
                 <ClienteAutocomplete
                   value={formOp._cliente_nome || ''}
-                  onChange={v => setFormOp((f: any) => ({ ...f, _cliente_nome: v, cliente_id: null }))}
-                  onSelect={c => setFormOp((f: any) => ({ ...f, _cliente_nome: c.nome, cliente_id: c.id }))}
+                  onChange={v => setFormOp((f) => ({ ...f, _cliente_nome: v, cliente_id: null }))}
+                  onSelect={c => setFormOp((f) => ({ ...f, _cliente_nome: c.nome, cliente_id: c.id }))}
                   placeholder="Vincular cliente do cadastro..."
                 />
                 {formOp.cliente_id && (
@@ -4009,7 +4022,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 <label className="acn-label">Responsável / Operador</label>
                 <ColaboradorSelect departamentos={DEPTOS.comercial}
                   value={formOp.responsavel_nome||''}
-                  onChange={v => setFormOp((f: any) => ({...f, responsavel_nome: v}))}
+                  onChange={v => setFormOp((f) => ({...f, responsavel_nome: v}))}
                   placeholder="Selecione o operador"
                 />
               </div>
@@ -4021,33 +4034,33 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 <div>
                   <label className="acn-label">Nome *</label>
                   <input className="acn-input" placeholder="Nome do contato"
-                    value={formOp.nome_contato||''} onChange={e => setFormOp((f: any) => ({...f, nome_contato: e.target.value}))} />
+                    value={formOp.nome_contato||''} onChange={e => setFormOp((f) => ({...f, nome_contato: e.target.value}))} />
                 </div>
                 <div className="acn-grade-2">
                   <div>
                     <label className="acn-label">Telefone</label>
                     <CampoTelefone valor={formOp.contato||''} placeholder="(99) 99999-9999"
-                      onChange={v => setFormOp((f: any) => ({...f, contato: v}))} />
+                      onChange={v => setFormOp((f) => ({...f, contato: v}))} />
                   </div>
                   <div>
                     <label className="acn-label">E-mail</label>
                     <input className="acn-input" placeholder="email@exemplo.com"
-                      value={formOp.contato_email||''} onChange={e => setFormOp((f: any) => ({...f, contato_email: e.target.value}))} />
+                      value={formOp.contato_email||''} onChange={e => setFormOp((f) => ({...f, contato_email: e.target.value}))} />
                   </div>
                 </div>
                 <div className="acn-grade-2">
                   <div>
                     <label className="acn-label">Próximo Contato</label>
                     <input type="date" className="acn-input"
-                      value={formOp.prox_contato||''} onChange={e => setFormOp((f: any) => ({...f, prox_contato: e.target.value}))} />
+                      value={formOp.prox_contato||''} onChange={e => setFormOp((f) => ({...f, prox_contato: e.target.value}))} />
                   </div>
                   <div>
                     <label className="acn-label">Hora do Contato</label>
                     <input type="time" className="acn-input"
-                      value={formOp.hora_prox_contato||''} onChange={e => setFormOp((f: any) => ({...f, hora_prox_contato: e.target.value}))} />
+                      value={formOp.hora_prox_contato||''} onChange={e => setFormOp((f) => ({...f, hora_prox_contato: e.target.value}))} />
                   </div>
                 </div>
-                <ParticipantesPicker value={participantesDe(formOp)} onChange={v => setFormOp((f: any) => ({...f, participantes: v}))} donoEmail={currentUser?.email} rotulo="Quem mais acompanha este contato (aparece na agenda deles)" />
+                <ParticipantesPicker value={participantesDe(formOp)} onChange={v => setFormOp((f) => ({...f, participantes: v}))} donoEmail={currentUser?.email} rotulo="Quem mais acompanha este contato (aparece na agenda deles)" />
               </div>
 
               {/* ── Empresa / Faturamento ── */}
@@ -4058,7 +4071,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                     <label className="acn-label">Empresa Faturante</label>
                     <select className="acn-input"
                       value={formOp.faturamento_empresa||'ACN'}
-                      onChange={e => setFormOp((f:any) => ({ ...f, faturamento_empresa: e.target.value }))}>
+                      onChange={e => setFormOp((f) => ({ ...f, faturamento_empresa: e.target.value }))}>
                       <option value="ACN">ACN</option>
                       <option value="Detech">Detech</option>
                     </select>
@@ -4071,7 +4084,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                     <CampoMoeda className="acn-input"
                       placeholder="Valor que entra como receita"
                       value={formOp.valor_acn||''}
-                      onChange={reais => setFormOp((f:any) => ({ ...f, valor_acn: reais }))} />
+                      onChange={reais => setFormOp((f) => ({ ...f, valor_acn: reais }))} />
                   </div>
                 </div>
                 {(formOp.faturamento_empresa==='Detech' || formOp.classificacao==='Parceiro') && !formOp.valor_acn && (
@@ -4105,8 +4118,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               </Faixa>
 
               <div>
-                {modalGate.itens.map((it: any) => {
-                  const done = !!modalGate.prog?.find((p: any) => p.item_id === it.id && p.concluido);
+                {modalGate.itens.map((it) => {
+                  const done = !!modalGate.prog?.find((p) => p.item_id === it.id && p.concluido);
                   return (
                     <div key={it.id} onClick={() => toggleItem(modalGate.op.id, it.id, done)} className="acn-crm-gate-item">
                       <span className={'acn-crm-gate-cx' + (done ? ' ok' : '')}>{done && <Icone path={mdiCheck} size={12} />}</span>
@@ -4119,7 +4132,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             </div>
 
             {(() => {
-              const ok = modalGate.itens.filter((i:any)=>i.obrigatorio).every((i:any)=>modalGate.prog?.find((p:any)=>p.item_id===i.id&&p.concluido));
+              const ok = modalGate.itens.filter((i)=>i.obrigatorio).every((i)=>modalGate.prog?.find((p)=>p.item_id===i.id&&p.concluido));
               return (
                 <div className="acn-modal-rodape">
                   <Botao onClick={() => setModalGate(null)}>Cancelar</Botao>
@@ -4286,7 +4299,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 <div className="acn-ajuda">
                   Esta ainda tem OP(s) sem confirmação de faturamento/entrega:
                   <ul className="acn-crm-fatbloq-lista">
-                    {avisoFaturadoBloq.pendentes.map((o: any) => (
+                    {avisoFaturadoBloq.pendentes.map((o) => (
                       <li key={o.opl}>{o.opl} — <em>{o.status_geral || 'sem status'}</em></li>
                     ))}
                   </ul>
@@ -4378,7 +4391,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 <RichTextInput
                   mencoes
                   value={novoAndamento}
-                  onChange={(v: any) => setNovoAndamento(v)}
+                  onChange={(v: string) => setNovoAndamento(v)}
                   placeholder="Descreva o andamento da negociação... @Nome pra mencionar, selecione um trecho pra formatar"
                   minHeight={54}
                   style={{ fontSize:11 }} />
@@ -4398,9 +4411,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                       <EdicaoDeAtualizacao rico texto={editandoAndTexto} onChange={setEditandoAndTexto}
                         onSalvar={salvarEdicaoAndCrm} onCancelar={() => { setEditandoAndId(null); setEditandoAndTexto(''); }} />
                     ) : (<>
-                      {pareceHtmlFormatado(h.texto)
-                        ? <div className="acn-crm-and-txt" dangerouslySetInnerHTML={{ __html: htmlSeguro(h.texto) }} />   /* 26/11/2026 (pacote de segurança S5): o andamento era mostrado sem limpeza */
-                        : <div className="acn-crm-and-txt"><Linkify text={h.texto} /></div>}
+                      {pareceHtmlFormatado(h.texto!)
+                        ? <div className="acn-crm-and-txt" dangerouslySetInnerHTML={{ __html: htmlSeguro(h.texto!) }} />   /* 26/11/2026 (pacote de segurança S5): o andamento era mostrado sem limpeza */
+                        : <div className="acn-crm-and-txt"><Linkify text={h.texto!} /></div>}
                       <div className="acn-ajuda acn-crm-and-meta">
                         <span><Icone path={mdiAccountOutline} size={12} />{h.usuario_nome||'—'}</span>
                         <span><Icone path={mdiClockOutline} size={12} />{h.criado_em ? new Date(h.criado_em).toLocaleString('pt-BR') : '—'}</span>
@@ -4568,7 +4581,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 <label className="acn-label">Nº da OP Vinculada (formato XXXX.XXXX)</label>
                 <input className="acn-input" value={formVenda.numero_op||''} placeholder="Ex: 2024.0001"
                   maxLength={9}
-                  onChange={e => setFormVenda((f: any) => ({...f, numero_op: mascaraOp(e.target.value)}))}
+                  onChange={e => setFormVenda((f) => ({...f, numero_op: mascaraOp(e.target.value)}))}
                 />
                 <div className="acn-ajuda">Formato XXXX.XXXX — identifica a OP de produção desta venda filha</div>
               </div>
@@ -4579,19 +4592,19 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 { label:'Quantidade', key:'quantidade', placeholder:'50' },
                 { label:'Valor Unitário (R$)', key:'valor_unitario', placeholder:'6400' },
                 { label:'Valor Total (R$) *', key:'valor_total', placeholder:'320000' },
-              ] as any[]).map(({ label, key, placeholder }) => (
+              ] as CampoDeTexto[]).map(({ label, key, placeholder }) => (
                 <div key={key}>
                   <label className="acn-label">{label}</label>
                   {key.startsWith('valor_')
-                    ? <CampoMoeda className="acn-input" value={formVenda[key]||''} placeholder={placeholder} onChange={reais => setFormVenda((f: any) => ({...f,[key]:reais}))} />
+                    ? <CampoMoeda className="acn-input" value={formVenda[key]||''} placeholder={placeholder} onChange={reais => setFormVenda((f) => ({...f,[key]:reais}))} />
                     : <input className="acn-input" value={formVenda[key]||''} placeholder={placeholder}
-                        onChange={e => setFormVenda((f: any) => ({...f,[key]:e.target.value}))} />}
+                        onChange={e => setFormVenda((f) => ({...f,[key]:e.target.value}))} />}
                 </div>
               ))}
 
               <div>
                 <label className="acn-label">Status Faturamento</label>
-                <select className="acn-input" value={formVenda.status_faturamento} onChange={e => setFormVenda((f: any) => ({...f, status_faturamento: e.target.value}))}>
+                <select className="acn-input" value={formVenda.status_faturamento} onChange={e => setFormVenda((f) => ({...f, status_faturamento: e.target.value}))}>
                   <option value="pendente">Pendente</option>
                   <option value="faturado">✓ Faturado</option>
                   <option value="cancelado">✕ Cancelado</option>
@@ -4603,13 +4616,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   <div>
                     <label className="acn-label">Número da NF</label>
                     <input className="acn-input" value={formVenda.numero_nf||''} placeholder="Ex: 004821"
-                      onChange={e => setFormVenda((f: any) => ({...f, numero_nf:e.target.value}))}
+                      onChange={e => setFormVenda((f) => ({...f, numero_nf:e.target.value}))}
                     />
                   </div>
                   <div>
                     <label className="acn-label">Data do Faturamento</label>
                     <input className="acn-input" type="date" value={formVenda.data_faturamento||''}
-                      onChange={e => setFormVenda((f: any) => ({...f, data_faturamento:e.target.value}))}
+                      onChange={e => setFormVenda((f) => ({...f, data_faturamento:e.target.value}))}
                     />
                   </div>
                 </>
@@ -4619,7 +4632,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 <label className="acn-label">Operador Responsável (Vendedor)</label>
                 <ColaboradorSelect departamentos={DEPTOS.comercial}
                   value={formVenda.operador_nome||''}
-                  onChange={v => setFormVenda((f: any) => ({...f, operador_nome:v}))}
+                  onChange={v => setFormVenda((f) => ({...f, operador_nome:v}))}
                   placeholder="Selecione o operador"
                 />
               </div>
@@ -4628,7 +4641,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 <label className="acn-label">Observações</label>
                 <MencaoTextarea value={formVenda.observacoes||''} rows={2}
                   placeholder="Notas adicionais sobre esta venda / adesão... @Nome para mencionar"
-                  onChange={v => setFormVenda((f: any) => ({...f, observacoes:v}))} />
+                  onChange={v => setFormVenda((f) => ({...f, observacoes:v}))} />
               </div>
             </div>
 
@@ -4725,7 +4738,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                     <div className="acn-crm-ab-radios">
                       {([['ordinaria','📄 Ordinária'],['ata','📋 Ata de Registro']] as const).map(([t,label]) => (
                         <label key={t} className="acn-crm-ab-radio">
-                          <input type="radio" checked={formOp.tipo_licitacao===t} onChange={() => setFormOp((f: any) => ({...f, tipo_licitacao:t}))} />
+                          <input type="radio" checked={formOp.tipo_licitacao===t} onChange={() => setFormOp((f) => ({...f, tipo_licitacao:t}))} />
                           {label}
                         </label>
                       ))}
@@ -4746,13 +4759,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   { label:'Previsão de Fechamento', key:'data_prev_fechamento', type:'date' },
                   // a coluna existia (e o salvar já gravava), mas nunca teve campo na tela
                   { label:'Prazo de Entrega', key:'prazo_entrega_comercial', type:'date' },
-                ] as any[]).map(({ label, key, placeholder, type }) => (
+                ] as CampoDeTexto[]).map(({ label, key, placeholder, type }) => (
                   <div key={key} className="acn-crm-ab-campo" style={campoDestaque(key)}>
                     <div className="acn-label">{label}</div>
                     {key === 'valor_registrado'
-                      ? <CampoMoeda className="acn-input" value={formOp[key]||''} placeholder={placeholder} onChange={reais => setFormOp((f: any) => ({...f, [key]: reais}))} />
+                      ? <CampoMoeda className="acn-input" value={formOp[key]||''} placeholder={placeholder} onChange={reais => setFormOp((f) => ({...f, [key]: reais}))} />
                       : <input className="acn-input" type={type||'text'} value={formOp[key]||''} placeholder={placeholder}
-                          onChange={e => setFormOp((f: any) => ({...f, [key]: e.target.value}))} />}
+                          onChange={e => setFormOp((f) => ({...f, [key]: e.target.value}))} />}
                   </div>
                 ))}
 
@@ -4772,14 +4785,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                       <input className="acn-input" type="text" value={formOp.numero_pv||''} placeholder="0000" maxLength={4}
                         disabled={pvTravado}
                         title={pvTravado ? 'PV já atribuído. Só administradores e gerentes podem alterar o número.' : undefined}
-                        onChange={e => setFormOp((f: any) => ({...f, numero_pv: e.target.value.replace(/\D/g, '').slice(0, 4)}))} />
+                        onChange={e => setFormOp((f) => ({...f, numero_pv: e.target.value.replace(/\D/g, '').slice(0, 4)}))} />
                     </div>
                   );
                 })()}
 
                 <div className="acn-crm-ab-campo" style={campoDestaque('estagio_id')}>
                   <div className="acn-label">Estágio</div>
-                  <select className="acn-input" value={formOp.estagio_id||''} onChange={e => setFormOp((f: any) => ({...f, estagio_id: e.target.value}))}>
+                  <select className="acn-input" value={formOp.estagio_id||''} onChange={e => setFormOp((f) => ({...f, estagio_id: e.target.value}))}>
                     <option value="">— Selecione —</option>
                     {estagiosFunil.map(e => (
                       <option key={e.id} value={e.id}>{e.nome}</option>
@@ -4801,7 +4814,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                         <div className="acn-crm-ab-linha">
                           <span className="acn-forte">Temperatura:</span>
                           <span>{opAtual.temperatura === 'quente' ? '🔥 Quente' : opAtual.temperatura === 'morno' ? '🌤️ Morno' : opAtual.temperatura === 'frio' ? '🧊 Frio' : 'não definida'}</span>
-                          <Botao pequeno variante="discreto" icone={mdiPencilOutline} onClick={() => { setModalEditarTemp(opAtual); setTempEditSel(opAtual.temperatura || ''); }}>Mudar</Botao>
+                          <Botao pequeno variante="discreto" icone={mdiPencilOutline} onClick={() => { setModalEditarTemp(opAtual); setTempEditSel((opAtual.temperatura || '') as Temperatura); }}>Mudar</Botao>
                         </div>
                       )}
                       <div><CrmAnexosWidget op={modalAbrir} currentUser={currentUser} /></div>
@@ -4814,14 +4827,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                     <div className="acn-label">Carros previstos <span className="acn-crm-ab-dica">· quantos carros se espera empenhar</span></div>
                     <input className="acn-input acn-crm-prev-in" type="text" inputMode="numeric" placeholder="qtd" aria-label="Carros previstos"
                       value={formOp.carros_previstos ?? ''}
-                      onChange={e => setFormOp((f: any) => ({ ...f, carros_previstos: e.target.value.replace(/\D/g, '').slice(0, 5) }))} />
+                      onChange={e => setFormOp((f) => ({ ...f, carros_previstos: e.target.value.replace(/\D/g, '').slice(0, 5) }))} />
                   </div>
                 )}
 
                 {isGanho(getEst(formOp.estagio_id)) && (
                   <div className="acn-crm-ab-campo" style={campoDestaque('empresa_vencedora')}>
                     <div className="acn-label">Empresa Vencedora *</div>
-                    <Chips ativo={formOp.empresa_vencedora || ''} onChange={emp => setFormOp((f: any) => ({...f, empresa_vencedora: emp}))} rotulo="Empresa vencedora"
+                    <Chips ativo={formOp.empresa_vencedora || ''} onChange={emp => setFormOp((f) => ({...f, empresa_vencedora: emp}))} rotulo="Empresa vencedora"
                       itens={[{ id: 'ACN', rotulo: 'ACN' }, { id: 'DETECH', rotulo: 'DETECH' }]} />
                   </div>
                 )}
@@ -4829,7 +4842,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 {isPerdido(getEst(formOp.estagio_id)) && (
                   <div className="acn-crm-ab-campo" style={campoDestaque('motivo_perda')}>
                     <div className="acn-label">Motivo da Perda</div>
-                    <textarea className="acn-input" value={formOp.motivo_perda||''} onChange={e => setFormOp((f: any) => ({...f, motivo_perda: e.target.value}))}
+                    <textarea className="acn-input" value={formOp.motivo_perda||''} onChange={e => setFormOp((f) => ({...f, motivo_perda: e.target.value}))}
                       rows={2} placeholder="Descreva o motivo..." />
                   </div>
                 )}
@@ -4838,14 +4851,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   <div className="acn-label">Cliente (opcional)</div>
                   <ClienteAutocomplete
                     value={formOp._cliente_nome || ''}
-                    onChange={v => setFormOp((f: any) => ({ ...f, _cliente_nome: v, cliente_id: null }))}
-                    onSelect={c => setFormOp((f: any) => ({ ...f, _cliente_nome: c.nome, cliente_id: c.id }))}
+                    onChange={v => setFormOp((f) => ({ ...f, _cliente_nome: v, cliente_id: null }))}
+                    onSelect={c => setFormOp((f) => ({ ...f, _cliente_nome: c.nome, cliente_id: c.id }))}
                     placeholder="Vincular cliente..." />
                 </div>
 
                 <div className="acn-crm-ab-campo" style={campoDestaque('responsavel_nome')}>
                   <div className="acn-label">Responsável</div>
-                  <ColaboradorSelect departamentos={DEPTOS.comercial} value={formOp.responsavel_nome||''} onChange={v => setFormOp((f: any) => ({...f, responsavel_nome: v}))} placeholder="Selecione o operador" />
+                  <ColaboradorSelect departamentos={DEPTOS.comercial} value={formOp.responsavel_nome||''} onChange={v => setFormOp((f) => ({...f, responsavel_nome: v}))} placeholder="Selecione o operador" />
                 </div>
 
                 <div className="acn-crm-ab-contato">
@@ -4854,34 +4867,34 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   <div className="acn-crm-ab-campo" style={campoDestaque('nome_contato')}>
                     <div className="acn-label">Nome *</div>
                     <input className="acn-input" placeholder="Nome do contato"
-                      value={formOp.nome_contato||''} onChange={e => setFormOp((f: any) => ({...f, nome_contato: e.target.value}))} />
+                      value={formOp.nome_contato||''} onChange={e => setFormOp((f) => ({...f, nome_contato: e.target.value}))} />
                   </div>
                   <div className="acn-crm-ab-grade2">
                     <div className="acn-crm-ab-campo" style={campoDestaque('contato')}>
                       <div className="acn-label">Telefone</div>
                       <CampoTelefone valor={formOp.contato||''} placeholder="(99) 99999-9999"
-                        onChange={v => setFormOp((f: any) => ({...f, contato: v}))} />
+                        onChange={v => setFormOp((f) => ({...f, contato: v}))} />
                     </div>
                     <div className="acn-crm-ab-campo" style={campoDestaque('contato_email')}>
                       <div className="acn-label">E-mail</div>
                       <input className="acn-input" placeholder="email@exemplo.com"
-                        value={formOp.contato_email||''} onChange={e => setFormOp((f: any) => ({...f, contato_email: e.target.value}))} />
+                        value={formOp.contato_email||''} onChange={e => setFormOp((f) => ({...f, contato_email: e.target.value}))} />
                     </div>
                   </div>
                   <div className="acn-crm-ab-grade2">
                     <div className="acn-crm-ab-campo" style={campoDestaque('prox_contato')}>
                       <div className="acn-label acn-crm-ab-rot-icone"><Icone path={mdiCalendarOutline} size={12} /> Próximo Contato</div>
                       <input type="date" className="acn-input"
-                        value={formOp.prox_contato||''} onChange={e => setFormOp((f: any) => ({...f, prox_contato: e.target.value}))} />
+                        value={formOp.prox_contato||''} onChange={e => setFormOp((f) => ({...f, prox_contato: e.target.value}))} />
                     </div>
                     <div className="acn-crm-ab-campo" style={campoDestaque('hora_prox_contato')}>
                       <div className="acn-label acn-crm-ab-rot-icone"><Icone path={mdiClockOutline} size={12} /> Hora do Contato</div>
                       <input type="time" className="acn-input"
-                        value={formOp.hora_prox_contato||''} onChange={e => setFormOp((f: any) => ({...f, hora_prox_contato: e.target.value}))} />
+                        value={formOp.hora_prox_contato||''} onChange={e => setFormOp((f) => ({...f, hora_prox_contato: e.target.value}))} />
                     </div>
                   </div>
                   <div>
-                    <ParticipantesPicker value={participantesDe(formOp)} onChange={v => setFormOp((f: any) => ({...f, participantes: v}))} donoEmail={currentUser?.email} rotulo="Quem mais acompanha este contato (aparece na agenda deles)" />
+                    <ParticipantesPicker value={participantesDe(formOp)} onChange={v => setFormOp((f) => ({...f, participantes: v}))} donoEmail={currentUser?.email} rotulo="Quem mais acompanha este contato (aparece na agenda deles)" />
                   </div>
                 </div>
               </div>
@@ -5055,7 +5068,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                             </div>
                           ) : (<>
                             <div className="acn-crm-ab-item-corpo">
-                              <div className="acn-crm-ab-item-txt"><Linkify text={h.texto} /></div>
+                              <div className="acn-crm-ab-item-txt"><Linkify text={h.texto!} /></div>
                               <div className="acn-ajuda acn-crm-ab-item-meta">
                                 <span><Icone path={mdiAccountOutline} size={12} />{h.usuario_nome||'—'}</span>
                                 <span><Icone path={mdiClockOutline} size={12} />{h.criado_em ? new Date(h.criado_em).toLocaleString('pt-BR') : '—'}</span>
@@ -5220,7 +5233,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       <ModalOplComercial
         opl={oplEditando}
         form={oplFormEdit}
-        onCampo={(campo: string, valor: any) => setOplFormEdit((f: any) => ({ ...f, [campo]: valor }))}
+        onCampo={(campo: string, valor: unknown) => setOplFormEdit((f) => ({ ...f, [campo]: valor }))}
         currentUser={currentUser}
         centrosCusto={centrosCusto}
         tiposProjeto={TIPOS_PROJETO_OPL}
@@ -5230,7 +5243,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         onAlterarNumero={podeAlterarNumeroOplPv(currentUser) ? async () => {
           const novo = await renomearOpl(oplEditando, currentUser);
           if (!novo) return;
-          setOplEditando((ed: unknown) => ed ? { ...ed, opl: novo } : ed);
+          setOplEditando((ed) => ed ? { ...ed, opl: novo } : ed);
           fetchOplsEmAberto();
         } : null}
       />
