@@ -9,6 +9,7 @@ import { TIPOS_DE_CUSTO, FORMAS_DE_PAGAMENTO } from './PagamentoDeTerceiro';
 import { reaisDoServico, veValores, situacaoDoPagamento } from './TerceirosFluxo';
 import { resumoDosServicos } from './TerceirosAcoes';
 import { momentoBR } from './TerceirosPecas';
+import { anexarArquivosAoPedido, erroDosArquivosDoPedido, LIMITE_DE_ARQUIVOS_DO_PEDIDO, LIMITE_DO_ARQUIVO_MB } from './TerceirosPagamentoAnexos';
 import { formInicialDoPagamento, erroDoPedidoDePagamento, motivoQueNaoPedePagamento, pedirPagamento, somaDosValoresFinais } from './TerceirosPagamento';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
@@ -25,6 +26,7 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
   const [f, setF] = useState(() => formInicialDoPagamento(prestador));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [arquivos, setArquivos] = useState<File[]>([]);   // 01/12/2026: planilha de controle, nota fiscal… sobem para a demanda do Financeiro depois que o pedido é gravado
   const varios = servicos.length > 1;
   const titulo = `Pedir pagamento${varios ? ` (${servicos.length} serviços)` : ''}`;   // o nome da janela para o leitor de tela é o mesmo título que a pessoa vê
   const set = (k: string, v: string) => setF((a) => ({ ...a, [k]: v }));
@@ -34,12 +36,20 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
   const gravar = async () => {
     if (ocupado) return;
     const e = erroDoPedidoDePagamento(f) || motivoQueNaoPedePagamento(servicos, currentUser, tipoDe);
-    if (e) { setErro(e); return; }
+    const eArq = erroDosArquivosDoPedido(arquivos);
+    if (e || eArq) { setErro(e || eArq || ''); return; }
     setErro(''); setOcupado(true);
     const r = await pedirPagamento(ids, f);
+    if (!r.ok) { setOcupado(false); setErro(r.erro); if (r.reler) aoRecarregar?.(); return; }
+    // o pedido já está feito: se um arquivo falhar, o pedido fica e a pessoa é avisada de quais anexar na demanda do Financeiro
+    let subiram = 0;
+    if (arquivos.length) {
+      const a = await anexarArquivosAoPedido(r.dados.demanda_id, arquivos, currentUser?.nome);
+      subiram = a.enviados.length;
+      if (a.falhas.length) alert(`O pagamento foi pedido, mas não foi possível anexar estes arquivos:\n\n${a.falhas.join('\n')}\n\nAbra a demanda no Financeiro (aba Demandas) e anexe por lá.`);
+    }
     setOcupado(false);
-    if (!r.ok) { setErro(r.erro); if (r.reler) aoRecarregar?.(); return; }
-    aoGravar(r.dados, servicos);
+    aoGravar(r.dados, servicos, subiram);
   };
 
   return (
@@ -92,6 +102,25 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
           </div>
           <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-pg-obs">Observações</label>
             <input id="terc-pg-obs" className="acn-input" value={f.observacao} onChange={e => set('observacao', e.target.value)} placeholder="Combinado com o prestador…" />
+          </div>
+          <div className="acn-terc-campo"><span className="acn-label">Arquivos (nota fiscal, planilha de controle…)</span>
+            <label className="acn-b acn-b-secundario acn-b-p acn-flx-anexar">
+              <input type="file" multiple className="acn-cmp-oculto" aria-label="Anexar arquivos ao pedido"
+                onChange={e => { const novos = Array.from(e.target.files || []); if (novos.length) setArquivos(a => [...a, ...novos]); e.target.value = ''; }} />
+              📎 Anexar arquivos
+            </label>
+            <span className="acn-ajuda acn-flx-anexar-dica">Até {LIMITE_DE_ARQUIVOS_DO_PEDIDO} arquivos de {LIMITE_DO_ARQUIVO_MB} MB. Vão para a demanda do Financeiro.</span>
+            {arquivos.length > 0 && (
+              <div className="acn-flx-arquivos">
+                {arquivos.map((a, i) => (
+                  <div key={`${a.name}-${a.size}-${i}`} className="acn-flx-arquivo">
+                    <span className="acn-flx-arquivo-nome" title={a.name}>📄 {a.name}</span>
+                    <span className="acn-ajuda">{a.size >= 1048576 ? `${(a.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(a.size / 1024))} KB`}</span>
+                    <Botao pequeno variante="discreto" icone={mdiClose} aria-label={`Tirar ${a.name} da lista`} disabled={ocupado} onClick={() => setArquivos(l => l.filter((_, j) => j !== i))} />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
         </div>
