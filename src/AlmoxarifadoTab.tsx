@@ -23,6 +23,7 @@ import { CampoTelefone } from './CampoTelefone';
 import { pendenciasSanadas, lerVistos, chaveDoUsuario, resumoDaFalta } from './PendenciasSanadas';
 import AvisoPendenciaSanada from './AvisoPendenciaSanada';
 import { modeloDeSeriais, modelosDasOps, linhasDeSerial, jaSerializadoPorProduto, type ModeloSerial } from './SerialDosItens';
+import { vaiDiretoAoTelecom, terminaNoComercialSemFrete, statusDepoisDoKit } from './RadioSemVeiculo';   // 01/12/2026
 import { lerRemessas, lerRemessasAtivasDe, saldoDeUnidades, unidadesDaOp, proximoNumeroDeRemessa, resumoDeRemessas, mesclarSeriais, tirarSeriais, statusDepoisDaUltimaRemessa, contarFretesQueNaoSairam, descricaoDaRemessa,
   itensEscolhiveisDaBom, montarFaltando, erroDoFaltando, faltandoDaRemessa, textoDoQueFalta, erroDaDataDeEnvio, dataDaRemessa, porKitDigitado,
   lerComplementos, lerComplementosAtivosDe, pendenteDaOp, textoDoPendente, diasComPendencia, PRAZO_PENDENCIA_ENVIO_DIAS } from './Remessas';
@@ -911,7 +912,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // para peça de fabricação/compra que não chegou. A saída continua sendo
     // LIBERAR C/ PENDÊNCIA, que a fábrica já conhece (decidido em 24/09/2026).
     // Item sem controle não entra nesta conta.
-    const semSaldo = await faltaDeEstoqueNoKit({ opl: modalSeriais!, linhas: conferencia });
+    // Telecom: ainda não há estoque (22/10/2026), então nada se confere nem se baixa aqui (a separação do Rádio sem veículo em adaptação, 01/12/2026, também passa por este caminho)
+    const semSaldo = doTelecom ? [] : await faltaDeEstoqueNoKit({ opl: modalSeriais!, linhas: conferencia });
     if (semSaldo.length) {
       alert(`Não dá para fechar o Kit 100%: ${semSaldo.length} item(ns) sob controle sem saldo no estoque.\n\n${textoFaltaEstoque(semSaldo)}\n\nConfira a prateleira — se o material estiver lá, faça uma contagem no painel de estoque. Se não estiver, use LIBERAR C/ PENDÊNCIA.`);
       return;
@@ -920,7 +922,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // Tem saldo para esta OP, mas levar o material deixa outra OP já liberada a
     // descoberto. Não trava — quem chega primeiro leva —, só conta a verdade
     // para o Almoxarifado decidir com a informação na mão.
-    const roubandoDeOutra = await reservaDeOutrasNoKit({ opl: modalSeriais!, linhas: conferencia });
+    const roubandoDeOutra = doTelecom ? [] : await reservaDeOutrasNoKit({ opl: modalSeriais!, linhas: conferencia });
     if (roubandoDeOutra.length) {
       const segue = await confirmar(
         `Atenção: este kit usa material que outra OP já tinha reservado.\n\n${textoReservaDeOutras(roubandoDeOutra)}\n\n`
@@ -936,7 +938,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // controle de estoque movimenta; o resto passa batido (ver Estoque.tsx).
     // A baixa é da diferença, então conferir de novo (pendência sanada) não
     // conta o material duas vezes.
-    const baixa = await baixarKitDaOp({ opl: modalSeriais!, linhas: conferencia, currentUser });
+    const baixa = doTelecom ? null : await baixarKitDaOp({ opl: modalSeriais!, linhas: conferencia, currentUser });
     const recado = textoDaBaixa(baixa);
 
     if (divergencias(conferencia).length) {
@@ -944,7 +946,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       const texto = 'Diferença com a BOM — ' + resumoDivergencias(conferencia);
       if (!await setAlmox(modalSeriais!, 'Liberado com Pendencia', 'Aguardando Almox',
         [texto, recado].filter(Boolean).join(' · '), extra)) return;
-      if (baixa.negativos.length) {
+      if (baixa?.negativos.length) {
         alert(`Kit liberado com pendência, mas o estoque ficou negativo em:\n${baixa.negativos.map(n => `• ${n.nome} (saldo ${n.saldo})`).join('\n')}\n\nVale conferir a prateleira e fazer uma contagem.`);
       }
       setModalSeriais(null); setSeriaisKitForm('');
@@ -952,8 +954,9 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       return;
     }
     const obs = [modalSeriais!._pendenciaSanada ? 'Pendencia sanada' : '', recado].filter(Boolean).join(' · ');
-    if (!await setAlmox(modalSeriais!, 'Kit OK', 'Kit OK - Aguardando PCP', obs, extra)) return;
-    if (baixa.negativos.length) {
+    // 01/12/2026: o Rádio sem veículo em adaptação não passa pelo PCP nem pela Adaptação: do Telecom vai para a liberação do Comercial, sem frete (RadioSemVeiculo.ts); o resto segue ao PCP como sempre
+    if (!await setAlmox(modalSeriais!, 'Kit OK', statusDepoisDoKit(modalSeriais), obs, extra)) return;
+    if (baixa?.negativos.length) {
       alert(`Kit confirmado, mas o estoque ficou negativo em:\n${baixa.negativos.map(n => `• ${n.nome} (saldo ${n.saldo})`).join('\n')}\n\nVale conferir a prateleira e fazer uma contagem.`);
     }
     setModalSeriais(null); setSeriaisKitForm('');
@@ -1049,7 +1052,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       for (let i = 0; i < linhas.length && i < irmaos.length; i++) {
         const baixa = await baixarNoLote(irmaos[i]);
         if (baixa?.negativos?.length) avisos.push(`${irmaos[i].opl}: ${baixa.negativos.map(n => n.nome).join(', ')}`);
-        const gravou = await setAlmox(irmaos[i], 'Kit OK', 'Kit OK - Aguardando PCP', textoDaBaixa(baixa),
+        const gravou = await setAlmox(irmaos[i], 'Kit OK', statusDepoisDoKit(irmaos[i]), textoDaBaixa(baixa),
           { seriais_equipamentos: linhas[i], ...conferenciaLote(irmaos[i]) });
         if (!gravou) { parouEm = irmaos[i].opl; break; }
         aplicadas++;
@@ -1263,7 +1266,10 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                       <td>
                         {o.status_bom === 'BOM Liberado'
                           ? <Selo familia="ok" ponto={false}>BOM OK</Selo>
-                          : <Selo familia="atencao" ponto={false}>Aguard. BOM</Selo>}
+                          : vaiDiretoAoTelecom(o)
+                            // 01/12/2026: Rádio sem veículo não passa pelo PCP, então não tem BOM e nada fica esperando por ela
+                            ? <Selo familia="neutro" ponto={false} title="Rádio sem veículo: vai direto para o Telecom, sem passar pelo PCP. Não tem BOM e não precisa de uma.">Sem BOM</Selo>
+                            : <Selo familia="atencao" ponto={false}>Aguard. BOM</Selo>}
                       </td>
                       <td>
                         {!o.status_almox && <Selo familia="neutro" ponto={false}>Pendente</Selo>}
@@ -1302,9 +1308,9 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                                     disabled={!!falta.length}
                                     title={falta.length
                                       ? `Esperando material de fabricação/compra:\n${textoFaltando(falta)}\n\nUse LIBERAR C/ PENDENCIA.`
-                                      : 'Fechar o kit: tudo separado e conferido'}
+                                      : terminaNoComercialSemFrete(o) ? 'Separar, informar os seriais e liberar a OP para o Comercial (não passa pelo PCP e não abre frete)' : 'Fechar o kit: tudo separado e conferido'}
                                     onClick={()=>abrirModalSeriais(o)}>
-                                    KITING 100%{falta.length ? ` (${falta.length} p/ chegar)` : ''}
+                                    {terminaNoComercialSemFrete(o) ? 'SEPARAR E LIBERAR' : 'KITING 100%'}{falta.length ? ` (${falta.length} p/ chegar)` : ''}
                                   </Botao>
                                 );
                               })()
@@ -1893,13 +1899,20 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
         <div className="modal-overlay">
           <div className="modal-box acn-modal-cadastro acn-alm-kiting" role="dialog" aria-label="Kiting">
             <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiNumeric} size={16} /> Kiting — OP {modalSeriais.opl}</span>
+              <span className="modal-title"><Icone path={mdiNumeric} size={16} /> {doTelecom ? 'Separação' : 'Kiting'} — OP {modalSeriais.opl}</span>
             </div>
             <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">
-                Informe o número de série de cada equipamento na linha do próprio item (coluna Serial) antes de liberar para o PCP. O produto já sai do Almoxarifado com o serial aplicado.
-              </div>
-              <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} comSerial opl={modalSeriais} setor={setor} />
+              {terminaNoComercialSemFrete(modalSeriais) ? (
+                // 01/12/2026: Rádio sem veículo em adaptação: o Telecom separa e a OP segue para o Comercial liberar (não passa pelo PCP nem pela Adaptação, e não abre frete)
+                <div className="acn-ajuda" data-teste="telecom-segue-ao-comercial">
+                  Informe o número de série de cada equipamento. Ao confirmar, a OP segue para a <strong>liberação do Comercial</strong>: Rádio sem veículo não passa pelo PCP nem pela Adaptação, e não abre pedido de frete.
+                </div>
+              ) : (
+                <div className="acn-ajuda">
+                  Informe o número de série de cada equipamento na linha do próprio item (coluna Serial) antes de liberar para o PCP. O produto já sai do Almoxarifado com o serial aplicado.
+                </div>
+              )}
+              <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={doTelecom} comSerial opl={modalSeriais} setor={setor} />
               <ChecklistPendencias op={modalSeriais} vinculos={pendenciasDe(modalSeriais).map((p: ItemE) => ({ ...p, grupo: 'demanda' }))}
                 modo="almox" currentUser={currentUser}
                 onMudou={(novo: ItemE) => setModalSeriais((m) => ({ ...m!, pendencias_kit: novo }))} />
@@ -1913,7 +1926,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
             </div>
             <div className="acn-modal-rodape acn-sac-rodape">
               <Botao variante="primario" onClick={confirmarKitOkComSeriais}>
-                {divergencias(conferencia).length ? 'CONFIRMAR KIT COM PENDÊNCIA' : 'CONFIRMAR KITING 100%'}
+                {divergencias(conferencia).length ? 'CONFIRMAR KIT COM PENDÊNCIA' : terminaNoComercialSemFrete(modalSeriais) ? 'CONFIRMAR E LIBERAR AO COMERCIAL' : 'CONFIRMAR KITING 100%'}
               </Botao>
               {/* separar o que tem hoje e continuar amanhã: a OP fica onde está */}
               {conferencia.length > 0 && (

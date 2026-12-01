@@ -33,7 +33,7 @@ import { combinaBusca } from './SearchUtils';
 import { useFieldHighlight, logChange } from './AuditSystem';
 import { abrirVinculo } from './VinculoPicker';
 import { soEnvio, TIPO_VENDA_ENVIO, terminaEmEnvio, aguardaLiberacaoComercial, fluxoLabel } from './FluxoEntrega';
-import { ehEnvioDeMaterial, setorPadraoDaVenda } from './SeparacaoEnvio';
+import { ehEnvioDeMaterial, setorPadraoDaVenda, ehRadioSemVeiculoEmAdaptacao } from './SeparacaoEnvio';
 import { textoVeiculo } from './Veiculos';
 import { etapaDaOp } from './EtapasOp';
 import { OndeEstaAgoraAuto } from './OndeEstaAgora';
@@ -506,6 +506,10 @@ function VeiculoOuEnvioBase({ o, semPlaca = false }: { o: any; semPlaca?: boolea
   }
   if (soEnvio(o?.fluxo_entrega)) {
     return <div className="acn-ats-apoio">— sem veículo (envio)</div>;
+  }
+  // 01/12/2026: Rádio sem veículo em adaptação não tem carro por desenho (não passa pelo PCP nem pela Adaptação): sem isto a fila do Telecom o mostraria com três alertas de "sem modelo, chassi e placa"
+  if (ehRadioSemVeiculoEmAdaptacao(o) && vazio(o?.modelo) && vazio(o?.chassi) && vazio(o?.placa)) {
+    return <div className="acn-ats-apoio">— Rádio sem veículo</div>;
   }
   return (
     <>

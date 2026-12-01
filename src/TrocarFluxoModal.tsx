@@ -18,6 +18,7 @@ import { FluxoDoGrupo } from './FluxoMistoTela';
 import { lerOutrasUnidadesDoLote } from './EdicaoDeLote';
 import { lerRemessasAtivasDe } from './Remessas';
 import { modoDoVeiculoOuErro } from './ConfigEstrutura';
+import { ehTipoRadio } from './RadioSemVeiculo';
 import { lerValorDigitado } from './LerValor';
 import { podeTrocarFluxo, fluxosDeDestino, planejarTroca, destinoInicial, moSugerida, trocarFluxoDaUnidade } from './TrocaDeFluxo';
 import { CampoMoeda } from './CampoMoeda';
@@ -73,6 +74,8 @@ export default function TrocarFluxoModal({ op, currentUser, onClose, onTrocada }
     const sug = moSugerida(irmas);
     setMoTexto(soEnvio(atual) && !soEnvio(f) && sug != null ? String(sug).replace('.', ',') : '');
     if (soEnvio(f)) { setVeiculoObrigatorio(false); return; }
+    // 01/12/2026: no tipo Rádio o veículo é sempre opcional, então a regra da Administração não vale (RadioSemVeiculo.ts)
+    if (ehTipoRadio(o.tipo_projeto)) { setVeiculoObrigatorio(false); return; }
     const v = await modoDoVeiculoOuErro(f);
     setVeiculoObrigatorio(v.modo === 'obrigatorio');
     if (v.erro) setErroVeiculo(`Não foi possível conferir se o fluxo exige o veículo (${v.erro}). Escolha o fluxo de novo.`);

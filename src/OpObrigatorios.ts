@@ -12,6 +12,7 @@ import { fluxoEfetivo, terminaEmEnvio, TIPO_VENDA_ENVIO } from './FluxoEntrega';
 import { modoDoVeiculo } from './ConfigEstrutura';
 import { itensPreenchidos } from './DemandaItens';
 import { exigeEnderecoCompleto, enderecoQueFalta } from './EnderecoEntrega';
+import { ehTipoRadio } from './RadioSemVeiculo';
 
 /**
  * O que falta na OP para ela poder seguir ao PCP, nas palavras de quem preenche. Lista vazia = completa.
@@ -24,8 +25,8 @@ export async function camposQueFaltam(o: any): Promise<string[]> {
   if (!fluxo) faltam.push('fluxo de entrega');
   if (!o?.origem_venda) faltam.push('origem da venda (Licitação ou Venda direta)');
   if (itensPreenchidos(Array.isArray(o?.itens_vendidos) ? o.itens_vendidos : []).length === 0) faltam.push('itens vendidos (pelo menos 1)');
-  // o veículo é obrigatório por tipo de venda, configurado na Administração; venda para envio não tem veículo
-  if (fluxo && o?.tipo_projeto !== TIPO_VENDA_ENVIO && !o?.veiculo_id && (await modoDoVeiculo(fluxo)) === 'obrigatorio') {
+  // o veículo é obrigatório por tipo de venda, configurado na Administração; venda para envio não tem veículo, e no tipo Rádio ele é sempre opcional (01/12/2026, RadioSemVeiculo.ts)
+  if (fluxo && o?.tipo_projeto !== TIPO_VENDA_ENVIO && !ehTipoRadio(o?.tipo_projeto) && !o?.veiculo_id && (await modoDoVeiculo(fluxo)) === 'obrigatorio') {
     faltam.push('veículo (este tipo de venda exige)');
   }
   // quem paga o frete importa em toda OP que sai daqui embalada
