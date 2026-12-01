@@ -237,7 +237,7 @@ export function ModalDoAditivo({ instrumento, itens, empenhos, aditivos, aditivo
               {!itensDoAditivo.length ? <div className="acn-empty">{ehAta ? 'Esta ata não tem itens na lista' : 'Este contrato não tem itens na lista'}: cadastre os itens na aba "Itens e saldo" antes de registrar um aditivo de quantidade.</div>
                 : !visiveis.length ? <div className="acn-empty">Nenhum item com o filtro de agora.</div> : (
                 <div className="acn-rolagem acn-ct-rolagem-linhas">
-                  <table className="acn-tabela">
+                  <table className="acn-tabela acn-densa acn-ct-tab-aditivo">
                     {/* cabeçalhos de uma palavra de propósito (30/11/2026): no celular a tabela vira cartões e um rótulo de duas ou três linhas invadia a linha de baixo; a explicação longa fica no title */}
                     <thead><tr>
                       <th scope="col">Nº</th><th scope="col">Descrição</th><th scope="col">Un</th><th scope="col">{ehAta ? 'Registrada' : 'Contratada'}</th>

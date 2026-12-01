@@ -2086,7 +2086,7 @@ const lerAlertas = (page) => page.evaluate(() => { try { return JSON.parse(sessi
   }
 
   // ───────────────────────────────────────────────────────────────────────────────────────────────
-  for (const [nome, largura, altura, toque] of [['celular 360', 360, 740, true], ['celular 390', 390, 844, true], ['tablet 820', 820, 1180, true], ['meia tela 960', 960, 900, false], ['tablet paisagem 1180', 1180, 820, true]]) {
+  for (const [nome, largura, altura, toque] of [['celular 360', 360, 740, true], ['celular 390', 390, 844, true], ['tablet 768', 768, 1024, true], ['tablet 820', 820, 1180, true], ['meia tela 960', 960, 900, false], ['tablet paisagem 1180', 1180, 820, true]]) {
     const S = novoServidor(); semearAditivos(S);
     await cenario(`A9 Layout em ${nome}: a aba Histórico e as janelas do aditivo sem rolagem para o lado e com o rodapé à vista`, { largura, altura, toque, simular: S.simular, escritaSimulada: S.escrita }, async ({ page }) => {
       const n = largura;
@@ -2124,6 +2124,14 @@ const lerAlertas = (page) => page.evaluate(() => { try { return JSON.parse(sessi
         return { sel: caixa(d.querySelector('select[aria-label="Acrescentar ou suprimir o item 1"]')), qtd: caixa(d.querySelector('input[aria-label="Quantidade do item 1"]')) };
       }, NOVO_ADITIVO);
       confere(`${nome}: o seletor "Acrescentar/Suprimir" e o campo da quantidade aparecem inteiros, sem precisar rolar a tabela para o lado`, alc.sel.inteiro && alc.qtd.inteiro, JSON.stringify(alc));
+      // a coluna "Depois" é a prévia do que sobra de cada item (o retorno do que a pessoa digitou): se ela cai para fora da tabela, a pessoa digita sem ver o resultado (achado nas fotos de 820 px, 01/12/2026)
+      const rol = await page.evaluate((s) => {
+        const d = document.querySelector(s), c = d.querySelector('.acn-ct-rolagem-linhas');
+        const th = [...d.querySelectorAll('thead th')].find(x => x.textContent.trim() === 'Depois');
+        const t = th ? th.getBoundingClientRect() : null, cr = c.getBoundingClientRect();
+        return { cartoes: getComputedStyle(d.querySelector('thead')).display === 'none', sobra: c.scrollWidth - c.clientWidth, larguraVisivel: Math.round(c.clientWidth), larguraDaTabela: Math.round(c.scrollWidth), depoisInteiro: !!t && t.left >= cr.left - 1 && t.right <= cr.right + 1 };
+      }, NOVO_ADITIVO);
+      confere(`${nome}: a tabela do aditivo de quantidade não precisa rolar para o lado: a coluna "Depois" (a prévia do que sobra) fica à vista`, rol.cartoes || (rol.sobra <= 1 && rol.depoisInteiro), JSON.stringify(rol));
       await foto(page, `layout_aditivo_quantidade_${n}`);
       await clicarBotao(page, 'Cancelar', `${NOVO_ADITIVO} .acn-modal-rodape`); await espera(300);
       // um aditivo aberto (quantidade, com a tabela Antes · Variação · Depois) e um cancelado
