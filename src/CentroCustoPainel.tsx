@@ -26,10 +26,11 @@ import { anexarValoresDoFaturamento } from './FreteValores';
 import { lerPaginado } from './LerPaginado';
 import Icone from './Icone';
 import { Botao, Selo, Faixa, diaBR, diaISO, type Familia } from './Interface';
+import type { Livre } from './LivreTipos';
 import { idsComDescendentes, orcamentoDoCentro, foraDaVigencia, ordenarArvore } from './CentroCustoShared';
 import { abrirVinculo } from './VinculoPicker';
-import { baixarPlanilha } from './ExportarPlanilha';
-import { lerFechamentos, fechamentoVigente } from './CentroCustoFechamento';
+import { baixarPlanilha, type FolhaPlanilha } from './ExportarPlanilha';
+import { lerFechamentos, fechamentoVigente, type Fechamento } from './CentroCustoFechamento';
 import { confirmar, mostrarAviso } from './Feedback';
 import { ehAdminOuGerente } from './utils/permissoes';
 import { mdiOpenInNew, mdiArrowLeft, mdiSubdirectoryArrowRight, mdiFileExcelOutline, mdiArrowTopRight, mdiArrowBottomRight, mdiMinus, mdiEmailOutline } from '@mdi/js';
@@ -38,8 +39,8 @@ export const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho'
 const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const STATUS_QUE_COMPROMETE = ['Aprovado', 'Comprado', 'Recebido'];
 const r2 = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
-export const reais = (v: any) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const primeiraLinha = (t: any) => String(t || '').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
+export const reais = (v: unknown) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const primeiraLinha = (t: unknown) => String(t || '').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
 
 // ─── LEITURA ──────────────────────────────────────────────────────────────────
 // O servidor devolve no máximo 1000 linhas por consulta: lê em páginas para a conta não ficar pela metade sem avisar.
@@ -70,10 +71,10 @@ export async function carregarOrcamentoDoAno(ano: number) {
 
 // ─── CONTA ────────────────────────────────────────────────────────────────────
 /** O dia (AAAA-MM-DD, no fuso de quem usa) a que a compra pertence. Troque aqui se o critério mudar. */
-export const competenciaDaCompra = (p: any): string => (p?.data_criacao ? diaISO(new Date(p.data_criacao)) : '');
+export const competenciaDaCompra = (p: Livre): string => (p?.data_criacao ? diaISO(new Date(p.data_criacao)) : '');
 
 /** Quanto já foi PAGO de cada pedido (só conta pagamento com data). */
-function pagoDosPedidos(faturamentos: any[]): Record<string, number> {
+function pagoDosPedidos(faturamentos: Livre[]): Record<string, number> {
   const pago: Record<string, number> = {};
   for (const f of faturamentos || []) {
     if (f.data_pagamento) pago[f.pedido_id] = (pago[f.pedido_id] || 0) + (Number(f.valor) || 0);
@@ -84,10 +85,10 @@ function pagoDosPedidos(faturamentos: any[]): Record<string, number> {
 // Etapa 15e (05/10/2026): compra LIGADA a uma OP = o vínculo escolhido no pedido (tipo op/opl/op_os + o id da OP). O texto digitado no
 // campo `opl` NÃO conta: medido no banco real, as 3 compras com esse texto têm "GARANTIA MAÇANETA" e "OPL A1590 e A1588", não uma ligação.
 export const TIPOS_VINCULO_DE_OP = ['op', 'opl', 'op_os'];
-export const ehCompraDeOp = (p: any): boolean => TIPOS_VINCULO_DE_OP.includes(p?.vinculo_tipo) && !!p?.vinculo_id;
+export const ehCompraDeOp = (p: Livre): boolean => TIPOS_VINCULO_DE_OP.includes(p?.vinculo_tipo) && !!p?.vinculo_id;
 
 /** Uma compra já com os três valores separados (realizado, comprometido, previsto) — a mesma conta para o painel e para o custo por OP. */
-function itemDaCompra(p: any, pagoPorPedido: Record<string, number>) {
+function itemDaCompra(p: Livre, pagoPorPedido: Record<string, number>) {
   const valor = Number(p.valor_compra) || 0;
   const data = competenciaDaCompra(p);
   let realizado = 0, comprometido = 0, previsto = 0;
@@ -104,18 +105,18 @@ function itemDaCompra(p: any, pagoPorPedido: Record<string, number>) {
 }
 
 /** As compras ligadas a uma OP, COM OU SEM centro (o custo da OP é de todas as compras dela). Descartada não conta. */
-export function normalizarComprasDeOp({ compras, faturamentos }: any) {
+export function normalizarComprasDeOp({ compras, faturamentos }: Livre) {
   const pago = pagoDosPedidos(faturamentos);
-  return (compras || []).filter((p: any) => ehCompraDeOp(p) && p.status_compra !== 'Descartada').map((p: any) => itemDaCompra(p, pago)).filter((i: any) => i.ano && i.mes);
+  return (compras || []).filter((p: Livre) => ehCompraDeOp(p) && p.status_compra !== 'Descartada').map((p: Livre) => itemDaCompra(p, pago)).filter((i: Livre) => i.ano && i.mes);
 }
 
 /**
  * Transforma compras, pagamentos e despesas em lançamentos com os três valores já separados
  * (realizado, comprometido, previsto). Compra sem centro_custo_id fica de fora (é o assunto da tela "Compras sem centro", 15c).
  */
-export function normalizarMovimentos({ compras, faturamentos, despesas }: any) {
+export function normalizarMovimentos({ compras, faturamentos, despesas }: Livre) {
   const pagoPorPedido = pagoDosPedidos(faturamentos);
-  const itens: any[] = [];
+  const itens: Livre[] = [];
   for (const p of compras || []) {
     if (!p.centro_custo_id || p.status_compra === 'Descartada') continue;
     itens.push(itemDaCompra(p, pagoPorPedido));
@@ -141,11 +142,11 @@ export function normalizarMovimentos({ compras, faturamentos, despesas }: any) {
 }
 
 /** O centro (com a subárvore inteira, como a tela do Financeiro já faz) mês a mês num ano. */
-export function calcularCentro({ centro, centros, itens, orcLinhas, ano }: any) {
+export function calcularCentro({ centro, centros, itens, orcLinhas, ano }: Livre) {
   const ids = new Set(idsComDescendentes(centro.id, centros));
   const orc = orcamentoDoCentro(centro, centros, orcLinhas || []);
   const meses = Array.from({ length: 12 }, (_, i) => ({ mes: i + 1, orcado: orc[i], realizado: 0, comprometido: 0, previsto: 0 }));
-  const doCentro = (itens || []).filter((it: any) => ids.has(it.centroId) && it.ano === ano);
+  const doCentro = (itens || []).filter((it: Livre) => ids.has(it.centroId) && it.ano === ano);
   for (const it of doCentro) {
     const m = meses[it.mes - 1];
     m.realizado += it.realizado; m.comprometido += it.comprometido; m.previsto += it.previsto;
@@ -155,7 +156,7 @@ export function calcularCentro({ centro, centros, itens, orcLinhas, ano }: any) 
 }
 
 /** Soma de um mês (1 a 12) ou do ano todo (0). `pct` é null quando não há orçamento no período — sem orçamento, sem alerta. */
-export function somarPeriodo(meses: any[], mes: number) {
+export function somarPeriodo(meses: Livre[], mes: number) {
   const lista = mes ? meses.filter(m => m.mes === mes) : meses;
   const s = { orcado: 0, realizado: 0, comprometido: 0, previsto: 0 };
   lista.forEach(m => { s.orcado += m.orcado; s.realizado += m.realizado; s.comprometido += m.comprometido; s.previsto += m.previsto; });
@@ -177,7 +178,7 @@ const FAMILIA_FAIXA: Record<string, Familia> = { sem: 'neutro', ok: 'ok', atenca
 
 // ─── COMPARATIVO, CUSTO POR OP E PLANILHA (Etapa 15e, 05/10/2026) ──────────────
 /** O gasto (realizado + comprometido) de um mês de um ano, com a subárvore do centro. O previsto fica de fora, como no saldo. */
-export function somarMes({ centro, centros, itens, ano, mes }: any) {
+export function somarMes({ centro, centros, itens, ano, mes }: Livre) {
   const ids = new Set(idsComDescendentes(centro.id, centros));
   let realizado = 0, comprometido = 0, previsto = 0;
   for (const it of itens || []) {
@@ -195,7 +196,7 @@ export function variacao(atual: number, ref: number) {
 }
 
 /** O mês escolhido contra o mês anterior (janeiro olha dezembro do ano anterior) e contra o MESMO mês do ano anterior. */
-export function comparativoDoMes({ centro, centros, itens, ano, mes }: any) {
+export function comparativoDoMes({ centro, centros, itens, ano, mes }: Livre) {
   const atual = somarMes({ centro, centros, itens, ano, mes });
   const ant = mes === 1 ? { ano: ano - 1, mes: 12 } : { ano, mes: mes - 1 };
   const anterior = { ...ant, ...somarMes({ centro, centros, itens, ...ant }) };
@@ -212,8 +213,8 @@ export const numeroDaOp = (rotulo: string) => String(rotulo || '').split(' — '
 export const restoDaOp = (rotulo: string) => String(rotulo || '').split(' — ').slice(1).join(' — ').trim();
 
 /** Agrupa os lançamentos de compra ligados a OP, uma linha por OP, da que mais custou para a que menos custou. */
-export function agruparPorOp(itens: any[]) {
-  const m = new Map<string, any>();
+export function agruparPorOp(itens: Livre[]) {
+  const m = new Map<string, Livre>();
   for (const it of itens || []) {
     if (!it.opId) continue;
     let g = m.get(it.opId);
@@ -223,21 +224,21 @@ export function agruparPorOp(itens: any[]) {
     g.centroIds.add(it.centroId || '');
     g.itens.push(it);
   }
-  return [...m.values()].map(g => ({
+  return [...m.values()].map((g): Livre => ({
     ...g, realizado: r2(g.realizado), comprometido: r2(g.comprometido), previsto: r2(g.previsto), total: r2(g.realizado + g.comprometido),
   })).sort((a, b) => b.total - a.total || b.previsto - a.previsto || String(a.rotulo).localeCompare(String(b.rotulo)));
 }
 
 /** Como o lançamento aparece na coluna "Situação" (a tela e a planilha usam a mesma frase). */
-export function situacaoDoItem(it: any): { texto: string; familia: Familia } {
+export function situacaoDoItem(it: Livre): { texto: string; familia: Familia } {
   if (it.previsto > 0) return { texto: `Previsto · ${it.status}`, familia: 'neutro' };
   if (it.comprometido > 0 && it.realizado > 0) return { texto: 'Parte paga', familia: 'info' };
   if (it.comprometido > 0) return { texto: it.tipo === 'contrato' ? 'Falta pagar' : 'Comprometido', familia: 'info' };
   return { texto: it.tipo === 'compra' ? 'Pago' : it.status, familia: 'ok' };
 }
-export const textoDoLancamento = (it: any) => (it.numero ? it.numero + ' · ' : '') + (it.tipo === 'compra' ? (it.descricao || 'Compra') : it.descricao || it.status);
+export const textoDoLancamento = (it: Livre) => (it.numero ? it.numero + ' · ' : '') + (it.tipo === 'compra' ? (it.descricao || 'Compra') : it.descricao || it.status);
 /** Contrato parcelado: o valor mostrado é o que FALTA pagar (o combinado já medido são as linhas "Medição paga"). */
-export const valorDoLancamento = (it: any) => (it.tipo === 'contrato' ? it.comprometido : it.valor);
+export const valorDoLancamento = (it: Livre) => (it.tipo === 'contrato' ? it.comprometido : it.valor);
 
 const dataBR = (d: string) => (d ? diaBR(d) : '');
 const fracao = (pct: number | null) => (pct == null ? null : pct / 100);
@@ -247,21 +248,21 @@ const fracao = (pct: number | null) => (pct == null ? null : pct / 100);
  * mostra os maiores (8 fornecedores, 10 categorias, 10 OPs, 12 lançamentos) a planilha traz a LISTA COMPLETA do ano, e a soma
  * de cada folha fecha com o total gasto.
  */
-export function folhasDoPainel(d: any) {
+export function folhasDoPainel(d: Livre): FolhaPlanilha[] {
   const { centro, ano, mes, sMes, sAno, comp, calc, filhos, doFilho, fornecedores, categorias, ops, lancamentos, codigoDe } = d;
   const COL = {
     periodo: { rotulo: 'Período', largura: 24 }, orcado: { rotulo: 'Orçado', formato: 'moeda' }, realizado: { rotulo: 'Realizado', formato: 'moeda' },
     comprometido: { rotulo: 'Comprometido', formato: 'moeda' }, saldo: { rotulo: 'Saldo', formato: 'moeda' }, uso: { rotulo: 'Uso', formato: 'percentual' },
   };
-  const linhaPeriodo = (rotulo: string, s: any) => [rotulo, s.orcado || null, s.realizado, s.comprometido, s.orcado ? s.saldo : null, fracao(s.pct)];
-  const folhas: any[] = [];
+  const linhaPeriodo = (rotulo: string, s: Livre) => [rotulo, s.orcado || null, s.realizado, s.comprometido, s.orcado ? s.saldo : null, fracao(s.pct)];
+  const folhas: Livre[] = [];
   folhas.push({
     nome: 'Resumo',
     colunas: [COL.periodo, COL.orcado, COL.realizado, COL.comprometido, COL.saldo, COL.uso, { rotulo: 'Previsto (sem aprovação)', formato: 'moeda', largura: 24 }],
     linhas: [[...linhaPeriodo(`${MESES[mes - 1]} de ${ano}`, sMes), sMes.previsto], [...linhaPeriodo(`Ano de ${ano}`, sAno), sAno.previsto]],
   });
   if (comp) {
-    const lin = (rotulo: string, p: any, base: boolean) => [rotulo, p.realizado, p.comprometido, p.usado, base ? null : p.delta, base ? null : fracao(p.pct)];
+    const lin = (rotulo: string, p: Livre, base: boolean) => [rotulo, p.realizado, p.comprometido, p.usado, base ? null : p.delta, base ? null : fracao(p.pct)];
     folhas.push({
       nome: 'Comparativo',
       colunas: [COL.periodo, COL.realizado, COL.comprometido, { rotulo: 'Total gasto', formato: 'moeda' }, { rotulo: 'Variação (R$)', formato: 'moeda' }, { rotulo: 'Variação (%)', formato: 'percentual' }],
@@ -276,7 +277,7 @@ export function folhasDoPainel(d: any) {
     nome: 'Mês a mês',
     colunas: [{ rotulo: 'Mês', largura: 10 }, COL.orcado, COL.realizado, COL.comprometido, COL.saldo, COL.uso],
     linhas: [
-      ...calc.meses.map((m: any) => { const s = somarPeriodo([m], 0); return [MESES_CURTOS[m.mes - 1], m.orcado || null, m.realizado, m.comprometido, m.orcado ? s.saldo : null, fracao(s.pct)]; }),
+      ...calc.meses.map((m: Livre) => { const s = somarPeriodo([m], 0); return [MESES_CURTOS[m.mes - 1], m.orcado || null, m.realizado, m.comprometido, m.orcado ? s.saldo : null, fracao(s.pct)]; }),
       ['Ano', sAno.orcado || null, sAno.realizado, sAno.comprometido, sAno.orcado ? sAno.saldo : null, fracao(sAno.pct)],
     ],
   });
@@ -284,54 +285,54 @@ export function folhasDoPainel(d: any) {
     folhas.push({
       nome: 'Filhos',
       colunas: [{ rotulo: 'Centro', largura: 40 }, COL.orcado, COL.realizado, COL.comprometido, COL.saldo, COL.uso],
-      linhas: filhos.map((f: any) => { const s = doFilho(f); return [`${f.codigo} ${f.nome}`, s.orcado || null, s.realizado, s.comprometido, s.orcado ? s.saldo : null, fracao(s.pct)]; }),
+      linhas: filhos.map((f: Livre) => { const s = doFilho(f); return [`${f.codigo} ${f.nome}`, s.orcado || null, s.realizado, s.comprometido, s.orcado ? s.saldo : null, fracao(s.pct)]; }),
     });
   }
   folhas.push({
     nome: 'Por fornecedor',
     colunas: [{ rotulo: 'Fornecedor', largura: 40 }, { rotulo: 'Lançamentos', formato: 'inteiro' }, { rotulo: 'Total gasto', formato: 'moeda' }],
-    linhas: fornecedores.map((f: any) => [f.nome, f.n, f.total]),
+    linhas: fornecedores.map((f: Livre) => [f.nome, f.n, f.total]),
   });
   folhas.push({
     nome: 'Por categoria',
     colunas: [{ rotulo: 'Categoria', largura: 32 }, { rotulo: 'Total gasto', formato: 'moeda' }],
-    linhas: categorias.map((c: any) => [c.nome, c.total]),
+    linhas: categorias.map((c: Livre) => [c.nome, c.total]),
   });
   folhas.push({
     nome: 'Custo por OP',
     colunas: [{ rotulo: 'OP', largura: 16 }, { rotulo: 'Cliente / modelo', largura: 32 }, { rotulo: 'Compras', formato: 'inteiro' }, COL.realizado, COL.comprometido, { rotulo: 'Total gasto', formato: 'moeda' }, { rotulo: 'Previsto (sem aprovação)', formato: 'moeda', largura: 24 }],
-    linhas: ops.map((o: any) => [numeroDaOp(o.rotulo) || '(sem número)', restoDaOp(o.rotulo), o.compras, o.realizado, o.comprometido, o.total, o.previsto]),
+    linhas: ops.map((o: Livre) => [numeroDaOp(o.rotulo) || '(sem número)', restoDaOp(o.rotulo), o.compras, o.realizado, o.comprometido, o.total, o.previsto]),
   });
   const temFilhos = filhos.length > 0;
   folhas.push({
     nome: 'Lançamentos',
     colunas: [{ rotulo: 'Data', largura: 12 }, ...(temFilhos ? [{ rotulo: 'Centro', largura: 14 }] : []), { rotulo: 'Lançamento', largura: 46 }, { rotulo: 'Situação', largura: 22 }, { rotulo: 'Valor', formato: 'moeda' },
       { rotulo: 'Fornecedor', largura: 28 }, COL.realizado, COL.comprometido],
-    linhas: lancamentos.map((it: any) => [dataBR(it.data), ...(temFilhos ? [codigoDe(it.centroId)] : []), textoDoLancamento(it), situacaoDoItem(it).texto, valorDoLancamento(it), it.fornecedor || '', it.realizado, it.comprometido]),
+    linhas: lancamentos.map((it: Livre) => [dataBR(it.data), ...(temFilhos ? [codigoDe(it.centroId)] : []), textoDoLancamento(it), situacaoDoItem(it).texto, valorDoLancamento(it), it.fornecedor || '', it.realizado, it.comprometido]),
   });
-  return folhas;
+  return folhas as FolhaPlanilha[];
 }
 
 // ─── RESUMO POR E-MAIL (Etapa 15e-3, 05/10/2026) ───────────────────────────────
 // Decisão do usuário (05/10/2026): o resumo sai por um BOTÃO "Enviar resumo" no painel, ao responsável do centro; nada sai sozinho.
 // O envio usa a função `send-email` (SMTP que o Admin configura em Config. Email). Hoje nenhum centro tem responsável e o SMTP não está
 // configurado: a tela diz o que falta em vez de tentar. O texto é montado aqui (função pura) com os MESMOS números que o painel mostra.
-const esc = (t: any) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const esc = (t: unknown) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export const assuntoDoResumo = (centro: any, ano: number, mes: number) => `Resumo de ${MESES[mes - 1].toLowerCase()}/${ano} — centro ${centro.codigo} (${centro.nome})`;
+export const assuntoDoResumo = (centro: Livre, ano: number, mes: number) => `Resumo de ${MESES[mes - 1].toLowerCase()}/${ano} — centro ${centro.codigo} (${centro.nome})`;
 
 /** O corpo (HTML) do e-mail: o mês e o ano (orçado, realizado, comprometido, saldo, uso), o comparativo, os maiores fornecedores e as OPs que mais custaram. */
-export function htmlDoResumo(d: any) {
+export function htmlDoResumo(d: Livre) {
   const { centro, ano, mes, sMes, sAno, comp, fornecedores, ops, mesFechado, quemEnviou } = d;
   const celula = 'padding:6px 10px;border:1px solid #e2e8f0;text-align:right;white-space:nowrap';
   const cab = 'padding:6px 10px;border:1px solid #cbd5e1;background:#f1f5f9;text-align:left';
   const th = (...t: string[]) => `<tr>${t.map(x => `<th style="${cab}">${esc(x)}</th>`).join('')}</tr>`;
-  const td = (...t: any[]) => `<tr>${t.map((x, i) => `<td style="${i === 0 ? celula.replace('text-align:right', 'text-align:left') : celula}">${esc(x)}</td>`).join('')}</tr>`;
+  const td = (...t: unknown[]) => `<tr>${t.map((x, i) => `<td style="${i === 0 ? celula.replace('text-align:right', 'text-align:left') : celula}">${esc(x)}</td>`).join('')}</tr>`;
   const pct = (p: number | null) => (p == null ? '—' : `${p.toLocaleString('pt-BR')}%`);
-  const periodo = (rotulo: string, s: any) => td(rotulo, s.orcado ? reais(s.orcado) : '—', reais(s.realizado), reais(s.comprometido), s.orcado ? reais(s.saldo) : '—', pct(s.pct));
+  const periodo = (rotulo: string, s: Livre) => td(rotulo, s.orcado ? reais(s.orcado) : '—', reais(s.realizado), reais(s.comprometido), s.orcado ? reais(s.saldo) : '—', pct(s.pct));
   const sinal = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '');
-  const variacaoTxt = (p: any) => (p.delta === 0 && p.usado === 0 ? 'sem gasto nos dois' : `${sinal(p.delta)}${reais(Math.abs(p.delta))}${p.pct == null ? ' (sem base para comparar)' : ` (${sinal(p.pct)}${Math.abs(p.pct).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%)`}`);
+  const variacaoTxt = (p: Livre) => (p.delta === 0 && p.usado === 0 ? 'sem gasto nos dois' : `${sinal(p.delta)}${reais(Math.abs(p.delta))}${p.pct == null ? ' (sem base para comparar)' : ` (${sinal(p.pct)}${Math.abs(p.pct).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%)`}`);
   const tabela = (cabecalho: string, linhas: string) => `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:13px;margin:6px 0 14px">${cabecalho}${linhas}</table>`;
   let h = `<div style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:14px">`;
   h += `<h2 style="margin:0 0 4px">Resumo de ${esc(MESES[mes - 1].toLowerCase())} de ${ano}</h2>`;
@@ -347,11 +348,11 @@ export function htmlDoResumo(d: any) {
   }
   if (fornecedores?.length) {
     h += `<h3 style="margin:10px 0 0;font-size:14px">Maiores gastos por fornecedor — ${ano}</h3>`;
-    h += tabela(th('Fornecedor', 'Lançamentos', 'Total gasto'), fornecedores.slice(0, 5).map((f: any) => td(f.nome, f.n, reais(f.total))).join(''));
+    h += tabela(th('Fornecedor', 'Lançamentos', 'Total gasto'), fornecedores.slice(0, 5).map((f: Livre) => td(f.nome, f.n, reais(f.total))).join(''));
   }
   if (ops?.length) {
     h += `<h3 style="margin:10px 0 0;font-size:14px">OPs que mais custaram — ${ano}</h3>`;
-    h += tabela(th('OP', 'Compras', 'Total gasto'), ops.slice(0, 5).map((o: any) => td([numeroDaOp(o.rotulo), restoDaOp(o.rotulo)].filter(Boolean).join(' — ') || '(sem número)', o.compras, reais(o.total))).join(''));
+    h += tabela(th('OP', 'Compras', 'Total gasto'), ops.slice(0, 5).map((o: Livre) => td([numeroDaOp(o.rotulo), restoDaOp(o.rotulo)].filter(Boolean).join(' — ') || '(sem número)', o.compras, reais(o.total))).join(''));
   }
   h += `<p style="margin:12px 0 0;color:#64748b;font-size:12px">Gasto = realizado (pago) + comprometido (aprovado, comprado ou recebido e ainda não pago). A compra entra no mês em que foi criada.${quemEnviou ? ` Enviado por ${esc(quemEnviou)} pelo sistema ACN Sinal Verde.` : ''}</p>`;
   return h + '</div>';
@@ -368,8 +369,8 @@ export async function smtpConfigurado(): Promise<boolean | null> {
 // mesmo que duas pessoas abram a tela ao mesmo tempo. Só avisa — nunca bloqueia. Só centro com RESPONSÁVEL cadastrado
 // e com orçamento no mês. Roda quando alguém abre o Financeiro (o sistema autentica no navegador e não tem rotina de
 // fundo; é o mesmo caminho do aviso de entrega atrasada do Compras).
-export async function avaliarAlertasDeConsumo({ centros, itens, orcLinhas, ano, mes }: any) {
-  const enviados: any[] = [];
+export async function avaliarAlertasDeConsumo({ centros, itens, orcLinhas, ano, mes }: Livre) {
+  const enviados: Livre[] = [];
   for (const c of centros || []) {
     if (!c.ativo || !c.responsavel_email) continue;
     const { meses } = calcularCentro({ centro: c, centros, itens, orcLinhas, ano });
@@ -397,7 +398,7 @@ export async function avaliarAlertasDeConsumo({ centros, itens, orcLinhas, ano, 
 }
 
 // ─── PEÇAS ────────────────────────────────────────────────────────────────────
-function Barra({ s, rotulo }: any) {
+function Barra({ s, rotulo }: Livre) {
   const faixa = faixaDoConsumo(s.usado, s.orcado);
   const pct = s.pct == null ? 0 : s.pct;
   return (
@@ -415,7 +416,7 @@ function Barra({ s, rotulo }: any) {
   );
 }
 
-function Quatro({ titulo, s }: any) {
+function Quatro({ titulo, s }: Livre) {
   return (
     <div className="acn-quadro acn-cc-periodo">
       <div className="acn-quadro-titulo">{titulo}</div>
@@ -436,20 +437,20 @@ function Quatro({ titulo, s }: any) {
  * `centros`: todos os centros (com os campos da ficha). `onVerLancamentos(centro)` é opcional: quando vem, aparece o
  * botão que abre a janela de compras e despesas que a tela do Financeiro já tem.
  */
-export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos, anoInicial, currentUser }: any) {
+export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos, anoInicial, currentUser }: Livre) {
   const agora = new Date();
   const [atualId, setAtualId] = useState(centroId);
   const [ano, setAno] = useState(anoInicial || agora.getFullYear());
   const [mes, setMes] = useState(agora.getMonth() + 1);
-  const [mov, setMov] = useState<any>(null);
-  const [orc, setOrc] = useState<any[]>([]);
+  const [mov, setMov] = useState<Livre | null>(null);
+  const [orc, setOrc] = useState<Livre[]>([]);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [tentativa, setTentativa] = useState(0);
-  const [categorias, setCategorias] = useState<any[]>([]);
+  const [categorias, setCategorias] = useState<Livre[]>([]);
   useEffect(() => { supabase.from('centro_custo_categorias').select('id,nome').then(({ data }) => setCategorias(data || [])); }, []);
   // Etapa 15e-2: o selo "Mês fechado" (se a leitura falhar, só não aparece o selo)
-  const [fechamentos, setFechamentos] = useState<any[]>([]);
+  const [fechamentos, setFechamentos] = useState<Fechamento[]>([]);
   useEffect(() => { lerFechamentos().then(setFechamentos).catch(() => setFechamentos([])); }, [tentativa]);
 
   useEffect(() => {
@@ -462,15 +463,15 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
     return () => { vivo = false; };
   }, [ano, tentativa]);
 
-  const centro = centros.find((c: any) => c.id === atualId);
+  const centro = centros.find((c: Livre) => c.id === atualId);
   const itens = useMemo(() => (mov ? normalizarMovimentos(mov) : []), [mov]);
   const calc = useMemo(() => (centro && mov ? calcularCentro({ centro, centros, itens, orcLinhas: orc, ano }) : null), [centro, centros, itens, orc, ano, mov]);
-  const filhos = useMemo(() => ordenarArvore(centros.filter((c: any) => c.parent_id === atualId)), [centros, atualId]);
-  const doFilho = (f: any) => somarPeriodo(calcularCentro({ centro: f, centros, itens, orcLinhas: orc, ano }).meses, 0);
+  const filhos = useMemo(() => ordenarArvore(centros.filter((c: Livre) => c.parent_id === atualId)), [centros, atualId]);
+  const doFilho = (f: Livre) => somarPeriodo(calcularCentro({ centro: f, centros, itens, orcLinhas: orc, ano }).meses, 0);
 
   const sMes = calc ? somarPeriodo(calc.meses, mes) : null;
   const sAno = calc ? somarPeriodo(calc.meses, 0) : null;
-  const pai = centro?.parent_id ? centros.find((c: any) => c.id === centro.parent_id) : null;
+  const pai = centro?.parent_id ? centros.find((c: Livre) => c.id === centro.parent_id) : null;
   const faixaMes = sMes ? faixaDoConsumo(sMes.usado, sMes.orcado) : 'sem';
   const faixaAno = sAno ? faixaDoConsumo(sAno.usado, sAno.orcado) : 'sem';
 
@@ -495,7 +496,7 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
     for (const it of calc.itens) {
       const gasto = it.realizado + it.comprometido;
       if (!gasto) continue;
-      const nome = it.tipo === 'compra' ? 'Compras (pedidos)' : (categorias.find((c: any) => c.id === it.categoriaId)?.nome || 'Despesas sem categoria');
+      const nome = it.tipo === 'compra' ? 'Compras (pedidos)' : (categorias.find((c: Livre) => c.id === it.categoriaId)?.nome || 'Despesas sem categoria');
       (m[nome] ||= { nome, total: 0 }).total += gasto;
     }
     return Object.values(m).map(x => ({ ...x, total: r2(x.total) })).sort((a, b) => b.total - a.total);
@@ -507,9 +508,9 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
   const comp = useMemo(() => (centro && mov ? comparativoDoMes({ centro, centros, itens, ano, mes }) : null), [centro, centros, itens, ano, mes, mov]);
   const opsTodas = useMemo(() => (calc ? agruparPorOp(calc.itens) : []), [calc]);
   const porOp = useMemo(() => opsTodas.slice(0, 10), [opsTodas]);
-  const nenhumPagamento = !!calc && calc.itens.some((i: any) => i.tipo === 'compra' && i.comprometido > 0) && !calc.itens.some((i: any) => i.tipo === 'compra' && i.realizado > 0);
+  const nenhumPagamento = !!calc && calc.itens.some((i: Livre) => i.tipo === 'compra' && i.comprometido > 0) && !calc.itens.some((i: Livre) => i.tipo === 'compra' && i.realizado > 0);
   const anos = Array.from(new Set([agora.getFullYear() - 1, agora.getFullYear(), agora.getFullYear() + 1, ano])).sort();
-  const codigoDe = (id: string) => centros.find((c: any) => c.id === id)?.codigo || '';
+  const codigoDe = (id: string) => centros.find((c: Livre) => c.id === id)?.codigo || '';
   const maxFornecedor = Math.max(1, ...porFornecedor.map(f => f.total));
   const maxCategoria = Math.max(1, ...porCategoria.map(f => f.total));
 
@@ -537,7 +538,7 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
         return;
       }
       mostrarAviso(`Resumo de ${MESES[mes - 1].toLowerCase()} enviado para ${nomeDest}.`, 'ok');
-    } catch (e: any) {
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
       mostrarAviso(`Não foi possível enviar o resumo: ${e?.message || e}. Nada foi enviado.`, 'erro');
     } finally { setEnviando(false); }
   };
@@ -548,7 +549,7 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
     try {
       await baixarPlanilha(`Centro_${centro.codigo}_${ano}-${String(mes).padStart(2, '0')}`,
         folhasDoPainel({ centro, ano, mes, sMes, sAno, comp, calc, filhos, doFilho, fornecedores: fornecedoresTodos, categorias: categoriasTodas, ops: opsTodas, lancamentos: lancamentosTodos, codigoDe }));
-    } catch (e: any) { alert('Não foi possível gerar a planilha: ' + (e?.message || e)); }
+    } catch (e: any) { alert('Não foi possível gerar a planilha: ' + (e?.message || e)); } // any-ok: erro qualquer, só se lê a mensagem
   };
 
   if (!centro) return null;
