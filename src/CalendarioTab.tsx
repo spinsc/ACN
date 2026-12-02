@@ -110,16 +110,22 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
   const [descricao, setDescricao] = useState('');
   const [setor, setSetor] = useState('geral');
   const [hora, setHora] = useState(horaInicial || '09:00');
+  // 02/12/2026 (pedido do SAC): ao editar um compromisso dá para mudar também o DIA, sem excluir e criar de novo. Texto AAAA-MM-DD; só vale na edição (compromisso novo nasce no dia aberto).
+  const [dia, setDia] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [participantes, setParticipantes] = useState<any[]>([]);          // pedido do usuário em 07/10/2026
   const [participantesAntes, setParticipantesAntes] = useState<any[]>([]); // para avisar só quem entrou agora
 
-  const limparForm = () => { setTitulo(''); setDescricao(''); setSetor('geral'); setHora('09:00'); setEditandoId(null); setParticipantes([]); setParticipantesAntes([]); };
+  const limparForm = () => { setTitulo(''); setDescricao(''); setSetor('geral'); setHora('09:00'); setDia(''); setEditandoId(null); setParticipantes([]); setParticipantesAntes([]); };
 
   const salvar = async () => {
     if (!titulo.trim() || !hora) return;
+    // na edição vale o dia do campo; dia vazio ou inexistente barra a gravação (nunca vira "hoje" nem data inválida)
+    const diaGravar = editandoId ? dia : isoDate(data);
+    const dataEscolhida = new Date(`${diaGravar}T${hora}:00`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(diaGravar) || isNaN(dataEscolhida.getTime())) { alert('Informe uma data válida para o compromisso.'); return; }
     setSalvando(true);
-    const dataHoraISO = new Date(`${isoDate(data)}T${hora}:00`).toISOString();
+    const dataHoraISO = dataEscolhida.toISOString();
     // Etapa 7.39 (04/10/2026): o resultado da gravação não era conferido. Com ela recusada, o formulário fechava, o que foi
     // digitado se perdia e o calendário recarregava como se o compromisso tivesse sido salvo. Agora avisa o erro e o formulário
     // continua aberto com o texto.
@@ -143,7 +149,7 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
     await salvarMencoes({ texto: (titulo + ' ' + descricao), mencionanteId: String(currentUser?.id || ''), mencionanteNome: currentUser?.nome || currentUser?.email || 'Usuário',
       contexto: 'agenda', contextoId: idItem, contextoDescricao: 'Agenda: ' + titulo.trim(), campo: 'descricao', abaDestino: 'calendario' });
     const falhas = await notificarParticipantes({ novos: novosParticipantes(participantesAntes, participantes), autor: currentUser, contexto: 'agenda', contextoId: idItem,
-      descricao: 'Agenda: ' + titulo.trim(), abaDestino: 'calendario', trecho: 'Você foi adicionado ao compromisso "' + titulo.trim() + '" em ' + data.toLocaleDateString('pt-BR') + ' às ' + hora });
+      descricao: 'Agenda: ' + titulo.trim(), abaDestino: 'calendario', trecho: 'Você foi adicionado ao compromisso "' + titulo.trim() + '" em ' + dataEscolhida.toLocaleDateString('pt-BR') + ' às ' + hora });
     if (falhas.length) alert('O compromisso foi salvo, mas não foi possível avisar: ' + falhas.join('; '));
     setSalvando(false);
     limparForm();
@@ -157,6 +163,7 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
     setDescricao(ev.raw.descricao || '');
     setSetor(ev.raw.setor || 'geral');
     setHora(ev.hora || '09:00');
+    setDia(ev.dia || isoDate(data));
     setParticipantes(participantesDe(ev.raw)); setParticipantesAntes(participantesDe(ev.raw));
     setCriando(true);
   };
@@ -241,6 +248,12 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
               <input className="acn-input" value={titulo} onChange={e => setTitulo(e.target.value)} placeholder="Título *" />
               <MencaoTextarea value={descricao} onChange={v => setDescricao(v)} placeholder="Descrição (opcional) — @Nome para mencionar alguém" rows={2} />
               <ParticipantesPicker value={participantes} onChange={setParticipantes} donoEmail={currentUser?.email} />
+              {editandoId && (
+                <label className="acn-ajuda">
+                  Data do compromisso
+                  <input className="acn-input" type="date" value={dia} onChange={e => setDia(e.target.value)} aria-label="Data do compromisso" />
+                </label>
+              )}
               <div className="acn-cal-linha-form">
                 <select className="acn-input" value={setor} onChange={e => setSetor(e.target.value)}>
                   {SETORES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
