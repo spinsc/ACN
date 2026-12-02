@@ -1,0 +1,88 @@
+/* Fretes da Logística — o quadro (02/12/2026). As colunas e os cartões reaproveitam as classes `acn-terc-*` do quadro de Serviços de terceiros (terceiros.css);
+   aqui só o que é do frete: a barra, os números do topo, o sentido (entrada e saída), a faixa de etapas e a janela. Só cor por variável, então o escuro vem de graça. */
+
+.acn-fre { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+/* ═══ a barra e os filtros ═══ */
+.acn-fre-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.acn-fre-busca { flex: 1 1 260px; min-width: 0; max-width: 520px; box-sizing: border-box; }
+.acn-fre-filtros { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.acn-fre-tudo { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--acn-muted); cursor: pointer; }
+
+/* ═══ os números do topo ═══ */
+.acn-fre-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.acn-fre-kpi { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; text-align: left; font: inherit; color: var(--acn-text); background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r2); min-width: 0; }
+button.acn-fre-kpi { cursor: pointer; }
+button.acn-fre-kpi:hover { border-color: var(--acn-ink); }
+button.acn-fre-kpi:focus-visible { outline: 2px solid var(--acn-brand); outline-offset: 1px; }
+.acn-fre-kpi.on { border-color: var(--acn-brand); box-shadow: 0 0 0 2px var(--acn-brand-soft); }
+.acn-fre-kpi .rot { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--acn-muted); }
+.acn-fre-kpi .rot i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--acn-muted); }
+.acn-fre-kpi .rot i[data-acn-familia="info"] { background: var(--acn-info); }
+.acn-fre-kpi .rot i[data-acn-familia="atencao"] { background: var(--acn-warn); }
+.acn-fre-kpi .rot i[data-acn-familia="erro"] { background: var(--acn-bad); }
+.acn-fre-kpi .rot i[data-acn-familia="ok"] { background: var(--acn-ok); }
+.acn-fre-kpi .val { font-size: 24px; font-weight: 800; line-height: 1.1; color: var(--acn-ink); }
+.acn-fre-kpi .sub { font-size: 11px; color: var(--acn-muted); overflow-wrap: anywhere; }
+.acn-fre-kpi .sub.erro { color: var(--acn-bad); font-weight: 600; }
+.acn-fre-kpi .sub.atencao { color: var(--acn-warn); font-weight: 600; }
+.acn-fre-kpi .sub.ok { color: var(--acn-ok); font-weight: 600; }
+
+/* ═══ o cartão: a borda da esquerda diz o sentido (saída em azul, entrada na cor da marca) e o anel vermelho diz que pede ação ═══ */
+.acn-fre-card.saida { border-left: 3px solid var(--acn-info); }
+.acn-fre-card.entrada { border-left: 3px solid var(--acn-brand); }
+.acn-fre-card.critico { box-shadow: 0 0 0 1px var(--acn-bad); border-color: var(--acn-bad); }
+.acn-fre-card.novo { background: var(--acn-brand-soft); }
+.acn-fre-card-titulo { font-size: 13px; color: var(--acn-ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.acn-fre-rota { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; color: var(--acn-text); overflow-wrap: anywhere; }
+.acn-fre-rota > span { min-width: 0; overflow-wrap: anywhere; }
+.acn-fre-transp { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; color: var(--acn-text); overflow-wrap: anywhere; }
+.acn-fre-valor { margin-left: auto; color: var(--acn-ink); font-weight: 800; }
+.acn-fre-sentido { display: inline-flex; align-items: center; gap: 3px; }
+
+/* ═══ as etapas na janela do frete ═══ */
+.acn-fre-etapas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.acn-fre-etapa { display: flex; align-items: center; gap: 6px; padding: 6px 8px; font-size: 12px; font-weight: 600; color: var(--acn-muted); background: var(--acn-surface-2); border: 1px solid var(--acn-line); border-radius: var(--acn-r2); min-width: 0; }
+.acn-fre-bolinha { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; border-radius: 50%; font-size: 11px; font-weight: 700; background: var(--acn-surface); border: 1px solid var(--acn-line); color: var(--acn-muted); }
+.acn-fre-etapa-nome { min-width: 0; overflow-wrap: anywhere; }
+.acn-fre-etapa.atual { color: var(--acn-ink); border-color: var(--acn-brand); background: var(--acn-brand-soft); }
+.acn-fre-etapa.atual .acn-fre-bolinha { background: var(--acn-brand); border-color: var(--acn-brand); color: var(--acn-on-brand, #fff); }
+.acn-fre-etapa.feita { color: var(--acn-ok); }
+.acn-fre-etapa.feita .acn-fre-bolinha { background: var(--acn-ok-soft); border-color: var(--acn-ok); color: var(--acn-ok); }
+.acn-fre-etapa.pulada { opacity: .6; border-style: dashed; }
+
+/* ═══ a janela do frete ═══ */
+html body .modal-box.acn-modal-cadastro.acn-fre-jan { width: min(760px, 96vw); max-width: 760px; max-height: 92vh; }
+html body .modal-box.acn-modal-cadastro.acn-fre-jan.acn-fre-jan-novo { width: min(720px, 96vw); max-width: 720px; }
+/* o corpo da janela é uma coluna que rola: sem isto o navegador ENCOLHE a lista de cotações (que tinha altura máxima e rolagem própria) até sobrar uma só à vista */
+.acn-fre-jan .acn-modal-corpo > * { flex-shrink: 0; }
+.acn-fre-jan .acn-cotacoes { max-height: none; overflow: visible; margin-bottom: 0; }
+.acn-fre-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.acn-fre-rota-jan { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--acn-ink); overflow-wrap: anywhere; }
+.acn-fre-prev { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; color: var(--acn-text); }
+.acn-fre-prev > span { display: inline-flex; align-items: center; gap: 6px; }
+html body .acn-form-cheio .acn-input.acn-fre-prev-campo { flex: none; width: 160px; max-width: 100%; }
+.acn-fre-rodape-esq { margin-right: auto; }
+.acn-fre-rodape-dica { align-self: center; }
+.acn-modal-corpo .acn-quadro-titulo.acn-titulo-solto { margin: 0; }
+
+/* ═══ na lista ═══ */
+.acn-fre-lista .acn-selos { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+/* ═══ telas estreitas ═══ */
+@media (max-width: 1100px) {
+  .acn-fre-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  /* no celular os cinco números viram uma faixa que rola de lado (em grade ocupavam metade da tela antes de aparecer o primeiro frete) */
+  .acn-fre-kpis { display: flex; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; }
+  /* o responsivo.css manda quebrar a linha de todo `div` com dois botões lado a lado (os cartões clicáveis são botões): aqui a faixa tem de ficar numa linha só */
+  html body .acn-main .acn-fre-kpis:not(#acn) { flex-wrap: nowrap; }
+  .acn-fre-kpi { flex: 0 0 148px; scroll-snap-align: start; padding: 8px 10px; }
+  .acn-fre-kpi .val { font-size: 20px; }
+  .acn-fre-etapas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .acn-fre-busca { max-width: none; flex-basis: 100%; }
+  .acn-fre-barra > .acn-b { flex: 1 1 auto; }
+  .acn-fre-rodape-esq { margin-right: 0; }
+  .acn-modal-rodape { flex-wrap: wrap; }
+}
