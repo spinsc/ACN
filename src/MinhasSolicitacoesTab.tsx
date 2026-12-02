@@ -111,11 +111,12 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
       supabase.from('analise_solicitacoes')
         .select('id,origem,origem_titulo,origem_numero,status,criado_por,criado_em,cancelada_em,cancelada_por,motivo_cancelamento,analise_setores(setor,status,analisado_em,analisado_por)')
         .in('criado_por', [nome, email].filter(Boolean)).order('criado_em', { ascending: false }).limit(LIMITE),
-      supabase.from('demandas_avulsas').select(colunasDaDemanda).contains('membros', [{ email }]).order('criado_em', { ascending: false }).limit(LIMITE),
-      idPessoa ? supabase.from('demandas_avulsas').select(colunasDaDemanda).contains('membros', [{ pessoa_id: idPessoa }]).order('criado_em', { ascending: false }).limit(LIMITE) : Promise.resolve({ data: [], error: null }),
+      supabase.from('demandas_avulsas').select(colunasDaDemanda).contains('membros', JSON.stringify([{ email }])).order('criado_em', { ascending: false }).limit(LIMITE),
+      idPessoa ? supabase.from('demandas_avulsas').select(colunasDaDemanda).contains('membros', JSON.stringify([{ pessoa_id: idPessoa }])).order('criado_em', { ascending: false }).limit(LIMITE) : Promise.resolve({ data: [], error: null }),
     ]);
     const falhas: string[] = [];
-    const ler = (r: any, quem: string) => { if (r.error) { falhas.push(`${quem}: ${r.error.message}`); return []; } return r.data || []; };
+    // o aviso de cada leitura que falhou sai uma vez só (as duas leituras de participante têm o mesmo nome)
+    const ler = (r: any, quem: string) => { if (r.error) { const f = `${quem}: ${r.error.message}`; if (!falhas.includes(f)) falhas.push(f); return []; } return r.data || []; };
     const comprasLidas = await anexarValoresDosPedidos(ler(c, 'compras'));   // V3b: o valor da compra mora em `pcp_pedidos_compra_valores`
     if (comprasLidas.erro) falhas.push(`valores das compras: ${comprasLidas.erro}`);
     const comprasLista = comprasLidas.pedidos.filter(meu);

@@ -29,7 +29,8 @@ const DEMANDA_PARTICIPANTE = { id: 'bbbbbbbb-0000-0000-0000-000000000001', titul
       if (/\/rest\/v1\/pcp_pedidos_compra\?/.test(url) && /id=eq\./.test(url)) { const id = (/id=eq\.([0-9a-f-]+)/.exec(url) || [])[1]; return { body: COMPRAS.find(c => c.id === id) || null }; }
       if (/\/rest\/v1\/pcp_pedidos_compra\?/.test(url) && /criado_por=ilike/.test(url)) return { body: COMPRAS };
       if (/\/rest\/v1\/pcp_pedidos_compra_historico\?/.test(url)) return { body: [{ pedido_id: COMPRAS[0].id, usuario_nome: 'Comprador ZZ', criado_em: '2026-12-02T10:00:00Z' }] };
-      if (/\/rest\/v1\/demandas_avulsas\?/.test(url)) return { body: /membros=cs/.test(url) ? [DEMANDA_PARTICIPANTE] : [] };
+      // a consulta de participante tem de ir como JSON de verdade (cs.[{...}]): como lista do JavaScript o banco recusava ("invalid input syntax for type json"), e o teste não via porque simulava tudo
+      if (/\/rest\/v1\/demandas_avulsas\?/.test(url)) return /membros=cs/.test(url) ? { body: /membros=cs\.\[\{"/.test(url) ? [DEMANDA_PARTICIPANTE] : { message: 'invalid input syntax for type json', code: '22P02' }, status: /membros=cs\.\[\{"/.test(url) ? 200 : 400 } : { body: [] };
       return null;
     },
     escritaSimulada: (url, metodo, corpo) => {
