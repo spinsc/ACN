@@ -1907,6 +1907,146 @@ export type Database = {
         }
         Relationships: []
       }
+      terceiros_pagamento_anexos: {
+        Row: {
+          criado_em: string
+          criado_por: string | null
+          criado_por_pessoa_id: string | null
+          id: string
+          nome: string
+          pagamento_id: string
+          tipo: string
+          url: string
+        }
+        Insert: {
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_pessoa_id?: string | null
+          id?: string
+          nome: string
+          pagamento_id: string
+          tipo?: string
+          url: string
+        }
+        Update: {
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_pessoa_id?: string | null
+          id?: string
+          nome?: string
+          pagamento_id?: string
+          tipo?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "terceiros_pagamento_anexos_pagamento_id_fkey"
+            columns: ["pagamento_id"]
+            isOneToOne: false
+            referencedRelation: "terceiros_pagamentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      terceiros_pagamentos: {
+        Row: {
+          atualizado_em: string
+          atualizado_por: string | null
+          atualizado_por_pessoa_id: string | null
+          criado_em: string
+          criado_por: string | null
+          criado_por_pessoa_id: string | null
+          dados_pagamento: string | null
+          documento: string | null
+          favorecido: string
+          forma: string
+          historico: any
+          id: string
+          motivo_retorno: string | null
+          nota_fiscal: string | null
+          numero: string
+          observacao: string | null
+          pago_em: string | null
+          pago_por: string | null
+          pago_por_pessoa_id: string | null
+          prestador_id: string | null
+          programado_para: string | null
+          resumo: any
+          solicitante_id: string | null
+          solicitante_nome: string | null
+          solicitante_nome_pessoa_id: string | null
+          status: string
+          status_desde: string
+          tipo: string
+          valor: number
+          vencimento: string | null
+        }
+        Insert: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          atualizado_por_pessoa_id?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_pessoa_id?: string | null
+          dados_pagamento?: string | null
+          documento?: string | null
+          favorecido: string
+          forma?: string
+          historico?: any
+          id?: string
+          motivo_retorno?: string | null
+          nota_fiscal?: string | null
+          numero?: string
+          observacao?: string | null
+          pago_em?: string | null
+          pago_por?: string | null
+          pago_por_pessoa_id?: string | null
+          prestador_id?: string | null
+          programado_para?: string | null
+          resumo?: any
+          solicitante_id?: string | null
+          solicitante_nome?: string | null
+          solicitante_nome_pessoa_id?: string | null
+          status?: string
+          status_desde?: string
+          tipo?: string
+          valor: number
+          vencimento?: string | null
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          atualizado_por_pessoa_id?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_pessoa_id?: string | null
+          dados_pagamento?: string | null
+          documento?: string | null
+          favorecido?: string
+          forma?: string
+          historico?: any
+          id?: string
+          motivo_retorno?: string | null
+          nota_fiscal?: string | null
+          numero?: string
+          observacao?: string | null
+          pago_em?: string | null
+          pago_por?: string | null
+          pago_por_pessoa_id?: string | null
+          prestador_id?: string | null
+          programado_para?: string | null
+          resumo?: any
+          solicitante_id?: string | null
+          solicitante_nome?: string | null
+          solicitante_nome_pessoa_id?: string | null
+          status?: string
+          status_desde?: string
+          tipo?: string
+          valor?: number
+          vencimento?: string | null
+        }
+        Relationships: []
+      }
       terceiros_prestadores: {
         Row: {
           ativo: boolean

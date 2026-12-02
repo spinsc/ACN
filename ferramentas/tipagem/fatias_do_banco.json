@@ -339,6 +339,8 @@
       "sac_ordens_servico",
       "terceiros_config",
       "terceiros_ordens",
+      "terceiros_pagamento_anexos",
+      "terceiros_pagamentos",
       "terceiros_servicos",
       "vistorias_patio",
       "terceiros_prestadores",

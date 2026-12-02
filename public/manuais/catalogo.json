@@ -107,8 +107,12 @@
     "titulo": "Manual dos Serviços de terceiros",
     "descricao": "Passo a passo completo dos Serviços de terceiros (película, plotagem, pintura, lavagem, funilaria, mecânica, corte e dobra e pintura eletrostática), com fotos: pedir o serviço de qualquer tela, o Quadro, a Agenda e a Lista, agendar, dar como realizado, o pedido de pagamento ao Financeiro, a saída da Vistoria de pátio, a ordem de serviço em lote da pintura eletrostática, o contrato impresso, o relatório do mês por prestador (com planilha e folha para imprimir), os cadastros de prestadores e tipos, quem recebe cada aviso, quem pode o quê e as dúvidas comuns.",
     "ordem": 3,
-    "atualizadoEm": "2026-12-01",
+    "atualizadoEm": "2026-12-02",
     "mudancas": [
+      {
+        "data": "2026-12-02",
+        "texto": "O pedido de pagamento deixou de ser uma demanda avulsa e virou um cartão do quadro Pagamentos de terceiros, dentro do Financeiro (Solicitado, Em análise, Programado, Pago e Devolvido). A janela Pedir pagamento tem um campo próprio para a nota fiscal do prestador (opcional, com aviso vermelho se faltar) e outro para os demais arquivos, e os arquivos chegam ao Financeiro junto com o cartão. Quando o Financeiro leva o cartão a Pago, o serviço passa sozinho para a coluna Pago aqui; pedido devolvido ou cancelado volta o serviço a A pagar. Texto atualizado; as fotos da janela Pedir pagamento e do selo de pagamento ainda são as antigas."
+      },
       {
         "data": "2026-12-01",
         "texto": "Pedir pagamento: a janela ganhou o botão Anexar arquivos (nota fiscal, planilha de controle…, até 10 arquivos de 20 MB), no alto da janela, tanto no pedido de um serviço quanto no de vários marcados; os arquivos vão para a demanda aberta no Financeiro. Se algum não subir, o pedido fica feito e o sistema avisa quais anexar na demanda. Texto atualizado; a foto da janela Pedir pagamento ainda é a antiga."

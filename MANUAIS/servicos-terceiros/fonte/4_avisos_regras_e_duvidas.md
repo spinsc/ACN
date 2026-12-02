@@ -11,7 +11,7 @@ O módulo avisa de duas formas: pelo **Calendário** e pelo painel **Avisos** (b
 | Serviço que passou do dia agendado **sem ser dado como realizado** | Quem pediu e a Adaptação, nos tipos dela | Painel **Avisos**, seção **Datas para cuidar** (**um aviso por visita e por dia**); o botão **Abrir** leva ao serviço |
 | **Serviço realizado** | Quem pediu | **Calendário**, só como registro (sem alerta) |
 | **Pintura da Serralheria** concluída | O perfil Produção | Sem aviso: o serviço aparece em **A definir** no quadro, para escolher o prestador e o dia (ou entrar numa ordem de pintura) |
-| **Pagamento pedido** | O Financeiro | Uma demanda nova na aba **Demandas** do Financeiro |
+| **Pagamento pedido** | O Financeiro | Um cartão novo na coluna **Solicitado** da aba **Pagamentos de terceiros** do Financeiro (com o número na aba) |
 
 > **Dica:** quando o aviso de atraso for resolvido (o serviço é dado como realizado, reagendado ou cancelado), ele **some sozinho**. Quem já cuidou e quer tirar do painel usa **Já cuidei**.
 
@@ -82,9 +82,9 @@ Em **23/11/2026**, as OPs que estavam no PCP, no Almoxarifado e na Adaptação c
 
 **O contador "A pagar" não aparece.** Ele só aparece para quem **vê valores**. O mesmo vale para o cartão **A pedir ao Financeiro** do relatório.
 
-**O "A pagar" não baixou depois de pedir o pagamento.** O contador baixa quando o pedido **nasce** como demanda no Financeiro. Se o selo do serviço diz **situação não lida**, a tela não conseguiu ler a demanda: clique em **Atualizar**. Se o Financeiro **cancelou** a demanda, o serviço **volta a "A pagar"**: peça de novo.
+**O "A pagar" não baixou depois de pedir o pagamento.** O contador baixa quando o pedido **nasce** como cartão no Financeiro. Se o selo do serviço diz **situação não lida**, a tela não conseguiu ler o cartão: clique em **Atualizar**. Se o Financeiro **devolveu** o pedido (veja o motivo no cartão) ou ele foi cancelado, o serviço **volta a "A pagar"**: corrija e peça de novo.
 
-**Pedi o pagamento do prestador errado.** Fale com o Financeiro para **cancelar a demanda**; o serviço volta a "A pagar" e você pede de novo, já com o prestador certo.
+**Pedi o pagamento do prestador errado.** Cancele o pedido (cartão em **Solicitado**, na aba **Pagamentos de terceiros** do Financeiro) ou peça ao Financeiro que o **devolva**; o serviço volta a "A pagar" e você pede de novo, já com o prestador certo.
 
 **Cancelei por engano.** O cancelado **não volta**: peça o serviço de novo. O pedido antigo continua no filtro **Cancelados**, com o motivo.
 

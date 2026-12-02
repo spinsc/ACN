@@ -326,7 +326,7 @@ const FASE4 = [
   { id: 'chicotes', menu: 'Chicotes', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },
   { id: 'laboratorio', menu: 'Laboratório', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },
   { id: 'engenharia', menu: 'Engenharia', rotulos: { analise: 'Análise', desenvolvimento: 'Desenvolvimento', estruturas: 'Estruturas', horas: 'Horas/Tarefas' } },
-  { id: 'financeiro', menu: 'Financeiro', rotulos: { pendencias: 'Pendências', centros: 'Centros de custo', conciliacao: 'Conciliação bancária', kanban: 'Tarefas', custoop: 'Custo por OP', demandas: 'Demandas' } },
+  { id: 'financeiro', menu: 'Financeiro', rotulos: { pendencias: 'Pendências', pagamentos: 'Pagamentos de terceiros', centros: 'Centros de custo', conciliacao: 'Conciliação bancária', kanban: 'Tarefas', custoop: 'Custo por OP', demandas: 'Demandas' } },
   { id: 'marketing', menu: 'Marketing', rotulos: { opls: 'OPs Liberadas para Divulgação', pedidos: 'Pedidos de Registro' } },
   // o Telecom abre SOZINHO em "Separação e envio" quando há OP de rádio esperando na fila (TelecomTab: `esperando > 0`): depende dos dados de agora, então o teste aceita as duas aberturas
   { id: 'telecom', menu: 'Telecom', abreSozinhoEm: 'separacao', rotulos: { vendas: 'Vendas', separacao: 'Separação e envio', demandas: 'Análises e demandas' } },
