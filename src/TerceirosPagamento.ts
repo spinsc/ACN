@@ -97,7 +97,7 @@ export function motivoQueNaoPedePagamento(servicos: ServicoDeTerceiro[], u: any,
   const pago = servicos.find(s => situacaoDoPagamento(s) === 'pago');
   if (pago) return `O pagamento do serviço ${pago.numero} já foi feito (o Financeiro marcou o pedido como pago).`;
   if (servicos.some(s => situacaoDoPagamento(s) === 'desconhecido')) return 'Não foi possível conferir se o pagamento já foi pedido (a leitura dos pedidos do Financeiro falhou). Atualize a tela antes de pedir.';
-  const semPermissao = servicos.find(s => !(podeMexerNoServico(u, s, tipoDe(s)) || (s.ordem_id && podeMexerNaOrdem(u))));
+  const semPermissao = servicos.find(s => !(podeMexerNoServico(u, s, tipoDe(s), 'pagamento') || (s.ordem_id && podeMexerNaOrdem(u))));
   if (semPermissao) return 'Só quem pediu o serviço, a Adaptação (nos tipos dela), os gerentes e o Admin pedem o pagamento.';
   return null;
 }

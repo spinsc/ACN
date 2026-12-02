@@ -58,7 +58,7 @@ const TODAS_AS_ABAS = [
 
 const formVazio = (): Record<string, any> => ({
   nome: '', email: '', senha: '', perfil: 'Comercial', whatsapp: '', gestor_id: null, abas_permitidas: ['dashboard'],
-  pode_autorizar_rh: false, permissoes_crm: [], permissoes_rh: [], recebe_alerta_analise: false, pode_aprovar_compra: false, ve_todas_tarefas_financeiro: false,
+  pode_autorizar_rh: false, permissoes_crm: [], permissoes_rh: [], permissoes_terceiros: [], recebe_alerta_analise: false, pode_aprovar_compra: false, ve_todas_tarefas_financeiro: false,
   pode_deletar_anexos: false, pode_postar_inicio: false, pode_gerir_terceiros: false, pode_excluir_op: false, pode_alterar_numero_op: false, pode_excluir_formacao: false,
   pode_copiar_op: false, pode_excluir_registros: false, pode_corrigir_data_nota: false, ver_valores: true,
 });
@@ -68,6 +68,7 @@ const formDoUsuario = (u: Usuario): Record<string, any> => ({
   abas_permitidas: Array.isArray(u.abas_permitidas) && u.abas_permitidas.length > 0 ? u.abas_permitidas : TODAS_AS_ABAS,
   pode_autorizar_rh: u.pode_autorizar_rh || false,
   permissoes_crm: Array.isArray(u.permissoes_crm) ? u.permissoes_crm : [], permissoes_rh: Array.isArray(u.permissoes_rh) ? u.permissoes_rh : [],
+  permissoes_terceiros: Array.isArray(u.permissoes_terceiros) ? u.permissoes_terceiros : [],
   recebe_alerta_analise: u.recebe_alerta_analise || false, pode_aprovar_compra: u.pode_aprovar_compra || false, ve_todas_tarefas_financeiro: u.ve_todas_tarefas_financeiro || false,
   pode_deletar_anexos: u.pode_deletar_anexos || false,
   pode_postar_inicio: u.pode_postar_inicio === true, pode_gerir_terceiros: u.pode_gerir_terceiros === true, pode_excluir_op: u.pode_excluir_op === true,
@@ -78,7 +79,7 @@ const formDoUsuario = (u: Usuario): Record<string, any> => ({
 // o que se grava da pessoa (menos nome, e-mail, whatsapp e gestor, que cada gravação trata do seu jeito)
 const CAMPOS_DE_PERMISSAO = [
   'perfil', 'abas_permitidas', 'pode_autorizar_rh', 'pode_aprovar_compra', 've_todas_tarefas_financeiro', 'pode_deletar_anexos', 'pode_postar_inicio', 'pode_gerir_terceiros',
-  'pode_excluir_op', 'pode_alterar_numero_op', 'pode_excluir_formacao', 'pode_copiar_op', 'pode_excluir_registros', 'pode_corrigir_data_nota', 'permissoes_crm', 'permissoes_rh',
+  'pode_excluir_op', 'pode_alterar_numero_op', 'pode_excluir_formacao', 'pode_copiar_op', 'pode_excluir_registros', 'pode_corrigir_data_nota', 'permissoes_crm', 'permissoes_rh', 'permissoes_terceiros',
   'recebe_alerta_analise', 'ver_valores',
 ];
 const permissoesDoForm = (f: Record<string, any>): Record<string, any> => Object.fromEntries(CAMPOS_DE_PERMISSAO.map(c => [c, f[c]]));
@@ -281,6 +282,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
         pode_autorizar_rh: u.pode_autorizar_rh || false,
         permissoes_crm: Array.isArray(u.permissoes_crm) ? u.permissoes_crm : [],
         permissoes_rh: Array.isArray(u.permissoes_rh) ? u.permissoes_rh : [],
+        permissoes_terceiros: Array.isArray(u.permissoes_terceiros) ? u.permissoes_terceiros : [],
         recebe_alerta_analise: u.recebe_alerta_analise || false,
         pode_aprovar_compra: u.pode_aprovar_compra || false,
         eh_dev: u.eh_dev || false,

@@ -111,6 +111,10 @@
     "mudancas": [
       {
         "data": "2026-12-02",
+        "texto": "Permissões finas: em Admin → Usuários, o Admin pode dar a cada pessoa, uma por uma, agendar, dar como realizado, cancelar, alterar dados, pedir pagamento, ligar a saída da vistoria, mexer na ordem em lote, cadastrar prestadores, cadastrar tipos e editar o modelo do contrato. Valem para qualquer serviço e só somam ao que a pessoa já podia. Nova tabela na seção Quem pode o quê; sem fotos novas."
+      },
+      {
+        "data": "2026-12-02",
         "texto": "O pedido de pagamento deixou de ser uma demanda avulsa e virou um cartão do quadro Pagamentos de terceiros, dentro do Financeiro (Solicitado, Em análise, Programado, Pago e Devolvido). A janela Pedir pagamento tem um campo próprio para a nota fiscal do prestador (opcional, com aviso vermelho se faltar) e outro para os demais arquivos, e os arquivos chegam ao Financeiro junto com o cartão. Quando o Financeiro leva o cartão a Pago, o serviço passa sozinho para a coluna Pago aqui; pedido devolvido ou cancelado volta o serviço a A pagar. Texto atualizado; as fotos da janela Pedir pagamento e do selo de pagamento ainda são as antigas."
       },
       {

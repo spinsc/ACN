@@ -6,9 +6,13 @@ import { bancoGeral as supabase } from './banco';
 import { Botao } from './Interface';
 import { GRUPOS_DE_ABAS, TODOS_OS_EXTRAS } from './PermissoesCatalogo';
 
-const ROTULO_DAS_ABAS: Record<string, string> = Object.fromEntries(GRUPOS_DE_ABAS.flatMap(g => g.abas.map(a => [a.id, a.rotulo])));
+// as permissões de serviços de terceiros (02/12/2026) também aparecem pelo nome da caixa, não pelo id ("agendar" → "Agendar serviços de terceiros")
+const ROTULO_DAS_ABAS: Record<string, string> = {
+  ...Object.fromEntries(TODOS_OS_EXTRAS.filter(e => e.lista === 'permissoes_terceiros').map(e => [e.valor as string, e.rotulo.replace(/ \(.*$/, '')])),
+  ...Object.fromEntries(GRUPOS_DE_ABAS.flatMap(g => g.abas.map(a => [a.id, a.rotulo]))),
+};
 const ROTULO_DO_CAMPO: Record<string, string> = {
-  nome: 'Nome', perfil: 'Perfil', ativo: 'Ativo', abas_permitidas: 'Telas liberadas', permissoes_crm: 'Permissões do CRM', permissoes_rh: 'Permissões do RH',
+  nome: 'Nome', perfil: 'Perfil', ativo: 'Ativo', abas_permitidas: 'Telas liberadas', permissoes_crm: 'Permissões do CRM', permissoes_rh: 'Permissões do RH', permissoes_terceiros: 'Permissões de serviços de terceiros',
   pode_enviar_avisos: 'Enviar avisos (antiga)', eh_dev: 'Marca DEV',
   ...Object.fromEntries(TODOS_OS_EXTRAS.filter(e => e.campo).map(e => [e.campo, e.rotulo.replace(/ \(.*$/, '')])),
 };

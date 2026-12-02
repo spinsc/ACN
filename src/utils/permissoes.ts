@@ -233,8 +233,16 @@ export function podeEditarCadastroFiscal(usuarioAtual: UsuarioParcial): boolean 
 // Cadastro de PRESTADORES: Admin, qualquer "Gerente …" e quem tem a aba Adaptação (`producao`; lista de abas vazia = todas, a mesma regra do menu). É a conta da função do banco
 // `terceiros_pode_gerir_prestadores()`, que as políticas da tabela usam: a tela só esconde o botão, quem recusa é o banco. Os TIPOS de serviço são só do Admin (`eh_admin()` no banco).
 // As duas regras são suposições minhas, a confirmar com o usuário (plano, seção 6). Na fatia T1 a aba só aparece para quem cadastra; da T2 em diante todos veem e todos pedem.
+// 02/12/2026 (pedido do usuário): permissões FINAS de Serviços de terceiros, dadas pessoa a pessoa em Admin → Usuários (`auth_usuarios.permissoes_terceiros`, lista de texto).
+// SÓ SOMAM ao que a pessoa já podia; o banco repete a conta (`terceiros_tem` nas funções `terceiros_*`), a tela só esconde o botão. Os ids são os mesmos do SQL.
+export type PermissaoDeTerceiros = 'agendar' | 'realizar' | 'cancelar' | 'editar' | 'pagamento' | 'saida' | 'ordem' | 'prestadores' | 'tipos' | 'contrato';
+export function temPermissaoDeTerceiros(usuarioAtual: UsuarioParcial, permissao: PermissaoDeTerceiros): boolean {
+  const lista = (usuarioAtual as { permissoes_terceiros?: unknown } | null | undefined)?.permissoes_terceiros;
+  return Array.isArray(lista) && lista.includes(permissao);
+}
 export function podeGerirPrestadoresDeTerceiros(usuarioAtual: UsuarioParcial): boolean {
   if (ehAdminOuGerente(usuarioAtual)) return true;
+  if (temPermissaoDeTerceiros(usuarioAtual, 'prestadores')) return true;
   // 24/11/2026 (pedido do usuário): o Admin pode dar a permissão a uma pessoa (Admin → Usuários, caixa "Pode gerir serviços de terceiros"); o banco repete a conta
   if (usuarioAtual?.pode_gerir_terceiros === true) return true;
   const abas = usuarioAtual?.abas_permitidas;
@@ -242,13 +250,16 @@ export function podeGerirPrestadoresDeTerceiros(usuarioAtual: UsuarioParcial): b
 }
 // 24/11/2026 (pedido do usuário): os TIPOS de serviço também podem ser dados pessoa a pessoa, pela mesma caixa "Pode gerir serviços de terceiros" (o banco confere em terceiros_pode_gerir_tipos).
 export function podeEditarTiposDeTerceiros(usuarioAtual: UsuarioParcial): boolean {
-  return usuarioAtual?.perfil === 'Admin' || usuarioAtual?.pode_gerir_terceiros === true;
+  return usuarioAtual?.perfil === 'Admin' || usuarioAtual?.pode_gerir_terceiros === true || temPermissaoDeTerceiros(usuarioAtual, 'tipos');
 }
 // T4 (23/11/2026, decidido com o usuário): montar, enviar, alterar, cancelar e fechar a ORDEM DE SERVIÇO EM LOTE é do Admin, dos gerentes e da Adaptação (a mesma conta de quem cadastra prestador);
 // quem só pediu o serviço vê a ordem e o selo, mas não mexe. É a conta da função do banco `terceiros_pode_ordem`, que as funções `terceiros_ordem_*` conferem de novo.
 // O texto do MODELO DO CONTRATO (as cláusulas) é só do Admin: o banco confere em `terceiros_config_salvar`.
-export const podeMontarOrdemDeTerceiros = (usuarioAtual: UsuarioParcial): boolean => podeGerirPrestadoresDeTerceiros(usuarioAtual);
-export const podeEditarModeloDoContrato = (usuarioAtual: UsuarioParcial): boolean => usuarioAtual?.perfil === 'Admin';
+// 02/12/2026: a ordem em lote tem permissão própria ("ordem"); quem cadastra prestador só por causa da permissão "prestadores" NÃO monta ordem (o banco, em terceiros_pode_ordem, faz a mesma conta).
+export const podeMontarOrdemDeTerceiros = (usuarioAtual: UsuarioParcial): boolean =>
+  ehAdminOuGerente(usuarioAtual) || usuarioAtual?.pode_gerir_terceiros === true || temPermissaoDeTerceiros(usuarioAtual, 'ordem')
+  || (!Array.isArray(usuarioAtual?.abas_permitidas) || usuarioAtual.abas_permitidas.length === 0 || usuarioAtual.abas_permitidas.includes('producao'));
+export const podeEditarModeloDoContrato = (usuarioAtual: UsuarioParcial): boolean => usuarioAtual?.perfil === 'Admin' || temPermissaoDeTerceiros(usuarioAtual, 'contrato');
 
 // ── Parecer da análise entre setores (07/10/2026, pedido do usuário) ───────────────────────────────────────────────────
 // Depois de concluído, o parecer de um setor (analise_setores.notas) pode ser editado SÓ por quem fez a análise (analise_setores.analisado_por): nem Admin nem

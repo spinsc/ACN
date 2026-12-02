@@ -72,7 +72,7 @@ export type Extra = {
   /** Coluna booleana de auth_usuarios. */
   campo?: string;
   /** Lista (coluna array de texto) e o valor que esta caixa liga nela. */
-  lista?: 'permissoes_crm' | 'permissoes_rh';
+  lista?: 'permissoes_crm' | 'permissoes_rh' | 'permissoes_terceiros';
   valor?: string;
   /** Quando a coluna é vazia = ligado (padrão "vê valores"). */
   ligadaPorPadrao?: boolean;
@@ -108,9 +108,25 @@ export const GRUPOS_DE_EXTRAS: GrupoDeExtras[] = [
     { chave: 'postar_inicio', campo: 'pode_postar_inicio', rotulo: 'Postar na tela Início (slides do carrossel e datas da empresa)', ajuda: 'Todo mundo vê a tela Início; só o Admin e quem tem esta caixa edita.' },
     { chave: 'gerir_terceiros', campo: 'pode_gerir_terceiros', rotulo: 'Gerir serviços de terceiros (cadastrar prestadores e tipos de serviço, montar a ordem em lote)', ajuda: 'Prestadores e a ordem em lote: Admin, gerentes e quem tem a aba Adaptação já podem. Os tipos de serviço só o Admin e quem tem esta caixa. O modelo do contrato continua só do Admin.' },
   ] },
+  // 02/12/2026 (pedido do usuário: "o máximo de controle de permissões possível" na tela de Serviços de terceiros): cada ação é uma caixa. Todas SOMAM ao que a pessoa já podia
+  // (quem pediu o serviço segue mexendo no dele; Admin e gerentes seguem com tudo). Os ids são os de `terceiros_tem` no banco (supabase/sql/terceiros_permissoes_finas.sql).
+  { titulo: 'Serviços de terceiros (soma ao que o perfil já faz)', extras: [
+    { chave: 'terc_agendar', lista: 'permissoes_terceiros', valor: 'agendar', rotulo: 'Agendar serviços de terceiros (marcar, mudar e tirar o dia e o prestador)', ajuda: 'Vale para qualquer serviço, mesmo que a pessoa não o tenha pedido. Por padrão marcam o dia: quem pediu, os gerentes, o Admin e, nos tipos da Adaptação, a Adaptação.' },
+    { chave: 'terc_realizar', lista: 'permissoes_terceiros', valor: 'realizar', rotulo: 'Dar serviços de terceiros como realizados (e reabrir)', ajuda: 'Informa o dia e o valor final cobrado. Vale para qualquer serviço.' },
+    { chave: 'terc_cancelar', lista: 'permissoes_terceiros', valor: 'cancelar', rotulo: 'Cancelar serviços de terceiros', ajuda: 'Sempre com motivo; o pedido não é apagado. Vale para qualquer serviço.' },
+    { chave: 'terc_editar', lista: 'permissoes_terceiros', valor: 'editar', rotulo: 'Alterar dados dos serviços de terceiros (descrição, peças, prestador, valor combinado, anexos)', ajuda: 'Vale para qualquer serviço que ainda não foi realizado nem entrou numa ordem em lote.' },
+    { chave: 'terc_pagamento', lista: 'permissoes_terceiros', valor: 'pagamento', rotulo: 'Pedir ao Financeiro o pagamento de serviços de terceiros', ajuda: 'O serviço precisa estar realizado. O pedido vira cartão em Financeiro › Pagamentos de terceiros.' },
+    { chave: 'terc_saida', lista: 'permissoes_terceiros', valor: 'saida', rotulo: 'Ligar a saída da Vistoria de pátio a serviços de terceiros', ajuda: 'Liga e desliga a saída (com motivo) em qualquer serviço.' },
+    { chave: 'terc_ordem', lista: 'permissoes_terceiros', valor: 'ordem', rotulo: 'Mexer na ordem de serviço em lote (montar, enviar, alterar, fechar e cancelar)', ajuda: 'Por padrão: Admin, gerentes e quem tem a aba Adaptação.' },
+    { chave: 'terc_prestadores', lista: 'permissoes_terceiros', valor: 'prestadores', rotulo: 'Cadastrar e corrigir prestadores de terceiros', ajuda: 'Por padrão: Admin, gerentes e quem tem a aba Adaptação.' },
+    { chave: 'terc_tipos', lista: 'permissoes_terceiros', valor: 'tipos', rotulo: 'Cadastrar e corrigir tipos de serviço de terceiros', ajuda: 'Por padrão só o Admin.' },
+    { chave: 'terc_contrato', lista: 'permissoes_terceiros', valor: 'contrato', rotulo: 'Editar e aprovar o modelo do contrato de terceiros', ajuda: 'Cláusulas e dados das empresas. Por padrão só o Admin. Mudar qualquer coisa depois de aprovado tira a aprovação.' },
+  ] },
 ];
 
 export const TODOS_OS_EXTRAS: Extra[] = GRUPOS_DE_EXTRAS.flatMap(g => g.extras);
+/** As colunas de lista de auth_usuarios (cada uma guarda vários itens de permissão). */
+export const LISTAS_DE_PERMISSAO = ['permissoes_crm', 'permissoes_rh', 'permissoes_terceiros'] as const;
 
 /** A caixa está marcada para esta pessoa (`u` = o formulário ou a linha de auth_usuarios)? */
 export function extraLigada(u: any, e: Extra): boolean {
@@ -151,10 +167,9 @@ export function extrasMarcadosDoForm(form: any): Record<string, any> {
 
 /** O formulário do modelo a partir do que está guardado. */
 export function formDosExtras(extras: any): Record<string, any> {
-  const f: Record<string, any> = { permissoes_crm: [], permissoes_rh: [] };
+  const f: Record<string, any> = { permissoes_crm: [], permissoes_rh: [], permissoes_terceiros: [] };
   for (const e of EXTRAS_DO_MODELO) if (!e.lista) f[e.campo as string] = extras?.[e.campo as string] === true;
-  if (Array.isArray(extras?.permissoes_crm)) f.permissoes_crm = extras.permissoes_crm;
-  if (Array.isArray(extras?.permissoes_rh)) f.permissoes_rh = extras.permissoes_rh;
+  for (const lista of LISTAS_DE_PERMISSAO) if (Array.isArray(extras?.[lista])) f[lista] = extras[lista];
   return f;
 }
 
@@ -165,7 +180,7 @@ export function ligarExtrasDoModelo(u: any, extras: any): Record<string, any> {
     if (e.lista) continue;
     if (extras?.[e.campo as string] === true) patch[e.campo as string] = true;
   }
-  for (const lista of ['permissoes_crm', 'permissoes_rh']) {
+  for (const lista of LISTAS_DE_PERMISSAO) {
     if (Array.isArray(extras?.[lista]) && extras[lista].length) patch[lista] = Array.from(new Set([...(Array.isArray(u?.[lista]) ? u[lista] : []), ...extras[lista]]));
   }
   return patch;
@@ -174,4 +189,4 @@ export function ligarExtrasDoModelo(u: any, extras: any): Record<string, any> {
 /** Quantas permissões extras o modelo liga (para a lista de perfis). */
 export const contarExtrasDoModelo = (extras: any): number =>
   EXTRAS_DO_MODELO.filter(e => e.lista ? false : extras?.[e.campo as string] === true).length
-  + (Array.isArray(extras?.permissoes_crm) ? extras.permissoes_crm.length : 0) + (Array.isArray(extras?.permissoes_rh) ? extras.permissoes_rh.length : 0);
+  + LISTAS_DE_PERMISSAO.reduce((n, lista) => n + (Array.isArray(extras?.[lista]) ? extras[lista].length : 0), 0);

@@ -30,6 +30,23 @@ O módulo avisa de duas formas: pelo **Calendário** e pelo painel **Avisos** (b
 | Editar **tipos de serviço** e o **modelo do contrato** | Só o Admin |
 | Ver **valores** (combinado, final, diferença, **A pagar**, dinheiro do relatório) | Quem tem a permissão de ver valores |
 
+> **Dica:** o Admin pode dar a uma pessoa **permissões a mais**, uma por uma, em **Admin → Usuários → Editar → Serviços de terceiros**. Elas só somam ao que a pessoa já podia, valem para **qualquer** serviço (mesmo o que ela não pediu) e ficam no histórico de permissões:
+
+| Permissão | O que a pessoa passa a poder |
+|---|---|
+| Agendar | Marcar, mudar e tirar o dia, o período e o prestador (agendar, reagendar, voltar para A definir) |
+| Dar como realizado | Dar o serviço como realizado, com o dia e o valor final, e reabrir o realizado |
+| Cancelar | Cancelar o serviço (sempre com motivo) |
+| Alterar dados | Mudar descrição, peças, prestador, valor combinado, local, data desejada, observação e anexos |
+| Pedir pagamento | Pedir ao Financeiro o pagamento de um serviço realizado |
+| Ligar a saída da vistoria | Ligar e desligar a saída da Vistoria de pátio |
+| Ordem em lote | Montar, enviar, alterar, fechar e cancelar a ordem de serviço em lote |
+| Prestadores | Cadastrar e corrigir prestadores |
+| Tipos de serviço | Cadastrar e corrigir tipos de serviço |
+| Modelo do contrato | Editar e aprovar as cláusulas e os dados das empresas |
+
+A caixa antiga **Pode gerir serviços de terceiros** continua valendo (prestadores, tipos e ordem em lote juntos).
+
 > **Atenção:** quem **não vê valores** continua preenchendo o **valor final** ao dar o serviço como realizado (é obrigatório), mas **não vê os valores** nos cartões, na lista, no contrato impresso nem no relatório.
 
 ## O que trava cada passo

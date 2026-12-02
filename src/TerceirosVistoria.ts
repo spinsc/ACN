@@ -84,7 +84,7 @@ export function anexarVistorias(servicos: ServicoDeTerceiro[], saidas: LeituraDe
 }
 
 // ═══ QUEM PODE LIGAR, E O PORQUÊ QUANDO NÃO PODE ═══════════════════════════════════════════════════════════════════════════════════════════════════
-const podeMexerNaSaidaDe = (s: ServicoDeTerceiro, u: any, tipoDe: (s: ServicoDeTerceiro) => any): boolean => podeMexerNoServico(u, s, tipoDe(s)) || !!(s.ordem_id && podeMexerNaOrdem(u));
+const podeMexerNaSaidaDe = (s: ServicoDeTerceiro, u: any, tipoDe: (s: ServicoDeTerceiro) => any): boolean => podeMexerNoServico(u, s, tipoDe(s), 'saida') || !!(s.ordem_id && podeMexerNaOrdem(u));
 
 /** Os serviços que esta pessoa pode ligar a uma saída agora: não cancelados, ainda sem saída ligada e que ela pode mexer (a conta de `terceiros_vistoria_ligar`). */
 export const servicosQueLigamSaida = (servicos: ServicoDeTerceiro[], u: any, tipoDe: (s: ServicoDeTerceiro) => any): ServicoDeTerceiro[] =>

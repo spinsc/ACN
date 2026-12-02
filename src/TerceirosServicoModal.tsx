@@ -75,12 +75,12 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
   const aberto = s.status === 'solicitado' || s.status === 'agendado';
   // o serviço que está numa ordem em andamento muda pela ordem (o banco recusa a edição avulsa); a janela nem a oferece
   const emOrdem = estaEmOrdemAtiva(s);
-  const podeEditar = aberto && !emOrdem && podeMexerNoServico(currentUser, s, tipo);
+  const podeEditar = aberto && !emOrdem && podeMexerNoServico(currentUser, s, tipo, 'editar');
   const podeMontarOrdem = !!aoMontarOrdem && aberto && !emOrdem && !!tipo?.usa_ordem_em_lote && podeMexerNaOrdem(currentUser);
   const textoDaOrdem = s.ordem_status && s.ordem_status !== 'desconhecida' ? rotuloDaOrdem(s.ordem_status) : 'em andamento';
   const dif = verValor && s.status === 'realizado' ? textoDaDiferenca(s) : '';
   // 01/12/2026 (pedido do usuário): arquivo se anexa em QUALQUER etapa (a nota do prestador e o comprovante chegam com o serviço já realizado); quem entrou anexa, e tira da lista quem pode mexer no serviço, na ordem ou quem anexou o arquivo (o banco confere)
-  const podeMexerNosAnexos = podeMexerNoServico(currentUser, s, tipo) || podeMexerNaOrdem(currentUser);
+  const podeMexerNosAnexos = podeMexerNoServico(currentUser, s, tipo, 'editar') || podeMexerNaOrdem(currentUser);
   const podeTirarAnexo = (a: { por?: string | null }) => podeMexerNosAnexos || (!!a?.por && (a.por === currentUser?.nome || String(a.por).startsWith(`${currentUser?.nome} (`)));
 
   const [editando, setEditando] = useState(false);
@@ -438,7 +438,7 @@ export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPres
   const todosMarcados = marcadas.length === linhas.length;
   const movs = movimentosEmComum(marcadas, tipoDe, currentUser);
   const aberto = statusInicial === 'solicitado' || statusInicial === 'agendado';
-  const podeAjustar = aberto && marcadas.length > 0 && marcadas.every((s) => podeMexerNoServico(currentUser, s, tipoDe(s)) && !estaEmOrdemAtiva(s));
+  const podeAjustar = aberto && marcadas.length > 0 && marcadas.every((s) => podeMexerNoServico(currentUser, s, tipoDe(s), 'editar') && !estaEmOrdemAtiva(s));
   const opcoes = opcoesDePrestador(prestadores, base.tipo_id);
   // T4 (23/11/2026): o grupo que é uma ordem de serviço (as chaves do Quadro agrupam por ordem) leva o atalho para ela; os marcados podem virar uma ordem ou ter o contrato impresso
   const naOrdem = linhas.find((l) => estaEmOrdemAtiva(l));
