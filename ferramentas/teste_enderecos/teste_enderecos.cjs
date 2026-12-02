@@ -184,7 +184,7 @@ const norm = (t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
 const UUID_INEXISTENTE = '00000000-0000-4000-8000-00000000f003';
 const FASE3 = [
   { tipo: 'licitacao', tela: 'licitacoes', nome: 'licitacoes', menu: 'Licitações', aba: 'Licitações · ACN', rotulo: 'a licitação', de: 'da licitação', contextoMencao: 'licitacao', abaMencao: 'licitacoes',
-    tabela: 'licitacoes', colunas: 'id,numero', filtro: 'numero=not.is.null&status=neq.Vencida', ordem: 'criado_em.desc', esperado: (r) => r.numero,   // L2 (30/11/2026): a Vencida saiu da lista de Processos (vive em Contratos e Atas), então o teste escolhe uma que está na lista
+    tabela: 'licitacoes', colunas: 'id,numero', filtro: 'numero=not.is.null', ordem: 'criado_em.desc', esperado: (r) => r.numero,
     janela: '.acn-lic-overlay.acn-lic-ov-card', titulo: '.acn-lic-cab-titulo', fechar: '.acn-lic-cab-acoes button[aria-label="Fechar"]', copiar: '.acn-lic-cab-acoes button[aria-label="Copiar o link desta licitação"]', acoes: '.acn-lic-cab-acoes' },
   { tipo: 'card', tela: 'crm', nome: 'crm', menu: 'Comercial / CRM', aba: 'Comercial / CRM · ACN', rotulo: 'o card', de: 'do card', contextoMencao: 'crm', abaMencao: 'crm',
     tabela: 'crm_oportunidades', colunas: 'id,titulo', filtro: 'titulo=not.is.null', ordem: 'criado_em.desc', esperado: (r) => r.titulo,

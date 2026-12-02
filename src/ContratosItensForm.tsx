@@ -1,7 +1,7 @@
 // As janelas dos ITENS da ata ou do contrato (L3a, 30/11/2026, PLANO_LICITACOES_CONTRATOS.md): um item (cadastrar, corrigir, retirar da lista) e uma lista inteira colada da planilha do edital.
 // Gravar: só pela função do banco (`gravarItens`: tudo ou nada, confere a quantidade já empenhada, a trava de quem mexeu antes e o "Ver valores"). A janela só se fecha quando o banco confirmou.
 import React, { useMemo, useRef, useState } from 'react';
-import { mdiClose, mdiContentSaveOutline, mdiPlaylistPlus } from '@mdi/js';
+import { mdiArrowDown, mdiClose, mdiContentSaveOutline, mdiPlaylistPlus } from '@mdi/js';
 import { Botao, Faixa } from './Interface';
 import Icone from './Icone';
 import { CampoRotulado } from './CampoRotulado';
@@ -111,15 +111,23 @@ export function ModalDoItem({ instrumento, item, empenhada, dosAditivos, verValo
 
 const PRIMEIRAS_LINHAS_DA_PREVIA = 200;
 
-/** A lista de itens colada da planilha do edital: confere linha por linha antes de gravar (as linhas com problema ficam de fora e dizem o porquê). */
-export function ModalColarItens({ instrumento, existentes, verValores, aoSalvar, aoFechar }: {
+/**
+ * A janela pode abrir já com linhas (01/12/2026, "Puxar da formação de preço"): `frase` diz de onde elas vieram, `aviso` (opcional) é um cuidado em âmbar e `texto` são as linhas,
+ * que a pessoa corrige à vontade antes de adicionar. A conferência é a mesma da colagem: item repetido, quantidade que não é número, tudo linha por linha.
+ */
+export type ColagemInicial = { titulo: string; frase: string; texto: string; aviso?: string };
+
+/** A lista de itens colada da planilha do edital (ou puxada da formação de preço): confere linha por linha antes de gravar (as linhas com problema ficam de fora e dizem o porquê). */
+export function ModalColarItens({ instrumento, existentes, verValores, inicial, aoSalvar, aoFechar }: {
   instrumento: Instrumento;
   existentes: ItemDoInstrumento[];
   verValores: boolean;
+  inicial?: ColagemInicial;
   aoSalvar: () => void;
   aoFechar: () => void;
 }) {
-  const [texto, setTexto] = useState('');
+  const titulo = inicial?.titulo ?? 'Colar lista de itens';
+  const [texto, setTexto] = useState(inicial?.texto ?? '');
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const emAcao = useRef(false);
@@ -130,7 +138,8 @@ export function ModalColarItens({ instrumento, existentes, verValores, aoSalvar,
   const demais = boas > LIMITE_DE_ITENS_POR_ENVIO;
 
   useJanelaDialogo(caixaRef, { aoPedirFechar: async () => {
-    if (texto.trim() && !await confirmar('A lista colada ainda não foi gravada e se perde.\nFechar mesmo assim?')) return;
+    // a lista que veio da formação e não foi mexida não é trabalho da pessoa: fechar sem perguntar (é só ler de novo); a que ela digitou ou corrigiu pergunta
+    if (texto.trim() && texto !== (inicial?.texto ?? '') && !await confirmar(`A lista ${inicial ? 'editada' : 'colada'} ainda não foi gravada e se perde.\nFechar mesmo assim?`)) return;
     aoFechar();
   } });
 
@@ -149,20 +158,29 @@ export function ModalColarItens({ instrumento, existentes, verValores, aoSalvar,
 
   return (
     <div className="modal-overlay acn-lic-overlay acn-ct-ov">
-      <div ref={caixaRef} className="modal-box acn-modal-cadastro acn-lic-jan acn-ct-form acn-ct-form-larga" role="dialog" aria-modal="true" aria-label="Colar lista de itens" tabIndex={-1}>
+      <div ref={caixaRef} className="modal-box acn-modal-cadastro acn-lic-jan acn-ct-form acn-ct-form-larga" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1}>
         <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiPlaylistPlus} size={18} />Colar lista de itens</span>
+          <span className="modal-title"><Icone path={inicial ? mdiArrowDown : mdiPlaylistPlus} size={18} />{titulo}</span>
           <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={aoFechar} />
         </div>
 
         <div className="acn-modal-corpo acn-form-cheio">
-          <p className="acn-ajuda acn-ct-origem">
-            Copie as linhas da planilha do edital (uma linha por item) e cole abaixo. As colunas vão sempre nesta ordem:{' '}
-            <strong>Nº do item · Descrição · Unidade · Quantidade{verValores ? ' · Valor unitário (opcional)' : ''}</strong>. Uma primeira linha de títulos é pulada sozinha.
-            Para a {nomeDoInstrumento(instrumento)}.
-          </p>
+          {inicial ? (
+            <p className="acn-ajuda acn-ct-origem" data-teste="origem-da-lista">
+              {inicial.frase} Corrija o que for preciso no texto abaixo antes de adicionar. As colunas vão sempre nesta ordem:{' '}
+              <strong>Nº do item · Descrição · Unidade · Quantidade{verValores ? ' · Valor unitário (opcional)' : ''}</strong>.
+              Para a {nomeDoInstrumento(instrumento)}.
+            </p>
+          ) : (
+            <p className="acn-ajuda acn-ct-origem">
+              Copie as linhas da planilha do edital (uma linha por item) e cole abaixo. As colunas vão sempre nesta ordem:{' '}
+              <strong>Nº do item · Descrição · Unidade · Quantidade{verValores ? ' · Valor unitário (opcional)' : ''}</strong>. Uma primeira linha de títulos é pulada sozinha.
+              Para a {nomeDoInstrumento(instrumento)}.
+            </p>
+          )}
+          {inicial?.aviso && <Faixa tom="atencao">{inicial.aviso}</Faixa>}
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-          <CampoRotulado rotulo="Linhas coladas">{id => (
+          <CampoRotulado rotulo={inicial ? 'Itens da formação' : 'Linhas coladas'}>{id => (
             <textarea id={id} className="acn-input acn-lic-cheio acn-ct-colar" rows={7} value={texto} onChange={e => { setTexto(e.target.value); setErro(''); }}
               placeholder={'1\tCarreta reboque para UTV\tun\t10\t12.500,00\n2\tKit de peças\tcj\t5\t800,00'} spellCheck={false} />
           )}</CampoRotulado>

@@ -1,5 +1,5 @@
 // Teste de navegador da L2 das Licitações (30/11/2026, PLANO_LICITACOES_CONTRATOS.md): a aba "Contratos e Atas", a página de cada ata ou contrato (com endereço),
-// o cadastro pela fila "A cadastrar", a Vencida fora da lista de Processos, o "sem Ver valores" e a janela da licitação com instrumento.
+// o cadastro pela fila "A cadastrar", a Vencida que CONTINUA na lista de Processos (a L2 a tinha tirado de lá; em 01/12/2026 o setor pediu de volta), o "sem Ver valores" e a janela da licitação com instrumento.
 // Mesmo padrão do teste_enderecos.cjs: Chrome do Windows + puppeteer-core, conta ZZTESTE, TODA gravação externa abortada (as da função de gravação do instrumento são SIMULADAS e o que seria
 // enviado é conferido) e leituras do instrumento SIMULADAS (a tabela é nova e está vazia no banco; as licitações vêm do banco de verdade, só leitura). Cenários em série.
 // Como rodar (com o servidor de desenvolvimento DESTA pasta de pé; o 5199 costuma ser de outra pasta de trabalho, confira):
@@ -28,7 +28,7 @@ async function lerBanco(tabela, qs) {
 }
 
 let V = [];            // licitações Vencida reais (só leitura)
-let NAO_VENCIDAS = 0;  // quantas licitações NÃO são Vencida (o que a lista de Processos deve mostrar em "Todas")
+let TODAS = 0;         // quantas licitações existem (o que a lista de Processos mostra em "Todas": a Vencida está de volta nela)
 let INSTR = [];        // os instrumentos do cenário
 const VALORES = { };
 
@@ -113,8 +113,8 @@ const esperarAba = async (page) => { await page.waitForSelector('.acn-ct-aba', {
   V = await lerBanco('licitacoes', 'select=id,numero,nome_projeto,faturamento_empresa,status&status=eq.Vencida&order=atualizado_em.desc&limit=200');
   if (V.length < 4) throw new Error('o teste precisa de pelo menos 4 licitações Vencida no banco');
   const todas = await lerBanco('licitacoes', 'select=id,status&limit=5000');
-  NAO_VENCIDAS = todas.filter(l => l.status !== 'Vencida').length;
-  console.log(`licitações: ${todas.length} (Vencida ${V.length}, outras ${NAO_VENCIDAS})`);
+  TODAS = todas.length;
+  console.log(`licitações: ${todas.length} (Vencida ${V.length}, outras ${todas.length - V.length})`);
   montarFixtures();
   const FILA = V.length - 2;   // as Vencidas sem instrumento: o cenário põe instrumento em V[0] (dois) e V[1]
 
@@ -258,18 +258,22 @@ const esperarAba = async (page) => { await page.waitForSelector('.acn-ct-aba', {
   });
 
   // ───────────────────────────────────────────────────────────────────────────────────────────────
-  await cenario('S5 Vencida fora de Processos: chips, contagem, link antigo e o cartão "Ganhas"', { simular: simularInstrumentos() }, async ({ page }) => {
+  // 01/12/2026: a L2 tinha tirado a Vencida da lista de Processos (e mandava `?status=Vencida` para a outra aba); o setor pediu de volta, para seguir vendo e trabalhando a licitação por lá,
+  // com a aba Contratos e Atas controlando a etapa do contrato. Este cenário passou a conferir o contrário do que conferia.
+  await cenario('S5 A Vencida continua em Processos (chip, contagem, lista e link) e o cartão "Ganhas" leva à aba Contratos e Atas', { simular: simularInstrumentos() }, async ({ page }) => {
     await abrirLink(page, '#/licitacoes?status=todas&tipo=todos'); await page.waitForSelector('.acn-licit', { timeout: 60000 }); await espera(1500);
     const s = await chips(page, 'Status');
-    confere('o chip "Vencida" não existe mais e "Todas" conta só o que está na lista', s && !s.some(x => /^Vencida/.test(x.t)) && new RegExp(`^Todas\\s*${NAO_VENCIDAS}$`).test(s[0].t), JSON.stringify(s));
+    confere('o chip "Vencida" existe, com a contagem das vencidas, e "Todas" conta todas as licitações', !!s && s.some(x => new RegExp(`^Vencida\\s*${V.length}$`).test(x.t)) && new RegExp(`^Todas\\s*${TODAS}$`).test(s[0].t), JSON.stringify(s));
     const n = await page.evaluate(() => document.querySelectorAll('.acn-licit').length);
-    confere('a lista de "Todas" tem exatamente as licitações que não são Vencida', n === NAO_VENCIDAS, `${n} x ${NAO_VENCIDAS}`);
-    confere('o pipeline continua mostrando "Ganhas" (as Vencidas) e aponta para a aba nova', await page.evaluate(() => [...document.querySelectorAll('.acn-pipe button')].some(b => b.innerText.trim() === 'Ver em Contratos e Atas')));
+    confere('a lista de "Todas" tem todas as licitações, as Vencidas também', n === TODAS, `${n} x ${TODAS}`);
+    confere('o pipeline mostra "Ganhas" (as Vencidas) e o botão que leva à aba Contratos e Atas', await page.evaluate(() => [...document.querySelectorAll('.acn-pipe button')].some(b => b.innerText.trim() === 'Ver em Contratos e Atas')));
+    await abrirLink(page, '#/licitacoes?status=Vencida&tipo=todos'); await page.waitForSelector('.acn-licit', { timeout: 60000 }); await espera(1000);
+    const a = await abas(page);
+    const sv = await chips(page, 'Status');
+    const nv = await page.evaluate(() => document.querySelectorAll('.acn-licit').length);
+    confere('o link ?status=Vencida fica em Processos, com o chip "Vencida" marcado e só as vencidas na lista', a.ativas[0] === 'Processos' && /status=Vencida/.test(await hash(page)) && !!sv && sv.some(x => /^Vencida/.test(x.t) && x.on) && nv === V.length, `${a.ativas} ${await hash(page)} ${nv}x${V.length} ${JSON.stringify(sv)}`);
     await clicarBotao(page, 'Ver em Contratos e Atas'); await esperarAba(page);
     confere('o botão leva à aba Contratos e Atas', (await abas(page)).ativas[0] === 'Contratos e Atas' && (await hash(page)).startsWith('#/licitacoes/contratos-atas'), await hash(page));
-    await abrirLink(page, '#/licitacoes?status=Vencida'); await esperarAba(page);
-    const a = await abas(page);
-    confere('o link antigo ?status=Vencida cai na aba Contratos e Atas', a.ativas[0] === 'Contratos e Atas' && !/status=Vencida/.test(await hash(page)), `${a.ativas} ${await hash(page)}`);
   });
 
   // ───────────────────────────────────────────────────────────────────────────────────────────────

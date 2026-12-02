@@ -523,7 +523,8 @@ export default function LicitacoesTab({ currentUser }: any) {
   const { naoLidoSet: licitacoesNaoLidas } = useUnreadMap('licitacoes', licitacoes.map(l => l.id), currentUser);
 
   // ── L2 (30/11/2026, PLANO_LICITACOES_CONTRATOS.md): atas e contratos das licitações vencidas ─────────────────────────────────────────────────────────────────────────────────
-  // A Vencida sai da lista de Processos e vai para a aba "Contratos e Atas" (a fila "A cadastrar" e, depois, a página de cada instrumento). Quem chega por `?status=Vencida` (link antigo) cai lá.
+  // A aba "Contratos e Atas" controla a etapa do contrato (a fila "A cadastrar" e a página de cada instrumento), mas a licitação Vencida CONTINUA na lista de Processos, com o status e o filtro de sempre:
+  // a L2 a tinha tirado daqui (e mandava `?status=Vencida` para a outra aba), e o setor pediu em 01/12/2026 que ela voltasse, para seguir vendo e trabalhando a licitação por lá.
   // O dinheiro (valor global, valor estimado) só aparece para quem vê valores; sem a permissão ficam as quantidades. Os instrumentos são lidos UMA vez aqui e valem para a aba, a página e a janela da licitação.
   const verValores = podeVerValores(currentUser);
   const { instrumentos, carregando: carregandoInstr, erro: erroInstr, erroValores: erroValoresInstr, recarregar: recarregarInstr, substituir: substituirInstr } = useInstrumentos(verValores);
@@ -537,7 +538,6 @@ export default function LicitacoesTab({ currentUser }: any) {
     mostrar: (i) => setContratoAberto(i as Instrumento),
     fechar: () => setContratoAberto(null),
   });
-  useEffect(() => { if (filtroStatus === 'Vencida') { setFiltroStatus('Aberta'); setAba('contratos_atas'); } }, [filtroStatus]);
   /** O instrumento acabou de ser gravado (e relido): entra na lista, e o recém-cadastrado abre na própria página. */
   const aoGravarInstrumento = (linha: Instrumento) => {
     const eraNovo = !instrumentos.some(x => x.id === linha.id);
@@ -678,12 +678,10 @@ export default function LicitacoesTab({ currentUser }: any) {
   // 08/10/2026: o número entre parênteses de cada faixa de markup contava TODAS as licitações, ignorando os outros filtros (status, tipo, temperatura, análise,
   // período) — não batia com o que a lista mostrava ao escolher a faixa. Agora conta o que a lista mostraria: todos os filtros, menos o próprio markup.
   const qtdPorFaixaMarkup = (id: string) => baseSemStatusSemMarkup
-    .filter(l => l.status !== 'Vencida')
     .filter(l => filtroStatus === 'todas' || l.status === filtroStatus)
     .filter(l => idFaixaMarkup(markupPorLicit[l.id]?.pct) === id).length;
 
   const lista = listaRecentes || baseSemStatus
-    .filter(l => l.status !== 'Vencida')   // L2 (30/11/2026): a Vencida mora em Contratos e Atas
     .filter(l => filtroStatus === 'todas' || l.status === filtroStatus)
     .filter(l => !busca.trim() || combinaBusca([l.numero, l.nome_projeto, l.orgao, l.classificacao, l.status].filter(Boolean).join(' '), busca))
     .filter(l => {
@@ -770,10 +768,10 @@ export default function LicitacoesTab({ currentUser }: any) {
         {/* STATUS */}
         <div className="acn-filtros">
           <Chips rotulo="Status" ativo={filtroStatus} onChange={setFiltroStatus}
-            itens={[{ id:'todas', rotulo:'Todas', contagem: licitacoes.length - (conts['Vencida'] || 0) }, ...STATUS_LIST.filter(st => st !== 'Vencida').map(st => ({ id: st, rotulo: st, contagem: conts[st] || 0 }))]} />
+            itens={[{ id:'todas', rotulo:'Todas', contagem: licitacoes.length }, ...STATUS_LIST.map(st => ({ id: st, rotulo: st, contagem: conts[st] || 0 }))]} />
           {/* Temperatura das propostas — mini gráfico de barras clicável (mesmo do CRM) */}
           {(() => {
-            const base = licitacoes.filter(l => l.status !== 'Vencida' && (filtroStatus === 'todas' || l.status === filtroStatus));
+            const base = licitacoes.filter(l => filtroStatus === 'todas' || l.status === filtroStatus);
             const cont: Record<string, number> = { frio: 0, morno: 0, quente: 0 };
             base.forEach(l => { if (cont[l.temperatura] !== undefined) cont[l.temperatura]++; });
             const max = Math.max(1, cont.frio, cont.morno, cont.quente);

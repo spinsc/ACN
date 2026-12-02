@@ -19,7 +19,7 @@ Todas as fotos usam **dados de exemplo** (órgãos, licitações, notas e pessoa
 
 ## O instrumento em uma página
 
-Quando uma licitação é **vencida**, o que vale daí em diante é a **ata de registro de preços** ou o **contrato** que ela gerou. O sistema chama os dois de **instrumento**. A licitação deixa de ser o centro: o instrumento passa a mandar na empresa que fatura, no prazo de entrega, no fluxo e no destino.
+Quando uma licitação é **vencida**, o que vale daí em diante é a **ata de registro de preços** ou o **contrato** que ela gerou. O sistema chama os dois de **instrumento**. A licitação deixa de ser o centro: o instrumento passa a mandar na empresa que fatura, no prazo de entrega, no fluxo e no destino. **A licitação vencida continua na aba Processos**, com o status **Vencida**, para o setor seguir trabalhando nela por lá; a aba **Contratos e Atas** controla só a etapa do contrato.
 
 FLUXO: Licitação vencida > Cadastrar a ata ou o contrato > Itens > Empenhos > Entregas > Notas fiscais e pagamento
 
@@ -70,7 +70,7 @@ FLUXO: Licitação vencida > Cadastrar a ata ou o contrato > Itens > Empenhos > 
 
 ![A lista de Contratos e Atas, com os cartões, os filtros e o cartão Quando o sistema avisa](img/01-lista.jpg)
 
-Fica em **Comercial › Licitações**, na aba **Contratos e Atas** (as outras são **Processos**, **Relatório** e **Últimas visualizadas**). É onde você vê **tudo o que está em vigor** e o que pede atenção.
+Fica em **Comercial › Licitações**, na aba **Contratos e Atas** (as outras são **Processos**, **Relatório** e **Últimas visualizadas**). É onde você vê **tudo o que está em vigor** e o que pede atenção. A licitação vencida **continua aparecendo em Processos** (chip **Vencida**); aqui fica o controle do contrato que veio dela.
 
 **Os cartões do alto**
 
@@ -105,7 +105,7 @@ Embaixo da lista fica o cartão **Quando o sistema avisa**, que resume os quatro
 
 ![A fila de licitações vencidas que ainda não têm ata nem contrato](img/02-a-cadastrar.jpg)
 
-Mostra as **licitações com status Vencida que ainda não têm nenhum instrumento**. Cada linha traz o número, o tipo, o órgão, a empresa e **Mexida em** (a última vez que alguém mexeu na licitação), com dois botões: **Cadastrar ata ou contrato** e **Abrir a licitação**. A licitação sai da fila assim que o primeiro instrumento é cadastrado.
+Mostra as **licitações com status Vencida que ainda não têm nenhum instrumento**. Cada linha traz o número, o tipo, o órgão, a empresa e **Mexida em** (a última vez que alguém mexeu na licitação), com dois botões: **Cadastrar ata ou contrato** e **Abrir a licitação**. A licitação sai **desta fila** assim que o primeiro instrumento é cadastrado, mas **continua em Processos** (chip **Vencida**): a fila só diz o que ainda falta cadastrar.
 
 ## A página da ata ou do contrato
 

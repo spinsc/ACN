@@ -122,6 +122,63 @@ t('payloadDaColagem: só as linhas boas, quantidade canônica; o preço só com 
 });
 t('LIMITE_DE_ITENS_POR_ENVIO é o mesmo teto da função do banco (500)', () => assert.equal(I.LIMITE_DE_ITENS_POR_ENVIO, 500));
 
+// ── puxar os itens da formação de preço (01/12/2026) ──
+const ed = (extra = {}) => ({ lote: 'Lote 1', grupo: 'Item 1', qtd: 10, produtos: ['Barra sinalizadora', 'Sirene'], ...extra });
+t('numeroDoItemDaFormacao: "Item 3" vale 3 (com zeros, maiúscula, sem espaço e com texto depois); com outro nome vale a posição dentro do lote', () => {
+  const n = I.numeroDoItemDaFormacao;
+  assert.equal(n('Item 3', 9), '3'); assert.equal(n('item 07', 9), '7'); assert.equal(n('ITEM 10', 9), '10'); assert.equal(n('Item3', 9), '3'); assert.equal(n('  Item 12 - Viatura', 9), '12'); assert.equal(n('Item 0', 9), '0');
+  assert.equal(n('Viatura tipo A', 2), '2'); assert.equal(n('Item A', 4), '4'); assert.equal(n('Itemização', 5), '5'); assert.equal(n('', 6), '6');
+});
+t('descricaoDoItemDaFormacao: o nome do item e, depois do travessão, até 3 produtos; o produto repetido conta uma vez e o branco não conta', () => {
+  const d = (extra, varios = false) => I.descricaoDoItemDaFormacao(ed(extra), varios);
+  assert.equal(d({}), 'Item 1 — Barra sinalizadora, Sirene');
+  assert.equal(d({ produtos: ['Barra', 'Barra', ' Sirene ', ''] }), 'Item 1 — Barra, Sirene');
+  assert.equal(d({ produtos: ['A', 'B', 'C'] }), 'Item 1 — A, B, C');
+  assert.equal(d({ produtos: ['A', 'B', 'C', 'D', 'E'] }), 'Item 1 — A, B, C…');
+  assert.equal(d({ produtos: ['A', 'A', 'B', 'C', 'C'] }), 'Item 1 — A, B, C');
+  assert.equal(d({ produtos: [] }), 'Item 1'); assert.equal(d({ produtos: ['', '  '] }), 'Item 1');
+});
+t('descricaoDoItemDaFormacao: o lote vai na frente só quando a formação tem mais de um; tabulação e quebra de linha viram espaço (a colagem separa colunas por TAB)', () => {
+  assert.equal(I.descricaoDoItemDaFormacao(ed({ lote: 'Lote 2', grupo: 'Item 1' }), true), 'Lote 2 › Item 1 — Barra sinalizadora, Sirene');
+  assert.equal(I.descricaoDoItemDaFormacao(ed({ lote: 'Lote 2' }), false), 'Item 1 — Barra sinalizadora, Sirene');
+  const sujo = I.descricaoDoItemDaFormacao(ed({ grupo: 'Item\t1', produtos: ['Barra\nde LED', 'Sirene\r\n  dupla'] }), false);
+  assert.equal(sujo, 'Item 1 — Barra de LED, Sirene dupla'); assert.equal(/[\t\n\r]/.test(sujo), false);
+});
+t('textoDaColagemDaFormacao: uma linha por item, "Nº · Descrição · Unidade · Quantidade" separados por TAB, na ordem da formação', () => {
+  const r = I.textoDaColagemDaFormacao([ed(), ed({ grupo: 'Item 2', qtd: 5, produtos: ['Rádio'] }), ed({ grupo: 'Item 3', qtd: 1250, produtos: [] })]);
+  assert.equal(r.total, 3); assert.equal(r.variosLotes, false);
+  assert.deepEqual(r.texto.split('\n'), ['1\tItem 1 — Barra sinalizadora, Sirene\tun\t10', '2\tItem 2 — Rádio\tun\t5', '3\tItem 3\tun\t1.250']);
+});
+t('textoDaColagemDaFormacao: a quantidade sai como a equipe escreve (vírgula nas casas, ponto no milhar) e zero ou negativa vira 1', () => {
+  const q = (qtd) => I.textoDaColagemDaFormacao([ed({ qtd })]).texto.split('\t')[3];
+  assert.equal(q(2.5), '2,5'); assert.equal(q(1250), '1.250'); assert.equal(q(0.125), '0,125'); assert.equal(q(1), '1'); assert.equal(q(0), '1'); assert.equal(q(-3), '1'); assert.equal(q(NaN), '1');
+});
+t('textoDaColagemDaFormacao: com itens de nome livre o número é a posição DENTRO do lote (recomeça a cada lote) e o "Item N" manda o próprio número', () => {
+  const r = I.textoDaColagemDaFormacao([
+    ed({ lote: 'Lote 1', grupo: 'Viatura A' }), ed({ lote: 'Lote 1', grupo: 'Viatura B' }), ed({ lote: 'Lote 2', grupo: 'Viatura C' }), ed({ lote: 'Lote 2', grupo: 'Item 7' }), ed({ lote: 'Lote 2', grupo: 'Viatura D' }),
+  ]);
+  assert.equal(r.variosLotes, true);
+  assert.deepEqual(r.texto.split('\n').map(l => l.split('\t')[0]), ['1', '2', '1', '7', '3']);
+  assert.match(r.texto.split('\n')[2], /^1\tLote 2 › Viatura C — /);
+});
+t('textoDaColagemDaFormacao: uma formação sem itens não dá linha nenhuma', () => { const r = I.textoDaColagemDaFormacao([]); assert.equal(r.texto, ''); assert.equal(r.total, 0); assert.equal(r.variosLotes, false); });
+t('as linhas da formação passam limpas pela colagem (sem erro, mesmo número, descrição e quantidade) e puxar de novo as marca como repetidas', () => {
+  const r = I.textoDaColagemDaFormacao([ed(), ed({ grupo: 'Item 2', qtd: 1250, produtos: ['Rádio'] }), ed({ lote: 'Lote 2', grupo: 'Item 1', qtd: 2.5 })]);
+  const lida = I.lerLinhasColadas(r.texto, []);
+  assert.equal(lida.cabecalho, false); assert.deepEqual(lida.linhas.map(l => l.erro), ['', '', '']);
+  assert.deepEqual(lida.linhas.map(l => [l.numero, l.unidade, l.quantidade]), [['1', 'un', '10'], ['2', 'un', '1.250'], ['1', 'un', '2,5']]);
+  assert.deepEqual(I.payloadDaColagem(lida.linhas, false).map(p => p.quantidade_registrada), ['10', '1250', '2.5']);
+  const existentes = lida.linhas.map(l => ({ numero: l.numero, descricao: l.descricao }));
+  assert.deepEqual(I.lerLinhasColadas(r.texto, existentes).linhas.map(l => /Já existe/.test(l.erro)), [true, true, true]);
+});
+t('origemDaFormacao: diz qual formação foi lida (a oficial, a finalizada mais recente ou a mais recente) com o nome e a versão', () => {
+  const o = I.origemDaFormacao;
+  assert.equal(o({ nome: 'PE 12/2026', versao: 2, vencedora: true, status: 'finalizada' }), 'formação "PE 12/2026" v2 (a oficial desta licitação)');
+  assert.equal(o({ nome: 'PE 12/2026', versao: 3, vencedora: false, status: 'finalizada' }), 'formação "PE 12/2026" v3 (nenhuma está marcada como oficial: a finalizada mais recente)');
+  assert.equal(o({ nome: ' PE 12/2026 ', versao: 1, vencedora: null, status: 'rascunho' }), 'formação "PE 12/2026" v1 (nenhuma está marcada como oficial nem finalizada: a mais recente)');
+  assert.equal(o({ nome: null, versao: null, vencedora: null, status: null }), 'formação "sem nome" v1 (nenhuma está marcada como oficial nem finalizada: a mais recente)');
+});
+
 // ── o saldo ──
 const IT1 = item({ id: 'i1', ordem: 1, numero: '1', descricao: 'Carreta', quantidade_registrada: 10 });
 const IT2 = item({ id: 'i2', ordem: 2, numero: '2', descricao: 'Cabo', unidade: 'm', quantidade_registrada: 1000 });

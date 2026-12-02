@@ -65,6 +65,19 @@ Na página, clique em **Editar**. A janela é a mesma do cadastro, com **Salvar 
 3. A tabela embaixo **confere linha por linha**: **Pronta**, ou o problema em vermelho (**Falta a quantidade**, **Já existe na ata um item com este número e esta descrição**…). As linhas com problema **ficam de fora**.
 4. Clique em **Adicionar N itens**.
 
+![A janela Puxar da formação de preço, com os itens do edital já preenchidos e a conferência linha por linha](img/26-puxar-da-formacao.jpg)
+
+**Puxar os itens da Formação de Preço (quando a licitação já foi cotada no sistema)**
+
+1. Na aba **Itens e saldo**, clique em **Puxar da formação de preço**. O sistema lê a formação ligada à licitação (a **oficial**; se nenhuma está marcada, a finalizada mais recente; se também não há, a mais recente) e abre a janela **Puxar da formação de preço**, com **uma linha por item do edital** (Item 1, Item 2…).
+2. A frase do alto diz **de qual formação** os itens vieram. Cada linha traz o **número do item**, a **descrição** (o nome do item e, depois do traço, até 3 produtos dele), a unidade **un** e a **quantidade** que a formação usou (**1**, quando ela não diz). Se a formação tem mais de um lote, a descrição começa com o nome do lote.
+3. **Confira com o edital e corrija no próprio campo**, se precisar: a conferência linha por linha é a mesma de **Colar lista de itens**.
+4. Clique em **Adicionar N itens**.
+
+> **Atenção:** o **valor unitário não vem da formação**, porque o preço da ata é o que sobrou depois da disputa. Se o setor precisa dele, abra o item (**Editar**) depois de adicionar e digite o **Valor unitário** (só aparece para quem tem **Ver valores**).
+
+> **Dica:** se a ata já tem itens, a janela avisa em âmbar que os da formação serão **acrescentados**, sem trocar nem apagar nenhum: se o edital já foi cadastrado, não precisa puxar. Sem formação com itens para a licitação, o botão avisa e não abre nada.
+
 **Retirar um item:** abra o item (**Editar**) e mude a **Situação** para **Retirado**. O item sai da lista e das contas e **não aceita empenho novo**. **Só se retira o item que nenhum empenho ativo usa.**
 
 **O que acontece:** o item entra com o histórico; o saldo e a coluna **Saldo** da lista passam a contar com ele.

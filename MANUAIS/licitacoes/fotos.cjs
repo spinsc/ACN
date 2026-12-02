@@ -215,10 +215,21 @@ const SAIDA = process.env.SAIDA || path.join(REPO, 'public/manuais/licitacoes/im
     const FORM_ENTREGA = `[role=dialog][aria-label="Registrar entrega do empenho ${NE}"]`;
     const BARRA = '.acn-ct-painel .acn-ct-barra-acoes';
 
-    // ───── página da ata: o alto, Itens e saldo, colar a lista ─────
+    // ───── página da ata: o alto, Itens e saldo, colar a lista e puxar da formação de preço ─────
     if (quer('pagina')) {
       const S = servidorCompleto(K);
-      await abrir('FOTOS pagina: o alto da página, Itens e saldo e colar a lista de itens', S, { altura: 1000 }, async ({ page }) => {
+      // 02/12/2026: a formação de preço de exemplo tem itens que a ata ainda NÃO tem (5, 6 e 7), para a conferência sair toda "Pronta" ao lado do aviso de que a ata já tem itens
+      S.formacao.lista = [K.formacaoDeMentira({
+        nome: 'PE 058/2026 - Carretas reboque para UTV', versao: 2,
+        itens: [
+          { lote_nome: 'Lote 1', grupo_nome: 'Item 5', produto: 'Lona de cobertura impermeável', qt: 1 },
+          { lote_nome: 'Lote 1', grupo_nome: 'Item 5', produto: 'Kit de fixação com cintas', qt: 1 },
+          { lote_nome: 'Lote 1', grupo_nome: 'Item 6', produto: 'Jogo de rodas aro 13', qt: 1 },
+          { lote_nome: 'Lote 1', grupo_nome: 'Item 7', produto: 'Engate com tomada de 7 vias', qt: 1 },
+        ],
+        parametros_globais: { lote_por_grupo: { 'Lote 1::Item 5': 10, 'Lote 1::Item 6': 20, 'Lote 1::Item 7': 10 } },
+      })];
+      await abrir('FOTOS pagina: o alto da página, Itens e saldo, colar a lista de itens e puxar da formação de preço', S, { altura: 1000 }, async ({ page }) => {
         await K.abrirPagina(page, K.ATA);
         await salvar(page, '04-pagina-da-ata');
         await K.clicarAbaDeDentro(page, 'Itens e saldo'); await K.espera(700);
@@ -228,6 +239,10 @@ const SAIDA = process.env.SAIDA || path.join(REPO, 'public/manuais/licitacoes/im
         await K.colar(page, '[role=dialog] textarea', ['Item\tDescrição\tUn\tQtd\tValor unit.', '5\tMangueira hidráulica\tm\t12,5\t45,90', '6\tPneu aro 15\tun\t8\t', '7\tLinha sem quantidade\tun\t\t', '1\tCarreta reboque para UTV\tun\t10\t12.500,00'].join('\n'));
         await K.espera(500);
         await fotoDaJanela(page, '06-colar-itens');
+        await fecharJanela(page, 'Colar lista de itens');
+        await K.clicarBotao(page, 'Puxar da formação de preço', '.acn-ct-painel');
+        await page.waitForSelector('[role=dialog][aria-label="Puxar da formação de preço"]', { timeout: 20000 }); await K.espera(600);
+        await fotoDaJanela(page, '26-puxar-da-formacao', 'Puxar da formação de preço');
       });
     }
 
