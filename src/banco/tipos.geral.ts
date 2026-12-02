@@ -2044,6 +2044,7 @@ export type Database = {
           criado_por_nome: string | null
           criado_por_nome_pessoa_id: string | null
           data: string
+          data_fim: string | null
           id: string
           nome: string
         }
@@ -2053,6 +2054,7 @@ export type Database = {
           criado_por_nome?: string | null
           criado_por_nome_pessoa_id?: string | null
           data: string
+          data_fim?: string | null
           id?: string
           nome: string
         }
@@ -2062,6 +2064,7 @@ export type Database = {
           criado_por_nome?: string | null
           criado_por_nome_pessoa_id?: string | null
           data?: string
+          data_fim?: string | null
           id?: string
           nome?: string
         }
