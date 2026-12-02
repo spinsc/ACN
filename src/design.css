@@ -1148,6 +1148,9 @@ html body .modal-box.acn-modal-cadastro.acn-compra-jan { width: min(640px, 95vw)
 /* 10/11/2026: a janela "Ver" mostra tudo o que foi preenchido; a lista de andamentos pode ser longa, então rola dentro da janela. */
 .acn-ms-rolagem { max-height: 220px; overflow-y: auto; padding-right: 6px; }
 /* anexar arquivo a uma compra pedida (27/11/2026): botão, dica e, ao arrastar um arquivo por cima, borda tracejada */
+/* 02/12/2026: cartão de uma compra devolvida (aba Devolvidas de Minhas solicitações) */
+.acn-ms-devolvida { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 12px; border: 1px solid var(--acn-border); border-radius: var(--acn-r3); background: var(--acn-surface); }
+.acn-ms-devolvida-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .acn-ms-anexar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; padding: 8px; border: 1.5px dashed transparent; border-radius: var(--acn-r3); }
 .acn-ms-anexar.arrastando { border-color: var(--acn-brand); background: color-mix(in srgb, var(--acn-brand) 8%, transparent); }
 .acn-ms-anexar .acn-faixa { flex: 1 1 100%; }

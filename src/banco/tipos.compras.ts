@@ -1767,6 +1767,10 @@ export type Database = {
           justificativa_vencedora: string | null
           link_url: string | null
           motivo_descarte: string | null
+          motivo_devolucao: string | null
+          status_antes_devolucao: string | null
+          devolvida_em: string | null
+          corrigida_em: string | null
           numero_nf: string | null
           numero_oc: string | null
           numero_pedido: string | null
@@ -1829,6 +1833,10 @@ export type Database = {
           justificativa_vencedora?: string | null
           link_url?: string | null
           motivo_descarte?: string | null
+          motivo_devolucao?: string | null
+          status_antes_devolucao?: string | null
+          devolvida_em?: string | null
+          corrigida_em?: string | null
           numero_nf?: string | null
           numero_oc?: string | null
           numero_pedido?: string | null
@@ -1891,6 +1899,10 @@ export type Database = {
           justificativa_vencedora?: string | null
           link_url?: string | null
           motivo_descarte?: string | null
+          motivo_devolucao?: string | null
+          status_antes_devolucao?: string | null
+          devolvida_em?: string | null
+          corrigida_em?: string | null
           numero_nf?: string | null
           numero_oc?: string | null
           numero_pedido?: string | null
@@ -2050,6 +2062,18 @@ export type Database = {
       auth_confirmar_senha: {
         Args: { p_senha: string; p_usuario_id: string }
         Returns: boolean
+      }
+      compras_cancelar_item: {
+        Args: { p_indice: number; p_motivo: string; p_pedido_id: string }
+        Returns: any
+      }
+      compras_corrigir_devolucao: {
+        Args: { p_pedido_id: string; p_resumo: string }
+        Returns: any
+      }
+      compras_devolver: {
+        Args: { p_motivo: string; p_pedido_id: string }
+        Returns: any
       }
       compras_dividir_pedido: {
         Args: {

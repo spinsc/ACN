@@ -316,6 +316,7 @@ const instalarClipboardDeTeste = (page) => page.evaluateOnNewDocument(() => {
 let ROTAS = null;
 const FASE4 = [
   { id: 'compras', menu: 'Compras', rotulos: { pedidos: 'Requisições', fornecedores: 'Fornecedores' } },
+  { id: 'minhas_solicitacoes', menu: 'Minhas solicitações', rotulos: { solicitacoes: 'Solicitações', devolvidas: 'Devolvidas' } },
   { id: 'licitacoes', menu: 'Licitações', rotulos: { processos: 'Processos', contratos_atas: 'Contratos e Atas', relatorio: 'Relatório', recentes: 'Últimas visualizadas' } },   // L1 (30/11/2026): Relatório e Últimas visualizadas eram botões; L2 (30/11/2026): a aba Contratos e Atas
   { id: 'sac', menu: 'SAC', rotulos: { os: 'Ordens de Serviço', chamados_nfc: 'Chamados NFC', garantia: 'Garantia', cadastros: 'Cadastros' } },
   { id: 'formacao_precos', menu: 'Formação de preços', rotulos: { formacao: 'Formação de Preços', precos_formados: 'Preços Formados' } },

@@ -54,9 +54,15 @@
     ],
     "funcoes": [
       "auth_confirmar_senha",
+      "compras_cancelar_item",
+      "compras_corrigir_devolucao",
+      "compras_devolver",
       "compras_dividir_pedido"
     ],
     "retornos": {
+      "compras_cancelar_item": "any",
+      "compras_corrigir_devolucao": "any",
+      "compras_devolver": "any",
       "compras_dividir_pedido": "any"
     },
     "jsonComoAny": true

@@ -42,7 +42,8 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import { ETAPAS_COMPRA, DESCARTADA, COR_ETAPA_COMPRA, ETAPA_ANTERIOR, PROXIMA_ETAPA, podeGerirCompras, ehSolicitante,
   podeEditarSolicitacao, registrarHistorico, mencionarSolicitante, ModalVoltarEtapa, ModalDescartar, ModalReativar,
   ModalIniciarCotacao, ModalConfirmarCompra, ModalEditarSolicitacao, AnexosCompra, HistoricoCompra, origemDaRequisicao,
-  podeAprovarCompra, carregarAprovadoresCompra, lerAprovadoresCompra, QuadroDaSolicitacao, ehColeta, aguardandoColeta, mencionarPerfis } from './ComprasFluxo';
+  podeAprovarCompra, carregarAprovadoresCompra, lerAprovadoresCompra, QuadroDaSolicitacao, ehColeta, aguardandoColeta, mencionarPerfis, ModalDevolver, ModalCorrigirDevolucao, ModalCancelarItem } from './ComprasFluxo';
+import { DEVOLVIDA, podeDevolverAoSolicitante, podeCancelarPedido, podeCancelarItem, temMarcaDeCorrigido, frasePosCancelamentoDeItem } from './ComprasDevolucao';
 import type { PedidoCompra } from './PedidoCompraTipo';
 import type { AprovadorDeCompra, OpEncontrada, ResultadoDoRecebimentoNaTela, AtualizacaoDoPedido, AtualizacaoDaCotacao, LinhaDeEntrega, AcompanhamentoDaOp, ItemDoFormDaCotacao, ItemDoPedido, ItemNumerado, ItemCotado, VencedoraDoPedido, FormDaCotacao, CotacaoDoPedido, CentroDeCusto, Alcada, DepartamentoDeCompras, AprovacaoDoPedido } from './ComprasTipos';
 
@@ -608,7 +609,8 @@ function CotacaoAreaLivre({ cotacao, onSaved }: { cotacao: Pick<CotacaoDoPedido,
 }
 
 // ─── STATUS (colunas do Kanban e ordem do fluxo) ───────────────────────────────
-const STATUS_COMPRAS = [...ETAPAS_COMPRA, DESCARTADA];
+// 02/12/2026: "Devolvida" é o pedido que o Compras devolveu ao solicitante para corrigir; fica fora do fluxo normal até ele devolver
+const STATUS_COMPRAS = [...ETAPAS_COMPRA, DEVOLVIDA, DESCARTADA];
 // Última etapa do fluxo — o quadro trata ela diferente das demais (ver kanban)
 const RECEBIDO = ETAPAS_COMPRA[ETAPAS_COMPRA.length - 1];
 /** Cards por coluna antes de a coluna começar a rolar */
@@ -620,7 +622,7 @@ const COR_STATUS_COMPRA: Record<string,string> = COR_ETAPA_COMPRA;
 // Suposição minha: a cor viva do quadro (KanbanColuna, compartilhado) segue por hexadecimal até ele ser migrado.
 const FAMILIA_COMPRA: Record<string, Familia> = {
   'Pendente': 'neutro', 'Em Andamento': 'info', 'Aguardando Aprovação': 'atencao', 'Aprovado': 'ok',
-  'Comprado': 'marca', 'Recebido': 'neutro', 'Descartada': 'erro',
+  'Comprado': 'marca', 'Recebido': 'neutro', 'Descartada': 'erro', 'Devolvida': 'atencao',
 };
 
 // ─── DESCRIÇÃO COMPACTA ───────────────────────────────────────────────────────
@@ -932,6 +934,7 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
             <Linha k="NF" v={p.numero_nf} />
             <Linha k="Solicitado por" v={[p.criado_por_nome || p.criado_por, p.data_criacao ? data(p.data_criacao) : null].filter(Boolean).join(' · ')} />
             <Linha k="Reprocessos" v={p.reprocessos > 0 ? `${p.reprocessos} (ver histórico)` : null} />
+            <Linha k="Devolução" v={p.status_compra === DEVOLVIDA ? (p.motivo_devolucao || '—') : null} />
             <Linha k="Descarte" v={p.status_compra === 'Descartada' ? `${p.motivo_descarte || '—'}${p.descartado_por_nome ? ` — ${p.descartado_por_nome}` : ''}` : null} />
           </div>
           {errosLeitura.length > 0 && (
@@ -1456,9 +1459,18 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     const atual = p.status_compra ?? '';
     if (!destino || destino === atual) return;
     const gestor = podeGerirCompras(currentUser);
+    if (destino === DEVOLVIDA) {
+      if (!podeDevolverAoSolicitante(p, gestor)) { alert(gestor ? 'Só dá para devolver ao solicitante antes da compra (até "Aprovado").' : 'Só Compras, gerentes ou administradores devolvem ao solicitante.'); return; }
+      abrirFluxo('devolver', p); return;
+    }
+    if (atual === DEVOLVIDA) {
+      if (!gestor) { alert('Este pedido está com o solicitante para corrigir. Só o Compras pode retomá-lo antes.'); return; }
+      abrirFluxo('retomar', p); return;
+    }
     if (destino === DESCARTADA) {
       if (atual === 'Recebido') { alert('Uma compra já recebida não pode ser descartada.'); return; }
       if (!gestor && !ehSolicitante(p, currentUser)) { alert('Só Compras, gerentes, administradores ou quem solicitou podem descartar.'); return; }
+      if (!podeCancelarPedido(p, gestor, ehSolicitante(p, currentUser))) { alert('Esta solicitação já foi comprada: quem solicitou não cancela mais por aqui. Fale com o Compras.'); return; }
       abrirFluxo('descartar', p); return;
     }
     if (atual === DESCARTADA) {
@@ -1515,7 +1527,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       return;
     }
     const { error } = await supabase.from('pcp_pedidos_compra')
-      .update({ status_compra: 'Aguardando Aprovação' }).eq('id', p.id);
+      .update({ status_compra: 'Aguardando Aprovação', corrigida_em: null }).eq('id', p.id);
     if (error) { alert('Não foi possível enviar para aprovação: ' + error.message); return; }
     await registrarHistorico(p.id, { tipo: 'avanco', de: 'Em Andamento', para: 'Aguardando Aprovação',
       motivo: `${count} cotação(ões) lançada(s) — aguardando escolha e aprovação da vencedora` }, currentUser);
@@ -1854,7 +1866,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     }
     const { data: pedidoAtual } = await supabase.from('pcp_pedidos_compra').select('*').eq('id', pedidoId).maybeSingle();
     const { error } = await supabase.from('pcp_pedidos_compra')
-      .update({ ...extraUpdates, status_compra: 'Aguardando Aprovação' }).eq('id', pedidoId);
+      .update({ ...extraUpdates, status_compra: 'Aguardando Aprovação', corrigida_em: null }).eq('id', pedidoId);
     if (error) return { error };
     await registrarHistorico(pedidoId, { tipo: 'avanco', de: pedidoAtual?.status_compra || 'Em Andamento', para: 'Aguardando Aprovação',
       motivo: `Vencedora: ${extraUpdates.fornecedor || '—'} (${fmt(extraUpdates.valor_compra)})` }, currentUser);
@@ -2292,13 +2304,16 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
         onClick: () => moverPara(p, PROXIMA_ETAPA[st]), oculto: !PROXIMA_ETAPA[st] || !(gestor || (st === 'Comprado' && currentUser?.perfil === 'Almoxarifado')) },
       { rotulo: `Voltar para ${ETAPA_ANTERIOR[st] || ''} (reprocesso)`, icone: mdiUndoVariant, onClick: () => moverPara(p, ETAPA_ANTERIOR[st]), oculto: !ETAPA_ANTERIOR[st] || !gestor },
       { rotulo: 'Reativar', icone: mdiRestore, onClick: () => moverPara(p, 'Pendente'), oculto: st !== DESCARTADA || !gestor },
-      { rotulo: 'Descartar', icone: mdiCloseCircleOutline, onClick: () => moverPara(p, DESCARTADA), perigo: true,
-        oculto: st === DESCARTADA || st === 'Recebido' || !(gestor || ehSolicitante(p, currentUser)) },
+      { rotulo: 'Devolver ao solicitante', icone: mdiUndoVariant, onClick: () => moverPara(p, DEVOLVIDA), oculto: !podeDevolverAoSolicitante(p, gestor) },
+      { rotulo: 'Retomar sem correção', icone: mdiArrowRight, onClick: () => moverPara(p, 'Em Andamento'), oculto: st !== DEVOLVIDA || !gestor },
+      { rotulo: 'Cancelar um item', icone: mdiCloseCircleOutline, onClick: () => abrirFluxo('cancelar_item', p), perigo: true, oculto: !podeCancelarItem(p, gestor, ehSolicitante(p, currentUser)) },
+      { rotulo: gestor ? 'Descartar' : 'Cancelar solicitação', icone: mdiCloseCircleOutline, onClick: () => moverPara(p, DESCARTADA), perigo: true,
+        oculto: !podeCancelarPedido(p, gestor, ehSolicitante(p, currentUser)) },
     ];
   };
 
   const total = pedidos.length;
-  const kpis = [...ETAPAS_COMPRA, DESCARTADA].map(s => ({
+  const kpis = [...ETAPAS_COMPRA, DEVOLVIDA, DESCARTADA].map(s => ({
     label: s, n: pedidos.filter(p=>p.status_compra===s).length, cor: COR[s],
   }));
 
@@ -2435,6 +2450,8 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
           <Selo familia={FAMILIA_COMPRA[p.status_compra ?? ''] || 'neutro'}>{p.status_compra||'—'}</Selo>
           {p.reprocessos > 0 && <div className="acn-cmp-sub"><Selo familia="atencao" ponto={false} title="Voltou de etapa — veja o motivo no Resumo">Reprocesso nº {p.reprocessos}</Selo></div>}
           {p.status_compra === DESCARTADA && p.motivo_descarte && <div className="acn-ajuda acn-cmp-motivo" title={p.motivo_descarte}>{String(p.motivo_descarte).slice(0,60)}</div>}
+          {p.status_compra === DEVOLVIDA && p.motivo_devolucao && <div className="acn-ajuda acn-cmp-motivo" title={p.motivo_devolucao}>Devolvida: {String(p.motivo_devolucao).slice(0,60)}</div>}
+          {temMarcaDeCorrigido(p) && <div className="acn-cmp-sub"><Selo familia="ok" ponto={false} title="Corrigido pelo solicitante e devolvido ao Compras">Corrigido</Selo></div>}
           {p.numero_oc && (
             <div className="acn-cmp-sub">
               <span className="acn-mono acn-cmp-oc acn-prod-ic" title="Ordem de Compra">
@@ -2558,7 +2575,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
             itens={[{ id:'tabela', rotulo:'Tabela', icone: mdiTableLarge }, { id:'kanban', rotulo:'Kanban', icone: mdiViewColumnOutline }]} />
           <select className="acn-input acn-cmp-filtro-status" value={filtro} onChange={e=>setFiltro(e.target.value)} aria-label="Status">
             <option value="">Todos os status</option>
-            {[...ETAPAS_COMPRA, DESCARTADA].map(s=><option key={s}>{s}</option>)}
+            {[...ETAPAS_COMPRA, DEVOLVIDA, DESCARTADA].map(s=><option key={s}>{s}</option>)}
           </select>
         </div>
       </div>
@@ -2645,9 +2662,11 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                     </div>
                     <SeloOrigemCompra p={p} />
                     <VinculoLinkCompra p={p} compacto />
-                    {(p.reprocessos > 0 || p.status_compra === DESCARTADA) && (
+                    {(p.reprocessos > 0 || p.status_compra === DESCARTADA || p.status_compra === DEVOLVIDA || temMarcaDeCorrigido(p)) && (
                       <div className="acn-cmp-card-selos">
                         {p.reprocessos > 0 && <Selo familia="atencao" ponto={false}>Reprocesso nº {p.reprocessos}</Selo>}
+                        {temMarcaDeCorrigido(p) && <Selo familia="ok" ponto={false} title="O solicitante corrigiu o pedido e o devolveu ao Compras">Corrigido pelo solicitante</Selo>}
+                        {p.status_compra === DEVOLVIDA && p.motivo_devolucao && <span className="acn-ajuda" title={p.motivo_devolucao}>{String(p.motivo_devolucao).slice(0,70)}</span>}
                         {p.status_compra === DESCARTADA && p.motivo_descarte && <span className="acn-ajuda" title={p.motivo_descarte}>{String(p.motivo_descarte).slice(0,70)}</span>}
                       </div>
                     )}
@@ -2998,10 +3017,10 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                     ) : (
                       <div className="acn-fraco">Nenhuma aprovação pendente no momento.</div>
                     )}
-                    {nivelAtivo && (ehSolicitante(modalCotacoes, currentUser) || podeGerirCompras(currentUser)) && (
+                    {nivelAtivo && podeCancelarPedido(modalCotacoes, podeGerirCompras(currentUser), ehSolicitante(modalCotacoes, currentUser)) && (
                       <div className="acn-cmp-mesa-descartar">
                         <span className="acn-ajuda acn-cmp-mesa-dica">A compra não é mais necessária? Quem solicitou pode descartar em vez de aguardar a aprovação.</span>
-                        <Botao pequeno variante="perigo-sec" icone={mdiCloseCircleOutline} onClick={()=>{ const p = modalCotacoes; setModalCotacoes(null); abrirFluxo('descartar', p); }}>Descartar solicitação</Botao>
+                        <Botao pequeno variante="perigo-sec" icone={mdiCloseCircleOutline} onClick={()=>{ const p = modalCotacoes; setModalCotacoes(null); abrirFluxo('descartar', p); }}>{podeGerirCompras(currentUser) ? 'Descartar solicitação' : 'Cancelar solicitação'}</Botao>
                       </div>
                     )}
                     {historico.length > 0 && (
@@ -3241,6 +3260,9 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       )}
       {modalFluxo?.tipo === 'voltar' && <ModalVoltarEtapa pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)} onFeito={()=>{ setModalFluxo(null); setFiltro(''); load(); }} />}
       {modalFluxo?.tipo === 'descartar' && <ModalDescartar pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)} onFeito={()=>{ setModalFluxo(null); load(); }} />}
+      {modalFluxo?.tipo === 'devolver' && <ModalDevolver pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)} onFeito={()=>{ setModalFluxo(null); load(); }} />}
+      {modalFluxo?.tipo === 'retomar' && <ModalCorrigirDevolucao pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)} onFeito={()=>{ setModalFluxo(null); setFiltro(''); load(); }} />}
+      {modalFluxo?.tipo === 'cancelar_item' && <ModalCancelarItem pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)} onFeito={(d)=>{ setModalFluxo(null); if (d) alert(frasePosCancelamentoDeItem(d)); load(); }} />}
       {modalFluxo?.tipo === 'reativar' && <ModalReativar pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)} onFeito={()=>{ setModalFluxo(null); load(); }} />}
       {modalFluxo?.tipo === 'iniciar' && <ModalIniciarCotacao pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)} onFeito={()=>{ setModalFluxo(null); setFiltro(''); load(); }} />}
       {modalFluxo?.tipo === 'confirmar' && <ModalConfirmarCompra pedido={modalFluxo.pedido} onClose={()=>setModalFluxo(null)} onConfirmar={confirmarCompra} />}

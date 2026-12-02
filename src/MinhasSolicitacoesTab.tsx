@@ -12,12 +12,20 @@
 // O que entra: compras (pcp_pedidos_compra), demandas para setores (demandas_avulsas e demandas_setoriais,
 // inclusive as abertas a partir de uma OP) e pedidos de análise (analise_solicitacoes, de Licitações/CRM).
 // Só leitura: para agir, o botão leva ao módulo certo (hoje, a compra abre no Compras).
+//
+// 02/12/2026 (pedido do usuário): (1) aba "Devolvidas": o Compras devolve o pedido com um motivo e quem pediu corrige aqui e devolve ao Compras;
+// (2) quem pediu cancela a compra (o pedido inteiro ou só um item) em qualquer etapa até "Aprovado"; (3) entram também as demandas em que a pessoa
+// foi marcada como participante (envolvida) por quem as abriu, só para acompanhar: não se cancela demanda de outra pessoa por aqui.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { bancoMencoes as supabase } from './banco';
+import { bancoMencoes as supabase, bancoCompras } from './banco';
+import { useAbaNoEndereco } from './AbaNoEndereco';
+import type { Livre } from './LivreTipos';
+import type { PedidoCompra } from './PedidoCompraTipo';
+import { DEVOLVIDA, podeCancelarPedido, podeCancelarItem, solicitanteAindaCancela, frasePosCancelamentoDeItem } from './ComprasDevolucao';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import Icone from './Icone';
-import { Botao, Chips, Selo, Faixa, diaBR, type Familia } from './Interface';
+import { Botao, Chips, Selo, Faixa, Abas, MenuAcoes, diaBR, type Familia } from './Interface';
 import { lerEntregas, entregasDoPedido, temEntrega } from './ComprasEntregas';
 import { PrevisaoDoPedido } from './ComprasEntregasView';
 import { abrirVinculo, TIPO_LABEL } from './VinculoPicker';
@@ -34,6 +42,12 @@ import { mdiClipboardListOutline, mdiCartOutline, mdiClipboardTextOutline, mdiMa
 
 const LIMITE = 300;
 
+// as janelas de corrigir e cancelar moram no ComprasFluxo (grande): só baixam quando a pessoa clica
+const ModalCancelarSolicitacao = React.lazy(() => import('./ComprasFluxo').then(m => ({ default: m.ModalDescartar })));
+const ModalCancelarItem = React.lazy(() => import('./ComprasFluxo').then(m => ({ default: m.ModalCancelarItem })));
+const ModalCorrigirDevolucao = React.lazy(() => import('./ComprasFluxo').then(m => ({ default: m.ModalCorrigirDevolucao })));
+const ModalEditarSolicitacao = React.lazy(() => import('./ComprasFluxo').then(m => ({ default: m.ModalEditarSolicitacao })));
+
 // % e _ são curingas do ilike: o e-mail "ana_silva@x.com" casaria com "anaXsilva@x.com" — escapa, e depois confere igualdade exata
 const escaparLike = (t: string) => String(t).replace(/[\\%_]/g, m => '\\' + m);
 
@@ -43,7 +57,7 @@ const TIPO_FAMILIA: Record<string, Familia> = { compra: 'marca', demanda: 'info'
 // Compra: a mesma régua do quadro do Compras — Recebido e Descartada encerram
 const COMPRA_FAMILIA: Record<string, string> = {
   'Pendente': 'atencao', 'Em Andamento': 'info', 'Aguardando Aprovação': 'marca', 'Aprovado': 'info',
-  'Comprado': 'ok', 'Recebido': 'ok', 'Descartada': 'erro',
+  'Comprado': 'ok', 'Recebido': 'ok', 'Descartada': 'erro', 'Devolvida': 'erro',
 };
 const demandaAberta = (st: string) => !/conclu|cancel/i.test(String(st || ''));
 const demandaFamilia = (st: string) => {
@@ -68,6 +82,9 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
   const [busca, setBusca] = useState('');
   const [ver, setVer] = useState<any>(null);
   const [truncou, setTruncou] = useState(false);
+  const [aba, setAba] = useAbaNoEndereco({ tela: 'minhas_solicitacoes' });
+  const [acao, setAcao] = useState<{ tipo: 'cancelar' | 'item' | 'corrigir' | 'editar'; pedido: PedidoCompra } | null>(null);
+  const [abrindo, setAbrindo] = useState('');
 
   const email = String(currentUser?.email || '').trim().toLowerCase();
   const nome = String(currentUser?.nome || '').trim();
@@ -78,9 +95,12 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
     if (!email) { setItens([]); setErros(['Seu usuário não tem e-mail cadastrado, então não consigo achar o que você pediu.']); setCarregando(false); return; }
     const padrao = escaparLike(email);
     const meu = (x: any) => String(x?.criado_por || '').trim().toLowerCase() === email;
-    const [c, da, ds, an] = await Promise.all([
+    // participante = alguém marcou esta pessoa como envolvida na demanda (a lista `membros` guarda o e-mail e, nas marcações novas, o ID da pessoa)
+    const idPessoa = String(currentUser?.id || '');
+    const colunasDaDemanda = 'id,titulo,descricao,setor,status,prioridade,prazo,criado_em,atualizado_em,responsavel_nome,vinculo_tipo,vinculo_id,vinculo_descricao,vinculos,itens,informacoes,motivo_cancelamento,cancelada_em,cancelada_por,criado_por,criado_por_nome,observacoes,centro_custo,pintura,pintura_tipo,membros,pagamento_terceiro,etapas,data_inicio,data_fim';
+    const [c, da, ds, an, pe, pi] = await Promise.all([
       supabase.from('pcp_pedidos_compra')
-        .select('id,numero_pedido,descricao_material,quantidade,status_compra,comprador_nome,fornecedor,valor_compra,prazo_entrega,data_prevista_recebimento,data_criacao,ultima_movimentacao_em,vinculo_tipo,vinculo_descricao,opl,numero_oc,centro_custo,motivo_descarte,reprocessos,observacoes_compra,itens,criado_por,criado_por_nome,criado_por_setor,link_url,observacoes,data_recebimento_real,forma_recebimento,coletado_em,vencedoras,vencedora_id,tem_divergencia')
+        .select('id,numero_pedido,descricao_material,quantidade,status_compra,comprador_nome,fornecedor,valor_compra,prazo_entrega,data_prevista_recebimento,data_criacao,ultima_movimentacao_em,vinculo_tipo,vinculo_descricao,opl,numero_oc,centro_custo,motivo_descarte,reprocessos,observacoes_compra,itens,criado_por,criado_por_nome,criado_por_setor,link_url,observacoes,data_recebimento_real,forma_recebimento,coletado_em,vencedoras,vencedora_id,tem_divergencia,status_antes_devolucao,motivo_devolucao,devolvida_em,corrigida_em')
         .ilike('criado_por', padrao).order('data_criacao', { ascending: false }).limit(LIMITE),
       supabase.from('demandas_avulsas')
         .select('id,titulo,descricao,setor,status,prioridade,prazo,criado_em,atualizado_em,responsavel_nome,vinculo_tipo,vinculo_id,vinculo_descricao,vinculos,itens,informacoes,motivo_cancelamento,cancelada_em,cancelada_por,criado_por,criado_por_nome,observacoes,centro_custo,pintura,pintura_tipo,membros,pagamento_terceiro,etapas,data_inicio,data_fim')
@@ -91,6 +111,8 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
       supabase.from('analise_solicitacoes')
         .select('id,origem,origem_titulo,origem_numero,status,criado_por,criado_em,cancelada_em,cancelada_por,motivo_cancelamento,analise_setores(setor,status,analisado_em,analisado_por)')
         .in('criado_por', [nome, email].filter(Boolean)).order('criado_em', { ascending: false }).limit(LIMITE),
+      supabase.from('demandas_avulsas').select(colunasDaDemanda).contains('membros', [{ email }]).order('criado_em', { ascending: false }).limit(LIMITE),
+      idPessoa ? supabase.from('demandas_avulsas').select(colunasDaDemanda).contains('membros', [{ pessoa_id: idPessoa }]).order('criado_em', { ascending: false }).limit(LIMITE) : Promise.resolve({ data: [], error: null }),
     ]);
     const falhas: string[] = [];
     const ler = (r: any, quem: string) => { if (r.error) { falhas.push(`${quem}: ${r.error.message}`); return []; } return r.data || []; };
@@ -98,16 +120,30 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
     if (comprasLidas.erro) falhas.push(`valores das compras: ${comprasLidas.erro}`);
     const comprasLista = comprasLidas.pedidos.filter(meu);
     const avulsas = ler(da, 'demandas').filter(meu);
+    const idsMinhas = new Set(avulsas.map((d: Livre) => d.id));
+    const participando: Livre[] = [];
+    for (const d of [...ler(pe, 'demandas em que você é participante'), ...ler(pi, 'demandas em que você é participante')]) {
+      if (idsMinhas.has(d.id)) continue;   // a mesma demanda vem pelo e-mail e pelo ID
+      idsMinhas.add(d.id); participando.push(d);
+    }
     const setoriais = ler(ds, 'demandas dos setores').filter(meu);
     const analises = ler(an, 'análises');
-    setTruncou([c, da, ds, an].some(r => (r.data || []).length >= LIMITE));
+    setTruncou([c, da, ds, an, pe, pi].some(r => (r.data || []).length >= LIMITE));
+    // quem devolveu a compra e quando: do histórico do pedido (a devolução mais recente de cada uma)
+    const devolucoes: Record<string, { por: string; em: string }> = {};
+    const idsDevolvidas = comprasLista.filter((p: Livre) => p.status_compra === DEVOLVIDA).map((p: Livre) => p.id);
+    if (idsDevolvidas.length) {
+      const h = await bancoCompras.from('pcp_pedidos_compra_historico').select('pedido_id,usuario_nome,criado_em').eq('tipo', 'devolucao').in('pedido_id', idsDevolvidas).order('criado_em', { ascending: false });
+      if (h.error) falhas.push('quem devolveu a compra: ' + h.error.message);
+      else for (const x of h.data || []) if (!devolucoes[x.pedido_id]) devolucoes[x.pedido_id] = { por: x.usuario_nome || 'Compras', em: x.criado_em };
+    }
 
     const lista: any[] = [];
     for (const p of comprasLista) {
       const aberta = !['Recebido', 'Descartada'].includes(p.status_compra);
       lista.push({
         chave: 'c' + p.id, tipo: 'compra', numero: p.numero_pedido, titulo: duasLinhas(p.descricao_material) || p.numero_pedido,
-        resumo: p.vinculo_descricao || p.opl || '', para: 'Compras', situacao: p.status_compra, familia: COMPRA_FAMILIA[p.status_compra] || 'neutro', aberta,
+        resumo: p.vinculo_descricao || p.opl || '', para: 'Compras', situacao: p.status_compra, familia: COMPRA_FAMILIA[p.status_compra] || 'neutro', aberta, devolucao: devolucoes[p.id] || null,
         criadoEm: p.data_criacao, movimentoEm: p.ultima_movimentacao_em || p.data_criacao,
         prazo: p.data_prevista_recebimento || p.prazo_entrega, responsavel: p.comprador_nome, bruto: p,
       });
@@ -116,6 +152,13 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
       lista.push({
         chave: 'a' + d.id, tipo: 'demanda', numero: '', titulo: d.titulo || '(sem título)', resumo: d.vinculo_descricao || primeiraLinha(d.descricao),
         para: d.setor, situacao: d.status, familia: demandaFamilia(d.status), aberta: demandaAberta(d.status),
+        criadoEm: d.criado_em, movimentoEm: d.atualizado_em || d.criado_em, prazo: d.prazo, responsavel: d.responsavel_nome, bruto: d, origemTabela: 'avulsa',
+      });
+    }
+    for (const d of participando) {
+      lista.push({
+        chave: 'p' + d.id, tipo: 'demanda', numero: '', titulo: d.titulo || '(sem título)', resumo: d.vinculo_descricao || primeiraLinha(d.descricao),
+        para: d.setor, situacao: d.status, familia: demandaFamilia(d.status), aberta: demandaAberta(d.status), participante: true, aberta_por: d.criado_por_nome || d.criado_por,
         criadoEm: d.criado_em, movimentoEm: d.atualizado_em || d.criado_em, prazo: d.prazo, responsavel: d.responsavel_nome, bruto: d, origemTabela: 'avulsa',
       });
     }
@@ -139,7 +182,7 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
     }
     lista.sort((x, y) => String(y.movimentoEm || '').localeCompare(String(x.movimentoEm || '')));
     setItens(lista); setErros(falhas); setCarregando(false);
-  }, [email, nome]);
+  }, [email, nome, currentUser?.id]);
 
   useEffect(() => { carregar(); }, [carregar]);
 
@@ -155,18 +198,76 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
   ), [itens, tipo, situacao, busca]);
 
   const emAberto = itens.filter(i => i.aberta).length;
+  const devolvidas = useMemo(() => itens.filter(i => i.tipo === 'compra' && i.situacao === DEVOLVIDA), [itens]);
+
+  // lê o pedido inteiro na hora (as janelas do Compras precisam de todas as colunas e do valor) e abre a janela pedida
+  const abrirAcao = async (tipo: 'cancelar' | 'item' | 'corrigir' | 'editar', item: Livre) => {
+    setAbrindo(item.chave + tipo);
+    const { data, error } = await supabase.from('pcp_pedidos_compra').select('*').eq('id', item.bruto.id).maybeSingle();
+    if (error || !data) { setAbrindo(''); alert('Não foi possível ler a solicitação: ' + (error?.message || 'ela não foi encontrada') + '. Nada foi alterado.'); return; }
+    const lida = await anexarValoresDosPedidos([data]);
+    setAbrindo('');
+    if (lida.erro) { alert('Não foi possível ler os valores da solicitação: ' + lida.erro + '. Nada foi alterado.'); return; }
+    setAcao({ tipo, pedido: lida.pedidos[0] as PedidoCompra });
+  };
+  const aposAcao = () => { setAcao(null); carregar(); };
+  // o que a pessoa pode fazer com a compra que pediu (a regra é a mesma do banco: até "Aprovado"; devolvida também)
+  const acoesDaCompra = (i: Livre) => {
+    if (i.tipo !== 'compra') return [];
+    const p = i.bruto;
+    return [
+      { rotulo: 'Corrigir e devolver ao Compras', onClick: () => abrirAcao('corrigir', i), oculto: p.status_compra !== DEVOLVIDA },
+      { rotulo: 'Editar solicitação', onClick: () => abrirAcao('editar', i), oculto: !solicitanteAindaCancela(p) },
+      { rotulo: 'Cancelar um item', onClick: () => abrirAcao('item', i), perigo: true, oculto: !podeCancelarItem(p, false, true) },
+      { rotulo: 'Cancelar solicitação', onClick: () => abrirAcao('cancelar', i), perigo: true, oculto: !podeCancelarPedido(p, false, true) },
+    ];
+  };
 
   return (
     <div>
       <div className="sec-card">
         <div className="sec-hdr">
-          <span className="acn-cab-titulo"><Icone path={mdiClipboardListOutline} size={16} /> Minhas solicitações ({visiveis.length})</span>
+          <span className="acn-cab-titulo"><Icone path={mdiClipboardListOutline} size={16} /> Minhas solicitações ({aba === 'devolvidas' ? devolvidas.length : visiveis.length})</span>
           <div className="acn-cab-filtros">
             <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
           </div>
         </div>
         <div className="sec-body">
-          <div className="acn-ajuda">Só o que <strong>você</strong> pediu: demandas para os setores, compras e análises. {emAberto ? `${emAberto} em aberto.` : 'Nada em aberto.'}</div>
+          <Abas ativa={aba} onChange={setAba} itens={[
+            { id: 'solicitacoes', rotulo: 'Solicitações' },
+            { id: 'devolvidas', rotulo: 'Devolvidas', contagem: devolvidas.length || null, titulo: 'Compras que o Compras devolveu para você corrigir' },
+          ]} />
+          {aba === 'devolvidas' ? <>
+            <div className="acn-ajuda">Compras que o Compras devolveu para você corrigir. Ajuste o pedido e devolva: ele volta para a fila do Compras com a marca "Corrigido pelo solicitante", mantendo as cotações já feitas dos itens que ficam.</div>
+            {erros.map((e, i) => <Faixa key={i} tom="erro">Não foi possível ler: {e}. A lista pode estar incompleta.</Faixa>)}
+            {carregando ? <div className="acn-empty">Carregando…</div> : devolvidas.length === 0 ? (
+              erros.length ? null : <div className="acn-empty">Nenhuma solicitação devolvida. Quando o Compras devolver uma, ela aparece aqui.</div>
+            ) : devolvidas.map(i => (
+              <div key={i.chave} className="acn-ms-devolvida">
+                <div className="acn-ms-devolvida-cab">
+                  <strong className="acn-forte">{i.numero ? i.numero + ' · ' : ''}{i.titulo}</strong>
+                  <Selo familia="erro">Devolvida</Selo>
+                </div>
+                <Faixa tom="erro">
+                  <strong>Motivo da devolução:</strong> {i.bruto.motivo_devolucao || 'não informado'}
+                  {i.devolucao ? <span className="acn-fraco"> — {i.devolucao.por}, {dh(i.devolucao.em)}</span> : i.bruto.devolvida_em ? <span className="acn-fraco"> — {dh(i.bruto.devolvida_em)}</span> : null}
+                </Faixa>
+                <div className="acn-acoes-linha quebra">
+                  <Botao variante="primario" disabled={!!abrindo} onClick={() => abrirAcao('editar', i)}>{abrindo === i.chave + 'editar' ? 'Abrindo…' : 'Editar solicitação'}</Botao>
+                  <Botao variante="primario" disabled={!!abrindo} onClick={() => abrirAcao('corrigir', i)}>{abrindo === i.chave + 'corrigir' ? 'Abrindo…' : 'Corrigir e devolver ao Compras'}</Botao>
+                  {podeCancelarItem(i.bruto, false, true) && <Botao variante="perigo-sec" disabled={!!abrindo} onClick={() => abrirAcao('item', i)}>Cancelar um item</Botao>}
+                  <Botao variante="perigo-sec" disabled={!!abrindo} onClick={() => abrirAcao('cancelar', i)}>Cancelar solicitação</Botao>
+                  <Botao onClick={() => setVer(i)}>Ver</Botao>
+                </div>
+              </div>
+            ))}
+          </> : <>
+          {devolvidas.length > 0 && (
+            <Faixa tom="erro" acao={<Botao pequeno onClick={() => setAba('devolvidas')}>Ver devolvidas</Botao>}>
+              {devolvidas.length === 1 ? 'Uma compra sua foi devolvida pelo Compras' : `${devolvidas.length} compras suas foram devolvidas pelo Compras`} e espera sua correção.
+            </Faixa>
+          )}
+          <div className="acn-ajuda">O que <strong>você</strong> pediu: demandas para os setores, compras e análises, mais as demandas em que alguém marcou você como participante. {emAberto ? `${emAberto} em aberto.` : 'Nada em aberto.'}</div>
 
           <div className="acn-ms-filtros">
             <label className="acn-ms-busca">
@@ -205,6 +306,7 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
                       <td><Selo familia={TIPO_FAMILIA[i.tipo]} ponto={false}>{TIPO_ROTULO[i.tipo]}</Selo></td>
                       <td className="acn-texto-longo">
                         <strong className="acn-forte">{i.numero ? i.numero + ' · ' : ''}{i.titulo}</strong>
+                        {i.participante && <div><Selo familia="info" ponto={false} title={i.aberta_por ? 'Aberta por ' + i.aberta_por : undefined}>Você é participante{i.aberta_por ? ' · aberta por ' + i.aberta_por : ''}</Selo></div>}
                         {i.resumo && <div className="acn-fraco">{i.resumo}</div>}
                       </td>
                       <td>{i.para || '—'}{i.responsavel && <div className="acn-fraco">{i.responsavel}</div>}</td>
@@ -212,17 +314,27 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
                       <td className="acn-nowrap">{dh(i.criadoEm)}</td>
                       <td className="acn-nowrap">{dh(i.movimentoEm)}</td>
                       <td className="acn-nowrap">{i.prazo ? diaBR(String(i.prazo).length > 10 && /T/.test(String(i.prazo)) ? i.prazo : String(i.prazo).slice(0, 10)) : '—'}</td>
-                      <td><div className="acn-acoes-linha"><Botao pequeno onClick={() => setVer(i)}>Ver</Botao></div></td>
+                      <td><div className="acn-acoes-linha">
+                        <Botao pequeno onClick={() => setVer(i)}>Ver</Botao>
+                        {acoesDaCompra(i).some(a => !a.oculto) && <MenuAcoes itens={acoesDaCompra(i)} rotulo="Corrigir ou cancelar" />}
+                      </div></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
+          </>}
         </div>
       </div>
 
       {ver && <JanelaSolicitacao item={ver} verValores={verValores} solicitante={nome} currentUser={currentUser} onClose={() => setVer(null)} />}
+      <React.Suspense fallback={null}>
+        {acao?.tipo === 'cancelar' && <ModalCancelarSolicitacao pedido={acao.pedido} currentUser={currentUser} onClose={() => setAcao(null)} onFeito={aposAcao} />}
+        {acao?.tipo === 'item' && <ModalCancelarItem pedido={acao.pedido} currentUser={currentUser} onClose={() => setAcao(null)} onFeito={(d) => { if (d) alert(frasePosCancelamentoDeItem(d)); aposAcao(); }} />}
+        {acao?.tipo === 'corrigir' && <ModalCorrigirDevolucao pedido={acao.pedido} currentUser={currentUser} onClose={() => setAcao(null)} onFeito={aposAcao} />}
+        {acao?.tipo === 'editar' && <ModalEditarSolicitacao pedido={acao.pedido} currentUser={currentUser} semRemoverItens={acao.pedido.status_compra !== 'Pendente'} onClose={() => setAcao(null)} onFeito={aposAcao} />}
+      </React.Suspense>
     </div>
   );
 }
@@ -430,6 +542,8 @@ function JanelaSolicitacao({ item, verValores, solicitante, currentUser, onClose
             <Campo rot="Recebida em">{diaDe(b.data_recebimento_real)}</Campo>
             <Campo rot="Voltou para refazer">{b.reprocessos ? `${b.reprocessos} vez(es)` : null}</Campo>
             <Campo rot="Motivo do descarte">{txt(b.motivo_descarte)}</Campo>
+            <Campo rot="Motivo da devolução">{b.status_compra === DEVOLVIDA ? txt(b.motivo_devolucao) : null}</Campo>
+            <Campo rot="Corrigida e devolvida ao Compras">{b.corrigida_em && ['Pendente', 'Em Andamento'].includes(b.status_compra) ? dh(b.corrigida_em) : null}</Campo>
           </>)}
 
           {avulsa && (<>
