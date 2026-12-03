@@ -41,7 +41,7 @@ async function lerLinhas(t: Tabela, ids: string[], todos = false) {
 }
 
 /** Recoloca os campos de dinheiro numa linha, a partir da linha da tabela nova (indefinida = pessoa sem direito ou valor nunca informado → nulo). */
-function comValores(t: Tabela, linha: any, guardada: any) {
+function comValores(t: Tabela, linha: any, guardada: Livre | null | undefined) {
   if (!linha) return linha;
   const novo = { ...linha };
   for (const c of t.campos) if (c in linha) novo[c] = guardada?.[c] ?? null;

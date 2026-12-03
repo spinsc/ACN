@@ -34,7 +34,7 @@ export function PainelDepartamentosCompras() {
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
   const [form, setForm] = useState({ ...VAZIO });
-  const [editando, setEditando] = useState<any>(null);
+  const [editando, setEditando] = useState<Livre | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const trava = useRef(false);   // vale desde o primeiro clique (o estado só chega no desenho seguinte)

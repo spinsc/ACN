@@ -105,8 +105,8 @@ function posicaoDoOffset(root: Node, offset: number): { node: Node; offset: numb
 export default function RichTextInput({
   value, onChange, placeholder, style, className, minHeight = 60, singleLine = false, disabled = false, mencoes = false,
 }: Livre) {
-  const editorRef = useRef<any>(null);
-  const corRef = useRef<any>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const corRef = useRef<HTMLInputElement>(null);
   const savedRangeRef = useRef<Range | null>(null);
   const [toolbar, setToolbar] = useState<{ x: number; y: number } | null>(null);
 
@@ -117,7 +117,7 @@ export default function RichTextInput({
   const [sugestoes, setSugestoes] = useState<Livre[]>([]);
   const [showDrop, setShowDrop] = useState(false);
   const [dropStyle, setDropStyle] = useState<React.CSSProperties>({});
-  const dropRef = useRef<any>(null);
+  const dropRef = useRef<HTMLDivElement>(null);
   const atRangeRef = useRef<Range | null>(null); // do '@' até o cursor atual (o que será substituído)
 
   useEffect(() => {

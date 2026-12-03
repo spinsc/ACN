@@ -17,12 +17,13 @@ import { useEffect, useRef } from 'react';
 import { aoMudarEndereco, enderecoAtual, irParaEndereco, temPassoAnterior, voltarUmPasso } from './EnderecoDoNavegador';
 import { ehCodigoInterno, mesmaChave, montarEndereco, montarEnderecoComFiltros, montarEnderecoDoRegistroDaTela, normalizarChave, registroDaTelaNoEndereco, registroDoEndereco, type TipoDeRegistroDaTela } from './Rotas';
 import { copiarTexto } from './CopiarTexto';
+import type { Livre } from './LivreTipos';
 
 /** O resultado de ler um registro pelo código: `erro` preenchido = a leitura falhou; os dois vazios = não achou (não existe ou a pessoa não lê). */
 export type LeituraDoRegistro = { registro: any | null; erro: string };
 
 /** Transforma uma consulta do banco (`.maybeSingle()`) no resultado do gancho. Leitura recusada é `erro`, nunca "não achei". */
-export async function lerPorCodigo(consulta: PromiseLike<{ data: unknown; error: any }>): Promise<LeituraDoRegistro> {
+export async function lerPorCodigo(consulta: PromiseLike<{ data: unknown; error: Livre | null }>): Promise<LeituraDoRegistro> {
   try {
     const { data, error } = await consulta;
     if (error) return { registro: null, erro: String(error.message || 'sem resposta') };

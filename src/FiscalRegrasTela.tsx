@@ -17,18 +17,19 @@ import { OPCOES_TIPO_ORGAO, OPCOES_INDICADOR_IE, ORIGENS_FISCAIS } from './Fisca
 import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 import type { Livre } from './LivreTipos';
+import type { ReactNode } from 'react';
 
 const nomeDaOperacao = (id: string) => ORIGENS_DE_NOTA.find(o => o.id === id)?.origem || id;
 const dataBR = (iso: string) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
 const SITUACAO: Record<string, { rotulo: string; familia: Familia }> = { rascunho: { rotulo: 'Rascunho', familia: 'atencao' }, aprovada: { rotulo: 'Vigente', familia: 'ok' }, substituida: { rotulo: 'Substituída', familia: 'neutro' } };
 
-const Campo = ({ id, rotulo, largo = false, dica = undefined, children }: { id: string; rotulo: string; largo?: boolean; dica?: string; children?: any }) => (
+const Campo = ({ id, rotulo, largo = false, dica = undefined, children }: { id: string; rotulo: string; largo?: boolean; dica?: string; children: ReactNode }) => (
   <div className={'acn-fcad-campo' + (largo ? ' acn-fcad-largo' : '')}>
     <label className="acn-label" htmlFor={id}>{rotulo}</label>{children}{dica && <p className="acn-fcad-dica">{dica}</p>}
   </div>
 );
 /** A moldura de janela (a mesma do resto dos cadastros; copiada aqui para esta tela não depender da tela que a hospeda). */
-function Janela({ titulo, onClose, children, rodape }: { titulo?: string; onClose: () => void; children?: any; rodape?: any }) {
+function Janela({ titulo, onClose, children, rodape }: { titulo?: string; onClose: () => void; children: ReactNode; rodape?: any }) {
   return (
     <div className="modal-overlay">
       <div className="modal-box acn-modal-cadastro acn-fcad-box" role="dialog" aria-label={titulo}>
@@ -41,7 +42,7 @@ function Janela({ titulo, onClose, children, rodape }: { titulo?: string; onClos
 }
 
 // ═══ A janela de uma regra ═══════════════════════════════════════════════════════════════════
-function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }: { regra?: any; versao?: any; emitentes?: any; currentUser: UsuarioLogado; onClose: () => void; aoSalvar?: any }) {
+function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }: { regra: Livre; versao: Livre; emitentes: Livre; currentUser: UsuarioLogado; onClose: () => void; aoSalvar?: any }) {
   const [form, setForm] = useState(() => formDaRegra(regra));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -113,7 +114,7 @@ function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }
 
 // ═══ O simulador ═════════════════════════════════════════════════════════════════════════════
 const CONTEXTO_VAZIO = { emitente: '', tipo_operacao: '', destino: '', tipo_orgao: '', indicador_ie: '', ncm: '', origem_fiscal: '', monofasico: '' };
-function Simulador({ regras, emitentes, versao }: { regras?: any; emitentes?: any; versao?: any }) {
+function Simulador({ regras, emitentes, versao }: { regras: Livre[]; emitentes: Livre; versao: Livre }) {
   const [ctx, setCtx] = useState(CONTEXTO_VAZIO);
   const set = (k: string, v: string) => setCtx(c => ({ ...c, [k]: v }));
   const escolha = useMemo(() => escolherRegra({ ...ctx, origem_fiscal: ctx.origem_fiscal === '' ? null : Number(ctx.origem_fiscal), monofasico: ctx.monofasico || null }, regras), [ctx, regras]);
@@ -160,7 +161,7 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
   const [emitentes, setEmitentes] = useState<Livre[]>([]);
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const [rg, setRg] = useState<Record<string, any>>({ id: null, regras: [], base: null, erro: '', lendo: false });
-  const [janela, setJanela] = useState<any>(null);   // { regra } (regra null = nova)
+  const [janela, setJanela] = useState<Livre | null>(null);   // { regra } (regra null = nova)
   const [aviso, setAviso] = useState<{ tom: Tom; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
 

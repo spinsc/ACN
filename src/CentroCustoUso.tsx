@@ -78,7 +78,7 @@ const pctTexto = (p: unknown) => String(p).replace('.', ',');
 
 /** Faixa de aviso sob o seletor de centro. SÓ AVISA: a compra segue normalmente. Sem orçamento, abaixo de 80% ou com leitura falhando: não mostra nada. */
 export function AvisoSaldoCentro({ centroId }: { centroId: string | null }) {
-  const [aviso, setAviso] = useState<any>(null);
+  const [aviso, setAviso] = useState<Livre | null>(null);
   useEffect(() => {
     let vivo = true;
     setAviso(null);

@@ -43,7 +43,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 
 // ─── Upload inline de anexos (pós-criação da OP) ─────────────────────────────
-function UploadAnexosInline({ oplId, oplNumero, currentUser }: { oplId?: any; oplNumero?: any; currentUser: UsuarioLogado }) {
+function UploadAnexosInline({ oplId, oplNumero, currentUser }: { oplId: string; oplNumero: string; currentUser: UsuarioLogado }) {
   const [arquivos, setArquivos] = useState<{nome:string;url:string}[]>([]);
   const [uploading, setUploading] = useState(false);
   // 7.x (14/10/2026): arquivo que não subiu (ou que subiu e não foi registrado na OP) aparecia como se nada tivesse acontecido, ou pior, como "✅" na lista
@@ -212,7 +212,7 @@ interface Props {
   onClose:           () => void;
   onSaved?:          (record: any, tipo: 'op' | 'os') => void;
   currentUser:       any;
-  crmCard?:          any; // card CRM para pré-preenchimento e vínculo
+  crmCard?:          Livre | null; // card CRM para pré-preenchimento e vínculo
   // 03/11/2026 (aba Vendas do Telecom): o que a OP já vem escolhida (ex.: tipo Rádio e fluxo de envio de material). Vale por cima dos dados do card e abaixo do prefill de licitação; sem isto o modal abre como sempre.
   padroes?:          unknown;
 }
@@ -286,7 +286,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   // (e libera carregar os itens da formação oficial); sem PV, o número da OP é digitado.
   const [semPv, setSemPv]         = useState(false);
   const [pvAchados, setPvAchados] = useState<Livre[] | null>(null);   // null = ainda não buscou
-  const [pvCard, setPvCard]       = useState<any>(null);
+  const [pvCard, setPvCard]       = useState<Livre | null>(null);
   // 7.x (14/10/2026): leitura do CRM que falha parecia "PV não encontrado" e a OP saía sem vínculo; agora o erro aparece, com "Tentar de novo", e barra o salvar
   const [pvErro, setPvErro]       = useState<string | null>(null);
   const [tentativaPv, setTentativaPv] = useState(0);
@@ -330,7 +330,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   const grupoDaUnidade = (i: number) => (ehFluxoMisto ? grupos[unidadesDosGrupos(grupos)[i]?.grupo] : null);
   const unidadeSoEnvio = (i: number) => grupoEhDeEnvio(grupoDaUnidade(i));
   const mostraVeiculoDaUnidade = (i: number) => (ehFluxoMisto ? modoDoVeiculoDoTipo(form.tipo_projeto, modosPorFluxo[grupoDaUnidade(i)?.fluxo!]?.modo) !== 'oculto' : mostraVeiculo);
-  const [savedOp, setSavedOp] = useState<any>(null); // passo 2: documentos
+  const [savedOp, setSavedOp] = useState<Livre | null>(null); // passo 2: documentos
 
   // Catálogo de modelos de reboque — cadastrável direto por aqui, fica salvo
   // pra reaproveitar em OPs futuras (tipo_projeto === 'Reboque').
@@ -380,7 +380,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
     // efeito separado que rodava primeiro, e este aqui zerava o formulário logo
     // depois — o prefill nunca chegava na tela (nem o do antigo "Preparar OP").
     if (prefillRef.current === undefined) {
-      let lido: any = null;
+      let lido = null;
       try {
         const bruto = localStorage.getItem('acn_nova_op_prefill');
         if (bruto) { localStorage.removeItem('acn_nova_op_prefill'); lido = JSON.parse(bruto); }
@@ -791,7 +791,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
         // Correção de 07/10/2026 (erro "Could not find the 'criado_por' column of 'sac_ordens_servico'" mostrado à Letícia ao lançar a OS pelo card do CRM):
         // este caminho foi escrito em 23/07 com nomes de coluna que a tabela nunca teve (criado_por, descricao_problema, equipamento, data_prevista) e sem gerar o
         // número da OS; por isso nenhuma OS saiu daqui — as que existem vieram da tela do SAC. Agora grava nas colunas reais e gera o número como o SAC faz.
-        const payloadBase: any = {
+        const payloadBase = {
           tipo_servico:         form.tipo_servico,
           defeito_reclamado:    form.descricao_problema.trim(),
           equipamento_nome:     form.equipamento || null,
@@ -819,7 +819,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           crm_oportunidade_id:  crmCard?.id || null,
         };
         // Se o número sorteado já existir (23505), gera o próximo e tenta de novo, como no SAC.
-        let data: any = null;
+        let data: Livre | null = null;
         for (let tentativa = 0; tentativa < 5; tentativa++) {
           const numero_os = await gerarNumeroOS();
           const r = await supabase.from('sac_ordens_servico').insert([{ ...payloadBase, numero_os }]).select().single();

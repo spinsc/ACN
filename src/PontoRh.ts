@@ -71,7 +71,7 @@ export function diasDoMes(mes: string): string[] {
  * A célula de uma pessoa num dia. Cor = a situação do dia (verde completo, vermelho a ajustar, azul hoje, cinza folga ou abono, vazio sem jornada ou dia que ainda vem);
  * o texto é a hora da primeira entrada (a pessoa que passa o olho já vê quem entrou tarde) e o título é o dia inteiro, para o mouse.
  */
-export function celulaDoDia(dia: string, valores: any, hoje: string): Celula {
+export function celulaDoDia(dia: string, valores: Livre | null | undefined, hoje: string): Celula {
   if (dia > hoje) return { dia, familia: 'vazio', texto: '', titulo: 'Dia que ainda vem' };
   const v = valores || null;
   if (!v) return { dia, familia: 'vazio', texto: '', titulo: ehFimDeSemana(dia) ? 'Fim de semana, sem registro' : 'Sem registro guardado' };
@@ -120,7 +120,7 @@ export const deveBaterPonto = (p: Livre): boolean => !!p?.ativo && !p?.nao_bate_
 export function possivelParNaSecullum(nomeRh: string, soNaSecullum: { nome: string; cpf: string }[]): { nome: string; cpf: string } | null {
   const a = semAcento(nomeRh).split(' ').filter(t => t.length > 2);
   if (!a.length) return null;
-  let melhor: any = null, melhorPontos = 0;
+  let melhor = null, melhorPontos = 0;
   for (const s of soNaSecullum || []) {
     const b = semAcento(s.nome).split(' ').filter(t => t.length > 2);
     const iguais = a.filter(t => b.includes(t)).length;

@@ -68,7 +68,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   const [obs, setObs] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [versaoRespostas, setVersaoRespostas] = useState(0);   // sobe quando as respostas mudam: refaz o aviso de respostas diferentes
-  const [solicitar, setSolicitar] = useState<any>(null);          // { itens }: a janela do pedido de desenvolvimento, por cima desta
+  const [solicitar, setSolicitar] = useState<Livre | null>(null);          // { itens }: a janela do pedido de desenvolvimento, por cima desta
   const emAcao = useRef(false);                                // clique duplo em "Salvar" gravava duas vezes (cuidado da 7.51/7.52)
 
   const selecionadas = ops.filter((o: Livre) => marcadas[o.id]);

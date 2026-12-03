@@ -12,12 +12,13 @@ import { bancoOp as supabase } from './banco';
 import { Botao, Faixa, Selo } from './Interface';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
+import type { ReactNode } from 'react';
 
 const quando = (v: string) => { try { return v ? new Date(v).toLocaleString('pt-BR') : '—'; } catch { return '—'; } };
 const dia = (v: unknown) => (v ? new Date(String(v).slice(0, 10) + 'T12:00').toLocaleDateString('pt-BR') : '—');
 const txt = (v: unknown) => (v == null || String(v).trim() === '' ? '—' : String(v));
 
-function Linha({ rotulo, children }: { rotulo: string; children: any }) {
+function Linha({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return <div className="acn-ajuda"><strong>{rotulo}:</strong> {children}</div>;
 }
 

@@ -12,7 +12,7 @@ import type { Livre } from './LivreTipos';
 
 const quandoBR = (v: string) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR'); };
 
-export default function AvisoPendenciaSanada({ avisos, currentUser, onEntendi }: { avisos?: any; currentUser: UsuarioLogado; onEntendi?: any }) {
+export default function AvisoPendenciaSanada({ avisos, currentUser, onEntendi }: { avisos?: any; currentUser: UsuarioLogado; onEntendi?: (valor: Livre) => void }) {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   if (!avisos?.length) return null;

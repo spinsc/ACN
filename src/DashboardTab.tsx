@@ -755,7 +755,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
   const [globalBuscando, setGlobalBuscando]     = useState(false);
   const [showGlobalRes, setShowGlobalRes]       = useState(false);
   const globalDebounce = useRef<any>(null);
-  const globalBarRef   = useRef<any>(null);
+  const globalBarRef   = useRef<HTMLDivElement>(null);
   const [dark, setDark] = useState(() => localStorage.getItem('acn-dark') === '1');
   const [sidebarOpen, setSidebarOpen]   = useState(false);
   // Celular: busca abre numa faixa abaixo do cabeçalho; nome/senha/sair num menu (ver responsivo.css)

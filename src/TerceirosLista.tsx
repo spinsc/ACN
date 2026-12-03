@@ -37,7 +37,7 @@ function ordenar(lista: any[], ordem: string, mapaTipos: Map<string, Livre>, map
   return c;
 }
 
-export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; servicos?: any; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: boolean; aoAbrir?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any }) {
+export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; servicos: ServicoDeTerceiro[]; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje: string; currentUser: UsuarioLogado; verValor?: boolean; aoAbrir?: any; aoAbrirOrdem?: (valor: string) => void; aoImprimir?: any; aoMover?: any }) {
   const [ordem, setOrdem] = useState('situacao');
   const linhas = useMemo(() => ordenar(servicos, ordem, mapaTipos, mapaPrestadores), [servicos, ordem, mapaTipos, mapaPrestadores]);
   const totais = useMemo(() => {

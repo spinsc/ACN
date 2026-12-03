@@ -65,7 +65,7 @@ const sufixoNum = (opl: Livre) => { const m = (opl || '').match(/\/(\d+)$/); ret
 
 // Unidades do mesmo lote (/01, /02...) na mesma coluna viram UM cartão de lote,
 // como na visão em tabela — antes um lote de 18 enchia a coluna com 18 cartões.
-function agruparLotes(lista: any) {
+function agruparLotes(lista: Livre[]) {
   const feitos = new Set();
   const out = [];
   for (const o of lista) {

@@ -16,9 +16,11 @@ import {
   formatarDocumento, formDoPrestador, salvarPrestador, mudarAtivoDoPrestador, contarServicosDosPrestadores, nomesDosTiposDoPrestador, prestadorFazOTipo,
 } from './TerceirosModelo';
 import type { Livre } from './LivreTipos';
+import type { TipoDeServico } from './TerceirosModelo';
+import type { PrestadorDeTerceiros } from './TerceirosModelo';
 
 /** Janela de cadastro/edição. `aoSalvar(prestador)` recebe o registro gravado (a janela de pedir, na T2, a usa para já escolher o prestador recém-cadastrado). */
-export function ModalPrestador({ prestador = null, existentes, tipos, onClose, aoSalvar, currentUser }: { prestador?: any; existentes?: any; tipos?: any; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
+export function ModalPrestador({ prestador = null, existentes, tipos, onClose, aoSalvar, currentUser }: { prestador?: Livre | null; existentes?: any; tipos: Livre; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
   const [form, setForm] = useState(() => formDoPrestador(prestador));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -104,17 +106,17 @@ export function ModalPrestador({ prestador = null, existentes, tipos, onClose, a
 }
 
 /** A aba "Prestadores": lista, busca, filtro por situação e por tipo, cadastrar, editar, desativar e reativar. Quem não cadastra só lê. */
-export function PrestadoresDeTerceiros({ prestadores, tipos, erro, onMudou, podeCadastrar, currentUser }: { prestadores?: any; tipos?: any; erro?: any; onMudou?: any; podeCadastrar?: boolean; currentUser: UsuarioLogado }) {
+export function PrestadoresDeTerceiros({ prestadores, tipos, erro, onMudou, podeCadastrar, currentUser }: { prestadores: PrestadorDeTerceiros[]; tipos: TipoDeServico[]; erro?: string | null; onMudou: () => void; podeCadastrar?: boolean; currentUser: UsuarioLogado }) {
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('ativos');
   const [tipoId, setTipoId] = useState('');
-  const [modal, setModal] = useState<any>(null);       // { prestador } | {}
+  const [modal, setModal] = useState<Livre | null>(null);       // { prestador } | {}
   const [aviso, setAviso] = useState('');
   const [usos, setUsos] = useState<Record<string, number> | null>(null);
 
   useEffect(() => { contarServicosDosPrestadores().then(setUsos); }, [prestadores]);
 
-  const lista = useMemo(() => prestadores.filter((p: any) => {
+  const lista = useMemo(() => prestadores.filter((p) => {
     if (situacao === 'ativos' && !p.ativo) return false;
     if (situacao === 'inativos' && p.ativo) return false;
     // filtrar por tipo mostra também quem não marcou nenhum (faz qualquer serviço), como a janela de pedir fará
@@ -163,7 +165,7 @@ export function PrestadoresDeTerceiros({ prestadores, tipos, erro, onMudou, pode
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Prestador</th><th>CNPJ / CPF</th><th>Contato</th><th>Cidade</th><th>Serviços que faz</th><th>Pedidos</th>{podeCadastrar && <th>Ações</th>}</tr></thead>
           <tbody>
-            {lista.map((p: any) => {
+            {lista.map((p) => {
               const faz = nomesDosTiposDoPrestador(p, tipos);
               return (
                 <tr key={p.id} className={p.ativo ? '' : 'acn-terc-inativo'}>

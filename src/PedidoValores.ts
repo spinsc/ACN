@@ -28,7 +28,7 @@ export async function lerValoresDosPedidos(ids: string[], todos = false) {
 }
 
 /** Recoloca o dinheiro de UM pedido a partir da linha da tabela nova (`linha` pode ser indefinida: pessoa sem direito ou pedido sem valor). */
-export function pedidoComValores(p: any, linha: any) {
+export function pedidoComValores(p: any, linha: Livre | null | undefined) {
   if (!p) return p;
   const novo = { ...p };
   // Só enquanto as colunas antigas ainda existem (antes da V3d): diz se a lista de itens TINHA preço, para o editor de itens não gravar a lista sem eles (V3c, 24/11/2026)

@@ -46,7 +46,7 @@ const SEM_LINHA = 'o banco não alterou nenhuma linha (o registro pode ter sido 
 // ═════════════════════════════════════════════════════════════════════════════
 const END_VAZIO = { identificacao:'', endereco:'', cidade:'', uf:'', cep:'' };
 
-export function EnderecosEntrega({ licitacaoId }: { licitacaoId?: any }) {
+export function EnderecosEntrega({ licitacaoId }: { licitacaoId: string }) {
   const [lista, setLista] = useState<Livre[]>([]);
   const [leu, setLeu] = useState(false);            // já leu ao menos uma vez com sucesso
   const [erroLeitura, setErroLeitura] = useState('');
@@ -63,7 +63,7 @@ export function EnderecosEntrega({ licitacaoId }: { licitacaoId?: any }) {
   }, [licitacaoId]);
   useEffect(() => { carregar(); }, [carregar]);
 
-  const abrir = (e: any) => { setEditando(e ? e.id : 'novo'); setForm(e ? { ...END_VAZIO, ...e } : END_VAZIO); };
+  const abrir = (e: Livre | null | undefined) => { setEditando(e ? e.id : 'novo'); setForm(e ? { ...END_VAZIO, ...e } : END_VAZIO); };
 
   const salvar = async () => {
     if (ocupado.current) return;
@@ -160,11 +160,11 @@ export async function ligarPedidoAOp(pedidoId: string, op: Opl) {
   return { ok: true, erro: '' };
 }
 
-function Linha({ children, adit = false }: { children?: any; adit?: unknown }) {
+function Linha({ children, adit = false }: { children?: string[]; adit?: unknown }) {
   return <div className={`acn-ce-linha${adit ? ' adit' : ''}`}>{children}</div>;
 }
 
-export function ContratoEntregas({ licit, currentUser }: { licit?: any; currentUser: UsuarioLogado }) {
+export function ContratoEntregas({ licit, currentUser }: { licit?: Livre; currentUser: UsuarioLogado }) {
   const [itens, setItens] = useState<Livre[]>([]);
   const [pedidos, setPedidos] = useState<Livre[]>([]);
   const [aditivos, setAditivos] = useState<Livre[]>([]);
@@ -172,18 +172,18 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: any; currentU
   const [carregando, setCarregando] = useState(true);
   const [leu, setLeu] = useState(false);             // as quatro leituras já deram certo ao menos uma vez
   const [erroLeitura, setErroLeitura] = useState('');
-  const [form, setForm] = useState<any>(null);      // { tipo:'item'|'pedido'|'aditivo', itemId?, ...campos }
+  const [form, setForm] = useState<Livre | null>(null);      // { tipo:'item'|'pedido'|'aditivo', itemId?, ...campos }
   const [salvando, setSalvando] = useState(false);
   const [importando, setImportando] = useState(false);
-  const [opPara, setOpPara] = useState<any>(null);  // pedido em "Gerar OP"
+  const [opPara, setOpPara] = useState<Livre | null>(null);  // pedido em "Gerar OP"
   const ocupado = useRef(false);                 // dois cliques no mesmo instante: o estado só muda depois do desenho
 
   const carregar = useCallback(async () => {
     const [a, b, c, d] = await Promise.all([
-      supabase.from('licitacao_contrato_itens').select('*').eq('licitacao_id', licit.id).order('ordem').order('criado_em'),
-      supabase.from('licitacao_pedidos').select('*').eq('licitacao_id', licit.id).order('data_pedido').order('criado_em'),
-      supabase.from('licitacao_aditivos').select('*').eq('licitacao_id', licit.id).order('data').order('criado_em'),
-      supabase.from('licitacao_enderecos').select('*').eq('licitacao_id', licit.id).order('ordem').order('criado_em'),
+      supabase.from('licitacao_contrato_itens').select('*').eq('licitacao_id', licit!.id).order('ordem').order('criado_em'),
+      supabase.from('licitacao_pedidos').select('*').eq('licitacao_id', licit!.id).order('data_pedido').order('criado_em'),
+      supabase.from('licitacao_aditivos').select('*').eq('licitacao_id', licit!.id).order('data').order('criado_em'),
+      supabase.from('licitacao_enderecos').select('*').eq('licitacao_id', licit!.id).order('ordem').order('criado_em'),
     ]);
     // leitura recusada nunca vale como "vazio": o saldo de cada item soma pedidos e aditivos, e o botão de importar duplicaria os itens
     const falhou = ([[a, 'os itens'], [b, 'os pedidos'], [c, 'os aditivos'], [d, 'os endereços']] as Livre[][]).filter(([r]) => r.error);
@@ -194,13 +194,13 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: any; currentU
     }
     setItens(a.data || []); setPedidos(b.data || []); setAditivos(c.data || []); setEnderecos(d.data || []);
     setErroLeitura(''); setLeu(true); setCarregando(false);
-  }, [licit.id, leu]);
-  useEffect(() => { carregar(); }, [licit.id]);
+  }, [licit!.id, leu]);
+  useEffect(() => { carregar(); }, [licit!.id]);
 
-  const saldoDe = (item: any) => {
-    const adit = aditivos.filter(x => x.item_id === item.id).reduce((s, x) => s + n(x.quantidade), 0);
-    const ped  = pedidos.filter(x => x.item_id === item.id).reduce((s, x) => s + n(x.quantidade), 0);
-    return { adit, ped, total: n(item.quantidade_contratada) + adit, saldo: n(item.quantidade_contratada) + adit - ped };
+  const saldoDe = (item: Livre | undefined) => {
+    const adit = aditivos.filter(x => x.item_id === item!.id).reduce((s, x) => s + n(x.quantidade), 0);
+    const ped  = pedidos.filter(x => x.item_id === item!.id).reduce((s, x) => s + n(x.quantidade), 0);
+    return { adit, ped, total: n(item!.quantidade_contratada) + adit, saldo: n(item!.quantidade_contratada) + adit - ped };
   };
   const autor = { criado_por: currentUser?.email || null, criado_por_nome: currentUser?.nome || null };
 
@@ -209,13 +209,13 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: any; currentU
     if (ocupado.current) return;
     ocupado.current = true; setImportando(true);
     try {
-      const { formacao: c, erro } = await formacaoDaLicitacao(licit.id);
+      const { formacao: c, erro } = await formacaoDaLicitacao(licit!.id);
       if (erro) { mostrarAviso(`Não foi possível ler a Formação de Preço: ${explicarErroDoBanco(erro)}`, 'erro'); return; }
       if (!c || !Array.isArray(c.itens) || c.itens.length === 0) {
         mostrarAviso('Esta licitação não tem Formação de Preço com itens para importar. Adicione os itens com "+ Item".', 'atencao'); return;
       }
       // outra pessoa pode ter importado enquanto esta tela estava aberta: importar de novo duplicaria todos os itens
-      const { data: jaTem, error: erroTem } = await supabase.from('licitacao_contrato_itens').select('id').eq('licitacao_id', licit.id).limit(1);
+      const { data: jaTem, error: erroTem } = await supabase.from('licitacao_contrato_itens').select('id').eq('licitacao_id', licit!.id).limit(1);
       if (erroTem) { mostrarAviso(`Não foi possível conferir os itens do contrato: ${explicarErroDoBanco(erroTem)}`, 'erro'); return; }
       if (jaTem?.length) { mostrarAviso('Este contrato já tem itens (talvez outra pessoa os tenha importado agora). Nada foi importado; a tela foi atualizada.', 'atencao'); carregar(); return; }
       // A formação é Lote → Item → (Subgrupo) → Produtos; a quantidade de cada
@@ -223,7 +223,7 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: any; currentU
       const itensF = quantidadesDosItens(c.itens, c.parametros_globais || {});
       const variosLotes = new Set(itensF.map(x => x.lote)).size > 1;
       const linhas = itensF.map(({ lote, grupo, qtd, produtos }, i) => ({
-        licitacao_id: licit.id, ordem: i, unidade: 'UN',
+        licitacao_id: licit!.id, ordem: i, unidade: 'UN',
         descricao: `${variosLotes ? lote + ' › ' : ''}${grupo}${produtos.length ? ' — ' + [...new Set(produtos)].slice(0, 3).join(', ') + (new Set(produtos).size > 3 ? '…' : '') : ''}`,
         // vem como sugestão: o aviso abaixo pede conferência da quantidade contratada
         quantidade_contratada: qtd > 0 ? qtd : 1,
@@ -245,25 +245,25 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: any; currentU
     ocupado.current = true; setSalvando(true);
     try {
       let r;
-      if (f.tipo === 'item') {
-        if (!f.descricao?.trim()) { mostrarAviso('Descreva o item.', 'atencao'); return; }
-        const payload = { descricao: f.descricao.trim(), unidade: f.unidade || 'UN', quantidade_contratada: n(f.quantidade_contratada) };
-        r = f.id ? await supabase.from('licitacao_contrato_itens').update(payload).eq('id', f.id).select('id')
-                 : await supabase.from('licitacao_contrato_itens').insert([{ ...payload, licitacao_id: licit.id, ordem: itens.length }]).select('id');
-      } else if (f.tipo === 'aditivo') {
-        if (!n(f.quantidade)) { mostrarAviso('Informe a quantidade do aditivo (use negativo para supressão).', 'atencao'); return; }
-        r = await supabase.from('licitacao_aditivos').insert([{ licitacao_id: licit.id, item_id: f.itemId,
-          quantidade: n(f.quantidade), data: f.data || null, documento: f.documento?.trim() || null,
-          observacao: f.observacao?.trim() || null, ...autor }]).select('id');
-      } else if (f.tipo === 'pedido') {
-        const q = n(f.quantidade);
+      if (f!.tipo === 'item') {
+        if (!f!.descricao?.trim()) { mostrarAviso('Descreva o item.', 'atencao'); return; }
+        const payload = { descricao: f!.descricao.trim(), unidade: f!.unidade || 'UN', quantidade_contratada: n(f!.quantidade_contratada) };
+        r = f!.id ? await supabase.from('licitacao_contrato_itens').update(payload).eq('id', f!.id).select('id')
+                 : await supabase.from('licitacao_contrato_itens').insert([{ ...payload, licitacao_id: licit!.id, ordem: itens.length }]).select('id');
+      } else if (f!.tipo === 'aditivo') {
+        if (!n(f!.quantidade)) { mostrarAviso('Informe a quantidade do aditivo (use negativo para supressão).', 'atencao'); return; }
+        r = await supabase.from('licitacao_aditivos').insert([{ licitacao_id: licit!.id, item_id: f!.itemId,
+          quantidade: n(f!.quantidade), data: f!.data || null, documento: f!.documento?.trim() || null,
+          observacao: f!.observacao?.trim() || null, ...autor }]).select('id');
+      } else if (f!.tipo === 'pedido') {
+        const q = n(f!.quantidade);
         if (!(q > 0)) { mostrarAviso('Informe a quantidade do pedido.', 'atencao'); return; }
-        const item = itens.find(i => i.id === f.itemId);
+        const item = itens.find(i => i.id === f!.itemId);
         const { saldo } = saldoDe(item);
         if (q > saldo && !await confirmar(`Este pedido (${fmtQ(q)}) é maior que o saldo do item (${fmtQ(saldo)}).\n\nSe houve aditivo, registre-o primeiro. Registrar o pedido mesmo assim?`)) return;
-        r = await supabase.from('licitacao_pedidos').insert([{ licitacao_id: licit.id, item_id: f.itemId, quantidade: q,
-          data_pedido: f.data || null, prazo_entrega: f.prazo || null, documento: f.documento?.trim() || null,
-          endereco_id: f.enderecoId || null, observacao: f.observacao?.trim() || null, ...autor }]).select('id');
+        r = await supabase.from('licitacao_pedidos').insert([{ licitacao_id: licit!.id, item_id: f!.itemId, quantidade: q,
+          data_pedido: f!.data || null, prazo_entrega: f!.prazo || null, documento: f!.documento?.trim() || null,
+          endereco_id: f!.enderecoId || null, observacao: f!.observacao?.trim() || null, ...autor }]).select('id');
       }
       if (r?.error) { mostrarAviso(`Não foi possível salvar: ${explicarErroDoBanco(r.error)}`, 'erro'); return; }
       if (!r?.data?.length) { mostrarAviso(`Não foi possível salvar: ${SEM_LINHA}`, 'erro'); return; }
@@ -296,23 +296,23 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: any; currentU
     const end = enderecos.find(e => e.id === pedido.endereco_id);
     const qtd = Math.max(1, Math.round(n(pedido.quantidade)));
     const prefill = {
-      cliente_nome:   licit.nome_projeto || '',          // coluna legada: é o NOME DO ÓRGÃO
+      cliente_nome:   licit!.nome_projeto || '',          // coluna legada: é o NOME DO ÓRGÃO
       quantidade:     qtd,
       veiculos:       Array.from({ length: qtd }, () => ({ chassi:'', placa:'' })),
       prazo_entrega:  pedido.prazo_entrega || '',
       origem_venda:   'licitacao',
-      fluxo_entrega:  licit.fluxo_entrega || '',
+      fluxo_entrega:  licit!.fluxo_entrega || '',
       destino_cidade: end?.cidade || '', destino_uf: end?.uf || '', destino_cep: end?.cep || '',
       resumo_servicos: `${item?.descricao || ''} — ${fmtQ(pedido.quantidade)} ${item?.unidade || 'UN'}`,
-      licitacao_id:   licit.id,
+      licitacao_id:   licit!.id,
       // o item do edital pedido já é o vendido: 1 por unidade quando vira lote
       itens_vendidos: item?.descricao ? [{
         nome: item.descricao,
-        quantidade: qtd > 1 && !soEnvio(licit.fluxo_entrega) ? 1 : n(pedido.quantidade),
-        descricao: [licit.numero && `Licitação ${licit.numero}`, pedido.documento && `pedido ${pedido.documento}`].filter(Boolean).join(' · '),
+        quantidade: qtd > 1 && !soEnvio(licit!.fluxo_entrega) ? 1 : n(pedido.quantidade),
+        descricao: [licit!.numero && `Licitação ${licit!.numero}`, pedido.documento && `pedido ${pedido.documento}`].filter(Boolean).join(' · '),
       }] : [],
       observacoes: [
-        `Licitação ${licit.numero || ''}`,
+        `Licitação ${licit!.numero || ''}`,
         pedido.documento ? `Pedido/empenho ${pedido.documento}` : null,
         end ? `Entrega: ${[end.identificacao, end.endereco, end.cidade && `${end.cidade}/${end.uf || ''}`, end.cep].filter(Boolean).join(', ')}` : null,
       ].filter(Boolean).join(' · '),
@@ -350,7 +350,7 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: any; currentU
             <div className="acn-ce-titulo">📦 Contrato e Entregas</div>
             <div className="acn-ce-sub">
               Por item do edital: contratado + aditivos − pedidos = saldo. Cada pedido gera a sua OP.
-              {licit.prazo_entrega && <> · Prazo de entrega do edital: <strong>{licit.prazo_entrega}</strong></>}
+              {licit!.prazo_entrega && <> · Prazo de entrega do edital: <strong>{licit!.prazo_entrega}</strong></>}
             </div>
           </div>
           {!falhouTudo && (

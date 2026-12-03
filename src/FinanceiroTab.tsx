@@ -42,7 +42,7 @@ import type { Livre } from './LivreTipos';
 // Etapa 12e9 (05/10/2026): o seletor escuro escrito à mão virou as abas do guia (`Abas`); os nomes e a ordem são os de antes.
 // 04/11/2026: a aba "Pendências" (viagens que esperam o Financeiro) vem primeiro e mostra a contagem; fica em vermelho quando algo é urgente. A tela inicial continua sendo a de centros de custo.
 function AbasFinanceiro({ aba, setAba }: Livre) {
-  const [pend, setPend] = useState<any>(null);
+  const [pend, setPend] = useState<Livre | null>(null);
   const [novosPagamentos, setNovosPagamentos] = useState<number | null>(null);   // pedidos de pagamento de terceiros esperando o Financeiro olhar (Solicitado)
   useEffect(() => {
     let vivo = true;
@@ -425,7 +425,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   const [faturamentos, setFaturamentos] = useState<Livre[]>([]);
   const [loading,  setLoading]  = useState(true);
   const [modalCentros, setModalCentros] = useState(false);
-  const [modalCompras, setModalCompras] = useState<any>(null);
+  const [modalCompras, setModalCompras] = useState<Livre | null>(null);
   // 26/11/2026 (Fase 4 do plano de endereços): a aba tem endereço (#/financeiro/pendencias…); Centros de custo é a padrão e fica sem nome na barra
   const [abaFin, setAbaFin] = useAbaNoEndereco({ tela: 'financeiro', inicial: () => registroDaTelaNoEndereco(enderecoAtual(), 'financeiro')?.tipo === 'tarefa' ? 'kanban' : null });
   // Fase 6 (26/11/2026): a tarefa do Financeiro (`#/financeiro/tarefa/<código>`) mora na aba Tarefas: com a tela já aberta, um endereço de tarefa (Voltar, Avançar, link ou aviso) troca para essa aba, que lê o endereço e abre a tarefa.

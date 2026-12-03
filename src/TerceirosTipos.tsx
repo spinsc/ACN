@@ -11,9 +11,11 @@ import {
   OPCOES_QUEM_MARCA_DATA, formDoTipo, salvarTipo, mudarAtivoDoTipo, rotuloDeQuemMarca, rotuloDoOnde,
 } from './TerceirosModelo';
 import type { Livre } from './LivreTipos';
+import type { TipoDeServico } from './TerceirosModelo';
+import type { PrestadorDeTerceiros } from './TerceirosModelo';
 
 /** Janela de cadastro/edição de um tipo. */
-export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }: { tipo?: any; tipos?: any; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
+export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }: { tipo?: Livre | null; tipos: TipoDeServico[]; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
   const [form, setForm] = useState(() => formDoTipo(tipo, tipos));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -85,8 +87,8 @@ export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }
 }
 
 /** A aba "Tipos de serviço": a lista com as regras de cada um; cadastrar, editar, desativar e reativar (o Admin e quem ele autorizou). */
-export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar, currentUser }: { tipos?: any; prestadores?: any; erro?: any; onMudou?: any; podeEditar?: boolean; currentUser: UsuarioLogado }) {
-  const [modal, setModal] = useState<any>(null);       // { tipo } | {}
+export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar, currentUser }: { tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; erro?: string | null; onMudou: () => void; podeEditar?: boolean; currentUser: UsuarioLogado }) {
+  const [modal, setModal] = useState<Livre | null>(null);       // { tipo } | {}
   const [aviso, setAviso] = useState('');
 
   // quantos prestadores ativos marcaram cada tipo (quem não marcou nenhum faz qualquer serviço e fica fora desta conta)

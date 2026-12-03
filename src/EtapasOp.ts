@@ -62,7 +62,7 @@ const EM_RETRABALHO = ['Em Retrabalho', 'Retrabalho'];
 /** A etapa de um status; status desconhecido volta como está, sem setor.
  *  Com a OP em mãos (`op`), a etapa de separar/embalar vale para o setor certo: rádio em envio é do Telecom, não do Almoxarifado (pedido do usuário em 22/10/2026;
  *  a OP segue com os mesmos status — só o nome do setor muda). Sem `op`, ou com uma OP sem tipo/fluxo (o resumo do card do CRM antes de trazê-los), é o Almoxarifado de sempre. */
-export function etapaDaOp(status: string, op?: any): EtapaOp {
+export function etapaDaOp(status: string, op?: Livre | null | undefined): EtapaOp {
   const achou = ETAPAS_OP.find(e => e.match.includes(status));
   const base: EtapaOp = achou || { match: [], pct: 5, label: status || 'Iniciado', setor: null, estado: status || 'sem status', retrabalho: false };
   if (op && achou && STATUS_DE_SEPARACAO.includes(status)) {

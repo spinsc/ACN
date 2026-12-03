@@ -193,7 +193,7 @@ export function descreverNumeros(lista: { numero: string }[]): string {
 
 // ═══ AUDITORIA (o histórico geral do sistema; o histórico do próprio serviço o banco já grava) ═══════════════════════════════════════════════════
 const CAMPOS_AUDITADOS = ['status', 'prestador_id', 'data_agendada', 'periodo', 'data_desejada', 'data_realizada', 'valor_combinado', 'valor_final', 'descricao', 'onde', 'observacao', 'cancelado_motivo'];
-const recorte = (s: any): Record<string, Livre> => Object.fromEntries(CAMPOS_AUDITADOS.map(c => [c, s?.[c] ?? null]));
+const recorte = (s: Livre | null | undefined): Record<string, Livre> => Object.fromEntries(CAMPOS_AUDITADOS.map(c => [c, s?.[c] ?? null]));
 
 /**
  * Registra no histórico geral. Roda em segundo plano e UM serviço por vez, para um lote de 39 carros não disparar 39 pedidos de uma vez ao banco; e nunca atrapalha quem trabalha:

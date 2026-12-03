@@ -20,12 +20,16 @@ import { CaixaDoPagamento } from './TerceirosPagamentoTela';
 import { CaixaDaSaida } from './TerceirosVistoriaTela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { ServicoDeTerceiro } from './TerceirosFluxo';
+import type { PrestadorDeTerceiros } from './TerceirosModelo';
+import type { OrdemDeServico } from './TerceirosOrdens';
+import type { ReactNode } from 'react';
 
 const ROTULO_NO_HISTORICO: Record<string, string> = {
   montada: 'Ordem montada', incluiu: 'Serviços incluídos', tirou: 'Serviços tirados', alterada: 'Ordem alterada', enviada: 'Peças enviadas', fechada: 'Ordem fechada', cancelada: 'Ordem cancelada',
 };
 
-function Item({ rotulo, children, largo = false }: { rotulo: string; children: any; largo?: boolean }) {
+function Item({ rotulo, children, largo = false }: { rotulo: string; children: ReactNode; largo?: boolean }) {
   return (
     <div className={'acn-terc-det-item' + (largo ? ' largo' : '')}>
       <span className="acn-terc-det-rot">{rotulo}</span>
@@ -40,7 +44,7 @@ function Item({ rotulo, children, largo = false }: { rotulo: string; children: a
  * T5 (23/11/2026): `aoPedirPagamento(servicos)` pede UM pagamento para a ordem (ao fechar, os serviços ficam realizados com o valor final de cada um); `aoRegistrarSaida`, `aoLigarSaida`
  * e `aoDesligarSaida` cuidam da saída da Vistoria de pátio das peças.
  */
-export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestadores, prestadores, hoje, currentUser, verValor, onClose, aoAbrirServico, aoImprimir, aoMudou, aoRecarregar, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }: { ordemId?: unknown; ordens?: any; servicos?: any; mapaTipos?: any; mapaPrestadores?: any; prestadores?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: boolean; onClose: () => void; aoAbrirServico?: any; aoImprimir?: any; aoMudou?: any; aoRecarregar?: any; aoPedirPagamento?: unknown; aoRegistrarSaida?: unknown; aoLigarSaida?: unknown; aoDesligarSaida?: unknown }) {
+export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestadores, prestadores, hoje, currentUser, verValor, onClose, aoAbrirServico, aoImprimir, aoMudou, aoRecarregar, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }: { ordemId?: unknown; ordens: OrdemDeServico[]; servicos: ServicoDeTerceiro[]; mapaTipos?: any; mapaPrestadores: Livre; prestadores: PrestadorDeTerceiros[]; hoje: string; currentUser: UsuarioLogado; verValor?: boolean; onClose: () => void; aoAbrirServico?: any; aoImprimir?: any; aoMudou?: any; aoRecarregar?: () => void; aoPedirPagamento?: unknown; aoRegistrarSaida?: unknown; aoLigarSaida?: unknown; aoDesligarSaida?: unknown }) {
   const ordem = ordens.find((o: Livre) => o.id === ordemId) || null;
   const doBanco = useMemo(() => (ordem ? servicosDaOrdem(servicos, ordem.id) : []), [servicos, ordem?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const podeMexer = podeMexerNaOrdem(currentUser);

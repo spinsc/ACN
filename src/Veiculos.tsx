@@ -61,7 +61,7 @@ const buscarJson = async (url: string) => {
  * isso é de propósito — veículo que a fábrica já adaptou não pode sumir do
  * cadastro porque a FIPE mudou de ideia.
  */
-export async function sincronizarFipe({ currentUser, onProgresso }: { currentUser: UsuarioLogado; onProgresso?: any }) {
+export async function sincronizarFipe({ currentUser, onProgresso }: { currentUser: UsuarioLogado; onProgresso?: (valor: string) => void }) {
   let totalMarcas = 0, totalModelos = 0;
   const falhas = [];
 
@@ -243,7 +243,7 @@ const diasDesde = (d: string) => d ? Math.floor((Date.now() - new Date(d).getTim
 
 /** Painel da administração: estado do espelho da FIPE e o botão de atualizar. */
 export function PainelFipeSync({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [sync, setSync] = useState<any>(null);
+  const [sync, setSync] = useState<Livre | null>(null);
   const [rodando, setRodando] = useState(false);
   const [passo, setPasso] = useState('');
   const [contagem, setContagem] = useState({ marcas: 0, modelos: 0 });

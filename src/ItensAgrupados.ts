@@ -72,7 +72,7 @@ export function conferenciaPorItem(opl: Opl, { completo = false }: Livre = {}): 
   const anteriores = reg?.linhas || [];
   const grupos = agruparItensIguais(bom);
   const feito = new Map<string, { separado: number; obs: string[]; seriais: string[] }>();
-  const somar = (chave: string, ant: any, padrao: number) => {
+  const somar = (chave: string, ant: Livre | null | undefined, padrao: number) => {
     const f = feito.get(chave) || { separado: 0, obs: [], seriais: [] };
     f.separado = arred(f.separado + (ant ? num(ant.separado) : padrao));
     if (ant?.obs) f.obs.push(String(ant.obs));

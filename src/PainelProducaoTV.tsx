@@ -39,7 +39,7 @@ export default function PainelProducaoTV() {
   const [ativa, setAtiva]               = useState('atrasados');
   const [rodando, setRodando]           = useState(false);
   const [restante, setRestante]         = useState(SEG_ROTACAO);
-  const [atualizadoEm, setAtualizadoEm] = useState<any>(null);
+  const [atualizadoEm, setAtualizadoEm] = useState<Livre | null>(null);
 
   // ── TELA CHEIA ─────────────────────────────────────────────────────────
   // Usa a API de tela cheia do NAVEGADOR no próprio painel, e não um overlay
@@ -112,7 +112,7 @@ export default function PainelProducaoTV() {
   useEffect(() => {
     const wl = (navigator).wakeLock;
     if (!wl?.request) { setTelaLigada('sem_suporte'); return; }
-    let trava: any = null;
+    let trava: Livre | null = null;
     let desmontado = false;
     const pedir = async () => {
       if (desmontado || document.visibilityState !== 'visible' || (trava && !trava.released)) return;

@@ -77,7 +77,7 @@ const intervaloPeriodo = (periodo: 'hoje'|'semana'|'mes'|'todos'): [string,strin
 // ─────────────────────────────────────────────────────────────────────────────
 // FORM NOVO COMPROMISSO
 // ─────────────────────────────────────────────────────────────────────────────
-function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor?: any; currentUser: UsuarioLogado; onSalvo?: any; onCancel: () => void }) {
+function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor: string; currentUser: UsuarioLogado; onSalvo?: any; onCancel: () => void }) {
   const [titulo, setTitulo] = useState('');
   const [descricao, setDescricao] = useState('');
   const [dataHora, setDataHora] = useState('');
@@ -152,7 +152,7 @@ function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor?
 // ─────────────────────────────────────────────────────────────────────────────
 // CARD DE COMPROMISSO
 // ─────────────────────────────────────────────────────────────────────────────
-function CompromissoCard({ item, onConcluir, onExcluir, podeEditar, usuario }: { item?: any; onConcluir?: any; onExcluir?: any; podeEditar?: boolean; usuario?: UsuarioLogado }) {
+function CompromissoCard({ item, onConcluir, onExcluir, podeEditar, usuario }: { item: Livre; onConcluir?: any; onExcluir?: any; podeEditar?: boolean; usuario?: UsuarioLogado }) {
   const minutos = minutosRestantes(item.data_hora);
   const nivel = alertLevel(minutos);
   const label = ROTULO_NIVEL[nivel];

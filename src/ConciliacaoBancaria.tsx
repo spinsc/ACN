@@ -195,7 +195,7 @@ function Kpi({ rotulo, valor, tom, sub = '' }: { rotulo?: string; valor?: string
 
 // ── Importação ──────────────────────────────────────────────────────────────
 function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { currentUser: UsuarioLogado; contaPadrao?: string; onClose: () => void; onImportado?: any }) {
-  const [lido, setLido] = useState<any>(null);
+  const [lido, setLido] = useState<Livre | null>(null);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [conta, setConta] = useState(contaPadrao || '');
   const [salvando, setSalvando] = useState(false);
@@ -213,14 +213,14 @@ function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { cur
   const importar = async () => {
     if (!conta.trim()) { alert('Informe a conta (ex.: Banco do Brasil 12345-6).'); return; }
     setSalvando(true);
-    const datas = lido.lancamentos.map((l: Livre) => l.data).sort();
+    const datas = lido!.lancamentos.map((l: Livre) => l.data).sort();
     const { data: ext, error: e1 } = await supabase.from('conciliacao_extratos').insert([{
-      conta: conta.trim(), arquivo_nome: arquivo?.name, formato: lido.formato,
-      periodo_inicio: datas[0] || null, periodo_fim: datas[datas.length - 1] || null, saldo_final: lido.saldoFinal,
-      qtd_lancamentos: lido.lancamentos.length, importado_por: currentUser?.nome || null,
+      conta: conta.trim(), arquivo_nome: arquivo?.name, formato: lido!.formato,
+      periodo_inicio: datas[0] || null, periodo_fim: datas[datas.length - 1] || null, saldo_final: lido!.saldoFinal,
+      qtd_lancamentos: lido!.lancamentos.length, importado_por: currentUser?.nome || null,
     }]).select('id').single();
     if (e1) { setSalvando(false); alert('Não foi possível importar: ' + e1.message); return; }
-    const linhas = lido.lancamentos.map((l: Livre) => ({ ...l, conta: conta.trim(), extrato_id: ext.id, chave: String(l.chave || `${l.data}|${l.valor}|${l.descricao}`) }));
+    const linhas = lido!.lancamentos.map((l: Livre) => ({ ...l, conta: conta.trim(), extrato_id: ext.id, chave: String(l.chave || `${l.data}|${l.valor}|${l.descricao}`) }));
     const { data: novos, error: e2 } = await supabase.from('conciliacao_lancamentos')
       .upsert(linhas, { onConflict: 'conta,chave', ignoreDuplicates: true }).select('id');
     setSalvando(false);
@@ -276,7 +276,7 @@ function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { cur
 }
 
 // ── Conciliar um lançamento ─────────────────────────────────────────────────
-function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, onFeito, onFechar }: { l?: any; candidatos?: any; jaUsados?: any; leituraFalhou?: unknown; currentUser: UsuarioLogado; onFeito?: any; onFechar: () => void }) {
+function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, onFeito, onFechar }: { l: Livre; candidatos: Livre[]; jaUsados?: any; leituraFalhou?: unknown; currentUser: UsuarioLogado; onFeito?: any; onFechar: () => void }) {
   const [busca, setBusca] = useState('');
   const [centro, setCentro] = useState<string | null>(l.centro_custo_id || null);
   const [obs, setObs] = useState(l.observacao || '');
@@ -292,7 +292,7 @@ function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, 
     onFeito();
   };
   const vincular = (c: Livre) => gravar({ status: 'conciliado', vinculo_tipo: c.tipo, vinculo_id: c.id, vinculo_descricao: c.descricao, centro_custo_id: centro });
-  const Linha = ({ c }: { c?: any }) => (
+  const Linha = ({ c }: { c: Livre }) => (
     <div className="acn-conc-linha">
       <span className="acn-conc-tipo">{ROTULO_TIPO[c.tipo]}</span>
       <span className="acn-conc-registro">{c.descricao}</span>

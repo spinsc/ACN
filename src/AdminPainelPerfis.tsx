@@ -55,7 +55,7 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
   const [perfis, setPerfis] = useState<Livre[]>([]);
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
-  const [modal, setModal] = useState<any>(null);   // { mode: 'novo' | 'editar', id?, nome? }
+  const [modal, setModal] = useState<Livre | null>(null);   // { mode: 'novo' | 'editar', id?, nome? }
   const [form, setForm] = useState<Livre>(formVazio());
   const [ocupado, setOcupado] = useState(false);
   const trava = useRef(false);   // vale desde o primeiro clique (o estado só chega no desenho seguinte)

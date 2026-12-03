@@ -16,13 +16,14 @@ import { formInicialDoPagamento, erroDoPedidoDePagamento, motivoQueNaoPedePagame
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
 import type { Livre } from './LivreTipos';
+import type { TipoDeServico } from './TerceirosModelo';
 
 // ═══ A JANELA ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /**
  * `servicos` são os que o pedido cobre (já conferidos pela tela: realizados, do mesmo prestador, sem pedido aberto); o banco confere tudo de novo.
  * `aoGravar(resposta, servicosDeAntes)` recebe o que o banco confirmou (o cartão, o total e as linhas dos serviços).
  */
-export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, onClose, aoGravar, aoRecarregar }: { servicos?: any; prestador?: any; tipos?: any; currentUser: UsuarioLogado; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
+export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, onClose, aoGravar, aoRecarregar }: { servicos: ServicoDeTerceiro[]; prestador?: any; tipos: TipoDeServico[]; currentUser: UsuarioLogado; onClose: () => void; aoGravar?: any; aoRecarregar?: () => void }) {
   const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);
   const ids = servicos.map((s: Livre) => s.id);
   const verV = veValores(currentUser);
@@ -153,7 +154,7 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
  * Como está o pagamento do que já foi realizado (um serviço, os marcados de um grupo ou os de uma ordem). Só aparece se algum já foi realizado.
  * `aoPedir(servicos)` abre a janela acima com os serviços que podem ser pedidos agora; sem esse recado a caixa só informa.
  */
-export function CaixaDoPagamento({ servicos, currentUser, tipoDe, aoPedir }: { servicos?: any; currentUser: UsuarioLogado; tipoDe?: any; aoPedir?: any }) {
+export function CaixaDoPagamento({ servicos, currentUser, tipoDe, aoPedir }: { servicos: ServicoDeTerceiro[]; currentUser: UsuarioLogado; tipoDe?: any; aoPedir?: any }) {
   const feitos = servicos.filter((s: Livre) => s.status === 'realizado');
   if (!feitos.length) return null;
   const verValor = veValores(currentUser);

@@ -10,6 +10,7 @@
 import React, { Suspense, lazy } from 'react';
 import { Faixa, Botao } from './Interface';
 import type { Livre } from './LivreTipos';
+import type { ReactNode } from 'react';
 
 /** Carrega a tela na primeira vez que ela é desenhada. `pegar` extrai a peça certa quando a tela não é a exportação padrão. */
 export function telaSobDemanda(importar: () => Promise<any>, pegar?: (modulo: Livre) => Livre) {
@@ -24,7 +25,7 @@ export function CarregandoTela() {
 type Estado = { falhou: boolean };
 
 /** Segura o erro de uma tela que não carregou, para o resto do sistema (menu, avisos, chat) continuar de pé. A chave de `reiniciarEm` zera o erro ao trocar de tela. */
-export class LimiteDeTela extends React.Component<{ reiniciarEm?: unknown; children?: any }, Estado> {
+export class LimiteDeTela extends React.Component<{ reiniciarEm?: unknown; children: ReactNode }, Estado> {
   state: Estado = { falhou: false };
   static getDerivedStateFromError() { return { falhou: true }; }
   componentDidUpdate(anterior: Livre) {
@@ -44,7 +45,7 @@ export class LimiteDeTela extends React.Component<{ reiniciarEm?: unknown; child
 }
 
 /** A tela dentro do limite de erro e da espera de carregamento. */
-export function TelaSobDemanda({ chave, children }: { chave?: unknown; children?: any }) {
+export function TelaSobDemanda({ chave, children }: { chave?: unknown; children: ReactNode }) {
   return (
     <LimiteDeTela reiniciarEm={chave}>
       <Suspense fallback={<CarregandoTela />}>{children}</Suspense>

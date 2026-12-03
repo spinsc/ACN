@@ -25,7 +25,7 @@ const nomeCurto = (n: unknown) => String(n || '(sem nome)');
 const textoDosPares = (pares: Livre) => pares.length ? pares.map((p: Livre) => `${p.entrada || '—'} – ${p.saida || '…'}`).join(' · ') : '—';
 
 // 20/11/2026: a cor do indicador é a família do design system (data-acn-familia), não um estilo escrito à mão; a aba RH › Relógio Ponto usa as mesmas peças
-export function Indicadores({ itens }: { itens?: any }) {
+export function Indicadores({ itens }: { itens: Livre }) {
   return (
     <div className="acn-kpis">
       {itens.map((k: Livre) => (
@@ -42,7 +42,7 @@ const tom = { ok: 'ok', erro: 'erro', atencao: 'atencao', info: 'info' };
 export const Carregando = () => <div className="acn-empty">Carregando…</div>;
 
 // ── O mês de UMA pessoa: totais e dia a dia ──────────────────────────────────────────────────────────────────────────────────────────────
-export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }: { rhId?: any; mes?: any; versao?: unknown; ehMeu?: unknown }) {
+export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }: { rhId: string; mes: string; versao?: unknown; ehMeu?: unknown }) {
   const hoje = hojeISO();
   const [estado, setEstado] = useState<Record<string, any>>({ carregando: true, erro: '', totais: null, dias: [] });
   useEffect(() => {
@@ -176,7 +176,7 @@ function EquipeHoje({ versao, abrirPessoa }: { versao?: unknown; abrirPessoa?: a
 }
 
 // ── Resumo do mês e horas extras (a mesma leitura, duas tabelas) ──────────────────────────────────────────────────────────────────────────
-function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes?: any; versao?: unknown; abrirPessoa?: any; soExtras?: boolean }) {
+function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes: string; versao?: unknown; abrirPessoa?: any; soExtras?: boolean }) {
   const [estado, setEstado] = useState<Record<string, any>>({ carregando: true, erro: '', linhas: [] });
   useEffect(() => {
     let vivo = true;
@@ -253,7 +253,7 @@ function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes?: any
 // ── A tela ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export default function PontoTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const hoje = hojeISO();
-  const [perm, setPerm] = useState<any>(null);
+  const [perm, setPerm] = useState<Livre | null>(null);
   const [meses, setMeses] = useState<string[]>([]);
   // o mês aberto no endereço (`#/ponto/mes?mes=2026-10-01`); o mês de agora é o padrão e não aparece. Só vale mês que já começou e de 2020 em diante (a lista de meses com dados chega depois)
   const [mes, setMes] = useFiltroNoEndereco({ tela: 'ponto', chave: 'mes', padrao: primeiroDiaDoMes(hoje), validar: v => /^\d{4}-\d{2}-01$/.test(v) && v >= '2020-01-01' && v <= primeiroDiaDoMes(hoje) });
@@ -264,13 +264,13 @@ export default function PontoTab({ currentUser }: { currentUser: UsuarioLogado }
   useEffect(() => {
     if (perm && !perm.verTodos && visaoDoEndereco !== 'hoje') trocarSemPasso('hoje');
   }, [perm, visaoDoEndereco]);
-  const [aberta, setAberta] = useState<any>(null); // { id, nome }: a equipe abre o mês de uma pessoa
+  const [aberta, setAberta] = useState<Livre | null>(null); // { id, nome }: a equipe abre o mês de uma pessoa
   const [rodadas, setRodadas] = useState<Livre[]>([]);
   const [semPar, setSemPar] = useState([]);
   const [semUsuario, setSemUsuario] = useState([]);
   const [ultima, setUltima] = useState('');
   const [atualizando, setAtualizando] = useState(false);
-  const [aviso, setAviso] = useState<any>(null);
+  const [aviso, setAviso] = useState<Livre | null>(null);
   const [versao, setVersao] = useState(0);
 
   const carregar = useCallback(async () => {

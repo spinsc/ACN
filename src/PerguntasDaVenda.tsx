@@ -30,7 +30,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 
 export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteMisto = false,
-                                   respostas, onChange, onPendentes }: { itensVendidos?: any; veiculoId?: unknown; unidades?: number; loteMisto?: boolean; respostas?: Livre; onChange?: any; onPendentes?: any }) {
+                                   respostas, onChange, onPendentes }: { itensVendidos: Livre[]; veiculoId?: unknown; unidades?: number; loteMisto?: boolean; respostas?: Livre; onChange?: (valor: Livre) => void; onPendentes?: any }) {
   const [perguntas, setPerguntas] = useState<any[]>([]);
   const [temConjunto, setTemConjunto] = useState(false);
   const [carregando, setCarregando] = useState(false);
@@ -101,7 +101,7 @@ export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteM
   if (!perguntas.length) return null;     // nenhum item vendido tem pergunta
 
   // 12e54 (09/10/2026): só aparência — as respostas de cada pergunta viraram o seletor do guia (Chips) e o roxo do bloco mora no design.css (--acn-pdv-cor)
-  const Bloco = ({ un, titulo }: { un?: any; titulo?: any }) => {
+  const Bloco = ({ un, titulo }: { un: number; titulo?: string | null }) => {
     const r = respostasDe(un);
     const pendentes = perguntasPendentes(perguntas, r);
     // pergunta de quantidade fica sempre no campo, mesmo respondida: se saísse para a lista de "respondidas" a cada número digitado, o campo sumiria no meio da digitação

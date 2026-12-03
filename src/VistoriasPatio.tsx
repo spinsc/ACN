@@ -47,7 +47,7 @@ const formVazio = (usuario: UsuarioLogado) => ({
 const fmtDia = (d: unknown) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
 const AVISO_ASSINATURA = 'Há uma assinatura desenhada que ainda não foi salva (botão "Salvar" logo abaixo do quadro). Registrar mesmo assim, sem ela?';
 
-function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: string; onSave?: any; savedUrl?: any; onRascunho?: any }) {
+function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: string; onSave?: any; savedUrl?: string | null; onRascunho?: any }) {
   const ref = useRef<any>(null);
   const drawing = useRef(false);
   const [has, setHas] = useState(false);
@@ -202,7 +202,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
   const [sigEnvio, setSigEnvio] = useState(null);
   const [sigRecebimento, setSigRecebimento] = useState(null);
   const [uploading, setUploading] = useState(false);
-  const [modalVer, setModalVer] = useState<any>(null);
+  const [modalVer, setModalVer] = useState<Livre | null>(null);
   const [modalRetorno, setModalRetorno] = useState<any>(null);
   const [retornoForm, setRetornoForm] = useState({ km_retorno:'', obs_retorno:'', responsavel_recebimento:'' });
   const [sigRet, setSigRet] = useState(null);
@@ -215,9 +215,9 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
   // trava de clique duplo (o estado só vale depois do próximo desenho da tela; a trava vale na hora)
   const salvandoRef = useRef(false);
   const retornandoRef = useRef(false);
-  const fileRef = useRef<any>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   // 23/11/2026 (Serviços de terceiros, T5): a saída que está sendo registrada a partir de um serviço de terceiros (ids e números dos serviços); ao salvar, a saída é ligada a eles.
-  const [terceiroLigado, setTerceiroLigado] = useState<any>(null);
+  const [terceiroLigado, setTerceiroLigado] = useState<Livre | null>(null);
 
   useEffect(() => { fetchAll(); }, []);
   // 26/11/2026 (plano de endereços e rotas, Fase 6): a ficha da vistoria (janela VER) tem endereço próprio, `#/vistorias/vistoria/<código>` (F5, Voltar, Avançar e link colado abrem a mesma ficha).
@@ -285,7 +285,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
     return urls;
   };
 
-  const uploadSig = async (dataUrl: any, name: unknown) => {
+  const uploadSig = async (dataUrl: string | null | undefined, name: unknown) => {
     if (!dataUrl) return null;
     try {
       const blob = await (await fetch(dataUrl)).blob();

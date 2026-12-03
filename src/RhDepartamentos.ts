@@ -35,7 +35,7 @@ export function anexarDepartamentos<T extends { id: string }>(funcs: T[], depart
 }
 
 /** O que mostrar onde antes aparecia o campo de texto: os departamentos, e — só enquanto a pessoa não tem nenhum — o texto antigo. */
-export const departamentosTexto = (f: any, separador = ' · '): string =>
+export const departamentosTexto = (f: Livre | null | undefined, separador = ' · '): string =>
   (Array.isArray(f?.departamentos) && f.departamentos.length ? f.departamentos.join(separador) : (f?.departamento || '')) as string;
 
 /**

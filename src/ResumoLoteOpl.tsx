@@ -114,7 +114,7 @@ export default function ResumoLoteOpl({ base, irmaos: irmaosDaTela, onClose, onC
           <div className="acn-quadro">
             <div className="acn-quadro-titulo">Em que etapa está</div>
             <div className="acn-rlo-selos">
-              {Object.entries(dados.porStatus).sort((a, b) => b[1] - a[1]).map(([s, q]: any) => <Selo key={s} familia="neutro" ponto={false}>{q}× {s}</Selo>)}
+              {Object.entries(dados.porStatus).sort((a, b) => b[1] - a[1]).map(([s, q]) => <Selo key={s} familia="neutro" ponto={false}>{q}× {s}</Selo>)}
             </div>
             <div className="acn-ficha-linha"><span>Cadastro dos veículos</span>
               <span>{(dados.semModelo + dados.semChassi + dados.semPlaca) === 0 ? <span className="acn-txt-ok">✓ dados completos</span>

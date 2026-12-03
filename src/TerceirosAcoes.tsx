@@ -14,6 +14,9 @@ import { agendarServicos, realizarServicos, atualizarVarios, descreverNumeros } 
 import { diaCompleto } from './TerceirosPecas';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { ServicoDeTerceiro } from './TerceirosFluxo';
+import type { TipoDeServico } from './TerceirosModelo';
+import type { PrestadorDeTerceiros } from './TerceirosModelo';
 
 /** Os passos que a pessoa pode dar em TODOS os serviços do grupo (um passo que um deles não aceita não aparece: o banco recusaria o lote inteiro). */
 export function movimentosEmComum(servicos: any[], tipoDe: (s: any) => any, u: unknown) {
@@ -79,7 +82,7 @@ export function resumoDosServicos(servicos: any[], tipoDe: (s: any) => any): str
 
 // ═══ AGENDAR ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** Agendar (de "A definir" para "Agendado") ou reagendar. `aoGravar(linhasGravadas, linhasDeAntes)` recebe o que o banco confirmou. */
-export function ModalAgendar({ servicos, statusAtual, todos, tipos, prestadores, onClose, aoGravar, aoRecarregar }: { servicos?: any; statusAtual?: any; todos?: any; tipos?: any; prestadores?: any; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
+export function ModalAgendar({ servicos, statusAtual, todos, tipos, prestadores, onClose, aoGravar, aoRecarregar }: { servicos: ServicoDeTerceiro[]; statusAtual: string; todos?: any; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; onClose: () => void; aoGravar?: any; aoRecarregar?: () => void }) {
   const hoje = hojeISO();
   const base = servicos[0];
   const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);
@@ -160,7 +163,7 @@ export function ModalAgendar({ servicos, statusAtual, todos, tipos, prestadores,
  * Dar como realizado: o dia em que foi feito, o valor final cobrado e quem conferiu (quem está agindo, o banco guarda). O valor final é obrigatório mesmo para quem não vê valores
  * (suposição minha, a confirmar: dúvida 9 do plano). Serviço sem prestador pede o prestador aqui mesmo, para a pessoa não ter de agendar só para poder dar como feito.
  */
-export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, currentUser, onClose, aoGravar, aoRecarregar }: { servicos?: any; statusAtual?: any; tipos?: any; prestadores?: any; currentUser: UsuarioLogado; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
+export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, currentUser, onClose, aoGravar, aoRecarregar }: { servicos?: any; statusAtual: string; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; currentUser: UsuarioLogado; onClose: () => void; aoGravar?: any; aoRecarregar?: () => void }) {
   const hoje = hojeISO();
   const base = servicos[0];
   const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);

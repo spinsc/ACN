@@ -10,6 +10,7 @@ import {
   BOXES, boxesDaOp, textoDosBoxes, erroDosBoxes, ocupacaoDosBoxes, conflitosDeBox, planejarTrocaDeBox, fraseDaTroca, estaNoBox,
 } from './ProducaoBoxes';
 import type { Livre } from './LivreTipos';
+import type { Opl } from './OpTipo';
 
 const quando = (v: string | null) => { try { return v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'; } catch { return String(v || '—'); } };
 
@@ -31,7 +32,7 @@ export function SeletorDeBoxes({ valores, onChange, ocupacao = {} }: { valores: 
 }
 
 /** Janela "BOX do carro": informa ou troca o BOX de uma OP em produção, guardando por onde o carro já passou. */
-export function ModalBoxDaOp({ opl, opls = [], currentUser, onClose, onSaved }: { opl?: any; opls?: any; currentUser: UsuarioLogado; onClose: () => void; onSaved?: any }) {
+export function ModalBoxDaOp({ opl, opls = [], currentUser, onClose, onSaved }: { opl: Opl; opls?: Livre[]; currentUser: UsuarioLogado; onClose: () => void; onSaved?: () => void }) {
   const [boxes, setBoxes] = useState<string[]>(boxesDaOp(opl));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -88,7 +89,7 @@ export function ModalBoxDaOp({ opl, opls = [], currentUser, onClose, onSaved }: 
 }
 
 /** O BOX de agora e os BOX por onde o carro já passou. Some quando a OP nunca teve BOX informado. */
-export function ResumoDosBoxes({ opl, semTitulo = false }: { opl?: any; semTitulo?: boolean }) {
+export function ResumoDosBoxes({ opl, semTitulo = false }: { opl: Opl; semTitulo?: boolean }) {
   const hist = (Array.isArray(opl?.boxes_historico) ? opl.boxes_historico : []).slice().reverse();
   if (!hist.length) return semTitulo ? null : <span className="acn-fraco">Nenhum BOX informado.</span>;
   const naProducao = estaNoBox(opl);

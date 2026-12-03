@@ -17,7 +17,7 @@ import {
 import type { Livre } from './LivreTipos';
 
 /** Janela de cadastro/edição. `aoSalvar(fornecedor)` recebe o registro gravado (a cotação o usa para já escolher o fornecedor). `nomeInicial` vem do que a pessoa digitou na cotação. */
-export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '', onClose, aoSalvar, currentUser }: { fornecedor?: any; existentes?: any; nomeInicial?: string; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
+export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '', onClose, aoSalvar, currentUser }: { fornecedor?: Livre | null; existentes?: any; nomeInicial?: string; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
   const [form, setForm] = useState(() => ({ ...formDoFornecedor(fornecedor), ...(fornecedor ? {} : { nome: nomeInicial }) }));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -94,10 +94,10 @@ export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '
 }
 
 /** A aba "Fornecedores": lista, busca, filtro por situação, cadastrar, editar, desativar e reativar. */
-export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }: { fornecedores?: any; erro?: string; onMudou?: any; currentUser: UsuarioLogado }) {
+export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }: { fornecedores: Livre; erro?: string; onMudou: () => void; currentUser: UsuarioLogado }) {
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('ativos');
-  const [modal, setModal] = useState<any>(null);       // { fornecedor } | {}
+  const [modal, setModal] = useState<Livre | null>(null);       // { fornecedor } | {}
   const [aviso, setAviso] = useState('');
   const [usos, setUsos] = useState<Record<string, number> | null>(null);
 

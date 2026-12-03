@@ -60,7 +60,7 @@ const fmtDataCurta = (d: Date) => d.toLocaleDateString('pt-BR', { day:'2-digit',
 
 // L0b (30/11/2026, parecer de front-end do PLANO_LICITACOES_CONTRATOS.md): o banco responde "ok, 0 linhas" a um UPDATE negado ou de um registro que sumiu,
 // e a tela mostrava "salvo". A gravação passa a pedir a linha de volta (`.select('id')`) e só vale se ela veio. Devolve o texto do erro, ou '' quando gravou.
-export const erroDaGravacao = (r: { error: any; data?: unknown }): string =>
+export const erroDaGravacao = (r: { error: Livre | null; data?: unknown }): string =>
   r.error ? (r.error.message || 'erro do banco')
     : (!r.data || (Array.isArray(r.data) && r.data.length === 0)) ? 'o banco não gravou nada (sem permissão, ou o registro não existe mais)' : '';
 

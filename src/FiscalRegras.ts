@@ -86,7 +86,7 @@ export const FISCAL_CLIENTE_VAZIO: FiscalCliente = {
 };
 
 /** A linha do banco (ou nada) na forma que a tela edita: texto em tudo, "sim"/"nao" no lugar do boolean. */
-export function formDoFiscalCliente(linha: any): FiscalCliente {
+export function formDoFiscalCliente(linha: Livre | null | undefined): FiscalCliente {
   if (!linha) return { ...FISCAL_CLIENTE_VAZIO };
   return {
     inscricao_estadual: linha.inscricao_estadual || '', indicador_ie: linha.indicador_ie || '', tipo_orgao: linha.tipo_orgao || '',
@@ -131,7 +131,7 @@ export const CAMPOS_FISCAIS_DO_CLIENTE = [
 ] as const;
 
 /** Chaves dos campos que ainda faltam (a linha do banco, ou nada, e o cadastro do cliente). Inscrição estadual só é cobrada de quem é contribuinte. */
-export function faltasDoCliente(fiscal: any): string[] {
+export function faltasDoCliente(fiscal: Livre | null | undefined): string[] {
   const f = fiscal || {};
   const falta: string[] = [];
   if (!f.indicador_ie) falta.push('indicador_ie');
@@ -146,7 +146,7 @@ export function faltasDoCliente(fiscal: any): string[] {
 export type FiscalItem = { cest: string; cest_nao_se_aplica: boolean; origem_fiscal: string; monofasico: '' | 'sim' | 'nao'; enquadramento_ipi: string };
 export const FISCAL_ITEM_VAZIO: FiscalItem = { cest: '', cest_nao_se_aplica: false, origem_fiscal: '', monofasico: '', enquadramento_ipi: '' };
 
-export function formDoFiscalItem(linha: any): FiscalItem {
+export function formDoFiscalItem(linha: Livre | null | undefined): FiscalItem {
   if (!linha) return { ...FISCAL_ITEM_VAZIO };
   return {
     cest: linha.cest || '', cest_nao_se_aplica: linha.cest_nao_se_aplica === true,
@@ -186,7 +186,7 @@ export const CAMPOS_FISCAIS_DO_ITEM = [
 ] as const;
 
 /** O que falta no item: NCM (8 dígitos, vem do cadastro do item), origem, monofásico, CEST (a menos que "não se aplica") e, só se o item paga IPI, o enquadramento. */
-export function faltasDoItem(item: Livre, fiscal: any): string[] {
+export function faltasDoItem(item: Livre, fiscal: Livre | null | undefined): string[] {
   const f = fiscal || {};
   const falta: string[] = [];
   if (!ncmValido(item?.ncm)) falta.push('ncm');
@@ -263,7 +263,7 @@ export const FISCAL_TRANSPORTADORA_VAZIA: FiscalTransportadora = {
   nome: '', razao_social: '', documento: '', inscricao_estadual: '', rntrc: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', telefone: '', email: '', observacao: '',
 };
 
-export function formDaTransportadora(linha: any): FiscalTransportadora {
+export function formDaTransportadora(linha: Livre | null | undefined): FiscalTransportadora {
   const f: any = { ...FISCAL_TRANSPORTADORA_VAZIA };
   if (linha) for (const k of Object.keys(f)) f[k] = linha[k] === null || linha[k] === undefined ? '' : String(linha[k]);
   return f;

@@ -28,7 +28,7 @@ const UNIDADES_VAZIAS = { lista: [] as Livre[], base: '', erro: null as string |
  * pode vir travada (`bloquearLigacao`): quem pede dali não troca o carro, mas ainda escolhe quais carros do lote levam o serviço.
  * `aoPedido(servicosPedidos)` é chamado depois de gravar (a janela já mostrou o aviso de sucesso); `aoCadastrarPrestador(prestador)` avisa a tela de trás que a lista de prestadores mudou.
  */
-export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null, onClose, aoPedido, aoCadastrarPrestador }: { tipos: Livre; prestadores: any; currentUser: UsuarioLogado; preset?: any; onClose: () => void; aoPedido: any; aoCadastrarPrestador?: any }) {
+export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null, onClose, aoPedido, aoCadastrarPrestador }: { tipos: Livre; prestadores: Livre[]; currentUser: UsuarioLogado; preset?: any; onClose: () => void; aoPedido: any; aoCadastrarPrestador?: (valor: Livre) => void }) {
   const hoje = hojeISO();
   const veValor = veValores(currentUser);
   const tiposAtivos = useMemo(() => tipos.filter((t: Livre) => t.ativo), [tipos]);
@@ -316,7 +316,7 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
  * Leitura que falha mostra o aviso vermelho em vez de uma janela com listas vazias (a falha não pode parecer "não há tipos").
  */
 export function SolicitarServicoDeTerceiro({ currentUser, preset = null, onClose, aoPedido }: { currentUser: UsuarioLogado; preset?: unknown; onClose: () => void; aoPedido?: unknown }) {
-  const [dados, setDados] = useState<any>(null);
+  const [dados, setDados] = useState<Livre | null>(null);
   useEffect(() => {
     let vivo = true;
     Promise.all([lerTipos(), lerPrestadores()]).then(([t, p]) => { if (vivo) setDados({ tipos: t.lista, prestadores: p.lista, erro: t.erro || p.erro || '' }); });

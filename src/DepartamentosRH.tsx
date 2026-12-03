@@ -9,8 +9,9 @@ import { criarDepartamento, excluirDepartamento } from './RhDepartamentos';
 import { resetColaboradoresCache } from './ColaboradorSelect';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Funcionario } from './RhTipos';
 
-export function ModalDepartamentos({ departamentos, funcionarios, onClose, onMudou, currentUser }: { departamentos?: any; funcionarios?: any; onClose: () => void; onMudou?: any; currentUser: UsuarioLogado }) {
+export function ModalDepartamentos({ departamentos, funcionarios, onClose, onMudou, currentUser }: { departamentos?: any; funcionarios: Funcionario[]; onClose: () => void; onMudou: () => void; currentUser: UsuarioLogado }) {
   const [novo, setNovo] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');

@@ -185,7 +185,7 @@ export async function salvarMencoes(opts: {
   const mencionados = new Map<string, Livre>();
   for (const m of texto.matchAll(/@/g)) {
     const resto = texto.slice((m.index ?? 0) + 1);
-    let melhor: any = null;
+    let melhor: Livre | null = null;
     for (const u of nomesValidos) {
       if (resto.startsWith(u.nome) && (!melhor || u.nome.length > melhor.nome.length)) melhor = u;
     }

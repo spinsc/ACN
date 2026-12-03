@@ -24,7 +24,7 @@ const Diferenca = ({ valor }: { valor: number | null }) => {
 };
 const plural = (n: number, um: string, varios: string): string => `${n} ${n === 1 ? um : varios}`;
 
-export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, currentUser, hoje, aoAbrirServico }: { mapaTipos?: any; mapaPrestadores?: any; verValor?: any; currentUser: UsuarioLogado; hoje?: any; aoAbrirServico?: unknown }) {
+export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, currentUser, hoje, aoAbrirServico }: { mapaTipos: Livre; mapaPrestadores: Livre; verValor?: any; currentUser: UsuarioLogado; hoje: string; aoAbrirServico?: unknown }) {
   const mesDeHoje = mesDaData(hoje);
   const [mes, setMes] = useState<string>(mesDeHoje);
   const [leitura, setLeitura] = useState<Livre>(LEITURA_VAZIA);
@@ -221,7 +221,7 @@ export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, cur
 }
 
 /** A lista de um prestador: o que ele fez no mês e, abaixo, o que ainda está agendado (e o que ficou sem baixa de meses anteriores). */
-function DetalheDoPrestador({ dele, tipoDe, verValor, aoAbrirServico }: { dele?: any; tipoDe?: any; verValor?: Livre; aoAbrirServico?: any }) {
+function DetalheDoPrestador({ dele, tipoDe, verValor, aoAbrirServico }: { dele: Livre; tipoDe?: any; verValor?: Livre; aoAbrirServico?: any }) {
   const linhaDoRealizado = (s: any) => {
     const pag = rotuloDoPagamentoNoRelatorio(s);
     return (

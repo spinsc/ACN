@@ -10,6 +10,7 @@ import { confirmar } from './Feedback';
 import { motivoQueNaoAciona, podeAcionarChegada, registrarChegadaDoVeiculo, explicacaoDaEntrega, diaEmBrasilia, dataBr } from './ChegadaDoVeiculo';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 const horaBr = (instante: string) => {
   const t = new Date(instante);
@@ -18,7 +19,7 @@ const horaBr = (instante: string) => {
 
 export function ChegadaDoVeiculo({ opl, usuario, aoRegistrar }: { opl: Opl; usuario: UsuarioLogado; aoRegistrar?: () => void }) {
   const [gravando, setGravando] = useState(false);
-  const [resultado, setResultado] = useState<any>(null);
+  const [resultado, setResultado] = useState<Livre | null>(null);
   const emCurso = useRef(false);   // clique duplo: a gravação demora e o botão só desliga depois
 
   const explicacao = explicacaoDaEntrega(opl);

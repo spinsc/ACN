@@ -16,10 +16,11 @@ import { mdiClose, mdiTruckOutline } from '@mdi/js';
 import { lerComplementos, pendenteDaRemessa, pendenteDaOp, chaveDoItemFaltando, erroDoComplemento, itensDoComplemento, erroDaDataDeEnvio, dataDaRemessa, saldoDeUnidades, textoDoQueFalta } from './Remessas';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Opl } from './OpTipo';
 
 const resumoItens = (itens: Livre) => (itens || []).map((i: Livre) => `${i.unidades} × ${i.nome}`).join(', ');
 
-export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser, modulo, onFechar, onGravado }: { opl?: any; remessas?: Livre; setor?: any; currentUser: UsuarioLogado; modulo?: any; onFechar: () => void; onGravado?: any }) {
+export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser, modulo, onFechar, onGravado }: { opl: Opl; remessas?: Livre; setor: string; currentUser: UsuarioLogado; modulo: string; onFechar: () => void; onGravado?: (valor: Livre) => void }) {
   const ativas = useMemo(() => (remessas || []).filter((r: Livre) => !r.cancelada), [remessas]);
   const [complementos, setComplementos] = useState<Livre[]>([]);
   const [erroLeitura, setErroLeitura] = useState('');

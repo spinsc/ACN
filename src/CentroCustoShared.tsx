@@ -177,7 +177,7 @@ export function orcamentoDoCentro(centro: unknown, centros: Livre[], linhas: any
 // ─── SELECT REUTILIZÁVEL (formulários de pedido/demanda) ──────────────────
 // `semEstilo` (Etapa 12e10, 05/10/2026): sem o estilo de caixa escrito à mão — quem usa já passa a classe do guia (`acn-input`).
 // Quem não passa continua com o estilo de sempre (os formulários de Compras e Demandas ainda não foram migrados).
-export function CentroCustoSelect({ value, onChange, permitirNenhum = true, style, className, semEstilo = false }: { value?: any; onChange: (valor: string | null) => void; permitirNenhum?: boolean; style?: Livre; className?: string; semEstilo?: boolean; [outra: string]: unknown }) {
+export function CentroCustoSelect({ value, onChange, permitirNenhum = true, style, className, semEstilo = false }: { value?: string | null; onChange: (valor: string | null) => void; permitirNenhum?: boolean; style?: Livre; className?: string; semEstilo?: boolean; [outra: string]: unknown }) {
   const [centros, setCentros] = useState<Livre[]>([]);
   useEffect(() => { fetchCentrosCusto().then(setCentros); }, []);
   const arvore = centrosParaApontar(centros, value || null);
@@ -425,7 +425,7 @@ export function ModalEditarLancamento({ lancamento, jaPago = 0, medicoes = 0, cu
   const trocouForma = ehContrato !== eraContrato;
   // Etapa 15e-2 (05/10/2026): despesa de mês fechado não se edita nem se exclui. A tela avisa ao abrir; a conferência de verdade é no banco,
   // na hora de gravar (e também barra mudar a competência/data PARA um mês fechado). Falha ao ler o fechamento só avisa aqui; ao gravar, barra.
-  const [travaMes, setTravaMes] = useState<any>(null);
+  const [travaMes, setTravaMes] = useState<Livre | null>(null);
   useEffect(() => { conferirMesesAbertos([mesDoLancamento(lancamento)]).then(r => setTravaMes(r.ok ? null : r)); }, [lancamento?.id]);
   const mesFechado = !!travaMes && !travaMes.falhaLeitura;
 
@@ -692,7 +692,7 @@ export function ModalEditarPedidoCompra({ pedido, currentUser, onClose, onSalvo 
   const [salvando, setSalvando] = useState(false);
   // Etapa 15e-2 (05/10/2026): compra criada num mês fechado não tem valor, centro nem data corrigidos por aqui (o mês é o da criação).
   // A tela avisa ao abrir; a conferência de verdade é no banco, na hora de gravar.
-  const [travaMes, setTravaMes] = useState<any>(null);
+  const [travaMes, setTravaMes] = useState<Livre | null>(null);
   useEffect(() => { conferirMesesAbertos([mesDaCompra(pedido)]).then(r => setTravaMes(r.ok ? null : r)); }, [pedido?.id]);
   const mesFechado = !!travaMes && !travaMes.falhaLeitura;
 

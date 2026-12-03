@@ -48,7 +48,7 @@ export function useTempoUtil(inicio: string, pausado: unknown, dataPausa: string
 // 12e58 (09/10/2026): só aparência — virou o botão pequeno secundário do guia, com ícone. Medido antes de mexer: o sistema já repintava os dois botões (que no código eram
 // verde e âmbar) no verde-marca; o que o usuário via era um botão escuro igual ao "LIBERAR BOM" ao lado, e agora ele é secundário (a ação principal é o outro).
 // `fontSize` continua aceito só para não quebrar quem chama (ninguém passa); a letra agora é a do botão pequeno.
-export function BotaoPausar({ pausado, fontSize = 9, onPausar, onRetomar }: { pausado?: unknown; fontSize?: unknown; onPausar?: any; onRetomar?: any }) {
+export function BotaoPausar({ pausado, fontSize = 9, onPausar, onRetomar }: { pausado?: unknown; fontSize?: unknown; onPausar?: () => void; onRetomar?: () => void }) {
   return pausado
     ? <Botao pequeno icone={mdiPlay} data-estado="pausado" onClick={onRetomar}>Retomar</Botao>
     : <Botao pequeno icone={mdiPause} data-estado="ativo" onClick={onPausar}>Pausar</Botao>;

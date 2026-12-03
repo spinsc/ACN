@@ -21,7 +21,7 @@ const usuarioAtual = () => { try { return JSON.parse(localStorage.getItem('user'
 
 export function RespostasDaOp({ op }: { op: Opl }) {
   // { opId, aplicavel, perguntas, respostas, pendentes, sit } — o opId diz de QUAL OP é a leitura (30/11/2026, 12e99: ao trocar de OP o quadro mostrava as respostas da anterior até a leitura nova chegar)
-  const [estado, setEstado] = useState<any>(null);   // any: o formato vem de CalculoDaEstrutura, que ainda não o tipa
+  const [estado, setEstado] = useState<Livre | null>(null);   // any: o formato vem de CalculoDaEstrutura, que ainda não o tipa
   const [falha, setFalha] = useState('');
   const [editando, setEditando] = useState(false);
   const [tick, setTick] = useState(0);

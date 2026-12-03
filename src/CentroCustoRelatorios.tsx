@@ -47,7 +47,7 @@ export async function carregarComprasDeOp() {
 
 export default function CustoPorOpTab({ currentUser }: Livre) {
   const agora = new Date();
-  const [dados, setDados] = useState<any>(null);
+  const [dados, setDados] = useState<Livre | null>(null);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [ano, setAno] = useState(String(agora.getFullYear()));

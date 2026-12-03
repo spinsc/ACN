@@ -232,7 +232,7 @@ export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categori
   );
 }
 
-function TabelaEstrutura({ estrutura, quantidade }: { estrutura?: Livre; quantidade?: any }) {
+function TabelaEstrutura({ estrutura, quantidade }: { estrutura?: Livre; quantidade: number }) {
   return (
     <table className="acn-dmi-estr">
       <thead>
@@ -470,7 +470,7 @@ export async function sugerirFabricacao(ops: Livre[]) {
 
   const achados: unknown[] = [];
   for (const l of linhas) {
-    const item: any = porId.get(l.item_id);
+    const item: Livre | null | undefined = porId.get(l.item_id);
     if (!item?.setor_fabricante) continue;
     const setor = SETORES_FABRICACAO.find(s => semAcento(s) === semAcento(item.setor_fabricante));
     if (!setor) continue;                       // setor fabricante fora dos que abrem demanda
@@ -523,7 +523,7 @@ export function FabricacaoInternaEditor({ valor, onChange, qtdOps = 1, pinturaSl
 export async function gerarDemandasFabricacao({ valor, ops, origem, currentUser, obs = '', pintura = null }: {
   valor: Livre; ops: Livre[]; origem: string; currentUser: UsuarioLogado; obs?: string;
   /** Só para a Serralheria: { pintura, pintura_tipo } — ver PinturaSerralheria.tsx */
-  pintura?: any;
+  pintura?: Livre | null;
 }) {
   const agora = new Date().toISOString();
   const vinculos = ops.map(o => ({ tipo: 'op', id: String(o.id), descricao: `${o.opl} — ${o.cliente_nome || o.modelo || ''}`.replace(/ — $/, '') }));

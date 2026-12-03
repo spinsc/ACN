@@ -199,7 +199,7 @@ const Field = ({ label, flex = 1, children }: Livre) => (
 function ItemModal({
   item, onSave, onClose, categorias, currentUser,
 }: {
-  item: any; onSave: (data: unknown) => void; onClose: () => void;
+  item: Livre | null | undefined; onSave: (data: unknown) => void; onClose: () => void;
   categorias: string[]; currentUser: UsuarioLogado;
 }) {
   const [form, setForm] = useState<any>({ ...ITEM_VAZIO, ...item });
@@ -636,7 +636,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
   // catalogo_codigo_automatico_e_conjunto_eletrico_unico). Antes o resultado da gravação nem era lido: a recusa passava
   // calada e a janela fechava como se tivesse salvo.
   const salvarItem = async (data: any) => {
-    let error: any = null;
+    let error: Livre | null = null;
     let codigoNovo = '';
     const { resto, valores } = separarValores(data);
     if (data.id) {

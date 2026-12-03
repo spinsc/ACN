@@ -17,10 +17,11 @@ import { Selo } from './Interface';
 import Icone from './Icone';
 import { mdiMapMarkerOutline, mdiTimerOutline, mdiAlertOutline, mdiTruckOutline, mdiReceiptTextOutline, mdiPackageVariantClosed } from '@mdi/js';
 import type { Livre } from './LivreTipos';
+import type { Opl } from './OpTipo';
 
 /** A faixa, com os dados já em mãos (o Dossiê carrega os seus e repassa). */
 /** 12e80 (25/11/2026): `falhas` = nomes do que não se conseguiu ler (vêm de `carregarDossie().falhas`). A faixa nunca afirma "sem pendência", "sem frete" ou "sem registro" quando foi a leitura que falhou. */
-export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = null, carregando = false, falhas = [] }: { op?: any; vinculos?: any; logs?: any; onAbrirDossie?: any; carregando?: unknown; falhas?: Livre }) {
+export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = null, carregando = false, falhas = [] }: { op: Opl; vinculos?: any; logs?: Livre[]; onAbrirDossie?: any; carregando?: unknown; falhas?: Livre }) {
   if (!op) return null;
   const naoLeu = (re: RegExp) => (falhas || []).some((f: string) => re.test(f));
   const semPendencias = naoLeu(/demandas|compras|ajustes/i);
@@ -107,7 +108,7 @@ export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = nu
  *  decisão do usuário em 29/09/2026. `pendencias` são só as de fabricação/compra que ainda
  *  não fecharam as três etapas (índice de OpPendencias); o Dossiê conta mais tipos. */
 /** 26/11/2026 (pendências não lidas): `pendenciasNaoLidas` = nomes do que o banco recusou ler. Sem número de pendências na célula não quer dizer "nenhuma": com a leitura recusada ela diz, em vermelho, que não leu. */
-export function OndeEstaCelula({ op, desde = null, pendencias = [], pendenciasNaoLidas = [] }: { op?: Livre; desde?: any; pendencias?: Livre; pendenciasNaoLidas?: Livre }) {
+export function OndeEstaCelula({ op, desde = null, pendencias = [], pendenciasNaoLidas = [] }: { op?: Livre; desde?: Livre | null; pendencias?: Livre; pendenciasNaoLidas?: Livre }) {
   if (!op) return null;
   const et = etapaDaOp(op.status_geral, op);
   const dias = desde ? diasDesde(desde.data) : null;
@@ -144,8 +145,8 @@ export function OndeEstaCelula({ op, desde = null, pendencias = [], pendenciasNa
 
 /** Versão que busca os próprios dados: para o detalhe da OP, que pode receber uma linha
  *  parcial de uma lista (sem as datas dos marcos) — por isso relê a OP inteira. */
-export function OndeEstaAgoraAuto({ op, onAbrirDossie = null }: { op?: any; onAbrirDossie?: unknown }) {
-  const [dados, setDados] = useState<any>(null);
+export function OndeEstaAgoraAuto({ op, onAbrirDossie = null }: { op: Opl; onAbrirDossie?: unknown }) {
+  const [dados, setDados] = useState<Livre | null>(null);
   useEffect(() => {
     if (!op?.id) return;
     let vivo = true;

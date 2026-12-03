@@ -64,7 +64,7 @@ export type MudancaParaAuditar = {
   entityType: string;
   entityId: unknown;
   changeType: string; // 'CREATE' | 'UPDATE' | 'DELETE'
-  oldRow?: any;
+  oldRow?: Livre | null;
   newRow?: any;
   user: UsuarioParcial;
   formatters?: Record<string, (valorCru: string) => string>;

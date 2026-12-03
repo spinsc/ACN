@@ -10,6 +10,7 @@ import { canceladas, situacaoDaNota, notasDaOp, numerosDaNotaDaOp, ROTULO_DA_SIT
 import { podeVerArquivoFiscal } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Opl } from './OpTipo';
 
 const ROTULO_DO_GRUPO: Record<string, string> = { empresa: 'Empresa', cliente: 'Cliente', item: 'Item' };
 const FAMILIA_DA_SITUACAO: Record<string, Familia> = { emitida: 'ok', cancelada: 'neutro', sem_protocolo: 'atencao', rejeitada: 'erro' };
@@ -18,7 +19,7 @@ const FAMILIA_DA_SITUACAO: Record<string, Familia> = { emitida: 'ok', cancelada:
  * A conferência de uma lista de OPs. Lê UMA vez quando a lista (ou o que ela vende) muda: a tela do Faturamento reabre a lista de 30 em 30 s e isto não pode acompanhá-la.
  * `mapa` = id da OP → prontidão; `erro` = o banco recusou alguma leitura (nenhuma OP é dada como pronta nem como incompleta); `carregando` = ainda não leu.
  */
-export function useProntidaoDasOps(ops: any) {
+export function useProntidaoDasOps(ops: Opl[]) {
   const [estado, setEstado] = useState<Record<string, any>>({ ctx: null, erro: '', lido: false });
   const [tentativa, setTentativa] = useState(0);
   const chave = useMemo(() => {
@@ -42,14 +43,14 @@ export function useProntidaoDasOps(ops: any) {
 const ROTULO_CURTO_DO_PEDIDO = { material: 'NF-e', servico: 'NFS-e', material_e_servico: 'NF-e + NFS-e', indefinida: 'não sei' };
 
 /** O tipo de nota que a OP pede pelo que vende (mercadoria = NF-e, serviço = NFS-e). Só informa; `catalogo` é o da prontidão. Sem catálogo lido não mostra nada. */
-export function SeloDoTipoDeNota({ op, catalogo }: { op?: any; catalogo?: any }) {
+export function SeloDoTipoDeNota({ op, catalogo }: { op: Opl; catalogo?: Livre[] }) {
   const pede = useMemo(() => (catalogo ? notasQueAOpPede(op, catalogo) : null), [op, catalogo]);
   if (!pede) return null;
   return <Selo familia="neutro" ponto={false} title={`${ROTULO_DO_PEDIDO[pede.pede]}${pede.motivos.length ? `: ${pede.motivos.join(' · ')}` : ''}`}>Nota: {ROTULO_CURTO_DO_PEDIDO[pede.pede]}</Selo>;
 }
 
 /** O selo da linha: verde quando está pronta, âmbar com a conta do que falta. O clique abre o detalhe. */
-export function SeloDaProntidao({ p, onClick }: { p: Livre; onClick?: any }) {
+export function SeloDaProntidao({ p, onClick }: { p: Livre; onClick?: () => void }) {
   if (!p) return null;
   const pronta = p.situacao === 'pronta';
   const dica = pronta
@@ -63,7 +64,7 @@ export function SeloDaProntidao({ p, onClick }: { p: Livre; onClick?: any }) {
 }
 
 /** O detalhe: o que falta, por empresa, cliente e item, e o que foi conferido. Serve à janela do Faturamento e ao Dossiê. */
-export function DetalheDaProntidao({ p, aoIrAosCadastros }: { p: Livre; aoIrAosCadastros?: any }) {
+export function DetalheDaProntidao({ p, aoIrAosCadastros }: { p: Livre; aoIrAosCadastros?: () => void }) {
   if (!p) return null;
   return (
     <div className="acn-fcad-prontidao">

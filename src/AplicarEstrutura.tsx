@@ -27,12 +27,13 @@ import { mdiCheck, mdiAlertOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
+import type { ReactNode } from 'react';
 
 const num = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 const fmt = (v: unknown) => Number.isInteger(num(v)) ? String(num(v)) : num(v).toFixed(2).replace('.', ',');
 
 /** O que vai faltar, se estas linhas forem separadas. Não reserva nada. */
-export async function previsaoDeFalta(linhas: any) {
+export async function previsaoDeFalta(linhas: Livre[]) {
   const ids = (linhas || []).map((l: Livre) => l.item_id).filter(Boolean);
   if (!ids.length) return [];
   const { data } = await supabase.from('vw_estoque_disponivel').select('*').in('item_id', ids);
@@ -54,7 +55,7 @@ export async function previsaoDeFalta(linhas: any) {
  * `opsParaResponder`: as OPs que o botão "Responder agora" atende de uma vez. Na liberação individual é só a própria
  * OP; na liberação em LOTE são todas as marcadas (a tela de resposta em lote existe justamente para elas).
  */
-export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUser, opsParaResponder = undefined, onRespondido = undefined, onSolicitarDesenvolvimento = undefined, onAjustarBom = undefined }: { opl: Opl; onUsar?: any; currentUser: UsuarioLogado; opsParaResponder?: any; onRespondido?: any; onSolicitarDesenvolvimento?: any; onAjustarBom?: any }) {
+export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUser, opsParaResponder = undefined, onRespondido = undefined, onSolicitarDesenvolvimento = undefined, onAjustarBom = undefined }: { opl: Opl; onUsar?: any; currentUser: UsuarioLogado; opsParaResponder?: any; onRespondido?: () => void; onSolicitarDesenvolvimento?: any; onAjustarBom?: any }) {
   const [estado, setEstado] = useState<Record<string, any>>({ carregando: true });
   // etapa 4 (15/10/2026): o material da primeira conta desta janela — o que a BOM em edição representa. `onAjustarBom(diferenca, nomeDoConjunto)` aplica na BOM
   // da janela só o que mudou depois que uma resposta foi trocada (quem abre o painel dentro de um editor de BOM passa esse retorno).
@@ -281,7 +282,7 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
   );
 }
 
-const Caixa = ({ tom, children }: { tom?: unknown; children?: any }) => (
+const Caixa = ({ tom, children }: { tom?: unknown; children: ReactNode }) => (
   <div className="acn-aep-caixa" data-tom={tom}>
     {children}
   </div>

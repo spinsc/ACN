@@ -31,7 +31,7 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
   const [ajustes, setAjustes] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalNova, setModalNova] = useState(false);
-  const [modalObs, setModalObs] = useState<any>(null);
+  const [modalObs, setModalObs] = useState<Livre | null>(null);
   const [novaObs, setNovaObs] = useState('');
   const [tick, setTick] = useState(0);
   // Etapa 7.34 (02/10/2026): leitura que falha avisa em vez de parecer "Nenhuma demanda em aberto" (antes só ia para o console, ou nem isso)
@@ -123,10 +123,10 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
     const a = modalObs;
     // Etapa 7.34 (02/10/2026): o histórico novo é uma CÓPIA (antes o push mexia na lista da própria janela, e a observação aparecia mesmo sem gravar) e o erro do banco é avisado:
     // com a gravação recusada a janela continua aberta com o texto, e nada vai para o histórico de alterações.
-    const logs = [...(a.logs_demanda || []), { texto: novaObs, usuario: currentUser?.nome || currentUser?.email, hora: new Date().toISOString() }];
-    const { error } = await supabase.from('demandas_setoriais').update({ logs_demanda: logs }).eq('id', a.id);
+    const logs = [...(a!.logs_demanda || []), { texto: novaObs, usuario: currentUser?.nome || currentUser?.email, hora: new Date().toISOString() }];
+    const { error } = await supabase.from('demandas_setoriais').update({ logs_demanda: logs }).eq('id', a!.id);
     if (error) { alert('Erro ao salvar a observação: ' + error.message); return; }
-    logChange({ module: 'demandas_gerais', entityType: 'demandas_setoriais', entityId: a.id, changeType: 'UPDATE',
+    logChange({ module: 'demandas_gerais', entityType: 'demandas_setoriais', entityId: a!.id, changeType: 'UPDATE',
       oldRow: { observacao: null }, newRow: { observacao: novaObs.slice(0, 120) }, user: currentUser });
     setNovaObs(''); fecharModalObs(); fetchAll();
   };

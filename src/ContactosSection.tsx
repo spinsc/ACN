@@ -179,7 +179,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
       foco_id:       limpar(formC.foco_id),
       operador_nome: formC.operador_nome || currentUser?.nome,
     };
-    let erro: any = null;
+    let erro: Livre | null = null;
     try {
       if (modalContato?.id) {
         // editar NÃO troca o responsável nem reativa: antes o payload mandava operador_id = quem editava e
@@ -219,7 +219,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
     if (salvandoRef.current || !modalInteracao) return;
     if (!formI.descricao?.trim()) { mostrarAviso('Escreva o resumo da interação.', 'atencao'); return; }   // 7.x: antes o botão não fazia nada e não dizia por quê
     salvandoRef.current = true; setSalvando(true);
-    let erro: any = null;
+    let erro: Livre | null = null;
     try {
       const r = await supabase.from('crm_interacoes').insert({
         ...formI,

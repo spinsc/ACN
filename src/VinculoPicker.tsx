@@ -157,7 +157,7 @@ export function VinculoPicker({ value, onSelect, onClear, tipos = TIPOS_PADRAO }
   const [aberto, setAberto]       = useState(false);
   const [buscando, setBuscando]   = useState(false);
   const timerRef = useRef<any>(null);
-  const wrapRef  = useRef<any>(null);
+  const wrapRef  = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => { if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setAberto(false); };

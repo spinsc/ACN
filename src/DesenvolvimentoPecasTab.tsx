@@ -488,7 +488,7 @@ function ModalNovaDemanda({ onClose, onCriado, currentUser }: Livre) {
   const [descricao, setDescricao] = useState('');
   const [opBusca, setOpBusca] = useState('');
   const [opResultados, setOpResultados] = useState<Livre[]>([]);
-  const [opSelecionada, setOpSelecionada] = useState<any>(null);
+  const [opSelecionada, setOpSelecionada] = useState<Livre | null>(null);
   const [erroBusca, setErroBusca] = useState('');
   const [tipo, setTipo] = useState('');
   const [solicitante, setSolicitante] = useState(currentUser?.nome || '');   // quem pediu (aprova as portas); por padrão, quem está criando
@@ -625,7 +625,7 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
   // geral só preenchiam a busca). O botão "Abrir em janela" do cartão, a Menção da área livre (12/11/2026), o "Abrir o projeto" da Garantia, a busca geral, a data de uma etapa no Calendário, o link colado, o F5, o Voltar
   // e o Avançar abrem a mesma janela. A janela mostra o cartão da lista (que continua igual) e, com a lista lida, acompanha as gravações; a leitura pelo código não espera a lista.
   const [abertaId, setAbertaId] = useState<string | null>(null);
-  const [lida, setLida] = useState<any>(null);
+  const [lida, setLida] = useState<Livre | null>(null);
   useRegistroNoEndereco({
     tela: 'engenharia', tipo: 'projeto', rotulo: 'a demanda de desenvolvimento',
     aberto: abertaId,

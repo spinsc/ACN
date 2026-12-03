@@ -10,7 +10,7 @@ import { resetColaboradoresCache } from './ColaboradorSelect';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 
-export function ModalCargos({ cargos, funcionarios, erroCargos, onClose, onMudou, currentUser }: { cargos?: any; funcionarios?: any; erroCargos?: string; onClose: () => void; onMudou?: any; currentUser: UsuarioLogado }) {
+export function ModalCargos({ cargos, funcionarios, erroCargos, onClose, onMudou, currentUser }: { cargos?: any; funcionarios: Livre; erroCargos?: string; onClose: () => void; onMudou: () => void; currentUser: UsuarioLogado }) {
   const [novo, setNovo] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');

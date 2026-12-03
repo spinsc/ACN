@@ -50,7 +50,7 @@ export function CentrosCustoManager({ embutido = false, currentUser }: Livre = {
   const [busca, setBusca] = useState('');
   const [tipoFiltro, setTipoFiltro] = useState('');
   const [situacao, setSituacao] = useState('ativos');
-  const [ficha, setFicha] = useState<any>(null);       // { centro } — centro null = novo
+  const [ficha, setFicha] = useState<Livre | null>(null);       // { centro } — centro null = novo
   const [tiposAberto, setTiposAberto] = useState(false);
   const [modalDespesa, setModalDespesa] = useState<unknown>(null);
   const [painel, setPainel] = useState<string | null>(null);   // id do centro com o painel aberto
@@ -292,7 +292,7 @@ export function CentrosCustoManager({ embutido = false, currentUser }: Livre = {
 function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose, onSalvo }: Livre) {
   const anoAtual = new Date().getFullYear();
   // depois do primeiro salvamento de um centro NOVO, a janela passa a editar o centro criado (se o orçamento falhar, salvar de novo não duplica)
-  const [gravado, setGravado] = useState<any>(centro ? { id: centro.id, codigo: centro.codigo } : null);
+  const [gravado, setGravado] = useState<Livre | null>(centro ? { id: centro.id, codigo: centro.codigo } : null);
   const [form, setForm] = useState({
     codigo: centro?.codigo || '', nome: centro?.nome || '', descricao: centro?.descricao || '', parent_id: centro?.parent_id || '',
     tipo_id: centro?.tipo_id || '', empresa: centro?.empresa || '', responsavel_email: centro?.responsavel_email || '',

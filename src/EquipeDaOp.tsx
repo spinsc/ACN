@@ -103,7 +103,7 @@ export function faltaApontar(op: Opl, situacao: Livre) {
 // ─────────────────────────────────────────────────────────────────────────────
 // A janela
 // ─────────────────────────────────────────────────────────────────────────────
-export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }: { opl: Opl; currentUser: UsuarioLogado; aoFechar: () => void; aoMudar?: any }) {
+export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }: { opl: Opl; currentUser: UsuarioLogado; aoFechar: () => void; aoMudar?: () => void }) {
   const usuario = currentUser || lerUsuario();
   const { list: colaboradores } = useColaboradores();
   const [op, setOp] = useState<any>(null);
@@ -293,9 +293,9 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
 // ─────────────────────────────────────────────────────────────────────────────
 // O resumo que o detalhe da OP mostra (quem trabalhou) + o botão que abre a janela
 // ─────────────────────────────────────────────────────────────────────────────
-export function EquipeDaOpResumo({ opl, currentUser }: { opl?: any; currentUser: UsuarioLogado }) {
+export function EquipeDaOpResumo({ opl, currentUser }: { opl: Opl; currentUser: UsuarioLogado }) {
   const usuario = currentUser || lerUsuario();
-  const [dados, setDados] = useState<any>(null);
+  const [dados, setDados] = useState<Livre | null>(null);
   const [abrindo, setAbrindo] = useState(false);
   const recarregar = async () => { if (opl?.id) setDados(await carregarEquipeDaOp(opl.id)); };
   useEffect(() => { recarregar(); }, [opl?.id]);
@@ -337,7 +337,7 @@ export function EquipeDaOpResumo({ opl, currentUser }: { opl?: any; currentUser:
  * Grava linhas em responsaveis_producao SEM repetir quem já está na lista da mesma OP/OS (mesmo tipo, referência, técnico e função).
  * 08/10/2026: a semeadura ao iniciar a produção podia rodar duas vezes e duplicar a linha (PV 1325: 6 casos no banco), o que dobrava a comissão do técnico.
  */
-export async function inserirResponsaveisSemRepetir(linhas: any[]): Promise<{ error: any }> {
+export async function inserirResponsaveisSemRepetir(linhas: any[]): Promise<{ error: Livre | null }> {
   if (!linhas || !linhas.length) return { error: null };
   const ids = [...new Set(linhas.map(l => l.referencia_id))];
   const { data: ja, error: erroLer } = await supabase.from('responsaveis_producao').select('tipo,referencia_id,tecnico_id,papel').in('referencia_id', ids);

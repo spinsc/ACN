@@ -53,7 +53,7 @@ const fmtTam = (n: unknown) => {
 export default function FotosVeiculo({ valor = [], onChange, currentUser, pasta = 'ops-em-criacao' }: { valor?: unknown; onChange?: any; currentUser: UsuarioLogado; pasta?: unknown }) {
   const [subindo, setSubindo] = useState(false);
   const [erro, setErro] = useState('');
-  const entrada = useRef<any>(null);
+  const entrada = useRef<HTMLInputElement>(null);
   const fotos = Array.isArray(valor) ? valor : [];
 
   const subir = async (e: Livre) => {

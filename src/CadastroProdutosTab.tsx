@@ -173,7 +173,7 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
   const [produtos, setProdutos] = useState<Livre[]>([]);
   const [kitSel, setKitSel] = useState('');
   const [processando, setProcessando] = useState(false);
-  const [relatorio, setRelatorio] = useState<any>(null);
+  const [relatorio, setRelatorio] = useState<Livre | null>(null);
   const [erroBusca, setErroBusca] = useState('');
   const [erroKits, setErroKits] = useState('');
   const seqBusca = useRef(0);   // 7.x: a resposta de uma busca antiga não sobrescreve a da mais nova
@@ -1170,7 +1170,7 @@ export default function CadastroProdutosTab({ currentUser }: { currentUser: Usua
   const [filtCat, setFiltCat]         = useState('');
   const [filtAtivo, setFiltAtivo]     = useState<'todos' | 'ativo' | 'inativo'>('ativo');
   const [modal, setModal]             = useState<unknown>(null);
-  const [bomView, setBomView]         = useState<any>(null);
+  const [bomView, setBomView]         = useState<Livre | null>(null);
   const [duplicarDe, setDuplicarDe]   = useState<string | null>(null);
   const [deletando, setDeletando]     = useState<string | null>(null);
   const [ordenar, setOrdenar]         = useState<{ col: string; dir: 'asc' | 'desc' }>({ col: 'nome', dir: 'asc' });

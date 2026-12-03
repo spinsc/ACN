@@ -86,7 +86,7 @@ function PainelAlcadas({ modelo, perfis }: { modelo: string; perfis: string[] })
   const [extras, setExtras] = useState<string[] | null>([]);   // perfis criados no Admin; null = a leitura foi recusada
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
-  const [modal, setModal] = useState<any>(null);   // { mode: 'nova' | 'editar', a? }
+  const [modal, setModal] = useState<Livre | null>(null);   // { mode: 'nova' | 'editar', a? }
   const [form, setForm] = useState<Livre>(formVazio());
   const [ocupado, setOcupado] = useState(false);
   const trava = useRef(false);   // vale desde o primeiro clique (o estado só chega no desenho seguinte)

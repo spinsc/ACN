@@ -26,7 +26,7 @@ export default function CopiarOpModal({ origem, currentUser, onClose, onCriadas 
   // o card de cada cópia: o padrão de todas (modo) e, se a pessoa quiser, uma escolha por número (escolhas)
   const [modo, setModo] = useState<'mesmo' | 'proprio'>('mesmo');
   const [escolhas, setEscolhas] = useState<Record<string, string>>({});
-  const [cardOrigem, setCardOrigem] = useState<any>(null);
+  const [cardOrigem, setCardOrigem] = useState<Livre | null>(null);
   const [cards, setCards] = useState<{ porPv: Record<string, Livre[]>; erro?: string; pronto: boolean }>({ porPv: {}, pronto: true });
   const [tentativaCards, setTentativaCards] = useState(0);
 

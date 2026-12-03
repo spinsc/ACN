@@ -56,7 +56,7 @@ export function PainelContratosPadrao() {
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
   const [filtroTipo, setFiltroTipo] = useState(TODOS);
-  const [modal, setModal] = useState<any>(null);   // { mode: 'novo' | 'editar', c? }
+  const [modal, setModal] = useState<Livre | null>(null);   // { mode: 'novo' | 'editar', c? }
   const [form, setForm] = useState<Livre>(formVazio());
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [ocupado, setOcupado] = useState(false);

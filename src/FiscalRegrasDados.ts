@@ -29,7 +29,7 @@ export async function lerRegrasDaVersao(versaoId: string) {
 }
 
 /** Grava (ou refaz) UMA regra de um rascunho. Devolve `{ ok, erro, linha }`. */
-export async function salvarRegra(form: any, versaoId: string, usuario: UsuarioLogado, antes: any = null) {
+export async function salvarRegra(form: any, versaoId: string, usuario: UsuarioLogado, antes: Livre | null | undefined = null) {
   const recusa = erroDaRegra(form);
   if (recusa) return { ok: false, erro: recusa, linha: null };
   const dados = regraParaGravar(form, versaoId);

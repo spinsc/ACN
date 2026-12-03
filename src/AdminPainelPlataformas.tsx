@@ -66,7 +66,7 @@ export function PainelPlataformas() {
   const [uso, setUso] = useState<Record<string, number> | null>(null);
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
-  const [modal, setModal] = useState<any>(null);   // { mode: 'nova' | 'editar', p? }
+  const [modal, setModal] = useState<Livre | null>(null);   // { mode: 'nova' | 'editar', p? }
   const [form, setForm] = useState<Livre>(formVazio());
   const [ocupado, setOcupado] = useState(false);
   const trava = useRef(false);   // vale desde o primeiro clique (o estado só chega no desenho seguinte)
@@ -74,7 +74,7 @@ export function PainelPlataformas() {
 
   const ler = useCallback(async () => {
     const meu = ++pedido.current;
-    let r: Livre, u: any;
+    let r: Livre, u: Livre | null;
     try { [r, u] = await Promise.all([supabase.from(TABELA).select('*').order('nome'), usoDasPlataformas()]); } catch (e: unknown) { r = { error: e }; u = null; }
     if (meu !== pedido.current) return;   // chegou depois de uma leitura mais nova: não vale
     if (r.error) { setErro(explicarErroDoBanco(r.error)); setPlataformas([]); setUso(null); }

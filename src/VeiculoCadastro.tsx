@@ -43,7 +43,7 @@ const ANO_CORTE = 2010;   // de 2010 pra frente aparece direto; antes, sob pedid
  * O representante é a primeira linha do grupo: é dela que saem os anos oferecidos. Como o ano
  * continua digitável, isso é conveniência, não regra.
  */
-export function agruparModelos(linhas: any) {
+export function agruparModelos(linhas: Livre[]) {
   const grupos = new Map();
   for (const m of linhas || []) {
     const chave = m.nome_simplificado || m.nome;
@@ -71,7 +71,7 @@ export function agruparModelos(linhas: any) {
  * oferece trocar também o "Modelo" das OPs ligadas — sempre com a contagem na tela, uma confirmação
  * antes de gravar e o registro da troca no histórico de cada OP.
  */
-export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo = null }: { currentUser?: UsuarioLogado | null; aoSalvar?: any; aoFechar: () => void; veiculo?: any }) {
+export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo = null }: { currentUser?: UsuarioLogado | null; aoSalvar?: (valor: Livre) => void; aoFechar: () => void; veiculo?: any }) {
   const editando = !!veiculo;
   const [tipo, setTipo] = useState(veiculo?.tipo || 'carros');
   const [marcas, setMarcas] = useState<Livre[]>([]);
@@ -85,7 +85,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
   // ficha que nasceu "à mão" (sem ligação com a FIPE) abre direto no modo manual
   const [manual, setManual] = useState(editando && !veiculo.fipe_modelo_id);
   const [versaoFipeId, setVersaoFipeId] = useState('');
-  const [progresso, setProgresso] = useState<any>(null);
+  const [progresso, setProgresso] = useState<Livre | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [form, setForm] = useState(editando ? {
     marca: veiculo.marca || '', nome: veiculo.nome_exibicao || '',
@@ -96,7 +96,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
   const [opsLigadas, setOpsLigadas] = useState<Livre[]>([]);
   // null = "o padrão": marcado quando o NOME mudou, desmarcado quando não mudou. Uma escolha do
   // usuário na caixinha vale sobre o padrão (ver `trocarModeloDasOps`).
-  const [trocaOps, setTrocaOps] = useState<any>(null);
+  const [trocaOps, setTrocaOps] = useState<boolean | null>(null);
   const tocouTipo = useRef(false);
 
   useEffect(() => {
@@ -533,7 +533,7 @@ export function VeiculoDaOp({ veiculoId, onChange, currentUser, compacto = false
  * do projeto é não apagar dado do usuário.
  */
 export function PainelFichasVeiculos({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [fichas, setFichas] = useState<any>(null);
+  const [fichas, setFichas] = useState<Livre | null>(null);
   const [usos, setUsos] = useState<Record<string, number>>({});
   const [busca, setBusca] = useState('');
   const [editando, setEditando] = useState(null);

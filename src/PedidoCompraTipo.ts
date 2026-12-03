@@ -5,12 +5,13 @@
 // que continua valendo como `any`. É interface, e não `Row & Record<string, any>`, porque na interseção o `any` do índice
 // apagaria o tipo de cada campo conhecido.
 import type { Database } from './banco/tipos.compras';
+import type { Livre } from './LivreTipos';
 
 type LinhaDoPedido = Database['public']['Tables']['pcp_pedidos_compra']['Row'];
 
 export interface PedidoCompra extends LinhaDoPedido {
   // as duas colunas jsonb são listas que a tela lê item a item: com o tipo `Json` cada uso pediria um cast
   itens: any;
-  vencedoras: any;
+  vencedoras: Livre | null;
   [campo: string]: any;
 }

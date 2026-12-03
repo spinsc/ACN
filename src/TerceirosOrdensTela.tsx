@@ -10,6 +10,8 @@ import { diaCompleto, textoDoDia } from './TerceirosPecas';
 import { juntarPecas, textoDasPecas } from './TerceirosContrato';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { ServicoDeTerceiro } from './TerceirosFluxo';
+import type { OrdemDeServico } from './TerceirosOrdens';
 
 const SITUACOES = [
   { id: 'andamento', rotulo: 'Em andamento', titulo: 'Aguardando assinatura e com as peças no prestador' },
@@ -25,7 +27,7 @@ const semAcento = (t: unknown): string => String(t ?? '').normalize('NFD').repla
  * `ordens` = a lista lida; `erro` = a falha da leitura das ordens (a lista de antes continua na tela). `aoMontar(servicosMarcados)` abre a janela de montar.
  * `aoAbrirOrdem(id)` e `aoAbrirServico(s)` abrem as janelas por cima desta aba.
  */
-export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrestadores, hoje, currentUser, aoAbrirOrdem, aoAbrirServico, aoMontar, aoRecarregar }: { ordens?: any; erro?: any; servicos?: any; mapaTipos?: any; mapaPrestadores?: any; hoje?: any; currentUser: UsuarioLogado; aoAbrirOrdem?: any; aoAbrirServico?: any; aoMontar?: any; aoRecarregar?: any }) {
+export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrestadores, hoje, currentUser, aoAbrirOrdem, aoAbrirServico, aoMontar, aoRecarregar }: { ordens: OrdemDeServico[]; erro?: string | null; servicos: ServicoDeTerceiro[]; mapaTipos?: any; mapaPrestadores: Livre; hoje: string; currentUser: UsuarioLogado; aoAbrirOrdem?: any; aoAbrirServico?: any; aoMontar?: any; aoRecarregar?: () => void }) {
   const podeMexer = podeMexerNaOrdem(currentUser);
   const [situacao, setSituacao] = useState('andamento');
   const [busca, setBusca] = useState('');
@@ -50,7 +52,7 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
     return ordens
       .filter((o: unknown) => passaNaSituacao(o, situacao))
       .filter((o: Livre) => !q || semAcento(`${o.numero} ${mapaPrestadores.get(o.prestador_id)?.nome || ''} ${rotuloDaOrdem(o.status)} ${o.observacao || ''}`).includes(q))
-      .sort((a: any, b: any) => {
+      .sort((a, b) => {
         if (ordemEstaAtiva(a) && ordemEstaAtiva(b)) return Number(atrasada(b)) - Number(atrasada(a)) || String(a.previsao_retorno).localeCompare(String(b.previsao_retorno)) || a.numero.localeCompare(b.numero);
         return String(b.atualizado_em).localeCompare(String(a.atualizado_em));
       });

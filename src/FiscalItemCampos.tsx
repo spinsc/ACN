@@ -8,9 +8,10 @@ import { lerFiscalDosItens, salvarFiscalDoItem } from './FiscalDados';
 import { ORIGENS_FISCAIS, FISCAL_ITEM_VAZIO, formDoFiscalItem, faltasDoItem, formatarCest, CAMPOS_FISCAIS_DO_ITEM } from './FiscalRegras';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
+import type { Livre } from './LivreTipos';
 
-export default function FiscalItemCampos({ itemId, ncm, ipiPct, currentUser, podeEditar }: { itemId?: any; ncm?: unknown; ipiPct?: unknown; currentUser: UsuarioLogado; podeEditar?: unknown }) {
-  const [linha, setLinha] = useState<any>(null);
+export default function FiscalItemCampos({ itemId, ncm, ipiPct, currentUser, podeEditar }: { itemId: string; ncm?: unknown; ipiPct?: unknown; currentUser: UsuarioLogado; podeEditar?: unknown }) {
+  const [linha, setLinha] = useState<Livre | null>(null);
   const [form, setForm] = useState({ ...FISCAL_ITEM_VAZIO });
   const [carregando, setCarregando] = useState(!!itemId);
   const [erroLeitura, setErroLeitura] = useState('');

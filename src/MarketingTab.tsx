@@ -11,6 +11,7 @@ import { useAbaNoEndereco } from './AbaNoEndereco';
 import { mdiCameraOutline, mdiVideoOutline, mdiChevronDown, mdiChevronUp, mdiTruckFastOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Opl } from './OpTipo';
 
 // Etapa 12e4 (04/10/2026): a parte visual desta tela passou para as peças do design system (Abas, Chips, Botao, Selo, Faixa e as
 // classes acn-tabela / acn-quadro / acn-mkt-*), no lugar do estilo pintado à mão em cada elemento. Só aparência: os cliques, as
@@ -31,7 +32,7 @@ const PEDIDO_VAZIO = {
 };
 
 // Pipeline de status de uma OPL
-function PipelineStatus({ opl }: { opl?: any }) {
+function PipelineStatus({ opl }: { opl: Opl }) {
   const s = opl.status_geral || '';
   const etapas = [
     {
@@ -75,7 +76,7 @@ function PipelineStatus({ opl }: { opl?: any }) {
 // só pra poder chamar useMarkAsRead por linha, igual ao padrão já usado em
 // FinanceiroTab.tsx pra Faturamento de Compras (também sem tela de detalhe:
 // "visto" aqui é clicar em qualquer lugar da linha).
-function LinhaPedido({ p, fmtDtHr, atualizarStatusPedido, naoLido, marcarLidoLocal, currentUser }: { p?: any; fmtDtHr?: any; atualizarStatusPedido?: any; naoLido?: unknown; marcarLidoLocal?: any; currentUser: UsuarioLogado }) {
+function LinhaPedido({ p, fmtDtHr, atualizarStatusPedido, naoLido, marcarLidoLocal, currentUser }: { p: Livre; fmtDtHr?: any; atualizarStatusPedido?: any; naoLido?: unknown; marcarLidoLocal?: (valor: string) => void; currentUser: UsuarioLogado }) {
   const marcarComoLido = useMarkAsRead('mkt_pedidos_registro', p.id, currentUser);
   const marcarVisto = () => { if (naoLido) { marcarComoLido(); marcarLidoLocal?.(p.id); } };
   // O fundo colorido da linha por status saiu (o status já está no selo); só a linha "não vista" ganha o filete amarelo do sistema.
@@ -114,7 +115,7 @@ function LinhaPedido({ p, fmtDtHr, atualizarStatusPedido, naoLido, marcarLidoLoc
 }
 
 // Card de uma OPL com intervenções
-function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervencao }: { opl?: any; currentUser: UsuarioLogado; intervencoes?: any; leituraFalhou?: unknown; onAddIntervencao?: any }) {
+function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervencao }: { opl?: any; currentUser: UsuarioLogado; intervencoes: Livre; leituraFalhou?: unknown; onAddIntervencao?: any }) {
   const [expanded, setExpanded] = useState(false);
   const [novaObs, setNovaObs] = useState('');
   const [salvando, setSalvando] = useState(false);

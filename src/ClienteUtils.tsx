@@ -83,7 +83,7 @@ export function ClienteCriarRapidoModal({ nomeInicial = '', tipoInicial = 'PF', 
     const recusaTel = erroDeTelefone(telefone);   // 04/11/2026: telefone preenchido precisa ser completo
     if (recusaTel) { alert(recusaTel); return; }
     setSalvando(true);
-    const payload: any = {
+    const payload = {
       nome: nome.trim().toUpperCase(),
       tipo,
       documento: documento.trim() || null,
@@ -215,7 +215,7 @@ export function ClienteAutocomplete({
   const [modalBusca, setModalBusca] = useState(false);
   const [modalCriar, setModalCriar] = useState(false);
   const timerRef = useRef<any>(null);
-  const wrapRef  = useRef<any>(null);
+  const wrapRef  = useRef<HTMLDivElement>(null);
 
   // Fecha dropdown ao clicar fora
   useEffect(() => {
@@ -438,7 +438,7 @@ export async function salvarClienteAuto(formData: Livre, clienteId?: string | nu
   const nome = (formData.cliente_nome || formData.nome_cliente || formData.nome || '').trim();
   if (!nome) return;
 
-  let existente: any = null;
+  let existente: Livre | null = null;
   if (clienteId) {
     const { data } = await supabase.from('clientes').select('*').eq('id', clienteId).single();
     existente = data;
@@ -497,7 +497,7 @@ interface SalvarProps {
 
 export function ClienteSalvarModal({ formData, clienteId, onClose }: SalvarProps) {
   const [modo, setModo]                 = useState<'loading'|'novo'|'atualizar'|'nada'>('loading');
-  const [clienteExist, setClienteExist] = useState<any>(null);
+  const [clienteExist, setClienteExist] = useState<Livre | null>(null);
   const [diffs, setDiffs]               = useState<Livre[]>([]);
   const [salvando, setSalvando]         = useState(false);
 

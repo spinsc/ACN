@@ -18,7 +18,7 @@ const limpo = (v: unknown) => String(v ?? '').trim();
 const LETRA = (i: number) => String.fromCharCode(65 + (i % 26));
 
 /** Unidade que sai daqui sem passar pela produção (envio de material ou envio para adaptação de terceiro): não tem chassi, placa, M.O. nem serviço de terceiro. */
-export const grupoEhDeEnvio = (g: any): boolean => !!g?.fluxo && soEnvio(g.fluxo);
+export const grupoEhDeEnvio = (g: Livre | null | undefined): boolean => !!g?.fluxo && soEnvio(g.fluxo);
 /** O grupo termina com a mercadoria saindo daqui (envio, ou serralheria com envio): precisa de frete. */
 export const grupoPrecisaFrete = (g: Livre): boolean => !!g?.fluxo && terminaEmEnvio(g.fluxo);
 

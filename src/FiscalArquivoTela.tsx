@@ -32,7 +32,7 @@ function baixarTexto(nome: string, texto: string) {
 }
 
 // ═══ A janela de uma nota ═════════════════════════════════════════════════════════════════════
-function NotaModal({ linha, eventos, emitentes, verValores, onClose }: { linha?: any; eventos?: any; emitentes?: any; verValores?: boolean; onClose: () => void }) {
+function NotaModal({ linha, eventos, emitentes, verValores, onClose }: { linha: Livre; eventos: Livre; emitentes?: any; verValores?: boolean; onClose: () => void }) {
   const { n, sit, valor, ops, empresa } = linha;
   const [xml, setXml] = useState<{ texto: string; erro: string; lido: boolean }>({ texto: '', erro: '', lido: !verValores });
   useEffect(() => {
@@ -88,10 +88,10 @@ function NotaModal({ linha, eventos, emitentes, verValores, onClose }: { linha?:
 }
 
 // ═══ A aba ════════════════════════════════════════════════════════════════════════════════════
-export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { currentUser: UsuarioLogado; aoIrAoConferidor?: any }) {
+export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { currentUser: UsuarioLogado; aoIrAoConferidor?: () => void }) {
   const verValores = podeVerValores(currentUser);
   const [visao, setVisao] = useAbaNoEndereco({ tela: 'fiscal', nivel: 1, pai: 'arquivo' });
-  const [d, setD] = useState<any>(null);
+  const [d, setD] = useState<Livre | null>(null);
   const [emitentes, setEmitentes] = useState<Livre[]>([]);
   const [erroEmit, setErroEmit] = useState('');
   const [carregando, setCarregando] = useState(true);
@@ -100,7 +100,7 @@ export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { c
   const [ano, setAno] = useState('');
   const [serie, setSerie] = useState('');
   const [situacao, setSituacao] = useState('todas');
-  const [aberta, setAberta] = useState<any>(null);
+  const [aberta, setAberta] = useState<Livre | null>(null);
 
   const carregar = async () => {
     setCarregando(true);
@@ -113,7 +113,7 @@ export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { c
   const codigos = useMemo(() => new Map(emitentes.map(e => [soDigitos(e.cnpj), e.codigo])), [emitentes]);
   const canc = useMemo(() => canceladas(d?.eventos || []), [d]);
   const linhas = useMemo(() => (d?.notas || []).map((n: any) => ({
-    n, sit: situacaoDaNota(n, canc), valor: d.valores.get(n.chave), ops: opsDaNota(n, d.ops, codigos),
+    n, sit: situacaoDaNota(n, canc), valor: d!.valores.get(n.chave), ops: opsDaNota(n, d!.ops, codigos),
     empresa: codigos.get(soDigitos(n.emitente_cnpj)) || formatarDocumento(n.emitente_cnpj),
   })), [d, canc, codigos]);
   const empresas = useMemo(() => ([...new Set(linhas.map((l: Livre) => l.empresa))] as string[]).sort(), [linhas]);
@@ -160,7 +160,7 @@ export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { c
         { id: 'numeracao', rotulo: 'Numeração', contagem: d ? totalDeBuracos : null, titulo: 'Números que faltam entre a menor e a maior nota guardada' },
         { id: 'sem_xml', rotulo: 'OPs sem XML', contagem: d ? semXml.length : null, titulo: 'OPs com número de nota digitado cuja nota não está no arquivo' },
       ]} />
-      {erros.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler {erros.join('; ')}. {d.erros.notas ? 'A lista está incompleta e os números abaixo estão errados.' : 'O que depende disso aparece incompleto.'}</Faixa>}
+      {erros.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler {erros.join('; ')}. {d!.erros.notas ? 'A lista está incompleta e os números abaixo estão errados.' : 'O que depende disso aparece incompleto.'}</Faixa>}
       {erroEmit && <Faixa tom="atencao">Não foi possível ler as empresas emitentes ({erroEmit}): a empresa de cada nota aparece pelo CNPJ e a ligação com a OP fica mais frouxa.</Faixa>}
 
       {vazio && visao === 'notas' ? (

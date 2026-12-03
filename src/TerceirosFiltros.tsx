@@ -8,8 +8,11 @@ import Icone from './Icone';
 import { Botao, Chips } from './Interface';
 import { CONTADORES_DE_TERCEIROS, FILTROS_VAZIOS, filtrosMexidos } from './TerceirosFluxo';
 import type { Livre } from './LivreTipos';
+import type { ServicoDeTerceiro } from './TerceirosFluxo';
+import type { TipoDeServico } from './TerceirosModelo';
+import type { PrestadorDeTerceiros } from './TerceirosModelo';
 
-export function BarraDeFiltros({ filtros, mudar, contagens, tipos, prestadores, servicos, verValor = false }: { filtros?: any; mudar?: any; contagens?: any; tipos?: any; prestadores?: any; servicos?: any; verValor?: unknown }) {
+export function BarraDeFiltros({ filtros, mudar, contagens, tipos, prestadores, servicos, verValor = false }: { filtros?: any; mudar?: any; contagens: Livre; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; servicos: ServicoDeTerceiro[]; verValor?: unknown }) {
   // quem pediu e de que setor saem dos próprios serviços lidos (a tela só oferece o que existe)
   const pessoas = useMemo(() => {
     const m = new Map<string, string>();
