@@ -3149,6 +3149,8 @@ html body .acn-input.acn-dmi-setor { width: 128px; flex-shrink: 0; }
 html body .acn-input.acn-dmi-desc { width: 100%; box-sizing: border-box; margin-top: 4px; }
 html body .acn-dmi-item .acn-input, html body .acn-dmi-view .acn-input { min-height: 28px; padding: 3px 8px; font-size: 12px; }
 .acn-dmi-meta { display: flex; gap: 8px; align-items: center; margin-top: 3px; font-size: 11px; color: var(--acn-muted); }
+/* 03/12/2026: item vendido da OP sem código no cadastro (alerta é vermelho) */
+.acn-dmi-sem-codigo { margin-top: 3px; font-size: 11px; color: var(--acn-bad); background: var(--acn-bad-soft); border-radius: 4px; padding: 3px 8px; }
 .acn-dmi-estr-bt { color: var(--acn-brand-ink, var(--acn-brand)); }
 .acn-dmi-mais { margin-top: 6px; border-style: dashed; }
 .acn-dmi-estr { width: 100%; margin-top: 4px; border-collapse: collapse; font-size: 12px; }

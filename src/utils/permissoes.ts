@@ -81,6 +81,13 @@ export function ehAdminOuGerente(usuarioAtual: UsuarioParcial): boolean {
   return perfil === 'Admin' || /^gerente/i.test(perfil);
 }
 
+/**
+ * Cadastrar, alterar, ativar e excluir ITEM do Cadastro de itens: SÓ o Admin (pedido do usuário em 03/12/2026, "por enquanto, até não utilizarmos mais o Focco": o código do item
+ * vem do Focco e item solto no sistema desencontra os dois). Os outros perfis só consultam. Só regra de tela; a política do banco ainda é "quem entrou" para a tabela inteira,
+ * porque outras telas mexem em colunas do item (estoque mínimo, marca de serial) e o banco ainda não separa escrita de criação.
+ */
+export const podeCadastrarItens = (usuarioAtual: UsuarioParcial): boolean => String(usuarioAtual?.perfil || '').trim() === 'Admin';
+
 /** Copiar OP (24/11/2026): poder de gerente ou a caixa "Copiar OP" do cadastro. Só regra de tela. */
 export const podeCopiarOp = (usuarioAtual: UsuarioParcial): boolean => temPoderDeGerente(usuarioAtual) || usuarioAtual?.pode_copiar_op === true;
 

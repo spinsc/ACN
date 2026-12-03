@@ -14,6 +14,7 @@ import { bancoAlmoxarifado as supabase } from './banco';
 import {
   perguntasDaVenda, respostasAutomaticas, materiaisDoVeiculo, montarMaterial, itensSemEstrutura,
   itensConjunto, vendaTemConjunto, linhasParaEstrutura, completarItensPeloNome, itensInclusos, podarRespostas, regrasDoVeiculo, avaliarRegras, valorSalvo,
+  perguntasPendentes,
 } from './ConfigEstrutura';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
@@ -69,6 +70,19 @@ export async function respostasSalvasDaOp(oplId: string) {
   const mapa: Record<string, string> = {};
   (data || []).forEach((r) => { mapa[r.pergunta_id] = valorSalvo(r); });
   return mapa;
+}
+
+/**
+ * Quantas perguntas sobre o carro a OP ainda tem sem resposta (03/12/2026, pedido do usuário: a OP gerada em Empenhado só segue ao PCP com as perguntas respondidas pelo
+ * Comercial). Zero também quando a estrutura não se aplica (sem veículo do catálogo, ou venda sem Conjunto Elétrico: sem ele não há o que perguntar). A OP precisa ter `id`
+ * para as respostas gravadas serem lidas; o molde ainda sem id conta como "nada respondido". Lança erro se uma leitura falhar: nunca vale como "tudo respondido".
+ */
+export async function perguntasSemRespostaDaOp(op: Livre): Promise<number> {
+  const base = await lerBaseDaEstrutura(op);
+  if (!base.aplicavel) return 0;
+  const salvas = op?.id ? await respostasSalvasDaOp(op.id) : {};
+  const { respostas } = calcularDaEstrutura(base, salvas);
+  return perguntasPendentes(base.perguntas!, respostas).length;
 }
 
 /** O cálculo puro: com a base lida e um conjunto de respostas, devolve as respostas que valem, as regras aplicadas e o material. */

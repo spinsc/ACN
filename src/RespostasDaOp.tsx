@@ -14,7 +14,7 @@ import { valorDeQuantidade, donaDaPergunta, perguntasPendentes } from './ConfigE
 import { RespostasEmLote } from './RespostasEmLote';
 import { Botao, Faixa } from './Interface';
 import type { Opl } from './OpTipo';
-import { ehAdminOuGerente } from './utils/permissoes';
+import { temPoderDeGerente } from './utils/permissoes';
 import type { Livre } from './LivreTipos';
 
 const usuarioAtual = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
@@ -26,7 +26,8 @@ export function RespostasDaOp({ op }: { op: Opl }) {
   const [editando, setEditando] = useState(false);
   const [tick, setTick] = useState(0);
   const usuario = usuarioAtual();
-  const podeMexer = ehAdminOuGerente(usuario) || ['PCP', 'Engenharia'].includes(String(usuario?.perfil || '').trim());
+  // 03/12/2026 (pedido do usuário): o Comercial (e o Licitações, que vale como gerente do setor) também responde: é quem está com o cliente e sabe a resposta
+  const podeMexer = temPoderDeGerente(usuario) || ['PCP', 'Engenharia'].includes(String(usuario?.perfil || '').trim());
 
   useEffect(() => {
     let vivo = true;

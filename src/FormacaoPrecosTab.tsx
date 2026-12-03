@@ -6,7 +6,7 @@ import { explicarErroDeEnvio } from './ErroDeArquivo';
 import Linkify from './Linkify';
 import { loteDe, grupoDe, subgrupoDe, chaveItem, chaveSub, qtdDoItem, qtdDoSubgrupo,
          somarResultados, estruturaFormacao, custoComImpostos, precoUnitario } from './FormacaoCalculo';
-import { temPoderDeGerente, perfilComPoderes, ehAdminOuGerente } from './utils/permissoes';
+import { temPoderDeGerente, perfilComPoderes, ehAdminOuGerente, podeCadastrarItens } from './utils/permissoes';
 import { buscarPorPalavras, combinaBusca } from './SearchUtils';
 import { estruturaDoKitComValores } from './KitEstrutura';
 import { anexarValoresAosItens, gravarValoresDoItem } from './CadastroItensValores';
@@ -707,6 +707,8 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: stri
   const [open, setOpen]     = useState(false);
   const [buscando, setBuscando] = useState(false);
   const [criando, setCriando]   = useState(false);
+  // 03/12/2026: só o Admin cria item no catálogo (o usuário que entrou, lido do mesmo lugar das outras telas; "Ver como" já troca esse valor)
+  const podeCriarItem = (() => { try { return podeCadastrarItens(JSON.parse(localStorage.getItem('user') || '{}')); } catch { return false; } })();
   // 13/10/2026 (pendência guardada de 07/10, aprovada pelo caminho conservador): leitura do catálogo que falha não pode parecer "Nenhum item encontrado" — e, com a
   // busca falha, a opção "Criar no catálogo" some, para ninguém cadastrar em duplicata um item que só não apareceu
   const [erroBusca, setErroBusca] = useState('');
@@ -898,8 +900,15 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: stri
             </div>
           )}
 
-          {/* ── Criar novo (some enquanto a busca está com erro) ── */}
-          {!erroBusca && (
+          {/* ── Criar novo (some enquanto a busca está com erro) ──
+              03/12/2026 (pedido do usuário): por enquanto só o Admin cadastra item (até deixarmos o Focco). Os outros perfis seguem usando a linha SEM cadastro na formação
+              (digitar a descrição basta para a conta), mas a OP exige item com código: quem precisar de um item novo pede o cadastro ao Admin. */}
+          {!erroBusca && !podeCriarItem && q.trim() && (
+            <div className="acn-fp-ac-vazio">
+              Item fora do catálogo: pode seguir com esta descrição na formação. Para a OP ele precisa de código: peça o cadastro ao Admin.
+            </div>
+          )}
+          {!erroBusca && podeCriarItem && (
             <div className="acn-fp-ac-criar" onClick={() => { setOpen(false); setCriando(true); }}>
               <Icone path={mdiPlus} size={14} />
               <span>

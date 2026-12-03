@@ -17,6 +17,7 @@ import { ColaboradorSelect } from './ColaboradorSelect';
 import { TIPOS_SERVICO_TERCEIRO } from './NovaOpOsModal';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao } from './Interface';
+import { PerguntasDaOpComercial } from './PerguntasDaOpComercial';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { VeiculoDaOp } from './VeiculoCadastro';
 import { carregarVeiculos, textoVeiculo } from './Veiculos';
@@ -436,7 +437,7 @@ export const CAMPOS_OPL_COMERCIAL: CampoCom[] = [
   // "Modelo" abaixo. Só para OP com veículo — venda de envio não tem (29/09/2026)
   { grupo: 'Veículo / envio', campo: 'veiculo_id', rotulo: 'Veículo (catálogo)', tipo: 'veiculo', soVeiculo: true,
     dica: 'escolhe do catálogo ou cadastra com os anos; preenche o modelo sozinho' },
-  { grupo: 'Veículo / envio', campo: 'modelo', rotulo: 'Modelo', tipo: 'texto' },
+  { grupo: 'Veículo / envio', campo: 'modelo', rotulo: 'Modelo', tipo: 'texto', dica: 'vem do veículo do catálogo' },
   { grupo: 'Veículo / envio', campo: 'veiculo', rotulo: 'Equipamento / Veículo', tipo: 'texto', dica: 'Ex.: Rádio Motorola APX' },
   { grupo: 'Veículo / envio', campo: 'chassi', rotulo: 'Chassi', tipo: 'texto', soVeiculo: true },
   { grupo: 'Veículo / envio', campo: 'placa', rotulo: 'Placa', tipo: 'texto', soVeiculo: true },
@@ -510,7 +511,7 @@ export const CAMPOS_OPL_COMERCIAL: CampoCom[] = [
 const GRUPOS_COM = [...new Set(CAMPOS_OPL_COMERCIAL.map(c => c.grupo))];
 
 /** Campo do formulário. Controlado: quem guarda o estado é a tela do CRM. */
-function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo = null, onCep = null, currentUser = null }: { c: CampoCom; valor?: unknown; onChange: (v: ValorDoCampo) => void; centrosCusto?: { codigo: string; nome: string }[]; tiposProjeto?: string[]; onVeiculo?: ((p: { veiculo_id: string; modelo?: string }) => void) | null; onCep?: ((r: ResultadoCep) => void) | null; currentUser?: UsuarioLogado | null }) {
+function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo = null, onCep = null, currentUser = null, somenteLeitura = false }: { c: CampoCom; valor?: unknown; onChange: (v: ValorDoCampo) => void; centrosCusto?: { codigo: string; nome: string }[]; tiposProjeto?: string[]; onVeiculo?: ((p: { veiculo_id: string; modelo?: string }) => void) | null; onCep?: ((r: ResultadoCep) => void) | null; currentUser?: UsuarioLogado | null; somenteLeitura?: boolean }) {
   const txt = valor == null ? '' : String(valor);
 
   if (c.tipo === 'cep') return <CampoCep valor={txt} onChange={onChange} className="acn-input acn-oe-campo" rotulo={c.rotulo} onResultado={onCep || undefined} />;
@@ -589,6 +590,8 @@ function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo 
   if (c.tipo === 'moeda') {
     return <CampoMoeda value={txt} onChange={reais => onChange(reais)} className="acn-input acn-oe-campo" aria-label={c.rotulo} />;
   }
+  // 03/12/2026 (pedido do usuário): o modelo do carro não se digita mais; ele vem do veículo do catálogo (campo acima) e aqui só se lê
+  if (somenteLeitura) return <input type="text" value={txt} readOnly className="acn-oe-campo" aria-label={c.rotulo} placeholder="vem do veículo do catálogo" title="Preenchido pelo veículo do catálogo" />;
   return <input type="text" value={txt} onChange={e => onChange(e.target.value)} className="acn-oe-campo"
     placeholder={c.dica} aria-label={c.rotulo} />;
 }
@@ -642,6 +645,9 @@ export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCust
         <SeletorEscopo opl={opl?.opl} tamanho={tamanhoDoLote} valor={form?.__escopo === 'lote' ? 'lote' : 'unidade'} onChange={v => onCampo('__escopo', v)}
           texto="Valores em R$ são por carro e ficam iguais em todas." />
 
+        {/* 03/12/2026 (pedido do usuário): o Comercial responde as perguntas sobre o carro aqui, antes de a OP ir ao PCP */}
+        {opl && <PerguntasDaOpComercial opl={opl} veiculoDoFormulario={form?.veiculo_id ? String(form.veiculo_id) : null} currentUser={currentUser} />}
+
         <div className="acn-oe-corpo">
           {GRUPOS_COM.map(g => {
             const campos = CAMPOS_OPL_COMERCIAL.filter(c => c.grupo === g && visivel(c));
@@ -658,7 +664,7 @@ export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCust
                         </label>
                       )}
                       <EntradaCom c={c} valor={form?.[c.campo]} centrosCusto={centrosCusto} tiposProjeto={tiposProjeto}
-                        currentUser={currentUser}
+                        currentUser={currentUser} somenteLeitura={c.campo === 'modelo' && String(form?.tipo_projeto || opl?.tipo_projeto || '') !== 'Reboque'}
                         onVeiculo={(p) => { onCampo('veiculo_id', p.veiculo_id); if (p.modelo !== undefined) onCampo('modelo', p.modelo); }}
                         onCep={(r) => { if (r.status === 'ok') { onCampo('destino_cidade', r.cidade); onCampo('destino_uf', r.uf); } }}
                         onChange={(v) => onCampo(c.campo, v)} />

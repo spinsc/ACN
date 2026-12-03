@@ -2022,7 +2022,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const moldeOp = {
       opl:                   baseOpl,
       itens_vendidos:        itensVendidos || [],
-      modelo:                op.titulo,
+      // 03/12/2026 (pedido do usuário): o modelo NÃO é mais o título do card (texto solto que a Estrutura e a BOM não enxergavam); o carro entra pelo veículo do catálogo,
+      // escolhido pelo Comercial em "Editar", e o modelo é preenchido por ele
+      modelo:                null,
       valor_total:           op.valor_registrado ?? null,
       cliente_nome:          op.orgao || op.titulo,
       responsavel_comercial: op.responsavel_nome || null,
@@ -3447,7 +3449,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           // acabado de completá-los em "Editar"). O Fiscal não passa por esta conferência: a OP dele já passou pelo PCP há tempos.
           if (d.setor === 'PCP') {
             const { data: fresca, error: errFresca } = await supabase.from('oples')
-              .select('fluxo_entrega,tipo_projeto,origem_venda,itens_vendidos,frete_responsavel,veiculo_id,destino_cep,destino_cidade,destino_uf,destino_logradouro,destino_numero,destino_bairro,destino_complemento,destino_destinatario,destino_telefone').eq('id', o.id).maybeSingle();
+              .select('id,status_geral,fluxo_entrega,tipo_projeto,origem_venda,itens_vendidos,frete_responsavel,veiculo_id,destino_cep,destino_cidade,destino_uf,destino_logradouro,destino_numero,destino_bairro,destino_complemento,destino_destinatario,destino_telefone').eq('id', o.id).maybeSingle();
             if (errFresca || !fresca) { mostrarAviso(`Não deu para conferir os dados da OP ${o.opl} antes de reenviar\n${errFresca?.message || 'OP não encontrada'}`, 'erro'); return; }
             const faltam = await camposQueFaltam(fresca);
             if (faltam.length) {
