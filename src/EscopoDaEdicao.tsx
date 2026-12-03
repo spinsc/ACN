@@ -8,10 +8,9 @@ import React, { useState, useEffect } from 'react';
 import { bancoGeral as supabase } from './banco';
 import { baseDoLoteDe, sufixoDoLoteDe, ehUnidadeDeLote } from './EdicaoDeLote';
 import { Botao, Faixa } from './Interface';
-import type { Opl } from './OpTipo';
 
 /** Quantas unidades tem o lote desta OP (0 se a OP não é de lote). Só a contagem; leitura que falha vale como "não sei" (null). */
-export function useTamanhoDoLote(opl: Opl): number | null {
+export function useTamanhoDoLote(opl: string | null | undefined): number | null {
   const [n, setN] = useState<number | null>(0);
   useEffect(() => {
     if (!ehUnidadeDeLote(opl)) { setN(0); return; }
@@ -23,7 +22,7 @@ export function useTamanhoDoLote(opl: Opl): number | null {
   return n;
 }
 
-export function SeletorEscopo({ opl, tamanho, valor, onChange, texto = '' }: { opl: string; tamanho: number | null; valor: 'unidade' | 'lote'; onChange: (v: 'unidade' | 'lote') => void; texto?: string }) {
+export function SeletorEscopo({ opl, tamanho, valor, onChange, texto = '' }: { opl: string | null | undefined; tamanho: number | null; valor: 'unidade' | 'lote'; onChange: (v: 'unidade' | 'lote') => void; texto?: string }) {
   if (!ehUnidadeDeLote(opl)) return null;
   // `null` = a leitura do tamanho do lote foi recusada (o 0 e o 1 são "não é lote": nesses casos não há o que escolher)
   if (tamanho === null) {

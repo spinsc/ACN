@@ -24,34 +24,44 @@ import {
 } from './DesenvolvimentoModelo';
 import { FormularioDoEntregavel, ResumoDoEntregavel } from './DesenvolvimentoFormularios';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { DemandaDev, EtapaDev, DadosDev, ItemDev, RegistroDev } from './DesenvolvimentoDominio';
+import type { Livre } from './LivreTipos';
+import type { Database as BancoDev } from './banco/tipos.desenvolvimento';
 import {
   mdiPaperclip, mdiPlay, mdiNoteEditOutline, mdiCheck, mdiSendOutline, mdiUndoVariant, mdiPauseCircleOutline, mdiPlayCircleOutline,
   mdiCancel, mdiBackupRestore, mdiSwapHorizontal, mdiCheckCircleOutline,
 } from '@mdi/js';
 
 const TABELA = 'engenharia_desenvolvimento';
-const fmtDtHr = (d: string) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
-const fmtDt = (d: string) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('pt-BR') : '—');
+
+/** O que uma operação do modelo devolve: `erro` (nada é gravado) ou `patch` (o que gravar), mais o que a operação quiser dizer (`concluiu`, `numero`…). */
+export type ResultadoDaOperacao = { erro?: string; patch?: Livre } & Livre;
+/** O resultado de uma operação que foi gravada: o patch existe (quem tem `erro` não chega aqui). */
+export type ResultadoGravado = { patch: Livre } & Livre;
+/** A operação do modelo: recebe a demanda lida AGORA e devolve o que gravar. */
+export type OperacaoDaDemanda = (linha: DemandaDev, agora: string) => ResultadoDaOperacao;
+const fmtDtHr = (d: string | null | undefined) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
+const fmtDt = (d: string | null | undefined) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('pt-BR') : '—');
 
 /** Lê a demanda, aplica a operação do modelo e grava tudo de uma vez. Devolve o resultado da operação, ou null se nada foi gravado (e já avisou o motivo). */
-export async function gravarDemanda(id: string, operacao: (linha: any, agora: string) => any, onAtualizado?: () => void) {
+export async function gravarDemanda(id: string, operacao: OperacaoDaDemanda, onAtualizado?: () => void): Promise<ResultadoGravado | null> {
   const agora = new Date().toISOString();
   const { data: linha, error } = await supabase.from(TABELA).select('*').eq('id', id).maybeSingle();
   if (error || !linha) { alert(`Não foi possível ler a demanda antes de gravar (${error?.message || 'ela não existe mais'}). Nada foi alterado.`); return null; }
-  const r = operacao(linha, agora);
+  const r = operacao(linha as DemandaDev, agora);
   if (r.erro) { alert(r.erro); onAtualizado?.(); return null; }
-  let q = supabase.from(TABELA).update({ ...r.patch, atualizado_em: agora }).eq('id', id);
+  let q = supabase.from(TABELA).update({ ...r.patch, atualizado_em: agora } as BancoDev['public']['Tables']['engenharia_desenvolvimento']['Update']).eq('id', id);
   if (linha.atualizado_em) q = q.eq('atualizado_em', linha.atualizado_em);   // só grava se ninguém mexeu desde a leitura
   const { data: gravadas, error: erroGrava } = await q.select('id');
   if (erroGrava) { alert(`Não foi possível gravar: ${erroGrava.message}`); return null; }
   if (!gravadas?.length) { alert('Não foi possível gravar: outra pessoa mexeu nesta demanda ao mesmo tempo. A tela foi atualizada; confira e tente de novo.'); onAtualizado?.(); return null; }
   onAtualizado?.();
-  return r;
+  return r as ResultadoGravado;
 }
 
 /** Envia os arquivos de um entregável ao armazenamento (pasta da etapa, nome seguro). Devolve o que subiu e a frase de cada falha. */
 export async function enviarArquivos(demandaId: string, etapaNome: string, entId: string, files: FileList | File[], currentUser: UsuarioLogado) {
-  const enviados: any[] = []; const falhas: string[] = [];
+  const enviados: ItemDev[] = []; const falhas: string[] = [];
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
     const path = `desenvolvimento/${demandaId}/${nomeSeguroDeArquivo(etapaNome)}/${entId}/${Date.now()}_${i}_${nomeSeguroDeArquivo(f.name)}`;
@@ -67,7 +77,7 @@ export async function enviarArquivos(demandaId: string, etapaNome: string, entId
 export function useExecutar(demandaId: string, onAtualizado: () => void) {
   const [ocupado, setOcupado] = useState(false);
   const trava = useRef(false);
-  const executar = async (operacao: (linha: any, agora: string) => any) => {
+  const executar = async (operacao: OperacaoDaDemanda) => {
     if (trava.current) return null;
     trava.current = true; setOcupado(true);
     try { return await gravarDemanda(demandaId, operacao, onAtualizado); }
@@ -77,7 +87,7 @@ export function useExecutar(demandaId: string, onAtualizado: () => void) {
 }
 
 // ─── Escolha do tipo (demanda nova "a definir", demanda antiga que adota o modelo, ou troca de tipo) ─────────────────────────
-export function FaixaDeTipo({ demanda, currentUser, onAtualizado, onFechar, antiga }: any) {
+export function FaixaDeTipo({ demanda, currentUser, onAtualizado, onFechar, antiga }: { demanda: DemandaDev; currentUser: UsuarioLogado; onAtualizado: () => void; onFechar?: (() => void) | null; antiga?: boolean }) {
   const [tipo, setTipo] = useState(demanda.tipo_desenvolvimento && demanda.tipo_desenvolvimento !== 'a_definir' ? demanda.tipo_desenvolvimento : '');
   const [executar, ocupado] = useExecutar(demanda.id, onAtualizado);
   const escolhido = TIPOS_DEV.find(t => t.id === tipo);
@@ -107,7 +117,9 @@ export function FaixaDeTipo({ demanda, currentUser, onAtualizado, onFechar, anti
 }
 
 // ─── Entregável (uma linha da lista da etapa) ───────────────────────────────────────────────────────
-function Entregavel({ demanda, etapa, idx, ent, travado, executar, ocupado, currentUser }: any) {
+type Executar = ReturnType<typeof useExecutar>[0];
+
+function Entregavel({ demanda, etapa, idx, ent, travado, executar, ocupado, currentUser }: { demanda: DemandaDev; etapa: EtapaDev; idx: number; ent: ReturnType<typeof entregaveisDaEtapa>[number]; travado: boolean; executar: Executar; ocupado: boolean; currentUser: UsuarioLogado }) {
   const estado = etapa.entregaveis?.[ent.id] || {};
   const ref = useRef<HTMLInputElement>(null);
   const [editandoNota, setEditandoNota] = useState(false);
@@ -117,8 +129,8 @@ function Entregavel({ demanda, etapa, idx, ent, travado, executar, ocupado, curr
   // D2: entregável com formulário (Concepção e Criação) só vale como feito com o formulário completo
   const comFormulario = temFormulario(ent.id);
   const faltas = comFormulario ? faltaNoEntregavel(ent.id, estado.dados, demanda) : [];
-  const salvarFormulario = async (dados: any) => {
-    const r = await executar((d: any, agora: any) => salvarDados(d, idx, ent.id, dados, currentUser, agora));
+  const salvarFormulario = async (dados: DadosDev) => {
+    const r = await executar((d, agora) => salvarDados(d, idx, ent.id, dados, currentUser, agora));
     if (r) setEditandoForm(false);
   };
 
@@ -128,7 +140,7 @@ function Entregavel({ demanda, etapa, idx, ent, travado, executar, ocupado, curr
     try {
       const { enviados, falhas } = await enviarArquivos(demanda.id, etapa.nome, ent.id, files, currentUser);
       if (enviados.length) {
-        const r = await executar((d: any, agora: any) => atualizarEntregavel(d, idx, ent.id, currentUser, agora, e => { e.anexos = [...(e.anexos || []), ...enviados]; }));
+        const r = await executar((d, agora) => atualizarEntregavel(d, idx, ent.id, currentUser, agora, e => { e.anexos = [...(e.anexos || []), ...enviados]; }));
         if (!r) falhas.push('os arquivos subiram, mas não foram gravados no entregável');
       }
       if (ref.current) ref.current.value = '';
@@ -136,12 +148,12 @@ function Entregavel({ demanda, etapa, idx, ent, travado, executar, ocupado, curr
     } finally { setEnviando(false); }
   };
 
-  const tirarAnexo = async (a: any) => {
+  const tirarAnexo = async (a: ItemDev) => {
     if (!await confirmar(`Tirar o anexo "${a.nome}" deste entregável?`)) return;
-    executar((d: any, agora: any) => atualizarEntregavel(d, idx, ent.id, currentUser, agora, e => { e.anexos = (e.anexos || []).filter((x: any) => x.url !== a.url); }));
+    executar((d, agora) => atualizarEntregavel(d, idx, ent.id, currentUser, agora, e => { e.anexos = (e.anexos || []).filter((x: ItemDev) => x.url !== a.url); }));
   };
   const salvarNota = async () => {
-    const r = await executar((d: any, agora: any) => atualizarEntregavel(d, idx, ent.id, currentUser, agora, e => { e.nota = nota.trim(); }));
+    const r = await executar((d, agora) => atualizarEntregavel(d, idx, ent.id, currentUser, agora, e => { e.nota = nota.trim(); }));
     if (r) setEditandoNota(false);
   };
 
@@ -152,7 +164,7 @@ function Entregavel({ demanda, etapa, idx, ent, travado, executar, ocupado, curr
           <input type="checkbox" checked={!!estado.feito} disabled={travado || ocupado || (!estado.feito && faltas.length > 0)}
             title={!estado.feito && faltas.length ? `Falta preencher: ${faltas.join('; ')}` : undefined}
             // o valor é lido AGORA: a operação roda depois da leitura do banco, quando a caixa controlada já voltou ao valor antigo
-            onChange={e => { const marcado = e.target.checked; executar((d: any, agora: any) => marcarFeito(d, idx, ent.id, marcado, currentUser, agora)); }} />
+            onChange={e => { const marcado = e.target.checked; executar((d, agora) => marcarFeito(d, idx, ent.id, marcado, currentUser, agora)); }} />
           <strong>{ent.nome}</strong>
         </label>
         <Selo familia={ent.obrigatorio ? 'marca' : 'neutro'} ponto={false}>{ent.obrigatorio ? 'Obrigatório' : 'Opcional'}</Selo>
@@ -169,7 +181,7 @@ function Entregavel({ demanda, etapa, idx, ent, travado, executar, ocupado, curr
       )}
       {(estado.anexos || []).length > 0 && (
         <div className="acn-dev-anexos-lista">
-          {estado.anexos.map((a: any, i: number) => (
+          {estado.anexos.map((a: ItemDev, i: number) => (
             <span key={i} className="acn-dev-anexo-grupo">
               {a.url ? <LinkDeArquivo valor={a.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo>
                 : <span className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {a.nome}</span>}
@@ -201,7 +213,7 @@ function Entregavel({ demanda, etapa, idx, ent, travado, executar, ocupado, curr
 }
 
 // ─── A porta: pedir a decisão, aprovar, aprovar com ressalva, devolver ───────────────────────────────
-function PortaDaEtapa({ demanda, etapa, idx, executar, ocupado, currentUser }: any) {
+function PortaDaEtapa({ demanda, etapa, idx, executar, ocupado, currentUser }: { demanda: DemandaDev; etapa: EtapaDev; idx: number; executar: Executar; ocupado: boolean; currentUser: UsuarioLogado }) {
   const estado = estadoDaPorta(demanda, etapa);
   const faltas = entregaveisQueFaltam(demanda, etapa);
   const parada = demanda.situacao !== 'ativa';
@@ -209,8 +221,8 @@ function PortaDaEtapa({ demanda, etapa, idx, executar, ocupado, currentUser }: a
   const solic = solicitanteDaDemanda(demanda);
   const anteriores = etapa.porta?.anteriores || [];
 
-  const pedir = () => executar((d: any, agora: any) => pedirPorta(d, idx, currentUser, agora));
-  const retirar = () => executar((d: any, agora: any) => retirarPedido(d, idx, currentUser, agora));
+  const pedir = () => executar((d, agora) => pedirPorta(d, idx, currentUser, agora));
+  const retirar = () => executar((d, agora) => retirarPedido(d, idx, currentUser, agora));
   const aprovar = async () => {
     // D4: quem aprova pela Qualidade escreve o parecer (fica na decisão e no histórico); os outros papéis só confirmam
     let parecer: string | null = null;
@@ -218,19 +230,19 @@ function PortaDaEtapa({ demanda, etapa, idx, executar, ocupado, currentUser }: a
       parecer = await pedirTexto(`Parecer da Qualidade sobre a etapa "${etapa.nome}" (obrigatório para aprovar):`);
       if (!parecer || !String(parecer).trim()) return;
     } else if (!await confirmar(`Aprovar a etapa "${etapa.nome}" como ${meus.map(m => ROTULO_PAPEL[m]).join(' e ')}?`)) return;
-    const r = await executar((d: any, agora: any) => decidirPorta(d, idx, currentUser, { decisao: 'aprovou', texto: parecer }, agora));
+    const r = await executar((d, agora) => decidirPorta(d, idx, currentUser, { decisao: 'aprovou', texto: parecer }, agora));
     if (r?.concluiu) alert(`Etapa ${etapa.nome} concluída: todas as aprovações foram dadas.`);
   };
   const ressalva = async () => {
     const texto = await pedirTexto('Escreva a ressalva: o que precisa ser resolvido depois (a etapa segue, e a ressalva fica em aberto na demanda).');
     if (!texto || !String(texto).trim()) return;
-    const r = await executar((d: any, agora: any) => decidirPorta(d, idx, currentUser, { decisao: 'ressalva', texto }, agora));
+    const r = await executar((d, agora) => decidirPorta(d, idx, currentUser, { decisao: 'ressalva', texto }, agora));
     if (r?.concluiu) alert(`Etapa ${etapa.nome} concluída com ressalva.`);
   };
   const devolver = async () => {
     const texto = await pedirTexto('O que precisa ser ajustado? A etapa volta para a Engenharia trabalhar de novo.');
     if (!texto || !String(texto).trim()) return;
-    executar((d: any, agora: any) => decidirPorta(d, idx, currentUser, { decisao: 'devolveu', texto }, agora));
+    executar((d, agora) => decidirPorta(d, idx, currentUser, { decisao: 'devolveu', texto }, agora));
   };
 
   return (
@@ -252,7 +264,7 @@ function PortaDaEtapa({ demanda, etapa, idx, executar, ocupado, currentUser }: a
           <div className="acn-ajuda">Decisão pedida por {estado.pedidaPor} em {fmtDtHr(estado.pedidaEm)}. Os entregáveis ficam fechados até a decisão.</div>
           <ul className="acn-dev-aprov">
             {estado.exigidos.map(papel => {
-              const dec = estado.decisoes.find((x: any) => (x.papeis || []).includes(papel));
+              const dec = estado.decisoes.find((x: ItemDev) => (x.papeis || []).includes(papel));
               const quem = papel === 'solicitante' ? solic.nome : papel === 'qualidade' ? etapa.qualidade_nome : '';
               return (
                 <li key={papel} data-papel={papel}>
@@ -283,7 +295,7 @@ function PortaDaEtapa({ demanda, etapa, idx, executar, ocupado, currentUser }: a
 }
 
 // ─── Painel da etapa no modelo novo ───────────────────────────────────────────────────────────────────
-export function PainelGuiado({ demanda, etapa, idx, onAtualizado, currentUser }: any) {
+export function PainelGuiado({ demanda, etapa, idx, onAtualizado, currentUser }: { demanda: DemandaDev; etapa: EtapaDev; idx: number; onAtualizado: () => void; currentUser: UsuarioLogado }) {
   const [executar, ocupado] = useExecutar(demanda.id, onAtualizado);
   const [responsavel, setResponsavel] = useState(etapa.responsavel || currentUser?.nome || '');
   const [dataPrevista, setDataPrevista] = useState(etapa.data_prevista || '');
@@ -362,7 +374,7 @@ export function PainelGuiado({ demanda, etapa, idx, onAtualizado, currentUser }:
 
             {(etapa.observacoes || []).length > 0 && (
               <div className="acn-dev-obs-lista">
-                {etapa.observacoes.map((o: any, i: number) => (
+                {etapa.observacoes.map((o: ItemDev, i: number) => (
                   <div key={i} className="acn-dev-obs"><span className="acn-ajuda">{fmtDtHr(o.hora)} · {o.usuario}</span><div>{o.texto}</div></div>
                 ))}
               </div>
@@ -381,10 +393,10 @@ export function PainelGuiado({ demanda, etapa, idx, onAtualizado, currentUser }:
 }
 
 // ─── Ressalvas em aberto (de todas as etapas) ─────────────────────────────────────────────────────────
-export function RessalvasAbertas({ demanda, currentUser, onAtualizado }: any) {
+export function RessalvasAbertas({ demanda, currentUser, onAtualizado }: { demanda: DemandaDev; currentUser: UsuarioLogado; onAtualizado: () => void }) {
   const [executar, ocupado] = useExecutar(demanda.id, onAtualizado);
-  const abertas: any[] = [];
-  (demanda.etapas || []).forEach((e: any, idx: number) => (e.porta?.ressalvas || []).forEach((r: any) => { if (!r.resolvida_em) abertas.push({ ...r, etapa: e.nome, idx }); }));
+  const abertas: RegistroDev[] = [];
+  (demanda.etapas || []).forEach((e: EtapaDev, idx: number) => (e.porta?.ressalvas || []).forEach((r: ItemDev) => { if (!r.resolvida_em) abertas.push({ ...r, etapa: e.nome, idx }); }));
   if (!abertas.length) return null;
   return (
     <div className="acn-dev-ressalvas" data-ressalvas>
@@ -402,7 +414,7 @@ export function RessalvasAbertas({ demanda, currentUser, onAtualizado }: any) {
 }
 
 // ─── Histórico das decisões ──────────────────────────────────────────────────────────────────────────────
-export function HistoricoDaDemanda({ demanda }: any) {
+export function HistoricoDaDemanda({ demanda }: { demanda: DemandaDev }) {
   const itens = [...(demanda.historico || [])].reverse();
   if (!itens.length) return null;
   return (
@@ -418,7 +430,7 @@ export function HistoricoDaDemanda({ demanda }: any) {
 }
 
 // ─── Ações do gerente: voltar etapa, pausar, retomar, cancelar, reabrir ──────────────────────────────────
-export function MenuDaDemanda({ demanda, currentUser, onAtualizado, onAlterarTipo, guiada }: any) {
+export function MenuDaDemanda({ demanda, currentUser, onAtualizado, onAlterarTipo, guiada }: { demanda: DemandaDev; currentUser: UsuarioLogado; onAtualizado: () => void; onAlterarTipo: () => void; guiada?: boolean }) {
   const [executar] = useExecutar(demanda.id, onAtualizado);
   if (!ehGerenteDev(currentUser)) return null;
   const situacao = demanda.situacao || 'ativa';
