@@ -509,6 +509,17 @@ function VeiculoOuEnvioBase({ o, semPlaca = false }: { o: Livre; semPlaca?: bool
     return <div className="acn-ats-envio">📦 Venda para envio · {o.quantidade || 1} un.</div>;
   }
   if (soEnvio(o?.fluxo_entrega)) {
+    // 03/12/2026: o fluxo de envio NÃO quer dizer que não há veículo (a OP D0838.2611, "Envio para adaptação de terceiro", tinha o DAILY CD vinculado e a lista dizia "sem veículo"):
+    // se a OP tem veículo (vinculado ou escrito), mostra o modelo e, só se existirem, chassi e placa; sem alertas de "sem chassi/placa", que no envio não se exigem.
+    if (!vazio(o?.veiculo_id) || !vazio(o?.modelo)) {
+      return (
+        <>
+          <div>{vazio(o?.modelo) ? 'Veículo vinculado' : o.modelo}</div>
+          {!vazio(o?.chassi) && <div className="acn-ats-apoio">🔧 {o.chassi}</div>}
+          {!semPlaca && !vazio(o?.placa) && <div className="acn-ats-apoio">🚘 {o.placa}</div>}
+        </>
+      );
+    }
     return <div className="acn-ats-apoio">— sem veículo (envio)</div>;
   }
   // 01/12/2026: Rádio sem veículo em adaptação não tem carro por desenho (não passa pelo PCP nem pela Adaptação): sem isto a fila do Telecom o mostraria com três alertas de "sem modelo, chassi e placa"
@@ -532,6 +543,17 @@ export function VeiculoCompacto({ o, semPlaca = false, children }: { o: Livre; s
     return <div className="acn-duas"><span className="acn-forte">Venda para envio · {o.quantidade || 1} un.</span>{children}</div>;
   }
   if (soEnvio(o?.fluxo_entrega)) {
+    // 03/12/2026: mesma regra do VeiculoOuEnvio: envio com veículo vinculado ou escrito mostra o veículo, não "sem veículo"
+    if (!vazio(o?.veiculo_id) || !vazio(o?.modelo)) {
+      const dadosEnvio = [!vazio(o?.chassi) && o.chassi, !semPlaca && !vazio(o?.placa) && o.placa].filter(Boolean);
+      return (
+        <div className="acn-duas">
+          <span className="acn-forte">{vazio(o?.modelo) ? 'Veículo vinculado' : o.modelo}</span>
+          {dadosEnvio.length > 0 && <small className="acn-mono">{dadosEnvio.join(' · ')}</small>}
+          {children}
+        </div>
+      );
+    }
     return <div className="acn-duas"><span className="acn-fraco">Sem veículo (envio)</span>{children}</div>;
   }
   const falta = [vazio(o?.modelo) && 'sem modelo', vazio(o?.chassi) && 'sem chassi', !semPlaca && vazio(o?.placa) && 'sem placa'].filter(Boolean);
@@ -1797,7 +1819,7 @@ export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string
 
   return (
     <div className="sec-card acn-ats-dm">
-      <div className="sec-hdr" style={{ background: cor || '#1e293b' }}>   {/* a cor do setor é dado da tela e fica no style: o sistema pinta o cabeçalho (branco com um ponto da cor) olhando esse fundo */}
+      <div className="sec-hdr acn-cab-ponto" style={{ ['--acn-cab-cor' as string]: cor || '#1e293b' }}>   {/* a cor do setor é dado da tela: vai só na variável e o cabeçalho é branco com um ponto dessa cor (13a, 03/12/2026: antes o TonsVisuais lia o fundo escrito aqui) */}
         <span>Demandas / Ajustes para {setor} ({demandas.length})</span>
         {fora && (
           <span className="acn-ats-dm-fora">

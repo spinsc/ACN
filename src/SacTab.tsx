@@ -228,6 +228,8 @@ const FORM_VAZIO = {
   // Viagens (05/11/2026): a OS aberta a partir de uma viagem nasce ligada a ela (sac_ordens_servico.viagem_id) e não cria demanda no Laboratório: quem atende é o técnico, no cliente
   _viagem_id: null as string|null,
   _viagem_titulo: '',
+  // Telecom (03/12/2026): o atendimento em campo desta OS é do Telecom? ('' = ninguém marcou); aparece na aba Campo do Telecom
+  atendimento_setor: '' as ''|'Telecom',
 };
 
 // Etiqueta ACN/DETECH na lista. Clique define/troca (OS antigas não têm).
@@ -269,6 +271,11 @@ function QuemAgeDaOS({ os }: { os: OrdemSac }) {
 }
 
 // S3 (29/10/2026): o pedido de venda do card do CRM de onde a OS foi lançada (a OS antiga e a aberta pelo SAC não têm)
+// Telecom (03/12/2026): a OS cujo atendimento em campo é do Telecom
+function SeloTelecomDaOS({ os }: { os: OrdemSac }) {
+  return os?.atendimento_setor === 'Telecom' ? <Selo familia="info" ponto={false} title="O atendimento em campo desta OS é do Telecom (aparece na aba Campo do Telecom)">Telecom</Selo> : null;
+}
+
 function SeloPvDaOS({ os }: { os: OrdemSac }) {
   return os?.numero_pv ? <Selo familia="neutro" ponto={false} title="Pedido de venda do card do CRM de onde esta OS foi lançada">PV {os.numero_pv}</Selo> : null;
 }
@@ -750,6 +757,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
       valor_total: form.valor_total ? parseFloat(String(form.valor_total).replace(',','.')) : null,
       valor_mao_de_obra: form.valor_mao_de_obra ? parseFloat(String(form.valor_mao_de_obra).replace(',','.')) : null,
       crm_oportunidade_id: form.crm_oportunidade_id || null,
+      atendimento_setor: form.atendimento_setor || null,   // 03/12/2026: marca de que o atendimento em campo é do Telecom
       viagem_id: form._viagem_id || null,   // 05/11/2026: a OS que nasce de uma viagem fica ligada a ela (o gatilho do banco acrescenta a OS nas ligações da viagem)
     };
 
@@ -1263,7 +1271,7 @@ OK = ACN   |   Cancelar = DETECH`;
           <div className="acn-kb-lote-lista">
             {item.oss.map((o) => (
               <div key={o.id} className="acn-kb-lote-os">
-                <div className="acn-kb-topo"><strong className="acn-forte">{o.numero_os}</strong><EtiquetaEmpresaOS os={o} onTrocar={trocarEmpresaOS} /><SeloPvDaOS os={o} /><SeloFichaDaOS os={o} numero={numerosFichas[o.garantia_id!]} onAbrir={abrirFichaDaOS} /></div>
+                <div className="acn-kb-topo"><strong className="acn-forte">{o.numero_os}</strong><EtiquetaEmpresaOS os={o} onTrocar={trocarEmpresaOS} /><SeloPvDaOS os={o} /><SeloTelecomDaOS os={o} /><SeloFichaDaOS os={o} numero={numerosFichas[o.garantia_id!]} onAbrir={abrirFichaDaOS} /></div>
                 <div className="acn-kb-equip">{o.equipamento_nome}{o.modelo ? ' · ' + o.modelo : ''}{o.numero_serie ? ' · SN ' + o.numero_serie : ''}</div>
                 <div className="acn-kb-meta"><Selo familia={FAMILIA_STATUS_SAC[o.status!] || 'neutro'}>{o.status}</Selo></div>
                 <QuemAgeDaOS os={o} /><BarraDaOS os={o} />
@@ -1479,6 +1487,8 @@ OK = ACN   |   Cancelar = DETECH`;
       { grupo: 'Dados da OS', rotulo: 'PDF', titulo: 'Gerar o PDF da OS', icone: mdiPrinterOutline, onClick: ()=>gerarPdfOS(os) },
       // S2: a OS cobrada concluída pode sair SEM nota só com um motivo (cortesia): vira "sem cobrança" e segue para a entrega. É a saída de exceção; o caminho normal é "Enviar ao Fiscal"
       { grupo: 'Encerrar a OS', rotulo: 'Entregar sem nota (cortesia)', titulo: 'A OS concluída não será faturada: pede o motivo, passa a valer como sem cobrança e segue para a entrega', icone: mdiCloseCircleOutline, oculto: !(os.status === 'Concluído' && !osSemCobranca(os)), onClick: ()=>entregarSemNota(os) },
+      // Telecom (03/12/2026): marcar ou tirar a marca de que o atendimento em campo é do Telecom (sem mexer na etapa da OS)
+      { grupo: 'Dados da OS', rotulo: os.atendimento_setor === 'Telecom' ? 'Tirar a marca do Telecom' : 'Atendimento é do Telecom', titulo: os.atendimento_setor === 'Telecom' ? 'Tira a OS da aba Campo do Telecom' : 'Marca que o atendimento em campo desta OS é do Telecom: ela passa a aparecer na aba Campo, junto das viagens', icone: mdiAccessPoint, oculto: ['Entregue','Cancelada'].includes(os.status!), onClick: ()=>marcarAtendimentoDoTelecom(os) },
       { grupo: 'Dados da OS', rotulo: 'Copiar OS', titulo: 'Abrir a Nova OS já preenchida com os dados desta OS, para criar várias iguais (cada uma com o seu número)', icone: mdiContentCopy, onClick: ()=>copiarOS(os) },
       // S4 (29/10/2026): o fim da OS desistida, duplicada ou criada errada; some do quadro e da lista, com o motivo guardado
       { grupo: 'Encerrar a OS', perigo: true, rotulo: 'Cancelar OS', titulo: 'Cancela a OS (pede o motivo, que fica no histórico); a demanda aberta do setor recebe um recado e o setor é avisado', icone: mdiCloseCircleOutline, oculto: !podeCancelarOS(os), onClick: ()=>cancelarOS(os) },
@@ -1509,6 +1519,17 @@ OK = ACN   |   Cancelar = DETECH`;
   // S4 (29/10/2026): cancelar a OS. Quem tem a aba SAC cancela, sempre com motivo (vai à OS, à auditoria e ao aviso). A OS que já está no Fiscal ou foi entregue não se cancela por aqui. A gravação só pega
   // se a OS ainda está na etapa que a pessoa viu. A demanda ABERTA do Laboratório/Engenharia não é fechada por mim (decisão do usuário): recebe um recado no histórico e o setor é avisado, e ele a encerra.
   // Se a leitura das demandas falhar, o cancelamento não é feito (não se finge que "não há demanda").
+  // Telecom (03/12/2026): só a marca muda; a gravação confere a linha devolvida ("ok, 0 linhas" é falha) e deixa o histórico
+  const marcarAtendimentoDoTelecom = async (os: OrdemSac) => {
+    const novo = os.atendimento_setor === 'Telecom' ? null : 'Telecom';
+    const { data, error } = await supabase.from('sac_ordens_servico').update({ atendimento_setor: novo, atualizado_em: new Date().toISOString() }).eq('id', os.id).select('id');
+    if (error) { alert('Não foi possível mudar a marca do Telecom: ' + explicarErroDoBanco(error)); return; }
+    if (!data || data.length === 0) { alert(`Não foi possível mudar a marca da ${os.numero_os}: nenhuma linha foi alterada (a OS pode ter sido apagada ou você não tem permissão). Atualize a tela.`); fetchOrdens(); return; }
+    logChange({ module: 'sac', entityType: 'sac_ordens_servico', entityId: os.id, changeType: 'UPDATE', oldRow: { atendimento_setor: os.atendimento_setor ?? null }, newRow: { atendimento_setor: novo }, user: currentUser });
+    mostrarAviso(novo ? `A ${os.numero_os} agora aparece na aba Campo do Telecom.` : `A ${os.numero_os} saiu da aba Campo do Telecom.`, 'ok');
+    fetchOrdens();
+  };
+
   const cancelarOS = async (os: OrdemSac) => {
     const naoPode = motivoQueNaoCancela(os);
     if (naoPode) { alert(naoPode); return; }
@@ -2382,7 +2403,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                               <div className="acn-kb-topo">
                                 <strong className="acn-forte">{o.numero_os}</strong>
                                 <EtiquetaEmpresaOS os={o} onTrocar={trocarEmpresaOS} />
-                                <SeloPvDaOS os={o} /><SeloFichaDaOS os={o} numero={numerosFichas[o.garantia_id!]} onAbrir={abrirFichaDaOS} />
+                                <SeloPvDaOS os={o} /><SeloTelecomDaOS os={o} /><SeloFichaDaOS os={o} numero={numerosFichas[o.garantia_id!]} onAbrir={abrirFichaDaOS} />
                               </div>
                               <div className="acn-kb-equip">{o.equipamento_nome}{o.modelo ? ' · ' + o.modelo : ''}</div>
                               {o.cliente_nome && <div className="acn-fraco">{o.cliente_nome}</div>}
@@ -2431,7 +2452,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                       <div className="acn-duas acn-sac-id">
                         <strong className="acn-forte">{o.numero_os}</strong>
                         <EtiquetaEmpresaOS os={o} onTrocar={trocarEmpresaOS} />
-                        <SeloPvDaOS os={o} /><SeloFichaDaOS os={o} numero={numerosFichas[o.garantia_id!]} onAbrir={abrirFichaDaOS} />
+                        <SeloPvDaOS os={o} /><SeloTelecomDaOS os={o} /><SeloFichaDaOS os={o} numero={numerosFichas[o.garantia_id!]} onAbrir={abrirFichaDaOS} />
                         {o.lote_id && <Selo familia="marca" ponto={false} title={o.lote_descricao || 'Faz parte de um lote de OS'}>Lote</Selo>}
                       </div>
                     </td>
@@ -2526,6 +2547,14 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                     ? '→ Fluxo de manutenção veicular habilitado'
                     : '(marque se for manutenção de veículo)'}
                 </span>
+              </label>
+
+              {/* Telecom (03/12/2026): marca o atendimento em campo como do Telecom (junto da classificação, à vista: o resto da Nova OS fica em "Mais dados"); a aba Campo do Telecom lista essas OS ligadas às viagens */}
+              <label className={'acn-sac-opcao' + (form.atendimento_setor === 'Telecom' ? ' on' : '')}>
+                <input type="checkbox" checked={form.atendimento_setor === 'Telecom'}
+                  onChange={e=>setForm(f=>({...f,atendimento_setor:e.target.checked ? 'Telecom' : ''}))} />
+                <span className="acn-forte acn-sac-icone-texto"><Icone path={mdiAccessPoint} size={16} /> O atendimento em campo é do Telecom</span>
+                <span className="acn-fraco">(a OS aparece na aba Campo do Telecom, junto das viagens)</span>
               </label>
 
               <div className="form-group">

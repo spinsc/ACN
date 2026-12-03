@@ -1,0 +1,78 @@
+# Separação, embalagem e instalação
+
+## Separação e envio
+
+![A fila de Separação e envio do Telecom](img/02-separacao-e-envio.jpg)
+
+**Quando usar:** a OP chegou ao Telecom (depois do PCP) e precisa ser separada, ou já está com o kit pronto e precisa ser embalada e enviada.
+
+**Quem faz:** o Telecom.
+
+**Passo a passo (OP de rádio com veículo ou em adaptação):**
+
+1. Na aba **Separação e envio**, ache a OP e clique em **KITING 100%**.
+2. Na janela, confira cada item da lista e preencha o **número de série** de pelo menos um item (ou em **Outros números de série**).
+3. Confirme.
+
+**O que acontece:** o kit fecha e a OP segue para o PCP liberar a produção. **O Telecom não tem estoque por enquanto:** nada é conferido nem dá baixa na prateleira.
+
+**Quando falta material:** use **FALTA MATERIAL** ou **LIBERAR C/ PENDENCIA**, como no Almoxarifado. **DEVOLVER** manda a OP de volta ao PCP.
+
+**Passo a passo (OP de envio de material):**
+
+1. Clique em **EMBALAR E ENVIAR**.
+2. Informe volumes, peso e medidas de cada volume, e confira o endereço (o **endereço de entrega é do Comercial**: você só consulta; se faltar algo, use **Avisar o Comercial**).
+3. Confirme: o pedido de frete vai para a Logística.
+
+### Kit em lote
+
+Quando uma venda tem várias unidades (OP /01, /02…), o **Kiting 100% em lote** fecha o kit de todas de uma vez. Cole os seriais do Excel, **um por linha, na ordem das unidades**. O lote também vale para a **OP mista**: cada setor fecha a **sua parte** de cada unidade (o Almoxarifado fecha a dele sem precisar de serial; o serial é do rádio, do Telecom).
+
+## Instalação
+
+![A aba Instalação do Telecom, com as OPs de Rádio para instalar](img/03-instalacao-do-telecom.jpg)
+
+A aba **Instalação** é a **mesma tela de produção da Adaptação**, só com as OPs do Telecom. Tudo funciona igual: Tabela e Kanban, filtros, retrabalho, devolver ao PCP.
+
+### Iniciar
+
+**Quando usar:** o PCP liberou a produção e você vai começar a instalar.
+
+**Passo a passo:**
+
+1. Na linha da OP, clique em **Iniciar**.
+2. Escolha **quem executa**: **Individual**, **Dupla** ou **Equipe**.
+3. Informe o **BOX em que o carro está** (obrigatório; se o carro ocupa mais de um, marque todos; fora de qualquer BOX, escolha BOX EXTRA).
+4. Clique em **Iniciar produção**.
+
+![A janela Iniciar produção](img/04-janela-iniciar.jpg)
+
+**O que acontece:** a OP passa para **Em produção**, o cronômetro começa (em horas úteis) e o responsável fica registrado.
+
+### Pausar, retomar e concluir
+
+- **Pausar** e **Retomar** (no **⋯**) controlam o cronômetro. Ele pausa sozinho fora do expediente.
+- **Concluir** só aparece com a OP **pausada**: confere as pendências de fabricação e compra e, estando tudo certo, **envia a OP ao CQ**.
+- Se o CQ **reprovar**, a OP volta à aba **Instalação** como **Retrabalho** (linha com filete vermelho): use **Iniciar retrabalho** e, ao terminar, **Concluir → CQ**.
+
+> **Atenção:** a OP **não conclui** enquanto houver pendência de fabricação ou compra aberta. O sistema diz qual.
+
+## OP mista: cada setor com a sua parte
+
+Na **OP mista** a **Adaptação e o Telecom instalam a mesma OP**, cada um a sua parte. A linha da OP mostra a etiqueta **"OP mista · sua parte: Telecom · Adaptação ainda instala"**.
+
+![A Adaptação vê a mesma OP já em produção, com o relógio dela](img/05-adaptacao-ve-a-mesma-op.jpg)
+
+O que é de **cada setor** (cada um tem o seu):
+
+- o **início** da parte (o setor só vê "Aguardando início" até começar a **sua** parte, mesmo que o outro já tenha começado);
+- a **pausa** e o **cronômetro**;
+- o **responsável** (equipe ou técnicos).
+
+O que é **da OP inteira**: o **BOX** do carro e o **status** (a OP passa a "Em produção" quando o **primeiro** setor começa).
+
+**Concluir a parte:** cada setor conclui a sua. Quem conclui **sai da sua fila** e a OP passa a aparecer em **"esperando o outro setor"**. **Quando as duas partes terminam, a OP vai ao CQ**, com o tempo de produção igual à **soma do trabalho das duas partes**.
+
+> **Atenção:** se o **CQ reprovar**, o retrabalho é **da OP inteira** e aparece nos **dois** setores.
+
+> **Dica:** **Devolver ao PCP** apaga as partes já feitas: a OP volta ao começo.

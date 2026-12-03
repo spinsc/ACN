@@ -49,7 +49,7 @@ export default function TelecomVisaoGeral({ ops, erro, carregando, aoIrParaAba, 
         })}
       </div>
       <div className="sec-card">
-        <div className="sec-header">
+        <div className="sec-hdr">
           <span>{filtro === 'todas' ? 'OPs do Telecom em andamento' : ETAPAS_DO_TELECOM.find(e => e.id === filtro)!.rotulo} ({linhas.length})</span>
           {filtro !== 'todas' && <Botao pequeno variante="discreto" onClick={() => setFiltro('todas')}>Ver todas</Botao>}
         </div>

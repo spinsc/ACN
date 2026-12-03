@@ -245,11 +245,10 @@ t('a produção conclui a parte do setor na OP mista (função do banco) e só a
   assert.ok(f.includes('...(opl.partes_adaptacao ? { partes_adaptacao: null } : {})'), 'devolver ao PCP não apaga as partes');
   assert.ok(fonte('DevolverOp.tsx').includes('upd.partes_adaptacao = null'), 'devolver a OP não apaga as partes');
 });
-t('o Almoxarifado e o Telecom fecham o kit por parte na OP mista (função do banco); o lote não fecha OP mista', () => {
+t('o Almoxarifado e o Telecom fecham o kit por parte na OP mista (função do banco), também em lote', () => {
   const f = fonte('AlmoxarifadoTab.tsx');
   assert.ok(f.includes("rpc('oples_gravar_parte_adaptacao'") && f.includes("p_fase: 'kit'"), 'o kit não grava a parte pela função do banco');
   assert.ok(f.includes('if (kitDividido) { await concluirParteDoKit('), 'o kit da OP mista não passa pela conclusão por parte');
-  assert.ok(f.includes('grupo.irmaos.some((o: Opl) => ehKitDividido(o))'), 'o lote de OP mista não é barrado');
 });
 t('o SQL da OP mista só mexe na coluna nova e na função nova, e a função não vai para a chave pública', () => {
   const sql = fs.readFileSync(fileURLToPath(new URL('../../supabase/sql/telecom_op_mista_partes.sql', import.meta.url)), 'utf8');
@@ -313,8 +312,161 @@ t('Campo: a viagem recusada não cobre a OP (ela segue sem saída)', () => {
 });
 t('Campo: a tela não grava nada (só lê viagens) e abre a viagem pelo endereço', () => {
   const f = fonte('TelecomCampoTela.tsx');
-  assert.ok(!/\.(insert|update|delete|upsert)\(/.test(f), 'a aba Campo não deve gravar');
+  assert.ok(!/\.(insert|update|upsert)\(|\)\.delete\(/.test(f), 'a aba Campo não deve gravar');   // Set.delete não é gravação no banco
   assert.ok(f.includes('abrirViagemPeloEndereco') && f.includes('Não foi possível ler as viagens'), 'a aba Campo perdeu o link da viagem ou o aviso de leitura que falha');
+});
+
+// ── o Campo com OS do SAC e a Nova viagem (03/12/2026) ──
+t('Campo: a OS do Telecom ligada à viagem (viagem_id ou vínculo à mão) conta; a OS entregue ou cancelada não pede viagem', () => {
+  const oss = [{ id: 's1', numero_os: 'OS-1', cliente_nome: 'ZZ', status: 'Em Execução', viagem_id: 'v1' }, { id: 's2', numero_os: 'OS-2', status: 'Aprovado' }, { id: 's3', numero_os: 'OS-3', status: 'Entregue' }, { id: 's4', numero_os: 'OS-4', status: 'Cancelada' }];
+  const viagens = [{ id: 'v1', status: 'provisionamento', op_ids: [] }, { id: 'v2', status: 'aberta', op_ids: [], vinculos: [{ tipo: 'os', id: 's2' }] }];
+  const r = C.viagensDoTelecom(viagens, [], oss);
+  assert.deepEqual(r.map(x => x.viagem.id).sort(), ['v1', 'v2']);
+  assert.deepEqual(C.osDeCampoSemViagem(oss, viagens).map(o => o.id), []);   // s1 e s2 têm viagem; s3 e s4 não precisam
+  assert.deepEqual(C.osDeCampoSemViagem(oss, [{ id: 'v1', status: 'nao_aprovada' }]).map(o => o.id), ['s1', 's2']);   // a recusada não cobre
+});
+t('Campo: o botão Criar viagem leva as OPs e as OS marcadas como ligações (tipo, id e descrição) e um título com o cliente', () => {
+  const r = C.novaViagemDoCampo([{ id: 'o1', opl: 'A10.2612', cliente_nome: 'Cliente A' }], [{ id: 's1', numero_os: 'OS-1', cliente_nome: 'Cliente B' }, { id: 's2', numero_os: 'OS-2', cliente_nome: 'Cliente C' }]);
+  assert.deepEqual(r.vinculos.map(v => [v.tipo, v.id]), [['op', 'o1'], ['os', 's1'], ['os', 's2']]);
+  assert.equal(r.vinculos[0].descricao, 'A10.2612 — Cliente A');
+  assert.ok(r.titulo.startsWith('Telecom em campo — Cliente A, Cliente B e mais 1'), r.titulo);
+  assert.equal(C.novaViagemDoCampo([], []).titulo, 'Telecom em campo');
+});
+t('Campo: a Viagens recebe o recado `viagemNova` só para abrir a Nova viagem (nada gravado) e a OS tem a marca do Telecom', () => {
+  const v = fonte('ViagensTab.tsx');
+  assert.ok(v.includes('pend?.viagemNova') && v.includes('setEditando({ ...viagemVazia(), titulo'), 'a tela Viagens perdeu o recado da Nova viagem');
+  const sac = fonte('SacTab.tsx');
+  assert.ok(sac.includes("atendimento_setor: form.atendimento_setor || null") && sac.includes('marcarAtendimentoDoTelecom'), 'a OS do SAC perdeu a marca do Telecom');
+  assert.ok(fonte('TelecomCampoTela.tsx').includes("eq('atendimento_setor', 'Telecom')"), 'a aba Campo não lê as OS marcadas');
+});
+
+// ── o relógio e o responsável de cada parte da OP mista (03/12/2026) ──
+const I = await import(pathToFileURL(process.env.MODULO_INSTALACAO_PARTE || (RAIZ + '/InstalacaoPorParte.ts')).href);
+const hu = (de, ate) => (new Date(ate) - new Date(de)) / 3600000;   // horas corridas bastam para provar a conta
+const mistaEmProducao = (instalacao = {}, extra = {}) => ({ id: 'm1', status_geral: 'Em Producao', data_inicio_producao: '2026-12-03T10:00:00Z', responsavel_producao: 'Primeiro', pausado: false, tempo_pausado_horas: 0, partes_adaptacao: { instalacao }, ...extra });
+t('parte que ainda não começou aparece "Aguardando Início", zerada, mesmo com a OP em produção (o outro setor já começou)', () => {
+  const v = I.visaoDaParte(mistaEmProducao({ 'Adaptação': { data_inicio_producao: '2026-12-03T10:00:00Z', responsavel_producao: 'Primeiro' } }), 'Telecom', true);
+  assert.equal(v.status_geral, 'Aguardando Inicio Producao');
+  assert.equal(v._statusReal, 'Em Producao');
+  assert.equal(v.data_inicio_producao, null);
+  assert.equal(v.responsavel_producao, null);
+});
+t('parte em andamento mostra o relógio, a pausa e o responsável DELA, não os da OP', () => {
+  const v = I.visaoDaParte(mistaEmProducao({ Telecom: { data_inicio_producao: '2026-12-03T14:00:00Z', responsavel_producao: 'Rafael', pausado: true, data_pausa: '2026-12-03T15:00:00Z', tempo_pausado_horas: 0.5 } }), 'Telecom', true);
+  assert.equal(v.status_geral, 'Em Producao');
+  assert.equal(v.data_inicio_producao, '2026-12-03T14:00:00Z');
+  assert.equal(v.responsavel_producao, 'Rafael');
+  assert.equal(v.pausado, true);
+  assert.equal(v.tempo_pausado_horas, 0.5);
+});
+t('OP comum, OP mista em retrabalho e parte concluída: a visão devolve a própria OP', () => {
+  const comum = { status_geral: 'Em Producao', pausado: true };
+  assert.equal(I.visaoDaParte(comum, 'Telecom', false), comum);
+  const retrab = mistaEmProducao({}, { status_geral: 'Retrabalho' });
+  assert.equal(I.visaoDaParte(retrab, 'Telecom', true), retrab);
+  const feita = mistaEmProducao({ Telecom: { concluida_em: '2026-12-03T16:00:00Z' } });
+  assert.equal(I.visaoDaParte(feita, 'Telecom', true), feita);
+});
+t('primeiro início: a OP vira "Em Producao" com o relógio e o responsável de quem começou; a parte guarda os mesmos campos', () => {
+  const op = I.visaoDaParte({ id: 'm1', status_geral: 'Aguardando Inicio Producao', partes_adaptacao: null }, 'Adaptação', true);
+  const upd = { status_geral: 'Em Producao', data_inicio_producao: '2026-12-03T10:00:00Z', responsavel_producao: 'Ana', pausado: false, data_pausa: null, tempo_pausado_horas: 0, boxes: ['BOX 01'] };
+  const g = I.gravacaoDaParte(op, upd, 'Ana');
+  assert.equal(g.op.status_geral, 'Em Producao');
+  assert.equal(g.op.data_inicio_producao, '2026-12-03T10:00:00Z');
+  assert.equal(g.op.responsavel_producao, 'Ana');
+  assert.deepEqual(g.op.boxes, ['BOX 01']);
+  assert.equal(g.parte.responsavel_producao, 'Ana');
+  assert.equal(g.parte.data_inicio_producao, '2026-12-03T10:00:00Z');
+});
+t('início do segundo setor: só a parte recebe o relógio e o responsável; a OP não troca de status nem de relógio', () => {
+  const op = I.visaoDaParte(mistaEmProducao({ 'Adaptação': { data_inicio_producao: '2026-12-03T10:00:00Z' } }), 'Telecom', true);
+  const g = I.gravacaoDaParte(op, { status_geral: 'Em Producao', data_inicio_producao: '2026-12-03T14:00:00Z', responsavel_producao: 'Rafael', boxes: ['BOX 02'] }, 'Rafael');
+  assert.equal(g.op.status_geral, undefined);
+  assert.equal(g.op.data_inicio_producao, undefined);
+  assert.equal(g.op.responsavel_producao, undefined);
+  assert.deepEqual(g.op.boxes, ['BOX 02']);
+  assert.equal(g.parte.data_inicio_producao, '2026-12-03T14:00:00Z');
+  assert.equal(g.parte.responsavel_producao, 'Rafael');
+});
+t('pausar e retomar mexem só na parte e o tempo pausado soma', () => {
+  const p = { data_inicio_producao: '2026-12-03T10:00:00Z', tempo_pausado_horas: 1 };
+  const pausada = I.parteComPausa(p, new Date('2026-12-03T12:00:00Z'));
+  assert.equal(pausada.pausado, true);
+  assert.equal(pausada.data_pausa, '2026-12-03T12:00:00.000Z');
+  const solta = I.parteSemPausa(pausada, new Date('2026-12-03T13:30:00Z'), hu);
+  assert.equal(solta.pausado, false);
+  assert.equal(solta.data_pausa, null);
+  assert.equal(solta.tempo_pausado_horas, 2.5);
+});
+t('tempo da parte = do início à conclusão menos a pausa; o tempo da OP mista é a soma das duas partes', () => {
+  const a = { data_inicio_producao: '2026-12-03T10:00:00Z', concluida_em: '2026-12-03T14:00:00Z', tempo_pausado_horas: 1 };
+  assert.equal(I.tempoDaParte(a, new Date('2026-12-04T00:00:00Z'), hu), 3);
+  assert.equal(I.tempoDaParte({}, new Date(), hu), null);
+  assert.equal(I.tempoDaInstalacao({ instalacao: { 'Adaptação': { tempo_horas: 3 }, Telecom: { tempo_horas: 2.5 } } }), 5.5);
+  assert.equal(I.tempoDaInstalacao({ instalacao: {} }), null);
+  assert.equal(I.tempoDaInstalacao(null), null);
+});
+t('a Produção usa a visão por parte, grava pela função do banco e não deixa gravar direto o que é da parte', () => {
+  const f = fonte('ProducaoTab.tsx');
+  assert.ok(f.includes('visaoDaParte(o, setorDaTela, ehInstalacaoDividida(o))'), 'a fila não aplica a visão da parte');
+  assert.ok(f.includes('gravarNaOpOuParte(opl, upd)'), 'o início ou o responsável gravam direto na OP');
+  assert.ok(f.includes('pausarOuRetomar(opl, true)') && f.includes('pausarOuRetomar(opl, false)'), 'pausar e retomar não passam pela parte');
+  assert.ok(f.includes('tempoDasPartes ?? '), 'a OP mista não fecha com a soma do tempo das partes');
+});
+t('o kit em lote fecha a parte de cada OP mista pela função da parte e não recusa mais o lote', () => {
+  const f = fonte('AlmoxarifadoTab.tsx');
+  assert.ok(!f.includes('o kit se fecha OP por OP, não em lote'), 'o lote ainda recusa OP mista');
+  assert.ok(f.includes('concluirParteDoKit(') && f.includes('irmaos[i])'), 'o lote não usa a parte');
+  assert.ok(f.includes('parteConcluida(o, setor)'), 'o lote não pula a OP cuja parte do setor já fechou');
+});
+
+// ── a visita avulsa: viagem marcada do Telecom, sem OP nem OS (03/12/2026) ──
+t('Campo: a viagem marcada do Telecom aparece mesmo sem OP nem OS, como visita avulsa; a sem marca não', () => {
+  const r = C.viagensDoTelecom([
+    { id: 'a', status: 'aberta', atendimento_setor: 'Telecom', op_ids: [], vinculos: [] },
+    { id: 'b', status: 'aberta', op_ids: [], vinculos: [] },
+    { id: 'c', status: 'aberta', atendimento_setor: 'Outro', op_ids: [], vinculos: [] },
+  ], [], []);
+  assert.deepEqual(r.map(x => x.viagem.id), ['a']);
+  assert.equal(r[0].avulsa, true);
+});
+t('Campo: a visita avulsa em viagem finalizada ou recusada não aparece mais', () => {
+  const v = (id, status) => ({ id, status, atendimento_setor: 'Telecom' });
+  assert.deepEqual(C.viagensDoTelecom([v('a', 'andamento'), v('b', 'finalizada'), v('c', 'nao_aprovada'), v('d', 'realizada'), v('e', 'cancelada')], [], []).map(x => x.viagem.id), ['a']);
+});
+t('Campo: a viagem marcada que leva OP ou OS do Telecom NÃO é avulsa, e a que leva OP de outro setor segue avulsa', () => {
+  const ops = [{ id: '1', opl: 'A1', status_geral: 'Em Producao' }];
+  const oss = [{ id: 's1', numero_os: 'OS-1', viagem_id: 'a' }];
+  const r = C.viagensDoTelecom([
+    { id: 'a', status: 'aberta', atendimento_setor: 'Telecom', op_ids: [], vinculos: [] },
+    { id: 'b', status: 'aberta', atendimento_setor: 'Telecom', op_ids: ['1'], vinculos: [] },
+    { id: 'c', status: 'aberta', atendimento_setor: 'Telecom', op_ids: [], vinculos: [{ tipo: 'op', id: 'x' }] },
+  ], ops, oss);
+  const por = Object.fromEntries(r.map(x => [x.viagem.id, x.avulsa]));
+  assert.equal(por.a, false);   // leva a OS s1
+  assert.equal(por.b, false);   // leva a OP 1
+  assert.equal(por.c, false);   // tem uma OP ligada (de outro setor): não é "sem OP nem OS"
+});
+t('Campo: a visita avulsa e o Criar viagem levam a marca do Telecom para a Nova viagem', () => {
+  assert.deepEqual(C.novaVisitaAvulsaDoCampo(), { atendimento_setor: 'Telecom' });
+  assert.equal(C.novaViagemDoCampo([], []).atendimento_setor, 'Telecom');
+  assert.equal(C.viagemMarcadaDoTelecom({ id: 'a', atendimento_setor: 'Telecom' }), true);
+  assert.equal(C.viagemMarcadaDoTelecom({ id: 'a', atendimento_setor: null }), false);
+  assert.equal(C.viagemMarcadaDoTelecom({ id: 'a' }), false);
+});
+t('visita avulsa: a tela lê a marca, tem o botão e não grava; a viagem salva e copia a marca, só "Telecom" vale', () => {
+  const tela = fonte('TelecomCampoTela.tsx');
+  assert.ok(tela.includes('atendimento_setor') && tela.includes('Nova visita avulsa') && tela.includes('novaVisitaAvulsaDoCampo()'), 'a aba Campo perdeu a visita avulsa');
+  assert.ok(!/\.(insert|update|upsert)\(|\)\.delete\(/.test(tela), 'a aba Campo não deve gravar');
+  const v = fonte('ViagensTab.tsx');
+  assert.ok(v.includes("atendimento_setor: v.atendimento_setor === 'Telecom' ? 'Telecom' : null"), 'a viagem não grava a marca só como Telecom ou nula');
+  assert.ok(v.includes("set('atendimento_setor', e.target.checked ? 'Telecom' : null)"), 'a caixa do Telecom sumiu da viagem');
+  assert.ok(fonte('ViagemCopia.ts').includes('atendimento_setor'), 'a cópia da viagem perde a marca');
+});
+t('o SQL da marca na viagem só acrescenta uma coluna opcional com check, sem política, gatilho nem índice', () => {
+  const sql = fs.readFileSync(fileURLToPath(new URL('../../supabase/sql/telecom_viagem_atendimento_setor.sql', import.meta.url)), 'utf8').replace(/--[^\n]*/g, '');
+  assert.ok(/add column if not exists atendimento_setor text/i.test(sql) && /check \(atendimento_setor is null or atendimento_setor in \('Telecom'\)\)/i.test(sql), 'a coluna ou o check mudaram');
+  assert.ok(!/create (policy|trigger|index|function)|drop column|drop table|update |delete /i.test(sql), 'o SQL não pode mexer em mais nada');
 });
 
 console.log(`teste_telecom_instalacao_regras: ${ok} conferências passaram${process.exitCode ? ' (HÁ FALHAS)' : ''}.`);

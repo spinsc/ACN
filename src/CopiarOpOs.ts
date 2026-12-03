@@ -270,6 +270,7 @@ export function formularioDaCopiaDaOs(origem: Livre, quantidade: number) {
     prazo_orcamento: diaOuVazio(origem?.prazo_orcamento), data_prevista_entrega: diaOuVazio(origem?.data_prevista_entrega),
     acessorios: [] as any[],
     despesa_deslocamento: dinheiroEmTexto(origem?.despesa_deslocamento), despesa_hospedagem: dinheiroEmTexto(origem?.despesa_hospedagem), despesa_alimentacao: dinheiroEmTexto(origem?.despesa_alimentacao),
+    atendimento_setor: (origem?.atendimento_setor === 'Telecom' ? 'Telecom' : '') as ''|'Telecom',   // 03/12/2026: a cópia segue sendo atendimento do Telecom
     is_veiculo: !!origem?.is_manutencao_veicular,
     tipo_avaliacao: origem?.tipo_avaliacao || 'Presencial',
     acompanhamento_engenharia: !!origem?.acompanhamento_engenharia,

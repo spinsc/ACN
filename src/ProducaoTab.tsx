@@ -10,6 +10,7 @@ import AnaliseWidget from './AnaliseWidget';
 import OplAcompModal from './OplAcompModal';
 import Linkify from './Linkify';
 import { horasUteis } from './utils/horasUteis';
+import { visaoDaParte, gravacaoDaParte, parteComPausa, parteSemPausa, tempoDaParte, tempoDaInstalacao } from './InstalacaoPorParte';
 import { combinaBusca } from './SearchUtils';
 import { FLUXOS, filaDe, fluxoLabel, temSerralheria, motivoSerralheria, SERRALHERIA_STATUS,
          serralheriaSegueParaAdaptacao, filaDaOp } from './FluxoEntrega';
@@ -2036,7 +2037,7 @@ function calcularPlanoImportacaoTecnicos(linhasRaw: string[], irmaos: Opl[], equ
   return { plano, naoReconhecidas };
 }
 
-function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList, currentUser, onClose, onImportado }: { base: string; irmaos: Opl[]; equipes: EquipeProducao[]; colaboradoresList: ColaboradorBasico[]; currentUser: UsuarioLogado; onClose: () => void; onImportado: () => void }) {
+function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList, currentUser, gravar, onClose, onImportado }: { gravar: (opl: Opl, upd: OplUpdate) => Promise<{ error: { message: string } | null }>; base: string; irmaos: Opl[]; equipes: EquipeProducao[]; colaboradoresList: ColaboradorBasico[]; currentUser: UsuarioLogado; onClose: () => void; onImportado: () => void }) {
   const [texto, setTexto] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [resultado, setResultado] = useState<{ ok: number; falhas: number; naoTentadas: number; motivo: string; pendencias: string[] } | null>(null);
@@ -2071,7 +2072,7 @@ function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList,
         upd.data_inicio_producao = agora;
       }
       // `upd` é montado campo a campo (só as colunas que mudaram)
-      const { error } = await supabase.from('oples').update(upd).eq('id', alvo.id);
+      const { error } = await gravar(alvo, upd);   // OP mista: vai para a parte do setor (03/12/2026)
       // 7.56: o lote passava para as OPs seguintes depois de uma falha; agora para na primeira que não grava e diz até onde foi.
       if (error) { falhas++; motivo = `${alvo.opl}: ${error.message}`; naoTentadas = plano.length - ok - falhas; break; }
       ok++;
@@ -2321,7 +2322,9 @@ export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: 
     // para os dois lados da mista (o CQ reprovou a OP inteira); fora dele, a OP some da fila do setor que já concluiu a parte dele e entra no aviso "esperando o outro setor".
     const EM_RETRABALHO = ['Retrabalho', 'Em Retrabalho'];
     let lista: Opl[] = (data || []).filter((o) => (EM_RETRABALHO.includes(String(o.status_geral)) ? setoresDaInstalacao(o).includes(setorDaTela) : estaNaInstalacaoDe(o, setorDaTela)))
-      .map((o) => (ehInstalacaoDividida(o) ? { ...o, _instalacaoDividida: { minha: setorDaTela, outra: outraInstalacao(setorDaTela), outraConcluiu: instalacaoConcluida(o, outraInstalacao(setorDaTela)) } } : o));
+      .map((o) => (ehInstalacaoDividida(o) ? { ...o, _instalacaoDividida: { minha: setorDaTela, outra: outraInstalacao(setorDaTela), outraConcluiu: instalacaoConcluida(o, outraInstalacao(setorDaTela)) } } : o))
+      // OP mista: o relógio, a pausa e o responsável que a tela mostra são os da PARTE do setor (InstalacaoPorParte.ts); a OP comum passa como veio
+      .map((o) => visaoDaParte(o, setorDaTela, ehInstalacaoDividida(o)) as Opl);
     setEsperandoOutroSetor((data || []).filter((o) => !EM_RETRABALHO.includes(String(o.status_geral)) && aguardaOutraInstalacao(o, setorDaTela)));
     // Viagens, fatia 2 (decidido com o usuário em 04/11/2026): a OP de Adaptação externa tem uma viagem, gerada quando o Almoxarifado fecha o kit; o cartão só chega à
     // Adaptação depois que a viagem é aprovada (Provisionamento). OP sem viagem ligada, ou viagem que não deu para ler, segue como sempre foi: a leitura que falha
@@ -2349,6 +2352,27 @@ export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: 
     if (error) { setErroEquipes(error.message); return; }
     setErroEquipes('');
     setEquipes(data || []);
+  };
+
+  // Grava o que muda no relógio e no responsável. Na OP comum é `oples.update`, como sempre; na OP MISTA (03/12/2026) o que é da parte do setor vai para `partes_adaptacao.instalacao[setor]` pela
+  // função do banco (cada setor tem o seu relógio e o seu responsável) e a OP só recebe o resto e, no primeiro início, o status e o relógio de quem começou primeiro (InstalacaoPorParte.ts).
+  const gravarNaOpOuParte = async (opl: Opl, upd: OplUpdate): Promise<{ error: { message: string } | null }> => {
+    if (!opl._statusReal) return await supabase.from('oples').update(upd).eq('id', opl.id);
+    const { parte, op } = gravacaoDaParte(opl, upd as Record<string, unknown>, currentUser?.nome || null);
+    const { error: erroParte } = await supabase.rpc('oples_gravar_parte_adaptacao', { p_id: opl.id, p_fase: 'instalacao', p_setor: setorDaTela, p_parte: parte as never });
+    if (erroParte) return { error: erroParte };
+    if (Object.keys(op).length) return await supabase.from('oples').update(op as OplUpdate).eq('id', opl.id);
+    return { error: null };
+  };
+  // Pausar e retomar: na OP mista é da parte do setor; nas outras, a OP (PausaWidget)
+  const pausarOuRetomar = async (opl: Opl, pausar: boolean) => {
+    if (opl._statusReal) {
+      const agora = new Date();
+      const nova = pausar ? parteComPausa(opl._parte, agora) : parteSemPausa(opl._parte, agora, horasUteis);
+      const { error } = await supabase.rpc('oples_gravar_parte_adaptacao', { p_id: opl.id, p_fase: 'instalacao', p_setor: setorDaTela, p_parte: nova as never });
+      if (error) alert(`Não foi possível ${pausar ? 'pausar' : 'retomar'} a parte do ${setorDaTela} da OP ${opl.opl}: ${error.message}`);
+    } else if (pausar) await pausarOpl(supabase, opl); else await retomarOpl(supabase, opl);
+    fetchAll();
   };
 
   const iniciarProducao = umaVez('iniciar-modal', async () => {
@@ -2392,7 +2416,7 @@ export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: 
   // função só evita que as duas portas gravem coisas diferentes.
   const aplicarInicio = async (opl: Opl, upd: OplUpdate, logResp: string, agora: string, textoBox = '') => {
     const sufixoBox = textoBox ? ` BOX: ${textoBox}.` : '';
-    const { error: erroIni } = await supabase.from('oples').update(upd).eq('id', opl.id);
+    const { error: erroIni } = await gravarNaOpOuParte(opl, upd);
     // 7.54: gravação recusada seguia como se a produção tivesse começado (sem responsável semeado, sem recado e sem aviso)
     if (erroIni) { alert(`Não foi possível iniciar a produção da OP ${opl.opl}: ${erroIni.message}`); return false; }
     logChange({ module: 'producao', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
@@ -2440,8 +2464,8 @@ export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: 
     const agora = new Date().toISOString();
     let iniciadas = 0;
     for (const opl of alvos) {
-      const { error: erroLote } = await supabase.from('oples').update({ status_geral: 'Em Producao', data_inicio_producao: agora,
-        pausado: false, data_pausa: null, tempo_pausado_horas: 0 }).eq('id', opl.id);
+      const { error: erroLote } = await gravarNaOpOuParte(opl, { status_geral: 'Em Producao', data_inicio_producao: agora,
+        pausado: false, data_pausa: null, tempo_pausado_horas: 0 });
       // 7.54: para na primeira que não grava e diz até onde foi (antes seguia, e gravava o histórico de uma OP que não mudou)
       if (erroLote) { alert(`Não foi possível iniciar a OP ${opl.opl}: ${erroLote.message}\n\nO lote parou aqui: ${iniciadas} OP(s) foram iniciadas e as demais continuam como estavam.`); break; }
       iniciadas++;
@@ -2501,7 +2525,7 @@ export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: 
       logResp = `Equipe ${editEquipeSel.nome} (Head: ${editEquipeSel.head_line_nome})`;
     }
 
-    const { error: erroResp } = await supabase.from('oples').update(upd).eq('id', opl.id);
+    const { error: erroResp } = await gravarNaOpOuParte(opl, upd);
     if (erroResp) { alert('Não foi possível alterar o responsável: ' + erroResp.message); return; }   // 7.54
     logChange({ module: 'producao', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
       oldRow: { responsavel_producao: opl.responsavel_producao }, newRow: { responsavel_producao: upd.responsavel_producao }, user: currentUser });
@@ -2537,11 +2561,13 @@ ${frasePendenciasNaoLidas(falhas)}`);
     const agora = new Date().toISOString();
     // OP mista (adaptação + rádio, 03/12/2026): cada setor conclui a SUA parte; só a última leva a OP ao CQ. A parte é gravada pela função do banco (a linha é travada: os dois podem concluir ao
     // mesmo tempo sem um apagar a parte do outro) e é a resposta dela que diz quem é o último.
+    let tempoDasPartes: number | null = null;   // a OP mista fecha com a soma do tempo das duas partes
     if (ehInstalacaoDividida(opl) && opl.status_geral === 'Em Producao') {
       const outro = outraInstalacao(setorDaTela);
-      const { data: partes, error: erroParte } = await supabase.rpc('oples_gravar_parte_adaptacao', { p_id: opl.id, p_fase: 'instalacao', p_setor: setorDaTela, p_parte: { concluida_em: agora, por: currentUser?.nome || null } });
+      const { data: partes, error: erroParte } = await supabase.rpc('oples_gravar_parte_adaptacao', { p_id: opl.id, p_fase: 'instalacao', p_setor: setorDaTela, p_parte: { ...(opl._parte || {}), concluida_em: agora, por: currentUser?.nome || null, pausado: false, data_pausa: null, tempo_horas: tempoDaParte({ ...(opl._parte || {}), concluida_em: agora }, new Date(agora), horasUteis) } as never });
       if (erroParte || !partes) { alert(`Não foi possível registrar a parte do ${setorDaTela} da OP ${opl.opl}: ${erroParte?.message || 'sem resposta'}`); return false; }
       const instalacao = (partes as { instalacao?: Record<string, { concluida_em?: string }> }).instalacao || {};
+      tempoDasPartes = tempoDaInstalacao(partes);
       if (!instalacao[outro]?.concluida_em) {
         await supabase.from('logs_movimentacao_opl').insert([{
           opl_id: opl.id, numero_opl: opl.opl, setor: 'Producao',
@@ -2556,7 +2582,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
       }
     }
     const inicio = opl.data_inicio_producao ? new Date(opl.data_inicio_producao) : null;
-    const tempo = inicio ? Math.max(0, horasUteis(inicio, new Date()) - (Number(opl.tempo_pausado_horas) || 0)) : null;
+    const tempo = tempoDasPartes ?? (inicio ? Math.max(0, horasUteis(inicio, new Date()) - (Number(opl.tempo_pausado_horas) || 0)) : null);
     const { error: erroChk } = await supabase.from('oples').update({
       status_geral: 'Aguardando CQ',
       data_conclusao_producao: agora,
@@ -2644,8 +2670,8 @@ ${frasePendenciasNaoLidas(falhas)}`);
       setModoExecucao('individual'); setRespNome2(''); setRespId2(null); setEquipeSel(null); setBoxesIniciar(boxesDaOp(opl));
     }
     if (tipo === 'checklist')          liberarChecklist(opl);
-    if (tipo === 'pausar')             pausarOpl(supabase, opl).then(() => fetchAll());
-    if (tipo === 'retomar')            retomarOpl(supabase, opl).then(() => fetchAll());
+    if (tipo === 'pausar')             pausarOuRetomar(opl, true);
+    if (tipo === 'retomar')            pausarOuRetomar(opl, false);
     if (tipo === 'devolver')           { setModalDevolver(opl); setObsDevolver(''); }
     if (tipo === 'ver')                setModalVerOpl(opl);
     if (tipo === 'viagem' && opl._viagem) setModalViagem(opl._viagem);
@@ -3178,6 +3204,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
           equipes={equipes}
           colaboradoresList={colaboradoresList}
           currentUser={currentUser}
+          gravar={gravarNaOpOuParte}
           onClose={()=>setModalImportarLoteProducao(null)}
           onImportado={()=>{fetchAll();setSelecionados(new Set());}}
         />

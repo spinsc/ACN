@@ -13,6 +13,7 @@ const clone = (x: unknown) => (x === null || x === undefined ? x : JSON.parse(JS
 export function dadosDaCopia(v: Livre) {
   return {
     titulo: `${String(v?.titulo || 'Viagem').trim()} (cópia)`,
+    atendimento_setor: v?.atendimento_setor === 'Telecom' ? 'Telecom' : null,   // 03/12/2026: a cópia segue sendo atendimento do Telecom
     pessoas: v?.pessoas || 1,
     origem: clone(v?.origem) || null,
     paradas: clone(v?.paradas) || [],
