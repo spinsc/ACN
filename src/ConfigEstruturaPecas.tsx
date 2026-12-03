@@ -10,42 +10,43 @@
 // Só componentes do guia (Interface.tsx) e classes `acn-cet-*` do design.css: nenhum estilo solto.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useMemo } from 'react';
-import type { ItemE } from './EstruturaDominio';
+import type { ItemE, PerguntaE, OpcaoE } from './EstruturaDominio';
+import type { Livre } from './LivreTipos';
 import { SelectBusca, Botao, Selo, Faixa } from './Interface';
 import Icone from './Icone';
 import { mdiClose, mdiPlayCircleOutline, mdiPlus } from '@mdi/js';
 import { ehQuantidade, ehPerguntaDaOp, valorDeQuantidade, respostaDeQuantidade, perguntasPendentes, respostasAutomaticas, donaDaPergunta } from './ConfigEstrutura';
 import { lerBaseDaEstrutura, calcularDaEstrutura } from './CalculoDaEstrutura';
-import { textoDaCombinacao } from './CoberturaDaEstrutura';
+import { textoDaCombinacao, type coberturaDoVeiculo } from './CoberturaDaEstrutura';
 
-export const rotuloDoItem = (itens: any[], id: string) => {
+export const rotuloDoItem = (itens: ItemE[] | undefined, id: string) => {
   const i = (itens || []).find(x => x.id === id);
   return i ? `${i.codigo ? i.codigo + ' — ' : ''}${i.nome}` : '(item)';
 };
-const opcoesDeItem = (itens: any[]) => (itens || []).map(i => ({
+const opcoesDeItem = (itens: ItemE[]) => (itens || []).map(i => ({
   valor: i.id, rotulo: `${i.codigo ? i.codigo + ' — ' : ''}${i.nome}`, busca: [i.codigo, i.nome],
 }));
 
 /** Itens já escolhidos como etiquetas com ✕, e a busca para acrescentar mais um. `ids` e `aoMudar` são controlados por quem chama. */
-export function ItensEscolhidos({ ids, itens, aoMudar, placeholder = 'Acrescentar item (nome ou código)', somenteLeitura = false }: { ids?: any; itens?: any; aoMudar?: any; placeholder?: any; somenteLeitura?: any }) {
+export function ItensEscolhidos({ ids, itens, aoMudar, placeholder = 'Acrescentar item (nome ou código)', somenteLeitura = false }: { ids?: string[]; itens?: ItemE[]; aoMudar: (ids: string[]) => void; placeholder?: string; somenteLeitura?: boolean }) {
   const jaTem = new Set((ids || []).map(String));
   return (
     <div className="acn-cet-itens">
       {(ids || []).length > 0 && (
         <div className="acn-cet-chips">
-          {ids.map((id: any) => (
+          {ids!.map((id) => (
             <span key={id} className="acn-cet-chip">
               <Selo familia="info" ponto={false}>{rotuloDoItem(itens, id)}</Selo>
               {!somenteLeitura && (
                 <Botao variante="discreto" pequeno icone={mdiClose} className="acn-cet-x" aria-label={`Tirar ${rotuloDoItem(itens, id)}`}
-                  onClick={() => aoMudar(ids.filter((x: any) => x !== id))} />
+                  onClick={() => aoMudar(ids!.filter((x) => x !== id))} />
               )}
             </span>
           ))}
         </div>
       )}
       {!somenteLeitura && (
-        <SelectBusca opcoes={opcoesDeItem((itens || []).filter((i: any) => !jaTem.has(String(i.id))))} valor=""
+        <SelectBusca opcoes={opcoesDeItem((itens || []).filter((i) => !jaTem.has(String(i.id))))} valor=""
           onChange={(v) => { if (v) aoMudar([...(ids || []), v]); }} placeholder={placeholder} />
       )}
     </div>
@@ -82,12 +83,12 @@ export function EditorDeItens({ titulo, ajuda, idsIniciais, itens, aoSalvar, aoC
 }
 
 /** A regra em uma frase: SE [condições] ENTÃO [material]. */
-export function FraseDaRegra({ condicoes, saidas, textoCondicao, rotuloMaterial }: { condicoes?: any; saidas?: any; textoCondicao?: any; rotuloMaterial?: any }) {
+export function FraseDaRegra({ condicoes, saidas, textoCondicao, rotuloMaterial }: { condicoes?: ItemE[]; saidas?: ItemE[]; textoCondicao: (c: ItemE) => React.ReactNode; rotuloMaterial: (s: ItemE) => React.ReactNode }) {
   return (
     <div className="acn-cet-frase">
       <span className="acn-cet-pal">SE</span>
       {(condicoes || []).length === 0 && <span className="acn-ajuda">(ainda sem condição)</span>}
-      {(condicoes || []).map((c: any, i: any) => (
+      {(condicoes || []).map((c, i) => (
         <React.Fragment key={i}>
           {i > 0 && <span className="acn-cet-pal">E</span>}
           <Selo familia="info" ponto={false}>{textoCondicao(c)}</Selo>
@@ -95,7 +96,7 @@ export function FraseDaRegra({ condicoes, saidas, textoCondicao, rotuloMaterial 
       ))}
       <span className="acn-cet-pal">ENTÃO</span>
       {(saidas || []).length === 0 && <span className="acn-ajuda">(ainda sem material)</span>}
-      {(saidas || []).map((s: any, i: any) => (
+      {(saidas || []).map((s, i) => (
         <Selo key={i} familia={s.acao === 'remover' ? 'erro' : 'ok'} ponto={false}>
           {s.acao === 'remover' ? 'tira' : 'usa'} {s.quantidade} · {rotuloMaterial(s)}
         </Selo>
@@ -108,23 +109,26 @@ export function FraseDaRegra({ condicoes, saidas, textoCondicao, rotuloMaterial 
  * COBERTURA: para cada combinação de respostas das perguntas que as regras usam, o que a OP recebe — e onde ela mostraria "chicote/suporte a definir".
  * `cobertura` vem de coberturaDoVeiculo(), `semRegra` de perguntasSemRegra().
  */
-export function CoberturaDasRegras({ cobertura, semRegra, totalDeRegras, pode, aoSimular, aoCriarRegra }: { cobertura?: any; semRegra?: any; totalDeRegras?: any; pode?: any; aoSimular?: any; aoCriarRegra?: any }) {
+export function CoberturaDasRegras({ cobertura, semRegra, totalDeRegras, pode, aoSimular, aoCriarRegra }: {
+  cobertura: ReturnType<typeof coberturaDoVeiculo>; semRegra: PerguntaE[]; totalDeRegras: number; pode?: boolean;
+  aoSimular: (respostas: Record<string, string>) => void; aoCriarRegra: (respostas: Record<string, string>, eixos: PerguntaE[]) => void;
+}) {
   const { eixos, linhas, total, truncado, condicionais } = cobertura;
-  const faltando = linhas.filter((l: any) => l.estado === 'definir').length;
-  const perguntasDaOp = semRegra.filter((p: any) => ehPerguntaDaOp(p));
-  const perguntasDeQuantidade = semRegra.filter((p: any) => !ehPerguntaDaOp(p));
+  const faltando = linhas.filter((l) => l.estado === 'definir').length;
+  const perguntasDaOp = semRegra.filter((p) => ehPerguntaDaOp(p));
+  const perguntasDeQuantidade = semRegra.filter((p) => !ehPerguntaDaOp(p));
   return (
     <div className="acn-cet-cob">
       {/* pergunta da OP é feita em toda venda com Conjunto Elétrico: sem regra, a OP mostra "a definir" sempre. Pergunta de quantidade de um item só importa se o item for vendido */}
       {perguntasDaOp.length > 0 && (
         <Faixa tom="atencao">
           {perguntasDaOp.length === 1 ? 'Uma pergunta da OP' : `${perguntasDaOp.length} perguntas da OP`} que nenhuma regra deste veículo usa — a OP mostra "chicote/suporte a definir" para qualquer resposta:{' '}
-          <b>{perguntasDaOp.map((p: any) => p.texto).join('; ')}</b>.
+          <b>{perguntasDaOp.map((p) => p.texto).join('; ')}</b>.
         </Faixa>
       )}
       {perguntasDeQuantidade.length > 0 && (
         <div className="acn-ajuda">
-          Pergunta de quantidade que nenhuma regra usa (só importa se o item for vendido com quantidade acima de zero): <b>{perguntasDeQuantidade.map((p: any) => p.texto).join('; ')}</b>.
+          Pergunta de quantidade que nenhuma regra usa (só importa se o item for vendido com quantidade acima de zero): <b>{perguntasDeQuantidade.map((p) => p.texto).join('; ')}</b>.
         </div>
       )}
       {totalDeRegras === 0 && <div className="acn-ajuda">Nenhuma regra neste veículo ainda: não há combinação para conferir.</div>}
@@ -140,17 +144,17 @@ export function CoberturaDasRegras({ cobertura, semRegra, totalDeRegras, pode, a
               : <Selo familia="atencao">{faltando} de {total} combinações sem regra (a definir)</Selo>}
           </div>
           <div className="acn-cet-cob-linha cab" data-colunas={Math.min(eixos.length, 6)}>
-            {eixos.map((p: any) => <span key={p.id} title={p.texto}>{p.texto}</span>)}
+            {eixos.map((p) => <span key={p.id} title={p.texto}>{p.texto}</span>)}
             <span>O que a OP recebe</span>
             <span />
           </div>
-          {linhas.map((l: any, i: any) => (
+          {linhas.map((l, i) => (
             <div key={i} className="acn-cet-cob-linha" data-colunas={Math.min(eixos.length, 6)} data-estado={l.estado}>
-              {eixos.map((p: any) => <span key={p.id}>{(p.opcoes || []).find((o: any) => o.id === l.respostas[p.id])?.rotulo || '—'}</span>)}
+              {eixos.map((p) => <span key={p.id}>{(p.opcoes || []).find((o: OpcaoE) => o.id === l.respostas[p.id])?.rotulo || '—'}</span>)}
               <span>
                 {l.estado === 'ok'
                   ? <Selo familia="ok" ponto={false}>{l.aplicadas.length === 1 ? '1 regra' : `${l.aplicadas.length} regras (o material soma)`}</Selo>
-                  : <Selo familia="atencao" ponto={false} title={`Sem regra para: ${l.faltam.map((p: any) => p.texto).join('; ')}`}>a definir</Selo>}
+                  : <Selo familia="atencao" ponto={false} title={`Sem regra para: ${l.faltam.map((p) => p.texto).join('; ')}`}>a definir</Selo>}
               </span>
               <span className="acn-cet-cob-acoes">
                 <Botao pequeno variante="discreto" icone={mdiPlayCircleOutline} onClick={() => aoSimular(l.respostas)} title={`Simular: ${textoDaCombinacao(l, eixos)}`}>Simular</Botao>
@@ -175,13 +179,13 @@ export function CoberturaDasRegras({ cobertura, semRegra, totalDeRegras, pode, a
  * SIMULADOR: monta uma OP de mentira (o veículo escolhido, o Conjunto Elétrico e os itens vendidos que a pessoa marcar), deixa responder as perguntas e mostra o que a
  * conta oficial (`calcularDaEstrutura`, a mesma da OP) devolveria. Só lê; nada é gravado.
  */
-export function SimuladorDaEstrutura({ veiculo, itens, combinacao, sinal }: { veiculo?: any; itens?: any; combinacao?: any; sinal?: any }) {
-  const [vendidos, setVendidos] = useState([]);          // itens vendidos além do Conjunto Elétrico
-  const [respostas, setRespostas] = useState<Record<string, any>>({});        // pergunta_id → opcao_id | "q:N"
-  const [base, setBase] = useState<any>(null);
+export function SimuladorDaEstrutura({ veiculo, itens, combinacao, sinal }: { veiculo?: { id?: string; nome?: string } | null; itens?: ItemE[]; combinacao?: Record<string, string> | null; sinal?: number }) {
+  const [vendidos, setVendidos] = useState<string[]>([]);          // itens vendidos além do Conjunto Elétrico
+  const [respostas, setRespostas] = useState<Record<string, string>>({});        // pergunta_id → opcao_id | "q:N"
+  const [base, setBase] = useState<Livre | null>(null);
   const [erro, setErro] = useState('');
   const [lendo, setLendo] = useState(false);
-  const conjunto = (itens || []).find((i: any) => i.eh_conjunto_instalacao);
+  const conjunto = (itens || []).find((i) => i.eh_conjunto_instalacao);
 
   // "Simular" na tabela da cobertura entra por aqui; `sinal` muda a cada clique, mesmo repetindo a mesma combinação
   useEffect(() => { if (combinacao) setRespostas(r => ({ ...r, ...combinacao })); }, [sinal]);
@@ -200,10 +204,10 @@ export function SimuladorDaEstrutura({ veiculo, itens, combinacao, sinal }: { ve
 
   const calc = useMemo(() => (base?.aplicavel ? calcularDaEstrutura(base, respostas) : null), [base, respostas]);
   const auto = useMemo(() => (base?.aplicavel ? respostasAutomaticas(base.perguntas, base.idsVendidos) : {} as Record<string, unknown>), [base]);
-  const pendentes = useMemo(() => new Set(calc ? perguntasPendentes(base.perguntas, calc.respostas).map(p => p.id) : []), [calc]);
-  const visiveis = calc ? base.perguntas.filter((p: any) => calc.respostas[p.id] || pendentes.has(p.id)) : [];
+  const pendentes = useMemo(() => new Set(calc ? perguntasPendentes(base!.perguntas, calc.respostas).map(p => p.id) : []), [calc]);
+  const visiveis = calc ? base!.perguntas.filter((p: PerguntaE) => calc.respostas[p.id] || pendentes.has(p.id)) : [];
 
-  const mudar = (p: any, valor: any) => setRespostas(r => {
+  const mudar = (p: PerguntaE, valor: string) => setRespostas(r => {
     const n = { ...r };
     if (!valor) delete n[p.id]; else n[p.id] = valor;
     return n;
@@ -218,7 +222,7 @@ export function SimuladorDaEstrutura({ veiculo, itens, combinacao, sinal }: { ve
         Simula uma OP de <b>{veiculo.nome || 'este veículo'}</b> com o Conjunto Elétrico. Marque os itens vendidos junto (se houver) e responda as perguntas: o resultado é o que a OP receberia (1 unidade de cada item). Nada é gravado.
       </div>
       <label className="acn-label">ITENS VENDIDOS JUNTO</label>
-      <ItensEscolhidos ids={vendidos} itens={(itens || []).filter((i: any) => !i.eh_conjunto_instalacao)} aoMudar={setVendidos} placeholder="Acrescentar item vendido (nome ou código)" />
+      <ItensEscolhidos ids={vendidos} itens={(itens || []).filter((i) => !i.eh_conjunto_instalacao)} aoMudar={setVendidos} placeholder="Acrescentar item vendido (nome ou código)" />
       {erro && <Faixa tom="erro">Não foi possível montar a simulação ({erro}).</Faixa>}
       {lendo && !base && <div className="acn-ajuda">Lendo…</div>}
       {base && !base.aplicavel && !erro && <Faixa tom="info">A estrutura não se aplica a esta simulação (sem Conjunto Elétrico ou sem veículo).</Faixa>}
@@ -226,7 +230,7 @@ export function SimuladorDaEstrutura({ veiculo, itens, combinacao, sinal }: { ve
         <>
           {visiveis.length === 0 && <div className="acn-ajuda">Este veículo e estes itens não têm perguntas.</div>}
           {visiveis.length > 0 && <div className="acn-cet-sec espaco">RESPOSTAS</div>}
-          {visiveis.map((p: any) => {
+          {visiveis.map((p: PerguntaE) => {
             const ehAuto = !!auto[p.id] && calc.respostas[p.id] === auto[p.id] && !respostas[p.id];
             return (
               <div key={p.id} className="acn-cet-sim-linha">
@@ -236,7 +240,7 @@ export function SimuladorDaEstrutura({ veiculo, itens, combinacao, sinal }: { ve
                       onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 4); mudar(p, v === '' ? '' : respostaDeQuantidade(Number(v))); }} />
                   : <select className="acn-input" aria-label={p.texto} value={calc.respostas[p.id] || ''} disabled={ehAuto} onChange={e => mudar(p, e.target.value)}>
                       <option value="">— sem resposta —</option>
-                      {(p.opcoes || []).map((o: any) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
+                      {(p.opcoes || []).map((o: OpcaoE) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
                     </select>}
                 {ehAuto && <Selo familia="ok" ponto={false} title="A venda já responde sozinha (itens vendidos juntos)">automática</Selo>}
               </div>
@@ -259,8 +263,8 @@ export function SimuladorDaEstrutura({ veiculo, itens, combinacao, sinal }: { ve
               Chicote/suporte a definir: {calc.doRegras.semRegra.map(s => `${s.texto} → ${s.resposta}`).join('; ')}.
             </Faixa>
           )}
-          {(base.semEstrutura || []).length > 0 && (
-            <Faixa tom="info">Sem material cadastrado neste veículo: {base.semEstrutura.map((id: any) => rotuloDoItem(itens, id)).join('; ')}.</Faixa>
+          {(base!.semEstrutura || []).length > 0 && (
+            <Faixa tom="info">Sem material cadastrado neste veículo: {base!.semEstrutura.map((id: string) => rotuloDoItem(itens, id)).join('; ')}.</Faixa>
           )}
         </>
       )}

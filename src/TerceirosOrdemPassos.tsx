@@ -11,10 +11,11 @@ import { mdiClose, mdiPlus, mdiTrashCanOutline, mdiPaperclip } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, hojeISO } from './Interface';
 import { confirmar } from './Feedback';
-import { prestadorFazOTipo } from './TerceirosModelo';
-import { reaisDoServico, veValores } from './TerceirosFluxo';
+import { prestadorFazOTipo, type TipoDeServico, type PrestadorDeTerceiros } from './TerceirosModelo';
+import { reaisDoServico, veValores, type ServicoDeTerceiro } from './TerceirosFluxo';
 import {
   montarOrdem, incluirNaOrdem, atualizarOrdem, enviarOrdem, realizarOrdem, erroDaOrdemNova, erroDoEnvio, erroDoRetorno, valorFinalParaGravar, candidatosParaOrdem,
+  type OrdemDeServico, type RespostaDaOrdem,
 } from './TerceirosOrdens';
 import { enviarAnexos, retirarArquivosSoltos, enderecoDoAnexo, tamanhoLegivel, descreverNumeros, LIMITE_DE_ANEXO, MAXIMO_DE_ANEXOS_NO_PEDIDO } from './TerceirosServicos';
 import { juntarPecas, textoDasPecas } from './TerceirosContrato';
@@ -22,19 +23,19 @@ import { lerValorDigitado } from './LerValor';
 import { diaCompleto } from './TerceirosPecas';
 import type { UsuarioLogado } from './UsuarioLogado';
 
-const comum = (servicos: any[], campo: string): string => {
+const comum = (servicos: ServicoDeTerceiro[], campo: keyof ServicoDeTerceiro): string => {
   const v = new Set(servicos.map(s => s[campo] || ''));
   return v.size === 1 ? String([...v][0]) : '';
 };
 
 /** Os prestadores ativos que fazem TODOS os tipos dos serviços (o banco confere de novo) e, se já há um, ele também (mesmo inativo), para a lista mostrá-lo. */
-function opcoesDoPrestadorDaOrdem(prestadores: any[], servicos: any[], atualId = '') {
+function opcoesDoPrestadorDaOrdem(prestadores: PrestadorDeTerceiros[], servicos: ServicoDeTerceiro[], atualId = '') {
   const tiposIds = [...new Set(servicos.map(s => s.tipo_id))];
   return prestadores.filter(p => (p.ativo && tiposIds.every(t => prestadorFazOTipo(p, t))) || p.id === atualId)
     .map(p => ({ id: p.id, rotulo: p.ativo ? p.nome : `${p.nome} (inativo)` }));
 }
 
-const CabecalhoDaJanela = ({ titulo, onClose }: { titulo?: any; onClose: () => void }) => (
+const CabecalhoDaJanela = ({ titulo, onClose }: { titulo?: React.ReactNode; onClose: () => void }) => (
   <div className="acn-modal-cab">
     <span className="modal-title">{titulo}</span>
     <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
@@ -42,12 +43,12 @@ const CabecalhoDaJanela = ({ titulo, onClose }: { titulo?: any; onClose: () => v
 );
 
 /** A escolha de arquivos da cópia assinada: lista o que foi escolhido, com o botão de tirar cada um. */
-function EscolhaDeArquivos({ arquivos, setArquivos, desabilitado, id }: { arquivos?: any; setArquivos?: any; desabilitado?: any; id?: any }) {
+function EscolhaDeArquivos({ arquivos, setArquivos, desabilitado, id }: { arquivos: File[]; setArquivos: React.Dispatch<React.SetStateAction<File[]>>; desabilitado?: boolean; id?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   const escolher = (lista: FileList | null) => {
     const novos = Array.from(lista || []);
     if (ref.current) ref.current.value = '';
-    setArquivos((a: File[]) => [...a, ...novos]);
+    setArquivos((a) => [...a, ...novos]);
   };
   return (
     <div className="acn-terc-arquivos">
@@ -81,9 +82,12 @@ function erroDosArquivos(arquivos: File[], jaTem = 0): string | null {
 
 // ═══ MONTAR ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** `aoGravar(resposta, servicosDeAntes)` recebe o que o banco confirmou (a ordem e todos os serviços). */
-export function ModalMontarOrdem({ servicos, tipos, prestadores, onClose, aoGravar, aoRecarregar }: { servicos?: any; tipos?: any; prestadores?: any; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
+export function ModalMontarOrdem({ servicos, tipos, prestadores, onClose, aoGravar, aoRecarregar }: {
+  servicos: ServicoDeTerceiro[]; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; onClose: () => void;
+  aoGravar: (resposta: RespostaDaOrdem, servicosDeAntes: ServicoDeTerceiro[]) => void; aoRecarregar?: () => void;
+}) {
   const hoje = hojeISO();
-  const ids = servicos.map((s: any) => s.id);
+  const ids = servicos.map((s) => s.id);
   const opcoes = useMemo(() => opcoesDoPrestadorDaOrdem(prestadores, servicos), [prestadores, ids.join(',')]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [prestadorId, setPrestadorId] = useState(() => { const c = comum(servicos, 'prestador_id'); return opcoes.some((o) => o.id === c) ? c : ''; });
   const [dataEnvio, setDataEnvio] = useState(() => { const c = comum(servicos, 'data_agendada') || comum(servicos, 'data_desejada'); return c && c >= hoje ? c : ''; });
@@ -91,9 +95,9 @@ export function ModalMontarOrdem({ servicos, tipos, prestadores, onClose, aoGrav
   const [observacao, setObservacao] = useState('');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const jaAgendados = servicos.filter((s: any) => s.status === 'agendado');
+  const jaAgendados = servicos.filter((s) => s.status === 'agendado');
   const pecas = juntarPecas(servicos);
-  const semPecas = servicos.filter((s: any) => !(s.pecas || []).length).length;
+  const semPecas = servicos.filter((s) => !(s.pecas || []).length).length;
 
   const gravar = async () => {
     if (ocupado) return;
@@ -147,7 +151,7 @@ export function ModalMontarOrdem({ servicos, tipos, prestadores, onClose, aoGrav
 }
 
 // ═══ ENVIAR ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-export function ModalEnviarOrdem({ ordem, servicos, onClose, aoGravar, aoRecarregar }: { ordem?: any; servicos?: any; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
+export function ModalEnviarOrdem({ ordem, servicos, onClose, aoGravar, aoRecarregar }: { ordem: OrdemDeServico; servicos: ServicoDeTerceiro[]; onClose: () => void; aoGravar: (resposta: RespostaDaOrdem) => void; aoRecarregar?: () => void }) {
   const hoje = hojeISO();
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [dataReal, setDataReal] = useState(hoje);
@@ -168,7 +172,7 @@ export function ModalEnviarOrdem({ ordem, servicos, onClose, aoGravar, aoRecarre
       setErro(`Não foi possível enviar a cópia assinada, e a ordem não foi enviada. ${env.erros.join(' ')}`);
       return;
     }
-    const r = await enviarOrdem(ordem.id, env.anexos, dataReal, previsao, servicos.map((s: any) => s.id), ordem.status);
+    const r = await enviarOrdem(ordem.id, env.anexos, dataReal, previsao, servicos.map((s) => s.id), ordem.status);
     setOcupado(false);
     if (!r.ok) {
       if (r.codigo) await retirarArquivosSoltos(env.caminhos);   // com código o banco recusou e desfez: os arquivos recém-enviados saem (sem código não se sabe se gravou: ficam)
@@ -210,24 +214,24 @@ export function ModalEnviarOrdem({ ordem, servicos, onClose, aoGravar, aoRecarre
 
 // ═══ RETORNO ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** Fecha a ordem: o dia em que as peças voltaram e o valor final de CADA serviço (obrigatório, até para quem não vê valores: o mesmo do "dar como realizado"). */
-export function ModalRetornoDaOrdem({ ordem, servicos, currentUser, onClose, aoGravar, aoRecarregar }: { ordem?: any; servicos?: any; currentUser: UsuarioLogado; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
+export function ModalRetornoDaOrdem({ ordem, servicos, currentUser, onClose, aoGravar, aoRecarregar }: { ordem: OrdemDeServico; servicos: ServicoDeTerceiro[]; currentUser: UsuarioLogado; onClose: () => void; aoGravar: (resposta: RespostaDaOrdem) => void; aoRecarregar?: () => void }) {
   const hoje = hojeISO();
   const veV = veValores(currentUser);
-  const ids = servicos.map((s: any) => s.id);
+  const ids = servicos.map((s) => s.id);
   const [data, setData] = useState(hoje);
-  const [valores, setValores] = useState<Record<string, string>>(() => Object.fromEntries(servicos.map((s: any) => [s.id, ''])));
+  const [valores, setValores] = useState<Record<string, string>>(() => Object.fromEntries(servicos.map((s) => [s.id, ''])));
   const [igual, setIgual] = useState('');
   const [observacao, setObservacao] = useState('');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
-  const mudarIgual = (v: string) => { setIgual(v); setValores(Object.fromEntries(servicos.map((s: any) => [s.id, v]))); };
+  const mudarIgual = (v: string) => { setIgual(v); setValores(Object.fromEntries(servicos.map((s) => [s.id, v]))); };
   const soma = useMemo(() => {
     let t = 0; let ok = true;
     for (const id of ids) { const r = lerValorDigitado(valores[id] ?? ''); if (r.valor == null || r.invalido || r.vazio) ok = false; else t += r.valor; }
     return ok ? Math.round(t * 100) / 100 : null;
   }, [valores]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const combinado = servicos.every((s: any) => s.valor_combinado != null) ? Math.round(servicos.reduce((t: number, s: any) => t + Number(s.valor_combinado), 0) * 100) / 100 : null;
+  const combinado = servicos.every((s) => s.valor_combinado != null) ? Math.round(servicos.reduce((t: number, s) => t + Number(s.valor_combinado), 0) * 100) / 100 : null;
 
   const gravar = async () => {
     if (ocupado) return;
@@ -235,7 +239,7 @@ export function ModalRetornoDaOrdem({ ordem, servicos, currentUser, onClose, aoG
     if (e) { setErro(e); return; }
     if (!(await confirmar(`Fechar a ordem ${ordem.numero}?\n\nOs ${servicos.length} serviços serão dados como realizados em ${diaCompleto(data)}, cada um com o valor final que você informou, e o sistema guarda o seu nome como quem conferiu. Não dá para fechar só parte da ordem.`))) return;
     setErro(''); setOcupado(true);
-    const r = await realizarOrdem(ordem.id, data, ids.map((id: any) => ({ servico_id: id, valor_final: valorFinalParaGravar(valores[id]) })), observacao, ordem.status);
+    const r = await realizarOrdem(ordem.id, data, ids.map((id) => ({ servico_id: id, valor_final: valorFinalParaGravar(valores[id]) })), observacao, ordem.status);
     setOcupado(false);
     if (!r.ok) { setErro(r.erro); if (r.reler) aoRecarregar?.(); return; }
     aoGravar(r.dados);
@@ -260,7 +264,7 @@ export function ModalRetornoDaOrdem({ ordem, servicos, currentUser, onClose, aoG
             <table className="acn-tabela acn-densa">
               <thead><tr><th>Nº</th><th>Ligação</th><th>Peças</th>{veV && <th>Combinado</th>}<th>Valor final (R$) *</th></tr></thead>
               <tbody>
-                {servicos.map((s: any) => (
+                {servicos.map((s) => (
                   <tr key={s.id}>
                     <td className="acn-num"><strong>{s.numero}</strong></td>
                     <td>{s.ligacao_rotulo || '—'}</td>
@@ -290,7 +294,10 @@ export function ModalRetornoDaOrdem({ ordem, servicos, currentUser, onClose, aoG
 
 // ═══ EDITAR ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** Antes do envio: prestador, dia do envio, previsão e observação. Depois do envio: previsão, observação e a cópia assinada (trocar ou acrescentar). */
-export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGravar, aoRecarregar }: { ordem?: any; servicos?: any; prestadores?: any; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
+export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGravar, aoRecarregar }: {
+  ordem: OrdemDeServico; servicos: ServicoDeTerceiro[]; prestadores: PrestadorDeTerceiros[]; onClose: () => void;
+  aoGravar: (resposta: RespostaDaOrdem) => void; aoRecarregar?: () => void;
+}) {
   const hoje = hojeISO();
   const montada = ordem.status === 'montada';
   const opcoes = useMemo(() => opcoesDoPrestadorDaOrdem(prestadores, servicos, ordem.prestador_id), [prestadores, servicos.length, ordem.prestador_id]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -298,14 +305,14 @@ export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGrav
   const [dataEnvio, setDataEnvio] = useState(ordem.data_envio_prevista);
   const [previsao, setPrevisao] = useState(ordem.previsao_retorno);
   const [observacao, setObservacao] = useState(ordem.observacao || '');
-  const [mantidas, setMantidas] = useState<string[]>(() => (ordem.copias || []).map((c: any) => c.caminho));
+  const [mantidas, setMantidas] = useState<string[]>(() => (ordem.copias || []).map((c) => c.caminho));
   const [novos, setNovos] = useState<File[]>([]);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
   const gravar = async () => {
     if (ocupado) return;
-    const dados: Record<string, any> = {};
+    const dados: Parameters<typeof atualizarOrdem>[1] = {};
     if (montada) {
       if (prestadorId !== ordem.prestador_id) dados.prestador_id = prestadorId;
       if (dataEnvio !== ordem.data_envio_prevista) {
@@ -318,7 +325,7 @@ export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGrav
     if (previsao < (montada ? dataEnvio : ordem.data_envio_real || ordem.data_envio_prevista)) { setErro('A previsão de retorno não pode ser anterior ao dia do envio.'); return; }
     if (previsao !== ordem.previsao_retorno) dados.previsao_retorno = previsao;
     if (observacao.trim() !== (ordem.observacao || '')) dados.observacao = observacao.trim();
-    const copiasDeAntes = (ordem.copias || []).map((c: any) => c.caminho);
+    const copiasDeAntes = (ordem.copias || []).map((c) => c.caminho);
     const trocouCopias = !montada && (novos.length > 0 || mantidas.length !== copiasDeAntes.length);
     if (trocouCopias && mantidas.length + novos.length < 1) { setErro('A ordem enviada precisa da cópia assinada: mantenha uma ou anexe a nova.'); return; }
     const eArq = trocouCopias ? erroDosArquivos(novos, mantidas.length) : null;
@@ -330,7 +337,7 @@ export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGrav
       const env = await enviarAnexos(novos, `terceiros/ordens/${ordem.id}`);
       if (env.erros.length) { await retirarArquivosSoltos(env.caminhos); setOcupado(false); setErro(`Não foi possível enviar a cópia assinada, e nada foi alterado. ${env.erros.join(' ')}`); return; }
       caminhosNovos = env.caminhos;
-      dados.copias = [...(ordem.copias || []).filter((c: any) => mantidas.includes(c.caminho)), ...env.anexos];
+      dados.copias = [...(ordem.copias || []).filter((c) => mantidas.includes(c.caminho)), ...env.anexos];
     }
     const r = await atualizarOrdem(ordem.id, dados, ordem.status);
     setOcupado(false);
@@ -363,7 +370,7 @@ export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGrav
           {!montada && (
             <div className="acn-terc-campo"><span className="acn-label">Cópia assinada</span>
               <ul className="acn-terc-anexos">
-                {(ordem.copias || []).map((c: any) => (
+                {(ordem.copias || []).map((c) => (
                   <li key={c.caminho}>
                     <input type="checkbox" checked={mantidas.includes(c.caminho)} disabled={ocupado} aria-label={`Manter ${c.nome}`} onChange={() => setMantidas(m => (m.includes(c.caminho) ? m.filter(x => x !== c.caminho) : [...m, c.caminho]))} />
                     <LinkDeArquivo className="acn-terc-anexo-nome" valor={enderecoDoAnexo(c.caminho)}>{c.nome}</LinkDeArquivo>
@@ -386,7 +393,10 @@ export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGrav
 }
 
 // ═══ INCLUIR MAIS SERVIÇOS ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-export function ModalIncluirNaOrdem({ ordem, todos, mapaTipos, prestador, onClose, aoGravar, aoRecarregar }: { ordem?: any; todos?: any; mapaTipos?: any; prestador?: any; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
+export function ModalIncluirNaOrdem({ ordem, todos, mapaTipos, prestador, onClose, aoGravar, aoRecarregar }: {
+  ordem: OrdemDeServico; todos: ServicoDeTerceiro[]; mapaTipos: Map<string, TipoDeServico>; prestador?: PrestadorDeTerceiros | null; onClose: () => void;
+  aoGravar: (resposta: RespostaDaOrdem, escolhidos: ServicoDeTerceiro[]) => void; aoRecarregar?: () => void;
+}) {
   const candidatos = useMemo(() => candidatosParaOrdem(todos, mapaTipos).filter((s) => !prestador || prestadorFazOTipo(prestador, s.tipo_id)), [todos, mapaTipos, prestador]);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [erro, setErro] = useState('');
