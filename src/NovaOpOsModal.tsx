@@ -12,7 +12,7 @@ import { EXT_PLANILHAS, contentTypeUpload } from './FormatosArquivo';
 import { ClienteAutocomplete } from './ClienteUtils';
 import { FLUXOS, UFS, soEnvio, TIPO_VENDA_ENVIO, fluxoEfetivo, terminaEmEnvio, FLUXO_SO_TERCEIROS_DEF, soTerceiros } from './FluxoEntrega';
 import { abrirServicosDaOp, erroDoServicoDaOp } from './TerceirosDaOp';
-import { ehEnvioDeMaterial, setorPadraoDaVenda } from './SeparacaoEnvio';
+import { ehEnvioDeMaterial, ehFluxoDeAdaptacao, setorPadraoDaVenda } from './SeparacaoEnvio';
 import { ehTipoRadio, formTemVeiculo, modoDoVeiculoDoTipo, statusInicialDaOpNova, naoPassaPeloPcp, rotaDoRadioSemVeiculo, eventoDaOpDireta } from './RadioSemVeiculo';   // 01/12/2026
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { DEPTOS } from './RhDepartamentos';
@@ -961,7 +961,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   <ItensVendidosEditor itens={form.itens_vendidos || []} onChange={v => setF('itens_vendidos', v)}
                     crmId={oportunidadeVinculada?.id || null} licitacaoId={form.licitacao_id || null}
                     unidades={Number(form.quantidade) > 1 && !soEnvio(fluxoEf) ? Number(form.quantidade) : 1}
-                    comSetor={ehEnvioDeMaterial(form)} setorPadrao={setorPadraoDaVenda(form)} />
+                    comSetor={ehEnvioDeMaterial(form) || ehFluxoDeAdaptacao(form)} setorPadrao={setorPadraoDaVenda(form)} />   {/* 03/12/2026: em adaptação a marca também divide a OP (OP mista: adaptação + rádio) */}
                 </div>
               )}
 

@@ -19,7 +19,7 @@ import { imprimirListaDeSeparacao } from './ListaDeSeparacao';
 import { bancoOp as supabase } from './banco';
 import { BuscaCadastro, ItensDemandaEditor, itemVazio, itensPreenchidos, estruturaParaDemanda, type ItemDemanda } from './DemandaItens';
 import { SelectBusca, Botao, Selo } from './Interface';
-import { ehEnvioDeMaterial, ehVendaComposta, setorDaLinha, setorPadraoDaVenda, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_TELECOM } from './SeparacaoEnvio';
+import { ehEnvioDeMaterial, ehFluxoDeAdaptacao, ehVendaComposta, setorDaLinha, setorPadraoDaVenda, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_TELECOM } from './SeparacaoEnvio';
 import { normalizarBusca } from './SearchUtils';
 import { completarItensPeloNome, itensInclusos } from './ConfigEstrutura';
 import { agruparEmArvore, temFilhos } from './BomEmArvore';
@@ -692,7 +692,7 @@ export function QuadroItensOp({ opl }: { opl: Opl }) {
   const temConf = !!opl?.kit_conferencia?.linhas?.length;
   const itensDaBom = conferenciaInicial(opl);
   // Telecom, T2 (22/10/2026): numa venda de envio de material com linha do Telecom, cada linha diz quem a separa (sem ruído nas OPs que são todas do Almoxarifado)
-  const mostraSetor = ehEnvioDeMaterial(opl) && (ehVendaComposta(opl) || setorPadraoDaVenda(opl) === SETOR_TELECOM || vendidos.some((v: Livre) => v?.setor === SETOR_TELECOM));
+  const mostraSetor = (ehEnvioDeMaterial(opl) || ehFluxoDeAdaptacao(opl)) && (ehVendaComposta(opl) || setorPadraoDaVenda(opl) === SETOR_TELECOM || vendidos.some((v: Livre) => v?.setor === SETOR_TELECOM));
   if (!vendidos.length && !bom.length) return null;
   return (
     <div className="acn-opit-grade">

@@ -1,66 +1,94 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// TelecomTab — a tela do setor Telecom (22/10/2026)
+// TelecomTab — a tela do setor Telecom
 //
-// Antes era só a tela de demandas e análises técnicas dos setores (SetorDemandaTab). Passou a ter três abas:
-//   • "Vendas" (03/11/2026): o comercial enxuto do operador de vendas do Telecom para o setor privado, nos mesmos cards do CRM (VendasTelecomTab.tsx);
-//   • "Separação e envio": a fila das OPs de RÁDIO em envio, que o Telecom separa, serializa e embala, abrindo o frete para a Logística — o mesmo processo do
-//     Almoxarifado, sem estoque por enquanto (AlmoxarifadoTab com setor="Telecom"; quem é de quem vem de SeparacaoEnvio.ts);
+// 22/10/2026: antes era só a tela de demandas e análises técnicas dos setores (SetorDemandaTab). Passou a ter a aba de separação e envio e, depois, as Vendas (03/11/2026).
+// 03/12/2026 (pedido do usuário): o Telecom separa e INSTALA todos os projetos de Rádio, então a tela foi refeita em seis abas, na ordem do trabalho:
+//   • "Visão geral": onde está cada OP do Telecom, do PCP ao CQ (TelecomVisaoGeral.tsx; as etapas saem de TelecomEtapas.ts);
+//   • "Vendas": o comercial enxuto do operador de vendas do setor privado, nos mesmos cards do CRM (VendasTelecomTab.tsx);
+//   • "Separação e envio": a fila das OPs que o Telecom separa, serializa e embala, abrindo o frete para a Logística (AlmoxarifadoTab com setor="Telecom");
+//   • "Instalação": a produção das OPs de Rádio em adaptação (ProducaoTab com setor="Telecom": iniciar com equipe e BOX, pausar, concluir e enviar ao CQ);
+//   • "Campo": as viagens que levam OP do Telecom e as OPs de instalação externa sem viagem (TelecomCampoTela.tsx; a viagem se organiza na tela Viagens);
 //   • "Análises e demandas": tudo o que o Telecom já tinha, sem mudar nada.
-// A tela abre na aba que tem trabalho esperando: com OP para separar, na separação; sem nenhuma, nas análises e demandas, como sempre foi.
+// Quem é de quem vem de SeparacaoEnvio.ts (`estaNaFilaDe`, `instalaNoTelecom`). Uma leitura só, a cada minuto com a aba à vista, alimenta a Visão geral e os números das abas.
 // ─────────────────────────────────────────────────────────────────────────────
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { bancoGeral as supabase } from './banco';
 import { Abas } from './Interface';
 import SetorDemandaTab from './SetorDemandaTab';
 import AlmoxarifadoTab from './AlmoxarifadoTab';
 import VendasTelecomTab from './VendasTelecomTab';
+import ProducaoTab from './ProducaoTab';
+import TelecomVisaoGeral from './TelecomVisaoGeral';
+import TelecomCampoTela from './TelecomCampoTela';
 import { useAbaNoEndereco } from './AbaNoEndereco';
-import { estaNaFilaDe, SETOR_TELECOM, STATUS_DE_SEPARACAO } from './SeparacaoEnvio';
+import { SETOR_TELECOM } from './SeparacaoEnvio';
+import { agruparPorEtapa, STATUS_DO_TELECOM, type OpDoTelecom } from './TelecomEtapas';
 import type { UsuarioLogado } from './UsuarioLogado';
 
-export default function TelecomTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  // 26/11/2026 (Fase 4 do plano de endereços): a aba tem endereço (#/telecom/vendas); Análises e demandas é a padrão. A abertura sozinha na separação (abaixo) só vale se o endereço
-  // não trouxe uma aba: quem colou #/telecom/demandas pediu essa aba.
-  const [aba, setAba] = useAbaNoEndereco({ tela: 'telecom' });
-  const veioComAba = useRef(/^#\/telecom\/[^/?]/i.test(window.location.hash));
-  // quantas OPs esperam o Telecom (null = ainda não sei, ou a leitura falhou: a aba fica sem número em vez de dizer "0" que não é verdade)
-  const [esperando, setEsperando] = useState<number | null>(null);
-  const [abriuSozinho, setAbriuSozinho] = useState(false);
-  // 03/11/2026: quem já clicou numa aba não é levado para a separação quando a contagem chega (a contagem demora menos de um segundo, e o clique em "Vendas" ali dentro era desfeito)
-  const escolheuAba = useRef(false);
+// Só as colunas que a regra e a Visão geral leem: a lista roda a cada minuto e não precisa da OP inteira
+const COLUNAS = 'id,opl,cliente_nome,modelo,data_prevista_entrega,status_geral,tipo_projeto,fluxo_entrega,itens_vendidos,envio_partes,partes_adaptacao,veiculo_id,data_chegada_pcp';
+type OpLida = OpDoTelecom & { id: string; opl?: string | null; cliente_nome?: string | null; modelo?: string | null; data_prevista_entrega?: string | null };
 
-  useEffect(() => {
-    let vivo = true;
-    const contar = async () => {
-      // veiculo_id e data_chegada_pcp entram na conta (01/12/2026): é por eles que o Rádio sem veículo em adaptação é do Telecom; sem eles a contagem inflaria com OP que é do Almoxarifado
-      const { data, error } = await supabase.from('oples').select('id,tipo_projeto,fluxo_entrega,itens_vendidos,envio_partes,veiculo_id,data_chegada_pcp').in('status_geral', STATUS_DE_SEPARACAO);
-      if (!vivo || error) return;
-      setEsperando((data || []).filter(o => estaNaFilaDe(o, SETOR_TELECOM)).length);
-    };
-    contar();
-    const t = intervaloVisivel(contar, 60000);
-    return () => { vivo = false; clearInterval(t); };
+export default function TelecomTab({ currentUser }: { currentUser: UsuarioLogado }) {
+  // 26/11/2026 (Fase 4 do plano de endereços): a aba tem endereço (#/telecom/vendas). Desde 03/12/2026 a padrão é a Visão geral.
+  const [aba, setAba] = useAbaNoEndereco({ tela: 'telecom' });
+  const [ops, setOps] = useState<OpLida[]>([]);
+  const [erro, setErro] = useState('');
+  const [carregando, setCarregando] = useState(true);
+  const vivo = useRef(true);
+
+  // As OPs do Telecom são as de tipo Rádio e as que têm alguma linha vendida marcada para o Telecom: duas leituras pequenas, juntadas pelo id (leitura que falha avisa, nunca vira "nenhuma OP")
+  const ler = useCallback(async () => {
+    const [radio, marcadas] = await Promise.all([
+      supabase.from('oples').select(COLUNAS).in('status_geral', STATUS_DO_TELECOM).eq('tipo_projeto', 'Radio'),
+      supabase.from('oples').select(COLUNAS).in('status_geral', STATUS_DO_TELECOM).contains('itens_vendidos', JSON.stringify([{ setor: SETOR_TELECOM }])),   // coluna jsonb: o filtro vai como texto JSON (uma lista de objetos viraria literal de array do Postgres e o banco recusa)
+    ]);
+    if (!vivo.current) return;
+    const falha = radio.error || marcadas.error;
+    if (falha) { setErro(falha.message); setCarregando(false); return; }
+    const porId = new Map<string, OpLida>();
+    for (const o of [...(radio.data || []), ...(marcadas.data || [])] as unknown as OpLida[]) porId.set(String(o.id), o);
+    setOps([...porId.values()]);
+    setErro('');
+    setCarregando(false);
   }, []);
 
-  // na primeira contagem, se há OP esperando, a tela já abre na separação (só uma vez: depois quem manda é a pessoa)
   useEffect(() => {
-    if (esperando != null && !abriuSozinho) { setAbriuSozinho(true); if (esperando > 0 && !escolheuAba.current && !veioComAba.current) setAba('separacao'); }
-  }, [esperando, abriuSozinho]);
+    vivo.current = true;
+    ler();
+    const t = intervaloVisivel(ler, 60000);
+    return () => { vivo.current = false; clearInterval(t); };
+  }, [ler]);
+
+  const { contagem } = useMemo(() => agruparPorEtapa(ops), [ops]);
+  // os números das abas: nada de "0" quando a leitura falhou e ainda não há dado
+  const sabe = !erro || ops.length > 0;
+  const paraSeparar = contagem.separar + contagem.embalar;
+  const paraInstalar = contagem.instalar + contagem.instalando + contagem.retrabalho;
 
   return (
     <div>
-      <Abas className="acn-set-abas" ativa={aba} onChange={id => { escolheuAba.current = true; setAba(id); }}
+      <Abas className="acn-set-abas" ativa={aba} onChange={setAba}
         itens={[
+          { id: 'visao', rotulo: 'Visão geral', titulo: 'Onde está cada OP do Telecom, do PCP ao controle de qualidade' },
           { id: 'vendas', rotulo: 'Vendas', titulo: 'Contatos e propostas para o setor privado (shoppings, condomínios, empresas): os mesmos cards do CRM' },
-          { id: 'separacao', rotulo: 'Separação e envio', contagem: esperando != null ? esperando : undefined, titulo: 'OPs de rádio em envio: o Telecom separa, põe o serial, embala e abre o frete' },
+          { id: 'separacao', rotulo: 'Separação e envio', contagem: sabe ? paraSeparar : undefined, titulo: 'OPs de rádio: o Telecom separa, põe o serial, embala e abre o frete' },
+          { id: 'instalacao', rotulo: 'Instalação', contagem: sabe ? paraInstalar : undefined, titulo: 'OPs de rádio em adaptação: o Telecom instala (iniciar, pausar, concluir e enviar ao CQ)' },
+          { id: 'campo', rotulo: 'Campo', titulo: 'Atendimentos e instalações fora da fábrica: as viagens que levam OP do Telecom (organizadas na tela Viagens)' },
           { id: 'demandas', rotulo: 'Análises e demandas' },
         ]} />
-      {aba === 'vendas'
-        ? <VendasTelecomTab currentUser={currentUser} />
-        : aba === 'separacao'
-          ? <AlmoxarifadoTab currentUser={currentUser} setor={SETOR_TELECOM} />
-          : <SetorDemandaTab currentUser={currentUser} setor="Telecom" cor="#0891b2" />}
+      {aba === 'visao'
+        ? <TelecomVisaoGeral ops={ops} erro={erro} carregando={carregando} aoIrParaAba={setAba} aoAtualizar={ler} />
+        : aba === 'vendas'
+          ? <VendasTelecomTab currentUser={currentUser} />
+          : aba === 'separacao'
+            ? <AlmoxarifadoTab currentUser={currentUser} setor={SETOR_TELECOM} />
+            : aba === 'instalacao'
+              ? <ProducaoTab currentUser={currentUser} setor={SETOR_TELECOM} />
+              : aba === 'campo'
+                ? <TelecomCampoTela ops={ops} />
+                : <SetorDemandaTab currentUser={currentUser} setor="Telecom" cor="#0891b2" />}
     </div>
   );
 }

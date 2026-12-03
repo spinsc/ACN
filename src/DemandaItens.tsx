@@ -191,7 +191,7 @@ export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categori
                 onChange={e => set(i, { quantidade: e.target.value })} />
               {comSetor && (
                 <select value={it.setor || setorPadrao} aria-label="Quem separa" className="acn-input acn-dmi-setor"
-                  title="Quem separa, serializa e embala esta linha numa venda de envio de material"
+                  title="Quem separa esta linha (e, numa adaptação, também quem a instala): o Almoxarifado/Adaptação ou o Telecom. Numa venda de envio de material, quem a serializa e embala"
                   onChange={e => set(i, { setor: e.target.value })}>
                   <option value="Almoxarifado">Almoxarifado</option>
                   <option value="Telecom">Telecom</option>

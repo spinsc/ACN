@@ -153,11 +153,13 @@
     ],
     "funcoes": [
       "estoque_movimentar",
+      "oples_gravar_parte_adaptacao",
       "oples_gravar_parte_envio"
     ],
     "retornos": {
       "estoque_movimentar": "Record<string, any>",
-      "oples_gravar_parte_envio": "Record<string, any>"
+      "oples_gravar_parte_envio": "Record<string, any>",
+      "oples_gravar_parte_adaptacao": "Record<string, any>"
     },
     "jsonComoAny": true
   },
@@ -266,8 +268,12 @@
       "vouchers_servico",
       "rh_comissoes_fechamento"
     ],
-    "funcoes": [],
-    "retornos": {},
+    "funcoes": [
+      "oples_gravar_parte_adaptacao"
+    ],
+    "retornos": {
+      "oples_gravar_parte_adaptacao": "Record<string, any>"
+    },
     "jsonComoAny": true
   },
   "rh": {
