@@ -1,10 +1,12 @@
 // Fotos das telas das Viagens para o manual (04/11/2026). Dados INVENTADOS, toda gravação bloqueada (nada chega ao banco).
-//   NODE_PATH=<node_modules do puppeteer-core> node fotos_viagens.cjs [parte]
+//   NODE_PATH=<node_modules do puppeteer-core> BASE=http://localhost:5199/ACN/ node MANUAIS/viagens/fotos.cjs [parte]
+// O servidor de desenvolvimento tem de ser o DESTA pasta. Usa a mesma biblioteca dos outros testes (ferramentas/teste_enderecos/lib_enderecos.cjs: conta ZZTESTE, gravação bloqueada); desde 03/12/2026 não precisa mais do lib2.cjs do scratchpad.
+// Cada parte lê o banco de verdade só em leitura (menu, avisos): refazer TODAS as fotos gera milhares de pedidos, então só fora do horário de uso ou uma parte por vez.
 // Saída: public/manuais/viagens/img no projeto (o manual cita as fotos por "img/NN-nome.jpg").
 const fs = require('fs');
 const path = require('path');
-const { abrir, espera, BASE } = require('./lib2.cjs');
-const SAIDA = process.env.SAIDA || 'C:/Users/comp/Documents/Projetos/ACN/.claude/worktrees/distracted-rubin-19e698/public/manuais/viagens/img';
+const { abrir, espera, BASE } = require('../../ferramentas/teste_enderecos/lib_enderecos.cjs');
+const SAIDA = process.env.SAIDA || path.join(__dirname, '..', '..', 'public', 'manuais', 'viagens', 'img');
 fs.mkdirSync(SAIDA, { recursive: true });
 const PARTE = process.argv[2] || 'tudo';
 const quer = (p) => PARTE === 'tudo' || PARTE === p;
@@ -59,7 +61,7 @@ const simular = (url) => {
   if (/\/rest\/v1\/frota_reservas/.test(url)) return { body: reservas };
   return null;
 };
-const escritaSimulada = (url) => (/\/rest\/v1\/(viagens|frota_manutencoes|frota_veiculos|frota_reservas)/.test(url) ? { body: [{ id: 'x1' }] } : /storage/.test(url) ? { body: { Key: 'x' } } : null);
+const escritaSimulada = (url) => (/\/rest\/v1\/(viagens|frota_manutencoes|frota_veiculos|frota_reservas)/.test(url) ? { body: [{ id: 'x1' }] } : /storage\/v1\/object\/sign/.test(url) ? { body: [] } : /storage/.test(url) ? { body: { Key: 'x' } } : null);   // o endereço assinado das imagens do Início é uma LISTA: devolver objeto quebrava o Início ("data.map is not a function") e acendia o aviso de erro na foto
 
 const esconderFlutuantes = (page) => page.evaluate(() => {
   document.querySelectorAll('body *').forEach(e => { const c = getComputedStyle(e); if (c.position === 'fixed' && e.offsetWidth > 0 && e.offsetWidth < 90 && e.offsetHeight < 90 && !e.closest('.modal-overlay')) e.style.display = 'none'; });
