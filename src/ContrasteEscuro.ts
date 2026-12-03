@@ -193,7 +193,7 @@ export function iniciarContrasteEscuro() {
     }
   });
   const ligar = () => {
-    obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'data-acn-tom', 'data-acn-ativa', 'data-acn-cab', 'data-acn-numero', 'disabled'], attributeOldValue: true, characterData: true });
+    obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'disabled'], attributeOldValue: true, characterData: true });
     // liga/desliga junto com o tema
     new MutationObserver(() => {
       if (ligado()) agendar(document.body); else limparTudo();

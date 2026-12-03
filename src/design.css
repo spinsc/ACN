@@ -189,26 +189,8 @@ body.dark .acn-aviso-texto p, body.dark .acn-dialogo p { color: #94a3b8; }
 body.dark .acn-dialogo-rodape { background: #0f172a; border-color: #334155; }
 body.dark .acn-dialogo-btn.secundario, body.dark .acn-dialogo-campo { background: #0f172a; border-color: #334155; color: #e2e8f0; }
 
-/* ── Hierarquia de botões e etiquetas (papel dado por TonsVisuais.ts) ─────────
-   A tela continua pintando do jeito dela; aqui a cor passa a indicar a importância. */
-[data-acn-tom=primario], [data-acn-tom=secundario], [data-acn-tom=selecionado],
-[data-acn-tom=perigo], [data-acn-tom=perigo-sec] { background-image: none !important; transition: background-color .12s, border-color .12s, color .12s; }
-[data-acn-tom=primario] { background-color: var(--acn-brand) !important; color: #fff !important; border-color: transparent !important; }
-[data-acn-tom=primario]:hover:not(:disabled) { background-color: var(--acn-brand-hover) !important; }
-[data-acn-tom=secundario] { background-color: var(--acn-surface) !important; color: var(--acn-ink) !important; border-color: var(--acn-line) !important; }
-[data-acn-tom=secundario]:not([data-acn-borda]) { border: 1px solid var(--acn-line) !important; }
-[data-acn-tom=secundario]:hover:not(:disabled) { background-color: var(--acn-surface-2) !important; border-color: #c5cfd8 !important; }
-[data-acn-tom=selecionado] { background-color: var(--acn-brand-soft) !important; color: var(--acn-brand-ink) !important; border-color: #9fd0c8 !important; }
-[data-acn-tom=selecionado]:not([data-acn-borda]) { border: 1px solid #9fd0c8 !important; }
-[data-acn-tom=perigo] { background-color: var(--acn-bad) !important; color: #fff !important; border-color: transparent !important; }
-[data-acn-tom=perigo]:hover:not(:disabled) { background-color: #9c2621 !important; }
-[data-acn-tom=perigo-sec] { background-color: var(--acn-surface) !important; color: var(--acn-bad) !important; border-color: #e3b5b1 !important; }
-[data-acn-tom=perigo-sec]:not([data-acn-borda]) { border: 1px solid #e3b5b1 !important; }
-[data-acn-tom=perigo-sec]:hover:not(:disabled) { background-color: var(--acn-bad-soft) !important; }
-[data-acn-tom=link] { color: var(--acn-brand-ink) !important; }
-[data-acn-tom=discreto-perigo] { color: var(--acn-bad) !important; }
-:is([data-acn-tom=discreto], [data-acn-tom=link], [data-acn-tom=discreto-perigo]):hover:not(:disabled) { background-color: var(--acn-neutral-soft) !important; }
-button[data-acn-tom]:disabled { cursor: not-allowed; }
+/* ── Famílias de cor do guia (data-acn-familia): o selo, o ponto e o aviso pegam a cor daqui ─────────
+   ─────────────────────────────────────────────────────────────────────────────── */
 
 [data-acn-familia=ok]      { --acn-f: var(--acn-ok);      --acn-f-soft: var(--acn-ok-soft); }
 [data-acn-familia=atencao] { --acn-f: var(--acn-warn);    --acn-f-soft: var(--acn-warn-soft); }
@@ -216,19 +198,8 @@ button[data-acn-tom]:disabled { cursor: not-allowed; }
 [data-acn-familia=info]    { --acn-f: var(--acn-info);    --acn-f-soft: var(--acn-info-soft); }
 [data-acn-familia=neutro]  { --acn-f: var(--acn-neutral); --acn-f-soft: var(--acn-neutral-soft); }
 [data-acn-familia=marca]   { --acn-f: var(--acn-brand-ink); --acn-f-soft: var(--acn-brand-soft); }
-span[data-acn-tom=selo] { background-image: none !important; background-color: var(--acn-f-soft) !important; color: var(--acn-f) !important; border-color: color-mix(in srgb, var(--acn-f) 22%, transparent) !important; }
-span[data-acn-tom=selo] * { color: inherit !important; }
 
-body.dark [data-acn-tom=secundario] { background-color: #1e293b !important; color: #e2e8f0 !important; border-color: #334155 !important; }
-body.dark [data-acn-tom=secundario]:hover:not(:disabled) { background-color: #273449 !important; }
-body.dark [data-acn-tom=selecionado] { background-color: rgba(20, 134, 124, .22) !important; color: #7fd8cc !important; border-color: #1f6f67 !important; }
-body.dark [data-acn-tom=perigo-sec] { background-color: #1e293b !important; color: #f28b82 !important; border-color: #6b2a26 !important; }
-body.dark [data-acn-tom=link] { color: #7fd8cc !important; }
-body.dark [data-acn-tom=discreto-perigo] { color: #f28b82 !important; }
-body.dark :is([data-acn-tom=discreto], [data-acn-tom=link], [data-acn-tom=discreto-perigo]):hover:not(:disabled) { background-color: #273449 !important; }
-body.dark span[data-acn-tom=selo] { background-color: color-mix(in srgb, var(--acn-f) 24%, transparent) !important; color: color-mix(in srgb, var(--acn-f) 45%, #fff) !important; }
-
-/* ── Carregando: esqueleto no lugar do texto ─────────────────────────────── */
+/* ── Carregando: esqueleto no lugar do texto (a marca vem do EsqueletoDeCarregamento.ts) ─────────────────────────────── */
 [data-acn-carregando] { position: relative; color: transparent !important; min-height: 74px; font-size: 0 !important; }
 td[data-acn-carregando] { height: 74px; }
 [data-acn-carregando]::before { content: ''; position: absolute; left: 16px; right: 16px; top: 12px; height: 50px; border-radius: 4px;
@@ -243,28 +214,20 @@ html body .acn-empty { font-style: normal; font-size: 13px; color: var(--acn-mut
 html body div.acn-empty { margin: 10px; border: 1px dashed var(--acn-line); border-radius: var(--acn-r3); background: var(--acn-surface-2); }
 body.dark div.acn-empty { border-color: #334155; background: transparent; }
 
-/* ── Abas e seletores desenhados pelas telas (marcados por TonsVisuais.ts) ─── */
-[data-acn-grupo=abas] { border: 0 !important; border-bottom: 1px solid var(--acn-line) !important; border-radius: 0 !important; background: transparent !important; gap: 4px !important; overflow: visible !important; }
-[data-acn-grupo=abas] > button:not(#acn) { background: transparent !important; color: var(--acn-muted) !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; margin-bottom: -1px; font-size: 13px !important; font-weight: 500 !important; padding: 9px 12px 10px !important; box-shadow: none !important; }
-[data-acn-grupo=abas] > button:not(#acn):hover { color: var(--acn-ink) !important; background: transparent !important; }
-[data-acn-grupo=abas] > button:not(#acn)[data-acn-ativa] { color: var(--acn-ink) !important; border-bottom-color: var(--acn-brand) !important; font-weight: 600 !important; }
-[data-acn-grupo=chips], .acn-pilulas { background: var(--acn-neutral-soft) !important; border-radius: var(--acn-r2) !important; padding: 3px !important; gap: 2px !important; }
-[data-acn-grupo=chips] > button:not(#acn), .acn-pilulas > .acn-b:not(#acn) { background: transparent !important; color: var(--acn-text) !important; border: 0 !important; border-radius: 5px !important; box-shadow: none !important; font-weight: 500 !important; }
-[data-acn-grupo=chips] > button:not(#acn):hover, .acn-pilulas > .acn-b:not(#acn):hover { background: rgba(255, 255, 255, .6) !important; }
-[data-acn-grupo=chips] > button:not(#acn)[data-acn-ativa], .acn-pilulas > .acn-b.ativa:not(#acn) { background: var(--acn-surface) !important; color: var(--acn-ink) !important; box-shadow: var(--acn-shadow-1) !important; font-weight: 600 !important; }
-body.dark [data-acn-grupo=abas] { border-bottom-color: #334155 !important; }
-body.dark [data-acn-grupo=abas] > button:not(#acn) { color: #94a3b8 !important; }
-body.dark [data-acn-grupo=abas] > button:not(#acn)[data-acn-ativa] { color: #f1f5f9 !important; }
-body.dark [data-acn-grupo=chips] { background: #0f172a !important; }
+/* ── Seletor em pílulas do guia (.acn-pilulas) ───────────────────────────── */
+.acn-pilulas { background: var(--acn-neutral-soft) !important; border-radius: var(--acn-r2) !important; padding: 3px !important; gap: 2px !important; }
+.acn-pilulas > .acn-b:not(#acn) { background: transparent !important; color: var(--acn-text) !important; border: 0 !important; border-radius: 5px !important; box-shadow: none !important; font-weight: 500 !important; }
+.acn-pilulas > .acn-b:not(#acn):hover { background: rgba(255, 255, 255, .6) !important; }
+.acn-pilulas > .acn-b.ativa:not(#acn) { background: var(--acn-surface) !important; color: var(--acn-ink) !important; box-shadow: var(--acn-shadow-1) !important; font-weight: 600 !important; }
 body.dark .acn-pilulas { background: #1e293b !important; }
-body.dark [data-acn-grupo=chips] > button:not(#acn), body.dark .acn-pilulas > .acn-b:not(#acn) { color: #94a3b8 !important; }
-body.dark [data-acn-grupo=chips] > button:not(#acn)[data-acn-ativa], body.dark .acn-pilulas > .acn-b.ativa:not(#acn) { background: #334155 !important; color: #f1f5f9 !important; }
+body.dark .acn-pilulas > .acn-b:not(#acn) { color: #94a3b8 !important; }
+body.dark .acn-pilulas > .acn-b.ativa:not(#acn) { background: #334155 !important; color: #f1f5f9 !important; }
 
-/* ── Cabeçalho de quadro pintado: fundo branco, cor só no ponto ───────────── */
-html body .sec-hdr[data-acn-cab] { background: var(--acn-surface) !important; background-image: none !important; color: var(--acn-ink) !important; border-bottom: 1px solid var(--acn-line) !important; }
-.sec-hdr[data-acn-cab]::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--acn-cab-cor); flex-shrink: 0; margin-right: -2px; }
-.sec-hdr[data-acn-cab] :is([style*="color: white"], [style*="color: rgb(255, 255, 255)"], [style*="color: rgba(255, 255, 255"]):not([data-acn-tom]) { color: var(--acn-muted) !important; }
-body.dark .sec-hdr[data-acn-cab] { background: #1e293b !important; color: #f1f5f9 !important; border-bottom-color: #334155 !important; }
+/* ── Cabeçalho de quadro com a cor do setor só no ponto (classe acn-cab-ponto; a cor vem em --acn-cab-cor) ─── */
+html body .sec-hdr.acn-cab-ponto { background: var(--acn-surface) !important; background-image: none !important; color: var(--acn-ink) !important; border-bottom: 1px solid var(--acn-line) !important; }
+.sec-hdr.acn-cab-ponto::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--acn-cab-cor); flex-shrink: 0; margin-right: -2px; }
+.sec-hdr.acn-cab-ponto :is([style*="color: white"], [style*="color: rgb(255, 255, 255)"], [style*="color: rgba(255, 255, 255"]) { color: var(--acn-muted) !important; }
+body.dark .sec-hdr.acn-cab-ponto { background: #1e293b !important; color: #f1f5f9 !important; border-bottom-color: #334155 !important; }
 
 /* ══ Peças de tela (Interface.tsx) ═══════════════════════════════════════════ */
 .acn-tela-cab { margin: 0 0 14px; }
@@ -512,9 +475,6 @@ body.dark .acn-kpi .val { color: #f1f5f9; }
 body.dark .acn-barra > span { background: #334155; }
 
 /* ── Cartão de número pintado pela tela: branco, borda neutra e ponto de cor ── */
-html body div[data-acn-numero] { position: relative; background: var(--acn-surface) !important; background-image: none !important; border-color: var(--acn-line) !important; border-top-color: var(--acn-line) !important; border-left-color: var(--acn-line) !important; padding-left: 26px !important; }
-div[data-acn-numero]::before { content: ""; position: absolute; left: 12px; top: 15px; width: 8px; height: 8px; border-radius: 50%; background: var(--acn-cab-cor); }
-body.dark div[data-acn-numero] { background: #1e293b !important; border-color: #334155 !important; }
 
 /* ── Licitações: cartão da lista ─────────────────────────────────────────── */
 .acn-licit { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r3); box-shadow: var(--acn-shadow-1); cursor: pointer; transition: border-color .12s, box-shadow .12s; }
@@ -539,8 +499,8 @@ body.dark {
   --acn-info: #6b9be6;    --acn-info-soft: rgba(36, 95, 184, .26);
   --acn-neutral: #94a3b8; --acn-neutral-soft: #263244;
 }
-body.dark .acn-b-primario, body.dark [data-acn-tom=primario] { color: #fff !important; }
-body.dark .acn-b-perigo, body.dark [data-acn-tom=perigo] { background-color: #b9302a !important; }
+body.dark .acn-b-primario { color: #fff !important; }
+body.dark .acn-b-perigo { background-color: #b9302a !important; }
 
 /* Cabeçalho: espaço reservado entre o caminho da tela e a busca para o pino de avisos */
 @media (min-width: 700px) { html body .acn-header .acn-aba-selo { margin-right: 60px; } }

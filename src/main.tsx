@@ -15,7 +15,7 @@ import './responsivo.css'
 import App from './App.tsx'
 import { iniciarTabelasResponsivas } from './TabelaCartoes'
 import { FeedbackRaiz, mostrarAviso } from './Feedback'
-import { iniciarTonsVisuais } from './TonsVisuais'
+import { iniciarEsqueletoDeCarregamento } from './EsqueletoDeCarregamento'
 import { iniciarContrasteEscuro } from './ContrasteEscuro'
 import { iniciarCamposNumericos } from './CamposNumericos'
 import { iniciarProtecaoDeFundo } from './ProtecaoDeFundo'
@@ -28,7 +28,7 @@ import { iniciarAvisoDeVersaoNova } from './VersaoNova'
 if (!(window as any).__ACN_LOADED__) {
   (window as any).__ACN_LOADED__ = true;
   iniciarTabelasResponsivas(); // só age em celular (toque); no computador não faz nada
-  iniciarTonsVisuais(); // cores dos botões e etiquetas seguem a hierarquia do guia visual
+  iniciarEsqueletoDeCarregamento(); // "Carregando…" solto vira o esqueleto do conteúdo (o resto do antigo TonsVisuais foi aposentado na 13a)
   iniciarContrasteEscuro(); // modo escuro: mede fundo e letra reais e corrige o que ficar ilegível
   iniciarCamposNumericos(); // rolar a rodinha não altera mais campos numéricos
   iniciarProtecaoDeFundo(); // arrastar o mouse (ex.: selecionar texto) para fora da janela não a fecha mais

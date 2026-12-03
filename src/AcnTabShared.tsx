@@ -1797,7 +1797,7 @@ export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string
 
   return (
     <div className="sec-card acn-ats-dm">
-      <div className="sec-hdr" style={{ background: cor || '#1e293b' }}>   {/* a cor do setor é dado da tela e fica no style: o sistema pinta o cabeçalho (branco com um ponto da cor) olhando esse fundo */}
+      <div className="sec-hdr acn-cab-ponto" style={{ ['--acn-cab-cor' as string]: cor || '#1e293b' }}>   {/* a cor do setor é dado da tela: vai só na variável e o cabeçalho é branco com um ponto dessa cor (13a, 03/12/2026: antes o TonsVisuais lia o fundo escrito aqui) */}
         <span>Demandas / Ajustes para {setor} ({demandas.length})</span>
         {fora && (
           <span className="acn-ats-dm-fora">
