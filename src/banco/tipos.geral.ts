@@ -263,6 +263,14 @@ export type Database = {
       pcp_pedidos_compra: {
         Row: {
           alerta_entrega_mencionado_em: string | null
+
+          motivo_devolucao: string | null
+
+          status_antes_devolucao: string | null
+
+          devolvida_em: string | null
+
+          corrigida_em: string | null
           centro_custo: string | null
           centro_custo_id: string | null
           codigo_antigo: string | null
@@ -325,6 +333,14 @@ export type Database = {
         }
         Insert: {
           alerta_entrega_mencionado_em?: string | null
+
+          motivo_devolucao?: string | null
+
+          status_antes_devolucao?: string | null
+
+          devolvida_em?: string | null
+
+          corrigida_em?: string | null
           centro_custo?: string | null
           centro_custo_id?: string | null
           codigo_antigo?: string | null
@@ -387,6 +403,14 @@ export type Database = {
         }
         Update: {
           alerta_entrega_mencionado_em?: string | null
+
+          motivo_devolucao?: string | null
+
+          status_antes_devolucao?: string | null
+
+          devolvida_em?: string | null
+
+          corrigida_em?: string | null
           centro_custo?: string | null
           centro_custo_id?: string | null
           codigo_antigo?: string | null
@@ -2020,6 +2044,7 @@ export type Database = {
           criado_por_nome: string | null
           criado_por_nome_pessoa_id: string | null
           data: string
+          data_fim: string | null
           id: string
           nome: string
         }
@@ -2029,6 +2054,7 @@ export type Database = {
           criado_por_nome?: string | null
           criado_por_nome_pessoa_id?: string | null
           data: string
+          data_fim?: string | null
           id?: string
           nome: string
         }
@@ -2038,6 +2064,7 @@ export type Database = {
           criado_por_nome?: string | null
           criado_por_nome_pessoa_id?: string | null
           data?: string
+          data_fim?: string | null
           id?: string
           nome?: string
         }

@@ -85,6 +85,21 @@ const DEFEITOS = [
   ['ki', 'o próximo prazo deixa de contar o prazo que vence hoje', 'e.data_limite < hoje) continue;', 'e.data_limite <= hoje) continue;'],
   ['kj', 'o próximo prazo passa a contar o empenho cancelado', "if (e.situacao !== 'ativo' || !e.data_limite || !diaExiste(e.data_limite)", 'if (!e.data_limite || !diaExiste(e.data_limite)'],
   ['kk', 'o empenho de contrato passa a ser chamado de gerenciador', "return 'Contrato';", "return 'Gerenciador';"],
+  // ── puxar os itens da formação de preço (01/12/2026) ──
+  ['kl', 'o "Item 3" do nome do item da formação deixa de valer como número 3 (vale sempre a posição)', 'return m ? m[1] : String(posicaoNoLote);', 'return String(posicaoNoLote);'],
+  ['km', 'o número do item passa a manter os zeros à esquerda ("Item 07" vira "07")', '/^\\s*item\\s*0*(\\d+)(?!\\d)/i.exec(grupo)', '/^\\s*item\\s*(\\d+)(?!\\d)/i.exec(grupo)'],
+  ['kn', 'a posição do item passa a contar do primeiro lote ao último, sem recomeçar em cada lote', 'const n = (posicao.get(it.lote) ?? 0) + 1;', 'const n = itens.indexOf(it) + 1;'],
+  ['ko', 'o lote deixa de ir na frente da descrição quando a formação tem vários', "`${variosLotes ? it.lote + ' › ' : ''}${it.grupo}", '`${it.grupo}'],
+  ['kp', 'o lote passa a ir na frente da descrição mesmo quando a formação tem um só', "`${variosLotes ? it.lote + ' › ' : ''}${it.grupo}", "`${it.lote + ' › '}${it.grupo}"],
+  ['kq', 'o produto repetido passa a aparecer duas vezes na descrição', 'const produtos = [...new Set(it.produtos.map(p => p.trim()).filter(Boolean))];', 'const produtos = it.produtos.map(p => p.trim()).filter(Boolean);'],
+  ['kr', 'a descrição passa a mostrar só 2 produtos (e não 3)', 'const PRODUTOS_NA_DESCRICAO = 3;', 'const PRODUTOS_NA_DESCRICAO = 2;'],
+  ['ks', 'a quantidade zero da formação passa a seguir como zero (e não 1)', 'qtdBR(it.qtd > 0 ? it.qtd : 1)', 'qtdBR(it.qtd)'],
+  ['kt', 'a quantidade passa a sair sem a vírgula das casas e sem o ponto do milhar', 'qtdBR(it.qtd > 0 ? it.qtd : 1)', 'String(it.qtd > 0 ? it.qtd : 1)'],
+  ['ku', 'a unidade das linhas da formação sai em branco', "descricaoDoItemDaFormacao(it, variosLotes), 'un', qtdBR(", "descricaoDoItemDaFormacao(it, variosLotes), '', qtdBR("],
+  ['kv', 'a tabulação e a quebra de linha dentro do nome do produto deixam de virar espaço (e quebram a colagem)', "${nomes ? ' — ' + nomes : ''}`.replace(/\\s+/g, ' ').trim();", "${nomes ? ' — ' + nomes : ''}`;"],
+  ['kw', 'a origem deixa de dizer que a formação é a oficial', "f.vencedora ? 'a oficial desta licitação'", "false ? 'a oficial desta licitação'"],
+  ['kx', 'a formação sem versão passa a ser chamada de "v" sem número', 'v${f.versao || 1}', 'v${f.versao}'],
+  ['ky', 'o total de itens da formação passa a contar um a mais', 'return { texto: linhas.join(\'\\n\'), total: linhas.length, variosLotes };', 'return { texto: linhas.join(\'\\n\'), total: linhas.length + 1, variosLotes };'],
 ];
 
 const rodar = (modulo) => spawnSync(process.execPath, [path.join(AQUI, 'teste_contratos_itens_regras.mjs')], { env: { ...process.env, MODULO_CONTRATOS_ITENS: modulo }, encoding: 'utf8' });

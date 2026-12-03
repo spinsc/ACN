@@ -20,6 +20,9 @@ import { hojeISO, diaBR, Abas, Botao, Faixa, Selo, type Familia } from './Interf
 import Icone from './Icone';
 import CustoPorOpTab from './CentroCustoRelatorios';
 import PendenciasDoFinanceiro from './PendenciasFinanceiroTela';
+import PagamentosTerceirosTab from './PagamentosTerceirosTab';   // 02/12/2026: o quadro dos pagamentos de serviços de terceiros
+import { contarSolicitados } from './PagamentosTerceirosDados';
+import { intervaloVisivel } from './IntervaloVisivel';
 import { lerPendenciasDoFinanceiro, EVENTO_PENDENCIAS } from './PendenciasFinanceiro';
 import ModalFechamentoMes from './CentroCustoFechamentoTela';
 import { lerFechamentos, fechamentoVigente, nomeDoMes } from './CentroCustoFechamento';
@@ -39,21 +42,27 @@ import type { UsuarioLogado } from './UsuarioLogado';
 // 04/11/2026: a aba "Pendências" (viagens que esperam o Financeiro) vem primeiro e mostra a contagem; fica em vermelho quando algo é urgente. A tela inicial continua sendo a de centros de custo.
 function AbasFinanceiro({ aba, setAba }: any) {
   const [pend, setPend] = useState<any>(null);
+  const [novosPagamentos, setNovosPagamentos] = useState<number | null>(null);   // pedidos de pagamento de terceiros esperando o Financeiro olhar (Solicitado)
   useEffect(() => {
     let vivo = true;
+    const contar = () => { void contarSolicitados().then(n => { if (vivo) setNovosPagamentos(n); }); };
+    contar();
+    const timer = intervaloVisivel(contar, 60000);   // uma consulta pequena por minuto, só com a aba à vista
+    const parar = () => { vivo = false; clearInterval(timer); };
     const ouvir = (e: any) => setPend(e.detail);
     window.addEventListener(EVENTO_PENDENCIAS, ouvir);
     lerPendenciasDoFinanceiro(hojeISO()).then(r => { if (vivo && !r.erro) setPend({ total: r.lista.length, urgentes: r.lista.filter((p) => p.urgente).length }); });
-    return () => { vivo = false; window.removeEventListener(EVENTO_PENDENCIAS, ouvir); };
+    return () => { parar(); window.removeEventListener(EVENTO_PENDENCIAS, ouvir); };
   }, []);
   return (
     <Abas ativa={aba} onChange={setAba} itens={[
       { id: 'pendencias', rotulo: 'Pendências', icone: mdiClipboardCheckOutline, contagem: pend?.total || null, classe: pend?.urgentes ? 'alerta' : '' },
+      { id: 'pagamentos', rotulo: 'Pagamentos de terceiros', icone: mdiCashMultiple, contagem: novosPagamentos || null },   // 02/12/2026: o número é o de pedidos novos (Solicitado)
       { id: 'centros', rotulo: 'Centros de custo', icone: mdiTagOutline },
       { id: 'conciliacao', rotulo: 'Conciliação bancária', icone: mdiBankOutline },
       { id: 'kanban', rotulo: 'Tarefas', icone: mdiFormatListChecks },
       { id: 'custoop', rotulo: 'Custo por OP', icone: mdiReceiptTextOutline },
-      { id: 'demandas', rotulo: 'Demandas', icone: mdiClipboardTextOutline },   // 05/11/2026: demandas gerais do Financeiro (pedido de pagamento a terceiro, ligável a uma OS)
+      { id: 'demandas', rotulo: 'Demandas', icone: mdiClipboardTextOutline },   // 05/11/2026: demandas gerais do Financeiro (desde 02/12/2026 o pedido de pagamento de terceiros mora na aba Pagamentos de terceiros)
     ]} />
   );
 }
@@ -593,6 +602,15 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
     );
   }
 
+  if (abaFin === 'pagamentos') {
+    return (
+      <div className="acn-fin">
+        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} />
+        <PagamentosTerceirosTab currentUser={currentUser} />
+      </div>
+    );
+  }
+
   if (abaFin === 'conciliacao') {
     return (
       <div className="acn-fin">
@@ -615,6 +633,9 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
     return (
       <div className="acn-fin">
         <AbasFinanceiro aba={abaFin} setAba={setAbaFin} />
+        <Faixa tom="info" acao={<Botao pequeno onClick={() => setAbaFin('pagamentos')}>Abrir Pagamentos de terceiros</Botao>}>
+          O pedido de pagamento de serviço de terceiro não nasce mais aqui: ele chega como cartão na aba Pagamentos de terceiros, com a nota fiscal anexada.
+        </Faixa>
         <DemandaAvulsaPanel currentUser={currentUser} setor="Financeiro" />
       </div>
     );

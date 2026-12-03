@@ -11,7 +11,7 @@ O módulo avisa de duas formas: pelo **Calendário** e pelo painel **Avisos** (b
 | Serviço que passou do dia agendado **sem ser dado como realizado** | Quem pediu e a Adaptação, nos tipos dela | Painel **Avisos**, seção **Datas para cuidar** (**um aviso por visita e por dia**); o botão **Abrir** leva ao serviço |
 | **Serviço realizado** | Quem pediu | **Calendário**, só como registro (sem alerta) |
 | **Pintura da Serralheria** concluída | O perfil Produção | Sem aviso: o serviço aparece em **A definir** no quadro, para escolher o prestador e o dia (ou entrar numa ordem de pintura) |
-| **Pagamento pedido** | O Financeiro | Uma demanda nova na aba **Demandas** do Financeiro |
+| **Pagamento pedido** | O Financeiro | Um cartão novo na coluna **Solicitado** da aba **Pagamentos de terceiros** do Financeiro (com o número na aba) |
 
 > **Dica:** quando o aviso de atraso for resolvido (o serviço é dado como realizado, reagendado ou cancelado), ele **some sozinho**. Quem já cuidou e quer tirar do painel usa **Já cuidei**.
 
@@ -29,6 +29,23 @@ O módulo avisa de duas formas: pelo **Calendário** e pelo painel **Avisos** (b
 | Cadastrar **prestadores** | Admin, gerentes e a aba Produção |
 | Editar **tipos de serviço** e o **modelo do contrato** | Só o Admin |
 | Ver **valores** (combinado, final, diferença, **A pagar**, dinheiro do relatório) | Quem tem a permissão de ver valores |
+
+> **Dica:** o Admin pode dar a uma pessoa **permissões a mais**, uma por uma, em **Admin → Usuários → Editar → Serviços de terceiros**. Elas só somam ao que a pessoa já podia, valem para **qualquer** serviço (mesmo o que ela não pediu) e ficam no histórico de permissões:
+
+| Permissão | O que a pessoa passa a poder |
+|---|---|
+| Agendar | Marcar, mudar e tirar o dia, o período e o prestador (agendar, reagendar, voltar para A definir) |
+| Dar como realizado | Dar o serviço como realizado, com o dia e o valor final, e reabrir o realizado |
+| Cancelar | Cancelar o serviço (sempre com motivo) |
+| Alterar dados | Mudar descrição, peças, prestador, valor combinado, local, data desejada, observação e anexos |
+| Pedir pagamento | Pedir ao Financeiro o pagamento de um serviço realizado |
+| Ligar a saída da vistoria | Ligar e desligar a saída da Vistoria de pátio |
+| Ordem em lote | Montar, enviar, alterar, fechar e cancelar a ordem de serviço em lote |
+| Prestadores | Cadastrar e corrigir prestadores |
+| Tipos de serviço | Cadastrar e corrigir tipos de serviço |
+| Modelo do contrato | Editar e aprovar as cláusulas e os dados das empresas |
+
+A caixa antiga **Pode gerir serviços de terceiros** continua valendo (prestadores, tipos e ordem em lote juntos).
 
 > **Atenção:** quem **não vê valores** continua preenchendo o **valor final** ao dar o serviço como realizado (é obrigatório), mas **não vê os valores** nos cartões, na lista, no contrato impresso nem no relatório.
 
@@ -82,9 +99,9 @@ Em **23/11/2026**, as OPs que estavam no PCP, no Almoxarifado e na Adaptação c
 
 **O contador "A pagar" não aparece.** Ele só aparece para quem **vê valores**. O mesmo vale para o cartão **A pedir ao Financeiro** do relatório.
 
-**O "A pagar" não baixou depois de pedir o pagamento.** O contador baixa quando o pedido **nasce** como demanda no Financeiro. Se o selo do serviço diz **situação não lida**, a tela não conseguiu ler a demanda: clique em **Atualizar**. Se o Financeiro **cancelou** a demanda, o serviço **volta a "A pagar"**: peça de novo.
+**O "A pagar" não baixou depois de pedir o pagamento.** O contador baixa quando o pedido **nasce** como cartão no Financeiro. Se o selo do serviço diz **situação não lida**, a tela não conseguiu ler o cartão: clique em **Atualizar**. Se o Financeiro **devolveu** o pedido (veja o motivo no cartão) ou ele foi cancelado, o serviço **volta a "A pagar"**: corrija e peça de novo.
 
-**Pedi o pagamento do prestador errado.** Fale com o Financeiro para **cancelar a demanda**; o serviço volta a "A pagar" e você pede de novo, já com o prestador certo.
+**Pedi o pagamento do prestador errado.** Cancele o pedido (cartão em **Solicitado**, na aba **Pagamentos de terceiros** do Financeiro) ou peça ao Financeiro que o **devolva**; o serviço volta a "A pagar" e você pede de novo, já com o prestador certo.
 
 **Cancelei por engano.** O cancelado **não volta**: peça o serviço de novo. O pedido antigo continua no filtro **Cancelados**, com o motivo.
 

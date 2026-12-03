@@ -13,6 +13,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { bancoLicitacoes as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
+import { quantidadesDosItens } from './FormacaoCalculo';
+import { formacaoDaLicitacao } from './FormacaoDaLicitacao';
+import { origemDaFormacao, textoDaColagemDaFormacao } from './ContratosItens';
 import type {
   AvisoDoEmpenho, Empenho, Entrega, EntradaDoHistoricoDaEntrega, EntradaDoHistoricoDoEmpenho, ItemDoInstrumento, LinhaDaEntrega, LinhaDoEmpenho, ResumoDeEntregas, ResumoDeSaldo,
 } from './ContratosItens';
@@ -145,6 +148,29 @@ export async function gravarItens(instrumentoId: string, itens: Record<string, u
   const r: any = data;
   if (!r || r.ok !== true) return { ok: false, erro: String(r?.erro || semResposta), codigo: r?.codigo, reler: !!r?.reler };
   return { ok: true, semMudanca: !!r.sem_mudanca, novos: Number(r.novos) || 0, alterados: Number(r.alterados) || 0, retirados: Number(r.retirados) || 0, reativados: Number(r.reativados) || 0 };
+}
+
+/** O que a leitura da formação de preço devolve para a janela: as linhas prontas para conferir, ou o motivo de não haver (`tom` diz se foi erro de leitura ou só falta de formação com itens). */
+export type LeituraDaFormacao =
+  | { ok: true; texto: string; total: number; origem: string }
+  | { ok: false; tom: 'erro' | 'atencao'; erro: string };
+
+/**
+ * Lê a formação de preço da licitação e monta as linhas do edital para a janela "Puxar da formação de preço" (as regras estão em `ContratosItens.ts`; a escolha da formação, em `FormacaoDaLicitacao.ts`).
+ * Só lê: nada é gravado aqui; quem grava é a janela, pelo mesmo `gravarItens` da colagem. Leitura recusada diz que foi recusada, nunca "sem formação".
+ */
+export async function lerItensDaFormacao(licitacaoId: string): Promise<LeituraDaFormacao> {
+  try {
+    const { formacao, erro } = await formacaoDaLicitacao(licitacaoId);
+    if (erro) return { ok: false, tom: 'erro', erro: `Não foi possível ler a Formação de Preço: ${explicarErroDoBanco(erro)}` };
+    if (!formacao || formacao.itens.length === 0) {
+      return { ok: false, tom: 'atencao', erro: 'Esta licitação não tem Formação de Preço com itens para puxar. Cadastre os itens com "Colar lista de itens" ou "Adicionar item".' };
+    }
+    const { texto, total } = textoDaColagemDaFormacao(quantidadesDosItens(formacao.itens, formacao.parametros_globais));
+    return { ok: true, texto, total, origem: origemDaFormacao(formacao) };
+  } catch (e) {
+    return { ok: false, tom: 'erro', erro: `Não foi possível ler a Formação de Preço: ${explicarErroDoBanco(e)}` };
+  }
 }
 
 function lerResultadoDoEmpenho(data: unknown): ResultadoDoEmpenho {

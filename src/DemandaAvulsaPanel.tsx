@@ -1306,7 +1306,9 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
   const campos = camposDoSetor(setorAlvo);
   // 05/11/2026: na demanda para vários setores o formulário olhava só o primeiro marcado (`setorAlvo`); com Comercial + Financeiro o quadro do pagamento não aparecia e a parte do Financeiro
   // seria gravada com o pedido vazio. O pagamento vale para QUALQUER setor marcado que o peça, e é validado uma vez só.
-  const pedePagamento = setoresAlvo.some((s: string) => camposDoSetor(s).pagamento);
+  // 02/12/2026: o pedido de pagamento a terceiro saiu da Nova Demanda (decidido com o usuário): nasce só em Serviços de terceiros e vive no quadro "Pagamentos de terceiros" do Financeiro.
+  // A demanda antiga que já tem o quadro de pagamento continua mostrando-o no detalhe (`camposSetor.pagamento`); a nova nunca o leva.
+  const pedePagamento = false;
   useEffect(() => { if (campos.centroCusto && !centros.length) fetchCentrosCusto().then(setCentros); }, [campos.centroCusto]);
   const nomeCentro = (id: string | null) => {
     const c = centros.find((x) => x.id === id);
@@ -1405,7 +1407,7 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
         centro_custo_id: cs.centroCusto ? centroCustoId : null, centro_custo: cs.centroCusto ? nomeCentro(centroCustoId) : null,
         pintura: cs.pintura ? !!pintura.pintura : false,
         pintura_tipo: cs.pintura && pintura.pintura ? (pintura.pintura_tipo || '').trim() || null : null,
-        ...(cs.pagamento ? { pagamento_terceiro: pagamentoParaGravar(pagamento) } : {}),   // a coluna só vai na demanda do Financeiro
+        ...(cs.pagamento && pedePagamento ? { pagamento_terceiro: pagamentoParaGravar(pagamento) } : {}),   // desde 02/12/2026 nenhuma demanda nova leva o pagamento (ver `pedePagamento`)
       };
       if (composta) { parte.etapas = []; parte.responsavel_nome = null; parte.responsavel_email = null; parte.prazo = etapas[0].prazo ? dateToISO(etapas[0].prazo) : null; }
       const { data: n, error: erroParte } = await supabase.from('demandas_avulsas').insert([parte as DemandaAvulsaIns]).select('id,setor').single();

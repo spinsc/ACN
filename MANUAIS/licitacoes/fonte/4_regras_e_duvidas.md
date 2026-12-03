@@ -18,6 +18,7 @@
 |---|---|
 | Cadastrar o instrumento | **Tipo**, **Número**, **Empresa que fatura** e **Fim da vigência** (não antes do início); a licitação precisa estar **Vencida** |
 | Adicionar item | **Quantidade registrada** (até 3 casas) e **Descrição** |
+| Puxar da formação de preço | A licitação ter uma **Formação de Preço com itens**; a lista abre na janela da colagem e vale a mesma conferência (a leitura que falhar avisa em vermelho e não abre nada) |
 | Retirar item | Nenhum empenho **ativo** usa o item |
 | Registrar empenho | **Número do empenho (NE)**; na ata, a **Forma** (e o **órgão**, se for participante ou adesão); ao menos um item com quantidade maior que zero; **quantidade dentro do saldo** (a adesão não entra nessa conta); data limite **não antes** do dia em que recebemos o empenho |
 | Cancelar empenho | **Motivo** (5 letras ou mais) e **nenhuma entrega nem nota ativa** nele |
@@ -42,6 +43,10 @@ A regra desta tela é **nunca dizer "não tem nada" quando, na verdade, não con
 ## Dúvidas comuns
 
 **A licitação não aparece em "A cadastrar".** Só entram as licitações com status **Vencida** e **sem nenhum instrumento**. Se ela está em outra fase, ainda não é a hora; se já tem ata ou contrato, está em **Cadastrados** (e o quadro **Atas e contratos** da janela da licitação a mostra). Para um **segundo** instrumento da mesma licitação, use **Outro instrumento desta licitação** na página do primeiro.
+
+**A licitação vencida continua em Processos?** Sim. Ela aparece lá com o status **Vencida** (chip **Vencida**) e o setor segue trabalhando nela por lá; a aba **Contratos e Atas** cuida só do contrato que veio dela.
+
+**O botão "Puxar da formação de preço" avisa que não há formação.** A licitação não tem Formação de Preço ligada, ou a formação não tem itens. Cadastre os itens com **Colar lista de itens** ou **Adicionar item**. Se a faixa for vermelha ("Não foi possível ler a Formação de Preço"), a leitura falhou: tente de novo em instantes.
 
 **Cadastrei a ata e a licitação "travou".** É o esperado: com instrumento, a licitação **não volta de fase e não é excluída**, e a empresa, o prazo e o fluxo de entrega passam a valer pelo instrumento. Para corrigir, encerre o instrumento ou peça ao Admin.
 

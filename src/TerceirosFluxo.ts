@@ -2,7 +2,8 @@
 // Tudo aqui é conta pura, sem tela e sem banco, no modelo de ViagemFluxo.ts (as colunas, os passos que cada pessoa pode dar e o porquê quando não pode).
 // Quem confere de verdade é o banco: as funções `terceiros_*` repetem estas regras (`terceiros_pode_mexer` e `terceiros_pode_marcar_data`) e recusam o que a tela deixasse passar;
 // a tela só deixa de oferecer o botão que o banco recusaria. Por isso `podeMexerNoServico` e `podeMarcarData` têm de andar juntos com o SQL (supabase/sql/terceiros_servicos_t1.sql).
-import { ehAdminOuGerente } from './utils/permissoes';
+import { ehAdminOuGerente, temPermissaoDeTerceiros } from './utils/permissoes';
+import type { PermissaoDeTerceiros } from './utils/permissoes';
 import { combinaBusca } from './SearchUtils';
 import { lerValorDigitado } from './LerValor';
 import type { TipoDeServico, PrestadorDeTerceiros, OndeSeFaz } from './TerceirosModelo';
@@ -188,17 +189,21 @@ export const veValores = (u: any): boolean => u?.ver_valores !== false;
 
 const foiPedidoPor = (u: any, s: Pick<ServicoDeTerceiro, 'solicitante_id'>): boolean => !!(u?.id && s?.solicitante_id && String(s.solicitante_id) === String(u.id));
 
-/** Altera os dados, dá como realizado, reabre e cancela: diretoria, quem pediu e, nos tipos da Adaptação, a Adaptação. */
-export function podeMexerNoServico(u: any, s: Pick<ServicoDeTerceiro, 'solicitante_id'>, tipo: Pick<TipoDeServico, 'quem_marca_data'> | null | undefined): boolean {
+/** Altera os dados, dá como realizado, reabre e cancela: diretoria, quem pediu e, nos tipos da Adaptação, a Adaptação.
+ *  02/12/2026: `acao` diz qual permissão fina (Admin → Usuários) também vale para esta conta: realizar (dar como realizado e reabrir), cancelar, editar (alterar dados e anexos),
+ *  pagamento (pedir o pagamento) e saida (ligar a saída da Vistoria). Sem `acao` vale só a regra de sempre. O banco repete: `terceiros_pode_mexer(…, perm)`. */
+export function podeMexerNoServico(u: any, s: Pick<ServicoDeTerceiro, 'solicitante_id'>, tipo: Pick<TipoDeServico, 'quem_marca_data'> | null | undefined, acao?: PermissaoDeTerceiros): boolean {
   if (!u) return false;
   if (ehDaDiretoria(u)) return true;
   if (foiPedidoPor(u, s)) return true;
+  if (acao && temPermissaoDeTerceiros(u, acao)) return true;
   return tipo?.quem_marca_data === 'adaptacao' && ehDaAdaptacao(u);
 }
-/** Marca, muda e tira a data: nos tipos da Adaptação só ela (e a diretoria), mesmo que o Comercial tenha pedido; nos outros, quem pediu (e a diretoria). */
+/** Marca, muda e tira a data: nos tipos da Adaptação só ela (e a diretoria), mesmo que o Comercial tenha pedido; nos outros, quem pediu (e a diretoria). Mais quem recebeu a permissão "agendar" (02/12/2026). */
 export function podeMarcarData(u: unknown, s: Pick<ServicoDeTerceiro, 'solicitante_id'>, tipo: Pick<TipoDeServico, 'quem_marca_data'> | null | undefined): boolean {
   if (!u) return false;
   if (ehDaDiretoria(u)) return true;
+  if (temPermissaoDeTerceiros(u, 'agendar')) return true;
   if (tipo?.quem_marca_data === 'adaptacao') return ehDaAdaptacao(u);
   return foiPedidoPor(u, s);
 }
@@ -207,7 +212,7 @@ export function podeMarcarData(u: unknown, s: Pick<ServicoDeTerceiro, 'solicitan
 export const explicacaoDeQuemMarcaOData = (tipo: Pick<TipoDeServico, 'quem_marca_data' | 'nome'> | null | undefined): string =>
   (tipo?.quem_marca_data === 'adaptacao'
     ? `Em ${String(tipo.nome || 'este tipo').toLowerCase()} quem marca o dia com o prestador é a Adaptação (ou um gerente). O pedido espera em "A definir" com a data que foi desejada.`
-    : 'Só quem pediu o serviço, os gerentes e o Admin marcam o dia.');
+    : 'Só quem pediu o serviço, os gerentes, o Admin e quem recebeu a permissão de agendar serviços marcam o dia.');
 
 // ═══ OS PASSOS (o modelo é movimentosDaViagem, de ViagemFluxo.ts) ═════════════════════════════════════════════════════════════════════════════════
 export type AcaoDoServico = 'agendar' | 'reagendar' | 'realizar' | 'voltar_a_definir' | 'reabrir' | 'cancelar' | 'pedir_pagamento';
@@ -227,19 +232,20 @@ export function movimentosDoServico(s: ServicoDeTerceiro, tipo: TipoDeServico | 
   if (!s) return l;
   // o serviço de uma ordem montada ou enviada anda com a ordem (T4): sem passo individual; quem mexe é a janela da ordem
   if (estaEmOrdemAtiva(s)) return l;
-  const mexe = podeMexerNoServico(u, s, tipo);
+  const realiza = podeMexerNoServico(u, s, tipo, 'realizar');   // dar como realizado e reabrir
+  const cancela = podeMexerNoServico(u, s, tipo, 'cancelar');
   const data = podeMarcarData(u, s, tipo);
   if (s.status === 'solicitado') {
     if (data) l.push({ acao: 'agendar', para: 'agendado', rotulo: 'Agendar (prestador, dia e período)', sentido: 'avanca', pedeMotivo: false, abreJanela: true });
-    if (mexe) l.push({ acao: 'realizar', para: 'realizado', rotulo: 'Dar como realizado', sentido: 'avanca', pedeMotivo: false, abreJanela: true });
-    if (mexe) l.push({ acao: 'cancelar', para: 'cancelado', rotulo: 'Cancelar o pedido', sentido: 'cancela', pedeMotivo: true, abreJanela: false, perigo: true });
+    if (realiza) l.push({ acao: 'realizar', para: 'realizado', rotulo: 'Dar como realizado', sentido: 'avanca', pedeMotivo: false, abreJanela: true });
+    if (cancela) l.push({ acao: 'cancelar', para: 'cancelado', rotulo: 'Cancelar o pedido', sentido: 'cancela', pedeMotivo: true, abreJanela: false, perigo: true });
   } else if (s.status === 'agendado') {
-    if (mexe) l.push({ acao: 'realizar', para: 'realizado', rotulo: 'Dar como realizado', sentido: 'avanca', pedeMotivo: false, abreJanela: true });
+    if (realiza) l.push({ acao: 'realizar', para: 'realizado', rotulo: 'Dar como realizado', sentido: 'avanca', pedeMotivo: false, abreJanela: true });
     if (data) l.push({ acao: 'reagendar', para: 'agendado', rotulo: 'Reagendar (outro dia, período ou prestador)', sentido: 'lateral', pedeMotivo: false, abreJanela: true });
     if (data) l.push({ acao: 'voltar_a_definir', para: 'solicitado', rotulo: 'Voltar para A definir (tira o dia marcado)', sentido: 'volta', pedeMotivo: true, abreJanela: false });
-    if (mexe) l.push({ acao: 'cancelar', para: 'cancelado', rotulo: 'Cancelar o serviço', sentido: 'cancela', pedeMotivo: true, abreJanela: false, perigo: true });
+    if (cancela) l.push({ acao: 'cancelar', para: 'cancelado', rotulo: 'Cancelar o serviço', sentido: 'cancela', pedeMotivo: true, abreJanela: false, perigo: true });
   } else if (s.status === 'realizado') {
-    if (mexe) l.push({ acao: 'reabrir', para: 'agendado', rotulo: 'Reabrir (volta para Agendado)', sentido: 'volta', pedeMotivo: true, abreJanela: false });
+    if (realiza) l.push({ acao: 'reabrir', para: 'agendado', rotulo: 'Reabrir (volta para Agendado)', sentido: 'volta', pedeMotivo: true, abreJanela: false });
   }
   return l;
 }
@@ -264,9 +270,9 @@ export function movimentoParaAColuna(s: ServicoDeTerceiro, tipo: TipoDeServico |
   const aqui = rotuloDaSituacao(s.status);
   const nome = rotuloDaSituacao(destino);
   if (s.status === 'cancelado') return { porque: 'O pedido cancelado não volta: peça o serviço de novo.' };
-  if (destino === 'cancelado') return { porque: 'Só quem pediu o serviço, os gerentes e o Admin cancelam o pedido.' };
+  if (destino === 'cancelado') return { porque: 'Só quem pediu o serviço, os gerentes, o Admin e quem recebeu a permissão de cancelar serviços cancelam o pedido.' };
   if (destino === 'agendado' && s.status === 'solicitado' && !podeMarcarData(u, s, tipo)) return { porque: explicacaoDeQuemMarcaOData(tipo) };
-  if (destino === 'realizado' && !podeMexerNoServico(u, s, tipo)) return { porque: 'Só quem pediu, a Adaptação (nos tipos dela), os gerentes e o Admin dão o serviço como realizado.' };
+  if (destino === 'realizado' && !podeMexerNoServico(u, s, tipo, 'realizar')) return { porque: 'Só quem pediu, a Adaptação (nos tipos dela), os gerentes, o Admin e quem recebeu a permissão de dar serviços como realizados dão o serviço como realizado.' };
   if (s.status === 'realizado' && destino === 'solicitado') return { porque: 'Daqui o serviço volta primeiro para "Agendado" (reabrir); depois pode voltar para "A definir".' };
   if (!todos.length) return { porque: `Você não pode mexer num serviço em "${aqui}".` };
   return { porque: `Daqui ("${aqui}") o serviço não vai direto para "${nome}". Use: ${todos.map(x => x.rotulo).join('; ')}.` };

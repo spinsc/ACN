@@ -178,6 +178,10 @@ export type Database = {
           justificativa_vencedora: string | null
           link_url: string | null
           motivo_descarte: string | null
+          motivo_devolucao: string | null
+          status_antes_devolucao: string | null
+          devolvida_em: string | null
+          corrigida_em: string | null
           numero_nf: string | null
           numero_oc: string | null
           numero_pedido: string | null
@@ -240,6 +244,10 @@ export type Database = {
           justificativa_vencedora?: string | null
           link_url?: string | null
           motivo_descarte?: string | null
+          motivo_devolucao?: string | null
+          status_antes_devolucao?: string | null
+          devolvida_em?: string | null
+          corrigida_em?: string | null
           numero_nf?: string | null
           numero_oc?: string | null
           numero_pedido?: string | null
@@ -302,6 +310,10 @@ export type Database = {
           justificativa_vencedora?: string | null
           link_url?: string | null
           motivo_descarte?: string | null
+          motivo_devolucao?: string | null
+          status_antes_devolucao?: string | null
+          devolvida_em?: string | null
+          corrigida_em?: string | null
           numero_nf?: string | null
           numero_oc?: string | null
           numero_pedido?: string | null
@@ -1361,6 +1373,8 @@ export type Database = {
           nome: string
           perfil: string | null
           permissoes_crm: string[] | null
+
+          permissoes_terceiros: string[] | null
           permissoes_rh: string[] | null
           pode_alterar_numero_op: boolean
           pode_aprovar_compra: boolean
@@ -1392,6 +1406,8 @@ export type Database = {
           nome: string
           perfil?: string | null
           permissoes_crm?: string[] | null
+
+          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
@@ -1423,6 +1439,8 @@ export type Database = {
           nome?: string
           perfil?: string | null
           permissoes_crm?: string[] | null
+
+          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean

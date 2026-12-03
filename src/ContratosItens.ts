@@ -194,6 +194,50 @@ export function payloadDaColagem(linhas: LinhaColada[], comValor: boolean): Reco
   });
 }
 
+// ── puxar os itens da formação de preço da licitação (01/12/2026, pedido do setor de Licitações) ──
+// O botão "Puxar da formação de preço" da aba "Itens e saldo" lê a formação de preço ligada à licitação (`FormacaoDaLicitacao.ts`, a mesma escolha da importação antiga do "Contrato e Entregas")
+// e põe os itens do EDITAL na janela da colagem, no mesmo formato, para a pessoa conferir e corrigir antes de adicionar (a conferência de repetidos e de quantidade é a da colagem).
+// O item do edital é o "Item" da formação, não o produto: um item pode ter vários produtos (a viatura leva a barra, a sirene, o rádio…) e a ata registra o ITEM. Preço não vem: o preço da ata
+// é o que ficou depois da disputa, e a formação guarda o da proposta; quem vê valores digita ou cola o preço de cada item.
+/** Um item do edital como a formação de preço o conhece (o que `quantidadesDosItens`, em FormacaoCalculo.ts, devolve). */
+export type ItemDoEditalNaFormacao = { lote: string; grupo: string; qtd: number; produtos: string[] };
+const PRODUTOS_NA_DESCRICAO = 3;
+
+/** O número do item no edital: o "Item 3" do nome do item da formação vale 3; com outro nome, vale a posição dele dentro do lote (1, 2, 3…). */
+export function numeroDoItemDaFormacao(grupo: string, posicaoNoLote: number): string {
+  const m = /^\s*item\s*0*(\d+)(?!\d)/i.exec(grupo);
+  return m ? m[1] : String(posicaoNoLote);
+}
+
+/** A descrição do item: o nome dele na formação e, depois do travessão, até 3 produtos (o repetido conta uma vez), com o lote na frente quando a formação tem mais de um. */
+export function descricaoDoItemDaFormacao(it: ItemDoEditalNaFormacao, variosLotes: boolean): string {
+  const produtos = [...new Set(it.produtos.map(p => p.trim()).filter(Boolean))];
+  const nomes = produtos.slice(0, PRODUTOS_NA_DESCRICAO).join(', ') + (produtos.length > PRODUTOS_NA_DESCRICAO ? '…' : '');
+  return `${variosLotes ? it.lote + ' › ' : ''}${it.grupo}${nomes ? ' — ' + nomes : ''}`.replace(/\s+/g, ' ').trim();
+}
+
+export type ColagemDaFormacao = { texto: string; total: number; variosLotes: boolean };
+/**
+ * Os itens do edital que a formação traz, uma linha por item no formato da colagem (Nº · Descrição · Unidade · Quantidade, separados por TAB), na ordem da formação. A unidade vem como "un"
+ * (a formação não guarda unidade) e a quantidade é a que a formação tem para o item (1 quando ela não diz): a pessoa confere com o edital antes de adicionar.
+ */
+export function textoDaColagemDaFormacao(itens: ItemDoEditalNaFormacao[]): ColagemDaFormacao {
+  const variosLotes = new Set(itens.map(i => i.lote)).size > 1;
+  const posicao = new Map<string, number>();
+  const linhas = itens.map(it => {
+    const n = (posicao.get(it.lote) ?? 0) + 1;
+    posicao.set(it.lote, n);
+    return [numeroDoItemDaFormacao(it.grupo, n), descricaoDoItemDaFormacao(it, variosLotes), 'un', qtdBR(it.qtd > 0 ? it.qtd : 1)].join('\t');
+  });
+  return { texto: linhas.join('\n'), total: linhas.length, variosLotes };
+}
+
+/** Qual formação foi lida, em palavras: a oficial (a marcada como vencedora), a finalizada mais recente ou, sem nenhuma das duas, a mais recente. */
+export function origemDaFormacao(f: { nome: string | null; versao: number | null; vencedora: boolean | null; status: string | null }): string {
+  const qual = f.vencedora ? 'a oficial desta licitação' : f.status === 'finalizada' ? 'nenhuma está marcada como oficial: a finalizada mais recente' : 'nenhuma está marcada como oficial nem finalizada: a mais recente';
+  return `formação "${(f.nome || 'sem nome').trim()}" v${f.versao || 1} (${qual})`;
+}
+
 // ── o saldo ──
 /** A chave do órgão: sem acento nem maiúscula e com os espaços juntos, a mesma conta que o banco faz para somar a adesão de um órgão só. */
 export const chaveDoOrgao = (o: string | null | undefined): string => semAcento(o).replace(/\s+/g, ' ').trim();

@@ -1,24 +1,32 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Admin › Feriados — dias sem contagem normal de tempo nas tarefas
 // Trabalhar num feriado exige hora extra aprovada (HorasExtras.tsx). Os nacionais
-// de 2026 e 2027 vêm cadastrados; a empresa inclui estaduais, municipais e pontes.
+// de 2026 e 2027 vêm cadastrados; a empresa inclui estaduais, municipais, pontes e,
+// desde 02/12/2026, PERÍODOS (férias coletivas, feriado prolongado, troca de feriado):
+// um feriado vai de uma data inicial até uma data final (FeriadosPeriodo.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react';
 import { bancoGeral as supabase } from './banco';
 import { confirmar } from './Feedback';
 import { Botao, Chips, Tag } from './Interface';
 import type { UsuarioLogado } from './UsuarioLogado';
+import {
+  ABRANGENCIAS, anosDosFeriados, diasDoFeriado, erroDoFeriado, feriadoParaGravar, feriadosDentroDoPeriodo, fimDoFeriado, textoDoPeriodo, tocaOAno,
+  type FeriadoLinha, type FormFeriado,
+} from './FeriadosPeriodo';
 
-const ABRANGENCIAS: Record<string, string> = { nacional: 'Nacional', estadual: 'Estadual', municipal: 'Municipal', ponte: 'Ponte (folga da empresa)' };
+type Feriado = FeriadoLinha & { id: string; nome: string; abrangencia: string };
 
 const usuarioLogado = () => { try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; } };
+const FORM_VAZIO: FormFeriado = { data: '', data_fim: '', nome: '', abrangencia: 'municipal' };
 
 export default function PainelFeriados({ currentUser }: { currentUser?: UsuarioLogado }) {
   const usuario = currentUser || usuarioLogado();
-  const [feriados, setFeriados] = useState<any[]>([]);
+  const [feriados, setFeriados] = useState<Feriado[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [ano, setAno] = useState(String(new Date().getFullYear()));
-  const [form, setForm] = useState({ data: '', nome: '', abrangencia: 'municipal' });
+  const [form, setForm] = useState<FormFeriado>(FORM_VAZIO);
+  const [editando, setEditando] = useState<string | null>(null);   // id do feriado que está sendo corrigido
   const [salvando, setSalvando] = useState(false);
 
   const carregar = async () => {
@@ -31,29 +39,39 @@ export default function PainelFeriados({ currentUser }: { currentUser?: UsuarioL
   useEffect(() => { carregar(); }, []);
 
   const anoAtual = new Date().getFullYear();
-  const anos = [...new Set([...feriados.map(f => String(f.data).slice(0, 4)), String(anoAtual), String(anoAtual + 1)])].sort();
-  const doAno = feriados.filter(f => String(f.data).startsWith(ano));
+  const anos = anosDosFeriados(feriados, [String(anoAtual), String(anoAtual + 1)]);
+  const doAno = feriados.filter(f => tocaOAno(f, ano));
 
-  const adicionar = async () => {
-    if (!form.data) { alert('Informe a data do feriado.'); return; }
-    if (!form.nome.trim()) { alert('Informe o nome do feriado.'); return; }
-    if (feriados.some(f => String(f.data).slice(0, 10) === form.data)) { alert('Já existe feriado cadastrado nessa data.'); return; }
+  const dentro = form.data && form.data_fim ? feriadosDentroDoPeriodo(form, feriados.filter(f => f.id !== editando)) : [];
+
+  const limpar = () => { setEditando(null); setForm(f => ({ ...FORM_VAZIO, abrangencia: f.abrangencia })); };
+
+  const salvar = async () => {
+    const erro = erroDoFeriado(form, feriados.filter(f => f.id !== editando));
+    if (erro) { alert(erro); return; }
+    const dados = feriadoParaGravar(form);
     setSalvando(true);
-    const { error } = await supabase.from('feriados').insert({
-      data: form.data, nome: form.nome.trim(), abrangencia: form.abrangencia, criado_por_nome: usuario?.nome || null,
-    });
+    const { error } = editando
+      ? await supabase.from('feriados').update(dados).eq('id', editando)
+      : await supabase.from('feriados').insert({ ...dados, criado_por_nome: usuario?.nome || null });
     setSalvando(false);
-    if (error) { alert('Não foi possível adicionar o feriado: ' + error.message); return; }
-    alert(`Feriado adicionado: ${form.nome.trim()}.`);
+    if (error) { alert(`Não foi possível ${editando ? 'salvar o feriado' : 'adicionar o feriado'}: ` + error.message); return; }
+    alert(editando ? `Feriado atualizado: ${dados.nome}.` : `Feriado adicionado: ${dados.nome}.`);
     setAno(form.data.slice(0, 4));
-    setForm({ data: '', nome: '', abrangencia: form.abrangencia });
+    limpar();
     carregar();
   };
 
-  const remover = async (f: any) => {
-    if (!await confirmar(`Remover o feriado "${f.nome}" (${new Date(f.data + 'T12:00:00').toLocaleDateString('pt-BR')})? Nesse dia o tempo das tarefas volta a contar normalmente.`)) return;
+  const editar = (f: Feriado) => {
+    setEditando(f.id);
+    setForm({ data: String(f.data).slice(0, 10), data_fim: f.data_fim ? String(f.data_fim).slice(0, 10) : '', nome: f.nome, abrangencia: f.abrangencia });
+  };
+
+  const remover = async (f: Feriado) => {
+    if (!await confirmar(`Remover "${f.nome}" (${textoDoPeriodo(f)})? ${diasDoFeriado(f) > 1 ? 'Nesses dias' : 'Nesse dia'} o tempo das tarefas volta a contar normalmente.`)) return;
     const { error } = await supabase.from('feriados').delete().eq('id', f.id);
     if (error) { alert('Não foi possível remover o feriado: ' + error.message); return; }
+    if (editando === f.id) limpar();
     alert('Feriado removido.');
     carregar();
   };
@@ -64,23 +82,35 @@ export default function PainelFeriados({ currentUser }: { currentUser?: UsuarioL
       <div className="sec-hdr"><span>Feriados</span></div>
       <div className="sec-body acn-fraco acn-fer-ajuda">
         Nesses dias o tempo das tarefas não conta como horário normal: trabalhar exige hora extra aprovada pelo gestor.
-        Os feriados nacionais de 2026 e 2027 já vêm cadastrados; inclua os estaduais, municipais e as pontes em que a empresa folga.
+        Os feriados nacionais de 2026 e 2027 já vêm cadastrados; inclua os estaduais, municipais, as pontes e os períodos em que a empresa folga
+        (férias coletivas, feriado prolongado). Para um período, preencha a data final; para um dia só, deixe-a em branco.
+        Para trocar um feriado de dia, corrija a data dele (ou remova e cadastre o novo).
       </div>
       <div className="acn-filtros acn-fer-form">
-        <div><label className="acn-label">Data</label>
+        <div><label className="acn-label">{form.data_fim ? 'De' : 'Data'}</label>
           <input type="date" className="acn-input" value={form.data} onChange={e => setForm(f => ({ ...f, data: e.target.value }))} /></div>
+        <div><label className="acn-label">Até (período)</label>
+          <input type="date" className="acn-input" value={form.data_fim} min={form.data || undefined} onChange={e => setForm(f => ({ ...f, data_fim: e.target.value }))} /></div>
         <div className="acn-fer-nome"><label className="acn-label">Nome</label>
-          <input className="acn-input" value={form.nome} placeholder="Ex.: Aniversário de Blumenau"
+          <input className="acn-input" value={form.nome} placeholder="Ex.: Férias coletivas de fim de ano"
             onChange={e => setForm(f => ({ ...f, nome: e.target.value }))} /></div>
         <div><label className="acn-label">Tipo</label>
           <select className="acn-input" value={form.abrangencia} onChange={e => setForm(f => ({ ...f, abrangencia: e.target.value }))}>
             {Object.entries(ABRANGENCIAS).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
           </select></div>
-        <Botao variante="primario" disabled={salvando} onClick={adicionar}>{salvando ? 'Salvando…' : 'Adicionar feriado'}</Botao>
+        <Botao variante="primario" disabled={salvando} onClick={salvar}>
+          {salvando ? 'Salvando…' : editando ? 'Salvar alteração' : form.data_fim ? 'Adicionar período' : 'Adicionar feriado'}
+        </Botao>
+        {editando && <Botao variante="secundario" disabled={salvando} onClick={limpar}>Cancelar</Botao>}
       </div>
+      {dentro.length > 0 && (
+        <div className="sec-body acn-fraco acn-fer-ajuda">
+          Este período passa por: {dentro.map(o => `${o.nome} (${textoDoPeriodo(o)})`).join("; ")}. Eles continuam cadastrados.
+        </div>
+      )}
       <div className="acn-filtros">
         <Chips rotulo="Ano" ativo={ano} onChange={setAno}
-          itens={anos.map(a => ({ id: a, rotulo: a, contagem: feriados.filter(f => String(f.data).startsWith(a)).length }))} />
+          itens={anos.map(a => ({ id: a, rotulo: a, contagem: feriados.filter(f => tocaOAno(f, a)).length }))} />
       </div>
       <div className="sec-body acn-fer-tabela">
         {carregando ? <div className="acn-empty">Carregando…</div> : doAno.length === 0 ? (
@@ -90,13 +120,17 @@ export default function PainelFeriados({ currentUser }: { currentUser?: UsuarioL
             <thead><tr><th>Data</th><th>Feriado</th><th>Tipo</th><th>Ações</th></tr></thead>
             <tbody>
               {doAno.map(f => {
+                const periodo = fimDoFeriado(f) !== String(f.data).slice(0, 10);
                 const dia = new Date(String(f.data).slice(0, 10) + 'T12:00:00');
                 return (
                   <tr key={f.id}>
-                    <td className="acn-num acn-fer-data">{dia.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
+                    <td className="acn-num acn-fer-data">{periodo ? textoDoPeriodo(f) : dia.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
                     <td className="acn-forte">{f.nome}</td>
                     <td><Tag>{ABRANGENCIAS[f.abrangencia] || f.abrangencia}</Tag></td>
-                    <td><Botao variante="perigo-sec" pequeno onClick={() => remover(f)}>Remover</Botao></td>
+                    <td>
+                      <Botao variante="secundario" pequeno onClick={() => editar(f)}>Editar</Botao>{' '}
+                      <Botao variante="perigo-sec" pequeno onClick={() => remover(f)}>Remover</Botao>
+                    </td>
                   </tr>
                 );
               })}

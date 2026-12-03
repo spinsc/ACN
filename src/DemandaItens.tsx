@@ -155,7 +155,7 @@ export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categor
 }
 
 // ── Editor da lista de itens ─────────────────────────────────────────────────
-export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categoriaPreferida = '', dica = '', comValor = false, comFornecedor = false, comSetor = false, setorPadrao = 'Almoxarifado' }: { itens: ItemDemanda[]; onChange: (v: ItemDemanda[]) => void; titulo?: string; categoriaPreferida?: string; dica?: string; comValor?: boolean; comFornecedor?: boolean; comSetor?: boolean; setorPadrao?: string }) {
+export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categoriaPreferida = '', dica = '', comValor = false, comFornecedor = false, comSetor = false, setorPadrao = 'Almoxarifado', semRemover = false }: { itens: ItemDemanda[]; onChange: (v: ItemDemanda[]) => void; titulo?: string; categoriaPreferida?: string; dica?: string; comValor?: boolean; comFornecedor?: boolean; comSetor?: boolean; setorPadrao?: string; semRemover?: boolean }) {
   const [abertos, setAbertos] = useState<Record<number, boolean>>({});
   const set = (i: number, patch: Partial<ItemDemanda>) => onChange(itens.map((x, j) => j === i ? { ...x, ...patch } : x));
   // Telecom, T2 (22/10/2026): escolher um item do cadastro traz o "Quem separa" dele; sem marca no cadastro a linha volta a valer o padrão da venda (e some a marca do item anterior da linha)
@@ -201,7 +201,8 @@ export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categori
                 <CampoMoeda value={it.valor_unitario ?? ''} placeholder="R$ un." aria-label="Valor unitário" className="acn-input acn-dmi-val"
                   onChange={reais => set(i, { valor_unitario: reais })} />
               )}
-              <Botao variante="discreto" pequeno icone={mdiClose} onClick={() => remover(i)} title="Remover item" aria-label="Remover item" />
+              {/* 02/12/2026: com as cotações já lançadas a posição do item é a chave delas; quem tira um item usa "Cancelar item", que renumera as cotações (ComprasDevolucao.ts) */}
+              {!semRemover && <Botao variante="discreto" pequeno icone={mdiClose} onClick={() => remover(i)} title="Remover item" aria-label="Remover item" />}
             </div>
             <input value={it.descricao} onChange={e => set(i, { descricao: e.target.value })} placeholder="Descrição (opcional)" aria-label="Descrição do item"
               className="acn-input acn-dmi-desc" />

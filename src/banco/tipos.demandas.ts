@@ -29,6 +29,8 @@ export type Database = {
           nome: string
           perfil: string | null
           permissoes_crm: string[] | null
+
+          permissoes_terceiros: string[] | null
           permissoes_rh: string[] | null
           pode_alterar_numero_op: boolean
           pode_aprovar_compra: boolean
@@ -60,6 +62,8 @@ export type Database = {
           nome: string
           perfil?: string | null
           permissoes_crm?: string[] | null
+
+          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
@@ -91,6 +95,8 @@ export type Database = {
           nome?: string
           perfil?: string | null
           permissoes_crm?: string[] | null
+
+          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
@@ -317,6 +323,14 @@ export type Database = {
       pcp_pedidos_compra: {
         Row: {
           alerta_entrega_mencionado_em: string | null
+
+          motivo_devolucao: string | null
+
+          status_antes_devolucao: string | null
+
+          devolvida_em: string | null
+
+          corrigida_em: string | null
           centro_custo: string | null
           centro_custo_id: string | null
           codigo_antigo: string | null
@@ -379,6 +393,14 @@ export type Database = {
         }
         Insert: {
           alerta_entrega_mencionado_em?: string | null
+
+          motivo_devolucao?: string | null
+
+          status_antes_devolucao?: string | null
+
+          devolvida_em?: string | null
+
+          corrigida_em?: string | null
           centro_custo?: string | null
           centro_custo_id?: string | null
           codigo_antigo?: string | null
@@ -441,6 +463,14 @@ export type Database = {
         }
         Update: {
           alerta_entrega_mencionado_em?: string | null
+
+          motivo_devolucao?: string | null
+
+          status_antes_devolucao?: string | null
+
+          devolvida_em?: string | null
+
+          corrigida_em?: string | null
           centro_custo?: string | null
           centro_custo_id?: string | null
           codigo_antigo?: string | null

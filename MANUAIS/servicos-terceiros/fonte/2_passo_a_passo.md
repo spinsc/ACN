@@ -104,7 +104,7 @@ Estes passos aparecem em dois lugares: no menu **⋯** do cartão (os de voltar 
 
 **Todos pedem o motivo** (pelo menos 5 letras), que vai para o histórico. O **cancelado não volta**: se for preciso, peça o serviço de novo. Para ver os cancelados, use o filtro **Ver** (**Ativos**, **Cancelados** ou **Todos**) da barra de filtros.
 
-> **Atenção:** se o pagamento do serviço **já foi pedido ao Financeiro**, reabrir ou cancelar o serviço **não desfaz** a demanda do Financeiro: fale com o Financeiro para cancelar o pedido de pagamento primeiro.
+> **Atenção:** se o pagamento do serviço **já foi pedido ao Financeiro**, reabrir ou cancelar o serviço **não desfaz** o pedido no Financeiro: cancele antes o pedido de pagamento (quem pediu cancela o cartão na aba **Pagamentos de terceiros** do Financeiro, só enquanto ele está em **Solicitado**) ou fale com o Financeiro.
 
 ## Pedir o pagamento ao Financeiro
 
@@ -114,7 +114,7 @@ Estes passos aparecem em dois lugares: no menu **⋯** do cartão (os de voltar 
 
 **Quando usar:** com o serviço **Realizado** e o valor final **maior que zero**. É o que faz o contador **A pagar** baixar.
 
-> **Dica (pagamento por período, uma nota só):** o prestador que recebe por semana, quinzena ou mês emite **uma nota** com vários serviços, de várias OPs. Na **Lista** (ou no cartão do **Quadro**) **marque a caixinha** de cada serviço da nota (na Lista, a caixa do cabeçalho marca todos os que estão na tela) e clique em **Pedir pagamento dos marcados**, na barra que aparece embaixo. Só se marcam serviços **realizados, com valor final e sem pedido**; o pedido é de **um prestador só** (a barra diz o que impede) e **as OPs não precisam estar concluídas nos outros setores**: basta o serviço estar realizado. A janela lista os serviços por OP, tem o campo **Nº da nota fiscal** e abre **uma só demanda no Financeiro**, já ligada a cada OP.
+> **Dica (pagamento por período, uma nota só):** o prestador que recebe por semana, quinzena ou mês emite **uma nota** com vários serviços, de várias OPs. Na **Lista** (ou no cartão do **Quadro**) **marque a caixinha** de cada serviço da nota (na Lista, a caixa do cabeçalho marca todos os que estão na tela) e clique em **Pedir pagamento dos marcados**, na barra que aparece embaixo. Só se marcam serviços **realizados, com valor final e sem pedido**; o pedido é de **um prestador só** (a barra diz o que impede) e **as OPs não precisam estar concluídas nos outros setores**: basta o serviço estar realizado. A janela lista os serviços por OP, tem o campo **Nº da nota fiscal** e abre **um só cartão no Financeiro**, já ligado a cada OP.
 
 **Quem faz:** quem pode mexer no serviço. (O contador **A pagar** só aparece para quem vê valores.)
 
@@ -123,19 +123,19 @@ Estes passos aparecem em dois lugares: no menu **⋯** do cartão (os de voltar 
 1. Abra o serviço (ou o grupo de carros) e, na caixa **Pagamento ao prestador**, clique em **Pedir pagamento · R$ …**.
 2. A janela já vem preenchida: **Favorecido (quem recebe) \***, **CNPJ ou CPF** (do cadastro do prestador).
 3. Escolha o **Tipo de custo**, o **Vencimento \***, a **Forma de pagamento** e escreva os **Dados para pagar** (chave Pix, linha digitável do boleto, banco e conta) e as **Observações**.
-4. Se quiser, clique em **Anexar arquivos** e escolha a **nota fiscal**, a **planilha de controle** ou qualquer outro arquivo (até 10 arquivos de 20 MB; dá para tirar um da lista antes de pedir). Eles vão para a demanda do Financeiro, onde o Financeiro os abre.
+4. Anexe a **nota fiscal do prestador** no campo **Nota fiscal do prestador** (é o que o Financeiro precisa para pagar) e, se quiser, a **planilha de controle** ou outros arquivos no campo **Outros arquivos** (até 10 arquivos de 20 MB; dá para tirar um da lista antes de pedir). Os campos ficam no alto da janela, tanto no pedido de um serviço quanto no de vários marcados. Sem a nota fiscal o pedido **ainda sai**, mas a janela avisa em vermelho e o cartão chega ao Financeiro com o selo **Sem nota fiscal**.
 5. Clique em **Pedir ao Financeiro**.
 
-> **Atenção:** o pedido é gravado primeiro e os arquivos sobem em seguida. Se algum arquivo não subir, o pedido **fica feito** e o sistema mostra, em vermelho, quais arquivos faltaram: abra a demanda no Financeiro (aba Demandas) e anexe por lá.
+> **Atenção:** o pedido é gravado primeiro e os arquivos sobem em seguida. Se algum arquivo não subir, o pedido **fica feito** e o sistema mostra, em vermelho, quais arquivos faltaram: abra o cartão no Financeiro (aba **Pagamentos de terceiros**) e anexe por lá: a janela do cartão tem os botões **Anexar nota fiscal**, **Anexar comprovante** e **Anexar arquivo**.
 
 **O que acontece:**
 
-- Nasce **uma demanda no Financeiro**, já preenchida.
+- Nasce **um cartão na coluna Solicitado** do quadro **Pagamentos de terceiros** do Financeiro (não é mais uma demanda avulsa), já preenchido, com a nota fiscal e os outros arquivos.
 - **O valor nunca vem da tela:** o banco **soma os valores finais gravados** dos serviços do pedido.
 - **Um pedido por visita ou por ordem, de um prestador só.** Os carros de uma mesma visita entram juntos.
-- O serviço ganha o selo **Pagamento pedido**; quando o Financeiro conclui a demanda, vira **Pago**. Se a demanda for **cancelada**, o serviço **volta a "A pagar"** e dá para pedir de novo.
+- O serviço ganha o selo **Pagamento pedido**. O Financeiro leva o cartão por **Solicitado → Em análise → Programado → Pago**; quando ele chega a **Pago**, o serviço vira **Pago** sozinho em Serviços de terceiros, sem ninguém avisar. Se o Financeiro **devolver** o pedido (com o motivo, que fica no cartão) ou você **cancelá-lo**, o serviço **volta a "A pagar"** e dá para pedir de novo (corrija o que o motivo pediu).
 
-> **Atenção:** se o sistema **não conseguir ler** a situação da demanda do Financeiro, o selo vira o neutro **Pagamento pedido, situação não lida**. Ele **nunca** diz "a pagar" nem "pago" no escuro: a próxima leitura que der certo mostra a verdade.
+> **Atenção:** se o sistema **não conseguir ler** a situação do cartão no Financeiro, o selo vira o neutro **Pagamento pedido, situação não lida**. Ele **nunca** diz "a pagar" nem "pago" no escuro: a próxima leitura que der certo mostra a verdade.
 
 ## Anexar arquivo a um serviço (em qualquer etapa)
 

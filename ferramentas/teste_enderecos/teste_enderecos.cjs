@@ -184,7 +184,7 @@ const norm = (t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
 const UUID_INEXISTENTE = '00000000-0000-4000-8000-00000000f003';
 const FASE3 = [
   { tipo: 'licitacao', tela: 'licitacoes', nome: 'licitacoes', menu: 'Licitações', aba: 'Licitações · ACN', rotulo: 'a licitação', de: 'da licitação', contextoMencao: 'licitacao', abaMencao: 'licitacoes',
-    tabela: 'licitacoes', colunas: 'id,numero', filtro: 'numero=not.is.null&status=neq.Vencida', ordem: 'criado_em.desc', esperado: (r) => r.numero,   // L2 (30/11/2026): a Vencida saiu da lista de Processos (vive em Contratos e Atas), então o teste escolhe uma que está na lista
+    tabela: 'licitacoes', colunas: 'id,numero', filtro: 'numero=not.is.null', ordem: 'criado_em.desc', esperado: (r) => r.numero,
     janela: '.acn-lic-overlay.acn-lic-ov-card', titulo: '.acn-lic-cab-titulo', fechar: '.acn-lic-cab-acoes button[aria-label="Fechar"]', copiar: '.acn-lic-cab-acoes button[aria-label="Copiar o link desta licitação"]', acoes: '.acn-lic-cab-acoes' },
   { tipo: 'card', tela: 'crm', nome: 'crm', menu: 'Comercial / CRM', aba: 'Comercial / CRM · ACN', rotulo: 'o card', de: 'do card', contextoMencao: 'crm', abaMencao: 'crm',
     tabela: 'crm_oportunidades', colunas: 'id,titulo', filtro: 'titulo=not.is.null', ordem: 'criado_em.desc', esperado: (r) => r.titulo,
@@ -316,6 +316,7 @@ const instalarClipboardDeTeste = (page) => page.evaluateOnNewDocument(() => {
 let ROTAS = null;
 const FASE4 = [
   { id: 'compras', menu: 'Compras', rotulos: { pedidos: 'Requisições', fornecedores: 'Fornecedores' } },
+  { id: 'minhas_solicitacoes', menu: 'Minhas solicitações', rotulos: { solicitacoes: 'Solicitações', devolvidas: 'Devolvidas' } },
   { id: 'licitacoes', menu: 'Licitações', rotulos: { processos: 'Processos', contratos_atas: 'Contratos e Atas', relatorio: 'Relatório', recentes: 'Últimas visualizadas' } },   // L1 (30/11/2026): Relatório e Últimas visualizadas eram botões; L2 (30/11/2026): a aba Contratos e Atas
   { id: 'sac', menu: 'SAC', rotulos: { os: 'Ordens de Serviço', chamados_nfc: 'Chamados NFC', garantia: 'Garantia', cadastros: 'Cadastros' } },
   { id: 'formacao_precos', menu: 'Formação de preços', rotulos: { formacao: 'Formação de Preços', precos_formados: 'Preços Formados' } },
@@ -326,7 +327,7 @@ const FASE4 = [
   { id: 'chicotes', menu: 'Chicotes', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },
   { id: 'laboratorio', menu: 'Laboratório', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },
   { id: 'engenharia', menu: 'Engenharia', rotulos: { analise: 'Análise', desenvolvimento: 'Desenvolvimento', estruturas: 'Estruturas', horas: 'Horas/Tarefas' } },
-  { id: 'financeiro', menu: 'Financeiro', rotulos: { pendencias: 'Pendências', centros: 'Centros de custo', conciliacao: 'Conciliação bancária', kanban: 'Tarefas', custoop: 'Custo por OP', demandas: 'Demandas' } },
+  { id: 'financeiro', menu: 'Financeiro', rotulos: { pendencias: 'Pendências', pagamentos: 'Pagamentos de terceiros', centros: 'Centros de custo', conciliacao: 'Conciliação bancária', kanban: 'Tarefas', custoop: 'Custo por OP', demandas: 'Demandas' } },
   { id: 'marketing', menu: 'Marketing', rotulos: { opls: 'OPs Liberadas para Divulgação', pedidos: 'Pedidos de Registro' } },
   // o Telecom abre SOZINHO em "Separação e envio" quando há OP de rádio esperando na fila (TelecomTab: `esperando > 0`): depende dos dados de agora, então o teste aceita as duas aberturas
   { id: 'telecom', menu: 'Telecom', abreSozinhoEm: 'separacao', rotulos: { vendas: 'Vendas', separacao: 'Separação e envio', demandas: 'Análises e demandas' } },

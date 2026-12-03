@@ -1,0 +1,205 @@
+// Pagamentos de terceiros no Financeiro (pedido do usuário em 02/12/2026): o quadro em que o Financeiro organiza os pagamentos dos serviços de terceiros.
+// Os cartões nascem em Serviços de terceiros (botão "Pedir pagamento"), já com o prestador, o valor (somado pelo banco), a nota fiscal e os arquivos. Aqui o Financeiro leva cada um por
+// Solicitado → Em análise → Programado → Pago (ou Devolvido, com o motivo); quando o cartão chega a "Pago", o serviço passa sozinho para "Pago" lá (a coluna dele é derivada do cartão).
+// Quem grava é o banco (`terceiros_pagamento_mover`); a tela só mostra o que ele já confirmou e relê tudo quando alguém mexeu antes. Pago e devolvido ficam no quadro por 30 dias.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { mdiAccountOutline, mdiCalendarOutline, mdiLinkVariant, mdiPaperclip, mdiRefresh } from '@mdi/js';
+import Icone from './Icone';
+import { Botao, Chips, Faixa, Selo, hojeISO } from './Interface';
+import { confirmar, mostrarAviso, pedirTexto } from './Feedback';
+import { intervaloVisivel } from './IntervaloVisivel';
+import { useFiltroNoEndereco } from './FiltroNoEndereco';
+import { reaisDoServico, veValores } from './TerceirosFluxo';
+import { anexarAoPagamento, cancelarPedidoDePagamento, lerPagamentos, moverPagamento } from './PagamentosTerceirosDados';
+import { ModalDoPagamento, ModalDoPasso } from './PagamentosTerceirosJanelas';
+import {
+  COLUNAS_DO_QUADRO, FILTROS_DO_QUADRO, FRASE_DA_SITUACAO, dataBR, diasNaColuna, estaNaJanelaDoQuadro, ligacoesDoPedido, ordenarDaColuna, pagamentoCombinaComABusca, passaNoFiltro, passoAte,
+  resumoDosServicos, selosDoCartao, situacaoDe, somaDoValor, temArquivoDaNota,
+} from './PagamentosTerceiros';
+import type { AnexoDePagamento, Pagamento, PedidoDoPasso, SituacaoDoCartao } from './PagamentosTerceiros';
+import type { UsuarioLogado } from './UsuarioLogado';
+import './terceiros.css';
+
+const quandoNaColuna = (dias: number) => (dias === 0 ? 'hoje' : `há ${dias} dia${dias > 1 ? 's' : ''}`);
+const FILTROS_VALIDOS = FILTROS_DO_QUADRO.map(f => f.id);
+
+function Cartao({ p, anexos, anexosLidos, hoje, verValor, aoAbrir, aoComecar, aoTerminar }: {
+  p: Pagamento; anexos: AnexoDePagamento[]; anexosLidos: boolean; hoje: string; verValor: boolean; aoAbrir: (p: Pagamento) => void; aoComecar: (p: Pagamento) => void; aoTerminar: () => void;
+}) {
+  const selos = selosDoCartao(p, anexos, hoje, anexosLidos);
+  const ligacoes = ligacoesDoPedido(p);
+  const n = resumoDosServicos(p).length;
+  const movel = !['devolvido', 'cancelado'].includes(p.status);   // devolvido e cancelado não andam mais
+  return (
+    <div className={'acn-terc-card' + (movel ? ' arrastavel' : '')} data-pagamento={p.id} tabIndex={0} role="group" aria-label={`Pagamento ${p.numero}, ${p.favorecido}`}
+      draggable={movel}
+      onDragStart={e => { e.dataTransfer.setData('text/plain', p.id); e.dataTransfer.effectAllowed = 'move'; aoComecar(p); }}
+      onDragEnd={aoTerminar}
+      onClick={() => aoAbrir(p)}
+      onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) aoAbrir(p); }}>
+      <div className="acn-terc-card-cab">
+        <div className="acn-terc-card-id"><strong title={`Pagamento ${p.numero}`}>{p.favorecido}</strong></div>
+        <span className="acn-fraco">{p.numero}</span>
+      </div>
+      <p className="acn-terc-card-desc">{n} serviço{n === 1 ? '' : 's'}{p.nota_fiscal ? ` · NF ${p.nota_fiscal}` : ''}</p>
+      {ligacoes.length > 0 && <div className="acn-terc-card-lig" title={ligacoes.join(', ')}><Icone path={mdiLinkVariant} size={13} />{ligacoes.slice(0, 3).join(', ')}{ligacoes.length > 3 ? ` e mais ${ligacoes.length - 3}` : ''}</div>}
+      <div className="acn-terc-card-meta">
+        <span title="Vencimento"><Icone path={mdiCalendarOutline} size={13} />{p.vencimento ? `Vence ${dataBR(p.vencimento)}` : 'Sem vencimento'}</span>
+        <span title="Arquivos anexados"><Icone path={mdiPaperclip} size={13} />{anexosLidos ? `${anexos.length}` : '—'}</span>
+      </div>
+      {selos.length > 0 && <div className="acn-terc-card-selos">{selos.map((s, i) => <Selo key={i} familia={s.familia} title={s.dica}>{s.texto}</Selo>)}</div>}
+      <div className="acn-terc-card-pe">
+        <span title="Quem pediu"><Icone path={mdiAccountOutline} size={13} /> {p.solicitante_nome || '—'}</span>
+        <span title="Há quanto tempo está nesta coluna">{quandoNaColuna(diasNaColuna(p, hoje))}</span>
+        {verValor && <strong className="acn-terc-card-valor" title="Valor do pagamento">{reaisDoServico(p.valor)}</strong>}
+      </div>
+    </div>
+  );
+}
+
+export default function PagamentosTerceirosTab({ currentUser }: { currentUser: UsuarioLogado }) {
+  const hoje = hojeISO();
+  const verValor = veValores(currentUser);
+  const [pagamentos, setPagamentos] = useState<Pagamento[]>([]);
+  const [anexos, setAnexos] = useState<AnexoDePagamento[]>([]);
+  const [erro, setErro] = useState<string | null>(null);
+  const [erroDosAnexos, setErroDosAnexos] = useState<string | null>(null);
+  const [lido, setLido] = useState(false);
+  const [carregando, setCarregando] = useState(false);
+  const [busca, setBusca] = useState('');
+  const [filtro, setFiltro] = useFiltroNoEndereco({ tela: 'financeiro', chave: 'pagamento', padrao: 'todos', aba: 'pagamentos', validar: v => FILTROS_VALIDOS.includes(v) });
+  const [mostrarTudo, setMostrarTudo] = useState(false);
+  const [abertoId, setAbertoId] = useState<string | null>(null);
+  const [passo, setPasso] = useState<{ id: string; pede: Exclude<PedidoDoPasso, 'nada'>; para: SituacaoDoCartao } | null>(null);
+  const [soltarEm, setSoltarEm] = useState<string | null>(null);
+  const arrastando = useRef<Pagamento | null>(null);
+  const ocupado = useRef(false);
+  const montada = useRef(true);
+  useEffect(() => { montada.current = true; return () => { montada.current = false; }; }, []);   // o modo de desenvolvimento monta, desmonta e monta de novo: a marca precisa voltar a true
+
+  const ler = useCallback(async () => {
+    setCarregando(true);
+    const r = await lerPagamentos();
+    if (!montada.current) return;
+    setCarregando(false);
+    if (r.erro) { setErro(r.erro); return; }   // leitura recusada: mantém o que já tinha e diz (nunca "nenhum pagamento")
+    setErro(null); setErroDosAnexos(r.erroDosAnexos); setPagamentos(r.pagamentos);
+    if (!r.erroDosAnexos) setAnexos(r.anexos);
+    setLido(true);
+  }, []);
+  useEffect(() => { void ler(); const t = intervaloVisivel(() => { void ler(); }, 60000); return () => clearInterval(t); }, [ler]);
+
+  const anexosLidos = !erroDosAnexos;
+  const anexosDe = useMemo(() => {
+    const m = new Map<string, AnexoDePagamento[]>();
+    for (const a of anexos) { const l = m.get(a.pagamento_id); if (l) l.push(a); else m.set(a.pagamento_id, [a]); }
+    return m;
+  }, [anexos]);
+  const doCartao = (p: Pagamento) => anexosDe.get(p.id) || [];
+
+  const visiveis = useMemo(() => pagamentos.filter(p =>
+    estaNaJanelaDoQuadro(p, hoje, mostrarTudo || filtro === 'cancelados') && passaNoFiltro(p, doCartao(p), filtro, hoje, anexosLidos) && pagamentoCombinaComABusca(p, busca, '')),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [pagamentos, anexosDe, hoje, mostrarTudo, filtro, busca, anexosLidos]);
+
+  const colunas = filtro === 'cancelados' ? [{ id: 'cancelado' as SituacaoDoCartao, rotulo: 'Cancelados', ajuda: 'Pedidos cancelados por quem pediu.', vazia: 'Nenhum pedido cancelado.' }] : COLUNAS_DO_QUADRO;
+  const aberto = abertoId ? pagamentos.find(p => p.id === abertoId) || null : null;
+  const noPasso = passo ? pagamentos.find(p => p.id === passo.id) || null : null;
+  const emAberto = pagamentos.filter(p => ['solicitado', 'em_analise', 'programado'].includes(p.status));
+  const semNota = anexosLidos ? emAberto.filter(p => !temArquivoDaNota(doCartao(p))).length : null;
+
+  /** Grava o passo. Devolve a frase do erro (para a janela do passo mostrar) ou null quando deu certo. */
+  const gravarPasso = async (p: Pagamento, para: SituacaoDoCartao, dados: Record<string, string>, comprovantes: File[] = []): Promise<string | null> => {
+    if (ocupado.current) return 'Espere o passo anterior terminar.';
+    ocupado.current = true;
+    try {
+      const r = await moverPagamento(p.id, situacaoDe(p), para, dados);
+      if (!r.ok) {
+        if (r.reler) { await ler(); return `${r.erro.replace(/\s*Atualize a tela\.?\s*$/i, '')} O quadro já foi atualizado: confira onde o cartão está.`; }
+        return r.erro;
+      }
+      setPagamentos(l => l.map(x => (x.id === p.id ? r.dados : x)));
+      let aviso = `${p.numero} ${para === 'pago' ? 'pago: o serviço passa para "Pago" em Serviços de terceiros' : `foi para "${FRASE_DA_SITUACAO[para]}"`}.`;
+      if (comprovantes.length) {
+        const a = await anexarAoPagamento(p.id, comprovantes.map(arquivo => ({ arquivo, tipo: 'comprovante' as const })), currentUser?.nome);
+        if (a.falhas.length) aviso = `${aviso} Não foi possível anexar estes comprovantes: ${a.falhas.join('; ')}. Anexe pela janela do cartão.`;
+        await ler();
+      }
+      mostrarAviso(aviso, aviso.includes('Não foi possível') ? 'erro' : 'ok');
+      return null;
+    } finally { ocupado.current = false; }
+  };
+
+  /** Pede ao quadro para levar o cartão: grava direto quando o passo não pede nada, senão abre a janela do dado. */
+  const levar = (p: Pagamento, para: SituacaoDoCartao) => {
+    const via = passoAte(situacaoDe(p), para);
+    if (!via.pode) { mostrarAviso(via.porque, 'atencao'); return; }
+    if (via.pede === 'nada') { void gravarPasso(p, para, {}).then(e => { if (e) mostrarAviso(e, 'erro'); }); return; }
+    setPasso({ id: p.id, pede: via.pede, para });
+  };
+
+  const soltar = (e: React.DragEvent, coluna: SituacaoDoCartao) => {
+    e.preventDefault(); setSoltarEm(null);
+    const p = arrastando.current; arrastando.current = null;
+    if (p && situacaoDe(p) !== coluna) levar(p, coluna);
+  };
+
+  const cancelar = async (p: Pagamento) => {
+    const motivo = await pedirTexto(`Cancelar o pedido ${p.numero}? Diga o motivo (pelo menos 5 letras). O serviço volta a poder ser pedido de novo.`);
+    if (motivo === null) return;
+    if (motivo.trim().length < 5) { mostrarAviso('Diga o motivo do cancelamento (pelo menos 5 letras).', 'atencao'); return; }
+    if (!(await confirmar(`Cancelar o pedido de pagamento ${p.numero}?`))) return;
+    const r = await cancelarPedidoDePagamento(p.id, motivo.trim());
+    if (!r.ok) { mostrarAviso(r.erro, 'erro'); if (r.reler) await ler(); return; }
+    setPagamentos(l => l.map(x => (x.id === p.id ? r.dados : x)));
+    setAbertoId(null);
+    mostrarAviso(`Pedido ${p.numero} cancelado.`, 'ok');
+  };
+
+  return (
+    <div className="acn-pgt">
+      <div className="acn-pgt-barra">
+        <input className="acn-input acn-pgt-busca" type="search" placeholder="Buscar por favorecido, número, nota, OP, solicitante…" aria-label="Buscar pagamentos" value={busca} onChange={e => setBusca(e.target.value)} />
+        <Chips rotulo="Filtrar pagamentos" ativo={filtro} onChange={(id: string) => setFiltro(id || 'todos')} itens={FILTROS_DO_QUADRO} />
+        <label className="acn-pgt-tudo"><input type="checkbox" checked={mostrarTudo} onChange={e => setMostrarTudo(e.target.checked)} /> Mostrar tudo (pagos e devolvidos há mais de 30 dias)</label>
+        <Botao pequeno variante="secundario" icone={mdiRefresh} disabled={carregando} onClick={() => void ler()}>{carregando ? 'Atualizando…' : 'Atualizar'}</Botao>
+      </div>
+      {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => void ler()}>Tentar de novo</Botao>}>Não foi possível ler os pagamentos: {erro}. {lido ? 'O quadro mostra o que foi lido da última vez.' : ''}</Faixa>}
+      {!erro && erroDosAnexos && <Faixa tom="atencao">Não foi possível ler os arquivos dos pedidos ({erroDosAnexos}): os cartões dizem "Nota não conferida" em vez de "Sem nota fiscal".</Faixa>}
+      {lido && semNota !== null && semNota > 0 && filtro !== 'sem-nota' && (
+        <Faixa tom="erro" acao={<Botao pequeno onClick={() => setFiltro('sem-nota')}>Ver quais</Botao>}>{semNota} pedido{semNota === 1 ? '' : 's'} em aberto sem o arquivo da nota fiscal.</Faixa>
+      )}
+      {!lido && !erro && <p className="acn-terc-dica">Lendo os pagamentos…</p>}
+      {lido && (
+        <div className={'acn-terc-quadro' + (colunas.length >= 5 ? ' c5' : colunas.length === 1 ? ' c1' : '')}>
+          {colunas.map(col => {
+            const cartoes = ordenarDaColuna(visiveis.filter(p => situacaoDe(p) === col.id), col.id);
+            return (
+              <section key={col.id} className={'acn-terc-col' + (soltarEm === col.id ? ' alvo' : '')} data-coluna={col.id}
+                onDragOver={e => { e.preventDefault(); if (soltarEm !== col.id) setSoltarEm(col.id); }}
+                onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setSoltarEm(null); }}
+                onDrop={e => soltar(e, col.id)}>
+                <header className="acn-terc-col-cab" title={col.ajuda}><span>{col.rotulo}</span><em>{cartoes.length}{verValor && cartoes.length > 0 ? ` · ${reaisDoServico(somaDoValor(cartoes))}` : ''}</em></header>
+                <div className="acn-terc-col-corpo">
+                  {cartoes.map(p => (
+                    <Cartao key={p.id} p={p} anexos={doCartao(p)} anexosLidos={anexosLidos} hoje={hoje} verValor={verValor} aoAbrir={x => setAbertoId(x.id)}
+                      aoComecar={x => { arrastando.current = x; }} aoTerminar={() => { arrastando.current = null; setSoltarEm(null); }} />
+                  ))}
+                  {cartoes.length === 0 && <div className="acn-terc-col-vazia">{col.vazia}</div>}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+      {aberto && (
+        <ModalDoPagamento pagamento={aberto} anexosDaTela={doCartao(aberto)} hoje={hoje} verValor={verValor} currentUser={currentUser}
+          aoMover={para => { setAbertoId(null); levar(aberto, para); }} aoCancelar={() => void cancelar(aberto)} aoAnexou={() => void ler()} onClose={() => setAbertoId(null)} />
+      )}
+      {passo && noPasso && (
+        <ModalDoPasso pagamento={noPasso} pede={passo.pede} para={passo.para} hoje={hoje} onClose={() => setPasso(null)}
+          aoConfirmar={async (dados, comprovantes) => { const e = await gravarPasso(noPasso, passo.para, dados, comprovantes); if (!e) setPasso(null); return e; }} />
+      )}
+    </div>
+  );
+}

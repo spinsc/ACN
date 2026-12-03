@@ -219,11 +219,12 @@ export const ABAS_DAS_TELAS: Readonly<Record<string, QuadroDeAbas>> = {
   chicotes: { padrao: 'demandas', abas: ['demandas', 'relatorios'] },
   laboratorio: { padrao: 'demandas', abas: ['demandas', 'relatorios'] },
   engenharia: { padrao: 'desenvolvimento', abas: ['analise', 'desenvolvimento', 'estruturas', 'horas'], filhas: { horas: { padrao: 'tarefas', abas: ['tarefas', 'relatorio', 'extras', 'gerencial'] } } },
-  financeiro: { padrao: 'centros', abas: ['pendencias', 'centros', 'conciliacao', 'kanban', 'custoop', 'demandas'] },
+  financeiro: { padrao: 'centros', abas: ['pendencias', 'pagamentos', 'centros', 'conciliacao', 'kanban', 'custoop', 'demandas'] },
   marketing: { padrao: 'opls', abas: ['opls', 'pedidos'] },
   telecom: { padrao: 'demandas', abas: ['vendas', 'separacao', 'demandas'], filhas: { vendas: { padrao: 'quadro', abas: ['quadro', 'lista', 'perdas'] } } },
   sac: { padrao: 'os', abas: ['os', 'chamados_nfc', 'garantia', 'cadastros'] },
   compras: { padrao: 'pedidos', abas: ['pedidos', 'fornecedores'] },
+  minhas_solicitacoes: { padrao: 'solicitacoes', abas: ['solicitacoes', 'devolvidas'] },
   // Logística (26/11/2026, depois da V4d): a aba de sempre é o Histórico / Novo Registro (`#/logistica`); as outras três ganham endereço.
   logistica: { padrao: 'historico', abas: ['recebimento', 'historico', 'relatorio', 'fretes'] },
   // Fiscal (26/11/2026, preparação do módulo fiscal): antes era uma página só; agora tem o Faturamento de sempre (`#/fiscal`), os Cadastros fiscais (com quatro visões de dentro) e o Conferidor de XML.

@@ -3,12 +3,14 @@
 // Dinheiro só com "Ver valores" (decisão de 30/11/2026): sem a permissão ficam as quantidades. Os itens e os empenhos chegam lidos da página (uma leitura só para as duas abas).
 // L3b (30/11/2026): a coluna "Entregue" diz quanto de cada item as entregas já levaram (de todos os empenhos ativos) e, embaixo, quanto do que foi empenhado ainda falta entregar.
 // L4a (30/11/2026): o aditivo de quantidade MEXE na quantidade registrada, então a coluna "Registrada" já mostra a quantidade de agora e, embaixo, o que veio do edital e o que os aditivos mudaram.
-import React, { useMemo, useState } from 'react';
-import { mdiPencilOutline, mdiPlaylistPlus, mdiPlus, mdiRefresh } from '@mdi/js';
+import React, { useMemo, useRef, useState } from 'react';
+import { mdiArrowDown, mdiPencilOutline, mdiPlaylistPlus, mdiPlus, mdiRefresh } from '@mdi/js';
 import { Botao, Chips, Faixa, Selo } from './Interface';
 import { CampoRotulado } from './CampoRotulado';
+import { mostrarAviso } from './Feedback';
 import { fmtReais, type Instrumento } from './ContratosAtas';
-import { ModalColarItens, ModalDoItem } from './ContratosItensForm';
+import { ModalColarItens, ModalDoItem, type ColagemInicial } from './ContratosItensForm';
+import { lerItensDaFormacao } from './ContratosItensDados';
 import { entregasPorItem } from './ContratosEntregas';
 import { aditivosPorItem, textoDosAditivosDoItem, type Aditivo } from './ContratosAditivos';
 import {
@@ -37,6 +39,10 @@ export function ContratosItensTab({ instrumento, itens, empenhos, aditivos, verV
   const [mostrar, setMostrar] = useState<'ativos' | 'retirados' | 'todos'>('ativos');
   const [itemAberto, setItemAberto] = useState<ItemDoInstrumento | 'novo' | null>(null);
   const [colando, setColando] = useState(false);
+  // 01/12/2026 (pedido do setor): "Puxar da formação de preço" lê a formação ligada à licitação e abre a janela da colagem já com os itens do edital (`daFormacao` = as linhas e de onde vieram)
+  const [daFormacao, setDaFormacao] = useState<ColagemInicial | null>(null);
+  const [lendoFormacao, setLendoFormacao] = useState(false);
+  const emAcao = useRef(false);   // dois cliques seguidos no mesmo instante: o estado só muda depois do desenho
 
   const ordenados = useMemo(() => ordenarItens(itens), [itens]);
   const contas = useMemo(() => contasDosItens(ordenados, empenhos), [ordenados, empenhos]);
@@ -53,7 +59,23 @@ export function ContratosItensTab({ instrumento, itens, empenhos, aditivos, verV
   const filtrando = !!busca.trim() || mostrar !== 'ativos';
   const empenhadaDe = (id: string) => contas.find(c => c.item.id === id)?.empenhada ?? 0;
 
-  const depoisDeGravar = () => { setItemAberto(null); setColando(false); aoRecarregar(); };
+  const depoisDeGravar = () => { setItemAberto(null); setColando(false); setDaFormacao(null); aoRecarregar(); };
+
+  /** Lê a formação de preço da licitação e abre a janela da colagem já com os itens do edital; nada é gravado até a pessoa conferir e adicionar (a leitura que falha avisa em vermelho e não abre nada). */
+  const puxarDaFormacao = async () => {
+    if (emAcao.current) return;
+    emAcao.current = true; setLendoFormacao(true);
+    try {
+      const r = await lerItensDaFormacao(instrumento.licitacao_id);
+      if (!r.ok) { mostrarAviso(r.erro, r.tom); return; }
+      setDaFormacao({
+        titulo: 'Puxar da formação de preço',
+        frase: `Itens lidos da ${r.origem}. A quantidade de cada item é a que a formação tem (1, quando ela não diz): confira com o edital.`,
+        texto: r.texto,
+        aviso: ativos ? `${ehAta ? 'Esta ata' : 'Este contrato'} já tem ${ativos} ${ativos === 1 ? 'item' : 'itens'} na lista: os da formação serão ACRESCENTADOS, sem trocar nem apagar nenhum. Se o edital já foi cadastrado, não precisa puxar.` : undefined,
+      });
+    } finally { emAcao.current = false; setLendoFormacao(false); }
+  };
 
   return (
     <div className="acn-ct-aba-interna">
@@ -76,6 +98,7 @@ export function ContratosItensTab({ instrumento, itens, empenhos, aditivos, verV
           {filtrando && <Botao pequeno variante="discreto" onClick={() => { setBusca(''); setMostrar('ativos'); }}>Limpar filtros</Botao>}
           <div className="acn-ct-barra-acoes">
             <Botao pequeno variante="discreto" icone={mdiRefresh} onClick={aoRecarregar} title="Ler os itens de novo" aria-label="Ler os itens de novo" />
+            {podeEditar && <Botao pequeno icone={mdiArrowDown} onClick={puxarDaFormacao} disabled={lendoFormacao || carregando} title="Traz os itens do edital da formação de preço ligada a esta licitação, para você conferir antes de adicionar">{lendoFormacao ? 'Lendo a formação…' : 'Puxar da formação de preço'}</Botao>}
             {podeEditar && <Botao pequeno icone={mdiPlaylistPlus} onClick={() => setColando(true)}>Colar lista de itens</Botao>}
             {podeEditar && <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => setItemAberto('novo')}>Adicionar item</Botao>}
           </div>
@@ -147,6 +170,7 @@ export function ContratosItensTab({ instrumento, itens, empenhos, aditivos, verV
           aoSalvar={depoisDeGravar} aoReler={depoisDeGravar} aoFechar={() => setItemAberto(null)} />
       )}
       {colando && <ModalColarItens instrumento={instrumento} existentes={itens} verValores={verValores} aoSalvar={depoisDeGravar} aoFechar={() => setColando(false)} />}
+      {daFormacao && <ModalColarItens instrumento={instrumento} existentes={itens} verValores={verValores} inicial={daFormacao} aoSalvar={depoisDeGravar} aoFechar={() => setDaFormacao(null)} />}
     </div>
   );
 }

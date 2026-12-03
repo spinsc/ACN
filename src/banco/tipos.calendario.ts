@@ -74,6 +74,8 @@ export type Database = {
           nome: string
           perfil: string | null
           permissoes_crm: string[] | null
+
+          permissoes_terceiros: string[] | null
           permissoes_rh: string[] | null
           pode_alterar_numero_op: boolean
           pode_aprovar_compra: boolean
@@ -105,6 +107,8 @@ export type Database = {
           nome: string
           perfil?: string | null
           permissoes_crm?: string[] | null
+
+          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
@@ -136,6 +140,8 @@ export type Database = {
           nome?: string
           perfil?: string | null
           permissoes_crm?: string[] | null
+
+          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean

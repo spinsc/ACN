@@ -18,6 +18,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { bancoLicitacoes as supabase } from './banco';
 import { quantidadesDosItens } from './FormacaoCalculo';
+import { formacaoDaLicitacao } from './FormacaoDaLicitacao';
 import { UFS, soEnvio } from './FluxoEntrega';
 import NovaOpOsModal from './NovaOpOsModal';
 import { confirmar, mostrarAviso } from './Feedback';
@@ -147,21 +148,6 @@ export function EnderecosEntrega({ licitacaoId }: { licitacaoId?: any }) {
 // ═════════════════════════════════════════════════════════════════════════════
 // CONTRATO E ENTREGAS
 // ═════════════════════════════════════════════════════════════════════════════
-
-/** Formação de preço de onde importar os itens do edital: a vencedora; senão a
- *  finalizada mais recente; senão a mais recente. Devolve { formacao, erro }: leitura recusada NÃO é "sem formação". */
-async function formacaoDaLicitacao(licitacaoId: any) {
-  const { data: vinc, error: erroVinc } = await supabase.from('cotacoes_precos_vinculos').select('cotacao_id')
-    .eq('tipo', 'licitacao').eq('processo_id', licitacaoId);
-  if (erroVinc) return { formacao: null as any, erro: erroVinc };
-  const ids = (vinc || []).map(v => v.cotacao_id);
-  let q = supabase.from('cotacoes_precos').select('id,nome,versao,vencedora,status,itens,parametros_globais,criado_em');
-  q = ids.length ? q.or(`licitacao_id.eq.${licitacaoId},id.in.(${ids.join(',')})`) : q.eq('licitacao_id', licitacaoId);
-  const { data, error } = await q.order('criado_em', { ascending: false });
-  if (error) return { formacao: null, erro: error };
-  const lista = data || [];
-  return { formacao: lista.find(c => c.vencedora) || lista.find(c => c.status === 'finalizada') || lista[0] || null, erro: null };
-}
 
 /** Liga o pedido à OP que acabou de ser criada. Devolve { ok, erro }; "0 linhas" conta como falha: o pedido continuaria
  *  oferecendo "Gerar OP" e uma segunda OP seria criada para o mesmo pedido. */

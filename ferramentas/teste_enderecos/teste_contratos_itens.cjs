@@ -56,6 +56,19 @@ const STAMP_V = '2026-12-01T09:00:00.000001+00:00';   // o carimbo da configura�
 /** A chave que diz se duas notas são a mesma (a conta da função `licitacao_nota_chave` do banco, escrita de novo aqui de propósito: o teste não pode usar o código que está testando). */
 const chaveDaNotaDeMentira = (p) => { const x = String(p ?? '').trim(); return /^[0-9]+$/.test(x) ? (x.replace(/^0+/, '') || '0') : x.toLowerCase(); };
 
+/** Uma formação de preço como o banco a devolve (linhas de produto por item do edital; a quantidade de cada item mora em `lote_por_grupo`). A oficial de partida tem 3 itens, o primeiro com 2 produtos. */
+const formacaoDeMentira = (extra = {}) => ({
+  id: uuid(1001), nome: 'PE 12/2026 - Alfa', versao: 2, vencedora: true, status: 'finalizada', criado_em: '2026-11-10T12:00:00+00:00',
+  itens: [
+    { lote_nome: 'Lote 1', grupo_nome: 'Item 1', produto: 'Barra sinalizadora', qt: 1 },
+    { lote_nome: 'Lote 1', grupo_nome: 'Item 1', produto: 'Sirene', qt: 1 },
+    { lote_nome: 'Lote 1', grupo_nome: 'Item 2', produto: 'Rádio VHF', qt: 1 },
+    { lote_nome: 'Lote 1', grupo_nome: 'Item 3', produto: 'Kit de fixação', qt: 1 },
+  ],
+  parametros_globais: { lote_por_grupo: { 'Lote 1::Item 1': 10, 'Lote 1::Item 2': 1250, 'Lote 1::Item 3': 2.5 } },
+  ...extra,
+});
+
 async function lerBanco(tabela, qs) {
   const s = await crachaDeTeste();
   const r = await fetch(`${URL_BASE}/rest/v1/${tabela}?${qs}`, { headers: { apikey: ANON, Authorization: 'Bearer ' + s.access_token } });
@@ -103,6 +116,10 @@ function novoServidor({ veValores = true } = {}) {
       config: { vigencia_ativo: true, vigencia_dias: [60, 30, 7], entrega_ativo: true, entrega_dias: [15, 5], dias_apos: 15, sem_empenho_ativo: true, sem_empenho_dias: 60,
         pagamento_ativo: true, pagamento_tolerancia_dias: 0, atualizado_por_nome: null, atualizado_em: STAMP_V } },
     leiturasDosAvisos: 0, respostaDaProximaGravacaoDosAvisos: null, aoGravarAvisos: null, mencoes: [], simularMencoes: false,
+    /** 01/12/2026: o botão "Puxar da formação de preço" lê a formação ligada à licitação da ata (duas leituras REST: os vínculos e as formações, a mais recente primeiro, como o banco devolve).
+     *  `lista` = as formações (linhas como o banco as devolve), `semVinculos` = a licitação só está ligada pela coluna `licitacao_id` da formação, `falharVinculos` e `falharCotacoes` = a leitura devolve erro,
+     *  `pedidos` = o endereço de cada leitura (já decodificado) e `leituras` = quantas vezes cada uma foi feita */
+    formacao: { lista: [], semVinculos: false, falharVinculos: false, falharCotacoes: false, pedidos: [], leituras: { vinculos: 0, cotacoes: 0 } },
     instrumentos: [
       { ...base, id: ATA, licitacao_id: V[0].id, tipo: 'ata_srp', numero: '001/2026', orgao_gerenciador: 'Órgão Alfa Teste', empresa: 'ACN', vigencia_fim: dia(200), situacao: 'em_vigor',
         aceita_adesao: true, limite_adesao_pct: 50, limite_adesoes_total_x: 2, historico: [{ em: STAMP0, por: 'Fulano', acao: 'criado' }] },
@@ -227,6 +244,19 @@ function novoServidor({ veValores = true } = {}) {
       return { body: S.detalheDe((JSON.parse(r.postData() || '{}')).p_id) };
     }
     if (/\/rest\/v1\/rpc\/licitacao_instrumentos_saldos/.test(url)) return S.falharSaldos ? erro500 : { body: S.saldos() };
+    // 01/12/2026: as duas leituras do botão "Puxar da formação de preço". Só estas duas FORMAS de pedido contam e são respondidas: a página também lê vínculos e formações por conta própria ao abrir
+    // (a lista de licitações e o valor da formação), e essas seguem para o banco como sempre foi; o botão filtra os vínculos pela licitação (`processo_id=eq.`) e lê a formação com o nome e o dia
+    // em que foi criada (`criado_em`).
+    if (r.method() === 'GET' && /\/rest\/v1\/cotacoes_precos_vinculos\?/.test(url) && /processo_id=eq\./.test(url)) {
+      S.formacao.pedidos.push(decodeURIComponent(url.replace(/\+/g, ' '))); S.formacao.leituras.vinculos++;
+      if (S.formacao.falharVinculos) return erro500;
+      return { body: S.formacao.semVinculos || !S.formacao.lista.length ? [] : [{ cotacao_id: S.formacao.lista[0].id }] };
+    }
+    if (r.method() === 'GET' && /\/rest\/v1\/cotacoes_precos\?/.test(url) && /parametros_globais/.test(url) && /criado_em/.test(url)) {
+      S.formacao.pedidos.push(decodeURIComponent(url.replace(/\+/g, ' '))); S.formacao.leituras.cotacoes++;
+      // a mensagem é outra de propósito: o aviso vermelho com o MESMO texto não vira um segundo aviso, e o cenário P3 precisa distinguir as duas falhas
+      return S.formacao.falharCotacoes ? { status: 500, body: { ...erro500.body, message: 'falha simulada da leitura das formações' } } : { body: S.formacao.lista };
+    }
     const unico = /pgrst\.object/.test(r.headers().accept || '');
     if (/\/rest\/v1\/licitacao_instrumentos_valores\?/.test(url)) {
       const m = /[?&]instrumento_id=eq\.([0-9a-f-]{36})/i.exec(url);
@@ -832,6 +862,25 @@ const quantidadeDoItem = async (page, n, texto, dentro = '[role=dialog]') => {
 };
 // a pergunta (pedirTexto) põe o foco e seleciona o campo um instante DEPOIS de aparecer; digitar antes disso perdia as primeiras letras (a mão de gente não é tão rápida)
 const esperarPergunta = async (page) => { await page.waitForSelector('.acn-dialogo', { timeout: 10000 }); await espera(400); };
+
+// ── 01/12/2026: o que os cenários do botão "Puxar da formação de preço" usam ──
+const JANELA_PUXAR = '[role=dialog][aria-label="Puxar da formação de preço"]';
+const lerJanelaPuxar = (page) => page.evaluate((s) => {
+  const d = document.querySelector(s); if (!d) return null;
+  const n = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  return {
+    titulo: n((d.querySelector('.modal-title') || {}).innerText),
+    origem: n((d.querySelector('[data-teste="origem-da-lista"]') || {}).innerText),
+    aviso: n((d.querySelector('.acn-faixa.tom-atencao') || {}).innerText),
+    // (o rótulo sai em MAIÚSCULA pelo estilo da página: o teste lê o texto escrito no código, com `textContent`; e a linha de contagem é o `p` com `role=status`, não a faixa âmbar, que também o tem)
+    rotulo: n((d.querySelector('label') || {}).textContent),
+    texto: (d.querySelector('textarea') || {}).value,
+    status: n((d.querySelector('p[role=status]') || {}).innerText),
+    cabecalho: [...d.querySelectorAll('thead th')].map(th => n(th.textContent)),
+    linhas: [...d.querySelectorAll('tbody tr')].map(tr => ({ cls: tr.className, c: [...tr.children].map(td => n(td.innerText)) })),
+    botoes: [...d.querySelectorAll('.acn-modal-rodape button')].map(b => ({ t: n(b.innerText), off: b.disabled })),
+  };
+}, JANELA_PUXAR);
 const abrirEmpenho = (page) => clicarBotao(page, 'Registrar empenho', '.acn-ct-painel');
 const DIALOGO_EMPENHO = '[role=dialog][aria-label="Registrar empenho"]';
 const chamadas = (S, funcao) => S.chamadas.filter(c => c.funcao === funcao);
@@ -1080,7 +1129,7 @@ const semearDocumentos = (S) => {
     const fotos = require(process.env.FOTOS_MANUAL);
     V = fotos.licitacoesDeExemplo();
     await fotos.rodar({
-      novoServidor, semearEntregas, semearAditivos, semearNotas, semearDocumentos, cenario, abrirLink, abrirPagina, esperarPainel, clicarAbaDeDentro, abasDeDentro, clicarBotao, botoes, chips,
+      novoServidor, formacaoDeMentira, semearEntregas, semearAditivos, semearNotas, semearDocumentos, cenario, abrirLink, abrirPagina, esperarPainel, clicarAbaDeDentro, abasDeDentro, clicarBotao, botoes, chips,
       campo, digitar, escolher, valorDe, colar, quantidadeDoItem, esperarSumir, esperarTexto, abrirEntregas, abrirEmpenhoDaLista, abrirAditivoDaLista, abrirNotaDaLista, NOVA_NOTA, NOVO_ADITIVO,
       ATA, CONTRATO, eid, iid, gid, nid, did, aid, uuid, dia, br, STAMP_V, STAMP0, espera, esperarSistema, BASE, USUARIO_ADMIN, getV: () => V,
     });
@@ -1438,6 +1487,203 @@ const semearDocumentos = (S) => {
       confere('a página releu: 5 itens na lista e os dois novos aparecem com saldo igual à quantidade registrada', k[0].val === '5' && l.length === 5 && l.some(x => x.celulas[1] === 'Mangueira hidráulica' && x.celulas[3] === '12,5' && x.celulas[5] === '12,5') && l.some(x => x.celulas[1] === 'Pneu aro 15' && x.celulas[5] === '8'), JSON.stringify({ k: k[0], l: l.map(x => x.celulas.slice(0, 6)) }));
       await clicarAbaDeDentro(page, 'Histórico'); await espera(300);
       confere('o Histórico da ata diz que os itens mudaram', /ZZTESTE alterou os itens: item 5 adicionado; item 6 adicionado/.test(await page.$eval('.acn-ct-painel', e => e.innerText.replace(/\s+/g, ' '))));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  // 01/12/2026 (pedido do setor de Licitações): o botão "Puxar da formação de preço" da aba "Itens e saldo" lê a formação ligada à licitação da ata (a oficial; senão a finalizada mais recente; senão a
+  // mais recente) e abre a janela da colagem já com os itens do EDITAL (um por item da formação, com os produtos na descrição), para a pessoa conferir e adicionar. Os cenários P1 a P7 conferem o que a
+  // tela lê, mostra, grava e avisa. O que o banco decide (gravar os itens) é o mesmo da colagem e já tem o seu teste (S8).
+  {
+    const S = novoServidor();
+    S.formacao.lista = [
+      formacaoDeMentira({ id: uuid(1003), nome: 'PE 12/2026 - rascunho novo', versao: 3, vencedora: false, status: 'rascunho', criado_em: '2026-11-20T12:00:00+00:00',
+        itens: [{ lote_nome: 'Lote 1', grupo_nome: 'Item 1', produto: 'Produto do rascunho', qt: 1 }], parametros_globais: {} }),
+      formacaoDeMentira(),   // a oficial (vencedora)
+      formacaoDeMentira({ id: uuid(1002), nome: 'PE 12/2026 - antiga', versao: 1, vencedora: false, status: 'finalizada', criado_em: '2026-10-01T12:00:00+00:00' }),
+    ];
+    await cenario('P1 Puxar da formação de preço: lê a formação oficial, abre a janela com os itens do edital e nada é gravado antes de a pessoa conferir', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
+      const barra = await page.$$eval('.acn-ct-barra-acoes button', bs => bs.map(b => b.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean));
+      confere('a barra tem, nesta ordem, "Puxar da formação de preço", "Colar lista de itens" e "Adicionar item"', JSON.stringify(barra) === JSON.stringify(['Puxar da formação de preço', 'Colar lista de itens', 'Adicionar item']), JSON.stringify(barra));
+      await clicarBotao(page, 'Puxar da formação de preço', '.acn-ct-painel');
+      await page.waitForSelector(JANELA_PUXAR, { timeout: 20000 }); await espera(300);
+      const j = await lerJanelaPuxar(page);
+      confere('a janela tem o título e a frase de origem: a formação OFICIAL, com nome e versão, e a ordem das colunas (com o valor unitário opcional, para quem vê valores)',
+        !!j && j.titulo === 'Puxar da formação de preço' && /Itens lidos da formação "PE 12\/2026 - Alfa" v2 \(a oficial desta licitação\)\./.test(j.origem) && /Nº do item · Descrição · Unidade · Quantidade · Valor unitário \(opcional\)/.test(j.origem) && /Corrija o que for preciso/.test(j.origem), JSON.stringify(j && j.origem));
+      confere('o aviso em âmbar diz que a ata já tem 3 itens e que os da formação serão ACRESCENTADOS', !!j && /Esta ata já tem 3 itens na lista: os da formação serão ACRESCENTADOS, sem trocar nem apagar nenhum\./.test(j.aviso), JSON.stringify(j && j.aviso));
+      confere('o campo se chama "Itens da formação" e já vem com os 3 itens do edital: número, descrição com os produtos, unidade e quantidade (1.250 e 2,5 como a equipe escreve)',
+        !!j && j.rotulo === 'Itens da formação' && j.texto === ['1\tItem 1 — Barra sinalizadora, Sirene\tun\t10', '2\tItem 2 — Rádio VHF\tun\t1.250', '3\tItem 3 — Kit de fixação\tun\t2,5'].join('\n'), JSON.stringify(j && j.texto));
+      confere('a conferência diz "3 linhas prontas" e cada linha diz "Pronta" (sem repetida e sem erro)', !!j && j.status === '3 linhas prontas' && j.linhas.length === 3 && j.linhas.every(l => l.c[l.c.length - 1] === 'Pronta'), JSON.stringify(j && { s: j.status, l: j.linhas }));
+      confere('a tabela mostra Nº, descrição, unidade e quantidade de cada item', !!j && JSON.stringify(j.linhas.map(l => l.c.slice(1, 5))) === JSON.stringify([['1', 'Item 1 — Barra sinalizadora, Sirene', 'un', '10'], ['2', 'Item 2 — Rádio VHF', 'un', '1.250'], ['3', 'Item 3 — Kit de fixação', 'un', '2,5']]), JSON.stringify(j && j.linhas));
+      confere('o botão diz "Adicionar 3 itens" e está ligado', !!j && j.botoes.some(b => b.t === 'Adicionar 3 itens' && !b.off), JSON.stringify(j && j.botoes));
+      confere('leu a formação UMA vez (vínculos e formações), pela licitação da ata, e a oficial ganhou do rascunho (mais recente) e da antiga',
+        S.formacao.leituras.vinculos === 1 && S.formacao.leituras.cotacoes === 1 && S.formacao.pedidos.length === 2 && /tipo=eq\.licitacao/.test(S.formacao.pedidos[0]) && S.formacao.pedidos.every(u => u.includes(V[0].id)) && !!j && !/rascunho|antiga/.test(j.origem), JSON.stringify(S.formacao.pedidos));
+      confere('nada foi gravado antes de a pessoa conferir', gravadas(gravacoes).length === 0 && chamadas(S, 'itens').length === 0, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+      await foto(page, 'puxar_formacao');
+      await page.keyboard.press('Escape'); await esperarSumir(page, JANELA_PUXAR); await espera(300);
+      confere('a lista que não foi mexida fecha sem perguntar nada (é só ler de novo)', !(await page.$('.acn-dialogo')) && !(await page.$(JANELA_PUXAR)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor();
+    S.formacao.lista = [formacaoDeMentira()];
+    S.formacao.semVinculos = true;   // a licitação só está ligada pela coluna `licitacao_id` da formação: a segunda forma do filtro
+    await cenario('P2 Puxar e adicionar: o texto se corrige antes de gravar, só as linhas boas vão ao banco e puxar de novo marca o que já entrou como repetido', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
+      await clicarBotao(page, 'Puxar da formação de preço', '.acn-ct-painel');
+      await page.waitForSelector(JANELA_PUXAR, { timeout: 20000 }); await espera(300);
+      confere('sem linha nos vínculos a formação vem pela coluna da licitação (a leitura das formações pede `licitacao_id` e não o `id.in`)', S.formacao.leituras.cotacoes === 1 && /licitacao_id=eq\./.test(S.formacao.pedidos[1]) && !/id\.in/.test(S.formacao.pedidos[1]), JSON.stringify(S.formacao.pedidos));
+      // a pessoa corrige a quantidade do item 2 (1.250 → 1.300) e estraga a do item 3
+      await colar(page, `${JANELA_PUXAR} textarea`, ['1\tItem 1 — Barra sinalizadora, Sirene\tun\t10', '2\tItem 2 — Rádio VHF\tun\t1.300', '3\tItem 3 — Kit de fixação\tun\tabc'].join('\n')); await espera(400);
+      const antes = await lerJanelaPuxar(page);
+      confere('a prévia acompanha o que a pessoa digita: "2 linhas prontas · 1 com problema (ficam de fora)", e a linha estragada diz o porquê',
+        !!antes && /^2 linhas prontas · 1 com problema \(ficam de fora\)$/.test(antes.status) && /A quantidade "abc" não é um número válido\./.test(antes.linhas[2].c[antes.linhas[2].c.length - 1]) && /alerta/.test(antes.linhas[2].cls) && antes.botoes.some(b => b.t === 'Adicionar 2 itens' && !b.off), JSON.stringify(antes));
+      await clicarBotao(page, 'Adicionar 2 itens', JANELA_PUXAR);
+      await esperarSumir(page, JANELA_PUXAR); await espera(300);
+      const ch = chamadas(S, 'itens');
+      confere('o que vai ao banco: a ata e SÓ as 2 linhas boas, como a pessoa as deixou (1.300 vira 1300), unidade "un" e sem preço (a formação não traz)',
+        ch.length === 1 && ch[0].corpo.p_instrumento_id === ATA && JSON.stringify(ch[0].corpo.p_itens) === JSON.stringify([
+          { numero: '1', descricao: 'Item 1 — Barra sinalizadora, Sirene', unidade: 'un', quantidade_registrada: '10', situacao: 'ativo' },
+          { numero: '2', descricao: 'Item 2 — Rádio VHF', unidade: 'un', quantidade_registrada: '1300', situacao: 'ativo' },
+        ]), JSON.stringify(ch));
+      confere('o aviso verde diz "2 itens adicionados à lista."', (await toasts(page)).some(t => /2 itens adicionados à lista\./.test(t)), JSON.stringify(await toasts(page)));
+      await espera(800);
+      const k = await kpis(page);
+      const l = await linhasDaTabela(page, 'Nº');
+      confere('a página releu: 5 itens na lista, e os dois novos aparecem com saldo igual à quantidade registrada', k[0].val === '5' && l.length === 5 && l.some(x => x.celulas[1] === 'Item 2 — Rádio VHF' && x.celulas[3] === '1.300' && x.celulas[5] === '1.300'), JSON.stringify({ k: k[0], l: l.map(x => x.celulas.slice(0, 6)) }));
+      // puxar de novo: o que já entrou volta como repetido, o que ficou de fora segue pronto
+      await clicarBotao(page, 'Puxar da formação de preço', '.acn-ct-painel');
+      await page.waitForSelector(JANELA_PUXAR, { timeout: 20000 }); await espera(300);
+      const de_novo = await lerJanelaPuxar(page);
+      confere('puxar de novo: o aviso diz que a ata já tem 5 itens, as duas linhas que entraram voltam como "Já existe na ata…" e só a 3ª segue pronta',
+        !!de_novo && /Esta ata já tem 5 itens na lista/.test(de_novo.aviso) && de_novo.status === '1 linha pronta · 2 com problema (ficam de fora)'
+        && /Já existe na ata um item com este número e esta descrição\./.test(de_novo.linhas[0].c[6]) && /Já existe na ata um item com este número e esta descrição\./.test(de_novo.linhas[1].c[6]) && de_novo.linhas[2].c[6] === 'Pronta'
+        && de_novo.botoes.some(b => b.t === 'Adicionar 1 item' && !b.off), JSON.stringify(de_novo));
+      await page.keyboard.press('Escape'); await esperarSumir(page, JANELA_PUXAR); await espera(300);
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor();
+    await cenario('P3 Sem formação, sem itens ou com a leitura recusada: a tela avisa e não abre nada, e o botão volta a funcionar', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
+      const tenta = async () => { await clicarBotao(page, 'Puxar da formação de preço', '.acn-ct-painel'); await espera(900); };
+      const botaoVoltou = () => page.evaluate(() => { const b = [...document.querySelectorAll('.acn-ct-barra-acoes button')].find(x => /formação/.test(x.innerText)); return !!b && !b.disabled && b.innerText.trim() === 'Puxar da formação de preço'; });
+      // a licitação não tem nenhuma formação
+      S.formacao.lista = [];
+      await tenta();
+      confere('sem nenhuma formação: o aviso diz que a licitação não tem Formação de Preço com itens e aponta o que fazer; nenhuma janela abre', (await toasts(page)).some(t => /Esta licitação não tem Formação de Preço com itens para puxar\. Cadastre os itens com "Colar lista de itens" ou "Adicionar item"\./.test(t)) && !(await page.$(JANELA_PUXAR)), JSON.stringify(await toasts(page)));
+      confere('o botão volta a ficar ligado, com o nome de sempre', await botaoVoltou());
+      // a formação existe, mas não tem itens
+      S.formacao.lista = [formacaoDeMentira({ itens: [] })];
+      await tenta();
+      confere('formação sem itens: o mesmo aviso, sem janela', (await toasts(page)).filter(t => /não tem Formação de Preço com itens/.test(t)).length >= 1 && !(await page.$(JANELA_PUXAR)));
+      // a leitura dos vínculos é recusada
+      S.formacao.lista = [formacaoDeMentira()]; S.formacao.falharVinculos = true;
+      await tenta();
+      confere('leitura recusada (vínculos): o aviso diz "Não foi possível ler a Formação de Preço" e NÃO diz que a licitação não tem formação; nenhuma janela abre',
+        (await toasts(page)).some(t => /^Não foi possível ler a Formação de Preço: /.test(t)) && !(await page.$(JANELA_PUXAR)), JSON.stringify(await toasts(page)));
+      // a leitura das formações é recusada
+      S.formacao.falharVinculos = false; S.formacao.falharCotacoes = true;
+      const antes = (await toasts(page)).filter(t => /^Não foi possível ler a Formação de Preço: /.test(t)).length;
+      await tenta();
+      confere('leitura recusada (formações): o mesmo aviso de leitura, sem janela', (await toasts(page)).filter(t => /^Não foi possível ler a Formação de Preço: /.test(t)).length > antes && !(await page.$(JANELA_PUXAR)), JSON.stringify(await toasts(page)));
+      confere('depois de cada falha o botão volta a ficar ligado', await botaoVoltou());
+      // tudo certo de novo: a mesma tela abre a janela
+      S.formacao.falharCotacoes = false;
+      await tenta();
+      confere('com a leitura normalizada, o botão abre a janela com os itens (a falha não deixou nada preso)', !!(await page.$(JANELA_PUXAR)) && (await lerJanelaPuxar(page)).status === '3 linhas prontas');
+      confere('nenhuma dessas tentativas gravou nada', gravadas(gravacoes).length === 0 && chamadas(S, 'itens').length === 0, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor();
+    S.formacao.lista = [formacaoDeMentira()];
+    await cenario('P4 Fechar sem gravar: a lista que ninguém mexeu fecha sem perguntar; a lista corrigida pergunta antes de se perder', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
+      await clicarBotao(page, 'Puxar da formação de preço', '.acn-ct-painel');
+      await page.waitForSelector(JANELA_PUXAR, { timeout: 20000 }); await espera(300);
+      await clicarBotao(page, 'Cancelar', `${JANELA_PUXAR} .acn-modal-rodape`); await esperarSumir(page, JANELA_PUXAR); await espera(300);
+      confere('"Cancelar" com a lista intacta fecha direto', !(await page.$(JANELA_PUXAR)) && !(await page.$('.acn-dialogo')));
+      await clicarBotao(page, 'Puxar da formação de preço', '.acn-ct-painel');
+      await page.waitForSelector(JANELA_PUXAR, { timeout: 20000 }); await espera(300);
+      await colar(page, `${JANELA_PUXAR} textarea`, '1\tItem 1 corrigido\tun\t12'); await espera(300);
+      await page.keyboard.press('Escape'); await esperarPergunta(page);
+      const msg = await page.$eval('.acn-dialogo', e => e.innerText.replace(/\s+/g, ' '));
+      confere('com o texto corrigido o Esc pergunta: "A lista editada ainda não foi gravada e se perde. Fechar mesmo assim?"', /A lista editada ainda não foi gravada e se perde\. Fechar mesmo assim\?/.test(msg), msg);
+      await clicarBotao(page, 'Cancelar', '.acn-dialogo'); await espera(400);
+      const ficou = await lerJanelaPuxar(page);
+      confere('responder "Cancelar" mantém a janela e o que a pessoa corrigiu', !!ficou && ficou.texto === '1\tItem 1 corrigido\tun\t12' && ficou.status === '1 linha pronta', JSON.stringify(ficou));
+      await page.keyboard.press('Escape'); await esperarPergunta(page);
+      await clicarBotao(page, 'Sim, continuar', '.acn-dialogo'); await esperarSumir(page, JANELA_PUXAR); await espera(300);
+      confere('responder "Sim, continuar" fecha a janela e nada foi gravado', !(await page.$(JANELA_PUXAR)) && gravadas(gravacoes).length === 0 && chamadas(S, 'itens').length === 0, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor();
+    S.formacao.lista = [formacaoDeMentira()];
+    await cenario('P5 Clique duplo no botão lê a formação uma vez só e abre uma janela só', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page }) => {
+      await abrirPagina(page, ATA);
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
+      await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-ct-painel .acn-ct-barra-acoes button')].find(x => x.innerText.trim() === 'Puxar da formação de preço'); b.click(); b.click(); });
+      await page.waitForSelector(JANELA_PUXAR, { timeout: 20000 }); await espera(800);
+      const janelas = await page.$$eval('[role=dialog]', ds => ds.length);
+      confere('dois cliques no mesmo instante: uma leitura de vínculos, uma das formações e uma janela só', S.formacao.leituras.vinculos === 1 && S.formacao.leituras.cotacoes === 1 && janelas === 1, JSON.stringify({ leituras: S.formacao.leituras, janelas }));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor({ veValores: false });
+    S.formacao.lista = [formacaoDeMentira()];
+    await cenario('P6 Sem "Ver valores": a janela de puxar não fala em valor unitário e o que vai ao banco não leva preço', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
+      await abrirPagina(page, ATA);
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
+      await clicarBotao(page, 'Puxar da formação de preço', '.acn-ct-painel');
+      await page.waitForSelector(JANELA_PUXAR, { timeout: 20000 }); await espera(300);
+      const j = await lerJanelaPuxar(page);
+      confere('a frase diz só "Nº do item · Descrição · Unidade · Quantidade" e a tabela não tem a coluna do preço', !!j && /Nº do item · Descrição · Unidade · Quantidade\./.test(j.origem) && !/Valor unitário/.test(j.origem) && !j.cabecalho.includes('Valor unit.'), JSON.stringify(j && { o: j.origem, c: j.cabecalho }));
+      await clicarBotao(page, 'Adicionar 3 itens', JANELA_PUXAR);
+      await esperarSumir(page, JANELA_PUXAR); await espera(300);
+      const ch = chamadas(S, 'itens');
+      confere('o que vai ao banco são os 3 itens, sem nenhum campo de preço', ch.length === 1 && ch[0].corpo.p_itens.length === 3 && ch[0].corpo.p_itens.every(p => !('valor_unitario' in p)), JSON.stringify(ch));
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const S = novoServidor();
+    S.formacao.lista = [formacaoDeMentira({
+      itens: [
+        { lote_nome: 'Lote 1', grupo_nome: 'Item 1', produto: 'Barra sinalizadora', qt: 1 }, { lote_nome: 'Lote 1', grupo_nome: 'Item 1', produto: 'Sirene', qt: 1 }, { lote_nome: 'Lote 2', grupo_nome: 'Item 1', produto: 'Rádio VHF', qt: 1 },
+        { lote_nome: 'Lote 2', grupo_nome: 'Viatura tipo A', produto: 'Kit de fixação', qt: 1 }, { lote_nome: 'Lote 2', grupo_nome: 'Viatura tipo B', produto: 'Kit de fixação', qt: 1 },
+      ],
+      parametros_globais: { lote_por_grupo: { 'Lote 1::Item 1': 10, 'Lote 2::Item 1': 3, 'Lote 2::Viatura tipo A': 2, 'Lote 2::Viatura tipo B': 1 } },
+    })];
+    await cenario('P7 Formação com mais de um lote: o lote vai na frente da descrição e o número recomeça em cada lote', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page }) => {
+      await abrirPagina(page, ATA);
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
+      await clicarBotao(page, 'Puxar da formação de preço', '.acn-ct-painel');
+      await page.waitForSelector(JANELA_PUXAR, { timeout: 20000 }); await espera(300);
+      const j = await lerJanelaPuxar(page);
+      confere('4 itens em dois lotes: "Lote 1 › Item 1", "Lote 2 › Item 1" (que repete o número 1 de propósito), e os de nome livre numerados pela posição dentro do lote (2 e 3)',
+        !!j && j.status === '4 linhas prontas' && JSON.stringify(j.linhas.map(l => l.c.slice(1, 5))) === JSON.stringify([
+          ['1', 'Lote 1 › Item 1 — Barra sinalizadora, Sirene', 'un', '10'], ['1', 'Lote 2 › Item 1 — Rádio VHF', 'un', '3'],
+          ['2', 'Lote 2 › Viatura tipo A — Kit de fixação', 'un', '2'], ['3', 'Lote 2 › Viatura tipo B — Kit de fixação', 'un', '1'],
+        ]), JSON.stringify(j && j.linhas));
+      confere('o número repetido entre lotes NÃO é tratado como linha repetida (a descrição é outra)', !!j && j.linhas.every(l => l.c[l.c.length - 1] === 'Pronta'), JSON.stringify(j && j.linhas.map(l => l.c[l.c.length - 1])));
     });
   }
 
@@ -2641,7 +2887,12 @@ const semearDocumentos = (S) => {
   // ───────────────────────────────────────────────────────────────────────────────────────────────
   for (const [nome, largura, altura, toque] of [['celular 360', 360, 740, true], ['celular 390', 390, 844, true], ['tablet 820', 820, 1180, true], ['meia tela 960', 960, 900, false], ['tablet paisagem 1180', 1180, 820, true]]) {
     const S = novoServidor(); semearEntregas(S);
-    await cenario(`S14 Layout em ${nome}: sem rolagem para o lado nas duas abas e nas seis janelas (com as entregas)`, { largura, altura, toque, simular: S.simular, escritaSimulada: S.escrita }, async ({ page }) => {
+    // 01/12/2026: a janela de puxar da formação também entra no layout (com nomes compridos, que são o que costuma estourar)
+    S.formacao.lista = [formacaoDeMentira({ itens: [
+      { lote_nome: 'Lote 1', grupo_nome: 'Item 1', produto: 'Viatura utilitária adaptada para operações de defesa civil com barra sinalizadora de LED e sirene eletrônica de 200 W', qt: 1 },
+      { lote_nome: 'Lote 1', grupo_nome: 'Item 1', produto: 'Rádio VHF', qt: 1 }, { lote_nome: 'Lote 1', grupo_nome: 'Item 2', produto: 'Kit de fixação', qt: 1 },
+    ], parametros_globais: { lote_por_grupo: { 'Lote 1::Item 1': 10, 'Lote 1::Item 2': 12500 } } })];
+    await cenario(`S14 Layout em ${nome}: sem rolagem para o lado nas duas abas e nas sete janelas (com as entregas)`, { largura, altura, toque, simular: S.simular, escritaSimulada: S.escrita }, async ({ page }) => {
       const n = largura;
       await abrirPagina(page, ATA);
       confere(`${nome}: aba "Empenhos e entregas" sem rolagem lateral da página`, await semRolagemLateral(page), await page.evaluate(() => document.documentElement.scrollWidth + ' x ' + innerWidth));
@@ -2672,6 +2923,13 @@ const semearDocumentos = (S) => {
       await foto(page, `layout_colar_${n}`);
       await clicarBotao(page, 'Cancelar', '[role=dialog] .acn-modal-rodape'); await espera(300);
       if (await page.$('.acn-dialogo')) { await clicarBotao(page, 'Confirmar', '.acn-dialogo'); await espera(300); }
+      // puxar da formação de preço (a faixa de âmbar, a frase de origem e a prévia com a descrição comprida)
+      await clicarBotao(page, 'Puxar da formação de preço', '.acn-ct-painel'); await page.waitForSelector(JANELA_PUXAR, { timeout: 20000 }); await espera(500);
+      j = await dentroDaTela(JANELA_PUXAR);
+      confere(`${nome}: janela de puxar da formação de preço (com a faixa de aviso e a prévia) cabe na tela, sem campo fora da moldura e com o rodapé à vista`, j.achou && j.cabe && j.semRolagemDaMoldura && j.fora === 0 && j.botoesFora === 0 && j.rodapeNaTela, JSON.stringify(j));
+      await foto(page, `layout_puxar_${n}`);
+      await clicarBotao(page, 'Cancelar', `${JANELA_PUXAR} .acn-modal-rodape`); await espera(300);
+      if (await page.$('.acn-dialogo')) { await clicarBotao(page, 'Sim, continuar', '.acn-dialogo'); await espera(300); }
       // empenho novo
       await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(300);
       await abrirEmpenho(page); await page.waitForSelector(DIALOGO_EMPENHO, { timeout: 20000 }); await espera(500);

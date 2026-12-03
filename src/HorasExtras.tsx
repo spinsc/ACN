@@ -10,6 +10,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { bancoPonto as supabase } from './banco';
 import { normalizarBusca } from './SearchUtils';
+import { conjuntoDeDias } from './FeriadosPeriodo';
 import { HORARIO_CONTAGEM_TEXTO, diaChave, type Intervalo } from './HorarioContagem';
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { Faixa, Selo, Chips, Botao, type Familia } from './Interface';
@@ -103,11 +104,12 @@ export const CONTEXTO_VAZIO: ContextoHorario = { feriados: new Set(), extras: []
 
 export async function carregarContextoHorario(): Promise<ContextoHorario> {
   const [{ data: feriados, error: erroFeriados }, { data: extras, error: erroExtras }] = await Promise.all([
-    supabase.from('feriados').select('data'),
+    supabase.from('feriados').select('data, data_fim'),
     supabase.from('horas_extras').select('*').in('status', ['pendente', 'aprovada']).order('inicio', { ascending: false }),
   ]);
   return {
-    feriados: new Set((feriados || []).map((f) => String(f.data).slice(0, 10))),
+    // 02/12/2026: o feriado pode ser um PERÍODO (férias coletivas, feriado prolongado): cada dia dele entra no conjunto
+    feriados: conjuntoDeDias(feriados || []),
     extras: extras || [],
     // 7.x (23/10/2026): leitura recusada valia como "nenhum feriado e nenhuma hora extra aprovada" — o relógio contava feriado como dia útil, escondia a hora extra e a pausa automática
     // podia parar uma tarefa que estava em hora extra aprovada. Quem usa o contexto precisa olhar `erro` antes de gravar qualquer pausa.

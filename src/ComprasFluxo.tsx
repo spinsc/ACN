@@ -44,6 +44,7 @@ import { entregasPlanejadas, erroDasDatas, reabrirEntregasDoPedido, fornecedores
 import { mdiPaperclip, mdiTrashCanOutline, mdiUpload, mdiClose } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { PedidoCompra } from './PedidoCompraTipo';
+import { DEVOLVIDA, ETAPAS_ANTES_DA_COMPRA, itensDoPedido, solicitanteAindaCancela, devolverAoSolicitante, corrigirEDevolverAoCompras, cancelarItemDoPedido, frasePosCancelamentoDeItem } from './ComprasDevolucao';
 
 // A última etapa se chama RECEBIDO (era "Concluído" até 22/09/2026): o que
 // encerra a compra é o material chegar, e o nome antigo confundia com a
@@ -53,7 +54,7 @@ export const ETAPAS_COMPRA = ['Pendente', 'Em Andamento', 'Aguardando Aprovaçã
 export const DESCARTADA = 'Descartada';
 export const COR_ETAPA_COMPRA: Record<string, string> = {
   'Pendente': '#f59e0b', 'Em Andamento': '#3b82f6', 'Aguardando Aprovação': '#ea580c', 'Aprovado': '#0ea5e9',
-  'Comprado': '#7c3aed', 'Recebido': '#22c55e', 'Descartada': '#64748b',
+  'Comprado': '#7c3aed', 'Recebido': '#22c55e', 'Descartada': '#64748b', 'Devolvida': '#b45309',
 };
 
 // Etapa para onde se volta num reprocesso
@@ -81,7 +82,7 @@ export const ehSolicitante = (p: Livre | null | undefined, u: Livre | null | und
   !!p?.criado_por && !!u?.email && String(p.criado_por).toLowerCase() === String(u.email).toLowerCase();
 // quem solicitou edita até a compra ser efetivada; Compras/Gerentes/Admin sempre
 export const podeEditarSolicitacao = (p: Livre | null | undefined, u: Livre | null | undefined) =>
-  podeGerirCompras(u) || (ehSolicitante(p, u) && ['Pendente', 'Em Andamento', 'Aguardando Aprovação', 'Aprovado'].includes(p?.status_compra));
+  podeGerirCompras(u) || (ehSolicitante(p, u) && [...ETAPAS_ANTES_DA_COMPRA, DEVOLVIDA].includes(p?.status_compra));
 
 const fmtDT = (v: unknown) => v ? new Date(v as string).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
 const fmtData = (v: unknown) => v ? new Date(String(v).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
@@ -109,22 +110,24 @@ function useUmaVez() {
   };
 }
 
-async function inserirMencao(dest: { id: string | null; nome: string }, pedido: PedidoCompra, texto: string, user: UsuarioLogado, campo: string) {
+type AlvoDaMencao = { contexto: string; aba: string };
+const ALVO_COMPRAS: AlvoDaMencao = { contexto: 'compra_aprovacao', aba: 'compras' };
+async function inserirMencao(dest: { id: string | null; nome: string }, pedido: PedidoCompra, texto: string, user: UsuarioLogado, campo: string, alvo: AlvoDaMencao = ALVO_COMPRAS) {
   await supabase.from('mencoes').insert({
     mencionado_id: String(dest.id), mencionado_nome: dest.nome,
     mencionante_id: String(user?.id || ''), mencionante_nome: user?.nome || 'Sistema',
-    contexto: 'compra_aprovacao', contexto_id: String(pedido.id),
+    contexto: alvo.contexto, contexto_id: String(pedido.id),
     contexto_descricao: `Pedido ${pedido.numero_pedido || ''}`,
-    campo, texto_trecho: texto, aba_destino: 'compras', lida: false, criado_em: new Date().toISOString(),
+    campo, texto_trecho: texto, aba_destino: alvo.aba, lida: false, criado_em: new Date().toISOString(),
   });
 }
 
-export async function mencionarSolicitante(pedido: PedidoCompra, texto: string, user: UsuarioLogado, campo = 'fluxo_compra') {
+export async function mencionarSolicitante(pedido: PedidoCompra, texto: string, user: UsuarioLogado, campo = 'fluxo_compra', alvo: AlvoDaMencao = ALVO_COMPRAS) {
   try {
     if (!pedido?.criado_por) return;
     const { data: criador } = await supabase.from('auth_usuarios').select('id, nome').ilike('email', pedido.criado_por).maybeSingle();
     if (!criador || String(criador.id) === String(user?.id)) return;
-    await inserirMencao(criador, pedido, texto, user, campo);
+    await inserirMencao(criador, pedido, texto, user, campo, alvo);
   } catch (e) { console.warn('Falha ao avisar quem solicitou:', e); }
 }
 
@@ -315,8 +318,11 @@ export function ModalDescartar({ pedido, currentUser, onClose, onFeito }: { pedi
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
   const umaVez = useUmaVez();
+  // 02/12/2026: para quem solicitou (e não é do Compras) isto é "Cancelar solicitação", e só até "Aprovado": depois de comprado a correção é feita pelo Compras
+  const gestor = podeGerirCompras(currentUser);
   const salvar = umaVez(async () => {
-    if (!motivo.trim()) { alert('Informe o motivo do descarte.'); return; }
+    if (!motivo.trim()) { alert(gestor ? 'Informe o motivo do descarte.' : 'Informe o motivo do cancelamento.'); return; }
+    if (!gestor && !solicitanteAindaCancela(pedido)) { alert('Esta solicitação já foi comprada: não dá mais para cancelar por aqui. Fale com o Compras.'); return; }
     setSalvando(true);
     const de = pedido.status_compra;
     // 17/11/2026 (entrega por fornecedor, E2): pedido em que um fornecedor JÁ foi recebido não se descarta: o material entrou
@@ -345,19 +351,19 @@ export function ModalDescartar({ pedido, currentUser, onClose, onFeito }: { pedi
     if (!ehSolicitante(pedido, currentUser)) {
       await mencionarSolicitante(pedido, `A requisição ${pedido.numero_pedido} foi descartada por ${currentUser?.nome || '—'}. Motivo: ${motivo.trim()}`, currentUser, 'descarte');
     } else {
-      await mencionarPerfis(['Compras'], pedido, `${currentUser?.nome || 'Quem solicitou'} descartou a requisição ${pedido.numero_pedido}. Motivo: ${motivo.trim()}`, currentUser, 'descarte');
+      await mencionarPerfis(['Compras'], pedido, `${currentUser?.nome || 'Quem solicitou'} ${gestor ? 'descartou' : 'cancelou'} a requisição ${pedido.numero_pedido}. Motivo: ${motivo.trim()}`, currentUser, 'descarte');
     }
     setSalvando(false);
     onFeito?.();
   });
   return (
-    <Janela titulo="Descartar requisição de compra" subtitulo="A requisição sai do fluxo mas não é apagada: fica em Descartadas e pode ser reativada." onClose={onClose}>
+    <Janela titulo={gestor ? 'Descartar requisição de compra' : 'Cancelar solicitação de compra'} subtitulo={gestor ? 'A requisição sai do fluxo mas não é apagada: fica em Descartadas e pode ser reativada.' : 'A solicitação inteira sai do fluxo do Compras (nada é apagado). Para tirar só um item da lista, use "Cancelar um item".'} onClose={onClose}>
       <ResumoPedido p={pedido} />
-      <Rotulo>Motivo do descarte *</Rotulo>
+      <Rotulo>{gestor ? 'Motivo do descarte *' : 'Motivo do cancelamento *'}</Rotulo>
       <Texto value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ex.: compra não é mais necessária, item conseguido no estoque" autoFocus />
       <Rodape>
-        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
-        <Botao variante="perigo" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Descartar'}</Botao>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>{gestor ? 'Cancelar' : 'Voltar'}</Botao>
+        <Botao variante="perigo" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : gestor ? 'Descartar' : 'Cancelar solicitação'}</Botao>
       </Rodape>
     </Janela>
   );
@@ -392,6 +398,113 @@ export function ModalReativar({ pedido, currentUser, onClose, onFeito }: { pedid
   );
 }
 
+// ── Devolver ao solicitante, corrigir e cancelar um item (02/12/2026) ───────────
+/** O Compras devolve o pedido a quem solicitou, com o motivo: o pedido vira "Devolvida" e sai da fila do Compras. */
+export function ModalDevolver({ pedido, currentUser, onClose, onFeito }: { pedido: PedidoCompra; currentUser: UsuarioLogado; onClose: () => void; onFeito: () => unknown }) {
+  const [motivo, setMotivo] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const umaVez = useUmaVez();
+  const desfaz = ['Aguardando Aprovação', 'Aprovado'].includes(String(pedido.status_compra));
+  const salvar = umaVez(async () => {
+    if (motivo.trim().length < 5) { alert('Diga o motivo da devolução: o que está errado ou falta no pedido (5 letras ou mais).'); return; }
+    setSalvando(true);
+    const r = await devolverAoSolicitante(pedido.id, motivo.trim());
+    if (!r.ok) { setSalvando(false); alert('Não foi possível devolver: ' + r.erro + '\n\nNada foi alterado.'); return; }
+    await mencionarSolicitante(pedido, `A requisição ${pedido.numero_pedido} foi devolvida pelo Compras para você corrigir. Motivo: ${motivo.trim()}`, currentUser, 'devolucao', { contexto: 'compra_devolvida', aba: 'minhas_solicitacoes' });
+    setSalvando(false);
+    onFeito?.();
+  });
+  return (
+    <Janela titulo="Devolver ao solicitante" subtitulo={`O pedido vai para a aba "Devolvidas" de Minhas solicitações de ${pedido.criado_por_nome || 'quem pediu'}, que corrige e devolve ao Compras.`} onClose={onClose}>
+      <ResumoPedido p={pedido} />
+      <Rotulo>O que está errado ou falta? *</Rotulo>
+      <Texto value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ex.: a quantidade do item 2 está errada; falta o código do fornecedor" autoFocus />
+      <div className="acn-ajuda">As cotações já lançadas ficam. {desfaz ? 'A escolha da cotação e as aprovações pendentes são desfeitas (foram feitas sobre os dados que vão ser corrigidos). ' : ''}Quando o solicitante devolver, o pedido volta para {pedido.status_compra === 'Pendente' ? '"Pendente"' : '"Em Andamento"'} com a marca "Corrigido pelo solicitante".</div>
+      <Rodape>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
+        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Devolvendo…' : 'Devolver ao solicitante'}</Botao>
+      </Rodape>
+    </Janela>
+  );
+}
+
+/** O solicitante corrige e devolve ao Compras (o Compras também pode retomar o pedido sem a correção). */
+export function ModalCorrigirDevolucao({ pedido, currentUser, onClose, onFeito }: { pedido: PedidoCompra; currentUser: UsuarioLogado; onClose: () => void; onFeito: () => unknown }) {
+  const [resumo, setResumo] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const umaVez = useUmaVez();
+  const doSolicitante = ehSolicitante(pedido, currentUser);
+  const destino = pedido.status_antes_devolucao === 'Pendente' ? 'Pendente' : 'Em Andamento';
+  const salvar = umaVez(async () => {
+    if (resumo.trim().length < 5) { alert(doSolicitante ? 'Diga o que foi corrigido (5 letras ou mais).' : 'Diga por que está retomando o pedido (5 letras ou mais).'); return; }
+    setSalvando(true);
+    const r = await corrigirEDevolverAoCompras(pedido.id, resumo.trim());
+    if (!r.ok) { setSalvando(false); alert('Não foi possível devolver ao Compras: ' + r.erro + '\n\nNada foi alterado.'); return; }
+    if (doSolicitante) await mencionarPerfis(['Compras'], pedido, `${currentUser?.nome || 'Quem solicitou'} corrigiu a requisição ${pedido.numero_pedido} e devolveu ao Compras. Corrigido: ${resumo.trim()}`, currentUser, 'correcao');
+    else await mencionarSolicitante(pedido, `O Compras retomou a requisição ${pedido.numero_pedido} sem a sua correção. Motivo: ${resumo.trim()}`, currentUser, 'correcao', { contexto: 'compra_devolvida', aba: 'minhas_solicitacoes' });
+    setSalvando(false);
+    onFeito?.();
+  });
+  return (
+    <Janela titulo={doSolicitante ? 'Devolver ao Compras' : 'Retomar sem correção'} subtitulo={`O pedido volta para "${destino}", com as cotações que já existem.`} onClose={onClose}>
+      <ResumoPedido p={pedido} />
+      {pedido.motivo_devolucao && <Faixa tom="erro">Devolvida pelo Compras: {pedido.motivo_devolucao}</Faixa>}
+      <Rotulo>{doSolicitante ? 'O que você corrigiu? *' : 'Por que está retomando sem correção? *'}</Rotulo>
+      <Texto value={resumo} onChange={e => setResumo(e.target.value)} placeholder={doSolicitante ? 'Ex.: corrigi a quantidade do item 2 para 10' : 'Ex.: o solicitante confirmou por telefone que está certo'} autoFocus />
+      {doSolicitante && <div className="acn-ajuda">Corrija o pedido antes, em "Editar solicitação". O Compras vê o que você alterou no histórico do pedido.</div>}
+      <Rodape>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
+        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Devolvendo…' : doSolicitante ? 'Devolver ao Compras' : 'Retomar o pedido'}</Botao>
+      </Rodape>
+    </Janela>
+  );
+}
+
+/** Cancela UM item da lista (antes da compra): o item sai da lista e das cotações; se já havia cotação escolhida, ela é refeita pelo Compras. */
+export function ModalCancelarItem({ pedido, currentUser, onClose, onFeito }: { pedido: PedidoCompra; currentUser: UsuarioLogado; onClose: () => void; onFeito: (resultado?: Livre) => unknown }) {
+  const itens = itensDoPedido(pedido);
+  const [indice, setIndice] = useState<number | null>(null);
+  const [motivo, setMotivo] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const umaVez = useUmaVez();
+  const desfaz = ['Aguardando Aprovação', 'Aprovado'].includes(String(pedido.status_compra));
+  const salvar = umaVez(async () => {
+    if (indice == null) { alert('Escolha o item que será cancelado.'); return; }
+    if (motivo.trim().length < 5) { alert('Diga o motivo do cancelamento (5 letras ou mais).'); return; }
+    setSalvando(true);
+    const r = await cancelarItemDoPedido(pedido.id, indice, motivo.trim());
+    if (!r.ok) { setSalvando(false); alert('Não foi possível cancelar o item: ' + r.erro + '\n\nNada foi alterado.'); return; }
+    const nome = itens.find(i => i.indice === indice)?.nome || 'item';
+    const texto = `${currentUser?.nome || 'Alguém'} cancelou o item "${nome}" da requisição ${pedido.numero_pedido}. Motivo: ${motivo.trim()}`;
+    if (ehSolicitante(pedido, currentUser)) { if (pedido.status_compra !== 'Pendente') await mencionarPerfis(['Compras'], pedido, texto, currentUser, 'cancelamento_item'); }
+    else await mencionarSolicitante(pedido, texto, currentUser, 'cancelamento_item', { contexto: 'compra_devolvida', aba: 'minhas_solicitacoes' });
+    setSalvando(false);
+    onFeito?.(r.dados);
+  });
+  return (
+    <Janela titulo="Cancelar um item" subtitulo="O item sai da lista e das cotações. O pedido continua com os outros itens." onClose={onClose}>
+      <ResumoPedido p={pedido} />
+      <Rotulo>Qual item? *</Rotulo>
+      <div className="acn-flx-itens">
+        {itens.map(i => (
+          <label key={i.indice} className="acn-flx-item">
+            <input type="radio" name="item-a-cancelar" checked={indice === i.indice} onChange={() => setIndice(i.indice)} />
+            <span className="acn-flx-item-nome">{i.nome}{i.descricao ? ` (${i.descricao})` : ''}</span>
+            <span className="acn-ajuda acn-flx-item-ped">qtd {i.quantidade}</span>
+          </label>
+        ))}
+      </div>
+      {desfaz && <Faixa tom="atencao">Este pedido já tem cotação escolhida. Ao tirar o item, a escolha e a aprovação são desfeitas e o pedido volta para "Em Andamento", para o Compras escolher e aprovar de novo.</Faixa>}
+      <Rotulo>Motivo do cancelamento *</Rotulo>
+      <Texto value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ex.: o item foi conseguido no estoque" />
+      <Rodape>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Voltar</Botao>
+        <Botao variante="perigo" onClick={salvar} disabled={salvando}>{salvando ? 'Cancelando…' : 'Cancelar o item'}</Botao>
+      </Rodape>
+    </Janela>
+  );
+}
+
 // ── Pendente → Em Andamento: quem vai cotar ──────────────────────────────────
 export function ModalIniciarCotacao({ pedido, currentUser, onClose, onFeito }: { pedido: PedidoCompra; currentUser: UsuarioLogado; onClose: () => void; onFeito: () => unknown }) {
   const [compradores, setCompradores] = useState<Livre[]>([]);
@@ -416,7 +529,7 @@ export function ModalIniciarCotacao({ pedido, currentUser, onClose, onFeito }: {
     if (!c) { alert('Escolha o comprador responsável.'); return; }
     setSalvando(true);
     const { error } = await supabase.from('pcp_pedidos_compra').update({
-      status_compra: 'Em Andamento', comprador_email: c.email, comprador_nome: c.nome,
+      status_compra: 'Em Andamento', comprador_email: c.email, comprador_nome: c.nome, corrigida_em: null,
     }).eq('id', pedido.id);
     if (error) { setSalvando(false); alert('Não foi possível iniciar: ' + error.message); return; }
     await registrarHistorico(pedido.id, { tipo: 'avanco', de: 'Pendente', para: 'Em Andamento', motivo: obs.trim() || null, dados: { comprador: c.nome } }, currentUser);
@@ -666,10 +779,10 @@ export function AnexosCompra({ pedido, currentUser, podeEditar }: { pedido: Pedi
 
 // ── Histórico ────────────────────────────────────────────────────────────────
 const TIPO_HIST: Record<string, string> = {
-  avanco: 'Avançou', retorno: 'Reprocesso', descarte: 'Descartada', reativacao: 'Reativada',
+  avanco: 'Avançou', retorno: 'Reprocesso', descarte: 'Descartada', reativacao: 'Reativada', devolucao: 'Devolvida ao solicitante', correcao: 'Corrigida e devolvida ao Compras', cancelamento_item: 'Item cancelado',
   parado: 'Justificativa (parada)', posicao_entrega: 'Posição da entrega', edicao: 'Solicitação editada', anexo: 'Anexos', coleta: 'Coleta', divisao: 'Itens separados',
 };
-const FAMILIA_HIST: Record<string, string> = { retorno: 'atencao', descarte: 'erro', parado: 'atencao', posicao_entrega: 'info', coleta: 'info', divisao: 'info', avanco: 'ok', reativacao: 'ok' };
+const FAMILIA_HIST: Record<string, string> = { retorno: 'atencao', descarte: 'erro', devolucao: 'atencao', correcao: 'ok', cancelamento_item: 'erro', parado: 'atencao', posicao_entrega: 'info', coleta: 'info', divisao: 'info', avanco: 'ok', reativacao: 'ok' };
 
 export function HistoricoCompra({ pedidoId, recarregar = 0 }: { pedidoId: string; recarregar?: number }) {
   const [itens, setItens] = useState<Livre[] | null>(null);
@@ -707,7 +820,7 @@ export function HistoricoCompra({ pedidoId, recarregar = 0 }: { pedidoId: string
 }
 
 // ── Editar a solicitação ─────────────────────────────────────────────────────
-export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito }: { pedido: PedidoCompra; currentUser: UsuarioLogado; onClose: () => void; onFeito: () => unknown }) {
+export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito, semRemoverItens = false }: { pedido: PedidoCompra; currentUser: UsuarioLogado; onClose: () => void; onFeito: () => unknown; semRemoverItens?: boolean }) {
   const [form, setForm] = useState<Livre>({
     descricao_material: pedido.descricao_material || '',
     quantidade: pedido.quantidade ?? 1,
@@ -758,7 +871,7 @@ export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito }
     const { error } = await supabase.from('pcp_pedidos_compra').update(novo).eq('id', pedido.id);
     if (error) { setSalvando(false); alert('Não foi possível salvar: ' + error.message); return; }
     await registrarHistorico(pedido.id, { tipo: 'edicao', dados: { campos } }, currentUser);
-    if (ehSolicitante(pedido, currentUser) && pedido.status_compra !== 'Pendente') {
+    if (ehSolicitante(pedido, currentUser) && pedido.status_compra !== 'Pendente' && pedido.status_compra !== DEVOLVIDA) {   // devolvido: o aviso ao Compras sai ao devolver, com o resumo
       await mencionarPerfis(['Compras'], pedido, `${currentUser?.nome || 'Quem solicitou'} alterou a requisição ${pedido.numero_pedido} (${campos.map(c => c.campo).join(', ')}).`, currentUser, 'edicao_solicitacao');
     }
     setSalvando(false);
@@ -773,7 +886,7 @@ export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito }
       <Rotulo>Descrição do material / serviço *</Rotulo>
       <Texto value={form.descricao_material} onChange={e => set('descricao_material', e.target.value)} rows={3} />
       <div className="acn-flx-bloco">
-        <ItensDemandaEditor itens={itens} onChange={setItens} titulo="Itens a comprar" comValor comFornecedor
+        <ItensDemandaEditor itens={itens} onChange={setItens} titulo="Itens a comprar" comValor comFornecedor semRemover={semRemoverItens}
           dica="Valor, fornecedor sugerido e link são opcionais: se não souber, o comprador completa." />
       </div>
       <div className="acn-flx-bloco acn-flx-qtdforn">
