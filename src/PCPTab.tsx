@@ -7,6 +7,7 @@ import { LinkLote } from './OpLote';
 import { SeloFluxosDoLote } from './FluxoMistoTela';
 import { soEnvio, fluxoLabel, fluxoEfetivo, STATUS_EMBALAGEM, SERRALHERIA_SANADO } from './FluxoEntrega';
 import { nomeDeQuemSepara, statusComQuemSepara } from './SeparacaoEnvio';
+import { vaiDiretoAoTelecom } from './RadioSemVeiculo';
 import { indicePendencias, ChecklistPendencias, travaConclusaoProducao, liberaveisPeloPcp, frasePendenciasNaoLidas } from './OpPendencias';
 import { PinturaCampos } from './PinturaSerralheria';
 import { horasUteis } from './utils/horasUteis';
@@ -621,8 +622,10 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   // Os quatro recortes da triagem. "Faltam configurar" = BOM ainda não liberada (o botão CONFIGURAR é o próximo passo); "Liberados no kiting" = o PCP já liberou e o Almoxarifado está separando o material
   // ('Aguardando Almox'); "Prontos para a produção" = o Almoxarifado concluiu (kit 100% ou com pendência aceita) e o botão "Liberar produção" já está aberto para o PCP (podeLiberar; envio não vai à produção).
+  const nasceuNoTelecom = (o: Opl) => vaiDiretoAoTelecom(o) && o.data_chegada_pcp == null;
   const FILTROS_TRIAGEM: Record<string, (o: Opl) => boolean> = {
-    faltam: (o) => o.status_bom !== 'BOM Liberado',
+    // 03/12/2026 (pedido do usuário): o Rádio sem veículo nasce direto na fila do Telecom, sem BOM: não há nada a configurar aqui, então ele não conta em "Faltam configurar" (conta só em "Liberadas no kiting")
+    faltam: (o) => o.status_bom !== 'BOM Liberado' && !nasceuNoTelecom(o),
     // Pedido do usuário em 16/11/2026: o recorte do meio do caminho — a BOM já foi configurada e liberada, mas o kiting ainda não: a linha oferece REVER BOM ou LIBERAR KITING.
     configuradas: (o) => o.status_geral === 'Em Espera PCP' && o.status_bom === 'BOM Liberado',
     kiting: (o) => o.status_geral === 'Aguardando Almox',
@@ -735,7 +738,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                       <td>
                         {o.status_bom === 'BOM Liberado'
                           ? <Selo familia="ok" ponto={false}>BOM OK</Selo>
-                          : <Selo familia="atencao" ponto={false}>Aguard. BOM</Selo>}
+                          : nasceuNoTelecom(o)
+                            ? <Selo familia="neutro" ponto={false} title="Rádio sem veículo: foi direto ao Telecom, sem BOM e sem passar pelo PCP">Sem BOM (Telecom)</Selo>
+                            : <Selo familia="atencao" ponto={false}>Aguard. BOM</Selo>}
                         {pendenciasDe(o).some((p: Livre) => p.tipo === 'engenharia_desenvolvimento' && p.aberto) && (
                           <div><Selo familia="info" ponto={false} title="Pedido de desenvolvimento aberto na Engenharia: a OP segue, o kit sai com pendência">Desenv. pedido</Selo></div>
                         )}
