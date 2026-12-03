@@ -9,10 +9,11 @@ import { perfilComPoderes } from './utils/permissoes';
 import { CabecalhoTela, Botao, Faixa, diaISO } from './Interface';
 import { mdiPlus } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function calcGarantia(dataFim: any) {
+function calcGarantia(dataFim: string | null | undefined) {
   if (!dataFim) return null;
   const hoje = new Date();
   const fim  = new Date(dataFim + 'T23:59:59');
@@ -20,18 +21,18 @@ function calcGarantia(dataFim: any) {
 }
 
 // 7.x do NFC (23/10/2026): copiar pode falhar (navegador sem permissão, página sem https). Antes a tela dizia "URL copiada!" mesmo assim, ou não dizia nada.
-async function copiarTexto(texto: any) {
+async function copiarTexto(texto: string) {
   try { await navigator.clipboard.writeText(texto); return true; }
   catch { alert('Não foi possível copiar. Selecione o endereço e copie à mão.'); return false; }
 }
 
-function fmtData(d: any) {
+function fmtData(d: string | null | undefined) {
   if (!d) return '—';
   const [y, m, day] = d.split('-');
   return `${day}/${m}/${y}`;
 }
 
-function GarantiaBadge({ dataFim }: { dataFim?: unknown }) {
+function GarantiaBadge({ dataFim }: { dataFim?: string | null }) {
   const ativa = calcGarantia(dataFim);
   if (ativa === null) return <span className="acn-nfc-s36">Sem data</span>;
   return (
@@ -50,25 +51,25 @@ const STATUS_CLASSE: Record<string, string> = {
   'Finalizado':         'ok',
 };
 
-function OplAutocomplete({ oplNumero, oplId, onChange }: { oplNumero?: any; oplId?: any; onChange?: any }) {
+function OplAutocomplete({ oplNumero, oplId, onChange }: { oplNumero?: string; oplId?: string | null; onChange: (item: Livre, id?: string) => void }) {
   // onChange(numero, id) — preenche ambos os campos
   const [busca,     setBusca]     = useState(oplNumero || '');
-  const [resultados,setResultados]= useState<any[]>([]);
+  const [resultados,setResultados]= useState<Livre[]>([]);
   const [aberto,    setAberto]    = useState(false);
   const [buscando,  setBuscando]  = useState(false);
   const [erroBusca, setErroBusca] = useState('');
-  const timerRef = useRef<any>(null);
-  const wrapRef  = useRef<any>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wrapRef  = useRef<HTMLDivElement>(null);
   const seqRef   = useRef(0);   // 7.x (23/10/2026): resposta de uma busca antiga não pode sobrescrever a da busca mais nova
 
   // Fecha dropdown ao clicar fora
   useEffect(() => {
-    const handler = (e: any) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setAberto(false); };
+    const handler = (e: MouseEvent) => { if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setAberto(false); };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const pesquisar = (texto: any) => {
+  const pesquisar = (texto: string) => {
     setBusca(texto);
     if (timerRef.current) clearTimeout(timerRef.current);
     seqRef.current++;
@@ -92,7 +93,7 @@ function OplAutocomplete({ oplNumero, oplId, onChange }: { oplNumero?: any; oplI
     }, 300);
   };
 
-  const selecionar = (item: any) => {
+  const selecionar = (item: Livre) => {
     setBusca(item.opl);
     setAberto(false);
     onChange(item); // passa objeto completo
@@ -102,7 +103,7 @@ function OplAutocomplete({ oplNumero, oplId, onChange }: { oplNumero?: any; oplI
     setBusca('');
     setResultados([]);
     setAberto(false);
-    onChange('', '');
+    onChange('' as unknown as Livre, '');   // limpar: o texto vazio faz opl_numero e opl_id voltarem a vazio (item.opl de '' é undefined)
   };
 
   return (
@@ -168,14 +169,14 @@ function OplAutocomplete({ oplNumero, oplId, onChange }: { oplNumero?: any; oplI
 
 // ─── Modal: Gravar Tag NFC ────────────────────────────────────────────────────
 
-function ModalGravarTag({ url, chassi, onClose }: { url?: any; chassi?: any; onClose: () => void }) {
+function ModalGravarTag({ url, chassi, onClose }: { url?: string | null; chassi?: string; onClose: () => void }) {
   const [gravando,  setGravando]  = useState(false);
   const [resultado, setResultado] = useState<unknown>(null); // null | 'ok' | 'erro' | 'unsupported'
   const [erroMsg,   setErroMsg]   = useState('');
   const [copiado,   setCopiado]   = useState(false);
 
   const copiarUrl = async () => {
-    if (!await copiarTexto(url)) return;
+    if (!await copiarTexto(url!)) return;
     setCopiado(true);
     setTimeout(() => setCopiado(false), 2000);
   };
@@ -188,10 +189,10 @@ function ModalGravarTag({ url, chassi, onClose }: { url?: any; chassi?: any; onC
     try {
       setGravando(true);
       setResultado(null);
-      const ndef = new (window as any).NDEFReader();
+      const ndef = new (window as any).NDEFReader(); // any-ok: a API de NFC do navegador não tem tipo
       await ndef.write({ records: [{ recordType: 'url', data: url }] });
       setResultado('ok');
-    } catch (err: any) {
+    } catch (err: any) { // any-ok: erro qualquer, só se lê a mensagem
       setErroMsg(err?.message || 'Erro desconhecido');
       setResultado('erro');
     } finally {
@@ -230,7 +231,7 @@ function ModalGravarTag({ url, chassi, onClose }: { url?: any; chassi?: any; onC
           {/* URL + QR */}
           <div className="acn-nfc-c245">
             <img
-              src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(url)}`}
+              src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(url!)}`}
               alt="QR Code" width={100} height={100}
               className="acn-nfc-img250" />
             <div className="acn-nfc-c251">
@@ -330,9 +331,9 @@ const FORM_VAZIO = {
   manual_pdf_url: '', pin_acesso: '123456',
 };
 
-function ModalVeiculo({ veiculo, onClose, onSalvo }: { veiculo?: any; onClose: () => void; onSalvo?: any }) {
+function ModalVeiculo({ veiculo, onClose, onSalvo }: { veiculo?: Livre | null; onClose: () => void; onSalvo: () => void }) {
   const editando = !!veiculo?.id;
-  const [form, setForm] = useState<Record<string, any>>(editando ? {
+  const [form, setForm] = useState<Livre>(editando ? {
     chassi:           veiculo.chassi           || '',
     placa:            veiculo.placa             || '',
     modelo:           veiculo.modelo            || '',
@@ -347,9 +348,9 @@ function ModalVeiculo({ veiculo, onClose, onSalvo }: { veiculo?: any; onClose: (
   const [salvando, setSalvando] = useState(false);
 
   // Garantia por produto
-  const [prodGar, setProdGar] = useState<any[]>(veiculo?.produtos_instalados || []);
+  const [prodGar, setProdGar] = useState<Livre[]>(veiculo?.produtos_instalados || []);
   const [prodSearch, setProdSearch] = useState('');
-  const [prodResults, setProdResults] = useState<any[]>([]);
+  const [prodResults, setProdResults] = useState<Livre[]>([]);
   const [erroProd, setErroProd] = useState('');
   const seqProd = useRef(0);        // 7.x: a resposta de uma busca antiga não sobrescreve a da mais nova
   const salvandoRef = useRef(false);   // 7.x: clique duplo gravava duas vezes
@@ -374,7 +375,7 @@ function ModalVeiculo({ veiculo, onClose, onSalvo }: { veiculo?: any; onClose: (
     setProdResults(error ? [] : (data || []));
   };
 
-  const addProduto = (prod: any) => {
+  const addProduto = (prod: Livre) => {
     const meses = prod.garantia_meses || 12;
     setProdGar(g => [...g, {
       produto_id: prod.id,
@@ -392,13 +393,13 @@ function ModalVeiculo({ veiculo, onClose, onSalvo }: { veiculo?: any; onClose: (
     }));
   };
 
-  const set = (k: any, v: any) => {
+  const set = (k: string, v: unknown) => {
     setForm(f => {
       const next = { ...f, [k]: v };
       // Recalcular datas de garantia quando data_entrega muda
       if (k === 'data_entrega') {
         setProdGar(g => g.map(p => ({
-          ...p, data_fim_garantia: calcFimGarantia(v, p.garantia_meses),
+          ...p, data_fim_garantia: calcFimGarantia(v as string, p.garantia_meses),
         })));
       }
       return next;
@@ -439,7 +440,7 @@ function ModalVeiculo({ veiculo, onClose, onSalvo }: { veiculo?: any; onClose: (
     onClose();
   };
 
-  const campo = (label: any, key: any, type = 'text', extra = {}) => (
+  const campo = (label: React.ReactNode, key: string, type = 'text', extra = {}) => (
     <div className="acn-nfc-c318-2">
       <label className="acn-nfc-lb115">
         {label}
@@ -471,7 +472,7 @@ function ModalVeiculo({ veiculo, onClose, onSalvo }: { veiculo?: any; onClose: (
           <OplAutocomplete
             oplNumero={form.opl_numero}
             oplId={form.opl_id}
-            onChange={(item: any) => setForm(f => ({
+            onChange={(item) => setForm(f => ({
               ...f,
               opl_numero: item.opl,
               opl_id:     item.id,
@@ -594,11 +595,13 @@ function ModalVeiculo({ veiculo, onClose, onSalvo }: { veiculo?: any; onClose: (
   );
 }
 
+type EnderecosNfc = { base: boolean; portal: boolean; lido: boolean; erro: string };
+
 // ─── Painel de Detalhe do Veículo ─────────────────────────────────────────────
 
-function PainelDetalhe({ veiculo, baseUrl, portalBaseUrl, enderecos, isAdmin, onEditar, onDeletar, onClose, carregarVeiculos }: { veiculo?: any; baseUrl?: any; portalBaseUrl?: any; enderecos?: any; isAdmin?: any; onEditar?: any; onDeletar?: any; onClose: () => void; carregarVeiculos?: any }) {
-  const [servicos, setServicos] = useState<any[]>([]);
-  const [chamados, setChamados] = useState<any[]>([]);
+function PainelDetalhe({ veiculo, baseUrl, portalBaseUrl, enderecos, isAdmin, onEditar, onDeletar, onClose, carregarVeiculos }: { veiculo: Livre; baseUrl: string; portalBaseUrl: string; enderecos: EnderecosNfc; isAdmin: boolean; onEditar: (v: Livre) => void; onDeletar: (v: Livre) => void; onClose: () => void; carregarVeiculos: () => void }) {
+  const [servicos, setServicos] = useState<Livre[]>([]);
+  const [chamados, setChamados] = useState<Livre[]>([]);
   const [servLido, setServLido] = useState(false);   // 7.x: a leitura recusada não pode parecer "nenhum serviço"
   const [erroServ, setErroServ] = useState('');
   const [erroCham, setErroCham] = useState('');
@@ -674,7 +677,7 @@ function PainelDetalhe({ veiculo, baseUrl, portalBaseUrl, enderecos, isAdmin, on
     carregarServicos();
   };
 
-  const deletarServico = async (id: any) => {
+  const deletarServico = async (id: string) => {
     if (!await confirmar('Remover este serviço?')) return;
     const { data: apagados, error } = await supabase.from('servicos_executados_nfc').delete().eq('id', id).select('id');
     if (error || !(apagados || []).length) { alert('Não foi possível remover o serviço: ' + (error?.message || 'o banco não apagou nada') + '.'); carregarServicos(); return; }
@@ -758,7 +761,7 @@ function PainelDetalhe({ veiculo, baseUrl, portalBaseUrl, enderecos, isAdmin, on
                   </tr>
                 </thead>
                 <tbody>
-                  {(veiculo.produtos_instalados || []).map((p: any, i: any) => {
+                  {(veiculo.produtos_instalados || []).map((p: Livre, i: number) => {
                     // O fim da garantia vale até o fim do dia (R16, 05/10/2026): a mesma conta do selo da lista (`calcGarantia`).
                     // Antes, `new Date("AAAA-MM-DD")` era a meia-noite de Londres e a garantia virava "Expirada" no último dia.
                     const ativa = calcGarantia(p.data_fim_garantia);
@@ -1010,12 +1013,12 @@ function PainelDetalhe({ veiculo, baseUrl, portalBaseUrl, enderecos, isAdmin, on
 // ─── MAIN: VeiculosNfcTab ─────────────────────────────────────────────────────
 
 export default function VeiculosNfcTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [veiculos,    setVeiculos]    = useState<any[]>([]);
+  const [veiculos,    setVeiculos]    = useState<Livre[]>([]);
   const [carregando,  setCarregando]  = useState(true);
   const [busca,       setBusca]       = useState('');
   const [filtroGar,   setFiltroGar]   = useState(''); // '' | 'ativa' | 'expirada'
-  const [detalhe,     setDetalhe]     = useState(null);
-  const [modalForm,   setModalForm]   = useState<any>(null); // null | {} (novo) | {...veiculo} (editar)
+  const [detalhe,     setDetalhe]     = useState<Livre | null>(null);
+  const [modalForm,   setModalForm]   = useState<Livre | null>(null); // null | {} (novo) | {...veiculo} (editar)
   const [baseUrl,     setBaseUrl]     = useState('https://seudominio.com.br/veiculo.html');
   const [portalUrl,   setPortalUrl]   = useState('https://seudominio.com.br/portal.html');
   const [enderecos,   setEnderecos]   = useState({ base: false, portal: false, lido: false, erro: '' });   // 7.x: o endereço de exemplo nunca vale como configurado
@@ -1032,7 +1035,7 @@ export default function VeiculosNfcTab({ currentUser }: { currentUser: UsuarioLo
     setCarregando(false);
   }, []);
 
-  const deletarVeiculo = async (v: any) => {
+  const deletarVeiculo = async (v: Livre) => {
     const confirm1 = await confirmar(
       `Excluir o veículo "${v.chassi}"?\n\n` +
       `Isso também irá:\n` +
@@ -1062,7 +1065,7 @@ export default function VeiculosNfcTab({ currentUser }: { currentUser: UsuarioLo
     }
 
     // Fechar painel de detalhe se estiver aberto para esse veículo
-    setDetalhe((d: any) => (d?.id === v.id ? null : d));
+    setDetalhe((d) => (d?.id === v.id ? null : d));
     carregarVeiculos();
   };
 
@@ -1081,7 +1084,7 @@ export default function VeiculosNfcTab({ currentUser }: { currentUser: UsuarioLo
 
   useEffect(() => { carregarVeiculos(); carregarConfig(); }, [carregarVeiculos, carregarConfig]);
 
-  const desativarVeiculo = async (id: any) => {
+  const desativarVeiculo = async (id: string) => {
     if (!await confirmar('Desativar este veículo? Ele deixará de aparecer na listagem.')) return;
     await supabase.from('veiculos_nfc').update({ ativo: false }).eq('id', id);
     carregarVeiculos();
@@ -1219,8 +1222,8 @@ export default function VeiculosNfcTab({ currentUser }: { currentUser: UsuarioLo
           portalBaseUrl={portalUrl}
           enderecos={enderecos}
           isAdmin={isAdmin}
-          onEditar={(v: unknown) => { setDetalhe(null); setModalForm(v); }}
-          onDeletar={(v: unknown) => { setDetalhe(null); deletarVeiculo(v); }}
+          onEditar={(v: Livre) => { setDetalhe(null); setModalForm(v); }}
+          onDeletar={(v: Livre) => { setDetalhe(null); deletarVeiculo(v); }}
           onClose={() => setDetalhe(null)}
           carregarVeiculos={carregarVeiculos}
         />

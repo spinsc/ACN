@@ -27,6 +27,7 @@ import { podeVerValores } from './utils/permissoes';
 import { useInstrumentos, lerInstrumentoPorCodigo } from './ContratosAtasDados';       // L2 (30/11/2026): atas e contratos das licitações vencidas
 import { contarVencendo, instrumentosDaLicitacao, type Instrumento } from './ContratosAtas';
 import type { Licitacao } from './DominioTipos';
+import type { Livre } from './LivreTipos';
 // a aba, a página e o formulário só são baixados quando a pessoa os abre (a tela de Licitações abre na lista de processos)
 const ContratosAtasTab = telaSobDemanda(() => import('./ContratosAtasTab'), m => m.ContratosAtasTab);
 const ContratoPagina = telaSobDemanda(() => import('./ContratoPagina'), m => m.ContratoPagina);
@@ -36,7 +37,7 @@ const FormularioInstrumento = telaSobDemanda(() => import('./ContratosAtasForm')
 // Definido FORA de ModalNova: se ficasse dentro, uma nova função seria criada a
 // cada re-render (cada tecla digitada), fazendo o React desmontar e remontar o
 // <input>, o que tira o foco do campo a cada caractere digitado.
-function ModalNovaInput({ label, field, value, onChange, type='text', required=false }: any) {
+function ModalNovaInput({ label, field, value, onChange, type='text', required=false }: { label: string; field: string; value: any; onChange: (campo: string, valor: string) => void; type?: string; required?: boolean }) { // any-ok: o valor é texto, número ou data, conforme o campo
   const id = useId();   // L1 (30/11/2026): o rótulo passa a estar ligado ao campo
   const classe = 'acn-input acn-lic-cheio' + (required && !value ? ' acn-lic-obrig' : '');
   if (type === 'money') {
@@ -64,11 +65,11 @@ function ModalNovaInput({ label, field, value, onChange, type='text', required=f
   );
 }
 
-function ModalNova({ currentUser, onClose, onSaved }: { currentUser: UsuarioLogado; onClose: () => void; onSaved?: any }) {
+function ModalNova({ currentUser, onClose, onSaved }: { currentUser: UsuarioLogado; onClose: () => void; onSaved?: () => void }) {
   const [form, setForm] = useState({ ...LICIT_VAZIO });
   const [salvando, setSalvando] = useState(false);
   const emAcao = useRef(false);   // 7.61: o clique duplo criava a licitação duas vezes
-  const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
   // 26/10/2026 (pedido do usuário): o contato do cliente é obrigatório já na abertura — nome e telefone ou e-mail; vira o primeiro item de "Contatos do processo"
   const [contato, setContato] = useState({ nome: '', telefone: '', email: '' });
   const setC = (k: string, v: string) => setContato(c => ({ ...c, [k]: v }));
@@ -109,7 +110,7 @@ function ModalNova({ currentUser, onClose, onSaved }: { currentUser: UsuarioLoga
     setSalvando(false);
     emAcao.current = false;
     if (erroContato) mostrarAviso(`A licitação foi criada, mas o contato do cliente não foi gravado (${erroContato.message}). Abra a licitação e cadastre em "Contatos do processo".`, 'atencao');
-    onSaved();
+    onSaved!();
     onClose();
   };
 
@@ -222,9 +223,9 @@ function ModalNova({ currentUser, onClose, onSaved }: { currentUser: UsuarioLoga
   );
 }
 
-function LicitCard({ l, onClick, unread = false, markup = undefined }: { l?: any; onClick?: any; unread?: any; markup?: any }) {
-  const dias = diasRestantes(l.data_disputa);
-  const urgente = isDiaDisputa(l.data_disputa);
+function LicitCard({ l, onClick, unread = false, markup = undefined }: { l: Licitacao; onClick?: () => void; unread?: boolean; markup?: Livre }) {
+  const dias = diasRestantes(l.data_disputa!);
+  const urgente = isDiaDisputa(l.data_disputa!);
   const vencidoDisputa = dias !== null && dias < 0 && ['Aberta','Em Andamento'].includes(l.status);
   const orgaoEhLink = !!l.orgao && /^https?:\/\//i.test(l.orgao.trim());
 
@@ -242,13 +243,13 @@ function LicitCard({ l, onClick, unread = false, markup = undefined }: { l?: any
             Projeto", e `nome_projeto` é o "Nome completo do Órgão" — por isso o
             título usa `numero`, e não `nome_projeto`. */}
         <h6>
-          {(Array.isArray(l.marcadores) ? l.marcadores : []).map((m: any) => (
+          {(Array.isArray(l.marcadores) ? l.marcadores : []).map((m: string) => (
             <Selo key={m} familia={FAMILIA_MARCADOR[m] || 'erro'} ponto={false}>{m}</Selo>
           ))}
           {l.epp && <Selo familia="neutro" ponto={false}>EPP</Selo>}
           {l.classificacao && <Selo familia="neutro" ponto={false}>{l.classificacao}</Selo>}
-          {infoTemp(l.temperatura) && (
-            <span title={`Temperatura: ${infoTemp(l.temperatura)!.label}`} className="acn-lic-temp-emoji">{infoTemp(l.temperatura)!.emoji}</span>
+          {infoTemp(l.temperatura!) && (
+            <span title={`Temperatura: ${infoTemp(l.temperatura!)!.label}`} className="acn-lic-temp-emoji">{infoTemp(l.temperatura!)!.emoji}</span>
           )}
           <button type="button" className="acn-licit-titulo" onClick={onClick}>{l.numero || '—'}</button>
         </h6>
@@ -281,9 +282,9 @@ function LicitCard({ l, onClick, unread = false, markup = undefined }: { l?: any
 // ─────────────────────────────────────────────────────────────────────────────
 // RELATÓRIO DE STATUS
 // ─────────────────────────────────────────────────────────────────────────────
-const fmtDtRel = (v: any) => v ? new Date(v).toLocaleDateString('pt-BR') : '—';
+const fmtDtRel = (v: string | number | Date | null | undefined) => v ? new Date(v).toLocaleDateString('pt-BR') : '—';
 
-const fmtValRel = (v: any) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
+const fmtValRel = (v: unknown) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
 
 // Cada grupo tem a sua família de cor (o ponto do cartão e a barrinha do título vêm dela)
 const GRUPOS_RELATORIO = [
@@ -296,21 +297,21 @@ const GRUPOS_RELATORIO = [
   { rot:'Suspensas',       key:'Suspenso',     familia:'atencao' },
 ];
 
-function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}, verValores = true }: { licitacoes?: any; loading?: any; onOpenLicit?: any; markupPorLicit?: any; verValores?: boolean }) {
+function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}, verValores = true }: { licitacoes: Licitacao[]; loading?: boolean; onOpenLicit: (l: Licitacao) => void; markupPorLicit?: Record<string, Livre>; verValores?: boolean }) {
   const [anoFiltro, setAnoFiltro] = useState('');
 
   const anos = [...new Set<number>(
-    licitacoes.map((l: any) => l.data_disputa ? new Date(l.data_disputa).getFullYear() : null).filter(Boolean)
+    licitacoes.map((l) => l.data_disputa ? new Date(l.data_disputa).getFullYear() : null).filter(Boolean) as number[]
   )].sort((a,b) => b - a);
 
   const filtradas = anoFiltro
-    ? licitacoes.filter((l: any) => l.data_disputa && new Date(l.data_disputa).getFullYear() === Number(anoFiltro))
+    ? licitacoes.filter((l) => l.data_disputa && new Date(l.data_disputa).getFullYear() === Number(anoFiltro))
     : licitacoes;
 
   // Montar grupos
-  const getGrupo = (key: any) => {
-    if (key === '__adesao') return filtradas.filter((l: any) => l.classificacao === 'Adesão a ATA');
-    return filtradas.filter((l: any) => l.status === key);
+  const getGrupo = (key: string) => {
+    if (key === '__adesao') return filtradas.filter((l) => l.classificacao === 'Adesão a ATA');
+    return filtradas.filter((l) => l.status === key);
   };
 
   if (loading) return <div className="acn-empty acn-lic-vazio">Carregando...</div>;
@@ -337,8 +338,8 @@ function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}
               <span className="val acn-num">{grupo.length}</span>
               <span className="sub">
                 {!verValores ? 'licitações'   /* L2 (30/11/2026): sem "Ver valores" o relatório mostra só as quantidades */
-                  : grupo.filter((l: any) => l.valor_proposta || l.valor_estimado).length > 0
-                  ? fmtValRel(grupo.reduce((s: any,l: any) => s + (Number(l.valor_proposta) || Number(l.valor_estimado) || 0), 0))
+                  : grupo.filter((l) => l.valor_proposta || l.valor_estimado).length > 0
+                  ? fmtValRel(grupo.reduce((s: number,l) => s + (Number(l.valor_proposta) || Number(l.valor_estimado) || 0), 0))
                   : 'sem valores'}
               </span>
             </div>
@@ -347,7 +348,7 @@ function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}
       </div>
 
       <MarkupBarraDistribuicao valores={
-        filtradas.filter((l: any) => l.status === 'Em Andamento' || l.status === 'Aberta').map((l: any) => markupPorLicit[l.id]?.pct)
+        filtradas.filter((l) => l.status === 'Em Andamento' || l.status === 'Aberta').map((l) => markupPorLicit[l.id]?.pct)
       } />
 
       {/* Tabelas por grupo */}
@@ -376,7 +377,7 @@ function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}
                   </tr>
                 </thead>
                 <tbody>
-                  {grupo.map((l: any) => (
+                  {grupo.map((l) => (
                     <tr key={l.id} className="acn-lic-linha" onClick={() => onOpenLicit(l)}>
                       <td className="acn-forte acn-lic-nowrap">{l.numero || '—'}</td>
                       <td className="acn-lic-projeto">
@@ -432,27 +433,27 @@ function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}
 // Filtro de mês usa `atualizado_em` (data em que entrou no status atual;
 // também é tocado por edições sem troca de status).
 // ─────────────────────────────────────────────────────────────────────────────
-function PipelineCardsLicitacoes({ licitacoes, total = null, verValores = true, aoVerGanhas }: any) {
+function PipelineCardsLicitacoes({ licitacoes, total = null, verValores = true, aoVerGanhas }: { licitacoes: Licitacao[]; total?: number | null; verValores?: boolean; aoVerGanhas?: () => void }) {
   const [mesFiltro, setMesFiltro] = useState('');
   // quando os filtros da lista recortam o pipeline, diz em cima de quantas
   // licitações ele está contando — senão o número muda e ninguém sabe por quê
   const recortado = total != null && licitacoes.length !== total;
-  const noMes = (l: any) => !mesFiltro || (l.atualizado_em || '').slice(0,7) === mesFiltro;
+  const noMes = (l: Licitacao) => !mesFiltro || (l.atualizado_em || '').slice(0,7) === mesFiltro;
   // `valor_proposta` nunca existiu na tabela — o código lia um campo fantasma e
   // caía no estimado por acidente. O valor do pipeline é o ESTIMADO, e é isso
   // que o rodapé diz (28/09/2026). Valor de proposta fechada mora na formação
   // de preços e ainda não tem caminho de volta para cá.
-  const valorDe = (l: any) => Number(l.valor_estimado) || 0;
+  const valorDe = (l: Licitacao) => Number(l.valor_estimado) || 0;
 
-  const emNegociacao = licitacoes.filter((l:any) => ['Aberta','Em Andamento'].includes(l.status) && noMes(l));
-  const perdidas     = licitacoes.filter((l:any) => l.status === 'Perdida' && noMes(l));
-  const ganhas       = licitacoes.filter((l:any) => l.status === 'Vencida' && noMes(l));
+  const emNegociacao = licitacoes.filter((l) => ['Aberta','Em Andamento'].includes(l.status) && noMes(l));
+  const perdidas     = licitacoes.filter((l) => l.status === 'Perdida' && noMes(l));
+  const ganhas       = licitacoes.filter((l) => l.status === 'Vencida' && noMes(l));
   // L1 (30/11/2026): o cartão "Aguardando faturamento" saiu: contava exatamente as mesmas licitações e o mesmo valor de "Ganhas" (a tabela não tem como separar "vencida e ainda não
   // faturada"; ver o comentário acima), então a faixa mostrava a mesma informação duas vezes. Quando esse rastreamento existir ele volta.
 
-  const totalNegociacao = emNegociacao.reduce((s:number,l:unknown) => s + valorDe(l), 0);
-  const totalPerdidas    = perdidas.reduce((s:number,l:unknown) => s + valorDe(l), 0);
-  const totalGanhas      = ganhas.reduce((s:number,l:unknown) => s + valorDe(l), 0);
+  const totalNegociacao = emNegociacao.reduce((s:number,l) => s + valorDe(l), 0);
+  const totalPerdidas    = perdidas.reduce((s:number,l) => s + valorDe(l), 0);
+  const totalGanhas      = ganhas.reduce((s:number,l) => s + valorDe(l), 0);
 
   const cartoes = [
     { rot: 'Em negociação', n: emNegociacao.length, total: totalNegociacao, cor: '',                sub: 'licitações abertas ou em andamento' },
@@ -488,7 +489,7 @@ function PipelineCardsLicitacoes({ licitacoes, total = null, verValores = true, 
 // ─────────────────────────────────────────────────────────────────────────────
 // COMPONENTE PRINCIPAL
 // ─────────────────────────────────────────────────────────────────────────────
-export default function LicitacoesTab({ currentUser }: any) {
+export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLogado }) {
   // 26/11/2026 (Fase 3): saíram as propriedades `autoOpenLicitId` e `onAutoOpenConsumed` (a licitação a abrir quando a lista carregasse): ela abre pelo endereço, `#/licitacoes/licitacao/<código>`.
   // L0b (30/11/2026): a lista, o termômetro de markup e as análises pendentes vêm do gancho `useLicitacoes` (um lugar só para todas as abas)
   const { licitacoes, loading, erroLista, recarregar: fetchLicit, atualizarUma: atualizarLinha, analisesPendentesPorLicit, markupPorLicit, erroMarkup, recarregarMarkup } = useLicitacoes();
@@ -502,7 +503,7 @@ export default function LicitacoesTab({ currentUser }: any) {
   const [filtroPeriodoAte, setFiltroPeriodoAte] = useFiltroNoEndereco({ tela: 'licitacoes', chave: 'ate', padrao: '', validar: v => /^\d{4}-\d{2}-\d{2}$/.test(v) });
   const [sortBy, setSortBy] = useState('data_disputa');
   const [modalNova, setModalNova] = useState(false);
-  const [selected, setSelected] = useState<any|null>(null);
+  const [selected, setSelected] = useState<Licitacao | null>(null);
   // L1 (30/11/2026): "Relatório" e "Últimas visualizadas" eram dois botões que trocavam a lista (e o segundo clique no mesmo botão voltava); agora são abas ao lado de "Processos", com endereço próprio
   // (`#/licitacoes/relatorio`, `#/licitacoes/recentes`): o F5 e o Voltar do navegador voltam à mesma aba. Os filtros (status, tipo, período) seguem valendo para a tela toda, como já eram.
   const [aba, setAba] = useAbaNoEndereco({ tela: 'licitacoes' });
@@ -510,7 +511,7 @@ export default function LicitacoesTab({ currentUser }: any) {
   const modoRecentes = aba === 'recentes';
   const [busca, setBusca] = useState('');   // L1: procurar pelo nome do projeto, do órgão, portal, classificação ou situação (a lista de 224 só tinha filtro, não busca)
   const [agrupamentoPeriodo, setAgrupamentoPeriodo] = useState<''|'semana'|'mes'|'bimestre'|'trimestre'|'semestre'>('');
-  const [recentesLicit, setRecentesLicit] = useState<any[]>([]);
+  const [recentesLicit, setRecentesLicit] = useState<Livre[]>([]);
   const [recentesLicitLoading, setRecentesLicitLoading] = useState(false);
 
   const isAdmin = true;
@@ -529,7 +530,7 @@ export default function LicitacoesTab({ currentUser }: any) {
   const verValores = podeVerValores(currentUser);
   const { instrumentos, carregando: carregandoInstr, erro: erroInstr, erroValores: erroValoresInstr, recarregar: recarregarInstr, substituir: substituirInstr } = useInstrumentos(verValores);
   const [contratoAberto, setContratoAberto] = useState<Instrumento | null>(null);
-  const [formInstrumento, setFormInstrumento] = useState<{ licitacao: any; instrumento?: Instrumento | null } | null>(null);
+  const [formInstrumento, setFormInstrumento] = useState<{ licitacao: Licitacao; instrumento?: Instrumento | null } | null>(null);
   const vencendoInstr = contarVencendo(instrumentos, hojeISO());
   useRegistroNoEndereco({
     tela: 'licitacoes', tipo: 'contrato', rotulo: 'a ata ou o contrato',
@@ -574,9 +575,9 @@ export default function LicitacoesTab({ currentUser }: any) {
   // que faltava aqui: abre o detalhe direto em vez de só cair na aba.
   useEffect(() => {
     const tentarAbrir = () => {
-      const pend = (window as any).__acnDeepLink;
+      const pend = (window as any).__acnDeepLink; // any-ok: recado entre telas, guardado na janela
       if (!pend || pend.contexto !== 'licitacao') return;
-      (window as any).__acnDeepLink = null;
+      (window as any).__acnDeepLink = null; // any-ok: recado entre telas, guardado na janela
       supabase.from('licitacoes').select('*').eq('id', pend.contextoId).maybeSingle()
         .then(({ data }) => { if (data) setSelected(data); });
     };
@@ -588,7 +589,7 @@ export default function LicitacoesTab({ currentUser }: any) {
   // 26/11/2026 (plano de endereços e rotas, Fase 3): a licitação aberta tem endereço próprio, `#/licitacoes/licitacao/<código>` (F5, Voltar, Avançar e link colado abrem a mesma
   // licitação). Quem a abre por um clique na lista ou por uma Menção só faz o que sempre fez (`setSelected`) e o gancho escreve o endereço; quem chega PELO endereço faz o gancho
   // lê-la no banco, pelo código. Fechar pelo endereço (Voltar) passa pela função da própria janela (`fecharLicitacaoRef`), que também marca como lido, como o X.
-  const fecharLicitacaoRef = useRef<any>(null);
+  const fecharLicitacaoRef = useRef<(() => void) | null>(null);
   useRegistroNoEndereco({
     tela: 'licitacoes', tipo: 'licitacao', rotulo: 'a licitação',
     aberto: selected?.id ? String(selected.id) : null,
@@ -621,7 +622,7 @@ export default function LicitacoesTab({ currentUser }: any) {
   }, [currentUser?.id]);
   useEffect(() => { if (modoRecentes) carregarRecentesLicit(); }, [modoRecentes, carregarRecentesLicit]);
 
-  const excluirLicitacao = async (l: any) => {
+  const excluirLicitacao = async (l: Licitacao) => {
     // Regra de 07/10/2026 (pedido do usuário): só Admin e o Gerente de Licitações excluem uma licitação (antes o botão aparecia para todos: `isAdmin` era fixo em true); e com OP lançada
     // a partir dos pedidos ou formação de preços vinculada ela NÃO é excluída (ver ExclusaoDeCard.ts).
     if (!podeExcluirLicitacao(currentUser)) { mostrarAviso('Só o Admin e o Gerente de Licitações podem excluir uma licitação.', 'atencao'); return; }
@@ -639,7 +640,7 @@ export default function LicitacoesTab({ currentUser }: any) {
   // L0b (30/11/2026): depois de gravar na janela só a linha mexida é relida (ver useLicitacoes) e a licitação aberta recebe o mesmo valor
   const atualizarUma = useCallback(async (id: string) => {
     const linha = await atualizarLinha(id);
-    if (linha) setSelected((sel: any) => sel && sel.id === linha.id ? { ...sel, ...linha } : sel);
+    if (linha) setSelected((sel) => sel && sel.id === linha.id ? { ...sel, ...linha } : sel);
   }, [atualizarLinha]);
 
   // "Últimas Visualizadas" — ignora os demais filtros/ordenação, mostra
@@ -715,8 +716,8 @@ export default function LicitacoesTab({ currentUser }: any) {
   // Agrupamento por período (semana/mês/bimestre/trimestre/semestre) — só
   // faz sentido sobre a lista normal, não sobre "Últimas Visualizadas".
   const gruposPeriodo = (agrupamentoPeriodo && !modoRecentes) ? (() => {
-    const mapa: Record<string, { label: string; itens: any[] }> = {};
-    const semPrevisao: any[] = [];
+    const mapa: Record<string, { label: string; itens: Licitacao[] }> = {};
+    const semPrevisao: Licitacao[] = [];
     lista.forEach((l) => {
       if (!l.data_disputa) { semPrevisao.push(l); return; }
       const { key, label } = bucketPeriodo(l.data_disputa, agrupamentoPeriodo);
@@ -841,7 +842,7 @@ export default function LicitacoesTab({ currentUser }: any) {
             <input id={id} className="acn-input acn-lic-auto" type="date" value={filtroPeriodoAte} onChange={e=>setFiltroPeriodoAte(e.target.value)} />
           )}</CampoRotulado>
           <CampoRotulado rotulo="Agrupar por período">{id => (
-            <select id={id} className="acn-input acn-lic-auto" value={agrupamentoPeriodo} onChange={e=>setAgrupamentoPeriodo(e.target.value as any)}>
+            <select id={id} className="acn-input acn-lic-auto" value={agrupamentoPeriodo} onChange={e=>setAgrupamentoPeriodo(e.target.value as typeof agrupamentoPeriodo)}>
               <option value="">Não agrupar</option>
               <option value="semana">Semana</option>
               <option value="mes">Mês</option>
@@ -886,7 +887,7 @@ export default function LicitacoesTab({ currentUser }: any) {
               licitacoes={licitacoes} carregandoLicitacoes={loading} erroLicitacoes={erroLista}
               verValores={verValores} podeCadastrar={isAnalista}
               aoAbrirInstrumento={setContratoAberto}
-              aoCadastrar={(l: any) => setFormInstrumento({ licitacao: l })}
+              aoCadastrar={(l: Licitacao) => setFormInstrumento({ licitacao: l })}
               aoAbrirLicitacao={setSelected}
             />
           )}

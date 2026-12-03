@@ -27,17 +27,24 @@ import {
 } from './FiscalRegras';
 import './fiscal.css';
 import type { Cliente } from './DominioTipos';
+import type { Livre } from './LivreTipos';
+import type { GrupoDeLigacao } from './FiscalLigacaoDaOp';
+
+/** O que cada lista de pendências desenha: a linha do cadastro e o que falta preencher nela. */
+type LinhaCli = { c: Livre; falta: string[] };
+type LinhaItem = { it: Livre; falta: string[] };
+type Aviso = { tom: 'ok' | 'erro'; texto: string } | null;
 
 const LIMITE_NA_TELA = 200;   // linhas desenhadas por vez nas listas de pendências (a busca e os filtros afinam; o aviso diz quantas ficaram de fora)
 
-const Campo = ({ id, rotulo, largo = false, dica = undefined, children }: { id: string; rotulo: string; largo?: boolean; dica?: string; children?: any }) => (
+const Campo = ({ id, rotulo, largo = false, dica = undefined, children }: { id: string; rotulo: string; largo?: boolean; dica?: string; children?: React.ReactNode }) => (
   <div className={'acn-fcad-campo' + (largo ? ' acn-fcad-largo' : '')}>
     <label className="acn-label" htmlFor={id}>{rotulo}</label>{children}{dica && <p className="acn-fcad-dica">{dica}</p>}
   </div>
 );
 
 /** Moldura de janela dos cadastros (a janela do sistema: cabeçalho, corpo que rola e rodapé fixo). */
-export function Janela({ titulo, onClose, pequena = false, children, rodape = undefined }: { titulo: string; onClose: () => void; pequena?: boolean; children?: any; rodape?: any }) {
+export function Janela({ titulo, onClose, pequena = false, children, rodape = undefined }: { titulo: string; onClose: () => void; pequena?: boolean; children?: React.ReactNode; rodape?: React.ReactNode }) {
   return (
     <div className="modal-overlay">
       <div className={'modal-box acn-modal-cadastro ' + (pequena ? 'acn-fcad-box-p' : 'acn-fcad-box')} role="dialog" aria-label={titulo}>
@@ -50,7 +57,7 @@ export function Janela({ titulo, onClose, pequena = false, children, rodape = un
 }
 
 // ═══ Empresas que emitem a nota ═══════════════════════════════════════════════════════════════
-function ModalEmitente({ emitente, currentUser, onClose, aoSalvar }: { emitente?: any; currentUser: UsuarioLogado; onClose: () => void; aoSalvar?: any }) {
+function ModalEmitente({ emitente, currentUser, onClose, aoSalvar }: { emitente: Livre; currentUser: UsuarioLogado; onClose: () => void; aoSalvar: (linha: Livre | null) => void }) {
   const [form, setForm] = useState(() => formDoEmitente(emitente));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -99,12 +106,12 @@ function ModalEmitente({ emitente, currentUser, onClose, aoSalvar }: { emitente?
   );
 }
 
-function EmpresasEmitentes({ currentUser, podeEditar }: { currentUser: UsuarioLogado; podeEditar?: any }) {
-  const [dados, setDados] = useState<any>({ lista: [], erro: '', lido: false });
-  const [modal, setModal] = useState<any>(null);
+function EmpresasEmitentes({ currentUser, podeEditar }: { currentUser: UsuarioLogado; podeEditar?: boolean }) {
+  const [dados, setDados] = useState<{ lista: Livre[]; erro: string; lido: boolean }>({ lista: [], erro: '', lido: false });
+  const [modal, setModal] = useState<Livre | null>(null);
   const carregar = () => lerEmitentes().then(r => setDados({ ...r, lido: true }));
   useEffect(() => { carregar(); }, []);
-  const crtRotulo = (c: any) => (OPCOES_CRT.find(o => o.valor === Number(c))?.rotulo || '—');
+  const crtRotulo = (c: unknown) => (OPCOES_CRT.find(o => o.valor === Number(c))?.rotulo || '—');
   return (
     <div>
       <div className="acn-ajuda">As empresas que vão emitir a nota. O Fiscal usa estes dados para validar cada nota (regime, série, endereço). O certificado digital não mora aqui.</div>
@@ -113,7 +120,7 @@ function EmpresasEmitentes({ currentUser, podeEditar }: { currentUser: UsuarioLo
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Empresa</th><th>CNPJ</th><th>Regime</th><th>Série da NF-e</th><th>Cadastro</th>{podeEditar && <th>Ações</th>}</tr></thead>
           <tbody>
-            {dados.lista.map((e: any) => {
+            {dados.lista.map((e) => {
               const falta = faltasDoEmitente(e);
               return (
                 <tr key={e.id}>
@@ -138,7 +145,7 @@ function EmpresasEmitentes({ currentUser, podeEditar }: { currentUser: UsuarioLo
 }
 
 // ═══ Transportadoras ═════════════════════════════════════════════════════════════════════════
-function ModalTransportadora({ transportadora, currentUser, onClose, aoSalvar }: { transportadora?: any; currentUser: UsuarioLogado; onClose: () => void; aoSalvar?: any }) {
+function ModalTransportadora({ transportadora, currentUser, onClose, aoSalvar }: { transportadora?: Livre | null; currentUser: UsuarioLogado; onClose: () => void; aoSalvar: (linha: Livre | null) => void }) {
   const [form, setForm] = useState(() => formDaTransportadora(transportadora));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -179,20 +186,20 @@ function ModalTransportadora({ transportadora, currentUser, onClose, aoSalvar }:
   );
 }
 
-function TransportadorasFiscais({ currentUser, podeEditar }: { currentUser: UsuarioLogado; podeEditar?: any }) {
-  const [dados, setDados] = useState<any>({ lista: [], erro: '', lido: false });
+function TransportadorasFiscais({ currentUser, podeEditar }: { currentUser: UsuarioLogado; podeEditar?: boolean }) {
+  const [dados, setDados] = useState<{ lista: Livre[]; erro: string; lido: boolean }>({ lista: [], erro: '', lido: false });
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('ativos');
-  const [modal, setModal] = useState<any>(null);
+  const [modal, setModal] = useState<Livre | null>(null);
   const [aviso, setAviso] = useState('');
   const carregar = () => lerTransportadoras().then(r => setDados({ ...r, lido: true }));
   useEffect(() => { carregar(); }, []);
-  const lista = useMemo(() => dados.lista.filter((t: any) => {
+  const lista = useMemo(() => dados.lista.filter((t) => {
     if (situacao === 'ativos' && !t.ativo) return false;
     if (situacao === 'inativos' && t.ativo) return false;
     return !busca.trim() || combinaBusca([t.nome, t.razao_social, t.documento, formatarDocumento(t.documento), t.cidade, t.uf].join(' '), busca);
   }), [dados.lista, busca, situacao]);
-  const mudarAtivo = async (t: any, ativo: boolean) => {
+  const mudarAtivo = async (t: Livre, ativo: boolean) => {
     if (!ativo && !await confirmar(`Desativar a transportadora "${t.nome}"?\n\nEla deixa de aparecer para escolher em notas novas. Nada é apagado.`)) return;
     const e = await mudarAtivoDaTransportadora(t, ativo, currentUser);
     setAviso(e);
@@ -217,7 +224,7 @@ function TransportadorasFiscais({ currentUser, podeEditar }: { currentUser: Usua
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Transportadora</th><th>CNPJ / CPF</th><th>Inscrição estadual</th><th>Cidade</th><th>Contato</th>{podeEditar && <th>Ações</th>}</tr></thead>
           <tbody>
-            {lista.map((t: any) => (
+            {lista.map((t) => (
               <tr key={t.id} className={t.ativo ? '' : 'acn-fcad-linha-inativa'}>
                 <td><strong>{t.nome}</strong>{!t.ativo && <> <Selo familia="neutro" ponto={false}>Inativa</Selo></>}{t.razao_social && t.razao_social !== t.nome && <div className="acn-fraco">{t.razao_social}</div>}</td>
                 <td className="acn-fcad-num">{formatarDocumento(t.documento) || <Selo familia="atencao" ponto={false}>Sem CNPJ</Selo>}</td>
@@ -244,23 +251,23 @@ function TransportadorasFiscais({ currentUser, podeEditar }: { currentUser: Usua
 // ═══ Pendências: clientes ═════════════════════════════════════════════════════════════════════
 function PendenciasDosClientes({ currentUser }: { currentUser: UsuarioLogado }) {
   const podeEditar = podeEditarCadastroFiscal(currentUser);
-  const [d, setD] = useState<any>({ clientes: [], fiscais: new Map(), erro: '', lido: false });
+  const [d, setD] = useState<{ clientes: Livre[]; fiscais: Map<string, Livre>; erro: string; lido: boolean; erroClientes?: boolean; erroFiscal?: boolean }>({ clientes: [], fiscais: new Map(), erro: '', lido: false });
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState('');
   const [tipo, setTipo] = useState('');
   const [campo, setCampo] = useState('');
   const [soPendentes, setSoPendentes] = useState('sim');
-  const [aberto, setAberto] = useState<any>(null);
+  const [aberto, setAberto] = useState<Livre | null>(null);
   const carregar = async () => { setCarregando(true); const r = await lerPendenciasDosClientes(); setD({ ...r, lido: true }); setCarregando(false); };
   useEffect(() => { carregar(); }, []);
 
-  const linhas = useMemo(() => d.clientes.map((c: any) => ({ c, falta: faltasDoCliente(d.fiscais.get(c.id)) })), [d]);
+  const linhas = useMemo(() => d.clientes.map((c): LinhaCli => ({ c, falta: faltasDoCliente(d.fiscais.get(c.id)) })), [d]);
   const resumo = useMemo(() => {
     const porCampo: Record<string, number> = {};
     for (const { falta } of linhas) for (const f of falta) porCampo[f] = (porCampo[f] || 0) + 1;
-    return { total: linhas.length, completos: linhas.filter((l: any) => !l.falta.length).length, porCampo };
+    return { total: linhas.length, completos: linhas.filter((l) => !l.falta.length).length, porCampo };
   }, [linhas]);
-  const filtradas = useMemo(() => linhas.filter(({ c, falta }: any) => {
+  const filtradas = useMemo(() => linhas.filter(({ c, falta }) => {
     if (soPendentes === 'sim' && !falta.length) return false;
     if (tipo && c.tipo !== tipo) return false;
     if (campo && !falta.includes(campo)) return false;
@@ -270,7 +277,7 @@ function PendenciasDosClientes({ currentUser }: { currentUser: UsuarioLogado }) 
 
   const exportar = async () => {
     await baixarPlanilha('Clientes_pendencias_fiscais', [{ nome: 'Clientes', colunas: [{ rotulo: 'Cliente', largura: 40 }, { rotulo: 'Tipo' }, { rotulo: 'CNPJ/CPF', largura: 20 }, { rotulo: 'Cidade', largura: 24 }, { rotulo: 'UF' }, { rotulo: 'Falta', largura: 50 }],
-      linhas: filtradas.map(({ c, falta }: any) => [c.nome, c.tipo, c.documento || '', c.cidade || '', c.estado || '', falta.map(rotulo).join(', ')]) }]);
+      linhas: filtradas.map(({ c, falta }) => [c.nome, c.tipo, c.documento || '', c.cidade || '', c.estado || '', falta.map(rotulo).join(', ')]) }]);
   };
 
   return (
@@ -294,12 +301,12 @@ function PendenciasDosClientes({ currentUser }: { currentUser: UsuarioLogado }) 
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Cliente</th><th>Tipo</th><th>Cidade</th><th>O que falta</th><th>Ações</th></tr></thead>
           <tbody>
-            {filtradas.slice(0, LIMITE_NA_TELA).map(({ c, falta }: any) => (
+            {filtradas.slice(0, LIMITE_NA_TELA).map(({ c, falta }) => (
               <tr key={c.id}>
                 <td><strong>{c.nome}</strong>{c.documento && <div className="acn-fraco acn-fcad-num">{c.documento}</div>}</td>
                 <td><Selo familia={c.tipo === 'PJ' ? 'info' : 'ok'} ponto={false}>{c.tipo}</Selo></td>
                 <td>{[c.cidade, c.estado].filter(Boolean).join(' / ') || '—'}</td>
-                <td>{falta.length ? <div className="acn-fcad-faltas">{falta.map((f: any) => <Selo key={f} familia="atencao" ponto={false}>{rotulo(f)}</Selo>)}</div> : <Selo familia="ok" ponto={false}>Completo</Selo>}</td>
+                <td>{falta.length ? <div className="acn-fcad-faltas">{falta.map((f) => <Selo key={f} familia="atencao" ponto={false}>{rotulo(f)}</Selo>)}</div> : <Selo familia="ok" ponto={false}>Completo</Selo>}</td>
                 <td><div className="acn-fcad-acoes"><Botao pequeno onClick={() => setAberto(c)}>{podeEditar ? 'Preencher' : 'Ver'}</Botao></div></td>
               </tr>
             ))}
@@ -321,26 +328,26 @@ function PendenciasDosClientes({ currentUser }: { currentUser: UsuarioLogado }) 
 // ═══ Pendências: itens ════════════════════════════════════════════════════════════════════════
 function PendenciasDosItens({ currentUser }: { currentUser: UsuarioLogado }) {
   const podeEditar = podeEditarCadastroFiscal(currentUser);
-  const [d, setD] = useState<any>({ itens: [], fiscais: new Map(), erro: '', lido: false });
+  const [d, setD] = useState<{ itens: Livre[]; fiscais: Map<string, Livre>; erro: string; lido: boolean; erroItens?: boolean; erroFiscal?: boolean }>({ itens: [], fiscais: new Map(), erro: '', lido: false });
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState('');
   const [campo, setCampo] = useState('');
   const [soPendentes, setSoPendentes] = useState('sim');
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [origemLote, setOrigemLote] = useState('0');
-  const [aberto, setAberto] = useState<any>(null);
-  const [aviso, setAviso] = useState<any>(null);
+  const [aberto, setAberto] = useState<Livre | null>(null);
+  const [aviso, setAviso] = useState<Aviso>(null);
   const [aplicando, setAplicando] = useState(false);
   const carregar = async () => { setCarregando(true); const r = await lerPendenciasDosItens(); setD({ ...r, lido: true }); setCarregando(false); };
   useEffect(() => { carregar(); }, []);
 
-  const linhas = useMemo(() => d.itens.map((it: any) => ({ it, falta: faltasDoItem(it, d.fiscais.get(it.id)) })), [d]);
+  const linhas = useMemo(() => d.itens.map((it): LinhaItem => ({ it, falta: faltasDoItem(it, d.fiscais.get(it.id)) })), [d]);
   const resumo = useMemo(() => {
     const porCampo: Record<string, number> = {};
     for (const { falta } of linhas) for (const f of falta) porCampo[f] = (porCampo[f] || 0) + 1;
-    return { total: linhas.length, completos: linhas.filter((l: any) => !l.falta.length).length, porCampo };
+    return { total: linhas.length, completos: linhas.filter((l) => !l.falta.length).length, porCampo };
   }, [linhas]);
-  const filtradas = useMemo(() => linhas.filter(({ it, falta }: any) => {
+  const filtradas = useMemo(() => linhas.filter(({ it, falta }) => {
     if (soPendentes === 'sim' && !falta.length) return false;
     if (campo && !falta.includes(campo)) return false;
     return !busca.trim() || combinaBusca([it.nome, it.codigo, it.ncm].join(' '), busca);
@@ -348,9 +355,9 @@ function PendenciasDosItens({ currentUser }: { currentUser: UsuarioLogado }) {
   const rotulo = (k: string) => CAMPOS_FISCAIS_DO_ITEM.find(x => x.chave === k)?.rotulo || k;
 
   const alternar = (id: string) => setMarcados(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const marcarFiltrados = () => setMarcados(new Set(filtradas.map(({ it }: any) => it.id)));
+  const marcarFiltrados = () => setMarcados(new Set(filtradas.map(({ it }) => it.id)));
 
-  const aplicar = async (campos: any, descricao: string) => {
+  const aplicar = async (campos: Parameters<typeof aplicarFiscalEmLote>[1], descricao: string) => {
     if (aplicando || !marcados.size) return;
     if (!await confirmar(`Aplicar "${descricao}" a ${marcados.size} ${marcados.size === 1 ? 'item' : 'itens'}?\n\nSó esse campo muda: o que cada item já tinha nos outros campos fiscais fica como está.`)) return;
     setAplicando(true); setAviso(null);
@@ -364,7 +371,7 @@ function PendenciasDosItens({ currentUser }: { currentUser: UsuarioLogado }) {
 
   const exportar = async () => {
     await baixarPlanilha('Itens_pendencias_fiscais', [{ nome: 'Itens', colunas: [{ rotulo: 'Código', largura: 14 }, { rotulo: 'Item', largura: 50 }, { rotulo: 'NCM', largura: 12 }, { rotulo: 'IPI %', formato: 'inteiro' }, { rotulo: 'Falta', largura: 40 }],
-      linhas: filtradas.map(({ it, falta }: any) => [it.codigo || '', it.nome, it.ncm || '', Number(it.ipi_pct) || 0, falta.map(rotulo).join(', ')]) }]);
+      linhas: filtradas.map(({ it, falta }) => [it.codigo || '', it.nome, it.ncm || '', Number(it.ipi_pct) || 0, falta.map(rotulo).join(', ')]) }]);
   };
 
   return (
@@ -400,13 +407,13 @@ function PendenciasDosItens({ currentUser }: { currentUser: UsuarioLogado }) {
         <table className="acn-tabela acn-densa">
           <thead><tr>{podeEditar && <th></th>}<th>Código</th><th>Item</th><th>NCM</th><th>O que falta</th><th>Ações</th></tr></thead>
           <tbody>
-            {filtradas.slice(0, LIMITE_NA_TELA).map(({ it, falta }: any) => (
+            {filtradas.slice(0, LIMITE_NA_TELA).map(({ it, falta }) => (
               <tr key={it.id}>
                 {podeEditar && <td><input type="checkbox" checked={marcados.has(it.id)} onChange={() => alternar(it.id)} aria-label={`Marcar ${it.nome}`} /></td>}
                 <td className="acn-fcad-num">{it.codigo || '—'}</td>
                 <td><strong>{it.nome}</strong></td>
                 <td className="acn-fcad-num">{it.ncm ? formatarNcm(it.ncm) : <Selo familia="atencao" ponto={false}>Sem NCM</Selo>}</td>
-                <td>{falta.length ? <div className="acn-fcad-faltas">{falta.map((f: any) => <Selo key={f} familia="atencao" ponto={false}>{rotulo(f)}</Selo>)}</div> : <Selo familia="ok" ponto={false}>Completo</Selo>}</td>
+                <td>{falta.length ? <div className="acn-fcad-faltas">{falta.map((f) => <Selo key={f} familia="atencao" ponto={false}>{rotulo(f)}</Selo>)}</div> : <Selo familia="ok" ponto={false}>Completo</Selo>}</td>
                 <td><div className="acn-fcad-acoes"><Botao pequeno onClick={() => setAberto(it)}>{podeEditar ? 'Preencher' : 'Ver'}</Botao></div></td>
               </tr>
             ))}
@@ -429,13 +436,13 @@ function PendenciasDosItens({ currentUser }: { currentUser: UsuarioLogado }) {
 // A OP só guardava o nome escrito do cliente; a nota precisa dos dados fiscais do cadastro. Aqui o Fiscal liga cada nome ao cadastro: uma escolha vale para todas as OPs que dizem aquele cliente.
 function OpsSemCliente({ currentUser }: { currentUser: UsuarioLogado }) {
   const podeEditar = podeEditarCadastroFiscal(currentUser);
-  const [d, setD] = useState<any>({ ops: [], clientes: [], erro: '' });
+  const [d, setD] = useState<{ ops: Livre[]; clientes: Livre[]; erro: string }>({ ops: [], clientes: [], erro: '' });
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState('');
   const [mostrar, setMostrar] = useState('todos');
-  const [escolhendo, setEscolhendo] = useState<any>(null);   // o grupo para o qual se escolhe o cadastro à mão
+  const [escolhendo, setEscolhendo] = useState<GrupoDeLigacao | null>(null);   // o grupo para o qual se escolhe o cadastro à mão
   const [buscaCadastro, setBuscaCadastro] = useState('');
-  const [aviso, setAviso] = useState<any>(null);
+  const [aviso, setAviso] = useState<Aviso>(null);
   const [gravando, setGravando] = useState(false);
   const carregar = async () => { setCarregando(true); const r = await lerOpsParaLigar(); setD(r); setCarregando(false); };
   useEffect(() => { carregar(); }, []);
@@ -450,10 +457,10 @@ function OpsSemCliente({ currentUser }: { currentUser: UsuarioLogado }) {
   const candidatos = useMemo(() => {
     if (!escolhendo) return [];
     const q = buscaCadastro.trim() || escolhendo.nome;
-    return d.clientes.filter((c: any) => combinaBusca([c.nome, c.documento].join(' '), q)).slice(0, 30);
+    return d.clientes.filter((c) => combinaBusca([c.nome, c.documento].join(' '), q)).slice(0, 30);
   }, [escolhendo, buscaCadastro, d.clientes]);
 
-  const ligar = async (g: any, cliente: any) => {
+  const ligar = async (g: GrupoDeLigacao, cliente: Livre) => {
     if (gravando) return;
     const n = g.ops.length;
     if (!await confirmar(`Ligar ${n === 1 ? 'a OP' : `as ${n} OPs`} do cliente "${g.nome}" ao cadastro "${cliente.nome}"${cliente.documento ? ` (${formatarDocumento(cliente.documento)})` : ''}?\n\nO nome escrito na OP não muda; a nota passa a usar os dados fiscais deste cadastro.`)) return;
@@ -487,7 +494,7 @@ function OpsSemCliente({ currentUser }: { currentUser: UsuarioLogado }) {
       linhas: filtrados.flatMap(g => g.ops.map(o => [o.opl, g.nome, o.status_geral || '', g.sugestao.cliente?.nome || (g.sugestao.situacao === 'ambiguo' ? 'mais de um cadastro' : 'não achei')])) }]);
   };
 
-  const rotuloSugestao = (g: any) => g.sugestao.situacao === 'achado'
+  const rotuloSugestao = (g: GrupoDeLigacao) => g.sugestao.situacao === 'achado'
     ? <div><strong>{g.sugestao.cliente.nome}</strong>{g.sugestao.cliente.documento && <div className="acn-fraco acn-fcad-num">{formatarDocumento(g.sugestao.cliente.documento)}</div>}<Selo familia="ok" ponto={false}>{g.sugestao.por === 'documento' ? 'achado pelo CPF/CNPJ' : 'nome idêntico'}</Selo></div>
     : g.sugestao.situacao === 'ambiguo' ? <Selo familia="atencao" ponto={false}>Mais de um cadastro: escolha</Selo>
     : g.sugestao.situacao === 'sem_nome' ? <Selo familia="atencao" ponto={false}>OP sem nome de cliente</Selo>
@@ -537,13 +544,13 @@ function OpsSemCliente({ currentUser }: { currentUser: UsuarioLogado }) {
       {escolhendo && (
         <Janela titulo={`Ligar "${escolhendo.nome}" a um cliente do cadastro`} onClose={() => setEscolhendo(null)}
           rodape={<Botao onClick={() => setEscolhendo(null)}>Cancelar</Botao>}>
-          <p className="acn-fcad-dica">{escolhendo.ops.length === 1 ? 'A OP' : `As ${escolhendo.ops.length} OPs`} {escolhendo.ops.slice(0, 6).map((o: any) => o.opl).join(', ')}{escolhendo.ops.length > 6 ? ' e outras' : ''} passam a usar o cadastro que você escolher. Cliente que não está na lista se cadastra em Clientes.</p>
+          <p className="acn-fcad-dica">{escolhendo.ops.length === 1 ? 'A OP' : `As ${escolhendo.ops.length} OPs`} {escolhendo.ops.slice(0, 6).map((o) => o.opl).join(', ')}{escolhendo.ops.length > 6 ? ' e outras' : ''} passam a usar o cadastro que você escolher. Cliente que não está na lista se cadastra em Clientes.</p>
           <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" autoFocus value={buscaCadastro} onChange={e => setBuscaCadastro(e.target.value)} aria-label="Buscar no cadastro de clientes" placeholder={`Buscar no cadastro (começa por "${escolhendo.nome}")`} /></div>
           <div className="acn-rolagem">
             <table className="acn-tabela acn-densa">
               <thead><tr><th>Cliente</th><th>CPF/CNPJ</th><th>Cidade</th><th>Ações</th></tr></thead>
               <tbody>
-                {candidatos.map((c: any) => (
+                {candidatos.map((c) => (
                   <tr key={c.id}>
                     <td><strong>{c.nome}</strong></td>
                     <td className="acn-fcad-num">{c.documento ? formatarDocumento(c.documento) : '—'}</td>
