@@ -1,0 +1,25 @@
+/* Desenvolvimento em quadro (Engenharia > Desenvolvimento, 03/12/2026). As colunas e os cartões reaproveitam as classes `acn-terc-*` do quadro de Serviços de terceiros (terceiros.css) e o
+   trilho de andamento do cartão da Lista (`acn-dev-trilho`); aqui só o que é do quadro de desenvolvimento. Só cor por variável do design system, então o escuro vem de graça. */
+
+.acn-dq { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.acn-dq-tudo { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--acn-muted); cursor: pointer; align-self: flex-start; }
+
+/* Até 11 colunas: em grade elas ficariam estreitas demais, então o quadro é uma fileira que rola de lado e cada coluna tem largura mínima de cartão. */
+.acn-dq-quadro { display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; }
+.acn-dq-quadro > .acn-dq-col { flex: 1 0 252px; max-width: 340px; scroll-snap-align: start; }
+
+/* O cartão: a borda vermelha diz que alguém precisa agir (regra do projeto: alerta é vermelho); a cancelada fica apagada. */
+.acn-dq-card.critico { box-shadow: 0 0 0 1px var(--acn-bad); border-color: var(--acn-bad); }
+.acn-dq-card.cancelada { opacity: .7; }
+.acn-dq-titulo { font-size: 13px; color: var(--acn-ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.acn-dq-prog { margin-bottom: 0; }
+.acn-dq-prog .acn-dev-trilho { height: 6px; min-width: 0; }
+
+/* A etiqueta do tipo e o selo de alerta podem ser longos: quebram a linha dentro do cartão em vez de vazar (CLAUDE.md, texto longo dentro de componente). */
+html body .acn-dq-card .acn-terc-card-selos .acn-selo:not(#acn), html body .acn-dq-card .acn-terc-card-selos .acn-tag:not(#acn) { white-space: normal; overflow-wrap: anywhere; max-width: 100%; height: auto; line-height: 1.3; }
+
+/* Telas estreitas: a fileira continua rolando de lado, mas cada coluna cabe quase inteira na tela, para o cartão não ficar espremido. */
+@media (max-width: 720px) {
+  .acn-dq-quadro > .acn-dq-col { flex-basis: 86vw; max-width: 86vw; }
+  html body .acn-main .acn-dq-quadro:not(#acn) { flex-wrap: nowrap; }
+}
