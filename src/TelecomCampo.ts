@@ -6,13 +6,14 @@
 // têm viagem e (3) o que o botão "Criar viagem" leva para a Nova viagem. Nada é gravado aqui: a viagem nasce, se aprova e se preenche na própria aba Viagens (a da OP de adaptação
 // externa nasce sozinha, pelo banco, quando o kit fecha: `viagens_gerar_da_op`).
 // A ligação é a que a viagem já guarda: `op_ids` (as OPs que a geraram) e `vinculos` (o que se ligou à mão, tipo 'op' ou 'os'), mais `sac_ordens_servico.viagem_id` (a OS aberta pela viagem).
+// A viagem é "do Telecom" também quando carrega a marca `viagens.atendimento_setor` = 'Telecom' (caixa na viagem e botão "Nova visita avulsa" do Campo): é como a visita avulsa, sem OP nem OS, aparece aqui.
 // A OS é "do Telecom" quando `sac_ordens_servico.atendimento_setor` = 'Telecom' (marca opcional, na Nova OS e no menu ⋯ da OS).
 // ─────────────────────────────────────────────────────────────────────────────
 import { instalaNoTelecom } from './SeparacaoEnvio';
 import { etapaDoTelecom, type EtapaDoTelecom, type OpDoTelecom } from './TelecomEtapas';
 
 /** A viagem como a leitura do Campo a traz. */
-export type ViagemDoCampo = { id: string; titulo?: string | null; status?: string | null; data_saida?: string | null; op_ids?: string[] | null; vinculos?: unknown };
+export type ViagemDoCampo = { id: string; titulo?: string | null; status?: string | null; data_saida?: string | null; op_ids?: string[] | null; vinculos?: unknown; atendimento_setor?: string | null };
 export type OpDoCampo = OpDoTelecom & { id: string; opl?: string | null; cliente_nome?: string | null };
 /** A OS do SAC cujo atendimento em campo é do Telecom. */
 export type OsDoCampo = { id: string; numero_os?: string | null; cliente_nome?: string | null; status?: string | null; viagem_id?: string | null };
@@ -22,6 +23,9 @@ export type OsDoCampo = { id: string; numero_os?: string | null; cliente_nome?: 
 const ENCERRADAS = ['finalizada', 'realizada'];
 const RECUSADAS = ['nao_aprovada', 'cancelada'];
 const statusDe = (v: ViagemDoCampo): string => String(v?.status || '');
+
+/** A viagem foi marcada como atendimento do Telecom (a marca é opcional; nula = ninguém marcou). */
+export const viagemMarcadaDoTelecom = (v: ViagemDoCampo): boolean => String(v?.atendimento_setor ?? '') === 'Telecom';
 
 /** Viagem ainda em curso: nem encerrada nem recusada. */
 export const viagemEmCurso = (v: ViagemDoCampo): boolean => !ENCERRADAS.includes(statusDe(v)) && !RECUSADAS.includes(statusDe(v));
@@ -54,16 +58,18 @@ export const osEncerrada = (o: OsDoCampo): boolean => ['Entregue', 'Cancelada'].
 /** A OP é instalação do Telecom FORA da fábrica (adaptação externa): é a que precisa de viagem. */
 export const ehInstalacaoExternaDoTelecom = (o: OpDoTelecom): boolean => instalaNoTelecom(o) && String(o.fluxo_entrega ?? '') === 'adaptacao_externa';
 
-/** As viagens em curso que levam OP ou OS do Telecom, com as OPs e as OS do Telecom de cada uma; a mais próxima de sair primeiro (sem data de saída, no fim). */
-export function viagensDoTelecom<V extends ViagemDoCampo, O extends OpDoCampo, S extends OsDoCampo = OsDoCampo>(viagens: V[], ops: O[], oss: S[] = []): { viagem: V; ops: O[]; oss: S[] }[] {
+/** As viagens em curso do Telecom: as que levam OP ou OS do Telecom e as marcadas como atendimento do Telecom, com as OPs e as OS do Telecom de cada uma; a mais próxima de sair primeiro
+ * (sem data de saída, no fim). `avulsa` = marcada do Telecom e SEM nenhuma OP nem OS ligada (a visita avulsa). */
+export function viagensDoTelecom<V extends ViagemDoCampo, O extends OpDoCampo, S extends OsDoCampo = OsDoCampo>(viagens: V[], ops: O[], oss: S[] = []): { viagem: V; ops: O[]; oss: S[]; avulsa: boolean }[] {
   const opPorId = new Map(ops.map(o => [String(o.id), o]));
   const osPorId = new Map(oss.map(o => [String(o.id), o]));
-  const saida: { viagem: V; ops: O[]; oss: S[] }[] = [];
+  const saida: { viagem: V; ops: O[]; oss: S[]; avulsa: boolean }[] = [];
   for (const v of viagens) {
     if (!viagemEmCurso(v)) continue;
     const doTelecom = idsDasOpsDaViagem(v).map(id => opPorId.get(id)).filter((o): o is O => !!o);
     const osDoTelecom = idsDasOsDaViagem(v, oss).map(id => osPorId.get(id)).filter((o): o is S => !!o);
-    if (doTelecom.length || osDoTelecom.length) saida.push({ viagem: v, ops: doTelecom, oss: osDoTelecom });
+    const marcada = viagemMarcadaDoTelecom(v);
+    if (doTelecom.length || osDoTelecom.length || marcada) saida.push({ viagem: v, ops: doTelecom, oss: osDoTelecom, avulsa: marcada && !idsDasOpsDaViagem(v).length && !idsDasOsDaViagem(v, oss).length });
   }
   return saida.sort((a, b) => String(a.viagem.data_saida || '9999').localeCompare(String(b.viagem.data_saida || '9999')) || String(a.viagem.titulo || '').localeCompare(String(b.viagem.titulo || '')));
 }
@@ -94,7 +100,7 @@ export function osDeCampoSemViagem<S extends OsDoCampo>(oss: S[], viagens: Viage
 }
 
 /** O que o botão "Criar viagem" leva para a Nova viagem: o título e as ligações (o mesmo formato do `VinculoPicker`: tipo, id e descrição). Nada é gravado: quem salva é a tela Viagens. */
-export function novaViagemDoCampo(ops: OpDoCampo[], oss: OsDoCampo[]): { titulo: string; vinculos: { tipo: 'op' | 'os'; id: string; descricao: string }[] } {
+export function novaViagemDoCampo(ops: OpDoCampo[], oss: OsDoCampo[]): { atendimento_setor: 'Telecom'; titulo: string; vinculos: { tipo: 'op' | 'os'; id: string; descricao: string }[] } {
   const com = (nome: unknown, cliente: unknown) => String(nome ?? '') + (cliente ? ' — ' + String(cliente) : '');
   const vinculos = [
     ...ops.map(o => ({ tipo: 'op' as const, id: String(o.id), descricao: com(o.opl, o.cliente_nome) })),
@@ -102,5 +108,10 @@ export function novaViagemDoCampo(ops: OpDoCampo[], oss: OsDoCampo[]): { titulo:
   ];
   const clientes = [...new Set([...ops.map(o => o.cliente_nome), ...oss.map(o => o.cliente_nome)].map(c => String(c ?? '').trim()).filter(Boolean))];
   const titulo = 'Telecom em campo' + (clientes.length ? ' — ' + (clientes.length > 2 ? clientes.slice(0, 2).join(', ') + ' e mais ' + (clientes.length - 2) : clientes.join(', ')) : '');
-  return { titulo, vinculos };
+  return { atendimento_setor: 'Telecom', titulo, vinculos };
+}
+
+/** O que o botão "Nova visita avulsa" leva para a Nova viagem: só a marca do Telecom (sem OP, sem OS, sem título). Nada é gravado: quem salva é a tela Viagens. */
+export function novaVisitaAvulsaDoCampo(): { atendimento_setor: 'Telecom' } {
+  return { atendimento_setor: 'Telecom' };
 }

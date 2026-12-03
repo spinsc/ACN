@@ -1758,6 +1758,7 @@ export type Database = {
           atualizado_em: string
           atualizado_por_nome: string | null
           atualizado_por_nome_pessoa_id: string | null
+          atendimento_setor: string | null
           aviso_saida_em: string | null
           chave_origem: string | null
           comprovantes: any
@@ -1807,6 +1808,7 @@ export type Database = {
           atualizado_em?: string
           atualizado_por_nome?: string | null
           atualizado_por_nome_pessoa_id?: string | null
+          atendimento_setor?: string | null
           aviso_saida_em?: string | null
           chave_origem?: string | null
           comprovantes?: any
@@ -1856,6 +1858,7 @@ export type Database = {
           atualizado_em?: string
           atualizado_por_nome?: string | null
           atualizado_por_nome_pessoa_id?: string | null
+          atendimento_setor?: string | null
           aviso_saida_em?: string | null
           chave_origem?: string | null
           comprovantes?: any

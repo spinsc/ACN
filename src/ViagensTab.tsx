@@ -317,6 +317,7 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
       titulo: String(v.titulo).trim(), data_saida: v.data_saida || null, pessoas: Math.max(1, Math.floor(Number(v.pessoas) || 1)),
       // o texto curto sai da lista de ligações; viagem antiga, só com o texto escrito à mão, mantém o texto
       vinculos: vinculosParaGravar, vinculo: (vinculosParaGravar.length ? textoDosVinculos(vinculosParaGravar) : String(v.vinculo || '').trim()) || null, origem: v.origem, paradas: v.paradas, ida_e_volta: !!v.ida_e_volta, otimizar_ordem: !!v.otimizar_ordem,
+      atendimento_setor: v.atendimento_setor === 'Telecom' ? 'Telecom' : null,
       rota: v.rota, custos: v.custos, km_total: r.temRota ? r.km : null, horas_viagem: r.temRota ? r.horasDirecao : null, total_custo: r.custoTotal, total_orcamento: r.orcamento,
     };
     const linha: Livre = { ...(pode.base ? linhaBase : {}), ...camposDoGrupo(v, pode) };
@@ -472,6 +473,7 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
             </div>
             <div className="acn-vg-campo"><label className="acn-label">Ligada a (OP, OS, PV, licitação)</label>
               <VinculosDaViagem v={v} set={set} pode={pode} aoAbrir={abrirLigacao} /></div>
+            <label className="acn-vg-check"><input type="checkbox" checked={v.atendimento_setor === 'Telecom'} onChange={e => set('atendimento_setor', e.target.checked ? 'Telecom' : null)} /> Atendimento do Telecom (a viagem aparece na aba Campo do Telecom, mesmo sem OP nem OS)</label>
             <div className="acn-vg-campo"><label className="acn-label">Etapa</label>
               <div className="acn-vg-etapa"><Selo familia={coluna.familia} ponto={false} title={coluna.ajuda}>{coluna.rotulo}</Selo><span className="acn-ajuda">{coluna.ajuda} Para mudar de etapa use os botões no rodapé.</span></div></div>
           </div>
@@ -778,8 +780,9 @@ export default function ViagensTab({ currentUser }: { currentUser: UsuarioLogado
         const n = pend.viagemNova;
         window.__acnDeepLink = null;
         const ligacoes: Livre[] = (Array.isArray(n.vinculos) ? n.vinculos : []).filter((x: Livre) => x && ['op', 'os'].includes(x.tipo) && x.id);
-        setEditando({ ...viagemVazia(), titulo: String(n.titulo || ''), vinculos: ligacoes, vinculo: textoDosVinculos(ligacoes) });
-        mostrarAviso('Nova viagem aberta com as OPs e OS do Telecom que você marcou: confira o roteiro e a data de saída e salve para criar a viagem.', 'info');
+        // 03/12/2026: a marca do Telecom vai junto (a visita avulsa chega só com ela, sem ligações)
+        setEditando({ ...viagemVazia(), titulo: String(n.titulo || ''), vinculos: ligacoes, vinculo: textoDosVinculos(ligacoes), atendimento_setor: n.atendimento_setor === 'Telecom' ? 'Telecom' : null });
+        mostrarAviso(ligacoes.length ? 'Nova viagem aberta com as OPs e OS do Telecom que você marcou: confira o roteiro e a data de saída e salve para criar a viagem.' : 'Nova visita avulsa do Telecom aberta: dê um título, informe o destino e a data de saída e salve para criar a viagem.', 'info');
         return;
       }
       if (!pend || pend.contexto !== 'viagem') return;

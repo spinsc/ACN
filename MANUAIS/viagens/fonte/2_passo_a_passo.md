@@ -18,6 +18,7 @@
    - **Pessoas:** quantas pessoas vão (entra na conta da alimentação).
    ![Bloco Dados da viagem](img/12-dados-da-viagem.jpg)
 3. **Ligada a (OP, PV, Licitação).** Escolha o tipo (**OP**, **PV** ou **Licitação**), busque e clique no registro. Pode ligar mais de uma coisa. Clicar numa ligação **abre o registro** (se houver algo não salvo na viagem, o sistema pergunta antes). As OPs que geraram a viagem sozinhas aparecem com "gerou a viagem" e não se tiram à mão.
+   Logo abaixo está a caixa **Atendimento do Telecom**: marcada, a viagem aparece na aba **Campo** do Telecom, mesmo sem OP nem OS (é a *visita avulsa*). Desmarcada é o normal. **Duplicar a viagem** leva a marca.
 4. **Roteiro.** Veja o próximo tópico.
 5. **Custos** e **Orçamento.** Veja os tópicos seguintes.
 6. Clique em **Salvar viagem**.

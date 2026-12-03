@@ -420,4 +420,53 @@ t('o kit em lote fecha a parte de cada OP mista pela função da parte e não re
   assert.ok(f.includes('parteConcluida(o, setor)'), 'o lote não pula a OP cuja parte do setor já fechou');
 });
 
+// ── a visita avulsa: viagem marcada do Telecom, sem OP nem OS (03/12/2026) ──
+t('Campo: a viagem marcada do Telecom aparece mesmo sem OP nem OS, como visita avulsa; a sem marca não', () => {
+  const r = C.viagensDoTelecom([
+    { id: 'a', status: 'aberta', atendimento_setor: 'Telecom', op_ids: [], vinculos: [] },
+    { id: 'b', status: 'aberta', op_ids: [], vinculos: [] },
+    { id: 'c', status: 'aberta', atendimento_setor: 'Outro', op_ids: [], vinculos: [] },
+  ], [], []);
+  assert.deepEqual(r.map(x => x.viagem.id), ['a']);
+  assert.equal(r[0].avulsa, true);
+});
+t('Campo: a visita avulsa em viagem finalizada ou recusada não aparece mais', () => {
+  const v = (id, status) => ({ id, status, atendimento_setor: 'Telecom' });
+  assert.deepEqual(C.viagensDoTelecom([v('a', 'andamento'), v('b', 'finalizada'), v('c', 'nao_aprovada'), v('d', 'realizada'), v('e', 'cancelada')], [], []).map(x => x.viagem.id), ['a']);
+});
+t('Campo: a viagem marcada que leva OP ou OS do Telecom NÃO é avulsa, e a que leva OP de outro setor segue avulsa', () => {
+  const ops = [{ id: '1', opl: 'A1', status_geral: 'Em Producao' }];
+  const oss = [{ id: 's1', numero_os: 'OS-1', viagem_id: 'a' }];
+  const r = C.viagensDoTelecom([
+    { id: 'a', status: 'aberta', atendimento_setor: 'Telecom', op_ids: [], vinculos: [] },
+    { id: 'b', status: 'aberta', atendimento_setor: 'Telecom', op_ids: ['1'], vinculos: [] },
+    { id: 'c', status: 'aberta', atendimento_setor: 'Telecom', op_ids: [], vinculos: [{ tipo: 'op', id: 'x' }] },
+  ], ops, oss);
+  const por = Object.fromEntries(r.map(x => [x.viagem.id, x.avulsa]));
+  assert.equal(por.a, false);   // leva a OS s1
+  assert.equal(por.b, false);   // leva a OP 1
+  assert.equal(por.c, false);   // tem uma OP ligada (de outro setor): não é "sem OP nem OS"
+});
+t('Campo: a visita avulsa e o Criar viagem levam a marca do Telecom para a Nova viagem', () => {
+  assert.deepEqual(C.novaVisitaAvulsaDoCampo(), { atendimento_setor: 'Telecom' });
+  assert.equal(C.novaViagemDoCampo([], []).atendimento_setor, 'Telecom');
+  assert.equal(C.viagemMarcadaDoTelecom({ id: 'a', atendimento_setor: 'Telecom' }), true);
+  assert.equal(C.viagemMarcadaDoTelecom({ id: 'a', atendimento_setor: null }), false);
+  assert.equal(C.viagemMarcadaDoTelecom({ id: 'a' }), false);
+});
+t('visita avulsa: a tela lê a marca, tem o botão e não grava; a viagem salva e copia a marca, só "Telecom" vale', () => {
+  const tela = fonte('TelecomCampoTela.tsx');
+  assert.ok(tela.includes('atendimento_setor') && tela.includes('Nova visita avulsa') && tela.includes('novaVisitaAvulsaDoCampo()'), 'a aba Campo perdeu a visita avulsa');
+  assert.ok(!/\.(insert|update|upsert)\(|\)\.delete\(/.test(tela), 'a aba Campo não deve gravar');
+  const v = fonte('ViagensTab.tsx');
+  assert.ok(v.includes("atendimento_setor: v.atendimento_setor === 'Telecom' ? 'Telecom' : null"), 'a viagem não grava a marca só como Telecom ou nula');
+  assert.ok(v.includes("set('atendimento_setor', e.target.checked ? 'Telecom' : null)"), 'a caixa do Telecom sumiu da viagem');
+  assert.ok(fonte('ViagemCopia.ts').includes('atendimento_setor'), 'a cópia da viagem perde a marca');
+});
+t('o SQL da marca na viagem só acrescenta uma coluna opcional com check, sem política, gatilho nem índice', () => {
+  const sql = fs.readFileSync(fileURLToPath(new URL('../../supabase/sql/telecom_viagem_atendimento_setor.sql', import.meta.url)), 'utf8').replace(/--[^\n]*/g, '');
+  assert.ok(/add column if not exists atendimento_setor text/i.test(sql) && /check \(atendimento_setor is null or atendimento_setor in \('Telecom'\)\)/i.test(sql), 'a coluna ou o check mudaram');
+  assert.ok(!/create (policy|trigger|index|function)|drop column|drop table|update |delete /i.test(sql), 'o SQL não pode mexer em mais nada');
+});
+
 console.log(`teste_telecom_instalacao_regras: ${ok} conferências passaram${process.exitCode ? ' (HÁ FALHAS)' : ''}.`);

@@ -2,7 +2,7 @@
 // TelecomCampoTela — a aba "Campo" do Telecom (03/12/2026, pedido do usuário)
 //
 // O Telecom atende e instala fora da fábrica e organiza isso na aba Viagens (mais de um atendimento na mesma saída, provisionamento, aprovação). Esta aba mostra as viagens em curso que
-// levam OP ou OS do Telecom e o que ainda está sem viagem (as OPs de instalação externa e as OS marcadas "o atendimento é do Telecom"), com o botão que abre a viagem (janela por cima, pelo
+// levam OP ou OS do Telecom (e as visitas avulsas, viagens marcadas como atendimento do Telecom sem OP nem OS) e o que ainda está sem viagem (as OPs de instalação externa e as OS marcadas "o atendimento é do Telecom"), com o botão que abre a viagem (janela por cima, pelo
 // endereço) e o **Criar viagem**: marca o que vai junto e a tela Viagens abre a "Nova viagem" já com as ligações; nada é gravado aqui, quem salva é a pessoa na tela Viagens.
 // A regra está em `TelecomCampo.ts`. Lê uma vez ao abrir (e no "Atualizar"): viagem não muda de minuto em minuto.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -12,7 +12,7 @@ import { Botao, BotaoLink, Faixa, Selo, diaBR } from './Interface';
 import { colunaDaViagem } from './ViagemFluxo';
 import { abrirViagemPeloEndereco } from './ViagemNoEndereco';
 import { abrirOpPeloEndereco } from './OpNoEndereco';
-import { novaViagemDoCampo, opsDeCampoSemViagem, osDeCampoSemViagem, viagensDoTelecom, type OpDoCampo, type OsDoCampo, type ViagemDoCampo } from './TelecomCampo';
+import { novaViagemDoCampo, novaVisitaAvulsaDoCampo, opsDeCampoSemViagem, osDeCampoSemViagem, viagensDoTelecom, type OpDoCampo, type OsDoCampo, type ViagemDoCampo } from './TelecomCampo';
 import './telecom.css';
 
 export default function TelecomCampoTela({ ops }: { ops: OpDoCampo[] }) {
@@ -25,7 +25,7 @@ export default function TelecomCampoTela({ ops }: { ops: OpDoCampo[] }) {
   const ler = useCallback(async () => {
     setErro('');
     const [v, o] = await Promise.all([
-      bancoViagens.from('viagens').select('id,titulo,status,data_saida,op_ids,vinculos').order('data_saida', { ascending: true, nullsFirst: false }).limit(500),
+      bancoViagens.from('viagens').select('id,titulo,status,data_saida,op_ids,vinculos,atendimento_setor').order('data_saida', { ascending: true, nullsFirst: false }).limit(500),
       bancoSac.from('sac_ordens_servico').select('id,numero_os,cliente_nome,status,viagem_id').eq('atendimento_setor', 'Telecom').not('status', 'in', '("Entregue","Cancelada")').limit(500),
     ]);
     if (!vivo.current) return;
@@ -55,6 +55,9 @@ export default function TelecomCampoTela({ ops }: { ops: OpDoCampo[] }) {
     abrirTelaDeViagens();
   };
 
+  // a visita avulsa (sem OP nem OS) abre a Nova viagem só com a marca do Telecom; nada é gravado até a pessoa salvar na tela Viagens
+  const novaVisitaAvulsa = () => { window.__acnDeepLink = { viagemNova: novaVisitaAvulsaDoCampo() }; abrirTelaDeViagens(); };
+
   const semLeitura = <div className="acn-tel-vazio">{erro ? 'Sem leitura das viagens.' : 'Carregando…'}</div>;
 
   return (
@@ -66,30 +69,32 @@ export default function TelecomCampoTela({ ops }: { ops: OpDoCampo[] }) {
       )}
       <div className="sec-card">
         <div className="sec-hdr">
-          <span>Viagens em curso com OP ou OS do Telecom {lido ? `(${doTelecom.length})` : ''}</span>
+          <span>Viagens em curso do Telecom {lido ? `(${doTelecom.length})` : ''}</span>
           <span className="acn-tel-acoes-etapa">
             <Botao pequeno variante="discreto" onClick={ler}>Atualizar</Botao>
+            <Botao pequeno variante="primario" onClick={novaVisitaAvulsa} title="Abre a Nova viagem já marcada como atendimento do Telecom, para uma visita que não tem OP nem OS; nada é gravado até você salvar (precisa da aba Viagens)">Nova visita avulsa</Botao>
             <Botao pequeno variante="secundario" onClick={abrirTelaDeViagens} title="Organizar mais de um atendimento na mesma saída, provisionar e aprovar (precisa da aba Viagens)">Abrir a tela Viagens</Botao>
           </span>
         </div>
         <div className="sec-body acn-rolagem">
           {!lido ? semLeitura : doTelecom.length === 0 ? (
-            <div className="acn-tel-vazio">Nenhuma viagem em curso leva OP ou OS do Telecom.</div>
+            <div className="acn-tel-vazio">Nenhuma viagem em curso leva OP ou OS do Telecom nem está marcada como atendimento do Telecom.</div>
           ) : (
             <table className="acn-tabela">
               <thead><tr><th>Viagem</th><th>Etapa</th><th>Saída</th><th>OPs e OS do Telecom</th><th>Ações</th></tr></thead>
               <tbody>
-                {doTelecom.map(({ viagem, ops: listaOps, oss: listaOs }) => {
+                {doTelecom.map(({ viagem, ops: listaOps, oss: listaOs, avulsa }) => {
                   const col = colunaDaViagem(viagem);
                   return (
                     <tr key={viagem.id}>
-                      <td>{viagem.titulo || 'Viagem sem título'}</td>
+                      <td>{viagem.titulo || 'Viagem sem título'}{avulsa && <> <Selo familia="info" ponto={false} title="Viagem marcada como atendimento do Telecom, sem OP nem OS ligada">Visita avulsa</Selo></>}</td>
                       <td><Selo familia={col.familia} ponto={false} title={col.ajuda}>{col.rotulo}</Selo></td>
                       <td>{viagem.data_saida ? diaBR(viagem.data_saida) : <span className="acn-fraco">sem data</span>}</td>
                       <td>
                         {listaOps.map((o, i) => <span key={o.id}>{i > 0 && ', '}<BotaoLink onClick={() => abrirOpPeloEndereco(String(o.opl || ''))} title="Abrir a OP">{o.opl}</BotaoLink></span>)}
                         {listaOps.length > 0 && listaOs.length > 0 && ', '}
                         {listaOs.map((o, i) => <span key={o.id}>{i > 0 && ', '}{o.numero_os}</span>)}
+                        {avulsa && <span className="acn-fraco">sem OP nem OS</span>}
                       </td>
                       <td><Botao pequeno variante="secundario" onClick={() => abrirViagemPeloEndereco(viagem.id)}>Abrir a viagem</Botao></td>
                     </tr>

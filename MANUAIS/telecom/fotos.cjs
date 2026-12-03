@@ -1,6 +1,6 @@
 // Fotos das telas do Telecom para o manual (03/12/2026). Dados INVENTADOS (OPs, clientes, viagens e OS que não existem), toda gravação bloqueada: nada chega ao banco.
 //   NODE_PATH=<node_modules do puppeteer-core> BASE=http://localhost:5199/ACN/ node MANUAIS/telecom/fotos.cjs [parte]
-//   partes: visao, separacao, instalacao, campo, nova-os (sem argumento, todas). O servidor de desenvolvimento tem de ser o DESTA pasta.
+//   partes: visao, separacao, instalacao, campo, nova-os, avulsa (sem argumento, todas). O servidor de desenvolvimento tem de ser o DESTA pasta.
 // O que não é inventado aqui vem do banco só em leitura, com a conta de teste (ver ferramentas/teste_enderecos/lib_enderecos.cjs); os contadores do topo e os botões flutuantes são escondidos
 // para nenhum número real entrar na foto. Saída: public/manuais/telecom/img (o manual cita as fotos por "img/NN-nome.jpg").
 const fs = require('fs');
@@ -43,6 +43,8 @@ const VIAGENS = [
   { id: '00000000-0000-4000-9000-000000000001', titulo: 'Instalação de rádios — Prefeitura de Exemplo/SC', status: 'provisionamento', data_saida: emDias(6), op_ids: [OPS[5].id], vinculos: [{ tipo: 'op', id: OPS[5].id, descricao: 'A906.2612 — Prefeitura de Demonstração/RS' }, { tipo: 'os', id: '00000000-0000-4000-a000-000000000001', descricao: 'OS-9001 — Hospital de Exemplo' }] },
   { id: '00000000-0000-4000-9000-000000000002', titulo: 'Atendimento em campo — Guarda de Exemplo/PR', status: 'em_aprovacao', data_saida: emDias(14), op_ids: [], vinculos: [{ tipo: 'os', id: '00000000-0000-4000-a000-000000000002', descricao: 'OS-9002 — Guarda de Exemplo/PR' }] },
 ];
+// a visita avulsa: viagem marcada do Telecom, sem OP nem OS ligada
+VIAGENS.push({ id: '00000000-0000-4000-9000-000000000003', titulo: 'Visita técnica — Shopping de Demonstração (sinal de rádio)', status: 'aberta', data_saida: emDias(9), op_ids: [], vinculos: [], atendimento_setor: 'Telecom' });
 const OSS = [
   { id: '00000000-0000-4000-a000-000000000001', numero_os: 'OS-9001', cliente_nome: 'Hospital de Exemplo', status: 'Em Execução', viagem_id: null },
   { id: '00000000-0000-4000-a000-000000000002', numero_os: 'OS-9002', cliente_nome: 'Guarda de Exemplo/PR', status: 'Aprovado', viagem_id: null },
@@ -123,6 +125,14 @@ async function ir(page, hash, esperaMs = 7000) { await page.goto(L.BASE + hash, 
       await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /Criar viagem com/.test(x.innerText)); b && b.click(); });
       await L.espera(5000);
       await foto(page, '07-nova-viagem-do-campo.jpg', { recorte: RECORTE_DA_JANELA });
+    }
+    if (quer('avulsa')) {
+      await ir(page, '#/telecom/campo');
+      await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /Nova visita avulsa/.test(x.innerText)); b && b.click(); });
+      await L.espera(10000);
+      await page.evaluate(() => { const l = [...document.querySelectorAll('label')].find(x => /Atendimento do Telecom/.test(x.innerText)); l && l.scrollIntoView({ block: 'center' }); });
+      await L.espera(500);
+      await foto(page, '09-nova-visita-avulsa.jpg', { recorte: RECORTE_DA_JANELA });
     }
     if (quer('nova-os')) {
       await ir(page, '#/sac');

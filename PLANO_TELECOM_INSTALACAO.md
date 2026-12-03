@@ -18,7 +18,7 @@
 3. **A Adaptação deixa de ver o Rádio** (`ProducaoTab.fetchAll` filtra por `estaNaInstalacaoDe`); o retrabalho aparece para os dois setores da OP mista; a barra de etapas da OP diz "Instalação — Telecom".
 4. **OP mista, duas fases** (`oples.partes_adaptacao`, jsonb): fase `kit` (Almoxarifado e Telecom separam, cada um a sua parte; o último fecha o kit) e fase `instalacao` (Adaptação e Telecom instalam; o último leva a OP ao CQ). Gravação pela função do banco `oples_gravar_parte_adaptacao` (linha travada, tudo ou nada, `revoke` da chave pública), no mesmo padrão da venda composta do envio (`envio_partes`). **Início, pausa, responsável e tempo da instalação são POR PARTE** (`InstalacaoPorParte.ts`: cada setor vê a sua parte com o seu relógio e o seu responsável; as colunas da OP guardam os do primeiro que começa; o tempo de produção da OP mista é a SOMA do trabalho das duas partes; BOX, status e retrabalho são da OP inteira). O **kit em lote** também fecha a OP mista (cada setor fecha a sua parte de cada unidade). "Devolver ao PCP" apaga as partes.
 5. **"Quem separa" por linha também em adaptação** (Nova OP, edição da OP, Configurar OP, demanda): o vendedor marca quais linhas são do Telecom.
-6. **Campo** (`TelecomCampo.ts` + `TelecomCampoTela.tsx`): as viagens em curso que levam OP do Telecom (`op_ids` e vínculos do tipo OP) com o botão que abre a viagem por cima (`#/viagem/<código>`) e o atalho para a tela Viagens, e as OPs de instalação externa que passaram do kit e **não estão em nenhuma viagem** (a viagem da adaptação externa nasce sozinha quando o kit fecha; recusada não vale). **A viagem se organiza, provisiona e aprova na aba Viagens**, como sempre. **Atendimento de OS do SAC (feito em 03/12/2026, depois do primeiro corte):** a OS ganha a marca `sac_ordens_servico.atendimento_setor = 'Telecom'` (caixa na Nova OS, item no menu ⋯, selo no cartão, a cópia leva); a aba Campo lista as OS marcadas e ainda abertas, dentro das viagens (`vinculos` tipo OS ou `viagem_id`) ou em "Sem viagem". **Criar viagem:** marcar OPs e OS em "Sem viagem" e clicar em "Criar viagem com os N marcados" abre a Nova viagem já preenchida (título e ligações), por `__acnDeepLink.viagemNova`; **nada é gravado até salvar na tela Viagens**.
+6. **Campo** (`TelecomCampo.ts` + `TelecomCampoTela.tsx`): as viagens em curso que levam OP do Telecom (`op_ids` e vínculos do tipo OP) com o botão que abre a viagem por cima (`#/viagem/<código>`) e o atalho para a tela Viagens, e as OPs de instalação externa que passaram do kit e **não estão em nenhuma viagem** (a viagem da adaptação externa nasce sozinha quando o kit fecha; recusada não vale). **A viagem se organiza, provisiona e aprova na aba Viagens**, como sempre. **Atendimento de OS do SAC (feito em 03/12/2026, depois do primeiro corte):** a OS ganha a marca `sac_ordens_servico.atendimento_setor = 'Telecom'` (caixa na Nova OS, item no menu ⋯, selo no cartão, a cópia leva); a aba Campo lista as OS marcadas e ainda abertas, dentro das viagens (`vinculos` tipo OS ou `viagem_id`) ou em "Sem viagem". **Visita avulsa (03/12/2026, pedido do usuário):** viagem marcada `viagens.atendimento_setor = 'Telecom'` (caixa "Atendimento do Telecom" na janela da viagem; o Criar viagem e o botão **Nova visita avulsa** já a marcam; duplicar leva a marca) aparece em "Viagens em curso do Telecom", com o selo "Visita avulsa" quando não leva OP nem OS. Viagem antiga ou de outro setor só entra se alguém marcar. **Criar viagem:** marcar OPs e OS em "Sem viagem" e clicar em "Criar viagem com os N marcados" abre a Nova viagem já preenchida (título e ligações), por `__acnDeepLink.viagemNova`; **nada é gravado até salvar na tela Viagens**.
 
 ## Suposições minhas, a confirmar
 
@@ -26,7 +26,7 @@
 - O Rádio em **qualquer** fluxo (inclusive envio com adaptação de terceiro) é separado pelo Telecom.
 - Qualquer OP de adaptação com item cadastrado para o Telecom vira mista.
 - Na OP mista o tempo de produção é a soma do trabalho das duas partes (se trabalharem ao mesmo tempo, as horas somam).
-- O atendimento em campo que não tem OP **nem** OS do SAC (visita avulsa) não entra na aba Campo.
+- A visita avulsa só aparece no Campo se a viagem estiver marcada do Telecom (viagem criada fora do Campo e sem a marca não entra).
 - A marca "Telecom" da OS é só informação (não muda etapa, fluxo nem comissão).
 
 ## Banco
@@ -34,6 +34,8 @@
 `supabase/sql/telecom_op_mista_partes.sql` (coluna `partes_adaptacao` + função `oples_gravar_parte_adaptacao`). **Aplicado em produção em 03/12/2026** (coluna nula, nenhuma OP mexida; função ensaiada em bloco com `rollback`). Reverter: instruções no próprio arquivo.
 
 `supabase/sql/telecom_os_atendimento_setor.sql` (coluna `sac_ordens_servico.atendimento_setor`, check 'Telecom'). **Aplicado em produção em 03/12/2026** (coluna nula, nenhuma OS mexida). Reverter: `alter table public.sac_ordens_servico drop column atendimento_setor`. Os tipos das 12 fatias do banco ganharam a coluna.
+
+`supabase/sql/telecom_viagem_atendimento_setor.sql` (coluna `viagens.atendimento_setor`, check 'Telecom'). **Aplicado em produção em 03/12/2026** (coluna nula, nenhuma viagem mexida). Reverter: `alter table public.viagens drop column atendimento_setor`. Tipos das 4 fatias que têm `viagens` atualizados.
 
 ## Manual
 

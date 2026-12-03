@@ -40,10 +40,12 @@ Falta serial (informe pelo menos um) ou há material de fabricação ou compra a
 **Marquei a OS e ela não aparece na aba Campo.**
 A OS **entregue ou cancelada** não aparece. Confira também se a OS já não está dentro de uma viagem (aí ela aparece em **Viagens em curso**, não em **Sem viagem**).
 
+**Criei uma viagem na tela Viagens e ela não aparece no Campo.**
+O Campo só mostra a viagem que leva OP ou OS do Telecom **ou** que está marcada como **Atendimento do Telecom**. Abra a viagem e marque a caixa, ou comece pelo botão **Nova visita avulsa** do Campo.
+
 **A aba Campo mostra faixa vermelha de erro.**
 Foi um problema de leitura: use **Tentar de novo**. Isso não quer dizer que não haja viagem nem OS.
 
 ## O que ainda não existe
 
-- O atendimento em campo que não tem OP **nem** OS do SAC (uma visita avulsa) não entra na aba Campo.
 - O Telecom **não tem estoque**: o material separado não dá baixa na prateleira.
