@@ -28,7 +28,8 @@ export function CabecalhoTela({ titulo, subtitulo, acoes, abas }: {
   );
 }
 
-type ItemAba = { id: string; rotulo: React.ReactNode; icone?: string; contagem?: number | string | null; titulo?: string; classe?: string };
+// `marca` (12e109, 03/12/2026): um sinal que vem ANTES do rótulo no `Chips` (o ponto na cor do setor do filtro do Calendário); só o `Chips` o desenha.
+type ItemAba = { id: string; rotulo: React.ReactNode; icone?: string; marca?: React.ReactNode; contagem?: number | string | null; titulo?: string; classe?: string };
 
 // ── Abas sublinhadas ──────────────────────────────────────────────────────────
 export function Abas({ itens, ativa, onChange, className }: { itens: ItemAba[]; ativa: string; onChange: (id: string) => void; className?: string }) {
@@ -78,6 +79,7 @@ export function Chips({ itens, ativo, onChange, rotulo, className, desativado }:
       {itens.map(it => (
         <button key={it.id} type="button" aria-pressed={ativo === it.id} title={it.titulo} disabled={desativado}
           className={ativo === it.id ? 'on' : ''} onClick={() => onChange(it.id)}>
+          {it.marca}
           {it.icone && <Icone path={it.icone} size={15} />}
           {it.rotulo}
           {it.contagem != null && <em>{it.contagem}</em>}

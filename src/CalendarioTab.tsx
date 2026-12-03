@@ -387,14 +387,8 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
         )}
         {/* Filtro de setor */}
         {/* Mesmo desenho do `Chips` do sistema, com um ponto na cor de cada setor (a legenda das cores dos eventos). */}
-        <div className="acn-chips acn-cal-setores" role="group" aria-label="Setor">
-          <button type="button" className={setorFiltro === 'todos' ? 'on' : ''} aria-pressed={setorFiltro === 'todos'} onClick={() => setSetorFiltro('todos')}>Todos</button>
-          {SETORES.map(s => (
-            <button key={s.id} type="button" className={setorFiltro === s.id ? 'on' : ''} aria-pressed={setorFiltro === s.id} onClick={() => setSetorFiltro(s.id)}>
-              <i className="acn-cal-ponto" data-acn-familia={s.familia} />{s.label}
-            </button>
-          ))}
-        </div>
+        <Chips className="acn-cal-setores" rotulo="Setor" ativo={setorFiltro} onChange={setSetorFiltro}
+          itens={[{ id: 'todos', rotulo: 'Todos' }, ...SETORES.map(s => ({ id: s.id, rotulo: s.label, marca: <i className="acn-cal-ponto" data-acn-familia={s.familia} /> }))]} />
 
         {/* Navegação */}
         <div className="acn-cal-nav">
