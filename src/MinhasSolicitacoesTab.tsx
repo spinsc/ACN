@@ -22,6 +22,7 @@ import { bancoMencoes as supabase, bancoCompras } from './banco';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import type { Livre } from './LivreTipos';
 import type { PedidoCompra } from './PedidoCompraTipo';
+import type { UsuarioLogado } from './UsuarioLogado';
 import { DEVOLVIDA, podeCancelarPedido, podeCancelarItem, solicitanteAindaCancela, frasePosCancelamentoDeItem } from './ComprasDevolucao';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import Icone from './Icone';
@@ -42,6 +43,19 @@ import { mdiClipboardListOutline, mdiCartOutline, mdiClipboardTextOutline, mdiMa
 
 const LIMITE = 300;
 
+/** Uma linha da lista: compra, demanda ou análise de quem está logado. `bruto` é a linha como veio do banco (cada tabela traz colunas diferentes, lidas por nome). */
+type Solicitacao = {
+  chave: string; tipo: 'compra' | 'demanda' | 'analise'; numero: string; titulo: string; resumo: string; para: string;
+  situacao: string; familia: Familia; aberta: boolean; devolucao?: { por: string; em: string } | null;
+  criadoEm: string; movimentoEm: string; prazo: string | null; responsavel: string; bruto: Livre;
+  origemTabela?: 'avulsa' | 'setorial'; participante?: boolean; aberta_por?: string;
+};
+/** O que a janela de detalhe lê de outras tabelas (anexos, veículo da frota, entrega de cada fornecedor). */
+type Extras = {
+  pronto: boolean; anexos: Livre[]; reservas: Livre[]; frota: Record<string, Livre>; erros: string[];
+  entregas: Awaited<ReturnType<typeof lerEntregas>>['linhas']; entregasLidas: boolean;
+};
+
 // as janelas de corrigir e cancelar moram no ComprasFluxo (grande): só baixam quando a pessoa clica
 const ModalCancelarSolicitacao = React.lazy(() => import('./ComprasFluxo').then(m => ({ default: m.ModalDescartar })));
 const ModalCancelarItem = React.lazy(() => import('./ComprasFluxo').then(m => ({ default: m.ModalCancelarItem })));
@@ -55,7 +69,7 @@ const TIPO_ROTULO: Record<string, string> = { compra: 'Compra', demanda: 'Demand
 const TIPO_FAMILIA: Record<string, Familia> = { compra: 'marca', demanda: 'info', analise: 'neutro' };
 
 // Compra: a mesma régua do quadro do Compras — Recebido e Descartada encerram
-const COMPRA_FAMILIA: Record<string, string> = {
+const COMPRA_FAMILIA: Record<string, Familia> = {
   'Pendente': 'atencao', 'Em Andamento': 'info', 'Aguardando Aprovação': 'marca', 'Aprovado': 'info',
   'Comprado': 'ok', 'Recebido': 'ok', 'Descartada': 'erro', 'Devolvida': 'erro',
 };
@@ -68,19 +82,19 @@ const demandaFamilia = (st: string) => {
   return 'atencao';
 };
 
-const dh = (v: any) => v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+const dh = (v: string | null | undefined) => v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
 const primeiraLinha = (t: unknown) => String(t || '').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
 // compra: o texto começa pelo título, que às vezes é só "COMPRA"; as duas primeiras linhas dizem mais (o título e o 1º item)
-const duasLinhas = (t: any) => String(t || '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 2).join(' — ').slice(0, 140);
+const duasLinhas = (t: unknown) => String(t || '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 2).join(' — ').slice(0, 140);
 
-export default function MinhasSolicitacoesTab({ currentUser }: any) {
-  const [itens, setItens] = useState<any[]>([]);
+export default function MinhasSolicitacoesTab({ currentUser }: { currentUser: UsuarioLogado }) {
+  const [itens, setItens] = useState<Solicitacao[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erros, setErros] = useState<string[]>([]);
   const [tipo, setTipo] = useState('');
   const [situacao, setSituacao] = useState('abertas');
   const [busca, setBusca] = useState('');
-  const [ver, setVer] = useState<any>(null);
+  const [ver, setVer] = useState<Solicitacao | null>(null);
   const [truncou, setTruncou] = useState(false);
   const [aba, setAba] = useAbaNoEndereco({ tela: 'minhas_solicitacoes' });
   const [acao, setAcao] = useState<{ tipo: 'cancelar' | 'item' | 'corrigir' | 'editar'; pedido: PedidoCompra } | null>(null);
@@ -94,7 +108,7 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
     setCarregando(true);
     if (!email) { setItens([]); setErros(['Seu usuário não tem e-mail cadastrado, então não consigo achar o que você pediu.']); setCarregando(false); return; }
     const padrao = escaparLike(email);
-    const meu = (x: any) => String(x?.criado_por || '').trim().toLowerCase() === email;
+    const meu = (x: Livre) => String(x?.criado_por || '').trim().toLowerCase() === email;
     // participante = alguém marcou esta pessoa como envolvida na demanda (a lista `membros` guarda o e-mail e, nas marcações novas, o ID da pessoa)
     const idPessoa = String(currentUser?.id || '');
     const colunasDaDemanda = 'id,titulo,descricao,setor,status,prioridade,prazo,criado_em,atualizado_em,responsavel_nome,vinculo_tipo,vinculo_id,vinculo_descricao,vinculos,itens,informacoes,motivo_cancelamento,cancelada_em,cancelada_por,criado_por,criado_por_nome,observacoes,centro_custo,pintura,pintura_tipo,membros,pagamento_terceiro,etapas,data_inicio,data_fim';
@@ -116,7 +130,7 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
     ]);
     const falhas: string[] = [];
     // o aviso de cada leitura que falhou sai uma vez só (as duas leituras de participante têm o mesmo nome)
-    const ler = (r: any, quem: string) => { if (r.error) { const f = `${quem}: ${r.error.message}`; if (!falhas.includes(f)) falhas.push(f); return []; } return r.data || []; };
+    const ler = (r: { error: { message: string } | null; data: unknown }, quem: string): Livre[] => { if (r.error) { const f = `${quem}: ${r.error.message}`; if (!falhas.includes(f)) falhas.push(f); return []; } return (r.data || []) as Livre[]; };
     const comprasLidas = await anexarValoresDosPedidos(ler(c, 'compras'));   // V3b: o valor da compra mora em `pcp_pedidos_compra_valores`
     if (comprasLidas.erro) falhas.push(`valores das compras: ${comprasLidas.erro}`);
     const comprasLista = comprasLidas.pedidos.filter(meu);
@@ -139,7 +153,7 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
       else for (const x of h.data || []) if (!devolucoes[x.pedido_id]) devolucoes[x.pedido_id] = { por: x.usuario_nome || 'Compras', em: x.criado_em };
     }
 
-    const lista: any[] = [];
+    const lista: Solicitacao[] = [];
     for (const p of comprasLista) {
       const aberta = !['Recebido', 'Descartada'].includes(p.status_compra);
       lista.push({
@@ -172,12 +186,12 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
     }
     for (const a of analises) {
       const sets = a.analise_setores || [];
-      const feitos = sets.filter((s: any) => s.status === 'analisado').length;
+      const feitos = sets.filter((s: Livre) => s.status === 'analisado').length;
       const fam = a.status === 'finalizada' ? 'ok' : a.status === 'cancelada' ? 'neutro' : 'info';
       const rot = a.status === 'finalizada' ? 'Finalizada' : a.status === 'cancelada' ? 'Cancelada' : `Em andamento (${feitos}/${sets.length || 0})`;
       lista.push({
         chave: 'n' + a.id, tipo: 'analise', numero: a.origem_numero || '', titulo: a.origem_titulo || '(sem título)', resumo: a.origem === 'crm' ? 'CRM' : 'Licitação',
-        para: [...new Set(sets.map((s: any) => s.setor))].join(', ') || '—', situacao: rot, familia: fam, aberta: a.status === 'em_andamento',
+        para: [...new Set(sets.map((s: Livre) => s.setor))].join(', ') || '—', situacao: rot, familia: fam, aberta: a.status === 'em_andamento',
         criadoEm: a.criado_em, movimentoEm: a.cancelada_em || a.criado_em, prazo: null, responsavel: '', bruto: a,
       });
     }
@@ -256,7 +270,7 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
                 <div className="acn-acoes-linha quebra">
                   <Botao variante="primario" disabled={!!abrindo} onClick={() => abrirAcao('editar', i)}>{abrindo === i.chave + 'editar' ? 'Abrindo…' : 'Editar solicitação'}</Botao>
                   <Botao variante="primario" disabled={!!abrindo} onClick={() => abrirAcao('corrigir', i)}>{abrindo === i.chave + 'corrigir' ? 'Abrindo…' : 'Corrigir e devolver ao Compras'}</Botao>
-                  {podeCancelarItem(i.bruto, false, true) && <Botao variante="perigo-sec" disabled={!!abrindo} onClick={() => abrirAcao('item', i)}>Cancelar um item</Botao>}
+                  {podeCancelarItem(i.bruto as PedidoCompra, false, true) && <Botao variante="perigo-sec" disabled={!!abrindo} onClick={() => abrirAcao('item', i)}>Cancelar um item</Botao>}
                   <Botao variante="perigo-sec" disabled={!!abrindo} onClick={() => abrirAcao('cancelar', i)}>Cancelar solicitação</Botao>
                   <Botao onClick={() => setVer(i)}>Ver</Botao>
                 </div>
@@ -344,28 +358,28 @@ export default function MinhasSolicitacoesTab({ currentUser }: any) {
 // 10/11/2026 (pedido do usuário): o "Ver" mostra TUDO o que a pessoa preencheu ao pedir (compra: itens com valor, fornecedor e link, data desejada, prioridade,
 // centro de custo, vínculo, observações, anexos...; demanda: itens, vínculos, envolvidos, pagamento, veículo, arquivos...). Só o que ficou em branco fica de fora.
 // Dinheiro (valor de item, valor da compra, valor a pagar) segue a marca "ver valores" da pessoa, porque o comprador ou o setor pode ter preenchido depois.
-function Campo({ rot, children }: any) {
+function Campo({ rot, children }: { rot: React.ReactNode; children?: React.ReactNode }) {
   if (children == null || children === '' || children === false) return null;
   return <div className="acn-ms-campo"><span className="acn-ms-rot">{rot}</span><div className="acn-ms-val">{children}</div></div>;
 }
-const Secao = ({ children }: any) => <div className="acn-ms-secao">{children}</div>;
+const Secao = ({ children }: { children?: React.ReactNode }) => <div className="acn-ms-secao">{children}</div>;
 // texto corrido (quebra de linha preservada); vazio não vira campo
-const txt = (t: any) => (String(t ?? '').trim() ? <div className="acn-ms-texto">{String(t).trim()}</div> : null);
-const reais = (v: any) => (v != null && v !== '' && Number.isFinite(Number(v)) ? 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : null);
-const diaDe = (v: any) => (v ? diaBR(v) : null);
-const rotuloDe = (lista: any[], id: string) => lista.find(x => x.id === id)?.rotulo || id || '';
+const txt = (t: unknown) => (String(t ?? '').trim() ? <div className="acn-ms-texto">{String(t).trim()}</div> : null);
+const reais = (v: unknown) => (v != null && v !== '' && Number.isFinite(Number(v)) ? 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : null);
+const diaDe = (v: Parameters<typeof diaBR>[0]) => (v ? diaBR(v) : null);
+const rotuloDe = (lista: { id: string; rotulo: string }[], id: string) => lista.find(x => x.id === id)?.rotulo || id || '';
 const TIPOS_SOLICITACAO: Record<string, string> = { compra: 'Compra', falta_op: 'Falta para a OP', reposicao_estoque: 'Reposição de estoque', liberacao_parcial_bom: 'Liberação parcial da BOM' };
 
-function Linhas({ pares }: any) {
-  const lista = pares.filter(([, v]: any) => v != null && v !== '' && v !== false);
+function Linhas({ pares }: { pares: [string, React.ReactNode][] }) {
+  const lista = pares.filter(([, v]) => v != null && v !== '' && v !== false);
   if (!lista.length) return null;
-  return <ul className="acn-ms-itens">{lista.map(([k, v]: any, i: number) => <li key={i}><strong>{k}:</strong> {v}</li>)}</ul>;
+  return <ul className="acn-ms-itens">{lista.map(([k, v], i: number) => <li key={i}><strong>{k}:</strong> {v}</li>)}</ul>;
 }
 
-function ListaDeArquivos({ arquivos }: any) {
+function ListaDeArquivos({ arquivos }: { arquivos: Livre[] }) {
   return (
     <ul className="acn-ms-itens">
-      {arquivos.map((a: any, k: number) => {
+      {arquivos.map((a, k: number) => {
         // arquivo de pasta que já mora no bucket privado (valor "privado:…" ou endereço público antigo dela) abre pelo endereço assinado (plano do bucket privado, B1, 26/11/2026)
         const privado = !!caminhoDoValor(a.url);
         const href = privado ? null : enderecoDoLink(a.url);
@@ -383,12 +397,12 @@ function ListaDeArquivos({ arquivos }: any) {
 }
 
 // a compra guarda o título, o motivo e as linhas dos itens num texto só, e a prioridade dentro das observações: separa de volta (mesma conta do QuadroDaSolicitacao do Compras)
-function dadosDaCompra(b: any) {
-  const itens = (Array.isArray(b.itens) ? b.itens : []).filter((i: any) => String(i?.nome || '').trim());
+function dadosDaCompra(b: Livre) {
+  const itens = (Array.isArray(b.itens) ? b.itens : []).filter((i: Livre) => String(i?.nome || '').trim());
   const obs = String(b.observacoes_compra || '');
   const prioridade = (/(?:^|\n)Prioridade:\s*(Alta|Média|Baixa)/.exec(obs) || [])[1] || '';
   const observacoes = obs.split('\n').filter(l => !/^Prioridade:/.test(l)).join('\n').trim();
-  const geradas = new Set(itens.map((i: any) => `${i.quantidade || 1}× ${i.nome}${i.descricao ? ` (${i.descricao})` : ''}`));
+  const geradas = new Set(itens.map((i: Livre) => `${i.quantidade || 1}× ${i.nome}${i.descricao ? ` (${i.descricao})` : ''}`));
   const texto = String(b.descricao_material || '').split('\n').filter(l => !geradas.has(l)).join('\n').trim();
   // depois da cotação escolhida o fornecedor da compra passa a ser o vencedor; antes disso é o que a pessoa sugeriu
   const fornecedorEhSugestao = ['Pendente', 'Em Andamento'].includes(b.status_compra);
@@ -398,7 +412,7 @@ function dadosDaCompra(b: any) {
 // 27/11/2026 (pedido da Tati): depois de abrir a compra, quem pediu recebe um orçamento e precisa anexá-lo ao pedido que o Compras vai transformar em OC.
 // O arquivo entra pelo mesmo caminho do Compras (`enviarAnexosCompra`: bucket privado, tabela de anexos do pedido) e deixa a linha "Anexou: …" no histórico,
 // então o comprador o vê na Mesa de Cotações e no Resumo. Só acrescenta: remover anexo continua sendo do Compras. Pedido descartado não recebe mais arquivo.
-function AnexarNaCompra({ pedido, currentUser, aoAnexar }: any) {
+function AnexarNaCompra({ pedido, currentUser, aoAnexar }: { pedido: Livre; currentUser: UsuarioLogado; aoAnexar: () => Promise<void> }) {
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState<{ tom: 'ok' | 'atencao' | 'erro'; texto: string } | null>(null);
   const [arrastando, setArrastando] = useState(false);
@@ -408,7 +422,7 @@ function AnexarNaCompra({ pedido, currentUser, aoAnexar }: any) {
     setEnviando(true); setAviso(null);
     try {
       const { enviarAnexosCompra, registrarHistorico } = await import('./ComprasFluxo');   // só baixa quando a pessoa anexa
-      const erros: any = await enviarAnexosCompra(pedido.id, lista, currentUser);
+      const erros = (await enviarAnexosCompra(pedido.id, lista, currentUser)) as string[] & { enviados?: string[] };   // a lista de erros leva também o que já subiu
       const enviados: string[] = erros.enviados || [];
       let historicoOk = true;
       if (enviados.length) historicoOk = await registrarHistorico(pedido.id, { tipo: 'anexo', motivo: `Anexou: ${enviados.join(', ')}` }, currentUser);
@@ -417,7 +431,7 @@ function AnexarNaCompra({ pedido, currentUser, aoAnexar }: any) {
       const semRegistro = enviados.length && !historicoOk ? ' O arquivo foi anexado, mas a linha no histórico do pedido não foi gravada.' : '';
       if (enviados.length) setAviso({ tom: erros.length || !historicoOk ? 'atencao' : 'ok', texto: `${enviados.length === 1 ? 'Arquivo anexado' : enviados.length + ' arquivos anexados'} ao pedido. O Compras já pode ver.${falhou}${semRegistro}` });
       else setAviso({ tom: 'erro', texto: `Não foi possível anexar.${falhou}` });
-    } catch (e: any) {
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
       setAviso({ tom: 'erro', texto: 'Não foi possível anexar: ' + (e?.message || e) });
     } finally { setEnviando(false); }
   };
@@ -438,23 +452,23 @@ function AnexarNaCompra({ pedido, currentUser, aoAnexar }: any) {
   );
 }
 
-function JanelaSolicitacao({ item, verValores, solicitante, currentUser, onClose }: any) {
+function JanelaSolicitacao({ item, verValores, solicitante, currentUser, onClose }: { item: Solicitacao; verValores: boolean; solicitante: Parameters<typeof imprimirOrdemDoSolicitante>[1]; currentUser: UsuarioLogado; onClose: () => void }) {
   const b = item.bruto;
   const avulsa = item.tipo === 'demanda' && item.origemTabela === 'avulsa';
   const setorial = item.tipo === 'demanda' && item.origemTabela === 'setorial';
-  const [extras, setExtras] = useState<any>({ pronto: false, anexos: [], reservas: [], frota: {}, erros: [], entregas: [], entregasLidas: false });
+  const [extras, setExtras] = useState<Extras>({ pronto: false, anexos: [], reservas: [], frota: {}, erros: [], entregas: [], entregasLidas: false });
 
   // o que mora em outras tabelas: anexos da compra, arquivos da demanda e o veículo da frota reservado para ela. Leitura que falha avisa; nunca vira "nenhum anexo".
   useEffect(() => {
     let vivo = true;
     (async () => {
-      const erros: string[] = []; let anexos: unknown[] = []; let reservas: any[] = []; const frota: any = {};
-      let entregas: unknown[] = []; let entregasLidas = false;
+      const erros: string[] = []; let anexos: Livre[] = []; let reservas: Livre[] = []; const frota: Record<string, Livre> = {};
+      let entregas: Extras['entregas'] = []; let entregasLidas = false;
       if (item.tipo === 'compra') {
         const { data, error } = await supabase.from('pcp_pedidos_compra_anexos').select('id,nome,url,criado_em').eq('pedido_id', b.id).order('criado_em');
         if (error) erros.push('os anexos (' + error.message + ')'); else anexos = data || [];
         // E4 (17/11/2026): a previsão é uma por fornecedor; leitura que falha avisa e a tela volta à data mais distante do pedido
-        if (temEntrega(b)) {
+        if (temEntrega(b as PedidoCompra)) {
           const en = await lerEntregas([b.id]);
           if (en.erro) erros.push('a data de cada fornecedor (' + en.erro + ')'); else { entregas = en.linhas; entregasLidas = true; }
         }
@@ -468,7 +482,7 @@ function JanelaSolicitacao({ item, verValores, solicitante, currentUser, onClose
         const ids = [...new Set(reservas.map((r) => r.frota_id).filter(Boolean))];
         if (ids.length) {
           const { data, error } = await supabase.from('frota_veiculos').select('id,apelido,modelo,placa').in('id', ids);
-          if (error) erros.push('o nome do veículo (' + error.message + ')'); else (data || []).forEach((v: any) => { frota[v.id] = v; });
+          if (error) erros.push('o nome do veículo (' + error.message + ')'); else (data || []).forEach((v) => { frota[v.id] = v; });
         }
       }
       if (vivo) setExtras({ pronto: true, anexos, reservas, frota, erros, entregas, entregasLidas });
@@ -479,14 +493,14 @@ function JanelaSolicitacao({ item, verValores, solicitante, currentUser, onClose
   // depois de anexar, a lista da janela é lida de novo do banco (nunca só somada na tela); leitura que falha avisa
   const recarregarAnexos = async () => {
     const { data, error } = await supabase.from('pcp_pedidos_compra_anexos').select('id,nome,url,criado_em').eq('pedido_id', b.id).order('criado_em');
-    if (error) setExtras((e: any) => ({ ...e, erros: [...e.erros.filter((x: string) => !x.startsWith('os anexos')), 'os anexos (' + error.message + ')'] }));
-    else setExtras((e: any) => ({ ...e, anexos: data || [], erros: e.erros.filter((x: string) => !x.startsWith('os anexos')) }));
+    if (error) setExtras((e) => ({ ...e, erros: [...e.erros.filter((x: string) => !x.startsWith('os anexos')), 'os anexos (' + error.message + ')'] }));
+    else setExtras((e) => ({ ...e, anexos: data || [], erros: e.erros.filter((x: string) => !x.startsWith('os anexos')) }));
   };
 
   const c = item.tipo === 'compra' ? dadosDaCompra(b) : null;
   // anexos: a compra e a demanda avulsa vêm das tabelas; a demanda dos setores guarda os arquivos numa lista na própria linha
   const arquivos = setorial
-    ? (Array.isArray(b.anexos) ? b.anexos : []).map((x: any) => (typeof x === 'string' ? { nome: x, url: x } : x)).filter((x: any) => x && (x.url || x.nome))
+    ? (Array.isArray(b.anexos) ? b.anexos : []).map((x: Livre) => (typeof x === 'string' ? { nome: x, url: x } : x)).filter((x: Livre) => x && (x.url || x.nome))
     : extras.anexos;
   // andamentos: todos, do mais novo para o mais antigo
   const andamentos = (avulsa ? b.informacoes : setorial ? b.logs_demanda : null) || [];
@@ -495,7 +509,7 @@ function JanelaSolicitacao({ item, verValores, solicitante, currentUser, onClose
   const etapas = avulsa && Array.isArray(b.etapas) ? b.etapas : [];
   const envolvidos = avulsa ? membrosDe(b) : [];
   const pg = avulsa && b.pagamento_terceiro?.favorecido ? b.pagamento_terceiro : null;
-  const carro = (r: any) => { const v = extras.frota[r.frota_id]; return v ? [v.apelido, v.modelo, v.placa].filter(Boolean).join(' · ') : 'Veículo da frota'; };
+  const carro = (r: Livre) => { const v = extras.frota[r.frota_id]; return v ? [v.apelido, v.modelo, v.placa].filter(Boolean).join(' · ') : 'Veículo da frota'; };
 
   return (
     <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -536,8 +550,8 @@ function JanelaSolicitacao({ item, verValores, solicitante, currentUser, onClose
             {(b.numero_oc || (verValores && b.valor_compra != null && b.valor_compra !== '') || b.data_prevista_recebimento || b.forma_recebimento === 'coleta' || b.data_recebimento_real || b.reprocessos || String(b.motivo_descarte || '').trim()) && <Secao>Andamento da compra</Secao>}
             <Campo rot="Ordem de compra">{b.numero_oc}</Campo>
             {verValores && <Campo rot="Valor da compra">{reais(b.valor_compra)}</Campo>}
-            {extras.entregasLidas && entregasDoPedido(b, extras.entregas).length > 1
-              ? <Campo rot="Previsão de recebimento"><PrevisaoDoPedido pedido={b} linhas={extras.entregas} comAno /></Campo>
+            {extras.entregasLidas && entregasDoPedido(b as PedidoCompra, extras.entregas).length > 1
+              ? <Campo rot="Previsão de recebimento"><PrevisaoDoPedido pedido={b as PedidoCompra} linhas={extras.entregas} comAno /></Campo>
               : <Campo rot="Previsão de recebimento">{diaDe(b.data_prevista_recebimento)}</Campo>}
             <Campo rot="Forma de recebimento">{b.forma_recebimento === 'coleta' ? 'Coleta pelo Compras' + (b.coletado_em ? ' (coletado em ' + diaBR(b.coletado_em) + ')' : '') : null}</Campo>
             <Campo rot="Recebida em">{diaDe(b.data_recebimento_real)}</Campo>
@@ -551,8 +565,8 @@ function JanelaSolicitacao({ item, verValores, solicitante, currentUser, onClose
             <Campo rot="Para o setor">{item.para}</Campo>
             <Campo rot="Prioridade">{b.prioridade}</Campo>
             <Campo rot="Descrição">{txt(b.descricao)}</Campo>
-            {Array.isArray(b.itens) && b.itens.some((i: any) => String(i?.nome || '').trim()) && <ItensDemandaView itens={b.itens.filter((i: any) => String(i?.nome || '').trim())} mostrarValor={verValores} />}
-            {vinculos.length > 0 && <Campo rot="Vinculada a"><ul className="acn-ms-itens">{vinculos.map((v: any, k: number) => <li key={k}>{TIPO_LABEL[v.tipo] || v.tipo}{v.descricao ? ': ' + v.descricao : ''}</li>)}</ul></Campo>}
+            {Array.isArray(b.itens) && b.itens.some((i: Livre) => String(i?.nome || '').trim()) && <ItensDemandaView itens={b.itens.filter((i: Livre) => String(i?.nome || '').trim())} mostrarValor={verValores} />}
+            {vinculos.length > 0 && <Campo rot="Vinculada a"><ul className="acn-ms-itens">{vinculos.map((v, k: number) => <li key={k}>{TIPO_LABEL[v.tipo] || v.tipo}{v.descricao ? ': ' + v.descricao : ''}</li>)}</ul></Campo>}
             <Campo rot="Centro de custo">{b.centro_custo}</Campo>
             <Campo rot="Pintura">{b.pintura ? 'Sim' + (b.pintura_tipo ? ' — ' + b.pintura_tipo : '') : null}</Campo>
             {pg && <Campo rot="Pagamento a terceiro"><Linhas pares={[
@@ -560,14 +574,14 @@ function JanelaSolicitacao({ item, verValores, solicitante, currentUser, onClose
               ['Valor a pagar', verValores ? reais(pg.valor) : null], ['Vencimento', diaDe(pg.vencimento)], ['Forma de pagamento', rotuloDe(FORMAS_DE_PAGAMENTO, pg.forma)],
               ['Dados para pagar', pg.dados_pagamento], ['Observação', pg.observacao],
             ]} /></Campo>}
-            {extras.reservas.length > 0 && <Campo rot="Veículo da frota"><ul className="acn-ms-itens">{extras.reservas.map((r: any) => (
+            {extras.reservas.length > 0 && <Campo rot="Veículo da frota"><ul className="acn-ms-itens">{extras.reservas.map((r) => (
               <li key={r.id}>{carro(r)} · {diaBR(r.data_inicio)} a {diaBR(r.data_fim)} · {r.motivo}{r.responsavel_nome ? ' · com ' + r.responsavel_nome : ''}{r.observacao ? ' — ' + r.observacao : ''}{r.status === 'cancelada' ? <span className="acn-fraco"> (cancelada{r.motivo_cancelamento ? ': ' + r.motivo_cancelamento : ''})</span> : null}</li>
             ))}</ul></Campo>}
             {envolvidos.length > 0 && <Campo rot="Envolvidos">{envolvidos.map(m => m.nome).join(', ')}</Campo>}
             <Campo rot="Responsável">{b.responsavel_nome}</Campo>
             <Campo rot="Prazo">{b.prazo ? dh(b.prazo) : null}</Campo>
             <Campo rot="Observações">{txt(b.observacoes)}</Campo>
-            {etapas.length > 0 && <Campo rot="Etapas"><ul className="acn-ms-itens">{etapas.map((e: any, k: number) => (
+            {etapas.length > 0 && <Campo rot="Etapas"><ul className="acn-ms-itens">{etapas.map((e: Livre, k: number) => (
               <li key={k}><strong>Etapa {e.num || k + 1}</strong>{e.setor ? ' · ' + e.setor : ''}{e.obs_criacao ? ' — ' + e.obs_criacao : ''}
                 <span className="acn-fraco"> {[e.responsavel_nome, e.prazo ? 'prazo ' + dh(e.prazo) : '', e.status].filter(Boolean).join(' · ')}</span></li>
             ))}</ul></Campo>}
@@ -610,7 +624,7 @@ function JanelaSolicitacao({ item, verValores, solicitante, currentUser, onClose
             <Campo rot="Origem">{item.resumo}{item.numero ? ' ' + item.numero : ''}</Campo>
             <Campo rot="Setores pedidos">
               <ul className="acn-ms-itens">
-                {(b.analise_setores || []).map((s: any, k: number) => (
+                {(b.analise_setores || []).map((s: Livre, k: number) => (
                   <li key={k}>{s.setor}: {s.status === 'analisado' ? <strong className="acn-txt-ok">analisado</strong> : s.status === 'cancelado' ? 'cancelado' : 'pendente'}{s.analisado_em ? <span className="acn-fraco"> · {dh(s.analisado_em)}{s.analisado_por ? ' · ' + s.analisado_por : ''}</span> : null}</li>
                 ))}
               </ul>

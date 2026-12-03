@@ -15,7 +15,10 @@ import { itensDoMenu, movimentosEmComum, extrasDoServico } from './TerceirosAcoe
 import { SelosDoServico, EtiquetaDoTipo, juntarSelos, textoDoDia } from './TerceirosPecas';
 import { CaixaDeMarcar, podeMarcarParaPagamento } from './TerceirosPagamentoLote';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { ServicoDeTerceiro, SituacaoDoServico } from './TerceirosFluxo';
+import type { ServicoDeTerceiro, SituacaoDoServico, MovimentoDoServico, SeloDoServico, CartaoDoQuadro } from './TerceirosFluxo';
+import type { TipoDeServico, PrestadorDeTerceiros } from './TerceirosModelo';
+
+type CartaoDeGrupoDoQuadro = Extract<CartaoDoQuadro, { tipo: 'grupo' }>;
 
 const TEXTO_DA_COLUNA_VAZIA = {
   solicitado: 'Nenhum pedido esperando prestador e dia.',
@@ -29,12 +32,12 @@ const TEXTO_DA_COLUNA_VAZIA = {
 const quandoNaColuna = (dias: number) => (dias === 0 ? 'hoje' : `há ${dias} dia${dias > 1 ? 's' : ''}`);
 
 /** O valor que o cartão mostra: o final do que já foi feito, o combinado do resto (só para quem vê valores). */
-function valorDoCartao(s: any) {
+function valorDoCartao(s: ServicoDeTerceiro) {
   const v = s.status === 'realizado' ? s.valor_final : s.valor_combinado;
   return v == null ? null : { texto: reaisDoServico(v), titulo: s.status === 'realizado' ? 'Valor final cobrado' : 'Valor combinado' };
 }
 
-function CartaoDeServico({ s, tipo, prestador, selos, verValor, currentUser, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover, aoComecarArraste, aoTerminarArraste, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; s?: any; tipo?: any; prestador?: any; selos?: any; verValor?: any; currentUser: UsuarioLogado; aoAbrir?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any; aoComecarArraste?: any; aoTerminarArraste?: any }) {
+function CartaoDeServico({ s, tipo, prestador, selos, verValor, currentUser, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover, aoComecarArraste, aoTerminarArraste, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; s: ServicoDeTerceiro; tipo?: TipoDeServico | null; prestador?: PrestadorDeTerceiros | null; selos: SeloDoServico[]; verValor?: boolean; currentUser: UsuarioLogado; aoAbrir: (s: ServicoDeTerceiro) => void; aoAbrirOrdem?: (id: string) => void; aoImprimir?: (servicos: ServicoDeTerceiro[]) => void; aoMover: (m: MovimentoDoServico, alvos: ServicoDeTerceiro[]) => void; aoComecarArraste: (alvos: ServicoDeTerceiro[]) => void; aoTerminarArraste: () => void }) {
   const movs = movimentosDoServico(s, tipo, currentUser);
   const valor = verValor ? valorDoCartao(s) : null;
   return (
@@ -67,19 +70,19 @@ function CartaoDeServico({ s, tipo, prestador, selos, verValor, currentUser, aoA
 }
 
 /** A soma que o cartão do grupo mostra: o final do que foi feito, o combinado do resto, e quantos ainda estão sem valor. */
-function somaDoGrupo(servicos: any[]) {
+function somaDoGrupo(servicos: ServicoDeTerceiro[]) {
   const final = servicos[0]?.status === 'realizado';
   let total = 0; let semValor = 0;
   for (const s of servicos) { const v = final ? s.valor_final : s.valor_combinado; if (v == null) semValor++; else total += Number(v); }
   return { total: Math.round(total * 100) / 100, semValor, final };
 }
 
-function CartaoDeGrupo({ cartao, tipo, prestador, selos, verValor, tipoDe, currentUser, aoAbrirGrupo, aoAbrirOrdem, aoImprimir, aoMover, aoComecarArraste, aoTerminarArraste, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; cartao?: any; tipo?: any; prestador?: any; selos?: any; verValor?: any; tipoDe?: any; currentUser: UsuarioLogado; aoAbrirGrupo?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any; aoComecarArraste?: any; aoTerminarArraste?: any }) {
+function CartaoDeGrupo({ cartao, tipo, prestador, selos, verValor, tipoDe, currentUser, aoAbrirGrupo, aoAbrirOrdem, aoImprimir, aoMover, aoComecarArraste, aoTerminarArraste, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; cartao: CartaoDeGrupoDoQuadro; tipo?: TipoDeServico | null; prestador?: PrestadorDeTerceiros | null; selos: SeloDoServico[]; verValor?: boolean; tipoDe: (s: ServicoDeTerceiro) => TipoDeServico | undefined; currentUser: UsuarioLogado; aoAbrirGrupo: (cartao: CartaoDeGrupoDoQuadro) => void; aoAbrirOrdem?: (id: string) => void; aoImprimir?: (servicos: ServicoDeTerceiro[]) => void; aoMover: (m: MovimentoDoServico, alvos: ServicoDeTerceiro[]) => void; aoComecarArraste: (alvos: ServicoDeTerceiro[]) => void; aoTerminarArraste: () => void }) {
   const { servicos, base } = cartao;
   const movs = movimentosEmComum(servicos, tipoDe, currentUser);
   const soma = verValor ? somaDoGrupo(servicos) : null;
   const pagaveis: ServicoDeTerceiro[] = servicos.filter(podeMarcarParaPagamento);
-  const mesmoPedido = servicos.every((s: any) => s.solicitante_id === base.solicitante_id);
+  const mesmoPedido = servicos.every((s) => s.solicitante_id === base.solicitante_id);
   // T4: o cartão dos serviços de uma ORDEM de serviço em lote diz a ordem, não a venda (a ordem junta peças de vendas diferentes)
   const daOrdem = !!base.ordem_id && base.ordem_status !== 'cancelada';
   const ondeEsta = daOrdem ? `ordem ${base.ordem_numero || 'de serviço'}` : `venda ${base.venda_base}`;
@@ -96,7 +99,7 @@ function CartaoDeGrupo({ cartao, tipo, prestador, selos, verValor, tipoDe, curre
       </div>
       <div className="acn-terc-card-numeros" title="Números dos serviços deste cartão">{numerosDoGrupo(servicos)}</div>
       <p className="acn-terc-card-desc">{base.descricao}</p>
-      {resumoDosVeiculos(servicos) && <div className={'acn-terc-card-veic' + (servicos.some((s: any) => s.veiculo_nao_lido) ? ' nao-lido' : servicos.every(veiculoSemDado) ? ' sem-dado' : '')} title="Veículos"><Icone path={mdiCarOutline} size={13} />{resumoDosVeiculos(servicos)}</div>}
+      {resumoDosVeiculos(servicos) && <div className={'acn-terc-card-veic' + (servicos.some((s) => s.veiculo_nao_lido) ? ' nao-lido' : servicos.every(veiculoSemDado) ? ' sem-dado' : '')} title="Veículos"><Icone path={mdiCarOutline} size={13} />{resumoDosVeiculos(servicos)}</div>}
       {textoDasPecas(base) && <div className="acn-terc-card-pecas" title={`${rotuloDasPecas(tipo)}: ${textoDasPecas(base)}`}><strong>{rotuloDasPecas(tipo)}:</strong> {textoDasPecas(base)}</div>}
       <div className="acn-terc-card-lig"><Icone path={daOrdem ? mdiClipboardTextOutline : mdiLinkVariant} size={13} />{daOrdem ? `Ordem ${base.ordem_numero || 'de serviço'}` : `Venda ${base.venda_base}`}</div>
       <div className="acn-terc-card-meta">
@@ -106,7 +109,7 @@ function CartaoDeGrupo({ cartao, tipo, prestador, selos, verValor, tipoDe, curre
       {selos.length > 0 && <div className="acn-terc-card-selos"><SelosDoServico selos={selos} /></div>}
       <div className="acn-terc-card-pe">
         <span title="Quem pediu">{mesmoPedido ? `${base.solicitante_nome}${base.solicitante_perfil ? ` · ${base.solicitante_perfil}` : ''}` : 'Pedidos de pessoas diferentes'}</span>
-        <span title="Há quanto tempo está nesta coluna">{quandoNaColuna(Math.min(...servicos.map((s: any) => diasNaColunaDoServico(s))))}</span>
+        <span title="Há quanto tempo está nesta coluna">{quandoNaColuna(Math.min(...servicos.map((s) => diasNaColunaDoServico(s))))}</span>
         {/* Grupo em que NENHUM carro tem valor não mostra a linha (como o cartão de um serviço só); com valor em parte dos carros diz quantos faltam. */}
         {soma && soma.semValor < servicos.length && (
           <strong className="acn-terc-card-valor" title={soma.final ? 'Soma dos valores finais' : 'Soma dos valores combinados'}>
@@ -118,10 +121,10 @@ function CartaoDeGrupo({ cartao, tipo, prestador, selos, verValor, tipoDe, curre
   );
 }
 
-export function QuadroDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, ver, aoAbrir, aoAbrirGrupo, aoAbrirOrdem, aoImprimir, aoMover, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; servicos?: any; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: any; ver?: any; aoAbrir?: any; aoAbrirGrupo?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any }) {
-  const arrastando = useRef<any[] | null>(null);
+export function QuadroDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, ver, aoAbrir, aoAbrirGrupo, aoAbrirOrdem, aoImprimir, aoMover, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; servicos: ServicoDeTerceiro[]; mapaTipos: Map<string, TipoDeServico>; mapaPrestadores: Map<string, PrestadorDeTerceiros>; choques?: Map<string, string[]>; hoje: string; currentUser: UsuarioLogado; verValor?: boolean; ver?: string; aoAbrir: (s: ServicoDeTerceiro) => void; aoAbrirGrupo: (cartao: CartaoDeGrupoDoQuadro) => void; aoAbrirOrdem?: (id: string) => void; aoImprimir?: (servicos: ServicoDeTerceiro[]) => void; aoMover: (m: MovimentoDoServico, alvos: ServicoDeTerceiro[]) => void }) {
+  const arrastando = useRef<ServicoDeTerceiro[] | null>(null);
   const [soltarEm, setSoltarEm] = useState<string | null>(null);
-  const tipoDe = (s: any) => mapaTipos.get(s.tipo_id);
+  const tipoDe = (s: ServicoDeTerceiro) => mapaTipos.get(s.tipo_id!);
   const colunas = ver === 'cancelados' ? [COLUNA_CANCELADO] : ver === 'todos' ? [...COLUNAS_TERCEIROS, COLUNA_CANCELADO] : COLUNAS_TERCEIROS;
 
   // Soltar o cartão numa coluna: todos os carros do cartão têm de fazer o MESMO passo até lá; senão diz por quê (nada é gravado sem a pessoa ver o que vai acontecer)
@@ -136,10 +139,10 @@ export function QuadroDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choque
     if (barrado) { mostrarAviso(barrado.porque || 'Não dá para levar este cartão para essa coluna.', 'atencao'); return; }
     const acao = caminhos[0].movimento!.acao;
     if (!caminhos.every(c => c.movimento!.acao === acao)) { mostrarAviso('Os carros deste cartão não fazem o mesmo passo até essa coluna. Abra o cartão e mova os carros um a um.', 'atencao'); return; }
-    aoMover(caminhos[0].movimento, alvos);
+    aoMover(caminhos[0].movimento!, alvos);
   };
 
-  const comecar = (alvos: any[]) => { arrastando.current = alvos; };
+  const comecar = (alvos: ServicoDeTerceiro[]) => { arrastando.current = alvos; };
   const terminar = () => { arrastando.current = null; setSoltarEm(null); };
 
   return (

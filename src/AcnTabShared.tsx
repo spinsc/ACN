@@ -842,7 +842,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   // Excluir a OP (11/11/2026): só Admin e gerentes, com motivo; a OP some das telas e fica guardada, marcada (ExclusaoDeOp.ts). A função confere o que impede, mostra o que será desligado, pede o motivo e confirma.
   const excluirEstaOp = async () => { if (await excluirOpComMotivo(opl, usuario)) onClose(); };
   const [verDossie, setVerDossie] = useState(false);
-  const [editandoLote, setEditandoLote] = useState<ItemDemanda[] | null>(null);
+  const [editandoLote, setEditandoLote] = useState<Opl[] | null>(null);
   const recarregarLogs = () => supabase.from('logs_movimentacao_opl').select('*').eq('opl_id', opl.id)
     .order('data_hora', { ascending: false }).limit(50).then(({ data, error }) => { setErroLogs(error ? error.message : ''); if (!error) setLogs(data || []); setLoading(false); });
   // 17/11/2026 (pedido do usuário): "Atualizações do andamento" saiu do menu "..." e virou um card acima do histórico, com a última anotação à vista.

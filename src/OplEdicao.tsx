@@ -29,8 +29,16 @@ import { somenteDigitos, diasParaGravar } from './ChegadaDoVeiculo';
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { ResultadoCep } from './Cep';
+import type { Livre } from './LivreTipos';
+import type { Database as BancoOp } from './banco/tipos.op';
 
-export const podeEditarOplCompleta = (u: any) => ehAdminOuGerente(u);
+/** O que se grava numa coluna da OP pela edição: texto, número ou vazio. */
+type Mudancas = Record<string, string | number | null>;
+/** O que um campo do formulário entrega ao digitar: texto, caixa marcada ou lista marcada. */
+type ValorDoCampo = string | boolean | string[];
+
+export const podeEditarOplCompleta = (u: Parameters<typeof ehAdminOuGerente>[0]) => ehAdminOuGerente(u);
 
 // Fases da OP (mesma ordem do pipeline em AcnTabShared)
 export const STATUS_OPL = [
@@ -97,7 +105,7 @@ export const CAMPOS_OPL: Campo[] = [
 const GRUPOS = [...new Set(CAMPOS_OPL.map(c => c.grupo))];
 
 // valor do banco → texto do formulário
-const paraForm = (c: Campo, v: any) => {
+const paraForm = (c: Campo, v: unknown) => {
   if (v == null) return '';
   if (c.tipo === 'data') return String(v).slice(0, 10);
   if (c.tipo === 'moeda') return String(v).replace('.', ',');
@@ -112,19 +120,19 @@ const paraBanco = (c: Campo, t: string) => {
   if (c.tipo === 'moeda') { const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) ? n : null; }
   return s;
 };
-const mostrar = (c: Campo, v: any) => {
+const mostrar = (c: Campo, v: unknown) => {
   if (v == null || v === '') return '—';
   if (c.tipo === 'data') return new Date(String(v).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR');
   if (c.tipo === 'moeda') return Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   return String(v).length > 60 ? String(v).slice(0, 60) + '…' : String(v);
 };
 
-function Entrada({ c, valor, onChange, onVeiculo, onCep, currentUser }: { c: Campo; valor: string; onChange: (v: string) => void; onVeiculo?: (p: { veiculo_id: string; modelo?: string }) => void; onCep?: (r: any) => void; currentUser: UsuarioLogado }) {
+function Entrada({ c, valor, onChange, onVeiculo, onCep, currentUser }: { c: Campo; valor: string; onChange: (v: string) => void; onVeiculo?: (p: { veiculo_id: string; modelo?: string }) => void; onCep?: (r: ResultadoCep) => void; currentUser: UsuarioLogado }) {
   // 12e78: o estilo do campo mora em `acn-oe-campo` (design.css); CEP e telefone já nascem com `acn-input`, que a classe só complementa
   if (c.tipo === 'cep') return <CampoCep valor={valor} onChange={onChange} className="acn-input acn-oe-campo" rotulo={c.rotulo} onResultado={onCep} />;
   if (c.tipo === 'telefone') return <CampoTelefone valor={valor} onChange={onChange} className="acn-input acn-oe-campo" />;
   if (c.tipo === 'veiculo') {
-    return <VeiculoDaOp veiculoId={valor} currentUser={currentUser} onChange={onVeiculo || ((p: any) => onChange(p.veiculo_id))} />;
+    return <VeiculoDaOp veiculoId={valor} currentUser={currentUser} onChange={onVeiculo || ((p: { veiculo_id: string }) => onChange(p.veiculo_id))} />;
   }
   if (c.tipo === 'select') {
     const ops = c.opcoes || [];
@@ -145,13 +153,13 @@ function Entrada({ c, valor, onChange, onVeiculo, onCep, currentUser }: { c: Cam
 }
 
 /** Aplica as alterações em cada OP, com histórico e auditoria. Devolve as falhas (a OP NÃO foi alterada) e os avisos (a OP foi alterada, mas algo ficou sem registro). */
-async function aplicar(ops: any[], mudancas: (op: Opl) => Record<string, any>, motivo: string, currentUser: UsuarioLogado, origem: string) {
+async function aplicar(ops: Opl[], mudancas: (op: Opl) => Mudancas, motivo: string, currentUser: UsuarioLogado, origem: string) {
   const falhas: string[] = [];
   const avisos: string[] = [];
   const agora = new Date().toISOString();
   // o histórico mostra o NOME do veículo, não o código da ficha
   const fichas = new Map((await carregarVeiculos()).map((v) => [v.id, textoVeiculo(v)]));
-  const nomeFicha = (id: any) => id ? (fichas.get(id) || `ficha ${String(id).slice(0, 8)}`) : '—';
+  const nomeFicha = (id: unknown) => id ? (fichas.get(id as string) || `ficha ${String(id).slice(0, 8)}`) : '—';
   for (const op of ops) {
     const upd = mudancas(op);
     // R17 (13/10/2026): o CEP de entrega que a pessoa mexeu precisa ser válido (a conferência da embalagem); gravado como 00000-000. O que não mudou não é conferido.
@@ -169,20 +177,20 @@ async function aplicar(ops: any[], mudancas: (op: Opl) => Record<string, any>, m
     }
     const alteracao = Object.fromEntries(campos.map(k => [k, upd[k]]));
     // 25/11/2026 (7.x da 12e78): `.select('id')` confere a linha devolvida; o banco responde "ok, 0 linhas" a uma gravação negada, e a tela seguia como se tivesse salvo (e ainda escrevia o histórico)
-    const { data: gravadas, error } = await supabase.from('oples').update(alteracao as any).eq('id', op.id).select('id');
+    const { data: gravadas, error } = await supabase.from('oples').update(alteracao as BancoOp['public']['Tables']['oples']['Update']).eq('id', op.id).select('id');
     if (error) { falhas.push(`${op.opl}: ${explicarErroDoBanco(error)}`); continue; }
     if (!gravadas?.length) { falhas.push(`${op.opl}: o banco não alterou a OP (ela pode ter sido excluída ou você não tem permissão para mudá-la). Atualize a tela e confira.`); continue; }
     logChange({ module: 'oples', entityType: 'oples', entityId: op.id, changeType: 'UPDATE',
       oldRow: Object.fromEntries(campos.map(k => [k, op[k]])), newRow: alteracao, user: currentUser });
     const texto = campos.map(k => {
       const c = CAMPOS_OPL.find(x => x.campo === k);
-      const fmt = (v: any) => c?.tipo === 'veiculo' ? nomeFicha(v) : (c ? mostrar(c, v) : v);
+      const fmt = (v: unknown) => c?.tipo === 'veiculo' ? nomeFicha(v) : (c ? mostrar(c, v) : v);
       return `${c?.rotulo || k}: ${fmt(op[k])} → ${fmt(upd[k])}`;
     }).join('; ');
     const { error: erroHistorico } = await supabase.from('logs_movimentacao_opl').insert([{
       opl_id: op.id, numero_opl: op.opl, setor: currentUser?.perfil || 'Admin',
       evento: `${origem} por ${currentUser?.nome || '—'} — ${texto}. Motivo: ${motivo}`,
-      status_anterior: op.status_geral, status_novo: alteracao.status_geral ?? op.status_geral,
+      status_anterior: op.status_geral, status_novo: (alteracao.status_geral ?? op.status_geral) as string,
       usuario_nome: (currentUser?.nome || null) as string, usuario_email: currentUser?.email || null, data_hora: agora,
     }]);
     // 25/11/2026: a OP já mudou; o histórico que não gravou NÃO pode passar calado (a janela promete "cada campo alterado fica no histórico")
@@ -192,7 +200,7 @@ async function aplicar(ops: any[], mudancas: (op: Opl) => Record<string, any>, m
 }
 
 // ── Edição completa de uma OP ────────────────────────────────────────────────
-export function ModalEditarOpl({ opl, currentUser, onClose, onSalvo }: { opl?: any; currentUser: UsuarioLogado; onClose: () => void; onSalvo?: any }) {
+export function ModalEditarOpl({ opl, currentUser, onClose, onSalvo }: { opl: Opl; currentUser: UsuarioLogado; onClose: () => void; onSalvo: (nova: Opl) => void }) {
   const [form, setForm] = useState<Record<string, string>>(() => Object.fromEntries(CAMPOS_OPL.map(c => [c.campo, paraForm(c, opl[c.campo])])));
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -231,7 +239,7 @@ export function ModalEditarOpl({ opl, currentUser, onClose, onSalvo }: { opl?: a
       }
       // a leitura de volta que falha nunca vale como "tudo certo": a tela recebe o que acabou de ser gravado e a pessoa é avisada
       const { data: dadosSalvos, error: erroReleitura } = await supabase.from('oples').select('*').eq('id', opl.id).maybeSingle();
-      let nova: any;
+      let nova: Opl;
       if (erroReleitura || !dadosSalvos) {
         mostrarAviso('As alterações foram salvas, mas não foi possível reler a OP: a tela pode mostrar dados de antes. Atualize a página para conferir.', 'erro');
         nova = { ...opl, ...mudadosOp };
@@ -244,7 +252,7 @@ export function ModalEditarOpl({ opl, currentUser, onClose, onSalvo }: { opl?: a
         }
       }
       onSalvo(nova);
-    } catch (e: any) {
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
       mostrarAviso('Não foi possível salvar: ' + explicarErroDoBanco(e), 'erro');
     } finally {
       setSalvando(false);
@@ -298,7 +306,7 @@ export function ModalEditarOpl({ opl, currentUser, onClose, onSalvo }: { opl?: a
 }
 
 // ── Edição em lote: um campo, um valor, várias OPs ───────────────────────────
-export function ModalEditarOplLote({ ops, currentUser, onClose, onSalvo }: { ops?: any; currentUser: UsuarioLogado; onClose: () => void; onSalvo?: any }) {
+export function ModalEditarOplLote({ ops, currentUser, onClose, onSalvo }: { ops: Opl[]; currentUser: UsuarioLogado; onClose: () => void; onSalvo: () => void | Promise<void> }) {
   const [campo, setCampo] = useState(CAMPOS_OPL[0].campo);
   const c = CAMPOS_OPL.find(x => x.campo === campo)!;
   const [valor, setValor] = useState('');
@@ -324,19 +332,19 @@ export function ModalEditarOplLote({ ops, currentUser, onClose, onSalvo }: { ops
       // 25/11/2026 (7.x da 12e78): se NENHUMA OP mudou (todas falharam), a janela fica aberta com o que a pessoa digitou, em vez de fechar como se tivesse dado certo
       if (falhas.length && falhas.length >= ops.length - iguais) return;
       onSalvo();
-    } catch (e: any) {
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
       mostrarAviso('Não foi possível salvar: ' + explicarErroDoBanco(e), 'erro');
     } finally {
       setSalvando(false);
     }
   };
-  const iguais = ops.filter((o: any) => String(o[c.campo] ?? '').slice(0, c.tipo === 'data' ? 10 : undefined) === String(paraBanco(c, valor) ?? '')).length;
+  const iguais = ops.filter((o) => String(o[c.campo] ?? '').slice(0, c.tipo === 'data' ? 10 : undefined) === String(paraBanco(c, valor) ?? '')).length;
   return (
     <div className="modal-overlay acn-oe-overlay">
       <div className="modal-box acn-oe-janela-lote">
         <div className="modal-title">✏️ Editar {ops.length} OPs de uma vez</div>
         <div className="acn-oe-intro lote">
-          {ops.map((o: any) => o.opl).join(' · ')}
+          {ops.map((o) => o.opl).join(' · ')}
         </div>
         <label className="acn-label">Campo</label>
         <select className="acn-input acn-oe-campo-lote" value={campo} onChange={e => setCampo(e.target.value)} aria-label="Campo a alterar">
@@ -502,14 +510,14 @@ export const CAMPOS_OPL_COMERCIAL: CampoCom[] = [
 const GRUPOS_COM = [...new Set(CAMPOS_OPL_COMERCIAL.map(c => c.grupo))];
 
 /** Campo do formulário. Controlado: quem guarda o estado é a tela do CRM. */
-function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo = null, onCep = null, currentUser = null }: { c?: any; valor?: any; onChange?: any; centrosCusto?: any; tiposProjeto?: any; onVeiculo?: any; onCep?: any; currentUser?: UsuarioLogado | null }) {
+function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo = null, onCep = null, currentUser = null }: { c: CampoCom; valor?: unknown; onChange: (v: ValorDoCampo) => void; centrosCusto?: { codigo: string; nome: string }[]; tiposProjeto?: string[]; onVeiculo?: ((p: { veiculo_id: string; modelo?: string }) => void) | null; onCep?: ((r: ResultadoCep) => void) | null; currentUser?: UsuarioLogado | null }) {
   const txt = valor == null ? '' : String(valor);
 
   if (c.tipo === 'cep') return <CampoCep valor={txt} onChange={onChange} className="acn-input acn-oe-campo" rotulo={c.rotulo} onResultado={onCep || undefined} />;
   if (c.tipo === 'telefone') return <CampoTelefone valor={txt} onChange={onChange} className="acn-input acn-oe-campo" />;
 
   if (c.tipo === 'veiculo') {
-    return <VeiculoDaOp veiculoId={txt} currentUser={currentUser} onChange={onVeiculo || ((p: any) => onChange(p.veiculo_id))} />;
+    return <VeiculoDaOp veiculoId={txt} currentUser={currentUser} onChange={onVeiculo || ((p: { veiculo_id: string }) => onChange(p.veiculo_id))} />;
   }
 
   if (c.tipo === 'colaborador') {
@@ -528,7 +536,7 @@ function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo 
     const marcados: string[] = Array.isArray(valor) ? valor : [];
     return (
       <div className="acn-oe-multi">
-        {(c.opcoes || []).map((o: any) => {
+        {(c.opcoes || []).map((o) => {
           const sel = marcados.includes(o.valor);
           return (
             <label key={o.valor} data-sel={sel ? '' : undefined}>
@@ -545,8 +553,8 @@ function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo 
     return (
       <select value={txt} onChange={e => onChange(e.target.value)} className="acn-oe-campo" aria-label={c.rotulo}>
         <option value="">— Não definido —</option>
-        {(centrosCusto || []).map((x: any) => <option key={x.codigo} value={x.codigo}>{x.codigo} — {x.nome}</option>)}
-        {txt && !(centrosCusto || []).some((x: any) => x.codigo === txt) && <option value={txt}>{txt}</option>}
+        {(centrosCusto || []).map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} — {x.nome}</option>)}
+        {txt && !(centrosCusto || []).some((x) => x.codigo === txt) && <option value={txt}>{txt}</option>}
       </select>
     );
   }
@@ -555,10 +563,10 @@ function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo 
     const ops = c.campo === 'tipo_projeto'
       ? [{ valor: '', label: '— Tipo de projeto —' }, ...(tiposProjeto || []).map((t: string) => ({ valor: t, label: t }))]
       : (c.opcoes || []);
-    const conhecido = ops.some((o: any) => o.valor === txt);
+    const conhecido = ops.some((o) => o.valor === txt);
     return (
       <select value={txt} onChange={e => onChange(e.target.value)} className="acn-oe-campo" aria-label={c.rotulo}>
-        {ops.map((o: any) => <option key={o.valor} value={o.valor}>{o.label}</option>)}
+        {ops.map((o) => <option key={o.valor} value={o.valor}>{o.label}</option>)}
         {/* valor antigo que saiu da lista continua visível, para não sumir sozinho */}
         {txt && !conhecido && <option value={txt}>{txt} (descontinuado)</option>}
       </select>
@@ -586,7 +594,7 @@ function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo 
 }
 
 export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCusto = [], tiposProjeto = [],
-                                    salvando = false, onSalvar, onCancelar, onAlterarNumero = null }: { opl?: any; form?: any; onCampo?: any; currentUser: UsuarioLogado; centrosCusto?: any[]; tiposProjeto?: any[]; salvando?: boolean; onSalvar?: any; onCancelar: () => void; onAlterarNumero?: any }) {
+                                    salvando = false, onSalvar, onCancelar, onAlterarNumero = null }: { opl?: Opl | null; form?: Livre | null; onCampo: (campo: string, valor: unknown) => void; currentUser: UsuarioLogado; centrosCusto?: { codigo: string; nome: string }[]; tiposProjeto?: string[]; salvando?: boolean; onSalvar?: () => void | Promise<void>; onCancelar: () => void; onAlterarNumero?: (() => void | Promise<void>) | null }) {
   // OP de lote: "esta alteração vale para só esta unidade ou o lote inteiro" (16/10/2026); a gravação mora em CrmTab.salvarOplEdit + EdicaoDeLote.ts
   const tamanhoDoLote = useTamanhoDoLote(opl?.opl);
   const envio = soEnvio(form?.fluxo_entrega ?? opl?.fluxo_entrega);
@@ -651,9 +659,9 @@ export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCust
                       )}
                       <EntradaCom c={c} valor={form?.[c.campo]} centrosCusto={centrosCusto} tiposProjeto={tiposProjeto}
                         currentUser={currentUser}
-                        onVeiculo={(p: any) => { onCampo('veiculo_id', p.veiculo_id); if (p.modelo !== undefined) onCampo('modelo', p.modelo); }}
-                        onCep={(r: any) => { if (r.status === 'ok') { onCampo('destino_cidade', r.cidade); onCampo('destino_uf', r.uf); } }}
-                        onChange={(v: any) => onCampo(c.campo, v)} />
+                        onVeiculo={(p) => { onCampo('veiculo_id', p.veiculo_id); if (p.modelo !== undefined) onCampo('modelo', p.modelo); }}
+                        onCep={(r) => { if (r.status === 'ok') { onCampo('destino_cidade', r.cidade); onCampo('destino_uf', r.uf); } }}
+                        onChange={(v) => onCampo(c.campo, v)} />
                       {c.dica && c.tipo !== 'texto' && c.tipo !== 'textarea' && (
                         <div className="acn-oe-dica">{c.dica}</div>
                       )}
