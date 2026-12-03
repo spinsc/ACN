@@ -1361,6 +1361,7 @@ export type Database = {
           edital: string | null
           envio_obs: string | null
           envio_partes: any
+          partes_adaptacao: any
           equipe_id: string | null
           equipe_nome: string | null
           especificacoes: string | null
@@ -1622,6 +1623,7 @@ export type Database = {
           edital?: string | null
           envio_obs?: string | null
           envio_partes?: any
+          partes_adaptacao?: any
           equipe_id?: string | null
           equipe_nome?: string | null
           especificacoes?: string | null
@@ -1883,6 +1885,7 @@ export type Database = {
           edital?: string | null
           envio_obs?: string | null
           envio_partes?: any
+          partes_adaptacao?: any
           equipe_id?: string | null
           equipe_nome?: string | null
           especificacoes?: string | null

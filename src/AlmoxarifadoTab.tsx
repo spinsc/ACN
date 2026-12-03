@@ -6,7 +6,7 @@ import { OplMovimentadas, DemandaFooter, DemandasSetorWidget, OplDetalheModal, L
 import { LinkLote } from './OpLote';
 import { exigeEnderecoCompleto, enderecoQueFalta, enderecoEmLinha, CAMPOS_ENDERECO } from './EnderecoEntrega';
 import { soEnvio, fluxoLabel, fluxoEfetivo, UFS, STATUS_EMBALAGEM, TIPO_VENDA_ENVIO, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, statusDeLiberacaoComercial } from './FluxoEntrega';
-import { estaNaFilaDe, aguardaOutroSetor, ehVendaComposta, linhasDoSetor, outroSetor, parteConcluida, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_ALMOXARIFADO, SETOR_TELECOM, STATUS_DE_SEPARACAO } from './SeparacaoEnvio';
+import { ehFluxoDeAdaptacao, partesDaAdaptacao, estaNaFilaDe, aguardaOutroSetor, ehVendaComposta, linhasDoSetor, outroSetor, parteConcluida, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_ALMOXARIFADO, SETOR_TELECOM, STATUS_DE_SEPARACAO } from './SeparacaoEnvio';
 import { notificarEnvolvidosOp } from './NotificarEnvolvidos';
 import { logChange, useUnreadMap } from './AuditSystem';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
@@ -529,11 +529,16 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
 
   // O setor que já embalou a parte dele pode desfazê-la enquanto o outro não terminou (a OP volta para a fila dele). O estoque que já deu baixa não volta sozinho: acerta-se por contagem.
+  // OP mista em adaptação: a separação é dividida em duas partes (a do Almoxarifado e a do Telecom) e o kit só fecha quando as duas terminam (03/12/2026)
+  const ehKitDividido = (o: Opl) => ehFluxoDeAdaptacao(o) && ehVendaComposta(o);
   const refazerMinhaParte = async (o: Opl) => {
     if (!await confirmar(`Refazer a parte do ${setor} da OP ${o.opl}?\n\nA parte que foi embalada é descartada e a OP volta para a sua fila. O estoque que já deu baixa não volta sozinho: se precisar, acerte por contagem.`)) return;
-    const { error } = await supabase.rpc('oples_gravar_parte_envio', { p_id: o.id, p_setor: setor, p_parte: null });
+    // OP mista em adaptação (03/12/2026): a parte da separação é a do kit (partes_adaptacao); no envio é a embalada (envio_partes)
+    const { error } = ehKitDividido(o)
+      ? await supabase.rpc('oples_gravar_parte_adaptacao', { p_id: o.id, p_fase: 'kit', p_setor: setor, p_parte: null })
+      : await supabase.rpc('oples_gravar_parte_envio', { p_id: o.id, p_setor: setor, p_parte: null });
     if (error) { alert(`Não foi possível reabrir a parte do ${setor} da OP ${o.opl}: ${error.message}`); return; }
-    logChange({ module: modulo, entityType: 'oples', entityId: o.id, changeType: 'UPDATE', oldRow: { envio_partes: o.envio_partes }, newRow: { envio_partes: 'parte do ' + setor + ' reaberta' }, user: currentUser });
+    logChange({ module: modulo, entityType: 'oples', entityId: o.id, changeType: 'UPDATE', oldRow: { envio_partes: o.envio_partes, partes_adaptacao: o.partes_adaptacao }, newRow: { envio_partes: 'parte do ' + setor + ' reaberta' }, user: currentUser });
     const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
       opl_id: o.id, numero_opl: o.opl, setor, evento: `Parte do ${setor} reaberta para refazer — a OP volta para a fila do ${setor}`,
       status_anterior: o.status_geral, status_novo: o.status_geral, usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
@@ -886,21 +891,55 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
 
   const abrirModalSeriais = async (opl: Opl, pendenciaSanada=false) => {
-    const linhas = conferenciaInicial(opl);
+    // OP mista em adaptação (03/12/2026): a BOM é do material de adaptação, então o checklist é da parte do Almoxarifado; a do Telecom (rádio) tem só os seriais
+    const linhas = ehKitDividido(opl) && doTelecom ? [] : conferenciaInicial(opl);
     setConferencia(linhas);
     setSaldosKit({});
     setSeriaisKitForm(seriaisOutrosDaOp(opl));   // o serial de cada item volta na própria linha da conferência; aqui só os "outros" (e o texto antigo das OPs de uma caixa só)
     setModalSeriais({ ...opl, _pendenciaSanada: pendenciaSanada });
-    setSaldosKit(await saldosDoKit({ opl, linhas }));
+    if (linhas.length) setSaldosKit(await saldosDoKit({ opl, linhas }));
+  };
+
+  // ── OP mista em adaptação (adaptação + rádio), a separação em duas partes — 03/12/2026 ───────────────────────────────────────────────────────────────────────────
+  // Cada setor fecha a parte dele (as linhas vendidas dele) e a guarda em oples.partes_adaptacao.kit pela função do banco (a linha é travada: os dois podem fechar ao mesmo tempo sem um apagar
+  // a parte do outro). Quem não é o último deixa a OP "aguardando o outro setor" (ela sai da fila dele); o último fecha o kit de verdade e a OP segue para o PCP liberar a produção.
+  const concluirParteDoKit = async (extra: ItemE, obs: string, textoSeriais: string) => {
+    const opl = modalSeriais!; const outro = outroSetor(setor); const agora = new Date().toISOString();
+    const { data: partes, error: erroParte } = await supabase.rpc('oples_gravar_parte_adaptacao',
+      { p_id: opl.id, p_fase: 'kit', p_setor: setor, p_parte: { concluida_em: agora, por: currentUser?.nome || null, seriais: textoSeriais || null } });
+    if (erroParte || !partes) { alert(`Não foi possível gravar a parte do ${setor} da OP ${opl.opl}: ${erroParte?.message || 'sem resposta'}\n\nO kit não foi fechado; tente de novo (o estoque já baixado não baixa duas vezes).`); return; }
+    const kit: Record<string, { concluida_em?: string; seriais?: string }> = (partes as { kit?: Record<string, { concluida_em?: string; seriais?: string }> }).kit || {};
+    const seriaisJuntos = SETORES_DE_SEPARACAO.map(s => kit[s]?.seriais).filter(Boolean).join('\n');
+    const extraOp: ItemE = { ...extra, ...(seriaisJuntos ? { seriais_equipamentos: seriaisJuntos } : {}) };
+    if (!kit[outro]?.concluida_em) {
+      // primeira parte: a OP não anda; só recebe a conferência e os seriais, e fica "aguardando o outro setor"
+      const { error: erroOp } = await supabase.from('oples').update({ obs_almox: obs, responsavel_almox: currentUser?.nome, ...extraOp }).eq('id', opl.id);
+      if (erroOp) { alert(`A parte do ${setor} foi gravada, mas os dados da OP ${opl.opl} não foram atualizados: ${erroOp.message}\n\nUse "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSeriaisKitForm(''); fetchAll(); return; }
+      logChange({ module: modulo, entityType: 'oples', entityId: opl.id, changeType: 'UPDATE', oldRow: { partes_adaptacao: opl.partes_adaptacao }, newRow: { partes_adaptacao: partes }, user: currentUser });
+      const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
+        opl_id: opl.id, numero_opl: opl.opl, setor,
+        evento: `Parte do ${setor} separada (OP mista) — a OP espera o ${outro}; o kit fecha quando ele terminar`,
+        status_anterior: opl.status_geral, status_novo: opl.status_geral, usuario_nome: currentUser?.nome, data_hora: agora,
+      }]);
+      if (erroLog) mostrarAviso(`A parte foi registrada, mas o histórico de movimentação da OP ${opl.opl} não foi gravado: ${erroLog.message}`, 'atencao');
+      alert(`Parte do ${setor} registrada. A OP ${opl.opl} sai da sua fila e espera o ${outro}; o kit fecha quando ele terminar.`);
+      setModalSeriais(null); setSeriaisKitForm(''); fetchAll();
+      return;
+    }
+    // a última parte: fecha o kit e a OP segue ao PCP (liberar a produção), como em qualquer adaptação
+    if (!await setAlmox(opl, 'Kit OK', statusDepoisDoKit(opl), obs, extraOp)) { fetchAll(); return; }
+    setModalSeriais(null); setSeriaisKitForm(''); fetchAll();
   };
 
   const confirmarKitOkComSeriais = async () => {
     const textoSeriais = textoDosSeriais(conferencia, seriaisKitForm);
-    if (!textoSeriais) { alert(conferencia.length ? 'Informe o número de série de pelo menos um item do kit (coluna Serial) ou em "Outros números de série".' : 'Informe os números de série dos equipamentos deste kit.'); return; }
+    const kitDividido = ehKitDividido(modalSeriais!);
+    // na OP mista o serial é de quem serializa o rádio (o Telecom); a parte do Almoxarifado pode seguir sem ele
+    if (!textoSeriais && !(kitDividido && !doTelecom)) { alert(conferencia.length ? 'Informe o número de série de pelo menos um item do kit (coluna Serial) ou em "Outros números de série".' : 'Informe os números de série dos equipamentos deste kit.'); return; }
     // Kit 100% quer dizer "está tudo aqui". Com peça de Serralheria/Chicotes ou
     // compra ainda em aberto (ou já pronta mas não recebida), o caminho é
     // LIBERAR C/ PENDÊNCIA — que continua do lado, funcionando como sempre.
-    const falta = faltandoPara(modalSeriais!);
+    const falta = kitDividido && doTelecom ? [] : faltandoPara(modalSeriais!);   // fabricação/compra pendente é do material de adaptação (Almoxarifado), não da parte do Telecom
     if (falta.length) {
       alert(`Não dá para fechar o Kit 100%: ${falta.length} item(ns) de fabricação/compra ainda não chegaram.\n\n${textoFaltando(falta)}\n\nUse LIBERAR C/ PENDÊNCIA e confirme o recebimento no checklist quando o material chegar.`);
       return;
@@ -955,6 +994,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     }
     const obs = [modalSeriais!._pendenciaSanada ? 'Pendencia sanada' : '', recado].filter(Boolean).join(' · ');
     // 01/12/2026: o Rádio sem veículo em adaptação não passa pelo PCP nem pela Adaptação: do Telecom vai para a liberação do Comercial, sem frete (RadioSemVeiculo.ts); o resto segue ao PCP como sempre
+    if (kitDividido) { await concluirParteDoKit(extra, obs, textoSeriais); return; }
     if (!await setAlmox(modalSeriais!, 'Kit OK', statusDepoisDoKit(modalSeriais), obs, extra)) return;
     if (baixa?.negativos.length) {
       alert(`Kit confirmado, mas o estoque ficou negativo em:\n${baixa.negativos.map(n => `• ${n.nome} (saldo ${n.saldo})`).join('\n')}\n\nVale conferir a prateleira e fazer uma contagem.`);
@@ -1025,6 +1065,11 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 
   const kitOkLote = async (grupo: ItemE) => {
+    // OP mista em adaptação (03/12/2026): cada setor fecha a parte dele, uma OP de cada vez (a lista de seriais do lote é de uma parte só)
+    if (grupo.irmaos.some((o: Opl) => ehKitDividido(o))) {
+      alert('Este lote tem OP mista (adaptação + rádio): cada setor separa a sua parte, então o kit se fecha OP por OP, não em lote.');
+      return;
+    }
     const comFalta = grupo.irmaos.filter((o: Opl) => faltandoPara(o).length);
     if (comFalta.length) {
       alert(`Não dá para fechar o Kit 100% em lote: ${comFalta.length} unidade(s) ainda esperam material de fabricação/compra (${comFalta.map((o: Opl) => o.opl).join(', ')}).\n\nUse C/ PENDÊNCIA EM LOTE.`);
@@ -1302,7 +1347,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                               </Botao>
                             ) : (
                               (() => {
-                                const falta = faltandoPara(o);
+                                const falta = ehKitDividido(o) && doTelecom ? [] : faltandoPara(o);
                                 return (
                                   <Botao variante="primario" pequeno
                                     disabled={!!falta.length}
@@ -1430,18 +1475,19 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       {/* Venda composta (T3, 22/10/2026): a parte deste setor já está embalada e a OP espera o outro; enquanto ele não terminar dá para refazer a parte */}
       {aguardandoOutro.length > 0 && (
         <div className="sec-card" data-teste="aguardando-outro-setor">
-          <div className="sec-hdr"><span>Minha parte já embalada — aguardando o {outroSetor(setor)} ({aguardandoOutro.length})</span></div>
+          <div className="sec-hdr"><span>Minha parte já {aguardandoOutro.some(ehKitDividido) ? 'separada' : 'embalada'} — aguardando o {outroSetor(setor)} ({aguardandoOutro.length})</span></div>
           <div className="sec-body acn-rolagem">
             <table className="acn-tabela acn-densa">
-              <thead><tr><th>OP</th><th>Cliente</th><th>Parte embalada</th><th>Aguardando</th><th>Acoes</th></tr></thead>
+              <thead><tr><th>OP</th><th>Cliente</th><th>Parte concluída</th><th>Aguardando</th><th>Acoes</th></tr></thead>
               <tbody>
                 {aguardandoOutro.map(o => {
-                  const p = partesEmbaladas(o)[setor] || {};
+                  const dividido = ehKitDividido(o);   // OP mista em adaptação: a parte é a separação do kit, sem volumes nem peso (03/12/2026)
+                  const p = (dividido ? partesDaAdaptacao(o).kit[setor] : partesEmbaladas(o)[setor]) || {};
                   return (
                     <tr key={o.id}>
                       <td><LinkOpl opl={o} currentUser={currentUser} /></td>
                       <td>{o.cliente_nome || '—'}</td>
-                      <td className="acn-texto-medio">{diaBR(p.concluida_em)} · {p.por || '—'} · {p.volumes || 1} volume(s), {p.peso_total} kg</td>
+                      <td className="acn-texto-medio">{diaBR(p.concluida_em)} · {p.por || '—'}{dividido ? '' : ` · ${p.volumes || 1} volume(s), ${p.peso_total} kg`}</td>
                       <td><Selo familia="atencao" ponto={false}>{outroSetor(setor)} separa {linhasDoSetor(o, outroSetor(setor)).length} linha(s)</Selo></td>
                       <td><Botao pequeno variante="perigo-sec" icone={mdiArrowULeftTop} title="Desfazer a parte embalada: a OP volta para a sua fila" onClick={() => refazerMinhaParte(o)}>Refazer a parte</Botao></td>
                     </tr>

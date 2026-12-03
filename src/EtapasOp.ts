@@ -12,7 +12,7 @@
 // mão agora; `estado` diz o que ela está esperando, sem repetir o setor.
 // ─────────────────────────────────────────────────────────────────────────────
 import { STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, eraLiberacaoComercial, STATUS_AGUARDANDO_TERCEIRO } from './FluxoEntrega';
-import { ehVendaComposta, setoresPendentes, STATUS_DE_SEPARACAO, SETOR_TELECOM } from './SeparacaoEnvio';
+import { ehVendaComposta, setoresPendentes, instalaNoTelecom, ehInstalacaoDividida, setoresDaInstalacaoPendentes, STATUS_DE_SEPARACAO, SETOR_TELECOM } from './SeparacaoEnvio';
 import { marcosDaOp } from './OpVinculos';
 import { diaISO, hojeISO } from './Interface';
 import { bancoGeral as supabase } from './banco';
@@ -54,6 +54,10 @@ export const ETAPAS_OP: EtapaOp[] = [
   { match: ['Faturado'], pct: 100, label: 'Faturado', setor: null, estado: 'entregue, ciclo fechado', concluida: true },
 ];
 
+/** As etapas em que a OP está na mão de quem produz (Aguardando Produção, Em Produção e retrabalho): nelas o Rádio em adaptação é do Telecom (03/12/2026). */
+const ETAPAS_DE_INSTALACAO = ['Aguardando Inicio Producao', 'Em Producao', 'Em Retrabalho', 'Retrabalho'];
+const EM_RETRABALHO = ['Em Retrabalho', 'Retrabalho'];
+
 /** A etapa de um status; status desconhecido volta como está, sem setor.
  *  Com a OP em mãos (`op`), a etapa de separar/embalar vale para o setor certo: rádio em envio é do Telecom, não do Almoxarifado (pedido do usuário em 22/10/2026;
  *  a OP segue com os mesmos status — só o nome do setor muda). Sem `op`, ou com uma OP sem tipo/fluxo (o resumo do card do CRM antes de trazê-los), é o Almoxarifado de sempre. */
@@ -75,6 +79,16 @@ export function etapaDaOp(status: string, op?: any): EtapaOp {
     if (composta && pendentes.length === 1) {
       return { ...base, estado: status === 'Aguardando Almox' ? 'aguardando separar (a parte do Telecom já está embalada)' : base.estado };
     }
+  }
+  // Rádio em adaptação (03/12/2026): quem instala é o Telecom, na aba Instalação; a OP segue com os mesmos status de produção, só o nome do setor muda
+  if (op && achou && ETAPAS_DE_INSTALACAO.includes(status) && instalaNoTelecom(op)) {
+    // OP mista (adaptação + rádio): enquanto as duas partes instalam, o setor é "Adaptação e Telecom"; com a do Telecom concluída, é a Adaptação que falta (e o contrário)
+    const pendentes = setoresDaInstalacaoPendentes(op);
+    if (ehInstalacaoDividida(op) && !EM_RETRABALHO.includes(status)) {
+      if (pendentes.length === 2) return { ...base, label: base.label.replace('Produção', 'Instalação — Adaptação e Telecom'), setor: 'Adaptação e Telecom', estado: base.estado + ' (cada setor a sua parte)' };
+      if (pendentes[0] !== SETOR_TELECOM) return { ...base, estado: 'aguardando a parte da Adaptação (a do Telecom já está concluída)' };
+    }
+    return { ...base, label: base.label.replace('Produção', 'Instalação — Telecom').replace('Retrabalho', 'Retrabalho — Telecom'), setor: SETOR_TELECOM };
   }
   return base;
 }

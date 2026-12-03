@@ -37,7 +37,7 @@ import { combinaBusca } from './SearchUtils';
 import { useFieldHighlight, logChange } from './AuditSystem';
 import { abrirVinculo } from './VinculoPicker';
 import { soEnvio, TIPO_VENDA_ENVIO, terminaEmEnvio, aguardaLiberacaoComercial, fluxoLabel } from './FluxoEntrega';
-import { ehEnvioDeMaterial, setorPadraoDaVenda, ehRadioSemVeiculoEmAdaptacao } from './SeparacaoEnvio';
+import { ehEnvioDeMaterial, ehFluxoDeAdaptacao, setorPadraoDaVenda, ehRadioSemVeiculoEmAdaptacao } from './SeparacaoEnvio';
 import { textoVeiculo } from './Veiculos';
 import { etapaDaOp } from './EtapasOp';
 import { OndeEstaAgoraAuto } from './OndeEstaAgora';
@@ -1170,7 +1170,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
                   <div>
                     <SeletorEscopo opl={opl.opl} tamanho={qtdLote} valor={escopoVendido} onChange={setEscopoVendido} />
                     <ItensVendidosEditor itens={editandoVendido} onChange={setEditandoVendido} crmId={opl.crm_oportunidade_id || null} unidades={qtdLote > 1 ? qtdLote : 1}
-                      comSetor={ehEnvioDeMaterial(opl)} setorPadrao={setorPadraoDaVenda(opl)} />
+                      comSetor={ehEnvioDeMaterial(opl) || ehFluxoDeAdaptacao(opl)} setorPadrao={setorPadraoDaVenda(opl)} />
                     <div className="acn-opl-botoes">
                       <Botao variante="primario" onClick={salvarVendido}>{escopoVendido === 'lote' && qtdLote > 1 ? `Salvar nas ${qtdLote} unidades` : 'Salvar itens vendidos'}</Botao>
                       <Botao onClick={() => { setEscopoVendido('unidade'); setEditandoVendido(null); }}>Cancelar</Botao>

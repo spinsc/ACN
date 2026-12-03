@@ -46,6 +46,8 @@ export async function devolverOp({ opl, destino, motivo, setorOrigem, currentUse
   const agora = new Date().toISOString();
   const texto = `${setorOrigem}: ${motivo}`;
   const upd: any = { status_geral: d.status, obs_devolucao_pcp: texto };
+  // OP mista (adaptação + rádio, 03/12/2026): a OP devolvida refaz a separação e a instalação, então as partes já concluídas não valem mais
+  if (opl.partes_adaptacao) upd.partes_adaptacao = null;
   if (destino === 'almox') Object.assign(upd, { status_almox: null, obs_almox: `Devolvida para refazer o kit — ${motivo}` });
   if (destino === 'comercial') { delete upd.obs_devolucao_pcp; upd.obs_devolucao = motivo; }   // a tela do CRM lê obs_devolucao, como na devolução que a Engenharia fazia
   if (destino === 'pcp') Object.assign(upd, { status_bom: null, data_chegada_pcp: agora });

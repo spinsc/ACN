@@ -329,8 +329,8 @@ const FASE4 = [
   { id: 'engenharia', menu: 'Engenharia', rotulos: { analise: 'Análise', desenvolvimento: 'Desenvolvimento', estruturas: 'Estruturas', horas: 'Horas/Tarefas' } },
   { id: 'financeiro', menu: 'Financeiro', rotulos: { pendencias: 'Pendências', pagamentos: 'Pagamentos de terceiros', centros: 'Centros de custo', conciliacao: 'Conciliação bancária', kanban: 'Tarefas', custoop: 'Custo por OP', demandas: 'Demandas' } },
   { id: 'marketing', menu: 'Marketing', rotulos: { opls: 'OPs Liberadas para Divulgação', pedidos: 'Pedidos de Registro' } },
-  // o Telecom abre SOZINHO em "Separação e envio" quando há OP de rádio esperando na fila (TelecomTab: `esperando > 0`): depende dos dados de agora, então o teste aceita as duas aberturas
-  { id: 'telecom', menu: 'Telecom', abreSozinhoEm: 'separacao', rotulos: { vendas: 'Vendas', separacao: 'Separação e envio', demandas: 'Análises e demandas' } },
+  // Telecom (03/12/2026): a tela abre na Visão geral e não abre mais sozinha na separação; a aba Instalação é a produção do Rádio em adaptação
+  { id: 'telecom', menu: 'Telecom', rotulos: { visao: 'Visão geral', vendas: 'Vendas', separacao: 'Separação e envio', instalacao: 'Instalação', campo: 'Campo', demandas: 'Análises e demandas' } },
   { id: 'fiscal', menu: 'Fiscal', rotulos: { faturamento: 'Faturamento', arquivo: 'Notas emitidas', cadastros: 'Cadastros fiscais', conferidor: 'Conferidor de XML' } },
   { id: 'logistica', menu: 'Logística In/Out', rotulos: { recebimento: 'Aguardando Recebimento', historico: 'Histórico / Novo Registro', relatorio: 'Relatório IN/OUT', fretes: 'Fretes' } },
   { id: 'terceiros', menu: 'Serviços de terceiros', lembra: 'lista', rotulos: { quadro: 'Quadro', agenda: 'Agenda', lista: 'Lista', relatorio: 'Relatório do mês', ordens: 'Ordens de pintura', prestadores: 'Prestadores', tipos: 'Tipos de serviço', modelo: 'Modelo do contrato' } },

@@ -13,6 +13,7 @@ import { horasUteis } from './utils/horasUteis';
 import { combinaBusca } from './SearchUtils';
 import { FLUXOS, filaDe, fluxoLabel, temSerralheria, motivoSerralheria, SERRALHERIA_STATUS,
          serralheriaSegueParaAdaptacao, filaDaOp } from './FluxoEntrega';
+import { estaNaInstalacaoDe, aguardaOutraInstalacao, ehInstalacaoDividida, instalacaoConcluida, outraInstalacao, setoresDaInstalacao, SETOR_ADAPTACAO, SETOR_TELECOM } from './SeparacaoEnvio';
 import { notificarEnvolvidosOp } from './NotificarEnvolvidos';
 import ProducaoKanban from './ProducaoKanban';
 import { useTempoUtil, BotaoPausar, BadgeForaExpediente, pausarOpl, retomarOpl } from './PausaWidget';
@@ -153,6 +154,7 @@ function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, nao
             {/* Andamento da serralheria — visível em qualquer fila, porque numa
                 adaptação ela é etapa e quem acompanha precisa ver ali mesmo. */}
             {temSerralheria(o) && <span className="acn-eng-selo-linha"><Tag title={motivoSerralheria(o)}>Serralheria · {rotuloStatus(serralheriaAtual)}</Tag></span>}
+            {o._instalacaoDividida && <span className="acn-eng-selo-linha"><Tag title="Venda que junta adaptação e rádio: cada setor instala a sua parte e a OP só vai para o CQ quando as duas terminam.">{`OP mista · sua parte: ${o._instalacaoDividida.minha} · ${o._instalacaoDividida.outra} ${o._instalacaoDividida.outraConcluiu ? 'já concluiu' : 'ainda instala'}`}</Tag></span>}
             {o._viagem && <span className="acn-eng-selo-linha"><Botao pequeno variante="secundario" title="Abrir a viagem desta OP (equipe, veículo e km)" onClick={() => onAction('viagem', o)}>Viagem · {rotuloDoStatus(statusDaViagem(o._viagem))}</Botao></span>}
           </div>
         </td>
@@ -2188,7 +2190,12 @@ function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList,
   );
 }
 
-export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogado }) {
+// 03/12/2026 (pedido do usuário): a mesma tela de produção serve à Adaptação e à aba Instalação do Telecom. O Rádio em adaptação é instalado pelo Telecom (`instalaNoTelecom`,
+// SeparacaoEnvio.ts), então a Adaptação não o vê e a Instalação do Telecom só vê ele. `setor` vazio = a tela de Adaptação, como sempre foi.
+export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: UsuarioLogado; setor?: string }) {
+  const doTelecom = setor === SETOR_TELECOM;
+  const setorDaTela = doTelecom ? SETOR_TELECOM : SETOR_ADAPTACAO;
+  const [esperandoOutroSetor, setEsperandoOutroSetor] = useState<Opl[]>([]);   // OP mista em que este setor já concluiu a parte dele e o outro ainda instala
   const [opls, setOpls] = useState<Opl[]>([]);
   const [loading, setLoading] = useState(false);
   const { list: colaboradoresList } = useColaboradores();
@@ -2310,7 +2317,12 @@ export default function ProducaoTab({ currentUser }: { currentUser: UsuarioLogad
       .order('data_entrada', { ascending: false });
     if (error) { setErroLeitura(error.message); if (!silent) setLoading(false); return; }
     setErroLeitura('');
-    let lista: Opl[] = data || [];
+    // quem instala (03/12/2026): o Rádio em adaptação é do Telecom, o resto da Adaptação, e a OP mista (adaptação + rádio) é dos dois, cada um com a sua parte. A OP em retrabalho aparece
+    // para os dois lados da mista (o CQ reprovou a OP inteira); fora dele, a OP some da fila do setor que já concluiu a parte dele e entra no aviso "esperando o outro setor".
+    const EM_RETRABALHO = ['Retrabalho', 'Em Retrabalho'];
+    let lista: Opl[] = (data || []).filter((o) => (EM_RETRABALHO.includes(String(o.status_geral)) ? setoresDaInstalacao(o).includes(setorDaTela) : estaNaInstalacaoDe(o, setorDaTela)))
+      .map((o) => (ehInstalacaoDividida(o) ? { ...o, _instalacaoDividida: { minha: setorDaTela, outra: outraInstalacao(setorDaTela), outraConcluiu: instalacaoConcluida(o, outraInstalacao(setorDaTela)) } } : o));
+    setEsperandoOutroSetor((data || []).filter((o) => !EM_RETRABALHO.includes(String(o.status_geral)) && aguardaOutraInstalacao(o, setorDaTela)));
     // Viagens, fatia 2 (decidido com o usuário em 04/11/2026): a OP de Adaptação externa tem uma viagem, gerada quando o Almoxarifado fecha o kit; o cartão só chega à
     // Adaptação depois que a viagem é aprovada (Provisionamento). OP sem viagem ligada, ou viagem que não deu para ler, segue como sempre foi: a leitura que falha
     // nunca esconde trabalho.
@@ -2523,6 +2535,26 @@ ${frasePendenciasNaoLidas(falhas)}`);
       return false;
     }
     const agora = new Date().toISOString();
+    // OP mista (adaptação + rádio, 03/12/2026): cada setor conclui a SUA parte; só a última leva a OP ao CQ. A parte é gravada pela função do banco (a linha é travada: os dois podem concluir ao
+    // mesmo tempo sem um apagar a parte do outro) e é a resposta dela que diz quem é o último.
+    if (ehInstalacaoDividida(opl) && opl.status_geral === 'Em Producao') {
+      const outro = outraInstalacao(setorDaTela);
+      const { data: partes, error: erroParte } = await supabase.rpc('oples_gravar_parte_adaptacao', { p_id: opl.id, p_fase: 'instalacao', p_setor: setorDaTela, p_parte: { concluida_em: agora, por: currentUser?.nome || null } });
+      if (erroParte || !partes) { alert(`Não foi possível registrar a parte do ${setorDaTela} da OP ${opl.opl}: ${erroParte?.message || 'sem resposta'}`); return false; }
+      const instalacao = (partes as { instalacao?: Record<string, { concluida_em?: string }> }).instalacao || {};
+      if (!instalacao[outro]?.concluida_em) {
+        await supabase.from('logs_movimentacao_opl').insert([{
+          opl_id: opl.id, numero_opl: opl.opl, setor: 'Producao',
+          evento: `Parte do ${setorDaTela} concluída (OP mista). A OP espera a parte do ${outro} para seguir ao CQ.`,
+          status_anterior: opl.status_geral, status_novo: opl.status_geral,
+          usuario_nome: currentUser?.nome, data_hora: agora,
+        }]);
+        await registrarAndamento(opl, `Parte do ${setorDaTela} concluída. A OP espera a parte do ${outro} para seguir ao Controle de Qualidade.`);
+        alert(`Parte do ${setorDaTela} registrada. A OP ${opl.opl} sai da sua fila e espera a parte do ${outro}; ela segue ao CQ quando as duas terminarem.`);
+        fetchAll();
+        return true;
+      }
+    }
     const inicio = opl.data_inicio_producao ? new Date(opl.data_inicio_producao) : null;
     const tempo = inicio ? Math.max(0, horasUteis(inicio, new Date()) - (Number(opl.tempo_pausado_horas) || 0)) : null;
     const { error: erroChk } = await supabase.from('oples').update({
@@ -2592,6 +2624,8 @@ ${frasePendenciasNaoLidas(falhas)}`);
     const { error: erroDev } = await supabase.from('oples').update({
       status_geral: 'Devolvida PCP',
       obs_devolucao_producao: obsDevolver,
+      // OP mista (03/12/2026): voltou ao PCP, a separação e a instalação recomeçam; as partes já concluídas não valem mais (só se mexe na coluna quando ela tem algo)
+      ...(opl.partes_adaptacao ? { partes_adaptacao: null } : {}),
     }).eq('id', opl.id);
     if (erroDev) { alert(`Não foi possível devolver a OP ${opl.opl} ao PCP: ${erroDev.message}`); return; }   // 7.54
     await supabase.from('logs_movimentacao_opl').insert([{
@@ -2631,7 +2665,8 @@ ${frasePendenciasNaoLidas(falhas)}`);
   };
 
   // 26/11/2026 (Fase 4 do plano de endereços): a aba tem endereço (#/producao/agenda…); Produção é a padrão e fica sem nome na barra
-  const [abaProducao, setAbaProducao] = useAbaNoEndereco({ tela: 'producao' });
+  const [abaDaTela, setAbaProducao] = useAbaNoEndereco({ tela: doTelecom ? '' : 'producao' });   // dentro do Telecom a Instalação é uma aba só (o endereço é o da aba do Telecom)
+  const abaProducao = doTelecom ? 'producao' : abaDaTela;
   const [maisFiltros, setMaisFiltros] = useState(false);
   const emRetrabalho = opls.filter(o => o.status_geral === 'Retrabalho' || o.status_geral === 'Em Retrabalho');
 
@@ -2762,7 +2797,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
   return (
     <div>
       <CabecalhoTela
-        titulo="Adaptação"
+        titulo={doTelecom ? 'Instalação — Telecom' : 'Adaptação'}
         subtitulo={abaProducao === 'producao'
           ? <><span className="acn-num">{opls.length}</span> OPs na fila · {emRetrabalho.length} em retrabalho · {qtdMkt} com autorização de marketing</>
           : undefined}
@@ -2772,7 +2807,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
           <Chips rotulo="Visão" ativo={visao} onChange={setVisao}
             itens={[{ id:'tabela', rotulo:'Tabela', icone: mdiTableLarge }, { id:'kanban', rotulo:'Kanban', icone: mdiViewColumnOutline }]} />
         )}
-        abas={
+        abas={doTelecom ? undefined :
           <Abas ativa={abaProducao} onChange={setAbaProducao} itens={[
             { id:'producao', rotulo:'Produção', icone: mdiCogOutline },
             { id:'veicular', rotulo:'SAC veicular', icone: mdiCarWrench },
@@ -2791,6 +2826,11 @@ ${frasePendenciasNaoLidas(falhas)}`);
       {erroLeitura && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
           Não foi possível ler as OPs da Produção ({erroLeitura}). Isso não quer dizer que não haja OP na fila{opls.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.
+        </Faixa>
+      )}
+      {esperandoOutroSetor.length > 0 && (
+        <Faixa tom="info">
+          {esperandoOutroSetor.length === 1 ? '1 OP mista tem' : esperandoOutroSetor.length + ' OPs mistas têm'} a parte de {setorDaTela === SETOR_TELECOM ? 'rádio (Telecom)' : 'adaptação'} concluída e {esperandoOutroSetor.length === 1 ? 'espera' : 'esperam'} a outra parte para seguir ao CQ: {esperandoOutroSetor.map((o) => o.opl).join(', ')}.
         </Faixa>
       )}
       {esperandoViagem.length > 0 && (
@@ -2833,14 +2873,14 @@ ${frasePendenciasNaoLidas(falhas)}`);
           {oplsFiltradas.length !== opls.length && <span className="acn-fraco acn-num acn-prod-pequeno">{oplsFiltradas.length} de {opls.length}</span>}
           {/* Filas — separam adaptação de fabricação e de envio. Item que só
               será separado e enviado não polui mais a fila de quem adapta. */}
-          <Chips rotulo="Fila" className="acn-filtros-dir" ativo={filaAtiva} onChange={setFilaAtiva}
+          {!doTelecom && <Chips rotulo="Fila" className="acn-filtros-dir" ativo={filaAtiva} onChange={setFilaAtiva}
             itens={([
               ['adaptacao',  'Adaptação',  'Veículos adaptados aqui ou pela nossa equipe no local'],
               ['fabricacao', 'Fabricação', 'Serralheria fabricando o item inteiro; ao concluir, passa para a Adaptação, depois CQ, embalagem e frete'],
               ['envio',      'Envio',      'Não passa por produção — só separar, embalar e enviar'],
               ['serralheria','Serralheria','Tudo que passa pela serralheria: carretinhas inteiras e etapa dentro de adaptações'],
               ['todas',      'Todas',      'Mostra as três filas juntas'],
-            ] as const).map(([v, rotulo, titulo]) => ({ id: v, rotulo, titulo, contagem: v === 'todas' ? opls.length : contaFila(v) }))} />
+            ] as const).map(([v, rotulo, titulo]) => ({ id: v, rotulo, titulo, contagem: v === 'todas' ? opls.length : contaFila(v) }))} />}
         </div>
         {maisFiltros && (
           <div className="acn-filtros acn-prod-filtros-mais">

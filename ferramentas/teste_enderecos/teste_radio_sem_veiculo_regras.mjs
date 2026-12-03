@@ -150,26 +150,30 @@ t('sem linhas vendidas a OP direta ainda é do Telecom', () => {
   assert.equal(S.separaNoTelecom({ ...op(), status_geral: 'Aguardando Almox', itens_vendidos: [] }), true);
   assert.equal(S.separaNoTelecom({ ...emAdaptacao(), status_geral: 'Aguardando Almox', itens_vendidos: [] }), true);
 });
-t('Rádio com veículo em adaptação continua na fila do Almoxarifado (não do Telecom)', () => {
+// 03/12/2026 (pedido do usuário): o Rádio com veículo em adaptação passou a ser separado e instalado pelo Telecom (antes: Almoxarifado e Adaptação). Veja teste_telecom_instalacao_regras.mjs.
+t('Rádio com veículo em adaptação é do Telecom (desde 03/12/2026), passa pelo PCP e depois do kit volta ao PCP para liberar a instalação', () => {
   const o = { ...emAdaptacao({ veiculo_id: 'v1' }), status_geral: 'Aguardando Almox', itens_vendidos: [{ nome: 'Rádio ZZ', quantidade: 1 }] };
-  assert.equal(S.estaNaFilaDe(o, S.SETOR_ALMOXARIFADO), true);
-  assert.equal(S.estaNaFilaDe(o, S.SETOR_TELECOM), false);
+  assert.equal(S.estaNaFilaDe(o, S.SETOR_TELECOM), true);
+  assert.equal(S.estaNaFilaDe(o, S.SETOR_ALMOXARIFADO), false);
+  assert.equal(R.vaiDiretoAoTelecom(o), false);
+  assert.equal(R.statusDepoisDoKit(o), 'Kit OK - Aguardando PCP');
 });
 t('outro tipo de projeto em adaptação, sem veículo, continua no Almoxarifado', () => {
   const o = { tipo_projeto: 'Transformacao Veicular Ostensiva', fluxo_entrega: 'adaptacao_matriz', veiculo_id: null, status_geral: 'Aguardando Almox', itens_vendidos: [] };
   assert.equal(S.estaNaFilaDe(o, S.SETOR_ALMOXARIFADO), true);
   assert.equal(S.estaNaFilaDe(o, S.SETOR_TELECOM), false);
 });
-t('Rádio com envio para adaptação de terceiro, sem veículo, continua no Almoxarifado', () => {
+t('Rádio com envio para adaptação de terceiro, sem veículo, também é separado pelo Telecom (todo projeto de Rádio, desde 03/12/2026), sem pular o PCP', () => {
   const o = op({ fluxo_entrega: 'envio_adaptacao_terceiro', status_geral: 'Aguardando Almox', itens_vendidos: [] });
-  assert.equal(S.estaNaFilaDe(o, S.SETOR_ALMOXARIFADO), true);
-  assert.equal(S.estaNaFilaDe(o, S.SETOR_TELECOM), false);
+  assert.equal(S.estaNaFilaDe(o, S.SETOR_TELECOM), true);
+  assert.equal(S.estaNaFilaDe(o, S.SETOR_ALMOXARIFADO), false);
+  assert.equal(R.vaiDiretoAoTelecom(o), false);
 });
-t('a OP de Rádio em adaptação que JÁ passou pelo PCP (relógio do PCP preenchido) segue o caminho de sempre: fila do Almoxarifado, depois do kit vai ao PCP', () => {
+t('a OP de Rádio em adaptação que JÁ passou pelo PCP (relógio do PCP preenchido) segue o caminho de sempre, pelo PCP e pela produção (agora a instalação do Telecom, desde 03/12/2026)', () => {
   const passou = { ...emAdaptacao({ data_chegada_pcp: '2026-12-01T10:00:00Z' }), status_geral: 'Aguardando Almox', itens_vendidos: [] };
   assert.equal(S.ehRadioSemVeiculoEmAdaptacao(passou), false);
-  assert.equal(S.estaNaFilaDe(passou, S.SETOR_ALMOXARIFADO), true);
-  assert.equal(S.estaNaFilaDe(passou, S.SETOR_TELECOM), false);
+  assert.equal(S.estaNaFilaDe(passou, S.SETOR_TELECOM), true);
+  assert.equal(S.instalaNoTelecom(passou), true);
   assert.equal(R.rotaDoRadioSemVeiculo(passou), null);
   assert.equal(R.vaiDiretoAoTelecom(passou), false);
   assert.equal(R.terminaNoComercialSemFrete(passou), false);
@@ -235,7 +239,7 @@ t('a fila do Telecom mostra o botão e o aviso da rota até o Comercial', () => 
   for (const trecho of ['SEPARAR E LIBERAR', 'CONFIRMAR E LIBERAR AO COMERCIAL', 'data-teste="telecom-segue-ao-comercial"']) assert.ok(f.includes(trecho), `AlmoxarifadoTab.tsx perdeu ${trecho}`);
 });
 t('as telas que contam ou rotulam a OP da fila leem o veículo e o relógio do PCP (sem eles a OP do Almoxarifado seria contada ou chamada de Telecom)', () => {
-  assert.ok(/select\('id,tipo_projeto,fluxo_entrega,itens_vendidos,envio_partes,veiculo_id,data_chegada_pcp'\)/.test(fonte('TelecomTab.tsx')), 'a contagem da aba do Telecom não lê veiculo_id e data_chegada_pcp');
+  assert.ok(/const COLUNAS = '[^']*veiculo_id[^']*data_chegada_pcp[^']*'/.test(fonte('TelecomTab.tsx')), 'a leitura da tela do Telecom não lê veiculo_id e data_chegada_pcp');
   const crm = fonte('CrmTab.tsx');
   assert.ok(crm.includes("crm_oportunidade_id,frete_responsavel,veiculo_id,data_chegada_pcp,' + COLUNAS_MARCOS_OP"), 'a lista de OPs dos cards do CRM não lê veiculo_id e data_chegada_pcp');
   assert.ok(crm.includes("fat_antecipado_motivo,data_emissao_nf,data_chegada_pcp,' + COLUNAS_MARCOS_OP"), 'a lista de OPs em aberto do CRM não lê data_chegada_pcp');

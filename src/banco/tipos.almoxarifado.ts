@@ -1076,6 +1076,7 @@ export type Database = {
           edital: string | null
           envio_obs: string | null
           envio_partes: any
+          partes_adaptacao: any
           equipe_id: string | null
           equipe_nome: string | null
           especificacoes: string | null
@@ -1337,6 +1338,7 @@ export type Database = {
           edital?: string | null
           envio_obs?: string | null
           envio_partes?: any
+          partes_adaptacao?: any
           equipe_id?: string | null
           equipe_nome?: string | null
           especificacoes?: string | null
@@ -1598,6 +1600,7 @@ export type Database = {
           edital?: string | null
           envio_obs?: string | null
           envio_partes?: any
+          partes_adaptacao?: any
           equipe_id?: string | null
           equipe_nome?: string | null
           especificacoes?: string | null
@@ -2339,6 +2342,10 @@ export type Database = {
           p_vinculo_id?: string
           p_vinculo_tipo?: string
         }
+        Returns: Record<string, any>
+      }
+      oples_gravar_parte_adaptacao: {
+        Args: { p_fase: string; p_id: string; p_parte: Json; p_setor: string }
         Returns: Record<string, any>
       }
       oples_gravar_parte_envio: {
