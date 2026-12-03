@@ -4,16 +4,18 @@ import { bancoFiscal as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { logChange } from './AuditSystem';
-import { conferirNota } from './FiscalXml';
+import { conferirNota, type EmitenteCadastrado } from './FiscalXml';
 import { registroDaNota, registroDoEvento, registroDaInutilizacao, numerosDaNotaDaOp } from './FiscalArquivo';
 import { oQueAsOpsCitam } from './FiscalProntidao';
 import {
   erroDoFiscalCliente, fiscalClienteParaGravar, erroDoFiscalItem, fiscalItemParaGravar, erroDoEmitente, emitenteParaGravar,
   erroDaTransportadora, transportadoraParaGravar, soDigitos,
+  type FiscalCliente, type FiscalItem, type FiscalEmitente, type FiscalTransportadora,
 } from './FiscalRegras';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Cliente } from './DominioTipos';
+import type { Livre } from './LivreTipos';
 
 const TAMANHO_DO_BLOCO = 150;
 const idDe = (usuario: UsuarioLogado) => usuario?.id || null;   // currentUser.id é o auth_usuarios.id (plano "pessoa é o ID")
@@ -21,7 +23,7 @@ const idDe = (usuario: UsuarioLogado) => usuario?.id || null;   // currentUser.i
 // ── Cliente ──
 /** Os dados fiscais de uma lista de clientes (por id). Cliente sem linha = ninguém preencheu ainda. */
 export async function lerFiscalDosClientes(ids: string[]) {
-  const mapa = new Map<string, any>();
+  const mapa = new Map<string, Livre>();
   const unicos = [...new Set((ids || []).filter(Boolean))];
   for (let i = 0; i < unicos.length; i += TAMANHO_DO_BLOCO) {
     const { data, error } = await supabase.from('fiscal_clientes').select('*').in('cliente_id', unicos.slice(i, i + TAMANHO_DO_BLOCO));
@@ -32,16 +34,16 @@ export async function lerFiscalDosClientes(ids: string[]) {
 }
 
 export async function lerTodosOsFiscaisDosClientes() {
-  const mapa = new Map<string, any>();
+  const mapa = new Map<string, Livre>();
   try { for (const l of await lerPaginado(() => supabase.from('fiscal_clientes').select('*').order('cliente_id'))) mapa.set(l.cliente_id, l); return { mapa, erro: '' }; }
-  catch (e: any) { return { mapa, erro: explicarErroDoBanco(e) }; }
+  catch (e: any) { return { mapa, erro: explicarErroDoBanco(e) }; } // any-ok: erro qualquer, só se lê a mensagem
 }
 
 /** Grava (ou refaz) os dados fiscais de UM cliente. Devolve `{ ok, erro, linha }`. */
-export async function salvarFiscalDoCliente(clienteId: string, form: any, usuario: UsuarioLogado, antes: any = null) {
-  const recusa = erroDoFiscalCliente(form);
+export async function salvarFiscalDoCliente(clienteId: string, form: Livre, usuario: UsuarioLogado, antes: Livre | null = null) {
+  const recusa = erroDoFiscalCliente(form as FiscalCliente);
   if (recusa) return { ok: false, erro: recusa, linha: null };
-  const dados = fiscalClienteParaGravar(form, idDe(usuario));
+  const dados = fiscalClienteParaGravar(form as FiscalCliente, idDe(usuario));
   const { data, error } = await supabase.from('fiscal_clientes').upsert({ cliente_id: clienteId, ...dados }, { onConflict: 'cliente_id' }).select('*');
   if (error) return { ok: false, erro: explicarErroDoBanco(error), linha: null };
   if (!data?.length) return { ok: false, erro: 'O banco não confirmou a gravação dos dados fiscais. Atualize a tela e confira antes de tentar de novo.', linha: null };
@@ -51,7 +53,7 @@ export async function salvarFiscalDoCliente(clienteId: string, form: any, usuari
 
 // ── Item ──
 export async function lerFiscalDosItens(ids: string[]) {
-  const mapa = new Map<string, any>();
+  const mapa = new Map<string, Livre>();
   const unicos = [...new Set((ids || []).filter(Boolean))];
   for (let i = 0; i < unicos.length; i += TAMANHO_DO_BLOCO) {
     const { data, error } = await supabase.from('fiscal_itens').select('*').in('item_id', unicos.slice(i, i + TAMANHO_DO_BLOCO));
@@ -62,15 +64,15 @@ export async function lerFiscalDosItens(ids: string[]) {
 }
 
 export async function lerTodosOsFiscaisDosItens() {
-  const mapa = new Map<string, any>();
+  const mapa = new Map<string, Livre>();
   try { for (const l of await lerPaginado(() => supabase.from('fiscal_itens').select('*').order('item_id'))) mapa.set(l.item_id, l); return { mapa, erro: '' }; }
-  catch (e: any) { return { mapa, erro: explicarErroDoBanco(e) }; }
+  catch (e: any) { return { mapa, erro: explicarErroDoBanco(e) }; } // any-ok: erro qualquer, só se lê a mensagem
 }
 
-export async function salvarFiscalDoItem(itemId: string, form: any, usuario: UsuarioLogado, antes: any = null) {
-  const recusa = erroDoFiscalItem(form);
+export async function salvarFiscalDoItem(itemId: string, form: Livre, usuario: UsuarioLogado, antes: Livre | null = null) {
+  const recusa = erroDoFiscalItem(form as FiscalItem);
   if (recusa) return { ok: false, erro: recusa, linha: null };
-  const dados = fiscalItemParaGravar(form, idDe(usuario));
+  const dados = fiscalItemParaGravar(form as FiscalItem, idDe(usuario));
   const { data, error } = await supabase.from('fiscal_itens').upsert({ item_id: itemId, ...dados }, { onConflict: 'item_id' }).select('*');
   if (error) return { ok: false, erro: explicarErroDoBanco(error), linha: null };
   if (!data?.length) return { ok: false, erro: 'O banco não confirmou a gravação dos dados fiscais do item. Atualize a tela e confira antes de tentar de novo.', linha: null };
@@ -85,7 +87,7 @@ export async function salvarFiscalDoItem(itemId: string, form: any, usuario: Usu
 export async function aplicarFiscalEmLote(itemIds: string[], campos: { origem_fiscal?: number | null; monofasico?: boolean | null; cest_nao_se_aplica?: boolean }, usuario: UsuarioLogado) {
   const ids = [...new Set((itemIds || []).filter(Boolean))];
   if (!ids.length) return { ok: false, erro: 'Nenhum item escolhido.', gravados: 0 };
-  const mudanca: any = {};
+  const mudanca: Livre = {};
   if ('origem_fiscal' in campos) mudanca.origem_fiscal = campos.origem_fiscal;
   if ('monofasico' in campos) mudanca.monofasico = campos.monofasico;
   if ('cest_nao_se_aplica' in campos) mudanca.cest_nao_se_aplica = campos.cest_nao_se_aplica;
@@ -117,10 +119,10 @@ export async function lerEmitentes() {
   return { lista: error ? [] : (data || []), erro: error ? explicarErroDoBanco(error) : '' };
 }
 
-export async function salvarEmitente(id: string, form: any, usuario: UsuarioLogado, antes: any = null) {
-  const recusa = erroDoEmitente(form);
+export async function salvarEmitente(id: string, form: Livre, usuario: UsuarioLogado, antes: Livre | null = null) {
+  const recusa = erroDoEmitente(form as FiscalEmitente);
   if (recusa) return { ok: false, erro: recusa, linha: null };
-  const { data, error } = await supabase.from('fiscal_emitentes').update(emitenteParaGravar(form, idDe(usuario))).eq('id', id).select('*');
+  const { data, error } = await supabase.from('fiscal_emitentes').update(emitenteParaGravar(form as FiscalEmitente, idDe(usuario))).eq('id', id).select('*');
   if (error) return { ok: false, erro: explicarErroDoBanco(error), linha: null };
   if (!data?.length) return { ok: false, erro: 'O banco não confirmou a gravação (a empresa não foi encontrada ou você não tem a aba Fiscal).', linha: null };
   logChange({ module: 'fiscal', entityType: 'fiscal_emitentes', entityId: id, changeType: 'UPDATE', oldRow: antes || undefined, newRow: data[0], user: usuario });
@@ -133,10 +135,10 @@ export async function lerTransportadoras() {
   return { lista: error ? [] : (data || []), erro: error ? explicarErroDoBanco(error) : '' };
 }
 
-export async function salvarTransportadora(id: string | null, form: any, usuario: UsuarioLogado, antes: any = null) {
-  const recusa = erroDaTransportadora(form);
+export async function salvarTransportadora(id: string | null, form: Livre, usuario: UsuarioLogado, antes: Livre | null = null) {
+  const recusa = erroDaTransportadora(form as FiscalTransportadora);
   if (recusa) return { ok: false, erro: recusa, linha: null };
-  const dados = transportadoraParaGravar(form, idDe(usuario));
+  const dados = transportadoraParaGravar(form as FiscalTransportadora, idDe(usuario));
   const consulta = id ? supabase.from('fiscal_transportadoras').update(dados).eq('id', id) : supabase.from('fiscal_transportadoras').insert([dados]);
   const { data, error } = await consulta.select('*');
   if (error) {
@@ -148,7 +150,7 @@ export async function salvarTransportadora(id: string | null, form: any, usuario
   return { ok: true, erro: '', linha: data[0] };
 }
 
-export async function mudarAtivoDaTransportadora(t: any, ativo: boolean, usuario: UsuarioLogado) {
+export async function mudarAtivoDaTransportadora(t: Livre, ativo: boolean, usuario: UsuarioLogado) {
   const { data, error } = await supabase.from('fiscal_transportadoras').update({ ativo, atualizado_em: new Date().toISOString(), atualizado_por_id: idDe(usuario) }).eq('id', t.id).select('id');
   if (error) return explicarErroDoBanco(error);
   if (!data?.length) return 'O banco não confirmou a mudança. Atualize a lista e tente de novo.';
@@ -159,15 +161,15 @@ export async function mudarAtivoDaTransportadora(t: any, ativo: boolean, usuario
 // ── Pendências (o relatório "o que falta preencher") ──
 /** Todos os clientes e as respostas fiscais deles. Cada lado falha sozinho: o erro de um não apaga o outro. */
 export async function lerPendenciasDosClientes() {
-  let clientes: any[] = []; let erroClientes = '';
-  try { clientes = await lerPaginado(() => supabase.from('clientes').select('id,nome,tipo,documento,cidade,estado').order('nome').order('id')); } catch (e: any) { erroClientes = explicarErroDoBanco(e); }
+  let clientes: Livre[] = []; let erroClientes = '';
+  try { clientes = await lerPaginado(() => supabase.from('clientes').select('id,nome,tipo,documento,cidade,estado').order('nome').order('id')); } catch (e: any) { erroClientes = explicarErroDoBanco(e); } // any-ok: erro qualquer, só se lê a mensagem
   const { mapa, erro } = await lerTodosOsFiscaisDosClientes();
   return { clientes, fiscais: mapa, erro: erroClientes || erro, erroClientes: !!erroClientes, erroFiscal: !!erro };
 }
 
 export async function lerPendenciasDosItens() {
-  let itens: any[] = []; let erroItens = '';
-  try { itens = await lerPaginado(() => supabase.from('cadastro_itens').select('id,codigo,nome,unidade,ncm,ipi_pct,ativo').eq('ativo', true).order('nome').order('id')); } catch (e: any) { erroItens = explicarErroDoBanco(e); }
+  let itens: Livre[] = []; let erroItens = '';
+  try { itens = await lerPaginado(() => supabase.from('cadastro_itens').select('id,codigo,nome,unidade,ncm,ipi_pct,ativo').eq('ativo', true).order('nome').order('id')); } catch (e: any) { erroItens = explicarErroDoBanco(e); } // any-ok: erro qualquer, só se lê a mensagem
   const { mapa, erro } = await lerTodosOsFiscaisDosItens();
   return { itens, fiscais: mapa, erro: erroItens || erro, erroItens: !!erroItens, erroFiscal: !!erro };
 }
@@ -180,19 +182,19 @@ const EVENTOS_POR_CHAMADA = 40;
  * Guarda no banco as notas, os eventos e as inutilizações de um lote lido pelo Conferidor. Cada chamada é tudo ou nada (a função do banco); o lote vai em várias chamadas e,
  * se uma falhar, as anteriores ficam guardadas (rodar de novo é seguro: o que já estava guardado não é regravado). Devolve os totais e quantas notas ficaram de fora por falta de dado.
  */
-export async function guardarNoArquivo(lote: any, emitentes: any[], usuario: UsuarioLogado, aoProgredir?: (feitos: number, total: number) => void) {
+export async function guardarNoArquivo(lote: Livre, emitentes: Livre[], usuario: UsuarioLogado, aoProgredir?: (feitos: number, total: number) => void) {
   const totais: Record<string, number> = { novas: 0, atualizadas: 0, repetidas: 0, eventos_novos: 0, eventos_repetidos: 0, inutilizacoes_novas: 0, inutilizacoes_repetidas: 0, semDado: 0 };
-  const notas: any[] = [];
+  const notas: Livre[] = [];
   for (const n of lote.notas || []) {
-    const r = registroDaNota(n, conferirNota(n, emitentes), n.xml || '');
+    const r = registroDaNota(n, conferirNota(n, emitentes as EmitenteCadastrado[]), n.xml || '');
     if (!r || !r.xml) totais.semDado++; else notas.push(r);
   }
-  const eventos: any[] = [];
+  const eventos: Livre[] = [];
   for (const e of lote.eventos || []) { const r = registroDoEvento(e, e.xml || ''); if (!r || !r.xml) totais.semDado++; else eventos.push(r); }
-  const inuts: any[] = [];
+  const inuts: Livre[] = [];
   for (const i of lote.inutilizacoes || []) { const r = registroDaInutilizacao(i, i.xml || ''); if (!r || !r.xml) totais.semDado++; else inuts.push(r); }
 
-  const chamadas: any[][] = [];
+  const chamadas: Livre[][] = [];
   for (let i = 0; i < notas.length; i += NOTAS_POR_CHAMADA) chamadas.push([notas.slice(i, i + NOTAS_POR_CHAMADA), [], []]);
   for (let i = 0; i < Math.max(eventos.length, inuts.length); i += EVENTOS_POR_CHAMADA) chamadas.push([[], eventos.slice(i, i + EVENTOS_POR_CHAMADA), inuts.slice(i, i + EVENTOS_POR_CHAMADA)]);
   let feitas = 0;
@@ -201,7 +203,7 @@ export async function guardarNoArquivo(lote: any, emitentes: any[], usuario: Usu
     if (error || !data) {
       return { ok: false, erro: error ? explicarErroDoBanco(error) : 'O banco não confirmou a gravação.', totais, parcial: feitas > 0 };
     }
-    for (const k of Object.keys(data)) if (k in totais) totais[k] += Number((data as Record<string, any>)[k]) || 0;
+    for (const k of Object.keys(data)) if (k in totais) totais[k] += Number((data as Livre)[k]) || 0;
     feitas++;
     aoProgredir?.(feitas, chamadas.length);
   }
@@ -213,8 +215,8 @@ export async function guardarNoArquivo(lote: any, emitentes: any[], usuario: Usu
 
 /** Tudo o que a tela "Notas emitidas" lê. Cada leitura que falha volta no seu campo de erro (nunca vira "sem notas"). `comValores` só se a pessoa pode vê-los. */
 export async function lerArquivoDeNotas(comValores: boolean) {
-  const r: any = { notas: [], eventos: [], inutilizacoes: [], valores: new Map<string, number>(), ops: [], erros: {} };
-  const tenta = async (chave: string, fn: () => Promise<any>) => { try { return await fn(); } catch (e: any) { r.erros[chave] = explicarErroDoBanco(e); return null; } };
+  const r: Livre = { notas: [], eventos: [], inutilizacoes: [], valores: new Map<string, number>(), ops: [], erros: {} };
+  const tenta = async (chave: string, fn: () => Promise<Livre[]>) => { try { return await fn(); } catch (e: any) { r.erros[chave] = explicarErroDoBanco(e); return null; } }; // any-ok: erro qualquer, só se lê a mensagem
   const [notas, eventos, inuts, valores, ops] = await Promise.all([
     tenta('notas', () => lerPaginado(() => supabase.from('fiscal_notas').select('*').order('emissao_dia', { ascending: false }).order('id'))),
     tenta('eventos', () => lerPaginado(() => supabase.from('fiscal_eventos').select('chave, tp_evento, sequencia, data_dia, texto, cstat, arquivo').order('id'))),
@@ -241,7 +243,7 @@ export async function lerXmlGuardado(ref: string) {
  * tem o vínculo) com os dados fiscais deles. Leitura recusada devolve `erro` e `ctx` nulo: a tela diz "não consegui conferir", nunca "pronta" nem "faltam dados".
  * Consulta nova de tela que reabre: quem chama lê UMA vez ao abrir (e quando o conjunto de OPs muda), não de 30 em 30 segundos.
  */
-export async function lerContextoDaProntidao(ops: any[]) {
+export async function lerContextoDaProntidao(ops: Livre[]) {
   try {
     const em = await lerEmitentes();
     if (em.erro) return { ctx: null, erro: em.erro };
@@ -253,31 +255,31 @@ export async function lerContextoDaProntidao(ops: any[]) {
     const fi = await lerFiscalDosItens(cat.catalogo.map((i) => i.id));
     if (fi.erro) return { ctx: null, erro: fi.erro };
     return { ctx: { clientes, fiscaisDosClientes: fc.mapa, catalogo: cat.catalogo, fiscaisDosItens: fi.mapa, emitentes: em.lista }, erro: '' };
-  } catch (e: any) {
+  } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
     return { ctx: null, erro: explicarErroDoBanco(e) };
   }
 }
 
 /** Os itens do cadastro que estas OPs citam (pelo id, ou pelo nome quando a linha vendida não tem o vínculo). Serve à prontidão e ao mapa de tipos de nota. Leitura recusada devolve `erro`. */
-export async function lerCatalogoCitado(ops: any[]) {
+export async function lerCatalogoCitado(ops: Livre[]) {
   try {
     const { itemIds, nomes } = oQueAsOpsCitam(ops);
-    const catalogo = new Map<string, any>();
+    const catalogo = new Map<string, Livre>();
     const COLUNAS = 'id,codigo,nome,ncm,ipi_pct,ativo,categoria';
     for (let i = 0; i < itemIds.length; i += TAMANHO_DO_BLOCO) {
       const { data, error } = await supabase.from('cadastro_itens').select(COLUNAS).in('id', itemIds.slice(i, i + TAMANHO_DO_BLOCO));
-      if (error) return { catalogo: [] as any[], erro: explicarErroDoBanco(error) };
+      if (error) return { catalogo: [] as Livre[], erro: explicarErroDoBanco(error) };
       for (const l of data || []) catalogo.set(l.id, l);
     }
     const chavesDeNome = nomes.map(n => n.toLowerCase());   // `nome_norm` é o nome sem acento e em minúsculas
     for (let i = 0; i < chavesDeNome.length; i += TAMANHO_DO_BLOCO) {
       const { data, error } = await supabase.from('cadastro_itens').select(COLUNAS).in('nome_norm', chavesDeNome.slice(i, i + TAMANHO_DO_BLOCO)).neq('ativo', false);
-      if (error) return { catalogo: [] as any[], erro: explicarErroDoBanco(error) };
+      if (error) return { catalogo: [] as Livre[], erro: explicarErroDoBanco(error) };
       for (const l of data || []) catalogo.set(l.id, l);
     }
     return { catalogo: [...catalogo.values()], erro: '' };
-  } catch (e: any) {
-    return { catalogo: [] as any[], erro: explicarErroDoBanco(e) };
+  } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
+    return { catalogo: [] as Livre[], erro: explicarErroDoBanco(e) };
   }
 }
 
@@ -290,10 +292,10 @@ export async function lerOpsComNota() {
     const todas = await lerPaginado(() => supabase.from('oples').select('id,opl,cliente_nome,status_geral,tipo_projeto,fluxo_entrega,itens_vendidos,numero_nf,numero_nf_servico').or('numero_nf.neq.,numero_nf_servico.neq.').order('id'));
     const ops = todas.filter((o) => String(o.numero_nf || '').trim() || String(o.numero_nf_servico || '').trim());
     const cat = await lerCatalogoCitado(ops);
-    if (cat.erro) return { ops: [] as any[], catalogo: [] as any[], erro: cat.erro };
+    if (cat.erro) return { ops: [] as Livre[], catalogo: [] as Livre[], erro: cat.erro };
     return { ops, catalogo: cat.catalogo, erro: '' };
-  } catch (e: any) {
-    return { ops: [] as any[], catalogo: [] as any[], erro: explicarErroDoBanco(e) };
+  } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
+    return { ops: [] as Livre[], catalogo: [] as Livre[], erro: explicarErroDoBanco(e) };
   }
 }
 
@@ -307,8 +309,8 @@ export async function lerOpsParaLigar() {
     const ops = await lerPaginado(() => supabase.from('oples').select('id,opl,cliente_nome,cnpj_faturamento,status_geral,numero_nf,cliente_id').is('cliente_id', null).order('id'));
     const clientes = await lerPaginado(() => supabase.from('clientes').select('id,nome,tipo,documento,cidade,estado').order('id'));
     return { ops, clientes, erro: '' };
-  } catch (e: any) {
-    return { ops: [] as any[], clientes: [] as any[], erro: explicarErroDoBanco(e) };
+  } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
+    return { ops: [] as Livre[], clientes: [] as Livre[], erro: explicarErroDoBanco(e) };
   }
 }
 
@@ -316,12 +318,12 @@ export async function lerOpsParaLigar() {
  * Liga um conjunto de OPs a UM cliente do cadastro. Só toca as que AINDA estão sem ligação (`cliente_id is null` na própria gravação: duas pessoas não se atropelam) e confere
  * quantas linhas o banco confirmou. Nome e o resto da OP não mudam. Devolve `{ ok, erro, ligadas }`; `ligadas` < pedidas quer dizer que alguma OP já tinha sido ligada por outra pessoa.
  */
-export async function ligarOpsAoCliente(ops: any[], cliente: any, usuario: UsuarioLogado) {
+export async function ligarOpsAoCliente(ops: Livre[], cliente: Livre, usuario: UsuarioLogado) {
   const lista = (ops || []).filter(o => o?.id);
   if (!lista.length) return { ok: false, erro: 'Nenhuma OP escolhida.', ligadas: 0 };
   if (!cliente?.id) return { ok: false, erro: 'Escolha o cliente do cadastro.', ligadas: 0 };
   let ligadas = 0;
-  const confirmadas: any[] = [];
+  const confirmadas: Livre[] = [];
   for (let i = 0; i < lista.length; i += 100) {
     const bloco = lista.slice(i, i + 100);
     const { data, error } = await supabase.from('oples').update({ cliente_id: cliente.id }).in('id', bloco.map(o => o.id)).is('cliente_id', null).select('id');
@@ -342,7 +344,7 @@ export async function ligarOpsAoCliente(ops: any[], cliente: any, usuario: Usuar
  * outros o banco responde "nenhuma linha", não erro): quem chama NÃO deve mostrar "sem nota guardada" a quem não pode ler (use `podeVerArquivoFiscal`).
  */
 export async function lerNotasDaOp(op: Opl) {
-  const vazio = { notas: [] as any[], eventos: [] as any[], codigoDoCnpj: new Map<string, string>(), erro: '' };
+  const vazio = { notas: [] as Livre[], eventos: [] as Livre[], codigoDoCnpj: new Map<string, string>(), erro: '' };
   const numeros = [...new Set(numerosDaNotaDaOp(op?.numero_nf))];
   if (!numeros.length) return vazio;
   try {
@@ -352,14 +354,14 @@ export async function lerNotasDaOp(op: Opl) {
       .select('chave, emitente_cnpj, emitente_nome, serie, numero, emissao_dia, autorizada, cstat, destinatario_nome, bloqueios, alertas').in('numero', numeros);
     if (error) return { ...vazio, erro: explicarErroDoBanco(error) };
     const chaves = (notas || []).map((n) => n.chave);
-    let eventos: any[] = [];
+    let eventos: Livre[] = [];
     if (chaves.length) {
       const r = await supabase.from('fiscal_eventos').select('chave, tp_evento').in('chave', chaves);
       if (r.error) return { ...vazio, erro: explicarErroDoBanco(r.error) };
       eventos = r.data || [];
     }
     return { notas: notas || [], eventos, codigoDoCnpj: new Map<string, string>(em.lista.map((e) => [soDigitos(e.cnpj), e.codigo])), erro: '' };
-  } catch (e: any) {
+  } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
     return { ...vazio, erro: explicarErroDoBanco(e) };
   }
 }

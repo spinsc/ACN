@@ -19,6 +19,8 @@ import { mdiLink } from '@mdi/js';
 import { LinkOpl } from './AcnTabShared';
 import { ModalAnexosTarefa, contarAnexosDasTarefas } from './TarefaAnexos';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
+import type { Participante } from './Participantes';
 import {
   ehGestorEngenharia, mesmaPessoa, normNome, nomesDoUsuario, nomesDoUsuarioComErro, carregarContextoHorario, extrasAprovadas, horasExtrasDaPessoa,
   textoPeriodo, CONTEXTO_VAZIO, PainelHorasExtras, ModalHoraExtra, type ContextoHorario,
@@ -45,7 +47,7 @@ function fmtDuracao(segundos: number) {
 // Iniciar e retomar gravam atualizado_em: a pausa automática só é gravada se a
 // tarefa não mudou desde que foi lida.
 // 7.x (23/10/2026): iniciar, retomar, pausar e concluir ignoravam o erro do banco e a tela seguia como se tivesse gravado; agora devolvem o motivo da falha ('' = gravou)
-async function iniciarTarefa(tarefa: any): Promise<string> {
+async function iniciarTarefa(tarefa: Livre): Promise<string> {
   const agora = new Date().toISOString();
   const { data, error } = await supabase.from('engenharia_horas_tarefas').update({
     status: 'em_andamento', data_inicio: agora, atualizado_em: agora,
@@ -53,7 +55,7 @@ async function iniciarTarefa(tarefa: any): Promise<string> {
   return error ? error.message : ((data || []).length ? '' : 'o banco não atualizou a tarefa (ela pode ter sido excluída)');
 }
 
-async function retomarTarefa(tarefa: any): Promise<string> {
+async function retomarTarefa(tarefa: Livre): Promise<string> {
   const pausas = [...(tarefa.pausas || [])];
   const ultima = pausas[pausas.length - 1];
   let acumulado = tarefa.tempo_pausado_segundos || 0;
@@ -71,9 +73,9 @@ async function retomarTarefa(tarefa: any): Promise<string> {
 // ─── Busca de OP/OS para vincular à tarefa ────────────────────────────────────
 // Se a pessoa digitar o número inteiro e não clicar na sugestão, a OP com esse
 // número exato é vinculada assim mesmo (antes ficava sem vínculo).
-function BuscaOplTarefa({ selecionada, onSelecionar }: { selecionada: any; onSelecionar: (o: any) => void }) {
+function BuscaOplTarefa({ selecionada, onSelecionar }: { selecionada: Livre | null; onSelecionar: (o: Livre | null) => void }) {
   const [busca, setBusca] = useState(selecionada?.opl || '');
-  const [resultados, setResultados] = useState<any[]>([]);
+  const [resultados, setResultados] = useState<Livre[]>([]);
   const [erroBusca, setErroBusca] = useState('');
   const seq = useRef(0);   // 7.x: a resposta de uma busca antiga não sobrescreve a da mais nova
   const buscar = async (q: string) => {
@@ -111,10 +113,10 @@ function BuscaOplTarefa({ selecionada, onSelecionar }: { selecionada: any; onSel
 }
 
 // Vincular (ou trocar/tirar) a OP de uma tarefa já criada
-function ModalVincularOpl({ tarefa, onClose, onSalvo }: any) {
-  const [op, setOp] = useState<any>(tarefa.opl_id ? { id: tarefa.opl_id, opl: tarefa.numero_opl } : null);
+function ModalVincularOpl({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose: () => void; onSalvo: () => void }) {
+  const [op, setOp] = useState<Livre | null>(tarefa.opl_id ? { id: tarefa.opl_id, opl: tarefa.numero_opl } : null);
   const [salvando, setSalvando] = useState(false);
-  const salvar = async (alvo: any) => {
+  const salvar = async (alvo: Livre | null) => {
     setSalvando(true);
     const { error } = await supabase.from('engenharia_horas_tarefas')
       .update({ opl_id: alvo?.id || null, numero_opl: alvo?.opl || null }).eq('id', tarefa.id);
@@ -144,11 +146,11 @@ function ModalVincularOpl({ tarefa, onClose, onSalvo }: any) {
 }
 
 // ─── Modal Nova Tarefa ────────────────────────────────────────────────────────
-function ModalNovaTarefa({ onClose, onCriado, currentUser }: any) {
+function ModalNovaTarefa({ onClose, onCriado, currentUser }: { onClose: () => void; onCriado: () => void; currentUser: UsuarioLogado }) {
   const [titulo, setTitulo] = useState('');
   const [responsavel, setResponsavel] = useState(currentUser?.nome || '');
-  const [opSelecionada, setOpSelecionada] = useState<any>(null);
-  const [participantes, setParticipantes] = useState<any[]>([]);   // pedido do usuário em 07/10/2026: quem mais participa
+  const [opSelecionada, setOpSelecionada] = useState<Livre | null>(null);
+  const [participantes, setParticipantes] = useState<Participante[]>([]);   // pedido do usuário em 07/10/2026: quem mais participa
   const [salvando, setSalvando] = useState(false);
 
   const criar = async () => {
@@ -205,7 +207,7 @@ function ModalNovaTarefa({ onClose, onCriado, currentUser }: any) {
 }
 
 // ─── Modal Pausar (motivo obrigatório) ────────────────────────────────────────
-function ModalPausar({ tarefa, onClose, onPausado }: any) {
+function ModalPausar({ tarefa, onClose, onPausado }: { tarefa: Livre; onClose: () => void; onPausado: () => void }) {
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
 
@@ -244,7 +246,7 @@ function ModalPausar({ tarefa, onClose, onPausado }: any) {
 // Texto livre da tarefa. Abre já com o que foi escrito, pronto para completar ou
 // corrigir. Não mexe em atualizado_em: a pausa automática usa esse campo para
 // não gravar por cima de outra alteração, e uma observação não muda o tempo.
-function ModalObs({ tarefa, onClose, onSalvo }: any) {
+function ModalObs({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose: () => void; onSalvo: () => void }) {
   const [texto, setTexto] = useState(tarefa.observacoes || '');
   const [salvando, setSalvando] = useState(false);
   const temAntes = !!String(tarefa.observacoes || '').trim();
@@ -276,7 +278,10 @@ function ModalObs({ tarefa, onClose, onSalvo }: any) {
 }
 
 // ─── Linha de tarefa ──────────────────────────────────────────────────────────
-function LinhaTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHorario, onAbrir }: any) {
+function LinhaTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHorario, onAbrir }: {
+  tarefa: Livre; agora: number; onAtualizado: () => void; currentUser: UsuarioLogado; ctx: ContextoHorario;
+  onForaDoHorario: (tarefa: Livre, acao: 'iniciar' | 'retomar') => void; onAbrir: (tarefa: Livre) => void;
+}) {
   const [modalPausar, setModalPausar] = useState(false);
   const [verLog, setVerLog] = useState(false);
   const [editTitulo, setEditTitulo] = useState<string | null>(null);
@@ -422,7 +427,7 @@ function LinhaTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHo
       {verLog && (
         <tr>
           <td colSpan={6} className="acn-ht-td420">
-            {(tarefa.pausas || []).map((p: any, i: number) => (
+            {(tarefa.pausas || []).map((p: Livre, i: number) => (
               <div key={i} className="acn-ht-c422">
                 <strong>{fmtDtHr(p.pausado_em)}</strong>{p.retomado_em ? ` → ${fmtDtHr(p.retomado_em)}` : ' (pausa ativa)'}
                 <div className="acn-ht-c424">Motivo: {p.motivo}</div>
@@ -475,14 +480,14 @@ function LinhaTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHo
 // mesmo tempo contam uma vez só nas horas dessa pessoa (união dos intervalos).
 const somaDias = (porDia: Record<string, number>, de?: string, ate?: string) =>
   Object.entries(porDia).reduce((s, [d, v]) => (!de || (d >= de && d <= ate!)) ? s + v : s, 0);
-const diaISO = (d: any) => d ? new Date(d).toLocaleDateString('sv-SE') : '';
+const diaISO = (d: string | number | Date | null | undefined) => d ? new Date(d).toLocaleDateString('sv-SE') : '';
 const fmtHoras = (seg: number) => {
   if (!seg || seg < 60) return '—';
   if (seg < 3600) return Math.round(seg / 60) + ' min';
   const h = seg / 3600;
   return (h < 10 ? h.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : Math.round(h).toLocaleString('pt-BR')) + ' h';
 };
-const nomeResp = (t: any) => t.responsavel_nome || 'Sem responsável';
+const nomeResp = (t: Livre) => t.responsavel_nome || 'Sem responsável';
 
 // Tarefas criadas no período ou em execução em algum momento dele (mesma seleção nos dois relatórios)
 async function buscarTarefasDoPeriodo(de: string, ate: string) {
@@ -496,7 +501,7 @@ async function buscarTarefasDoPeriodo(de: string, ate: string) {
 type Periodo = { de: string; ate: string };
 const noPeriodo = (d: string, periodo: Periodo) => !!d && d >= periodo.de && d <= periodo.ate;
 // Cada tarefa com o tempo contado (normal e hora extra) e as pausas no horário
-function horasDasTarefas(tarefas: any[], periodo: Periodo, agora: number, ctx: ContextoHorario) {
+function horasDasTarefas(tarefas: Livre[], periodo: Periodo, agora: number, ctx: ContextoHorario) {
   return tarefas.map(t => {
     const extras = extrasAprovadas(ctx, t.responsavel_nome || '');
     const { rodando: trechos, pausada: pausasRegistradas } = trechosDaTarefa(t, agora);
@@ -513,19 +518,19 @@ function horasDasTarefas(tarefas: any[], periodo: Periodo, agora: number, ctx: C
       concluidaNoPeriodo: t.status === 'concluida' && noPeriodo(diaISO(t.data_conclusao), periodo),
       seg: somaDias(trabalho, periodo.de, periodo.ate),
       total: somaDias(trabalho),
-      pausas: (t.pausas || []).filter((p: any) => noPeriodo(diaISO(p.pausado_em), periodo)),
+      pausas: (t.pausas || []).filter((p: Livre) => noPeriodo(diaISO(p.pausado_em), periodo)),
       aberta: t.status === 'em_andamento' || t.status === 'pausada',
     };
   });
 }
 // Horas de um grupo de tarefas: por pessoa, a união dos intervalos (tarefas em paralelo
 // não contam em dobro); entre pessoas diferentes, soma.
-function porDiaDaPessoa(itens: any[], campo: 'rodando' | 'pausada' | 'extra' = 'rodando') {
+function porDiaDaPessoa(itens: Livre[], campo: 'rodando' | 'pausada' | 'extra' = 'rodando') {
   const grupos: Record<string, number[][]> = {};
   itens.forEach(x => { const k = nomeResp(x.t); grupos[k] = (grupos[k] || []).concat(x[campo]); });
   return Object.fromEntries(Object.entries(grupos).map(([k, ints]) => [k, segundosPorDia(unirIntervalos(ints))])) as Record<string, Record<string, number>>;
 }
-function horasDoGrupo(itens: any[], periodo: Periodo, campo: 'rodando' | 'pausada' | 'extra' = 'rodando') {
+function horasDoGrupo(itens: Livre[], periodo: Periodo, campo: 'rodando' | 'pausada' | 'extra' = 'rodando') {
   return Object.values(porDiaDaPessoa(itens, campo)).reduce((s, dias) => s + somaDias(dias, periodo.de, periodo.ate), 0);
 }
 
@@ -537,12 +542,12 @@ function RelatorioGerencial() {
   const [ate, setAte] = useState(() => new Date().toLocaleDateString('sv-SE'));
   const [periodo, setPeriodo] = useState({ de: '', ate: '' });
   const [pessoa, setPessoa] = useState('');
-  const [dados, setDados] = useState<any[]>([]);
+  const [dados, setDados] = useState<Livre[]>([]);
   const [clientes, setClientes] = useState<Record<string, string>>({});
   const [carregando, setCarregando] = useState(false);
   const [agora, setAgora] = useState(() => Date.now());
   const [ctx, setCtx] = useState<ContextoHorario>(CONTEXTO_VAZIO);
-  const [pedidos, setPedidos] = useState<any[]>([]);
+  const [pedidos, setPedidos] = useState<Livre[]>([]);
   const [incompleto, setIncompleto] = useState('');   // 7.x: leitura que falhou deixava o relatório sem os clientes, os pedidos ou os feriados, sem avisar
 
   const buscar = async () => {
@@ -575,8 +580,8 @@ function RelatorioGerencial() {
 
   const pessoas = [...new Set(dados.map(nomeResp))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const itens = horasDasTarefas(dados.filter(t => !pessoa || nomeResp(t) === pessoa), periodo, agora, ctx);
-  const soma = (xs: any[], k: string) => xs.reduce((s, x) => s + x[k], 0);
-  const media = (xs: any[]) => xs.length ? soma(xs, 'total') / xs.length : 0;
+  const soma = (xs: Livre[], k: string) => xs.reduce((s, x) => s + x[k], 0);
+  const media = (xs: Livre[]) => xs.length ? soma(xs, 'total') / xs.length : 0;
 
   const concluidas = itens.filter(x => x.concluidaNoPeriodo);
   const totalSeg = horasDoGrupo(itens, periodo);
@@ -600,7 +605,7 @@ function RelatorioGerencial() {
 
   const dias = [...new Set(Object.values(diasPorPessoa).flatMap(d => Object.keys(d)))].filter(d => noPeriodo(d, periodo)).sort().reverse();
   const porDia = dias.map(dia => {
-    const linha: Record<string, any> = { dia, total: 0, extra: 0 };
+    const linha: Livre = { dia, total: 0, extra: 0 };
     porPessoa.forEach(p => {
       linha[p.nome] = diasPorPessoa[p.nome]?.[dia] || 0;
       linha.total += linha[p.nome];
@@ -609,14 +614,14 @@ function RelatorioGerencial() {
     return linha;
   });
 
-  const agrupar = (chave: (x: any) => string | null) => (Object.values(itens.reduce((acc: any, x) => {
+  const agrupar = (chave: (x: Livre) => string | null) => (Object.values(itens.reduce((acc: Record<string, Livre>, x) => {
     const k = chave(x);
     if (k == null) return acc;
     if (!acc[k]) acc[k] = { nome: k, cliente: x.t.opl_id ? (clientes[x.t.opl_id] || '—') : '—', itens: [], ops: new Set(), pessoas: new Set() };
     acc[k].itens.push(x); acc[k].pessoas.add(nomeResp(x.t));
     if (x.t.numero_opl) acc[k].ops.add(x.t.numero_opl);
     return acc;
-  }, {})) as any[]).map(g => ({ ...g, tarefas: g.itens.length, seg: horasDoGrupo(g.itens, periodo) })).sort((a, b) => b.seg - a.seg);
+  }, {})) as Livre[]).map((g): Livre => ({ ...g, tarefas: g.itens.length, seg: horasDoGrupo(g.itens, periodo) })).sort((a, b) => b.seg - a.seg);
   const porOp = agrupar(x => x.t.numero_opl || 'Sem OP');
   const opsComHoras = porOp.filter(o => o.nome !== 'Sem OP' && o.seg > 0);
   const mediaPorOp = opsComHoras.length ? soma(opsComHoras, 'seg') / opsComHoras.length : 0;
@@ -624,9 +629,9 @@ function RelatorioGerencial() {
 
   const inicioPeriodo = periodo.de ? new Date(periodo.de + 'T00:00:00').getTime() : 0;
   const fimPeriodo = periodo.ate ? new Date(periodo.ate + 'T00:00:00').getTime() + 86400000 : 0;
-  const motivos = Object.values(itens.reduce((acc: any, x) => {
+  const motivos = Object.values(itens.reduce((acc: Record<string, Livre>, x) => {
     const fimTarefa = x.t.status === 'concluida' && x.t.data_conclusao ? new Date(x.t.data_conclusao).getTime() : agora;
-    (x.t.pausas || []).forEach((p: any) => {
+    (x.t.pausas || []).forEach((p: Livre) => {
       if (!p.pausado_em) return;
       const k = String(p.motivo || '—').trim();
       if (!acc[k]) acc[k] = { motivo: k, vezes: 0, seg: 0 };
@@ -637,14 +642,14 @@ function RelatorioGerencial() {
       if (pf > pi) acc[k].seg += Math.round(somaMs(intersecao([[pi, pf]], janelasPermitidas(pi, pf, ctx.feriados, x.extras))) / 1000);
     });
     return acc;
-  }, {})).filter((m: any) => m.vezes > 0 || m.seg > 0).sort((a: any, b: any) => b.vezes - a.vezes || b.seg - a.seg) as any[];
+  }, {})).filter((m) => m.vezes > 0 || m.seg > 0).sort((a, b) => b.vezes - a.vezes || b.seg - a.seg) as Livre[];
 
   const dataBr = (d: string) => d ? new Date(d + 'T12:00:00').toLocaleDateString('pt-BR') : '';
   const imprimir = () => {
     const w = window.open('', '_blank');
     if (!w) { alert('O navegador bloqueou a janela de impressão. Libere pop-ups para este site e tente de novo.'); return; }
-    const esc = (v: any) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
-    const tabela = (cab: string[], linhas: any[][]) => `<table><thead><tr>${cab.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr>${l.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
+    const tabela = (cab: string[], linhas: unknown[][]) => `<table><thead><tr>${cab.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr>${l.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Relatório gerencial da Engenharia</title>
       <style>body{font:12px Arial,sans-serif;color:#17212b;margin:24px}h1{font-size:18px;margin:0 0 4px}h2{font-size:13px;margin:18px 0 6px}
       .sub{color:#6b7886}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #dee4ea;padding:4px 6px;text-align:left;vertical-align:top}
@@ -661,7 +666,7 @@ function RelatorioGerencial() {
     w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
   };
 
-  const kpi = (rot: string, val: any, sub: string, cor: string) => (
+  const kpi = (rot: string, val: React.ReactNode, sub: string, cor: string) => (
     <div key={rot} className="acn-kpi">
       <span className="rot"><i className={'acn-ht-kpi-' + cor} />{rot}</span>
       <span className="val acn-num">{carregando ? '…' : val}</span>
@@ -859,13 +864,13 @@ function RelatorioGerencial() {
 
 // ─── Relatório por Período ─────────────────────────────────────────────────────
 // Gerentes e Admin: equipe inteira (com filtro por pessoa). Demais: só as próprias horas.
-function RelatorioHoras({ currentUser }: any) {
+function RelatorioHoras({ currentUser }: { currentUser: UsuarioLogado }) {
   const gestor = ehGestorEngenharia(currentUser);
   const [pessoa, setPessoa] = useState('');
   const [de, setDe] = useState(() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toLocaleDateString('sv-SE'); });
   const [ate, setAte] = useState(() => new Date().toLocaleDateString('sv-SE'));
   const [periodo, setPeriodo] = useState({ de: '', ate: '' });
-  const [doPeriodo, setDados] = useState<any[]>([]);
+  const [doPeriodo, setDados] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [agora, setAgora] = useState(() => Date.now());
   const [ctx, setCtx] = useState<ContextoHorario>(CONTEXTO_VAZIO);
@@ -900,7 +905,7 @@ function RelatorioHoras({ currentUser }: any) {
     return { nome, total: xs.length, concluidas: xs.filter(x => x.concluidaNoPeriodo).length, seg: horasDoGrupo(xs, periodo), extra: horasDoGrupo(xs, periodo, 'extra') };
   }).sort((a, b) => b.seg - a.seg || a.nome.localeCompare(b.nome, 'pt-BR'));
   const motivosPausa: Record<string, number> = {};
-  itens.forEach(x => x.pausas.forEach((p: any) => { motivosPausa[p.motivo] = (motivosPausa[p.motivo] || 0) + 1; }));
+  itens.forEach(x => x.pausas.forEach((p: Livre) => { motivosPausa[p.motivo] = (motivosPausa[p.motivo] || 0) + 1; }));
 
   return (
     <div>
@@ -997,7 +1002,9 @@ function RelatorioHoras({ currentUser }: any) {
 // ─── Janela de leitura da tarefa (Fase 6 do plano de endereços, 26/11/2026) ───────
 // Só mostra: o que muda a tarefa (iniciar, pausar, retomar, concluir, editar) continua na linha da lista. O tempo só aparece quando os feriados e as horas extras foram lidos
 // (sem eles a conta sai errada, e a lista já avisa isso numa faixa).
-function JanelaDaTarefa({ tarefa, agora, ctx, ctxPronto, currentUser, onFechar }: any) {
+function JanelaDaTarefa({ tarefa, agora, ctx, ctxPronto, currentUser, onFechar }: {
+  tarefa: Livre; agora: number; ctx: ContextoHorario; ctxPronto: boolean; currentUser: UsuarioLogado; onFechar: () => void;
+}) {
   const extras = extrasAprovadas(ctx, tarefa.responsavel_nome || '');
   const decorrido = ctxPronto && tarefa.data_inicio ? fmtDuracao(segundosContados(tarefa, agora, ctx.feriados, extras)) : null;
   const pausas = tarefa.pausas || [];
@@ -1025,7 +1032,7 @@ function JanelaDaTarefa({ tarefa, agora, ctx, ctxPronto, currentUser, onFechar }
           {pausas.length > 0 && (
             <>
               <div className="acn-fraco acn-ht-ficha-tit">Pausas ({pausas.length})</div>
-              {pausas.map((p: any, i: number) => (
+              {pausas.map((p: Livre, i: number) => (
                 <div key={i} className="acn-ht-ficha-pausa">
                   <strong>{fmtDtHr(p.pausado_em)}</strong>{p.retomado_em ? ` → ${fmtDtHr(p.retomado_em)}` : ' (pausa ativa)'}
                   <div className="acn-fraco">Motivo: {p.motivo}</div>
@@ -1049,7 +1056,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
   const [aba, setAba] = useAbaNoEndereco({ tela: 'engenharia', nivel: 1, pai: 'horas', inicial: () => abaInicial, permitida: a => a !== 'gerencial' || ehGestorEngenharia(currentUser) });   // Tarefas, Relatório por Período, Horas extras e gerencial: #/engenharia/horas/extras (a Menção de hora extra continua pedindo `extras` por `abaInicial`)
   const gestor = ehGestorEngenharia(currentUser);
   const [operador, setOperador] = useState('');
-  const [tarefas, setTarefas] = useState<any[]>([]);
+  const [tarefas, setTarefas] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(false);
   const [filtro, setFiltro] = useState<'todas' | 'nao_iniciada' | 'em_andamento' | 'pausada' | 'concluida'>('todas');
   const [busca, setBusca] = useState('');
@@ -1061,7 +1068,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
   const [ctxErro, setCtxErro] = useState('');   // 7.x: sem os feriados e as horas extras aprovadas lidos, a pausa automática NÃO grava (parava tarefa que estava em hora extra aprovada)
   const [erroLista, setErroLista] = useState('');
   const [tarefasLidas, setTarefasLidas] = useState(false);   // 7.x: a leitura recusada apagava a lista e valia como "nenhuma tarefa cadastrada ainda"
-  const [horaExtra, setHoraExtra] = useState<{ tarefa: any; acao: 'iniciar' | 'retomar' } | null>(null);
+  const [horaExtra, setHoraExtra] = useState<{ tarefa: Livre; acao: 'iniciar' | 'retomar' } | null>(null);
   const tentativasPausa = useRef<Record<string, number>>({});
   // quem não é gerente/admin vê só as tarefas em que é o responsável
   const [meusNomes, setMeusNomes] = useState<string[] | null>(null);
@@ -1072,7 +1079,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
   // continuam só na linha da lista, onde mora a regra do relógio e das horas extras). Abre quem a lista já mostra (o gestor, ou o responsável pela tarefa): tarefa de outra pessoa responde como se não existisse
   // (uma só mensagem), a mesma escolha da tarefa do Financeiro. O botão "Abrir em janela" está no menu ⋯ da linha; a Menção e a data da tarefa no Calendário abrem a mesma janela.
   const [abertaId, setAbertaId] = useState<string | null>(null);
-  const [lida, setLida] = useState<any>(null);
+  const [lida, setLida] = useState<Livre | null>(null);
   useRegistroNoEndereco({
     tela: 'engenharia', tipo: 'tarefa', rotulo: 'a tarefa da Engenharia',
     aberto: abertaId,
@@ -1144,7 +1151,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
   }, [tarefas, ctx, ctxPronto, ctxErro, minuto]);
 
   // Iniciar/retomar fora do horário: pede (ou registra) hora extra
-  const foraDoHorario = (tarefa: any, acao: 'iniciar' | 'retomar') => {
+  const foraDoHorario = (tarefa: Livre, acao: 'iniciar' | 'retomar') => {
     const pendente = horasExtrasDaPessoa(ctx.extras, tarefa.responsavel_nome || '', 'pendente')
       .find((x) => new Date(x.fim).getTime() > Date.now());
     if (pendente && !gestor) {
@@ -1153,7 +1160,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
     }
     setHoraExtra({ tarefa, acao });
   };
-  const horaExtraRegistrada = async (registro: any) => {
+  const horaExtraRegistrada = async (registro: Livre) => {
     const alvo = horaExtra;
     setHoraExtra(null);
     const agoraMs = Date.now();
@@ -1251,7 +1258,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
                   <tbody>
                     {filtradas.map(t => (
                       <LinhaTarefa key={t.id} tarefa={t} agora={tick} onAtualizado={() => carregar(true)} currentUser={currentUser}
-                        ctx={ctx} onForaDoHorario={foraDoHorario} onAbrir={(t: any) => setAbertaId(String(t.id))} />
+                        ctx={ctx} onForaDoHorario={foraDoHorario} onAbrir={(t) => setAbertaId(String(t.id))} />
                     ))}
                   </tbody>
                 </table>
