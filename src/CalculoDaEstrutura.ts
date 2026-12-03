@@ -14,6 +14,7 @@ import { bancoAlmoxarifado as supabase } from './banco';
 import {
   perguntasDaVenda, respostasAutomaticas, materiaisDoVeiculo, montarMaterial, itensSemEstrutura,
   itensConjunto, vendaTemConjunto, linhasParaEstrutura, completarItensPeloNome, itensInclusos, podarRespostas, regrasDoVeiculo, avaliarRegras, valorSalvo,
+  perguntasPendentes,
 } from './ConfigEstrutura';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
@@ -28,12 +29,15 @@ const chaveComPai = (l: Livre) => `${l?.pai_item_id || ''}|${chaveLinha(l)}`;
  * falha, porque cálculo com leitura faltando daria um material incompleto que parece certo.
  * Devolve `aplicavel: false` quando a estrutura não se aplica (sem veículo do catálogo, ou venda sem Conjunto Elétrico).
  */
-export async function lerBaseDaEstrutura(opl: Livre) {
+export async function lerBaseDaEstrutura(opl: Livre, { aceitaSemVeiculo = false }: { aceitaSemVeiculo?: boolean } = {}) {
   // linha vendida sem o vínculo com o cadastro é procurada pelo nome (OP A1741.2610, 27/10/2026: a venda tinha o Conjunto Elétrico escrito e a estrutura dizia que não)
   const vendidos0 = await completarItensPeloNome(opl?.itens_vendidos || []);
   const conj = await itensConjunto();
   const temConjunto = vendaTemConjunto(vendidos0, conj.map((c) => c.id));
-  if (!opl?.veiculo_id || !temConjunto) return { aplicavel: false, temConjunto, semVeiculo: !opl?.veiculo_id, conj };
+  // 03/12/2026 (pedido do usuário): ao gerar a OP em Empenhado o Comercial já responde as perguntas, antes de escolher o veículo: as PERGUNTAS dependem só dos itens vendidos
+  // (`perguntasDaVenda`); só o material e as regras dependem do carro. Com `aceitaSemVeiculo` a base vem com as perguntas e sem material nem regras (quem calcula material continua sem passar a opção).
+  const semVeiculo = !opl?.veiculo_id;
+  if ((semVeiculo && !aceitaSemVeiculo) || !temConjunto) return { aplicavel: false, temConjunto, semVeiculo, conj };
   // o amplificador que vem incluso com a barra G2 conta como vendido (28/10/2026): o material de instalação dele, as perguntas e as regras valem mesmo sem ele estar na venda
   // 29/10/2026 (pedido do usuário, Pulse): a linha marcada "Sem estrutura" (Interled2 com ventosa, mesmo código 225) não usa a estrutura do carro: sai da conta de material, de
   // quantidade e do aviso "nunca adaptados". Continua na venda e na BOM; só a estrutura a ignora.
@@ -52,9 +56,9 @@ export async function lerBaseDaEstrutura(opl: Livre) {
   const idsParaEstrutura = idsVendidos.filter((id: string) => !conj.some((c) => c.id === id) && !genericos.has(String(id)));
   const [perguntas, materiais, semEstrutura, regras] = await Promise.all([
     perguntasDaVenda(idsParaEstrutura, idsVendidos),   // inclui as da OP; a condição "itens vendidos juntos" já filtra
-    materiaisDoVeiculo(opl.veiculo_id, idsParaEstrutura),
-    itensSemEstrutura(opl.veiculo_id, idsParaEstrutura),
-    regrasDoVeiculo(opl.veiculo_id),
+    semVeiculo ? Promise.resolve([] as Awaited<ReturnType<typeof materiaisDoVeiculo>>) : materiaisDoVeiculo(opl.veiculo_id, idsParaEstrutura),
+    semVeiculo ? Promise.resolve([] as Awaited<ReturnType<typeof itensSemEstrutura>>) : itensSemEstrutura(opl.veiculo_id, idsParaEstrutura),
+    semVeiculo ? Promise.resolve([] as Awaited<ReturnType<typeof regrasDoVeiculo>>) : regrasDoVeiculo(opl.veiculo_id),
   ]);
   const qtdPorItem: Record<string, number> = {};
   vendidos.forEach((v) => { if (v.item_id) qtdPorItem[v.item_id] = num(v.quantidade) || 1; });
@@ -69,6 +73,19 @@ export async function respostasSalvasDaOp(oplId: string) {
   const mapa: Record<string, string> = {};
   (data || []).forEach((r) => { mapa[r.pergunta_id] = valorSalvo(r); });
   return mapa;
+}
+
+/**
+ * Quantas perguntas sobre o carro a OP ainda tem sem resposta (03/12/2026, pedido do usuário: a OP gerada em Empenhado só segue ao PCP com as perguntas respondidas pelo
+ * Comercial). Zero também quando a estrutura não se aplica (sem veículo do catálogo, ou venda sem Conjunto Elétrico: sem ele não há o que perguntar). A OP precisa ter `id`
+ * para as respostas gravadas serem lidas; o molde ainda sem id conta como "nada respondido". Lança erro se uma leitura falhar: nunca vale como "tudo respondido".
+ */
+export async function perguntasSemRespostaDaOp(op: Livre, opcoes: { aceitaSemVeiculo?: boolean } = {}): Promise<number> {
+  const base = await lerBaseDaEstrutura(op, opcoes);
+  if (!base.aplicavel) return 0;
+  const salvas = op?.id ? await respostasSalvasDaOp(op.id) : {};
+  const { respostas } = calcularDaEstrutura(base, salvas);
+  return perguntasPendentes(base.perguntas!, respostas).length;
 }
 
 /** O cálculo puro: com a base lida e um conjunto de respostas, devolve as respostas que valem, as regras aplicadas e o material. */

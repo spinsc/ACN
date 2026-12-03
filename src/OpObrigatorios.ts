@@ -5,14 +5,17 @@
 // itens vendidos — medido na Etapa 4). Resposta do usuário: "libera para criar OP, porém só segue ... depois de preencher os campos obrigatórios". Esta é a MESMA lista
 // que a Nova OP/OS já exige na abertura manual; ficar num lugar só evita que a OP automática, o reenvio e o formulário digam coisas diferentes.
 //
-// As perguntas sobre o carro (R8) NÃO entram aqui: quem as responde é quem abre a OP, na Nova OP/OS (onde o formulário as mostra); na OP criada sozinha o veículo nem
-// existe ainda, e o PCP completa o que faltar ao configurar a OP ("Responder agora" na conferência da estrutura). Suposição a confirmar com o usuário.
+// As perguntas sobre o carro (R8) entram aqui desde 03/12/2026 (pedido do usuário: "assim que a OP é gerada, o comercial deve poder responder as perguntas antes de enviar ao
+// PCP"). Antes ficavam de fora e a OP criada sozinha em Empenhado seguia ao PCP sem elas. Na Nova OP/OS o formulário as mostra; na OP criada sozinha o Comercial as responde em
+// "Editar" depois de escolher o veículo do catálogo. O mesmo vale para o item vendido sem código no cadastro (ItensComCodigo.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 import { fluxoEfetivo, terminaEmEnvio, TIPO_VENDA_ENVIO } from './FluxoEntrega';
 import { modoDoVeiculo } from './ConfigEstrutura';
 import { itensPreenchidos } from './DemandaItens';
 import { exigeEnderecoCompleto, enderecoQueFalta } from './EnderecoEntrega';
 import { ehTipoRadio } from './RadioSemVeiculo';
+import { conferirCodigosDosItens } from './ItensComCodigo';
+import { perguntasSemRespostaDaOp } from './CalculoDaEstrutura';
 import type { Livre } from './LivreTipos';
 
 /**
@@ -26,9 +29,29 @@ export async function camposQueFaltam(o: Livre): Promise<string[]> {
   if (!fluxo) faltam.push('fluxo de entrega');
   if (!o?.origem_venda) faltam.push('origem da venda (Licitação ou Venda direta)');
   if (itensPreenchidos(Array.isArray(o?.itens_vendidos) ? o.itens_vendidos : []).length === 0) faltam.push('itens vendidos (pelo menos 1)');
+  // 03/12/2026 (pedido do usuário): a formação de preços pode ter item sem cadastro, a OP não. A linha sem código (depois de procurar o nome no cadastro) volta ao Comercial,
+  // que aponta o item com código. Leitura do cadastro recusada também barra: nunca vale como "tudo com código".
+  else {
+    try {
+      const { semCodigo } = await conferirCodigosDosItens(o.itens_vendidos);
+      if (semCodigo.length) faltam.push(`código no cadastro para ${semCodigo.length === 1 ? 'o item' : 'os itens'} vendido${semCodigo.length === 1 ? '' : 's'}: ${semCodigo.slice(0, 3).join(', ')}${semCodigo.length > 3 ? ` e mais ${semCodigo.length - 3}` : ''}`);
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
+      faltam.push(`conferência dos itens no cadastro (${e?.message || e})`);
+    }
+  }
   // o veículo é obrigatório por tipo de venda, configurado na Administração; venda para envio não tem veículo, e no tipo Rádio ele é sempre opcional (01/12/2026, RadioSemVeiculo.ts)
   if (fluxo && o?.tipo_projeto !== TIPO_VENDA_ENVIO && !ehTipoRadio(o?.tipo_projeto) && !o?.veiculo_id && (await modoDoVeiculo(fluxo)) === 'obrigatorio') {
     faltam.push('veículo (este tipo de venda exige)');
+  }
+  // 03/12/2026 (pedido do usuário): a OP criada sozinha em Empenhado só segue ao PCP com as perguntas sobre o carro respondidas, e quem responde é o Comercial (antes só o PCP,
+  // na conferência da BOM). Só vale com veículo do catálogo e Conjunto Elétrico na venda (sem eles não há o que perguntar). Sem o veículo a falta já foi dita acima.
+  if (o?.veiculo_id) {
+    try {
+      const n = await perguntasSemRespostaDaOp(o);
+      if (n > 0) faltam.push(`${n === 1 ? 'a pergunta' : `as ${n} perguntas`} sobre o carro (em "Editar", botão "Responder as perguntas sobre o carro")`);
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
+      faltam.push(`conferência das perguntas sobre o carro (${e?.message || e})`);
+    }
   }
   // quem paga o frete importa em toda OP que sai daqui embalada
   if (fluxo && terminaEmEnvio(fluxo) && !o?.frete_responsavel) faltam.push('quem paga o frete (CIF ou FOB)');

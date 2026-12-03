@@ -106,7 +106,7 @@ function ListaDePerguntas({ perguntas, efetivas, auto, onEscolher, resumo }: { p
  * "sai este, entra aquele" e, com a confirmação, ajusta a BOM gravada. Dentro de um editor de BOM (PCP/Engenharia) fica desligado: ali o painel de conferência mostra a
  * diferença e aplica na lista da própria janela — gravar a BOM por aqui seria desfeito quando a janela salvasse a lista que ela tem na tela.
  */
-export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaBom = false }: { ops: Opl[]; currentUser: UsuarioLogado; onClose: () => void; onSalvo?: (...a: unknown[]) => unknown; aplicarNaBom?: boolean }) {
+export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaBom = false, aceitaSemVeiculo = false }: { ops: Opl[]; currentUser: UsuarioLogado; onClose: () => void; onSalvo?: (...a: unknown[]) => unknown; aplicarNaBom?: boolean; aceitaSemVeiculo?: boolean }) {
   const [carregando, setCarregando] = useState(true);
   const [falha, setFalha] = useState('');
   const [perguntas, setPerguntas] = useState<PerguntaE[]>([]);
@@ -129,7 +129,8 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
         const conj = await itensConjunto();
         const idsConj = conj.map(c => c.id);
         // a venda sem o vínculo com o cadastro é procurada pelo nome (OP A1741.2610, 27/10/2026); as OPs seguem na tela já com os itens ligados
-        const comVeiculo = await Promise.all((ops || []).filter((o) => o.veiculo_id).map(async (o) => ({ ...o, itens_vendidos: await completarItensPeloNome(o.itens_vendidos || []) })));
+        // 03/12/2026: o Comercial responde logo que a OP nasce em Empenhado, antes de escolher o veículo (`aceitaSemVeiculo`); as respostas guardam OP + pergunta, sem depender do carro
+        const comVeiculo = await Promise.all((ops || []).filter((o) => aceitaSemVeiculo || o.veiculo_id).map(async (o) => ({ ...o, itens_vendidos: await completarItensPeloNome(o.itens_vendidos || []) })));
         const comConjunto = comVeiculo.filter(o => vendaTemConjunto(o.itens_vendidos || [], idsConj));
         // etapa 4 (15/10/2026): OP que já saiu do PCP ou tem material reservado não troca resposta por aqui (o Almoxarifado já trabalha com a lista dela)
         const situacao = await situacaoParaTrocarResposta(comConjunto);
@@ -313,7 +314,9 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
         <div className="acn-modal-corpo acn-rpl-corpo">
           <div className="acn-ajuda">
             {resumoOps(ops || [])}. Estas respostas escolhem o material de instalação que a conferência da BOM calcula
-            para o carro. Quem responde é, normalmente, o vendedor na abertura da OP; esta tela serve para as OPs abertas antes de a pergunta existir.
+            para o carro. {aceitaSemVeiculo
+              ? 'Responda de acordo com os itens vendidos; antes de a OP seguir ao PCP, o veículo do catálogo também precisa estar escolhido em "Editar".'
+              : 'Quem responde é, normalmente, o vendedor na abertura da OP; esta tela serve para as OPs abertas antes de a pergunta existir.'}
           </div>
 
           {carregando && <div className="acn-rpl-info">Lendo as perguntas dos itens vendidos…</div>}
@@ -334,7 +337,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
                 </div>
               )}
 
-              {!total && <div className="acn-rpl-info neutro">Nenhuma das OPs pode trocar resposta agora: precisa ter veículo do catálogo, Conjunto Elétrico na venda e ainda não ter saído do PCP.</div>}
+              {!total && <div className="acn-rpl-info neutro">Nenhuma das OPs pode trocar resposta agora: precisa ter {aceitaSemVeiculo ? '' : 'veículo do catálogo, '}Conjunto Elétrico na venda e ainda não ter saído do PCP.</div>}
 
               {total > 0 && !perguntas.length && (
                 <div className="acn-rpl-info neutro">

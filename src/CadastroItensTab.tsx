@@ -12,7 +12,7 @@ import { lerPaginado } from './LerPaginado';
 import { CampoMoeda } from './CampoMoeda';
 import { anexarValoresAosItens, gravarValoresDoItem, gravarValoresPorCodigo, separarValores } from './CadastroItensValores';
 import FiscalItemCampos from './FiscalItemCampos';
-import { podeEditarCadastroFiscal } from './utils/permissoes';
+import { podeEditarCadastroFiscal, podeCadastrarItens } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ItemCadastro } from './DominioTipos';
 import type { Livre } from './LivreTipos';
@@ -635,7 +635,10 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
   // O banco recusa com mensagem clara o que fere as regras do catálogo (um Conjunto Elétrico só, o 1687; ver a migração
   // catalogo_codigo_automatico_e_conjunto_eletrico_unico). Antes o resultado da gravação nem era lido: a recusa passava
   // calada e a janela fechava como se tivesse salvo.
+  // 03/12/2026: só o Admin cadastra e altera item (a tela esconde os botões; as funções abaixo também recusam, para um atalho esquecido não furar a regra)
+  const podeCadastrar = podeCadastrarItens(currentUser);
   const salvarItem = async (data: any) => {
+    if (!podeCadastrar) { alert('Por enquanto só o Admin cadastra e altera itens. Peça o cadastro ao Admin.'); return; }
     let error: Livre | null = null;
     let codigoNovo = '';
     const { resto, valores } = separarValores(data);
@@ -662,12 +665,14 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
   };
 
   const toggleAtivo = async (item: ItemCadastro) => {
+    if (!podeCadastrar) return;
     const { error } = await supabase.from('cadastro_itens').update({ ativo: !item.ativo }).eq('id', item.id);
     if (error) { alert('Não foi possível alterar o item: ' + error.message); return; }
     setItens(prev => prev.map(i => i.id === item.id ? { ...i, ativo: !i.ativo } : i));
   };
 
   const excluirItem = async (id: string) => {
+    if (!podeCadastrar) return;
     if (!await confirmar('Excluir este item permanentemente?')) return;
     setDeletando(id);
     const { error } = await supabase.from('cadastro_itens').delete().eq('id', id);
@@ -687,6 +692,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
   };
 
   const handleArquivoSelecionado = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!podeCadastrar) return;
     const file = e.target.files?.[0];
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (!file) return;
@@ -815,6 +821,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
             onChange={handleArquivoSelecionado}
             hidden
           />
+          {podeCadastrar && (
           <Botao className={'acn-cit-b acn-cit-sec' + (importando ? ' ocupado' : '')}
             onClick={() => fileInputRef.current?.click()}
             disabled={importando}
@@ -822,19 +829,31 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
           >
             {importando ? '⏳ Importando...' : '📥 Importar'}
           </Botao>
+          )}
           <Botao className="acn-cit-b acn-cit-sec"
             onClick={handleExportar}
             title="Exportar itens filtrados para Excel (.xlsx)"
           >
             📤 Exportar ({filtrados.length})
           </Botao>
+          {podeCadastrar && (
           <Botao className="acn-cit-b acn-cit-prim"
             onClick={() => setModal({})}
           >
             ➕ Novo Item
           </Botao>
+          )}
         </div>
       </div>
+
+      {/* 03/12/2026: o cadastro de item é só do Admin por enquanto (até deixarmos o Focco); os outros perfis consultam */}
+      {!podeCadastrar && (
+        <div className="acn-cit-faixa">
+          <Faixa tom="info">
+            Por enquanto só o Admin cadastra e altera itens (até deixarmos o Focco). Você pode consultar. Faltou um item? Peça o cadastro ao Admin.
+          </Faixa>
+        </div>
+      )}
 
       {/* ── Leitura recusada (7.x): a lista abaixo é a última que deu certo ── */}
       {erroLeitura && (
@@ -982,14 +1001,17 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
                       {it.ncm || '—'}
                     </td>
                     <td className="acn-cit-td centro">
+                      {podeCadastrar ? (
                       <Botao className={'acn-cit-b acn-cit-tog ' + (it.ativo ? 'ativo' : 'inativo')}
                         onClick={() => toggleAtivo(it)}
                         title={it.ativo ? 'Desativar item' : 'Reativar item'}
                       >
                         {it.ativo ? '✅ Ativo' : '⛔ Inativo'}
                       </Botao>
+                      ) : (it.ativo ? '✅ Ativo' : '⛔ Inativo')}
                     </td>
                     <td className="acn-cit-td centro">
+                      {podeCadastrar ? (
                       <div className="acn-cit-acoes-linha">
                         <Botao className="acn-cit-b acn-cit-ed"
                           onClick={() => setModal(it)}
@@ -1001,6 +1023,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
                           title="Excluir"
                         >🗑️</Botao>
                       </div>
+                      ) : <span className="acn-cit-traco">—</span>}
                     </td>
                   </tr>
                 ))}

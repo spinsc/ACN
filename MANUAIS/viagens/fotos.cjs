@@ -59,6 +59,8 @@ const simular = (url) => {
   if (/\/rest\/v1\/frota_veiculos/.test(url)) return { body: frota };
   if (/\/rest\/v1\/frota_manutencoes/.test(url)) return { body: manut };
   if (/\/rest\/v1\/frota_reservas/.test(url)) return { body: reservas };
+  // as viagens da foto têm id de mentira (não é uuid): sem isto a leitura das OS da viagem dava erro e a faixa vermelha aparecia na foto (03/12/2026)
+  if (/\/rest\/v1\/sac_ordens_servico/.test(url)) return { body: [] };
   return null;
 };
 const escritaSimulada = (url) => (/\/rest\/v1\/(viagens|frota_manutencoes|frota_veiculos|frota_reservas)/.test(url) ? { body: [{ id: 'x1' }] } : /storage\/v1\/object\/sign/.test(url) ? { body: [] } : /storage/.test(url) ? { body: { Key: 'x' } } : null);   // o endereço assinado das imagens do Início é uma LISTA: devolver objeto quebrava o Início ("data.map is not a function") e acendia o aviso de erro na foto

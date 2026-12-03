@@ -35,7 +35,12 @@ import { alertasDaDemanda } from './DesenvolvimentoModelo';
 import { hojeISO } from './Interface';
 import { PainelGuiado, FaixaDeTipo, RessalvasAbertas, HistoricoDaDemanda, MenuDaDemanda } from './DesenvolvimentoPorta';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): a demanda aberta em janela tem endereço próprio
-import { mdiLink, mdiOpenInNew, mdiCogOutline, mdiPlus, mdiPaperclip, mdiContentSaveOutline, mdiPlay, mdiCheck, mdiNoteEditOutline, mdiMagnify, mdiRefresh, mdiAccountWrenchOutline } from '@mdi/js';
+import { mdiLink, mdiOpenInNew, mdiCogOutline, mdiPlus, mdiPaperclip, mdiContentSaveOutline, mdiPlay, mdiCheck, mdiNoteEditOutline, mdiMagnify, mdiRefresh, mdiAccountWrenchOutline, mdiViewColumnOutline, mdiFormatListBulleted } from '@mdi/js';
+import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 03/12/2026: a visão (Quadro ou Lista) mora no endereço (#/engenharia?visao=lista)
+import { QuadroDeDesenvolvimento } from './DesenvolvimentoQuadroTela';
+import { avisoDeSolta, estaCancelada, estaFinalizada } from './DesenvolvimentoQuadro';
+import type { ColunaDev } from './DesenvolvimentoQuadro';
+import type { DemandaDev } from './DesenvolvimentoDominio';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, ligada ao projeto (corte e dobra com o desenho anexado, pintura, o que o projeto pedir); importação preguiçosa que não divide o pacote (ver o comentário do AcnTabShared)
@@ -82,13 +87,8 @@ function fmtDtHr(d: string) { return d ? new Date(d).toLocaleString('pt-BR') : '
 const STATUS_ETAPA: Record<string, string> = { pendente: 'Pendente', em_andamento: 'Em andamento', concluida: 'Concluída' };
 const classeEtapa = (status: string) => status === 'concluida' ? 'ok' : status === 'em_andamento' ? 'andamento' : 'pendente';
 
-// o pedido do PCP fecha pelos itens (campo `concluida`), não pelas 8 etapas
-const estaFinalizada = (d: Livre) => {
-  const etapas = d.etapas || [];
-  return d.origem === 'pcp' ? !!d.concluida : etapas.length > 0 && etapas.every((e: Livre) => e.status === 'concluida');
-};
-// D1: a demanda cancelada sai de "Em andamento" e de "Concluídas" e ganha o próprio filtro; a pausada continua em andamento (com o selo)
-const estaCancelada = (d: Livre) => d.situacao === 'cancelada';
+// 03/12/2026: `estaFinalizada` (o pedido do PCP fecha pelos itens, não pelas 8 etapas) e `estaCancelada` (D1: a cancelada sai de "Em andamento" e de "Concluídas" e ganha o próprio filtro; a pausada
+// continua em andamento, com o selo) agora vêm de DesenvolvimentoQuadro.ts: a Lista e o Quadro usam a MESMA conta.
 
 // Relê UMA coluna da demanda logo antes de gravar. As etapas e os anexos moram dentro do registro; gravar a partir da cópia que está na tela
 // apagaria o que outra pessoa acabou de lançar na mesma demanda.
@@ -606,6 +606,9 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
   const [busca, setBusca] = useState('');
   const [alerta, setAlerta] = useState('todos');
   const [modalNova, setModalNova] = useState(false);
+  // 03/12/2026 (pedido do usuário): a aba virou quadro (Kanban), uma coluna por etapa; a Lista de sempre continua na outra visão. A visão vai ao endereço (#/engenharia?visao=lista).
+  const [visao, setVisao] = useFiltroNoEndereco({ tela: 'engenharia', chave: 'visao', padrao: 'quadro', aba: 'desenvolvimento', validar: v => v === 'quadro' || v === 'lista' });
+  const [avisoSolta, setAvisoSolta] = useState('');
 
   const carregar = async () => {
     try {
@@ -633,7 +636,16 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
     mostrar: (d) => { setLida(d); setAbertaId(String(d.id)); },
     fechar: () => setAbertaId(null),
   });
+  useEffect(() => { if (!abertaId) setAvisoSolta(''); }, [abertaId]);   // o aviso do cartão solto vale só para a janela que ele abriu
   const aberta = abertaId ? ((demandas || []).find((x) => String(x.id) === abertaId) || (lida && String(lida.id) === abertaId ? lida : null)) : null;
+
+  // Soltar um cartão noutra coluna NÃO grava (a etapa tem porta de decisão e entregáveis, que se cumprem na janela da demanda): abre a janela e a faixa diz por que a etapa não muda arrastando.
+  const soltarCartao = (d: DemandaDev, coluna: ColunaDev) => {
+    const frase = avisoDeSolta(d, coluna);
+    if (!frase) return;
+    setAvisoSolta(frase);
+    setAbertaId(String(d.id));
+  };
 
   const lista = demandas || [];
   const casaBusca = (d: Livre) => combinaBusca([d.titulo, d.descricao, d.numero_opl, d.cliente_nome, d.veiculo_nome], busca);
@@ -667,6 +679,8 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
               { id: 'concluidas', rotulo: 'Concluídas', contagem: demandas ? nConcluidas : null },
               { id: 'canceladas', rotulo: 'Canceladas', contagem: demandas ? nCanceladas : null },
             ]} />
+          <Chips rotulo="Visão" ativo={visao} onChange={id => { setVisao(id || 'quadro'); setAvisoSolta(''); }}
+            itens={[{ id: 'quadro', rotulo: 'Quadro', icone: mdiViewColumnOutline }, { id: 'lista', rotulo: 'Lista', icone: mdiFormatListBulleted }]} />
           <label className="acn-dev-busca">
             <Icone path={mdiMagnify} size={16} />
             <input className="acn-input" aria-label="Buscar demanda" placeholder="Buscar por título, OP ou cliente..." value={busca} onChange={e => setBusca(e.target.value)} />
@@ -694,6 +708,9 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
           {alerta !== 'todos' ? <>Nenhuma demanda com esse alerta. <Botao pequeno variante="discreto" onClick={() => setAlerta('todos')}>Ver todas</Botao></>
             : busca.trim() ? 'Nenhuma demanda com essa busca.' : `Nenhuma demanda de desenvolvimento ${filtro !== 'todas' ? 'nesse filtro' : 'cadastrada ainda'}.`}
         </div>
+      ) : visao === 'quadro' ? (
+        <QuadroDeDesenvolvimento itens={comAlertas.filter(x => filtradas.includes(x.d))} filtro={filtro} agoraMs={agoraMs}
+          aoAbrir={d => { setAvisoSolta(''); setAbertaId(String(d.id)); }} aoSoltar={soltarCartao} />
       ) : (
         filtradas.map(d => (
           <div key={d.id} id={'dev-demanda-' + d.id}>
@@ -713,10 +730,11 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
               <Botao variante="discreto" pequeno icone={mdiLink} aria-label="Copiar o link desta demanda" title="Copiar o link desta demanda para colar numa mensagem ou e-mail" onClick={() => copiarLinkDoRegistroComAviso('engenharia', 'projeto', aberta.id, 'da demanda')} />
             </div>
             <div className="acn-modal-corpo">
+              {avisoSolta && <Faixa tom="info" acao={<Botao pequeno variante="discreto" onClick={() => setAvisoSolta('')}>Entendi</Botao>}>{avisoSolta}</Faixa>}
               <DemandaDevCard demanda={aberta} onAtualizado={carregar} currentUser={currentUser} />
             </div>
             <div className="acn-modal-rodape">
-              <Botao onClick={() => setAbertaId(null)}>Fechar</Botao>
+              <Botao onClick={() => { setAvisoSolta(''); setAbertaId(null); }}>Fechar</Botao>
             </div>
           </div>
         </div>

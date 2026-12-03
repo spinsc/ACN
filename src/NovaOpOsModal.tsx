@@ -20,7 +20,8 @@ import { dividirValorEmUnidades } from './AcnTabShared';
 import { ORIGENS, origemDeOportunidade } from './OrigemVenda';
 import { GruposLoteMisto, grupoInicial, validarGrupos, unidadesDosGrupos, LETRA, type GrupoLote } from './LoteMisto';
 import { ItensVendidosEditor, itensQueParecemTotalDoLote } from './OpItens';
-import { itensPreenchidos } from './DemandaItens';
+import { itensPreenchidos, type ItemDemanda } from './DemandaItens';
+import { conferirCodigosDosItens, fraseItensSemCodigo } from './ItensComCodigo';
 import { hojeISO, Botao } from './Interface';
 import { CampoTelefone } from './CampoTelefone';
 import { lerValorDigitado } from './LerValor';
@@ -253,8 +254,8 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
 
   // O formulário se adapta ao tipo de venda: adaptação precisa do veículo, envio
   // nem sempre. Quem decide é a Administração (Etapa 7.2, 28/09/2026).
-  // 'oculto' = só o modelo em texto livre; nos outros, só o select de veículo —
-  // os dois juntos são a mesma informação pedida duas vezes.
+  // 'oculto' = a venda não leva veículo (só aviso, 03/12/2026: o modelo digitado à mão saiu); nos outros, o select de
+  // veículo do catálogo, de onde vem o modelo — os dois juntos eram a mesma informação pedida duas vezes.
   // Exceção (01/12/2026): no tipo Rádio o veículo é sempre opcional, qualquer que seja o fluxo (`modoDoVeiculoDoTipo`).
   const [modoVeiculoDoFluxo, setModoVeiculo] = useState('opcional');
   // 7.x (14/10/2026): se a leitura da regra do veículo falhasse, ela voltava "opcional" em silêncio e a OP saía sem o veículo que a Administração exige; agora a falha aparece e barra o salvar até dar certo
@@ -280,6 +281,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   const precisaFrete = terminaEmEnvio(fluxoEf);
 
   const [salvando, setSalvando] = useState(false);
+  const itensDaVendaRef = useRef<ItemDemanda[] | null>(null);   // 03/12/2026: os itens vendidos já ligados ao cadastro pela conferência de código, para a OP gravar o vínculo
   const salvandoRef = useRef(false);   // 7.x (14/10/2026): trava o clique duplo em "Criar" — a conferência do CEP e a do número demoram, e o botão só desabilita depois delas
   const [erro, setErro]       = useState('');
   // Pedido de venda: com PV, a OP se liga à oportunidade do CRM com aquele número
@@ -553,6 +555,20 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
     if (form.tipo === 'OP' && !loteEhMisto && itensPreenchidos(form.itens_vendidos || []).length === 0) {
       setErro('Informe pelo menos 1 item vendido (o que o PCP vai receber para esta OP).'); return;
     }
+    // 03/12/2026 (pedido do usuário): a formação de preços aceita item sem cadastro, a OP não — todo item vendido precisa de código (ItensComCodigo.ts). O nome é procurado no cadastro
+    // antes de recusar (um único item ativo com aquele nome vale e já vai ligado na OP); o que sobra sem código o comercial aponta. No lote misto vale para os itens de cada grupo.
+    itensDaVendaRef.current = null;
+    if (form.tipo === 'OP') {
+      try {
+        const listas = loteEhMisto ? grupos.map((g) => g.itens || []) : [form.itens_vendidos || []];
+        const conferidas = await Promise.all(listas.map((l) => conferirCodigosDosItens(l as ItemDemanda[])));
+        const nomesSem = [...new Set(conferidas.flatMap((c) => c.semCodigo))];
+        if (nomesSem.length) { setErro(fraseItensSemCodigo(nomesSem)); return; }
+        if (!loteEhMisto) itensDaVendaRef.current = conferidas[0].itens;
+      } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
+        setErro(`Não foi possível conferir se os itens vendidos têm código no cadastro (${e?.message || e}). Tente de novo.`); return;
+      }
+    }
     // Pedido do usuário em 16/10/2026: item que parece o TOTAL do lote (80 num lote de 20 carros) avisa e pede confirmação, porque aqui o item vale por carro
     // e o sistema copia a quantidade digitada em cada OP do lote (aconteceu no lote A1704: 80, 20 e 20 em cada carro). Lote misto tem a lista de cada grupo; não entra.
     if (form.tipo === 'OP' && !loteEhMisto && Number(form.quantidade) > 1 && !soEnvio(fluxoEf)) {
@@ -676,7 +692,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           tipo_servico_terceiro:  !ehVendaEnvio && (form.servico_terceiro || soServicoDeTerceiro) && form.tipos_servico_terceiro.length ? form.tipos_servico_terceiro[0] : null,
           obs_servico_terceiro:   (!ehVendaEnvio && (form.servico_terceiro || soServicoDeTerceiro) && form.tipos_servico_terceiro.includes('Outro')) ? (form.obs_servico_terceiro || null) : null,
           resumo_servicos:        form.resumo_servicos || null,
-          itens_vendidos:         itensPreenchidos(form.itens_vendidos || []),
+          itens_vendidos:         itensDaVendaRef.current ?? itensPreenchidos(form.itens_vendidos || []),
           // as fotos valem para toda unidade do lote: é o mesmo lote de carros
           // que chegou, fotografado na entrada
           fotos_veiculo:          ehVendaEnvio ? [] : (form.fotos_veiculo || []),
@@ -1314,7 +1330,9 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                             setF('veiculos', veiculos);
                           }} />
                       ) : <span />}
-                      <input className="acn-input" placeholder="Modelo" value={v.modelo || ''}
+                      {/* 03/12/2026 (pedido do usuário): o carro vem do veículo do catálogo; o modelo só se ESCREVE no reboque (que tem catálogo próprio) — nos outros ele aparece sozinho ao escolher o veículo */}
+                      <input className="acn-input" placeholder={form.tipo_projeto === 'Reboque' ? 'Modelo' : 'Modelo (vem do veículo)'} value={v.modelo || ''}
+                        readOnly={form.tipo_projeto !== 'Reboque'}
                         onChange={e => {
                           const veiculos = [...(form.veiculos||[])];
                           veiculos[i] = { ...veiculos[i], modelo: e.target.value };
@@ -1408,9 +1426,8 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                           if (v) setF('modelo', v.nome_exibicao);
                         }} />
                     ) : (
-                      <input className="acn-input acn-nop-w"
-                        placeholder="Modelo (opcional)"
-                        value={form.modelo} onChange={e => setF('modelo', e.target.value)} />
+                      /* 03/12/2026 (pedido do usuário): modelo digitado à mão saiu; o carro só entra pelo veículo do catálogo. Este tipo de venda está configurado, na Administração, para NÃO levar veículo */
+                      <div className="acn-ajuda">Este tipo de venda não leva veículo.</div>
                     )
                   )}
                 </div>

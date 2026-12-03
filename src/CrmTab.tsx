@@ -64,6 +64,9 @@ import { QuadroOpsExcluidas } from './OpsExcluidas';
 import { renomearOpl } from './RenomearOpl';
 import { origemDeOportunidade } from './OrigemVenda';
 import { camposQueFaltam, listaEmTexto } from './OpObrigatorios';
+import { RespostasEmLote } from './RespostasEmLote';
+import { podeResponderSemVeiculo, EVENTO_RESPOSTAS_SALVAS } from './PerguntasDaOpComercial';
+import { perguntasSemRespostaDaOp } from './CalculoDaEstrutura';
 import { conferirCepAntesDeSalvar, cepParaGravar, soDigitosCep } from './Cep';
 import { GruposLoteMisto, grupoInicial, validarGrupos, unidadesDosGrupos, type GrupoLote } from './LoteMisto';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
@@ -373,6 +376,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     return () => { vivo = false; };
   }, [resumoLoteBase]);
   const [oplEditando, setOplEditando]   = useState<Opl | null>(null);   // OPL sendo editada
+  const [oplPerguntas, setOplPerguntas] = useState<Opl | null>(null);   // OP cujas perguntas sobre o carro o Comercial está respondendo (03/12/2026)
   const [oplAcomp, setOplAcomp]         = useState<Opl | null>(null);   // OPL com acompanhamento aberto
   const [oplFormEdit, setOplFormEdit]   = useState<FormDoCard>({});
   const [oplSalvando, setOplSalvando]   = useState(false);
@@ -1155,6 +1159,25 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     setOplEditando(completa);
   };
 
+  /** Abre a janela de perguntas sobre o carro de uma OP (03/12/2026, pedido do usuário). Lê a OP do banco na hora (a lista não traz os itens vendidos).
+   *  `soSeHouver`: usado logo depois de a OP nascer em Empenhado, só abre se há pergunta sem resposta (nunca abre uma janela vazia); pelo botão da lista abre sempre, e a própria janela
+   *  explica quando não há o que responder. Leitura recusada nunca vale como "sem perguntas": o botão avisa; no automático a faixa da "Editar OP" repete o aviso. */
+  const abrirPerguntasDaOpl = async (id: string, soSeHouver = false) => {
+    const { data: lida, error } = await supabase.from('oples')
+      .select('id,opl,status_geral,tipo_projeto,itens_vendidos,veiculo_id,bom_itens').eq('id', id).maybeSingle();
+    if (error || !lida) {
+      if (!soSeHouver) mostrarAviso(`Não foi possível abrir as perguntas\n${error?.message || 'A OP não foi encontrada: atualize a tela.'}`, 'erro');
+      return;
+    }
+    if (soSeHouver) {
+      try {
+        const faltam = await perguntasSemRespostaDaOp(lida, { aceitaSemVeiculo: podeResponderSemVeiculo(lida.tipo_projeto) });
+        if (!(faltam > 0)) return;
+      } catch { return; }
+    }
+    setOplPerguntas(lida as unknown as Opl);
+  };
+
   const salvarOplEdit = umaVez('salvar-opl-edit', async () => {
     if (!oplEditando) return;
     // R17 (13/10/2026): o CEP de entrega que a pessoa mexeu precisa ser válido (a conferência da embalagem); o que já estava gravado e não mudou não trava a edição
@@ -1932,16 +1955,19 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     let oplCriada: string|null = null;
     let avisoOp: { tom: 'atencao'|'erro'; texto: string }|null = null;
     let faltamOp: string[] = [];
+    let idOpCriada: string | undefined;
     if (entrouEmVencidoAgora && formOp.empresa_vencedora) {
       const r = await criarOpAutomatica({ ...formOp, id: modalAbrir.id }, formOp.empresa_vencedora);
       oplCriada = r.opl;
       avisoOp = r.aviso;
       faltamOp = r.faltam || [];
+      idOpCriada = r.id;
     }
     setSalvando(false);
     await load(true);
     if (oplCriada) {
       avisarOpCriadaSozinha(oplCriada, faltamOp);
+      await abrirEdicaoDaOpRecemCriada(idOpCriada, faltamOp);
     } else if (avisoOp) {
       mostrarAviso(avisoOp.texto, avisoOp.tom);
     }
@@ -1999,7 +2025,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // OP vinculada, não há aviso: é o esperado, não uma falha.
   // O tom vai explícito porque o Feedback adivinha pelo texto, e "não foi
   // criada" casa com "criad" e sairia verde, como se tivesse dado certo.
-  const criarOpAutomatica = async (op: FormDoCard & { id: string }, empresa: 'ACN'|'DETECH'): Promise<{ opl: string|null; aviso: { tom: 'atencao'|'erro'; texto: string }|null; faltam?: string[] }> => {
+  const criarOpAutomatica = async (op: FormDoCard & { id: string }, empresa: 'ACN'|'DETECH'): Promise<{ opl: string|null; aviso: { tom: 'atencao'|'erro'; texto: string }|null; faltam?: string[]; id?: string }> => {
     if (!op.numero_pv) {
       return { opl: null, aviso: { tom: 'atencao', texto: 'A OP não foi criada sozinha\nEsta oportunidade não tem PV atribuído, então não deu para gerar o número. Use "Lançar OP" no menu do card.' } };
     }
@@ -2022,7 +2048,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const moldeOp = {
       opl:                   baseOpl,
       itens_vendidos:        itensVendidos || [],
-      modelo:                op.titulo,
+      // 03/12/2026 (pedido do usuário): o modelo NÃO é mais o título do card (texto solto que a Estrutura e a BOM não enxergavam); o carro entra pelo veículo do catálogo,
+      // escolhido pelo Comercial em "Editar", e o modelo é preenchido por ele
+      modelo:                null,
       valor_total:           op.valor_registrado ?? null,
       cliente_nome:          op.orgao || op.titulo,
       responsavel_comercial: op.responsavel_nome || null,
@@ -2067,7 +2095,15 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         if (errLogNasce) console.error('Histórico da OP automática incompleta não gravado:', errLogNasce);
       }
     }
-    return { opl: baseOpl, aviso: null, faltam };
+    return { opl: baseOpl, aviso: null, faltam, id: novaOp?.id };
+  };
+
+  // 03/12/2026 (pedido do usuário): a OP que nasce em Empenhado e volta ao Comercial por falta de dados abre NA HORA a janela "Editar OP" (veículo do catálogo e o resto) e, por cima
+  // dela, as perguntas dos itens vendidos. Antes só saía um aviso e a pessoa tinha de procurar a OP na lista. OP que já seguiu ao PCP não abre nada.
+  const abrirEdicaoDaOpRecemCriada = async (id: string | undefined, faltam: string[]) => {
+    if (!id || !faltam.length) return;
+    await abrirEdicaoOpl({ id } as Opl);
+    await abrirPerguntasDaOpl(id, true);
   };
 
   // O que dizer a quem acabou de mover o card para Vencido: a OP foi para o PCP, ou nasceu devolvida ao Comercial por falta de campo obrigatório (R1, 13/10/2026).
@@ -2225,10 +2261,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     }
     // OP nasce sozinha, já numerada a partir do PV (A/D+PV+.+MMAA)
     // e entra direto no fluxo normal — sem precisar de "Lançar OP" manual.
-    const { opl: oplCriada, aviso, faltam } = await criarOpAutomatica(opVenc, emp);
+    const { opl: oplCriada, aviso, faltam, id: idOpCriada } = await criarOpAutomatica(opVenc, emp);
     await load();
     if (oplCriada) {
       avisarOpCriadaSozinha(oplCriada, faltam || []);
+      await abrirEdicaoDaOpRecemCriada(idOpCriada, faltam || []);
     } else if (aviso) {
       mostrarAviso(aviso.texto, aviso.tom);
     }
@@ -3447,7 +3484,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           // acabado de completá-los em "Editar"). O Fiscal não passa por esta conferência: a OP dele já passou pelo PCP há tempos.
           if (d.setor === 'PCP') {
             const { data: fresca, error: errFresca } = await supabase.from('oples')
-              .select('fluxo_entrega,tipo_projeto,origem_venda,itens_vendidos,frete_responsavel,veiculo_id,destino_cep,destino_cidade,destino_uf,destino_logradouro,destino_numero,destino_bairro,destino_complemento,destino_destinatario,destino_telefone').eq('id', o.id).maybeSingle();
+              .select('id,status_geral,fluxo_entrega,tipo_projeto,origem_venda,itens_vendidos,frete_responsavel,veiculo_id,destino_cep,destino_cidade,destino_uf,destino_logradouro,destino_numero,destino_bairro,destino_complemento,destino_destinatario,destino_telefone').eq('id', o.id).maybeSingle();
             if (errFresca || !fresca) { mostrarAviso(`Não deu para conferir os dados da OP ${o.opl} antes de reenviar\n${errFresca?.message || 'OP não encontrada'}`, 'erro'); return; }
             const faltam = await camposQueFaltam(fresca);
             if (faltam.length) {
@@ -3777,6 +3814,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                 {o.status_geral === 'Faturado e Disponivel para Entrega' && (
                                   <Botao pequeno variante="primario" icone={mdiCheckCircleOutline} onClick={() => { setModalEntregaLote([o]); setNomeRecebeuLote(''); }}>
                                     CONFIRMAR ENTREGA
+                                  </Botao>
+                                )}
+                                {/* 03/12/2026: botão claro para a OP devolvida ao Comercial responder as perguntas sobre o carro; vermelho quando a devolução cita as perguntas */}
+                                {o.status_geral === 'Devolvida Comercial' && (
+                                  <Botao pequeno icone={mdiCar} variante={/pergunta/i.test(String(o.obs_devolucao || '')) ? 'primario' : undefined}
+                                    title="Responder as perguntas sobre o carro, de acordo com os itens vendidos" onClick={() => abrirPerguntasDaOpl(String(o.id))}>
+                                    RESPONDER PERGUNTAS
                                   </Botao>
                                 )}
                                 <Botao pequeno icone={mdiPencilOutline} title="Editar todos os dados desta OP" onClick={() => abrirEdicaoOpl(o)}>
@@ -5249,6 +5293,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           fetchOplsEmAberto();
         } : null}
       />
+    )}
+
+    {/* Perguntas sobre o carro da OP (03/12/2026): abre sozinha por cima da "Editar OP" quando a OP nasce em Empenhado, ou pelo botão "RESPONDER PERGUNTAS" da lista */}
+    {oplPerguntas && (
+      <RespostasEmLote ops={[oplPerguntas]} currentUser={currentUser} aceitaSemVeiculo={podeResponderSemVeiculo(oplPerguntas.tipo_projeto)}
+        onClose={() => setOplPerguntas(null)} onSalvo={() => { fetchOplsEmAberto(); window.dispatchEvent(new Event(EVENTO_RESPOSTAS_SALVAS)); }} />
     )}
 
     {/* ── Modal Acompanhamentos/Notas OPL ── */}

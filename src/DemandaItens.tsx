@@ -156,7 +156,7 @@ export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categor
 }
 
 // ── Editor da lista de itens ─────────────────────────────────────────────────
-export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categoriaPreferida = '', dica = '', comValor = false, comFornecedor = false, comSetor = false, setorPadrao = 'Almoxarifado', semRemover = false }: { itens: ItemDemanda[]; onChange: (v: ItemDemanda[]) => void; titulo?: string; categoriaPreferida?: string; dica?: string; comValor?: boolean; comFornecedor?: boolean; comSetor?: boolean; setorPadrao?: string; semRemover?: boolean }) {
+export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categoriaPreferida = '', dica = '', comValor = false, comFornecedor = false, comSetor = false, setorPadrao = 'Almoxarifado', semRemover = false, exigirCodigo = false }: { itens: ItemDemanda[]; onChange: (v: ItemDemanda[]) => void; titulo?: string; categoriaPreferida?: string; dica?: string; comValor?: boolean; comFornecedor?: boolean; comSetor?: boolean; setorPadrao?: string; semRemover?: boolean; exigirCodigo?: boolean }) {
   const [abertos, setAbertos] = useState<Record<number, boolean>>({});
   const set = (i: number, patch: Partial<ItemDemanda>) => onChange(itens.map((x, j) => j === i ? { ...x, ...patch } : x));
   // Telecom, T2 (22/10/2026): escolher um item do cadastro traz o "Quem separa" dele; sem marca no cadastro a linha volta a valer o padrão da venda (e some a marca do item anterior da linha)
@@ -211,6 +211,12 @@ export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categori
               <div className="acn-dmi-forn">
                 <input value={it.fornecedor_sugerido || ''} onChange={e => set(i, { fornecedor_sugerido: e.target.value })} placeholder="Fornecedor sugerido (opcional)" aria-label="Fornecedor sugerido do item" className="acn-input" />
                 <input value={it.link_url || ''} onChange={e => set(i, { link_url: e.target.value })} placeholder="Link do produto (opcional)" aria-label="Link do item" className="acn-input" />
+              </div>
+            )}
+            {/* 03/12/2026 (pedido do usuário): na OP o item vendido precisa de código no cadastro; a linha só com o nome digitado é marcada em vermelho (alerta é vermelho) até alguém escolher o item da lista */}
+            {exigirCodigo && String(it.nome || '').trim() && !it.item_id && !it.produto_id && (
+              <div className="acn-dmi-sem-codigo" role="alert" data-teste="item-sem-codigo">
+                Sem código no cadastro: escolha o item na lista que aparece ao digitar (por nome ou código). Ao criar a OP, o nome digitado é procurado no cadastro; se não achar, a OP não é criada.
               </div>
             )}
             {(it.produto_codigo || it.estrutura?.length! > 0) && (
