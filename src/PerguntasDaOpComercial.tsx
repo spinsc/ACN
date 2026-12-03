@@ -13,8 +13,16 @@ import { lerBaseDaEstrutura, respostasSalvasDaOp, calcularDaEstrutura, STATUS_AN
 import { perguntasPendentes } from './ConfigEstrutura';
 import { RespostasEmLote } from './RespostasEmLote';
 import { Botao, Faixa } from './Interface';
+import { TIPO_VENDA_ENVIO } from './FluxoEntrega';
+import { ehTipoRadio } from './RadioSemVeiculo';
 import type { Opl } from './OpTipo';
 import type { UsuarioLogado } from './UsuarioLogado';
+
+/** Onde o veículo do catálogo é exigido (tudo menos Rádio e Venda para Envio) as perguntas já se respondem na hora, sem veículo. */
+export const podeResponderSemVeiculo = (tipoProjeto: unknown) => tipoProjeto !== TIPO_VENDA_ENVIO && !ehTipoRadio(tipoProjeto);
+
+/** Disparado quando as respostas são gravadas por outra janela (a de perguntas aberta por cima da "Editar OP"): a faixa daqui relê a contagem. */
+export const EVENTO_RESPOSTAS_SALVAS = 'acn:respostas-da-op-salvas';
 
 type Estado = { opId: string; aplicavel: boolean; semVeiculo?: boolean; temConjunto?: boolean; total?: number; faltam?: number };
 
@@ -24,13 +32,21 @@ export function PerguntasDaOpComercial({ opl, veiculoDoFormulario, currentUser }
   const [abrindo, setAbrindo] = useState(false);
   const [tick, setTick] = useState(0);
   const antesDoAlmox = !opl?.status_geral || STATUS_ANTES_DO_ALMOX.includes(opl.status_geral);
+  // 03/12/2026: onde o veículo é exigido, as perguntas já se respondem sem ele (dependem só dos itens vendidos); no Rádio e na Venda para Envio, onde ele é opcional ou não existe, vale a regra de antes
+  const respondeSemVeiculo = podeResponderSemVeiculo(opl?.tipo_projeto);
+
+  useEffect(() => {
+    const reler = () => setTick((t) => t + 1);
+    window.addEventListener(EVENTO_RESPOSTAS_SALVAS, reler);
+    return () => window.removeEventListener(EVENTO_RESPOSTAS_SALVAS, reler);
+  }, []);
 
   useEffect(() => {
     if (!antesDoAlmox) return;
     let vivo = true;
     (async () => {
       try {
-        const base = await lerBaseDaEstrutura(opl);
+        const base = await lerBaseDaEstrutura(opl, { aceitaSemVeiculo: respondeSemVeiculo });
         if (!base.aplicavel) { if (vivo) { setEstado({ opId: String(opl.id), aplicavel: false, semVeiculo: !!base.semVeiculo, temConjunto: !!base.temConjunto }); setFalha(''); } return; }
         const salvas = await respostasSalvasDaOp(opl.id);
         const { respostas } = calcularDaEstrutura(base, salvas);
@@ -74,17 +90,19 @@ export function PerguntasDaOpComercial({ opl, veiculoDoFormulario, currentUser }
   if (!atual.total) return null;
 
   const veiculoMudou = !!veiculoDoFormulario && veiculoDoFormulario !== opl.veiculo_id;
+  const semVeiculoAinda = !opl.veiculo_id && !veiculoDoFormulario;
   return (
     <div className="acn-rsp-aviso" data-teste="perguntas-comercial">
       <Faixa tom={atual.faltam ? 'erro' : 'ok'}
-        acao={veiculoMudou ? undefined : <Botao pequeno variante={atual.faltam ? 'primario' : 'secundario'} onClick={() => setAbrindo(true)}>Responder as perguntas sobre o carro</Botao>}>
+        acao={veiculoMudou ? undefined : <Botao pequeno variante={atual.faltam ? 'primario' : 'secundario'} onClick={() => setAbrindo(true)}>{atual.faltam ? 'RESPONDER PERGUNTAS' : 'Rever as respostas'}</Botao>}>
         {atual.faltam
           ? `Faltam ${atual.faltam} de ${atual.total} resposta(s) sobre o carro. A OP só segue ao PCP com tudo respondido.`
           : `As ${atual.total} pergunta(s) sobre o carro estão respondidas.`}
+        {semVeiculoAinda && ' Escolha também o veículo do catálogo (campo "Veículo (catálogo)" abaixo) e salve: sem ele a OP não segue ao PCP.'}
         {veiculoMudou && ' Você trocou o veículo: salve a OP primeiro, depois responda.'}
       </Faixa>
       {abrindo && (
-        <RespostasEmLote ops={[opl]} currentUser={currentUser}
+        <RespostasEmLote ops={[opl]} currentUser={currentUser} aceitaSemVeiculo={respondeSemVeiculo}
           onClose={() => setAbrindo(false)} onSalvo={() => setTick((t) => t + 1)} />
       )}
     </div>
