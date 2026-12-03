@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { tokenAtual, aoMudarCracha } from './SessaoBanco';
 import { registrarResposta, registrarFalhaDeRede, vigiarPedido, configurarSonda } from './Conexao';
+import type { Livre } from './LivreTipos';
 
 const ENDERECO_DO_BANCO = 'https://qgemelnuqdilnggxmrdw.supabase.co';
 
@@ -25,7 +26,7 @@ export const supabase = createClient(
     // 22/10/2026: se o banco recusar por "JWT expired" (relógio do computador fora de hora, aba parada, crachá vencido no meio de uma chamada), renova o crachá e repete a
     // chamada UMA vez. A recusa acontece antes de qualquer gravação, então repetir é seguro mesmo em escrita.
     global: {
-      fetch: async (entrada: any, opcoes?: any) => {
+      fetch: async (entrada: any, opcoes?: Livre) => {
         // 26/11/2026 (B4 do plano de migração): cada resposta e cada falha de rede avisam a faixa de conexão (Conexao.ts); o pedido em si não muda
         const desligarVigia = vigiarPedido();
         let r: Response;

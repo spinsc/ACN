@@ -26,16 +26,17 @@ import { mdiPlus, mdiCheck, mdiTrashCanOutline } from '@mdi/js';
 import { FluxoDoGrupo } from './FluxoMistoTela';
 import { destinoVazio } from './FluxoMisto';
 import { CampoMoeda } from './CampoMoeda';
+import type { Livre } from './LivreTipos';
 
 // `fluxo` e `destino` só existem quando a venda é de FLUXO MISTO (26/10/2026, PLANO_FLUXO_MISTO.md): cada grupo escolhe o seu fluxo de entrega e, se ele termina em envio, o seu destino e frete.
-export type GrupoLote = { qtd: number; servicos: string; valor: string; itens: any[]; fluxo?: string; destino?: any };
+export type GrupoLote = { qtd: number; servicos: string; valor: string; itens: any[]; fluxo?: string; destino?: Livre };
 
 export const LETRA = (i: number) => String.fromCharCode(65 + (i % 26));
 
-export const grupoInicial = (quantidade: number, servicos = '', itens: any[] = []): GrupoLote[] =>
+export const grupoInicial = (quantidade: number, servicos = '', itens: Livre[] = []): GrupoLote[] =>
   [{ qtd: Math.max(1, quantidade || 1), servicos, valor: '', itens }];
 
-const parseValor = (v: any): number | null => {
+const parseValor = (v: unknown): number | null => {
   const s = String(v ?? '').trim();
   if (!s) return null;
   // 24/11/2026: o campo de dinheiro entrega "1500.5" (ponto decimal); tirar todos os pontos, como se fazia, leria 15005. A regra única é a do lerValorDigitado.
@@ -58,10 +59,10 @@ export function validarGrupos(grupos: GrupoLote[], quantidade: number): string |
 }
 
 /** Uma entrada por unidade, na ordem /01../NN. `valor` só vem se todos os grupos informaram. */
-export function unidadesDosGrupos(grupos: GrupoLote[]): { grupo: number; servicos: string; valor: number | null; itens: any[] }[] {
+export function unidadesDosGrupos(grupos: GrupoLote[]): { grupo: number; servicos: string; valor: number | null; itens: Livre[] }[] {
   // (a ordem das unidades é a dos grupos: a unidade i pertence ao grupo `grupo` — é por ele que o fluxo misto acha o fluxo e o destino da OP /NN)
   const todosComValor = grupos.every(g => parseValor(g.valor) != null);
-  const out: { grupo: number; servicos: string; valor: number | null; itens: any[] }[] = [];
+  const out: { grupo: number; servicos: string; valor: number | null; itens: Livre[] }[] = [];
   grupos.forEach((g, i) => {
     for (let k = 0; k < (Number(g.qtd) || 0); k++) {
       out.push({ grupo: i, servicos: g.servicos.trim(), valor: todosComValor ? parseValor(g.valor) : null, itens: itensPreenchidos(g.itens || []) });
@@ -75,7 +76,7 @@ export function GruposLoteMisto({ quantidade, grupos, onChange, compacto = false
   crmId?: string | null; licitacaoId?: string | null; fluxoMisto?: boolean;
 }) {
   const soma = grupos.reduce((s, g) => s + (Number(g.qtd) || 0), 0);
-  const set = (i: number, k: keyof GrupoLote, v: any) => onChange(grupos.map((g, j) => j === i ? { ...g, [k]: v } : g));
+  const set = (i: number, k: keyof GrupoLote, v: unknown) => onChange(grupos.map((g, j) => j === i ? { ...g, [k]: v } : g));
   let inicio = 1;
   // 12e52 (09/10/2026): só aparência — o roxo dos grupos mora no design.css (--acn-lot-cor, mais claro no tema escuro) e o tamanho
   // do texto do modo compacto passou para uma classe (antes era uma conta de fonte dentro do JSX)

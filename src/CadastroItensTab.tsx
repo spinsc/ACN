@@ -15,6 +15,7 @@ import FiscalItemCampos from './FiscalItemCampos';
 import { podeEditarCadastroFiscal } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ItemCadastro } from './DominioTipos';
+import type { Livre } from './LivreTipos';
 
 // ─── Constantes ──────────────────────────────────────────────────────────────
 const MOEDAS   = ['REAL', 'USD', 'EUR'];
@@ -24,7 +25,7 @@ const CATEGORIAS_DEFAULT = [
   'Estrutural', 'Chicote', 'Acessório', 'Consumível', 'Serviço', 'Outro',
 ];
 
-const ITEM_VAZIO: Record<string, any> = {
+const ITEM_VAZIO: Record<string, unknown> = {
   codigo: '', nome: '', descricao: '', unidade: 'UN', categoria: '',
   ncm: '', marca: '', fornecedor: '', moeda: 'REAL', custo_unit: 0, compra_multiplo: 1, custo_embalagem: null,
   ipi_pct: 0, st_pct: 0, difal_pct: 0, imposto_pct: 16,   // DIFAL começa zerado (depende do destino da venda)
@@ -101,7 +102,7 @@ MAPA_IMPORT[normalizarCabecalho('Custo Unit.')]  = 'custo_unit';
 MAPA_IMPORT[normalizarCabecalho('Custo Unitario')] = 'custo_unit';
 
 function itemParaLinhaExport(it: any) {
-  const linha: Record<string, any> = {};
+  const linha: Record<string, string> = {};
   TEMPLATE_COLS.forEach(c => {
     if (c.key === 'ativo') { linha[c.label] = it.ativo ? 'Sim' : 'Não'; return; }
     linha[c.label] = it[c.key] ?? '';
@@ -122,12 +123,12 @@ function exportarItens(itens: unknown[], nomeArquivo: string) {
 // O item "CONJUNTO ELETRICO" puro (código 1687, o gatilho) NÃO casa: exige algo depois do nome.
 const CONJUNTO_POR_PEDIDO = /^(copia de\s+)?conjunto\s+el[eé]trico\s+\S/i;
 
-function parseValorBool(v: any) {
+function parseValorBool(v: unknown) {
   const s = String(v ?? '').trim().toLowerCase();
   return !(s === 'não' || s === 'nao' || s === 'n' || s === 'false' || s === '0' || s === 'inativo');
 }
 
-function parseNumero(v: any) {
+function parseNumero(v: unknown) {
   if (v === '' || v == null) return 0;
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
   // Texto (CSV/TXT, célula formatada como texto): aceita "R$ 1.234,56", "16%",
@@ -146,10 +147,10 @@ function parseNumero(v: any) {
 async function lerArquivoItens(file: File): Promise<any[]> {
   const wb = await lerPlanilha(file);
   const aba = primeiraAbaComDados(wb);
-  const linhas: any[] = aba ? XLSX.utils.sheet_to_json(aba, { defval: '' }) : [];
+  const linhas: Livre[] = aba ? XLSX.utils.sheet_to_json(aba, { defval: '' }) : [];
 
   return linhas.map(linha => {
-    const item: any = { codigo: null, nome: '', unidade: 'UN', moeda: 'REAL', ativo: true };
+    const item: Livre = { codigo: null, nome: '', unidade: 'UN', moeda: 'REAL', ativo: true };
     for (const [cabecalho, valor] of Object.entries(linha)) {
       const chave = MAPA_IMPORT[normalizarCabecalho(cabecalho)];
       if (!chave) continue;
@@ -188,7 +189,7 @@ const Row = ({ children }: { children: React.ReactNode }) => (
 
 // o peso de cada campo na linha (o `flex` de antes) vira classe; 1 é o padrão e não leva nenhuma
 const PESO_DO_CAMPO: Record<number, string> = { 0.4: 'f04', 0.5: 'f05', 1.2: 'f12', 1.3: 'f13', 2: 'f2', 3: 'f3' };
-const Field = ({ label, flex = 1, children }: any) => (
+const Field = ({ label, flex = 1, children }: Livre) => (
   <div className={'acn-cit-campo' + (PESO_DO_CAMPO[flex] ? ' ' + PESO_DO_CAMPO[flex] : '')}>
     <span className="acn-cit-lbl">{label}</span>
     {children}
@@ -198,7 +199,7 @@ const Field = ({ label, flex = 1, children }: any) => (
 function ItemModal({
   item, onSave, onClose, categorias, currentUser,
 }: {
-  item: any; onSave: (data: any) => void; onClose: () => void;
+  item: any; onSave: (data: unknown) => void; onClose: () => void;
   categorias: string[]; currentUser: UsuarioLogado;
 }) {
   const [form, setForm] = useState<any>({ ...ITEM_VAZIO, ...item });
@@ -207,7 +208,7 @@ function ItemModal({
   const fundoRef = useRef(false);
   const isEdit = !!item?.id;
 
-  const set = (k: string, v: any) => { setAlterado(true); setForm((p: any) => ({ ...p, [k]: v })); };
+  const set = (k: string, v: unknown) => { setAlterado(true); setForm((p: Livre) => ({ ...p, [k]: v })); };
 
   // fechar sem salvar: com alteração pendente, pergunta antes de descartar
   const fechar = async () => {
@@ -591,7 +592,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
     // Supabase limita a 1000 linhas por requisição — pagina até esgotar (necessário desde a importação em massa que passou de 4.000 itens).
     // 7.x (22/10/2026): a ordem leva o `id` como desempate — ordenando por marca, categoria ou fornecedor (milhares de linhas iguais) um item podia aparecer em
     // dois blocos de 1.000 ou em nenhum — e a leitura recusada deixou de valer como "acabou a lista".
-    let lista: any[];
+    let lista: Livre[];
     try {
       lista = await lerPaginado(() => supabase.from('cadastro_itens').select('*')
         .order(ordenar.col, { ascending: ordenar.dir === 'asc' }).order('id'));

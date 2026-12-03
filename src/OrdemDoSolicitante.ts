@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // ─────────────────────────────────────────────────────────────────────────────
 // ORDEM IMPRESSA PARA QUEM SOLICITOU (pedido do usuário em 29/10/2026)
 //
@@ -7,15 +8,15 @@
 // O papel não leva valores nem histórico: é o que o setor precisa para executar. A OC oficial com fornecedor e valor continua sendo a do Compras.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const esc = (v: any) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
-const dataHora = (v: any) => v ? new Date(v).toLocaleString('pt-BR') : '—';
-const dia = (v: any) => v ? new Date(String(v).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
+const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+const dataHora = (v: string) => v ? new Date(v).toLocaleString('pt-BR') : '—';
+const dia = (v: unknown) => v ? new Date(String(v).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
 
 const SETORES_DE_FABRICACAO = ['serralheria', 'chicotes'];
-const semAcento = (t: any) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const semAcento = (t: unknown) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 /** O nome do papel, pelo destino da solicitação. */
-export function tituloDaOrdem(item: any): string {
+export function tituloDaOrdem(item: Livre): string {
   if (item?.tipo === 'compra') return item?.bruto?.numero_oc ? 'Ordem de Compra' : 'Solicitação de Compra';
   const setor = semAcento(item?.para);
   if (SETORES_DE_FABRICACAO.some(s => setor.startsWith(s))) return 'Ordem de Fabricação';
@@ -24,13 +25,13 @@ export function tituloDaOrdem(item: any): string {
 }
 
 /** Só pedido de compra e demanda para setor têm papel; a análise de Licitações/CRM não. */
-export const temOrdemParaImprimir = (item: any) => item?.tipo === 'compra' || item?.tipo === 'demanda';
+export const temOrdemParaImprimir = (item: Livre) => item?.tipo === 'compra' || item?.tipo === 'demanda';
 
 /** O HTML do papel (separado da janela para poder ser conferido sem abrir nada). */
 export function htmlDaOrdem(item: any, solicitante = '', agora: Date = new Date()): string {
   const b = item?.bruto || {};
   const titulo = tituloDaOrdem(item);
-  const itens = (Array.isArray(b.itens) ? b.itens : []).filter((x: any) => String(x?.nome || '').trim());
+  const itens = (Array.isArray(b.itens) ? b.itens : []).filter((x: Livre) => String(x?.nome || '').trim());
   const descricao = String(item?.tipo === 'compra' ? b.descricao_material : b.descricao || '').replace(/^\[AJUSTE\]\s*/, '').trim();
   const op = b.numero_opl || b.opl || '';
   const campos: Array<[string, unknown]> = item?.tipo === 'compra' ? [
@@ -44,7 +45,7 @@ export function htmlDaOrdem(item: any, solicitante = '', agora: Date = new Date(
   ];
   const linhasCampos = campos.filter(([, v]) => String(v ?? '').trim() && v !== '—')
     .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
-  const linhasItens = itens.map((x: any, i: number) => `
+  const linhasItens = itens.map((x: Livre, i: number) => `
         <tr><td class="c">${i + 1}</td><td>${esc(x.nome)}${x.descricao ? `<div class="desc">${esc(x.descricao)}</div>` : ''}</td><td class="q">${esc(x.quantidade || 1)}</td></tr>`).join('');
   return `<html><head><meta charset="utf-8"><title>${esc(titulo)} — ${esc(item?.numero || item?.titulo)}</title>
     <style>

@@ -9,6 +9,7 @@ import { prontidaoDaOp, oQueAsOpsCitam } from './FiscalProntidao';
 import { canceladas, situacaoDaNota, notasDaOp, numerosDaNotaDaOp, ROTULO_DA_SITUACAO, soDigitos } from './FiscalArquivo';
 import { podeVerArquivoFiscal } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 const ROTULO_DO_GRUPO: Record<string, string> = { empresa: 'Empresa', cliente: 'Cliente', item: 'Item' };
 const FAMILIA_DA_SITUACAO: Record<string, Familia> = { emitida: 'ok', cancelada: 'neutro', sem_protocolo: 'atencao', rejeitada: 'erro' };
@@ -22,7 +23,7 @@ export function useProntidaoDasOps(ops: any) {
   const [tentativa, setTentativa] = useState(0);
   const chave = useMemo(() => {
     const c = oQueAsOpsCitam(ops || []);
-    return [(ops || []).map((o: any) => o.id).sort().join(','), c.itemIds.slice().sort().join(','), c.nomes.slice().sort().join(',')].join('|');
+    return [(ops || []).map((o: Livre) => o.id).sort().join(','), c.itemIds.slice().sort().join(','), c.nomes.slice().sort().join(',')].join('|');
   }, [ops]);
   useEffect(() => {
     if (!(ops || []).length) { setEstado({ ctx: null, erro: '', lido: true }); return undefined; }
@@ -48,12 +49,12 @@ export function SeloDoTipoDeNota({ op, catalogo }: { op?: any; catalogo?: any })
 }
 
 /** O selo da linha: verde quando está pronta, âmbar com a conta do que falta. O clique abre o detalhe. */
-export function SeloDaProntidao({ p, onClick }: { p: any; onClick?: any }) {
+export function SeloDaProntidao({ p, onClick }: { p: Livre; onClick?: any }) {
   if (!p) return null;
   const pronta = p.situacao === 'pronta';
   const dica = pronta
     ? 'Cliente, itens e empresa com os dados fiscais completos. Clique para ver o que foi conferido.'
-    : p.pendencias.map((x: any) => `${x.titulo}: ${x.faltas.join(', ')}`).join('\n');
+    : p.pendencias.map((x: Livre) => `${x.titulo}: ${x.faltas.join(', ')}`).join('\n');
   return (
     <Selo familia={pronta ? 'ok' : 'atencao'} ponto={false} title={dica} onClick={onClick}>
       {pronta ? 'Pronta para a nota' : `Faltam dados fiscais (${p.totalDeFaltas})`}
@@ -62,13 +63,13 @@ export function SeloDaProntidao({ p, onClick }: { p: any; onClick?: any }) {
 }
 
 /** O detalhe: o que falta, por empresa, cliente e item, e o que foi conferido. Serve à janela do Faturamento e ao Dossiê. */
-export function DetalheDaProntidao({ p, aoIrAosCadastros }: { p: any; aoIrAosCadastros?: any }) {
+export function DetalheDaProntidao({ p, aoIrAosCadastros }: { p: Livre; aoIrAosCadastros?: any }) {
   if (!p) return null;
   return (
     <div className="acn-fcad-prontidao">
       {p.situacao === 'pronta'
         ? <div className="acn-fcad-achado"><Selo familia="ok" ponto={false}>Pronta</Selo><span>Empresa, cliente e {p.itensConferidos} item(ns) com os dados fiscais completos.</span></div>
-        : p.pendencias.map((x: any, i: number) => (
+        : p.pendencias.map((x: Livre, i: number) => (
           <div key={i} className="acn-fcad-pend">
             <div className="acn-fcad-pend-tit"><Selo familia="neutro" ponto={false}>{ROTULO_DO_GRUPO[x.grupo]}</Selo><strong>{x.titulo}</strong></div>
             <ul className="acn-fcad-lista">{x.faltas.map((f: string) => <li key={f}>{f}</li>)}</ul>
@@ -102,7 +103,7 @@ export function QuadroFiscalDaOp({ op, currentUser }: { op?: any; currentUser: U
   }, [op?.id, op?.numero_nf, temNota, verArquivo, tentativa]);
 
   const p = pront.mapa.get(op?.id);
-  const [cat, setCat] = useState<Record<string, any>>({ lido: false, catalogo: [], erro: '' });
+  const [cat, setCat] = useState<Record<string, unknown>>({ lido: false, catalogo: [], erro: '' });
   useEffect(() => {
     if (!temNota) return undefined;
     let vivo = true;

@@ -9,11 +9,12 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { lerPorCodigo, type LeituraDoRegistro } from './RegistroNoEndereco';
 import type { Instrumento } from './ContratosAtas';
 import type { Json } from './banco/tipos.licitacoes';
+import type { Livre } from './LivreTipos';
 
 export type LeituraDosInstrumentos = { lista: Instrumento[]; erro: string; erroValores: string };
 
 /** Junta o valor global (quando a pessoa o lê) em cada instrumento. `valores` = null: quem chama não pediu o valor; o campo fica `undefined`. */
-function juntarValores(lista: any[], valores: any[] | null): Instrumento[] {
+function juntarValores(lista: Livre[], valores: Livre[] | null): Instrumento[] {
   if (!valores) return lista as Instrumento[];
   const porId = new Map(valores.map(v => [v.instrumento_id, v.valor_global === null || v.valor_global === undefined ? null : Number(v.valor_global)]));
   return lista.map(i => ({ ...i, valor_global: porId.has(i.id) ? porId.get(i.id) : null })) as Instrumento[];
@@ -57,7 +58,7 @@ export type ResultadoDaGravacao = { ok: boolean; id?: string; atualizado_em?: st
 export async function gravarInstrumento(id: string | null, dados: Record<string, unknown>, atualizadoEm: string | null): Promise<ResultadoDaGravacao> {
   const { data, error } = await supabase.rpc('licitacao_instrumento_gravar', { p_id: id as string, p_dados: dados as Json, p_atualizado_em: atualizadoEm as string });
   if (error) return { ok: false, erro: explicarErroDoBanco(error) };
-  const r: any = data;
+  const r: Livre = data;
   if (!r || r.ok !== true) return { ok: false, erro: String(r?.erro || 'O banco não respondeu o que era esperado.'), codigo: r?.codigo, reler: !!r?.reler };
   return { ok: true, id: String(r.id), atualizado_em: String(r.atualizado_em), semMudanca: !!r.sem_mudanca };
 }

@@ -22,10 +22,11 @@ import {
 } from './ContratosAtas';
 import './contratos.css';
 import type { Licitacao } from './DominioTipos';
+import type { Livre } from './LivreTipos';
 
 type Props = {
   /** A licitação de origem (quem cadastra) ou a do instrumento que se edita. */
-  licitacao: any;
+  licitacao: Livre;
   /** Sem ele, cadastra um instrumento novo; com ele, edita. */
   instrumento?: Instrumento | null;
   /** A pessoa vê valores? Só então o valor global aparece e vai ao banco. */

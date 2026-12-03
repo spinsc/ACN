@@ -7,14 +7,15 @@
 // qualquer computador. Aqui ficam só as regras e a gravação; a janela é `AvisoPendenciaSanada.tsx`.
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoGeral as supabase } from './banco';
+import type { Livre } from './LivreTipos';
 
 /** Só avisa o que foi sanado de pouco tempo para cá: o que chegou há semanas não é notícia (e evita um aviso enorme na primeira vez). */
 export const DIAS_DO_AVISO = 7;
 
-const norm = (s: any) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const norm = (s: unknown) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** O texto da compra vem com o pedido e a lista de itens em várias linhas; no aviso vai numa linha só, sem passar de um tamanho legível. */
-export const resumoDoItem = (titulo: any, max = 140): string => {
+export const resumoDoItem = (titulo: unknown, max = 140): string => {
   const t = String(titulo || '').replace(/\s*\n+\s*/g, ' — ').replace(/\s+/g, ' ').trim();
   return t.length > max ? t.slice(0, max - 1).trimEnd() + '…' : t;
 };
@@ -25,7 +26,7 @@ export type PendenciaSanada = {
 };
 
 /** O que o aviso diz, em linguagem de processo. */
-const motivoDe = (p: any): string => {
+const motivoDe = (p: Livre): string => {
   const item = resumoDoItem(p.titulo);
   if (norm(p.setor) === 'compras') return `a compra${p.numero ? ' ' + p.numero : ''} foi recebida: ${item}`;
   return `${p.setor || 'o setor'} concluiu: ${item}`;
@@ -39,7 +40,7 @@ const motivoDe = (p: any): string => {
  * Sanada = o setor concluiu (compra "Recebido", demanda concluída) há menos de `DIAS_DO_AVISO` dias e o PCP ainda não liberou a pendência.
  * Pedido de desenvolvimento do PCP fica de fora: é da Engenharia, não tem material para o Almoxarifado receber.
  */
-export function pendenciasSanadas(mapa: Map<string, any[]>, ops: any[], vistos: Set<string>, agora: Date = new Date()): PendenciaSanada[] {
+export function pendenciasSanadas(mapa: Map<string, Livre[]>, ops: Livre[], vistos: Set<string>, agora: Date = new Date()): PendenciaSanada[] {
   const limite = agora.getTime() - DIAS_DO_AVISO * 86400000;
   const saida: PendenciaSanada[] = [];
   const jaVistaNaLista = new Set<string>();
@@ -61,17 +62,17 @@ export function pendenciasSanadas(mapa: Map<string, any[]>, ops: any[], vistos: 
   return saida.sort((a, b) => new Date(b.quando).getTime() - new Date(a.quando).getTime());
 }
 
-const diaMes = (iso: any) => { const m = String(iso || '').match(/^\d{4}-(\d{2})-(\d{2})/); return m ? `${m[2]}/${m[1]}` : ''; };
+const diaMes = (iso: unknown) => { const m = String(iso || '').match(/^\d{4}-(\d{2})-(\d{2})/); return m ? `${m[2]}/${m[1]}` : ''; };
 
 /**
  * O selo da fila do Almoxarifado para a OP com pendência (D0797, 27/10/2026): a OP de envio não trava, só avisa na hora de embalar, e por isso a
  * fila não mostrava que faltava chegar algo. `falta` é o resultado de `travaKit100`: o que ainda não chegou ou chegou e espera o "Recebi".
  */
-export function resumoDaFalta(falta: any[]): { texto: string; title: string } {
+export function resumoDaFalta(falta: Livre[]): { texto: string; title: string } {
   const lista = falta || [];
   const aCaminho = lista.filter(p => p.aberto);
   // E4 (17/11/2026): compra de vários fornecedores traz a frase por fornecedor ("A: 20/11 · B: recebida 18/11"); a previsão do selo é a da última entrega que falta
-  const linha = (p: any) => `• ${p.setor}: ${resumoDoItem(p.titulo, 90)}${p.aberto ? (p.detalhe ? ` — ${p.detalhe}` : p.previsao ? ` — previsão ${diaMes(p.previsao)}` : ' — ainda não chegou') : ' — chegou, aguarda o "Recebi"'}`;
+  const linha = (p: Livre) => `• ${p.setor}: ${resumoDoItem(p.titulo, 90)}${p.aberto ? (p.detalhe ? ` — ${p.detalhe}` : p.previsao ? ` — previsão ${diaMes(p.previsao)}` : ' — ainda não chegou') : ' — chegou, aguarda o "Recebi"'}`;
   const primeiro = aCaminho[0] || lista[0];
   const previsao = primeiro && primeiro.aberto && primeiro.previsao ? ` (prev. ${diaMes(primeiro.previsao)})` : '';
   const mais = lista.length > 1 ? ` +${lista.length - 1}` : '';
@@ -80,7 +81,7 @@ export function resumoDaFalta(falta: any[]): { texto: string; title: string } {
 }
 
 /** A chave da pessoa nos avisos já vistos. */
-export const chaveDoUsuario = (u: any): string => String(u?.id || u?.email || '');
+export const chaveDoUsuario = (u: Livre): string => String(u?.id || u?.email || '');
 
 /** O que esta pessoa já confirmou. Leitura que falha devolve o erro: quem chama não mostra o aviso (melhor calar que repetir a cada abertura). */
 export async function lerVistos(usuarioChave: string): Promise<{ erro: string | null; ids: Set<string> }> {

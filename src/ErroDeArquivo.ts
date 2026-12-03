@@ -35,7 +35,7 @@ export function explicarErroDeEnvio(erro: any, arquivo?: { size?: number } | nul
 // Os ajudantes de envio que devolvem só "nada" quando falham (SAC, Licitações, OP, Tarefas) guardam o motivo aqui e quem os chamou lê com `motivoDoUltimoEnvio()`.
 // Não se mudou o que eles devolvem de propósito: os componentes são `@ts-nocheck`, então um chamador esquecido que trocasse "nada" por um objeto passaria a tratar toda falha como sucesso, sem nenhum aviso.
 let ultimoMotivo = '';
-export function registrarFalhaDeEnvio(erro: any, arquivo?: { size?: number } | null): string {
+export function registrarFalhaDeEnvio(erro: unknown, arquivo?: { size?: number } | null): string {
   ultimoMotivo = explicarErroDeEnvio(erro, arquivo);
   return ultimoMotivo;
 }

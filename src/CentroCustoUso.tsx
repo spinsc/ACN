@@ -23,10 +23,11 @@ import { centrosParaApontar, centroDisponivel, motivoBloqueio } from './CentroCu
 import { lerFechamentos, fechamentoVigente, conferirMesesAbertos, mesDaCompra } from './CentroCustoFechamento';
 import { mdiMagnify, mdiRefresh } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const reais = (v: any) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const primeiraLinha = (t: any) => String(t || '').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
+const reais = (v: unknown) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const primeiraLinha = (t: unknown) => String(t || '').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
 
 // ─── 1) A REGRA ───────────────────────────────────────────────────────────────
 export const CHAVE_CENTRO_OBRIGATORIO = 'centro_custo_obrigatorio_compra';
@@ -88,7 +89,7 @@ export function AvisoSaldoCentro({ centroId }: { centroId: string | null }) {
   }, [centroId]);
   if (!aviso) return null;
   const { codigo, mes, faixa_mes: fMes, pct_mes: pMes, faixa_ano: fAno, pct_ano: pAno } = aviso;
-  const linhas: any[] = [];
+  const linhas: Livre[] = [];
   if (fMes === 'estouro') linhas.push({ tom: 'erro', t: `${codigo} já passou do orçamento de ${MESES[mes - 1]} (${pctTexto(pMes)}%).` });
   else if (fMes === 'atencao') linhas.push({ tom: 'atencao', t: `${codigo} já usou ${pctTexto(pMes)}% do orçamento de ${MESES[mes - 1]}.` });
   if (fAno === 'estouro') linhas.push({ tom: 'erro', t: `No ano, ${codigo} já passou do orçamento (${pctTexto(pAno)}%).` });
@@ -108,10 +109,10 @@ const escaparRegex = (s: string) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\
  * Procura, no texto que ficou na compra, o CÓDIGO de um centro (ou o código que ele tinha antes da renumeração). "PROD-007.01" ganha de
  * "PROD-007" (o código maior é testado primeiro e o menor não casa quando vem ".NN" depois). Só sugere centro que pode receber lançamento.
  */
-export function sugerirCentroPeloTexto(texto: any, centros: any[]) {
+export function sugerirCentroPeloTexto(texto: unknown, centros: Livre[]) {
   const t = String(texto || '').toUpperCase();
   if (!t.trim()) return null;
-  const candidatos: Array<{ centro: any; codigo: string }> = [];
+  const candidatos: Array<{ centro: Livre; codigo: string }> = [];
   for (const c of centros) {
     if (!centroDisponivel(c)) continue;
     if (c.codigo) candidatos.push({ centro: c, codigo: String(c.codigo).toUpperCase() });
@@ -133,9 +134,9 @@ export async function contarComprasSemCentro(): Promise<number | null> {
 // Etapa 12e9 (05/10/2026): exportada para o Financeiro usar a mesma cor de etapa da compra (uma família por etapa, igual em todas as telas do centro de custo)
 export const FAMILIA_COMPRA: Record<string, Familia> = { 'Pendente': 'atencao', 'Em Andamento': 'info', 'Aguardando Aprovação': 'marca', 'Aprovado': 'info', 'Comprado': 'ok', 'Recebido': 'ok' };
 
-export function ModalComprasSemCentro({ currentUser, onClose, onGravou }: any) {
-  const [compras, setCompras] = useState<any[]>([]);
-  const [centros, setCentros] = useState<any[]>([]);
+export function ModalComprasSemCentro({ currentUser, onClose, onGravou }: Livre) {
+  const [compras, setCompras] = useState<Livre[]>([]);
+  const [centros, setCentros] = useState<Livre[]>([]);
   const [escolhas, setEscolhas] = useState<Record<string, string>>({});      // pedido → centro escolhido
   const [sugeridos, setSugeridos] = useState<Record<string, boolean>>({});   // pedido → a escolha veio da sugestão pelo texto
   const [marcadas, setMarcadas] = useState<Record<string, boolean>>({});

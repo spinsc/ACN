@@ -14,6 +14,7 @@ import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiTrashCanOutline, mdiPaperclip } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 /** Sobe os arquivos e liga cada um a todas as despesas de `despesaIds`. Devolve a lista de erros (vazia = tudo certo). */
 export async function enviarAnexosDespesa(despesaIds: string[], arquivos: File[], user: UsuarioLogado): Promise<string[]> {
@@ -36,8 +37,8 @@ export async function enviarAnexosDespesa(despesaIds: string[], arquivos: File[]
 }
 
 /** Lista, abre, acrescenta e remove os anexos de UMA despesa (usado na janela de editar o lançamento). */
-export function AnexosDespesa({ despesaId, currentUser, podeEditar }: any) {
-  const [anexos, setAnexos] = useState<any[] | null>(null);
+export function AnexosDespesa({ despesaId, currentUser, podeEditar }: Livre) {
+  const [anexos, setAnexos] = useState<Livre[] | null>(null);
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
   const carregar = useCallback(async () => {
@@ -54,7 +55,7 @@ export function AnexosDespesa({ despesaId, currentUser, podeEditar }: any) {
     if (erros.length) mostrarAviso('Alguns arquivos não foram enviados: ' + erros.join(' · '), 'erro');
     carregar();
   };
-  const remover = async (a: any) => {
+  const remover = async (a: Livre) => {
     if (!await confirmar(`Remover o anexo "${a.nome}"?`)) return;
     const { error } = await supabase.from('centro_custo_despesas_anexos').delete().eq('id', a.id);
     if (error) { mostrarAviso('Não foi possível remover o anexo: ' + error.message, 'erro'); return; }

@@ -10,10 +10,11 @@
  */
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { bancoGeral as supabase } from './banco';
+import type { Livre } from './LivreTipos';
 
 export function useUnread(
   tabela: string,
-  registros: any[],
+  registros: Livre[],
   usuarioEmail: string | undefined,
   campoAtualizacao: string = 'atualizado_em',
 ) {
@@ -41,7 +42,7 @@ export function useUnread(
 
   useEffect(() => { carregar(); }, [carregar]);
 
-  const isUnread = useCallback((registro: any): boolean => {
+  const isUnread = useCallback((registro: Livre): boolean => {
     if (!usuarioEmail) return false;
     const id = String(registro.id);
     const lidoEm = leituras[id];

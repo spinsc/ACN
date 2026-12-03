@@ -14,7 +14,7 @@ import { consultarCep, formatarCep, soDigitosCep } from './Cep';
 type Estado = { tipo: 'nada' | 'consultando' | 'ok' | 'erro' | 'atencao'; texto: string };
 
 export function CampoCep({ valor, onChange, onResultado, desabilitado = false, estilo, className = 'acn-input', placeholder = '00000-000', rotulo = 'CEP', id }: {
-  valor: any; onChange: (v: string) => void; onResultado?: (r: any, cep: string) => void; desabilitado?: boolean; estilo?: React.CSSProperties;
+  valor: string; onChange: (v: string) => void; onResultado?: (r: any, cep: string) => void; desabilitado?: boolean; estilo?: React.CSSProperties;
   className?: string; placeholder?: string; rotulo?: string; id?: string;
 }) {
   const [estado, setEstado] = useState<Estado>({ tipo: 'nada', texto: '' });

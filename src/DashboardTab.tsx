@@ -92,6 +92,7 @@ import { abrirOpPeloEndereco } from './OpNoEndereco';
 import { normalizarBusca, palavrasDaBusca, combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { ligarColunaDeAcoesFixa } from './ColunaAcoesFixa';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 
 interface Props { currentUser: UsuarioLogado; onLogout: () => void; }
@@ -715,7 +716,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
         setAcessoConferido(true);   // 25/11/2026 (plano de endereços): a releitura terminou (mesmo sem dado): o link de uma tela que as permissões guardadas não liberam só vira "sem acesso" agora
         if (!data) return;
         // parte do que está guardado agora (e não só do que a tela recebeu ao abrir): senão a releitura desfaria o que a sessão já mudou, como o fim do primeiro acesso depois de trocar a senha
-        let guardado: any = {};
+        let guardado: Livre = {};
         try { guardado = JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch (_) {}
         const merged = { ...currentUserProp, ...(guardado.id === currentUserProp.id ? guardado : {}), ...data };
         // só troca o estado quando algo mudou de fato (nome, perfil, abas…): evita refazer a tela toda a cada volta à aba
@@ -750,7 +751,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
 
   // ── Busca Global ──────────────────────────────────────────────────────────
   const [globalBusca, setGlobalBusca]           = useState('');
-  const [globalResultados, setGlobalResultados] = useState<any[]>([]);
+  const [globalResultados, setGlobalResultados] = useState<Livre[]>([]);
   const [globalBuscando, setGlobalBuscando]     = useState(false);
   const [showGlobalRes, setShowGlobalRes]       = useState(false);
   const globalDebounce = useRef<any>(null);
@@ -797,7 +798,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
   const [showAvisosOp, setShowAvisosOp]         = useState(false);
   // Compras (e Almoxarifado, nas entregas atrasadas): o botão Avisos mostra os alertas de compras
   const usaAlertasCompras = ['Compras', 'Almoxarifado'].includes(currentUser?.perfil);
-  const [alertasCompras, setAlertasCompras]     = useState<any[]>([]);
+  const [alertasCompras, setAlertasCompras]     = useState<Livre[]>([]);
   const [showAlertasCompras, setShowAlertasCompras] = useState(false);
 
   // Ctrl+K (ou ⌘K) leva direto para a busca geral
@@ -915,7 +916,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
   // Navegação cross-tab genérica (22/10/2026, ligação Garantia ↔ Desenvolvimento): `acn:ir-para-aba` com { aba, depois? }. Só troca de aba se a pessoa tem a aba liberada (a mesma regra do menu);
   // `depois` é o evento que a aba de destino recebe assim que abre (as abas montam depois do clique, então ele sai com um pequeno atraso, como na busca global).
   useEffect(() => {
-    const handler = (e: any) => {
+    const handler = (e: Livre) => {
       const aba = e?.detail?.aba;
       if (!aba) return;
       if (!irParaTela(aba)) return;   // 25/11/2026: irParaTela confere a permissão e avisa quando a pessoa não tem a aba
@@ -930,7 +931,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
   // 26/11/2026 (Fase 3 do plano de endereços): o registro abre pelo endereço (`#/crm/card/<código>`, `#/licitacoes/licitacao/<código>`), num passo só e conferindo a permissão da tela;
   // quem lê o endereço e abre a janela é a própria tela. O card do CRM abre na aba "Análise", como sempre abriu por aqui (a dica é de uso único).
   useEffect(() => {
-    const handler = (e: any) => {
+    const handler = (e: Livre) => {
       const { origem, origemId } = e.detail || {};
       if (!origemId) return;
       if (origem === 'crm') {
@@ -950,7 +951,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
   // Só troca a aba; quem escuta 'acn:abrir-registro' na aba de destino (já
   // roteada aqui embaixo) cuida de abrir o registro específico.
   useEffect(() => {
-    const handler = (e: any) => {
+    const handler = (e: Livre) => {
       const { aba } = e.detail || {};
       if (aba) irParaTela(aba);   // 25/11/2026: confere a permissão (antes trocava sem conferir)
     };
@@ -988,7 +989,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       localStorage.setItem('user', JSON.stringify({ ...stored, primeiro_acesso: false }));
       setSenhaMsg('ok:Senha alterada com sucesso!');
       setTimeout(() => { setModalSenha(false); setSenhaForm({ atual:'', nova:'', confirmar:'' }); setSenhaMsg(''); }, 1500);
-    } catch (e: any) {
+    } catch (e: unknown) {
       setSenhaMsg('error:Não foi possível trocar a senha. ' + explicarErroDoBanco(e));
     } finally {
       setSenhaLoading(false);
@@ -1016,7 +1017,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
     const pend = lista.filter((i) => i.status === 'pendente' && i.analise_solicitacoes?.status === 'em_andamento');
     const concluidas30 = lista.filter((i) => i.status === 'analisado' && i.analisado_em && new Date(i.analisado_em).getTime() >= ha30).length;
     // data de disputa do processo de origem (mesma regra da lista do Telecom, em AnaliseWidget): licitação = data_disputa (com hora); card do CRM = data_sessao (só o dia)
-    const idsDe = (o: string) => [...new Set(pend.map((i: any) => i.analise_solicitacoes).filter((x: any) => x?.origem === o && x?.origem_id).map((x: any) => x.origem_id))];
+    const idsDe = (o: string) => [...new Set(pend.map((i: Livre) => i.analise_solicitacoes).filter((x: Livre) => x?.origem === o && x?.origem_id).map((x: Livre) => x.origem_id))];
     const lic = idsDe('licitacao'), crm = idsDe('crm');
     const [rl, rc] = await Promise.all([
       lic.length ? supabase.from('licitacoes_basico').select('id,data_disputa').in('id', lic) : Promise.resolve({ data: [], error: null }),
@@ -1024,17 +1025,17 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
     ]);
     if (rl.error || rc.error) { setErroTelecom((rl.error || rc.error)!.message); return; }
     const quando: Record<string, number> = {};
-    (rl.data || []).forEach((l: any) => { if (l.data_disputa) quando[l.id] = new Date(l.data_disputa).getTime(); });
-    (rc.data || []).forEach((c: any) => { if (c.data_sessao) quando[c.id] = new Date(String(c.data_sessao).slice(0, 10) + 'T23:59:59').getTime(); });
+    (rl.data || []).forEach((l: Livre) => { if (l.data_disputa) quando[l.id] = new Date(l.data_disputa).getTime(); });
+    (rc.data || []).forEach((c: Livre) => { if (c.data_sessao) quando[c.id] = new Date(String(c.data_sessao).slice(0, 10) + 'T23:59:59').getTime(); });
     let vencidas = 0, proximas = 0;
-    pend.forEach((i: any) => { const q = quando[i.analise_solicitacoes?.origem_id]; if (q == null) return; if (q < agora) vencidas++; else if (q <= em7) proximas++; });
+    pend.forEach((i: Livre) => { const q = quando[i.analise_solicitacoes?.origem_id]; if (q == null) return; if (q < agora) vencidas++; else if (q <= em7) proximas++; });
     setTelecom({ pendentes: pend.length, vencidas, proximas, concluidas30 });
   };
   // 26/11/2026 (lentidão): as médias e o resumo do Telecom só aparecem na tela Dashboard, mas eram lidos em TODA abertura do sistema, para todo mundo (as médias custavam ~190 ms de banco
   // cada vez: 2.884 chamadas numa manhã). Agora saem na primeira vez que a pessoa entra no Dashboard e de novo a cada volta a ele (o botão Atualizar continua valendo).
   const noDashboard = activeTab === 'dashboard';
   useEffect(() => { if (noDashboard) buscarTelecom(); }, [noDashboard]);
-  const chartRef  = useRef<any>(null);   // 26/11/2026 (lentidão): a biblioteca de gráficos (~500 KB) só é baixada quando o Dashboard abre, não no pacote de abertura
+  const chartRef  = useRef<Livre>(null);   // 26/11/2026 (lentidão): a biblioteca de gráficos (~500 KB) só é baixada quando o Dashboard abre, não no pacote de abertura
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => { if (noDashboard) buscarRealizados(); }, [noDashboard]);
@@ -1069,7 +1070,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       // Calcula médias OPL
       if (oplsRes.data && oplsRes.data.length > 0) {
         METRICAS_CONFIG.filter(m => METRICAS_OPL.includes(m.key)).forEach(m => {
-          const vals = (oplsRes.data as any[]).map(r => r[m.campo]).filter(v => v != null && v > 0);
+          const vals = (oplsRes.data as Livre[]).map(r => r[m.campo]).filter(v => v != null && v > 0);
           medias[m.key] = vals.length > 0 ? vals.reduce((a: number, b: number) => a + b, 0) / vals.length : null;
         });
       }
@@ -1250,7 +1251,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
     return <>{partes}</>;
   };
 
-  const getContexto = (r: any, termo: string): { campo: string; valor: string } | null => {
+  const getContexto = (r: Livre, termo: string): { campo: string; valor: string } | null => {
     const chk = (v: string) => !!v && combinaBusca(v, termo);
     if (r._tipo === 'crm') {
       if (chk(r.numero_edital)) return { campo: 'Edital', valor: r.numero_edital };
@@ -1315,13 +1316,13 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
         ['titulo_norm', 'numero_opl_norm', 'cliente_nome_norm', 'descricao_norm'], termo).limit(6),
     ]);
     const res = [
-      ...(r1.data||[]).map((r: any) => ({ _tipo:'crm', ...r })),
-      ...(r2.data||[]).map((r: any) => ({ _tipo:'opl', ...r })),
-      ...(r3.data||[]).map((r: any) => ({ _tipo:'os',  ...r })),
-      ...(r4.data||[]).map((r: any) => ({ _tipo:'licitacao', ...r })),
-      ...(r5.data||[]).map((r: any) => ({ _tipo:'item',       ...r })),
-      ...(r6.data||[]).map((r: any) => ({ _tipo:'produto',    ...r })),
-      ...(r7.data||[]).map((r: any) => ({ _tipo:'engenharia', ...r })),
+      ...(r1.data||[]).map((r: Livre) => ({ _tipo:'crm', ...r })),
+      ...(r2.data||[]).map((r: Livre) => ({ _tipo:'opl', ...r })),
+      ...(r3.data||[]).map((r: Livre) => ({ _tipo:'os',  ...r })),
+      ...(r4.data||[]).map((r: Livre) => ({ _tipo:'licitacao', ...r })),
+      ...(r5.data||[]).map((r: Livre) => ({ _tipo:'item',       ...r })),
+      ...(r6.data||[]).map((r: Livre) => ({ _tipo:'produto',    ...r })),
+      ...(r7.data||[]).map((r: Livre) => ({ _tipo:'engenharia', ...r })),
     ];
     setGlobalResultados(res);
     setGlobalBuscando(false);
@@ -1335,7 +1336,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
     globalDebounce.current = setTimeout(() => buscarGlobal(v), 320);
   };
 
-  const abrirResultado = async (r: any) => {
+  const abrirResultado = async (r: Livre) => {
     const termoBusca = globalBusca;
     setShowGlobalRes(false);
     setBuscaMobile(false);

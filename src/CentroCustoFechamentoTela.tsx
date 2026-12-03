@@ -13,11 +13,12 @@ import { Botao, Selo, Faixa } from './Interface';
 import { carregarMovimentosCentros, normalizarMovimentos, reais } from './CentroCustoPainel';
 import { lerFechamentos, fechamentoVigente, podeFecharMes, podeReabrirMes, nomeDoMes, mesDaCompra } from './CentroCustoFechamento';
 import { mdiLockOutline, mdiLockOpenVariantOutline } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 const r2 = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
 const quando = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
-export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: any) {
+export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: Livre) {
   const agora = new Date();
   const anoAtual = agora.getFullYear(), mesAtual = agora.getMonth() + 1;
   const [ano, setAno] = useState(anoAtual);
@@ -44,14 +45,14 @@ export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: an
     setOcupado(m);
     try {
       // a CONFERÊNCIA: quanto o mês gastou e o que ainda está solto (compra sem centro não entra em conta nenhuma e, fechado o mês, não dá mais para dar centro a ela)
-      let mov: any;
+      let mov: Livre;
       try { mov = await carregarMovimentosCentros(); }
       catch (e: any) { mostrarAviso(`Não foi possível conferir os números de ${nome}: ${e?.message || e}. O mês não foi fechado.`, 'erro'); return; }
       const itens = normalizarMovimentos(mov).filter((i) => i.ano === ano && i.mes === m);
       const soma = (k: string) => r2(itens.reduce((s: number, i) => s + i[k], 0));
       const realizado = soma('realizado'), comprometido = soma('comprometido'), previsto = soma('previsto');
       const comGasto = itens.filter((i) => i.realizado + i.comprometido > 0).length;
-      const semCentro = (mov.compras || []).filter((p: any) => !p.centro_custo_id && p.status_compra !== 'Descartada' && (() => { const r = mesDaCompra(p); return r && r.ano === ano && r.mes === m; })()).length;
+      const semCentro = (mov.compras || []).filter((p: Livre) => !p.centro_custo_id && p.status_compra !== 'Descartada' && (() => { const r = mesDaCompra(p); return r && r.ano === ano && r.mes === m; })()).length;
       const texto = `Fechar ${nome}?\n\n`
         + `Gasto do mês nos centros: ${reais(r2(realizado + comprometido))} (realizado ${reais(realizado)} + comprometido ${reais(comprometido)}), em ${comGasto} lançamento(s).\n`
         + `${previsto > 0 ? `Pedidos ainda sem aprovação (previsto, fora da conta): ${reais(previsto)}.\n` : ''}`
@@ -72,7 +73,7 @@ export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: an
     } finally { setOcupado(null); }
   };
 
-  const reabrir = async (f: any) => {
+  const reabrir = async (f: Livre) => {
     if (!podeReabrirMes(currentUser)) { mostrarAviso('Só o Admin reabre um mês fechado.', 'atencao'); return; }
     const nome = nomeDoMes({ ano: f.ano, mes: f.mes });
     const motivo = await pedirTexto(`Reabrir ${nome}?\n\nExplique o motivo: fica registrado com o seu nome e a hora.`);

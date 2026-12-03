@@ -5,6 +5,7 @@ import { hojeISO, diaISO, Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPhoneOutline, mdiCalendarOutline, mdiClockOutline, mdiAccountOutline, mdiClose } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 function hojeStr() {
@@ -38,7 +39,7 @@ function dismiss(id: string, tipo: string) {
 // 12e48 (09/10/2026): o tom (vermelho = hoje, âmbar = amanhã) e o "empilhar acima do de hoje" viraram classes (antes eram cor e posição passadas em estilo)
 // 10/2026 (pedido do usuário, 10/11/2026): cada contato do aviso abre o card no CRM. Quem recebe o aviso por ser gestor do vendedor
 // não tinha como saber onde o compromisso estava nem os detalhes; o clique leva ao card (o aviso mostra de quem é, no "Vendedor").
-function BannerComercial({ contatos, titulo, icone, tom, onClose, acima = false, onAbrir }: { contatos?: any; titulo?: any; icone?: any; tom?: any; onClose: () => void; acima?: any; onAbrir?: any }) {
+function BannerComercial({ contatos, titulo, icone, tom, onClose, acima = false, onAbrir }: { contatos?: any; titulo?: unknown; icone?: any; tom?: unknown; onClose: () => void; acima?: unknown; onAbrir?: any }) {
   return (
     <div className={'acn-cta-banner comercial ' + tom + (acima ? ' acima' : '')}>
       <div className="acn-cta-banner-cab">
@@ -46,7 +47,7 @@ function BannerComercial({ contatos, titulo, icone, tom, onClose, acima = false,
         <Botao variante="discreto" pequeno icone={mdiClose} className="acn-cta-banner-x" aria-label="Fechar" title="Fechar" onClick={onClose} />
       </div>
       <div className="acn-cta-banner-corpo">
-        {contatos.map((c: any) => (
+        {contatos.map((c: Livre) => (
           <div key={c.id} className="acn-cta-banner-item acn-cta-banner-link" role="button" tabIndex={0}
             title="Abrir este card no CRM" aria-label={'Abrir o card ' + c.titulo + ' no CRM'}
             onClick={() => onAbrir(c)}
@@ -71,8 +72,8 @@ function BannerComercial({ contatos, titulo, icone, tom, onClose, acima = false,
 // gestor dele (via auth_usuarios.gestor_id) 1 dia antes e no dia do
 // próximo contato agendado — cliente-side (polling), sem infra de servidor.
 export default function ContatoComercialAlertWidget({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [alertasAmanha, setAlertasAmanha] = useState<any[]>([]);
-  const [alertasHoje, setAlertasHoje]     = useState<any[]>([]);
+  const [alertasAmanha, setAlertasAmanha] = useState<Livre[]>([]);
+  const [alertasHoje, setAlertasHoje]     = useState<Livre[]>([]);
   const [showAmanha, setShowAmanha]       = useState(false);
   const [showHoje, setShowHoje]           = useState(false);
   const timerRef = useRef<any>(null);

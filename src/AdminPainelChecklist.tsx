@@ -19,12 +19,13 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { normalizarBusca } from './SearchUtils';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Faixa } from './Interface';
+import type { Livre } from './LivreTipos';
 
 const TABELA = 'cq_checklist_itens';
 const igual = (a: string, b: string) => normalizarBusca(a).replace(/\s+/g, ' ') === normalizarBusca(b).replace(/\s+/g, ' ');
 
 export function PainelChecklist() {
-  const [itens, setItens] = useState<any[]>([]);
+  const [itens, setItens] = useState<Livre[]>([]);
   const [novoItem, setNovoItem] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
@@ -48,7 +49,7 @@ export function PainelChecklist() {
     try {
       const falha = await fazer();
       if (falha) mostrarAviso(falha, 'erro');
-    } catch (e: any) {
+    } catch (e: unknown) {
       mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro');
     } finally {
       await ler();
@@ -56,7 +57,7 @@ export function PainelChecklist() {
     }
   };
   // o banco responde "ok, 0 linhas" a uma gravação que a regra de acesso nega: conferir a linha devolvida
-  const mudou = (r: any, oQue: string) => r.error ? `Não foi possível ${oQue}: ${explicarErroDoBanco(r.error)}` : (r.data || []).length === 0 ? `Não foi possível ${oQue}: o banco não aplicou a mudança (o item pode ter sido removido por outra pessoa).` : '';
+  const mudou = (r: Livre, oQue: string) => r.error ? `Não foi possível ${oQue}: ${explicarErroDoBanco(r.error)}` : (r.data || []).length === 0 ? `Não foi possível ${oQue}: o banco não aplicou a mudança (o item pode ter sido removido por outra pessoa).` : '';
 
   const ativos = itens.filter(i => i.ativo);
   const inativos = itens.filter(i => !i.ativo);
@@ -75,17 +76,17 @@ export function PainelChecklist() {
     });
   };
 
-  const toggleItem = (item: any) => gravar(async () =>
+  const toggleItem = (item: Livre) => gravar(async () =>
     mudou(await supabase.from(TABELA).update({ ativo: !item.ativo }).eq('id', item.id).select('id'), item.ativo ? 'desativar o item' : 'reativar o item'));
 
-  const deleteItem = async (item: any) => {
+  const deleteItem = async (item: Livre) => {
     if (trava.current) return;
     if (!await confirmar(`Remover o item "${item.item_texto}" do checklist?\nO histórico dos controles de qualidade já feitos não muda: cada um guarda o texto que foi conferido.`)) return;
     await gravar(async () => mudou(await supabase.from(TABELA).delete().eq('id', item.id).select('id'), 'remover o item'));
   };
 
   // troca de lugar com o vizinho que a pessoa VÊ (o próximo item ativo), não com um desativado escondido entre eles
-  const moverItem = (item: any, direcao: number) => {
+  const moverItem = (item: Livre, direcao: number) => {
     const idx = ativos.findIndex(i => i.id === item.id);
     const outro = ativos[idx + direcao];
     if (!outro) return;

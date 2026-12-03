@@ -19,13 +19,14 @@ import { logChange } from './AuditSystem';
 import { camposQueChegamNaUnidade, fluxoDaOp, resumoDosFluxosDoLote } from './FluxoMisto';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 /** "A1704.2610/05" → "A1704.2610" */
-export const baseDoLoteDe = (opl: any) => String(opl || '').trim().replace(/\/\d+$/, '');
+export const baseDoLoteDe = (opl: unknown) => String(opl || '').trim().replace(/\/\d+$/, '');
 /** "A1704.2610/05" → "05" */
 export const sufixoDoLoteDe = (opl: unknown) => (String(opl || '').match(/\/(\d+)$/) || [])[1] || '';
 /** A OP é uma unidade de lote (tem o sufixo /NN)? */
-export const ehUnidadeDeLote = (opl: any) => /\/\d+$/.test(String(opl || '').trim());
+export const ehUnidadeDeLote = (opl: unknown) => /\/\d+$/.test(String(opl || '').trim());
 
 /** Campos que pertencem a cada carro: uma alteração "no lote inteiro" nunca os leva às outras unidades. */
 export const CAMPOS_SO_DA_UNIDADE = new Set([
@@ -41,7 +42,7 @@ export const STATUS_FECHADOS_PARA_LOTE = ['Faturado', 'Faturado e Disponivel par
 const COLUNAS_DATA = new Set(['data_entrada', 'data_prevista_entrega', 'prazo_entrega_comercial', 'prazo_entrega_producao', 'data_aceite_cliente']);
 const COLUNAS_NUM = new Set(['valor_total', 'valor_mao_de_obra', 'valor_mao_de_obra_serralheria']);
 /** Compara dois valores do jeito que o banco os enxerga (texto vazio = null, número = número, lista/objeto = JSON). */
-const normalizar = (k: string, v: any) => {
+const normalizar = (k: string, v: unknown) => {
   if (v == null || v === '' || (Array.isArray(v) && v.length === 0)) return '';
   if (typeof v === 'object') return JSON.stringify(v);
   if (COLUNAS_DATA.has(k)) return String(v).slice(0, 10);
@@ -50,7 +51,7 @@ const normalizar = (k: string, v: any) => {
 };
 
 /** Dos campos alterados, os que podem valer para o lote inteiro. */
-export const camposDoLote = (mudados: Record<string, any>) => Object.keys(mudados || {}).filter(k => !CAMPOS_SO_DA_UNIDADE.has(k));
+export const camposDoLote = (mudados: Record<string, unknown>) => Object.keys(mudados || {}).filter(k => !CAMPOS_SO_DA_UNIDADE.has(k));
 
 export type ResultadoLote = {
   atualizadas: string[];          // números das unidades que mudaram
@@ -67,7 +68,7 @@ export type ResultadoLote = {
 export const loteComProblema = (r: ResultadoLote) => !!r.erroLeitura || r.falhas.length > 0 || (r.semHistorico || []).length > 0;
 
 /** Lê as OTHER unidades do lote (todas menos a aberta). Devolve o erro em vez de "lista vazia" quando a leitura falha. */
-export async function lerOutrasUnidadesDoLote(op: any): Promise<{ lista: any[]; erro: string }> {
+export async function lerOutrasUnidadesDoLote(op: Livre): Promise<{ lista: Livre[]; erro: string }> {
   const base = baseDoLoteDe(op?.opl);
   if (!base) return { lista: [], erro: '' };
   const { data: dadosSemValor, error } = await supabase.from('oples').select('*').like('opl', `${base}/%`).order('opl');
@@ -86,7 +87,7 @@ export async function lerOutrasUnidadesDoLote(op: any): Promise<{ lista: any[]; 
  * `somenteFluxo` (fluxo misto, 27/10/2026): num lote com fluxos diferentes (parte adaptada, parte enviada), o que depende de COMO a unidade é entregue — o fluxo, o frete, o destino e a mão de obra —
  *   só vai para as unidades do mesmo fluxo. Por padrão é o fluxo da unidade aberta (`op`); a tela do lote, que não tem unidade aberta, escolhe (ou deixa `null`: aí esses campos não vão para ninguém).
  */
-export async function aplicarNoLote({ op, mudados, usuario, ehGerente, origem, somenteFluxo }: { op: any; mudados: Record<string, any>; usuario: UsuarioLogado; ehGerente: boolean; origem: string; somenteFluxo?: string | null }): Promise<ResultadoLote> {
+export async function aplicarNoLote({ op, mudados, usuario, ehGerente, origem, somenteFluxo }: { op: Livre; mudados: Record<string, any>; usuario: UsuarioLogado; ehGerente: boolean; origem: string; somenteFluxo?: string | null }): Promise<ResultadoLote> {
   const r: ResultadoLote = { atualizadas: [], iguais: 0, puladas: [], falhas: [], semHistorico: [], deOutroFluxo: [] };
   const campos = camposDoLote(mudados);
   if (!campos.length) return r;
@@ -106,7 +107,7 @@ export async function aplicarNoLote({ op, mudados, usuario, ehGerente, origem, s
       doCampos = doCampos.filter(k => k !== 'itens_vendidos');
       if (!doCampos.length) { r.puladas.push({ opl: u.opl, motivo: 'BOM já liberada (itens vendidos)' }); continue; }
     }
-    const alteracao: Record<string, any> = {};
+    const alteracao: Record<string, Livre> = {};
     doCampos.forEach(k => { if (normalizar(k, mudados[k]) !== normalizar(k, u[k])) alteracao[k] = mudados[k]; });
     const ks = Object.keys(alteracao);
     if (!ks.length) { r.iguais++; continue; }
@@ -115,7 +116,7 @@ export async function aplicarNoLote({ op, mudados, usuario, ehGerente, origem, s
     logChange({ module: 'oples', entityType: 'oples', entityId: u.id, changeType: 'UPDATE',
       oldRow: Object.fromEntries(ks.map(k => [k, u[k]])), newRow: alteracao, user: usuario });
     const resumo = ks.map(k => k === 'itens_vendidos'
-      ? `itens vendidos: ${(alteracao[k] || []).map((i: any) => `${i.quantidade}× ${i.nome}`).join('; ')}`
+      ? `itens vendidos: ${(alteracao[k] || []).map((i: Livre) => `${i.quantidade}× ${i.nome}`).join('; ')}`
       : `${k}: ${u[k] ?? '—'} → ${alteracao[k] ?? '—'}`).join('; ');
     const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
       opl_id: u.id, numero_opl: u.opl, setor: usuario?.perfil || 'Comercial',

@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // Regras puras dos cadastros fiscais (preparação do módulo fiscal, 26/11/2026; plano local em MODULO_FISCAL/). Sem banco e sem importação de outro arquivo:
 // o teste (`ferramentas/teste_fiscal/`) as carrega direto no Node.
 //
@@ -185,7 +186,7 @@ export const CAMPOS_FISCAIS_DO_ITEM = [
 ] as const;
 
 /** O que falta no item: NCM (8 dígitos, vem do cadastro do item), origem, monofásico, CEST (a menos que "não se aplica") e, só se o item paga IPI, o enquadramento. */
-export function faltasDoItem(item: any, fiscal: any): string[] {
+export function faltasDoItem(item: Livre, fiscal: any): string[] {
   const f = fiscal || {};
   const falta: string[] = [];
   if (!ncmValido(item?.ncm)) falta.push('ncm');
@@ -208,7 +209,7 @@ export const FISCAL_EMITENTE_VAZIO: FiscalEmitente = {
   cidade: '', uf: '', codigo_ibge: '', telefone: '', email_fiscal: '', serie_nfe: '', serie_nfe_nova: '', serie_nfse: '', observacao: '',
 };
 
-export function formDoEmitente(linha: any): FiscalEmitente {
+export function formDoEmitente(linha: Livre): FiscalEmitente {
   const f: any = { ...FISCAL_EMITENTE_VAZIO };
   if (linha) for (const k of Object.keys(f)) f[k] = linha[k] === null || linha[k] === undefined ? '' : String(linha[k]);
   return f;
@@ -239,7 +240,7 @@ export function emitenteParaGravar(f: FiscalEmitente, usuarioId: string | null) 
 }
 
 /** O que ainda falta para a empresa poder emitir (o relatório de pendências e o selo da lista). */
-export function faltasDoEmitente(e: any): string[] {
+export function faltasDoEmitente(e: Livre): string[] {
   const f = e || {};
   const falta: string[] = [];
   if (!f.razao_social) falta.push('razão social');

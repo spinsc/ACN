@@ -13,6 +13,7 @@
 // Usada pelos kanbans do sistema para o comportamento ficar igual em todos.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import type { Livre } from './LivreTipos';
 
 export const CARDS_VISIVEIS = 10;
 
@@ -72,7 +73,7 @@ export default function KanbanColuna({
   vazio = 'Nada aqui',
   rodape = null,
   contagem = null,   // número mostrado no cabeçalho, quando difere da quantidade de cartões (ex.: lotes agrupados)
-}: any) {
+}: Livre) {
   const [refLista, maxAltura] = useAlturaDeCards(visiveis);
   const total = itens.length;
 

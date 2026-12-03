@@ -14,6 +14,7 @@ import { erroDeTelefone, telefoneParaGravar } from './Telefone';
 import { perfilComPoderes } from './utils/permissoes';
 import { lerPaginado } from './LerPaginado';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -46,7 +47,7 @@ const TIPO_ICON: Record<string, string> = {
   outro:    '📝',
 };
 
-const VAZIO_CONTATO: any = {
+const VAZIO_CONTATO: Livre = {
   nome: '', cargo: '', empresa: '', cliente_id: null, _cliente_nome: '',
   whatsapp: '', email: '', telefone: '', linkedin: '', observacoes: '',
   operador_nome: '', foco_id: '',
@@ -79,21 +80,21 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
   const isGerente = ['Admin', 'Gerente Comercial'].includes(perfilComPoderes(currentUser));
 
   // dados
-  const [contatos, setContatos]       = useState<any[]>([]);
-  const [interacoes, setInteracoes]   = useState<any[]>([]);
-  const [oportunidades, setOps]       = useState<any[]>([]);
-  const [clientes, setClientes]       = useState<any[]>([]);
+  const [contatos, setContatos]       = useState<Livre[]>([]);
+  const [interacoes, setInteracoes]   = useState<Livre[]>([]);
+  const [oportunidades, setOps]       = useState<Livre[]>([]);
+  const [clientes, setClientes]       = useState<Livre[]>([]);
   const [loading, setLoading]         = useState(true);
 
   // UI
   const [busca, setBusca]             = useState('');
   const [filtroOp, setFiltroOp]       = useState('');
-  const [contatoSel, setContatoSel]   = useState<any | null>(null);
+  const [contatoSel, setContatoSel]   = useState<Livre | null>(null);
   const [abaDetalhe, setAbaDetalhe]   = useState<'info'|'historico'>('info');
 
   // modais
-  const [modalContato, setModalContato]     = useState<any | null>(null); // null=fechado, {}=novo, obj=editar
-  const [modalInteracao, setModalInteracao] = useState<any | null>(null); // {contato}
+  const [modalContato, setModalContato]     = useState<Livre | null>(null); // null=fechado, {}=novo, obj=editar
+  const [modalInteracao, setModalInteracao] = useState<Livre | null>(null); // {contato}
   const [formC, setFormC]   = useState({ ...VAZIO_CONTATO });
   const [formI, setFormI]   = useState<any>(interacaoVazia);
   const [salvando, setSalvando] = useState(false);
@@ -116,7 +117,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
     ]);
     // 7.x: a leitura que falha mantém o que já estava na tela (antes virava lista vazia, sem aviso)
     const novas: Record<string, string> = {};
-    const aplica = (r: any, chave: string, set: (v: any[]) => void) => { if (r.error || !r.data) { novas[chave] = r.error?.message || 'sem resposta'; return; } set(r.data); };
+    const aplica = (r: Livre, chave: string, set: (v: Livre[]) => void) => { if (r.error || !r.data) { novas[chave] = r.error?.message || 'sem resposta'; return; } set(r.data); };
     aplica(r1, 'contatos', setContatos); aplica(r2, 'interacoes', setInteracoes); aplica(r3, 'oportunidades', setOps); aplica(r4, 'clientes', setClientes);
     setFalhas(novas);
     jaCarregouRef.current = true;
@@ -147,7 +148,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
 
   const interacoesContato = (id: string) =>
     interacoes.filter(i => i.contato_id === id).slice(0, 30);
-  const opsContato = (c: any) =>
+  const opsContato = (c: Livre) =>
     oportunidades.filter(o => o.cliente_id === c.cliente_id && c.cliente_id);
 
   // ─── operadores únicos (para filtro gerente) ───
@@ -156,7 +157,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
   // ─────────────────────────────────────────────────────────────────────────
   // SALVAR CONTATO
   // ─────────────────────────────────────────────────────────────────────────
-  const limpar = (v: any) => (v === '' || v === undefined) ? null : v;
+  const limpar = (v: string) => (v === '' || v === undefined) ? null : v;
 
   const salvarContato = async () => {
     if (salvandoRef.current) return;
@@ -200,7 +201,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
   // ─────────────────────────────────────────────────────────────────────────
   // EXCLUIR CONTATO
   // ─────────────────────────────────────────────────────────────────────────
-  const excluirContato = async (c: any) => {
+  const excluirContato = async (c: Livre) => {
     // 7.x (13/10/2026): excluir o contato apaga TAMBÉM o histórico de interações dele (o banco apaga em cascata), e a pergunta não dizia isso
     const nInt = interacoes.filter(i => i.contato_id === c.id).length;
     const junto = nInt ? `O histórico de ${nInt} interaç${nInt !== 1 ? 'ões' : 'ão'} dele também será apagado.` : '';
@@ -246,7 +247,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
       const { data, error } = await supabase.storage.from('crm-audios').upload(path, file, { upsert: true });
       if (error || !data) { alert('Não foi possível enviar o áudio: ' + explicarErroDeEnvio(error, file)); return; }
       const { data: pub } = supabase.storage.from('crm-audios').getPublicUrl(path);
-      setFormI((f: any) => ({ ...f, audio_url: pub?.publicUrl || null }));
+      setFormI((f: Livre) => ({ ...f, audio_url: pub?.publicUrl || null }));
     } finally {
       setEnviandoAudio(false);
       if (audioRef.current) audioRef.current.value = '';   // 7.x: depois de um erro, escolher o MESMO arquivo de novo não fazia nada (o campo ficava preenchido)
@@ -261,7 +262,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
         body: { audio_url: formI.audio_url },
       });
       if (error || !data?.transcricao) throw error || new Error('Sem transcrição');
-      setFormI((f: any) => ({ ...f, transcricao: data.transcricao, descricao: f.descricao || data.transcricao }));
+      setFormI((f: Livre) => ({ ...f, transcricao: data.transcricao, descricao: f.descricao || data.transcricao }));
     } catch (e: any) {
       alert('Erro na transcrição: ' + (e?.message || 'Verifique a Edge Function e a chave OpenAI.'));
     }
@@ -271,7 +272,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
   // ─────────────────────────────────────────────────────────────────────────
   // RENDER CARD CONTATO
   // ─────────────────────────────────────────────────────────────────────────
-  const renderCard = (c: any) => {
+  const renderCard = (c: Livre) => {
     const isSel = contatoSel?.id === c.id;
     const nInter = interacoes.filter(i => i.contato_id === c.id).length;
     const ini    = initials(c.nome);
@@ -559,7 +560,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
               <div className="acn-ctt-larga">
                 <div className="acn-ctt-rot">Nome *</div>
                 <input value={formC.nome||''} placeholder="Nome completo"
-                  onChange={e => setFormC((f: any) => ({...f, nome:e.target.value}))}
+                  onChange={e => setFormC((f: Livre) => ({...f, nome:e.target.value}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -568,7 +569,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
               <div>
                 <div className="acn-ctt-rot">Cargo</div>
                 <input value={formC.cargo||''} placeholder="Ex: Diretor de Compras"
-                  onChange={e => setFormC((f: any) => ({...f, cargo:e.target.value}))}
+                  onChange={e => setFormC((f: Livre) => ({...f, cargo:e.target.value}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -577,7 +578,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
               <div>
                 <div className="acn-ctt-rot">Empresa / Órgão</div>
                 <input value={formC.empresa||''} placeholder="Ex: Prefeitura de SP"
-                  onChange={e => setFormC((f: any) => ({...f, empresa:e.target.value}))}
+                  onChange={e => setFormC((f: Livre) => ({...f, empresa:e.target.value}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -585,7 +586,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
               {/* Cliente vinculado */}
               <div className="acn-ctt-larga">
                 <div className="acn-ctt-rot">Vincular a Cliente Cadastrado (opcional)</div>
-                <select value={formC.cliente_id||''} onChange={e => setFormC((f: any) => ({...f, cliente_id: e.target.value||null}))}
+                <select value={formC.cliente_id||''} onChange={e => setFormC((f: Livre) => ({...f, cliente_id: e.target.value||null}))}
                   className="acn-ctt-campo">
                   <option value="">— Sem vínculo —</option>
                   {clientes.map(cl => <option key={cl.id} value={cl.id}>{cl.nome}</option>)}
@@ -596,7 +597,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
               <div>
                 <div className="acn-ctt-rot">WhatsApp (DDD + número)</div>
                 <CampoTelefone whatsapp valor={formC.whatsapp||''} placeholder="(11) 98765-4321"
-                  onChange={v => setFormC((f: any) => ({...f, whatsapp:v}))}
+                  onChange={v => setFormC((f: Livre) => ({...f, whatsapp:v}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -605,7 +606,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
               <div>
                 <div className="acn-ctt-rot">E-mail</div>
                 <input type="email" value={formC.email||''} placeholder="contato@empresa.com"
-                  onChange={e => setFormC((f: any) => ({...f, email:e.target.value}))}
+                  onChange={e => setFormC((f: Livre) => ({...f, email:e.target.value}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -614,7 +615,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
               <div>
                 <div className="acn-ctt-rot">Telefone fixo</div>
                 <CampoTelefone valor={formC.telefone||''} placeholder="(11) 3000-0000"
-                  onChange={v => setFormC((f: any) => ({...f, telefone:v}))}
+                  onChange={v => setFormC((f: Livre) => ({...f, telefone:v}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -623,7 +624,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
               <div>
                 <div className="acn-ctt-rot">LinkedIn</div>
                 <input value={formC.linkedin||''} placeholder="https://linkedin.com/in/..."
-                  onChange={e => setFormC((f: any) => ({...f, linkedin:e.target.value}))}
+                  onChange={e => setFormC((f: Livre) => ({...f, linkedin:e.target.value}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -634,7 +635,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
                   <div className="acn-ctt-rot">Operador Responsável</div>
                   <ColaboradorSelect departamentos={DEPTOS.comercial}
                     value={formC.operador_nome||''}
-                    onChange={v => setFormC((f: any) => ({...f, operador_nome:v}))}
+                    onChange={v => setFormC((f: Livre) => ({...f, operador_nome:v}))}
                     placeholder="Selecione o operador"
                   />
                 </div>
@@ -644,7 +645,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
               <div className="acn-ctt-larga">
                 <div className="acn-ctt-rot">Observações</div>
                 <RichTextInput value={formC.observacoes||''} placeholder="Notas importantes sobre este contato... (selecione um trecho pra formatar)"
-                  onChange={(html: any) => setFormC((f: any) => ({...f, observacoes:html}))}
+                  onChange={(html: unknown) => setFormC((f: Livre) => ({...f, observacoes:html}))}
                   minHeight={60}
                 />
               </div>
@@ -655,7 +656,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
                   Foco ID <span className="acn-ctt-rot-dica">(integração futura)</span>
                 </div>
                 <input value={formC.foco_id||''} placeholder="ID do contato no Sistema Foco"
-                  onChange={e => setFormC((f: any) => ({...f, foco_id:e.target.value}))}
+                  onChange={e => setFormC((f: Livre) => ({...f, foco_id:e.target.value}))}
                   className="acn-ctt-campo"
                 />
               </div>
@@ -692,7 +693,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
               <div className="acn-ctt-pilulas">
                 {['ligacao','whatsapp','email','reuniao','visita','outro'].map(t => (
                   <Botao key={t} className={'acn-ctt-b acn-ctt-pilula' + (formI.tipo===t ? ' ativa' : '')} data-tipo={t}
-                    onClick={() => setFormI((f: any) => ({...f, tipo:t}))}>
+                    onClick={() => setFormI((f: Livre) => ({...f, tipo:t}))}>
                     {TIPO_ICON[t]} {t.charAt(0).toUpperCase()+t.slice(1)}
                   </Botao>
                 ))}
@@ -705,7 +706,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
               <div className="acn-ctt-pilulas">
                 {[['positivo','✅'],['neutro','➖'],['negativo','❌']].map(([r, icon]) => (
                   <Botao key={r} className={'acn-ctt-b acn-ctt-pilula' + (formI.resultado===r ? ' ativa' : '')} data-res={r}
-                    onClick={() => setFormI((f: any) => ({...f, resultado:r}))}>
+                    onClick={() => setFormI((f: Livre) => ({...f, resultado:r}))}>
                     {icon} {r.charAt(0).toUpperCase()+r.slice(1)}
                   </Botao>
                 ))}
@@ -716,7 +717,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
             <div className="acn-ctt-grupo">
               <div className="acn-ctt-rot">Data e Hora</div>
               <input type="datetime-local" value={formI.data_interacao}
-                onChange={e => setFormI((f: any) => ({...f, data_interacao:e.target.value}))}
+                onChange={e => setFormI((f: Livre) => ({...f, data_interacao:e.target.value}))}
                 className="acn-ctt-campo"
               />
             </div>
@@ -724,7 +725,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
             {/* Descrição */}
             <div className="acn-ctt-grupo">
               <div className="acn-ctt-rot">Resumo da interação *</div>
-              <textarea value={formI.descricao} onChange={e => setFormI((f: any) => ({...f, descricao:e.target.value}))}
+              <textarea value={formI.descricao} onChange={e => setFormI((f: Livre) => ({...f, descricao:e.target.value}))}
                 placeholder="O que foi conversado? Qual o próximo passo?"
                 className="acn-ctt-campo acn-ctt-campo-ta"
               />
@@ -733,7 +734,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
             {/* Vincular oportunidade */}
             <div className="acn-ctt-grupo">
               <div className="acn-ctt-rot">Vincular a Oportunidade (opcional)</div>
-              <select value={formI.oportunidade_id||''} onChange={e => setFormI((f: any) => ({...f, oportunidade_id:e.target.value||null}))}
+              <select value={formI.oportunidade_id||''} onChange={e => setFormI((f: Livre) => ({...f, oportunidade_id:e.target.value||null}))}
                 className="acn-ctt-campo">
                 <option value="">— Sem vínculo —</option>
                 {oportunidades.map(op => <option key={op.id} value={op.id}>{op.funil==='licitacao'?'':''} {op.titulo}</option>)}

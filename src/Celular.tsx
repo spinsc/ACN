@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useState } from 'react';
 import { Botao } from './Interface';
+import type { Livre } from './LivreTipos';
 
 export const MQ_CELULAR = '(hover: none) and (pointer: coarse) and (max-width: 639.98px)';
 
@@ -43,7 +44,7 @@ export function useCelular(): boolean {
  * contagem de cada uma; a escolhida aparece embaixo em largura total.
  * etapas: [{ id, titulo, cor, total }]
  */
-export function SeletorEtapas({ etapas, ativa, onChange }: any) {
+export function SeletorEtapas({ etapas, ativa, onChange }: Livre) {
   const ref = React.useRef<any>(null);
   useEffect(() => {
     const el = ref.current?.querySelector('[data-ativa="1"]');
@@ -54,7 +55,7 @@ export function SeletorEtapas({ etapas, ativa, onChange }: any) {
   // do guia no formato de pílula. A cor da etapa (dado) fica só no pontinho antes do título, como já é no cabeçalho das colunas do Kanban (KanbanColuna).
   return (
     <div ref={ref} className="acn-set">
-      {etapas.map((e: any) => {
+      {etapas.map((e: Livre) => {
         const sel = e.id === ativa;
         return (
           <Botao key={e.id} variante={sel ? 'primario' : 'secundario'} data-ativa={sel ? '1' : '0'} onClick={() => onChange(e.id)} className="acn-set-bt">
@@ -69,6 +70,6 @@ export function SeletorEtapas({ etapas, ativa, onChange }: any) {
 }
 
 /** Etapa inicial: a primeira que tem algo; se todas vazias, a primeira. */
-export function etapaInicial(etapas: any[]) {
+export function etapaInicial(etapas: Livre[]) {
   return (etapas.find(e => e.total > 0) || etapas[0])?.id;
 }

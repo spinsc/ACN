@@ -4,12 +4,13 @@ import { documentoParaGravar, erroDoDocumentoDoCliente, textoDoPedidoDeDocumento
 import { quemCorrigeOEndereco } from './EnderecoDoComercial';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 /** Lê no cadastro os clientes que as OPs citam (pelo id gravado e, na falta dele, pelo nome escrito). Leitura recusada devolve `erro`: nunca "sem clientes". */
-export async function lerClientesDasOps(ops: any[]): Promise<{ clientes: any[]; erro?: string }> {
+export async function lerClientesDasOps(ops: Livre[]): Promise<{ clientes: Livre[]; erro?: string }> {
   const ids = [...new Set((ops || []).map(o => o?.cliente_id).filter(Boolean))];
   const nomes = [...new Set((ops || []).filter(o => !o?.cliente_id && !documentoParaGravar(o?.cliente_documento)).map(o => String(o?.cliente_nome || '').trim()).filter(Boolean))];
-  const saida: any[] = [];
+  const saida: Livre[] = [];
   try {
     if (ids.length) {
       const { data, error } = await supabase.from('clientes').select('id,nome,documento').in('id', ids);
@@ -31,7 +32,7 @@ export type ResultadoDaGravacao = { ok: boolean; erro?: string; semHistorico?: s
  * Grava o documento do cliente na OP (só dígitos). Confere a linha devolvida ("ok, 0 linhas" é falha). Se a OP está ligada a um cliente do cadastro
  * que ainda NÃO tem documento, completa o cadastro também (nunca troca um documento que já existe). O histórico da OP guarda quem informou.
  */
-export async function gravarDocumentoDaOp({ op, valor, usuario }: { op: Opl; valor: any; usuario: UsuarioLogado }): Promise<ResultadoDaGravacao> {
+export async function gravarDocumentoDaOp({ op, valor, usuario }: { op: Opl; valor: unknown; usuario: UsuarioLogado }): Promise<ResultadoDaGravacao> {
   const erro = erroDoDocumentoDoCliente(valor, true);
   if (erro) return { ok: false, erro };
   const doc = documentoParaGravar(valor);

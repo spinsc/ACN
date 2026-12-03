@@ -20,6 +20,7 @@ import { Botao } from './Interface';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { TIPOS_NEGOCIO_CRM, BANDA_MARKUP_PADRAO, SLUG_TIPO_NEGOCIO } from './MarkupTermometro';
 import { useConfiguracoes, FaixaDeLeituraRecusada, motivoDaFuncao } from './AdminConfig';
+import type { Livre } from './LivreTipos';
 
 const usuarioLogado = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -49,7 +50,7 @@ export function PainelEmailCfg() {
     setSmtpConfigurado(leitura.dados.smtp_configurado === 'true');
   }, [leitura.dados]);
 
-  const campo = (k: string) => (e: any) => setForm(f => ({ ...f, [k]: e.target.value }));
+  const campo = (k: string) => (e: Livre) => setForm(f => ({ ...f, [k]: e.target.value }));
 
   const erroDoFormulario = () => {
     if (!destinatarioFiscal.trim()) return 'Informe o e-mail do Fiscal: sem ele as liberações de NF não têm para onde ir.';
@@ -276,7 +277,7 @@ export function PainelMarkupCfg() {
     setCfg(inicial);
   }, [leitura.dados]);
 
-  const setCampo = (tipo: string, campo: string, valor: any) =>
+  const setCampo = (tipo: string, campo: string, valor: unknown) =>
     setCfg(c => ({ ...c, [tipo]: { ...c[tipo], [campo]: valor } }));
 
   // Faixa que o termômetro não sabe ler (vazia, negativa, "bom" abaixo do "mínimo") era gravada do mesmo jeito. Só vale para régua ativa.

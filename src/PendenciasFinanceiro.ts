@@ -16,6 +16,7 @@ import { situacaoDaVerba, textoDaVerba } from './ViagemVerba';
 import { itensSemComprovante } from './ViagemComprovantes';
 import { dataComDiaDaSemana, fmtReais } from './ViagemCalculo';
 import { nomeCurto } from './ViagemRota';
+import type { Livre } from './LivreTipos';
 
 export const PRAZO_CUSTO_REAL_DIAS = 7;
 export type TipoDePendencia = 'verba' | 'custo_real' | 'comprovante';
@@ -23,7 +24,7 @@ export type Pendencia = { chave: string; tipo: TipoDePendencia; viagem: unknown;
 
 export const ROTULO_DO_TIPO: Record<TipoDePendencia, string> = { verba: 'Verba a liberar', custo_real: 'Custo real a lançar', comprovante: 'Comprovantes a anexar' };
 const NOME_DO_ITEM: Record<string, string> = { combustivel: 'Combustível', pedagios: 'Pedágios', hospedagem: 'Hospedagem', alimentacao: 'Alimentação', outros: 'Outros custos' };
-const lancou = (c: any) => !!c && Object.keys(NOME_DO_ITEM).some(k => c[k] !== null && c[k] !== undefined && c[k] !== '');
+const lancou = (c: Livre) => !!c && Object.keys(NOME_DO_ITEM).some(k => c[k] !== null && c[k] !== undefined && c[k] !== '');
 
 function prazoDaSaida(dias: number | null): string {
   if (dias === null) return 'Sem data de saída';
@@ -34,7 +35,7 @@ function prazoDaSaida(dias: number | null): string {
 }
 
 /** As pendências do Financeiro nas viagens que recebem: as urgentes primeiro, depois verba, custo real e comprovantes, cada grupo pelo que aperta mais. */
-export function pendenciasDasViagens(viagens: any[], hoje: string, agora = new Date()): Pendencia[] {
+export function pendenciasDasViagens(viagens: Livre[], hoje: string, agora = new Date()): Pendencia[] {
   const l: Pendencia[] = [];
   for (const v of viagens || []) {
     const st = statusDaViagem(v);
@@ -59,19 +60,19 @@ export function pendenciasDasViagens(viagens: any[], hoje: string, agora = new D
 
 /** Em poucas linhas, o que o Financeiro precisa ver da viagem sem abri-la (pedido do usuário em 05/11/2026): quando sai, para onde, quem vai, em que carro, quanto foi orçado e quanto de verba,
  *  e a que OP, OS ou PV a viagem está ligada. Pura: só lê a viagem. Linha sem informação não aparece. */
-export function resumoDaViagem(v: any): { rotulo: string; texto: string }[] {
+export function resumoDaViagem(v: Livre): { rotulo: string; texto: string }[] {
   const linhas: { rotulo: string; texto: string }[] = [];
   if (v?.data_saida) linhas.push({ rotulo: 'Saída', texto: dataComDiaDaSemana(v.data_saida) + (v?.custos?.hora_saida ? ` às ${v.custos.hora_saida}` : '') });
-  const destinos = (Array.isArray(v?.paradas) ? v.paradas : []).map((p: any) => nomeCurto(p?.texto || '')).filter(Boolean);
+  const destinos = (Array.isArray(v?.paradas) ? v.paradas : []).map((p: Livre) => nomeCurto(p?.texto || '')).filter(Boolean);
   if (destinos.length) linhas.push({ rotulo: 'Destino', texto: destinos.join(' → ') });
   else if (v?.sugestao_destino) linhas.push({ rotulo: 'Destino indicado', texto: String(v.sugestao_destino) });
-  const equipe = (Array.isArray(v?.equipe) ? v.equipe : []).map((m: any) => m?.nome).filter(Boolean);
+  const equipe = (Array.isArray(v?.equipe) ? v.equipe : []).map((m: Livre) => m?.nome).filter(Boolean);
   linhas.push({ rotulo: 'Equipe', texto: equipe.length ? equipe.join(', ') : 'ainda não definida' });
   if (v?.veiculo_nome) linhas.push({ rotulo: 'Veículo', texto: v.veiculo_nome + (v.veiculo_placa ? ' · ' + v.veiculo_placa : '') });
   const orc = Number(v?.total_orcamento) || 0, verba = Number(v?.verba_total);
   const dinheiro = [orc > 0 ? `orçado ${fmtReais(orc)}` : '', Number.isFinite(verba) && v?.verba_total != null && v.verba_total !== '' ? `verba ${fmtReais(verba)}` : 'verba ainda não definida'].filter(Boolean).join(' · ');
   linhas.push({ rotulo: 'Valores', texto: dinheiro });
-  const ligacoes = (Array.isArray(v?.vinculos) ? v.vinculos : []).map((x: any) => String(x?.descricao || '').split(' — ')[0].trim()).filter(Boolean).join(', ') || String(v?.vinculo || '');
+  const ligacoes = (Array.isArray(v?.vinculos) ? v.vinculos : []).map((x: Livre) => String(x?.descricao || '').split(' — ')[0].trim()).filter(Boolean).join(', ') || String(v?.vinculo || '');
   if (ligacoes) linhas.push({ rotulo: 'Ligada a', texto: ligacoes });
   return linhas;
 }

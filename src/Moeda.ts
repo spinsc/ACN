@@ -26,7 +26,7 @@ export function valorCanonico(v: unknown, casas = 2): string {
 }
 
 /** Texto canônico ("45000.5") → o que se mostra quando o campo não está sendo digitado: "45.000,50". */
-export function moedaParaExibir(v: any, casas = 2): string {
+export function moedaParaExibir(v: unknown, casas = 2): string {
   const c = valorCanonico(v, casas);
   if (!c) return '';
   return Number(c).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: Math.max(2, casas) });
@@ -39,7 +39,7 @@ export function moedaParaExibir(v: any, casas = 2): string {
  * digitar 1250 gravava 1,25 e 12500 gravava 12,5, mil vezes menos, e ao sair do campo a tela ainda "consertava" o texto para o valor errado (achado ao testar o valor unitário do
  * item da ata, que usa 4 casas). Com 2 casas a conta é a mesma de `valorCanonico`: nada muda nos campos de reais e centavos.
  */
-export function canonicoDoTextoMostrado(texto: any, casas = 2): string {
+export function canonicoDoTextoMostrado(texto: unknown, casas = 2): string {
   const r = lerValorDigitado(texto);
   if (r.vazio || r.invalido || r.valor === undefined) return '';
   const f = 10 ** casas;
@@ -51,7 +51,7 @@ export function canonicoDoTextoMostrado(texto: any, casas = 2): string {
  * `colado`: o texto veio de "colar" — nesse caso "1500.50" é 1.500,50 (ponto com 1 ou 2 dígitos depois é decimal, a mesma regra do lerValorDigitado);
  * digitando, o ponto é só separador de milhar e é ignorado.
  */
-export function mascararMoeda(digitado: any, colado = false, casas = 2): string {
+export function mascararMoeda(digitado: unknown, colado = false, casas = 2): string {
   let s = String(digitado ?? '').replace(/R\$/gi, '').replace(/\s+/g, '');
   if (colado && !s.includes(',') && new RegExp('^\\d+\\.\\d{1,' + casas + '}$').test(s)) s = s.replace('.', ',');
   s = s.replace(/[^\d,]/g, '');

@@ -13,7 +13,7 @@ export const CAMPOS_TEXTO_OP: { campo: string; rotulo: string; atencao?: boolean
   { campo: 'observacoes_comercial', rotulo: 'Observações comerciais' },
 ];
 
-const limpo = (v: any) => String(v ?? '').trim();
+const limpo = (v: unknown) => String(v ?? '').trim();
 
 export type TextoDaOp = { campo: string; rotulo: string; atencao: boolean; grupos: { texto: string; unidades: string[]; todas: boolean }[] };
 

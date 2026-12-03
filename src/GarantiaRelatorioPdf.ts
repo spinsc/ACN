@@ -1,10 +1,11 @@
+import type { Livre } from './LivreTipos';
 // ─────────────────────────────────────────────────────────────────────────────
 // ATENDIMENTO EM GARANTIA — o PDF do relatório semanal (G6, 20/10/2026)
 // Só desenha o modelo de GarantiaRelatorio.ts (a mesma conta da tela), no desenho do documento de comissões (ComissaoDocumento.ts): A4 paisagem, cabeçalho, critério, resumo e as seções.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Desenha o modelo em A4 paisagem e (por padrão) baixa o arquivo. Devolve { doc, paginas, arquivo } para conferência. */
-export async function emitirRelatorioGarantia(modelo: any, { salvar = true } = {}) {
+export async function emitirRelatorioGarantia(modelo: Livre, { salvar = true } = {}) {
   const { jsPDF } = await import('jspdf');
   const autoTable = (await import('jspdf-autotable')).default;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -19,7 +20,7 @@ export async function emitirRelatorioGarantia(modelo: any, { salvar = true } = {
     y += linhas.length * (tam * 0.42) + 1.6;
     doc.setTextColor(0, 0, 0);
   };
-  const tabela = (head: string[], body: any[][], { rodape, colunasDir = [], atencaoColuna }: any = {}) => {
+  const tabela = (head: string[], body: Livre[][], { rodape, colunasDir = [], atencaoColuna }: Livre = {}) => {
     autoTable(doc, {
       head: [head], body: rodape ? [...body, rodape] : body, startY: y, theme: 'grid', margin: { left: L, right: L },
       headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 7, cellPadding: 1.6 },
@@ -45,9 +46,9 @@ export async function emitirRelatorioGarantia(modelo: any, { salvar = true } = {
   y += 2;
 
   texto('RESUMO', { tam: 10, negrito: true, cor: [15, 118, 110] });
-  tabela(['Indicador', 'Valor'], modelo.resumo.map((r: any) => [r.rotulo, r.valor]), { colunasDir: [1] });
+  tabela(['Indicador', 'Valor'], modelo.resumo.map((r: Livre) => [r.rotulo, r.valor]), { colunasDir: [1] });
 
-  modelo.secoes.forEach((s: any) => {
+  modelo.secoes.forEach((s: Livre) => {
     nova(26);
     texto(s.titulo, { tam: 9.5, negrito: true, cor: [15, 118, 110] });
     if (s.info) texto(s.info, { tam: 7.5, cor: [100, 100, 100] });

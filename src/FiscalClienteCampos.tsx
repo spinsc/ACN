@@ -10,7 +10,7 @@ import { OPCOES_INDICADOR_IE, OPCOES_TIPO_ORGAO, FISCAL_CLIENTE_VAZIO, formDoFis
 import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 
-export default function FiscalClienteCampos({ clienteId, currentUser, podeEditar }: { clienteId?: any; currentUser: UsuarioLogado; podeEditar?: any }) {
+export default function FiscalClienteCampos({ clienteId, currentUser, podeEditar }: { clienteId?: any; currentUser: UsuarioLogado; podeEditar?: unknown }) {
   const [linha, setLinha] = useState<any>(null);          // a linha gravada (ou null = ninguém respondeu)
   const [form, setForm] = useState({ ...FISCAL_CLIENTE_VAZIO });
   const [carregando, setCarregando] = useState(!!clienteId);
@@ -32,7 +32,7 @@ export default function FiscalClienteCampos({ clienteId, currentUser, podeEditar
     return () => { vivo = false; };
   }, [clienteId]);
 
-  const set = (k: string, v: any) => { setAlterado(true); setAviso(null); setForm(f => ({ ...f, [k]: v })); };
+  const set = (k: string, v: unknown) => { setAlterado(true); setAviso(null); setForm(f => ({ ...f, [k]: v })); };
   const faltas = faltasDoCliente(linha);
   const rotuloDaFalta = (c: string) => CAMPOS_FISCAIS_DO_CLIENTE.find(x => x.chave === c)?.rotulo || c;
   // leitura recusada = não deixa gravar por cima (a tela não sabe o que já estava lá)

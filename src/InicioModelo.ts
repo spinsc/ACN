@@ -3,6 +3,7 @@
 // Datas são sempre texto AAAA-MM-DD, nunca `new Date("AAAA-MM-DD")` (que é a meia-noite de Londres e mostra o dia anterior): a conta de dias é feita em UTC.
 // ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 import { nomeSeguroDeArquivo } from './FormatosArquivo';
+import type { Livre } from './LivreTipos';
 
 export const TAMANHO_MAXIMO_DA_IMAGEM = 5 * 1024 * 1024;        // o mesmo limite do bucket acn-inicio
 export const TIPOS_DE_IMAGEM = ['image/jpeg', 'image/png', 'image/webp'];
@@ -49,14 +50,14 @@ export function semanaIso(iso: string): number {
 }
 
 /** "ANA PAULA DA SILVA" → "Ana Paula da Silva" (o cadastro guarda o nome em maiúsculas; "da", "de", "do", "e"… ficam em minúscula). */
-export function nomeProprio(nome: any): string {
+export function nomeProprio(nome: unknown): string {
   const pequenas = ['da', 'de', 'do', 'das', 'dos', 'e'];
   return String(nome || '').trim().split(/\s+/).filter(Boolean)
     .map((p, i) => { const b = p.toLowerCase(); return i > 0 && pequenas.includes(b) ? b : b.charAt(0).toUpperCase() + b.slice(1); }).join(' ');
 }
 export const saudacao = (hora: number): string => (hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite');
 /** "MATHEUS SPINELLI" → "Matheus" (o cadastro guarda o nome em maiúsculas). */
-export function primeiroNome(nome: any): string {
+export function primeiroNome(nome: unknown): string {
   const p = String(nome || '').trim().split(/\s+/)[0] || '';
   return p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : '';
 }
@@ -75,18 +76,18 @@ export function situacaoDoSlide(slide: any, hoje: string): SituacaoDoSlide {
   if (ate && hoje > ate) return 'encerrado';
   return 'no_ar';
 }
-export function ordenarSlides(slides: any[]): any[] {
+export function ordenarSlides(slides: Livre[]): Livre[] {
   return [...(slides || [])].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0) || String(a.criado_em || '').localeCompare(String(b.criado_em || '')));
 }
 /**
  * O que o carrossel mostra hoje, na ordem escolhida. É igual para TODO usuário do sistema: regra do usuário em 09/11/2026 ("ver o carrossel: todos os usuários do sistema devem poder ver").
  * A primeira versão deixava quem posta limitar um slide a alguns perfis ("Quem vê"); isso saiu. A coluna `inicio_slides.perfis_alvo` deixou de ser lida e gravada e foi apagada do banco em 26/11/2026 (nenhum slide tinha valor nela).
  */
-export function slidesDoCarrossel(slides: any[], hoje: string): any[] {
+export function slidesDoCarrossel(slides: Livre[], hoje: string): Livre[] {
   return ordenarSlides(slides).filter(s => situacaoDoSlide(s, hoje) === 'no_ar');
 }
 /** "03/11 a 30/11", "a partir de 01/12", "até 30/11" ou "sem data final". */
-export function textoDoPeriodo(slide: any): string {
+export function textoDoPeriodo(slide: Livre): string {
   const de = String(slide?.exibir_de || '').slice(0, 10);
   const ate = String(slide?.exibir_ate || '').slice(0, 10);
   if (de && ate) return `${ddmm(de)} a ${ddmm(ate)}`;
@@ -95,12 +96,12 @@ export function textoDoPeriodo(slide: any): string {
   return 'sem data final';
 }
 /** A próxima posição livre na ordem. */
-export const proximaOrdem = (slides: any[]): number => (slides || []).reduce((m, s) => Math.max(m, (s.ordem ?? 0) + 1), 0);
+export const proximaOrdem = (slides: Livre[]): number => (slides || []).reduce((m, s) => Math.max(m, (s.ordem ?? 0) + 1), 0);
 /**
  * Sobe (delta -1) ou desce (+1) um slide na ordem e devolve SÓ as linhas cuja posição mudou, já com a numeração 0, 1, 2… refeita (a ordem antiga podia ter números repetidos).
  * Já no topo (subindo) ou no fim (descendo) não muda nada.
  */
-export function reordenar(slides: any[], id: string, delta: number): { id: string; ordem: number }[] {
+export function reordenar(slides: Livre[], id: string, delta: number): { id: string; ordem: number }[] {
   const lista = ordenarSlides(slides);
   const i = lista.findIndex(s => String(s.id) === String(id));
   const j = i + delta;
@@ -111,7 +112,7 @@ export function reordenar(slides: any[], id: string, delta: number): { id: strin
 }
 
 /** O que a janela de postar confere antes de gravar (a primeira frase que falhar; vazio = pode gravar). */
-export function erroDoSlide(f: any, { temImagem }: { temImagem: boolean }): string {
+export function erroDoSlide(f: Livre, { temImagem }: { temImagem: boolean }): string {
   if (!String(f?.titulo || '').trim()) return 'Dê um título ao slide (ele só aparece na lista de quem posta, não na imagem).';
   if (String(f?.titulo || '').trim().length > 120) return 'O título passou de 120 letras. Encurte.';
   if (!temImagem) return 'Escolha a imagem do slide.';
@@ -124,7 +125,7 @@ export function erroDoSlide(f: any, { temImagem }: { temImagem: boolean }): stri
   return '';
 }
 /** Só endereço http ou https vale (nunca "javascript:"). Sem o começo, completa com https://. Devolve '' se não for um endereço. */
-export function endereco(texto: any): string {
+export function endereco(texto: unknown): string {
   const t = String(texto || '').trim();
   if (!t || /\s/.test(t)) return '';
   const comProtocolo = /^[a-z][a-z0-9+.-]*:/i.test(t) ? t : 'https://' + t;
@@ -170,7 +171,7 @@ export function feriadosDoAno(ano: number): DataDoCalendario[] {
   return lista.sort((x, y) => x.data.localeCompare(y.data));
 }
 /** "15h" ou "15h30" a partir de "15:00" / "15:30". */
-export function horaCurta(hora: any): string {
+export function horaCurta(hora: unknown): string {
   const m = /^(\d{1,2}):(\d{2})/.exec(String(hora || ''));
   if (!m) return '';
   return m[2] === '00' ? `${+m[1]}h` : `${+m[1]}h${m[2]}`;
@@ -179,7 +180,7 @@ export function horaCurta(hora: any): string {
  * "Próximos dias": os feriados e as datas da empresa de hoje em diante, em ordem, até `limite` itens dentro de `dias` dias.
  * Cada item diz o dia da semana ("sexta-feira · feriado nacional" ou "15h · sala de treinamento").
  */
-export function proximasDatas(hoje: string, datasDaEmpresa: any[], { limite = 5, dias = 60 } = {}): DataDoCalendario[] {
+export function proximasDatas(hoje: string, datasDaEmpresa: Livre[], { limite = 5, dias = 60 } = {}): DataDoCalendario[] {
   const ano = +hoje.slice(0, 4);
   const ate = somarDias(hoje, dias);
   const feriados = [...feriadosDoAno(ano), ...feriadosDoAno(ano + 1)].map(f => ({ ...f, detalhe: `${DIAS_DA_SEMANA[diaDaSemana(f.data)]} · ${f.detalhe}` }));
@@ -212,15 +213,15 @@ export const nomeDoMes = (iso: string): string => MESES[+String(iso).slice(5, 7)
  * não aparece no cartão parece defeito dele, em vez de "falta o dado no cadastro".
  * Vazio quando todas têm a data ou quando a leitura não trouxe número que se possa usar (nunca inventa).
  */
-export function avisoDaCoberturaDosAniversarios(cobertura: any): string {
+export function avisoDaCoberturaDosAniversarios(cobertura: Livre): string {
   // vazio, nulo ou texto que não é número NÃO vale como zero: o aviso diria que ninguém tem a data sem ninguém ter lido isso
-  const numero = (v: any) => (v === null || v === undefined || String(v).trim() === '' ? NaN : Number(v));
+  const numero = (v: unknown) => (v === null || v === undefined || String(v).trim() === '' ? NaN : Number(v));
   const ativos = numero(cobertura?.ativos), com = numero(cobertura?.com_nascimento);
   if (!Number.isFinite(ativos) || !Number.isFinite(com) || ativos <= 0 || com < 0 || com >= ativos) return '';
   const faltam = ativos - com;
   return `${faltam === 1 ? 'Falta a data' : 'Faltam as datas'} de nascimento de ${faltam} das ${ativos} pessoas ativas no cadastro do RH: quem não tem a data não aparece aqui.`;
 }
-export function iniciais(nome: any): string {
+export function iniciais(nome: unknown): string {
   const p = String(nome || '').trim().split(/\s+/).filter(Boolean);
   return ((p[0]?.[0] || '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
 }
@@ -255,7 +256,7 @@ export type ClimaMontado = {
   dias: { data: string; rotulo: string; max: number; min: number; chuva: number | null; texto: string; icone: IconeDoClima }[];
 };
 /** A resposta do serviço vira o que a tela mostra; resposta incompleta devolve null (a tela diz "indisponível", nunca inventa número). */
-export function montarClima(json: any): ClimaMontado | null {
+export function montarClima(json: Livre): ClimaMontado | null {
   const c = json?.current, d = json?.daily;
   if (!c || !d || !Array.isArray(d.time) || !d.time.length) return null;
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -263,7 +264,7 @@ export function montarClima(json: any): ClimaMontado | null {
   const dias = d.time.map((data: string, i: number) => {
     const t = climaDoCodigo(d.weather_code?.[i]);
     return { data, rotulo: DIAS_CURTOS[diaDaSemana(data)], max: Math.round(n(d.temperature_2m_max?.[i]) ?? NaN), min: Math.round(n(d.temperature_2m_min?.[i]) ?? NaN), chuva: n(d.precipitation_probability_max?.[i]), texto: t.texto, icone: t.icone };
-  }).filter((x: any) => Number.isFinite(x.max) && Number.isFinite(x.min));
+  }).filter((x: Livre) => Number.isFinite(x.max) && Number.isFinite(x.min));
   if (!dias.length) return null;
   const hoje = dias[0];
   const t = climaDoCodigo(c.weather_code);

@@ -16,6 +16,7 @@ import { aoMudarEndereco, enderecoAtual, irParaEndereco, temPassoAnterior, volta
 import { mesmaChave, montarEndereco, montarEnderecoDaOp, registroDoEndereco } from './Rotas';
 import { copiarTexto } from './CopiarTexto';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 /** A chave da OP no endereço: o número que a equipe usa (A1750.2611); se por algum motivo ela não tem número, o código interno. */
 export function chaveDaOp(op: Opl): string {
@@ -59,7 +60,7 @@ export function abrirOpPeloEndereco(chave: string): void {
 
 // ── as janelas de OP abertas agora ──
 type Janela = {
-  op: () => any;                // a OP que a janela mostra agora (muda quando o número é alterado)
+  op: () => Livre;                // a OP que a janela mostra agora (muda quando o número é alterado)
   fechar: () => void;           // fecha a janela (a mesma ação do X)
   escrito: string;              // o número que ela escreveu no endereço
   fechando: boolean;            // já mandou fechar: não manda duas vezes

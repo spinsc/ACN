@@ -5,6 +5,7 @@
 // (apagar levaria junto dado de faturamento/execução): OS lançada a partir do card e vendas/adesões registradas nele.
 import { bancoLicitacoes as supabase } from './banco';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export function podeExcluirCardComercial(usuario: UsuarioLogado): boolean {
   const p = String(usuario?.perfil || '');
@@ -19,7 +20,7 @@ export function podeExcluirLicitacao(usuario: UsuarioLogado): boolean {
 export async function bloqueiosDeExclusao(tipo: 'crm' | 'licitacao', id: string): Promise<{ erro?: string; motivos: string[] }> {
   const motivos: string[] = [];
   const falhas: string[] = [];
-  const ler = async (q: any, aoLer: (linhas: any[]) => void) => {
+  const ler = async (q: Livre, aoLer: (linhas: Livre[]) => void) => {
     const { data, error } = await q;
     if (error) { falhas.push(error.message); return; }
     aoLer(data || []);

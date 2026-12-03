@@ -5,9 +5,10 @@ import { FLUXOS, UFS } from './FluxoEntrega';
 import { exigeEnderecoCompleto } from './EnderecoEntrega';
 import { CampoCep } from './CampoCep';
 import { destinoVazio, grupoPrecisaFrete, grupoEhDeEnvio, resumoDosFluxosDoLote } from './FluxoMisto';
+import type { Livre } from './LivreTipos';
 
 // O selo da linha do lote quando as unidades têm fluxos diferentes (M2, 27/10/2026): "Fluxo misto: 6 Adaptação na matriz · 4 Envio de material". Lote de um fluxo só não mostra nada.
-export function SeloFluxosDoLote({ unidades }: { unidades: any[] }) {
+export function SeloFluxosDoLote({ unidades }: { unidades: Livre[] }) {
   const r = resumoDosFluxosDoLote(unidades);
   if (!r.misto) return null;
   return (
@@ -20,11 +21,11 @@ export function SeloFluxosDoLote({ unidades }: { unidades: any[] }) {
 // O pedaço do grupo do lote que escolhe o FLUXO de entrega (fluxo misto, 26/10/2026 — PLANO_FLUXO_MISTO.md): o fluxo do grupo e, quando ele termina com a mercadoria saindo daqui,
 // o frete e o destino DESTE grupo (um grupo pode ir para o cliente e outro para um terceiro). Quem recebe, o endereço completo e o CIF/FOB seguem a mesma regra de uma venda comum.
 // `quem` troca o "do grupo A" dos rótulos (M3, 27/10/2026: a troca de fluxo de UMA unidade usa o mesmo pedaço de tela e fala "desta unidade"); `opcoes` limita os fluxos oferecidos (o atual não entra).
-export function FluxoDoGrupo({ g, letra, onChange, quem: quemPassado, opcoes }: { g: any; letra: string; onChange: (patch: any) => void; quem?: string; opcoes?: { valor: string; label: string }[] }) {
+export function FluxoDoGrupo({ g, letra, onChange, quem: quemPassado, opcoes }: { g: Livre; letra: string; onChange: (patch: Livre) => void; quem?: string; opcoes?: { valor: string; label: string }[] }) {
   const quem = quemPassado || `do grupo ${letra}`;
   const fluxo = g.fluxo || '';
   const destino = g.destino || destinoVazio();
-  const setD = (patch: any) => onChange({ destino: { ...destino, ...patch } });
+  const setD = (patch: Livre) => onChange({ destino: { ...destino, ...patch } });
   const precisaFrete = grupoPrecisaFrete(g);
   const enderecoCompleto = precisaFrete && exigeEnderecoCompleto('', fluxo, destino.frete_responsavel);
   const ajuda = FLUXOS.find(f => f.valor === fluxo)?.ajuda;

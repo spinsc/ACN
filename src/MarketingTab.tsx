@@ -10,6 +10,7 @@ import Icone from './Icone';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { mdiCameraOutline, mdiVideoOutline, mdiChevronDown, mdiChevronUp, mdiTruckFastOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // Etapa 12e4 (04/10/2026): a parte visual desta tela passou para as peças do design system (Abas, Chips, Botao, Selo, Faixa e as
 // classes acn-tabela / acn-quadro / acn-mkt-*), no lugar do estilo pintado à mão em cada elemento. Só aparência: os cliques, as
@@ -74,7 +75,7 @@ function PipelineStatus({ opl }: { opl?: any }) {
 // só pra poder chamar useMarkAsRead por linha, igual ao padrão já usado em
 // FinanceiroTab.tsx pra Faturamento de Compras (também sem tela de detalhe:
 // "visto" aqui é clicar em qualquer lugar da linha).
-function LinhaPedido({ p, fmtDtHr, atualizarStatusPedido, naoLido, marcarLidoLocal, currentUser }: { p?: any; fmtDtHr?: any; atualizarStatusPedido?: any; naoLido?: any; marcarLidoLocal?: any; currentUser: UsuarioLogado }) {
+function LinhaPedido({ p, fmtDtHr, atualizarStatusPedido, naoLido, marcarLidoLocal, currentUser }: { p?: any; fmtDtHr?: any; atualizarStatusPedido?: any; naoLido?: unknown; marcarLidoLocal?: any; currentUser: UsuarioLogado }) {
   const marcarComoLido = useMarkAsRead('mkt_pedidos_registro', p.id, currentUser);
   const marcarVisto = () => { if (naoLido) { marcarComoLido(); marcarLidoLocal?.(p.id); } };
   // O fundo colorido da linha por status saiu (o status já está no selo); só a linha "não vista" ganha o filete amarelo do sistema.
@@ -113,7 +114,7 @@ function LinhaPedido({ p, fmtDtHr, atualizarStatusPedido, naoLido, marcarLidoLoc
 }
 
 // Card de uma OPL com intervenções
-function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervencao }: { opl?: any; currentUser: UsuarioLogado; intervencoes?: any; leituraFalhou?: any; onAddIntervencao?: any }) {
+function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervencao }: { opl?: any; currentUser: UsuarioLogado; intervencoes?: any; leituraFalhou?: unknown; onAddIntervencao?: any }) {
   const [expanded, setExpanded] = useState(false);
   const [novaObs, setNovaObs] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -122,8 +123,8 @@ function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervenc
   // mesmo OPL, nem vice-versa; é um contexto de leitura independente.
   const { temNaoLidos, itemNaoLido, marcarComoLido } = useFieldHighlight('mkt_intervencoes_view', opl.id, currentUser);
 
-  const minhas = intervencoes.filter((v: any) => v.numero_opl === String(opl.opl));
-  const fmtDtHr = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+  const minhas = intervencoes.filter((v: Livre) => v.numero_opl === String(opl.opl));
+  const fmtDtHr = (d: string) => d ? new Date(d).toLocaleString('pt-BR') : '—';
 
   const toggleExpand = () => {
     if (expanded) marcarComoLido(); // fechando = "vi as intervenções"
@@ -151,7 +152,7 @@ function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervenc
   };
 
   // As mesmas faixas de cor de antes (verde, azul, âmbar e cinza), agora pelas famílias do design system.
-  const familiaDaOp = (s: any) => {
+  const familiaDaOp = (s: Livre) => {
     if (!s) return 'neutro';
     if (s.includes('Faturado') || aguardaLiberacaoComercial(s)) return 'ok';
     if (s.includes('Producao') || s.includes('CQ')) return 'info';
@@ -195,7 +196,7 @@ function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervenc
               : <div className="acn-ajuda">Nenhuma intervenção registrada ainda.</div>
           ) : (
             <div className="acn-mkt-historico">
-              {minhas.map((v: any) => (
+              {minhas.map((v: Livre) => (
                 <div key={v.id} className={'acn-mkt-interv' + (itemNaoLido(v.id) ? ' nova' : '')}>
                   <div className="acn-fraco">
                     <strong className="acn-forte">{v.criado_por_nome || v.criado_por}</strong> — {fmtDtHr(v.created_at)}
@@ -221,9 +222,9 @@ function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervenc
 }
 
 export default function MarketingTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [opls, setOpls] = useState<any[]>([]);
-  const [intervencoes, setIntervencoes] = useState<any[]>([]);
-  const [pedidos, setPedidos] = useState<any[]>([]);
+  const [opls, setOpls] = useState<Livre[]>([]);
+  const [intervencoes, setIntervencoes] = useState<Livre[]>([]);
+  const [pedidos, setPedidos] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(false);
   // 26/11/2026 (Fase 4 do plano de endereços): a aba tem endereço (#/marketing/pedidos); OPs liberadas é a padrão
   const [aba, setAba] = useAbaNoEndereco({ tela: 'marketing' }); // opls | pedidos
@@ -269,7 +270,7 @@ export default function MarketingTab({ currentUser }: { currentUser: UsuarioLoga
     setSalvandoPedido(false);
   };
 
-  const atualizarStatusPedido = async (p: any, status: any) => {
+  const atualizarStatusPedido = async (p: Livre, status: string) => {
     const { error } = await supabase.from('mkt_pedidos_registro').update({ status }).eq('id', p.id);
     // Etapa 7.37 (04/10/2026): antes o resultado não era conferido: com a gravação recusada a tela registrava a mudança no
     // histórico de alterações e recarregava a lista como se o pedido tivesse mudado de status.
@@ -279,7 +280,7 @@ export default function MarketingTab({ currentUser }: { currentUser: UsuarioLoga
     fetchAll();
   };
 
-  const fmtDtHr = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+  const fmtDtHr = (d: string) => d ? new Date(d).toLocaleString('pt-BR') : '—';
 
   const oplsFiltradas = filtroStatus === 'Todos' ? opls
     : filtroStatus === 'Em Producao' ? opls.filter(o => (o.status_geral||'').includes('Producao') || (o.status_geral||'').includes('CQ'))

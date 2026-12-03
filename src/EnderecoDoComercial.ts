@@ -14,19 +14,20 @@ import { soDigitosCep, cepComFormatoValido } from './Cep';
 import { exigeEnderecoCompleto, enderecoQueFalta } from './EnderecoEntrega';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 // o mesmo critério de nome de ChegadaDoVeiculo.ts: sem acento, maiúsculo, espaços juntos
-const semAcentoMaiusculo = (v: any) => String(v ?? '').normalize('NFD').replace(new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']', 'g'), '').toUpperCase().replace(/\s+/g, ' ').trim();
-const emailMin = (v: any) => String(v ?? '').trim().toLowerCase();
-const ehConta = (u: any, nome: any) => !!semAcentoMaiusculo(nome) && semAcentoMaiusculo(u?.nome) === semAcentoMaiusculo(nome);
+const semAcentoMaiusculo = (v: unknown) => String(v ?? '').normalize('NFD').replace(new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']', 'g'), '').toUpperCase().replace(/\s+/g, ' ').trim();
+const emailMin = (v: unknown) => String(v ?? '').trim().toLowerCase();
+const ehConta = (u: Livre, nome: unknown) => !!semAcentoMaiusculo(nome) && semAcentoMaiusculo(u?.nome) === semAcentoMaiusculo(nome);
 /** A conta de teste do sistema (ZZTESTE) nunca recebe aviso de verdade. */
-const ehContaDeTeste = (u: any) => /^ZZTESTE/i.test(String(u?.nome || ''));
+const ehContaDeTeste = (u: Livre) => /^ZZTESTE/i.test(String(u?.nome || ''));
 
 /**
  * O que falta ou está errado no endereço de entrega, nas palavras de quem lê. `o` é a OP (ou o molde da janela). Lista vazia = pode embalar.
  * CEP, cidade e UF valem para toda OP de envio; rua, número, bairro, complemento, destinatário e telefone só com frete por conta da empresa (CIF).
  */
-export function faltasDoEndereco(o: any, tipoProjeto?: any, fluxo?: any): string[] {
+export function faltasDoEndereco(o: Livre, tipoProjeto?: any, fluxo?: any): string[] {
   const faltas: string[] = [];
   if (!soDigitosCep(o?.destino_cep)) faltas.push('CEP de entrega');
   else if (!cepComFormatoValido(o?.destino_cep)) faltas.push('CEP de entrega inválido (precisa de 8 dígitos e não vale só zeros)');
@@ -48,7 +49,7 @@ export type DestinatarioComercial = { id: string; nome: string };
  * Quem é avisado: o responsável comercial e o vendedor da OP; se nenhum for usuário ativo do sistema, quem abriu a OP. Nunca quem aciona o botão
  * (se quem aciona é o próprio vendedor, a lista fica vazia e a tela diz isso) e nunca a conta de teste. Puro, para testar sem banco.
  */
-export function quemCorrigeOEndereco({ op, usuarios, autorId = null }: { op: Opl; usuarios: any[]; autorId?: any }): DestinatarioComercial[] {
+export function quemCorrigeOEndereco({ op, usuarios, autorId = null }: { op: Opl; usuarios: Livre[]; autorId?: unknown }): DestinatarioComercial[] {
   const ativos = (usuarios || []).filter(u => u && u.ativo !== false && !ehContaDeTeste(u));
   let alvos = ativos.filter(u => ehConta(u, op?.responsavel_comercial) || ehConta(u, op?.vendedor));
   if (!alvos.length && (op?.criado_por || op?.criado_por_nome)) {

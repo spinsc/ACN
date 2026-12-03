@@ -11,8 +11,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { canonicoDoTextoMostrado, mascararMoeda, moedaParaExibir, posicaoDoCursor, valorCanonico } from './Moeda';
+import type { Livre } from './LivreTipos';
 
-type PropsDoCampoMoeda = { value?: any; onChange?: (reais: string, numero: number | null) => void; placeholder?: string; onBlur?: (e: any) => void; casas?: number; [outra: string]: any };
+type PropsDoCampoMoeda = { value?: unknown; onChange?: (reais: string, numero: number | null) => void; placeholder?: string; onBlur?: (e: unknown) => void; casas?: number; [outra: string]: any };
 export function CampoMoeda({ value, onChange, placeholder = '0,00', onBlur, casas = 2, ...resto }: PropsDoCampoMoeda) {
   const [txt, setTxt] = useState(() => moedaParaExibir(value, casas));
   const campo = useRef<HTMLInputElement | null>(null);
@@ -36,7 +37,7 @@ export function CampoMoeda({ value, onChange, placeholder = '0,00', onBlur, casa
     cursor.current = null;
   });
 
-  const mudar = (e: any) => {
+  const mudar = (e: Livre) => {
     const bruto = e.target.value;
     const pos = e.target.selectionStart ?? bruto.length;
     const antes = bruto.slice(0, pos).replace(/[^\d,]/g, '').length;

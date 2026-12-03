@@ -15,11 +15,12 @@ import { lerValorDigitado } from './LerValor';
 import { itensDaOC, numeroDaOC, mesmoNome, marcarChegada, lerChegadasDe, lerDemandasQueEsperam, chegadaDoItem, entregaQueTrazOItem } from './EsperaDeMaterial';
 import { dataCurta, entregasDoPedido } from './ComprasEntregas';
 import { mdiPackageDown, mdiClose } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
-const qtd = (n: any) => (n == null ? '' : Number(n).toLocaleString('pt-BR'));
+const qtd = (n: unknown) => (n == null ? '' : Number(n).toLocaleString('pt-BR'));
 
-export default function ModalChegadaDeItens({ pedido: pedidoRecebido, currentUser, onClose, onSalvo }: any) {
-  const [estado, setEstado] = useState<any>({ carregando: true, pedido: pedidoRecebido, itens: [], chegadas: [], entregas: [], esperas: [], erro: '' });
+export default function ModalChegadaDeItens({ pedido: pedidoRecebido, currentUser, onClose, onSalvo }: Livre) {
+  const [estado, setEstado] = useState<Livre>({ carregando: true, pedido: pedidoRecebido, itens: [], chegadas: [], entregas: [], esperas: [], erro: '' });
   const [digitado, setDigitado] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
@@ -36,15 +37,15 @@ export default function ModalChegadaDeItens({ pedido: pedidoRecebido, currentUse
       if (!ativo) return;
       const itens = pedido ? itensDaOC(pedido) : [];
       setEstado({ carregando: false, pedido: pedido || pedidoRecebido, itens, chegadas: c.chegadas, entregas: c.entregas, esperas: e.mapa.get(id) || [], erro: erroLeitura });
-      setDigitado(Object.fromEntries(itens.map(it => { const ch = c.chegadas.find((x: any) => x.chave === it.chave && mesmoNome(x.nome, it.nome)); return [it.chave, ch ? String(ch.quantidade).replace('.', ',') : '']; })));
+      setDigitado(Object.fromEntries(itens.map(it => { const ch = c.chegadas.find((x: Livre) => x.chave === it.chave && mesmoNome(x.nome, it.nome)); return [it.chave, ch ? String(ch.quantidade).replace('.', ',') : '']; })));
     })();
     return () => { ativo = false; };
   }, [pedidoRecebido?.id]);
 
-  const guardado = (it: any) => { const ch = estado.chegadas.find((x: any) => x.chave === it.chave && mesmoNome(x.nome, it.nome)); return ch ? Number(ch.quantidade) : 0; };
+  const guardado = (it: any) => { const ch = estado.chegadas.find((x: Livre) => x.chave === it.chave && mesmoNome(x.nome, it.nome)); return ch ? Number(ch.quantidade) : 0; };
   const lido = (it: any) => { const l = lerValorDigitado(digitado[it.chave] ?? ''); return l.vazio ? { valor: 0 } : l; };
-  const invalido = estado.itens.some((it: any) => lido(it).invalido || (lido(it).valor ?? 0) < 0);
-  const mudou = estado.itens.filter((it: any) => !lido(it).invalido && (lido(it).valor ?? 0) !== guardado(it));
+  const invalido = estado.itens.some((it: unknown) => lido(it).invalido || (lido(it).valor ?? 0) < 0);
+  const mudou = estado.itens.filter((it: unknown) => !lido(it).invalido && (lido(it).valor ?? 0) !== guardado(it));
   const recebida = estado.pedido?.status_compra === 'Recebido';
   // E4 (17/11/2026): o item que o fornecedor já entregou (entrega recebida) conta como chegado: não se digita de novo
   const pelaEntrega = (it: any) => chegadaDoItem(estado.pedido, [], it, estado.entregas).pelaEntrega;
@@ -64,16 +65,16 @@ export default function ModalChegadaDeItens({ pedido: pedidoRecebido, currentUse
       if (falhas.length) { setErro(`Não foi possível gravar a chegada de: ${falhas.join('; ')}. O que não está nessa lista foi gravado.`); onSalvo?.(); return; }
       // o banco libera e avisa sozinho; aqui só se lê o resultado para dizer à pessoa o que a chegada destravou
       const depois = await lerDemandasQueEsperam([String(estado.pedido.id)]);
-      const liberadas = (depois.mapa.get(String(estado.pedido.id)) || []).filter((x: any, i: number, a: any[]) => x.demanda.espera_material?.chegou_em && a.findIndex(y => y.demanda.id === x.demanda.id) === i);
+      const liberadas = (depois.mapa.get(String(estado.pedido.id)) || []).filter((x: Livre, i: number, a: Livre[]) => x.demanda.espera_material?.chegou_em && a.findIndex(y => y.demanda.id === x.demanda.id) === i);
       mostrarAviso(liberadas.length
-        ? `Chegada registrada. A Engenharia foi avisada: ${liberadas.map((x: any) => x.demanda.titulo).join('; ')} já pode ser iniciado.`
+        ? `Chegada registrada. A Engenharia foi avisada: ${liberadas.map((x: Livre) => x.demanda.titulo).join('; ')} já pode ser iniciado.`
         : 'Chegada registrada.', 'ok');
       onSalvo?.(); onClose();
     } finally { setSalvando(false); }
   };
 
   // quem espera cada item: tag na linha
-  const esperaDe = (it: any) => estado.esperas.filter((x: any) => x.item.chave === it.chave && mesmoNome(x.item.nome, it.nome));
+  const esperaDe = (it: Livre) => estado.esperas.filter((x: Livre) => x.item.chave === it.chave && mesmoNome(x.item.nome, it.nome));
 
   return (
     <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
@@ -95,7 +96,7 @@ export default function ModalChegadaDeItens({ pedido: pedidoRecebido, currentUse
               <table className="acn-tabela acn-densa">
                 <thead><tr><th>Item</th><th>Pedido</th>{varias && <th>Entrega do fornecedor</th>}<th>Chegou</th><th>Quem espera</th></tr></thead>
                 <tbody>
-                  {estado.itens.map((it: any) => {
+                  {estado.itens.map((it: Livre) => {
                     const l = lido(it); const espera = esperaDe(it);
                     return (
                       <tr key={it.chave}>
@@ -109,7 +110,7 @@ export default function ModalChegadaDeItens({ pedido: pedidoRecebido, currentUse
                           {l.invalido && <div className="acn-txt-erro">Número inválido</div>}
                           {!l.invalido && it.quantidade && (l.valor ?? 0) > it.quantidade && <div className="acn-ajuda">Mais do que o pedido ({qtd(it.quantidade)}).</div>}
                         </td>
-                        <td>{espera.length ? espera.map((x: any) => <div key={x.demanda.id}><Selo familia="atencao" ponto={false}>Engenharia espera</Selo> <span className="acn-fraco">{x.demanda.titulo}{x.demanda.numero_opl ? ` · OP ${x.demanda.numero_opl}` : ''}</span></div>) : <span className="acn-fraco">—</span>}</td>
+                        <td>{espera.length ? espera.map((x: Livre) => <div key={x.demanda.id}><Selo familia="atencao" ponto={false}>Engenharia espera</Selo> <span className="acn-fraco">{x.demanda.titulo}{x.demanda.numero_opl ? ` · OP ${x.demanda.numero_opl}` : ''}</span></div>) : <span className="acn-fraco">—</span>}</td>
                       </tr>
                     );
                   })}

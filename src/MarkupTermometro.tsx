@@ -15,6 +15,7 @@ import { bancoCotacoes as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { lerPaginado } from './LerPaginado';
 import { Botao, Faixa } from './Interface';
+import type { Livre } from './LivreTipos';
 
 // Mesmo corte de 65% usado como markup mínimo em FormacaoPrecosTab.tsx
 // (MARKUP_MINIMO_CUSTO_PCT) — repetido aqui porque não é exportado de lá.
@@ -135,11 +136,11 @@ export async function carregarBandasMarkupPorTipo(): Promise<ResultadoDasBandas>
  *
  * TABELA fica de fora como sempre: lá o markup_pct é desconto, não markup.
  */
-export function markupPonderadoItens(itens: any[] | null | undefined): number | null {
+export function markupPonderadoItens(itens: Livre[] | null | undefined): number | null {
   const itensCusto = (itens || []).filter((it) => it.tipo_calculo !== 'TABELA');
   if (!itensCusto.length) return null;
 
-  const custoDa = (it: any) =>
+  const custoDa = (it: Livre) =>
     (Number(it.custo_unit) || 0)
     * (1 + (Number(it.ipi_pct) || 0) / 100)
     * (1 + (Number(it.st_pct) || 0) / 100)
@@ -156,7 +157,7 @@ export function markupPonderadoItens(itens: any[] | null | undefined): number | 
 
 /** Menor e maior markup entre os itens — mostra a dispersão que o número
  *  ponderado esconde. É o que deixa visível "tem item a 30% aqui dentro". */
-export function faixaMarkupItens(itens: any[] | null | undefined): { min: number; max: number } | null {
+export function faixaMarkupItens(itens: Livre[] | null | undefined): { min: number; max: number } | null {
   const pcts = (itens || []).filter((it) => it.tipo_calculo !== 'TABELA')
     .map((it) => Number(it.markup_pct) || 0);
   if (!pcts.length) return null;
@@ -165,7 +166,7 @@ export function faixaMarkupItens(itens: any[] | null | undefined): { min: number
 
 // Dada uma lista de cotações de um mesmo processo, escolhe a vencedora, ou a
 // de maior versão se nenhuma estiver marcada — mesma regra em todo lugar.
-export function cotacaoAlvo(cotacoes: any[]): any | null {
+export function cotacaoAlvo(cotacoes: Livre[]): Livre | null {
   if (!cotacoes || !cotacoes.length) return null;
   return cotacoes.find(c => c.vencedora) || [...cotacoes].sort((a, b) => (b.versao || 1) - (a.versao || 1))[0];
 }
@@ -183,7 +184,7 @@ export type MarkupProcesso = { pct: number; min: number; max: number; total?: nu
 export type ResultadoDoMarkup = { mapa: Record<string, MarkupProcesso>; erro: string };
 const COTACOES_POR_LEITURA = 80;
 
-export async function carregarMarkupPorProcesso(tipo: 'crm' | 'licitacao', totalDe?: (cotacao: any) => number | null): Promise<ResultadoDoMarkup> {
+export async function carregarMarkupPorProcesso(tipo: 'crm' | 'licitacao', totalDe?: (cotacao: unknown) => number | null): Promise<ResultadoDoMarkup> {
   try {
     const vinc = await lerPaginado(() => supabase
       .from('cotacoes_precos_vinculos')
@@ -193,7 +194,7 @@ export async function carregarMarkupPorProcesso(tipo: 'crm' | 'licitacao', total
     if (!vinc.length) return { mapa: {}, erro: '' };
 
     const cotacaoIds = [...new Set(vinc.map((v) => v.cotacao_id))];
-    const blocos: any[][] = [];
+    const blocos: string[][] = [];
     for (let i = 0; i < cotacaoIds.length; i += COTACOES_POR_LEITURA) blocos.push(cotacaoIds.slice(i, i + COTACOES_POR_LEITURA));
     const respostas = await Promise.all(blocos.map(ids => supabase
       .from('cotacoes_precos')
@@ -201,10 +202,10 @@ export async function carregarMarkupPorProcesso(tipo: 'crm' | 'licitacao', total
       .in('id', ids)));
     const falhou = respostas.find(r => r.error);
     if (falhou) return { mapa: {}, erro: explicarErroDoBanco(falhou.error) };
-    const cotacaoPorId: Record<string, any> = {};
+    const cotacaoPorId: Record<string, Livre> = {};
     respostas.forEach(r => (r.data || []).forEach((c) => { cotacaoPorId[c.id] = c; }));
 
-    const cotacoesPorProcesso: Record<string, any[]> = {};
+    const cotacoesPorProcesso: Record<string, Livre[]> = {};
     vinc.forEach((v) => {
       const c = cotacaoPorId[v.cotacao_id];
       if (!c) return;

@@ -11,10 +11,11 @@
 
 import { montarRoteiro } from './ViagemRoteiro';
 import { statusDaViagem } from './ViagemFluxo';
+import type { Livre } from './LivreTipos';
 
 export type Periodo = { de: string; ate: string };   // dias no formato AAAA-MM-DD, os dois inclusive
-export type ConflitoDePessoa = { nome: string; viagem: any; periodo: Periodo };
-export type ConflitoDeVeiculo = { viagem: any; periodo: Periodo };
+export type ConflitoDePessoa = { nome: string; viagem: Livre; periodo: Periodo };
+export type ConflitoDeVeiculo = { viagem: Livre; periodo: Periodo };
 
 const somarDias = (iso: string, n: number) => {
   const d = new Date(iso + 'T12:00:00');
@@ -32,7 +33,7 @@ export function diasDaViagem(v: unknown): number {
 }
 
 /** De que dia a que dia a viagem ocupa a equipe e o carro. Nulo = sem data de saída. */
-export function periodoDaViagem(v: any, hoje?: string): Periodo | null {
+export function periodoDaViagem(v: Livre, hoje?: string): Periodo | null {
   if (!v?.data_saida) return null;
   const de = String(v.data_saida).slice(0, 10);
   let ate = somarDias(de, diasDaViagem(v) - 1);
@@ -49,11 +50,11 @@ const OCUPAM = ['aberta', 'em_aprovacao', 'provisionamento', 'andamento'];
  * Os conflitos de UMA viagem com as outras (a lista pode trazer a própria viagem: ela é ignorada).
  * `equipe` e `frota_id` são os da viagem como está na tela, não os gravados: a pessoa vê o aviso na hora de escolher.
  */
-export function conflitosDaViagem(v: any, outras: any[], hoje?: string): { veiculo: ConflitoDeVeiculo[]; pessoas: ConflitoDePessoa[] } {
+export function conflitosDaViagem(v: Livre, outras: Livre[], hoje?: string): { veiculo: ConflitoDeVeiculo[]; pessoas: ConflitoDePessoa[] } {
   const meu = periodoDaViagem(v, hoje);
   const vazio = { veiculo: [] as ConflitoDeVeiculo[], pessoas: [] as ConflitoDePessoa[] };
   if (!meu) return vazio;
-  const ids = new Map<string, string>((Array.isArray(v?.equipe) ? v.equipe : []).map((m: any) => [String(m.id), String(m.nome || '—')]));
+  const ids = new Map<string, string>((Array.isArray(v?.equipe) ? v.equipe : []).map((m: Livre) => [String(m.id), String(m.nome || '—')]));
   const veiculo: ConflitoDeVeiculo[] = [];
   const pessoas: ConflitoDePessoa[] = [];
   for (const o of outras || []) {

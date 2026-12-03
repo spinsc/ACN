@@ -16,6 +16,7 @@ import { aoMudarEndereco, enderecoAtual, irParaEndereco } from './EnderecoDoNave
 import { mesmaChave, montarEnderecoDaViagem, registroDoEndereco } from './Rotas';
 import { tirarEnderecoDeRegistroSemTela } from './OpNoEndereco';
 import { copiarTexto } from './CopiarTexto';
+import type { Livre } from './LivreTipos';
 
 /** O código da viagem que o endereço de agora pede, ou `null` se o endereço não é de viagem. */
 export function chaveDaViagemNoEndereco(hash: string = enderecoAtual()): string | null {
@@ -48,7 +49,7 @@ export function janelaDaViagemEstaAberta(id: string): boolean {
  * O gancho da janela da viagem (chamado por `EditorDeViagem`). `viagem` é o que a janela mostra e `aoFechar`, a mesma ação do X. Os dois podem mudar a cada desenho:
  * o gancho guarda a última versão e se prende só ao código da viagem. Viagem sem código (a "Nova viagem", ou a cópia ainda não salva) não faz nada.
  */
-export function useEnderecoDaViagem(viagem: any, aoFechar: () => void): void {
+export function useEnderecoDaViagem(viagem: Livre, aoFechar: () => void): void {
   const viagemRef = useRef(viagem);
   viagemRef.current = viagem;
   const fecharRef = useRef(aoFechar);

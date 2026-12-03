@@ -71,7 +71,7 @@ export async function lerOrdens(hoje: string, todos: boolean, idsDosServicos: st
       linhas.push(...((data || []) as unknown as OrdemDeServico[]));
     }
     return { lista: linhas, erro: null };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return { lista: [], erro: explicarErroDoBanco(e) };
   }
 }
@@ -83,7 +83,7 @@ export async function lerHistoricoDaOrdem(id: string): Promise<{ historico: Even
     if (error) return { historico: [], erro: explicarErroDoBanco(error) };
     if (!data) return { historico: [], erro: 'A ordem não foi encontrada.' };
     return { historico: Array.isArray(data.historico) ? data.historico as EventoDoServico[] : [], erro: null };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return { historico: [], erro: explicarErroDoBanco(e) };
   }
 }
@@ -200,7 +200,7 @@ export async function tirarDaOrdem(ordemId: string, ids: string[], motivo: strin
 }
 
 /** Muda prestador, dia do envio, previsão de retorno, observação ou (na ordem enviada) troca a cópia. Se nada mudou o banco devolve a ordem e nenhum serviço. */
-export async function atualizarOrdem(ordemId: string, dados: Record<string, any>, statusEsperado: string): Promise<RespostaDoBanco<RespostaDaOrdem>> {
+export async function atualizarOrdem(ordemId: string, dados: Record<string, unknown>, statusEsperado: string): Promise<RespostaDoBanco<RespostaDaOrdem>> {
   const r = await chamar<unknown>('terceiros_ordem_atualizar', { p_id: ordemId, p_dados: dados, p_status_esperado: statusEsperado });
   if (!r.ok) return falhou<RespostaDaOrdem>(r.erro, r.codigo);
   return conferirOrdem(r.dados, ordemId, statusEsperado as SituacaoDaOrdem, []);

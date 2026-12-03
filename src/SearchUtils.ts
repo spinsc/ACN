@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // ─────────────────────────────────────────────────────────────────────────────
 // SearchUtils — normalização compartilhada para busca de texto que ignora
 // acento e maiúscula/minúscula (ex: buscar "jose" acha "José").
@@ -27,7 +28,7 @@ export function palavrasDaBusca(busca: string | null | undefined): string[] {
  * true quando o texto tem TODAS as palavras digitadas, em qualquer ordem.
  * Aceita um campo, vários campos (array) ou o registro inteiro (objeto).
  */
-export function combinaBusca(texto: any, busca: string | null | undefined): boolean {
+export function combinaBusca(texto: unknown, busca: string | null | undefined): boolean {
   const palavras = palavrasDaBusca(busca);
   if (!palavras.length) return true;
   const partes = Array.isArray(texto) ? texto
@@ -43,7 +44,7 @@ export function combinaBusca(texto: any, busca: string | null | undefined): bool
  * Passe as colunas …_norm para ignorar acento; com `cru` as palavras vão como
  * foram digitadas (colunas sem versão normalizada).
  */
-export function buscarPorPalavras(query: any, colunas: string[], busca: string | null | undefined, opcoes: { cru?: boolean } = {}): any {
+export function buscarPorPalavras(query: Livre, colunas: string[], busca: string | null | undefined, opcoes: { cru?: boolean } = {}): any {
   const palavras = opcoes.cru
     ? String(busca || '').trim().split(/\s+/).filter(Boolean)
     : palavrasDaBusca(busca);

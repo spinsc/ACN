@@ -27,6 +27,7 @@ import { Botao, Faixa, Selo, type Familia } from './Interface';
 import { mdiEyeOutline, mdiPuzzleOutline } from '@mdi/js';
 import { abrirTrecho, fecharTrecho, situacaoDoRelogio, type ItemComRelogio } from './HorarioDemanda';
 import { useAgora, confirmarAbertura, descricaoDoRelogio, tempoEmTexto, tempoDasEtapas } from './PausaDaDemanda';
+import type { Livre } from './LivreTipos';
 
 const SITUACAO: Record<string, { rotulo: string; familia: Familia }> = {
   pendente: { rotulo: 'Pendente', familia: 'atencao' },
@@ -34,10 +35,10 @@ const SITUACAO: Record<string, { rotulo: string; familia: Familia }> = {
   entregue: { rotulo: 'Entregue', familia: 'ok' },
   cancelado: { rotulo: 'Cancelado', familia: 'neutro' },
 };
-const fechado = (i: any) => i.situacao === 'entregue' || i.situacao === 'cancelado';
+const fechado = (i: Livre) => i.situacao === 'entregue' || i.situacao === 'cancelado';
 
-export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: any) {
-  const [itens, setItens] = useState<any[] | null>(null);       // null = ainda lendo
+export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: Livre) {
+  const [itens, setItens] = useState<Livre[] | null>(null);       // null = ainda lendo
   const [erro, setErro] = useState('');
   const [estrutura, setEstrutura] = useState<Map<string, boolean> | null>(null);   // item vendido → a estrutura no veículo existe? (null = não dá para saber)
   const [emAcao, setEmAcao] = useState<string | null>(null);   // id do item em gravação (desliga os botões dele)
@@ -70,7 +71,7 @@ export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: any)
   };
 
   // todos os itens entregues ou cancelados = pedido concluído (fecha a pendência do setor); qualquer item aberto o reabre
-  const sincronizarPedido = async (frescos: any[]) => {
+  const sincronizarPedido = async (frescos: Livre[]) => {
     const todosFechados = frescos.length > 0 && frescos.every(fechado);
     if (todosFechados === !!demanda.concluida) { onAtualizado?.(); return; }
     const agora = new Date().toISOString();
@@ -85,9 +86,9 @@ export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: any)
     const cancelados = frescos.filter(i => i.situacao === 'cancelado').length;
     const resumo = `${entregues} item(ns) entregue(s)${cancelados ? ` e ${cancelados} cancelado(s)` : ''}`;
     const ids = ((demanda.opl_ids || []).length ? demanda.opl_ids : [demanda.opl_id]).filter(Boolean);
-    const { data: ops, error: erroOps } = (ids.length ? await supabase.from('oples').select('id,opl,status_geral').in('id', ids) : { data: [], error: null }) as { data: any[] | null; error: any };
+    const { data: ops, error: erroOps } = (ids.length ? await supabase.from('oples').select('id,opl,status_geral').in('id', ids) : { data: [], error: null }) as { data: Livre[] | null; error: unknown };
     if (!erroOps && (ops || []).length) {
-      await supabase.from('logs_movimentacao_opl').insert(ops!.map((o: any) => ({
+      await supabase.from('logs_movimentacao_opl').insert(ops!.map((o: Livre) => ({
         opl_id: o.id, numero_opl: o.opl, setor: 'Engenharia',
         evento: todosFechados ? `Engenharia concluiu o pedido de desenvolvimento: ${resumo}. O PCP já pode liberar a pendência.` : 'Pedido de desenvolvimento reaberto pela Engenharia.',
         status_anterior: o.status_geral, status_novo: o.status_geral,
@@ -97,7 +98,7 @@ export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: any)
     onAtualizado?.();
   };
 
-  const atualizarItem = async (item: any, patch: any) => {
+  const atualizarItem = async (item: Livre, patch: Livre) => {
     if (trava.current) return;
     trava.current = true;
     setEmAcao(item.id);
@@ -120,36 +121,36 @@ export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: any)
 
   const instante = () => new Date();
   // iniciar: abre o relógio do item (a pergunta avisa se é fora do expediente, e depois das 22:00 não deixa)
-  const iniciar = async (i: any) => {
+  const iniciar = async (i: Livre) => {
     const t = instante();
     if (!await confirmarAbertura(`Iniciar o desenvolvimento de "${i.descricao}"? O tempo deste item passa a contar.`, 'iniciar o item', t)) return;
     atualizarItem(i, { situacao: 'em_andamento', data_inicio: i.data_inicio || t.toISOString(), data_fim: null, trechos: abrirTrecho(i, t, currentUser?.nome) });
   };
-  const pausar = (i: any) => atualizarItem(i, { trechos: fecharTrecho(i, instante()) });
-  const retomar = async (i: any) => {
+  const pausar = (i: Livre) => atualizarItem(i, { trechos: fecharTrecho(i, instante()) });
+  const retomar = async (i: Livre) => {
     const t = instante();
     if (!await confirmarAbertura(`Retomar "${i.descricao}"? O tempo deste item volta a contar.`, 'retomar o item', t)) return;
     atualizarItem(i, { data_inicio: i.data_inicio || t.toISOString(), data_fim: null, trechos: abrirTrecho(i, t, currentUser?.nome) });
   };
-  const entregar = async (i: any) => {
+  const entregar = async (i: Livre) => {
     if (i.item_vendido_id && estrutura && estrutura.get(String(i.item_vendido_id)) === false) {
       if (!await confirmar(`A estrutura de "${i.item_vendido_nome}" no ${demanda.veiculo_nome || 'veículo'} ainda não foi cadastrada.\n\nSem ela, a próxima OP igual vai precisar de desenvolvimento de novo. Entregar mesmo assim?`)) return;
     }
     const t = instante();
     atualizarItem(i, { situacao: 'entregue', entregue_em: t.toISOString(), entregue_por_nome: currentUser?.nome || null, data_fim: t.toISOString(), ...(i.data_inicio ? { trechos: fecharTrecho(i, t) } : {}) });
   };
-  const cancelar = async (i: any) => {
+  const cancelar = async (i: Livre) => {
     const motivo = await pedirTexto('Motivo do cancelamento deste item (fica registrado):');
     if (!motivo || !String(motivo).trim()) return;
     const t = instante();
     atualizarItem(i, { situacao: 'cancelado', observacoes: String(motivo).trim(), data_fim: t.toISOString(), ...(i.data_inicio ? { trechos: fecharTrecho(i, t) } : {}) });
   };
-  const reabrir = async (i: any) => {
+  const reabrir = async (i: Livre) => {
     if (!await confirmar(`Reabrir o item "${i.descricao}"? O pedido volta a segurar a OP até ser entregue de novo.`)) return;
     // o tempo de antes fica; o item volta pausado e quem for trabalhar nele retoma
     atualizarItem(i, { situacao: 'em_andamento', entregue_em: null, entregue_por_nome: null, data_fim: null });
   };
-  const abrirEstrutura = (i: any) => window.dispatchEvent(new CustomEvent('engenharia:abrir-estruturas', { detail: { item_id: i.item_vendido_id, veiculo_id: demanda.veiculo_id } }));
+  const abrirEstrutura = (i: Livre) => window.dispatchEvent(new CustomEvent('engenharia:abrir-estruturas', { detail: { item_id: i.item_vendido_id, veiculo_id: demanda.veiculo_id } }));
 
   const total = (itens || []).length;
   const entregues = (itens || []).filter(i => i.situacao === 'entregue').length;

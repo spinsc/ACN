@@ -33,6 +33,7 @@ import {
   CRITICIDADES, FORM_AVISO_VAZIO as VAZIO, PERGUNTA_DESCARTAR_ALTERACAO, criadoEmLabel, faltaTextoNoAviso, formDoAviso, mesmoFormAviso, perguntaDescartarAoAbrir,
 } from './AvisosRegras';
 import { TABELA_AVISOS as TABELA, alternarAtivoDoAviso, excluirAviso, salvarAviso, useGravacaoTravada } from './AvisosGravacao';
+import type { Livre } from './LivreTipos';
 
 const lerUsuario = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 
@@ -40,10 +41,10 @@ export function PainelAvisos() {
   const currentUser = lerUsuario();
   const podeGerenciar = podePublicarAviso(currentUser);
 
-  const [avisos, setAvisos] = useState<any[]>([]);
+  const [avisos, setAvisos] = useState<Livre[]>([]);
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
-  const [form, setForm] = useState<any>({ ...VAZIO });
+  const [form, setForm] = useState<Livre>({ ...VAZIO });
   const [original, setOriginal] = useState<unknown>({ ...VAZIO });   // o que o formulário tinha ao abrir: serve para saber se há algo digitado a perder
   const [editId, setEditId] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<'todos' | 'ativos' | 'expirados'>('ativos');
@@ -52,8 +53,8 @@ export function PainelAvisos() {
 
   const carregar = useCallback(async () => {
     const meu = ++pedido.current;
-    let r: any;
-    try { r = await supabase.from(TABELA).select('*').order('criado_em', { ascending: false }); } catch (e: any) { r = { error: e }; }
+    let r: Livre;
+    try { r = await supabase.from(TABELA).select('*').order('criado_em', { ascending: false }); } catch (e: unknown) { r = { error: e }; }
     if (meu !== pedido.current) return;   // chegou depois de uma leitura mais nova: não vale
     if (r.error) { setErro(explicarErroDoBanco(r.error)); setAvisos([]); }
     else { setErro(''); setAvisos(r.data || []); }
@@ -67,13 +68,13 @@ export function PainelAvisos() {
 
   const salvar = () => comTrava(async () => { if (await salvarAviso({ form, editId, avisos, usuario: currentUser })) zerarForm(); });   // falhou: o formulário fica como está, com o que foi digitado
 
-  const excluir = (av: any) => comTrava(async () => {
+  const excluir = (av: Livre) => comTrava(async () => {
     if (await excluirAviso({ av, usuario: currentUser }) && editId === av.id) zerarForm();   // o formulário apontava para uma linha que acabou de sair
   });
 
   const alternarAtivo = (av: unknown) => comTrava(async () => { await alternarAtivoDoAviso({ av, usuario: currentUser }); });
 
-  const iniciarEdicao = async (av: any) => {
+  const iniciarEdicao = async (av: Livre) => {
     if (trava.current || !podeMexerNoAviso(currentUser, av) || editId === av.id) return;
     if (sujo && !await confirmar(perguntaDescartarAoAbrir(!!editId))) return;
     const f = formDoAviso(av);
@@ -87,11 +88,11 @@ export function PainelAvisos() {
   };
 
   const agora = new Date();
-  const expirado = (av: any) => !av.permanente && !!av.data_expiracao && new Date(av.data_expiracao) <= agora;
-  const ehAtivo = (av: any) => av.ativo && !expirado(av);
+  const expirado = (av: Livre) => !av.permanente && !!av.data_expiracao && new Date(av.data_expiracao) <= agora;
+  const ehAtivo = (av: Livre) => av.ativo && !expirado(av);
   const visiveis = avisos.filter(av => filtro === 'ativos' ? ehAtivo(av) : filtro === 'expirados' ? !ehAtivo(av) : true);
   const faltaTexto = faltaTextoNoAviso(form);
-  const set = (patch: any) => setForm((f: any) => ({ ...f, ...patch }));
+  const set = (patch: Livre) => setForm((f: Livre) => ({ ...f, ...patch }));
 
   return (
     <div className={'acn-avsa' + (podeGerenciar ? '' : ' so-lista')}>

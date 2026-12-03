@@ -10,13 +10,14 @@ import { resumoDosServicos } from './TerceirosAcoes';
 import { diaCurto, diaCompleto, diaDoInstante } from './TerceirosPecas';
 import { lerSaidasEmAberto, ligarSaida, servicosQueLigamSaida, servicosQueDesligamSaida, podeIrParaAVistoria } from './TerceirosVistoria';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // ═══ LIGAR A UMA SAÍDA QUE JÁ EXISTE ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** `aoGravar(linhasGravadas, servicosDeAntes)` recebe o que o banco confirmou. A lista são as saídas que ainda não voltaram (as 200 mais recentes). */
 export function ModalLigarSaida({ servicos, tipos, onClose, aoGravar, aoRecarregar }: { servicos?: any; tipos?: any; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
-  const tipoDe = (s: any) => tipos.find((t: any) => t.id === s.tipo_id);
-  const ids = servicos.map((s: any) => s.id);
-  const [saidas, setSaidas] = useState<any>({ lista: [], erro: null, lendo: true });
+  const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);
+  const ids = servicos.map((s: Livre) => s.id);
+  const [saidas, setSaidas] = useState<Livre>({ lista: [], erro: null, lendo: true });
   const [escolhida, setEscolhida] = useState('');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -53,7 +54,7 @@ export function ModalLigarSaida({ servicos, tipos, onClose, aoGravar, aoRecarreg
           {!saidas.lendo && !saidas.erro && saidas.lista.length === 0 && <Faixa tom="info">Não há saída em aberto na Vistoria de pátio. Use "Registrar a saída" para criar uma.</Faixa>}
           {saidas.lista.length > 0 && (
             <ul className="acn-terc-saidas" role="radiogroup" aria-label="Saídas da vistoria que ainda não voltaram">
-              {saidas.lista.map((v: any) => (
+              {saidas.lista.map((v: Livre) => (
                 <li key={v.id}>
                   <label className="acn-terc-marca">
                     <input type="radio" name="terc-saida" checked={escolhida === v.id} onChange={() => setEscolhida(v.id)} />
@@ -79,8 +80,8 @@ export function ModalLigarSaida({ servicos, tipos, onClose, aoGravar, aoRecarreg
 
 // ═══ A CAIXA DA SAÍDA ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** Os serviços ligados à mesma saída, na ordem em que aparecem (cada saída vira uma linha da caixa). */
-function porSaida(ligados: any[]): { id: string; base: any; quantos: number }[] {
-  const mapa = new Map<string, { id: string; base: any; quantos: number }>();
+function porSaida(ligados: Livre[]): { id: string; base: any; quantos: number }[] {
+  const mapa = new Map<string, { id: string; base: unknown; quantos: number }>();
   for (const s of ligados) {
     const g = mapa.get(s.vistoria_id);
     if (g) g.quantos++; else mapa.set(s.vistoria_id, { id: s.vistoria_id, base: s, quantos: 1 });
@@ -93,9 +94,9 @@ function porSaida(ligados: any[]): { id: string; base: any; quantos: number }[] 
  * `aoDesligar(servicos)` pede o motivo e desliga. Cada botão recebe só os serviços que a pessoa pode mexer e que a regra aceita (cancelados e já ligados ficam de fora do que liga).
  */
 export function CaixaDaSaida({ servicos, currentUser, tipoDe, hoje, aoRegistrar, aoLigar, aoDesligar }: { servicos?: any; currentUser: UsuarioLogado; tipoDe?: any; hoje?: any; aoRegistrar?: any; aoLigar?: any; aoDesligar?: any }) {
-  const ativos = servicos.filter((s: any) => s.status !== 'cancelado');
+  const ativos = servicos.filter((s: Livre) => s.status !== 'cancelado');
   if (!ativos.length) return null;
-  const ligados = ativos.filter((s: any) => s.vistoria_id);
+  const ligados = ativos.filter((s: Livre) => s.vistoria_id);
   const livres = servicosQueLigamSaida(ativos, currentUser, tipoDe);
   const desligaveis = servicosQueDesligamSaida(ativos, currentUser, tipoDe);
   const mesmoPrestador = new Set(livres.map((s) => s.prestador_id || '')).size <= 1;

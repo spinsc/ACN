@@ -45,7 +45,7 @@ async function pedir(url: string): Promise<{ status: number; json: any } | null>
   const relogio = setTimeout(() => controle.abort(), 6000);
   try {
     const r = await fetch(url, { signal: controle.signal });
-    let json: any = null;
+    let json: unknown = null;
     try { json = await r.json(); } catch { /* corpo que não é JSON conta como sem resposta útil */ }
     return { status: r.status, json };
   } catch {

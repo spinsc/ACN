@@ -2,13 +2,14 @@
 import React, { useState } from 'react';
 import { lerValorDigitado } from './LerValor';
 import { CampoMoeda } from './CampoMoeda';
+import type { Livre } from './LivreTipos';
 
 /**
  * Campo de número: aceita "1.500,50" e "12,5" (LerValor.ts); texto que não é número fica marcado e NÃO muda o valor. `vazioNulo`: campo em branco vira nulo (ex.: noites automáticas).
  * 24/11/2026 (pedido do usuário: todo campo de dinheiro com tratamento de dinheiro): o campo cujo sufixo começa com "R$" ("R$", "R$/l", "R$/km", "R$/pessoa/dia") é de dinheiro e
  * passa a ser o CampoMoeda (milhar com ponto, vírgula nos centavos, só dígitos); preço por litro e por km aceitam 3 casas, o resto 2. O valor que sobe (`onChange`) continua sendo número.
  */
-export function CampoNumero({ rotulo, valor, onChange, sufixo, ajuda, vazioNulo = false, inteiro = false, placeholder }: any) {
+export function CampoNumero({ rotulo, valor, onChange, sufixo, ajuda, vazioNulo = false, inteiro = false, placeholder }: Livre) {
   const [texto, setTexto] = useState(valor === null || valor === undefined ? '' : String(valor).replace('.', ','));
   const [ruim, setRuim] = useState(false);
   const dinheiro = typeof sufixo === 'string' && sufixo.startsWith('R$');

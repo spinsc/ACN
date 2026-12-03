@@ -7,7 +7,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Faixa, Botao } from './Interface';
 import { lerFormacoesExcluidas } from './ExclusaoDeFormacao';
 
-const quando = (iso: any) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+const quando = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 
 export default function FormacoesExcluidas({ recarregar = 0 }: { recarregar?: number }) {
   const [estado, setEstado] = useState<{ lista: any[]; erro: string; carregando: boolean }>({ lista: [], erro: '', carregando: true });

@@ -42,6 +42,7 @@ import PermissoesDoUsuario from './PermissoesDoUsuario';
 import MatrizDePermissoes from './MatrizDePermissoes';
 import HistoricoDePermissoes from './HistoricoDePermissoes';
 import { resumoDosExtras, IDS_DAS_ABAS, ligarExtrasDoModelo } from './PermissoesCatalogo';
+import type { Livre } from './LivreTipos';
 
 export type PadroesDePerfil = { abas: Record<string, string[]>; rh: Record<string, boolean>; fixos: string[] };
 type Usuario = Record<string, any>;
@@ -56,14 +57,14 @@ const TODAS_AS_ABAS = [
   'cadastro_itens', 'cadastro_produtos', 'clientes', 'calendario', 'financeiro', 'admin',
 ];
 
-const formVazio = (): Record<string, any> => ({
+const formVazio = (): Record<string, unknown> => ({
   nome: '', email: '', senha: '', perfil: 'Comercial', whatsapp: '', gestor_id: null, abas_permitidas: ['dashboard'],
   pode_autorizar_rh: false, permissoes_crm: [], permissoes_rh: [], permissoes_terceiros: [], recebe_alerta_analise: false, pode_aprovar_compra: false, ve_todas_tarefas_financeiro: false,
   pode_deletar_anexos: false, pode_postar_inicio: false, pode_gerir_terceiros: false, pode_excluir_op: false, pode_alterar_numero_op: false, pode_excluir_formacao: false,
   pode_copiar_op: false, pode_excluir_registros: false, pode_corrigir_data_nota: false, ver_valores: true,
 });
 
-const formDoUsuario = (u: Usuario): Record<string, any> => ({
+const formDoUsuario = (u: Usuario): Record<string, unknown> => ({
   nome: u.nome || '', email: u.email || '', senha: '', whatsapp: u.whatsapp || '', perfil: u.perfil || '', gestor_id: u.gestor_id || null,
   abas_permitidas: Array.isArray(u.abas_permitidas) && u.abas_permitidas.length > 0 ? u.abas_permitidas : TODAS_AS_ABAS,
   pode_autorizar_rh: u.pode_autorizar_rh || false,
@@ -82,7 +83,7 @@ const CAMPOS_DE_PERMISSAO = [
   'pode_excluir_op', 'pode_alterar_numero_op', 'pode_excluir_formacao', 'pode_copiar_op', 'pode_excluir_registros', 'pode_corrigir_data_nota', 'permissoes_crm', 'permissoes_rh', 'permissoes_terceiros',
   'recebe_alerta_analise', 'ver_valores',
 ];
-const permissoesDoForm = (f: Record<string, any>): Record<string, any> => Object.fromEntries(CAMPOS_DE_PERMISSAO.map(c => [c, f[c]]));
+const permissoesDoForm = (f: Record<string, Livre>): Record<string, Livre> => Object.fromEntries(CAMPOS_DE_PERMISSAO.map(c => [c, f[c]]));
 
 const eu = (): Usuario => { try { return JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch { return {}; } };
 
@@ -117,10 +118,10 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
 
   const ler = useCallback(async () => {
     const meu = ++pedido.current;
-    let r: any;
-    try { r = await supabase.from('auth_usuarios').select('*').order('nome'); } catch (e: any) { r = { error: e }; }
-    let m: any;
-    try { m = await supabase.from('admin_perfis_sistema').select('nome, abas_permitidas, pode_autorizar_rh, extras'); } catch (e: any) { m = { error: e }; }
+    let r: Livre;
+    try { r = await supabase.from('auth_usuarios').select('*').order('nome'); } catch (e: unknown) { r = { error: e }; }
+    let m: Livre;
+    try { m = await supabase.from('admin_perfis_sistema').select('nome, abas_permitidas, pode_autorizar_rh, extras'); } catch (e: unknown) { m = { error: e }; }
     if (meu !== pedido.current) return;   // chegou depois de uma leitura mais nova: não vale
     if (r.error) { setErro(explicarErroDoBanco(r.error)); setUsuarios([]); } else { setErro(''); setUsuarios(r.data || []); }
     if (m.error) { setErroModelos(explicarErroDoBanco(m.error)); setModelos([]); } else { setErroModelos(''); setModelos(m.data || []); }
@@ -131,7 +132,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
   // perfis disponíveis = padrão + qualquer extra criado no banco
   const perfisDisponiveis: string[] = [...padroes.fixos, ...modelos.map((p: Usuario) => p.nome).filter((n: string) => !padroes.fixos.includes(n))];
   const travado = !!erro || !lido || ocupado;
-  const set = (patch: Record<string, any>) => setForm(f => ({ ...f, ...patch }));
+  const set = (patch: Record<string, unknown>) => setForm(f => ({ ...f, ...patch }));
 
   // roda uma gravação com a trava ligada desde o primeiro clique e relê a lista no fim (menos quando a função devolve `false`: nada foi gravado, não há o que reler)
   const comTrava = async (fn: () => Promise<boolean | void>) => {
@@ -139,7 +140,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
     trava.current = true; setOcupado(true);
     let reler = true;
     try { reler = (await fn()) !== false; }
-    catch (e: any) { mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro'); }
+    catch (e: unknown) { mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro'); }
     finally { if (reler) await ler(); trava.current = false; setOcupado(false); }
   };
 
@@ -160,8 +161,8 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
 
   // quantos Admins ativos há AGORA (lê de novo: a lista da tela pode estar velha); `null` = a leitura foi recusada
   const adminsAtivos = async (): Promise<string[] | null> => {
-    let r: any;
-    try { r = await supabase.from('auth_usuarios').select('id').eq('perfil', 'Admin').eq('ativo', true); } catch (e: any) { r = { error: e }; }
+    let r: Livre;
+    try { r = await supabase.from('auth_usuarios').select('id').eq('perfil', 'Admin').eq('ativo', true); } catch (e: unknown) { r = { error: e }; }
     return r.error ? null : (r.data || []).map((x: Usuario) => String(x.id));
   };
   // a mudança deixaria o sistema sem nenhum Admin ativo? Devolve o motivo da recusa, ou '' se pode seguir
@@ -176,8 +177,8 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
   // a senha é sempre definida por esta função do servidor, que confere a senha de quem define; devolve o motivo da recusa, ou '' se deu certo
   const definirSenha = async (usuarioId: string, nova: string): Promise<string> => {
     const logado = eu();
-    let r: any;
-    try { r = await supabase.rpc('auth_admin_definir_senha', { p_admin_id: logado?.id, p_admin_senha: senhaAdmin, p_usuario_id: usuarioId, p_nova: nova }); } catch (e: any) { r = { error: e }; }
+    let r: Livre;
+    try { r = await supabase.rpc('auth_admin_definir_senha', { p_admin_id: logado?.id, p_admin_senha: senhaAdmin, p_usuario_id: usuarioId, p_nova: nova }); } catch (e: unknown) { r = { error: e }; }
     if (r.error) return explicarErroDoBanco(r.error);
     if (!r.data?.ok) {
       return r.data?.erro === 'sem_permissao' ? 'Sua senha de Admin não confere (ou você não é Admin).' : r.data?.erro === 'senha_curta' ? 'A senha precisa ter no mínimo 4 caracteres.' : `o servidor recusou (${r.data?.erro || 'erro'}).`;
@@ -213,14 +214,14 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
 
     if (novo) {
       // confere a senha do Admin ANTES de criar, para não deixar um usuário criado sem senha por causa de um erro de digitação
-      let c: any;
-      try { c = await supabase.rpc('auth_confirmar_senha', { p_usuario_id: eu()?.id, p_senha: senhaAdmin }); } catch (e: any) { c = { error: e }; }
+      let c: Livre;
+      try { c = await supabase.rpc('auth_confirmar_senha', { p_usuario_id: eu()?.id, p_senha: senhaAdmin }); } catch (e: unknown) { c = { error: e }; }
       if (c.error) { mostrarAviso('Não foi possível conferir a sua senha de Admin: ' + explicarErroDoBanco(c.error), 'erro'); return false; }
       if (c.data !== true) { mostrarAviso('Sua senha de Admin não confere.', 'erro'); return false; }
       // a senha nunca vai para a tabela de usuários (16d: a coluna deixou de existir): o usuário nasce sem senha e ela é definida pela função do servidor, que guarda só o resumo
       const { senha: _senhaDigitada, gestor_id: _semGestor, ...dadosDoUsuario } = form;
-      let r: any;
-      try { r = await supabase.from('auth_usuarios').insert([{ ...dadosDoUsuario, nome, email, whatsapp: whatsappParaGravar(form.whatsapp) || null, ativo: true }]).select('id').single(); } catch (e: any) { r = { error: e }; }
+      let r: Livre;
+      try { r = await supabase.from('auth_usuarios').insert([{ ...dadosDoUsuario, nome, email, whatsapp: whatsappParaGravar(form.whatsapp) || null, ativo: true }]).select('id').single(); } catch (e: unknown) { r = { error: e }; }
       if (r.error || !r.data?.id) { mostrarAviso(`Não foi possível criar o usuário: ${r.error ? explicarErroDoBanco(r.error) : 'o banco não devolveu o cadastro criado'}.`, 'erro'); return; }
       const semSenha = await definirSenha(r.data.id, senha);
       if (semSenha) mostrarAviso(`O usuário "${nome}" foi criado, mas ficou SEM senha definida (${semSenha}). Abra "Editar" nele e defina a senha.`, 'erro');
@@ -245,8 +246,8 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
     }
     const updates = { nome, email, whatsapp: whatsappParaGravar(form.whatsapp) || null, gestor_id: form.gestor_id || null, ...permissoesDoForm(form) };
     const renomeou = nome !== String(u.nome || '').trim();
-    let r: any;
-    try { r = await supabase.from('auth_usuarios').update(updates).eq('id', u.id).select('id'); } catch (e: any) { r = { error: e }; }
+    let r: Livre;
+    try { r = await supabase.from('auth_usuarios').update(updates).eq('id', u.id).select('id'); } catch (e: unknown) { r = { error: e }; }
     if (r.error || (r.data || []).length === 0) {
       mostrarAviso(`${senha.length >= 4 ? 'A nova senha JÁ foi definida, mas o resto do cadastro não foi gravado: ' : 'Não foi possível salvar: '}${r.error ? explicarErroDoBanco(r.error) : 'o banco não aplicou a mudança (você não tem permissão ou o usuário já não existe)'}.`, 'erro');
       if (senha.length >= 4) { set({ senha: '' }); setSenhaAdmin(''); }   // a senha já valeu; tentar de novo não deve defini-la outra vez
@@ -254,8 +255,8 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
     }
     // plano "pessoa por ID" (U5, 24/11/2026): o banco leva o nome novo a todos os registros da pessoa pelo ID e anota quantos acompanharam; o Admin vê o número na hora
     if (renomeou) {
-      let g: any;
-      try { g = await supabase.from('usuarios_renomeios').select('registros').eq('usuario_id', u.id).order('em', { ascending: false }).limit(1).maybeSingle(); } catch (e: any) { g = { error: e }; }
+      let g: Livre;
+      try { g = await supabase.from('usuarios_renomeios').select('registros').eq('usuario_id', u.id).order('em', { ascending: false }).limit(1).maybeSingle(); } catch (e: unknown) { g = { error: e }; }
       if (g.error || !g.data) mostrarAviso(`Nome alterado para ${nome}. Os registros da pessoa acompanham o nome novo pelo ID (não foi possível ler quantos).`, 'info');
       else mostrarAviso(`Nome alterado para ${nome}: ${Number(g.data.registros).toLocaleString('pt-BR')} registros (responsável, criado por, menções, histórico…) acompanharam o nome novo.`, 'ok');
     } else mostrarAviso(`Usuário "${nome}" atualizado.`, 'ok');
@@ -299,8 +300,8 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
 
   const excluirUsuario = (u: Usuario) => comTrava(async () => {
     if (!await confirmar(`Excluir permanentemente "${u.nome}"? Esta ação não pode ser desfeita.`)) return false;
-    let r: any;
-    try { r = await supabase.from('auth_usuarios').delete().eq('id', u.id).select('id'); } catch (e: any) { r = { error: e }; }
+    let r: Livre;
+    try { r = await supabase.from('auth_usuarios').delete().eq('id', u.id).select('id'); } catch (e: unknown) { r = { error: e }; }
     if (r.error?.code === '23503' || /foreign key/i.test(String(r.error?.message || ''))) {
       mostrarAviso(`"${u.nome}" tem histórico no sistema (registros de auditoria, responsabilidades ou pessoas que ela gerencia) e não pode ser excluída. Deixe-a inativa: ela deixa de entrar e o histórico se mantém.`, 'erro'); return;
     }
@@ -316,8 +317,8 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
       if (m) { mostrarAviso(m, 'erro'); return false; }
       if (!await confirmar(`Desativar "${u.nome}"? Ela deixa de entrar no sistema. O cadastro e o histórico ficam, e dá para reativar depois.`)) return false;
     }
-    let r: any;
-    try { r = await supabase.from('auth_usuarios').update({ ativo: !desativando }).eq('id', u.id).select('id'); } catch (e: any) { r = { error: e }; }
+    let r: Livre;
+    try { r = await supabase.from('auth_usuarios').update({ ativo: !desativando }).eq('id', u.id).select('id'); } catch (e: unknown) { r = { error: e }; }
     if (r.error || (r.data || []).length === 0) { mostrarAviso(`Não foi possível ${desativando ? 'desativar' : 'reativar'} "${u.nome}": ${r.error ? explicarErroDoBanco(r.error) : 'o banco não aplicou a mudança (você não tem permissão ou o usuário já não existe)'}.`, 'erro'); return; }
     mostrarAviso(`Usuário "${u.nome}" ${desativando ? 'desativado' : 'reativado'}.`, 'ok');
   });
@@ -329,8 +330,8 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
       if (m) { mostrarAviso(m, 'erro'); return false; }
     }
     if (!await confirmar(`Trocar o perfil de "${u.nome}" de "${u.perfil || 'sem perfil'}" para "${perfil}"?${perfil === 'Admin' ? '\n\nO Admin vê e faz tudo no sistema.' : ''}\n\nAs telas e as permissões extras dela NÃO mudam sozinhas: para isso, abra "Editar" e use "Aplicar permissões do perfil".`)) return false;
-    let r: any;
-    try { r = await supabase.from('auth_usuarios').update({ perfil }).eq('id', u.id).select('id'); } catch (e: any) { r = { error: e }; }
+    let r: Livre;
+    try { r = await supabase.from('auth_usuarios').update({ perfil }).eq('id', u.id).select('id'); } catch (e: unknown) { r = { error: e }; }
     if (r.error || (r.data || []).length === 0) { mostrarAviso(`Não foi possível trocar o perfil de "${u.nome}": ${r.error ? explicarErroDoBanco(r.error) : 'o banco não aplicou a mudança (você não tem permissão ou o usuário já não existe)'}.`, 'erro'); return; }
     mostrarAviso(`Perfil de "${u.nome}" trocado para "${perfil}".`, 'ok');
   });
@@ -466,7 +467,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
                 )}
               </div>
               {/* Abas e permissões extras agrupadas como o menu (24/11/2026, pedido do usuário) */}
-              <PermissoesDoUsuario valor={form} onChange={(patch: Record<string, any>) => set(patch)} />
+              <PermissoesDoUsuario valor={form} onChange={(patch: Record<string, Livre>) => set(patch)} />
             </div>
             <div className="acn-modal-rodape">
               <Botao variante="secundario" disabled={ocupado} onClick={fechar}>Cancelar</Botao>

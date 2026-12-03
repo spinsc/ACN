@@ -17,8 +17,9 @@ import { logChange } from './AuditSystem';
 import { liberarReservaDaOp } from './Estoque';
 import { Botao } from './Interface';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
-export const DESTINOS_DEVOLUCAO: Record<string, any> = {
+export const DESTINOS_DEVOLUCAO: Record<string, Livre> = {
   almox: {
     rotulo: 'Almoxarifado — refazer o kiting',
     ajuda: 'Kit errado, serial trocado ou item faltando. A OP volta para o Almoxarifado com o kit zerado.',
@@ -41,7 +42,7 @@ export const DESTINOS_DEVOLUCAO: Record<string, any> = {
   },
 };
 
-export async function devolverOp({ opl, destino, motivo, setorOrigem, currentUser }: { opl?: any; destino?: any; motivo?: any; setorOrigem?: any; currentUser: UsuarioLogado }) {
+export async function devolverOp({ opl, destino, motivo, setorOrigem, currentUser }: { opl?: any; destino?: any; motivo?: unknown; setorOrigem?: any; currentUser: UsuarioLogado }) {
   const d = DESTINOS_DEVOLUCAO[destino];
   const agora = new Date().toISOString();
   const texto = `${setorOrigem}: ${motivo}`;
@@ -77,7 +78,7 @@ export async function devolverOp({ opl, destino, motivo, setorOrigem, currentUse
   return null;
 }
 
-export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], currentUser, onClose, onFeito }: { opl?: any; setorOrigem?: any; destinos?: any; currentUser: UsuarioLogado; onClose: () => void; onFeito?: any }) {
+export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], currentUser, onClose, onFeito }: { opl?: any; setorOrigem?: unknown; destinos?: Livre; currentUser: UsuarioLogado; onClose: () => void; onFeito?: any }) {
   const [destino, setDestino] = useState(destinos[0]);
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);

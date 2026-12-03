@@ -24,14 +24,15 @@ import { podeTrocarFluxo, fluxosDeDestino, planejarTroca, destinoInicial, moSuge
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
-const moeda = (v: any) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const moeda = (v: unknown) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 export default function TrocarFluxoModal({ op, currentUser, onClose, onTrocada }: { op: Opl; currentUser: UsuarioLogado; onClose: () => void; onTrocada?: () => void }) {
   // a OP e as irmãs são lidas de novo ao abrir: a troca depende do que está gravado agora (etapa, chassi, mão de obra), não do que a lista mostrava
-  const [carga, setCarga] = useState<{ pronto: boolean; erro: string; op: any; irmas: any[]; remessas: number; erroRemessas: string }>({ pronto: false, erro: '', op: null, irmas: [], remessas: 0, erroRemessas: '' });
+  const [carga, setCarga] = useState<{ pronto: boolean; erro: string; op: any; irmas: Livre[]; remessas: number; erroRemessas: string }>({ pronto: false, erro: '', op: null, irmas: [], remessas: 0, erroRemessas: '' });
   const [novoFluxo, setNovoFluxo] = useState('');
-  const [destino, setDestino] = useState<any>(destinoVazio());
+  const [destino, setDestino] = useState<Livre>(destinoVazio());
   const [moTexto, setMoTexto] = useState('');
   const [veiculoObrigatorio, setVeiculoObrigatorio] = useState(false);
   const [erroVeiculo, setErroVeiculo] = useState('');   // a regra "veículo obrigatório" não pôde ser lida: sem ela a troca não segue (ler como "opcional" deixaria passar o que a Administração exige)

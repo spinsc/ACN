@@ -7,6 +7,7 @@ import Icone from './Icone';
 import { podeVerValores } from './utils/permissoes';
 import { raizDaCotacao, familiasDe } from './FormacaoFamilia';
 import { mdiLinkVariant, mdiLinkVariantOff, mdiPlus, mdiOpenInNew } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 // Formação de preço ligada à Ordem de compra (pedido do usuário em 26/10/2026). "Ordem de compra" é a OC do Compras (a OC-AAAA-NNNN que sai ao fornecedor, em pcp_pedidos_compra.numero_oc).
 // A ligação é entre a FAMÍLIA da formação (a raiz das versões) e o pedido que carrega a OC (cotacoes_precos_ordens_compra): uma formação pode ter várias OCs e uma OC pode atender mais de
@@ -14,7 +15,7 @@ import { mdiLinkVariant, mdiLinkVariantOff, mdiPlus, mdiOpenInNew } from '@mdi/j
 // ligada(s) — as duas telas leem a mesma tabela.
 
 const COLUNAS_PEDIDO = 'id,numero_pedido,numero_oc,descricao_material,fornecedor,status_compra,valor_compra,data_criacao';
-const fmtR = (v: any) => (v != null && v !== '' ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v)) : '—');
+const fmtR = (v: unknown) => (v != null && v !== '' ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v)) : '—');
 
 /** Abre o pedido no Compras (a Mesa de Cotações dele), pelo mesmo recado das Menções: `acn:ir-para-aba` troca a aba e o Compras lê o `__acnDeepLink` ao montar. */
 export function abrirPedidoNoCompras(pedidoId: string) {
@@ -22,15 +23,15 @@ export function abrirPedidoNoCompras(pedidoId: string) {
   window.dispatchEvent(new CustomEvent('acn:ir-para-aba', { detail: { aba: 'compras' } }));
 }
 
-const rotuloDaOc = (p: any) => `${p.numero_oc}${p.numero_pedido ? ' · ' + p.numero_pedido : ''}${p.fornecedor ? ' · ' + p.fornecedor : ''}`;
+const rotuloDaOc = (p: Livre) => `${p.numero_oc}${p.numero_pedido ? ' · ' + p.numero_pedido : ''}${p.fornecedor ? ' · ' + p.fornecedor : ''}`;
 
 // ─── NA FORMAÇÃO DE PREÇOS: as OCs ligadas a esta formação ────────────────────────
-export function OrdensDeCompraDaFormacao({ cotacaoId, currentUser }: any) {
+export function OrdensDeCompraDaFormacao({ cotacaoId, currentUser }: Livre) {
   const [raiz, setRaiz] = useState<string | null>(null);
-  const [ligadas, setLigadas] = useState<any[]>([]);
+  const [ligadas, setLigadas] = useState<Livre[]>([]);
   const [erro, setErro] = useState('');
   const [adicionando, setAdicionando] = useState(false);
-  const [candidatas, setCandidatas] = useState<any[]>([]);
+  const [candidatas, setCandidatas] = useState<Livre[]>([]);
   const [escolha, setEscolha] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
@@ -70,7 +71,7 @@ export function OrdensDeCompraDaFormacao({ cotacaoId, currentUser }: any) {
     setAdicionando(false); setEscolha('');
     carregar();
   };
-  const desvincular = async (p: any) => {
+  const desvincular = async (p: Livre) => {
     if (!await confirmar(`Desvincular a OC ${p.numero_oc} desta formação?\n\nNem a formação nem a OC são apagadas; só deixam de estar ligadas.`)) return;
     const { error } = await supabase.from('cotacoes_precos_ordens_compra').delete().eq('raiz_id', raiz!).eq('pedido_id', p.id);
     if (error) { alert('Não foi possível desvincular: ' + error.message); return; }
@@ -110,7 +111,7 @@ export function OrdensDeCompraDaFormacao({ cotacaoId, currentUser }: any) {
 }
 
 // ─── NO COMPRAS: a(s) formação(ões) ligada(s) a este pedido (resumo da requisição e Mesa de Cotações) ─
-export function FormacoesDoPedidoDeCompra({ pedidoId }: any) {
+export function FormacoesDoPedidoDeCompra({ pedidoId }: Livre) {
   const [formacoes, setFormacoes] = useState<unknown[]>([]);
   const [erro, setErro] = useState('');
   useEffect(() => {

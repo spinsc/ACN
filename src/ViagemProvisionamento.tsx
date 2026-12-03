@@ -25,23 +25,24 @@ import { fmtReais } from './ViagemCalculo';
 import { situacaoDaVerba, textoDaVerba } from './ViagemVerba';
 import { mdiPlus, mdiClose, mdiPaperclip, mdiContentSaveOutline, mdiPencilOutline, mdiCarOutline, mdiHistory, mdiCashCheck } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 const LIMITE_ANEXO = 20 * 1024 * 1024;   // contrato escaneado cabe; vídeo não
 
 /** Placa sem hífen e em maiúsculas: é assim que o banco compara (duas placas iguais não entram na frota). */
-export const placaNormalizada = (p: any) => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const placaNormalizada = (p: Livre) => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 /** "ABC1D23" → "ABC-1D23" só para mostrar */
-export const placaParaMostrar = (p: any) => { const n = placaNormalizada(p); return n.length === 7 ? `${n.slice(0, 3)}-${n.slice(3)}` : String(p || ''); };
+export const placaParaMostrar = (p: Livre) => { const n = placaNormalizada(p); return n.length === 7 ? `${n.slice(0, 3)}-${n.slice(3)}` : String(p || ''); };
 
 /** Os veículos da frota (todos, ativos primeiro). Leitura recusada devolve o erro, nunca "lista vazia" calada. */
-export async function lerFrota(): Promise<{ lista: any[]; erro: string }> {
+export async function lerFrota(): Promise<{ lista: Livre[]; erro: string }> {
   const { data, error } = await supabase.from('frota_veiculos').select('*').order('ativo', { ascending: false }).order('apelido');
   if (error) return { lista: [], erro: error.message };
   return { lista: data || [], erro: '' };
 }
 
 // ── a parte de cada setor ────────────────────────────────────────────────────
-export function Parte({ titulo, quem, pode, children }: any) {
+export function Parte({ titulo, quem, pode, children }: Livre) {
   return (
     <div className="acn-quadro">
       <div className="acn-quadro-titulo">{titulo} <span className="acn-vg-quem">{quem}{pode ? '' : ' · só leitura para você'}</span></div>
@@ -50,18 +51,18 @@ export function Parte({ titulo, quem, pode, children }: any) {
   );
 }
 
-export function BlocoProvisionamento({ v, set, pode, frota, erroFrota, orcamento, aoAnexarContrato, aoTirarContrato, subindoContrato, outras, erroOutras, reservas, erroReservas, aoLiberarVerba, liberandoVerba }: any) {
+export function BlocoProvisionamento({ v, set, pode, frota, erroFrota, orcamento, aoAnexarContrato, aoTirarContrato, subindoContrato, outras, erroOutras, reservas, erroReservas, aoLiberarVerba, liberandoVerba }: Livre) {
   const { list: colaboradores } = useColaboradores();
   // conflito (04/11/2026): a mesma pessoa ou o mesmo carro em duas viagens que se sobrepõem; é aviso em vermelho, não trava
   const frasesDeConflito = [...frasesDosConflitos(conflitosDaViagem(v, outras || [], hojeISO())), ...frasesDeReserva(v, reservas || [], hojeISO())];   // 04/11/2026: o veículo reservado para uso interno também é conflito
-  const equipeIds = (v.equipe || []).map((m: any) => String(m.id));
-  const opcoes = colaboradores.map((c: any) => ({ valor: String(c.id), rotulo: c.nome }));
+  const equipeIds = (v.equipe || []).map((m: Livre) => String(m.id));
+  const opcoes = colaboradores.map((c: Livre) => ({ valor: String(c.id), rotulo: c.nome }));
   // quem já está na equipe e saiu da lista de colaboradores (desligado depois) continua aparecendo
-  const extras = (v.equipe || []).filter((m: any) => !opcoes.some((o: any) => o.valor === String(m.id))).map((m: any) => ({ valor: String(m.id), rotulo: m.nome }));
+  const extras = (v.equipe || []).filter((m: Livre) => !opcoes.some((o: Livre) => o.valor === String(m.id))).map((m: Livre) => ({ valor: String(m.id), rotulo: m.nome }));
   const escolherEquipe = (ids: string[]) => set('equipe', ids.map(id => { const o = [...opcoes, ...extras].find((x) => x.valor === id); return { id, nome: o?.rotulo || '—' }; }));
-  const veiculos = frota.filter((f: any) => f.ativo || f.id === v.frota_id);
+  const veiculos = frota.filter((f: Livre) => f.ativo || f.id === v.frota_id);
   const escolherVeiculo = (id: string) => {
-    const f = frota.find((x: any) => x.id === id);
+    const f = frota.find((x: Livre) => x.id === id);
     if (!f) { set('frota_id', null); set('veiculo_nome', null); set('veiculo_placa', null); return; }
     set('frota_id', f.id); set('veiculo_nome', f.apelido); set('veiculo_placa', f.placa);
     // o km que o cadastro guarda vem como sugestão, só se a pessoa ainda não digitou o da saída
@@ -86,7 +87,7 @@ export function BlocoProvisionamento({ v, set, pode, frota, erroFrota, orcamento
           <div className="acn-vg-campo"><label className="acn-label">Veículo da frota *</label>
             <select className="acn-input" aria-label="Veículo da frota" value={v.frota_id || ''} onChange={e => escolherVeiculo(e.target.value)}>
               <option value="">Escolha o veículo…</option>
-              {veiculos.map((f: any) => <option key={f.id} value={f.id}>{f.apelido} — {placaParaMostrar(f.placa)}{f.ativo ? '' : ' (inativo)'}</option>)}
+              {veiculos.map((f: Livre) => <option key={f.id} value={f.id}>{f.apelido} — {placaParaMostrar(f.placa)}{f.ativo ? '' : ' (inativo)'}</option>)}
             </select>
             {erroFrota ? <div className="acn-vg-erro">Não foi possível ler a frota ({erroFrota}).</div>
               : !frota.length ? <div className="acn-ajuda">Nenhum veículo cadastrado ainda: use o botão "Frota" no alto da tela.</div> : null}
@@ -113,7 +114,7 @@ export function BlocoProvisionamento({ v, set, pode, frota, erroFrota, orcamento
         <div className="acn-vg-campo">
           <label className="acn-label">Arquivos do contrato {(v.contrato_anexos || []).length > 0 && `(${v.contrato_anexos.length})`}</label>
           <ul className="acn-vg-anexos">
-            {(v.contrato_anexos || []).map((a: any, i: number) => (
+            {(v.contrato_anexos || []).map((a: Livre, i: number) => (
               <li key={a.path || i}>
                 <LinkDeArquivo valor={a.url}><Icone path={mdiPaperclip} size={14} /> {a.nome}</LinkDeArquivo>
                 {pode.comercial && <Botao variante="discreto" pequeno icone={mdiClose} aria-label={`Tirar ${a.nome}`} title="Tirar o arquivo" onClick={() => aoTirarContrato(i)} />}
@@ -163,8 +164,8 @@ export function BlocoProvisionamento({ v, set, pode, frota, erroFrota, orcamento
 
 // ── o que cada parte grava ───────────────────────────────────────────────────
 /** As colunas de cada grupo: quem salva grava só o grupo que pode editar, para não passar por cima do que outro setor preencheu. */
-export function camposDoGrupo(v: any, pode: any) {
-  const c: any = {};
+export function camposDoGrupo(v: Livre, pode: Livre) {
+  const c: Livre = {};
   if (pode.adaptacao) Object.assign(c, { equipe: v.equipe || [], frota_id: v.frota_id || null, veiculo_nome: v.veiculo_nome || null, veiculo_placa: v.veiculo_placa || null, km_saida: v.km_saida === '' ? null : (v.km_saida ?? null), km_volta: v.km_volta === '' ? null : (v.km_volta ?? null) });
   if (pode.comercial) Object.assign(c, { servico_descricao: String(v.servico_descricao || '').trim() || null, contrato_obs: String(v.contrato_obs || '').trim() || null });
   if (pode.financeiro) {
@@ -176,22 +177,22 @@ export function camposDoGrupo(v: any, pode: any) {
 }
 
 /** O custo real só é gravado se algum item foi lançado (tudo em branco = nulo, a viagem ainda não prestou contas). */
-function custoRealParaGravar(c: any) {
+function custoRealParaGravar(c: Livre) {
   if (!c) return null;
   const itens = ['combustivel', 'pedagios', 'hospedagem', 'alimentacao', 'outros'];
   const lancou = itens.some(k => c[k] !== null && c[k] !== undefined && c[k] !== '');
   const obs = String(c.observacao || '').trim();
   if (!lancou && !obs) return null;
-  const r: any = {};
+  const r: Livre = {};
   for (const k of itens) r[k] = c[k] === '' || c[k] === undefined ? null : c[k];
   r.observacao = obs;
   return r;
 }
 
 /** Sobe os arquivos do contrato e grava a lista JÁ (só a coluna do contrato): o arquivo não se perde se a pessoa fechar a janela sem salvar. */
-export async function anexarContrato(viagem: any, arquivos: File[], currentUser: UsuarioLogado): Promise<{ lista: unknown[]; erro: string }> {
+export async function anexarContrato(viagem: Livre, arquivos: File[], currentUser: UsuarioLogado): Promise<{ lista: unknown[]; erro: string }> {
   const atuais = Array.isArray(viagem.contrato_anexos) ? viagem.contrato_anexos : [];
-  const novos: any[] = [];
+  const novos: Livre[] = [];
   let erro = '';
   for (const f of arquivos) {
     if (f.size > LIMITE_ANEXO) { erro = `Não foi possível enviar "${f.name}": o arquivo passa de 20 MB.`; continue; }
@@ -209,12 +210,12 @@ export async function anexarContrato(viagem: any, arquivos: File[], currentUser:
   return { lista, erro };
 }
 
-export async function tirarContrato(viagem: any, indice: number, currentUser: UsuarioLogado): Promise<{ lista: any[]; erro: string }> {
+export async function tirarContrato(viagem: Livre, indice: number, currentUser: UsuarioLogado): Promise<{ lista: Livre[]; erro: string }> {
   const atuais = Array.isArray(viagem.contrato_anexos) ? viagem.contrato_anexos : [];
   const alvo = atuais[indice];
   if (!alvo) return { lista: atuais, erro: '' };
   if (!await confirmar(`Tirar o arquivo "${alvo.nome}" do contrato desta viagem?\n\nO arquivo sai da lista (continua guardado no armazenamento).`)) return { lista: atuais, erro: '' };
-  const lista = atuais.filter((_: any, i: number) => i !== indice);
+  const lista = atuais.filter((_: Livre, i: number) => i !== indice);
   const { data, error } = await supabase.from('viagens').update({ contrato_anexos: lista, atualizado_em: new Date().toISOString() }).eq('id', viagem.id).select('id');
   if (error || !data?.length) return { lista: atuais, erro: 'Não foi possível tirar o arquivo: ' + (error?.message || 'o banco não confirmou') };
   logChange({ module: 'viagens', entityType: 'viagens', entityId: viagem.id, changeType: 'UPDATE', field: 'contrato_anexos', oldRow: { removido: alvo.nome }, newRow: { contrato_anexos: lista.length }, user: currentUser });
@@ -222,18 +223,18 @@ export async function tirarContrato(viagem: any, indice: number, currentUser: Us
 }
 
 // ── o cadastro de frota ──────────────────────────────────────────────────────
-const FORM_FROTA: Record<string, any> = { id: null, apelido: '', modelo: '', placa: '', km_atual: null, ativo: true };
+const FORM_FROTA: Record<string, unknown> = { id: null, apelido: '', modelo: '', placa: '', km_atual: null, ativo: true };
 
-export function FrotaModal({ currentUser, aoFechar, aoMudar }: any) {
-  const [lista, setLista] = useState<any[]>([]);
+export function FrotaModal({ currentUser, aoFechar, aoMudar }: Livre) {
+  const [lista, setLista] = useState<Livre[]>([]);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
-  const [form, setForm] = useState<any>({ ...FORM_FROTA });
+  const [form, setForm] = useState<Livre>({ ...FORM_FROTA });
   const [salvando, setSalvando] = useState(false);
-  const set = (k: string, val: any) => setForm((f: any) => ({ ...f, [k]: val }));
+  const set = (k: string, val: unknown) => setForm((f: Livre) => ({ ...f, [k]: val }));
   // manutenção e histórico de km (04/11/2026): lidos junto da lista; a leitura que falha não vira "sem manutenção", vira aviso
-  const [manutencoes, setManutencoes] = useState<any[]>([]);
-  const [viagensFrota, setViagensFrota] = useState<any[]>([]);
+  const [manutencoes, setManutencoes] = useState<Livre[]>([]);
+  const [viagensFrota, setViagensFrota] = useState<Livre[]>([]);
   const [erroHistorico, setErroHistorico] = useState('');
   const [detalhe, setDetalhe] = useState<string | null>(null);
   const hoje = hojeISO();
@@ -333,7 +334,7 @@ export function FrotaModal({ currentUser, aoFechar, aoMudar }: any) {
             </table>
           </div>
           {detalhe && lista.find(f => f.id === detalhe) && (
-            <HistoricoDoVeiculo veiculo={lista.find(f => f.id === detalhe)} manutencoes={manutencoes.filter((m: any) => m.frota_id === detalhe)} viagens={viagensFrota} currentUser={currentUser}
+            <HistoricoDoVeiculo veiculo={lista.find(f => f.id === detalhe)} manutencoes={manutencoes.filter((m: Livre) => m.frota_id === detalhe)} viagens={viagensFrota} currentUser={currentUser}
               aoMudar={carregar} aoFechar={() => setDetalhe(null)} />
           )}
         </div>
@@ -347,14 +348,14 @@ export function FrotaModal({ currentUser, aoFechar, aoMudar }: any) {
 // ── histórico de km e manutenção de um veículo (04/11/2026) ───────────────────
 const FORM_MANUT: Record<string, unknown> = { data: '', tipo: 'Revisão', descricao: '', km: null, custo: null, proxima_km: null, proxima_data: '' };
 
-function HistoricoDoVeiculo({ veiculo, manutencoes, viagens, currentUser, aoMudar, aoFechar }: any) {
+function HistoricoDoVeiculo({ veiculo, manutencoes, viagens, currentUser, aoMudar, aoFechar }: Livre) {
   const hoje = hojeISO();
-  const [form, setForm] = useState<any>({ ...FORM_MANUT, data: hoje, km: veiculo.km_atual ?? null });
+  const [form, setForm] = useState<Livre>({ ...FORM_MANUT, data: hoje, km: veiculo.km_atual ?? null });
   const [salvando, setSalvando] = useState(false);
-  const set = (k: string, val: any) => setForm((f: any) => ({ ...f, [k]: val }));
+  const set = (k: string, val: unknown) => setForm((f: Livre) => ({ ...f, [k]: val }));
   const h = historicoDeKm(viagens, veiculo.id);
   const rev = situacaoDaRevisao(veiculo, manutencoes, hoje);
-  const gastoTotal = manutencoes.reduce((s: number, m: any) => s + (Number(m.custo) || 0), 0);
+  const gastoTotal = manutencoes.reduce((s: number, m: Livre) => s + (Number(m.custo) || 0), 0);
 
   const registrar = async () => {
     if (salvando) return;
@@ -371,7 +372,7 @@ function HistoricoDoVeiculo({ veiculo, manutencoes, viagens, currentUser, aoMuda
     aoMudar?.();
   };
 
-  const apagar = async (m: any) => {
+  const apagar = async (m: Livre) => {
     if (!await confirmar(`Apagar o registro "${m.tipo}" de ${new Date(m.data + 'T12:00:00').toLocaleDateString('pt-BR')}?\n\nUse só para um registro lançado por engano.`)) return;
     const { data, error } = await supabase.from('frota_manutencoes').delete().eq('id', m.id).select('id');
     if (error || !data?.length) { mostrarAviso('Não foi possível apagar o registro: ' + (error?.message || 'o banco não confirmou')); return; }
@@ -405,7 +406,7 @@ function HistoricoDoVeiculo({ veiculo, manutencoes, viagens, currentUser, aoMuda
       {manutencoes.length > 0 && (
         <table className="acn-tabela">
           <thead><tr><th>Data</th><th>Tipo</th><th className="dir">Km</th><th className="dir">Custo</th><th>Próxima</th><th /></tr></thead>
-          <tbody>{manutencoes.map((m: any) => (
+          <tbody>{manutencoes.map((m: Livre) => (
             <tr key={m.id}>
               <td>{new Date(m.data + 'T12:00:00').toLocaleDateString('pt-BR')}</td>
               <td>{m.tipo}{m.descricao ? <div className="acn-ajuda">{m.descricao}</div> : null}</td>

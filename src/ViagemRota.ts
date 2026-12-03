@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // ─────────────────────────────────────────────────────────────────────────────
 // VIAGENS — endereço e rota (pedido do usuário em 22/10/2026: "usar uma API para cálculo de km ida e volta, tempo de viagem e melhor rota com vários endereços e várias cidades")
 //
@@ -22,7 +23,7 @@ export type RotaCalculada = {
   assinatura: string; calculada_em: string; provedor: string; otimizada: boolean;
 };
 
-async function buscar(url: string): Promise<any> {
+async function buscar(url: string): Promise<Livre> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), TEMPO_LIMITE_MS);
   try {
@@ -91,7 +92,7 @@ export function nomeCurto(texto: string) {
 
 /** Identifica o roteiro (pontos, ordem e opções): se mudar depois do cálculo, a rota guardada está velha. */
 export function assinaturaDoRoteiro(origem: Ponto | null, paradas: Ponto[], idaEVolta: boolean, otimizar: boolean) {
-  const p = (x: any) => `${Number(x?.lat).toFixed(5)},${Number(x?.lng).toFixed(5)}`;
+  const p = (x: Livre) => `${Number(x?.lat).toFixed(5)},${Number(x?.lng).toFixed(5)}`;
   const lista = (paradas || []).map(p);
   if (otimizar) lista.sort();   // com a melhor ordem pedida, a ordem em que as paradas estão na tela não muda o resultado
   return [origem ? p(origem) : '-', ...lista, idaEVolta ? 'iv' : 'so-ida', otimizar ? 'ot' : 'fixa'].join('|');
@@ -123,7 +124,7 @@ export async function calcularRota({ origem, paradas, idaEVolta, otimizar }: { o
   return montar(d.routes[0].legs, sequencia, assinatura, false, paradas.map(p => String(p.id || '')));
 }
 
-function montar(legs: any[], seq: Ponto[], assinatura: string, otimizada: boolean, ordem: string[]): RotaCalculada {
+function montar(legs: Livre[], seq: Ponto[], assinatura: string, otimizada: boolean, ordem: string[]): RotaCalculada {
   if (!Array.isArray(legs) || legs.length !== seq.length - 1) throw new Error('a resposta do serviço de rotas veio incompleta');
   const pernas: PernaDaRota[] = legs.map((l, i: number) => ({
     de: seq[i].texto, para: seq[i + 1].texto, km: Math.round(Number(l.distance) / 100) / 10, horas: Math.round((Number(l.duration) / 3600) * 100) / 100,

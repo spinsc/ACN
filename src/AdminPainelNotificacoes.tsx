@@ -20,13 +20,14 @@ import { bancoAdmin as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Faixa, Selo } from './Interface';
+import type { Livre } from './LivreTipos';
 
 const TABELA = 'notificacoes_responsaveis';
 
 // `perfis` = os perfis padrão do sistema (a lista do AdminTab, a mesma das outras telas do Admin)
 export function PainelNotificacoes({ perfis = [] }: { perfis?: string[] }) {
-  const [responsaveis, setResponsaveis] = useState<any[]>([]);
-  const [usuariosAtivos, setUsuariosAtivos] = useState<any[]>([]);
+  const [responsaveis, setResponsaveis] = useState<Livre[]>([]);
+  const [usuariosAtivos, setUsuariosAtivos] = useState<Livre[]>([]);
   const [novo, setNovo] = useState({ perfil: '', usuario_id: '' });
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
@@ -63,7 +64,7 @@ export function PainelNotificacoes({ perfis = [] }: { perfis?: string[] }) {
       }
       mostrarAviso(`${nomeDe(novo.usuario_id)} agora responde por "${novo.perfil}".`, 'ok');
       setNovo({ perfil: '', usuario_id: '' });
-    } catch (e: any) {
+    } catch (e: unknown) {
       mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro');
     } finally {
       await ler();
@@ -71,7 +72,7 @@ export function PainelNotificacoes({ perfis = [] }: { perfis?: string[] }) {
     }
   };
 
-  const remover = async (r: any) => {
+  const remover = async (r: Livre) => {
     if (trava.current || erro || !lido) return;
     const nome = r.usuario?.nome || 'Esta pessoa';
     if (!await confirmar(`Tirar ${nome} da lista de quem responde por "${r.perfil}"?\nEla deixa de receber os avisos (Menções) desse perfil. As permissões dela não mudam.`)) return;
@@ -79,7 +80,7 @@ export function PainelNotificacoes({ perfis = [] }: { perfis?: string[] }) {
     try {
       const { error, data } = await supabase.from(TABELA).delete().eq('id', r.id).select('id');
       if (error || (data || []).length === 0) mostrarAviso(`Não foi possível remover ${nome}: ${error ? explicarErroDoBanco(error) : 'o banco não aplicou a mudança (só o Admin remove)'}.`, 'erro');
-    } catch (e: any) {
+    } catch (e: unknown) {
       mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro');
     } finally {
       await ler();

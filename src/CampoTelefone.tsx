@@ -9,7 +9,7 @@ import React, { useState } from 'react';
 import { formatarTelefone, formatarContato, soDigitosTelefone, telefoneComFormatoValido, whatsappParaGravar } from './Telefone';
 
 export function CampoTelefone({ valor, onChange, whatsapp = false, aceitaEmail = false, className = 'acn-input', placeholder = '(00) 00000-0000', semAviso = false, ...resto }: {
-  valor: any; onChange: (v: string) => void; whatsapp?: boolean; aceitaEmail?: boolean; className?: string; placeholder?: string; semAviso?: boolean;
+  valor: unknown; onChange: (v: string) => void; whatsapp?: boolean; aceitaEmail?: boolean; className?: string; placeholder?: string; semAviso?: boolean;
   [chave: string]: any;
 }) {
   const [saiu, setSaiu] = useState(false);

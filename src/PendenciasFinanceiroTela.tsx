@@ -7,6 +7,7 @@ import { Botao, Faixa, Selo, hojeISO } from './Interface';
 import { EditorDeViagem } from './ViagensTab';
 import { lerPendenciasDoFinanceiro, avisarContagem, ROTULO_DO_TIPO, resumoDaViagem, type TipoDePendencia } from './PendenciasFinanceiro';
 import { mdiRefresh, mdiOpenInNew } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 const TIPOS: TipoDePendencia[] = ['verba', 'custo_real', 'comprovante'];
 const COMO_FAZER: Record<string, string> = {
@@ -15,11 +16,11 @@ const COMO_FAZER: Record<string, string> = {
   comprovante: 'Abra a viagem e anexe a nota ou o recibo na linha de cada item.',
 };
 
-export default function PendenciasDoFinanceiro({ currentUser }: any) {
-  const [lista, setLista] = useState<any[]>([]);
+export default function PendenciasDoFinanceiro({ currentUser }: Livre) {
+  const [lista, setLista] = useState<Livre[]>([]);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
-  const [aberta, setAberta] = useState<any | null>(null);
+  const [aberta, setAberta] = useState<Livre | null>(null);
 
   const carregar = useCallback(async () => {
     setCarregando(true);

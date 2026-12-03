@@ -9,6 +9,7 @@ import { ehAdminOuGerente } from './utils/permissoes';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { raizDaCotacao } from './FormacaoFamilia';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export type Escopo = 'versao' | 'formacao';
 export type Conferencia = { erro?: string; id?: string; nome?: string; versao?: number; n_versoes?: number; escopo?: Escopo; versoes?: string; raiz_id?: string; criado_por?: string; bloqueios: string[]; desligados: string[]; avisos: string[] };
@@ -19,7 +20,7 @@ export function motivoValido(motivo: unknown): boolean {
 }
 
 /** Quem criou: o nome ou o e-mail do usuário igual ao `criado_por` da formação (sem diferenciar maiúscula). */
-export function ehAutorDa(usuario: UsuarioLogado, criadoPor: any): boolean {
+export function ehAutorDa(usuario: UsuarioLogado, criadoPor: unknown): boolean {
   const autor = String(criadoPor ?? '').trim().toLowerCase();
   if (!autor) return false;
   const nome = String(usuario?.nome ?? '').trim().toLowerCase();
@@ -32,7 +33,7 @@ export function ehAutorDa(usuario: UsuarioLogado, criadoPor: any): boolean {
  * Admin e gerentes: tudo. Quem criou: a versão que criou; a formação inteira só se criou a v1 (a raiz), porque excluir tudo leva as versões dos outros.
  * Formação de uma versão só: a versão É a formação, então vale o autor dela. O banco confere de novo.
  */
-export function escoposPermitidos(usuario: UsuarioLogado, familia: any[], id: string): { versao: boolean; formacao: boolean } {
+export function escoposPermitidos(usuario: UsuarioLogado, familia: Livre[], id: string): { versao: boolean; formacao: boolean } {
   const eu = (familia || []).find((l) => String(l.id) === String(id));
   if (!eu) return { versao: false, formacao: false };
   // 24/11/2026: a caixa "Excluir qualquer formação" vale como a direção (formacao_excluir confere a mesma marca no banco)
@@ -44,13 +45,13 @@ export function escoposPermitidos(usuario: UsuarioLogado, familia: any[], id: st
 }
 
 /** Aparece o botão "Excluir"? (qualquer um dos dois escopos já basta; a janela mostra o que vale para cada um.) */
-export function podeExcluirFormacao(usuario: UsuarioLogado, familia: any[], id: string): boolean {
+export function podeExcluirFormacao(usuario: UsuarioLogado, familia: Livre[], id: string): boolean {
   const e = escoposPermitidos(usuario, familia, id);
   return e.versao || e.formacao;
 }
 
 /** As versões vivas da família da formação (a leitura já esconde as excluídas). Leitura recusada devolve `erro`, nunca lista vazia. */
-export async function lerFamiliaDaFormacao(id: string, raizId?: string | null): Promise<{ lista: any[]; erro?: string }> {
+export async function lerFamiliaDaFormacao(id: string, raizId?: string | null): Promise<{ lista: Livre[]; erro?: string }> {
   let raiz = raizId;
   if (!raiz) {
     const { data: eu, error } = await supabase.from('cotacoes_precos').select('id,versao_raiz_id').eq('id', id).maybeSingle();
@@ -74,7 +75,7 @@ export async function conferirExclusaoDeFormacao(id: string, escopo: Escopo): Pr
 }
 
 /** Grava a exclusão. Só vale se a formação ainda é a que a janela viu (`atualizadoEm`); tudo ou nada. */
-export async function excluirFormacao(p: { id: string; escopo: Escopo; motivo: string; atualizadoEm?: string | null }): Promise<{ erro?: string; resultado?: any }> {
+export async function excluirFormacao(p: { id: string; escopo: Escopo; motivo: string; atualizadoEm?: string | null }): Promise<{ erro?: string; resultado?: Livre }> {
   const { data, error } = await supabase.rpc('formacao_excluir', {
     p_id: p.id, p_escopo: p.escopo, p_motivo: String(p.motivo).trim(), p_atualizado_em: (p.atualizadoEm || null) as string | undefined,
   });

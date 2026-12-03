@@ -18,13 +18,14 @@ import { bancoOp as supabase } from './banco';
 import { loteNasceuDoFluxoMisto } from './FluxoMisto';
 import { anexarValoresDasOps } from './OpValores';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 /** "1560.2608/15" → "1560.2608": a base que une os veículos do mesmo lote. */
-export const baseOplDe = (opl: any): string => String(opl || '').replace(/\/\d+$/, '');
+export const baseOplDe = (opl: unknown): string => String(opl || '').replace(/\/\d+$/, '');
 
 /** Por base de OP, em quantos veículos o valor do lote deve ser dividido (só entram os lotes de fato). */
-export function divisorPorBaseDeLote(todasOps: any[]): Record<string, number> {
-  const gruposBase: Record<string, any[]> = {};
+export function divisorPorBaseDeLote(todasOps: Livre[]): Record<string, number> {
+  const gruposBase: Record<string, Livre[]> = {};
   (todasOps || []).forEach((o) => { (gruposBase[baseOplDe(o.opl)] ||= []).push(o); });
   const divisorPorBase: Record<string, number> = {};
   Object.entries(gruposBase).forEach(([base, itens]) => {

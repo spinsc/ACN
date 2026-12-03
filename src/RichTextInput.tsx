@@ -25,6 +25,7 @@ import { Botao } from './Interface';
 import { marcaDeImagemValida } from './ArquivoPrivadoRegras';
 import Icone from './Icone';
 import { mdiAccountOutline, mdiPalette } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 // Só reconhece como HTML já formatado se tiver uma das tags que este editor
 // (ou o execCommand por trás dele) realmente produz — um texto legado tipo
@@ -51,7 +52,7 @@ function limparHtml(html: string): string {
   const visitar = (no: Node) => {
     for (const filho of Array.from(no.childNodes)) {
       if (filho.nodeType === 3) continue;                       // texto
-      if (filho.nodeType !== 1) { (filho as any).remove(); continue; }   // comentário e o resto
+      if (filho.nodeType !== 1) { (filho).remove(); continue; }   // comentário e o resto
       const el = filho as HTMLElement;
       const marca = el.tagName.toUpperCase();
       if (MARCAS_REMOVIDAS_COM_CONTEUDO.has(marca)) { el.remove(); continue; }
@@ -103,7 +104,7 @@ function posicaoDoOffset(root: Node, offset: number): { node: Node; offset: numb
 
 export default function RichTextInput({
   value, onChange, placeholder, style, className, minHeight = 60, singleLine = false, disabled = false, mencoes = false,
-}: any) {
+}: Livre) {
   const editorRef = useRef<any>(null);
   const corRef = useRef<any>(null);
   const savedRangeRef = useRef<Range | null>(null);
@@ -113,7 +114,7 @@ export default function RichTextInput({
   // usando Range/TreeWalker em vez de selectionStart/setSelectionRange
   // (contentEditable não tem essas APIs de <textarea>). ──────────────────────
   const usuarios = useUsers();
-  const [sugestoes, setSugestoes] = useState<any[]>([]);
+  const [sugestoes, setSugestoes] = useState<Livre[]>([]);
   const [showDrop, setShowDrop] = useState(false);
   const [dropStyle, setDropStyle] = useState<React.CSSProperties>({});
   const dropRef = useRef<any>(null);
@@ -162,7 +163,7 @@ export default function RichTextInput({
     setShowDrop(true);
   };
 
-  const selecionarMencao = (u: any) => {
+  const selecionarMencao = (u: Livre) => {
     if (!atRangeRef.current) return;
     const sel = window.getSelection();
     if (sel) { sel.removeAllRanges(); sel.addRange(atRangeRef.current); }
@@ -204,7 +205,7 @@ export default function RichTextInput({
     setToolbar({ x: rect.left + rect.width / 2, y: rect.top });
   };
 
-  const handleContextMenu = (e: any) => {
+  const handleContextMenu = (e: Livre) => {
     const sel = window.getSelection();
     if (sel && !sel.isCollapsed && editorRef.current?.contains(sel.anchorNode)) {
       e.preventDefault(); // troca o menu nativo do botão direito pela nossa toolbar
@@ -222,12 +223,12 @@ export default function RichTextInput({
     emitChange();
   };
 
-  const handleKeyDown = (e: any) => {
+  const handleKeyDown = (e: Livre) => {
     if (singleLine && e.key === 'Enter') e.preventDefault();
     if (mencoes && e.key === 'Escape') { if (showDrop) e.stopPropagation(); setShowDrop(false); }   // L1 (30/11/2026): com a lista de @menção aberta o Esc fecha só a lista, não a janela que contém o campo
   };
   const handleInput = () => { emitChange(); verificarMencao(); };
-  const handleKeyUp = (e: any) => { mostrarToolbarNaSelecao(); if (mencoes && e.key !== 'Escape') verificarMencao(); };
+  const handleKeyUp = (e: Livre) => { mostrarToolbarNaSelecao(); if (mencoes && e.key !== 'Escape') verificarMencao(); };
 
   // 12e56 (09/10/2026): só aparência — o campo, a barra de formatação e a lista de @menção ganharam classes no design.css (a dica "placeholder" também saiu
   // do <style> embutido). `minHeight` (parâmetro), `style` (de quem chama) e as posições da barra e da lista (calculadas na hora) continuam inline, de propósito

@@ -53,7 +53,7 @@ export function tomDe(texto: string): Tom {
 // o que falhou. Atenção (7 s) e sucesso/informação seguem como antes. Para o erro parado não cobrir a tela: o MESMO erro repetido (clicou duas vezes) aparece uma vez só,
 // ficam no máximo os 3 erros mais recentes, e com 2 ou mais avisos aparece o "Fechar todos".
 const MAX_ERROS = 3;
-export function mostrarAviso(mensagem: any, tom?: Tom) {
+export function mostrarAviso(mensagem: unknown, tom?: Tom) {
   const texto = String(mensagem ?? '').trim();
   if (!texto) return;
   const aviso: Aviso = { id: ++seq, texto, tom: tom || tomDe(texto) };
@@ -100,7 +100,7 @@ function devolverFoco(p: Pedido) {
 // antigo) ficavam de fora e saíam com o botão azul de confirmação normal — Etapa 7, 29/09/2026.
 const RE_PERIGO = /(exclu|apag|remov|cancel|devolv|descart|desvincul|reprov|limpar|desativ|sobrescrev|substitu|perd|delet|invalida)/i;
 
-export function confirmar(mensagem: any): Promise<boolean> {
+export function confirmar(mensagem: unknown): Promise<boolean> {
   return new Promise(resolve => {
     const texto = String(mensagem ?? '');
     pedidos = [...pedidos, { id: ++seq, tipo: 'confirmar', texto, perigo: RE_PERIGO.test(texto), resolver: resolve, ...guardarFoco() }];
@@ -113,13 +113,13 @@ export async function confirmarRemocao(oQue: string, vazio = false): Promise<boo
   if (vazio) return true;
   return confirmar('Remover ' + oQue + '?');
 }
-export function pedirTexto(mensagem: any, padrao?: any): Promise<string | null> {
+export function pedirTexto(mensagem: unknown, padrao?: unknown): Promise<string | null> {
   return new Promise(resolve => {
     pedidos = [...pedidos, { id: ++seq, tipo: 'texto', texto: String(mensagem ?? ''), padrao: padrao == null ? '' : String(padrao), perigo: false, resolver: resolve, ...guardarFoco() }];
     avisar();
   });
 }
-function responder(p: Pedido, valor: any) {
+function responder(p: Pedido, valor: unknown) {
   pedidos = pedidos.filter(x => x.id !== p.id);
   avisar();
   devolverFoco(p);

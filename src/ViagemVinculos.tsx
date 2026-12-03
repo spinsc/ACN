@@ -12,27 +12,28 @@ import { Botao, BotaoLink, Selo } from './Interface';
 import Icone from './Icone';
 import { VinculoPicker, abrirVinculo, TIPO_LABEL } from './VinculoPicker';
 import { mdiClose, mdiLinkVariant, mdiMapMarkerPath } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 export const TIPOS_DA_VIAGEM = ['op', 'os', 'pv', 'licitacao'];   // 05/11/2026: a viagem também se liga a uma OS do SAC
 
 /** O texto curto que o quadro e a busca usam ("A1710.2610, PV 4321"): o começo de cada descrição, antes do " — ". */
 export const textoDosVinculos = (lista: unknown[]) => (Array.isArray(lista) ? lista : []).map((x: any) => String(x?.descricao || '').split(' — ')[0].trim()).filter(Boolean).join(', ');
 
-export function VinculosDaViagem({ v, set, pode, aoAbrir }: any) {
+export function VinculosDaViagem({ v, set, pode, aoAbrir }: Livre) {
   const lista = Array.isArray(v.vinculos) ? v.vinculos : [];
   const dasOps = new Set((v.op_ids || []).map(String));
-  const juntar = (x: any) => {
-    if (lista.some((y: any) => y.tipo === x.tipo && String(y.id) === String(x.id))) { mostrarAviso('Essa ligação já está na viagem.', 'atencao'); return; }
+  const juntar = (x: Livre) => {
+    if (lista.some((y: Livre) => y.tipo === x.tipo && String(y.id) === String(x.id))) { mostrarAviso('Essa ligação já está na viagem.', 'atencao'); return; }
     set('vinculos', [...lista, { tipo: x.tipo, id: String(x.id), descricao: x.descricao }]);
   };
-  const tirar = (x: any) => set('vinculos', lista.filter((y: any) => !(y.tipo === x.tipo && String(y.id) === String(x.id))));
+  const tirar = (x: Livre) => set('vinculos', lista.filter((y: Livre) => !(y.tipo === x.tipo && String(y.id) === String(x.id))));
   return (
     <div className="acn-vg-vincs">
       {lista.length === 0 && !v.vinculo && <div className="acn-ajuda">Nenhuma ligação. Ligue a viagem à OP, à OS, ao PV ou à licitação para achar tudo de um lugar só.</div>}
       {lista.length === 0 && !!v.vinculo && <div className="acn-ajuda">Referência escrita antes das ligações existirem: «{v.vinculo}». Busque abaixo para ligar de verdade.</div>}
       {lista.length > 0 && (
         <ul className="acn-vg-vinc-lista">
-          {lista.map((x: any) => (
+          {lista.map((x: Livre) => (
             <li key={x.tipo + ':' + x.id} className="acn-vg-vinc">
               <span className="acn-vcp-tipo"><Icone path={mdiLinkVariant} size={14} />{TIPO_LABEL[x.tipo] || x.tipo}</span>
               <BotaoLink title="Abrir o registro" onClick={() => aoAbrir(x)}>{x.descricao}</BotaoLink>
@@ -50,8 +51,8 @@ export function VinculosDaViagem({ v, set, pode, aoAbrir }: any) {
 }
 
 /** As viagens ligadas a um registro (card do CRM = 'pv', licitação = 'licitacao', OP = 'op'): uma faixa com um botão por viagem; some se não há nenhuma. */
-export function ViagensLigadas({ tipo, id }: any) {
-  const [lista, setLista] = useState<any[]>([]);
+export function ViagensLigadas({ tipo, id }: Livre) {
+  const [lista, setLista] = useState<Livre[]>([]);
   useEffect(() => {
     let vivo = true;
     if (!id) { setLista([]); return; }
@@ -60,8 +61,8 @@ export function ViagensLigadas({ tipo, id }: any) {
     return () => { vivo = false; };
   }, [tipo, id]);
   if (!lista.length) return null;
-  const abrir = (viagem: any) => {
-    (window as any).__acnDeepLink = { contexto: 'viagem', contextoId: viagem.id };
+  const abrir = (viagem: Livre) => {
+    (window).__acnDeepLink = { contexto: 'viagem', contextoId: viagem.id };
     window.dispatchEvent(new CustomEvent('acn:abrir-registro', { detail: { contexto: 'viagem', contextoId: viagem.id } }));
     window.dispatchEvent(new CustomEvent('acn:trocar-aba', { detail: { aba: 'viagens' } }));
   };

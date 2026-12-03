@@ -14,13 +14,14 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import {
   CATEGORIAS_DE_FORNECEDOR, FORM_VAZIO_FORNECEDOR, formDoFornecedor, formatarDocumento, salvarFornecedor, mudarAtivoDoFornecedor, contarCotacoesDosFornecedores,
 } from './ComprasFornecedores';
+import type { Livre } from './LivreTipos';
 
 /** Janela de cadastro/edição. `aoSalvar(fornecedor)` recebe o registro gravado (a cotação o usa para já escolher o fornecedor). `nomeInicial` vem do que a pessoa digitou na cotação. */
-export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '', onClose, aoSalvar, currentUser }: { fornecedor?: any; existentes?: any; nomeInicial?: any; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
+export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '', onClose, aoSalvar, currentUser }: { fornecedor?: any; existentes?: any; nomeInicial?: string; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
   const [form, setForm] = useState(() => ({ ...formDoFornecedor(fornecedor), ...(fornecedor ? {} : { nome: nomeInicial }) }));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
 
   const salvar = async () => {
     if (ocupado) return;
@@ -93,7 +94,7 @@ export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '
 }
 
 /** A aba "Fornecedores": lista, busca, filtro por situação, cadastrar, editar, desativar e reativar. */
-export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }: { fornecedores?: any; erro?: any; onMudou?: any; currentUser: UsuarioLogado }) {
+export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }: { fornecedores?: any; erro?: string; onMudou?: any; currentUser: UsuarioLogado }) {
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('ativos');
   const [modal, setModal] = useState<any>(null);       // { fornecedor } | {}
@@ -102,7 +103,7 @@ export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }
 
   useEffect(() => { contarCotacoesDosFornecedores().then(setUsos); }, [fornecedores]);
 
-  const lista = useMemo(() => fornecedores.filter((f: any) => {
+  const lista = useMemo(() => fornecedores.filter((f: Livre) => {
     if (situacao === 'ativos' && !f.ativo) return false;
     if (situacao === 'inativos' && f.ativo) return false;
     return !busca.trim() || combinaBusca([f.nome, f.razao_social, f.cnpj_cpf, f.contato_nome, f.email, f.cidade, f.uf, (f.categorias || []).join(' ')].join(' '), busca);
@@ -140,7 +141,7 @@ export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Fornecedor</th><th>CNPJ / CPF</th><th>Contato</th><th>Cidade</th><th>Fornece</th><th>Cotações</th><th /></tr></thead>
           <tbody>
-            {lista.map((f: any) => (
+            {lista.map((f: Livre) => (
               <tr key={f.id} className={f.ativo ? '' : 'acn-forn-inativo'}>
                 <td>
                   <strong>{f.nome}</strong>{!f.ativo && <> <Selo familia="neutro" ponto={false}>Inativo</Selo></>}

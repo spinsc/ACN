@@ -5,18 +5,19 @@
 // A regra de quem pode o quê NÃO está aqui (continua em utils/permissoes.ts: só Admin publica; editar, desativar e excluir só o autor ou quem tem a marca DEV).
 // ─────────────────────────────────────────────────────────────────────────────
 import { explicarErroDoBanco } from './ErroDoBanco';
+import type { Livre } from './LivreTipos';
 
 export const CRITICIDADES = ['baixa', 'media', 'alta'];
 export const FORM_AVISO_VAZIO = { titulo: '', mensagem: '', tipo: 'admin', criticidade: 'media', permanente: false, data_expiracao: '' };
 const CAMPOS = ['titulo', 'mensagem', 'tipo', 'criticidade', 'permanente', 'data_expiracao'];
 
 /** O formulário foi mexido em relação ao que tinha ao abrir? (serve para saber se há algo digitado a perder) */
-export const mesmoFormAviso = (a: any, b: any) => CAMPOS.every(k => (a[k] || '') === (b[k] || '') || (k === 'permanente' && !!a[k] === !!b[k]));
+export const mesmoFormAviso = (a: Livre, b: any) => CAMPOS.every(k => (a[k] || '') === (b[k] || '') || (k === 'permanente' && !!a[k] === !!b[k]));
 
 export const faltaTextoNoAviso = (form: any) => !form?.titulo?.trim() || !form?.mensagem?.trim();
 
 // "2026-10-04T13:19:45+00:00" → "2026-10-04T10:19": a hora de quem usa, no formato do campo de data e hora. Antes a edição cortava o texto em UTC e a validade abria 3 h adiantada.
-export function paraCampoDataHora(iso: any): string {
+export function paraCampoDataHora(iso: string): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '';
@@ -25,7 +26,7 @@ export function paraCampoDataHora(iso: any): string {
 }
 
 // Pedido do usuário em 29/09/2026: mostrar o horário em que o aviso foi publicado, não só quem publicou. `criado_em` já é gravado pelo banco (timestamptz).
-export function criadoEmLabel(av: any): string {
+export function criadoEmLabel(av: Livre): string {
   if (!av?.criado_em) return '';
   const d = new Date(av.criado_em);
   if (isNaN(d.getTime())) return '';
@@ -33,7 +34,7 @@ export function criadoEmLabel(av: any): string {
 }
 
 /** O aviso virando formulário (para editar). Criticidade fora da lista cai em "media", como a tela já mostrava. */
-export const formDoAviso = (av: any) => ({
+export const formDoAviso = (av: Livre) => ({
   titulo: av.titulo || '', mensagem: av.mensagem || '', tipo: av.tipo || 'admin', criticidade: CRITICIDADES.includes(av.criticidade) ? av.criticidade : 'media',
   permanente: !!av.permanente, data_expiracao: paraCampoDataHora(av.data_expiracao),
 });

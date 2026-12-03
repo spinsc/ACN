@@ -4,6 +4,7 @@
 // A lista "Departamentos (Compras)" do Admin é OUTRA coisa (aprovação de pedido de compra) e não tem relação com esta.
 import { bancoGeral as supabase } from './banco';
 import { normalizarBusca } from './SearchUtils';
+import type { Livre } from './LivreTipos';
 
 export type DepartamentoRH = { id: string; nome: string; nome_norm: string; ordem: number | null };
 export type VinculoDepartamento = { funcionario_id: string; departamento_id: string };
@@ -42,7 +43,7 @@ export const departamentosTexto = (f: any, separador = ' · '): string =>
  * o primeiro que estiver em `preferidos` (os departamentos de que o relatório trata). Enquanto a pessoa não tem nenhum, o texto antigo.
  * Antes (até 14/10/2026) esses relatórios liam só o texto livre, que misturava nome de empresa de prestador ("LIFE WORK BRASIL CONSULT") e grafias (RADIO) com os departamentos.
  */
-export const departamentoPrincipal = (f: any, preferidos: string[] = []): string => {
+export const departamentoPrincipal = (f: Livre, preferidos: string[] = []): string => {
   const lista: string[] = Array.isArray(f?.departamentos) ? f.departamentos : [];
   if (!lista.length) return f?.departamento || '';
   const quer = preferidos.map(chaveDepto);

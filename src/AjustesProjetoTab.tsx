@@ -8,6 +8,7 @@ import { Botao, Selo, Faixa } from './Interface';
 import Icone from './Icone';
 import { mdiClipboardTextOutline, mdiPlus, mdiContentSaveOutline, mdiHistory } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // Ajustes registrados ANTES desta unificação vivem em demandas_setoriais
 // com descricao prefixada [AJUSTE] — a tabela abaixo ("Ajustes em Aberto" /
@@ -27,7 +28,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 const SETORES_DESTINO = ['Comercial','Serralheria','Chicotes','Laboratorio','Telecom','Compras','Almoxarifado','Engenharia','Producao','PCP','Financeiro'];
 
 export default function AjustesProjetoTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [ajustes, setAjustes] = useState<any[]>([]);
+  const [ajustes, setAjustes] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalNova, setModalNova] = useState(false);
   const [modalObs, setModalObs] = useState<any>(null);
@@ -41,8 +42,8 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
   // Quem abria uma demanda aqui não tinha como acompanhá-la: ela caía na tela
   // do setor de destino e sumia da vista de quem pediu. Agora esta tela mostra
   // o que a pessoa abriu — e, para gerente e Admin, também o que a equipe abriu.
-  const [minhas, setMinhas] = useState<any[]>([]);
-  const [usuarios, setUsuarios] = useState<any[]>([]);
+  const [minhas, setMinhas] = useState<Livre[]>([]);
+  const [usuarios, setUsuarios] = useState<Livre[]>([]);
   const [filtroUsuario, setFiltroUsuario] = useState('');   // '' = todos do meu alcance
   const [verConcluidas, setVerConcluidas] = useState(false);
   const escopo = escopoDeDemandas(currentUser);
@@ -130,9 +131,9 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
     setNovaObs(''); fecharModalObs(); fetchAll();
   };
 
-  const fmtDt = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
-  const fmtH = (h: any) => h != null ? Number(h).toFixed(1) + 'h' : '—';
-  const tempoDecorrido = (inicio: any) => {
+  const fmtDt = (d: string) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+  const fmtH = (h: unknown) => h != null ? Number(h).toFixed(1) + 'h' : '—';
+  const tempoDecorrido = (inicio: string) => {
     if (!inicio) return '—';
     const diff = Math.floor((Date.now() - new Date(inicio).getTime()) / 1000);
     const hh = Math.floor(diff / 3600).toString().padStart(2, '0');
@@ -142,7 +143,7 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
   };
 
   // as mesmas faixas de cor de antes (concluída verde, cancelada cinza, em andamento azul, o resto âmbar; prioridade alta vermelha, média âmbar, baixa verde), agora pela família do selo
-  const familiaDoStatus = (s: any) => {
+  const familiaDoStatus = (s: unknown) => {
     const t = String(s || '').toLowerCase();
     if (/conclu/.test(t)) return 'ok';
     if (/cancel/.test(t)) return 'neutro';
@@ -150,7 +151,7 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
     return 'atencao';
   };
 
-  const familiaPrioridade = (logs: any) => {
+  const familiaPrioridade = (logs: Livre) => {
     const txt = (logs?.[0]?.texto || '').toLowerCase();
     if (txt.includes('prioridade: alta')) return 'erro';
     if (txt.includes('prioridade: media')) return 'atencao';
@@ -158,7 +159,7 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
     return 'neutro';
   };
 
-  const getPrioridade = (logs: any) => {
+  const getPrioridade = (logs: Livre) => {
     const txt = logs?.[0]?.texto || '';
     const m = txt.match(/Prioridade:\s*(\w+)/);
     return m ? m[1] : 'Normal';
@@ -236,7 +237,7 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
                         {d.titulo || '—'}
                         {d._envolvido && <> <Selo familia="info" ponto={false} title="Você foi marcado como envolvido nesta demanda">envolvido</Selo></>}
                         {d.grupo_id && <> <Selo familia="marca" ponto={false} title="Demanda composta: cada setor tem a sua parte (esta linha é a parte deste setor)">composta</Selo></>}
-                        {Array.isArray(d.membros) && d.membros.length > 0 && <span className="acn-fraco" title={'Envolvidos: ' + d.membros.map((m: any) => m.nome || m.email).join(', ')}> 👥 {d.membros.length}</span>}
+                        {Array.isArray(d.membros) && d.membros.length > 0 && <span className="acn-fraco" title={'Envolvidos: ' + d.membros.map((m: Livre) => m.nome || m.email).join(', ')}> 👥 {d.membros.length}</span>}
                       </td>
                       <td>{d.setor || '—'}</td>
                       <td className="acn-fraco">{d.vinculo_descricao || '—'}</td>
@@ -354,7 +355,7 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
               <div className="acn-quadro acn-dg-historico">
                 {(modalObs.logs_demanda||[]).length === 0
                   ? <div className="acn-ajuda">Sem historico de logs.</div>
-                  : (modalObs.logs_demanda||[]).map((l: any, i: number) => (
+                  : (modalObs.logs_demanda||[]).map((l: Livre, i: number) => (
                     <div key={i} className="acn-dg-log">
                       <span className="acn-ajuda">{l.hora ? new Date(l.hora).toLocaleString('pt-BR') : ''} · {l.usuario||''}</span>
                       <div>{l.texto}</div>

@@ -13,15 +13,16 @@ import { lerValorDigitado } from './LerValor';
 import { logChange } from './AuditSystem';
 import { mdiPencilOutline, mdiContentSaveOutline, mdiClose } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
+import type { Livre } from './LivreTipos';
 
 export const TIPOS_DE_CUSTO = [
   { id: 'servico', rotulo: 'Serviço de terceiro' }, { id: 'material', rotulo: 'Material ou peça' }, { id: 'frete', rotulo: 'Frete ou transporte' },
   { id: 'diaria', rotulo: 'Diária ou mão de obra' }, { id: 'outro', rotulo: 'Outro' },
 ];
 export const FORMAS_DE_PAGAMENTO = [{ id: 'pix', rotulo: 'Pix' }, { id: 'boleto', rotulo: 'Boleto' }, { id: 'transferencia', rotulo: 'Transferência' }, { id: 'outro', rotulo: 'Outra' }];
-const rotuloDe = (lista: any[], id: string) => lista.find(x => x.id === id)?.rotulo || id || '—';
-const reais = (n: any) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const soDigitos = (t: any) => String(t || '').replace(/\D/g, '');
+const rotuloDe = (lista: Livre[], id: string) => lista.find(x => x.id === id)?.rotulo || id || '—';
+const reais = (n: unknown) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const soDigitos = (t: unknown) => String(t || '').replace(/\D/g, '');
 const dataBr = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')) ? String(iso).split('-').reverse().join('/') : '—');
 /** AAAA-MM-DD que existe de verdade (31/02 não vale); datas como texto, nunca `new Date` (o fuso muda o dia). */
 const dataValida = (iso: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); if (!m) return false; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3]; };
@@ -30,7 +31,7 @@ const dataValida = (iso: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec
 export const pagamentoVazio = () => ({ favorecido: '', documento: '', tipo: 'servico', valor: '', vencimento: '', forma: 'pix', dados_pagamento: '', observacao: '' });
 
 /** O que falta para o pedido poder ser gravado; vazio = pode. */
-export function erroDoPagamento(p: any): string {
+export function erroDoPagamento(p: Livre): string {
   if (!String(p?.favorecido || '').trim()) return 'diga quem vai receber (o favorecido)';
   const v = lerValorDigitado(p?.valor);
   if (v.vazio) return 'informe o valor a pagar';
@@ -43,23 +44,23 @@ export function erroDoPagamento(p: any): string {
 }
 
 /** O que vai para o banco: valor como número, documento só com dígitos, textos aparados. */
-export function pagamentoParaGravar(p: any) {
+export function pagamentoParaGravar(p: Livre) {
   return {
     favorecido: String(p.favorecido || '').trim(), documento: soDigitos(p.documento) || null, tipo: p.tipo || 'servico', valor: lerValorDigitado(p.valor).valor,
     vencimento: String(p.vencimento || '').trim() || null, forma: p.forma || 'pix', dados_pagamento: String(p.dados_pagamento || '').trim() || null, observacao: String(p.observacao || '').trim() || null,
   };
 }
 /** O contrário: do que está gravado para o que a tela edita. */
-export const pagamentoParaEditar = (g: any) => ({ ...pagamentoVazio(), ...g, documento: g?.documento || '', valor: g?.valor != null ? String(g.valor).replace('.', ',') : '', vencimento: g?.vencimento || '', dados_pagamento: g?.dados_pagamento || '', observacao: g?.observacao || '' });
+export const pagamentoParaEditar = (g: Livre) => ({ ...pagamentoVazio(), ...g, documento: g?.documento || '', valor: g?.valor != null ? String(g.valor).replace('.', ',') : '', vencimento: g?.vencimento || '', dados_pagamento: g?.dados_pagamento || '', observacao: g?.observacao || '' });
 
 /** Uma linha de resumo para o cartão da lista: "Fulano · R$ 1.500,00 · vence 12/11/2026". */
-export function resumoDoPagamento(g: any): string {
+export function resumoDoPagamento(g: Livre): string {
   if (!g?.favorecido) return '';
   return [g.favorecido, g.valor != null ? reais(g.valor) : '', g.vencimento ? 'vence ' + dataBr(g.vencimento) : ''].filter(Boolean).join(' · ');
 }
 
 /** Os campos do pedido (usados na Nova Demanda e na edição do quadro). */
-export function CamposDoPagamento({ valor, onChange }: any) {
+export function CamposDoPagamento({ valor, onChange }: Livre) {
   const set = (k: string, x: unknown) => onChange({ ...valor, [k]: x });
   return (
     <div className="acn-pgt-grade">
@@ -84,7 +85,7 @@ export function CamposDoPagamento({ valor, onChange }: any) {
 }
 
 /** Na Nova Demanda do Financeiro: o pedido de pagamento junto do título e da descrição. A OS se liga no campo de vínculos logo abaixo. */
-export function PagamentoNaNovaDemanda({ valor, onChange }: any) {
+export function PagamentoNaNovaDemanda({ valor, onChange }: Livre) {
   return (
     <div className="acn-quadro acn-pgt" data-teste="pagamento-nova">
       <div className="acn-quadro-titulo">PAGAMENTO A TERCEIRO</div>
@@ -95,7 +96,7 @@ export function PagamentoNaNovaDemanda({ valor, onChange }: any) {
 }
 
 /** No detalhe da demanda do Financeiro: mostra o pedido e deixa corrigir (grava na hora, com o rastro no Histórico). */
-export function PagamentoDaDemanda({ demanda, currentUser, podeMexer, onMudou }: any) {
+export function PagamentoDaDemanda({ demanda, currentUser, podeMexer, onMudou }: Livre) {
   const [editando, setEditando] = useState(false);
   const [f, setF] = useState(() => pagamentoParaEditar(demanda?.pagamento_terceiro));
   const [salvando, setSalvando] = useState(false);

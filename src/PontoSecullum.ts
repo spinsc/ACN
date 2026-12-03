@@ -10,13 +10,14 @@ import { bancoPonto as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { lerPaginado } from './LerPaginado';
 import { minutosDoRelogio, textoDoHorario, type Horario } from './PontoHorario';
+import type { Livre } from './LivreTipos';
 
 // ── Horas ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** "08:48", "-02:51" ou "181:38" (a Secullum passa de 100 horas nos totais). Qualquer outra coisa (FOLGA, vazio) não é hora. */
 export const ehHora = (s: unknown): boolean => /^-?\d{1,4}:\d{2}$/.test(String(s ?? '').trim());
 
 /** Minutos de um texto de hora; texto que não é hora vale 0 (a coluna vazia da Secullum é "00:00" ou ausente). */
-export function paraMinutos(s: any): number {
+export function paraMinutos(s: unknown): number {
   const t = String(s ?? '').trim();
   if (!ehHora(t)) return 0;
   const negativo = t.startsWith('-');
@@ -52,7 +53,7 @@ export const ehFimDeSemana = (dia: string): boolean => {
 export const COLUNAS_DE_BATIDA = [1, 2, 3, 4, 5];
 
 /** Texto que a Secullum põe no lugar das batidas quando o dia é marcado ("FOLGA", "FERIADO"…): o primeiro que não for hora. */
-export function marcadorDoDia(valores: any): string | null {
+export function marcadorDoDia(valores: Livre): string | null {
   for (const n of COLUNAS_DE_BATIDA) {
     for (const c of [`Entrada ${n}`, `Saída ${n}`]) {
       const v = valores?.[c];
@@ -63,7 +64,7 @@ export function marcadorDoDia(valores: any): string | null {
 }
 
 /** Os pares entrada/saída do dia, só com horas de verdade. Uma entrada sem saída fica com `saida: null` (a pessoa ainda está lá, ou esqueceu de bater). */
-export function paresDoDia(valores: any): { entrada: string | null; saida: string | null }[] {
+export function paresDoDia(valores: Livre): { entrada: string | null; saida: string | null }[] {
   const pares = [];
   for (const n of COLUNAS_DE_BATIDA) {
     const e = valores?.[`Entrada ${n}`], s = valores?.[`Saída ${n}`];
@@ -86,7 +87,7 @@ export type ContextoDeHoje = { horario?: Horario; agoraMin?: number };
  *  - sem batida: Faltas preenchida = falta; abono ou justificativa = justificado; dia com jornada prevista (Carga) = "Ainda não bateu" hoje e
  *    "Sem batida" nos dias que passaram (vermelho); sem jornada prevista = "Sem jornada" (fim de semana, folga).
  */
-export function situacaoDoDia(valores: any, dia: string, hoje: string, contexto: ContextoDeHoje = {}): SituacaoDoDia {
+export function situacaoDoDia(valores: Livre, dia: string, hoje: string, contexto: ContextoDeHoje = {}): SituacaoDoDia {
   const v = valores || {};
   // 30/11/2026: até a pessoa bater, a Secullum escreve a marca FALTA no dia CORRENTE (visto no dado real da estagiária da tarde, de manhã: "FALTA" com jornada de 04:00).
   // Hoje a marca é provisória, igual às "Faltas" que a função de servidor já descarta: ela some e o dia segue como "ainda não bateu".
@@ -131,13 +132,13 @@ export const ROTULO_DA_EXTRA: Record<string, string> = {
   'EI50%': 'Extras de intervalo 50%', 'EI100%': 'Extras de intervalo 100%', 'ExNot': 'Extras noturnas', 'ExInt': 'Extras de intervalo',
 };
 
-export function extrasDoMes(totais: any): { total: number; partes: { coluna: string; rotulo: string; min: number }[] } {
+export function extrasDoMes(totais: Livre): { total: number; partes: { coluna: string; rotulo: string; min: number }[] } {
   const partes = COLUNAS_DE_EXTRA.map(c => ({ coluna: c, rotulo: ROTULO_DA_EXTRA[c] || c, min: paraMinutos(totais?.[c]) })).filter(p => p.min !== 0);
   return { total: partes.reduce((s, p) => s + p.min, 0), partes };
 }
 
 export type ResumoDoMes = { normais: number; faltas: number; atrasos: number; extras: number; bancoSaldo: number; bancoCredito: number; bancoDebito: number; noturno: number };
-export function resumoDoMes(totais: any): ResumoDoMes {
+export function resumoDoMes(totais: Livre): ResumoDoMes {
   const t = totais || {};
   return {
     normais: paraMinutos(t['Normais']), faltas: paraMinutos(t['Faltas']), atrasos: paraMinutos(t['Atras.']), extras: extrasDoMes(t).total,
@@ -159,7 +160,7 @@ export function ultimoDiaDoMes(mes: string): string {
 }
 
 /** "dd/mm às hh:mm" de um instante do banco (no fuso de quem usa o sistema). */
-export function quandoFoi(iso: any): string {
+export function quandoFoi(iso: string): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '';
@@ -167,7 +168,7 @@ export function quandoFoi(iso: any): string {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)} às ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 /** Há quantas horas foi, para a faixa de "a atualização automática não rodou". */
-export const horasDesde = (iso: any): number => { const t = new Date(iso).getTime(); return isNaN(t) ? Infinity : (Date.now() - t) / 3600e3; };
+export const horasDesde = (iso: string): number => { const t = new Date(iso).getTime(); return isNaN(t) ? Infinity : (Date.now() - t) / 3600e3; };
 /** Passada esta idade, na semana, a rotina das 8h30/20h30 não rodou (o intervalo normal entre as duas é 12 h). */
 export const HORAS_PARA_AVISAR_QUE_NAO_RODOU = 15;
 
@@ -188,35 +189,35 @@ export async function lerMesesComDados(): Promise<Lido<string[]>> {
   return { erro: null, dados: [...new Set((data || []).map((r) => String(r.mes).slice(0, 10)))] };
 }
 
-export async function lerTotais(mes: string, rhId?: string): Promise<Lido<any[]>> {
+export async function lerTotais(mes: string, rhId?: string): Promise<Lido<Livre[]>> {
   let q = supabase.from('ponto_totais').select('rh_id, mes, ate_dia, valores, atualizado_em').eq('mes', mes);
   if (rhId) q = q.eq('rh_id', rhId);
   const { data, error } = await q;
   return error ? { erro: falha(error), dados: [] } : { erro: null, dados: data || [] };
 }
 
-export async function lerDiasDaPessoa(rhId: string, mes: string): Promise<Lido<any[]>> {
+export async function lerDiasDaPessoa(rhId: string, mes: string): Promise<Lido<Livre[]>> {
   const { data, error } = await supabase.from('ponto_dias').select('dia, valores, atualizado_em').eq('rh_id', rhId)
     .gte('dia', mes).lte('dia', ultimoDiaDoMes(mes)).order('dia');
   return error ? { erro: falha(error), dados: [] } : { erro: null, dados: data || [] };
 }
 
-export async function lerDiaDeTodos(dia: string): Promise<Lido<any[]>> {
+export async function lerDiaDeTodos(dia: string): Promise<Lido<Livre[]>> {
   const { data, error } = await supabase.from('ponto_dias').select('rh_id, dia, valores, atualizado_em').eq('dia', dia).limit(1000);
   return error ? { erro: falha(error), dados: [] } : { erro: null, dados: data || [] };
 }
 
 /** Nome e departamento de quem tem ponto (a visão básica do RH: sem CPF nem salário). */
-export async function lerPessoas(ids: string[]): Promise<Lido<Map<string, any>>> {
-  const mapa = new Map<string, any>();
+export async function lerPessoas(ids: string[]): Promise<Lido<Map<string, Livre>>> {
+  const mapa = new Map<string, Livre>();
   if (!ids.length) return { erro: null, dados: mapa };
   const { data, error } = await supabase.from('rh_funcionarios_basico').select('id, nome, departamento, cargo, jornada_entrada, jornada_saida').in('id', ids);
   if (error) return { erro: falha(error), dados: mapa };
-  (data || []).forEach((p: any) => mapa.set(p.id, p));
+  (data || []).forEach((p: Livre) => mapa.set(p.id, p));
   return { erro: null, dados: mapa };
 }
 
-export async function lerUltimasRodadas(limite = 5): Promise<Lido<any[]>> {
+export async function lerUltimasRodadas(limite = 5): Promise<Lido<Livre[]>> {
   const { data, error } = await supabase.from('ponto_rodadas').select('id, iniciada_em, terminada_em, origem, por, ok, pessoas, consultas_calculo, restante_na_hora, erro, detalhes').order('iniciada_em', { ascending: false }).limit(limite);
   return error ? { erro: falha(error), dados: [] } : { erro: null, dados: data || [] };
 }
@@ -246,7 +247,7 @@ export async function atualizarPontoAgora(): Promise<{ ok: boolean; mensagem: st
 
 // ── Para a aba RH › Relógio Ponto (20/11/2026) ───────────────────────────────────────────────────────────────────────────────────────────
 /** Os dias do mês de TODOS (em blocos de 1.000, porque 20 pessoas × 31 dias já se aproxima do corte do banco). */
-export async function lerDiasDoMesDeTodos(mes: string): Promise<Lido<any[]>> {
+export async function lerDiasDoMesDeTodos(mes: string): Promise<Lido<Livre[]>> {
   try {
     const dados = await lerPaginado(() => supabase.from('ponto_dias').select('rh_id, dia, valores, atualizado_em').gte('dia', mes).lte('dia', ultimoDiaDoMes(mes)).order('rh_id').order('dia'));
     return { erro: null, dados };

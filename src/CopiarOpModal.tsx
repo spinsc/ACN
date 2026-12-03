@@ -14,10 +14,11 @@ import { Botao, Faixa, Chips } from './Interface';
 import { mostrarAviso } from './Feedback';
 import { copiarOp, numerosDasCopias, buscarCardsPorPv, cardDaCopia, pvDoNumero, MAX_COPIAS, LEVA_DA_OP, NAO_LEVA_DA_OP } from './CopiarOpOs';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 const ROTULO_ESCOLHA = { mesmo: 'Mesmo card da OP de origem', proprio: 'Card do pedido de venda', nenhum: 'Sem card' };
 
-export default function CopiarOpModal({ origem, currentUser, onClose, onCriadas }: { origem: any; currentUser: UsuarioLogado; onClose: () => void; onCriadas?: (criadas: any[]) => void }) {
+export default function CopiarOpModal({ origem, currentUser, onClose, onCriadas }: { origem: Livre; currentUser: UsuarioLogado; onClose: () => void; onCriadas?: (criadas: Livre[]) => void }) {
   const [texto, setTexto] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
@@ -26,7 +27,7 @@ export default function CopiarOpModal({ origem, currentUser, onClose, onCriadas 
   const [modo, setModo] = useState<'mesmo' | 'proprio'>('mesmo');
   const [escolhas, setEscolhas] = useState<Record<string, string>>({});
   const [cardOrigem, setCardOrigem] = useState<any>(null);
-  const [cards, setCards] = useState<{ porPv: Record<string, any[]>; erro?: string; pronto: boolean }>({ porPv: {}, pronto: true });
+  const [cards, setCards] = useState<{ porPv: Record<string, Livre[]>; erro?: string; pronto: boolean }>({ porPv: {}, pronto: true });
   const [tentativaCards, setTentativaCards] = useState(0);
 
   const { linhas, erro: erroLista } = useMemo(() => numerosDasCopias(texto, origem), [texto, origem?.faturamento_empresa]);

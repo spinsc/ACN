@@ -10,13 +10,14 @@ import { lerOpsComNota } from './FiscalDados';
 import { ORIGENS_DE_NOTA, notasQueAOpPede, conferirNotasInformadas, resumoDaConferencia, ROTULO_DO_PEDIDO } from './FiscalTiposDeNota';
 import './fiscal.css';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 const LIMITE_NA_TELA = 200;
 const ROTULO_SABE = { sim: 'Sim', em_parte: 'Em parte', nao: 'Ainda não' };
 const FAMILIA_SABE: Record<string, Familia> = { sim: 'ok', em_parte: 'atencao', nao: 'neutro' };
 
 export default function FiscalTiposDeNotaTela() {
-  const [d, setD] = useState<any>({ lido: false, ops: [], catalogo: [], erro: '' });
+  const [d, setD] = useState<Livre>({ lido: false, ops: [], catalogo: [], erro: '' });
   const [carregando, setCarregando] = useState(false);
   const [filtro, setFiltro] = useState('diverge');
   const [busca, setBusca] = useState('');
@@ -27,7 +28,7 @@ export default function FiscalTiposDeNotaTela() {
     return { op, pede, conferencia: conferirNotasInformadas(pede, op) };
   })), [d]);
   const resumo = useMemo(() => resumoDaConferencia(linhas), [linhas]);
-  const filtradas = useMemo(() => linhas.filter(({ op, conferencia }: any) => {
+  const filtradas = useMemo(() => linhas.filter(({ op, conferencia }: Livre) => {
     if (filtro === 'diverge' && conferencia.situacao !== 'diverge') return false;
     if (filtro === 'sem_base' && conferencia.situacao !== 'sem_base') return false;
     if (filtro === 'confere' && conferencia.situacao !== 'confere') return false;
@@ -36,7 +37,7 @@ export default function FiscalTiposDeNotaTela() {
 
   const exportar = async () => {
     await baixarPlanilha('OPs_tipo_de_nota', [{ nome: 'OPs', colunas: [{ rotulo: 'OP', largura: 16 }, { rotulo: 'Cliente', largura: 36 }, { rotulo: 'A OP vende', largura: 40 }, { rotulo: 'NF-e informada', largura: 16 }, { rotulo: 'NFS-e informada', largura: 16 }, { rotulo: 'Situação', largura: 16 }, { rotulo: 'O que diverge', largura: 50 }],
-      linhas: filtradas.map(({ op, pede, conferencia }: any) => [op.opl, op.cliente_nome || '', ROTULO_DO_PEDIDO[pede.pede as keyof typeof ROTULO_DO_PEDIDO], conferencia.informadas.material, conferencia.informadas.servico, ROTULO_DA_SITUACAO[conferencia.situacao], conferencia.divergencias.join('; ')]) }]);
+      linhas: filtradas.map(({ op, pede, conferencia }: Livre) => [op.opl, op.cliente_nome || '', ROTULO_DO_PEDIDO[pede.pede as keyof typeof ROTULO_DO_PEDIDO], conferencia.informadas.material, conferencia.informadas.servico, ROTULO_DA_SITUACAO[conferencia.situacao], conferencia.divergencias.join('; ')]) }]);
   };
 
   return (
@@ -84,7 +85,7 @@ export default function FiscalTiposDeNotaTela() {
             <table className="acn-tabela acn-densa">
               <thead><tr><th>OP</th><th>Cliente</th><th>A OP vende</th><th>Nota informada</th><th>Situação</th></tr></thead>
               <tbody>
-                {filtradas.slice(0, LIMITE_NA_TELA).map(({ op, pede, conferencia }: any) => (
+                {filtradas.slice(0, LIMITE_NA_TELA).map(({ op, pede, conferencia }: Livre) => (
                   <tr key={op.id}>
                     <td className="acn-fcad-num"><strong>{op.opl}</strong></td>
                     <td>{op.cliente_nome || '—'}</td>
@@ -92,7 +93,7 @@ export default function FiscalTiposDeNotaTela() {
                     <td className="acn-fcad-num">{[conferencia.informadas.material && `NF-e ${conferencia.informadas.material}`, conferencia.informadas.servico && `NFS-e ${conferencia.informadas.servico}`].filter(Boolean).join(' · ') || '—'}</td>
                     <td>
                       <Selo familia={SITUACAO[conferencia.situacao].familia} ponto={false}>{ROTULO_DA_SITUACAO[conferencia.situacao]}</Selo>
-                      {conferencia.divergencias.map((x: any) => <div key={x} className="acn-fraco">{x}</div>)}
+                      {conferencia.divergencias.map((x: string) => <div key={x} className="acn-fraco">{x}</div>)}
                     </td>
                   </tr>
                 ))}

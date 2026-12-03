@@ -11,7 +11,7 @@ import { motivoQueNaoAciona, podeAcionarChegada, registrarChegadaDoVeiculo, expl
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 
-const horaBr = (instante: any) => {
+const horaBr = (instante: string) => {
   const t = new Date(instante);
   return isNaN(t.getTime()) ? '' : t.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 };

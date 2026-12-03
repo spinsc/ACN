@@ -3,22 +3,23 @@ import { Botao, Faixa, Selo, hojeISO } from './Interface';
 import Icone from './Icone';
 import { mdiClose } from '@mdi/js';
 import { CAMPOS_DO_REGISTRO, validarDadosDoRegistro, osSemCobranca } from './SacFluxo';
+import type { Livre } from './LivreTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // REGISTRAR ATENDIMENTO JÁ REALIZADO (pedido do SAC em 30/10/2026; as regras estão em SacFluxo.ts)
 // A janela serve a uma OS ou a várias de uma vez: `candidatas` são as OS que podem ser registradas (a que a pessoa abriu e as outras do mesmo lote que ainda não foram executadas pela fábrica);
 // `marcadasInicio` diz quais já vêm marcadas (só a da pessoa, quando ela abriu pelo menu da OS; todas, quando abriu pelo cartão do lote). Os três dados valem para todas as marcadas.
 // ─────────────────────────────────────────────────────────────────────────────
-export default function RegistrarAtendimentoModal({ candidatas, marcadasInicio, naoEntram = 0, onConfirmar, onClose, salvando = false }: any) {
+export default function RegistrarAtendimentoModal({ candidatas, marcadasInicio, naoEntram = 0, onConfirmar, onClose, salvando = false }: Livre) {
   const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set(marcadasInicio));
-  const [dados, setDados] = useState<any>(() => ({ data: hojeISO(), executor: '', observacao: '' }));
+  const [dados, setDados] = useState<Livre>(() => ({ data: hojeISO(), executor: '', observacao: '' }));
   const [faltas, setFaltas] = useState<string[]>([]);
   const lista = (candidatas || []) as any[];
   if (!lista.length) return null;
   const escolhidas = lista.filter(o => marcadas.has(o.id));
   const cobradas = escolhidas.filter(o => !osSemCobranca(o)).length;
   const semCobranca = escolhidas.length - cobradas;
-  const set = (k: string, v: any) => setDados((d: any) => ({ ...d, [k]: v }));
+  const set = (k: string, v: unknown) => setDados((d: Livre) => ({ ...d, [k]: v }));
   const alternar = (id: string) => setMarcadas(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const todasMarcadas = escolhidas.length === lista.length;
   const confirmar = () => {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { bancoGeral as supabase } from './banco';
 import { BUCKET_PRIVADO, caminhoDoValor, valorParaGravar } from './ArquivoPrivadoRegras';
+import type { Livre } from './LivreTipos';
 
 export { BUCKET_PRIVADO, MARCA_PRIVADA, caminhoDoValor, caminhoEhPrivado, valorParaGravar } from './ArquivoPrivadoRegras';
 
@@ -14,10 +15,10 @@ const pedidos = new Map<string, Promise<string | null>>();
 
 /** Envia ao bucket privado. Devolve o valor que se grava no banco ("privado:<caminho>") ou o erro do armazenamento (quem chama explica com explicarErroDeEnvio). */
 export async function enviarArquivoPrivado(caminho: string, corpo: Blob | File, contentType?: string) {
-  const opcoes: any = { upsert: false };
+  const opcoes: Livre = { upsert: false };
   if (contentType) opcoes.contentType = contentType;
   const { data, error } = await supabase.storage.from(BUCKET_PRIVADO).upload(caminho, corpo, opcoes);
-  if (error || !data) return { valor: null as string | null, erro: (error || new Error('o armazenamento não respondeu')) as any };
+  if (error || !data) return { valor: null as string | null, erro: (error || new Error('o armazenamento não respondeu')) };
   return { valor: valorParaGravar(caminho), erro: null };
 }
 

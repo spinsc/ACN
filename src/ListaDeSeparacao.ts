@@ -7,12 +7,13 @@
 
 import { linhasEmOrdemDeArvore } from './BomEmArvore';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
-const esc = (v: any) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
-const fmtQtd = (v: any) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n.toLocaleString('pt-BR', { maximumFractionDigits: 3 }) : esc(v); };
+const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+const fmtQtd = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n.toLocaleString('pt-BR', { maximumFractionDigits: 3 }) : esc(v); };
 
 /** O HTML da lista (separado da janela para poder ser conferido sem abrir nada). */
-export function htmlDaListaDeSeparacao(opl: Opl, linhas: any[], setor = 'Almoxarifado', agora: Date = new Date()): string {
+export function htmlDaListaDeSeparacao(opl: Opl, linhas: Livre[], setor = 'Almoxarifado', agora: Date = new Date()): string {
   const itens = (linhas || []).filter(l => String(l?.nome || '').trim());
   const veiculo = [opl?.modelo, opl?.placa].filter(Boolean).join(' · ');
   // BOM em pai e filho (29/10/2026): o item pai e, logo abaixo e recuado, o material que o instala; a numeração segue a ordem do papel
@@ -57,7 +58,7 @@ export function htmlDaListaDeSeparacao(opl: Opl, linhas: any[], setor = 'Almoxar
 }
 
 /** Abre a janela de impressão. Devolve false quando o navegador bloqueou a janela (o chamador avisa). */
-export function imprimirListaDeSeparacao(opl: Opl, linhas: any[], setor = 'Almoxarifado'): boolean {
+export function imprimirListaDeSeparacao(opl: Opl, linhas: Livre[], setor = 'Almoxarifado'): boolean {
   const w = window.open('', '_blank', 'width=900,height=700');
   if (!w) return false;
   w.document.write(htmlDaListaDeSeparacao(opl, linhas, setor));

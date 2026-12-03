@@ -26,6 +26,7 @@ import { ColaboradorSelect } from './ColaboradorSelect';
 import { DEPTOS } from './RhDepartamentos';
 import { Botao, Faixa } from './Interface';
 import { mdiAutoFix } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 export const solicitacaoCompraVazia = (inicial: any = {}) => ({
   titulo: '', descricao: '', itens: [itemVazio()], prioridade: 'Média', prazo: '',
@@ -38,7 +39,7 @@ export const solicitacaoCompraVazia = (inicial: any = {}) => ({
  * Devolve o que falta preencher (texto para a pessoa) ou null se está pronta para enviar.
  * `centroObrigatorio`: a regra "exigir o centro de custo" (Admin › Centros de Custo; Etapa 15c, 05/10/2026) — vem de useCentroObrigatorio().
  */
-export function validarSolicitacaoCompra(v: any, centroObrigatorio = false): string | null {
+export function validarSolicitacaoCompra(v: Livre, centroObrigatorio = false): string | null {
   if (!String(v?.titulo || '').trim()) return 'Informe o título — o que está sendo comprado.';
   if (centroObrigatorio && !v?.centroCustoId) return MSG_CENTRO_OBRIGATORIO;
   // A lista é o que o Compras cota e confere no recebimento; sem ela a pessoa acabava escrevendo o material na descrição.
@@ -49,8 +50,8 @@ export function validarSolicitacaoCompra(v: any, centroObrigatorio = false): str
 const PRIORIDADES = ['Alta', 'Média', 'Baixa'];
 
 /** Os campos da solicitação, iguais em qualquer lugar. Controlado: `valor` e `onChange` vêm de quem usa. */
-export function CamposSolicitacaoCompra({ valor, onChange, acaoItens = null }: { valor: any; onChange: (v: any) => void; acaoItens?: React.ReactNode }) {
-  const set = (k: string, v: any) => onChange({ ...valor, [k]: v });
+export function CamposSolicitacaoCompra({ valor, onChange, acaoItens = null }: { valor: Livre; onChange: (v: unknown) => void; acaoItens?: React.ReactNode }) {
+  const set = (k: string, v: unknown) => onChange({ ...valor, [k]: v });
   const centroObrigatorio = useCentroObrigatorio();
   return (
     <>
@@ -121,7 +122,7 @@ export function CamposSolicitacaoCompra({ valor, onChange, acaoItens = null }: {
  * A multiplicação é feita uma vez, aqui, na gravação: o pedido guarda a quantidade final (é ela que o Compras cota e o Almoxarifado confere) e a
  * descrição do item diz de onde ela veio ("1 por veículo × 10").
  */
-export function itensParaOLote(itens: any[], unidades: number) {
+export function itensParaOLote(itens: Livre[], unidades: number) {
   const n = Math.round(Number(unidades) || 0);
   if (n < 2) return itens;
   return itens.map((i) => {
@@ -131,7 +132,7 @@ export function itensParaOLote(itens: any[], unidades: number) {
   });
 }
 
-export async function enviarSolicitacaoCompra({ valor, currentUser, origemSetor = 'Demanda geral', oportunidadeId = null, opl = null, contexto = '', paraOLote = 0 }: any) {
+export async function enviarSolicitacaoCompra({ valor, currentUser, origemSetor = 'Demanda geral', oportunidadeId = null, opl = null, contexto = '', paraOLote = 0 }: Livre) {
   // a regra vale para TODA solicitação, venha de onde vier (a janela confere antes; esta é a garantia final)
   if (!valor.centroCustoId && await lerCentroObrigatorio()) return { erro: MSG_CENTRO_OBRIGATORIO };
   const itens = itensParaOLote(itensPreenchidos(valor.itens || []), paraOLote);
@@ -141,7 +142,7 @@ export async function enviarSolicitacaoCompra({ valor, currentUser, origemSetor 
     const c = centros.find((x) => x.id === valor.centroCustoId);
     centro = c ? `${c.codigo} — ${c.nome}` : null;
   }
-  const r: any = await criarRequisicaoCompra({
+  const r: Livre = await criarRequisicaoCompra({
     titulo: valor.titulo, descricao: valor.descricao, itens, prioridade: valor.prioridade, prazo: valor.prazo || null,
     observacoes: [contexto, paraOLote > 1 ? `Pedido para o lote inteiro: as quantidades foram multiplicadas por ${paraOLote} veículos.` : '', valor.observacoes].filter(Boolean).join('\n'),
     centro_custo: centro, centro_custo_id: valor.centroCustoId || null,
@@ -164,7 +165,7 @@ export async function enviarSolicitacaoCompra({ valor, currentUser, origemSetor 
 }
 
 /** A janela da solicitação: o mesmo desenho em qualquer tela. `onCriada(resultado, valor)` roda depois de gravar. */
-export function ModalSolicitarCompra({ currentUser, titulo = 'Solicitar compra', subtitulo = '', valorInicial = {}, origemSetor, oportunidadeId = null, opl = null, contexto = '', unidadesDoLote = 0, itensVendidos = [], onClose, onCriada }: any) {
+export function ModalSolicitarCompra({ currentUser, titulo = 'Solicitar compra', subtitulo = '', valorInicial = {}, origemSetor, oportunidadeId = null, opl = null, contexto = '', unidadesDoLote = 0, itensVendidos = [], onClose, onCriada }: Livre) {
   const [valor, setValor] = useState(() => solicitacaoCompraVazia(valorInicial));
   // 27/11/2026 (pedido do usuário): quando o pedido sai de uma OP, "Sugerir pelo que foi vendido" monta a lista de itens a comprar com a mesma conta da BOM do PCP
   // (`sugerirBom`: kit abre nos itens da estrutura, item do catálogo entra direto, serviço e item genérico ficam de fora, o que vem incluso entra junto).
@@ -175,10 +176,10 @@ export function ModalSolicitarCompra({ currentUser, titulo = 'Solicitar compra',
     try {
       const { sugerirBom } = await import('./OpItens');   // só baixa quando a pessoa clica
       const { itensConjunto } = await import('./ConfigEstrutura');
-      const bruta: any = await sugerirBom(itensVendidos);
+      const bruta: Livre = await sugerirBom(itensVendidos);
       // o Conjunto Elétrico é o gatilho da estrutura de instalação, não uma peça que se compra (o PCP também o tira da BOM sugerida); leitura recusada vira erro, nunca "sem conjunto"
       const conj = await itensConjunto();
-      const sug: any = bruta.filter((l: any) => !conj.some((c: any) => String(c.id) === String(l.item_id)));
+      const sug: Livre = bruta.filter((l: Livre) => !conj.some((c: Livre) => String(c.id) === String(l.item_id)));
       sug.semCadastro = bruta.semCadastro;
       const fora: string[] = sug.semCadastro || [];
       const foraTxt = fora.length ? ` Não estão no cadastro (nem com o mesmo nome) e ficaram de fora: ${fora.join(', ')}. Digite-os à mão.` : '';
@@ -186,10 +187,10 @@ export function ModalSolicitarCompra({ currentUser, titulo = 'Solicitar compra',
       // só acrescenta o que ainda não está na lista (apertar duas vezes não duplica) e tira a linha em branco do começo
       const atuais = itensPreenchidos(valor.itens || []);
       const jaTem = new Set(atuais.map((i) => i.item_id || `txt:${i.nome}`));
-      const novas = sug.filter((l: any) => !jaTem.has(l.item_id || `txt:${l.nome}`))
-        .map((l: any) => ({ nome: l.nome, quantidade: l.quantidade, descricao: l.descricao || '', item_id: l.item_id || null, produto_codigo: l.codigo || null }));
+      const novas = sug.filter((l: Livre) => !jaTem.has(l.item_id || `txt:${l.nome}`))
+        .map((l: Livre) => ({ nome: l.nome, quantidade: l.quantidade, descricao: l.descricao || '', item_id: l.item_id || null, produto_codigo: l.codigo || null }));
       if (!novas.length) { setAvisoSugestao({ tom: 'atencao', texto: 'A lista já tem todos os itens que o vendido sugere.' + foraTxt }); return; }
-      setValor((v: any) => ({ ...v, itens: [...atuais, ...novas] }));
+      setValor((v: Livre) => ({ ...v, itens: [...atuais, ...novas] }));
       setAvisoSugestao({ tom: fora.length ? 'atencao' : 'ok', texto: `${novas.length === 1 ? '1 item acrescentado' : `${novas.length} itens acrescentados`} pelo que foi vendido. Confira as quantidades e tire o que não precisa comprar.` + foraTxt });
     } catch (e: any) {
       setAvisoSugestao({ tom: 'erro', texto: 'Não foi possível montar a lista pelo que foi vendido: ' + (e?.message || e) });
@@ -216,7 +217,7 @@ export function ModalSolicitarCompra({ currentUser, titulo = 'Solicitar compra',
     const falta = validarSolicitacaoCompra(valor, centroObrigatorio);
     if (falta) { setErro(falta); return; }
     setSalvando(true); setErro('');
-    const r: any = await enviarSolicitacaoCompra({ valor, currentUser, origemSetor, oportunidadeId, opl, contexto, paraOLote });
+    const r: Livre = await enviarSolicitacaoCompra({ valor, currentUser, origemSetor, oportunidadeId, opl, contexto, paraOLote });
     setSalvando(false);
     if (r.erro) { setErro('Não foi possível abrir a requisição de compra: ' + r.erro); return; }
     if (r.errosAnexos?.length) alert('A requisição foi criada, mas houve falha ao enviar alguns anexos:\n\n' + r.errosAnexos.join('\n'));

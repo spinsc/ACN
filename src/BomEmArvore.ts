@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // ─────────────────────────────────────────────────────────────────────────────
 // BomEmArvore — a BOM em PAI e FILHO (pedido do usuário em 29/10/2026)
 //
@@ -20,7 +21,7 @@ export type GrupoDaArvore = {
 };
 
 /** A chave que identifica uma linha: o mesmo item sob pais diferentes são linhas diferentes. */
-export const chaveDaLinhaBom = (l: any) => `${l?.pai_item_id || ''}|${l?.item_id || `txt:${l?.nome}`}`;
+export const chaveDaLinhaBom = (l: Livre) => `${l?.pai_item_id || ''}|${l?.item_id || `txt:${l?.nome}`}`;
 
 /** Agrupa as linhas da BOM em árvore, sem mexer na lista: devolve os grupos na ordem em que aparecem, cada um com o índice do pai (se houver) e os índices dos filhos. */
 export function agruparEmArvore(linhas: any[]): GrupoDaArvore[] {
@@ -57,4 +58,4 @@ export function linhasEmOrdemDeArvore(linhas: unknown[]): { idx: number; filha: 
 }
 
 /** A lista tem algum filho? (sem filho a tela mostra a lista plana de sempre) */
-export const temFilhos = (linhas: any[]) => (linhas || []).some(l => !!l?.pai_item_id);
+export const temFilhos = (linhas: Livre[]) => (linhas || []).some(l => !!l?.pai_item_id);

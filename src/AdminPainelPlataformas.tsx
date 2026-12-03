@@ -29,13 +29,14 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { normalizarBusca } from './SearchUtils';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Faixa, Selo } from './Interface';
+import type { Livre } from './LivreTipos';
 
 const TABELA = 'plataformas_licitacao';
 const formVazio = () => ({ nome: '', desconto_pct: '0', retencao_pct: '0' });
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
-const numero = (v: any) => (v === '' || v == null ? 0 : Number(v));   // vazio vale 0, como sempre valeu
-const pctValido = (v: any) => { const n = numero(v); return Number.isFinite(n) && n >= 0 && n <= 100; };
-const pct = (v: any) => `${Number(v || 0).toFixed(2)}%`;
+const numero = (v: unknown) => (v === '' || v == null ? 0 : Number(v));   // vazio vale 0, como sempre valeu
+const pctValido = (v: unknown) => { const n = numero(v); return Number.isFinite(n) && n >= 0 && n <= 100; };
+const pct = (v: unknown) => `${Number(v || 0).toFixed(2)}%`;
 
 // quantas formações de preço usam cada plataforma: { id: n }; null = a leitura foi recusada (nunca vale como "nenhuma")
 async function usoDasPlataformas() {
@@ -61,20 +62,20 @@ function fraseUso(n: number | null, o_que: string) {
 }
 
 export function PainelPlataformas() {
-  const [plataformas, setPlataformas] = useState<any[]>([]);
+  const [plataformas, setPlataformas] = useState<Livre[]>([]);
   const [uso, setUso] = useState<Record<string, number> | null>(null);
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
   const [modal, setModal] = useState<any>(null);   // { mode: 'nova' | 'editar', p? }
-  const [form, setForm] = useState<any>(formVazio());
+  const [form, setForm] = useState<Livre>(formVazio());
   const [ocupado, setOcupado] = useState(false);
   const trava = useRef(false);   // vale desde o primeiro clique (o estado só chega no desenho seguinte)
   const pedido = useRef(0);
 
   const ler = useCallback(async () => {
     const meu = ++pedido.current;
-    let r: any, u: any;
-    try { [r, u] = await Promise.all([supabase.from(TABELA).select('*').order('nome'), usoDasPlataformas()]); } catch (e: any) { r = { error: e }; u = null; }
+    let r: Livre, u: any;
+    try { [r, u] = await Promise.all([supabase.from(TABELA).select('*').order('nome'), usoDasPlataformas()]); } catch (e: unknown) { r = { error: e }; u = null; }
     if (meu !== pedido.current) return;   // chegou depois de uma leitura mais nova: não vale
     if (r.error) { setErro(explicarErroDoBanco(r.error)); setPlataformas([]); setUso(null); }
     else { setErro(''); setPlataformas(r.data || []); setUso(u); }
@@ -84,7 +85,7 @@ export function PainelPlataformas() {
 
   const travado = !!erro || !lido || ocupado;
   const abrirNova = () => { setForm(formVazio()); setModal({ mode: 'nova' }); };
-  const abrirEditar = (p: any) => { setForm({ nome: p.nome, desconto_pct: String(p.desconto_pct ?? 0), retencao_pct: String(p.retencao_pct ?? 0) }); setModal({ mode: 'editar', p }); };
+  const abrirEditar = (p: Livre) => { setForm({ nome: p.nome, desconto_pct: String(p.desconto_pct ?? 0), retencao_pct: String(p.retencao_pct ?? 0) }); setModal({ mode: 'editar', p }); };
   const fechar = () => { setModal(null); setForm(formVazio()); };
 
   // roda uma gravação com a trava ligada desde o primeiro clique e relê a lista no fim, aconteça o que acontecer
@@ -92,7 +93,7 @@ export function PainelPlataformas() {
     if (trava.current || erro || !lido) return;
     trava.current = true; setOcupado(true);
     try { await fn(); }
-    catch (e: any) { mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro'); }
+    catch (e: unknown) { mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro'); }
     finally { await ler(); trava.current = false; setOcupado(false); }
   };
 
@@ -126,7 +127,7 @@ export function PainelPlataformas() {
     fechar();
   });
 
-  const excluir = (p: any) => comTrava(async () => {
+  const excluir = (p: Livre) => comTrava(async () => {
     const n = await usoDe(p.id);
     if (!await confirmar(`Excluir a plataforma "${p.nome}"?\n\n${fraseUso(n, 'elas passam a abrir SEM a plataforma (sem desconto nem retenção) e salvar uma delas apaga a ligação.')}\nNão dá para desfazer.`)) return;
     const { error, data } = await supabase.from(TABELA).delete().eq('id', p.id).select('id');
@@ -134,7 +135,7 @@ export function PainelPlataformas() {
     mostrarAviso(`Plataforma "${p.nome}" excluída.`, 'ok');
   });
 
-  const alternarAtivo = (p: any) => comTrava(async () => {
+  const alternarAtivo = (p: Livre) => comTrava(async () => {
     const desativando = p.ativo !== false;
     if (desativando) {
       const n = await usoDe(p.id);
@@ -145,7 +146,7 @@ export function PainelPlataformas() {
     mostrarAviso(`Plataforma "${p.nome}" ${desativando ? 'desativada' : 'ativada'}.`, 'ok');
   });
 
-  const set = (patch: any) => setForm((f: any) => ({ ...f, ...patch }));
+  const set = (patch: Livre) => setForm((f: Livre) => ({ ...f, ...patch }));
 
   return (
     <div className="sec-card acn-plat">

@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { fluxoEfetivo } from './FluxoEntrega';
 import { telefoneComFormatoValido } from './Telefone';
+import type { Livre } from './LivreTipos';
 
 /** Os campos do endereço além de CEP, cidade e UF, na ordem em que aparecem nas telas. */
 export const CAMPOS_ENDERECO: { campo: string; rotulo: string }[] = [
@@ -20,16 +21,16 @@ export const CAMPOS_ENDERECO: { campo: string; rotulo: string }[] = [
   { campo: 'destino_telefone',     rotulo: 'telefone de quem recebe' },
 ];
 
-const limpo = (v: any) => String(v ?? '').trim();
-const digitos = (v: any) => String(v ?? '').replace(/\D/g, '');
+const limpo = (v: unknown) => String(v ?? '').trim();
+const digitos = (v: unknown) => String(v ?? '').replace(/\D/g, '');
 
 /** O endereço completo é obrigatório? Só em Venda para Envio (fluxo "envio de material") com frete CIF, a empresa pagando. */
-export function exigeEnderecoCompleto(tipoProjeto: any, fluxo: any, freteResponsavel: any): boolean {
+export function exigeEnderecoCompleto(tipoProjeto: string, fluxo: string, freteResponsavel: unknown): boolean {
   return fluxoEfetivo(tipoProjeto, fluxo) === 'envio_material' && freteResponsavel === 'CIF';
 }
 
 /** O que falta no endereço, nas palavras de quem preenche. `o` é a OP (ou o molde dela). Lista vazia = completo. */
-export function enderecoQueFalta(o: any): string[] {
+export function enderecoQueFalta(o: Livre): string[] {
   const faltam: string[] = [];
   if (digitos(o?.destino_cep).length !== 8) faltam.push('CEP de entrega');
   if (!limpo(o?.destino_cidade)) faltam.push('cidade de entrega');
@@ -44,7 +45,7 @@ export function enderecoQueFalta(o: any): string[] {
 }
 
 /** "Rua X, 123 — Bairro — Complemento", só com o que existe. Vazio se não houver nada. */
-export function enderecoEmLinha(o: any): string {
+export function enderecoEmLinha(o: Livre): string {
   const ruaNumero = [limpo(o?.destino_logradouro), limpo(o?.destino_numero)].filter(Boolean).join(', ');
   return [ruaNumero, limpo(o?.destino_bairro), limpo(o?.destino_complemento)].filter(Boolean).join(' — ');
 }

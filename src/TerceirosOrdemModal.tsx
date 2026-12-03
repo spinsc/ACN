@@ -19,6 +19,7 @@ import { ModalEnviarOrdem, ModalRetornoDaOrdem, ModalEditarOrdem, ModalIncluirNa
 import { CaixaDoPagamento } from './TerceirosPagamentoTela';
 import { CaixaDaSaida } from './TerceirosVistoriaTela';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 const ROTULO_NO_HISTORICO: Record<string, string> = {
   montada: 'Ordem montada', incluiu: 'Serviços incluídos', tirou: 'Serviços tirados', alterada: 'Ordem alterada', enviada: 'Peças enviadas', fechada: 'Ordem fechada', cancelada: 'Ordem cancelada',
@@ -39,15 +40,15 @@ function Item({ rotulo, children, largo = false }: { rotulo: string; children: a
  * T5 (23/11/2026): `aoPedirPagamento(servicos)` pede UM pagamento para a ordem (ao fechar, os serviços ficam realizados com o valor final de cada um); `aoRegistrarSaida`, `aoLigarSaida`
  * e `aoDesligarSaida` cuidam da saída da Vistoria de pátio das peças.
  */
-export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestadores, prestadores, hoje, currentUser, verValor, onClose, aoAbrirServico, aoImprimir, aoMudou, aoRecarregar, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }: { ordemId?: any; ordens?: any; servicos?: any; mapaTipos?: any; mapaPrestadores?: any; prestadores?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: any; onClose: () => void; aoAbrirServico?: any; aoImprimir?: any; aoMudou?: any; aoRecarregar?: any; aoPedirPagamento?: any; aoRegistrarSaida?: any; aoLigarSaida?: any; aoDesligarSaida?: any }) {
-  const ordem = ordens.find((o: any) => o.id === ordemId) || null;
+export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestadores, prestadores, hoje, currentUser, verValor, onClose, aoAbrirServico, aoImprimir, aoMudou, aoRecarregar, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }: { ordemId?: unknown; ordens?: any; servicos?: any; mapaTipos?: any; mapaPrestadores?: any; prestadores?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: boolean; onClose: () => void; aoAbrirServico?: any; aoImprimir?: any; aoMudou?: any; aoRecarregar?: any; aoPedirPagamento?: unknown; aoRegistrarSaida?: unknown; aoLigarSaida?: unknown; aoDesligarSaida?: unknown }) {
+  const ordem = ordens.find((o: Livre) => o.id === ordemId) || null;
   const doBanco = useMemo(() => (ordem ? servicosDaOrdem(servicos, ordem.id) : []), [servicos, ordem?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const podeMexer = podeMexerNaOrdem(currentUser);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [passo, setPasso] = useState<string | null>(null);   // enviar | retorno | editar | incluir
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const [historico, setHistorico] = useState<any>({ aberto: false, lista: [], erro: null, lendo: false });
+  const [historico, setHistorico] = useState<Livre>({ aberto: false, lista: [], erro: null, lendo: false });
 
   // a ordem que sumiu da lista (relida sem ela) fecha a janela: nada mais a mostrar
   useEffect(() => { if (!ordem) onClose(); }, [ordem]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -59,8 +60,8 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
   useEffect(() => {
     if (!historico.aberto || !ordem) return;
     let vivo = true;
-    setHistorico((h: any) => ({ ...h, lendo: true }));
-    lerHistoricoDaOrdem(ordem.id).then(r => { if (vivo) setHistorico((h: any) => ({ ...h, lista: r.erro ? h.lista : r.historico, erro: r.erro, lendo: false })); });
+    setHistorico((h: Livre) => ({ ...h, lendo: true }));
+    lerHistoricoDaOrdem(ordem.id).then(r => { if (vivo) setHistorico((h: Livre) => ({ ...h, lista: r.erro ? h.lista : r.historico, erro: r.erro, lendo: false })); });
     return () => { vivo = false; };
   }, [historico.aberto, ordem?.id, ordem?.atualizado_em]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -77,9 +78,9 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
   const tiposDaOrdem = [...new Set(doBanco.map((s) => mapaTipos.get(s.tipo_id)?.nome).filter(Boolean))];
 
   const alternar = (id: string) => setMarcados(m => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const comErro = (r: any) => { setErro(r.erro); if (r.reler) aoRecarregar?.(); };
+  const comErro = (r: Livre) => { setErro(r.erro); if (r.reler) aoRecarregar?.(); };
   /** Junta o que o banco confirmou (a ordem e os serviços tocados) e fecha a janela do passo. */
-  const gravou = (r: any, antesServicos: any[], frase: string) => { setPasso(null); setErro(''); aoMudou(r, ordem, antesServicos, frase); };
+  const gravou = (r: unknown, antesServicos: Livre[], frase: string) => { setPasso(null); setErro(''); aoMudou(r, ordem, antesServicos, frase); };
 
   const tirarOsMarcados = async () => {
     if (ocupado || !marcadas.length) return;
@@ -160,7 +161,7 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
               {(ordem.copias || []).length > 0
                 ? (
                   <ul className="acn-terc-anexos">
-                    {ordem.copias.map((a: any) => (
+                    {ordem.copias.map((a: Livre) => (
                       <li key={a.caminho}>
                         <Icone path={mdiPaperclip} size={14} />
                         <LinkDeArquivo className="acn-terc-anexo-nome" valor={enderecoDoAnexo(a.caminho)}>{a.nome}</LinkDeArquivo>
@@ -179,12 +180,12 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
               <>
                 {doBanco.some((s) => s.status === 'realizado') && (
                   <Item rotulo="Pagamento ao prestador" largo>
-                    <CaixaDoPagamento servicos={doBanco} currentUser={currentUser} tipoDe={(s: any) => mapaTipos.get(s.tipo_id)} aoPedir={aoPedirPagamento} />
+                    <CaixaDoPagamento servicos={doBanco} currentUser={currentUser} tipoDe={(s: Livre) => mapaTipos.get(s.tipo_id)} aoPedir={aoPedirPagamento} />
                   </Item>
                 )}
                 {(!montada || doBanco.some((s) => s.vistoria_id)) && (
                   <Item rotulo="Saída da vistoria de pátio" largo>
-                    <CaixaDaSaida servicos={doBanco} currentUser={currentUser} tipoDe={(s: any) => mapaTipos.get(s.tipo_id)} hoje={hoje} aoRegistrar={aoRegistrarSaida} aoLigar={aoLigarSaida} aoDesligar={aoDesligarSaida} />
+                    <CaixaDaSaida servicos={doBanco} currentUser={currentUser} tipoDe={(s: Livre) => mapaTipos.get(s.tipo_id)} hoje={hoje} aoRegistrar={aoRegistrarSaida} aoLigar={aoLigarSaida} aoDesligar={aoDesligarSaida} />
                   </Item>
                 )}
               </>
@@ -226,7 +227,7 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
             {doBanco.length === 0 && <p className="acn-terc-dica">Nenhum serviço aponta para esta ordem na lista lida. Use "Atualizar" e confira.</p>}
 
             <div className="acn-terc-det-hist">
-              <Botao pequeno variante="discreto" icone={mdiHistory} onClick={() => setHistorico((h: any) => ({ ...h, aberto: !h.aberto }))}>{historico.aberto ? 'Esconder o histórico' : 'Ver o histórico'}</Botao>
+              <Botao pequeno variante="discreto" icone={mdiHistory} onClick={() => setHistorico((h: Livre) => ({ ...h, aberto: !h.aberto }))}>{historico.aberto ? 'Esconder o histórico' : 'Ver o histórico'}</Botao>
               {historico.aberto && (
                 <>
                   {historico.lendo && historico.lista.length === 0 && <p className="acn-terc-dica">Lendo o histórico…</p>}
@@ -254,7 +255,7 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
 
       {passo === 'enviar' && (
         <ModalEnviarOrdem ordem={ordem} servicos={doBanco} onClose={() => setPasso(null)} aoRecarregar={aoRecarregar}
-          aoGravar={(r: any) => gravou(r, doBanco, `Ordem ${ordem.numero} enviada: ${doBanco.length} serviço${doBanco.length === 1 ? '' : 's'} com as peças no prestador, com retorno previsto para ${diaCompleto(r.ordem.previsao_retorno)}.`)} />
+          aoGravar={(r: Livre) => gravou(r, doBanco, `Ordem ${ordem.numero} enviada: ${doBanco.length} serviço${doBanco.length === 1 ? '' : 's'} com as peças no prestador, com retorno previsto para ${diaCompleto(r.ordem.previsao_retorno)}.`)} />
       )}
       {passo === 'retorno' && (
         <ModalRetornoDaOrdem ordem={ordem} servicos={doBanco} currentUser={currentUser} onClose={() => setPasso(null)} aoRecarregar={aoRecarregar}
@@ -266,7 +267,7 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
       )}
       {passo === 'incluir' && (
         <ModalIncluirNaOrdem ordem={ordem} todos={servicos} mapaTipos={mapaTipos} prestador={prestador} onClose={() => setPasso(null)} aoRecarregar={aoRecarregar}
-          aoGravar={(r: any, escolhidos: any[]) => gravou(r, escolhidos, `${descreverNumeros(escolhidos)} incluído${escolhidos.length > 1 ? 's' : ''} na ordem ${ordem.numero}.`)} />
+          aoGravar={(r: unknown, escolhidos: any[]) => gravou(r, escolhidos, `${descreverNumeros(escolhidos)} incluído${escolhidos.length > 1 ? 's' : ''} na ordem ${ordem.numero}.`)} />
       )}
     </>
   );

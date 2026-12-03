@@ -10,6 +10,7 @@ import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPaperclip, mdiClose, mdiClipboardTextOutline, mdiCurrencyUsd, mdiFileDocumentOutline, mdiImageOutline, mdiCheckCircleOutline, mdiFolderOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -57,7 +58,7 @@ async function uploadOplAnexo(file: File, oplNumero: string): Promise<string | n
 // MODAL DE ANEXOS
 // ─────────────────────────────────────────────────────────────────────────────
 export function ModalAnexos({ opl, setor, currentUser, tipo: tipoFixo, onClose }: { opl?: any; setor?: any; currentUser: UsuarioLogado; tipo?: any; onClose: () => void }) {
-  const [anexos, setAnexos] = useState<any[]>([]);
+  const [anexos, setAnexos] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -240,7 +241,7 @@ export function ModalAnexos({ opl, setor, currentUser, tipo: tipoFixo, onClose }
 //   compact    — (opcional) modo compacto para tabelas
 // ─────────────────────────────────────────────────────────────────────────────
 // Só a contagem de anexos da OP (para mostrar "3 anexos" onde o botão foi para o menu ⋯)
-export function useContagemAnexos(oplId: any): [number | null, () => void] {
+export function useContagemAnexos(oplId: unknown): [number | null, () => void] {
   const [count, setCount] = useState<number | null>(null);
   const recarregar = useCallback(async () => {
     if (!oplId) return;
@@ -251,7 +252,7 @@ export function useContagemAnexos(oplId: any): [number | null, () => void] {
   return [count, recarregar];
 }
 
-export default function OplAnexosWidget({ opl, setor, currentUser, tipoFixo = null, compact = true }: { opl?: any; setor?: any; currentUser: UsuarioLogado; tipoFixo?: any; compact?: any }) {
+export default function OplAnexosWidget({ opl, setor, currentUser, tipoFixo = null, compact = true }: { opl?: any; setor?: any; currentUser: UsuarioLogado; tipoFixo?: any; compact?: boolean }) {
   const [count, setCount] = useState<number | null>(null);
   const [modal, setModal] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);

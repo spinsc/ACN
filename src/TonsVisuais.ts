@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // Hierarquia de cores do Guia visual, aplicada sem reescrever as telas.
 //
 // As telas pintam botões e etiquetas com cores próprias (style inline — mais de
@@ -131,9 +132,9 @@ function marcarBotao(el: HTMLElement) {
   // mantém o papel já dado e reavalia quando ele sair. (Antes o papel ficava
   // preso: num seletor ACN/DETECH o botão clicado não mudava de cor.)
   if (antes && el.matches(':hover')) {
-    if (!(el as any).__acnSaida) {
-      (el as any).__acnSaida = true;
-      el.addEventListener('mouseleave', () => { (el as any).__acnSaida = false; agendar(el); }, { once: true });
+    if (!(el as Livre).__acnSaida) {
+      (el as Livre).__acnSaida = true;
+      el.addEventListener('mouseleave', () => { (el as Livre).__acnSaida = false; agendar(el); }, { once: true });
     }
     // clique mudou de claro para escuro (ou o contrário): isso não é efeito de hover
     const p0 = papelBotao(el);

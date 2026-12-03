@@ -12,6 +12,7 @@ import { ProdutoArquivos } from './ProdutoArquivos';
 import { custoComImpostos, precoUnitario } from './FormacaoCalculo';
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const CATEGORIAS_DEFAULT = [
@@ -22,7 +23,7 @@ const CATEGORIAS_DEFAULT = [
 ];
 
 /** Percentual digitado: campo vazio vale o padrão; 0 vale 0 (antes `Number(x) || padrão` trocava o 0 digitado pelo padrão na gravação, enquanto a prévia do preço usava o 0). */
-function numOuPadrao(v: any, padrao: number) {
+function numOuPadrao(v: unknown, padrao: number) {
   const t = String(v ?? '').trim().replace(',', '.');
   if (t === '') return padrao;
   const n = Number(t);
@@ -38,7 +39,7 @@ function fmtPct(v: number) {
 
 /** Calcula custo total e preço de venda estimado do produto a partir do BOM
  *  (linha de sub-kit entra com o custo do kit todo, já calculado ao carregar) */
-function calcProduto(linhas: any[], markup_pct: number, difal_pct: number, imposto_pct: number, custo_fixo_pct: number) {
+function calcProduto(linhas: Livre[], markup_pct: number, difal_pct: number, imposto_pct: number, custo_fixo_pct: number) {
   const custoTotal = linhas.reduce((acc, l) => {
     const item = l._item || {};
     const qt   = Number(l.quantidade) || 1;
@@ -55,9 +56,9 @@ function calcProduto(linhas: any[], markup_pct: number, difal_pct: number, impos
 }
 
 // ─── Buscador de itens do catálogo ───────────────────────────────────────────
-function ItemBuscador({ onSelect, excluirIds = [] }: { onSelect: (item: any) => void; excluirIds?: string[] }) {
+function ItemBuscador({ onSelect, excluirIds = [] }: { onSelect: (item: unknown) => void; excluirIds?: string[] }) {
   const [q, setQ]           = useState('');
-  const [itens, setItens]   = useState<any[]>([]);
+  const [itens, setItens]   = useState<Livre[]>([]);
   const [open, setOpen]     = useState(false);
   const [erro, setErro]     = useState('');
   const seq                 = useRef(0);   // 7.x: a resposta de uma busca antiga não sobrescreve a da mais nova
@@ -137,15 +138,15 @@ const MODOS_ADICIONAR = [
 
 /** Itens do catálogo pelos códigos informados (em lotes, sem acento e sem caixa) */
 async function itensPorCodigo(codigos: string[]) {
-  const achados = new Map<string, any>();
+  const achados = new Map<string, Livre>();
   const unicos = [...new Set(codigos.map(c => normalizarBusca(String(c ?? '').trim())).filter(Boolean))];
   for (let i = 0; i < unicos.length; i += 150) {
     const lote = unicos.slice(i, i + 150);
     const { data, error } = await supabase.from('cadastro_itens').select('*').in('codigo_norm', lote);
     // 7.x (23/10/2026): leitura recusada valia como "esses códigos não existem" e o relatório listava todos como não encontrados
-    if (error) { const e: any = new Error('Não foi possível consultar o catálogo (' + (error.message || 'falha na consulta') + ').'); e.daConsulta = true; throw e; }
+    if (error) { const e: Livre = new Error('Não foi possível consultar o catálogo (' + (error.message || 'falha na consulta') + ').'); e.daConsulta = true; throw e; }
     const comValores = await anexarValoresAosItens(data || []);
-    if (comValores.erro) { const e: any = new Error('Não foi possível ler os custos do catálogo (' + comValores.erro + ').'); e.daConsulta = true; throw e; }
+    if (comValores.erro) { const e: Livre = new Error('Não foi possível ler os custos do catálogo (' + comValores.erro + ').'); e.daConsulta = true; throw e; }
     comValores.itens.forEach((it) => achados.set(normalizarBusca(String(it.codigo || '').trim()), it));
   }
   return achados;
@@ -162,14 +163,14 @@ const CABECALHOS_CODIGO = ['codigo', 'código', 'cod', 'item', 'coditem', 'codig
 const CABECALHOS_QTD = ['quantidade', 'qtd', 'qtde', 'qt', 'quant'];
 const CABECALHOS_OBS = ['observacao', 'observação', 'obs', 'observacoes', 'observações'];
 
-function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }: any) {
+function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }: Livre) {
   const [modo, setModo] = useState('buscar');
   const [q, setQ] = useState('');
-  const [resultados, setResultados] = useState<any[]>([]);
+  const [resultados, setResultados] = useState<Livre[]>([]);
   const [buscando, setBuscando] = useState(false);
   const [marcados, setMarcados] = useState<Record<string, number>>({});
   const [texto, setTexto] = useState('');
-  const [produtos, setProdutos] = useState<any[]>([]);
+  const [produtos, setProdutos] = useState<Livre[]>([]);
   const [kitSel, setKitSel] = useState('');
   const [processando, setProcessando] = useState(false);
   const [relatorio, setRelatorio] = useState<any>(null);
@@ -206,13 +207,13 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
       });
   }, [modo, produtoId]);
 
-  const marcar = (item: any) => setMarcados(m => {
+  const marcar = (item: Livre) => setMarcados(m => {
     const novo = { ...m };
     if (novo[item.id] != null) delete novo[item.id]; else novo[item.id] = 1;
     return novo;
   });
 
-  const concluir = (itens: any[], naoEncontrados: string[] = []) => {
+  const concluir = (itens: Livre[], naoEncontrados: string[] = []) => {
     const n = onAdicionar(itens);
     setRelatorio({ adicionados: n.novos, somados: n.somados, naoEncontrados });
     setProcessando(false);
@@ -230,10 +231,10 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
     const linhas = texto.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(lerLinhaDaLista);
     if (!linhas.length) { alert('Cole a lista de códigos (um por linha).'); return; }
     setProcessando(true);
-    let achados: Map<string, any>;
+    let achados: Map<string, Livre>;
     try { achados = await itensPorCodigo(linhas.map(l => l.codigo)); }
     catch (e: any) { alert(e.message + ' Nada foi adicionado.'); setProcessando(false); return; }   // a lista colada continua na caixa
-    const itens: any[] = [];
+    const itens: Livre[] = [];
     const faltando: string[] = [];
     linhas.forEach(l => {
       const item = achados.get(normalizarBusca(l.codigo));
@@ -249,7 +250,7 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
     try {
       const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
       const aba = wb.Sheets[wb.SheetNames[0]];
-      const linhas: any[] = aba ? XLSX.utils.sheet_to_json(aba, { defval: '' }) : [];
+      const linhas: Livre[] = aba ? XLSX.utils.sheet_to_json(aba, { defval: '' }) : [];
       if (!linhas.length) { alert('A planilha está vazia.'); setProcessando(false); return; }
       const chaves = Object.keys(linhas[0]);
       const achaCol = (nomes: string[]) => chaves.find(k => nomes.includes(normalizarBusca(k).trim()));
@@ -267,7 +268,7 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
         observacoes: colObs ? String(l[colObs] ?? '').trim() : '',
       })).filter(p => p.codigo);
       const achados = await itensPorCodigo(pedidos.map(p => p.codigo));
-      const itens: any[] = [];
+      const itens: Livre[] = [];
       const faltando: string[] = [];
       pedidos.forEach(p => {
         const item = achados.get(normalizarBusca(p.codigo));
@@ -457,10 +458,10 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
 }
 
 // ─── Modal de criação/edição de produto ──────────────────────────────────────
-function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: any) {
+function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: Livre) {
   const isEdit = !!produto?.id;
 
-  const [form, setForm] = useState<any>({
+  const [form, setForm] = useState<Livre>({
     codigo: '', nome: '', descricao: '', categoria: '', unidade: 'UN', ncm: '',
     markup_pct: 100, custo_fixo_pct: 3, imposto_pct: 16, difal_pct: 0,
     garantia_meses: 12,
@@ -468,7 +469,7 @@ function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: an
     // campo nulo no banco vira texto vazio: input controlado não aceita null
     ...Object.fromEntries(Object.entries(produto || {}).map(([k, v]) => [k, v ?? ''])),
   });
-  const [linhas, setLinhas]       = useState<any[]>([]);
+  const [linhas, setLinhas]       = useState<Livre[]>([]);
   const [salvando, setSalvando]   = useState(false);
   const [loadingBom, setLoadingBom] = useState(false);
   // A estrutura do kit só pode ser regravada se foi LIDA com sucesso (ou se o produto é novo, sem
@@ -518,7 +519,7 @@ function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: an
     setUploadingCatalogo(false);
   };
 
-  const set = (k: string, v: any) => setForm((p: any) => ({ ...p, [k]: v }));
+  const set = (k: string, v: unknown) => setForm((p: Livre) => ({ ...p, [k]: v }));
 
   // Carrega o BOM ao editar — e também ao duplicar, copiando a estrutura do outro kit
   const idDoBom = produto?.id || copiarBomDe;
@@ -526,7 +527,7 @@ function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: an
     if (!idDoBom) return;
     setLoadingBom(true); setBomCarregado(false); setErroBom('');
     linhasDoKitComErro(idDoBom, true)
-      .then(async ({ linhas: linhasSalvas, erro }: { linhas: any[]; erro: string }) => {
+      .then(async ({ linhas: linhasSalvas, erro }: { linhas: Livre[]; erro: string }) => {
         if (erro) { setErroBom(erro); setLoadingBom(false); return; }
         const montadas = [];
         let erroCusto = '';
@@ -552,7 +553,7 @@ function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: an
 
   // Um item ou uma leva inteira. Item que já está no kit soma na quantidade,
   // em vez de virar linha repetida.
-  const adicionarItens = (novos: any[]) => {
+  const adicionarItens = (novos: Livre[]) => {
     const resumo = { novos: 0, somados: 0 };
     setLinhas(prev => {
       const lista = [...prev];
@@ -582,11 +583,11 @@ function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: an
     });
     return resumo;
   };
-  const addItem = (item: any) => adicionarItens([{ item, quantidade: 1 }]);
+  const addItem = (item: unknown) => adicionarItens([{ item, quantidade: 1 }]);
 
   // Kit dentro de kit VINCULADO: guarda a referência, não os itens. A composição
   // do sub-kit é sempre lida do cadastro dele — mudou lá, muda aqui.
-  const vincularKit = async (kit: any, quantidade = 1) => {
+  const vincularKit = async (kit: Livre, quantidade = 1) => {
     if (produto?.id && kit.id === produto.id) { alert('Um kit não pode conter ele mesmo.'); return { novos: 0, somados: 0, falhou: true }; }
     const { custo, erro: erroCusto } = await custoDoKitComErro(kit.id);
     if (erroCusto) { alert('Não foi possível ler a composição do kit "' + (kit.nome || '') + '" (' + erroCusto + '). O kit não foi vinculado.'); return { novos: 0, somados: 0, falhou: true }; }
@@ -617,7 +618,7 @@ function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: an
 
   const removeItem = async (idx: number) => { if (!await confirmarRemocao('este item do produto')) return; setLinhas(prev => prev.filter((_, i) => i !== idx)); };
 
-  const setLinha = (idx: number, k: string, v: any) =>
+  const setLinha = (idx: number, k: string, v: unknown) =>
     setLinhas(prev => prev.map((l, i) => i === idx ? { ...l, [k]: v } : l));
 
   const { custoTotal, precoVenda } = calcProduto(
@@ -1060,8 +1061,8 @@ function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: an
 }
 
 // ─── Modal de visualização de estrutura ──────────────────────────────────────
-function BomViewer({ produto, onClose }: any) {
-  const [linhas, setLinhas] = useState<any[]>([]);
+function BomViewer({ produto, onClose }: Livre) {
+  const [linhas, setLinhas] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
   const [custosKit, setCustosKit] = useState<Record<string, number>>({});
@@ -1086,7 +1087,7 @@ function BomViewer({ produto, onClose }: any) {
     return () => { vivo = false; };
   }, [produto.id]);
 
-  const custoLinha = (l: any) => {
+  const custoLinha = (l: Livre) => {
     if (l.produto_filho_id) return custosKit[l.produto_filho_id] || 0;
     const item = l.cadastro_itens || {};
     return (Number(item.custo_unit) || 0) * (1 + (Number(item.ipi_pct) || 0) / 100) * (1 + (Number(item.st_pct) || 0) / 100);
@@ -1163,12 +1164,12 @@ function BomViewer({ produto, onClose }: any) {
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 export default function CadastroProdutosTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [produtos, setProdutos]       = useState<any[]>([]);
+  const [produtos, setProdutos]       = useState<Livre[]>([]);
   const [loading, setLoading]         = useState(true);
   const [busca, setBusca]             = useState('');
   const [filtCat, setFiltCat]         = useState('');
   const [filtAtivo, setFiltAtivo]     = useState<'todos' | 'ativo' | 'inativo'>('ativo');
-  const [modal, setModal]             = useState<any>(null);
+  const [modal, setModal]             = useState<unknown>(null);
   const [bomView, setBomView]         = useState<any>(null);
   const [duplicarDe, setDuplicarDe]   = useState<string | null>(null);
   const [deletando, setDeletando]     = useState<string | null>(null);

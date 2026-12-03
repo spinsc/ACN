@@ -10,6 +10,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import {
   OPCOES_QUEM_MARCA_DATA, formDoTipo, salvarTipo, mudarAtivoDoTipo, rotuloDeQuemMarca, rotuloDoOnde,
 } from './TerceirosModelo';
+import type { Livre } from './LivreTipos';
 
 /** Janela de cadastro/edição de um tipo. */
 export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }: { tipo?: any; tipos?: any; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
@@ -84,7 +85,7 @@ export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }
 }
 
 /** A aba "Tipos de serviço": a lista com as regras de cada um; cadastrar, editar, desativar e reativar (o Admin e quem ele autorizou). */
-export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar, currentUser }: { tipos?: any; prestadores?: any; erro?: any; onMudou?: any; podeEditar?: any; currentUser: UsuarioLogado }) {
+export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar, currentUser }: { tipos?: any; prestadores?: any; erro?: any; onMudou?: any; podeEditar?: boolean; currentUser: UsuarioLogado }) {
   const [modal, setModal] = useState<any>(null);       // { tipo } | {}
   const [aviso, setAviso] = useState('');
 
@@ -124,7 +125,7 @@ export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Tipo</th><th>Quem marca a data</th><th>Onde costuma ser feito</th><th title="Usa ordem de serviço em lote: vários carros ou peças vão juntos numa só ordem, assinada pelo prestador">Ordem em lote</th><th>Prestadores</th>{podeEditar && <th>Posição</th>}{podeEditar && <th>Ações</th>}</tr></thead>
           <tbody>
-            {tipos.map((t: any) => (
+            {tipos.map((t: Livre) => (
               <tr key={t.id} className={t.ativo ? '' : 'acn-terc-inativo'}>
                 <td><strong>{t.nome}</strong>{!t.ativo && <> <Selo familia="neutro" ponto={false}>Inativo</Selo></>}</td>
                 <td>{rotuloDeQuemMarca(t.quem_marca_data)}</td>

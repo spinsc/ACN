@@ -16,7 +16,7 @@ export const HORARIO_PADRAO = { entrada: '08:00', saida: '17:48' } as const;
 export type Horario = { entrada: string; saida: string; proprio: boolean };
 
 /** "13:00:00" (como o banco devolve o campo de hora) ou "13:00" → "13:00". Qualquer outra coisa → "". */
-export function horaCurta(t: any): string {
+export function horaCurta(t: unknown): string {
   const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(t ?? '').trim());
   if (!m) return '';
   const h = Number(m[1]), mi = Number(m[2]);

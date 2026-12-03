@@ -8,16 +8,17 @@
 import { faltasDoCliente, faltasDoItem, faltasDoEmitente, documentoValido, CAMPOS_FISCAIS_DO_CLIENTE, CAMPOS_FISCAIS_DO_ITEM, soDigitos } from './FiscalRegras.ts';
 import type { Opl } from './OpTipo';
 import type { Cliente } from './DominioTipos';
+import type { Livre } from './LivreTipos';
 
 /** Tira o acento, a caixa e os espaços repetidos ("  Detech  Ltda" → "DETECH LTDA"). */
-export const chaveDoNome = (s: any): string => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+export const chaveDoNome = (s: unknown): string => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
 
 export type ContextoDaProntidao = {
-  clientes: any[];                       // id, nome, documento
-  fiscaisDosClientes: Map<string, any>;  // cliente_id → linha de fiscal_clientes
-  catalogo: any[];                       // id, codigo, nome, ncm, ipi_pct, ativo, categoria (só os itens que as OPs citam)
-  fiscaisDosItens: Map<string, any>;     // item_id → linha de fiscal_itens
-  emitentes: any[];                      // fiscal_emitentes
+  clientes: Livre[];                       // id, nome, documento
+  fiscaisDosClientes: Map<string, Livre>;  // cliente_id → linha de fiscal_clientes
+  catalogo: Livre[];                       // id, codigo, nome, ncm, ipi_pct, ativo, categoria (só os itens que as OPs citam)
+  fiscaisDosItens: Map<string, Livre>;     // item_id → linha de fiscal_itens
+  emitentes: Livre[];                      // fiscal_emitentes
 };
 
 export type Pendencia = { grupo: 'empresa' | 'cliente' | 'item'; titulo: string; faltas: string[] };
@@ -34,21 +35,21 @@ const rotuloDoCliente = Object.fromEntries(CAMPOS_FISCAIS_DO_CLIENTE.map(c => [c
 const rotuloDoItem = Object.fromEntries(CAMPOS_FISCAIS_DO_ITEM.map(c => [c.chave, c.rotulo]));
 
 /** As linhas vendidas da OP (a coluna é jsonb: lista; texto de JSON também é aceito). Linha sem nome e sem item é lixo e fica de fora. */
-export function linhasVendidas(op: Opl): any[] {
+export function linhasVendidas(op: Opl): Livre[] {
   let v = op?.itens_vendidos;
   if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = []; } }
   return (Array.isArray(v) ? v : []).filter(l => l && (l.item_id || String(l.nome || '').trim()));
 }
 
 /** Serviço de instalação, frete e afins têm a categoria "GENERICO" no cadastro: não são mercadoria da NF-e. */
-export const ehGenerico = (item: any): boolean => chaveDoNome(item?.categoria) === 'GENERICO';
+export const ehGenerico = (item: Livre): boolean => chaveDoNome(item?.categoria) === 'GENERICO';
 
 export type AcheiOCliente = { situacao: 'achado' | 'sem_nome' | 'sem_cadastro' | 'ambiguo'; cliente: any | null; por: 'id' | 'documento' | 'nome' | '' };
 
 /** Liga a OP a UM cliente do cadastro. Ordem (27/11/2026): 1) a ligação gravada na OP (`cliente_id`, escolhida na Nova OP ou pelo Fiscal) manda sobre tudo;
  *  2) o CPF/CNPJ da OP, quando tem e acha um só; 3) o nome idêntico (sem acento nem caixa). Dois iguais não se chuta.
  *  Id gravado que não está na lista lida NÃO cai no nome: a pessoa ligou um cadastro, e mostrar outro em silêncio seria faturar para o cliente errado. */
-export function acharCliente(op: Opl, clientes: any[]): AcheiOCliente {
+export function acharCliente(op: Opl, clientes: Livre[]): AcheiOCliente {
   if (op?.cliente_id) {
     const ligado = (clientes || []).find(c => String(c.id) === String(op.cliente_id));
     return ligado ? { situacao: 'achado', cliente: ligado, por: 'id' } : { situacao: 'sem_cadastro', cliente: null, por: 'id' };
@@ -69,7 +70,7 @@ export function acharCliente(op: Opl, clientes: any[]): AcheiOCliente {
 export type AcheiOItem = { situacao: 'achado' | 'sem_cadastro' | 'ambiguo'; item: any | null };
 
 /** Liga a linha vendida a UM item do cadastro: pelo `item_id`; sem ele, pelo nome idêntico entre os itens ATIVOS (a mesma regra da BOM sugerida: dois iguais não se chuta). */
-export function acharItem(linha: any, catalogo: any[]): AcheiOItem {
+export function acharItem(linha: Livre, catalogo: Livre[]): AcheiOItem {
   if (linha?.item_id) {
     const it = (catalogo || []).find(c => String(c.id) === String(linha.item_id));
     return it ? { situacao: 'achado', item: it } : { situacao: 'sem_cadastro', item: null };
@@ -84,7 +85,7 @@ export function acharItem(linha: any, catalogo: any[]): AcheiOItem {
 export type AcheiAEmpresa = { situacao: 'achada' | 'sem_empresa' | 'desconhecida'; emitente: any | null };
 
 /** A empresa que fatura: o `faturamento_empresa` da OP é o `codigo` do emitente ("ACN", "DETECH"), sem acento nem caixa. */
-export function acharEmitente(op: Opl, emitentes: any[]): AcheiAEmpresa {
+export function acharEmitente(op: Opl, emitentes: Livre[]): AcheiAEmpresa {
   const cod = chaveDoNome(op?.faturamento_empresa);
   if (!cod) return { situacao: 'sem_empresa', emitente: null };
   const e = (emitentes || []).find(x => chaveDoNome(x.codigo) === cod);

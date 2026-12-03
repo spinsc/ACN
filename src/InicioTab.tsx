@@ -22,15 +22,16 @@ import {
   mdiWeatherSunny, mdiWeatherPartlyCloudy, mdiWeatherCloudy, mdiWeatherRainy, mdiWeatherLightningRainy, mdiWeatherFog, mdiWeatherSnowy, mdiViewDashboardOutline,
   mdiFileDocumentPlusOutline, mdiFormatListChecks, mdiCalendarOutline, mdiBookOpenPageVariantOutline, mdiMagnify, mdiImageOutline, mdiWeatherWindy,
 } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 const ICONE_DO_CLIMA: Record<string, string> = { sol: mdiWeatherSunny, sol_nuvem: mdiWeatherPartlyCloudy, nuvem: mdiWeatherCloudy, chuva: mdiWeatherRainy, tempestade: mdiWeatherLightningRainy, neblina: mdiWeatherFog, neve: mdiWeatherSnowy };
-const IconeDoClima = ({ icone, size = 28 }: any) => <span className={`acn-ini-clima-icone ${icone}`}><Icone path={ICONE_DO_CLIMA[icone] || mdiWeatherCloudy} size={size} /></span>;
+const IconeDoClima = ({ icone, size = 28 }: Livre) => <span className={`acn-ini-clima-icone ${icone}`}><Icone path={ICONE_DO_CLIMA[icone] || mdiWeatherCloudy} size={size} /></span>;
 
 // ── o carrossel ──────────────────────────────────────────────────────────────────────────────────────────
 /** O foco veio do teclado? (`:focus-visible`). Navegador que não conhece o seletor: trata como teclado, o lado seguro (o carrossel para). */
-const focoDoTeclado = (el: any): boolean => { try { return !!el?.matches?.(':focus-visible'); } catch { return true; } };
+const focoDoTeclado = (el: Livre): boolean => { try { return !!el?.matches?.(':focus-visible'); } catch { return true; } };
 
-function Carrossel({ slides, enderecos, aoAbrir, aoFalharImagem, podePostar, aoGerenciar }: any) {
+function Carrossel({ slides, enderecos, aoAbrir, aoFalharImagem, podePostar, aoGerenciar }: Livre) {
   const n = slides.length;
   const [i, setI] = useState(0);
   const [pausaMouse, setPausaMouse] = useState(false);
@@ -75,7 +76,7 @@ function Carrossel({ slides, enderecos, aoAbrir, aoFalharImagem, podePostar, aoG
         onTouchEnd={e => { const x0 = toque.current; toque.current = null; const x1 = e.changedTouches[0]?.clientX; if (x0 != null && x1 != null && Math.abs(x1 - x0) > 50) ir(i + (x1 < x0 ? 1 : -1)); }}>
         <div className="acn-ini-janela" aria-live={parado ? 'polite' : 'off'}>
           <div className="acn-ini-faixa" style={{ transform: `translateX(-${i * 100}%)` }}>
-            {slides.map((s: any, k: number) => {
+            {slides.map((s: Livre, k: number) => {
               const url = enderecos[s.imagem_path];
               const abre = s.link_tipo && s.link_tipo !== 'nenhum' && s.link_destino;
               const conteudo = url
@@ -96,7 +97,7 @@ function Carrossel({ slides, enderecos, aoAbrir, aoFalharImagem, podePostar, aoG
           {n > 1 && (
             <div className="acn-ini-base">
               <div className="acn-ini-pontos">
-                {slides.map((s: any, k: number) => <button key={s.id} type="button" className="acn-ini-ponto" aria-label={`Ir para o slide ${k + 1}: ${s.titulo}`} aria-current={k === i} onClick={() => ir(k)} />)}
+                {slides.map((s: Livre, k: number) => <button key={s.id} type="button" className="acn-ini-ponto" aria-label={`Ir para o slide ${k + 1}: ${s.titulo}`} aria-current={k === i} onClick={() => ir(k)} />)}
               </div>
               <button type="button" className="acn-ini-contador" aria-label={pausaManual ? 'Voltar a passar os slides sozinho' : 'Parar de passar os slides sozinho'} onClick={() => setPausaManual(p => !p)}>
                 <Icone path={pausaManual || reduzir ? mdiPlay : mdiPause} size={14} />{Math.min(i, n - 1) + 1} de {n}
@@ -116,28 +117,28 @@ function Carrossel({ slides, enderecos, aoAbrir, aoFalharImagem, podePostar, aoG
 }
 
 // ── a tela ───────────────────────────────────────────────────────────────────────────────────────────────
-export default function InicioTab({ currentUser, podeAbrir, irPara, contagens = {}, abrir = {}, abasParaLink = [] }: any) {
+export default function InicioTab({ currentUser, podeAbrir, irPara, contagens = {}, abrir = {}, abasParaLink = [] }: Livre) {
   const [agora, setAgora] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setAgora(new Date()), 60000); return () => clearInterval(t); }, []);
   const hoje = diaISO(agora);
   const podePostar = podePostarNoInicio(currentUser);   // botões de editar: só o Admin e quem tem a marca no cadastro; ver o carrossel é de todos
 
-  const [slides, setSlides] = useState<any>({ todos: [], carregando: true, erro: '' });
+  const [slides, setSlides] = useState<Livre>({ todos: [], carregando: true, erro: '' });
   const [enderecos, setEnderecos] = useState<Record<string, string>>({});
-  const [datas, setDatas] = useState<any>({ lista: [], erro: '' });
-  const [aniv, setAniv] = useState<any>({ lista: [], erro: '', carregando: true });
+  const [datas, setDatas] = useState<Livre>({ lista: [], erro: '' });
+  const [aniv, setAniv] = useState<Livre>({ lista: [], erro: '', carregando: true });
   const [cobertura, setCobertura] = useState<any>(null);   // quantas pessoas ativas têm a data de nascimento (só quem edita a lê: o aviso é para o RH)
-  const [clima, setClima] = useState<any>({ carregando: true });
+  const [clima, setClima] = useState<Livre>({ carregando: true });
   const [gerenciando, setGerenciando] = useState(false);
 
   const carregarSlides = useCallback(async () => {
     const r = await lerSlides();
-    if (r.erro) { setSlides((s: any) => ({ ...s, carregando: false, erro: r.erro })); return; }
+    if (r.erro) { setSlides((s: Livre) => ({ ...s, carregando: false, erro: r.erro })); return; }
     setSlides({ todos: r.lista, carregando: false, erro: '' });
     const doDia = slidesDoCarrossel(r.lista, diaISO(new Date()));
     const e = await enderecosDasImagens(doDia.map((s) => s.imagem_path));
     setEnderecos(e.mapa);
-    if (e.erro) setSlides((s: any) => ({ ...s, erro: 'Não foi possível abrir as imagens do carrossel (' + e.erro + ').' }));
+    if (e.erro) setSlides((s: Livre) => ({ ...s, erro: 'Não foi possível abrir as imagens do carrossel (' + e.erro + ').' }));
   }, []);
   const carregarOutros = useCallback(async () => {
     // o número de pessoas sem a data de nascimento só interessa a quem edita (o RH): os outros nem fazem a leitura
@@ -147,7 +148,7 @@ export default function InicioTab({ currentUser, podeAbrir, irPara, contagens = 
     setCobertura(c && !c.erro ? c.cobertura : null);   // sem número que se possa usar, sem aviso (nunca inventa)
   }, [podePostar]);
   const carregarClima = useCallback(async (forcar = false) => {
-    if (forcar) setClima((c: any) => ({ ...c, carregando: true }));
+    if (forcar) setClima((c: Livre) => ({ ...c, carregando: true }));
     const r = await lerClima({ forcar });
     setClima({ ...r, carregando: false });
   }, []);
@@ -164,7 +165,7 @@ export default function InicioTab({ currentUser, podeAbrir, irPara, contagens = 
   const ultimaRenovacao = useRef(0);
   const aoFalharImagem = useCallback(() => { if (Date.now() - ultimaRenovacao.current < 60000) return; ultimaRenovacao.current = Date.now(); carregarSlides(); }, [carregarSlides]);
 
-  const abrirSlide = (s: any) => {
+  const abrirSlide = (s: Livre) => {
     if (s.link_tipo === 'aba') {
       if (podeAbrir && !podeAbrir(s.link_destino)) { mostrarAviso('Você não tem acesso a essa tela. Peça a liberação a um Admin.', 'atencao'); return; }
       irPara(s.link_destino);
@@ -273,7 +274,7 @@ export default function InicioTab({ currentUser, podeAbrir, irPara, contagens = 
                   <div className="texto"><b className="acn-ini-forte">{c.agora.texto}</b><br />máx {c.agora.max}° · mín {c.agora.min}°<br />{c.agora.chuva != null ? `chuva ${c.agora.chuva}% · ` : ''}vento {c.agora.vento} km/h</div>
                 </div>
                 <div className="acn-ini-dias">
-                  {c.dias.map((d: any) => <div key={d.data} title={d.texto}><b>{d.rotulo}</b><IconeDoClima icone={d.icone} size={26} /><span>{d.max}° / {d.min}°</span></div>)}
+                  {c.dias.map((d: Livre) => <div key={d.data} title={d.texto}><b>{d.rotulo}</b><IconeDoClima icone={d.icone} size={26} /><span>{d.max}° / {d.min}°</span></div>)}
                 </div>
               </>)}
             </div>
@@ -286,7 +287,7 @@ export default function InicioTab({ currentUser, podeAbrir, irPara, contagens = 
               {aniv.erro && <Faixa tom="erro">Não foi possível ler os aniversariantes: {aniv.erro}</Faixa>}
               {!aniv.erro && !aniv.carregando && !aniv.lista.length && <div className="acn-ini-fraco">Ninguém faz aniversário em {nomeDoMes(hoje)} no cadastro do RH.</div>}
               <div className="acn-ini-lista">
-                {aniv.lista.map((a: any, k: number) => (
+                {aniv.lista.map((a: Livre, k: number) => (
                   <div key={k} className={`acn-ini-item${a.em_dias < 0 ? ' passado' : ''}`}>
                     <span className={`acn-ini-avatar${a.em_dias === 0 ? ' hoje' : ''}`}>{iniciais(nomeProprio(a.nome))}</span>
                     <div className="texto"><div className="acn-ini-forte">{nomeProprio(a.nome)}</div>{a.departamento && <div className="acn-ini-fraco acn-ini-pequeno">{a.departamento}</div>}</div>

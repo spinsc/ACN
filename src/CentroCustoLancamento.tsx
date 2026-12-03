@@ -25,11 +25,12 @@ import { ehAdminOuGerente } from './utils/permissoes';
 import { conferirMesesAbertos, mesDe } from './CentroCustoFechamento';
 import { mdiPlus, mdiTrashCanOutline, mdiRefresh } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
+import type { Livre } from './LivreTipos';
 
 export const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const p2 = (n: number) => String(n).padStart(2, '0');
 const r2 = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
-const reais = (v: any) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const reais = (v: unknown) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const paraCampo = (v: unknown) => String(v).replace('.', ',');
 export const ultimoDiaDoMes = (ano: number, mes: number) => new Date(ano, mes, 0).getDate();
 
@@ -74,10 +75,10 @@ export function montarLinhasDespesa({ base, valor, centroId, partes }: { base: a
 }
 
 const opcoesCentro = (centros: unknown[], atual: string | null) => centrosParaApontar(centros, atual || null);
-const rotuloOpcao = (c: any) => `${'　'.repeat(c.nivel)}${c.nivel > 0 ? '└ ' : ''}${c.codigo} — ${c.nome}${c.bloqueado ? ` (${motivoBloqueio(c)})` : ''}`;
+const rotuloOpcao = (c: Livre) => `${'　'.repeat(c.nivel)}${c.nivel > 0 ? '└ ' : ''}${c.codigo} — ${c.nome}${c.bloqueado ? ` (${motivoBloqueio(c)})` : ''}`;
 
 // ─── A JANELA DE LANÇAR DESPESA ───────────────────────────────────────────────
-export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: any) {
+export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: Livre) {
   const [forma, setForma] = useState<'vista' | 'parcelado'>('vista');
   const [valor, setValor] = useState('');
   const [descricao, setDescricao] = useState('');
@@ -94,8 +95,8 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: an
   const [recorrente, setRecorrente] = useState(false);
   const [dia, setDia] = useState('');
   const [ate, setAte] = useState('');
-  const [categorias, setCategorias] = useState<any[]>([]);
-  const [centros, setCentros] = useState<any[]>([]);
+  const [categorias, setCategorias] = useState<Livre[]>([]);
+  const [centros, setCentros] = useState<Livre[]>([]);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
 
@@ -151,7 +152,7 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: an
       recId = rec.id;
     }
     // 2) as linhas da despesa
-    const base: any = {
+    const base: Livre = {
       descricao: descricao.trim(), data, competencia: `${competencia}-01`,
       categoria_id: categoriaId || null, fornecedor: fornecedor.trim() || null, numero_nf: numeroNf.trim() || null,
       recorrencia_id: recId, ...quem,
@@ -306,7 +307,7 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: an
 }
 
 // ─── DESPESAS RECORRENTES ─────────────────────────────────────────────────────
-function FormRecorrencia({ rec, categorias, currentUser, onClose, onSalvo }: any) {
+function FormRecorrencia({ rec, categorias, currentUser, onClose, onSalvo }: Livre) {
   const [descricao, setDescricao] = useState(rec.descricao || '');
   const [valor, setValor] = useState(paraCampo(Number(rec.valor).toFixed(2)));
   const [dia, setDia] = useState(String(rec.dia_do_mes));
@@ -347,7 +348,7 @@ function FormRecorrencia({ rec, categorias, currentUser, onClose, onSalvo }: any
             <div className="form-group"><label className="acn-label" htmlFor="rc-cat">Categoria</label>
               <select id="rc-cat" className="acn-input" value={categoriaId} onChange={e => setCategoriaId(e.target.value)}>
                 <option value="">— Sem categoria —</option>
-                {categorias.map((c: any) => <option key={c.id} value={c.id}>{c.nome}{c.ativo ? '' : ' (desativada)'}</option>)}
+                {categorias.map((c: Livre) => <option key={c.id} value={c.id}>{c.nome}{c.ativo ? '' : ' (desativada)'}</option>)}
               </select></div>
             <div className="form-group"><label className="acn-label" htmlFor="rc-forn">Fornecedor</label><input id="rc-forn" className="acn-input" value={fornecedor} onChange={e => setFornecedor(e.target.value)} /></div>
           </div>
@@ -362,18 +363,18 @@ function FormRecorrencia({ rec, categorias, currentUser, onClose, onSalvo }: any
   );
 }
 
-export function ModalRecorrencias({ currentUser, onClose, onMudou }: any) {
+export function ModalRecorrencias({ currentUser, onClose, onMudou }: Livre) {
   const agora = new Date();
-  const [recs, setRecs] = useState<any[]>([]);
-  const [categorias, setCategorias] = useState<any[]>([]);
-  const [centros, setCentros] = useState<any[]>([]);
+  const [recs, setRecs] = useState<Livre[]>([]);
+  const [categorias, setCategorias] = useState<Livre[]>([]);
+  const [centros, setCentros] = useState<Livre[]>([]);
   const [ano, setAno] = useState(agora.getFullYear());
   const [mes, setMes] = useState(agora.getMonth() + 1);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [resultado, setResultado] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const [editando, setEditando] = useState<any>(null);
+  const [editando, setEditando] = useState<unknown>(null);
   const pode = ehAdminOuGerente(currentUser);
 
   const carregar = useCallback(async () => {
@@ -392,9 +393,9 @@ export function ModalRecorrencias({ currentUser, onClose, onMudou }: any) {
 
   const codigo = (id: string) => centros.find(c => c.id === id)?.codigo || '?';
   const nomeCategoria = (id: string) => categorias.find(c => c.id === id)?.nome || '';
-  const destino = (r: any) => (r.rateio ? r.rateio.map((p: any) => `${codigo(p.centro_custo_id)} ${String(p.percentual).replace('.', ',')}%`).join(' · ') : codigo(r.centro_custo_id));
+  const destino = (r: Livre) => (r.rateio ? r.rateio.map((p: Livre) => `${codigo(p.centro_custo_id)} ${String(p.percentual).replace('.', ',')}%`).join(' · ') : codigo(r.centro_custo_id));
 
-  const alternar = async (r: any) => {
+  const alternar = async (r: Livre) => {
     const { error } = await supabase.from('centro_custo_recorrencias').update({ ativo: !r.ativo }).eq('id', r.id);
     if (error) { mostrarAviso('Não foi possível salvar: ' + error.message, 'erro'); return; }
     logChange({ module: 'financeiro', entityType: 'centro_custo_recorrencias', entityId: r.id, changeType: 'UPDATE', oldRow: { ativo: r.ativo }, newRow: { ativo: !r.ativo }, user: currentUser });
@@ -425,11 +426,11 @@ export function ModalRecorrencias({ currentUser, onClose, onMudou }: any) {
     let criadas = 0, repetidas = 0; const falhas: string[] = [];
     for (const r of aLancar) {
       const dia = Math.min(Number(r.dia_do_mes), ultimo);
-      const base: any = {
+      const base: unknown = {
         descricao: r.descricao, data: `${ano}-${p2(mes)}-${p2(dia)}`, competencia: ini, categoria_id: r.categoria_id || null, fornecedor: r.fornecedor || null,
         recorrencia_id: r.id, criado_por: currentUser?.email, criado_por_nome: currentUser?.nome || 'Sistema',
       };
-      const partes = r.rateio ? r.rateio.map((p: any) => ({ centroId: p.centro_custo_id, percentual: Number(p.percentual) })) : null;
+      const partes = r.rateio ? r.rateio.map((p: Livre) => ({ centroId: p.centro_custo_id, percentual: Number(p.percentual) })) : null;
       const linhas = montarLinhasDespesa({ base, valor: Number(r.valor), centroId: r.centro_custo_id, partes });
       const { data: novas, error } = await supabase.from('centro_custo_despesas').insert(linhas).select('id');
       if (error) {

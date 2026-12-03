@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // ─────────────────────────────────────────────────────────────────────────────
 // FLUXO DE ENTREGA — como a venda é entregue (rota), não o que é o produto.
 //
@@ -51,11 +52,11 @@ export const FLUXO_SO_TERCEIROS_DEF: typeof FLUXOS[number] = {
   ajuda: 'A venda é só serviço de terceiro (plotagem, película…): não passa pelo PCP, pelo Almoxarifado nem pela Adaptação. Vai direto para o quadro de Serviços de terceiros e, feito o serviço, para a Liberação Comercial e o Fiscal.',
 };
 /** A OP é só serviço de terceiro? */
-export const soTerceiros = (v: any) => v === FLUXO_SO_TERCEIROS;
+export const soTerceiros = (v: unknown) => v === FLUXO_SO_TERCEIROS;
 /** Etapa da OP que só serve ao fluxo "Somente serviço de terceiro": o serviço está com o prestador. */
 export const STATUS_AGUARDANDO_TERCEIRO = 'Aguardando Servico de Terceiro';
 /** O status em que uma OP nasce (Nova OP e Copiar OP): o PCP, salvo a OP que é só serviço de terceiro, que pula o PCP (decidido com o usuário em 25/11/2026). */
-export const statusInicialDaOp = (fluxo: any): string => (soTerceiros(fluxo) ? STATUS_AGUARDANDO_TERCEIRO : 'Em Espera PCP');
+export const statusInicialDaOp = (fluxo: unknown): string => (soTerceiros(fluxo) ? STATUS_AGUARDANDO_TERCEIRO : 'Em Espera PCP');
 
 // APOSENTADO: 'fabricacao_interna_envio' saiu da lista a pedido do usuário --
 // hoje a serralheria é a única fabricação que termina em envio; o resto já é
@@ -84,10 +85,10 @@ export function filaDe(v: string | null | undefined): DestinoFila {
   return PORVALOR[v]?.fila || APOSENTADOS[v] || 'adaptacao';
 }
 
-export const vaiParaAdaptacao  = (v: any) => filaDe(v) === 'adaptacao';
-export const vaiParaFabricacao = (v: any) => filaDe(v) === 'fabricacao';
+export const vaiParaAdaptacao  = (v: string) => filaDe(v) === 'adaptacao';
+export const vaiParaFabricacao = (v: string) => filaDe(v) === 'fabricacao';
 /** Não passa por produção: do Almoxarifado direto pra embalagem e frete. */
-export const soEnvio            = (v: any) => filaDe(v) === 'envio';
+export const soEnvio            = (v: string) => filaDe(v) === 'envio';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SAÍDA PARA O FRETE
@@ -137,9 +138,9 @@ export const STATUS_COTACAO_FRETE = 'Aguardando Cotacao Frete';
 // se reescreve história (`eraLiberacaoComercial`, usada por `mesmaEtapa`).
 export const STATUS_AGUARDANDO_LIBERACAO_COMERCIAL = 'Aguardando Liberacao Comercial';
 export const STATUS_AGUARDANDO_LIBERACAO_COMERCIAL_ANTIGO = 'Aprovado CQ - Aguardando Liberacao Comercial';
-export const aguardaLiberacaoComercial = (s: any): boolean => s === STATUS_AGUARDANDO_LIBERACAO_COMERCIAL;
+export const aguardaLiberacaoComercial = (s: unknown): boolean => s === STATUS_AGUARDANDO_LIBERACAO_COMERCIAL;
 /** Só para ler HISTÓRICO: o registro pode trazer o nome oficial ou o antigo. */
-export const eraLiberacaoComercial = (s: any): boolean =>
+export const eraLiberacaoComercial = (s: unknown): boolean =>
   s === STATUS_AGUARDANDO_LIBERACAO_COMERCIAL || s === STATUS_AGUARDANDO_LIBERACAO_COMERCIAL_ANTIGO;
 
 /** Termina com a mercadoria saindo daqui — ou seja, em algum momento precisa
@@ -161,14 +162,14 @@ export function serralheriaSegueParaAdaptacao(o: any): boolean {
 
 /** Fila da OP considerando a etapa: a de serralheria com envio começa na
  *  Fabricação e, com a serralheria concluída, passa para a Adaptação. */
-export function filaDaOp(o: any): DestinoFila {
+export function filaDaOp(o: Livre): DestinoFila {
   if (serralheriaSegueParaAdaptacao(o) && o?.serralheria_status === 'Concluido') return 'adaptacao';
   return filaDe(o?.fluxo_entrega);
 }
 
 /** Depois do CQ aprovado: fluxo que termina em envio vai para a embalagem
  *  (que abre a cotação de frete) em vez de esperar liberação comercial. */
-export function statusAposCqAprovado(o: any): string {
+export function statusAposCqAprovado(o: unknown): string {
   return serralheriaSegueParaAdaptacao(o) ? STATUS_EMBALAGEM : statusDeLiberacaoComercial(o);
 }
 
@@ -220,7 +221,7 @@ export const SERRALHERIA_STATUS = ['Pendente', 'Em Execucao', 'Concluido'] as co
 export const SERRALHERIA_SANADO = 'Sanado';
 
 // V2b do "ver valores no banco" (24/11/2026): a mão de obra também decide ROTA e quem não vê valores a recebe nula; a marca `tem_mo_*` (sem valor) é o que vale, e o valor só até a V2d.
-export function temSerralheria(o: any): boolean {
+export function temSerralheria(o: Livre): boolean {
   if (!o) return false;
   return o.fluxo_entrega === 'fabricacao_serralheria_envio'
       || o.tem_mo_serralheria === true || Number(o.valor_mao_de_obra_serralheria) > 0
@@ -229,7 +230,7 @@ export function temSerralheria(o: any): boolean {
 
 /** Motivo pelo qual a OP está na fila — ajuda quem trabalha a entender se é
  *  o item inteiro ou só uma etapa dentro de outra coisa. */
-export function motivoSerralheria(o: any): string {
+export function motivoSerralheria(o: Livre): string {
   if (o?.fluxo_entrega === 'fabricacao_serralheria_envio') return 'Fabricação da serralheria (item inteiro)';
   if ((o?.tipo_projeto || '') === 'Reboque')               return 'Reboque / carretinha';
   if (o?.tem_mo_serralheria === true || Number(o?.valor_mao_de_obra_serralheria) > 0) return 'Etapa dentro da adaptação';

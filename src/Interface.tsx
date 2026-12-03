@@ -388,7 +388,7 @@ export type OpcaoBusca = {
   valor: string;
   rotulo: string;
   /** o que a busca varre; sem isto, varre o rótulo */
-  busca?: any;
+  busca?: unknown;
   /** linha menor embaixo do rótulo (saldo, código, o que ajudar a escolher) */
   detalhe?: string;
 };

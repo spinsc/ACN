@@ -6,10 +6,11 @@
 // Leitura recusada devolve `erro` (nunca "sem valores"): quem calcula ou mostra dinheiro avisa em vez de contar com zero.
 import { bancoGeral as supabase } from './banco';
 import type { PedidoCompra } from './PedidoCompraTipo';
+import type { Livre } from './LivreTipos';
 
 /** Lê as linhas de valor dos pedidos. `ids` vazio com `todos` lê a tabela inteira (uma consulta só, para as listas completas). */
 export async function lerValoresDosPedidos(ids: string[], todos = false) {
-  const mapa = new Map<string, any>();
+  const mapa = new Map<string, Livre>();
   const colunas = 'pedido_id,valor_compra,vencedoras_valores,itens_valores';
   if (todos) {
     const { data, error } = await supabase.from('pcp_pedidos_compra_valores').select(colunas).limit(5000);
@@ -31,11 +32,11 @@ export function pedidoComValores(p: any, linha: any) {
   if (!p) return p;
   const novo = { ...p };
   // Só enquanto as colunas antigas ainda existem (antes da V3d): diz se a lista de itens TINHA preço, para o editor de itens não gravar a lista sem eles (V3c, 24/11/2026)
-  if (Array.isArray(p.itens)) novo._itens_com_preco = p.itens.some((it: any) => it && typeof it === 'object' && it.valor_unitario != null) || (Array.isArray(linha?.itens_valores) && linha.itens_valores.some((x: any) => x != null));
+  if (Array.isArray(p.itens)) novo._itens_com_preco = p.itens.some((it: Livre) => it && typeof it === 'object' && it.valor_unitario != null) || (Array.isArray(linha?.itens_valores) && linha.itens_valores.some((x: unknown) => x != null));
   if ('valor_compra' in p) novo.valor_compra = linha?.valor_compra ?? null;
   if (Array.isArray(p.vencedoras)) {
     const porCotacao = linha?.vencedoras_valores && typeof linha.vencedoras_valores === 'object' ? linha.vencedoras_valores : {};
-    novo.vencedoras = p.vencedoras.map((v: any) => {
+    novo.vencedoras = p.vencedoras.map((v: Livre) => {
       if (!v || typeof v !== 'object') return v;
       const { valor, ...resto } = v;
       const guardado = v.cotacao_id != null ? porCotacao[String(v.cotacao_id)] : undefined;
@@ -44,7 +45,7 @@ export function pedidoComValores(p: any, linha: any) {
   }
   if (Array.isArray(p.itens)) {
     const porPosicao = Array.isArray(linha?.itens_valores) ? linha.itens_valores : [];
-    novo.itens = p.itens.map((it: any, i: number) => {
+    novo.itens = p.itens.map((it: Livre, i: number) => {
       if (!it || typeof it !== 'object') return it;
       const { valor_unitario, ...resto } = it;
       return porPosicao[i] != null ? { ...resto, valor_unitario: porPosicao[i] } : resto;
@@ -54,7 +55,7 @@ export function pedidoComValores(p: any, linha: any) {
 }
 
 /** Devolve os pedidos com o dinheiro recolocado. `erro` diz se a leitura foi recusada; nesse caso os pedidos voltam como vieram. */
-export async function anexarValoresDosPedidos(pedidos: any[], todos = false) {
+export async function anexarValoresDosPedidos(pedidos: Livre[], todos = false) {
   const lista = pedidos || [];
   if (!lista.length) return { pedidos: lista, erro: '' };
   const { mapa, erro } = await lerValoresDosPedidos(lista.map(p => p?.id), todos);
@@ -63,26 +64,26 @@ export async function anexarValoresDosPedidos(pedidos: any[], todos = false) {
 }
 
 /** Quantas vencedoras do pedido estão sem valor (quem não vê valores recebe todas assim). Quem SOMA as vencedoras para gravar o total tem de parar se der mais que zero: o total sairia menor. */
-export function vencedorasSemValor(p: any) {
+export function vencedorasSemValor(p: Livre) {
   const l = Array.isArray(p?.vencedoras) ? p.vencedoras : [];
-  return l.filter((v: any) => v && (v.valor == null || v.valor === '')).length;
+  return l.filter((v: Livre) => v && (v.valor == null || v.valor === '')).length;
 }
 
 export const AVISO_SEM_VALORES = 'Esta ação soma os valores das cotações escolhidas, e a sua conta não os vê (ou a leitura falhou). Peça a quem tem a permissão "Ver valores".';
 
 /** O mesmo para UM pedido (ou nenhum). */
-export async function anexarValoresDoPedido(pedido: any) {
+export async function anexarValoresDoPedido(pedido: unknown) {
   if (!pedido) return { pedido, erro: '' };
   const r = await anexarValoresDosPedidos([pedido]);
   return { pedido: r.pedidos[0], erro: r.erro };
 }
 
 /** Demandas do Compras (`demandas_setoriais`): só a coluna `valor_compra`. */
-export async function anexarValoresDasDemandas(demandas: any[]) {
+export async function anexarValoresDasDemandas(demandas: Livre[]) {
   const lista = demandas || [];
   const ids = [...new Set(lista.map(d => d?.id).filter(Boolean).map(String))];
   if (!ids.length || !lista.some(d => d && 'valor_compra' in d)) return { demandas: lista, erro: '' };
-  const mapa = new Map<string, any>();
+  const mapa = new Map<string, Livre>();
   for (let i = 0; i < ids.length; i += 150) {
     const { data, error } = await supabase.from('demandas_setoriais_valores').select('demanda_id,valor_compra').in('demanda_id', ids.slice(i, i + 150));
     if (error) return { demandas: lista, erro: error.message || 'sem resposta' };

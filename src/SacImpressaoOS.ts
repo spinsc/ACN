@@ -3,13 +3,14 @@
 // (pedido do usuário: a OS de atendimento externo vai impressa, o técnico preenche e o cliente assina). O texto da folha é o mesmo de antes; o que mudou:
 //   • chassi em branco: se a OS é de veículo, ou nasceu de uma viagem, e o equipamento não tem chassi cadastrado, a folha traz uma linha em branco para o técnico escrever à mão (antes saía "—").
 // ─────────────────────────────────────────────────────────────────────────────
-const fmtDataSAC = (d: any) => !d ? '—' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
+const fmtDataSAC = (d: string) => !d ? '—' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
 
 import { urlDoArquivo } from './ArquivoPrivado';
+import type { Livre } from './LivreTipos';
 
 /** Abre a janela de impressão da OS. `STATUS_COR` é o mapa de cores das etapas (vive no SacTab).
  *  26/11/2026 (Etapa 17, onda 5b): as assinaturas moram no bucket privado; a janela abre NA HORA do clique (senão o navegador a barra) e só depois chegam os endereços assinados. */
-export async function gerarPdfDaOS(os: any, STATUS_COR: any) {
+export async function gerarPdfDaOS(os: Livre, STATUS_COR: unknown) {
   const w = window.open('', '_blank');
   if (!w) { alert('Permita pop-ups neste site para gerar o PDF.'); return; }
   w.document.write('<p style="font-family:sans-serif;color:#475569">Preparando a folha da OS…</p>');
@@ -19,10 +20,10 @@ export async function gerarPdfDaOS(os: any, STATUS_COR: any) {
   const fmtDt  = fmtDataSAC;
   // o técnico escreve à mão o que o cadastro não tem (pedido do usuário em 05/11/2026): uma linha em branco no lugar do traço
   const campoEmBranco = '<span style="display:inline-block;min-width:150px;height:18px;border-bottom:1px solid #1e293b"></span>';
-  const fmtVal = (v: any) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—';
-  const cor = (STATUS_COR as any)[os.status] || '#94a3b8';
+  const fmtVal = (v: unknown) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—';
+  const cor = (STATUS_COR as Livre)[os.status] || '#94a3b8';
 
-  const equipLista: any[] = Array.isArray(os.equipamentos_lista) && os.equipamentos_lista.length > 0
+  const equipLista: Livre[] = Array.isArray(os.equipamentos_lista) && os.equipamentos_lista.length > 0
     ? os.equipamentos_lista
     : [{ marca: os.marca||'', modelo: os.modelo||'', numero_serie: os.numero_serie||'', chassi: os.chassi||'', defeito: os.defeito_reclamado||'' }];
 
@@ -42,7 +43,7 @@ export async function gerarPdfDaOS(os: any, STATUS_COR: any) {
     ? `<div class="sec">
         <div class="sec-t">ACESSÓRIOS</div>
         <div class="chips">
-          ${os.acessorios.map((a: any)=>`<span class="chip ${a.presente?'chip-sim':'chip-nao'}">${a.presente?'✓':'✗'} ${a.descricao}</span>`).join('')}
+          ${os.acessorios.map((a: Livre)=>`<span class="chip ${a.presente?'chip-sim':'chip-nao'}">${a.presente?'✓':'✗'} ${a.descricao}</span>`).join('')}
         </div>
       </div>` : '';
 

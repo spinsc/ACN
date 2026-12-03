@@ -15,11 +15,12 @@ import Icone from './Icone';
 import { gerarPdfDaOS } from './SacImpressaoOS';
 import { htmlDaFicha } from './ViagemFicha';
 import { mdiPrinter, mdiPlus, mdiOpenInNew, mdiClipboardTextOutline } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 /** O que a viagem diz sobre as OS dela: as que nasceram dela ou a geraram (`viagem_id`) e as ligadas à mão (tipo "os" em `vinculos`). Leitura recusada devolve o erro, nunca "sem OS". */
-export async function lerOsDaViagem(v: any): Promise<{ lista: any[]; erro: string }> {
+export async function lerOsDaViagem(v: Livre): Promise<{ lista: Livre[]; erro: string }> {
   if (!v?.id) return { lista: [], erro: '' };
-  const ids = (Array.isArray(v.vinculos) ? v.vinculos : []).filter((x: any) => x?.tipo === 'os' && x?.id).map((x: any) => String(x.id)).filter((id: string) => /^[0-9a-f-]{36}$/i.test(id));
+  const ids = (Array.isArray(v.vinculos) ? v.vinculos : []).filter((x: Livre) => x?.tipo === 'os' && x?.id).map((x: Livre) => String(x.id)).filter((id: string) => /^[0-9a-f-]{36}$/i.test(id));
   const filtro = ids.length ? `viagem_id.eq.${v.id},id.in.(${ids.join(',')})` : `viagem_id.eq.${v.id}`;
   const { data, error } = await supabase.from('sac_ordens_servico').select('*').or(filtro).order('numero_os');
   if (error) return { lista: [], erro: error.message };
@@ -27,22 +28,22 @@ export async function lerOsDaViagem(v: any): Promise<{ lista: any[]; erro: strin
 }
 
 /** As OS que têm esta viagem (`viagem_id`), já no formato de ligação automática. Usada ao salvar a viagem, para uma janela aberta há tempo não apagar a ligação que o banco acrescentou depois. */
-export async function ligacoesAutomaticasDasOs(viagemId: string): Promise<{ lista: any[]; erro: string }> {
+export async function ligacoesAutomaticasDasOs(viagemId: string): Promise<{ lista: Livre[]; erro: string }> {
   const { data, error } = await supabase.from('sac_ordens_servico').select('id,numero_os,cliente_nome').eq('viagem_id', viagemId).order('numero_os');
   if (error) return { lista: [], erro: error.message };
   return { lista: (data || []).map((o) => ({ tipo: 'os', id: String(o.id), descricao: o.numero_os + (o.cliente_nome ? ' — ' + o.cliente_nome : ''), auto: true })), erro: '' };
 }
 
 /** Junta as ligações da janela com as automáticas das OS: a automática que a janela não tinha entra, a que já estava não se repete e a automática de uma OS que deixou de ser da viagem sai. */
-export function juntarLigacoesAutomaticas(vinculos: any[], automaticas: any[]) {
+export function juntarLigacoesAutomaticas(vinculos: Livre[], automaticas: Livre[]) {
   const base = (Array.isArray(vinculos) ? vinculos : []).filter((y) => !(y.tipo === 'os' && y.auto && !automaticas.some((a) => String(a.id) === String(y.id))));
-  const jaTem = (x: any) => base.some((y: any) => y.tipo === x.tipo && String(y.id) === String(x.id));
+  const jaTem = (x: Livre) => base.some((y: Livre) => y.tipo === x.tipo && String(y.id) === String(x.id));
   return [...base.map((y) => (y.tipo === 'os' && automaticas.some((a) => String(a.id) === String(y.id)) ? { ...y, auto: true } : y)), ...automaticas.filter((a) => !jaTem(a))];
 }
 
 /** Os veículos a atender, para a folha da equipe: um por equipamento de cada OS e um por OP da viagem. Chassi e placa que o cadastro não tem ficam vazios (a folha deixa a linha para escrever à mão). */
-export async function lerVeiculosDaViagem(v: any): Promise<{ lista: any[]; erro: string }> {
-  const lista: any[] = [];
+export async function lerVeiculosDaViagem(v: any): Promise<{ lista: Livre[]; erro: string }> {
+  const lista: Livre[] = [];
   const os = await lerOsDaViagem(v);
   if (os.erro) return { lista: [], erro: os.erro };
   for (const o of os.lista) {
@@ -58,15 +59,15 @@ export async function lerVeiculosDaViagem(v: any): Promise<{ lista: any[]; erro:
   return { lista, erro: '' };
 }
 
-const temAba = (u: any, aba: string) => !u || u.perfil === 'Admin' || !Array.isArray(u.abas_permitidas) || u.abas_permitidas.length === 0 || u.abas_permitidas.includes(aba);
+const temAba = (u: Livre, aba: string) => !u || u.perfil === 'Admin' || !Array.isArray(u.abas_permitidas) || u.abas_permitidas.length === 0 || u.abas_permitidas.includes(aba);
 
 /** Monta o que a Nova OS do SAC abre preenchido. Erro em texto quando falta algo (categoria de serviço externo, leitura das OPs). */
-export async function dadosParaGerarOs(v: any): Promise<{ dados?: any; erro?: string }> {
+export async function dadosParaGerarOs(v: Livre): Promise<{ dados?: unknown; erro?: string }> {
   const { data: cats, error: eCat } = await supabase.from('sac_categorias').select('nome').eq('tem_despesas', true).eq('ativo', true).order('nome').limit(1);
   if (eCat) return { erro: 'não foi possível ler as categorias do SAC (' + eCat.message + ')' };
   if (!cats?.length) return { erro: 'o SAC não tem nenhuma categoria de serviço externo ativa' };
   const opIds = (Array.isArray(v?.op_ids) ? v.op_ids : []).filter(Boolean);
-  let ops: any[] = [];
+  let ops: Livre[] = [];
   if (opIds.length) {
     const { data, error } = await supabase.from('oples').select('id,opl,modelo,chassi,placa,cliente_nome,veiculo_id').in('id', opIds).order('opl');
     if (error) return { erro: 'não foi possível ler as OPs da viagem (' + error.message + ')' };
@@ -98,14 +99,14 @@ export async function imprimirFichaDaViagem(v: unknown): Promise<string> {
   return r.erro ? `A ficha saiu SEM a lista de veículos a atender: não foi possível ler as OS e OPs da viagem (${r.erro}).` : '';
 }
 
-export function imprimirOs(os: any) {
+export function imprimirOs(os: Livre) {
   gerarPdfDaOS(os, { [os.status]: '#334155' });
 }
 
 const SELO_FAMILIA: Record<string, Familia> = { 'Concluído': 'ok', 'Entregue': 'ok', 'Cancelada': 'neutro', 'Reprovado': 'erro' };
 
 /** O quadro "OS de atendimento" da janela da viagem: as OS ligadas, imprimir, abrir no SAC e gerar uma OS nova. */
-export function OsDaViagem({ v, currentUser, podeGerar, aoGerar, aoAbrir, osLida, erroLeitura, carregando }: any) {
+export function OsDaViagem({ v, currentUser, podeGerar, aoGerar, aoAbrir, osLida, erroLeitura, carregando }: Livre) {
   const semAbaSac = !temAba(currentUser, 'sac');
   return (
     <div className="acn-quadro" data-teste="viagem-os">
@@ -117,7 +118,7 @@ export function OsDaViagem({ v, currentUser, podeGerar, aoGerar, aoAbrir, osLida
       )}
       {osLida.length > 0 && (
         <ul className="acn-vg-vinc-lista">
-          {osLida.map((o: any) => (
+          {osLida.map((o: Livre) => (
             <li key={o.id} className="acn-vg-vinc">
               <span className="acn-vcp-tipo"><Icone path={mdiClipboardTextOutline} size={14} />OS</span>
               <BotaoLink title="Abrir no SAC (precisa da aba SAC)" onClick={() => aoAbrir({ tipo: 'os', id: String(o.id), descricao: o.numero_os })}>{o.numero_os}{o.cliente_nome ? ' — ' + o.cliente_nome : ''}</BotaoLink>
@@ -139,7 +140,7 @@ export function OsDaViagem({ v, currentUser, podeGerar, aoGerar, aoAbrir, osLida
 }
 
 /** Leva o dado ao SAC (sessionStorage, o mesmo caminho do CRM) e troca de aba. Quem chama já conferiu que a viagem está salva e que a pessoa tem a aba SAC. */
-export function abrirNovaOsNoSac(dados: any) {
+export function abrirNovaOsNoSac(dados: unknown) {
   try { sessionStorage.setItem('pendingOsFromViagem', JSON.stringify(dados)); } catch (_) { return false; }
   window.dispatchEvent(new CustomEvent('acn:trocar-aba', { detail: { aba: 'sac' } }));
   return true;

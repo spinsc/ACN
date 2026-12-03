@@ -22,6 +22,7 @@ import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiCameraOutline, mdiClose } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 const BUCKET = 'acn-media';
 
@@ -49,13 +50,13 @@ const fmtTam = (n: unknown) => {
  * `valor` é o array que vai para `oples.fotos_veiculo`; `onChange` devolve o
  * array novo. Não grava nada na OP — quem grava é quem criou o formulário.
  */
-export default function FotosVeiculo({ valor = [], onChange, currentUser, pasta = 'ops-em-criacao' }: { valor?: any; onChange?: any; currentUser: UsuarioLogado; pasta?: any }) {
+export default function FotosVeiculo({ valor = [], onChange, currentUser, pasta = 'ops-em-criacao' }: { valor?: unknown; onChange?: any; currentUser: UsuarioLogado; pasta?: unknown }) {
   const [subindo, setSubindo] = useState(false);
   const [erro, setErro] = useState('');
   const entrada = useRef<any>(null);
   const fotos = Array.isArray(valor) ? valor : [];
 
-  const subir = async (e: any) => {
+  const subir = async (e: Livre) => {
     const arquivos = [...(e.target.files || [])];
     if (!arquivos.length) return;
     setSubindo(true); setErro('');

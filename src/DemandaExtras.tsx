@@ -4,6 +4,7 @@ import { Botao, Selo } from './Interface';
 import Icone from './Icone';
 import { mdiAccountGroupOutline, mdiPuzzleOutline, mdiAccountOutline, mdiPencilOutline, mdiPlus } from '@mdi/js';
 import { ModalEditarParticipantes, notificarParticipantes, novosParticipantes } from './Participantes';
+import type { Livre } from './LivreTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PEÇAS NOVAS DAS DEMANDAS — 08/10/2026 (pedidos do usuário, desenhos aprovados por ele)
@@ -13,25 +14,25 @@ import { ModalEditarParticipantes, notificarParticipantes, novosParticipantes } 
 //  • DESCRIÇÃO DO ANEXO: texto livre ao lado de cada arquivo, ao anexar e depois (demanda_avulsa_anexos.descricao).
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const membrosDe = (d: any): { email: string; nome: string }[] =>
-  (Array.isArray(d?.membros) ? d.membros : []).filter((m: any) => m?.email).map((m: any) => ({ email: String(m.email), nome: m.nome || m.email }));
+export const membrosDe = (d: Livre): { email: string; nome: string }[] =>
+  (Array.isArray(d?.membros) ? d.membros : []).filter((m: Livre) => m?.email).map((m: Livre) => ({ email: String(m.email), nome: m.nome || m.email }));
 
 /** Chave estável de um arquivo escolhido (para guardar a descrição dele até gravar). */
 export const chaveArquivo = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
 
 /** "👥 3" pequeno para o card da lista. */
-export function MembrosResumo({ d }: any) {
+export function MembrosResumo({ d }: Livre) {
   const ms = membrosDe(d);
   if (!ms.length) return null;
   return <span title={'Envolvidos: ' + ms.map(m => m.nome).join(', ')} className="acn-dex-resumo"><Icone path={mdiAccountGroupOutline} size={13} /> {ms.length}</span>;
 }
 
 /** Bloco do detalhe: quem está envolvido + botão para mudar a lista (grava e avisa quem entrou agora). */
-export function MembrosDaDemanda({ demanda, tabela = 'demandas_avulsas', contexto = 'demanda_avulsa', abaDestino, currentUser, podeEditar, onSaved }: any) {
+export function MembrosDaDemanda({ demanda, tabela = 'demandas_avulsas', contexto = 'demanda_avulsa', abaDestino, currentUser, podeEditar, onSaved }: Livre) {
   const [aberto, setAberto] = useState(false);
   const ms = membrosDe(demanda);
   const salvar = async (lista: any[]) => {
-    const upd: any = { membros: lista };
+    const upd: Livre = { membros: lista };
     if (tabela === 'demandas_avulsas') upd.atualizado_em = new Date().toISOString();
     const { error } = await supabase.from(tabela).update(upd).eq('id', demanda.id);
     if (error) return 'Não foi possível gravar: ' + error.message;
@@ -55,8 +56,8 @@ export function MembrosDaDemanda({ demanda, tabela = 'demandas_avulsas', context
 }
 
 /** Bloco do detalhe de uma PARTE de demanda composta: mostra todas as partes (uma por setor) e quantas já foram concluídas. */
-export function GrupoDaDemanda({ demanda }: any) {
-  const [partes, setPartes] = useState<any[]>([]);
+export function GrupoDaDemanda({ demanda }: Livre) {
+  const [partes, setPartes] = useState<Livre[]>([]);
   useEffect(() => {
     if (!demanda?.grupo_id) { setPartes([]); return; }
     let vivo = true;
@@ -86,7 +87,7 @@ export function GrupoDaDemanda({ demanda }: any) {
 }
 
 /** Na criação: um campo de descrição para cada arquivo escolhido. */
-export function DescricoesDosArquivos({ arquivos, descricoes, onChange }: any) {
+export function DescricoesDosArquivos({ arquivos, descricoes, onChange }: Livre) {
   if (!arquivos?.length) return null;
   return (
     <div className="acn-dex-descs">
@@ -100,7 +101,7 @@ export function DescricoesDosArquivos({ arquivos, descricoes, onChange }: any) {
 }
 
 /** No detalhe: descrição do anexo já enviado, editável por quem pode (adiciona, muda ou apaga o texto). */
-export function DescricaoDoAnexo({ anexo, pode, onSaved }: any) {
+export function DescricaoDoAnexo({ anexo, pode, onSaved }: Livre) {
   const [editando, setEditando] = useState(false);
   const [texto, setTexto] = useState(anexo.descricao || '');
   const [salvando, setSalvando] = useState(false);

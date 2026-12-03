@@ -29,20 +29,21 @@ import { lerCentroObrigatorio, gravarCentroObrigatorio, contarComprasSemCentro, 
 import { PainelCentroCusto, carregarMovimentosCentros, normalizarMovimentos, calcularCentro, somarPeriodo, faixaDoConsumo } from './CentroCustoPainel';
 import { mdiTagOutline, mdiPlus, mdiPencilOutline, mdiCashPlus, mdiMagnify, mdiShapeOutline, mdiRefresh, mdiContentCopy, mdiChartBoxOutline } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
+import type { Livre } from './LivreTipos';
 
 const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-const reais = (v: any) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const paraCampo = (v: any) => (Number(v) || 0).toFixed(2).replace('.', ',');
+const reais = (v: unknown) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const paraCampo = (v: unknown) => (Number(v) || 0).toFixed(2).replace('.', ',');
 const somar = (arr: any[]) => Math.round(arr.reduce((s, x) => s + (Number(x) || 0), 0) * 100) / 100;
 const vazio12 = () => Array(12).fill('');
 
 // ─── PAINEL DE GESTÃO ─────────────────────────────────────────────────────────
 // `embutido` — sem o cartão de página inteira (uso dentro de um modal de Compras/Financeiro).
-export function CentrosCustoManager({ embutido = false, currentUser }: any = {}) {
+export function CentrosCustoManager({ embutido = false, currentUser }: Livre = {}) {
   const anoAtual = new Date().getFullYear();
-  const [centros, setCentros] = useState<any[]>([]);
-  const [tipos, setTipos] = useState<any[]>([]);
-  const [orc, setOrc] = useState<any[]>([]);            // linhas de orçamento do ano mostrado na lista
+  const [centros, setCentros] = useState<Livre[]>([]);
+  const [tipos, setTipos] = useState<Livre[]>([]);
+  const [orc, setOrc] = useState<Livre[]>([]);            // linhas de orçamento do ano mostrado na lista
   const [ano, setAno] = useState(anoAtual);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
@@ -51,9 +52,9 @@ export function CentrosCustoManager({ embutido = false, currentUser }: any = {})
   const [situacao, setSituacao] = useState('ativos');
   const [ficha, setFicha] = useState<any>(null);       // { centro } — centro null = novo
   const [tiposAberto, setTiposAberto] = useState(false);
-  const [modalDespesa, setModalDespesa] = useState<any>(null);
+  const [modalDespesa, setModalDespesa] = useState<unknown>(null);
   const [painel, setPainel] = useState<string | null>(null);   // id do centro com o painel aberto
-  const [itensMov, setItensMov] = useState<any[]>([]);          // compras, pagamentos e despesas já separados em realizado/comprometido (15b)
+  const [itensMov, setItensMov] = useState<Livre[]>([]);          // compras, pagamentos e despesas já separados em realizado/comprometido (15b)
   const [erroMov, setErroMov] = useState('');
   // Etapa 15c: regra "exigir o centro de custo na solicitação de compra" e a contagem das compras sem centro
   const [obrigatorio, setObrigatorio] = useState(false);
@@ -62,7 +63,7 @@ export function CentrosCustoManager({ embutido = false, currentUser }: any = {})
   const [semCentroAberto, setSemCentroAberto] = useState(false);
   // Etapa 15d: categorias de despesa (lista configurável) e as despesas recorrentes
   const [categoriasAberto, setCategoriasAberto] = useState(false);
-  const [categorias, setCategorias] = useState<any[]>([]);
+  const [categorias, setCategorias] = useState<Livre[]>([]);
   const [usosCategorias, setUsosCategorias] = useState<Record<string, number>>({});
   const [recorrenciasAberto, setRecorrenciasAberto] = useState(false);
 
@@ -74,7 +75,7 @@ export function CentrosCustoManager({ embutido = false, currentUser }: any = {})
       supabase.from('centros_custo_orcamento').select('centro_id,ano,mes,valor').eq('ano', ano),
     ]);
     // leitura que falha NÃO pode virar "nenhum centro cadastrado": mostra o erro e deixa tentar de novo
-    const falhas = [c, t, o].filter((r: any) => r.error).map((r: any) => r.error.message);
+    const falhas = [c, t, o].filter((r: Livre) => r.error).map((r: Livre) => r.error.message);
     setErro(falhas.join(' · '));
     if (!c.error) setCentros(c.data || []);
     if (!t.error) setTipos(t.data || []);
@@ -97,7 +98,7 @@ export function CentrosCustoManager({ embutido = false, currentUser }: any = {})
   }, [centros, orc]);
   // "% usado" do ano mostrado: (realizado + comprometido) ÷ orçado, com a subárvore inteira (como o Financeiro faz)
   const usoPorCentro = useMemo(() => {
-    const m: Record<string, any> = {};
+    const m: Record<string, Livre> = {};
     centros.forEach(c => { m[c.id] = somarPeriodo(calcularCentro({ centro: c, centros, itens: itensMov, orcLinhas: orc, ano }).meses, 0); });
     return m;
   }, [centros, itensMov, orc, ano]);
@@ -117,7 +118,7 @@ export function CentrosCustoManager({ embutido = false, currentUser }: any = {})
     setUsosCategorias(m); setCategoriasAberto(true);
   };
 
-  const alternarAtivo = async (c: any) => {
+  const alternarAtivo = async (c: Livre) => {
     const { error } = await supabase.from('centros_custo').update({ ativo: !c.ativo }).eq('id', c.id);
     if (error) { mostrarAviso('Não foi possível ' + (c.ativo ? 'desativar' : 'ativar') + ' o centro: ' + error.message, 'erro'); return; }
     logChange({ module: 'centros_custo', entityType: 'centros_custo', entityId: c.id, changeType: 'UPDATE', oldRow: { ativo: c.ativo }, newRow: { ativo: !c.ativo }, user: currentUser });
@@ -135,7 +136,7 @@ export function CentrosCustoManager({ embutido = false, currentUser }: any = {})
     mostrarAviso(v ? 'Agora toda solicitação de compra exige o centro de custo.' : 'O centro de custo voltou a ser opcional na solicitação de compra.', 'ok');
   };
   const anos = Array.from(new Set([anoAtual - 1, anoAtual, anoAtual + 1, ano])).sort();
-  const textoVigencia = (c: any) => {
+  const textoVigencia = (c: Livre) => {
     const i = c.vigencia_inicio, f = c.vigencia_fim;
     if (!i && !f) return '—';
     return i && f ? `${diaBR(i)} a ${diaBR(f)}` : i ? `desde ${diaBR(i)}` : `até ${diaBR(f)}`;
@@ -288,7 +289,7 @@ export function CentrosCustoManager({ embutido = false, currentUser }: any = {})
 }
 
 // ─── FICHA DO CENTRO (novo e edição) ──────────────────────────────────────────
-function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose, onSalvo }: any) {
+function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose, onSalvo }: Livre) {
   const anoAtual = new Date().getFullYear();
   // depois do primeiro salvamento de um centro NOVO, a janela passa a editar o centro criado (se o orçamento falhar, salvar de novo não duplica)
   const [gravado, setGravado] = useState<any>(centro ? { id: centro.id, codigo: centro.codigo } : null);
@@ -300,7 +301,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
   });
   const [sigla, setSigla] = useState('');
   const [codigoManual, setCodigoManual] = useState(!!centro);
-  const [usuarios, setUsuarios] = useState<any[]>([]);
+  const [usuarios, setUsuarios] = useState<Livre[]>([]);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
 
@@ -314,7 +315,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
   const [anualTxt, setAnualTxt] = useState('');
   const [linhasFilhos, setLinhasFilhos] = useState<unknown[]>([]);
 
-  const temFilhos = !!centro && centros.some((c: any) => c.parent_id === centro.id);
+  const temFilhos = !!centro && centros.some((c: Livre) => c.parent_id === centro.id);
   const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
 
   useEffect(() => {
@@ -327,8 +328,8 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
     if (!centro) return;
     supabase.from('centros_custo_orcamento').select('ano,mes,valor').eq('centro_id', centro.id).then(({ data, error }) => {
       if (error) { setOrcErro('Não foi possível ler o orçamento gravado: ' + error.message); return; }
-      const db: Record<number, any[]> = {}, tx: Record<number, string[]> = {};
-      (data || []).forEach((l: any) => {
+      const db: Record<number, number[]> = {}, tx: Record<number, string[]> = {};
+      (data || []).forEach((l: Livre) => {
         (db[l.ano] ||= Array(12).fill(null))[l.mes - 1] = Number(l.valor);
         (tx[l.ano] ||= vazio12())[l.mes - 1] = paraCampo(l.valor);
       });
@@ -353,7 +354,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
 
   const descendentesDe = (id: string): Set<string> => {
     const s = new Set<string>();
-    centros.filter((c: any) => c.parent_id === id).forEach((f: any) => { s.add(f.id); descendentesDe(f.id).forEach(x => s.add(x)); });
+    centros.filter((c: Livre) => c.parent_id === id).forEach((f: Livre) => { s.add(f.id); descendentesDe(f.id).forEach(x => s.add(x)); });
     return s;
   };
   const arvore = ordenarArvore(centros);
@@ -395,7 +396,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
     if (!codigo || !form.nome.trim()) { setErro('Informe o código e o nome.'); return; }
     if (centro && form.parent_id === centro.id) { setErro('Um centro não pode ser pai de si mesmo.'); return; }
     if (!/^[A-Z0-9][A-Z0-9./-]*$/.test(codigo)) { setErro('Código inválido: use letras maiúsculas, números, ponto, barra ou hífen (ex.: PROD-002.01).'); return; }
-    if (centros.some((c: any) => c.codigo === codigo && c.id !== gravado?.id)) { setErro(`Já existe um centro de custo com o código ${codigo}.`); return; }
+    if (centros.some((c: Livre) => c.codigo === codigo && c.id !== gravado?.id)) { setErro(`Já existe um centro de custo com o código ${codigo}.`); return; }
     if (form.vigencia_inicio && form.vigencia_fim && form.vigencia_fim < form.vigencia_inicio) { setErro('A vigência termina antes de começar: confira as duas datas.'); return; }
     // orçamento: só os anos mexidos, e só no modo próprio (em "soma dos filhos" o que está digitado fica guardado, sem uso)
     const anosParaGravar = form.orcamento_modo === 'proprio' && orcPronto ? sujos : [];
@@ -436,7 +437,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
       const { error } = await supabase.from('centros_custo').update(payload).eq('id', gravado.id);
       if (error) { setSalvando(false); setErro('Não foi possível salvar: ' + error.message); return; }
       if (centro) {
-        const antes: any = {}, depois: any = {};
+        const antes: Livre = {}, depois: Livre = {};
         ['nome', 'descricao', 'parent_id', 'tipo_id', 'empresa', 'responsavel_email', 'vigencia_inicio', 'vigencia_fim', 'recebe_lancamento', 'orcamento_modo']
           .forEach(k => { antes[k] = centro[k] ?? null; depois[k] = payload[k]; });
         logChange({ module: 'centros_custo', entityType: 'centros_custo', entityId: gravado.id, changeType: 'UPDATE', oldRow: antes, newRow: depois, user: currentUser });
@@ -474,8 +475,8 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
     onClose();
   };
 
-  const tiposAtivos = tipos.filter((t: any) => t.ativo || t.id === form.tipo_id);
-  const respListada = !form.responsavel_email || usuarios.some((u: any) => u.email === form.responsavel_email);
+  const tiposAtivos = tipos.filter((t: Livre) => t.ativo || t.id === form.tipo_id);
+  const respListada = !form.responsavel_email || usuarios.some((u: Livre) => u.email === form.responsavel_email);
   const anosOpcoes = Array.from(new Set([anoAtual - 1, anoAtual, anoAtual + 1, anoAtual + 2, anoOrc, ...Object.keys(orcTxt).map(Number)])).sort();
 
   return (
@@ -493,7 +494,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
                 <input id="cc-sigla" className="acn-input" list="siglas-centro-custo" placeholder="Ex: PROD, ADM, ATV" autoFocus
                   value={sigla} onChange={e => { setSigla(e.target.value.toUpperCase().replace(/[^A-Z]/g, '')); setCodigoManual(false); }} />
                 <datalist id="siglas-centro-custo">
-                  {[...new Set(centros.map((c: any) => siglaDoCodigo(c.codigo)).filter(Boolean))].sort().map((s: any) => <option key={s} value={s} />)}
+                  {[...new Set(centros.map((c: Livre) => siglaDoCodigo(c.codigo)).filter(Boolean))].sort().map((s: any) => <option key={s} value={s} />)}
                 </datalist>
               </div>
             )}
@@ -532,7 +533,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
                 <label className="acn-label" htmlFor="cc-tipo">Tipo</label>
                 <select id="cc-tipo" className="acn-input" value={form.tipo_id} onChange={e => set('tipo_id', e.target.value)}>
                   <option value="">— Sem tipo —</option>
-                  {tiposAtivos.map((t: any) => <option key={t.id} value={t.id}>{t.nome}{t.ativo ? '' : ' (desativado)'}</option>)}
+                  {tiposAtivos.map((t: Livre) => <option key={t.id} value={t.id}>{t.nome}{t.ativo ? '' : ' (desativado)'}</option>)}
                 </select>
               </div>
               <div className="form-group">
@@ -652,8 +653,8 @@ const TEXTOS_CATEGORIA = {
   novoRotulo: 'Nome da nova categoria', digiteNome: 'Digite o nome da nova categoria.', nomeEmBranco: 'O nome da categoria não pode ficar em branco.',
   duplicado: 'Já existe uma categoria com esse nome.', uso: (n: number) => `${n} lançamento(s)`,
 };
-function TiposCentroModal({ tipos, centros, currentUser, onClose, onMudou }: any) {
-  const usos = Object.fromEntries(tipos.map((t: any) => [t.id, centros.filter((c: any) => c.tipo_id === t.id).length]));
+function TiposCentroModal({ tipos, centros, currentUser, onClose, onMudou }: Livre) {
+  const usos = Object.fromEntries(tipos.map((t: Livre) => [t.id, centros.filter((c: Livre) => c.tipo_id === t.id).length]));
   return <ListaConfiguravelModal tabela="centros_custo_tipos" entidade="centros_custo_tipos" itens={tipos} usosPorId={usos} textos={TEXTOS_TIPO}
     currentUser={currentUser} onClose={onClose} onMudou={onMudou} />;
 }

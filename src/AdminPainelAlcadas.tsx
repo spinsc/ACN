@@ -39,17 +39,18 @@ import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Faixa, Selo, ChipsMultiplos } from './Interface';
 import { CampoMoeda } from './CampoMoeda';
 import { lerValorDigitado } from './LerValor';
+import type { Livre } from './LivreTipos';
 
 const formVazio = () => ({ nivel: '', nome: '', valor_minimo: '', perfis_aprovadores: [] as string[] });
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
-const real = (v: any) => `R$ ${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
-const nivelInteiro = (v: any) => /^\d+$/.test(String(v ?? '').trim()) && Number(String(v).trim()) >= 1;
+const real = (v: unknown) => `R$ ${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+const nivelInteiro = (v: unknown) => /^\d+$/.test(String(v ?? '').trim()) && Number(String(v).trim()) >= 1;
 
 // O que muda entre o painel de Compras e o de Fretes: a tabela das alçadas, onde ficam as aprovações pendentes de cada nível e as frases
-const MODELOS: Record<string, any> = {
+const MODELOS: Record<string, Livre> = {
   compras: {
     tabela: 'compras_alcadas_aprovacao',
-    pendentes: (q: any) => q.from('pcp_aprovacoes').select('id').eq('tipo', 'alcada').eq('status', 'pendente'),
+    pendentes: (q: Livre) => q.from('pcp_aprovacoes').select('id').eq('tipo', 'alcada').eq('status', 'pendente'),
     titulo: '✅ Alçadas de Aprovação de Compras',
     coisa: 'compra', coisas: 'compras', coisaDe: 'da compra', esta: 'esta compra', placeholderValor: 'Ex: 5000,00',
     colunaPerfis: 'Perfis (anotação)',
@@ -60,7 +61,7 @@ const MODELOS: Record<string, any> = {
   },
   fretes: {
     tabela: 'fretes_alcadas_aprovacao',
-    pendentes: (q: any) => q.from('pcp_aprovacoes_fretes').select('id').eq('status', 'pendente'),
+    pendentes: (q: Livre) => q.from('pcp_aprovacoes_fretes').select('id').eq('status', 'pendente'),
     titulo: '🚚 Alçadas de Aprovação de Fretes',
     coisa: 'frete', coisas: 'fretes', coisaDe: 'do frete', esta: 'este frete', placeholderValor: 'Ex: 1500,00',
     colunaPerfis: 'Aprovadores',
@@ -72,7 +73,7 @@ const MODELOS: Record<string, any> = {
 };
 
 // quantas aprovações pendentes um nível tem; null = a leitura foi recusada (nunca vale como "nenhuma")
-async function pendentesDoNivel(m: any, nivel: number) {
+async function pendentesDoNivel(m: Livre, nivel: number) {
   try {
     const { data, error } = await m.pendentes(supabase).eq('nivel', nivel);
     return error ? null : (data || []).length;
@@ -81,33 +82,33 @@ async function pendentesDoNivel(m: any, nivel: number) {
 
 function PainelAlcadas({ modelo, perfis }: { modelo: string; perfis: string[] }) {
   const M = MODELOS[modelo];
-  const [alcadas, setAlcadas] = useState<any[]>([]);
+  const [alcadas, setAlcadas] = useState<Livre[]>([]);
   const [extras, setExtras] = useState<string[] | null>([]);   // perfis criados no Admin; null = a leitura foi recusada
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
   const [modal, setModal] = useState<any>(null);   // { mode: 'nova' | 'editar', a? }
-  const [form, setForm] = useState<any>(formVazio());
+  const [form, setForm] = useState<Livre>(formVazio());
   const [ocupado, setOcupado] = useState(false);
   const trava = useRef(false);   // vale desde o primeiro clique (o estado só chega no desenho seguinte)
   const pedido = useRef(0);
 
   const ler = useCallback(async () => {
     const meu = ++pedido.current;
-    let r: any, p: any;
-    try { [r, p] = await Promise.all([supabase.from(M.tabela).select('*').order('nivel'), supabase.from('admin_perfis_sistema').select('nome')]); } catch (e: any) { r = { error: e }; p = { error: e }; }
+    let r: Livre, p: Livre;
+    try { [r, p] = await Promise.all([supabase.from(M.tabela).select('*').order('nivel'), supabase.from('admin_perfis_sistema').select('nome')]); } catch (e: unknown) { r = { error: e }; p = { error: e }; }
     if (meu !== pedido.current) return;   // chegou depois de uma leitura mais nova: não vale
     if (r.error) { setErro(explicarErroDoBanco(r.error)); setAlcadas([]); }
     else { setErro(''); setAlcadas(r.data || []); }
-    setExtras(p.error ? null : (p.data || []).map((x: any) => x.nome).filter(Boolean));
+    setExtras(p.error ? null : (p.data || []).map((x: Livre) => x.nome).filter(Boolean));
     setLido(true);
   }, [M.tabela]);
   useEffect(() => { ler(); }, [ler]);
 
   const travado = !!erro || !lido || ocupado;
   const abrirNova = () => { setForm(formVazio()); setModal({ mode: 'nova' }); };
-  const abrirEditar = (a: any) => { setForm({ nivel: String(a.nivel), nome: a.nome || '', valor_minimo: a.valor_minimo == null ? '' : String(Number(a.valor_minimo)), perfis_aprovadores: a.perfis_aprovadores || [] }); setModal({ mode: 'editar', a }); };
+  const abrirEditar = (a: Livre) => { setForm({ nivel: String(a.nivel), nome: a.nome || '', valor_minimo: a.valor_minimo == null ? '' : String(Number(a.valor_minimo)), perfis_aprovadores: a.perfis_aprovadores || [] }); setModal({ mode: 'editar', a }); };
   const fechar = () => { setModal(null); setForm(formVazio()); };
-  const set = (patch: any) => setForm((f: any) => ({ ...f, ...patch }));
+  const set = (patch: Livre) => setForm((f: Livre) => ({ ...f, ...patch }));
 
   // as opções de perfil: os fixos, os criados no Admin e os que já estão gravados no nível (para não esconder um perfil que saiu da lista)
   const opcoesDePerfil = (() => {
@@ -121,12 +122,12 @@ function PainelAlcadas({ modelo, perfis }: { modelo: string; perfis: string[] })
     if (trava.current || erro || !lido) return;
     trava.current = true; setOcupado(true);
     try { await fn(); }
-    catch (e: any) { mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro'); }
+    catch (e: unknown) { mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro'); }
     finally { await ler(); trava.current = false; setOcupado(false); }
   };
 
   // o que a mudança provoca e a pessoa precisa saber antes de confirmar (lista vazia = nada a perguntar)
-  const consequencias = async (antes: any, depois: any, desativando = false) => {
+  const consequencias = async (antes: Livre, depois: Livre, desativando = false) => {
     const linhas: string[] = [];
     const n = await pendentesDoNivel(M, Number(antes.nivel));
     const pend = (acao: string) => n === null
@@ -174,7 +175,7 @@ function PainelAlcadas({ modelo, perfis }: { modelo: string; perfis: string[] })
     fechar();
   });
 
-  const alternarAtivo = (a: any) => comTrava(async () => {
+  const alternarAtivo = (a: Livre) => comTrava(async () => {
     const desativando = a.ativo !== false;
     if (desativando) {
       const linhas = await consequencias(a, a, true);

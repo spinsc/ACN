@@ -36,11 +36,12 @@ import { aoMudarEndereco, enderecoAtual } from './EnderecoDoNavegador';
 import { registroDaTelaNoEndereco } from './Rotas';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // Abas do Financeiro: centros de custo (o que já existia), conciliação bancária, o kanban de tarefas e (Etapa 15e) o custo por OP.
 // Etapa 12e9 (05/10/2026): o seletor escuro escrito à mão virou as abas do guia (`Abas`); os nomes e a ordem são os de antes.
 // 04/11/2026: a aba "Pendências" (viagens que esperam o Financeiro) vem primeiro e mostra a contagem; fica em vermelho quando algo é urgente. A tela inicial continua sendo a de centros de custo.
-function AbasFinanceiro({ aba, setAba }: any) {
+function AbasFinanceiro({ aba, setAba }: Livre) {
   const [pend, setPend] = useState<any>(null);
   const [novosPagamentos, setNovosPagamentos] = useState<number | null>(null);   // pedidos de pagamento de terceiros esperando o Financeiro olhar (Solicitado)
   useEffect(() => {
@@ -49,7 +50,7 @@ function AbasFinanceiro({ aba, setAba }: any) {
     contar();
     const timer = intervaloVisivel(contar, 60000);   // uma consulta pequena por minuto, só com a aba à vista
     const parar = () => { vivo = false; clearInterval(timer); };
-    const ouvir = (e: any) => setPend(e.detail);
+    const ouvir = (e: Livre) => setPend(e.detail);
     window.addEventListener(EVENTO_PENDENCIAS, ouvir);
     lerPendenciasDoFinanceiro(hojeISO()).then(r => { if (vivo && !r.erro) setPend({ total: r.lista.length, urgentes: r.lista.filter((p) => p.urgente).length }); });
     return () => { parar(); window.removeEventListener(EVENTO_PENDENCIAS, ouvir); };
@@ -89,7 +90,7 @@ const fmtDt = (d: string) => diaBR(d);
 // (CentroCustoUso), a mesma da tela "Compras sem centro".
 
 // ─── Modal CRUD de Centros de Custo ──────────────────────────────────────────
-function ModalCentros({ onClose, onAtualizar, currentUser }: any) {
+function ModalCentros({ onClose, onAtualizar, currentUser }: Livre) {
   const fechar = () => { onAtualizar(); onClose(); };
   return (
     <div className="modal-overlay acn-fin-sobre-centros" onClick={e => { if (e.target === e.currentTarget) fechar(); }}>
@@ -111,18 +112,18 @@ function ModalCentros({ onClose, onAtualizar, currentUser }: any) {
 }
 
 // ─── Modal: compras de um centro de custo ─────────────────────────────────────
-function ModalComprasCentro({ centro, compras, todasDespesas, onClose, currentUser, onAtualizar }: any) {
-  const total = compras.reduce((s: number, p: any) => s + (Number(p.despesaAvulsa ? p.valor : p.valor_compra) || 0), 0);
-  const [modalMedicao, setModalMedicao] = useState<any>(null); // contrato "Parcelado" selecionado
+function ModalComprasCentro({ centro, compras, todasDespesas, onClose, currentUser, onAtualizar }: Livre) {
+  const total = compras.reduce((s: number, p: Livre) => s + (Number(p.despesaAvulsa ? p.valor : p.valor_compra) || 0), 0);
+  const [modalMedicao, setModalMedicao] = useState<unknown>(null); // contrato "Parcelado" selecionado
   const [modalEditar, setModalEditar] = useState<any>(null);   // lançamento sendo corrigido
-  const [modalPedido, setModalPedido] = useState<any>(null);   // pedido de compra sendo corrigido
+  const [modalPedido, setModalPedido] = useState<unknown>(null);   // pedido de compra sendo corrigido
   // soma de medições por contrato — feito no cliente. Antes somava só as medições que estavam nesta lista, e a
   // lista respeita o filtro de mês: um contrato com parcelas pagas em outros meses aparecia com o "pago" menor
   // (e o aviso de "total abaixo do já pago" ao editar também). Agora soma TODAS as medições do contrato, em
   // qualquer mês (corrigido em 29/09/2026, junto com o "pagas x de N", que precisa da contagem certa).
   const pagoPorContrato: Record<string, number> = {};
   const medicoesPorContrato: Record<string, number> = {};   // quantas parcelas já foram lançadas (29/09/2026)
-  (todasDespesas || compras.filter((p: any) => p.despesaAvulsa)).forEach((p: any) => {
+  (todasDespesas || compras.filter((p: Livre) => p.despesaAvulsa)).forEach((p: Livre) => {
     if (p.despesa_pai_id) {
       pagoPorContrato[p.despesa_pai_id] = (pagoPorContrato[p.despesa_pai_id] || 0) + (Number(p.valor) || 0);
       medicoesPorContrato[p.despesa_pai_id] = (medicoesPorContrato[p.despesa_pai_id] || 0) + 1;
@@ -308,7 +309,7 @@ async function uploadNfFornecedor(file: File): Promise<{ url: string; error?: st
   return { url: valor };
 }
 
-function LinhaFaturamento({ f, onAtualizar, currentUser, naoLido, marcarLidoLocal }: any) {
+function LinhaFaturamento({ f, onAtualizar, currentUser, naoLido, marcarLidoLocal }: Livre) {
   const [nfNumero, setNfNumero] = useState(f.nf_fornecedor_numero || '');
   const [arquivo, setArquivo]   = useState<File | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -377,10 +378,10 @@ function LinhaFaturamento({ f, onAtualizar, currentUser, naoLido, marcarLidoLoca
   );
 }
 
-function SecaoFaturamentoCompras({ faturamentos, onAtualizar, currentUser }: any) {
+function SecaoFaturamentoCompras({ faturamentos, onAtualizar, currentUser }: Livre) {
   const [filtro, setFiltro] = useState('');
-  const { naoLidoSet, marcarLidoLocal } = useUnreadMap('pcp_pedidos_faturamento', faturamentos.map((f: any) => f.id), currentUser);
-  const filtrados = filtro ? faturamentos.filter((f: any) => f.status_faturamento === filtro) : faturamentos;
+  const { naoLidoSet, marcarLidoLocal } = useUnreadMap('pcp_pedidos_faturamento', faturamentos.map((f: Livre) => f.id), currentUser);
+  const filtrados = filtro ? faturamentos.filter((f: Livre) => f.status_faturamento === filtro) : faturamentos;
 
   return (
     <div className="sec-card">
@@ -406,7 +407,7 @@ function SecaoFaturamentoCompras({ faturamentos, onAtualizar, currentUser }: any
               </tr>
             </thead>
             <tbody>
-              {filtrados.map((f: any) => <LinhaFaturamento key={f.id} f={f} onAtualizar={onAtualizar} currentUser={currentUser}
+              {filtrados.map((f: Livre) => <LinhaFaturamento key={f.id} f={f} onAtualizar={onAtualizar} currentUser={currentUser}
                 naoLido={naoLidoSet.has(String(f.id))} marcarLidoLocal={marcarLidoLocal} />)}
             </tbody>
           </table>
@@ -418,10 +419,10 @@ function SecaoFaturamentoCompras({ faturamentos, onAtualizar, currentUser }: any
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [centros,  setCentros]  = useState<any[]>([]);
-  const [compras,  setCompras]  = useState<any[]>([]);
-  const [despesas, setDespesas] = useState<any[]>([]);
-  const [faturamentos, setFaturamentos] = useState<any[]>([]);
+  const [centros,  setCentros]  = useState<Livre[]>([]);
+  const [compras,  setCompras]  = useState<Livre[]>([]);
+  const [despesas, setDespesas] = useState<Livre[]>([]);
+  const [faturamentos, setFaturamentos] = useState<Livre[]>([]);
   const [loading,  setLoading]  = useState(true);
   const [modalCentros, setModalCentros] = useState(false);
   const [modalCompras, setModalCompras] = useState<any>(null);
@@ -458,7 +459,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
     // Etapa 7.46 (05/10/2026): a leitura que falhava era tratada como "não tem nada" — a tela zerava os
     // quatro números e dizia "Nenhuma compra encontrada no período". Agora, se QUALQUER das quatro falhar,
     // a tela mantém o que já tinha, avisa e oferece "Tentar de novo" (meia leitura daria um total errado).
-    let leituras: any[] = [];
+    let leituras: Livre[] = [];
     try {
       leituras = await Promise.all([
         supabase.from('centros_custo').select('*').order('codigo'),
@@ -492,7 +493,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
     // Só avisa. Falha aqui não pode atrapalhar a tela: o aviso tenta de novo na próxima vez que o Financeiro abrir.
     try {
       const hoje = new Date();
-      if ((cData || []).some((c: any) => c.ativo && c.responsavel_email)) {
+      if ((cData || []).some((c: Livre) => c.ativo && c.responsavel_email)) {
         const orcLinhas = await carregarOrcamentoDoAno(hoje.getFullYear());
         // 26/11/2026: o aviso lia `pData`/`fData` (sem o dinheiro, que saiu das colunas antigas na V3d) e subestimava o consumo do orçamento; lê as listas com os valores recolocados
         const itens = normalizarMovimentos({ compras: comValor.pedidos, faturamentos: fatComValor.faturamentos, despesas: dData || [] });
@@ -503,9 +504,9 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
 
   // a menção "orçamento do centro" abre o painel do centro (a caixa de menções guarda o destino no global e dispara este evento)
   useEffect(() => {
-    const abrir = (d: any) => { if (d?.contexto === 'centro_custo' && d?.contextoId) setPainelCentro(String(d.contextoId)); };
+    const abrir = (d: Livre) => { if (d?.contexto === 'centro_custo' && d?.contextoId) setPainelCentro(String(d.contextoId)); };
     abrir(window.__acnDeepLink);
-    const ouvir = (e: any) => abrir(e?.detail);
+    const ouvir = (e: Livre) => abrir(e?.detail);
     window.addEventListener('acn:abrir-registro', ouvir);
     return () => window.removeEventListener('acn:abrir-registro', ouvir);
   }, []);
@@ -535,16 +536,16 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   // pedidos de compra quanto despesas avulsas, e propaga cada valor também
   // para todos os ANCESTRAIS do centro (um pedido/despesa de um centro
   // filho conta também no total do pai, do avô, etc — até a raiz).
-  const centrosPorId = Object.fromEntries(centros.map((c: any) => [c.id, c]));
+  const centrosPorId = Object.fromEntries(centros.map((c: Livre) => [c.id, c]));
   const ancestraisEDe = (centroId: string) => {
-    const cadeia: any[] = [];
+    const cadeia: Livre[] = [];
     let atual = centrosPorId[centroId];
     let guarda = 0;
     while (atual && guarda++ < 10) { cadeia.push(atual); atual = atual.parent_id ? centrosPorId[atual.parent_id] : null; }
     return cadeia;
   };
-  const porCentro: Record<string, { nome: string; total: number; count: number; compras: any[]; centroId?: string }> = {};
-  const addAoCentro = (centro: any, valor: number, item: any) => {
+  const porCentro: Record<string, { nome: string; total: number; count: number; compras: Livre[]; centroId?: string }> = {};
+  const addAoCentro = (centro: Livre, valor: number, item: Livre) => {
     const key = labelHierarquico(centro, centros) + ' — ' + centro.nome;
     if (!porCentro[key]) porCentro[key] = { nome: key, total: 0, count: 0, compras: [], centroId: centro.id };
     porCentro[key].total += valor;
@@ -873,7 +874,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
 
       {painelCentro && (
         <PainelCentroCusto centroId={painelCentro} centros={centros} currentUser={currentUser} onClose={() => setPainelCentro(null)}
-          onVerLancamentos={(centro: any) => {
+          onVerLancamentos={(centro: Livre) => {
             const chave = labelHierarquico(centro, centros) + ' — ' + centro.nome;
             const linha = porCentro[chave];
             setPainelCentro(null);

@@ -5,12 +5,13 @@
 // Leitura recusada devolve `erro` (nunca "sem valores"): quem calcula preço avisa em vez de calcular com custo zero.
 import { bancoCadastros as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
+import type { Livre } from './LivreTipos';
 
 export const CAMPOS_DE_VALOR = ['custo_unit', 'custo_embalagem', 'custo_fixo_pct', 'markup_pct'];
 
 /** Separa de uma linha de item o que é valor (vai para a tabela-irmã) do resto (continua em `cadastro_itens`). */
-export function separarValores(linha: any) {
-  const resto: any = {}; const valores: any = {};
+export function separarValores(linha: unknown) {
+  const resto: any = {}; const valores: Livre = {};
   for (const [k, v] of Object.entries(linha || {})) {
     if (CAMPOS_DE_VALOR.includes(k)) valores[k] = v; else resto[k] = v;
   }
@@ -18,7 +19,7 @@ export function separarValores(linha: any) {
 }
 
 function valoresParaGravar(v: any) {
-  const saida: any = {};
+  const saida: Livre = {};
   for (const k of CAMPOS_DE_VALOR) if (k in (v || {})) saida[k] = v[k];
   return saida;
 }
@@ -26,20 +27,20 @@ function valoresParaGravar(v: any) {
 /** Lê os valores de uma lista de itens (por id). Devolve `{ mapa, erro }`; mapa vazio com erro vazio = esses itens não têm linha de valores. */
 export async function lerValoresDosItens(ids: string[]) {
   const unicos = [...new Set((ids || []).filter(Boolean))];
-  const mapa = new Map<string, any>();
+  const mapa = new Map<string, Livre>();
   for (let i = 0; i < unicos.length; i += 150) {
     const { data, error } = await supabase.from('cadastro_itens_valores')
       .select('item_id,' + CAMPOS_DE_VALOR.join(',')).in('item_id', unicos.slice(i, i + 150));
     if (error) return { mapa, erro: error.message || 'sem resposta' };
     // o select monta a lista de colunas em tempo de execução, então o tipo da linha não é conhecido pelo compilador
-    for (const l of (data || []) as any[]) mapa.set(l.item_id, l);
+    for (const l of (data || []) as Livre[]) mapa.set(l.item_id, l);
   }
   return { mapa, erro: '' };
 }
 
 /** Lê todos os valores (a lista do Cadastro de itens). */
 export async function lerTodosOsValores() {
-  const mapa = new Map<string, any>();
+  const mapa = new Map<string, Livre>();
   try {
     const linhas = await lerPaginado(() => supabase.from('cadastro_itens_valores')
       .select('item_id,' + CAMPOS_DE_VALOR.join(',')).order('item_id'));
@@ -56,21 +57,21 @@ export async function anexarValoresAosItens(itens: any[], todos = false) {
 }
 
 /** O mesmo para linhas que trazem o item embutido (`cadastro_itens(*)` dentro de outra tabela). */
-export async function anexarValoresAoItemEmbutido(linhas: any[], chave = 'cadastro_itens') {
+export async function anexarValoresAoItemEmbutido(linhas: Livre[], chave = 'cadastro_itens') {
   const itens = (linhas || []).map(l => l?.[chave]).filter(Boolean);
   const { mapa, erro } = await lerValoresDosItens(itens.map(i => i.id));
   return { linhas: (linhas || []).map(l => (l?.[chave] && mapa.has(l[chave].id) ? { ...l, [chave]: { ...l[chave], ...mapa.get(l[chave].id), item_id: undefined } } : l)), erro };
 }
 
 /** Grava (cria ou troca) os valores de UM item. Só vão os campos que vierem em `valores`. */
-export async function gravarValoresDoItem(itemId: string, valores: any) {
+export async function gravarValoresDoItem(itemId: string, valores: unknown) {
   const corpo = { item_id: itemId, ...valoresParaGravar(valores), atualizado_em: new Date().toISOString() };
   const { error } = await supabase.from('cadastro_itens_valores').upsert([corpo], { onConflict: 'item_id' });
   return { erro: error ? (error.message || 'sem resposta') : '' };
 }
 
 /** Grava os valores de vários itens pelo CÓDIGO (a importação por planilha). Itens sem código achado são contados em `semItem`. */
-export async function gravarValoresPorCodigo(linhas: any[]) {
+export async function gravarValoresPorCodigo(linhas: Livre[]) {
   const comCodigo = (linhas || []).filter(l => l?.codigo);
   let semItem = 0;
   for (let i = 0; i < comCodigo.length; i += 150) {

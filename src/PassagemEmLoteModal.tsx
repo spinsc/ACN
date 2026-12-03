@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Botao, Faixa, Selo, hojeISO } from './Interface';
 import { mdiClose } from '@mdi/js';
 import { passagensEmLote, camposDaPassagem, validarDadosDaPassagem } from './SacFluxo';
+import type { Livre } from './LivreTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PASSAGENS EM LOTE (PLANO_SAC_MELHORIAS_UX.md, M4, pedido do usuário em 03/11/2026; as regras estão em SacFluxo.ts, `passagensEmLote`)
@@ -9,24 +10,24 @@ import { passagensEmLote, camposDaPassagem, validarDadosDaPassagem } from './Sac
 // a OS que pode fazer aquele passo agora; as que estão em outra etapa ficam de fora e a janela diz quantas. Mesmo desenho do "Registrar atendimento já realizado" em lote.
 // ─────────────────────────────────────────────────────────────────────────────
 const dadosIniciais = (processo: string) => {
-  const v: any = {};
+  const v: Livre = {};
   for (const c of camposDaPassagem(processo)) v[c.chave] = c.tipo === 'data' ? hojeISO() : c.tipo === 'select' ? (c.opcoes?.[0]?.valor || '') : '';
   return v;
 };
 
-export default function PassagemEmLoteModal({ oss, passagemInicial, onConfirmar, onClose, salvando = false }: any) {
+export default function PassagemEmLoteModal({ oss, passagemInicial, onConfirmar, onClose, salvando = false }: Livre) {
   const passagens = passagensEmLote(oss || []);
   const [passagemId, setPassagemId] = useState<string>(() => (passagens.find(p => p.id === passagemInicial) || passagens[0] || {}).id || '');
   const passagem = passagens.find(p => p.id === passagemId) || passagens[0];
   const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set((passagem?.itens || []).map(i => i.os.id)));
-  const [dados, setDados] = useState<any>(() => dadosIniciais(passagem?.processo));
+  const [dados, setDados] = useState<Livre>(() => dadosIniciais(passagem?.processo));
   const [faltas, setFaltas] = useState<string[]>([]);
   if (!passagem) return null;
   const campos = camposDaPassagem(passagem.processo);
   const lista = passagem.itens.map(i => i.os).sort((a, b) => String(a.numero_os).localeCompare(String(b.numero_os)));
-  const escolhidas = lista.filter((o: any) => marcadas.has(o.id));
+  const escolhidas = lista.filter((o: Livre) => marcadas.has(o.id));
   const todasMarcadas = escolhidas.length === lista.length;
-  const set = (k: string, v: any) => setDados((d: any) => ({ ...d, [k]: v }));
+  const set = (k: string, v: unknown) => setDados((d: Livre) => ({ ...d, [k]: v }));
   const alternar = (id: string) => setMarcadas(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const trocarPassagem = (id: string) => {
     const p = passagens.find(x => x.id === id); if (!p) return;
@@ -76,12 +77,12 @@ export default function PassagemEmLoteModal({ oss, passagemInicial, onConfirmar,
             {(oss || []).length - lista.length > 0 && <div className="acn-fraco" data-teste="lote-ficam-de-fora">{(oss || []).length - lista.length} OS do lote não aparecem aqui: estão em outra etapa ou com outro setor, onde este passo não vale.</div>}
           </div>
 
-          {campos.map((c: any) => (
+          {campos.map((c: Livre) => (
             <div key={passagem.id + c.chave} className="acn-modal-campo">
               <label className="acn-label" htmlFor={'passagem-' + c.chave}>{c.rotulo}{c.obrigatorio ? ' *' : ''}</label>
               {c.tipo === 'select' ? (
                 <select id={'passagem-' + c.chave} className="acn-input" value={dados[c.chave]} disabled={salvando} onChange={e => set(c.chave, e.target.value)}>
-                  {c.opcoes.map((o: any) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+                  {c.opcoes.map((o: Livre) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
                 </select>
               ) : c.tipo === 'area' ? (
                 <textarea id={'passagem-' + c.chave} className="acn-input" rows={3} value={dados[c.chave]} disabled={salvando} onChange={e => set(c.chave, e.target.value)} />

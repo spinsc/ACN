@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // ─────────────────────────────────────────────────────────────────────────────
 // VIAGENS — duplicar uma viagem (pedido do usuário em 04/11/2026, melhorias 2)
 //
@@ -7,9 +8,9 @@
 // A cópia abre na janela de "Nova viagem" para a pessoa conferir antes de salvar; nada é gravado até ela salvar. O roteiro e a rota vêm iguais, então a rota não aparece como desatualizada.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const clone = (x: any) => (x === null || x === undefined ? x : JSON.parse(JSON.stringify(x)));
+const clone = (x: unknown) => (x === null || x === undefined ? x : JSON.parse(JSON.stringify(x)));
 
-export function dadosDaCopia(v: any) {
+export function dadosDaCopia(v: Livre) {
   return {
     titulo: `${String(v?.titulo || 'Viagem').trim()} (cópia)`,
     pessoas: v?.pessoas || 1,

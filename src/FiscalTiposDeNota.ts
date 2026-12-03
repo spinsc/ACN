@@ -7,6 +7,7 @@
 // (9 com as duas). Já 203 OPs com nota nunca tiveram itens lançados (OPs antigas): para elas o sistema NÃO sabe, e diz isso em vez de chutar.
 import { linhasVendidas, acharItem, ehGenerico, chaveDoNome } from './FiscalProntidao.ts';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 export type BaseDaRegra = 'historico' | 'a_confirmar';
 export type OrigemDeNota = {
@@ -49,7 +50,7 @@ export type NotasQueAOpPede = {
 const ehFrete = (nome: unknown) => /\bFRETE\b|TRANSPORTE DE MERCADORIA/.test(chaveDoNome(nome));
 
 /** O que a OP vende e, por isso, que notas ela pede. Usa o mesmo cadastro da prontidão (`catalogo` = itens que as OPs citam). Sem item lançado, `indefinida`: nunca se inventa. */
-export function notasQueAOpPede(op: Opl, catalogo: any[]): NotasQueAOpPede {
+export function notasQueAOpPede(op: Opl, catalogo: Livre[]): NotasQueAOpPede {
   const linhas = linhasVendidas(op);
   let produtos = 0, servicos = 0, fretes = 0, naoSei = 0;
   for (const l of linhas) {

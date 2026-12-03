@@ -10,6 +10,7 @@ import { ehAdminOuGerente } from './utils/permissoes';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import { ParticipantesPicker, ListaParticipantes, participantesDe, ehDonoDoItem, filtroDonoOuParticipante, novosParticipantes, notificarParticipantes } from './Participantes';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // Etapa 12e5 (04/10/2026): a parte visual desta tela passou para as peças do design system (Chips, Botao, Faixa, a janela do sistema
 // e as classes acn-cal-*), no lugar do estilo pintado à mão em cada elemento. Só aparência: os cliques, as gravações, as leituras,
@@ -28,7 +29,7 @@ const SETORES = [
   { id: 'engenharia',  label: 'Engenharia',  familia: 'ok' },
   { id: 'sac',         label: 'SAC',         familia: 'erro' },
 ];
-const SETOR_FAMILIA: Record<string, string> = SETORES.reduce((a, s) => ({ ...a, [s.id]: s.familia }), {} as any);
+const SETOR_FAMILIA: Record<string, string> = SETORES.reduce((a, s) => ({ ...a, [s.id]: s.familia }), {});
 // 07/10/2026: o calendário também mostra as tarefas (Financeiro, Engenharia) e os agendamentos de manutenção em que a pessoa é dona ou participante — leitura só (editam nas suas telas).
 // 12/11/2026 (pedido do usuário, PLANOS CONCLUIDOS/PLANO_CALENDARIO.md): TODA data do sistema chega aqui pela função do banco `calendario_eventos` (prazos de demanda, retorno de cliente,
 // limites de licitação, chegada de carro, entrega de compra e de OP...), a mesma que a rotina de alertas lê, para a tela e o aviso não discordarem.
@@ -91,9 +92,9 @@ function getWeekDays(ref: Date) {
 }
 
 // 10/11/2026 (pedido do usuário): o calendário diz quem criou cada compromisso — quem recebe um compromisso criado por outra pessoa não tinha como saber de quem veio.
-const nomeDoCriador = (c: any, usuario: UsuarioLogado) =>
+const nomeDoCriador = (c: Livre, usuario: UsuarioLogado) =>
   (c.usuario_email && usuario?.email && c.usuario_email === usuario.email) ? 'você' : (c.usuario_nome || c.usuario_email || '—');
-const dicaDoEvento = (ev: any, usuario: UsuarioLogado) => ev.tipo === 'compromisso' ? ev.titulo + ' — criado por ' + nomeDoCriador(ev.raw, usuario) : ev.titulo;
+const dicaDoEvento = (ev: Livre, usuario: UsuarioLogado) => ev.tipo === 'compromisso' ? ev.titulo + ' — criado por ' + nomeDoCriador(ev.raw, usuario) : ev.titulo;
 
 const fmtDiaLongo = (d: Date) => d.toLocaleDateString('pt-BR', {
   weekday: 'long', day: '2-digit', month: 'long', year: 'numeric',
@@ -102,7 +103,7 @@ const fmtDiaLongo = (d: Date) => d.toLocaleDateString('pt-BR', {
 // ─────────────────────────────────────────────────────────────────────────────
 // MODAL: DETALHE DO DIA + NOVO COMPROMISSO
 // ─────────────────────────────────────────────────────────────────────────────
-function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onClose, onChanged }: any) {
+function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onClose, onChanged }: Livre) {
   // na lateral, dia vazio mostra "Nenhum evento" e o botão de novo compromisso; o formulário só abre direto quando se clica numa hora da semana (08/10/2026)
   const [criando, setCriando] = useState(!!horaInicial && eventos.length === 0);
   const [editandoId, setEditandoId] = useState<string | null>(null);
@@ -157,7 +158,7 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
     onChanged();
   };
 
-  const iniciarEdicao = (ev: any) => {
+  const iniciarEdicao = (ev: Livre) => {
     setEditandoId(ev.id);
     setTitulo(ev.raw.titulo);
     setDescricao(ev.raw.descricao || '');
@@ -200,7 +201,7 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
             </div>
           )}
 
-          {eventos.map((ev: any) => (
+          {eventos.map((ev: Livre) => (
             <div key={ev.tipo + ev.id} className="acn-cal-item" data-acn-familia={ev.familia}>
               <div className="acn-cal-item-corpo">
                 <div className={'acn-cal-item-titulo' + (ev.raw?.concluido ? ' feito' : '')}>
@@ -220,7 +221,7 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
               {ev.tipo !== 'compromisso' && ABA_POR_FONTE[ev.tipo] && (
                 <div className="acn-acoes-linha">
                   <Botao pequeno onClick={() => {
-                    if (ev.tipo === 'ponto_dia') (window as any).__acnDeepLink = { rhAba: 'ponto', pontoVisao: 'tratar' };   // P3: leva à parte "A tratar" do Relógio Ponto
+                    if (ev.tipo === 'ponto_dia') (window).__acnDeepLink = { rhAba: 'ponto', pontoVisao: 'tratar' };   // P3: leva à parte "A tratar" do Relógio Ponto
                     // Fase 5, parte 4 (26/11/2026): as fontes com registro (licitação, card do CRM, compra, demanda, OS e serviço de terceiro) abrem o REGISTRO, como o aviso do
                     // painel Avisos faz (mesma chave `fonte:ref:dia`); as outras só trocam de aba, como sempre foi
                     abrirRegistroDoAviso({ contexto_id: `${ev.tipo}:${ev.id}:${ev.dia}`, aba_destino: ABA_POR_FONTE[ev.tipo] },
@@ -286,7 +287,7 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
   const [cursor, setCursor]       = useState(new Date());
   const [setorFiltro, setSetorFiltro] = useFiltroNoEndereco({ tela: 'calendario', chave: 'setor', padrao: 'todos', validar: v => SETORES.some(s => s.id === v) });   // `#/calendario?setor=sac`
   const [verTodos, setVerTodos]   = useState(false);
-  const [linhas, setLinhas] = useState<any[]>([]);   // as datas do período, vindas da função do banco `calendario_eventos` (12/11/2026)
+  const [linhas, setLinhas] = useState<Livre[]>([]);   // as datas do período, vindas da função do banco `calendario_eventos` (12/11/2026)
   const [loading, setLoading]     = useState(true);
   const [diaAberto, setDiaAberto] = useState<{ data: Date; hora?: string } | null>(null);
 
@@ -320,7 +321,7 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
 
   // ── Monta mapa dia → eventos unificados ──────────────────────────────────
   const eventosPorDia = useMemo(() => {
-    const map: Record<string, any[]> = {};
+    const map: Record<string, Livre[]> = {};
     const hoje = hojeStr();
     linhas.forEach((r) => {
       const tipo = r.fonte;
@@ -329,7 +330,7 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
       const hora = r.hora ? String(r.hora).slice(0, 5) : null;
       const sit = situacaoDoPrazo(r.dia, hoje, !!r.alerta, !!r.concluido);
       const raw = tipo === 'compromisso' ? { ...(r.extra || {}), concluido: !!r.concluido } : r;
-      const ev: any = {
+      const ev: Livre = {
         tipo, id: r.ref_id, dia: r.dia, titulo: r.titulo, hora,
         horaOrdem: hora ? parseInt(hora.slice(0, 2)) * 60 + parseInt(hora.slice(3, 5)) : -1,
         familia: sit ? 'erro' : (tipo === 'compromisso' ? (SETOR_FAMILIA[raw.setor] || SETOR_FAMILIA.geral) : (FAMILIA_POR_FONTE[tipo] || 'neutro')),
@@ -407,7 +408,7 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
           <MesGrid dias={dias} cursor={cursor} eventosPorDia={eventosPorDia} onDiaClick={(d: any) => setDiaAberto({ data: d })} />
         ) : (
           <SemanaGrid dias={dias} eventosPorDia={eventosPorDia}
-            onSlotClick={(d: any, h: any) => setDiaAberto({ data: d, hora: h })} />
+            onSlotClick={(d: any, h: string) => setDiaAberto({ data: d, hora: h })} />
         )}
       </div>
 
@@ -430,7 +431,7 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
 // ─────────────────────────────────────────────────────────────────────────────
 // GRADE MENSAL
 // ─────────────────────────────────────────────────────────────────────────────
-function MesGrid({ dias, cursor, eventosPorDia, onDiaClick }: any) {
+function MesGrid({ dias, cursor, eventosPorDia, onDiaClick }: Livre) {
   const hoje = hojeStr();
   return (
     <div>
@@ -449,7 +450,7 @@ function MesGrid({ dias, cursor, eventosPorDia, onDiaClick }: any) {
             <div key={i} onClick={() => onDiaClick(d)}
               className={'acn-cal-dia' + (isHoje ? ' hoje' : '') + (foraDoMes ? ' fora' : '')}>
               <div className="acn-cal-num">{d.getDate()}</div>
-              {eventos.slice(0, 3).map((ev: any) => (
+              {eventos.slice(0, 3).map((ev: Livre) => (
                 <div key={ev.tipo + ev.id} className={'acn-cal-ev' + (ev.raw?.concluido ? ' feito' : '')} data-acn-familia={ev.familia} title={ev.dica || ev.titulo}>
                   {ev.hora ? `${ev.hora} ` : ''}{ev.titulo}{ev.criador ? ` · ${ev.criador}` : ''}
                 </div>
@@ -468,7 +469,7 @@ function MesGrid({ dias, cursor, eventosPorDia, onDiaClick }: any) {
 // ─────────────────────────────────────────────────────────────────────────────
 // GRADE SEMANAL (estilo agenda por hora)
 // ─────────────────────────────────────────────────────────────────────────────
-function SemanaGrid({ dias, eventosPorDia, onSlotClick }: any) {
+function SemanaGrid({ dias, eventosPorDia, onSlotClick }: Livre) {
   const hoje = hojeStr();
   const ROW_H = 32;
 
@@ -494,10 +495,10 @@ function SemanaGrid({ dias, eventosPorDia, onSlotClick }: any) {
       <div className="acn-cal-sem-linha acn-cal-sem-diainteiro">
         <div className="acn-cal-sem-rotulo">dia</div>
         {dias.map((d: Date, i: number) => {
-          const eventos = (eventosPorDia[isoDate(d)] || []).filter((e: any) => !e.hora);
+          const eventos = (eventosPorDia[isoDate(d)] || []).filter((e: Livre) => !e.hora);
           return (
             <div key={i} onClick={() => onSlotClick(d, '09:00')} className="acn-cal-sem-celula">
-              {eventos.map((ev: any) => (
+              {eventos.map((ev: Livre) => (
                 <div key={ev.tipo + ev.id} className="acn-cal-ev" data-acn-familia={ev.familia} title={ev.dica || ev.titulo}>{ev.titulo}{ev.criador ? ` · ${ev.criador}` : ''}</div>
               ))}
             </div>
@@ -515,13 +516,13 @@ function SemanaGrid({ dias, eventosPorDia, onSlotClick }: any) {
           ))}
         </div>
         {dias.map((d: Date, i: number) => {
-          const eventos = (eventosPorDia[isoDate(d)] || []).filter((e: any) => e.hora);
+          const eventos = (eventosPorDia[isoDate(d)] || []).filter((e: Livre) => e.hora);
           return (
             <div key={i} className="acn-cal-col">
               {HORAS_GRID.map(h => (
                 <div key={h} onClick={() => onSlotClick(d, `${pad2(h)}:00`)} className="acn-cal-slot" />
               ))}
-              {eventos.map((ev: any) => {
+              {eventos.map((ev: Livre) => {
                 const top = (ev.horaOrdem / 60 - HORAS_GRID[0]) * ROW_H;
                 if (top < 0 || top > HORAS_GRID.length * ROW_H) return null;
                 return (

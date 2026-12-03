@@ -9,9 +9,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { Suspense, lazy } from 'react';
 import { Faixa, Botao } from './Interface';
+import type { Livre } from './LivreTipos';
 
 /** Carrega a tela na primeira vez que ela é desenhada. `pegar` extrai a peça certa quando a tela não é a exportação padrão. */
-export function telaSobDemanda(importar: () => Promise<any>, pegar?: (modulo: any) => any) {
+export function telaSobDemanda(importar: () => Promise<any>, pegar?: (modulo: Livre) => Livre) {
   return lazy(() => importar().then(m => (pegar ? { default: pegar(m) } : m)));
 }
 
@@ -23,13 +24,13 @@ export function CarregandoTela() {
 type Estado = { falhou: boolean };
 
 /** Segura o erro de uma tela que não carregou, para o resto do sistema (menu, avisos, chat) continuar de pé. A chave de `reiniciarEm` zera o erro ao trocar de tela. */
-export class LimiteDeTela extends React.Component<{ reiniciarEm?: any; children?: any }, Estado> {
+export class LimiteDeTela extends React.Component<{ reiniciarEm?: unknown; children?: any }, Estado> {
   state: Estado = { falhou: false };
   static getDerivedStateFromError() { return { falhou: true }; }
-  componentDidUpdate(anterior: any) {
+  componentDidUpdate(anterior: Livre) {
     if (this.state.falhou && anterior.reiniciarEm !== this.props.reiniciarEm) this.setState({ falhou: false });
   }
-  componentDidCatch(erro: any) {
+  componentDidCatch(erro: unknown) {
     try { console.error('Falha ao abrir a tela:', erro); } catch { /* sem console */ }
   }
   render() {
@@ -43,7 +44,7 @@ export class LimiteDeTela extends React.Component<{ reiniciarEm?: any; children?
 }
 
 /** A tela dentro do limite de erro e da espera de carregamento. */
-export function TelaSobDemanda({ chave, children }: { chave?: any; children?: any }) {
+export function TelaSobDemanda({ chave, children }: { chave?: unknown; children?: any }) {
   return (
     <LimiteDeTela reiniciarEm={chave}>
       <Suspense fallback={<CarregandoTela />}>{children}</Suspense>

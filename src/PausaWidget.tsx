@@ -19,11 +19,12 @@ import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPlay, mdiPause } from '@mdi/js';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 // Tempo decorrido útil (já descontando pausas manuais e horário fora do
 // expediente) de uma etapa com `inicio`. Só liga o intervalo de 1s quando
 // está de fato contando (evita re-render à toa quando pausado/parado).
-export function useTempoUtil(inicio: any, pausado: any, dataPausa: any, tempoPausadoHoras: any) {
+export function useTempoUtil(inicio: string, pausado: unknown, dataPausa: string, tempoPausadoHoras: unknown) {
   const [, tick] = useState(0);
   const contando = !!inicio && !pausado;
   useEffect(() => {
@@ -47,7 +48,7 @@ export function useTempoUtil(inicio: any, pausado: any, dataPausa: any, tempoPau
 // 12e58 (09/10/2026): só aparência — virou o botão pequeno secundário do guia, com ícone. Medido antes de mexer: o sistema já repintava os dois botões (que no código eram
 // verde e âmbar) no verde-marca; o que o usuário via era um botão escuro igual ao "LIBERAR BOM" ao lado, e agora ele é secundário (a ação principal é o outro).
 // `fontSize` continua aceito só para não quebrar quem chama (ninguém passa); a letra agora é a do botão pequeno.
-export function BotaoPausar({ pausado, fontSize = 9, onPausar, onRetomar }: { pausado?: any; fontSize?: any; onPausar?: any; onRetomar?: any }) {
+export function BotaoPausar({ pausado, fontSize = 9, onPausar, onRetomar }: { pausado?: unknown; fontSize?: unknown; onPausar?: any; onRetomar?: any }) {
   return pausado
     ? <Botao pequeno icone={mdiPlay} data-estado="pausado" onClick={onRetomar}>Retomar</Botao>
     : <Botao pequeno icone={mdiPause} data-estado="ativo" onClick={onPausar}>Pausar</Botao>;
@@ -55,13 +56,13 @@ export function BotaoPausar({ pausado, fontSize = 9, onPausar, onRetomar }: { pa
 
 // Helpers de update — reutilizados nos handlers de pausar/retomar de cada
 // tela (Engenharia/Produção), sempre sobre a tabela `oples`.
-export async function pausarOpl(supabase: any, opl: Opl) {
+export async function pausarOpl(supabase: Livre, opl: Opl) {
   await supabase.from('oples').update({
     pausado: true, data_pausa: new Date().toISOString(),
   }).eq('id', opl.id);
 }
 
-export async function retomarOpl(supabase: any, opl: Opl) {
+export async function retomarOpl(supabase: Livre, opl: Opl) {
   const acumulado = (Number(opl.tempo_pausado_horas) || 0) + horasUteis(opl.data_pausa, new Date());
   await supabase.from('oples').update({
     pausado: false, data_pausa: null, tempo_pausado_horas: acumulado,

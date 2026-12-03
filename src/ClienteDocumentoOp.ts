@@ -9,21 +9,22 @@
 // ─────────────────────────────────────────────────────────────────
 import { soDigitos, documentoValido } from './FiscalRegras';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 /** A OP pede o documento do cliente quando ALGUM dos fluxos dela é envio de material (a Nova OP mista passa o fluxo de cada grupo). */
-export function fluxoPedeDocumentoDoCliente(fluxos: any): boolean {
+export function fluxoPedeDocumentoDoCliente(fluxos: unknown): boolean {
   const lista = Array.isArray(fluxos) ? fluxos : [fluxos];
   return lista.some(f => String(f || '') === 'envio_material');
 }
 
 /** 11 dígitos = CPF, 14 = CNPJ; qualquer outro tamanho não vale. Vazio devolve null (nunca "" nem zeros). */
-export function documentoParaGravar(v: any): string | null {
+export function documentoParaGravar(v: unknown): string | null {
   const d = soDigitos(v);
   return d.length === 11 || d.length === 14 ? d : null;
 }
 
 /** 000.000.000-00 ou 00.000.000/0000-00 (o que ainda não é completo volta só com a máscara dos dígitos já digitados). */
-export function formatarDocumento(v: any): string {
+export function formatarDocumento(v: unknown): string {
   const d = soDigitos(v).slice(0, 14);
   if (d.length <= 11) {
     return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1-$2');
@@ -32,7 +33,7 @@ export function formatarDocumento(v: any): string {
 }
 
 /** A frase de erro (vazia = pode seguir). `obrigatorio` = a OP é de envio de material. Documento digitado errado é recusado até quando não é obrigatório. */
-export function erroDoDocumentoDoCliente(v: any, obrigatorio: boolean): string {
+export function erroDoDocumentoDoCliente(v: unknown, obrigatorio: boolean): string {
   const d = soDigitos(v);
   if (!d) return obrigatorio ? 'Informe o CPF ou CNPJ do cliente: o Financeiro precisa dele para cotar o frete do envio de material.' : '';
   if (d.length !== 11 && d.length !== 14) return 'O CPF tem 11 dígitos e o CNPJ tem 14: confira o número do cliente.';
@@ -41,7 +42,7 @@ export function erroDoDocumentoDoCliente(v: any, obrigatorio: boolean): string {
 }
 
 // sem acento (faixa dos acentos soltos escrita por código, para o arquivo não depender de como o editor grava), maiúsculo, espaços juntos
-const semAcentoMaiusculo = (v: any) => String(v ?? '').normalize('NFD').replace(new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']', 'g'), '').toUpperCase().replace(/\s+/g, ' ').trim();
+const semAcentoMaiusculo = (v: unknown) => String(v ?? '').normalize('NFD').replace(new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']', 'g'), '').toUpperCase().replace(/\s+/g, ' ').trim();
 
 export type OrigemDoDocumento = 'op' | 'cadastro' | 'cadastro_pelo_nome' | 'faturamento';
 export type DocumentoDaOp = { documento: string; origem: OrigemDoDocumento } | null;
@@ -51,7 +52,7 @@ export type DocumentoDaOp = { documento: string; origem: OrigemDoDocumento } | n
  * nome escrito, só quando UM cliente tem aquele nome; por último o CNPJ de faturamento da OP (pode ser de outra empresa, então a tela pede para conferir
  * e nunca o grava como se fosse do cliente). `clientes` = linhas de `clientes` (id, nome, documento). Nada achado = null: nunca se inventa.
  */
-export function documentoDaOp(op: Opl, clientes: any[]): DocumentoDaOp {
+export function documentoDaOp(op: Opl, clientes: Livre[]): DocumentoDaOp {
   const daOp = documentoParaGravar(op?.cliente_documento);
   if (daOp) return { documento: daOp, origem: 'op' };
   const lista = clientes || [];

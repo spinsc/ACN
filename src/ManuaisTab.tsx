@@ -14,12 +14,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import Icone from './Icone';
 import { Botao, Faixa } from './Interface';
 import { mdiBookOpenPageVariantOutline, mdiOpenInNew, mdiPrinterOutline, mdiArrowLeft, mdiRefresh } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 const base = () => import.meta.env.BASE_URL || '/';
 const diaBR = (iso: string) => String(iso || '').split('-').reverse().join('/');
 
-export default function ManuaisTab({ currentUser }: any) {
-  const [manuais, setManuais] = useState<any[]>([]);
+export default function ManuaisTab({ currentUser }: Livre) {
+  const [manuais, setManuais] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [aberto, setAberto] = useState<string | null>(null);
@@ -41,7 +42,7 @@ export default function ManuaisTab({ currentUser }: any) {
   useEffect(() => { carregar(); }, []);
 
   const atual = manuais.find(m => m.id === aberto);
-  const enderecoDe = (m: any) => base() + m.caminho + '?v=' + encodeURIComponent(m.atualizadoEm || '');
+  const enderecoDe = (m: Livre) => base() + m.caminho + '?v=' + encodeURIComponent(m.atualizadoEm || '');
 
   if (atual) {
     return (

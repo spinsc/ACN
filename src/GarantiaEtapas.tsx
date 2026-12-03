@@ -23,12 +23,13 @@ import { ProjetoDeOrigem } from './GarantiaProjeto';
 import { mdiClose, mdiCartOutline, mdiClipboardPlusOutline } from '@mdi/js';
 import { podeGerarOsDaGarantia, cobrancaDaOS, ROTULOS_COBRANCA } from './SacFluxo';
 import { CampoMoeda } from './CampoMoeda';
+import type { Livre } from './LivreTipos';
 
 const fmtDtHr = (d: string) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
 const brl = (v: unknown) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 // `recolhida` (M6, 03/11/2026): a etapa já cumprida fica fechada, só com o título e o selo; um clique abre. Sem a propriedade a seção é a de sempre (aberta, sem seta).
-function Secao({ id, titulo, selo, children, recolhida }: any) {
+function Secao({ id, titulo, selo, children, recolhida }: Livre) {
   if (recolhida === undefined) return (
     <div className="acn-gar-secao" data-secao={id}>
       <div className="acn-gar-secao-cab"><div className="acn-pdp-rotulo">{titulo}</div>{selo}</div>
@@ -46,7 +47,7 @@ function Secao({ id, titulo, selo, children, recolhida }: any) {
 }
 
 /** A frase do apoio de cobertura (a garantia da OP contra o dia da falha). */
-function FraseApoio({ apoio }: any) {
+function FraseApoio({ apoio }: Livre) {
   if (!apoio) return null;
   if (apoio.erro) return <div className="acn-ajuda atencao">Não foi possível ler o prazo de garantia da OP ({apoio.erro}). Decida pelo contrato ou pela nota.</div>;
   if (apoio.situacao === 'sem_dados') {
@@ -61,7 +62,7 @@ function FraseApoio({ apoio }: any) {
 }
 
 // ─── Avaliação técnica ──────────────────────────────────────────────────────────────────────────────────────────
-function SecaoAvaliacao({ g, conduz, executar, ocupado, currentUser }: any) {
+function SecaoAvaliacao({ g, conduz, executar, ocupado, currentUser }: Livre) {
   const a = g.avaliacao;
   const [editando, setEditando] = useState(false);
   const [parecer, setParecer] = useState(a?.parecer || '');
@@ -115,11 +116,11 @@ function SecaoAvaliacao({ g, conduz, executar, ocupado, currentUser }: any) {
 }
 
 // ─── Fornecedor ──────────────────────────────────────────────────────────────────────────────────────────────────
-function SecaoFornecedor({ g, conduz, executar, ocupado, currentUser }: any) {
+function SecaoFornecedor({ g, conduz, executar, ocupado, currentUser }: Livre) {
   const f = g.fornecedor;
   const [editando, setEditando] = useState(false);
-  const [c, setC] = useState<any>({});
-  const mudar = (k: string, v: any) => setC((x: any) => ({ ...x, [k]: v }));
+  const [c, setC] = useState<Livre>({});
+  const mudar = (k: string, v: unknown) => setC((x: Livre) => ({ ...x, [k]: v }));
   const abrir = () => {
     setC(f ? { modo: f.modo, nome: f.nome || '', protocolo: f.protocolo || '', consultado_em: f.consultado_em || hojeISO(), prazo_resposta: f.prazo_resposta || '', resposta: f.resposta || '', decisao: f.decisao || '', resposta_em: f.resposta_em || '', dispensa: f.dispensa || '' }
       : { modo: 'consulta', nome: '', protocolo: '', consultado_em: hojeISO(), prazo_resposta: '', resposta: '', decisao: '', resposta_em: '', dispensa: '' });
@@ -185,16 +186,16 @@ function SecaoFornecedor({ g, conduz, executar, ocupado, currentUser }: any) {
 }
 
 // ─── Quem executa ──────────────────────────────────────────────────────────────────────────────────────────────
-function SecaoExecucao({ g, conduz, executar, ocupado, currentUser }: any) {
+function SecaoExecucao({ g, conduz, executar, ocupado, currentUser }: Livre) {
   const e = g.execucao;
   const [editando, setEditando] = useState(false);
   const [tipo, setTipo] = useState('propria');
-  const [tecnicos, setTecnicos] = useState<any[]>([]);
+  const [tecnicos, setTecnicos] = useState<Livre[]>([]);
   const [novo, setNovo] = useState('');
   const [terceiro, setTerceiro] = useState('');
   const [custo, setCusto] = useState('');
   const abrir = () => {
-    setTipo(e?.tipo || 'propria'); setTecnicos((e?.tecnicos || []).map((t: any) => ({ ...t }))); setNovo('');
+    setTipo(e?.tipo || 'propria'); setTecnicos((e?.tecnicos || []).map((t: Livre) => ({ ...t }))); setNovo('');
     setTerceiro(e?.terceiro?.nome || ''); setCusto(e?.terceiro?.custo_previsto != null ? String(e.terceiro.custo_previsto).replace('.', ',') : ''); setEditando(true);
   };
   const salvar = async () => {
@@ -207,7 +208,7 @@ function SecaoExecucao({ g, conduz, executar, ocupado, currentUser }: any) {
     <Secao id="execucao" recolhida={!!e} titulo="Quem executa" selo={e ? <Selo familia="info" ponto={false}>{e.tipo === 'propria' ? 'Equipe própria' : 'Terceiro'}</Selo> : <Selo familia="neutro" ponto={false}>Não definido</Selo>}>
       {!g.avaliacao && <div className="acn-ajuda">Sem a avaliação técnica o atendimento não segue: registre-a primeiro.</div>}
       {g.avaliacao && e && !editando && (e.tipo === 'propria'
-        ? <div>Técnicos: {(e.tecnicos || []).map((t: any) => t.nome).join(', ')}</div>
+        ? <div>Técnicos: {(e.tecnicos || []).map((t: Livre) => t.nome).join(', ')}</div>
         : <div>{e.terceiro?.nome}{e.terceiro?.custo_previsto != null ? <span className="acn-ajuda"> — custo previsto {brl(e.terceiro.custo_previsto)}</span> : <span className="acn-ajuda"> — custo ainda não informado</span>}</div>)}
       {editando && (
         <div className="acn-dev-form">
@@ -244,7 +245,7 @@ function SecaoExecucao({ g, conduz, executar, ocupado, currentUser }: any) {
 }
 
 // ─── Pedido de peça ao Compras ────────────────────────────────────────────────────────────────────────────────────
-function SecaoPecas({ g, conduz, executar, ocupado, currentUser }: any) {
+function SecaoPecas({ g, conduz, executar, ocupado, currentUser }: Livre) {
   const [abrindo, setAbrindo] = useState(false);
   const trava = podePedirPeca(g);
   const pedidos = g.pedidos_compra || [];
@@ -253,7 +254,7 @@ function SecaoPecas({ g, conduz, executar, ocupado, currentUser }: any) {
     `Garantia ${g.numero} — ${g.cliente_nome} — ${g.veiculo_nome}${g.placa ? ' ' + g.placa : ''}`,
     f?.modo === 'consulta' ? `Fornecedor ${f.nome}${f.protocolo ? ` (protocolo ${f.protocolo})` : ''}: ${DECISOES_FORNECEDOR[f.decisao] || 'sem resposta'}` : f?.modo === 'dispensa' ? 'Consulta ao fornecedor dispensada' : '',
   ].filter(Boolean).join('\n');
-  const registrar = async (r: any) => {
+  const registrar = async (r: Livre) => {
     const x = await executar((gg: any, agora: string) => registrarPedidoDePeca(gg, currentUser, { pedido_id: r.id, numero_pedido: r.numero_pedido, titulo: `Peça em garantia — ${g.numero}` }, agora));
     // o pedido já nasceu no Compras: se a ficha não gravou, a pessoa precisa saber o número para não pedir outro
     if (!x) alert(`Não foi possível registrar o pedido na ficha, mas ele JÁ FOI aberto no Compras: ${r.numero_pedido}. Não abra outro; avise a gerência para ligar o pedido ao atendimento.`);
@@ -261,7 +262,7 @@ function SecaoPecas({ g, conduz, executar, ocupado, currentUser }: any) {
   return (
     <Secao id="pecas" titulo="Compra de peça (reposição)" selo={pedidos.length ? <Selo familia="info" ponto={false}>{pedidos.length} pedido{pedidos.length === 1 ? '' : 's'}</Selo> : null}>
       {pedidos.length === 0 && <div className="acn-ajuda">Nenhum pedido de peça aberto por este atendimento.</div>}
-      {pedidos.map((p: any) => <div key={p.id} className="acn-gar-pedido"><strong>{p.numero}</strong> <span className="acn-ajuda">{p.por}, {fmtDtHr(p.em)}</span></div>)}
+      {pedidos.map((p: Livre) => <div key={p.id} className="acn-gar-pedido"><strong>{p.numero}</strong> <span className="acn-ajuda">{p.por}, {fmtDtHr(p.em)}</span></div>)}
       {conduz && (
         <div>
           <Botao pequeno icone={mdiCartOutline} disabled={!trava.ok || ocupado} title={trava.ok ? undefined : trava.motivo} onClick={() => setAbrindo(true)}>Pedir peça ao Compras</Botao>
@@ -279,7 +280,7 @@ function SecaoPecas({ g, conduz, executar, ocupado, currentUser }: any) {
 }
 
 // Projeto de origem no Desenvolvimento (22/10/2026): o que a Engenharia deixou para a Garantia e o pedido de mudança no projeto; as regras estão em GarantiaDesenvolvimento.ts
-function SecaoProjeto({ g, currentUser, executar, ocupado }: any) {
+function SecaoProjeto({ g, currentUser, executar, ocupado }: Livre) {
   return (
     <Secao id="projeto" titulo="Projeto de origem (Desenvolvimento)">
       <ProjetoDeOrigem g={g} currentUser={currentUser} executar={executar} ocupado={ocupado} />
@@ -290,13 +291,13 @@ function SecaoProjeto({ g, currentUser, executar, ocupado }: any) {
 // ─── Ordens de serviço desta garantia (S1 do PLANO_SAC_FLUXO.md, 27/10/2026) ─────────────────────────────────────────────────────────────────
 // A ficha é a porta de entrada da OS de garantia: aqui aparecem as OS de execução já geradas (com a etapa de cada uma) e o botão que abre a Nova OS do SAC já preenchida com os dados da ficha.
 // O botão só existe onde a aba Garantia está dentro do SAC (`onGerarOS`); quem vê só a Garantia, sem a aba SAC, não abre OS.
-function SecaoOrdens({ g, currentUser, onGerarOS }: any) {
+function SecaoOrdens({ g, currentUser, onGerarOS }: Livre) {
   const [ordens, setOrdens] = useState<any[] | null>(null);
   const [erro, setErro] = useState('');
   useEffect(() => {
     let vivo = true;
     supabase.from('sac_ordens_servico').select('id,numero_os,status,cobranca,tipo_servico,data_abertura,equipamento_nome').eq('garantia_id', g.id).order('data_abertura', { ascending: true })
-      .then(({ data, error }: any) => { if (!vivo) return; if (error) { setErro(error.message); setOrdens([]); } else { setErro(''); setOrdens(data || []); } });
+      .then(({ data, error }: Livre) => { if (!vivo) return; if (error) { setErro(error.message); setOrdens([]); } else { setErro(''); setOrdens(data || []); } });
     return () => { vivo = false; };
   }, [g.id, g.atualizado_em]);
   const pode = podeGerarOsDaGarantia(g, currentUser);
@@ -320,7 +321,7 @@ function SecaoOrdens({ g, currentUser, onGerarOS }: any) {
   );
 }
 
-export function SecoesGarantia({ g, currentUser, executar, ocupado, onGerarOS }: any) {
+export function SecoesGarantia({ g, currentUser, executar, ocupado, onGerarOS }: Livre) {
   const conduz = g.situacao === 'aberto' && podeConduzirGarantia(g, currentUser);
   const comum = { g, conduz, executar, ocupado, currentUser };
   // G3: fora da garantia o atendimento não segue sem o alinhamento aceito pelo cliente e a autorização da direção; "a confirmar" não trava, mas avisa

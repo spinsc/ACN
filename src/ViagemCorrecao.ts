@@ -8,10 +8,11 @@
 // A regra olha o que está GRAVADO (`salvo`), nunca o que está na tela: digitar o primeiro valor não conta como correção.
 // ─────────────────────────────────────────────────────────────────────────────
 import { fmtReais } from './ViagemCalculo';
+import type { Livre } from './LivreTipos';
 
 const ITENS_DO_CUSTO = ['combustivel', 'pedagios', 'hospedagem', 'alimentacao', 'outros'];
 const NOME_DO_ITEM: Record<string, string> = { combustivel: 'combustível', pedagios: 'pedágios', hospedagem: 'hospedagem', alimentacao: 'alimentação', outros: 'outros' };
-const lancado = (x: any) => x !== null && x !== undefined && x !== '';
+const lancado = (x: unknown) => x !== null && x !== undefined && x !== '';
 
 export type GrupoDoFinanceiro = 'verba' | 'pedagio' | 'hotel' | 'custo_real';
 /** Os grupos de campos do Financeiro, com o texto que o pedido de motivo e o histórico usam e as colunas de cada um. */
@@ -23,7 +24,7 @@ export const GRUPOS_DO_FINANCEIRO: Record<GrupoDoFinanceiro, { rotulo: string; c
 };
 
 /** O grupo já tem valor GRAVADO? Viagem sem id (ainda não salva) nunca tem. */
-export function grupoPreenchido(grupo: GrupoDoFinanceiro, salvo: any): boolean {
+export function grupoPreenchido(grupo: GrupoDoFinanceiro, salvo: Livre): boolean {
   if (!salvo?.id) return false;
   if (grupo === 'verba') return lancado(salvo.verba_total);
   if (grupo === 'pedagio') return !!salvo.pedagio_modo;
@@ -46,7 +47,7 @@ export function textoDoGrupo(grupo: GrupoDoFinanceiro, v: any): string {
   return [...itens, obs ? `obs.: ${obs}` : ''].filter(Boolean).join(', ') || 'vazio';
 }
 
-const aparado = (x: any) => String(x ?? '').trim();
+const aparado = (x: unknown) => String(x ?? '').trim();
 /** O valor numérico de um item do custo real; vazio é `null` (apagar o valor também é mudar). */
 const numeroDoItem = (x: unknown) => (lancado(x) ? Number(x) : null);
 

@@ -3,26 +3,27 @@
 import React from 'react';
 import { Selo } from './Interface';
 import { rotuloDoPeriodo, corDoTipo } from './TerceirosFluxo';
+import type { Livre } from './LivreTipos';
 
 const PARTES_DA_DATA = /^(\d{4})-(\d{2})-(\d{2})/;
 
 /** "2026-11-25" → "25/11" ("—" se não for data). */
-export const diaCurto = (iso: any): string => { const m = PARTES_DA_DATA.exec(String(iso || '')); return m ? `${m[3]}/${m[2]}` : '—'; };
+export const diaCurto = (iso: unknown): string => { const m = PARTES_DA_DATA.exec(String(iso || '')); return m ? `${m[3]}/${m[2]}` : '—'; };
 /** "2026-11-25" → "25/11/2026". */
-export const diaCompleto = (iso: any): string => { const m = PARTES_DA_DATA.exec(String(iso || '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : '—'; };
+export const diaCompleto = (iso: unknown): string => { const m = PARTES_DA_DATA.exec(String(iso || '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : '—'; };
 /** Um INSTANTE (timestamptz do banco) no relógio de quem olha: "22/11/2026 14:05". */
-export const momentoBR = (iso: any): string => {
+export const momentoBR = (iso: string): string => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 /** O DIA (no relógio de quem olha) de um instante: "22/11". */
-export const diaDoInstante = (iso: any): string => {
+export const diaDoInstante = (iso: string): string => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 };
 
 /** O dia que importa em cada situação, em palavras: o pedido quer, está marcado, foi feito, foi cancelado. */
-export function textoDoDia(s: any): string {
+export function textoDoDia(s: Livre): string {
   if (s.status === 'agendado') return s.data_agendada ? `${diaCurto(s.data_agendada)} · ${rotuloDoPeriodo(s.periodo).toLowerCase()}` : 'Sem data';
   if (s.status === 'realizado') return s.data_realizada ? `Feito em ${diaCurto(s.data_realizada)}` : 'Realizado';
   if (s.status === 'cancelado') return s.cancelado_em ? `Cancelado em ${diaDoInstante(s.cancelado_em)}` : 'Cancelado';
@@ -41,7 +42,7 @@ export function SelosDoServico({ selos }: { selos: { id: string; rotulo: string;
 }
 
 /** Junta os selos de vários serviços (o cartão de grupo): o mesmo selo uma vez só, com a contagem quando não é de todos. */
-export function juntarSelos(listas: { id: string; rotulo: string; familia: any; title?: string }[][]): { id: string; rotulo: string; familia: any; title?: string }[] {
+export function juntarSelos(listas: { id: string; rotulo: string; familia: unknown; title?: string }[][]): { id: string; rotulo: string; familia: any; title?: string }[] {
   const por = new Map<string, any>();
   for (const l of listas) {
     for (const s of l) {

@@ -3,6 +3,7 @@
 // Princípio decidido com o usuário em 27/11/2026: o motor nunca chuta. "Sem regra", "regra contraditória" e "faltam dados" são RESPOSTAS, nunca um valor inventado; e a regra que a contabilidade
 // ainda não confirmou vem marcada, porque não vale para emitir. A conta de conflito é a MESMA da função do banco `fiscal_regras_conflitos` (o banco não confia na tela).
 import { soDigitos } from './FiscalRegras.ts';
+import type { Livre } from './LivreTipos';
 
 export type CampoDaCondicao = 'emitente' | 'tipo_operacao' | 'destino' | 'tipo_orgao' | 'indicador_ie' | 'ncm_prefixo' | 'origem_fiscal' | 'monofasico';
 
@@ -29,13 +30,13 @@ const ROTULO_DO_DESTINO: Record<string, string> = Object.fromEntries(OPCOES_DEST
 const ROTULO_DO_ORGAO: Record<string, string> = { nenhum: 'Não é órgão público', estadual_sc: 'Órgão estadual de SC', estadual_outro: 'Órgão estadual de outro estado', municipal: 'Órgão municipal', federal: 'Órgão federal' };
 const ROTULO_DA_IE: Record<string, string> = { contribuinte: 'Contribuinte do ICMS', isento: 'Contribuinte isento', nao_contribuinte: 'Não contribuinte' };
 
-const vazio = (v: any) => v === null || v === undefined || v === '';
+const vazio = (v: unknown) => v === null || v === undefined || v === '';
 /** O valor da condição, ou null quando a regra diz "qualquer". */
 export const condicao = (r: any, c: CampoDaCondicao): string | null => (vazio(r?.[c]) ? null : String(r[c]));
 const mesmo = (a: string, b: string) => a === b;
 
 /** As duas regras podem valer ao mesmo tempo? (em cada condição, uma é "qualquer" ou as duas dizem o mesmo; no NCM, um prefixo contém o outro) */
-export function compativeis(a: any, b: any): boolean {
+export function compativeis(a: unknown, b: unknown): boolean {
   for (const c of CAMPOS) {
     const va = condicao(a, c), vb = condicao(b, c);
     if (va === null || vb === null) continue;
@@ -45,7 +46,7 @@ export function compativeis(a: any, b: any): boolean {
 }
 
 /** `a` contém todas as condições de `b` (a é pelo menos tão específica quanto b). */
-export function refina(a: any, b: any): boolean {
+export function refina(a: unknown, b: unknown): boolean {
   for (const c of CAMPOS) {
     const vb = condicao(b, c);
     if (vb === null) continue;
@@ -56,25 +57,25 @@ export function refina(a: any, b: any): boolean {
   return true;
 }
 /** `a` é MAIS específica que `b`: contém as condições de b e mais alguma. */
-export const maisEspecifica = (a: any, b: any): boolean => refina(a, b) && !refina(b, a);
+export const maisEspecifica = (a: unknown, b: unknown): boolean => refina(a, b) && !refina(b, a);
 
-export const especificidade = (r: any): number => CAMPOS.filter(c => condicao(r, c) !== null).length;
+export const especificidade = (r: unknown): number => CAMPOS.filter(c => condicao(r, c) !== null).length;
 
-const textoOuVazio = (v: any) => String(v ?? '').trim();
-const numeroOuNulo = (v: any) => (vazio(v) ? null : Number(v));
+const textoOuVazio = (v: unknown) => String(v ?? '').trim();
+const numeroOuNulo = (v: unknown) => (vazio(v) ? null : Number(v));
 /** O que a regra manda é igual? (resultado igual em regras que se sobrepõem não faz mal) */
-export function mesmoResultado(a: any, b: any): boolean {
+export function mesmoResultado(a: Livre, b: Livre): boolean {
   return a.cfop === b.cfop && a.cst_csosn === b.cst_csosn && numeroOuNulo(a.aliquota_icms_pct) === numeroOuNulo(b.aliquota_icms_pct)
     && textoOuVazio(a.cbenef) === textoOuVazio(b.cbenef) && textoOuVazio(a.informacao_complementar) === textoOuVazio(b.informacao_complementar)
     && !!a.exige_nota_referenciada === !!b.exige_nota_referenciada;
 }
 
 /** A chave das condições (duas regras com a mesma chave são a mesma situação escrita duas vezes). */
-export const chaveDasCondicoes = (r: any): string => CAMPOS.map(c => condicao(r, c) ?? '').join('|');
+export const chaveDasCondicoes = (r: unknown): string => CAMPOS.map(c => condicao(r, c) ?? '').join('|');
 
 /** Pares de regras que valem juntas, nenhuma é mais específica que a outra e mandam coisas diferentes. */
-export function conflitosDaVersao(regras: any[]): { a: any; b: any }[] {
-  const pares: { a: any; b: any }[] = [];
+export function conflitosDaVersao(regras: Livre[]): { a: any; b: any }[] {
+  const pares: { a: unknown; b: unknown }[] = [];
   for (let i = 0; i < regras.length; i++) for (let j = i + 1; j < regras.length; j++) {
     const a = regras[i], b = regras[j];
     if (compativeis(a, b) && !refina(a, b) && !refina(b, a) && !mesmoResultado(a, b)) pares.push({ a, b });
@@ -83,7 +84,7 @@ export function conflitosDaVersao(regras: any[]): { a: any; b: any }[] {
 }
 
 /** O que falta resolver para a versão poder ser aprovada (a mesma exigência do banco; vazio = pode). */
-export function problemasParaAprovar(regras: any[]): string[] {
+export function problemasParaAprovar(regras: Livre[]): string[] {
   const p: string[] = [];
   if (!regras.length) { p.push('A versão não tem nenhuma regra.'); return p; }
   const naoConfirmadas = regras.filter(r => !r.confirmada);
@@ -105,7 +106,7 @@ export const FORM_DA_REGRA_VAZIO: FormDaRegra = {
   rotulo: '', emitente: '', tipo_operacao: '', destino: '', tipo_orgao: '', indicador_ie: '', ncm_prefixo: '', origem_fiscal: '', monofasico: '',
   cfop: '', cst_csosn: '', aliquota_icms_pct: '', cbenef: '', informacao_complementar: '', exige_nota_referenciada: false, confirmada: false, fonte: '', observacao: '',
 };
-export function formDaRegra(l: any): FormDaRegra {
+export function formDaRegra(l: Livre): FormDaRegra {
   if (!l) return { ...FORM_DA_REGRA_VAZIO };
   return {
     rotulo: l.rotulo ?? '', emitente: l.emitente ?? '', tipo_operacao: l.tipo_operacao ?? '', destino: l.destino ?? '', tipo_orgao: l.tipo_orgao ?? '', indicador_ie: l.indicador_ie ?? '',
@@ -143,7 +144,7 @@ export function regraParaGravar(f: FormDaRegra, versaoId: string) {
 }
 
 /** "Dentro do estado · venda de mercadoria · NCM 8512…" — as condições da regra em frase, para a lista. */
-export function resumoDasCondicoes(r: any, nomeDaOperacao?: (id: string) => string): string[] {
+export function resumoDasCondicoes(r: unknown, nomeDaOperacao?: (id: string) => string): string[] {
   const partes: string[] = [];
   const e = condicao(r, 'emitente'); if (e) partes.push(`Empresa ${e}`);
   const o = condicao(r, 'tipo_operacao'); if (o) partes.push(nomeDaOperacao ? nomeDaOperacao(o) : o);
@@ -163,8 +164,8 @@ export type ContextoDaRegra = {
 };
 export type EscolhaDaRegra = {
   situacao: 'achou' | 'sem_regra' | 'conflito' | 'faltam_dados';
-  regra: any | null;
-  candidatas: any[];                 // as regras que valem para o contexto (mais de uma só no conflito)
+  regra: Livre | null;
+  candidatas: Livre[];                 // as regras que valem para o contexto (mais de uma só no conflito)
   faltam: CampoDaCondicao[];         // o que o contexto não diz e poderia mudar a resposta
   confirmada: boolean;               // a regra escolhida está confirmada pela contabilidade (se não, não vale para emitir)
   porque: string;
@@ -172,7 +173,7 @@ export type EscolhaDaRegra = {
 
 /** Como o contexto diz o valor da condição: texto, ou null quando não se sabe. */
 function valorDoContexto(ctx: ContextoDaRegra, c: CampoDaCondicao): string | null {
-  const bruto = c === 'ncm_prefixo' ? ctx.ncm : (ctx as any)[c];
+  const bruto = c === 'ncm_prefixo' ? ctx.ncm : (ctx)[c];
   if (vazio(bruto)) return null;
   if (c === 'ncm_prefixo') { const d = soDigitos(bruto); return d || null; }
   if (c === 'monofasico') return bruto === true || bruto === 'true' || bruto === 'sim' ? 'true' : bruto === false || bruto === 'false' || bruto === 'nao' ? 'false' : null;
@@ -186,9 +187,9 @@ function valorDoContexto(ctx: ContextoDaRegra, c: CampoDaCondicao): string | nul
  *  - `conflito`: duas regras valem, nenhuma é mais específica e mandam coisas diferentes;
  *  - `sem_regra`: nenhuma regra serve (a contabilidade ainda não disse o que fazer nesta situação).
  */
-export function escolherRegra(ctx: ContextoDaRegra, regras: any[]): EscolhaDaRegra {
-  const casam: any[] = [];
-  const possiveis: { r: any; faltam: CampoDaCondicao[] }[] = [];
+export function escolherRegra(ctx: ContextoDaRegra, regras: Livre[]): EscolhaDaRegra {
+  const casam: Livre[] = [];
+  const possiveis: { r: unknown; faltam: CampoDaCondicao[] }[] = [];
   for (const r of regras) {
     let nao = false; const faltam: CampoDaCondicao[] = [];
     for (const c of CAMPOS) {
@@ -230,11 +231,11 @@ export function escolherRegra(ctx: ContextoDaRegra, regras: any[]): EscolhaDaReg
 }
 
 // ── O que mudou entre duas versões ──
-export type MudancaDeRegra = { tipo: 'nova' | 'tirada' | 'mudou'; regra: any; antes?: any; campos?: string[] };
+export type MudancaDeRegra = { tipo: 'nova' | 'tirada' | 'mudou'; regra: Livre; antes?: unknown; campos?: string[] };
 const CAMPOS_DO_RESULTADO: [string, string][] = [['rotulo', 'nome'], ['cfop', 'CFOP'], ['cst_csosn', 'CST/CSOSN'], ['aliquota_icms_pct', 'alíquota'], ['cbenef', 'cBenef'], ['informacao_complementar', 'informação complementar'], ['exige_nota_referenciada', 'exige nota referenciada'], ['confirmada', 'confirmação'], ['fonte', 'fonte']];
-const igualCampo = (k: string, a: any, b: any) => (k === 'aliquota_icms_pct' ? numeroOuNulo(a) === numeroOuNulo(b) : k === 'exige_nota_referenciada' || k === 'confirmada' ? !!a === !!b : textoOuVazio(a) === textoOuVazio(b));
+const igualCampo = (k: string, a: unknown, b: unknown) => (k === 'aliquota_icms_pct' ? numeroOuNulo(a) === numeroOuNulo(b) : k === 'exige_nota_referenciada' || k === 'confirmada' ? !!a === !!b : textoOuVazio(a) === textoOuVazio(b));
 /** As regras de `novas` comparadas com as de `antigas`, casando pela chave das condições. */
-export function compararVersoes(antigas: any[], novas: any[]): MudancaDeRegra[] {
+export function compararVersoes(antigas: Livre[], novas: Livre[]): MudancaDeRegra[] {
   const antes = new Map(antigas.map(r => [chaveDasCondicoes(r), r]));
   const agora = new Map(novas.map(r => [chaveDasCondicoes(r), r]));
   const lista: MudancaDeRegra[] = [];

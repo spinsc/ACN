@@ -23,13 +23,14 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { normalizarBusca } from './SearchUtils';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Faixa, Selo } from './Interface';
+import type { Livre } from './LivreTipos';
 
 const TABELA = 'compras_departamentos';
 const VAZIO = { nome: '', gestor_id: '', gestor_nome: '' };
 
 export function PainelDepartamentosCompras() {
-  const [departamentos, setDepartamentos] = useState<any[]>([]);
-  const [usuarios, setUsuarios] = useState<any[]>([]);
+  const [departamentos, setDepartamentos] = useState<Livre[]>([]);
+  const [usuarios, setUsuarios] = useState<Livre[]>([]);
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
   const [form, setForm] = useState({ ...VAZIO });
@@ -53,10 +54,10 @@ export function PainelDepartamentosCompras() {
   useEffect(() => { ler(); }, [ler]);
 
   const travado = !!erro || !lido || ocupado;
-  const gestorAtivo = (id: any) => usuarios.some((u: any) => String(u.id) === String(id));
+  const gestorAtivo = (id: unknown) => usuarios.some((u: Livre) => String(u.id) === String(id));
 
   const abrirNovo = () => { setForm({ ...VAZIO }); setEditando(null); setShowForm(true); };
-  const abrirEdicao = (d: any) => { setForm({ nome: d.nome, gestor_id: d.gestor_id, gestor_nome: d.gestor_nome }); setEditando(d); setShowForm(true); };
+  const abrirEdicao = (d: Livre) => { setForm({ nome: d.nome, gestor_id: d.gestor_id, gestor_nome: d.gestor_nome }); setEditando(d); setShowForm(true); };
   const fechar = () => { setForm({ ...VAZIO }); setEditando(null); setShowForm(false); };
 
   const salvar = async () => {
@@ -77,7 +78,7 @@ export function PainelDepartamentosCompras() {
       }
       mostrarAviso(editando ? `Departamento "${nome}" atualizado.` : `Departamento "${nome}" criado.`, 'ok');
       fechar();
-    } catch (e: any) {
+    } catch (e: unknown) {
       mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro');
     } finally {
       await ler();
@@ -85,7 +86,7 @@ export function PainelDepartamentosCompras() {
     }
   };
 
-  const mudarAtivo = async (d: any) => {
+  const mudarAtivo = async (d: Livre) => {
     if (trava.current || erro || !lido) return;
     trava.current = true;   // vale já para a pergunta: dois cliques seguidos não abrem duas perguntas
     if (d.ativo && !await confirmar(`Desativar "${d.nome}"?\nOs pedidos de compra ligados a este departamento que ainda não passaram pela aprovação do gestor (${d.gestor_nome}) deixam de pedi-la, e o departamento some da escolha. Dá para reativar depois.`)) { trava.current = false; return; }
@@ -93,7 +94,7 @@ export function PainelDepartamentosCompras() {
     try {
       const { error, data } = await supabase.from(TABELA).update({ ativo: !d.ativo }).eq('id', d.id).select('id');
       if (error || (data || []).length === 0) mostrarAviso(`Não foi possível ${d.ativo ? 'desativar' : 'ativar'} "${d.nome}": ${error ? explicarErroDoBanco(error) : 'o banco não aplicou a mudança (você não tem permissão ou o departamento mudou)'}.`, 'erro');
-    } catch (e: any) {
+    } catch (e: unknown) {
       mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro');
     } finally {
       await ler();

@@ -13,6 +13,7 @@ import {
 } from './GarantiaModelo';
 import type { FichaG, ItemG } from './GarantiaDominio';
 import type { UsuarioParcial } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 /** Quem vê o relatório: a gerência e o Admin. */
 export const podeVerRelatorioGarantia = (u: UsuarioParcial) => ehGerenteG(u);
@@ -31,7 +32,7 @@ export const dataBR = (d: unknown) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exe
 export const reais = (v: unknown) => `R$ ${(Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const horasBR = (h: number) => `${String(Math.round(h * 100) / 100).replace('.', ',')} h`;
 const r2 = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
-const lista = (v: any) => (Array.isArray(v) ? v : []);
+const lista = (v: unknown) => (Array.isArray(v) ? v : []);
 
 /**
  * O modelo do relatório. `fichas` = todos os atendimentos; `qualquerDia` = um dia da semana escolhida; `hoje` = AAAA-MM-DD.
@@ -42,7 +43,7 @@ export function montarRelatorio(fichas: FichaG[], qualquerDia: string, hoje: str
   const naSemana = (d: string) => !!d && d >= inicio && d <= fim;
   const todas = lista(fichas);
   const doEvento = (e: any) => diaLocalDoCarimbo(e?.em);
-  const eventosDaSemana = (g: any) => lista(g.historico).filter((e: any) => naSemana(doEvento(e)));
+  const eventosDaSemana = (g: Livre) => lista(g.historico).filter((e: unknown) => naSemana(doEvento(e)));
 
   const abertosNaSemana = todas.filter(g => naSemana(diaLocalDoCarimbo(g.criado_em)));
   const encerradosNaSemana = todas.filter(g => g.situacao === 'encerrado' && naSemana(diaLocalDoCarimbo(g.encerramento?.em)));
@@ -66,7 +67,7 @@ export function montarRelatorio(fichas: FichaG[], qualquerDia: string, hoje: str
   const custoDe = (g: FichaG) => totaisDeCustos(g);
   const custoConsiderado = r2(movimentados.filter(g => g.situacao !== 'cancelado').reduce((s, g) => s + custoDe(g).considerado, 0));
   const custoEmpresa = r2(movimentados.filter(g => g.situacao !== 'cancelado').reduce((s, g) => s + custoDe(g).porPagador.empresa, 0));
-  const horasDaFicha = (g: any) => r2(lista(g.apontamentos).reduce((s: number, a: any) => s + Number(a.horas || 0), 0));
+  const horasDaFicha = (g: Livre) => r2(lista(g.apontamentos).reduce((s: number, a: Livre) => s + Number(a.horas || 0), 0));
   const etapaTxt = (g: any) => (g.situacao === 'aberto' ? ROTULOS_ETAPA_GARANTIA[etapaDaGarantia(g)] : '—');
   const ultimo = (g: FichaG) => { const u = ultimaMovimentacao(g); return u.evento ? `${fraseDoEvento(u.evento)} (${dataBR(u.dia)})` : dataBR(u.dia); };
 

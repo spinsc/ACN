@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { paresDoDia, situacaoDoDia, paraMinutos, paraTexto, extrasDoMes, ehFimDeSemana, ultimoDiaDoMes } from './PontoSecullum';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export type Familia = 'ok' | 'erro' | 'atencao' | 'info' | 'neutro' | 'marca';
 
@@ -26,7 +27,7 @@ export const TIPO_DE_OCORRENCIA = Object.fromEntries(TIPOS_DE_OCORRENCIA.map(t =
 export type Ocorrencia = { rhId: string; dia: string; tipo: string; detalhe: string };
 
 /** O que o RH precisa ver num dia. Só dias que já passaram: o dia de hoje ainda não acabou (a Secullum o conta como falta antes de a pessoa bater). */
-export function ocorrenciasDoDia(rhId: string, dia: string, valores: any, hoje: string): Ocorrencia[] {
+export function ocorrenciasDoDia(rhId: string, dia: string, valores: Livre, hoje: string): Ocorrencia[] {
   if (dia >= hoje) return [];
   const v = valores || {};
   const lista: Ocorrencia[] = [];
@@ -44,7 +45,7 @@ export function ocorrenciasDoDia(rhId: string, dia: string, valores: any, hoje: 
 }
 
 /** As ocorrências de todos: `dias` é a lista de linhas de `ponto_dias` ({ rh_id, dia, valores }). Mais novas primeiro, depois por pessoa. */
-export function ocorrenciasDoMes(dias: any[], hoje: string): Ocorrencia[] {
+export function ocorrenciasDoMes(dias: Livre[], hoje: string): Ocorrencia[] {
   const todas: Ocorrencia[] = [];
   for (const d of dias || []) todas.push(...ocorrenciasDoDia(String(d.rh_id), String(d.dia).slice(0, 10), d.valores, hoje));
   return todas.sort((a, b) => b.dia.localeCompare(a.dia) || a.rhId.localeCompare(b.rhId));
@@ -83,7 +84,7 @@ export function celulaDoDia(dia: string, valores: any, hoje: string): Celula {
 }
 
 /** Quantos dias a pessoa trabalhou (teve batida) e quantos dias passados ainda têm problema. */
-export function diasDaPessoa(dias: { dia: string; valores: any }[], hoje: string): { trabalhados: number; comProblema: number; comExtra: number } {
+export function diasDaPessoa(dias: { dia: string; valores: unknown }[], hoje: string): { trabalhados: number; comProblema: number; comExtra: number } {
   let trabalhados = 0, comProblema = 0, comExtra = 0;
   for (const d of dias || []) {
     const dia = String(d.dia).slice(0, 10), v = d.valores || {};
@@ -96,21 +97,21 @@ export function diasDaPessoa(dias: { dia: string; valores: any }[], hoje: string
 
 // ── 3. O pareamento ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const soDigitos = (s: unknown) => String(s ?? '').replace(/\D/g, '');
-export const semAcento = (s: any) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+export const semAcento = (s: unknown) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 /** "123.456.789-01" → "***.456.789-**" (o mesmo disfarce que a função de servidor usa para os CPFs da Secullum, para dar para comparar os dois lados). */
-export function cpfMascarado(cpf: any): string {
+export function cpfMascarado(cpf: unknown): string {
   const d = soDigitos(cpf);
   return d.length === 11 ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : (d ? '(CPF incompleto)' : '(sem CPF)');
 }
-export const cpfValido = (cpf: any): boolean => soDigitos(cpf).length === 11;
+export const cpfValido = (cpf: unknown): boolean => soDigitos(cpf).length === 11;
 
 /**
  * Quem deveria bater ponto na Secullum: CLT ativo cuja empresa cita a Detech (a mesma regra da função de servidor), menos quem o RH marcou "Não bate ponto"
  * na ficha (25/11/2026: sócio, diretoria e quem trabalha fora da escala; sem a marca eles apareciam para sempre na faixa "sem par na Secullum").
  * A função de servidor da Secullum não conhece a marca: quem existe lá segue lido, só deixa de contar como pendência nas telas e nos avisos.
  */
-export const deveBaterPonto = (p: any): boolean => !!p?.ativo && !p?.nao_bate_ponto && p?.tipo_colaborador === 'Funcionário' && /detech/i.test(String(p?.empresa || ''));
+export const deveBaterPonto = (p: Livre): boolean => !!p?.ativo && !p?.nao_bate_ponto && p?.tipo_colaborador === 'Funcionário' && /detech/i.test(String(p?.empresa || ''));
 
 /**
  * O possível par, na Secullum, de quem o CPF não achou: um cadastro que só existe lá e tem o MESMO nome (sem acento) ou pelo menos dois nomes iguais.
@@ -156,9 +157,9 @@ export function ligacaoDoUsuario(rh: any, usuarios: any[]): LigacaoDoUsuario {
 }
 
 /** Os usuários que mais se parecem com a ficha (pelos nomes), para a lista de escolha começar pelos mais prováveis. */
-export function usuariosParecidos(rh: any, usuarios: any[]): any[] {
+export function usuariosParecidos(rh: Livre, usuarios: Livre[]): Livre[] {
   const a = semAcento(rh?.nome).split(' ').filter(t => t.length > 2);
-  const pontos = (u: any) => { const b = semAcento(u.nome).split(' '); return a.filter(t => b.includes(t)).length; };
+  const pontos = (u: Livre) => { const b = semAcento(u.nome).split(' '); return a.filter(t => b.includes(t)).length; };
   return [...(usuarios || [])].sort((x, y) => pontos(y) - pontos(x) || String(x.nome).localeCompare(String(y.nome), 'pt-BR'));
 }
 

@@ -15,16 +15,17 @@ import Icone from './Icone';
 import { mdiClose, mdiTruckOutline } from '@mdi/js';
 import { lerComplementos, pendenteDaRemessa, pendenteDaOp, chaveDoItemFaltando, erroDoComplemento, itensDoComplemento, erroDaDataDeEnvio, dataDaRemessa, saldoDeUnidades, textoDoQueFalta } from './Remessas';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
-const resumoItens = (itens: any) => (itens || []).map((i: any) => `${i.unidades} × ${i.nome}`).join(', ');
+const resumoItens = (itens: Livre) => (itens || []).map((i: Livre) => `${i.unidades} × ${i.nome}`).join(', ');
 
-export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser, modulo, onFechar, onGravado }: { opl?: any; remessas?: any; setor?: any; currentUser: UsuarioLogado; modulo?: any; onFechar: () => void; onGravado?: any }) {
-  const ativas = useMemo(() => (remessas || []).filter((r: any) => !r.cancelada), [remessas]);
-  const [complementos, setComplementos] = useState<any[]>([]);
+export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser, modulo, onFechar, onGravado }: { opl?: any; remessas?: Livre; setor?: any; currentUser: UsuarioLogado; modulo?: any; onFechar: () => void; onGravado?: any }) {
+  const ativas = useMemo(() => (remessas || []).filter((r: Livre) => !r.cancelada), [remessas]);
+  const [complementos, setComplementos] = useState<Livre[]>([]);
   const [erroLeitura, setErroLeitura] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [remessaId, setRemessaId] = useState('');
-  const [linhas, setLinhas] = useState<any[]>([]);
+  const [linhas, setLinhas] = useState<Livre[]>([]);
   const [form, setForm] = useState({ data_envio: hojeISO(), rastreio: '', nf_numero: '', observacoes: '' });
   const [salvando, setSalvando] = useState(false);
 
@@ -38,13 +39,13 @@ export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser
 
   // remessas que a janela mostra: as que ainda têm item por enviar e as que já têm complemento (para poder cancelar um complemento registrado por engano)
   const comPendencia = ativas.filter((r: unknown) => pendenteDaRemessa(r, complementos).length);
-  const selecionaveis = ativas.filter((r: any) => pendenteDaRemessa(r, complementos).length || complementos.some(c => c.remessa_id === r.id));
+  const selecionaveis = ativas.filter((r: Livre) => pendenteDaRemessa(r, complementos).length || complementos.some(c => c.remessa_id === r.id));
   // a remessa escolhida: a primeira que ainda tem pendência, até a pessoa trocar
   useEffect(() => {
     if (carregando) return;
-    if (!remessaId || !selecionaveis.some((r: any) => r.id === remessaId)) setRemessaId(comPendencia[0]?.id || selecionaveis[0]?.id || '');
+    if (!remessaId || !selecionaveis.some((r: Livre) => r.id === remessaId)) setRemessaId(comPendencia[0]?.id || selecionaveis[0]?.id || '');
   }, [carregando, complementos, remessas]);
-  const remessa = ativas.find((r: any) => r.id === remessaId) || null;
+  const remessa = ativas.find((r: Livre) => r.id === remessaId) || null;
   const pendente = remessa ? pendenteDaRemessa(remessa, complementos) : [];
   // as linhas de quantidade acompanham a remessa escolhida; já vêm com TUDO o que falta (o caso comum é mandar o resto de uma vez)
   useEffect(() => {
@@ -92,7 +93,7 @@ export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser
     onGravado && onGravado({ completa, restante: restaNaOp });
   };
 
-  const cancelar = async (c: any) => {
+  const cancelar = async (c: Livre) => {
     const motivo = await pedirTexto(`Motivo do cancelamento do complemento enviado em ${diaBR(c.data_envio)} (${resumoItens(c.itens)}):`);
     if (motivo === null) return;
     if (!String(motivo).trim()) { mostrarAviso('Escreva o motivo do cancelamento.', 'atencao'); return; }
@@ -122,7 +123,7 @@ export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser
             <div className="form-group">
               <label className="acn-label" htmlFor="comp-remessa">Complemento de qual remessa?</label>
               <select id="comp-remessa" className="acn-input" value={remessaId} onChange={e => setRemessaId(e.target.value)}>
-                {selecionaveis.map((r: any) => <option key={r.id} value={r.id}>Remessa {r.numero} · {diaBR(dataDaRemessa(r))}{pendenteDaRemessa(r, complementos).length ? ' · faltam: ' + textoDoQueFalta(pendenteDaRemessa(r, complementos)) : ' · completa'}</option>)}
+                {selecionaveis.map((r: Livre) => <option key={r.id} value={r.id}>Remessa {r.numero} · {diaBR(dataDaRemessa(r))}{pendenteDaRemessa(r, complementos).length ? ' · faltam: ' + textoDoQueFalta(pendenteDaRemessa(r, complementos)) : ' · completa'}</option>)}
               </select>
             </div>
           )}

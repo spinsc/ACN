@@ -19,13 +19,14 @@ import { CAMPOS_DESTINO, ajustarOpPeloFluxoDoGrupo, fluxoDaOp, ehUnidadeDeProduc
 import { cepParaGravar } from './Cep';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 /** Etapas em que a unidade ainda pode trocar de fluxo: nada foi separado nem produzido. Decidido com o usuário em 27/10/2026 ("até o Almoxarifado fechar o kit"). */
 export const STATUS_QUE_PERMITEM_TROCAR = ['Em Espera PCP', 'Devolvida PCP', 'Aguardando Almox'];
 
-const limpo = (v: any) => String(v ?? '').trim();
-const num = (v: any) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
-const moeda = (v: any) => num(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const limpo = (v: unknown) => String(v ?? '').trim();
+const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const moeda = (v: unknown) => num(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 /**
  * A unidade pode trocar de fluxo agora? Devolve o motivo em português quando não pode.
@@ -50,16 +51,16 @@ export function podeTrocarFluxo(op: Opl, { remessasAtivas = 0, erroRemessas = ''
 export const fluxosDeDestino = (op: Opl) => FLUXOS.filter(f => f.valor !== fluxoDaOp(op));
 
 /** A mão de obra que as outras unidades de produção do lote levam (sugestão para a unidade que volta à produção). Vazio quando nenhuma tem. */
-export function moSugerida(irmas: any[]): number | null {
+export function moSugerida(irmas: Livre[]): number | null {
   const com = (irmas || []).find(o => ehUnidadeDeProducao(o) && num(o.valor_mao_de_obra) > 0);
   return com ? num(com.valor_mao_de_obra) : null;
 }
 
 /** O destino e o frete que o formulário já traz preenchidos: o das irmãs que já estão no fluxo escolhido (mesmo destino do grupo) ou, na falta delas, o da própria unidade. */
-export function destinoInicial(op: Opl, irmas: any[], novoFluxo: string) {
+export function destinoInicial(op: Opl, irmas: Livre[], novoFluxo: string) {
   const irma = (irmas || []).find(o => fluxoDaOp(o) === novoFluxo && (limpo(o.destino_cidade) || limpo(o.destino_cep) || limpo(o.frete_responsavel)));
   const fonte = irma || op || {};
-  const d: any = destinoVazio();
+  const d: Livre = destinoVazio();
   for (const c of CAMPOS_DESTINO) d[c] = limpo(fonte[c]);
   d.frete_responsavel = fonte.frete_responsavel === 'CIF' || fonte.frete_responsavel === 'FOB' ? fonte.frete_responsavel : '';
   return d;
@@ -68,7 +69,7 @@ export function destinoInicial(op: Opl, irmas: any[], novoFluxo: string) {
 export type Perda = { campo: string; rotulo: string; texto: string };
 export type PlanoDaTroca = {
   erro?: string;                         // impede a troca (a frase diz o que falta)
-  patch: Record<string, any>;            // o que será gravado na OP
+  patch: Record<string, Livre>;            // o que será gravado na OP
   perde: Perda[];                        // o que a unidade tinha e fica em branco
   moQueSai: number;                      // R$ de mão de obra que sai com a unidade (soma das duas)
   avisos: string[];
@@ -83,7 +84,7 @@ export type PlanoDaTroca = {
  *  • o veículo obrigatório segue a configuração da Administração para o fluxo novo (`veiculoObrigatorio`).
  */
 export function planejarTroca({ op, irmas = [], novoFluxo, destino, moNova = null, veiculoObrigatorio = false }:
-  { op: Opl; irmas?: any[]; novoFluxo: string; destino?: any; moNova?: number | null; veiculoObrigatorio?: boolean }): PlanoDaTroca {
+  { op: Opl; irmas?: Livre[]; novoFluxo: string; destino?: Livre; moNova?: number | null; veiculoObrigatorio?: boolean }): PlanoDaTroca {
   const vazio = (erro: string): PlanoDaTroca => ({ erro, patch: {}, perde: [], moQueSai: 0, avisos: [] });
   const atual = fluxoDaOp(op);
   if (!novoFluxo || !FLUXOS.some(f => f.valor === novoFluxo)) return vazio('Escolha o novo fluxo da unidade.');
@@ -139,7 +140,7 @@ export function planejarTroca({ op, irmas = [], novoFluxo, destino, moNova = nul
     if (op?.frete_responsavel) perde.push({ campo: 'frete_responsavel', rotulo: 'Frete', texto: `frete ${op.frete_responsavel}` });
   }
 
-  if (op?.kit_conferencia?.linhas?.some?.((l: any) => limpo(l?.seriais))) {
+  if (op?.kit_conferencia?.linhas?.some?.((l: Livre) => limpo(l?.seriais))) {
     avisos.push('O Almoxarifado já salvou parte da separação (seriais) desta unidade; ela continua valendo.');
   }
   return { patch, perde, moQueSai, avisos };
@@ -189,6 +190,6 @@ export async function trocarFluxoDaUnidade({ op, plano, novoFluxo, motivo, usuar
       usuario_id: String(usuario?.id || ''), usuario_nome: usuario?.nome || 'Sistema', criado_em: agora,
     });
     r.notificados = await notificarEnvolvidosOp({ ref: op.opl, texto, assunto: 'Fluxo da unidade trocado', autorId: usuario?.id ? String(usuario.id) : null, autorNome: usuario?.nome || null });
-  } catch (e: any) { /* o histórico da OP já guarda a troca */ }
+  } catch (e: unknown) { /* o histórico da OP já guarda a troca */ }
   return r;
 }

@@ -4,20 +4,21 @@
 // perguntar "é a mesma pessoa?" e "quem está gravando?" sem montar isso à mão e sem depender de o nome ter ficado igual.
 import { normalizarBusca } from './SearchUtils';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 /** Quem está gravando: o ID para identificar e o nome (atual) para mostrar. Em "Ver como", é a pessoa vista (a mesma regra do banco, `uid_efetivo`). */
 export function quemFez(currentUser: UsuarioLogado): { id: string | null; nome: string } {
   return { id: currentUser?.id || null, nome: String(currentUser?.nome || '') };
 }
 
-const mesmoTexto = (a: any, b: any) => !!normalizarBusca(a) && normalizarBusca(a) === normalizarBusca(b);
+const mesmoTexto = (a: any, b: string) => !!normalizarBusca(a) && normalizarBusca(a) === normalizarBusca(b);
 
 /**
  * A linha é da pessoa `currentUser`? O ID manda: se a linha traz `<colunaNome>_pessoa_id`, vale ele (renomear a pessoa não muda a resposta);
  * linha sem o ID (a consulta não pediu a coluna, ou a pessoa não tem usuário) cai para o nome, sem acento e sem diferenciar maiúscula.
  * Ex.: `ehEu(currentUser, card, 'responsavel_nome')`.
  */
-export function ehEu(currentUser: UsuarioLogado, linha: any, colunaNome: string): boolean {
+export function ehEu(currentUser: UsuarioLogado, linha: Livre, colunaNome: string): boolean {
   if (!currentUser || !linha) return false;
   const idDaLinha = linha[colunaNome + '_pessoa_id'];
   if (idDaLinha && currentUser.id) return idDaLinha === currentUser.id;

@@ -8,13 +8,14 @@ import {
   COLUNAS, colunaPorId, FILTROS_VAZIOS, MODELOS, AGRUPAMENTOS, filtrarPessoas, ordenarPessoas, agruparPessoas, paraCsv, nomeDoMes,
 } from './RelatorioRhModelo';
 import { lerPermissoes, lerMesesComDados, lerTotais, primeiroDiaDoMes, rotuloDoMes } from './PontoSecullum';
+import type { Livre } from './LivreTipos';
 
-const escHtml = (v: any) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+const escHtml = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Livre)[c]);
 const MODELO_INICIAL = MODELOS[0];
 const ehColunaDePonto = (id: string) => id.startsWith('ponto_');
-const unicos = (lista: any[]) => [...new Set(lista.filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR'));
+const unicos = (lista: string[]) => [...new Set(lista.filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR'));
 
-export default function RelatorioPersonalizadoRH({ funcionarios, desligados, departamentos }: { funcionarios: any[]; desligados: any[]; departamentos: any[] }) {
+export default function RelatorioPersonalizadoRH({ funcionarios, desligados, departamentos }: { funcionarios: Livre[]; desligados: Livre[]; departamentos: Livre[] }) {
   const [aberto, setAberto] = useState(false);
   const [modeloId, setModeloId] = useState(MODELO_INICIAL.id);
   const [cfg, setCfg] = useState(() => MODELO_INICIAL.config());
@@ -25,7 +26,7 @@ export default function RelatorioPersonalizadoRH({ funcionarios, desligados, dep
   const [podePonto, setPodePonto] = useState(false);
   const [mesesPonto, setMesesPonto] = useState<string[]>([]);
   const [mesPonto, setMesPonto] = useState(primeiroDiaDoMes(hoje));
-  const [totaisPonto, setTotaisPonto] = useState<Map<string, any>>(new Map());
+  const [totaisPonto, setTotaisPonto] = useState<Map<string, Livre>>(new Map());
   const [erroPonto, setErroPonto] = useState('');
   const [lendoPonto, setLendoPonto] = useState(false);
   const usaPonto = cfg.colunas.some(ehColunaDePonto);
@@ -72,7 +73,7 @@ export default function RelatorioPersonalizadoRH({ funcionarios, desligados, dep
   }), [base, departamentos]);
 
   const mudarFiltro = (campo: string, valor: string | boolean) => { setModeloId(''); setCfg(c => ({ ...c, filtros: { ...c.filtros, [campo]: valor } })); };
-  const mudar = (parte: any) => { setModeloId(''); setCfg(c => ({ ...c, ...parte })); };
+  const mudar = (parte: Livre) => { setModeloId(''); setCfg(c => ({ ...c, ...parte })); };
   const aplicarModelo = (id: string) => { const m = MODELOS.find(x => x.id === id); if (m) { setModeloId(id); setCfg(m.config()); } };
   const colunaOrdem = colunas.some(c => c.id === cfg.ordenarPor) ? cfg.ordenarPor : (colunas[0]?.id || 'nome');
   const modelo = MODELOS.find(m => m.id === modeloId);
@@ -96,7 +97,7 @@ export default function RelatorioPersonalizadoRH({ funcionarios, desligados, dep
 
   const imprimir = () => {
     const cab = colunas.map(c => `<th>${escHtml(c.rotulo)}</th>`).join('');
-    const linha = (f: any) => `<tr>${colunas.map(c => `<td>${escHtml(c.texto(f, hoje))}</td>`).join('')}</tr>`;
+    const linha = (f: Livre) => `<tr>${colunas.map(c => `<td>${escHtml(c.texto(f, hoje))}</td>`).join('')}</tr>`;
     const corpo = grupos.map(g => (cfg.agrupar ? `<tr class="grp"><td colspan="${colunas.length}">${escHtml(g.titulo)} (${g.pessoas.length})</td></tr>` : '') + g.pessoas.map(linha).join('')).join('');
     const avisos = [semLeituraDoMes ? `${semLeituraDoMes} pessoa(s) sem ponto lido no mês ficam com as colunas de ponto em branco` : '', semNascimento ? `${semNascimento} pessoa(s) sem data de nascimento ficaram de fora` : '', semAdmissao ? `${semAdmissao} pessoa(s) sem data de admissão ficaram de fora` : ''].filter(Boolean).join(' · ');
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${escHtml(tituloDoRelatorio)}</title>` +

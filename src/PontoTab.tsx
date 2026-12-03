@@ -19,15 +19,16 @@ import {
 } from './PontoSecullum';
 import { horarioDaPessoa, useMinutoAgora } from './PontoHorario';
 import './ponto.css';
+import type { Livre } from './LivreTipos';
 
-const nomeCurto = (n: any) => String(n || '(sem nome)');
-const textoDosPares = (pares: any) => pares.length ? pares.map((p: any) => `${p.entrada || '—'} – ${p.saida || '…'}`).join(' · ') : '—';
+const nomeCurto = (n: unknown) => String(n || '(sem nome)');
+const textoDosPares = (pares: Livre) => pares.length ? pares.map((p: Livre) => `${p.entrada || '—'} – ${p.saida || '…'}`).join(' · ') : '—';
 
 // 20/11/2026: a cor do indicador é a família do design system (data-acn-familia), não um estilo escrito à mão; a aba RH › Relógio Ponto usa as mesmas peças
 export function Indicadores({ itens }: { itens?: any }) {
   return (
     <div className="acn-kpis">
-      {itens.map((k: any) => (
+      {itens.map((k: Livre) => (
         <div key={k.l} className="acn-kpi" title={k.dica}>
           <span className="rot"><i data-acn-familia={k.tom || 'neutro'} />{k.l}</span>
           <span className="val acn-num">{k.v}</span>
@@ -41,7 +42,7 @@ const tom = { ok: 'ok', erro: 'erro', atencao: 'atencao', info: 'info' };
 export const Carregando = () => <div className="acn-empty">Carregando…</div>;
 
 // ── O mês de UMA pessoa: totais e dia a dia ──────────────────────────────────────────────────────────────────────────────────────────────
-export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }: { rhId?: any; mes?: any; versao?: any; ehMeu?: any }) {
+export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }: { rhId?: any; mes?: any; versao?: unknown; ehMeu?: unknown }) {
   const hoje = hojeISO();
   const [estado, setEstado] = useState<Record<string, any>>({ carregando: true, erro: '', totais: null, dias: [] });
   useEffect(() => {
@@ -64,10 +65,10 @@ export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }: { rhId?: any
   }
   const r = resumoDoMes(estado.totais?.valores);
   const extras = extrasDoMes(estado.totais?.valores);
-  const usaTerceiroPar = estado.dias.some((d: any) => (paresDoDia(d.valores).length > 2));
+  const usaTerceiroPar = estado.dias.some((d: Livre) => (paresDoDia(d.valores).length > 2));
   const colunasDePares = usaTerceiroPar ? 3 : 2;
-  const falhas = estado.dias.filter((d: any) => situacaoDoDia(d.valores, String(d.dia).slice(0, 10), hoje).familia === 'erro').length;
-  const trabalhados = estado.dias.filter((d: any) => paresDoDia(d.valores).length > 0).length;
+  const falhas = estado.dias.filter((d: Livre) => situacaoDoDia(d.valores, String(d.dia).slice(0, 10), hoje).familia === 'erro').length;
+  const trabalhados = estado.dias.filter((d: Livre) => paresDoDia(d.valores).length > 0).length;
 
   return (
     <>
@@ -90,7 +91,7 @@ export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }: { rhId?: any
             </tr>
           </thead>
           <tbody>
-            {estado.dias.map((d: any) => {
+            {estado.dias.map((d: Livre) => {
               const dia = String(d.dia).slice(0, 10), v = d.valores || {};
               const pares = paresDoDia(v), sit = situacaoDoDia(v, dia, hoje), ex = extrasDoMes(v).total, banco = paraMinutos(v['BTotal']);
               return (
@@ -115,7 +116,7 @@ export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }: { rhId?: any
 // ── Equipe hoje ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const PESO_DA_SITUACAO: Record<string, number> = { ainda_nao_bateu: 0, antes_do_horario: 0.5, incompleto: 1, sem_batida: 1, falta: 1, trabalhando: 2, saiu: 3, completo: 3, justificado: 4, marcado: 5, sem_jornada: 6 };
 
-function EquipeHoje({ versao, abrirPessoa }: { versao?: any; abrirPessoa?: any }) {
+function EquipeHoje({ versao, abrirPessoa }: { versao?: unknown; abrirPessoa?: any }) {
   const hoje = hojeISO();
   const [estado, setEstado] = useState<Record<string, any>>({ carregando: true, erro: '', linhas: [], atualizadoEm: null });
   const agoraMin = useMinutoAgora();   // 30/11/2026: o horário de cada pessoa decide se ela "ainda não bateu" ou se ainda não é a hora dela
@@ -136,15 +137,15 @@ function EquipeHoje({ versao, abrirPessoa }: { versao?: any; abrirPessoa?: any }
   }, [versao]);
 
   // a situação é calculada na hora (e de novo a cada minuto), porque depende do minuto de agora e do horário de cada pessoa
-  const linhasComSituacao = useMemo(() => estado.linhas.map((l: any) => ({
+  const linhasComSituacao = useMemo(() => estado.linhas.map((l: Livre) => ({
     ...l,
     sit: l.dia ? situacaoDoDia(l.dia.valores, hoje, hoje, { horario: horarioDaPessoa(l.pessoa), agoraMin }) : { id: 'sem_dados', rotulo: 'Sem dados do dia', familia: 'neutro' },
-  })).sort((a: any, b: any) => (PESO_DA_SITUACAO[a.sit.id] ?? 7) - (PESO_DA_SITUACAO[b.sit.id] ?? 7) || nomeCurto(a.pessoa?.nome).localeCompare(nomeCurto(b.pessoa?.nome), 'pt-BR')), [estado.linhas, hoje, agoraMin]);
+  })).sort((a: Livre, b: Livre) => (PESO_DA_SITUACAO[a.sit.id] ?? 7) - (PESO_DA_SITUACAO[b.sit.id] ?? 7) || nomeCurto(a.pessoa?.nome).localeCompare(nomeCurto(b.pessoa?.nome), 'pt-BR')), [estado.linhas, hoje, agoraMin]);
 
   if (estado.carregando) return <Carregando />;
   if (estado.erro) return <Faixa tom="erro">Não foi possível ler o ponto da equipe: {estado.erro}</Faixa>;
   if (!estado.linhas.length) return <Faixa tom="info">Ainda não há ponto guardado. A primeira atualização é às 8h30 ou pelo botão "Atualizar ponto agora".</Faixa>;
-  const conta = (ids: any) => linhasComSituacao.filter((l: any) => ids.includes(l.sit.id)).length;
+  const conta = (ids: Livre) => linhasComSituacao.filter((l: Livre) => ids.includes(l.sit.id)).length;
   return (
     <>
       <Indicadores itens={[
@@ -158,7 +159,7 @@ function EquipeHoje({ versao, abrirPessoa }: { versao?: any; abrirPessoa?: any }
         <table className="acn-tabela">
           <thead><tr><th>Pessoa</th><th>Departamento</th><th>Batidas de hoje</th><th>Situação</th></tr></thead>
           <tbody>
-            {linhasComSituacao.map((l: any) => (
+            {linhasComSituacao.map((l: Livre) => (
               <tr key={l.id} className={l.sit.familia === 'erro' ? 'acn-linha-alerta' : ''}>
                 <td><BotaoLink tom="texto" onClick={() => abrirPessoa(l.id, l.pessoa?.nome)}>{nomeCurto(l.pessoa?.nome)}</BotaoLink></td>
                 <td>{l.pessoa?.departamento || '—'}</td>
@@ -175,7 +176,7 @@ function EquipeHoje({ versao, abrirPessoa }: { versao?: any; abrirPessoa?: any }
 }
 
 // ── Resumo do mês e horas extras (a mesma leitura, duas tabelas) ──────────────────────────────────────────────────────────────────────────
-function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes?: any; versao?: any; abrirPessoa?: any; soExtras?: any }) {
+function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes?: any; versao?: unknown; abrirPessoa?: any; soExtras?: boolean }) {
   const [estado, setEstado] = useState<Record<string, any>>({ carregando: true, erro: '', linhas: [] });
   useEffect(() => {
     let vivo = true;
@@ -191,14 +192,14 @@ function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes?: any
   }, [mes, versao]);
 
   const linhas = useMemo(() => {
-    const base = soExtras ? estado.linhas.filter((l: any) => l.extras.total !== 0) : estado.linhas;
+    const base = soExtras ? estado.linhas.filter((l: Livre) => l.extras.total !== 0) : estado.linhas;
     return [...base].sort((a, b) => soExtras ? b.extras.total - a.extras.total : nomeCurto(a.pessoa?.nome).localeCompare(nomeCurto(b.pessoa?.nome), 'pt-BR'));
   }, [estado.linhas, soExtras]);
 
   if (estado.carregando) return <Carregando />;
   if (estado.erro) return <Faixa tom="erro">Não foi possível ler os totais do mês: {estado.erro}</Faixa>;
   if (!estado.linhas.length) return <Faixa tom="info">Não há ponto guardado de {rotuloDoMes(mes)}.</Faixa>;
-  const ate = estado.linhas.reduce((m: string, l: any) => (l.ateDia > m ? l.ateDia : m), '');
+  const ate = estado.linhas.reduce((m: string, l: Livre) => (l.ateDia > m ? l.ateDia : m), '');
   const somaExtras = linhas.reduce((s, l) => s + l.extras.total, 0);
 
   return (
@@ -224,7 +225,7 @@ function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes?: any
                   {soExtras ? (
                     <>
                       <td className="num">{paraTexto(l.extras.total)}</td>
-                      <td>{l.extras.partes.map((p: any) => `${p.rotulo} ${paraTexto(p.min)}`).join(' · ')}</td>
+                      <td>{l.extras.partes.map((p: Livre) => `${p.rotulo} ${paraTexto(p.min)}`).join(' · ')}</td>
                     </>
                   ) : (
                     <>
@@ -253,18 +254,18 @@ function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes?: any
 export default function PontoTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const hoje = hojeISO();
   const [perm, setPerm] = useState<any>(null);
-  const [meses, setMeses] = useState<any[]>([]);
+  const [meses, setMeses] = useState<string[]>([]);
   // o mês aberto no endereço (`#/ponto/mes?mes=2026-10-01`); o mês de agora é o padrão e não aparece. Só vale mês que já começou e de 2020 em diante (a lista de meses com dados chega depois)
   const [mes, setMes] = useFiltroNoEndereco({ tela: 'ponto', chave: 'mes', padrao: primeiroDiaDoMes(hoje), validar: v => /^\d{4}-\d{2}-01$/.test(v) && v >= '2020-01-01' && v <= primeiroDiaDoMes(hoje) });
   // as partes da tela têm endereço: `#/ponto` é a equipe hoje (a padrão), `#/ponto/mes`, `#/ponto/extras` e `#/ponto/meu`. Quem só vê o próprio ponto tem uma parte só: mostra `meu` e,
   // se o link era de uma parte da equipe (ou o `#/ponto/meu`), a barra volta a `#/ponto` sem passo novo (decidido na Fase 5, parte 2, 26/11/2026)
-  const [visaoDoEndereco, setVisao, trocarSemPasso] = useAbaNoEndereco({ tela: 'ponto' }) as [string, (v: any) => void, (v: string) => void];
+  const [visaoDoEndereco, setVisao, trocarSemPasso] = useAbaNoEndereco({ tela: 'ponto' }) as [string, (v: unknown) => void, (v: string) => void];
   const visao = !perm ? '' : perm.verTodos ? visaoDoEndereco : 'meu';
   useEffect(() => {
     if (perm && !perm.verTodos && visaoDoEndereco !== 'hoje') trocarSemPasso('hoje');
   }, [perm, visaoDoEndereco]);
   const [aberta, setAberta] = useState<any>(null); // { id, nome }: a equipe abre o mês de uma pessoa
-  const [rodadas, setRodadas] = useState<any[]>([]);
+  const [rodadas, setRodadas] = useState<Livre[]>([]);
   const [semPar, setSemPar] = useState([]);
   const [semUsuario, setSemUsuario] = useState([]);
   const [ultima, setUltima] = useState('');
@@ -285,7 +286,7 @@ export default function PontoTab({ currentUser }: { currentUser: UsuarioLogado }
       setRodadas(r.dados);
       const ult = r.dados.find(x => x.terminada_em);
       const ids = ult?.detalhes?.sem_par || [];
-      if (ids.length) { const n = await lerPessoas(ids); setSemPar(ids.map((id: any) => nomeCurto(n.dados.get(id)?.nome))); } else setSemPar([]);
+      if (ids.length) { const n = await lerPessoas(ids); setSemPar(ids.map((id: string) => nomeCurto(n.dados.get(id)?.nome))); } else setSemPar([]);
     }
   }, [hoje]);
   useEffect(() => { carregar(); }, [carregar]);
@@ -349,7 +350,7 @@ export default function PontoTab({ currentUser }: { currentUser: UsuarioLogado }
       ) : visao === 'mes' ? (
         <EquipeNoMes mes={mes} versao={versao} abrirPessoa={(id: unknown, nome: unknown) => setAberta({ id, nome: nomeCurto(nome) })} />
       ) : visao === 'extras' ? (
-        <EquipeNoMes mes={mes} versao={versao} soExtras abrirPessoa={(id: unknown, nome: any) => setAberta({ id, nome: nomeCurto(nome) })} />
+        <EquipeNoMes mes={mes} versao={versao} soExtras abrirPessoa={(id: unknown, nome: unknown) => setAberta({ id, nome: nomeCurto(nome) })} />
       ) : perm.meuRhId ? (
         <PontoDaPessoa rhId={perm.meuRhId} mes={mes} versao={versao} ehMeu />
       ) : (

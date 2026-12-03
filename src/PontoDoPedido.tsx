@@ -6,6 +6,7 @@ import { hojeISO, Selo } from './Interface';
 import { lerDiasDaPessoa, lerPermissoes, primeiroDiaDoMes } from './PontoSecullum';
 import { fichaDoPedido, diaDoPedido, compararComOPedido } from './PontoHoraExtra';
 import { explicarErroDoBanco } from './ErroDoBanco';
+import type { Livre } from './LivreTipos';
 
 /** Quem pode ver o ponto dos outros, e as fichas básicas do RH (sem CPF nem salário) para achar a pessoa do pedido. */
 export function usePontoParaAprovar(ativo: boolean) {
@@ -27,8 +28,8 @@ export function usePontoParaAprovar(ativo: boolean) {
 }
 
 /** Uma linha com o que o ponto diz do dia do pedido. Some sozinha quando a pessoa não tem ficha ligada ou quando quem olha não pode ver o ponto. */
-export default function PontoDoPedido({ pedido, ponto }: { pedido: any; ponto: { pronto: boolean; verTodos: boolean; fichas: any[]; erro: string } }) {
-  const [leitura, setLeitura] = useState<{ carregando: boolean; erro: string; valores: any }>({ carregando: true, erro: '', valores: null });
+export default function PontoDoPedido({ pedido, ponto }: { pedido: Livre; ponto: { pronto: boolean; verTodos: boolean; fichas: any[]; erro: string } }) {
+  const [leitura, setLeitura] = useState<{ carregando: boolean; erro: string; valores: unknown }>({ carregando: true, erro: '', valores: null });
   const ficha = ponto.pronto && ponto.verTodos ? fichaDoPedido(pedido, ponto.fichas) : null;
   const dia = diaDoPedido(pedido.inicio);
   const hoje = hojeISO();

@@ -20,9 +20,10 @@ import { ehCodigoInterno } from './Rotas';
 import { tirarEnderecoDeRegistroSemTela } from './OpNoEndereco';
 import { abrirViagemPeloEndereco, chaveDaViagemNoEndereco, janelaDaViagemEstaAberta } from './ViagemNoEndereco';
 import './endereco.css';
+import type { Livre } from './LivreTipos';
 
 /** Lê a viagem pelo código do endereço. Devolve `{ viagem, erro }`: `erro` preenchido = a leitura falhou; os dois vazios = não achou (não existe ou a pessoa não lê). */
-async function lerViagemDoEndereco(chave: string): Promise<{ viagem: any | null; erro: string }> {
+async function lerViagemDoEndereco(chave: string): Promise<{ viagem: Livre | null; erro: string }> {
   // um texto que nem é um código não existe: nem se pergunta ao banco (que responderia "erro de sintaxe", e isso diria "a leitura falhou" sem ser verdade)
   if (!ehCodigoInterno(chave)) return { viagem: null, erro: '' };
   const { data, error } = await supabase.from('viagens').select('*').eq('id', chave.trim()).maybeSingle();
@@ -30,9 +31,9 @@ async function lerViagemDoEndereco(chave: string): Promise<{ viagem: any | null;
   return { viagem: data || null, erro: '' };
 }
 
-export default function ViagemDoEndereco({ currentUser }: any) {
+export default function ViagemDoEndereco({ currentUser }: Livre) {
   const [chave, setChave] = useState<string | null>(() => chaveDaViagemNoEndereco());
-  const [viagem, setViagem] = useState<any | null>(null);
+  const [viagem, setViagem] = useState<Livre | null>(null);
   const [carregando, setCarregando] = useState(false);
   const temAba = permissoesDaViagem(currentUser).base;
 

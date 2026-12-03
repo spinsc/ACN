@@ -19,6 +19,7 @@ import { temPoderDeGerente } from './utils/permissoes';
 import { assinaturaDoRoteiro } from './ViagemRota';
 import { faltaDaVerba } from './ViagemVerba';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export type StatusViagem = 'aberta' | 'em_aprovacao' | 'provisionamento' | 'andamento' | 'finalizada' | 'nao_aprovada';
 export type FamiliaSelo = 'ok' | 'atencao' | 'erro' | 'info' | 'neutro' | 'marca';
@@ -98,7 +99,7 @@ export function movimentoParaAColuna(v: unknown, destino: string, usuario: Usuar
 }
 
 /** O roteiro completo e calculado: o que a viagem precisa para ir à aprovação e para ser aprovada (a viagem que a OP gera nasce sem rota, e quem aprova precisa ver o orçamento). */
-function faltaDoRoteiro(v: any): string[] {
+function faltaDoRoteiro(v: Livre): string[] {
   const falta: string[] = [];
   if (!String(v?.titulo || '').trim()) falta.push('o título');
   if (!v?.data_saida) falta.push('a data de saída');
@@ -168,7 +169,7 @@ export function permissoesDaViagem(usuario: UsuarioLogado): PermissoesDaViagem {
 export const temProvisionamento = (v: unknown) => ['provisionamento', 'andamento', 'finalizada'].includes(statusDaViagem(v));
 
 /** A viagem que a OP gerou ainda não foi aprovada: a OP não aparece na fila da Adaptação até a viagem chegar a Provisionamento. */
-export const viagemSeguraAOp = (v: any) => ['aberta', 'em_aprovacao', 'nao_aprovada'].includes(statusDaViagem(v));
+export const viagemSeguraAOp = (v: unknown) => ['aberta', 'em_aprovacao', 'nao_aprovada'].includes(statusDaViagem(v));
 
 
 export type EntradaDoHistorico = { em: string; por: string | null; de: string; para: string; motivo?: string | null; nota?: string | null };
@@ -179,7 +180,7 @@ export function entradaDoMovimento(de: string, para: string, por: string | null,
 }
 
 /** O que muda na linha da viagem ao passar de coluna: a coluna, o instante e o histórico acrescido. Nada além disso. */
-export function patchDoMovimento(v: any, m: Movimento, por: string | null, motivo?: string | null, agora = new Date().toISOString()) {
+export function patchDoMovimento(v: Livre, m: Movimento, por: string | null, motivo?: string | null, agora = new Date().toISOString()) {
   const de = statusDaViagem(v);
   const historico = [...(Array.isArray(v?.historico) ? v.historico : []), entradaDoMovimento(de, m.para, por, motivo, agora)];
   return { status: m.para, status_desde: agora, historico };
@@ -194,7 +195,7 @@ export function entradaDeAlteracao(v: unknown, orcamentoAntes: number | null, or
 }
 
 /** Dias que a viagem está na coluna atual (o dia de hoje não conta como parado). */
-export function diasNaColuna(v: any, agora = new Date()): number {
+export function diasNaColuna(v: Livre, agora = new Date()): number {
   const t = new Date(v?.status_desde || v?.atualizado_em || v?.criado_em || '').getTime();
   if (!Number.isFinite(t)) return 0;
   return Math.max(0, Math.floor((agora.getTime() - t) / 86400000));
@@ -210,7 +211,7 @@ export function diasParaSair(v: any, hoje: string): number | null {
 }
 
 /** A viagem que ainda não saiu (até Provisionamento) e já passou da data de saída: alerta vermelho. */
-export function saidaAtrasada(v: any, hoje: string): boolean {
+export function saidaAtrasada(v: unknown, hoje: string): boolean {
   const st = statusDaViagem(v);
   if (!['aberta', 'em_aprovacao', 'provisionamento'].includes(st)) return false;
   const d = diasParaSair(v, hoje);
@@ -218,8 +219,8 @@ export function saidaAtrasada(v: any, hoje: string): boolean {
 }
 
 /** O que a busca enxerga numa viagem: título, vínculo, quem criou e todas as cidades do roteiro. */
-export function textoParaBusca(v: any): string {
-  return [v?.titulo, v?.vinculo, v?.criado_por_nome, v?.origem?.texto, ...(v?.paradas || []).map((p: any) => p?.texto)].filter(Boolean).join(' ');
+export function textoParaBusca(v: Livre): string {
+  return [v?.titulo, v?.vinculo, v?.criado_por_nome, v?.origem?.texto, ...(v?.paradas || []).map((p: Livre) => p?.texto)].filter(Boolean).join(' ');
 }
 
 /**

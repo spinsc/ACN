@@ -6,6 +6,7 @@ import Icone from './Icone';
 import { mdiBellOutline, mdiRefresh, mdiClose, mdiCheck, mdiCheckCircleOutline, mdiTimerSand, mdiCancel, mdiBriefcaseOutline, mdiGavel, mdiNoteTextOutline, mdiChevronUp, mdiChevronDown } from '@mdi/js';
 import { SETOR_LABEL, concluirAnaliseSetor, reabrirAnaliseSetor, podeCancelarAnalise, cancelarSolicitacaoAnalise, MarcaEditada, ParecerEditavel, autoriaDoParecer } from './AnaliseWidget';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Painel Inbox de Análises Orçamentárias
@@ -70,7 +71,7 @@ interface Props {
 }
 
 export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange, onNavigate }: Props) {
-  const [analises, setAnalises]     = useState<any[]>([]);
+  const [analises, setAnalises]     = useState<Livre[]>([]);
   const [loading, setLoading]       = useState(true);
   const [salvando, setSalvando]     = useState<Record<string, boolean>>({});
   const [notas, setNotas]           = useState<Record<string, string>>({});   // setorId → nota
@@ -93,10 +94,10 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
   const analisesFiltradas = React.useMemo(() => {
     // só solicitações que pedem análise de algum setor desta pessoa
     // (em "Pendentes", quem não é Admin só vê o que o seu setor ainda não analisou)
-    const minhas = analises.filter(sol => (sol.analise_setores || []).some((s: any) =>
+    const minhas = analises.filter(sol => (sol.analise_setores || []).some((s: Livre) =>
       setorOpcoes.includes(s.setor) && (veTodosSetores || filtro !== 'pendente' || s.status === 'pendente')));
     if (setorFiltro === 'todos') return minhas;
-    return minhas.filter(sol => (sol.analise_setores || []).some((s: any) => s.setor === setorFiltro));
+    return minhas.filter(sol => (sol.analise_setores || []).some((s: Livre) => s.setor === setorFiltro));
   }, [analises, setorFiltro, setorOpcoes, filtro, veTodosSetores]);
 
   const load = useCallback(async () => {
@@ -125,7 +126,7 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
   useEffect(() => { load(); }, [load]);
   useEffect(() => { refreshCount(); }, [refreshCount]);
 
-  const concluirSetor = async (solicitacao: unknown, setor: any) => {
+  const concluirSetor = async (solicitacao: unknown, setor: Livre) => {
     if (!await confirmar(`Concluir a análise do setor ${setor?.setor || setor?.nome || ''}?`)) return;
     const key = setor.id;
     setSalvando(prev => ({ ...prev, [key]: true }));
@@ -208,7 +209,7 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
           )}
 
           {analisesFiltradas.map(sol => {
-            const setores: any[] = sol.analise_setores || [];
+            const setores: Livre[] = sol.analise_setores || [];
             const pendentes = setores.filter(s => s.status !== 'analisado').length;
             const exp = expandido[sol.id] !== false; // padrão expandido
             const origem = sol.origem === 'licitacao' ? 'Licitação' : sol.origem === 'crm' ? 'CRM' : sol.origem;

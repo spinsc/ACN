@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // ─────────────────────────────────────────────────────────────────────────────
 // APROVEITAMENTO DE FRETE
 // Acha envios que dá pra mandar juntos: mesma região, entrega no mesmo período.
@@ -14,12 +15,12 @@
 /** CEP que serve para comparar: pelo menos 3 dígitos e não só zeros. Achado em 30/09/2026 (Etapa 7.12): 4 das 5 solicitações reais
  *  tinham como CEP "0000000", "000", "0000" e "000000000" (a pessoa digitou zeros por não saber o CEP); todas viravam a região "000"
  *  e o sistema sugeria juntar envios para SC, RO e ES numa carga só. CEP assim não diz nada: cai para o nome do destino. */
-function cepDeComparacao(frete: any): string {
+function cepDeComparacao(frete: Livre): string {
   const cep = (frete?.cep_destino || '').replace(/\D/g, '');
   return cep.length >= 3 && !/^0+$/.test(cep) ? cep : '';
 }
 
-export function regiaoDe(frete: any): string | null {
+export function regiaoDe(frete: Livre): string | null {
   const cep = cepDeComparacao(frete);
   if (cep) return 'cep:' + cep.slice(0, 3);
   const destino = (frete?.destino || '').trim().toLowerCase()
@@ -27,7 +28,7 @@ export function regiaoDe(frete: any): string | null {
   return destino ? 'destino:' + destino : null;
 }
 
-export function rotuloRegiao(frete: any): string {
+export function rotuloRegiao(frete: Livre): string {
   const cep = cepDeComparacao(frete);
   if (cep && frete?.destino) return `${frete.destino} (CEP ${cep.slice(0,3)}xx)`;
   if (cep) return `CEP ${cep.slice(0,3)}xx`;
@@ -56,11 +57,11 @@ export type GrupoAproveitamento = {
  * Fretes sem data prevista ficam de fora: sem data não dá pra afirmar que é o
  * mesmo período, e sugerir junção errada custa mais caro que não sugerir.
  */
-export function acharAproveitamentos(fretes: any[], janelaDias = 7): GrupoAproveitamento[] {
+export function acharAproveitamentos(fretes: Livre[], janelaDias = 7): GrupoAproveitamento[] {
   const candidatos = (fretes || []).filter(f =>
     f && f.status === 'Cotação' && f.data_prevista && regiaoDe(f) && !f.grupo_envio_id);
 
-  const porRegiao = new Map<string, any[]>();
+  const porRegiao = new Map<string, Livre[]>();
   for (const f of candidatos) {
     const r = regiaoDe(f)!;
     if (!porRegiao.has(r)) porRegiao.set(r, []);
@@ -72,7 +73,7 @@ export function acharAproveitamentos(fretes: any[], janelaDias = 7): GrupoAprove
     if (lista.length < 2) continue;
     // ordena por data e vai formando blocos enquanto couberem na janela
     const ord = [...lista].sort((a, b) => a.data_prevista.localeCompare(b.data_prevista));
-    let bloco: any[] = [ord[0]];
+    let bloco: Livre[] = [ord[0]];
     const fecharBloco = () => {
       if (bloco.length < 2) return;
       const datas = bloco.map(f => f.data_prevista).sort();

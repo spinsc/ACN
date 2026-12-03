@@ -1,10 +1,11 @@
 import React from 'react';
 import { hojeISO } from './Interface';
 import { resolverDataDaNota } from './DataDaNota';
+import type { Livre } from './LivreTipos';
 
 // Campo "Data da nota" do Fiscal (26/10/2026). Vem com HOJE; quem não mexe registra agora, como sempre. `valor` guarda só o que a pessoa escolheu ('' = hoje),
 // então a tela que fica aberta de um dia para o outro continua dizendo o "hoje" certo. Dia depois de hoje o próprio campo não deixa escolher (max).
-export default function CampoDataDaNota({ valor, onChange, rotulo = 'Data da nota', onEnter }: any) {
+export default function CampoDataDaNota({ valor, onChange, rotulo = 'Data da nota', onEnter }: Livre) {
   const hoje = hojeISO();
   const r = resolverDataDaNota(valor || '');
   return (

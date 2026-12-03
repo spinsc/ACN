@@ -9,8 +9,9 @@ import { Botao, hojeISO } from './Interface';
 import { montarRelatorio, semanaDe, somarDias } from './GarantiaRelatorio';
 import { emitirRelatorioGarantia } from './GarantiaRelatorioPdf';
 import { mdiFileChartOutline, mdiChevronLeft, mdiChevronRight, mdiFilePdfBox } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
-export default function GarantiaRelatorioTela({ fichas, currentUser, onFechar }: any) {
+export default function GarantiaRelatorioTela({ fichas, currentUser, onFechar }: Livre) {
   const hoje = hojeISO();
   const [dia, setDia] = useState(hoje);
   const [gerando, setGerando] = useState(false);
@@ -57,7 +58,7 @@ export default function GarantiaRelatorioTela({ fichas, currentUser, onFechar }:
                   <table className="acn-tabela acn-densa">
                     <thead><tr>{s.head.map((h: string, i: number) => <th key={i} className={(s.colunasDir || []).includes(i) ? 'acn-dir' : ''}>{h}</th>)}</tr></thead>
                     <tbody>
-                      {s.body.map((linha: any[], i: number) => (
+                      {s.body.map((linha: string[], i: number) => (
                         <tr key={i}>{linha.map((c, j) => <td key={j} className={(s.colunasDir || []).includes(j) ? 'acn-dir' : ''}>{c}</td>)}</tr>
                       ))}
                       {s.rodape && <tr className="acn-gar-rel-total">{s.rodape.map((c, j: number) => <td key={j} className={(s.colunasDir || []).includes(j) ? 'acn-dir' : ''}><strong>{c}</strong></td>)}</tr>}

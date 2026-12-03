@@ -9,6 +9,7 @@ import { ehAdminOuGerente } from './utils/permissoes';
 import { logChange } from './AuditSystem';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 /** Admin e qualquer perfil "Gerente ..." — a equipe do Comercial que só vale como gerente do setor NÃO exclui OP (o banco confere o perfil real). */
 export function podeExcluirOp(usuario: UsuarioLogado): boolean {
@@ -67,7 +68,7 @@ export async function excluirOpComMotivo(op: Opl, usuario: UsuarioLogado): Promi
 }
 
 /** As OPs excluídas, só para quem tem a aba CRM ou Comercial (o banco confere). Leitura recusada devolve `erro`. */
-export async function lerOpsExcluidas(): Promise<{ lista: any[]; erro?: string }> {
+export async function lerOpsExcluidas(): Promise<{ lista: Livre[]; erro?: string }> {
   const { data, error } = await supabase.rpc('ops_excluidas_para_o_comercial');
   if (error) return { lista: [], erro: error.message };
   return { lista: data || [] };

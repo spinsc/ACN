@@ -11,20 +11,21 @@ import { imprimirOrdemDeServico } from './TerceirosOrdemImpressao';
 import { veValores } from './TerceirosFluxo';
 import { descreverNumeros } from './TerceirosServicos';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 /**
  * `tipo` = 'contrato' (um contrato para os serviços dados) ou 'ordem' (a ordem de serviço em lote, que precisa de `ordem`).
  * `config` é o estado da leitura do modelo: { config, erro, lido }. Sem o modelo lido a janela não imprime: a folha sem cláusulas seria um contrato vazio.
  */
-export function ModalImprimir({ tipo, servicos, ordem, config, tipos, prestadores, currentUser, onClose }: { tipo?: any; servicos?: any; ordem?: any; config?: any; tipos?: any; prestadores?: any; currentUser: UsuarioLogado; onClose: () => void }) {
+export function ModalImprimir({ tipo, servicos, ordem, config, tipos, prestadores, currentUser, onClose }: { tipo?: unknown; servicos?: any; ordem?: any; config?: Livre; tipos?: any; prestadores?: any; currentUser: UsuarioLogado; onClose: () => void }) {
   const modelo = config?.config || null;
-  const ativos = useMemo(() => servicos.filter((s: any) => s.status !== 'cancelado'), [servicos]);
+  const ativos = useMemo(() => servicos.filter((s: Livre) => s.status !== 'cancelado'), [servicos]);
   const [empresaId, setEmpresaId] = useState(() => empresaDePartida(ativos[0]?.ligacao_rotulo, modelo?.empresas || [])?.id || '');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const empresa = (modelo?.empresas || []).find((e: any) => e.id === empresaId) || null;
-  const prestadoresDosServicos = [...new Set(ativos.map((s: any) => s.prestador_id || ''))];
-  const prestador = ativos[0]?.prestador_id ? prestadores.find((p: any) => p.id === ativos[0].prestador_id) || null : null;
+  const empresa = (modelo?.empresas || []).find((e: Livre) => e.id === empresaId) || null;
+  const prestadoresDosServicos = [...new Set(ativos.map((s: Livre) => s.prestador_id || ''))];
+  const prestador = ativos[0]?.prestador_id ? prestadores.find((p: Livre) => p.id === ativos[0].prestador_id) || null : null;
   const titulo = tipo === 'ordem' ? 'Imprimir a ordem de serviço' : 'Imprimir o contrato';
 
   const imprimir = () => {

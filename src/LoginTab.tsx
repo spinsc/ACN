@@ -3,6 +3,7 @@ import { bancoGeral as supabase } from './banco';
 import { Botao } from './Interface';
 import { guardarSessao, limparSessao, EXIGIR_CRACHA } from './SessaoBanco';
 import FaixaDeConexao from './FaixaDeConexao';
+import type { Livre } from './LivreTipos';
 
 export default function LoginTab() {
   const [email, setEmail]       = useState('');
@@ -16,7 +17,7 @@ export default function LoginTab() {
   // devolve o usuário SEM nenhum segredo) e faz o que o código antigo fazia aqui: zerar a senha temporária e marcar o primeiro acesso quando
   // ela foi usada, e guardar o último acesso (devolvendo o anterior). O usuário guardado no navegador tem os mesmos campos de antes.
   // O e-mail agora é comparado por igualdade, sem diferenciar maiúscula (antes era `ilike`, em que % e _ valiam como curinga).
-  const handleLogin = async (e: any) => {
+  const handleLogin = async (e: Livre) => {
     e.preventDefault();
     setLoading(true);
     setError('');

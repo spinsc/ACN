@@ -11,17 +11,18 @@ import Icone from './Icone';
 import { bancoOp as supabase } from './banco';
 import { Botao, Faixa, Selo } from './Interface';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
-const quando = (v: any) => { try { return v ? new Date(v).toLocaleString('pt-BR') : '—'; } catch { return '—'; } };
-const dia = (v: any) => (v ? new Date(String(v).slice(0, 10) + 'T12:00').toLocaleDateString('pt-BR') : '—');
-const txt = (v: any) => (v == null || String(v).trim() === '' ? '—' : String(v));
+const quando = (v: string) => { try { return v ? new Date(v).toLocaleString('pt-BR') : '—'; } catch { return '—'; } };
+const dia = (v: unknown) => (v ? new Date(String(v).slice(0, 10) + 'T12:00').toLocaleDateString('pt-BR') : '—');
+const txt = (v: unknown) => (v == null || String(v).trim() === '' ? '—' : String(v));
 
 function Linha({ rotulo, children }: { rotulo: string; children: any }) {
   return <div className="acn-ajuda"><strong>{rotulo}:</strong> {children}</div>;
 }
 
 export function OpExcluidaModal({ op, onClose }: { op: Opl; onClose: () => void }) {
-  const [logs, setLogs] = useState<any[]>([]);
+  const [logs, setLogs] = useState<Livre[]>([]);
   const [erroLogs, setErroLogs] = useState('');
   useEffect(() => {
     let vivo = true;
@@ -79,7 +80,7 @@ export function OpExcluidaModal({ op, onClose }: { op: Opl; onClose: () => void 
 }
 
 /** O quadro das excluídas, logo abaixo da lista de OPs em aberto. Recebe a lista já filtrada pelos filtros da tela. */
-export function QuadroOpsExcluidas({ lista, erro, onTentarDeNovo }: { lista: any[]; erro?: string; onTentarDeNovo?: () => void }) {
+export function QuadroOpsExcluidas({ lista, erro, onTentarDeNovo }: { lista: Livre[]; erro?: string; onTentarDeNovo?: () => void }) {
   const [aberta, setAberta] = useState(true);
   const [ver, setVer] = useState<any>(null);
   if (!erro && lista.length === 0) return null;

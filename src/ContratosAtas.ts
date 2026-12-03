@@ -4,6 +4,7 @@
 // As regras de gravação repetem as da função do banco `licitacao_instrumento_gravar` (códigos LI010 a LI016): o banco não confia na tela, e a tela avisa antes de ir ao banco.
 // Datas sempre como texto AAAA-MM-DD (nunca `new Date(texto)` para o dia: devolve o dia de Londres).
 import type { Familia } from './Interface';
+import type { Livre } from './LivreTipos';
 
 export type Instrumento = {
   id: string; licitacao_id: string;
@@ -164,7 +165,7 @@ export function formDoInstrumento(i: Instrumento): FormInstrumento {
  * o fluxo de entrega e o destino. O prazo da licitação é texto livre ("30 dias após o empenho"), não vira número: vai para a regra do prazo, que é texto.
  * O número do instrumento NÃO vem da licitação (o `numero` dela é o nome do projeto): quem cadastra digita.
  */
-export function formDaLicitacao(l: any): FormInstrumento {
+export function formDaLicitacao(l: Livre): FormInstrumento {
   const empresa = String(l?.faturamento_empresa || '');
   const tipoObjeto = String(l?.tipo_objeto || '');
   return {
@@ -237,7 +238,7 @@ export function textoDeBusca(i: Instrumento, licitacao?: { numero?: string; nome
   return semAcento([i.numero, i.orgao_gerenciador, i.responsavel_nome, i.destino_cidade, i.destino_uf, licitacao?.numero, licitacao?.nome_projeto, licitacao?.orgao, rotuloDoTipo(i.tipo)].filter(Boolean).join(' '));
 }
 
-export function filtrarInstrumentos(lista: Instrumento[], f: FiltrosDosInstrumentos, hoje: string, licitacoesPorId: Record<string, any>): Instrumento[] {
+export function filtrarInstrumentos(lista: Instrumento[], f: FiltrosDosInstrumentos, hoje: string, licitacoesPorId: Record<string, Livre>): Instrumento[] {
   const termos = semAcento(f.busca).split(/\s+/).filter(Boolean);
   return lista.filter(i => {
     if (f.faixa !== 'todas' && faixaDeVencimento(i, hoje) !== f.faixa) return false;
@@ -263,7 +264,7 @@ export function ordenarInstrumentos(lista: Instrumento[], ordem: OrdemDosInstrum
  * A fila "A cadastrar": as licitações Vencidas que ainda não têm nenhum instrumento (as 25 de 30/11/2026 começam aqui). Finalizada não entra na fila (já foi
  * encerrada pelo setor), mas pode ter instrumento cadastrado pela janela da licitação, e o banco aceita.
  */
-export function licitacoesACadastrar(licitacoes: any[], instrumentos: Pick<Instrumento, 'licitacao_id'>[]): any[] {
+export function licitacoesACadastrar(licitacoes: Livre[], instrumentos: Pick<Instrumento, 'licitacao_id'>[]): Livre[] {
   const comInstrumento = new Set(instrumentos.map(i => i.licitacao_id));
   return licitacoes.filter(l => l.status === 'Vencida' && !comInstrumento.has(l.id))
     .sort((a, b) => String(b.atualizado_em || '').localeCompare(String(a.atualizado_em || '')));

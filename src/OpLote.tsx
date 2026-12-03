@@ -29,10 +29,11 @@ import { resumoDosFluxosDoLote, CAMPOS_QUE_DEPENDEM_DO_FLUXO } from './FluxoMist
 import { CampoMoeda } from './CampoMoeda';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 const usuarioDaSessao = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 /** Quem muda o lote inteiro: Admin, Gerente e Comercial (decidido com o usuário em 16/10/2026). */
-const podeMudarOLote = (u: any) => ehAdminOuGerente(u) || /comercial|crm|licita/i.test(String(u?.perfil || ''));
+const podeMudarOLote = (u: Livre) => ehAdminOuGerente(u) || /comercial|crm|licita/i.test(String(u?.perfil || ''));
 /** O lote como "OP de referência" para a regra: sem id, então ela alcança TODAS as unidades (nenhuma é "a aberta"). */
 const lotePorBase = (base: string) => ({ id: null as string | null, opl: base });
 
@@ -40,11 +41,11 @@ const lotePorBase = (base: string) => ({ id: null as string | null, opl: base })
 export function LinkLote({ base, currentUser, className = 'acn-alm-lote', tag = 'strong', tamanho = 14 }: { base: string; currentUser: UsuarioLogado; className?: string; tag?: string; tamanho?: number }) {
   const [aberto, setAberto] = useState(false);
   const Etiqueta: any = tag;
-  const abrir = (e: any) => { e.stopPropagation(); setAberto(true); };
+  const abrir = (e: Livre) => { e.stopPropagation(); setAberto(true); };
   return (
     <>
       <Etiqueta role="button" tabIndex={0} className={`${className} acn-ats-link`} title="Abrir o lote inteiro" onClick={abrir}
-        onKeyDown={(e: any) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(e); } }}>
+        onKeyDown={(e: Livre) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(e); } }}>
         <Icone path={mdiLinkVariant} size={tamanho} /> {base}
       </Etiqueta>
       {/* fora da tabela da lista (portal) e sem deixar o clique subir para a linha: a janela nasce dentro de uma linha que pode ter ação própria */}
@@ -58,7 +59,7 @@ export function LinkLote({ base, currentUser, className = 'acn-alm-lote', tag = 
 
 /** Lê as unidades do lote para os dois painéis. Leitura recusada devolve `erro` (nunca lista vazia) e `tentarDeNovo` lê outra vez. */
 function useUnidadesDoLote(base: string) {
-  const [estado, setEstado] = useState<{ unidades: any[] | null; erro: string }>({ unidades: null, erro: '' });
+  const [estado, setEstado] = useState<{ unidades: Livre[] | null; erro: string }>({ unidades: null, erro: '' });
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
@@ -72,7 +73,7 @@ function useUnidadesDoLote(base: string) {
 }
 
 /** O que o painel mostra antes do formulário: a leitura que falhou (com "Tentar de novo"), a espera ou o lote sem unidade. `null` = pode desenhar o formulário. */
-function SituacaoDoPainel({ unidades, erro, tentarDeNovo, base }: any) {
+function SituacaoDoPainel({ unidades, erro, tentarDeNovo, base }: Livre) {
   if (erro) return (
     <div className="acn-lote-situacao">
       <Faixa tom="erro" acao={<Botao pequeno onClick={tentarDeNovo}>Tentar de novo</Botao>}>Não foi possível ler as unidades do lote ({erro})</Faixa>
@@ -88,9 +89,9 @@ function SituacaoDoPainel({ unidades, erro, tentarDeNovo, base }: any) {
 }
 
 // ── Painel: itens vendidos do lote inteiro ───────────────────────────────────
-function PainelItensDoLote({ base, usuario, aoFechar, aoSalvar }: any) {
+function PainelItensDoLote({ base, usuario, aoFechar, aoSalvar }: Livre) {
   const lido = useUnidadesDoLote(base);
-  const { unidades } = lido as typeof lido & { unidades: any[] };
+  const { unidades } = lido as typeof lido & { unidades: Livre[] };
   const [itens, setItens] = useState<any[]>([]);
   const [salvando, setSalvando] = useState(false);
   const travado = useRef(false);   // a trava vale na hora: o `disabled` só pega depois do desenho
@@ -99,7 +100,7 @@ function PainelItensDoLote({ base, usuario, aoFechar, aoSalvar }: any) {
   }, [unidades]);
   const situacao = SituacaoDoPainel({ ...lido, base });
   if (situacao) return situacao;
-  const iguais = new Set(unidades.map(u => JSON.stringify((u.itens_vendidos || []).map((i: any) => [i.nome, i.quantidade])))).size === 1;
+  const iguais = new Set(unidades.map(u => JSON.stringify((u.itens_vendidos || []).map((i: Livre) => [i.nome, i.quantidade])))).size === 1;
   // a trava vale desde o 1º clique: dois cliques seguidos abriam duas perguntas e cada "sim" gravava o lote de novo (achado da 12e82)
   const salvar = async () => {
     if (travado.current) return;
@@ -156,9 +157,9 @@ const CAMPOS_DO_LOTE = [
   { campo: 'observacoes_comercial', rotulo: 'Observações comerciais', tipo: 'area' },
 ];
 
-function PainelDadosDoLote({ base, usuario, aoFechar, aoSalvar }: any) {
+function PainelDadosDoLote({ base, usuario, aoFechar, aoSalvar }: Livre) {
   const lido = useUnidadesDoLote(base);
-  const { unidades } = lido as typeof lido & { unidades: any[] };
+  const { unidades } = lido as typeof lido & { unidades: Livre[] };
   const [v, setV] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
   const travado = useRef(false);   // a trava vale na hora: o `disabled` só pega depois do desenho

@@ -21,12 +21,13 @@ import { Faixa, Botao } from './Interface';
 import { logChange } from './AuditSystem';
 import Icone from './Icone';
 import { mdiTrayArrowUp, mdiTagOutline, mdiWrenchOutline, mdiCogOutline } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 const chaveLinha = (l: any) => `${l?.pai_item_id || ''}|${l?.item_id || `txt:${l?.nome}`}`;   // com o pai (BOM em árvore, 29/10/2026)
-const temConteudo = (l: any) => l?.item_id || String(l?.nome || '').trim();
+const temConteudo = (l: Livre) => l?.item_id || String(l?.nome || '').trim();
 
 /** Soma por item: a mesma peça em duas linhas vira uma só, com a quantidade somada (o que a janela da Engenharia já fazia). */
-export function somarLinhas(atuais: any[], novas: any[], idsConjunto: string[] = []) {
+export function somarLinhas(atuais: Livre[], novas: any[], idsConjunto: string[] = []) {
   const mapa = new Map();
   [...(atuais || []).filter(l => temConteudo(l) && !idsConjunto.includes(String(l?.item_id))), ...novas].forEach(l => {
     const k = chaveLinha(l);
@@ -38,7 +39,7 @@ export function somarLinhas(atuais: any[], novas: any[], idsConjunto: string[] =
 }
 
 /** Monta a BOM inicial da janela: a que a OP já tem; senão a sugerida a partir do que foi vendido. */
-async function prepararBom(o: any, setter: (v: any) => void) {
+async function prepararBom(o: Livre, setter: (v: any) => void) {
   if ((o?.bom_itens || []).length) { setter(o.bom_itens); return; }
   setter([]);
   if ((o?.itens_vendidos || []).length) {
@@ -53,26 +54,26 @@ async function prepararBom(o: any, setter: (v: any) => void) {
 }
 
 const TIPOS_ENVIO_DIRETO = ['Envio de Material para Terceiro', 'Envio de Produto Vendido', 'Demanda Direta para Engenharia'];
-const isEnvioDireto = (o: any) => o.item_envio === true || TIPOS_ENVIO_DIRETO.some(t => (o.tipo_projeto || '').includes(t));
+const isEnvioDireto = (o: Livre) => o.item_envio === true || TIPOS_ENVIO_DIRETO.some(t => (o.tipo_projeto || '').includes(t));
 
 /**
  * `ops`: as OPs que a janela atende — uma só, ou as unidades de um lote desmembrado ainda em "Em Espera PCP".
  * `onSalvo(salvas, completo)`: quem chama atualiza a lista; fecha a janela só quando `completo` (todas gravaram).
  * `onPedido`: o PCP enviou um pedido de desenvolvimento por aqui (Etapa 18c); quem chama atualiza a lista, e esta janela continua aberta.
  */
-export default function ModalConfigurarOp({ ops, base = null, currentUser, onClose, onSalvo, onPedido }: any) {
+export default function ModalConfigurarOp({ ops, base = null, currentUser, onClose, onSalvo, onPedido }: Livre) {
   const lote = ops.length > 1;
-  const [marcadas, setMarcadas] = useState<any>(() => Object.fromEntries(ops.map((o: any) => [o.id, true])));
-  const [linhas, setLinhas] = useState<any[]>([]);
+  const [marcadas, setMarcadas] = useState<Livre>(() => Object.fromEntries(ops.map((o: Livre) => [o.id, true])));
+  const [linhas, setLinhas] = useState<Livre[]>([]);
   const [obs, setObs] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [versaoRespostas, setVersaoRespostas] = useState(0);   // sobe quando as respostas mudam: refaz o aviso de respostas diferentes
   const [solicitar, setSolicitar] = useState<any>(null);          // { itens }: a janela do pedido de desenvolvimento, por cima desta
   const emAcao = useRef(false);                                // clique duplo em "Salvar" gravava duas vezes (cuidado da 7.51/7.52)
 
-  const selecionadas = ops.filter((o: any) => marcadas[o.id]);
+  const selecionadas = ops.filter((o: Livre) => marcadas[o.id]);
   // a OP de referência da estrutura é a primeira marcada com itens vendidos (no lote, em ordem de número)
-  const ref = selecionadas.find((o: any) => (o.itens_vendidos || []).length) || selecionadas[0] || ops[0];
+  const ref = selecionadas.find((o: Livre) => (o.itens_vendidos || []).length) || selecionadas[0] || ops[0];
 
   // "Sem estrutura" por linha vendida (29/10/2026): decidido pelo PCP aqui. As marcas valem na hora (a janela e o painel recalculam) e são gravadas na venda de cada OP igual.
   const [marcas, setMarcas] = useState<Record<number, boolean>>({});
@@ -80,8 +81,8 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   useEffect(() => { setMarcas({}); }, [ref?.id]);
   // O Conjunto Elétrico é o gatilho da estrutura, não uma peça que a usa: não tem a caixa "Sem estrutura" (04/11/2026, OP A1749.2611 estava com ele marcado). Se a leitura falhar a caixa continua aparecendo e a marca no conjunto é ignorada pelo cálculo de qualquer jeito.
   const [idsConjunto, setIdsConjunto] = useState<string[]>([]);
-  useEffect(() => { itensConjunto().then(l => setIdsConjunto(l.map((c: any) => String(c.id)))).catch(() => setIdsConjunto([])); }, []);
-  const refComMarcas = { ...ref, itens_vendidos: (ref?.itens_vendidos || []).map((v: any, i: number) => (i in marcas ? { ...v, sem_estrutura: marcas[i] ? true : undefined } : v)) };
+  useEffect(() => { itensConjunto().then(l => setIdsConjunto(l.map((c: Livre) => String(c.id)))).catch(() => setIdsConjunto([])); }, []);
+  const refComMarcas = { ...ref, itens_vendidos: (ref?.itens_vendidos || []).map((v: Livre, i: number) => (i in marcas ? { ...v, sem_estrutura: marcas[i] ? true : undefined } : v)) };
   const alternarSemEstrutura = async (i: number, valor: boolean) => {
     if (gravandoMarca) return;
     const linhaRef = (ref?.itens_vendidos || [])[i];
@@ -89,12 +90,12 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
     setGravandoMarca(true);
     try {
       // vale para as OPs marcadas que têm a MESMA linha na mesma posição (lote: a mesma BOM vai para todas); as diferentes ficam como estavam e a janela diz quais
-      const alvos = selecionadas.filter((o: any) => (o.itens_vendidos || [])[i]?.nome === linhaRef.nome && (o.itens_vendidos || [])[i]?.item_id === linhaRef.item_id);
-      const fora = selecionadas.filter((o: any) => !alvos.includes(o)).map((o: any) => o.opl);
+      const alvos = selecionadas.filter((o: Livre) => (o.itens_vendidos || [])[i]?.nome === linhaRef.nome && (o.itens_vendidos || [])[i]?.item_id === linhaRef.item_id);
+      const fora = selecionadas.filter((o: unknown) => !alvos.includes(o)).map((o: Livre) => o.opl);
       const falhas: string[] = [];
       for (const o of alvos) {
         if (!!(o.itens_vendidos || [])[i]?.sem_estrutura === valor) continue;   // essa OP já está como foi pedido: nada a gravar
-        const novos = (o.itens_vendidos || []).map((v: any, j: number) => (j === i ? { ...v, sem_estrutura: valor ? true : undefined } : v));
+        const novos = (o.itens_vendidos || []).map((v: Livre, j: number) => (j === i ? { ...v, sem_estrutura: valor ? true : undefined } : v));
         const { data, error } = await supabase.from('oples').update({ itens_vendidos: novos }).eq('id', o.id).select('id');
         if (error || !data?.length) { falhas.push(`${o.opl} (${error?.message || 'a OP não foi encontrada'})`); continue; }
         logChange({ module: 'pcp', entityType: 'oples', entityId: o.id, changeType: 'UPDATE', oldRow: { itens_vendidos: o.itens_vendidos }, newRow: { itens_vendidos: novos, sem_estrutura: valor ? linhaRef.nome : null }, user: currentUser });
@@ -107,7 +108,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   };
 
   useEffect(() => {
-    const inicial = ops.find((o: any) => (o.bom_itens || []).length) || ops.find((o: any) => (o.itens_vendidos || []).length) || ops[0];
+    const inicial = ops.find((o: Livre) => (o.bom_itens || []).length) || ops.find((o: Livre) => (o.itens_vendidos || []).length) || ops[0];
     prepararBom(inicial, setLinhas);
   }, []);
 
@@ -120,7 +121,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
     setSalvando(true);
     try {
       const agora = new Date().toISOString();
-      const salvas: any[] = [];
+      const salvas: Livre[] = [];
       for (const o of selecionadas) {
         // `data_liberacao_bom` é o ponto de partida do relógio do PCP (tempo_pcp_horas): quem já tinha a data (BOM da Engenharia) a mantém
         const { error } = await supabase.from('oples').update({
@@ -154,7 +155,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   };
 
   // quando as marcadas não têm o mesmo veículo e os mesmos itens vendidos, a mesma BOM iria para todas (aviso de 29/09/2026)
-  const chaveVenda = (o: any) => `${o.veiculo_id || ''}|${(o.itens_vendidos || []).map((v: any) => `${v.item_id}x${Number(v.quantidade) || 1}`).sort().join(',')}`;
+  const chaveVenda = (o: any) => `${o.veiculo_id || ''}|${(o.itens_vendidos || []).map((v: Livre) => `${v.item_id}x${Number(v.quantidade) || 1}`).sort().join(',')}`;
   const iguais = selecionadas.every((o: unknown) => chaveVenda(o) === chaveVenda(ref));
 
   return (
@@ -177,9 +178,9 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
                 (ex.: alguma unidade com especificação diferente das demais).
               </div>
               <div className="acn-quadro acn-eng-selecao">
-                {ops.map((o: any) => (
+                {ops.map((o: Livre) => (
                   <label key={o.id} className="acn-eng-selecao-linha">
-                    <input type="checkbox" checked={!!marcadas[o.id]} onChange={e => setMarcadas((s: any) => ({ ...s, [o.id]: e.target.checked }))} />
+                    <input type="checkbox" checked={!!marcadas[o.id]} onChange={e => setMarcadas((s: Livre) => ({ ...s, [o.id]: e.target.checked }))} />
                     <span className="acn-kb-cresce">{o.opl}</span>
                     <span className="acn-ajuda">{o.status_bom === 'BOM Liberado' ? 'BOM já configurada' : 'sem BOM'}</span>
                   </label>
@@ -200,7 +201,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
               <div><strong>Vendido:</strong></div>
               {/* 29/10/2026 (pedido do usuário, Pulse): quem decide se uma linha vendida usa ou não a estrutura do carro é o PCP, aqui, na hora de montar a BOM (não o vendedor) */}
               <div className="acn-vendido-lista">
-                {refComMarcas.itens_vendidos.map((v: any, i: number) => (
+                {refComMarcas.itens_vendidos.map((v: Livre, i: number) => (
                   <div key={i} className="acn-vendido-linha">
                     <span className="acn-kb-cresce">{Number(v.quantidade).toLocaleString('pt-BR')}× {v.nome}{v.descricao ? <span className="acn-ajuda"> — {v.descricao}</span> : null}</span>
                     {v.item_id && !idsConjunto.includes(String(v.item_id)) && (
@@ -237,7 +238,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
               }} />
           )}
           {!lote && (
-            <CopiarBomDeOutraOp oplAtual={ops[0]} onCopiar={(novas: any[], modo: string) => setLinhas(atuais => modo === 'substituir' ? novas : somarLinhas(atuais, novas))} />
+            <CopiarBomDeOutraOp oplAtual={ops[0]} onCopiar={(novas: Livre[], modo: string) => setLinhas(atuais => modo === 'substituir' ? novas : somarLinhas(atuais, novas))} />
           )}
           <BomEditor linhas={linhas} onChange={setLinhas} vendidos={ref?.itens_vendidos || []} currentUser={currentUser} permiteLimpar />
           {lote && <div className="acn-ajuda">A mesma BOM (por unidade) vai para todas as OPs selecionadas; ajuste uma unidade diferente depois, no detalhe dela.</div>}
@@ -274,7 +275,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
 // Usa a mesma tabela e a mesma tela de sempre (demandas_setoriais + SetorDemandaTab.tsx): `tipo_solicitacao = 'liberacao_parcial_bom'`
 // avisa a Serralheria de que precisa sincronizar `oples.serralheria_status` ao concluir. Não mexe no status geral da OP.
 // ─────────────────────────────────────────────────────────────────────────────
-export function ModalLiberacaoParcialSerralheria({ opl, currentUser, onClose, onFeito }: any) {
+export function ModalLiberacaoParcialSerralheria({ opl, currentUser, onClose, onFeito }: Livre) {
   const [obs, setObs] = useState('');
   const [enviando, setEnviando] = useState(false);
   const emAcao = useRef(false);

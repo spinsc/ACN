@@ -6,6 +6,7 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { logChange } from './AuditSystem';
 import { erroDaRegra, regraParaGravar, chaveDasCondicoes } from './FiscalMotor';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 /** Todas as versões (a mais nova primeiro), com o nome de quem aprovou. */
 export async function lerVersoesDasRegras() {
@@ -42,7 +43,7 @@ export async function salvarRegra(form: any, versaoId: string, usuario: UsuarioL
   return { ok: true, erro: '', linha: data[0] };
 }
 
-export async function apagarRegra(regra: any, usuario: UsuarioLogado) {
+export async function apagarRegra(regra: Livre, usuario: UsuarioLogado) {
   const { data, error } = await supabase.from('fiscal_regras').delete().eq('id', regra.id).select('id');
   if (error) return { ok: false, erro: mensagemDaRegra(error) };
   if (!data?.length) return { ok: false, erro: 'O banco não confirmou a exclusão da regra (ela pode já ter sido tirada). Atualize a tela.' };
@@ -58,7 +59,7 @@ export async function criarVersaoDeRegras(baseId: string | null, titulo: string,
   return { ok: true, erro: '', id: data };
 }
 
-export async function descartarVersaoDeRegras(versao: any, usuario: UsuarioLogado) {
+export async function descartarVersaoDeRegras(versao: Livre, usuario: UsuarioLogado) {
   const { error } = await supabase.rpc('fiscal_regras_descartar', { p_versao: versao.id });
   if (error) return { ok: false, erro: mensagemDaRegra(error) };
   logChange({ module: 'fiscal', entityType: 'fiscal_regras_versoes', entityId: versao.id, changeType: 'DELETE', oldRow: versao, user: usuario });
@@ -66,7 +67,7 @@ export async function descartarVersaoDeRegras(versao: any, usuario: UsuarioLogad
 }
 
 /** Aprova o rascunho (só Admin e gerentes; o banco confere tudo de novo). Devolve `{ ok, erro, resultado }`. */
-export async function aprovarVersaoDeRegras(versao: any, nota: string, usuario: UsuarioLogado) {
+export async function aprovarVersaoDeRegras(versao: Livre, nota: string, usuario: UsuarioLogado) {
   const { data, error } = await supabase.rpc('fiscal_regras_aprovar', { p_versao: versao.id, p_nota: nota });
   if (error) return { ok: false, erro: mensagemDaRegra(error), resultado: null };
   logChange({ module: 'fiscal', entityType: 'fiscal_regras_versoes', entityId: versao.id, changeType: 'UPDATE', oldRow: versao, newRow: { ...versao, situacao: 'aprovada', nota_aprovacao: nota }, user: usuario });
@@ -101,7 +102,7 @@ export async function gravarPropostasNoRascunho(propostas: { chave: string; form
 }
 
 /** As mensagens do banco desta área já vêm em português (são as `raise exception` das funções); o resto passa pelo tradutor geral. */
-function mensagemDaRegra(error: any): string {
+function mensagemDaRegra(error: Livre): string {
   const m = String(error?.message || '');
   if (/fiscal_regras_condicoes_uk|duplicate key/i.test(m + String(error?.details || ''))) return 'Já existe uma regra com exatamente estas condições nesta versão. Edite a que existe.';
   if (/congelada|rascunho|aprovam|aprova a pr|contradizem|confirmadas|Escreva a nota|nenhuma regra|Só quem tem a aba/i.test(m)) return m;

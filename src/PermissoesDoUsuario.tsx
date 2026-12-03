@@ -3,8 +3,9 @@
 import React from 'react';
 import { Botao, BotaoLink } from './Interface';
 import { GRUPOS_DE_ABAS, GRUPOS_DE_EXTRAS, IDS_DAS_ABAS, TELAS_PARA_TODOS, extraLigada, mudarExtra } from './PermissoesCatalogo';
+import type { Livre } from './LivreTipos';
 
-export default function PermissoesDoUsuario({ valor, onChange, modelo }: { valor: any; onChange: (patch: any) => void; modelo?: boolean }) {
+export default function PermissoesDoUsuario({ valor, onChange, modelo }: { valor: Livre; onChange: (patch: Livre) => void; modelo?: boolean }) {
   const abas: string[] = Array.isArray(valor?.abas_permitidas) ? valor.abas_permitidas : ['dashboard'];
   // ids guardados que o catálogo não mostra (ex.: 'comissoes_tecnicos', que é uma permissão do RH): nunca são apagados por aqui
   const fora = abas.filter(a => !IDS_DAS_ABAS.includes(a));

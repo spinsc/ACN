@@ -423,7 +423,7 @@ export function validarDadosDoRegistro(dados: DadosDoPasso, hoje: string): strin
 }
 
 /** O que o registro grava na OS (a tela acrescenta nada: `atualizado_em` já vai aqui). O registro guarda a etapa de antes, para quem ler depois saber de onde a OS veio. */
-export function patchDoRegistroDoAtendimento(os: OrdemSac, dados: DadosDoPasso, usuario: UsuarioLogado, agora: string): Record<string, any> {
+export function patchDoRegistroDoAtendimento(os: OrdemSac, dados: DadosDoPasso, usuario: UsuarioLogado, agora: string): Record<string, unknown> {
   return {
     status: 'Concluído',
     atendimento_externo: {
@@ -572,7 +572,7 @@ export function validarDadosDoMovimento(processo: string, dados: DadosDoPasso): 
 const valorOuNull = (v: unknown): number | null => { const r = lerValorDigitado(v); return r.valor !== undefined ? r.valor : null; };
 
 /** O que o passo grava na OS (a tela acrescenta `atualizado_em`). Voltar para antes da aprovação limpa a marca de aprovada; o resto da OS não é mexido. */
-export function patchDoMovimento(os: OrdemSac, movimento: Movimento, dados: DadosDoPasso, agora: string): Record<string, any> {
+export function patchDoMovimento(os: OrdemSac, movimento: Movimento, dados: DadosDoPasso, agora: string): Record<string, unknown> {
   switch (movimento.processo) {
     case 'abrir_diagnostico': return { status: 'Diagnóstico' };
     case 'seguir_vendida': {
@@ -652,7 +652,7 @@ export function validarDadosDaPassagem(processo: string, dados: DadosDoPasso): s
 }
 
 /** O que a passagem grava na OS (já com `atualizado_em`). "Seguir sem cotação" é o de sempre da OS sem cobrança: segue para o provisionamento (a Produção marca a data). */
-export function patchDaPassagem(os: OrdemSac, movimento: Movimento, dados: DadosDoPasso, usuario: UsuarioLogado, agora: string): Record<string, any> {
+export function patchDaPassagem(os: OrdemSac, movimento: Movimento, dados: DadosDoPasso, usuario: UsuarioLogado, agora: string): Record<string, unknown> {
   if (movimento.processo === 'cancelar') return camposDoCancelamento(dados?.motivo, usuario, agora);
   if (movimento.processo === 'seguir_sem_cotacao') return { status: 'Em Provisionamento', cobranca: 'garantia', tipo_avaliacao: 'Presencial', atualizado_em: agora };
   return { ...patchDoMovimento(os, movimento, dados, agora), atualizado_em: agora };

@@ -22,6 +22,7 @@ import { Botao } from './Interface';
 import { confirmar } from './Feedback';
 import Icone from './Icone';
 import { mdiMessageTextOutline, mdiNoteTextOutline, mdiPlus, mdiPencilOutline, mdiTrashCanOutline } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 // 12e48 (09/10/2026): a cor de cada setor saiu daqui para o design.css ([data-acomp-setor="…"] define --acn-aco-cor; setor fora da lista fica com a cor padrão, como antes). Atenção: as chaves são sem acento ("Producao"), como sempre foram.
 
@@ -36,7 +37,7 @@ interface Props {
   referenciaDesc: string;         // ex: "OP 1234.5678", "OS-001/2024" ou "Pedido PC-0001"
   referenciaType: 'op' | 'os' | 'compra';
   setor:          string;
-  currentUser:    any;
+  currentUser:    Livre;
   onClose:        () => void;
   /** Recados prontos, de 1 clique. Existem porque digitar é justamente o
    *  custo que fazia a produção não registrar nada: das 89 OPs na fila,
@@ -55,7 +56,7 @@ export default function OplAcompModal({
   const outras = referenciaType === 'op' ? (irmas || []).filter(i => String(i.numero) !== String(referenciaId)) : [];
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const alternar = (n: string) => setMarcadas(prev => { const nv = new Set(prev); nv.has(n) ? nv.delete(n) : nv.add(n); return nv; });
-  const [lista,    setLista]    = useState<any[]>([]);
+  const [lista,    setLista]    = useState<Livre[]>([]);
   const [loading,  setLoading]  = useState(true);
   const [texto,    setTexto]    = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -63,7 +64,7 @@ export default function OplAcompModal({
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [textoEdit, setTextoEdit] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const podeMexer = (item: any) => currentUser?.perfil === 'Admin' || (!!item.usuario_id && String(item.usuario_id) === String(currentUser?.id));
+  const podeMexer = (item: Livre) => currentUser?.perfil === 'Admin' || (!!item.usuario_id && String(item.usuario_id) === String(currentUser?.id));
 
   const load = async () => {
     setLoading(true);
@@ -138,7 +139,7 @@ export default function OplAcompModal({
     await load();
   };
 
-  const salvarEdicao = async (item: any) => {
+  const salvarEdicao = async (item: Livre) => {
     const novo = textoEdit.trim();
     if (!novo || ocupado) return;
     if (novo === String(item.texto || '').trim()) { setEditandoId(null); return; }
@@ -151,7 +152,7 @@ export default function OplAcompModal({
     setEditandoId(null); setTextoEdit('');
     await load();
   };
-  const apagar = async (item: any) => {
+  const apagar = async (item: Livre) => {
     if (ocupado) return;
     if (!await confirmar('Apagar esta nota? Não dá para desfazer.')) return;
     setOcupado(true);

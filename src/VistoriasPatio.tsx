@@ -13,6 +13,7 @@ import { mdiCarSearchOutline, mdiMapMarkerPath, mdiHistory, mdiFilePdfBox, mdiLi
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): a ficha da vistoria aberta tem endereço próprio
 import { ligarSaida } from './TerceirosVistoria';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // Etapa 12e8 (05/10/2026): a parte visual desta tela passou para as peças do design system (Botao, Selo, a janela do sistema, o
 // quadro e as classes acn-tabela / acn-vis-*), no lugar do estilo pintado à mão em cada elemento. Só aparência: os campos, os
@@ -43,10 +44,10 @@ const formVazio = (usuario: UsuarioLogado) => ({
 // A previsão de retorno é coluna "date" (AAAA-MM-DD). new Date('2026-09-30') é meia-noite de Londres, que no
 // Brasil ainda é 29/09: a lista, a janela e o PDF mostravam o dia anterior (R16, decidida em 01/10/2026: o dia
 // sai direto do texto, nunca de new Date(texto)).
-const fmtDia = (d: any) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
+const fmtDia = (d: unknown) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
 const AVISO_ASSINATURA = 'Há uma assinatura desenhada que ainda não foi salva (botão "Salvar" logo abaixo do quadro). Registrar mesmo assim, sem ela?';
 
-function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: any; onSave?: any; savedUrl?: any; onRascunho?: any }) {
+function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: string; onSave?: any; savedUrl?: any; onRascunho?: any }) {
   const ref = useRef<any>(null);
   const drawing = useRef(false);
   const [has, setHas] = useState(false);
@@ -61,15 +62,15 @@ function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: any;
   useEffect(() => { onRascunho?.(has && !savedUrl); }, [has, savedUrl]);
   useEffect(() => () => onRascunho?.(false), []);
 
-  const getXY = (e: any) => {
+  const getXY = (e: Livre) => {
     const r = ref.current.getBoundingClientRect();
     // escala: no celular o canvas encolhe para caber na tela (no computador clientWidth = width, escala 1)
     const sx = ref.current.width / (ref.current.clientWidth || ref.current.width), sy = ref.current.height / (ref.current.clientHeight || ref.current.height);
     if (e.touches) return { x: (e.touches[0].clientX - r.left) * sx, y: (e.touches[0].clientY - r.top) * sy };
     return { x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sy };
   };
-  const start = (e: any) => { e.preventDefault(); drawing.current=true; const {x,y}=getXY(e); ref.current.getContext('2d').beginPath(); ref.current.getContext('2d').moveTo(x,y); };
-  const move = (e: any) => { e.preventDefault(); if(!drawing.current)return; const{x,y}=getXY(e); const ctx=ref.current.getContext('2d'); ctx.lineTo(x,y); ctx.stroke(); setHas(true); };
+  const start = (e: Livre) => { e.preventDefault(); drawing.current=true; const {x,y}=getXY(e); ref.current.getContext('2d').beginPath(); ref.current.getContext('2d').moveTo(x,y); };
+  const move = (e: Livre) => { e.preventDefault(); if(!drawing.current)return; const{x,y}=getXY(e); const ctx=ref.current.getContext('2d'); ctx.lineTo(x,y); ctx.stroke(); setHas(true); };
   const end = () => { drawing.current=false; };
   const clear = () => { ref.current.getContext('2d').clearRect(0,0,ref.current.width,ref.current.height); setHas(false); };
   const save = () => { if(has) onSave(ref.current.toDataURL('image/png')); };
@@ -152,7 +153,7 @@ function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }
             <div>
               <div className="acn-forte acn-vis-rotulo">Fotos de Saida:</div>
               <div className="acn-vis-fotos">
-                {v.fotos_saida.map((url: any,i: any) => (
+                {v.fotos_saida.map((url: string,i: string) => (
                   <LinkDeArquivo key={i} valor={url}>
                     <ImagemPrivada valor={url} alt="foto" className="acn-vis-foto" />
                   </LinkDeArquivo>
@@ -192,7 +193,7 @@ function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }
 }
 
 export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [vistorias, setVistorias] = useState<any[]>([]);
+  const [vistorias, setVistorias] = useState<Livre[]>([]);
   // começa "carregando": sem isso o primeiro desenho da tela dizia "Nenhuma vistoria registrada" antes de a leitura começar
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -210,7 +211,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
   const [erroLista, setErroLista] = useState('');
   // assinatura desenhada e ainda não salva, por quadro (envio, recebimento no destino, retorno)
   const [rascunho, setRascunho] = useState<Record<string, boolean>>({ envio: false, receb: false, ret: false });
-  const marcaRascunho = (qual: any) => (v: any) => setRascunho(r => r[qual] === v ? r : { ...r, [qual]: v });
+  const marcaRascunho = (qual: any) => (v: unknown) => setRascunho(r => r[qual] === v ? r : { ...r, [qual]: v });
   // trava de clique duplo (o estado só vale depois do próximo desenho da tela; a trava vale na hora)
   const salvandoRef = useRef(false);
   const retornandoRef = useRef(false);
@@ -252,7 +253,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
   useEffect(() => {
     const pend = window.__acnDeepLink;
     if (!pend?.vistoriaRetorno || !vistorias.length) return;
-    (window as any).__acnDeepLink = null;
+    (window).__acnDeepLink = null;
     const v = vistorias.find(x => String(x.id) === String(pend.vistoriaRetorno));
     if (v && v.status !== 'Retornou') abrirRetorno(v);
     else if (!v) alert('Não encontrei essa saída na lista da vistoria. Atualize a tela e tente de novo.');
@@ -368,14 +369,14 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
     } finally { retornandoRef.current = false; setRetornando(false); }
   };
 
-  const carregarScript = (url: any) => new Promise<void>((res, rej) => {
+  const carregarScript = (url: string) => new Promise<void>((res, rej) => {
     if (document.querySelector(`script[src="${url}"]`)) { res(); return; }
     const s = document.createElement('script'); s.src = url;
     s.onload = () => res(); s.onerror = rej;
     document.head.appendChild(s);
   });
 
-  const gerarPDF = async (v: any) => {
+  const gerarPDF = async (v: Livre) => {
     try {
       await carregarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
       await carregarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
@@ -383,7 +384,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
 
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const fmtD = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+    const fmtD = (d: string) => d ? new Date(d).toLocaleString('pt-BR') : '—';
     const fmtData = fmtDia;
 
     // Cabecalho
@@ -437,7 +438,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
     doc.text('ASSINATURAS', 14, y); y += 4;
     doc.setFont('helvetica', 'normal');
 
-    const addSig = async (url: any, label: any, x: any, yPos: any) => {
+    const addSig = async (url: string, label: unknown, x: number, yPos: string) => {
       doc.setFontSize(8); doc.text(label, x, yPos);
       if (url) {
         try {
@@ -498,7 +499,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
     doc.save(`Vistoria_${v.veiculo_placa||'patio'}_${hojeISO()}.pdf`);
   };
 
-  const fmtDt = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+  const fmtDt = (d: string) => d ? new Date(d).toLocaleString('pt-BR') : '—';
   const pendentes = vistorias.filter(v => v.status !== 'Retornou');
   const concluidas = vistorias.filter(v => v.status === 'Retornou');
   const { naoLidoSet: vistoriasNaoLidas } = useUnreadMap('vistorias_patio', vistorias.map(v => v.id), currentUser);

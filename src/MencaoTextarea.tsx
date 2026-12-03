@@ -10,9 +10,10 @@ import { bancoMencoes as supabase } from './banco';
 import { combinaBusca } from './SearchUtils';
 import Icone from './Icone';
 import { mdiAccountOutline } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 // ── Cache singleton – carrega 1x e compartilha entre todas as instâncias ─────
-let _cache: any[]         = [];
+let _cache: Livre[]         = [];
 let _loaded               = false;
 let _callbacks: Function[] = [];
 
@@ -20,7 +21,7 @@ async function loadUsers() {
   if (_loaded) return;
   try {
     // Pagina em blocos de 100 para contornar max_rows do servidor Supabase
-    let all: any[] = [];
+    let all: Livre[] = [];
     const PAGE = 100;
     let from = 0;
     while (true) {
@@ -48,8 +49,8 @@ async function loadUsers() {
 
 // Exportado pra RichTextInput (modo mencoes=true) reaproveitar o mesmo cache
 // singleton em vez de buscar os usuários de novo.
-export function useUsers(): any[] {
-  const [users, setUsers] = useState<any[]>(_cache);
+export function useUsers(): Livre[] {
+  const [users, setUsers] = useState<Livre[]>(_cache);
   useEffect(() => {
     if (_loaded) { setUsers(_cache); return; }
     _callbacks.push(setUsers);
@@ -181,7 +182,7 @@ export async function salvarMencoes(opts: {
 
   // Para cada @ no texto, acha o usuário cujo nome bate ali — prioriza o nome
   // mais longo (senão "@João Silva" também "acertaria" um usuário só "João").
-  const mencionados = new Map<string, any>();
+  const mencionados = new Map<string, Livre>();
   for (const m of texto.matchAll(/@/g)) {
     const resto = texto.slice((m.index ?? 0) + 1);
     let melhor: any = null;
@@ -233,7 +234,7 @@ interface Props {
 export default function MencaoTextarea({ value, onChange, rows = 3, placeholder, style, className, ariaLabel }: Props) {
   const users = useUsers();  // lista de usuários (cache singleton)
 
-  const [sugestoes, setSugestoes] = useState<any[]>([]);
+  const [sugestoes, setSugestoes] = useState<Livre[]>([]);
   const [showDrop,  setShowDrop]  = useState(false);
   const [dropStyle, setDropStyle] = useState<React.CSSProperties>({});
   const [atPos,     setAtPos]     = useState(0);
@@ -294,7 +295,7 @@ export default function MencaoTextarea({ value, onChange, rows = 3, placeholder,
     if (ta) verificar(ta.value, ta.selectionStart ?? ta.value.length);
   };
 
-  const selecionar = (u: any) => {
+  const selecionar = (u: Livre) => {
     const ta = taRef.current;
     if (!ta) return;
     const cursor = ta.selectionStart ?? value.length;

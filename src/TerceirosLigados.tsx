@@ -17,14 +17,15 @@ import { textoDoDia } from './TerceirosPecas';
 import { lerTipos, lerPrestadores } from './TerceirosModelo';
 import { usuarioAtual } from './ComprasLigadas';
 import { mdiHammerWrench, mdiOpenInNew } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
 
 const COLUNAS = 'id,numero,tipo_id,descricao,status,prestador_id,data_desejada,data_agendada,periodo,data_realizada,cancelado_em,valor_combinado,valor_final,ordem_id,criado_em';
-const reais = (v: any) => (v == null || v === '' || Number.isNaN(Number(v))) ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const reais = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v))) ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 /** Lê os serviços ligados ao registro (o cancelado também aparece: nada se apaga). Devolve `erro` quando o banco recusa. */
-export async function lerServicosLigados(ligacaoTipo: string, ligacaoId: any) {
+export async function lerServicosLigados(ligacaoTipo: string, ligacaoId: unknown) {
   if (!ligacaoId) return { lista: [], tipos: new Map(), prestadores: new Map(), erro: '' };
   try {
     const { data, error } = await supabase.from('terceiros_servicos').select(COLUNAS)
@@ -41,7 +42,7 @@ export async function lerServicosLigados(ligacaoTipo: string, ligacaoId: any) {
       // o nome que falta não esconde o serviço: a linha só diz "—" no lugar dele
       erro: '',
     };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return { lista: [], tipos: new Map(), prestadores: new Map(), erro: explicarErroDoBanco(e) };
   }
 }
@@ -49,8 +50,8 @@ export async function lerServicosLigados(ligacaoTipo: string, ligacaoId: any) {
 /**
  * O quadro. `podePedir` esconde só o botão (a lista fica sempre); `aoAbrir` é chamado quando a pessoa vai para o serviço (a tela de cima fecha a janela, se for uma janela).
  */
-export function QuadroServicosLigados({ ligacaoTipo, ligacaoId, descricao, currentUser = null, podePedir = true, aoAbrir = null, titulo = 'Serviços de terceiros', exigeServico = false }: any) {
-  const [estado, setEstado] = useState<any>({ carregando: true, lista: [], tipos: new Map(), prestadores: new Map(), erro: '' });
+export function QuadroServicosLigados({ ligacaoTipo, ligacaoId, descricao, currentUser = null, podePedir = true, aoAbrir = null, titulo = 'Serviços de terceiros', exigeServico = false }: Livre) {
+  const [estado, setEstado] = useState<Livre>({ carregando: true, lista: [], tipos: new Map(), prestadores: new Map(), erro: '' });
   const [tick, setTick] = useState(0);
   const [pedindo, setPedindo] = useState(false);
   const [aviso, setAviso] = useState('');
@@ -60,15 +61,15 @@ export function QuadroServicosLigados({ ligacaoTipo, ligacaoId, descricao, curre
 
   useEffect(() => {
     let vivo = true;
-    setEstado((e: any) => ({ ...e, carregando: true }));
+    setEstado((e: Livre) => ({ ...e, carregando: true }));
     lerServicosLigados(ligacaoTipo, ligacaoId).then(r => { if (vivo) setEstado({ carregando: false, ...r }); });
     return () => { vivo = false; };
   }, [ligacaoTipo, ligacaoId, tick]);
 
-  const abrir = (s: any) => {
+  const abrir = (s: Livre) => {
     // o aviso do Calendário usa o mesmo caminho: o recado fica no global (a tela pode montar depois do clique) e o evento cobre a tela já aberta
     const detail = { contexto: 'terceiro_servico', contextoId: s.id };
-    (window as any).__acnDeepLink = detail;
+    (window).__acnDeepLink = detail;
     window.dispatchEvent(new CustomEvent('acn:abrir-registro', { detail }));
     window.dispatchEvent(new CustomEvent('acn:ir-para-aba', { detail: { aba: 'terceiros' } }));
     if (aoAbrir) aoAbrir();

@@ -14,14 +14,15 @@ import { ModalSolicitarCompra } from './SolicitacaoCompra';
 import { ehAdminOuGerente } from './utils/permissoes';
 import Icone from './Icone';
 import { mdiCartOutline, mdiClose } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 const COLUNAS = 'id,numero_pedido,descricao_material,status_compra,fornecedor,prazo_entrega,comprador_nome,valor_compra,data_criacao,criado_por_nome,vinculo_tipo,vinculo_id';
-const diaBR = (d: any) => !d ? '' : /^\d{4}-\d{2}-\d{2}/.test(String(d)) ? String(d).slice(0, 10).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
-const reais = (v: any) => (v == null || v === '' || Number.isNaN(Number(v))) ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const diaBR = (d: string) => !d ? '' : /^\d{4}-\d{2}-\d{2}/.test(String(d)) ? String(d).slice(0, 10).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
+const reais = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v))) ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 export const usuarioAtual = () => { try { return JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch { return {}; } };
 
 // o status da compra vira cor: o que ainda anda é neutro, o que chegou é verde, o que foi descartado é vermelho
-const familiaDoStatus = (s: any) => {
+const familiaDoStatus = (s: unknown) => {
   const t = String(s || '').toLowerCase();
   if (/recebid|entregue|conclu/.test(t)) return 'ok';
   if (/descart|cancel|recus|reprov/.test(t)) return 'erro';
@@ -33,7 +34,7 @@ const familiaDoStatus = (s: any) => {
  * OP: além do vínculo pelo id, entram as compras que só têm o número da OP em texto (como o Dossiê da OP já faz em OpVinculos.ts).
  */
 // V3b (24/11/2026): o valor da compra mora em `pcp_pedidos_compra_valores`; leitura dele recusada deixa as compras na lista sem valor (nunca esconde a compra)
-export async function lerComprasLigadas({ vinculoTipo, vinculoId, opl = null }: any) {
+export async function lerComprasLigadas({ vinculoTipo, vinculoId, opl = null }: Livre) {
   if (!vinculoId) return { lista: [], erro: '' };
   const { data, error } = await supabase.from('pcp_pedidos_compra').select(COLUNAS)
     .eq('vinculo_tipo', vinculoTipo).eq('vinculo_id', String(vinculoId)).order('data_criacao', { ascending: false });
@@ -48,8 +49,8 @@ export async function lerComprasLigadas({ vinculoTipo, vinculoId, opl = null }: 
 }
 
 /** O quadro: lista das compras do registro + botão "Solicitar compra". `podePedir` esconde só o botão, a lista fica sempre. */
-export function QuadroComprasLigadas({ vinculoTipo, vinculoId, descricao, titulo = 'Compras', origemSetor = 'SAC', opl = null, currentUser = null, podePedir = true, ajuda = '', mostrarLista = true }: any) {
-  const [estado, setEstado] = useState<any>({ carregando: true, lista: [], erro: '' });
+export function QuadroComprasLigadas({ vinculoTipo, vinculoId, descricao, titulo = 'Compras', origemSetor = 'SAC', opl = null, currentUser = null, podePedir = true, ajuda = '', mostrarLista = true }: Livre) {
+  const [estado, setEstado] = useState<Livre>({ carregando: true, lista: [], erro: '' });
   const [tick, setTick] = useState(0);
   const [abrindo, setAbrindo] = useState(false);
   const [aviso, setAviso] = useState('');
@@ -58,13 +59,13 @@ export function QuadroComprasLigadas({ vinculoTipo, vinculoId, descricao, titulo
   useEffect(() => {
     let vivo = true;
     if (!mostrarLista) { setEstado({ carregando: false, lista: [], erro: '' }); return () => { vivo = false; }; }   // só o botão (a lista já aparece em outro lugar da tela)
-    setEstado((e: any) => ({ ...e, carregando: true }));
+    setEstado((e: Livre) => ({ ...e, carregando: true }));
     lerComprasLigadas({ vinculoTipo, vinculoId, opl }).then(r => { if (vivo) setEstado({ carregando: false, ...r }); });
     return () => { vivo = false; };
   }, [vinculoTipo, vinculoId, opl, tick]);
 
   const rotulo = vinculoTipo === 'os' ? 'OS' : 'OP';
-  const aoCriar = async (r: any) => { setAviso(`Requisição ${r.numero_pedido} enviada ao Compras, ligada à ${rotulo} ${String(descricao || '').split(' — ')[0]}.`); setTick(t => t + 1); };
+  const aoCriar = async (r: Livre) => { setAviso(`Requisição ${r.numero_pedido} enviada ao Compras, ligada à ${rotulo} ${String(descricao || '').split(' — ')[0]}.`); setTick(t => t + 1); };
 
   return (
     <div className="acn-quadro">
@@ -84,7 +85,7 @@ export function QuadroComprasLigadas({ vinculoTipo, vinculoId, descricao, titulo
         <div className="acn-rolagem">
           <table className="acn-tabela acn-compacta">
             <thead><tr><th>Pedido</th><th>O que foi pedido</th><th>Andamento</th><th>Prazo</th><th className="acn-dir">Valor</th></tr></thead>
-            <tbody>{estado.lista.map((c: any) => (
+            <tbody>{estado.lista.map((c: Livre) => (
               <tr key={c.id}>
                 <td className="acn-forte">{c.numero_pedido || '—'}<div className="acn-fraco">{diaBR(c.data_criacao)}{c.criado_por_nome ? ' · ' + c.criado_por_nome : ''}</div></td>
                 <td className="acn-texto-longo">{String(c.descricao_material || '').split('\n')[0] || '—'}</td>
@@ -108,7 +109,7 @@ export function QuadroComprasLigadas({ vinculoTipo, vinculoId, descricao, titulo
 }
 
 /** Janela "Compras da OS" — aberta pelo menu ⋯ da OS no SAC. */
-export function ModalComprasDaOS({ os, currentUser, onClose }: any) {
+export function ModalComprasDaOS({ os, currentUser, onClose }: Livre) {
   const encerrada = ['Entregue', 'Cancelada'].includes(os?.status);
   return (
     <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -128,4 +129,4 @@ export function ModalComprasDaOS({ os, currentUser, onClose }: any) {
 }
 
 /** Quem pode pedir compra de uma OP pelo SAC: o próprio SAC e quem gere (Admin/gerente). Ver a lista é de todos. */
-export const podePedirCompraDaOp = (u: any) => ehAdminOuGerente(u) || String(u?.perfil || '').trim() === 'SAC';
+export const podePedirCompraDaOp = (u: Livre) => ehAdminOuGerente(u) || String(u?.perfil || '').trim() === 'SAC';

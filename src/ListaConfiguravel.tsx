@@ -11,6 +11,7 @@ import { bancoDinamico as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { Botao, Faixa } from './Interface';
 import { mdiPlus, mdiArrowUp, mdiArrowDown } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 export type TextosLista = {
   titulo: string; ajuda: string; vazio: string;
@@ -19,7 +20,7 @@ export type TextosLista = {
   uso: (n: number) => string;
 };
 
-export function ListaConfiguravelModal({ tabela, entidade, itens, usosPorId = {}, textos, currentUser, onClose, onMudou }: any) {
+export function ListaConfiguravelModal({ tabela, entidade, itens, usosPorId = {}, textos, currentUser, onClose, onMudou }: Livre) {
   const [nomes, setNomes] = useState<Record<string, string>>({});
   const [novo, setNovo] = useState('');
   const [erro, setErro] = useState('');
@@ -33,13 +34,13 @@ export function ListaConfiguravelModal({ tabela, entidade, itens, usosPorId = {}
       for (const t of itens) novo[t.id] = prev[t.id] !== undefined && prev[t.id] !== nomesDoBanco.current[t.id] ? prev[t.id] : t.nome;
       return novo;
     });
-    nomesDoBanco.current = Object.fromEntries(itens.map((t: any) => [t.id, t.nome]));
+    nomesDoBanco.current = Object.fromEntries(itens.map((t: Livre) => [t.id, t.nome]));
   }, [itens]);
 
-  const duplicado = (nome: string, ignorar?: string) => itens.some((t: any) => t.id !== ignorar && t.nome.trim().toLowerCase() === nome.trim().toLowerCase());
-  const traduzir = (e: any) => /duplicate|unique|23505/i.test(`${e?.code} ${e?.message}`) ? textos.duplicado : e.message;
+  const duplicado = (nome: string, ignorar?: string) => itens.some((t: Livre) => t.id !== ignorar && t.nome.trim().toLowerCase() === nome.trim().toLowerCase());
+  const traduzir = (e: Livre) => /duplicate|unique|23505/i.test(`${e?.code} ${e?.message}`) ? textos.duplicado : e.message;
 
-  const rodar = async (fn: () => PromiseLike<any>) => { // PromiseLike: o Supabase devolve um "thenable", não um Promise
+  const rodar = async (fn: () => PromiseLike<Livre>) => { // PromiseLike: o Supabase devolve um "thenable", não um Promise
     setOcupado(true); setErro('');
     const r = await fn();
     setOcupado(false);
@@ -53,17 +54,17 @@ export function ListaConfiguravelModal({ tabela, entidade, itens, usosPorId = {}
     const nome = novo.trim();
     if (!nome) { setErro(textos.digiteNome); return; }
     if (duplicado(nome)) { setErro(textos.duplicado); return; }
-    const ok = await rodar(() => supabase.from(tabela).insert([{ nome, ordem: (Math.max(0, ...itens.map((t: any) => t.ordem || 0)) + 1) }]));
+    const ok = await rodar(() => supabase.from(tabela).insert([{ nome, ordem: (Math.max(0, ...itens.map((t: Livre) => t.ordem || 0)) + 1) }]));
     if (ok) { setNovo(''); logChange({ module: 'centros_custo', entityType: entidade, entityId: nome, changeType: 'CREATE', newRow: { nome }, user: currentUser }); }
   };
-  const renomear = async (t: any) => {
+  const renomear = async (t: Livre) => {
     const nome = (nomes[t.id] || '').trim();
     if (!nome) { setErro(textos.nomeEmBranco); return; }
     if (duplicado(nome, t.id)) { setErro(textos.duplicado); return; }
     const ok = await rodar(() => supabase.from(tabela).update({ nome }).eq('id', t.id));
     if (ok) logChange({ module: 'centros_custo', entityType: entidade, entityId: t.id, changeType: 'UPDATE', oldRow: { nome: t.nome }, newRow: { nome }, user: currentUser });
   };
-  const alternar = async (t: any) => {
+  const alternar = async (t: Livre) => {
     const ok = await rodar(() => supabase.from(tabela).update({ ativo: !t.ativo }).eq('id', t.id));
     if (ok) logChange({ module: 'centros_custo', entityType: entidade, entityId: t.id, changeType: 'UPDATE', oldRow: { ativo: t.ativo }, newRow: { ativo: !t.ativo }, user: currentUser });
   };
@@ -81,7 +82,7 @@ export function ListaConfiguravelModal({ tabela, entidade, itens, usosPorId = {}
         <div className="acn-modal-corpo acn-form-cheio">
           <div className="acn-ajuda">{textos.ajuda}</div>
           {itens.length === 0 && <div className="acn-empty">{textos.vazio}</div>}
-          {itens.map((t: any, i: number) => (
+          {itens.map((t: Livre, i: number) => (
             <div key={t.id} className={'acn-cc-tipo-linha' + (t.ativo ? '' : ' inativo')}>
               <input className="acn-input" value={nomes[t.id] ?? t.nome} onChange={e => setNomes(n => ({ ...n, [t.id]: e.target.value }))} aria-label={textos.nomeDe(t.nome)} disabled={ocupado} />
               <span className="acn-fraco acn-nowrap">{textos.uso(usosPorId[t.id] || 0)}</span>

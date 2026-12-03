@@ -18,6 +18,7 @@ import { canceladas, situacaoDaNota, ROTULO_DA_SITUACAO, lacunasDaNumeracao, tex
 import { Janela } from './FiscalCadastrosTela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
+import type { Livre } from './LivreTipos';
 
 const LIMITE_NA_TELA = 200;
 const dinheiro = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
@@ -31,7 +32,7 @@ function baixarTexto(nome: string, texto: string) {
 }
 
 // ═══ A janela de uma nota ═════════════════════════════════════════════════════════════════════
-function NotaModal({ linha, eventos, emitentes, verValores, onClose }: { linha?: any; eventos?: any; emitentes?: any; verValores?: any; onClose: () => void }) {
+function NotaModal({ linha, eventos, emitentes, verValores, onClose }: { linha?: any; eventos?: any; emitentes?: any; verValores?: boolean; onClose: () => void }) {
   const { n, sit, valor, ops, empresa } = linha;
   const [xml, setXml] = useState<{ texto: string; erro: string; lido: boolean }>({ texto: '', erro: '', lido: !verValores });
   useEffect(() => {
@@ -47,7 +48,7 @@ function NotaModal({ linha, eventos, emitentes, verValores, onClose }: { linha?:
     return a.tipo === 'nota' ? conferirNota(a, emitentes) : [];
   }, [xml.texto, emitentes, n.chave]);
   const copiar = async () => { const ok = await copiarTexto(n.chave); mostrarAviso(ok ? 'Chave copiada.' : 'Não foi possível copiar: selecione a chave e copie à mão.', ok ? 'ok' : 'erro'); };
-  const dele = eventos.filter((e: any) => e.chave === n.chave);
+  const dele = eventos.filter((e: Livre) => e.chave === n.chave);
   return (
     <Janela titulo={`Nota ${n.numero} · série ${n.serie ?? '—'} · ${empresa}`} onClose={onClose}
       rodape={<>{xml.texto && <Botao icone={mdiDownload} onClick={() => baixarTexto(`NFe${n.chave}.xml`, xml.texto)}>Baixar o XML</Botao>}<Botao onClick={onClose}>Fechar</Botao></>}>
@@ -61,14 +62,14 @@ function NotaModal({ linha, eventos, emitentes, verValores, onClose }: { linha?:
         {verValores && <div><dt>Valor da nota</dt><dd>{dinheiro(valor)}</dd></div>}
         <div><dt>Natureza da operação</dt><dd>{n.natureza || '—'}</dd></div>
         <div><dt>Itens</dt><dd>{n.qtd_itens}</dd></div>
-        <div><dt>OP ligada (pelo número digitado)</dt><dd>{ops.length ? ops.map((o: any) => o.opl).join(', ') : 'nenhuma'}</dd></div>
+        <div><dt>OP ligada (pelo número digitado)</dt><dd>{ops.length ? ops.map((o: Livre) => o.opl).join(', ') : 'nenhuma'}</dd></div>
         <div><dt>Veio do arquivo</dt><dd>{n.arquivo || '—'}</dd></div>
       </dl>
       <div><span className="acn-fcad-dica">Chave de acesso</span> <Botao pequeno variante="discreto" icone={mdiContentCopy} aria-label="Copiar a chave" onClick={copiar} />
         <div className="acn-fcad-chave">{n.chave}</div></div>
       {dele.length > 0 && (
         <div className="acn-fcad-resultado"><h3 className="acn-fcad-secao-tit">Eventos</h3>
-          {dele.map((e: any, i: any) => <div key={i} className="acn-fcad-achado"><Selo familia="neutro" ponto={false}>{e.tp_evento === '110111' ? 'Cancelamento' : e.tp_evento === '110110' ? 'Carta de correção' : e.tp_evento}</Selo><span>{dataCurta(e.data_dia)}{e.texto ? ` — ${e.texto}` : ''}{e.cstat ? ` (situação ${e.cstat})` : ''}</span></div>)}
+          {dele.map((e: Livre, i: string) => <div key={i} className="acn-fcad-achado"><Selo familia="neutro" ponto={false}>{e.tp_evento === '110111' ? 'Cancelamento' : e.tp_evento === '110110' ? 'Carta de correção' : e.tp_evento}</Selo><span>{dataCurta(e.data_dia)}{e.texto ? ` — ${e.texto}` : ''}{e.cstat ? ` (situação ${e.cstat})` : ''}</span></div>)}
         </div>
       )}
       <div className="acn-fcad-resultado"><h3 className="acn-fcad-secao-tit">Conferência (refeita agora sobre o XML guardado)</h3>
@@ -91,7 +92,7 @@ export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { c
   const verValores = podeVerValores(currentUser);
   const [visao, setVisao] = useAbaNoEndereco({ tela: 'fiscal', nivel: 1, pai: 'arquivo' });
   const [d, setD] = useState<any>(null);
-  const [emitentes, setEmitentes] = useState<any[]>([]);
+  const [emitentes, setEmitentes] = useState<Livre[]>([]);
   const [erroEmit, setErroEmit] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState('');
@@ -104,7 +105,7 @@ export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { c
   const carregar = async () => {
     setCarregando(true);
     const [r, em] = await Promise.all([lerArquivoDeNotas(verValores), lerEmitentes()]);
-    setD(r); setEmitentes((em.lista || []).map((e: any) => ({ cnpj: e.cnpj, crt: e.crt, codigo: e.codigo }))); setErroEmit(em.erro || '');
+    setD(r); setEmitentes((em.lista || []).map((e: Livre) => ({ cnpj: e.cnpj, crt: e.crt, codigo: e.codigo }))); setErroEmit(em.erro || '');
     setCarregando(false);
   };
   useEffect(() => { carregar(); }, []);
@@ -115,11 +116,11 @@ export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { c
     n, sit: situacaoDaNota(n, canc), valor: d.valores.get(n.chave), ops: opsDaNota(n, d.ops, codigos),
     empresa: codigos.get(soDigitos(n.emitente_cnpj)) || formatarDocumento(n.emitente_cnpj),
   })), [d, canc, codigos]);
-  const empresas = useMemo(() => ([...new Set(linhas.map((l: any) => l.empresa))] as string[]).sort(), [linhas]);
-  const anos = useMemo(() => ([...new Set(linhas.map((l: any) => (l.n.emissao_dia || '').slice(0, 4)).filter(Boolean))] as string[]).sort().reverse(), [linhas]);
-  const series = useMemo(() => ([...new Set(linhas.map((l: any) => l.n.serie).filter((s: any) => s != null))] as number[]).sort((a, b) => a - b), [linhas]);
+  const empresas = useMemo(() => ([...new Set(linhas.map((l: Livre) => l.empresa))] as string[]).sort(), [linhas]);
+  const anos = useMemo(() => ([...new Set(linhas.map((l: Livre) => (l.n.emissao_dia || '').slice(0, 4)).filter(Boolean))] as string[]).sort().reverse(), [linhas]);
+  const series = useMemo(() => ([...new Set(linhas.map((l: Livre) => l.n.serie).filter((s: unknown) => s != null))] as number[]).sort((a, b) => a - b), [linhas]);
 
-  const filtradas = useMemo(() => linhas.filter((l: any) => {
+  const filtradas = useMemo(() => linhas.filter((l: Livre) => {
     if (empresa && l.empresa !== empresa) return false;
     if (ano && (l.n.emissao_dia || '').slice(0, 4) !== ano) return false;
     if (serie && String(l.n.serie) !== serie) return false;
@@ -127,13 +128,13 @@ export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { c
     if (situacao === 'alerta' && !(l.n.alertas > 0)) return false;
     if (situacao === 'sem_op' && l.ops.length) return false;
     if (['emitida', 'cancelada', 'sem_protocolo', 'rejeitada'].includes(situacao) && l.sit !== situacao) return false;
-    return !busca.trim() || combinaBusca([l.n.numero, l.n.chave, l.n.destinatario_nome, l.n.destinatario_doc, l.n.emitente_nome, l.n.natureza, l.ops.map((o: any) => o.opl).join(' ')].join(' '), busca);
+    return !busca.trim() || combinaBusca([l.n.numero, l.n.chave, l.n.destinatario_nome, l.n.destinatario_doc, l.n.emitente_nome, l.n.natureza, l.ops.map((o: Livre) => o.opl).join(' ')].join(' '), busca);
   }), [linhas, empresa, ano, serie, situacao, busca]);
 
   const resumo = useMemo(() => ({
-    total: linhas.length, canceladas: linhas.filter((l: any) => l.sit === 'cancelada').length, bloqueio: linhas.filter((l: any) => l.n.bloqueios > 0).length,
-    semProtocolo: linhas.filter((l: any) => l.sit === 'sem_protocolo').length,
-    valor: filtradas.filter((l: any) => l.sit !== 'cancelada').reduce((s: any, l: any) => s + (l.valor || 0), 0),
+    total: linhas.length, canceladas: linhas.filter((l: Livre) => l.sit === 'cancelada').length, bloqueio: linhas.filter((l: Livre) => l.n.bloqueios > 0).length,
+    semProtocolo: linhas.filter((l: Livre) => l.sit === 'sem_protocolo').length,
+    valor: filtradas.filter((l: Livre) => l.sit !== 'cancelada').reduce((s: unknown, l: Livre) => s + (l.valor || 0), 0),
   }), [linhas, filtradas]);
 
   const grupos = useMemo(() => lacunasDaNumeracao(d?.notas || [], d?.inutilizacoes || []), [d]);
@@ -144,7 +145,7 @@ export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { c
   const erros = d ? Object.entries(d.erros).map(([k, v]) => `${{ notas: 'as notas', eventos: 'os cancelamentos e cartas', inutilizacoes: 'as inutilizações', valores: 'os valores', ops: 'as OPs' }[k] || k} (${v})`) : [];
 
   const exportarNotas = () => baixarPlanilha('Notas_emitidas', [{ nome: 'Notas', colunas: [{ rotulo: 'Empresa' }, { rotulo: 'Número' }, { rotulo: 'Série' }, { rotulo: 'Emissão', largura: 12 }, { rotulo: 'Cliente', largura: 34 }, { rotulo: 'CNPJ/CPF', largura: 20 }, ...(verValores ? [{ rotulo: 'Valor', formato: 'moeda' as const }] : []), { rotulo: 'Situação', largura: 14 }, { rotulo: 'Bloqueios', formato: 'inteiro' as const }, { rotulo: 'Alertas', formato: 'inteiro' as const }, { rotulo: 'OP', largura: 20 }, { rotulo: 'Chave', largura: 46 }],
-    linhas: filtradas.map((l: any) => [l.empresa, l.n.numero, l.n.serie, dataCurta(l.n.emissao_dia), l.n.destinatario_nome || '', l.n.destinatario_doc || '', ...(verValores ? [l.valor ?? 0] : []), (ROTULO_DA_SITUACAO as Record<string, string>)[l.sit], l.n.bloqueios, l.n.alertas, l.ops.map((o: any) => o.opl).join(', '), l.n.chave]) }]);
+    linhas: filtradas.map((l: Livre) => [l.empresa, l.n.numero, l.n.serie, dataCurta(l.n.emissao_dia), l.n.destinatario_nome || '', l.n.destinatario_doc || '', ...(verValores ? [l.valor ?? 0] : []), (ROTULO_DA_SITUACAO as Record<string, string>)[l.sit], l.n.bloqueios, l.n.alertas, l.ops.map((o: Livre) => o.opl).join(', '), l.n.chave]) }]);
   const exportarNumeracao = () => baixarPlanilha('Numeracao_das_notas', [{ nome: 'Numeração', colunas: [{ rotulo: 'Empresa' }, { rotulo: 'Série' }, { rotulo: 'Primeiro' }, { rotulo: 'Último' }, { rotulo: 'Guardadas' }, { rotulo: 'Inutilizadas' }, { rotulo: 'Faltam', formato: 'inteiro' }, { rotulo: 'Números que faltam', largura: 70 }],
     linhas: grupos.map(g => [nomeDaEmpresa(g.cnpj), g.serie, g.primeiro, g.ultimo, g.guardadas, g.inutilizadas, g.faltam.length, g.faixasQueFaltam.map(textoDaFaixa).join(', ')]) }]);
   const exportarSemXml = () => baixarPlanilha('OPs_sem_XML', [{ nome: 'OPs sem XML', colunas: [{ rotulo: 'OP', largura: 16 }, { rotulo: 'Empresa' }, { rotulo: 'Número da nota digitado' }],
@@ -193,14 +194,14 @@ export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { c
                 <table className="acn-tabela acn-densa">
                   <thead><tr><th>Nota</th><th>Emissão</th><th>Cliente</th>{verValores && <th>Valor</th>}<th>Situação</th><th>OP</th><th>Conferência</th><th>Ações</th></tr></thead>
                   <tbody>
-                    {filtradas.slice(0, LIMITE_NA_TELA).map((l: any) => (
+                    {filtradas.slice(0, LIMITE_NA_TELA).map((l: Livre) => (
                       <tr key={l.n.chave}>
                         <td className="acn-fcad-num"><strong>{l.n.numero}</strong> / série {l.n.serie ?? '—'}<div className="acn-fraco">{l.empresa}</div></td>
                         <td className="acn-fcad-num">{dataCurta(l.n.emissao_dia)}</td>
                         <td>{l.n.destinatario_nome || '—'}<div className="acn-fraco acn-fcad-num">{formatarDocumento(l.n.destinatario_doc)}{l.n.destinatario_uf ? ` · ${l.n.destinatario_uf}` : ''}</div></td>
                         {verValores && <td className="acn-fcad-num">{dinheiro(l.valor)}</td>}
                         <td><Selo familia={FAMILIA_DA_SITUACAO[l.sit]} ponto={false}>{(ROTULO_DA_SITUACAO as Record<string, string>)[l.sit]}</Selo></td>
-                        <td>{l.ops.length ? l.ops.map((o: any) => o.opl).join(', ') : <span className="acn-fraco">—</span>}</td>
+                        <td>{l.ops.length ? l.ops.map((o: Livre) => o.opl).join(', ') : <span className="acn-fraco">—</span>}</td>
                         <td><div className="acn-fcad-faltas">{l.n.bloqueios > 0 && <Selo familia="erro" ponto={false}>{l.n.bloqueios} bloqueio(s)</Selo>}{l.n.alertas > 0 && <Selo familia="atencao" ponto={false}>{l.n.alertas} alerta(s)</Selo>}{!l.n.bloqueios && !l.n.alertas && <Selo familia="ok" ponto={false}>Nenhum</Selo>}</div></td>
                         <td><div className="acn-fcad-acoes"><Botao pequeno onClick={() => setAberta(l)}>Abrir</Botao></div></td>
                       </tr>

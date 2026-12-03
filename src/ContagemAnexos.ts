@@ -13,9 +13,9 @@ import { lerPaginado } from './LerPaginado';
 const JANELA_MS = 40;
 const OPS_POR_CONSULTA = 60;
 
-type Espera = { ok: (n: number) => void; falha: (e: any) => void };
+type Espera = { ok: (n: number) => void; falha: (e: unknown) => void };
 let fila = new Map<string, Espera[]>();
-let agendado: any = null;
+let agendado: unknown = null;
 
 async function esvaziarFila() {
   const lote = fila;
@@ -37,7 +37,7 @@ async function esvaziarFila() {
 }
 
 /** Quantos arquivos a OP tem (qualquer tipo). Pedidos feitos no mesmo instante saem numa consulta só. Rejeita se o banco recusar a leitura. */
-export function contarAnexosDaOp(oplId: any): Promise<number> {
+export function contarAnexosDaOp(oplId: unknown): Promise<number> {
   const id = String(oplId);
   return new Promise<number>((ok, falha) => {
     const esperas = fila.get(id) || [];

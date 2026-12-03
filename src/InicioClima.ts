@@ -11,7 +11,7 @@ const lerGuardado = () => { try { const t = localStorage.getItem(CHAVE); return 
 const guardar = (dados: unknown) => { try { localStorage.setItem(CHAVE, JSON.stringify({ em: Date.now(), cidade: CIDADE_DO_CLIMA.nome, dados })); } catch { /* sem armazenamento: segue sem guardar */ } };
 
 /** `{ clima, antigo }` quando deu certo (antigo = é a resposta guardada, o serviço não respondeu agora) ou `{ erro }` quando não há nada para mostrar. */
-export async function lerClima({ forcar = false } = {}): Promise<{ clima?: any; antigo?: boolean; erro?: string }> {
+export async function lerClima({ forcar = false } = {}): Promise<{ clima?: unknown; antigo?: boolean; erro?: string }> {
   const g = lerGuardado();
   const guardadoServe = g && g.cidade === CIDADE_DO_CLIMA.nome && g.dados;
   if (!forcar && guardadoServe && Date.now() - g.em < VALIDADE_MS) {

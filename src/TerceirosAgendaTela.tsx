@@ -11,6 +11,7 @@ import {
   nomeDoTipoDaVisita, nomeDoPrestadorDaVisita, textoDoPeriodoDaVisita, detalheDaVisita, veiculoEPecasDaVisita,
 } from './TerceirosAgenda';
 import type { PeriodoDaAgenda, AgrupamentoDaAgenda } from './TerceirosAgenda';
+import type { Livre } from './LivreTipos';
 
 const CHAVE_DA_AGENDA = 'acn_terceiros_agenda';
 const MAX_NO_DIA_DO_MES = 3;   // o mês é uma grade apertada: acima disso o dia mostra "mais N" e leva para a semana dele
@@ -27,11 +28,11 @@ function guardarEscolha(periodo: PeriodoDaAgenda, agrupar: AgrupamentoDaAgenda) 
 }
 
 /** Uma visita: o período, o nome (o do que NÃO é a linha: na semana por prestador, o tipo), os carros e os alertas. Clicar abre o serviço, ou os carros do grupo. */
-function VisitaNaAgenda({ v, principal, mapas, hoje, verValor, aoAbrir, aoAbrirGrupo }: { v?: any; principal?: any; mapas?: any; hoje?: any; verValor?: any; aoAbrir?: any; aoAbrirGrupo?: any }) {
+function VisitaNaAgenda({ v, principal, mapas, hoje, verValor, aoAbrir, aoAbrirGrupo }: { v?: any; principal?: string; mapas?: any; hoje?: any; verValor?: any; aoAbrir?: any; aoAbrirGrupo?: any }) {
   const abrir = () => (v.carros > 1 ? aoAbrirGrupo({ servicos: v.servicos, base: v.base }) : aoAbrir(v.servicos[0]));
-  const selos = v.servicos.flatMap((s: any) => selosDoServico(s, hoje, mapas.tipos.get(s.tipo_id), mapas.choques, verValor)).filter((s: any) => s.id === 'choque' || s.id === 'atrasado');
-  const choque = selos.find((s: any) => s.id === 'choque');
-  const atraso = selos.find((s: any) => s.id === 'atrasado');
+  const selos = v.servicos.flatMap((s: any) => selosDoServico(s, hoje, mapas.tipos.get(s.tipo_id), mapas.choques, verValor)).filter((s: Livre) => s.id === 'choque' || s.id === 'atrasado');
+  const choque = selos.find((s: Livre) => s.id === 'choque');
+  const atraso = selos.find((s: Livre) => s.id === 'atrasado');
   const quando = textoDoPeriodoDaVisita(v);
   const veiculoEPecas = veiculoEPecasDaVisita(v);   // 26/11/2026: o carro e o que será feito nele aparecem na própria visita
   const dica = [nomeDoTipoDaVisita(v, mapas), nomeDoPrestadorDaVisita(v, mapas), quando, detalheDaVisita(v), veiculoEPecas, choque?.title, atraso?.title].filter(Boolean).join(' · ');
@@ -48,13 +49,13 @@ function VisitaNaAgenda({ v, principal, mapas, hoje, verValor, aoAbrir, aoAbrirG
   );
 }
 
-export function AgendaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, verValor, ver, aoAbrir, aoAbrirGrupo }: { servicos?: any; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje?: any; verValor?: any; ver?: any; aoAbrir?: any; aoAbrirGrupo?: any }) {
+export function AgendaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, verValor, ver, aoAbrir, aoAbrirGrupo }: { servicos?: any; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje?: any; verValor?: unknown; ver?: unknown; aoAbrir?: unknown; aoAbrirGrupo?: unknown }) {
   const [escolha, setEscolha] = useState(escolhaGuardada);
   const [ancora, setAncora] = useState(hoje);
   const { periodo, agrupar } = escolha;
   const mapas = useMemo(() => ({ tipos: mapaTipos, prestadores: mapaPrestadores, choques }), [mapaTipos, mapaPrestadores, choques]);
 
-  const mudar = (parte: any) => { const n = { ...escolha, ...parte }; setEscolha(n); guardarEscolha(n.periodo, n.agrupar); };
+  const mudar = (parte: Livre) => { const n = { ...escolha, ...parte }; setEscolha(n); guardarEscolha(n.periodo, n.agrupar); };
   const janela = useMemo(() => janelaDaAgenda(ancora, periodo), [ancora, periodo]);
   const todas = useMemo(() => visitasDaAgenda(servicos, hoje, choques), [servicos, hoje, choques]);
   const visitas = useMemo(() => visitasDaJanela(todas, janela), [todas, janela]);
@@ -144,7 +145,7 @@ export function AgendaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choque
                 const aparecem = doDia.slice(0, MAX_NO_DIA_DO_MES);
                 return (
                   <div key={d} data-dia={d} data-rotulo={`${DIAS_DA_SEMANA[i % 7]} ${diaCurto(d)}`}
-                    className={'acn-terc-ag-mdia' + marcaDoDia(d) + (outro ? ' outro' : '') + (doDia.length ? '' : ' vazia') + (doDia.some((v: any) => v.choque) ? ' choque' : '')}>
+                    className={'acn-terc-ag-mdia' + marcaDoDia(d) + (outro ? ' outro' : '') + (doDia.length ? '' : ' vazia') + (doDia.some((v: Livre) => v.choque) ? ' choque' : '')}>
                     <span className="acn-terc-ag-mdia-num">{Number(d.slice(8))}</span>
                     {aparecem.map((v: unknown) => chip(v, false))}
                     {doDia.length > aparecem.length && (

@@ -17,6 +17,7 @@ import { soTerceiros } from './FluxoEntrega';
 import { statusInicialDaOpNova, naoPassaPeloPcp } from './RadioSemVeiculo';
 import { abrirServicosDaOp } from './TerceirosDaOp';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export const MAX_COPIAS = 30;
 
@@ -55,7 +56,7 @@ export const NAO_LEVA_DA_OP = [
   'o andamento: status, liberações, kit separado, embalagem, qualidade, nota fiscal, equipe da produção, notas e histórico — a cópia nasce como OP nova, "Em Espera PCP" (a OP "Somente serviço de terceiro" nasce em "Aguardando serviço de terceiro", com os serviços já abertos, e a de Rádio sem veículo em envio de material nasce direto na fila do Telecom, sem passar pelo PCP)',
 ];
 
-const clonar = (v: any) => (v === undefined ? v : JSON.parse(JSON.stringify(v ?? null)));
+const clonar = (v: unknown) => (v === undefined ? v : JSON.parse(JSON.stringify(v ?? null)));
 
 // ── número de cada cópia ─────────────────────────────────────────────────────
 
@@ -64,7 +65,7 @@ export const letraDaEmpresa = (origem: any) => (/detech/i.test(String(origem?.fa
 
 /** O que a pessoa digitou vira o número da OP: 1 a 4 dígitos é o pedido de venda (vira "A1801.2610", com a letra da empresa e o ano e o mês de hoje, como na Nova OP);
  *  qualquer outra coisa é o número completo, como foi digitado (maiúsculo, sem espaço). */
-export function numeroDaCopia(digitado: string, origem: any, agora: Date = new Date()): { numero: string; erro?: string } {
+export function numeroDaCopia(digitado: string, origem: unknown, agora: Date = new Date()): { numero: string; erro?: string } {
   const t = String(digitado || '').trim().toUpperCase();
   if (/^\d{1,4}$/.test(t)) {
     const yy = String(agora.getFullYear()).slice(-2), mm = String(agora.getMonth() + 1).padStart(2, '0');
@@ -75,7 +76,7 @@ export function numeroDaCopia(digitado: string, origem: any, agora: Date = new D
 }
 
 /** A lista digitada (um número por linha; vírgula, ponto e vírgula e espaço também separam) vira uma linha por cópia, com o número que será criado e o problema, se houver. */
-export function numerosDasCopias(texto: string, origem: any, agora: Date = new Date()) {
+export function numerosDasCopias(texto: string, origem: unknown, agora: Date = new Date()) {
   const itens = String(texto || '').split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
   const vistos = new Map<string, number>();
   const linhas = itens.map(digitado => {
@@ -92,8 +93,8 @@ export function numerosDasCopias(texto: string, origem: any, agora: Date = new D
 
 /** Os dados da OP nova: as colunas copiadas + o que faz dela uma OP nova (número, data, status, quem criou). `crmId` é o card do CRM da cópia, escolhido por quem copia (ver `cardDaCopia`):
  *  não informado (undefined) mantém o card da OP de origem; null deixa a cópia sem card. */
-export function payloadDaCopiaDaOp(origem: any, numero: string, usuario: UsuarioLogado, agora: Date = new Date(), crmId?: string | null) {
-  const p: any = {};
+export function payloadDaCopiaDaOp(origem: Livre, numero: string, usuario: UsuarioLogado, agora: Date = new Date(), crmId?: string | null) {
+  const p: Livre = {};
   for (const c of CAMPOS_COPIADOS_DA_OP) if (origem?.[c] !== undefined) p[c] = clonar(origem[c]);
   if (crmId !== undefined) p.crm_oportunidade_id = crmId;
   return {
@@ -124,12 +125,12 @@ export function pvDoNumero(numero: string): string | null {
 }
 
 /** Os cards do CRM que têm cada um destes pedidos de venda. A leitura que falha volta com o erro (e nunca vale como "nenhum card"). */
-export async function buscarCardsPorPv(pvs: string[]): Promise<{ porPv: Record<string, any[]>; erro?: string }> {
+export async function buscarCardsPorPv(pvs: string[]): Promise<{ porPv: Record<string, Livre[]>; erro?: string }> {
   const lista = [...new Set(pvs.filter(Boolean))];
   if (!lista.length) return { porPv: {} };
   const { data, error } = await supabase.from('crm_oportunidades_basico').select('id,titulo,orgao,numero_pv').in('numero_pv', lista);
   if (error) return { porPv: {}, erro: error.message };
-  const porPv: Record<string, any[]> = {};
+  const porPv: Record<string, Livre[]> = {};
   for (const c of (data || [])) (porPv[String(c.numero_pv)] = porPv[String(c.numero_pv)] || []).push(c);
   return { porPv };
 }
@@ -137,7 +138,7 @@ export async function buscarCardsPorPv(pvs: string[]): Promise<{ porPv: Record<s
 const nomeDoCard = (c: any) => String(c?.titulo || c?.orgao || 'card sem título');
 
 /** Qual card a cópia recebe, e o que a janela escreve sobre isso. `cardOrigem` é o card da OP de origem (ou null); `porPv`, o que o CRM respondeu para os pedidos de venda. */
-export function cardDaCopia(escolha: EscolhaDeCard, numero: string, origem: any, cardOrigem: any, porPv: Record<string, any[]>): { id: string | null; texto: string; atencao: boolean } {
+export function cardDaCopia(escolha: EscolhaDeCard, numero: string, origem: Livre, cardOrigem: unknown, porPv: Record<string, Livre[]>): { id: string | null; texto: string; atencao: boolean } {
   if (escolha === 'nenhum') return { id: null, texto: 'sem card', atencao: false };
   if (escolha === 'mesmo') {
     return origem?.crm_oportunidade_id
@@ -152,13 +153,13 @@ export function cardDaCopia(escolha: EscolhaDeCard, numero: string, origem: any,
 }
 
 /** Os anexos que a cópia leva: documentos (proposta, orçamento, arquivos). Foto e checklist de entrega são do carro/da entrega e ficam na OP de origem. */
-export const ehAnexoDeDocumento = (a: any) => !['foto', 'checklist_entrega'].includes(String(a?.tipo || ''));
+export const ehAnexoDeDocumento = (a: Livre) => !['foto', 'checklist_entrega'].includes(String(a?.tipo || ''));
 
 type Resultado = { criadas: { id: string; numero: string }[]; avisos: string[]; erro?: string };
 
 /** Cria uma OP por número, todas de uma vez: as OPs entram numa gravação só (ou entram todas, ou nenhuma), depois vêm as respostas sobre o carro, os anexos e o histórico.
  *  Tudo o que pode falhar na LEITURA é lido antes de gravar qualquer coisa: leitura recusada não vira cópia sem as respostas ou sem os anexos. */
-export async function copiarOp({ origem, numeros, usuario, crmPorNumero }: { origem: any; numeros: string[]; usuario: UsuarioLogado; crmPorNumero?: Record<string, string | null> }): Promise<Resultado> {
+export async function copiarOp({ origem, numeros, usuario, crmPorNumero }: { origem: Livre; numeros: string[]; usuario: UsuarioLogado; crmPorNumero?: Record<string, string | null> }): Promise<Resultado> {
   const vazio = (erro: string): Resultado => ({ criadas: [], avisos: [], erro });
   if (!origem?.id) return vazio('Não achei a OP de origem.');
   if (!numeros.length) return vazio('Informe o número de pelo menos uma cópia.');
@@ -237,17 +238,17 @@ export const NAO_LEVA_DA_OS = [
   'o andamento: status, orçamento e aprovação, execução, nota fiscal e histórico',
 ];
 
-const textoOuVazio = (v: any) => (v === null || v === undefined ? '' : String(v));
-const diaOuVazio = (v: any) => textoOuVazio(v).slice(0, 10);
-const dinheiroEmTexto = (v: any) => (v === null || v === undefined || v === '' ? '' : String(v).replace('.', ','));
+const textoOuVazio = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+const diaOuVazio = (v: unknown) => textoOuVazio(v).slice(0, 10);
+const dinheiroEmTexto = (v: unknown) => (v === null || v === undefined || v === '' ? '' : String(v).replace('.', ','));
 
 /** Tira de cada item da lista de equipamentos o que identifica UM equipamento (chassi, placa, número de série). */
-export const semIdentificacaoIndividual = (e: any) => Object.fromEntries(Object.entries(e || {}).filter(([k]) => !/chassi|placa|serie|serial/i.test(k)));
+export const semIdentificacaoIndividual = (e: unknown) => Object.fromEntries(Object.entries(e || {}).filter(([k]) => !/chassi|placa|serie|serial/i.test(k)));
 
 /** O formulário de Nova OS do SAC preenchido com a OS de origem. `quantidade` é quantas OSs iguais criar (cada uma com um equipamento); OS que já tem mais de um equipamento
  *  na lista é copiada inteira, uma por vez. */
-export function formularioDaCopiaDaOs(origem: any, quantidade: number) {
-  const lista: any[] = Array.isArray(origem?.equipamentos_lista) ? origem.equipamentos_lista.filter((e: any) => e && typeof e === 'object') : [];
+export function formularioDaCopiaDaOs(origem: Livre, quantidade: number) {
+  const lista: Livre[] = Array.isArray(origem?.equipamentos_lista) ? origem.equipamentos_lista.filter((e: unknown) => e && typeof e === 'object') : [];
   const eq0 = lista[0] || {};
   const varios = lista.length > 1;
   const qtd = varios ? lista.length : Math.max(1, Math.min(MAX_COPIAS_OS, Math.floor(Number(quantidade)) || 1));

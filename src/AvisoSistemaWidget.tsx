@@ -11,20 +11,21 @@ import {
   FORM_AVISO_VAZIO, PERGUNTA_DESCARTAR_ALTERACAO, PERGUNTA_DESCARTAR_RASCUNHO, criadoEmLabel, faltaTextoNoAviso, formDoAviso, mesmoFormAviso, perguntaDescartarAoAbrir,
 } from './AvisosRegras';
 import { excluirAviso, salvarAviso, useGravacaoTravada } from './AvisosGravacao';
+import type { Livre } from './LivreTipos';
 
 // A paleta por criticidade (baixa/média/alta: fundo, borda, texto e bolinha) mora no design.css, por `data-crit` (12e58→12e59, 09/10/2026).
 
 const CRIT_ORDER: Record<string, number> = { alta: 0, media: 1, baixa: 2 };
 
-function prazoLabel(av: any): string {
+function prazoLabel(av: Livre): string {
   if (av.permanente) return '📌 Permanente';
   if (av.data_expiracao) return `⏱ Até ${new Date(av.data_expiracao).toLocaleDateString('pt-BR')}`;
   return '';
 }
 
 // ─── componente ──────────────────────────────────────────────────────────────
-export default function AvisoSistemaWidget({ currentUser }: any) {
-  const [avisos, setAvisos]           = useState<any[]>([]);
+export default function AvisoSistemaWidget({ currentUser }: Livre) {
+  const [avisos, setAvisos]           = useState<Livre[]>([]);
   // Sempre inicia minimizado (só o "📌" no canto do header) — o painel
   // aberto por padrão a cada login incomodava. Ver também as duas posições
   // dedicadas (POS_MINIMIZADO/POS_EXPANDIDO) logo abaixo.
@@ -32,7 +33,7 @@ export default function AvisoSistemaWidget({ currentUser }: any) {
   const minimizadoRef = useRef(true);
   minimizadoRef.current = minimizado;
   const [mostraForm, setMostraForm]   = useState(false);
-  const [form, setForm]               = useState<any>({ ...FORM_AVISO_VAZIO });
+  const [form, setForm]               = useState<Livre>({ ...FORM_AVISO_VAZIO });
   const [original, setOriginal]       = useState<unknown>({ ...FORM_AVISO_VAZIO });   // o que o formulário tinha ao abrir: serve para saber se há algo digitado a perder
   const [erro, setErro]               = useState('');
   const [lido, setLido]               = useState(false);
@@ -41,7 +42,7 @@ export default function AvisoSistemaWidget({ currentUser }: any) {
   const [podePublicar, setPodePublicar] = useState(false);
   const [ehDev, setEhDev]             = useState(false);
   const [editId, setEditId]           = useState<string|null>(null);
-  const drag        = useRef<any>({ on: false });
+  const drag        = useRef<Livre>({ on: false });
   const dragMoved   = useRef(false);
 
   const user = currentUser || JSON.parse(localStorage.getItem('user') || '{}')
@@ -60,7 +61,7 @@ export default function AvisoSistemaWidget({ currentUser }: any) {
       .maybeSingle()
       .then(({ data }) => {
         if (!data) return;
-        setPodePublicar(podePublicarAviso(data as any));
+        setPodePublicar(podePublicarAviso(data as Livre));
         setEhDev(data.eh_dev === true);
         try {
           const stored = JSON.parse(localStorage.getItem('user') || '{}');
@@ -75,8 +76,8 @@ export default function AvisoSistemaWidget({ currentUser }: any) {
   // ── load ──────────────────────────────────────────────────────────────────
   const carregar = useCallback(async () => {
     const meu = ++pedido.current;
-    let r: any;
-    try { r = await supabase.from('avisos_sistema').select('*').eq('ativo', true).order('criado_em', { ascending: false }); } catch (e: any) { r = { error: e }; }
+    let r: Livre;
+    try { r = await supabase.from('avisos_sistema').select('*').eq('ativo', true).order('criado_em', { ascending: false }); } catch (e: unknown) { r = { error: e }; }
     if (meu !== pedido.current) return;   // chegou depois de uma leitura mais nova: não vale
     setLido(true);
     // leitura recusada NUNCA vale como "nenhum aviso": diz o motivo e mantém a lista que já havia (o quadro é um recado, não pode sumir por um tropeço de rede)
@@ -84,9 +85,9 @@ export default function AvisoSistemaWidget({ currentUser }: any) {
     setErro('');
     const now = new Date();
     const ativos = (r.data || []).filter(
-      (av: any) => av.permanente || (av.data_expiracao && new Date(av.data_expiracao) > now),
+      (av: Livre) => av.permanente || (av.data_expiracao && new Date(av.data_expiracao) > now),
     );
-    ativos.sort((a: any, b: any) => (CRIT_ORDER[a.criticidade] ?? 9) - (CRIT_ORDER[b.criticidade] ?? 9));
+    ativos.sort((a: Livre, b: Livre) => (CRIT_ORDER[a.criticidade] ?? 9) - (CRIT_ORDER[b.criticidade] ?? 9));
     setAvisos(ativos);
   }, []);
   const { comTrava, ocupado, trava } = useGravacaoTravada(carregar);   // a trava vale desde o primeiro clique; a lista é relida no fim, aconteça o que acontecer
@@ -175,14 +176,14 @@ export default function AvisoSistemaWidget({ currentUser }: any) {
 
   const salvar = () => comTrava(async () => { if (await salvarAviso({ form, editId, avisos, usuario: eu })) fecharForm(); });   // falhou: o formulário fica como está, com o que foi digitado
 
-  const iniciarEdicao = async (av: any) => {
+  const iniciarEdicao = async (av: Livre) => {
     if (trava.current || !podeMexerNoAviso(eu, av) || editId === av.id) return;
     if (sujo && !await confirmar(perguntaDescartarAoAbrir(!!editId))) return;
     const f = formDoAviso(av);
     setEditId(av.id); setForm(f); setOriginal(f); setMostraForm(true);
   };
 
-  const excluir = (av: any) => comTrava(async () => {
+  const excluir = (av: Livre) => comTrava(async () => {
     if (await excluirAviso({ av, usuario: eu }) && editId === av.id) fecharForm();   // o formulário apontava para uma linha que acabou de sair
   });
 

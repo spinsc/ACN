@@ -24,14 +24,15 @@ import {
   podeConduzirGarantia, encerrarGarantia, bloqueiosParaEncerrar, estaParada, diasParada, ultimaMovimentacao, PRAZO_PARADO_DIAS, proximoPassoDaGarantia,
 } from './GarantiaModelo';
 import { mdiShieldCheckOutline, mdiPlus, mdiMagnify, mdiRefresh, mdiPencilOutline, mdiCancel, mdiBackupRestore, mdiClose, mdiLockCheckOutline, mdiFileChartOutline, mdiLink } from '@mdi/js';
-import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): a ficha aberta tem endereço próprio
+import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';
+import type { Livre } from './LivreTipos';   // 26/11/2026 (Fase 6 do plano de endereços): a ficha aberta tem endereço próprio
 
 const TABELA = 'garantia_atendimentos';
 const fmtDtHr = (d: string) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
 const FAMILIA_SITUACAO: Record<string, Familia> = { aberto: 'info', encerrado: 'ok', cancelado: 'neutro' };
 
 /** Manda os avisos de uma gravação para a caixa de Menções (o sino), levando direto à ficha (G5, 20/10/2026). Falha de aviso não desfaz a gravação: devolve a lista do que não foi possível avisar. */
-async function avisarGarantia(antes: any, depois: any, autor: any): Promise<string[]> {
+async function avisarGarantia(antes: unknown, depois: Livre, autor: any): Promise<string[]> {
   try {
     const { data, error } = await supabase.from('auth_usuarios').select('id, nome, email, perfil, ativo');
     if (error) return [`não foi possível ler os usuários (${error.message})`];
@@ -54,7 +55,7 @@ async function avisarGarantia(antes: any, depois: any, autor: any): Promise<stri
 const dizerFalhasDeAviso = (falhas: string[]) => { if (falhas.length) mostrarAviso(`Gravado, mas não foi possível avisar: ${falhas.join('; ')}.`, 'atencao'); };
 
 /** Lê a ficha, aplica a operação do modelo e grava num UPDATE que só pega se ninguém mexeu desde a leitura (confere `atualizado_em`). Devolve o resultado, ou null (e já avisou o motivo). */
-export async function gravarGarantia(id: string, operacao: (g: any, agora: string) => any, autor: any) {
+export async function gravarGarantia(id: string, operacao: (g: any, agora: string) => Livre, autor: unknown) {
   const agora = new Date().toISOString();
   const { data: g, error } = await supabase.from(TABELA).select('*').eq('id', id).maybeSingle();
   if (error || !g) { alert(`Não foi possível ler o atendimento antes de gravar (${error?.message || 'ele não existe mais'}). Nada foi alterado.`); return null; }
@@ -70,10 +71,10 @@ export async function gravarGarantia(id: string, operacao: (g: any, agora: strin
 }
 
 // ─── Janela de abertura e de edição ───────────────────────────────────────────────────────────────────────────
-function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: any) {
+function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Livre) {
   const editando = modo === 'editar';
   const { usuarios } = useUsuariosParticipar();
-  const [c, setC] = useState<any>(() => inicial ? {
+  const [c, setC] = useState<Livre>(() => inicial ? {
     cliente_nome: inicial.cliente_nome, cliente_contato: inicial.cliente_contato, veiculo_id: inicial.veiculo_id || '', veiculo_nome: inicial.veiculo_nome,
     placa: inicial.placa || '', chassi: inicial.chassi || '', origem_tipo: inicial.origem_tipo, origem_ref: inicial.origem_ref, opl_id: inicial.opl_id || '', os_id: inicial.os_id || '',
     descricao_falha: inicial.descricao_falha, data_ocorrencia: inicial.data_ocorrencia, responsavel: inicial.responsavel, copiados: inicial.copiados || [],
@@ -84,10 +85,10 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: any)
   const [salvando, setSalvando] = useState(false);
   const trava = useRef(false);
   const [busca, setBusca] = useState('');
-  const [resultados, setResultados] = useState<any[]>([]);
+  const [resultados, setResultados] = useState<Livre[]>([]);
   const [erroBusca, setErroBusca] = useState('');
   const ultima = useRef(0);   // a resposta de uma busca antiga não sobrescreve a da letra seguinte
-  const mudar = (campo: string, v: any) => setC((x: any) => ({ ...x, [campo]: v }));
+  const mudar = (campo: string, v: unknown) => setC((x: Livre) => ({ ...x, [campo]: v }));
 
   const buscarOrigem = async (q: string) => {
     setBusca(q);
@@ -101,15 +102,15 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: any)
     if (error) { setResultados([]); setErroBusca(error.message); return; }
     setErroBusca(''); setResultados(data || []);
   };
-  const escolherOrigem = (o: any) => {
+  const escolherOrigem = (o: Livre) => {
     ultima.current++;
     setResultados([]); setBusca('');
-    setC((x: any) => c.origem_tipo === 'op'
+    setC((x: Livre) => c.origem_tipo === 'op'
       ? { ...x, origem_ref: o.opl, opl_id: o.id, os_id: '', cliente_nome: x.cliente_nome || o.cliente_nome || '' }
       // da OS vêm o cliente, o contato e o chassi — só preenche o que ainda está em branco
       : { ...x, origem_ref: o.numero_os, os_id: o.id, opl_id: '', cliente_nome: x.cliente_nome || o.cliente_nome || '', cliente_contato: x.cliente_contato || o.telefone || o.email || '', chassi: x.chassi || o.chassi || '' });
   };
-  const trocarTipo = (tipo: string) => { ultima.current++; setResultados([]); setBusca(''); setC((x: any) => ({ ...x, origem_tipo: tipo, origem_ref: '', opl_id: '', os_id: '' })); };
+  const trocarTipo = (tipo: string) => { ultima.current++; setResultados([]); setBusca(''); setC((x: Livre) => ({ ...x, origem_tipo: tipo, origem_ref: '', opl_id: '', os_id: '' })); };
 
   const gravar = async () => {
     if (trava.current) return;
@@ -152,7 +153,7 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: any)
 
           <div><label className="acn-label">Veículo (catálogo) *</label>
             <SelectVeiculo valor={c.veiculo_id} currentUser={currentUser}
-              onChange={(id: string, v: any) => setC((x: any) => ({ ...x, veiculo_id: id || '', veiculo_nome: v ? (v.nome_exibicao || [v.marca, v.modelo].filter(Boolean).join(' ')) : '' }))} /></div>
+              onChange={(id: string, v: Livre) => setC((x: Livre) => ({ ...x, veiculo_id: id || '', veiculo_nome: v ? (v.nome_exibicao || [v.marca, v.modelo].filter(Boolean).join(' ')) : '' }))} /></div>
 
           <div className="acn-gar-grade">
             <div><label className="acn-label">Placa</label>
@@ -173,7 +174,7 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: any)
               : <div><label className="acn-label">{c.origem_tipo === 'op' ? 'OP de origem' : 'OS de origem'} *</label>
                 {c.origem_ref
                   ? <div className="acn-gar-escolhida"><Selo familia="ok" ponto={false}>{c.origem_ref}</Selo>
-                    <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Trocar a origem" onClick={() => setC((x: any) => ({ ...x, origem_ref: '', opl_id: '', os_id: '' }))}>Trocar</Botao></div>
+                    <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Trocar a origem" onClick={() => setC((x: Livre) => ({ ...x, origem_ref: '', opl_id: '', os_id: '' }))}>Trocar</Botao></div>
                   : <>
                     <input className="acn-input" aria-label="Buscar a origem" placeholder={c.origem_tipo === 'op' ? 'Digite o número da OP…' : 'Digite o número da OS…'} value={busca} onChange={e => buscarOrigem(e.target.value)} />
                     {erroBusca && <div className="acn-ajuda atencao">Não foi possível buscar ({erroBusca}).</div>}
@@ -205,7 +206,7 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: any)
               </select></div>
           </div>
 
-          <ParticipantesPicker value={c.copiados} onChange={(v: any[]) => mudar('copiados', v)} donoEmail={c.responsavel?.email} rotulo="Quem é copiado (recebe os avisos do atendimento) *" />
+          <ParticipantesPicker value={c.copiados} onChange={(v: Livre[]) => mudar('copiados', v)} donoEmail={c.responsavel?.email} rotulo="Quem é copiado (recebe os avisos do atendimento) *" />
         </div>
         <div className="acn-modal-rodape">
           <Botao onClick={onFechar} disabled={salvando}>Cancelar</Botao>
@@ -226,7 +227,7 @@ function irParaSecao(id: string) {
 const comInicialMaiuscula = (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 
 // ─── Detalhe do atendimento ────────────────────────────────────────────────────────────────────────────────────
-function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarOS }: any) {
+function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarOS }: Livre) {
   const mexe = podeMexerNaGarantia(g, currentUser);
   const conduz = podeConduzirGarantia(g, currentUser);
   const hoje = hojeISO();
@@ -274,7 +275,7 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
             {campo('Aberto por', `${g.aberto_por_nome} em ${fmtDtHr(g.criado_em)}`)}
           </div>
           {campo('Descrição da falha', <span className="acn-gar-texto">{g.descricao_falha}</span>)}
-          {campo('Copiados', (g.copiados || []).map((p: any) => p.nome).join(', '))}
+          {campo('Copiados', (g.copiados || []).map((p: Livre) => p.nome).join(', '))}
           <SecoesGarantia g={g} currentUser={currentUser} executar={executar} ocupado={ocupado} onGerarOS={onGerarOS} />
           <details className="acn-dev-historico" open>
             <summary>Histórico do atendimento ({(g.historico || []).length})</summary>
@@ -317,14 +318,14 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
 
 // ─── A aba ──────────────────────────────────────────────────────────────────────────────────────────────────────
 // `onGerarOS` (S1 do PLANO_SAC_FLUXO.md, 27/10/2026): só vem quando a aba está dentro do SAC; é ele que abre a Nova OS preenchida com a ficha. Sem ele a ficha não mostra o botão.
-export default function GarantiaTab({ currentUser, onGerarOS }: any) {
+export default function GarantiaTab({ currentUser, onGerarOS }: Livre) {
   const [lista, setLista] = useState<any[] | null>(null);
   const [erro, setErro] = useState('');
   const [filtro, setFiltro] = useState('aberto');
   const [busca, setBusca] = useState('');
   // M7 (03/11/2026): por padrão os abertos vêm do mais parado para o menos parado; "Mais recentes" volta à ordem de abertura
   const [ordem, setOrdem] = useState('parados');
-  const [janela, setJanela] = useState<null | { modo: string; g?: any }>(null);
+  const [janela, setJanela] = useState<null | { modo: string; g?: unknown }>(null);
   const [detalheId, setDetalheId] = useState<string | null>(null);
   const [fichaLida, setFichaLida] = useState<any | null>(null);
   const [relatorio, setRelatorio] = useState(false);
@@ -341,9 +342,9 @@ export default function GarantiaTab({ currentUser, onGerarOS }: any) {
   // Link de um aviso (sino de Menções): abre a ficha direto. Lê o global além do evento porque a aba pode montar depois do clique (mesmo padrão de Compras e Engenharia).
   useEffect(() => {
     const tentarAbrir = () => {
-      const pend = (window as any).__acnDeepLink;
+      const pend = (window).__acnDeepLink;
       if (!pend || pend.contexto !== 'garantia') return;
-      (window as any).__acnDeepLink = null;
+      (window).__acnDeepLink = null;
       setDetalheId(String(pend.contextoId));
     };
     tentarAbrir();
@@ -441,7 +442,7 @@ export default function GarantiaTab({ currentUser, onGerarOS }: any) {
           )}
 
       {detalhe && !janela && (
-        <DetalheGarantia g={detalhe} currentUser={currentUser} onFechar={() => setDetalheId(null)} onMudou={carregar} onEditar={() => setJanela({ modo: 'editar', g: detalhe })} onGerarOS={onGerarOS ? (x: any) => { setDetalheId(null); onGerarOS(x); } : undefined} />
+        <DetalheGarantia g={detalhe} currentUser={currentUser} onFechar={() => setDetalheId(null)} onMudou={carregar} onEditar={() => setJanela({ modo: 'editar', g: detalhe })} onGerarOS={onGerarOS ? (x: unknown) => { setDetalheId(null); onGerarOS(x); } : undefined} />
       )}
       {relatorio && <GarantiaRelatorioTela fichas={lista || []} currentUser={currentUser} onFechar={() => setRelatorio(false)} />}
       {janela && (

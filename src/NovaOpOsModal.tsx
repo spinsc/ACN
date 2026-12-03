@@ -40,6 +40,7 @@ import { FLUXO_MISTO, ROTULO_FLUXO_MISTO, validarFluxosDosGrupos, ajustarOpPeloF
 import { CampoMoeda } from './CampoMoeda';
 import { fluxoPedeDocumentoDoCliente, formatarDocumento, documentoParaGravar, erroDoDocumentoDoCliente } from './ClienteDocumentoOp';   // 27/11/2026
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // ─── Upload inline de anexos (pós-criação da OP) ─────────────────────────────
 function UploadAnexosInline({ oplId, oplNumero, currentUser }: { oplId?: any; oplNumero?: any; currentUser: UsuarioLogado }) {
@@ -186,7 +187,7 @@ const VAZIO = {
   resumo_servicos:        '',
   // O que foi vendido (obrigatório na OP): informa o PCP (a Engenharia só recebe pedidos de desenvolvimento, desde a Etapa 18). No lote, por unidade.
   itens_vendidos:         [] as any[],
-  fotos_veiculo:          [] as any[],   // como o carro chegou
+  fotos_veiculo:          [] as Livre[],   // como o carro chegou
   licitacao_id:           null as string | null,   // vem do prefill da Licitação (formação ligada a ela)
 
   // ── Campos OS ────────────────────────────────────────────────────────────
@@ -213,7 +214,7 @@ interface Props {
   currentUser:       any;
   crmCard?:          any; // card CRM para pré-preenchimento e vínculo
   // 03/11/2026 (aba Vendas do Telecom): o que a OP já vem escolhida (ex.: tipo Rádio e fluxo de envio de material). Vale por cima dos dados do card e abaixo do prefill de licitação; sem isto o modal abre como sempre.
-  padroes?:          any;
+  padroes?:          unknown;
 }
 
 // A leitura do valor digitado (7.x, 14/10/2026) mora em LerValor.ts desde 15/10/2026, para a tela de demandas usar a mesma regra; continua exportada daqui.
@@ -284,7 +285,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   // Pedido de venda: com PV, a OP se liga à oportunidade do CRM com aquele número
   // (e libera carregar os itens da formação oficial); sem PV, o número da OP é digitado.
   const [semPv, setSemPv]         = useState(false);
-  const [pvAchados, setPvAchados] = useState<any[] | null>(null);   // null = ainda não buscou
+  const [pvAchados, setPvAchados] = useState<Livre[] | null>(null);   // null = ainda não buscou
   const [pvCard, setPvCard]       = useState<any>(null);
   // 7.x (14/10/2026): leitura do CRM que falha parecia "PV não encontrado" e a OP saía sem vínculo; agora o erro aparece, com "Tentar de novo", e barra o salvar
   const [pvErro, setPvErro]       = useState<string | null>(null);
@@ -334,9 +335,9 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   // Catálogo de modelos de reboque — cadastrável direto por aqui, fica salvo
   // pra reaproveitar em OPs futuras (tipo_projeto === 'Reboque').
   // para preencher o texto livre de modelo quando um veículo é escolhido
-  const [veiculosCarregados, setVeiculosCarregados] = useState<any[]>([]);
+  const [veiculosCarregados, setVeiculosCarregados] = useState<Livre[]>([]);
   // respostas sobre o carro, por unidade do lote — o índice 0 é o padrão
-  const [respostasCarro, setRespostasCarro] = useState<any>({});
+  const [respostasCarro, setRespostasCarro] = useState<Livre>({});
   // R8 (13/10/2026): quantas perguntas do carro ainda estão sem resposta (quem avisa é o próprio bloco "Sobre o carro")
   const [perguntasCarroPendentes, setPerguntasCarroPendentes] = useState(0);
   useEffect(() => { carregarVeiculos().then(setVeiculosCarregados); }, []);
@@ -365,7 +366,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   // Prefill lido UMA vez por abertura e guardado aqui: em desenvolvimento o
   // StrictMode roda este efeito duas vezes — a 1ª lia e apagava a chave, a 2ª
   // não achava mais nada e zerava o formulário. O ref sobrevive às duas.
-  const prefillRef = useRef<any>(undefined);   // undefined = ainda não lido nesta abertura
+  const prefillRef = useRef<Livre>(undefined);   // undefined = ainda não lido nesta abertura
 
   // Pré-preenche quando crmCard muda
   useEffect(() => {
@@ -529,7 +530,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
     // 7.x (14/10/2026): quantidade e valores precisam ser números de verdade (antes "0", vazio e "2,5" viravam 1 sem aviso e valor ilegível virava vazio)
     if (form.tipo === 'OP') {
       if (!/^\d+$/.test(String(form.quantidade).trim()) || parseInt(String(form.quantidade)) < 1) { setErro('Informe a quantidade: um número inteiro, de 1 em diante.'); return; }
-      const camposValor: [string, any][] = [['Valor Total', form.valor_total]];
+      const camposValor: [string, unknown][] = [['Valor Total', form.valor_total]];
       if (!ehVendaEnvio) camposValor.push(['Valor M.O.', form.valor_mao_de_obra], ['Valor M.O. Serralheria', form.valor_mao_de_obra_serralheria]);
       for (const [rotulo, texto] of camposValor) {
         if (lerValorDigitado(texto).invalido) { setErro(`${rotulo} inválido: "${String(texto).trim()}". Use só números, por exemplo 45000 ou 45.000,50.`); return; }
@@ -615,7 +616,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           return;
         }
 
-        const parseMoedaOuNull = (v: any) => { const r = lerValorDigitado(v); return r.valor !== undefined ? r.valor : null; };
+        const parseMoedaOuNull = (v: unknown) => { const r = lerValorDigitado(v); return r.valor !== undefined ? r.valor : null; };
 
         // o que decide a etapa em que a OP nasce: o tipo, o fluxo e o veículo DESTA unidade (ou o do cabeçalho)
         // 01/12/2026: se ALGUMA unidade do lote tem veículo, o lote inteiro segue o caminho de sempre (pelo PCP): não se divide um lote em dois caminhos, e o prazo em dias da adaptação vale para todas
@@ -693,7 +694,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           return errLog ? errLog.message : '';
         };
         const avisosHistorico: string[] = [];
-        let firstData: any;
+        let firstData: unknown;
         const criadasComId: any[] = [];   // 25/11/2026: as OPs gravadas (id e número), para abrir os serviços de terceiro depois
         const criadas: string[] = [];   // 7.x: o lote é gravado uma OP por vez; se uma falha no meio, a pessoa precisa saber quais já existem
         const avisosConfig: string[] = [];
@@ -837,7 +838,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
         onSaved?.(data, 'os');
       }
       onClose();
-    } catch (e: any) {
+    } catch (e: unknown) {
       setErro(explicarErroDoBanco(e) || 'Erro ao salvar.');
     } finally {
       setSalvando(false);
@@ -981,7 +982,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   venda de envio não tem veículo aqui (28/09/2026). */}
               {!ehVendaEnvio && (
                 <FotosVeiculo valor={form.fotos_veiculo} currentUser={currentUser}
-                  onChange={(v: any) => setF('fotos_veiculo', v)} />
+                  onChange={(v: unknown) => setF('fotos_veiculo', v)} />
               )}
 
               {/* Número OP: Pedido de Venda → PPPP.YYMMM */}
@@ -1303,7 +1304,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                         <SelectVeiculo compacto className="acn-nop-veic-un"
                           valor={v.veiculo_id || ''} currentUser={currentUser}
                           recarregarEm={form.veiculo_id}
-                          onChange={(id: any, ficha: any) => {
+                          onChange={(id: string, ficha: Livre) => {
                             const veiculos = [...(form.veiculos||[])];
                             // a ficha vem do próprio seletor (inclui a que acabou de ser cadastrada no
                             // "+ Novo"); a lista carregada só no início é a reserva (29/09/2026)
@@ -1396,7 +1397,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                           : ehRadio
                             ? 'Opcional: escolha só se o rádio será instalado num veículo'
                             : 'Procure o veículo (marca, modelo ou ano)'}
-                        onChange={(id: any, ficha: any) => {
+                        onChange={(id: unknown, ficha: Livre) => {
                           setF('veiculo_id', id);
                           // o texto livre acompanha, para relatório antigo e
                           // busca continuarem enxergando o modelo. A ficha vem do próprio

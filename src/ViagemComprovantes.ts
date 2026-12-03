@@ -13,21 +13,22 @@ import { nomeSeguroDeArquivo } from './FormatosArquivo';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export const LIMITE_COMPROVANTE = 20 * 1024 * 1024;
 export const ITENS_DE_COMPROVANTE = ['combustivel', 'pedagios', 'hospedagem', 'alimentacao', 'outros'];
 
-export const comprovantesDoItem = (v: any, item: string) => (Array.isArray(v?.comprovantes) ? v.comprovantes : []).filter((c: any) => c.item === item);
+export const comprovantesDoItem = (v: Livre, item: string) => (Array.isArray(v?.comprovantes) ? v.comprovantes : []).filter((c: Livre) => c.item === item);
 
 /** Quantos itens com valor lançado ainda estão sem nenhum comprovante (para a faixa de "falta comprovante"). */
-export function itensSemComprovante(v: any): string[] {
+export function itensSemComprovante(v: Livre): string[] {
   const real = v?.custo_real || {};
   return ITENS_DE_COMPROVANTE.filter(k => Number(real[k]) > 0 && comprovantesDoItem(v, k).length === 0);
 }
 
-export async function anexarComprovante(viagem: any, item: string, arquivos: File[], currentUser: UsuarioLogado): Promise<{ lista: unknown[]; erro: string }> {
+export async function anexarComprovante(viagem: Livre, item: string, arquivos: File[], currentUser: UsuarioLogado): Promise<{ lista: unknown[]; erro: string }> {
   const atuais = Array.isArray(viagem.comprovantes) ? viagem.comprovantes : [];
-  const novos: any[] = [];
+  const novos: Livre[] = [];
   let erro = '';
   for (const f of arquivos) {
     if (f.size > LIMITE_COMPROVANTE) { erro = `Não foi possível enviar "${f.name}": o arquivo passa de 20 MB.`; continue; }
@@ -45,12 +46,12 @@ export async function anexarComprovante(viagem: any, item: string, arquivos: Fil
   return { lista, erro };
 }
 
-export async function tirarComprovante(viagem: any, indice: number, currentUser: UsuarioLogado): Promise<{ lista: any[]; erro: string }> {
+export async function tirarComprovante(viagem: Livre, indice: number, currentUser: UsuarioLogado): Promise<{ lista: Livre[]; erro: string }> {
   const atuais = Array.isArray(viagem.comprovantes) ? viagem.comprovantes : [];
   const alvo = atuais[indice];
   if (!alvo) return { lista: atuais, erro: '' };
   if (!await confirmar(`Tirar o comprovante "${alvo.nome}" desta viagem?\n\nO arquivo sai da lista (continua guardado no armazenamento).`)) return { lista: atuais, erro: '' };
-  const lista = atuais.filter((_: any, i: number) => i !== indice);
+  const lista = atuais.filter((_: unknown, i: number) => i !== indice);
   const { data, error } = await supabase.from('viagens').update({ comprovantes: lista, atualizado_em: new Date().toISOString() }).eq('id', viagem.id).select('id');
   if (error || !data?.length) return { lista: atuais, erro: 'Não foi possível tirar o comprovante: ' + (error?.message || 'o banco não confirmou') };
   logChange({ module: 'viagens', entityType: 'viagens', entityId: viagem.id, changeType: 'UPDATE', field: 'comprovantes', oldRow: { removido: alvo.nome }, newRow: { comprovantes: lista.length }, user: currentUser });

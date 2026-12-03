@@ -12,21 +12,22 @@ import { estruturaParaDemanda } from './DemandaItens';
 import { logChange } from './AuditSystem';
 import { normalizarBusca } from './SearchUtils';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export type ModeloSerial = { produto: string; qtd: number };
 export type LinhaDeSerial = { produto: string; serial: string; fixo?: boolean };
 
-const chaveDe = (p: any) => normalizarBusca(String(p || '')).trim();
+const chaveDe = (p: unknown) => normalizarBusca(String(p || '')).trim();
 
 /**
  * Das linhas vendidas, as que recebem serial: item ligado ao cadastro com a marca "Tem serial" e que não é o Conjunto Elétrico. Linha sem vínculo é procurada pelo nome
  * exato (a mesma regra da estrutura de instalação). Leitura que falha devolve o erro (quem chama volta à digitação à mão e avisa; nunca vale como "nenhum item tem serial").
  */
-export async function modeloDeSeriais(vendidos: any[]): Promise<{ erro: string | null; modelo: ModeloSerial[] }> {
+export async function modeloDeSeriais(vendidos: Livre[]): Promise<{ erro: string | null; modelo: ModeloSerial[] }> {
   try {
     const base = await completarItensPeloNome(Array.isArray(vendidos) ? vendidos : []);
     // linha vendida que é um kit (produto com estrutura) vale pelos itens dele, multiplicados pela quantidade vendida: a marca de serial é do ITEM, e é nele que se marca na BOM
-    const lista: any[] = [];
+    const lista: Livre[] = [];
     for (const v of base) {
       if (!v) continue;
       if (v.item_id) { lista.push(v); continue; }
@@ -74,14 +75,14 @@ export async function gravarMarcaDeSerial(item: { id: string; nome?: string }, t
 }
 
 /** O modelo de várias OPs de uma vez (o kiting em lote): mapa id da OP → modelo. Uma leitura que falha derruba só o resultado todo (devolve o erro). */
-export async function modelosDasOps(ops: any[]): Promise<{ erro: string | null; modelos: Record<string, ModeloSerial[]> }> {
+export async function modelosDasOps(ops: Livre[]): Promise<{ erro: string | null; modelos: Record<string, ModeloSerial[]> }> {
   const rs = await Promise.all((ops || []).map(async o => ({ id: String(o.id), r: await modeloDeSeriais(o.itens_vendidos) })));
   const erro = rs.find(x => x.r.erro)?.r.erro || null;
   return { erro, modelos: Object.fromEntries(rs.map(x => [x.id, x.r.modelo])) };
 }
 
 /** Quantos seriais de cada produto já existem (as remessas anteriores), por nome sem acento e sem caixa. */
-export function jaSerializadoPorProduto(seriaisItens: any[]): Record<string, number> {
+export function jaSerializadoPorProduto(seriaisItens: Livre[]): Record<string, number> {
   const mapa: Record<string, number> = {};
   for (const s of seriaisItens || []) { const k = chaveDe(s?.produto); if (k && String(s?.serial || '').trim()) mapa[k] = (mapa[k] || 0) + 1; }
   return mapa;

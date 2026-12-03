@@ -9,11 +9,12 @@ import { Botao, Selo } from './Interface';
 import Icone from './Icone';
 import { mdiCalendarOutline, mdiCheck } from '@mdi/js';
 import { entregasDoPedido, abertasDoPedido, estaAtrasada, dataBr, dataCurta, chaveDaEntrega, itensComPosicao } from './ComprasEntregas';
+import type { Livre } from './LivreTipos';
 
 const hojeLocal = () => new Date().toLocaleDateString('sv-SE');
 
 /** A previsão de chegada no cartão/linha: uma data (pedido de um fornecedor) ou uma por fornecedor. Pedido sem entrega (ainda não comprado) não mostra nada. */
-export function PrevisaoDoPedido({ pedido, linhas, comAno = false }: any) {
+export function PrevisaoDoPedido({ pedido, linhas, comAno = false }: Livre) {
   const entregas = entregasDoPedido(pedido, linhas);
   if (!entregas.length) return null;
   const hoje = hojeLocal();
@@ -34,12 +35,12 @@ export function PrevisaoDoPedido({ pedido, linhas, comAno = false }: any) {
 const ROTULO_SITUACAO: Record<string, string> = { aguardando: 'Aguardando', divergencia: 'Divergência', recebida: 'Recebida' };
 
 /** O quadro do Resumo: cada fornecedor com a sua data, os itens dele e se já chegou. */
-export function QuadroDeEntregas({ pedido, linhas, coleta = false }: any) {
+export function QuadroDeEntregas({ pedido, linhas, coleta = false }: Livre) {
   const entregas = entregasDoPedido(pedido, linhas);
   if (!entregas.length) return null;
   const hoje = hojeLocal();
   const itens = itensComPosicao(pedido);
-  const nomesDe = (e: any) => (e.itens?.length ? itens.filter((i: any) => e.itens.includes(i.indice)) : []).map((i: any) => String(i.nome));
+  const nomesDe = (e: Livre) => (e.itens?.length ? itens.filter((i: Livre) => e.itens.includes(i.indice)) : []).map((i: Livre) => String(i.nome));
   return (
     <div className="acn-quadro" data-entregas>
       <div className="acn-quadro-titulo">{entregas.length > 1 ? 'Entrega por fornecedor' : coleta ? 'Coleta' : 'Entrega'}</div>
@@ -70,7 +71,7 @@ export function QuadroDeEntregas({ pedido, linhas, coleta = false }: any) {
  * A janela de ajustar o prazo. Cada fornecedor com entrega aberta tem o seu campo de data (um só, se o pedido tem um fornecedor só);
  * `onSalvar(novas, motivo)` devolve true se gravou. Entrega já recebida não aparece: a data dela não muda mais.
  */
-export function ModalPrazoDeEntrega({ pedido, linhas, coleta = false, onSalvar, onClose }: any) {
+export function ModalPrazoDeEntrega({ pedido, linhas, coleta = false, onSalvar, onClose }: Livre) {
   const todas = entregasDoPedido(pedido, linhas);
   const abertas = abertasDoPedido(todas);
   const [datas, setDatas] = useState<Record<string, string>>(() => Object.fromEntries(abertas.map((e) => [chaveDaEntrega(e), e.data_prevista || ''])));

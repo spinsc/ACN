@@ -18,6 +18,7 @@ import { podeMexerNoServico, situacaoDoPagamento, reaisDoServico, estaAPagar } f
 import type { ServicoDeTerceiro, SituacaoDoPagamento } from './TerceirosFluxo';
 import { podeMexerNaOrdem } from './TerceirosOrdens';
 import type { PrestadorDeTerceiros } from './TerceirosModelo';
+import type { Livre } from './LivreTipos';
 
 /** Os tipos de custo e as formas de pagamento são os da demanda do Financeiro (PagamentoDeTerceiro.tsx) e os do banco; repetidos aqui só como ids, para a tela de pedido não importar a tela da demanda. */
 export const TIPOS_DE_CUSTO_DO_PEDIDO = ['servico', 'material', 'frete', 'diaria', 'outro'];
@@ -59,7 +60,7 @@ export async function lerDemandasDePagamento(ids: string[]): Promise<LeituraDeDe
       for (const d of data || []) mapa.set(d.id, String(d.status ?? ''));
     }
     return { mapa, erro: null };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return { mapa: new Map(), erro: explicarErroDoBanco(e) };
   }
 }
@@ -83,7 +84,7 @@ export function anexarPagamentos(servicos: ServicoDeTerceiro[], demandas: { mapa
 
 // ═══ QUEM PODE PEDIR, E O PORQUÊ QUANDO NÃO PODE ═══════════════════════════════════════════════════════════════════════════════════════════════════
 /** Tudo o que impede o pedido, em palavras (null = pode pedir). A mesma conta de `terceiros_pagamento_pedir`; o banco confere de novo. */
-export function motivoQueNaoPedePagamento(servicos: ServicoDeTerceiro[], u: any, tipoDe: (s: ServicoDeTerceiro) => any): string | null {
+export function motivoQueNaoPedePagamento(servicos: ServicoDeTerceiro[], u: unknown, tipoDe: (s: ServicoDeTerceiro) => any): string | null {
   if (!servicos.length) return 'Escolha os serviços.';
   if (servicos.length > MAXIMO_POR_PEDIDO) return `Peça o pagamento de no máximo ${MAXIMO_POR_PEDIDO} serviços de uma vez.`;
   const nao = servicos.find(s => s.status !== 'realizado');
@@ -145,7 +146,7 @@ export function erroDoPedidoDePagamento(f: FormDoPagamento): string | null {
 }
 
 /** O que vai ao banco: SEM valor (quem soma é o banco, pelos serviços), com o documento só em dígitos e os textos aparados. */
-export function pagamentoParaOBanco(f: FormDoPagamento): Record<string, any> {
+export function pagamentoParaOBanco(f: FormDoPagamento): Record<string, unknown> {
   return {
     favorecido: String(f.favorecido || '').trim(), documento: soDigitos(f.documento) || null, tipo: f.tipo, forma: f.forma, vencimento: String(f.vencimento || '').trim() || null,
     dados_pagamento: String(f.dados_pagamento || '').trim() || null, nota_fiscal: String(f.nota_fiscal || '').trim() || null, observacao: String(f.observacao || '').trim() || null,
@@ -160,10 +161,10 @@ export type PagamentoPedido = { pagamento_id: string; numero: string; total: num
  * A resposta traz o cartão, o total e as linhas gravadas; se faltar um dos serviços pedidos, a gravação não foi confirmada e a tela diz isso (nunca "deu certo" sem ter dado).
  */
 export async function pedirPagamento(ids: string[], f: FormDoPagamento): Promise<RespostaDoBanco<PagamentoPedido>> {
-  const r = await chamar<any>('terceiros_pagamento_pedir', { p_ids: ids, p_pagamento: pagamentoParaOBanco(f) });
+  const r = await chamar<Livre>('terceiros_pagamento_pedir', { p_ids: ids, p_pagamento: pagamentoParaOBanco(f) });
   if (!r.ok) return falhou<PagamentoPedido>(r.erro, r.codigo);
   const d = r.dados;
-  const linhas: any[] = Array.isArray(d?.servicos) ? d.servicos : [];
+  const linhas: Livre[] = Array.isArray(d?.servicos) ? d.servicos : [];
   const achados = new Set(linhas.map(l => l?.id));
   if (!d?.pagamento_id || !ids.length || !ids.every(id => achados.has(id))) {
     return falhou<PagamentoPedido>('O banco não confirmou o pedido de pagamento de todos os serviços. Atualize a tela e confira no Financeiro antes de pedir de novo.');

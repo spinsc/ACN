@@ -16,9 +16,10 @@ import { ORIGENS_DE_NOTA } from './FiscalTiposDeNota';
 import { OPCOES_TIPO_ORGAO, OPCOES_INDICADOR_IE, ORIGENS_FISCAIS } from './FiscalRegras';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
+import type { Livre } from './LivreTipos';
 
 const nomeDaOperacao = (id: string) => ORIGENS_DE_NOTA.find(o => o.id === id)?.origem || id;
-const dataBR = (iso: any) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
+const dataBR = (iso: string) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
 const SITUACAO: Record<string, { rotulo: string; familia: Familia }> = { rascunho: { rotulo: 'Rascunho', familia: 'atencao' }, aprovada: { rotulo: 'Vigente', familia: 'ok' }, substituida: { rotulo: 'Substituída', familia: 'neutro' } };
 
 const Campo = ({ id, rotulo, largo = false, dica = undefined, children }: { id: string; rotulo: string; largo?: boolean; dica?: string; children?: any }) => (
@@ -27,7 +28,7 @@ const Campo = ({ id, rotulo, largo = false, dica = undefined, children }: { id: 
   </div>
 );
 /** A moldura de janela (a mesma do resto dos cadastros; copiada aqui para esta tela não depender da tela que a hospeda). */
-function Janela({ titulo, onClose, children, rodape }: { titulo?: any; onClose: () => void; children?: any; rodape?: any }) {
+function Janela({ titulo, onClose, children, rodape }: { titulo?: string; onClose: () => void; children?: any; rodape?: any }) {
   return (
     <div className="modal-overlay">
       <div className="modal-box acn-modal-cadastro acn-fcad-box" role="dialog" aria-label={titulo}>
@@ -44,7 +45,7 @@ function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }
   const [form, setForm] = useState(() => formDaRegra(regra));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
   const salvar = async () => {
     if (ocupado) return;
     setErro(''); setOcupado(true);
@@ -69,7 +70,7 @@ function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }
       <h4 className="acn-fcad-secao-tit">Quando vale (situação)</h4>
       <div className="acn-fcad-grade">
         <Campo id="rg-emit" rotulo={ROTULO_DO_CAMPO.emitente}>
-          <select id="rg-emit" className="acn-input" value={form.emitente} onChange={e => set('emitente', e.target.value)}><option value="">Qualquer empresa</option>{emitentes.map((e: any) => <option key={e.codigo} value={e.codigo}>{e.codigo}{e.razao_social ? ` — ${e.razao_social}` : ''}</option>)}</select>
+          <select id="rg-emit" className="acn-input" value={form.emitente} onChange={e => set('emitente', e.target.value)}><option value="">Qualquer empresa</option>{emitentes.map((e: Livre) => <option key={e.codigo} value={e.codigo}>{e.codigo}{e.razao_social ? ` — ${e.razao_social}` : ''}</option>)}</select>
         </Campo>
         <Campo id="rg-op" rotulo={ROTULO_DO_CAMPO.tipo_operacao}>
           <select id="rg-op" className="acn-input" value={form.tipo_operacao} onChange={e => set('tipo_operacao', e.target.value)}><option value="">Qualquer operação</option>{ORIGENS_DE_NOTA.map(o => <option key={o.id} value={o.id}>{o.origem}</option>)}</select>
@@ -124,7 +125,7 @@ function Simulador({ regras, emitentes, versao }: { regras?: any; emitentes?: an
       <h3 className="acn-fcad-secao-tit">Simulador</h3>
       <p className="acn-fcad-dica">Diga a situação e veja qual regra da versão {versao.numero} valeria. Campo em branco quer dizer "não sei": o simulador avisa quando isso muda a resposta. <strong>Só simula: nada é emitido.</strong></p>
       <div className="acn-fcad-grade">
-        <Campo id="sm-emit" rotulo="Empresa que emite"><select id="sm-emit" className="acn-input" value={ctx.emitente} onChange={e => set('emitente', e.target.value)}><option value="">Não sei</option>{emitentes.map((e: any) => <option key={e.codigo} value={e.codigo}>{e.codigo}</option>)}</select></Campo>
+        <Campo id="sm-emit" rotulo="Empresa que emite"><select id="sm-emit" className="acn-input" value={ctx.emitente} onChange={e => set('emitente', e.target.value)}><option value="">Não sei</option>{emitentes.map((e: Livre) => <option key={e.codigo} value={e.codigo}>{e.codigo}</option>)}</select></Campo>
         <Campo id="sm-op" rotulo="Tipo de operação"><select id="sm-op" className="acn-input" value={ctx.tipo_operacao} onChange={e => set('tipo_operacao', e.target.value)}><option value="">Não sei</option>{ORIGENS_DE_NOTA.map(o => <option key={o.id} value={o.id}>{o.origem}</option>)}</select></Campo>
         <Campo id="sm-dest" rotulo="Destino"><select id="sm-dest" className="acn-input" value={ctx.destino} onChange={e => set('destino', e.target.value)}><option value="">Não sei</option>{OPCOES_DESTINO.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</select></Campo>
         <Campo id="sm-org" rotulo="Tipo de órgão"><select id="sm-org" className="acn-input" value={ctx.tipo_orgao} onChange={e => set('tipo_orgao', e.target.value)}><option value="">Não sei</option>{OPCOES_TIPO_ORGAO.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</select></Campo>
@@ -156,7 +157,7 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
   const podeEditar = podeEditarCadastroFiscal(currentUser);
   const podeAprovar = ehAdminOuGerente(currentUser);
   const [v, setV] = useState<Record<string, any>>({ lido: false, versoes: [], erro: '' });
-  const [emitentes, setEmitentes] = useState<any[]>([]);
+  const [emitentes, setEmitentes] = useState<Livre[]>([]);
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const [rg, setRg] = useState<Record<string, any>>({ id: null, regras: [], base: null, erro: '', lendo: false });
   const [janela, setJanela] = useState<any>(null);   // { regra } (regra null = nova)
@@ -170,8 +171,8 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
   }, []);
   useEffect(() => { lerVersoes(); lerEmitentes().then(r => { if (!r.erro) setEmitentes(r.lista || []); }); }, [lerVersoes]);
 
-  const versao = useMemo(() => v.versoes.find((x: any) => x.id === escolhida) || null, [v, escolhida]);
-  const lerRegras = useCallback(async (ver: any) => {
+  const versao = useMemo(() => v.versoes.find((x: Livre) => x.id === escolhida) || null, [v, escolhida]);
+  const lerRegras = useCallback(async (ver: Livre) => {
     if (!ver) { setRg({ id: null, regras: [], base: null, erro: '', lendo: false }); return; }
     setRg(r => ({ ...r, id: ver.id, lendo: true, erro: '' }));
     const a = await lerRegrasDaVersao(ver.id);
@@ -181,7 +182,7 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
   }, []);
   useEffect(() => { lerRegras(versao); }, [versao?.id, versao?.atualizada_em, lerRegras]);
 
-  const rascunho = v.versoes.find((x: any) => x.situacao === 'rascunho');
+  const rascunho = v.versoes.find((x: Livre) => x.situacao === 'rascunho');
   const editavel = podeEditar && versao?.situacao === 'rascunho';
   const regras = rg.id === versao?.id ? rg.regras : [];
   const problemas = useMemo(() => (versao?.situacao === 'rascunho' ? problemasParaAprovar(regras) : []), [versao, regras]);
@@ -191,7 +192,7 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
 
   const novaVersao = async () => {
     if (ocupado) return;
-    const vigente = v.versoes.find((x: any) => x.situacao === 'aprovada');
+    const vigente = v.versoes.find((x: Livre) => x.situacao === 'aprovada');
     if (!await confirmar(vigente ? `Abrir um rascunho novo, começando como cópia da versão ${vigente.numero} (a vigente)?\n\nA vigente não muda enquanto o rascunho não for aprovado.` : 'Abrir o primeiro rascunho das regras fiscais (vazio)?')) return;
     setOcupado(true); setAviso(null);
     const r = await criarVersaoDeRegras(null, '', currentUser);
@@ -211,7 +212,7 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
   const aprovar = async () => {
     if (!versao || ocupado) return;
     const proprio = versao.ultimo_editor_id && versao.ultimo_editor_id === currentUser?.id;
-    if (!await confirmar(`Aprovar a versão ${versao.numero} com ${regras.length} regra(s)?\n\nDepois de aprovada ela fica CONGELADA (para mudar, abre-se uma versão nova) e passa a ser a vigente${v.versoes.some((x: any) => x.situacao === 'aprovada') ? '; a atual vira "substituída"' : ''}.${proprio ? '\n\nAtenção: você foi a última pessoa a editar esta versão. Como Admin você pode aprovar, mas isso fica registrado.' : ''}`)) return;
+    if (!await confirmar(`Aprovar a versão ${versao.numero} com ${regras.length} regra(s)?\n\nDepois de aprovada ela fica CONGELADA (para mudar, abre-se uma versão nova) e passa a ser a vigente${v.versoes.some((x: Livre) => x.situacao === 'aprovada') ? '; a atual vira "substituída"' : ''}.${proprio ? '\n\nAtenção: você foi a última pessoa a editar esta versão. Como Admin você pode aprovar, mas isso fica registrado.' : ''}`)) return;
     const nota = await pedirTexto('Nota da aprovação: o que mudou e quem conferiu (pelo menos 5 letras).');
     if (nota === null) return;
     setOcupado(true); setAviso(null);
@@ -220,7 +221,7 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
     if (!r.ok) { falha(r.erro); await lerVersoes(versao.id); return; }
     await lerVersoes(versao.id); ok(`Versão ${versao.numero} aprovada: é a vigente.`);
   };
-  const tirar = async (regra: any) => {
+  const tirar = async (regra: Livre) => {
     if (ocupado || !await confirmar(`Tirar a regra "${regra.rotulo}" do rascunho?`)) return;
     setOcupado(true); setAviso(null);
     const r = await apagarRegra(regra, currentUser);
@@ -246,7 +247,7 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Versão</th><th>Situação</th><th>Última alteração</th><th>Aprovação</th><th /></tr></thead>
           <tbody>
-            {v.versoes.map((x: any) => (
+            {v.versoes.map((x: Livre) => (
               <tr key={x.id} className={x.id === escolhida ? 'acn-fcad-linha-ativa' : ''}>
                 <td><strong>Versão {x.numero}</strong><div className="acn-fraco">{x.titulo}</div></td>
                 <td><Selo familia={SITUACAO[x.situacao].familia} ponto={false}>{SITUACAO[x.situacao].rotulo}</Selo></td>
@@ -279,7 +280,7 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
             <table className="acn-tabela acn-densa">
               <thead><tr><th>Regra</th><th>Quando vale</th><th>O sistema manda</th><th>Situação</th>{editavel && <th />}</tr></thead>
               <tbody>
-                {regras.map((r: any) => {
+                {regras.map((r: Livre) => {
                   const conds = resumoDasCondicoes(r, nomeDaOperacao);
                   return (
                     <tr key={r.id}>

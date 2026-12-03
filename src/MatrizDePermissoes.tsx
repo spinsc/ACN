@@ -5,6 +5,7 @@ import { mdiPrinter, mdiDownload } from '@mdi/js';
 import { Botao, Chips } from './Interface';
 import { GRUPOS_DE_ABAS, TODOS_OS_EXTRAS, extraLigada } from './PermissoesCatalogo';
 import { ehAdminOuGerente, temPoderDeGerente } from './utils/permissoes';
+import type { Livre } from './LivreTipos';
 
 type Celula = 'sim' | 'perfil' | '';   // 'perfil' = a pessoa pode pelo perfil ou por outra regra, sem a caixa marcada
 
@@ -12,7 +13,7 @@ const abasDe = (u: any): string[] => Array.isArray(u?.abas_permitidas) ? u.abas_
 const ehAdmin = (u: any) => u?.perfil === 'Admin';
 
 // Mesma regra do menu (DashboardTab.isVisible): Admin vê tudo; lista de abas vazia = todas.
-function celulaDaAba(u: any, id: string): Celula {
+function celulaDaAba(u: unknown, id: string): Celula {
   if (id === 'dashboard') return 'sim';
   if (abasDe(u).includes(id)) return 'sim';
   if (ehAdmin(u) || abasDe(u).length === 0) return 'perfil';
@@ -35,10 +36,10 @@ const COLUNAS = [
   ...GRUPOS_DE_ABAS.flatMap(g => g.abas.map(a => ({ id: 'aba:' + a.id, rotulo: a.rotulo, grupo: g.titulo, tipo: 'aba', ref: a.id }))),
   ...TODOS_OS_EXTRAS.filter(e => !e.ligadaPorPadrao).map(e => ({ id: 'extra:' + e.chave, rotulo: e.rotulo.replace(/ \(.*$/, ''), grupo: 'Permissões extras', tipo: 'extra', ref: e })),
 ];
-const valorDe = (u: any, c: any): Celula => c.tipo === 'aba' ? celulaDaAba(u, c.ref) : celulaDoExtra(u, c.ref);
-const esc = (v: any) => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[ch]);
+const valorDe = (u: unknown, c: Livre): Celula => c.tipo === 'aba' ? celulaDaAba(u, c.ref) : celulaDoExtra(u, c.ref);
+const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Livre)[ch]);
 
-export default function MatrizDePermissoes({ usuarios }: { usuarios: any[] }) {
+export default function MatrizDePermissoes({ usuarios }: { usuarios: Livre[] }) {
   const [busca, setBusca] = useState('');
   const [perfil, setPerfil] = useState('');
   const [quemTem, setQuemTem] = useState('');
@@ -79,7 +80,7 @@ export default function MatrizDePermissoes({ usuarios }: { usuarios: any[] }) {
 
   const baixar = () => {
     const q = (v: unknown) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const linhaCsv = (cel: any[]) => cel.map(q).join(';');
+    const linhaCsv = (cel: string[]) => cel.map(q).join(';');
     const csv = '﻿' + [linhaCsv(['Pessoa', 'Perfil', 'Situação', ...colunas.map(c => c.rotulo)]),
       ...linhas.map(u => linhaCsv([u.nome, u.perfil, u.ativo ? 'Ativo' : 'Inativo', ...colunas.map(c => { const v = valorDe(u, c); return v === 'sim' ? 'Sim' : v === 'perfil' ? 'Sim (pelo perfil)' : ''; })]))].join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));

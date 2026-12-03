@@ -13,12 +13,13 @@ import { confirmar, mostrarAviso } from './Feedback';
 import { dataBR, lerFechamentosAprovadosDoMes } from './DataDaNota';
 import { buscarNotasEmitidas, lerOPsDoMesmoNumero, dasMesmaNota, planejarCorrecao, avisoDaCorrecao, corrigirDataDaNota, textoDoResultadoCorrecao, correcaoComProblema, diaDaNota, descricaoDasNotas } from './CorrecaoDataDaNota';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
-export default function CorrigirDataDaNotaModal({ currentUser, inicial = null, onClose, onCorrigida }: { currentUser: UsuarioLogado; inicial?: any; onClose: () => void; onCorrigida?: () => void }) {
+export default function CorrigirDataDaNotaModal({ currentUser, inicial = null, onClose, onCorrigida }: { currentUser: UsuarioLogado; inicial?: unknown; onClose: () => void; onCorrigida?: () => void }) {
   const [termo, setTermo] = useState('');
   const [busca, setBusca] = useState<{ lista: any[]; erro: string; carregando: boolean; feita: boolean }>({ lista: [], erro: '', carregando: false, feita: false });
   const [escolhida, setEscolhida] = useState<any>(inicial);
-  const [grupo, setGrupo] = useState<{ lista: any[]; erro: string; pronto: boolean }>({ lista: [], erro: '', pronto: false });
+  const [grupo, setGrupo] = useState<{ lista: Livre[]; erro: string; pronto: boolean }>({ lista: [], erro: '', pronto: false });
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [entrada, setEntrada] = useState('');
   const [motivo, setMotivo] = useState('');

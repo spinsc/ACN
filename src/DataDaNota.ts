@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // Data da nota ao faturar (pedido do usuário em 26/10/2026): o Fiscal passou a lançar também notas de meses passados, e até aqui a data da nota era sempre o
 // instante do clique ("data_emissao_nf = agora"). Regra decidida: o campo vem com HOJE; deixar como está (ou em branco) registra agora, exatamente como antes;
 // escolher um dia anterior lança a nota com aquele dia. Data futura é recusada. Esta data é a que o relatório de faturamento do mês, a comissão por faturamento e
@@ -26,7 +27,7 @@ export type DataDaNota = { erro?: string; iso?: string; dia?: string; retroativa
  *    a nota nunca "escorrega" para o dia vizinho;
  *  • data futura, inexistente (31/02) ou de antes de 2020 → erro em português.
  */
-export function resolverDataDaNota(entrada: any, agora: Date = new Date()): DataDaNota {
+export function resolverDataDaNota(entrada: unknown, agora: Date = new Date()): DataDaNota {
   const dia = String(entrada ?? '').trim();
   const hoje = diaLocal(agora);
   if (!dia || dia === hoje) return { iso: agora.toISOString(), dia: hoje, retroativa: false };
@@ -44,7 +45,7 @@ export function resolverDataDaNota(entrada: any, agora: Date = new Date()): Data
 export const instanteDaNota = (r: DataDaNota, agora: string): string => (r?.retroativa && r.iso ? r.iso : agora);
 
 /** Quantos técnicos já têm a comissão APROVADA no mês da data (`rh_comissoes_fechamento`). `erro` = não deu para conferir: nunca vale como "nenhum". */
-export async function lerFechamentosAprovadosDoMes(supabase: any, dia: string): Promise<{ qtd: number; erro?: string }> {
+export async function lerFechamentosAprovadosDoMes(supabase: Livre, dia: string): Promise<{ qtd: number; erro?: string }> {
   const m = /^(\d{4})-(\d{2})/.exec(dia || '');
   if (!m) return { qtd: 0 };
   const { count, error } = await supabase.from('rh_comissoes_fechamento').select('id', { count: 'exact', head: true })

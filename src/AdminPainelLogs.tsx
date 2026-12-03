@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { bancoGeral as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { Botao, Faixa, Tag } from './Interface';
+import type { Livre } from './LivreTipos';
 
 const LIMITE = 200;
 
@@ -27,12 +28,12 @@ const GRAFIAS: Record<string, string[]> = {
   'Adaptação': ['Adaptação', 'Adaptacao'],
 };
 
-const fmtDtHr = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+const fmtDtHr = (d: string) => d ? new Date(d).toLocaleString('pt-BR') : '—';
 // o "_" e o "%" valem como curinga no ilike; o texto digitado tem de ser procurado como está
 const textoDoFiltro = (t: string) => (t || '').trim().replace(/[\\%_]/g, c => '\\' + c);
 
 export function PainelLogs() {
-  const [logs, setLogs] = useState<any[]>([]);
+  const [logs, setLogs] = useState<Livre[]>([]);
   const [setor, setSetor] = useState('');
   const [opl, setOpl] = useState('');
   const [carregando, setCarregando] = useState(false);

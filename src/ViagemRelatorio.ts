@@ -9,6 +9,7 @@
 import { calcularViagem } from './ViagemCalculo';
 import { compararComOOrcado } from './ViagemFechamento';
 import { statusDaViagem } from './ViagemFluxo';
+import type { Livre } from './LivreTipos';
 
 export type PeriodoDoRelatorio = 'ano' | '90' | 'tudo';
 
@@ -30,7 +31,7 @@ export function entraNoPeriodo(v: unknown, periodo: PeriodoDoRelatorio, hoje: st
   return d >= iso;
 }
 
-const lancou = (c: any) => !!c && ['combustivel', 'pedagios', 'hospedagem', 'alimentacao', 'outros'].some(k => c[k] !== null && c[k] !== undefined && c[k] !== '');
+const lancou = (c: Livre) => !!c && ['combustivel', 'pedagios', 'hospedagem', 'alimentacao', 'outros'].some(k => c[k] !== null && c[k] !== undefined && c[k] !== '');
 
 function agrupar(linhas: LinhaDoRelatorio[], chaveDe: (l: LinhaDoRelatorio) => string): GrupoDoRelatorio[] {
   const m = new Map<string, GrupoDoRelatorio>();
@@ -43,10 +44,10 @@ function agrupar(linhas: LinhaDoRelatorio[], chaveDe: (l: LinhaDoRelatorio) => s
   return [...m.values()].map(g => ({ ...g, orcado: arred(g.orcado), real: arred(g.real) }));
 }
 
-export function resumoDosCustos(viagens: any[], periodo: PeriodoDoRelatorio, hoje: string) {
+export function resumoDosCustos(viagens: Livre[], periodo: PeriodoDoRelatorio, hoje: string) {
   const doPeriodo = (viagens || []).filter(v => entraNoPeriodo(v, periodo, hoje));
   const linhas: LinhaDoRelatorio[] = [];
-  const semCusto: any[] = [];
+  const semCusto: Livre[] = [];
   for (const v of doPeriodo) {
     if (lancou(v.custo_real)) {
       const c = compararComOOrcado(v, calcularViagem(v));

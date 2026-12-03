@@ -14,6 +14,7 @@ import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPaperclip, mdiClose, mdiPencilRulerOutline, mdiLoading } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export async function arquivosDoProduto(produtoId: string) {
   if (!produtoId) return [];
@@ -25,7 +26,7 @@ export async function arquivosDoProduto(produtoId: string) {
 export function ProdutoArquivos({ produtoId, currentUser, somenteLeitura = false, compacto = false }: {
   produtoId: string; currentUser?: UsuarioLogado; somenteLeitura?: boolean; compacto?: boolean;
 }) {
-  const [lista, setLista] = useState<any[]>([]);
+  const [lista, setLista] = useState<Livre[]>([]);
   const [enviando, setEnviando] = useState(false);
   const carregar = useCallback(async () => setLista(await arquivosDoProduto(produtoId)), [produtoId]);
   useEffect(() => { carregar(); }, [carregar]);
@@ -47,7 +48,7 @@ export function ProdutoArquivos({ produtoId, currentUser, somenteLeitura = false
     if (falhas.length) alert('Não foi possível enviar:\n\n' + falhas.join('\n'));
     carregar();
   };
-  const remover = async (a: any) => {
+  const remover = async (a: Livre) => {
     if (!await confirmar(`Remover o arquivo "${a.nome}" do produto?`)) return;
     await supabase.from('cadastro_produtos_anexos').delete().eq('id', a.id);
     carregar();

@@ -20,6 +20,7 @@ import { mdiReceiptTextOutline, mdiPencilOutline, mdiCartOutline, mdiContentSave
 import { AnexosDespesa } from './DespesaAnexos';
 import { conferirMesesAbertos, mesDe, mesDoLancamento, mesDaCompra } from './CentroCustoFechamento';
 import { CampoMoeda } from './CampoMoeda';
+import type { Livre } from './LivreTipos';
 
 export async function fetchCentrosCusto(incluirInativos = false) {
   let q = supabase.from('centros_custo').select('*').order('codigo');
@@ -35,7 +36,7 @@ export async function fetchCentrosCusto(incluirInativos = false) {
 // gravado nas compras, faturamentos, demandas e OPs (função renomear_codigo_centro_custo) — os códigos dos filhos NÃO mudam sozinhos.
 const escaparRegex = (s: string) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const siglaDoCodigo = (codigo: string) => (String(codigo || '').match(/^([A-Z]+)-/) || [])[1] || '';
-export function sugerirCodigoCentro(centros: any[], parentId: string | null, sigla: string): string {
+export function sugerirCodigoCentro(centros: Livre[], parentId: string | null, sigla: string): string {
   if (parentId) {
     const pai = centros.find(c => c.id === parentId);
     if (!pai) return '';
@@ -52,8 +53,8 @@ export function sugerirCodigoCentro(centros: any[], parentId: string | null, sig
 
 // Retorna a lista em ordem de árvore (pai imediatamente antes dos filhos),
 // cada item com `nivel` (0 = raiz) para indentação visual.
-export function ordenarArvore(centros: any[]) {
-  const porPai: Record<string, any[]> = {};
+export function ordenarArvore(centros: Livre[]) {
+  const porPai: Record<string, Livre[]> = {};
   centros.forEach(c => { const p = c.parent_id || 'raiz'; (porPai[p] ||= []).push(c); });
   const resultado: any[] = [];
   const visitar = (paiId: string | null, nivel: number, visitados: Set<string>) => {
@@ -73,7 +74,7 @@ export function ordenarArvore(centros: any[]) {
 
 // "FLUTUANTE > PIER" — cadeia completa até a raiz, para exibir em badges e
 // nos textos gravados como fallback (centro_custo texto livre).
-export function labelHierarquico(centro: any, todosCentros: any[]) {
+export function labelHierarquico(centro: Livre, todosCentros: Livre[]) {
   const porId = Object.fromEntries(todosCentros.map(c => [c.id, c]));
   const cadeia: string[] = [];
   let atual = centro;
@@ -88,7 +89,7 @@ export function labelHierarquico(centro: any, todosCentros: any[]) {
 // Todos os ids de descendentes de um centro (filhos, netos, ...) — usado
 // para "um pedido/despesa de um centro filho também conta no total do pai"
 // nos relatórios (Financeiro, RelatoriosTab).
-export function idsComDescendentes(centroId: string, todosCentros: any[]): string[] {
+export function idsComDescendentes(centroId: string, todosCentros: Livre[]): string[] {
   const resultado = [centroId];
   const filhos = todosCentros.filter(c => c.parent_id === centroId);
   filhos.forEach(f => { idsComDescendentes(f.id, todosCentros).forEach(id => resultado.push(id)); });
@@ -101,7 +102,7 @@ export function idsComDescendentes(centroId: string, todosCentros: any[]): strin
 export const EMPRESAS_CENTRO = ['ACN', 'DETECH'];
 
 /** Vigência vencida ou ainda não começada (datas em AAAA-MM-DD, comparadas como texto — coluna *date*, sem new Date). */
-export function foraDaVigencia(c: any, hoje: string = hojeISO()): boolean {
+export function foraDaVigencia(c: Livre, hoje: string = hojeISO()): boolean {
   const ini = c?.vigencia_inicio ? String(c.vigencia_inicio).slice(0, 10) : '';
   const fim = c?.vigencia_fim ? String(c.vigencia_fim).slice(0, 10) : '';
   return (!!ini && ini > hoje) || (!!fim && fim < hoje);
@@ -121,7 +122,7 @@ export function centroDisponivel(c: any, hoje: string = hojeISO()): boolean {
 export function centrosParaApontar(centros: any[], valorAtual: string | null = null) {
   const hoje = hojeISO();
   const porId = Object.fromEntries(centros.map(c => [c.id, c]));
-  const pode = (c: any) => centroDisponivel(c, hoje) || c.id === valorAtual;
+  const pode = (c: Livre) => centroDisponivel(c, hoje) || c.id === valorAtual;
   const visivel = new Set<string>();
   for (const c of centros) {
     if (!pode(c)) continue;
@@ -131,10 +132,10 @@ export function centrosParaApontar(centros: any[], valorAtual: string | null = n
   return ordenarArvore(centros.filter(c => visivel.has(c.id))).map(c => ({ ...c, bloqueado: !pode(c) }));
 }
 /** Por que um centro aparece desativado na lista de escolha. */
-export const motivoBloqueio = (c: any) => c.recebe_lancamento === false ? 'só agrupa' : 'fora da vigência';
+export const motivoBloqueio = (c: Livre) => c.recebe_lancamento === false ? 'só agrupa' : 'fora da vigência';
 
 /** Lê um valor em reais digitado pela pessoa. "" → null; inválido → NaN. Aceita 1.234,56 · 1234,56 · 1234.56 · 12.000 (ponto de milhar). */
-export function lerValorBR(txt: any): number | null {
+export function lerValorBR(txt: unknown): number | null {
   const s = String(txt ?? '').trim().replace(/\s/g, '').replace(/^R\$/i, '');
   if (!s) return null;
   // com vírgula, o ponto é milhar; sem vírgula, "12.000" é doze mil (padrão de milhar), mas "12.5" é doze e meio
@@ -156,7 +157,7 @@ export function dividirAnualIgual(total: number): number[] {
  * Centro com orçamento próprio usa o que está digitado nele; pai em "soma dos filhos" soma os filhos ATIVOS (recursivo,
  * e cada filho vale pelo seu próprio modo). Mês sem linha conta como zero — e centro sem nenhuma linha fica sem alerta (15b).
  */
-export function orcamentoDoCentro(centro: any, centros: any[], linhas: any[]): number[] {
+export function orcamentoDoCentro(centro: unknown, centros: Livre[], linhas: any[]): number[] {
   const proprio: Record<string, number[]> = {};
   for (const l of linhas || []) {
     const m = Number(l.mes);
@@ -176,8 +177,8 @@ export function orcamentoDoCentro(centro: any, centros: any[], linhas: any[]): n
 // ─── SELECT REUTILIZÁVEL (formulários de pedido/demanda) ──────────────────
 // `semEstilo` (Etapa 12e10, 05/10/2026): sem o estilo de caixa escrito à mão — quem usa já passa a classe do guia (`acn-input`).
 // Quem não passa continua com o estilo de sempre (os formulários de Compras e Demandas ainda não foram migrados).
-export function CentroCustoSelect({ value, onChange, permitirNenhum = true, style, className, semEstilo = false }: { value?: any; onChange: (valor: string | null) => void; permitirNenhum?: boolean; style?: any; className?: string; semEstilo?: boolean; [outra: string]: any }) {
-  const [centros, setCentros] = useState<any[]>([]);
+export function CentroCustoSelect({ value, onChange, permitirNenhum = true, style, className, semEstilo = false }: { value?: any; onChange: (valor: string | null) => void; permitirNenhum?: boolean; style?: Livre; className?: string; semEstilo?: boolean; [outra: string]: unknown }) {
+  const [centros, setCentros] = useState<Livre[]>([]);
   useEffect(() => { fetchCentrosCusto().then(setCentros); }, []);
   const arvore = centrosParaApontar(centros, value || null);
   return (
@@ -206,7 +207,7 @@ export function CentroCustoSelect({ value, onChange, permitirNenhum = true, styl
 // `num_parcelas` (vazio = ainda não combinado; é o caso de todos os contratos anteriores).
 // Não gera cronograma: as parcelas continuam sendo lançadas uma a uma como medições, na data em que
 // são pagas — o número só serve de régua para conferir e sugerir o valor.
-export const lerParcelas = (txt: any): { ok: boolean; n: number | null } => {
+export const lerParcelas = (txt: unknown): { ok: boolean; n: number | null } => {
   const s = String(txt ?? '').trim();
   if (!s) return { ok: true, n: null };
   const n = Number(s);
@@ -215,7 +216,7 @@ export const lerParcelas = (txt: any): { ok: boolean; n: number | null } => {
 export const MSG_PARCELAS = 'Em quantas vezes: informe um número inteiro de 2 a 120, ou deixe em branco se ainda não foi combinado.';
 
 // escopo de módulo de propósito: declarado dentro de um modal, remontaria o campo a cada tecla
-function CampoParcelas({ parcelas, onChange, total, feitas = 0 }: any) {
+function CampoParcelas({ parcelas, onChange, total, feitas = 0 }: Livre) {
   const { ok, n } = lerParcelas(parcelas);
   return (
     <div className="form-group">
@@ -244,7 +245,7 @@ function CampoParcelas({ parcelas, onChange, total, feitas = 0 }: any) {
 }
 
 // ─── LANÇAR MEDIÇÃO (pagamento parcial contra um contrato "Parcelado") ────
-export function ModalLancarMedicao({ contrato, currentUser, onClose, onSaved }: any) {
+export function ModalLancarMedicao({ contrato, currentUser, onClose, onSaved }: Livre) {
   const [jaPago, setJaPago]   = useState<number | null>(null);
   const [qtdFeitas, setQtdFeitas] = useState(0);
   const [valor, setValor]     = useState('');
@@ -370,11 +371,11 @@ export function ModalLancarMedicao({ contrato, currentUser, onClose, onSaved }: 
 // errado" é o engano mais comum, e sem isso a correção seria apagar e lançar
 // de novo, perdendo quem lançou e quando.
 // ─────────────────────────────────────────────────────────────────────────────
-export const podeEditarLancamento = (u: any) => ehAdminOuGerente(u);
+export const podeEditarLancamento = (u: Livre) => ehAdminOuGerente(u);
 
-const moeda = (v: any) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const moeda = (v: unknown) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export function ModalEditarLancamento({ lancamento, jaPago = 0, medicoes = 0, currentUser, onClose, onSalvo }: any) {
+export function ModalEditarLancamento({ lancamento, jaPago = 0, medicoes = 0, currentUser, onClose, onSalvo }: Livre) {
   const eraContrato = !!lancamento?.parcelado;
   const ehMedicao = !!lancamento?.despesa_pai_id;
   // "Em quantas vezes?" abre com o número que já estava combinado (pedido do usuário em 29/09/2026)
@@ -389,9 +390,9 @@ export function ModalEditarLancamento({ lancamento, jaPago = 0, medicoes = 0, cu
   const [fornecedor, setFornecedor] = useState(lancamento?.fornecedor || '');
   const [numeroNf, setNumeroNf] = useState(lancamento?.numero_nf || '');
   const [competencia, setCompetencia] = useState(String(lancamento?.competencia || '').slice(0, 7));
-  const [categorias, setCategorias] = useState<any[]>([]);
+  const [categorias, setCategorias] = useState<Livre[]>([]);
   const [erroCategorias, setErroCategorias] = useState('');
-  const [irmaos, setIrmaos] = useState<any[]>([]); // as outras partes, quando o lançamento é uma parte de um rateio
+  const [irmaos, setIrmaos] = useState<Livre[]>([]); // as outras partes, quando o lançamento é uma parte de um rateio
   const [irmaosLidos, setIrmaosLidos] = useState(!lancamento?.rateio_grupo_id); // Etapa 7.47: sem rateio não há o que ler
   const [erroIrmaos, setErroIrmaos] = useState('');
   const lerIrmaos = () => {
@@ -429,7 +430,7 @@ export function ModalEditarLancamento({ lancamento, jaPago = 0, medicoes = 0, cu
   const mesFechado = !!travaMes && !travaMes.falhaLeitura;
 
   // Etapa 7.47: `lerValorBR` (a mesma das outras janelas do centro) no lugar da conta de antes, que tirava TODO ponto: "100.50" virava R$ 10.050
-  const num = (v: any) => { const n = lerValorBR(v); return n == null ? NaN : n; };
+  const num = (v: unknown) => { const n = lerValorBR(v); return n == null ? NaN : n; };
   const v = num(valor);
   const abaixoDoPago = ehContrato && Number.isFinite(v) && jaPago > 0 && v < jaPago;
   const trocouCentro = centroId && centroId !== lancamento?.centro_custo_id;
@@ -679,7 +680,7 @@ export function ModalEditarLancamento({ lancamento, jaPago = 0, medicoes = 0, cu
 // continuam sendo do módulo de Compras, porque lá eles têm fluxo e histórico
 // próprios — duplicar isso aqui criaria duas verdades.
 // ─────────────────────────────────────────────────────────────────────────────
-export function ModalEditarPedidoCompra({ pedido, currentUser, onClose, onSalvo }: any) {
+export function ModalEditarPedidoCompra({ pedido, currentUser, onClose, onSalvo }: Livre) {
   const [descricao, setDescricao] = useState(pedido?.descricao_material || '');
   const [valor, setValor] = useState(String(pedido?.valor_compra ?? '').replace('.', ','));
   // Etapa 7.47 (05/10/2026): `data_solicitacao` é data COM hora (timestamptz). A janela mostrava os 10 primeiros caracteres do texto em UTC

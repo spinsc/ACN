@@ -4,6 +4,7 @@
 // Datas só de DIA (AAAA-MM-DD) saem de texto, nunca de `new Date(texto)` (a meia-noite de Londres é o dia anterior no Brasil).
 import { cartoesDaColuna, dataDeReferencia, somarDiasISO, rotuloDoPeriodo, resumoDosVeiculos, veiculoParaMostrar, textoDasPecas } from './TerceirosFluxo';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
+import type { Livre } from './LivreTipos';
 
 export type PeriodoDaAgenda = 'semana' | 'mes';
 export type AgrupamentoDaAgenda = 'prestador' | 'tipo';
@@ -90,7 +91,7 @@ export function visitasDaAgenda(servicos: ServicoDeTerceiro[], hoje: string, cho
 
 export const visitasDaJanela = (visitas: VisitaDaAgenda[], j: JanelaDaAgenda): VisitaDaAgenda[] => visitas.filter(v => v.dia >= j.inicio && v.dia <= j.fim);
 
-type Mapas = { tipos: Map<string, any>; prestadores: Map<string, any> };
+type Mapas = { tipos: Map<string, Livre>; prestadores: Map<string, Livre> };
 export const nomeDoTipoDaVisita = (v: VisitaDaAgenda, m: Mapas): string => m.tipos.get(v.tipoId)?.nome || 'Tipo removido';
 export const nomeDoPrestadorDaVisita = (v: VisitaDaAgenda, m: Mapas): string => (v.prestadorId ? (m.prestadores.get(v.prestadorId)?.nome || 'Prestador removido') : 'Sem prestador');
 

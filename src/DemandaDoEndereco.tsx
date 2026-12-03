@@ -18,9 +18,10 @@ import { ehCodigoInterno } from './Rotas';
 import { tirarEnderecoDeRegistroSemTela } from './OpNoEndereco';
 import { chaveDaDemandaNoEndereco, janelaDaDemandaEstaAberta } from './DemandaNoEndereco';
 import './endereco.css';
+import type { Livre } from './LivreTipos';
 
 /** Lê a demanda pelo código do endereço. Devolve `{ demanda, erro }`: `erro` preenchido = a leitura falhou; os dois vazios = não achou (não existe ou a pessoa não lê). */
-async function lerDemandaDoEndereco(chave: string): Promise<{ demanda: any | null; erro: string }> {
+async function lerDemandaDoEndereco(chave: string): Promise<{ demanda: Livre | null; erro: string }> {
   // um texto que nem é um código não existe: nem se pergunta ao banco (que responderia "erro de sintaxe", e isso diria "a leitura falhou" sem ser verdade)
   if (!ehCodigoInterno(chave)) return { demanda: null, erro: '' };
   const { data, error } = await supabase.from('demandas_avulsas').select('*').eq('id', chave.trim()).maybeSingle();
@@ -28,9 +29,9 @@ async function lerDemandaDoEndereco(chave: string): Promise<{ demanda: any | nul
   return { demanda: data || null, erro: '' };
 }
 
-export default function DemandaDoEndereco({ currentUser }: any) {
+export default function DemandaDoEndereco({ currentUser }: Livre) {
   const [chave, setChave] = useState<string | null>(() => chaveDaDemandaNoEndereco());
-  const [demanda, setDemanda] = useState<any | null>(null);
+  const [demanda, setDemanda] = useState<Livre | null>(null);
   const [carregando, setCarregando] = useState(false);
 
   // o endereço manda: Voltar, Avançar, link digitado e também o que o próprio sistema escreve (a Menção e o aviso do Calendário)
@@ -64,7 +65,7 @@ export default function DemandaDoEndereco({ currentUser }: any) {
   // a janela mudou algo: relê a demanda para ela não mostrar o que ficou para trás (a lista do painel, se estiver por baixo, relê sozinha a cada 30 s)
   const reler = () => {
     if (!demanda) return;
-    supabase.from('demandas_avulsas').select('*').eq('id', demanda.id).maybeSingle().then(({ data }) => { if (data) setDemanda((atual: any) => (atual && atual.id === data.id ? data : atual)); });
+    supabase.from('demandas_avulsas').select('*').eq('id', demanda.id).maybeSingle().then(({ data }) => { if (data) setDemanda((atual: Livre) => (atual && atual.id === data.id ? data : atual)); });
   };
   return (
     <>

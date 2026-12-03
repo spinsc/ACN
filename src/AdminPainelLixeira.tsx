@@ -20,6 +20,7 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Chips, Faixa, Selo, Tag } from './Interface';
+import type { Livre } from './LivreTipos';
 
 const HORAS = 24;
 const LIMITE = 300;
@@ -41,12 +42,12 @@ const LABEL_TABELA: Record<string, string> = {
 };
 const rotuloDaTabela = (t: string) => LABEL_TABELA[t] || t;
 
-const fmtDtH = (d: any) => d
+const fmtDtH = (d: string) => d
   ? new Date(d).toLocaleDateString('pt-BR') + ' ' + new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
   : '—';
 
 // quanto falta para o registro sair desta tela: { texto, expirado, menosDeUmaHora }
-const tempoRestante = (deletadoEm: any, agora: number) => {
+const tempoRestante = (deletadoEm: string, agora: number) => {
   const diff = new Date(deletadoEm).getTime() + HORAS * 3600 * 1000 - agora;
   if (diff <= 0) return { texto: 'Expirado', expirado: true, menosDeUmaHora: false };
   const h = Math.floor(diff / 3600000);
@@ -54,7 +55,7 @@ const tempoRestante = (deletadoEm: any, agora: number) => {
   return { texto: `${h}h ${m}m`, expirado: false, menosDeUmaHora: h === 0 };
 };
 
-const resumoDoRegistro = (item: any) => {
+const resumoDoRegistro = (item: Livre) => {
   const d = item.dados || {};
   switch (item.tabela) {
     case 'oples': return `OP ${d.opl || '?'} — ${d.cliente_nome || '?'} — ${d.status_geral || '?'}`;
@@ -81,7 +82,7 @@ const resumoDoRegistro = (item: any) => {
 };
 
 export function PainelLixeira() {
-  const [itens, setItens] = useState<any[]>([]);
+  const [itens, setItens] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [filtro, setFiltro] = useState('todos');
@@ -109,7 +110,7 @@ export function PainelLixeira() {
   // o "expira em" é conta de relógio: a cada minuto, sem ir ao banco
   useEffect(() => { const t = intervaloVisivel(() => setAgora(Date.now()), 60000); return () => clearInterval(t); }, []);
 
-  const restaurar = async (item: any) => {
+  const restaurar = async (item: Livre) => {
     if (trava.current) return;
     trava.current = true;
     try {
@@ -130,7 +131,7 @@ export function PainelLixeira() {
         return;
       }
       mostrarAviso(`Registro restaurado em "${nome}".`, 'ok');
-    } catch (e: any) {
+    } catch (e: unknown) {
       mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro');
     } finally {
       await ler();
@@ -138,7 +139,7 @@ export function PainelLixeira() {
     }
   };
 
-  const removerDaLixeira = async (item: any) => {
+  const removerDaLixeira = async (item: Livre) => {
     if (trava.current) return;
     trava.current = true;
     try {
@@ -146,7 +147,7 @@ export function PainelLixeira() {
       setOcupado(item.id);
       const r = await supabase.from('lixeira').update({ restaurado: true }).eq('id', item.id).select('id');
       if (r.error || (r.data || []).length === 0) mostrarAviso(`Não foi possível remover da lixeira: ${r.error ? explicarErroDoBanco(r.error) : 'o banco não aplicou a mudança'}.`, 'erro');
-    } catch (e: any) {
+    } catch (e: unknown) {
       mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro');
     } finally {
       await ler();

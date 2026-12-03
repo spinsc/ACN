@@ -5,6 +5,7 @@ import React from 'react';
 import RichTextInput from './RichTextInput';
 import MencaoTextarea from './MencaoTextarea';
 import { Botao } from './Interface';
+import type { Livre } from './LivreTipos';
 
 const fmtDataHora = (v: string) => {
   try { return new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch { return v; }
@@ -20,7 +21,7 @@ export function MarcaAtualizacaoEditada({ editadoEm, editadoPor }: { editadoEm?:
 }
 
 /** Editor da atualização (no mesmo formato em que ela foi escrita: `rico` = editor de texto formatado; senão, caixa simples com @menção) + Salvar/Cancelar. */
-export function EdicaoDeAtualizacao({ texto, onChange, rico = false, onSalvar, onCancelar, salvando = false }: any) {
+export function EdicaoDeAtualizacao({ texto, onChange, rico = false, onSalvar, onCancelar, salvando = false }: Livre) {
   return (
     <div>
       {rico

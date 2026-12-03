@@ -20,6 +20,7 @@ import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { CartaoDosAvisos } from './ContratosAvisosTela';
 import './contratos.css';
 import type { Licitacao } from './DominioTipos';
+import type { Livre } from './LivreTipos';
 
 type Props = {
   instrumentos: Instrumento[];
@@ -27,14 +28,14 @@ type Props = {
   erro: string;
   erroValores: string;
   recarregar: () => void;
-  licitacoes: any[];
+  licitacoes: Livre[];
   carregandoLicitacoes: boolean;
   erroLicitacoes: string;
   verValores: boolean;
   podeCadastrar: boolean;
   aoAbrirInstrumento: (i: Instrumento) => void;
-  aoCadastrar: (licitacao: any) => void;
-  aoAbrirLicitacao: (licitacao: any) => void;
+  aoCadastrar: (licitacao: unknown) => void;
+  aoAbrirLicitacao: (licitacao: unknown) => void;
 };
 
 /** O saldo de um instrumento na lista: a porcentagem (ou a contagem de itens, quando as unidades são diferentes) e, embaixo, o detalhe. Sem item cadastrado, diz isso. */

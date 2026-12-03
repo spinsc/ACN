@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // Catálogo das permissões do cadastro de usuários (Admin → Usuários), na ordem e com os nomes do MENU do sistema.
 // 24/11/2026 (pedido do usuário: "revisão geral de permissões"): antes as 33 abas apareciam numa lista corrida com a numeração antiga ("2b. Demandas Avulsas",
 // "8. Producao") e as permissões extras na ordem em que foram criadas. Aqui tudo fica agrupado como o menu lateral e com o mesmo nome que a pessoa vê nele.
@@ -136,7 +137,7 @@ export function extraLigada(u: any, e: Extra): boolean {
 }
 
 /** Os campos a gravar quando a caixa muda. */
-export function mudarExtra(u: any, e: Extra, ligar: boolean): Record<string, unknown> {
+export function mudarExtra(u: Livre, e: Extra, ligar: boolean): Record<string, unknown> {
   if (e.lista) {
     const atual: string[] = Array.isArray(u?.[e.lista]) ? u[e.lista] : [];
     return { [e.lista]: ligar ? Array.from(new Set([...atual, e.valor as string])) : atual.filter(x => x !== e.valor) };
@@ -156,7 +157,7 @@ export function resumoDosExtras(u: unknown): string[] {
 const EXTRAS_DO_MODELO = TODOS_OS_EXTRAS.filter(e => !e.ligadaPorPadrao);
 
 /** As caixas marcadas no formulário do modelo, no formato guardado. */
-export function extrasMarcadosDoForm(form: any): Record<string, any> {
+export function extrasMarcadosDoForm(form: Livre): Record<string, Livre> {
   const r: Record<string, any> = {};
   for (const e of EXTRAS_DO_MODELO) {
     if (e.lista) { const v = Array.isArray(form?.[e.lista]) ? form[e.lista] : []; if (v.length) r[e.lista] = Array.from(new Set([...(r[e.lista] || []), ...v])); }
@@ -166,7 +167,7 @@ export function extrasMarcadosDoForm(form: any): Record<string, any> {
 }
 
 /** O formulário do modelo a partir do que está guardado. */
-export function formDosExtras(extras: any): Record<string, any> {
+export function formDosExtras(extras: Livre): Record<string, Livre> {
   const f: Record<string, any> = { permissoes_crm: [], permissoes_rh: [], permissoes_terceiros: [] };
   for (const e of EXTRAS_DO_MODELO) if (!e.lista) f[e.campo as string] = extras?.[e.campo as string] === true;
   for (const lista of LISTAS_DE_PERMISSAO) if (Array.isArray(extras?.[lista])) f[lista] = extras[lista];
@@ -174,7 +175,7 @@ export function formDosExtras(extras: any): Record<string, any> {
 }
 
 /** O que o modelo liga numa pessoa (o formulário dela é `u`): só acrescenta. */
-export function ligarExtrasDoModelo(u: any, extras: any): Record<string, any> {
+export function ligarExtrasDoModelo(u: Livre, extras: Livre): Record<string, unknown> {
   const patch: Record<string, unknown> = {};
   for (const e of EXTRAS_DO_MODELO) {
     if (e.lista) continue;
@@ -187,6 +188,6 @@ export function ligarExtrasDoModelo(u: any, extras: any): Record<string, any> {
 }
 
 /** Quantas permissões extras o modelo liga (para a lista de perfis). */
-export const contarExtrasDoModelo = (extras: any): number =>
+export const contarExtrasDoModelo = (extras: Livre): number =>
   EXTRAS_DO_MODELO.filter(e => e.lista ? false : extras?.[e.campo as string] === true).length
   + LISTAS_DE_PERMISSAO.reduce((n, lista) => n + (Array.isArray(extras?.[lista]) ? extras[lista].length : 0), 0);

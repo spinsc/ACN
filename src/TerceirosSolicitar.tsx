@@ -19,19 +19,20 @@ import {
   pedirServicos, enviarAnexos, retirarArquivosSoltos, novaPastaDeAnexos, lerUnidadesDaOp, lerServicosAbertosDasLigacoes, auditarPedido,
   MAXIMO_DE_ANEXOS_NO_PEDIDO, LIMITE_DE_ANEXO, tamanhoLegivel,
 } from './TerceirosServicos';
+import type { Livre } from './LivreTipos';
 
-const UNIDADES_VAZIAS = { lista: [] as any[], base: '', erro: null as string | null, lendo: false };
+const UNIDADES_VAZIAS = { lista: [] as Livre[], base: '', erro: null as string | null, lendo: false };
 
 /**
  * `preset`: { ligacao?: { tipo: 'op'|'os'|'demanda'|'projeto', id, descricao }, tipoNome?, descricao?, observacao?, bloquearLigacao? }. A ligação vinda de uma tela (a OP onde a pessoa clicou)
  * pode vir travada (`bloquearLigacao`): quem pede dali não troca o carro, mas ainda escolhe quais carros do lote levam o serviço.
  * `aoPedido(servicosPedidos)` é chamado depois de gravar (a janela já mostrou o aviso de sucesso); `aoCadastrarPrestador(prestador)` avisa a tela de trás que a lista de prestadores mudou.
  */
-export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null, onClose, aoPedido, aoCadastrarPrestador }: { tipos: any; prestadores: any; currentUser: UsuarioLogado; preset?: any; onClose: () => void; aoPedido: any; aoCadastrarPrestador?: any }) {
+export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null, onClose, aoPedido, aoCadastrarPrestador }: { tipos: Livre; prestadores: any; currentUser: UsuarioLogado; preset?: any; onClose: () => void; aoPedido: any; aoCadastrarPrestador?: any }) {
   const hoje = hojeISO();
   const veValor = veValores(currentUser);
-  const tiposAtivos = useMemo(() => tipos.filter((t: any) => t.ativo), [tipos]);
-  const tipoDoPreset = useMemo(() => (preset?.tipoNome ? tiposAtivos.find((t: any) => normalizarBusca(t.nome) === normalizarBusca(preset.tipoNome)) : null), [tiposAtivos, preset]);
+  const tiposAtivos = useMemo(() => tipos.filter((t: Livre) => t.ativo), [tipos]);
+  const tipoDoPreset = useMemo(() => (preset?.tipoNome ? tiposAtivos.find((t: Livre) => normalizarBusca(t.nome) === normalizarBusca(preset.tipoNome)) : null), [tiposAtivos, preset]);
 
   const [form, setForm] = useState(() => ({ ...FORM_PEDIDO_VAZIO, tipo_id: tipoDoPreset?.id || '', onde: tipoDoPreset?.onde_padrao || '', descricao: preset?.descricao || '', observacao: preset?.observacao || '' }));
   const [ligacao, setLigacao] = useState(preset?.ligacao || null);
@@ -46,12 +47,12 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [cadastrando, setCadastrando] = useState(false);
-  const [novosPrestadores, setNovosPrestadores] = useState<any[]>([]);
+  const [novosPrestadores, setNovosPrestadores] = useState<Livre[]>([]);
   const refArquivo = useRef<HTMLInputElement>(null);
-  const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
 
-  const todosPrestadores = useMemo(() => [...prestadores, ...novosPrestadores.filter(n => !prestadores.some((p: any) => p.id === n.id))], [prestadores, novosPrestadores]);
-  const tipo = tiposAtivos.find((t: any) => t.id === form.tipo_id) || null;
+  const todosPrestadores = useMemo(() => [...prestadores, ...novosPrestadores.filter(n => !prestadores.some((p: Livre) => p.id === n.id))], [prestadores, novosPrestadores]);
+  const tipo = tiposAtivos.find((t: Livre) => t.id === form.tipo_id) || null;
   const adaptacao = tipo?.quem_marca_data === 'adaptacao';
   const opcoesPrest = useMemo(() => opcoesDePrestador(todosPrestadores, form.tipo_id), [todosPrestadores, form.tipo_id]);
 
@@ -85,7 +86,7 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
   const haDuplicada = comDuplicada.length > 0 || duplicadoPerguntado;
 
   const escolherTipo = (id: string) => {
-    const t = tiposAtivos.find((x: any) => x.id === id);
+    const t = tiposAtivos.find((x: Livre) => x.id === id);
     setForm(f => {
       const p = todosPrestadores.find(x => x.id === f.prestador_id);
       const continua = p && (!p.tipos_ids?.length || p.tipos_ids.includes(id));
@@ -162,7 +163,7 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
               <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-s-tipo">Tipo de serviço *</label>
                 <select id="terc-s-tipo" className="acn-input" value={form.tipo_id} onChange={e => escolherTipo(e.target.value)} autoFocus={!preset?.descricao}>
                   <option value="">Escolha o tipo…</option>
-                  {tiposAtivos.map((t: any) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                  {tiposAtivos.map((t: Livre) => <option key={t.id} value={t.id}>{t.nome}</option>)}
                 </select>
                 {tiposAtivos.length === 0 && <p className="acn-terc-dica">Nenhum tipo de serviço ativo. O Admin cadastra os tipos na aba "Tipos de serviço".</p>}
               </div>
@@ -299,7 +300,7 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
       </div>
       {cadastrando && (
         <ModalPrestador prestador={null} existentes={todosPrestadores} tipos={tipos} currentUser={currentUser} onClose={() => setCadastrando(false)}
-          aoSalvar={(p: any) => {
+          aoSalvar={(p: Livre) => {
             setCadastrando(false);
             setNovosPrestadores(l => [...l, p]);
             if (!form.tipo_id || !p.tipos_ids?.length || p.tipos_ids.includes(form.tipo_id)) set('prestador_id', p.id);   // o recém-cadastrado já vem escolhido
@@ -314,7 +315,7 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
  * A janela de pedir para quem chama de OUTRA tela (OP, OS, Engenharia, Serralheria, Almoxarifado): lê os tipos e os prestadores sozinha e abre o pedido já com o `preset`.
  * Leitura que falha mostra o aviso vermelho em vez de uma janela com listas vazias (a falha não pode parecer "não há tipos").
  */
-export function SolicitarServicoDeTerceiro({ currentUser, preset = null, onClose, aoPedido }: { currentUser: UsuarioLogado; preset?: any; onClose: () => void; aoPedido?: any }) {
+export function SolicitarServicoDeTerceiro({ currentUser, preset = null, onClose, aoPedido }: { currentUser: UsuarioLogado; preset?: unknown; onClose: () => void; aoPedido?: unknown }) {
   const [dados, setDados] = useState<any>(null);
   useEffect(() => {
     let vivo = true;

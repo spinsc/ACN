@@ -27,13 +27,14 @@ import { normalizarNota } from './ContratosNotasDados';
 import type { DocumentoDaAta } from './ContratosDocumentos';
 import { normalizarDocumento } from './ContratosDocumentosDados';
 import type { Json } from './banco/tipos.licitacoes';
+import type { Livre } from './LivreTipos';
 
 const numeroOuNulo = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number(v));
 // texto que o banco devolve (ou nulo): o mesmo `?? null` de sempre, só dito em tipo para a normalização das entregas não precisar de `any` (a trava do `any` explícito, 30/11/2026)
 const txt = (v: unknown): string | null => (v ?? null) as string | null;
 
 /** O item como o banco o devolve, com os números como número (o preço só existe para quem vê valores: a chave não vem para os outros). */
-export function normalizarItem(x: any): ItemDoInstrumento {
+export function normalizarItem(x: Livre): ItemDoInstrumento {
   const item: ItemDoInstrumento = {
     id: String(x.id), instrumento_id: String(x.instrumento_id), ordem: Number(x.ordem) || 0, numero: x.numero ?? null, descricao: String(x.descricao ?? ''), unidade: String(x.unidade ?? 'un'),
     quantidade_registrada: Number(x.quantidade_registrada), situacao: x.situacao === 'retirado' ? 'retirado' : 'ativo', observacao: x.observacao ?? null,
@@ -42,7 +43,7 @@ export function normalizarItem(x: any): ItemDoInstrumento {
   if ('valor_unitario' in x) item.valor_unitario = numeroOuNulo(x.valor_unitario);
   return item;
 }
-export function normalizarLinha(x: any): LinhaDoEmpenho {
+export function normalizarLinha(x: Livre): LinhaDoEmpenho {
   const linha: LinhaDoEmpenho = { id: String(x.id), empenho_id: String(x.empenho_id), item_id: String(x.item_id), quantidade: Number(x.quantidade) };
   if ('valor_unitario' in x) linha.valor_unitario = numeroOuNulo(x.valor_unitario);
   return linha;
@@ -60,7 +61,7 @@ export function normalizarEntrega(x: Record<string, unknown>): Entrega {
     linhas: Array.isArray(x.linhas) ? x.linhas.map(normalizarLinhaDaEntrega) : [],
   };
 }
-export function normalizarEmpenho(x: any): Empenho {
+export function normalizarEmpenho(x: Livre): Empenho {
   return {
     id: String(x.id), instrumento_id: String(x.instrumento_id), numero_ne: String(x.numero_ne ?? ''), forma: x.forma ?? null, orgao: x.orgao ?? null,
     data_emissao: x.data_emissao ?? null, recebida_em: x.recebida_em ?? null, prazo_dias: numeroOuNulo(x.prazo_dias), prazo_unidade: x.prazo_unidade ?? null, data_limite: x.data_limite ?? null,
@@ -93,7 +94,7 @@ export async function lerDetalheDoInstrumento(instrumentoId: string): Promise<Le
   try {
     const { data, error } = await supabase.rpc('licitacao_instrumento_detalhe', { p_id: instrumentoId });
     if (error) return { detalhe: null, erro: explicarErroDoBanco(error) };
-    const d: any = data;
+    const d: Livre = data;
     if (!d || !Array.isArray(d.itens) || !Array.isArray(d.empenhos) || !Array.isArray(d.aditivos) || !Array.isArray(d.notas) || !Array.isArray(d.documentos) || typeof d.documentos_ocultos !== 'number') {
       return { detalhe: null, erro: 'O banco não respondeu o que era esperado.' };
     }
@@ -145,7 +146,7 @@ const semResposta = 'O banco não respondeu o que era esperado.';
 export async function gravarItens(instrumentoId: string, itens: Record<string, unknown>[]): Promise<ResultadoDosItens> {
   const { data, error } = await supabase.rpc('licitacao_itens_gravar', { p_instrumento_id: instrumentoId, p_itens: itens as Json });
   if (error) return { ok: false, erro: explicarErroDoBanco(error) };
-  const r: any = data;
+  const r: Livre = data;
   if (!r || r.ok !== true) return { ok: false, erro: String(r?.erro || semResposta), codigo: r?.codigo, reler: !!r?.reler };
   return { ok: true, semMudanca: !!r.sem_mudanca, novos: Number(r.novos) || 0, alterados: Number(r.alterados) || 0, retirados: Number(r.retirados) || 0, reativados: Number(r.reativados) || 0 };
 }
@@ -176,7 +177,7 @@ export async function lerItensDaFormacao(licitacaoId: string): Promise<LeituraDa
 function lerResultadoDoEmpenho(data: unknown): ResultadoDoEmpenho {
   const r: any = data;
   if (!r || r.ok !== true) return { ok: false, erro: String(r?.erro || semResposta), codigo: r?.codigo, reler: !!r?.reler };
-  const avisos: AvisoDoEmpenho[] = Array.isArray(r.avisos) ? r.avisos.map((a: any) => ({ codigo: String(a?.codigo ?? ''), texto: String(a?.texto ?? '') })).filter((a: AvisoDoEmpenho) => a.texto) : [];
+  const avisos: AvisoDoEmpenho[] = Array.isArray(r.avisos) ? r.avisos.map((a: Livre) => ({ codigo: String(a?.codigo ?? ''), texto: String(a?.texto ?? '') })).filter((a: AvisoDoEmpenho) => a.texto) : [];
   return { ok: true, id: r.id ? String(r.id) : undefined, atualizado_em: r.atualizado_em ? String(r.atualizado_em) : undefined, semMudanca: !!r.sem_mudanca, avisos };
 }
 
@@ -236,7 +237,7 @@ export async function lerSaldosDosInstrumentos(): Promise<LeituraDosSaldos> {
     if (!Array.isArray(data)) return { saldos: {}, entregas: {}, erro: 'O banco não respondeu o que era esperado.' };
     const saldos: Record<string, ResumoDeSaldo> = {};
     const entregas: Record<string, ResumoDeEntregas> = {};
-    for (const x of data as any[]) {
+    for (const x of data as Livre[]) {
       const id = String(x.instrumento_id);
       saldos[id] = {
         itens: Number(x.itens) || 0, esgotados: Number(x.esgotados) || 0, unidades: Number(x.unidades) || 0, registrada: Number(x.registrada) || 0,

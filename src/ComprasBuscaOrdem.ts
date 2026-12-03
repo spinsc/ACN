@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { combinaBusca } from './SearchUtils';
 import { entregasDoPedido, dataMaisProxima, dataBr } from './ComprasEntregas';
+import type { Livre } from './LivreTipos';
 
 export type OrdemDeCompras = 'padrao' | 'criacao_antiga' | 'movimentacao' | 'entrega_proxima' | 'prometido_proximo' | 'valor_maior' | 'valor_menor' | 'fornecedor' | 'numero';
 
@@ -32,7 +33,7 @@ const diaBR = (d: unknown) => { const m = String(d ?? '').match(/^(\d{4})-(\d{2}
 
 /** Todo o texto do card em que a busca procura: as colunas simples do pedido (menos as de dinheiro, para quem não vê valores), o nome do departamento, as datas também no formato
  *  dia/mês/ano e o nome, a descrição e o fornecedor sugerido de cada item da lista. Colunas com lista ou objeto (cotações, vencedoras) ficam de fora. */
-export function textoDeBuscaDoPedido(p: any, podeVerValor: boolean, departamentos: any[] = [], linhasEntregas: any[] = []): string[] {
+export function textoDeBuscaDoPedido(p: any, podeVerValor: boolean, departamentos: Livre[] = [], linhasEntregas: Livre[] = []): string[] {
   const partes: string[] = [];
   for (const [k, v] of Object.entries(p || {})) {
     if (v == null || typeof v === 'object' || typeof v === 'boolean') continue;
@@ -53,12 +54,12 @@ export function textoDeBuscaDoPedido(p: any, podeVerValor: boolean, departamento
   return partes;
 }
 
-export const pedidoCombinaComBusca = (p: any, busca: string, podeVerValor: boolean, departamentos: any[] = [], linhasEntregas: any[] = []) =>
+export const pedidoCombinaComBusca = (p: unknown, busca: string, podeVerValor: boolean, departamentos: Livre[] = [], linhasEntregas: Livre[] = []) =>
   !String(busca || '').trim() || combinaBusca(textoDeBuscaDoPedido(p, podeVerValor, departamentos, linhasEntregas), busca);
 
-const ms = (d: any) => { const t = Date.parse(String(d ?? '')); return Number.isFinite(t) ? t : null; };
-const numero = (v: any) => { if (v === null || v === undefined || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };   // Number(null) é 0: sem isto "sem valor" ganharia de "R$ 10" na ordem do menor valor
-const soNumeros = (s: any) => { const n = parseInt(String(s ?? '').replace(/\D/g, ''), 10); return Number.isFinite(n) ? n : null; };
+const ms = (d: unknown) => { const t = Date.parse(String(d ?? '')); return Number.isFinite(t) ? t : null; };
+const numero = (v: unknown) => { if (v === null || v === undefined || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };   // Number(null) é 0: sem isto "sem valor" ganharia de "R$ 10" na ordem do menor valor
+const soNumeros = (s: unknown) => { const n = parseInt(String(s ?? '').replace(/\D/g, ''), 10); return Number.isFinite(n) ? n : null; };
 
 /** Compara dois valores que podem faltar: quem não tem o dado vai sempre para o fim, qualquer que seja o sentido. */
 function comparar(a: number | string | null, b: number | string | null, crescente: boolean): number {
@@ -70,8 +71,8 @@ function comparar(a: number | string | null, b: number | string | null, crescent
 }
 
 /** Devolve uma lista nova na ordem escolhida. "Padrão" é a ordem de sempre (mais recente criado primeiro) e empata pelo número, para a ordem não pular entre leituras. */
-export function ordenarPedidos(lista: any[], ordem: OrdemDeCompras, linhasEntregas: any[] = []): any[] {
-  const criado = (p: any) => ms(p?.data_criacao);
+export function ordenarPedidos(lista: Livre[], ordem: OrdemDeCompras, linhasEntregas: Livre[] = []): any[] {
+  const criado = (p: Livre) => ms(p?.data_criacao);
   const chave: Record<OrdemDeCompras, (p: any) => number | string | null> = {
     padrao: criado, criacao_antiga: criado,
     movimentacao: p => ms(p?.ultima_movimentacao_em) ?? ms(p?.data_atualizacao) ?? criado(p),

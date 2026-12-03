@@ -24,6 +24,7 @@ import { lerEntregasDosPedidos, entregasDoPedido } from './ComprasEntregas';
 import Icone from './Icone';
 import { mdiTrayArrowDown, mdiTagOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // Etapa 12e3 (04/10/2026): a parte visual desta tela passou para as peças do design system (Botao, Selo, Faixa e as
 // classes acn-kpi / acn-filtros / acn-tabela / acn-quadro), no lugar do estilo pintado à mão em cada elemento. Só aparência:
@@ -53,7 +54,7 @@ const diasEntre = (a: string, b: string) => Math.abs((new Date(a.slice(0, 10)).g
 //     guarda à meia-noite de Londres) — vale o próprio dia, sem conversão;
 //   • instante de verdade (emissão da NF, criação do pedido) — vale o dia de
 //     quem está aqui.
-const diaDoRegistro = (v: any): string => {
+const diaDoRegistro = (v: unknown): string => {
   const s = String(v ?? '').trim();
   if (!s) return '';
   if (s.length <= 10) return s.slice(0, 10);
@@ -158,7 +159,7 @@ async function carregarCandidatos() {
       const entregas = entregasDoPedido(p, entregasDasCompras.linhas);
       if (entregas.length < 2 || entregasDasCompras.erro) return [];
       return entregas.map((e) => {
-        const venc = (p.vencedoras || []).find((v: any) => String(v.cotacao_id) === String(e.cotacao_id));
+        const venc = (p.vencedoras || []).find((v: Livre) => String(v.cotacao_id) === String(e.cotacao_id));
         return { sentido: -1, tipo: 'compra', id: `${p.id}#${e.cotacao_id || e.fornecedor}`, grupo: String(p.id), valor: Number(venc?.valor), data: diaDoRegistro(e.data_prevista || p.data_criacao),
           descricao: `Compra ${p.numero_oc || p.numero_pedido || ''} — ${e.fornecedor} (parte do pedido, ${p.status_compra || ''})` };
       });
@@ -170,7 +171,7 @@ async function carregarCandidatos() {
 }
 const ROTULO_TIPO: Record<string, string> = { opl: 'OP faturada', faturamento_compra: 'Faturamento de compra', compra: 'Pedido de compra', despesa: 'Despesa', centro_custo: 'Centro de custo' };
 
-function sugestoes(l: any, candidatos: any[], jaUsados: Set<string>) {
+function sugestoes(l: Livre, candidatos: any[], jaUsados: Set<string>) {
   const alvo = Math.abs(Number(l.valor));
   const sentido = l.valor > 0 ? 1 : -1;
   return candidatos
@@ -182,7 +183,7 @@ function sugestoes(l: any, candidatos: any[], jaUsados: Set<string>) {
 }
 
 // Cartão de resumo do topo: a cor mora no ponto do rótulo (família do design system); o número fica na cor do texto.
-function Kpi({ rotulo, valor, tom, sub = '' }: { rotulo?: any; valor?: any; tom?: any; sub?: any }) {
+function Kpi({ rotulo, valor, tom, sub = '' }: { rotulo?: string; valor?: string; tom?: unknown; sub?: string }) {
   return (
     <div className="acn-kpi">
       <span className="rot"><i data-acn-familia={tom} />{rotulo}</span>
@@ -193,7 +194,7 @@ function Kpi({ rotulo, valor, tom, sub = '' }: { rotulo?: any; valor?: any; tom?
 }
 
 // ── Importação ──────────────────────────────────────────────────────────────
-function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { currentUser: UsuarioLogado; contaPadrao?: any; onClose: () => void; onImportado?: any }) {
+function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { currentUser: UsuarioLogado; contaPadrao?: string; onClose: () => void; onImportado?: any }) {
   const [lido, setLido] = useState<any>(null);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [conta, setConta] = useState(contaPadrao || '');
@@ -212,14 +213,14 @@ function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { cur
   const importar = async () => {
     if (!conta.trim()) { alert('Informe a conta (ex.: Banco do Brasil 12345-6).'); return; }
     setSalvando(true);
-    const datas = lido.lancamentos.map((l: any) => l.data).sort();
+    const datas = lido.lancamentos.map((l: Livre) => l.data).sort();
     const { data: ext, error: e1 } = await supabase.from('conciliacao_extratos').insert([{
       conta: conta.trim(), arquivo_nome: arquivo?.name, formato: lido.formato,
       periodo_inicio: datas[0] || null, periodo_fim: datas[datas.length - 1] || null, saldo_final: lido.saldoFinal,
       qtd_lancamentos: lido.lancamentos.length, importado_por: currentUser?.nome || null,
     }]).select('id').single();
     if (e1) { setSalvando(false); alert('Não foi possível importar: ' + e1.message); return; }
-    const linhas = lido.lancamentos.map((l: any) => ({ ...l, conta: conta.trim(), extrato_id: ext.id, chave: String(l.chave || `${l.data}|${l.valor}|${l.descricao}`) }));
+    const linhas = lido.lancamentos.map((l: Livre) => ({ ...l, conta: conta.trim(), extrato_id: ext.id, chave: String(l.chave || `${l.data}|${l.valor}|${l.descricao}`) }));
     const { data: novos, error: e2 } = await supabase.from('conciliacao_lancamentos')
       .upsert(linhas, { onConflict: 'conta,chave', ignoreDuplicates: true }).select('id');
     setSalvando(false);
@@ -228,8 +229,8 @@ function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { cur
     alert(`${n} lançamento(s) novo(s) importado(s)${linhas.length - n ? `; ${linhas.length - n} já estava(m) no sistema` : ''}.`);
     onImportado(conta.trim());
   };
-  const entradas = lido ? lido.lancamentos.filter((l: any) => l.valor > 0).reduce((s: number, l: any) => s + l.valor, 0) : 0;
-  const saidas = lido ? lido.lancamentos.filter((l: any) => l.valor < 0).reduce((s: number, l: any) => s + l.valor, 0) : 0;
+  const entradas = lido ? lido.lancamentos.filter((l: Livre) => l.valor > 0).reduce((s: number, l: Livre) => s + l.valor, 0) : 0;
+  const saidas = lido ? lido.lancamentos.filter((l: Livre) => l.valor < 0).reduce((s: number, l: Livre) => s + l.valor, 0) : 0;
   return (
     <div className="modal-overlay">
       <div className="modal-box acn-modal-cadastro acn-sac-jan">
@@ -249,7 +250,7 @@ function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { cur
             <div className="acn-quadro">
               <div>
                 <strong className="acn-forte">{lido.formato}: {lido.lancamentos.length} lançamentos</strong>
-                {' · '}{dataBr(lido.lancamentos.map((l: any) => l.data).sort()[0])} a {dataBr(lido.lancamentos.map((l: any) => l.data).sort().pop())}
+                {' · '}{dataBr(lido.lancamentos.map((l: Livre) => l.data).sort()[0])} a {dataBr(lido.lancamentos.map((l: Livre) => l.data).sort().pop())}
               </div>
               <div>
                 <span className="acn-txt-ok">Entradas {brl(entradas)}</span> · <span className="acn-txt-erro">Saídas {brl(saidas)}</span>
@@ -275,22 +276,22 @@ function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { cur
 }
 
 // ── Conciliar um lançamento ─────────────────────────────────────────────────
-function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, onFeito, onFechar }: { l?: any; candidatos?: any; jaUsados?: any; leituraFalhou?: any; currentUser: UsuarioLogado; onFeito?: any; onFechar: () => void }) {
+function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, onFeito, onFechar }: { l?: any; candidatos?: any; jaUsados?: any; leituraFalhou?: unknown; currentUser: UsuarioLogado; onFeito?: any; onFechar: () => void }) {
   const [busca, setBusca] = useState('');
   const [centro, setCentro] = useState<string | null>(l.centro_custo_id || null);
   const [obs, setObs] = useState(l.observacao || '');
   const sug = useMemo(() => sugestoes(l, candidatos, jaUsados), [l, candidatos, jaUsados]);
   const sentido = l.valor > 0 ? 1 : -1;
   const achados = busca.trim().length >= 2
-    ? candidatos.filter((c: any) => c.sentido === sentido && combinaBusca(`${c.descricao} ${c.valor}`, busca)).slice(0, 8) : [];
-  const gravar = async (patch: any) => {
+    ? candidatos.filter((c: Livre) => c.sentido === sentido && combinaBusca(`${c.descricao} ${c.valor}`, busca)).slice(0, 8) : [];
+  const gravar = async (patch: Livre) => {
     const { error } = await supabase.from('conciliacao_lancamentos').update({
       ...patch, observacao: obs.trim() || null, conciliado_por: currentUser?.nome || null, conciliado_em: new Date().toISOString(),
     }).eq('id', l.id);
     if (error) { alert('Não foi possível salvar: ' + error.message); return; }
     onFeito();
   };
-  const vincular = (c: any) => gravar({ status: 'conciliado', vinculo_tipo: c.tipo, vinculo_id: c.id, vinculo_descricao: c.descricao, centro_custo_id: centro });
+  const vincular = (c: Livre) => gravar({ status: 'conciliado', vinculo_tipo: c.tipo, vinculo_id: c.id, vinculo_descricao: c.descricao, centro_custo_id: centro });
   const Linha = ({ c }: { c?: any }) => (
     <div className="acn-conc-linha">
       <span className="acn-conc-tipo">{ROTULO_TIPO[c.tipo]}</span>
@@ -310,7 +311,7 @@ function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, 
       )}
       <input className="acn-input" value={busca} onChange={e => setBusca(e.target.value)}
         placeholder={sentido > 0 ? 'Procurar OP, cliente, NF...' : 'Procurar fornecedor, OC, NF, despesa...'} aria-label="Procurar registro para conciliar" />
-      {achados.map((c: any) => <Linha key={'b' + c.tipo + c.id} c={c} />)}
+      {achados.map((c: Livre) => <Linha key={'b' + c.tipo + c.id} c={c} />)}
       <div className="acn-conc-centro">
         <span className="acn-label">Centro de custo</span>
         <CentroCustoSelect value={centro} onChange={setCentro} className="acn-input acn-conc-sel" />
@@ -341,9 +342,9 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
   const [contas, setContas] = useState<string[]>([]);
   const [status, setStatus] = useState('pendente');
   const [busca, setBusca] = useState('');
-  const [lancs, setLancs] = useState<any[]>([]);
-  const [candidatos, setCandidatos] = useState<any[]>([]);
-  const [centros, setCentros] = useState<any[]>([]);
+  const [lancs, setLancs] = useState<Livre[]>([]);
+  const [candidatos, setCandidatos] = useState<Livre[]>([]);
+  const [centros, setCentros] = useState<Livre[]>([]);
   const [usados, setUsados] = useState<Set<string>>(new Set());
   const [carregando, setCarregando] = useState(true);
   const [importar, setImportar] = useState(false);
@@ -383,7 +384,7 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
   useEffect(() => { carregar(); }, [carregar]);
   useEffect(() => { fetchCentrosCusto().then(setCentros); }, []);
 
-  const desfazer = async (l: any) => {
+  const desfazer = async (l: Livre) => {
     if (!await confirmar('Desfazer a conciliação deste lançamento? Ele volta para pendente.')) return;
     const { error } = await supabase.from('conciliacao_lancamentos').update({ status: 'pendente', vinculo_tipo: null, vinculo_id: null, vinculo_descricao: null, conciliado_por: null, conciliado_em: null }).eq('id', l.id);
     // Etapa 7.36 (04/10/2026): antes o resultado não era conferido e a lista recarregava como se tivesse desfeito.

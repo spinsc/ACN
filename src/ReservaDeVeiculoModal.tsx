@@ -15,6 +15,7 @@ import { periodoDaViagem } from './ViagemConflitos';
 import { MOTIVOS_DE_USO, lerReservas, gravarReserva, cancelarReserva, erroDaReserva, rotuloDaReserva, viagensQueConflitam, reservasQueSeSobrepoem } from './ViagemReservas';
 import { textoDoPeriodo } from './ViagemConflitos';
 import { mdiClose, mdiContentSaveOutline, mdiCarClock } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 const em = (iso: string) => new Date(String(iso).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR');
 
@@ -22,13 +23,13 @@ const em = (iso: string) => new Date(String(iso).slice(0, 10) + 'T12:00:00').toL
  * Os campos da reserva + o aviso de conflito em vermelho (lê a frota, as viagens e as reservas na hora). É usado pela janela da reserva e pelo formulário da Nova Demanda:
  * quem usa recebe as frases do conflito por `aoConflitar` (para perguntar antes de gravar). `f` é a reserva como está na tela; `setF` troca o objeto inteiro.
  */
-export function CamposDaReserva({ f, setF, desabilitado, aoConflitar }: any) {
+export function CamposDaReserva({ f, setF, desabilitado, aoConflitar }: Livre) {
   const hoje = hojeISO();
-  const [frota, setFrota] = useState<any[]>([]);
+  const [frota, setFrota] = useState<Livre[]>([]);
   const [viagens, setViagens] = useState<unknown[]>([]);
-  const [outras, setOutras] = useState<any[]>([]);
+  const [outras, setOutras] = useState<Livre[]>([]);
   const [erroLeitura, setErroLeitura] = useState('');
-  const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
+  const set = (k: string, v: unknown) => setF((x: Livre) => ({ ...x, [k]: v }));
 
   // o que ocupa o carro hoje, para o aviso aparecer na hora; leitura recusada vira aviso, nunca "sem conflito" calado
   useEffect(() => {
@@ -67,7 +68,7 @@ export function CamposDaReserva({ f, setF, desabilitado, aoConflitar }: any) {
               {veiculos.map(x => <option key={x.id} value={x.id}>{x.apelido} ({placaParaMostrar(x.placa)}){x.ativo ? '' : ' — inativo'}</option>)}
             </select></div>
           <div className="acn-vg-campo"><label className="acn-label">Primeiro dia *</label>
-            <input type="date" className="acn-input" aria-label="Primeiro dia de uso" value={f.data_inicio || ''} onChange={e => setF((x: any) => ({ ...x, data_inicio: e.target.value, data_fim: !x.data_fim || x.data_fim < e.target.value ? e.target.value : x.data_fim }))} /></div>
+            <input type="date" className="acn-input" aria-label="Primeiro dia de uso" value={f.data_inicio || ''} onChange={e => setF((x: Livre) => ({ ...x, data_inicio: e.target.value, data_fim: !x.data_fim || x.data_fim < e.target.value ? e.target.value : x.data_fim }))} /></div>
           <div className="acn-vg-campo"><label className="acn-label">Último dia *</label>
             <input type="date" className="acn-input" aria-label="Último dia de uso" min={f.data_inicio || undefined} value={f.data_fim || ''} onChange={e => set('data_fim', e.target.value)} /></div>
           <div className="acn-vg-campo"><label className="acn-label">Motivo *</label>
@@ -88,10 +89,10 @@ export function CamposDaReserva({ f, setF, desabilitado, aoConflitar }: any) {
   );
 }
 
-export default function ReservaDeVeiculoModal({ reserva, demanda, veiculoInicial, diaInicial, currentUser, aoFechar, aoMudar }: any) {
+export default function ReservaDeVeiculoModal({ reserva, demanda, veiculoInicial, diaInicial, currentUser, aoFechar, aoMudar }: Livre) {
   const hoje = hojeISO();
   const nova = !reserva?.id;
-  const [f, setF] = useState<any>(() => reserva
+  const [f, setF] = useState<Livre>(() => reserva
     ? { ...reserva, data_inicio: String(reserva.data_inicio).slice(0, 10), data_fim: String(reserva.data_fim).slice(0, 10) }
     : { frota_id: veiculoInicial || '', data_inicio: diaInicial || hoje, data_fim: diaInicial || hoje, motivo: '', observacao: '', responsavel_nome: currentUser?.nome || '', demanda_id: demanda?.id || null, demanda_titulo: demanda?.titulo || null });
   const [frasesDoConflito, setFrasesDoConflito] = useState<string[]>([]);

@@ -13,12 +13,13 @@ import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPackageVariantClosed, mdiCheckCircleOutline } from '@mdi/js';
 import { linhasDeSerial } from './SerialDosItens';
+import type { Livre } from './LivreTipos';
 
 type Linha = { opId: string; opl: string; produto: string; serial: string; fixo?: boolean };
 
 // Lista de seriais pronta (27/10/2026): a unidade sem serial gravado ganha uma linha por item vendido com a marca "Tem serial" do Cadastro de itens (o Conjunto Elétrico não),
 // com o produto já escrito; só o serial é digitado. Sem item marcado, ou com serial já gravado, segue como sempre foi.
-const linhasIniciais = (ops: any[], modelos: Record<string, any[]> = {}): Linha[] => ops.flatMap(o => {
+const linhasIniciais = (ops: Livre[], modelos: Record<string, any[]> = {}): Linha[] => ops.flatMap(o => {
   const ja = Array.isArray(o.seriais_itens) ? o.seriais_itens : [];
   const modelo = modelos[String(o.id)] || [];
   if (!ja.length && modelo.length) {
@@ -30,14 +31,14 @@ const linhasIniciais = (ops: any[], modelos: Record<string, any[]> = {}): Linha[
 });
 
 export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar }: {
-  base: string; ops: any[]; modelos?: Record<string, any[]>; onClose: () => void;
+  base: string; ops: Livre[]; modelos?: Record<string, Livre[]>; onClose: () => void;
   onConfirmar: (porOp: Record<string, { produto: string; serial: string }[]>) => Promise<void>;
 }) {
   const [linhas, setLinhas] = useState<Linha[]>(() => linhasIniciais(ops, modelos));
   const [produtoPadrao, setProdutoPadrao] = useState('');
   const [salvando, setSalvando] = useState(false);
   const set = (i: number, k: 'produto' | 'serial', v: string) => setLinhas(ls => ls.map((l, j) => j === i ? { ...l, [k]: v } : l));
-  const colar = (i: number, e: any) => {
+  const colar = (i: number, e: Livre) => {
     const txt = e.clipboardData?.getData('text') || '';
     if (!txt.includes('\n') && !txt.includes('\t')) return;
     e.preventDefault();

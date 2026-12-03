@@ -11,6 +11,7 @@ import { baseOplDe, lerDivisorPorBaseDeLote } from './OpLotes';
 import { diaISO } from './Interface';
 import { anexarValoresDasOps } from './OpValores';
 import type { FechamentoComissao } from './RhTipos';
+import type { Livre } from './LivreTipos';
 
 // O que a conta devolve (leva 22 da tipagem, 01/12/2026): cada item é uma OP ou uma OS do período, creditada a quem trabalhou nela
 export type ItemDaComissao = {
@@ -31,7 +32,7 @@ export type GrupoDaComissao = { chave: string; label: string; tipo: 'equipe' | '
  * `fechamento`: { mes, ano } para trazer também os fechamentos já aprovados daquele mês (só faz sentido em 'faturada').
  * Devolve { dados (um por técnico), grupos (OP/OS por técnico/dupla/equipe), semTecnico (OP/OS sem ninguém apontado), fechamentos }.
  */
-export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modoFatura = 'faturada', filtroOrigem = 'todos', fechamento = null }: any) {
+export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modoFatura = 'faturada', filtroOrigem = 'todos', fechamento = null }: Livre) {
     // Faturada: comportamento de sempre (data_emissao_nf/data_faturamento
     // dentro do período). A Faturar: já concluído na produção dentro do
     // período, mas ainda sem NF emitida — dá visão do que vem pela frente.
@@ -71,10 +72,10 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     // o valor e a mão de obra da OP moram em `oples_valores` (V2b do "ver valores no banco", 24/11/2026); leitura recusada para a conta: comissão com valor zero seria pagar a menos sem avisar
     const comValores = await anexarValoresDasOps(opRes.data || []);
     if (comValores.erro) return { dados: [], grupos: [], semTecnico: [], fechamentos: [], erro: 'Não foi possível ler os valores das OPs: ' + comValores.erro };
-    const ops: any[] = comValores.ops;
+    const ops: Livre[] = comValores.ops;
     // Origem "Adaptação": OPs (toda fabricação/transformação de veículo) +
     // só as OS de manutenção veicular — exclui SAC de equipamento/rádio avulso.
-    const oss: any[] = (osRes.data || []).filter((os) => filtroOrigem === 'todos' || os.is_manutencao_veicular === true);
+    const oss: Livre[] = (osRes.data || []).filter((os) => filtroOrigem === 'todos' || os.is_manutencao_veicular === true);
     const fechamentos = fechRes.data || [];
 
     // OP "mãe" com vários veículos (ex.: OPL A1419.2607/01..90, 90 carros): o valor lançado em cada veículo é o do LOTE inteiro, então divide
@@ -87,7 +88,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     const itemById: Record<string, any> = {};
     ops.forEach(op => {
       const divisor = divisorPorBase[baseOplDe(op.opl)] || 1;
-      const unit = (v: any) => v != null ? Number(v) / divisor : v;
+      const unit = (v: unknown) => v != null ? Number(v) / divisor : v;
       itemById[op.id] = {
         tipo:'OP', id:op.id, numero:op.opl, cliente:op.cliente_nome,
         valor_total:unit(op.valor_total), valor_mao_de_obra:unit(op.valor_mao_de_obra),
@@ -117,20 +118,20 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
       // ordem fixa (30/09/2026): sem ela a ordem dos técnicos e das OPs na tela era a que o banco
       // devolvesse naquele momento, e mudava sozinha quando a consulta mudava
       ? await supabase.from('responsaveis_producao').select('*').in('referencia_id', idsRelevantes).order('criado_em').order('id')
-      : { data: [] as any[] };
+      : { data: [] as Livre[] };
     // 08/10/2026 (PV 1325): a mesma linha (OP/OS + técnico + função) gravada duas vezes — a Produção semeava a lista ao iniciar e uma segunda gravação, 2 s depois,
     // repetia a semeadura — fazia o item do lote entrar 2x para o mesmo técnico e a comissão sair em dobro. Aqui a repetição conta uma vez só.
     const vistosResp = new Set<string>();
-    const responsaveis: any[] = (respData || []).filter((r) => {
+    const responsaveis: Livre[] = (respData || []).filter((r) => {
       const k = [r.referencia_id, r.tecnico_id, r.papel].join('|');
       if (vistosResp.has(k)) return false;
       vistosResp.add(k); return true;
     });
 
     const mapa: Record<string, any> = {};
-    const addItem = (tecId: string, item: any) => {
+    const addItem = (tecId: string, item: Livre) => {
       if (!mapa[tecId]) {
-        const func = funcionarios.find((f:any) => f.id === tecId);
+        const func = funcionarios.find((f:Livre) => f.id === tecId);
         mapa[tecId] = {
           tecnicoId: tecId,
           tecnicoNome: func?.nome || '—',
@@ -155,7 +156,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     // valor_mao_de_obra, independente do incide_em/percentual configurado.
     Object.values(mapa).forEach((tec) => {
       const allItems = [...tec.ops, ...tec.oss];
-      const getBase = (i: any) => {
+      const getBase = (i: Livre) => {
         // Quem trabalhou na serralheria (30/09/2026, regra do usuário): comissão em cima da mão de obra de
         // SERRALHERIA da OP, qualquer que seja o "incide em" do cadastro — o que vale é em que lista da
         // OP a pessoa foi apontada. Usa o percentual dela, como o responsável.
@@ -178,7 +179,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     // reagrupa pela "chave de execução" do item (modo_execucao do
     // OP/OS) em vez de por técnico isolado — uma dupla/equipe vira 1 grupo
     // com a soma dos dois, sem contar o mesmo OP/OS duas vezes na contagem.
-    const chaveGrupo = (item: any) => {
+    const chaveGrupo = (item: Livre) => {
       if (item.modo_execucao === 'equipe' && item.equipe_id) {
         return { chave: `equipe:${item.equipe_id}`, label: item.equipe_nome || '—', tipo: 'equipe' as const };
       }
@@ -250,7 +251,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
 }
 
 /** Os dois textos que o documento (PDF) imprime sobre o que foi calculado — iguais no RH e no Relatório. */
-export function rotuloComissaoTecnicos({ modoFatura, filtroOrigem }: any) {
+export function rotuloComissaoTecnicos({ modoFatura, filtroOrigem }: Livre) {
   return {
     situacao: modoFatura === 'faturada' ? 'OPs/OSs com NF emitida no período (faturadas)' : 'OPs/OSs concluídas na produção no período, NF ainda não emitida (valores estimados)',
     origem: filtroOrigem === 'adaptacao' ? 'só Adaptação — OPs (transformação veicular) + OS de manutenção veicular' : 'todas as origens (OPs e OS)',
@@ -262,7 +263,7 @@ export function rotuloComissaoTecnicos({ modoFatura, filtroOrigem }: any) {
  * Pedido do usuário em 08/10/2026: o vendedor pode ter percentuais diferentes por tipo de venda (RH › Funcionários › percentuais_por_tipo). O tipo que não estiver preenchido
  * — ou a OP sem card/sem tipo — usa o percentual geral (percentual_comissao), como sempre. `porTipo` diz se foi o percentual do tipo que valeu (para marcar no documento).
  */
-export function percentualDoVendedor(func: any, tipoNegocio: any): { pct: number; porTipo: boolean; tipo: string | null } {
+export function percentualDoVendedor(func: Livre, tipoNegocio: any): { pct: number; porTipo: boolean; tipo: string | null } {
   const por = (func && typeof func.percentuais_por_tipo === 'object' && func.percentuais_por_tipo) || {};
   const v = tipoNegocio ? por[tipoNegocio] : undefined;
   if (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v))) return { pct: Number(v), porTipo: true, tipo: tipoNegocio };
@@ -270,8 +271,8 @@ export function percentualDoVendedor(func: any, tipoNegocio: any): { pct: number
 }
 
 /** Texto curto da regra do vendedor: "2% sobre Faturamento · Venda 3% · Revenda 1,5%". */
-export function regraDoVendedor(func: any): string {
-  const f = (v: any) => String(Number(v) || 0).replace('.', ',') + '%';
+export function regraDoVendedor(func: Livre): string {
+  const f = (v: unknown) => String(Number(v) || 0).replace('.', ',') + '%';
   const por = (func && typeof func.percentuais_por_tipo === 'object' && func.percentuais_por_tipo) || {};
   const extras = Object.entries(por).filter(([, v]) => v !== '' && v != null && Number.isFinite(Number(v))).map(([k, v]) => `${k} ${f(v)}`);
   return `${f(func?.percentual_comissao)} sobre ${func?.incide_em || 'Faturamento'}${extras.length ? ' · ' + extras.join(' · ') : ''}`;

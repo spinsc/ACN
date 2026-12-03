@@ -37,6 +37,7 @@ import { PainelGuiado, FaixaDeTipo, RessalvasAbertas, HistoricoDaDemanda, MenuDa
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): a demanda aberta em janela tem endereço próprio
 import { mdiLink, mdiOpenInNew, mdiCogOutline, mdiPlus, mdiPaperclip, mdiContentSaveOutline, mdiPlay, mdiCheck, mdiNoteEditOutline, mdiMagnify, mdiRefresh, mdiAccountWrenchOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, ligada ao projeto (corte e dobra com o desenho anexado, pintura, o que o projeto pedir); importação preguiçosa que não divide o pacote (ver o comentário do AcnTabShared)
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
 
@@ -56,7 +57,7 @@ export function etapasIniciais() {
 
 // Chamado pelo EngenhariaTab quando "Precisa de Desenvolvimento" é marcado
 // ao iniciar a análise de uma OP/OS. Devolve { error } do banco: quem chama precisa avisar se a demanda não nasceu.
-export async function criarDemandaDesenvolvimento({ opl, descricao, currentUser }: any) {
+export async function criarDemandaDesenvolvimento({ opl, descricao, currentUser }: Livre) {
   return supabase.from('engenharia_desenvolvimento').insert([{
     opl_id: opl?.id || null,
     numero_opl: opl?.opl || null,
@@ -82,12 +83,12 @@ const STATUS_ETAPA: Record<string, string> = { pendente: 'Pendente', em_andament
 const classeEtapa = (status: string) => status === 'concluida' ? 'ok' : status === 'em_andamento' ? 'andamento' : 'pendente';
 
 // o pedido do PCP fecha pelos itens (campo `concluida`), não pelas 8 etapas
-const estaFinalizada = (d: any) => {
+const estaFinalizada = (d: Livre) => {
   const etapas = d.etapas || [];
-  return d.origem === 'pcp' ? !!d.concluida : etapas.length > 0 && etapas.every((e: any) => e.status === 'concluida');
+  return d.origem === 'pcp' ? !!d.concluida : etapas.length > 0 && etapas.every((e: Livre) => e.status === 'concluida');
 };
 // D1: a demanda cancelada sai de "Em andamento" e de "Concluídas" e ganha o próprio filtro; a pausada continua em andamento (com o selo)
-const estaCancelada = (d: any) => d.situacao === 'cancelada';
+const estaCancelada = (d: Livre) => d.situacao === 'cancelada';
 
 // Relê UMA coluna da demanda logo antes de gravar. As etapas e os anexos moram dentro do registro; gravar a partir da cópia que está na tela
 // apagaria o que outra pessoa acabou de lançar na mesma demanda.
@@ -99,7 +100,7 @@ async function lerColunaFresca(id: string, coluna: string) {
 }
 
 // ─── Anexos inline (armazenados no próprio registro, coluna `anexos`) ────────
-function AnexosDev({ demanda, onAtualizado }: any) {
+function AnexosDev({ demanda, onAtualizado }: Livre) {
   const [uploading, setUploading] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
   const trava = useRef(false);
@@ -110,7 +111,7 @@ function AnexosDev({ demanda, onAtualizado }: any) {
     trava.current = true;
     setUploading(true);
     try {
-      const enviados: any[] = [];
+      const enviados: Livre[] = [];
       const falhas: string[] = [];   // 16/10/2026: o envio que falhava era ignorado, o arquivo só não aparecia na lista
       for (let i = 0; i < files.length; i++) {
         const f = files[i];
@@ -145,7 +146,7 @@ function AnexosDev({ demanda, onAtualizado }: any) {
       {anexos.length === 0 && <span className="acn-ajuda">Nenhum anexo ainda.</span>}
       {anexos.length > 0 && (
         <div className="acn-dev-anexos-lista">
-          {anexos.map((a: any, i: number) => (
+          {anexos.map((a: Livre, i: number) => (
             a.url
               ? <LinkDeArquivo key={i} valor={a.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo>
               : <span key={i} className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {a.nome}</span>
@@ -166,7 +167,7 @@ function AnexosDev({ demanda, onAtualizado }: any) {
 // ─── Área livre (texto/links/anotações, com botão salvar) ────────────────────
 // 12/11/2026 (pedido do usuário): dá para marcar pessoas com @Nome na área livre; ao salvar, quem foi marcado recebe o aviso na caixa de
 // Menções e o clique leva à demanda (contexto 'desenvolvimento'; a aba lê o `__acnDeepLink` e rola até o cartão).
-function AreaLivreDev({ demanda, onAtualizado, currentUser }: any) {
+function AreaLivreDev({ demanda, onAtualizado, currentUser }: Livre) {
   const [texto, setTexto] = useState(demanda.area_livre || '');
   const [salvando, setSalvando] = useState(false);
   const alterado = texto !== (demanda.area_livre || '');
@@ -202,7 +203,7 @@ function AreaLivreDev({ demanda, onAtualizado, currentUser }: any) {
 }
 
 // ─── Painel de uma etapa (expandido quando é a etapa ativa) ──────────────────
-function PainelEtapa({ demanda, etapa, idx, onAtualizado, currentUser }: any) {
+function PainelEtapa({ demanda, etapa, idx, onAtualizado, currentUser }: Livre) {
   const [responsavel, setResponsavel] = useState(etapa.responsavel || currentUser?.nome || '');
   const [dataPrevista, setDataPrevista] = useState(etapa.data_prevista || '');
   const [obsTexto, setObsTexto] = useState('');
@@ -211,7 +212,7 @@ function PainelEtapa({ demanda, etapa, idx, onAtualizado, currentUser }: any) {
 
   // `mutar` recebe a etapa como está AGORA no banco; se devolver um texto, não há o que gravar (outra pessoa já fez) e o texto vai ao usuário.
   // Devolve true quando gravou.
-  const atualizarEtapas = async (mutar: (e: any) => string | void) => {
+  const atualizarEtapas = async (mutar: (e: Livre) => string | void) => {
     if (trava.current) return false;
     trava.current = true;
     setSalvando(true);
@@ -227,7 +228,7 @@ function PainelEtapa({ demanda, etapa, idx, onAtualizado, currentUser }: any) {
       const copia = { ...lista[idx] };
       const motivo = mutar(copia);
       if (motivo) { alert(motivo); onAtualizado(); return false; }
-      const etapas = lista.map((e: any, i: number) => (i === idx ? copia : e));
+      const etapas = lista.map((e: unknown, i: number) => (i === idx ? copia : e));
       const { error } = await supabase.from('engenharia_desenvolvimento').update({ etapas, atualizado_em: new Date().toISOString() }).eq('id', demanda.id);
       if (error) { alert(`Não foi possível gravar a etapa: ${error.message}`); return false; }
       onAtualizado();
@@ -302,7 +303,7 @@ function PainelEtapa({ demanda, etapa, idx, onAtualizado, currentUser }: any) {
 
           {(etapa.observacoes || []).length > 0 && (
             <div className="acn-dev-obs-lista">
-              {etapa.observacoes.map((o: any, i: number) => (
+              {etapa.observacoes.map((o: Livre, i: number) => (
                 <div key={i} className="acn-dev-obs">
                   <span className="acn-ajuda">{fmtDtHr(o.hora)} · {o.usuario}</span>
                   <div>{o.texto}</div>
@@ -327,7 +328,7 @@ function PainelEtapa({ demanda, etapa, idx, onAtualizado, currentUser }: any) {
 // ─── Serviço de terceiro ligado ao projeto ────────────────────────────────────
 // Serviços de terceiros (T2, 23/11/2026): corte e dobra, pintura e o que mais o projeto pedir, feitos por quem é de fora. Qualquer pessoa pede (decidido em 22/11/2026); demanda cancelada
 // não recebe serviço novo; o desenho vai como anexo do pedido. Vale para os dois formatos de cartão (o pedido do PCP e o de etapas), por isso é uma peça só, com a própria janela.
-function ServicoDeTerceiroDoProjeto({ demanda, currentUser }: any) {
+function ServicoDeTerceiroDoProjeto({ demanda, currentUser }: Livre) {
   const [pedindo, setPedindo] = useState(false);
   if (estaCancelada(demanda)) return null;
   return (
@@ -346,7 +347,7 @@ function ServicoDeTerceiroDoProjeto({ demanda, currentUser }: any) {
 }
 
 // ─── Card de uma demanda ──────────────────────────────────────────────────────
-function DemandaDevCard({ demanda, onAtualizado, currentUser }: any) {
+function DemandaDevCard({ demanda, onAtualizado, currentUser }: Livre) {
   // 18d (13/10/2026): o pedido que o PCP faz à Engenharia tem os itens como lista de verdade (PedidoDesenvolvimentoPcp.tsx, que fecha o pedido quando
   // todos estão entregues ou cancelados); as 8 etapas não aparecem para ele — dois andamentos para a mesma coisa só confundiriam
   if (demanda.origem === 'pcp') {
@@ -376,17 +377,17 @@ function DemandaDevCard({ demanda, onAtualizado, currentUser }: any) {
 }
 
 // o motivo da última pausa/cancelamento, para a faixa da demanda
-function ultimoMotivo(demanda: any, tipo: string) {
+function ultimoMotivo(demanda: Livre, tipo: string) {
   const e = [...(demanda.historico || [])].reverse().find((x) => x.tipo === tipo);
   return e?.texto ? `Motivo: ${e.texto}.` : '';
 }
 
 // (separado do cartão para os ganchos do React ficarem sempre na mesma ordem: o pedido do PCP sai antes, em DemandaDevCard)
-function DemandaComEtapas({ demanda, onAtualizado, currentUser }: any) {
+function DemandaComEtapas({ demanda, onAtualizado, currentUser }: Livre) {
   const etapas = demanda.etapas || [];
-  const concluidas = etapas.filter((e: any) => e.status === 'concluida').length;
+  const concluidas = etapas.filter((e: Livre) => e.status === 'concluida').length;
   const pct = etapas.length ? Math.round((concluidas / etapas.length) * 100) : 0;
-  const idxAtiva = etapas.findIndex((e: any) => e.status !== 'concluida');
+  const idxAtiva = etapas.findIndex((e: Livre) => e.status !== 'concluida');
   const finalizada = idxAtiva === -1;
   const guiada = modeloGuiado(demanda);
   const aDefinir = demanda.tipo_desenvolvimento === 'a_definir';
@@ -429,7 +430,7 @@ function DemandaComEtapas({ demanda, onAtualizado, currentUser }: any) {
 
         {/* Passos das etapas */}
         <ol className="acn-dev-passos" aria-label="Etapas do desenvolvimento">
-          {etapas.map((e: any, i: number) => (
+          {etapas.map((e: Livre, i: number) => (
             <li key={e.nome} title={`${e.nome} — ${e.porta?.pedida_em ? 'aguardando decisão da porta' : (STATUS_ETAPA[e.status] || e.status)}`}
               className={'acn-dev-passo ' + classeEtapa(e.status) + (i === idxAtiva ? ' ativa' : '') + (e.porta?.pedida_em ? ' porta' : '')}
               aria-current={i === idxAtiva ? 'step' : undefined}>
@@ -482,11 +483,11 @@ function DemandaComEtapas({ demanda, onAtualizado, currentUser }: any) {
 }
 
 // ─── Modal de criação manual ──────────────────────────────────────────────────
-function ModalNovaDemanda({ onClose, onCriado, currentUser }: any) {
+function ModalNovaDemanda({ onClose, onCriado, currentUser }: Livre) {
   const [titulo, setTitulo] = useState('');
   const [descricao, setDescricao] = useState('');
   const [opBusca, setOpBusca] = useState('');
-  const [opResultados, setOpResultados] = useState<any[]>([]);
+  const [opResultados, setOpResultados] = useState<Livre[]>([]);
   const [opSelecionada, setOpSelecionada] = useState<any>(null);
   const [erroBusca, setErroBusca] = useState('');
   const [tipo, setTipo] = useState('');
@@ -635,7 +636,7 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
   const aberta = abertaId ? ((demandas || []).find((x) => String(x.id) === abertaId) || (lida && String(lida.id) === abertaId ? lida : null)) : null;
 
   const lista = demandas || [];
-  const casaBusca = (d: any) => combinaBusca([d.titulo, d.descricao, d.numero_opl, d.cliente_nome, d.veiculo_nome], busca);
+  const casaBusca = (d: Livre) => combinaBusca([d.titulo, d.descricao, d.numero_opl, d.cliente_nome, d.veiculo_nome], busca);
   const baseBusca = lista.filter(casaBusca);
   const nAndamento = baseBusca.filter(d => !estaCancelada(d) && !estaFinalizada(d)).length;
   const nConcluidas = baseBusca.filter(d => !estaCancelada(d) && estaFinalizada(d)).length;

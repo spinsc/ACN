@@ -12,6 +12,7 @@
 import { bancoOp as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 import { avaliarRegras, ehQuantidade, ehPerguntaDaOp } from './ConfigEstrutura';
+import type { Livre } from './LivreTipos';
 
 /** Mais combinações que isto a tabela não mostra (4 perguntas de 4 respostas já são 256): a pessoa usa o simulador. */
 export const LIMITE_DE_COMBINACOES = 64;
@@ -19,20 +20,20 @@ export const LIMITE_DE_COMBINACOES = 64;
 const ehPorOpcoes = (p: any) => !ehQuantidade(p);
 
 /** Mapa opcao_id → pergunta (para saber a que pergunta pertence cada resposta usada numa condição). */
-function perguntaDaOpcao(perguntas: any[]) {
+function perguntaDaOpcao(perguntas: Livre[]) {
   const mapa = new Map<string, any>();
-  (perguntas || []).forEach(p => (p.opcoes || []).forEach((o: any) => mapa.set(String(o.id), p)));
+  (perguntas || []).forEach(p => (p.opcoes || []).forEach((o: Livre) => mapa.set(String(o.id), p)));
   return mapa;
 }
 
 /** A regra depende de item vendido junto ou de quantidade? Essas não entram na conta de cobertura: quem decide é a venda, não as respostas. */
-export const regraCondicional = (r: any) => (r.condicoes || []).some((c: any) => c.tipo === 'item' || c.tipo === 'quantidade');
+export const regraCondicional = (r: Livre) => (r.condicoes || []).some((c: Livre) => c.tipo === 'item' || c.tipo === 'quantidade');
 
 /** Ids das perguntas que ao menos uma regra usa numa condição "a resposta foi…" (ou de quantidade). */
-export function perguntasUsadasPelasRegras(regras: any[], perguntas: any[]): Set<string> {
+export function perguntasUsadasPelasRegras(regras: Livre[], perguntas: Livre[]): Set<string> {
   const dona = perguntaDaOpcao(perguntas);
   const usadas = new Set<string>();
-  (regras || []).forEach(r => (r.condicoes || []).forEach((c: any) => {
+  (regras || []).forEach(r => (r.condicoes || []).forEach((c: Livre) => {
     if (c.tipo === 'resposta' && dona.has(String(c.opcao_id))) usadas.add(String(dona.get(String(c.opcao_id)).id));
     if (c.tipo === 'quantidade' && c.pergunta_id) usadas.add(String(c.pergunta_id));
   }));
@@ -43,7 +44,7 @@ export function perguntasUsadasPelasRegras(regras: any[], perguntas: any[]): Set
  * Perguntas da OP (e de quantidade) que NENHUMA regra do veículo usa: qualquer que seja a resposta, a OP mostra "chicote/suporte a definir" para elas
  * (é a mesma regra do `semRegra` de `avaliarRegras`). Pergunta de item por opções não entra: essa segue pelo material do item no veículo.
  */
-export function perguntasSemRegra(regras: any[], perguntas: any[], perguntasDoMaterial: Set<string> = new Set()) {
+export function perguntasSemRegra(regras: Livre[], perguntas: any[], perguntasDoMaterial: Set<string> = new Set()) {
   // pergunta de quantidade que o material de um item do veículo usa para multiplicar (Slimled: "Quantos na frente?", 22/10/2026) também tem o que fazer
   const usadas = new Set([...perguntasUsadasPelasRegras(regras, perguntas), ...perguntasDoMaterial]);
   return (perguntas || []).filter(p => (ehPerguntaDaOp(p) || ehQuantidade(p)) && !usadas.has(String(p.id)));
@@ -51,8 +52,8 @@ export function perguntasSemRegra(regras: any[], perguntas: any[], perguntasDoMa
 
 export type LinhaDeCobertura = {
   respostas: Record<string, string>;       // pergunta_id → opcao_id
-  aplicadas: any[];                         // regras que valem nesta combinação
-  faltam: any[];                            // perguntas usadas por alguma regra e que nenhuma regra aplicada cobre aqui → "a definir"
+  aplicadas: Livre[];                         // regras que valem nesta combinação
+  faltam: Livre[];                            // perguntas usadas por alguma regra e que nenhuma regra aplicada cobre aqui → "a definir"
   estado: 'ok' | 'definir';
 };
 
@@ -102,8 +103,8 @@ export function coberturaDoVeiculo(regras: any[], perguntas: any[], limite = LIM
 }
 
 /** Texto curto da combinação: "Caracterizado · Bateria frontal". */
-export function textoDaCombinacao(linha: LinhaDeCobertura, eixos: any[]) {
-  return eixos.filter(p => linha.respostas[p.id]).map(p => (p.opcoes || []).find((o: any) => o.id === linha.respostas[p.id])?.rotulo || '—').join(' · ');
+export function textoDaCombinacao(linha: LinhaDeCobertura, eixos: Livre[]) {
+  return eixos.filter(p => linha.respostas[p.id]).map(p => (p.opcoes || []).find((o: Livre) => o.id === linha.respostas[p.id])?.rotulo || '—').join(' · ');
 }
 
 // ── Uso das respostas ────────────────────────────────────────────────────────
@@ -114,7 +115,7 @@ export type UsoDasRespostas = {
   regrasPorPergunta: Map<string, number>;   // pergunta_id → quantas regras a usam (pergunta de quantidade)
 };
 
-const somar = (mapa: Map<string, number>, chave: any) => { if (chave) mapa.set(String(chave), (mapa.get(String(chave)) || 0) + 1); };
+const somar = (mapa: Map<string, number>, chave: unknown) => { if (chave) mapa.set(String(chave), (mapa.get(String(chave)) || 0) + 1); };
 
 /** Quantas regras e linhas de material usam cada resposta. Lança erro se uma leitura falhar: contador zerado por falha diria "sem uso" de algo que é usado. */
 export async function lerUsoDasRespostas(): Promise<UsoDasRespostas> {
@@ -148,11 +149,11 @@ export async function oQueApagarRespostaLeva(opcaoId: string) {
 }
 
 /** Idem para apagar uma pergunta inteira (todas as respostas dela). */
-export async function oQueApagarPerguntaLeva(pergunta: any) {
-  const ids = (pergunta?.opcoes || []).map((o: any) => o.id);
-  const somarTudo = async (tabela: string, coluna: string, extra?: (q: any) => any) => {
+export async function oQueApagarPerguntaLeva(pergunta: Livre) {
+  const ids = (pergunta?.opcoes || []).map((o: Livre) => o.id);
+  const somarTudo = async (tabela: string, coluna: string, extra?: (q: unknown) => Livre) => {
     if (!ids.length) return 0;
-    let q = (supabase as any).from(tabela).select('id', { count: 'exact', head: true }).in(coluna, ids);
+    let q = (supabase as Livre).from(tabela).select('id', { count: 'exact', head: true }).in(coluna, ids);
     if (extra) q = extra(q);
     const { count, error } = await q;
     if (error) throw new Error(error.message);

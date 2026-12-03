@@ -17,6 +17,7 @@ import { STATUS_COTACAO_FRETE, statusDeLiberacaoComercial } from './FluxoEntrega
 import { opTemRemessas, contarFretesQueNaoSairam, oFreteLiberaAOp } from './Remessas';
 import { diaISO, hojeISO } from './Interface';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 /** Dias corridos em trânsito, sem entrega confirmada, a partir dos quais o frete vira alerta. */
 export const PRAZO_FRETE_SEM_ENTREGA_DIAS = 5;
@@ -33,7 +34,7 @@ export type FreteSemEntrega = {
 const diasEntre = (de: string, ate: string): number => Math.round((Date.UTC(+ate.slice(0, 4), +ate.slice(5, 7) - 1, +ate.slice(8, 10)) - Date.UTC(+de.slice(0, 4), +de.slice(5, 7) - 1, +de.slice(8, 10))) / 86400000);
 
 /** Só o frete de SAÍDA (da venda) que está "Em Trânsito" entra: o que veio de compra tem outro caminho (recebimento). Coluna `data_prevista` é do tipo date: lida direto do texto. */
-export function freteSemEntrega(f: any, hoje: string = hojeISO()): FreteSemEntrega | null {
+export function freteSemEntrega(f: Livre, hoje: string = hojeISO()): FreteSemEntrega | null {
   if (!f || f.direcao !== 'outbound' || f.status !== 'Em Trânsito') return null;
   const dias = f.data_coleta ? diasEntre(diaISO(new Date(f.data_coleta)), hoje) : null;
   const prevista = f.data_prevista ? String(f.data_prevista).slice(0, 10) : null;
@@ -78,7 +79,7 @@ export type ResultadoLiberacaoPeloFrete = {
  * OP com envio em remessas: só segue quando NENHUM outro frete dela ficar sem sair (cotação ou aprovação). Se a conferência das remessas falhar, segue mesmo assim (melhor adiantar
  * do que deixar a OP presa sem ninguém para destravar — regra da fatia 5 das remessas, 14/10/2026).
  */
-export async function liberarOpQuandoOFreteSai({ frete, quando, usuario }: { frete: any; quando: 'saida' | 'entrega'; usuario: UsuarioLogado }): Promise<ResultadoLiberacaoPeloFrete> {
+export async function liberarOpQuandoOFreteSai({ frete, quando, usuario }: { frete: Livre; quando: 'saida' | 'entrega'; usuario: UsuarioLogado }): Promise<ResultadoLiberacaoPeloFrete> {
   if (!frete || (frete.vinculo_tipo !== 'op_os' && frete.vinculo_tipo !== 'opl') || !frete.vinculo_id) return { avancou: false };
   // fat_antecipado_em e data_emissao_nf: com o faturamento antecipado a OP não espera o Comercial (statusDeLiberacaoComercial lê esses dois campos)
   const { data: opl, error: erroLeitura } = await supabase.from('oples').select('id,opl,status_geral,fat_antecipado_em,data_emissao_nf').eq('id', frete.vinculo_id).maybeSingle();

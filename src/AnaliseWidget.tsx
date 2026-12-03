@@ -10,6 +10,7 @@ import { diaBR, Botao, Selo } from './Interface';
 import Icone from './Icone';
 import { mdiPencilOutline, mdiClose, mdiCheck, mdiTimerSand, mdiMagnify, mdiPlus, mdiCancel, mdiCheckCircleOutline, mdiNoteTextOutline, mdiPaperclip, mdiFileDocumentOutline, mdiGavel, mdiHandshakeOutline, mdiCalendarClockOutline, mdiLinkVariant, mdiChevronUp, mdiChevronDown, mdiChevronRight } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONSTANTES DE SETORES
@@ -80,7 +81,7 @@ const fmtDT = (v: string) => {
 // aqui pra garantir uma única verdade, igual fizemos com
 // resolverMencoesRespondidas em MencaoTextarea.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
-export async function concluirAnaliseSetor(setor: any, solicitacao: any, opts: { notas?: string | null; usuario: string }) {
+export async function concluirAnaliseSetor(setor: Livre, solicitacao: any, opts: { notas?: string | null; usuario: string }) {
   const agora = new Date().toISOString();
   const notas = opts.notas?.trim() || null;
   await supabase.from('analise_setores').update({
@@ -125,7 +126,7 @@ export async function concluirAnaliseSetor(setor: any, solicitacao: any, opts: {
 // cancelar_analises_origem (migration analise_cancelamento).
 // Setores já analisados ficam como estão: o parecer continua como registro.
 // ─────────────────────────────────────────────────────────────────────────────
-export function podeCancelarAnalise(sol: any, usuario: UsuarioLogado): boolean {
+export function podeCancelarAnalise(sol: Livre, usuario: UsuarioLogado): boolean {
   if (!sol || sol.status !== 'em_andamento' || !usuario) return false;
   if (ehAdminOuGerente(usuario)) return true;
   const quem = String(sol.criado_por || '').trim().toLowerCase();
@@ -184,7 +185,7 @@ export async function reabrirAnaliseSetor(setor: any) {
 // A edição guarda quem e quando (notas_editado_*) para a tela mostrar a marca discreta "editada", e deixa uma linha 'analise_editada' no histórico (analise_logs);
 // o texto original continua na linha 'analise_finalizada'. Não muda o status, o autor nem a data da análise.
 // ─────────────────────────────────────────────────────────────────────────────
-export async function editarParecerAnalise(setor: any, solicitacao: any, novoTexto: string, usuario: UsuarioLogado): Promise<{ ok: boolean; motivo?: string }> {
+export async function editarParecerAnalise(setor: Livre, solicitacao: Livre, novoTexto: string, usuario: UsuarioLogado): Promise<{ ok: boolean; motivo?: string }> {
   if (!podeEditarParecerDaAnalise(usuario, setor)) return { ok: false, motivo: 'Só quem fez a análise pode editar o parecer.' };
   const notas = String(novoTexto ?? '').trim() || null;
   if (notas === (String(setor.notas || '').trim() || null)) return { ok: false, motivo: 'O texto não mudou.' };
@@ -212,7 +213,7 @@ const fmtDTAno = (v: string) => {
 
 /** Quem e quando do parecer. Pedido do usuário em 07/10/2026: depois de uma edição, o autor, a data e a hora mostrados são os da EDIÇÃO (e não os da criação da análise).
  *  `outraPessoa` só é verdadeiro se quem editou não é quem fez a análise — hoje só o autor edita (regra de 07/10/2026), então isso só acontece se a regra mudar; fica pronto. */
-export function autoriaDoParecer(setor: any) {
+export function autoriaDoParecer(setor: Livre) {
   const editada = !!setor?.notas_editado_em;
   const autor = String(setor?.analisado_por || '');
   const editor = String(setor?.notas_editado_por || '');
@@ -228,7 +229,7 @@ export function autoriaDoParecer(setor: any) {
 
 /** Marca discreta ao lado de "por Fulano · data": só aparece se o parecer foi editado depois de concluído; o mouse em cima diz quem e quando.
  *  Se quem editou NÃO é o autor da análise, acrescenta (bem de leve) de quem foi a análise original. */
-export function MarcaEditada({ setor }: any) {
+export function MarcaEditada({ setor }: Livre) {
   const a = autoriaDoParecer(setor);
   if (!a.editada) return null;
   return (
@@ -240,7 +241,7 @@ export function MarcaEditada({ setor }: any) {
 }
 
 /** Mostra o parecer (children) e, só para o autor da análise, o atalho discreto de editar. */
-export function ParecerEditavel({ setor, solicitacao, currentUser, onSaved, children }: any) {
+export function ParecerEditavel({ setor, solicitacao, currentUser, onSaved, children }: Livre) {
   const [editando, setEditando] = useState(false);
   const [texto, setTexto] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -296,7 +297,7 @@ export function ModalSolicitarAnalise({
   currentUser,
   onClose,
   onSaved,
-}: any) {
+}: Livre) {
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [salvando, setSalvando]         = useState(false);
   const [existentes, setExistentes]     = useState<string[]>([]); // setores já solicitados ativos
@@ -440,8 +441,8 @@ export function AnaliseStatusBadge({ info }: { origemId?: string; info?: { total
 // ─────────────────────────────────────────────────────────────────────────────
 // PAINEL DE STATUS DA ANÁLISE  (aba Análise no modal de Licitação/CRM)
 // ─────────────────────────────────────────────────────────────────────────────
-export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, origem, currentUser, onSolicitarNova }: any) {
-  const [solicitacoes, setSolicitacoes] = useState<any[]>([]);
+export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, origem, currentUser, onSolicitarNova }: Livre) {
+  const [solicitacoes, setSolicitacoes] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(true);
   const [obsSetor, setObsSetor] = useState<Record<string, string>>({});
   const [finalizando, setFinalizando] = useState<string|null>(null);
@@ -469,7 +470,7 @@ export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, orige
     return () => { supabase.removeChannel(ch); };
   }, [load]);
 
-  const concluirSetor = async (setor: any, sol: unknown) => {
+  const concluirSetor = async (setor: Livre, sol: unknown) => {
     if (!await confirmar(`Concluir a análise do setor ${setor?.setor || setor?.nome || ''}?`)) return;
     setFinalizando(setor.id);
     const usuario = currentUser?.nome || currentUser?.email || 'Sistema';
@@ -484,7 +485,7 @@ export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, orige
   const ativas = solicitacoes.filter(s => s.status === 'em_andamento');
   const finalizadas = solicitacoes.filter(s => s.status === 'finalizada');
   const canceladas = solicitacoes.filter(s => s.status === 'cancelada');
-  const cancelar = async (sol: any) => { if (await cancelarSolicitacaoAnalise(sol, currentUser)) load(); };
+  const cancelar = async (sol: unknown) => { if (await cancelarSolicitacaoAnalise(sol, currentUser)) load(); };
 
   return (
     <div className="acn-ana-painel">
@@ -500,7 +501,7 @@ export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, orige
       {/* Solicitações ativas */}
       {ativas.map(sol => {
         const setores = sol.analise_setores || [];
-        const qtdFeita = setores.filter((s:any) => s.status === 'analisado').length;
+        const qtdFeita = setores.filter((s:Livre) => s.status === 'analisado').length;
         const pct = setores.length ? Math.round((qtdFeita/setores.length)*100) : 0;
         return (
           <div key={sol.id} className="acn-ana-sol">
@@ -522,7 +523,7 @@ export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, orige
 
             {/* Setores com botão de finalizar para os pendentes */}
             <div className="acn-ana-setores">
-              {setores.map((s:any) => (
+              {setores.map((s:Livre) => (
                 <div key={s.id} className={'acn-ana-setor ' + (s.status==='analisado' ? 'feito' : 'pend')}>
                   <div className="acn-ana-setor-cab">
                     <Icone path={s.status==='analisado' ? mdiCheckCircleOutline : mdiTimerSand} size={14} />
@@ -574,7 +575,7 @@ export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, orige
             <div key={sol.id} className="acn-ana-fin">
               <div className="acn-ana-fin-quem">Solicitado por {sol.criado_por} · {fmtDT(sol.criado_em)}</div>
               <div className="acn-ana-fin-lista">
-                {(sol.analise_setores||[]).map((s:any) => (
+                {(sol.analise_setores||[]).map((s:Livre) => (
                   <div key={s.id} className="acn-ana-fin-setor">
                     <div className="acn-ana-fin-cab">
                       <span className="acn-ana-fin-nome"><Icone path={mdiCheckCircleOutline} size={13} /> {SETOR_LABEL[s.setor]||s.setor}</span>
@@ -616,7 +617,7 @@ export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, orige
                 <div className="acn-ana-canc-motivo">Motivo: {sol.motivo_cancelamento}</div>
               )}
               <div className="acn-ana-chips">
-                {(sol.analise_setores||[]).map((s:any) => (
+                {(sol.analise_setores||[]).map((s:Livre) => (
                   <span key={s.id} className={'acn-ana-chip ' + (s.status==='analisado' ? 'feito' : 'cancel')}>
                     <Icone path={s.status==='analisado' ? mdiCheckCircleOutline : mdiCancel} size={11} /> {SETOR_LABEL[s.setor]||s.setor}
                   </span>
@@ -640,18 +641,18 @@ export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, orige
 // ANALISE WIDGET  (embutido nas abas de destino — Comercial, Engenharia, etc.)
 // ─────────────────────────────────────────────────────────────────────────────
 export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { setor: string; currentUser: UsuarioLogado; onAbrirOrigem?: (origem: string, origemId: string) => void }) {
-  const [analises, setAnalises]     = useState<any[]>([]);
+  const [analises, setAnalises]     = useState<Livre[]>([]);
   const [loading, setLoading]       = useState(true);
   const [expandido, setExpandido]   = useState<string|null>(null);
   const [notas, setNotas]           = useState<Record<string,string>>({});
   const [aprovando, setAprovando]   = useState<string|null>(null);
   const [uploadando, setUploadando] = useState<string|null>(null); // solicitacao_id sendo uploadado
-  const [anexos, setAnexos]         = useState<Record<string,any[]>>({});
+  const [anexos, setAnexos]         = useState<Record<string,Livre[]>>({});
   const [collapsed, setCollapsed]   = useState(false);
   // Pedido do usuário em 05/10/2026 (só a tela do Telecom): ordenar as análises pela data de disputa do processo de origem.
   // "Mais recente" = a data mais nova primeiro; "menos recente" = a mais antiga primeiro. A escolha fica lembrada neste computador.
   const [ordem, setOrdem] = useState(() => { try { return localStorage.getItem('acn-analise-ordem') || 'padrao'; } catch { return 'padrao'; } });
-  const [disputas, setDisputas] = useState<Record<string, any>>({});   // origem_id → { quando, texto }
+  const [disputas, setDisputas] = useState<Record<string, Livre>>({});   // origem_id → { quando, texto }
 
   const load = useCallback(async (silent=false) => {
     if (!silent) setLoading(true);
@@ -668,23 +669,23 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
     // Data de disputa do processo de origem, só para ordenar a lista do Telecom: licitação = `licitacoes.data_disputa` (com hora);
     // processo do CRM = `crm_oportunidades.data_sessao` (só o dia) + `hora_sessao` (texto). Sem data = vai para o fim da lista, nas duas ordens.
     if (setor === 'Telecom' && items.length) {
-      const idsDe = (o: string) => [...new Set(items.map((i: any) => i.analise_solicitacoes).filter((s: any) => s?.origem === o && s?.origem_id).map((s: any) => s.origem_id))];
+      const idsDe = (o: string) => [...new Set(items.map((i: Livre) => i.analise_solicitacoes).filter((s: Livre) => s?.origem === o && s?.origem_id).map((s: Livre) => s.origem_id))];
       const lic = idsDe('licitacao'), crm = idsDe('crm');
       const [rl, rc] = await Promise.all([
         lic.length ? supabase.from('licitacoes_basico').select('id,data_disputa').in('id', lic) : Promise.resolve({ data: [] }),
         crm.length ? supabase.from('crm_oportunidades_basico').select('id,data_sessao,hora_sessao').in('id', crm) : Promise.resolve({ data: [] }),
       ]);
-      const mapa: Record<string, any> = {};
-      (rl.data || []).forEach((l: any) => { if (l.data_disputa) mapa[l.id] = { quando: new Date(l.data_disputa), texto: new Date(l.data_disputa).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }; });
-      (rc.data || []).forEach((c: any) => { if (c.data_sessao) mapa[c.id] = { quando: new Date(String(c.data_sessao).slice(0, 10) + 'T00:00:00'), texto: diaBR(c.data_sessao) + (c.hora_sessao ? ' ' + c.hora_sessao : '') }; });
+      const mapa: Record<string, Livre> = {};
+      (rl.data || []).forEach((l: Livre) => { if (l.data_disputa) mapa[l.id] = { quando: new Date(l.data_disputa), texto: new Date(l.data_disputa).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }; });
+      (rc.data || []).forEach((c: Livre) => { if (c.data_sessao) mapa[c.id] = { quando: new Date(String(c.data_sessao).slice(0, 10) + 'T00:00:00'), texto: diaBR(c.data_sessao) + (c.hora_sessao ? ' ' + c.hora_sessao : '') }; });
       setDisputas(mapa);
     }
     // carrega anexos para cada solicitação
     if (items.length) {
-      const ids = [...new Set(items.map((i:any) => i.analise_solicitacoes?.id).filter(Boolean))];
+      const ids = [...new Set(items.map((i:Livre) => i.analise_solicitacoes?.id).filter(Boolean))];
       const { data: anx } = await supabase.from('analise_anexos').select('*').in('solicitacao_id', ids);
-      const grouped: Record<string,any[]> = {};
-      (anx || []).forEach((a:any) => {
+      const grouped: Record<string,Livre[]> = {};
+      (anx || []).forEach((a:Livre) => {
         if (!grouped[a.solicitacao_id]) grouped[a.solicitacao_id] = [];
         grouped[a.solicitacao_id].push(a);
       });
@@ -704,7 +705,7 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
     return () => { clearInterval(t); supabase.removeChannel(ch); };
   }, [load]);
 
-  const marcarAnalisado = async (item: any) => {
+  const marcarAnalisado = async (item: Livre) => {
     setAprovando(item.id);
     const nota = notas[item.id] || item.notas || null;
     const sol = item.analise_solicitacoes;
@@ -743,7 +744,7 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
   // Lista na ordem escolhida (só Telecom; nos outros setores segue a ordem de sempre)
   const lista = (() => {
     if (setor !== 'Telecom' || ordem === 'padrao') return analises;
-    const quando = (i: any) => disputas[i.analise_solicitacoes?.origem_id]?.quando?.getTime();
+    const quando = (i: Livre) => disputas[i.analise_solicitacoes?.origem_id]?.quando?.getTime();
     return [...analises].sort((a, b) => {
       const ta = quando(a), tb = quando(b);
       if (ta == null && tb == null) return 0;
@@ -848,7 +849,7 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
                             {anx.length === 0 && (
                               <span className="acn-ajuda">Nenhum arquivo ainda.</span>
                             )}
-                            {anx.map((a:any) => (
+                            {anx.map((a:Livre) => (
                               <LinkDeArquivo key={a.id} valor={a.url} className="acn-ana-arq">
                                 <Icone path={mdiFileDocumentOutline} size={13} /> {a.nome}
                                 {a.criado_por && <span className="acn-ana-arq-por">· {a.criado_por}</span>}

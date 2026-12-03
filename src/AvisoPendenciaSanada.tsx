@@ -8,8 +8,9 @@ import Icone from './Icone';
 import { mdiAlertCircleOutline } from '@mdi/js';
 import { marcarVistos, chaveDoUsuario } from './PendenciasSanadas';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
-const quandoBR = (v: any) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR'); };
+const quandoBR = (v: string) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR'); };
 
 export default function AvisoPendenciaSanada({ avisos, currentUser, onEntendi }: { avisos?: any; currentUser: UsuarioLogado; onEntendi?: any }) {
   const [salvando, setSalvando] = useState(false);
@@ -33,7 +34,7 @@ export default function AvisoPendenciaSanada({ avisos, currentUser, onEntendi }:
           </span>
         </div>
         <div className="acn-modal-corpo">
-          {avisos.map((a: any) => (
+          {avisos.map((a: Livre) => (
             <div key={a.opId + '|' + a.pendenciaId} className="acn-alm-sanada-item">
               <div className="acn-alm-sanada-op">A pendência da OP {a.opl} foi sanada{a.cliente ? <span className="acn-ajuda"> · {a.cliente}</span> : null}</div>
               <div className="acn-alm-sanada-motivo">Porque {a.motivo}{quandoBR(a.quando) ? ` (${quandoBR(a.quando)})` : ''}.</div>

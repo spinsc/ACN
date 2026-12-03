@@ -18,30 +18,31 @@ import {
 } from './InicioDados';
 import { mdiClose, mdiPlus, mdiPencilOutline, mdiTrashCanOutline, mdiArrowUp, mdiArrowDown, mdiEyeOffOutline, mdiEyeOutline, mdiImageOutline, mdiContentSaveOutline, mdiImagePlusOutline, mdiCalendarStar } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 const FAMILIA_DA_SITUACAO: Record<string, Familia> = { no_ar: 'ok', agendado: 'info', encerrado: 'neutro', rascunho: 'atencao' };
 const formVazio = (usuario: UsuarioLogado) => ({ titulo: '', legenda: '', area: usuario?.perfil && usuario.perfil !== 'Admin' ? usuario.perfil : '', exibir_de: '', exibir_ate: '', link_tipo: 'nenhum', link_destino: '', rascunho: false });
 const formDoSlide = (s: any) => ({ titulo: s.titulo || '', legenda: s.legenda || '', area: s.area || '', exibir_de: String(s.exibir_de || '').slice(0, 10), exibir_ate: String(s.exibir_ate || '').slice(0, 10), link_tipo: s.link_tipo || 'nenhum', link_destino: s.link_destino || '', rascunho: !!s.rascunho });
 
 // ── os slides ────────────────────────────────────────────────────────────────────────────────────────────
-function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: any) {
+function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: Livre) {
   const hoje = diaISO(new Date());
-  const [dados, setDados] = useState<any>({ lista: [], carregando: true, erro: '' });
+  const [dados, setDados] = useState<Livre>({ lista: [], carregando: true, erro: '' });
   const [enderecos, setEnderecos] = useState<Record<string, string>>({});
   const [filtro, setFiltro] = useState('todos');
   const [editando, setEditando] = useState<any>(null);          // o slide aberto na edição (null = slide novo)
-  const [f, setF] = useState<any>(() => formVazio(currentUser));
+  const [f, setF] = useState<Livre>(() => formVazio(currentUser));
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [previa, setPrevia] = useState('');
   const [dimensao, setDimensao] = useState<{ l: number; a: number } | null>(null);
   const [sobre, setSobre] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const entrada = useRef<HTMLInputElement>(null);
-  const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
+  const set = (k: string, v: unknown) => setF((x: Livre) => ({ ...x, [k]: v }));
 
   const recarregar = useCallback(async () => {
     const r = await lerSlides();
-    if (r.erro) { setDados((d: any) => ({ ...d, carregando: false, erro: r.erro })); return; }
+    if (r.erro) { setDados((d: Livre) => ({ ...d, carregando: false, erro: r.erro })); return; }
     setDados({ lista: r.lista, carregando: false, erro: '' });
     const e = await enderecosDasImagens(r.lista.map((s) => s.imagem_path));
     setEnderecos(e.mapa);
@@ -50,7 +51,7 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: any) {
   useEffect(() => () => { if (previa) URL.revokeObjectURL(previa); }, [previa]);
 
   const lista = useMemo(() => ordenarSlides(dados.lista), [dados.lista]);
-  const situacao = (s: any) => situacaoDoSlide(s, hoje);
+  const situacao = (s: unknown) => situacaoDoSlide(s, hoje);
   const contagem = (sit: string) => lista.filter(s => situacao(s) === sit).length;
   const visiveis = lista.filter(s => filtro === 'todos' || (filtro === 'no_ar' && situacao(s) === 'no_ar') || (filtro === 'agendado' && situacao(s) === 'agendado') || (filtro === 'outros' && ['rascunho', 'encerrado'].includes(situacao(s))));
 
@@ -82,7 +83,7 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: any) {
     mostrarAviso(editando ? 'Slide atualizado.' : comoRascunho ? 'Slide guardado como rascunho.' : 'Slide publicado.', 'ok');
     limparForm(); await recarregar(); aoMudar?.();
   };
-  const mover = async (s: any, delta: number) => {
+  const mover = async (s: Livre, delta: number) => {
     const mud = reordenar(lista, s.id, delta);
     if (!mud.length || ocupado) return;
     setOcupado(true);
@@ -91,7 +92,7 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: any) {
     if (r.erro) mostrarAviso(r.erro);
     await recarregar(); aoMudar?.();
   };
-  const alternarNoAr = async (s: any) => {
+  const alternarNoAr = async (s: Livre) => {
     if (ocupado) return;
     setOcupado(true);
     const r = await mudarRascunho(s, !s.rascunho, currentUser);
@@ -100,7 +101,7 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: any) {
     mostrarAviso(s.rascunho ? 'Slide de volta ao ar (se a data permitir).' : 'Slide tirado do ar. Ele fica na lista como rascunho.', 'ok');
     await recarregar(); aoMudar?.();
   };
-  const apagar = async (s: any) => {
+  const apagar = async (s: Livre) => {
     if (ocupado) return;
     if (!await confirmar(`Apagar o slide «${s.titulo}»?\n\nA imagem também sai do sistema e não dá para desfazer. Se só quer tirar do ar por um tempo, use "Tirar do ar".`)) return;
     setOcupado(true);
@@ -181,7 +182,7 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: any) {
           </div>
           <div className="acn-ini-duas">
             <div className="acn-ini-campo"><label className="acn-label">Ao clicar na imagem</label>
-              <select className="acn-input" aria-label="O que o slide abre" value={f.link_tipo} onChange={e => setF((x: any) => ({ ...x, link_tipo: e.target.value, link_destino: '' }))}>
+              <select className="acn-input" aria-label="O que o slide abre" value={f.link_tipo} onChange={e => setF((x: Livre) => ({ ...x, link_tipo: e.target.value, link_destino: '' }))}>
                 <option value="nenhum">Não abre nada</option><option value="aba">Abre uma tela do sistema</option><option value="url">Abre um link da internet</option>
               </select></div>
             <div className="acn-ini-campo"><label className="acn-label">Quem posta <span className="acn-ini-fraco">(aparece embaixo)</span></label>
@@ -189,7 +190,7 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: any) {
           </div>
           {f.link_tipo === 'aba' && <div className="acn-ini-campo"><label className="acn-label">Tela que abre</label>
             <select className="acn-input" aria-label="Tela que o slide abre" value={f.link_destino} onChange={e => set('link_destino', e.target.value)}>
-              <option value="">Escolha a tela</option>{abasParaLink.map((a: any) => <option key={a.id} value={a.id}>{a.label}</option>)}
+              <option value="">Escolha a tela</option>{abasParaLink.map((a: Livre) => <option key={a.id} value={a.id}>{a.label}</option>)}
             </select></div>}
           {f.link_tipo === 'url' && <div className="acn-ini-campo"><label className="acn-label">Endereço da internet</label>
             <input className="acn-input" aria-label="Endereço do link" placeholder="https://www.exemplo.com.br" value={f.link_destino} onChange={e => set('link_destino', e.target.value)} /></div>}
@@ -210,12 +211,12 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: any) {
 }
 
 // ── as datas da empresa ──────────────────────────────────────────────────────────────────────────────────
-function PainelDasDatas({ currentUser, aoMudar }: any) {
+function PainelDasDatas({ currentUser, aoMudar }: Livre) {
   const hoje = diaISO(new Date());
-  const [dados, setDados] = useState<any>({ lista: [], carregando: true, erro: '' });
-  const [f, setF] = useState<any>({ titulo: '', data: '', hora: '', local: '' });
+  const [dados, setDados] = useState<Livre>({ lista: [], carregando: true, erro: '' });
+  const [f, setF] = useState<Livre>({ titulo: '', data: '', hora: '', local: '' });
   const [ocupado, setOcupado] = useState(false);
-  const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
+  const set = (k: string, v: unknown) => setF((x: Livre) => ({ ...x, [k]: v }));
   const recarregar = useCallback(async () => {
     const r = await lerTodasAsDatas();
     setDados({ lista: r.lista, carregando: false, erro: r.erro || '' });
@@ -233,7 +234,7 @@ function PainelDasDatas({ currentUser, aoMudar }: any) {
     mostrarAviso(f.id ? 'Data atualizada.' : 'Data gravada.', 'ok');
     setF({ titulo: '', data: '', hora: '', local: '' }); await recarregar(); aoMudar?.();
   };
-  const apagar = async (d: any) => {
+  const apagar = async (d: Livre) => {
     if (ocupado || !await confirmar(`Apagar «${d.titulo}» (${diaBR(d.data)})?`)) return;
     setOcupado(true);
     const r = await apagarData(d.id);
@@ -251,7 +252,7 @@ function PainelDasDatas({ currentUser, aoMudar }: any) {
         {dados.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={recarregar}>Tentar de novo</Botao>}>Não foi possível ler as datas: {dados.erro}</Faixa>}
         {dados.carregando && <div className="acn-ini-fraco">Carregando…</div>}
         {!dados.carregando && !dados.erro && !dados.lista.length && <div className="acn-ini-fraco">Nenhuma data cadastrada.</div>}
-        {dados.lista.map((d: any) => (
+        {dados.lista.map((d: Livre) => (
           <div key={d.id} className={`acn-ini-linha-slide${f.id === d.id ? ' editando' : ''}${String(d.data).slice(0, 10) < hoje ? ' apagada' : ''}`}>
             <div className="texto"><div className="acn-ini-forte">{d.titulo}</div><div className="acn-ini-fraco acn-ini-pequeno">{[diaBR(d.data), horaCurta(d.hora), d.local, String(d.data).slice(0, 10) < hoje ? 'já passou' : ''].filter(Boolean).join(' · ')}</div></div>
             <div className="acoes">
@@ -285,7 +286,7 @@ function PainelDasDatas({ currentUser, aoMudar }: any) {
 }
 
 // ── a janela ─────────────────────────────────────────────────────────────────────────────────────────────
-export default function InicioGerenciar({ currentUser, abasParaLink = [], aoFechar, aoMudar }: any) {
+export default function InicioGerenciar({ currentUser, abasParaLink = [], aoFechar, aoMudar }: Livre) {
   const [aba, setAba] = useState('slides');
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') aoFechar(); };

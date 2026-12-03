@@ -9,26 +9,27 @@ import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiClose, mdiAccountGroupOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export type Participante = { email: string; nome: string };
 
 // ── usuários que podem ser adicionados (cache da sessão: são ~25) ──
-let _usuarios: any[] | null = null;
-let _carregando: Promise<any[]> | null = null;
-export function carregarUsuariosParticipar(): Promise<any[]> {
+let _usuarios: Livre[] | null = null;
+let _carregando: Promise<Livre[]> | null = null;
+export function carregarUsuariosParticipar(): Promise<Livre[]> {
   if (_usuarios) return Promise.resolve(_usuarios);
   if (!_carregando) {
     _carregando = (async () => {
       const { data, error } = await supabase.from('auth_usuarios').select('id, nome, email, ativo').order('nome');
       if (error) { _carregando = null; throw error; }
-      _usuarios = (data || []).filter((u: any) => u.ativo !== false && u.email && String(u.nome || '').trim());
+      _usuarios = (data || []).filter((u: Livre) => u.ativo !== false && u.email && String(u.nome || '').trim());
       return _usuarios;
     })();
   }
   return _carregando;
 }
 export function useUsuariosParticipar() {
-  const [lista, setLista] = useState<any[]>(_usuarios || []);
+  const [lista, setLista] = useState<Livre[]>(_usuarios || []);
   const [erro, setErro] = useState('');
   useEffect(() => {
     let vivo = true;
@@ -40,11 +41,11 @@ export function useUsuariosParticipar() {
 
 /** Lista de participantes como vem do banco → sempre um array de { email, nome }. */
 export const participantesDe = (item: any): Participante[] =>
-  (Array.isArray(item?.participantes) ? item.participantes : []).filter((p: any) => p?.email).map((p: any) => ({ email: String(p.email), nome: p.nome || p.email }));
+  (Array.isArray(item?.participantes) ? item.participantes : []).filter((p: Livre) => p?.email).map((p: Livre) => ({ email: String(p.email), nome: p.nome || p.email }));
 
-const igual = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-export const ehParticipante = (item: any, usuario: UsuarioLogado) => participantesDe(item).some(p => igual(p.email, usuario?.email));
-export const ehDonoDoItem = (item: any, usuario: UsuarioLogado, campoEmail = 'usuario_email') => igual(item?.[campoEmail], usuario?.email);
+const igual = (a: unknown, b: unknown) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+export const ehParticipante = (item: unknown, usuario: UsuarioLogado) => participantesDe(item).some(p => igual(p.email, usuario?.email));
+export const ehDonoDoItem = (item: Livre, usuario: UsuarioLogado, campoEmail = 'usuario_email') => igual(item?.[campoEmail], usuario?.email);
 
 /** Filtro para o `.or(...)` do supabase-js: itens do usuário (coluna do dono) OU em que ele é participante. */
 export const filtroDonoOuParticipante = (colunaDono: string, email: string) =>
@@ -56,11 +57,11 @@ export const novosParticipantes = (antes: Participante[], depois: Participante[]
 
 /** Avisa quem acabou de ser adicionado, na caixa de menções (aparece no sino/“Menções” e leva à tela de destino). Erro não derruba a gravação do item: devolve a lista de falhas. */
 export async function notificarParticipantes({ novos, autor, contexto, contextoId, descricao, abaDestino, trecho }: {
-  novos: Participante[]; autor: any; contexto: string; contextoId: string; descricao: string; abaDestino: string; trecho: string;
+  novos: Participante[]; autor: Livre; contexto: string; contextoId: string; descricao: string; abaDestino: string; trecho: string;
 }): Promise<string[]> {
   const falhas: string[] = [];
   if (!novos.length || !contextoId) return falhas;
-  let usuarios: any[] = [];
+  let usuarios: Livre[] = [];
   try { usuarios = await carregarUsuariosParticipar(); } catch (e: any) { return ['não foi possível ler os usuários (' + (e?.message || e) + ')']; }
   for (const p of novos) {
     if (igual(p.email, autor?.email)) continue;                       // quem criou não se avisa
@@ -125,7 +126,7 @@ export function ParticipantesPicker({ value, onChange, donoEmail, rotulo = 'Quem
 }
 
 /** Mostra "👥 Fulano, Beltrano" (e, para quem só participa, a indicação). */
-export function ListaParticipantes({ item, usuario }: { item: any; usuario?: UsuarioLogado }) {
+export function ListaParticipantes({ item, usuario }: { item: unknown; usuario?: UsuarioLogado }) {
   const ps = participantesDe(item);
   if (!ps.length) return null;
   return (

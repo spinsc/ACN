@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // ─────────────────────────────────────────────────────────────────────────────
 // FROTA — manutenção e histórico de km dos veículos de viagem (pedido do usuário em 04/11/2026, melhorias depois da fatia 3)
 //
@@ -18,17 +19,17 @@ export type SituacaoDaRevisao = { estado: 'vencida' | 'perto' | 'ok' | 'sem'; te
 
 const diaBR = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR');
 const dias = (a: string, b: string) => Math.round((new Date(b + 'T12:00:00').getTime() - new Date(a + 'T12:00:00').getTime()) / 86400000);
-const temValor = (x: any) => x !== null && x !== undefined && x !== '' && Number.isFinite(Number(x));
+const temValor = (x: unknown) => x !== null && x !== undefined && x !== '' && Number.isFinite(Number(x));
 
 /** A manutenção mais recente que definiu uma próxima revisão (por km ou por data). */
-export function ultimaComProxima(manutencoes: any[]): any | null {
+export function ultimaComProxima(manutencoes: any[]): Livre | null {
   const l = (manutencoes || []).filter(m => temValor(m.proxima_km) || !!m.proxima_data);
   l.sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.criado_em || '').localeCompare(String(a.criado_em || '')));
   return l[0] || null;
 }
 
 /** Em que pé está a revisão do veículo. `manutencoes` são só as dele. */
-export function situacaoDaRevisao(veiculo: any, manutencoes: unknown[], hoje: string): SituacaoDaRevisao {
+export function situacaoDaRevisao(veiculo: Livre, manutencoes: unknown[], hoje: string): SituacaoDaRevisao {
   const m = ultimaComProxima(manutencoes);
   if (!m) return { estado: 'sem', texto: 'Sem revisão marcada', proximaKm: null, proximaData: null };
   const proximaKm = temValor(m.proxima_km) ? Number(m.proxima_km) : null;
@@ -54,7 +55,7 @@ export function situacaoDaRevisao(veiculo: any, manutencoes: unknown[], hoje: st
 }
 
 /** Confere uma manutenção antes de gravar. Devolve a frase do erro, ou '' se está certa. */
-export function erroDaManutencao(f: any, hoje: string): string {
+export function erroDaManutencao(f: Livre, hoje: string): string {
   if (!f?.frota_id) return 'Escolha o veículo.';
   if (!f?.data) return 'Informe a data da manutenção.';
   if (String(f.data) > hoje) return 'A data da manutenção não pode ser no futuro (para agendar, use a "próxima revisão").';
@@ -68,8 +69,8 @@ export function erroDaManutencao(f: any, hoje: string): string {
 }
 
 /** A linha que vai ao banco: números ou nulo, textos aparados. */
-export function linhaDaManutencao(f: any, por: string | null) {
-  const n = (x: any) => (temValor(x) ? Number(x) : null);
+export function linhaDaManutencao(f: Livre, por: string | null) {
+  const n = (x: unknown) => (temValor(x) ? Number(x) : null);
   return {
     frota_id: f.frota_id, data: f.data, tipo: String(f.tipo).trim(), descricao: String(f.descricao || '').trim() || null,
     km: n(f.km), custo: n(f.custo), proxima_km: n(f.proxima_km), proxima_data: f.proxima_data || null, criado_por_nome: por,
@@ -77,7 +78,7 @@ export function linhaDaManutencao(f: any, por: string | null) {
 }
 
 /** As viagens finalizadas do veículo, da mais recente à mais antiga, com o km rodado de cada uma e o total. */
-export function historicoDeKm(viagens: any[], frotaId: string) {
+export function historicoDeKm(viagens: Livre[], frotaId: string) {
   const l = (viagens || [])
     .filter(v => String(v.frota_id) === String(frotaId) && v.status === 'finalizada')
     .map(v => {

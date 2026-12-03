@@ -15,6 +15,7 @@ import { RespostasEmLote } from './RespostasEmLote';
 import { Botao, Faixa } from './Interface';
 import type { Opl } from './OpTipo';
 import { ehAdminOuGerente } from './utils/permissoes';
+import type { Livre } from './LivreTipos';
 
 const usuarioAtual = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 
@@ -53,13 +54,13 @@ export function RespostasDaOp({ op }: { op: Opl }) {
   if (!atual?.aplicavel || !atual.perguntas.length) return null;
 
   const { perguntas, respostas, pendentes, sit } = atual;
-  const rotulo = (p: any) => {
+  const rotulo = (p: Livre) => {
     const v = respostas[p.id];
     if (!v) return null;
     const n = valorDeQuantidade(v);
-    return n !== null ? String(n) : ((p.opcoes || []).find((o: any) => o.id === v)?.rotulo || '—');
+    return n !== null ? String(n) : ((p.opcoes || []).find((o: Livre) => o.id === v)?.rotulo || '—');
   };
-  const visiveis = perguntas.filter((p: any) => respostas[p.id] || pendentes.includes(p));
+  const visiveis = perguntas.filter((p: Livre) => respostas[p.id] || pendentes.includes(p));
 
   return (
     <div className="acn-rsp">

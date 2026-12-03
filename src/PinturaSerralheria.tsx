@@ -32,19 +32,20 @@ import { confirmar } from './Feedback';
 import Icone from './Icone';
 import { mdiPalette } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
-export const ehSerralheria = (setor: any) =>
+export const ehSerralheria = (setor: unknown) =>
   String(setor || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase() === 'serralheria';
 
 /** O nome (sem acento, minúsculo) do tipo de serviço que a pintura da Serralheria pede: o cadastro está em Serviços de terceiros › Tipos de serviço. */
 export const TIPO_DA_PINTURA_DA_SERRALHERIA = 'pintura eletrostatica';
 
 /** A pintura desta demanda já foi pedida (no Compras, antes de 23/11/2026, ou como serviço de terceiro, depois)? */
-export const pinturaJaPedida = (d: any) => !!(d?.pintura_pedido_id || d?.pintura_servico_id);
+export const pinturaJaPedida = (d: Livre) => !!(d?.pintura_pedido_id || d?.pintura_servico_id);
 
 /** Campos de pintura no formulário da demanda (só aparece para Serralheria) */
 // 12e51 (09/10/2026): só aparência — a cor laranja da pintura mora no design.css (--acn-pin-cor), com tom mais claro no tema escuro
-export function PinturaCampos({ valor, onChange, somenteLeitura = false }: { valor?: any; onChange?: any; somenteLeitura?: any }) {
+export function PinturaCampos({ valor, onChange, somenteLeitura = false }: { valor?: Livre; onChange?: any; somenteLeitura?: boolean }) {
   const tem = !!valor?.pintura;
   return (
     <div className="acn-pin">
@@ -71,7 +72,7 @@ export function PinturaCampos({ valor, onChange, somenteLeitura = false }: { val
 }
 
 /** Selo curto para listas e detalhe */
-export function PinturaSelo({ d }: { d?: any }) {
+export function PinturaSelo({ d }: { d?: Livre }) {
   if (!d?.pintura) return null;
   const feito = pinturaJaPedida(d);
   const rotulo = d.pintura_servico_id ? 'pintura em serviço de terceiros' : d.pintura_pedido_id ? 'pintura no Compras' : 'com pintura';
@@ -83,7 +84,7 @@ export function PinturaSelo({ d }: { d?: any }) {
 }
 
 /** Limita o texto de uma peça ao tamanho de uma linha da lista de peças do serviço. */
-const aparar = (t: any, max: number) => { const s = String(t || '').trim(); return s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s; };
+const aparar = (t: unknown, max: number) => { const s = String(t || '').trim(); return s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s; };
 
 /**
  * Abre o serviço de pintura para a Adaptação. Chamado quando a Serralheria
@@ -91,7 +92,7 @@ const aparar = (t: any, max: number) => { const s = String(t || '').trim(); retu
  * (concluir de novo não abre outro). Devolve `{ id, numero }` do serviço, `{ erro }` se algo
  * impediu (a demanda segue concluída; "Pedir a pintura agora" na demanda tenta de novo) ou `null`.
  */
-export async function abrirPedidoPintura(d: any, currentUser: UsuarioLogado) {
+export async function abrirPedidoPintura(d: Livre, currentUser: UsuarioLogado) {
   if (!d?.pintura || pinturaJaPedida(d)) return null;
   const agora = new Date().toISOString();
   const pecas = itensPreenchidos(d.itens || []);
@@ -139,7 +140,7 @@ export async function abrirPedidoPintura(d: any, currentUser: UsuarioLogado) {
  * Atalho da demanda JÁ concluída que ficou sem pedido de pintura (o banco ou a leitura dos tipos falhou na hora de concluir):
  * oferece pedir de novo, com confirmação. Só aparece para demanda concluída há até 30 dias (a mais antiga segue como está).
  */
-export function PinturaPedirAgora({ d, currentUser, aoFeito }: { d?: any; currentUser: UsuarioLogado; aoFeito?: any }) {
+export function PinturaPedirAgora({ d, currentUser, aoFeito }: { d?: Livre; currentUser: UsuarioLogado; aoFeito?: any }) {
   const [salvando, setSalvando] = useState(false);
   const concluidaRecente = d?.status === 'Concluída' && d?.data_fim && (Date.now() - new Date(d.data_fim).getTime()) < 30 * 86400000;
   if (!ehSerralheria(d?.setor) || !d?.pintura) return null;

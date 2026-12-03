@@ -17,6 +17,7 @@ import Icone from './Icone';
 import { abrirRegistroDoAviso, rotuloDoAvisoDoCalendario, situacaoDoAvisoDoCalendario } from './CalendarioAviso';
 import { mdiBullhornOutline, mdiTrashCanOutline, mdiClose, mdiWrenchOutline, mdiOpenInNew, mdiCheck } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export const CONTEXTO_AVISO_OP = 'op_adaptacao';
 // 17/11/2026 (pedido do usuário, bug da Renata): os avisos de data do calendário (rotina `calendario_avisar`) não são menções; ficam aqui, em "Datas para cuidar".
@@ -52,9 +53,9 @@ const fmtDT = (v: string) => {
   try { return new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch { return v; }
 };
 
-export default function AvisosOpPanel({ currentUser, onClose, onCountChange, onCountChangeCalendario, onNavigate }: any) {
-  const [avisos, setAvisos] = useState<any[]>([]);
-  const [datas, setDatas] = useState<any[]>([]);          // avisos de data do calendário ainda não dispensados
+export default function AvisosOpPanel({ currentUser, onClose, onCountChange, onCountChangeCalendario, onNavigate }: Livre) {
+  const [avisos, setAvisos] = useState<Livre[]>([]);
+  const [datas, setDatas] = useState<Livre[]>([]);          // avisos de data do calendário ainda não dispensados
   const [erroDatas, setErroDatas] = useState('');         // leitura recusada nunca pode parecer "nenhuma data para cuidar"
   const [loading, setLoading] = useState(true);
   const [limpando, setLimpando] = useState(false);
@@ -99,7 +100,7 @@ export default function AvisosOpPanel({ currentUser, onClose, onCountChange, onC
     return true;
   };
 
-  const dispensarUm = async (a: any) => {
+  const dispensarUm = async (a: Livre) => {
     setDatas(prev => prev.filter(x => x.id !== a.id));
     await gravarDispensa([a.id]);
     load();
@@ -114,12 +115,12 @@ export default function AvisosOpPanel({ currentUser, onClose, onCountChange, onC
     load();
   };
 
-  const abrirData = (a: any) => {
+  const abrirData = (a: Livre) => {
     // a demanda abre por cima da tela de agora (endereço próprio): não há aba para trocar, então o painel se fecha aqui (Fase 5, parte 4, 26/11/2026)
     if (abrirRegistroDoAviso(a, onNavigate ? (aba: string) => onNavigate(aba) : undefined)) onClose?.();
   };
 
-  const limparUm = async (a: any) => {
+  const limparUm = async (a: Livre) => {
     setAvisos(prev => prev.filter(x => x.id !== a.id));
     await supabase.from('mencoes').delete().eq('id', a.id).eq('contexto', CONTEXTO_AVISO_OP);
     load();
@@ -136,7 +137,7 @@ export default function AvisosOpPanel({ currentUser, onClose, onCountChange, onC
     load();
   };
 
-  const abrirOp = async (a: any) => {
+  const abrirOp = async (a: Livre) => {
     if (!a.contexto_id) return;
     const { data } = await supabase.from('oples').select('*').eq('id', a.contexto_id).maybeSingle();
     if (data) setOpAberta(data);

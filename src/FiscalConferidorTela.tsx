@@ -13,6 +13,7 @@ import { lerArquivoFiscal, montarLote, conferirNota, conferirLote, chavesCancela
 import FiscalLevantamentoTela from './FiscalLevantamentoTela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
+import type { Livre } from './LivreTipos';
 
 const LIMITE_NA_TELA = 300;
 const BLOCO = 25;           // arquivos lidos por vez, para a tela não congelar com milhares de XMLs
@@ -43,7 +44,7 @@ export default function FiscalConferidorTela({ currentUser }: { currentUser: Usu
     if (!xmls.length) return;
     cancelar.current = false;
     setProgresso({ feitos: 0, total: xmls.length });
-    const lidos: any[] = [];
+    const lidos: Livre[] = [];
     for (let i = 0; i < xmls.length; i += BLOCO) {
       if (cancelar.current) break;
       const bloco = xmls.slice(i, i + BLOCO);

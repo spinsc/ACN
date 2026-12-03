@@ -13,12 +13,13 @@ import { modoDoVeiculo } from './ConfigEstrutura';
 import { itensPreenchidos } from './DemandaItens';
 import { exigeEnderecoCompleto, enderecoQueFalta } from './EnderecoEntrega';
 import { ehTipoRadio } from './RadioSemVeiculo';
+import type { Livre } from './LivreTipos';
 
 /**
  * O que falta na OP para ela poder seguir ao PCP, nas palavras de quem preenche. Lista vazia = completa.
  * `o` é a OP (linha de `oples`) ou o molde dela antes de gravar: precisa de fluxo_entrega, tipo_projeto, origem_venda, itens_vendidos, frete_responsavel e veiculo_id.
  */
-export async function camposQueFaltam(o: any): Promise<string[]> {
+export async function camposQueFaltam(o: Livre): Promise<string[]> {
   const faltam: string[] = [];
   const fluxo = fluxoEfetivo(o?.tipo_projeto, o?.fluxo_entrega);
   // sem fluxo a OP não tem rota: cairia na Adaptação por omissão, que é justamente o problema que o campo resolve

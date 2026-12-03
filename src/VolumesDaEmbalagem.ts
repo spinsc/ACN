@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // ─────────────────────────────────────────────────────────────────────────────
 // VOLUMES DA EMBALAGEM (pedido do usuário em 03/11/2026)
 //
@@ -17,7 +18,7 @@ const positivo = (v: unknown): boolean => numero(v) > 0;
 const fmt = (v: unknown) => numero(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
 /** Só as linhas que a pessoa começou a preencher valem como volume; sempre sobra pelo menos uma (a janela nunca fica sem volume). */
-export const caixasDoForm = (f: any): Caixa[] => (Array.isArray(f?.caixas) && f.caixas.length ? f.caixas : [caixaVazia()]);
+export const caixasDoForm = (f: Livre): Caixa[] => (Array.isArray(f?.caixas) && f.caixas.length ? f.caixas : [caixaVazia()]);
 
 /** Soma o peso, conta os volumes e escolhe as medidas do maior volume (pelo volume em cm³). Devolve texto, como os campos antigos esperam. */
 export function totaisDasCaixas(caixas: Caixa[]): { peso_total: string; volumes: string; altura: string; largura: string; comprimento: string } {

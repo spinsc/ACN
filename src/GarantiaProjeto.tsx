@@ -16,19 +16,20 @@ import {
   projetosDoVeiculo, mudancasDaFicha, podePedirMudancaDoProjeto, motivoInicialDoPedido, registrarPedidoDeMudancaNaFicha, atendimentosDoProjeto,
 } from './GarantiaDesenvolvimento';
 import { mdiOpenInNew, mdiPlus } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 const fmtDt = (d: string) => (d ? new Date(d).toLocaleDateString('pt-BR') : '—');
 const COLUNAS_DEV = 'id,titulo,tipo_desenvolvimento,situacao,veiculo_id,veiculo_nome,etapas,mudancas,atualizado_em';
 const COLUNAS_GAR = 'id,numero,cliente_nome,veiculo_id,veiculo_nome,placa,situacao,etapa,responsavel,copiados,aberto_por_email,criado_em';
 
 /** Vai para outra aba (pelo evento do Dashboard, que só troca se a pessoa tem a aba liberada) e entrega o registro a abrir. */
-function irPara(aba: string, depois: any, deepLink?: any) {
-  if (deepLink) (window as any).__acnDeepLink = deepLink;
+function irPara(aba: string, depois: unknown, deepLink?: unknown) {
+  if (deepLink) (window).__acnDeepLink = deepLink;
   window.dispatchEvent(new CustomEvent('acn:ir-para-aba', { detail: { aba, depois } }));
 }
 
-function useLeitura(carregar: () => Promise<any[]>) {
-  const [estado, setEstado] = useState<any>({ carregando: true, itens: [], erro: '' });
+function useLeitura(carregar: () => Promise<Livre[]>) {
+  const [estado, setEstado] = useState<Livre>({ carregando: true, itens: [], erro: '' });
   const ler = useCallback(async () => {
     try { setEstado({ carregando: false, itens: await carregar(), erro: '' }); }
     catch (e: any) { setEstado({ carregando: false, itens: [], erro: e?.message || String(e) }); }
@@ -37,7 +38,7 @@ function useLeitura(carregar: () => Promise<any[]>) {
   return [estado, ler] as const;
 }
 
-function FormularioDoPedido({ g, onEnviar, onCancelar, ocupado }: any) {
+function FormularioDoPedido({ g, onEnviar, onCancelar, ocupado }: Livre) {
   const [x, setX] = useState<Record<string, string>>({ motivo: motivoInicialDoPedido(g), o_que_muda: '', impacto_custo: '', impacto_ops: '' });
   const campo = (k: string, rotulo: string, ph: string, linhas = 2) => (
     <div><label className="acn-label">{rotulo} *</label>
@@ -58,7 +59,7 @@ function FormularioDoPedido({ g, onEnviar, onCancelar, ocupado }: any) {
 }
 
 /** Dentro da ficha de garantia: o projeto de origem do veículo e o pedido de mudança. `conduz` = o atendimento está aberto e a pessoa é o responsável ou a gerência. */
-export function ProjetoDeOrigem({ g, currentUser, executar, ocupado }: any) {
+export function ProjetoDeOrigem({ g, currentUser, executar, ocupado }: Livre) {
   const [estado, ler] = useLeitura(() => lerPaginado(() => supabase.from('engenharia_desenvolvimento').select(COLUNAS_DEV).order('id')));
   const [pedindoPara, setPedindoPara] = useState<string | null>(null);
   const [gravando, setGravando] = useState(false);
@@ -66,7 +67,7 @@ export function ProjetoDeOrigem({ g, currentUser, executar, ocupado }: any) {
   const projetos = projetosDoVeiculo(demandas, g.veiculo_id);
   const feitos = mudancasDaFicha(demandas, g);
 
-  const enviar = async (projeto: any, campos: any) => {
+  const enviar = async (projeto: Livre, campos: any) => {
     if (gravando) return;
     setGravando(true);
     try {
@@ -78,7 +79,7 @@ export function ProjetoDeOrigem({ g, currentUser, executar, ocupado }: any) {
       const numero = r.patch.mudancas[r.patch.mudancas.length - 1].numero;
       setPedindoPara(null);
       // o pedido já nasceu no projeto: se a ficha não gravou o registro no histórico, a pessoa precisa saber o número
-      const x = await executar((gg: any, agora: string) => registrarPedidoDeMudancaNaFicha(gg, currentUser, { projeto_titulo: projeto.titulo, numero }, agora));
+      const x = await executar((gg: unknown, agora: string) => registrarPedidoDeMudancaNaFicha(gg, currentUser, { projeto_titulo: projeto.titulo, numero }, agora));
       if (!x) alert(`O pedido de mudança ${numero} FOI aberto no projeto "${projeto.titulo}", mas não foi possível registrá-lo no histórico deste atendimento. Não peça de novo.`);
     } finally { setGravando(false); }
   };
@@ -89,7 +90,7 @@ export function ProjetoDeOrigem({ g, currentUser, executar, ocupado }: any) {
       {estado.carregando && <div className="acn-ajuda">Procurando projetos do Desenvolvimento para este veículo…</div>}
       {!estado.carregando && !estado.erro && projetos.length === 0 && <div className="acn-ajuda" data-sem-projeto>Nenhum projeto do Desenvolvimento ligado a este veículo.</div>}
       {projetos.map((p) => {
-        const dem = demandas.find((d: any) => d.id === p.id);
+        const dem = demandas.find((d: Livre) => d.id === p.id);
         // só o responsável e a gerência pedem; o resto da conta (aberto, liberado, sem outra mudança) está em podePedirMudancaDoProjeto
         const pode = g.situacao === 'aberto' && podeConduzirGarantia(g, currentUser) ? podePedirMudancaDoProjeto(g, dem, currentUser) : null;
         return (
@@ -117,7 +118,7 @@ export function ProjetoDeOrigem({ g, currentUser, executar, ocupado }: any) {
               )}
             </div>
             {pode && !pode.ok && <div className="acn-ajuda atencao" data-trava>{pode.motivo}</div>}
-            {pedindoPara === p.id && <FormularioDoPedido g={g} ocupado={gravando} onCancelar={() => setPedindoPara(null)} onEnviar={(campos: any) => enviar(p, campos)} />}
+            {pedindoPara === p.id && <FormularioDoPedido g={g} ocupado={gravando} onCancelar={() => setPedindoPara(null)} onEnviar={(campos: unknown) => enviar(p, campos)} />}
           </div>
         );
       })}
@@ -133,7 +134,7 @@ export function ProjetoDeOrigem({ g, currentUser, executar, ocupado }: any) {
   );
 }
 /** Dentro da demanda do Desenvolvimento: os atendimentos de garantia do veículo do projeto que a pessoa pode ver. */
-export function GarantiasDoProjeto({ demanda, currentUser }: any) {
+export function GarantiasDoProjeto({ demanda, currentUser }: Livre) {
   const [estado] = useLeitura(() => lerPaginado(() => supabase.from('garantia_atendimentos').select(COLUNAS_GAR).order('criado_em', { ascending: false }).order('id')));
   const lista = atendimentosDoProjeto(estado.itens, demanda, currentUser);
   if (estado.carregando || (!estado.erro && lista.length === 0)) return null;   // lendo, ou sem atendimento do veículo (ou nenhum que a pessoa veja): a caixa nem aparece (sem piscar em todo cartão enquanto lê)

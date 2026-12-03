@@ -9,6 +9,7 @@ import { enviarArquivoPrivado } from './ArquivoPrivado'; // 26/11/2026 (plano do
 import { Botao, Selo, diaISO, type Familia } from './Interface';
 import Icone from './Icone';
 import { mdiTrashCanOutline, mdiUndoVariant } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONSTANTES
@@ -59,7 +60,7 @@ const fmtDataCurta = (d: Date) => d.toLocaleDateString('pt-BR', { day:'2-digit',
 
 // L0b (30/11/2026, parecer de front-end do PLANO_LICITACOES_CONTRATOS.md): o banco responde "ok, 0 linhas" a um UPDATE negado ou de um registro que sumiu,
 // e a tela mostrava "salvo". A gravação passa a pedir a linha de volta (`.select('id')`) e só vale se ela veio. Devolve o texto do erro, ou '' quando gravou.
-export const erroDaGravacao = (r: { error: any; data?: any }): string =>
+export const erroDaGravacao = (r: { error: any; data?: unknown }): string =>
   r.error ? (r.error.message || 'erro do banco')
     : (!r.data || (Array.isArray(r.data) && r.data.length === 0)) ? 'o banco não gravou nada (sem permissão, ou o registro não existe mais)' : '';
 
@@ -74,14 +75,14 @@ export const erroDaGravacao = (r: { error: any; data?: any }): string =>
 // se a cópia falhasse, o registro sumia sem volta; se a exclusão falhasse, o aviso de "excluído" aparecia mesmo assim.
 // Agora: lê o registro INTEIRO (a lista da licitação não traz as Áreas Livres, e a cópia saía sem elas), guarda a cópia, só então apaga,
 // e se apagar falhar a cópia é descartada. Devolve true só quando excluiu de verdade.
-export async function excluirComUndo(tabela: string, id: string, deletadoPor: string, rotulo: string | ((reg: any) => string)): Promise<boolean> {
-  const { data: reg, error: erroLeitura } = await (supabase as any).from(tabela).select('*').eq('id', id).maybeSingle();
+export async function excluirComUndo(tabela: string, id: string, deletadoPor: string, rotulo: string | ((reg: Livre) => string)): Promise<boolean> {
+  const { data: reg, error: erroLeitura } = await (supabase as Livre).from(tabela).select('*').eq('id', id).maybeSingle();
   if (erroLeitura || !reg) { alert('Não foi possível ler o registro antes de excluir (' + (erroLeitura?.message || 'não encontrado') + '). Nada foi excluído.'); return false; }
   const { data: lix, error: erroLixeira } = await supabase.from('lixeira').insert([{
     tabela, registro_id: reg.id, dados: reg, deletado_por: deletadoPor,
   }]).select('id').single();
   if (erroLixeira || !lix?.id) { alert('Não foi possível guardar a cópia de segurança (' + (erroLixeira?.message || 'sem resposta') + '). Nada foi excluído.'); return false; }
-  const { data: apagados, error: erroExclusao } = await (supabase as any).from(tabela).delete().eq('id', id).select('id');
+  const { data: apagados, error: erroExclusao } = await (supabase as Livre).from(tabela).delete().eq('id', id).select('id');
   if (erroExclusao || !apagados?.length) {
     await supabase.from('lixeira').delete().eq('id', lix.id);   // o registro continua aí: a cópia não vale
     alert('Não foi possível excluir (' + (erroExclusao?.message || 'o banco não apagou nada') + ').');
@@ -93,10 +94,10 @@ export async function excluirComUndo(tabela: string, id: string, deletadoPor: st
 
 export function UndoToast({ onRestaurado }: { onRestaurado?: () => void }) {
   const [pendente, setPendente] = useState<{ lixeiraId: string; label: string } | null>(null);
-  const timerRef = useRef<any>(null);
+  const timerRef = useRef<number>(null);
 
   useEffect(() => {
-    const onDisponivel = (e: any) => {
+    const onDisponivel = (e: Livre) => {
       setPendente(e.detail);
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setPendente(null), 10000);
@@ -109,7 +110,7 @@ export function UndoToast({ onRestaurado }: { onRestaurado?: () => void }) {
     if (!pendente) return;
     const { data: item } = await supabase.from('lixeira').select('*').eq('id', pendente.lixeiraId).maybeSingle();
     if (!item || item.restaurado) { setPendente(null); return; }
-    const { error } = await (supabase as any).from(item.tabela).insert([item.dados]);
+    const { error } = await (supabase as Livre).from(item.tabela).insert([item.dados]);
     if (error) { alert('Não foi possível desfazer: ' + error.message); return; }
     await supabase.from('lixeira').update({ restaurado: true, restaurado_em: new Date().toISOString() }).eq('id', item.id);
     setPendente(null);
@@ -236,7 +237,7 @@ export const FORMA_DISPUTA_OPCOES = ['Aberto e Fechado','Aberto','Randômico'];
 // ano 62026, que virava "Invalid Date" na tela). Barra na hora de salvar.
 export const ANO_MIN = 2020, ANO_MAX = 2035;
 
-export function dataForaDeFaixa(v: any): boolean {
+export function dataForaDeFaixa(v: unknown): boolean {
   if (!v) return false;
   const ano = Number(String(v).slice(0, 4));
   return !Number.isFinite(ano) || ano < ANO_MIN || ano > ANO_MAX;

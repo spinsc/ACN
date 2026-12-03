@@ -13,19 +13,20 @@ import { departamentosTexto, departamentoPrincipal } from './RhDepartamentos';
 import { combinaBusca, normalizarBusca } from './SearchUtils';
 import { resumoDoMes, paraTexto } from './PontoSecullum';
 import { deveBaterPonto } from './PontoRh';
+import type { Livre } from './LivreTipos';
 
-export type Pessoa = any;
+export type Pessoa = Livre;
 export type ColunaDoRelatorio = { id: string; rotulo: string; texto: (f: Pessoa, hoje: string) => string; ordem?: (f: Pessoa, hoje: string) => number | string | null };
 
-const dia = (d: any): [number, number, number] | null => {
+const dia = (d: unknown): [number, number, number] | null => {
   const m = String(d ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
 };
-export const diaBr = (d: any): string => { const p = dia(d); return p ? `${String(p[2]).padStart(2, '0')}/${String(p[1]).padStart(2, '0')}/${p[0]}` : ''; };
+export const diaBr = (d: unknown): string => { const p = dia(d); return p ? `${String(p[2]).padStart(2, '0')}/${String(p[1]).padStart(2, '0')}/${p[0]}` : ''; };
 const doisDigitos = (n: number) => String(n).padStart(2, '0');
 
 /** Idade em anos completos no dia `hoje`. Vazio se não há data de nascimento. */
-export function idadeEm(nascimento: any, hoje: string): number | null {
+export function idadeEm(nascimento: unknown, hoje: string): number | null {
   const n = dia(nascimento), h = dia(hoje);
   if (!n || !h) return null;
   let anos = h[0] - n[0];
@@ -34,7 +35,7 @@ export function idadeEm(nascimento: any, hoje: string): number | null {
 }
 
 /** O próximo aniversário a partir de `hoje` (hoje conta) e a idade que a pessoa completa nele. 29/02 em ano sem bissexto vale 28/02. */
-export function proximoAniversario(nascimento: any, hoje: string): { data: string; completa: number } | null {
+export function proximoAniversario(nascimento: unknown, hoje: string): { data: string; completa: number } | null {
   const n = dia(nascimento), h = dia(hoje);
   if (!n || !h) return null;
   const bissexto = (a: number) => (a % 4 === 0 && a % 100 !== 0) || a % 400 === 0;
@@ -45,7 +46,7 @@ export function proximoAniversario(nascimento: any, hoje: string): { data: strin
 }
 
 /** Meses completos entre duas datas (a segunda não vale antes da primeira). */
-export function mesesEntre(de: any, ate: any): number | null {
+export function mesesEntre(de: unknown, ate: unknown): number | null {
   const a = dia(de), b = dia(ate);
   if (!a || !b) return null;
   const m = (b[0] - a[0]) * 12 + (b[1] - a[1]) - (b[2] < a[2] ? 1 : 0);
@@ -67,7 +68,7 @@ const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julh
 export const nomeDoMes = (m: number) => MESES[m - 1] || '';
 export const tipoDe = (f: Pessoa) => f?.tipo_colaborador || 'Funcionário';
 export const situacaoDe = (f: Pessoa) => f?.status_presenca === 'Desligado' ? 'Desligado' : 'Ativo';
-const mmdd = (d: any) => { const p = dia(d); return p ? p[1] * 100 + p[2] : null; };
+const mmdd = (d: unknown) => { const p = dia(d); return p ? p[1] * 100 + p[2] : null; };
 
 export const COLUNAS: ColunaDoRelatorio[] = [
   { id: 'nome', rotulo: 'Nome', texto: f => f.nome || '', ordem: f => normalizarBusca(f.nome || '') },

@@ -17,6 +17,7 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { lerDemandasDePagamento, anexarPagamentos } from './TerceirosPagamento';
 import { estaAPagar, situacaoDoPagamento, rotuloDaLigacao, reaisDoServico } from './TerceirosFluxo';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
+import type { Livre } from './LivreTipos';
 
 // ═══ O MÊS (texto AAAA-MM) ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 const NOMES_DOS_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -56,7 +57,7 @@ export async function lerServicosDoMes(mes: string): Promise<LeituraDoRelatorio>
   try {
     linhas = await lerPaginado(() => supabase.from('terceiros_servicos').select(COLUNAS_DO_RELATORIO)
       .or(`and(status.eq.realizado,data_realizada.gte.${de},data_realizada.lte.${ate}),and(status.eq.agendado,data_agendada.lte.${ate})`).order('id'));
-  } catch (e: any) {
+  } catch (e: unknown) {
     return { lista: [], erro: explicarErroDoBanco(e), erroDosPagamentos: null };
   }
   const ids = linhas.filter(s => s.status === 'realizado' && s.pagamento_demanda_id).map(s => s.pagamento_demanda_id as string);
@@ -185,7 +186,7 @@ export const ligacaoDoServico = (s: ServicoDeTerceiro): string => rotuloDaLigaca
 
 // ═══ A PLANILHA (a mesma tabela da tela; o dinheiro vai como NÚMERO, para somar no Excel) ═════════════════════════════════════════════════════════════
 export type ColunaDaPlanilha = { rotulo: string; formato?: 'texto' | 'moeda' | 'inteiro' | 'percentual'; largura?: number };
-export type FolhaDaPlanilha = { nome: string; colunas: ColunaDaPlanilha[]; linhas: any[][] };
+export type FolhaDaPlanilha = { nome: string; colunas: ColunaDaPlanilha[]; linhas: Livre[][] };
 
 const diaBR = (iso: unknown): string => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
 

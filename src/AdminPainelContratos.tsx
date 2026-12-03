@@ -33,6 +33,7 @@ import { normalizarBusca } from './SearchUtils';
 import { mostrarAviso } from './Feedback';
 import { Botao, Faixa, Selo, Chips } from './Interface';
 import Icone from './Icone';
+import type { Livre } from './LivreTipos';
 
 const TABELA = 'contratos_padrao';
 const LIMITE_MB = 10;
@@ -51,12 +52,12 @@ export const motivoDoArquivo = (f: { name: string; size: number }): string => {
 };
 
 export function PainelContratosPadrao() {
-  const [contratos, setContratos] = useState<any[]>([]);
+  const [contratos, setContratos] = useState<Livre[]>([]);
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
   const [filtroTipo, setFiltroTipo] = useState(TODOS);
   const [modal, setModal] = useState<any>(null);   // { mode: 'novo' | 'editar', c? }
-  const [form, setForm] = useState<any>(formVazio());
+  const [form, setForm] = useState<Livre>(formVazio());
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const trava = useRef(false);   // vale desde o primeiro clique (o estado só chega no desenho seguinte)
@@ -65,14 +66,14 @@ export function PainelContratosPadrao() {
 
   const ler = useCallback(async () => {
     const meu = ++pedido.current;
-    let r: any;
-    try { r = await supabase.from(TABELA).select('*').order('tipo').order('nome'); } catch (e: any) { r = { error: e }; }
+    let r: Livre;
+    try { r = await supabase.from(TABELA).select('*').order('tipo').order('nome'); } catch (e: unknown) { r = { error: e }; }
     if (meu !== pedido.current) return;   // chegou depois de uma leitura mais nova: não vale
     if (r.error) { setErro(explicarErroDoBanco(r.error)); setContratos([]); }
     else {
       const lista = r.data || [];
       setErro(''); setContratos(lista);
-      setFiltroTipo(f => f === TODOS || lista.some((c: any) => c.tipo === f) ? f : TODOS);   // o tipo escolhido pode ter deixado de existir
+      setFiltroTipo(f => f === TODOS || lista.some((c: Livre) => c.tipo === f) ? f : TODOS);   // o tipo escolhido pode ter deixado de existir
     }
     setLido(true);
   }, []);
@@ -80,10 +81,10 @@ export function PainelContratosPadrao() {
 
   const travado = !!erro || !lido || ocupado;
   const tipos: string[] = [...new Set<string>(contratos.map((c) => c.tipo))].sort();
-  const listados = contratos.filter((c: any) => filtroTipo === TODOS || c.tipo === filtroTipo);
-  const set = (patch: any) => setForm((f: any) => ({ ...f, ...patch }));
+  const listados = contratos.filter((c: Livre) => filtroTipo === TODOS || c.tipo === filtroTipo);
+  const set = (patch: Livre) => setForm((f: Livre) => ({ ...f, ...patch }));
   const abrirNovo = () => { setForm(formVazio()); setArquivo(null); setModal({ mode: 'novo' }); };
-  const abrirEditar = (c: any) => { setForm({ tipo: c.tipo || '', nome: c.nome || '', descricao: c.descricao || '' }); setArquivo(null); setModal({ mode: 'editar', c }); };
+  const abrirEditar = (c: Livre) => { setForm({ tipo: c.tipo || '', nome: c.nome || '', descricao: c.descricao || '' }); setArquivo(null); setModal({ mode: 'editar', c }); };
   const fechar = () => { setModal(null); setForm(formVazio()); setArquivo(null); };
 
   // roda uma gravação com a trava ligada desde o primeiro clique e relê a lista no fim, aconteça o que acontecer
@@ -91,7 +92,7 @@ export function PainelContratosPadrao() {
     if (trava.current || erro || !lido) return;
     trava.current = true; setOcupado(true);
     try { await fn(); }
-    catch (e: any) { mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro'); }
+    catch (e: unknown) { mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro'); }
     finally { await ler(); trava.current = false; setOcupado(false); }
   };
 
@@ -124,15 +125,15 @@ export function PainelContratosPadrao() {
       anexo = { valor: up.valor, caminho, nome: arquivo.name };
     }
     const descricao = (form.descricao || '').trim() || null;
-    let r: any;
+    let r: Livre;
     try {
       if (modal.mode === 'editar') {
         r = await supabase.from(TABELA).update({ tipo, nome, descricao, ...(anexo ? { arquivo_url: anexo.valor, arquivo_nome: anexo.nome } : {}) }).eq('id', modal.c.id).select('id');
       } else {
-        let eu: any = {}; try { eu = JSON.parse(localStorage.getItem('user') || '{}'); } catch { /* sem usuário legível: grava sem o e-mail */ }
+        let eu: Livre = {}; try { eu = JSON.parse(localStorage.getItem('user') || '{}'); } catch { /* sem usuário legível: grava sem o e-mail */ }
         r = await supabase.from(TABELA).insert([{ tipo, nome, descricao, arquivo_url: anexo!.valor, arquivo_nome: anexo!.nome, ativo: true, criado_por: eu?.email || null }]).select('id');
       }
-    } catch (e: any) { r = { error: e }; }
+    } catch (e: unknown) { r = { error: e }; }
     if (r.error || (r.data || []).length === 0) {
       if (anexo) { try { await supabase.storage.from(BUCKET_PRIVADO).remove([anexo.caminho]); } catch { /* sem como retirar: fica no armazenamento, sem ligação */ } }   // o arquivo recém-enviado não fica solto
       mostrarAviso(`Não foi possível salvar o contrato: ${r.error ? explicarErroDoBanco(r.error) : 'o banco não aplicou a mudança (o contrato mudou ou você não tem permissão)'}.`, 'erro');
@@ -142,7 +143,7 @@ export function PainelContratosPadrao() {
     fechar();
   });
 
-  const alternarAtivo = (c: any) => comTrava(async () => {
+  const alternarAtivo = (c: Livre) => comTrava(async () => {
     const desativando = c.ativo !== false;
     const { error, data } = await supabase.from(TABELA).update({ ativo: !desativando }).eq('id', c.id).select('id');
     if (error || (data || []).length === 0) { mostrarAviso(`Não foi possível ${desativando ? 'desativar' : 'ativar'} o contrato "${c.nome}": ${error ? explicarErroDoBanco(error) : 'o banco não aplicou a mudança (você não tem permissão ou ele já não existe)'}.`, 'erro'); return; }

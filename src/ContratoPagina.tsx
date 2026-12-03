@@ -35,6 +35,7 @@ import { ModalDoAditivo } from './ContratosAditivosForm';
 import { FLUXOS } from './FluxoEntrega';
 import './contratos.css';
 import type { Licitacao } from './DominioTipos';
+import type { Livre } from './LivreTipos';
 
 const ABAS_DE_DENTRO = [
   { id: 'empenhos', rotulo: 'Empenhos e entregas' },
@@ -57,7 +58,7 @@ function Dado({ rotulo, children }: { rotulo: string; children: React.ReactNode 
 export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValores, podeEditar, aoVoltar, aoEditar, aoCadastrarOutro, aoAbrirLicitacao, aoRelerInstrumento }: {
   instrumento: Instrumento;
   /** A licitação de origem; `null` se a lista dela ainda não chegou (os botões que dependem dela ficam desligados). */
-  licitacao: any | null;
+  licitacao: Livre | null;
   verValores: boolean;
   erroValores?: string;
   /** Quem pode registrar itens e empenhos (o banco confere de novo ao gravar). */

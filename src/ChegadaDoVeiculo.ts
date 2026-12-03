@@ -14,12 +14,13 @@ import { soEnvio, TIPO_VENDA_ENVIO } from './FluxoEntrega';
 import { ehAdminOuGerente } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 /** O teto é o mesmo do banco (constraint oples_prazo_dias_apos_chegada_ck): 10 anos de prazo já é erro de digitação. */
 export const MAX_DIAS_APOS_CHEGADA = 3650;
 
 /** Deixa só os dígitos (o campo dos dias não aceita letra, sinal, vírgula nem ponto). Até 4 dígitos, que cobrem o teto. */
-export const somenteDigitos = (texto: any): string => String(texto ?? '').replace(/\D/g, '').slice(0, 4);
+export const somenteDigitos = (texto: unknown): string => String(texto ?? '').replace(/\D/g, '').slice(0, 4);
 
 /** O que falta nos dias (texto para a pessoa) ou null se está certo. Vazio não vale: o campo é obrigatório na OP de adaptação. */
 export function erroDosDias(texto: unknown): string | null {
@@ -31,7 +32,7 @@ export function erroDosDias(texto: unknown): string | null {
 }
 
 /** Dias para gravar: inteiro ou null (campo vazio ou ilegível nunca vira zero). */
-export function diasParaGravar(texto: any): number | null {
+export function diasParaGravar(texto: unknown): number | null {
   const t = String(texto ?? '').trim();
   return /^\d+$/.test(t) && Number(t) <= MAX_DIAS_APOS_CHEGADA ? Number(t) : null;
 }
@@ -39,7 +40,7 @@ export function diasParaGravar(texto: any): number | null {
 const dois = (n: number) => String(n).padStart(2, '0');
 
 /** Soma dias a um dia AAAA-MM-DD sem passar por fuso (a conta é em UTC ao meio-dia). Devolve AAAA-MM-DD ou null. */
-export function somarDias(diaISO: any, dias: any): string | null {
+export function somarDias(diaISO: unknown, dias: unknown): string | null {
   const m = String(diaISO ?? '').slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
   const n = diasParaGravar(dias);
   if (!m || n === null) return null;
@@ -57,7 +58,7 @@ export function diaEmBrasilia(instante: any): string | null {
 }
 
 /** AAAA-MM-DD → dd/mm/aaaa, lido direto do texto (nunca `new Date`, que desloca o dia). */
-export const dataBr = (diaISO: any): string => {
+export const dataBr = (diaISO: unknown): string => {
   const m = String(diaISO ?? '').slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '—';
 };
@@ -109,11 +110,11 @@ export function motivoQueNaoAciona(op: Opl): string | null {
 
 // ── quem é avisado ───────────────────────────────────────────────────────────
 
-const semAcentoMaiusculo = (v: any) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
-const emailMin = (v: any) => String(v ?? '').trim().toLowerCase();
-const ehConta = (u: any, nome: any) => !!semAcentoMaiusculo(nome) && semAcentoMaiusculo(u?.nome) === semAcentoMaiusculo(nome);
+const semAcentoMaiusculo = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+const emailMin = (v: unknown) => String(v ?? '').trim().toLowerCase();
+const ehConta = (u: Livre, nome: unknown) => !!semAcentoMaiusculo(nome) && semAcentoMaiusculo(u?.nome) === semAcentoMaiusculo(nome);
 /** A conta de teste do sistema (ZZTESTE) tem todas as abas e nunca deve receber aviso de verdade. */
-const ehContaDeTeste = (u: any) => /^ZZTESTE/i.test(String(u?.nome || ''));
+const ehContaDeTeste = (u: Livre) => /^ZZTESTE/i.test(String(u?.nome || ''));
 
 export type Destinatario = { id: string; nome: string; papeis: string[]; aba: string };
 
@@ -124,10 +125,10 @@ export type Destinatario = { id: string; nome: string; papeis: string[]; aba: st
  *  - Vendedor: o responsável comercial e o vendedor da OP; se nenhum for usuário do sistema, quem abriu a OP.
  * Uma pessoa uma vez só (os papéis se juntam) e nunca quem acionou o botão. `responsaveis` = [{ perfil, usuario_id }].
  */
-export function quemMencionar({ op, usuarios, responsaveis = [], autorId = null }: { op: Opl; usuarios: any[]; responsaveis?: any[]; autorId?: any }): Destinatario[] {
+export function quemMencionar({ op, usuarios, responsaveis = [], autorId = null }: { op: Opl; usuarios: Livre[]; responsaveis?: Livre[]; autorId?: unknown }): Destinatario[] {
   const ativos = (usuarios || []).filter(u => u && u.ativo !== false && !ehContaDeTeste(u));
-  const abasDe = (u: any) => (Array.isArray(u?.abas_permitidas) ? u.abas_permitidas : []);
-  const ehResp = (u: any, perfil: string) => (responsaveis || []).some(r => String(r.perfil) === perfil && String(r.usuario_id) === String(u.id));
+  const abasDe = (u: Livre) => (Array.isArray(u?.abas_permitidas) ? u.abas_permitidas : []);
+  const ehResp = (u: Livre, perfil: string) => (responsaveis || []).some(r => String(r.perfil) === perfil && String(r.usuario_id) === String(u.id));
 
   const pcp = ativos.filter(u => ehResp(u, 'PCP') || (u.perfil !== 'Admin' && abasDe(u).includes('pcp')));
   const adaptacao = ativos.filter(u => ehResp(u, 'Produção') || (u.perfil !== 'Admin' && abasDe(u).includes('producao')));
@@ -135,7 +136,7 @@ export function quemMencionar({ op, usuarios, responsaveis = [], autorId = null 
   if (!vendedores.length && op?.criado_por) vendedores = ativos.filter(u => emailMin(u.email) === emailMin(op.criado_por) || ehConta(u, op?.criado_por_nome));
 
   const porId = new Map<string, Destinatario>();
-  const entrar = (lista: any[], papel: string, aba: string) => {
+  const entrar = (lista: Livre[], papel: string, aba: string) => {
     for (const u of lista) {
       const id = String(u.id);
       if (autorId && id === String(autorId)) continue;

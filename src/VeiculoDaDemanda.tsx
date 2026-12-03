@@ -10,13 +10,14 @@ import { lerFrota } from './ViagemProvisionamento';
 import { lerReservasDaDemanda, rotuloDaReserva } from './ViagemReservas';
 import { textoDoPeriodo } from './ViagemConflitos';
 import { mdiCarClock } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
-export default function VeiculoDaDemanda({ demanda, currentUser, podeMexer }: any) {
-  const [lista, setLista] = useState<any[]>([]);
-  const [frota, setFrota] = useState<any[]>([]);
+export default function VeiculoDaDemanda({ demanda, currentUser, podeMexer }: Livre) {
+  const [lista, setLista] = useState<Livre[]>([]);
+  const [frota, setFrota] = useState<Livre[]>([]);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
-  const [aberta, setAberta] = useState<any | null>(null);   // {} = nova, {reserva} = uma existente
+  const [aberta, setAberta] = useState<Livre | null>(null);   // {} = nova, {reserva} = uma existente
 
   const carregar = useCallback(async () => {
     const [r, f] = await Promise.all([lerReservasDaDemanda(demanda.id), lerFrota()]);

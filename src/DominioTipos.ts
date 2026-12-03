@@ -14,12 +14,12 @@ type LinhaDeLicitacao = BancoLicitacoes['public']['Tables']['licitacoes']['Row']
 type LinhaDeFormacao = BancoLicitacoes['public']['Tables']['cotacoes_precos']['Row'];
 
 /** um item do Cadastro de itens (`cadastro_itens`) */
-export interface ItemCadastro extends LinhaDeItem { [campo: string]: any }
+export interface ItemCadastro extends LinhaDeItem { [campo: string]: any } // any-ok: chave aberta de propósito, as telas leem colunas por nome
 /** um cliente (`clientes`) */
 export interface Cliente extends LinhaDeCliente { [campo: string]: any }
 /** um card do CRM (`crm_oportunidades`; a visão `crm_oportunidades_basico` não traz tudo: leitura da visão volta como `any`) */
-export interface CardCrm extends LinhaDeCard { [campo: string]: any }
+export interface CardCrm extends LinhaDeCard { [campo: string]: any } // any-ok: chave aberta de propósito, as telas leem colunas por nome
 /** uma licitação (`licitacoes`) */
-export interface Licitacao extends LinhaDeLicitacao { [campo: string]: any }
+export interface Licitacao extends LinhaDeLicitacao { [campo: string]: any } // any-ok: chave aberta de propósito, as telas leem colunas por nome
 /** uma formação de preços (`cotacoes_precos`) */
-export interface Formacao extends LinhaDeFormacao { [campo: string]: any }
+export interface Formacao extends LinhaDeFormacao { [campo: string]: any } // any-ok: chave aberta de propósito, as telas leem colunas por nome

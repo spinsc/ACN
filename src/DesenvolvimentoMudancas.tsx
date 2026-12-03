@@ -14,11 +14,12 @@ import {
   pedirMudanca, decidirMudanca, implementarMudanca, cancelarMudanca,
 } from './DesenvolvimentoModelo';
 import { mdiPlus, mdiPaperclip, mdiCheck, mdiClose } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 const fmtDtHr = (d: string) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
 const FAMILIA: Record<string, Familia> = { pedida: 'atencao', aprovada: 'info', implementada: 'ok', recusada: 'erro', cancelada: 'neutro' };
 
-function FormularioDePedido({ onEnviar, onCancelar, ocupado }: any) {
+function FormularioDePedido({ onEnviar, onCancelar, ocupado }: Livre) {
   const [x, setX] = useState<Record<string, string>>({ motivo: '', o_que_muda: '', impacto_custo: '', impacto_ops: '' });
   const campo = (k: string, rotulo: string, ph: string, linhas = 2) => (
     <div><label className="acn-label">{rotulo} *</label>
@@ -38,7 +39,7 @@ function FormularioDePedido({ onEnviar, onCancelar, ocupado }: any) {
   );
 }
 
-function NovaRevisao({ demanda, m, currentUser, executar, ocupado }: any) {
+function NovaRevisao({ demanda, m, currentUser, executar, ocupado }: Livre) {
   const [descricao, setDescricao] = useState('');
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [enviando, setEnviando] = useState(false);
@@ -52,7 +53,7 @@ function NovaRevisao({ demanda, m, currentUser, executar, ocupado }: any) {
     try {
       const { enviados, falhas } = await enviarArquivos(demanda.id, 'Desenvolvimento', 'desenhos', arquivos, currentUser);
       if (falhas.length) { alert('Não foi possível anexar estes arquivos, e a revisão não foi registrada:\n\n' + falhas.join('\n')); return; }
-      await executar((d: any, agora: any) => implementarMudanca(d, m.id, currentUser, { descricao, anexos: enviados.map((a: any) => ({ nome: a.nome, url: a.url })) }, agora));
+      await executar((d: any, agora: string) => implementarMudanca(d, m.id, currentUser, { descricao, anexos: enviados.map((a: Livre) => ({ nome: a.nome, url: a.url })) }, agora));
     } finally { setEnviando(false); }
   };
   return (
@@ -68,15 +69,15 @@ function NovaRevisao({ demanda, m, currentUser, executar, ocupado }: any) {
   );
 }
 
-export function PainelDeMudancas({ demanda, currentUser, onAtualizado }: any) {
+export function PainelDeMudancas({ demanda, currentUser, onAtualizado }: Livre) {
   const [executar, ocupado] = useExecutar(demanda.id, onAtualizado);
   const [pedindo, setPedindo] = useState(false);
   const mudancas = demanda.mudancas || [];
   if (!modeloGuiado(demanda) || (!liberada(demanda) && !mudancas.length)) return null;
   const ativa = demanda.situacao === 'ativa';
-  const emAndamento = mudancas.some((m: any) => m.status === 'pedida' || m.status === 'aprovada');
+  const emAndamento = mudancas.some((m: Livre) => m.status === 'pedida' || m.status === 'aprovada');
   const vigente = revisaoVigente(demanda)?.rev;
-  const pedir = async (campos: any) => { const r = await executar((d, agora) => pedirMudanca(d, currentUser, campos, agora)); if (r) setPedindo(false); };
+  const pedir = async (campos: Livre) => { const r = await executar((d, agora) => pedirMudanca(d, currentUser, campos, agora)); if (r) setPedindo(false); };
 
   return (
     <div className="acn-dev-mudancas" data-mudancas>
@@ -85,7 +86,7 @@ export function PainelDeMudancas({ demanda, currentUser, onAtualizado }: any) {
       {!pedindo && liberada(demanda) && ativa && !emAndamento && <div><Botao pequeno icone={mdiPlus} onClick={() => setPedindo(true)}>Pedir uma mudança</Botao></div>}
       {pedindo && <FormularioDePedido onEnviar={pedir} onCancelar={() => setPedindo(false)} ocupado={ocupado} />}
       {[...mudancas].reverse().map((m) => {
-        const ja = new Set((m.decisoes || []).flatMap((x: any) => x.papeis || []));
+        const ja = new Set((m.decisoes || []).flatMap((x: Livre) => x.papeis || []));
         const meus = m.status === 'pedida' ? papeisQueOUsuarioCobre(demanda, { nome: 'Mudança' }, currentUser).filter(p => !ja.has(p)) : [];
         const faltam = ['solicitante', 'gerente'].filter(p => !ja.has(p));
         return (
@@ -98,7 +99,7 @@ export function PainelDeMudancas({ demanda, currentUser, onAtualizado }: any) {
             <div><strong>Motivo:</strong> {m.motivo}</div>
             <div><strong>O que muda:</strong> {m.o_que_muda}</div>
             <div className="acn-ajuda">Custo: {m.impacto_custo} · OPs abertas: {m.impacto_ops}</div>
-            {(m.decisoes || []).map((x: any, i: number) => (
+            {(m.decisoes || []).map((x: Livre, i: number) => (
               <div key={i} className="acn-ajuda">{x.decisao === 'recusou' ? 'Recusou' : 'Aprovou'} ({x.papeis.map((p: string) => ROTULO_PAPEL[p]).join(' e ')}): {x.por}, {fmtDtHr(x.em)}{x.texto ? ` — ${x.texto}` : ''}</div>
             ))}
             {m.status === 'cancelada' && m.cancelada_motivo && <div className="acn-ajuda">Cancelada: {m.cancelada_motivo}</div>}

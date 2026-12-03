@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // ─────────────────────────────────────────────────────────────────────────────
 // HorarioContagem — quando o tempo das tarefas conta
 //
@@ -89,7 +90,7 @@ export function janelaNoInstante(instante: number, feriados: Set<string>, extras
     .find(([a, b]) => a <= instante && instante < b) || null;
 }
 
-function fimDaTarefa(t: any, agora: number) {
+function fimDaTarefa(t: Livre, agora: number) {
   const ini = new Date(t.data_inicio).getTime();
   return t.status !== 'concluida' ? agora
     : t.data_conclusao ? new Date(t.data_conclusao).getTime()
@@ -103,7 +104,7 @@ export function trechosDaTarefa(t: any, agora: number) {
   const ini = new Date(t.data_inicio).getTime();
   const fim = fimDaTarefa(t, agora);
   if (!(fim > ini)) return vazio;
-  const pausada = unirIntervalos((t.pausas || []).filter((p: any) => p.pausado_em).map((p: any) => [
+  const pausada = unirIntervalos((t.pausas || []).filter((p: Livre) => p.pausado_em).map((p: Livre) => [
     Math.max(ini, new Date(p.pausado_em).getTime()),
     Math.min(fim, p.retomado_em ? new Date(p.retomado_em).getTime() : fim),
   ]));
@@ -164,7 +165,7 @@ export function segundosContados(t: unknown, agora: number, feriados: Set<string
  * Tarefa em andamento cujo trecho atual já passou do horário permitido: devolve o
  * instante em que a pausa automática deve ficar registrada (ou null).
  */
-export function pausaAutomaticaPendente(t: any, agora: number, feriados: Set<string>, extras: Intervalo[]): number | null {
+export function pausaAutomaticaPendente(t: Livre, agora: number, feriados: Set<string>, extras: Intervalo[]): number | null {
   if (t?.status !== 'em_andamento' || !t.data_inicio) return null;
   const pausas = t.pausas || [];
   const ultima = pausas[pausas.length - 1];

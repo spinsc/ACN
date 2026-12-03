@@ -13,14 +13,15 @@ import { vinculosDaDemanda, camposDosVinculos } from './DemandaItens';
 import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiLinkVariant, mdiPlus, mdiClose } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
-export function FormacaoDaDemanda({ demanda, currentUser, podeMexer, onMudou }: any) {
+export function FormacaoDaDemanda({ demanda, currentUser, podeMexer, onMudou }: Livre) {
   const [vinculando, setVinculando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const formacoes = vinculosDaDemanda(demanda).filter(v => v.tipo === 'formacao');
 
   // `mudar` recebe os vínculos que estão gravados AGORA e devolve a lista nova
-  const gravar = async (mudar: (atuais: any[]) => any[], historico: string): Promise<boolean> => {
+  const gravar = async (mudar: (atuais: Livre[]) => any[], historico: string): Promise<boolean> => {
     setSalvando(true);
     const { data: fresca, error: erroLeitura } = await supabase.from('demandas_avulsas')
       .select('vinculos,vinculo_tipo,vinculo_id,vinculo_descricao,informacoes').eq('id', demanda.id).maybeSingle();
@@ -41,7 +42,7 @@ export function FormacaoDaDemanda({ demanda, currentUser, podeMexer, onMudou }: 
     return true;
   };
 
-  const vincular = async (v: any) => {
+  const vincular = async (v: Livre) => {
     if (formacoes.some(x => String(x.id) === String(v.id))) { alert('Esta formação de preço já está vinculada a esta demanda.'); return; }
     const gravou = await gravar(
       atuais => atuais.some(x => x.tipo === 'formacao' && String(x.id) === String(v.id)) ? atuais : [...atuais, v],
@@ -49,7 +50,7 @@ export function FormacaoDaDemanda({ demanda, currentUser, podeMexer, onMudou }: 
     if (gravou) setVinculando(false);
   };
 
-  const tirar = async (v: any) => {
+  const tirar = async (v: Livre) => {
     if (!await confirmarRemocao('o vínculo com a formação "' + v.descricao + '"')) return;
     await gravar(
       atuais => atuais.filter(x => !(x.tipo === 'formacao' && String(x.id) === String(v.id))),

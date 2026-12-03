@@ -6,6 +6,7 @@ import { STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, fluxoLabel } from './FluxoEntreg
 import { loteTemEnvioEProducao, ehUnidadeDeEnvio, resumoDosFluxosDoLote, fluxoDaOp } from './FluxoMisto';
 import { podeVerValores } from './utils/permissoes';
 import { textosDasOps, legendaDasUnidades } from './TextosDaOp';
+import type { Livre } from './LivreTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // RESUMO DO LOTE — pedido do usuário em 08/10/2026
@@ -14,14 +15,14 @@ import { textosDasOps, legendaDasUnidades } from './TextosDaOp';
 // precisa (Almoxarifado, Adaptação). As ações do lote inteiro (pedido de compra, liberar para o Fiscal) saem daqui também.
 // ─────────────────────────────────────────────────────────────────────────────
 const reais = (v: unknown) => (v == null || Number.isNaN(Number(v))) ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const dia = (d: any) => !d ? '' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
-const vazio = (v: any) => v == null || String(v).trim() === '' || String(v).trim() === '—';
+const dia = (d: string) => !d ? '' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
+const vazio = (v: unknown) => v == null || String(v).trim() === '' || String(v).trim() === '—';
 
 /** Assinatura dos itens vendidos de uma unidade: dois carros com a mesma assinatura têm exatamente os mesmos itens (nome, código e quantidade). */
 export const assinaturaDeItens = (o: any): string => JSON.stringify(
   (Array.isArray(o?.itens_vendidos) ? o.itens_vendidos : [])
-    .map((i: any) => [String(i.produto_codigo || i.item_id || '').trim(), String(i.nome || '').trim().toLowerCase(), Number(i.quantidade) || 0])
-    .sort((a: any, b: any) => String(a[0] + a[1]).localeCompare(String(b[0] + b[1]))));
+    .map((i: Livre) => [String(i.produto_codigo || i.item_id || '').trim(), String(i.nome || '').trim().toLowerCase(), Number(i.quantidade) || 0])
+    .sort((a: Livre, b: Livre) => String(a[0] + a[1]).localeCompare(String(b[0] + b[1]))));
 
 /** Todas as unidades têm os mesmos itens vendidos? (usado também pelo Engenharia/PCP para tratar o lote como uma coisa só) */
 export const lotePedidoIgual = (irmaos: unknown[]): boolean => {
@@ -30,48 +31,48 @@ export const lotePedidoIgual = (irmaos: unknown[]): boolean => {
   return irmaos.every(o => assinaturaDeItens(o) === a);
 };
 
-export default function ResumoLoteOpl({ base, irmaos: irmaosDaTela, onClose, onCompra, onLiberarFiscal, onAbrirUnidade, desde, currentUser }: any) {
+export default function ResumoLoteOpl({ base, irmaos: irmaosDaTela, onClose, onCompra, onLiberarFiscal, onAbrirUnidade, desde, currentUser }: Livre) {
   // o valor da OP mora em `oples_valores` (V2b do "ver valores no banco", 24/11/2026): as listas das telas não o trazem, então o resumo o lê ao abrir
-  const [irmaosComValor, setIrmaosComValor] = useState<any[] | null>(null);
+  const [irmaosComValor, setIrmaosComValor] = useState<Livre[] | null>(null);
   useEffect(() => {
     let vivo = true;
     anexarValoresDasOps(irmaosDaTela).then(r => { if (vivo && !r.erro) setIrmaosComValor(r.ops); });
     return () => { vivo = false; };
-  }, [irmaosDaTela.map((o: any) => o.id).join(',')]);   // as telas passam uma lista nova a cada desenho: a chave são os ids
+  }, [irmaosDaTela.map((o: Livre) => o.id).join(',')]);   // as telas passam uma lista nova a cada desenho: a chave são os ids
   const irmaos = irmaosComValor || irmaosDaTela;
   const dados = useMemo(() => {
     const n = irmaos.length;
     const porStatus: Record<string, number> = {};
-    irmaos.forEach((o: any) => { const s = o.status_geral || '—'; porStatus[s] = (porStatus[s] || 0) + 1; });
+    irmaos.forEach((o: Livre) => { const s = o.status_geral || '—'; porStatus[s] = (porStatus[s] || 0) + 1; });
     // 30/10/2026 (pedido do usuário, lote A1226.2610): o valor de cada unidade é o valor DAQUELA OP (é o que a janela da OP mostra; a Nova OP e a cópia gravam assim), então o lote vale a
     // soma das unidades e o valor por veículo é essa soma ÷ unidades, igual ao Dossiê do lote. Antes, valores iguais eram lidos como "o lote inteiro repetido": mostrava o valor de um
     // carro como total do lote e ainda o dividia pelas unidades. (A conta de comissão em OpLotes.ts ainda trata o lote antigo assim; não foi mexida.)
-    const vals = irmaos.map((o: any) => o.valor_total).filter((v: any) => v != null).map(Number);
+    const vals = irmaos.map((o: Livre) => o.valor_total).filter((v: unknown) => v != null).map(Number);
     const totalLote = vals.length ? vals.reduce((s: number, v: number) => s + v, 0) : null;
     const porVeiculo = totalLote != null ? totalLote / n : null;
-    const grupos: Record<string, any[]> = {};
-    irmaos.forEach((o: any) => { (grupos[assinaturaDeItens(o)] ||= []).push(o); });
+    const grupos: Record<string, Livre[]> = {};
+    irmaos.forEach((o: Livre) => { (grupos[assinaturaDeItens(o)] ||= []).push(o); });
     const gruposOrdenados = Object.values(grupos).sort((a, b) => b.length - a.length);
-    const previsoes = irmaos.map((o: any) => o.data_prevista_entrega).filter(Boolean).sort();
+    const previsoes = irmaos.map((o: Livre) => o.data_prevista_entrega).filter(Boolean).sort();
     // fluxo misto (M2, 27/10/2026): a unidade de envio não tem chassi nem placa, então não entra na conta do que falta cadastrar
-    const comVeiculo = loteTemEnvioEProducao(irmaos) ? irmaos.filter((o: any) => !ehUnidadeDeEnvio(o)) : irmaos;
+    const comVeiculo = loteTemEnvioEProducao(irmaos) ? irmaos.filter((o: unknown) => !ehUnidadeDeEnvio(o)) : irmaos;
     return {
       n, porStatus, totalLote, porVeiculo, gruposOrdenados,
-      semChassi: comVeiculo.filter((o: any) => vazio(o.chassi)).length, semPlaca: comVeiculo.filter((o: any) => vazio(o.placa)).length, semModelo: comVeiculo.filter((o: any) => vazio(o.modelo)).length,
+      semChassi: comVeiculo.filter((o: Livre) => vazio(o.chassi)).length, semPlaca: comVeiculo.filter((o: Livre) => vazio(o.placa)).length, semModelo: comVeiculo.filter((o: Livre) => vazio(o.modelo)).length,
       prevMin: previsoes[0], prevMax: previsoes[previsoes.length - 1],
-      prontasFiscal: irmaos.filter((o: any) => o.status_geral === STATUS_AGUARDANDO_LIBERACAO_COMERCIAL).length,
+      prontasFiscal: irmaos.filter((o: Livre) => o.status_geral === STATUS_AGUARDANDO_LIBERACAO_COMERCIAL).length,
     };
   }, [irmaos]);
   const rep = irmaos[0] || {};
   const fluxos = resumoDosFluxosDoLote(irmaos);
   const principal = dados.gruposOrdenados[0] || [];
   const itensPrincipal = Array.isArray(principal[0]?.itens_vendidos) ? principal[0].itens_vendidos : [];
-  const modelos = [...new Set(irmaos.map((o: any) => String(o.modelo || '').trim()).filter(Boolean))];
-  const tecnicos = [...new Set(irmaos.map((o: any) => o.tecnico || o.tecnico_producao_2_nome).filter(Boolean))];
+  const modelos = [...new Set(irmaos.map((o: Livre) => String(o.modelo || '').trim()).filter(Boolean))];
+  const tecnicos = [...new Set(irmaos.map((o: Livre) => o.tecnico || o.tecnico_producao_2_nome).filter(Boolean))];
 
   // 22/10/2026: os textos da OP (resumo dos serviços, especificações, observações) também aparecem no resumo do lote
   const textos = useMemo(() => textosDasOps(irmaos, (o) => '/' + (String(o.opl || '').match(/\/(\d+)$/) || [])[1]), [irmaos]);
-  const linha = (rot: string, v: any) => (vazio(v) ? null : <div className="acn-ficha-linha"><span>{rot}</span><span>{v}</span></div>);
+  const linha = (rot: string, v: string) => (vazio(v) ? null : <div className="acn-ficha-linha"><span>{rot}</span><span>{v}</span></div>);
   return (
     <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal-box acn-modal-cadastro acn-rlo-jan" role="dialog" aria-label={'Resumo do lote ' + base}>
@@ -130,7 +131,7 @@ export default function ResumoLoteOpl({ base, irmaos: irmaosDaTela, onClose, onC
               <div className="acn-rolagem">
                 <table className="acn-tabela acn-compacta">
                   <thead><tr><th>Código</th><th>Item</th><th className="acn-dir">Qtd. por veículo</th><th className="acn-dir">Qtd. no lote</th></tr></thead>
-                  <tbody>{itensPrincipal.map((i: any, k: number) => (
+                  <tbody>{itensPrincipal.map((i: Livre, k: number) => (
                     <tr key={k}><td>{i.produto_codigo || '—'}</td><td className="acn-texto-longo">{i.nome}{i.descricao ? <span className="acn-fraco"> — {i.descricao}</span> : null}</td>
                       <td className="acn-dir acn-num">{Number(i.quantidade) || 0}</td><td className="acn-dir acn-num acn-forte">{(Number(i.quantidade) || 0) * principal.length}</td></tr>
                   ))}</tbody>

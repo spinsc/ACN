@@ -19,6 +19,7 @@
 import { feriadosDoAno, somarDias } from './InicioModelo';
 import { departamentoPrincipal } from './RhDepartamentos';
 import { horarioDaPessoa, minutosDoRelogio } from './PontoHorario';
+import type { Livre } from './LivreTipos';
 
 /** 8:00 às 17:48 = 588 min, menos 1 h de intervalo. */
 export const JORNADA_MINUTOS_POR_DIA = 528;
@@ -70,16 +71,16 @@ export function diasUteisEntre(ini: string, fim: string, feriados: Set<string>):
   return n;
 }
 
-const num = (v: any): number => (v !== null && v !== undefined && String(v).trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : 0);
-const temValor = (v: any): boolean => v !== null && v !== undefined && String(v).trim() !== '' && Number.isFinite(Number(v));
-const dia = (v: any): string => (v ? String(v).slice(0, 10) : '');
+const num = (v: unknown): number => (v !== null && v !== undefined && String(v).trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : 0);
+const temValor = (v: unknown): boolean => v !== null && v !== undefined && String(v).trim() !== '' && Number.isFinite(Number(v));
+const dia = (v: unknown): string => (v ? String(v).slice(0, 10) : '');
 export const ehTerceiro = (f: any): boolean => f?.tipo_colaborador === 'Terceiro';
 
 /**
  * O custo do MÊS INTEIRO da pessoa e de onde ele veio. `custo: null` = nada cadastrado (a pessoa fica fora do custo da hora).
  * CLT: salário base é obrigatório; sem ele, `null`. Terceiro: "Valor dos serviços"; se estiver vazio e houver salário (cadastro antigo), usa o salário e avisa.
  */
-export function custoMensalDaPessoa(f: any): { custo: number | null; folha: number; beneficios: number; origem: 'folha' | 'servicos' | 'salario_do_terceiro' | 'nenhum' } {
+export function custoMensalDaPessoa(f: Livre): { custo: number | null; folha: number; beneficios: number; origem: 'folha' | 'servicos' | 'salario_do_terceiro' | 'nenhum' } {
   if (ehTerceiro(f)) {
     if (temValor(f.valor_servicos)) return { custo: num(f.valor_servicos), folha: num(f.valor_servicos), beneficios: 0, origem: 'servicos' };
     if (temValor(f.salario)) return { custo: num(f.salario), folha: num(f.salario), beneficios: 0, origem: 'salario_do_terceiro' };
@@ -101,7 +102,7 @@ export type LinhaPessoa = {
 };
 
 /** A pessoa dentro do período: os dias úteis em que esteve na casa, as horas instaladas e o custo na mesma proporção. Fora do período → null. */
-export function linhaDaPessoa(f: any, p: Periodo, feriados: Set<string>, diasUteisDoMes: number): LinhaPessoa | null {
+export function linhaDaPessoa(f: Livre, p: Periodo, feriados: Set<string>, diasUteisDoMes: number): LinhaPessoa | null {
   const adm = dia(f.data_admissao), desl = dia(f.data_desligamento);
   // desligada sem data: não dá para dizer quando saiu, então fica de fora (o relatório avisa quantas)
   const saiu = f.ativo === false || f.status_presenca === 'Desligado';

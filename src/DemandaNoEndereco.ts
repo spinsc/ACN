@@ -15,6 +15,7 @@ import { aoMudarEndereco, enderecoAtual, irParaEndereco } from './EnderecoDoNave
 import { mesmaChave, montarEnderecoDaDemanda, registroDoEndereco } from './Rotas';
 import { tirarEnderecoDeRegistroSemTela } from './OpNoEndereco';
 import { copiarTexto } from './CopiarTexto';
+import type { Livre } from './LivreTipos';
 
 /** O código da demanda que o endereço de agora pede, ou `null` se o endereço não é de demanda. */
 export function chaveDaDemandaNoEndereco(hash: string = enderecoAtual()): string | null {
@@ -47,7 +48,7 @@ export function janelaDaDemandaEstaAberta(id: string): boolean {
  * O gancho da janela da demanda (chamado por `ModalDetalhe`). `demanda` é o que a janela mostra e `aoFechar`, a mesma ação do X. Os dois podem mudar a cada desenho: o gancho guarda a
  * última versão e se prende só ao código da demanda. Demanda sem código não faz nada.
  */
-export function useEnderecoDaDemanda(demanda: any, aoFechar: () => void): void {
+export function useEnderecoDaDemanda(demanda: Livre, aoFechar: () => void): void {
   const demandaRef = useRef(demanda);
   demandaRef.current = demanda;
   const fecharRef = useRef(aoFechar);

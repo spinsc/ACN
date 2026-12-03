@@ -12,6 +12,7 @@
 import { periodoDaViagem, seSobrepoem } from './ViagemConflitos';
 import { statusDaViagem } from './ViagemFluxo';
 import { reservaAtiva, periodoDaReserva } from './ViagemReservas';
+import type { Livre } from './LivreTipos';
 
 // `viagem` OU `reserva`: a barra é de uma viagem ou de uma reserva do veículo
 export type Barra = { viagem?: unknown; reserva?: unknown; de: number; ate: number; faixa: number; deOntem: boolean; paraDepois: boolean };
@@ -48,16 +49,16 @@ function empilhar(barras: Omit<Barra, 'faixa'>[]): { barras: Barra[]; faixas: nu
   return { barras: saida, faixas: Math.max(1, fimDaFaixa.length), conflito };
 }
 
-export function montarAgenda(viagens: any[], frota: any[], inicio: string, dias: number, hoje: string, reservas: any[] = []) {
+export function montarAgenda(viagens: Livre[], frota: Livre[], inicio: string, dias: number, hoje: string, reservas: Livre[] = []) {
   const fim = somarDias(inicio, dias - 1);
   const janela = { de: inicio, ate: fim };
   const visiveis = (viagens || []).filter(v => OCUPAM.includes(statusDaViagem(v))).map(v => ({ v, per: periodoDaViagem(v, hoje) })).filter((x) => x.per && seSobrepoem(x.per, janela));
-  const barraDe = (x: any): Omit<Barra, 'faixa'> => {
+  const barraDe = (x: Livre): Omit<Barra, 'faixa'> => {
     const de = Math.max(0, diferenca(inicio, x.per.de)), ate = Math.min(dias - 1, diferenca(inicio, x.per.ate));
     return { viagem: x.v, de, ate, deOntem: x.per.de < inicio, paraDepois: x.per.ate > fim };
   };
   const reservasVisiveis = (reservas || []).filter(reservaAtiva).map(r => ({ r, per: periodoDaReserva(r) })).filter(x => x.per.de && x.per.ate && seSobrepoem(x.per, janela));
-  const barraDaReserva = (x: any): Omit<Barra, 'faixa'> => {
+  const barraDaReserva = (x: Livre): Omit<Barra, 'faixa'> => {
     const de = Math.max(0, diferenca(inicio, x.per.de)), ate = Math.min(dias - 1, diferenca(inicio, x.per.ate));
     return { reserva: x.r, de, ate, deOntem: x.per.de < inicio, paraDepois: x.per.ate > fim };
   };
@@ -74,9 +75,9 @@ export function montarAgenda(viagens: any[], frota: any[], inicio: string, dias:
   if (semVeiculo.length) { const e = empilhar(semVeiculo); veiculos.push({ chave: 'sem', rotulo: 'Sem veículo definido', ...e, conflito: false }); }
 
   const gente = new Map<string, string>();
-  for (const x of visiveis as any[]) for (const m of Array.isArray(x.v.equipe) ? x.v.equipe : []) gente.set(String(m.id), String(m.nome || '—'));
+  for (const x of visiveis as Livre[]) for (const m of Array.isArray(x.v.equipe) ? x.v.equipe : []) gente.set(String(m.id), String(m.nome || '—'));
   const pessoas: LinhaDaAgenda[] = [...gente.entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([id, nome]) => {
-    const e = empilhar(visiveis.filter((x: any) => (Array.isArray(x.v.equipe) ? x.v.equipe : []).some((m: any) => String(m.id) === id)).map(barraDe));
+    const e = empilhar(visiveis.filter((x: Livre) => (Array.isArray(x.v.equipe) ? x.v.equipe : []).some((m: Livre) => String(m.id) === id)).map(barraDe));
     return { chave: 'p' + id, rotulo: nome, ...e };
   });
 

@@ -15,6 +15,7 @@ import { bancoGeral as supabase } from './banco';
 import { OrigemVendaBadge } from './OrigemVenda';
 import { temSerralheria } from './FluxoEntrega';
 import { hojeISO, diaISO } from './Interface';
+import type { Livre } from './LivreTipos';
 
 const STATUS_PRODUCAO = ['Aguardando Inicio Producao', 'Em Producao', 'Retrabalho', 'Em Retrabalho'];
 const MAX_LINHAS  = 12;   // quantas cabem legíveis numa TV
@@ -28,12 +29,12 @@ const LISTAS = [
 ];
 
 const amanhaISO = () => { const d = new Date(); d.setDate(d.getDate() + 1); return diaISO(d); };
-const fmt = (d: any) => (d ? d.split('-').reverse().join('/') : '—');
-const diasAtraso = (d: any) =>
+const fmt = (d: Livre) => (d ? d.split('-').reverse().join('/') : '—');
+const diasAtraso = (d: unknown) =>
   Math.round((new Date(hojeISO() + 'T12:00').getTime() - new Date(d + 'T12:00').getTime()) / 86400000);
 
 export default function PainelProducaoTV() {
-  const [opls, setOpls]                 = useState<any[]>([]);
+  const [opls, setOpls]                 = useState<Livre[]>([]);
   const [carregando, setCarregando]     = useState(true);
   const [ativa, setAtiva]               = useState('atrasados');
   const [rodando, setRodando]           = useState(false);
@@ -72,7 +73,7 @@ export default function PainelProducaoTV() {
     };
   }, []);
 
-  const entrarTelaCheia = async (e: any) => {
+  const entrarTelaCheia = async (e: Livre) => {
     e.stopPropagation();   // o mesmo clique não pode chegar no "clique para sair"
     try {
       await raizRef.current.requestFullscreen({ navigationUI: 'hide' });
@@ -109,7 +110,7 @@ export default function PainelProducaoTV() {
   // Não impede desligamento por energia do Windows se a política for forçada.
   const [telaLigada, setTelaLigada] = useState<'ativa' | 'sem_suporte' | 'negada' | null>(null);
   useEffect(() => {
-    const wl = (navigator as any).wakeLock;
+    const wl = (navigator).wakeLock;
     if (!wl?.request) { setTelaLigada('sem_suporte'); return; }
     let trava: any = null;
     let desmontado = false;
@@ -179,7 +180,7 @@ export default function PainelProducaoTV() {
   }, [rodando]);
 
   const hoje = hojeISO(), amanha = amanhaISO();
-  const separar = (id: any) => opls.filter(o => {
+  const separar = (id: unknown) => opls.filter(o => {
     const d = o.data_prevista_entrega;
     if (!d) return false;
     if (id === 'atrasados') return d < hoje;
@@ -191,7 +192,7 @@ export default function PainelProducaoTV() {
   const itens     = separar(ativa);
   const mostrados = itens.slice(0, MAX_LINHAS);
   const ocultos   = itens.length - mostrados.length;
-  const responsavelDe = (o: any) => (o.modo_execucao === 'equipe' ? o.equipe_nome : o.responsavel_producao) || null;
+  const responsavelDe = (o: Livre) => (o.modo_execucao === 'equipe' ? o.equipe_nome : o.responsavel_producao) || null;
 
   return (
     <div ref={raizRef} onClick={telaCheia ? sairTelaCheia : undefined}

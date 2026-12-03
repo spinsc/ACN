@@ -11,22 +11,23 @@
 import { bancoLogistica as supabase } from './banco';
 import { STATUS_COTACAO_FRETE } from './FluxoEntrega';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 /** Quantas unidades a OP vendeu (a "quantidade"; no mínimo 1). */
 export const unidadesDaOp = (opl: Opl): number => Math.max(1, Math.floor(Number(opl?.quantidade) || 1));
 
 /** Unidades que já saíram em remessas (as canceladas não contam). */
-export const unidadesEnviadas = (remessas: any[]): number =>
+export const unidadesEnviadas = (remessas: Livre[]): number =>
   (remessas || []).filter(r => !r.cancelada).reduce((s, r) => s + (Number(r.unidades) || 0), 0);
 
 /** Quantas unidades ainda faltam sair. */
-export const saldoDeUnidades = (opl: Opl, remessas: any[]): number => Math.max(0, unidadesDaOp(opl) - unidadesEnviadas(remessas));
+export const saldoDeUnidades = (opl: Opl, remessas: Livre[]): number => Math.max(0, unidadesDaOp(opl) - unidadesEnviadas(remessas));
 
 /** O número da próxima remessa: o maior número já usado (inclusive de remessa cancelada) + 1 — um número nunca é reaproveitado. */
-export const proximoNumeroDeRemessa = (remessas: any[]): number => (remessas || []).reduce((m, r) => Math.max(m, Number(r.numero) || 0), 0) + 1;
+export const proximoNumeroDeRemessa = (remessas: Livre[]): number => (remessas || []).reduce((m, r) => Math.max(m, Number(r.numero) || 0), 0) + 1;
 
 /** "Enviadas 2 de 5 unidades (1 remessa) — faltam 3". Vazio quando a OP não teve nenhuma remessa. */
-export function resumoDeRemessas(opl: Opl, remessas: any[]): string {
+export function resumoDeRemessas(opl: Opl, remessas: Livre[]): string {
   const ativas = (remessas || []).filter(r => !r.cancelada);
   if (!ativas.length) return '';
   const total = unidadesDaOp(opl), env = unidadesEnviadas(ativas), falta = Math.max(0, total - env);
@@ -34,7 +35,7 @@ export function resumoDeRemessas(opl: Opl, remessas: any[]): string {
 }
 
 /** Junta os seriais já gravados na OP com os de uma remessa SEM repetir serial: gravar de novo a mesma remessa (janela que ficou aberta, tentativa repetida) não duplica linha. */
-export function mesclarSeriais(atuais: any[], novos: any[]): { produto: string; serial: string }[] {
+export function mesclarSeriais(atuais: any[], novos: Livre[]): { produto: string; serial: string }[] {
   const lista = (atuais || []).map(x => ({ produto: String(x?.produto || ''), serial: String(x?.serial || '') }));
   const tem = new Set(lista.map(x => x.serial.trim().toLowerCase()).filter(Boolean));
   for (const n of novos || []) {
@@ -46,7 +47,7 @@ export function mesclarSeriais(atuais: any[], novos: any[]): { produto: string; 
 }
 
 /** Tira da lista da OP os seriais de uma remessa cancelada (as unidades voltam ao saldo e podem ser digitadas de novo na próxima). */
-export function tirarSeriais(atuais: any[], retirar: any[]): { produto: string; serial: string }[] {
+export function tirarSeriais(atuais: Livre[], retirar: Livre[]): { produto: string; serial: string }[] {
   const sai = new Set((retirar || []).map(x => String(x?.serial || '').trim().toLowerCase()).filter(Boolean));
   return (atuais || []).filter(x => !sai.has(String(x?.serial || '').trim().toLowerCase())).map(x => ({ produto: String(x?.produto || ''), serial: String(x?.serial || '') }));
 }
@@ -86,20 +87,20 @@ export function itensEscolhiveisDaBom(opl: Opl): { chave: string; item_id: strin
 }
 
 /** Quantidade "por kit" digitada: inteiro maior que zero. Vazio ou zero = não falta; texto ou fração = inválido (devolve NaN para a tela recusar). */
-export function porKitDigitado(v: any): number {
+export function porKitDigitado(v: unknown): number {
   const t = String(v ?? '').trim().replace(',', '.'); if (t === '') return 0;
   const n = Number(t); return Number.isInteger(n) && n >= 0 ? n : NaN;
 }
 
 /** Transforma as linhas da janela em itens faltando da remessa (só as com quantidade maior que zero). `kits` = unidades da remessa. */
-export function montarFaltando(linhas: any[], kits: number): ItemFaltando[] {
+export function montarFaltando(linhas: Livre[], kits: number): ItemFaltando[] {
   return (linhas || []).map(l => ({ l, por: porKitDigitado(l?.por_kit) })).filter(x => x.por > 0).map(({ l, por }) => ({
     item_id: l.item_id ? String(l.item_id) : null, nome: String(l.nome || '').trim(), codigo: l.codigo ? String(l.codigo) : null, por_kit: por, unidades: por * Math.max(0, Math.floor(Number(kits) || 0)),
   }));
 }
 
 /** O que a janela precisa recusar nas linhas de "faltando": item sem nome, quantidade inválida, o mesmo item duas vezes. Vazio = pode gravar. */
-export function erroDoFaltando(linhas: any[]): string {
+export function erroDoFaltando(linhas: Livre[]): string {
   const nomes = new Set<string>();
   for (const l of linhas || []) {
     const nome = String(l?.nome || '').trim();
@@ -114,7 +115,7 @@ export function erroDoFaltando(linhas: any[]): string {
 }
 
 /** Os itens faltando de uma remessa, sempre como lista (a coluna é jsonb; remessa antiga não tem). */
-export const faltandoDaRemessa = (r: any): ItemFaltando[] => (Array.isArray(r?.faltando) ? r.faltando : []);
+export const faltandoDaRemessa = (r: Livre): ItemFaltando[] => (Array.isArray(r?.faltando) ? r.faltando : []);
 
 /** "2 × Cabo USB (1 por kit), 1 × Manual" — o texto de "faltam: …". Vazio quando nada falta. */
 export function textoDoQueFalta(itens: ItemFaltando[]): string {
@@ -132,7 +133,7 @@ export function erroDaDataDeEnvio(iso: string, hoje: string): string {
 }
 
 /** O dia da remessa: o informado ao embalar; remessa anterior à coluna usa o dia em que foi criada. */
-export const dataDaRemessa = (r: any): string => String(r?.data_envio || r?.criado_em || '').slice(0, 10);
+export const dataDaRemessa = (r: Livre): string => String(r?.data_envio || r?.criado_em || '').slice(0, 10);
 
 // ── Complemento (E2) e OP que só sai da fila com tudo completo (E3) — envio parcial com kit incompleto, 03/11/2026 ──────────────────────────────────────────────
 // O pendente de uma remessa = o que ficou faltando nela (`faltando`) menos o que os complementos NÃO cancelados já levaram. Nada é apagado: complemento errado é cancelado e o pendente volta.
@@ -140,10 +141,10 @@ export const dataDaRemessa = (r: any): string => String(r?.data_envio || r?.cria
 export type PendenteDaRemessa = ItemFaltando & { remessa_id: string; remessa_numero: number };
 
 /** A chave que identifica um item entre a remessa e o complemento: o código do cadastro, ou o nome sem caixa quando o item foi digitado à mão. */
-export const chaveDoItemFaltando = (i: any): string => (i?.item_id ? String(i.item_id) : String(i?.nome || '').trim().toLowerCase());
+export const chaveDoItemFaltando = (i: Livre): string => (i?.item_id ? String(i.item_id) : String(i?.nome || '').trim().toLowerCase());
 
 /** O que ainda falta enviar de UMA remessa (só os itens com saldo maior que zero). */
-export function pendenteDaRemessa(remessa: any, complementos: any[]): PendenteDaRemessa[] {
+export function pendenteDaRemessa(remessa: any, complementos: Livre[]): PendenteDaRemessa[] {
   if (!remessa || remessa.cancelada) return [];
   const enviado = new Map<string, number>();
   for (const c of complementos || []) {
@@ -156,7 +157,7 @@ export function pendenteDaRemessa(remessa: any, complementos: any[]): PendenteDa
 }
 
 /** O que ainda falta enviar da OP inteira (todas as remessas ativas). Vazio = a OP está completa. */
-export const pendenteDaOp = (remessas: any[], complementos: any[]): PendenteDaRemessa[] =>
+export const pendenteDaOp = (remessas: Livre[], complementos: Livre[]): PendenteDaRemessa[] =>
   (remessas || []).filter(r => !r.cancelada).flatMap(r => pendenteDaRemessa(r, complementos));
 
 /** "Remessa 1: 25 × Cabo USB; Remessa 2: 23 × Manual" — para o selo "Falta enviar: …" e para os recados. */
@@ -167,7 +168,7 @@ export function textoDoPendente(pend: PendenteDaRemessa[]): string {
 }
 
 /** Há quantos dias o pendente existe: do dia da remessa mais antiga que ainda tem item por enviar até hoje (`hoje` = hojeISO()). */
-export function diasComPendencia(remessas: any[], pend: PendenteDaRemessa[], hoje: string): number {
+export function diasComPendencia(remessas: Livre[], pend: PendenteDaRemessa[], hoje: string): number {
   const nums = new Set((pend || []).map(p => p.remessa_id));
   const dias = (remessas || []).filter(r => nums.has(String(r.id))).map(r => dataDaRemessa(r)).filter(Boolean).sort();
   if (!dias.length) return 0;
@@ -179,7 +180,7 @@ export function diasComPendencia(remessas: any[], pend: PendenteDaRemessa[], hoj
 export const PRAZO_PENDENCIA_ENVIO_DIAS = 7;
 
 /** O que a janela de complemento precisa recusar: nada marcado, quantidade inválida ou acima do pendente. `linhas` = [{ chave, nome, enviar }]; `pendentes` = o pendente da remessa escolhida. Vazio = pode gravar. */
-export function erroDoComplemento(linhas: any[], pendentes: PendenteDaRemessa[]): string {
+export function erroDoComplemento(linhas: Livre[], pendentes: PendenteDaRemessa[]): string {
   const falta = new Map((pendentes || []).map(p => [chaveDoItemFaltando(p), p.unidades]));
   let algum = false;
   for (const l of linhas || []) {
@@ -193,19 +194,19 @@ export function erroDoComplemento(linhas: any[], pendentes: PendenteDaRemessa[])
 }
 
 /** Os itens que saem num complemento, no formato gravado. */
-export const itensDoComplemento = (linhas: any[]): { item_id: string | null; nome: string; codigo: string | null; unidades: number }[] =>
+export const itensDoComplemento = (linhas: Livre[]): { item_id: string | null; nome: string; codigo: string | null; unidades: number }[] =>
   (linhas || []).map(l => ({ l, n: Number(String(l?.enviar ?? '').trim().replace(',', '.')) })).filter(x => Number.isInteger(x.n) && x.n > 0)
     .map(({ l, n }) => ({ item_id: l.item_id ? String(l.item_id) : null, nome: String(l.nome || ''), codigo: l.codigo ? String(l.codigo) : null, unidades: n }));
 
 /** Lê os complementos NÃO cancelados de uma OP. Leitura recusada devolve o motivo: ninguém pode tratar "não li" como "não há complemento". */
-export async function lerComplementos(oplId: string): Promise<{ complementos: any[]; erro: string | null }> {
+export async function lerComplementos(oplId: string): Promise<{ complementos: Livre[]; erro: string | null }> {
   const { data, error } = await supabase.from('op_remessa_complementos').select('*').eq('opl_id', oplId).order('criado_em');
   return { complementos: data || [], erro: error ? error.message : (data ? null : 'sem resposta') };
 }
 
 /** Complementos ativos de várias OPs de uma vez (a fila mostra "Falta enviar: …"). */
-export async function lerComplementosAtivosDe(oplIds: string[]): Promise<{ porOp: Map<string, any[]>; erro: string | null }> {
-  const porOp = new Map<string, any[]>();
+export async function lerComplementosAtivosDe(oplIds: string[]): Promise<{ porOp: Map<string, Livre[]>; erro: string | null }> {
+  const porOp = new Map<string, Livre[]>();
   if (!oplIds.length) return { porOp, erro: null };
   const { data, error } = await supabase.from('op_remessa_complementos').select('*').in('opl_id', oplIds).eq('cancelado', false).order('criado_em');
   if (error || !data) return { porOp, erro: error ? error.message : 'sem resposta' };
@@ -214,14 +215,14 @@ export async function lerComplementosAtivosDe(oplIds: string[]): Promise<{ porOp
 }
 
 /** Lê as remessas da OP (todas, inclusive canceladas — o número da próxima depende delas). Se a leitura falhar, devolve o motivo: quem chama não pode fingir que "não há remessa". */
-export async function lerRemessas(oplId: string): Promise<{ remessas: any[]; erro: string | null }> {
+export async function lerRemessas(oplId: string): Promise<{ remessas: Livre[]; erro: string | null }> {
   const { data, error } = await supabase.from('op_remessas').select('*').eq('opl_id', oplId).order('numero');
   return { remessas: data || [], erro: error ? error.message : (data ? null : 'sem resposta') };
 }
 
 /** Remessas ativas de várias OPs de uma vez (a fila do Almoxarifado mostra "enviadas 2 de 5" em cada linha). */
-export async function lerRemessasAtivasDe(oplIds: string[]): Promise<{ porOp: Map<string, any[]>; erro: string | null }> {
-  const porOp = new Map<string, any[]>();
+export async function lerRemessasAtivasDe(oplIds: string[]): Promise<{ porOp: Map<string, Livre[]>; erro: string | null }> {
+  const porOp = new Map<string, Livre[]>();
   if (!oplIds.length) return { porOp, erro: null };
   const { data, error } = await supabase.from('op_remessas').select('*').in('opl_id', oplIds).eq('cancelada', false).order('numero');
   if (error || !data) return { porOp, erro: error ? error.message : 'sem resposta' };

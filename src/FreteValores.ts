@@ -10,6 +10,7 @@
 // V4b (26/11/2026): só as telas que LEEM passaram por aqui. As colunas antigas ainda guardam o dinheiro até a V4d; enquanto isso, quem grava
 // a partir de uma leitura (escolher a cotação vencedora, por exemplo) confere se o valor veio, para nunca gravar nulo por cima do valor de verdade (`valorDaCotacaoOuNulo`).
 import { bancoDinamico as supabase } from './banco';
+import type { Livre } from './LivreTipos';
 
 /** Frase para quem tentou gravar a partir de um valor que a sua conta não vê (ou cuja leitura falhou). */
 export const AVISO_SEM_VALOR_DO_FRETE = 'Esta ação usa o valor da cotação, e a sua conta não o vê (ou a leitura falhou). Peça a quem tem a permissão "Ver valores".';
@@ -22,19 +23,19 @@ const FATURAMENTO: Tabela = { tabela: 'pcp_pedidos_faturamento_valores', chave: 
 
 /** Lê as linhas de valor de uma lista de registros (por id), em blocos. `todos` lê a tabela inteira de uma vez (listas completas). */
 async function lerLinhas(t: Tabela, ids: string[], todos = false) {
-  const mapa = new Map<string, any>();
+  const mapa = new Map<string, Livre>();
   const colunas = [t.chave, ...t.campos].join(',');
   if (todos) {
     const { data, error } = await supabase.from(t.tabela).select(colunas).limit(10000);
     if (error) return { mapa, erro: error.message || 'sem resposta' };
-    for (const l of (data || []) as any[]) mapa.set(String(l[t.chave]), l);
+    for (const l of (data || []) as Livre[]) mapa.set(String(l[t.chave]), l);
     return { mapa, erro: '' };
   }
   const unicos = [...new Set((ids || []).filter(Boolean).map(String))];
   for (let i = 0; i < unicos.length; i += 150) {
     const { data, error } = await supabase.from(t.tabela).select(colunas).in(t.chave, unicos.slice(i, i + 150));
     if (error) return { mapa, erro: error.message || 'sem resposta' };
-    for (const l of (data || []) as any[]) mapa.set(String(l[t.chave]), l);
+    for (const l of (data || []) as Livre[]) mapa.set(String(l[t.chave]), l);
   }
   return { mapa, erro: '' };
 }
@@ -47,7 +48,7 @@ function comValores(t: Tabela, linha: any, guardada: any) {
   return novo;
 }
 
-async function anexar(t: Tabela, lista: any[], todos = false) {
+async function anexar(t: Tabela, lista: Livre[], todos = false) {
   const linhas = lista || [];
   const temCampo = linhas.some(l => l && t.campos.some(c => c in l));
   if (!linhas.length || !temCampo) return { linhas, erro: '' };
@@ -63,7 +64,7 @@ export async function anexarValoresDosFretes(fretes: any[]) {
 }
 
 /** Um frete (ou nenhum). */
-export async function anexarValoresDoFrete(frete: any) {
+export async function anexarValoresDoFrete(frete: unknown) {
   if (!frete) return { frete, erro: '' };
   const r = await anexarValoresDosFretes([frete]);
   return { frete: r.fretes[0], erro: r.erro };
@@ -76,7 +77,7 @@ export async function anexarValoresDasCotacoesDeFrete(cotacoes: any[]) {
 }
 
 /** Aprovações de frete (`pcp_aprovacoes_fretes`): `valor_no_momento`. */
-export async function anexarValoresDasAprovacoesDeFrete(aprovacoes: any[]) {
+export async function anexarValoresDasAprovacoesDeFrete(aprovacoes: Livre[]) {
   const r = await anexar(APROVACAO, aprovacoes);
   return { aprovacoes: r.linhas, erro: r.erro };
 }
@@ -88,7 +89,7 @@ export async function anexarValoresDoFaturamento(linhas: any[], todos = false) {
 }
 
 /** O valor de uma cotação de frete para quem vai GRAVAR a partir dele; `null` se a conta não o vê (quem chama para e mostra `AVISO_SEM_VALOR_DO_FRETE`). */
-export function valorDaCotacaoOuNulo(cotacao: any): number | null {
+export function valorDaCotacaoOuNulo(cotacao: Livre): number | null {
   const v = cotacao?.valor;
   if (v == null || v === '') return null;
   const n = Number(v);

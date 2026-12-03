@@ -16,18 +16,19 @@ import {
   itensConjunto, vendaTemConjunto, linhasParaEstrutura, completarItensPeloNome, itensInclusos, podarRespostas, regrasDoVeiculo, avaliarRegras, valorSalvo,
 } from './ConfigEstrutura';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
-const num = (v: any) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
-const chaveLinha = (l: any) => l?.item_id || `txt:${l?.nome}`;
+const num = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+const chaveLinha = (l: Livre) => l?.item_id || `txt:${l?.nome}`;
 // BOM em pai e filho (29/10/2026): o mesmo material sob pais diferentes são linhas diferentes
-const chaveComPai = (l: any) => `${l?.pai_item_id || ''}|${chaveLinha(l)}`;
+const chaveComPai = (l: Livre) => `${l?.pai_item_id || ''}|${chaveLinha(l)}`;
 
 /**
  * Lê o que o cálculo da estrutura precisa para uma OP: perguntas, material por item, regras do veículo. Lança erro se uma leitura falhar — o chamador mostra a
  * falha, porque cálculo com leitura faltando daria um material incompleto que parece certo.
  * Devolve `aplicavel: false` quando a estrutura não se aplica (sem veículo do catálogo, ou venda sem Conjunto Elétrico).
  */
-export async function lerBaseDaEstrutura(opl: any) {
+export async function lerBaseDaEstrutura(opl: Livre) {
   // linha vendida sem o vínculo com o cadastro é procurada pelo nome (OP A1741.2610, 27/10/2026: a venda tinha o Conjunto Elétrico escrito e a estrutura dizia que não)
   const vendidos0 = await completarItensPeloNome(opl?.itens_vendidos || []);
   const conj = await itensConjunto();
@@ -45,7 +46,7 @@ export async function lerBaseDaEstrutura(opl: any) {
   // (visto nas OPs do lote 1673.2609, 29/09/2026)
   const { data: cats, error: erroCats } = (idsVendidos.length
     ? await supabase.from('cadastro_itens').select('id,categoria').in('id', idsVendidos)
-    : { data: [], error: null }) as { data: any[] | null; error: any };
+    : { data: [], error: null }) as { data: Livre[] | null; error: Livre };
   if (erroCats) throw new Error(erroCats.message);
   const genericos = new Set((cats || []).filter((c) => String(c.categoria || '').trim().toUpperCase() === 'GENERICO').map((c) => String(c.id)));
   const idsParaEstrutura = idsVendidos.filter((id: string) => !conj.some((c) => c.id === id) && !genericos.has(String(id)));
@@ -71,7 +72,7 @@ export async function respostasSalvasDaOp(oplId: string) {
 }
 
 /** O cálculo puro: com a base lida e um conjunto de respostas, devolve as respostas que valem, as regras aplicadas e o material. */
-export function calcularDaEstrutura(base: any, salvas: Record<string, string>) {
+export function calcularDaEstrutura(base: Livre, salvas: Record<string, string>) {
   const auto = respostasAutomaticas(base.perguntas, base.idsVendidos);
   const respostas: Record<string, string> = { ...auto, ...(salvas || {}) };
   // podadas: resposta a pergunta "filha" cuja resposta-pai foi trocada não vale, senão o material dela entraria
@@ -84,13 +85,13 @@ export function calcularDaEstrutura(base: any, salvas: Record<string, string>) {
 }
 
 /** BOM em pai e filho (29/10/2026): o Conjunto Elétrico da venda (pai do que nenhum item reivindica) e o nome de cada item vendido, para as linhas filhas saberem de quem são. */
-export function paisDaVenda(base: any) {
+export function paisDaVenda(base: Livre) {
   const conj = base?.conj || [];
   const idsVendidos = (base?.idsVendidos || []).map(String);
-  const conjuntoId = (conj.find((c: any) => idsVendidos.includes(String(c.id))) || conj[0])?.id;
+  const conjuntoId = (conj.find((c: Livre) => idsVendidos.includes(String(c.id))) || conj[0])?.id;
   const nomesPai: Record<string, string> = {};
-  conj.forEach((c: any) => { nomesPai[String(c.id)] = c.nome; });
-  (base?.vendidos || []).forEach((v: any) => { if (v?.item_id && v?.nome) nomesPai[String(v.item_id)] = v.nome; });
+  conj.forEach((c: Livre) => { nomesPai[String(c.id)] = c.nome; });
+  (base?.vendidos || []).forEach((v: Livre) => { if (v?.item_id && v?.nome) nomesPai[String(v.item_id)] = v.nome; });
   return { conjuntoId, nomesPai };
 }
 
@@ -99,9 +100,9 @@ export function paisDaVenda(base: any) {
 export type DiferencaDeMaterial = { item_id: string | null; nome: string; codigo: string; unidade: string; antes: number; depois: number; delta: number; pai_item_id?: string; pai_nome?: string };
 
 /** O que mudou entre o material calculado antes e depois: só os itens cuja quantidade é diferente. */
-export function diferencaDeMaterial(antes: any[], depois: any[]): DiferencaDeMaterial[] {
+export function diferencaDeMaterial(antes: Livre[], depois: Livre[]): DiferencaDeMaterial[] {
   const mapa = new Map<string, any>();
-  const somar = (lista: any[], campo: 'antes' | 'depois') => (lista || []).forEach(l => {
+  const somar = (lista: Livre[], campo: 'antes' | 'depois') => (lista || []).forEach(l => {
     const k = chaveComPai(l);
     const x = mapa.get(k) || { item_id: l.item_id || null, nome: l.nome, codigo: l.codigo || '', unidade: l.unidade || 'UN', antes: 0, depois: 0, ...(l.pai_item_id ? { pai_item_id: l.pai_item_id, pai_nome: l.pai_nome || '' } : {}) };
     x[campo] += num(l.quantidade);
@@ -126,7 +127,7 @@ export function textoDaDiferenca(dif: DiferencaDeMaterial[]) {
  * Aplica a diferença numa BOM. Tira só até o que a BOM tem (se a Engenharia já tirou a linha à mão, não inventa saldo negativo) e devolve em `naoAchou` o que
  * não foi encontrado para tirar — quem chama avisa, porque a BOM fugiu do que o cálculo esperava.
  */
-export function aplicarDiferencaNaBom(bom: any[], dif: DiferencaDeMaterial[], nomeConjunto = 'CONJUNTO ELÉTRICO') {
+export function aplicarDiferencaNaBom(bom: Livre[], dif: DiferencaDeMaterial[], nomeConjunto = 'CONJUNTO ELÉTRICO') {
   const linhas = (bom || []).map(l => ({ ...l }));
   const naoAchou: DiferencaDeMaterial[] = [];
   for (const d of dif) {
@@ -167,7 +168,7 @@ export function avisoDoQueNaoFoiTirado(naoAchou: DiferencaDeMaterial[]) {
 export const STATUS_ANTES_DO_ALMOX = ['Em Espera Engenharia', 'Devolvida para Engenharia', 'Em Analise Engenharia', 'Em Espera PCP', 'Devolvida Comercial'];
 
 /** Para cada OP: `pode` trocar a resposta agora, e `motivo` quando não. Lança erro se a leitura das reservas falhar (não presume "sem reserva"). */
-export async function situacaoParaTrocarResposta(ops: any[]) {
+export async function situacaoParaTrocarResposta(ops: Livre[]) {
   const ids = [...new Set((ops || []).map(o => o?.id).filter(Boolean).map(String))];
   const comReserva = new Set<string>();
   for (let i = 0; i < ids.length; i += 100) {

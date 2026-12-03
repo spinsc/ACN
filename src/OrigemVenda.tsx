@@ -14,6 +14,7 @@ import React from 'react';
 import Icone from './Icone';
 import { mdiBank, mdiHandshakeOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export type OrigemVenda = 'licitacao' | 'venda_direta';
 
@@ -24,10 +25,10 @@ export const ORIGENS: { valor: OrigemVenda; label: string; emoji: string; icone:
   { valor: 'venda_direta', label: 'Venda direta', emoji: '🤝', icone: mdiHandshakeOutline, cor: '#1e3a8a', fundo: '#bfdbfe' },
 ];
 
-export const origemInfo = (v: any) => ORIGENS.find(o => o.valor === v) || null;
+export const origemInfo = (v: unknown) => ORIGENS.find(o => o.valor === v) || null;
 
 /** Origem de uma OP criada a partir de uma oportunidade do CRM. */
-export const origemDeOportunidade = (op: any): OrigemVenda =>
+export const origemDeOportunidade = (op: Livre): OrigemVenda =>
   op?.funil === 'licitacao' ? 'licitacao' : 'venda_direta';
 
 /** Quem pode definir/trocar a origem de uma OP já criada. */
@@ -37,7 +38,7 @@ export function podeEditarOrigem(usuario: UsuarioLogado): boolean {
 }
 
 /** Etiqueta. `tamanho="tv"` é a versão grande do Painel de Produção. */
-export function OrigemVendaBadge({ origem, tamanho = 'normal', ocultarSemOrigem = false }: { origem: any; tamanho?: 'normal' | 'tv'; ocultarSemOrigem?: boolean }) {
+export function OrigemVendaBadge({ origem, tamanho = 'normal', ocultarSemOrigem = false }: { origem: unknown; tamanho?: 'normal' | 'tv'; ocultarSemOrigem?: boolean }) {
   const info = origemInfo(origem);
   const tv = tamanho === 'tv';
   if (!info && ocultarSemOrigem) return null;

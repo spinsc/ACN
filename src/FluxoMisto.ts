@@ -3,6 +3,7 @@
 // é só como a OP NASCE. "misto" é um valor só da tela: nenhuma OP o grava. Este módulo é a regra pura (sem tela), para testar sem navegador.
 import { FLUXOS, soEnvio, terminaEmEnvio, fluxoLabel, fluxoEfetivo } from './FluxoEntrega';
 import { exigeEnderecoCompleto, enderecoQueFalta } from './EnderecoEntrega';
+import type { Livre } from './LivreTipos';
 
 /** Valor da opção "Misto" no campo Fluxo de Entrega da Nova OP. Só existe na tela. */
 export const FLUXO_MISTO = 'misto';
@@ -13,16 +14,16 @@ export const CAMPOS_DESTINO = ['destino_cidade', 'destino_uf', 'destino_cep', 'd
 export type DestinoDoGrupo = Record<typeof CAMPOS_DESTINO[number], string> & { frete_responsavel: string };
 export const destinoVazio = (): DestinoDoGrupo => ({ ...Object.fromEntries(CAMPOS_DESTINO.map(c => [c, ''])), frete_responsavel: '' } as any);
 
-const limpo = (v: any) => String(v ?? '').trim();
+const limpo = (v: unknown) => String(v ?? '').trim();
 const LETRA = (i: number) => String.fromCharCode(65 + (i % 26));
 
 /** Unidade que sai daqui sem passar pela produção (envio de material ou envio para adaptação de terceiro): não tem chassi, placa, M.O. nem serviço de terceiro. */
 export const grupoEhDeEnvio = (g: any): boolean => !!g?.fluxo && soEnvio(g.fluxo);
 /** O grupo termina com a mercadoria saindo daqui (envio, ou serralheria com envio): precisa de frete. */
-export const grupoPrecisaFrete = (g: any): boolean => !!g?.fluxo && terminaEmEnvio(g.fluxo);
+export const grupoPrecisaFrete = (g: Livre): boolean => !!g?.fluxo && terminaEmEnvio(g.fluxo);
 
 /** Tem pelo menos um grupo de envio E um de adaptação/fabricação? (só então o lote é de fato "misto" em fluxo) */
-export function temFluxosDiferentes(grupos: any[]): boolean {
+export function temFluxosDiferentes(grupos: Livre[]): boolean {
   const distintos = new Set((grupos || []).map(g => g?.fluxo || ''));
   return distintos.size > 1;
 }
@@ -34,7 +35,7 @@ export function temFluxosDiferentes(grupos: any[]): boolean {
  *  • grupo que termina em envio informa quem paga o frete (CIF ou FOB);
  *  • envio de material com CIF exige o endereço completo (a mesma regra de EnderecoEntrega.ts).
  */
-export function validarFluxosDosGrupos(grupos: any[], quantidade: number): string | null {
+export function validarFluxosDosGrupos(grupos: Livre[], quantidade: number): string | null {
   if (!(quantidade >= 2)) return 'O fluxo misto precisa de 2 ou mais unidades: com uma só, escolha o fluxo dela direto.';
   for (let i = 0; i < grupos.length; i++) {
     const g = grupos[i]; const L = LETRA(i);
@@ -52,7 +53,7 @@ export function validarFluxosDosGrupos(grupos: any[], quantidade: number): strin
 }
 
 /** "Grupo A: Adaptação na matriz (6) · Grupo B: Envio de material (4)", para a confirmação e o aviso final. */
-export function resumoDosFluxos(grupos: any[]): string {
+export function resumoDosFluxos(grupos: Livre[]): string {
   return (grupos || []).map((g, i) => `Grupo ${LETRA(i)}: ${fluxoLabel(g?.fluxo)} (${Number(g?.qtd) || 0})`).join(' · ');
 }
 
@@ -63,10 +64,10 @@ export function resumoDosFluxos(grupos: any[]): string {
  *  • grupo de envio sem produção: sem chassi, placa, data de chegada, fotos de entrada, M.O. e serviço de terceiro (o modelo do veículo fica: o kit é para aquele carro).
  * Grupo sem fluxo (venda comum) devolve o molde como veio.
  */
-export function ajustarOpPeloFluxoDoGrupo(payload: any, grupo: any, formatarCep: (v: any) => any = (v: any) => v || null): any {
+export function ajustarOpPeloFluxoDoGrupo(payload: Livre, grupo: Livre, formatarCep: (v: unknown) => unknown = (v: unknown) => v || null): Livre {
   const fluxo = grupo?.fluxo;
   if (!fluxo) return payload;
-  const out: any = { ...payload, fluxo_entrega: fluxo };
+  const out: Livre = { ...payload, fluxo_entrega: fluxo };
   if (terminaEmEnvio(fluxo)) {
     const d = grupo?.destino || {};
     for (const c of CAMPOS_DESTINO) out[c] = limpo(d[c]) || null;
@@ -91,13 +92,13 @@ export function ajustarOpPeloFluxoDoGrupo(payload: any, grupo: any, formatarCep:
 /** O fluxo que vale de fato para a OP (o tipo "Venda para Envio" já diz que é envio de material). Vazio = OP anterior à regra do fluxo. */
 export const fluxoDaOp = (o: any): string => fluxoEfetivo(o?.tipo_projeto, o?.fluxo_entrega) || '';
 /** A unidade sai daqui sem passar pela produção (envio de material ou envio para adaptação de terceiro): não tem chassi nem placa. */
-export const ehUnidadeDeEnvio = (o: any): boolean => !!fluxoDaOp(o) && soEnvio(fluxoDaOp(o));
+export const ehUnidadeDeEnvio = (o: unknown): boolean => !!fluxoDaOp(o) && soEnvio(fluxoDaOp(o));
 
 /** A unidade tem um fluxo conhecido e passa pela produção (adaptação ou fabricação). Unidade SEM fluxo é de antes da regra e não conta como produção: lote antigo não vira "misto". */
-export const ehUnidadeDeProducao = (o: any): boolean => !!fluxoDaOp(o) && !soEnvio(fluxoDaOp(o));
+export const ehUnidadeDeProducao = (o: unknown): boolean => !!fluxoDaOp(o) && !soEnvio(fluxoDaOp(o));
 
 /** O lote tem unidades de envio E unidades que passam pela produção? É o caso em que "o lote inteiro" deixa de ser uma coisa só. */
-export function loteTemEnvioEProducao(unidades: any[]): boolean {
+export function loteTemEnvioEProducao(unidades: Livre[]): boolean {
   const u = unidades || [];
   return u.some(ehUnidadeDeEnvio) && u.some(ehUnidadeDeProducao);
 }
@@ -106,7 +107,7 @@ export function loteTemEnvioEProducao(unidades: any[]): boolean {
  * Quantas unidades há em cada fluxo (efetivo). `misto` = pelo menos DOIS fluxos conhecidos no lote (unidade sem fluxo, de antes da regra, não conta como um fluxo à parte: o lote
  * antigo 1560.2608, com unidades sem fluxo e outras de envio, não vira "misto"). `texto`: "6 Adaptação na matriz · 4 Envio de material".
  */
-export function resumoDosFluxosDoLote(unidades: any[]): { misto: boolean; partes: { fluxo: string; rotulo: string; n: number }[]; texto: string } {
+export function resumoDosFluxosDoLote(unidades: Livre[]): { misto: boolean; partes: { fluxo: string; rotulo: string; n: number }[]; texto: string } {
   const contagem = new Map<string, number>();
   (unidades || []).forEach(o => { const f = fluxoDaOp(o); contagem.set(f, (contagem.get(f) || 0) + 1); });
   const partes = [...contagem.entries()].map(([fluxo, n]) => ({ fluxo, rotulo: fluxo ? fluxoLabel(fluxo) : 'Não classificado', n })).sort((a, b) => b.n - a.n);
@@ -118,7 +119,7 @@ export function resumoDosFluxosDoLote(unidades: any[]): { misto: boolean; partes
  * Nesse lote cada unidade já guarda o SEU valor (a venda foi dividida na criação), então a conta de comissão não pode dividir de novo "o valor do lote repetido"
  * (OpLotes.ts). Um lote antigo com unidades de envio e outras (como o 1560.2608, com M.O. 0 em todas) NÃO bate nessa assinatura e continua como estava.
  */
-export function loteNasceuDoFluxoMisto(unidades: any[]): boolean {
+export function loteNasceuDoFluxoMisto(unidades: Livre[]): boolean {
   const u = unidades || [];
   if (!loteTemEnvioEProducao(u)) return false;
   return u.filter(ehUnidadeDeEnvio).every(o => o.valor_mao_de_obra == null);
@@ -139,7 +140,7 @@ export const CAMPOS_QUE_DEPENDEM_DO_FLUXO = new Set([
  *  • sem `fluxoAlvo` (a tela do lote não sabe de quem se trata) eles NÃO vão para ninguém e a tela diz como escolher.
  * Lote de um fluxo só: devolve os campos como vieram, para todas (comportamento de sempre).
  */
-export function camposQueChegamNaUnidade(campos: string[], unidade: any, todas: any[], fluxoAlvo: string | null | undefined): { aplicar: string[]; deixou: string[] } {
+export function camposQueChegamNaUnidade(campos: string[], unidade: unknown, todas: Livre[], fluxoAlvo: string | null | undefined): { aplicar: string[]; deixou: string[] } {
   if (!resumoDosFluxosDoLote(todas).misto) return { aplicar: campos, deixou: [] };
   const aplicar: string[] = [], deixou: string[] = [];
   for (const k of campos) {

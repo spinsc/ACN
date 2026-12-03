@@ -10,11 +10,12 @@
 import { bancoViagens as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export type SituacaoDaVerba = 'sem_verba' | 'a_liberar' | 'mudou' | 'liberada';
 
-const centavos = (n: any) => Math.round((Number(n) || 0) * 100);
-const fmt = (n: any) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const centavos = (n: unknown) => Math.round((Number(n) || 0) * 100);
+const fmt = (n: unknown) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 export function situacaoDaVerba(v: any): SituacaoDaVerba {
   if (!(Number(v?.verba_total) > 0)) return 'sem_verba';
@@ -33,7 +34,7 @@ export function faltaDaVerba(v: unknown): string {
 }
 
 /** A frase de cada situação, para a janela da viagem e para a fila do Financeiro. */
-export function textoDaVerba(v: any): string {
+export function textoDaVerba(v: Livre): string {
   const s = situacaoDaVerba(v);
   if (s === 'sem_verba') return 'Informar a verba total e liberar';
   if (s === 'a_liberar') return `Liberar a verba de ${fmt(v.verba_total)}`;
@@ -45,7 +46,7 @@ export function textoDaVerba(v: any): string {
  * Libera a verba da viagem GRAVADA no banco (`v` é a linha como ela está lá, não o formulário): só vale se a viagem ainda está na mesma coluna e com a mesma verba total (duas pessoas
  * não liberam duas vezes, e o valor liberado é o que o Financeiro viu). Deixa a linha no histórico da viagem e na auditoria.
  */
-export async function liberarVerba(v: any, usuario: UsuarioLogado): Promise<{ erro: string }> {
+export async function liberarVerba(v: Livre, usuario: UsuarioLogado): Promise<{ erro: string }> {
   const s = situacaoDaVerba(v);
   if (!['provisionamento', 'aprovada'].includes(String(v?.status))) return { erro: 'Não foi possível liberar a verba: só se libera a verba de uma viagem em Provisionamento.' };
   if (s === 'sem_verba') return { erro: 'Não foi possível liberar a verba: informe a verba total e salve a viagem antes.' };

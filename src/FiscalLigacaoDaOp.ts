@@ -4,6 +4,7 @@
 import { acharCliente, chaveDoNome } from './FiscalProntidao.ts';
 import type { Opl } from './OpTipo';
 import type { Cliente } from './DominioTipos';
+import type { Livre } from './LivreTipos';
 
 /** OP que ainda vai virar nota: viva (nem cancelada nem já faturada) e sem número de nota. */
 export function opPrecisaDeLigacao(op: Opl): boolean {
@@ -18,12 +19,12 @@ export type SugestaoDeLigacao = { situacao: 'achado' | 'ambiguo' | 'sem_cadastro
 export type GrupoDeLigacao = {
   chave: string;                 // o nome do cliente sem acento nem caixa
   nome: string;                  // como está escrito na primeira OP
-  ops: any[];                    // as OPs do grupo, em ordem de número
+  ops: Livre[];                    // as OPs do grupo, em ordem de número
   sugestao: SugestaoDeLigacao;   // só vale 'achado' quando TODAS as OPs do grupo apontam para o MESMO cadastro
 };
 
 /** Junta as OPs pelo nome do cliente e diz, para cada grupo, o cadastro que bate sozinho (CPF/CNPJ da OP ou nome idêntico, um só). Dois iguais ou divergência dentro do grupo = nada sugerido. */
-export function agruparParaLigar(ops: any[], clientes: any[]): GrupoDeLigacao[] {
+export function agruparParaLigar(ops: any[], clientes: Livre[]): GrupoDeLigacao[] {
   const porChave = new Map<string, any[]>();
   for (const op of (ops || []).filter(opPrecisaDeLigacao)) {
     const k = chaveDoNome(op.cliente_nome);

@@ -9,6 +9,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import {
   BOXES, boxesDaOp, textoDosBoxes, erroDosBoxes, ocupacaoDosBoxes, conflitosDeBox, planejarTrocaDeBox, fraseDaTroca, estaNoBox,
 } from './ProducaoBoxes';
+import type { Livre } from './LivreTipos';
 
 const quando = (v: string | null) => { try { return v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'; } catch { return String(v || '—'); } };
 
@@ -87,7 +88,7 @@ export function ModalBoxDaOp({ opl, opls = [], currentUser, onClose, onSaved }: 
 }
 
 /** O BOX de agora e os BOX por onde o carro já passou. Some quando a OP nunca teve BOX informado. */
-export function ResumoDosBoxes({ opl, semTitulo = false }: { opl?: any; semTitulo?: any }) {
+export function ResumoDosBoxes({ opl, semTitulo = false }: { opl?: any; semTitulo?: boolean }) {
   const hist = (Array.isArray(opl?.boxes_historico) ? opl.boxes_historico : []).slice().reverse();
   if (!hist.length) return semTitulo ? null : <span className="acn-fraco">Nenhum BOX informado.</span>;
   const naProducao = estaNoBox(opl);
@@ -96,7 +97,7 @@ export function ResumoDosBoxes({ opl, semTitulo = false }: { opl?: any; semTitul
       {!semTitulo && <div className="acn-opl-rot">BOX do carro</div>}
       {semTitulo && <div className="acn-label">Por onde o carro já passou</div>}
       <ul className="acn-box-lista">
-        {hist.map((p: any, i: number) => (
+        {hist.map((p: Livre, i: number) => (
           <li key={i}>
             <strong>{textoDosBoxes(p.boxes)}</strong>
             <span className="acn-ajuda"> · de {quando(p.entrou_em)} {p.saiu_em ? `até ${quando(p.saiu_em)}` : (naProducao ? '— agora' : '— até sair da produção')}{p.por ? ` · ${p.por}` : ''}</span>

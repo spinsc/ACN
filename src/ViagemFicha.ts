@@ -9,10 +9,11 @@ import { calcularViagem, fmtKm, fmtReais, textoDoRoteiro, dataComDiaDaSemana } f
 import { montarRoteiro } from './ViagemRoteiro';
 import { nomeCurto } from './ViagemRota';
 import { rotuloDoStatus, statusDaViagem } from './ViagemFluxo';
+import type { Livre } from './LivreTipos';
 
-const esc = (t: any) => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
-const placa = (p: any) => { const n = String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return n.length === 7 ? `${n.slice(0, 3)}-${n.slice(3)}` : String(p || ''); };
-const comQuebra = (t: any) => esc(t).replace(/\n/g, '<br>');
+const esc = (t: unknown) => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+const placa = (p: unknown) => { const n = String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return n.length === 7 ? `${n.slice(0, 3)}-${n.slice(3)}` : String(p || ''); };
+const comQuebra = (t: unknown) => esc(t).replace(/\n/g, '<br>');
 const linha = (rotulo: string, valor: string) => (valor ? `<tr><th>${rotulo}</th><td>${valor}</td></tr>` : '');
 
 /** O HTML da ficha. Pura (sem janela), para o teste conferir o que sai na folha. */
@@ -22,14 +23,14 @@ export function htmlDaFicha(v: any, veiculos: any[] = []): string {
   const emBranco = '<span style="display:inline-block;min-width:120px;height:16px;border-bottom:1px solid #111"></span>';
   const linhasVeiculos = (Array.isArray(veiculos) ? veiculos : []).map((x) => `<tr><td>${esc(x.origem)}</td><td>${esc(x.cliente)}</td><td>${esc(x.veiculo) || '—'}</td><td>${x.placa ? esc(placa(x.placa)) : emBranco}</td><td>${x.chassi ? esc(x.chassi) : emBranco}</td></tr>`).join('');
   const roteiro = montarRoteiro(v);
-  const equipe = (Array.isArray(v?.equipe) ? v.equipe : []).map((m: any) => esc(m.nome)).join(', ');
+  const equipe = (Array.isArray(v?.equipe) ? v.equipe : []).map((m: Livre) => esc(m.nome)).join(', ');
   const hotel = v?.hotel || {};
   const temHotel = ['nome', 'endereco', 'telefone', 'observacao'].some(k => String(hotel[k] || '').trim());
-  const anexos = (Array.isArray(v?.contrato_anexos) ? v.contrato_anexos : []).map((a: any) => esc(a.nome)).join('; ');
-  const ligacoes = (Array.isArray(v?.vinculos) ? v.vinculos : []).map((x: any) => esc(x.descricao)).join('; ') || esc(v?.vinculo || '');
+  const anexos = (Array.isArray(v?.contrato_anexos) ? v.contrato_anexos : []).map((a: Livre) => esc(a.nome)).join('; ');
+  const ligacoes = (Array.isArray(v?.vinculos) ? v.vinculos : []).map((x: Livre) => esc(x.descricao)).join('; ') || esc(v?.vinculo || '');
   const pedagio = v?.pedagio_modo === 'reembolso' ? 'Reembolso: a equipe paga e pede o reembolso depois (guarde os comprovantes).' : v?.pedagio_modo === 'convenio' ? 'Convênio (tag): passa sem pagar na cancela.' : '';
   const roteiroTexto = roteiro ? comQuebra(textoDoRoteiro(v, roteiro)).replace(/ {2}/g, '&nbsp;&nbsp;') : '';
-  const pernas = (v?.rota?.pernas || []).map((p: any) => `<tr><td>${esc(nomeCurto(p.de))}</td><td>${esc(nomeCurto(p.para))}</td><td class="d">${fmtKm(p.km)}</td></tr>`).join('');
+  const pernas = (v?.rota?.pernas || []).map((p: Livre) => `<tr><td>${esc(nomeCurto(p.de))}</td><td>${esc(nomeCurto(p.para))}</td><td class="d">${fmtKm(p.km)}</td></tr>`).join('');
   const saida = v?.data_saida ? esc(dataComDiaDaSemana(v.data_saida)) + (v?.custos?.hora_saida ? ` às ${esc(v.custos.hora_saida)}` : '') : '';
   const kmSaida = v?.km_saida != null && v.km_saida !== '' ? `${Number(v.km_saida).toLocaleString('pt-BR')} km` : '';
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ficha da viagem</title>

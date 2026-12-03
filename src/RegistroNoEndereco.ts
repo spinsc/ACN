@@ -22,7 +22,7 @@ import { copiarTexto } from './CopiarTexto';
 export type LeituraDoRegistro = { registro: any | null; erro: string };
 
 /** Transforma uma consulta do banco (`.maybeSingle()`) no resultado do gancho. Leitura recusada é `erro`, nunca "não achei". */
-export async function lerPorCodigo(consulta: PromiseLike<{ data: any; error: any }>): Promise<LeituraDoRegistro> {
+export async function lerPorCodigo(consulta: PromiseLike<{ data: unknown; error: any }>): Promise<LeituraDoRegistro> {
   try {
     const { data, error } = await consulta;
     if (error) return { registro: null, erro: String(error.message || 'sem resposta') };

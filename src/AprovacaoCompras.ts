@@ -9,6 +9,7 @@
 // aprovar nem como (a decisão segue sendo na Mesa de Cotações). Quem é o "aprovador do departamento" (aprovador_nome da linha) é mostrado como informação.
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoCompras as supabase } from './banco';
+import type { Livre } from './LivreTipos';
 
 // Compra que já foi comprada, recebida ou descartada não espera mais ninguém, mesmo que sobre uma linha de alçada pendente
 export const STATUS_SEM_ESPERA = ['Descartada', 'Recebido', 'Comprado'];
@@ -44,7 +45,7 @@ export async function listarEsperandoAprovacao(): Promise<{ pedidos: any[]; alca
     const { data, error } = await supabase.from('pcp_pedidos_compra').select('*').in('id', faltam);
     // sem os pedidos das alçadas, vale o que já temos, com o aviso (mesma regra de acima)
     if (error) return { pedidos: aguardando || [], alcadas, erroAlcadas: error.message };
-    extras = (data || []).filter((p: any) => !STATUS_SEM_ESPERA.includes(p.status_compra));
+    extras = (data || []).filter((p: Livre) => !STATUS_SEM_ESPERA.includes(p.status_compra));
   }
   return { pedidos: [...(aguardando || []), ...extras], alcadas };
 }

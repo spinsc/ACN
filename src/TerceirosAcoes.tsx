@@ -13,9 +13,10 @@ import { prestadorFazOTipo } from './TerceirosModelo';
 import { agendarServicos, realizarServicos, atualizarVarios, descreverNumeros } from './TerceirosServicos';
 import { diaCompleto } from './TerceirosPecas';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 /** Os passos que a pessoa pode dar em TODOS os serviços do grupo (um passo que um deles não aceita não aparece: o banco recusaria o lote inteiro). */
-export function movimentosEmComum(servicos: any[], tipoDe: (s: any) => any, u: any) {
+export function movimentosEmComum(servicos: any[], tipoDe: (s: any) => any, u: unknown) {
   if (!servicos.length) return [];
   const listas = servicos.map(s => movimentosDoServico(s, tipoDe(s), u));
   return listas[0].filter(m => listas.every(l => l.some(x => x.acao === m.acao)));
@@ -24,7 +25,7 @@ export function movimentosEmComum(servicos: any[], tipoDe: (s: any) => any, u: a
 const ICONE_DO_PASSO: Record<string, string> = { agendar: mdiCalendarOutline, reagendar: mdiCalendarClockOutline, realizar: mdiCheckBold, voltar_a_definir: mdiUndo, reabrir: mdiUndo, cancelar: mdiCancel };
 
 /** Os itens do menu "⋯": primeiro o que a tela quiser (`extras`, por exemplo "Abrir"), depois "Passar para" e, separado, "Encerrar". */
-export function itensDoMenu(movimentos: any[], aoEscolher: (m: any) => void, extras: any[] = []) {
+export function itensDoMenu(movimentos: Livre[], aoEscolher: (m: any) => void, extras: any[] = []) {
   return [
     ...extras,
     ...movimentos.map(m => ({ rotulo: m.rotulo, icone: ICONE_DO_PASSO[m.acao], perigo: !!m.perigo, grupo: m.sentido === 'cancela' ? 'Encerrar' : 'Passar para', onClick: () => aoEscolher(m) })),
@@ -35,8 +36,8 @@ export function itensDoMenu(movimentos: any[], aoEscolher: (m: any) => void, ext
  * Os itens que todo menu "⋯" de serviço leva além dos passos (T4, 23/11/2026): "Abrir", "Abrir a ordem" (se o serviço está numa ordem de serviço em lote) e "Imprimir contrato".
  * `servicos` é o que o cartão representa (um serviço ou os carros de um grupo); as três ações são opcionais: a tela passa só as que fazem sentido onde está.
  */
-export function extrasDoServico(servicos: any[], { aoAbrir, aoAbrirOrdem, aoImprimir }: { aoAbrir?: () => void; aoAbrirOrdem?: (id: string) => void; aoImprimir?: (s: any[]) => void }) {
-  const l: any[] = [];
+export function extrasDoServico(servicos: Livre[], { aoAbrir, aoAbrirOrdem, aoImprimir }: { aoAbrir?: () => void; aoAbrirOrdem?: (id: string) => void; aoImprimir?: (s: any[]) => void }) {
+  const l: Livre[] = [];
   if (aoAbrir) l.push({ rotulo: servicos.length > 1 ? 'Abrir os carros do grupo' : 'Abrir', icone: mdiOpenInNew, onClick: aoAbrir });
   const naOrdem = servicos.find((s) => s.ordem_id && s.ordem_status !== 'cancelada');
   if (naOrdem && aoAbrirOrdem) l.push({ rotulo: `Abrir a ordem ${naOrdem.ordem_numero || 'de serviço'}`, icone: mdiClipboardTextOutline, onClick: () => aoAbrirOrdem(naOrdem.ordem_id) });
@@ -62,7 +63,7 @@ export function opcoesDePrestador(prestadores: any[], tipoId: string, atualId = 
     .map(p => ({ id: p.id, rotulo: p.ativo ? p.nome : `${p.nome} (inativo)` }));
 }
 
-const comum = (servicos: any[], campo: string): string => {
+const comum = (servicos: Livre[], campo: string): string => {
   const v = new Set(servicos.map(s => s[campo] || ''));
   return v.size === 1 ? String([...v][0]) : '';
 };
@@ -81,8 +82,8 @@ export function resumoDosServicos(servicos: any[], tipoDe: (s: any) => any): str
 export function ModalAgendar({ servicos, statusAtual, todos, tipos, prestadores, onClose, aoGravar, aoRecarregar }: { servicos?: any; statusAtual?: any; todos?: any; tipos?: any; prestadores?: any; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
   const hoje = hojeISO();
   const base = servicos[0];
-  const tipoDe = (s: any) => tipos.find((t: any) => t.id === s.tipo_id);
-  const ids = servicos.map((s: any) => s.id);
+  const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);
+  const ids = servicos.map((s: Livre) => s.id);
   const reagendando = statusAtual === 'agendado';
   const prestadorDeAgora = comum(servicos, 'prestador_id');
   const [prestadorId, setPrestadorId] = useState(prestadorDeAgora);
@@ -162,9 +163,9 @@ export function ModalAgendar({ servicos, statusAtual, todos, tipos, prestadores,
 export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, currentUser, onClose, aoGravar, aoRecarregar }: { servicos?: any; statusAtual?: any; tipos?: any; prestadores?: any; currentUser: UsuarioLogado; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
   const hoje = hojeISO();
   const base = servicos[0];
-  const tipoDe = (s: any) => tipos.find((t: any) => t.id === s.tipo_id);
-  const ids = servicos.map((s: any) => s.id);
-  const semPrestador = servicos.filter((s: any) => !s.prestador_id);
+  const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);
+  const ids = servicos.map((s: Livre) => s.id);
+  const semPrestador = servicos.filter((s: Livre) => !s.prestador_id);
   const veV = veValores(currentUser);
   const [data, setData] = useState(hoje);
   const [valor, setValor] = useState('');
@@ -186,9 +187,9 @@ export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, curre
     let atuais = servicos;
     if (semPrestador.length) {
       // primeiro o prestador, só nos que não tinham (o dos outros não se mexe); se o passo seguinte falhar, o prestador já escolhido fica, sem prejuízo
-      const p = await atualizarVarios(semPrestador.map((s: any) => s.id), { prestador_id: prestadorId }, statusAtual);
+      const p = await atualizarVarios(semPrestador.map((s: Livre) => s.id), { prestador_id: prestadorId }, statusAtual);
       if (!p.ok) { setOcupado(false); setErro(p.erro); if (p.reler) aoRecarregar?.(); return; }
-      atuais = servicos.map((s: any) => p.dados!.find((x: any) => x.id === s.id) || s);
+      atuais = servicos.map((s: Livre) => p.dados!.find((x: Livre) => x.id === s.id) || s);
     }
     const r = await realizarServicos(ids, data, v!, statusAtual, observacao);
     setOcupado(false);

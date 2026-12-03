@@ -7,6 +7,7 @@ import { bancoTerceiros as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { chamar, falhou, deu } from './TerceirosServicos';
 import type { RespostaDoBanco } from './TerceirosServicos';
+import type { Livre } from './LivreTipos';
 
 export type EmpresaDoContrato = { id: string; nome: string; razao_social: string; cnpj: string; endereco: string; telefone: string; email: string };
 export type ConfigDoContrato = {
@@ -30,7 +31,7 @@ const MINIMO_DO_TEXTO = 20;
 const texto = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 /** Põe todos os campos da empresa (os que faltam viram texto vazio) para a tela nunca tropeçar num campo ausente. */
-export const empresaCompleta = (e: any): EmpresaDoContrato => ({
+export const empresaCompleta = (e: Livre): EmpresaDoContrato => ({
   id: texto(e?.id), nome: texto(e?.nome), razao_social: texto(e?.razao_social), cnpj: texto(e?.cnpj), endereco: texto(e?.endereco), telefone: texto(e?.telefone), email: texto(e?.email),
 });
 
@@ -40,7 +41,7 @@ export async function lerConfigDoContrato(): Promise<{ config: ConfigDoContrato 
     if (error) return { config: null, erro: explicarErroDoBanco(error) };
     if (!data) return { config: null, erro: 'O modelo do contrato não foi encontrado no banco.' };
     return { config: { ...data, empresas: (Array.isArray(data.empresas) ? data.empresas : []).map(empresaCompleta) } as ConfigDoContrato, erro: null };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return { config: null, erro: explicarErroDoBanco(e) };
   }
 }
@@ -71,7 +72,7 @@ export function erroDoModelo(empresas: EmpresaDoContrato[], clausulas: string): 
 
 /** Salva (e, se pedido, aprova) o modelo. Só vale se o banco devolver a linha gravada; a tela troca o modelo guardado por ela. */
 export async function salvarConfigDoContrato(empresas: EmpresaDoContrato[], clausulas: string, aprovar: boolean): Promise<RespostaDoBanco<ConfigDoContrato>> {
-  const r = await chamar<any>('terceiros_config_salvar', {
+  const r = await chamar<Livre>('terceiros_config_salvar', {
     p_empresas: empresas.map(e => ({ id: e.id, nome: e.nome.trim(), razao_social: e.razao_social.trim(), cnpj: e.cnpj.trim(), endereco: e.endereco.trim(), telefone: e.telefone.trim(), email: e.email.trim() })),
     p_clausulas: clausulas.trim(), p_aprovar: !!aprovar,
   });

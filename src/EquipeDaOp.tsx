@@ -31,6 +31,7 @@ import { DEPTOS } from './RhDepartamentos';
 import { podeEditarEquipeDaOp } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 export const PAPEIS_EQUIPE = [
   { papel: 'responsavel', titulo: 'Adaptação — responsáveis', rotulo: 'Responsável', setorLog: 'Producao',
@@ -49,14 +50,14 @@ export function equipeTravada(opl: Opl) {
   return !!opl?.data_emissao_nf || /^(faturado|entregue)/i.test(String(opl?.status_geral || ''));
 }
 
-const diaBR = (d: any) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '';
+const diaBR = (d: unknown) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '';
 const lerUsuario = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 
 // Unidades do mesmo lote (BASE/01, BASE/02...). Mesma regra do detalhe da OP (AcnTabShared.tsx), repetida
 // aqui porque aquele arquivo importa este e um importando o outro não fecha.
-const baseDoLote = (n: any) => String(n || '').trim().replace(/\/\d+$/, '');
-const escLike = (v: any) => v.replace(/[\\%_]/g, (m: any) => '\\' + m);
-async function unidadesDoLote(numero: any) {
+const baseDoLote = (n: unknown) => String(n || '').trim().replace(/\/\d+$/, '');
+const escLike = (v: string) => v.replace(/[\\%_]/g, (m: unknown) => '\\' + m);
+async function unidadesDoLote(numero: unknown) {
   const base = baseDoLote(numero);
   if (!base) return [];
   const { data } = await supabase.from('oples').select('id,opl,status_geral,data_emissao_nf')
@@ -67,7 +68,7 @@ async function unidadesDoLote(numero: any) {
 
 const COLUNAS_OP = 'id,opl,status_geral,data_emissao_nf,tem_mo_adaptacao,tem_mo_serralheria';   // marcas no lugar dos valores (V2b, 24/11/2026): quem não vê valores também precisa saber que falta apontar a equipe
 
-export async function carregarEquipeDaOp(oplId: any) {
+export async function carregarEquipeDaOp(oplId: string) {
   const [{ data: op }, { data: linhas }] = await Promise.all([
     supabase.from('oples').select(COLUNAS_OP).eq('id', oplId).maybeSingle(),
     supabase.from('responsaveis_producao').select('*').eq('tipo', 'op').eq('referencia_id', oplId).order('criado_em'),
@@ -83,7 +84,7 @@ export async function lerSituacaoDaEquipe(ids: any) {
   const { data, error } = await supabase.from('responsaveis_producao').select('referencia_id,papel')
     .eq('tipo', 'op').in('referencia_id', ids);
   if (error) return { mapa: {}, erro: error.message || 'falha na leitura' };
-  const mapa: Record<string, any> = {};
+  const mapa: Record<string, Livre> = {};
   (data || []).forEach(r => {
     const s = (mapa[r.referencia_id] ||= { responsavel: 0, apoio: 0, serralheria: 0 });
     if (s[r.papel] != null) s[r.papel]++;
@@ -92,7 +93,7 @@ export async function lerSituacaoDaEquipe(ids: any) {
 }
 
 /** A OP tem mão de obra lançada e ninguém apontado para recebê-la? Então não sai comissão. */
-export function faltaApontar(op: Opl, situacao: any) {
+export function faltaApontar(op: Opl, situacao: Livre) {
   const s = situacao || {};
   const adaptacao = (op?.tem_mo_adaptacao === true || Number(op?.valor_mao_de_obra) > 0) && !(s.responsavel > 0);
   const serralheria = (op?.tem_mo_serralheria === true || Number(op?.valor_mao_de_obra_serralheria) > 0) && !(s.serralheria > 0);
@@ -106,8 +107,8 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
   const usuario = currentUser || lerUsuario();
   const { list: colaboradores } = useColaboradores();
   const [op, setOp] = useState<any>(null);
-  const [linhas, setLinhas] = useState<any[]>([]);
-  const [cadastroRh, setCadastroRh] = useState<Record<string, any>>({});
+  const [linhas, setLinhas] = useState<Livre[]>([]);
+  const [cadastroRh, setCadastroRh] = useState<Record<string, Livre>>({});
   const [unidades, setUnidades] = useState<any[]>([]);
   const [valeParaLote, setValeParaLote] = useState(false);
   const [novo, setNovo] = useState<Record<string, string>>({ responsavel: '', apoio: '', serralheria: '' });
@@ -143,8 +144,8 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
     return (data || []).filter(o => !equipeTravada(o));
   };
 
-  const registrarNoHistorico = (lista: any, evento: any, setor: any) => lista.length
-    ? supabase.from('logs_movimentacao_opl').insert(lista.map((o: any) => ({
+  const registrarNoHistorico = (lista: Livre, evento: unknown, setor: unknown) => lista.length
+    ? supabase.from('logs_movimentacao_opl').insert(lista.map((o: Livre) => ({
         opl_id: o.id, numero_opl: o.opl, setor, evento,
         status_anterior: o.status_geral, status_novo: o.status_geral,
         usuario_nome: usuario?.nome || '—', usuario_email: usuario?.email || null,
@@ -152,7 +153,7 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
       })))
     : Promise.resolve();
 
-  const adicionar = async (p: any) => {
+  const adicionar = async (p: Livre) => {
     const nome = novo[p.papel];
     if (!nome) { alert('Selecione uma pessoa.'); return; }
     const col = colaboradores.find(c => c.nome === nome);
@@ -179,7 +180,7 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
     } finally { setOcupado(false); }
   };
 
-  const remover = async (m: any) => {
+  const remover = async (m: Livre) => {
     const p = PAPEIS_EQUIPE.find(x => x.papel === m.papel);
     const noLote = valeParaLote && temLote;
     if (!await confirmar(`Remover ${m.tecnico_nome} (${p?.rotulo || m.papel}) ${noLote ? 'desta OP e das outras unidades do lote ainda não faturadas' : 'desta OP'}?`)) return;
@@ -300,11 +301,11 @@ export function EquipeDaOpResumo({ opl, currentUser }: { opl?: any; currentUser:
   useEffect(() => { recarregar(); }, [opl?.id]);
 
   if (!dados) return null;
-  const nomes = (papel: any) => dados.linhas.filter((l: any) => l.papel === papel).map((l: any) => l.tecnico_nome);
+  const nomes = (papel: unknown) => dados.linhas.filter((l: Livre) => l.papel === papel).map((l: Livre) => l.tecnico_nome);
   const travada = equipeTravada(dados.op || opl);
   const podeEditar = podeEditarEquipeDaOp(usuario) && !travada;
   // 12e51 (09/10/2026): só aparência — as três colunas viram uma coluna só em tela estreita (antes ficavam espremidas)
-  const coluna = (titulo: any, lista: any) => (
+  const coluna = (titulo: string, lista: Livre) => (
     <div className="acn-eqp-col">
       <div className="acn-eqp-col-tit">{titulo}</div>
       <div className="acn-eqp-col-val">{lista.length ? lista.join(', ') : '—'}</div>
@@ -341,7 +342,7 @@ export async function inserirResponsaveisSemRepetir(linhas: any[]): Promise<{ er
   const ids = [...new Set(linhas.map(l => l.referencia_id))];
   const { data: ja, error: erroLer } = await supabase.from('responsaveis_producao').select('tipo,referencia_id,tecnico_id,papel').in('referencia_id', ids);
   if (erroLer) return { error: erroLer };
-  const chave = (l: any) => [l.tipo, l.referencia_id, l.tecnico_id, l.papel].join('|');
+  const chave = (l: Livre) => [l.tipo, l.referencia_id, l.tecnico_id, l.papel].join('|');
   const existentes = new Set((ja || []).map(chave));
   const vistas = new Set<string>();
   const novas = linhas.filter(l => { const k = chave(l); if (existentes.has(k) || vistas.has(k)) return false; vistas.add(k); return true; });

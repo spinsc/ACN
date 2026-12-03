@@ -8,12 +8,13 @@ import { bancoChat as supabase } from './banco';
 import { normalizarBusca } from './SearchUtils';
 import { lerDepartamentos, anexarDepartamentos, chaveDepto } from './RhDepartamentos';
 import { ehAdminOuGerente } from './utils/permissoes';
+import type { Livre } from './LivreTipos';
 
 // ── Cache de módulo (única requisição por sessão) ──────────────────────────
-let _cache: any[] | null = null;
-let _promise: Promise<any[]> | null = null;
+let _cache: Livre[] | null = null;
+let _promise: Promise<Livre[]> | null = null;
 // 14/10/2026 (fatia 2 dos departamentos): cada colaborador do cache traz `departamentos` (nomes; sem a propriedade se a leitura falhou); _gerentes = Admin e perfis "Gerente …"
-let _gerentes: PromiseLike<any[]> | null = null;
+let _gerentes: PromiseLike<Livre[]> | null = null;
 
 // Reseta o cache para forçar nova busca (ex: após cadastrar novo colaborador ou mexer nos departamentos)
 export function resetColaboradoresCache() {
@@ -45,7 +46,7 @@ function lerBase(): PromiseLike<any[]> {
     });
 }
 
-function loadColaboradores(): Promise<any[]> {
+function loadColaboradores(): Promise<Livre[]> {
   if (_cache) return Promise.resolve(_cache);
   if (!_promise) {
     _promise = Promise.all([lerBase(), lerDepartamentos()]).then(([lista, dep]) => {
@@ -58,18 +59,18 @@ function loadColaboradores(): Promise<any[]> {
 }
 
 // Admin e "Gerente …" do sistema (para o seletor filtrado por departamento: o setor + Admin + gerentes)
-function loadGerentes(): PromiseLike<any[]> {
+function loadGerentes(): PromiseLike<Livre[]> {
   if (!_gerentes) {
     _gerentes = supabase.from('auth_usuarios').select('id,nome,perfil').eq('ativo', true).order('nome')
-      .then(({ data }) => (data || []).filter((u: any) => ehAdminOuGerente(u)));
+      .then(({ data }) => (data || []).filter((u: Livre) => ehAdminOuGerente(u)));
   }
   return _gerentes;
 }
 
 // Usuários do sistema com acesso a uma aba (ex.: Admin que executa tarefa de
 // Engenharia sem estar no cadastro do RH). Cache por aba.
-const _usuariosPorAba: Record<string, PromiseLike<any[]>> = {};
-function loadUsuariosDaAba(aba: string): PromiseLike<any[]> {
+const _usuariosPorAba: Record<string, PromiseLike<Livre[]>> = {};
+function loadUsuariosDaAba(aba: string): PromiseLike<Livre[]> {
   if (!_usuariosPorAba[aba]) {
     _usuariosPorAba[aba] = supabase.from('auth_usuarios')
       .select('id,nome,perfil,abas_permitidas')
@@ -117,11 +118,11 @@ export function ColaboradorSelect({
   style, className, autoFocus, onKeyDown, incluirUsuariosDaAba, departamentos,
 }: Props) {
   const { list: colaboradores, loaded } = useColaboradores();
-  const [usuarios, setUsuarios] = useState<any[]>([]);
+  const [usuarios, setUsuarios] = useState<Livre[]>([]);
   useEffect(() => {
     if (incluirUsuariosDaAba) loadUsuariosDaAba(incluirUsuariosDaAba).then(setUsuarios);
   }, [incluirUsuariosDaAba]);
-  const [gerentes, setGerentes] = useState<any[]>([]);
+  const [gerentes, setGerentes] = useState<Livre[]>([]);
   const pedidas = (departamentos || []).map(chaveDepto).filter(Boolean);
   useEffect(() => { if (pedidas.length) loadGerentes().then(setGerentes); }, [pedidas.join('|')]);
   // RH + usuários da aba, sem repetir nome; o valor atual sempre aparece

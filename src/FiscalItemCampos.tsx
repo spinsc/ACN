@@ -9,7 +9,7 @@ import { ORIGENS_FISCAIS, FISCAL_ITEM_VAZIO, formDoFiscalItem, faltasDoItem, for
 import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 
-export default function FiscalItemCampos({ itemId, ncm, ipiPct, currentUser, podeEditar }: { itemId?: any; ncm?: any; ipiPct?: any; currentUser: UsuarioLogado; podeEditar?: any }) {
+export default function FiscalItemCampos({ itemId, ncm, ipiPct, currentUser, podeEditar }: { itemId?: any; ncm?: unknown; ipiPct?: unknown; currentUser: UsuarioLogado; podeEditar?: unknown }) {
   const [linha, setLinha] = useState<any>(null);
   const [form, setForm] = useState({ ...FISCAL_ITEM_VAZIO });
   const [carregando, setCarregando] = useState(!!itemId);

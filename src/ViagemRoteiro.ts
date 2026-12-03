@@ -14,6 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { nomeCurto } from './ViagemRota';
+import type { Livre } from './LivreTipos';
 
 export type EventoDoRoteiro = { tipo: 'saida' | 'chegada' | 'trabalho' | 'pernoite' | 'retomada' | 'fim'; hora: string | null; texto: string };
 export type DiaDoRoteiro = { n: number; data: string | null; eventos: EventoDoRoteiro[]; km: number; minutosDirecao: number };
@@ -24,7 +25,7 @@ export type Roteiro = {
 
 const LIMITE_DE_DIAS = 366;   // trava contra horas por dia absurdas (0,01 h = 366 dias de uma viagem comum)
 
-const num = (x: any) => { const n = Number(x); return Number.isFinite(n) ? n : 0; };
+const num = (x: unknown) => { const n = Number(x); return Number.isFinite(n) ? n : 0; };
 const arred1 = (x: number) => Math.round(x * 10) / 10;
 
 /** 485 → "08:05" (passando da meia-noite volta ao começo do dia). */
@@ -50,17 +51,17 @@ function somarDias(data: string, n: number) {
 }
 
 export function montarRoteiro(v: any): Roteiro | null {
-  const pernas: any[] = v?.rota?.pernas;
+  const pernas: Livre[] = v?.rota?.pernas;
   if (!Array.isArray(pernas) || !pernas.length) return null;
   const c = v?.custos || {};
   const limite = Math.max(1, Math.round((num(c.horas_por_dia) > 0 ? num(c.horas_por_dia) : 8) * 60));
   const saida = minutosDaHora(c.hora_saida);
-  const paradas: any[] = v?.paradas || [];
+  const paradas: Livre[] = v?.paradas || [];
   const idaEVolta = !!v?.ida_e_volta;
   const casa = pernas.length === paradas.length + (idaEVolta ? 1 : 0);
 
   // o nome que aparece no roteiro é o curto ("Campinas, São Paulo"), não o endereço completo que o serviço de mapas devolve
-  const de = (p: any) => nomeCurto(p.de), para = (p: any) => nomeCurto(p.para);
+  const de = (p: Livre) => nomeCurto(p.de), para = (p: Livre) => nomeCurto(p.para);
 
   const dias: DiaDoRoteiro[] = [];
   let truncado = false;

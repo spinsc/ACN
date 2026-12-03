@@ -18,6 +18,7 @@ import { somarDiasISO, rotuloDaSituacao, rotuloDoPeriodo } from './TerceirosFlux
 import type { ServicoDeTerceiro, EventoDoServico, AnexoDoServico, PecaDoServico, LigacaoDoServico } from './TerceirosFluxo';
 import type { OndeSeFaz } from './TerceirosModelo';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export const DIAS_DA_JANELA_DE_LEITURA = 120;
 
@@ -48,7 +49,7 @@ export async function lerServicos(hoje: string, todos: boolean, contarEscondidos
       escondidos = error ? null : (count ?? 0);
     }
     return { lista: linhas as ServicoDeTerceiro[], erro: null, escondidos, desde };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return { lista: [], erro: explicarErroDoBanco(e), escondidos: null, desde };
   }
 }
@@ -60,7 +61,7 @@ export async function lerHistoricoDoServico(id: string): Promise<{ historico: Ev
     if (error) return { historico: [], erro: explicarErroDoBanco(error) };
     if (!data) return { historico: [], erro: 'O serviço não foi encontrado.' };
     return { historico: Array.isArray(data.historico) ? data.historico as EventoDoServico[] : [], erro: null };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return { historico: [], erro: explicarErroDoBanco(e) };
   }
 }
@@ -92,12 +93,12 @@ export function fraseDoErroDeServico(erro: any): string {
 }
 
 /** Chama uma função `terceiros_*` do banco. As funções da ordem (TerceirosOrdens.ts) e o modelo do contrato (TerceirosConfig.ts) usam a mesma, para a frase do erro e o `reler` valerem igual. */
-export async function chamar<T>(funcao: string, args: Record<string, any>): Promise<RespostaDoBanco<T>> {
+export async function chamar<T>(funcao: string, args: Record<string, unknown>): Promise<RespostaDoBanco<T>> {
   try {
     const { data, error } = await supabase.rpc(funcao as never, args as never);   // o nome da função chega de fora: quem chama escolhe uma das `terceiros_*`
     if (error) return falhou<T>(fraseDoErroDeServico(error), String(error.code || ''));
     return deu(data as T);
-  } catch (e: any) {
+  } catch (e: unknown) {
     return falhou<T>(fraseDoErroDeServico(e));
   }
 }
@@ -106,7 +107,7 @@ const NAO_CONFIRMOU = 'O banco não confirmou a gravação de todos os serviços
 
 /** O banco devolve as linhas gravadas; se alguma das pedidas não veio, a gravação não foi confirmada. */
 function conferirLinhas(dados: any, ids: string[]): RespostaDoBanco<ServicoDeTerceiro[]> {
-  const linhas: any[] = Array.isArray(dados) ? dados : (dados && dados.id ? [dados] : []);
+  const linhas: Livre[] = Array.isArray(dados) ? dados : (dados && dados.id ? [dados] : []);
   const achados = new Set(linhas.map(l => l?.id));
   if (!ids.length || !ids.every(id => achados.has(id))) return falhou<ServicoDeTerceiro[]>(NAO_CONFIRMOU);
   return deu(linhas as ServicoDeTerceiro[]);
@@ -136,7 +137,7 @@ export async function pedirServicos(p: PedidoDeServicos): Promise<RespostaDoBanc
 }
 
 /** Altera os dados de UM serviço (descrição, prestador, valor combinado, local, dia desejado, observação, peças e anexos); só vale se ele ainda está em `statusEsperado`. */
-export async function atualizarServico(id: string, dados: Record<string, any>, statusEsperado: string): Promise<RespostaDoBanco<ServicoDeTerceiro>> {
+export async function atualizarServico(id: string, dados: Record<string, Livre>, statusEsperado: string): Promise<RespostaDoBanco<ServicoDeTerceiro>> {
   const r = await chamar<unknown>('terceiros_atualizar', { p_id: id, p_dados: dados, p_status_esperado: statusEsperado });
   if (!r.ok) return falhou<ServicoDeTerceiro>(r.erro, r.codigo);
   const c = conferirLinhas(r.dados, [id]);
@@ -156,7 +157,7 @@ export async function alterarAnexos(id: string, anexos: AnexoDoServico[]): Promi
 }
 
 /** O mesmo ajuste em vários serviços (prestador, valor combinado, local, dia desejado, observação): tudo ou nada. */
-export async function atualizarVarios(ids: string[], dados: Record<string, any>, statusEsperado: string): Promise<RespostaDoBanco<ServicoDeTerceiro[]>> {
+export async function atualizarVarios(ids: string[], dados: Record<string, string>, statusEsperado: string): Promise<RespostaDoBanco<ServicoDeTerceiro[]>> {
   const r = await chamar<unknown>('terceiros_atualizar_varios', { p_ids: ids, p_dados: dados, p_status_esperado: statusEsperado });
   return r.ok ? conferirLinhas(r.dados, ids) : falhou<ServicoDeTerceiro[]>(r.erro, r.codigo);
 }
@@ -178,7 +179,7 @@ export async function voltarServicos(ids: string[], para: 'solicitado' | 'agenda
 }
 
 export async function cancelarServicos(ids: string[], motivo: string, statusEsperado: string): Promise<RespostaDoBanco<ServicoDeTerceiro[]>> {
-  const r = await chamar<any>('terceiros_cancelar', { p_ids: ids, p_motivo: motivo, p_status_esperado: statusEsperado });
+  const r = await chamar<Livre>('terceiros_cancelar', { p_ids: ids, p_motivo: motivo, p_status_esperado: statusEsperado });
   return r.ok ? conferirLinhas(r.dados, ids) : falhou<ServicoDeTerceiro[]>(r.erro, r.codigo);
 }
 
@@ -192,7 +193,7 @@ export function descreverNumeros(lista: { numero: string }[]): string {
 
 // ═══ AUDITORIA (o histórico geral do sistema; o histórico do próprio serviço o banco já grava) ═══════════════════════════════════════════════════
 const CAMPOS_AUDITADOS = ['status', 'prestador_id', 'data_agendada', 'periodo', 'data_desejada', 'data_realizada', 'valor_combinado', 'valor_final', 'descricao', 'onde', 'observacao', 'cancelado_motivo'];
-const recorte = (s: any): Record<string, any> => Object.fromEntries(CAMPOS_AUDITADOS.map(c => [c, s?.[c] ?? null]));
+const recorte = (s: any): Record<string, Livre> => Object.fromEntries(CAMPOS_AUDITADOS.map(c => [c, s?.[c] ?? null]));
 
 /**
  * Registra no histórico geral. Roda em segundo plano e UM serviço por vez, para um lote de 39 carros não disparar 39 pedidos de uma vez ao banco; e nunca atrapalha quem trabalha:
@@ -233,7 +234,7 @@ export const MAXIMO_DE_ANEXOS_NO_PEDIDO = 10;
 
 /** Uma pasta nova por pedido (o serviço só ganha número DEPOIS de gravado, então a pasta não pode usar o id dele). */
 export function novaPastaDeAnexos(): string {
-  const c: any = globalThis.crypto;
+  const c: Livre = globalThis.crypto;
   const id = c && typeof c.randomUUID === 'function' ? c.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   return `${PASTA_DOS_ANEXOS}/${id}`;
 }
@@ -261,7 +262,7 @@ export async function enviarAnexos(arquivos: File[], pasta: string): Promise<{ a
     try {
       const { erro } = await enviarArquivoPrivado(caminho, f, contentTypeUpload(f) || undefined);
       if (erro) { erros.push(`"${f.name}": ${explicarErroDeEnvio(erro, f)}`); continue; }
-    } catch (e: any) {
+    } catch (e: unknown) {
       erros.push(`"${f.name}": ${explicarErroDeEnvio(e, f)}`);
       continue;
     }
@@ -301,7 +302,7 @@ export async function lerUnidadesDaOp(opId: string): Promise<{ unidades: Unidade
     const vivas = (data as UnidadeDaVenda[]).filter(u => u.id === opId || String(u.status_geral || '') !== 'Cancelado');
     if (!vivas.some(u => u.id === opId)) vivas.push(uma as UnidadeDaVenda);
     return { unidades: vivas, base, erro: null };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return { unidades: [], base: '', erro: explicarErroDoBanco(e) };
   }
 }
@@ -321,7 +322,7 @@ export async function lerCarrosDasOps(opIds: string[]): Promise<{ mapa: Record<s
       for (const u of (data || []) as UnidadeDaVenda[]) mapa[u.id] = u;
     }
     return { mapa, erro: null };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return { mapa: {}, erro: explicarErroDoBanco(e) };
   }
 }
@@ -349,13 +350,13 @@ export async function lerVeiculosDasLigacoes(ligacoes: { tipo: string | null; id
     for (let i = 0; i < oss.length; i += 60) {
       const { data, error } = await supabase.from('sac_ordens_servico').select('id,marca,modelo,veiculo_modelo,chassi,equipamento_nome').in('id', oss.slice(i, i + 60));
       if (error) return { mapa, erro: explicarErroDoBanco(error) };
-      for (const o of (data || []) as any[]) {
+      for (const o of (data || []) as Livre[]) {
         const modelo = String(o.veiculo_modelo || '').trim() || [o.marca, o.modelo].map(x => String(x || '').trim()).filter(Boolean).join(' ') || String(o.equipamento_nome || '').trim();
         mapa[o.id] = { modelo: modelo || null, placa: null, chassi: o.chassi || null };
       }
     }
     return { mapa, erro: null };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return { mapa, erro: explicarErroDoBanco(e) };
   }
 }
@@ -386,7 +387,7 @@ export async function lerServicosAbertosDasLigacoes(tipoId: string, ligacaoIds: 
       for (const l of data || []) if (l.ligacao_id) mapa[l.ligacao_id] = l.numero;
     }
     return { mapa, erro: null };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return { mapa, erro: explicarErroDoBanco(e) };
   }
 }

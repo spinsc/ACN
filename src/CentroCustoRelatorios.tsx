@@ -17,6 +17,7 @@ import { abrirVinculo } from './VinculoPicker';
 import { baixarPlanilha } from './ExportarPlanilha';
 import { lerPaginado, normalizarComprasDeOp, agruparPorOp, numeroDaOp, restoDaOp, situacaoDoItem, textoDoLancamento, reais, MESES, TIPOS_VINCULO_DE_OP } from './CentroCustoPainel';
 import { mdiClipboardTextOutline, mdiFileExcelOutline, mdiOpenInNew, mdiChevronDown, mdiChevronRight } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 const COLUNAS_COMPRA = 'id,numero_pedido,descricao_material,fornecedor,status_compra,valor_compra,centro_custo_id,data_criacao,vinculo_tipo,vinculo_id,vinculo_descricao';
 const SEM_CENTRO = '__sem_centro__';
@@ -44,7 +45,7 @@ export async function carregarComprasDeOp() {
   return { compras, faturamentos, centros: centros || [] };
 }
 
-export default function CustoPorOpTab({ currentUser }: any) {
+export default function CustoPorOpTab({ currentUser }: Livre) {
   const agora = new Date();
   const [dados, setDados] = useState<any>(null);
   const [erro, setErro] = useState('');
@@ -63,10 +64,10 @@ export default function CustoPorOpTab({ currentUser }: any) {
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
 
-  const centrosPorId = useMemo(() => Object.fromEntries((dados?.centros || []).map((c: any) => [c.id, c])), [dados]);
+  const centrosPorId = useMemo(() => Object.fromEntries((dados?.centros || []).map((c: Livre) => [c.id, c])), [dados]);
   const codigoDe = (id: string | null) => (id ? (centrosPorId[id]?.codigo || '(centro removido)') : 'sem centro');
   const itens = useMemo(() => (dados ? normalizarComprasDeOp(dados) : []), [dados]);
-  const filtrados = useMemo(() => itens.filter((it: any) =>
+  const filtrados = useMemo(() => itens.filter((it: Livre) =>
     (!ano || String(it.ano) === ano) && (!mes || String(it.mes) === mes)
     && (!centro || (centro === SEM_CENTRO ? !it.centroId : it.centroId === centro))), [itens, ano, mes, centro]);
   const ops = useMemo(() => agruparPorOp(filtrados), [filtrados]);
@@ -77,7 +78,7 @@ export default function CustoPorOpTab({ currentUser }: any) {
     return { compras: s.compras, realizado: r2(s.realizado), comprometido: r2(s.comprometido), previsto: r2(s.previsto), total: r2(s.realizado + s.comprometido) };
   }, [ops]);
   const anos = Array.from({ length: 5 }, (_, i) => String(agora.getFullYear() - i));
-  const centrosDasOps = (o: any) => [...o.centroIds].map(codigoDe).sort().join(', ');
+  const centrosDasOps = (o: Livre) => [...o.centroIds].map(codigoDe).sort().join(', ');
   const periodoTexto = (mes ? MESES[Number(mes) - 1] + ' de ' : '') + (ano || 'todos os anos');
 
   const alternar = (id: string) => setAbertas(a => { const n = new Set(a); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -99,7 +100,7 @@ export default function CustoPorOpTab({ currentUser }: any) {
           nome: 'Compras',
           colunas: [{ rotulo: 'OP', largura: 16 }, { rotulo: 'Data', largura: 12 }, { rotulo: 'Pedido', largura: 16 }, { rotulo: 'Descrição', largura: 40 }, { rotulo: 'Fornecedor', largura: 28 }, { rotulo: 'Situação', largura: 22 },
             { rotulo: 'Valor', formato: 'moeda' }, { rotulo: 'Realizado', formato: 'moeda' }, { rotulo: 'Comprometido', formato: 'moeda' }, { rotulo: 'Previsto', formato: 'moeda' }, { rotulo: 'Centro', largura: 14 }],
-          linhas: ops.flatMap((o: any) => o.itens.map((it: any) => [numeroDaOp(o.rotulo) || '(sem número)', diaBR(it.data), it.numero, it.descricao || 'Compra', it.fornecedor || '', situacaoDoItem(it).texto, it.valor, it.realizado, it.comprometido, it.previsto, codigoDe(it.centroId)])),
+          linhas: ops.flatMap((o: Livre) => o.itens.map((it: Livre) => [numeroDaOp(o.rotulo) || '(sem número)', diaBR(it.data), it.numero, it.descricao || 'Compra', it.fornecedor || '', situacaoDoItem(it).texto, it.valor, it.realizado, it.comprometido, it.previsto, codigoDe(it.centroId)])),
         },
       ]);
     } catch (e: any) { alert('Não foi possível gerar a planilha: ' + (e?.message || e)); }
@@ -127,7 +128,7 @@ export default function CustoPorOpTab({ currentUser }: any) {
           <select className="acn-input acn-cc-filtro" value={centro} onChange={e => setCentro(e.target.value)} aria-label="Centro de custo">
             <option value="">Todos os centros</option>
             <option value={SEM_CENTRO}>Compras sem centro</option>
-            {(dados?.centros || []).map((c: any) => <option key={c.id} value={c.id}>{c.codigo} — {c.nome}</option>)}
+            {(dados?.centros || []).map((c: Livre) => <option key={c.id} value={c.id}>{c.codigo} — {c.nome}</option>)}
           </select>
         </div>
 
@@ -173,7 +174,7 @@ export default function CustoPorOpTab({ currentUser }: any) {
                               <table className="acn-tabela acn-compacta">
                                 <thead><tr><th>Data</th><th>Pedido</th><th>Compra</th><th>Centro</th><th>Situação</th><th>Valor</th></tr></thead>
                                 <tbody>
-                                  {o.itens.map((it: any) => (
+                                  {o.itens.map((it: Livre) => (
                                     <tr key={it.chave}>
                                       <td className="acn-nowrap">{diaBR(it.data)}</td>
                                       <td className="acn-nowrap">{it.numero}</td>

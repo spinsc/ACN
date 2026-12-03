@@ -9,11 +9,12 @@
 // Dia futuro não tem ponto; o dia de hoje só tem o que já foi batido (a Secullum o conta como falta antes de acabar).
 // ─────────────────────────────────────────────────────────────────────────────
 import { paresDoDia, extrasDoMes, paraMinutos, paraTexto, situacaoDoDia } from './PontoSecullum';
+import type { Livre } from './LivreTipos';
 
-const semAcento = (s: any) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const semAcento = (s: unknown) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 /** A ficha do RH da pessoa do pedido: a ligada ao mesmo usuário e, se não houver, a de nome igual (sem acento), desde que seja uma só. `fichas` = `rh_funcionarios_basico`. */
-export function fichaDoPedido(pedido: any, fichas: any[]): any | null {
+export function fichaDoPedido(pedido: Livre, fichas: Livre[]): Livre | null {
   const lista = (fichas || []).filter(f => f && f.ativo !== false);
   if (pedido?.usuario_id) {
     const c = lista.filter(f => f.usuario_id && String(f.usuario_id) === String(pedido.usuario_id));
@@ -26,11 +27,11 @@ export function fichaDoPedido(pedido: any, fichas: any[]): any | null {
 }
 
 /** O dia do pedido (AAAA-MM-DD, no relógio de quem usa) a partir do início dele. */
-export const diaDoPedido = (inicio: any): string => new Date(inicio).toLocaleDateString('sv-SE');
+export const diaDoPedido = (inicio: string): string => new Date(inicio).toLocaleDateString('sv-SE');
 
 export type ResumoDoPontoDoDia = { batidas: string; extras: number; normais: number; jornada: number; rotuloDoDia: string };
 /** O que o ponto diz do dia: as batidas como "07:58 – 12:01 · 13:00 – …", as extras, as horas normais e a jornada prevista. */
-export function resumoDoPontoDoDia(valores: any, dia: string, hoje: string): ResumoDoPontoDoDia {
+export function resumoDoPontoDoDia(valores: Livre, dia: string, hoje: string): ResumoDoPontoDoDia {
   const v = valores || {};
   const batidas = paresDoDia(v).map(p => `${p.entrada || '—'} – ${p.saida || '…'}`).join(' · ');
   return { batidas, extras: extrasDoMes(v).total, normais: paraMinutos(v['Normais']), jornada: paraMinutos(v['Carga']), rotuloDoDia: situacaoDoDia(v, dia, hoje).rotulo };

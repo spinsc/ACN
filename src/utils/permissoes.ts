@@ -1,4 +1,5 @@
 import type { UsuarioLogado, UsuarioParcial } from '../UsuarioLogado';
+import type { Livre } from '../LivreTipos';
 // ============================================
 // ARQUIVO: src/utils/permissoes.ts
 // Sistema de Permissões de Edição e Deleção
@@ -8,7 +9,7 @@ import type { UsuarioLogado, UsuarioParcial } from '../UsuarioLogado';
  * Verifica se o usuário pode editar um registro
  * Regra: Apenas o setor que criou pode editar
  */
-export function podeEditarRegistro(registro: any, usuarioAtual: UsuarioParcial): boolean {
+export function podeEditarRegistro(registro: Livre, usuarioAtual: UsuarioParcial): boolean {
   if (!usuarioAtual) return false;
 
   // Admin pode editar tudo
@@ -116,7 +117,7 @@ export function getMensagemPermissao(acao: string, setor: string): string {
 /**
  * Adiciona informação de quem criou o registro
  */
-export function adicionarCriador(dados: any, usuarioAtual: UsuarioLogado): any {
+export function adicionarCriador(dados: Livre, usuarioAtual: UsuarioLogado): Livre {
   return {
     ...dados,
     criado_por: usuarioAtual.email,
@@ -196,7 +197,7 @@ export function ehAutorDoAviso(usuarioAtual: UsuarioParcial, aviso: any): boolea
   const autor = String(aviso?.criado_por || '').trim().toLowerCase();
   return !!eu && !!autor && eu === autor;
 }
-export function podeMexerNoAviso(usuarioAtual: UsuarioParcial, aviso: any): boolean {
+export function podeMexerNoAviso(usuarioAtual: UsuarioParcial, aviso: unknown): boolean {
   return podePublicarAviso(usuarioAtual) && (ehDev(usuarioAtual) || ehAutorDoAviso(usuarioAtual, aviso));
 }
 
@@ -265,20 +266,20 @@ export const podeEditarModeloDoContrato = (usuarioAtual: UsuarioParcial): boolea
 // Depois de concluído, o parecer de um setor (analise_setores.notas) pode ser editado SÓ por quem fez a análise (analise_setores.analisado_por): nem Admin nem
 // Gerente — foi o que o usuário pediu, para o parecer continuar sendo a palavra de quem o assinou. A comparação é pelo nome (ou e-mail), sem diferenciar maiúscula,
 // como em podeCancelarAnalise; e, como o resto do sistema, é regra de tela (o login é próprio, não o do Supabase).
-export function ehAutorDaAnalise(usuarioAtual: UsuarioParcial, setor: any): boolean {
+export function ehAutorDaAnalise(usuarioAtual: UsuarioParcial, setor: Livre): boolean {
   const autor = String(setor?.analisado_por || '').trim().toLowerCase();
   if (!autor) return false;
   return autor === String(usuarioAtual?.nome || '').trim().toLowerCase()
       || autor === String(usuarioAtual?.email || '').trim().toLowerCase();
 }
-export function podeEditarParecerDaAnalise(usuarioAtual: UsuarioParcial, setor: any): boolean {
+export function podeEditarParecerDaAnalise(usuarioAtual: UsuarioParcial, setor: Livre): boolean {
   return setor?.status === 'analisado' && ehAutorDaAnalise(usuarioAtual, setor);
 }
 
 // ── Atualização (andamento) dos cards de Comercial e Licitações (07/10/2026, decidido com o usuário) ───────────────────────────────────────────
 // Editar uma atualização já registrada: só o AUTOR dela e quem tem a marca DEV (a mesma regra dos avisos do sistema). Admin e gerente, por si, não editam a palavra de outra pessoa.
 // O autor é comparado por nome ou e-mail, sem diferenciar maiúscula (crm_historico guarda só o nome; licitacao_documentos guarda os dois).
-export function podeEditarAtualizacao(usuarioAtual: UsuarioParcial, autorNome?: any, autorEmail?: any): boolean {
+export function podeEditarAtualizacao(usuarioAtual: UsuarioParcial, autorNome?: unknown, autorEmail?: unknown): boolean {
   if (ehDev(usuarioAtual)) return true;
   const eu = [usuarioAtual?.nome, usuarioAtual?.email].map(v => String(v || '').trim().toLowerCase()).filter(Boolean);
   const autor = [autorNome, autorEmail].map(v => String(v || '').trim().toLowerCase()).filter(Boolean);
@@ -291,7 +292,7 @@ export function podeEditarAtualizacao(usuarioAtual: UsuarioParcial, autorNome?: 
  * para deixar a tela SAC abrir para ela pelo endereço, mas NÃO a põe no menu; quem decide o que ela vê lá dentro é o SacTab (só a Garantia) e a regra de cada ficha (quem abriu, o responsável, os copiados).
  * Mesma regra de visibilidade do menu (DashboardTab.isVisible): Admin e lista de abas vazia (= todas) têm a aba.
  */
-export const semAcessoAoSac = (u: any) => {
+export const semAcessoAoSac = (u: Livre) => {
   if (!u || u.perfil === 'Admin') return false;
   const abas = u.abas_permitidas;
   return Array.isArray(abas) && abas.length > 0 && !abas.includes('sac');

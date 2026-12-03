@@ -17,6 +17,7 @@ import { marcosDaOp } from './OpVinculos';
 import { diaISO, hojeISO } from './Interface';
 import { bancoGeral as supabase } from './banco';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 export type EtapaOp = {
   match: string[];
@@ -98,7 +99,7 @@ export function etapaDaOp(status: string, op?: any): EtapaOp {
  *  por isso quem lê histórico compara por aqui e nunca com `===` (Etapa 5.1). Esta é a
  *  ÚNICA leitura que ainda conhece o nome antigo (Etapa 5.1c, 05/10/2026): o status de
  *  uma OP viva já só tem o nome oficial. */
-export const mesmaEtapa = (a: any, b: any) =>
+export const mesmaEtapa = (a: unknown, b: unknown) =>
   a === b || (eraLiberacaoComercial(a) && eraLiberacaoComercial(b));
 
 // ── Desde quando ─────────────────────────────────────────────────────────────
@@ -114,7 +115,7 @@ const diaDe = (v: unknown): string | null => {
 };
 
 /** Quantos dias inteiros passaram desde a data (0 = hoje). Conta pelo dia de Brasília. */
-export function diasDesde(data: any): number | null {
+export function diasDesde(data: unknown): number | null {
   const dia = diaDe(data);
   if (!dia) return null;
   const n = Math.round((new Date(hojeISO() + 'T12:00:00').getTime() - new Date(dia + 'T12:00:00').getTime()) / 86400000);
@@ -132,7 +133,7 @@ export function diasDesde(data: any): number | null {
  *  3. Nada: devolve null e a tela escreve "sem registro".
  * `logs` é a linha do tempo em ordem crescente (OpVinculos.linhaDoTempo).
  */
-export function desdeQuandoNaEtapa(op: Opl, logs: any[] = []): { data: string; fonte: 'evento' | 'marco'; marco?: string } | null {
+export function desdeQuandoNaEtapa(op: Opl, logs: Livre[] = []): { data: string; fonte: 'evento' | 'marco'; marco?: string } | null {
   const status = op?.status_geral;
   for (let i = (logs || []).length - 1; i >= 0; i--) {
     const l = logs[i];
@@ -196,11 +197,11 @@ export function desdeQuandoDaLista(op: Opl, dataDoEvento?: string | null) {
  * quando alguma unidade está em retrabalho/devolvida.
  * `ops` traz, por OP, o número, o status e o "desde quando" (desdeQuandoDaLista).
  */
-export function resumoDasOps(ops: Array<{ opl: string; status_geral: string; desde: any; tipo_projeto?: string | null; fluxo_entrega?: string | null; itens_vendidos?: any; envio_partes?: any }>) {
+export function resumoDasOps(ops: Array<{ opl: string; status_geral: string; desde: any; tipo_projeto?: string | null; fluxo_entrega?: string | null; itens_vendidos?: unknown; envio_partes?: unknown }>) {
   if (!ops || !ops.length) return null;
-  const encerrada = (o: any) => o.status_geral === 'Cancelado' || !!etapaDaOp(o.status_geral, o).concluida;
+  const encerrada = (o: Livre) => o.status_geral === 'Cancelado' || !!etapaDaOp(o.status_geral, o).concluida;
   const abertas = ops.filter(o => !encerrada(o));
-  const linha = (o: any) => {
+  const linha = (o: Livre) => {
     const e = etapaDaOp(o.status_geral, o);
     const onde = o.status_geral === 'Cancelado' ? 'cancelada' : e.concluida ? 'concluída' : `${e.setor || e.label} — ${e.estado}`;
     const quando = !encerrada(o) && o.desde
@@ -231,7 +232,7 @@ export function textoDias(n: number | null): string {
 }
 
 /** "17/09" (com o ano quando não é o corrente). */
-export function textoData(data: any): string {
+export function textoData(data: unknown): string {
   const dia = diaDe(data);
   if (!dia) return '';
   const [a, m, d] = dia.split('-');

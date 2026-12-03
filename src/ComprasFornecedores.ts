@@ -6,6 +6,7 @@ import { bancoCompras as supabase } from './banco';
 import { normalizarBusca } from './SearchUtils';
 import { erroDeTelefone } from './Telefone';
 import { cepParaGravar } from './Cep';
+import type { Livre } from './LivreTipos';
 
 export type FornecedorCompras = {
   id: string; nome: string; nome_norm: string; razao_social: string | null; cnpj_cpf: string | null; contato_nome: string | null; telefone: string | null; email: string | null;
@@ -128,6 +129,6 @@ export async function contarCotacoesDosFornecedores(): Promise<Record<string, nu
   const { data, error } = await supabase.from('pcp_cotacoes_fornecedores').select('fornecedor_id').not('fornecedor_id', 'is', null).range(0, 9999);
   if (error || !data) return null;
   const mapa: Record<string, number> = {};
-  for (const l of data as any[]) mapa[l.fornecedor_id] = (mapa[l.fornecedor_id] || 0) + 1;
+  for (const l of data as Livre[]) mapa[l.fornecedor_id] = (mapa[l.fornecedor_id] || 0) + 1;
   return mapa;
 }

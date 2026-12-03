@@ -14,6 +14,7 @@ import { TIPO_RADIO } from './SeparacaoEnvio';
 import { diaISO } from './Interface';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { CardCrm } from './DominioTipos';
+import type { Livre } from './LivreTipos';
 
 export const SETOR_VENDA_TELECOM = 'telecom';
 
@@ -28,14 +29,14 @@ export const COLUNAS_VENDAS: ColunaVendas[] = [
 ];
 
 /** A coluna da aba que mostra um card, pelo tipo da etapa dele no CRM (`crm_estagios_funil.tipo`). Etapa que a aba não conhece cai em "Lead" para o card nunca sumir da tela. */
-export const colunaDoTipo = (tipo: any): ColunaVendas =>
+export const colunaDoTipo = (tipo: unknown): ColunaVendas =>
   COLUNAS_VENDAS.find(c => c.tipos.includes(String(tipo || ''))) || COLUNAS_VENDAS[0];
 
-export const ehEncerrado = (tipo: any) => ['perdido', 'desistencia'].includes(String(tipo || ''));
+export const ehEncerrado = (tipo: unknown) => ['perdido', 'desistencia'].includes(String(tipo || ''));
 
 /** O que o operador pode fazer com um card, pela etapa dele. Pedido fechado (Fatia 2, 03/11/2026): o operador fecha e lança a OP; o faturamento segue no CRM e no Fiscal. */
 export type Movimento = 'cotar' | 'enviar_proposta' | 'pedido_fechado' | 'lancar_op' | 'perda' | 'desistencia' | 'reativar';
-export function movimentosDoTipo(tipo: any): Movimento[] {
+export function movimentosDoTipo(tipo: unknown): Movimento[] {
   const t = String(tipo || '');
   if (t === 'estimativa' || t === 'lead') return ['cotar', 'enviar_proposta', 'perda', 'desistencia'];
   if (t === 'enviado' || t === 'aguardando_empenho') return ['cotar', 'pedido_fechado', 'perda', 'desistencia'];
@@ -56,7 +57,7 @@ export const TEMPERATURAS = [
 export type ItemDoCliente = { qtd: string; descricao: string };
 
 /** Do texto gravado para a lista: uma linha vira um item; "10x rádio" separa a quantidade (a linha sem quantidade fica só com a descrição). */
-export function itensDoTexto(texto: any): ItemDoCliente[] {
+export function itensDoTexto(texto: unknown): ItemDoCliente[] {
   return String(texto ?? '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
     const m = l.match(/^(\d+)\s*[xX×]\s*(.+)$/);
     return m ? { qtd: m[1], descricao: m[2].trim() } : { qtd: '', descricao: l };
@@ -75,7 +76,7 @@ export function textoDosItens(itens: ItemDoCliente[]): string {
 
 export const FORM_VAZIO = { orgao: '', titulo: '', objeto_principal: '', nome_contato: '', contato: '', contato_email: '', valor: '', temperatura: '', prox_contato: '', hora_prox_contato: '' };
 
-export const formDoCard = (c: any) => ({
+export const formDoCard = (c: Livre) => ({
   orgao: c?.orgao || '', titulo: c?.titulo || '', objeto_principal: c?.objeto_principal || '',
   nome_contato: c?.nome_contato || '', contato: c?.contato || '', contato_email: c?.contato_email || '',
   valor: c?.valor_registrado != null ? String(c.valor_registrado).replace('.', ',') : '', temperatura: c?.temperatura || '',
@@ -83,7 +84,7 @@ export const formDoCard = (c: any) => ({
 });
 
 /** O que falta para gravar o card, em português ("" = pode gravar). O contato (nome e telefone ou e-mail) é a mesma regra do CRM; card perdido ou desistido não pede. */
-export function erroDoCard(f: any, { encerrado = false } = {}): string {
+export function erroDoCard(f: Livre, { encerrado = false } = {}): string {
   const falta: string[] = [];
   if (!String(f?.orgao ?? '').trim()) falta.push('o cliente (shopping, condomínio, empresa…)');
   if (!String(f?.titulo ?? '').trim()) falta.push('o assunto');
@@ -97,7 +98,7 @@ export function erroDoCard(f: any, { encerrado = false } = {}): string {
   return falta.length ? `Preencha ${falta.length > 1 ? falta.slice(0, -1).join(', ') + ' e ' + falta[falta.length - 1] : falta[0]}.` : '';
 }
 
-const limpo = (v: any) => { const t = String(v ?? '').trim(); return t === '' ? null : t; };
+const limpo = (v: unknown) => { const t = String(v ?? '').trim(); return t === '' ? null : t; };
 
 // 03/11/2026: o valor estimado vai em `valor_registrado` (a coluna que o CRM mostra, soma no funil e leva para a OP); `valor_acn` é só a parte da ACN em venda com parceiro ou Detech. A primeira versão da aba gravava em `valor_acn` (corrigido antes de existir qualquer card).
 /** As colunas do card que a tela edita (a etapa e a marca ficam de fora: mudam só pelas ações próprias). */
@@ -112,18 +113,18 @@ export function camposDoCard(f: any) {
 }
 
 /** O card novo: nasce em Lead, no funil de venda direta, marcado do Telecom, com a mesma base que o CRM grava (tipo de licitação e situação padrão, faturamento ACN). */
-export function payloadDoCardNovo(f: any, estagioLeadId: string, usuario: UsuarioLogado) {
+export function payloadDoCardNovo(f: unknown, estagioLeadId: string, usuario: UsuarioLogado) {
   return {
     ...camposDoCard(f), funil: 'venda_direta', setor_venda: SETOR_VENDA_TELECOM, estagio_id: estagioLeadId,
     tipo_licitacao: 'ordinaria', sub_status: 'andamento', faturamento_empresa: 'ACN', tipo_negocio: 'Venda',
-    responsavel_nome: usuario?.nome || null, participantes: [] as any[],
+    responsavel_nome: usuario?.nome || null, participantes: [] as Livre[],
   };
 }
 
 /** PV de 4 dígitos (o mesmo número que o CRM pede ao enviar a proposta). */
-export const pvDe = (texto: any) => String(texto ?? '').replace(/\D/g, '').padStart(4, '0').slice(0, 4);
+export const pvDe = (texto: unknown) => String(texto ?? '').replace(/\D/g, '').padStart(4, '0').slice(0, 4);
 
-export function erroDoEnvioDaProposta({ pv, temperatura, data }: any): string {
+export function erroDoEnvioDaProposta({ pv, temperatura, data }: Livre): string {
   if (!/^\d{4}$/.test(pvDe(pv)) || !String(pv ?? '').replace(/\D/g, '')) return 'Informe o número do PV, com 4 dígitos.';
   if (!temperatura) return 'Classifique a temperatura do lead (frio, morno ou quente).';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(data || ''))) return 'Informe o dia do próximo contato.';
@@ -131,14 +132,14 @@ export function erroDoEnvioDaProposta({ pv, temperatura, data }: any): string {
 }
 
 /** Contato combinado que já passou (o dia do próximo contato é anterior a hoje): alerta vermelho no card. Card encerrado não alerta. */
-export function contatoAtrasado(card: any, hoje: string, tipo: any): boolean {
+export function contatoAtrasado(card: any, hoje: string, tipo: unknown): boolean {
   if (ehEncerrado(tipo) || ['ganho', 'faturado'].includes(String(tipo || ''))) return false;
   const d = String(card?.prox_contato || '').slice(0, 10);
   return !!d && d < hoje;
 }
 
 /** A linha de uma entrada do histórico do card: o texto da anotação, ou o que mudou de etapa. */
-export function textoDoHistorico(h: any): string {
+export function textoDoHistorico(h: Livre): string {
   const texto = String(h?.texto || h?.conteudo || '').trim();
   if (h?.tipo === 'status_change') return `Etapa: ${h?.estagio_novo || '—'}${texto ? ' — ' + texto : ''}`;
   return texto || '—';
@@ -150,7 +151,7 @@ export const PADROES_DA_OP_TELECOM = { tipo: 'OP', tipo_projeto: TIPO_RADIO, flu
 export const EMPRESAS_DA_VENDA = [{ id: 'ACN', rotulo: 'ACN' }, { id: 'DETECH', rotulo: 'Detech' }];
 
 /** Fechar o pedido exige o PV (a OP é numerada por ele) e a empresa que fatura; devolve o que falta, em português ("" = pode fechar). */
-export function erroDoPedidoFechado({ numero_pv, empresa }: any): string {
+export function erroDoPedidoFechado({ numero_pv, empresa }: Livre): string {
   if (!/^[0-9]{4}$/.test(String(numero_pv || '').trim())) return 'Este contato ainda não tem o PV. Envie a proposta primeiro: é nela que o PV é atribuído.';
   if (!EMPRESAS_DA_VENDA.some(e => e.id === empresa)) return 'Escolha a empresa que vai faturar: ACN ou Detech.';
   return '';
@@ -160,19 +161,19 @@ export function erroDoPedidoFechado({ numero_pv, empresa }: any): string {
 // O CRM não tem um prazo de "lead esquecido"; o de 7 dias é o mesmo que o sistema já usa para a OS parada do SAC. Confirmado pelo usuário em 04/11/2026.
 export const PRAZO_CARD_PARADO_DIAS = 7;
 const TIPOS_EM_ABERTO = ['estimativa', 'lead', 'enviado', 'aguardando_empenho'];
-export const estaEmAberto = (tipo: any) => TIPOS_EM_ABERTO.includes(String(tipo || ''));
+export const estaEmAberto = (tipo: unknown) => TIPOS_EM_ABERTO.includes(String(tipo || ''));
 
 const emDias = (dia: string) => { const [a, m, d] = dia.split('-').map(Number); return Math.round(Date.UTC(a, m - 1, d) / 86400000); };
-const diaDaData = (v: any): string => { const d = new Date(v); return isNaN(d.getTime()) ? '' : diaISO(d); };
+const diaDaData = (v: string): string => { const d = new Date(v); return isNaN(d.getTime()) ? '' : diaISO(d); };
 
 /** Há quantos dias o card não é mexido (última gravação do card; a anotação do andamento também a renova). null = sem data para contar. */
-export function diasSemMovimento(card: any, hoje: string): number | null {
+export function diasSemMovimento(card: Livre, hoje: string): number | null {
   const dia = diaDaData(card?.atualizado_em || card?.criado_em); if (!dia) return null;
   return Math.max(0, emDias(hoje) - emDias(dia));
 }
 
 /** Card parado: em aberto, sem movimento há 7 dias ou mais e SEM retorno combinado daqui para a frente (quem marcou o próximo contato não esqueceu o cliente). */
-export function cardParado(card: any, hoje: string, tipo: any): boolean {
+export function cardParado(card: any, hoje: string, tipo: unknown): boolean {
   if (!estaEmAberto(tipo)) return false;
   const d = String(card?.prox_contato || '').slice(0, 10);
   if (d && d >= hoje) return false;
@@ -181,7 +182,7 @@ export function cardParado(card: any, hoje: string, tipo: any): boolean {
 }
 
 /** Retorno de hoje: card em aberto com o próximo contato marcado para o dia de hoje. */
-export const retornoDeHoje = (card: any, hoje: string, tipo: any) => estaEmAberto(tipo) && String(card?.prox_contato || '').slice(0, 10) === hoje;
+export const retornoDeHoje = (card: any, hoje: string, tipo: unknown) => estaEmAberto(tipo) && String(card?.prox_contato || '').slice(0, 10) === hoje;
 
 export const FOCOS = [
   { id: 'todos', rotulo: 'Todos' },
@@ -190,7 +191,7 @@ export const FOCOS = [
   { id: 'parados', rotulo: `Parados há ${PRAZO_CARD_PARADO_DIAS}+ dias` },
 ];
 
-export function passaNoFoco(foco: string, card: any, hoje: string, tipo: any): boolean {
+export function passaNoFoco(foco: string, card: unknown, hoje: string, tipo: unknown): boolean {
   if (foco === 'hoje') return retornoDeHoje(card, hoje, tipo);
   if (foco === 'atrasados') return contatoAtrasado(card, hoje, tipo);
   if (foco === 'parados') return cardParado(card, hoje, tipo);
@@ -198,10 +199,10 @@ export function passaNoFoco(foco: string, card: any, hoje: string, tipo: any): b
 }
 
 /** O motivo que o operador escreveu ao perder ou ao o cliente desistir (o card guarda em colunas diferentes). */
-export const motivoDoEncerramento = (card: any, tipo: any) => String((String(tipo) === 'desistencia' ? card?.motivo_desistencia : card?.motivo_perda) ?? '').trim();
+export const motivoDoEncerramento = (card: Livre, tipo: unknown) => String((String(tipo) === 'desistencia' ? card?.motivo_desistencia : card?.motivo_perda) ?? '').trim();
 
 /** Relatório de perdas: as linhas do período (pelo dia em que o card foi encerrado), o valor que se deixou de vender e o total por motivo (mesmo texto, sem diferença de caixa). `dias` 0 = sem limite. */
-export function resumoDasPerdas(cards: any[], tipoDe: (c: any) => any, hoje: string, dias: number) {
+export function resumoDasPerdas(cards: Livre[], tipoDe: (c: any) => Livre, hoje: string, dias: number) {
   const corte = dias > 0 ? emDias(hoje) - dias : null;
   const linhas = cards.filter(c => ehEncerrado(tipoDe(c))).filter(c => {
     if (corte == null) return true;

@@ -5,6 +5,7 @@ import { hojeISO, diaISO, Botao } from './Interface';
 import Icone from './Icone';
 import { mdiBellRingOutline, mdiCalendarOutline, mdiClockOutline, mdiAccountOutline, mdiCellphone, mdiDomain, mdiCheck, mdiClose } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 function hojeStr() {
@@ -62,7 +63,7 @@ function Popup15Min({ contatos, onClose }: { contatos?: any; onClose: () => void
 
         {/* Lista */}
         <div className="acn-modal-corpo acn-cta-lista">
-          {contatos.map((c: any) => (
+          {contatos.map((c: Livre) => (
             <div key={c.id} className="acn-cta-item">
               <div className="acn-cta-item-tit">{c.titulo}</div>
               <div className="acn-cta-quando">
@@ -99,7 +100,7 @@ function Banner2Dias({ contatos, onClose }: { contatos?: any; onClose: () => voi
         <Botao variante="discreto" pequeno icone={mdiClose} className="acn-cta-banner-x" aria-label="Fechar" title="Fechar" onClick={onClose} />
       </div>
       <div className="acn-cta-banner-corpo">
-        {contatos.map((c: any) => (
+        {contatos.map((c: Livre) => (
           <div key={c.id} className="acn-cta-banner-item">
             <div className="acn-cta-banner-nome">{c.titulo}</div>
             <div className="acn-cta-banner-quando">
@@ -116,8 +117,8 @@ function Banner2Dias({ contatos, onClose }: { contatos?: any; onClose: () => voi
 
 // ─── COMPONENTE PRINCIPAL ─────────────────────────────────────────────────────
 export default function ContatoAlertWidget({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [alertas15, setAlertas15]   = useState<any[]>([]);
-  const [alertas2d, setAlertas2d]   = useState<any[]>([]);
+  const [alertas15, setAlertas15]   = useState<Livre[]>([]);
+  const [alertas2d, setAlertas2d]   = useState<Livre[]>([]);
   const [popup15, setPopup15]       = useState(false);
   const [banner2d, setBanner2d]     = useState(false);
   const timerRef = useRef<any>(null);

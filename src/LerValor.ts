@@ -6,7 +6,7 @@
 // o que não for número (ou for negativo) é recusado com a mensagem. Retorna { vazio } quando o campo está em branco.
 // união (etapa 5 da tipagem, 30/11/2026): depois de conferir `vazio` e `invalido`, o tipo já sabe que `valor` é número
 export type ValorLido = { vazio: true; valor?: undefined; invalido?: undefined } | { invalido: true; valor?: undefined; vazio?: undefined } | { valor: number; vazio?: undefined; invalido?: undefined };
-export function lerValorDigitado(texto: any): ValorLido {
+export function lerValorDigitado(texto: unknown): ValorLido {
   const t = String(texto ?? '').replace(/R\$/gi, '').replace(/\s+/g, '');
   if (!t) return { vazio: true };
   let n: string;
@@ -19,4 +19,4 @@ export function lerValorDigitado(texto: any): ValorLido {
 }
 
 /** O número de um campo de dinheiro (o do CampoMoeda e o texto digitado à moda antiga), ou null se está vazio ou não é número. Use no lugar de tirar os pontos à mão. */
-export const numeroOuNulo = (texto: any): number | null => { const r = lerValorDigitado(texto); return r.valor === undefined ? null : r.valor; };
+export const numeroOuNulo = (texto: unknown): number | null => { const r = lerValorDigitado(texto); return r.valor === undefined ? null : r.valor; };

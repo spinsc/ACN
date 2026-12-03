@@ -18,6 +18,7 @@ import { logChange } from './AuditSystem';
 import { Botao, Faixa } from './Interface';
 import Icone from './Icone';
 import { mdiCogOutline, mdiPlus, mdiClose } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 const linhaVazia = () => ({ tipo: 'suporte', descricao: '', origem: '' });
 // a lista de "item vendido de origem": item do cadastro vale pelo id; item digitado à mão (sem id) vale pelo nome
@@ -27,13 +28,13 @@ const chaveVendido = (v: any) => (v?.item_id ? String(v.item_id) : `txt:${v?.nom
  * `ops`: a OP (ou as unidades do lote) a que o pedido se aplica. `itensSugeridos`: itens que o painel de estrutura apontou como "nunca
  * adaptados neste carro" — entram já como linhas, para o PCP só confirmar o tipo e a descrição.
  */
-export default function ModalSolicitarDesenvolvimento({ ops, base = null, itensSugeridos = [], currentUser, onClose, onEnviado }: any) {
+export default function ModalSolicitarDesenvolvimento({ ops, base = null, itensSugeridos = [], currentUser, onClose, onEnviado }: Livre) {
   const ref = ops[0];
   const lote = ops.length > 1;
   const numero = lote ? (base || ref.opl) : ref.opl;
-  const vendidos = (ref.itens_vendidos || []).filter((v: any) => v?.nome);
-  const [linhas, setLinhas] = useState<any[]>(() => itensSugeridos.length
-    ? itensSugeridos.map((i: any) => ({
+  const vendidos = (ref.itens_vendidos || []).filter((v: Livre) => v?.nome);
+  const [linhas, setLinhas] = useState<Livre[]>(() => itensSugeridos.length
+    ? itensSugeridos.map((i: Livre) => ({
         tipo: 'outro',
         descricao: `Estrutura de adaptação de ${i.nome}${ref.modelo ? ' no ' + ref.modelo : ''}`,
         origem: i.item_id ? String(i.item_id) : `txt:${i.nome}`,
@@ -42,7 +43,7 @@ export default function ModalSolicitarDesenvolvimento({ ops, base = null, itensS
   const [obs, setObs] = useState('');
   const [enviando, setEnviando] = useState(false);
   const emAcao = useRef(false);   // clique duplo em "Enviar" abria dois pedidos (cuidado da 7.51/7.52)
-  const set = (i: number, patch: any) => setLinhas(ls => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const set = (i: number, patch: Livre) => setLinhas(ls => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   const enviar = async () => {
     if (emAcao.current) return;
@@ -52,13 +53,13 @@ export default function ModalSolicitarDesenvolvimento({ ops, base = null, itensS
     setEnviando(true);
     try {
       const agora = new Date().toISOString();
-      const resolver = (l: any) => {
-        const v = vendidos.find((x: any) => chaveVendido(x) === l.origem);
+      const resolver = (l: Livre) => {
+        const v = vendidos.find((x: unknown) => chaveVendido(x) === l.origem);
         return { id: v?.item_id || null, nome: v?.nome || null };
       };
       const resumo = validas.map(l => `• ${rotuloDoTipo(l.tipo)}: ${String(l.descricao).trim()}${resolver(l).nome ? ` (de ${resolver(l).nome})` : ''}`).join('\n');
       const { data: criado, error } = await supabase.from('engenharia_desenvolvimento').insert([{
-        opl_id: ref.id, numero_opl: numero, opl_ids: ops.map((o: any) => o.id),
+        opl_id: ref.id, numero_opl: numero, opl_ids: ops.map((o: Livre) => o.id),
         cliente_nome: ref.cliente_nome || null, veiculo_id: ref.veiculo_id || null, veiculo_nome: ref.modelo || null,
         titulo: `Desenvolvimento — ${numero}`,
         descricao: obs.trim() ? `${resumo}\n\n${obs.trim()}` : resumo,
@@ -82,7 +83,7 @@ export default function ModalSolicitarDesenvolvimento({ ops, base = null, itensS
 
       logChange({ module: 'pcp', entityType: 'engenharia_desenvolvimento', entityId: criado.id, changeType: 'INSERT',
         oldRow: null, newRow: { numero_opl: numero, itens: validas.length, origem: 'pcp' }, user: currentUser });
-      const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert(ops.map((o: any) => ({
+      const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert(ops.map((o: Livre) => ({
         opl_id: o.id, numero_opl: o.opl, setor: 'PCP',
         evento: `PCP solicitou desenvolvimento à Engenharia: ${validas.length} item(ns).\n${resumo}`,
         status_anterior: o.status_geral, status_novo: o.status_geral,
@@ -113,7 +114,7 @@ export default function ModalSolicitarDesenvolvimento({ ops, base = null, itensS
               {ref.cliente_nome ? ` · ${ref.cliente_nome}` : ''}{ref.modelo ? ` · ${ref.modelo}` : ''}
             </div>
             {vendidos.length > 0 && (
-              <div><strong>Vendido:</strong> {vendidos.map((v: any) => `${Number(v.quantidade).toLocaleString('pt-BR')}× ${v.nome}`).join(' · ')}</div>
+              <div><strong>Vendido:</strong> {vendidos.map((v: Livre) => `${Number(v.quantidade).toLocaleString('pt-BR')}× ${v.nome}`).join(' · ')}</div>
             )}
           </div>
           <div className="acn-sdv-bloco">
@@ -128,7 +129,7 @@ export default function ModalSolicitarDesenvolvimento({ ops, base = null, itensS
                     value={l.descricao} onChange={e => set(i, { descricao: e.target.value })} />
                   <select className="acn-input acn-sdv-origem" aria-label="Item vendido de origem" value={l.origem} onChange={e => set(i, { origem: e.target.value })}>
                     <option value="">— item vendido de origem —</option>
-                    {vendidos.map((v: any) => <option key={chaveVendido(v)} value={chaveVendido(v)}>{v.nome}</option>)}
+                    {vendidos.map((v: Livre) => <option key={chaveVendido(v)} value={chaveVendido(v)}>{v.nome}</option>)}
                   </select>
                   <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Remover linha" title="Remover"
                     onClick={() => setLinhas(ls => (ls.length > 1 ? ls.filter((_, j) => j !== i) : [linhaVazia()]))} />

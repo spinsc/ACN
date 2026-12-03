@@ -15,6 +15,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import {
   formatarDocumento, formDoPrestador, salvarPrestador, mudarAtivoDoPrestador, contarServicosDosPrestadores, nomesDosTiposDoPrestador, prestadorFazOTipo,
 } from './TerceirosModelo';
+import type { Livre } from './LivreTipos';
 
 /** Janela de cadastro/edição. `aoSalvar(prestador)` recebe o registro gravado (a janela de pedir, na T2, a usa para já escolher o prestador recém-cadastrado). */
 export function ModalPrestador({ prestador = null, existentes, tipos, onClose, aoSalvar, currentUser }: { prestador?: any; existentes?: any; tipos?: any; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
@@ -25,9 +26,9 @@ export function ModalPrestador({ prestador = null, existentes, tipos, onClose, a
 
   // um tipo desativado depois de o prestador marcá-lo continua na lista dele: senão salvar sem querer o tiraria sem ninguém pedir
   const opcoesDeTipos = useMemo(() => tipos
-    .filter((t: any) => t.ativo || (prestador?.tipos_ids || []).includes(t.id))
-    .map((t: any) => ({ valor: t.id, rotulo: t.ativo ? t.nome : `${t.nome} (inativo)` })), [tipos, prestador]);
-  const nomeDoTipo = useMemo(() => Object.fromEntries(tipos.map((t: any) => [t.id, t.nome])), [tipos]);
+    .filter((t: Livre) => t.ativo || (prestador?.tipos_ids || []).includes(t.id))
+    .map((t: Livre) => ({ valor: t.id, rotulo: t.ativo ? t.nome : `${t.nome} (inativo)` })), [tipos, prestador]);
+  const nomeDoTipo = useMemo(() => Object.fromEntries(tipos.map((t: Livre) => [t.id, t.nome])), [tipos]);
 
   const salvar = async () => {
     if (ocupado) return;
@@ -103,7 +104,7 @@ export function ModalPrestador({ prestador = null, existentes, tipos, onClose, a
 }
 
 /** A aba "Prestadores": lista, busca, filtro por situação e por tipo, cadastrar, editar, desativar e reativar. Quem não cadastra só lê. */
-export function PrestadoresDeTerceiros({ prestadores, tipos, erro, onMudou, podeCadastrar, currentUser }: { prestadores?: any; tipos?: any; erro?: any; onMudou?: any; podeCadastrar?: any; currentUser: UsuarioLogado }) {
+export function PrestadoresDeTerceiros({ prestadores, tipos, erro, onMudou, podeCadastrar, currentUser }: { prestadores?: any; tipos?: any; erro?: any; onMudou?: any; podeCadastrar?: boolean; currentUser: UsuarioLogado }) {
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('ativos');
   const [tipoId, setTipoId] = useState('');
@@ -147,7 +148,7 @@ export function PrestadoresDeTerceiros({ prestadores, tipos, erro, onMudou, pode
           </div>
           <select className="acn-input acn-select-mini" value={tipoId} onChange={e => setTipoId(e.target.value)} aria-label="Filtrar por tipo de serviço">
             <option value="">Todos os serviços</option>
-            {tipos.filter((t: any) => t.ativo).map((t: any) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+            {tipos.filter((t: Livre) => t.ativo).map((t: Livre) => <option key={t.id} value={t.id}>{t.nome}</option>)}
           </select>
           <Chips rotulo="Situação" ativo={situacao} onChange={setSituacao} itens={[{ id: 'ativos', rotulo: 'Ativos' }, { id: 'inativos', rotulo: 'Inativos' }, { id: 'todos', rotulo: 'Todos' }]} />
         </div>

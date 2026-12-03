@@ -206,8 +206,8 @@ function RelatoriosSetor({ setor, cor }: { setor: string; cor?: string }) {
     return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null;
   })();
 
-  const porOpl: Record<string, Livre[]> = dados.reduce((acc: Record<string, Livre[]>, d)=>{ const k=d.numero_opl||'Sem OP'; if(!acc[k]) acc[k]=[]; acc[k].push(d); return acc; }, {} as Record<string, any[]>);
-  const porResp: Record<string, Livre[]> = dados.reduce((acc: Record<string, Livre[]>, d)=>{ const k=d.responsavel_nome||'Nao iniciada'; if(!acc[k]) acc[k]=[]; acc[k].push(d); return acc; }, {} as Record<string, any[]>);
+  const porOpl: Record<string, Livre[]> = dados.reduce((acc: Record<string, Livre[]>, d)=>{ const k=d.numero_opl||'Sem OP'; if(!acc[k]) acc[k]=[]; acc[k].push(d); return acc; }, {} as Record<string, Livre[]>);
+  const porResp: Record<string, Livre[]> = dados.reduce((acc: Record<string, Livre[]>, d)=>{ const k=d.responsavel_nome||'Nao iniciada'; if(!acc[k]) acc[k]=[]; acc[k].push(d); return acc; }, {} as Record<string, Livre[]>);
   // Etapa 12e15 (06/10/2026): a cor de cada situação vem da família do guia, não de hex escrito à mão.
   const famS    = (s: string) => ({Pendente:'atencao','Em Andamento':'info',Concluido:'ok'} as Record<string, Familia>)[s]||'neutro';
 
@@ -610,7 +610,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   const imprimirDemanda = (d: Livre) => {
     const fmtDtBR = (v: string) => v ? new Date(v).toLocaleString('pt-BR') : '—';
     const fmtDataBR = (v: string) => v ? new Date(v+'T00:00:00').toLocaleDateString('pt-BR') : '—';
-    const fmtVal = (v: any) => v ? new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v) : null;
+    const fmtVal = (v: number) => v ? new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v) : null;
     const descExibida = d.descricao?.replace('[AJUSTE] ','').replace('[SAC-DIAG] ','').replace('[SAC-EXEC] ','') || '—';
     const logs: Livre[] = d.logs_demanda || [];
     const corStatus: Record<string,string> = { Concluido:'#22c55e', 'Em Andamento':'#3b82f6', Pendente:'#94a3b8' };
@@ -774,7 +774,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
 
   // ── Badges e marca da linha para SAC ──────────────────────────────────────
   const sacOs = (d: Livre) => d.sac_os_id ? sacOrdensMap[d.sac_os_id] : null;
-  const sacRowClasse = (d: any, isAjuste: any) => {
+  const sacRowClasse = (d: Livre, isAjuste: unknown) => {
     const os = sacOs(d);
     if (os) {
       if (os.status==='Reprovado') return 'acn-linha-alerta';

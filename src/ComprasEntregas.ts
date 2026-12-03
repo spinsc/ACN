@@ -15,16 +15,17 @@ import { bancoCompras as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { PedidoCompra } from './PedidoCompraTipo';
+import type { Livre } from './LivreTipos';
 
 export type SituacaoDaEntrega = 'aguardando' | 'divergencia' | 'recebida';
 
-const num = (v: any) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
-export const diaDe = (d: any): string | null => { const s = String(d ?? '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null; };
-export const dataBr = (d: any): string => { const s = diaDe(d); return s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '—'; };
-export const dataCurta = (d: any): string => { const s = diaDe(d); return s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : '—'; };
+const num = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+export const diaDe = (d: unknown): string | null => { const s = String(d ?? '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null; };
+export const dataBr = (d: unknown): string => { const s = diaDe(d); return s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '—'; };
+export const dataCurta = (d: unknown): string => { const s = diaDe(d); return s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : '—'; };
 
 /** Os itens do pedido com a posição de cada um (a mesma numeração da Mesa de Cotações e das vencedoras). */
-export const itensComPosicao = (pedido: PedidoCompra): any[] => Array.isArray(pedido?.itens)
+export const itensComPosicao = (pedido: PedidoCompra): Livre[] => Array.isArray(pedido?.itens)
   ? pedido.itens.map((i, indice: number) => ({ ...i, indice })).filter((i) => String(i?.nome || '').trim()) : [];
 
 /** Só pedido já comprado tem entrega. */
@@ -64,7 +65,7 @@ export type Entrega = {
   posicao_em: string | null;
 };
 
-const daLinha = (l: any): Entrega => ({
+const daLinha = (l: Livre): Entrega => ({
   id: l.id, virtual: false, pedido_id: l.pedido_id, cotacao_id: l.cotacao_id || null, fornecedor: String(l.fornecedor || '').trim() || 'Fornecedor',
   itens: Array.isArray(l.itens) && l.itens.length ? l.itens.map(Number) : null, data_prevista: diaDe(l.data_prevista),
   situacao: ['aguardando', 'divergencia', 'recebida'].includes(l.situacao) ? l.situacao : 'aguardando',
@@ -148,7 +149,7 @@ export function esperadoDaEntrega(pedido: PedidoCompra, entrega: { itens: number
 /** Lê as entregas de vários pedidos de uma vez. Leitura recusada devolve `erro` (nunca "sem entregas": o pedido cairia como entrega virtual com a data errada). */
 export async function lerEntregas(pedidoIds: string[]): Promise<{ linhas: any[]; erro: string | null }> {
   const ids = [...new Set((pedidoIds || []).filter(Boolean).map(String))];
-  const linhas: any[] = [];
+  const linhas: Livre[] = [];
   for (let i = 0; i < ids.length; i += 80) {
     const { data, error } = await supabase.from('compras_entregas').select('*').in('pedido_id', ids.slice(i, i + 80));
     if (error) return { linhas: [], erro: explicarErroDoBanco(error) };
@@ -205,7 +206,7 @@ export type DoPedidoDepoisDoRecebimento = { numero_nf: string | null; data_receb
  * se algum fornecedor está com divergência, quem ainda falta e a data em que o pedido fica completo (a mais distante das entregas abertas).
  * O pedido só fica completo — `fechou` — quando NENHUMA entrega está aberta (divergência conta como aberta: o assunto não foi resolvido).
  */
-export function fechamentoDoPedido(linhas: any[]): { campos: DoPedidoDepoisDoRecebimento; faltam: string[]; dataDoPedido: string | null; fechou: boolean } {
+export function fechamentoDoPedido(linhas: Livre[]): { campos: DoPedidoDepoisDoRecebimento; faltam: string[]; dataDoPedido: string | null; fechou: boolean } {
   const lista = linhas || [];
   const nfs = [...new Set(lista.map((l) => String(l.numero_nf || '').trim()).filter(Boolean))];
   const dias = lista.map((l) => diaDe(l.data_recebimento_real)).filter(Boolean).sort() as string[];
@@ -249,7 +250,7 @@ export async function receberEntrega(pedido: PedidoCompra, entrega: { id: string
   const falha = (erro: string): ResultadoDoRecebimento => ({ erro, fechouPedido: false, total: 0, faltam: [], campos: null, dataDoPedido: null });
   const { data: lidas, error: erroLer } = await supabase.from('compras_entregas').select('*').eq('pedido_id', pedido.id);
   if (erroLer) return falha(explicarErroDoBanco(erroLer));
-  let linhas: any[] = lidas || [];
+  let linhas: Livre[] = lidas || [];
   const nf = String(r.numero_nf || '').trim();
   const dia = diaDe(r.data_recebimento_real);
 
@@ -393,7 +394,7 @@ export async function sincronizarDataDoPedido(pedidoId: string): Promise<{ erro:
 }
 
 /** O que a entrega dos pedidos antigos e das novas diz, em frase curta, para a pessoa que olha o pedido ("Chega em 20/11" ou "A: 20/11 · B: 25/11"). */
-export function textoDaPrevisao(pedido: PedidoCompra, linhas: any[] = [], coleta = false): string {
+export function textoDaPrevisao(pedido: PedidoCompra, linhas: Livre[] = [], coleta = false): string {
   const e = entregasDoPedido(pedido, linhas);
   if (!e.length) return '';
   const abertas = abertasDoPedido(e);
@@ -464,7 +465,7 @@ export async function registrarPosicaoDaEntrega(pedido: PedidoCompra, entrega: E
  * que é mantida igual à da entrega (`sincronizarDataDoPedido`), e não precisa de consulta. Os pedidos passados devem trazer `vencedoras`, `itens`, `status_compra` e `fornecedor`.
  * Leitura recusada devolve `erro` (nunca "sem entregas": o pedido cairia calado numa data só).
  */
-export async function lerEntregasDosPedidos(pedidos: any[]): Promise<{ linhas: any[]; erro: string | null }> {
+export async function lerEntregasDosPedidos(pedidos: any[]): Promise<{ linhas: Livre[]; erro: string | null }> {
   const ids = (pedidos || []).filter(p => temEntrega(p) && entregasPlanejadas(p).length > 1).map(p => p.id);
   return ids.length ? lerEntregas(ids) : { linhas: [], erro: null };
 }
@@ -472,7 +473,7 @@ export async function lerEntregasDosPedidos(pedidos: any[]): Promise<{ linhas: a
 export type ChegadaDoPedido = { entregas: Entrega[]; abertas: Entrega[]; atrasadas: Entrega[]; varias: boolean; proxima: string | null; distante: string | null };
 
 /** Como o material deste pedido está chegando: as entregas, as ainda abertas, as atrasadas hoje (`hoje` = AAAA-MM-DD) e a data da próxima e da última a chegar. */
-export function chegadaDoPedido(pedido: any, linhas: any[] = [], hoje: string): ChegadaDoPedido {
+export function chegadaDoPedido(pedido: any, linhas: Livre[] = [], hoje: string): ChegadaDoPedido {
   const entregas = entregasDoPedido(pedido, linhas);
   const abertas = abertasDoPedido(entregas);
   return { entregas, abertas, atrasadas: abertas.filter(e => estaAtrasada(e, hoje)), varias: entregas.length > 1, proxima: dataMaisProxima(entregas), distante: dataMaisDistante(entregas) };

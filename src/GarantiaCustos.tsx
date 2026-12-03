@@ -16,13 +16,14 @@ import {
 } from './GarantiaModelo';
 import { mdiPlus } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
+import type { Livre } from './LivreTipos';
 
 const fmtDtHr = (d: string) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
-const brl = (v: any) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const texto = (n: any) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
+const brl = (v: unknown) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const texto = (n: unknown) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
 const novoId = () => 'n' + Math.random().toString(36).slice(2, 8);
 
-function Secao({ id, titulo, selo, children }: any) {
+function Secao({ id, titulo, selo, children }: Livre) {
   return (
     <div className="acn-gar-secao" data-secao={id}>
       <div className="acn-gar-secao-cab"><div className="acn-pdp-rotulo">{titulo}</div>{selo}</div>
@@ -32,15 +33,15 @@ function Secao({ id, titulo, selo, children }: any) {
 }
 
 // ─── Quadro de custos ─────────────────────────────────────────────────────────────────────────────────────────────
-export function SecaoCustos({ g, conduz, executar, ocupado, currentUser }: any) {
+export function SecaoCustos({ g, conduz, executar, ocupado, currentUser }: Livre) {
   const linhas = Array.isArray(g.custos) ? g.custos : [];
   const [editando, setEditando] = useState(false);
-  const [rascunho, setRascunho] = useState<any[]>([]);
+  const [rascunho, setRascunho] = useState<Livre[]>([]);
   const tot = totaisDeCustos(g);
-  const abrir = () => { setRascunho(linhas.map((l: any) => ({ ...l, previsto: texto(l.previsto), negociado: texto(l.negociado) }))); setEditando(true); };
-  const mudar = (n: number, k: string, v: any) => setRascunho(l => l.map((x, i) => (i === n ? { ...x, [k]: v } : x)));
+  const abrir = () => { setRascunho(linhas.map((l: Livre) => ({ ...l, previsto: texto(l.previsto), negociado: texto(l.negociado) }))); setEditando(true); };
+  const mudar = (n: number, k: string, v: unknown) => setRascunho(l => l.map((x, i) => (i === n ? { ...x, [k]: v } : x)));
   const salvar = async () => {
-    const prontas: any[] = [];
+    const prontas: Livre[] = [];
     for (const [n, l] of rascunho.entries()) {
       const p = lerValorDigitado(l.previsto), ng = lerValorDigitado(l.negociado);
       if (p.invalido || ng.invalido) { alert(`Na linha ${n + 1} o valor não parece um número em reais. Escreva, por exemplo, 350,00.`); return; }
@@ -50,7 +51,7 @@ export function SecaoCustos({ g, conduz, executar, ocupado, currentUser }: any) 
     if (r) setEditando(false);
   };
   const t = g.execucao?.tipo === 'terceiro' ? g.execucao.terceiro : null;
-  const podeLancar = conduz && t && t.custo_previsto != null && !linhas.some((l: any) => l.origem === 'execucao');
+  const podeLancar = conduz && t && t.custo_previsto != null && !linhas.some((l: Livre) => l.origem === 'execucao');
   return (
     <Secao id="custos" titulo="Quadro de custos" selo={linhas.length ? <Selo familia="info" ponto={false}>Considerado {brl(tot.considerado)}</Selo> : <Selo familia="neutro" ponto={false}>Sem custos</Selo>}>
       {linhas.length > 0 && !editando && (
@@ -59,7 +60,7 @@ export function SecaoCustos({ g, conduz, executar, ocupado, currentUser }: any) 
             <table className="acn-tabela acn-densa">
               <thead><tr><th>Tipo</th><th>Descrição</th><th>Previsto</th><th>Negociado</th><th>Quem paga</th><th>Aprovado</th></tr></thead>
               <tbody>
-                {linhas.map((l: any) => (
+                {linhas.map((l: Livre) => (
                   <tr key={l.id}>
                     <td>{TIPOS_CUSTO[l.tipo]}</td><td>{l.descricao || '—'}</td><td>{brl(l.previsto)}</td>
                     <td>{l.negociado !== null && l.negociado !== undefined ? <>{brl(l.negociado)} <span className="acn-ajuda">({l.negociado_por})</span></> : '—'}</td>
@@ -119,13 +120,13 @@ export function SecaoCustos({ g, conduz, executar, ocupado, currentUser }: any) 
 }
 
 // ─── Alinhamento com o cliente ────────────────────────────────────────────────────────────────────────────────────
-export function SecaoCliente({ g, conduz, executar, ocupado, currentUser }: any) {
+export function SecaoCliente({ g, conduz, executar, ocupado, currentUser }: Livre) {
   const lista = [...(Array.isArray(g.alinhamentos) ? g.alinhamentos : [])].reverse();
   const atual = lista[0];
   const [editando, setEditando] = useState(false);
-  const [c, setC] = useState<any>({});
+  const [c, setC] = useState<Livre>({});
   const abrir = () => { setC({ quem_falou: g.cliente_nome || '', quando: hojeISO(), canal: 'telefone', combinado: '', aceitou: 'aguardando' }); setEditando(true); };
-  const mudar = (k: string, v: any) => setC((x: any) => ({ ...x, [k]: v }));
+  const mudar = (k: string, v: unknown) => setC((x: Livre) => ({ ...x, [k]: v }));
   const salvar = async () => { const r = await executar((x: FichaG, agora: string) => registrarAlinhamento(x, currentUser, c, agora, hojeISO())); if (r) setEditando(false); };
   const fora = g.avaliacao?.cobertura === 'fora';
   return (
@@ -163,24 +164,24 @@ export function SecaoCliente({ g, conduz, executar, ocupado, currentUser }: any)
 }
 
 // ─── Autorização da direção ───────────────────────────────────────────────────────────────────────────────────
-export function SecaoDirecao({ g, conduz, executar, ocupado, currentUser }: any) {
+export function SecaoDirecao({ g, conduz, executar, ocupado, currentUser }: Livre) {
   const lista = [...(Array.isArray(g.autorizacoes) ? g.autorizacoes : [])].reverse();
   const direcao = ehDirecaoGarantia(currentUser) && g.situacao === 'aberto';
   const [editando, setEditando] = useState(false);
-  const [c, setC] = useState<any>({});
+  const [c, setC] = useState<Livre>({});
   const fora = g.avaliacao?.cobertura === 'fora';
   const aprovada = lista.some((a) => a.status === 'aprovada');
-  const pendente = lista.some((a: any) => a.status === 'pedida');
+  const pendente = lista.some((a: Livre) => a.status === 'pedida');
   const abrir = () => { setC({ tipo: fora ? 'fora_da_garantia' : 'cortesia', valor: texto(totaisDeCustos(g).porPagador.empresa || ''), motivo: '' }); setEditando(true); };
-  const mudar = (k: string, v: any) => setC((x: any) => ({ ...x, [k]: v }));
+  const mudar = (k: string, v: unknown) => setC((x: Livre) => ({ ...x, [k]: v }));
   const salvar = async () => {
     const v = lerValorDigitado(c.valor);
     if (v.invalido) { alert('O valor não parece um número em reais. Escreva, por exemplo, 530,00.'); return; }
     const r = await executar((x: any, agora: string) => pedirAutorizacao(x, currentUser, { tipo: c.tipo, valor: v.valor ?? null, motivo: c.motivo }, agora));
     if (r) setEditando(false);
   };
-  const FAM: any = { pedida: 'atencao', aprovada: 'ok', negada: 'erro', cancelada: 'neutro' };
-  const ROT: any = { pedida: 'Esperando a direção', aprovada: 'Aprovada pela direção', negada: 'Negada pela direção', cancelada: 'Cancelado' };
+  const FAM: Livre = { pedida: 'atencao', aprovada: 'ok', negada: 'erro', cancelada: 'neutro' };
+  const ROT: Livre = { pedida: 'Esperando a direção', aprovada: 'Aprovada pela direção', negada: 'Negada pela direção', cancelada: 'Cancelado' };
   return (
     <Secao id="direcao" titulo="Autorização da direção" selo={aprovada ? <Selo familia="ok" ponto={false}>Aprovada</Selo> : pendente ? <Selo familia="atencao" ponto={false}>Esperando a direção</Selo> : <Selo familia={fora ? 'erro' : 'neutro'} ponto={false}>{fora ? 'Obrigatória (fora da garantia)' : 'Não pedida'}</Selo>}>
       <div className="acn-ajuda">Despesa fora da garantia ou cortesia: só a direção (perfil Admin) autoriza. Fica gravado quem decidiu e quando.</div>

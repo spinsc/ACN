@@ -24,6 +24,7 @@ import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDaOp } from './OpValores';
 import { anexarValoresDosFretes } from './FreteValores';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 export type GrupoVinculo =
   | 'origem' | 'demanda' | 'compra' | 'frete' | 'engenharia'
@@ -51,12 +52,12 @@ export type ItemVinculo = {
   unidades?: any;
 };
 
-const txt = (v: any) => (v == null ? '' : String(v).trim());
-const igual = (a: any, b: any) => txt(a).toUpperCase() === txt(b).toUpperCase();
+const txt = (v: unknown) => (v == null ? '' : String(v).trim());
+const igual = (a: unknown, b: unknown) => txt(a).toUpperCase() === txt(b).toUpperCase();
 /** status que significam "ainda não acabou" nas várias tabelas do sistema */
 const ABERTOS = ['pendente', 'em andamento', 'em execucao', 'em execução', 'aberta', 'aberto',
   'cotacao', 'cotação', 'aguardando', 'em aberto', 'iniciada', 'pausada', 'em cotacao', 'em cotação'];
-const estaAberto = (s: any) => {
+const estaAberto = (s: unknown) => {
   const v = txt(s).toLowerCase();
   if (!v) return true;                                   // sem status: trata como aberto
   if (/conclu|finaliz|entregue|cancelad|descartad|aprovad|reprovad|faturad/.test(v)) return false;
@@ -74,7 +75,7 @@ type LinhaDe<D> = D extends (infer L)[] ? L : D;
 /** Roda as consultas em paralelo e nunca deixa uma falha derrubar o dossiê.
  *  12e77 (25/11/2026): a falha ainda não derruba, mas deixou de passar calada: quem passa a lista `falhas` recebe o NOME do que não foi lido
  *  (`rotulo`), para a tela dizer "não foi possível ler as compras" em vez de mostrar "nenhuma compra". Sem a lista, o jeito de antes (devolve vazio). */
-async function tentar<D>(p: PromiseLike<{ data: D | null; error: any }>, falhas?: string[], rotulo = 'dados da OP'): Promise<LinhaDe<D>[]> {
+async function tentar<D>(p: PromiseLike<{ data: D | null; error: unknown }>, falhas?: string[], rotulo = 'dados da OP'): Promise<LinhaDe<D>[]> {
   try {
     const { data, error } = await p;
     if (error) { falhas?.push(rotulo); return []; }
@@ -95,7 +96,7 @@ export async function origemDaOp(op: Opl, falhas?: string[]) {
       ? tentar(supabase.from('crm_oportunidades_basico')
           .select('id,titulo,numero_pv,responsavel_nome,orgao,valor_registrado,estagio_id,licitacao_processo_id')
           .eq('id', op.crm_oportunidade_id).maybeSingle(), falhas, 'card do CRM')
-      : Promise.resolve([] as any[]),
+      : Promise.resolve([] as Livre[]),
     tentar(supabase.from('licitacao_pedidos')
       .select('id,licitacao_id,item_id,quantidade,data_pedido,prazo_entrega,documento,opl,opl_id')
       .or(`opl_id.eq.${op.id},opl.eq.${txt(op.opl)}`), falhas, 'pedido da licitação'),
@@ -110,15 +111,15 @@ export async function origemDaOp(op: Opl, falhas?: string[]) {
       // `numero` e `objeto_principal`; `numero_processo` e `objeto` não existem e a consulta falhava calada
       ? tentar(supabase.from('licitacoes_basico').select('id,numero,nome_projeto,orgao,objeto_principal,status,operador,analista_nome')
           .eq('id', licitacaoId).maybeSingle(), falhas, 'licitação')
-      : Promise.resolve([] as any[]),
+      : Promise.resolve([] as Livre[]),
     // a formação de preços se liga ao PROCESSO (card do CRM ou licitação), não à OP
     (oportunidade?.id || licitacaoId)
       ? tentar(supabase.from('cotacoes_precos_vinculos').select('cotacao_id,tipo,processo_id')
           .in('processo_id', [oportunidade?.id, licitacaoId].filter(Boolean)), falhas, 'formação de preços')
-      : Promise.resolve([] as any[]),
+      : Promise.resolve([] as Livre[]),
   ]);
 
-  const idsFormacao = vinculosFormacao.map((v: any) => v.cotacao_id).filter(Boolean);
+  const idsFormacao = vinculosFormacao.map((v: Livre) => v.cotacao_id).filter(Boolean);
   const formacoes = idsFormacao.length
     ? await tentar(supabase.from('cotacoes_precos')
         .select('id,nome,versao,status,vencedora,criado_em,criado_por').in('id', idsFormacao), falhas, 'formação de preços')
@@ -129,7 +130,7 @@ export async function origemDaOp(op: Opl, falhas?: string[]) {
     pedido,
     licitacao: licitacoes[0] || null,
     // a oficial primeiro; é a que valeu na proposta
-    formacoes: [...formacoes].sort((a: any, b: any) =>
+    formacoes: [...formacoes].sort((a: Livre, b: Livre) =>
       Number(!!b.vencedora) - Number(!!a.vencedora) || (b.versao || 1) - (a.versao || 1)),
   };
 }
@@ -137,13 +138,13 @@ export async function origemDaOp(op: Opl, falhas?: string[]) {
 // ── TUDO QUE ESTÁ PENDURADO NA OP ────────────────────────────────────────────
 // V3b (24/11/2026): o valor da compra mora em `pcp_pedidos_compra_valores`; leitura recusada deixa o pedido como veio
 // 12e77: leitura do valor recusada = o pedido vem sem valor; com `falhas`, o nome "valor das compras" é registrado (o lote não pode mostrar total sem avisar)
-const comValorDoPedido = async (lista: Promise<any[]>, falhas?: string[]) => {
+const comValorDoPedido = async (lista: Promise<Livre[]>, falhas?: string[]) => {
   const r = await anexarValoresDosPedidos(await lista);
   if (r.erro) falhas?.push('valor das compras');
   return r.pedidos;
 };
 // V4b (26/11/2026): o valor do frete mora em `pcp_fretes_valores`; leitura recusada deixa o frete como veio e registra o nome "valor dos fretes"
-const comValorDoFrete = async (lista: Promise<any[]>, falhas?: string[]) => {
+const comValorDoFrete = async (lista: Promise<Livre[]>, falhas?: string[]) => {
   const r = await anexarValoresDosFretes(await lista);
   if (r.erro) falhas?.push('valor dos fretes');
   return r.fretes;
@@ -192,7 +193,7 @@ export async function vinculosDaOp(op: Opl, falhas?: string[]): Promise<ItemVinc
     out.push(v);
   };
 
-  const demandaSetorial = (d: any, porTexto = false) => push({
+  const demandaSetorial = (d: Livre, porTexto = false) => push({
     grupo: 'demanda', tipo: 'demandas_setoriais', id: d.id, numero: d.numero_demanda,
     titulo: txt(d.descricao) || `Demanda ${d.setor_destino || ''}`.trim(),
     status: d.status, setor: d.setor_destino, responsavel: d.responsavel_nome,
@@ -202,14 +203,14 @@ export async function vinculosDaOp(op: Opl, falhas?: string[]): Promise<ItemVinc
   setoriais.forEach((d) => demandaSetorial(d));
   setoriaisTexto.forEach((d) => demandaSetorial(d, true));
 
-  [...avulsasDiretas, ...avulsasLista].forEach((d: any) => push({
+  [...avulsasDiretas, ...avulsasLista].forEach((d: Livre) => push({
     grupo: 'demanda', tipo: 'demandas_avulsas', id: d.id, numero: null,
     titulo: txt(d.titulo) || `Demanda ${d.setor || ''}`.trim(), descricao: d.descricao,
     status: d.status, setor: d.setor, responsavel: d.responsavel_nome || d.designado_nome,
     data: d.criado_em, aberto: estaAberto(d.status),
   }));
 
-  const compra = (c: any, porTexto = false) => push({
+  const compra = (c: Livre, porTexto = false) => push({
     grupo: 'compra', tipo: 'pcp_pedidos_compra', id: c.id,
     numero: c.numero_oc || c.numero_pedido,
     titulo: txt(c.descricao_material) || c.numero_pedido || 'Pedido de compra',
@@ -241,7 +242,7 @@ export async function vinculosDaOp(op: Opl, falhas?: string[]): Promise<ItemVinc
     responsavel: d.criado_por_nome, data: d.criado_em, aberto: !d.concluida, origem: d.origem || null,
   }));
 
-  const tarefa = (t: any, porTexto = false) => push({
+  const tarefa = (t: Livre, porTexto = false) => push({
     grupo: 'engenharia', tipo: 'engenharia_horas_tarefas', id: t.id, numero: null,
     titulo: txt(t.titulo) || 'Tarefa de engenharia',
     status: t.status, setor: 'Engenharia', responsavel: t.responsavel_nome,
@@ -318,7 +319,7 @@ export function temposDaOp(op: Opl) {
 }
 
 /** Marcos do trilho, na ordem, com a data em que cada um aconteceu. */
-export function marcosDaOp(op: any) {
+export function marcosDaOp(op: Livre) {
   const m = [
     { etapa: 'OP criada',                  data: op?.data_criacao || op?.ts_entrada || op?.data_entrada },
     { etapa: 'Engenharia iniciou',         data: op?.data_inicio_engenharia },
@@ -356,7 +357,7 @@ export async function buscarOps(termo: string, falhas?: string[]) {
 }
 
 /** Quando recebe o id (texto) e o banco recusa a leitura da OP, LANÇA o erro: "OP não encontrada" é só para OP que não existe (12e80, 25/11/2026). */
-export async function carregarDossie(opOuId: any) {
+export async function carregarDossie(opOuId: unknown) {
   let opLida: any;
   if (typeof opOuId === 'string') {
     const falhaDaOp: string[] = [];

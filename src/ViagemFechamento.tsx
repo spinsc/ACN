@@ -14,18 +14,19 @@ import Icone from './Icone';
 import { Botao, Faixa } from './Interface';
 import { comprovantesDoItem, itensSemComprovante } from './ViagemComprovantes';
 import { mdiPaperclip, mdiClose } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 const ITENS = [
-  { chave: 'combustivel', rotulo: 'Combustível', orcado: (r: any) => r.combustivel },
-  { chave: 'pedagios', rotulo: 'Pedágios', orcado: (r: any) => r.pedagios },
-  { chave: 'hospedagem', rotulo: 'Hospedagem', orcado: (r: any) => r.hospedagem },
-  { chave: 'alimentacao', rotulo: 'Alimentação', orcado: (r: any) => r.alimentacao },
-  { chave: 'outros', rotulo: 'Outros custos', orcado: (r: any) => r.outros },
+  { chave: 'combustivel', rotulo: 'Combustível', orcado: (r: Livre) => r.combustivel },
+  { chave: 'pedagios', rotulo: 'Pedágios', orcado: (r: Livre) => r.pedagios },
+  { chave: 'hospedagem', rotulo: 'Hospedagem', orcado: (r: Livre) => r.hospedagem },
+  { chave: 'alimentacao', rotulo: 'Alimentação', orcado: (r: Livre) => r.alimentacao },
+  { chave: 'outros', rotulo: 'Outros custos', orcado: (r: Livre) => r.outros },
 ];
-const lancado = (x: any) => x !== null && x !== undefined && x !== '';
+const lancado = (x: unknown) => x !== null && x !== undefined && x !== '';
 
 /** O que a comparação mostra: cada item, os totais, a diferença e o km. Pura, para o teste e a tela usarem a mesma conta. */
-export function compararComOOrcado(v: any, r: any) {
+export function compararComOOrcado(v: Livre, r: Livre) {
   const real = v?.custo_real || {};
   const linhas = ITENS.map(i => ({ chave: i.chave, rotulo: i.rotulo, orcado: Number(i.orcado(r)) || 0, real: lancado(real[i.chave]) ? Number(real[i.chave]) || 0 : null }));
   const lancou = linhas.some(l => l.real !== null);
@@ -40,9 +41,9 @@ export function compararComOOrcado(v: any, r: any) {
 
 const dif = (d: number | null) => (d === null ? '—' : <span className={d > 0.004 ? 'acn-txt-erro' : undefined}>{d > 0.004 ? '+' : ''}{fmtReais(d)}</span>);
 
-export function BlocoFechamento({ v, set, pode, r, aoAnexarComprovante, aoTirarComprovante, subindoComprovante }: any) {
+export function BlocoFechamento({ v, set, pode, r, aoAnexarComprovante, aoTirarComprovante, subindoComprovante }: Livre) {
   const real = v.custo_real || {};
-  const setReal = (chave: string, valor: any) => set('custo_real', { ...real, [chave]: valor });
+  const setReal = (chave: string, valor: unknown) => set('custo_real', { ...real, [chave]: valor });
   const c = compararComOOrcado(v, r);
   const semComprovante = itensSemComprovante(v);
   const rotuloDe = (k: string) => ITENS.find(i => i.chave === k)?.rotulo || k;
@@ -71,7 +72,7 @@ export function BlocoFechamento({ v, set, pode, r, aoAnexarComprovante, aoTirarC
             {c.linhas.map(l => (
               <tr key={l.chave}><td>{l.rotulo}</td><td className="dir acn-num">{fmtReais(l.orcado)}</td><td className="dir acn-num">{l.real === null ? '—' : fmtReais(l.real)}</td><td className="dir acn-num">{l.real === null ? '—' : dif(l.real - l.orcado)}</td>
                 <td className="acn-vg-comprov">
-                  {comprovantesDoItem(v, l.chave).map((cp: any) => {
+                  {comprovantesDoItem(v, l.chave).map((cp: Livre) => {
                     const indice = (v.comprovantes || []).indexOf(cp);
                     return (
                       <span key={cp.path || indice} className="acn-vg-comprov-item">

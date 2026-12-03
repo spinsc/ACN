@@ -30,19 +30,19 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 
 export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteMisto = false,
-                                   respostas, onChange, onPendentes }: { itensVendidos?: any; veiculoId?: any; unidades?: number; loteMisto?: boolean; respostas?: any; onChange?: any; onPendentes?: any }) {
+                                   respostas, onChange, onPendentes }: { itensVendidos?: any; veiculoId?: unknown; unidades?: number; loteMisto?: boolean; respostas?: Livre; onChange?: any; onPendentes?: any }) {
   const [perguntas, setPerguntas] = useState<any[]>([]);
   const [temConjunto, setTemConjunto] = useState(false);
   const [carregando, setCarregando] = useState(false);
-  const [abertas, setAbertas] = useState<Record<string, any>>({});   // unidades destacadas do padrão
+  const [abertas, setAbertas] = useState<Record<string, Livre>>({});   // unidades destacadas do padrão
   const [falhaLeitura, setFalhaLeitura] = useState('');
 
-  const ids = (itensVendidos || []).filter((v: any) => !v?.sem_estrutura).map((v: any) => v.item_id).filter(Boolean);   // "Sem estrutura" (ventosa) não gera pergunta
+  const ids = (itensVendidos || []).filter((v: Livre) => !v?.sem_estrutura).map((v: Livre) => v.item_id).filter(Boolean);   // "Sem estrutura" (ventosa) não gera pergunta
   const chave = ids.join(',');
 
   useEffect(() => {
     (async () => {
-      if (!(itensVendidos || []).some((v: any) => v?.item_id)) { setPerguntas([]); setTemConjunto(false); return; }   // conta a venda inteira: só o conjunto marcado "Sem estrutura" também é venda com conjunto
+      if (!(itensVendidos || []).some((v: Livre) => v?.item_id)) { setPerguntas([]); setTemConjunto(false); return; }   // conta a venda inteira: só o conjunto marcado "Sem estrutura" também é venda com conjunto
       setCarregando(true);
       let conj;
       try { conj = await itensConjunto(); setFalhaLeitura(''); }
@@ -64,13 +64,13 @@ export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteM
   // o que a própria venda responde, pela combinação de itens
   const auto = respostasAutomaticas(perguntas, ids);
 
-  const respostasDe = (un: any) => ({ ...auto, ...(respostas?.[un] || respostas?.[0] || {}) });
-  const responder = (un: any, perguntaId: any, opcaoId: any) => {
+  const respostasDe = (un: number) => ({ ...auto, ...(respostas?.[un] || respostas?.[0] || {}) });
+  const responder = (un: number, perguntaId: string, opcaoId: unknown) => {
     const base = { ...(respostas?.[un] || (un > 0 ? respostas?.[0] : {}) || {}) };
     base[perguntaId] = opcaoId;
     onChange?.({ ...(respostas || {}), [un]: base });
   };
-  const limpar = (un: any, perguntaId: any) => {
+  const limpar = (un: number, perguntaId: string) => {
     const base = { ...(respostas?.[un] || (un > 0 ? respostas?.[0] : {}) || {}) };
     delete base[perguntaId];
     onChange?.({ ...(respostas || {}), [un]: base });
@@ -87,7 +87,7 @@ export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteM
           .reduce((s, un) => s + perguntasPendentes(perguntas, respostasDe(un)).length, 0) : 0);
   useEffect(() => { onPendentes?.(pendentesAgora); }, [pendentesAgora]);
 
-  if (!(itensVendidos || []).some((v: any) => v?.item_id) || carregando) return null;
+  if (!(itensVendidos || []).some((v: Livre) => v?.item_id) || carregando) return null;
   if (!temConjunto && !falhaLeitura) return null;          // sem conjunto, não há o que perguntar (leitura que falhou NÃO vale como "sem conjunto": mostra a falha, 04/11/2026)
   if (falhaLeitura) {
     return (
@@ -129,14 +129,14 @@ export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteM
             )}
             {!ehQuantidade(p) && (p.opcoes || []).length > 0 && (
               <Chips ativo={r[p.id] || ''} onChange={(id) => responder(un, p.id, id)} rotulo={p.texto}
-                itens={(p.opcoes || []).map((o: any) => ({ id: o.id, rotulo: o.rotulo }))} />
+                itens={(p.opcoes || []).map((o: Livre) => ({ id: o.id, rotulo: o.rotulo }))} />
             )}
           </div>
         ))}
         {respondidas.length > 0 && (
           <div className="acn-pdv-resp">
             {respondidas.map(p => {
-              const o = (p.opcoes || []).find((x: any) => x.id === r[p.id]);
+              const o = (p.opcoes || []).find((x: Livre) => x.id === r[p.id]);
               const ehAuto = auto[p.id] === r[p.id];
               return (
                 <span key={p.id} className="acn-pdv-resp-item">
@@ -196,7 +196,7 @@ export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteM
 }
 
 /** Respostas de uma unidade, caindo para o padrão do primeiro carro. */
-export function respostasDaUnidade(respostas: any, un: any) {
+export function respostasDaUnidade(respostas: Livre, un: number) {
   return { ...(respostas?.[0] || {}), ...(respostas?.[un] || {}) };
 }
 
@@ -210,7 +210,7 @@ export function respostasDaUnidade(respostas: any, un: any) {
  */
 // 7.x do NovaOpOsModal (14/10/2026): devolve null quando deu certo (ou quando não havia o que gravar) e um texto com o que NÃO foi gravado quando uma gravação foi recusada — antes
 // os erros das duas gravações eram ignorados e a OP nascia sem as respostas do carro e sem a lista de material, sem ninguém saber. A OP continua valendo: nunca derruba a venda.
-export async function gravarConfiguracaoDaOp({ opl, respostas, currentUser }: { opl?: any; respostas?: any; currentUser: UsuarioLogado }): Promise<string | null | undefined> {
+export async function gravarConfiguracaoDaOp({ opl, respostas, currentUser }: { opl?: Livre; respostas?: Livre; currentUser: UsuarioLogado }): Promise<string | null | undefined> {
   const falhas: string[] = [];
   try {
     // linha sem o vínculo com o cadastro é procurada pelo nome (OP A1741.2610, 27/10/2026)
@@ -253,7 +253,7 @@ export async function gravarConfiguracaoDaOp({ opl, respostas, currentUser }: { 
     const nomesPai: Record<string, string> = {};
     conj.forEach(c => { nomesPai[String(c.id)] = c.nome; });
     vendidos.forEach(v => { if (v?.item_id && v?.nome) nomesPai[String(v.item_id)] = v.nome; });
-    let doRegras: any = { linhas: [] };
+    let doRegras: Livre = { linhas: [] };
     try {
       doRegras = avaliarRegras(await regrasDoVeiculo(opl.veiculo_id), { respostas: podarRespostas(perguntas, todas), vendidosIds: ids, perguntas, materiais, conjuntoId: conjuntoDaVenda });
     } catch (e: any) {
@@ -279,7 +279,7 @@ export async function gravarConfiguracaoDaOp({ opl, respostas, currentUser }: { 
     // E os produtos vendidos voltam para a lista: a barra sinalizadora também
     // é separada. Sem isso a OP nascia só com o material de instalação e o
     // produto principal sumia da separação.
-    const ehConj = (id: any) => conj.some(c => String(c.id) === String(id));
+    const ehConj = (id: unknown) => conj.some(c => String(c.id) === String(id));
     const naVenda = conj.find(c => vendidos.some(v => String(v.item_id) === String(c.id)));
     const base = await sugerirBom(todosVendidos.filter(v => !ehConj(v.item_id)));
     // com pai, a própria árvore diz de quem é a linha; só a linha sem pai (BOM em lista plana) leva o "do CONJUNTO ELÉTRICO"

@@ -7,19 +7,20 @@
 // `tem_mo_adaptacao` e `tem_mo_serralheria` da própria OP (não são valores, todos leem), nunca o valor.
 import { bancoGeral as supabase } from './banco';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 export const CAMPOS_DE_VALOR_DA_OP = ['valor_total', 'valor_mao_de_obra', 'valor_mao_de_obra_serralheria'];
 
 /** Lê os valores de uma lista de OPs (por id). Devolve `{ mapa, erro }`. */
 export async function lerValoresDasOps(ids: string[]) {
   const unicos = [...new Set((ids || []).filter(Boolean).map(String))];
-  const mapa = new Map<string, any>();
+  const mapa = new Map<string, Livre>();
   for (let i = 0; i < unicos.length; i += 150) {
     const { data, error } = await supabase.from('oples_valores')
       .select('op_id,' + CAMPOS_DE_VALOR_DA_OP.join(',')).in('op_id', unicos.slice(i, i + 150));
     if (error) return { mapa, erro: error.message || 'sem resposta' };
     // o select monta a lista de colunas em tempo de execução, então o tipo da linha não é conhecido pelo compilador
-    for (const l of (data || []) as any[]) mapa.set(String(l.op_id), l);
+    for (const l of (data || []) as Livre[]) mapa.set(String(l.op_id), l);
   }
   return { mapa, erro: '' };
 }

@@ -9,6 +9,7 @@ import { STATUS_AGUARDANDO_LIBERACAO_COMERCIAL } from './FluxoEntrega';
 import CampoDataDaNota from './CampoDataDaNota';
 import { resolverDataDaNota, avisoDaDataRetroativa, textoDaDataNoHistorico, instanteDaNota, lerFechamentosAprovadosDoMes } from './DataDaNota';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FATURAMENTO ANTECIPADO — faturar sem terminar a adaptação (08/10/2026)
@@ -24,11 +25,11 @@ import type { UsuarioLogado } from './UsuarioLogado';
 const JA_NO_COMERCIAL_OU_DEPOIS = [STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, 'Aguarda Emissao NF', 'Faturado e Disponivel para Entrega', 'Faturado', 'Cancelado', 'Cancelada', 'Devolvida Comercial'];
 
 /** Pode o Comercial liberar o faturamento antes de terminar a adaptação desta OP? */
-export const podeFaturarAntes = (o: any): boolean =>
+export const podeFaturarAntes = (o: Livre): boolean =>
   !!o && !o.fat_antecipado_em && !JA_NO_COMERCIAL_OU_DEPOIS.includes(o.status_geral);
 
 /** Grava a liberação antecipada (com a justificativa) em cada OP e registra no histórico. Devolve { ok: [...opl], falhas: [...texto] }. */
-export async function liberarFaturamentoAntecipado(ops: any[], motivo: string, usuario: UsuarioLogado) {
+export async function liberarFaturamentoAntecipado(ops: Livre[], motivo: string, usuario: UsuarioLogado) {
   const agora = new Date().toISOString();
   const nome = usuario?.nome || usuario?.email || 'Sistema';
   const ok: string[] = []; const falhas: string[] = [];
@@ -49,10 +50,10 @@ export async function liberarFaturamentoAntecipado(ops: any[], motivo: string, u
   return { ok, falhas };
 }
 
-const dia = (d: any) => d ? new Date(d).toLocaleDateString('pt-BR') : '—';
+const dia = (d: string) => d ? new Date(d).toLocaleDateString('pt-BR') : '—';
 
 /** Quadro do Fiscal: OPs com faturamento antecipado liberado e a adaptação ainda em andamento. */
-export function FiscalAntecipadas({ currentUser }: any) {
+export function FiscalAntecipadas({ currentUser }: Livre) {
   const [lista, setLista] = useState<any[]>([]);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [nf, setNf] = useState('');

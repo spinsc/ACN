@@ -2,7 +2,7 @@
 // a vigia da numeração (buraco, repetida, inutilizada) e a ligação da nota com a OP que o Fiscal digitou. Sem importar nada do projeto (roda direto no Node nos testes).
 // As tabelas e a função de gravação estão em supabase/sql/fiscal_arquivo_de_notas.sql; a leitura e a gravação, em FiscalDados.ts.
 
-export const soDigitos = (s: any): string => String(s ?? '').replace(/\D/g, '');
+export const soDigitos = (s: unknown): string => String(s ?? '').replace(/\D/g, '');
 
 /** O dia como a nota o escreve ("2026-11-20T10:00:00-03:00" → "2026-11-20"): nunca passa por `new Date`, que devolveria o dia de Londres. */
 export const emissaoDia = (s: unknown): string => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s ?? '')); return m ? `${m[1]}-${m[2]}-${m[3]}` : ''; };
@@ -122,7 +122,7 @@ export function lacunasDaNumeracao(
 
 // ── Ligação com a OP ──
 /** Os números de nota escritos no campo da OP ("11197", "A / B", "1670 e 1671"): cada sequência de dígitos é uma nota. */
-export const numerosDaNotaDaOp = (texto: any): number[] => (String(texto ?? '').match(/\d+/g) || []).map(Number).filter(n => n > 0);
+export const numerosDaNotaDaOp = (texto: unknown): number[] => (String(texto ?? '').match(/\d+/g) || []).map(Number).filter(n => n > 0);
 
 type OpComNota = { opl: string; numero_nf: string | null; faturamento_empresa?: string | null };
 

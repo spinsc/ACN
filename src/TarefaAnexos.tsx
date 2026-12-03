@@ -26,11 +26,12 @@ import { ehGestorEngenharia } from './HorasExtras';
 import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPaperclip, mdiPlus, mdiFileDocumentOutline } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 const fmtDT = (v: string) =>
   v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
 
-const fmtTam = (n: any) => {
+const fmtTam = (n: unknown) => {
   const b = Number(n) || 0;
   if (!b) return '';
   if (b < 1024) return `${b} B`;
@@ -57,7 +58,7 @@ async function subirArquivo(file: File, tarefaId: string): Promise<string | null
 }
 
 /** Quem pode tirar o arquivo: quem subiu, ou o gestor da Engenharia. */
-export const podeApagarAnexo = (anexo: any, u: any) =>
+export const podeApagarAnexo = (anexo: Livre, u: Livre) =>
   ehGestorEngenharia(u) ||
   (!!anexo?.criado_por && String(anexo.criado_por).toLowerCase() === String(u?.email || '').toLowerCase());
 
@@ -72,8 +73,8 @@ export async function contarAnexosDasTarefas(ids: string[]) {
   return mapa;
 }
 
-export function ModalAnexosTarefa({ tarefa, currentUser, onClose, onMudou }: any) {
-  const [anexos, setAnexos] = useState<any[]>([]);
+export function ModalAnexosTarefa({ tarefa, currentUser, onClose, onMudou }: Livre) {
+  const [anexos, setAnexos] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [subindo, setSubindo] = useState(0);      // quantos faltam subir
   const [arrastando, setArrastando] = useState(false);
@@ -115,7 +116,7 @@ export function ModalAnexosTarefa({ tarefa, currentUser, onClose, onMudou }: any
     onMudou?.();
   };
 
-  const apagar = async (a: any) => {
+  const apagar = async (a: Livre) => {
     if (!podeApagarAnexo(a, currentUser)) {
       alert(`Só quem anexou (${a.criado_por_nome || a.criado_por || '—'}) ou o gestor da Engenharia pode remover este arquivo.`);
       return;
@@ -127,7 +128,7 @@ export function ModalAnexosTarefa({ tarefa, currentUser, onClose, onMudou }: any
     onMudou?.();
   };
 
-  const ehImagem = (a: any) => String(a.tipo || '').startsWith('image/');
+  const ehImagem = (a: Livre) => String(a.tipo || '').startsWith('image/');
 
   // 12e50 (09/10/2026): a janela passou para o molde das janelas do guia; a zona de soltar arquivo ganhou papel de botão e
   // teclado (Enter/Espaço), que antes só existiam para quem usa o mouse. O que a janela grava, pergunta e devolve não mudou.

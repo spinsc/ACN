@@ -12,12 +12,13 @@ import { lerDepartamentos, anexarDepartamentos } from './RhDepartamentos';
 import {
   montarRelatorio, custoDaHora, custoComEncargos, lerEncargos, fmtHoras, fmtReais, JORNADA_TEXTO, JORNADA_HORAS_POR_DIA,
 } from './CustoMaoDeObra';
+import type { Livre } from './LivreTipos';
 
 const NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const rotuloMes = (mes: string) => { const m = /^(\d{4})-(\d{2})$/.exec(mes || ''); return m ? `${NOMES_MES[+m[2] - 1]} de ${m[1]}` : 'o período'; };
 const diaBR = (iso: string) => (iso ? iso.split('-').reverse().join('/') : '');
 
-function Indicadores({ itens }: { itens: any[] }) {
+function Indicadores({ itens }: { itens: Livre[] }) {
   return (
     <div className="acn-kpis">
       {itens.map((k) => (

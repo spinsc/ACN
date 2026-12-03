@@ -9,7 +9,7 @@
 import { confirmar } from './Feedback';
 
 let perguntando = false;
-const ehFalhaDeArquivoNovo = (m: any) =>
+const ehFalhaDeArquivoNovo = (m: unknown) =>
   /dynamically imported module|Importing a module script failed|Unable to preload CSS|error loading dynamically imported module/i.test(String(m || ''));
 
 async function oferecerAtualizar() {

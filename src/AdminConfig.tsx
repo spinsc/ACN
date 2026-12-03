@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { bancoAdmin as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { Botao, Faixa } from './Interface';
+import type { Livre } from './LivreTipos';
 
 export type LeituraDeConfig = { dados: Record<string, string> | null; erro: string; lendo: boolean; reler: () => void };
 
@@ -37,7 +38,7 @@ export function FaixaDeLeituraRecusada({ oQue, erro, onTentar }: { oQue: string;
 
 // Quando a função de servidor recusa (status diferente de 200) o supabase-js só devolve "Edge Function returned a non-2xx status code"; a frase de verdade
 // (por exemplo "Só o Admin altera a configuração do e-mail") vem no corpo da resposta.
-export async function motivoDaFuncao(error: any, data?: any): Promise<string> {
+export async function motivoDaFuncao(error: Livre, data?: Livre): Promise<string> {
   if (data?.error) return String(data.error);
   try {
     const corpo = await error?.context?.json?.();

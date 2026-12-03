@@ -14,6 +14,7 @@
 // id) e quem escreveu a atualização não é notificado do próprio texto.
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoCompras as supabase } from './banco';
+import type { Livre } from './LivreTipos';
 
 /** Administradores que acompanham todas as adaptações. Por nome porque é como
  *  o usuário os identifica; a resolução para id é feita no banco. */
@@ -30,7 +31,7 @@ async function resolverUsuarios(nomes: string[], emails: string[]): Promise<Map<
 
   // any[] e nao Promise<any>[]: o builder do supabase-js e thenable, mas
   // nao e uma Promise (nao tem catch/finally), e o tsc reclama.
-  const buscas: any[] = [];
+  const buscas: Livre[] = [];
   if (nomesLimpos.length)  buscas.push(supabase.from('auth_usuarios').select('id,nome,email').in('nome', nomesLimpos));
   if (emailsLimpos.length) buscas.push(supabase.from('auth_usuarios').select('id,nome,email').in('email', emailsLimpos));
   const resultados = await Promise.all(buscas);
@@ -80,7 +81,7 @@ export async function notificarEnvolvidosOp(opts: {
     const porEmail = [op.criado_por];
     const mapa = await resolverUsuarios(porNome as string[], porEmail as string[]);
 
-    const papel = (chave: any, papelNome: string): Alvo | null => {
+    const papel = (chave: unknown, papelNome: string): Alvo | null => {
       if (!chave) return null;
       const k = String(chave).trim();
       const u = mapa.get(k) || mapa.get(k.toLowerCase());

@@ -18,9 +18,10 @@
 
 import { normalizarBusca } from './SearchUtils';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 // a mesma leitura de número do OpItens: "1.000,5" é mil e meio, "12,5" é doze e meio
-const num = (v: any) => {
+const num = (v: unknown) => {
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
   let t = String(v ?? '').trim();
   if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
@@ -30,18 +31,18 @@ const num = (v: any) => {
 /** Soma de quantidades sem sobra de ponto flutuante (0,1 + 0,2): quatro casas bastam para metro, quilo e peça. */
 const arred = (n: number) => Math.round(n * 10000) / 10000;
 const unicos = (lista: string[]) => [...new Set(lista.map(s => String(s || '').trim()).filter(Boolean))];
-const listaDeSeriais = (t: any): string[] => unicos(String(t ?? '').split(/[\n,;]+/));
+const listaDeSeriais = (t: unknown): string[] => unicos(String(t ?? '').split(/[\n,;]+/));
 
 /** A chave que diz "é o mesmo item": o cadastro e a unidade (ou, sem cadastro, o nome sem acento). */
-export const chaveDoItem = (l: any) =>
+export const chaveDoItem = (l: Livre) =>
   `${l?.item_id ? `id:${l.item_id}` : `txt:${normalizarBusca(String(l?.nome ?? '')).trim()}`}|${String(l?.unidade ?? '').trim().toLowerCase()}`;
 
 /**
  * Junta as linhas iguais da BOM, na ordem em que cada item aparece pela primeira vez, somando a quantidade. A linha devolvida não tem pai (`pai_item_id`, `pai_nome`): o que ela instala vai
  * só como dica em `instala` (a tela mostra no passar do mouse), e `ocorrencias` diz de quantas linhas da BOM ela veio.
  */
-export function agruparItensIguais(linhas: any[]): any[] {
-  const grupos = new Map<string, any>();
+export function agruparItensIguais(linhas: Livre[]): Livre[] {
+  const grupos = new Map<string, Livre>();
   for (const b of linhas || []) {
     const chave = chaveDoItem(b);
     const descricao = String(b?.descricao || '').trim();
@@ -65,7 +66,7 @@ export function agruparItensIguais(linhas: any[]): any[] {
  * Começa VAZIO (quem marca é o Almoxarifado, conforme coloca a peça na caixa — decidido com o usuário em 28/09/2026) e uma separação salva pela metade volta de onde parou.
  * `completo` é o kiting em lote, onde não há conferência linha a linha e a BOM inteira entra como separada.
  */
-export function conferenciaPorItem(opl: Opl, { completo = false }: any = {}): any[] {
+export function conferenciaPorItem(opl: Opl, { completo = false }: Livre = {}): Livre[] {
   const bom = opl?.bom_itens || [];
   const reg = opl?.kit_conferencia;
   const anteriores = reg?.linhas || [];
@@ -80,12 +81,12 @@ export function conferenciaPorItem(opl: Opl, { completo = false }: any = {}): an
   };
   if (reg?.agrupado) {
     // registro novo: uma linha por item, achada pela chave (a BOM pode ter mudado de ordem ou de itens depois de salvar)
-    const guardados = new Map<string, any>();
-    anteriores.forEach((a: any) => guardados.set(chaveDoItem(a), a));
+    const guardados = new Map<string, Livre>();
+    anteriores.forEach((a: Livre) => guardados.set(chaveDoItem(a), a));
     grupos.forEach(g => somar(g.chave, guardados.get(g.chave) || null, completo ? g.quantidade : 0));
   } else {
     // registro antigo: uma linha por linha da BOM, na mesma posição e com o mesmo nome; soma o que foi marcado nas linhas do mesmo item
-    bom.forEach((b: any, i: number) => somar(chaveDoItem(b), anteriores[i]?.nome === b.nome ? anteriores[i] : null, completo ? num(b.quantidade) : 0));
+    bom.forEach((b: Livre, i: number) => somar(chaveDoItem(b), anteriores[i]?.nome === b.nome ? anteriores[i] : null, completo ? num(b.quantidade) : 0));
   }
   return grupos.map(g => {
     const f = feito.get(g.chave)!;
@@ -94,7 +95,7 @@ export function conferenciaPorItem(opl: Opl, { completo = false }: any = {}): an
 }
 
 /** A lista tem uma linha por item (nenhum item repetido)? É o que o registro novo da conferência promete com `agrupado: true`. */
-export const listaPorItem = (linhas: any[]) => {
+export const listaPorItem = (linhas: Livre[]) => {
   const chaves = (linhas || []).map(chaveDoItem);
   return new Set(chaves).size === chaves.length;
 };

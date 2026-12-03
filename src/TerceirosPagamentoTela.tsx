@@ -15,6 +15,7 @@ import type { ArquivoParaSubir, TipoDeAnexo } from './PagamentosTerceirosDados';
 import { formInicialDoPagamento, erroDoPedidoDePagamento, motivoQueNaoPedePagamento, pedirPagamento, somaDosValoresFinais } from './TerceirosPagamento';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
+import type { Livre } from './LivreTipos';
 
 // ═══ A JANELA ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /**
@@ -22,8 +23,8 @@ import type { ServicoDeTerceiro } from './TerceirosFluxo';
  * `aoGravar(resposta, servicosDeAntes)` recebe o que o banco confirmou (o cartão, o total e as linhas dos serviços).
  */
 export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, onClose, aoGravar, aoRecarregar }: { servicos?: any; prestador?: any; tipos?: any; currentUser: UsuarioLogado; onClose: () => void; aoGravar?: any; aoRecarregar?: any }) {
-  const tipoDe = (s: any) => tipos.find((t: any) => t.id === s.tipo_id);
-  const ids = servicos.map((s: any) => s.id);
+  const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);
+  const ids = servicos.map((s: Livre) => s.id);
   const verV = veValores(currentUser);
   const [f, setF] = useState(() => formInicialDoPagamento(prestador));
   const [erro, setErro] = useState('');
@@ -35,7 +36,7 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
   const titulo = `Pedir pagamento${varios ? ` (${servicos.length} serviços)` : ''}`;   // o nome da janela para o leitor de tela é o mesmo título que a pessoa vê
   const set = (k: string, v: string) => setF((a) => ({ ...a, [k]: v }));
   const total = somaDosValoresFinais(servicos);
-  const ligacoes = [...new Set(servicos.map((s: any) => s.ligacao_rotulo ? `${String(s.ligacao_tipo || '').toUpperCase()} ${s.ligacao_rotulo}`.trim() : '').filter(Boolean))];
+  const ligacoes = [...new Set(servicos.map((s: Livre) => s.ligacao_rotulo ? `${String(s.ligacao_tipo || '').toUpperCase()} ${s.ligacao_rotulo}`.trim() : '').filter(Boolean))];
 
   const gravar = async () => {
     if (ocupado) return;
@@ -153,14 +154,14 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
  * `aoPedir(servicos)` abre a janela acima com os serviços que podem ser pedidos agora; sem esse recado a caixa só informa.
  */
 export function CaixaDoPagamento({ servicos, currentUser, tipoDe, aoPedir }: { servicos?: any; currentUser: UsuarioLogado; tipoDe?: any; aoPedir?: any }) {
-  const feitos = servicos.filter((s: any) => s.status === 'realizado');
+  const feitos = servicos.filter((s: Livre) => s.status === 'realizado');
   if (!feitos.length) return null;
   const verValor = veValores(currentUser);
   const unico = feitos.length === 1 ? feitos[0] : null;
-  const por = (sit: string) => feitos.filter((s: any) => situacaoDoPagamento(s) === sit);
+  const por = (sit: string) => feitos.filter((s: Livre) => situacaoDoPagamento(s) === sit);
   const pagos = por('pago'), pedidos = por('pedido'), duvida = por('desconhecido'), semPedido = por('nenhum');
-  const semValor = semPedido.filter((s: any) => !(Number(s.valor_final) > 0));
-  const pediveis = semPedido.filter((s: any) => Number(s.valor_final) > 0);
+  const semValor = semPedido.filter((s: Livre) => !(Number(s.valor_final) > 0));
+  const pediveis = semPedido.filter((s: Livre) => Number(s.valor_final) > 0);
   const motivo = pediveis.length ? motivoQueNaoPedePagamento(pediveis, currentUser, tipoDe) : null;
   const de = (n: number) => (feitos.length > 1 ? ` (${n})` : '');
   const pedidoAntigoCancelado = !!unico && !!unico.pagamento_demanda_id && situacaoDoPagamento(unico) === 'nenhum';

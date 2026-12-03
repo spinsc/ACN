@@ -12,6 +12,7 @@ import {
 } from './TerceirosRelatorio';
 import { imprimirRelatorio } from './TerceirosRelatorioImpressao';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 const LEITURA_VAZIA = { lista: [] as unknown[], erro: null as string | null, erroDosPagamentos: null as string | null, lido: false, mes: '' };
 const FAMILIA_DO_PAGAMENTO: Record<string, Familia> = { 'Pago': 'ok', 'Pedido ao Financeiro': 'info', 'A pedir': 'atencao', 'Não conferido': 'neutro', 'Sem valor a pagar': 'neutro' };
@@ -23,10 +24,10 @@ const Diferenca = ({ valor }: { valor: number | null }) => {
 };
 const plural = (n: number, um: string, varios: string): string => `${n} ${n === 1 ? um : varios}`;
 
-export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, currentUser, hoje, aoAbrirServico }: { mapaTipos?: any; mapaPrestadores?: any; verValor?: any; currentUser: UsuarioLogado; hoje?: any; aoAbrirServico?: any }) {
+export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, currentUser, hoje, aoAbrirServico }: { mapaTipos?: any; mapaPrestadores?: any; verValor?: any; currentUser: UsuarioLogado; hoje?: any; aoAbrirServico?: unknown }) {
   const mesDeHoje = mesDaData(hoje);
   const [mes, setMes] = useState<string>(mesDeHoje);
-  const [leitura, setLeitura] = useState<any>(LEITURA_VAZIA);
+  const [leitura, setLeitura] = useState<Livre>(LEITURA_VAZIA);
   const [carregando, setCarregando] = useState(false);
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const sequencia = useRef(0);   // a leitura que chega depois de outra mais nova não vale (a pessoa trocou de mês no meio)
@@ -38,7 +39,7 @@ export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, cur
     const r = await lerServicosDoMes(m);
     if (!montada.current || v !== sequencia.current) return;
     // leitura que falha NÃO põe a lista de outro mês no lugar da deste: só o erro (nunca "nenhum serviço")
-    setLeitura((antes: any) => (r.erro ? { ...antes, erro: r.erro, lido: true } : { lista: r.lista, erro: null, erroDosPagamentos: r.erroDosPagamentos, lido: true, mes: m }));
+    setLeitura((antes: Livre) => (r.erro ? { ...antes, erro: r.erro, lido: true } : { lista: r.lista, erro: null, erroDosPagamentos: r.erroDosPagamentos, lido: true, mes: m }));
     setCarregando(false);
   }, []);
   useEffect(() => { montada.current = true; return () => { montada.current = false; }; }, []);
@@ -220,7 +221,7 @@ export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, cur
 }
 
 /** A lista de um prestador: o que ele fez no mês e, abaixo, o que ainda está agendado (e o que ficou sem baixa de meses anteriores). */
-function DetalheDoPrestador({ dele, tipoDe, verValor, aoAbrirServico }: { dele?: any; tipoDe?: any; verValor?: any; aoAbrirServico?: any }) {
+function DetalheDoPrestador({ dele, tipoDe, verValor, aoAbrirServico }: { dele?: any; tipoDe?: any; verValor?: Livre; aoAbrirServico?: any }) {
   const linhaDoRealizado = (s: any) => {
     const pag = rotuloDoPagamentoNoRelatorio(s);
     return (

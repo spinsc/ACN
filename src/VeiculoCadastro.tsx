@@ -19,6 +19,7 @@ import { logChange } from './AuditSystem';
 import { temPoderDeGerente } from './utils/permissoes';
 import { TIPOS_VEICULO, anosDoModelo, anosDoGrupo, carregarVeiculos, textoVeiculo, faixaDeAnos } from './Veiculos';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 const ANO_CORTE = 2010;   // de 2010 pra frente aparece direto; antes, sob pedido
 
@@ -73,11 +74,11 @@ export function agruparModelos(linhas: any) {
 export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo = null }: { currentUser?: UsuarioLogado | null; aoSalvar?: any; aoFechar: () => void; veiculo?: any }) {
   const editando = !!veiculo;
   const [tipo, setTipo] = useState(veiculo?.tipo || 'carros');
-  const [marcas, setMarcas] = useState<any[]>([]);
+  const [marcas, setMarcas] = useState<Livre[]>([]);
   const [marcaId, setMarcaId] = useState('');
   const [modelos, setModelos] = useState<any[]>([]);
   const [modeloId, setModeloId] = useState('');
-  const [anos, setAnos] = useState<any[]>([]);
+  const [anos, setAnos] = useState<Livre[]>([]);
   const [buscandoAnos, setBuscandoAnos] = useState(false);
   const [erroAnos, setErroAnos] = useState('');
   const [verAntigos, setVerAntigos] = useState(false);
@@ -92,7 +93,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
     ano_ate: veiculo.ano_ate == null ? '' : String(veiculo.ano_ate),
     observacoes: veiculo.observacoes || '',
   } : { marca: '', nome: '', ano_de: '', ano_ate: '', observacoes: '' });
-  const [opsLigadas, setOpsLigadas] = useState<any[]>([]);
+  const [opsLigadas, setOpsLigadas] = useState<Livre[]>([]);
   // null = "o padrão": marcado quando o NOME mudou, desmarcado quando não mudou. Uma escolha do
   // usuário na caixinha vale sobre o padrão (ver `trocarModeloDasOps`).
   const [trocaOps, setTrocaOps] = useState<any>(null);
@@ -133,7 +134,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
     })();
   }, [marcaId]);
 
-  const escolherModelo = async (id: any) => {
+  const escolherModelo = async (id: string) => {
     setModeloId(id);
     setVersaoFipeId('');
     const modelo = modelos.find(m => m.id === id);
@@ -144,17 +145,17 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
     setBuscandoAnos(true); setErroAnos(''); setAnos([]); setProgresso(null);
     // os anos são a união de TODAS as versões do grupo — buscar só a primeira
     // mostrava anos velhos e parecia FIPE desatualizada (ver anosDoGrupo)
-    const r = await anosDoGrupo(modelo, tipo, (p: any) => { setAnos(p.anos); setProgresso(p); });
+    const r = await anosDoGrupo(modelo, tipo, (p: Livre) => { setAnos(p.anos); setProgresso(p); });
     setBuscandoAnos(false); setProgresso(null);
     if (r.erro) setErroAnos(r.erro);
     setAnos(r.anos || []);
   };
 
   /** Quem precisa do nome exato da FIPE escolhe a versão aqui. */
-  const escolherVersaoFipe = async (versaoId: any) => {
+  const escolherVersaoFipe = async (versaoId: string) => {
     setVersaoFipeId(versaoId);
     const g = modelos.find(m => m.id === modeloId);
-    const v = g?.versoes?.find((x: any) => x.id === versaoId);
+    const v = g?.versoes?.find((x: Livre) => x.id === versaoId);
     if (!v) { if (g) setForm(f => ({ ...f, nome: g.nome })); return; }
     setForm(f => ({ ...f, nome: v.nome.trim() }));
   };
@@ -169,8 +170,8 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
   const opsAfetadas = opsLigadas.filter(o => String(o.modelo || '') !== nomeNovo);
   const trocarModeloDasOps = trocaOps ?? (editando && nomeNovo !== String(veiculo.nome_exibicao || ''));
 
-  const gravarEdicao = async ({ marca, nome, de, ate, anoEscolhido }: any) => {
-    const novo: Record<string, any> = {
+  const gravarEdicao = async ({ marca, nome, de, ate, anoEscolhido }: Livre) => {
+    const novo: Record<string, unknown> = {
       tipo, marca, modelo: nome, nome_exibicao: nome,
       nome_norm: normalizarBusca(marca + ' ' + nome),
       ano_de: de, ano_ate: ate,
@@ -204,7 +205,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
     if (error) { setSalvando(false); alert('Não foi possível salvar: ' + error.message); return; }
 
     const vistos = ['tipo', 'marca', 'nome_exibicao', 'ano_de', 'ano_ate', 'observacoes'];
-    const recorte = (o: any) => Object.fromEntries(vistos.map(c => [c, o[c]]));
+    const recorte = (o: Livre) => Object.fromEntries(vistos.map(c => [c, o[c]]));
     await logChange({ module: 'comercial', entityType: 'veiculos', entityId: veiculo.id, changeType: 'UPDATE',
       oldRow: recorte(veiculo), newRow: recorte(data), user: currentUser });
 
@@ -313,7 +314,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
                       <select className="acn-input acn-vcd-versao"
                         value={versaoFipeId} onChange={e => escolherVersaoFipe(e.target.value)}>
                         <option value="">— usar “{modeloEscolhido.nome}” —</option>
-                        {modeloEscolhido.versoes.map((v: any) => (
+                        {modeloEscolhido.versoes.map((v: Livre) => (
                           <option key={v.id} value={v.id}>{v.nome.trim()}</option>
                         ))}
                       </select>
@@ -445,8 +446,8 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
  *  agora no "+ Novo" não estava nela, o texto "Modelo" da OP ficava em branco e as listas
  *  passavam a dizer "sem modelo" (foi o que aconteceu no lote 1673.2609). */
 export function SelectVeiculo({ valor, onChange, currentUser, style, className, compacto = false,
-                               recarregarEm, placeholder }: { valor: any; onChange: any; currentUser?: UsuarioLogado | null; style?: any; className?: string; compacto?: boolean; recarregarEm?: any; placeholder?: any }) {
-  const [veiculos, setVeiculos] = useState<any[]>([]);
+                               recarregarEm, placeholder }: { valor: any; onChange: any; currentUser?: UsuarioLogado | null; style?: any; className?: string; compacto?: boolean; recarregarEm?: unknown; placeholder?: any }) {
+  const [veiculos, setVeiculos] = useState<Livre[]>([]);
   const [cadastrando, setCadastrando] = useState(false);
   const [editandoFicha, setEditandoFicha] = useState(false);
 
@@ -487,12 +488,12 @@ export function SelectVeiculo({ valor, onChange, currentUser, style, className, 
       {editandoFicha && fichaAtual && (
         <ModalCadastrarVeiculo currentUser={currentUser} veiculo={fichaAtual}
           aoFechar={() => setEditandoFicha(false)}
-          aoSalvar={(v: any) => { setEditandoFicha(false); recarregar(); onChange?.(v.id, v); }} />
+          aoSalvar={(v: Livre) => { setEditandoFicha(false); recarregar(); onChange?.(v.id, v); }} />
       )}
       {cadastrando && (
         <ModalCadastrarVeiculo currentUser={currentUser}
           aoFechar={() => setCadastrando(false)}
-          aoSalvar={(v: any) => { setCadastrando(false); recarregar(); onChange?.(v.id, v); }} />
+          aoSalvar={(v: Livre) => { setCadastrando(false); recarregar(); onChange?.(v.id, v); }} />
       )}
     </>
   );
@@ -508,11 +509,11 @@ export function SelectVeiculo({ valor, onChange, currentUser, style, className, 
  * `onChange` devolve os dois de uma vez. Ficha vazia limpa só o `veiculo_id`: o texto que já estava
  * na OP não é apagado por engano.
  */
-export function VeiculoDaOp({ veiculoId, onChange, currentUser, compacto = false, placeholder = undefined, style = undefined }: { veiculoId: any; onChange: any; currentUser?: UsuarioLogado | null; compacto?: boolean; placeholder?: any; style?: any }) {
+export function VeiculoDaOp({ veiculoId, onChange, currentUser, compacto = false, placeholder = undefined, style = undefined }: { veiculoId: unknown; onChange: any; currentUser?: UsuarioLogado | null; compacto?: boolean; placeholder?: unknown; style?: unknown }) {
   return (
     <SelectVeiculo valor={veiculoId || ''} currentUser={currentUser} compacto={compacto}
       placeholder={placeholder} style={style}
-      onChange={(id: any, ficha: any) => onChange?.({
+      onChange={(id: unknown, ficha: Livre) => onChange?.({
         veiculo_id: id || '',
         ...(ficha ? { modelo: ficha.nome_exibicao } : {}),
       })} />
@@ -553,9 +554,9 @@ export function PainelFichasVeiculos({ currentUser }: { currentUser: UsuarioLoga
   };
   useEffect(() => { recarregar(); }, []);
 
-  const visiveis = (fichas || []).filter((v: any) =>
+  const visiveis = (fichas || []).filter((v: Livre) =>
     combinaBusca([v.marca, v.nome_exibicao, v.ano_de, v.ano_ate, v.criado_por_nome, v.observacoes], busca));
-  const rotuloTipo = (t: any) => (TIPOS_VEICULO.find(x => x.chave === t) || {}).rotulo || t;
+  const rotuloTipo = (t: string) => (TIPOS_VEICULO.find(x => x.chave === t) || {}).rotulo || t;
 
   return (
     <div className="sec-card acn-vcd-fichas">

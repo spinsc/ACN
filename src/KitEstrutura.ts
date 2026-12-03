@@ -9,9 +9,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoCotacoes as supabase } from './banco';
 import { anexarValoresAoItemEmbutido, anexarValoresAosItens } from './CadastroItensValores';
+import type { Livre } from './LivreTipos';
 
 export type LinhaKit = {
-  item: any;          // registro de cadastro_itens
+  item: Livre;          // registro de cadastro_itens
   quantidade: number; // já multiplicada pelas quantidades dos kits acima
   observacoes: string;
   origem: string[];   // kits por onde passou (vazio = item direto do kit)
@@ -32,7 +33,7 @@ export async function linhasDoKit(produtoId: string) {
 /** Igual a `linhasDoKit`, mas DIZ quando a leitura falhou. Quem vai regravar a estrutura precisa
  *  saber a diferença entre "kit sem itens" e "não consegui ler": lista vazia por falha, salva por
  *  cima, apagava a estrutura (29/09/2026). */
-export async function linhasDoKitComErro(produtoId: string, comValores = false): Promise<{ linhas: any[]; erro: string }> {
+export async function linhasDoKitComErro(produtoId: string, comValores = false): Promise<{ linhas: Livre[]; erro: string }> {
   if (!produtoId) return { linhas: [], erro: '' };
   const { data, error } = await supabase.from('cadastro_produtos_itens')
     .select(SELECT_LINHAS).eq('produto_id', produtoId).order('ordem');
@@ -47,7 +48,7 @@ export async function estruturaDoKit(produtoId: string, quantidade = 1, caminho:
   if (!produtoId || vistos.includes(produtoId)) return [];
   const linhas = await linhasDoKit(produtoId);
   const saida: LinhaKit[] = [];
-  for (const l of linhas as any[]) {
+  for (const l of linhas as Livre[]) {
     const qt = (Number(l.quantidade) || 1) * quantidade;
     if (l.produto_filho_id) {
       const nome = l.filho?.nome || l.item_nome || 'Kit';
@@ -67,7 +68,7 @@ export async function estruturaDoKitComValores(produtoId: string): Promise<{ lin
 }
 
 /** Custo de uma linha do catálogo, com IPI e ST do item */
-export function custoDoItem(item: any) {
+export function custoDoItem(item: Livre) {
   return (Number(item?.custo_unit) || 0)
     * (1 + (Number(item?.ipi_pct) || 0) / 100)
     * (1 + (Number(item?.st_pct) || 0) / 100);
@@ -87,7 +88,7 @@ export async function custoDoKitComErro(produtoId: string): Promise<{ custo: num
     const { linhas, erro: e } = await linhasDoKitComErro(id, true);
     if (e) { erro = erro || e; return 0; }
     let soma = 0;
-    for (const l of linhas as any[]) {
+    for (const l of linhas as Livre[]) {
       const qt = (Number(l.quantidade) || 1) * quantidade;
       if (l.produto_filho_id) soma += await visitar(l.produto_filho_id, qt, [...vistos, id]);
       else if (l.cadastro_itens) soma += custoDoItem(l.cadastro_itens) * qt;
@@ -103,7 +104,7 @@ export async function kitsQueUsam(produtoId: string) {
   const { data } = await supabase.from('cadastro_produtos_itens')
     .select('pai:cadastro_produtos!produto_id(id, codigo, nome)')
     .eq('produto_filho_id', produtoId);
-  const porId = new Map<string, any>();
+  const porId = new Map<string, Livre>();
   (data || []).forEach((l) => { if (l.pai) porId.set(l.pai.id, l.pai); });
   return [...porId.values()];
 }
@@ -123,7 +124,7 @@ export async function usosDoKitComErro(produtoId: string) {
     supabase.from('cadastro_produtos_itens').select('pai:cadastro_produtos!produto_id(id, codigo, nome)').eq('produto_filho_id', produtoId),
     supabase.from('cotacoes_precos').select('id, nome, numero_cotacao, status').contains('itens', JSON.stringify([{ kit_id: produtoId }])),
   ]);
-  const porId = new Map<string, any>();
+  const porId = new Map<string, Livre>();
   (a.data || []).forEach((l) => { if (l.pai) porId.set(l.pai.id, l.pai); });
   const kits = [...porId.values()];
   const formacoes = b.data || [];

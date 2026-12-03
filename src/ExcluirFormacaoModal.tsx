@@ -13,6 +13,7 @@ import { confirmar, mostrarAviso } from './Feedback';
 import { logChange } from './AuditSystem';
 import { escoposPermitidos, lerFamiliaDaFormacao, conferirExclusaoDeFormacao, excluirFormacao, motivoValido, frasePorExtenso } from './ExclusaoDeFormacao';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 type Props = {
   id: string;
@@ -26,9 +27,9 @@ type Props = {
 };
 
 export default function ExcluirFormacaoModal({ id, raizId = null, nome = '', atualizadoEm = null, currentUser, onClose, onExcluida }: Props) {
-  const [familia, setFamilia] = useState<{ lista: any[]; erro: string; pronta: boolean }>({ lista: [], erro: '', pronta: false });
+  const [familia, setFamilia] = useState<{ lista: Livre[]; erro: string; pronta: boolean }>({ lista: [], erro: '', pronta: false });
   const [escopo, setEscopo] = useState<'versao' | 'formacao'>('formacao');
-  const [confs, setConfs] = useState<Record<string, any>>({});   // a conferência do banco, uma por escopo (só lida quando a pessoa escolhe)
+  const [confs, setConfs] = useState<Record<string, Livre>>({});   // a conferência do banco, uma por escopo (só lida quando a pessoa escolhe)
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
   const trava = useRef(false);   // clique duplo em "Excluir" não pode gravar duas vezes

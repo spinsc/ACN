@@ -15,6 +15,7 @@ import type { ServicoDeTerceiro } from './TerceirosFluxo';
 import { podeMexerNaOrdem } from './TerceirosOrdens';
 import { temAbaDe } from './ViagemFluxo';
 import type { PrestadorDeTerceiros } from './TerceirosModelo';
+import type { Livre } from './LivreTipos';
 
 /** Só o que a tela precisa da saída (nada de fotos nem assinaturas, que pesam). */
 export const COLUNAS_DA_SAIDA = 'id,status,data_saida,data_retorno,previsao_retorno,destino,tipo_servico,veiculo_placa,tipo_documento,numero_documento';
@@ -50,7 +51,7 @@ export async function lerSaidasPorId(ids: string[]): Promise<LeituraDeSaidas> {
       for (const v of (data || []) as SaidaDaVistoria[]) mapa.set(v.id, v);
     }
     return { mapa, erro: null };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return { mapa: new Map(), erro: explicarErroDoBanco(e) };
   }
 }
@@ -61,7 +62,7 @@ export async function lerSaidasEmAberto(): Promise<{ lista: SaidaDaVistoria[]; e
     const { data, error } = await supabase.from('vistorias_patio').select(COLUNAS_DA_SAIDA).or('status.is.null,status.neq.Retornou').order('data_saida', { ascending: false }).limit(200);
     if (error) return { lista: [], erro: explicarErroDoBanco(error) };
     return { lista: (data || []) as SaidaDaVistoria[], erro: null };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return { lista: [], erro: explicarErroDoBanco(e) };
   }
 }
@@ -84,14 +85,14 @@ export function anexarVistorias(servicos: ServicoDeTerceiro[], saidas: LeituraDe
 }
 
 // ═══ QUEM PODE LIGAR, E O PORQUÊ QUANDO NÃO PODE ═══════════════════════════════════════════════════════════════════════════════════════════════════
-const podeMexerNaSaidaDe = (s: ServicoDeTerceiro, u: any, tipoDe: (s: ServicoDeTerceiro) => any): boolean => podeMexerNoServico(u, s, tipoDe(s), 'saida') || !!(s.ordem_id && podeMexerNaOrdem(u));
+const podeMexerNaSaidaDe = (s: ServicoDeTerceiro, u: unknown, tipoDe: (s: ServicoDeTerceiro) => any): boolean => podeMexerNoServico(u, s, tipoDe(s), 'saida') || !!(s.ordem_id && podeMexerNaOrdem(u));
 
 /** Os serviços que esta pessoa pode ligar a uma saída agora: não cancelados, ainda sem saída ligada e que ela pode mexer (a conta de `terceiros_vistoria_ligar`). */
-export const servicosQueLigamSaida = (servicos: ServicoDeTerceiro[], u: any, tipoDe: (s: ServicoDeTerceiro) => any): ServicoDeTerceiro[] =>
+export const servicosQueLigamSaida = (servicos: ServicoDeTerceiro[], u: unknown, tipoDe: (s: ServicoDeTerceiro) => Livre): ServicoDeTerceiro[] =>
   servicos.filter(s => s.status !== 'cancelado' && !s.vistoria_id && podeMexerNaSaidaDe(s, u, tipoDe)).slice(0, MAXIMO_POR_LIGACAO);
 
 /** Os serviços que esta pessoa pode desligar de uma saída (os ligados, que ela pode mexer). */
-export const servicosQueDesligamSaida = (servicos: ServicoDeTerceiro[], u: any, tipoDe: (s: ServicoDeTerceiro) => any): ServicoDeTerceiro[] =>
+export const servicosQueDesligamSaida = (servicos: ServicoDeTerceiro[], u: unknown, tipoDe: (s: ServicoDeTerceiro) => Livre): ServicoDeTerceiro[] =>
   servicos.filter(s => !!s.vistoria_id && podeMexerNaSaidaDe(s, u, tipoDe)).slice(0, MAXIMO_POR_LIGACAO);
 
 /** Só quem tem a aba da Vistoria de pátio chega até ela (o botão "Registrar a saída" leva para lá). Ligar a uma saída que já existe não precisa da aba. */
@@ -116,7 +117,7 @@ export type SaidaPreenchida = {
 };
 
 /** O que a Vistoria recebe já preenchido: quem pede só confere e completa (placa, responsável, fotos e assinaturas são da Vistoria). */
-export function saidaPreenchida(servicos: ServicoDeTerceiro[], prestador: Pick<PrestadorDeTerceiros, 'nome'> | null | undefined, tipoDe: (s: ServicoDeTerceiro) => any, u: any): SaidaPreenchida {
+export function saidaPreenchida(servicos: ServicoDeTerceiro[], prestador: Pick<PrestadorDeTerceiros, 'nome'> | null | undefined, tipoDe: (s: ServicoDeTerceiro) => any, u: Livre): SaidaPreenchida {
   const base = servicos[0];
   const tipo = tipoDe(base);
   const daOp = servicos.find(s => s.ligacao_tipo === 'op' && s.ligacao_rotulo);
@@ -142,7 +143,7 @@ export function irParaRegistrarSaida(saida: SaidaPreenchida): void {
 const NAO_CONFIRMOU = 'O banco não confirmou a gravação de todos os serviços. Atualize a tela para ver como ficou antes de tentar de novo.';
 
 function conferirLinhas(dados: unknown, ids: string[]): RespostaDoBanco<ServicoDeTerceiro[]> {
-  const linhas: any[] = Array.isArray(dados) ? dados : [];
+  const linhas: Livre[] = Array.isArray(dados) ? dados : [];
   const achados = new Set(linhas.map(l => l?.id));
   if (!ids.length || !ids.every(id => achados.has(id))) return falhou<ServicoDeTerceiro[]>(NAO_CONFIRMOU);
   return deu(linhas as ServicoDeTerceiro[]);

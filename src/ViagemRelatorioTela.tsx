@@ -5,12 +5,13 @@ import React, { useState, useMemo } from 'react';
 import { Chips, BotaoLink, Faixa, Selo, hojeISO } from './Interface';
 import { fmtReais, fmtKm } from './ViagemCalculo';
 import { resumoDosCustos, rotuloDoMes, type PeriodoDoRelatorio } from './ViagemRelatorio';
+import type { Livre } from './LivreTipos';
 
 const pct = (x: number | null) => (x === null ? '—' : `${x > 0 ? '+' : ''}${(x * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
 const dif = (d: number) => <span className={d > 0.004 ? 'acn-txt-erro' : undefined}>{d > 0.004 ? '+' : ''}{fmtReais(d)}</span>;
 const diaBR = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(d + 'T12:00:00').toLocaleDateString('pt-BR') : '—');
 
-export default function RelatorioDeCustos({ viagens, aoAbrir }: any) {
+export default function RelatorioDeCustos({ viagens, aoAbrir }: Livre) {
   const [periodo, setPeriodo] = useState<PeriodoDoRelatorio>('ano');
   const hoje = hojeISO();
   const r = useMemo(() => resumoDosCustos(viagens, periodo, hoje), [viagens, periodo, hoje]);
@@ -46,7 +47,7 @@ export default function RelatorioDeCustos({ viagens, aoAbrir }: any) {
               <table className="acn-tabela">
                 <thead><tr><th>Viagem</th><th>Saída</th><th className="dir">Orçado</th><th className="dir">Gasto</th><th className="dir">Diferença</th><th className="dir">%</th></tr></thead>
                 <tbody>{r.estouraram.map((l) => (
-                  <tr key={l.id} className="acn-vg-linha-tab" onClick={() => aoAbrir(viagens.find((v: any) => v.id === l.id))}>
+                  <tr key={l.id} className="acn-vg-linha-tab" onClick={() => aoAbrir(viagens.find((v: Livre) => v.id === l.id))}>
                     <td><strong>{l.titulo}</strong><div className="acn-ajuda">{l.veiculo}</div></td><td>{diaBR(l.dia)}</td>
                     <td className="dir acn-num">{fmtReais(l.orcado)}</td><td className="dir acn-num">{fmtReais(l.real)}</td><td className="dir acn-num">{dif(l.diferenca)}</td>
                     <td className="dir acn-num"><Selo familia="erro" ponto={false}>{pct(l.pct)}</Selo></td>

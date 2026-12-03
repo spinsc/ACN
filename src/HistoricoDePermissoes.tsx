@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { bancoGeral as supabase } from './banco';
 import { Botao } from './Interface';
 import { GRUPOS_DE_ABAS, TODOS_OS_EXTRAS } from './PermissoesCatalogo';
+import type { Livre } from './LivreTipos';
 
 // as permissões de serviços de terceiros (02/12/2026) também aparecem pelo nome da caixa, não pelo id ("agendar" → "Agendar serviços de terceiros")
 const ROTULO_DAS_ABAS: Record<string, string> = {
@@ -20,8 +21,8 @@ const ROTULO_DO_CAMPO: Record<string, string> = {
 const bonito = (t: string) => String(t || '').replace(/\b[a-z_]+\b/g, p => ROTULO_DAS_ABAS[p] || p);
 const quando = (d: string) => d ? new Date(d).toLocaleString('pt-BR') : '—';
 
-export default function HistoricoDePermissoes({ usuarios, pessoaInicial, aoLimparPessoa }: { usuarios: any[]; pessoaInicial?: string; aoLimparPessoa?: () => void }) {
-  const [linhas, setLinhas] = useState<any[]>([]);
+export default function HistoricoDePermissoes({ usuarios, pessoaInicial, aoLimparPessoa }: { usuarios: Livre[]; pessoaInicial?: string; aoLimparPessoa?: () => void }) {
+  const [linhas, setLinhas] = useState<Livre[]>([]);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [pessoa, setPessoa] = useState(pessoaInicial || '');

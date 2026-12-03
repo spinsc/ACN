@@ -20,13 +20,14 @@ import { iniciarContrasteEscuro } from './ContrasteEscuro'
 import { iniciarCamposNumericos } from './CamposNumericos'
 import { iniciarProtecaoDeFundo } from './ProtecaoDeFundo'
 import { iniciarAvisoDeVersaoNova } from './VersaoNova'
+import type { Livre } from './LivreTipos';
 
 // Guard contra dupla execução no Safari 10 / iOS 10:
 // O browser executa tanto o bundle moderno (type=module) quanto o legado (nomodule)
 // por causa de um bug conhecido. O primeiro a rodar seta a flag e monta o app.
 // O segundo encontra a flag setada e não monta de novo.
-if (!(window as any).__ACN_LOADED__) {
-  (window as any).__ACN_LOADED__ = true;
+if (!(window as Livre).__ACN_LOADED__) {
+  (window as Livre).__ACN_LOADED__ = true;
   iniciarTabelasResponsivas(); // só age em celular (toque); no computador não faz nada
   iniciarTonsVisuais(); // cores dos botões e etiquetas seguem a hierarquia do guia visual
   iniciarContrasteEscuro(); // modo escuro: mede fundo e letra reais e corrige o que ficar ilegível

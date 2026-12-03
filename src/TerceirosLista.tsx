@@ -8,6 +8,7 @@ import { SelosDoServico, EtiquetaDoTipo, textoDoDia } from './TerceirosPecas';
 import { CaixaDeMarcar, podeMarcarParaPagamento } from './TerceirosPagamentoLote';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
+import type { Livre } from './LivreTipos';
 
 const ORDENS = [
   { id: 'situacao', rotulo: 'Situação e dia' },
@@ -18,10 +19,10 @@ const ORDENS = [
   { id: 'tipo', rotulo: 'Tipo de serviço' },
 ];
 const RANK_SITUACAO: Record<string, number> = { solicitado: 0, agendado: 1, realizado: 2, cancelado: 3 };
-const nulosPorUltimo = (a: any, b: any) => (!a && !b ? 0 : !a ? 1 : !b ? -1 : (a < b ? -1 : a > b ? 1 : 0));
+const nulosPorUltimo = (a: unknown, b: unknown) => (!a && !b ? 0 : !a ? 1 : !b ? -1 : (a < b ? -1 : a > b ? 1 : 0));
 
-function ordenar(lista: any[], ordem: string, mapaTipos: Map<string, any>, mapaPrestadores: Map<string, any>) {
-  const nomeDoPrestador = (s: any) => (s.prestador_id ? mapaPrestadores.get(s.prestador_id)?.nome || '' : '');
+function ordenar(lista: any[], ordem: string, mapaTipos: Map<string, Livre>, mapaPrestadores: Map<string, Livre>) {
+  const nomeDoPrestador = (s: Livre) => (s.prestador_id ? mapaPrestadores.get(s.prestador_id)?.nome || '' : '');
   const c = [...lista];
   c.sort((a, b) => {
     let r = 0;
@@ -36,7 +37,7 @@ function ordenar(lista: any[], ordem: string, mapaTipos: Map<string, any>, mapaP
   return c;
 }
 
-export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; servicos?: any; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: any; aoAbrir?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any }) {
+export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; servicos?: any; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje?: any; currentUser: UsuarioLogado; verValor?: boolean; aoAbrir?: any; aoAbrirOrdem?: any; aoImprimir?: any; aoMover?: any }) {
   const [ordem, setOrdem] = useState('situacao');
   const linhas = useMemo(() => ordenar(servicos, ordem, mapaTipos, mapaPrestadores), [servicos, ordem, mapaTipos, mapaPrestadores]);
   const totais = useMemo(() => {
@@ -111,7 +112,7 @@ export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques
   );
 }
 
-function dias(s: any) {
+function dias(s: Livre) {
   const t = new Date(s.status_desde || s.atualizado_em || '').getTime();
   if (!Number.isFinite(t)) return '—';
   const d = Math.max(0, Math.floor((Date.now() - t) / 86400000));

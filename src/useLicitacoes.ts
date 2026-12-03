@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { bancoGeral as supabase } from './banco';
 import { useMarkupDaTela } from './MarkupTermometro';
 import { COLUNAS_LISTA_LICITACOES } from './LicitacoesComum';
+import type { Livre } from './LivreTipos';
 
 export function useLicitacoes() {
   const [licitacoes, setLicitacoes] = useState<any[]>([]);
@@ -38,10 +39,10 @@ export function useLicitacoes() {
   // L0b (30/11/2026): depois de gravar na janela (marcador, EPP, temperatura, status, formulário) só ESTA linha é relida, com as colunas da lista (sem `areas_livres`, que pesa até 2 MB), e
   // mesclada na lista. Antes cada clique recarregava as 224 licitações (a lista piscava "Carregando…"), o termômetro de markup de todas as formações e um `select('*')`.
   // Leitura recusada deixa a linha como está: a gravação já valeu e a lista se acerta na próxima abertura. Devolve a linha mesclada (ou null) para a tela atualizar a licitação aberta.
-  const atualizarUma = useCallback(async (id: string): Promise<any | null> => {
+  const atualizarUma = useCallback(async (id: string): Promise<Livre | null> => {
     const { data: lida, error } = await supabase.from('licitacoes').select(COLUNAS_LISTA_LICITACOES).eq('id', id).maybeSingle();
     if (error || !lida) return null;
-    const data: any = lida;   // a lista de colunas é um texto montado em pedaços: o tipo do banco não a decifra
+    const data: Livre = lida;   // a lista de colunas é um texto montado em pedaços: o tipo do banco não a decifra
     setLicitacoes(lista => lista.map(l => l.id === data.id ? { ...l, ...data } : l));
     return data;
   }, []);
@@ -65,8 +66,8 @@ export function useLicitacoes() {
       .then(({ data, error }) => {
         if (!vivo || error) return;
         const mapa: Record<string, string[]> = {};
-        (data || []).filter((sol: any) => ids.has(sol.origem_id)).forEach((sol: any) => {
-          const pendentes = (sol.analise_setores || []).filter((s: any) => s.status === 'pendente').map((s: any) => s.setor);
+        (data || []).filter((sol: Livre) => ids.has(sol.origem_id)).forEach((sol: Livre) => {
+          const pendentes = (sol.analise_setores || []).filter((s: Livre) => s.status === 'pendente').map((s: Livre) => s.setor);
           if (pendentes.length) mapa[sol.origem_id] = [...(mapa[sol.origem_id] || []), ...pendentes];
         });
         setAnalisesPendentesPorLicit(mapa);

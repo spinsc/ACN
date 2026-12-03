@@ -6,16 +6,17 @@ import { erroDeTelefone, telefoneParaGravar } from './Telefone';
 import Icone from './Icone';
 import { mdiMagnify, mdiPlus, mdiAccountOutline, mdiDomain, mdiCheck, mdiAlertOutline, mdiFileDocumentOutline, mdiCellphone, mdiMapMarkerOutline, mdiEmailOutline, mdiContentSaveOutline, mdiRefresh } from '@mdi/js';
 import type { Cliente } from './DominioTipos';
+import type { Livre } from './LivreTipos';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
-export const fmtTelefones = (t: any[]) =>
+export const fmtTelefones = (t: Livre[]) =>
   Array.isArray(t) ? t.map(x => x.numero || x).filter(Boolean).join(' / ') : (t || '');
 
-export const fmtEmails = (e: any[]) =>
+export const fmtEmails = (e: Livre[]) =>
   Array.isArray(e) ? e.map(x => x.email || x).filter(Boolean).join(' / ') : (e || '');
 
 // Constrói objeto "plano" com primeiro telefone/email para preencher forms legados
-export const clienteToForm = (c: any) => ({
+export const clienteToForm = (c: Livre) => ({
   cliente_nome:   c.nome || '',
   nome_cliente:   c.nome || '',
   empresa_orgao:  c.empresa || '',
@@ -36,10 +37,10 @@ export const clienteToForm = (c: any) => ({
 });
 
 // Detecta diferenças entre dados do form e cadastro existente
-export const diffCliente = (form: any, clienteObj: any) => {
+export const diffCliente = (form: Livre, clienteObj: Livre) => {
   if (!clienteObj) return null;
   const diffs: {campo: string; antigo: string; novo: string}[] = [];
-  const fmtEnd = (c: any) => [c.endereco, c.numero, c.complemento, c.bairro, c.cidade, c.estado, c.cep].filter(Boolean).join(', ');
+  const fmtEnd = (c: Livre) => [c.endereco, c.numero, c.complemento, c.bairro, c.cidade, c.estado, c.cep].filter(Boolean).join(', ');
   const pairs = [
     ['Nome',     clienteObj.nome,     form.cliente_nome || form.nome_cliente],
     ['Empresa',  clienteObj.empresa,  form.empresa_orgao || form.empresa],
@@ -62,7 +63,7 @@ export const diffCliente = (form: any, clienteObj: any) => {
 interface CriarRapidoProps {
   nomeInicial?: string;
   tipoInicial?: 'PF' | 'PJ';
-  onSelect: (cliente: any) => void;
+  onSelect: (cliente: unknown) => void;
   onClose: () => void;
 }
 
@@ -192,7 +193,7 @@ export function ClienteCriarRapidoModal({ nomeInicial = '', tipoInicial = 'PF', 
 interface AutocompleteProps {
   value: string;
   onChange: (v: string) => void;
-  onSelect: (cliente: any) => void;
+  onSelect: (cliente: Livre) => void;
   placeholder?: string;
   inputStyle?: React.CSSProperties;
   disabled?: boolean;
@@ -207,7 +208,7 @@ export function ClienteAutocomplete({
   tipoFilter,
   permitirCriar = true,
 }: AutocompleteProps) {
-  const [sugestoes, setSugestoes]   = useState<any[]>([]);
+  const [sugestoes, setSugestoes]   = useState<Livre[]>([]);
   const [aberto, setAberto]         = useState(false);
   const [buscando, setBuscando]     = useState(false);
   const [erroTabela, setErroTabela] = useState<string|null>(null);
@@ -346,14 +347,14 @@ export function ClienteAutocomplete({
 export function ClienteBuscaModal({
   onSelect, onClose, tipoFilter, permitirCriar = true, onCriar,
 }: {
-  onSelect: (c: any) => void;
+  onSelect: (c: unknown) => void;
   onClose: () => void;
   tipoFilter?: 'PF' | 'PJ';
   permitirCriar?: boolean;
   onCriar?: () => void;
 }) {
   const [busca, setBusca]     = useState('');
-  const [lista, setLista]     = useState<any[]>([]);
+  const [lista, setLista]     = useState<Livre[]>([]);
   const [loading, setLoading] = useState(false);
 
   const load = async (q: string) => {
@@ -433,7 +434,7 @@ export function ClienteBuscaModal({
 }
 
 // ─── salvarClienteAuto ──────────────────────────────────────────────────────
-export async function salvarClienteAuto(formData: any, clienteId?: string | null): Promise<void> {
+export async function salvarClienteAuto(formData: Livre, clienteId?: string | null): Promise<void> {
   const nome = (formData.cliente_nome || formData.nome_cliente || formData.nome || '').trim();
   if (!nome) return;
 
@@ -469,8 +470,8 @@ export async function salvarClienteAuto(formData: any, clienteId?: string | null
       atualizado_em: agora,
     }]);
   } else {
-    const telExist: any[] = existente.telefones || [];
-    const emlExist: any[] = existente.emails || [];
+    const telExist: Livre[] = existente.telefones || [];
+    const emlExist: Livre[] = existente.emails || [];
     const telNovos = tel && !telExist.some((t) => (t.numero || t) === tel)
       ? [...telExist, { numero: tel, tipo: 'Adicional' }] : telExist;
     const emlNovos = eml && !emlExist.some((e) => (e.email || e) === eml)
@@ -489,7 +490,7 @@ export async function salvarClienteAuto(formData: any, clienteId?: string | null
 
 // ─── ClienteSalvarModal ──────────────────────────────────────────────────────
 interface SalvarProps {
-  formData: any;
+  formData: Livre;
   clienteId?: string;
   onClose: () => void;
 }
@@ -497,7 +498,7 @@ interface SalvarProps {
 export function ClienteSalvarModal({ formData, clienteId, onClose }: SalvarProps) {
   const [modo, setModo]                 = useState<'loading'|'novo'|'atualizar'|'nada'>('loading');
   const [clienteExist, setClienteExist] = useState<any>(null);
-  const [diffs, setDiffs]               = useState<any[]>([]);
+  const [diffs, setDiffs]               = useState<Livre[]>([]);
   const [salvando, setSalvando]         = useState(false);
 
   const nome = formData.cliente_nome || formData.nome_cliente || '';
@@ -505,7 +506,7 @@ export function ClienteSalvarModal({ formData, clienteId, onClose }: SalvarProps
   useEffect(() => {
     const check = async () => {
       if (!nome.trim()) { onClose(); return; }
-      let existente: any = null;
+      let existente: unknown = null;
       if (clienteId) {
         const { data } = await supabase.from('clientes').select('*').eq('id', clienteId).single();
         existente = data;
@@ -553,8 +554,8 @@ export function ClienteSalvarModal({ formData, clienteId, onClose }: SalvarProps
     const agora = new Date().toISOString();
     const tel = (formData.telefone || '').trim();
     const eml = (formData.email || '').trim();
-    const telExist: any[] = clienteExist.telefones || [];
-    const emlExist: any[] = clienteExist.emails || [];
+    const telExist: Livre[] = clienteExist.telefones || [];
+    const emlExist: Livre[] = clienteExist.emails || [];
     const telNovos = tel && !telExist.some(t => (t.numero||t) === tel) ? [...telExist, { numero: tel, tipo: 'Adicional' }] : telExist;
     const emlNovos = eml && !emlExist.some(e => (e.email||e) === eml) ? [...emlExist, { email: eml, tipo: 'Adicional' }] : emlExist;
     await supabase.from('clientes').update({

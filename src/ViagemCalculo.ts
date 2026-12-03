@@ -15,6 +15,7 @@
 
 import { montarRoteiro } from './ViagemRoteiro';
 import type { Roteiro } from './ViagemRoteiro';
+import type { Livre } from './LivreTipos';
 
 export type LinhaDeCusto = { id: string; descricao: string; valor: number };
 
@@ -40,9 +41,9 @@ export const CUSTOS_PADRAO: CustosDaViagem = {
   pedagios: [], outros: [], valor_km_rodado: null, margem_pct: 0,
 };
 
-export const custosDaViagem = (v: any): CustosDaViagem => ({ ...CUSTOS_PADRAO, ...(v?.custos || {}) });
+export const custosDaViagem = (v: Livre): CustosDaViagem => ({ ...CUSTOS_PADRAO, ...(v?.custos || {}) });
 
-const num = (x: any) => { const n = Number(x); return Number.isFinite(n) ? n : 0; };
+const num = (x: unknown) => { const n = Number(x); return Number.isFinite(n) ? n : 0; };
 const cent = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const soma = (l: LinhaDeCusto[]) => cent((l || []).reduce((s, x) => s + Math.max(0, num(x.valor)), 0));
 
@@ -54,13 +55,13 @@ export type ResultadoViagem = {
   margem: number; orcamento: number; temRota: boolean;
 };
 
-export function calcularViagem(v: any): ResultadoViagem {
+export function calcularViagem(v: Livre): ResultadoViagem {
   const c = custosDaViagem(v);
   const km = Math.max(0, num(v?.rota?.km));
   const horasDirecao = Math.max(0, num(v?.rota?.horas));
   const temRota = km > 0;
   const horasDia = c.horas_por_dia > 0 ? c.horas_por_dia : 8;
-  const diasNoLocal = (v?.paradas || []).reduce((s: number, p: any) => s + Math.max(0, Math.floor(num(p?.dias))), 0);
+  const diasNoLocal = (v?.paradas || []).reduce((s: number, p: Livre) => s + Math.max(0, Math.floor(num(p?.dias))), 0);
   const roteiro = temRota ? montarRoteiro(v) : null;
   const diasDeEstrada = roteiro?.completo ? Math.max(0, roteiro.totalDias - diasNoLocal) : (horasDirecao > 0 ? Math.ceil(horasDirecao / horasDia) : 0);
   const dias = !temRota ? 0 : roteiro?.completo ? roteiro.totalDias : Math.max(1, diasDeEstrada) + diasNoLocal;
@@ -106,7 +107,7 @@ export function dataComDiaDaSemana(data: string | null) {
 }
 
 /** O roteiro dia a dia em texto, para colar numa mensagem ou imprimir. */
-export function textoDoRoteiro(v: any, roteiro: Roteiro | null) {
+export function textoDoRoteiro(v: Livre, roteiro: Roteiro | null) {
   if (!roteiro) return '';
   const linhas: string[] = [`ROTEIRO DIA A DIA — ${v?.titulo || 'sem título'}`];
   roteiro.dias.forEach(d => {
@@ -120,9 +121,9 @@ export function textoDoRoteiro(v: any, roteiro: Roteiro | null) {
 }
 
 /** O orçamento em texto, para colar numa mensagem ou num e-mail. */
-export function textoDoOrcamento(v: any, r: ResultadoViagem) {
+export function textoDoOrcamento(v: Livre, r: ResultadoViagem) {
   const c = custosDaViagem(v);
-  const roteiro = [v?.origem?.texto, ...(v?.paradas || []).map((p: any) => p.texto)].filter(Boolean);
+  const roteiro = [v?.origem?.texto, ...(v?.paradas || []).map((p: Livre) => p.texto)].filter(Boolean);
   const linhas = [
     `ORÇAMENTO DE VIAGEM — ${v?.titulo || 'sem título'}`,
     v?.data_saida ? `Saída: ${new Date(v.data_saida + 'T12:00:00').toLocaleDateString('pt-BR')}` : '',

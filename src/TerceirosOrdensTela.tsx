@@ -9,6 +9,7 @@ import { candidatosParaOrdem, familiaDaOrdem, ordemEstaAtiva, podeMexerNaOrdem, 
 import { diaCompleto, textoDoDia } from './TerceirosPecas';
 import { juntarPecas, textoDasPecas } from './TerceirosContrato';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 const SITUACOES = [
   { id: 'andamento', rotulo: 'Em andamento', titulo: 'Aguardando assinatura e com as peças no prestador' },
@@ -34,7 +35,7 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
   const algumTipoComOrdem = useMemo(() => [...mapaTipos.values()].some((t) => t.ativo && t.usa_ordem_em_lote), [mapaTipos]);
   // quem saiu da fila (entrou numa ordem, foi cancelado, mudou de coluna) sai também dos marcados
   const marcadosValidos = useMemo(() => new Set([...marcados].filter(id => candidatos.some((s) => s.id === id))), [marcados, candidatos]);
-  const escolhidos = candidatos.filter((s: any) => marcadosValidos.has(s.id));
+  const escolhidos = candidatos.filter((s: Livre) => marcadosValidos.has(s.id));
   const todosMarcados = candidatos.length > 0 && escolhidos.length === candidatos.length;
 
   const contagemPorOrdem = useMemo(() => {
@@ -45,10 +46,10 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
 
   const q = semAcento(busca).trim();
   const lista = useMemo(() => {
-    const atrasada = (o: any) => o.status === 'enviada' && !!o.previsao_retorno && o.previsao_retorno < hoje;
+    const atrasada = (o: Livre) => o.status === 'enviada' && !!o.previsao_retorno && o.previsao_retorno < hoje;
     return ordens
-      .filter((o: any) => passaNaSituacao(o, situacao))
-      .filter((o: any) => !q || semAcento(`${o.numero} ${mapaPrestadores.get(o.prestador_id)?.nome || ''} ${rotuloDaOrdem(o.status)} ${o.observacao || ''}`).includes(q))
+      .filter((o: unknown) => passaNaSituacao(o, situacao))
+      .filter((o: Livre) => !q || semAcento(`${o.numero} ${mapaPrestadores.get(o.prestador_id)?.nome || ''} ${rotuloDaOrdem(o.status)} ${o.observacao || ''}`).includes(q))
       .sort((a: any, b: any) => {
         if (ordemEstaAtiva(a) && ordemEstaAtiva(b)) return Number(atrasada(b)) - Number(atrasada(a)) || String(a.previsao_retorno).localeCompare(String(b.previsao_retorno)) || a.numero.localeCompare(b.numero);
         return String(b.atualizado_em).localeCompare(String(a.atualizado_em));
@@ -115,7 +116,7 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
       <section className="acn-terc-modelo">
         <h3 className="acn-terc-modelo-t">Ordens de serviço</h3>
         <div className="acn-terc-filtros">
-          <Chips rotulo="Ver" ativo={situacao} onChange={setSituacao} itens={SITUACOES.map(x => ({ ...x, contagem: ordens.filter((o: any) => passaNaSituacao(o, x.id)).length }))} />
+          <Chips rotulo="Ver" ativo={situacao} onChange={setSituacao} itens={SITUACOES.map(x => ({ ...x, contagem: ordens.filter((o: unknown) => passaNaSituacao(o, x.id)).length }))} />
           <div className="acn-cmp-busca-geral">
             <Icone path={mdiMagnify} size={14} />
             <input className="acn-input" type="search" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar ordem" placeholder="Número da ordem, prestador…" />
@@ -128,7 +129,7 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
               <table className="acn-tabela acn-densa">
                 <thead><tr><th>Ordem</th><th>Prestador</th><th>Situação</th><th>Serviços</th><th>Envio</th><th>Retorno</th><th>Ações</th></tr></thead>
                 <tbody>
-                  {lista.map((o: any) => {
+                  {lista.map((o: Livre) => {
                     const p = mapaPrestadores.get(o.prestador_id);
                     const atrasada = o.status === 'enviada' && !!o.previsao_retorno && o.previsao_retorno < hoje;
                     const n = contagemPorOrdem.get(o.id) || 0;
@@ -162,7 +163,7 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
 }
 
 /** ", com 41 serviços" na soma de todas as ordens da lista (só os serviços lidos). */
-function n(lista: any[], contagem: Map<string, number>): string {
+function n(lista: Livre[], contagem: Map<string, number>): string {
   const total = lista.reduce((t, o) => t + (contagem.get(o.id) || 0), 0);
   return total ? `, com ${total} serviço${total === 1 ? '' : 's'}` : '';
 }

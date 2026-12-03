@@ -7,6 +7,7 @@ import type { PermissaoDeTerceiros } from './utils/permissoes';
 import { combinaBusca } from './SearchUtils';
 import { lerValorDigitado } from './LerValor';
 import type { TipoDeServico, PrestadorDeTerceiros, OndeSeFaz } from './TerceirosModelo';
+import type { Livre } from './LivreTipos';
 
 export type SituacaoDoServico = 'solicitado' | 'agendado' | 'realizado' | 'cancelado';
 export type PeriodoDoServico = 'manha' | 'tarde' | 'dia_todo';
@@ -178,21 +179,21 @@ export function diasNaColunaDoServico(s: Pick<ServicoDeTerceiro, 'status_desde' 
 
 // ═══ QUEM PODE O QUÊ (espelho das funções do banco) ═══════════════════════════════════════════════════════════════════════════════════════════════
 /** Diretoria = Admin e perfis "Gerente …", a mesma conta de `terceiros_ator()` no banco (a equipe do Comercial que só vale como gerente em outras telas NÃO conta aqui). */
-export const ehDaDiretoria = (u: any): boolean => ehAdminOuGerente(u);
+export const ehDaDiretoria = (u: Livre): boolean => ehAdminOuGerente(u);
 /** Adaptação = quem tem a aba `producao` (lista de abas vazia = todas), a conta de `tem_aba('producao')`. */
-export function ehDaAdaptacao(u: any): boolean {
+export function ehDaAdaptacao(u: Livre): boolean {
   const abas = u?.abas_permitidas;
   return !Array.isArray(abas) || abas.length === 0 || abas.includes('producao');
 }
 /** Valores (combinado e final) só para quem já vê valores no sistema: o campo vazio vale "vê" (decisão do usuário em 22/11/2026, o mesmo padrão do Compras). */
-export const veValores = (u: any): boolean => u?.ver_valores !== false;
+export const veValores = (u: Livre): boolean => u?.ver_valores !== false;
 
 const foiPedidoPor = (u: any, s: Pick<ServicoDeTerceiro, 'solicitante_id'>): boolean => !!(u?.id && s?.solicitante_id && String(s.solicitante_id) === String(u.id));
 
 /** Altera os dados, dá como realizado, reabre e cancela: diretoria, quem pediu e, nos tipos da Adaptação, a Adaptação.
  *  02/12/2026: `acao` diz qual permissão fina (Admin → Usuários) também vale para esta conta: realizar (dar como realizado e reabrir), cancelar, editar (alterar dados e anexos),
  *  pagamento (pedir o pagamento) e saida (ligar a saída da Vistoria). Sem `acao` vale só a regra de sempre. O banco repete: `terceiros_pode_mexer(…, perm)`. */
-export function podeMexerNoServico(u: any, s: Pick<ServicoDeTerceiro, 'solicitante_id'>, tipo: Pick<TipoDeServico, 'quem_marca_data'> | null | undefined, acao?: PermissaoDeTerceiros): boolean {
+export function podeMexerNoServico(u: unknown, s: Pick<ServicoDeTerceiro, 'solicitante_id'>, tipo: Pick<TipoDeServico, 'quem_marca_data'> | null | undefined, acao?: PermissaoDeTerceiros): boolean {
   if (!u) return false;
   if (ehDaDiretoria(u)) return true;
   if (foiPedidoPor(u, s)) return true;
@@ -227,7 +228,7 @@ export type MovimentoDoServico = {
 };
 
 /** Os passos que ESTA pessoa pode dar a partir da situação em que o serviço está. */
-export function movimentosDoServico(s: ServicoDeTerceiro, tipo: TipoDeServico | null | undefined, u: any): MovimentoDoServico[] {
+export function movimentosDoServico(s: ServicoDeTerceiro, tipo: TipoDeServico | null | undefined, u: unknown): MovimentoDoServico[] {
   const l: MovimentoDoServico[] = [];
   if (!s) return l;
   // o serviço de uma ordem montada ou enviada anda com a ordem (T4): sem passo individual; quem mexe é a janela da ordem
@@ -251,7 +252,7 @@ export function movimentosDoServico(s: ServicoDeTerceiro, tipo: TipoDeServico | 
 }
 
 /** Soltar o cartão numa coluna (arrastar): o passo que leva até ela, ou o porquê de não poder. */
-export function movimentoParaAColuna(s: ServicoDeTerceiro, tipo: TipoDeServico | null | undefined, destino: string, u: any): { movimento?: MovimentoDoServico; porque?: string } {
+export function movimentoParaAColuna(s: ServicoDeTerceiro, tipo: TipoDeServico | null | undefined, destino: string, u: unknown): { movimento?: MovimentoDoServico; porque?: string } {
   if (colunaDoQuadro(s) === destino) return {};
   // as duas colunas do pagamento (01/12/2026): o cartão entra em "Pagamento solicitado" pedindo o pagamento e não sai das duas por arrastar
   const aqui0 = colunaDoQuadro(s);

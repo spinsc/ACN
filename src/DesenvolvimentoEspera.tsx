@@ -14,23 +14,24 @@ import { useExecutar } from './DesenvolvimentoPorta';
 import { ehGerenteDev, estadoGuardadoDaEspera, solicitanteDaDemanda } from './DesenvolvimentoModelo';
 import { itensDaOC, numeroDaOC, chegadaDoItem, situacaoDaEspera, lerEsperaAgora, lerComprasParaEspera, lerChegadasDe, ligarItens, retirarEspera, liberarEspera } from './EsperaDeMaterial';
 import { mdiPackageVariantClosed, mdiLinkVariantPlus, mdiLockOpenVariantOutline, mdiClose } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
-const dataBR = (iso: any) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
-const dia = (d: any) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
-const qtd = (n: any) => (n == null ? '' : Number(n).toLocaleString('pt-BR'));
+const dataBR = (iso: string) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
+const dia = (d: unknown) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
+const qtd = (n: unknown) => (n == null ? '' : Number(n).toLocaleString('pt-BR'));
 
 // ─── a caixa na demanda ─────────────────────────────────────────────────────────────────────────────────────────────
-export function CaixaDeEspera({ demanda, currentUser, onAtualizado }: any) {
+export function CaixaDeEspera({ demanda, currentUser, onAtualizado }: Livre) {
   const estado = estadoGuardadoDaEspera(demanda);
   const [executar, ocupado] = useExecutar(demanda.id, onAtualizado);
   const [abrindo, setAbrindo] = useState(false);
-  const [vivo, setVivo] = useState<any>({ carregando: false, pedidos: [], chegadas: [], entregas: [], erro: '' });
+  const [vivo, setVivo] = useState<Livre>({ carregando: false, pedidos: [], chegadas: [], entregas: [], erro: '' });
   const chave = JSON.stringify(demanda.espera_material?.itens || []) + '|' + (demanda.espera_material?.chegou_em || '');
 
   useEffect(() => {
     let ativo = true;
     if (estado === 'sem') { setVivo({ carregando: false, pedidos: [], chegadas: [], entregas: [], erro: '' }); return () => { ativo = false; }; }
-    setVivo((v: any) => ({ ...v, carregando: true }));
+    setVivo((v: Livre) => ({ ...v, carregando: true }));
     lerEsperaAgora(demanda.espera_material).then(r => { if (ativo) setVivo({ carregando: false, ...r }); });
     return () => { ativo = false; };
   }, [chave]);
@@ -38,7 +39,7 @@ export function CaixaDeEspera({ demanda, currentUser, onAtualizado }: any) {
   const situacao = useMemo(() => situacaoDaEspera(demanda.espera_material, vivo.pedidos, vivo.chegadas, vivo.entregas), [chave, vivo]);
   const gerente = ehGerenteDev(currentUser);
   const etapas = demanda.etapas || [];
-  const proxima = etapas.find((e: any) => e.status !== 'concluida');
+  const proxima = etapas.find((e: Livre) => e.status !== 'concluida');
   const faltaIniciar = proxima?.status === 'pendente';
 
   if (estado === 'sem') {
@@ -56,7 +57,7 @@ export function CaixaDeEspera({ demanda, currentUser, onAtualizado }: any) {
 
   const e = demanda.espera_material;
   const total = e.itens.length;
-  const problemas = situacao.itens.filter((i: any) => ['descartada', 'sumiu', 'mudou'].includes(i.estado));
+  const problemas = situacao.itens.filter((i: Livre) => ['descartada', 'sumiu', 'mudou'].includes(i.estado));
   const retirar = async () => {
     const motivo = await pedirTexto('Por que este desenvolvimento deixa de esperar o material? O motivo fica no histórico da demanda.');
     if (motivo === null) return;
@@ -93,7 +94,7 @@ export function CaixaDeEspera({ demanda, currentUser, onAtualizado }: any) {
       {vivo.erro && <Faixa tom="erro">Não foi possível conferir a situação das compras agora ({vivo.erro}). A lista abaixo pode estar desatualizada.</Faixa>}
       {estado === 'aguardando' && problemas.length > 0 && (
         <Faixa tom="erro">
-          {problemas.map((p: any) => `${p.nome}: ${p.estado === 'descartada' ? 'a compra foi descartada, o material não vai chegar' : p.estado === 'sumiu' ? 'a compra não foi encontrada' : 'o item mudou na compra'}`).join('; ')}.
+          {problemas.map((p: Livre) => `${p.nome}: ${p.estado === 'descartada' ? 'a compra foi descartada, o material não vai chegar' : p.estado === 'sumiu' ? 'a compra não foi encontrada' : 'o item mudou na compra'}`).join('; ')}.
           Altere os itens esperados ou peça a um gerente para liberar.
         </Faixa>
       )}
@@ -102,7 +103,7 @@ export function CaixaDeEspera({ demanda, currentUser, onAtualizado }: any) {
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Item</th><th>Compra</th><th>Previsão</th><th>Situação</th></tr></thead>
           <tbody>
-            {situacao.itens.map((i: any) => (
+            {situacao.itens.map((i: Livre) => (
               <tr key={i.pedido_id + i.chave}>
                 <td>{i.nome}</td>
                 <td>{i.pedido ? numeroDaOC(i.pedido) : i.numero || '—'}<div className="acn-fraco">{i.entrega?.fornecedor || i.pedido?.fornecedor || i.fornecedor || ''}{i.pedido ? ` · ${i.pedido.status_compra}` : ''}</div></td>
@@ -119,7 +120,7 @@ export function CaixaDeEspera({ demanda, currentUser, onAtualizado }: any) {
           </tbody>
         </table>
       </div>
-      {(e.avisar || []).length > 0 && <div className="acn-ajuda">Avisa quando chegar: {e.avisar.map((p: any) => p.nome).join(', ')}.</div>}
+      {(e.avisar || []).length > 0 && <div className="acn-ajuda">Avisa quando chegar: {e.avisar.map((p: Livre) => p.nome).join(', ')}.</div>}
 
       <div className="acn-dev-acoes">
         {demanda.situacao !== 'cancelada' && <Botao pequeno icone={mdiLinkVariantPlus} disabled={ocupado} onClick={() => setAbrindo(true)}>Alterar itens esperados</Botao>}
@@ -132,12 +133,12 @@ export function CaixaDeEspera({ demanda, currentUser, onAtualizado }: any) {
 }
 
 // ─── escolher os itens esperados ────────────────────────────────────────────────────────────────────────────────────
-function ModalItensEsperados({ demanda, currentUser, executar, onClose }: any) {
+function ModalItensEsperados({ demanda, currentUser, executar, onClose }: Livre) {
   const atual = demanda.espera_material;
   const [busca, setBusca] = useState('');
   const [buscaAplicada, setBuscaAplicada] = useState('');
-  const [estado, setEstado] = useState<any>({ carregando: true, lista: [], chegadas: [], entregas: [], erro: '' });
-  const [escolhidos, setEscolhidos] = useState<Record<string, any>>(() => Object.fromEntries((atual?.itens || []).map((i: any) => [`${i.pedido_id}|${i.chave}`, i])));
+  const [estado, setEstado] = useState<Livre>({ carregando: true, lista: [], chegadas: [], entregas: [], erro: '' });
+  const [escolhidos, setEscolhidos] = useState<Record<string, any>>(() => Object.fromEntries((atual?.itens || []).map((i: Livre) => [`${i.pedido_id}|${i.chave}`, i])));
   const sol = solicitanteDaDemanda(demanda);
   const [avisar, setAvisar] = useState<any[]>(() => atual?.avisar?.length ? atual.avisar : [currentUser, sol].filter(p => p?.email).map(p => ({ email: p.email, nome: p.nome || p.email })).filter((p, i, a) => a.findIndex(x => String(x.email).toLowerCase() === String(p.email).toLowerCase()) === i));
   const [salvando, setSalvando] = useState(false);
@@ -145,16 +146,16 @@ function ModalItensEsperados({ demanda, currentUser, executar, onClose }: any) {
 
   useEffect(() => {
     let ativo = true;
-    setEstado((s: any) => ({ ...s, carregando: true }));
+    setEstado((s: Livre) => ({ ...s, carregando: true }));
     (async () => {
       const r = await lerComprasParaEspera(demanda, buscaAplicada);
-      const c = r.erro ? { chegadas: [], entregas: [], erro: '' } : await lerChegadasDe(r.lista.map((p: any) => String(p.id)));
+      const c = r.erro ? { chegadas: [], entregas: [], erro: '' } : await lerChegadasDe(r.lista.map((p: Livre) => String(p.id)));
       if (ativo) setEstado({ carregando: false, lista: r.lista, chegadas: c.chegadas, entregas: c.entregas, erro: r.erro || c.erro });
     })();
     return () => { ativo = false; };
   }, [buscaAplicada, demanda.id]);
 
-  const alternar = (p: any, it: any) => {
+  const alternar = (p: Livre, it: Livre) => {
     const k = `${p.id}|${it.chave}`;
     setEscolhidos(s => { const n = { ...s }; if (n[k]) delete n[k]; else n[k] = { pedido_id: String(p.id), chave: it.chave, nome: it.nome, numero: numeroDaOC(p), fornecedor: p.fornecedor || '' }; return n; });
   };
@@ -195,7 +196,7 @@ function ModalItensEsperados({ demanda, currentUser, executar, onClose }: any) {
           {estado.erro && <Faixa tom="erro">Não foi possível ler as compras ({estado.erro}).</Faixa>}
           {estado.carregando ? <div className="acn-empty">Carregando…</div>
             : !estado.lista.length && !estado.erro ? <div className="acn-empty">{buscaAplicada ? 'Nenhuma compra encontrada com essa busca.' : 'Nenhuma compra ligada a esta OP. Busque pelo número da OC ou pelo material.'}</div>
-            : estado.lista.map((p: any) => (
+            : estado.lista.map((p: Livre) => (
               <div key={p.id} className="acn-dev-compra-bloco">
                 <div className="acn-dev-compra-cab"><strong>{numeroDaOC(p)}</strong> · {p.fornecedor || 'fornecedor a definir'} <Selo familia="neutro" ponto={false}>{p.status_compra}</Selo>
                   {p.numero_oc && p.numero_pedido ? <span className="acn-fraco"> (pedido {p.numero_pedido})</span> : null}
@@ -213,8 +214,8 @@ function ModalItensEsperados({ demanda, currentUser, executar, onClose }: any) {
               </div>
             ))}
 
-          {Object.values(escolhidos).some((i: any) => !estado.lista.some((p: any) => String(p.id) === String(i.pedido_id))) && (
-            <div className="acn-ajuda">Também marcados, de outras compras: {Object.values(escolhidos).filter((i: any) => !estado.lista.some((p: any) => String(p.id) === String(i.pedido_id))).map((i: any) => `${i.nome} (${i.numero || 'compra'})`).join('; ')}.</div>
+          {Object.values(escolhidos).some((i: Livre) => !estado.lista.some((p: Livre) => String(p.id) === String(i.pedido_id))) && (
+            <div className="acn-ajuda">Também marcados, de outras compras: {Object.values(escolhidos).filter((i: Livre) => !estado.lista.some((p: Livre) => String(p.id) === String(i.pedido_id))).map((i: Livre) => `${i.nome} (${i.numero || 'compra'})`).join('; ')}.</div>
           )}
 
           <ParticipantesPicker value={avisar} onChange={setAvisar} rotulo="Quem a Engenharia avisa quando o material chegar (caixa de Menções)" />

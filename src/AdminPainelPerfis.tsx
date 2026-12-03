@@ -28,6 +28,7 @@ import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Faixa, Selo } from './Interface';
 import PermissoesDoUsuario from './PermissoesDoUsuario';
 import { IDS_DAS_ABAS, contarExtrasDoModelo, extrasMarcadosDoForm, formDosExtras } from './PermissoesCatalogo';
+import type { Livre } from './LivreTipos';
 
 const TABELA = 'admin_perfis_sistema';
 // só conta as telas que a tela de permissões mostra: ids guardados fora do catálogo, como comissoes_tecnicos, não entram na conta (mesma regra da lista de Usuários)
@@ -42,7 +43,7 @@ async function pessoasDoPerfil(nome: string) {
     return error ? null : (data || []);
   } catch { return null; }
 }
-function frasePessoas(pessoas: any[] | null) {
+function frasePessoas(pessoas: Livre[] | null) {
   if (pessoas === null) return 'Não foi possível conferir quantas pessoas têm este perfil.';
   if (pessoas.length === 0) return 'Nenhuma pessoa tem este perfil.';
   const ativas = pessoas.filter((p) => p.ativo !== false).length;
@@ -51,19 +52,19 @@ function frasePessoas(pessoas: any[] | null) {
 
 // `padroes` = { abas, rh, fixos }: os perfis padrão do sistema (telas de cada um e quem autoriza RH) e a lista fixa de nomes da escolha de perfil, que moram no AdminTab
 export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, string[]>; rh: Record<string, boolean>; fixos: string[] } }) {
-  const [perfis, setPerfis] = useState<any[]>([]);
+  const [perfis, setPerfis] = useState<Livre[]>([]);
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
   const [modal, setModal] = useState<any>(null);   // { mode: 'novo' | 'editar', id?, nome? }
-  const [form, setForm] = useState<any>(formVazio());
+  const [form, setForm] = useState<Livre>(formVazio());
   const [ocupado, setOcupado] = useState(false);
   const trava = useRef(false);   // vale desde o primeiro clique (o estado só chega no desenho seguinte)
   const pedido = useRef(0);
 
   const ler = useCallback(async () => {
     const meu = ++pedido.current;
-    let r: any;
-    try { r = await supabase.from(TABELA).select('*').order('nome'); } catch (e: any) { r = { error: e }; }
+    let r: Livre;
+    try { r = await supabase.from(TABELA).select('*').order('nome'); } catch (e: unknown) { r = { error: e }; }
     if (meu !== pedido.current) return;   // chegou depois de uma leitura mais nova: não vale
     if (r.error) { setErro(explicarErroDoBanco(r.error)); setPerfis([]); }
     else { setErro(''); setPerfis(r.data || []); }
@@ -74,7 +75,7 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
   const travado = !!erro || !lido || ocupado;
 
   const abrirNovo = () => { setForm(formVazio()); setModal({ mode: 'novo' }); };
-  const abrirEditar = (p: any) => {
+  const abrirEditar = (p: Livre) => {
     setForm({
       nome: p.nome, descricao: p.descricao || '',
       abas_permitidas: Array.isArray(p.abas_permitidas) ? p.abas_permitidas : ['dashboard'],
@@ -114,7 +115,7 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
       }
       mostrarAviso(modal.mode === 'novo' ? `Perfil "${nome}" criado.` : `Perfil "${nome}" atualizado.`, 'ok');
       fechar();
-    } catch (e: any) {
+    } catch (e: unknown) {
       mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro');
     } finally {
       await ler();
@@ -122,7 +123,7 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
     }
   };
 
-  const excluir = async (p: any) => {
+  const excluir = async (p: Livre) => {
     if (trava.current || erro || !lido) return;
     trava.current = true; setOcupado(true);   // vale já para a pergunta: dois cliques seguidos não abrem duas perguntas
     try {
@@ -136,7 +137,7 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
       const { error, data } = await supabase.from(TABELA).delete().eq('id', p.id).select('id');
       if (error || (data || []).length === 0) mostrarAviso(`Não foi possível excluir o perfil "${p.nome}": ${error ? explicarErroDoBanco(error) : 'o banco não aplicou a exclusão (você não tem permissão ou o perfil já não existe)'}.`, 'erro');
       else mostrarAviso(`Perfil "${p.nome}" excluído.`, 'ok');
-    } catch (e: any) {
+    } catch (e: unknown) {
       mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro');
     } finally {
       await ler();
@@ -158,7 +159,7 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
       const { error, data } = await supabase.from(TABELA).insert(novos).select('id');
       if (error || (data || []).length !== novos.length) mostrarAviso(`Não foi possível importar os perfis padrão: ${error ? explicarErroDoBanco(error) : 'o banco não confirmou todos os perfis (você não tem permissão ou algo mudou)'}.`, 'erro');
       else mostrarAviso(`${plural(novos.length, 'perfil padrão criado', 'perfis padrão criados')}.`, 'ok');
-    } catch (e: any) {
+    } catch (e: unknown) {
       mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro');
     } finally {
       await ler();
@@ -239,15 +240,15 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
               <div className="acn-form-cheio acn-perf-campos">
                 <div className="form-group">
                   <label className="acn-label" htmlFor="acn-perf-nome">Nome do perfil *</label>
-                  <input id="acn-perf-nome" className="acn-input" value={form.nome} onChange={e => setForm((f: any) => ({ ...f, nome: e.target.value }))} />
+                  <input id="acn-perf-nome" className="acn-input" value={form.nome} onChange={e => setForm((f: Livre) => ({ ...f, nome: e.target.value }))} />
                 </div>
                 <div className="form-group">
                   <label className="acn-label" htmlFor="acn-perf-desc">Descrição (opcional)</label>
-                  <input id="acn-perf-desc" className="acn-input" placeholder="Ex: Acesso ao módulo de Engenharia e Demandas Avulsas" value={form.descricao} onChange={e => setForm((f: any) => ({ ...f, descricao: e.target.value }))} />
+                  <input id="acn-perf-desc" className="acn-input" placeholder="Ex: Acesso ao módulo de Engenharia e Demandas Avulsas" value={form.descricao} onChange={e => setForm((f: Livre) => ({ ...f, descricao: e.target.value }))} />
                 </div>
               </div>
               {/* 24/11/2026: o modelo usa o mesmo bloco do cadastro de usuário (telas + permissões extras) */}
-              <PermissoesDoUsuario modelo valor={form} onChange={patch => setForm((f: any) => ({ ...f, ...patch }))} />
+              <PermissoesDoUsuario modelo valor={form} onChange={patch => setForm((f: Livre) => ({ ...f, ...patch }))} />
             </div>
             <div className="acn-modal-rodape">
               <Botao variante="secundario" disabled={ocupado} onClick={fechar}>Cancelar</Botao>

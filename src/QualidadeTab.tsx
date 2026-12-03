@@ -12,6 +12,7 @@ import { statusAposCQ } from './SacFluxo';
 import Icone from './Icone';
 import { mdiClipboardCheckOutline, mdiWrenchOutline, mdiEyeOutline, mdiCheck, mdiClose } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 const semDado = (v: unknown) => !v || !String(v).trim();
 
@@ -23,7 +24,7 @@ function SignatureCanvas({ onSave }: { onSave?: any }) {
   const drawing = useRef(false);
   const [hasStrokes, setHasStrokes] = useState(false);
 
-  const getXY = (e: any) => {
+  const getXY = (e: Livre) => {
     const rect = ref.current.getBoundingClientRect();
     // escala: no celular o canvas encolhe para caber na tela (no computador clientWidth = width, escala 1)
     const sx = ref.current.width / (ref.current.clientWidth || ref.current.width), sy = ref.current.height / (ref.current.clientHeight || ref.current.height);
@@ -33,8 +34,8 @@ function SignatureCanvas({ onSave }: { onSave?: any }) {
     return { x: (e.clientX - rect.left) * sx, y: (e.clientY - rect.top) * sy };
   };
 
-  const start = (e: any) => { e.preventDefault(); drawing.current = true; const {x,y} = getXY(e); const ctx = ref.current.getContext('2d'); ctx.beginPath(); ctx.moveTo(x,y); };
-  const move = (e: any) => { e.preventDefault(); if (!drawing.current) return; const {x,y} = getXY(e); const ctx = ref.current.getContext('2d'); ctx.lineTo(x,y); ctx.stroke(); setHasStrokes(true); };
+  const start = (e: Livre) => { e.preventDefault(); drawing.current = true; const {x,y} = getXY(e); const ctx = ref.current.getContext('2d'); ctx.beginPath(); ctx.moveTo(x,y); };
+  const move = (e: Livre) => { e.preventDefault(); if (!drawing.current) return; const {x,y} = getXY(e); const ctx = ref.current.getContext('2d'); ctx.lineTo(x,y); ctx.stroke(); setHasStrokes(true); };
   const end = () => { drawing.current = false; };
   const clear = () => { const ctx = ref.current.getContext('2d'); ctx.clearRect(0,0,ref.current.width,ref.current.height); setHasStrokes(false); };
   const save = () => { if (hasStrokes) onSave(ref.current.toDataURL('image/png')); };
@@ -60,12 +61,12 @@ function SignatureCanvas({ onSave }: { onSave?: any }) {
 
 export default function QualidadeTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [opls, setOpls] = useState<any[]>([]);
-  const [ordensOS, setOrdensOS] = useState<any[]>([]);
+  const [ordensOS, setOrdensOS] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(false);
-  const [checklist, setChecklist] = useState<any[]>([]);
+  const [checklist, setChecklist] = useState<Livre[]>([]);
   const [modalAudit, setModalAudit] = useState<any>(null);
   const [modalVer, setModalVer] = useState(null);
-  const [checkStates, setCheckStates] = useState<Record<string, any>>({});
+  const [checkStates, setCheckStates] = useState<Record<string, unknown>>({});
   const [busca, setBusca] = useState('');
   const [obsAudit, setObsAudit] = useState('');
   const [signData, setSignData] = useState(null);
@@ -97,7 +98,7 @@ export default function QualidadeTab({ currentUser }: { currentUser: UsuarioLoga
 
   // checkStates: null=PENDENTE, true=OK, false=NOK, 'na'=N/A
   const abrirAuditoria = (row: unknown) => {
-    const states: Record<string, any> = {};
+    const states: Record<string, unknown> = {};
     checklist.forEach(it => states[it.id] = null);
     setCheckStates(states);
     setObsAudit('');

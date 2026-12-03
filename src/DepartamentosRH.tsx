@@ -8,12 +8,13 @@ import { logChange } from './AuditSystem';
 import { criarDepartamento, excluirDepartamento } from './RhDepartamentos';
 import { resetColaboradoresCache } from './ColaboradorSelect';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export function ModalDepartamentos({ departamentos, funcionarios, onClose, onMudou, currentUser }: { departamentos?: any; funcionarios?: any; onClose: () => void; onMudou?: any; currentUser: UsuarioLogado }) {
   const [novo, setNovo] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
-  const pessoasDe = (id: string) => funcionarios.filter((f: any) => (f.departamento_ids || []).includes(id));
+  const pessoasDe = (id: string) => funcionarios.filter((f: Livre) => (f.departamento_ids || []).includes(id));
 
   const adicionar = async () => {
     if (ocupado) return;
@@ -25,7 +26,7 @@ export function ModalDepartamentos({ departamentos, funcionarios, onClose, onMud
     setNovo(''); resetColaboradoresCache(); onMudou();
   };
 
-  const excluir = async (d: any) => {
+  const excluir = async (d: Livre) => {
     const n = pessoasDe(d.id).length;
     if (!await confirmar(`Excluir o departamento "${d.nome}"?` + (n ? `\n\n${n} pessoa${n !== 1 ? 's ficam' : ' fica'} sem ele (o cadastro ${n !== 1 ? 'delas não é apagado' : 'dela não é apagado'}).` : ''))) return;
     if (ocupado) return;
@@ -49,13 +50,13 @@ export function ModalDepartamentos({ departamentos, funcionarios, onClose, onMud
           {erro && <Faixa tom="erro">{erro}</Faixa>}
           <div className="acn-dpr-lista">
             {departamentos.length === 0 && <div className="acn-empty">Nenhum departamento cadastrado.</div>}
-            {departamentos.map((d: any) => {
+            {departamentos.map((d: Livre) => {
               const pessoas = pessoasDe(d.id);
               return (
                 <div key={d.id} className="acn-dpr-linha">
                   <span className="acn-dpr-nome">{d.nome}</span>
-                  <span className="acn-dpr-pessoas" title={pessoas.map((p: any) => p.nome).join(', ')}>
-                    {pessoas.length ? `${pessoas.length} pessoa${pessoas.length !== 1 ? 's' : ''}: ${pessoas.map((p: any) => p.nome).join(', ')}` : 'ninguém ainda'}
+                  <span className="acn-dpr-pessoas" title={pessoas.map((p: Livre) => p.nome).join(', ')}>
+                    {pessoas.length ? `${pessoas.length} pessoa${pessoas.length !== 1 ? 's' : ''}: ${pessoas.map((p: Livre) => p.nome).join(', ')}` : 'ninguém ainda'}
                   </span>
                   <Botao pequeno variante="perigo-sec" icone={mdiTrashCanOutline} aria-label={`Excluir o departamento ${d.nome}`} disabled={ocupado} onClick={() => excluir(d)} />
                 </div>

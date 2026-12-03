@@ -15,11 +15,12 @@ import {
   salvarApontamentos, totaisDeApontamentos,
 } from './GarantiaModelo';
 import { mdiPlus } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 const FAMILIA_PECA: Record<string, Familia> = { a_enviar: 'neutro', enviada: 'info', em_analise: 'atencao', retornou: 'ok', reposta: 'ok', descartada: 'neutro' };
-const texto = (n: any) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
+const texto = (n: unknown) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
 
-function Secao({ id, titulo, selo, children }: any) {
+function Secao({ id, titulo, selo, children }: Livre) {
   return (
     <div className="acn-gar-secao" data-secao={id}>
       <div className="acn-gar-secao-cab"><div className="acn-pdp-rotulo">{titulo}</div>{selo}</div>
@@ -29,19 +30,19 @@ function Secao({ id, titulo, selo, children }: any) {
 }
 
 // ─── Peças em garantia: envio e retorno ──────────────────────────────────────────────────────────────────────
-export function SecaoPecasGarantia({ g, conduz, executar, ocupado, currentUser }: any) {
+export function SecaoPecasGarantia({ g, conduz, executar, ocupado, currentUser }: Livre) {
   const pecas = Array.isArray(g.pecas) ? g.pecas : [];
   const pendentes = pecasPendentes(g, hojeISO());
   const [adicionando, setAdicionando] = useState(false);
-  const [nova, setNova] = useState<any>({});
+  const [nova, setNova] = useState<Livre>({});
   const [movendo, setMovendo] = useState<string | null>(null);
-  const [mov, setMov] = useState<any>({});
+  const [mov, setMov] = useState<Livre>({});
   const salvarNova = async () => {
     const r = await executar((x: any, agora: string) => adicionarPeca(x, currentUser, { ...nova, quantidade: Number(String(nova.quantidade || '1').replace(/\D/g, '')) || 0 }, agora, hojeISO()));
     if (r) setAdicionando(false);
   };
-  const abrirMov = (p: any) => { setMovendo(p.id); setMov({ situacao: seguintesDaPeca(situacaoDaPeca(p))[0] || '', data: hojeISO(), rastreio: '', nota: '' }); };
-  const salvarMov = async (p: any) => {
+  const abrirMov = (p: Livre) => { setMovendo(p.id); setMov({ situacao: seguintesDaPeca(situacaoDaPeca(p))[0] || '', data: hojeISO(), rastreio: '', nota: '' }); };
+  const salvarMov = async (p: Livre) => {
     const r = await executar((x: any, agora: string) => moverPeca(x, p.id, currentUser, mov, agora, hojeISO()));
     if (r) setMovendo(null);
   };
@@ -49,8 +50,8 @@ export function SecaoPecasGarantia({ g, conduz, executar, ocupado, currentUser }
     <Secao id="pecasgar" titulo="Peça defeituosa (envio ao fornecedor e retorno)"
       selo={pecas.length === 0 ? <Selo familia="neutro" ponto={false}>Sem peças</Selo> : pendentes.length ? <Selo familia="atencao" ponto={false}>{pendentes.length} ainda não {pendentes.length === 1 ? 'voltou' : 'voltaram'}</Selo> : <Selo familia="ok" ponto={false}>Todas resolvidas</Selo>}>
       {pecas.length === 0 && !adicionando && <div className="acn-ajuda">Nenhuma peça em garantia cadastrada. A peça defeituosa que vai ao fornecedor é acompanhada aqui, do envio ao retorno.</div>}
-      {pecas.map((p: any) => {
-        const sit = situacaoDaPeca(p), ult = ultimoMovimento(p), pend = pendentes.find((x: any) => x.id === p.id);
+      {pecas.map((p: Livre) => {
+        const sit = situacaoDaPeca(p), ult = ultimoMovimento(p), pend = pendentes.find((x: Livre) => x.id === p.id);
         const seguintes = seguintesDaPeca(sit);
         return (
           <div key={p.id} className="acn-gar-pedido" data-peca={p.id}>
@@ -118,16 +119,16 @@ export function SecaoPecasGarantia({ g, conduz, executar, ocupado, currentUser }
 }
 
 // ─── Apontamentos do atendimento ─────────────────────────────────────────────────────────────────────────────────
-export function SecaoApontamentos({ g, conduz, executar, ocupado, currentUser }: any) {
+export function SecaoApontamentos({ g, conduz, executar, ocupado, currentUser }: Livre) {
   const lista = Array.isArray(g.apontamentos) ? g.apontamentos : [];
   const tot = totaisDeApontamentos(g);
   const [editando, setEditando] = useState(false);
-  const [rascunho, setRascunho] = useState<any[]>([]);
-  const abrir = () => { setRascunho(lista.map((a: any) => ({ ...a, horas: texto(a.horas) }))); setEditando(true); };
-  const mudar = (n: number, k: string, v: any) => setRascunho(l => l.map((x, i) => (i === n ? { ...x, [k]: v } : x)));
+  const [rascunho, setRascunho] = useState<Livre[]>([]);
+  const abrir = () => { setRascunho(lista.map((a: Livre) => ({ ...a, horas: texto(a.horas) }))); setEditando(true); };
+  const mudar = (n: number, k: string, v: unknown) => setRascunho(l => l.map((x, i) => (i === n ? { ...x, [k]: v } : x)));
   const tecnicoPadrao = g.execucao?.tipo === 'propria' ? (g.execucao.tecnicos?.[0]?.nome || '') : '';
   const salvar = async () => {
-    const prontas: any[] = [];
+    const prontas: Livre[] = [];
     for (const [n, a] of rascunho.entries()) {
       const h = lerValorDigitado(a.horas);
       if (h.invalido) { alert(`No apontamento ${n + 1} as horas não parecem um número. Escreva, por exemplo, 2,5.`); return; }

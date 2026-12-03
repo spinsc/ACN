@@ -23,6 +23,7 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { anexarValoresDosFretes, anexarValoresDasCotacoesDeFrete, anexarValoresDoFaturamento } from './FreteValores';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Chips, Faixa, Selo } from './Interface';
+import type { Livre } from './LivreTipos';
 
 const LIMITE_LISTA = 200;        // quantos registros a lista mostra
 const LIMITE_LIXEIRA = 500;      // quantos registros "Limpar tabela" consegue guardar na Lixeira (regra de antes)
@@ -96,7 +97,7 @@ function colunaDeOrdem(tabela: string): string {
   return orderCol;
 }
 
-function resumoDoRegistro(tabela: string, r: any) {
+function resumoDoRegistro(tabela: string, r: Livre) {
     if (tabela === 'oples')
       return `OP ${r.opl || r.numero_opl || r.id} — ${r.cliente_nome || r.cliente || '?'} — ${r.status_geral || '?'}`;
     if (tabela === 'demandas_setoriais')
@@ -170,8 +171,8 @@ function resumoDoRegistro(tabela: string, r: any) {
     return r.id;
 }
 
-const fmtDt = (d: any) => d ? new Date(d).toLocaleString('pt-BR') : '—';
-const getDataCol = (r: any) => r.data_abertura || r.criado_em || r.data_interacao || r.data_msg || r.data || r.created_at || r.data_hora || r.data_contato || r.data_criacao;
+const fmtDt = (d: string) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+const getDataCol = (r: Livre) => r.data_abertura || r.criado_em || r.data_interacao || r.data_msg || r.data || r.created_at || r.data_hora || r.data_contato || r.data_criacao;
 
 // 26/11/2026 (V4d do "ver valores no banco"): as colunas de dinheiro destas três tabelas ficam sempre nulas; o valor mora nas tabelas `*_valores`. Sem recolocá-lo a lista mostraria "—"
 // e o JSON do registro, nulo. A cópia na Lixeira do que se deleta pela seleção leva o valor junto.
@@ -184,7 +185,7 @@ async function recolocarValores(tabela: string, linhas: unknown[]) {
 }
 
 // A cópia vai para a Lixeira ANTES de qualquer apagamento; sem ela nada é apagado (devolve os itens gravados, com o id da cópia).
-async function guardarNaLixeira(tabela: string, linhas: any[]) {
+async function guardarNaLixeira(tabela: string, linhas: Livre[]) {
   if (!linhas.length) return { ok: true, itens: [], erro: '' };
   const { data, error } = await supabase.from('lixeira')
     .insert(linhas.map(r => ({ tabela, registro_id: String(r.id), dados: r })))
@@ -194,7 +195,7 @@ async function guardarNaLixeira(tabela: string, linhas: any[]) {
 }
 
 // Retira da Lixeira a cópia de quem NÃO foi apagado (restaurar uma cópia de registro vivo só daria conflito). Em blocos, para o endereço do pedido não ficar enorme.
-async function tirarDaLixeira(itens: any[]) {
+async function tirarDaLixeira(itens: Livre[]) {
   for (let i = 0; i < itens.length; i += 100) {
     const { error } = await supabase.from('lixeira').delete().in('id', itens.slice(i, i + 100).map(x => x.id));
     if (error) return false;
@@ -204,12 +205,12 @@ async function tirarDaLixeira(itens: any[]) {
 
 export function PainelDados() {
   const [tabelaAtiva, setTabelaAtiva] = useState('oples');
-  const [registros, setRegistros] = useState<any[]>([]);
+  const [registros, setRegistros] = useState<Livre[]>([]);
   const [erroLista, setErroLista] = useState('');
   const [avisoValores, setAvisoValores] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [contagens, setContagens] = useState<Record<string, number | null>>({});   // número, ou null = não foi possível contar
-  const [selecionados, setSelecionados] = useState<Set<any>>(new Set());
+  const [selecionados, setSelecionados] = useState<Set<Livre>>(new Set());
   const [ocupado, setOcupado] = useState(false);
   const trava = useRef(false);        // vale desde o primeiro clique (o estado só chega no desenho seguinte)
   const pedidoLista = useRef(0);
@@ -258,7 +259,7 @@ export function PainelDados() {
   const todosSelecionados = registros.length > 0 && selecionados.size === registros.length;
   const faltaContar = TABELAS_CONFIG.filter(t => contagens[t.id] === null).length;
 
-  const alternar = (id: any) => setSelecionados(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const alternar = (id: Livre) => setSelecionados(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const alternarTodos = () => setSelecionados(todosSelecionados ? new Set() : new Set(registros.map(r => r.id)));
 
   const deletarSelecionados = async () => {
@@ -283,7 +284,7 @@ export function PainelDados() {
       setSelecionados(new Set());
       if (apagados.size < ids.length) mostrarAviso(`Só ${apagados.size} de ${ids.length} registro(s) foram deletados; os outros continuam na tabela.`, 'erro');
       else mostrarAviso(`${apagados.size} registro(s) deletado(s). A cópia fica na Lixeira por 24 horas.`, 'ok');
-    } catch (e: any) {
+    } catch (e: unknown) {
       mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro');
     } finally {
       await Promise.all([lerLista(), contar()]);
@@ -315,7 +316,7 @@ export function PainelDados() {
       const copiados = bk.itens.length;
       if (total != null && count < total) mostrarAviso(`Só ${num(count)} de ${num(total)} registro(s) de "${nome}" foram deletados; os outros continuam na tabela.`, 'erro');
       else mostrarAviso(`${num(count)} registro(s) de "${nome}" deletado(s). ${num(copiados)} foram para a Lixeira (24 horas)${count > copiados ? `; os outros ${num(count - copiados)} NÃO podem ser restaurados` : ''}.`, 'ok');
-    } catch (e: any) {
+    } catch (e: unknown) {
       mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro');
     } finally {
       setSelecionados(new Set());

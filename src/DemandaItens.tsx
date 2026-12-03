@@ -24,6 +24,7 @@ import Icone from './Icone';
 import { mdiPuzzleOutline, mdiPackageVariantClosed, mdiCurrencyUsd, mdiCheck, mdiLinkVariant, mdiClose, mdiChevronUp, mdiChevronDown, mdiChevronRight, mdiPowerPlugOutline } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // Fabricação interna: cada setor fabricante tem a sua categoria de produto
 // (os modelos ficam em Produtos e mercadorias, com a estrutura de cada um)
@@ -49,7 +50,7 @@ export type ItemDemanda = {
 
 export const itemVazio = (): ItemDemanda => ({ nome: '', quantidade: 1, descricao: '' });
 // aceita "1.234,56" e "1234.56"
-const num = (v: any) => {
+const num = (v: unknown) => {
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
   let t = String(v ?? '').replace(/[R$\s]/g, '');
   if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
@@ -71,7 +72,7 @@ export function itensPreenchidos(itens: ItemDemanda[]) {
 }
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 /** O endereço de um link digitado à mão: aceita "www.site.com" (põe https://) e só devolve http(s); qualquer outra coisa (javascript:, por exemplo) não vira link. */
-export function enderecoDoLink(texto: any): string | null {
+export function enderecoDoLink(texto: unknown): string | null {
   const t = String(texto || '').trim();
   if (!t) return null;
   if (/^[a-z][a-z0-9+.-]*:/i.test(t)) return /^https?:\/\//i.test(t) ? t : null;
@@ -88,7 +89,7 @@ export function totalDosItens(itens: ItemDemanda[]) {
 export async function estruturaParaDemanda(produtoId: string) {
   const linhas = await estruturaDoKit(produtoId);
   // junta o mesmo item que aparece em mais de um sub-kit
-  const porItem = new Map<string, any>();
+  const porItem = new Map<string, Livre>();
   for (const l of linhas) {
     const chave = l.item?.id || l.item?.nome;
     const atual = porItem.get(chave);
@@ -99,8 +100,8 @@ export async function estruturaParaDemanda(produtoId: string) {
 }
 
 // ── Busca no cadastro (produtos e itens do catálogo) ─────────────────────────
-export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categoriaPreferida = '' }: { valor?: any; onTexto?: any; onEscolher?: any; placeholder?: any; categoriaPreferida?: any }) {
-  const [sugestoes, setSugestoes] = useState<any[]>([]);
+export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categoriaPreferida = '' }: { valor?: string; onTexto?: any; onEscolher?: any; placeholder?: string; categoriaPreferida?: unknown }) {
+  const [sugestoes, setSugestoes] = useState<Livre[]>([]);
   const [aberto, setAberto] = useState(false);
   const timer = useRef<any>(null);
   const wrap = useRef<any>(null);
@@ -127,7 +128,7 @@ export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categor
     }
     setSugestoes([
       ...produtos.map((x) => ({ ...x, tipo: 'produto', temEstrutura: comEstrutura.has(x.id) })),
-      ...(i.data || []).map((x: any) => ({ ...x, tipo: 'item' })),
+      ...(i.data || []).map((x: Livre) => ({ ...x, tipo: 'item' })),
     ]);
     setAberto(true);
   };
@@ -159,7 +160,7 @@ export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categori
   const [abertos, setAbertos] = useState<Record<number, boolean>>({});
   const set = (i: number, patch: Partial<ItemDemanda>) => onChange(itens.map((x, j) => j === i ? { ...x, ...patch } : x));
   // Telecom, T2 (22/10/2026): escolher um item do cadastro traz o "Quem separa" dele; sem marca no cadastro a linha volta a valer o padrão da venda (e some a marca do item anterior da linha)
-  const marcaDoCadastro = (s: any) => (comSetor ? { setor: s.tipo === 'item' && s.setor_separacao ? s.setor_separacao : undefined } : {});
+  const marcaDoCadastro = (s: Livre) => (comSetor ? { setor: s.tipo === 'item' && s.setor_separacao ? s.setor_separacao : undefined } : {});
   const escolher = async (i: number, s: any) => {
     if (s.tipo === 'produto') {
       set(i, { nome: s.nome, produto_id: s.id, produto_codigo: s.codigo || null, item_id: null, estrutura: [], ...marcaDoCadastro(s) });
@@ -231,7 +232,7 @@ export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categori
   );
 }
 
-function TabelaEstrutura({ estrutura, quantidade }: { estrutura?: any; quantidade?: any }) {
+function TabelaEstrutura({ estrutura, quantidade }: { estrutura?: Livre; quantidade?: any }) {
   return (
     <table className="acn-dmi-estr">
       <thead>
@@ -243,7 +244,7 @@ function TabelaEstrutura({ estrutura, quantidade }: { estrutura?: any; quantidad
         </tr>
       </thead>
       <tbody>
-        {(estrutura || []).map((e: any, k: number) => (
+        {(estrutura || []).map((e: Livre, k: number) => (
           <tr key={k}>
             <td className="cod">{e.codigo || '—'}</td>
             <td>{e.nome}</td>
@@ -348,7 +349,7 @@ const baseDaOpl = (desc: string) => {
 };
 
 /** Vínculos da demanda: lista nova + o vínculo antigo de campo único */
-export function vinculosDaDemanda(d: any): VinculoValue[] {
+export function vinculosDaDemanda(d: Livre): VinculoValue[] {
   const lista: VinculoValue[] = Array.isArray(d?.vinculos) ? [...d.vinculos] : [];
   if (d?.vinculo_tipo && d?.vinculo_id && !lista.some(v => v.tipo === d.vinculo_tipo && String(v.id) === String(d.vinculo_id))) {
     lista.unshift({ tipo: d.vinculo_tipo, id: d.vinculo_id, descricao: d.vinculo_descricao });
@@ -368,7 +369,7 @@ export function camposDosVinculos(vinculos: VinculoValue[]) {
 }
 
 export function VinculosEditor({ vinculos, onChange, tipos = TIPOS_DEMANDA_AVULSA }: { vinculos: VinculoValue[]; onChange: (v: VinculoValue[]) => void; tipos?: string[] }) {
-  const [lote, setLote] = useState<{ base: string; ops: any[] } | null>(null);
+  const [lote, setLote] = useState<{ base: string; ops: Livre[] } | null>(null);
   const jaTem = (v: VinculoValue) => vinculos.some(x => x.tipo === v.tipo && String(x.id) === String(v.id));
 
   // escolheu uma OP de lote: oferece incluir as outras unidades
@@ -450,15 +451,15 @@ export const fabricacaoVazia = () => Object.fromEntries(SETORES_FABRICACAO.map(s
 // marcado. Quando o estoque estiver controlado (saldo e estoque mínimo), a
 // conta passa a ser automática: só sugere/abre o que faltar para a OP.
 // ─────────────────────────────────────────────────────────────────────────────
-const semAcento = (t: any) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+const semAcento = (t: unknown) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 
-export async function sugerirFabricacao(ops: any[]) {
+export async function sugerirFabricacao(ops: Livre[]) {
   const vazio = { achados: [] as unknown[], origem: '' };
   const base = ops?.[0];
   if (!base) return vazio;
   const daBom = Array.isArray(base.bom_itens) && base.bom_itens.length;
   const linhas = daBom ? base.bom_itens : (Array.isArray(base.itens_vendidos) ? base.itens_vendidos : []);
-  const ids = [...new Set(linhas.map((l: any) => l.item_id).filter(Boolean))];
+  const ids = [...new Set(linhas.map((l: Livre) => l.item_id).filter(Boolean))];
   if (!ids.length) return vazio;
 
   const { data } = await supabase.from('cadastro_itens')
@@ -478,10 +479,10 @@ export async function sugerirFabricacao(ops: any[]) {
   }
   return { achados, origem: daBom ? 'BOM da OP' : 'itens vendidos' };   // era "BOM da Engenharia"; desde a Etapa 18 (13/10/2026) quem fecha a BOM é o PCP
 }
-export const temFabricacao = (valor: any) => SETORES_FABRICACAO.some(s => itensPreenchidos(valor?.[s] || []).length > 0);
+export const temFabricacao = (valor: Livre) => SETORES_FABRICACAO.some(s => itensPreenchidos(valor?.[s] || []).length > 0);
 
 export function FabricacaoInternaEditor({ valor, onChange, qtdOps = 1, pinturaSlot = null }:
-  { valor: any; onChange: (v: any) => void; qtdOps?: number;
+  { valor: Livre; onChange: (v: Livre) => void; qtdOps?: number;
     /** bloco de pintura da Serralheria, montado por quem usa o editor — fica
      *  aqui embaixo da lista de peças (ver PinturaSerralheria.tsx) */
     pinturaSlot?: React.ReactNode }) {
@@ -520,7 +521,7 @@ export function FabricacaoInternaEditor({ valor, onChange, qtdOps = 1, pinturaSl
 
 /** Abre uma demanda avulsa por setor com itens. Quantidade do editor é por OP. */
 export async function gerarDemandasFabricacao({ valor, ops, origem, currentUser, obs = '', pintura = null }: {
-  valor: any; ops: any[]; origem: string; currentUser: UsuarioLogado; obs?: string;
+  valor: Livre; ops: Livre[]; origem: string; currentUser: UsuarioLogado; obs?: string;
   /** Só para a Serralheria: { pintura, pintura_tipo } — ver PinturaSerralheria.tsx */
   pintura?: any;
 }) {

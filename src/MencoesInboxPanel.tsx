@@ -9,6 +9,7 @@ import { abrirDemandaPeloEndereco } from './DemandaNoEndereco';
 import { ehCodigoInterno } from './Rotas';
 import { mdiMessageTextOutline, mdiRefresh, mdiClose, mdiCheck, mdiCheckAll, mdiReply, mdiSend, mdiUndoVariant } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Painel Inbox de Menções (@usuário)
@@ -70,7 +71,7 @@ const CONTEXTOS_SEM_RESPOSTA = new Set(['compra_aprovacao', 'frete_aprovacao', '
 // pendente(s) do autor naquele registro como resolvidas. Um `null` de
 // retorno sinaliza "sem alvo conhecido pra esse contexto" — o chamador cai
 // pro botão manual de "Marcar como resolvida" nesse caso.
-async function responderMencao(m: any, texto: string, currentUser: UsuarioLogado): Promise<boolean> {
+async function responderMencao(m: Livre, texto: string, currentUser: UsuarioLogado): Promise<boolean> {
   const contextoId = m.contexto_id;
   const nome = currentUser?.nome || currentUser?.email || 'Usuário';
   const agora = new Date().toISOString();
@@ -164,7 +165,7 @@ interface Props {
 }
 
 export default function MencoesInboxPanel({ currentUser, onClose, onCountChange, onNavigate }: Props) {
-  const [mencoes, setMencoes]   = useState<any[]>([]);
+  const [mencoes, setMencoes]   = useState<Livre[]>([]);
   const [loading, setLoading]   = useState(true);
   const [filtro, setFiltro]     = useState<'pendentes' | 'resolvidas' | 'todas'>('pendentes');
   const [setorFiltro, setSetorFiltro] = useState('todos'); // aba_destino selecionado, ou 'todos'
@@ -232,7 +233,7 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
   useEffect(() => { load(); }, [load]);
   useEffect(() => { refreshBadgeCount(); }, [refreshBadgeCount]);
 
-  const marcarLida = async (m: any) => {
+  const marcarLida = async (m: Livre) => {
     setMarcando(prev => ({ ...prev, [m.id]: true }));
     await supabase.from('mencoes').update({ lida: true }).eq('id', m.id);
     await load();
@@ -251,7 +252,7 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
   // "Resolvida" é o estado que de fato tira a menção do caminho do usuário —
   // marcar resolvida também marca como lida (resolver implica ter visto).
   // Nunca apaga nada — só muda o status, sempre reversível via "Reabrir".
-  const marcarResolvida = async (m: any) => {
+  const marcarResolvida = async (m: Livre) => {
     setMarcando(prev => ({ ...prev, [m.id]: true }));
     await supabase.from('mencoes').update({
       resolvida: true, resolvida_em: new Date().toISOString(),
@@ -263,7 +264,7 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
     setMarcando(prev => ({ ...prev, [m.id]: false }));
   };
 
-  const reabrirMencao = async (m: any) => {
+  const reabrirMencao = async (m: Livre) => {
     setMarcando(prev => ({ ...prev, [m.id]: true }));
     await supabase.from('mencoes').update({
       resolvida: false, resolvida_em: null, resolvida_por: null,
@@ -291,7 +292,7 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
   // resolverMencoesRespondidas() (chamado dentro de responderMencao) já marca
   // a menção como resolvida. Se o contexto não tiver um alvo de resposta
   // conhecido, avisa e deixa o botão manual de "Marcar como resolvida" cuidar.
-  const enviarResposta = async (m: any) => {
+  const enviarResposta = async (m: Livre) => {
     const texto = (textosResposta[m.id] || '').trim();
     if (!texto) return;
     setEnviando(prev => ({ ...prev, [m.id]: true }));
@@ -311,7 +312,7 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
   // a aba genérica). Guarda num global além de disparar o evento porque, se a aba
   // ainda não estiver montada, o listener do componente de destino só existe DEPOIS
   // que ele montar — o global é lido no mount pra cobrir esse caso.
-  const abrirRegistro = (m: any) => {
+  const abrirRegistro = (m: Livre) => {
     if (!m.lida) marcarLida(m);
     // 25/11/2026 (plano de endereços e rotas, Fase 2): a menção de OP abre a janela da OP pelo endereço (`#/op/<número>`), por cima da tela em que a pessoa está, em qualquer
     // setor (antes só a tela da Produção a abria; nas outras o clique só trocava de aba). O painel fecha, como ao trocar de tela nas outras menções.

@@ -5,6 +5,7 @@
 import { soDigitos } from './FiscalRegras.ts';
 import { ORIGENS_DE_NOTA } from './FiscalTiposDeNota.ts';
 import { FORM_DA_REGRA_VAZIO, chaveDasCondicoes, erroDaRegra, type FormDaRegra } from './FiscalMotor.ts';
+import type { Livre } from './LivreTipos';
 
 export type Tratamento = { cfop: string; cst: string; pICMS: number | null; cBenef: string };
 export type GrupoDoLevantamento = {
@@ -46,7 +47,7 @@ const mais = (m: Map<string, number>): string => [...m.entries()].sort((a, b) =>
  * Levanta as operações das notas. Só entram as notas que valeram: as canceladas (eventos de cancelamento lidos junto) e as que a SEFAZ não autorizou ficam de fora e são contadas.
  * `emitentes` = as empresas cadastradas ({ cnpj, codigo }); nota de empresa que não está no cadastro entra no levantamento mas não vira proposta de regra.
  */
-export function levantar(notas: any[], opcoes: { emitentes?: { cnpj: string; codigo?: string }[]; canceladas?: Set<string> } = {}): Levantamento {
+export function levantar(notas: Livre[], opcoes: { emitentes?: { cnpj: string; codigo?: string }[]; canceladas?: Set<string> } = {}): Levantamento {
   const codigoDoCnpj = new Map((opcoes.emitentes || []).filter(e => e.cnpj && e.codigo).map(e => [soDigitos(e.cnpj), e.codigo as string]));
   const canceladas = opcoes.canceladas || new Set<string>();
   const lev: Levantamento = { notasLidas: notas.length, consideradas: 0, canceladas: 0, naoAutorizadas: 0, semEmitenteCadastrado: 0, itens: 0, grupos: [], naturezas: [], variacoes: [] };

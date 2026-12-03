@@ -7,6 +7,7 @@ import { QuadroServicosLigados } from './TerceirosLigados';
 import { progressoDaOS } from './SacFluxo';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (Etapa 17, onda 5b): assinatura no bucket privado, aberta por endereço assinado
 import { ViagensLigadas } from './ViagemVinculos';
+import type { Livre } from './LivreTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // RESUMO COMPLETO DA OS — pedido do usuário em 08/10/2026
@@ -17,12 +18,12 @@ import { ViagensLigadas } from './ViagemVinculos';
 // cabeçalho com a empresa, o número, o status e o essencial numa linha, as ações à direita, a barra de andamento no alto e o resto em cartões (o que é e o que fazer na coluna principal;
 // quem, quando e quanto na lateral). Os cartões, os campos e as linhas de data são as MESMAS classes da OP (`acn-opl-*`); nenhum campo foi tirado nem inventado.
 // ─────────────────────────────────────────────────────────────────────────────
-const dia = (d: any) => !d ? '' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
-const diaHora = (d: any) => !d ? '' : new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const reais = (v: any) => (v == null || v === '' || Number.isNaN(Number(v))) ? '' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const horas = (v: any) => (v == null || v === '' || Number.isNaN(Number(v))) ? '' : String(Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 })) + ' h';
-const sim = (v: any) => v === true ? 'Sim' : v === false ? 'Não' : '';
-const lista = (v: any): any[] => Array.isArray(v) ? v : [];
+const dia = (d: string) => !d ? '' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
+const diaHora = (d: string) => !d ? '' : new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const reais = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v))) ? '' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const horas = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v))) ? '' : String(Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 })) + ' h';
+const sim = (v: unknown) => v === true ? 'Sim' : v === false ? 'Não' : '';
+const lista = (v: unknown): Livre[] => Array.isArray(v) ? v : [];
 const temValor = (v: unknown) => v !== '' && v != null && v !== false;
 /** Texto comprido (defeito, resumo, observação) ocupa a linha inteira do cartão; o curto fica em duas colunas, como na OP. */
 const ehLongo = (v: unknown) => typeof v === 'string' && (v.length > 48 || v.includes('\n'));
@@ -58,7 +59,7 @@ function Grupo({ titulo, linhas, modo = 'campos', children }: { titulo: string; 
   );
 }
 
-export default function SacResumoOS({ os, onClose, onAcompanhamento, currentUser = null, fichaNumero = '', onAbrirFicha = null }: any) {
+export default function SacResumoOS({ os, onClose, onAcompanhamento, currentUser = null, fichaNumero = '', onAbrirFicha = null }: Livre) {
   if (!os) return null;
   const progresso = progressoDaOS(os);   // S5 (29/10/2026): onde a OS está no caminho dela (Laboratório ou veículo, cobrada ou sem cobrança)
   const veicular = !!os.is_manutencao_veicular;
@@ -67,7 +68,7 @@ export default function SacResumoOS({ os, onClose, onAcompanhamento, currentUser
   const acessorios = lista(os.acessorios);
   const materiais = lista(os.materiais_utilizados);
   const arquivos = lista(os.arquivos_os);
-  const nomeDe = (x: any) => typeof x === 'string' ? x : (x?.descricao || x?.nome || x?.equipamento || x?.produto || JSON.stringify(x));
+  const nomeDe = (x: Livre) => typeof x === 'string' ? x : (x?.descricao || x?.nome || x?.equipamento || x?.produto || JSON.stringify(x));
   const logsEng = lista(os.logs_acompanhamento_eng);
   const previsao = dia(os.data_prevista_entrega);
   // o essencial numa linha, como o cabeçalho da OP: quem é o cliente, o que é, quantos, e a entrega

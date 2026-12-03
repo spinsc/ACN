@@ -9,6 +9,7 @@ import { Botao, Chips } from './Interface';
 import Icone from './Icone';
 import { mdiPaperclip, mdiClose, mdiClipboardTextOutline, mdiBriefcaseOutline, mdiNoteTextOutline, mdiHandshakeOutline, mdiImageOutline, mdiFileDocumentOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONFIG
@@ -50,8 +51,8 @@ function sanitize(name: string) {
 // ─────────────────────────────────────────────────────────────────────────────
 // MODAL COMPLETO
 // ─────────────────────────────────────────────────────────────────────────────
-function ModalAnexos({ op, currentUser, onClose }: { op: any; currentUser: UsuarioLogado; onClose: () => void }) {
-  const [anexos, setAnexos]         = useState<any[]>([]);
+function ModalAnexos({ op, currentUser, onClose }: { op: Livre; currentUser: UsuarioLogado; onClose: () => void }) {
+  const [anexos, setAnexos]         = useState<Livre[]>([]);
   const [loading, setLoading]       = useState(true);
   const [uploading, setUploading]   = useState(false);
   const [tipoSel, setTipoSel]       = useState('edital');
@@ -205,7 +206,7 @@ function ModalAnexos({ op, currentUser, onClose }: { op: any; currentUser: Usuar
                     {/* Preview imagem */}
                     {isImg && (
                       <ImagemPrivada valor={a.url} alt={a.nome} className="acn-anx-img"
-                        onError={(e: any) => { (e.target as HTMLImageElement).style.display='none'; }}
+                        onError={(e: Livre) => { (e.target as HTMLImageElement).style.display='none'; }}
                       />
                     )}
                     {/* Ícone tipo */}
@@ -252,7 +253,7 @@ export default function CrmAnexosWidget({
   op,
   currentUser,
 }: {
-  op: any;
+  op: Livre;
   currentUser: UsuarioLogado;
 }) {
   const [count, setCount]   = useState<number | null>(null);
