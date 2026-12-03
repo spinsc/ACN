@@ -248,7 +248,7 @@ export function DossieOp({ op, dossieCarregado = null }: { op?: Opl; dossieCarre
               {origem.formacoes.length > 0 && (
                 <div className="acn-dos-formacao">
                   <strong>Formação de preços:</strong>{' '}
-                  {(origem.formacoes as Livre[]).map((f) => `${f.nome || 'sem nome'} v${f.versao || 1}${f.vencedora ? ' (oficial)' : ''}`).join(' · ')}
+                  {origem.formacoes.map((f) => `${f.nome || 'sem nome'} v${f.versao || 1}${f.vencedora ? ' (oficial)' : ''}`).join(' · ')}
                 </div>
               )}
             </>
@@ -422,7 +422,7 @@ async function gerarPdfDossie(d: Dossie, setGerando: (v: boolean) => void) {
       ['Licitação', origem.licitacao ? `${origem.licitacao.numero || ''} —${origem.licitacao.orgao || ''}` : '—'],
       ['Empenho / pedido', origem.pedido ? `${origem.pedido.documento || 's/ documento'} — ${origem.pedido.quantidade} un. em ${fmtD(origem.pedido.data_pedido)}` : '—'],
       ['Formação de preços', origem.formacoes.length
-        ? (origem.formacoes as Livre[]).map((f) => `${f.nome || 'sem nome'} v${f.versao || 1}${f.vencedora ? ' (oficial)' : ''}`).join('; ') : '—'],
+        ? origem.formacoes.map((f) => `${f.nome || 'sem nome'} v${f.versao || 1}${f.vencedora ? ' (oficial)' : ''}`).join('; ') : '—'],
     ]);
 
     const vendidos = o.itens_vendidos || [], bom = o.bom_itens || [], conf = o.kit_conferencia?.linhas || [];

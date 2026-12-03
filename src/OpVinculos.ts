@@ -121,7 +121,7 @@ export async function origemDaOp(op: Opl, falhas?: string[]) {
   const idsFormacao = vinculosFormacao.map((v: any) => v.cotacao_id).filter(Boolean);
   const formacoes = idsFormacao.length
     ? await tentar(supabase.from('cotacoes_precos')
-        .select('id,nome,versao,status,vencedora,criado_em,criado_por_nome').in('id', idsFormacao), falhas, 'formação de preços')
+        .select('id,nome,versao,status,vencedora,criado_em,criado_por').in('id', idsFormacao), falhas, 'formação de preços')
     : [];
 
   return {
