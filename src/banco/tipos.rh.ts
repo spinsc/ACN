@@ -1303,6 +1303,8 @@ export type Database = {
           assinatura_aprovacao_url: string | null
           assinatura_saida_url: string | null
           atendimento_externo: any
+
+          atendimento_setor: string | null
           atualizado_em: string | null
           cancelada_em: string | null
           cancelada_por: string | null
@@ -1431,6 +1433,8 @@ export type Database = {
           assinatura_aprovacao_url?: string | null
           assinatura_saida_url?: string | null
           atendimento_externo?: any
+
+          atendimento_setor?: string | null
           atualizado_em?: string | null
           cancelada_em?: string | null
           cancelada_por?: string | null
@@ -1559,6 +1563,8 @@ export type Database = {
           assinatura_aprovacao_url?: string | null
           assinatura_saida_url?: string | null
           atendimento_externo?: any
+
+          atendimento_setor?: string | null
           atualizado_em?: string | null
           cancelada_em?: string | null
           cancelada_por?: string | null

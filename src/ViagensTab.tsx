@@ -773,6 +773,15 @@ export default function ViagensTab({ currentUser }: { currentUser: UsuarioLogado
   useEffect(() => {
     const abrir = async () => {
       const pend = window.__acnDeepLink;
+      // 03/12/2026 (aba Campo do Telecom): "Criar viagem" chega com o título e as ligações (OPs e OS marcadas) em `viagemNova`; só abre a Nova viagem preenchida, nada é gravado até a pessoa salvar
+      if (pend?.viagemNova) {
+        const n = pend.viagemNova;
+        window.__acnDeepLink = null;
+        const ligacoes: Livre[] = (Array.isArray(n.vinculos) ? n.vinculos : []).filter((x: Livre) => x && ['op', 'os'].includes(x.tipo) && x.id);
+        setEditando({ ...viagemVazia(), titulo: String(n.titulo || ''), vinculos: ligacoes, vinculo: textoDosVinculos(ligacoes) });
+        mostrarAviso('Nova viagem aberta com as OPs e OS do Telecom que você marcou: confira o roteiro e a data de saída e salve para criar a viagem.', 'info');
+        return;
+      }
       if (!pend || pend.contexto !== 'viagem') return;
       window.__acnDeepLink = null;
       const { data, error } = await supabase.from('viagens').select('*').eq('id', pend.contextoId).maybeSingle();

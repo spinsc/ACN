@@ -48,6 +48,12 @@ Os avisos chegam na caixa de **Menções** (o ícone @ no alto do sistema). Clic
 
 ## Dúvidas frequentes
 
+**Cadê as OPs de Rádio?**
+Desde 03/12/2026 todo projeto de **Rádio** é separado e instalado pelo **Telecom**: ele não aparece mais nesta tela (nem a OP do Rádio com veículo). A OP está na aba **Instalação** do Telecom. Veja o **Manual do Telecom**.
+
+**Uma OP minha mostra "OP mista".**
+É a venda que junta adaptação e rádio. A OP é uma só, mas **depois do PCP cada setor faz a sua parte**: você inicia, pausa, escolhe a equipe e conclui **a sua parte**, com o seu cronômetro; o Telecom faz a dele. Ao concluir a sua, a OP sai da sua fila (fica em "esperando o outro setor") e, **quando as duas partes terminam, vai ao CQ**. O BOX é da OP inteira. Se o CQ reprovar, o retrabalho aparece nos dois setores. Quem decide de qual setor é cada item da venda é a marca **"Quem separa"** de cada linha.
+
 **A OP sumiu da fila.**
 Confira (1) a **fila** escolhida (uma OP de envio não aparece na fila Adaptação; use **Todas**), (2) os **filtros** (use **Limpar filtros**) e (3) a faixa azul no alto: uma OP de **Adaptação externa** só entra depois que a **viagem é aprovada**.
 
