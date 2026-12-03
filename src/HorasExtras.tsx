@@ -16,21 +16,29 @@ import { ColaboradorSelect } from './ColaboradorSelect';
 import { Faixa, Selo, Chips, Botao, type Familia } from './Interface';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import PontoDoPedido, { usePontoParaAprovar } from './PontoDoPedido';
-import type { UsuarioLogado } from './UsuarioLogado';
+import type { UsuarioLogado, UsuarioParcial } from './UsuarioLogado';
+import type { Database as BancoPonto } from './banco/tipos.ponto';
+
+/** O pedido ou registro de hora extra: a linha de `horas_extras`. */
+export type HoraExtra = BancoPonto['public']['Tables']['horas_extras']['Row'];
+/** O que se lê do usuário do sistema para achar a pessoa e quem aprova. */
+type UsuarioDoSistema = Pick<BancoPonto['public']['Tables']['auth_usuarios']['Row'], 'id' | 'nome' | 'email' | 'perfil' | 'gestor_id' | 'ativo'>;
+/** Um instante: o que `new Date(…)` aceita. */
+type Instante = Date | string | number;
 
 // ─── Texto dos erros ───────────────────────────────────────────────────────────
 // 7.x (09/11/2026): leitura ou gravação recusada pelo banco passava em silêncio por toda a tela (lista vazia, aviso que não sai, pedido
 // sem saber quem aprova). Agora cada ponto devolve o motivo e quem chama decide; o motivo vai em português (ErroDoBanco.ts), sem o ponto
 // final, para caber entre dois-pontos e parênteses nas frases dos avisos.
-const motivoDe = (erro: any) => explicarErroDoBanco(erro).replace(/[.\s]+$/, '');
+const motivoDe = (erro: unknown) => explicarErroDoBanco(erro).replace(/[.\s]+$/, '');
 const fechada = (t: unknown) => { const s = String(t || '').trim(); return /[.!?]$/.test(s) ? s : s + '.'; };
 const comFalhas = (base: string, falhas: string[]) => (falhas.length ? `${base} ${falhas.join(' ')}` : base);
 
 // ─── Pessoas ───────────────────────────────────────────────────────────────────
 // Gerentes (qualquer perfil "Gerente …") e Admins veem a equipe inteira e não
 // precisam de aprovação para a própria hora extra.
-export const ehGestorEngenharia = (u: any) => u?.perfil === 'Admin' || String(u?.perfil || '').startsWith('Gerente');
-export const normNome = (v: any) => normalizarBusca(String(v || '')).replace(/\s+/g, ' ').trim();
+export const ehGestorEngenharia = (u: UsuarioParcial) => u?.perfil === 'Admin' || String(u?.perfil || '').startsWith('Gerente');
+export const normNome = (v: unknown) => normalizarBusca(String(v || '')).replace(/\s+/g, ' ').trim();
 function distanciaLetras(a: string, b: string) {
   const d = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
@@ -46,7 +54,7 @@ function distanciaLetras(a: string, b: string) {
 // O responsável da tarefa vem do cadastro do RH, que pode estar escrito diferente do login
 // (ex.: uma letra trocada no sobrenome). Conta como a mesma pessoa: nome igual, o nome do RH
 // ligado ao login (pelo usuário ou pelo e-mail) ou mesmo primeiro nome com até 2 letras de diferença.
-export function mesmaPessoa(nomeTarefa: any, nomesUsuario: string[]) {
+export function mesmaPessoa(nomeTarefa: unknown, nomesUsuario: string[]) {
   const n = normNome(nomeTarefa);
   if (!n) return false;
   return nomesUsuario.some(u => u === n || (
@@ -56,19 +64,19 @@ export function mesmaPessoa(nomeTarefa: any, nomesUsuario: string[]) {
 // 7.x (09/11/2026): a leitura do RH recusada valia como "ninguém no RH" e a pessoa ficava só com o nome do login (a lista de horas
 // extras e de tarefas dela sumia sem aviso). `nomesDoUsuarioComErro` diz o motivo; `nomesDoUsuario` continua devolvendo só os nomes
 // (a HorasTarefasTab usa assim e muda na fatia dela).
-export async function nomesDoUsuarioComErro(u: any): Promise<{ nomes: string[]; erro: string }> {
-  const nomes = [u?.nome];
+export async function nomesDoUsuarioComErro(u: UsuarioParcial): Promise<{ nomes: string[]; erro: string }> {
+  const nomes: (string | null | undefined)[] = [u?.nome];
   const { data, error } = await supabase.from('rh_funcionarios_basico').select('nome, email, usuario_id');
   (data || []).forEach((f) => {
     if ((u?.id && f.usuario_id === u.id) || (u?.email && f.email && normNome(f.email) === normNome(u.email))) nomes.push(f.nome);
   });
   return { nomes: [...new Set(nomes.map(normNome).filter(Boolean))], erro: error ? motivoDe(error) : '' };
 }
-export async function nomesDoUsuario(u: unknown) {
+export async function nomesDoUsuario(u: UsuarioParcial) {
   return (await nomesDoUsuarioComErro(u)).nomes;
 }
 // Nome com que a pessoa aparece como responsável nas tarefas (cadastro do RH) ou o do login
-async function nomeNasTarefas(u: any): Promise<{ nome: string; erro: string }> {
+async function nomeNasTarefas(u: UsuarioParcial): Promise<{ nome: string; erro: string }> {
   const { data, error } = await supabase.from('rh_funcionarios_basico' /* 17b: visão sem CPF e salário */).select('nome, email, usuario_id, ativo');
   const rh = (data || []).filter((f) => f.ativo !== false);
   const f = rh.find((f) => (u?.id && f.usuario_id === u.id) || (u?.email && f.email && normNome(f.email) === normNome(u.email)))
@@ -76,7 +84,7 @@ async function nomeNasTarefas(u: any): Promise<{ nome: string; erro: string }> {
   return { nome: f?.nome || u?.nome || '', erro: error ? motivoDe(error) : '' };
 }
 
-async function usuariosAtivos(): Promise<{ usuarios: any[]; erro: string }> {
+async function usuariosAtivos(): Promise<{ usuarios: UsuarioDoSistema[]; erro: string }> {
   const { data, error } = await supabase.from('auth_usuarios').select('id, nome, email, perfil, gestor_id, ativo');
   return { usuarios: (data || []).filter((u) => u.ativo !== false), erro: error ? motivoDe(error) : '' };
 }
@@ -99,7 +107,7 @@ export async function localizarPessoa(pessoaNome: string) {
 }
 
 // ─── Horas extras e feriados carregados ───────────────────────────────────────
-export type ContextoHorario = { feriados: Set<string>; extras: any[]; erro?: string };
+export type ContextoHorario = { feriados: Set<string>; extras: HoraExtra[]; erro?: string };
 export const CONTEXTO_VAZIO: ContextoHorario = { feriados: new Set(), extras: [] };
 
 export async function carregarContextoHorario(): Promise<ContextoHorario> {
@@ -116,27 +124,27 @@ export async function carregarContextoHorario(): Promise<ContextoHorario> {
     erro: [erroFeriados && ('feriados: ' + erroFeriados.message), erroExtras && ('horas extras: ' + erroExtras.message)].filter(Boolean).join('; '),
   };
 }
-export const intervaloDe = (x: any): Intervalo => [new Date(x.inicio).getTime(), new Date(x.fim).getTime()];
-export const horasExtrasDaPessoa = (extras: any[], pessoa: string, status: 'aprovada' | 'pendente' = 'aprovada') =>
+export const intervaloDe = (x: Pick<HoraExtra, 'inicio' | 'fim'>): Intervalo => [new Date(x.inicio).getTime(), new Date(x.fim).getTime()];
+export const horasExtrasDaPessoa = (extras: HoraExtra[], pessoa: string, status: 'aprovada' | 'pendente' = 'aprovada') =>
   extras.filter(x => x.status === status && mesmaPessoa(x.pessoa_nome, [normNome(pessoa)]));
 export const extrasAprovadas = (ctx: ContextoHorario, pessoa: string): Intervalo[] =>
   horasExtrasDaPessoa(ctx.extras, pessoa).map(intervaloDe);
 
 const hora = (d: Date) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const diaCurto = (d: Date) => d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
-export function textoPeriodo(inicio: any, fim: any) {
+export function textoPeriodo(inicio: Instante, fim: Instante) {
   const a = new Date(inicio), b = new Date(fim);
   if (diaChave(a) === diaChave(b)) return `${diaCurto(a)}, das ${hora(a)} às ${hora(b)}`;
   return `${diaCurto(a)} ${hora(a)} até ${diaCurto(b)} ${hora(b)}`;
 }
 
 // ─── Gravação e avisos ─────────────────────────────────────────────────────────
-const uuidOuNulo = (v: any) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || '')) ? String(v) : null;
+const uuidOuNulo = (v: unknown) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || '')) ? String(v) : null;
 
 // 7.x (09/11/2026): o aviso em Menções e a baixa do aviso do aprovador ignoravam o erro do banco — a decisão ficava gravada e a pessoa nunca
 // soube. Os dois devolvem a frase do que falhou (vazia quando deu certo); a gravação principal nunca é desfeita por causa deles, e quem
 // grava junta as frases no aviso final. A Menções é o canal do aviso (o aviso por WhatsApp saiu em 26/11/2026).
-async function mencionar(dest: any, registro: any, texto: string, user: UsuarioLogado, campo: 'aprovacao' | 'resposta'): Promise<string> {
+async function mencionar(dest: Pick<UsuarioDoSistema, 'id' | 'nome'> | null | undefined, registro: HoraExtra, texto: string, user: UsuarioLogado, campo: 'aprovacao' | 'resposta'): Promise<string> {
   if (!dest?.id || String(dest.id) === String(user?.id)) return '';
   try {
     const { error } = await supabase.from('mencoes').insert({
@@ -147,11 +155,11 @@ async function mencionar(dest: any, registro: any, texto: string, user: UsuarioL
       campo, texto_trecho: texto, aba_destino: 'engenharia', lida: false, criado_em: new Date().toISOString(),
     });
     return error ? `Não foi possível avisar ${dest.nome} em Menções: ${motivoDe(error)}.` : '';
-  } catch (e: any) {
+  } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
     return `Não foi possível avisar ${dest.nome} em Menções: ${motivoDe(e)}.`;
   }
 }
-async function resolverPedido(registro: any, user: UsuarioLogado): Promise<string> {
+async function resolverPedido(registro: Pick<HoraExtra, 'id'>, user: UsuarioLogado): Promise<string> {
   const falha = (e: unknown) => `Não foi possível retirar o aviso do pedido da caixa de Menções de quem aprova: ${motivoDe(e)}.`;
   try {
     // 26/11/2026 (Etapa 17, onda 4d): o aviso é de cada aprovador; quem decide resolve o dos outros pela função do banco
@@ -159,7 +167,7 @@ async function resolverPedido(registro: any, user: UsuarioLogado): Promise<strin
       p_contexto: 'hora_extra', p_contexto_id: String(registro.id), p_por: (user?.nome || null) as string | undefined, p_campo: 'aprovacao',
     });
     return error ? falha(error) : '';
-  } catch (e: any) {
+  } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
     return falha(e);
   }
 }
@@ -173,7 +181,7 @@ export async function horaExtraNoHorario(pessoaNome: string, inicio: Date, fim: 
   return (data || []).find((x) => mesmaPessoa(x.pessoa_nome, [normNome(pessoaNome)])) || null;
 }
 
-export async function registrarHoraExtra({ pessoaNome, inicio, fim, motivo, tarefaId, currentUser }: any) {
+export async function registrarHoraExtra({ pessoaNome, inicio, fim, motivo, tarefaId, currentUser }: { pessoaNome: string; inicio: Instante; fim: Instante; motivo: string; tarefaId?: string | null; currentUser: UsuarioLogado }) {
   const direto = ehGestorEngenharia(currentUser);
   const { usuario, gestor, aprovadores, erro: erroPessoa } = await localizarPessoa(pessoaNome);
   // 7.x (09/11/2026): sem ler os usuários o pedido saía para "Admins" (ninguém recebia aviso) mesmo com gestor cadastrado — não segue.
@@ -185,7 +193,7 @@ export async function registrarHoraExtra({ pessoaNome, inicio, fim, motivo, tare
     inicio: new Date(inicio).toISOString(), fim: new Date(fim).toISOString(), motivo: String(motivo).trim(),
     tarefa_id: uuidOuNulo(tarefaId), solicitado_por_email: currentUser?.email || null, solicitado_por_nome: currentUser?.nome || null,
   };
-  const payload = direto
+  const payload: BancoPonto['public']['Tables']['horas_extras']['Insert'] = direto
     ? { ...base, status: 'aprovada', registro_direto: true, aprovador_id: uuidOuNulo(currentUser?.id), aprovador_nome: currentUser?.nome || null, decidido_por_nome: currentUser?.nome || null, decidido_em: agora }
     : { ...base, status: 'pendente', aprovador_id: uuidOuNulo(gestor?.id), aprovador_nome: gestor?.nome || 'Admins' };
   const { data: registro, error } = await supabase.from('horas_extras').insert(payload).select('*').single();
@@ -208,15 +216,15 @@ export async function registrarHoraExtra({ pessoaNome, inicio, fim, motivo, tare
         const f = await mencionar(a, registro, texto, currentUser, 'aprovacao'); if (f) falhas.push(f);
       }
     }
-  } catch (e: any) {
+  } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
     falhas.push(`Não foi possível avisar quem precisa saber desta hora extra: ${motivoDe(e)}.`);
   }
   return { registro, direto, aprovadores, falhas };
 }
 
-export async function decidirHoraExtra(registro: any, aprovar: boolean, currentUser: UsuarioLogado, ajuste: { inicio?: Date; fim?: Date; resposta?: string } = {}) {
+export async function decidirHoraExtra(registro: HoraExtra, aprovar: boolean, currentUser: UsuarioLogado, ajuste: { inicio?: Date; fim?: Date; resposta?: string } = {}) {
   const agora = new Date().toISOString();
-  const payload: any = {
+  const payload: BancoPonto['public']['Tables']['horas_extras']['Update'] = {
     status: aprovar ? 'aprovada' : 'recusada', resposta: ajuste.resposta?.trim() || null,
     decidido_por_nome: currentUser?.nome || null, decidido_em: agora,
   };
@@ -236,7 +244,7 @@ export async function decidirHoraExtra(registro: any, aprovar: boolean, currentU
     if (erroUsuarios) {
       falhas.push(`Não foi possível avisar quem pediu e quem vai fazer a hora extra: ${erroUsuarios}.`);
     } else {
-      const destinos = new Map<string, any>();
+      const destinos = new Map<string, UsuarioDoSistema>();
       const solicitante = usuarios.find((u) => u.email && normNome(u.email) === normNome(atualizado.solicitado_por_email));
       if (solicitante) destinos.set(String(solicitante.id), solicitante);
       const pessoa = atualizado.usuario_id ? usuarios.find((u) => u.id === atualizado.usuario_id) : null;
@@ -249,13 +257,13 @@ export async function decidirHoraExtra(registro: any, aprovar: boolean, currentU
         const f = await mencionar(d, atualizado, texto, currentUser, 'resposta'); if (f) falhas.push(f);
       }
     }
-  } catch (e: any) {
+  } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
     falhas.push(`Não foi possível avisar quem pediu: ${motivoDe(e)}.`);
   }
   return { registro: atualizado, falhas };
 }
 
-export async function cancelarHoraExtra(registro: any, currentUser: UsuarioLogado) {
+export async function cancelarHoraExtra(registro: Pick<HoraExtra, 'id'>, currentUser: UsuarioLogado) {
   const { data, error } = await supabase.from('horas_extras').update({
     status: 'cancelada', resposta: 'Cancelado por quem pediu', decidido_por_nome: currentUser?.nome || null, decidido_em: new Date().toISOString(),
   }).eq('id', registro.id).eq('status', 'pendente').select('id');
@@ -275,7 +283,7 @@ function periodoDoFormulario(dia: string, das: string, ate: string) {
   return { inicio, fim };
 }
 
-export function ModalHoraExtra({ currentUser, pessoaNome, tarefa, acao, onClose, onFeito }: any) {
+export function ModalHoraExtra({ currentUser, pessoaNome, tarefa, acao, onClose, onFeito }: { currentUser: UsuarioLogado; pessoaNome?: string | null; tarefa?: { id?: string | null; titulo?: string | null } | null; acao?: string | null; onClose: () => void; onFeito?: (registro: HoraExtra) => void }) {
   const direto = ehGestorEngenharia(currentUser);
   const escolhePessoa = direto && !tarefa;                    // gerente/admin sem tarefa escolhe a pessoa na lista
   const nomeDerivado = !pessoaNome && !escolhePessoa;         // sem ninguém escolhido, a pessoa é quem abriu a janela (nome do RH)
@@ -321,7 +329,7 @@ export function ModalHoraExtra({ currentUser, pessoaNome, tarefa, acao, onClose,
     // 7.x: sem o nome do RH o pedido sairia com o nome do login, que pode não bater com o das tarefas (a hora extra aprovada não liberaria a tarefa)
     if (nomeDerivado && erroNome) { alert(`Não foi possível ler o seu cadastro no RH: ${erroNome}. Sem ele o pedido poderia sair com um nome diferente do das tarefas. Nada foi registrado; tente de novo.`); return; }
     trava.current = true; setSalvando(true);
-    let feito: any = null;
+    let feito: Awaited<ReturnType<typeof registrarHoraExtra>> | null = null;
     try {
       const existente = await horaExtraNoHorario(pessoa, inicio, fim);
       if (existente) {
@@ -333,7 +341,7 @@ export function ModalHoraExtra({ currentUser, pessoaNome, tarefa, acao, onClose,
       alert(comFalhas(r.direto
         ? `Hora extra registrada: ${textoPeriodo(r.registro.inicio, r.registro.fim)}.`
         : `Pedido enviado para ${r.registro.aprovador_nome}. A tarefa continua pausada até a aprovação.`, r.falhas));
-    } catch (e: any) {
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
       alert('Não foi possível registrar a hora extra: ' + fechada(e.message) + ' Nada foi registrado.');
     } finally {
       setSalvando(false);
@@ -399,7 +407,7 @@ export function ModalHoraExtra({ currentUser, pessoaNome, tarefa, acao, onClose,
 }
 
 // ─── Janela: aprovar ou recusar ────────────────────────────────────────────────
-function ModalDecidir({ registro, aprovar, currentUser, onClose, onFeito, ponto }: any) {
+function ModalDecidir({ registro, aprovar, currentUser, onClose, onFeito, ponto }: { registro: HoraExtra; aprovar: boolean; currentUser: UsuarioLogado; onClose: () => void; onFeito?: () => void; ponto: ReturnType<typeof usePontoParaAprovar> }) {
   const ini = new Date(registro.inicio), fimOriginal = new Date(registro.fim);
   const [dia, setDia] = useState(diaChave(ini));
   const [das, setDas] = useState(horaInput(ini));
@@ -419,7 +427,7 @@ function ModalDecidir({ registro, aprovar, currentUser, onClose, onFeito, ponto 
       const r = await decidirHoraExtra(registro, aprovar, currentUser, aprovar ? { inicio, fim, resposta } : { resposta });
       feito = true;
       alert(comFalhas(aprovar ? `Hora extra aprovada: ${registro.pessoa_nome}, ${textoPeriodo(inicio, fim)}.` : 'Hora extra recusada.', r.falhas));
-    } catch (e: any) {
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
       alert('Não foi possível responder: ' + fechada(e.message));
     } finally {
       setSalvando(false);
@@ -466,17 +474,17 @@ function ModalDecidir({ registro, aprovar, currentUser, onClose, onFeito, ponto 
 // ─── Aba "Horas extras" ────────────────────────────────────────────────────────
 const FAMILIA_STATUS: Record<string, Familia> = { pendente: 'atencao', aprovada: 'ok', recusada: 'erro', cancelada: 'neutro' };
 const ROTULO_STATUS: Record<string, string> = { pendente: 'Aguardando aprovação', aprovada: 'Aprovada', recusada: 'Recusada', cancelada: 'Cancelada' };
-const dataHora = (v: any) => v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+const dataHora = (v: Instante | null | undefined) => v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
 
-export function PainelHorasExtras({ currentUser, onAtualizado }: any) {
+export function PainelHorasExtras({ currentUser, onAtualizado }: { currentUser: UsuarioLogado; onAtualizado?: () => void }) {
   const gestor = ehGestorEngenharia(currentUser);
   const admin = currentUser?.perfil === 'Admin';
-  const [lista, setLista] = useState<any[]>([]);
+  const [lista, setLista] = useState<HoraExtra[]>([]);
   const [meusNomes, setMeusNomes] = useState<string[]>([]);
   const [filtro, setFiltro] = useState('todos');
   const [carregando, setCarregando] = useState(true);
   const [novo, setNovo] = useState(false);
-  const [decisao, setDecisao] = useState<{ registro: any; aprovar: boolean } | null>(null);
+  const [decisao, setDecisao] = useState<{ registro: HoraExtra; aprovar: boolean } | null>(null);
   const [erros, setErros] = useState({ lista: '', rh: '' });
   const [jaLeu, setJaLeu] = useState(false);
   const [cancelando, setCancelando] = useState('');
@@ -491,40 +499,41 @@ export function PainelHorasExtras({ currentUser, onAtualizado }: any) {
     const vez = ++leitura.current;
     setCarregando(true);
     const desde = new Date(Date.now() - 90 * 86400000).toISOString();
-    let lido: any = null, nomes: any = null, erroLista = '';
+    let lido: { data: HoraExtra[] | null; error: unknown } | null = null, nomes: Awaited<ReturnType<typeof nomesDoUsuarioComErro>> | null = null, erroLista = '';
     try {
       [lido, nomes] = await Promise.all([
         supabase.from('horas_extras').select('*').gte('fim', desde).order('inicio', { ascending: false }),
         nomesDoUsuarioComErro(currentUser),
       ]);
-    } catch (e: any) { erroLista = motivoDe(e); }
+    } catch (e: unknown) { erroLista = motivoDe(e); }
     if (vez !== leitura.current) return;
     if (lido) {
       if (lido.error) erroLista = motivoDe(lido.error);
       else { setLista(lido.data || []); setJaLeu(true); }
     }
-    if (nomes) setMeusNomes(antes => (!nomes.erro || !antes.length ? nomes.nomes : antes));
+    if (nomes) setMeusNomes(antes => (!nomes!.erro || !antes.length ? nomes!.nomes : antes));
     setErros({ lista: erroLista, rh: nomes?.erro || '' });
     setCarregando(false);
   };
   useEffect(() => { carregar(); }, []);
   const atualizar = () => { carregar(); onAtualizado?.(); };
 
-  const minha = (x: any) => mesmaPessoa(x.pessoa_nome, meusNomes) || (!!x.solicitado_por_email && normNome(x.solicitado_por_email) === normNome(currentUser?.email));
-  const podeDecidir = (x: any) => x.status === 'pendente' && (admin || (!!x.aprovador_id && String(x.aprovador_id) === String(currentUser?.id)));
+  const minha = (x: HoraExtra) => mesmaPessoa(x.pessoa_nome, meusNomes) || (!!x.solicitado_por_email && normNome(x.solicitado_por_email) === normNome(currentUser?.email));
+  const podeDecidir = (x: HoraExtra) => x.status === 'pendente' && (admin || (!!x.aprovador_id && String(x.aprovador_id) === String(currentUser?.id)));
   const aguardando = lista.filter(podeDecidir);
   const doUsuario = gestor ? lista : lista.filter(minha);
   const contagem = (s: string) => doUsuario.filter(x => s === 'todos' || x.status === s).length;
   const visiveis = doUsuario.filter(x => filtro === 'todos' || x.status === filtro);
 
-  const cancelar = async (x: any) => {
+  const cancelar = async (x: HoraExtra) => {
     if (travaCancelar.current) return;
     travaCancelar.current = true; setCancelando(String(x.id));
     try {
       const r = await cancelarHoraExtra(x, currentUser);
       alert(comFalhas('Pedido de hora extra cancelado.', r.falhas));
       atualizar();
-    } catch (e: any) { alert('Não foi possível cancelar: ' + fechada(e.message)); }
+    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
+      alert('Não foi possível cancelar: ' + fechada(e.message)); }
     finally { travaCancelar.current = false; setCancelando(''); }
   };
 
