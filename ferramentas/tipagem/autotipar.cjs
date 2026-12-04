@@ -57,6 +57,125 @@ function erros(f) {
 }
 const t0 = Date.now();
 
+const POR_NOME = {
+  servicos: ['ServicoDeTerceiro[]'], servico: ['ServicoDeTerceiro'], tipos: ['TipoDeServico[]'], tipo: ['TipoDeServico'],
+  prestadores: ['PrestadorDeTerceiros[]'], prestador: ['PrestadorDeTerceiros'], ordem: ['OrdemDeServico'], ordens: ['OrdemDeServico[]'],
+  opl: ['Opl', 'string'], op: ['Opl'], ops: ['Opl[]'], opls: ['Opl[]'],
+  emitentes: ['FiscalEmitente[]'], emitente: ['FiscalEmitente'],
+  funcionarios: ['Funcionario[]'], funcionario: ['Funcionario'],
+  clientes: ['Cliente[]'], cliente: ['Cliente'], licitacao: ['Licitacao'], licitacoes: ['Licitacao[]'], formacao: ['Formacao'], formacoes: ['Formacao[]'], card: ['CardCrm'], cards: ['CardCrm[]'],
+  pedido: ['PedidoCompra'], pedidos: ['PedidoCompra[]'],
+  verValor: ['boolean'], verValores: ['boolean'], statusAtual: ['string'], setor: ['string'], hoje: ['string'], titulo: ['string'], rotulo: ['string'], status: ['string'], mes: ['string'], dia: ['string'], codigo: ['string'], nome: ['string'], descricao: ['string'], texto: ['string'], erro: ['string'], busca: ['string'],
+  children: ['ReactNode'], style: ['CSSProperties'], className: ['string'],
+  versao: ['number', 'string'], valor: ['string', 'number'], ativo: ['boolean'], pode: ['boolean'], podeEditar: ['boolean'], carregando: ['boolean'], salvando: ['boolean'],
+  onClose: ['() => void'], onFechar: ['() => void'], aoFechar: ['() => void'], onSaved: ['() => void'], onMudou: ['() => void'], aoMudar: ['() => void'], aoSalvar: ['() => void'], onChange: ['(valor: string) => void'],
+};
+const MODULO_DO_TIPO = { ServicoDeTerceiro: 'TerceirosFluxo', MovimentoDoServico: 'TerceirosFluxo', TipoDeServico: 'TerceirosModelo', PrestadorDeTerceiros: 'TerceirosModelo', OrdemDeServico: 'TerceirosOrdens', Opl: 'OpTipo', FiscalEmitente: 'FiscalRegras', Funcionario: 'RhTipos', Cliente: 'DominioTipos', CardCrm: 'DominioTipos', Licitacao: 'DominioTipos', Formacao: 'DominioTipos', ItemCadastro: 'DominioTipos', PedidoCompra: 'PedidoCompraTipo', ReactNode: 'react', CSSProperties: 'react' };
+const BARRA = String.fromCharCode(92);
+(function carregarTiposDeDominio() {
+  const arquivos = fs.readdirSync('src').filter((n) => /(Tipos?|Dominio)\.(ts|tsx)$/.test(n) || ['TerceirosFluxo.ts', 'TerceirosModelo.ts', 'TerceirosOrdens.ts', 'FiscalRegras.ts'].includes(n));
+  const donos = new Map();
+  for (const n of arquivos) {
+    const txt = fs.readFileSync('src/' + n, 'utf8');
+    for (const m of txt.matchAll(/export\s+(?:type|interface)\s+([A-Z]\w*)/g)) {
+      const nome = m[1]; const modulo = n.replace(/\.(ts|tsx)$/, '');
+      if (!donos.has(nome)) donos.set(nome, new Set()); donos.get(nome).add(modulo);
+    }
+  }
+  for (const [nome, mods] of donos) if (mods.size === 1 && nome !== 'Livre' && !MODULO_DO_TIPO[nome]) MODULO_DO_TIPO[nome] = [...mods][0];
+})();
+function garantirImportsDeDominio(texto, f, nec) {
+  const fp = path.resolve(f).split(BARRA).join('/');
+  if (!nec) nec = new Set();
+  for (const [nomeTipo, modulo] of Object.entries(MODULO_DO_TIPO)) {
+    if (!nec.has(nomeTipo)) continue;
+    if (!new RegExp(BARRA + 'b' + nomeTipo + BARRA + 'b').test(texto)) continue;
+    if (new RegExp('import' + BARRA + 's+(type' + BARRA + 's+)?' + BARRA + '{[^}]*' + BARRA + 'b' + nomeTipo + BARRA + 'b[^}]*' + BARRA + '}' + BARRA + 's+from').test(texto)) continue;
+    if (new RegExp('(interface|type|class|function|const|let|enum)' + BARRA + 's+' + nomeTipo + BARRA + 'b').test(texto)) continue;
+    if (fp.endsWith('/src/' + modulo + '.ts') || fp.endsWith('/src/' + modulo + '.tsx')) continue;
+    const eol0 = texto.includes('\r\n') ? '\r\n' : '\n';
+    let caminho0;
+    if (modulo === 'react') caminho0 = 'react';
+    else { const rel0 = path.relative(path.dirname(f), path.resolve('src/' + modulo)).split(BARRA).join('/'); caminho0 = rel0.startsWith('.') ? rel0 : './' + rel0; }
+    const sf0 = ts.createSourceFile(f, texto, ts.ScriptTarget.ES2022, true, f.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    let fim0 = -1; for (const st of sf0.statements) if (ts.isImportDeclaration(st)) fim0 = st.getEnd();
+    const linha0 = 'import type { ' + nomeTipo + " } from '" + caminho0 + "';";
+    texto = fim0 < 0 ? linha0 + eol0 + texto : texto.slice(0, fim0) + eol0 + linha0 + texto.slice(fim0);
+  }
+  return texto;
+}
+// ── inferência pelo uso: o que cada chamada (ou cada <Componente atributo={…}>) realmente passa ───────────────────────────
+const LIB_PERMITIDA = new Set(['string', 'number', 'boolean', 'null', 'undefined', 'void', 'unknown', 'never', 'Livre', 'Array', 'Record', 'Set', 'Map', 'Date', 'Promise', 'File', 'Blob', 'Partial', 'Pick', 'Omit', 'ReactNode', 'HTMLElement', 'HTMLDivElement', 'HTMLInputElement', 'Error', 'Function', 'object', 'true', 'false']);
+function noNaPosicao(sfX, pos) {
+  let achado = null;
+  (function v(n) { if (pos >= n.getStart(sfX) && pos < n.getEnd()) { achado = n; ts.forEachChild(n, v); } })(sfX);
+  return achado;
+}
+function nomesPermitidosNoArquivo(texto) {
+  const s = new Set(LIB_PERMITIDA);
+  for (const k of Object.keys(MODULO_DO_TIPO)) s.add(k);
+  for (const m of texto.matchAll(/import\s+(?:type\s+)?(?:(\w+)\s*,?\s*)?(?:\{([^}]*)\})?\s*from/g)) {
+    if (m[1]) s.add(m[1]);
+    if (m[2]) for (const x of m[2].split(',')) { const nm = x.trim().split(/\s+as\s+/).pop().replace(/^type\s+/, ''); if (nm) s.add(nm); }
+  }
+  for (const m of texto.matchAll(/(?:type|interface|class|enum)\s+(\w+)/g)) s.add(m[1]);
+  return s;
+}
+function textoDoTipoValido(txt, texto) {
+  if (!txt || txt.length > 110 || /\bany\b/.test(txt) || /import\(/.test(txt) || /\bnever\b/.test(txt)) return false;
+  const perm = nomesPermitidosNoArquivo(texto);
+  const semNomesDeParametro = txt.replace(/[A-Za-z_$][\w$]*\??(?=\s*:)/g, '');
+  for (const id of semNomesDeParametro.match(/[A-Za-z_$][\w$]*/g) || []) { if (!perm.has(id)) return false; }
+  return true;
+}
+// devolve { tipo, sempre } ou null. `achar` recebe o nó de uso (CallExpression ou JsxOpening/SelfClosing) e devolve a expressão passada, 'ausente' ou 'abortar'
+const dbg = (n) => { if (process.env.DEPURAR) console.log("  inferencia nula no ponto", n); return null; };
+function inferirDeUso(f, texto, posNome, achar) {
+  const prog = ls.getProgram();
+  const checker = prog.getTypeChecker();
+  const refs = ls.getReferencesAtPosition(f, posNome) || [];
+  const tipos = new Set(); let ausente = false; let usos = 0;
+  for (const r of refs) {
+    if (r.isDefinition) continue;
+    const sfR = prog.getSourceFile(r.fileName.split(BARRA).join('/'));
+    if (!sfR) return dbg(1);
+    const n = noNaPosicao(sfR, r.textSpan.start);
+    if (!n || !n.parent) return dbg(2);
+    const par = n.parent;
+    if (ts.isImportSpecifier(par) || ts.isImportClause(par) || ts.isExportSpecifier(par) || ts.isExportAssignment(par)) continue;
+    if ((ts.isFunctionDeclaration(par) && par.name === n) || (ts.isVariableDeclaration(par) && par.name === n)) continue;
+    let uso = null;
+    if (ts.isCallExpression(par) && par.expression === n) uso = par;
+    else if ((ts.isJsxOpeningElement(par) || ts.isJsxSelfClosingElement(par)) && par.tagName === n) uso = par;
+    else if (ts.isJsxClosingElement(par)) continue;
+    else { if (process.env.DEPURAR) console.log('  uso nao-chamada:', ts.SyntaxKind[par.kind], ts.SyntaxKind[n.kind], sfR.fileName.split('/').pop(), n.getText(sfR)); return dbg(3); }
+    const r2 = achar(uso, checker);
+    if (r2 === 'abortar') return dbg(4);
+    usos++;
+    if (r2 === 'ausente') { ausente = true; continue; }
+    let t = checker.getTypeAtLocation(r2);
+    if (t.flags & ts.TypeFlags.Any) return dbg(5);
+    const base = checker.getBaseTypeOfLiteralType(t);
+    const txt = checker.typeToString(base, undefined, ts.TypeFormatFlags.NoTruncation);
+    for (const parte of txt.split(' | ')) tipos.add(parte);
+  }
+  if (!usos || !tipos.size) return dbg(6);
+  const lista = [...tipos].filter((x) => x !== 'undefined');
+  const temUndef = tipos.has('undefined');
+  if (!lista.length) return dbg(7);
+  let tipo = lista.join(' | ');
+  if (lista.length > 1 && /=>/.test(tipo)) tipo = '(' + tipo + ')';
+  if (lista.some((x) => x === 'boolean') && tipos.has('true')) { /* boolean já cobre */ }
+  if (temUndef || ausente) tipo += ' | undefined';
+  return { tipo, ausente: ausente || temUndef };
+}
+function donoDaFuncao(p, sfX) {
+  const fn = p.parent; let pos = null;
+  if (ts.isFunctionDeclaration(fn) && fn.name) pos = fn.name.getStart(sfX);
+  else if ((ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && fn.parent && ts.isVariableDeclaration(fn.parent) && ts.isIdentifier(fn.parent.name)) pos = fn.parent.name.getStart(sfX);
+  if (pos === null) return null;
+  return { pos, indice: fn.parameters.indexOf(p) };
+}
 function sitiosDoArquivo(f, texto) {
   const sf = ts.createSourceFile(f, texto, ts.ScriptTarget.ES2022, true, f.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const linhas = texto.split(/\r?\n/);
@@ -87,12 +206,60 @@ function sitiosDoArquivo(f, texto) {
         cands.push(troca('unknown'));
       } else if (p && ts.isParameter(p) && p.type === no) {
         tipo = ehPadraoDeBinding(p.name) ? 'param-padrao' : 'param';
+        if (!p.dotDotDotToken && tipo === 'param') {
+          const dono = donoDaFuncao(p, sf);
+          if (dono) {
+            const inf = inferirDeUso(f, texto, dono.pos, (uso) => { if (!ts.isCallExpression(uso)) return 'abortar'; const a = uso.arguments[dono.indice]; if (!a) return 'ausente'; if (ts.isSpreadElement(a)) return 'abortar'; return a; });
+            if (inf && textoDoTipoValido(inf.tipo, texto)) {
+              if (inf.ausente && !p.questionToken && !p.initializer) cands.push([{ s: p.name.getEnd(), e, t: '?: ' + inf.tipo }]);
+              else cands.push(troca(inf.tipo));
+            }
+          }
+        }
+        if (!p.dotDotDotToken && p.parent && (ts.isArrowFunction(p.parent) || ts.isFunctionExpression(p.parent))) cands.push([{ s: (p.questionToken ? p.questionToken.getEnd() : p.name.getEnd()), e, t: '' }]);   // tira a anotação: o tipo vem do contexto
         if (p.dotDotDotToken) { cands.push(troca('unknown')); }
         else if (tipo === 'param-padrao') { cands.push(troca('Livre')); cands.push(troca('unknown')); }
-        else { cands.push(troca('unknown')); cands.push(troca('Livre')); cands.push(troca('string')); cands.push(troca('number')); cands.push(troca('boolean')); }
+        else { for (const c of (POR_NOME[p.name.getText(sf)] || [])) cands.push(troca(c)); for (const c of ['unknown', 'Livre', 'string', 'number', 'boolean', 'Livre | null | undefined', 'Livre | null', 'Livre | undefined', 'Livre[]', 'Livre[] | null | undefined', 'string | null | undefined', 'number | null | undefined', 'string | undefined', 'unknown[]']) cands.push(troca(c)); }
+      } else if (p && ts.isIndexSignatureDeclaration(p)) {
+        tipo = 'indice';   // chave aberta de propósito: nunca se troca
       } else if (p && ts.isArrayTypeNode(p)) {
         tipo = 'array';
-        cands.push(troca('Livre')); cands.push(troca('string')); cands.push(troca('number')); cands.push(troca('unknown'));
+        for (const c of ['Livre', 'string', 'number', 'unknown', 'Livre[]', 'string[]']) cands.push(troca(c));
+        // `Livre[] | null` é o que mais falta em lista que nasce nula
+      } else if (p && ts.isCallExpression(p) && p.typeArguments && p.typeArguments.includes(no)) {
+        const nomeFn = p.expression.getText(sf);
+        const arg = p.arguments[0];
+        const ehNulo = arg && arg.kind === ts.SyntaxKind.NullKeyword;
+        if (nomeFn === 'useRef') {
+          tipo = 'useRef';
+          if (ehNulo) { for (const c of ['HTMLDivElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLSelectElement', 'HTMLButtonElement', 'HTMLElement', 'HTMLCanvasElement', 'HTMLFormElement', 'HTMLTableElement', 'HTMLImageElement', 'HTMLUListElement', 'HTMLLabelElement', 'HTMLSpanElement', 'HTMLVideoElement', 'ReturnType<typeof setTimeout>', 'number', 'Livre', 'unknown']) cands.push(troca(c)); }
+          if (ehNulo) { const nulo = [{ s: arg.getStart(sf), e: arg.getEnd(), t: 'null!' }]; cands.push([{ s, e, t: 'ReturnType<typeof setTimeout>' }, ...nulo]); for (const c of ['HTMLDivElement', 'HTMLInputElement', 'HTMLElement', 'HTMLTextAreaElement', 'HTMLCanvasElement', 'HTMLSelectElement', 'HTMLButtonElement']) cands.push([{ s, e, t: c }, { reparar: true }]); cands.push([{ s, e, t: 'Livre' }, ...nulo]); cands.push([{ s, e, t: 'number' }, ...nulo]); }
+          else if (arg && ts.isNumericLiteral(arg)) { cands.push(troca('number')); cands.push(troca('unknown')); }
+          else if (arg && ts.isStringLiteral(arg)) { cands.push(troca('string')); cands.push(troca('unknown')); }
+          else if (arg && (arg.kind === ts.SyntaxKind.TrueKeyword || arg.kind === ts.SyntaxKind.FalseKeyword)) { cands.push(troca('boolean')); }
+          else { cands.push(troca('Livre')); cands.push(troca('unknown')); }
+        } else if (nomeFn === 'useState' || nomeFn === 'React.useState') {
+          tipo = 'useState';
+          if (ehNulo) {
+            cands.push([{ s, e, t: 'Livre | null' }]);
+            cands.push([{ s, e, t: 'Livre | null' }, { reparar: true }]);
+            cands.push([{ s, e, t: 'string | null' }]);
+            cands.push([{ s, e, t: 'number | null' }]);
+            cands.push([{ s, e, t: 'boolean | null' }]);
+            cands.push([{ s, e, t: 'Livre[] | null' }]);
+            cands.push([{ s, e, t: 'Livre[] | null' }, { reparar: true }]);
+            cands.push([{ s, e, t: 'Livre' }, { s: arg.getStart(sf), e: arg.getEnd(), t: 'null!' }]);
+          } else if (arg && ts.isStringLiteral(arg)) { cands.push(troca('string')); cands.push(troca('Livre')); }
+          else if (arg && ts.isNumericLiteral(arg)) { cands.push(troca('number')); cands.push(troca('Livre')); }
+          else if (arg && (arg.kind === ts.SyntaxKind.TrueKeyword || arg.kind === ts.SyntaxKind.FalseKeyword)) { cands.push(troca('boolean')); cands.push(troca('Livre')); }
+          else if (arg && ts.isArrayLiteralExpression(arg)) { cands.push(troca('Livre[]')); cands.push(troca('string[]')); cands.push(troca('number[]')); }
+          else if (!arg) { cands.push(troca('Livre | undefined')); cands.push(troca('string | undefined')); cands.push(troca('number | undefined')); }
+          else { cands.push(troca('Livre')); cands.push(troca('unknown')); cands.push(troca('Livre | null')); cands.push(troca('string')); cands.push(troca('number')); }
+          if (!ehNulo && arg) cands.push([{ s, e, t: 'Livre | null' }, { reparar: true }]);
+        } else {
+          tipo = 'generico-call';
+          for (const c of ['Livre', 'unknown', 'string', 'number', 'Livre[]']) cands.push(troca(c));
+        }
       } else if (p && ts.isTypeReferenceNode(p) && /^(useState|Array|Promise|Record|Set|Map|Partial|ReadonlyArray)$/.test(p.typeName.getText(sf))) {
         const nome = p.typeName.getText(sf);
         tipo = nome === 'useState' ? 'useState' : 'generico';
@@ -118,11 +285,56 @@ function sitiosDoArquivo(f, texto) {
         cands.push(troca('Livre')); cands.push(troca('unknown'));
       } else if (p && (ts.isPropertySignature(p) || ts.isVariableDeclaration(p) || ts.isPropertyDeclaration(p)) && p.type === no) {
         tipo = 'propriedade';
-        cands.push(troca('unknown')); cands.push(troca('Livre')); cands.push(troca('string')); cands.push(troca('number')); cands.push(troca('boolean'));
+        if (ts.isVariableDeclaration(p) && p.initializer) cands.push([{ s: p.name.getEnd(), e, t: '' }]);   // tira a anotação: o tipo vem do valor inicial
+        const nomeDaProp = p.name ? p.name.getText(sf) : '';
+        if (ts.isPropertySignature(p) && p.parent && ts.isTypeLiteralNode(p.parent) && p.parent.parent && ts.isParameter(p.parent.parent) && p.name) {
+          const dono2 = donoDaFuncao(p.parent.parent, sf);
+          const nomeProp2 = p.name.getText(sf);
+          if (dono2) {
+            const inf2 = inferirDeUso(f, texto, dono2.pos, (uso) => {
+              if (ts.isJsxOpeningElement(uso) || ts.isJsxSelfClosingElement(uso)) {
+                const attrs = uso.attributes.properties;
+                if (attrs.some((a) => !ts.isJsxAttribute(a))) return 'abortar';
+                const at = attrs.find((a) => a.name.text === nomeProp2);
+                if (!at) return 'ausente';
+                if (!at.initializer) return 'abortar';
+                if (ts.isStringLiteral(at.initializer)) return at.initializer;
+                if (ts.isJsxExpression(at.initializer) && at.initializer.expression) return at.initializer.expression;
+                return 'abortar';
+              }
+              if (ts.isCallExpression(uso)) {
+                const arg = uso.arguments[dono2.indice];
+                if (!arg || !ts.isObjectLiteralExpression(arg)) return 'abortar';
+                if (arg.properties.some((x) => ts.isSpreadAssignment(x))) return 'abortar';
+                const pr = arg.properties.find((x) => x.name && x.name.getText() === nomeProp2);
+                if (!pr) return 'ausente';
+                if (ts.isShorthandPropertyAssignment(pr)) return pr.name;
+                if (ts.isPropertyAssignment(pr)) return pr.initializer;
+                return 'abortar';
+              }
+              return 'abortar';
+            });
+            if (process.env.DEPURAR) console.log('prop', nomeProp2, JSON.stringify(inf2), inf2 && textoDoTipoValido(inf2.tipo, texto));
+            if (inf2 && textoDoTipoValido(inf2.tipo, texto)) {
+              if (p.questionToken && !inf2.ausente) cands.push([{ s: p.questionToken.getStart(sf), e, t: ': ' + inf2.tipo }]);
+              cands.push(troca(inf2.tipo));
+            }
+          }
+        }
+        // a prop que o anotador mecânico fez opcional (`a?: any`) quase sempre é obrigatória de verdade: tira o `?` junto
+        const tiraInterrogacao = (c) => [{ s: p.questionToken.getStart(sf), e, t: ': ' + c }];
+        if (p.questionToken) {
+          for (const c of (POR_NOME[nomeDaProp] || [])) cands.push(tiraInterrogacao(c));
+          for (const c of ['Livre', 'Livre[]', 'string', 'number', 'boolean']) cands.push(tiraInterrogacao(c));
+        }
+        for (const c of (POR_NOME[nomeDaProp] || [])) cands.push(troca(c));
+        for (const c of ['unknown', 'Livre', 'string', 'number', 'boolean', 'Livre | null', 'Livre[]', 'Livre[] | null', 'string | null', 'number | null', '() => void', '(valor: string) => void', '(valor: Livre) => void', 'unknown[]', 'string[]', 'number[]', 'Livre | null | undefined']) cands.push(troca(c));
       } else {
         cands.push(troca('Livre')); cands.push(troca('unknown')); cands.push(troca('string')); cands.push(troca('number'));
       }
-      sitios.push({ s, e, tipo, cands, linha: sf.getLineAndCharacterOfPosition(s).line + 1 });
+      const nomeParam = (p && ts.isParameter(p) && p.name && ts.isIdentifier(p.name)) ? p.name.text : null;
+      const iLivre = cands.findIndex((c) => c.length === 1 && c[0].t === 'Livre');
+      sitios.push({ s, e, tipo, cands, nomeParam, iLivre, linha: sf.getLineAndCharacterOfPosition(s).line + 1 });
     }
     ts.forEachChild(no, visita);
   };
@@ -132,7 +344,7 @@ function sitiosDoArquivo(f, texto) {
 
 function montar(original, sitios, escolha) {
   const edicoes = [];
-  sitios.forEach((si, i) => { const c = escolha.get(i); if (c !== undefined && si.cands[c]) edicoes.push(...si.cands[c]); });
+  sitios.forEach((si, i) => { const c = escolha.get(i); if (c !== undefined && si.cands[c]) edicoes.push(...si.cands[c].filter((x) => !x.reparar)); });
   edicoes.sort((a, b) => b.s - a.s);
   let t = original;
   let ultimo = Infinity;
@@ -145,7 +357,8 @@ function montar(original, sitios, escolha) {
 }
 
 const ehTipoSolto = (txt) => /\bLivre\b/.test(txt);
-function garantirImportLivre(texto, f) {
+function garantirImportLivre(texto, f, nec) {
+  texto = garantirImportsDeDominio(texto, f, nec);
   if (!/\bLivre\b/.test(texto)) return texto;
   // já existe `Livre` importado ou declarado?
   if (/import\s+(type\s+)?\{[^}]*\bLivre\b[^}]*\}\s+from/.test(texto)) return texto;
@@ -172,15 +385,52 @@ function processar(f, comDep) {
   const baseDep = new Map(todosDep.map((d) => [d, erros(d).length]));
   const escolha = new Map(); // indice -> candidato aceito
   const checks = { n: 0 };
+  const necessarios = (tent) => { const s = new Set(); for (const [i, c] of tent.entries()) { const cand = sitios[i].cands[c]; if (!cand) continue; for (const ed of cand) { if (ed.t) for (const m of ed.t.match(/[A-Za-z]+/g) || []) if (MODULO_DO_TIPO[m]) s.add(m); } } return s; };
+  let melhor = null;
   const passa = (tentativa) => {
     const t = montar(original, sitios, tentativa);
     if (t === null) return false;
-    definir(f, garantirImportLivre(t, f));
+    const querReparo = [...tentativa.entries()].some(([i, c]) => sitios[i].cands[c] && sitios[i].cands[c].some((x) => x.reparar));
+    let texto = garantirImportLivre(t, f, necessarios(tentativa));
+    definir(f, texto);
     checks.n++;
-    if (erros(f).length > base) return false;
+    let es = erros(f);
+    if (querReparo) {
+      // o que nasce nulo e é lido sem conferir: põe "!" (só tipo, o JS não muda) onde o compilador reclama
+      for (let rodada = 0; rodada < 6 && es.length > base; rodada++) {
+        const pontos = new Set();
+        for (const d of es) if ([18047, 2531, 18048, 2532].includes(d.code) && typeof d.start === 'number') pontos.add(d.start + d.length);
+        if (!pontos.size) break;
+        for (const pt of [...pontos].sort((a, b) => b - a)) texto = texto.slice(0, pt) + '!' + texto.slice(pt);
+        definir(f, texto); checks.n++;
+        es = erros(f);
+      }
+    }
+    if (es.length > base) return false;
     for (const d of dependentes) if (erros(d).length > baseDep.get(d)) return false;
+    melhor = texto;
     return true;
   };
+  for (let i = 0; i < sitios.length; i++) {
+    const si = sitios[i];
+    if (si.tipo !== 'param' || !si.nomeParam || si.iLivre < 0) continue;
+    const tx = garantirImportLivre(montar(original, sitios, new Map([[i, si.iLivre]])), f, new Set(['Livre']));
+    definir(f, tx); checks.n++;
+    const achados = new Map();
+    for (const d of erros(f)) {
+      if (typeof d.start !== 'number') continue;
+      const msg = ts.flattenDiagnosticMessageText(d.messageText, String.fromCharCode(10));
+      const m = /type 'Livre' is not assignable to (?:parameter of )?type '([^']+)'/.exec(msg);
+      if (!m) continue;
+      if (tx.slice(d.start, d.start + d.length) !== si.nomeParam) continue;
+      achados.set(m[1], (achados.get(m[1]) || 0) + 1);
+    }
+    if (achados.size === 1) {
+      const X = [...achados.keys()][0].replace(/ [|] undefined$/, '');
+      if (textoDoTipoValido(X, tx)) si.cands.unshift([{ s: si.s, e: si.e, t: X }]);
+    }
+  }
+  definir(f, original);
   const maxNivel = Math.max(...sitios.map((s) => s.cands.length));
   for (let nivel = 0; nivel < maxNivel; nivel++) {
     const pendentes = sitios.map((s, i) => i).filter((i) => !escolha.has(i) && sitios[i].cands.length > nivel);
@@ -195,8 +445,7 @@ function processar(f, comDep) {
     aceitar(pendentes);
   }
   // resultado final
-  let final = montar(original, sitios, escolha);
-  final = garantirImportLivre(final, f);
+  let final = melhor !== null ? melhor : garantirImportLivre(montar(original, sitios, escolha), f, necessarios(escolha));
   definir(f, final);
   const ok = erros(f).length <= base && todosDep.every((d) => erros(d).length <= baseDep.get(d));
   if (!ok) { definir(f, original); return { f, total: sitios.length, trocados: 0, sobrou: sitios.length, log: ['ERRO: resultado final não fechou, voltei ao original'] }; }

@@ -47,15 +47,15 @@ const formVazio = (usuario: UsuarioLogado) => ({
 const fmtDia = (d: unknown) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
 const AVISO_ASSINATURA = 'Há uma assinatura desenhada que ainda não foi salva (botão "Salvar" logo abaixo do quadro). Registrar mesmo assim, sem ela?';
 
-function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: string; onSave?: any; savedUrl?: string | null; onRascunho?: any }) {
-  const ref = useRef<any>(null);
+function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: string; onSave?: any; savedUrl?: string | null; onRascunho: (v: unknown) => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [has, setHas] = useState(false);
 
   useEffect(() => {
     if (!ref.current) return;
     const ctx = ref.current.getContext('2d');
-    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx!.strokeStyle = '#1e293b'; ctx!.lineWidth = 2; ctx!.lineCap = 'round';
   }, []);
   // Avisa a tela quando há assinatura desenhada e ainda não salva: quem desenhava e ia direto para "Registrar"
   // perdia a assinatura sem aviso (no banco real: 1 de 7 saídas e 3 de 7 retornos têm assinatura).
@@ -63,17 +63,17 @@ function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: stri
   useEffect(() => () => onRascunho?.(false), []);
 
   const getXY = (e: Livre) => {
-    const r = ref.current.getBoundingClientRect();
+    const r = ref.current!.getBoundingClientRect();
     // escala: no celular o canvas encolhe para caber na tela (no computador clientWidth = width, escala 1)
-    const sx = ref.current.width / (ref.current.clientWidth || ref.current.width), sy = ref.current.height / (ref.current.clientHeight || ref.current.height);
+    const sx = ref.current!.width / (ref.current!.clientWidth || ref.current!.width), sy = ref.current!.height / (ref.current!.clientHeight || ref.current!.height);
     if (e.touches) return { x: (e.touches[0].clientX - r.left) * sx, y: (e.touches[0].clientY - r.top) * sy };
     return { x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sy };
   };
-  const start = (e: Livre) => { e.preventDefault(); drawing.current=true; const {x,y}=getXY(e); ref.current.getContext('2d').beginPath(); ref.current.getContext('2d').moveTo(x,y); };
-  const move = (e: Livre) => { e.preventDefault(); if(!drawing.current)return; const{x,y}=getXY(e); const ctx=ref.current.getContext('2d'); ctx.lineTo(x,y); ctx.stroke(); setHas(true); };
+  const start = (e: Livre) => { e.preventDefault(); drawing.current=true; const {x,y}=getXY(e); ref.current!.getContext('2d')!.beginPath(); ref.current!.getContext('2d')!.moveTo(x,y); };
+  const move = (e: Livre) => { e.preventDefault(); if(!drawing.current)return; const{x,y}=getXY(e); const ctx=ref.current!.getContext('2d'); ctx!.lineTo(x,y); ctx!.stroke(); setHas(true); };
   const end = () => { drawing.current=false; };
-  const clear = () => { ref.current.getContext('2d').clearRect(0,0,ref.current.width,ref.current.height); setHas(false); };
-  const save = () => { if(has) onSave(ref.current.toDataURL('image/png')); };
+  const clear = () => { ref.current!.getContext('2d')!.clearRect(0,0,ref.current!.width,ref.current!.height); setHas(false); };
+  const save = () => { if(has) onSave(ref.current!.toDataURL('image/png')); };
 
   if (savedUrl) {
     return (
@@ -104,7 +104,7 @@ function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: stri
 // destaque quando o campo mudou e ainda não foi visto por este usuário,
 // mesma receita do CRM/Licitações/RH.
 // ─────────────────────────────────────────────────────────────────────────────
-function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }: { vistoria?: any; onClose: () => void; currentUser: UsuarioLogado; fmtDt?: any; gerarPDF?: any }) {
+function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }: { vistoria?: any; onClose: () => void; currentUser: UsuarioLogado; fmtDt: (d: string) => string; gerarPDF: (v: Livre) => Promise<void> }) {
   const { campoDestaque, marcarComoLido } = useFieldHighlight('vistorias_patio', v?.id, currentUser);
   const fechar = () => { marcarComoLido(); onClose(); };
 
@@ -310,6 +310,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
         fotosUrls = await uploadFotos(fotos, 'saida');
         sigEnvioUrl = await uploadSig(sigEnvio, 'envio');
         sigRecebUrl = await uploadSig(sigRecebimento, 'recebimento_inicial');
+      // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
       } catch (e: any) { alert('Não foi possível enviar ' + e.message + '. A saída não foi registrada: tente de novo.'); return; }
 
       const novoRow = {
@@ -352,6 +353,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
       if (rascunho.ret && !(await confirmar(AVISO_ASSINATURA))) return;
       let sigRetUrl = null;
       try { sigRetUrl = await uploadSig(sigRet, 'retorno'); }
+      // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
       catch (e: any) { alert('Não foi possível enviar ' + e.message + '. O retorno não foi registrado: tente de novo.'); return; }
       const novoRow = {
         status: 'Retornou',

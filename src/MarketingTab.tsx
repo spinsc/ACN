@@ -76,7 +76,7 @@ function PipelineStatus({ opl }: { opl: Opl }) {
 // só pra poder chamar useMarkAsRead por linha, igual ao padrão já usado em
 // FinanceiroTab.tsx pra Faturamento de Compras (também sem tela de detalhe:
 // "visto" aqui é clicar em qualquer lugar da linha).
-function LinhaPedido({ p, fmtDtHr, atualizarStatusPedido, naoLido, marcarLidoLocal, currentUser }: { p: Livre; fmtDtHr?: any; atualizarStatusPedido?: any; naoLido?: unknown; marcarLidoLocal?: (valor: string) => void; currentUser: UsuarioLogado }) {
+function LinhaPedido({ p, fmtDtHr, atualizarStatusPedido, naoLido, marcarLidoLocal, currentUser }: { p: Livre; fmtDtHr: (d: string) => string; atualizarStatusPedido: (p: Livre, status: string) => Promise<void>; naoLido?: unknown; marcarLidoLocal?: (valor: string) => void; currentUser: UsuarioLogado }) {
   const marcarComoLido = useMarkAsRead('mkt_pedidos_registro', p.id, currentUser);
   const marcarVisto = () => { if (naoLido) { marcarComoLido(); marcarLidoLocal?.(p.id); } };
   // O fundo colorido da linha por status saiu (o status já está no selo); só a linha "não vista" ganha o filete amarelo do sistema.
@@ -115,7 +115,7 @@ function LinhaPedido({ p, fmtDtHr, atualizarStatusPedido, naoLido, marcarLidoLoc
 }
 
 // Card de uma OPL com intervenções
-function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervencao }: { opl?: any; currentUser: UsuarioLogado; intervencoes: Livre; leituraFalhou?: unknown; onAddIntervencao?: any }) {
+function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervencao }: { opl?: any; currentUser: UsuarioLogado; intervencoes: Livre; leituraFalhou?: unknown; onAddIntervencao: (silent?: boolean) => Promise<void> }) {
   const [expanded, setExpanded] = useState(false);
   const [novaObs, setNovaObs] = useState('');
   const [salvando, setSalvando] = useState(false);

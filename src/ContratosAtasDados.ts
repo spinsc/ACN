@@ -28,10 +28,12 @@ export async function lerInstrumentos(comValores: boolean): Promise<LeituraDosIn
     try {
       const valores = await lerPaginado(() => supabase.from('licitacao_instrumentos_valores').select('instrumento_id, valor_global').order('instrumento_id'));
       return { lista: juntarValores(lista, valores), erro: '', erroValores: '' };
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) {
       // a lista veio e os valores não: mostra a lista SEM o dinheiro e diz que o dinheiro não foi lido (nunca "valor zero")
       return { lista: juntarValores(lista, null), erro: '', erroValores: String(e?.message || 'sem resposta') };
     }
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) {
     return { lista: [], erro: String(e?.message || 'sem resposta'), erroValores: '' };
   }

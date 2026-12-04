@@ -202,7 +202,7 @@ function Kpi({ rotulo, valor, tom, sub = '' }: { rotulo?: string; valor?: string
 // ── Importação ──────────────────────────────────────────────────────────────
 // 04/12/2026 ("Uma operação, dois CNPJ"): a conta do extrato é ESCOLHIDA do cadastro de contas bancárias, e é ela que diz de qual CNPJ é cada lançamento. O texto `conta`
 // continua gravado (o nome da conta), porque a chave que evita repetir lançamento é conta + chave; o banco troca o texto se a conta for renomeada.
-function ModalImportar({ currentUser, contas, contaPadrao, onClose, onImportado, aoAbrirContas }: { currentUser: UsuarioLogado; contas: ContaBancaria[]; contaPadrao?: string; onClose: () => void; onImportado?: any; aoAbrirContas: () => void }) {
+function ModalImportar({ currentUser, contas, contaPadrao, onClose, onImportado, aoAbrirContas }: { currentUser: UsuarioLogado; contas: ContaBancaria[]; contaPadrao?: string; onClose: () => void; onImportado: (c: string) => void; aoAbrirContas: () => void }) {
   const [lido, setLido] = useState<Livre | null>(null);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const ativas = contasParaImportar(contas);
@@ -301,7 +301,7 @@ function ModalImportar({ currentUser, contas, contaPadrao, onClose, onImportado,
 }
 
 // ── Conciliar um lançamento ─────────────────────────────────────────────────
-function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, onFeito, onFechar }: { l: Livre; candidatos: Livre[]; jaUsados?: any; leituraFalhou?: unknown; currentUser: UsuarioLogado; onFeito?: any; onFechar: () => void }) {
+function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, onFeito, onFechar }: { l: Livre; candidatos: Livre[]; jaUsados: Set<string>; leituraFalhou?: unknown; currentUser: UsuarioLogado; onFeito: () => void; onFechar: () => void }) {
   const [busca, setBusca] = useState('');
   const [centro, setCentro] = useState<string | null>(l.centro_custo_id || null);
   const [obs, setObs] = useState(l.observacao || '');

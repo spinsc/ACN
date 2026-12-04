@@ -50,7 +50,7 @@ const fmtTam = (n: unknown) => {
  * `valor` é o array que vai para `oples.fotos_veiculo`; `onChange` devolve o
  * array novo. Não grava nada na OP — quem grava é quem criou o formulário.
  */
-export default function FotosVeiculo({ valor = [], onChange, currentUser, pasta = 'ops-em-criacao' }: { valor?: unknown; onChange?: any; currentUser: UsuarioLogado; pasta?: unknown }) {
+export default function FotosVeiculo({ valor = [], onChange, currentUser, pasta = 'ops-em-criacao' }: { valor?: unknown; onChange: (v: unknown) => void; currentUser: UsuarioLogado; pasta?: unknown }) {
   const [subindo, setSubindo] = useState(false);
   const [erro, setErro] = useState('');
   const entrada = useRef<HTMLInputElement>(null);

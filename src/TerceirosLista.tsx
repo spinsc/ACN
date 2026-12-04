@@ -9,6 +9,9 @@ import { CaixaDeMarcar, podeMarcarParaPagamento } from './TerceirosPagamentoLote
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
 import type { Livre } from './LivreTipos';
+import type { MovimentoDoServico } from './TerceirosFluxo';
+import type { TipoDeServico } from './TerceirosModelo';
+import type { PrestadorDeTerceiros } from './TerceirosModelo';
 
 const ORDENS = [
   { id: 'situacao', rotulo: 'Situação e dia' },
@@ -37,7 +40,7 @@ function ordenar(lista: any[], ordem: string, mapaTipos: Map<string, Livre>, map
   return c;
 }
 
-export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; servicos: ServicoDeTerceiro[]; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje: string; currentUser: UsuarioLogado; verValor?: boolean; aoAbrir?: any; aoAbrirOrdem?: (valor: string) => void; aoImprimir?: any; aoMover?: any }) {
+export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, currentUser, verValor, aoAbrir, aoAbrirOrdem, aoImprimir, aoMover, marcados, aoMarcar }: { marcados?: Set<string>; aoMarcar?: (servicos: ServicoDeTerceiro[], marcar: boolean) => void; servicos: ServicoDeTerceiro[]; mapaTipos: Map<string, TipoDeServico>; mapaPrestadores: Map<string, PrestadorDeTerceiros>; choques: Map<string, string[]>; hoje: string; currentUser: UsuarioLogado; verValor?: boolean; aoAbrir: (s: ServicoDeTerceiro) => void; aoAbrirOrdem?: (valor: string) => void; aoImprimir: (escolhidos: ServicoDeTerceiro[]) => void; aoMover: (m: MovimentoDoServico, alvos: ServicoDeTerceiro[]) => Promise<void> }) {
   const [ordem, setOrdem] = useState('situacao');
   const linhas = useMemo(() => ordenar(servicos, ordem, mapaTipos, mapaPrestadores), [servicos, ordem, mapaTipos, mapaPrestadores]);
   const totais = useMemo(() => {

@@ -124,7 +124,7 @@ export function PrestadoresDeTerceiros({ prestadores, tipos, erro, onMudou, pode
     return !busca.trim() || combinaBusca([p.nome, p.razao_social, p.cnpj_cpf, formatarDocumento(p.cnpj_cpf), p.contato_nome, p.email, p.cidade, p.uf, nomesDosTiposDoPrestador(p, tipos).join(' ')].join(' '), busca);
   }), [prestadores, tipos, busca, situacao, tipoId]);
 
-  const mudarAtivo = async (p: any, ativo: boolean) => {
+  const mudarAtivo = async (p: PrestadorDeTerceiros, ativo: boolean) => {
     const n = usos?.[p.id] || 0;
     if (!ativo && !await confirmar(`Desativar o prestador "${p.nome}"?\n\nEle deixa de aparecer para escolher em serviços novos.${n ? (n === 1 ? ' O serviço já pedido com ele continua como está.' : ` Os ${n} serviços já pedidos com ele continuam como estão.`) : ''} Dá para reativar depois.`)) return;
     const e = await mudarAtivoDoPrestador(p, ativo, currentUser);

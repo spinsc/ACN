@@ -140,7 +140,7 @@ export async function abrirPedidoPintura(d: Livre, currentUser: UsuarioLogado) {
  * Atalho da demanda JÁ concluída que ficou sem pedido de pintura (o banco ou a leitura dos tipos falhou na hora de concluir):
  * oferece pedir de novo, com confirmação. Só aparece para demanda concluída há até 30 dias (a mais antiga segue como está).
  */
-export function PinturaPedirAgora({ d, currentUser, aoFeito }: { d?: Livre; currentUser: UsuarioLogado; aoFeito?: any }) {
+export function PinturaPedirAgora({ d, currentUser, aoFeito }: { d?: Livre; currentUser: UsuarioLogado; aoFeito: () => Promise<void> }) {
   const [salvando, setSalvando] = useState(false);
   const concluidaRecente = d?.status === 'Concluída' && d?.data_fim && (Date.now() - new Date(d.data_fim).getTime()) < 30 * 86400000;
   if (!ehSerralheria(d?.setor) || !d?.pintura) return null;

@@ -13,11 +13,12 @@ import { bancoOp as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 import { avaliarRegras, ehQuantidade, ehPerguntaDaOp } from './ConfigEstrutura';
 import type { Livre } from './LivreTipos';
+import type { PerguntaE } from './EstruturaDominio';
 
 /** Mais combinações que isto a tabela não mostra (4 perguntas de 4 respostas já são 256): a pessoa usa o simulador. */
 export const LIMITE_DE_COMBINACOES = 64;
 
-const ehPorOpcoes = (p: any) => !ehQuantidade(p);
+const ehPorOpcoes = (p: PerguntaE) => !ehQuantidade(p);
 
 /** Mapa opcao_id → pergunta (para saber a que pergunta pertence cada resposta usada numa condição). */
 function perguntaDaOpcao(perguntas: Livre[]) {

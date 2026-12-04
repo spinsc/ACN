@@ -12,6 +12,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
 import type { OrdemDeServico } from './TerceirosOrdens';
+import type { TipoDeServico } from './TerceirosModelo';
 
 const SITUACOES = [
   { id: 'andamento', rotulo: 'Em andamento', titulo: 'Aguardando assinatura e com as peças no prestador' },
@@ -27,7 +28,7 @@ const semAcento = (t: unknown): string => String(t ?? '').normalize('NFD').repla
  * `ordens` = a lista lida; `erro` = a falha da leitura das ordens (a lista de antes continua na tela). `aoMontar(servicosMarcados)` abre a janela de montar.
  * `aoAbrirOrdem(id)` e `aoAbrirServico(s)` abrem as janelas por cima desta aba.
  */
-export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrestadores, hoje, currentUser, aoAbrirOrdem, aoAbrirServico, aoMontar, aoRecarregar }: { ordens: OrdemDeServico[]; erro?: string | null; servicos: ServicoDeTerceiro[]; mapaTipos?: any; mapaPrestadores: Livre; hoje: string; currentUser: UsuarioLogado; aoAbrirOrdem?: any; aoAbrirServico?: any; aoMontar?: any; aoRecarregar?: () => void }) {
+export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrestadores, hoje, currentUser, aoAbrirOrdem, aoAbrirServico, aoMontar, aoRecarregar }: { ordens: OrdemDeServico[]; erro?: string | null; servicos: ServicoDeTerceiro[]; mapaTipos: Map<string, TipoDeServico>; mapaPrestadores: Livre; hoje: string; currentUser: UsuarioLogado; aoAbrirOrdem: (id: string) => void; aoAbrirServico: (s: ServicoDeTerceiro) => void; aoMontar: (escolhidos: ServicoDeTerceiro[]) => void; aoRecarregar?: () => void }) {
   const podeMexer = podeMexerNaOrdem(currentUser);
   const [situacao, setSituacao] = useState('andamento');
   const [busca, setBusca] = useState('');

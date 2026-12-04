@@ -45,6 +45,7 @@ export async function modeloDeSeriais(vendidos: Livre[]): Promise<{ erro: string
       .filter((v) => v && v.item_id && com.has(String(v.item_id)) && Number(v.quantidade) > 0 && String(v.nome || '').trim())
       .map((v) => ({ produto: String(v.nome).trim(), qtd: Math.max(1, Math.round(Number(v.quantidade))) }));
     return { erro: null, modelo };
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) {
     return { erro: String(e?.message || e), modelo: [] };
   }

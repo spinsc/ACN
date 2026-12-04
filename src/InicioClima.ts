@@ -29,6 +29,7 @@ export async function lerClima({ forcar = false } = {}): Promise<{ clima?: unkno
     if (!c) throw new Error('a resposta veio incompleta');
     guardar(json);
     return { clima: c };
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) {
     if (guardadoServe) {
       const c = montarClima(g.dados);

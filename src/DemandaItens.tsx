@@ -100,10 +100,10 @@ export async function estruturaParaDemanda(produtoId: string) {
 }
 
 // ── Busca no cadastro (produtos e itens do catálogo) ─────────────────────────
-export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categoriaPreferida = '' }: { valor?: string; onTexto?: any; onEscolher?: any; placeholder?: string; categoriaPreferida?: unknown }) {
+export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categoriaPreferida = '' }: { valor?: string; onTexto: (v: string) => void; onEscolher?: any; placeholder?: string; categoriaPreferida?: unknown }) {
   const [sugestoes, setSugestoes] = useState<Livre[]>([]);
   const [aberto, setAberto] = useState(false);
-  const timer = useRef<any>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(null!);
   const wrap = useRef<any>(null);
   useEffect(() => {
     const fora = (e: MouseEvent) => { if (wrap.current && !wrap.current.contains(e.target)) setAberto(false); };

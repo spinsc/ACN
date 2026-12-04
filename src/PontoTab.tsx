@@ -116,7 +116,7 @@ export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }: { rhId: stri
 // ── Equipe hoje ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const PESO_DA_SITUACAO: Record<string, number> = { ainda_nao_bateu: 0, antes_do_horario: 0.5, incompleto: 1, sem_batida: 1, falta: 1, trabalhando: 2, saiu: 3, completo: 3, justificado: 4, marcado: 5, sem_jornada: 6 };
 
-function EquipeHoje({ versao, abrirPessoa }: { versao?: unknown; abrirPessoa?: any }) {
+function EquipeHoje({ versao, abrirPessoa }: { versao?: unknown; abrirPessoa: (id: unknown, nome: unknown) => void }) {
   const hoje = hojeISO();
   const [estado, setEstado] = useState<Record<string, any>>({ carregando: true, erro: '', linhas: [], atualizadoEm: null });
   const agoraMin = useMinutoAgora();   // 30/11/2026: o horário de cada pessoa decide se ela "ainda não bateu" ou se ainda não é a hora dela
@@ -176,7 +176,7 @@ function EquipeHoje({ versao, abrirPessoa }: { versao?: unknown; abrirPessoa?: a
 }
 
 // ── Resumo do mês e horas extras (a mesma leitura, duas tabelas) ──────────────────────────────────────────────────────────────────────────
-function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes: string; versao?: unknown; abrirPessoa?: any; soExtras?: boolean }) {
+function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes: string; versao?: unknown; abrirPessoa: (id: unknown, nome: unknown) => void; soExtras?: boolean }) {
   const [estado, setEstado] = useState<Record<string, any>>({ carregando: true, erro: '', linhas: [] });
   useEffect(() => {
     let vivo = true;

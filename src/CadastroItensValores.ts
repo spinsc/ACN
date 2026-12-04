@@ -46,6 +46,7 @@ export async function lerTodosOsValores() {
       .select('item_id,' + CAMPOS_DE_VALOR.join(',')).order('item_id'));
     for (const l of linhas) mapa.set(l.item_id, l);
     return { mapa, erro: '' };
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) { return { mapa, erro: e?.message || 'sem resposta' }; }
 }
 

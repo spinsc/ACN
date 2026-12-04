@@ -15,7 +15,7 @@ import type { Livre } from './LivreTipos';
 const MAXIMO_DE_EMPRESAS = 6;
 const mesmaEmpresa = (a: Livre, b: Livre) => CAMPOS_DA_EMPRESA.every(c => String(a[c.id] || '') === String(b[c.id] || '')) && a.id === b.id;
 
-export function ModeloDoContrato({ config, podeEditar, aoSalvar, aoRecarregar, currentUser }: { config?: Livre; podeEditar?: boolean; aoSalvar?: any; aoRecarregar?: () => void; currentUser: UsuarioLogado }) {
+export function ModeloDoContrato({ config, podeEditar, aoSalvar, aoRecarregar, currentUser }: { config?: Livre; podeEditar?: boolean; aoSalvar: (dados: unknown) => void; aoRecarregar?: () => void; currentUser: UsuarioLogado }) {
   const modelo = config?.config || null;
   const [empresas, setEmpresas] = useState<any[]>(() => modelo?.empresas || []);
   const [clausulas, setClausulas] = useState<string>(() => modelo?.clausulas || '');

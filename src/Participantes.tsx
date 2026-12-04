@@ -62,6 +62,7 @@ export async function notificarParticipantes({ novos, autor, contexto, contextoI
   const falhas: string[] = [];
   if (!novos.length || !contextoId) return falhas;
   let usuarios: Livre[] = [];
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   try { usuarios = await carregarUsuariosParticipar(); } catch (e: any) { return ['não foi possível ler os usuários (' + (e?.message || e) + ')']; }
   for (const p of novos) {
     if (igual(p.email, autor?.email)) continue;                       // quem criou não se avisa

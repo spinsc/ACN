@@ -32,6 +32,7 @@ function useLeitura(carregar: () => Promise<Livre[]>) {
   const [estado, setEstado] = useState<Livre>({ carregando: true, itens: [], erro: '' });
   const ler = useCallback(async () => {
     try { setEstado({ carregando: false, itens: await carregar(), erro: '' }); }
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     catch (e: any) { setEstado({ carregando: false, itens: [], erro: e?.message || String(e) }); }
   }, []);
   useEffect(() => { ler(); }, [ler]);

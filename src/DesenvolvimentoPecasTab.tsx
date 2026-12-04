@@ -616,6 +616,7 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
       const linhas = await lerPaginado(() => supabase.from('engenharia_desenvolvimento').select('*').order('criado_em', { ascending: false }).order('id'));
       setErroLista('');
       setDemandas(linhas);
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) {
       // leitura recusada não pode parecer "nenhuma demanda cadastrada"
       setErroLista(e?.message || 'falha na leitura');

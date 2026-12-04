@@ -15,6 +15,7 @@ import { ehGerenteDev, estadoGuardadoDaEspera, solicitanteDaDemanda } from './De
 import { itensDaOC, numeroDaOC, chegadaDoItem, situacaoDaEspera, lerEsperaAgora, lerComprasParaEspera, lerChegadasDe, ligarItens, retirarEspera, liberarEspera } from './EsperaDeMaterial';
 import { mdiPackageVariantClosed, mdiLinkVariantPlus, mdiLockOpenVariantOutline, mdiClose } from '@mdi/js';
 import type { Livre } from './LivreTipos';
+import type { DemandaDev } from './DesenvolvimentoDominio';
 
 const dataBR = (iso: string) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
 const dia = (d: unknown) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
@@ -169,7 +170,7 @@ function ModalItensEsperados({ demanda, currentUser, executar, onClose }: Livre)
       const agora = await lerEsperaAgora({ itens: links });
       if (agora.erro) { setErro(`Não foi possível conferir o que já chegou (${agora.erro}). Nada foi gravado.`); return; }
       const jaChegaram = situacaoDaEspera({ itens: links }, agora.pedidos, agora.chegadas, agora.entregas).todos;
-      const r = await executar((d: any, ag: string) => ligarItens(d, links, avisar, currentUser, jaChegaram, ag));
+      const r = await executar((d: DemandaDev, ag: string) => ligarItens(d, links, avisar, currentUser, jaChegaram, ag));
       if (r) { mostrarAviso(jaChegaram ? 'Todo o material escolhido já chegou: o desenvolvimento está liberado.' : 'A demanda agora espera o material. A Engenharia será avisada quando chegar.', jaChegaram ? 'ok' : 'info'); onClose(); }
     } finally { setSalvando(false); }
   };

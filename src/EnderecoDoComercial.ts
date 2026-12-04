@@ -89,6 +89,7 @@ export async function avisarComercialDoEndereco({ op, usuario, faltas, setor }: 
     const { data: usuarios, error } = await supabase.from('auth_usuarios').select('id,nome,email,ativo').eq('ativo', true);
     if (error) return { ok: false, erro: `Não foi possível ler quem é o vendedor da OP (${error.message}). Tente de novo.` };
     alvos = quemCorrigeOEndereco({ op, usuarios: usuarios || [], autorId: usuario?.id });
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) {
     return { ok: false, erro: `Não foi possível ler quem é o vendedor da OP (${String(e?.message || e)}). Tente de novo.` };
   }
@@ -113,6 +114,7 @@ export async function avisarComercialDoEndereco({ op, usuario, faltas, setor }: 
       usuario_id: String(usuario?.id || ''), usuario_nome: quem, criado_em: quando,
     });
     if (error) r.semHistorico = error.message;
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) { r.semHistorico = String(e?.message || e); }
   return r;
 }

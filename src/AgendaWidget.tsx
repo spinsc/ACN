@@ -77,7 +77,7 @@ const intervaloPeriodo = (periodo: 'hoje'|'semana'|'mes'|'todos'): [string,strin
 // ─────────────────────────────────────────────────────────────────────────────
 // FORM NOVO COMPROMISSO
 // ─────────────────────────────────────────────────────────────────────────────
-function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor: string; currentUser: UsuarioLogado; onSalvo?: any; onCancel: () => void }) {
+function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor: string; currentUser: UsuarioLogado; onSalvo: () => void; onCancel: () => void }) {
   const [titulo, setTitulo] = useState('');
   const [descricao, setDescricao] = useState('');
   const [dataHora, setDataHora] = useState('');
@@ -152,7 +152,7 @@ function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor:
 // ─────────────────────────────────────────────────────────────────────────────
 // CARD DE COMPROMISSO
 // ─────────────────────────────────────────────────────────────────────────────
-function CompromissoCard({ item, onConcluir, onExcluir, podeEditar, usuario }: { item: Livre; onConcluir?: any; onExcluir?: any; podeEditar?: boolean; usuario?: UsuarioLogado }) {
+function CompromissoCard({ item, onConcluir, onExcluir, podeEditar, usuario }: { item: Livre; onConcluir: (id: string) => Promise<void>; onExcluir: (id: string) => Promise<void>; podeEditar?: boolean; usuario?: UsuarioLogado }) {
   const minutos = minutosRestantes(item.data_hora);
   const nivel = alertLevel(minutos);
   const label = ROTULO_NIVEL[nivel];
@@ -228,7 +228,7 @@ export default function AgendaWidget({ setor, currentUser, compactoSeVazio = fal
   // em 17/09/2026, inclusive em Licitações: quem não é gerente vê só a própria.
   // Para reabrir num setor, volte a comparar o setor aqui.
   const agendaPublica = false;
-  const timerRef = useRef<any>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(null!);
 
   // Equipe = usuários que têm este usuário como gestor (auth_usuarios.gestor_id)
   useEffect(() => {

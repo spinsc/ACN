@@ -10,6 +10,7 @@ import { formatarTelefone, formatarContato, soDigitosTelefone, telefoneComFormat
 
 export function CampoTelefone({ valor, onChange, whatsapp = false, aceitaEmail = false, className = 'acn-input', placeholder = '(00) 00000-0000', semAviso = false, ...resto }: {
   valor: unknown; onChange: (v: string) => void; whatsapp?: boolean; aceitaEmail?: boolean; className?: string; placeholder?: string; semAviso?: boolean;
+  // any-ok: chave aberta de propósito, as telas leem colunas por nome
   [chave: string]: any;
 }) {
   const [saiu, setSaiu] = useState(false);

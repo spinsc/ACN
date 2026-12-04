@@ -15,8 +15,9 @@ import { lerValorDigitado } from './LerValor';
 import { validarEnvioAoFiscal, dadosIniciaisParaOFiscal, STATUS_AGUARDANDO_NOTA } from './SacFluxo';
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { OrdemSac } from './SacTipos';
 
-export default function EnviarOsAoFiscalModal({ os, currentUser, onClose, onEnviada }: { os: any; currentUser: UsuarioLogado; onClose: () => void; onEnviada?: () => void }) {
+export default function EnviarOsAoFiscalModal({ os, currentUser, onClose, onEnviada }: { os: OrdemSac; currentUser: UsuarioLogado; onClose: () => void; onEnviada?: () => void }) {
   const ini = dadosIniciaisParaOFiscal(os);
   const [valor, setValor] = useState(ini.valor);
   const [documento, setDocumento] = useState(ini.documento);

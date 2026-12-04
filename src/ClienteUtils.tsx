@@ -214,7 +214,7 @@ export function ClienteAutocomplete({
   const [erroTabela, setErroTabela] = useState<string|null>(null);
   const [modalBusca, setModalBusca] = useState(false);
   const [modalCriar, setModalCriar] = useState(false);
-  const timerRef = useRef<any>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(null!);
   const wrapRef  = useRef<HTMLDivElement>(null);
 
   // Fecha dropdown ao clicar fora

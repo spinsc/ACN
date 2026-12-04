@@ -25,7 +25,8 @@ import {
 } from './GarantiaModelo';
 import { mdiShieldCheckOutline, mdiPlus, mdiMagnify, mdiRefresh, mdiPencilOutline, mdiCancel, mdiBackupRestore, mdiClose, mdiLockCheckOutline, mdiFileChartOutline, mdiLink } from '@mdi/js';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';
-import type { Livre } from './LivreTipos';   // 26/11/2026 (Fase 6 do plano de endereços): a ficha aberta tem endereço próprio
+import type { Livre } from './LivreTipos';
+import type { FichaG } from './GarantiaDominio';   // 26/11/2026 (Fase 6 do plano de endereços): a ficha aberta tem endereço próprio
 
 const TABELA = 'garantia_atendimentos';
 const fmtDtHr = (d: string) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
@@ -50,12 +51,13 @@ async function avisarGarantia(antes: unknown, depois: Livre, autor: any): Promis
       if (erroAviso) falhas.push(`${a.nome} (${erroAviso.message})`);
     }
     return falhas;
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) { return [`não foi possível mandar os avisos (${e?.message || e})`]; }
 }
 const dizerFalhasDeAviso = (falhas: string[]) => { if (falhas.length) mostrarAviso(`Gravado, mas não foi possível avisar: ${falhas.join('; ')}.`, 'atencao'); };
 
 /** Lê a ficha, aplica a operação do modelo e grava num UPDATE que só pega se ninguém mexeu desde a leitura (confere `atualizado_em`). Devolve o resultado, ou null (e já avisou o motivo). */
-export async function gravarGarantia(id: string, operacao: (g: any, agora: string) => Livre, autor: unknown) {
+export async function gravarGarantia(id: string, operacao: (g: FichaG, agora: string) => Livre, autor: unknown) {
   const agora = new Date().toISOString();
   const { data: g, error } = await supabase.from(TABELA).select('*').eq('id', id).maybeSingle();
   if (error || !g) { alert(`Não foi possível ler o atendimento antes de gravar (${error?.message || 'ele não existe mais'}). Nada foi alterado.`); return null; }
@@ -293,7 +295,7 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
               const m = await pedirTexto('Motivo do cancelamento (fica no histórico; nada é apagado):');
               if (!m || !String(m).trim()) return;
               if (!await confirmar(`Cancelar o atendimento ${g.numero}?`)) return;
-              executar((x: any, agora: string) => cancelarGarantia(x, currentUser, m, agora));
+              executar((x: FichaG, agora: string) => cancelarGarantia(x, currentUser, m, agora));
             }}>Cancelar atendimento</Botao>
           </>}
           {conduz && g.situacao === 'aberto' && <div className="acn-gar-encerrar" data-encerrar>
@@ -302,12 +304,12 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
               const t = await pedirTexto('Texto de fechamento (o que foi feito e como o atendimento terminou):');
               if (!t || !String(t).trim()) return;
               if (!await confirmar(`Encerrar o atendimento ${g.numero}? Depois de encerrado ele não recebe mais registros (dá para reabrir).`)) return;
-              executar((x: any, agora: string) => encerrarGarantia(x, currentUser, t, agora, hojeISO()));
+              executar((x: FichaG, agora: string) => encerrarGarantia(x, currentUser, t, agora, hojeISO()));
             }}>Encerrar atendimento</Botao>
           </div>}
           {(g.situacao === 'cancelado' ? mexe : g.situacao === 'encerrado' && conduz) && <Botao icone={mdiBackupRestore} disabled={ocupado} onClick={async () => {
             if (!await confirmar(`Reabrir o atendimento ${g.numero}?`)) return;
-            executar((x: any, agora: string) => reabrirGarantia(x, currentUser, agora));
+            executar((x: FichaG, agora: string) => reabrirGarantia(x, currentUser, agora));
           }}>Reabrir</Botao>}
           <Botao variante="primario" onClick={onFechar}>Fechar</Botao>
         </div>
@@ -335,6 +337,7 @@ export default function GarantiaTab({ currentUser, onGerarOS }: Livre) {
     try {
       const linhas = await lerPaginado(() => supabase.from(TABELA).select('*').order('criado_em', { ascending: false }).order('id'));
       setErro(''); setLista(linhas);
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) { setErro(e?.message || 'falha na leitura'); }   // leitura recusada não pode parecer "nenhum atendimento"
   };
   useEffect(() => { carregar(); }, []);

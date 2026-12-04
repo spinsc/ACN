@@ -20,30 +20,30 @@ const semDado = (v: unknown) => !v || !String(v).trim();
 // A regra de 07/10/2026 (CQ obrigava um serial por item vendido) saiu; as auditorias antigas que já guardam `cq_auditorias.seriais_instalados` continuam sendo mostradas no dossiê.
 
 function SignatureCanvas({ onSave }: { onSave?: any }) {
-  const ref = useRef<any>(null);
+  const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [hasStrokes, setHasStrokes] = useState(false);
 
   const getXY = (e: Livre) => {
-    const rect = ref.current.getBoundingClientRect();
+    const rect = ref.current!.getBoundingClientRect();
     // escala: no celular o canvas encolhe para caber na tela (no computador clientWidth = width, escala 1)
-    const sx = ref.current.width / (ref.current.clientWidth || ref.current.width), sy = ref.current.height / (ref.current.clientHeight || ref.current.height);
+    const sx = ref.current!.width / (ref.current!.clientWidth || ref.current!.width), sy = ref.current!.height / (ref.current!.clientHeight || ref.current!.height);
     if (e.touches) {
       return { x: (e.touches[0].clientX - rect.left) * sx, y: (e.touches[0].clientY - rect.top) * sy };
     }
     return { x: (e.clientX - rect.left) * sx, y: (e.clientY - rect.top) * sy };
   };
 
-  const start = (e: Livre) => { e.preventDefault(); drawing.current = true; const {x,y} = getXY(e); const ctx = ref.current.getContext('2d'); ctx.beginPath(); ctx.moveTo(x,y); };
-  const move = (e: Livre) => { e.preventDefault(); if (!drawing.current) return; const {x,y} = getXY(e); const ctx = ref.current.getContext('2d'); ctx.lineTo(x,y); ctx.stroke(); setHasStrokes(true); };
+  const start = (e: Livre) => { e.preventDefault(); drawing.current = true; const {x,y} = getXY(e); const ctx = ref.current!.getContext('2d'); ctx!.beginPath(); ctx!.moveTo(x,y); };
+  const move = (e: Livre) => { e.preventDefault(); if (!drawing.current) return; const {x,y} = getXY(e); const ctx = ref.current!.getContext('2d'); ctx!.lineTo(x,y); ctx!.stroke(); setHasStrokes(true); };
   const end = () => { drawing.current = false; };
-  const clear = () => { const ctx = ref.current.getContext('2d'); ctx.clearRect(0,0,ref.current.width,ref.current.height); setHasStrokes(false); };
-  const save = () => { if (hasStrokes) onSave(ref.current.toDataURL('image/png')); };
+  const clear = () => { const ctx = ref.current!.getContext('2d'); ctx!.clearRect(0,0,ref.current!.width,ref.current!.height); setHasStrokes(false); };
+  const save = () => { if (hasStrokes) onSave(ref.current!.toDataURL('image/png')); };
 
   useEffect(() => {
     if (!ref.current) return;
     const ctx = ref.current.getContext('2d');
-    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx!.strokeStyle = '#1e293b'; ctx!.lineWidth = 2; ctx!.lineCap = 'round';
   }, []);
 
   return (

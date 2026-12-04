@@ -16,7 +16,7 @@ import type { TipoDeServico } from './TerceirosModelo';
 
 // ═══ LIGAR A UMA SAÍDA QUE JÁ EXISTE ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** `aoGravar(linhasGravadas, servicosDeAntes)` recebe o que o banco confirmou. A lista são as saídas que ainda não voltaram (as 200 mais recentes). */
-export function ModalLigarSaida({ servicos, tipos, onClose, aoGravar, aoRecarregar }: { servicos: ServicoDeTerceiro[]; tipos: TipoDeServico[]; onClose: () => void; aoGravar?: any; aoRecarregar?: () => void }) {
+export function ModalLigarSaida({ servicos, tipos, onClose, aoGravar, aoRecarregar }: { servicos: ServicoDeTerceiro[]; tipos: TipoDeServico[]; onClose: () => void; aoGravar: (linhas: ServicoDeTerceiro[], antes: ServicoDeTerceiro[]) => Promise<void>; aoRecarregar?: () => void }) {
   const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);
   const ids = servicos.map((s: Livre) => s.id);
   const [saidas, setSaidas] = useState<Livre>({ lista: [], erro: null, lendo: true });

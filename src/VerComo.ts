@@ -17,6 +17,7 @@ export async function iniciarVerComo(email: string): Promise<{ ok: boolean; erro
     const { error } = await supabase.rpc('ver_como_iniciar', { p_email: email });
     if (error) return { ok: false, erro: error.message || 'O banco não aceitou o "Ver como".' };
     return { ok: true };
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) {
     return { ok: false, erro: e?.message || 'Sem conexão com o banco.' };
   }

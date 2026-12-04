@@ -16,6 +16,7 @@ type LinhaDeFormacao = BancoLicitacoes['public']['Tables']['cotacoes_precos']['R
 /** um item do Cadastro de itens (`cadastro_itens`) */
 export interface ItemCadastro extends LinhaDeItem { [campo: string]: any } // any-ok: chave aberta de propósito, as telas leem colunas por nome
 /** um cliente (`clientes`) */
+// any-ok: chave aberta de propósito, as telas leem colunas por nome
 export interface Cliente extends LinhaDeCliente { [campo: string]: any }
 /** um card do CRM (`crm_oportunidades`; a visão `crm_oportunidades_basico` não traz tudo: leitura da visão volta como `any`) */
 export interface CardCrm extends LinhaDeCard { [campo: string]: any } // any-ok: chave aberta de propósito, as telas leem colunas por nome

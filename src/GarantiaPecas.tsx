@@ -16,6 +16,7 @@ import {
 } from './GarantiaModelo';
 import { mdiPlus } from '@mdi/js';
 import type { Livre } from './LivreTipos';
+import type { FichaG } from './GarantiaDominio';
 
 const FAMILIA_PECA: Record<string, Familia> = { a_enviar: 'neutro', enviada: 'info', em_analise: 'atencao', retornou: 'ok', reposta: 'ok', descartada: 'neutro' };
 const texto = (n: unknown) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
@@ -38,12 +39,12 @@ export function SecaoPecasGarantia({ g, conduz, executar, ocupado, currentUser }
   const [movendo, setMovendo] = useState<string | null>(null);
   const [mov, setMov] = useState<Livre>({});
   const salvarNova = async () => {
-    const r = await executar((x: any, agora: string) => adicionarPeca(x, currentUser, { ...nova, quantidade: Number(String(nova.quantidade || '1').replace(/\D/g, '')) || 0 }, agora, hojeISO()));
+    const r = await executar((x: FichaG, agora: string) => adicionarPeca(x, currentUser, { ...nova, quantidade: Number(String(nova.quantidade || '1').replace(/\D/g, '')) || 0 }, agora, hojeISO()));
     if (r) setAdicionando(false);
   };
   const abrirMov = (p: Livre) => { setMovendo(p.id); setMov({ situacao: seguintesDaPeca(situacaoDaPeca(p))[0] || '', data: hojeISO(), rastreio: '', nota: '' }); };
   const salvarMov = async (p: Livre) => {
-    const r = await executar((x: any, agora: string) => moverPeca(x, p.id, currentUser, mov, agora, hojeISO()));
+    const r = await executar((x: FichaG, agora: string) => moverPeca(x, p.id, currentUser, mov, agora, hojeISO()));
     if (r) setMovendo(null);
   };
   return (
@@ -89,11 +90,11 @@ export function SecaoPecasGarantia({ g, conduz, executar, ocupado, currentUser }
                 {p.movimentos.length > 1 && <Botao pequeno variante="discreto" disabled={ocupado} onClick={async () => {
                   const m = await pedirTexto('Por que desfazer o último movimento desta peça? (fica no histórico)');
                   if (!m || !String(m).trim()) return;
-                  executar((x: any, agora: string) => desfazerMovimentoDaPeca(x, p.id, currentUser, m, agora));
+                  executar((x: FichaG, agora: string) => desfazerMovimentoDaPeca(x, p.id, currentUser, m, agora));
                 }}>Desfazer o último movimento</Botao>}
                 {p.movimentos.length === 1 && <Botao pequeno variante="discreto" disabled={ocupado} onClick={async () => {
                   if (!await confirmar(`Tirar "${p.descricao}" da ficha? (só é possível porque ela ainda não teve movimento)`)) return;
-                  executar((x: any, agora: string) => tirarPeca(x, p.id, currentUser, agora));
+                  executar((x: FichaG, agora: string) => tirarPeca(x, p.id, currentUser, agora));
                 }}>Tirar a peça</Botao>}
               </div>
             )}
@@ -134,7 +135,7 @@ export function SecaoApontamentos({ g, conduz, executar, ocupado, currentUser }:
       if (h.invalido) { alert(`No apontamento ${n + 1} as horas não parecem um número. Escreva, por exemplo, 2,5.`); return; }
       prontas.push({ ...a, horas: h.valor ?? null });
     }
-    const r = await executar((x: any, agora: string) => salvarApontamentos(x, currentUser, prontas, agora, hojeISO()));
+    const r = await executar((x: FichaG, agora: string) => salvarApontamentos(x, currentUser, prontas, agora, hojeISO()));
     if (r) setEditando(false);
   };
   return (
