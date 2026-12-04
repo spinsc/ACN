@@ -53,6 +53,7 @@ import { ModalEditarOpl, ModalEditarOplLote, podeEditarOplCompleta } from './Opl
 import { SeletorEscopo } from './EscopoDaEdicao';
 import { aplicarNoLote, lerOutrasUnidadesDoLote, textoDoResultadoLote, ehUnidadeDeLote } from './EdicaoDeLote';
 import { QuadroItensOp, ItensVendidosEditor } from './OpItens';
+import { RespostasDaOp } from './RespostasDaOp';
 import { FotosVeiculoVer } from './FotosVeiculo';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { itensPreenchidos } from './DemandaItens';
@@ -1208,6 +1209,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
                       </div>
                     )}
                     <QuadroItensOp opl={opl} />
+                    <RespostasDaOp op={opl} resumo />
                     {!(opl.itens_vendidos || []).length && !(opl.bom_itens || []).length && (
                       <div className="acn-ajuda">Sem itens vendidos nem BOM registrados.</div>
                     )}
