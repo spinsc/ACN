@@ -11,6 +11,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoLogistica as supabase } from './banco';
 import { soEnvio, TIPO_VENDA_ENVIO } from './FluxoEntrega';
+import { passaPelaAdaptacao } from './SeparacaoEnvio';
 import { ehAdminOuGerente } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
@@ -131,7 +132,9 @@ export function quemMencionar({ op, usuarios, responsaveis = [], autorId = null 
   const ehResp = (u: Livre, perfil: string) => (responsaveis || []).some(r => String(r.perfil) === perfil && String(r.usuario_id) === String(u.id));
 
   const pcp = ativos.filter(u => ehResp(u, 'PCP') || (u.perfil !== 'Admin' && abasDe(u).includes('pcp')));
-  const adaptacao = ativos.filter(u => ehResp(u, 'Produção') || (u.perfil !== 'Admin' && abasDe(u).includes('producao')));
+  // Pedido do usuário em 04/12/2026: a OP que não passa, nem está programada para passar, pela Adaptação (envio, só serviço de terceiro, Rádio do Telecom) não avisa a Adaptação:
+  // o gerente dela recebia "veículo chegou" de OP só de plotagem (A1812.2611). A chegada continua avisando o PCP e o vendedor.
+  const adaptacao = !passaPelaAdaptacao(op) ? [] : ativos.filter(u => ehResp(u, 'Produção') || (u.perfil !== 'Admin' && abasDe(u).includes('producao')));
   let vendedores = ativos.filter(u => ehConta(u, op?.responsavel_comercial) || ehConta(u, op?.vendedor));
   if (!vendedores.length && op?.criado_por) vendedores = ativos.filter(u => emailMin(u.email) === emailMin(op.criado_por) || ehConta(u, op?.criado_por_nome));
 
@@ -169,7 +172,7 @@ export async function registrarChegadaDoVeiculo({ op, usuario, agora = new Date(
   const { data: gravada, error } = await supabase.from('oples')
     .update({ veiculo_chegou_em: quando, veiculo_chegou_por: usuario?.nome || usuario?.email || null })
     .eq('id', op.id).is('veiculo_chegou_em', null)
-    .select('id, opl, cliente_nome, modelo, prazo_dias_apos_chegada, data_prevista_entrega, veiculo_chegou_em, responsavel_comercial, vendedor, criado_por, criado_por_nome');
+    .select('id, opl, cliente_nome, modelo, prazo_dias_apos_chegada, data_prevista_entrega, veiculo_chegou_em, responsavel_comercial, vendedor, criado_por, criado_por_nome, tipo_projeto, fluxo_entrega, veiculo_id, data_chegada_pcp, itens_vendidos');
   if (error) return { ok: false, erro: `Não foi possível registrar a chegada: ${error.message}` };
   if (!gravada?.length) return { ok: false, erro: 'A chegada deste veículo já foi registrada por outra pessoa. Atualize a janela.' };
   const nova = gravada[0];
@@ -205,7 +208,7 @@ export async function registrarChegadaDoVeiculo({ op, usuario, agora = new Date(
     ]);
     if (erroUsu) throw new Error(erroUsu.message);
     const alvos = quemMencionar({ op: nova, usuarios: usuarios || [], responsaveis: responsaveis || [], autorId: usuario?.id });
-    if (!alvos.length) { r.semAviso = 'ninguém para avisar (PCP, Adaptação e vendedor não foram encontrados no cadastro)'; return r; }
+    if (!alvos.length) { r.semAviso = passaPelaAdaptacao(nova) ? 'ninguém para avisar (PCP, Adaptação e vendedor não foram encontrados no cadastro)' : 'ninguém para avisar (PCP e vendedor não foram encontrados no cadastro; esta OP não passa pela Adaptação)'; return r; }
     const linhas = alvos.map(a => ({
       mencionado_id: a.id, mencionado_nome: a.nome,
       mencionante_id: String(usuario?.id || ''), mencionante_nome: quem,

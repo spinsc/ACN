@@ -14,7 +14,7 @@
 // Só as OPs de ENVIO passam por aqui: adaptação, fabricação e o resto seguem no Almoxarifado como sempre — a marca da linha só vale quando a rota é "envio de material".
 // Exceção (01/12/2026): o Rádio sem veículo em adaptação na matriz ou externa também é do Telecom (`ehRadioSemVeiculoEmAdaptacao`).
 // ─────────────────────────────────────────────────────────────────────────────
-import { fluxoEfetivo } from './FluxoEntrega';
+import { filaDe, fluxoEfetivo } from './FluxoEntrega';
 import type { Livre } from './LivreTipos';
 
 export const SETOR_ALMOXARIFADO = 'Almoxarifado';
@@ -116,6 +116,18 @@ export function setoresDaInstalacao(o: OpOuNada): SetorDaInstalacao[] {
   const almox = separa.includes(SETOR_ALMOXARIFADO);
   if (telecom && almox) return [SETOR_ADAPTACAO, SETOR_TELECOM];
   return telecom ? [SETOR_TELECOM] : [SETOR_ADAPTACAO];
+}
+
+/** A OP passa, ou está programada para passar, pela ADAPTAÇÃO (pedido do usuário em 04/12/2026: quem gerencia a Adaptação não precisa de aviso nem menção de OP que não vai passar por ela).
+ *  Passa: adaptação na matriz ou externa, fabricação da serralheria (que termina na adaptação e no CQ), fluxo vazio (o comportamento antigo, que cai na Adaptação) e a OP mista, em que a
+ *  Adaptação instala a sua parte. NÃO passa: envio de material e envio para adaptação de terceiro (só separar e enviar, ou o parceiro adapta), "Somente serviço de terceiro" (vai ao quadro
+ *  de terceiros e dali ao Comercial), Rádio inteiro do Telecom (o Telecom instala; antes o Rádio com veículo caía na Adaptação) e o Rádio sem veículo que nasceu direto no Telecom.
+ *  Tudo calculado da própria OP, nada é gravado. Quem usa: `ChegadaDoVeiculo.ts` (`quemMencionar`); aviso novo de OP que iria à Adaptação confere esta função antes. */
+export function passaPelaAdaptacao(o: OpOuNada): boolean {
+  const fila = filaDe(fluxoEfetivo(o?.tipo_projeto as string, o?.fluxo_entrega as string));
+  if (fila !== 'adaptacao' && fila !== 'fabricacao') return false;   // envio, envio para terceiro e "somente serviço de terceiro" (fila 'terceiros')
+  if (ehRadioSemVeiculoEmAdaptacao(o)) return false;
+  return setoresDaInstalacao(o).includes(SETOR_ADAPTACAO);
 }
 
 /** O Telecom tem instalação nesta OP (inteira ou a parte dela numa OP mista)? */

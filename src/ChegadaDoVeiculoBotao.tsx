@@ -8,6 +8,7 @@ import React, { useState, useRef } from 'react';
 import { Botao, Faixa } from './Interface';
 import { confirmar } from './Feedback';
 import { motivoQueNaoAciona, podeAcionarChegada, registrarChegadaDoVeiculo, explicacaoDaEntrega, diaEmBrasilia, dataBr } from './ChegadaDoVeiculo';
+import { passaPelaAdaptacao } from './SeparacaoEnvio';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
@@ -32,7 +33,7 @@ export function ChegadaDoVeiculo({ opl, usuario, aoRegistrar }: { opl: Opl; usua
       const frase = explicacao
         ? `\n\nA entrega da OP passa a contar da chegada de hoje (${dataBr(diaEmBrasilia(new Date()))}).`
         : '';
-      const ok = await confirmar(`Registrar que o veículo da OP ${opl.opl} chegou à matriz?\n\nO PCP, a Adaptação e o vendedor são avisados na caixa de Menções.${frase}`);
+      const ok = await confirmar(`Registrar que o veículo da OP ${opl.opl} chegou à matriz?\n\n${passaPelaAdaptacao(opl) ? 'O PCP, a Adaptação e o vendedor' : 'O PCP e o vendedor (esta OP não passa pela Adaptação)'} são avisados na caixa de Menções.${frase}`);
       if (!ok) return;
       setGravando(true);
       const r = await registrarChegadaDoVeiculo({ op: opl, usuario });
@@ -55,7 +56,7 @@ export function ChegadaDoVeiculo({ opl, usuario, aoRegistrar }: { opl: Opl; usua
           {explicacao ? ` · entrega: ${explicacao}` : ''}
         </div>
         {resultado?.semHistorico && <Faixa tom="erro">A chegada foi gravada, mas não ficou no histórico da OP: {resultado.semHistorico}</Faixa>}
-        {resultado?.semAviso && <Faixa tom="erro">A chegada foi gravada, mas o aviso não foi enviado: {resultado.semAviso}. Avise o PCP, a Adaptação e o vendedor.</Faixa>}
+        {resultado?.semAviso && <Faixa tom="erro">A chegada foi gravada, mas o aviso não foi enviado: {resultado.semAviso}. Avise o PCP{passaPelaAdaptacao(opl) ? ', a Adaptação' : ''} e o vendedor.</Faixa>}
         {resultado?.ok && !resultado.semAviso && <Faixa tom="ok">{resultado.avisados} pessoa(s) avisada(s) na caixa de Menções.</Faixa>}
       </div>
     );
