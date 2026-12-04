@@ -33,6 +33,9 @@ export type Database = {
           emitente_uf: string | null
           empresa: string
           fin_nfe: string | null
+          fornecedor_id: string | null
+          fornecedor_ligado_em: string | null
+          fornecedor_ligado_por_id: string | null
           id: string
           importada_em: string
           importada_por_id: string | null
@@ -61,6 +64,9 @@ export type Database = {
           emitente_uf?: string | null
           empresa: string
           fin_nfe?: string | null
+          fornecedor_id?: string | null
+          fornecedor_ligado_em?: string | null
+          fornecedor_ligado_por_id?: string | null
           id?: string
           importada_em?: string
           importada_por_id?: string | null
@@ -89,6 +95,9 @@ export type Database = {
           emitente_uf?: string | null
           empresa?: string
           fin_nfe?: string | null
+          fornecedor_id?: string | null
+          fornecedor_ligado_em?: string | null
+          fornecedor_ligado_por_id?: string | null
           id?: string
           importada_em?: string
           importada_por_id?: string | null
@@ -2823,6 +2832,14 @@ export type Database = {
     Functions: {
       fiscal_entrada_guardar: {
         Args: { p_eventos?: Json; p_notas?: Json }
+        Returns: any
+      }
+      fiscal_entrada_fornecedor_desligar: {
+        Args: { p_cnpj: string }
+        Returns: any
+      }
+      fiscal_entrada_fornecedor_ligar: {
+        Args: { p_cnpj: string; p_fornecedor_id?: string; p_novo?: Json }
         Returns: any
       }
       fiscal_guardar: {

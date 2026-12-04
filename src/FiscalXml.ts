@@ -81,6 +81,8 @@ export type Nota = {
   // 03/12/2026 (entrada de notas, E1): quem emitiu (IE), os totais, a cobrança e o texto livre (onde costuma vir o chassi da remessa de veículo).
   emitIe: string; tpNF: string; valorProdutos: number | null; valorFrete: number | null; valorDesc: number | null; valorOutras: number | null; valorIPI: number | null; valorST: number | null;
   parcelas: ParcelaDaNota[]; infAdic: string;
+  // 03/12/2026 (entrada de notas, E2): o nome fantasia e o endereço de quem emitiu, para criar o cadastro do fornecedor com os dados da nota (só quando nenhum cadastro serve).
+  emitFantasia: string; emitEnd: { logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; cep: string; fone: string };
 };
 
 export type Evento = { tipo: 'evento'; arquivo: string; chave: string; tpEvento: string; sequencia: string; texto: string; data: string; cStat: string };
@@ -137,6 +139,9 @@ export function lerArquivoFiscal(arquivo: string, conteudo: string): Arquivo {
       valorIPI: numero(texto(infNFe, 'total', 'ICMSTot', 'vIPI')), valorST: numero(texto(infNFe, 'total', 'ICMSTot', 'vST')),
       parcelas: filhos(filho(infNFe, 'cobr'), 'dup').map((d, i) => ({ n: i + 1, numero: texto(d, 'nDup'), vencimento: /^\d{4}-\d{2}-\d{2}/.test(texto(d, 'dVenc')) ? texto(d, 'dVenc').slice(0, 10) : '', valor: numero(texto(d, 'vDup')) })),
       infAdic: (texto(infNFe, 'infAdic', 'infCpl') || '').slice(0, 4000),
+      emitFantasia: texto(emit, 'xFant'),
+      emitEnd: { logradouro: texto(emit, 'enderEmit', 'xLgr'), numero: texto(emit, 'enderEmit', 'nro'), complemento: texto(emit, 'enderEmit', 'xCpl'), bairro: texto(emit, 'enderEmit', 'xBairro'),
+        cidade: texto(emit, 'enderEmit', 'xMun'), cep: texto(emit, 'enderEmit', 'CEP'), fone: texto(emit, 'enderEmit', 'fone') },
     };
   }
 

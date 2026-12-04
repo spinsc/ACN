@@ -19,6 +19,10 @@ import {
 } from './FiscalEntrada';
 import { guardarEntradas, lerEntradasGuardadas, lerDetalheDaEntrada, lerXmlDaEntrada } from './FiscalEntradaDados';
 import { Janela } from './FiscalCadastrosTela';
+import { lerCadastrosParaLigar } from './FiscalEntradaFornecedorDados';
+import { FornecedoresDasNotas } from './FiscalEntradaFornecedorTela';
+import { agruparEmitentes, type NotaDoEmitente } from './FiscalEntradaFornecedor';
+import type { FornecedorCompras } from './ComprasFornecedores';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import './fiscal.css';
@@ -144,11 +148,19 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
 
   const [filtro, setFiltro] = useState<FiltroDaEntrada>(FILTRO_VAZIO_DA_ENTRADA);
   const [aberta, setAberta] = useState<Livre | null>(null);
+  // E2 (03/12/2026): a tela tem duas visões, as notas e os fornecedores delas (ligados ao cadastro do Compras)
+  const [visao, setVisao] = useState<'notas' | 'fornecedores'>('notas');
+  const [cadastros, setCadastros] = useState<FornecedorCompras[]>([]);
+  const [erroCadastros, setErroCadastros] = useState<string | null>(null);
 
   const carregar = async () => {
     setCarregando(true);
     setGuardadas(await lerEntradasGuardadas(verValores));
     setCarregando(false);
+  };
+  const carregarCadastros = async () => {
+    const r = await lerCadastrosParaLigar();
+    setCadastros(r.lista); setErroCadastros(r.erro);
   };
   useEffect(() => {
     lerEmitentes().then(r => {
@@ -156,7 +168,10 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
       setErroEmpresas(r.erro || '');
     });
     carregar();
+    carregarCadastros();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const nomeDoCadastro = useMemo(() => new Map(cadastros.map(c => [c.id, c.nome])), [cadastros]);
+  const fornecedoresSemLigacao = useMemo(() => agruparEmitentes((guardadas?.notas || []) as unknown as NotaDoEmitente[]).filter(g => g.situacao !== 'ligado').length, [guardadas]);
 
   // ── O que foi solto ──
   const ler = async (lista: File[]) => {
@@ -215,7 +230,7 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
     const r = await guardarEntradas(lote, empresas, hoje, currentUser, (feitas, total) => setGuardando({ feitas, total }));
     setGuardando(null);
     const t = r.totais;
-    const partes = [t.novas && `${t.novas} nota(s) nova(s)`, t.atualizadas && `${t.atualizadas} atualizada(s) com o protocolo`, t.repetidas && `${t.repetidas} já estava(m) guardada(s)`,
+    const partes = [t.novas && `${t.novas} nota(s) nova(s)`, t.ligadas_auto && `${t.ligadas_auto} já entrou/entraram ligada(s) a um fornecedor que você tinha confirmado`, t.atualizadas && `${t.atualizadas} atualizada(s) com o protocolo`, t.repetidas && `${t.repetidas} já estava(m) guardada(s)`,
       t.eventos_novos && `${t.eventos_novos} evento(s)`, t.eventos_sem_nota && `${t.eventos_sem_nota} evento(s) de nota que não está guardada (ignorado[s])`,
       t.barradas && `${t.barradas} nota(s) barrada(s) pela conferência`, t.recusadas.length && `${t.recusadas.length} recusada(s) pelo banco`,
       t.semDado && `${t.semDado} arquivo(s) sem chave ou número que não puderam ser guardados`].filter(Boolean);
@@ -250,9 +265,20 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   return (
     <div>
       <div className="acn-ajuda">Notas que os fornecedores emitiram <strong>contra a ACN e a DETECH</strong>. {podeLancar
-        ? <>Solte aqui os XMLs (um mês inteiro de uma vez serve): <strong>os arquivos são lidos neste computador e nada é gravado enquanto você não clicar em "Guardar".</strong> Esta tela só guarda e confere as notas; ela ainda não cria fornecedor, não mexe em item nem em estoque e não gera conta a pagar.</>
+        ? <>Solte aqui os XMLs (um mês inteiro de uma vez serve): <strong>os arquivos são lidos neste computador e nada é gravado enquanto você não clicar em "Guardar".</strong> Esta tela guarda e confere as notas; ela não mexe em item nem em estoque e não gera conta a pagar. Na visão "Fornecedores" cada fornecedor é ligado ao cadastro do Compras, com a sua confirmação.</>
         : <>Você pode consultar as notas guardadas. Carregar XML é só de quem tem a aba Fiscal, Financeiro ou Compras e vê valores (o XML traz os valores).</>}</div>
       {erroEmpresas && <Faixa tom="erro">Não foi possível ler as empresas cadastradas ({erroEmpresas}). Sem elas a tela não sabe se a nota é nossa: não é possível guardar agora.</Faixa>}
+      <div className="acn-fcad-barra">
+        <Chips rotulo="O que ver" ativo={visao} onChange={v => setVisao(v as 'notas' | 'fornecedores')} itens={[
+          { id: 'notas', rotulo: 'Notas' },
+          { id: 'fornecedores', rotulo: 'Fornecedores', contagem: guardadas && !guardadas.erros.notas && fornecedoresSemLigacao > 0 ? fornecedoresSemLigacao : null, titulo: 'Fornecedores das notas e o cadastro do Compras a que cada um está ligado' },
+        ]} />
+      </div>
+      {visao === 'fornecedores' ? (
+        <FornecedoresDasNotas currentUser={currentUser} notas={guardadas?.notas || []} cadastros={cadastros} erroCadastros={erroCadastros} carregando={carregando}
+          onMudou={async () => { await Promise.all([carregar(), carregarCadastros()]); }} />
+      ) : (
+      <>
 
       {podeLancar && (
         <div className="acn-fcad-soltar" data-sobre={sobre ? '1' : '0'}
@@ -362,7 +388,8 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
                     <tr key={n.chave}>
                       <td className="acn-fcad-num"><strong>{n.numero}</strong> / série {n.serie ?? '—'}<div className="acn-fraco">{n.natureza || ''}</div></td>
                       <td className="acn-fcad-num">{dataCurta(n.emissao_dia)}</td>
-                      <td>{n.emitente_nome || '—'}<div className="acn-fraco acn-fcad-num">{formatarDocumento(n.emitente_cnpj)}</div></td>
+                      <td>{n.emitente_nome || '—'}<div className="acn-fraco acn-fcad-num">{formatarDocumento(n.emitente_cnpj)}</div>
+                        {n.fornecedor_id ? <div className="acn-fraco">Cadastro: {nomeDoCadastro.get(n.fornecedor_id) || (erroCadastros ? '—' : 'não encontrado')}</div> : !erroCadastros && <div className="acn-fraco">Sem cadastro ligado</div>}</td>
                       <td>{n.empresa}</td>
                       {verValores && <td className="acn-fcad-num">{guardadas?.erros.valores ? '—' : dinheiro(guardadas?.valores.get(n.chave))}</td>}
                       <td><Selo familia={FAMILIA_DA_SITUACAO[sit]} ponto={false}>{ROTULO_DA_SITUACAO_DE_ENTRADA[sit]}</Selo></td>
@@ -376,6 +403,8 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
             </table>
           </div>
         </>
+      )}
+      </>
       )}
       {aberta && <NotaDeEntradaModal nota={aberta} situacao={situacaoDaEntrada(aberta as never, canceladas)} valor={guardadas?.valores.get(aberta.chave)} verValores={verValores && !guardadas?.erros.valores} onClose={() => setAberta(null)} />}
     </div>

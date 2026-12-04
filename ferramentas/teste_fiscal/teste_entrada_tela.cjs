@@ -17,7 +17,7 @@ function nota({ numero = 10, dest = ACN, prot = '100', itens = 2 } = {}) {
   const det = (n) => `<det nItem="${n}"><prod><cProd>P${n}</cProd><cEAN>SEM GTIN</cEAN><xProd>Item ${n}</xProd><NCM>85258929</NCM><CFOP>5102</CFOP><uCom>UN</uCom><qCom>2.0000</qCom><vUnCom>50.0000000000</vUnCom><vProd>100.00</vProd></prod><imposto><ICMS><ICMS00><orig>0</orig><CST>00</CST></ICMS00></ICMS></imposto></det>`;
   const lista = Array.from({ length: itens }, (_, i) => det(i + 1)).join('');
   return `<?xml version="1.0"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><NFe><infNFe Id="NFe${chave}" versao="4.00"><ide><mod>55</mod><serie>1</serie><nNF>${numero}</nNF><dhEmi>2026-11-20T10:00:00-03:00</dhEmi><natOp>VENDA</natOp><finNFe>1</finNFe></ide>`
-    + `<emit><CNPJ>${FORNECEDOR}</CNPJ><xNome>ALFA PECAS INVENTADA</xNome><enderEmit><UF>SP</UF></enderEmit><CRT>3</CRT></emit><dest><CNPJ>${dest}</CNPJ><xNome>DESTINO</xNome></dest>${lista}`
+    + `<emit><CNPJ>${FORNECEDOR}</CNPJ><xNome>ALFA PECAS INVENTADA LTDA</xNome><xFant>Alfa Inventada</xFant><enderEmit><xLgr>Rua Inventada</xLgr><nro>100</nro><xBairro>Centro Falso</xBairro><xMun>Cidade Inventada</xMun><UF>SP</UF><CEP>01001000</CEP><fone>1134567890</fone></enderEmit><CRT>3</CRT></emit><dest><CNPJ>${dest}</CNPJ><xNome>DESTINO</xNome></dest>${lista}`
     + `<total><ICMSTot><vProd>${itens * 100}.00</vProd><vNF>${itens * 100}.00</vNF></ICMSTot></total><cobr><dup><nDup>001</nDup><dVenc>2026-12-20</dVenc><vDup>${itens * 100}.00</vDup></dup></cobr></infNFe></NFe>`
     + (prot ? `<protNFe><infProt><cStat>${prot}</cStat><chNFe>${chave}</chNFe></infProt></protNFe>` : '') + `</nfeProc>`;
 }
@@ -25,13 +25,26 @@ function nota({ numero = 10, dest = ACN, prot = '100', itens = 2 } = {}) {
 // ── o banco SIMULADO ──
 let modoLista = 'vazia';        // 'vazia' | 'cheia' | 'erro'
 let modoGravacao = 'ok';        // 'ok' | 'erro'
+let modoCadastros = 'ok';       // 'ok' | 'erro' (a leitura de compras_fornecedores, E2)
+let ligacao = 'nenhuma';        // 'nenhuma' | 'alfa' (as notas 10 e 12 ligadas ao cadastro c1)
+let ligacaoParcial = false;     // só a nota 10 ligada (a 12 não)
 const cab = (numero, extra = {}) => ({ id: 'id' + numero, chave: chaveDe(FORNECEDOR, numero), emitente_cnpj: FORNECEDOR, emitente_nome: 'ALFA PECAS INVENTADA', emitente_uf: 'SP', modelo: '55', serie: 1, numero, emissao_dia: '2026-11-20',
   destinatario_doc: ACN, empresa: 'ACN', natureza: 'VENDA', fin_nfe: '1', autorizada: true, cstat: '100', qtd_itens: 2, qtd_parcelas: 1, bloqueios: 0, alertas: 0, regras: [], arquivo: 'n' + numero + '.xml', inf_adicional: 'Chassi 9BWZZZ377VT004251', ...extra });
-const NOTAS = [cab(10), cab(11, { empresa: 'DETECH', destinatario_doc: DETECH, autorizada: null, cstat: '', alertas: 1, regras: ['E04'], emitente_nome: 'BETA ELETRICA INVENTADA' }), cab(12, { emissao_dia: '2026-11-05' })];
+const BETA = '05481897000136';
+const NOTAS = [cab(10), cab(11, { empresa: 'DETECH', destinatario_doc: DETECH, autorizada: null, cstat: '', alertas: 1, regras: ['E04'], emitente_nome: 'BETA ELETRICA INVENTADA', emitente_cnpj: BETA }), cab(12, { emissao_dia: '2026-11-05' })];
+const notasAgora = () => NOTAS.map(n => ((ligacao === 'alfa' && (n.numero === 10 || n.numero === 12)) || (ligacaoParcial && n.numero === 10)) ? { ...n, fornecedor_id: 'c1', fornecedor_ligado_em: '2026-12-03T12:00:00Z' } : n);
+const CADASTROS = [
+  { id: 'c1', nome: 'Alfa Pecas', nome_norm: 'alfa pecas', razao_social: null, cnpj_cpf: null, ativo: true, categorias: [] },
+  { id: 'c2', nome: 'Beta Distribuidora', nome_norm: 'beta distribuidora', razao_social: 'Beta Eletrica Inventada Ltda', cnpj_cpf: BETA, ativo: true, categorias: [] },
+  { id: 'c3', nome: 'Gama Material', nome_norm: 'gama material', razao_social: null, cnpj_cpf: null, ativo: true, categorias: [] },
+  { id: 'c4', nome: 'Alfa Pecas Antiga', nome_norm: 'alfa pecas antiga', razao_social: null, cnpj_cpf: null, ativo: false, categorias: [] },
+  { id: 'c5', nome: 'Epsilon Com CNPJ', nome_norm: 'epsilon com cnpj', razao_social: null, cnpj_cpf: '11222333000181', ativo: true, categorias: [] },
+];
 const simular = (url) => {
   const ok = (body) => ({ status: 200, body });
   if (/\/rest\/v1\/fiscal_emitentes\?/.test(url)) return ok([{ id: 'e1', codigo: 'ACN', razao_social: 'ACN', cnpj: ACN, crt: 3, ativo: true }, { id: 'e2', codigo: 'DETECH', razao_social: 'DETECH', cnpj: DETECH, crt: 1, ativo: true }]);
-  if (/\/rest\/v1\/fiscal_entradas\?/.test(url)) return modoLista === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : ok(modoLista === 'cheia' ? NOTAS : []);
+  if (/\/rest\/v1\/compras_fornecedores\?/.test(url)) return modoCadastros === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : ok(CADASTROS);
+  if (/\/rest\/v1\/fiscal_entradas\?/.test(url)) return modoLista === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : ok(modoLista === 'cheia' ? notasAgora() : []);
   if (/\/rest\/v1\/fiscal_entradas_eventos\?.*select=chave/.test(url) && !/chave=eq/.test(url)) return ok(modoLista === 'cheia' ? [{ chave: chaveDe(FORNECEDOR, 12), tp_evento: '110111', sequencia: 1, data_dia: '2026-11-21', texto: 'Erro', cstat: '135' }] : []);
   if (/\/rest\/v1\/fiscal_entradas_eventos\?/.test(url)) return ok([]);
   if (/\/rest\/v1\/fiscal_entradas_valores\?.*chave=eq/.test(url)) return ok({ chave: chaveDe(FORNECEDOR, 10), valor_nf: '200.00', valor_produtos: '200.00', valor_ipi: null });
@@ -43,6 +56,12 @@ const simular = (url) => {
   return null;
 };
 const respostaDaGravacao = (url, metodo, corpo) => {
+  if (/rpc\/fiscal_entrada_fornecedor_ligar/.test(url)) {
+    if (modoGravacao === 'erro') return { status: 400, body: { message: 'LF013: Este CNPJ já está no cadastro "Outro". Ligue a esse cadastro.', code: 'P0001' } };
+    const c = JSON.parse(corpo || '{}');
+    return { status: 200, body: { fornecedor_id: c.p_fornecedor_id || 'novo1', fornecedor_nome: c.p_novo ? c.p_novo.nome : 'Alfa Pecas', criado: !!c.p_novo, cnpj_gravado: true, ligadas: 2, ja_ligadas_a_outro: 0 } };
+  }
+  if (/rpc\/fiscal_entrada_fornecedor_desligar/.test(url)) return { status: 200, body: { desligadas: 2 } };
   if (!/rpc\/fiscal_entrada_guardar/.test(url)) return null;
   if (modoGravacao === 'erro') return { status: 400, body: { message: 'Sem permissão: só quem tem a aba Fiscal, Financeiro ou Compras guarda notas de entrada.', code: '42501' } };
   const c = JSON.parse(corpo || '{}');
@@ -170,6 +189,168 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     await abrirAba(page);
     await page.waitForFunction(() => /ALFA PECAS INVENTADA/.test(document.body.innerText), { timeout: 20000 });
     confere('S6: em 390 px a página não ganha rolagem lateral', await semRolagemLateral(page));
+
+    // ═══ S9: a visão "Fornecedores" (E2, 03/12/2026): ligar o fornecedor da nota ao cadastro do Compras ═══
+    await page.setViewport({ width: 1280, height: 900 });
+    const abrirFornecedores = async () => {
+      await abrirAba(page);
+      await page.waitForFunction(() => /ALFA PECAS INVENTADA/.test(document.body.innerText), { timeout: 20000 });
+      await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-main button')].find(x => /^Fornecedores(\s|$)/.test((x.innerText || '').trim())); if (b) b.click(); });
+      await page.waitForFunction(() => /Fornecedores nas notas/.test(document.body.innerText), { timeout: 15000 });
+      await espera(400);
+    };
+    const botaoNaLinha = (texto, botao) => page.evaluate((tx, bt) => {
+      const tr = [...document.querySelectorAll('.acn-main table tbody tr')].find(r => (r.innerText || '').includes(tx));
+      const b = tr && [...tr.querySelectorAll('button')].find(x => (x.innerText || '').trim() === bt);
+      if (b) { b.click(); return true; } return false;
+    }, texto, botao);
+    const confirmarDialogo = async () => { await page.waitForSelector('.acn-dialogo', { timeout: 8000 }); const txt = await page.evaluate(() => document.querySelector('.acn-dialogo-texto').innerText.replace(/\s+/g, ' ')); await page.evaluate(() => document.querySelector('.acn-dialogo-rodape button:last-child').click()); return txt; };
+    const textoDaJanela = () => page.evaluate(() => { const j = document.querySelector('.acn-fcad-box'); return j ? j.innerText.replace(/\s+/g, ' ') : ''; });
+    const botaoLigarHabilitado = () => page.evaluate(() => { const b = [...document.querySelectorAll('.acn-fcad-box button')].find(x => (x.innerText || '').trim() === 'Ligar'); return b ? !b.disabled : null; });
+    const clicarNaJanela = (texto) => page.evaluate((tx) => { const b = [...document.querySelectorAll('.acn-fcad-box button')].find(x => (x.innerText || '').trim().startsWith(tx)); if (b) { b.click(); return true; } return false; }, texto);
+    const fechaJanela = () => page.evaluate(() => { const b = document.querySelector('.acn-fcad-box button[aria-label="Fechar"]'); if (b) b.click(); });
+    const rpcs = (lista, nome) => lista.filter(x => new RegExp('rpc/' + nome).test(x.url));
+
+    modoLista = 'cheia'; ligacao = 'nenhuma'; ligacaoParcial = false; modoCadastros = 'ok'; modoGravacao = 'ok';
+    await abrirFornecedores();
+    t = await textoDaTela(page);
+    confere('S9: o chip "Fornecedores" mostra quantos ainda estão sem cadastro ligado (2)', await page.evaluate(() => [...document.querySelectorAll('.acn-main button')].some(x => /^Fornecedores\s*2$/.test((x.innerText || '').trim()))), t.slice(0, 300));
+    confere('S9: os KPIs contam 2 fornecedores, 2 sem ligação, 0 ligados e 3 cadastros sem CNPJ (de 5)', /Fornecedores nas notas\s*2/.test(t) && /Sem cadastro ligado\s*2/.test(t) && /Ligados\s*0/.test(t) && /Cadastros sem CNPJ\s*3\s*de 5/.test(t), t.slice(0, 500));
+    confere('S9: lista os dois fornecedores, com CNPJ formatado e a situação em vermelho', /ALFA PECAS INVENTADA/.test(t) && /BETA ELETRICA INVENTADA/.test(t) && /05\.481\.897\/0001-36/.test(t) && (t.match(/Sem cadastro ligado/g) || []).length >= 2);
+    confere('S9: o fornecedor cujo CNPJ já está num cadastro mostra "Já tem este CNPJ" e o nome do cadastro', /Já tem este CNPJ\s*Beta Distribuidora/.test(t), t.slice(t.indexOf('BETA'), t.indexOf('BETA') + 200));
+    confere('S9: o de nome parecido diz que há cadastro parecido (o inativo não conta)', /1 cadastro\(s\) de nome parecido/.test(t));
+    confere('S9: nada foi ligado só por abrir a visão', rpcs(gravacoes, 'fiscal_entrada_fornecedor').length === 0);
+
+    // — ligar ao cadastro de nome parecido —
+    confere('S9: o botão "Ligar…" existe na linha do fornecedor', await botaoNaLinha('ALFA PECAS INVENTADA', 'Ligar…'));
+    await page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
+    let j = await textoDaJanela();
+    confere('S9: a janela mostra o fornecedor, as 2 notas sem ligação e sugere o cadastro parecido', /Ligar o fornecedor ALFA PECAS INVENTADA/.test(j) && /Notas guardadas\s*2 \(2 sem cadastro ligado\)/.test(j) && /Alfa Pecas/.test(j) && /Nome parecido/.test(j), j.slice(0, 500));
+    confere('S9: o cadastro inativo (nome parecido) NÃO é sugerido', !/Alfa Pecas Antiga/.test(j));
+    confere('S9: sem escolher nada o botão Ligar fica desligado', (await botaoLigarHabilitado()) === false);
+    await page.evaluate(() => document.querySelector('.acn-fent-sug').click());
+    await espera(200);
+    j = await textoDaJanela();
+    confere('S9: ao escolher, a janela diz o que vai acontecer (liga as notas e grava o CNPJ no cadastro sem CNPJ) e o Ligar libera', (await botaoLigarHabilitado()) === true && /00\.000\.000\/0001-91/.test(j) && /Alfa Pecas/.test(j), j.slice(-400));
+    await clicarNaJanela('Ligar');
+    const pergunta = await confirmarDialogo();
+    confere('S9: pede a confirmação com o texto da ligação antes de gravar', /Confirma\?/.test(pergunta) && /Alfa Pecas/.test(pergunta), pergunta.slice(0, 300));
+    await page.waitForFunction(() => /ligada\(s\) ao cadastro/.test(document.body.innerText), { timeout: 10000 });
+    let r = rpcs(gravacoes, 'fiscal_entrada_fornecedor_ligar');
+    const c1 = JSON.parse((r[r.length - 1] || {}).corpo || '{}');
+    confere('S9: UMA chamada à função de ligar, com o CNPJ da nota e o cadastro escolhido (nada de cadastro novo)', r.length === 1 && c1.p_cnpj === FORNECEDOR && c1.p_fornecedor_id === 'c1' && !c1.p_novo, JSON.stringify(c1));
+    t = await textoDaTela(page);
+    confere('S9: a resposta diz quantas notas foram ligadas e que o CNPJ foi gravado no cadastro, em faixa de sucesso', /2 nota\(s\) de ALFA PECAS INVENTADA ligada\(s\) ao cadastro "Alfa Pecas"/.test(t) && /O CNPJ foi gravado no cadastro/.test(t) && await page.evaluate(() => !!document.querySelector('.acn-faixa.tom-ok')), t.slice(0, 400));
+    confere('S9: a janela fecha depois de ligar', !(await page.$('.acn-fcad-box')));
+
+    // — o cadastro que já tem o CNPJ é a primeira sugestão —
+    await abrirFornecedores();
+    await botaoNaLinha('BETA ELETRICA INVENTADA', 'Ligar…');
+    await page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
+    j = await textoDaJanela();
+    const primeira = await page.evaluate(() => (document.querySelector('.acn-fent-sug') || {}).innerText || '');
+    confere('S9: para o BETA a primeira sugestão é o cadastro que já tem o CNPJ', /Beta Distribuidora/.test(primeira) && /Já tem este CNPJ/.test(primeira), primeira);
+    await fechaJanela();
+
+    // — criar um cadastro novo com os dados do XML —
+    await botaoNaLinha('ALFA PECAS INVENTADA', 'Ligar…');
+    await page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
+    await clicarNaJanela('Criar um cadastro novo');
+    await page.waitForSelector('.acn-fent-novo input[aria-label="Nome do fornecedor novo"]', { timeout: 10000 });
+    const nomeNovo = await page.$eval('.acn-fent-novo input[aria-label="Nome do fornecedor novo"]', e => e.value);
+    j = await textoDaJanela();
+    confere('S9: o cadastro novo vem com o nome fantasia da nota como nome de trabalho', nomeNovo === 'Alfa Inventada', nomeNovo);
+    confere('S9: mostra razão social, endereço, cidade, CEP e telefone lidos do XML', /ALFA PECAS INVENTADA LTDA/.test(j) && /Rua Inventada, 100, Centro Falso/.test(j) && /Cidade Inventada \/ SP/.test(j) && /01001-000/.test(j) && /\(11\) 3456-7890/.test(j), j.slice(j.indexOf('Razão social'), j.indexOf('Razão social') + 400));
+    await clicarNaJanela('Ligar');
+    await confirmarDialogo();
+    await page.waitForFunction(() => /ligada\(s\) ao cadastro/.test(document.body.innerText), { timeout: 10000 });
+    r = rpcs(gravacoes, 'fiscal_entrada_fornecedor_ligar');
+    const c2 = JSON.parse((r[r.length - 1] || {}).corpo || '{}');
+    confere('S9: o pedido de cadastro novo leva os dados do XML e NÃO leva fornecedor existente', r.length === 2 && !c2.p_fornecedor_id && c2.p_novo && c2.p_novo.nome === 'Alfa Inventada' && c2.p_novo.uf === 'SP' && c2.p_novo.cidade === 'Cidade Inventada' && c2.p_novo.telefone === '(11) 3456-7890', JSON.stringify(c2));
+    t = await textoDaTela(page);
+    confere('S9: diz que o cadastro novo foi criado', /O cadastro novo foi criado/.test(t));
+
+    // — o banco recusa —
+    modoGravacao = 'erro';
+    await abrirFornecedores();
+    await botaoNaLinha('ALFA PECAS INVENTADA', 'Ligar…');
+    await page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
+    await page.evaluate(() => document.querySelector('.acn-fent-sug').click());
+    await clicarNaJanela('Ligar');
+    await confirmarDialogo();
+    await page.waitForFunction(() => /já está no cadastro/.test((document.querySelector('.acn-fcad-box') || {}).innerText || ''), { timeout: 10000 });
+    j = await textoDaJanela();
+    confere('S9: a recusa do banco aparece na janela, em vermelho e sem o código interno (LF013), e a janela fica aberta', /Este CNPJ já está no cadastro "Outro"/.test(j) && !/LF013/.test(j) && !!(await page.$('.acn-fcad-box .acn-faixa.tom-erro')), j.slice(0, 400));
+    await fechaJanela();
+    modoGravacao = 'ok';
+
+    // — o que já está ligado: situação, desligar e a visão de notas —
+    ligacao = 'alfa';
+    await abrirFornecedores();
+    t = await textoDaTela(page);
+    confere('S9: o fornecedor ligado mostra a situação "Ligado" e o nome do cadastro, e os KPIs acompanham', /Ligado\b/.test(t) && /Alfa Pecas/.test(t) && /Ligados\s*1/.test(t) && /Sem cadastro ligado\s*1/.test(t), t.slice(0, 500));
+    confere('S9: o fornecedor ligado não tem o botão "Ligar…" e tem "Desligar"', await page.evaluate(() => {
+      const tr = [...document.querySelectorAll('.acn-main table tbody tr')].find(x => (x.innerText || '').includes('ALFA PECAS INVENTADA'));
+      const bs = tr ? [...tr.querySelectorAll('button')].map(b => (b.innerText || '').trim()) : [];
+      return !bs.includes('Ligar…') && bs.includes('Desligar');
+    }));
+    await botaoNaLinha('ALFA PECAS INVENTADA', 'Desligar');
+    const perguntaD = await confirmarDialogo();
+    confere('S9: desligar pergunta antes e avisa que o CNPJ gravado no cadastro não é apagado', /Desligar as 2 nota\(s\)/.test(perguntaD) && /não é apagado/.test(perguntaD), perguntaD);
+    await page.waitForFunction(() => /desligada\(s\) do cadastro/.test(document.body.innerText), { timeout: 10000 });
+    const d = rpcs(gravacoes, 'fiscal_entrada_fornecedor_desligar');
+    confere('S9: UMA chamada à função de desligar, com o CNPJ da nota', d.length === 1 && JSON.parse(d[0].corpo || '{}').p_cnpj === FORNECEDOR, JSON.stringify(d.map(x => x.corpo)));
+    // visão das notas mostra o cadastro ligado
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-main button')].find(x => (x.innerText || '').trim() === 'Notas'); if (b) b.click(); });
+    await espera(400);
+    t = await textoDaTela(page);
+    confere('S9: na visão das notas cada nota diz o cadastro ligado ("Cadastro: Alfa Pecas") ou "Sem cadastro ligado"', /Cadastro: Alfa Pecas/.test(t) && /Sem cadastro ligado/.test(t), daLista(t));
+
+    // — ligado em parte —
+    ligacao = 'nenhuma'; ligacaoParcial = true;
+    await abrirFornecedores();
+    t = await textoDaTela(page);
+    confere('S9: com só uma das duas notas ligada a situação é "Ligado em parte" e diz "1 de 2 notas ligadas"', /Ligado em parte/.test(t) && /1 de 2 notas ligadas/.test(t), t.slice(0, 500));
+    ligacaoParcial = false;
+
+    // — filtros —
+    ligacao = 'alfa';
+    await abrirFornecedores();
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-main button')].find(x => (x.innerText || '').trim() === 'Sem ligação'); if (b) b.click(); });
+    await espera(300);
+    t = await textoDaTela(page);
+    confere('S9: o chip "Sem ligação" deixa só o fornecedor sem cadastro', /BETA ELETRICA INVENTADA/.test(t) && !/ALFA PECAS INVENTADA/.test(t), t.slice(0, 400));
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-main button')].find(x => (x.innerText || '').trim() === 'Todos'); if (b) b.click(); });
+    await page.type('input[aria-label="Buscar fornecedor"]', 'alfa pecas');
+    await espera(300);
+    t = await textoDaTela(page);
+    confere('S9: a busca acha o fornecedor também pelo nome do cadastro ligado e esconde o outro', /ALFA PECAS INVENTADA/.test(t) && !/BETA ELETRICA INVENTADA/.test(t), t.slice(0, 400));
+    await page.evaluate(() => { const i = document.querySelector('input[aria-label="Buscar fornecedor"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, '05.481.897'); i.dispatchEvent(new Event('input', { bubbles: true })); });
+    await espera(300);
+    t = await textoDaTela(page);
+    confere('S9: a busca pelo CNPJ (com pontuação) acha o fornecedor', /BETA ELETRICA INVENTADA/.test(t) && !/ALFA PECAS INVENTADA/.test(t), t.slice(0, 400));
+
+    // — leitura dos cadastros recusada —
+    ligacao = 'nenhuma'; modoCadastros = 'erro';
+    await abrirFornecedores();
+    t = await textoDaTela(page);
+    confere('S9: leitura dos cadastros recusada avisa em vermelho, mostra "—" e NÃO oferece ligar (nem diz "nenhum parecido")', /Não foi possível ler os cadastros de fornecedor/.test(t) && /Cadastros sem CNPJ\s*—/.test(t) && !/nenhum parecido/.test(t) && !(await page.evaluate(() => [...document.querySelectorAll('.acn-main table button')].some(b => /Ligar/.test(b.innerText || '')))), t.slice(0, 500));
+    modoCadastros = 'ok';
+
+    // — layout estreito, com a janela aberta —
+    await page.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await abrirFornecedores();
+    confere('S9: em 390 px a visão Fornecedores não ganha rolagem lateral', await semRolagemLateral(page));
+    await botaoNaLinha('ALFA PECAS INVENTADA', 'Ligar…');
+    await page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
+    await clicarNaJanela('Criar um cadastro novo');
+    await page.waitForSelector('.acn-fent-novo input[aria-label="Nome do fornecedor novo"]', { timeout: 10000 });
+    await espera(300);
+    confere('S9: em 390 px a janela de ligar (com o cadastro novo aberto) cabe na tela', await semRolagemLateral(page) && await page.evaluate(() => { const b = document.querySelector('.acn-fcad-box').getBoundingClientRect(); return b.left >= -1 && b.right <= window.innerWidth + 1; }));
+    await fechaJanela();
+    confere('S9: nenhuma gravação fora das duas funções de ligar e desligar (e do histórico)', gravacoes.filter(g => !/rpc\/fiscal_entrada_fornecedor_(ligar|desligar)|rpc\/fiscal_entrada_guardar|rpc\/ver_como_encerrar|audit_log|\/auth\//.test(g.url)).length === 0, JSON.stringify(gravacoes.map(g => g.url).filter(u => !/rpc\/fiscal_entrada|ver_como_encerrar|audit_log|auth/.test(u))));
+    modoLista = 'cheia'; ligacao = 'nenhuma';
+    await page.setViewport({ width: 1280, height: 900 });
 
     // ═══ S8: a mesma aba dentro de Compras e do Financeiro (03/12/2026) ═══
     await page.setViewport({ width: 1280, height: 900 });

@@ -14,6 +14,8 @@ const EVENTOS_POR_CHAMADA = 40;
 
 export type TotaisDaEntrada = {
   novas: number; atualizadas: number; repetidas: number; eventos_novos: number; eventos_repetidos: number; eventos_sem_nota: number;
+  /** E2: notas novas que entraram ligadas a um fornecedor que uma pessoa já tinha confirmado */
+  ligadas_auto: number;
   /** notas que o banco recusou (destinatário que não é nosso, chave inválida) */
   recusadas: { chave: string; motivo: string }[];
   /** notas que a conferência barrou e que por isso nem foram enviadas */
@@ -27,7 +29,7 @@ export type TotaisDaEntrada = {
  * o lote vai em várias e, se uma falhar, as anteriores ficam guardadas (rodar de novo é seguro: o que já estava guardado não é regravado).
  */
 export async function guardarEntradas(lote: { notas: (NotaDeEntrada & { xml?: string })[]; eventos: Livre[] }, empresas: EmpresaNossa[], hoje: string, usuario: UsuarioLogado, aoProgredir?: (feitos: number, total: number) => void) {
-  const totais: TotaisDaEntrada = { novas: 0, atualizadas: 0, repetidas: 0, eventos_novos: 0, eventos_repetidos: 0, eventos_sem_nota: 0, recusadas: [], barradas: 0, semDado: 0 };
+  const totais: TotaisDaEntrada = { novas: 0, atualizadas: 0, repetidas: 0, eventos_novos: 0, eventos_repetidos: 0, eventos_sem_nota: 0, ligadas_auto: 0, recusadas: [], barradas: 0, semDado: 0 };
   const notas: Livre[] = [];
   for (const n of lote.notas) {
     const achados = conferirEntrada(n, empresas, hoje);
@@ -47,7 +49,7 @@ export async function guardarEntradas(lote: { notas: (NotaDeEntrada & { xml?: st
     const { data, error } = await supabase.rpc('fiscal_entrada_guardar', { p_notas: pn, p_eventos: pe });
     if (error || !data) return { ok: false, erro: error ? explicarErroDoBanco(error) : 'O banco não confirmou a gravação.', totais, parcial: feitas > 0 };
     const d = data as Livre;
-    for (const k of ['novas', 'atualizadas', 'repetidas', 'eventos_novos', 'eventos_repetidos', 'eventos_sem_nota'] as const) totais[k] += Number(d[k]) || 0;
+    for (const k of ['novas', 'atualizadas', 'repetidas', 'eventos_novos', 'eventos_repetidos', 'eventos_sem_nota', 'ligadas_auto'] as const) totais[k] += Number(d[k]) || 0;
     if (Array.isArray(d.recusadas)) totais.recusadas.push(...d.recusadas);
     feitas++;
     aoProgredir?.(feitas, chamadas.length);

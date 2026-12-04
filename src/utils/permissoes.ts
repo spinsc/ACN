@@ -241,6 +241,8 @@ const temAlgumaAba = (usuarioAtual: UsuarioParcial, ids: string[]): boolean => {
 };
 export const podeLerEntradaDeNotas = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras', 'logistica']);
 export const podeLancarEntradaDeNotas = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras']) && podeVerValores(usuarioAtual);
+/** E2 (03/12/2026): ligar o fornecedor de uma nota ao cadastro do Compras (e gravar o CNPJ nele). Não mexe em valores, então não pede "Ver valores"; o banco confere a mesma regra (`fiscal_entrada_fornecedor_ligar`). */
+export const podeLigarFornecedorDaNota = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras']);
 
 export function podeEditarCadastroFiscal(usuarioAtual: UsuarioParcial): boolean {
   if (ehAdminOuGerente(usuarioAtual)) return true;

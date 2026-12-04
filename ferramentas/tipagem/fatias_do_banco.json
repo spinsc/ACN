@@ -32,6 +32,8 @@
     "funcoes": [
       "fiscal_guardar",
       "fiscal_entrada_guardar",
+      "fiscal_entrada_fornecedor_ligar",
+      "fiscal_entrada_fornecedor_desligar",
       "fiscal_regras_aprovar",
       "fiscal_regras_descartar",
       "fiscal_regras_nova_versao"
@@ -39,6 +41,8 @@
     "retornos": {
       "fiscal_guardar": "any",
       "fiscal_entrada_guardar": "any",
+      "fiscal_entrada_fornecedor_ligar": "any",
+      "fiscal_entrada_fornecedor_desligar": "any",
       "fiscal_regras_aprovar": "any"
     },
     "jsonComoAny": true
