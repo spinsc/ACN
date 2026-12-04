@@ -32,6 +32,9 @@
     "funcoes": [
       "fiscal_guardar",
       "fiscal_entrada_guardar",
+      "empresa_codigo",
+      "empresa_do_cnpj",
+      "empresas_do_texto",
       "fiscal_entrada_fornecedor_ligar",
       "fiscal_entrada_fornecedor_desligar",
       "fiscal_regras_aprovar",

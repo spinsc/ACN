@@ -695,6 +695,7 @@ export type Database = {
       }
       fiscal_emitentes: {
         Row: {
+          apelidos: string[]
           ativo: boolean
           atualizado_em: string
           atualizado_por_id: string | null
@@ -712,6 +713,7 @@ export type Database = {
           id: string
           inscricao_estadual: string | null
           inscricao_municipal: string | null
+          letra_op: string | null
           logradouro: string | null
           nome_fantasia: string | null
           numero: string | null
@@ -724,6 +726,7 @@ export type Database = {
           uf: string | null
         }
         Insert: {
+          apelidos?: string[]
           ativo?: boolean
           atualizado_em?: string
           atualizado_por_id?: string | null
@@ -741,6 +744,7 @@ export type Database = {
           id?: string
           inscricao_estadual?: string | null
           inscricao_municipal?: string | null
+          letra_op?: string | null
           logradouro?: string | null
           nome_fantasia?: string | null
           numero?: string | null
@@ -753,6 +757,7 @@ export type Database = {
           uf?: string | null
         }
         Update: {
+          apelidos?: string[]
           ativo?: boolean
           atualizado_em?: string
           atualizado_por_id?: string | null
@@ -770,6 +775,7 @@ export type Database = {
           id?: string
           inscricao_estadual?: string | null
           inscricao_municipal?: string | null
+          letra_op?: string | null
           logradouro?: string | null
           nome_fantasia?: string | null
           numero?: string | null
@@ -2833,6 +2839,18 @@ export type Database = {
       fiscal_entrada_guardar: {
         Args: { p_eventos?: Json; p_notas?: Json }
         Returns: any
+      }
+      empresa_codigo: {
+        Args: { p_texto: string }
+        Returns: string
+      }
+      empresa_do_cnpj: {
+        Args: { p_cnpj: string }
+        Returns: string
+      }
+      empresas_do_texto: {
+        Args: { p_texto: string }
+        Returns: string[]
       }
       fiscal_entrada_fornecedor_desligar: {
         Args: { p_cnpj: string }

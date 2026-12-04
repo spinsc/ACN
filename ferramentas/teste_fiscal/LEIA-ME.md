@@ -48,3 +48,14 @@ O teste de navegador usa o mesmo preparo da seção 2 (servidor de desenvolvimen
 O teste do banco é `supabase/sql/fiscal_entradas_teste.sql` (24 conferências, tudo desfeito no fim): tudo ou nada, nota repetida não regrava, recusa de quem não vê valores e de quem não tem aba, chave inválida e a chave pública.
 
 O da E2 é `supabase/sql/fiscal_entradas_e2_teste.sql` (tudo desfeito no fim): ligar por CNPJ, gravar o CNPJ só em cadastro sem CNPJ, recusar cadastro inativo, com outro CNPJ ou CNPJ de outro cadastro, criar cadastro novo, desligar e a ligação automática de nota nova de CNPJ já ligado.
+
+## 5. As duas empresas (perfil único, 04/12/2026)
+
+Regra "Uma operação, dois CNPJ" do `CLAUDE.md`: o perfil de cada empresa é a linha dela em `fiscal_emitentes` (chave `codigo`) e o código só conhece as empresas pelo `src/Empresas.ts`.
+
+```powershell
+node ferramentas/teste_fiscal/teste_empresas.mjs               # 14 conferências das regras puras (grafias, as duas juntas, letra da OP, CNPJ, filtro, separar por empresa)
+node ferramentas/teste_fiscal/plantar_defeitos_empresas.cjs    # 18 defeitos plantados, todos pegos
+```
+
+O teste do banco é `supabase/sql/empresas_perfil_unico_teste.sql` (11 conferências, **só lê**): as mesmas contas nas funções `empresas_do_texto`, `empresa_codigo` e `empresa_do_cnpj`, e a conferência de que todo texto de empresa gravado hoje é entendido.
