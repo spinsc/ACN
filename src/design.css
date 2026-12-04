@@ -8043,3 +8043,14 @@ html body .acn-input.acn-cmo-encargos { max-width: 140px; }
 .acn-crm-coluna-rol.rola { overflow-y: auto; }
 /* Centro de custo do detalhe da demanda · 12e108: era `style={{ flex: 1, minWidth: 180, fontSize: 11 }}` mais o estilo de fábrica do CentroCustoSelect (preenchimento, borda, canto). O 11 px inline já saía com 13 px pela escala de letras. */
 html body .acn-dav-cc-sel { flex: 1; min-width: 180px; padding: 4px 8px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 13px; }
+
+/* 04/12/2026 ("Uma operação, dois CNPJ"): a escolha da empresa dona de um documento (EscolhaDeEmpresa.tsx) e a janela das contas bancárias (ContasBancariasTela.tsx) */
+.acn-emp-escolha { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; justify-items: start; margin: 8px 0; }
+.acn-emp-escolha .acn-ajuda { justify-self: stretch; }
+html body .modal-box.acn-cb-jan { width: min(720px, 96vw); }
+.acn-cb-lista { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.acn-cb-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--acn-line); border-radius: 8px; }
+.acn-cb-item.inativa { opacity: .65; }
+.acn-cb-item-txt { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.acn-cb-item-acoes { display: flex; gap: 6px; flex-wrap: wrap; }
+.acn-cb-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }

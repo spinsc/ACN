@@ -11,6 +11,7 @@ import { bancoViagens as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import { codigoDaEmpresa, rotuloDaEmpresa } from './Empresas';
 
 export type SituacaoDaVerba = 'sem_verba' | 'a_liberar' | 'mudou' | 'liberada';
 
@@ -39,7 +40,7 @@ export function textoDaVerba(v: Livre): string {
   if (s === 'sem_verba') return 'Informar a verba total e liberar';
   if (s === 'a_liberar') return `Liberar a verba de ${fmt(v.verba_total)}`;
   if (s === 'mudou') return `A verba mudou (liberada: ${fmt(v.verba_liberada_valor)}, agora: ${fmt(v.verba_total)}): liberar de novo`;
-  return v?.verba_liberada_em ? `Verba liberada por ${v.verba_liberada_por || '—'}` : 'Verba lançada antes de existir a liberação';
+  return v?.verba_liberada_em ? `Verba liberada por ${v.verba_liberada_por || '—'}${codigoDaEmpresa(v?.verba_empresa) ? ` · paga pela ${rotuloDaEmpresa(v.verba_empresa)}` : ''}` : 'Verba lançada antes de existir a liberação';
 }
 
 /**
@@ -51,10 +52,13 @@ export async function liberarVerba(v: Livre, usuario: UsuarioLogado): Promise<{ 
   if (!['provisionamento', 'aprovada'].includes(String(v?.status))) return { erro: 'Não foi possível liberar a verba: só se libera a verba de uma viagem em Provisionamento.' };
   if (s === 'sem_verba') return { erro: 'Não foi possível liberar a verba: informe a verba total e salve a viagem antes.' };
   if (s === 'liberada') return { erro: 'Esta verba já está liberada.' };
+  // 04/12/2026 ("Uma operação, dois CNPJ"): a verba sai de um CNPJ só, e ninguém vira ACN por padrão: sem a empresa gravada não se libera
+  const quemPaga = codigoDaEmpresa(v?.verba_empresa);
+  if (!quemPaga) return { erro: 'Não foi possível liberar a verba: escolha a empresa que paga a verba (ACN ou DETECH) e salve a viagem antes.' };
   const agora = new Date().toISOString();
   const por = usuario?.nome || usuario?.email || null;
   const st = String(v.status) === 'aprovada' ? 'provisionamento' : String(v.status);
-  const historico = [...(Array.isArray(v.historico) ? v.historico : []), { em: agora, por, de: st, para: st, nota: `Financeiro liberou a verba de ${fmt(v.verba_total)}.` }];
+  const historico = [...(Array.isArray(v.historico) ? v.historico : []), { em: agora, por, de: st, para: st, nota: `Financeiro liberou a verba de ${fmt(v.verba_total)}, paga pela ${rotuloDaEmpresa(quemPaga)}.` }];
   const linha = { verba_liberada_em: agora, verba_liberada_por: por, verba_liberada_valor: Number(v.verba_total), historico, atualizado_em: agora, atualizado_por_nome: por };
   const { data, error } = await supabase.from('viagens').update(linha).eq('id', v.id).eq('status', v.status).eq('verba_total', v.verba_total).select('id').maybeSingle();
   if (error || !data) return { erro: 'Não foi possível liberar a verba: ' + (error?.message || 'a viagem mudou de coluna ou a verba mudou enquanto você olhava; feche e abra de novo.') };

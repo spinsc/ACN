@@ -20,6 +20,7 @@ import { combinaBusca } from './SearchUtils';
 import Icone from './Icone';
 import { buscarEndereco, buscarVariosEnderecos, linhasDeEnderecos, calcularRota, nomeCurto, assinaturaDoRoteiro } from './ViagemRota';
 import { liberarVerba } from './ViagemVerba';
+import { codigoDaEmpresa, rotuloDaEmpresa } from './Empresas';
 import { CUSTOS_PADRAO, calcularViagem, fmtKm, fmtHoras, fmtReais, textoDoOrcamento, textoDoRoteiro, dataComDiaDaSemana } from './ViagemCalculo';
 import { CampoNumero } from './ViagemCampos';
 import { BlocoFechamento } from './ViagemFechamento';
@@ -341,7 +342,7 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
       if (pode.comercial && mudou(['servico_descricao', 'contrato_obs'])) notas.push('Comercial atualizou o serviço ou o contrato.');
       // o que foi corrigido tem nota própria (com o motivo e o valor de antes); a nota genérica fica para o que se preencheu pela primeira vez
       const comNotaPropria = colunasDosGrupos(corrigidos);
-      if (pode.financeiro && mudou(['verba_total', 'pedagio_modo', 'hotel', 'custo_real'].filter(k => !comNotaPropria.includes(k)))) notas.push('Financeiro atualizou a verba, o pedágio, o hotel ou o custo real.');
+      if (pode.financeiro && mudou(['verba_total', 'verba_empresa', 'pedagio_modo', 'hotel', 'custo_real'].filter(k => !comNotaPropria.includes(k)))) notas.push('Financeiro atualizou a verba, o pedágio, o hotel ou o custo real.');
       const st = statusDaViagem(inicial);
       for (const nota of notas) historico.push({ em: agora, por, de: st, para: st, nota });
     }
@@ -413,7 +414,8 @@ export function EditorDeViagem({ inicial, currentUser, aoFechar, aoSalvar, comoS
   const aoLiberarVerba = async () => {
     if (liberandoVerba) return;
     if (JSON.stringify(v) !== fotoInicial.current) { mostrarAviso('Salve as alterações da viagem antes de liberar a verba (a liberação vale o valor que está gravado).', 'atencao'); return; }
-    if (!await confirmar(`Liberar a verba de ${fmtReais(Number(inicial.verba_total))} para a viagem "${v.titulo}"?`)) return;
+    if (!codigoDaEmpresa(inicial.verba_empresa)) { mostrarAviso('Escolha a empresa que paga a verba (ACN ou DETECH) e salve a viagem antes de liberar.', 'atencao'); return; }
+    if (!await confirmar(`Liberar a verba de ${fmtReais(Number(inicial.verba_total))}, paga pela ${rotuloDaEmpresa(inicial.verba_empresa)}, para a viagem "${v.titulo}"?`)) return;
     setLiberandoVerba(true);
     const res = await liberarVerba(inicial, currentUser);
     setLiberandoVerba(false);

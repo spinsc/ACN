@@ -26,6 +26,9 @@ import { conferirMesesAbertos, mesDe } from './CentroCustoFechamento';
 import { mdiPlus, mdiTrashCanOutline, mdiRefresh } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
 import type { Livre } from './LivreTipos';
+import { codigoDaEmpresa, empresaParaGravar, erroDaEmpresaObrigatoria } from './Empresas';
+import type { CodigoDeEmpresa } from './Empresas';
+import { EscolhaDeEmpresa } from './EscolhaDeEmpresa';
 
 export const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const p2 = (n: number) => String(n).padStart(2, '0');
@@ -88,6 +91,8 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: Li
   const [categoriaId, setCategoriaId] = useState('');
   const [fornecedor, setFornecedor] = useState('');
   const [numeroNf, setNumeroNf] = useState('');
+  // 04/12/2026 ("Uma operação, dois CNPJ"): a despesa é de UM CNPJ. Vem do centro quando ele diz uma empresa só; centro das duas (ou sem empresa) pede a escolha. Nunca vira ACN por padrão.
+  const [empresa, setEmpresa] = useState<CodigoDeEmpresa | null>(() => codigoDaEmpresa(centro?.empresa));
   const [parcelas, setParcelas] = useState('');
   const [anexos, setAnexos] = useState<File[]>([]);
   const [ratear, setRatear] = useState(false);
@@ -122,6 +127,8 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: Li
     if (!vOk) { setErro(ehParcelado ? 'Informe o valor total negociado.' : 'Informe um valor válido (maior que zero).'); return; }
     if (!descricao.trim()) { setErro('Informe a descrição da despesa.'); return; }
     if (!data) { setErro('Informe a data.'); return; }
+    const faltaEmpresa = erroDaEmpresaObrigatoria(empresa, 'que paga a despesa');
+    if (faltaEmpresa) { setErro(faltaEmpresa); return; }
     if (!/^\d{4}-\d{2}$/.test(competencia)) { setErro('Informe o mês de competência.'); return; }
     if (ehParcelado && !parcelasLidas.ok) { setErro(MSG_PARCELAS); return; }
     if (ratear) { const f = validarRateio(partesNum); if (f) { setErro(f); return; } }
@@ -145,7 +152,7 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: Li
         centro_custo_id: ratear ? null : centro.id,
         rateio: ratear ? partesNum.map(p => ({ centro_custo_id: p.centroId, percentual: p.percentual })) : null,
         categoria_id: categoriaId || null, fornecedor: fornecedor.trim() || null,
-        dia_do_mes: diaNum, inicio: `${competencia}-01`, fim: ate || null, ativo: true,
+        dia_do_mes: diaNum, inicio: `${competencia}-01`, fim: ate || null, ativo: true, empresa: empresaParaGravar(empresa),
         criado_por: quem.criado_por, criado_por_nome: quem.criado_por_nome,
       }]).select('id').single();
       if (errRec || !rec) { setSalvando(false); setErro('Não foi possível criar a recorrência: ' + (errRec?.message || 'o banco não devolveu o registro')); return; }
@@ -155,7 +162,7 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: Li
     const base: Livre = {
       descricao: descricao.trim(), data, competencia: `${competencia}-01`,
       categoria_id: categoriaId || null, fornecedor: fornecedor.trim() || null, numero_nf: numeroNf.trim() || null,
-      recorrencia_id: recId, ...quem,
+      recorrencia_id: recId, empresa: empresaParaGravar(empresa), ...quem,
     };
     let linhas: any[];
     if (ehParcelado) linhas = [{ ...base, centro_custo_id: centro.id, valor: 0, valor_total_negociado: v, parcelado: true, num_parcelas: parcelasLidas.n }];
@@ -225,6 +232,9 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: Li
               <input id="dp-nf" className="acn-input" placeholder="Número da nota" value={numeroNf} onChange={e => setNumeroNf(e.target.value)} />
             </div>
           </div>
+
+          <EscolhaDeEmpresa rotulo="Empresa que paga a despesa *" valor={empresa} onChange={setEmpresa} desabilitado={salvando}
+            ajuda={codigoDaEmpresa(centro?.empresa) ? 'Veio do centro de custo. Troque se a nota desta despesa saiu no outro CNPJ.' : 'O CNPJ em que a nota desta despesa foi emitida.'} />
 
           {ehParcelado && (
             <div className="form-group">
@@ -429,6 +439,7 @@ export function ModalRecorrencias({ currentUser, onClose, onMudou }: Livre) {
       const base: unknown = {
         descricao: r.descricao, data: `${ano}-${p2(mes)}-${p2(dia)}`, competencia: ini, categoria_id: r.categoria_id || null, fornecedor: r.fornecedor || null,
         recorrencia_id: r.id, criado_por: currentUser?.email, criado_por_nome: currentUser?.nome || 'Sistema',
+        empresa: empresaParaGravar(r.empresa),   // a empresa da recorrência (a criada antes de 04/12/2026 não diz: a despesa nasce sem empresa, como pendência, nunca como ACN)
       };
       const partes = r.rateio ? r.rateio.map((p: Livre) => ({ centroId: p.centro_custo_id, percentual: Number(p.percentual) })) : null;
       const linhas = montarLinhasDespesa({ base, valor: Number(r.valor), centroId: r.centro_custo_id, partes });

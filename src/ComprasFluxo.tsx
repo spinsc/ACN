@@ -44,6 +44,9 @@ import { entregasPlanejadas, erroDasDatas, reabrirEntregasDoPedido, fornecedores
 import { mdiPaperclip, mdiTrashCanOutline, mdiUpload, mdiClose } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { PedidoCompra } from './PedidoCompraTipo';
+import { codigoDaEmpresa, empresaSugerida, erroDaEmpresaObrigatoria } from './Empresas';
+import type { CodigoDeEmpresa } from './Empresas';
+import { EscolhaDeEmpresa, SeloDaEmpresa } from './EscolhaDeEmpresa';
 import { DEVOLVIDA, ETAPAS_ANTES_DA_COMPRA, itensDoPedido, solicitanteAindaCancela, devolverAoSolicitante, corrigirEDevolverAoCompras, cancelarItemDoPedido, frasePosCancelamentoDeItem } from './ComprasDevolucao';
 
 // A última etapa se chama RECEBIDO (era "Concluído" até 22/09/2026): o que
@@ -190,6 +193,7 @@ function ResumoPedido({ p }: { p: PedidoCompra }) {
         <strong className="acn-mono">{p.numero_pedido}</strong>
         <Selo familia="neutro">{p.status_compra}</Selo>
         {p.reprocessos > 0 && <Selo familia="atencao" ponto={false}>Reprocesso nº {p.reprocessos}</Selo>}
+        <SeloDaEmpresa empresa={p.empresa} prefixo="Quem compra:" />
       </div>
       <div className="acn-flx-resumo-desc">{nomeDoPedido(p)}</div>
       <div className="acn-fraco">Qtd {p.quantidade || 1}{p.criado_por_nome ? ` · solicitado por ${p.criado_por_nome}` : ''}</div>
@@ -565,7 +569,11 @@ export function ModalIniciarCotacao({ pedido, currentUser, onClose, onFeito }: {
 //
 // Por item quando o pedido tem a lista estruturada: um total só seria ambíguo
 // numa compra de vários materiais, e a OC lista item a item.
-export function ModalConfirmarCompra({ pedido, onClose, onConfirmar }: { pedido: PedidoCompra; onClose: () => void; onConfirmar: (pedido: PedidoCompra, prazo?: string, qtdComprada?: number, itensComprados?: ItemDoPedido[] | null, forma?: 'envio' | 'coleta', datasPorFornecedor?: DataDeFornecedor[]) => unknown }) {
+export function ModalConfirmarCompra({ pedido, onClose, onConfirmar }: { pedido: PedidoCompra; onClose: () => void; onConfirmar: (pedido: PedidoCompra, prazo?: string, qtdComprada?: number, itensComprados?: ItemDoPedido[] | null, forma?: 'envio' | 'coleta', datasPorFornecedor?: DataDeFornecedor[], empresa?: CodigoDeEmpresa) => unknown }) {
+  // 04/12/2026 ("Uma operação, dois CNPJ"): a compra é o ponto em que a pessoa escolhe QUEM COMPRA. Sem padrão calado: o pedido que já diz a empresa vem com ela;
+  // o resto vem vazio, com a empresa da OP ligada só como dica, e a compra não fecha sem a escolha.
+  const sugerida = empresaSugerida({ opl: pedido.opl });
+  const [empresa, setEmpresa] = useState<CodigoDeEmpresa | null>(() => codigoDaEmpresa(pedido.empresa));
   // 17/11/2026 (entrega por fornecedor): uma data para CADA fornecedor vencedor (pedido de um fornecedor só = uma data, como sempre); a primeira data de cada um vem do pedido (compra refeita)
   const planejadas = React.useMemo(() => entregasPlanejadas(pedido), [pedido?.id, pedido?.vencedoras, pedido?.vencedora_id, pedido?.fornecedor]);
   const prazoDoPedido = pedido.data_prevista_recebimento ? String(pedido.data_prevista_recebimento).slice(0, 10) : '';
@@ -596,12 +604,14 @@ export function ModalConfirmarCompra({ pedido, onClose, onConfirmar }: { pedido:
     // o pedido guarda a data mais distante (quando fica completo); cada fornecedor guarda a sua em compras_entregas
     const prazo = porFornecedor.map(d => d.data_prevista).sort().slice(-1)[0];
     if (totalComprado <= 0) { alert('Informe a quantidade comprada.'); return; }
+    const faltaEmpresa = erroDaEmpresaObrigatoria(empresa, 'que compra');
+    if (faltaEmpresa || !empresa) { alert(faltaEmpresa || 'Escolha a empresa que compra.'); return; }
     setSalvando(true);
     // devolve a lista com o comprado por item, para a OC sair certa
     const itensComprados = itensBase.length
       ? itensBase.map((i: Livre, n: number) => ({ ...i, quantidade_comprada: num(qtds[n]) })) as ItemDoPedido[]
       : null;
-    const ok = await onConfirmar(pedido, prazo, totalComprado, itensComprados, forma, porFornecedor);
+    const ok = await onConfirmar(pedido, prazo, totalComprado, itensComprados, forma, porFornecedor, empresa);
     setSalvando(false);
     if (ok !== false) onClose?.();
   });
@@ -641,6 +651,9 @@ export function ModalConfirmarCompra({ pedido, onClose, onConfirmar }: { pedido:
           Fica registrado no histórico do pedido.
         </div>
       )}
+
+      <EscolhaDeEmpresa rotulo="Empresa que compra *" valor={empresa} onChange={setEmpresa} sugerida={sugerida} desabilitado={salvando}
+        ajuda="É o CNPJ que sai na Ordem de Compra e para quem o fornecedor emite a nota." />
 
       <Rotulo>Como a mercadoria chega *</Rotulo>
       <div className="acn-sco-prio" data-forma>

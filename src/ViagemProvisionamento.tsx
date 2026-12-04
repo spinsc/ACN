@@ -23,6 +23,8 @@ import { LinkDeArquivo } from './ArquivoPrivadoTela';
 import { CampoNumero } from './ViagemCampos';
 import { fmtReais } from './ViagemCalculo';
 import { situacaoDaVerba, textoDaVerba } from './ViagemVerba';
+import { codigoDaEmpresa, empresaParaGravar } from './Empresas';
+import { EscolhaDeEmpresa } from './EscolhaDeEmpresa';
 import { mdiPlus, mdiClose, mdiPaperclip, mdiContentSaveOutline, mdiPencilOutline, mdiCarOutline, mdiHistory, mdiCashCheck } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
@@ -134,6 +136,9 @@ export function BlocoProvisionamento({ v, set, pode, frota, erroFrota, orcamento
             <Chips ativo={v.pedagio_modo || ''} onChange={(id: string) => set('pedagio_modo', id || null)} rotulo="Pedágio" itens={[{ id: 'reembolso', rotulo: 'Reembolso' }, { id: 'convenio', rotulo: 'Convênio' }]} />
             <div className="acn-ajuda">{v.pedagio_modo === 'reembolso' ? 'A equipe paga e depois pede o reembolso.' : v.pedagio_modo === 'convenio' ? 'Passa pelo convênio (tag), sem pagar na cancela.' : 'Ainda não definido.'}</div></div>
         </div>
+        {/* 04/12/2026 ("Uma operação, dois CNPJ"): a verba sai de UM CNPJ; o Financeiro diz qual antes de liberar (sem padrão calado) */}
+        <EscolhaDeEmpresa rotulo="Empresa que paga a verba *" valor={codigoDaEmpresa(v.verba_empresa)} onChange={e => set('verba_empresa', e)} desabilitado={!pode.financeiro}
+          ajuda="De qual CNPJ sai o dinheiro da viagem. É pedida para liberar a verba." />
         {/* 04/11/2026: o Financeiro LIBERA a verba (ViagemVerba.ts); a equipe só sai com ela liberada */}
         <div className="acn-vg-verba-estado">
           {situacaoVerba === 'liberada' && <Selo familia="ok" ponto={false}>{textoDaVerba(v)}{diaDaLiberacao ? ' em ' + diaDaLiberacao : ''}</Selo>}
@@ -171,7 +176,7 @@ export function camposDoGrupo(v: Livre, pode: Livre) {
   if (pode.financeiro) {
     const h = v.hotel || {};
     const temHotel = ['nome', 'endereco', 'telefone', 'observacao'].some(k => String(h[k] || '').trim());
-    Object.assign(c, { verba_total: v.verba_total ?? null, pedagio_modo: v.pedagio_modo || null, custo_real: custoRealParaGravar(v.custo_real), hotel: temHotel ? { nome: h.nome || '', endereco: h.endereco || '', telefone: h.telefone || '', observacao: h.observacao || '' } : null });
+    Object.assign(c, { verba_total: v.verba_total ?? null, verba_empresa: empresaParaGravar(v.verba_empresa), pedagio_modo: v.pedagio_modo || null, custo_real: custoRealParaGravar(v.custo_real), hotel: temHotel ? { nome: h.nome || '', endereco: h.endereco || '', telefone: h.telefone || '', observacao: h.observacao || '' } : null });
   }
   return c;
 }

@@ -97,6 +97,7 @@
       "conciliacao_extratos",
       "conciliacao_lancamentos",
       "configuracoes_sistema",
+      "contas_bancarias",
       "financeiro_tarefa_anexos",
       "financeiro_tarefas",
       "financeiro_tipos_tarefa",

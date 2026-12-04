@@ -25,6 +25,12 @@ import Icone from './Icone';
 import { mdiTrayArrowDown, mdiTagOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import { OPCOES_DO_FILTRO_DE_EMPRESA, TODAS_AS_EMPRESAS, filtroDeEmpresaValido, passaNoFiltroDeEmpresa } from './Empresas';
+import type { FiltroDeEmpresa } from './Empresas';
+import { contaDoArquivo, contasParaImportar, rotuloDaConta } from './ContasBancarias';
+import type { ContaBancaria } from './ContasBancarias';
+import { lerContasBancarias } from './ContasBancariasDados';
+import { ModalContasBancarias } from './ContasBancariasTela';
 
 // Etapa 12e3 (04/10/2026): a parte visual desta tela passou para as peças do design system (Botao, Selo, Faixa e as
 // classes acn-kpi / acn-filtros / acn-tabela / acn-quadro), no lugar do estilo pintado à mão em cada elemento. Só aparência:
@@ -194,10 +200,22 @@ function Kpi({ rotulo, valor, tom, sub = '' }: { rotulo?: string; valor?: string
 }
 
 // ── Importação ──────────────────────────────────────────────────────────────
-function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { currentUser: UsuarioLogado; contaPadrao?: string; onClose: () => void; onImportado?: any }) {
+// 04/12/2026 ("Uma operação, dois CNPJ"): a conta do extrato é ESCOLHIDA do cadastro de contas bancárias, e é ela que diz de qual CNPJ é cada lançamento. O texto `conta`
+// continua gravado (o nome da conta), porque a chave que evita repetir lançamento é conta + chave; o banco troca o texto se a conta for renomeada.
+function ModalImportar({ currentUser, contas, contaPadrao, onClose, onImportado, aoAbrirContas }: { currentUser: UsuarioLogado; contas: ContaBancaria[]; contaPadrao?: string; onClose: () => void; onImportado?: any; aoAbrirContas: () => void }) {
   const [lido, setLido] = useState<Livre | null>(null);
   const [arquivo, setArquivo] = useState<File | null>(null);
-  const [conta, setConta] = useState(contaPadrao || '');
+  const ativas = contasParaImportar(contas);
+  const [contaId, setContaId] = useState(() => ativas.find(c => c.id === contaPadrao)?.id || '');
+  const escolhida = ativas.find(c => c.id === contaId) || null;
+  // Enquanto a pessoa não escolheu: uma conta só = é ela; senão, o número que o arquivo traz escolhe quando UMA conta cadastrada bate. É um efeito (e não uma conta feita ao ler o
+  // arquivo) porque as contas podem chegar do banco depois de o arquivo já ter sido escolhido.
+  useEffect(() => {
+    if (contaId) return;
+    const sugerida = ativas.length === 1 ? ativas[0] : contaDoArquivo(lido?.conta, ativas);
+    if (sugerida) setContaId(sugerida.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contas, lido, contaId]);
   const [salvando, setSalvando] = useState(false);
   const ler = async (f: File) => {
     const buf = await f.arrayBuffer();
@@ -208,19 +226,19 @@ function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { cur
     const r = ofx ? lerOfx(texto) : lerCsv(texto);
     setArquivo(f);
     setLido({ ...r, formato: ofx ? 'OFX' : 'CSV' });
-    if (r.conta && !conta) setConta(r.conta);
   };
   const importar = async () => {
-    if (!conta.trim()) { alert('Informe a conta (ex.: Banco do Brasil 12345-6).'); return; }
+    if (!escolhida) { alert('Escolha a conta bancária deste extrato. É ela que diz de qual empresa (ACN ou DETECH) são os lançamentos.'); return; }
+    const conta = escolhida.apelido;
     setSalvando(true);
     const datas = lido!.lancamentos.map((l: Livre) => l.data).sort();
     const { data: ext, error: e1 } = await supabase.from('conciliacao_extratos').insert([{
-      conta: conta.trim(), arquivo_nome: arquivo?.name, formato: lido!.formato,
+      conta: conta.trim(), conta_id: escolhida.id, arquivo_nome: arquivo?.name, formato: lido!.formato,
       periodo_inicio: datas[0] || null, periodo_fim: datas[datas.length - 1] || null, saldo_final: lido!.saldoFinal,
       qtd_lancamentos: lido!.lancamentos.length, importado_por: currentUser?.nome || null,
     }]).select('id').single();
     if (e1) { setSalvando(false); alert('Não foi possível importar: ' + e1.message); return; }
-    const linhas = lido!.lancamentos.map((l: Livre) => ({ ...l, conta: conta.trim(), extrato_id: ext.id, chave: String(l.chave || `${l.data}|${l.valor}|${l.descricao}`) }));
+    const linhas = lido!.lancamentos.map((l: Livre) => ({ ...l, conta: conta.trim(), conta_id: escolhida.id, extrato_id: ext.id, chave: String(l.chave || `${l.data}|${l.valor}|${l.descricao}`) }));
     const { data: novos, error: e2 } = await supabase.from('conciliacao_lancamentos')
       .upsert(linhas, { onConflict: 'conta,chave', ignoreDuplicates: true }).select('id');
     setSalvando(false);
@@ -258,14 +276,21 @@ function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { cur
               </div>
             </div>
           ))}
-          <div className="form-group">
-            <label className="acn-label">Conta *</label>
-            <input className="acn-input" value={conta} onChange={e => setConta(e.target.value)}
-              placeholder="Ex.: Banco do Brasil 12345-6" aria-label="Conta" />
-          </div>
+          {ativas.length === 0 ? (
+            <Faixa tom="erro" acao={<Botao pequeno onClick={aoAbrirContas}>Cadastrar conta</Botao>}>Nenhuma conta bancária cadastrada. Cadastre a conta (com a empresa dona dela) antes de importar o extrato.</Faixa>
+          ) : (
+            <div className="form-group">
+              <label className="acn-label" htmlFor="cb-importar-conta">Conta bancária *</label>
+              <select id="cb-importar-conta" className="acn-input" value={contaId} onChange={e => setContaId(e.target.value)} aria-label="Conta bancária do extrato">
+                <option value="">— escolher a conta —</option>
+                {ativas.map(c => <option key={c.id} value={c.id}>{rotuloDaConta(c)}</option>)}
+              </select>
+              <span className="acn-ajuda">{escolhida ? `Os lançamentos deste extrato ficam como da ${escolhida.empresa}.` : 'A conta diz de qual empresa (ACN ou DETECH) são os lançamentos.'} <button type="button" className="acn-link-b" onClick={aoAbrirContas}>Cadastrar ou corrigir contas</button></span>
+            </div>
+          )}
         </div>
         <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" disabled={salvando || !lido?.lancamentos?.length} onClick={importar}>
+          <Botao variante="primario" disabled={salvando || !lido?.lancamentos?.length || !escolhida} onClick={importar}>
             {salvando ? 'Importando...' : 'Importar'}
           </Botao>
           <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
@@ -340,6 +365,11 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
   const [ano, setAno] = useState(String(hoje.getFullYear()));
   const [conta, setConta] = useState('');
   const [contas, setContas] = useState<string[]>([]);
+  // 04/12/2026: as contas cadastradas (cada uma de um CNPJ) e o filtro por empresa. O lançamento é da empresa da CONTA dele; o importado antes do cadastro (sem conta ligada) só aparece em "Todas".
+  const [contasCad, setContasCad] = useState<ContaBancaria[]>([]);
+  const [erroContasCad, setErroContasCad] = useState('');
+  const [verContas, setVerContas] = useState(false);
+  const [empresa, setEmpresa] = useState<FiltroDeEmpresa>(TODAS_AS_EMPRESAS);
   const [status, setStatus] = useState('pendente');
   const [busca, setBusca] = useState('');
   const [lancs, setLancs] = useState<Livre[]>([]);
@@ -362,12 +392,15 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
     const fim = diaISO(new Date(Number(ano), Number(mes), 0));
     let q = supabase.from('conciliacao_lancamentos').select('*').gte('data', ini).lte('data', fim).order('data', { ascending: false });
     if (conta) q = q.eq('conta', conta);
-    const [{ data, error: errLanc }, { data: todasContas, error: errContas }, { data: conciliados, error: errUsados }, cand] = await Promise.all([
+    const [{ data, error: errLanc }, { data: todasContas, error: errContas }, { data: conciliados, error: errUsados }, cand, cadastradas] = await Promise.all([
       q,
       supabase.from('conciliacao_extratos').select('conta').order('importado_em', { ascending: false }),
       supabase.from('conciliacao_lancamentos').select('vinculo_tipo,vinculo_id').eq('status', 'conciliado').not('vinculo_id', 'is', null),
       carregarCandidatos(),
+      lerContasBancarias(),
     ]);
+    if (!cadastradas.erro) setContasCad(cadastradas.contas);
+    setErroContasCad(cadastradas.erro ? 'Não foi possível ler as contas bancárias cadastradas (o filtro por empresa fica incompleto): ' + cadastradas.erro : '');
     setLancs(data || []);
     setContas([...new Set((todasContas || []).map((x) => x.conta))]);
     setUsados(new Set((conciliados || []).filter((x) => x.vinculo_tipo !== 'centro_custo').map((x) => x.vinculo_tipo + ':' + x.vinculo_id)));
@@ -392,12 +425,18 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
     carregar();
   };
 
-  const entradas = lancs.filter(l => l.valor > 0).reduce((s, l) => s + Number(l.valor), 0);
-  const saidas = lancs.filter(l => l.valor < 0).reduce((s, l) => s + Number(l.valor), 0);
-  const pendentes = lancs.filter(l => l.status === 'pendente');
-  const resolvidos = lancs.length - pendentes.length;
+  // a empresa de cada lançamento vem da conta cadastrada dele; os números do topo e a lista seguem o filtro de empresa
+  const empresaDaConta = useMemo(() => new Map(contasCad.map(c => [c.id, c.empresa])), [contasCad]);
+  const empresaDoLanc = (l: Livre): string => (l.conta_id ? empresaDaConta.get(l.conta_id) || '' : '');
+  const lancsDoMes = lancs;
+  const semEmpresa = lancsDoMes.filter(l => !empresaDoLanc(l)).length;
+  const lancsDaEmpresa = lancsDoMes.filter(l => passaNoFiltroDeEmpresa(empresaDoLanc(l), empresa));
+  const entradas = lancsDaEmpresa.filter(l => l.valor > 0).reduce((s, l) => s + Number(l.valor), 0);
+  const saidas = lancsDaEmpresa.filter(l => l.valor < 0).reduce((s, l) => s + Number(l.valor), 0);
+  const pendentes = lancsDaEmpresa.filter(l => l.status === 'pendente');
+  const resolvidos = lancsDaEmpresa.length - pendentes.length;
   const nomeCentro = (id: string) => { const c = centros.find((x) => x.id === id); return c ? `${c.codigo} — ${c.nome}` : ''; };
-  const lista = lancs.filter(l => (!status || l.status === status) && (!busca.trim() || combinaBusca(`${l.descricao} ${l.documento || ''} ${l.valor} ${l.vinculo_descricao || ''}`, busca)));
+  const lista = lancsDaEmpresa.filter(l => (!status || l.status === status) && (!busca.trim() || combinaBusca(`${l.descricao} ${l.documento || ''} ${l.valor} ${l.vinculo_descricao || ''}`, busca)));
   const anos = Array.from({ length: 4 }, (_, i) => String(hoje.getFullYear() - i));
 
   return (
@@ -408,7 +447,7 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
         <Kpi rotulo="Saídas" valor={brl(Math.abs(saidas))} tom="erro" />
         <Kpi rotulo="Resultado do mês" valor={brl(entradas + saidas)} tom={entradas + saidas >= 0 ? 'marca' : 'erro'} />
         <Kpi rotulo="Pendentes" valor={String(pendentes.length)} tom="atencao" sub={erroLista ? 'leitura falhou' : pendentes.length ? brl(pendentes.reduce((s, l) => s + Math.abs(Number(l.valor)), 0)) + ' a conciliar' : 'tudo conciliado'} />
-        <Kpi rotulo="Conciliados" valor={lancs.length ? `${Math.round(resolvidos / lancs.length * 100)}%` : '—'} tom="info" sub={`${resolvidos} de ${lancs.length}`} />
+        <Kpi rotulo="Conciliados" valor={lancsDaEmpresa.length ? `${Math.round(resolvidos / lancsDaEmpresa.length * 100)}%` : '—'} tom="info" sub={`${resolvidos} de ${lancsDaEmpresa.length}`} />
       </div>
 
       <div className="sec-card">
@@ -421,10 +460,14 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
           <select className="acn-input acn-select-mini" value={ano} onChange={e => setAno(e.target.value)} aria-label="Ano">
             {anos.map(a => <option key={a} value={a}>{a}</option>)}
           </select>
+          <select className="acn-input acn-select-mini" value={empresa} onChange={e => setEmpresa(filtroDeEmpresaValido(e.target.value) ? e.target.value : TODAS_AS_EMPRESAS)} aria-label="Empresa">
+            {OPCOES_DO_FILTRO_DE_EMPRESA.map(o => <option key={o.id} value={o.id}>{o.id === TODAS_AS_EMPRESAS ? 'Todas as empresas' : o.rotulo}</option>)}
+          </select>
           <select className="acn-input acn-select-mini" value={conta} onChange={e => setConta(e.target.value)} aria-label="Conta">
             <option value="">Todas as contas</option>
-            {contas.map(c => <option key={c} value={c}>{c}</option>)}
+            {[...new Set([...contasCad.map(c => c.apelido), ...contas])].map(c => <option key={c} value={c}>{c}</option>)}
           </select>
+          <Botao onClick={() => setVerContas(true)}>Contas bancárias</Botao>
           <select className="acn-input acn-select-mini" value={status} onChange={e => setStatus(e.target.value)} aria-label="Situação">
             <option value="pendente">Pendentes</option>
             <option value="conciliado">Conciliados</option>
@@ -438,6 +481,8 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
         <div className="sec-body">
           {erroLista && <Faixa tom="erro">{erroLista}</Faixa>}
           {erroApoio && <Faixa tom="erro">{erroApoio}</Faixa>}
+          {erroContasCad && <Faixa tom="erro">{erroContasCad}</Faixa>}
+          {!erroLista && semEmpresa > 0 && <Faixa tom="atencao">{semEmpresa} lançamento(s) deste mês não dizem de qual empresa são (importados sem conta cadastrada): só aparecem em "Todas as empresas" e não entram no total da ACN nem da DETECH.</Faixa>}
           {carregando ? <div className="acn-empty">Carregando...</div> : lista.length === 0 ? (
             erroLista ? null : <div className="acn-empty">
               {lancs.length === 0 ? 'Nenhum lançamento neste mês. Importe o extrato do banco (OFX ou CSV).' : 'Nada nesta situação.'}
@@ -454,7 +499,7 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
                         <td className="acn-conc-descricao">
                           <div className="acn-duas">
                             <span>{l.descricao || '—'}</span>
-                            <small>{l.conta}{l.documento ? ` · doc ${l.documento}` : ''}</small>
+                            <small>{l.conta}{empresaDoLanc(l) ? ` · ${empresaDoLanc(l)}` : ''}{l.documento ? ` · doc ${l.documento}` : ''}</small>
                           </div>
                         </td>
                         <td className="acn-dir acn-nowrap acn-num"><span className={l.valor >= 0 ? 'acn-txt-ok' : 'acn-txt-erro'}>{brl(l.valor)}</span></td>
@@ -501,9 +546,11 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
       </div>
 
       {importar && (
-        <ModalImportar currentUser={currentUser} contaPadrao={conta || contas[0] || ''} onClose={() => setImportar(false)}
+        <ModalImportar currentUser={currentUser} contas={contasCad} contaPadrao={contasCad.find(c => c.apelido === conta)?.id || ''} onClose={() => setImportar(false)} aoAbrirContas={() => setVerContas(true)}
           onImportado={(c: string) => { setImportar(false); setConta(c); setStatus('pendente'); carregar(); }} />
       )}
+      {/* depois da janela de importar, de propósito: aberta por ela, fica por cima */}
+      {verContas && <ModalContasBancarias currentUser={currentUser} onClose={() => setVerContas(false)} aoMudar={() => { void carregar(); }} />}
     </div>
   );
 }

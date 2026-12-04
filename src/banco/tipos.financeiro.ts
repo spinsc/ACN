@@ -152,6 +152,7 @@ export type Database = {
       }
       centro_custo_despesas: {
         Row: {
+          empresa: string | null
           categoria_id: string | null
           centro_custo_id: string
           competencia: string | null
@@ -175,6 +176,7 @@ export type Database = {
           valor_total_negociado: number | null
         }
         Insert: {
+          empresa?: string | null
           categoria_id?: string | null
           centro_custo_id: string
           competencia?: string | null
@@ -198,6 +200,7 @@ export type Database = {
           valor_total_negociado?: number | null
         }
         Update: {
+          empresa?: string | null
           categoria_id?: string | null
           centro_custo_id?: string
           competencia?: string | null
@@ -298,6 +301,7 @@ export type Database = {
       }
       centro_custo_recorrencias: {
         Row: {
+          empresa: string | null
           ativo: boolean
           categoria_id: string | null
           centro_custo_id: string | null
@@ -316,6 +320,7 @@ export type Database = {
           valor: number
         }
         Insert: {
+          empresa?: string | null
           ativo?: boolean
           categoria_id?: string | null
           centro_custo_id?: string | null
@@ -334,6 +339,7 @@ export type Database = {
           valor: number
         }
         Update: {
+          empresa?: string | null
           ativo?: boolean
           categoria_id?: string | null
           centro_custo_id?: string | null
@@ -548,6 +554,7 @@ export type Database = {
       }
       conciliacao_extratos: {
         Row: {
+          conta_id: string | null
           arquivo_nome: string | null
           conta: string
           formato: string | null
@@ -561,6 +568,7 @@ export type Database = {
           saldo_final: number | null
         }
         Insert: {
+          conta_id?: string | null
           arquivo_nome?: string | null
           conta: string
           formato?: string | null
@@ -574,6 +582,7 @@ export type Database = {
           saldo_final?: number | null
         }
         Update: {
+          conta_id?: string | null
           arquivo_nome?: string | null
           conta?: string
           formato?: string | null
@@ -590,6 +599,7 @@ export type Database = {
       }
       conciliacao_lancamentos: {
         Row: {
+          conta_id: string | null
           centro_custo_id: string | null
           chave: string
           conciliado_em: string | null
@@ -610,6 +620,7 @@ export type Database = {
           vinculo_tipo: string | null
         }
         Insert: {
+          conta_id?: string | null
           centro_custo_id?: string | null
           chave: string
           conciliado_em?: string | null
@@ -630,6 +641,7 @@ export type Database = {
           vinculo_tipo?: string | null
         }
         Update: {
+          conta_id?: string | null
           centro_custo_id?: string | null
           chave?: string
           conciliado_em?: string | null
@@ -693,6 +705,60 @@ export type Database = {
           chave?: string
           descricao?: string | null
           valor?: string
+        }
+        Relationships: []
+      }
+      contas_bancarias: {
+        Row: {
+          agencia: string | null
+          apelido: string
+          ativo: boolean
+          atualizado_em: string
+          atualizado_por_id: string | null
+          banco_codigo: string | null
+          banco_nome: string
+          chave_pix: string | null
+          conta: string | null
+          criado_em: string
+          criado_por_id: string | null
+          empresa: string
+          id: string
+          observacao: string | null
+          tipo: string
+        }
+        Insert: {
+          agencia?: string | null
+          apelido: string
+          ativo?: boolean
+          atualizado_em?: string
+          atualizado_por_id?: string | null
+          banco_codigo?: string | null
+          banco_nome: string
+          chave_pix?: string | null
+          conta?: string | null
+          criado_em?: string
+          criado_por_id?: string | null
+          empresa: string
+          id?: string
+          observacao?: string | null
+          tipo?: string
+        }
+        Update: {
+          agencia?: string | null
+          apelido?: string
+          ativo?: boolean
+          atualizado_em?: string
+          atualizado_por_id?: string | null
+          banco_codigo?: string | null
+          banco_nome?: string
+          chave_pix?: string | null
+          conta?: string | null
+          criado_em?: string
+          criado_por_id?: string | null
+          empresa?: string
+          id?: string
+          observacao?: string | null
+          tipo?: string
         }
         Relationships: []
       }
@@ -934,6 +1000,7 @@ export type Database = {
       }
       oples: {
         Row: {
+          faturamento_empresa_servico: string | null
           almox_falta_material: string | null
           almox_observacoes: string | null
           almox_tem_pendencia: boolean | null
@@ -1196,6 +1263,7 @@ export type Database = {
           vendedor_pessoa_id: string | null
         }
         Insert: {
+          faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
           almox_observacoes?: string | null
           almox_tem_pendencia?: boolean | null
@@ -1458,6 +1526,7 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
+          faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
           almox_observacoes?: string | null
           almox_tem_pendencia?: boolean | null
@@ -1780,6 +1849,7 @@ export type Database = {
       }
       pcp_pedidos_compra: {
         Row: {
+          empresa: string | null
           alerta_entrega_mencionado_em: string | null
 
           motivo_devolucao: string | null
@@ -1850,6 +1920,7 @@ export type Database = {
           vinculo_tipo: string | null
         }
         Insert: {
+          empresa?: string | null
           alerta_entrega_mencionado_em?: string | null
 
           motivo_devolucao?: string | null
@@ -1920,6 +1991,7 @@ export type Database = {
           vinculo_tipo?: string | null
         }
         Update: {
+          empresa?: string | null
           alerta_entrega_mencionado_em?: string | null
 
           motivo_devolucao?: string | null
@@ -2077,6 +2149,7 @@ export type Database = {
       }
       viagens: {
         Row: {
+          verba_empresa: string | null
           atualizado_em: string
           atualizado_por_nome: string | null
           atualizado_por_nome_pessoa_id: string | null
@@ -2127,6 +2200,7 @@ export type Database = {
           vinculos: any
         }
         Insert: {
+          verba_empresa?: string | null
           atualizado_em?: string
           atualizado_por_nome?: string | null
           atualizado_por_nome_pessoa_id?: string | null
@@ -2177,6 +2251,7 @@ export type Database = {
           vinculos?: any
         }
         Update: {
+          verba_empresa?: string | null
           atualizado_em?: string
           atualizado_por_nome?: string | null
           atualizado_por_nome_pessoa_id?: string | null

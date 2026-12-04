@@ -117,3 +117,66 @@ export function separarPorEmpresa<T>(lista: readonly T[], textoDaEmpresa: (item:
   }
   return { porEmpresa, semEmpresa };
 }
+
+// ── A empresa dona de um DOCUMENTO (04/12/2026: pedido de compra, pagamento, despesa, verba de viagem, conta bancária) ───────────────────────────────
+// Regra: ninguém digita a empresa que o documento já diz; onde a decisão nasce (a compra, o pagamento) a pessoa escolhe, e NUNCA há padrão calado.
+
+/** A empresa sugerida para um documento: a que ele já guarda; senão a da OP ligada (pelo texto de faturamento ou pela letra do número). Sem pista = `null` (a pessoa escolhe). */
+export function empresaSugerida(doc: { empresa?: unknown; faturamento_empresa?: unknown; opl?: unknown } | null | undefined): CodigoDeEmpresa | null {
+  if (!doc) return null;
+  return codigoDaEmpresa(doc.empresa) ?? codigoDaEmpresa(doc.faturamento_empresa) ?? empresaDaLetraDaOp(doc.opl);
+}
+
+/** O que dizer quando a empresa obrigatória não foi escolhida (`null` = está certa). `oQue` completa a frase: "que compra", "que paga". */
+export function erroDaEmpresaObrigatoria(valor: unknown, oQue: string): string | null {
+  return CODIGOS_DE_EMPRESA.includes(valor as CodigoDeEmpresa) ? null : `Escolha a empresa ${oQue}: ACN ou DETECH.`;
+}
+
+/** O valor escolhido na tela como código para gravar (`null` quando não é um código: nunca vira ACN). */
+export function empresaParaGravar(valor: unknown): CodigoDeEmpresa | null {
+  return CODIGOS_DE_EMPRESA.includes(valor as CodigoDeEmpresa) ? (valor as CodigoDeEmpresa) : null;
+}
+
+/** O perfil da empresa, como vem de `fiscal_emitentes` (só o que um impresso usa). */
+export type PerfilDaEmpresa = {
+  codigo?: string | null; razao_social?: string | null; nome_fantasia?: string | null; cnpj?: string | null; inscricao_estadual?: string | null;
+  logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; uf?: string | null; cep?: string | null;
+  telefone?: string | null; email_fiscal?: string | null;
+};
+
+/** 14 dígitos viram 00.000.000/0000-00; o resto volta como veio (nunca se inventa dígito). */
+export function formatarCnpj(v: unknown): string {
+  const d = soDigitos(v);
+  return d.length === 14 ? `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}` : String(v ?? '').trim();
+}
+
+/** O perfil da empresa de código `codigo` na lista lida do banco (`null` se não está lá: o impresso sai sem os dados, nunca com os da outra). */
+export function perfilDaEmpresa(codigo: unknown, perfis: readonly PerfilDaEmpresa[] | null | undefined): PerfilDaEmpresa | null {
+  const c = codigoDaEmpresa(codigo);
+  if (!c || !perfis) return null;
+  return perfis.find(p => codigoDaEmpresa(p.codigo) === c) || null;
+}
+
+/**
+ * As linhas da empresa para o cabeçalho de um impresso que sai para fora (ordem de compra, contrato): razão social, CNPJ e inscrição, endereço, contato.
+ * Só entra o que o perfil tem; campo vazio some (não vira "—" nem dado da outra empresa). Sem perfil devolve lista vazia.
+ */
+export function linhasDoPerfil(perfil: PerfilDaEmpresa | null | undefined): string[] {
+  if (!perfil) return [];
+  const t = (v: unknown): string => String(v ?? '').trim();
+  const linhas: string[] = [];
+  const nome = t(perfil.razao_social) || t(perfil.nome_fantasia);
+  if (nome) linhas.push(nome);
+  const fiscal = [t(perfil.cnpj) ? `CNPJ ${formatarCnpj(perfil.cnpj)}` : '', t(perfil.inscricao_estadual) ? `IE ${t(perfil.inscricao_estadual)}` : ''].filter(Boolean).join(' · ');
+  if (fiscal) linhas.push(fiscal);
+  const rua = [t(perfil.logradouro), t(perfil.numero)].filter(Boolean).join(', ');
+  const endereco = [rua, t(perfil.complemento), t(perfil.bairro)].filter(Boolean).join(' · ');
+  if (endereco) linhas.push(endereco);
+  const cidade = [t(perfil.cidade), t(perfil.uf)].filter(Boolean).join('/');
+  const cep = soDigitos(perfil.cep);
+  const local = [cidade, cep.length === 8 ? `CEP ${cep.slice(0, 5)}-${cep.slice(5)}` : ''].filter(Boolean).join(' · ');
+  if (local) linhas.push(local);
+  const contato = [t(perfil.telefone), t(perfil.email_fiscal)].filter(Boolean).join(' · ');
+  if (contato) linhas.push(contato);
+  return linhas;
+}

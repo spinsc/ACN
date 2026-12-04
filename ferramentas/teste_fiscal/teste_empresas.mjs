@@ -97,4 +97,59 @@ t('separar por empresa: cada uma com o seu, e o que não diz UMA empresa fica à
   assert.deepEqual(r.semEmpresa.map(x => x.v), [3, 4, 6]);
 });
 
+// ── a empresa dona de um documento (04/12/2026: compra, pagamento, despesa, verba, conta bancária) ──
+t('empresa sugerida: a que o documento já diz; senão a que fatura a OP; senão a letra do número; sem pista, nada', () => {
+  assert.equal(E.empresaSugerida({ empresa: 'DETECH', opl: 'A1234.2611' }), 'DETECH');
+  assert.equal(E.empresaSugerida({ faturamento_empresa: 'Detech', opl: 'A1234.2611' }), 'DETECH');
+  assert.equal(E.empresaSugerida({ opl: 'D0793.2610' }), 'DETECH');
+  assert.equal(E.empresaSugerida({ opl: 'A1562.2610/03' }), 'ACN');
+  assert.equal(E.empresaSugerida({ opl: '1583.2608' }), null);
+  assert.equal(E.empresaSugerida({}), null);
+  assert.equal(E.empresaSugerida(null), null);
+});
+t('empresa sugerida: o documento das duas não sugere nenhuma (cai na pista seguinte, nunca na primeira da lista)', () => {
+  assert.equal(E.empresaSugerida({ empresa: 'ACN e Detech' }), null);
+  assert.equal(E.empresaSugerida({ faturamento_empresa: 'ACN e Detech', opl: 'D0001.2612' }), 'DETECH');
+});
+t('empresa obrigatória: só o código vale; vazio, texto antigo e desconhecido são recusados com a frase do que falta', () => {
+  assert.equal(E.erroDaEmpresaObrigatoria('ACN', 'que compra'), null);
+  assert.equal(E.erroDaEmpresaObrigatoria('DETECH', 'que compra'), null);
+  for (const ruim of [null, undefined, '', 'Detech', 'acn', 'ACN e Detech', 'OUTRA']) assert.equal(E.erroDaEmpresaObrigatoria(ruim, 'que compra'), 'Escolha a empresa que compra: ACN ou DETECH.');
+  assert.match(E.erroDaEmpresaObrigatoria('', 'que paga'), /que paga/);
+});
+t('empresa para gravar: o código ou nulo, nunca ACN por padrão', () => {
+  assert.equal(E.empresaParaGravar('DETECH'), 'DETECH');
+  assert.equal(E.empresaParaGravar('ACN'), 'ACN');
+  for (const ruim of [null, undefined, '', 'Detech', 'x']) assert.equal(E.empresaParaGravar(ruim), null);
+});
+t('CNPJ formatado só com 14 dígitos; o resto volta como veio', () => {
+  assert.equal(E.formatarCnpj('12345678000190'), '12.345.678/0001-90');
+  assert.equal(E.formatarCnpj('12.345.678/0001-90'), '12.345.678/0001-90');
+  assert.equal(E.formatarCnpj('1234'), '1234');
+  assert.equal(E.formatarCnpj(null), '');
+});
+const PERFIS = [
+  { codigo: 'ACN', razao_social: 'Empresa Alfa Inventada Ltda', cnpj: '11222333000144', inscricao_estadual: '250000001', logradouro: 'Rua Um', numero: '10', bairro: 'Centro', cidade: 'Palhoça', uf: 'SC', cep: '88130000', telefone: '(48) 3000-0000', email_fiscal: 'fiscal@alfa.invalid' },
+  { codigo: 'DETECH', razao_social: '', nome_fantasia: 'Beta Inventada', cnpj: '55666777000188' },
+];
+t('perfil da empresa: acha pelo código (em qualquer grafia) e não devolve o da outra', () => {
+  assert.equal(E.perfilDaEmpresa('DETECH', PERFIS).cnpj, '55666777000188');
+  assert.equal(E.perfilDaEmpresa('Detech', PERFIS).cnpj, '55666777000188');
+  assert.equal(E.perfilDaEmpresa('ACN', PERFIS).cnpj, '11222333000144');
+  assert.equal(E.perfilDaEmpresa('', PERFIS), null);
+  assert.equal(E.perfilDaEmpresa('ACN e Detech', PERFIS), null);
+  assert.equal(E.perfilDaEmpresa('ACN', [PERFIS[1]]), null);
+  assert.equal(E.perfilDaEmpresa('ACN', null), null);
+});
+t('linhas do impresso: razão social, CNPJ e inscrição, endereço, cidade e CEP, contato', () => {
+  assert.deepEqual(E.linhasDoPerfil(PERFIS[0]), [
+    'Empresa Alfa Inventada Ltda', 'CNPJ 11.222.333/0001-44 · IE 250000001', 'Rua Um, 10 · Centro', 'Palhoça/SC · CEP 88130-000', '(48) 3000-0000 · fiscal@alfa.invalid',
+  ]);
+});
+t('linhas do impresso: campo vazio some (não vira traço), o nome fantasia vale sem razão social, e sem perfil não há linha', () => {
+  assert.deepEqual(E.linhasDoPerfil(PERFIS[1]), ['Beta Inventada', 'CNPJ 55.666.777/0001-88']);
+  assert.deepEqual(E.linhasDoPerfil(null), []);
+  assert.deepEqual(E.linhasDoPerfil({}), []);
+});
+
 console.log(`${n} conferências passaram.`);

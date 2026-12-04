@@ -133,7 +133,7 @@ Estes passos aparecem em dois lugares: no menu **⋯** do cartão (os de voltar 
 - Nasce **um cartão na coluna Solicitado** do quadro **Pagamentos de terceiros** do Financeiro (não é mais uma demanda avulsa), já preenchido, com a nota fiscal e os outros arquivos.
 - **O valor nunca vem da tela:** o banco **soma os valores finais gravados** dos serviços do pedido.
 - **Um pedido por visita ou por ordem, de um prestador só.** Os carros de uma mesma visita entram juntos.
-- O serviço ganha o selo **Pagamento pedido**. O Financeiro leva o cartão por **Solicitado → Em análise → Programado → Pago**; quando ele chega a **Pago**, o serviço vira **Pago** sozinho em Serviços de terceiros, sem ninguém avisar. Se o Financeiro **devolver** o pedido (com o motivo, que fica no cartão) ou você **cancelá-lo**, o serviço **volta a "A pagar"** e dá para pedir de novo (corrija o que o motivo pediu).
+- O serviço ganha o selo **Pagamento pedido**. O Financeiro leva o cartão por **Solicitado → Em análise → Programado → Pago**; quando ele chega a **Pago**, o serviço vira **Pago** sozinho em Serviços de terceiros, sem ninguém avisar. Ao **programar** ou **pagar**, o Financeiro diz **qual empresa paga** (ACN ou DETECH), e o cartão passa a mostrar o selo dela. Se o Financeiro **devolver** o pedido (com o motivo, que fica no cartão) ou você **cancelá-lo**, o serviço **volta a "A pagar"** e dá para pedir de novo (corrija o que o motivo pediu).
 
 > **Atenção:** se o sistema **não conseguir ler** a situação do cartão no Financeiro, o selo vira o neutro **Pagamento pedido, situação não lida**. Ele **nunca** diz "a pagar" nem "pago" no escuro: a próxima leitura que der certo mostra a verdade.
 

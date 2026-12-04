@@ -18,7 +18,7 @@ const confere = (nome, cond, detalhe) => { total++; if (cond) console.log('ok   
       if (!base) return { status: 400, body: { message: 'cartão não lido', code: 'TP001' } };
       if (base.status !== a.p_de) return { status: 400, body: { message: 'Alguém mexeu neste pagamento antes de você: ele está em "' + base.status + '".', code: 'TP002' } };
       const d = a.p_dados || {};
-      return { body: { ...base, status: a.p_para, status_desde: new Date().toISOString(), programado_para: d.programado_para || base.programado_para, pago_em: a.p_para === 'pago' ? (d.pago_em || null) : null, pago_por: a.p_para === 'pago' ? 'ZZTESTE' : null, motivo_retorno: d.motivo || base.motivo_retorno } };
+      return { body: { ...base, status: a.p_para, status_desde: new Date().toISOString(), programado_para: d.programado_para || base.programado_para, empresa: d.empresa || base.empresa || null, pago_em: a.p_para === 'pago' ? (d.pago_em || null) : null, pago_por: a.p_para === 'pago' ? 'ZZTESTE' : null, motivo_retorno: d.motivo || base.motivo_retorno } };
     },
   });
   page.on('response', async r => {
@@ -63,11 +63,12 @@ const confere = (nome, cond, detalhe) => { total++; if (cond) console.log('ok   
     await page.waitForSelector('.acn-pgt-jan-passo', { timeout: 10000 });
     const passoPago = await page.evaluate(() => ({ titulo: document.querySelector('.acn-pgt-jan-passo .modal-title').innerText, data: document.querySelector('#pgt-pago').value }));
     confere('o passo "Marcar como pago" pede o dia (padrão hoje) e o comprovante opcional', /Marcar como pago/.test(passoPago.titulo) && /^\d{4}-\d{2}-\d{2}$/.test(passoPago.data), JSON.stringify(passoPago));
+    await page.evaluate(() => { const e = document.querySelector('.acn-pgt-jan-passo [data-escolha-empresa]'); [...e.querySelectorAll('button')].find(b => b.innerText.trim() === 'DETECH').click(); });   // 04/12/2026: programar e pagar pedem quem paga
     await page.evaluate(() => [...document.querySelectorAll('.acn-pgt-jan-passo .acn-modal-rodape button')].find(b => /Confirmar o pagamento/.test(b.innerText)).click());
     await espera(1500);
     const g1 = gravacoes.filter(g => /terceiros_pagamento_mover/.test(g.url));
     const corpo1 = g1.length ? JSON.parse(g1[g1.length - 1].corpo) : null;
-    confere('a gravação saiu pela função do banco, com a coluna de ONDE estava e para onde vai', !!corpo1 && corpo1.p_id === id1 && corpo1.p_de === 'solicitado' && corpo1.p_para === 'pago' && !!corpo1.p_dados.pago_em, JSON.stringify(corpo1));
+    confere('a gravação saiu pela função do banco, com a coluna de ONDE estava e para onde vai', !!corpo1 && corpo1.p_id === id1 && corpo1.p_de === 'solicitado' && corpo1.p_para === 'pago' && !!corpo1.p_dados.pago_em && corpo1.p_dados.empresa === 'DETECH', JSON.stringify(corpo1));
     const naColuna = await page.evaluate(i => { const c = document.querySelector(`.acn-terc-card[data-pagamento="${i}"]`); return c ? c.closest('.acn-terc-col').getAttribute('data-coluna') : null; }, id1);
     confere('depois do que o banco confirmou, o cartão está na coluna Pago', naColuna === 'pago', String(naColuna));
     await page.screenshot({ path: path.join(SAIDA, 'pagamentos_pago.png') });
@@ -92,6 +93,7 @@ const confere = (nome, cond, detalhe) => { total++; if (cond) console.log('ok   
     const erroProg = await page.evaluate(() => (document.querySelector('.acn-pgt-jan-passo .acn-faixa') || {}).innerText || '');
     confere('arrastar para Programado abre o passo e sem o dia não grava', /em que dia/.test(erroProg), erroProg);
     await page.evaluate(() => { const i = document.querySelector('#pgt-prog'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, '2030-01-15'); i.dispatchEvent(new Event('input', { bubbles: true })); });
+    await page.evaluate(() => { const e = document.querySelector('.acn-pgt-jan-passo [data-escolha-empresa]'); [...e.querySelectorAll('button')].find(b => b.innerText.trim() === 'ACN').click(); });   // 04/12/2026: programar e pagar pedem quem paga
     await page.evaluate(() => [...document.querySelectorAll('.acn-pgt-jan-passo .acn-modal-rodape button')].find(b => b.innerText.trim() === 'Programar').click());
     await espera(1500);
     const noProg = await page.evaluate(i => { const c = document.querySelector(`.acn-terc-card[data-pagamento="${i}"]`); return c ? c.closest('.acn-terc-col').getAttribute('data-coluna') : null; }, id2);

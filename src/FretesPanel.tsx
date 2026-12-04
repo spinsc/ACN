@@ -38,6 +38,7 @@ import type { ContextoDoFrete, FiltroDoQuadro, NivelPendente, SituacaoDoFrete } 
 import { EtapasDoFrete, ListaDeFretes, QuadroDeFretes, ResumoDosFretes, TagDoSentido } from './FretesQuadroTela';
 import { NovoFreteModal } from './FretesNovo';
 import type { UsuarioLogado } from './UsuarioLogado';
+import { codigoDaEmpresa, rotuloDaEmpresa } from './Empresas';
 import type { Opl } from './OpTipo';
 import './terceiros.css';
 import './fretes.css';
@@ -318,7 +319,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
     setNovaPrevista(null);
     if (f.vinculo_tipo === 'op_os' && f.vinculo_id) {
       setClientesDaOp([]); setErroDadosDaOp(''); setDocDigitado('');
-      supabase.from('oples').select('id,opl,frete_responsavel,status_geral,cliente_id,cliente_nome,cliente_documento,cnpj_faturamento,responsavel_comercial,vendedor,criado_por,criado_por_nome').eq('id', f.vinculo_id).maybeSingle().then(async ({ data, error }) => {
+      supabase.from('oples').select('id,opl,frete_responsavel,status_geral,cliente_id,cliente_nome,cliente_documento,cnpj_faturamento,faturamento_empresa,responsavel_comercial,vendedor,criado_por,criado_por_nome').eq('id', f.vinculo_id).maybeSingle().then(async ({ data, error }) => {
         if (error) { setErroDadosDaOp(`Não foi possível ler os dados da OP (${error.message}).`); return; }
         if (!data) { setOpDoFrete(null); return; }
         // o valor total da OP mora em outra tabela (quem não vê valores recebe nulo)
@@ -861,7 +862,10 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
   const passouPelaAprovacao = !m || m.valor_frete == null || alcadasFrete.some(a => Number(a.valor_minimo) <= Number(m.valor_frete || 0));
   const cancelarEFechar = async () => { if (m && await cancelarFrete(m)) fecharModalFrete(); };
   const faltaParaConfirmar = [!vencedoraId && 'escolher a transportadora vencedora', !justificativa.trim() && 'escrever a justificativa'].filter(Boolean).join(' e ');
-  const temDadosDoTransporte = !!m && !!(opDoFrete || m.cnpj_cpf_pagador || m.cep_origem || m.cep_destino || m.cnpj_cpf_remetente || m.cnpj_cpf_destinatario || m.valor_nota ||
+  // 04/12/2026 ("Uma operação, dois CNPJ"): o frete é de UM CNPJ, e ninguém o digita: o banco grava ao criar (pela OP, pela OS ou pela compra ligada). Frete anterior à regra
+  // mostra a empresa da OP ligada, lida na hora; sem pista, não mostra nada (nunca vira ACN).
+  const empresaDoFrete = m ? (codigoDaEmpresa(m.empresa) || codigoDaEmpresa(opDoFrete?.faturamento_empresa)) : null;
+  const temDadosDoTransporte = !!m && !!(opDoFrete || empresaDoFrete || m.cnpj_cpf_pagador || m.cep_origem || m.cep_destino || m.cnpj_cpf_remetente || m.cnpj_cpf_destinatario || m.valor_nota ||
     m.quantidade_volumes || m.peso_total || m.medida_altura || m.medida_largura || m.medida_comprimento || m.destino_endereco);
 
   return (
@@ -1031,6 +1035,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
 
               {temDadosDoTransporte && (
                 <div className="acn-quadro acn-dados-grade">
+                  {empresaDoFrete && <div data-frete-empresa={empresaDoFrete}><strong>Empresa do frete:</strong> {rotuloDaEmpresa(empresaDoFrete)} <span className="acn-fraco">({codigoDaEmpresa(m.empresa) ? 'gravada no frete' : 'a da OP ligada'})</span></div>}
                   {m.cnpj_cpf_pagador && <div><strong>Pagador:</strong> {m.cnpj_cpf_pagador}</div>}
                   {(m.cep_origem || m.cep_destino) && <div><strong>CEP:</strong> {m.cep_origem || '—'} → {m.cep_destino || '—'}</div>}
                   {/* endereço completo que o vendedor informou ao gerar a OP, copiado na embalagem (15/10/2026) */}

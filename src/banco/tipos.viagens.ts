@@ -18,6 +18,7 @@ export type Database = {
     Tables: {
       viagens: {
         Row: {
+          verba_empresa: string | null
           atualizado_em: string
           atualizado_por_nome: string | null
           atualizado_por_nome_pessoa_id: string | null
@@ -68,6 +69,7 @@ export type Database = {
           vinculos: any
         }
         Insert: {
+          verba_empresa?: string | null
           atualizado_em?: string
           atualizado_por_nome?: string | null
           atualizado_por_nome_pessoa_id?: string | null
@@ -118,6 +120,7 @@ export type Database = {
           vinculos?: any
         }
         Update: {
+          verba_empresa?: string | null
           atualizado_em?: string
           atualizado_por_nome?: string | null
           atualizado_por_nome_pessoa_id?: string | null

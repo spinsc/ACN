@@ -56,8 +56,12 @@
     "titulo": "Manual das Viagens",
     "descricao": "Passo a passo completo das Viagens, com fotos: o quadro, como montar o roteiro e o orçamento, a aprovação, o que cada setor preenche em Provisionamento (com a liberação da verba pelo Financeiro e a fila de Pendências), o aviso de saída próxima e de conflito, a ficha da equipe, a volta, o custo real com comprovantes, a Agenda, o relatório de Custos e a Frota com manutenção.",
     "ordem": 2,
-    "atualizadoEm": "2026-12-03",
+    "atualizadoEm": "2026-12-04",
     "mudancas": [
+      {
+        "data": "2026-12-04",
+        "texto": "A parte do Financeiro ganhou o campo \"Empresa que paga a verba\" (ACN ou DETECH): o Financeiro escolhe, salva a viagem e só então libera a verba; a pergunta de liberar e o histórico dizem a empresa. Viagem liberada antes desta data não muda. As fotos da parte do Financeiro foram refeitas."
+      },
       {
         "data": "2026-12-03",
         "texto": "A janela da viagem ganhou a caixa \"Atendimento do Telecom\" (logo depois de \"Ligada a\"): marcada, a viagem aparece na aba Campo do Telecom, mesmo sem OP nem OS (visita avulsa); duplicar a viagem leva a marca. As fotos do manual foram refeitas e já mostram a caixa."
@@ -111,8 +115,12 @@
     "titulo": "Manual dos Serviços de terceiros",
     "descricao": "Passo a passo completo dos Serviços de terceiros (película, plotagem, pintura, lavagem, funilaria, mecânica, corte e dobra e pintura eletrostática), com fotos: pedir o serviço de qualquer tela, o Quadro, a Agenda e a Lista, agendar, dar como realizado, o pedido de pagamento ao Financeiro, a saída da Vistoria de pátio, a ordem de serviço em lote da pintura eletrostática, o contrato impresso, o relatório do mês por prestador (com planilha e folha para imprimir), os cadastros de prestadores e tipos, quem recebe cada aviso, quem pode o quê e as dúvidas comuns.",
     "ordem": 3,
-    "atualizadoEm": "2026-12-02",
+    "atualizadoEm": "2026-12-04",
     "mudancas": [
+      {
+        "data": "2026-12-04",
+        "texto": "No quadro Pagamentos de terceiros do Financeiro, programar e pagar passaram a pedir a empresa que paga (ACN ou DETECH); o cartão mostra o selo da empresa e o quadro tem o filtro Todas, ACN, DETECH. Nada muda para quem pede o pagamento."
+      },
       {
         "data": "2026-12-02",
         "texto": "Permissões finas: em Admin → Usuários, o Admin pode dar a cada pessoa, uma por uma, agendar, dar como realizado, cancelar, alterar dados, pedir pagamento, ligar a saída da vistoria, mexer na ordem em lote, cadastrar prestadores, cadastrar tipos e editar o modelo do contrato. Valem para qualquer serviço e só somam ao que a pessoa já podia. Nova tabela na seção Quem pode o quê; sem fotos novas."

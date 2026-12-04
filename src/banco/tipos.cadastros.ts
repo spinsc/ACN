@@ -608,6 +608,7 @@ export type Database = {
       }
       oples: {
         Row: {
+          faturamento_empresa_servico: string | null
           almox_falta_material: string | null
           almox_observacoes: string | null
           almox_tem_pendencia: boolean | null
@@ -870,6 +871,7 @@ export type Database = {
           vendedor_pessoa_id: string | null
         }
         Insert: {
+          faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
           almox_observacoes?: string | null
           almox_tem_pendencia?: boolean | null
@@ -1132,6 +1134,7 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
+          faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
           almox_observacoes?: string | null
           almox_tem_pendencia?: boolean | null

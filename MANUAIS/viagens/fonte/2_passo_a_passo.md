@@ -145,13 +145,14 @@ Cada pessoa grava **só o grupo que pode editar**, e cada setor deixa uma linha 
 - **Verba total\*:** o dinheiro que a equipe vai levar. Digite o valor e **salve a viagem**.
 
 > **Dica:** todo campo de dinheiro das Viagens (verba, pedágio, diária do quarto, custo real, custo da manutenção…) mostra o valor já com o ponto dos milhares e a vírgula dos centavos enquanto você digita: escreva `4500` e ele mostra `4.500`; use a vírgula só para os centavos (`4500,50`). Só aceita números; ao sair do campo ele completa os centavos (`4.500,00`).
-- **Liberar verba:** com o valor salvo, clique em **Liberar verba** e confirme. O sistema guarda **quem liberou, quando e quanto**. A equipe só sai com a verba liberada.
+- **Empresa que paga a verba\*:** clique em **ACN** ou **DETECH**, o CNPJ de onde sai o dinheiro da viagem, e **salve a viagem**. Nenhuma vem marcada: é o Financeiro quem diz.
+- **Liberar verba:** com o valor e a empresa salvos, clique em **Liberar verba** e confirme (a pergunta diz o valor e a empresa que paga). O sistema guarda **quem liberou, quando, quanto e por qual empresa**. A equipe só sai com a verba liberada.
 - **Pedágio:** **Reembolso** (a equipe paga e depois pede o reembolso) ou **Convênio** (passa pela tag, sem pagar na cancela).
 - **Hotel:** nome, telefone, endereço e reserva/observações.
 
 ![Verba lançada e ainda não liberada: o botão Liberar verba](img/32-liberar-verba.jpg)
 
-A parte mostra sempre o estado da verba: **"Verba liberada por Fulano em dd/mm"** (verde) ou **"Verba ainda não liberada"** (vermelho, com o botão). Se o Financeiro **mudar o valor depois de liberar**, a liberação **deixa de valer sozinha**: o aviso passa a dizer **"A verba mudou depois de liberada"** e é preciso liberar de novo. Se houver alteração ainda não salva na viagem, o botão pede que você salve antes (a liberação vale o valor que está gravado).
+A parte mostra sempre o estado da verba: **"Verba liberada por Fulano em dd/mm"** (verde) ou **"Verba ainda não liberada"** (vermelho, com o botão). Se o Financeiro **mudar o valor depois de liberar**, a liberação **deixa de valer sozinha**: o aviso passa a dizer **"A verba mudou depois de liberada"** e é preciso liberar de novo. Se houver alteração ainda não salva na viagem, o botão pede que você salve antes (a liberação vale o valor que está gravado). **Sem a empresa que paga escolhida e salva, a verba não é liberada**: o sistema avisa e nada é gravado.
 
 > **Atenção:** a viagem **só pode sair para Andamento** com a **equipe, o veículo, o km de saída e a verba total liberada**. Hotel, pedágio, serviço e contrato **não travam** a saída.
 

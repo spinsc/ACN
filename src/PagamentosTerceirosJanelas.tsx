@@ -15,6 +15,9 @@ import {
 } from './PagamentosTerceiros';
 import type { AnexoDePagamento, DadosDoPasso, Pagamento, PedidoDoPasso, SituacaoDoCartao } from './PagamentosTerceiros';
 import type { UsuarioLogado } from './UsuarioLogado';
+import { codigoDaEmpresa, rotuloDaEmpresa } from './Empresas';
+import { EscolhaDeEmpresa } from './EscolhaDeEmpresa';
+import { passoPedeEmpresa } from './PagamentosTerceiros';
 
 const ROTULO_DO_TIPO = Object.fromEntries(TIPOS_DE_CUSTO.map(t => [t.id, t.rotulo]));
 const ROTULO_DA_FORMA = Object.fromEntries(FORMAS_DE_PAGAMENTO.map(t => [t.id, t.rotulo]));
@@ -29,7 +32,7 @@ export function ModalDoPasso({ pagamento, pede, para, hoje, onClose, aoConfirmar
   pagamento: Pagamento; pede: Exclude<PedidoDoPasso, 'nada'>; para: SituacaoDoCartao; hoje: string; onClose: () => void;
   aoConfirmar: (dados: Record<string, string>, comprovantes: File[]) => Promise<string | null>;   // devolve a frase do erro, ou null quando gravou (a tela de fora fecha a janela)
 }) {
-  const [d, setD] = useState<DadosDoPasso>({ programado_para: pagamento.programado_para || pagamento.vencimento || '', pago_em: hoje, motivo: '' });
+  const [d, setD] = useState<DadosDoPasso>({ programado_para: pagamento.programado_para || pagamento.vencimento || '', pago_em: hoje, motivo: '', empresa: codigoDaEmpresa(pagamento.empresa) });
   const [comprovantes, setComprovantes] = useState<File[]>([]);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -84,6 +87,12 @@ export function ModalDoPasso({ pagamento, pede, para, hoje, onClose, aoConfirmar
                 )}
               </div>
             </>
+          )}
+          {passoPedeEmpresa(pede) && (
+            <div className="acn-terc-campo">
+              <EscolhaDeEmpresa rotulo="Empresa que paga *" valor={d.empresa ?? null} onChange={v => setD(a => ({ ...a, empresa: v }))} desabilitado={ocupado}
+                ajuda="O CNPJ de quem sai o dinheiro: é para ele que o prestador emite a nota." />
+            </div>
           )}
           {(pede === 'devolver' || pede === 'reabrir') && (
             <div className="acn-terc-campo"><label className="acn-label" htmlFor="pgt-motivo">{pede === 'devolver' ? 'Motivo da devolução *' : 'Motivo de reabrir *'}</label>
@@ -171,6 +180,7 @@ export function ModalDoPagamento({ pagamento, anexosDaTela, hoje, verValor, curr
             <Linha rotulo="Vencimento">{dataBR(p.vencimento)}</Linha>
             {p.programado_para && <Linha rotulo="Programado para">{dataBR(p.programado_para)}</Linha>}
             {p.pago_em && <Linha rotulo="Pago em">{dataBR(p.pago_em)}{p.pago_por ? ` · ${p.pago_por}` : ''}</Linha>}
+            <Linha rotulo="Quem paga">{codigoDaEmpresa(p.empresa) ? rotuloDaEmpresa(p.empresa) : <span className="acn-fraco">Ainda não informado (pedido ao programar ou pagar)</span>}</Linha>
             <Linha rotulo="Forma">{ROTULO_DA_FORMA[p.forma] || p.forma}</Linha>
             <Linha rotulo="Tipo de custo">{ROTULO_DO_TIPO[p.tipo] || p.tipo}</Linha>
             <Linha rotulo="Dados para pagar">{p.dados_pagamento ? <>{p.dados_pagamento} <Botao pequeno variante="discreto" icone={mdiContentCopy} aria-label="Copiar os dados para pagar" onClick={() => void copiar(p.dados_pagamento || '', 'Dado para pagar')} /></> : <span className="acn-fraco">Não informados</span>}</Linha>

@@ -359,6 +359,7 @@ export type Database = {
       }
       oples: {
         Row: {
+          faturamento_empresa_servico: string | null
           almox_falta_material: string | null
           almox_observacoes: string | null
           almox_tem_pendencia: boolean | null
@@ -621,6 +622,7 @@ export type Database = {
           vendedor_pessoa_id: string | null
         }
         Insert: {
+          faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
           almox_observacoes?: string | null
           almox_tem_pendencia?: boolean | null
@@ -883,6 +885,7 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
+          faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
           almox_observacoes?: string | null
           almox_tem_pendencia?: boolean | null
@@ -1755,6 +1758,7 @@ export type Database = {
       }
       viagens: {
         Row: {
+          verba_empresa: string | null
           atualizado_em: string
           atualizado_por_nome: string | null
           atualizado_por_nome_pessoa_id: string | null
@@ -1805,6 +1809,7 @@ export type Database = {
           vinculos: any
         }
         Insert: {
+          verba_empresa?: string | null
           atualizado_em?: string
           atualizado_por_nome?: string | null
           atualizado_por_nome_pessoa_id?: string | null
@@ -1855,6 +1860,7 @@ export type Database = {
           vinculos?: any
         }
         Update: {
+          verba_empresa?: string | null
           atualizado_em?: string
           atualizado_por_nome?: string | null
           atualizado_por_nome_pessoa_id?: string | null

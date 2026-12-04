@@ -24,7 +24,7 @@ export const MAX_COPIAS = 30;
 /** Colunas da OP que a cópia leva: o que foi VENDIDO e configurado. */
 export const CAMPOS_COPIADOS_DA_OP = [
   // o que é a venda
-  'tipo_op', 'faturamento_empresa', 'tipo_projeto', 'origem_venda', 'fluxo_entrega', 'categoria_servico', 'is_demanda_direta_engenharia',
+  'tipo_op', 'faturamento_empresa', 'faturamento_empresa_servico', 'tipo_projeto', 'origem_venda', 'fluxo_entrega', 'categoria_servico', 'is_demanda_direta_engenharia',
   'cliente_nome', 'cliente_id', 'cliente_documento', 'cliente_final', 'responsavel_comercial', 'vendedor', 'canal_venda', 'edital', 'proposta', 'local_instalacao', 'centro_custo',
   'crm_oportunidade_id', 'licitacao_id',
   // entrega e frete (o destino é da venda, não do carro)

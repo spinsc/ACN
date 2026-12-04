@@ -22,6 +22,10 @@ import { situacaoDaDivisao, renumerarVencedoras, dividirPedido, listaAlteradaDep
 import { useCelular, SeletorEtapas, etapaInicial } from './Celular';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { Botao, MenuAcoes, Selo, Faixa, Chips, Abas, SelectBusca, type Familia } from './Interface';
+import { codigoDaEmpresa, empresaParaGravar, erroDaEmpresaObrigatoria, linhasDoPerfil, perfilDaEmpresa, rotuloDaEmpresa } from './Empresas';
+import type { CodigoDeEmpresa, PerfilDaEmpresa } from './Empresas';
+import { lerPerfisDasEmpresas } from './EmpresasDados';
+import { SeloDaEmpresa } from './EscolhaDeEmpresa';
 import { FornecedoresCompras, ModalFornecedor } from './FornecedoresCompras';
 import { lerFornecedores, type FornecedorCompras } from './ComprasFornecedores';
 import Icone from './Icone';
@@ -454,12 +458,22 @@ function htmlDaSolicitacao(p: PedidoCompra, linhas: unknown[]) {
   return html;
 }
 
+// 04/12/2026 ("Uma operação, dois CNPJ"): a ordem de compra sai com a razão social, o CNPJ e o endereço da empresa que COMPRA, lidos do perfil dela (fiscal_emitentes).
+// Pedido anterior à regra (sem empresa) imprime como sempre imprimiu. Se o perfil não puder ser lido, nada é impresso: papel que vai ao fornecedor não sai sem o comprador.
 export function imprimirOrdemCompra(p: PedidoCompra) {
   if (!p.numero_oc) return;
-  imprimirComEntregas(p, linhas => htmlDaOrdemDeCompra(p, linhas));
+  const janela = window.open('', '_blank', 'width=800,height=600');   // abre já, no clique: depois da espera o navegador bloquearia o popup
+  const lerDatas = temEntrega(p) ? lerEntregas([p.id]) : Promise.resolve({ linhas: [], erro: null });
+  const lerPerfis = codigoDaEmpresa(p.empresa) ? lerPerfisDasEmpresas() : Promise.resolve({ perfis: [], erro: null });
+  Promise.all([lerDatas, lerPerfis]).then(([datas, perfis]) => {
+    if (datas.erro) { janela?.close(); alert('Não foi possível ler a data de cada fornecedor (' + datas.erro + '). Nada foi impresso; tente de novo.'); return; }
+    if (perfis.erro) { janela?.close(); alert('Não foi possível ler os dados da empresa que compra (' + perfis.erro + '). Nada foi impresso; tente de novo.'); return; }
+    if (janela) { janela.document.write(htmlDaOrdemDeCompra(p, datas.linhas, perfilDaEmpresa(p.empresa, perfis.perfis))); janela.document.close(); }
+  });
 }
 
-function htmlDaOrdemDeCompra(p: PedidoCompra, linhas: unknown[]) {
+export function htmlDaOrdemDeCompra(p: PedidoCompra, linhas: unknown[], perfil: PerfilDaEmpresa | null = null) {
+  const comprador = linhasDoPerfil(perfil);
   const fmt = (v: unknown) => v
     ? new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' }).format(Number(v)) : '—';
   // data_prevista_recebimento é timestamptz: colar 'T00:00:00' num valor que já
@@ -475,11 +489,14 @@ function htmlDaOrdemDeCompra(p: PedidoCompra, linhas: unknown[]) {
       td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11px; }
       .badge { display:inline-block; padding:2px 8px; border-radius:4px; color:#fff; font-weight:bold; background:#7c3aed; }
       .footer { margin-top:30px; font-size:10px; color:#6b7280; }
+      .comprador { margin-top:12px; padding:10px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px; line-height:1.5; }
+      .comprador b { display:block; font-size:10px; text-transform:uppercase; letter-spacing:.04em; color:#475569; }
       @media print { button { display:none; } }
       ${CSS_ITENS}
     </style></head>
     <body>
       <h2>Ordem de Compra — <span class="badge">${esc(p.numero_oc)}</span></h2>
+      ${comprador.length ? `<div class="comprador" data-comprador><b>Comprador</b>${comprador.map(l => esc(l)).join('<br>')}</div>` : ''}
       <table>
         <tr><th>Campo</th><th>Informação</th></tr>
         <tr><td><b>Nº Pedido</b></td><td>${esc(p.numero_pedido) || '—'}</td></tr>
@@ -928,6 +945,7 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
             <Linha k="Quantidade" v={p.quantidade} />
             <Linha k="OP" v={p.opl} />
             <Linha k="Fornecedor" v={['Pendente', 'Em Andamento'].includes(p.status_compra ?? '') ? null : p.fornecedor} />
+            <Linha k="Empresa que compra" v={codigoDaEmpresa(p.empresa) ? rotuloDaEmpresa(p.empresa) : null} />
             {canVerValor && <Linha k="Valor da compra" v={p.valor_compra ? moeda(p.valor_compra) : null} />}
             <Linha k="Departamento" v={dep?.nome} />
             <Linha k="Como chega" v={ehColeta(p) ? 'Coleta pelo Compras' : null} />
@@ -1954,8 +1972,11 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   // (status_compra='Comprado'), gera número de OC (trigger) e cria a demanda de
   // acompanhamento — antes disso, o pedido fica em 'Aprovado' esperando essa
   // confirmação, mesmo que quem aprovou também tenha alçada pra isso.
-  const confirmarCompra = async (pedido: PedidoCompra, prazo?: string, qtdComprada?: number, itensComprados?: ItemDoPedido[] | null, forma: 'envio' | 'coleta' = 'envio', datasPorFornecedor?: DataDeFornecedor[]) => {
-    const upd: AtualizacaoDoPedido = { status_compra: 'Comprado' };
+  const confirmarCompra = async (pedido: PedidoCompra, prazo?: string, qtdComprada?: number, itensComprados?: ItemDoPedido[] | null, forma: 'envio' | 'coleta' = 'envio', datasPorFornecedor?: DataDeFornecedor[], empresa?: CodigoDeEmpresa) => {
+    // 04/12/2026 ("Uma operação, dois CNPJ"): a compra não fecha sem dizer QUEM COMPRA (o CNPJ da ordem de compra e da nota do fornecedor). A janela já barra; aqui é a trava de quem chama por outro caminho.
+    const quemCompra = empresaParaGravar(empresa);
+    if (!quemCompra) { alert(erroDaEmpresaObrigatoria(empresa, 'que compra') || 'Escolha a empresa que compra.'); return false; }
+    const upd: AtualizacaoDoPedido = { status_compra: 'Comprado', empresa: quemCompra };
     if (prazo) upd.data_prevista_recebimento = prazo;
     // 20/10/2026: o fornecedor envia ou o Compras coleta; na coleta a data é o dia da coleta e ela ainda não foi feita
     upd.forma_recebimento = forma;
@@ -1980,7 +2001,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     const difQtd = qtdComprada != null && Number(pedido.quantidade) !== qtdComprada
       ? `Pedido de ${pedido.quantidade}, comprado ${qtdComprada}.` : '';
     await registrarHistorico(pedido.id, { tipo: 'avanco', de: 'Aprovado', para: 'Comprado',
-      motivo: [difQtd, textoPrazo].filter(Boolean).join(' ') || null }, currentUser);
+      motivo: [`Comprado pela ${rotuloDaEmpresa(quemCompra)}.`, difQtd, textoPrazo].filter(Boolean).join(' ') || null }, currentUser);
     const erroDemanda = await criarDemandaComprasFinalizada(pedido.id);
     if (erroEntregas) alert('A compra foi confirmada, mas a data de cada fornecedor NÃO foi gravada (' + erroEntregas + '). O pedido ficou com a data mais distante para todos; ajuste cada fornecedor em "Alterar prazo de entrega".');
     if (erroDemanda) alert('A compra foi confirmada, mas a demanda de acompanhamento em "Compras — Demandas" NÃO foi criada: ' + erroDemanda + '\n\nAvise o Compras para abrir à mão.');   // 7.57
@@ -2460,6 +2481,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
               <span className="acn-mono acn-cmp-oc acn-prod-ic" title="Ordem de Compra">
                 <Icone path={mdiClipboardTextOutline} size={11} /> {p.numero_oc}
               </span>
+              {' '}<SeloDaEmpresa empresa={p.empresa} prefixo="Quem compra:" />
             </div>
           )}
         </td>

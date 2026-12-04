@@ -294,6 +294,7 @@ export function ModalLancarMedicao({ contrato, currentUser, onClose, onSaved }: 
     const { error } = await supabase.from('centro_custo_despesas').insert([{
       centro_custo_id: contrato.centro_custo_id, despesa_pai_id: contrato.id, valor: vNum,
       descricao: obs.trim() || (nParcelas ? `Parcela ${numeroDaParcela}/${nParcelas} — ${contrato.descricao || ''}` : `Medição — ${contrato.descricao || ''}`), data,
+      empresa: contrato.empresa || null,   // 04/12/2026: a parcela é do mesmo CNPJ do contrato (o contrato antigo não diz, e a parcela nasce sem empresa: nunca vira ACN)
       criado_por: currentUser?.email, criado_por_nome: currentUser?.nome || 'Sistema',
     }]);
     setSalvando(false);

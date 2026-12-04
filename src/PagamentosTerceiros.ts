@@ -5,6 +5,8 @@
 // Nota fiscal: opcional no pedido, e o cartão sem o ARQUIVO da nota leva o selo vermelho "Sem nota fiscal" (decidido em 02/12/2026; obrigar fica para quando o Financeiro pedir).
 import type { Database } from './banco/tipos.terceiros';
 import type { Familia } from './Interface';
+import { codigoDaEmpresa, empresaParaGravar, erroDaEmpresaObrigatoria, rotuloDaEmpresa } from './Empresas';
+import type { CodigoDeEmpresa } from './Empresas';
 
 export type Pagamento = Database['public']['Tables']['terceiros_pagamentos']['Row'];
 export type AnexoDePagamento = Database['public']['Tables']['terceiros_pagamento_anexos']['Row'];
@@ -68,7 +70,10 @@ export function passoAte(de: SituacaoDoCartao, para: SituacaoDoCartao): Passo {
 }
 
 // ═══ O QUE A TELA PEDE E CONFERE ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-export type DadosDoPasso = { programado_para?: string; pago_em?: string; motivo?: string };
+// 04/12/2026 ("Uma operação, dois CNPJ"): programar e pagar pedem QUEM PAGA (ACN ou DETECH). O título é de um CNPJ só, e sem padrão calado.
+export type DadosDoPasso = { programado_para?: string; pago_em?: string; motivo?: string; empresa?: CodigoDeEmpresa | null };
+/** O passo pede a empresa que paga? (programar e pagar; devolver e reabrir não) */
+export const passoPedeEmpresa = (pede: PedidoDoPasso): boolean => pede === 'programar' || pede === 'pagar';
 const dataValida = (iso: string): boolean => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return false;
@@ -88,6 +93,7 @@ export function erroDoPasso(pede: PedidoDoPasso, d: DadosDoPasso, hoje: string):
     if (!dataValida(dia)) return 'O dia do pagamento não é uma data válida.';
     if (dia > hoje) return 'O dia do pagamento não pode estar no futuro.';
   }
+  if (passoPedeEmpresa(pede)) { const e = erroDaEmpresaObrigatoria(d.empresa, 'que paga'); if (e) return e; }
   if ((pede === 'devolver' || pede === 'reabrir') && motivo.length < 5) return pede === 'devolver' ? 'Diga o motivo da devolução (pelo menos 5 letras): quem pediu vai ler.' : 'Diga o motivo de reabrir o pagamento (pelo menos 5 letras).';
   return null;
 }
@@ -96,6 +102,8 @@ export function dadosParaOBanco(pede: PedidoDoPasso, d: DadosDoPasso, hoje: stri
   const r: Record<string, string> = {};
   if (pede === 'programar' && d.programado_para) r.programado_para = d.programado_para;
   if (pede === 'pagar') r.pago_em = d.pago_em || hoje;
+  // a chave `empresa` só vai nos passos que a pedem: é ela que faz o banco exigir a empresa (terceiros_pagamento_mover, erro TP006)
+  if (passoPedeEmpresa(pede)) r.empresa = empresaParaGravar(d.empresa) || '';
   if ((pede === 'devolver' || pede === 'reabrir') && d.motivo) r.motivo = d.motivo.trim();
   return r;
 }
@@ -123,6 +131,9 @@ export function selosDoCartao(p: Pagamento, anexos: AnexoDePagamento[], hoje: st
   }
   const v = situacaoDoVencimento(p, hoje);
   if (v) r.push({ texto: v.texto, familia: v.familia });
+  // quem paga: o cartão programado ou pago antes da regra (sem empresa) leva o aviso, para o Financeiro completar ao marcar como pago; nunca vira ACN
+  if (codigoDaEmpresa(p.empresa)) r.push({ texto: rotuloDaEmpresa(p.empresa), familia: 'neutro', dica: `Quem paga: ${rotuloDaEmpresa(p.empresa)}` });
+  else if (p.status === 'programado') r.push({ texto: 'Sem empresa', familia: 'atencao', dica: 'Este pagamento foi programado antes de o sistema pedir quem paga (ACN ou DETECH). A empresa é pedida ao marcar como pago.' });
   if (p.status === 'programado' && p.programado_para) r.push({ texto: `Pagar em ${dataBR(p.programado_para)}`, familia: 'info' });
   if (p.status === 'pago' && p.pago_em) r.push({ texto: `Pago em ${dataBR(p.pago_em)}`, familia: 'ok' });
   return r;

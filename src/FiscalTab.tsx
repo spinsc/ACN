@@ -20,6 +20,7 @@ import { SeloFluxosDoLote } from './FluxoMistoTela';
 import { resolverDataDaNota, avisoDaDataRetroativa, textoDaDataNoHistorico, instanteDaNota, lerFechamentosAprovadosDoMes } from './DataDaNota';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
+import { codigoDaEmpresa, mesmaEmpresa, rotuloDaEmpresa } from './Empresas';
 import type { OrdemSac } from './SacTipos';
 import type { Database as BancoFis } from './banco/tipos.fiscal';
 
@@ -602,6 +603,10 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
               )}
               {prontidao.mapa.get(o.id) && <div><SeloDaProntidao p={prontidao.mapa.get(o.id)} onClick={() => setVerProntidao(o)} /></div>}
               {prontidao.mapa.get(o.id) && <div><SeloDoTipoDeNota op={o} catalogo={prontidao.catalogo} /></div>}
+              {/* 04/12/2026 ("Uma operação, dois CNPJ"): a nota de serviço desta OP sai por outro CNPJ (escolha da venda, na edição da OP) */}
+              {codigoDaEmpresa(o.faturamento_empresa_servico) && !mesmaEmpresa(o.faturamento_empresa_servico, o.faturamento_empresa) && (
+                <div><Selo familia="atencao" ponto={false} title="A nota de serviço (NFS-e) desta OP é emitida por outra empresa, não pela que fatura o material">NFS-e pela {rotuloDaEmpresa(o.faturamento_empresa_servico)}</Selo></div>
+              )}
             </td>
             <td><VeiculoOuEnvio o={o} /></td>
             <td><span className={'acn-num ' + ((o.quantidade||1)>1 ? 'acn-forte' : 'acn-fraco')}>{o.quantidade||1}</span></td>
@@ -714,6 +719,10 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
                       )}
                       {prontidao.mapa.get(o.id) && <div><SeloDaProntidao p={prontidao.mapa.get(o.id)} onClick={() => setVerProntidao(o)} /></div>}
               {prontidao.mapa.get(o.id) && <div><SeloDoTipoDeNota op={o} catalogo={prontidao.catalogo} /></div>}
+              {/* 04/12/2026 ("Uma operação, dois CNPJ"): a nota de serviço desta OP sai por outro CNPJ (escolha da venda, na edição da OP) */}
+              {codigoDaEmpresa(o.faturamento_empresa_servico) && !mesmaEmpresa(o.faturamento_empresa_servico, o.faturamento_empresa) && (
+                <div><Selo familia="atencao" ponto={false} title="A nota de serviço (NFS-e) desta OP é emitida por outra empresa, não pela que fatura o material">NFS-e pela {rotuloDaEmpresa(o.faturamento_empresa_servico)}</Selo></div>
+              )}
                     </td>
                     <td>
                       <VeiculoOuEnvio o={o} />

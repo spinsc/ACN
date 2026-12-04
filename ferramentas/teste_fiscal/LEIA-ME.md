@@ -60,6 +60,26 @@ node ferramentas/teste_fiscal/plantar_defeitos_empresas.cjs    # 18 defeitos pla
 
 O teste do banco é `supabase/sql/empresas_perfil_unico_teste.sql` (11 conferências, **só lê**): as mesmas contas nas funções `empresas_do_texto`, `empresa_codigo` e `empresa_do_cnpj`, e a conferência de que todo texto de empresa gravado hoje é entendido.
 
+### Os documentos que dizem a empresa (04/12/2026: quem compra, quem paga e a conta bancária)
+
+```powershell
+node ferramentas/teste_fiscal/teste_empresas.mjs                       # 22 conferências (as 14 de antes + a empresa sugerida, a obrigatória, o perfil e as linhas do impresso)
+node ferramentas/teste_fiscal/plantar_defeitos_empresas.cjs            # 35 defeitos plantados, todos pegos
+node ferramentas/teste_fiscal/teste_contas_bancarias.mjs               # 17 conferências das regras da conta bancária (empresa obrigatória, nome e conta repetidos, a conta do arquivo)
+node ferramentas/teste_fiscal/plantar_defeitos_contas_bancarias.cjs    # 29 defeitos plantados, todos pegos
+```
+
+No navegador (servidor de desenvolvimento desta pasta de pé, fora do horário de uso; dados inventados, gravação bloqueada ou simulada):
+
+```powershell
+$env:BASE='http://localhost:5173/ACN/'; $env:NODE_PATH='<node_modules com puppeteer-core>'; node ferramentas/teste_fiscal/teste_dois_cnpj_tela.cjs          # as cinco cenas, 46 conferências
+node ferramentas/teste_fiscal/teste_dois_cnpj_tela.cjs compras        # uma cena só: pagamentos, compras, conciliacao, despesa ou viagem
+```
+
+As cenas: **pagamentos** (programar e pagar pedem quem paga; devolver não; selo e filtro por empresa), **compras** (a janela Confirmar compra não fecha sem a empresa; a ordem de compra impressa sai com os dados do perfil de quem comprou e nunca com os da outra), **conciliacao** (sem conta cadastrada não se importa; a conta diz a empresa do extrato; a leitura que falha é dita), **despesa** (a empresa vem do centro que diz uma só) e **viagem** (a verba não é liberada sem a empresa). O teste do banco é `supabase/sql/dois_cnpj_documentos_teste.sql` (26 conferências, tudo desfeito no fim).
+
+O `ferramentas/teste_enderecos/teste_pagamentos_terceiros.cjs` (de 02/12/2026) lê os cartões REAIS do banco e por isso depende do que existe no dia (em 04/12/2026 só havia um cartão em Solicitado, já com nota: 3 das 9 conferências dele falham por falta de cartão, não por defeito); o que é de "quem paga" está coberto pela cena **pagamentos**, com cartões inventados.
+
 ## 6. Conferência das notas de entrada com a planilha do SAT (04/12/2026)
 
 A visão "Conferir com o SAT" da aba Notas de entrada cruza o Excel que o SAT gera (notas emitidas contra a empresa) com os XMLs guardados. Só lê: nada da planilha é gravado.

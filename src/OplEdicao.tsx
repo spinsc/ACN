@@ -32,6 +32,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { ResultadoCep } from './Cep';
 import type { Livre } from './LivreTipos';
+import { CODIGOS_DE_EMPRESA, OPCOES_DE_EMPRESA } from './Empresas';
 import type { Database as BancoOp } from './banco/tipos.op';
 
 /** O que se grava numa coluna da OP pela edição: texto, número ou vazio. */
@@ -60,6 +61,8 @@ export const CAMPOS_OPL: Campo[] = [
   { grupo: 'Identificação', campo: 'cliente_nome', rotulo: 'Cliente', tipo: 'texto' },
   { grupo: 'Identificação', campo: 'tipo_projeto', rotulo: 'Tipo de projeto', tipo: 'texto' },
   { grupo: 'Identificação', campo: 'faturamento_empresa', rotulo: 'Empresa (faturamento)', tipo: 'select', opcoes: ['ACN', 'Detech'] },
+  // 04/12/2026 ("Uma operação, dois CNPJ"): a nota de SERVIÇO pode sair por outro CNPJ; vazio = a mesma empresa que fatura a OP
+  { grupo: 'Identificação', campo: 'faturamento_empresa_servico', rotulo: 'Empresa da NFS-e (se for outra)', tipo: 'select', opcoes: ['', ...CODIGOS_DE_EMPRESA] },
   { grupo: 'Identificação', campo: 'quantidade', rotulo: 'Quantidade', tipo: 'numero' },
   { grupo: 'Identificação', campo: 'numero_nf', rotulo: 'NF-e', tipo: 'texto' },
   { grupo: 'Identificação', campo: 'numero_nf_servico', rotulo: 'NFS-e (serviço)', tipo: 'texto' },
@@ -419,6 +422,9 @@ export const CAMPOS_OPL_COMERCIAL: CampoCom[] = [
   { grupo: 'Identificação', campo: 'cliente_final', rotulo: 'Cliente final', tipo: 'texto', dica: 'quando quem recebe não é quem compra' },
   { grupo: 'Identificação', campo: 'tipo_projeto', rotulo: 'Tipo de projeto', tipo: 'select' },
   { grupo: 'Identificação', campo: 'faturamento_empresa', rotulo: 'Empresa', tipo: 'select', opcoes: OPC(['ACN', 'Detech']) },
+  // 04/12/2026 ("Uma operação, dois CNPJ"): a decisão de quem fatura nasce na venda; quando o serviço é faturado pelo outro CNPJ, o Comercial diz aqui
+  { grupo: 'Identificação', campo: 'faturamento_empresa_servico', rotulo: 'Empresa da nota de serviço', tipo: 'select', dica: 'só quando o serviço é faturado por outro CNPJ; vazio = a mesma empresa da OP',
+    opcoes: [{ valor: '', label: 'A mesma empresa da OP' }, ...OPCOES_DE_EMPRESA.map(o => ({ valor: o.valor, label: o.rotulo }))] },
   { grupo: 'Identificação', campo: 'quantidade', rotulo: 'Quantidade', tipo: 'numero', dica: 'aumentar oferece desmembrar em unidades /02../NN' },
   { grupo: 'Identificação', campo: 'origem_venda', rotulo: 'Origem da venda', tipo: 'select',
     opcoes: [{ valor: '', label: '— informar —' }, ...ORIGENS.map(o => ({ valor: o.valor, label: `${o.emoji} ${o.label}` }))] },

@@ -18,6 +18,8 @@ import {
 } from './PagamentosTerceiros';
 import type { AnexoDePagamento, Pagamento, PedidoDoPasso, SituacaoDoCartao } from './PagamentosTerceiros';
 import type { UsuarioLogado } from './UsuarioLogado';
+import { OPCOES_DO_FILTRO_DE_EMPRESA, TODAS_AS_EMPRESAS, filtroDeEmpresaValido, passaNoFiltroDeEmpresa } from './Empresas';
+import type { FiltroDeEmpresa } from './Empresas';
 import './terceiros.css';
 
 const quandoNaColuna = (dias: number) => (dias === 0 ? 'hoje' : `há ${dias} dia${dias > 1 ? 's' : ''}`);
@@ -68,6 +70,9 @@ export default function PagamentosTerceirosTab({ currentUser }: { currentUser: U
   const [carregando, setCarregando] = useState(false);
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useFiltroNoEndereco({ tela: 'financeiro', chave: 'pagamento', padrao: 'todos', aba: 'pagamentos', validar: v => FILTROS_VALIDOS.includes(v) });
+  // 04/12/2026 ("Uma operação, dois CNPJ"): tela de dinheiro tem o filtro Todas, ACN, DETECH. O cartão que ainda não diz quem paga (solicitado, em análise) só aparece em "Todas".
+  const [empresaTxt, setEmpresa] = useFiltroNoEndereco({ tela: 'financeiro', chave: 'empresa', padrao: TODAS_AS_EMPRESAS, aba: 'pagamentos', validar: v => filtroDeEmpresaValido(v) });
+  const empresa: FiltroDeEmpresa = filtroDeEmpresaValido(empresaTxt) ? empresaTxt : TODAS_AS_EMPRESAS;
   const [mostrarTudo, setMostrarTudo] = useState(false);
   const [abertoId, setAbertoId] = useState<string | null>(null);
   const [passo, setPasso] = useState<{ id: string; pede: Exclude<PedidoDoPasso, 'nada'>; para: SituacaoDoCartao } | null>(null);
@@ -98,9 +103,9 @@ export default function PagamentosTerceirosTab({ currentUser }: { currentUser: U
   const doCartao = (p: Pagamento) => anexosDe.get(p.id) || [];
 
   const visiveis = useMemo(() => pagamentos.filter(p =>
-    estaNaJanelaDoQuadro(p, hoje, mostrarTudo || filtro === 'cancelados') && passaNoFiltro(p, doCartao(p), filtro, hoje, anexosLidos) && pagamentoCombinaComABusca(p, busca, '')),
+    estaNaJanelaDoQuadro(p, hoje, mostrarTudo || filtro === 'cancelados') && passaNoFiltro(p, doCartao(p), filtro, hoje, anexosLidos) && passaNoFiltroDeEmpresa(p.empresa, empresa) && pagamentoCombinaComABusca(p, busca, '')),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [pagamentos, anexosDe, hoje, mostrarTudo, filtro, busca, anexosLidos]);
+  [pagamentos, anexosDe, hoje, mostrarTudo, filtro, busca, anexosLidos, empresa]);
 
   const colunas = filtro === 'cancelados' ? [{ id: 'cancelado' as SituacaoDoCartao, rotulo: 'Cancelados', ajuda: 'Pedidos cancelados por quem pediu.', vazia: 'Nenhum pedido cancelado.' }] : COLUNAS_DO_QUADRO;
   const aberto = abertoId ? pagamentos.find(p => p.id === abertoId) || null : null;
@@ -161,6 +166,7 @@ export default function PagamentosTerceirosTab({ currentUser }: { currentUser: U
       <div className="acn-pgt-barra">
         <input className="acn-input acn-pgt-busca" type="search" placeholder="Buscar por favorecido, número, nota, OP, solicitante…" aria-label="Buscar pagamentos" value={busca} onChange={e => setBusca(e.target.value)} />
         <Chips rotulo="Filtrar pagamentos" ativo={filtro} onChange={(id: string) => setFiltro(id || 'todos')} itens={FILTROS_DO_QUADRO} />
+        <Chips rotulo="Empresa que paga" ativo={empresa} onChange={(id: string) => setEmpresa(id || TODAS_AS_EMPRESAS)} itens={OPCOES_DO_FILTRO_DE_EMPRESA.map(o => ({ id: o.id, rotulo: o.rotulo }))} />
         <label className="acn-pgt-tudo"><input type="checkbox" checked={mostrarTudo} onChange={e => setMostrarTudo(e.target.checked)} /> Mostrar tudo (pagos e devolvidos há mais de 30 dias)</label>
         <Botao pequeno variante="secundario" icone={mdiRefresh} disabled={carregando} onClick={() => void ler()}>{carregando ? 'Atualizando…' : 'Atualizar'}</Botao>
       </div>

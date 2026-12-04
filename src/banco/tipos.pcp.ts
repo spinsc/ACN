@@ -430,6 +430,7 @@ export type Database = {
       }
       oples: {
         Row: {
+          faturamento_empresa_servico: string | null
           almox_falta_material: string | null
           almox_observacoes: string | null
           almox_tem_pendencia: boolean | null
@@ -692,6 +693,7 @@ export type Database = {
           vendedor_pessoa_id: string | null
         }
         Insert: {
+          faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
           almox_observacoes?: string | null
           almox_tem_pendencia?: boolean | null
@@ -954,6 +956,7 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
+          faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
           almox_observacoes?: string | null
           almox_tem_pendencia?: boolean | null
@@ -1276,6 +1279,7 @@ export type Database = {
       }
       pcp_pedidos_compra: {
         Row: {
+          empresa: string | null
           alerta_entrega_mencionado_em: string | null
 
           motivo_devolucao: string | null
@@ -1346,6 +1350,7 @@ export type Database = {
           vinculo_tipo: string | null
         }
         Insert: {
+          empresa?: string | null
           alerta_entrega_mencionado_em?: string | null
 
           motivo_devolucao?: string | null
@@ -1416,6 +1421,7 @@ export type Database = {
           vinculo_tipo?: string | null
         }
         Update: {
+          empresa?: string | null
           alerta_entrega_mencionado_em?: string | null
 
           motivo_devolucao?: string | null
