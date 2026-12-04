@@ -1,0 +1,236 @@
+// A visão "Fornecedores" da aba Notas de entrada (03/12/2026, E2 de MODULO_FISCAL/PLANO_ENTRADA_DE_NOTAS.md): uma linha por fornecedor que aparece nas notas guardadas, com o cadastro do
+// Compras a que ele está ligado. A pessoa liga cada fornecedor ao cadastro que já existe (e o CNPJ da nota é gravado no cadastro dela, se ele ainda não tinha) ou, só se nenhum serve, cria um
+// cadastro novo com os dados da nota. O sistema SUGERE e a pessoa CONFIRMA, sempre: nada é ligado sozinho. Regras puras em FiscalEntradaFornecedor.ts; a gravação, em FiscalEntradaFornecedorDados.ts.
+import React, { useEffect, useMemo, useState } from 'react';
+import { mdiMagnify, mdiLinkVariant, mdiLinkVariantOff, mdiPlusCircleOutline } from '@mdi/js';
+import Icone from './Icone';
+import { Botao, Chips, Faixa, Selo, SelectBusca, type OpcaoBusca, type Tom } from './Interface';
+import { confirmar } from './Feedback';
+import { Janela } from './FiscalCadastrosTela';
+import { podeLigarFornecedorDaNota } from './utils/permissoes';
+import type { FornecedorCompras } from './ComprasFornecedores';
+import { desligarFornecedorDaNota, lerDadosDoEmitenteNoXml, ligarFornecedorDaNota } from './FiscalEntradaFornecedorDados';
+import {
+  agruparEmitentes, erroDoFornecedorNovo, filtrarEmitentes, formatarCnpjOuCpf, fornecedorNovoDaNota, impedimentoDeLigar, linhasDaConfirmacao, resumoDosEmitentes, sugestoesParaEmitente,
+  FILTRO_VAZIO_DE_EMITENTES, type Escolha, type EmitenteAgrupado, type FiltroDeEmitentes, type FornecedorNovo, type NotaDoEmitente, type SituacaoDoEmitente,
+} from './FiscalEntradaFornecedor';
+import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
+
+const dataCurta = (iso: string | null | undefined) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso || '—'); };
+const SELO_DA_SITUACAO: Record<SituacaoDoEmitente, { familia: 'ok' | 'atencao' | 'erro'; rotulo: string }> = {
+  ligado: { familia: 'ok', rotulo: 'Ligado' }, parcial: { familia: 'atencao', rotulo: 'Ligado em parte' }, sem_ligacao: { familia: 'erro', rotulo: 'Sem cadastro ligado' },
+};
+
+// ═══ A janela de ligar ════════════════════════════════════════════════════════════════════════
+type Escolhido = { tipo: 'existente'; id: string } | { tipo: 'novo' } | null;
+
+function LigarFornecedorModal({ emitente, cadastros, chaveDeUmaNota, usuario, onClose, onFeito }: {
+  emitente: EmitenteAgrupado; cadastros: FornecedorCompras[]; chaveDeUmaNota: string; usuario: UsuarioLogado; onClose: () => void; onFeito: (texto: string, tom: Tom) => void;
+}) {
+  const sugestoes = useMemo(() => sugestoesParaEmitente({ cnpj: emitente.cnpj, nome: emitente.nome }, cadastros), [emitente, cadastros]);
+  const [escolha, setEscolha] = useState<Escolhido>(null);
+  const [outroId, setOutroId] = useState<string | null>(null);
+  const [novo, setNovo] = useState<FornecedorNovo | null>(null);
+  const [avisoDoNovo, setAvisoDoNovo] = useState('');
+  const [erro, setErro] = useState('');
+  const [gravando, setGravando] = useState(false);
+
+  // o cadastro novo só lê o XML (para o endereço) quando a pessoa escolhe criá-lo
+  useEffect(() => {
+    if (escolha?.tipo !== 'novo' || novo) return;
+    let vivo = true;
+    lerDadosDoEmitenteNoXml(chaveDeUmaNota).then(r => {
+      if (!vivo) return;
+      if (r.dados) setNovo(r.dados);
+      else { setNovo(fornecedorNovoDaNota({ emitCnpj: emitente.cnpj, emitNome: emitente.nome, emitUf: emitente.uf })); setAvisoDoNovo(`Não foi possível ler o endereço no XML (${r.erro}). O cadastro nasce só com o nome e a UF; o resto se completa na aba Fornecedores do Compras.`); }
+    });
+    return () => { vivo = false; };
+  }, [escolha, novo, chaveDeUmaNota, emitente]);
+
+  const idsDasSugestoes = new Set(sugestoes.map(s => s.fornecedor.id));
+  const opcoesDeOutro: OpcaoBusca[] = cadastros
+    .filter(c => !idsDasSugestoes.has(c.id) && !impedimentoDeLigar(emitente.cnpj, c))
+    .map(c => ({ valor: c.id, rotulo: c.nome, detalhe: c.razao_social && c.razao_social !== c.nome ? c.razao_social : (c.cnpj_cpf ? formatarCnpjOuCpf(c.cnpj_cpf) : 'sem CNPJ'), busca: [c.nome, c.razao_social] }));
+
+  const escolhaCompleta = (): Escolha | null => {
+    if (escolha?.tipo === 'existente') { const f = cadastros.find(c => c.id === escolha.id); return f ? { tipo: 'existente', fornecedor: f } : null; }
+    if (escolha?.tipo === 'novo' && novo) return { tipo: 'novo', dados: novo };
+    return null;
+  };
+  const pronto = escolhaCompleta();
+
+  const ligar = async () => {
+    if (!pronto || gravando) return;
+    setErro('');
+    if (pronto.tipo === 'novo') { const e = erroDoFornecedorNovo(pronto.dados, cadastros, emitente.cnpj); if (e) { setErro(e); return; } }
+    const ok = await confirmar(`${linhasDaConfirmacao(emitente, pronto).join('\n\n')}\n\nConfirma?`);
+    if (!ok) return;
+    setGravando(true);
+    const r = await ligarFornecedorDaNota(emitente.cnpj, pronto, usuario, pronto.tipo === 'existente' ? { cnpjDoCadastro: pronto.fornecedor.cnpj_cpf } : undefined);
+    setGravando(false);
+    if (!r.ok || !r.resultado) { setErro(r.erro); return; }
+    const x = r.resultado;
+    onFeito([`${x.ligadas} nota(s) de ${emitente.nome || formatarCnpjOuCpf(emitente.cnpj)} ligada(s) ao cadastro "${x.fornecedor_nome}".`, x.criado ? 'O cadastro novo foi criado.' : x.cnpj_gravado ? 'O CNPJ foi gravado no cadastro.' : '',
+      x.ja_ligadas_a_outro ? `${x.ja_ligadas_a_outro} nota(s) deste CNPJ já estavam ligadas a outro cadastro e não foram mexidas.` : ''].filter(Boolean).join(' '), x.ja_ligadas_a_outro ? 'atencao' : 'ok');
+  };
+
+  return (
+    <Janela titulo={`Ligar o fornecedor ${emitente.nome || formatarCnpjOuCpf(emitente.cnpj)}`} onClose={onClose}
+      rodape={<><Botao variante="primario" icone={mdiLinkVariant} disabled={!pronto || gravando} onClick={ligar}>{gravando ? 'Ligando…' : 'Ligar'}</Botao><Botao onClick={onClose}>Cancelar</Botao></>}>
+      <dl className="acn-fcad-dados">
+        <div><dt>Fornecedor na nota</dt><dd>{emitente.nome || '—'}{emitente.uf ? ` · ${emitente.uf}` : ''}</dd></div>
+        <div><dt>CNPJ</dt><dd>{formatarCnpjOuCpf(emitente.cnpj)}</dd></div>
+        <div><dt>Notas guardadas</dt><dd>{emitente.notas} ({emitente.notas - emitente.ligadas} sem cadastro ligado)</dd></div>
+      </dl>
+      <p className="acn-fcad-dica">Escolha o cadastro de fornecedor do Compras que é esta empresa. Se o cadastro ainda não tem CNPJ, o da nota é gravado nele. O sistema só sugere: nada é ligado sem o seu clique e a sua confirmação.</p>
+      {erro && <Faixa tom="erro">{erro}</Faixa>}
+
+      <h3 className="acn-fcad-secao-tit">{sugestoes.length ? 'Cadastros que parecem ser esta empresa' : 'Nenhum cadastro parecido'}</h3>
+      {!sugestoes.length && <p className="acn-fcad-dica">Nenhum cadastro tem este CNPJ nem um nome parecido com "{emitente.nome}". Procure abaixo pelo nome ou crie um cadastro novo.</p>}
+      <ul className="acn-fent-sugs">
+        {sugestoes.map(s => {
+          const marcado = escolha?.tipo === 'existente' && escolha.id === s.fornecedor.id;
+          return (
+            <li key={s.fornecedor.id}>
+              <button type="button" className="acn-fent-sug" aria-pressed={marcado} disabled={!!s.impedimento} onClick={() => { setEscolha({ tipo: 'existente', id: s.fornecedor.id }); setOutroId(null); }}>
+                <span className="acn-fent-sug-nome">{s.fornecedor.nome}</span>
+                {s.fornecedor.razao_social && s.fornecedor.razao_social !== s.fornecedor.nome && <span className="acn-fraco">{s.fornecedor.razao_social}</span>}
+                <span className="acn-fent-sug-info">
+                  {s.motivo === 'cnpj' ? <Selo familia="ok" ponto={false}>Já tem este CNPJ</Selo> : <Selo familia="info" ponto={false}>Nome parecido ({Math.round(s.pontos * 100)}%)</Selo>}
+                  <span>{s.fornecedor.cnpj_cpf ? `CNPJ ${formatarCnpjOuCpf(s.fornecedor.cnpj_cpf)}` : 'sem CNPJ no cadastro'}</span>
+                  {s.impedimento && <span className="acn-fcad-achado-b">Não dá para ligar: {s.impedimento}.</span>}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <h3 className="acn-fcad-secao-tit">Outro cadastro</h3>
+      <SelectBusca opcoes={opcoesDeOutro} valor={escolha?.tipo === 'existente' && outroId === escolha.id ? outroId : null} placeholder="Procurar um cadastro pelo nome…" vazio="— escolher —"
+        onChange={v => { if (v) { setOutroId(v); setEscolha({ tipo: 'existente', id: v }); } }} />
+      <p className="acn-fcad-dica">A lista mostra só cadastros ativos que podem receber este CNPJ (sem CNPJ gravado, ou já com este).</p>
+
+      <h3 className="acn-fcad-secao-tit">Nenhum serve</h3>
+      <div>
+        <Botao icone={mdiPlusCircleOutline} variante={escolha?.tipo === 'novo' ? 'primario' : 'secundario'} onClick={() => { setEscolha({ tipo: 'novo' }); setOutroId(null); }}>Criar um cadastro novo com os dados da nota</Botao>
+      </div>
+      {escolha?.tipo === 'novo' && (
+        <div className="acn-fent-novo">
+          {!novo ? <span className="acn-fcad-dica">Lendo os dados da nota…</span> : (
+            <>
+              {avisoDoNovo && <Faixa tom="atencao">{avisoDoNovo}</Faixa>}
+              <label className="acn-fcad-dica">Nome de trabalho do fornecedor
+                <input className="acn-input" value={novo.nome} onChange={e => setNovo({ ...novo, nome: e.target.value })} aria-label="Nome do fornecedor novo" maxLength={200} />
+              </label>
+              <dl className="acn-fcad-dados">
+                <div><dt>Razão social</dt><dd>{novo.razao_social || '—'}</dd></div>
+                <div><dt>CNPJ</dt><dd>{formatarCnpjOuCpf(emitente.cnpj)}</dd></div>
+                <div><dt>Endereço</dt><dd>{[novo.logradouro, novo.numero, novo.complemento, novo.bairro].filter(Boolean).join(', ') || '—'}</dd></div>
+                <div><dt>Cidade</dt><dd>{[novo.cidade, novo.uf].filter(Boolean).join(' / ') || '—'}{novo.cep ? ` · CEP ${novo.cep}` : ''}</dd></div>
+                <div><dt>Telefone</dt><dd>{novo.telefone || '—'}</dd></div>
+              </dl>
+              <p className="acn-fcad-dica">Os outros dados (contato, e-mail, condição de pagamento, categorias) se completam depois, na aba Fornecedores do Compras.</p>
+            </>
+          )}
+        </div>
+      )}
+      {pronto && <p className="acn-fent-confirma">{linhasDaConfirmacao(emitente, pronto).map((l, i) => <span key={i}>{l}</span>)}</p>}
+    </Janela>
+  );
+}
+
+// ═══ A visão ═════════════════════════════════════════════════════════════════════════════════
+export function FornecedoresDasNotas({ currentUser, notas, cadastros, erroCadastros, carregando, onMudou }: {
+  currentUser: UsuarioLogado; notas: Livre[]; cadastros: FornecedorCompras[]; erroCadastros: string | null; carregando: boolean; onMudou: () => void | Promise<void>;
+}) {
+  const podeLigar = podeLigarFornecedorDaNota(currentUser);
+  const [filtro, setFiltro] = useState<FiltroDeEmitentes>(FILTRO_VAZIO_DE_EMITENTES);
+  const [ligando, setLigando] = useState<EmitenteAgrupado | null>(null);
+  const [resultado, setResultado] = useState<{ tom: Tom; texto: string } | null>(null);
+  const [ocupado, setOcupado] = useState('');
+
+  const nomeDe = useMemo(() => new Map(cadastros.map(c => [c.id, c.nome])), [cadastros]);
+  const grupos = useMemo(() => agruparEmitentes(notas as unknown as NotaDoEmitente[]), [notas]);
+  const filtrados = useMemo(() => filtrarEmitentes(grupos, filtro, id => nomeDe.get(id) || ''), [grupos, filtro, nomeDe]);
+  const resumo = useMemo(() => resumoDosEmitentes(grupos, cadastros), [grupos, cadastros]);
+  const sugestaoPorCnpj = useMemo(() => {
+    const m = new Map<string, ReturnType<typeof sugestoesParaEmitente>>();
+    for (const g of grupos) if (g.situacao !== 'ligado') m.set(g.cnpj, sugestoesParaEmitente({ cnpj: g.cnpj, nome: g.nome }, cadastros, { limite: 3 }));
+    return m;
+  }, [grupos, cadastros]);
+  const chaveDeUmaNota = (cnpj: string) => String((notas.filter(n => n.emitente_cnpj === cnpj).sort((a, b) => String(b.emissao_dia || '').localeCompare(String(a.emissao_dia || '')))[0] || {}).chave || '');
+
+  const desligar = async (e: EmitenteAgrupado) => {
+    if (ocupado) return;
+    const ok = await confirmar(`Desligar as ${e.ligadas} nota(s) de ${e.nome || formatarCnpjOuCpf(e.cnpj)} do cadastro de fornecedor?\n\nO CNPJ que já foi gravado no cadastro não é apagado: se ele estiver errado, corrija na aba Fornecedores do Compras.`);
+    if (!ok) return;
+    setOcupado(e.cnpj); setResultado(null);
+    const r = await desligarFornecedorDaNota(e.cnpj, currentUser);
+    setOcupado('');
+    setResultado(r.ok ? { tom: 'ok', texto: `${r.desligadas} nota(s) de ${e.nome || formatarCnpjOuCpf(e.cnpj)} desligada(s) do cadastro.` } : { tom: 'erro', texto: `Não foi possível desligar: ${r.erro}` });
+    if (r.ok) await onMudou();
+  };
+
+  return (
+    <div>
+      <div className="acn-ajuda">Cada fornecedor que aparece nas notas guardadas, com o <strong>cadastro de fornecedor do Compras</strong> a que ele está ligado. {podeLigar
+        ? <>Liga-se um fornecedor de cada vez, <strong>sempre com a sua confirmação</strong>: o sistema sugere o cadastro, mas nunca liga sozinho. As notas novas de um fornecedor que você já ligou entram ligadas.</>
+        : <>Você pode consultar. Ligar o fornecedor ao cadastro é de quem tem a aba Fiscal, Financeiro ou Compras.</>}</div>
+      {erroCadastros && <Faixa tom="erro">Não foi possível ler os cadastros de fornecedor ({erroCadastros}). Sem eles as ligações aparecem em branco e não é possível ligar agora.</Faixa>}
+      {resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>}
+
+      <div className="acn-kpis">
+        <div className="acn-kpi"><span className="rot">Fornecedores nas notas</span><span className="val acn-num">{carregando && !notas.length ? '…' : resumo.emitentes}</span><span className="sub">pelo CNPJ da nota</span></div>
+        <div className="acn-kpi"><span className="rot"><i data-acn-familia="erro" />Sem cadastro ligado</span><span className="val acn-num">{resumo.semLigacao + resumo.parciais}</span><span className="sub">{resumo.parciais ? `${resumo.parciais} ligado(s) só em parte` : 'ainda pedem a sua confirmação'}</span></div>
+        <div className="acn-kpi"><span className="rot">Ligados</span><span className="val acn-num">{resumo.ligados}</span><span className="sub">notas novas deles entram ligadas</span></div>
+        <div className="acn-kpi"><span className="rot">Cadastros sem CNPJ</span><span className="val acn-num">{erroCadastros ? '—' : resumo.cadastrosSemCnpj}</span><span className="sub">{erroCadastros ? 'cadastros não lidos' : `de ${resumo.totalDeCadastros} · a entrada já deu o CNPJ de ${resumo.cadastrosResolvidos}`}</span></div>
+      </div>
+
+      <div className="acn-fcad-barra">
+        <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" value={filtro.busca} onChange={e => setFiltro(f => ({ ...f, busca: e.target.value }))} aria-label="Buscar fornecedor" placeholder="Nome, CNPJ ou cadastro…" /></div>
+        <Chips rotulo="Situação do fornecedor" ativo={filtro.situacao} onChange={v => setFiltro(f => ({ ...f, situacao: v as FiltroDeEmitentes['situacao'] }))} itens={[
+          { id: 'todos', rotulo: 'Todos' }, { id: 'sem_ligacao', rotulo: 'Sem ligação' }, { id: 'parcial', rotulo: 'Em parte' }, { id: 'ligado', rotulo: 'Ligados' },
+        ]} />
+      </div>
+
+      <div className="acn-rolagem">
+        <table className="acn-tabela acn-densa">
+          <thead><tr><th>Fornecedor na nota</th><th>Notas</th><th>Última emissão</th><th>Cadastro do Compras</th><th>Situação</th><th>Ações</th></tr></thead>
+          <tbody>
+            {filtrados.map(g => {
+              const sug = sugestaoPorCnpj.get(g.cnpj) || [];
+              const cadastroComEsteCnpj = sug.find(s => s.motivo === 'cnpj');
+              const selo = SELO_DA_SITUACAO[g.situacao];
+              return (
+                <tr key={g.cnpj}>
+                  <td>{g.nome || '—'}<div className="acn-fraco acn-fcad-num">{formatarCnpjOuCpf(g.cnpj)}{g.uf ? ` · ${g.uf}` : ''}</div></td>
+                  <td className="acn-fcad-num">{g.notas}</td>
+                  <td className="acn-fcad-num">{dataCurta(g.ultimaEmissao)}</td>
+                  <td>
+                    {g.fornecedorIds.length ? (
+                      <div className="acn-fent-cadastro">{g.fornecedorIds.map(id => <span key={id}>{nomeDe.get(id) || (erroCadastros ? '—' : 'cadastro que não existe mais')}</span>)}</div>
+                    ) : erroCadastros ? <span className="acn-fraco">—</span> : cadastroComEsteCnpj ? (
+                      <div className="acn-fent-cadastro"><Selo familia="ok" ponto={false}>Já tem este CNPJ</Selo><span>{cadastroComEsteCnpj.fornecedor.nome}</span></div>
+                    ) : sug.length ? <span className="acn-fraco">{sug.length} cadastro(s) de nome parecido</span> : <span className="acn-fraco">nenhum parecido</span>}
+                    {g.situacao === 'parcial' && <div className="acn-fraco">{g.ligadas} de {g.notas} notas ligadas</div>}
+                  </td>
+                  <td><Selo familia={selo.familia} ponto={false}>{selo.rotulo}</Selo></td>
+                  <td>
+                    {podeLigar && !erroCadastros && g.situacao !== 'ligado' && <Botao pequeno icone={mdiLinkVariant} onClick={() => { setResultado(null); setLigando(g); }}>Ligar…</Botao>}
+                    {podeLigar && g.ligadas > 0 && <Botao pequeno variante="discreto" icone={mdiLinkVariantOff} disabled={ocupado === g.cnpj} onClick={() => desligar(g)}>{ocupado === g.cnpj ? 'Desligando…' : 'Desligar'}</Botao>}
+                  </td>
+                </tr>
+              );
+            })}
+            {!filtrados.length && !carregando && <tr><td colSpan={6} className="acn-centro acn-fraco">{grupos.length ? 'Nenhum fornecedor com esse filtro.' : 'Nenhuma nota guardada ainda: os fornecedores aparecem aqui depois de guardar os XMLs.'}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      {ligando && <LigarFornecedorModal emitente={ligando} cadastros={cadastros} chaveDeUmaNota={chaveDeUmaNota(ligando.cnpj)} usuario={currentUser} onClose={() => setLigando(null)}
+        onFeito={(texto, tom) => { setLigando(null); setResultado({ tom, texto }); void onMudou(); }} />}
+    </div>
+  );
+}

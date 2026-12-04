@@ -35,6 +35,9 @@ import { type Entrega, type DataDeFornecedor, entregasDoPedido, lerEntregas, gra
 import { PrevisaoDoPedido, QuadroDeEntregas, ModalPrazoDeEntrega } from './ComprasEntregasView';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 3 do plano de endereços): o pedido aberto na Mesa de Cotações tem endereço próprio
 import { useAbaNoEndereco } from './AbaNoEndereco';
+import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
+// 03/12/2026: a aba de notas de entrada é a mesma peça do Fiscal (`FiscalEntradaTela`); só baixa o arquivo quando a aba abre.
+const FiscalEntradaTela = telaSobDemanda(() => import('./FiscalEntradaTela'));
 import { listarEsperandoAprovacao, rotuloDaAlcada } from './AprovacaoCompras';
 import { CampoMoeda } from './CampoMoeda';
 import { numeroOuNulo } from './LerValor';
@@ -2540,8 +2543,16 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   };
 
   const abasDoCompras = (
-    <Abas ativa={secao} onChange={(id) => setSecao(id)} itens={[{ id: 'pedidos', rotulo: 'Requisições' }, { id: 'fornecedores', rotulo: 'Fornecedores', contagem: fornecedores.filter((x) => x.ativo).length }]} />
+    <Abas ativa={secao} onChange={(id) => setSecao(id)} itens={[{ id: 'pedidos', rotulo: 'Requisições' }, { id: 'fornecedores', rotulo: 'Fornecedores', contagem: fornecedores.filter((x) => x.ativo).length }, { id: 'entrada', rotulo: 'Notas de entrada' }]} />
   );
+  if (secao === 'entrada') {
+    return (
+      <div className="acn-cmp">
+        {abasDoCompras}
+        <TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda>
+      </div>
+    );
+  }
   if (secao === 'fornecedores') {
     return (
       <div className="acn-cmp">

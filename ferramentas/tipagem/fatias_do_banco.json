@@ -13,6 +13,13 @@
       "fiscal_notas_valores",
       "fiscal_inutilizacoes",
       "fiscal_arquivos",
+      "fiscal_entradas",
+      "fiscal_entradas_valores",
+      "fiscal_entradas_itens",
+      "fiscal_entradas_itens_valores",
+      "fiscal_entradas_parcelas",
+      "fiscal_entradas_arquivos",
+      "fiscal_entradas_eventos",
       "oples",
       "op_remessas",
       "clientes",
@@ -24,12 +31,18 @@
     ],
     "funcoes": [
       "fiscal_guardar",
+      "fiscal_entrada_guardar",
+      "fiscal_entrada_fornecedor_ligar",
+      "fiscal_entrada_fornecedor_desligar",
       "fiscal_regras_aprovar",
       "fiscal_regras_descartar",
       "fiscal_regras_nova_versao"
     ],
     "retornos": {
       "fiscal_guardar": "any",
+      "fiscal_entrada_guardar": "any",
+      "fiscal_entrada_fornecedor_ligar": "any",
+      "fiscal_entrada_fornecedor_desligar": "any",
       "fiscal_regras_aprovar": "any"
     },
     "jsonComoAny": true

@@ -219,16 +219,16 @@ export const ABAS_DAS_TELAS: Readonly<Record<string, QuadroDeAbas>> = {
   chicotes: { padrao: 'demandas', abas: ['demandas', 'relatorios'] },
   laboratorio: { padrao: 'demandas', abas: ['demandas', 'relatorios'] },
   engenharia: { padrao: 'desenvolvimento', abas: ['analise', 'desenvolvimento', 'estruturas', 'horas'], filhas: { horas: { padrao: 'tarefas', abas: ['tarefas', 'relatorio', 'extras', 'gerencial'] } } },
-  financeiro: { padrao: 'centros', abas: ['pendencias', 'pagamentos', 'centros', 'conciliacao', 'kanban', 'custoop', 'demandas'] },
+  financeiro: { padrao: 'centros', abas: ['pendencias', 'pagamentos', 'centros', 'conciliacao', 'kanban', 'custoop', 'demandas', 'entrada'] },   // 'entrada' (03/12/2026): as notas que os fornecedores emitiram contra nós, a mesma peça do Fiscal
   marketing: { padrao: 'opls', abas: ['opls', 'pedidos'] },
   telecom: { padrao: 'visao', abas: ['visao', 'vendas', 'separacao', 'instalacao', 'campo', 'demandas'], filhas: { vendas: { padrao: 'quadro', abas: ['quadro', 'lista', 'perdas'] } } },
   sac: { padrao: 'os', abas: ['os', 'chamados_nfc', 'garantia', 'cadastros'] },
-  compras: { padrao: 'pedidos', abas: ['pedidos', 'fornecedores'] },
+  compras: { padrao: 'pedidos', abas: ['pedidos', 'fornecedores', 'entrada'] },   // 'entrada' (03/12/2026): as notas que os fornecedores emitiram contra nós, a mesma peça do Fiscal
   minhas_solicitacoes: { padrao: 'solicitacoes', abas: ['solicitacoes', 'devolvidas'] },
   // Logística (26/11/2026, depois da V4d): a aba de sempre é o Histórico / Novo Registro (`#/logistica`); as outras três ganham endereço.
   logistica: { padrao: 'historico', abas: ['recebimento', 'historico', 'relatorio', 'fretes'] },
   // Fiscal (26/11/2026, preparação do módulo fiscal): antes era uma página só; agora tem o Faturamento de sempre (`#/fiscal`), os Cadastros fiscais (com quatro visões de dentro) e o Conferidor de XML.
-  fiscal: { padrao: 'faturamento', abas: ['faturamento', 'arquivo', 'cadastros', 'conferidor'], filhas: { arquivo: { padrao: 'notas', abas: ['notas', 'numeracao', 'sem_xml'] }, cadastros: { padrao: 'empresas', abas: ['empresas', 'transportadoras', 'clientes', 'itens', 'ops', 'tipos', 'regras'] } } },
+  fiscal: { padrao: 'faturamento', abas: ['faturamento', 'arquivo', 'entrada', 'cadastros', 'conferidor'], filhas: { arquivo: { padrao: 'notas', abas: ['notas', 'numeracao', 'sem_xml'] }, cadastros: { padrao: 'empresas', abas: ['empresas', 'transportadoras', 'clientes', 'itens', 'ops', 'tipos', 'regras'] } } },
   terceiros: { padrao: 'quadro', abas: ['quadro', 'agenda', 'lista', 'relatorio', 'ordens', 'prestadores', 'tipos', 'modelo'] },
   // Licitações (L1, 30/11/2026, PLANO_LICITACOES_CONTRATOS.md): a lista de processos é a aba de sempre (`#/licitacoes`, com os filtros depois do `?` como já eram); Relatório e Últimas visualizadas, que eram botões
   // que trocavam a lista, passam a ser abas com endereço. A palavra do registro (`licitacao`) não colide com nenhuma delas. Na L2 (30/11/2026) entra a aba `contratos_atas` (`#/licitacoes/contratos-atas`) e a página de cada ata ou contrato, `#/licitacoes/contrato/<código>`.
