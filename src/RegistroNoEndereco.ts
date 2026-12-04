@@ -28,6 +28,7 @@ export async function lerPorCodigo(consulta: PromiseLike<{ data: unknown; error:
     const { data, error } = await consulta;
     if (error) return { registro: null, erro: String(error.message || 'sem resposta') };
     return { registro: data || null, erro: '' };
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) {
     return { registro: null, erro: String(e?.message || 'sem resposta') };
   }

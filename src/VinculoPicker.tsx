@@ -156,7 +156,7 @@ export function VinculoPicker({ value, onSelect, onClear, tipos = TIPOS_PADRAO }
   const [sugestoes, setSugestoes] = useState<any[]>([]);
   const [aberto, setAberto]       = useState(false);
   const [buscando, setBuscando]   = useState(false);
-  const timerRef = useRef<any>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(null!);
   const wrapRef  = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

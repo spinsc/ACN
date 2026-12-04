@@ -13,6 +13,7 @@ import {
 import { imprimirRelatorio } from './TerceirosRelatorioImpressao';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { ServicoDeTerceiro } from './TerceirosFluxo';
 
 const LEITURA_VAZIA = { lista: [] as unknown[], erro: null as string | null, erroDosPagamentos: null as string | null, lido: false, mes: '' };
 const FAMILIA_DO_PAGAMENTO: Record<string, Familia> = { 'Pago': 'ok', 'Pedido ao Financeiro': 'info', 'A pedir': 'atencao', 'Não conferido': 'neutro', 'Sem valor a pagar': 'neutro' };
@@ -62,6 +63,7 @@ export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, cur
       const { baixarPlanilha } = await import('./ExportarPlanilha');
       const nome = await baixarPlanilha(nomeDaPlanilha(mes), folhasDaPlanilha(resumo, verValor));
       mostrarAviso(`Planilha ${nome} gerada.`, 'ok');
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) {
       mostrarAviso(`Não foi possível gerar a planilha: ${e?.message || e}`, 'erro');
     }
@@ -240,7 +242,7 @@ function DetalheDoPrestador({ dele, tipoDe, verValor, aoAbrirServico }: { dele: 
       </tr>
     );
   };
-  const linhaDoAgendado = (s: any) => (
+  const linhaDoAgendado = (s: ServicoDeTerceiro) => (
     <tr key={s.id}>
       <td><Botao pequeno variante="discreto" onClick={() => aoAbrirServico(s.id)} title="Abrir o serviço">{s.numero}</Botao></td>
       <td>{tipoDe(s.tipo_id)}</td>

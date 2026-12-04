@@ -9,5 +9,6 @@ export type Opl = {
   /** o número da OP, ex.: "A1801.2610" ou "A1801.2610/02" */
   opl: string;
   data_entrada?: string;
+  // any-ok: chave aberta de propósito, as telas leem colunas por nome
   [coluna: string]: any;
 };

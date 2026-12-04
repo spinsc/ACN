@@ -127,6 +127,7 @@ export async function notificarEnvolvidosOp(opts: {
     const { error } = await supabase.from('mencoes').insert(linhas);
     if (error) { console.warn('[notificarEnvolvidosOp]', error.message); return 0; }
     return linhas.length;
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) {
     console.warn('[notificarEnvolvidosOp] falhou:', e?.message || e);
     return 0;

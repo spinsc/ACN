@@ -134,6 +134,7 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
       await concluirAnaliseSetor(setor, solicitacao, { notas: notas[key], usuario: currentUser?.nome || 'Sistema' });
       await load();
       await refreshCount();
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) {
       alert('Erro: ' + e.message);
     }

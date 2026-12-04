@@ -46,6 +46,7 @@ export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteM
       setCarregando(true);
       let conj;
       try { conj = await itensConjunto(); setFalhaLeitura(''); }
+      // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
       catch (e: any) { console.warn('Perguntas da venda: falha ao ler o Conjunto Elétrico', e); setPerguntas([]); setTemConjunto(false); setFalhaLeitura(e?.message || 'falha ao ler'); setCarregando(false); return; }
       const tem = vendaTemConjunto(itensVendidos, conj.map(c => c.id));
       setTemConjunto(tem);
@@ -56,6 +57,7 @@ export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteM
       // falha de leitura NÃO pode parecer "sem perguntas": o vendedor criaria a OP sem responder e ninguém saberia
       // `ids` (a venda inteira) filtra as perguntas com a condição "só quando estes itens foram vendidos juntos" (etapa 2, 15/10/2026)
       try { setPerguntas(await perguntasDaVenda(semConjunto, ids)); setFalhaLeitura(''); }
+      // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
       catch (e: any) { console.warn('Perguntas da venda: falha ao ler', e); setPerguntas([]); setFalhaLeitura(e?.message || 'falha ao ler'); }
       setCarregando(false);
     })();
@@ -256,6 +258,7 @@ export async function gravarConfiguracaoDaOp({ opl, respostas, currentUser }: { 
     let doRegras: Livre = { linhas: [] };
     try {
       doRegras = avaliarRegras(await regrasDoVeiculo(opl.veiculo_id), { respostas: podarRespostas(perguntas, todas), vendidosIds: ids, perguntas, materiais, conjuntoId: conjuntoDaVenda });
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) {
       falhas.push(`as regras de chicote e suporte do veículo não puderam ser lidas (${e?.message || e}); a lista de material saiu sem elas`);
     }
@@ -296,6 +299,7 @@ export async function gravarConfiguracaoDaOp({ opl, respostas, currentUser }: { 
     });
     const { error: errBom } = await supabase.from('oples').update({ bom_itens: [...mapa.values()] }).eq('id', opl.id);
     if (errBom) falhas.push(`a lista de material não foi gravada (${errBom.message})`);
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) {
     // a OP já existe; o cálculo é conveniência, não pode derrubar a venda
     console.warn('Configuração do veículo não pôde ser aplicada na criação:', e);

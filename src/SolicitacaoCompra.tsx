@@ -192,6 +192,7 @@ export function ModalSolicitarCompra({ currentUser, titulo = 'Solicitar compra',
       if (!novas.length) { setAvisoSugestao({ tom: 'atencao', texto: 'A lista já tem todos os itens que o vendido sugere.' + foraTxt }); return; }
       setValor((v: Livre) => ({ ...v, itens: [...atuais, ...novas] }));
       setAvisoSugestao({ tom: fora.length ? 'atencao' : 'ok', texto: `${novas.length === 1 ? '1 item acrescentado' : `${novas.length} itens acrescentados`} pelo que foi vendido. Confira as quantidades e tire o que não precisa comprar.` + foraTxt });
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) {
       setAvisoSugestao({ tom: 'erro', texto: 'Não foi possível montar a lista pelo que foi vendido: ' + (e?.message || e) });
     } finally { setSugerindo(false); }

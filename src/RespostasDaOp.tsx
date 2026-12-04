@@ -16,6 +16,7 @@ import { Botao, Faixa } from './Interface';
 import type { Opl } from './OpTipo';
 import { temPoderDeGerente } from './utils/permissoes';
 import type { Livre } from './LivreTipos';
+import type { PerguntaE } from './EstruturaDominio';
 
 const usuarioAtual = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 
@@ -38,6 +39,7 @@ export function RespostasDaOp({ op }: { op: Opl }) {
         const [salvas, situacao] = await Promise.all([respostasSalvasDaOp(op.id), situacaoParaTrocarResposta([op])]);
         const { respostas } = calcularDaEstrutura(base, salvas);
         if (vivo) { setEstado({ opId: String(op.id), aplicavel: true, perguntas: base.perguntas, respostas, pendentes: perguntasPendentes(base.perguntas!, respostas), sit: situacao.get(String(op.id)) }); setFalha(''); }
+      // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
       } catch (e: any) { if (vivo) setFalha(e?.message || 'falha ao ler as respostas'); }
     })();
     return () => { vivo = false; };
@@ -66,7 +68,7 @@ export function RespostasDaOp({ op }: { op: Opl }) {
   return (
     <div className="acn-rsp">
       <div className="acn-rsp-tit">Respostas sobre o carro</div>
-      {visiveis.map((p: any) => (
+      {visiveis.map((p: PerguntaE) => (
         <div key={p.id} className="acn-rsp-lin">
           {p.texto} <span className="acn-rsp-dono">({donaDaPergunta(p)})</span>{' '}
           {rotulo(p) !== null ? <b>{rotulo(p)}</b> : <span className="acn-rsp-sem">sem resposta</span>}

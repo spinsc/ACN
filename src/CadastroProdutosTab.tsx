@@ -233,6 +233,7 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
     setProcessando(true);
     let achados: Map<string, Livre>;
     try { achados = await itensPorCodigo(linhas.map(l => l.codigo)); }
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     catch (e: any) { alert(e.message + ' Nada foi adicionado.'); setProcessando(false); return; }   // a lista colada continua na caixa
     const itens: Livre[] = [];
     const faltando: string[] = [];
@@ -276,6 +277,7 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
         else faltando.push(p.codigo);
       });
       concluir(itens, faltando);
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) {
       alert(e.daConsulta ? e.message + ' Nada foi adicionado.' : 'Não foi possível ler a planilha: ' + e.message);
       setProcessando(false);

@@ -51,7 +51,7 @@ export default function PainelProducaoTV() {
   // — é trava de segurança do navegador. No Chrome/Edge dá para chegar perto:
   // o Keyboard Lock faz um toque rápido no ESC não sair mais; só SEGURAR o ESC
   // por uns 2 segundos sai (e o próprio navegador avisa isso na tela).
-  const raizRef = useRef<any>(null);
+  const raizRef = useRef<HTMLDivElement>(null);
   const [telaCheia, setTelaCheia]       = useState(false);
   const [cursorOculto, setCursorOculto] = useState(false);
 
@@ -76,8 +76,9 @@ export default function PainelProducaoTV() {
   const entrarTelaCheia = async (e: Livre) => {
     e.stopPropagation();   // o mesmo clique não pode chegar no "clique para sair"
     try {
-      await raizRef.current.requestFullscreen({ navigationUI: 'hide' });
+      await raizRef.current!.requestFullscreen({ navigationUI: 'hide' });
       try { await navigator.keyboard?.lock?.(['Escape']); } catch {}
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (err: any) {
       alert('O navegador não permitiu a tela cheia: ' + (err?.message || err));
     }

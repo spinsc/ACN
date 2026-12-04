@@ -79,7 +79,7 @@ export async function carregarEquipeDaOp(oplId: string) {
 /** Por OP: quantas pessoas há em cada papel. Serve à tela do Fiscal, que avisa antes de faturar. */
 // 7.x (24/11/2026): antes devolvia só o mapa e a leitura recusada virava `{}` ("nenhuma OP tem equipe"), o que apagava o aviso "Equipe não apontada" do Fiscal
 // logo antes de ele faturar (e depois de faturar a equipe trava, sem comissão). Agora devolve também o erro; quem chama decide o que mostrar.
-export async function lerSituacaoDaEquipe(ids: any) {
+export async function lerSituacaoDaEquipe(ids: string[]) {
   if (!ids?.length) return { mapa: {}, erro: null };
   const { data, error } = await supabase.from('responsaveis_producao').select('referencia_id,papel')
     .eq('tipo', 'op').in('referencia_id', ids);

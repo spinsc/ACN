@@ -50,7 +50,7 @@ export function somarDias(diaISO: unknown, dias: unknown): string | null {
 }
 
 /** O dia (AAAA-MM-DD) de um instante, no horário de Brasília (a fábrica é em Palhoça/SC; o servidor guarda em UTC). */
-export function diaEmBrasilia(instante: any): string | null {
+export function diaEmBrasilia(instante: string | number | Date): string | null {
   const t = new Date(instante);
   if (isNaN(t.getTime())) return null;
   const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
@@ -195,6 +195,7 @@ export async function registrarChegadaDoVeiculo({ op, usuario, agora = new Date(
       referencia_id: nova.opl, referencia_tipo: 'op', referencia_desc: `OP ${nova.opl}`, setor: usuario?.perfil || 'SAC', texto,
       usuario_id: String(usuario?.id || ''), usuario_nome: quem, criado_em: quando,
     });
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) { r.semHistorico = r.semHistorico || String(e?.message || e); }
 
   try {
@@ -214,6 +215,7 @@ export async function registrarChegadaDoVeiculo({ op, usuario, agora = new Date(
     const { error: erroMenc } = await supabase.from('mencoes').insert(linhas);
     if (erroMenc) throw new Error(erroMenc.message);
     r.avisados = linhas.length;
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) {
     r.semAviso = String(e?.message || e);
   }

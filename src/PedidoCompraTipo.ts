@@ -13,5 +13,6 @@ export interface PedidoCompra extends LinhaDoPedido {
   // as duas colunas jsonb são listas que a tela lê item a item: com o tipo `Json` cada uso pediria um cast
   itens: any;
   vencedoras: Livre | null;
+  // any-ok: chave aberta de propósito, as telas leem colunas por nome
   [campo: string]: any;
 }

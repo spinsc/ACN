@@ -255,7 +255,7 @@ function SecaoPecas({ g, conduz, executar, ocupado, currentUser }: Livre) {
     f?.modo === 'consulta' ? `Fornecedor ${f.nome}${f.protocolo ? ` (protocolo ${f.protocolo})` : ''}: ${DECISOES_FORNECEDOR[f.decisao] || 'sem resposta'}` : f?.modo === 'dispensa' ? 'Consulta ao fornecedor dispensada' : '',
   ].filter(Boolean).join('\n');
   const registrar = async (r: Livre) => {
-    const x = await executar((gg: any, agora: string) => registrarPedidoDePeca(gg, currentUser, { pedido_id: r.id, numero_pedido: r.numero_pedido, titulo: `Peça em garantia — ${g.numero}` }, agora));
+    const x = await executar((gg: FichaG, agora: string) => registrarPedidoDePeca(gg, currentUser, { pedido_id: r.id, numero_pedido: r.numero_pedido, titulo: `Peça em garantia — ${g.numero}` }, agora));
     // o pedido já nasceu no Compras: se a ficha não gravou, a pessoa precisa saber o número para não pedir outro
     if (!x) alert(`Não foi possível registrar o pedido na ficha, mas ele JÁ FOI aberto no Compras: ${r.numero_pedido}. Não abra outro; avise a gerência para ligar o pedido ao atendimento.`);
   };

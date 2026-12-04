@@ -96,6 +96,7 @@ function lerItem(det: No): ItemDaNota {
 /** Lê o conteúdo de um arquivo XML (já em texto). Nunca lança: o que não se entende volta como `{ tipo: 'outro', motivo }`. */
 export function lerArquivoFiscal(arquivo: string, conteudo: string): Arquivo {
   let raiz: No;
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   try { raiz = lerXml(conteudo); } catch (e: any) { return { tipo: 'outro', arquivo, motivo: e?.message || 'XML ilegível' }; }
 
   const infNFe = achar(raiz, 'infNFe');

@@ -13,6 +13,8 @@ import {
 import type { PeriodoDaAgenda, AgrupamentoDaAgenda } from './TerceirosAgenda';
 import type { Livre } from './LivreTipos';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
+import type { TipoDeServico } from './TerceirosModelo';
+import type { PrestadorDeTerceiros } from './TerceirosModelo';
 
 const CHAVE_DA_AGENDA = 'acn_terceiros_agenda';
 const MAX_NO_DIA_DO_MES = 3;   // o mês é uma grade apertada: acima disso o dia mostra "mais N" e leva para a semana dele
@@ -31,7 +33,7 @@ function guardarEscolha(periodo: PeriodoDaAgenda, agrupar: AgrupamentoDaAgenda) 
 /** Uma visita: o período, o nome (o do que NÃO é a linha: na semana por prestador, o tipo), os carros e os alertas. Clicar abre o serviço, ou os carros do grupo. */
 function VisitaNaAgenda({ v, principal, mapas, hoje, verValor, aoAbrir, aoAbrirGrupo }: { v?: any; principal?: string; mapas?: any; hoje: string; verValor?: any; aoAbrir?: any; aoAbrirGrupo?: any }) {
   const abrir = () => (v.carros > 1 ? aoAbrirGrupo({ servicos: v.servicos, base: v.base }) : aoAbrir(v.servicos[0]));
-  const selos = v.servicos.flatMap((s: any) => selosDoServico(s, hoje, mapas.tipos.get(s.tipo_id), mapas.choques, verValor)).filter((s: Livre) => s.id === 'choque' || s.id === 'atrasado');
+  const selos = v.servicos.flatMap((s: ServicoDeTerceiro) => selosDoServico(s, hoje, mapas.tipos.get(s.tipo_id), mapas.choques, verValor)).filter((s: Livre) => s.id === 'choque' || s.id === 'atrasado');
   const choque = selos.find((s: Livre) => s.id === 'choque');
   const atraso = selos.find((s: Livre) => s.id === 'atrasado');
   const quando = textoDoPeriodoDaVisita(v);
@@ -50,7 +52,7 @@ function VisitaNaAgenda({ v, principal, mapas, hoje, verValor, aoAbrir, aoAbrirG
   );
 }
 
-export function AgendaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, verValor, ver, aoAbrir, aoAbrirGrupo }: { servicos: ServicoDeTerceiro[]; mapaTipos?: any; mapaPrestadores?: any; choques?: any; hoje: string; verValor?: unknown; ver?: unknown; aoAbrir?: unknown; aoAbrirGrupo?: unknown }) {
+export function AgendaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, verValor, ver, aoAbrir, aoAbrirGrupo }: { servicos: ServicoDeTerceiro[]; mapaTipos: Map<string, TipoDeServico>; mapaPrestadores: Map<string, PrestadorDeTerceiros>; choques: Map<string, string[]>; hoje: string; verValor?: unknown; ver?: unknown; aoAbrir?: unknown; aoAbrirGrupo?: unknown }) {
   const [escolha, setEscolha] = useState(escolhaGuardada);
   const [ancora, setAncora] = useState(hoje);
   const { periodo, agrupar } = escolha;

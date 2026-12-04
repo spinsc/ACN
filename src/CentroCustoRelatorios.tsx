@@ -103,6 +103,7 @@ export default function CustoPorOpTab({ currentUser }: Livre) {
           linhas: ops.flatMap((o: Livre) => o.itens.map((it: Livre) => [numeroDaOp(o.rotulo) || '(sem número)', diaBR(it.data), it.numero, it.descricao || 'Compra', it.fornecedor || '', situacaoDoItem(it).texto, it.valor, it.realizado, it.comprometido, it.previsto, codigoDe(it.centroId)])),
         },
       ]);
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) { alert('Não foi possível gerar a planilha: ' + (e?.message || e)); }
   };
 

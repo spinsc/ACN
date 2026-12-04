@@ -263,7 +263,7 @@ export function rotuloComissaoTecnicos({ modoFatura, filtroOrigem }: Livre) {
  * Pedido do usuário em 08/10/2026: o vendedor pode ter percentuais diferentes por tipo de venda (RH › Funcionários › percentuais_por_tipo). O tipo que não estiver preenchido
  * — ou a OP sem card/sem tipo — usa o percentual geral (percentual_comissao), como sempre. `porTipo` diz se foi o percentual do tipo que valeu (para marcar no documento).
  */
-export function percentualDoVendedor(func: Livre, tipoNegocio: any): { pct: number; porTipo: boolean; tipo: string | null } {
+export function percentualDoVendedor(func: Livre, tipoNegocio: string | null): { pct: number; porTipo: boolean; tipo: string | null } {
   const por = (func && typeof func.percentuais_por_tipo === 'object' && func.percentuais_por_tipo) || {};
   const v = tipoNegocio ? por[tipoNegocio] : undefined;
   if (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v))) return { pct: Number(v), porTipo: true, tipo: tipoNegocio };

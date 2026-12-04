@@ -67,6 +67,7 @@ const interacaoVazia = (): unknown => ({
 // (melhor a faixa "Não foi possível carregar" do que uma lista pela metade que parece completa).
 const lerTudo = async (montar: () => unknown) => {
   try { return { data: await lerPaginado(montar), error: null }; }
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   catch (e: any) { return { data: null, error: { message: e?.message || String(e) } }; }
 };
 
@@ -263,6 +264,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
       });
       if (error || !data?.transcricao) throw error || new Error('Sem transcrição');
       setFormI((f: Livre) => ({ ...f, transcricao: data.transcricao, descricao: f.descricao || data.transcricao }));
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) {
       alert('Erro na transcrição: ' + (e?.message || 'Verifique a Edge Function e a chave OpenAI.'));
     }

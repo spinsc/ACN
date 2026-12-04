@@ -121,7 +121,7 @@ export default function ContatoAlertWidget({ currentUser }: { currentUser: Usuar
   const [alertas2d, setAlertas2d]   = useState<Livre[]>([]);
   const [popup15, setPopup15]       = useState(false);
   const [banner2d, setBanner2d]     = useState(false);
-  const timerRef = useRef<any>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(null!);
 
   const verificar = useCallback(async () => {
     const hoje   = hojeStr();

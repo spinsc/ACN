@@ -13,6 +13,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { canonicoDoTextoMostrado, mascararMoeda, moedaParaExibir, posicaoDoCursor, valorCanonico } from './Moeda';
 import type { Livre } from './LivreTipos';
 
+// any-ok: chave aberta de propósito, as telas leem colunas por nome
 type PropsDoCampoMoeda = { value?: unknown; onChange?: (reais: string, numero: number | null) => void; placeholder?: string; onBlur?: (e: unknown) => void; casas?: number; [outra: string]: any };
 export function CampoMoeda({ value, onChange, placeholder = '0,00', onBlur, casas = 2, ...resto }: PropsDoCampoMoeda) {
   const [txt, setTxt] = useState(() => moedaParaExibir(value, casas));

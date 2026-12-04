@@ -30,6 +30,7 @@ export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: Li
 
   const carregar = useCallback(async () => {
     setCarregando(true); setErro('');
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     try { setLista(await lerFechamentos()); } catch (e: any) { setErro(e?.message || String(e)); }
     setCarregando(false);
   }, []);
@@ -47,6 +48,7 @@ export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: Li
       // a CONFERÊNCIA: quanto o mês gastou e o que ainda está solto (compra sem centro não entra em conta nenhuma e, fechado o mês, não dá mais para dar centro a ela)
       let mov: Livre;
       try { mov = await carregarMovimentosCentros(); }
+      // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
       catch (e: any) { mostrarAviso(`Não foi possível conferir os números de ${nome}: ${e?.message || e}. O mês não foi fechado.`, 'erro'); return; }
       const itens = normalizarMovimentos(mov).filter((i) => i.ano === ano && i.mes === m);
       const soma = (k: string) => r2(itens.reduce((s: number, i) => s + i[k], 0));

@@ -15,6 +15,7 @@ import {
 } from './DesenvolvimentoModelo';
 import { mdiPlus, mdiPaperclip, mdiCheck, mdiClose } from '@mdi/js';
 import type { Livre } from './LivreTipos';
+import type { DemandaDev } from './DesenvolvimentoDominio';
 
 const fmtDtHr = (d: string) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
 const FAMILIA: Record<string, Familia> = { pedida: 'atencao', aprovada: 'info', implementada: 'ok', recusada: 'erro', cancelada: 'neutro' };
@@ -53,7 +54,7 @@ function NovaRevisao({ demanda, m, currentUser, executar, ocupado }: Livre) {
     try {
       const { enviados, falhas } = await enviarArquivos(demanda.id, 'Desenvolvimento', 'desenhos', arquivos, currentUser);
       if (falhas.length) { alert('Não foi possível anexar estes arquivos, e a revisão não foi registrada:\n\n' + falhas.join('\n')); return; }
-      await executar((d: any, agora: string) => implementarMudanca(d, m.id, currentUser, { descricao, anexos: enviados.map((a: Livre) => ({ nome: a.nome, url: a.url })) }, agora));
+      await executar((d: DemandaDev, agora: string) => implementarMudanca(d, m.id, currentUser, { descricao, anexos: enviados.map((a: Livre) => ({ nome: a.nome, url: a.url })) }, agora));
     } finally { setEnviando(false); }
   };
   return (

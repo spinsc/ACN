@@ -118,7 +118,7 @@ export function QuadroFiscalDaOp({ op, currentUser }: { op?: any; currentUser: U
   const confere = useMemo(() => (pedeDaOp && temNota ? conferirNotasInformadas(pedeDaOp, op) : null), [pedeDaOp, op, temNota]);
   const canc = useMemo(() => canceladas(arq.eventos || []), [arq]);
   const guardadas = useMemo<any[]>(() => (arq.lido && !arq.erro ? notasDaOp(op, arq.notas, arq.codigoDoCnpj) : []), [arq, op]);
-  const tentarDeNovo = (aoClicar: any) => <Botao pequeno onClick={aoClicar}>Tentar de novo</Botao>;
+  const tentarDeNovo = (aoClicar: () => void) => <Botao pequeno onClick={aoClicar}>Tentar de novo</Botao>;
 
   if (!temNota) {
     if (pront.carregando) return <div className="acn-dos-nada">Conferindo os dados fiscais…</div>;

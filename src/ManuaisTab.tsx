@@ -34,6 +34,7 @@ export default function ManuaisTab({ currentUser }: Livre) {
       if (!r.ok) throw new Error('resposta ' + r.status);
       const lista = await r.json();
       setManuais(Array.isArray(lista) ? lista : []);
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) {
       setErro(String(e?.message || e));
     }

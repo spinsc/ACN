@@ -22,6 +22,7 @@ export default function GarantiaRelatorioTela({ fichas, currentUser, onFechar }:
     if (gerando) return;
     setGerando(true);
     try { await emitirRelatorioGarantia(modelo); }
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     catch (e: any) { mostrarAviso(`Não foi possível gerar o PDF (${e?.message || e}).`, 'erro'); }
     finally { setGerando(false); }
   };

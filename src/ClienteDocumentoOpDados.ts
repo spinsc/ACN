@@ -22,6 +22,7 @@ export async function lerClientesDasOps(ops: Livre[]): Promise<{ clientes: Livre
       if (error) return { clientes: [], erro: error.message };
       for (const c of data || []) if (!saida.some(x => x.id === c.id)) saida.push(c);
     }
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) { return { clientes: [], erro: String(e?.message || e) }; }
   return { clientes: saida };
 }
@@ -62,6 +63,7 @@ export async function pedirDocumentoAoVendedor({ op, usuario, setor }: { op: Opl
     const { data: usuarios, error } = await supabase.from('auth_usuarios').select('id,nome,email,ativo').eq('ativo', true);
     if (error) return { ok: false, erro: `Não foi possível ler quem é o vendedor da OP (${error.message}). Tente de novo.` };
     alvos = quemCorrigeOEndereco({ op, usuarios: usuarios || [], autorId: usuario?.id });
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) { return { ok: false, erro: `Não foi possível ler quem é o vendedor da OP (${String(e?.message || e)}). Tente de novo.` }; }
   if (!alvos.length) return { ok: false, erro: 'Não achei o vendedor desta OP entre os usuários ativos (ou o vendedor é você). Peça ao Comercial pelo chat ou pelo andamento da OP.' };
   const texto = textoDoPedidoDeDocumento({ op, quem });
@@ -79,6 +81,7 @@ export async function pedirDocumentoAoVendedor({ op, usuario, setor }: { op: Opl
       usuario_id: String(usuario?.id || ''), usuario_nome: quem, criado_em: quando,
     });
     if (error) r.semHistorico = error.message;
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) { r.semHistorico = String(e?.message || e); }
   return r;
 }

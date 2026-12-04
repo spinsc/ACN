@@ -68,7 +68,7 @@ export function montarRelatorio(fichas: FichaG[], qualquerDia: string, hoje: str
   const custoConsiderado = r2(movimentados.filter(g => g.situacao !== 'cancelado').reduce((s, g) => s + custoDe(g).considerado, 0));
   const custoEmpresa = r2(movimentados.filter(g => g.situacao !== 'cancelado').reduce((s, g) => s + custoDe(g).porPagador.empresa, 0));
   const horasDaFicha = (g: Livre) => r2(lista(g.apontamentos).reduce((s: number, a: Livre) => s + Number(a.horas || 0), 0));
-  const etapaTxt = (g: any) => (g.situacao === 'aberto' ? ROTULOS_ETAPA_GARANTIA[etapaDaGarantia(g)] : '—');
+  const etapaTxt = (g: FichaG) => (g.situacao === 'aberto' ? ROTULOS_ETAPA_GARANTIA[etapaDaGarantia(g)] : '—');
   const ultimo = (g: FichaG) => { const u = ultimaMovimentacao(g); return u.evento ? `${fraseDoEvento(u.evento)} (${dataBR(u.dia)})` : dataBR(u.dia); };
 
   const resumo = [

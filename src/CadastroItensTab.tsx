@@ -596,6 +596,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
     try {
       lista = await lerPaginado(() => supabase.from('cadastro_itens').select('*')
         .order(ordenar.col, { ascending: ordenar.dir === 'asc' }).order('id'));
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) {
       setErroLeitura(e?.message || 'sem resposta');
       setLoading(false);
@@ -759,6 +760,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
 
       setResultadoImport({ novos, atualizados, ignorados: 0, mantidosInativos, conjuntosInativos });
       await carregar();
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (err: any) {
       // 7.x: o erro vinha sem dizer que os blocos anteriores JÁ estavam gravados (e o resumo mostrava 0 novos, 0 atualizados)
       const jaGravado = novos + atualizados > 0

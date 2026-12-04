@@ -467,6 +467,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
         supabase.from('pcp_pedidos_faturamento').select('*').order('criado_em', { ascending: false }),
         supabase.from('centro_custo_despesas').select('*').order('data', { ascending: false }),
       ]);
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) { leituras = [{ error: { message: e?.message || 'sem conexão' } }]; }
     const falha = leituras.find((r) => r?.error);
     if (falha) {
@@ -662,6 +663,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
           ['TOTAL GERAL', comprasFiltradas.length + despesasFiltradas.length, totalGasto, null, null],
         ],
       }]);
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) { alert('Não foi possível gerar a planilha: ' + (e?.message || e)); }
   };
 

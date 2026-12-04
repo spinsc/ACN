@@ -47,7 +47,7 @@ export function SecaoCustos({ g, conduz, executar, ocupado, currentUser }: Livre
       if (p.invalido || ng.invalido) { alert(`Na linha ${n + 1} o valor não parece um número em reais. Escreva, por exemplo, 350,00.`); return; }
       prontas.push({ ...l, previsto: p.valor ?? null, negociado: ng.valor ?? null });
     }
-    const r = await executar((x: any, agora: string) => salvarCustos(x, currentUser, prontas, agora));
+    const r = await executar((x: FichaG, agora: string) => salvarCustos(x, currentUser, prontas, agora));
     if (r) setEditando(false);
   };
   const t = g.execucao?.tipo === 'terceiro' ? g.execucao.terceiro : null;
@@ -177,7 +177,7 @@ export function SecaoDirecao({ g, conduz, executar, ocupado, currentUser }: Livr
   const salvar = async () => {
     const v = lerValorDigitado(c.valor);
     if (v.invalido) { alert('O valor não parece um número em reais. Escreva, por exemplo, 530,00.'); return; }
-    const r = await executar((x: any, agora: string) => pedirAutorizacao(x, currentUser, { tipo: c.tipo, valor: v.valor ?? null, motivo: c.motivo }, agora));
+    const r = await executar((x: FichaG, agora: string) => pedirAutorizacao(x, currentUser, { tipo: c.tipo, valor: v.valor ?? null, motivo: c.motivo }, agora));
     if (r) setEditando(false);
   };
   const FAM: Livre = { pedida: 'atencao', aprovada: 'ok', negada: 'erro', cancelada: 'neutro' };

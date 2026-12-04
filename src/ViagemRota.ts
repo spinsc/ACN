@@ -30,6 +30,7 @@ async function buscar(url: string): Promise<Livre> {
     const r = await fetch(url, { signal: ctl.signal, headers: { Accept: 'application/json' } });
     if (!r.ok) throw new Error(`o serviço respondeu com erro ${r.status}`);
     return await r.json();
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) {
     if (e?.name === 'AbortError') throw new Error('o serviço demorou demais para responder');
     throw new Error(e?.message === 'Failed to fetch' ? 'sem conexão com o serviço de mapas' : (e?.message || 'falha na consulta'));
@@ -71,6 +72,7 @@ export async function buscarVariosEnderecos(linhas: string[], { aoAndar, cancela
     try {
       const candidatos = await buscarEndereco(linhas[i]);
       saida.push({ linha: linhas[i], candidatos, erro: candidatos.length ? '' : 'nada encontrado' });
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) {
       saida.push({ linha: linhas[i], candidatos: [], erro: e?.message || 'falha na consulta' });
     }

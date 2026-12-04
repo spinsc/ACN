@@ -79,7 +79,7 @@ export async function devolverOp({ opl, destino, motivo, setorOrigem, currentUse
   return null;
 }
 
-export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], currentUser, onClose, onFeito }: { opl: Opl; setorOrigem?: unknown; destinos?: Livre; currentUser: UsuarioLogado; onClose: () => void; onFeito?: any }) {
+export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], currentUser, onClose, onFeito }: { opl: Opl; setorOrigem?: unknown; destinos?: Livre; currentUser: UsuarioLogado; onClose: () => void; onFeito: () => void }) {
   const [destino, setDestino] = useState(destinos[0]);
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);

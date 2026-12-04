@@ -194,7 +194,7 @@ function Kpi({ rotulo, valor, tom, sub = '' }: { rotulo?: string; valor?: string
 }
 
 // ── Importação ──────────────────────────────────────────────────────────────
-function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { currentUser: UsuarioLogado; contaPadrao?: string; onClose: () => void; onImportado?: any }) {
+function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { currentUser: UsuarioLogado; contaPadrao?: string; onClose: () => void; onImportado: (c: string) => void }) {
   const [lido, setLido] = useState<Livre | null>(null);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [conta, setConta] = useState(contaPadrao || '');
@@ -276,7 +276,7 @@ function ModalImportar({ currentUser, contaPadrao, onClose, onImportado }: { cur
 }
 
 // ── Conciliar um lançamento ─────────────────────────────────────────────────
-function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, onFeito, onFechar }: { l: Livre; candidatos: Livre[]; jaUsados?: any; leituraFalhou?: unknown; currentUser: UsuarioLogado; onFeito?: any; onFechar: () => void }) {
+function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, onFeito, onFechar }: { l: Livre; candidatos: Livre[]; jaUsados: Set<string>; leituraFalhou?: unknown; currentUser: UsuarioLogado; onFeito: () => void; onFechar: () => void }) {
   const [busca, setBusca] = useState('');
   const [centro, setCentro] = useState<string | null>(l.centro_custo_id || null);
   const [obs, setObs] = useState(l.observacao || '');

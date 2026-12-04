@@ -12,12 +12,14 @@
 import { modeloGuiado, liberada, dadosDoEntregavel, revisaoVigente, rotuloDoTipoDev } from './DesenvolvimentoModelo';
 import { podeVerGarantia, podeConduzirGarantia, evento } from './GarantiaModelo';
 import type { Livre } from './LivreTipos';
+import type { DemandaDev } from './DesenvolvimentoDominio';
+import type { FichaG } from './GarantiaDominio';
 
 const t = (v: unknown, max = 2000) => String(v ?? '').trim().slice(0, max);
 const copiar = (x: unknown) => (x == null ? x : JSON.parse(JSON.stringify(x)));
 
 /** Os ids dos veículos do projeto: o veículo para o qual o desenvolvimento foi pedido (`veiculo_id` da demanda) e os de aplicação do item (entregável "Item no catálogo e estrutura de instalação"). */
-export function veiculosDoProjeto(d: any): string[] {
+export function veiculosDoProjeto(d: DemandaDev): string[] {
   const vs = dadosDoEntregavel(d, 'item_catalogo')?.veiculos;
   const ids = [d?.veiculo_id, ...(Array.isArray(vs) ? vs : []).map((v: Livre) => v?.id)].map((x: unknown) => String(x || '')).filter(Boolean);
   return [...new Set(ids)];
@@ -46,7 +48,7 @@ export function resumoDoProjeto(d: any) {
 }
 
 /** Os atendimentos de garantia do veículo do projeto que `u` pode ver (aberto ou encerrado; o cancelado não conta). Os abertos vêm primeiro, os mais recentes antes. */
-export function atendimentosDoProjeto(fichas: any[], d: any, u: Livre) {
+export function atendimentosDoProjeto(fichas: any[], d: DemandaDev, u: Livre) {
   const vs = new Set(veiculosDoProjeto(d));
   if (!modeloGuiado(d) || !vs.size) return [];
   return (fichas || []).filter(g => g.situacao !== 'cancelado' && vs.has(String(g.veiculo_id || '')) && podeVerGarantia(g, u))
@@ -54,7 +56,7 @@ export function atendimentosDoProjeto(fichas: any[], d: any, u: Livre) {
 }
 
 /** Pode pedir mudança no projeto a partir deste atendimento? Devolve { ok, motivo } — o motivo é a frase da tela quando não pode. */
-export function podePedirMudancaDoProjeto(g: any, d: any, u: Livre) {
+export function podePedirMudancaDoProjeto(g: FichaG, d: DemandaDev, u: Livre) {
   if (g?.situacao !== 'aberto') return { ok: false, motivo: 'Só o atendimento aberto pode pedir mudança no projeto.' };
   if (!podeConduzirGarantia(g, u)) return { ok: false, motivo: 'Só o responsável pelo atendimento ou a gerência pede a mudança.' };
   if (!projetoServeAoVeiculo(d, g.veiculo_id)) return { ok: false, motivo: 'Este projeto não está ligado ao veículo do atendimento.' };

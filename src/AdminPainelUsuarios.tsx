@@ -294,6 +294,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
         pode_excluir_op: u.pode_excluir_op === true, pode_alterar_numero_op: u.pode_alterar_numero_op === true, pode_excluir_formacao: u.pode_excluir_formacao === true, pode_copiar_op: u.pode_copiar_op === true, pode_excluir_registros: u.pode_excluir_registros === true, pode_corrigir_data_nota: u.pode_corrigir_data_nota === true,
         ultimo_login_anterior: null,
       }));
+    // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) { mostrarAviso('Não foi possível trocar a sessão neste navegador: ' + (e?.message || e), 'erro'); return; }
     window.location.href = window.location.origin + import.meta.env.BASE_URL;
   };

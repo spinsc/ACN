@@ -11,8 +11,9 @@ import type { Livre } from './LivreTipos';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
 import type { TipoDeServico } from './TerceirosModelo';
 import type { PrestadorDeTerceiros } from './TerceirosModelo';
+import type { FiltrosDeTerceiros } from './TerceirosFluxo';
 
-export function BarraDeFiltros({ filtros, mudar, contagens, tipos, prestadores, servicos, verValor = false }: { filtros?: any; mudar?: any; contagens: Livre; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; servicos: ServicoDeTerceiro[]; verValor?: unknown }) {
+export function BarraDeFiltros({ filtros, mudar, contagens, tipos, prestadores, servicos, verValor = false }: { filtros: FiltrosDeTerceiros; mudar?: any; contagens: Livre; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; servicos: ServicoDeTerceiro[]; verValor?: unknown }) {
   // quem pediu e de que setor saem dos próprios serviços lidos (a tela só oferece o que existe)
   const pessoas = useMemo(() => {
     const m = new Map<string, string>();

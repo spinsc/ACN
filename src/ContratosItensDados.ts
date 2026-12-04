@@ -105,6 +105,7 @@ export async function lerDetalheDoInstrumento(instrumentoId: string): Promise<Le
       },
       erro: '',
     };
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) {
     return { detalhe: null, erro: String(e?.message || 'sem resposta') };
   }
@@ -247,6 +248,7 @@ export async function lerSaldosDosInstrumentos(): Promise<LeituraDosSaldos> {
       entregas[id] = { abertas: Number(x.entregas_abertas) || 0, atrasadas: Number(x.entregas_atrasadas) || 0, proxima: x.proxima_entrega ? String(x.proxima_entrega) : null };
     }
     return { saldos, entregas, erro: '' };
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) {
     return { saldos: {}, entregas: {}, erro: String(e?.message || 'sem resposta') };
   }
