@@ -86,6 +86,28 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     negada: arq('negada.xml', nota({ numero: 13, prot: '110' })),
     lixo: arq('lixo.xml', '<isto nao e uma nota>'),
   };
+  // As planilhas "do SAT" da cena S10 (04/12/2026), com os mesmos títulos de coluna do arquivo que a Fazenda gera; os dados são inventados.
+  const XLSX = require('xlsx');
+  const linhaSat = (cnpj, nome, numero, situacao, dia, valor, extra = {}) => ({ PeriodoDeReferencia: '11/2026', ModeloDocumento: '55', TipoDocumento: 'Nfe', Situacao: situacao, ChaveAcesso: chaveDe(cnpj, numero), DataEmissao: dia,
+    CnpjDoEmitente: cnpj, NomeEmitente: nome, UfEmitente: 'SP', CnpjDoDestinatario: ACN, SerieDocumento: 1, NumeroDocumento: numero, ValorTotalNota: valor, UltimoEventoDestinatario: 'Ciencia da Operacao', ...extra });
+  const planilhaSat = (nome, linhas) => { const p = path.join(pasta, nome); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(linhas), 'Documentos'); XLSX.writeFile(wb, p); return p; };
+  const sat = {
+    // 46346 = 20/11/2026, 46331 = 05/11/2026 (número de série do Excel, como vem no arquivo de verdade)
+    mes: planilhaSat('sat_nov.xlsx', [
+      linhaSat(FORNECEDOR, 'ALFA PECAS INVENTADA', 10, 'Autorizado', 46346, 200),
+      linhaSat(FORNECEDOR, 'ALFA PECAS INVENTADA', 12, 'Cancelado', 46331, 1.15),
+      linhaSat(FORNECEDOR, 'ALFA PECAS INVENTADA', 20, 'Autorizado', 46330, 1500.5),
+      linhaSat(BETA, 'BETA ELETRICA INVENTADA', 21, 'Autorizado', 46335, 99.9),
+      linhaSat(BETA, 'BETA ELETRICA INVENTADA', 22, 'Autorizado', 46336, 0.1),
+      linhaSat(BETA, 'BETA ELETRICA INVENTADA', 23, 'Cancelado', 46337, 80),
+    ]),
+    atencao: planilhaSat('sat_atencao.xlsx', [
+      linhaSat(FORNECEDOR, 'ALFA PECAS INVENTADA', 10, 'Cancelado', 46346, 200),      // cancelada na Fazenda, guardada como válida
+      linhaSat(FORNECEDOR, 'ALFA PECAS INVENTADA', 12, 'Autorizado', 46331, 9.99),    // guardada com outro valor (1,15)
+    ]),
+    emitidas: planilhaSat('sat_emitidas.xlsx', [linhaSat(ACN, 'ACN', 500, 'Autorizado', 46346, 10, { CnpjDoDestinatario: OUTRO })]),
+    outra: planilhaSat('outra_coisa.xlsx', [{ Nome: 'x', Valor: 1 }]),
+  };
 
   const ctx = await abrir({ simular: (url) => simular(url), escritaSimulada: (url, metodo, corpo) => respostaDaGravacao(url, metodo, corpo) });
   const { page, gravacoes, consoleErros, falhasDePagina } = ctx;
@@ -352,6 +374,74 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     modoLista = 'cheia'; ligacao = 'nenhuma';
     await page.setViewport({ width: 1280, height: 900 });
 
+    // ═══ S10: a visão "Conferir com o SAT" (04/12/2026): a planilha da Fazenda cruzada com os XMLs guardados ═══
+    const abrirSat = async (comLista = true) => {
+      await page.goto(BASE + '#/fiscal/entrada', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+      await page.waitForFunction(() => /Notas guardadas|Não foi possível ler/.test(document.body.innerText), { timeout: 25000 });
+      if (comLista) await page.waitForFunction(() => /ALFA PECAS INVENTADA/.test(document.body.innerText), { timeout: 20000 });
+      await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-main button')].find(x => /^Conferir com o SAT/.test((x.innerText || '').trim())); if (b) b.click(); });
+      await page.waitForSelector('input[type="file"][aria-label="Escolher a planilha do SAT"]', { timeout: 15000 });
+    };
+    const soltarSat = async (arquivo, esperar) => {
+      const campo = await page.$('input[type="file"][aria-label="Escolher a planilha do SAT"]');
+      await campo.uploadFile(arquivo);
+      await page.waitForFunction((re) => new RegExp(re).test(document.body.innerText), { timeout: 20000 }, esperar);
+      await espera(400);
+    };
+    const linhasSat = () => page.evaluate(() => [...document.querySelectorAll('table[data-teste="sat-tabela"] tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ').trim()));
+    const chipSat = (rotulo) => page.evaluate((r) => { const b = [...document.querySelectorAll('.acn-main button')].find(x => (x.innerText || '').trim().replace(/\s*\d+$/, '') === r); if (b) { b.click(); return true; } return false; }, rotulo);
+    modoLista = 'cheia'; ligacao = 'nenhuma'; ligacaoParcial = false;
+    const antesSat = gravacoes.length;
+    await abrirSat();
+    t = await textoDaTela(page);
+    confere('S10: a visão "Conferir com o SAT" abre com a área de soltar a planilha e diz que nada é gravado nem enviado', /Solte a planilha do SAT aqui/.test(t) && /nada dela é gravado nem enviado/.test(t) && !/Na relação da Fazenda/.test(t), t.slice(0, 400));
+    await soltarSat(sat.mes, 'Na relação da Fazenda');
+    t = await textoDaTela(page);
+    confere('S10: diz de quem é a relação e o período (6 notas contra a ACN, de 04/11 a 20/11/2026)', /sat_nov\.xlsx: 6 nota\(s\) emitida\(s\) contra a ACN, de 04\/11\/2026 a 20\/11\/2026/.test(t), t.slice(t.indexOf('sat_nov'), t.indexOf('sat_nov') + 200));
+    confere('S10: os KPIs contam 6 na relação (4 autorizadas, 2 canceladas), 1 com XML e 3 sem', /Na relação da Fazenda\s*6\s*4 autorizada\(s\) · 2 cancelada\(s\)/.test(t) && /Com XML guardado\s*1\s*de 4/.test(t) && /Falta o XML\s*3/.test(t), t.slice(t.indexOf('Na relação'), t.indexOf('Na relação') + 300));
+    confere('S10: o que falta soma em centavos (1.500,50 + 99,90 + 0,10 = 1.600,50) e conta 2 fornecedores', /2 fornecedor\(es\) · R\$\s*1\.600,50/.test(t), (t.match(/Falta o XML[^P]{0,80}/) || [''])[0]);
+    confere('S10: a faixa vermelha diz quantas faltam e a quem pedir (quem deve mais vem primeiro)', /3 nota\(s\) autorizada\(s\) na Fazenda ainda não têm XML guardado/.test(t) && /Quem mais deve: BETA ELETRICA INVENTADA \(2\), ALFA PECAS INVENTADA \(1\)/.test(t) && await page.evaluate(() => !!document.querySelector('.acn-faixa.tom-erro')), t.slice(t.indexOf('3 nota'), t.indexOf('3 nota') + 250));
+    let ls = await linhasSat();
+    confere('S10: a tela abre mostrando só as 3 notas sem XML, cada uma com o selo "Falta o XML"', ls.length === 3 && ls.every(x => /Falta o XML/.test(x)) && ls.some(x => /^20 \/ série 1/.test(x)) && !ls.some(x => /^10 \//.test(x)), JSON.stringify(ls));
+    confere('S10: a cancelada na Fazenda e sem XML NÃO aparece como falta', !ls.some(x => /^23 \//.test(x)));
+    confere('S10: a emissão sai do número de série do Excel no dia certo (04/11/2026)', ls.some(x => /^20 \/ série 1 04\/11\/2026/.test(x)), ls[0]);
+    await chipSat('Guardadas'); await espera(300); ls = await linhasSat();
+    confere('S10: o chip "Guardadas" mostra a nota 10, sem "valor diferente" (200,00 nos dois lados)', ls.length === 1 && /^10 \//.test(ls[0]) && /Guardada/.test(ls[0]) && !/Valor diferente/.test(ls[0]), JSON.stringify(ls));
+    await chipSat('Canceladas'); await espera(300); ls = await linhasSat();
+    confere('S10: o chip "Canceladas" mostra as 2 canceladas, e a que o sistema já sabe cancelada não vira alerta', ls.length === 2 && ls.every(x => /Cancelada/.test(x) && !/vale no sistema/.test(x)), JSON.stringify(ls));
+    await chipSat('Todas'); await espera(300); ls = await linhasSat();
+    confere('S10: o chip "Todas" mostra as 6', ls.length === 6, String(ls.length));
+    await page.type('input[aria-label="Buscar na relação"]', 'béta'); await espera(400); ls = await linhasSat();
+    confere('S10: a busca com acento acha o fornecedor sem acento (3 notas da BETA)', ls.length === 3 && ls.every(x => /BETA ELETRICA/.test(x)), JSON.stringify(ls));
+
+    await soltarSat(sat.atencao, 'sat_atencao\\.xlsx');
+    t = await textoDaTela(page);
+    confere('S10: cancelada na Fazenda e válida no sistema vira alerta vermelho, com o que fazer', /Pedem atenção\s*2/.test(t) && /1 nota\(s\) foram canceladas na Fazenda e continuam valendo no sistema/.test(t) && /Lance o XML do cancelamento/.test(t), t.slice(t.indexOf('Pedem atenção'), t.indexOf('Pedem atenção') + 200));
+    confere('S10: sem nada faltando a faixa verde diz que todas as autorizadas têm XML', /Todas as 1 notas autorizadas desta relação têm o XML guardado/.test(t) && /Falta o XML\s*0/.test(t), t.slice(0, 600));
+    await chipSat('Pedem atenção'); await espera(300); ls = await linhasSat();
+    confere('S10: "Pedem atenção" traz a cancelada que vale e a de valor diferente, com o valor guardado ao lado', ls.length === 2 && ls.some(x => /Cancelada na Fazenda, vale no sistema/.test(x)) && ls.some(x => /R\$\s*9,99\s*guardado: R\$\s*1,15/.test(x) && /Valor diferente/.test(x)), JSON.stringify(ls));
+
+    await soltarSat(sat.emitidas, 'EMITIDAS');
+    t = await textoDaTela(page);
+    confere('S10: relação das notas EMITIDAS pela empresa é recusada em vermelho e nada é comparado', /Esta relação é das notas EMITIDAS pela empresa/.test(t) && !/Na relação da Fazenda/.test(t) && await page.evaluate(() => !!document.querySelector('.acn-faixa.tom-erro')));
+    await soltarSat(sat.outra, 'ChaveAcesso');
+    t = await textoDaTela(page);
+    confere('S10: planilha que não é a do SAT é recusada com o motivo', /não parece a relação de notas do SAT/.test(t) && !/Na relação da Fazenda/.test(t));
+
+    modoLista = 'erro';
+    await abrirSat(false);
+    await soltarSat(sat.mes, 'Não foi possível ler as notas guardadas no sistema');
+    t = await textoDaTela(page);
+    confere('S10: com a leitura das notas guardadas recusada NADA é comparado (nunca diz que falta XML)', /nada foi comparado/.test(t) && !/Falta o XML\s*\d/.test(t) && !/ainda não têm XML guardado/.test(t) && /Tentar de novo/.test(t), t.slice(0, 500));
+    modoLista = 'cheia';
+
+    await page.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await abrirSat();
+    await soltarSat(sat.mes, 'Na relação da Fazenda');
+    confere('S10: em 390 px a conferência não ganha rolagem lateral', await semRolagemLateral(page));
+    await page.setViewport({ width: 1280, height: 900 });
+    confere('S10: a conferência não grava nada (nenhuma gravação desde que a visão abriu)', gravacoes.slice(antesSat).filter(g => !/ver_como_encerrar|\/auth\//.test(g.url)).length === 0, JSON.stringify(gravacoes.slice(antesSat).map(g => g.url)));
+
     // ═══ S8: a mesma aba dentro de Compras e do Financeiro (03/12/2026) ═══
     await page.setViewport({ width: 1280, height: 900 });
     for (const [tela, rotulo] of [['compras', 'Notas de entrada'], ['financeiro', 'Notas de entrada']]) {
@@ -389,6 +479,15 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     await espera(600);
     const j = await semValores.page.evaluate(() => document.querySelector('.acn-fcad-box').innerText.replace(/\s+/g, ' '));
     confere('S7: a janela da nota sem valores não traz preço, cobrança nem o botão do XML', !/R\$/.test(j) && !/Cobrança/.test(j) && !/Baixar o XML/.test(j), j.slice(0, 300));
+    // a conferência com o SAT, para quem não vê valores: conta o que falta, sem nenhum valor em reais
+    await semValores.page.evaluate(() => { const b = document.querySelector('.acn-fcad-box button[aria-label="Fechar"]'); if (b) b.click(); });
+    await semValores.page.evaluate(() => { const b = [...document.querySelectorAll('.acn-main button')].find(x => /^Conferir com o SAT/.test((x.innerText || '').trim())); if (b) b.click(); });
+    await semValores.page.waitForSelector('input[type="file"][aria-label="Escolher a planilha do SAT"]', { timeout: 15000 });
+    await (await semValores.page.$('input[type="file"][aria-label="Escolher a planilha do SAT"]')).uploadFile(sat.mes);
+    await semValores.page.waitForFunction(() => /Na relação da Fazenda/.test(document.body.innerText), { timeout: 20000 });
+    await espera(400);
+    const ts = await textoDaTela(semValores.page);
+    confere('S7: a conferência com o SAT conta as 3 que faltam e não mostra nenhum valor em reais (nem coluna Valor)', /Falta o XML\s*3\s*2 fornecedor\(es\)/.test(ts) && !/R\$/.test(ts) && !(await semValores.page.evaluate(() => [...document.querySelectorAll('table[data-teste="sat-tabela"] th')].some(th => /Valor/.test(th.innerText)))), ts.slice(ts.indexOf('Falta o XML'), ts.indexOf('Falta o XML') + 150));
     confere('S7: nada foi gravado', fiscais(semValores.gravacoes).length === 0, JSON.stringify(fiscais(semValores.gravacoes).map(g => g.url)));
   } catch (e) {
     falhas++; console.log('FALHOU (exceção do teste S7): ' + (e && e.stack || e));

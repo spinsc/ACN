@@ -59,3 +59,14 @@ node ferramentas/teste_fiscal/plantar_defeitos_empresas.cjs    # 18 defeitos pla
 ```
 
 O teste do banco é `supabase/sql/empresas_perfil_unico_teste.sql` (11 conferências, **só lê**): as mesmas contas nas funções `empresas_do_texto`, `empresa_codigo` e `empresa_do_cnpj`, e a conferência de que todo texto de empresa gravado hoje é entendido.
+
+## 6. Conferência das notas de entrada com a planilha do SAT (04/12/2026)
+
+A visão "Conferir com o SAT" da aba Notas de entrada cruza o Excel que o SAT gera (notas emitidas contra a empresa) com os XMLs guardados. Só lê: nada da planilha é gravado.
+
+```powershell
+node ferramentas/teste_fiscal/teste_entrada_sat.mjs               # 20 conferências das regras puras (ler a planilha, datas, valores, de quem é a relação, o que falta, filtros)
+node ferramentas/teste_fiscal/plantar_defeitos_entrada_sat.cjs    # 65 defeitos plantados, todos pegos
+```
+
+No navegador é a cena S10 do `teste_entrada_tela.cjs` (planilhas inventadas, geradas na hora com os títulos de coluna do arquivo do SAT) e uma conferência a mais na S7 (quem não vê valores).
