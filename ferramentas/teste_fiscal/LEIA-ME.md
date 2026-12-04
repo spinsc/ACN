@@ -48,3 +48,14 @@ O teste de navegador usa o mesmo preparo da seção 2 (servidor de desenvolvimen
 O teste do banco é `supabase/sql/fiscal_entradas_teste.sql` (24 conferências, tudo desfeito no fim): tudo ou nada, nota repetida não regrava, recusa de quem não vê valores e de quem não tem aba, chave inválida e a chave pública.
 
 O da E2 é `supabase/sql/fiscal_entradas_e2_teste.sql` (tudo desfeito no fim): ligar por CNPJ, gravar o CNPJ só em cadastro sem CNPJ, recusar cadastro inativo, com outro CNPJ ou CNPJ de outro cadastro, criar cadastro novo, desligar e a ligação automática de nota nova de CNPJ já ligado.
+
+## 6. Conferência das notas de entrada com a planilha do SAT (04/12/2026)
+
+A visão "Conferir com o SAT" da aba Notas de entrada cruza o Excel que o SAT gera (notas emitidas contra a empresa) com os XMLs guardados. Só lê: nada da planilha é gravado.
+
+```powershell
+node ferramentas/teste_fiscal/teste_entrada_sat.mjs               # 20 conferências das regras puras (ler a planilha, datas, valores, de quem é a relação, o que falta, filtros)
+node ferramentas/teste_fiscal/plantar_defeitos_entrada_sat.cjs    # 65 defeitos plantados, todos pegos
+```
+
+No navegador é a cena S10 do `teste_entrada_tela.cjs` (planilhas inventadas, geradas na hora com os títulos de coluna do arquivo do SAT) e uma conferência a mais na S7 (quem não vê valores).

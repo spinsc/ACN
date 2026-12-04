@@ -22,6 +22,8 @@ import { Janela } from './FiscalCadastrosTela';
 import { lerCadastrosParaLigar } from './FiscalEntradaFornecedorDados';
 import { FornecedoresDasNotas } from './FiscalEntradaFornecedorTela';
 import { agruparEmitentes, type NotaDoEmitente } from './FiscalEntradaFornecedor';
+import { ConferenciaComOSat } from './FiscalEntradaSatTela';
+import type { NotaGuardada } from './FiscalEntradaSat';
 import type { FornecedorCompras } from './ComprasFornecedores';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
@@ -149,7 +151,8 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   const [filtro, setFiltro] = useState<FiltroDaEntrada>(FILTRO_VAZIO_DA_ENTRADA);
   const [aberta, setAberta] = useState<Livre | null>(null);
   // E2 (03/12/2026): a tela tem duas visões, as notas e os fornecedores delas (ligados ao cadastro do Compras)
-  const [visao, setVisao] = useState<'notas' | 'fornecedores'>('notas');
+  // 04/12/2026: a terceira visão cruza as notas guardadas com a planilha que o SAT gera (o que está na Fazenda e ainda não tem XML)
+  const [visao, setVisao] = useState<'notas' | 'fornecedores' | 'sat'>('notas');
   const [cadastros, setCadastros] = useState<FornecedorCompras[]>([]);
   const [erroCadastros, setErroCadastros] = useState<string | null>(null);
 
@@ -269,12 +272,16 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
         : <>Você pode consultar as notas guardadas. Carregar XML é só de quem tem a aba Fiscal, Financeiro ou Compras e vê valores (o XML traz os valores).</>}</div>
       {erroEmpresas && <Faixa tom="erro">Não foi possível ler as empresas cadastradas ({erroEmpresas}). Sem elas a tela não sabe se a nota é nossa: não é possível guardar agora.</Faixa>}
       <div className="acn-fcad-barra">
-        <Chips rotulo="O que ver" ativo={visao} onChange={v => setVisao(v as 'notas' | 'fornecedores')} itens={[
+        <Chips rotulo="O que ver" ativo={visao} onChange={v => setVisao(v as 'notas' | 'fornecedores' | 'sat')} itens={[
           { id: 'notas', rotulo: 'Notas' },
           { id: 'fornecedores', rotulo: 'Fornecedores', contagem: guardadas && !guardadas.erros.notas && fornecedoresSemLigacao > 0 ? fornecedoresSemLigacao : null, titulo: 'Fornecedores das notas e o cadastro do Compras a que cada um está ligado' },
+          { id: 'sat', rotulo: 'Conferir com o SAT', titulo: 'Cruza a planilha de notas que o SAT gera com os XMLs guardados: mostra o que está na Fazenda e ainda não tem XML' },
         ]} />
       </div>
-      {visao === 'fornecedores' ? (
+      {visao === 'sat' ? (
+        <ConferenciaComOSat notasGuardadas={(guardadas?.notas || []) as unknown as NotaGuardada[]} erroDasGuardadas={!!guardadas?.erros.notas || !!guardadas?.erros.eventos} carregando={carregando || !guardadas}
+          canceladas={canceladas} valores={verValores && guardadas && !guardadas.erros.valores ? guardadas.valores : null} empresas={empresas} verValores={verValores} onTentarDeNovo={carregar} />
+      ) : visao === 'fornecedores' ? (
         <FornecedoresDasNotas currentUser={currentUser} notas={guardadas?.notas || []} cadastros={cadastros} erroCadastros={erroCadastros} carregando={carregando}
           onMudou={async () => { await Promise.all([carregar(), carregarCadastros()]); }} />
       ) : (
