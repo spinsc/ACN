@@ -82,6 +82,50 @@ export function EditorDeItens({ titulo, ajuda, idsIniciais, itens, aoSalvar, aoC
   );
 }
 
+/** Os tipos de veículo do catálogo (`veiculos.tipo`); a mesma lista de `TIPOS_VEICULO` (Veiculos.tsx), repetida aqui para não puxar a tela do catálogo inteira para dentro desta. */
+export const TIPOS_DE_VEICULO_DA_PERGUNTA: { chave: string; rotulo: string }[] = [
+  { chave: 'carros', rotulo: 'Carro' },
+  { chave: 'motos', rotulo: 'Moto' },
+  { chave: 'caminhoes', rotulo: 'Caminhão' },
+];
+export const rotuloDosTiposDeVeiculo = (tipos: string[] | null | undefined) =>
+  (tipos || []).map((t) => TIPOS_DE_VEICULO_DA_PERGUNTA.find((x) => x.chave === t)?.rotulo || t).join(' ou ');
+
+/**
+ * Painel de "só para veículo do tipo…" (04/12/2026, pedido do usuário: a pergunta de retrovisor "(moto)" aparecia em OP de carro). Nenhum tipo marcado = a pergunta vale em
+ * qualquer veículo. `aoSalvar(tipos)` devolve um texto de erro (ou vazio se gravou).
+ */
+export function EditorDeTiposDeVeiculo({ idsIniciais, aoSalvar, aoCancelar }: { idsIniciais?: string[] | null; aoSalvar: (tipos: string[]) => Promise<string | void> | string | void; aoCancelar: () => void }) {
+  const [tipos, setTipos] = useState((idsIniciais || []).map(String));
+  const [erro, setErro] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const alternar = (chave: string) => setTipos((t) => (t.includes(chave) ? t.filter((x) => x !== chave) : [...t, chave]));
+  const salvar = async () => {
+    if (ocupado) return;
+    setOcupado(true); setErro('');
+    const e = await aoSalvar(tipos);
+    setOcupado(false);
+    if (e) setErro(e);
+  };
+  return (
+    <div className="acn-cet-editor" role="group" aria-label="A pergunta só vale para veículo do tipo">
+      <div className="acn-cet-editor-tit">A pergunta só é feita para veículo do tipo</div>
+      <div className="acn-ajuda">Sem nenhum tipo marcado, vale em qualquer veículo. Se a OP ainda não tem veículo do catálogo, a pergunta aparece (não dá para saber o tipo).</div>
+      <div className="acn-cet-chips">
+        {TIPOS_DE_VEICULO_DA_PERGUNTA.map((t) => (
+          <Botao key={t.chave} pequeno variante={tipos.includes(t.chave) ? 'primario' : 'secundario'} aria-pressed={tipos.includes(t.chave)}
+            onClick={() => alternar(t.chave)}>{t.rotulo}</Botao>
+        ))}
+      </div>
+      {erro && <Faixa tom="erro">{erro}</Faixa>}
+      <div className="acn-cet-editor-acoes">
+        <Botao pequeno variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Gravando…' : (tipos.length ? 'Salvar' : 'Salvar sem tipo (vale em qualquer veículo)')}</Botao>
+        <Botao pequeno variante="discreto" disabled={ocupado} onClick={aoCancelar}>Cancelar</Botao>
+      </div>
+    </div>
+  );
+}
+
 /** A regra em uma frase: SE [condições] ENTÃO [material]. */
 export function FraseDaRegra({ condicoes, saidas, textoCondicao, rotuloMaterial }: { condicoes?: ItemE[]; saidas?: ItemE[]; textoCondicao: (c: ItemE) => React.ReactNode; rotuloMaterial: (s: ItemE) => React.ReactNode }) {
   return (

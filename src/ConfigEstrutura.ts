@@ -99,12 +99,23 @@ export async function perguntasDaOp() {
  * `vendidosIds` (todos os itens da venda): quando informado, tira as perguntas cuja condição "só quando estes itens forem vendidos juntos"
  * (`quando_itens`) não se cumpre. Sem ele nada é filtrado — é o caso da tela em lote, que junta várias OPs e filtra OP por OP.
  */
-export async function perguntasDaVenda(itemIds: string[], vendidosIds: string[] | null = null) {
+export async function perguntasDaVenda(itemIds: string[], vendidosIds: string[] | null = null, veiculoTipo: string | null = null) {
   const [daOp, dosItens] = await Promise.all([perguntasDaOp(), perguntasDeVariosItens(itemIds)]);
   const todas = [...daOp, ...dosItens];
   if (!vendidosIds) return todas;
   const vendidos = new Set(vendidosIds.filter(Boolean).map(String));
-  return todas.filter(p => perguntaCabeNaVenda(p, vendidos));
+  return todas.filter(p => perguntaCabeNaVenda(p, vendidos, veiculoTipo));
+}
+
+/**
+ * O tipo ('carros', 'motos', 'caminhoes'…) do veículo do catálogo, para a condição "só para veículo deste tipo" das perguntas (04/12/2026).
+ * Sem veículo devolve `null` (a pergunta aparece); leitura recusada LANÇA erro: com o tipo errado a pergunta de moto apareceria em carro, ou sumiria da moto.
+ */
+export async function tipoDoVeiculo(veiculoId: unknown): Promise<string | null> {
+  if (!veiculoId) return null;
+  const { data, error } = await supabase.from('veiculos').select('tipo').eq('id', String(veiculoId)).maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data?.tipo as string | null | undefined) || null;
 }
 
 // ── Pergunta de quantidade e condição de itens (etapa 2, 15/10/2026) ─────────
@@ -116,11 +127,14 @@ export async function perguntasDaVenda(itemIds: string[], vendidosIds: string[] 
  * Decidido com o usuário em 22/10/2026: "Slimled será fixado no PCI ou na GRADE?" só aparece com parachoque de impulsão vendido junto com slimled — e slimled
  * tem vários modelos e cores, por isso o "algum de".
  */
-export function perguntaCabeNaVenda(p: PerguntaE, vendidos: Set<string>) {
+export function perguntaCabeNaVenda(p: PerguntaE, vendidos: Set<string>, veiculoTipo: string | null = null) {
   const cond = (p?.quando_itens || []).map(String).filter(Boolean);
   const algum = (p?.quando_algum_item || []).map(String).filter(Boolean);
   const tambem = (p?.quando_tambem_algum_item || []).map(String).filter(Boolean);
-  return cond.every((id: string) => vendidos.has(id))
+  // 04/12/2026 (pedido do usuário, OP A1841.2612): "só para veículo deste tipo" (`quando_veiculo_tipo`). Sem tipo conhecido (OP ainda sem veículo) a pergunta aparece, como sempre.
+  const tipos = (p?.quando_veiculo_tipo || []).map(String).filter(Boolean);
+  return (!tipos.length || !veiculoTipo || tipos.includes(veiculoTipo))
+    && cond.every((id: string) => vendidos.has(id))
     && (!algum.length || algum.some((id: string) => vendidos.has(id)))
     && (!tambem.length || tambem.some((id: string) => vendidos.has(id)));
 }

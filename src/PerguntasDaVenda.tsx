@@ -15,7 +15,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
 import {
-  perguntasDaVenda, donaDaPergunta, perguntasPendentes, respostasAutomaticas,
+  perguntasDaVenda, tipoDoVeiculo, donaDaPergunta, perguntasPendentes, respostasAutomaticas,
   itensConjunto, vendaTemConjunto, linhasParaEstrutura, completarItensPeloNome, itensInclusos,
   materiaisDoVeiculo, montarMaterial,
   ehQuantidade, valorDeQuantidade, respostaDeQuantidade, camposDaResposta,
@@ -56,12 +56,13 @@ export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteM
       // as da OP (caracterizada, bateria…) vêm junto com as dos itens vendidos (15/10/2026)
       // falha de leitura NÃO pode parecer "sem perguntas": o vendedor criaria a OP sem responder e ninguém saberia
       // `ids` (a venda inteira) filtra as perguntas com a condição "só quando estes itens foram vendidos juntos" (etapa 2, 15/10/2026)
-      try { setPerguntas(await perguntasDaVenda(semConjunto, ids)); setFalhaLeitura(''); }
+      // 04/12/2026: a pergunta "só para moto" não aparece quando o veículo escolhido é de outro tipo (sem veículo ainda, aparece)
+      try { setPerguntas(await perguntasDaVenda(semConjunto, ids, await tipoDoVeiculo(veiculoId))); setFalhaLeitura(''); }
       // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
       catch (e: any) { console.warn('Perguntas da venda: falha ao ler', e); setPerguntas([]); setFalhaLeitura(e?.message || 'falha ao ler'); }
       setCarregando(false);
     })();
-  }, [chave]);
+  }, [chave, String(veiculoId || '')]);
 
   // o que a própria venda responde, pela combinação de itens
   const auto = respostasAutomaticas(perguntas, ids);
@@ -230,7 +231,7 @@ export async function gravarConfiguracaoDaOp({ opl, respostas, currentUser }: { 
     if (!vendaTemConjunto(vendidos, conj.map(c => c.id))) return;   // o interruptor
 
     const semConjunto = ids.filter(id => !conj.some(c => c.id === id));
-    const perguntas = await perguntasDaVenda(semConjunto, ids);   // já sem as que a condição de itens vendidos juntos descarta
+    const perguntas = await perguntasDaVenda(semConjunto, ids, await tipoDoVeiculo(opl.veiculo_id));   // já sem as que a condição de itens vendidos juntos e a de tipo de veículo descartam
     const todas = { ...respostasAutomaticas(perguntas, ids), ...(respostas || {}) };
 
     const registros = perguntas

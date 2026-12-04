@@ -3392,6 +3392,7 @@ export type Database = {
       }
       item_perguntas: {
         Row: {
+          quando_veiculo_tipo: string[] | null
           criado_em: string
           criado_por_nome: string | null
           criado_por_nome_pessoa_id: string | null
@@ -3406,6 +3407,7 @@ export type Database = {
           tipo: string
         }
         Insert: {
+          quando_veiculo_tipo?: string[] | null
           criado_em?: string
           criado_por_nome?: string | null
           criado_por_nome_pessoa_id?: string | null
@@ -3420,6 +3422,7 @@ export type Database = {
           tipo?: string
         }
         Update: {
+          quando_veiculo_tipo?: string[] | null
           criado_em?: string
           criado_por_nome?: string | null
           criado_por_nome_pessoa_id?: string | null

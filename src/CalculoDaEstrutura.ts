@@ -12,7 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoAlmoxarifado as supabase } from './banco';
 import {
-  perguntasDaVenda, respostasAutomaticas, materiaisDoVeiculo, montarMaterial, itensSemEstrutura,
+  perguntasDaVenda, tipoDoVeiculo, respostasAutomaticas, materiaisDoVeiculo, montarMaterial, itensSemEstrutura,
   itensConjunto, vendaTemConjunto, linhasParaEstrutura, completarItensPeloNome, itensInclusos, podarRespostas, regrasDoVeiculo, avaliarRegras, valorSalvo,
   perguntasPendentes,
 } from './ConfigEstrutura';
@@ -55,7 +55,8 @@ export async function lerBaseDaEstrutura(opl: Livre, { aceitaSemVeiculo = false 
   const genericos = new Set((cats || []).filter((c) => String(c.categoria || '').trim().toUpperCase() === 'GENERICO').map((c) => String(c.id)));
   const idsParaEstrutura = idsVendidos.filter((id: string) => !conj.some((c) => c.id === id) && !genericos.has(String(id)));
   const [perguntas, materiais, semEstrutura, regras] = await Promise.all([
-    perguntasDaVenda(idsParaEstrutura, idsVendidos),   // inclui as da OP; a condição "itens vendidos juntos" já filtra
+    // inclui as da OP; a condição "itens vendidos juntos" e a "só para veículo deste tipo" (04/12/2026) já filtram
+    tipoDoVeiculo(opl?.veiculo_id).then((tipo) => perguntasDaVenda(idsParaEstrutura, idsVendidos, tipo)),
     semVeiculo ? Promise.resolve([] as Awaited<ReturnType<typeof materiaisDoVeiculo>>) : materiaisDoVeiculo(opl.veiculo_id, idsParaEstrutura),
     semVeiculo ? Promise.resolve([] as Awaited<ReturnType<typeof itensSemEstrutura>>) : itensSemEstrutura(opl.veiculo_id, idsParaEstrutura),
     semVeiculo ? Promise.resolve([] as Awaited<ReturnType<typeof regrasDoVeiculo>>) : regrasDoVeiculo(opl.veiculo_id),

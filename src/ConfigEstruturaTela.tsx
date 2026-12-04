@@ -41,7 +41,7 @@ import { mdiPuzzleOutline, mdiLockOutline, mdiHelpCircleOutline, mdiChevronRight
 import { SelectVeiculo } from './VeiculoCadastro';
 import { perguntasDoItem, perguntasDaOp, materiaisDoVeiculo, itensAtivosDoCatalogo, regrasDoVeiculo, todasAsPerguntas, copiarRegras, ehQuantidade, copiarEstruturaDeItem, resumoDaCopia, registrarNaEstrutura, ondeOItemEUsado, fraseDeOndeOItemEUsado, resumoDoMaterialPorItem, perguntasQueMultiplicamNoVeiculo } from './ConfigEstrutura';
 import { coberturaDoVeiculo, perguntasSemRegra, lerUsoDasRespostas, usosDaResposta, type UsoDasRespostas, oQueApagarRespostaLeva, oQueApagarPerguntaLeva, fraseDoQueLeva } from './CoberturaDaEstrutura';
-import { EditorDeItens, FraseDaRegra, CoberturaDasRegras, SimuladorDaEstrutura, rotuloDoItem } from './ConfigEstruturaPecas';
+import { EditorDeItens, EditorDeTiposDeVeiculo, rotuloDosTiposDeVeiculo, FraseDaRegra, CoberturaDasRegras, SimuladorDaEstrutura, rotuloDoItem } from './ConfigEstruturaPecas';
 import { ehAdminOuGerente } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { PerguntaE, RegraE, MaterialE, ItemE } from './EstruturaDominio';
@@ -651,7 +651,7 @@ function MarcaConjunto({ item }: { item: ItemE; pode?: boolean }) { // `pode` ai
 function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar, uso, titulo = '', ajuda = '' }: { itemId?: string | null; perguntas: PerguntaE[]; itens: ItemE[]; pode?: boolean; currentUser: UsuarioLogado; aoMudar: () => void | Promise<void>; uso?: UsoDasRespostas | null; titulo?: string; ajuda?: string }) {
   const daOp = !itemId;
   const [abertas, setAbertas] = useState(() => new Set());
-  const [editor, setEditor] = useState<ItemE | null>(null);   // { tipo: 'cond' | 'auto', id }
+  const [editor, setEditor] = useState<ItemE | null>(null);   // { tipo: 'cond' | 'auto' | 'veic', id }
   useEffect(() => { setAbertas(new Set()); setEditor(null); }, [itemId]);
   const alternar = (id: string) => setAbertas(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const nivelDe = (p: PerguntaE, visto = 0): number => {
@@ -758,6 +758,16 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
     });
     setEditor(null); aoMudar(); return '';
   };
+  // "só para veículo do tipo…" (04/12/2026): a pergunta de retrovisor "(moto)" aparecia em OP de carro. Vazio = qualquer veículo
+  const salvarTiposDeVeiculo = async (p: PerguntaE, tipos: string[]) => {
+    const { error } = await supabase.from('item_perguntas').update({ quando_veiculo_tipo: tipos.length ? tipos : null }).eq('id', p.id);
+    if (error) return 'Não foi possível gravar o tipo de veículo: ' + error.message;
+    registrarNaEstrutura(currentUser, {
+      entidade: 'item_perguntas', id: p.id, acao: 'UPDATE', descricao: `Mudou "só para veículo do tipo…" da pergunta "${p.texto}"`,
+      antes: { quando_veiculo_tipo: rotuloDosTiposDeVeiculo(p.quando_veiculo_tipo) || '(qualquer)' }, depois: { quando_veiculo_tipo: rotuloDosTiposDeVeiculo(tipos) || '(qualquer)' },
+    });
+    setEditor(null); aoMudar(); return '';
+  };
   // o histórico guarda os itens por nome (o código sozinho não diz nada a quem lê depois)
   const listaDeItens = (ids: ItemE) => ((ids || []).length ? ids.map((id: string) => rotuloDoItem(itens, id)).join(' + ') : '(nenhum)');
   const codigosDaCondicao = (p: ItemE) => (p.quando_itens || []).map((id: string) => itens.find((i) => i.id === id)?.codigo || '?').join(', ');
@@ -795,12 +805,17 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
                 {(p.quando_itens || []).length > 0 && <Selo familia="atencao" ponto={false} title="A pergunta só é feita quando todos estes itens estão na venda">só com: {codigosDaCondicao(p)}</Selo>}
                 {(p.quando_algum_item || []).length > 0 && <Selo familia="atencao" ponto={false} title="A pergunta só é feita quando pelo menos um destes itens está na venda">e com algum de {p.quando_algum_item.length} itens (ex.: slimled)</Selo>}
                 {(p.quando_tambem_algum_item || []).length > 0 && <Selo familia="atencao" ponto={false} title="A pergunta só é feita quando pelo menos um destes itens também está na venda">e com algum de {p.quando_tambem_algum_item.length} itens (ex.: parachoque de impulsão)</Selo>}
+                {(p.quando_veiculo_tipo || []).length > 0 && <Selo familia="atencao" ponto={false} title="A pergunta só é feita quando o veículo da OP é deste tipo">só em: {rotuloDosTiposDeVeiculo(p.quando_veiculo_tipo)}</Selo>}
                 {p.tipo !== 'quantidade' && !opcoes.length && <Selo familia="atencao" ponto={false}>sem respostas — não faz nada ainda</Selo>}
               </span>
               {pode && (
                 <>
                   <Botao pequeno variante="secundario" className="acn-cet-mini" title="A pergunta só é feita quando estes itens estiverem na venda"
                     onClick={() => setEditor((e) => (e?.tipo === 'cond' && e.id === p.id ? null : { tipo: 'cond', id: p.id }))}>aparece só com…</Botao>
+                  {!daOp && (
+                    <Botao pequeno variante="secundario" className="acn-cet-mini" title="A pergunta só é feita quando o veículo da OP é deste tipo (moto, carro, caminhão)"
+                      onClick={() => setEditor((e) => (e?.tipo === 'veic' && e.id === p.id ? null : { tipo: 'veic', id: p.id }))}>só para…</Botao>
+                  )}
                   {p.tipo !== 'quantidade' && (
                     <Botao pequeno variante="secundario" icone={mdiPlus} className="acn-cet-mini"
                       onClick={() => addOpcao(p.id, opcoes.length)}>resposta</Botao>
@@ -815,6 +830,10 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
               <EditorDeItens titulo="Aparece só quando estes itens forem vendidos juntos" idsIniciais={p.quando_itens} itens={itens}
                 ajuda="Precisam estar todos na venda. Ex.: pergunta de quantidade do slimled que só vale quando o parachoque de impulsão também foi vendido."
                 aoSalvar={(ids: string[]) => salvarCondicao(p, ids)} aoCancelar={() => setEditor(null)} />
+            )}
+
+            {editor?.tipo === 'veic' && editor.id === p.id && (
+              <EditorDeTiposDeVeiculo idsIniciais={p.quando_veiculo_tipo} aoSalvar={(tipos: string[]) => salvarTiposDeVeiculo(p, tipos)} aoCancelar={() => setEditor(null)} />
             )}
 
             {/* recolhida: as respostas viram etiquetas com o uso de cada uma (âmbar = nenhuma regra nem material usa) */}

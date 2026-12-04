@@ -31,7 +31,7 @@ import Icone from './Icone';
 import { mdiCarOutline, mdiAlertOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import {
-  perguntasDaVenda, donaDaPergunta, ehPerguntaDaOp, respostasAutomaticas, itensConjunto, vendaTemConjunto, completarItensPeloNome,
+  perguntasDaVenda, tipoDoVeiculo, donaDaPergunta, ehPerguntaDaOp, respostasAutomaticas, itensConjunto, vendaTemConjunto, completarItensPeloNome,
   podarRespostas, respostasDasOps,
   perguntaCabeNaVenda, ehQuantidade, valorDeQuantidade, respostaDeQuantidade, camposDaResposta,
 } from './ConfigEstrutura';
@@ -48,7 +48,8 @@ const idsVendidos = (o: Livre | null | undefined) => (o?.itens_vendidos || []).f
 // Etapa 2 (15/10/2026): e só as que a condição "só quando estes itens foram vendidos juntos" deixa valer para a venda desta OP
 const perguntasDaOp = (perguntas: PerguntaE[], o: Livre) => {
   const ids = new Set<string>(idsVendidos(o));
-  return perguntas.filter((p: PerguntaE) => (ehPerguntaDaOp(p) || ids.has(String(p.item_id))) && perguntaCabeNaVenda(p, ids));
+  // 04/12/2026: `veiculo_tipo_da_op` (posto na leitura, abaixo) tira a pergunta "só para moto" da OP de carro; OP sem tipo conhecido mantém a pergunta
+  return perguntas.filter((p: PerguntaE) => (ehPerguntaDaOp(p) || ids.has(String(p.item_id))) && perguntaCabeNaVenda(p, ids, o?.veiculo_tipo_da_op || null));
 };
 const restringir = (ps: PerguntaE[], mapa: Livre | null | undefined) => { const ok = new Set(ps.map((p: PerguntaE) => p.id)); const r: Livre = {}; Object.entries(mapa || {}).forEach(([k, v]) => { if (ok.has(k)) r[k] = v; }); return r; };
 const rotuloDe = (perguntas: PerguntaE[], opcaoId: string) => { const q = valorDeQuantidade(opcaoId); if (q !== null) return String(q); for (const p of perguntas) { const o = (p.opcoes || []).find((x: OpcaoE) => x.id === opcaoId); if (o) return o.rotulo; } return '—'; };
@@ -134,7 +135,8 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
         const comConjunto = comVeiculo.filter(o => vendaTemConjunto(o.itens_vendidos || [], idsConj));
         // etapa 4 (15/10/2026): OP que já saiu do PCP ou tem material reservado não troca resposta por aqui (o Almoxarifado já trabalha com a lista dela)
         const situacao = await situacaoParaTrocarResposta(comConjunto);
-        const ok = comConjunto.filter(o => situacao.get(String(o.id))?.pode);
+        const ok = await Promise.all(comConjunto.filter(o => situacao.get(String(o.id))?.pode)
+          .map(async (o) => ({ ...o, veiculo_tipo_da_op: await tipoDoVeiculo((o as Livre).veiculo_id) })));   // leitura recusada cai no catch e a tela avisa
         const bloqueadas = comConjunto.filter(o => !situacao.get(String(o.id))?.pode).map(o => ({ opl: o.opl, motivo: situacao.get(String(o.id))?.motivo }));
         const idsItens = [...new Set(ok.flatMap(idsVendidos))].filter(id => !idsConj.includes(id));
         const [ps, gravadas] = await Promise.all([
