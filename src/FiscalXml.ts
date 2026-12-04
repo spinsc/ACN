@@ -65,12 +65,22 @@ export type ItemDaNota = {
   n: number; codigo: string; descricao: string; ncm: string; cfop: string; cest: string; cBenef: string; valor: number | null;
   origem: string; cst: string; csosn: string; pICMS: number | null; vICMSDeson: string; motDesICMS: string; temUFDest: boolean; temIBSCBS: boolean;
   cstPIS: string; pPIS: number | null; cstCOFINS: string; pCOFINS: number | null;
+  // 03/12/2026 (entrada de notas, `MODULO_FISCAL/PLANO_ENTRADA_DE_NOTAS.md`, E1): o que a entrada precisa para custo, unidade e ligação com o pedido. Só acrescenta: a conferência
+  // das notas emitidas não olha nestes campos. Dinheiro e quantidade ficam nulos quando o XML não os traz (nunca viram zero).
+  unidade: string; quantidade: number | null; valorUnit: number | null; ean: string; xPed: string;
+  vIPI: number | null; vST: number | null; vFrete: number | null; vDesc: number | null; vOutro: number | null;
 };
+
+/** Uma parcela da cobrança (grupo `cobr/dup` do XML): número, vencimento (AAAA-MM-DD, como a nota escreve) e valor. */
+export type ParcelaDaNota = { n: number; numero: string; vencimento: string; valor: number | null };
 
 export type Nota = {
   tipo: 'nota'; arquivo: string; chave: string; numero: string; serie: string; modelo: string; emitCnpj: string; emitNome: string; emitUf: string; crt: string;
   destDoc: string; destNome: string; destUf: string; destIe: string; indIEDest: string; idDest: string; indFinal: string; finNFe: string; natOp: string;
   emissao: string; ano: number | null; valorNF: number | null; tPag: string[]; nfRef: string[]; itens: ItemDaNota[]; autorizada: boolean | null; cStat: string;
+  // 03/12/2026 (entrada de notas, E1): quem emitiu (IE), os totais, a cobrança e o texto livre (onde costuma vir o chassi da remessa de veículo).
+  emitIe: string; tpNF: string; valorProdutos: number | null; valorFrete: number | null; valorDesc: number | null; valorOutras: number | null; valorIPI: number | null; valorST: number | null;
+  parcelas: ParcelaDaNota[]; infAdic: string;
 };
 
 export type Evento = { tipo: 'evento'; arquivo: string; chave: string; tpEvento: string; sequencia: string; texto: string; data: string; cStat: string };
@@ -90,6 +100,12 @@ function lerItem(det: No): ItemDaNota {
     vICMSDeson: texto(icmsGrupo, 'vICMSDeson'), motDesICMS: texto(icmsGrupo, 'motDesICMS'),
     temUFDest: !!filho(imposto, 'ICMSUFDest'), temIBSCBS: !!filho(imposto, 'IBSCBS'),
     cstPIS: texto(pisGrupo, 'CST'), pPIS: numero(texto(pisGrupo, 'pPIS')), cstCOFINS: texto(cofinsGrupo, 'CST'), pCOFINS: numero(texto(cofinsGrupo, 'pCOFINS')),
+    unidade: texto(prod, 'uCom'), quantidade: numero(texto(prod, 'qCom')), valorUnit: numero(texto(prod, 'vUnCom')),
+    // o código de barras "SEM GTIN" não é código de barras: fica vazio
+    ean: /^\d{8,14}$/.test(texto(prod, 'cEAN')) ? texto(prod, 'cEAN') : (/^\d{8,14}$/.test(texto(prod, 'cEANTrib')) ? texto(prod, 'cEANTrib') : ''),
+    xPed: texto(prod, 'xPed'),
+    vIPI: numero(texto(imposto, 'IPI', 'IPITrib', 'vIPI')), vST: numero(texto(icmsGrupo, 'vICMSST')),
+    vFrete: numero(texto(prod, 'vFrete')), vDesc: numero(texto(prod, 'vDesc')), vOutro: numero(texto(prod, 'vOutro')),
   };
 }
 
@@ -115,6 +131,12 @@ export function lerArquivoFiscal(arquivo: string, conteudo: string): Arquivo {
       tPag: filhos(pag, 'detPag').map(d => texto(d, 'tPag')).filter(Boolean),
       nfRef: filhos(ide, 'NFref').map(r => texto(r, 'refNFe') || texto(r, 'refNF', 'nNF')).filter(Boolean),
       itens: filhos(infNFe, 'det').map(lerItem), autorizada: cStat ? (cStat === '100' || cStat === '150') : null, cStat,
+      emitIe: texto(emit, 'IE'), tpNF: texto(ide, 'tpNF'),
+      valorProdutos: numero(texto(infNFe, 'total', 'ICMSTot', 'vProd')), valorFrete: numero(texto(infNFe, 'total', 'ICMSTot', 'vFrete')),
+      valorDesc: numero(texto(infNFe, 'total', 'ICMSTot', 'vDesc')), valorOutras: numero(texto(infNFe, 'total', 'ICMSTot', 'vOutro')),
+      valorIPI: numero(texto(infNFe, 'total', 'ICMSTot', 'vIPI')), valorST: numero(texto(infNFe, 'total', 'ICMSTot', 'vST')),
+      parcelas: filhos(filho(infNFe, 'cobr'), 'dup').map((d, i) => ({ n: i + 1, numero: texto(d, 'nDup'), vencimento: /^\d{4}-\d{2}-\d{2}/.test(texto(d, 'dVenc')) ? texto(d, 'dVenc').slice(0, 10) : '', valor: numero(texto(d, 'vDup')) })),
+      infAdic: (texto(infNFe, 'infAdic', 'infCpl') || '').slice(0, 4000),
     };
   }
 

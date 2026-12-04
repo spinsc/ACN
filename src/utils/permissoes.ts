@@ -231,6 +231,17 @@ export function podeVerArquivoFiscal(usuarioAtual: UsuarioParcial): boolean {
   return !Array.isArray(abas) || abas.length === 0 || abas.includes('fiscal');
 }
 
+// ── Entrada de notas contra a empresa (03/12/2026, E1 de MODULO_FISCAL/PLANO_ENTRADA_DE_NOTAS.md; decisão do Matheus no mesmo dia) ──
+// Quem LANÇA (carrega os XMLs): Admin ou quem tem a aba Fiscal, Financeiro ou Compras, E vê valores (o XML traz os valores). Quem LÊ a lista: essas três e a Logística; o dinheiro e o XML
+// só com "Ver valores". É a mesma conta do banco (`tem_alguma_aba` + `pode_ver_valores` em `fiscal_entrada_guardar` e nas políticas): a tela só esconde o botão.
+const temAlgumaAba = (usuarioAtual: UsuarioParcial, ids: string[]): boolean => {
+  if (String(usuarioAtual?.perfil || '').trim() === 'Admin') return true;
+  const abas = usuarioAtual?.abas_permitidas;
+  return !Array.isArray(abas) || abas.length === 0 || ids.some(id => abas.includes(id));
+};
+export const podeLerEntradaDeNotas = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras', 'logistica']);
+export const podeLancarEntradaDeNotas = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras']) && podeVerValores(usuarioAtual);
+
 export function podeEditarCadastroFiscal(usuarioAtual: UsuarioParcial): boolean {
   if (ehAdminOuGerente(usuarioAtual)) return true;
   const abas = usuarioAtual?.abas_permitidas;
