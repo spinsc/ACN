@@ -32,6 +32,9 @@ import { mdiFileExcelOutline, mdiLockOutline, mdiTagOutline, mdiBankOutline, mdi
   mdiPrinterOutline, mdiCurrencyUsd, mdiAlertOutline, mdiClipboardCheckOutline, mdiClipboardTextOutline } from '@mdi/js';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
 import { useAbaNoEndereco } from './AbaNoEndereco';
+import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
+// 03/12/2026: a aba de notas de entrada é a mesma peça do Fiscal (`FiscalEntradaTela`); só baixa o arquivo quando a aba abre.
+const FiscalEntradaTela = telaSobDemanda(() => import('./FiscalEntradaTela'));
 import { aoMudarEndereco, enderecoAtual } from './EnderecoDoNavegador';
 import { registroDaTelaNoEndereco } from './Rotas';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
@@ -63,6 +66,7 @@ function AbasFinanceiro({ aba, setAba }: Livre) {
       { id: 'conciliacao', rotulo: 'Conciliação bancária', icone: mdiBankOutline },
       { id: 'kanban', rotulo: 'Tarefas', icone: mdiFormatListChecks },
       { id: 'custoop', rotulo: 'Custo por OP', icone: mdiReceiptTextOutline },
+      { id: 'entrada', rotulo: 'Notas de entrada', icone: mdiReceiptTextOutline },   // 03/12/2026: notas dos fornecedores contra a ACN e a DETECH (mesma peça do Fiscal)
       { id: 'demandas', rotulo: 'Demandas', icone: mdiClipboardTextOutline },   // 05/11/2026: demandas gerais do Financeiro (desde 02/12/2026 o pedido de pagamento de terceiros mora na aba Pagamentos de terceiros)
     ]} />
   );
@@ -608,6 +612,15 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
       <div className="acn-fin">
         <AbasFinanceiro aba={abaFin} setAba={setAbaFin} />
         <PagamentosTerceirosTab currentUser={currentUser} />
+      </div>
+    );
+  }
+
+  if (abaFin === 'entrada') {
+    return (
+      <div className="acn-fin">
+        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} />
+        <TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda>
       </div>
     );
   }

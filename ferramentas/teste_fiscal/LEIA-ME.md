@@ -38,7 +38,7 @@ Fatia E1 do `MODULO_FISCAL/PLANO_ENTRADA_DE_NOTAS.md` (local, fora do git): a ab
 ```powershell
 node ferramentas/teste_fiscal/teste_entrada.mjs                 # 74 conferências das regras puras (XML inventado)
 node ferramentas/teste_fiscal/plantar_defeitos_entrada.cjs      # 47 defeitos plantados, todos pegos; devolve os arquivos ao que eram
-node ferramentas/teste_fiscal/teste_entrada_tela.cjs            # navegador, 36 conferências: banco simulado e toda gravação bloqueada
+node ferramentas/teste_fiscal/teste_entrada_tela.cjs            # navegador, 40 conferências (inclui a mesma aba dentro de Compras e do Financeiro): banco simulado e toda gravação bloqueada
 ```
 
 O teste de navegador usa o mesmo preparo da seção 2 (servidor de desenvolvimento desta pasta, `BASE`, `NODE_PATH` com `puppeteer-core`). As tabelas novas estão vazias no banco, então a leitura delas é simulada; a tela só lê o banco ao montar, por isso o teste recarrega a página a cada mudança de modo simulado.

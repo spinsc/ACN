@@ -171,6 +171,20 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     await page.waitForFunction(() => /ALFA PECAS INVENTADA/.test(document.body.innerText), { timeout: 20000 });
     confere('S6: em 390 px a página não ganha rolagem lateral', await semRolagemLateral(page));
 
+    // ═══ S8: a mesma aba dentro de Compras e do Financeiro (03/12/2026) ═══
+    await page.setViewport({ width: 1280, height: 900 });
+    for (const [tela, rotulo] of [['compras', 'Notas de entrada'], ['financeiro', 'Notas de entrada']]) {
+      await page.goto(BASE + '#/' + tela + '/entrada', { waitUntil: 'domcontentloaded' });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await esperarSistema(page);
+      await page.waitForFunction(() => /Notas guardadas/.test(document.body.innerText), { timeout: 30000 }).catch(() => {});
+      await page.waitForFunction(() => /ALFA PECAS INVENTADA/.test(document.body.innerText), { timeout: 15000 }).catch(() => {});
+      t = await textoDaTela(page);
+      const abaMarcada = await page.evaluate(() => [...document.querySelectorAll('.acn-main [role="tab"][aria-selected="true"]')].map(b => (b.innerText || '').trim()));
+      confere(`S8: ${tela}: o endereço #/${tela}/entrada abre a aba com a lista e a aba "${rotulo}" fica marcada`, /ALFA PECAS INVENTADA/.test(t) && abaMarcada.some(x => x.startsWith(rotulo)), JSON.stringify(abaMarcada) + ' ' + daLista(t).slice(0, 200));
+      confere(`S8: ${tela}: tem a área de soltar XML (quem vê valores lança)`, !!(await page.$('input[type="file"][aria-label="Escolher arquivos XML"]')));
+    }
+
     confere('sem erro de console nem exceção de página', consoleErros.filter(e => !/Failed to load resource|net::ERR|status of 5\d\d|status of 4\d\d|Histórico de alterações NÃO gravado/.test(e)).length === 0 && falhasDePagina.length === 0, JSON.stringify([consoleErros.filter(e => !/Failed to load resource|net::ERR|status of 5\d\d|status of 4\d\d|Histórico de alterações NÃO gravado/.test(e)).slice(0, 3), falhasDePagina.slice(0, 3)]));
   } catch (e) {
     falhas++; console.log('FALHOU (exceção do teste): ' + (e && e.stack || e));
