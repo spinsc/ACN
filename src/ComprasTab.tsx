@@ -35,7 +35,7 @@ import { mdiClose, mdiPencilOutline, mdiUndoVariant, mdiCloseCircleOutline, mdiR
   mdiChevronUp, mdiChevronDown, mdiPlus, mdiContentSaveOutline, mdiOfficeBuildingOutline, mdiCalendarOutline, mdiBullseyeArrow,
   mdiTrashCanOutline, mdiPaperclip, mdiTrophyOutline, mdiClockOutline, mdiCheckCircleOutline, mdiCameraOutline, mdiLink } from '@mdi/js';
 import { ModalReceberPedido } from './LogisticaTab';
-import { type Entrega, type DataDeFornecedor, entregasDoPedido, lerEntregas, gravarEntregas, salvarDatasDasEntregas, dataMaisProxima, temEntrega } from './ComprasEntregas';
+import { type Entrega, type DataDeFornecedor, entregasDoPedido, lerEntregas, gravarEntregas, salvarDatasDasEntregas, dataMaisProxima, temEntrega, abertasDoPedido, dataBr as diaBr } from './ComprasEntregas';
 import { PrevisaoDoPedido, QuadroDeEntregas, ModalPrazoDeEntrega } from './ComprasEntregasView';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 3 do plano de endereços): o pedido aberto na Mesa de Cotações tem endereço próprio
 import { useAbaNoEndereco } from './AbaNoEndereco';
@@ -894,11 +894,13 @@ function ModalColetas({ onRegistrar, onMudarDia, onAbrir, onClose }: { onRegistr
   );
 }
 
-function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, currentUser }: { pedido: PedidoCompra; canVerValor?: boolean; departamentos?: DepartamentoDeCompras[]; onClose: () => void; currentUser: UsuarioLogado }) {
+// 07/12/2026 (pedido do Compras): a previsão de recebimento se altera também aqui, no resumo (antes, só pelo lápis da visão em tabela). `versao` sobe depois de salvar, para reler entregas e histórico.
+function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, currentUser, onAlterarPrazo, versao = 0 }: { pedido: PedidoCompra; canVerValor?: boolean; departamentos?: DepartamentoDeCompras[]; onClose: () => void; currentUser: UsuarioLogado; onAlterarPrazo?: (linhas: LinhaDeEntrega[]) => void; versao?: number }) {
   const [cotacoes, setCotacoes] = useState<CotacaoDoPedido[] | null>(null);
   const [aprovacoes, setAprovacoes] = useState<AprovacaoDoPedido[]>([]);
   const [acomp, setAcomp] = useState<AcompanhamentoDaOp[]>([]);
   const [linhasEntregas, setLinhasEntregas] = useState<LinhaDeEntrega[]>([]);   // 17/11/2026: a data e o recebimento de cada fornecedor
+  const [entregasLidas, setEntregasLidas] = useState(false);   // sem a leitura das entregas não se oferece alterar a data (gravaria por cima do que não se viu)
   // Etapa 7.58 (06/10/2026): leitura que falha não pode parecer "Nenhuma cotação lançada" nem sumir com as aprovações e o acompanhamento.
   const [errosLeitura, setErrosLeitura] = useState<string[]>([]);
   const [tentativa, setTentativa] = useState(0);
@@ -911,12 +913,19 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
       .then(({ data, error }) => { if (error) falhou('as aprovações', error); else setAprovacoes(data || []); });
     supabase.from('op_acompanhamentos').select('*').eq('referencia_id', String(p.id)).order('criado_em', { ascending: false }).limit(20)
       .then(({ data, error }) => { if (error) falhou('o acompanhamento', error); else setAcomp(data || []); });
-    lerEntregas([p.id]).then(r => { if (r.erro) falhou('a entrega de cada fornecedor', { message: r.erro }); else setLinhasEntregas(r.linhas); });
-  }, [p.id, tentativa]);
+    setEntregasLidas(false);
+    lerEntregas([p.id]).then(r => { if (r.erro) falhou('a entrega de cada fornecedor', { message: r.erro }); else { setLinhasEntregas(r.linhas); setEntregasLidas(true); } });
+  }, [p.id, tentativa, versao]);
   const moeda = (v: unknown) => v != null && v !== '' ? new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' }).format(Number(v)) : '—';
   const data = (d: string | null | undefined) => d ? new Date(String(d).length <= 10 ? d + 'T00:00:00' : d).toLocaleDateString('pt-BR') : '—';
   const dep = (departamentos || []).find((d) => d.id === p.departamento_id);
   const entregasResumo = entregasDoPedido(p, linhasEntregas);
+  // só quem é do Compras, e só enquanto há entrega por receber (pedido recebido guarda a data que valeu)
+  const botaoDoPrazo = !!onAlterarPrazo && entregasLidas && podeGerirCompras(currentUser) && abertasDoPedido(entregasResumo).length > 0 && (
+    <Botao pequeno icone={mdiPencilOutline} onClick={() => onAlterarPrazo(linhasEntregas)}>
+      {entregasResumo.length > 1 ? 'Alterar datas de entrega' : ehColeta(p) ? 'Alterar o dia' : 'Alterar a data'}
+    </Botao>
+  );
   const Linha = ({ k, v }: { k?: React.ReactNode; v?: React.ReactNode }) => (v === null || v === undefined || v === '' ? null : (
     <div className="acn-ficha-linha acn-cmp-ficha">
       <span>{k}</span><span>{v}</span>
@@ -940,6 +949,7 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
         <div className="acn-modal-corpo">
           <QuadroDaSolicitacao p={p} canVerValor={canVerValor} currentUser={currentUser} mostrarSolicitante={false} podeEditarAnexos={podeEditarSolicitacao(p, currentUser)} />
           {entregasResumo.length > 1 && <QuadroDeEntregas pedido={p} linhas={linhasEntregas} coleta={ehColeta(p)} />}
+          {entregasResumo.length > 1 && botaoDoPrazo && <div className="acn-acoes-linha quebra">{botaoDoPrazo}</div>}
           <div>
             <Linha k="Tipo" v={origemDaRequisicao(p).label} />
             <Linha k="Quantidade" v={p.quantidade} />
@@ -949,7 +959,9 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
             {canVerValor && <Linha k="Valor da compra" v={p.valor_compra ? moeda(p.valor_compra) : null} />}
             <Linha k="Departamento" v={dep?.nome} />
             <Linha k="Como chega" v={ehColeta(p) ? 'Coleta pelo Compras' : null} />
-            <Linha k={ehColeta(p) ? 'Coleta marcada para' : 'Prev. recebimento'} v={entregasResumo.length > 1 ? null : (p.data_prevista_recebimento ? data(p.data_prevista_recebimento) : null)} />
+            {/* a coluna é data com hora (meia-noite de Londres): vale o dia do texto, senão o resumo mostrava um dia antes (07/12/2026) */}
+            <Linha k={ehColeta(p) ? 'Coleta marcada para' : 'Prev. recebimento'} v={entregasResumo.length > 1 || (!p.data_prevista_recebimento && !botaoDoPrazo) ? null
+              : <span className="acn-cmp-chiplinha">{diaBr(p.data_prevista_recebimento)} {botaoDoPrazo}</span>} />
             <Linha k="Coletado em" v={p.coletado_em ? `${data(p.coletado_em)}${p.coletado_por_nome ? ` por ${p.coletado_por_nome}` : ''}` : null} />
             <Linha k="Prazo prometido" v={p.prazo_prometido_entrega ? `${data(p.prazo_prometido_entrega)} (${p.prazo_prometido_destino === 'cliente' ? 'cliente' : 'produção'})` : null} />
             <Linha k="NF" v={p.numero_nf} />
@@ -989,7 +1001,7 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
             </>
           )}
           <div className="acn-quadro-titulo">Histórico da requisição</div>
-          <HistoricoCompra pedidoId={p.id} />
+          <HistoricoCompra pedidoId={p.id} recarregar={versao} />
           {acomp.length > 0 && (
             <>
               <div className="acn-quadro-titulo">Acompanhamento (últimos)</div>
@@ -1161,13 +1173,21 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   // Prazo Prometido de Entrega (Fase 1)
   const [modalPrazoProm, setModalPrazoProm]     = useState<PedidoCompra | null>(null);
   // Comprador ajusta o prazo de entrega (prev. recebimento) depois da compra
-  const [modalPrazoEntrega, setModalPrazoEntrega] = useState<{ p: PedidoCompra } | null>(null);   // { p }
+  const [modalPrazoEntrega, setModalPrazoEntrega] = useState<{ p: PedidoCompra; linhas?: LinhaDeEntrega[] } | null>(null);   // { p, linhas: as que o resumo leu }
+  const [versaoResumo, setVersaoResumo] = useState(0);   // sobe depois de alterar o prazo, para o resumo aberto reler
   // 17/11/2026 (entrega por fornecedor): a janela mostra uma data por fornecedor com entrega aberta; só as que mudaram são gravadas, cada uma com a data de antes no histórico.
+  // o resumo guarda a própria cópia do pedido: depois de gravar, lê a data nova para ele
+  const atualizarResumoAberto = async (pedidoId: string) => {
+    const { data, error } = await supabase.from('pcp_pedidos_compra').select('data_prevista_recebimento').eq('id', pedidoId).maybeSingle();
+    if (error) alert('Não foi possível reler a data do pedido: ' + error.message + '. Feche e abra o resumo de novo.');
+    else if (data) setModalResumo(m => (m && m.id === pedidoId ? { ...m, data_prevista_recebimento: data.data_prevista_recebimento } : m));
+    setVersaoResumo(v => v + 1);
+  };
   const salvarPrazoEntrega = async (novas: Record<string, string>, motivo: string, todas: Entrega[]): Promise<boolean> => {
     const p = modalPrazoEntrega?.p;
     if (!p) return false;
     const r = await salvarDatasDasEntregas(p, todas, novas, currentUser);
-    if (r.erro) { alert('Não foi possível salvar o prazo: ' + r.erro); load(true); return false; }
+    if (r.erro) { alert('Não foi possível salvar o prazo: ' + r.erro); load(true); await atualizarResumoAberto(p.id); return false; }
     if (!r.mudancas.length) return true;
     const varias = todas.length > 1;
     const br = (d: string | null) => d ? new Date(d + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
@@ -1177,6 +1197,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     await registrarHistorico(p.id, { tipo: 'edicao', motivo: motivo?.trim() || null,
       dados: { campos: r.mudancas.map(m => ({ campo: varias ? `Prazo de entrega — ${m.fornecedor}` : 'Prazo de entrega', de: br(m.de), para: br(m.para) })) } }, currentUser);
     load();
+    await atualizarResumoAberto(p.id);
     return true;
   };
   const [prazoPromData, setPrazoPromData]       = useState('');
@@ -2446,7 +2467,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
             <div className="acn-cmp-chiplinha">
               {temEntrega(p) ? <PrevisaoDoPedido pedido={p} linhas={entregasLinhas} comAno /> : fmtData(p.data_prevista_recebimento)}
               {ehColeta(p) && <Selo familia={p.coletado_em ? 'ok' : 'info'} ponto={false} title={p.coletado_em ? 'Mercadoria já coletada' : 'O Compras coleta no dia marcado'}>{p.coletado_em ? 'Coletado' : 'Coleta'}</Selo>}
-              {podeGerirCompras(currentUser) && !['Pendente', DESCARTADA].includes(p.status_compra ?? '') && (
+              {podeGerirCompras(currentUser) && p.status_compra === 'Comprado' && (
                 <Botao pequeno variante="discreto" icone={mdiPencilOutline}
                   onClick={()=>setModalPrazoEntrega({ p })}
                   title="Alterar o prazo de entrega" aria-label="Alterar o prazo de entrega" />
@@ -2958,12 +2979,6 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
         </div>
       )}
 
-      {/* MODAL PRAZO DE ENTREGA — uma data por fornecedor (17/11/2026) */}
-      {modalPrazoEntrega && (
-        <ModalPrazoDeEntrega pedido={modalPrazoEntrega.p} linhas={entregasLinhas} coleta={ehColeta(modalPrazoEntrega.p)}
-          onSalvar={salvarPrazoEntrega} onClose={() => setModalPrazoEntrega(null)} />
-      )}
-
       {modalPrazoProm && (
         <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModalPrazoProm(null);}}>
           <div className="modal-box acn-modal-cadastro acn-cmp-j420" role="dialog" aria-label="Prazo prometido de entrega">
@@ -3289,7 +3304,13 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       {/* MODAL ACOMPANHAMENTO (timeline/chat) */}
       {modalResumo && (
         <ResumoCompraModal pedido={modalResumo} canVerValor={canVerValor} departamentos={departamentosConfig}
-          currentUser={currentUser} onClose={()=>setModalResumo(null)} />
+          currentUser={currentUser} onClose={()=>setModalResumo(null)} versao={versaoResumo}
+          onAlterarPrazo={(linhas) => setModalPrazoEntrega({ p: modalResumo, linhas })} />
+      )}
+      {/* MODAL PRAZO DE ENTREGA — uma data por fornecedor (17/11/2026). Fica depois do resumo para abrir por cima dele (07/12/2026) */}
+      {modalPrazoEntrega && (
+        <ModalPrazoDeEntrega pedido={modalPrazoEntrega.p} linhas={modalPrazoEntrega.linhas || entregasLinhas} coleta={ehColeta(modalPrazoEntrega.p)}
+          onSalvar={salvarPrazoEntrega} onClose={() => setModalPrazoEntrega(null)} />
       )}
       {modalFluxo?.tipo === 'voltar' && <ModalVoltarEtapa pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)} onFeito={()=>{ setModalFluxo(null); setFiltro(''); load(); }} />}
       {modalFluxo?.tipo === 'descartar' && <ModalDescartar pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)} onFeito={()=>{ setModalFluxo(null); load(); }} />}
