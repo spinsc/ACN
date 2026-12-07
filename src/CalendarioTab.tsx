@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { bancoCalendario as supabase } from './banco';
 import { confirmar } from './Feedback';
 import { abrirRegistroDoAviso } from './CalendarioAviso';
@@ -11,6 +11,8 @@ import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import { ParticipantesPicker, ListaParticipantes, participantesDe, ehDonoDoItem, filtroDonoOuParticipante, novosParticipantes, notificarParticipantes } from './Participantes';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import { CampoDeAnexos, AnexosDoCompromisso, enviarAnexosDaAgenda } from './AgendaAnexos';
+import { lerAnexos, type AnexoDaAgenda } from './AgendaAnexosRegras';
 
 // Etapa 12e5 (04/10/2026): a parte visual desta tela passou para as peças do design system (Chips, Botao, Faixa, a janela do sistema
 // e as classes acn-cal-*), no lugar do estilo pintado à mão em cada elemento. Só aparência: os cliques, as gravações, as leituras,
@@ -116,16 +118,26 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
   const [salvando, setSalvando] = useState(false);
   const [participantes, setParticipantes] = useState<any[]>([]);          // pedido do usuário em 07/10/2026
   const [participantesAntes, setParticipantesAntes] = useState<any[]>([]); // para avisar só quem entrou agora
+  // 07/12/2026: fotos e vídeos. `anexos` já estão guardados; `novos` sobem na hora de salvar.
+  const [anexos, setAnexos] = useState<AnexoDaAgenda[]>([]);
+  const [novos, setNovos] = useState<File[]>([]);
+  const emAndamento = useRef(false);   // com o envio dos arquivos a gravação demora: um segundo clique não grava outra vez
 
-  const limparForm = () => { setTitulo(''); setDescricao(''); setSetor('geral'); setHora('09:00'); setDia(''); setEditandoId(null); setParticipantes([]); setParticipantesAntes([]); };
+  const limparForm = () => { setTitulo(''); setDescricao(''); setSetor('geral'); setHora('09:00'); setDia(''); setEditandoId(null); setParticipantes([]); setParticipantesAntes([]); setAnexos([]); setNovos([]); };
 
   const salvar = async () => {
-    if (!titulo.trim() || !hora) return;
+    if (!titulo.trim() || !hora || emAndamento.current) return;
     // na edição vale o dia do campo; dia vazio ou inexistente barra a gravação (nunca vira "hoje" nem data inválida)
     const diaGravar = editandoId ? dia : isoDate(data);
     const dataEscolhida = new Date(`${diaGravar}T${hora}:00`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(diaGravar) || isNaN(dataEscolhida.getTime())) { alert('Informe uma data válida para o compromisso.'); return; }
+    emAndamento.current = true;
     setSalvando(true);
+    // Os arquivos sobem antes da gravação: se um falhar, o compromisso não é salvo e o formulário continua aberto com tudo.
+    const envio = await enviarAnexosDaAgenda(novos);
+    const lista = [...anexos, ...envio.enviados];
+    setAnexos(lista); setNovos(envio.sobraram);
+    if (envio.erro) { alert(envio.erro); setSalvando(false); emAndamento.current = false; return; }
     const dataHoraISO = dataEscolhida.toISOString();
     // Etapa 7.39 (04/10/2026): o resultado da gravação não era conferido. Com ela recusada, o formulário fechava, o que foi
     // digitado se perdia e o calendário recarregava como se o compromisso tivesse sido salvo. Agora avisa o erro e o formulário
@@ -133,7 +145,7 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
     const { data: gravado, error } = editandoId
       ? await supabase.from('agenda_compromissos').update({
           titulo: titulo.trim(), descricao: descricao.trim() || null,
-          setor, data_hora: dataHoraISO, participantes,
+          setor, data_hora: dataHoraISO, participantes, anexos: lista.length ? lista : null,
         }).eq('id', editandoId).select('id').single()
       : await supabase.from('agenda_compromissos').insert([{
           setor,
@@ -143,8 +155,9 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
           descricao:     descricao.trim() || null,
           data_hora:     dataHoraISO,
           participantes,
+          anexos:        lista.length ? lista : null,
         }]).select('id').single();
-    if (error) { alert('Não foi possível salvar o compromisso: ' + error.message); setSalvando(false); return; }
+    if (error) { alert('Não foi possível salvar o compromisso: ' + error.message); setSalvando(false); emAndamento.current = false; return; }
     // @menção na descrição e aviso aos participantes que entraram agora (o compromisso já está salvo: se o aviso falhar, diz quem não foi avisado)
     const idItem = String(gravado?.id || editandoId || '');
     await salvarMencoes({ texto: (titulo + ' ' + descricao), mencionanteId: String(currentUser?.id || ''), mencionanteNome: currentUser?.nome || currentUser?.email || 'Usuário',
@@ -153,6 +166,7 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
       descricao: 'Agenda: ' + titulo.trim(), abaDestino: 'calendario', trecho: 'Você foi adicionado ao compromisso "' + titulo.trim() + '" em ' + dataEscolhida.toLocaleDateString('pt-BR') + ' às ' + hora });
     if (falhas.length) alert('O compromisso foi salvo, mas não foi possível avisar: ' + falhas.join('; '));
     setSalvando(false);
+    emAndamento.current = false;
     limparForm();
     setCriando(false);
     onChanged();
@@ -166,6 +180,7 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
     setHora(ev.hora || '09:00');
     setDia(ev.dia || isoDate(data));
     setParticipantes(participantesDe(ev.raw)); setParticipantesAntes(participantesDe(ev.raw));
+    setAnexos(lerAnexos(ev.raw.anexos)); setNovos([]);
     setCriando(true);
   };
 
@@ -211,6 +226,7 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
                 {ev.tipo === 'compromisso' && ev.raw.descricao && (
                   <div className="acn-ajuda">{ev.raw.descricao}</div>
                 )}
+                {ev.tipo === 'compromisso' && <AnexosDoCompromisso valor={ev.raw.anexos} />}
                 <div className="acn-ajuda">
                   {ev.tipo === 'compromisso'
                     ? <>🏷️ {SETORES.find(s => s.id === ev.raw.setor)?.label || ev.raw.setor} · 👤 <strong>Criado por {nomeDoCriador(ev.raw, currentUser)}</strong>{participantesDe(ev.raw).length > 0 && <> · <ListaParticipantes item={ev.raw} usuario={currentUser} /></>}</>
@@ -248,6 +264,7 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
               </div>
               <input className="acn-input" value={titulo} onChange={e => setTitulo(e.target.value)} placeholder="Título *" />
               <MencaoTextarea value={descricao} onChange={v => setDescricao(v)} placeholder="Descrição (opcional) — @Nome para mencionar alguém" rows={2} />
+              <CampoDeAnexos anexos={anexos} novos={novos} onAnexos={setAnexos} onNovos={setNovos} desativado={salvando} />
               <ParticipantesPicker value={participantes} onChange={setParticipantes} donoEmail={currentUser?.email} />
               {editandoId && (
                 <label className="acn-ajuda">
@@ -262,9 +279,9 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
                 <input className="acn-input acn-cal-hora-campo" type="time" value={hora} onChange={e => setHora(e.target.value)} />
               </div>
               <div className="acn-acoes-linha">
-                <Botao onClick={() => { limparForm(); setCriando(false); }}>Cancelar</Botao>
+                <Botao onClick={() => { limparForm(); setCriando(false); }} disabled={salvando}>Cancelar</Botao>
                 <Botao variante="primario" onClick={salvar} disabled={salvando || !titulo.trim() || !hora}>
-                  {salvando ? 'Salvando...' : '✅ Salvar'}
+                  {salvando ? (novos.length ? 'Enviando arquivos...' : 'Salvando...') : '✅ Salvar'}
                 </Botao>
               </div>
             </div>

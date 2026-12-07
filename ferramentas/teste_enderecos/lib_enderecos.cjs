@@ -51,7 +51,7 @@ async function abrir({ largura = 1500, altura = 900, toque = false, usuario = US
     const url = decodeURIComponent(r.url().replace(/\+/g, ' '));
     const metodo = r.method();
     const externo = vaiAoBancoOuParaFora(r.url());   // vai ao banco (em qualquer endereço) ou sai do computador
-    const responder = (x) => r.respond({ status: x.status || 200, headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify(x.body) });
+    const responder = (x) => r.respond({ status: x.status || 200, headers: { ...CORS, 'content-type': x.tipo || 'application/json' }, body: x.bruto || JSON.stringify(x.body) });   // `bruto` + `tipo`: para simular um arquivo (foto de um anexo)
     // Fase 5, parte 4 (26/11/2026): as datas do Calendário podem ser simuladas (a leitura é POST e nunca passava pela simulação)
     // L3a (30/11/2026): o mesmo vale para as duas leituras da ata ou do contrato (itens e empenhos de uma ata; o resumo de saldo da lista): são POST, só leem, e os testes as simulam
     // (as tabelas são novas e estão vazias no banco). Sem simulação elas seguem para o banco, como as outras leituras por função, e nunca contam como gravação.

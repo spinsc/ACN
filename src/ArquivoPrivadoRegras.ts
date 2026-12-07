@@ -19,6 +19,7 @@ const PASTAS_PRIVADAS = [
   'opl-anexos', 'ops-em-criacao', 'demandas-avulsas', 'demandas-cotacoes', 'desenvolvimento', 'engenharia-tarefas', 'analise', 'vistorias', 'sac',
   'crm-anexos',   // B3 (26/11/2026): documentos e imagens anexados ao card do CRM
   'licitacoes', 'crm-docs',   // B4 (26/11/2026): arquivos das licitações (`crm-docs` é o que se anexa à licitação aberta pelo CRM)
+  'agenda',   // 07/12/2026: fotos e vídeos dos compromissos do Calendário (pasta que já nasceu privada: não há nada antigo a copiar)
   // B4b (26/11/2026): a imagem colada em texto formatado (`/area-livre/` e `/nota/`) também é privada; quem desenha o texto usa ImagensDeTexto.tsx
 ];
 

@@ -18,6 +18,7 @@ export type Database = {
     Tables: {
       agenda_compromissos: {
         Row: {
+          anexos: Json | null
           concluido: boolean | null
           concluido_em: string | null
           criado_em: string | null
@@ -32,6 +33,7 @@ export type Database = {
           usuario_nome_pessoa_id: string | null
         }
         Insert: {
+          anexos?: Json | null
           concluido?: boolean | null
           concluido_em?: string | null
           criado_em?: string | null
@@ -46,6 +48,7 @@ export type Database = {
           usuario_nome_pessoa_id?: string | null
         }
         Update: {
+          anexos?: Json | null
           concluido?: boolean | null
           concluido_em?: string | null
           criado_em?: string | null

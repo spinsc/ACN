@@ -8054,3 +8054,14 @@ html body .modal-box.acn-cb-jan { width: min(720px, 96vw); }
 .acn-cb-item-txt { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
 .acn-cb-item-acoes { display: flex; gap: 6px; flex-wrap: wrap; }
 .acn-cb-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+
+/* 07/12/2026: fotos e vídeos dos compromissos do Calendário (AgendaAnexos.tsx) */
+.acn-agan-campo { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 4px; margin-bottom: 8px; }
+.acn-agan-escolhidos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; justify-self: stretch; }
+.acn-agan-escolhidos li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.acn-agan-nome { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+.acn-agan-lista { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
+.acn-agan-mini { display: grid; place-items: center; width: 72px; height: 72px; border: 1px solid var(--acn-line); border-radius: var(--acn-r2); overflow: hidden; }
+.acn-agan-mini img { width: 100%; height: 100%; object-fit: cover; }
+.acn-agan-ficha { display: inline-block; max-width: 100%; padding: 4px 8px; border: 1px solid var(--acn-line); border-radius: var(--acn-r2); font-size: 12px; overflow-wrap: anywhere; }
+html body.dark .acn-agan-mini, html body.dark .acn-agan-ficha { border-color: #334155; }

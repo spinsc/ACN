@@ -7,6 +7,8 @@ import { Faixa, Botao } from './Interface';
 import { ParticipantesPicker, ListaParticipantes, participantesDe, ehDonoDoItem, filtroDonoOuParticipante, novosParticipantes, notificarParticipantes } from './Participantes';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import { CampoDeAnexos, AnexosDoCompromisso, enviarAnexosDaAgenda } from './AgendaAnexos';
+import type { AnexoDaAgenda } from './AgendaAnexosRegras';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -84,11 +86,19 @@ function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor:
   const [participantes, setParticipantes] = useState<any[]>([]);   // pedido do usuário em 07/10/2026: quem mais participa
   const [salvando, setSalvando] = useState(false);
   const emAndamento = useRef(false);   // Etapa 7.x (12/10/2026): um clique duplo em Salvar gravava o compromisso e os avisos duas vezes
+  // 07/12/2026: fotos e vídeos. `novos` sobem na hora de salvar; o que já subiu fica em `anexos` se a gravação precisar ser repetida.
+  const [anexos, setAnexos] = useState<AnexoDaAgenda[]>([]);
+  const [novos, setNovos] = useState<File[]>([]);
 
   const salvar = async () => {
     if (!titulo.trim() || !dataHora || emAndamento.current) return;
     emAndamento.current = true;
     setSalvando(true);
+    // Os arquivos sobem antes da gravação: se um falhar, o compromisso não é salvo e o formulário continua aberto com tudo.
+    const envio = await enviarAnexosDaAgenda(novos);
+    const lista = [...anexos, ...envio.enviados];
+    setAnexos(lista); setNovos(envio.sobraram);
+    if (envio.erro) { alert(envio.erro); setSalvando(false); emAndamento.current = false; return; }
     // 07/10/2026: o resultado da gravação não era conferido — com ela recusada, o formulário fechava como se tivesse salvo. Agora avisa e mantém o que foi digitado.
     const { data: novo, error } = await supabase.from('agenda_compromissos').insert([{
       setor,
@@ -98,6 +108,7 @@ function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor:
       descricao:     descricao.trim() || null,
       data_hora:     new Date(dataHora).toISOString(),
       participantes,
+      anexos:        lista.length ? lista : null,
     }]).select('id').single();
     if (error) { alert('Não foi possível salvar o compromisso: ' + error.message); setSalvando(false); emAndamento.current = false; return; }
     // @menção na descrição e aviso aos participantes: o compromisso já existe; se um aviso falhar, o compromisso fica salvo e o aviso diz quem não foi avisado
@@ -134,15 +145,16 @@ function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor:
         min={agoraParaCampo()}
         className="acn-agw-campo data"
       />
+      <CampoDeAnexos anexos={anexos} novos={novos} onAnexos={setAnexos} onNovos={setNovos} desativado={salvando} />
       <div className="acn-agw-form-part">
         <ParticipantesPicker value={participantes} onChange={setParticipantes} donoEmail={currentUser?.email} />
       </div>
       <div className="acn-agw-form-bt">
-        <Botao variante="secundario" className="acn-agw-bt-form" onClick={onCancel}>
+        <Botao variante="secundario" className="acn-agw-bt-form" onClick={onCancel} disabled={salvando}>
           Cancelar
         </Botao>
         <Botao variante="primario" className="acn-agw-bt-form salvar" onClick={salvar} disabled={salvando || !titulo.trim() || !dataHora}>
-          {salvando ? 'Salvando...' : '✅ Salvar'}
+          {salvando ? (novos.length ? 'Enviando arquivos...' : 'Salvando...') : '✅ Salvar'}
         </Botao>
       </div>
     </div>
@@ -174,6 +186,7 @@ function CompromissoCard({ item, onConcluir, onExcluir, podeEditar, usuario }: {
           {item.descricao && (
             <div className="acn-agw-card-desc">{item.descricao}</div>
           )}
+          <AnexosDoCompromisso valor={item.anexos} />
           <div className="acn-agw-card-meta">
             📅 {fmtDH(item.data_hora)}
             {/* 10/11/2026 (pedido do usuário): "Criado por" escrito, para quem recebe o compromisso saber de quem veio (antes só um 👤 solto) */}
