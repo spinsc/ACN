@@ -5,8 +5,12 @@
     "titulo": "Manual do SAC",
     "descricao": "Passo a passo das quatro abas do SAC (Ordens de Serviço, Chamados NFC, Garantia e Cadastros): o que cada botão faz, o que o sistema grava e para onde a OS vai.",
     "ordem": 1,
-    "atualizadoEm": "2026-11-26",
+    "atualizadoEm": "2026-12-07",
     "mudancas": [
+      {
+        "data": "2026-12-07",
+        "texto": "O Calendário de quem tem o SAC passa a mostrar, no dia previsto, a previsão de recebimento do veículo de cada OP. Sem foto nova."
+      },
       {
         "data": "2026-11-26",
         "texto": "O sistema deixou de avisar por WhatsApp (nova OS, orçamento, cotação, aprovação, reprovação, aceite da data, envio ao Fiscal, entrega e cancelamento): saíram do manual os trechos \"avisa por WhatsApp\" e a seção \"O que o sistema avisa por WhatsApp\". O registro da OS, o histórico e as menções continuam como antes. Sem foto nova."
@@ -174,8 +178,12 @@
     "titulo": "Manual da Adaptação",
     "descricao": "Passo a passo completo da tela Adaptação, com fotos: a fila de OPs e o Kanban por prazo, iniciar a produção com a equipe e o BOX do carro, pausar, trocar quem trabalha e a equipe da OP (comissão), os recados do Acompanhamento, a chegada do veículo, a viagem da OP externa, concluir com as pendências, retrabalho, devolver ao PCP, ações em lote e importação de técnicos; e as outras abas: SAC veicular (da data ao orçamento e à conclusão), Agendamentos, Voucher de serviços e Equipes.",
     "ordem": 4,
-    "atualizadoEm": "2026-12-03",
+    "atualizadoEm": "2026-12-07",
     "mudancas": [
+      {
+        "data": "2026-12-07",
+        "texto": "O Comercial pode pausar uma OP, com justificativa, enquanto a Adaptação não iniciou o serviço: ela fica com o selo PAUSADA e não inicia até a retomada, e os dias parados vão para o prazo. O Calendário passa a mostrar a previsão de recebimento do veículo de cada OP. Sem foto nova."
+      },
       {
         "data": "2026-12-03",
         "texto": "O projeto de Rádio deixou de aparecer nesta tela: é separado e instalado pelo Telecom (aba Instalação do Telecom). A OP mista (adaptação + rádio) é uma OP com duas partes: você inicia, pausa, escolhe a equipe e conclui a sua parte, com o seu cronômetro e o seu responsável, e a OP só vai ao CQ quando as duas partes terminam. Duas respostas novas em Dúvidas frequentes; sem foto nova (o Manual do Telecom mostra a OP mista)."
@@ -222,6 +230,10 @@
     "ordem": 6,
     "atualizadoEm": "2026-12-07",
     "mudancas": [
+      {
+        "data": "2026-12-07",
+        "texto": "OP pausada pelo Comercial: selo PAUSADA e nada anda (separar, embalar, enviar, iniciar) até a retomada. Sem foto nova."
+      },
       {
         "data": "2026-12-07",
         "texto": "Embalar e enviar ganhou o campo Fotos da mercadoria (opcional, até 10 fotos), também no complemento de remessa; a janela da OP de envio tem o quadro Fotos do envio, onde dá para incluir depois, pelo celular."

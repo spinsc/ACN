@@ -1,4 +1,5 @@
 import { nomeDoPedido } from './NomeDoPedido';
+import { BotaoPausarOp, FaixaOpPausada, SeloPausa } from './PausaDaOpTela';
 import { formatarDocumento } from './ClienteDocumentoOp';   // 27/11/2026
 import { lerEntregasDosPedidos, temEntrega, chegadaDoPedido } from './ComprasEntregas';
 import { PrevisaoDoPedido } from './ComprasEntregasView';
@@ -1128,6 +1129,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
           <div className="acn-opl-cab-acoes">
             <Botao variante="primario" icone={mdiBookOpenPageVariantOutline} onClick={() => setVerDossie(true)}
               title="Tudo que está ligado a esta OP: demandas, compras, frete, engenharia, qualidade e linha do tempo — com PDF">Dossiê</Botao>
+            <BotaoPausarOp op={opl} currentUser={usuario} onMudou={() => { recarregarOpl(); recarregarLogs(); }} />
             {/* o link desta OP, para colar numa mensagem ou e-mail (Fase 2 do plano de endereços, 25/11/2026): abre direto nesta janela, em qualquer tela */}
             <Botao variante="discreto" icone={mdiLink} onClick={() => copiarLinkDaOpComAviso(opl)} title="Copiar o link desta OP para colar numa mensagem ou e-mail" aria-label="Copiar o link desta OP">Copiar link</Botao>
             <MenuAcoes rotulo="Mais ações da OP" itens={[
@@ -1153,6 +1155,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
         {/* ── Situação: onde está agora, o andamento e o que pede ação (rola junto com o resto; o cabeçalho é que fica fixo) ── */}
         <div className="acn-opl-situacao">
           {erroOpl && <div className="acn-opl-aviso erro">Não foi possível atualizar os dados desta OP ({erroOpl}). Estão aparecendo os da lista, que podem estar desatualizados.</div>}
+          <FaixaOpPausada op={opl} currentUser={usuario} onMudou={() => { recarregarOpl(); recarregarLogs(); }} />
           <OndeEstaAgoraAuto op={opl} onAbrirDossie={() => setVerDossie(true)} />
           {opl.status_geral !== 'Cancelado' && <OplProgressBar status={opl.status_geral} op={opl} />}
 
@@ -1578,6 +1581,7 @@ export function LinkOpl({ opl, currentUser, color, discreto = false }: { opl: Op
       >
         {loading ? '...' : numero}
       </span>
+      {typeof opl === 'object' && <SeloPausa op={opl} />}
       {open && obj && (
         <OplDetalheModal opl={obj} onClose={() => setOpen(false)} currentUser={currentUser} />
       )}

@@ -9,6 +9,7 @@
 // Aparece no topo do detalhe da OP e do Dossiê. A lógica (etapa, setor, "desde
 // quando") é de EtapasOp.ts, a mesma que a lista e o card do CRM vão usar.
 // ─────────────────────────────────────────────────────────────────────────────
+import { SeloPausa } from './PausaDaOpTela';
 import React, { useState, useEffect } from 'react';
 import { bancoGeral as supabase } from './banco';
 import { vinculosDaOp, linhaDoTempo, pendenciasEmAberto } from './OpVinculos';
@@ -123,6 +124,7 @@ export function OndeEstaCelula({ op, desde = null, pendencias = [], pendenciasNa
   const aprox = desde?.fonte === 'marco';
   return (
     <div className="acn-oea-cel" data-oea-cel={et.retrabalho ? 'retrabalho' : 'andamento'}>
+      <SeloPausa op={op} />
       <div className="acn-oea-cel-setor" title={et.estado}><Icone path={mdiMapMarkerOutline} size={13} /> {et.setor || et.label}</div>
       {desde ? (
         <div className="acn-oea-cel-quando"

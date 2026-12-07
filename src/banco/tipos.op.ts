@@ -296,6 +296,10 @@ export type Database = {
       }
       oples: {
         Row: {
+          pausa_comercial_por_pessoa_id: string | null
+          pausa_comercial_por: string | null
+          pausa_comercial_motivo: string | null
+          pausa_comercial_em: string | null
           faturamento_empresa_servico: string | null
           almox_falta_material: string | null
           almox_observacoes: string | null
@@ -559,6 +563,10 @@ export type Database = {
           vendedor_pessoa_id: string | null
         }
         Insert: {
+          pausa_comercial_por_pessoa_id?: string | null
+          pausa_comercial_por?: string | null
+          pausa_comercial_motivo?: string | null
+          pausa_comercial_em?: string | null
           faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
           almox_observacoes?: string | null
@@ -822,6 +830,10 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
+          pausa_comercial_por_pessoa_id?: string | null
+          pausa_comercial_por?: string | null
+          pausa_comercial_motivo?: string | null
+          pausa_comercial_em?: string | null
           faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
           almox_observacoes?: string | null

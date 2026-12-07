@@ -62,6 +62,15 @@ Se o CQ reprovar, a OP volta: **Retrabalho > Em retrabalho > Aguardando CQ**. Se
 
 > **Dica:** deixe um recado no **Acompanhamento** dizendo por que pausou (por exemplo, "Aguardando peça/material para continuar"). É o que o vendedor lê para falar com o cliente.
 
+## OP pausada pelo Comercial
+
+É diferente do **Pausar** acima: aqui quem para a OP é o **Comercial** (falta uma resposta do cliente, por exemplo), **antes** de a Adaptação iniciar o serviço. Depois de iniciado, o Comercial não consegue mais pausar.
+
+- A OP leva o selo vermelho **PAUSADA** na fila e, aberta, uma faixa vermelha com o dia, quem pausou e a **justificativa**.
+- Enquanto pausada, **não dá para iniciar** nem mudar a etapa: o sistema avisa e não grava.
+- Quem está com a OP recebe o aviso nas **Menções**, na pausa e na retomada.
+- Só o Comercial, os gerentes e o Admin retomam (botão **Retomar OP** na faixa). Ao retomar, os dias parados são **somados ao prazo de entrega**.
+
 ## Mudar quem trabalha na OP
 
 Há dois caminhos, para duas necessidades.
@@ -132,6 +141,8 @@ No alto ficam o **Dossiê** (tudo o que está ligado à OP, com PDF), o **Copiar
 ## Veículo chegou à matriz
 
 **Quando usar:** o carro de uma OP de adaptação chegou à fábrica.
+
+> **Dica:** antes de o carro chegar, o **Calendário** mostra, no dia previsto, **Previsão de recebimento do veículo … — OP …** para quem tem a Adaptação ou o SAC. O compromisso sai quando alguém registra a chegada.
 
 **Quem faz:** Admin, gerentes e quem tem as abas SAC, PCP, Adaptação, CRM ou Comercial.
 

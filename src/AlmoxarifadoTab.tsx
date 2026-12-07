@@ -1,4 +1,5 @@
 import { bancoAlmoxarifado as supabase } from './banco';
+import { barradaPorPausa } from './PausaDaOp';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { confirmarRemocao } from './Feedback';
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
@@ -241,6 +242,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
 
   const setAlmox = async (opl: Opl, statusAlmox: string, statusGeral: string, obs='', extra={}) => {
+    if (await barradaPorPausa([opl])) return false;
     const agora = new Date().toISOString();
     const { error: erroOp } = await supabase.from('oples').update({
       status_almox: statusAlmox,
@@ -348,6 +350,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const seriaisDaEmbalagem = (f: ItemE) => (conferencia.length ? textoDosSeriais(conferencia, f.seriais) : String(f.seriais || '').trim());
 
   const abrirModalEmbalagem = async (opl: Opl) => {
+    if (await barradaPorPausa([opl])) return;
     // venda composta (Telecom, T3, 22/10/2026): a BOM é do material de adaptação, então o checklist de separação é da parte do Almoxarifado; a do Telecom não tem checklist
     const composta = ehVendaComposta(opl);
     // se o kit já foi conferido (kiting em lote), não pede de novo
@@ -560,6 +563,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
 
   const confirmarEmbalagem = async () => {
+    if (await barradaPorPausa([modalEmbalagem!])) return;
     const f = formComTotais(embForm);   // peso total, volumes e as medidas do maior volume saem das linhas de volume
     const vendaEnvio = ehVendaEnvioOp(modalEmbalagem!);
     const itensSeriais = vendaEnvio
@@ -904,6 +908,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
 
   const abrirModalSeriais = async (opl: Opl, pendenciaSanada=false) => {
+    if (await barradaPorPausa([opl])) return;
     // OP mista em adaptação (03/12/2026): a BOM é do material de adaptação, então o checklist é da parte do Almoxarifado; a do Telecom (rádio) tem só os seriais
     const linhas = ehKitDividido(opl) && doTelecom ? [] : conferenciaInicial(opl);
     setConferencia(linhas);
@@ -955,6 +960,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
   };
 
   const confirmarKitOkComSeriais = async () => {
+    if (await barradaPorPausa([modalSeriais!])) return;
     const textoSeriais = textoDosSeriais(conferencia, seriaisKitForm);
     const kitDividido = ehKitDividido(modalSeriais!);
     // na OP mista o serial é de quem serializa o rádio (o Telecom); a parte do Almoxarifado pode seguir sem ele
@@ -1088,6 +1094,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
   const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 
   const kitOkLote = async (grupo: ItemE) => {
+    if (await barradaPorPausa(grupo.irmaos)) return;
     const comFalta = grupo.irmaos.filter((o: Opl) => !(ehKitDividido(o) && doTelecom) && faltandoPara(o).length);   // fabricação/compra pendente é do material de adaptação, não da parte do Telecom (03/12/2026)
     if (comFalta.length) {
       alert(`Não dá para fechar o Kit 100% em lote: ${comFalta.length} unidade(s) ainda esperam material de fabricação/compra (${comFalta.map((o: Opl) => o.opl).join(', ')}).\n\nUse C/ PENDÊNCIA EM LOTE.`);
@@ -1141,6 +1148,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
 
   // O kiting em lote também traz a lista de seriais pronta (27/10/2026): lê quais itens de cada unidade têm número de série antes de abrir a janela
   const abrirKitEnvioLote = async (base: string, ops: Opl[]) => {
+    if (await barradaPorPausa(ops)) return;
     const r = await modelosDasOps(ops);
     if (r.erro) mostrarAviso(`Não consegui conferir quais itens têm número de série (${r.erro}). Informe produto e serial à mão.`, 'atencao');
     setModalKitEnvioLote({ base, ops, modelos: r.erro ? {} : r.modelos });
@@ -1183,6 +1191,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     const { tipo, irmaos } = modalLoteAcao!;
     const alvo = irmaos.filter((o: Opl) => tipo === 'falta' ? o.status_almox !== 'Falta de Material' : o.status_almox !== 'Liberado com Pendencia');
     if (alvo.length === 0) { alert('Nenhuma unidade deste lote se aplica.'); return; }
+    if (await barradaPorPausa(alvo)) return;
     setProcessandoLote(true);
     try {
       let aplicadas = 0, parouEm = null;

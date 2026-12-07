@@ -458,6 +458,7 @@ Há **três listas**, nas abas internas: **Equipamentos**, **Categorias (Tipo Pr
 | **Chegaram vários equipamentos iguais** | Na **Nova OS**, aumente a **Qtd** e marque a caixa do lote. Para repetir uma OS existente: **Copiar OS** |
 | **Preciso do PDF para o cliente assinar** | Menu ⋯ > **PDF**. A assinatura do cliente fica no pé da folha |
 | **Duas pessoas mexeram na mesma OS** | O sistema avisa **"a OS já mudou de etapa (outra pessoa mexeu nela)"** e atualiza a lista. Confira e refaça se for o caso |
+| **Quero saber quais carros das OPs vão chegar** | Aba **Calendário**: no dia previsto aparece **Previsão de recebimento do veículo … — OP …**. Sai de lá quando alguém marca **Veículo chegou à matriz** |
 | **Chamado NFC de cliente** | Aba **Chamados NFC** > **Atender** > **Notas** > **Concluir** (a nota do que foi feito é obrigatória). Se há serviço, **Abrir OS** no cartão ou abra a **ficha** |
 
 ## Todas as etapas e quem age

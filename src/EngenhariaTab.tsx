@@ -1,4 +1,5 @@
 import { bancoEngenharia as supabase } from './banco';
+import { barradaPorPausa } from './PausaDaOp';
 import { intervaloVisivel } from './IntervaloVisivel';
 import ResumoLoteOpl, { lotePedidoIgual } from './ResumoLoteOpl';
 import React, { useState, useEffect, useRef } from 'react';
@@ -284,6 +285,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     if (!responsavelEng.trim()) { alert('Informe o responsavel pela execucao!'); return; }
     if (precisaDesenvolvimento && !descDesenvolvimento.trim()) { alert('Descreva o que precisa ser desenvolvido!'); return; }
     const opl = modalIniciar!;
+    if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
     const { error: erroIni } = await supabase.from('oples').update({
       status_geral: 'Em Analise Engenharia',
@@ -359,6 +361,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
 
   const liberarBOM = umaVez('liberar-bom', async () => {
     const opl = modalBom!;
+    if (await barradaPorPausa([opl])) return;
     const bom = bomPreenchida(bomLinhas);
     if (!bom.length) { alert('Preencha a BOM com pelo menos 1 item: o material que será usado nesta OP.'); return; }
     if (!await confirmarComPendenciasAbertas([opl])) return;
@@ -461,6 +464,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   const iniciarLote = async (grupo: GrupoDeLote) => {
     const pendentes = grupo.irmaos.filter((o: Opl) => o.status_geral === 'Em Espera Engenharia' || o.status_geral === 'Devolvida para Engenharia');
     if (pendentes.length === 0) { alert('Todas as unidades deste lote ja foram iniciadas.'); return; }
+    if (await barradaPorPausa(pendentes)) return;
     if (!await confirmar(`Iniciar a analise de engenharia para ${pendentes.length} unidade(s) de ${grupo.base}?\n\nResponsavel: ${currentUser?.nome}.`)) return;
     setIniciandoLote(true);
     const agora = new Date().toISOString();
@@ -496,6 +500,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     const selecionados = irmaos.filter((o: Opl) => selecionadosLote[o.id]);
     if (selecionados.length === 0) { alert('Selecione ao menos uma OP.'); return; }
     const bom = bomPreenchida(bomLote);
+    if (await barradaPorPausa(selecionados)) return;
     if (!bom.length) { alert('Preencha a BOM com pelo menos 1 item: o material de cada unidade.'); return; }
     if (!await confirmarComPendenciasAbertas(selecionados)) return;
     setLiberandoLote(true);
@@ -544,6 +549,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
 
   const devolverComercial = umaVez('devolver', async () => {
     const opl = modalDevolver!;
+    if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
     const { error: erroDev } = await supabase.from('oples').update({
       status_geral: 'Devolvida Comercial',

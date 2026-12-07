@@ -1,4 +1,5 @@
 import { bancoPcp as supabase } from './banco';
+import { barradaPorPausa } from './PausaDaOp';
 import { intervaloVisivel } from './IntervaloVisivel';
 import ResumoLoteOpl, { lotePedidoIgual } from './ResumoLoteOpl';
 import React, { useState, useEffect, useRef } from 'react';
@@ -172,6 +173,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // uma OFI (se o item é fabricado internamente) ou pra Compras (senão),
   // reaproveitando o vínculo opcional que veio junto do pedido.
   const liberarSolicitacaoAlmox = async (sol: Livre) => {
+    if (sol.opl_id && await barradaPorPausa([{ id: String(sol.opl_id) }])) return;
     setLiberandoSolic(sol.id);
     const agora = new Date().toISOString();
     const nome = currentUser?.nome || currentUser?.email || 'PCP';
@@ -255,6 +257,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
 
   const liberarProducao = async (opl: Opl) => {
+    if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
     const inicioPcp = (opl.data_chegada_pcp || opl.data_liberacao_bom) ? new Date(opl.data_chegada_pcp || opl.data_liberacao_bom) : null;   // 18e: conta da chegada ao PCP; OP antiga, da BOM
     const tempoPcp = inicioPcp ? horasUteis(inicioPcp, new Date()) : null;
@@ -283,6 +286,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // Sem esta ação a OP ficava parada em "Kit OK - Aguardando PCP": o botão de
   // produção é barrado de propósito e a tela do Almoxarifado já não a lista.
   const liberarEmbalagem = async (opl: Opl) => {
+    if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
     const inicioPcp = (opl.data_chegada_pcp || opl.data_liberacao_bom) ? new Date(opl.data_chegada_pcp || opl.data_liberacao_bom) : null;   // 18e: conta da chegada ao PCP; OP antiga, da BOM
     const tempoPcp = inicioPcp ? horasUteis(inicioPcp, new Date()) : null;
@@ -308,6 +312,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const liberarEmbalagemLote = async (grupo: GrupoDeLote) => {
     const pendentes = grupo.irmaos.filter((o: Opl) => prontoParaEmbalagem(o));
     if (pendentes.length === 0) { alert('Nenhuma unidade de envio deste lote está pronta para embalagem.'); return; }
+    if (await barradaPorPausa(pendentes)) return;
     if (!await confirmar(`Liberar embalagem de ${pendentes.length} unidade(s) de ${grupo.base}?`)) return;
     setProcessandoLote(true);
     const agora = new Date().toISOString();
@@ -343,6 +348,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const fmtDtHr = (d: unknown) => d ? new Date(d as string).toLocaleString('pt-BR') : '—';
 
   const liberarAlmox = async (opl: Opl) => {
+    if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
     const { error: erroAlm } = await supabase.from('oples').update({
       status_geral: 'Aguardando Almox',
@@ -387,6 +393,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [pinturaKiting, setPinturaKiting] = useState({ pintura: false, pintura_tipo: '' });
   const abrirKiting = async (ops: Opl[], grupo: unknown = null) => {
     if (!ops.length) { alert('Nenhuma unidade deste lote esta aguardando liberacao de kiting.'); return; }
+    if (await barradaPorPausa(ops)) return;
     // Etapa 18e (13/10/2026): a BOM agora é do PCP (a Engenharia não entrega mais a OP pronta): sem ela o kiting não tem o que reservar nem o que separar
     const semBom = ops.filter((o: Opl) => o.status_bom !== 'BOM Liberado');
     if (semBom.length) {
@@ -474,6 +481,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const liberarKitingLote = async (grupo: GrupoDeLote, jaConfirmado = false) => {
     const pendentes = grupo.irmaos.filter((o: Opl) => o.status_geral === 'Em Espera PCP');
     if (pendentes.length === 0) { alert('Nenhuma unidade deste lote esta aguardando liberacao de kiting.'); return; }
+    if (await barradaPorPausa(pendentes)) return;
     if (!jaConfirmado && !await confirmar(`Liberar kiting (Almoxarifado) para ${pendentes.length} unidade(s) de ${grupo.base}?`)) return;
     setProcessandoLote(true);
     const agora = new Date().toISOString();
@@ -528,6 +536,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const liberarProducaoLote = async (grupo: GrupoDeLote) => {
     const pendentes = grupo.irmaos.filter((o: Opl) => podeLiberar(o));
     if (pendentes.length === 0) { alert('Nenhuma unidade deste lote esta pronta para liberar producao (falta kit).'); return; }
+    if (await barradaPorPausa(pendentes)) return;
     if (!await confirmar(`Liberar producao para ${pendentes.length} unidade(s) de ${grupo.base}?`)) return;
     setProcessandoLote(true);
     const agora = new Date().toISOString();
@@ -561,6 +570,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
 
   const sanarPendenciaPCP = async (opl: Opl) => {
+    if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
     const { error: erroSanar } = await supabase.from('oples').update({
       status_almox: 'Kit OK',

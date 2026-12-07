@@ -8086,3 +8086,7 @@ html body.dark .acn-fenv-mini { border-color: #334155; }
 .acn-barra-selecao .acn-pdfnf, .acn-fta-barra .acn-pdfnf { margin-top: 0; }
 .acn-pdfnf-link { display: inline-flex; align-items: center; gap: 3px; color: var(--acn-info); font-weight: 600; text-decoration: underline; white-space: nowrap; }
 .acn-pdfnf-lista { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 4px; font-size: 12px; }
+
+/* 07/12/2026 — a OP pausada pelo Comercial */
+.acn-pausa-selo { display: inline-block; margin-left: 4px; vertical-align: middle; }
+.acn-pausa-lote { display: block; margin: 4px 0 8px; }

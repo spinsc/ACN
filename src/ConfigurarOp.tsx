@@ -9,6 +9,7 @@
 //
 // A fabricação interna (chicotes e serralheria) NÃO aparece aqui: o PCP já a sugere na janela do kiting, que é o próximo passo.
 // ─────────────────────────────────────────────────────────────────────────────
+import { barradaPorPausa } from './PausaDaOp';
 import React, { useState, useEffect, useRef } from 'react';
 import { bancoOp as supabase } from './banco';
 import { PainelConferenciaEstrutura } from './AplicarEstrutura';
@@ -282,6 +283,7 @@ export function ModalLiberacaoParcialSerralheria({ opl, currentUser, onClose, on
   const enviar = async () => {
     if (emAcao.current) return;
     if (!obs.trim()) { alert('Descreva o que a Serralheria precisa fazer!'); return; }
+    if (await barradaPorPausa([opl])) return;
     emAcao.current = true;
     setEnviando(true);
     try {

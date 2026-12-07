@@ -8,6 +8,7 @@ Os avisos chegam na caixa de **Menções** (o ícone @ no alto do sistema). Clic
 |---|---|---|
 | Alguém **inicia a produção**, **conclui** a produção, mexe na serralheria ou escreve um recado no **Acompanhamento** | Quem acompanha a OP (vendedor, PCP, quem foi marcado com @) | O texto do recado: "Produção iniciada. Responsável: …. BOX: …", "Produção concluída…", e assim por diante |
 | Alguém marca **Veículo chegou à matriz** | PCP, Adaptação e o vendedor da OP | A chegada do veículo |
+| O Comercial **pausa** ou **retoma** uma OP que está com a Adaptação | Quem tem a Adaptação (e os responsáveis do setor) | "OP PAUSADA pelo Comercial" com a justificativa, ou "OP RETOMADA" |
 | Uma **viagem** da OP é aprovada (chega a Provisionamento) | Cada setor com a sua parte; para a Adaptação: equipe, veículo e km de saída | Falta a parte do seu setor |
 | A viagem **sai em 2 dias ou menos** com algo faltando (segunda a sexta, 8h) | Adaptação (equipe, veículo, km) e Financeiro (verba) | O que falta para a equipe sair; **uma vez só** por viagem |
 | A Produção **define a data** de uma OS veicular, **confirma a chegada** do carro, **envia o orçamento** ou deixa a OS em **revisão pendente** | O SAC | O que a Produção fez, com cliente e OS |
@@ -28,7 +29,7 @@ Os avisos chegam na caixa de **Menções** (o ícone @ no alto do sistema). Clic
 
 | Passo | Só segue se… |
 |---|---|
-| **Iniciar a produção** | Há pelo menos um **BOX** escolhido; no modo **Dupla**, os dois técnicos; no modo **Equipe**, uma equipe |
+| **Iniciar a produção** | A OP **não está pausada pelo Comercial**; há pelo menos um **BOX** escolhido; no modo **Dupla**, os dois técnicos; no modo **Equipe**, uma equipe |
 | **Concluir a produção** | Todas as **pendências** (fabricação e compra) estão **concluídas no setor, recebidas pelo Almoxarifado e liberadas pelo PCP**; e a leitura das pendências deu certo |
 | **Concluir o retrabalho** | Você confirma a pergunta (o tempo do retrabalho fica gravado) |
 | **Definir data** (SAC veicular) | Você escolheu a data |
@@ -53,6 +54,9 @@ Desde 03/12/2026 todo projeto de **Rádio** é separado e instalado pelo **Telec
 
 **Uma OP minha mostra "OP mista".**
 É a venda que junta adaptação e rádio. A OP é uma só, mas **depois do PCP cada setor faz a sua parte**: você inicia, pausa, escolhe a equipe e conclui **a sua parte**, com o seu cronômetro; o Telecom faz a dele. Ao concluir a sua, a OP sai da sua fila (fica em "esperando o outro setor") e, **quando as duas partes terminam, vai ao CQ**. O BOX é da OP inteira. Se o CQ reprovar, o retrabalho aparece nos dois setores. Quem decide de qual setor é cada item da venda é a marca **"Quem separa"** de cada linha.
+
+**A OP está com o selo vermelho PAUSADA.**
+O Comercial parou a OP; abra-a para ler a justificativa. Ela não anda até o Comercial clicar em **Retomar OP**.
 
 **A OP sumiu da fila.**
 Confira (1) a **fila** escolhida (uma OP de envio não aparece na fila Adaptação; use **Todas**), (2) os **filtros** (use **Limpar filtros**) e (3) a faixa azul no alto: uma OP de **Adaptação externa** só entra depois que a **viagem é aprovada**.

@@ -31,6 +31,10 @@
 
 Quando uma venda tem várias unidades (OP /01, /02…), o **Kiting 100% em lote** fecha o kit de todas de uma vez. Cole os seriais do Excel, **um por linha, na ordem das unidades**. O lote também vale para a **OP mista**: cada setor fecha a **sua parte** de cada unidade (o Almoxarifado fecha a dele sem precisar de serial; o serial é do rádio, do Telecom).
 
+### OP pausada pelo Comercial
+
+O Comercial pode **pausar** uma OP com justificativa (falta resposta do cliente, por exemplo) enquanto a instalação não começou e, na OP de envio, enquanto o frete não foi cotado. Ela aparece com o selo vermelho **PAUSADA** e **não anda**: não se separa, não se embala, não se envia e não se inicia até o Comercial retomar. Quem está com a OP recebe o aviso nas **Menções**; ao retomar, os dias parados são somados ao prazo de entrega.
+
 ## Instalação
 
 ![A aba Instalação do Telecom, com as OPs de Rádio para instalar](img/03-instalacao-do-telecom.jpg)

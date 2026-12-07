@@ -1,4 +1,5 @@
 import { bancoProducao as supabase } from './banco';
+import { barradaPorPausa } from './PausaDaOp';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { ColaboradorSelect, useColaboradores } from './ColaboradorSelect';
 import { DEPTOS } from './RhDepartamentos';
@@ -2377,6 +2378,7 @@ export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: 
 
   const iniciarProducao = umaVez('iniciar-modal', async () => {
     const opl = modalIniciar!;
+    if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
     const erroBox = erroDosBoxes(boxesIniciar);
     if (erroBox) { alert(erroBox); return; }
@@ -2459,6 +2461,7 @@ export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: 
   const iniciarProducaoEmLote = async () => {
     const alvos = opls.filter((o) => selecionados.has(o.id) && o.status_geral === 'Aguardando Inicio Producao');
     if (alvos.length === 0) { alert('Nenhuma das OPs selecionadas está "Aguardando Início Produção".'); return; }
+    if (await barradaPorPausa(alvos)) return;
     if (!await confirmar(`Iniciar produção de ${alvos.length} OP(s) selecionada(s)? Você atribui o técnico/equipe depois, na mesma seleção.`)) return;
     setAplicandoIniciarLote(true);
     const agora = new Date().toISOString();

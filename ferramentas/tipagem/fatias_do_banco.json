@@ -144,7 +144,7 @@
     "visoes": [
       "licitacoes_basico"
     ],
-    "funcoes": [],
+    "funcoes": ["op_pausar", "op_retomar"],
     "retornos": {},
     "jsonComoAny": true
   },

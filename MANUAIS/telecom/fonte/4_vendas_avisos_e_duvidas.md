@@ -34,6 +34,9 @@ Não. Ela espera a parte do outro setor e sai da sua fila de propósito. Veja em
 **O botão Concluir não aparece.**
 **Concluir** só aparece com a OP **pausada**. Pause primeiro. Se aparecer um aviso de pendência, a fabricação ou a compra ainda não fechou.
 
+**A OP está com o selo vermelho PAUSADA e os botões não funcionam.**
+O Comercial parou a OP. Abra-a para ler a justificativa; ela volta a andar quando o Comercial clicar em **Retomar OP**.
+
 **Não consigo fechar o kit.**
 Falta serial (informe pelo menos um) ou há material de fabricação ou compra ainda em aberto: use **LIBERAR C/ PENDENCIA**.
 

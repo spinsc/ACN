@@ -11,6 +11,7 @@
 // Usado pelo PCP e pelo Almoxarifado. O motivo é obrigatório e fica no
 // histórico da OP (logs_movimentacao_opl) e em obs_devolucao_pcp.
 // ─────────────────────────────────────────────────────────────────────────────
+import { barradaPorPausa } from './PausaDaOp';
 import React, { useState } from 'react';
 import { bancoFiscal as supabase } from './banco';
 import { logChange } from './AuditSystem';
@@ -85,6 +86,7 @@ export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], curren
   const [salvando, setSalvando] = useState(false);
   const confirmar = async () => {
     if (!motivo.trim()) { alert('Descreva o motivo da devolução.'); return; }
+    if (await barradaPorPausa([opl])) return;
     setSalvando(true);
     const erro = await devolverOp({ opl, destino, motivo: motivo.trim(), setorOrigem, currentUser });
     setSalvando(false);
