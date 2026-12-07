@@ -1209,17 +1209,15 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
                       </div>
                     )}
                     <QuadroItensOp opl={opl} />
-                    <RespostasDaOp op={opl} resumo />
                     {!(opl.itens_vendidos || []).length && !(opl.bom_itens || []).length && (
                       <div className="acn-ajuda">Sem itens vendidos nem BOM registrados.</div>
                     )}
-                    {podeEditarVendido && (
-                      <div className="acn-opl-botoes">
-                        <Botao pequeno icone={mdiPencilOutline} onClick={() => setEditandoVendido((opl.itens_vendidos || []).length ? opl.itens_vendidos : [])}>
-                          {(opl.itens_vendidos || []).length ? 'Editar itens vendidos' : 'Informar itens vendidos'}
-                        </Botao>
-                      </div>
-                    )}
+                    {/* as respostas sobre o carro e a linha de botões: "Editar itens vendidos" e, ao lado, responder ou corrigir as respostas (07/12/2026) */}
+                    <RespostasDaOp op={opl} resumo acoes={podeEditarVendido && (
+                      <Botao pequeno icone={mdiPencilOutline} onClick={() => setEditandoVendido((opl.itens_vendidos || []).length ? opl.itens_vendidos : [])}>
+                        {(opl.itens_vendidos || []).length ? 'Editar itens vendidos' : 'Informar itens vendidos'}
+                      </Botao>
+                    )} />
                   </>
                 )}
 
