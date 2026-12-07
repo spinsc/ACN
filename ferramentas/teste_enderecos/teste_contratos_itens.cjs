@@ -3991,8 +3991,9 @@ const semearDocumentos = (S) => {
       const abas = await abasDeDentro(page);
       confere('a aba "Documentos" mostra a contagem dos documentos ATIVOS (7: o cancelado não conta e o documento do contrato não entra)', (abas.find(a => a.r === 'Documentos') || {}).c === '7', JSON.stringify(abas));
       const altos = await page.evaluate(() => [...document.querySelectorAll('.acn-ct-dado')].map(x => x.innerText.replace(/\s+/g, ' ').trim()));
-      const dado = altos.find(t => t.startsWith('Documentos'));
-      confere('o alto da página resume os documentos ("7 documentos · ata ou contrato assinado anexado")', !!dado && dado.includes('7 documentos · ata ou contrato assinado anexado'), JSON.stringify(altos));
+      // 07/12/2026 (pedido do usuário): a assinatura e o resumo dos documentos saíram do alto e o saldo subiu para logo depois da vigência
+      const ondeOSaldo = altos.findIndex(t => /^Saldo dos itens/i.test(t));
+      confere('o alto da página não traz mais "Assinatura" nem "Documentos", e "Saldo dos itens" vem logo depois da vigência (ou dos aditivos)', !altos.some(t => /^(Documentos|Assinatura)/i.test(t)) && ondeOSaldo >= 1 && ondeOSaldo <= 2, JSON.stringify(altos));
       await abrirAbaDosDocumentos(page);
       confere('trocar para a aba muda o endereço para "?aba=documentos"', (await hash(page)) === `#/licitacoes/contrato/${ATA}?aba=documentos`, await hash(page));
       const k = await kpis(page);
@@ -4072,8 +4073,6 @@ const semearDocumentos = (S) => {
       await abrirPagina(page, ATA);
       const abas = await abasDeDentro(page);
       confere('a aba "Documentos" conta só os que a pessoa vê (3 ativos)', (abas.find(a => a.r === 'Documentos') || {}).c === '3', JSON.stringify(abas));
-      const dado = (await page.evaluate(() => [...document.querySelectorAll('.acn-ct-dado')].map(x => x.innerText.replace(/\s+/g, ' ').trim()))).find(t => t.startsWith('Documentos'));
-      confere('o alto da página diz "3 documentos · 4 ocultos (mostram valores)" e NÃO afirma nada sobre a ata assinada (ela pode estar entre os ocultos)', !!dado && dado.includes('3 documentos · 4 ocultos (mostram valores)') && !/ata ou contrato/i.test(dado.replace(/^Documentos/, '')), dado);
       await abrirAbaDosDocumentos(page);
       confere('o aviso azul diz "4 documentos ocultos: eles mostram valores em reais e só aparecem para quem tem a caixa "Ver valores"."', JSON.stringify(await faixasInfo(page)) === JSON.stringify(['4 documentos ocultos: eles mostram valores em reais e só aparecem para quem tem a caixa "Ver valores".']), JSON.stringify(await faixasInfo(page)));
       const k = await kpis(page);
@@ -4115,8 +4114,6 @@ const semearDocumentos = (S) => {
     S.documentos = S.documentos.filter(x => x.mostra_valores);
     await cenario('D2b Sem "Ver valores" e TODOS os documentos escondidos: a tela diz que existem e não os mostra (nunca "nenhum documento anexado")', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page }) => {
       await abrirPagina(page, ATA);
-      const dado = (await page.evaluate(() => [...document.querySelectorAll('.acn-ct-dado')].map(x => x.innerText.replace(/\s+/g, ' ').trim()))).find(t => t.startsWith('Documentos'));
-      confere('o alto da página diz "nenhum documento visível · 4 ocultos (mostram valores)"', !!dado && dado.includes('nenhum documento visível · 4 ocultos (mostram valores)'), dado);
       await abrirAbaDosDocumentos(page);
       const t = await page.$eval('.acn-ct-painel', e => e.innerText.replace(/\s+/g, ' '));
       const k = await kpis(page);

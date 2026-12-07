@@ -115,7 +115,7 @@ Abre ao clicar na linha da lista (o endereço é `#/licitacoes/contrato/` mais o
 
 - **Voltar para Contratos e Atas**, o botão de **copiar o link**, **Abrir a licitação** (a de origem), **Outro instrumento desta licitação** e **Editar**.
 - O **título** (Ata 001/2026) e os **selos**: a situação (**Em vigor**), quanto falta (**vence em 200 dias**), a empresa, **Aceita adesão** e, em vermelho, **Entrega atrasada** e **Pagamento atrasado** quando existirem.
-- O **resumo**: **Vigência** (e, se houve prorrogação, "prorrogada (ia até…)"), **Aditivos**, **Assinatura**, **Prazo de entrega**, **Fluxo de entrega**, **Destino**, **Esfera**, **Limites de adesão**, **Responsável**, **Valor global** (só com **Ver valores**), **Saldo dos itens**, **Entregas**, **Notas fiscais** e **Documentos**.
+- O **resumo**: **Vigência** (e, se houve prorrogação, "prorrogada (ia até…)"), **Aditivos**, **Saldo dos itens**, **Prazo de entrega**, **Fluxo de entrega**, **Destino**, **Esfera**, **Limites de adesão**, **Responsável**, **Valor global** (só com **Ver valores**), **Entregas** e **Notas fiscais**. A data de assinatura se vê em **Editar** e os documentos, na aba **Documentos**.
 
 **As cinco abas** (cada uma com o número de registros ao lado do nome):
 

@@ -4,8 +4,12 @@
   "titulo": "Manual de Contratos e Atas (Licitações)",
   "descricao": "Passo a passo completo das atas de registro de preços e dos contratos que nascem das licitações vencidas, com fotos: a lista de Contratos e Atas e a fila A cadastrar, cadastrar o instrumento, os itens e o saldo (inclusive colar a lista do edital e puxar os itens da Formação de Preço), registrar empenhos (o saldo ao vivo e a adesão carona), as entregas, as notas fiscais com o acompanhamento do pagamento, os documentos, os aditivos de prazo e de quantidade e a vigência vencida, os quatro avisos do painel Avisos (vigência, entrega, ata sem empenho e pagamento atrasado) e como ajustar os dias deles, quem vê valores, o que trava cada passo e as dúvidas comuns.",
   "ordem": 5,
-  "atualizadoEm": "2026-12-02",
+  "atualizadoEm": "2026-12-07",
   "mudancas": [
+    {
+      "data": "2026-12-07",
+      "texto": "O quadro do alto da página da ata ou do contrato ficou mais enxuto: o Saldo dos itens subiu para logo depois da Vigência, e a Assinatura e o resumo dos Documentos saíram do quadro (a data de assinatura segue em Editar e os documentos, na aba Documentos)."
+    },
     {
       "data": "2026-12-02",
       "texto": "Dois ajustes pedidos pelo setor: a licitação vencida volta a aparecer na aba Processos (chip Vencida), para o setor seguir trabalhando nela por lá, enquanto Contratos e Atas controla só a etapa do contrato; e a aba Itens e saldo ganhou o botão Puxar da formação de preço, que traz os itens do edital da Formação de Preço ligada à licitação para você conferir antes de adicionar (passo a passo novo, uma regra na tabela do que trava cada passo e duas dúvidas comuns)."

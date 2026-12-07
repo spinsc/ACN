@@ -23,7 +23,7 @@ import {
 } from './ContratosAtas';
 import { resumoDosAditivos, textoDoResumoDeAditivos, type Aditivo, type AvisoDoAditivo, type TipoDeAditivo } from './ContratosAditivos';
 import { resumoDasNotas, textoDoResumoDeNotas, type Nota } from './ContratosNotas';
-import { resumoDosDocumentos, textoDoResumoDeDocumentos, type DocumentoDaAta, type RegistrosDaAta } from './ContratosDocumentos';
+import { resumoDosDocumentos, type DocumentoDaAta, type RegistrosDaAta } from './ContratosDocumentos';
 import { contasDosItens, resumoDoSaldo, textoDoResumoDeSaldo, type Empenho, type ItemDoInstrumento } from './ContratosItens';
 import { useDetalheDoInstrumento } from './ContratosItensDados';
 import { ContratosItensTab } from './ContratosItensTab';
@@ -169,7 +169,8 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
           {resumoDeAditivos.vigenciaOriginal ? ` · prorrogada (ia até ${dataBR(resumoDeAditivos.vigenciaOriginal)})` : ''}
         </Dado>
         {detalhe && resumoDeAditivos.ativos > 0 && <Dado rotulo="Aditivos">{textoDoResumoDeAditivos(resumoDeAditivos)}</Dado>}
-        <Dado rotulo="Assinatura">{dataBR(i.data_assinatura)}</Dado>
+        {/* 07/12/2026 (pedido do usuário): o saldo subiu para o começo do quadro; a data de assinatura (segue em "Editar") e o resumo dos documentos (a aba "Documentos" já conta) saíram daqui */}
+        {detalhe && <Dado rotulo="Saldo dos itens">{saldo.vazio ? 'Sem itens cadastrados' : `${saldo.principal} · ${saldo.detalhe}`}</Dado>}
         <Dado rotulo="Prazo de entrega">{textoDoPrazoDeEntrega(i)}</Dado>
         <Dado rotulo="Fluxo de entrega">{fluxo || '—'}</Dado>
         <Dado rotulo="Destino">{destino.trim() || '—'}</Dado>
@@ -178,7 +179,6 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
           ? `${i.limite_adesao_pct !== null ? `${numeroLimpo(i.limite_adesao_pct)}% por órgão` : '—'} · ${i.limite_adesoes_total_x !== null ? `${numeroLimpo(i.limite_adesoes_total_x)}× no total` : '—'}` : '—'}</Dado>}
         <Dado rotulo="Responsável">{i.responsavel_nome || 'Ninguém em especial (o aviso vai ao perfil Licitações)'}</Dado>
         {verValores && <Dado rotulo="Valor global">{i.valor_global === undefined ? '—' : fmtReais(i.valor_global)}</Dado>}
-        {detalhe && <Dado rotulo="Saldo dos itens">{saldo.vazio ? 'Sem itens cadastrados' : `${saldo.principal} · ${saldo.detalhe}`}</Dado>}
         {detalhe && entregas.ativos > 0 && (
           <Dado rotulo="Entregas">
             {entregas.abertos === 0
@@ -191,7 +191,6 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
             {textoDoResumoDeNotas(resumoDeNotas)}{comPrecos && resumoDeNotas.faturado > 0 ? ` · faturado ${fmtReais(resumoDeNotas.faturado)}` : ''}
           </Dado>
         )}
-        {detalhe && (resumoDeDocumentos.ativos > 0 || resumoDeDocumentos.ocultos > 0) && <Dado rotulo="Documentos">{textoDoResumoDeDocumentos(resumoDeDocumentos)}</Dado>}
         {i.observacao && <Dado rotulo="Observação">{i.observacao}</Dado>}
       </dl>
 
