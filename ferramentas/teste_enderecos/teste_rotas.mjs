@@ -174,7 +174,9 @@ ALVOS.forEach(([contexto, tela, tipo]) => {
   t(`recado "${contexto}" para a tela ${tela}: vira o registro ${tipo}`, () => {
     const r = registroDoRecado(recado(contexto, U1), tela);
     assert.equal(r.tela, tela); assert.equal(r.tipo, tipo); assert.equal(r.chave, U1);
-    assert.equal(r.dica, contexto.startsWith('sac') ? 'acompanhamento' : undefined);   // só a OS do SAC abre o Acompanhamento
+    // a OS do SAC abre o Acompanhamento; na ata ou contrato (07/12/2026) o aviso de pagamento abre as notas e o de entrega e o de ata sem empenho, "Empenhos e entregas"
+    const dica = contexto.startsWith('sac') ? 'acompanhamento' : contexto === 'contrato_pagamento' ? 'notas' : ['contrato_entrega', 'contrato_sem_empenho'].includes(contexto) ? 'empenhos' : undefined;
+    assert.equal(r.dica, dica);
   });
   t(`recado "${contexto}" para OUTRA tela não vale`, () => IDS.filter(id => id !== tela).forEach(id => assert.equal(registroDoRecado(recado(contexto, U1), id), null, id)));
   t(`recado "${contexto}" com um código que não é código (número, texto) não vira endereço`, () => ['123', 'A1750.2611', '', null, undefined, 12].forEach(x => assert.equal(registroDoRecado(recado(contexto, x), tela), null, String(x))));
@@ -458,7 +460,8 @@ t('o endereço da página com a aba não é lido como aba de dentro da tela das 
 t('o código do instrumento que vem de aviso do calendário abre a mesma página (recado da entrega e da vigência dão o mesmo endereço)', () => {
   const a = registroDoRecado(recado('contrato_entrega', U1), 'licitacoes');
   const v = registroDoRecado(recado('contrato_vigencia', U1), 'licitacoes');
-  assert.deepEqual(a, v);
+  assert.equal(a.dica, 'empenhos');   // a entrega ainda diz em que aba cair; o registro é o mesmo da vigência
+  assert.deepEqual({ tela: a.tela, tipo: a.tipo, chave: a.chave }, v);
   assert.equal(montarEnderecoDoRegistroDaTela(a.tela, a.tipo, a.chave), PAGINA);
 });
 
