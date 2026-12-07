@@ -55,6 +55,8 @@ import { aplicarNoLote, lerOutrasUnidadesDoLote, textoDoResultadoLote, ehUnidade
 import { QuadroItensOp, ItensVendidosEditor } from './OpItens';
 import { RespostasDaOp } from './RespostasDaOp';
 import { FotosVeiculoVer } from './FotosVeiculo';
+import { FotosDoEnvioDaOp } from './FotosDoEnvio';
+import { TIPO_FOTO_ENVIO } from './FotosDoEnvioRegras';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { itensPreenchidos } from './DemandaItens';
 import { EquipeDaOpResumo } from './EquipeDaOp';
@@ -102,11 +104,11 @@ export function OplProgressBar({ status, op }: { status: string; op?: Livre | nu
 }
 
 // ─── Lista inline de anexos (para OplDetalheModal) ───────────────────────────
-function AnexosOPSection({ oplId }: { oplId: string }) {
+function AnexosOPSection({ oplId, semFotosDoEnvio }: { oplId: string; semFotosDoEnvio?: boolean }) {
   const [anexos, setAnexos] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
-  const TIPO_ICONE: Record<string, string> = { proposta:'📋', orcamento:'💰', documento:'📄', foto:'🖼️', checklist_entrega:'✅' };
+  const TIPO_ICONE: Record<string, string> = { proposta:'📋', orcamento:'💰', documento:'📄', foto:'🖼️', checklist_entrega:'✅', foto_envio:'📦' };
 
   useEffect(() => {
     if (!oplId) return;
@@ -115,10 +117,10 @@ function AnexosOPSection({ oplId }: { oplId: string }) {
       .then(({ data, error }) => {
         if (!vivo) return;
         // 7.x (15/10/2026): leitura que falha não pode parecer "nenhum documento anexado"
-        setErro(error ? error.message : ''); if (!error) setAnexos(data || []); setLoading(false);
+        setErro(error ? error.message : ''); if (!error) setAnexos((data || []).filter(a => !(semFotosDoEnvio && a.tipo === TIPO_FOTO_ENVIO))); setLoading(false);
       });
     return () => { vivo = false; };
-  }, [oplId]);
+  }, [oplId, semFotosDoEnvio]);
 
   if (loading) return <div className="acn-ats-anx-msg">Carregando documentos...</div>;
   if (erro) return <div className="acn-opl-aviso erro">Não foi possível ler os documentos anexados ({erro}). Isso não quer dizer que não existam.</div>;
@@ -1322,8 +1324,16 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
             {/* ── Documentos anexados ── */}
             <section className="acn-opl-card">
               <header className="acn-opl-card-cab"><span>📎 Documentos anexados</span></header>
-              <div className="acn-opl-card-corpo"><AnexosOPSection oplId={opl.id} /></div>
+              <div className="acn-opl-card-corpo"><AnexosOPSection oplId={opl.id} semFotosDoEnvio={terminaEmEnvio(opl.fluxo_entrega) || opl.tipo_projeto === TIPO_VENDA_ENVIO} /></div>
             </section>
+
+            {/* ── Fotos da mercadoria enviada (07/12/2026): só na OP que termina em envio ── */}
+            {(terminaEmEnvio(opl.fluxo_entrega) || opl.tipo_projeto === TIPO_VENDA_ENVIO) && (
+              <section className="acn-opl-card">
+                <header className="acn-opl-card-cab"><span>📦 Fotos do envio</span></header>
+                <div className="acn-opl-card-corpo"><FotosDoEnvioDaOp opl={opl} usuario={usuario} /></div>
+              </section>
+            )}
 
             {/* ── Atualizações do andamento: observação sobre a OP, com @menção; a última à vista e a janela completa no botão ── */}
             <section className="acn-opl-card">

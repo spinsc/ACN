@@ -26,6 +26,7 @@ const TIPO_LABEL: Record<string, string> = {
   'documento':         'Documento',
   'foto':              'Foto',
   'checklist_entrega': 'Checklist Entrega',
+  'foto_envio':        'Foto do envio',
 };
 const TIPO_ICONE: Record<string, string> = {
   'proposta':          mdiClipboardTextOutline,
@@ -33,6 +34,7 @@ const TIPO_ICONE: Record<string, string> = {
   'documento':         mdiFileDocumentOutline,
   'foto':              mdiImageOutline,
   'checklist_entrega': mdiCheckCircleOutline,
+  'foto_envio':        mdiImageOutline,
 };
 
 function sanitizeFileName(name: string): string {

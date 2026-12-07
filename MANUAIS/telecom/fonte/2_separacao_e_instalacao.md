@@ -22,7 +22,10 @@
 
 1. Clique em **EMBALAR E ENVIAR**.
 2. Informe volumes, peso e medidas de cada volume, e confira o endereço (o **endereço de entrega é do Comercial**: você só consulta; se faltar algo, use **Avisar o Comercial**).
-3. Confirme: o pedido de frete vai para a Logística.
+3. Se quiser, clique em **Anexar fotos** (**Fotos da mercadoria**, opcional, até 10): elas ficam guardadas na OP.
+4. Confirme: o pedido de frete vai para a Logística.
+
+**Fotos tiradas no celular:** dá para incluir depois. Abra a OP (pela busca do alto da tela) no celular e, no quadro **Fotos do envio**, clique em **Incluir fotos**. É ali também que Comercial, Logística e Fiscal veem o que saiu.
 
 ### Kit em lote
 

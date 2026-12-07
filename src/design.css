@@ -3498,6 +3498,7 @@ html body .acn-b.acn-cta-banner-x { color: #fff; }
 [data-anx-opl="orcamento"] { --acn-anx-cor: #059669; }
 [data-anx-opl="documento"] { --acn-anx-cor: #2563eb; }
 [data-anx-opl="foto"] { --acn-anx-cor: #7c3aed; }
+[data-anx-opl="foto_envio"] { --acn-anx-cor: #7c3aed; }
 [data-anx-opl="checklist_entrega"] { --acn-anx-cor: #16a34a; }
 html body .modal-overlay.acn-anx-ov { z-index: 2000; }
 html body .modal-box.acn-modal-cadastro.acn-anx-jan { width: min(620px, 96vw); max-width: 620px; max-height: 85vh; }
@@ -8065,3 +8066,14 @@ html body .modal-box.acn-cb-jan { width: min(720px, 96vw); }
 .acn-agan-mini img { width: 100%; height: 100%; object-fit: cover; }
 .acn-agan-ficha { display: inline-block; max-width: 100%; padding: 4px 8px; border: 1px solid var(--acn-line); border-radius: var(--acn-r2); font-size: 12px; overflow-wrap: anywhere; }
 html body.dark .acn-agan-mini, html body.dark .acn-agan-ficha { border-color: #334155; }
+
+/* 07/12/2026: fotos da mercadoria enviada (FotosDoEnvio.tsx): na embalagem, no complemento e na janela da OP */
+.acn-fenv { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 6px; margin: 8px 0; }
+.acn-fenv > .acn-fenv-grade { justify-self: stretch; }
+.acn-fenv-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.acn-fenv-item { position: relative; margin: 0; min-width: 0; }
+.acn-fenv-mini { display: grid; place-items: center; width: 100%; height: 96px; border: 1px solid var(--acn-line); border-radius: var(--acn-r2); overflow: hidden; }
+.acn-fenv-mini img { width: 100%; height: 96px; object-fit: cover; }
+.acn-fenv-item figcaption { margin-top: 2px; font-size: 11px; line-height: 1.3; color: var(--acn-muted); overflow-wrap: anywhere; }
+html body .acn-fenv-item .acn-fenv-x { position: absolute; top: 4px; right: 4px; }
+html body.dark .acn-fenv-mini { border-color: #334155; }

@@ -153,7 +153,7 @@ export function cardDaCopia(escolha: EscolhaDeCard, numero: string, origem: Livr
 }
 
 /** Os anexos que a cópia leva: documentos (proposta, orçamento, arquivos). Foto e checklist de entrega são do carro/da entrega e ficam na OP de origem. */
-export const ehAnexoDeDocumento = (a: Livre) => !['foto', 'checklist_entrega'].includes(String(a?.tipo || ''));
+export const ehAnexoDeDocumento = (a: Livre) => !['foto', 'checklist_entrega', 'foto_envio'].includes(String(a?.tipo || ''));
 
 type Resultado = { criadas: { id: string; numero: string }[]; avisos: string[]; erro?: string };
 

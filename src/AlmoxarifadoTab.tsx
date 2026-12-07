@@ -28,6 +28,7 @@ import { lerRemessas, lerRemessasAtivasDe, saldoDeUnidades, unidadesDaOp, proxim
   itensEscolhiveisDaBom, montarFaltando, erroDoFaltando, faltandoDaRemessa, textoDoQueFalta, erroDaDataDeEnvio, dataDaRemessa, porKitDigitado,
   lerComplementos, lerComplementosAtivosDe, pendenteDaOp, textoDoPendente, diasComPendencia, PRAZO_PENDENCIA_ENVIO_DIAS } from './Remessas';
 import ComplementoDeRemessa from './ComplementoDeRemessa';
+import { CampoFotosDoEnvio, enviarFotosDoEnvio } from './FotosDoEnvio';
 import { formatarCep, soDigitosCep, cepComFormatoValido, consultarCep } from './Cep';
 import { faltasDoEndereco, avisarComercialDoEndereco } from './EnderecoDoComercial';
 import { caixaVazia, caixasDoForm, formComTotais, validarCaixas, descricaoDasCaixas } from './VolumesDaEmbalagem';
@@ -274,6 +275,14 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [modalEmbalagem, setModalEmbalagem] = useState<Opl | null>(null);
   const [embForm, setEmbForm] = useState<ItemE>({});
   const [salvandoEmb, setSalvandoEmb] = useState(false);
+  // 07/12/2026: fotos da mercadoria (opcionais). Sobem só depois de o envio estar registrado: foto que falha nunca trava a embalagem.
+  const [fotosEnvio, setFotosEnvio] = useState<File[]>([]);
+  const subirFotosDoEnvio = async (o: Opl, rotulo?: string) => {
+    if (!fotosEnvio.length) return;
+    const falha = await enviarFotosDoEnvio({ id: o.id, opl: o.opl }, fotosEnvio, { setor, usuario: currentUser, rotulo });
+    setFotosEnvio([]);
+    if (falha) alert(falha);
+  };
   // Endereço de entrega (pedido do usuário em 26/11/2026): quem preenche e corrige é o COMERCIAL; o Almoxarifado e o Telecom só consultam.
   // Aqui fica o estado do botão "Avisar o Comercial" (enviando / o que já foi avisado) — zerado a cada vez que a janela abre.
   const [avisoComercial, setAvisoComercial] = useState<{ enviando: boolean; feito: string; erro: string }>({ enviando: false, feito: '', erro: '' });
@@ -393,6 +402,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       observacoes: '',
     });
     setAvisoComercial({ enviando: false, feito: '', erro: '' });
+    setFotosEnvio([]);
     setModalEmbalagem(opl);
   };
 
@@ -464,6 +474,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       }]);
       if (erroLog) mostrarAviso(`A parte foi registrada, mas o histórico de movimentação da OP ${opl!.opl} não foi gravado: ${erroLog.message}`, 'atencao');
       await registrarRecado(`Parte do ${setor} embalada: ${f.volumes || 1} volume(s), ${f.peso_total} kg. A OP espera o ${outro} para abrir o frete único.`, 'Parte da venda embalada');
+      await subirFotosDoEnvio(opl, `Parte do ${setor}`);
       setSalvandoEmb(false);
       alert(`Parte do ${setor} registrada. A OP ${opl!.opl} sai da sua fila e espera o ${outro}; o frete único abre quando ele terminar.`);
       setModalEmbalagem(null); fetchAll();
@@ -521,6 +532,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     logChange({ module: modulo, entityType: 'oples', entityId: opl!.id, changeType: 'UPDATE', oldRow: { envio_partes: opl!.envio_partes }, newRow: { envio_partes: partes }, user: currentUser });
     await registrarRecado(`Última parte embalada (${setor}): ${volumesTotal || 1} volume(s) no total, ${fmtN(pesoTotal)} kg, destino ${destinoTxt}. ${descCaixas}. `
       + (freteComCliente ? 'Frete por conta do cliente (FOB) — liberado direto para o Comercial.' : 'Solicitação de frete único aberta para a Logística cotar.'), 'Embalagem e frete único');
+    await subirFotosDoEnvio(opl, `Parte do ${setor}`);
     setSalvandoEmb(false);
     if (error) alert(`As duas partes estão embaladas, mas houve erro ao abrir a solicitação de frete: ${error.message}`);
     else if (freteComCliente) alert(`Última parte registrada. Frete por conta do cliente — OP ${opl!.opl} liberada direto para o Comercial.`);
@@ -818,6 +830,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       autorId: currentUser?.id ? String(currentUser.id) : null,
       autorNome: currentUser?.nome || null,
     });
+    await subirFotosDoEnvio(opl, comRemessa ? `Remessa ${numeroRemessa}` : undefined);
 
     setSalvandoEmb(false);
     if (segura) {
@@ -1846,6 +1859,8 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                   {(() => { const t = formComTotais(embForm); return `${t.volumes} volume(s)${t.peso_total ? ' · ' + t.peso_total.replace('.', ',') + ' kg no total' : ''}`; })()}
                 </span>
               </div>
+
+              <CampoFotosDoEnvio fotos={fotosEnvio} onChange={setFotosEnvio} desativado={salvandoEmb} />
 
               {/* Endereço de entrega SÓ PARA CONSULTA (26/11/2026): quem preenche é o Comercial. Faltando algo, a embalagem trava e o botão avisa o vendedor da OP. */}
               <div className="acn-quadro-titulo acn-alm-secao">

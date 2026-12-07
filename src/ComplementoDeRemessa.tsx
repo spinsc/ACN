@@ -17,6 +17,7 @@ import { lerComplementos, pendenteDaRemessa, pendenteDaOp, chaveDoItemFaltando, 
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import type { Opl } from './OpTipo';
+import { CampoFotosDoEnvio, enviarFotosDoEnvio } from './FotosDoEnvio';
 
 const resumoItens = (itens: Livre) => (itens || []).map((i: Livre) => `${i.unidades} × ${i.nome}`).join(', ');
 
@@ -29,6 +30,7 @@ export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser
   const [linhas, setLinhas] = useState<Livre[]>([]);
   const [form, setForm] = useState({ data_envio: hojeISO(), rastreio: '', nf_numero: '', observacoes: '' });
   const [salvando, setSalvando] = useState(false);
+  const [fotos, setFotos] = useState<File[]>([]);   // 07/12/2026: fotos do que está saindo (opcionais)
 
   const recarregar = async () => {
     const r = await lerComplementos(opl.id);
@@ -88,6 +90,10 @@ export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser
       usuario_id: String(currentUser?.id || ''), usuario_nome: currentUser?.nome || 'Sistema', criado_em: new Date().toISOString(),
     });
     await notificarEnvolvidosOp({ ref: opl.opl, texto, assunto: 'Complemento de remessa', autorId: currentUser?.id ? String(currentUser.id) : null, autorNome: currentUser?.nome || null });
+    // o complemento já está registrado: foto que falha só avisa
+    const falhaFotos = fotos.length ? await enviarFotosDoEnvio({ id: opl.id, opl: opl.opl }, fotos, { setor, usuario: currentUser, rotulo: `Complemento da remessa ${remessa.numero}` }) : '';
+    setFotos([]);
+    if (falhaFotos) alert(falhaFotos);
     setSalvando(false);
     await recarregar();
     setForm({ data_envio: hojeISO(), rastreio: '', nf_numero: '', observacoes: '' });
@@ -162,6 +168,7 @@ export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser
               <label className="acn-label" htmlFor="comp-obs">Observações</label>
               <textarea id="comp-obs" className="acn-input" rows={2} value={form.observacoes} onChange={e => setForm(f => ({ ...f, observacoes: e.target.value }))} />
             </div>
+            <CampoFotosDoEnvio fotos={fotos} onChange={setFotos} desativado={salvando} />
           </>)}
 
           {doRemessa.length > 0 && (
