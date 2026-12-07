@@ -379,9 +379,9 @@ const REGISTRO_DO_CONTEXTO: Readonly<Record<string, { tela: string | readonly st
   // L2 (30/11/2026): o aviso de vigência (Calendário integrado, fonte `contrato_vigencia`) traz o código do instrumento
   contrato_vigencia: { tela: 'licitacoes', tipo: 'contrato' },
   // L3b (30/11/2026): o aviso e a data limite de entrega de um empenho guardam `<instrumento>#<empenho>`; o aviso abre a página do instrumento (o que vem antes do "#")
-  contrato_entrega: { tela: 'licitacoes', tipo: 'contrato' },
-  // L5 (01/12/2026): a ata ou o contrato sem empenho abre a página na aba de sempre; o aviso de pagamento atrasado abre já na aba "Notas fiscais" (a página consome a dica)
-  contrato_sem_empenho: { tela: 'licitacoes', tipo: 'contrato' },
+  contrato_entrega: { tela: 'licitacoes', tipo: 'contrato', dica: 'empenhos' },
+  // L5 (01/12/2026): o aviso de pagamento atrasado abre já na aba "Notas fiscais" (a página consome a dica); 07/12/2026: o de ata sem empenho (e o de entrega, acima) abre em "Empenhos e entregas", que deixou de ser a aba de partida
+  contrato_sem_empenho: { tela: 'licitacoes', tipo: 'contrato', dica: 'empenhos' },
   contrato_pagamento: { tela: 'licitacoes', tipo: 'contrato', dica: 'notas' },
   compra: { tela: 'compras', tipo: 'pedido' },
   compra_aprovacao: { tela: 'compras', tipo: 'pedido' },

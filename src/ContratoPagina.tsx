@@ -37,11 +37,12 @@ import './contratos.css';
 import type { Licitacao } from './DominioTipos';
 import type { Livre } from './LivreTipos';
 
+// 07/12/2026 (pedido do usuário): a ordem é itens, documentos, empenhos, notas e histórico, e a página abre na primeira (antes abria em "Empenhos e entregas")
 const ABAS_DE_DENTRO = [
-  { id: 'empenhos', rotulo: 'Empenhos e entregas' },
   { id: 'itens', rotulo: 'Itens e saldo' },
-  { id: 'notas', rotulo: 'Notas fiscais' },
   { id: 'documentos', rotulo: 'Documentos' },
+  { id: 'empenhos', rotulo: 'Empenhos e entregas' },
+  { id: 'notas', rotulo: 'Notas fiscais' },
   { id: 'historico', rotulo: 'Histórico', titulo: 'Aditivos e prorrogação, e o histórico de tudo o que mudou' },
 ];
 // listas vazias que não mudam de identidade: a página ainda não leu nada e não deve refazer as contas a cada desenho
@@ -71,14 +72,17 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
   aoRelerInstrumento: () => void;
 }) {
   // a aba de dentro mora no endereço (`?aba=itens`); só vale enquanto o endereço é o da página de uma ata ou contrato (a janela de uma licitação aberta por cima não a mexe)
-  const [aba, setAba] = useFiltroNoEndereco({ tela: 'licitacoes', registro: 'contrato', chave: 'aba', padrao: 'empenhos', validar: v => ABAS_DE_DENTRO.some(a => a.id === v) });
-  // L5 (01/12/2026): o aviso de "pagamento atrasado" (painel Avisos) abre esta página já na aba "Notas fiscais". A troca de tela guardou a dica (de uso único, vale 15 s) e quem abre a página a consome ao montar;
+  const [aba, setAba] = useFiltroNoEndereco({ tela: 'licitacoes', registro: 'contrato', chave: 'aba', padrao: 'itens', validar: v => ABAS_DE_DENTRO.some(a => a.id === v) });
+  // L5 (01/12/2026): o aviso de "pagamento atrasado" (painel Avisos) abre esta página já na aba "Notas fiscais" e, desde 07/12/2026 (a página deixou de abrir nela), o de prazo de entrega e o de ata sem empenho abrem em
+  // "Empenhos e entregas". A troca de tela guardou a dica (de uso único, vale 15 s) e quem abre a página a consome ao montar;
   // com a página desta ata JÁ aberta ela não monta de novo, e o recado chega pelo evento que o botão "Abrir" do aviso dispara (o recado ainda está em `__acnDeepLink` enquanto o evento corre).
-  useEffect(() => { if (consumirDicaDeAbertura('licitacoes', 'contrato', i.id) === 'notas') setAba('notas'); }, [i.id]);
+  useEffect(() => { const dica = consumirDicaDeAbertura('licitacoes', 'contrato', i.id); if (dica === 'notas' || dica === 'empenhos') setAba(dica); }, [i.id]);
   useEffect(() => {
     const aoAbrir = () => {
       const recado = window.__acnDeepLink as { contexto?: unknown; contextoId?: unknown } | null | undefined;
-      if (recado && recado.contexto === 'contrato_pagamento' && String(recado.contextoId ?? '').toLowerCase() === String(i.id).toLowerCase()) setAba('notas');
+      if (!recado || String(recado.contextoId ?? '').toLowerCase() !== String(i.id).toLowerCase()) return;
+      if (recado.contexto === 'contrato_pagamento') setAba('notas');
+      else if (recado.contexto === 'contrato_entrega' || recado.contexto === 'contrato_sem_empenho') setAba('empenhos');
     };
     window.addEventListener('acn:abrir-registro', aoAbrir);
     return () => window.removeEventListener('acn:abrir-registro', aoAbrir);
@@ -126,7 +130,7 @@ export function ContratoPagina({ instrumento: i, licitacao, verValores, erroValo
         <Botao pequeno variante="discreto" icone={mdiArrowLeft} onClick={aoVoltar}>Voltar para Contratos e Atas</Botao>
         <div className="acn-ct-cab-acoes">
           <Botao pequeno variante="discreto" icone={mdiLink} title="Copiar o link desta ata ou contrato" aria-label="Copiar o link desta ata ou contrato"
-            onClick={() => copiarLinkDoRegistroComAviso('licitacoes', 'contrato', i.id, 'da ata ou do contrato', aba !== 'empenhos' ? { aba } : undefined)} />
+            onClick={() => copiarLinkDoRegistroComAviso('licitacoes', 'contrato', i.id, 'da ata ou do contrato', aba !== 'itens' ? { aba } : undefined)} />
           <Botao pequeno icone={mdiOpenInNew} onClick={aoAbrirLicitacao} disabled={!licitacao} title={licitacao ? 'Abrir a licitação de origem' : 'A licitação ainda está carregando'}>Abrir a licitação</Botao>
           <Botao pequeno icone={mdiFilePlusOutline} onClick={aoCadastrarOutro} disabled={!licitacao} title="Cadastrar outra ata ou contrato da mesma licitação">Outro instrumento desta licitação</Botao>
           <Botao pequeno variante="primario" icone={mdiFileDocumentEditOutline} onClick={aoEditar}>Editar</Botao>

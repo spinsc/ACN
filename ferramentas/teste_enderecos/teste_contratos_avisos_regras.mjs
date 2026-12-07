@@ -282,13 +282,14 @@ t('o dia da chave de um aviso por etapa é o do fim da vigência (o último peda
 });
 
 // ── o recado que abre a página da ata ──
-t('o aviso de pagamento atrasado abre a página já na aba "Notas fiscais"; os outros abrem na aba de sempre', () => {
+t('o aviso de pagamento atrasado abre a página já na aba "Notas fiscais", os de entrega e de ata sem empenho em "Empenhos e entregas" e o de vigência na aba de partida', () => {
   assert.deepEqual(R.registroDoRecado({ contexto: 'contrato_pagamento', contextoId: UUID }, 'licitacoes'), { tela: 'licitacoes', tipo: 'contrato', chave: UUID, dica: 'notas' });
-  for (const contexto of ['contrato_vigencia', 'contrato_entrega', 'contrato_sem_empenho']) {
-    const r = R.registroDoRecado({ contexto, contextoId: UUID }, 'licitacoes');
-    assert.deepEqual(r, { tela: 'licitacoes', tipo: 'contrato', chave: UUID }, contexto);
-    assert.equal('dica' in r, false, contexto);
+  for (const contexto of ['contrato_entrega', 'contrato_sem_empenho']) {
+    assert.deepEqual(R.registroDoRecado({ contexto, contextoId: UUID }, 'licitacoes'), { tela: 'licitacoes', tipo: 'contrato', chave: UUID, dica: 'empenhos' }, contexto);
   }
+  const r = R.registroDoRecado({ contexto: 'contrato_vigencia', contextoId: UUID }, 'licitacoes');
+  assert.deepEqual(r, { tela: 'licitacoes', tipo: 'contrato', chave: UUID });
+  assert.equal('dica' in r, false);
 });
 t('o recado da ata só vale na tela das Licitações e com o código interno de verdade', () => {
   for (const contexto of ['contrato_pagamento', 'contrato_sem_empenho']) {

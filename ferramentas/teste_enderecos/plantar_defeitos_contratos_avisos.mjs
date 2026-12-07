@@ -164,8 +164,8 @@ const DEFEITOS = [
   // ── o recado que abre a página da ata ──
   ['o01', 'rotas', 'o aviso de pagamento deixa de abrir na aba das notas', "contrato_pagamento: { tela: 'licitacoes', tipo: 'contrato', dica: 'notas' },", "contrato_pagamento: { tela: 'licitacoes', tipo: 'contrato' },"],
   ['o02', 'rotas', 'o aviso de pagamento abre em outra aba', "dica: 'notas' }", "dica: 'itens' }"],
-  ['o03', 'rotas', 'o aviso de ata sem empenho passa a abrir na aba das notas', "contrato_sem_empenho: { tela: 'licitacoes', tipo: 'contrato' },", "contrato_sem_empenho: { tela: 'licitacoes', tipo: 'contrato', dica: 'notas' },"],
-  ['o04', 'rotas', 'o aviso de ata sem empenho abre em outra tela', "contrato_sem_empenho: { tela: 'licitacoes', tipo: 'contrato' },", "contrato_sem_empenho: { tela: 'crm', tipo: 'contrato' },"],
+  ['o03', 'rotas', 'o aviso de ata sem empenho passa a abrir na aba das notas', "contrato_sem_empenho: { tela: 'licitacoes', tipo: 'contrato', dica: 'empenhos' },", "contrato_sem_empenho: { tela: 'licitacoes', tipo: 'contrato', dica: 'notas' },"],
+  ['o04', 'rotas', 'o aviso de ata sem empenho abre em outra tela', "contrato_sem_empenho: { tela: 'licitacoes', tipo: 'contrato', dica: 'empenhos' },", "contrato_sem_empenho: { tela: 'crm', tipo: 'contrato', dica: 'empenhos' },"],
   ['o05', 'rotas', 'o aviso de pagamento abre outro tipo de registro', "contrato_pagamento: { tela: 'licitacoes', tipo: 'contrato', dica: 'notas' },", "contrato_pagamento: { tela: 'licitacoes', tipo: 'licitacao', dica: 'notas' },"],
   ['o06', 'rotas', 'o aviso de pagamento deixa de existir', "  contrato_pagamento: { tela: 'licitacoes', tipo: 'contrato', dica: 'notas' },\n", ''],
 ];

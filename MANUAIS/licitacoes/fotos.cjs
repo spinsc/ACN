@@ -231,8 +231,8 @@ const SAIDA = process.env.SAIDA || path.join(REPO, 'public/manuais/licitacoes/im
       })];
       await abrir('FOTOS pagina: o alto da página, Itens e saldo, colar a lista de itens e puxar da formação de preço', S, { altura: 1000 }, async ({ page }) => {
         await K.abrirPagina(page, K.ATA);
+        await K.clicarAbaDeDentro(page, 'Itens e saldo'); await K.espera(700);   // a aba em que a página abre (07/12/2026)
         await salvar(page, '04-pagina-da-ata');
-        await K.clicarAbaDeDentro(page, 'Itens e saldo'); await K.espera(700);
         await salvar(page, '05-itens-e-saldo', { el: '.acn-ct-pagina', desde: '.acn-ct-pagina .acn-abas' });
         await K.clicarBotao(page, 'Colar lista de itens', '.acn-ct-painel');
         await page.waitForSelector('[role=dialog][aria-label="Colar lista de itens"]', { timeout: 20000 }); await K.espera(300);
@@ -335,6 +335,7 @@ const SAIDA = process.env.SAIDA || path.join(REPO, 'public/manuais/licitacoes/im
       S2.instrumentos.find(i => i.id === K.CONTRATO).vigencia_fim = K.dia(-3);
       await abrir('FOTOS vigencia vencida: a faixa vermelha e o botão Registrar prorrogação', S2, { altura: 900 }, async ({ page }) => {
         await K.abrirPagina(page, K.CONTRATO);
+        await K.clicarAbaDeDentro(page, 'Itens e saldo');
         await K.espera(500);
         await salvar(page, '20-vigencia-vencida', { el: '.acn-ct-pagina' });
       });

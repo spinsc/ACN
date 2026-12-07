@@ -8,6 +8,10 @@
   "mudancas": [
     {
       "data": "2026-12-07",
+      "texto": "As abas da página da ata ou do contrato mudaram de ordem: Itens e saldo, Documentos, Empenhos e entregas, Notas fiscais e Histórico, e a página passa a abrir em Itens e saldo. Os avisos de prazo de entrega e de ata sem empenho continuam abrindo em Empenhos e entregas."
+    },
+    {
+      "data": "2026-12-07",
       "texto": "O quadro do alto da página da ata ou do contrato ficou mais enxuto: o Saldo dos itens subiu para logo depois da Vigência, e a Assinatura e o resumo dos Documentos saíram do quadro (a data de assinatura segue em Editar e os documentos, na aba Documentos)."
     },
     {

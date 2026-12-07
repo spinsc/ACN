@@ -117,14 +117,14 @@ Abre ao clicar na linha da lista (o endereço é `#/licitacoes/contrato/` mais o
 - O **título** (Ata 001/2026) e os **selos**: a situação (**Em vigor**), quanto falta (**vence em 200 dias**), a empresa, **Aceita adesão** e, em vermelho, **Entrega atrasada** e **Pagamento atrasado** quando existirem.
 - O **resumo**: **Vigência** (e, se houve prorrogação, "prorrogada (ia até…)"), **Aditivos**, **Saldo dos itens**, **Prazo de entrega**, **Fluxo de entrega**, **Destino**, **Esfera**, **Limites de adesão**, **Responsável**, **Valor global** (só com **Ver valores**), **Entregas** e **Notas fiscais**. A data de assinatura se vê em **Editar** e os documentos, na aba **Documentos**.
 
-**As cinco abas** (cada uma com o número de registros ao lado do nome):
+**As cinco abas** (cada uma com o número de registros ao lado do nome). A página abre em **Itens e saldo**:
 
 | Aba | Para que serve |
 |---|---|
-| **Empenhos e entregas** | Registrar os empenhos que o órgão manda e as entregas de cada um |
 | **Itens e saldo** | A lista de itens registrados e o saldo de cada um |
-| **Notas fiscais** | As notas lançadas contra os empenhos e o acompanhamento do pagamento |
 | **Documentos** | Ata assinada, notas de empenho, termos aditivos, garantia, ofícios e comprovantes |
+| **Empenhos e entregas** | Registrar os empenhos que o órgão manda e as entregas de cada um |
+| **Notas fiscais** | As notas lançadas contra os empenhos e o acompanhamento do pagamento |
 | **Histórico** | Os aditivos e a linha do tempo de tudo o que foi feito no instrumento |
 
 A aba aberta também fica no endereço (`?aba=notas`, por exemplo), então o link leva a quem recebe direto para ela.

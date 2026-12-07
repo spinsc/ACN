@@ -36,7 +36,7 @@ Os avisos moram na seção **Datas para cuidar** do painel **Avisos** (botão **
 
 Cada aviso tem dois botões:
 
-- **Abrir** leva direto à **página da ata ou do contrato** (o aviso de pagamento já abre na aba **Notas fiscais**).
+- **Abrir** leva direto à **página da ata ou do contrato** (o aviso de pagamento já abre na aba **Notas fiscais**; o de entrega e o de ata sem empenho, na aba **Empenhos e entregas**).
 - **Já cuidei** tira o aviso do painel (e **Já cuidei de todas** tira todos de uma vez).
 
 **O "Já cuidei" cala só aquela etapa.** O de 60 dias não cala o de 30 nem o de 7: cada etapa chega de novo no seu dia. O aviso que você marcou **não volta** (a rotina não o recria), a não ser que a **data do item mude** (uma prorrogação, por exemplo): aí é outro aviso.

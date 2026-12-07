@@ -809,7 +809,7 @@ const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim();
 const hash = (page) => page.evaluate(() => location.hash);
 const abrirLink = async (page, h) => { await page.goto(BASE + h, { waitUntil: 'domcontentloaded' }); await esperarSistema(page); };
 const esperarPainel = async (page) => { await page.waitForFunction(() => { const p = document.querySelector('.acn-ct-painel'); return !!p && !p.innerText.includes('Carregando'); }, { timeout: 40000 }); await espera(500); };
-const abrirPagina = async (page, id = ATA) => { await abrirLink(page, `#/licitacoes/contrato/${id}`); await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await esperarPainel(page); };
+const abrirPagina = async (page, id = ATA) => { await abrirLink(page, `#/licitacoes/contrato/${id}`); await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await esperarPainel(page); await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(300); };   // 07/12/2026: a página abre em "Itens e saldo"; os cenários daqui partem de "Empenhos e entregas"
 const clicarAbaDeDentro = (page, rotulo) => page.evaluate((r) => { const l = document.querySelector('.acn-ct-pagina [role="tablist"]'); const b = [...l.querySelectorAll('[role="tab"]')].find(x => ((x.querySelector('span') || x).innerText || '').trim() === r); if (!b) throw new Error('aba de dentro não achada ' + r); b.click(); }, rotulo);
 const abasDeDentro = (page) => page.evaluate(() => [...document.querySelectorAll('.acn-ct-pagina [role="tab"]')].map(b => ({ r: ((b.querySelector('span') || b).innerText || '').trim(), c: b.querySelector('em') ? b.querySelector('em').innerText.trim() : null, ativa: b.getAttribute('aria-selected') === 'true' })));
 const clicarBotao = (page, texto, dentro = 'body') => page.evaluate((t, d) => { const raiz = document.querySelector(d) || document.body; const b = [...raiz.querySelectorAll('button')].find(x => x.innerText.replace(/\s+/g, ' ').trim() === t && !x.disabled); if (!b) throw new Error('botão não achado: ' + t + ' em ' + d); b.click(); }, texto, dentro);
@@ -1145,8 +1145,8 @@ const semearDocumentos = (S) => {
     await cenario('S1 Itens e saldo: números, tabela, contas por item, filtros e busca', { simular: S.simular, escritaSimulada: S.escrita }, async ({ page, gravacoes }) => {
       await abrirPagina(page, ATA);
       const abas = await abasDeDentro(page);
-      confere('as abas de dentro mostram as contagens (3 empenhos ativos, 3 itens na lista, 0 notas e 0 documentos; o Histórico não tem contagem) e "Empenhos e entregas" abre ativa', abas[0].r === 'Empenhos e entregas' && abas[0].c === '3' && abas[0].ativa && abas[1].r === 'Itens e saldo' && abas[1].c === '3'
-        && abas[2].r === 'Notas fiscais' && abas[2].c === '0' && abas[3].r === 'Documentos' && abas[3].c === '0' && abas[4].r === 'Histórico' && !abas[4].c, JSON.stringify(abas));
+      confere('as abas de dentro mostram as contagens (3 empenhos ativos, 3 itens na lista, 0 notas e 0 documentos; o Histórico não tem contagem) na ordem itens, documentos, empenhos, notas e histórico', abas[0].r === 'Itens e saldo' && abas[0].c === '3' && abas[1].r === 'Documentos' && abas[1].c === '0'
+        && abas[2].r === 'Empenhos e entregas' && abas[2].c === '3' && abas[3].r === 'Notas fiscais' && abas[3].c === '0' && abas[4].r === 'Histórico' && !abas[4].c, JSON.stringify(abas));
       const cabecalho = await page.evaluate(() => { const d = [...document.querySelectorAll('.acn-ct-dado')].map(x => x.innerText.replace(/\s+/g, ' ')); return { saldo: d.find(t => t.startsWith('Saldo dos itens')), selo: [...document.querySelectorAll('.acn-ct-selos')].map(x => x.innerText.replace(/\s+/g, ' ')).join('|') }; });
       confere('o alto da página diz o saldo dos itens ("3 itens · 0 esgotados · 3 empenhos") e não marca "Saldo esgotado"', /3 itens · 0 esgotados · 3 empenhos/.test(cabecalho.saldo || '') && !/Saldo esgotado/.test(cabecalho.selo), JSON.stringify(cabecalho));
       await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
@@ -1302,7 +1302,7 @@ const semearDocumentos = (S) => {
       const l = await linhasDaTabela(page, 'Empenho (NE)');
       confere('a lista releu: 4 empenhos ativos e o novo aparece (gerenciador, itens 1 e 3, data limite em 10 dias)', k[0].val === '4' && l.length === 4 && l.some(x => x.celulas[0].startsWith('2026NE000105') && x.celulas[2] === '1: 2 un · 3: 50,5 m' && x.celulas[4] === `${br(dia(10))} em 10 dias`), JSON.stringify({ k: k[0], l: l.map(x => x.celulas[0]) }));
       const abas = await abasDeDentro(page);
-      confere('a contagem da aba "Empenhos e entregas" subiu para 4', abas[0].c === '4', JSON.stringify(abas));
+      confere('a contagem da aba "Empenhos e entregas" subiu para 4', abas.find(a => a.r === 'Empenhos e entregas').c === '4', JSON.stringify(abas));
       await clicarBotao(page, 'Entendi', '.acn-ct-painel'); await espera(300);
       confere('"Entendi" dispensa o aviso', !(await faixasVermelhas(page, '.acn-ct-painel')).some(t => /foi gravado, mas atenção/.test(t)));
       await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
@@ -2213,28 +2213,29 @@ const semearDocumentos = (S) => {
       const esperarLista = async () => { await page.waitForSelector('.acn-ct-aba', { timeout: 40000 }); await page.waitForFunction(() => !document.querySelector('.acn-ct-aba').innerText.includes('Carregando'), { timeout: 40000 }); await espera(900); };
       await abrirLink(page, '#/licitacoes/contratos-atas'); await esperarLista();
       await clicarBotao(page, 'Ata 001/2026'); await page.waitForSelector('.acn-ct-pagina', { timeout: 20000 }); await esperarPainel(page);
-      confere('a página abre na aba padrão e a barra NÃO leva "?aba"', (await hash(page)) === `#/licitacoes/contrato/${ATA}` && (await ativa()) === 'Empenhos e entregas', await hash(page));
+      confere('a página abre na aba padrão ("Itens e saldo") e a barra NÃO leva "?aba"', (await hash(page)) === `#/licitacoes/contrato/${ATA}` && (await ativa()) === 'Itens e saldo', await hash(page));
       const h0 = await historico(page);
-      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
-      confere('trocar para "Itens e saldo" põe "?aba=itens" na barra e NÃO cria passo no histórico', (await hash(page)) === `#/licitacoes/contrato/${ATA}?aba=itens` && (await historico(page)) === h0, `${await hash(page)} h0=${h0} h=${await historico(page)}`);
+      await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(400);
+      confere('trocar para "Empenhos e entregas" põe "?aba=empenhos" na barra e NÃO cria passo no histórico', (await hash(page)) === `#/licitacoes/contrato/${ATA}?aba=empenhos` && (await historico(page)) === h0, `${await hash(page)} h0=${h0} h=${await historico(page)}`);
       await clicarAbaDeDentro(page, 'Histórico'); await espera(300);
       confere('a aba "Histórico" vira "?aba=historico"', (await hash(page)) === `#/licitacoes/contrato/${ATA}?aba=historico`, await hash(page));
-      await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(300);
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(300);
       confere('voltar para a aba padrão tira o "?aba" da barra', (await hash(page)) === `#/licitacoes/contrato/${ATA}`, await hash(page));
+      await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(300);
       // abrir a janela das entregas não mexe no endereço nem no histórico
       const hAntes = await hash(page), nAntes = await historico(page);
       await abrirEntregas(page, '2026NE000101');
       confere('abrir a janela das entregas não muda o endereço nem cria passo', (await hash(page)) === hAntes && (await historico(page)) === nAntes, `${await hash(page)} ${await historico(page)}`);
       await clicarBotao(page, 'Fechar', `${JANELA_ENTREGAS('2026NE000101')} .acn-modal-rodape`); await espera(300);
       // F5
-      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(300);
+      await clicarAbaDeDentro(page, 'Documentos'); await espera(300);
       await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await esperarPainel(page);
-      confere('F5 em "?aba=itens" reabre a mesma aba', (await ativa()) === 'Itens e saldo' && /\?aba=itens$/.test(await hash(page)), `${await ativa()} ${await hash(page)}`);
+      confere('F5 em "?aba=documentos" reabre a mesma aba', (await ativa()) === 'Documentos' && /\?aba=documentos$/.test(await hash(page)), `${await ativa()} ${await hash(page)}`);
       // link colado
       await abrirLink(page, `#/licitacoes/contrato/${CONTRATO}?aba=historico`); await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await esperarPainel(page);
       confere('link colado com "?aba=historico" abre a página do contrato já nessa aba', (await ativa()) === 'Histórico' && /Contrato 45\/2025/.test(await page.$eval('.acn-ct-pagina h2', e => e.innerText)), `${await ativa()}`);
       await abrirLink(page, `#/licitacoes/contrato/${ATA}?aba=zzz`); await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await esperarPainel(page); await espera(700);
-      confere('"?aba=zzz" (uma aba que não existe) cai na aba padrão e a barra é corrigida', (await ativa()) === 'Empenhos e entregas' && (await hash(page)) === `#/licitacoes/contrato/${ATA}`, `${await ativa()} ${await hash(page)}`);
+      confere('"?aba=zzz" (uma aba que não existe) cai na aba padrão e a barra é corrigida', (await ativa()) === 'Itens e saldo' && (await hash(page)) === `#/licitacoes/contrato/${ATA}`, `${await ativa()} ${await hash(page)}`);
       // o Voltar e o Avançar: a aba não é passo
       await abrirLink(page, '#/licitacoes/contratos-atas'); await esperarLista();
       await clicarBotao(page, 'Ata 001/2026'); await page.waitForSelector('.acn-ct-pagina', { timeout: 20000 }); await esperarPainel(page);
@@ -2246,14 +2247,14 @@ const semearDocumentos = (S) => {
       confere('Avançar reabre a página já na aba em que ela estava ("Histórico")', !!(await page.$('.acn-ct-pagina')) && (await ativa()) === 'Histórico' && /\?aba=historico$/.test(await hash(page)), `${await ativa()} ${await hash(page)}`);
       await clicarBotao(page, 'Voltar para Contratos e Atas'); await espera(1000);
       await clicarBotao(page, 'Contrato 45/2025'); await page.waitForSelector('.acn-ct-pagina', { timeout: 20000 }); await esperarPainel(page);
-      confere('abrir OUTRA ata ou contrato começa na aba padrão (a aba é da página, não vaza para a seguinte)', (await ativa()) === 'Empenhos e entregas' && (await hash(page)) === `#/licitacoes/contrato/${CONTRATO}`, `${await ativa()} ${await hash(page)}`);
+      confere('abrir OUTRA ata ou contrato começa na aba padrão (a aba é da página, não vaza para a seguinte)', (await ativa()) === 'Itens e saldo' && (await hash(page)) === `#/licitacoes/contrato/${CONTRATO}`, `${await ativa()} ${await hash(page)}`);
       // "Copiar o link" leva a aba
       await page.evaluate(() => { window.__copiado = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__copiado.push(t); return Promise.resolve(); } } }); sessionStorage.removeItem('__alertas'); });
-      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(300);
+      await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(300);
       await page.click('.acn-ct-pagina [aria-label="Copiar o link desta ata ou contrato"]'); await espera(600);
       let copiado = await page.evaluate(() => window.__copiado.slice());
-      confere('"Copiar o link" na aba "Itens e saldo" copia o endereço COM "?aba=itens" e avisa', copiado.length === 1 && copiado[0].endsWith(`#/licitacoes/contrato/${CONTRATO}?aba=itens`) && (await lerAlertas(page)).some(t => /Link da ata ou do contrato copiado\./.test(t)), JSON.stringify({ copiado, alertas: await lerAlertas(page) }));
-      await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(300);
+      confere('"Copiar o link" na aba "Empenhos e entregas" copia o endereço COM "?aba=empenhos" e avisa', copiado.length === 1 && copiado[0].endsWith(`#/licitacoes/contrato/${CONTRATO}?aba=empenhos`) && (await lerAlertas(page)).some(t => /Link da ata ou do contrato copiado\./.test(t)), JSON.stringify({ copiado, alertas: await lerAlertas(page) }));
+      await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(300);
       await page.click('.acn-ct-pagina [aria-label="Copiar o link desta ata ou contrato"]'); await espera(600);
       copiado = await page.evaluate(() => window.__copiado.slice());
       confere('na aba padrão o link copiado é o de sempre, sem "?aba"', copiado.length === 2 && copiado[1].endsWith(`#/licitacoes/contrato/${CONTRATO}`), JSON.stringify(copiado));
@@ -4899,7 +4900,7 @@ const semearDocumentos = (S) => {
       await foto(page, 'avisos_abre_notas');
       // ── a página já aberta em outra aba: o aviso de pagamento leva às notas sem recarregar ──
       await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
-      confere('de volta à aba "Itens e saldo"', (await hash(page)) === `#/licitacoes/contrato/${ATA}?aba=itens`, await hash(page));
+      confere('de volta à aba "Itens e saldo" (a de partida: sem "?aba=")', (await hash(page)) === `#/licitacoes/contrato/${ATA}`, await hash(page));
       await abrirPainelDosAvisos(page);
       await clicarNoAvisoDoPainel(page, 'pagamento atrasado', 'Abrir'); await espera(1200);
       const abas2 = await abasDeDentro(page);

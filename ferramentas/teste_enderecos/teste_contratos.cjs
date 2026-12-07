@@ -161,21 +161,21 @@ const esperarAba = async (page) => { await page.waitForSelector('.acn-ct-aba', {
     const h0 = await historico(page);
     await clicarBotao(page, 'Contrato 45/2025'); await page.waitForSelector('.acn-ct-pagina', { timeout: 20000 }); await espera(500);
     confere('o clique abre a página com o endereço do instrumento, um passo no histórico', (await hash(page)) === `#/licitacoes/contrato/${uuid(2)}` && (await historico(page)) === h0 + 1, `${await hash(page)} h0=${h0} h=${await historico(page)}`);
-    // (a L3a pôs a contagem ao lado de "Empenhos e entregas" e de "Itens e saldo" e fez "Empenhos e entregas" a aba de abertura; o número do fim sai da conta)
+    // (a L3a pôs a contagem ao lado de "Empenhos e entregas" e de "Itens e saldo" e fez "Empenhos e entregas" a aba de abertura; desde 07/12/2026 a ordem é outra e a de abertura é "Itens e saldo"; o número do fim sai da conta)
     const p = await page.evaluate(() => { const sem = (t) => String(t || '').replace(/\s*\d+\s*$/, '').trim(); return { h2: document.querySelector('.acn-ct-pagina h2').innerText, faixa: (document.querySelector('.acn-faixa.tom-erro') || {}).innerText || '', abasDentro: [...document.querySelectorAll('.acn-ct-pagina [role=tab]')].map(b => sem(b.innerText)), ativa: sem((document.querySelector('.acn-ct-pagina [role=tab][aria-selected=true]') || {}).innerText), titulo: document.title }; });
-    confere('a página mostra o nome, o aviso de vigência vencida e as cinco abas de dentro (Empenhos e entregas ativa)', p.h2 === 'Contrato 45/2025' && /vigência acabou/.test(p.faixa) && JSON.stringify(p.abasDentro) === JSON.stringify(['Empenhos e entregas', 'Itens e saldo', 'Notas fiscais', 'Documentos', 'Histórico']) && p.ativa === 'Empenhos e entregas', JSON.stringify(p));
+    confere('a página mostra o nome, o aviso de vigência vencida e as cinco abas de dentro (Itens e saldo ativa)', p.h2 === 'Contrato 45/2025' && /vigência acabou/.test(p.faixa) && JSON.stringify(p.abasDentro) === JSON.stringify(['Itens e saldo', 'Documentos', 'Empenhos e entregas', 'Notas fiscais', 'Histórico']) && p.ativa === 'Itens e saldo', JSON.stringify(p));
     const abasTopo = await abas(page);
     confere('a aba "Contratos e Atas" fica marcada com a página aberta', abasTopo.ativas[0] === 'Contratos e Atas', JSON.stringify(abasTopo));
     // (a L4b deu conteúdo à aba "Notas fiscais" e a L4c, à aba "Documentos": sem nenhum documento ela convida a anexar, em vez de dizer que "chega depois")
     await clicarAbaDeDentro(page, 'Documentos'); await espera(300);
     confere('a aba Documentos, sem nenhum documento, convida a anexar (e não diz mais que "chega numa etapa seguinte")', await page.evaluate(() => { const t = document.querySelector('.acn-ct-painel').innerText; return /Nenhum documento anexado ainda\. Anexe aqui o PDF assinado do contrato/.test(t) && !/chegam numa etapa seguinte/.test(t); }));
     await clicarAbaDeDentro(page, 'Empenhos e entregas'); await espera(300);
-    confere('"Empenhos e entregas" é a aba de abertura e, sem nenhum item, convida a cadastrar os itens (e o botão de registrar fica desligado)', await page.evaluate(() => { const t = document.querySelector('.acn-ct-painel').innerText; const b = [...document.querySelectorAll('.acn-ct-painel button')].find(x => x.innerText.trim() === 'Registrar empenho'); return /ainda não tem itens/.test(t) && !!b && b.disabled; }));
+    confere('"Empenhos e entregas", sem nenhum item, convida a cadastrar os itens (e o botão de registrar fica desligado)', await page.evaluate(() => { const t = document.querySelector('.acn-ct-painel').innerText; const b = [...document.querySelectorAll('.acn-ct-painel button')].find(x => x.innerText.trim() === 'Registrar empenho'); return /ainda não tem itens/.test(t) && !!b && b.disabled; }));
     await foto(page, 'pagina');
     await page.goBack(); await espera(900);
     confere('Voltar fecha a página e o endereço volta ao da aba', !(await page.$('.acn-ct-pagina')) && (await hash(page)) === '#/licitacoes/contratos-atas', await hash(page));
     await page.goForward(); await espera(1200);
-    confere('Avançar reabre a página', !!(await page.$('.acn-ct-pagina')) && (await hash(page)) === `#/licitacoes/contrato/${uuid(2)}`);
+    confere('Avançar reabre a página, na aba em que ela estava', !!(await page.$('.acn-ct-pagina')) && (await hash(page)) === `#/licitacoes/contrato/${uuid(2)}?aba=empenhos`, await hash(page));
     await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await espera(500);
     confere('F5 reabre a mesma página', (await page.evaluate(() => document.querySelector('.acn-ct-pagina h2').innerText)) === 'Contrato 45/2025');
     // link colado: abrir direto e fechar não sai do sistema
@@ -368,7 +368,7 @@ const esperarAba = async (page) => { await page.waitForSelector('.acn-ct-aba', {
     await foto(page, 'calendario_entrega');
     await page.evaluate(() => { const i = [...document.querySelectorAll('.acn-cal-item')].find(x => x.innerText.includes('ZZ entrega do empenho')); [...i.querySelectorAll('button')].find(b => b.innerText.trim() === 'Abrir').click(); });
     await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await espera(800);
-    confere('o botão "Abrir" abre a PÁGINA da ata (a chave composta dá o código do instrumento) pelo endereço, sem a aba na barra', (await hash(page)) === `#/licitacoes/contrato/${uuid(1)}` && (await page.evaluate(() => document.querySelector('.acn-ct-pagina h2').innerText)) === 'Ata 001/2026', await hash(page));
+    confere('o botão "Abrir" abre a PÁGINA da ata (a chave composta dá o código do instrumento) pelo endereço, já na aba "Empenhos e entregas"', (await hash(page)) === `#/licitacoes/contrato/${uuid(1)}?aba=empenhos` && (await page.evaluate(() => document.querySelector('.acn-ct-pagina h2').innerText)) === 'Ata 001/2026', await hash(page));
     await page.goBack(); await espera(1200);
     confere('o Voltar fecha a página e volta ao Calendário (um passo só)', !(await page.$('.acn-ct-pagina')) && (await hash(page)) === '#/calendario', await hash(page));
     await page.goto(BASE + '#/inicio', { waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(1500);
@@ -376,7 +376,7 @@ const esperarAba = async (page) => { await page.waitForSelector('.acn-ct-aba', {
     await page.evaluate((id) => { window.__acnDeepLink = { contexto: 'contrato_entrega', contextoId: id }; window.dispatchEvent(new CustomEvent('acn:ir-para-aba', { detail: { aba: 'licitacoes' } })); }, uuid(2));
     await page.waitForSelector('.acn-ct-pagina', { timeout: 40000 }); await espera(800);
     const recado = await page.evaluate(() => window.__acnDeepLink);
-    confere('o recado "contrato_entrega" abre a página do instrumento certo, em UM passo, e é consumido', (await hash(page)) === `#/licitacoes/contrato/${uuid(2)}` && (await historico(page)) === h0 + 1 && !recado && (await page.evaluate(() => document.querySelector('.acn-ct-pagina h2').innerText)) === 'Contrato 45/2025', JSON.stringify({ h: await hash(page), h0, h1: await historico(page), recado }));
+    confere('o recado "contrato_entrega" abre a página do instrumento certo, em UM passo, já em "Empenhos e entregas", e é consumido', (await hash(page)) === `#/licitacoes/contrato/${uuid(2)}?aba=empenhos` && (await historico(page)) === h0 + 1 && !recado && (await page.evaluate(() => document.querySelector('.acn-ct-pagina h2').innerText)) === 'Contrato 45/2025', JSON.stringify({ h: await hash(page), h0, h1: await historico(page), recado }));
   });
 
   for (const [nome, largura, altura, toque] of [['celular 390', 390, 844, true], ['tablet 820', 820, 1180, true]]) {
