@@ -364,6 +364,45 @@ export type Database = {
           },
         ]
       }
+      fiscal_nota_pdfs: {
+        Row: {
+          anexado_em: string
+          anexado_por_nome: string | null
+          anexado_por_nome_pessoa_id: string | null
+          arquivo: string
+          empresa: string
+          id: string
+          nome: string
+          numero: string
+          opl_id: string
+          tipo: string
+        }
+        Insert: {
+          anexado_em?: string
+          anexado_por_nome?: string | null
+          anexado_por_nome_pessoa_id?: string | null
+          arquivo: string
+          empresa: string
+          id?: string
+          nome: string
+          numero: string
+          opl_id: string
+          tipo: string
+        }
+        Update: {
+          anexado_em?: string
+          anexado_por_nome?: string | null
+          anexado_por_nome_pessoa_id?: string | null
+          arquivo?: string
+          empresa?: string
+          id?: string
+          nome?: string
+          numero?: string
+          opl_id?: string
+          tipo?: string
+        }
+        Relationships: []
+      }
       fiscal_transportadoras: {
         Row: {
           ativo: boolean

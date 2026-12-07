@@ -3,6 +3,7 @@
   "fiscal": {
     "tabelas": [
       "fiscal_itens",
+      "fiscal_nota_pdfs",
       "fiscal_transportadoras",
       "fiscal_regras",
       "fiscal_clientes",

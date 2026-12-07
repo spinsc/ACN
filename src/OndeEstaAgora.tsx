@@ -14,6 +14,8 @@ import { bancoGeral as supabase } from './banco';
 import { vinculosDaOp, linhaDoTempo, pendenciasEmAberto } from './OpVinculos';
 import { etapaDaOp, desdeQuandoNaEtapa, diasDesde, textoDias, textoData } from './EtapasOp';
 import { Selo } from './Interface';
+import { NumeroComPdf, usePdfsDasNotas } from './FiscalNotaPdfTela';
+import { numerosDaNota, pdfDaNota } from './FiscalNotaPdf';
 import Icone from './Icone';
 import { mdiMapMarkerOutline, mdiTimerOutline, mdiAlertOutline, mdiTruckOutline, mdiReceiptTextOutline, mdiPackageVariantClosed } from '@mdi/js';
 import type { Livre } from './LivreTipos';
@@ -22,6 +24,8 @@ import type { Opl } from './OpTipo';
 /** A faixa, com os dados já em mãos (o Dossiê carrega os seus e repassa). */
 /** 12e80 (25/11/2026): `falhas` = nomes do que não se conseguiu ler (vêm de `carregarDossie().falhas`). A faixa nunca afirma "sem pendência", "sem frete" ou "sem registro" quando foi a leitura que falhou. */
 export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = null, carregando = false, falhas = [] }: { op: Opl; vinculos?: any; logs?: Livre[]; onAbrirDossie?: any; carregando?: unknown; falhas?: Livre }) {
+  // 07/12/2026 (pedido do Comercial): o número da nota abre o PDF. O banco só entrega o PDF a quem vê valores; para os demais fica o número, como antes.
+  const pdfs = usePdfsDasNotas(op && (op.numero_nf || op.numero_nf_servico) ? [String(op.id)] : []);
   if (!op) return null;
   const naoLeu = (re: RegExp) => (falhas || []).some((f: string) => re.test(f));
   const semPendencias = naoLeu(/demandas|compras|ajustes/i);
@@ -95,8 +99,12 @@ export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = nu
           </Selo>
         )}
         {frete && <span className="acn-oea-chip"><Icone path={mdiTruckOutline} size={13} /> Frete: {frete.status || 'em andamento'}</span>}
-        {nf && <span className="acn-oea-chip"><Icone path={mdiReceiptTextOutline} size={13} /> NF {nf}</span>}
-        {op.numero_nf_servico && <span className="acn-oea-chip"><Icone path={mdiReceiptTextOutline} size={13} /> NFS-e {op.numero_nf_servico}</span>}
+        {nf && (op.numero_nf ? numerosDaNota(op.numero_nf, 'nfe') : [String(nf)]).map(numero => (
+          <span key={'nfe' + numero} className="acn-oea-chip"><Icone path={mdiReceiptTextOutline} size={13} /> <NumeroComPdf texto={'NF ' + numero} pdf={pdfDaNota(op, { tipo: 'nfe', numero }, pdfs.linhas)} /></span>
+        ))}
+        {op.numero_nf_servico && (
+          <span className="acn-oea-chip"><Icone path={mdiReceiptTextOutline} size={13} /> <NumeroComPdf texto={'NFS-e ' + op.numero_nf_servico} pdf={pdfDaNota(op, { tipo: 'nfse', numero: String(op.numero_nf_servico).trim() }, pdfs.linhas)} /></span>
+        )}
         {et.concluida && op.data_entrega && <span className="acn-oea-chip"><Icone path={mdiPackageVariantClosed} size={13} /> Entregue em {textoData(op.data_entrega)}</span>}
       </div>
     </div>

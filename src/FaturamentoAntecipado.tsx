@@ -7,6 +7,10 @@ import { Botao, Selo, Faixa } from './Interface';
 import { LinkOpl } from './AcnTabShared';
 import { STATUS_AGUARDANDO_LIBERACAO_COMERCIAL } from './FluxoEntrega';
 import CampoDataDaNota from './CampoDataDaNota';
+import { CampoPdfDaNota, NumeroComPdf, usePdfsDasNotas } from './FiscalNotaPdfTela';
+import { anexarPdfsDasNotas } from './FiscalNotaPdfDados';
+import { faltaDePdf, notasDaOpComPdf, notasInformadas, nomeDaNotaComNumero, chaveDoPdf } from './FiscalNotaPdf';
+import { podeVerValores } from './utils/permissoes';
 import { resolverDataDaNota, avisoDaDataRetroativa, textoDaDataNoHistorico, instanteDaNota, lerFechamentosAprovadosDoMes } from './DataDaNota';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
@@ -60,6 +64,9 @@ export function FiscalAntecipadas({ currentUser }: Livre) {
   const [nfServ, setNfServ] = useState('');
   const [dataNota, setDataNota] = useState('');   // 26/10/2026: vazio = hoje; um dia anterior lança a nota de mês passado (ver DataDaNota.ts)
   const [gravando, setGravando] = useState(false);
+  const [pdfNfe, setPdfNfe] = useState<File | null>(null);       // 07/12/2026: o PDF é obrigatório também no faturamento antecipado
+  const [pdfNfse, setPdfNfse] = useState<File | null>(null);
+  const pdfs = usePdfsDasNotas(lista.filter(o => o.data_emissao_nf).map(o => String(o.id)));
 
   const carregar = async () => {
     const { data } = await supabase.from('oples').select('*')
@@ -79,12 +86,18 @@ export function FiscalAntecipadas({ currentUser }: Livre) {
     if (!nfe && !nfs) { alert('Informe o número da NF-e (material) e/ou da NFS-e (serviço).'); return; }
     if (!alvos.length) { alert('Marque as OPs que saem nesta nota.'); return; }
     const notas = [nfe && `NF-e ${nfe}`, nfs && `NFS-e ${nfs}`].filter(Boolean).join(' · ');
+    if (!podeVerValores(currentUser)) { alert('Não foi possível registrar a nota: o PDF é obrigatório e só quem tem "Ver valores" o anexa. Peça ao Admin.'); return; }
+    const arquivoDe = (k: string) => k.startsWith('nfe:') ? pdfNfe : pdfNfse;
+    const falta = faltaDePdf(notasInformadas(nfe, nfs), k => !!arquivoDe(k));
+    if (falta) { alert(falta); return; }
     // `dataDaNota` e não `data`: dentro do laço, `data` é a resposta do banco
     const dataDaNota = resolverDataDaNota(dataNota);
     if (dataDaNota.erro) { alert(dataDaNota.erro); return; }
     const fechamentos = dataDaNota.retroativa ? await lerFechamentosAprovadosDoMes(supabase, dataDaNota.dia!) : null;
     if (!await confirmar(`Registrar ${notas} em ${alvos.length} OP(s) com a adaptação ainda em andamento?\n\nA OP continua na adaptação; só a nota fica registrada.${avisoDaDataRetroativa(dataDaNota, { tipo: 'op', fechamentos })}`)) return;
     setGravando(true);
+    const anexo = await anexarPdfsDasNotas({ ops: alvos, notas: notasInformadas(nfe, nfs), arquivos: arquivoDe, usuario: currentUser });
+    if (anexo.erro) { setGravando(false); alert(`${anexo.erro}\n\nNenhuma nota foi registrada.`); return; }
     const agora = new Date().toISOString(); const falhas: string[] = [];
     for (const o of alvos) {
       const novoRow = { numero_nf: nfe || null, numero_nf_servico: nfs || null, data_emissao_nf: instanteDaNota(dataDaNota, agora), responsavel_fiscal: currentUser?.nome };
@@ -98,7 +111,7 @@ export function FiscalAntecipadas({ currentUser }: Livre) {
         status_anterior: o.status_geral, status_novo: o.status_geral, usuario_nome: currentUser?.nome, data_hora: agora,
       }]);
     }
-    setGravando(false); setMarcadas(new Set()); setNf(''); setNfServ(''); setDataNota('');
+    setGravando(false); setMarcadas(new Set()); setNf(''); setNfServ(''); setDataNota(''); setPdfNfe(null); setPdfNfse(null); pdfs.recarregar();
     if (falhas.length) alert('Algumas OPs não foram registradas:\n' + falhas.join('\n'));
     carregar();
   };
@@ -128,7 +141,8 @@ export function FiscalAntecipadas({ currentUser }: Livre) {
                   <td className="acn-texto-longo">{o.fat_antecipado_motivo || '—'}</td>
                   <td>{o.data_emissao_nf
                     ? <Selo familia="ok" ponto={false} title={'Emitida em ' + dia(o.data_emissao_nf)}>{[o.numero_nf && 'NF ' + o.numero_nf, o.numero_nf_servico && 'NFS-e ' + o.numero_nf_servico].filter(Boolean).join(' · ') || 'registrada'}</Selo>
-                    : <Selo familia="atencao" ponto={false}>aguardando nota</Selo>}</td>
+                    : <Selo familia="atencao" ponto={false}>aguardando nota</Selo>}
+                    {o.data_emissao_nf && notasDaOpComPdf(o, pdfs.linhas).filter(n => n.pdf).map(n => <div key={chaveDoPdf(n.nota.tipo, n.nota.numero)}><NumeroComPdf texto={'PDF ' + nomeDaNotaComNumero(n.nota)} pdf={n.pdf} /></div>)}</td>
                 </tr>
               ))}
             </tbody>
@@ -137,7 +151,9 @@ export function FiscalAntecipadas({ currentUser }: Livre) {
         {semNota.length > 0 && (
           <div className="acn-com-barra acn-fta-barra">
             <input className="acn-input acn-fta-nf" placeholder="NF-e (material)" value={nf} onChange={e => setNf(e.target.value)} />
+            <CampoPdfDaNota tipo="nfe" numero={nf} arquivo={pdfNfe} onChange={setPdfNfe} desativado={gravando} />
             <input className="acn-input acn-fta-nf" placeholder="NFS-e (serviço)" value={nfServ} onChange={e => setNfServ(e.target.value)} />
+            <CampoPdfDaNota tipo="nfse" numero={nfServ} arquivo={pdfNfse} onChange={setPdfNfse} desativado={gravando} />
             <CampoDataDaNota valor={dataNota} onChange={setDataNota} />
             <Botao variante="primario" disabled={gravando || marcadas.size === 0} onClick={registrar}>
               {gravando ? '...' : `Registrar nota em ${marcadas.size} OP(s)`}

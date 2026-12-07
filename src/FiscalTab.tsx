@@ -9,12 +9,16 @@ import { horasUteis } from './utils/horasUteis';
 import { logChange, useUnreadMap } from './AuditSystem';
 import { Botao, Selo, Tag, MenuAcoes, Faixa } from './Interface';
 import { explicarErroDoBanco } from './ErroDoBanco';
-import { mdiReceiptTextCheckOutline, mdiTruckCheckOutline, mdiEyeOutline, mdiUndoVariant, mdiClose, mdiAccountMultipleOutline, mdiCalendarEditOutline, mdiChevronDown, mdiChevronRight } from '@mdi/js';
+import { mdiReceiptTextCheckOutline, mdiTruckCheckOutline, mdiEyeOutline, mdiUndoVariant, mdiClose, mdiAccountMultipleOutline, mdiCalendarEditOutline, mdiChevronDown, mdiChevronRight, mdiPaperclip } from '@mdi/js';
 import { EquipeDaOpModal, lerSituacaoDaEquipe, faltaApontar } from './EquipeDaOp';
 import { podeEditarEquipeDaOp } from './utils/permissoes';
 import { FiscalAntecipadas } from './FaturamentoAntecipado';
 import CampoDataDaNota from './CampoDataDaNota';
 import CorrigirDataDaNotaModal from './CorrigirDataDaNotaModal';
+import { CampoPdfDaNota, ModalAnexarPdfDaNota, PdfsDaOpFaturada, usePdfsDasNotas } from './FiscalNotaPdfTela';
+import { anexarPdfsDasNotas } from './FiscalNotaPdfDados';
+import { faltaDePdf, notasInformadas } from './FiscalNotaPdf';
+import { podeVerValores } from './utils/permissoes';
 import { equipamentoDaOsParaOFiscal, dataDeFaturamentoDaNota, STATUS_AGUARDANDO_NOTA, STATUS_OS_FATURADA } from './SacFluxo';
 import { SeloFluxosDoLote } from './FluxoMistoTela';
 import { resolverDataDaNota, avisoDaDataRetroativa, textoDaDataNoHistorico, instanteDaNota, lerFechamentosAprovadosDoMes } from './DataDaNota';
@@ -46,6 +50,7 @@ import { resumoDasProntidoes } from './FiscalProntidao';
 import type { UsuarioLogado } from './UsuarioLogado';
 
 // O que era a tela inteira do Fiscal virou a aba "Faturamento" (26/11/2026, preparação do módulo fiscal): nada dentro dela mudou.
+type ErroAoFaturar = { id: string; opl: string; motivo: string };
 function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: UsuarioLogado; aoIrAosCadastros?: () => void }) {
   const [opls, setOpls] = useState<Opl[]>([]);
   const [ordensOS, setOrdensOS] = useState<Livre[]>([]);
@@ -64,6 +69,18 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
   const [modalVer, setModalVer] = useState<Opl | null>(null);
   // Corrigir a data de uma nota já emitida (27/10/2026): `{}` abre a busca; `{ op }` abre já com a OP escolhida (atalho do menu da linha de "Faturados")
   const [corrigindoData, setCorrigindoData] = useState<{ op?: Opl } | null>(null);
+  // 07/12/2026: o PDF da nota é obrigatório para faturar a OP. Cada campo de número tem o seu arquivo (`<campo>:nfe`, `<campo>:nfse`, `rem:<remessa>:nfe`)
+  const [pdfs, setPdfs] = useState<Record<string, File | null>>({});
+  const [anexandoPdf, setAnexandoPdf] = useState<{ op?: Opl } | null>(null);
+  const definirPdf = (chave: string) => (a: File | null) => setPdfs(prev => ({ ...prev, [chave]: a }));
+  const pdfsDoCampo = (campo: string) => (k: string) => pdfs[`${campo}:${k.startsWith('nfe:') ? 'nfe' : 'nfse'}`];
+  const limparPdfs = (campo: string) => setPdfs(prev => Object.fromEntries(Object.entries(prev).filter(([k]) => !k.startsWith(campo + ':'))));
+  const barradoSemPdf = (nf: string, nfServ: string, arquivos: (k: string) => File | null | undefined): boolean => {
+    if (!podeVerValores(currentUser)) { alert('Não foi possível faturar: o PDF da nota é obrigatório e só quem tem "Ver valores" o anexa. Peça ao Admin.'); return true; }
+    const falta = faltaDePdf(notasInformadas(nf, nfServ), k => !!arquivos(k));
+    if (falta) alert(falta);
+    return !!falta;
+  };
   // Quem trabalhou em cada OP (30/09/2026): a comissão dos técnicos sai do apontamento quando o Fiscal
   // fatura, e depois de faturar ele trava. Por isso o aviso e a correção aparecem AQUI, antes do clique.
   const [modalEquipe, setModalEquipe] = useState<Opl | null>(null);
@@ -166,7 +183,13 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     if (error) mostrarAviso(`${oQueFoiFeito}, mas o histórico da OP ${linha.numero_opl} não foi gravado (${explicarErroDoBanco(error)}).`, 'atencao');
   };
 
-  const executarFaturamento = async ({ itens, nf, nfServ, notaNoHistorico = '', dataNota = { retroativa: false } }: Livre) => {
+  const executarFaturamento = async ({ itens, nf, nfServ, notaNoHistorico = '', dataNota = { retroativa: false }, arquivos }: Livre) => {
+    // o PDF sobe e é ligado a todas as OPs ANTES de qualquer uma ser faturada: se falhar, nenhuma muda
+    const anexo = await anexarPdfsDasNotas({ ops: itens, notas: notasInformadas(nf, nfServ), arquivos, usuario: currentUser });
+    if (anexo.erro) {
+      alert(`${anexo.erro}\n\nNenhuma OP foi faturada; as notas digitadas continuam na tela.`);
+      return { faturadas: [] as Livre[], comErro: itens.map((o: Livre) => ({ id: o.id, opl: o.opl, motivo: anexo.erro })) as ErroAoFaturar[] };
+    }
     const agora = new Date().toISOString();
     const obsCombinado = itens.length > 1
       ? itens.map((o: Livre) => {
@@ -179,7 +202,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
       : null;
     const faturadas = [];
     const jaFaturadasPorOutro = [];
-    const comErro = [];   // o banco recusou (não é "outra sessão já faturou"): a nota digitada fica na tela para tentar de novo
+    const comErro: ErroAoFaturar[] = [];   // o banco recusou (não é "outra sessão já faturou"): a nota digitada fica na tela para tentar de novo
     for (const o of itens) {
       const inicioFiscal = o.data_liberacao_comercial ? new Date(o.data_liberacao_comercial) : null;
       const tempoFiscal = inicioFiscal ? horasUteis(inicioFiscal, new Date()) : null;
@@ -228,12 +251,14 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     if (!nf && !nfServ) { alert(AVISO_SEM_NOTA); return; }
     const itens = opls.filter(o => selecionados.has(o.id) && o.status_geral === 'Aguarda Emissao NF');
     if (itens.length === 0) return;
+    if (barradoSemPdf(nf, nfServ, pdfsDoCampo('barra'))) return;
     const conf = await conferirDataDaNota(dataNotaLote);
     if (!conf) return;
     if (!await confirmar(`Faturar ${itens.length} OP(s) com ${descricaoNotas(nf, nfServ).replace(' · ', ' e ')}?${conf.aviso}`)) return;
     setFaturandoLote(true);
-    const { comErro } = await executarFaturamento({ itens, nf, nfServ, dataNota: conf.dataNota });
+    const { comErro } = await executarFaturamento({ itens, nf, nfServ, dataNota: conf.dataNota, arquivos: pdfsDoCampo('barra') });
     if (comErro.length === 0) {
+      limparPdfs('barra');
       setSelecionados(new Set());
       setNfLote('');
       setNfServicoLote('');
@@ -265,6 +290,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     const notas = descricaoNotas(nf, nfServ).replace(' · ', ' e ');
     const textoFalta = faltam.length ? `Ainda não chegaram ao Fiscal: ${faltam.map((u: Livre) => `${u.opl} (${u.status_geral})`).join(', ')}.` : '';
     const textoFora = deFora.length ? `Você deixou de fora: ${deFora.map((u: Livre) => u.opl).join(', ')}.` : '';
+    if (barradoSemPdf(nf, nfServ, pdfsDoCampo(chave))) return;
     const conf = await conferirDataDaNota(datasNota[chave]);
     if (!conf) return;
     const pergunta = parcial
@@ -275,13 +301,14 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     if (!await confirmar(pergunta)) return;
     setFaturandoId(chave);
     const { comErro } = await executarFaturamento({
-      itens: marcadas, nf, nfServ, dataNota: conf.dataNota,
+      itens: marcadas, nf, nfServ, dataNota: conf.dataNota, arquivos: pdfsDoCampo(chave),
       notaNoHistorico: parcial ? ` Faturamento PARCIAL do lote ${base}${faltam.length ? `; faltavam: ${faltam.map((u: Livre) => u.opl).join(', ')}` : ''}${deFora.length ? `; deixadas de fora: ${deFora.map((u: Livre) => u.opl).join(', ')}` : ''}.` : '',
     });
     if (comErro.length === 0) {
       setNfs(prev => { const n = {...prev}; delete n[chave]; return n; });
       setNfsServico(prev => { const n = {...prev}; delete n[chave]; return n; });
       limparDataNota(chave);
+      limparPdfs(chave);
       setLotesDesmarcados(prev => { const n = new Set(prev); marcadas.forEach((u: Livre) => n.delete(u.id)); return n; });
     }   // com recusa do banco, a nota digitada e as marcas ficam como estavam, para tentar de novo
     setFaturandoId(null);
@@ -298,10 +325,21 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     const nfServ = (nfsServico[opl.id] || '').trim();
     if (!nf && !nfServ) { alert(AVISO_SEM_NOTA); return; }
     const detalheRemessas = porRemessa ? ' (' + rems.map((r, i) => `remessa ${r.numero}: ${numerosRemessa[i]}`).join('; ') + ')' : '';
+    // uma NF-e por remessa: o PDF de cada número vem da linha da remessa que o cita
+    const arquivosDaOp = (k: string) => porRemessa && k.startsWith('nfe:')
+      ? rems.map((r, i) => numerosRemessa[i] === k.slice(4) ? pdfs[`rem:${r.id}:nfe`] : null).find(Boolean)
+      : pdfsDoCampo(opl.id)(k);
+    if (barradoSemPdf(nf, nfServ, arquivosDaOp)) return;
     const conf = await conferirDataDaNota(datasNota[opl.id]);
     if (!conf) return;
     if (!await confirmar(`Confirmar o faturamento da OP ${opl.opl} com ${descricaoNotas(nf, nfServ).replace(' · ', ' e ')}${detalheRemessas}?${conf.aviso}`)) return;
     setFaturandoId(opl.id);
+    const anexo = await anexarPdfsDasNotas({ ops: [opl], notas: notasInformadas(nf, nfServ), arquivos: arquivosDaOp, usuario: currentUser });
+    if (anexo.erro) {
+      setFaturandoId(null);
+      alert(`${anexo.erro}\n\nA OP ${opl.opl} não foi faturada; a nota digitada continua na tela.`);
+      return;
+    }
     const agora = new Date().toISOString();
     const inicioFiscal = opl.data_liberacao_comercial ? new Date(opl.data_liberacao_comercial) : null;
     const tempoFiscal = inicioFiscal ? horasUteis(inicioFiscal, new Date()) : null;
@@ -354,6 +392,8 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     setNfs(prev => { const n={...prev}; delete n[opl.id]; return n; });
     setNfsServico(prev => { const n={...prev}; delete n[opl.id]; return n; });
     limparDataNota(opl.id);
+    limparPdfs(opl.id);
+    rems.forEach(r => limparPdfs(`rem:${r.id}`));
     setFaturandoId(null);
     fetchAll();
   };
@@ -462,6 +502,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
 
   const aguardando = opls.filter(o => o.status_geral === 'Aguarda Emissao NF');
   const faturados = opls.filter(o => o.status_geral === 'Faturado e Disponivel para Entrega');
+  const pdfsDosFaturados = usePdfsDasNotas(faturados.map(o => String(o.id)));
   const osAguardando = ordensOS.filter(o => o.status === 'Aguardando Emissão NF');
   const osFaturadas  = ordensOS.filter(o => o.status === 'Faturada - Aguardando Entrega');
   const totalPendentes = aguardando.length + osAguardando.length;
@@ -560,12 +601,14 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
               value={nfs[chave] || ''}
               onChange={e => setNfs(prev => ({ ...prev, [chave]: e.target.value }))}
               onKeyDown={e => e.key === 'Enter' && faturarLote({ base, chegaram, faltam })} />
+            <CampoPdfDaNota tipo="nfe" numero={nfs[chave]} arquivo={pdfs[`${chave}:nfe`]} onChange={definirPdf(`${chave}:nfe`)} desativado={faturando} />
           </td>
           <td>
             <input className="acn-input acn-fis-nf" placeholder="NFS-e (serviço)"
               value={nfsServico[chave] || ''}
               onChange={e => setNfsServico(prev => ({ ...prev, [chave]: e.target.value }))}
               onKeyDown={e => e.key === 'Enter' && faturarLote({ base, chegaram, faltam })} />
+            <CampoPdfDaNota tipo="nfse" numero={nfsServico[chave]} arquivo={pdfs[`${chave}:nfse`]} onChange={definirPdf(`${chave}:nfse`)} desativado={faturando} />
           </td>
           <td>
             <CampoDataDaNota valor={datasNota[chave]} onChange={(v: string) => setDatasNota(prev => ({ ...prev, [chave]: v }))}
@@ -678,6 +721,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
         )}
       </div>
       <div className="acn-fis-barra">
+        {podeVerValores(currentUser) && <Botao pequeno icone={mdiPaperclip} onClick={() => setAnexandoPdf({})} title="Para notas já emitidas: anexar o PDF que o Comercial abre pela OP">Anexar PDF de nota emitida</Botao>}
         {podeCorrigirDataDaNota(currentUser) && <Botao pequeno icone={mdiCalendarEditOutline} onClick={() => setCorrigindoData({})}
           title="Procura uma nota já emitida (também as de OP já entregue) e corrige o dia em que ela foi emitida">Corrigir a data de uma nota emitida</Botao>}
       </div>
@@ -746,6 +790,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
                         onChange={e => setNfs(prev => ({...prev,[o.id]:e.target.value}))}
                         onKeyDown={e => e.key === 'Enter' && faturar(o)}
                       />
+                      {!porRem && <CampoPdfDaNota tipo="nfe" numero={nfs[o.id]} arquivo={pdfs[`${o.id}:nfe`]} onChange={definirPdf(`${o.id}:nfe`)} desativado={faturandoId === o.id} />}
                     </td>
                     <td>
                       <input className="acn-input acn-fis-nf"
@@ -754,6 +799,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
                         onChange={e => setNfsServico(prev => ({...prev,[o.id]:e.target.value}))}
                         onKeyDown={e => e.key === 'Enter' && faturar(o)}
                       />
+                      <CampoPdfDaNota tipo="nfse" numero={nfsServico[o.id]} arquivo={pdfs[`${o.id}:nfse`]} onChange={definirPdf(`${o.id}:nfse`)} desativado={faturandoId === o.id} />
                     </td>
                     <td>
                       <CampoDataDaNota valor={datasNota[o.id]} onChange={(v: string) => setDatasNota(prev => ({ ...prev, [o.id]: v }))} onEnter={() => faturar(o)} />
@@ -790,6 +836,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
                                 value={nfsRemessa[r.id] || ''}
                                 onChange={e => setNfsRemessa(prev => ({...prev,[r.id]:e.target.value}))}
                                 onKeyDown={e => e.key === 'Enter' && faturar(o)} />
+                              <CampoPdfDaNota tipo="nfe" numero={nfsRemessa[r.id]} arquivo={pdfs[`rem:${r.id}:nfe`]} onChange={definirPdf(`rem:${r.id}:nfe`)} rotulo={`PDF da NF-e da remessa ${r.numero}`} />
                             </label>
                           )) : (
                             <span className="acn-ajuda">Todas as remessas saem na NF-e informada acima.</span>
@@ -834,6 +881,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
                       {(() => { const rs = remessasPorOp.get(o.id) || [];
                         return rs.length >= 2 && new Set(rs.map(r => r.nf_numero).filter(Boolean)).size > 1
                           ? <div className="acn-nota-mono" data-teste="nf-por-remessa">{rs.map(r => `Remessa ${r.numero}: NF-e ${r.nf_numero || '—'}`).join('\n')}</div> : null; })()}
+                      {!pdfsDosFaturados.erro && <PdfsDaOpFaturada op={o} linhas={pdfsDosFaturados.linhas} currentUser={currentUser} onAnexar={() => setAnexandoPdf({ op: o })} />}
                       {o.observacoes_faturamento && (
                         <div className="acn-nota-mono"><b>NF em lote:</b>{'\n'}{o.observacoes_faturamento}</div>
                       )}
@@ -846,6 +894,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
                         <MenuAcoes rotulo="Mais ações da OP" itens={[
                           { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
                           { rotulo: 'Corrigir a data da nota', icone: mdiCalendarEditOutline, onClick: () => setCorrigindoData({ op: o }), oculto: !podeCorrigirDataDaNota(currentUser) },
+                          { rotulo: 'Anexar PDF da nota', icone: mdiPaperclip, onClick: () => setAnexandoPdf({ op: o }), oculto: !podeVerValores(currentUser) },
                         ]} />
                       </div>
                     </td>
@@ -953,10 +1002,12 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
           <input className="acn-input acn-fis-nf-barra" placeholder="NF-e (material)"
             value={nfLote} onChange={e=>setNfLote(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && faturarSelecionados()} />
+          <CampoPdfDaNota tipo="nfe" numero={nfLote} arquivo={pdfs['barra:nfe']} onChange={definirPdf('barra:nfe')} desativado={faturandoLote} />
           <input className="acn-input acn-fis-nf-barra" placeholder="NFS-e (serviço)"
             title="Nota de serviço — informe uma das duas notas, ou as duas"
             value={nfServicoLote} onChange={e=>setNfServicoLote(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && faturarSelecionados()} />
+          <CampoPdfDaNota tipo="nfse" numero={nfServicoLote} arquivo={pdfs['barra:nfse']} onChange={definirPdf('barra:nfse')} desativado={faturandoLote} />
           <CampoDataDaNota valor={dataNotaLote} onChange={setDataNotaLote} onEnter={faturarSelecionados} />
           <Botao pequeno variante="primario" icone={mdiReceiptTextCheckOutline} disabled={faturandoLote} onClick={faturarSelecionados}>
             {faturandoLote ? 'Faturando...' : `Faturar ${selecionados.size} selecionada${selecionados.size!==1?'s':''}`}
@@ -973,6 +1024,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
       )}
       {modalVer && <OplDetalheModal opl={modalVer} onClose={()=>setModalVer(null)} currentUser={currentUser} />}
       {corrigindoData && <CorrigirDataDaNotaModal currentUser={currentUser} inicial={corrigindoData.op || null} onClose={() => setCorrigindoData(null)} onCorrigida={() => fetchAll(true)} />}
+      {anexandoPdf && <ModalAnexarPdfDaNota currentUser={currentUser} inicial={anexandoPdf.op || null} onClose={() => setAnexandoPdf(null)} onAnexado={pdfsDosFaturados.recarregar} />}
       {modalEquipe && (
         <EquipeDaOpModal opl={modalEquipe} currentUser={currentUser}
           aoFechar={()=>{ setModalEquipe(null); fetchAll(true); }} />

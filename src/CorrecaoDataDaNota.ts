@@ -153,7 +153,7 @@ export function textoDoResultadoCorrecao(r: ResultadoCorrecao, nova: Livre): str
 /** A correção pede atenção: alguma OP falhou, mudou no meio-tempo ou ficou sem histórico (a frase fica vermelha e parada na tela). */
 export const correcaoComProblema = (r: ResultadoCorrecao) => !!r.erro || r.falhas.length > 0 || r.mudaram.length > 0 || r.semHistorico.length > 0;
 
-const COLUNAS = 'id,opl,cliente_nome,numero_nf,numero_nf_servico,data_emissao_nf,status_geral,faturamento_empresa,quantidade';
+const COLUNAS = 'id,opl,cliente_nome,numero_nf,numero_nf_servico,data_emissao_nf,status_geral,faturamento_empresa,faturamento_empresa_servico,quantidade';
 
 /** Tira do texto digitado o que tem sentido de comando no filtro do banco (vírgula, parênteses, aspas, curinga). */
 export const textoDeBuscaSeguro = (t: unknown): string => String(t ?? '').replace(/[,()"'*%\\]/g, ' ').replace(/\s+/g, ' ').trim();
