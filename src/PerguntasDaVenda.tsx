@@ -67,7 +67,7 @@ export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteM
   // o que a própria venda responde, pela combinação de itens
   const auto = respostasAutomaticas(perguntas, ids);
 
-  const respostasDe = (un: number) => ({ ...auto, ...(respostas?.[un] || respostas?.[0] || {}) });
+  const respostasDe = (un: number) => podarRespostas(perguntas, { ...auto, ...(respostas?.[un] || respostas?.[0] || {}) } as Record<string, string>);
   const responder = (un: number, perguntaId: string, opcaoId: unknown) => {
     const base = { ...(respostas?.[un] || (un > 0 ? respostas?.[0] : {}) || {}) };
     base[perguntaId] = opcaoId;
@@ -232,7 +232,8 @@ export async function gravarConfiguracaoDaOp({ opl, respostas, currentUser }: { 
 
     const semConjunto = ids.filter(id => !conj.some(c => c.id === id));
     const perguntas = await perguntasDaVenda(semConjunto, ids, await tipoDoVeiculo(opl.veiculo_id));   // já sem as que a condição de itens vendidos juntos e a de tipo de veículo descartam
-    const todas = { ...respostasAutomaticas(perguntas, ids), ...(respostas || {}) };
+    // podadas: resposta de pergunta-filha cuja resposta-mãe foi trocada não é gravada
+    const todas = podarRespostas(perguntas, { ...respostasAutomaticas(perguntas, ids), ...(respostas || {}) } as Record<string, string>);
 
     const registros = perguntas
       .filter(p => todas[p.id])

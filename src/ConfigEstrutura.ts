@@ -28,6 +28,7 @@ import type { OpcaoE, PerguntaE, RegraE, MaterialE, ItemE } from './EstruturaDom
 import { logChange } from './AuditSystem';
 import { lerPaginado } from './LerPaginado';
 import { normalizarBusca } from './SearchUtils';
+import { perguntasEmOrdemDeArvore } from './PerguntasEmArvore';
 import type { UsuarioLogado } from './UsuarioLogado';
 
 const num = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
@@ -101,7 +102,7 @@ export async function perguntasDaOp() {
  */
 export async function perguntasDaVenda(itemIds: string[], vendidosIds: string[] | null = null, veiculoTipo: string | null = null) {
   const [daOp, dosItens] = await Promise.all([perguntasDaOp(), perguntasDeVariosItens(itemIds)]);
-  const todas = [...daOp, ...dosItens];
+  const todas = perguntasEmOrdemDeArvore([...daOp, ...dosItens]);   // a pergunta que abre depois de uma resposta fica logo abaixo dela (07/12/2026)
   if (!vendidosIds) return todas;
   const vendidos = new Set(vendidosIds.filter(Boolean).map(String));
   return todas.filter(p => perguntaCabeNaVenda(p, vendidos, veiculoTipo));
