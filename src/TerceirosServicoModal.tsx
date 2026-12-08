@@ -22,6 +22,7 @@ import { itensDoMenu, movimentosEmComum, opcoesDePrestador, resumoDosServicos, e
 import { SelosDoServico, diaCompleto, momentoBR, textoDoDia } from './TerceirosPecas';
 import { CaixaDoPagamento } from './TerceirosPagamentoTela';
 import { CaixaDaSaida } from './TerceirosVistoriaTela';
+import { LOCAIS_DO_SERVICO, rotuloDoOnde } from './TerceirosModelo';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ServicoDeTerceiro, MovimentoDoServico, SituacaoDoServico, AnexoDoServico, FormDoPedido } from './TerceirosFluxo';
 import type { TipoDeServico, PrestadorDeTerceiros } from './TerceirosModelo';
@@ -36,7 +37,6 @@ const ROTULO_NO_HISTORICO: Record<string, string> = {
   em_ordem: 'Entrou numa ordem de serviço', saiu_da_ordem: 'Saiu da ordem de serviço', ordem_enviada: 'Peças enviadas ao prestador',
   pagamento_pedido: 'Pagamento pedido ao Financeiro', vistoria_ligada: 'Ligado a uma saída da vistoria', vistoria_desligada: 'Desligado da saída da vistoria',
 };
-const ROTULO_DO_LOCAL: Record<string, string> = { fabrica: 'Na fábrica', prestador: 'No prestador' };
 const MAXIMO_DE_ANEXOS_NO_SERVICO = 30;   // o limite do banco (terceiros_limpar_anexos)
 
 const numeroParaTexto = (v: unknown): string => (v == null || v === '' ? '' : String(v).replace('.', ','));
@@ -226,7 +226,7 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
                     ? <>{prestador.nome}{prestador.telefone && <span className="acn-fraco"> · {prestador.telefone}</span>}</>
                     : <span className="acn-terc-sem">Ainda não definido</span>}
                 </Item>
-                <Item rotulo="Onde é feito">{s.onde ? ROTULO_DO_LOCAL[s.onde] || s.onde : <span className="acn-fraco">A definir</span>}</Item>
+                <Item rotulo="Onde é feito">{s.onde ? rotuloDoOnde(s.onde) : <span className="acn-fraco">A definir</span>}</Item>
                 <Item rotulo={s.status === 'agendado' ? 'Dia marcado' : s.status === 'realizado' ? 'Feito em' : s.status === 'cancelado' ? 'Cancelado' : 'Dia desejado'}>
                   {s.status === 'agendado' && <>{diaCompleto(s.data_agendada)} · {rotuloDoPeriodo(s.periodo).toLowerCase()}{s.data_desejada && <div className="acn-fraco">Desejado para {diaCompleto(s.data_desejada)}</div>}</>}
                   {s.status === 'realizado' && <>{diaCompleto(s.data_realizada)}{s.conferido_por && <div className="acn-fraco">Conferido por {s.conferido_por}{s.conferido_em ? ` em ${momentoBR(s.conferido_em)}` : ''}</div>}</>}
@@ -339,13 +339,12 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
           ) : (
             <div className="acn-terc-grade">
               <div className="acn-terc-campo acn-terc-largo"><label className="acn-label" htmlFor="terc-e-desc">O que precisa ser feito *</label>
-                <textarea id="terc-e-desc" className="acn-input" rows={3} value={form.descricao} onChange={e => set('descricao', e.target.value)} autoFocus />
+                <textarea id="terc-e-desc" className="acn-input" rows={7}value={form.descricao} onChange={e => set('descricao', e.target.value)} autoFocus />
               </div>
               <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-e-onde">Onde é feito</label>
                 <select id="terc-e-onde" className="acn-input" value={form.onde} onChange={e => set('onde', e.target.value)}>
                   <option value="">A definir</option>
-                  <option value="fabrica">Na fábrica</option>
-                  <option value="prestador">No prestador</option>
+                  {LOCAIS_DO_SERVICO.map(l => <option key={l.id} value={l.id}>{l.rotulo}</option>)}
                 </select>
               </div>
               <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-e-prest">Prestador</label>
@@ -534,8 +533,7 @@ export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPres
                 <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-g-onde">Onde é feito</label>
                   <select id="terc-g-onde" className="acn-input" value={aj.onde} onChange={e => setCampo('onde', e.target.value)}>
                     <option value="">Não mexer</option>
-                    <option value="fabrica">Na fábrica</option>
-                    <option value="prestador">No prestador</option>
+                    {LOCAIS_DO_SERVICO.map(l => <option key={l.id} value={l.id}>{l.rotulo}</option>)}
                   </select>
                 </div>
                 <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-g-data">Dia desejado</label>

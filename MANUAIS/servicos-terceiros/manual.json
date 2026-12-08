@@ -6,6 +6,7 @@
   "ordem": 3,
   "atualizadoEm": "2026-12-08",
   "mudancas": [
+    { "data": "2026-12-08", "texto": "Onde é feito ganhou a opção No cliente (no pedido, na edição e no cadastro do tipo). A janela Pedir serviço de terceiro aberta de dentro da OP, da OS, do Almoxarifado, da Engenharia ou da Serralheria deixou de sair estreita e com o texto cortado, e o campo da descrição ficou maior." },
     { "data": "2026-12-08", "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova." },
     { "data": "2026-12-04", "texto": "No quadro Pagamentos de terceiros do Financeiro, programar e pagar passaram a pedir a empresa que paga (ACN ou DETECH); o cartão mostra o selo da empresa e o quadro tem o filtro Todas, ACN, DETECH. Nada muda para quem pede o pagamento." },
     { "data": "2026-12-02", "texto": "Permissões finas: em Admin → Usuários, o Admin pode dar a cada pessoa, uma por uma, agendar, dar como realizado, cancelar, alterar dados, pedir pagamento, ligar a saída da vistoria, mexer na ordem em lote, cadastrar prestadores, cadastrar tipos e editar o modelo do contrato. Valem para qualquer serviço e só somam ao que a pessoa já podia. Nova tabela na seção Quem pode o quê; sem fotos novas." },

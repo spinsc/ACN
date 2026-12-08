@@ -13,7 +13,9 @@ import { ModalPrestador } from './TerceirosPrestadores';
 import { opcoesDePrestador } from './TerceirosAcoes';
 import { podeGerirPrestadoresDeTerceiros } from './utils/permissoes';
 import { FORM_PEDIDO_VAZIO, ROTULO_DA_LIGACAO, erroDoPedido, pecasParaGravar, valorDigitadoOuNulo, veValores, rotuloDasPecas } from './TerceirosFluxo';
-import { lerTipos, lerPrestadores } from './TerceirosModelo';
+import { lerTipos, lerPrestadores, LOCAIS_DO_SERVICO } from './TerceirosModelo';
+// a janela abre de fora da tela de Serviços de terceiros (OP, OS, Almoxarifado…): o desenho dela vem junto, senão sai estreita e com o texto cortado (08/12/2026)
+import './terceiros.css';
 import type { UsuarioLogado } from './UsuarioLogado';
 import {
   pedirServicos, enviarAnexos, retirarArquivosSoltos, novaPastaDeAnexos, lerUnidadesDaOp, lerServicosAbertosDasLigacoes, auditarPedido,
@@ -170,12 +172,11 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
               <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-s-onde">Onde é feito</label>
                 <select id="terc-s-onde" className="acn-input" value={form.onde} onChange={e => set('onde', e.target.value)}>
                   <option value="">A definir</option>
-                  <option value="fabrica">Na fábrica</option>
-                  <option value="prestador">No prestador</option>
+                  {LOCAIS_DO_SERVICO.map(l => <option key={l.id} value={l.id}>{l.rotulo}</option>)}
                 </select>
               </div>
               <div className="acn-terc-campo acn-terc-largo"><label className="acn-label" htmlFor="terc-s-desc">O que precisa ser feito *</label>
-                <textarea id="terc-s-desc" className="acn-input" rows={3} value={form.descricao} onChange={e => set('descricao', e.target.value)}
+                <textarea id="terc-s-desc" className="acn-input" rows={7}value={form.descricao} onChange={e => set('descricao', e.target.value)}
                   placeholder={tipo ? `Descreva o serviço de ${tipo.nome.toLowerCase()}: o que, onde no carro, cor ou medida, o que o prestador precisa saber` : 'Descreva o serviço'} />
               </div>
 

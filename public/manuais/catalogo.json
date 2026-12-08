@@ -131,6 +131,10 @@
     "mudancas": [
       {
         "data": "2026-12-08",
+        "texto": "Onde é feito ganhou a opção No cliente (no pedido, na edição e no cadastro do tipo). A janela Pedir serviço de terceiro aberta de dentro da OP, da OS, do Almoxarifado, da Engenharia ou da Serralheria deixou de sair estreita e com o texto cortado, e o campo da descrição ficou maior."
+      },
+      {
+        "data": "2026-12-08",
         "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova."
       },
       {

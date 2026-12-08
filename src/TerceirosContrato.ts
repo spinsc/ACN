@@ -65,6 +65,7 @@ export const distintos = (l: (string | null | undefined)[]): string[] => [...new
 function linhaDoOnde(servicos: ServicoDeTerceiro[]): string {
   const ondes = distintos(servicos.map(s => s.onde));
   if (ondes.length !== 1) return emBranco();
+  if (ondes[0] === 'cliente') return 'Nas instalações do cliente da CONTRATANTE';
   return ondes[0] === 'fabrica' ? 'Nas instalações da CONTRATANTE' : 'Nas instalações do PRESTADOR';
 }
 

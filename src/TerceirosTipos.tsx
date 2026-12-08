@@ -8,7 +8,7 @@ import { confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
 import type { UsuarioLogado } from './UsuarioLogado';
 import {
-  OPCOES_QUEM_MARCA_DATA, formDoTipo, salvarTipo, mudarAtivoDoTipo, rotuloDeQuemMarca, rotuloDoOnde,
+  OPCOES_QUEM_MARCA_DATA, formDoTipo, salvarTipo, mudarAtivoDoTipo, rotuloDeQuemMarca, rotuloDoOnde, LOCAIS_DO_SERVICO,
 } from './TerceirosModelo';
 import type { Livre } from './LivreTipos';
 import type { TipoDeServico } from './TerceirosModelo';
@@ -61,10 +61,9 @@ export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }
             <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-t-onde">Onde costuma ser feito</label>
               <select id="terc-t-onde" className="acn-input" value={form.onde_padrao} onChange={e => set('onde_padrao', e.target.value)}>
                 <option value="">Cada pedido escolhe</option>
-                <option value="fabrica">Na fábrica</option>
-                <option value="prestador">No prestador</option>
+                {LOCAIS_DO_SERVICO.map(l => <option key={l.id} value={l.id}>{l.rotulo}</option>)}
               </select>
-              <p className="acn-terc-dica">Na fábrica: o prestador vem até aqui. No prestador: o carro ou a peça vai até lá.</p></div>
+              <p className="acn-terc-dica">Na fábrica: o prestador vem até aqui. No prestador: o carro ou a peça vai até lá. No cliente: o prestador faz onde o cliente está.</p></div>
             <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-t-ordem">Posição na lista</label>
               <input id="terc-t-ordem" className="acn-input" inputMode="numeric" value={form.ordem} onChange={e => set('ordem', e.target.value.replace(/\D/g, '').slice(0, 4))} />
               <p className="acn-terc-dica">Quanto menor o número, mais acima o tipo aparece.</p></div>

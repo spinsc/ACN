@@ -15,7 +15,7 @@ import { soDigitos, formatarDocumento } from './ComprasFornecedores';
 export { formatarDocumento };
 
 export type QuemMarcaData = 'solicitante' | 'adaptacao';
-export type OndeSeFaz = 'fabrica' | 'prestador';
+export type OndeSeFaz = 'fabrica' | 'prestador' | 'cliente';
 
 export type TipoDeServico = {
   id: string; nome: string; nome_norm: string; quem_marca_data: QuemMarcaData; onde_padrao: OndeSeFaz | null;
@@ -42,7 +42,13 @@ export const OPCOES_QUEM_MARCA_DATA: { id: QuemMarcaData; rotulo: string; explic
 ];
 
 export const rotuloDeQuemMarca = (q: QuemMarcaData | null | undefined): string => (q === 'adaptacao' ? 'A Adaptação' : 'Quem pediu');
-export const rotuloDoOnde = (onde: OndeSeFaz | null | undefined): string => (onde === 'fabrica' ? 'Na fábrica' : onde === 'prestador' ? 'No prestador' : 'Cada pedido escolhe');
+// os locais onde o serviço pode ser feito ("No cliente" entrou em 08/12/2026); local novo entra aqui e nas travas do banco (terceiros_local_no_cliente.sql)
+export const LOCAIS_DO_SERVICO: { id: OndeSeFaz; rotulo: string }[] = [
+  { id: 'fabrica', rotulo: 'Na fábrica' },
+  { id: 'prestador', rotulo: 'No prestador' },
+  { id: 'cliente', rotulo: 'No cliente' },
+];
+export const rotuloDoOnde = (onde: OndeSeFaz | null | undefined): string => LOCAIS_DO_SERVICO.find(l => l.id === onde)?.rotulo || 'Cada pedido escolhe';
 
 // ═══ PRESTADORES ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 

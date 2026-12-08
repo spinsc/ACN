@@ -43,7 +43,7 @@ Na lista, **Editar** (lápis) muda os dados e **Desativar** tira o prestador das
 
 Gerentes e Admin podem marcar a data em qualquer caso.
 
-4. Em **Onde costuma ser feito**, escolha **Na fábrica** (o prestador vem até aqui), **No prestador** (o carro ou a peça vai até lá) ou **Cada pedido escolhe**.
+4. Em **Onde costuma ser feito**, escolha **Na fábrica** (o prestador vem até aqui), **No prestador** (o carro ou a peça vai até lá), **No cliente** (o prestador faz onde o cliente está) ou **Cada pedido escolhe**.
 5. A **Posição na lista** define a ordem (número menor fica mais acima).
 6. Marque **Usa ordem de serviço em lote** só nos serviços em que vários carros ou peças vão juntos numa ordem assinada (a **pintura eletrostática**). Os serviços deste tipo passam a aparecer na aba **Ordens de pintura**.
 7. Clique em **Cadastrar** ou **Salvar**.

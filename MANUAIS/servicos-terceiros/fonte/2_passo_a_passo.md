@@ -22,7 +22,7 @@
 **Passo a passo**
 
 1. Clique no botão de pedir. A janela **Pedir serviço de terceiro** abre.
-2. Escolha o **Tipo de serviço \*** (Película, Lavagem, Corte e dobra…). Em **Onde é feito** diga se é **Na fábrica** ou **No prestador** (ou deixe em **A definir**).
+2. Escolha o **Tipo de serviço \*** (Película, Lavagem, Corte e dobra…). Em **Onde é feito** diga se é **Na fábrica**, **No prestador** ou **No cliente** (ou deixe em **A definir**).
 3. Escreva **O que precisa ser feito \*** (pelo menos 3 letras).
 4. Em **Ligado a**, escolha a **OP** ou a **OS** a que o serviço pertence. É opcional: o serviço pode ser **avulso**. Quando o pedido vem de uma OP (ou de uma OS), a ligação já vem preenchida e travada.
 5. Se a OP é de uma venda com vários carros, a janela mostra **Carros que levam o serviço**, com **Marcar todos** e **Desmarcar todos**: marque quais recebem o serviço (**até 100 de uma vez**).
