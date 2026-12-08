@@ -19,6 +19,8 @@ import KanbanColuna from './KanbanColuna';
 import { combinaBusca } from './SearchUtils';
 import { pedidoCombinaComBusca, ordenarPedidos, ordensDisponiveis, type OrdemDeCompras } from './ComprasBuscaOrdem';
 import { situacaoDaDivisao, renumerarVencedoras, dividirPedido, listaAlteradaDepoisDeCotar } from './DivisaoDoPedido';
+import { valorDaFatia, trocarVencedoras, donosDosItens } from './ComparativoDeCotacoes';
+import ComparativoDeCotacoesTela from './ComparativoDeCotacoesTela';
 import { useCelular, SeletorEtapas, etapaInicial } from './Celular';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { Botao, MenuAcoes, Selo, Faixa, Chips, Abas, SelectBusca, type Familia } from './Interface';
@@ -32,7 +34,7 @@ import Icone from './Icone';
 import { mdiClose, mdiPencilOutline, mdiUndoVariant, mdiCloseCircleOutline, mdiRestore, mdiArrowRight, mdiCartOutline, mdiTableLarge, mdiViewColumnOutline,
   mdiCogOutline, mdiFactory, mdiAccountOutline, mdiClipboardTextOutline, mdiMagnify, mdiLinkVariant, mdiForumOutline, mdiCommentTextOutline,
   mdiPrinterOutline, mdiPlay, mdiTagOutline, mdiLockOutline, mdiCartCheck, mdiPackageVariantClosed, mdiEarth, mdiAlertOutline, mdiCheck,
-  mdiChevronUp, mdiChevronDown, mdiPlus, mdiContentSaveOutline, mdiOfficeBuildingOutline, mdiCalendarOutline, mdiBullseyeArrow,
+  mdiScaleBalance, mdiChevronUp, mdiChevronDown, mdiPlus, mdiContentSaveOutline, mdiOfficeBuildingOutline, mdiCalendarOutline, mdiBullseyeArrow,
   mdiTrashCanOutline, mdiPaperclip, mdiTrophyOutline, mdiClockOutline, mdiCheckCircleOutline, mdiCameraOutline, mdiLink } from '@mdi/js';
 import { ModalReceberPedido } from './LogisticaTab';
 import { type Entrega, type DataDeFornecedor, entregasDoPedido, lerEntregas, gravarEntregas, salvarDatasDasEntregas, dataMaisProxima, temEntrega, abertasDoPedido, dataBr as diaBr } from './ComprasEntregas';
@@ -78,14 +80,6 @@ const itensNumerados = (p: { itens?: unknown } | null | undefined): ItemNumerado
 const ehDemandaDeVariosItens = (p: { itens?: unknown } | null | undefined) => itensNumerados(p).length > 1;
 const vencedorasDoPedido = (p: { vencedoras?: unknown } | null | undefined): VencedoraDoPedido[] => Array.isArray(p?.vencedoras) ? p.vencedoras : [];
 const ehVencedora = (p: { vencedora_id?: unknown; vencedoras?: unknown } | null | undefined, cotacaoId: string) => p?.vencedora_id === cotacaoId || vencedorasDoPedido(p).some((v) => v.cotacao_id === cotacaoId);
-
-// Fatia de uma cotação que vence só parte dos itens: frete, serviços, taxas e desconto entram na mesma proporção dos itens.
-function valorDaFatia(valor: unknown, itensCot: ItemCotado[], indices: number[]) {
-  const sub = (arr: ItemCotado[]) => arr.reduce((s, i) => s + (Number(i.valor_unitario) || 0) * (Number(i.quantidade) || 0), 0);
-  const total = sub(itensCot);
-  if (!total || indices.length === itensCot.length) return Number(valor);
-  return Number((Number(valor) * sub(itensCot.filter((i) => indices.includes(i.indice))) / total).toFixed(2));
-}
 
 function novoFormCotacao(p: { quantidade?: unknown; itens?: unknown } | null | undefined): FormDaCotacao {
   const base: FormDaCotacao = { ...VAZIO_COTACAO, quantidade: String(p?.quantidade || 1) };
@@ -1154,6 +1148,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   const [modalConfirmarSenha, setModalConfirmarSenha] = useState<CotacaoDoPedido | null>(null); // cotação sendo aprovada
   // 19/10/2026: quem aprova escolhe, entre os itens da cotação, quais ela vence (o resto pode vencer em outra cotação, mais barata)
   const [itensEscolhidos, setItensEscolhidos] = useState<number[]>([]);
+  const [comparando, setComparando] = useState(false);   // quadro itens × cotações, por cima da mesa (08/12/2026)
   // "Aprovar e separar o resto" (30/10/2026): o botão liga a marca e chama a mesma confirmação da senha
   const separarOrestoRef = useRef(false);
   const [senhaConfirmacao, setSenhaConfirmacao] = useState('');
@@ -1590,6 +1585,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     // a trazia para um estado em que a janela abria e não aparecia. Com o endereço de um pedido na barra a troca de aba não escreve nada (a janela está por cima), e o Voltar volta à aba de antes.
     setSecao('pedidos');
     setModalCotacoes(p);
+    setComparando(false);
     setNovaCotacao(novoFormCotacao(p));
     setNovoAnexoCotacao(null);
     setVencedoraId(p.vencedora_id || null);
@@ -2155,7 +2151,9 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     if (Array.isArray(cotacao.itens) && cotacao.itens.length && ehDemandaDeVariosItens(modalCotacoes)) {
       const dela = vencedoras.find((v) => v.cotacao_id === cotacao.id);
       const deOutras = new Set(vencedoras.filter((v) => v.cotacao_id !== cotacao.id).flatMap((v) => v.itens));
-      setItensEscolhidos(dela ? dela.itens : (cotacao.itens ?? []).map((i) => i.indice).filter((ix) => !deOutras.has(ix)));
+      const todos = (cotacao.itens ?? []).map((i) => i.indice);
+      const livres = todos.filter((ix) => !deOutras.has(ix));
+      setItensEscolhidos(dela ? dela.itens : livres.length ? livres : todos);
     }
     setModalConfirmarSenha(cotacao);
     setSenhaConfirmacao('');
@@ -2207,10 +2205,13 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       if (!indices.length) { setVerificandoSenha(false); setErroSenha('Marque pelo menos um item que esta cotação vence.'); return; }
       // cotação que vence só parte dos itens: o valor é a fatia dela, e frete, serviços, taxas e desconto vão na mesma proporção
       const valorDaParte = valorDaFatia(cotacao.valor, cotacao.itens ?? [], indices);
-      const conflito = atuais.find((v) => v.cotacao_id !== cotacao.id && v.itens.some((ix) => indices.includes(ix)));
-      if (conflito) { setVerificandoSenha(false); setErroSenha(`Alguns destes itens já foram escolhidos na cotação de ${conflito.fornecedor}. Desfaça aquela escolha primeiro.`); return; }
-      listaVencedoras = [...atuais.filter((v) => v.cotacao_id !== cotacao.id),
-        { cotacao_id: cotacao.id, fornecedor: cotacao.fornecedor_nome, valor: valorDaParte, itens: indices }];
+      // 08/12/2026 (relato do diretor, PC-00242): item que já era de outra cotação TROCA para esta. Só vale se a mesa ainda é a que a janela mostrou.
+      if (donosDosItens(atuais, indices) !== donosDosItens(vencedoras, indices)) { setVerificandoSenha(false); setErroSenha('A escolha destes itens mudou enquanto a janela estava aberta. Feche a Mesa, abra de novo e confira.'); return; }
+      const troca = trocarVencedoras(atuais, cotacoes, { cotacao_id: cotacao.id, fornecedor: cotacao.fornecedor_nome, valor: valorDaParte, itens: indices });
+      if (troca.erro !== undefined) { setVerificandoSenha(false); setErroSenha(troca.erro); return; }
+      if (troca.sairam.length && vencedoraId) { setVerificandoSenha(false); setErroSenha('A compra já foi enviada para aprovação. Para trocar, volte a demanda para "Em Andamento".'); return; }
+      listaVencedoras = troca.lista;
+      const textoDaTroca = troca.sairam.map((x) => `${x.quantos} item(ns) saíram da cotação de ${x.fornecedor}`).join('; ');
       const cobertos = new Set(listaVencedoras.flatMap((v) => v.itens));
       faltamItens = itensNumerados(modalCotacoes).some((i) => !cobertos.has(i.indice));
       // 30/10/2026 (pedido do usuário): o item sem cotação não trava os que têm — vira um pedido novo (PC-00123-B) e o original segue só com o que tem cotação.
@@ -2229,7 +2230,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
         const { error: erroLista } = await supabase.from('pcp_pedidos_compra').update({ vencedoras: listaVencedoras }).eq('id', modalCotacoes.id);
         setVerificandoSenha(false);
         if (erroLista) { setErroSenha('Erro: ' + erroLista.message); return; }
-        await registrarHistorico(modalCotacoes.id, { tipo: 'escolha_cotacao', motivo: `Cotação de ${cotacao.fornecedor_nome} escolhida para ${indices.length} item(ns). Faltam itens sem vencedora.` }, currentUser);
+        await registrarHistorico(modalCotacoes.id, { tipo: 'escolha_cotacao', motivo: `Cotação de ${cotacao.fornecedor_nome} escolhida para ${indices.length} item(ns).${textoDaTroca ? ` Troca: ${textoDaTroca}.` : ''} Faltam itens sem vencedora.` }, currentUser);
         setModalConfirmarSenha(null);
         const atualizado = { ...modalCotacoes, vencedoras: listaVencedoras };
         setModalCotacoes(atualizado);
@@ -2237,6 +2238,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
         load();
         return;
       }
+      if (textoDaTroca) await registrarHistorico(modalCotacoes.id, { tipo: 'escolha_cotacao', motivo: `Cotação de ${cotacao.fornecedor_nome} escolhida para ${indices.length} item(ns). Troca: ${textoDaTroca}.` }, currentUser);
     }
     const mesmaVencedora = pedidoVenc?.vencedora_id === cotacao.id
       || (porItens && !!pedidoVenc?.vencedora_id && vencedorasDoPedido(pedidoVenc).some((v) => v.cotacao_id === cotacao.id));
@@ -3019,6 +3021,9 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
             <div className="acn-modal-corpo acn-form-cheio">
               <QuadroDaSolicitacao p={modalCotacoes} canVerValor={canVerValor} currentUser={currentUser} />
               <div className="acn-ajuda">Recomendado 3 cotações, mas pode aprovar com menos quando não houver 3 fornecedores disponíveis.</div>
+              {cotacoes.length > 1 && (
+                <Botao variante="secundario" icone={mdiScaleBalance} className="acn-cmp-largo" onClick={() => setComparando(true)}>Comparar preços item a item</Botao>
+              )}
 
               {erroMesa && (
                 <Faixa tom="erro" acao={<Botao pequeno onClick={() => abrirModalCotacoes(modalCotacoes)}>Tentar de novo</Botao>}>
@@ -3225,6 +3230,14 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
         </div>
       )}
 
+      {comparando && modalCotacoes && (
+        <ComparativoDeCotacoesTela numero={modalCotacoes.numero_pedido || ''} cotacoes={cotacoes} vencedoras={vencedoras} vencedoraId={vencedoraId}
+          itens={ehDemandaDeVariosItens(modalCotacoes)
+            ? itensNumerados(modalCotacoes).map((i) => ({ indice: i.indice, nome: String(i.nome), quantidade: Number(i.quantidade) || 1 }))
+            : [{ indice: 0, nome: itensNumerados(modalCotacoes)[0]?.nome || nomeDoPedido(modalCotacoes) || 'Pedido', quantidade: Number(modalCotacoes.quantidade) || 1 }]}
+          onFechar={() => setComparando(false)} />
+      )}
+
       {/* MODAL CONFIRMAR SENHA — reconfirma identidade antes de aprovar uma cotação */}
       {modalConfirmarSenha && (
         <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModalConfirmarSenha(null);}}>
@@ -3242,12 +3255,14 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                   <label className="acn-label">Itens que esta cotação vence</label>
                   {modalConfirmarSenha.itens.map((i) => {
                     const outra = vencedoras.find((v) => v.cotacao_id !== modalConfirmarSenha.id && v.itens.includes(i.indice));
+                    const precoNa = (cotacaoId: string, indice: number) => { const p = cotacoes.find((c) => c.id === cotacaoId)?.itens?.find((x) => x.indice === indice)?.valor_unitario; return p ? ` a ${moedaBr(p)}` : ''; };
                     return (
                       <div key={i.indice} className="acn-ajuda">
                         <label>
-                          <input type="checkbox" checked={itensEscolhidos.includes(i.indice)} disabled={!!outra || !!vencedoraId}
-                            onChange={e=>setItensEscolhidos(prev => e.target.checked ? [...prev, i.indice] : prev.filter(x => x !== i.indice))} />
-                          {' '}{i.nome} — {moedaBr(i.valor_unitario)} × {i.quantidade}{outra ? ` (já é de ${outra.fornecedor})` : ''}
+                          <input type="checkbox" checked={itensEscolhidos.includes(i.indice)} disabled={!!vencedoraId}
+                            onChange={e=>{ setErroSenha(''); setItensEscolhidos(prev => e.target.checked ? [...prev, i.indice] : prev.filter(x => x !== i.indice)); }} />
+                          {' '}{i.nome} — {moedaBr(i.valor_unitario)} × {i.quantidade}
+                          {outra && <span className="acn-txt-info"> · hoje com {outra.fornecedor}{precoNa(outra.cotacao_id, i.indice)}{vencedoraId ? '' : ': marcado, passa para esta cotação'}</span>}
                         </label>
                       </div>
                     );

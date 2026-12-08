@@ -39,6 +39,8 @@ function ehPlanilha(tabela: HTMLTableElement): boolean {
 
 function marcarTabela(tabela: HTMLTableElement) {
   if (tabela.closest('.acn-main-tv')) return;
+  // quadro que cuida do próprio layout no celular (comparativo de cotações, 08/12/2026: virar cartões desfaz a comparação lado a lado)
+  if (tabela.classList.contains('acn-tab-livre')) return;
   const rotulos = rotulosDaTabela(tabela);
   // sem cabeçalho (tabelas "campo: valor") ou só 1-2 colunas: já cabem, ficam como estão
   if (!rotulos || rotulos.length < 3) return;
