@@ -16,28 +16,35 @@
 import { bancoCompras as supabase } from './banco';
 import type { Livre } from './LivreTipos';
 
-/** Administradores que acompanham todas as adaptações. Por nome porque é como
- *  o usuário os identifica; a resolução para id é feita no banco. */
-export const ADMINS_NOTIFICADOS = ['LUCIANO SPINELLI', 'RAFAEL NUNES', 'MATHEUS SPINELLI', 'RAPHAEL WEBER MELLO'];
+/** Administradores que acompanham todas as adaptações, pelo ID do usuário (08/12/2026).
+ *  A lista era por nome e deixava de achar a pessoa, sem avisar, quando o nome mudava no Admin. */
+export const ADMINS_NOTIFICADOS = [
+  'e6c810ee-88b1-456a-86ff-b5aa55df9d23', // Luciano Spinelli
+  '1e1e5781-47fd-49e5-9f4e-b757237fe89c', // Rafael Nunes
+  '7484361a-59db-493e-b670-160ec272a784', // Matheus Spinelli
+  '1c18b39b-7ec9-444d-8a2b-bf1f9e1bfbbd', // Raphael Weber
+];
 
 type Alvo = { id: string; nome: string; papel: string };
 
-/** Resolve nomes/e-mails soltos (é assim que a OP guarda) para usuários reais. */
-async function resolverUsuarios(nomes: string[], emails: string[]): Promise<Map<string, { id: string; nome: string }>> {
+/** Resolve nomes/e-mails soltos (é assim que a OP guarda) e IDs para usuários reais. */
+async function resolverUsuarios(nomes: string[], emails: string[], ids: string[]): Promise<Map<string, { id: string; nome: string }>> {
   const mapa = new Map<string, { id: string; nome: string }>();
   const nomesLimpos  = [...new Set(nomes.filter(Boolean).map(n => String(n).trim()))];
   const emailsLimpos = [...new Set(emails.filter(Boolean).map(e => String(e).trim().toLowerCase()))];
-  if (!nomesLimpos.length && !emailsLimpos.length) return mapa;
+  if (!nomesLimpos.length && !emailsLimpos.length && !ids.length) return mapa;
 
   // any[] e nao Promise<any>[]: o builder do supabase-js e thenable, mas
   // nao e uma Promise (nao tem catch/finally), e o tsc reclama.
   const buscas: Livre[] = [];
   if (nomesLimpos.length)  buscas.push(supabase.from('auth_usuarios').select('id,nome,email').in('nome', nomesLimpos));
   if (emailsLimpos.length) buscas.push(supabase.from('auth_usuarios').select('id,nome,email').in('email', emailsLimpos));
+  if (ids.length)          buscas.push(supabase.from('auth_usuarios').select('id,nome,email').in('id', ids));
   const resultados = await Promise.all(buscas);
 
   for (const r of resultados) {
     for (const u of (r?.data || [])) {
+      if (u?.id)    mapa.set(String(u.id), { id: String(u.id), nome: u.nome });
       if (u?.nome)  mapa.set(String(u.nome).trim(), { id: String(u.id), nome: u.nome });
       if (u?.email) mapa.set(String(u.email).trim().toLowerCase(), { id: String(u.id), nome: u.nome });
     }
@@ -77,9 +84,9 @@ export async function notificarEnvolvidosOp(opts: {
     if (['Faturado', 'Cancelado'].includes(op.status_geral!)) return 0;
 
     const porNome  = [op.criado_por_nome, op.responsavel_engenharia, op.usuario_liberacao_engenharia,
-                      op.responsavel_comercial, op.vendedor, ...ADMINS_NOTIFICADOS];
+                      op.responsavel_comercial, op.vendedor];
     const porEmail = [op.criado_por];
-    const mapa = await resolverUsuarios(porNome as string[], porEmail as string[]);
+    const mapa = await resolverUsuarios(porNome as string[], porEmail as string[], ADMINS_NOTIFICADOS);
 
     const papel = (chave: unknown, papelNome: string): Alvo | null => {
       if (!chave) return null;
