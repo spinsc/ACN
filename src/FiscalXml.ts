@@ -89,14 +89,28 @@ export type Evento = { tipo: 'evento'; arquivo: string; chave: string; tpEvento:
 export type Inutilizacao = { tipo: 'inutilizacao'; arquivo: string; cnpj: string; serie: string; modelo: string; de: number; ate: number; ano: string; cStat: string };
 export type Arquivo = Nota | Evento | Inutilizacao | { tipo: 'outro'; arquivo: string; motivo: string };
 
-function lerItem(det: No): ItemDaNota {
+/**
+ * 08/12/2026: há XML que não é o original assinado, e sim uma cópia remontada (as notas de novembro vieram assim): nela o número do item é um ELEMENTO (`<det><nItem>1</nItem>`),
+ * não o atributo (`<det nItem="1">`). Lendo só o atributo todo item saía com 0 e o banco recusava a nota por item repetido. E o texto vem escapado duas vezes ("&amp;amp;"),
+ * por isso nomes e descrições passam por mais uma leitura.
+ */
+const limpar = (s: string) => (s.includes('&') ? decodificar(s) : s);
+
+/** O número de cada item, como o arquivo diz (atributo ou elemento). Se algum faltar ou se repetir, vale a ORDEM em que aparecem: dois itens nunca ficam com o mesmo número. */
+function numerosDosItens(dets: No[]): number[] {
+  const ditos = dets.map(d => Number(d.attrs.nItem || texto(d, 'nItem')));
+  const servem = ditos.every(n => Number.isInteger(n) && n > 0) && new Set(ditos).size === ditos.length;
+  return servem ? ditos : dets.map((_, i) => i + 1);
+}
+
+function lerItem(det: No, n: number): ItemDaNota {
   const prod = filho(det, 'prod');
   const imposto = filho(det, 'imposto');
   const icmsGrupo = filho(imposto, 'ICMS')?.filhos[0];
   const pisGrupo = filho(imposto, 'PIS')?.filhos[0];
   const cofinsGrupo = filho(imposto, 'COFINS')?.filhos[0];
   return {
-    n: Number(det.attrs.nItem) || 0, codigo: texto(prod, 'cProd'), descricao: texto(prod, 'xProd'), ncm: texto(prod, 'NCM'), cfop: texto(prod, 'CFOP'), cest: texto(prod, 'CEST'),
+    n, codigo: texto(prod, 'cProd'), descricao: limpar(texto(prod, 'xProd')), ncm: texto(prod, 'NCM'), cfop: texto(prod, 'CFOP'), cest: texto(prod, 'CEST'),
     cBenef: texto(prod, 'cBenef'), valor: numero(texto(prod, 'vProd')),
     origem: texto(icmsGrupo, 'orig'), cst: texto(icmsGrupo, 'CST'), csosn: texto(icmsGrupo, 'CSOSN'), pICMS: numero(texto(icmsGrupo, 'pICMS')),
     vICMSDeson: texto(icmsGrupo, 'vICMSDeson'), motDesICMS: texto(icmsGrupo, 'motDesICMS'),
@@ -127,22 +141,22 @@ export function lerArquivoFiscal(arquivo: string, conteudo: string): Arquivo {
     const pag = filho(infNFe, 'pag');
     return {
       tipo: 'nota', arquivo, chave, numero: texto(ide, 'nNF'), serie: texto(ide, 'serie'), modelo: texto(ide, 'mod'),
-      emitCnpj: texto(emit, 'CNPJ'), emitNome: texto(emit, 'xNome'), emitUf: texto(emit, 'enderEmit', 'UF'), crt: texto(emit, 'CRT'),
-      destDoc: texto(dest, 'CNPJ') || texto(dest, 'CPF'), destNome: texto(dest, 'xNome'), destUf: texto(dest, 'enderDest', 'UF'), destIe: texto(dest, 'IE'),
-      indIEDest: texto(dest, 'indIEDest'), idDest: texto(ide, 'idDest'), indFinal: texto(ide, 'indFinal'), finNFe: texto(ide, 'finNFe'), natOp: texto(ide, 'natOp'),
+      emitCnpj: texto(emit, 'CNPJ'), emitNome: limpar(texto(emit, 'xNome')), emitUf: texto(emit, 'enderEmit', 'UF'), crt: texto(emit, 'CRT'),
+      destDoc: texto(dest, 'CNPJ') || texto(dest, 'CPF'), destNome: limpar(texto(dest, 'xNome')), destUf: texto(dest, 'enderDest', 'UF'), destIe: texto(dest, 'IE'),
+      indIEDest: texto(dest, 'indIEDest'), idDest: texto(ide, 'idDest'), indFinal: texto(ide, 'indFinal'), finNFe: texto(ide, 'finNFe'), natOp: limpar(texto(ide, 'natOp')),
       emissao, ano: /^\d{4}/.test(emissao) ? Number(emissao.slice(0, 4)) : null, valorNF: numero(texto(infNFe, 'total', 'ICMSTot', 'vNF')),
       tPag: filhos(pag, 'detPag').map(d => texto(d, 'tPag')).filter(Boolean),
       nfRef: filhos(ide, 'NFref').map(r => texto(r, 'refNFe') || texto(r, 'refNF', 'nNF')).filter(Boolean),
-      itens: filhos(infNFe, 'det').map(lerItem), autorizada: cStat ? (cStat === '100' || cStat === '150') : null, cStat,
+      itens: ((dets: No[]) => { const ns = numerosDosItens(dets); return dets.map((d, i) => lerItem(d, ns[i])); })(filhos(infNFe, 'det')), autorizada: cStat ? (cStat === '100' || cStat === '150') : null, cStat,
       emitIe: texto(emit, 'IE'), tpNF: texto(ide, 'tpNF'),
       valorProdutos: numero(texto(infNFe, 'total', 'ICMSTot', 'vProd')), valorFrete: numero(texto(infNFe, 'total', 'ICMSTot', 'vFrete')),
       valorDesc: numero(texto(infNFe, 'total', 'ICMSTot', 'vDesc')), valorOutras: numero(texto(infNFe, 'total', 'ICMSTot', 'vOutro')),
       valorIPI: numero(texto(infNFe, 'total', 'ICMSTot', 'vIPI')), valorST: numero(texto(infNFe, 'total', 'ICMSTot', 'vST')),
       parcelas: filhos(filho(infNFe, 'cobr'), 'dup').map((d, i) => ({ n: i + 1, numero: texto(d, 'nDup'), vencimento: /^\d{4}-\d{2}-\d{2}/.test(texto(d, 'dVenc')) ? texto(d, 'dVenc').slice(0, 10) : '', valor: numero(texto(d, 'vDup')) })),
-      infAdic: (texto(infNFe, 'infAdic', 'infCpl') || '').slice(0, 4000),
-      emitFantasia: texto(emit, 'xFant'),
-      emitEnd: { logradouro: texto(emit, 'enderEmit', 'xLgr'), numero: texto(emit, 'enderEmit', 'nro'), complemento: texto(emit, 'enderEmit', 'xCpl'), bairro: texto(emit, 'enderEmit', 'xBairro'),
-        cidade: texto(emit, 'enderEmit', 'xMun'), cep: texto(emit, 'enderEmit', 'CEP'), fone: texto(emit, 'enderEmit', 'fone') },
+      infAdic: limpar(texto(infNFe, 'infAdic', 'infCpl')).slice(0, 4000),
+      emitFantasia: limpar(texto(emit, 'xFant')),
+      emitEnd: { logradouro: limpar(texto(emit, 'enderEmit', 'xLgr')), numero: texto(emit, 'enderEmit', 'nro'), complemento: limpar(texto(emit, 'enderEmit', 'xCpl')), bairro: limpar(texto(emit, 'enderEmit', 'xBairro')),
+        cidade: limpar(texto(emit, 'enderEmit', 'xMun')), cep: texto(emit, 'enderEmit', 'CEP'), fone: texto(emit, 'enderEmit', 'fone') },
     };
   }
 

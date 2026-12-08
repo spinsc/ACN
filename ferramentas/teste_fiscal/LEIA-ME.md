@@ -36,9 +36,9 @@ Cobre: o arquivo de notas emitidas (dados SIMULADOS: lista, filtros, situação,
 Fatia E1 do `MODULO_FISCAL/PLANO_ENTRADA_DE_NOTAS.md` (local, fora do git): a aba **Notas de entrada** do Fiscal guarda, em lote, os XMLs que os fornecedores emitiram contra a ACN e a DETECH.
 
 ```powershell
-node ferramentas/teste_fiscal/teste_entrada.mjs                 # 74 conferências das regras puras (XML inventado)
-node ferramentas/teste_fiscal/plantar_defeitos_entrada.cjs      # 47 defeitos plantados, todos pegos; devolve os arquivos ao que eram
-node ferramentas/teste_fiscal/teste_entrada_tela.cjs            # navegador, 74 conferências (inclui a mesma aba dentro de Compras e do Financeiro e a visão Fornecedores, E2): banco simulado e toda gravação bloqueada
+node ferramentas/teste_fiscal/teste_entrada.mjs                 # 80 conferências das regras puras (XML inventado), com a cópia remontada do XML (08/12/2026)
+node ferramentas/teste_fiscal/plantar_defeitos_entrada.cjs      # 53 defeitos plantados, todos pegos; devolve os arquivos ao que eram
+node ferramentas/teste_fiscal/teste_entrada_tela.cjs            # navegador, 95 conferências (inclui a mesma aba dentro de Compras e do Financeiro e a visão Fornecedores, E2): banco simulado e toda gravação bloqueada
 node ferramentas/teste_fiscal/teste_entrada_fornecedor.mjs      # E2: 35 conferências das regras de ligar nota ao fornecedor (nomes, sugestões, agrupar, cadastro novo)
 node ferramentas/teste_fiscal/plantar_defeitos_entrada_fornecedor.cjs   # E2: 46 defeitos plantados, todos pegos
 ```

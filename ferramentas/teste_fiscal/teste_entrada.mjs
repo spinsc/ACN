@@ -132,6 +132,22 @@ t('resumo conta e soma em centavos sem as canceladas', () => {
 t('resumo sem permissão de valores devolve total nulo', () => assert.equal(E.resumoDasEntradas(LISTA, SEM, null).total, null));
 t('resumo diz quantas válidas estão sem valor', () => assert.equal(E.resumoDasEntradas(LISTA, SEM, new Map([[A.chave, 10]])).semValor, 2));
 t('resumo conta bloqueios e alertas sem contar duas vezes', () => { const r = E.resumoDasEntradas([linha({ bloqueios: 1, alertas: 2 }), linha({ alertas: 1 })], SEM, null); assert.equal(r.comBloqueio, 1); assert.equal(r.comAlerta, 1); });
+// 08/12/2026: cópia remontada do XML (não é o original assinado): o número do item vem como elemento e o texto vem escapado duas vezes. Com o leitor antigo todo item saía com 0 e o banco recusava.
+const remontada = (xml) => xml.replace(/<det nItem="(\d+)">/g, '<det><nItem>$1</nItem>');
+t('número do item como elemento é lido', () => assert.deepEqual(le(remontada(nota())).itens.map(i => i.n), [1, 2]));
+t('o número dito no arquivo vale, mesmo fora de ordem', () => assert.deepEqual(le(remontada(nota()).replace('<nItem>1</nItem>', '<nItem>7</nItem>')).itens.map(i => i.n), [7, 2]));
+t('item sem número nenhum conta pela ordem', () => assert.deepEqual(le(nota().replace(/<det nItem="\d+">/g, '<det>')).itens.map(i => i.n), [1, 2]));
+t('número repetido no arquivo nunca chega repetido ao banco', () => assert.deepEqual(le(nota().replace('<det nItem="2">', '<det nItem="1">')).itens.map(i => i.n), [1, 2]));
+t('o que vai ao banco não tem dois itens com o mesmo número', () => {
+  const n = le(remontada(nota()));
+  const r = E.registroDaEntrada(n, EMPRESAS, E.conferirEntrada(n, EMPRESAS, HOJE), 'x');
+  assert.equal(new Set(r.itens.map(i => i.n)).size, r.itens.length);
+});
+t('nome e descrição escapados duas vezes saem limpos', () => {
+  const n = le(nota().replace('FORNECEDOR INVENTADO', 'SILVA &amp;amp; SOUZA').replace('<xProd>Item 1</xProd>', '<xProd>PORCA &amp;amp; ARRUELA 1/4&amp;quot;</xProd>'));
+  assert.equal(n.emitNome, 'SILVA & SOUZA'); assert.equal(n.itens[0].descricao, 'PORCA & ARRUELA 1/4"');
+});
+
 t('próximo vencimento é o primeiro que ainda vem', () => assert.equal(E.proximoVencimento([{ vencimento: '2026-12-20' }, { vencimento: '2026-11-20' }, { vencimento: '2027-01-20' }], '2026-12-03'), '2026-12-20'));
 t('se todos passaram, o último', () => assert.equal(E.proximoVencimento([{ vencimento: '2026-10-20' }, { vencimento: '2026-11-20' }], '2026-12-03'), '2026-11-20'));
 t('sem parcelas, vazio', () => assert.equal(E.proximoVencimento([], '2026-12-03'), ''));
