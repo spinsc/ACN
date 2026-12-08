@@ -27,6 +27,12 @@ function useMedia(mq: string): boolean {
   return ok;
 }
 
+// Janela estreita (08/12/2026): vale pela LARGURA, com mouse ou toque — é onde o cartão dividido (CRM e Licitações) não cabe lado a lado
+export const MQ_ESTREITA = '(max-width: 899.98px)';
+export function useJanelaEstreita(): boolean {
+  return useMedia(MQ_ESTREITA);
+}
+
 export function useToque(): boolean {
   return useMedia(MQ_TOQUE);
 }

@@ -129,4 +129,4 @@ const PERFIS = {
   tablet: { largura: 820, altura: 1180, toque: true }, celular: { largura: 390, altura: 844, toque: true }, celularpeq: { largura: 360, altura: 740, toque: true },
 };
 const espera = (ms) => new Promise(r => setTimeout(r, ms));
-module.exports = { abrir, PERFIS, BASE, espera, semTabela, ops, doEst };
+module.exports = { abrir, PERFIS, BASE, espera, semTabela, ops, doEst, TAB };

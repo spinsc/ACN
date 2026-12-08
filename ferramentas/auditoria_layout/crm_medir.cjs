@@ -87,6 +87,8 @@ const EXTRAS = () => {
       await ir('');
       await page.evaluate(() => document.querySelector('.acn-crm-titulo[role=button]')?.click()); await espera(2000);
       await medir('card-aberto');
+      // janela estreita: um lado por vez — passa para as abas antes de percorrê-las
+      await page.evaluate(() => [...document.querySelectorAll('.acn-msp.estreita button')].find(b => b.innerText.trim() === 'Abas')?.click()); await espera(600);
       const abasCard = await page.evaluate(() => [...document.querySelectorAll('.acn-crm-ab-abas [role=tab]')].map(b => b.innerText.replace(/\s+/g, ' ').trim()));
       for (const t of abasCard) {
         await page.evaluate((t) => [...document.querySelectorAll('.acn-crm-ab-abas [role=tab]')].find(b => b.innerText.replace(/\s+/g, ' ').trim() === t)?.click(), t);

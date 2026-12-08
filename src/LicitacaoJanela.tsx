@@ -845,7 +845,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   // ── Resize do painel ──────────────────────────────────────────────────────
   const [leftWidth, setLeftWidth] = useState(40);
   // dividido / só formulário / só abas — ver ModoSplit.tsx (esconde sem desmontar)
-  const [modoSplit, setModoSplit] = useModoSplit('licitacao');
+  const [modoSplit, setModoSplit, janelaEstreita] = useModoSplit('licitacao', licit.id);
   const estSplit = estilosSplit(modoSplit, leftWidth, 260);
   const [isDragging, setIsDragging] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1550,7 +1550,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
               <div className="acn-lic-cab-orgao">{licit.orgao}</div>
             </div>
             <div className="acn-lic-cab-acoes">
-              <SeletorModoSplit modo={modoSplit} onModo={setModoSplit} escuro />
+              <SeletorModoSplit modo={modoSplit} onModo={setModoSplit} estreita={janelaEstreita} escuro />
               <Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link desta licitação para colar numa mensagem ou e-mail" aria-label="Copiar o link desta licitação" onClick={() => copiarLinkDoRegistroComAviso('licitacoes', 'licitacao', licit.id, 'da licitação')} />
               <Botao variante="discreto" pequeno icone={mdiWindowMinimize} title="Minimizar" aria-label="Minimizar" onClick={() => setMinimized(true)} />
               <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={fecharModal} />
@@ -1882,7 +1882,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                   Lançar OP
                 </Botao>
                 {opsLancadas}
-                <Botao icone={mdiPackageVariantClosed} className="acn-botao-cheio" onClick={() => { setTabDir('entregas'); if (modoSplit === 'esquerda') setModoSplit('dividido'); }}>
+                <Botao icone={mdiPackageVariantClosed} className="acn-botao-cheio" onClick={() => { setTabDir('entregas'); if (modoSplit === 'esquerda') setModoSplit(janelaEstreita ? 'direita' : 'dividido'); }}>
                   Contrato e Entregas — registrar pedidos e gerar OPs
                 </Botao>
                 <Botao className="acn-botao-cheio" onClick={fecharModal}>
@@ -1992,7 +1992,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
             {modoSplit === 'direita' && (
               <div className="acn-lic-abas-fim">
                 <span title={licit.numero} className="acn-lic-abas-num">{licit.numero}</span>
-                <SeletorModoSplit modo={modoSplit} onModo={setModoSplit} />
+                <SeletorModoSplit modo={modoSplit} onModo={setModoSplit} estreita={janelaEstreita} />
                 <Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link desta licitação para colar numa mensagem ou e-mail" aria-label="Copiar o link desta licitação" onClick={() => copiarLinkDoRegistroComAviso('licitacoes', 'licitacao', licit.id, 'da licitação')} />
                 <Botao variante="discreto" pequeno icone={mdiWindowMinimize} title="Minimizar" aria-label="Minimizar" onClick={() => setMinimized(true)} />
                 <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={fecharModal} />

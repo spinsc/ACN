@@ -2434,6 +2434,12 @@ body.dark .acn-lic-esq { background: #1e293b; }
 .acn-lic-cab-titulo { font-size: 13px; font-weight: 700; word-break: break-word; }
 .acn-lic-cab-orgao { font-size: 12px; opacity: .85; }
 .acn-lic-cab-acoes { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+/* no celular as ações vão para a linha de cima (08/12/2026): com "Dados / Abas" ao lado, o número e o órgão ficavam espremidos (o mesmo desenho do cartão do CRM) */
+@media (max-width: 640px) {
+  .acn-lic-cab { flex-wrap: wrap; row-gap: 6px; }
+  .acn-lic-cab > .acn-lic-cab-acoes { order: -1; flex: 0 0 100%; justify-content: flex-end; }
+  .acn-lic-cab > .acn-lic-cab-info { flex: 1 1 100%; }
+}
 html body .acn-lic-cab .acn-b-discreto { color: #fff; background: rgba(255, 255, 255, .2); }
 html body .acn-lic-cab .acn-b-discreto:hover:not(:disabled) { background: rgba(255, 255, 255, .35); color: #fff; }
 .acn-lic-marcadores { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; flex-shrink: 0; padding: 6px 12px; background: var(--acn-surface-2); border-bottom: 1px solid var(--acn-line); }
@@ -2634,6 +2640,11 @@ html body .acn-input.acn-crm-mover { width: 100%; margin: -4px 0 8px; }
 /* topo: contatos do dia e filtros */
 .acn-crm-hoje { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .acn-kmeta.acn-crm-filtros { gap: 8px; margin: 0 0 12px; }
+/* celular (08/12/2026): busca e o botão "Filtros"; o resto abre pelo botão */
+.acn-kmeta.acn-crm-filtros.recolhidos > :not(.acn-crm-busca):not(.acn-crm-filtros-bt) { display: none !important; }
+html body .acn-kmeta.acn-crm-filtros.recolhidos > .acn-crm-busca { flex: 1; width: auto; min-width: 0; }
+.acn-crm-resumo.recolhido { margin-bottom: 8px; }
+html body .acn-b.acn-crm-recolher { margin-left: auto; }
 html body .acn-input.acn-crm-busca { width: 220px; }
 html body .acn-input.acn-crm-sel170 { width: auto; min-width: 170px; }
 html body .acn-input.acn-crm-sel140 { width: auto; min-width: 140px; }
@@ -3018,6 +3029,14 @@ body.dark .acn-crm-ab-item-txt { color: #e2e8f0; }
 /* o fundo escuro e a raiz do card aberto (12e41): acima do card minimizado e do resto da tela */
 .acn-crm-ab-fundo { position: fixed; inset: 0; z-index: 1100; display: flex; background: rgba(0, 0, 0, .53); }
 .acn-crm-ab-raiz { display: flex; width: 100%; height: 100%; }
+/* Cartão aberto na janela estreita (08/12/2026): um lado por vez (ModoSplit). Nas abas, o nome e os botões ficam na linha de cima e as abas rolam de lado, sem quebrar. */
+@media (max-width: 899.98px) {
+  .acn-crm-ab-abas-barra, .acn-lic-abas-barra { flex-wrap: wrap; }
+  .acn-crm-ab-abas-fim, .acn-lic-abas-fim { order: -1; flex: 0 0 100%; justify-content: flex-end; min-width: 0; margin-left: 0; }
+  .acn-crm-ab-abas-nome, .acn-lic-abas-num { flex: 1; min-width: 0; max-width: none; }
+  html body .acn-abas.acn-crm-ab-abas, html body .acn-abas.acn-lic-abas { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap !important; overflow-x: auto; }
+}
+
 
 /* Janela "Lançar Chassi/Placa/CNPJ — Lote" (12e42, 09/10/2026): fica acima do card aberto (que está em 1100). Só aparência. */
 html body .modal-overlay.acn-crm-overlay.acn-crm-ov-lote { z-index: 1200; }
@@ -4031,6 +4050,7 @@ html body .acn-b.acn-set-bt { flex-shrink: 0; scroll-snap-align: center; display
 .acn-set-bt.acn-b-primario .acn-set-n { background: rgba(255, 255, 255, .2); }
 .acn-msp { display: inline-flex; border-radius: 5px; overflow: hidden; flex-shrink: 0; border: 1px solid var(--acn-line); }
 .acn-msp.escuro { border-color: rgba(255, 255, 255, .45); }
+html body .acn-msp.estreita .acn-b.acn-msp-bt:not(#acn) { min-height: 30px; padding: 4px 12px; font-size: 12px; font-weight: 600; }
 html body .acn-b.acn-msp-bt { border: 1px solid transparent; border-radius: 0; cursor: pointer; padding: 2px 8px; font-size: 13px; line-height: 1.2; height: auto; min-height: 0; background: var(--acn-surface); color: var(--acn-ink); }
 html body .acn-b.acn-msp-bt[aria-pressed=true] { background: var(--acn-brand); color: #fff; }
 html body .acn-msp.escuro .acn-b.acn-msp-bt { background: transparent; color: #fff; }

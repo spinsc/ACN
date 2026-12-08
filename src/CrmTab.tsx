@@ -33,7 +33,7 @@ import { logChange, useUnreadChanges, useUnreadMap, useMarkAsRead } from './Audi
 import FormacaoPrecosTab, { calcItem } from './FormacaoPrecosTab';
 import { estruturaFormacao } from './FormacaoCalculo';
 import { useAlturaDeCards } from './KanbanColuna';
-import { useCelular, useToque, SeletorEtapas, etapaInicial } from './Celular';
+import { useCelular, useToque, ehCelular, SeletorEtapas, etapaInicial } from './Celular';
 import { useModoSplit, estilosSplit, SeletorModoSplit } from './ModoSplit';
 import AgendaWidget from './AgendaWidget';
 import { abrirVinculo, VinculoPicker } from './VinculoPicker';
@@ -46,7 +46,7 @@ import Icone from './Icone';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { mdiUpdate, mdiFolderOpenOutline, mdiClipboardTextOutline, mdiWrenchOutline, mdiPlus, mdiPackageVariantClosed, mdiLinkVariant,
   mdiRestore, mdiGavel, mdiTrashCanOutline, mdiChevronUp, mdiChevronDown, mdiPencilOutline, mdiViewColumnOutline, mdiCalendarMonthOutline,
-  mdiHistory, mdiChartBar, mdiCashMultiple, mdiCardAccountDetailsOutline, mdiClose, mdiCalendarClockOutline,
+  mdiHistory, mdiChartBar, mdiCashMultiple, mdiCardAccountDetailsOutline, mdiClose, mdiCalendarClockOutline, mdiFilterVariant,
   mdiBankOutline, mdiAccountOutline, mdiCalendarOutline, mdiClockOutline,
   mdiTimerSand, mdiCheck, mdiBriefcaseOutline, mdiPinOutline, mdiFormatBold, mdiFormatItalic, mdiImageOutline, mdiContentSaveOutline,
   mdiPhoneOutline, mdiDomain, mdiAlertOutline,
@@ -340,6 +340,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const celular = useCelular();
   const toque = useToque(); // celular ou tablet: sem arrastar
   const [etapaCel, setEtapaCel] = useState<string | null>(null);
+  // 08/12/2026: o quadro ficava abaixo de uma tela inteira de avisos, números e filtros. O aviso do dia abre recolhido; os números se recolhem (no celular já começam assim) e, no celular, os filtros ficam atrás de um botão
+  const [verContatosHoje, setVerContatosHoje] = useState(false);
+  const [verFiltrosCel, setVerFiltrosCel] = useState(false);
+  const [verNumeros, setVerNumeros] = useState<boolean>(() => {
+    try { const v = localStorage.getItem('acn:crm:numeros'); if (v) return v === '1'; } catch { /* sem storage: vale o padrão */ }
+    return !ehCelular();
+  });
+  const alternarNumeros = () => setVerNumeros(v => { try { localStorage.setItem('acn:crm:numeros', v ? '0' : '1'); } catch { /* vale só nesta visita */ } return !v; });
   const [recentesCrm, setRecentesCrm] = useState<{ registro_id: string; visualizado_em: string | null }[]>([]);
   const [recentesCrmLoading, setRecentesCrmLoading] = useState(false);
   const [oplsEmAberto, setOplsEmAberto] = useState<Opl[]>([]);
@@ -508,7 +516,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ── resize + minimize do modal Abrir ──
   const [abrirLeftWidth, setAbrirLeftWidth]   = useState(42);
   // dividido / só formulário / só abas — ver ModoSplit.tsx (esconde sem desmontar)
-  const [abrirModoSplit, setAbrirModoSplit]   = useModoSplit('crm');
+  // na janela estreita, quem chega pelo link de uma aba (Análise, Cotações…) cai nas abas; quem abre o card cai nos dados
+  const [abrirModoSplit, setAbrirModoSplit, abrirEstreita] = useModoSplit('crm', modalAbrir?.id ?? null, abrirTabDir === 'andamento' ? 'esquerda' : 'direita');
   const abrirEstSplit = estilosSplit(abrirModoSplit, abrirLeftWidth, 280);
   const [abrirIsDragging, setAbrirIsDragging] = useState(false);
   const [abrirMinimized, setAbrirMinimized]   = useState(false);
@@ -2798,7 +2807,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     return o.valor_registrado || 0;
   };
 
-  const renderResumoCards = () => {
+  const renderResumoCards = (recolhivel = false) => {
     // Filtro de mês dos cartões de pipeline — usa atualizado_em (data em que
     // o registro entrou no estágio atual; também é tocado por edições sem
     // troca de estágio, é a aproximação mais próxima disponível sem campo
@@ -2834,6 +2843,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       { rot: 'Desistência', n: opsDesistencias.length, fam: 'neutro' },
     ];
 
+    if (recolhivel && !verNumeros) {
+      return (
+        <div className="acn-crm-resumo recolhido">
+          <Botao pequeno variante="discreto" icone={mdiChevronDown} aria-expanded={false} onClick={alternarNumeros}>Mostrar os números do funil</Botao>
+        </div>
+      );
+    }
     return (
       <div className="acn-crm-resumo">
         {/* 08/12/2026: o mês muda só estes números (não o quadro), por isso fica junto deles */}
@@ -2842,6 +2858,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           <input id="crm-mes-pipeline" type="month" className="acn-input acn-crm-mes-in" value={mesFiltroPipeline} onChange={e => setMesFiltroPipeline(e.target.value)} />
           {mesFiltroPipeline && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setMesFiltroPipeline('')}>Limpar</Botao>}
           {podeVer && <span>· Recorte: <strong className="acn-crm-recorte">{recorteLabel}</strong></span>}
+          {recolhivel && <Botao pequeno variante="discreto" icone={mdiChevronUp} className="acn-crm-recolher" aria-expanded onClick={alternarNumeros}>Recolher</Botao>}
         </div>
         {/* Números do funil numa faixa só: valor, quantidade e distribuição */}
         <div className="sec-card acn-pipe">
@@ -3314,10 +3331,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       {secaoCrm === 'funil' && <>
 
       {/* ── Contatos do Dia ── */}
-      {contatosHoje.length > 0 && (
-        <Faixa tom="atencao" icone={mdiCalendarClockOutline}>
+      {abaInterna === 'kanban' && contatosHoje.length > 0 && (
+        <Faixa tom="atencao" icone={mdiCalendarClockOutline}
+          acao={<Botao pequeno variante="discreto" icone={verContatosHoje ? mdiChevronUp : mdiChevronDown} aria-expanded={verContatosHoje} onClick={() => setVerContatosHoje(v => !v)}>{verContatosHoje ? 'Ocultar' : 'Ver'}</Botao>}>
           <b>Contatos agendados para hoje ({contatosHoje.length})</b>
-          <div className="acn-crm-hoje">
+          {verContatosHoje && <div className="acn-crm-hoje">
             {contatosHoje.map(o => (
               <div key={o.id} className="acn-contato-hoje">
                 <div className="acn-forte">{o.titulo}</div>
@@ -3328,14 +3346,22 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 </div>
               </div>
             ))}
-          </div>
+          </div>}
         </Faixa>
       )}
 
       {/* ── Filtros (são do quadro de vendas: na aba Demandas não valem) ── */}
-      {abaInterna !== 'demandas' && <div className="acn-kmeta acn-crm-filtros">
+      {abaInterna !== 'demandas' && <div className={'acn-kmeta acn-crm-filtros' + (celular && !verFiltrosCel ? ' recolhidos' : '')}>
         <input className="acn-input acn-crm-busca" placeholder="Título, órgão ou edital" aria-label="Buscar por título, órgão ou edital"
           value={busca} onChange={e => setBusca(e.target.value)} />
+        {celular && (() => {
+          const ligados = [filtResp, filtTipoNegocio, filtMarkup, filtTemp].filter(Boolean).length;
+          return (
+            <Botao icone={mdiFilterVariant} className="acn-crm-filtros-bt" variante={ligados ? 'primario' : 'secundario'} aria-expanded={verFiltrosCel} onClick={() => setVerFiltrosCel(v => !v)}>
+              Filtros{ligados ? ` (${ligados})` : ''}
+            </Botao>
+          );
+        })()}
         {/* Filtro por responsável */}
         <select className="acn-input acn-crm-sel170" value={filtResp} onChange={e => setFiltResp(e.target.value)} aria-label="Responsável">
           <option value="">Todos os responsáveis</option>
@@ -3377,7 +3403,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       {/* ── Conteúdo ── */}
       {abaInterna === 'kanban' && (
         <div>
-          <div>{renderResumoCards()}</div>
+          <div>{renderResumoCards(true)}</div>
           <div className={'acn-crm-rolax' + (celular ? '' : ' acn-crm-quadro')}>{renderKanban()}</div>
         </div>
       )}
@@ -4777,7 +4803,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   })()}
                 </div>
                 <div className="acn-crm-ab-acoes">
-                  <SeletorModoSplit modo={abrirModoSplit} onModo={setAbrirModoSplit} />
+                  <SeletorModoSplit modo={abrirModoSplit} onModo={setAbrirModoSplit} estreita={abrirEstreita} />
                   <Botao variante="discreto" pequeno icone={mdiLink} aria-label="Copiar o link deste card" title="Copiar o link deste card para colar numa mensagem ou e-mail" onClick={() => copiarLinkDoRegistroComAviso('crm', 'card', modalAbrir.id, 'do card')} />
                   <Botao variante="discreto" pequeno icone={mdiMinus} aria-label="Minimizar" title="Minimizar" onClick={() => setAbrirMinimized(true)} />
                   <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" title="Fechar" onClick={fecharModalAbrir} />
@@ -4992,7 +5018,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 {abrirModoSplit === 'direita' && (
                   <div className="acn-crm-ab-abas-fim">
                     <span title={modalAbrir.titulo} className="acn-crm-ab-abas-nome">{modalAbrir.titulo}</span>
-                    <SeletorModoSplit modo={abrirModoSplit} onModo={setAbrirModoSplit} />
+                    <SeletorModoSplit modo={abrirModoSplit} onModo={setAbrirModoSplit} estreita={abrirEstreita} />
                     <Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link deste card para colar numa mensagem ou e-mail" aria-label="Copiar o link deste card" onClick={() => copiarLinkDoRegistroComAviso('crm', 'card', modalAbrir.id, 'do card')} />
                     <Botao variante="discreto" pequeno icone={mdiMinus} title="Minimizar" aria-label="Minimizar" onClick={() => setAbrirMinimized(true)} />
                     <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={fecharModalAbrir} />

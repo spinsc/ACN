@@ -2,7 +2,7 @@
 
 **Criado em 08/12/2026**, a pedido do usuário: revisão por um olhar de **frontend sênior** e um de **UX/UI sênior**, com foco em botões desalinhados, conteúdo cortado e responsividade errada. Acessibilidade ficou fora, a pedido do usuário.
 
-**Estado:** fatias 1 e 2 feitas (08/12/2026, commits locais, sem publicar). Fatia 3 e os botões da lista de OPs em seguida.
+**Estado:** fatias 1, 2 e 3 feitas (08/12/2026, commits locais, sem publicar). Os botões da lista de OPs em seguida.
 
 ## Como foi medido
 
@@ -88,4 +88,4 @@ Publicar é pedido à parte.
 - Dividir o `CrmTab.tsx` em arquivos menores e parar de reler tudo a cada ação.
 - Formação de Preços no celular (tela própria, também vaza botões).
 - Aba Demandas (é um dos arquivos grandes ainda não migrados; perguntar antes).
-- Janela dividida das Licitações (a correção B1 deve valer para ela; conferir).
+- Rodapé da janela da licitação no celular: com muitas OPs lançadas ele toma boa parte da tela (a janela dividida em si já foi corrigida na fatia 3).
