@@ -87,7 +87,16 @@ export type Nota = {
 
 export type Evento = { tipo: 'evento'; arquivo: string; chave: string; tpEvento: string; sequencia: string; texto: string; data: string; cStat: string };
 export type Inutilizacao = { tipo: 'inutilizacao'; arquivo: string; cnpj: string; serie: string; modelo: string; de: number; ate: number; ano: string; cStat: string };
-export type Arquivo = Nota | Evento | Inutilizacao | { tipo: 'outro'; arquivo: string; motivo: string };
+/** Conhecimento de frete (CT-e, 08/12/2026). Traz `motivo` porque nas telas de nota ele aparece como "não é uma nota"; quem o guarda é a entrada (FiscalCte.ts). */
+export type Cte = {
+  tipo: 'cte'; arquivo: string; motivo: string; chave: string; numero: string; serie: string; modelo: string; emissao: string; tpCTe: string; natOp: string; cfop: string;
+  emitCnpj: string; emitNome: string; emitUf: string; tomadorDoc: string; tomadorNome: string; tomadorPapel: string; remDoc: string; remNome: string; destDoc: string; destNome: string;
+  /** todos os CNPJ/CPF que aparecem como parte (remetente, expedidor, recebedor, destinatário) */
+  partes: string[]; origem: string; destino: string; valorPrestacao: number | null; valorReceber: number | null; valorICMS: number | null; valorCarga: number | null;
+  /** as chaves das NF-e que o frete transportou */
+  nfeChaves: string[]; observacao: string; autorizada: boolean | null; cStat: string;
+};
+export type Arquivo = Nota | Cte | Evento | Inutilizacao | { tipo: 'outro'; arquivo: string; motivo: string };
 
 /**
  * 08/12/2026: há XML que não é o original assinado, e sim uma cópia remontada (as notas de novembro vieram assim): nela o número do item é um ELEMENTO (`<det><nItem>1</nItem>`),
@@ -125,11 +134,43 @@ function lerItem(det: No, n: number): ItemDaNota {
   };
 }
 
+const PAPEIS_DO_TOMADOR: Record<string, [string, string]> = { 0: ['remetente', 'rem'], 1: ['expedidor', 'exped'], 2: ['recebedor', 'receb'], 3: ['destinatario', 'dest'] };
+
+// O CT-e carrega DENTRO dele um grupo `infNFe` (as notas transportadas): por isso é reconhecido antes da nota, senão era lido como uma nota quebrada.
+function lerCte(arquivo: string, raiz: No, inf: No): Cte {
+  const ide = filho(inf, 'ide'), emit = filho(inf, 'emit'), prot = achar(raiz, 'infProt');
+  const cStat = texto(prot, 'cStat');
+  const doc = (p: No | undefined) => texto(p, 'CNPJ') || texto(p, 'CPF');
+  const toma = filho(ide, 'toma3') || filho(ide, 'toma03') || filho(ide, 'toma4') || filho(inf, 'toma');
+  const papel = PAPEIS_DO_TOMADOR[Number(texto(toma, 'toma') || '9')];
+  const tomador = papel ? filho(inf, papel[1]) : toma;
+  const norm = filho(inf, 'infCTeNorm');
+  const lugar = (cidade: string, uf: string) => [limpar(texto(ide, cidade)), texto(ide, uf)].filter(Boolean).join('/');
+  const emissao = texto(ide, 'dhEmi');
+  return {
+    tipo: 'cte', arquivo, motivo: 'é um conhecimento de frete (CT-e), não uma nota: guarde pela aba "Notas de entrada"',
+    chave: (inf.attrs.Id || '').replace(/^CTe/, '') || texto(prot, 'chCTe'), numero: texto(ide, 'nCT'), serie: texto(ide, 'serie'), modelo: texto(ide, 'mod'), emissao,
+    tpCTe: texto(ide, 'tpCTe'), natOp: limpar(texto(ide, 'natOp')), cfop: texto(ide, 'CFOP'),
+    emitCnpj: texto(emit, 'CNPJ'), emitNome: limpar(texto(emit, 'xNome')), emitUf: texto(emit, 'enderEmit', 'UF'),
+    tomadorDoc: doc(tomador), tomadorNome: limpar(texto(tomador, 'xNome')), tomadorPapel: papel ? papel[0] : (doc(tomador) ? 'outro' : ''),
+    remDoc: doc(filho(inf, 'rem')), remNome: limpar(texto(inf, 'rem', 'xNome')), destDoc: doc(filho(inf, 'dest')), destNome: limpar(texto(inf, 'dest', 'xNome')),
+    partes: [...new Set(['rem', 'exped', 'receb', 'dest'].map(p => doc(filho(inf, p))).filter(Boolean))],
+    origem: lugar('xMunIni', 'UFIni'), destino: lugar('xMunFim', 'UFFim'),
+    valorPrestacao: numero(texto(inf, 'vPrest', 'vTPrest')), valorReceber: numero(texto(inf, 'vPrest', 'vRec')),
+    valorICMS: numero(texto(filho(inf, 'imp', 'ICMS')?.filhos[0], 'vICMS')), valorCarga: numero(texto(norm, 'infCarga', 'vCarga')),
+    nfeChaves: [...new Set(filhos(filho(norm, 'infDoc'), 'infNFe').map(n => texto(n, 'chave')).filter(Boolean))],
+    observacao: limpar(texto(inf, 'compl', 'xObs')).slice(0, 2000), autorizada: cStat ? (cStat === '100' || cStat === '150') : null, cStat,
+  };
+}
+
 /** Lê o conteúdo de um arquivo XML (já em texto). Nunca lança: o que não se entende volta como `{ tipo: 'outro', motivo }`. */
 export function lerArquivoFiscal(arquivo: string, conteudo: string): Arquivo {
   let raiz: No;
   // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   try { raiz = lerXml(conteudo); } catch (e: any) { return { tipo: 'outro', arquivo, motivo: e?.message || 'XML ilegível' }; }
+
+  const infCte = achar(raiz, 'infCte');
+  if (infCte) return lerCte(arquivo, raiz, infCte);
 
   const infNFe = achar(raiz, 'infNFe');
   if (infNFe) {
@@ -162,11 +203,12 @@ export function lerArquivoFiscal(arquivo: string, conteudo: string): Arquivo {
 
   const infEvento = achar(raiz, 'infEvento');
   if (infEvento) {
-    const ret = achar(raiz, 'retEvento');
+    // o evento do CT-e usa outros nomes (chCTe, retEventoCTe) e embrulha o motivo num grupo a mais
+    const ret = achar(raiz, 'retEvento') || achar(raiz, 'retEventoCTe');
     const det = filho(infEvento, 'detEvento');
     return {
-      tipo: 'evento', arquivo, chave: texto(infEvento, 'chNFe'), tpEvento: texto(infEvento, 'tpEvento'), sequencia: texto(infEvento, 'nSeqEvento'),
-      texto: texto(det, 'xCorrecao') || texto(det, 'xJust'), data: texto(infEvento, 'dhEvento'), cStat: texto(achar(ret, 'infEvento'), 'cStat'),
+      tipo: 'evento', arquivo, chave: texto(infEvento, 'chNFe') || texto(infEvento, 'chCTe'), tpEvento: texto(infEvento, 'tpEvento'), sequencia: texto(infEvento, 'nSeqEvento'),
+      texto: (achar(det, 'xCorrecao')?.texto || achar(det, 'xJust')?.texto || '').trim(), data: texto(infEvento, 'dhEvento'), cStat: texto(achar(ret, 'infEvento'), 'cStat'),
     };
   }
 

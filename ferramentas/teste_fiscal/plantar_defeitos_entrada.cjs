@@ -56,7 +56,7 @@ const defeitos = [
   [XML, 'número repetido passa para o banco', " && new Set(ditos).size === ditos.length;", ";"],
   [XML, 'item sem número fica com zero', "return servem ? ditos : dets.map((_, i) => i + 1);", "return ditos;"],
   [XML, 'a ordem substitui o número dito', "return servem ? ditos : dets.map((_, i) => i + 1);", "return dets.map((_, i) => i + 1);"],
-  [XML, 'nome com marca dupla fica sujo', "emitNome: limpar(texto(emit, 'xNome'))", "emitNome: texto(emit, 'xNome')"],
+  [XML, 'nome com marca dupla fica sujo', "emitNome: limpar(texto(emit, 'xNome')), emitUf: texto(emit, 'enderEmit', 'UF'), crt", "emitNome: texto(emit, 'xNome'), emitUf: texto(emit, 'enderEmit', 'UF'), crt"],
   [XML, 'descrição com marca dupla fica suja', "descricao: limpar(texto(prod, 'xProd'))", "descricao: texto(prod, 'xProd')"],
   [XML, 'total dos produtos não é lido', "valorProdutos: numero(texto(infNFe, 'total', 'ICMSTot', 'vProd'))", "valorProdutos: null"],
   [XML, 'valor unitário não é lido', "valorUnit: numero(texto(prod, 'vUnCom'))", "valorUnit: null"],

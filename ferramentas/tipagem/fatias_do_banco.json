@@ -14,6 +14,9 @@
       "fiscal_notas_valores",
       "fiscal_inutilizacoes",
       "fiscal_arquivos",
+      "fiscal_ctes",
+      "fiscal_ctes_valores",
+      "fiscal_ctes_eventos",
       "fiscal_entradas",
       "fiscal_entradas_valores",
       "fiscal_entradas_itens",
@@ -33,6 +36,7 @@
     "funcoes": [
       "fiscal_guardar",
       "fiscal_entrada_guardar",
+      "fiscal_cte_guardar",
       "empresa_codigo",
       "empresa_do_cnpj",
       "empresas_do_texto",
@@ -45,6 +49,7 @@
     "retornos": {
       "fiscal_guardar": "any",
       "fiscal_entrada_guardar": "any",
+      "fiscal_cte_guardar": "any",
       "fiscal_entrada_fornecedor_ligar": "any",
       "fiscal_entrada_fornecedor_desligar": "any",
       "fiscal_regras_aprovar": "any"

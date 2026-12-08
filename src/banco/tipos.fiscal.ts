@@ -16,6 +16,177 @@ export type Database = {
   }
   public: {
     Tables: {
+      fiscal_ctes: {
+        Row: {
+          alertas: number
+          arquivo: string | null
+          autorizada: boolean | null
+          bloqueios: number
+          cfop: string | null
+          chave: string
+          cstat: string | null
+          destinatario_doc: string | null
+          destinatario_nome: string | null
+          destino: string | null
+          emissao_dia: string | null
+          emitente_cnpj: string
+          emitente_nome: string | null
+          emitente_uf: string | null
+          empresa: string
+          id: string
+          importado_em: string
+          importado_por_id: string | null
+          modelo: string | null
+          natureza: string | null
+          nfe_chaves: string[]
+          numero: number
+          observacao: string | null
+          origem: string | null
+          pago_por_nos: boolean
+          regras: string[]
+          remetente_doc: string | null
+          remetente_nome: string | null
+          serie: number | null
+          tomador_doc: string | null
+          tomador_nome: string | null
+          tomador_papel: string | null
+          tp_cte: string | null
+        }
+        Insert: {
+          alertas?: number
+          arquivo?: string | null
+          autorizada?: boolean | null
+          bloqueios?: number
+          cfop?: string | null
+          chave: string
+          cstat?: string | null
+          destinatario_doc?: string | null
+          destinatario_nome?: string | null
+          destino?: string | null
+          emissao_dia?: string | null
+          emitente_cnpj: string
+          emitente_nome?: string | null
+          emitente_uf?: string | null
+          empresa: string
+          id?: string
+          importado_em?: string
+          importado_por_id?: string | null
+          modelo?: string | null
+          natureza?: string | null
+          nfe_chaves?: string[]
+          numero: number
+          observacao?: string | null
+          origem?: string | null
+          pago_por_nos?: boolean
+          regras?: string[]
+          remetente_doc?: string | null
+          remetente_nome?: string | null
+          serie?: number | null
+          tomador_doc?: string | null
+          tomador_nome?: string | null
+          tomador_papel?: string | null
+          tp_cte?: string | null
+        }
+        Update: {
+          alertas?: number
+          arquivo?: string | null
+          autorizada?: boolean | null
+          bloqueios?: number
+          cfop?: string | null
+          chave?: string
+          cstat?: string | null
+          destinatario_doc?: string | null
+          destinatario_nome?: string | null
+          destino?: string | null
+          emissao_dia?: string | null
+          emitente_cnpj?: string
+          emitente_nome?: string | null
+          emitente_uf?: string | null
+          empresa?: string
+          id?: string
+          importado_em?: string
+          importado_por_id?: string | null
+          modelo?: string | null
+          natureza?: string | null
+          nfe_chaves?: string[]
+          numero?: number
+          observacao?: string | null
+          origem?: string | null
+          pago_por_nos?: boolean
+          regras?: string[]
+          remetente_doc?: string | null
+          remetente_nome?: string | null
+          serie?: number | null
+          tomador_doc?: string | null
+          tomador_nome?: string | null
+          tomador_papel?: string | null
+          tp_cte?: string | null
+        }
+        Relationships: []
+      }
+      fiscal_ctes_valores: {
+        Row: {
+          chave: string
+          valor_carga: number | null
+          valor_icms: number | null
+          valor_prestacao: number | null
+          valor_receber: number | null
+        }
+        Insert: {
+          chave: string
+          valor_carga?: number | null
+          valor_icms?: number | null
+          valor_prestacao?: number | null
+          valor_receber?: number | null
+        }
+        Update: {
+          chave?: string
+          valor_carga?: number | null
+          valor_icms?: number | null
+          valor_prestacao?: number | null
+          valor_receber?: number | null
+        }
+        Relationships: []
+      }
+      fiscal_ctes_eventos: {
+        Row: {
+          arquivo: string | null
+          chave: string
+          cstat: string | null
+          data_dia: string | null
+          id: string
+          importado_em: string
+          importado_por_id: string | null
+          sequencia: number
+          texto: string | null
+          tp_evento: string
+        }
+        Insert: {
+          arquivo?: string | null
+          chave: string
+          cstat?: string | null
+          data_dia?: string | null
+          id?: string
+          importado_em?: string
+          importado_por_id?: string | null
+          sequencia?: number
+          texto?: string | null
+          tp_evento: string
+        }
+        Update: {
+          arquivo?: string | null
+          chave?: string
+          cstat?: string | null
+          data_dia?: string | null
+          id?: string
+          importado_em?: string
+          importado_por_id?: string | null
+          sequencia?: number
+          texto?: string | null
+          tp_evento?: string
+        }
+        Relationships: []
+      }
       fiscal_entradas: {
         Row: {
           alertas: number
@@ -2890,6 +3061,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      fiscal_cte_guardar: {
+        Args: { p_ctes?: Json; p_eventos?: Json }
+        Returns: any
+      }
       fiscal_entrada_guardar: {
         Args: { p_eventos?: Json; p_notas?: Json }
         Returns: any

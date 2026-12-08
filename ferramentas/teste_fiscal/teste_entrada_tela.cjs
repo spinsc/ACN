@@ -22,6 +22,24 @@ function nota({ numero = 10, dest = ACN, prot = '100', itens = 2 } = {}) {
     + (prot ? `<protNFe><infProt><cStat>${prot}</cStat><chNFe>${chave}</chNFe></infProt></protNFe>` : '') + `</nfeProc>`;
 }
 
+// ── conhecimentos de frete inventados (cena S12, 08/12/2026) ──
+const TRANSP = '11222333000181';
+const chaveCte = (numero) => { const b = '42' + '2611' + TRANSP + '57' + '001' + String(numero).padStart(9, '0') + '1' + '12345678'; return b + dv(b); };
+function cte({ numero = 700, dest = ACN, toma = '3', rem = FORNECEDOR } = {}) {
+  const chave = chaveCte(numero);
+  const parte = (m, c, n) => `<${m}><CNPJ>${c}</CNPJ><xNome>${n}</xNome></${m}>`;
+  return `<?xml version="1.0"?><cteProc xmlns="http://www.portalfiscal.inf.br/cte"><CTe><infCte Id="CTe${chave}"><ide><CFOP>5353</CFOP><natOp>TRANSPORTE</natOp><mod>57</mod><serie>1</serie><nCT>${numero}</nCT><dhEmi>2026-11-22T08:00:00-03:00</dhEmi><tpCTe>0</tpCTe><xMunIni>BIGUACU</xMunIni><UFIni>SC</UFIni><xMunFim>PALHOCA</xMunFim><UFFim>SC</UFFim><toma3><toma>${toma}</toma></toma3></ide>`
+    + `<emit><CNPJ>${TRANSP}</CNPJ><xNome>TRANSPORTES INVENTADOS</xNome><enderEmit><UF>SC</UF></enderEmit></emit>${parte('rem', rem, 'ALFA PECAS INVENTADA')}${parte('dest', dest, 'DESTINO')}`
+    + `<vPrest><vTPrest>235.61</vTPrest><vRec>235.61</vRec></vPrest><imp><ICMS><ICMS00><vICMS>28.27</vICMS></ICMS00></ICMS></imp><infCTeNorm><infCarga><vCarga>200.00</vCarga></infCarga><infDoc><infNFe><chave>${chaveDe(FORNECEDOR, 10)}</chave></infNFe></infDoc></infCTeNorm></infCte></CTe>`
+    + `<protCTe><infProt><chCTe>${chave}</chCTe><cStat>100</cStat></infProt></protCTe></cteProc>`;
+}
+const cancelamentoCte = (numero) => `<?xml version="1.0"?><procEventoCTe><eventoCTe><infEvento><chCTe>${chaveCte(numero)}</chCTe><dhEvento>2026-11-23T10:00:00-03:00</dhEvento><tpEvento>110111</tpEvento><nSeqEvento>1</nSeqEvento><detEvento><evCancCTe><xJust>Emitido errado</xJust></evCancCTe></detEvento></infEvento></eventoCTe><retEventoCTe><infEvento><cStat>135</cStat></infEvento></retEventoCTe></procEventoCTe>`;
+const cabCte = (numero, extra = {}) => ({ id: 'cte' + numero, chave: chaveCte(numero), emitente_cnpj: TRANSP, emitente_nome: 'TRANSPORTES INVENTADOS', emitente_uf: 'SC', modelo: '57', serie: 1, numero, emissao_dia: '2026-11-22', tp_cte: '0', natureza: 'TRANSPORTE', cfop: '5353',
+  empresa: 'ACN', pago_por_nos: true, tomador_nome: 'ACN', tomador_papel: 'destinatario', remetente_nome: 'ALFA PECAS INVENTADA', destinatario_nome: 'ACN', origem: 'BIGUACU/SC', destino: 'PALHOCA/SC', nfe_chaves: [chaveDe(FORNECEDOR, 10)], autorizada: true, cstat: '100', bloqueios: 0, alertas: 0, regras: [], arquivo: 'c' + numero + '.xml', observacao: 'Volumes 2', ...extra });
+let modoFretes = 'vazia';       // 'vazia' | 'cheia' | 'erro'
+let modoGravacaoFrete = 'ok';   // 'ok' | 'erro'
+const FRETES = [cabCte(700), cabCte(701, { pago_por_nos: false, tomador_nome: 'ALFA PECAS INVENTADA', tomador_papel: 'remetente', nfe_chaves: [chaveDe('05481897000136', 99)] }), cabCte(702)];
+
 // ── o banco SIMULADO ──
 let modoLista = 'vazia';        // 'vazia' | 'cheia' | 'erro'
 let modoGravacao = 'ok';        // 'ok' | 'erro'
@@ -43,6 +61,9 @@ const CADASTROS = [
 const simular = (url) => {
   const ok = (body) => ({ status: 200, body });
   if (/\/rest\/v1\/fiscal_emitentes\?/.test(url)) return ok([{ id: 'e1', codigo: 'ACN', razao_social: 'ACN', cnpj: ACN, crt: 3, ativo: true }, { id: 'e2', codigo: 'DETECH', razao_social: 'DETECH', cnpj: DETECH, crt: 1, ativo: true }]);
+  if (/\/rest\/v1\/fiscal_ctes\?/.test(url)) return modoFretes === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : ok(modoFretes === 'cheia' ? FRETES : []);
+  if (/\/rest\/v1\/fiscal_ctes_eventos\?/.test(url)) return ok(modoFretes === 'cheia' ? [{ chave: chaveCte(702), tp_evento: '110111', sequencia: 1, data_dia: '2026-11-23', texto: 'Emitido errado', cstat: '135' }] : []);
+  if (/\/rest\/v1\/fiscal_ctes_valores\?/.test(url)) return ok(modoFretes === 'cheia' ? FRETES.map(f => ({ chave: f.chave, valor_prestacao: '235.61', valor_receber: '235.61', valor_icms: '28.27', valor_carga: '200.00' })) : []);
   if (/\/rest\/v1\/compras_fornecedores\?/.test(url)) return modoCadastros === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : ok(CADASTROS);
   if (/\/rest\/v1\/fiscal_entradas\?/.test(url)) return modoLista === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : ok(modoLista === 'cheia' ? notasAgora() : []);
   if (/\/rest\/v1\/fiscal_entradas_eventos\?.*select=chave/.test(url) && !/chave=eq/.test(url)) return ok(modoLista === 'cheia' ? [{ chave: chaveDe(FORNECEDOR, 12), tp_evento: '110111', sequencia: 1, data_dia: '2026-11-21', texto: 'Erro', cstat: '135' }] : []);
@@ -62,6 +83,11 @@ const respostaDaGravacao = (url, metodo, corpo) => {
     return { status: 200, body: { fornecedor_id: c.p_fornecedor_id || 'novo1', fornecedor_nome: c.p_novo ? c.p_novo.nome : 'Alfa Pecas', criado: !!c.p_novo, cnpj_gravado: true, ligadas: 2, ja_ligadas_a_outro: 0 } };
   }
   if (/rpc\/fiscal_entrada_fornecedor_desligar/.test(url)) return { status: 200, body: { desligadas: 2 } };
+  if (/rpc\/fiscal_cte_guardar/.test(url)) {
+    if (modoGravacaoFrete === 'erro') return { status: 400, body: { message: 'Sem permissão: só quem tem a aba Fiscal, Financeiro ou Compras guarda conhecimentos de frete.', code: '42501' } };
+    const f = JSON.parse(corpo || '{}');
+    return { status: 200, body: { novos: (f.p_ctes || []).length, atualizados: 0, repetidos: 0, recusados: [], eventos_novos: (f.p_eventos || []).length, eventos_repetidos: 0, eventos_sem_cte: 0 } };
+  }
   if (!/rpc\/fiscal_entrada_guardar/.test(url)) return null;
   if (modoGravacao === 'erro') return { status: 400, body: { message: 'Sem permissão: só quem tem a aba Fiscal, Financeiro ou Compras guarda notas de entrada.', code: '42501' } };
   const c = JSON.parse(corpo || '{}');
@@ -130,7 +156,7 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     confere('S2: a nota de outro CNPJ aparece barrada, com o motivo (não é de nenhuma das nossas empresas)', /Barrada/.test(t) && /não é o CNPJ de nenhuma das empresas cadastradas/.test(t));
     confere('S2: a nota não autorizada aparece barrada, com o motivo', /não autorizou esta nota/.test(t));
     confere('S2: a nota sem protocolo fica pronta com alerta (e a empresa DETECH decidida pelo CNPJ)', /Alerta/.test(t) && /Arquivo sem o protocolo de autorização/.test(t) && /DETECH/.test(t));
-    confere('S2: o arquivo que não é nota é apontado', /não foram lidos como nota ou evento/.test(t) && /lixo\.xml/.test(t));
+    confere('S2: o arquivo que não é nota é apontado', /não foram lidos como nota, frete ou evento/.test(t) && /lixo\.xml/.test(t));
     confere('S2: nada foi gravado só por ler', fiscais(gravacoes).length === 0, JSON.stringify(fiscais(gravacoes).map(g => g.url)));
 
     const antes = gravacoes.length;
@@ -407,6 +433,94 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     t = await textoDaTela(page);
     confere('S11: recusa do banco aparece em vermelho, com o motivo, e não diz que ligou', /0 fornecedor\(es\) ligado\(s\)/.test(t) && /Falha em 1: BETA ELETRICA INVENTADA/.test(t) && /já está no cadastro/.test(t) && await page.evaluate(() => !!document.querySelector('.acn-faixa.tom-erro')), t.slice(0, 400));
     modoGravacao = 'ok';
+
+    // ═══ S12: os fretes (CT-e), 08/12/2026 ═══
+    await page.setViewport({ width: 1280, height: 900 });
+    modoLista = 'cheia'; ligacao = 'nenhuma'; ligacaoParcial = false; modoGravacao = 'ok'; modoFretes = 'vazia';
+    const arqsCte = {
+      nosso: arq('cte700.xml', cte({ numero: 700 })),
+      alheio: arq('cte701.xml', cte({ numero: 701, dest: OUTRO })),
+      cancel: arq('cancel700.xml', cancelamentoCte(700)),
+      notaNova: arq('nota14.xml', nota({ numero: 14 })),
+    };
+    const chipFretes = () => page.evaluate(() => { const b = [...document.querySelectorAll('.acn-main button')].find(x => (x.innerText || '').trim() === 'Fretes (CT-e)'); if (b) { b.click(); return true; } return false; });
+    const abrirFretes = async () => { await abrirAba(page); confere('S12: existe o chip "Fretes (CT-e)"', await chipFretes()); await page.waitForFunction(() => /Fretes guardados/.test(document.body.innerText), { timeout: 15000 }); await espera(500); };
+    const soltarArquivos = async (...lista) => { const campo = await page.$('input[type="file"][aria-label="Escolher arquivos XML"]'); await campo.uploadFile(...lista); await page.waitForFunction((q) => new RegExp('Arquivos lidos\\s*' + q).test(document.body.innerText), { timeout: 20000 }, lista.length); await espera(300); };
+    const doBanco = (lista) => lista.filter(x => /rpc\/fiscal_(cte|entrada)_guardar/.test(x.url));
+
+    await abrirFretes();
+    t = await textoDaTela(page);
+    confere('S12: sem frete guardado diz isso e a área de soltar está na mesma visão', /Nenhum frete guardado ainda/.test(t) && !!(await page.$('input[type="file"][aria-label="Escolher arquivos XML"]')) && !/Notas guardadas/.test(t), t.slice(0, 500));
+    await soltarArquivos(arqsCte.nosso, arqsCte.alheio, arqsCte.cancel, arqsCte.notaNova);
+    t = await textoDaTela(page);
+    if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, 'frete-lidos.png') });
+    confere('S12: separa os 2 fretes da nota, com 1 barrado (nenhum CNPJ nosso)', /Fretes \(CT-e\) lidos \(2\)/.test(t) && /Barrado/.test(t) && /O frete não envolve nenhuma das nossas empresas/.test(t) && /TRANSPORTES INVENTADOS/.test(t), t.slice(0, 700));
+    confere('S12: o título do guardar fala em notas e fretes, com 1 frete novo', /Guardar as notas e os fretes/.test(t) && /Grava 1 nota\(s\) nova\(s\), 1 frete\(s\) novo\(s\) e 1 evento\(s\)/.test(t), (t.match(/Guardar as notas e os fretes.{0,160}/) || [''])[0]);
+    confere('S12: os quadros contam notas e fretes juntos (2 prontas, 1 barrada)', /Prontas para guardar\s*2\s*1 nota\(s\) · 1 frete\(s\)/.test(t) && /Barradas\s*1\s*0 nota\(s\) · 1 frete\(s\)/.test(t) && /Notas lidas \(1\)/.test(t), t.slice(t.indexOf('Arquivos lidos'), t.indexOf('Arquivos lidos') + 300));
+    confere('S12: o frete não é apontado como arquivo que não é nota', !/não foram lidos como nota, frete ou evento/.test(t));
+    let antesF = gravacoes.length;
+    confere('S12: nada gravado só por ler', doBanco(gravacoes.slice(antesF)).length === 0);
+    await clicarTexto(page, '.acn-fcad-guardar button', 'Guardar');
+    await page.waitForFunction(() => /Guardado: /.test(document.body.innerText), { timeout: 15000 });
+    const envF = doBanco(gravacoes.slice(antesF));
+    const paraNotas = envF.filter(x => /fiscal_entrada_guardar/.test(x.url)).map(x => JSON.parse(x.corpo));
+    const paraFretes = envF.filter(x => /fiscal_cte_guardar/.test(x.url)).map(x => JSON.parse(x.corpo));
+    confere('S12: o cancelamento do frete NÃO vai para a função das notas', paraNotas.length === 1 && paraNotas[0].p_notas.length === 1 && paraNotas.every(c => (c.p_eventos || []).length === 0), JSON.stringify(paraNotas.map(c => [c.p_notas.length, c.p_eventos.length])));
+    confere('S12: a função dos fretes leva o frete e, depois, o evento (nesta ordem)', paraFretes.length === 2 && paraFretes[0].p_ctes.length === 1 && paraFretes[0].p_eventos.length === 0 && paraFretes[1].p_ctes.length === 0 && paraFretes[1].p_eventos.length === 1, JSON.stringify(paraFretes.map(c => [c.p_ctes.length, c.p_eventos.length])));
+    const f700 = paraFretes[0] && paraFretes[0].p_ctes[0];
+    confere('S12: o frete vai com chave, empresa, quem paga, nota transportada, valor e o XML', f700 && f700.chave === chaveCte(700) && f700.empresa === 'ACN' && f700.tomador_doc === ACN && f700.nfe_chaves[0] === chaveDe(FORNECEDOR, 10) && f700.valores.valor_prestacao === 235.61 && f700.valores.valor_icms === 28.27 && f700.xml.includes('<cteProc'), JSON.stringify(f700 && [f700.empresa, f700.tomador_doc, f700.valores]));
+    t = await textoDaTela(page);
+    confere('S12: a resposta conta notas, fretes, evento e o barrado', /1 nota\(s\) nova\(s\)/.test(t) && /1 frete\(s\) novo\(s\)/.test(t) && /1 evento\(s\) de frete/.test(t) && /1 frete\(s\) barrado\(s\)/.test(t), t.slice(0, 700));
+
+    modoGravacaoFrete = 'erro';
+    await abrirFretes();
+    await soltarArquivos(arqsCte.nosso, arqsCte.notaNova);
+    await clicarTexto(page, '.acn-fcad-guardar button', 'Guardar');
+    await page.waitForFunction(() => /os fretes falharam/.test(document.body.innerText), { timeout: 15000 }).catch(() => {});
+    t = await textoDaTela(page);
+    confere('S12: se só os fretes falham, diz em vermelho que as notas foram, mantém os arquivos e não diz "Guardado:"', /As notas foram, mas os fretes falharam/.test(t) && !/Guardado: /.test(t) && /Arquivos lidos\s*2/.test(t) && await page.evaluate(() => !!document.querySelector('.acn-faixa.tom-erro')), t.slice(0, 700));
+    modoGravacaoFrete = 'ok';
+
+    modoFretes = 'cheia';
+    await abrirFretes();
+    await page.waitForFunction(() => /TRANSPORTES INVENTADOS/.test(document.body.innerText), { timeout: 15000 });
+    t = await textoDaTela(page);
+    if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, 'frete-lista.png') });
+    confere('S12: a lista mostra os 3 fretes, 1 cancelado, 1 pago por nós e o valor (235,61)', /Fretes na lista\s*3\s*1 cancelado/.test(t) && /Pagos por nós\s*1/.test(t) && /Valor pago por nós\s*R\$\s*235,61/.test(t) && /BIGUACU\/SC → PALHOCA\/SC/.test(t) && /NF 10/.test(t), t.slice(t.indexOf('Fretes na lista'), t.indexOf('Fretes na lista') + 400));
+    await page.evaluate(() => { const sel = document.querySelector('select[aria-label="Quem paga"]'); const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(sel, 'outros'); sel.dispatchEvent(new Event('change', { bubbles: true })); });
+    await espera(300);
+    t = await textoDaTela(page);
+    confere('S12: o filtro "pagos pelo outro lado" deixa só o 701', /Fretes na lista\s*1/.test(t) && /701/.test(t) && /Pagos por nós\s*0/.test(t), t.slice(t.indexOf('Fretes na lista'), t.indexOf('Fretes na lista') + 300));
+    await page.evaluate(() => { const sel = document.querySelector('select[aria-label="Quem paga"]'); const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(sel, 'nos'); sel.dispatchEvent(new Event('change', { bubbles: true })); });
+    await espera(300);
+    await clicarTexto(page, 'button', 'Abrir');
+    await page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
+    let jf = await textoDaJanela();
+    if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, 'frete-janela.png') });
+    confere('S12: a janela do frete mostra transportadora, quem paga, trajeto, valores e a nota transportada que está guardada', /TRANSPORTES INVENTADOS/.test(jf) && /ACN \(destinatário\)/.test(jf) && /R\$\s*235,61/.test(jf) && /R\$\s*28,27/.test(jf) && /NF 10\s*ALFA PECAS INVENTADA/.test(jf) && /Volumes 2/.test(jf) && /Baixar o XML/.test(jf), jf.slice(0, 900));
+    await fechaJanela();
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-main button')].find(x => (x.innerText || '').trim() === 'Notas'); if (b) b.click(); });
+    await espera(400);
+    await page.evaluate(() => { const tr = [...document.querySelectorAll('.acn-main table tbody tr')].find(r => /^10 \//.test((r.innerText || '').trim())); const b = tr && [...tr.querySelectorAll('button')].find(x => (x.innerText || '').trim() === 'Abrir'); if (b) b.click(); });
+    await page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
+    jf = await textoDaJanela();
+    confere('S12: a janela da nota 10 mostra o frete que a trouxe', /Frete desta nota/.test(jf) && /CT-e 700/.test(jf) && /TRANSPORTES INVENTADOS/.test(jf), jf.slice(0, 900));
+    await fechaJanela();
+
+    modoFretes = 'erro';
+    await abrirFretes();
+    t = await textoDaTela(page);
+    confere('S12: leitura dos fretes recusada avisa em vermelho e NUNCA diz que não há frete', /Não foi possível ler os fretes/.test(t) && !/Nenhum frete guardado ainda/.test(t) && /Tentar de novo/.test(t), t.slice(0, 500));
+    modoFretes = 'cheia';
+    await page.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await abrirFretes();
+    await page.waitForFunction(() => /TRANSPORTES INVENTADOS/.test(document.body.innerText), { timeout: 15000 });
+    if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, 'frete-celular.png') });
+    confere('S12: em 390 px a visão de fretes não ganha rolagem lateral', await semRolagemLateral(page));
+    await soltarArquivos(arqsCte.nosso);
+    confere('S12: em 390 px a leitura de um frete também não ganha rolagem lateral', await semRolagemLateral(page));
+    await page.setViewport({ width: 1280, height: 900 });
+    modoFretes = 'vazia';
 
     // ═══ S10: a visão "Conferir com o SAT" (04/12/2026): a planilha da Fazenda cruzada com os XMLs guardados ═══
     const abrirSat = async (comLista = true) => {
