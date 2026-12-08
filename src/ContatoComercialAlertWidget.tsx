@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { bancoMencoes as supabase } from './banco';
-import { hojeISO, diaISO, Botao } from './Interface';
+import { hojeISO, diaISO, diaBR, Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPhoneOutline, mdiCalendarOutline, mdiClockOutline, mdiAccountOutline, mdiClose } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -54,7 +54,7 @@ function BannerComercial({ contatos, titulo, icone, tom, onClose, acima = false,
             onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAbrir(c); } }}>
             <div className="acn-cta-banner-nome">{c.titulo}</div>
             <div className="acn-cta-banner-quando">
-              <Icone path={mdiCalendarOutline} size={12} /> {c.prox_contato}
+              <Icone path={mdiCalendarOutline} size={12} /> {diaBR(c.prox_contato)}
               {c.hora_prox_contato && <span> <Icone path={mdiClockOutline} size={12} /> {fmtHora(c.hora_prox_contato)}</span>}
             </div>
             {c.responsavel_nome && <div className="acn-cta-banner-det"><Icone path={mdiAccountOutline} size={12} /> Vendedor: {c.responsavel_nome}</div>}

@@ -2563,9 +2563,6 @@ body.dark .acn-lic-abas .acn-aba.destacada { color: #fde68a; background: rgba(21
 .acn-crm-detalhes { display: grid; gap: 5px; padding-top: 8px; border-top: 1px solid var(--acn-line-soft); }
 .acn-crm-tipo-rot { font-size: 12px; color: var(--acn-muted); }
 html body select.acn-crm-tipo-sel { font-size: 12px; font-weight: 700; padding: 2px 5px; border-radius: var(--acn-r1); border: 1px solid var(--acn-line); background: var(--acn-surface); cursor: pointer; }
-.acn-kmeta.acn-crm-prox { font-weight: 500; color: var(--acn-info); }
-.acn-kmeta.acn-crm-prox.hoje { color: var(--acn-warn); }
-.acn-kmeta.acn-crm-prox.atrasado { color: var(--acn-bad); }
 .acn-crm-leve { font-weight: 400; }
 .acn-crm-barra { flex: 1; height: 6px; background: var(--acn-line-soft); border-radius: 3px; overflow: hidden; }
 .acn-crm-barra > div { height: 100%; border-radius: 3px; background: var(--acn-warn); }
@@ -2683,7 +2680,10 @@ html body .acn-main table.acn-tabela tr.acn-crm-opl-linha.nao-lida > td { backgr
 html body .acn-main table.acn-tabela tr.acn-crm-opl-linha.nao-lida > td:first-child { box-shadow: inset 3px 0 0 #eab308; }
 body.dark .acn-main table.acn-tabela tr.acn-crm-opl-linha.nao-lida > td { background: rgba(212, 161, 6, .14) !important; }
 .acn-crm-opl-check { cursor: pointer; }
-.acn-crm-opl-cli { max-width: 120px; word-break: break-word; }
+/* 08/12/2026: com 120 px de teto e sem mínimo, o cliente quebrava em 7 linhas quando outra coluna crescia */
+.acn-crm-opl-cli { min-width: 130px; max-width: 200px; overflow-wrap: break-word; }
+.acn-crm-opl-lote-cel { width: 190px; }
+.acn-crm-opl-lote-cel .acn-selo { max-width: 100%; white-space: normal; text-align: left; line-height: 1.35; border-radius: var(--acn-r1); }
 .acn-crm-opl-tipo { max-width: 170px; }
 .acn-crm-opl-fluxo { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--acn-ok); }
 .acn-crm-opl-fluxo.sem { color: var(--acn-warn); }
@@ -2696,6 +2696,8 @@ html body .acn-main table.acn-tabela td.acn-crm-opl-onde { vertical-align: top; 
 html body .acn-main table.acn-tabela tr.acn-crm-opl-lote > td { background: #f5f3ff; }
 html body .acn-main table.acn-tabela tr.acn-crm-opl-lote > td:first-child { box-shadow: inset 4px 0 0 #7c3aed; }
 body.dark .acn-main table.acn-tabela tr.acn-crm-opl-lote > td { background: rgba(124, 58, 237, .14); }
+/* a célula presa à direita precisa de fundo cheio, senão o texto que passa por baixo aparece */
+body.dark .acn-main table.acn-tabela tr.acn-crm-opl-lote > td.acn-col-fixa { background: #2b2b54; }
 .acn-crm-opl-lote-base { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: #6d28d9; }
 body.dark .acn-crm-opl-lote-base { color: #c4b5fd; }
 .acn-crm-opl-faltas-col { display: flex; flex-direction: column; gap: 1px; }
@@ -2840,7 +2842,9 @@ html body .acn-b.acn-crm-temp-opc:not(#acn) { height: auto; box-shadow: none; pa
 html body .acn-b.acn-crm-temp-opc:not(.on):not(#acn) { background: var(--acn-surface); border-color: var(--acn-line); color: var(--acn-muted); }
 html body.dark .acn-b.acn-crm-temp-opc:not(.on):not(#acn) { background: #1e293b; border-color: #334155; }
 .acn-crm-orgao { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.acn-crm-prox { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; color: var(--acn-info); min-width: 0; }
+/* 08/12/2026: texto corrido. Como caixa flexível, "Hoje · 09:15" e o nome do contato viravam duas colunas lado a lado no cartão */
+.acn-crm-prox { display: block; min-width: 0; font-weight: 500; line-height: 1.4; color: var(--acn-info); overflow-wrap: anywhere; }
+.acn-crm-prox svg { display: inline-block !important; vertical-align: -2px; }
 .acn-crm-prox.hoje { color: var(--acn-warn); }
 .acn-crm-prox.atrasado { color: var(--acn-bad); }
 .acn-crm-resp { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--acn-info-soft); color: var(--acn-info); font-size: 11px; font-weight: 700; flex-shrink: 0; }

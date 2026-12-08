@@ -88,13 +88,12 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { ItemDaFormacao, ParamsDaFormacao } from './FormacaoTipos';
 import type { PedidoCompra } from './PedidoCompraTipo';
 import type { Database } from './banco/tipos.crm';
+import { fmtMoeda, diasAteADataDoCard } from './CrmFormato';
 import type { CardCrm, Opl, EstagioCrm, VendaCrm, FormDoCard, FormDaVenda, CardOuVazio, PassagemDeCard, ItemDeConferencia, ProgressoDeConferencia } from './CrmTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
 // ─────────────────────────────────────────────────────────────────────────────
-const fmtMoeda = (v: number | null) =>
-  v == null ? '—' : `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 0 })}`;
 // Valor cru do banco (número JS, ponto decimal) -> string editável no padrão
 // brasileiro (vírgula decimal), pro <input> de valor nunca mostrar/receber um
 // "1234.56" que o parser de salvar (que espera formato digitado por humano,
@@ -103,10 +102,7 @@ const fmtValorEdit = (v: number | string | null | undefined) =>
   v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtData = (v: string | null) =>
   v ? new Date(v + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
-const diasAte = (v: string | null) => {
-  if (!v) return null;
-  return Math.ceil((new Date(v + 'T12:00:00').getTime() - Date.now()) / 86400000);
-};
+const diasAte = (v: string | null) => diasAteADataDoCard(v, hojeISO());
 type EtapaDoFunil = Partial<EstagioCrm> | null | undefined;
 type Temperatura = ''|'frio'|'morno'|'quente';
 type OpDoCard = Parameters<typeof resumoDasOps>[0][number] & { id: string };   // as OPs de um card e o "desde quando" de cada uma
@@ -2946,7 +2942,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                     )}
                     {op.prox_contato && (
                       <div className={'acn-crm-rel-prox' + (op.prox_contato <= hoje2 ? ' atrasado' : '')}>
-                        <Icone path={mdiCalendarOutline} size={12} />{op.prox_contato}
+                        <Icone path={mdiCalendarOutline} size={12} />{fmtData(op.prox_contato)}
                         {op.hora_prox_contato && <span><Icone path={mdiClockOutline} size={12} />{String(op.hora_prox_contato).slice(0,5)}</span>}
                       </div>
                     )}
@@ -3882,11 +3878,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                     return novo;
                                   })} />
                               </td>
-                              <td className="acn-lic-nowrap">
-                                <LinkLote base={base} currentUser={currentUser} className="acn-crm-opl-lote-base" tag="span" tamanho={13} />
-                                <div>
-                                  <Selo familia="marca" ponto={false}>LOTE — {irmaos.length} unidades</Selo>
-                                  <SeloFluxosDoLote unidades={irmaos} />
+                              {/* 08/12/2026: esta célula não quebrava linha e o selo do fluxo misto esticava a coluna "OP" para ~600 px, empurrando o resto para fora da tela */}
+                              <td>
+                                <div className="acn-crm-opl-lote-cel">
+                                  <LinkLote base={base} currentUser={currentUser} className="acn-crm-opl-lote-base" tag="span" tamanho={13} />
+                                  <div>
+                                    <Selo familia="marca" ponto={false}>LOTE — {irmaos.length} unidades</Selo>
+                                    <SeloFluxosDoLote unidades={irmaos} />
+                                  </div>
                                 </div>
                               </td>
                               <td>{rep.cliente_nome||'—'}</td>
@@ -3912,7 +3911,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                   </div>
                                 )}
                               </td>
-                              <td>
+                              {/* a linha do lote usa colSpan, que a marcação automática da coluna "Ações" pula: sem a classe, os botões dela ficavam fora da vista */}
+                              <td className="acn-col-fixa">
                                 <div className="acn-crm-opl-acoes">
                                   <Botao pequeno variante="discreto" icone={expandido ? mdiChevronUp : mdiChevronDown} onClick={()=>setLotesExpandidosOpls(s=>({...s,[base]:!expandido}))}>
                                     {expandido ? 'Ocultar' : `Ver ${irmaos.length}`}
