@@ -201,4 +201,20 @@ t('leitor + regra: do XML ao cadastro novo, de ponta a ponta', () => {
   assert.equal(f.nome, 'Alfa Pecas'); assert.equal(f.telefone, '(48) 99123-4567'); assert.equal(f.cep, '88130-000'); assert.equal(f.uf, 'SC'); assert.equal(f.cidade, 'Palhoça');
 });
 
+// ═══ Ligar de uma vez os de CNPJ igual (08/12/2026) ═══
+{
+  const g = (cnpj, situacao, ids = []) => ({ cnpj, nome: 'N ' + cnpj, uf: 'SC', notas: 3, ligadas: ids.length, fornecedorIds: ids, ultimaEmissao: '2026-11-20', situacao });
+  const c = (id, cnpj_cpf, ativo = true) => ({ id, nome: 'Cad ' + id, razao_social: null, cnpj_cpf, ativo });
+  const quem = (grupos, cads) => F.ligaveisPeloCnpj(grupos, cads).map(p => p.emitente.cnpj + '>' + p.fornecedor.id);
+  const A = '00000000000191', B = '05481897000136';
+  t('lote: entra o sem ligação cujo CNPJ está num cadastro, mesmo com pontuação', () => assert.deepEqual(quem([g(A, 'sem_ligacao')], [c('1', '00.000.000/0001-91')]), [A + '>1']));
+  t('lote: o já ligado não entra', () => assert.deepEqual(quem([g(A, 'ligado', ['1'])], [c('1', A)]), []));
+  t('lote: sem cadastro com o CNPJ não entra', () => assert.deepEqual(quem([g(A, 'sem_ligacao')], [c('1', B), c('2', null)]), []));
+  t('lote: cadastro inativo não entra', () => assert.deepEqual(quem([g(A, 'sem_ligacao')], [c('1', A, false)]), []));
+  t('lote: dois cadastros com o mesmo CNPJ ficam para a pessoa decidir', () => assert.deepEqual(quem([g(A, 'sem_ligacao')], [c('1', A), c('2', A)]), []));
+  t('lote: ligado em parte ao MESMO cadastro entra (notas novas soltas)', () => assert.deepEqual(quem([g(A, 'parcial', ['1'])], [c('1', A)]), [A + '>1']));
+  t('lote: ligado em parte a OUTRO cadastro não entra', () => assert.deepEqual(quem([g(A, 'parcial', ['9'])], [c('1', A)]), []));
+  t('lote: CNPJ vazio nunca casa com cadastro sem CNPJ', () => assert.deepEqual(quem([g('', 'sem_ligacao')], [c('1', null)]), []));
+}
+
 console.log(`${ok} conferências passaram.`);

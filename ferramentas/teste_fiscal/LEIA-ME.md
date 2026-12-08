@@ -38,9 +38,9 @@ Fatia E1 do `MODULO_FISCAL/PLANO_ENTRADA_DE_NOTAS.md` (local, fora do git): a ab
 ```powershell
 node ferramentas/teste_fiscal/teste_entrada.mjs                 # 80 conferências das regras puras (XML inventado), com a cópia remontada do XML (08/12/2026)
 node ferramentas/teste_fiscal/plantar_defeitos_entrada.cjs      # 53 defeitos plantados, todos pegos; devolve os arquivos ao que eram
-node ferramentas/teste_fiscal/teste_entrada_tela.cjs            # navegador, 95 conferências (inclui a mesma aba dentro de Compras e do Financeiro e a visão Fornecedores, E2): banco simulado e toda gravação bloqueada
-node ferramentas/teste_fiscal/teste_entrada_fornecedor.mjs      # E2: 35 conferências das regras de ligar nota ao fornecedor (nomes, sugestões, agrupar, cadastro novo)
-node ferramentas/teste_fiscal/plantar_defeitos_entrada_fornecedor.cjs   # E2: 46 defeitos plantados, todos pegos
+node ferramentas/teste_fiscal/teste_entrada_tela.cjs            # navegador, 102 conferências (inclui a mesma aba dentro de Compras e do Financeiro e a visão Fornecedores, E2): banco simulado e toda gravação bloqueada
+node ferramentas/teste_fiscal/teste_entrada_fornecedor.mjs      # E2: 43 conferências das regras de ligar nota ao fornecedor (nomes, sugestões, agrupar, cadastro novo, ligar em lote os de CNPJ igual)
+node ferramentas/teste_fiscal/plantar_defeitos_entrada_fornecedor.cjs   # E2: 51 defeitos plantados, todos pegos (rode com o servidor de desenvolvimento parado: ele pode travar o arquivo na hora de restaurar)
 ```
 
 O teste de navegador usa o mesmo preparo da seção 2 (servidor de desenvolvimento desta pasta, `BASE`, `NODE_PATH` com `puppeteer-core`). As tabelas novas estão vazias no banco, então a leitura delas é simulada; a tela só lê o banco ao montar, por isso o teste recarrega a página a cada mudança de modo simulado.

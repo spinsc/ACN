@@ -374,6 +374,40 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     modoLista = 'cheia'; ligacao = 'nenhuma';
     await page.setViewport({ width: 1280, height: 900 });
 
+    // ═══ S11: ligar de uma vez os de CNPJ igual (08/12/2026) ═══
+    await page.setViewport({ width: 1280, height: 900 });
+    modoLista = 'cheia'; ligacao = 'nenhuma'; ligacaoParcial = false; modoCadastros = 'ok'; modoGravacao = 'ok';
+    await abrirFornecedores();
+    const abrirLote = () => page.evaluate(() => { const b = [...document.querySelectorAll('.acn-main button')].find(x => /de CNPJ igual/.test(x.innerText || '')); if (b) { b.click(); return (b.innerText || '').trim(); } return ''; });
+    let antesLote = rpcs(gravacoes, 'fiscal_entrada_fornecedor_ligar').length;
+    const rotulo = await abrirLote();
+    confere('S11: há o botão do CNPJ igual, no singular quando é um só', rotulo === 'Ligar o de CNPJ igual…', rotulo);
+    await page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
+    let jl = await textoDaJanela();
+    confere('S11: a janela lista o nome na nota ao lado do cadastro, só de CNPJ igual', /BETA ELETRICA INVENTADA/.test(jl) && /Beta Distribuidora/.test(jl) && !/ALFA PECAS/.test(jl) && /Ligar 1 marcado/.test(jl), jl.slice(0, 400));
+    confere('S11: abrir a lista não grava nada', rpcs(gravacoes, 'fiscal_entrada_fornecedor_ligar').length === antesLote);
+    await page.evaluate(() => document.querySelector('.acn-fcad-box input[type="checkbox"]').click());
+    await espera(200);
+    confere('S11: desmarcando tudo o botão de ligar desliga', await page.evaluate(() => [...document.querySelectorAll('.acn-fcad-box button')].some(x => /marcados/.test(x.innerText || '') && x.disabled)));
+    await page.evaluate(() => document.querySelector('.acn-fcad-box input[type="checkbox"]').click());
+    await espera(200);
+    await clicarNaJanela('Ligar 1 marcado');
+    await page.waitForFunction(() => /fornecedor\(es\) ligado\(s\)/.test(document.body.innerText), { timeout: 10000 }).catch(() => {});
+    let rl = rpcs(gravacoes, 'fiscal_entrada_fornecedor_ligar').slice(antesLote);
+    const cl = JSON.parse((rl[0] && rl[0].corpo) || '{}');
+    confere('S11: UMA chamada, com o CNPJ da nota e o cadastro de CNPJ igual', rl.length === 1 && cl.p_cnpj === BETA && cl.p_fornecedor_id === 'c2' && !cl.p_novo, JSON.stringify(cl));
+    t = await textoDaTela(page);
+    confere('S11: diz quantos ligou, em faixa de sucesso, e fecha a janela', /1 fornecedor\(es\) ligado\(s\), com 2 nota\(s\)/.test(t) && await page.evaluate(() => !!document.querySelector('.acn-faixa.tom-ok')) && !(await page.$('.acn-fcad-box')), t.slice(0, 300));
+    modoGravacao = 'erro';
+    await abrirFornecedores();
+    await abrirLote();
+    await page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
+    await clicarNaJanela('Ligar 1 marcado');
+    await page.waitForFunction(() => /Falha em 1/.test(document.body.innerText), { timeout: 10000 }).catch(() => {});
+    t = await textoDaTela(page);
+    confere('S11: recusa do banco aparece em vermelho, com o motivo, e não diz que ligou', /0 fornecedor\(es\) ligado\(s\)/.test(t) && /Falha em 1: BETA ELETRICA INVENTADA/.test(t) && /já está no cadastro/.test(t) && await page.evaluate(() => !!document.querySelector('.acn-faixa.tom-erro')), t.slice(0, 400));
+    modoGravacao = 'ok';
+
     // ═══ S10: a visão "Conferir com o SAT" (04/12/2026): a planilha da Fazenda cruzada com os XMLs guardados ═══
     const abrirSat = async (comLista = true) => {
       await page.goto(BASE + '#/fiscal/entrada', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page);

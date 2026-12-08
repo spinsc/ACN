@@ -137,6 +137,26 @@ export function resumoDosEmitentes(lista: EmitenteAgrupado[], fornecedores: Cada
   };
 }
 
+// ═══ Ligar de uma vez os de CNPJ igual (pedido do Matheus em 08/12/2026) ═════════════════════
+export type ParPeloCnpj = { emitente: EmitenteAgrupado; fornecedor: CadastroDeFornecedor };
+
+/**
+ * Quem pode ser ligado em lote: o fornecedor ainda sem ligação (ou com notas novas soltas) cujo CNPJ JÁ ESTÁ num cadastro ativo do Compras. Nome parecido nunca entra aqui, e
+ * o que está ligado em parte a OUTRO cadastro fica para a pessoa olhar um a um. Continua sendo a pessoa quem confirma, vendo a lista.
+ */
+export function ligaveisPeloCnpj(grupos: EmitenteAgrupado[], fornecedores: CadastroDeFornecedor[]): ParPeloCnpj[] {
+  const saida: ParPeloCnpj[] = [];
+  for (const emitente of grupos) {
+    if (emitente.situacao === 'ligado') continue;
+    const cnpj = soDigitos(emitente.cnpj);
+    const mesmos = fornecedores.filter(f => soDigitos(f.cnpj_cpf) === cnpj && cnpj !== '');
+    if (mesmos.length !== 1 || impedimentoDeLigar(cnpj, mesmos[0])) continue;
+    if (emitente.fornecedorIds.some(id => id !== mesmos[0].id)) continue;
+    saida.push({ emitente, fornecedor: mesmos[0] });
+  }
+  return saida;
+}
+
 // ═══ Criar um cadastro novo com os dados da nota ═════════════════════════════════════════════
 export type DadosDoEmitenteNaNota = {
   emitCnpj: string; emitNome: string; emitFantasia?: string; emitUf?: string;

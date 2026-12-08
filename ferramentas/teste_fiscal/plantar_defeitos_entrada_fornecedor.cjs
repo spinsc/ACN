@@ -3,6 +3,11 @@
 const fs = require('fs'); const { spawnSync } = require('child_process');
 const R = 'src/FiscalEntradaFornecedor.ts', XML = 'src/FiscalXml.ts';
 const defeitos = [
+  [R, 'lote leva o já ligado', "if (emitente.situacao === 'ligado') continue;", ""],
+  [R, 'lote aceita cadastro inativo', "if (mesmos.length !== 1 || impedimentoDeLigar(cnpj, mesmos[0])) continue;", "if (mesmos.length !== 1) continue;"],
+  [R, 'lote escolhe sozinho entre dois cadastros', "if (mesmos.length !== 1 || impedimentoDeLigar", "if (!mesmos.length || impedimentoDeLigar"],
+  [R, 'lote troca a ligação feita a outro cadastro', "if (emitente.fornecedorIds.some(id => id !== mesmos[0].id)) continue;", ""],
+  [R, 'lote casa CNPJ vazio', "=== cnpj && cnpj !== '');\n    if (mesmos", "=== cnpj);\n    if (mesmos"],
   // ── comparar nomes ──
   [R, 'ltda conta como palavra', "new Set(['ltda', 'me', 'epp',", "new Set(['me', 'epp',"],
   [R, 'acento não sai do nome', ".normalize('NFD')", ""],
@@ -22,7 +27,7 @@ const defeitos = [
   [R, 'sugestões fora de ordem', "porNome.sort((x, y) => y.pontos - x.pontos || ", "porNome.sort((x, y) => "],
   [R, 'limite das sugestões ignorado', ".slice(0, limite);", ".slice(0, 99);"],
   [R, 'mínimo das sugestões ignorado', "if (pontos >= minimo)", "if (pontos > 0)"],
-  [R, 'CNPJ vazio casa com cadastro sem CNPJ', "&& cnpj !== '');", ");"],
+  [R, 'CNPJ vazio casa com cadastro sem CNPJ', "fornecedores.find(f => soDigitos(f.cnpj_cpf) === cnpj && cnpj !== '')", "fornecedores.find(f => soDigitos(f.cnpj_cpf) === cnpj)"],
   // ── agrupar ──
   [R, 'a pontuação do CNPJ separa fornecedores', "const c = soDigitos(n.emitente_cnpj); if (!c) continue;", "const c = String(n.emitente_cnpj || ''); if (!c) continue;"],
   [R, 'o nome não é o da nota mais recente', "String(b.emissao_dia || '').localeCompare(String(a.emissao_dia || ''))", "String(a.emissao_dia || '').localeCompare(String(b.emissao_dia || ''))"],
@@ -52,9 +57,9 @@ const defeitos = [
   [R, 'o código LF não é reconhecido', "LF\\d{3}:\\s*([\\s\\S]+)$/", "LF\\d{2}:\\s*([\\s\\S]+)$/"],
   [R, 'CPF sai sem formatar', "if (d.length === 11) return `${d.slice(0, 3)}", "if (d.length === 99) return `${d.slice(0, 3)}"],
   // ── o leitor ──
-  [XML, 'nome fantasia não é lido', "emitFantasia: texto(emit, 'xFant'),", "emitFantasia: '',"],
+  [XML, 'nome fantasia não é lido', "emitFantasia: limpar(texto(emit, 'xFant')),", "emitFantasia: '',"],
   [XML, 'telefone do emitente não é lido', "fone: texto(emit, 'enderEmit', 'fone') },", "fone: '' },"],
-  [XML, 'cidade do emitente não é lida', "cidade: texto(emit, 'enderEmit', 'xMun')", "cidade: texto(emit, 'enderEmit', 'xMunX')"],
+  [XML, 'cidade do emitente não é lida', "cidade: limpar(texto(emit, 'enderEmit', 'xMun'))", "cidade: limpar(texto(emit, 'enderEmit', 'xMunX'))"],
   [XML, 'número do endereço não é lido', "numero: texto(emit, 'enderEmit', 'nro')", "numero: texto(emit, 'enderEmit', 'nroX')"],
   [XML, 'CEP do emitente não é lido', "cep: texto(emit, 'enderEmit', 'CEP')", "cep: ''"],
 ];

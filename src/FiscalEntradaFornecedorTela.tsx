@@ -11,8 +11,8 @@ import { podeLigarFornecedorDaNota } from './utils/permissoes';
 import type { FornecedorCompras } from './ComprasFornecedores';
 import { desligarFornecedorDaNota, lerDadosDoEmitenteNoXml, ligarFornecedorDaNota } from './FiscalEntradaFornecedorDados';
 import {
-  agruparEmitentes, erroDoFornecedorNovo, filtrarEmitentes, formatarCnpjOuCpf, fornecedorNovoDaNota, impedimentoDeLigar, linhasDaConfirmacao, resumoDosEmitentes, sugestoesParaEmitente,
-  FILTRO_VAZIO_DE_EMITENTES, type Escolha, type EmitenteAgrupado, type FiltroDeEmitentes, type FornecedorNovo, type NotaDoEmitente, type SituacaoDoEmitente,
+  agruparEmitentes, erroDoFornecedorNovo, filtrarEmitentes, formatarCnpjOuCpf, fornecedorNovoDaNota, impedimentoDeLigar, ligaveisPeloCnpj, linhasDaConfirmacao, resumoDosEmitentes, sugestoesParaEmitente,
+  FILTRO_VAZIO_DE_EMITENTES, type Escolha, type EmitenteAgrupado, type FiltroDeEmitentes, type FornecedorNovo, type NotaDoEmitente, type ParPeloCnpj, type SituacaoDoEmitente,
 } from './FiscalEntradaFornecedor';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
@@ -141,6 +141,58 @@ function LigarFornecedorModal({ emitente, cadastros, chaveDeUmaNota, usuario, on
   );
 }
 
+// ═══ Ligar de uma vez os de CNPJ igual ═══════════════════════════════════════════════════════
+// A pessoa vê a lista (o nome na nota e o nome no cadastro, lado a lado), pode desmarcar o que estranhar e confirma uma vez só. A gravação é a mesma de um a um, um CNPJ de cada vez:
+// o que falhar não desfaz o que já entrou, e três falhas seguidas param tudo (sem rede ou sem permissão não adianta insistir 80 vezes).
+function LigarEmLoteModal({ pares, usuario, onClose, onFeito }: {
+  pares: ParPeloCnpj[]; usuario: UsuarioLogado; onClose: () => void; onFeito: (texto: string, tom: Tom) => void;
+}) {
+  const [desmarcados, setDesmarcados] = useState<Set<string>>(new Set());
+  const [andamento, setAndamento] = useState<{ feitos: number; total: number } | null>(null);
+  const marcados = pares.filter(p => !desmarcados.has(p.emitente.cnpj));
+  const alternar = (cnpj: string) => setDesmarcados(s => { const n = new Set(s); if (n.has(cnpj)) n.delete(cnpj); else n.add(cnpj); return n; });
+
+  const ligar = async () => {
+    if (!marcados.length || andamento) return;
+    setAndamento({ feitos: 0, total: marcados.length });
+    let ligados = 0, notas = 0, seguidas = 0, ultimoErro = '';
+    const falharam: string[] = [];
+    for (let i = 0; i < marcados.length && seguidas < 3; i++) {
+      const p = marcados[i];
+      const r = await ligarFornecedorDaNota(p.emitente.cnpj, { tipo: 'existente', fornecedor: p.fornecedor }, usuario, { cnpjDoCadastro: p.fornecedor.cnpj_cpf });
+      if (r.ok && r.resultado) { ligados++; notas += r.resultado.ligadas; seguidas = 0; }
+      else { seguidas++; ultimoErro = r.erro; falharam.push(p.emitente.nome || formatarCnpjOuCpf(p.emitente.cnpj)); }
+      setAndamento({ feitos: i + 1, total: marcados.length });
+    }
+    const naoTentados = marcados.length - ligados - falharam.length;
+    onFeito([`${ligados} fornecedor(es) ligado(s), com ${notas} nota(s).`,
+      falharam.length ? `Falha em ${falharam.length}: ${falharam.slice(0, 5).join(', ')}${falharam.length > 5 ? '…' : ''} (${ultimoErro})` : '',
+      naoTentados ? `${naoTentados} não foram tentados.` : ''].filter(Boolean).join(' '), falharam.length ? 'erro' : 'ok');
+  };
+
+  return (
+    <Janela titulo="Ligar os fornecedores de CNPJ igual" onClose={() => { if (!andamento) onClose(); }}
+      rodape={<><Botao variante="primario" icone={mdiLinkVariant} disabled={!marcados.length || !!andamento} onClick={ligar}>{andamento ? `Ligando ${andamento.feitos} de ${andamento.total}…` : marcados.length === 1 ? 'Ligar 1 marcado' : `Ligar os ${marcados.length} marcados`}</Botao><Botao disabled={!!andamento} onClick={onClose}>Cancelar</Botao></>}>
+      <p className="acn-fcad-dica">Cada fornecedor abaixo tem, no cadastro do Compras, <strong>o mesmo CNPJ das notas</strong>. Confira os nomes e desmarque o que estranhar. Nada muda nos cadastros: só as notas passam a apontar para eles.</p>
+      <div className="acn-rolagem">
+        <table className="acn-tabela acn-densa">
+          <thead><tr><th>Ligar</th><th>Fornecedor na nota</th><th>Cadastro do Compras</th><th>Notas</th></tr></thead>
+          <tbody>
+            {pares.map(p => (
+              <tr key={p.emitente.cnpj}>
+                <td><input type="checkbox" checked={!desmarcados.has(p.emitente.cnpj)} disabled={!!andamento} onChange={() => alternar(p.emitente.cnpj)} aria-label={`Ligar ${p.emitente.nome}`} /></td>
+                <td>{p.emitente.nome || '—'}<div className="acn-fraco acn-fcad-num">{formatarCnpjOuCpf(p.emitente.cnpj)}</div></td>
+                <td>{p.fornecedor.nome}{p.fornecedor.razao_social && p.fornecedor.razao_social !== p.fornecedor.nome && <div className="acn-fraco">{p.fornecedor.razao_social}</div>}</td>
+                <td className="acn-fcad-num">{p.emitente.notas - p.emitente.ligadas}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Janela>
+  );
+}
+
 // ═══ A visão ═════════════════════════════════════════════════════════════════════════════════
 export function FornecedoresDasNotas({ currentUser, notas, cadastros, erroCadastros, carregando, onMudou }: {
   currentUser: UsuarioLogado; notas: Livre[]; cadastros: FornecedorCompras[]; erroCadastros: string | null; carregando: boolean; onMudou: () => void | Promise<void>;
@@ -150,11 +202,13 @@ export function FornecedoresDasNotas({ currentUser, notas, cadastros, erroCadast
   const [ligando, setLigando] = useState<EmitenteAgrupado | null>(null);
   const [resultado, setResultado] = useState<{ tom: Tom; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState('');
+  const [emLote, setEmLote] = useState<ParPeloCnpj[] | null>(null);
 
   const nomeDe = useMemo(() => new Map(cadastros.map(c => [c.id, c.nome])), [cadastros]);
   const grupos = useMemo(() => agruparEmitentes(notas as unknown as NotaDoEmitente[]), [notas]);
   const filtrados = useMemo(() => filtrarEmitentes(grupos, filtro, id => nomeDe.get(id) || ''), [grupos, filtro, nomeDe]);
   const resumo = useMemo(() => resumoDosEmitentes(grupos, cadastros), [grupos, cadastros]);
+  const peloCnpj = useMemo(() => ligaveisPeloCnpj(grupos, cadastros), [grupos, cadastros]);
   const sugestaoPorCnpj = useMemo(() => {
     const m = new Map<string, ReturnType<typeof sugestoesParaEmitente>>();
     for (const g of grupos) if (g.situacao !== 'ligado') m.set(g.cnpj, sugestoesParaEmitente({ cnpj: g.cnpj, nome: g.nome }, cadastros, { limite: 3 }));
@@ -176,7 +230,7 @@ export function FornecedoresDasNotas({ currentUser, notas, cadastros, erroCadast
   return (
     <div>
       <div className="acn-ajuda">Cada fornecedor que aparece nas notas guardadas, com o <strong>cadastro de fornecedor do Compras</strong> a que ele está ligado. {podeLigar
-        ? <>Liga-se um fornecedor de cada vez, <strong>sempre com a sua confirmação</strong>: o sistema sugere o cadastro, mas nunca liga sozinho. As notas novas de um fornecedor que você já ligou entram ligadas.</>
+        ? <>A ligação é <strong>sempre com a sua confirmação</strong>: o sistema sugere o cadastro, mas nunca liga sozinho. Os de CNPJ igual podem ser confirmados de uma vez; os outros, um a um. As notas novas de um fornecedor que você já ligou entram ligadas.</>
         : <>Você pode consultar. Ligar o fornecedor ao cadastro é de quem tem a aba Fiscal, Financeiro ou Compras.</>}</div>
       {erroCadastros && <Faixa tom="erro">Não foi possível ler os cadastros de fornecedor ({erroCadastros}). Sem eles as ligações aparecem em branco e não é possível ligar agora.</Faixa>}
       {resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>}
@@ -193,6 +247,9 @@ export function FornecedoresDasNotas({ currentUser, notas, cadastros, erroCadast
         <Chips rotulo="Situação do fornecedor" ativo={filtro.situacao} onChange={v => setFiltro(f => ({ ...f, situacao: v as FiltroDeEmitentes['situacao'] }))} itens={[
           { id: 'todos', rotulo: 'Todos' }, { id: 'sem_ligacao', rotulo: 'Sem ligação' }, { id: 'parcial', rotulo: 'Em parte' }, { id: 'ligado', rotulo: 'Ligados' },
         ]} />
+        {podeLigar && !erroCadastros && peloCnpj.length > 0 && (
+          <Botao variante="primario" icone={mdiLinkVariant} onClick={() => { setResultado(null); setEmLote(peloCnpj); }}>{peloCnpj.length === 1 ? 'Ligar o de CNPJ igual…' : `Ligar os ${peloCnpj.length} de CNPJ igual…`}</Botao>
+        )}
       </div>
 
       <div className="acn-rolagem">
@@ -229,6 +286,8 @@ export function FornecedoresDasNotas({ currentUser, notas, cadastros, erroCadast
         </table>
       </div>
 
+      {emLote && <LigarEmLoteModal pares={emLote} usuario={currentUser} onClose={() => setEmLote(null)}
+        onFeito={(texto, tom) => { setEmLote(null); setResultado({ tom, texto }); void onMudou(); }} />}
       {ligando && <LigarFornecedorModal emitente={ligando} cadastros={cadastros} chaveDeUmaNota={chaveDeUmaNota(ligando.cnpj)} usuario={currentUser} onClose={() => setLigando(null)}
         onFeito={(texto, tom) => { setLigando(null); setResultado({ tom, texto }); void onMudou(); }} />}
     </div>
