@@ -13,6 +13,8 @@ import { canceladas as chavesCanceladas } from './FiscalArquivo';
 import { filtrarCtes, resumoDosCtes, notaDaChave, FILTRO_VAZIO_DO_CTE, NOMES_DAS_REGRAS_DO_CTE, type AchadoDoCte, type CteLido, type FiltroDoCte, type LinhaDoCte } from './FiscalCte';
 import { lerXmlDaEntrada } from './FiscalEntradaDados';
 import type { FretesGuardados } from './FiscalCteDados';
+import type { PdfGuardado } from './FiscalPdfDados';
+import { LinkDeArquivo } from './ArquivoPrivadoTela';
 import { dinheiro, dataCurta, baixarTexto } from './FiscalEntradaComum';
 import type { Livre } from './LivreTipos';
 
@@ -62,7 +64,7 @@ export function FretesLidos({ linhas, verValores }: { linhas: FreteLido[]; verVa
 }
 
 // ═══ A janela de um frete guardado ══════════════════════════════════════════════════════════
-function FreteModal({ cte, valores, eventos, cancelado, notas, verValores, onClose }: { cte: Livre; valores: Livre | undefined; eventos: Livre[]; cancelado: boolean; notas: Map<string, Livre>; verValores: boolean; onClose: () => void }) {
+function FreteModal({ cte, valores, eventos, cancelado, notas, verValores, quadroDoPdf, onClose }: { cte: Livre; valores: Livre | undefined; eventos: Livre[]; cancelado: boolean; notas: Map<string, Livre>; verValores: boolean; quadroDoPdf: React.ReactNode; onClose: () => void }) {
   const [erroXml, setErroXml] = useState('');
   const baixar = async () => {
     const r = await lerXmlDaEntrada(cte.chave);
@@ -71,10 +73,10 @@ function FreteModal({ cte, valores, eventos, cancelado, notas, verValores, onClo
   };
   const copiar = async () => { const ok = await copiarTexto(cte.chave); mostrarAviso(ok ? 'Chave copiada.' : 'Não foi possível copiar: selecione a chave e copie à mão.', ok ? 'ok' : 'erro'); };
   const chaves: string[] = cte.nfe_chaves || [];
-  const situacao = cancelado ? 'Cancelado' : cte.autorizada ? 'Válido' : 'Sem protocolo';
+  const situacao = cancelado ? 'Cancelado' : cte.so_pdf ? 'Só PDF, sem XML' : cte.autorizada ? 'Válido' : 'Sem protocolo';
   return (
     <Janela titulo={`Frete ${cte.numero} · série ${cte.serie ?? '—'} · ${cte.empresa}`} onClose={onClose}
-      rodape={<>{verValores && <Botao icone={mdiDownload} onClick={baixar}>Baixar o XML</Botao>}<Botao onClick={onClose}>Fechar</Botao></>}>
+      rodape={<>{verValores && !cte.so_pdf && <Botao icone={mdiDownload} onClick={baixar}>Baixar o XML</Botao>}<Botao onClick={onClose}>Fechar</Botao></>}>
       <div className="acn-fcad-secao-tit">
         <Selo familia={cancelado ? 'neutro' : cte.autorizada ? 'ok' : 'atencao'} ponto={false}>{situacao}</Selo>
         <Selo familia={cte.pago_por_nos ? 'ok' : 'neutro'} ponto={false}>{cte.pago_por_nos ? 'Pago por nós' : 'Pago pelo outro lado'}</Selo>
@@ -95,6 +97,7 @@ function FreteModal({ cte, valores, eventos, cancelado, notas, verValores, onClo
       </dl>
       <div><span className="acn-fcad-dica">Chave de acesso</span> <Botao pequeno variante="discreto" icone={mdiContentCopy} aria-label="Copiar a chave" onClick={copiar} />
         <div className="acn-fcad-chave">{cte.chave}</div></div>
+      {quadroDoPdf}
       <div className="acn-fcad-resultado"><h3 className="acn-fcad-secao-tit">Notas que este frete transportou ({chaves.length})</h3>
         {!chaves.length && <p className="acn-fcad-dica">O conhecimento não cita nenhuma nota fiscal.</p>}
         {chaves.map(k => {
@@ -118,7 +121,9 @@ function FreteModal({ cte, valores, eventos, cancelado, notas, verValores, onClo
 }
 
 // ═══ A lista dos fretes guardados ═══════════════════════════════════════════════════════════
-export function ListaDeFretes({ dados, carregando, notasGuardadas, verValores, podeLancar, onAtualizar }: { dados: FretesGuardados | null; carregando: boolean; notasGuardadas: Livre[]; verValores: boolean; podeLancar: boolean; onAtualizar: () => void }) {
+export function ListaDeFretes({ dados, carregando, notasGuardadas, verValores, podeLancar, onAtualizar, pdfsPorChave, quadroDoPdf }: {
+  dados: FretesGuardados | null; carregando: boolean; notasGuardadas: Livre[]; verValores: boolean; podeLancar: boolean; onAtualizar: () => void; pdfsPorChave: Map<string, PdfGuardado[]>; quadroDoPdf: (chave: string) => React.ReactNode;
+}) {
   const [filtro, setFiltro] = useState<FiltroDoCte>(FILTRO_VAZIO_DO_CTE);
   const [aberto, setAberto] = useState<Livre | null>(null);
   const set = (p: Partial<FiltroDoCte>) => setFiltro(f => ({ ...f, ...p }));
@@ -176,8 +181,8 @@ export function ListaDeFretes({ dados, carregando, notasGuardadas, verValores, p
                     <td>{c.origem || '—'} → {c.destino || '—'}</td>
                     <td>{c.empresa}<div className="acn-fraco">{c.pago_por_nos ? 'pago por nós' : 'pago pelo outro lado'}</div></td>
                     {verValores && <td className="acn-fcad-num">{dados?.erros.valores ? '—' : dinheiro(numero(dados?.valores.get(c.chave)?.valor_prestacao))}</td>}
-                    <td><Selo familia={canceladas.has(c.chave) ? 'neutro' : c.autorizada ? 'ok' : 'atencao'} ponto={false}>{canceladas.has(c.chave) ? 'Cancelado' : c.autorizada ? 'Válido' : 'Sem protocolo'}</Selo></td>
-                    <td><Botao pequeno onClick={() => setAberto(c)}>Abrir</Botao></td>
+                    <td><Selo familia={canceladas.has(c.chave) ? 'neutro' : c.autorizada ? 'ok' : 'atencao'} ponto={false}>{canceladas.has(c.chave) ? 'Cancelado' : c.so_pdf ? 'Só PDF' : c.autorizada ? 'Válido' : 'Sem protocolo'}</Selo></td>
+                    <td><div className="acn-fcad-acoes"><Botao pequeno onClick={() => setAberto(c)}>Abrir</Botao>{pdfsPorChave.get(c.chave)?.[0] && <LinkDeArquivo valor={pdfsPorChave.get(c.chave)![0].arquivo} semBaixar>PDF</LinkDeArquivo>}</div></td>
                   </tr>
                 ))}
                 {!filtrados.length && !carregando && <tr><td colSpan={verValores ? 8 : 7} className="acn-centro acn-fraco">Nenhum frete com esse filtro.</td></tr>}
@@ -186,7 +191,7 @@ export function ListaDeFretes({ dados, carregando, notasGuardadas, verValores, p
           </div>
         </>
       )}
-      {aberto && <FreteModal cte={aberto} valores={dados?.valores.get(aberto.chave)} eventos={(dados?.eventos || []).filter(e => e.chave === aberto.chave)} cancelado={canceladas.has(aberto.chave)} notas={notas} verValores={veValores} onClose={() => setAberto(null)} />}
+      {aberto && <FreteModal cte={aberto} valores={dados?.valores.get(aberto.chave)} eventos={(dados?.eventos || []).filter(e => e.chave === aberto.chave)} cancelado={canceladas.has(aberto.chave)} notas={notas} verValores={veValores} quadroDoPdf={quadroDoPdf(aberto.chave)} onClose={() => setAberto(null)} />}
     </>
   );
 }

@@ -47,6 +47,8 @@ export type Database = {
           remetente_doc: string | null
           remetente_nome: string | null
           serie: number | null
+          so_pdf: boolean
+
           tomador_doc: string | null
           tomador_nome: string | null
           tomador_papel: string | null
@@ -82,6 +84,8 @@ export type Database = {
           remetente_doc?: string | null
           remetente_nome?: string | null
           serie?: number | null
+          so_pdf?: boolean
+
           tomador_doc?: string | null
           tomador_nome?: string | null
           tomador_papel?: string | null
@@ -117,10 +121,51 @@ export type Database = {
           remetente_doc?: string | null
           remetente_nome?: string | null
           serie?: number | null
+          so_pdf?: boolean
+
           tomador_doc?: string | null
           tomador_nome?: string | null
           tomador_papel?: string | null
           tp_cte?: string | null
+        }
+        Relationships: []
+      }
+      fiscal_entradas_pdfs: {
+        Row: {
+          anexado_em: string
+          anexado_por_id: string | null
+          arquivo: string
+          chave: string
+          empresa: string
+          hash: string
+          id: string
+          nome: string
+          tamanho: number | null
+          tipo: string
+        }
+        Insert: {
+          anexado_em?: string
+          anexado_por_id?: string | null
+          arquivo: string
+          chave: string
+          empresa: string
+          hash: string
+          id?: string
+          nome: string
+          tamanho?: number | null
+          tipo: string
+        }
+        Update: {
+          anexado_em?: string
+          anexado_por_id?: string | null
+          arquivo?: string
+          chave?: string
+          empresa?: string
+          hash?: string
+          id?: string
+          nome?: string
+          tamanho?: number | null
+          tipo?: string
         }
         Relationships: []
       }
@@ -217,6 +262,8 @@ export type Database = {
           qtd_itens: number
           qtd_parcelas: number
           regras: string[]
+          so_pdf: boolean
+
           serie: number | null
         }
         Insert: {
@@ -248,6 +295,8 @@ export type Database = {
           qtd_itens?: number
           qtd_parcelas?: number
           regras?: string[]
+          so_pdf?: boolean
+
           serie?: number | null
         }
         Update: {
@@ -279,6 +328,8 @@ export type Database = {
           qtd_itens?: number
           qtd_parcelas?: number
           regras?: string[]
+          so_pdf?: boolean
+
           serie?: number | null
         }
         Relationships: []
@@ -3061,6 +3112,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      fiscal_entrada_pdf_anexar: {
+        Args: { p: Json }
+        Returns: any
+      }
+      fiscal_entrada_so_pdf: {
+        Args: { p: Json }
+        Returns: any
+      }
       fiscal_cte_guardar: {
         Args: { p_ctes?: Json; p_eventos?: Json }
         Returns: any

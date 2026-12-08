@@ -40,6 +40,16 @@ let modoFretes = 'vazia';       // 'vazia' | 'cheia' | 'erro'
 let modoGravacaoFrete = 'ok';   // 'ok' | 'erro'
 const FRETES = [cabCte(700), cabCte(701, { pago_por_nos: false, tomador_nome: 'ALFA PECAS INVENTADA', tomador_papel: 'remetente', nfe_chaves: [chaveDe('05481897000136', 99)] }), cabCte(702)];
 
+// ── PDFs inventados (cena S13, 08/12/2026) ──
+const { jsPDF } = require('jspdf');
+const emBlocos = (c) => c.match(/.{4}/g).join(' ');
+// `linhas` vazio = página sem texto nenhum (o PDF que é só imagem)
+const pdfDe = (linhas) => { const d = new jsPDF(); d.setFontSize(9); linhas.forEach((l, i) => d.text(l, 10, 15 + i * 7)); if (!linhas.length) d.rect(20, 20, 60, 40, 'F'); return Buffer.from(d.output('arraybuffer')); };
+const ENCHE = 'Documento inventado para o teste automatico, sem nenhum dado real de empresa alguma, so para ter texto.';
+const danfeDe = (numero, extra = '') => pdfDe(['DANFE Documento Auxiliar da Nota Fiscal Eletronica ' + extra, ENCHE, 'CHAVE DE ACESSO', emBlocos(chaveDe(FORNECEDOR, numero))]);
+let pdfsSimulados = [];         // as linhas de fiscal_entradas_pdfs
+let modoSoPdf = 'ok';           // 'ok' | 'erro'
+
 // ── o banco SIMULADO ──
 let modoLista = 'vazia';        // 'vazia' | 'cheia' | 'erro'
 let modoGravacao = 'ok';        // 'ok' | 'erro'
@@ -64,6 +74,7 @@ const simular = (url) => {
   if (/\/rest\/v1\/fiscal_ctes\?/.test(url)) return modoFretes === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : ok(modoFretes === 'cheia' ? FRETES : []);
   if (/\/rest\/v1\/fiscal_ctes_eventos\?/.test(url)) return ok(modoFretes === 'cheia' ? [{ chave: chaveCte(702), tp_evento: '110111', sequencia: 1, data_dia: '2026-11-23', texto: 'Emitido errado', cstat: '135' }] : []);
   if (/\/rest\/v1\/fiscal_ctes_valores\?/.test(url)) return ok(modoFretes === 'cheia' ? FRETES.map(f => ({ chave: f.chave, valor_prestacao: '235.61', valor_receber: '235.61', valor_icms: '28.27', valor_carga: '200.00' })) : []);
+  if (/\/rest\/v1\/fiscal_entradas_pdfs\?/.test(url)) return ok(pdfsSimulados);
   if (/\/rest\/v1\/compras_fornecedores\?/.test(url)) return modoCadastros === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : ok(CADASTROS);
   if (/\/rest\/v1\/fiscal_entradas\?/.test(url)) return modoLista === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : ok(modoLista === 'cheia' ? notasAgora() : []);
   if (/\/rest\/v1\/fiscal_entradas_eventos\?.*select=chave/.test(url) && !/chave=eq/.test(url)) return ok(modoLista === 'cheia' ? [{ chave: chaveDe(FORNECEDOR, 12), tp_evento: '110111', sequencia: 1, data_dia: '2026-11-21', texto: 'Erro', cstat: '135' }] : []);
@@ -83,6 +94,9 @@ const respostaDaGravacao = (url, metodo, corpo) => {
     return { status: 200, body: { fornecedor_id: c.p_fornecedor_id || 'novo1', fornecedor_nome: c.p_novo ? c.p_novo.nome : 'Alfa Pecas', criado: !!c.p_novo, cnpj_gravado: true, ligadas: 2, ja_ligadas_a_outro: 0 } };
   }
   if (/rpc\/fiscal_entrada_fornecedor_desligar/.test(url)) return { status: 200, body: { desligadas: 2 } };
+  if (/\/storage\/v1\/object\/acn-privado\/notas-entrada\//.test(url)) return { status: 200, body: { Key: 'acn-privado/x', Id: 'x' } };
+  if (/rpc\/fiscal_entrada_pdf_anexar/.test(url)) return { status: 200, body: { anexados: (JSON.parse(corpo || '{}').p || []).length, repetidos: 0, sem_documento: [] } };
+  if (/rpc\/fiscal_entrada_so_pdf/.test(url)) return modoSoPdf === 'erro' ? { status: 400, body: { message: 'LP006: a chave diz que o documento é de 11/2026; o dia informado é de outro mês.', code: 'P0001' } } : { status: 200, body: { tipo: 'frete', empresa: 'ACN' } };
   if (/rpc\/fiscal_cte_guardar/.test(url)) {
     if (modoGravacaoFrete === 'erro') return { status: 400, body: { message: 'Sem permissão: só quem tem a aba Fiscal, Financeiro ou Compras guarda conhecimentos de frete.', code: '42501' } };
     const f = JSON.parse(corpo || '{}');
@@ -521,6 +535,118 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     confere('S12: em 390 px a leitura de um frete também não ganha rolagem lateral', await semRolagemLateral(page));
     await page.setViewport({ width: 1280, height: 900 });
     modoFretes = 'vazia';
+
+    // ═══ S13: os PDFs, 08/12/2026 ═══
+    await page.setViewport({ width: 1280, height: 900 });
+    modoLista = 'cheia'; modoFretes = 'vazia'; ligacao = 'nenhuma'; modoGravacao = 'ok'; modoGravacaoFrete = 'ok'; pdfsSimulados = [];
+    const bin = (nome, dados) => { const p = path.join(pasta, nome); fs.writeFileSync(p, dados); return p; };
+    const arqsPdf = {
+      guardada: bin('danfe10.pdf', danfeDe(10)),
+      semXml: bin('danfe99.pdf', danfeDe(99)),
+      imagem: bin('imagem.pdf', pdfDe([])),
+      frete: bin('dacte800.pdf', pdfDe(['DACTE Documento Auxiliar do Conhecimento de Transporte', ENCHE, emBlocos(chaveCte(800)), 'NOTAS', emBlocos(chaveDe(FORNECEDOR, 10))])),
+      nota14: bin('danfe14.pdf', danfeDe(14)),
+      outro: bin('danfe11.pdf', danfeDe(11)),
+      xml14: arq('nota14b.xml', nota({ numero: 14 })),
+    };
+    const campoArq = 'input[type="file"][aria-label="Escolher arquivos XML"]';
+    const soltarPdfs = async (...lista) => { const campo = await page.$(campoArq); await campo.uploadFile(...lista); await page.waitForFunction((q) => new RegExp('Arquivos lidos\\s*' + q).test(document.body.innerText), { timeout: 40000 }, lista.length); await espera(500); };
+    const doPdf = (lista) => lista.filter(x => /storage\/v1\/object\/acn-privado|rpc\/fiscal_(entrada_pdf_anexar|entrada_so_pdf|entrada_guardar|cte_guardar)/.test(x.url));
+    await abrirAba(page);
+    let antesP = gravacoes.length;
+    await soltarPdfs(arqsPdf.guardada, arqsPdf.semXml, arqsPdf.imagem, arqsPdf.frete, arqsPdf.nota14, arqsPdf.xml14);
+    t = await textoDaTela(page);
+    confere('S13: lê os 5 PDFs: 2 vão junto, 2 sem XML, 1 sem chave', /PDFs lidos \(5\)/.test(t) && (t.match(/Vai junto/g) || []).length === 2 && (t.match(/Falta o XML É|Falta o XML Não há/g) || []).length === 2 && /Sem chave/.test(t), t.slice(t.indexOf('PDFs lidos'), t.indexOf('PDFs lidos') + 900));
+    confere('S13: diz que 2 documentos só apareceram em PDF (a NF 99 e o CT-e 800)', /2 documento\(s\) só apareceu\(ram\) em PDF/.test(t) && /NF 99/.test(t) && /CT-e 800/.test(t));
+    confere('S13: o título do guardar conta os PDFs que serão anexados (2)', /anexa 2 PDF\(s\)/.test(t), (t.match(/Grava .{0,120}/) || [''])[0]);
+    confere('S13: nada vai ao armazenamento nem ao banco só por ler', doPdf(gravacoes.slice(antesP)).length === 0);
+    await clicarTexto(page, '.acn-fcad-guardar button', 'Guardar');
+    await page.waitForFunction(() => /Guardado: /.test(document.body.innerText), { timeout: 30000 });
+    let envP = doPdf(gravacoes.slice(antesP));
+    const ordem = envP.map(x => /storage/.test(x.url) ? 'arquivo' : x.url.split('rpc/')[1].split('?')[0]);
+    confere('S13: primeiro a nota, depois os 2 arquivos, depois a ligação', JSON.stringify(ordem) === JSON.stringify(['fiscal_entrada_guardar', 'arquivo', 'arquivo', 'fiscal_entrada_pdf_anexar']), JSON.stringify(ordem));
+    const lig = JSON.parse((envP.find(x => /pdf_anexar/.test(x.url)) || {}).corpo || '{}').p || [];
+    confere('S13: a ligação leva a nota 10 (guardada) e a 14 (do lote), com o caminho privado e a impressão digital', lig.length === 2 && lig.map(l => Number(l.chave.slice(25, 34))).sort().join(',') === '10,14' && lig.every(l => l.arquivo.startsWith('privado:notas-entrada/' + l.chave + '/') && /^[0-9a-f]{64}$/.test(l.hash) && l.nome.endsWith('.pdf')), JSON.stringify(lig));
+    t = await textoDaTela(page);
+    confere('S13: a resposta conta os PDFs e ficam na tela só os que pedem algo (2 sem XML e a imagem)', /2 PDF\(s\) anexado\(s\)/.test(t) && /PDFs lidos \(3\)/.test(t) && !/danfe10\.pdf/.test(t), t.slice(0, 900));
+
+    // registrar o frete que só veio em PDF
+    const abrirRegistro = () => page.evaluate(() => { const l = [...document.querySelectorAll('.acn-main .acn-fcad-achado')].find(x => /^CT-e 800/.test((x.innerText || '').trim())); const b = l && [...l.querySelectorAll('button')].find(x => /Registrar só pelo PDF/.test(x.innerText)); if (b) { b.click(); return true; } return false; });
+    confere('S13: há o botão "Registrar só pelo PDF" no CT-e 800', await abrirRegistro());
+    await page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
+    let jp = await textoDaJanela();
+    const botaoRegistrar = () => page.evaluate(() => { const b = [...document.querySelectorAll('.acn-fcad-box button')].find(x => (x.innerText || '').trim() === 'Registrar'); return b ? !b.disabled : null; });
+    confere('S13: a janela traz o CNPJ e o mês da chave, a nota citada e diz o que falta; Registrar desligado', /11\.222\.333\/0001-81/.test(jp) && /11\/2026/.test(jp) && /cita a\(s\) nota\(s\) 10/.test(jp) && /Falta: /.test(jp) && (await botaoRegistrar()) === false, jp.slice(0, 700));
+    await page.evaluate(() => { const i = document.querySelector('.acn-fcad-box input[aria-label="Nome de quem emitiu"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'TRANSPORTES DO PDF'); i.dispatchEvent(new Event('input', { bubbles: true })); const d = document.querySelector('.acn-fcad-box input[aria-label="Dia de emissão"]'); set.call(d, '2026-11-18'); d.dispatchEvent(new Event('input', { bubbles: true })); });
+    await page.type('.acn-fcad-box input[aria-label="Valor do documento"]', '123,45');
+    await page.evaluate(() => { [...document.querySelectorAll('.acn-fcad-box .acn-emp-escolha button')].find(b => (b.innerText || '').trim() === 'ACN').click(); document.querySelector('.acn-fcad-box input[type="radio"]').click(); });
+    await espera(300);
+    confere('S13: com tudo preenchido o Registrar libera', (await botaoRegistrar()) === true, await textoDaJanela());
+    modoSoPdf = 'erro';
+    antesP = gravacoes.length;
+    await clicarNaJanela('Registrar');
+    await page.waitForFunction(() => /outro mês/.test((document.querySelector('.acn-fcad-box') || {}).innerText || ''), { timeout: 10000 }).catch(() => {});
+    jp = await textoDaJanela();
+    confere('S13: recusa do banco aparece na janela em vermelho, sem o código, e nenhum arquivo sobe', /o dia informado é de outro mês/.test(jp) && !/LP006/.test(jp) && !gravacoes.slice(antesP).some(x => /storage\/v1/.test(x.url)) && !!(await page.$('.acn-fcad-box .acn-faixa.tom-erro')), jp.slice(0, 700));
+    modoSoPdf = 'ok';
+    antesP = gravacoes.length;
+    await clicarNaJanela('Registrar');
+    await page.waitForFunction(() => /registrado só pelo PDF/.test(document.body.innerText), { timeout: 15000 });
+    envP = doPdf(gravacoes.slice(antesP));
+    const reg = JSON.parse((envP.find(x => /so_pdf/.test(x.url)) || {}).corpo || '{}').p || {};
+    confere('S13: registra com chave, empresa, nome, dia, valor, quem paga e a nota transportada', reg.chave === chaveCte(800) && reg.empresa === 'ACN' && reg.emitente_nome === 'TRANSPORTES DO PDF' && reg.emissao_dia === '2026-11-18' && reg.valor === '123.45' && reg.pago_por_nos === true && reg.nfe_chaves.length === 1 && reg.nfe_chaves[0] === chaveDe(FORNECEDOR, 10), JSON.stringify(reg));
+    const lig2 = JSON.parse((envP.find(x => /pdf_anexar/.test(x.url)) || {}).corpo || '{}').p || [];
+    confere('S13: e em seguida anexa o PDF dele', lig2.length === 1 && lig2[0].chave === chaveCte(800) && envP.filter(x => /storage/.test(x.url)).length === 1, JSON.stringify(lig2));
+    await page.waitForFunction(() => !document.querySelector('.acn-fcad-box'), { timeout: 15000 }).catch(() => {});
+    confere('S13: a janela fecha', !(await page.$('.acn-fcad-box')));
+
+    // o que já está guardado: link na lista, quadro na janela, anexar à mão
+    pdfsSimulados = [{ chave: chaveDe(FORNECEDOR, 10), tipo: 'nota', arquivo: 'privado:notas-entrada/x/abc_danfe10.pdf', nome: 'danfe-guardada.pdf', hash: 'abc', anexado_em: '2026-12-08T12:00:00Z' }];
+    await abrirAba(page);
+    await page.waitForFunction(() => /ALFA PECAS INVENTADA/.test(document.body.innerText), { timeout: 20000 });
+    t = await textoDaTela(page);
+    confere('S13: o alto da lista diz quantas notas têm PDF (1)', /1 com PDF/.test(t), daLista(t));
+    const abrirNota10 = async () => { await page.evaluate(() => { const tr = [...document.querySelectorAll('.acn-main table tbody tr')].find(r => /^10 \//.test((r.innerText || '').trim())); [...tr.querySelectorAll('button')].find(x => (x.innerText || '').trim() === 'Abrir').click(); }); await page.waitForSelector('.acn-fcad-box', { timeout: 8000 }); await espera(300); };
+    confere('S13: a linha da nota 10 tem o link "PDF"; as outras não', await page.evaluate(() => { const linhas = [...document.querySelectorAll('.acn-main table tbody tr')]; return linhas.filter(r => [...r.querySelectorAll('a')].some(a => (a.innerText || '').trim() === 'PDF')).length === 1; }));
+    await abrirNota10();
+    jp = await textoDaJanela();
+    confere('S13: a janela da nota tem o quadro PDF com o arquivo e o botão de anexar', /danfe-guardada\.pdf/.test(jp) && /Anexar PDF/.test(jp), jp.slice(0, 900));
+    const campoJanela = await page.$('.acn-fcad-box input[aria-label="Escolher o PDF do documento"]');
+    antesP = gravacoes.length;
+    await campoJanela.uploadFile(arqsPdf.outro);
+    await page.waitForFunction(() => /é de outro documento/.test((document.querySelector('.acn-fcad-box') || {}).innerText || ''), { timeout: 20000 }).catch(() => {});
+    confere('S13: PDF que é de OUTRA nota é recusado na janela, sem subir nada', /é de outro documento \(11\)/.test(await textoDaJanela()) && doPdf(gravacoes.slice(antesP)).length === 0);
+    await campoJanela.uploadFile(arqsPdf.imagem);
+    for (let i = 0; i < 40 && !gravacoes.slice(antesP).some(x => /pdf_anexar/.test(x.url)); i++) await espera(300);
+    const lig3 = JSON.parse((gravacoes.slice(antesP).find(x => /pdf_anexar/.test(x.url)) || {}).corpo || '{}').p || [];
+    confere('S13: o PDF que é só imagem entra pela janela', lig3.length === 1 && lig3[0].chave === chaveDe(FORNECEDOR, 10) && lig3[0].nome === 'imagem.pdf', JSON.stringify(lig3));
+    await fechaJanela();
+
+    // o documento que está só em PDF aparece como tal
+    NOTAS.push(cab(99, { so_pdf: true, autorizada: null, cstat: null, qtd_itens: 0, qtd_parcelas: 0, alertas: 1, regras: ['P01'] }));
+    await abrirAba(page);
+    await page.waitForFunction(() => /ALFA PECAS INVENTADA/.test(document.body.innerText), { timeout: 20000 });
+    await clicarTexto(page, 'button', 'Só PDF');
+    await espera(300);
+    t = await textoDaTela(page);
+    confere('S13: o filtro "Só PDF" mostra só a registrada sem XML', /Notas na lista\s*1/.test(t) && /Só PDF/.test(t), t.slice(t.indexOf('Notas na lista'), t.indexOf('Notas na lista') + 300));
+    await clicarTexto(page, 'button', 'Abrir');
+    await page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
+    jp = await textoDaJanela();
+    confere('S13: a janela dela não oferece baixar XML e explica o achado', !/Baixar o XML/.test(jp) && /Registrada só pelo PDF/.test(jp), jp.slice(0, 700));
+    await fechaJanela();
+    NOTAS.pop();
+
+    await page.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await abrirAba(page);
+    await soltarPdfs(arqsPdf.semXml, arqsPdf.imagem);
+    if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, 'pdf-celular.png'), fullPage: true });
+    confere('S13: em 390 px os PDFs lidos não criam rolagem lateral', await semRolagemLateral(page));
+    await page.setViewport({ width: 1280, height: 900 });
+    await abrirAba(page);
+    await soltarPdfs(arqsPdf.guardada, arqsPdf.semXml, arqsPdf.imagem, arqsPdf.frete);
+    if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, 'pdf-lidos.png') , fullPage: true });
+    pdfsSimulados = [];
 
     // ═══ S10: a visão "Conferir com o SAT" (04/12/2026): a planilha da Fazenda cruzada com os XMLs guardados ═══
     const abrirSat = async (comLista = true) => {

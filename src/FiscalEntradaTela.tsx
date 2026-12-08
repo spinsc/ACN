@@ -30,19 +30,23 @@ import type { Livre } from './LivreTipos';
 import { conferirCte, empresaDoCte, ehChaveDeCte, type CteLido } from './FiscalCte';
 import { guardarFretes, lerFretesGuardados, type FretesGuardados } from './FiscalCteDados';
 import { FretesLidos, ListaDeFretes, type FreteLido } from './FiscalCteTela';
-import { dinheiro, dataCurta, baixarTexto } from './FiscalEntradaComum';
+import { dinheiro, dataCurta, baixarTexto, arquivosSoltos } from './FiscalEntradaComum';
+import { planoDosPdfs, ligacoesDosPdfs, documentosSoEmPdf, type PdfLido, type DocumentoSoEmPdf } from './FiscalPdf';
+import { lerPdf, lerPdfsGuardados, anexarPdfs, registrarSoPdf, type PdfGuardado, type FormSoPdf } from './FiscalPdfDados';
+import { PdfsLidos, PdfsDoDocumento, RegistrarSoPdfModal } from './FiscalPdfTela';
+import { LinkDeArquivo } from './ArquivoPrivadoTela';
 import './fiscal.css';
 
 const LIMITE_NA_TELA = 200;
 const BLOCO = 25;           // arquivos lidos por vez, para a tela não congelar com um mês inteiro de XMLs
 
 const quantidade = (v: number | null | undefined) => (v == null ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 4 }));
-const FAMILIA_DA_SITUACAO: Record<SituacaoDaEntrada, Familia> = { valida: 'ok', cancelada: 'neutro', sem_protocolo: 'atencao' };
+const FAMILIA_DA_SITUACAO: Record<SituacaoDaEntrada, Familia> = { valida: 'ok', cancelada: 'neutro', sem_protocolo: 'atencao', so_pdf: 'atencao' };
 
 type Lido = Livre & { tipo: string; xml: string };
 
 // ═══ A janela de uma nota guardada ═══════════════════════════════════════════════════════════
-function NotaDeEntradaModal({ nota, situacao, valor, verValores, fretes, onClose }: { nota: Livre; situacao: SituacaoDaEntrada; valor: number | null | undefined; verValores: boolean; fretes: Livre[]; onClose: () => void }) {
+function NotaDeEntradaModal({ nota, situacao, valor, verValores, fretes, quadroDoPdf, onClose }: { nota: Livre; situacao: SituacaoDaEntrada; valor: number | null | undefined; verValores: boolean; fretes: Livre[]; quadroDoPdf: React.ReactNode; onClose: () => void }) {
   const [d, setD] = useState<Awaited<ReturnType<typeof lerDetalheDaEntrada>> | null>(null);
   const [xml, setXml] = useState<{ texto: string; erro: string }>({ texto: '', erro: '' });
   useEffect(() => {
@@ -60,7 +64,7 @@ function NotaDeEntradaModal({ nota, situacao, valor, verValores, fretes, onClose
   const erros = d ? Object.values(d.erros) : [];
   return (
     <Janela titulo={`Nota ${nota.numero} · série ${nota.serie ?? '—'} · ${nota.empresa}`} onClose={onClose}
-      rodape={<>{verValores && <Botao icone={mdiDownload} onClick={baixar}>Baixar o XML</Botao>}<Botao onClick={onClose}>Fechar</Botao></>}>
+      rodape={<>{verValores && !nota.so_pdf && <Botao icone={mdiDownload} onClick={baixar}>Baixar o XML</Botao>}<Botao onClick={onClose}>Fechar</Botao></>}>
       <div className="acn-fcad-secao-tit"><Selo familia={FAMILIA_DA_SITUACAO[situacao]} ponto={false}>{ROTULO_DA_SITUACAO_DE_ENTRADA[situacao]}</Selo>
         {nota.bloqueios > 0 && <Selo familia="erro" ponto={false}>{nota.bloqueios} bloqueio(s) ao guardar</Selo>}
         {nota.alertas > 0 && <Selo familia="atencao" ponto={false}>{nota.alertas} alerta(s) ao guardar</Selo>}</div>
@@ -75,6 +79,7 @@ function NotaDeEntradaModal({ nota, situacao, valor, verValores, fretes, onClose
       </dl>
       <div><span className="acn-fcad-dica">Chave de acesso</span> <Botao pequeno variante="discreto" icone={mdiContentCopy} aria-label="Copiar a chave" onClick={copiar} />
         <div className="acn-fcad-chave">{nota.chave}</div></div>
+      {quadroDoPdf}
       {fretes.length > 0 && <div className="acn-fcad-resultado"><h3 className="acn-fcad-secao-tit">Frete desta nota</h3>
         {fretes.map(f => <div key={f.chave} className="acn-fcad-achado"><Selo familia={f.pago_por_nos ? 'ok' : 'neutro'} ponto={false}>CT-e {f.numero}</Selo><span>{f.emitente_nome || 'transportadora'} · {dataCurta(f.emissao_dia)} · {f.pago_por_nos ? 'pago por nós' : 'pago pelo outro lado'}</span></div>)}
       </div>}
@@ -140,6 +145,11 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   const [carregando, setCarregando] = useState(true);
 
   const [lidos, setLidos] = useState<Lido[]>([]);
+  // 08/12/2026: os PDFs soltos (o que se leu deles) e os arquivos em si, pela impressão digital
+  const [pdfs, setPdfs] = useState<PdfLido[]>([]);
+  const arquivosPdf = useRef(new Map<string, File>());
+  const [pdfsGuardados, setPdfsGuardados] = useState<{ linhas: PdfGuardado[]; erro: string }>({ linhas: [], erro: '' });
+  const [registrando, setRegistrando] = useState<DocumentoSoEmPdf | null>(null);
   const [progresso, setProgresso] = useState<{ feitos: number; total: number } | null>(null);
   const [sobre, setSobre] = useState(false);
   const [guardando, setGuardando] = useState<{ feitas: number; total: number } | null>(null);
@@ -159,8 +169,8 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
 
   const carregar = async () => {
     setCarregando(true);
-    const [n, f] = await Promise.all([lerEntradasGuardadas(verValores), lerFretesGuardados(verValores)]);
-    setGuardadas(n); setFretes(f);
+    const [n, f, p] = await Promise.all([lerEntradasGuardadas(verValores), lerFretesGuardados(verValores), verValores ? lerPdfsGuardados() : Promise.resolve({ linhas: [], erro: '' })]);
+    setGuardadas(n); setFretes(f); setPdfsGuardados(p);
     setCarregando(false);
   };
   const carregarCadastros = async () => {
@@ -181,24 +191,35 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   // ── O que foi solto ──
   const ler = async (lista: File[]) => {
     const xmls = lista.filter(f => /\.xml$/i.test(f.name));
-    if (!xmls.length) return;
+    const dosPdfs = lista.filter(f => /\.pdf$/i.test(f.name));
+    if (!xmls.length && !dosPdfs.length) return;
     cancelar.current = false;
-    setProgresso({ feitos: 0, total: xmls.length });
+    const total = xmls.length + dosPdfs.length;
+    setProgresso({ feitos: 0, total });
     const novos: Lido[] = [];
     for (let i = 0; i < xmls.length; i += BLOCO) {
       if (cancelar.current) break;
       const bloco = xmls.slice(i, i + BLOCO);
       const textos = await Promise.all(bloco.map(f => f.text().then(t => ({ f, t })).catch(() => ({ f, t: null as string | null }))));
       for (const { f, t } of textos) novos.push(t == null ? { tipo: 'outro', arquivo: f.name, motivo: 'não foi possível ler o arquivo', xml: '' } : ({ ...lerArquivoFiscal(f.name, t), xml: t } as Lido));
-      setProgresso({ feitos: Math.min(i + BLOCO, xmls.length), total: xmls.length });
+      setProgresso({ feitos: Math.min(i + BLOCO, xmls.length), total });
       await new Promise(r => setTimeout(r, 0));   // devolve a vez à tela entre um bloco e outro
     }
+    const pdfsNovos: PdfLido[] = [];
+    for (const f of dosPdfs) {
+      if (cancelar.current) break;
+      const p = await lerPdf(f);
+      arquivosPdf.current.set(p.hash, f);
+      pdfsNovos.push(p);
+      setProgresso({ feitos: xmls.length + pdfsNovos.length, total });
+    }
     setLidos(a => [...a, ...novos]);
+    setPdfs(a => [...a, ...pdfsNovos]);
     setProgresso(null);
     setResultado(null);
   };
-  const soltar = (e: React.DragEvent) => { e.preventDefault(); setSobre(false); ler([...e.dataTransfer.files]); };
-  const limpar = () => { cancelar.current = true; setLidos([]); setProgresso(null); setResultado(null); };
+  const soltar = (e: React.DragEvent) => { e.preventDefault(); setSobre(false); arquivosSoltos(e.dataTransfer).then(ler); };
+  const limpar = () => { cancelar.current = true; setLidos([]); setPdfs([]); arquivosPdf.current.clear(); setProgresso(null); setResultado(null); };
 
   const guardadasPorChave = useMemo(() => new Set((guardadas?.notas || []).map(n => n.chave as string)), [guardadas]);
   const lote = useMemo(() => {
@@ -234,7 +255,7 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   const fretesBarrados = fretesLidos.filter(l => l.barrado).length;
   const fretesRepetidos = fretesLidos.filter(l => !l.barrado && l.jaGuardado).length;
   const temFreteNoLote = lote.ctes.length > 0 || lote.eventosDeFrete.length > 0;
-  const temNotaNoLote = lote.notas.length > 0 || lote.eventos.length > 0 || !temFreteNoLote;
+  const temNotaNoLote = lote.notas.length > 0 || lote.eventos.length > 0 || (!temFreteNoLote && lidos.length > 0);
   const linhasLidas = useMemo(() => lote.notas.map(n => {
     const achados = conferirEntrada(n, empresas, hoje);
     return { n, achados, barrada: achados.some(a => a.nivel === 'bloqueia'), jaGuardada: guardadasPorChave.has(n.chave), empresa: empresaDoDestino(n.destDoc, empresas)?.codigo || null };
@@ -247,12 +268,23 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
     comAlerta: linhasLidas.filter(l => !l.barrada && l.achados.length).length,
   }), [linhasLidas]);
 
+  const chavesAnexadas = useMemo(() => new Set(pdfsGuardados.linhas.map(p => `${p.chave}|${p.hash}`)), [pdfsGuardados]);
+  const planoPdf = useMemo(() => planoDosPdfs(pdfs,
+    new Set([...(guardadas?.notas || []), ...(fretes?.ctes || [])].map(d => d.chave as string)),
+    new Set([...linhasLidas.filter(l => !l.barrada).map(l => l.n.chave), ...fretesLidos.filter(l => !l.barrado).map(l => l.c.chave)]),
+    chavesAnexadas), [pdfs, guardadas, fretes, linhasLidas, fretesLidos, chavesAnexadas]);
+  const ligacoesPdf = useMemo(() => ligacoesDosPdfs(planoPdf), [planoPdf]);
+  const soEmPdf = useMemo(() => documentosSoEmPdf(planoPdf), [planoPdf]);
+  const pdfsPorChave = useMemo(() => { const m = new Map<string, PdfGuardado[]>(); for (const p of pdfsGuardados.linhas) { if (!m.has(p.chave)) m.set(p.chave, []); m.get(p.chave)!.push(p); } return m; }, [pdfsGuardados]);
+
   const guardar = async () => {
     if (guardando || !podeLancar) return;
     setResultado(null); setGuardando({ feitas: 0, total: 1 });
     const r = await guardarEntradas(lote, empresas, hoje, currentUser, (feitas, total) => setGuardando({ feitas, total }));
     // os fretes só vão depois que as notas foram: se as notas falharem, a pessoa repete tudo (o que já está guardado não é regravado)
     const rf = r.ok && temFreteNoLote ? await guardarFretes({ ctes: lote.ctes, eventos: lote.eventosDeFrete }, empresas, hoje, currentUser) : null;
+    // e os PDFs por último: o documento precisa existir para receber o anexo
+    const rp = r.ok && (!rf || rf.ok) && ligacoesPdf.length ? await anexarPdfs(ligacoesPdf, arquivosPdf.current, currentUser, (feitas, total) => setGuardando({ feitas, total })) : null;
     setGuardando(null);
     const t = r.totais;
     const tf = rf?.totais;
@@ -263,17 +295,53 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
       tf?.novos && `${tf.novos} frete(s) novo(s)`, tf?.atualizados && `${tf.atualizados} frete(s) atualizado(s) com o protocolo`, tf?.repetidos && `${tf.repetidos} frete(s) já guardado(s)`,
       tf?.eventos_novos && `${tf.eventos_novos} evento(s) de frete`, tf?.eventos_sem_cte && `${tf.eventos_sem_cte} evento(s) de frete que não está guardado (ignorado[s])`,
       tf?.barrados && `${tf.barrados} frete(s) barrado(s) pela conferência`, tf?.recusados.length && `${tf.recusados.length} frete(s) recusado(s) pelo banco`,
-      tf?.semDado && `${tf.semDado} frete(s) sem chave ou número que não puderam ser guardados`].filter(Boolean);
+      tf?.semDado && `${tf.semDado} frete(s) sem chave ou número que não puderam ser guardados`,
+      rp?.anexados && `${rp.anexados} PDF(s) anexado(s)`, rp?.repetidos && `${rp.repetidos} PDF(s) que já estavam`,
+      rp?.semDocumento && `${rp.semDocumento} PDF(s) sem o documento no sistema (o XML foi barrado ou recusado)`].filter(Boolean);
     if (!r.ok) {
       setResultado({ tom: 'erro', texto: `${r.parcial ? 'A gravação parou no meio: ' : 'Falha ao guardar: '}${r.erro}${r.parcial ? ' O que já foi guardado fica; é só repetir (o que já está guardado não é regravado).' : ''} ${partes.length ? 'Até aqui: ' + partes.join(', ') + '.' : ''}` });
     } else if (rf && !rf.ok) {
       setResultado({ tom: 'erro', texto: `As notas foram, mas os fretes falharam: ${rf.erro} É só clicar em "Guardar" de novo (o que já está guardado não é regravado). ${partes.length ? 'Até aqui: ' + partes.join(', ') + '.' : ''}` });
-    } else {
-      setResultado({ tom: t.recusadas.length || t.semDado || tf?.recusados.length || tf?.semDado ? 'atencao' : 'ok', texto: partes.length ? 'Guardado: ' + partes.join(', ') + '.' : 'Nada novo para guardar.' });
+    } else if (rp?.erros.length) {
+      setResultado({ tom: 'erro', texto: `Falha em PDF: ${rp.erros.slice(0, 3).join('; ')}${rp.erros.length > 3 ? ` e mais ${rp.erros.length - 3}` : ''}. É só clicar em "Guardar" de novo. ${partes.length ? 'Guardado: ' + partes.join(', ') + '.' : ''}` });
       setLidos([]);
+    } else {
+      setResultado({ tom: t.recusadas.length || t.semDado || tf?.recusados.length || tf?.semDado || rp?.semDocumento ? 'atencao' : 'ok', texto: partes.length ? 'Guardado: ' + partes.join(', ') + '.' : 'Nada novo para guardar.' });
+      setLidos([]);
+      // ficam na tela só os PDFs que ainda pedem alguma coisa da pessoa
+      const resolvidos = new Set(planoPdf.filter(l => l.situacao === 'vai' || l.situacao === 'ja_anexado').map(l => l.hash));
+      setPdfs(a => a.filter(p => !resolvidos.has(p.hash)));
     }
     carregar();
   };
+
+  const nomeSugerido = (cnpj: string) => ([...(guardadas?.notas || []), ...(fretes?.ctes || [])].find(d => d.emitente_cnpj === cnpj)?.emitente_nome as string) || cadastros.find(c => (c.cnpj_cpf || '').replace(/\D/g, '') === cnpj)?.nome || '';
+  const registrar = async (form: FormSoPdf): Promise<string> => {
+    const r = await registrarSoPdf(form, currentUser);
+    if (r.erro) return r.erro;
+    const hashes = soEmPdf.find(d => d.chave === form.chave)?.hashes || [];
+    const rp = await anexarPdfs(hashes.map(hash => ({ chave: form.chave, hash })), arquivosPdf.current, currentUser);
+    setResultado(rp.erros.length ? { tom: 'erro', texto: `O documento foi registrado, mas o PDF não subiu: ${rp.erros.join('; ')}. Anexe pela janela do documento.` } : { tom: 'ok', texto: 'Guardado: documento registrado só pelo PDF.' });
+    await carregar();
+    return '';
+  };
+  const anexarNaJanela = (chave: string) => async (lista: File[]): Promise<string> => {
+    const porHash = new Map<string, File>(); const avisos: string[] = [];
+    for (const f of lista) {
+      const p = await lerPdf(f);
+      if (p.erro) { avisos.push(`${f.name}: ${p.erro}`); continue; }
+      // PDF que diz ser de OUTRO documento não entra aqui por engano; o que é só imagem entra, porque quem escolheu foi a pessoa
+      if (p.chaves.length && !p.chaves.includes(chave)) { avisos.push(`${f.name}: este PDF é de outro documento (${p.chaves.map(c => Number(c.slice(25, 34))).join(', ')})`); continue; }
+      porHash.set(p.hash, f);
+    }
+    if (porHash.size) {
+      const r = await anexarPdfs([...porHash.keys()].map(hash => ({ chave, hash })), porHash, currentUser);
+      avisos.push(...r.erros);
+      setPdfsGuardados(await lerPdfsGuardados());
+    }
+    return avisos.join('; ');
+  };
+  const quadroDoPdf = (chave: string) => verValores ? <PdfsDoDocumento pdfs={pdfsPorChave.get(chave) || []} erro={pdfsGuardados.erro} podeAnexar={podeLancar} onAnexar={anexarNaJanela(chave)} /> : null;
 
   // ── A lista guardada ──
   const canceladas = useMemo(() => chavesCanceladas((guardadas?.eventos || []) as { chave: string; tp_evento: string; cstat?: string | null }[]), [guardadas]);
@@ -288,16 +356,16 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   const exportar = async () => {
     await baixarPlanilha('Notas_de_entrada', [{
       nome: 'Notas', colunas: [{ rotulo: 'Número' }, { rotulo: 'Série' }, { rotulo: 'Emissão', largura: 12 }, { rotulo: 'Empresa' }, { rotulo: 'Fornecedor', largura: 34 }, { rotulo: 'CNPJ do fornecedor', largura: 18 },
-        ...(verValores ? [{ rotulo: 'Valor', formato: 'moeda' as const }] : []), { rotulo: 'Situação', largura: 14 }, { rotulo: 'Bloqueios', formato: 'inteiro' as const }, { rotulo: 'Alertas', formato: 'inteiro' as const }, { rotulo: 'Chave', largura: 46 }],
+        ...(verValores ? [{ rotulo: 'Valor', formato: 'moeda' as const }, { rotulo: 'PDF' }] : []), { rotulo: 'Situação', largura: 14 }, { rotulo: 'Bloqueios', formato: 'inteiro' as const }, { rotulo: 'Alertas', formato: 'inteiro' as const }, { rotulo: 'Chave', largura: 46 }],
       linhas: filtradas.map(n => [n.numero, n.serie ?? '', dataCurta(n.emissao_dia), n.empresa, n.emitente_nome || '', formatarDocumento(n.emitente_cnpj),
-        ...(verValores ? [guardadas?.valores.get(n.chave) ?? 0] : []), ROTULO_DA_SITUACAO_DE_ENTRADA[situacaoDaEntrada(n as { chave: string; autorizada: boolean | null }, canceladas)], n.bloqueios, n.alertas, n.chave]),
+        ...(verValores ? [guardadas?.valores.get(n.chave) ?? 0, pdfsPorChave.has(n.chave) ? 'sim' : 'não'] : []), ROTULO_DA_SITUACAO_DE_ENTRADA[situacaoDaEntrada(n as { chave: string; autorizada: boolean | null }, canceladas)], n.bloqueios, n.alertas, n.chave]),
     }]);
   };
 
   return (
     <div>
       <div className="acn-ajuda">Notas que os fornecedores emitiram <strong>contra a ACN e a DETECH</strong> e os fretes (CT-e) das transportadoras. {podeLancar
-        ? <>Solte aqui os XMLs (um mês inteiro de uma vez serve): <strong>os arquivos são lidos neste computador e nada é gravado enquanto você não clicar em "Guardar".</strong> Esta tela guarda e confere as notas e os fretes; ela não mexe em item nem em estoque e não gera conta a pagar. Na visão "Fornecedores" cada fornecedor é ligado ao cadastro do Compras, com a sua confirmação.</>
+        ? <>Solte aqui os XMLs e os PDFs (um mês inteiro de uma vez serve): <strong>os arquivos são lidos neste computador e nada é gravado enquanto você não clicar em "Guardar".</strong> Esta tela guarda e confere as notas e os fretes; ela não mexe em item nem em estoque e não gera conta a pagar. Na visão "Fornecedores" cada fornecedor é ligado ao cadastro do Compras, com a sua confirmação.</>
         : <>Você pode consultar as notas guardadas. Carregar XML é só de quem tem a aba Fiscal, Financeiro ou Compras e vê valores (o XML traz os valores).</>}</div>
       {erroEmpresas && <Faixa tom="erro">Não foi possível ler as empresas cadastradas ({erroEmpresas}). Sem elas a tela não sabe se a nota é nossa: não é possível guardar agora.</Faixa>}
       <div className="acn-fcad-barra">
@@ -309,7 +377,7 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
         ]} />
       </div>
       {visao === 'sat' ? (
-        <ConferenciaComOSat notasGuardadas={(guardadas?.notas || []) as unknown as NotaGuardada[]} erroDasGuardadas={!!guardadas?.erros.notas || !!guardadas?.erros.eventos} carregando={carregando || !guardadas}
+        <ConferenciaComOSat notasGuardadas={(guardadas?.notas || []).filter(n => !n.so_pdf) as unknown as NotaGuardada[]} erroDasGuardadas={!!guardadas?.erros.notas || !!guardadas?.erros.eventos} carregando={carregando || !guardadas}
           canceladas={canceladas} valores={verValores && guardadas && !guardadas.erros.valores ? guardadas.valores : null} empresas={empresas} verValores={verValores} onTentarDeNovo={carregar} />
       ) : visao === 'fornecedores' ? (
         <FornecedoresDasNotas currentUser={currentUser} notas={guardadas?.notas || []} cadastros={cadastros} erroCadastros={erroCadastros} carregando={carregando}
@@ -321,12 +389,12 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
         <div className="acn-fcad-soltar" data-sobre={sobre ? '1' : '0'}
           onDragOver={e => { e.preventDefault(); setSobre(true); }} onDragLeave={() => setSobre(false)} onDrop={soltar}>
           <Icone path={mdiFileUploadOutline} size={28} />
-          <div><strong>Solte os arquivos .xml aqui</strong> ou escolha no computador (notas, fretes CT-e e cancelamentos)</div>
-          <input ref={entrada} className="acn-fcad-arquivo" type="file" accept=".xml,text/xml,application/xml" multiple aria-label="Escolher arquivos XML"
+          <div><strong>Solte os arquivos .xml e .pdf aqui</strong> (pode ser a pasta inteira) ou escolha no computador: notas, fretes CT-e e cancelamentos</div>
+          <input ref={entrada} className="acn-fcad-arquivo" type="file" accept=".xml,.pdf,text/xml,application/xml,application/pdf" multiple aria-label="Escolher arquivos XML"
             onChange={e => { ler([...(e.target.files || [])]); e.target.value = ''; }} />
           <div className="acn-fcad-acoes">
             <Botao variante="primario" disabled={!!progresso || !empresas.length} onClick={() => entrada.current?.click()}>Escolher arquivos</Botao>
-            {(lidos.length > 0 || progresso) && <Botao icone={mdiDeleteOutline} onClick={limpar}>Limpar</Botao>}
+            {(lidos.length > 0 || pdfs.length > 0 || progresso) && <Botao icone={mdiDeleteOutline} onClick={limpar}>Limpar</Botao>}
           </div>
           {progresso && (
             <div role="status" className="acn-fcad-prog">
@@ -338,25 +406,26 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
       )}
       {resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>}
 
-      {podeLancar && lidos.length > 0 && (
+      {podeLancar && (lidos.length > 0 || pdfs.length > 0) && (
         <>
           <div className="acn-kpis">
-            <div className="acn-kpi"><span className="rot">Arquivos lidos</span><span className="val acn-num">{lidos.length}</span><span className="sub">{lote.eventos.length + lote.eventosDeFrete.length} evento(s){lote.ctes.length ? ` · ${lote.ctes.length} frete(s)` : ''} · {lote.outros.length} que não é nota{lote.ctes.length ? ' nem frete' : ''}</span></div>
+            <div className="acn-kpi"><span className="rot">Arquivos lidos</span><span className="val acn-num">{lidos.length + pdfs.length}</span><span className="sub">{pdfs.length ? `${pdfs.length} PDF(s) · ` : ''}{lote.eventos.length + lote.eventosDeFrete.length} evento(s){lote.ctes.length ? ` · ${lote.ctes.length} frete(s)` : ''} · {lote.outros.length} que não é nota{lote.ctes.length ? ' nem frete' : ''}</span></div>
             <div className="acn-kpi"><span className="rot">Prontas para guardar</span><span className="val acn-num">{resumoLote.aguardam + fretesProntos}</span><span className="sub">{lote.ctes.length ? `${resumoLote.aguardam} nota(s) · ${fretesProntos} frete(s) · ` : ''}{resumoLote.comAlerta + fretesLidos.filter(l => !l.barrado && l.achados.length).length} com alerta</span></div>
             <div className="acn-kpi"><span className="rot">Já guardadas</span><span className="val acn-num">{resumoLote.jaGuardadas + fretesRepetidos}</span><span className="sub">{guardadas?.erros.notas || (lote.ctes.length > 0 && fretes?.erros.ctes) ? 'não foi possível conferir' : lote.ctes.length ? `${resumoLote.jaGuardadas} nota(s) · ${fretesRepetidos} frete(s)` : 'não serão regravadas'}</span></div>
             <div className="acn-kpi"><span className="rot"><i data-acn-familia="erro" />Barradas</span><span className="val acn-num">{resumoLote.barradas + fretesBarrados}</span><span className="sub">{lote.ctes.length ? `${resumoLote.barradas} nota(s) · ${fretesBarrados} frete(s)` : 'não são guardadas'}</span></div>
           </div>
           <div className="acn-fcad-guardar">
             <div>
-              <strong>{temFreteNoLote ? 'Guardar as notas e os fretes' : 'Guardar as notas'}</strong>
-              <p className="acn-fcad-dica">Grava {resumoLote.aguardam} nota(s) nova(s){temFreteNoLote ? `, ${fretesProntos} frete(s) novo(s)` : ''} e {lote.eventos.length + lote.eventosDeFrete.length} evento(s). A nota barrada (chave errada, que não é para a ACN nem para a DETECH, ou que a SEFAZ não autorizou) não é guardada. O que já estava guardado não é regravado.</p>
+              <strong>{!lidos.length ? 'Anexar os PDFs' : temFreteNoLote ? 'Guardar as notas e os fretes' : 'Guardar as notas'}</strong>
+              {!lidos.length ? <p className="acn-fcad-dica">Anexa {ligacoesPdf.length} PDF(s) aos documentos já guardados. O mesmo arquivo não entra duas vezes.</p> : <p className="acn-fcad-dica">Grava {resumoLote.aguardam} nota(s) nova(s){temFreteNoLote ? `, ${fretesProntos} frete(s) novo(s)` : ''} e {lote.eventos.length + lote.eventosDeFrete.length} evento(s){ligacoesPdf.length ? `, e anexa ${ligacoesPdf.length} PDF(s)` : ''}. A nota barrada (chave errada, que não é para a ACN nem para a DETECH, ou que a SEFAZ não autorizou) não é guardada. O que já estava guardado não é regravado.</p>}
             </div>
-            <Botao variante="primario" icone={mdiArchiveArrowDownOutline} disabled={!!guardando || !!progresso || !empresas.length || (!resumoLote.aguardam && !lote.eventos.length && !fretesProntos && !lote.eventosDeFrete.length)} onClick={guardar}>
+            <Botao variante="primario" icone={mdiArchiveArrowDownOutline} disabled={!!guardando || !!progresso || !empresas.length || (!resumoLote.aguardam && !lote.eventos.length && !fretesProntos && !lote.eventosDeFrete.length && !ligacoesPdf.length)} onClick={guardar}>
               {guardando ? `Guardando… ${guardando.feitas} de ${guardando.total}` : 'Guardar'}
             </Botao>
           </div>
           {lote.repetidasNoLote > 0 && <Faixa tom="info">{lote.repetidasNoLote} arquivo(s) repetido(s) neste lote (a mesma chave) foram contados uma vez só.</Faixa>}
           {lote.outros.length > 0 && <Faixa tom="atencao">{lote.outros.length} arquivo(s) não foram lidos como nota, frete ou evento: {lote.outros.slice(0, 5).map(o => `${o.arquivo} (${o.motivo || 'inutilização: não vale para notas recebidas'})`).join('; ')}{lote.outros.length > 5 ? '…' : ''}</Faixa>}
+          {planoPdf.length > 0 && <PdfsLidos linhas={planoPdf} semXml={soEmPdf} podeRegistrar={podeLancar} onRegistrar={setRegistrando} />}
           {fretesLidos.length > 0 && <FretesLidos linhas={fretesLidos} verValores={verValores} />}
           {temNotaNoLote && temFreteNoLote && <h3 className="acn-fcad-secao-tit">Notas lidas ({linhasLidas.length})</h3>}
           {temNotaNoLote && <div className="acn-rolagem">
@@ -394,7 +463,7 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
       )}
 
       {visao === 'ctes' ? (
-        <ListaDeFretes dados={fretes} carregando={carregando} notasGuardadas={todas} verValores={verValores} podeLancar={podeLancar} onAtualizar={carregar} />
+        <ListaDeFretes dados={fretes} carregando={carregando} notasGuardadas={todas} verValores={verValores} podeLancar={podeLancar} onAtualizar={carregar} pdfsPorChave={pdfsPorChave} quadroDoPdf={quadroDoPdf} />
       ) : (
       <>
       <h3 className="acn-fcad-secao-tit">Notas guardadas</h3>
@@ -404,7 +473,7 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
       ) : (
         <>
           <div className="acn-kpis">
-            <div className="acn-kpi"><span className="rot">Notas na lista</span><span className="val acn-num">{carregando && !guardadas ? '…' : resumo.notas}</span><span className="sub">{resumo.canceladas} cancelada(s)</span></div>
+            <div className="acn-kpi"><span className="rot">Notas na lista</span><span className="val acn-num">{carregando && !guardadas ? '…' : resumo.notas}</span><span className="sub">{resumo.canceladas} cancelada(s){verValores && !pdfsGuardados.erro ? ` · ${filtradas.filter(n => pdfsPorChave.has(n.chave)).length} com PDF` : ''}</span></div>
             <div className="acn-kpi"><span className="rot"><i data-acn-familia="atencao" />Sem protocolo</span><span className="val acn-num">{resumo.semProtocolo}</span><span className="sub">o XML não trouxe a resposta da SEFAZ</span></div>
             <div className="acn-kpi"><span className="rot"><i data-acn-familia="erro" />Com bloqueio</span><span className="val acn-num">{resumo.comBloqueio}</span><span className="sub">quando foram guardadas</span></div>
             {verValores && <div className="acn-kpi"><span className="rot">Valor da lista</span><span className="val acn-num">{resumo.total == null ? '—' : dinheiro(resumo.total)}</span><span className="sub">{resumo.total == null ? 'valores não lidos' : `sem as canceladas${resumo.semValor ? `; ${resumo.semValor} sem valor` : ''}`}</span></div>}
@@ -418,7 +487,7 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
             <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
           </div>
           <div className="acn-fcad-barra"><Chips rotulo="Situação" ativo={filtro.situacao} onChange={v => set({ situacao: v })} itens={[
-            { id: 'todas', rotulo: 'Todas' }, { id: 'valida', rotulo: 'Válidas' }, { id: 'cancelada', rotulo: 'Canceladas' }, { id: 'sem_protocolo', rotulo: 'Sem protocolo' },
+            { id: 'todas', rotulo: 'Todas' }, { id: 'valida', rotulo: 'Válidas' }, { id: 'cancelada', rotulo: 'Canceladas' }, { id: 'sem_protocolo', rotulo: 'Sem protocolo' }, { id: 'so_pdf', rotulo: 'Só PDF' },
           ]} /></div>
           {filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as primeiras {LIMITE_NA_TELA} de {filtradas.length} notas. Use a busca ou os filtros; a planilha leva todas.</Faixa>}
           <div className="acn-rolagem">
@@ -437,7 +506,7 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
                       {verValores && <td className="acn-fcad-num">{guardadas?.erros.valores ? '—' : dinheiro(guardadas?.valores.get(n.chave))}</td>}
                       <td><Selo familia={FAMILIA_DA_SITUACAO[sit]} ponto={false}>{ROTULO_DA_SITUACAO_DE_ENTRADA[sit]}</Selo></td>
                       <td>{n.bloqueios > 0 ? <Selo familia="erro" ponto={false}>{n.bloqueios} bloqueio(s)</Selo> : n.alertas > 0 ? <Selo familia="atencao" ponto={false}>{n.alertas} alerta(s)</Selo> : <Selo familia="ok" ponto={false}>Nenhum achado</Selo>}</td>
-                      <td><Botao pequeno onClick={() => setAberta(n)}>Abrir</Botao></td>
+                      <td><div className="acn-fcad-acoes"><Botao pequeno onClick={() => setAberta(n)}>Abrir</Botao>{pdfsPorChave.get(n.chave)?.[0] && <LinkDeArquivo valor={pdfsPorChave.get(n.chave)![0].arquivo} semBaixar>PDF</LinkDeArquivo>}</div></td>
                     </tr>
                   );
                 })}
@@ -451,7 +520,8 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
       )}
       </>
       )}
-      {aberta && <NotaDeEntradaModal nota={aberta} fretes={((fretes?.ctes || []) as Livre[]).filter(f => (f.nfe_chaves || []).includes(aberta.chave))} situacao={situacaoDaEntrada(aberta as never, canceladas)} valor={guardadas?.valores.get(aberta.chave)} verValores={verValores && !guardadas?.erros.valores} onClose={() => setAberta(null)} />}
+      {registrando && <RegistrarSoPdfModal doc={registrando} nomeSugerido={nomeSugerido(registrando.cnpj)} onClose={() => setRegistrando(null)} onRegistrar={registrar} />}
+      {aberta && <NotaDeEntradaModal nota={aberta} quadroDoPdf={quadroDoPdf(aberta.chave)} fretes={((fretes?.ctes || []) as Livre[]).filter(f => (f.nfe_chaves || []).includes(aberta.chave))} situacao={situacaoDaEntrada(aberta as never, canceladas)} valor={guardadas?.valores.get(aberta.chave)} verValores={verValores && !guardadas?.erros.valores} onClose={() => setAberta(null)} />}
     </div>
   );
 }

@@ -55,6 +55,7 @@ export const NOMES_DAS_REGRAS_DE_ENTRADA: Record<string, string> = {
   E09: 'Data de emissão no futuro',
   E10: 'Soma dos itens não fecha com o total dos produtos',
   E11: 'Soma das parcelas não fecha com o valor da nota',
+  P01: 'Registrada só pelo PDF, sem o XML',
 };
 
 /**
@@ -124,17 +125,18 @@ export function registroDaEntrada(n: NotaDeEntrada, empresas: EmpresaNossa[], ac
 // ── A lista de notas guardadas ──
 export type LinhaDaEntrada = {
   chave: string; empresa: string | null; emitente_nome: string | null; emitente_cnpj: string; numero: number; serie: number | null; emissao_dia: string | null;
-  natureza: string | null; autorizada: boolean | null; bloqueios: number; alertas: number; qtd_itens: number; qtd_parcelas: number;
+  natureza: string | null; autorizada: boolean | null; bloqueios: number; alertas: number; qtd_itens: number; qtd_parcelas: number; so_pdf?: boolean | null;
 };
 export type FiltroDaEntrada = { busca: string; empresa: string; situacao: string; de: string; ate: string };
 export const FILTRO_VAZIO_DA_ENTRADA: FiltroDaEntrada = { busca: '', empresa: 'todas', situacao: 'todas', de: '', ate: '' };
 
-export type SituacaoDaEntrada = 'valida' | 'cancelada' | 'sem_protocolo';
-export const ROTULO_DA_SITUACAO_DE_ENTRADA: Record<SituacaoDaEntrada, string> = { valida: 'Válida', cancelada: 'Cancelada', sem_protocolo: 'Sem protocolo' };
+export type SituacaoDaEntrada = 'valida' | 'cancelada' | 'sem_protocolo' | 'so_pdf';
+export const ROTULO_DA_SITUACAO_DE_ENTRADA: Record<SituacaoDaEntrada, string> = { valida: 'Válida', cancelada: 'Cancelada', sem_protocolo: 'Sem protocolo', so_pdf: 'Só PDF' };
 
 /** Cancelada (há evento de cancelamento da nota, 110111, autorizado ou sem situação) vale mais que qualquer outra; depois, a que não traz o protocolo. */
-export function situacaoDaEntrada(n: { chave: string; autorizada: boolean | null }, canceladas: Set<string>): SituacaoDaEntrada {
+export function situacaoDaEntrada(n: { chave: string; autorizada: boolean | null; so_pdf?: boolean | null }, canceladas: Set<string>): SituacaoDaEntrada {
   if (canceladas.has(n.chave)) return 'cancelada';
+  if (n.so_pdf) return 'so_pdf';
   if (n.autorizada === null) return 'sem_protocolo';
   return 'valida';
 }

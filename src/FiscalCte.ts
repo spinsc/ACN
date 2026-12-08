@@ -45,6 +45,7 @@ export const NOMES_DAS_REGRAS_DO_CTE: Record<string, string> = {
   C06: 'Sem o valor do frete',
   C07: 'Conhecimento de complemento ou substituição',
   C08: 'Data de emissão no futuro',
+  P01: 'Registrado só pelo PDF, sem o XML',
 };
 
 /** BLOQUEIA o que o torna inútil ou perigoso (chave errada, não é nosso, não autorizado); o resto só ALERTA e é guardado. */
