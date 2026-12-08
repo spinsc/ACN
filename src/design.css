@@ -2705,7 +2705,7 @@ body.dark .acn-main table.acn-tabela tr.acn-crm-opl-linha.nao-lida > td { backgr
 .acn-crm-opl-check { cursor: pointer; }
 /* 08/12/2026: com 120 px de teto e sem mínimo, o cliente quebrava em 7 linhas quando outra coluna crescia */
 .acn-crm-opl-cli { min-width: 130px; max-width: 200px; overflow-wrap: break-word; }
-.acn-crm-opl-lote-cel { width: 190px; }
+.acn-crm-opl-lote-cel { width: 150px; }
 .acn-crm-opl-lote-cel .acn-selo { max-width: 100%; white-space: normal; text-align: left; line-height: 1.35; border-radius: var(--acn-r1); }
 .acn-crm-opl-tipo { max-width: 170px; }
 .acn-crm-opl-fluxo { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--acn-ok); }

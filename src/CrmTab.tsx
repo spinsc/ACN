@@ -3815,62 +3815,70 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                 <span className="acn-fraco">—</span>
                               )}
                             </td>
+                            {/* 08/12/2026 (PLANO_CRM_LAYOUT, decisão do usuário): com até 7 botões por linha cabiam de 2 a 4 OPs na tela. À vista fica o próximo passo do Comercial
+                                (e "Responder perguntas" na devolvida); sem passo pendente, as Notas. O resto vai no menu ⋯. */}
                             <td className="acn-lic-nowrap">
-                              <div className="acn-crm-opl-acoes">
-                                {/* Botão de liberação para Fiscal — aparece somente quando a OP aguarda a liberação comercial */}
-                                {aguardaLiberacaoComercial(o.status_geral) && (
-                                  <Botao pequeno variante="primario" icone={mdiSendOutline} onClick={() => liberarFiscalCrm(o)}>
-                                    LIBERAR FISCAL
-                                  </Botao>
-                                )}
-                                {podeFaturarAntes(o) && (
-                                  <Botao pequeno icone={mdiSendOutline} title="Libera o Fiscal para faturar antes de terminar a adaptação (pede justificativa)" onClick={() => faturarAntes([o])}>
-                                    FATURAR ANTES
-                                  </Botao>
-                                )}
-                                {o.fat_antecipado_em && !aguardaLiberacaoComercial(o.status_geral) && o.status_geral !== 'Aguarda Emissao NF' && o.status_geral !== 'Faturado e Disponivel para Entrega' && (
-                                  <Selo familia="atencao" ponto={false} title={`Faturamento antecipado liberado por ${o.fat_antecipado_por || '—'}: ${o.fat_antecipado_motivo || ''}`}>
-                                    FAT. ANTECIPADO{o.data_emissao_nf ? ' · NF emitida' : ' · aguarda nota'}
-                                  </Selo>
-                                )}
-                                {o.status_geral === 'Devolvida Comercial' && (() => {
-                                  const d = destinoDaDevolucao(o);
-                                  return (
-                                    <Botao pequeno icone={mdiUndoVariant} onClick={() => reenviarDevolvida(o)}
-                                      title={`Corrija o que foi apontado e reenvie para ${d.para}`}>
-                                      REENVIAR P/ {d.setor === 'Fiscal' ? 'FISCAL' : 'PCP'}
-                                    </Botao>
-                                  );
-                                })()}
-                                {o.status_geral === 'Faturado e Disponivel para Entrega' && (
-                                  <Botao pequeno variante="primario" icone={mdiCheckCircleOutline} onClick={() => { setModalEntregaLote([o]); setNomeRecebeuLote(''); }}>
-                                    CONFIRMAR ENTREGA
-                                  </Botao>
-                                )}
-                                {/* 03/12/2026: botão claro para a OP devolvida ao Comercial responder as perguntas sobre o carro; vermelho quando a devolução cita as perguntas */}
-                                {o.status_geral === 'Devolvida Comercial' && (
-                                  <Botao pequeno icone={mdiCar} variante={/pergunta/i.test(String(o.obs_devolucao || '')) ? 'primario' : undefined}
-                                    title="Responder as perguntas sobre o carro, de acordo com os itens vendidos" onClick={() => abrirPerguntasDaOpl(String(o.id))}>
-                                    RESPONDER PERGUNTAS
-                                  </Botao>
-                                )}
-                                <Botao pequeno icone={mdiPencilOutline} title="Editar todos os dados desta OP" onClick={() => abrirEdicaoOpl(o)}>
-                                  Editar
-                                </Botao>
-                                <Botao pequeno icone={mdiCommentTextOutline} title="Acompanhamentos / Notas" onClick={() => setOplAcomp(o)}>
-                                  Notas
-                                </Botao>
-                                <Botao pequeno icone={mdiPackageVariantClosed} title="Solicitar Compra pra esta OP"
-                                  onClick={() => {
-                                    setModalCompras({ id: o.crm_oportunidade_id || null,
-                                      titulo: `OP ${o.opl} — ${o.cliente_nome || o.modelo || ''}`,
-                                      orgao: null, _oplText: o.opl, _oplId: o.id,
-                                      _oplDescricao: `${o.opl} — ${o.cliente_nome || o.modelo || ''}`.replace(/ — $/, '') });
-                                  }}>
-                                  Compra
-                                </Botao>
-                                <OplAnexosWidget opl={o} setor="Comercial/CRM" currentUser={currentUser} compact={true} />
-                              </div>
+                              {(() => {
+                                const liberar = aguardaLiberacaoComercial(o.status_geral);
+                                const devolvida = o.status_geral === 'Devolvida Comercial';
+                                const entregar = o.status_geral === 'Faturado e Disponivel para Entrega';
+                                const semPasso = !liberar && !devolvida && !entregar;
+                                const notas = () => setOplAcomp(o);
+                                const comprar = () => {
+                                  setModalCompras({ id: o.crm_oportunidade_id || null,
+                                    titulo: `OP ${o.opl} — ${o.cliente_nome || o.modelo || ''}`,
+                                    orgao: null, _oplText: o.opl, _oplId: o.id,
+                                    _oplDescricao: `${o.opl} — ${o.cliente_nome || o.modelo || ''}`.replace(/ — $/, '') });
+                                };
+                                return (
+                                  <div className="acn-crm-opl-acoes">
+                                    {/* Botão de liberação para Fiscal — aparece somente quando a OP aguarda a liberação comercial */}
+                                    {liberar && (
+                                      <Botao pequeno variante="primario" icone={mdiSendOutline} onClick={() => liberarFiscalCrm(o)}>
+                                        LIBERAR FISCAL
+                                      </Botao>
+                                    )}
+                                    {devolvida && (() => {
+                                      const d = destinoDaDevolucao(o);
+                                      return (
+                                        <Botao pequeno icone={mdiUndoVariant} onClick={() => reenviarDevolvida(o)}
+                                          title={`Corrija o que foi apontado e reenvie para ${d.para}`}>
+                                          REENVIAR P/ {d.setor === 'Fiscal' ? 'FISCAL' : 'PCP'}
+                                        </Botao>
+                                      );
+                                    })()}
+                                    {entregar && (
+                                      <Botao pequeno variante="primario" icone={mdiCheckCircleOutline} onClick={() => { setModalEntregaLote([o]); setNomeRecebeuLote(''); }}>
+                                        CONFIRMAR ENTREGA
+                                      </Botao>
+                                    )}
+                                    {/* 03/12/2026: botão claro para a OP devolvida ao Comercial responder as perguntas sobre o carro; vermelho quando a devolução cita as perguntas */}
+                                    {devolvida && (
+                                      <Botao pequeno icone={mdiCar} variante={/pergunta/i.test(String(o.obs_devolucao || '')) ? 'primario' : undefined}
+                                        title="Responder as perguntas sobre o carro, de acordo com os itens vendidos" onClick={() => abrirPerguntasDaOpl(String(o.id))}>
+                                        RESPONDER PERGUNTAS
+                                      </Botao>
+                                    )}
+                                    {semPasso && (
+                                      <Botao pequeno icone={mdiCommentTextOutline} title="Acompanhamentos / Notas" onClick={notas}>
+                                        Notas
+                                      </Botao>
+                                    )}
+                                    {o.fat_antecipado_em && !liberar && o.status_geral !== 'Aguarda Emissao NF' && !entregar && (
+                                      <Selo familia="atencao" ponto={false} title={`Faturamento antecipado liberado por ${o.fat_antecipado_por || '—'}: ${o.fat_antecipado_motivo || ''}`}>
+                                        FAT. ANTECIPADO{o.data_emissao_nf ? ' · NF emitida' : ' · aguarda nota'}
+                                      </Selo>
+                                    )}
+                                    <OplAnexosWidget opl={o} setor="Comercial/CRM" currentUser={currentUser} compact={true} />
+                                    <MenuAcoes rotulo="Mais ações desta OP" itens={[
+                                      { rotulo: 'Editar a OP', icone: mdiPencilOutline, titulo: 'Editar todos os dados desta OP', onClick: () => abrirEdicaoOpl(o) },
+                                      { rotulo: 'Notas', icone: mdiCommentTextOutline, titulo: 'Acompanhamentos / Notas', onClick: notas, oculto: semPasso },
+                                      { rotulo: 'Solicitar compra', icone: mdiPackageVariantClosed, onClick: comprar },
+                                      { rotulo: 'Faturar antes', icone: mdiSendOutline, titulo: 'Libera o Fiscal para faturar antes de terminar a adaptação (pede justificativa)', onClick: () => faturarAntes([o]), oculto: !podeFaturarAntes(o) },
+                                    ]} />
+                                  </div>
+                                );
+                              })()}
                             </td>
                           </tr>
                         );
@@ -3940,30 +3948,18 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                   <Botao pequeno variante="discreto" icone={expandido ? mdiChevronUp : mdiChevronDown} onClick={()=>setLotesExpandidosOpls(s=>({...s,[base]:!expandido}))}>
                                     {expandido ? 'Ocultar' : `Ver ${irmaos.length}`}
                                   </Botao>
-                                  <Botao pequeno icone={mdiCar} title="Lançar chassi/placa/CNPJ de todas as unidades de uma vez"
-                                    onClick={()=>abrirModalLote(irmaos)}>
-                                    Lote
-                                  </Botao>
-                                  <Botao pequeno icone={mdiClipboardTextOutline} title="Resumo do lote como uma coisa só: etapas, valores e itens vendidos"
-                                    onClick={()=>setResumoLoteBase(base)}>
-                                    Resumo
-                                  </Botao>
-                                  <Botao pequeno icone={mdiPackageVariantClosed} title="Um pedido de compra para o lote inteiro"
-                                    onClick={()=>pedirCompraDoLote(base, irmaos)}>
-                                    Compra
-                                  </Botao>
-                                  {irmaos.some(podeFaturarAntes) && (
-                                    <Botao pequeno icone={mdiSendOutline} title="Libera o Fiscal para faturar o lote antes de terminar a adaptação (pede justificativa)"
-                                      onClick={()=>faturarAntes(irmaos)}>
-                                      Fat. antes
-                                    </Botao>
-                                  )}
                                   {irmaos.some((o) => LIBERAVEIS_FISCAL.includes(o.status_geral)) && (
                                     <Botao pequeno variante="primario" icone={mdiSendOutline} disabled={aplicandoLoteOpls} title="Libera para o Fiscal as unidades do lote que aguardam a liberação comercial"
                                       onClick={()=>liberarFiscalEmLote(new Set(irmaos.map((o) => o.id)))}>
                                       Fiscal
                                     </Botao>
                                   )}
+                                  <MenuAcoes rotulo="Mais ações deste lote" itens={[
+                                    { rotulo: 'Chassi, placa e CNPJ do lote', icone: mdiCar, titulo: 'Lançar chassi/placa/CNPJ de todas as unidades de uma vez', onClick: () => abrirModalLote(irmaos) },
+                                    { rotulo: 'Resumo do lote', icone: mdiClipboardTextOutline, titulo: 'Resumo do lote como uma coisa só: etapas, valores e itens vendidos', onClick: () => setResumoLoteBase(base) },
+                                    { rotulo: 'Solicitar compra para o lote', icone: mdiPackageVariantClosed, titulo: 'Um pedido de compra para o lote inteiro', onClick: () => pedirCompraDoLote(base, irmaos) },
+                                    { rotulo: 'Faturar antes', icone: mdiSendOutline, titulo: 'Libera o Fiscal para faturar o lote antes de terminar a adaptação (pede justificativa)', onClick: () => faturarAntes(irmaos), oculto: !irmaos.some(podeFaturarAntes) },
+                                  ]} />
                                 </div>
                               </td>
                             </tr>

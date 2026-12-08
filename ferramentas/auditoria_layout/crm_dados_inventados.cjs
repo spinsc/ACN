@@ -42,7 +42,7 @@ const doEst = (e) => ops.filter(o => o.estagio_id === e);
 const opl = (i, extra) => Object.assign({
   id: `10000000-0000-4000-8000-${String(i).padStart(12, '0')}`, opl: `A18${10 + i}.2612`, opl_norm: `a18${10 + i}.2612`, cliente_nome: ORG[i % ORG.length], modelo: i % 2 ? 'RANGER XLS CD 2.0 DIESEL 4X4 AT' : 'XRE 300', placa: i % 2 ? 'ABC1D23' : null, chassi: i % 3 ? '9BWZZZ377VT004251' : null,
   status_geral: ['Em Espera PCP', 'Aguardando Almox', 'Em Producao', 'Devolvida Comercial', 'Aguardando Liberacao Comercial', 'Aguarda Emissao NF', 'Faturado e Disponivel para Entrega'][i % 7],
-  tipo_projeto: ['Viatura', 'Rádio', 'Ambulância'][i % 3], fluxo_entrega: ['adaptacao_matriz', 'envio_material', 'adaptacao_externa'][i % 3], faturamento_empresa: 'ACN', data_entrada: new Date(Date.now() - i * 3 * 86400000).toISOString(),
+  tipo_projeto: ['Viatura', 'Rádio', 'Ambulância'][i % 3], fluxo_entrega: ['adaptacao_matriz', 'envio_material', 'adaptacao_externa'][i % 3], faturamento_empresa: 'ACN', data_entrada: dia(-i * 3),
   data_prevista_entrega: dia((i % 9) - 3), responsavel_comercial: RESP[i % 4], vendedor_nome: RESP[i % 4], obs_devolucao: i % 7 === 3 ? 'Faltou o CNPJ de faturamento e o endereço completo de entrega informado pelo cliente.' : null, crm_oportunidade_id: null,
   frete_responsavel: i % 4 === 0 ? 'FOB' : 'CIF', veiculo_id: null, data_chegada_pcp: null, itens_vendidos: [], envio_partes: null, cnpj_faturamento: i % 5 ? '12.345.678/0001-90' : null,
 }, extra || {});
