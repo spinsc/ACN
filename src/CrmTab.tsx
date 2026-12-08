@@ -303,8 +303,9 @@ const fmtCompacto = (v: number) => v >= 1e6 ? 'R$ ' + (v / 1e6).toLocaleString('
  *  Fica no escopo do MÓDULO, fora do CrmTab, porque componente declarado dentro de componente remonta a cada render. Estava dentro (corrigido em 29/10/2026): qualquer troca de estado
  *  do CRM (passar o cartão sobre uma coluna, digitar no filtro, o recarregamento do tempo real) refazia TODOS os cartões, e cada cartão refazia a sua consulta do selo "Análise" —
  *  na queda do sistema de 28/10/2026 isso virou ~180 consultas por segundo. */
-function ColunaRolavel({ children }: { children: React.ReactNode }) {
-  const [ref, maxAltura] = useAlturaDeCards();
+function ColunaRolavel({ children, inteira }: { children: React.ReactNode; inteira: boolean }) {
+  // 08/12/2026: fora do celular a coluna ocupa a altura do quadro (design.css) e não a medida de 10 cartões
+  const [ref, maxAltura] = useAlturaDeCards(inteira ? Number.MAX_SAFE_INTEGER : undefined);
   return (
     <div ref={ref} className={'acn-crm-coluna-rol' + (maxAltura ? ' rola' : '')} style={maxAltura ? { maxHeight: maxAltura } : undefined}>
       {children}
@@ -855,7 +856,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         usuario_nome: currentUser?.nome || 'Sistema',
       });
       if (errH) mostrarAviso(`O card foi movido, mas o registro no histórico não foi gravado\n${errH.message}`, 'atencao');
-      await load();
+      await load(true);   // 08/12/2026: sem o "Carregando CRM...", que desmontava o quadro e devolvia a tela e as colunas ao topo a cada card movido
       return true;
     })();
     return !!r;
@@ -2601,11 +2602,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         title={naoLido ? 'Este registro tem alteração(ões) que você ainda não visualizou' : undefined}
         onClick={podeAbrir ? (e => { if ((e.target as HTMLElement).closest('button, a, select, input, textarea, [data-nao-abrir]')) return; abrir(); }) : undefined}
       >
-        {/* ── Título: clique no título — ou em qualquer ponto do card, fora dos botões — abre o card ── */}
-        <h6 className="acn-crm-titulo" title={op.titulo} role={podeAbrir ? 'button' : undefined} tabIndex={podeAbrir ? 0 : undefined}
-          onKeyDown={podeAbrir ? (e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } }) : undefined}>{op.titulo}</h6>
+        {/* ── Título: clique no título — ou em qualquer ponto do card, fora dos botões — abre o card. O menu ⋯ fica sempre no canto de cima (08/12/2026: na linha das etiquetas ele ora subia, ora descia, conforme a linha quebrava) ── */}
+        <div className="acn-crm-cab-card">
+          <h6 className="acn-crm-titulo" title={op.titulo} role={podeAbrir ? 'button' : undefined} tabIndex={podeAbrir ? 0 : undefined}
+            onKeyDown={podeAbrir ? (e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } }) : undefined}>{op.titulo}</h6>
+          <MenuAcoes itens={acoes} rotulo="Ações do cartão" />
+        </div>
 
-        {/* ── Linha de apoio: empresa, tipo, temperatura, análise, markup e o menu ── */}
+        {/* ── Linha de apoio: empresa, tipo, temperatura, análise, markup e responsável ── */}
         <div className="acn-kmeta">
           <Tag>{isDetech ? 'DETECH' : 'ACN'}</Tag>
           {op.funil === 'licitacao' && <Tag>Licitação</Tag>}
@@ -2634,7 +2638,6 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             {op.responsavel_nome && (
               <span className="acn-crm-resp" title={`Responsável: ${op.responsavel_nome}`} aria-label={`Responsável: ${op.responsavel_nome}`}>{iniciaisDe(op.responsavel_nome)}</span>
             )}
-            <MenuAcoes itens={acoes} rotulo="Ações do cartão" />
           </span>
         </div>
 
@@ -2833,6 +2836,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
     return (
       <div className="acn-crm-resumo">
+        {/* 08/12/2026: o mês muda só estes números (não o quadro), por isso fica junto deles */}
+        <div className="acn-kmeta acn-crm-mes">
+          <label htmlFor="crm-mes-pipeline">Mês do pipeline</label>
+          <input id="crm-mes-pipeline" type="month" className="acn-input acn-crm-mes-in" value={mesFiltroPipeline} onChange={e => setMesFiltroPipeline(e.target.value)} />
+          {mesFiltroPipeline && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setMesFiltroPipeline('')}>Limpar</Botao>}
+          {podeVer && <span>· Recorte: <strong className="acn-crm-recorte">{recorteLabel}</strong></span>}
+        </div>
         {/* Números do funil numa faixa só: valor, quantidade e distribuição */}
         <div className="sec-card acn-pipe">
           <div>
@@ -2864,12 +2874,6 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             <span className="sub">{dist.map(d => `${d.rot} ${d.n}`).join(' · ')}</span>
             {podeVer && <MarkupBarraDistribuicao valores={opsAtivas.map(o => markupPorOp[o.id]?.pct)} />}
           </div>
-        </div>
-        <div className="acn-kmeta acn-crm-mes">
-          <label htmlFor="crm-mes-pipeline">Mês do pipeline</label>
-          <input id="crm-mes-pipeline" type="month" className="acn-input acn-crm-mes-in" value={mesFiltroPipeline} onChange={e => setMesFiltroPipeline(e.target.value)} />
-          {mesFiltroPipeline && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setMesFiltroPipeline('')}>Limpar</Botao>}
-          {podeVer && <span>· Recorte: <strong className="acn-crm-recorte">{recorteLabel}</strong> (filtre por vendedor no seletor de responsável)</span>}
         </div>
       </div>
     );
@@ -3024,36 +3028,40 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
         return (
           <div key={col.id} className="acn-kcol acn-crm-col" style={{ width: largura }}>
-            {/* Cabeçalho: a cor da etapa fica só no ponto */}
-            <div className="acn-kcab">
-              <i style={{ background: col.bg }} />
-              <span title={col.label}>{col.label}</span>
-              <em>{cards.length}</em>
-              {(() => {
-                const comFormacao = cards.filter(o => (markupPorOp[o.id]?.total || 0) > 0);
-                const total = comFormacao.reduce((s, o) => s + (markupPorOp[o.id]?.total || 0), 0);
-                return total > 0 ? (
-                  <span className="acn-num acn-crm-col-valor" title={`Preços formados somados: ${fmtMoeda(total)} (${comFormacao.length} de ${cards.length} cards têm formação de preços)`}>
-                    {fmtCompacto(total)}
-                  </span>
-                ) : null;
-              })()}
-              <span className="acn-crm-col-acoes">
-                {col.tipo === 'ganho' && (
-                  <Selo familia="neutro" ponto={false}>
-                    ACN {cards.filter(o=>o.empresa_vencedora==='ACN').length} · DTC {cards.filter(o=>o.empresa_vencedora==='DETECH').length}
-                  </Selo>
-                )}
-                {!col.terminal && (
-                  <span className="acn-num acn-crm-col-sub" title="Técnica · Documental · Orçamentária">
-                    {cards.filter(o=>(o.sub_status||'andamento')==='andamento').length} · {cards.filter(o=>o.sub_status==='suspenso').length} · {cards.filter(o=>o.sub_status==='aguardando').length}
-                  </span>
-                )}
+            {/* Cabeçalho em duas linhas (08/12/2026): numa só, seis informações não cabiam nos 264 px e saíam "Estimati…", "R$ 4,7…", "ACN 2 · DTC…". A cor da etapa fica só no ponto */}
+            <div className="acn-kcab acn-crm-cab">
+              <div className="acn-crm-cab-l1">
+                <i style={{ background: col.bg }} />
+                <span title={col.label}>{col.label}</span>
+                <em>{cards.length}</em>
                 {!col.terminal && estId && (
-                  <Botao pequeno variante="discreto" icone={mdiPlus} onClick={adicionar}
+                  <Botao pequeno variante="discreto" className="acn-crm-cab-mais" icone={mdiPlus} onClick={adicionar}
                     title="Adicionar nesta etapa" aria-label={`Adicionar em ${col.label}`} />
                 )}
-              </span>
+              </div>
+              <div className="acn-crm-cab-l2">
+                {(() => {
+                  const comFormacao = cards.filter(o => (markupPorOp[o.id]?.total || 0) > 0);
+                  const total = comFormacao.reduce((s, o) => s + (markupPorOp[o.id]?.total || 0), 0);
+                  return total > 0 ? (
+                    <span className="acn-num acn-crm-col-valor" title={`Preços formados somados: ${fmtMoeda(total)} (${comFormacao.length} de ${cards.length} cards têm formação de preços)`}>
+                      {fmtCompacto(total)}
+                    </span>
+                  ) : null;
+                })()}
+                <span className="acn-crm-col-acoes">
+                  {col.tipo === 'ganho' && (
+                    <Selo familia="neutro" ponto={false}>
+                      ACN {cards.filter(o=>o.empresa_vencedora==='ACN').length} · DTC {cards.filter(o=>o.empresa_vencedora==='DETECH').length}
+                    </Selo>
+                  )}
+                  {!col.terminal && (
+                    <span className="acn-num acn-crm-col-sub" title="Técnica · Documental · Orçamentária">
+                      {cards.filter(o=>(o.sub_status||'andamento')==='andamento').length} · {cards.filter(o=>o.sub_status==='suspenso').length} · {cards.filter(o=>o.sub_status==='aguardando').length}
+                    </span>
+                  )}
+                </span>
+              </div>
             </div>
 
             {/* Drop zone — só recebe drops de FORA da coluna (cross-col move) */}
@@ -3063,7 +3071,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               onDrop={() => { setDragOver(null); estId && handleDrop(estId); }}
               className={'acn-crm-zona' + (isDragOver ? ' sobre' : '')}
             >
-              <ColunaRolavel>
+              <ColunaRolavel inteira={!celular}>
               {cards.map(op => (
                 <div key={op.id}
                   onDragEnter={e => { e.preventDefault(); if (dragging && dragging !== op.id) setDragOverItem(op.id); }}
@@ -3349,39 +3357,28 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           })}
         </select>
         {filtMarkup && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltMarkup('')} title="Limpar faixa de markup" aria-label="Limpar faixa de markup" />}
-        {/* Filtro por temperatura do lead — mini gráfico de barras clicável */}
+        {/* Filtro por temperatura do lead (08/12/2026: três barrinhas sem nome não pareciam filtro). Clicar no botão ligado desliga */}
         {(() => {
           const contTemp: Record<string, number> = { frio:0, morno:0, quente:0 };
           opsFunil.forEach(o => { if (o.temperatura && contTemp[o.temperatura] !== undefined) contTemp[o.temperatura]++; });
-          const maxTemp = Math.max(1, contTemp.frio, contTemp.morno, contTemp.quente);
-          const BARRAS = [
-            { v:'frio',   label:'🧊 Frio' },
-            { v:'morno',  label:'🌤️ Morno' },
-            { v:'quente', label:'🔥 Quente' },
-          ] as const;
           return (
-            <div title="Temperatura dos leads — clique numa barra para filtrar" className="acn-temp-barras">
-              {BARRAS.map(b => {
-                const n = contTemp[b.v];
-                const ativo = filtTemp === b.v;
-                const h = Math.max(3, Math.round((n / maxTemp) * 18));
-                return (
-                  <div key={b.v} onClick={() => setFiltTemp(ativo ? '' : b.v)} title={`${b.label}: ${n}`} className="acn-crm-temp-col">
-                    <div className={'acn-crm-temp-barra' + (ativo || !filtTemp ? '' : ' apagada')} data-temp={b.v} style={{ height: h }} />
-                  </div>
-                );
-              })}
-            </div>
+            <Chips rotulo="Temperatura dos leads" className="acn-crm-temp-chips" ativo={filtTemp}
+              onChange={id => setFiltTemp(filtTemp === id ? '' : id as 'frio'|'morno'|'quente')}
+              itens={[
+                { id: 'frio', rotulo: '🧊 Frio', contagem: contTemp.frio },
+                { id: 'morno', rotulo: '🌤️ Morno', contagem: contTemp.morno },
+                { id: 'quente', rotulo: '🔥 Quente', contagem: contTemp.quente },
+              ]} />
           );
         })()}
-        {filtTemp && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltTemp('')}>{filtTemp}</Botao>}
+        {filtTemp && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltTemp('')} title="Limpar temperatura" aria-label="Limpar temperatura" />}
       </div>}
 
       {/* ── Conteúdo ── */}
       {abaInterna === 'kanban' && (
         <div>
           <div>{renderResumoCards()}</div>
-          <div className="acn-crm-rolax">{renderKanban()}</div>
+          <div className={'acn-crm-rolax' + (celular ? '' : ' acn-crm-quadro')}>{renderKanban()}</div>
         </div>
       )}
       {abaInterna === 'agenda' && (
@@ -3662,7 +3659,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               <span className="acn-ajuda acn-crm-opl-conta">
                 {oplsFiltradas.length} OP{oplsFiltradas.length !== 1 ? 's' : ''}
               </span>
-              <Botao pequeno icone={mdiRefresh} onClick={fetchOplsEmAberto} title="Atualizar a lista" aria-label="Atualizar a lista" />
+              <Botao icone={mdiRefresh} onClick={fetchOplsEmAberto} title="Atualizar a lista" aria-label="Atualizar a lista" />
             </div>
 
             {/* R3 (13/10/2026): o contador no topo da lista — as devolvidas ao Comercial ficam à vista, com atalho para filtrar só elas */}

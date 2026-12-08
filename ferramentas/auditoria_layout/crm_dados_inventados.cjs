@@ -89,7 +89,7 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const semTabela = new Set();
 
 async function abrir(p) {
-  const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox'] });
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox'], ignoreDefaultArgs: process.env.COM_BARRAS ? ['--hide-scrollbars'] : [] });   // COM_BARRAS=1 mostra as barras de rolagem nas fotos
   const page = await browser.newPage();
   await page.setViewport({ width: p.largura, height: p.altura, isMobile: !!p.toque, hasTouch: !!p.toque, deviceScaleFactor: 1 });
   await page.evaluateOnNewDocument((u) => {

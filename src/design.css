@@ -2570,7 +2570,7 @@ html body select.acn-crm-tipo-sel { font-size: 12px; font-weight: 700; padding: 
 /* resumo (pipeline) */
 .acn-crm-resumo { margin-bottom: 14px; }
 .acn-pipe .dist i[data-acn-familia] { background: var(--acn-f); }
-.acn-kmeta.acn-crm-mes { margin: 8px 2px 0; gap: 8px; }
+.acn-kmeta.acn-crm-mes { margin: 0 2px 6px; gap: 8px; }
 html body .acn-input.acn-crm-mes-in { width: auto; height: 28px; }
 .acn-crm-recorte { font-weight: 500; color: var(--acn-ink); }
 /* relatório por estágio */
@@ -2609,6 +2609,23 @@ body.dark .acn-crm-rel-tit { color: #f1f5f9; }
 .acn-crm-prev { font-size: 11px; color: var(--acn-muted); }
 html body .acn-input.acn-crm-prev-in { width: 76px; min-height: 28px; padding: 3px 7px; text-align: right; }
 .acn-crm-col-acoes { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+/* cabeçalho da coluna em duas linhas (08/12/2026): nome, quantidade e "+"; embaixo o valor e as sub-etapas. A 2ª linha existe sempre, para os cartões começarem na mesma altura */
+.acn-kcab.acn-crm-cab { flex-direction: column; align-items: stretch; gap: 2px; flex-shrink: 0; padding-bottom: 6px; }
+.acn-crm-cab-l1, .acn-crm-cab-l2 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.acn-crm-cab-l1 { min-height: 28px; }
+.acn-crm-cab-l2 { min-height: 22px; padding-left: 16px; }
+html body .acn-b.acn-crm-cab-mais { margin-left: auto; }
+/* cartão: título e ⋯ na mesma linha, o ⋯ sempre no canto de cima */
+.acn-crm-cab-card { display: flex; align-items: flex-start; gap: 4px; }
+.acn-crm-cab-card > h6 { flex: 1; min-width: 0; }
+.acn-crm-cab-card > :not(h6) { flex-shrink: 0; margin: -5px -6px 0 0; }
+/* Quadro na altura da janela (08/12/2026): a barra de rolar para o lado ficava no fim da página (mais de 3.000 px abaixo) e o nome das colunas sumia ao rolar. Cada coluna rola por dentro; no celular segue uma coluna por vez */
+.acn-crm-rolax.acn-crm-quadro { display: flex; flex-direction: column; max-height: max(420px, calc(100vh - 200px)); overflow-y: hidden; }
+.acn-crm-quadro .acn-crm-kanban { flex: 1 1 auto; min-height: 0; align-items: stretch; padding-bottom: 6px; }
+.acn-crm-quadro .acn-kcol.acn-crm-col { min-height: 0; }
+.acn-crm-quadro .acn-crm-zona { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.acn-crm-quadro .acn-crm-coluna-rol { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.acn-crm-quadro .acn-crm-zona > .acn-kadd { flex-shrink: 0; }
 .acn-crm-col-sub { font-size: 12px; font-weight: 500; color: var(--acn-muted); white-space: nowrap; }
 .acn-crm-zona { border-radius: var(--acn-r2); min-height: 120px; transition: background .15s; }
 .acn-crm-zona.sobre { background: var(--acn-brand-soft); outline: 2px dashed var(--acn-brand); outline-offset: -2px; }
@@ -2620,12 +2637,7 @@ html body .acn-input.acn-crm-mover { width: 100%; margin: -4px 0 8px; }
 html body .acn-input.acn-crm-busca { width: 220px; }
 html body .acn-input.acn-crm-sel170 { width: auto; min-width: 170px; }
 html body .acn-input.acn-crm-sel140 { width: auto; min-width: 140px; }
-.acn-crm-temp-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; cursor: pointer; width: 16px; height: 20px; }
-.acn-crm-temp-barra { width: 10px; border-radius: 2px 2px 0 0; }
-.acn-crm-temp-barra.apagada { opacity: .35; }
-.acn-crm-temp-barra[data-temp="frio"] { background: var(--acn-info); }
-.acn-crm-temp-barra[data-temp="morno"] { background: #8b5cf6; }
-.acn-crm-temp-barra[data-temp="quente"] { background: var(--acn-bad); }
+.acn-crm-temp-chips button { min-height: 26px; }
 /* agenda e últimas visualizadas */
 .acn-crm-agenda { max-width: 520px; padding: 8px 4px; }
 .acn-crm-recentes { max-width: 640px; padding: 8px 4px; }
@@ -2672,7 +2684,7 @@ html body .modal-box.acn-modal-cadastro.acn-crm-jan.acn-crm-op { width: min(540p
 .acn-crm-excluidas { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--acn-bad); }
 html body .acn-main table.acn-tabela tr.acn-crm-opl-excluida > td { background: var(--acn-bad-soft) !important; }
 .acn-crm-opl-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
-html body select.acn-input.acn-crm-opl-sel { width: auto; height: 30px; font-size: 12px; font-weight: 700; }
+html body select.acn-input.acn-crm-opl-sel { width: auto; height: 32px; font-size: 12px; font-weight: 700; }
 html body select.acn-input.acn-crm-opl-sel.ativo { background: var(--acn-brand); border-color: var(--acn-brand); color: #fff; }
 .acn-crm-opl-conta { margin-left: auto; }
 html body .acn-main table.acn-tabela tr.acn-crm-opl-linha > td:first-child { box-shadow: inset 3px 0 0 transparent; }
@@ -3967,7 +3979,7 @@ html body .acn-b.acn-rti-bt:hover:not(:disabled) { background: rgba(255, 255, 25
 html body .acn-b.acn-rti-bt.negrito { font-weight: 700; }
 html body .acn-b.acn-rti-bt.sublinhado { text-decoration: underline; }
 html body .acn-b.acn-rti-bt.tachado { text-decoration: line-through; }
-.acn-ptp-linha { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.acn-ptp-linha { display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; }
 .acn-ptp-sel { flex: 1; min-width: 160px; }
 html body .modal-box.acn-modal-cadastro.acn-ptp-jan { width: min(460px, 95vw); max-width: 460px; }
 html body .acn-participante-chip .acn-b.acn-ptp-x { width: 16px; height: 16px; min-height: 0; padding: 0; color: inherit; opacity: .7; }
@@ -4491,8 +4503,8 @@ html body .acn-b.acn-ctt-b { display: block; align-items: normal; justify-conten
 .acn-ctt-raiz { padding: 8px 0; }
 .acn-ctt-carregando { padding: 20px; color: #64748b; font-size: 13px; }
 .acn-ctt-barra { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
-.acn-ctt-busca { width: 200px; padding: 3px 8px; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 12px; }
-.acn-ctt-filtro { padding: 3px 8px; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 12px; }
+.acn-ctt-busca { width: 200px; height: 28px; box-sizing: border-box; padding: 3px 8px; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 12px; }
+.acn-ctt-filtro { height: 28px; box-sizing: border-box; padding: 3px 8px; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 12px; }
 .acn-ctt-contador { margin-left: auto; color: #94a3b8; font-size: 12px; line-height: 1.45; }
 .acn-ctt-faixa { margin-bottom: 10px; }
 .acn-ctt-corpo { display: flex; align-items: flex-start; gap: 10px; }
