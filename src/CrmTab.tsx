@@ -13,6 +13,7 @@ import ContactosSection from './ContactosSection';
 import { conferirContatoDoCard, mensagemContatoDoCard, conferirContatoDeLicitacao } from './ContatoObrigatorio';
 import Linkify from './Linkify';
 import CrmAnexosWidget from './CrmAnexosWidget';
+import { dadosDaCopiaDoCard } from './CopiarCard';
 import { ModalSolicitarAnalise, AnaliseStatusBadge, AnaliseStatusPanel, carregarAnalisePorOrigem } from './AnaliseWidget';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import RichTextInput, { pareceHtmlFormatado, htmlSeguro } from './RichTextInput';
@@ -51,7 +52,7 @@ import { mdiUpdate, mdiFolderOpenOutline, mdiClipboardTextOutline, mdiWrenchOutl
   mdiPhoneOutline, mdiDomain, mdiAlertOutline,
   mdiTrafficLight, mdiCar, mdiCommentTextOutline, mdiUndoVariant, mdiCheckCircleOutline, mdiRefresh, mdiSendOutline, mdiSelectionOff,
   mdiTrophyOutline, mdiThermometer, mdiLockOutline, mdiCloseCircleOutline, mdiCancel,
-  mdiNoteTextOutline, mdiFileDocumentOutline, mdiMinus, mdiMicroscope, mdiCurrencyUsd, mdiInformationOutline, mdiToolboxOutline, mdiPaperclip, mdiArrowDown, mdiLink } from '@mdi/js';
+  mdiNoteTextOutline, mdiFileDocumentOutline, mdiMinus, mdiMicroscope, mdiCurrencyUsd, mdiInformationOutline, mdiToolboxOutline, mdiPaperclip, mdiArrowDown, mdiLink, mdiContentCopy } from '@mdi/js';
 import { normalizarBusca, combinaBusca } from './SearchUtils';
 import { ehEu } from './QuemFez';   // 24/11/2026 (plano pessoa por ID, U4): "é meu" olha o ID da pessoa, não o nome
 import { fluxoLabel, soEnvio, soTerceiros, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, aguardaLiberacaoComercial } from './FluxoEntrega';
@@ -1023,6 +1024,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       const first = estagiosFunil.find(e => !isGanho(e) && !isPerdido(e));
       if (first) p.estagio_id = first.id;
     }
+    // a cópia leva também o que esta janela não mostra (CopiarCard.ts); o que está nela vale por cima
+    if (!modalOp?.id && formOp._extras) Object.assign(p, { ...formOp._extras, ...p });
     let saveError = null;
     let idSalvo: string | null = modalOp?.id || null;
     if (modalOp?.id) {
@@ -2567,6 +2570,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       setModalNovaOpOs({ crmCard: op });
     };
 
+    // 08/12/2026: abre o card novo já preenchido com os dados deste, na primeira coluna; nada é gravado até salvar
+    const copiarCard = () => {
+      const { janela, extras } = dadosDaCopiaDoCard(op);
+      const primeira = estagiosFunil.find(e => !isGanho(e) && !isPerdido(e) && !isDesistencia(e) && !isFinalizada(e));
+      setFormOp({ ...formOpFromOp(janela as Partial<CardCrm>), funil, estagio_id: primeira?.id || '', _copiaDe: op.titulo, _extras: extras });
+      setModalOp({ cliente_id: op.cliente_id });   // sem id: é card novo; o cliente_id só faz o nome do cliente aparecer na janela
+    };
+
     // Ações do cartão: "Atualizar" e as demais ficam no menu ⋯ (mesmas regras de antes)
     // 08/10/2026 (pedido do usuário): sem a entrada "Abrir" no menu ⋯ — o clique no card (ou no título) já abre, nas mesmas condições (podeAbrir).
     const acoes = [
@@ -2580,6 +2591,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         onClick: () => { setModalVincularLicit(op); setBuscaVincularLicit(''); setResultVincularLicit([]); }, oculto: !ganho },
       { rotulo: 'Reativar', icone: mdiRestore, onClick: () => reativarOp(op), oculto: !desistiu },
       { rotulo: 'Converter em licitação/ATA', icone: mdiGavel, onClick: () => setModalConverterLicit(op), oculto: !(funil === 'venda_direta' && !desistiu && est?.tipo === 'estimativa') },
+      { rotulo: 'Copiar card', icone: mdiContentCopy, onClick: copiarCard },
       { rotulo: 'Excluir', icone: mdiTrashCanOutline, onClick: () => excluirOp(op), perigo: true, oculto: !podeExcluirCardComercial(currentUser) },
     ];
 
@@ -4031,10 +4043,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         <div className="modal-overlay acn-crm-overlay acn-crm-ov-op">
           <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-op" role="dialog" aria-label="Venda Direta">
             <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={modalOp?.id ? mdiPencilOutline : mdiPlus} size={18} />{modalOp?.id ? 'Editar' : 'Nova'} Venda Direta</span>
+              <span className="modal-title"><Icone path={modalOp?.id ? mdiPencilOutline : formOp._copiaDe ? mdiContentCopy : mdiPlus} size={18} />{modalOp?.id ? 'Editar Venda Direta' : formOp._copiaDe ? 'Copiar card' : 'Nova Venda Direta'}</span>
             </div>
 
             <div className="acn-modal-corpo acn-form-cheio">
+              {!modalOp?.id && formOp._copiaDe && (
+                <Faixa tom="info">Cópia de <strong>{formOp._copiaDe}</strong>. Nada é gravado até salvar. Número do PV, datas, arquivos, formação de preços, histórico, OPs e vendas não vêm junto.</Faixa>
+              )}
               {/* Campos texto */}
               {([
                 { label:'Título *', key:'titulo', placeholder:'Ex: Projeto Rádios SESP 2025' },
