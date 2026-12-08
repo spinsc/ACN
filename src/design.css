@@ -2645,6 +2645,7 @@ html body .acn-input.acn-crm-mover { width: 100%; margin: -4px 0 8px; }
 html body .acn-kmeta.acn-crm-filtros.recolhidos > .acn-crm-busca { flex: 1; width: auto; min-width: 0; }
 .acn-crm-resumo.recolhido { margin-bottom: 8px; }
 html body .acn-b.acn-crm-recolher { margin-left: auto; }
+html body .acn-kmeta.acn-crm-mes > .acn-b:not(#acn) { align-self: stretch; height: auto; min-height: 28px; }
 html body .acn-input.acn-crm-busca { width: 220px; }
 html body .acn-input.acn-crm-sel170 { width: auto; min-width: 170px; }
 html body .acn-input.acn-crm-sel140 { width: auto; min-width: 140px; }
@@ -3999,6 +4000,8 @@ html body .acn-b.acn-rti-bt.negrito { font-weight: 700; }
 html body .acn-b.acn-rti-bt.sublinhado { text-decoration: underline; }
 html body .acn-b.acn-rti-bt.tachado { text-decoration: line-through; }
 .acn-ptp-linha { display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; }
+/* 08/12/2026: o botão tem altura própria e o "stretch" sozinho não o iguala à caixa de seleção; o mínimo vale quando ele quebra para uma linha só dele */
+html body .acn-ptp-linha > .acn-b:not(#acn) { height: auto; min-height: 28px; }
 .acn-ptp-sel { flex: 1; min-width: 160px; }
 html body .modal-box.acn-modal-cadastro.acn-ptp-jan { width: min(460px, 95vw); max-width: 460px; }
 html body .acn-participante-chip .acn-b.acn-ptp-x { width: 16px; height: 16px; min-height: 0; padding: 0; color: inherit; opacity: .7; }
