@@ -984,7 +984,7 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
               {canVerValor && <span className="acn-ajuda">{textoComposicao(c)}</span>}
               {canVerValor && <span>{moeda(c.valor)}</span>}
               {c.prazo_entrega && <span className="acn-ajuda">prazo {c.prazo_entrega}</span>}
-              {c.anexo_url && <LinkDeArquivo valor={c.anexo_url} aria-label="Anexo da cotação"><Icone path={mdiPaperclip} size={13} /></LinkDeArquivo>}
+              {c.anexo_url && <LinkDeArquivo nome={c.anexo_nome} valor={c.anexo_url} aria-label="Anexo da cotação"><Icone path={mdiPaperclip} size={13} /></LinkDeArquivo>}
             </div>
           ))}
           {aprovacoes.length > 0 && (
@@ -3149,7 +3149,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                             <div className="acn-ajuda acn-prod-texto"><strong className="acn-forte">Obs.:</strong> <Linkify text={c.observacoes} /></div>
                           )}
                           {c.anexo_url && (
-                            <LinkDeArquivo valor={c.anexo_url} className="acn-cmp-link-web acn-prod-ic"><Icone path={mdiPaperclip} size={12} /> {c.anexo_nome}</LinkDeArquivo>
+                            <LinkDeArquivo nome={c.anexo_nome} valor={c.anexo_url} className="acn-cmp-link-web acn-prod-ic"><Icone path={mdiPaperclip} size={12} /> {c.anexo_nome}</LinkDeArquivo>
                           )}
                         </div>
                         {podeGerirCompras(currentUser) && (

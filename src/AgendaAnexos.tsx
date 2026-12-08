@@ -2,7 +2,7 @@
 // Usado nas duas telas que criam compromisso: o Calendário (painel do dia) e a agenda do topo dos setores. Os arquivos vão para o bucket privado.
 import React, { useRef, useState } from 'react';
 import { enviarArquivoPrivado } from './ArquivoPrivado';
-import { ImagemPrivada, LinkDeArquivo } from './ArquivoPrivadoTela';
+import { ImagemPrivada, LinkDeArquivo, GrupoDeArquivos, BotaoBaixarArquivo } from './ArquivoPrivadoTela';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { nomeSeguroDeArquivo } from './FormatosArquivo';
 import { Botao, Faixa } from './Interface';
@@ -43,8 +43,8 @@ export function CampoDeAnexos({ anexos, novos, onAnexos, onNovos, desativado }: 
   };
 
   const linhas = [
-    ...anexos.map(a => ({ chave: a.arquivo, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, tirar: () => onAnexos(anexos.filter(x => x !== a)) })),
-    ...novos.map((f, i) => ({ chave: 'novo' + i + f.name, nome: f.name, tipo: f.type, tamanho: f.size, tirar: () => onNovos(novos.filter(x => x !== f)) })),
+    ...anexos.map(a => ({ chave: a.arquivo, guardado: a.arquivo as string | null, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, tirar: () => onAnexos(anexos.filter(x => x !== a)) })),
+    ...novos.map((f, i) => ({ chave: 'novo' + i + f.name, guardado: null as string | null, nome: f.name, tipo: f.type, tamanho: f.size, tirar: () => onNovos(novos.filter(x => x !== f)) })),
   ];
 
   return (
@@ -59,6 +59,7 @@ export function CampoDeAnexos({ anexos, novos, onAnexos, onNovos, desativado }: 
             <li key={l.chave}>
               <span className="acn-agan-nome">{marca(l)} {l.nome}</span>
               <span className="acn-ajuda">{l.tamanho ? tamanhoBR(l.tamanho) : ''}</span>
+              <BotaoBaixarArquivo valor={l.guardado} nome={l.nome} />
               <Botao pequeno variante="perigo-sec" onClick={l.tirar} disabled={desativado} title={'Tirar ' + l.nome} aria-label={'Tirar ' + l.nome}>✕</Botao>
             </li>
           ))}
@@ -73,12 +74,14 @@ export function AnexosDoCompromisso({ valor }: { valor: unknown }) {
   const anexos = lerAnexos(valor);
   if (!anexos.length) return null;
   return (
+    <GrupoDeArquivos zip="Anexos do compromisso">
     <div className="acn-agan-lista">
       {anexos.map(a => (
-        <LinkDeArquivo key={a.arquivo} valor={a.arquivo} className={temMiniatura(a) ? 'acn-agan-mini' : 'acn-agan-ficha'} title={'Abrir ' + a.nome}>
+        <LinkDeArquivo nome={a.nome} foto={temMiniatura(a)} key={a.arquivo} valor={a.arquivo} className={temMiniatura(a) ? 'acn-agan-mini' : 'acn-agan-ficha'} title={'Abrir ' + a.nome}>
           {temMiniatura(a) ? <ImagemPrivada valor={a.arquivo} alt={a.nome} /> : <>{marca(a)} {a.nome}</>}
         </LinkDeArquivo>
       ))}
     </div>
+    </GrupoDeArquivos>
   );
 }

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { bancoOp as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
-import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
+import { LinkDeArquivo, GrupoDeArquivos, BotaoBaixarArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { contarAnexosDaOp } from './ContagemAnexos';
 import { registrarFalhaDeEnvio, motivoDoUltimoEnvio } from './ErroDeArquivo';
 import { EXT_PLANILHAS, contentTypeUpload } from './FormatosArquivo';
@@ -188,6 +188,7 @@ export function ModalAnexos({ opl, setor, currentUser, tipo: tipoFixo, onClose }
               {isChecklistMode ? 'Nenhum checklist anexado.' : 'Nenhum arquivo anexado.'}
             </div>
           ) : (
+            <GrupoDeArquivos zip={`OP ${opl.opl} - anexos`}>
             <div className="acn-anx-itens">
               {/* Filtros por tipo (somente modo geral) */}
               {!isChecklistMode && (
@@ -206,7 +207,7 @@ export function ModalAnexos({ opl, setor, currentUser, tipo: tipoFixo, onClose }
                     <Icone path={TIPO_ICONE[a.tipo] || mdiFileDocumentOutline} size={18} />
                   </span>
                   <div className="acn-anx-info">
-                    <LinkDeArquivo valor={a.url} className="acn-anx-nome">
+                    <LinkDeArquivo semBaixar valor={a.url} className="acn-anx-nome">
                       {a.nome}
                     </LinkDeArquivo>
                     <div className="acn-ajuda">
@@ -214,14 +215,16 @@ export function ModalAnexos({ opl, setor, currentUser, tipo: tipoFixo, onClose }
                     </div>
                   </div>
                   <div className="acn-anx-acoes">
-                    <LinkDeArquivo valor={a.url} className="acn-b acn-b-primario acn-b-p">
+                    <LinkDeArquivo semBaixar valor={a.url} className="acn-b acn-b-primario acn-b-p">
                       Abrir
                     </LinkDeArquivo>
+                    <BotaoBaixarArquivo valor={a.url} nome={a.nome} texto="Baixar" />
                     <Botao variante="perigo-sec" pequeno icone={mdiClose} aria-label="Remover arquivo" onClick={() => excluir(a.id)} />
                   </div>
                 </div>
               ))}
             </div>
+            </GrupoDeArquivos>
           )}
         </div>
 

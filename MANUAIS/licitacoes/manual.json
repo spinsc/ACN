@@ -4,8 +4,9 @@
   "titulo": "Manual de Contratos e Atas (Licitações)",
   "descricao": "Passo a passo completo das atas de registro de preços e dos contratos que nascem das licitações vencidas, com fotos: a lista de Contratos e Atas e a fila A cadastrar, cadastrar o instrumento, os itens e o saldo (inclusive colar a lista do edital e puxar os itens da Formação de Preço), registrar empenhos (o saldo ao vivo e a adesão carona), as entregas, as notas fiscais com o acompanhamento do pagamento, os documentos, os aditivos de prazo e de quantidade e a vigência vencida, os quatro avisos do painel Avisos (vigência, entrega, ata sem empenho e pagamento atrasado) e como ajustar os dias deles, quem vê valores, o que trava cada passo e as dúvidas comuns.",
   "ordem": 5,
-  "atualizadoEm": "2026-12-07",
+  "atualizadoEm": "2026-12-08",
   "mudancas": [
+    { "data": "2026-12-08", "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova." },
     {
       "data": "2026-12-07",
       "texto": "As abas da página da ata ou do contrato mudaram de ordem: Itens e saldo, Documentos, Empenhos e entregas, Notas fiscais e Histórico, e a página passa a abrir em Itens e saldo. Os avisos de prazo de entrega e de ata sem empenho continuam abrindo em Empenhos e entregas."

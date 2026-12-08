@@ -373,7 +373,7 @@ export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGrav
                 {(ordem.copias || []).map((c) => (
                   <li key={c.caminho}>
                     <input type="checkbox" checked={mantidas.includes(c.caminho)} disabled={ocupado} aria-label={`Manter ${c.nome}`} onChange={() => setMantidas(m => (m.includes(c.caminho) ? m.filter(x => x !== c.caminho) : [...m, c.caminho]))} />
-                    <LinkDeArquivo className="acn-terc-anexo-nome" valor={enderecoDoAnexo(c.caminho)}>{c.nome}</LinkDeArquivo>
+                    <LinkDeArquivo nome={c.nome} cheio className="acn-terc-anexo-nome" valor={enderecoDoAnexo(c.caminho)}>{c.nome}</LinkDeArquivo>
                   </li>
                 ))}
               </ul>

@@ -12,7 +12,7 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { bancoDesenvolvimento as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
-import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { nomeSeguroDeArquivo, contentTypeUpload } from './FormatosArquivo';
 import { lerPaginado } from './LerPaginado';
@@ -145,13 +145,15 @@ function AnexosDev({ demanda, onAtualizado }: Livre) {
     <div className="acn-dev-anexos">
       {anexos.length === 0 && <span className="acn-ajuda">Nenhum anexo ainda.</span>}
       {anexos.length > 0 && (
+        <GrupoDeArquivos zip="Anexos do desenvolvimento">
         <div className="acn-dev-anexos-lista">
           {anexos.map((a: Livre, i: number) => (
             a.url
-              ? <LinkDeArquivo key={i} valor={a.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo>
+              ? <LinkDeArquivo nome={a.nome} key={i} valor={a.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo>
               : <span key={i} className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {a.nome}</span>
           ))}
         </div>
+        </GrupoDeArquivos>
       )}
       <input ref={ref} type="file" multiple hidden
         onChange={e => { if (e.target.files?.length) upload(e.target.files); }} />

@@ -58,7 +58,7 @@ import { RespostasDaOp } from './RespostasDaOp';
 import { FotosVeiculoVer } from './FotosVeiculo';
 import { FotosDoEnvioDaOp } from './FotosDoEnvio';
 import { TIPO_FOTO_ENVIO } from './FotosDoEnvioRegras';
-import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { itensPreenchidos } from './DemandaItens';
 import { EquipeDaOpResumo } from './EquipeDaOp';
 import { lerValorDigitado } from './LerValor';
@@ -128,13 +128,14 @@ function AnexosOPSection({ oplId, semFotosDoEnvio }: { oplId: string; semFotosDo
   if (anexos.length === 0) return <div className="acn-ats-anx-msg">Nenhum documento anexado.</div>;
 
   return (
+    <GrupoDeArquivos zip="Anexos da OP">
     <div className="acn-ats-anx">
       {anexos.map(a => (
         <div key={a.id} className="acn-ats-anx-item">
           <span className="acn-ats-anx-ic">{TIPO_ICONE[a.tipo] || '📄'}</span>
           <div className="acn-ats-anx-meio">
             {/* a cor do link vem do tipo do documento; tipo desconhecido usa a do "documento" */}
-            <LinkDeArquivo valor={a.url} className="acn-ats-anx-lnk" data-tipo={TIPO_ICONE[a.tipo] ? a.tipo : 'documento'}>
+            <LinkDeArquivo nome={a.nome} valor={a.url} className="acn-ats-anx-lnk" data-tipo={TIPO_ICONE[a.tipo] ? a.tipo : 'documento'}>
               {a.nome}
             </LinkDeArquivo>
             <div className="acn-ats-anx-meta">
@@ -145,6 +146,7 @@ function AnexosOPSection({ oplId, semFotosDoEnvio }: { oplId: string; semFotosDo
         </div>
       ))}
     </div>
+    </GrupoDeArquivos>
   );
 }
 

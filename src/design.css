@@ -8090,3 +8090,13 @@ html body.dark .acn-fenv-mini { border-color: #334155; }
 /* 07/12/2026 — a OP pausada pelo Comercial */
 .acn-pausa-selo { display: inline-block; margin-left: 4px; vertical-align: middle; }
 .acn-pausa-lote { display: block; margin: 4px 0 8px; }
+
+/* 08/12/2026 — Baixar ao lado de cada arquivo e "Baixar todos" */
+.acn-arq { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; vertical-align: middle; justify-self: start; }
+.acn-arq > a { min-width: 0; }
+.acn-arq-cheio { flex: 1 1 0%; }
+.acn-arq-cheio > a { flex: 1 1 auto; }
+.acn-arq-foto { position: relative; display: inline-block; }
+.acn-fenv-item > .acn-arq-foto { display: block; width: 100%; }
+html body .acn-arq-foto > .acn-b.acn-arq-baixar { position: absolute; right: 2px; bottom: 2px; background: var(--acn-surface); border: 1px solid var(--acn-line); }
+.acn-arq-todos { display: flex; justify-content: flex-end; flex-basis: 100%; grid-column: 1 / -1; margin: 2px 0 4px; }

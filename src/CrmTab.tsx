@@ -3,7 +3,7 @@ import { bancoCrm as supabase } from './banco';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B4)
-import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B4)
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B4)
 import { hidratarImagens, limparParaGravar, enviarImagemDeTexto } from './ImagensDeTexto';   // 26/11/2026 (plano do bucket privado, B4b)
 import { contentTypeUpload } from './FormatosArquivo';
 import { ColaboradorSelect } from './ColaboradorSelect';
@@ -5072,6 +5072,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                     {abrirDocs.length > 0 && (
                       <div className="acn-crm-ab-lista">
                         <div className="acn-quadro-titulo">Histórico ({abrirDocs.length})</div>
+                        <GrupoDeArquivos zip={`${modalAbrir?.titulo || 'Card'} - documentos`}>
                         {abrirDocs.map((d,i) => (
                           <div key={d.id||i} className={'acn-crm-ab-item' + (itemNaoLido(d.id) ? ' nao-lido' : '')}>
                             <div className="acn-crm-ab-item-corpo">
@@ -5079,7 +5080,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                 <div className="acn-crm-ab-item-txt"><Linkify text={d.conteudo} /></div>
                               )}
                               {d.url && (
-                                <LinkDeArquivo valor={d.url} className="acn-crm-ab-item-arq">
+                                <LinkDeArquivo nome={d.nome} valor={d.url} className="acn-crm-ab-item-arq">
                                   <Icone path={mdiPaperclip} size={13} />{d.nome || 'Arquivo'}
                                 </LinkDeArquivo>
                               )}
@@ -5095,6 +5096,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                             )}
                           </div>
                         ))}
+                        </GrupoDeArquivos>
                       </div>
                     )}
 
@@ -5175,11 +5177,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                       {abrirDocs.length === 0 && !erroAbrir && (
                         <div className="acn-empty acn-crm-ab-vazio">Nenhum documento registrado.</div>
                       )}
+                      <GrupoDeArquivos zip={`${modalAbrir?.titulo || 'Card'} - documentos`}>
                       {abrirDocs.map((d,i) => (
                         <div key={d.id||i} className={'acn-crm-ab-item' + (itemNaoLido(d.id) ? ' nao-lido' : '')}>
                           <div className="acn-crm-ab-item-corpo">
                             {d.url && (
-                              <LinkDeArquivo valor={d.url} className="acn-crm-ab-item-arq">
+                              <LinkDeArquivo nome={d.nome} valor={d.url} className="acn-crm-ab-item-arq">
                                 <Icone path={mdiPaperclip} size={13} />{d.nome || 'Arquivo'}
                               </LinkDeArquivo>
                             )}
@@ -5195,6 +5198,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                           )}
                         </div>
                       ))}
+                      </GrupoDeArquivos>
                     </div>
                     {/* ── Área Livre ── */}
                     {NotaLivreEditor}

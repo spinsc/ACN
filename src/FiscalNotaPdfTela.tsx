@@ -68,7 +68,7 @@ export function NumeroComPdf({ texto, pdf, className }: { texto: string; pdf?: P
   const dentro = <><Icone path={pdf ? mdiFilePdfBox : mdiPaperclip} size={13} /> {texto}</>;
   if (!pdf) return <span className={className}>{texto}</span>;
   return (
-    <LinkDeArquivo valor={pdf.arquivo} className={'acn-pdfnf-link ' + (className || '')} title={`Abrir o PDF (${pdf.nome})`} data-teste="abrir-pdf-da-nota">
+    <LinkDeArquivo nome={pdf.nome} valor={pdf.arquivo} className={'acn-pdfnf-link ' + (className || '')} title={`Abrir o PDF (${pdf.nome})`} data-teste="abrir-pdf-da-nota">
       {dentro}
     </LinkDeArquivo>
   );

@@ -5,7 +5,7 @@ import type { ResultadoDoRecebimentoNaTela } from './ComprasTipos';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado, urlDoArquivo } from './ArquivoPrivado';
-import { LinkDeArquivo, ImagemPrivada } from './ArquivoPrivadoTela';
+import { LinkDeArquivo, ImagemPrivada, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { confirmarRemocao } from './Feedback';
 import React, { useState, useEffect, useRef } from 'react';
 import { DemandaFooter } from './AcnTabShared';
@@ -1106,13 +1106,15 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
               {m.fotos && m.fotos.length > 0 && (
                 <div className="acn-ficha-fotos">
                   <div className="acn-quadro-titulo">Fotos ({m.fotos.length})</div>
+                  <GrupoDeArquivos zip="Fotos">
                   <div className="acn-fotos">
                     {m.fotos.map((url: string,i: number) => (
-                      <LinkDeArquivo key={i} valor={url}>
+                      <LinkDeArquivo key={i} valor={url} nome={`foto ${i+1}`} foto>
                         <ImagemPrivada valor={url} alt={`foto ${i+1}`} className="acn-foto-grande" />
                       </LinkDeArquivo>
                     ))}
                   </div>
+                  </GrupoDeArquivos>
                 </div>
               )}
 
@@ -1130,13 +1132,15 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
         <div className="modal-overlay">
           <div className="modal-box acn-modal-media">
             <div className="modal-title">Fotos — {modalVer.tipo} {fmtDt(modalVer.data)}</div>
+            <GrupoDeArquivos zip={`Fotos - ${modalVer.tipo || ''}`}>
             <div className="acn-fotos acn-fotos-centro">
               {(modalVer.fotos||[]).map((url: string,i: number) => (
-                <LinkDeArquivo key={i} valor={url}>
+                <LinkDeArquivo key={i} valor={url} nome={`foto ${i+1}`} foto>
                   <ImagemPrivada valor={url} alt={`foto ${i+1}`} className="acn-foto-grande" />
                 </LinkDeArquivo>
               ))}
             </div>
+            </GrupoDeArquivos>
             <div className="acn-modal-acoes">
               <Botao className="cresce" variante="secundario" onClick={()=>setModalVer(null)}>Fechar</Botao>
             </div>

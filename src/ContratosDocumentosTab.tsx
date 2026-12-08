@@ -7,7 +7,7 @@ import { mdiEyeOutline, mdiPaperclip, mdiPencilOutline, mdiPlus, mdiRefresh } fr
 import { Botao, Chips, Faixa, Selo } from './Interface';
 import Icone from './Icone';
 import { CampoRotulado } from './CampoRotulado';
-import { LinkDeArquivo } from './ArquivoPrivadoTela';
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { ModalDoDocumento } from './ContratosDocumentosForm';
 import { dataBR, type Instrumento } from './ContratosAtas';
 import {
@@ -123,6 +123,7 @@ export function ContratosDocumentosTab({ instrumento, registros, documentos, ocu
             </div>
           ) : (
             <div className="acn-rolagem">
+              <GrupoDeArquivos zip="Documentos do contrato">
               <table className="acn-tabela">
                 <thead><tr>
                   <th scope="col">Documento</th>
@@ -142,7 +143,7 @@ export function ContratosDocumentosTab({ instrumento, registros, documentos, ocu
                           <strong>{d.titulo}</strong>
                           {d.mostra_valores ? <> <Selo familia="info" ponto={false} title={'Só quem tem a caixa "Ver valores" vê este documento'}>Restrito</Selo></> : null}
                           <div className="acn-ct-nota-arquivos">
-                            {d.arquivo ? <LinkDeArquivo valor={d.arquivo} className="acn-lic-link-info" title="Abrir o arquivo em outra aba"><Icone path={mdiPaperclip} size={13} />{d.arquivo_nome || 'Arquivo'}</LinkDeArquivo> : '—'}
+                            {d.arquivo ? <LinkDeArquivo nome={d.arquivo_nome || d.titulo} valor={d.arquivo} className="acn-lic-link-info" title="Abrir o arquivo em outra aba"><Icone path={mdiPaperclip} size={13} />{d.arquivo_nome || 'Arquivo'}</LinkDeArquivo> : '—'}
                           </div>
                         </td>
                         <td>{rotuloDoTipoDeDocumento(d.tipo)}</td>
@@ -160,6 +161,7 @@ export function ContratosDocumentosTab({ instrumento, registros, documentos, ocu
                   })}
                 </tbody>
               </table>
+              </GrupoDeArquivos>
             </div>
           )}
         <p className="acn-ajuda">O arquivo de um documento não se troca: para trocar, anexe o documento novo e cancele o antigo (com motivo). O documento cancelado e o arquivo dele continuam guardados.

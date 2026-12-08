@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { BotaoBaixarArquivo } from './ArquivoPrivadoTela';
 import { confirmarRemocao } from './Feedback';
 import { bancoCadastros as supabase } from './banco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
@@ -923,6 +924,7 @@ function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: Li
                     className="acn-cp-a941">
                     📄 Ver catálogo
                   </a>
+                  <BotaoBaixarArquivo valor={catalogoUrl} nome="Catalogo" />
                   <Botao onClick={() => setCatalogoUrl('')}
                     className="acn-cp-bt acn-cp-b945">✕</Botao>
                 </div>

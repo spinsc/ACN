@@ -30,7 +30,7 @@ import { confirmarRemocao } from './Feedback';
 import { bancoCompras as supabase } from './banco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado';
-import { LinkDeArquivo } from './ArquivoPrivadoTela';
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { horasUteis } from './utils/horasUteis';
 import { VinculoPicker, TIPO_LABEL } from './VinculoPicker';
 import { Botao, Selo, Faixa } from './Interface';
@@ -771,15 +771,17 @@ export function AnexosCompra({ pedido, currentUser, podeEditar }: { pedido: Pedi
   return (
     <div>
       {erroLeitura && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler os anexos ({erroLeitura}). Isso não quer dizer que não haja anexo.</Faixa>}
+      <GrupoDeArquivos zip={`${pedido.numero_pedido || 'Compra'} - anexos`}>
       {anexos === null ? <div className="acn-ajuda">Carregando…</div>
         : anexos.length === 0 ? <div className="acn-ajuda">Nenhum anexo.</div>
         : anexos.map(a => (
           <div key={a.id} className="acn-flx-anexo">
-            <LinkDeArquivo valor={a.url} className="acn-flx-anexo-nome">📎 {a.nome}</LinkDeArquivo>
+            <LinkDeArquivo nome={a.nome} cheio valor={a.url} className="acn-flx-anexo-nome">📎 {a.nome}</LinkDeArquivo>
             <span className="acn-ajuda">{a.criado_por_nome || ''} · {fmtDT(a.criado_em)}</span>
             {podeEditar && <Botao pequeno variante="discreto" icone={mdiTrashCanOutline} aria-label={`Remover ${a.nome}`} title="Remover" onClick={() => remover(a)} />}
           </div>
         ))}
+      </GrupoDeArquivos>
       {podeEditar && (
         <label className={'acn-b acn-b-secundario acn-b-p acn-flx-anexar acn-flx-anexar-topo' + (enviando ? ' ocupado' : '')}>
           <input type="file" multiple className="acn-cmp-oculto" disabled={enviando} onChange={e => { enviar(e.target.files); e.target.value = ''; }} />

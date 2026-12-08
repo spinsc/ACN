@@ -366,7 +366,7 @@ function LinhaFaturamento({ f, onAtualizar, currentUser, naoLido, marcarLidoLoca
         ) : f.status_faturamento === 'pago' ? (
           <span className="acn-txt-ok">
             NF {f.nf_fornecedor_numero} · pago em {fmtDt(f.data_pagamento)}
-            {f.nf_fornecedor_url && <> · <LinkDeArquivo valor={f.nf_fornecedor_url}>ver</LinkDeArquivo></>}
+            {f.nf_fornecedor_url && <> · <LinkDeArquivo nome={`NF ${f.nf_fornecedor_numero || ''}`} valor={f.nf_fornecedor_url}>ver</LinkDeArquivo></>}
           </span>
         ) : (
           <div className="acn-fin-nf">

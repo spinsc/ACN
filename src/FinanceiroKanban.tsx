@@ -20,7 +20,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { bancoFinanceiro as supabase } from './banco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado';
-import { LinkDeArquivo } from './ArquivoPrivadoTela';
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { logChange } from './AuditSystem';
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { DEPTOS } from './RhDepartamentos';
@@ -301,9 +301,10 @@ function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: string; 
           Não foi possível ler os anexos desta tarefa ({erroLeitura}).
         </Faixa>
       )}
+      <GrupoDeArquivos zip="Anexos da tarefa">
       {lista.map(a => (
         <div key={a.id} className="acn-kb-anexo">
-          <LinkDeArquivo valor={a.url} className="acn-kb-anexo-link">
+          <LinkDeArquivo nome={a.nome} cheio valor={a.url} className="acn-kb-anexo-link">
             <Icone path={mdiPaperclip} size={14} /> {a.nome} <span className="acn-ajuda">{fmtTam(a.tamanho)}</span>
           </LinkDeArquivo>
           <span className="acn-ajuda">{a.criado_por_nome}</span>
@@ -312,6 +313,7 @@ function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: string; 
           )}
         </div>
       ))}
+      </GrupoDeArquivos>
       <input ref={entrada} type="file" multiple onChange={subir} disabled={subindo} className="acn-kb-arquivo"
         aria-label="Anexar arquivos" />
       {subindo && <div className="acn-txt-ok">Subindo...</div>}

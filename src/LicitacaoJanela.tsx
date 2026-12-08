@@ -19,7 +19,7 @@ import { EnderecosEntrega, ContratoEntregas } from './LicitacaoEntregas';
 import RichTextInput, { htmlSeguro, pareceHtmlFormatado } from './RichTextInput';
 import { logChange, useUnreadChanges, useMarkAsRead } from './AuditSystem';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
-import { LinkDeArquivo } from './ArquivoPrivadoTela'; // 26/11/2026 (plano do bucket privado, B4)
+import { LinkDeArquivo, GrupoDeArquivos, BotaoBaixarArquivo } from './ArquivoPrivadoTela'; // 26/11/2026 (plano do bucket privado, B4)
 import { hidratarImagens, limparParaGravar, enviarImagemDeTexto, HtmlComImagens } from './ImagensDeTexto'; // 26/11/2026 (plano do bucket privado, B4b)
 import { CampoTelefone } from './CampoTelefone';
 import { conferirContatoDeLicitacao, licitacaoTemContato, mensagemContatoDaLicitacao, mensagemLicitacaoSemContato, lerContatosDaLicitacao, STATUS_QUE_NAO_PEDEM_CONTATO } from './ContatoObrigatorio';
@@ -595,22 +595,25 @@ function SubQuadroDocumentos({ licitacaoId, categoria, label, currentUser, podeE
       {loading && <div className="acn-ajuda acn-lic-centro">Carregando...</div>}
       {erroLeitura && <Faixa tom="erro" acao={<Botao pequeno onClick={fetchDocs}>Tentar de novo</Botao>}>Não foi possível ler os documentos ({erroLeitura}). Isso não quer dizer que não haja nenhum.</Faixa>}
       {!loading && docs.length === 0 && !erroLeitura && <div className="acn-ajuda acn-lic-centro">Nenhum documento.</div>}
+      <GrupoDeArquivos zip={`Licitacao - ${label.replace(/^[^A-Za-zÀ-ú]+/, '')}`}>
       {docs.map(d => (
         <div key={d.id} className={'acn-lic-doc' + (itemNaoLido?.(d.id) ? ' nao-lido' : '')}>
           <div className="acn-lic-doc-corpo">
             {d.url ? (
-              <LinkDeArquivo valor={d.url} className="acn-lic-link-info acn-lic-doc-link"><Icone path={mdiPaperclip} size={13} />{d.nome}</LinkDeArquivo>
+              <LinkDeArquivo semBaixar valor={d.url} className="acn-lic-link-info acn-lic-doc-link"><Icone path={mdiPaperclip} size={13} />{d.nome}</LinkDeArquivo>
             ) : (
               <div className="acn-forte">{d.nome}</div>
             )}
             {d.conteudo && <div className="acn-ajuda acn-lic-doc-txt"><Linkify text={d.conteudo} /></div>}
             <div className="acn-ajuda acn-lic-doc-meta"><Icone path={mdiAccountOutline} size={12} />{d.criado_por_nome||'—'} · <Icone path={mdiClockOutline} size={12} />{fmtDT(d.criado_em)}</div>
           </div>
+          {d.url && <BotaoBaixarArquivo valor={d.url} nome={d.nome} texto="Baixar" />}
           {podeExcluir && (
             <Botao variante="perigo-sec" pequeno icone={mdiClose} title="Remover documento" aria-label="Remover documento" onClick={()=>excluir(d)} />
           )}
         </div>
       ))}
+      </GrupoDeArquivos>
       {/* Sem campo de texto livre nesta aba, a pedido do usuário: aqui é só
           arquivo. Mas 3 licitações tinham texto escrito na antiga "Área Livre"
           destes quadros (uma tabela de itens colada do Excel, inclusive), e
@@ -1778,7 +1781,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                               : <div className="acn-lic-and-txt"><Linkify text={d.conteudo} /></div>
                           )}
                           {d.anexo_url && (
-                            <LinkDeArquivo valor={d.anexo_url} className="acn-lic-link-info acn-lic-and-arquivo">
+                            <LinkDeArquivo nome={d.anexo_nome} valor={d.anexo_url} className="acn-lic-link-info acn-lic-and-arquivo">
                               <Icone path={mdiPaperclip} size={13} />{d.anexo_nome||'Arquivo'}
                             </LinkDeArquivo>
                           )}
@@ -2074,11 +2077,12 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                 {!loadingDocs && docs.length === 0 && !erroDocs && (
                   <div className="acn-empty acn-lic-vazio">Nenhum documento nesta categoria.</div>
                 )}
+                <GrupoDeArquivos zip={`${licit.numero || licit.nome_projeto || 'Licitacao'} - ${(TABS_DIREITO.find(t => t.key === tabDir)?.label || 'documentos').replace(/^[^A-Za-zÀ-ú]+/, '')}`}>
                 {docs.map((d) => (
                   <div key={d.id} className={'acn-lic-doc' + (itemNaoLido(d.id) ? ' nao-lido' : '')}>
                     <div className="acn-lic-doc-corpo">
                       {d.url ? (
-                        <LinkDeArquivo valor={d.url} className="acn-lic-link-info acn-lic-doc-link">
+                        <LinkDeArquivo semBaixar valor={d.url} className="acn-lic-link-info acn-lic-doc-link">
                           <Icone path={mdiPaperclip} size={13} />{d.nome}
                         </LinkDeArquivo>
                       ) : (
@@ -2089,12 +2093,14 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                         <Icone path={mdiAccountOutline} size={12} />{d.criado_por_nome||'—'} · <Icone path={mdiClockOutline} size={12} />{fmtDT(d.criado_em)}
                       </div>
                     </div>
+                    {d.url && <BotaoBaixarArquivo valor={d.url} nome={d.nome} texto="Baixar" />}
                     {podeExcluirAnexos && (
                       <Botao variante="perigo-sec" pequeno icone={mdiClose} title="Remover documento" aria-label="Remover documento"
                         onClick={() => excluirDoc(d.id,'licitacao_documentos')} />
                     )}
                   </div>
                 ))}
+                </GrupoDeArquivos>
                 {/* Área Livre genérica por aba removida daqui — fica só em
                     Andamento (painel esquerdo). "Arquivos de Licitação" ganha
                     áreas livres próprias, estruturadas em sub-quadros. */}

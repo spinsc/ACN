@@ -19,7 +19,7 @@ import { useColaboradores } from './ColaboradorSelect';
 import { nomeSeguroDeArquivo } from './FormatosArquivo';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado';
-import { LinkDeArquivo } from './ArquivoPrivadoTela';
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { CampoNumero } from './ViagemCampos';
 import { fmtReais } from './ViagemCalculo';
 import { situacaoDaVerba, textoDaVerba } from './ViagemVerba';
@@ -115,14 +115,16 @@ export function BlocoProvisionamento({ v, set, pode, frota, erroFrota, orcamento
           <textarea id="vg-contrato-obs" className="acn-input" rows={2} placeholder="Número do contrato, cláusulas que a equipe precisa saber, quem assina no local…" value={v.contrato_obs || ''} onChange={e => set('contrato_obs', e.target.value)} /></div>
         <div className="acn-vg-campo">
           <label className="acn-label">Arquivos do contrato {(v.contrato_anexos || []).length > 0 && `(${v.contrato_anexos.length})`}</label>
+          <GrupoDeArquivos zip="Contrato da viagem">
           <ul className="acn-vg-anexos">
             {(v.contrato_anexos || []).map((a: Livre, i: number) => (
               <li key={a.path || i}>
-                <LinkDeArquivo valor={a.url}><Icone path={mdiPaperclip} size={14} /> {a.nome}</LinkDeArquivo>
+                <LinkDeArquivo nome={a.nome} valor={a.url}><Icone path={mdiPaperclip} size={14} /> {a.nome}</LinkDeArquivo>
                 {pode.comercial && <Botao variante="discreto" pequeno icone={mdiClose} aria-label={`Tirar ${a.nome}`} title="Tirar o arquivo" onClick={() => aoTirarContrato(i)} />}
               </li>
             ))}
           </ul>
+          </GrupoDeArquivos>
           {pode.comercial && (v.id
             ? <label className="acn-vg-anexar"><input type="file" multiple disabled={subindoContrato} onChange={aoAnexarContrato} /><span className="acn-b acn-b-secundario acn-b-p"><Icone path={mdiPaperclip} size={15} />{subindoContrato ? 'Enviando…' : 'Anexar o contrato'}</span></label>
             : <div className="acn-ajuda">Salve a viagem para poder anexar arquivos.</div>)}

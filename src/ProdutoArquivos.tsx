@@ -6,7 +6,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { bancoGeral as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
-import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
+import { LinkDeArquivo, GrupoDeArquivos, BotaoBaixarArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { nomeSeguroDeArquivo } from './FormatosArquivo';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { confirmar } from './Feedback';
@@ -70,12 +70,14 @@ export function ProdutoArquivos({ produtoId, currentUser, somenteLeitura = false
           {enviando ? <><Icone path={mdiLoading} size={13} />Enviando...</> : <><Icone path={mdiPaperclip} size={13} />Anexar desenho, esquema, PDF...</>}
         </label>
       )}
+      <GrupoDeArquivos zip="Arquivos do produto">
       <div className="acn-par-lista">
         {lista.map(a => (
           <div key={a.id} className="acn-par-item">
             <a href={a.url} target="_blank" rel="noreferrer" className="acn-par-nome">
               <Icone path={mdiPencilRulerOutline} size={12} /> {a.nome}
             </a>
+            <BotaoBaixarArquivo valor={a.url} nome={a.nome} />
             {!compacto && a.criado_por && <span className="acn-par-quem">{a.criado_por}</span>}
             {!somenteLeitura && (
               <Botao variante="discreto" pequeno icone={mdiClose} className="acn-par-x" aria-label={`Remover ${a.nome}`} onClick={() => remover(a)} />
@@ -83,6 +85,7 @@ export function ProdutoArquivos({ produtoId, currentUser, somenteLeitura = false
           </div>
         ))}
       </div>
+      </GrupoDeArquivos>
     </div>
   );
 }

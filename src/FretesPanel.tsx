@@ -1174,7 +1174,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
                               {c.prazo_entrega ? ` · prazo: ${c.prazo_entrega}` : ''}
                             </div>
                             {c.anexo_url && (
-                              <LinkDeArquivo valor={c.anexo_url} className="acn-link-icone"><Icone path={mdiPaperclip} size={13} /> {c.anexo_nome}</LinkDeArquivo>
+                              <LinkDeArquivo nome={c.anexo_nome} valor={c.anexo_url} className="acn-link-icone"><Icone path={mdiPaperclip} size={13} /> {c.anexo_nome}</LinkDeArquivo>
                             )}
                           </div>
                           <Botao pequeno variante="perigo-sec" icone={mdiTrashCanOutline} title="Remover" aria-label="Remover cotação"
@@ -1311,7 +1311,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
                     <div><a className="acn-link-icone" href={String(m.url_rastreio).trim()} target="_blank" rel="noreferrer"><Icone path={mdiLinkVariant} size={14} /> Ver rastreio</a></div>
                   )}
                   {m.canhoto_url && (
-                    <div><LinkDeArquivo valor={m.canhoto_url} className="acn-link-icone"><Icone path={mdiPaperclip} size={14} /> Ver canhoto ({m.canhoto_nome})</LinkDeArquivo></div>
+                    <div><LinkDeArquivo nome={m.canhoto_nome} valor={m.canhoto_url} className="acn-link-icone"><Icone path={mdiPaperclip} size={14} /> Ver canhoto ({m.canhoto_nome})</LinkDeArquivo></div>
                   )}
                 </div>
               )}

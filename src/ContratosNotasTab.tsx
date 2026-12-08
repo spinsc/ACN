@@ -7,7 +7,7 @@ import { mdiCashCheck, mdiEyeOutline, mdiFileCodeOutline, mdiFilePdfBox, mdiPenc
 import { Botao, Chips, Faixa, Selo, hojeISO } from './Interface';
 import Icone from './Icone';
 import { CampoRotulado } from './CampoRotulado';
-import { LinkDeArquivo } from './ArquivoPrivadoTela';
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { ModalDaNota } from './ContratosNotasForm';
 import { dataBR, fmtReais, type Instrumento } from './ContratosAtas';
 import { valorDoEmpenho, type Empenho } from './ContratosItens';
@@ -136,6 +136,7 @@ export function ContratosNotasTab({ instrumento, empenhos, notas, verValores, po
             </div>
           ) : (
             <div className="acn-rolagem">
+              <GrupoDeArquivos zip="Notas do contrato">
               <table className="acn-tabela">
                 <thead><tr>
                   <th scope="col">Nota</th>
@@ -164,8 +165,8 @@ export function ContratosNotasTab({ instrumento, empenhos, notas, verValores, po
                         {verValores && (
                           <td>
                             <div className="acn-ct-nota-arquivos">
-                              {n.pdf_arquivo ? <LinkDeArquivo valor={n.pdf_arquivo} className="acn-lic-link-info" title={n.pdf_nome || 'PDF da nota'}><Icone path={mdiFilePdfBox} size={14} />PDF</LinkDeArquivo> : null}
-                              {n.xml_arquivo ? <LinkDeArquivo valor={n.xml_arquivo} className="acn-lic-link-info" title={n.xml_nome || 'XML da nota'}><Icone path={mdiFileCodeOutline} size={14} />XML</LinkDeArquivo> : null}
+                              {n.pdf_arquivo ? <LinkDeArquivo nome={n.pdf_nome || `NF ${n.numero}`} valor={n.pdf_arquivo} className="acn-lic-link-info" title={n.pdf_nome || 'PDF da nota'}><Icone path={mdiFilePdfBox} size={14} />PDF</LinkDeArquivo> : null}
+                              {n.xml_arquivo ? <LinkDeArquivo nome={n.xml_nome || `NF ${n.numero}`} valor={n.xml_arquivo} className="acn-lic-link-info" title={n.xml_nome || 'XML da nota'}><Icone path={mdiFileCodeOutline} size={14} />XML</LinkDeArquivo> : null}
                               {!n.pdf_arquivo && !n.xml_arquivo ? '—' : null}
                             </div>
                           </td>
@@ -183,6 +184,7 @@ export function ContratosNotasTab({ instrumento, empenhos, notas, verValores, po
                   })}
                 </tbody>
               </table>
+              </GrupoDeArquivos>
             </div>
           )}
         <p className="acn-ajuda">A situação do pagamento vem das datas: a nota com o dia do pagamento registrado está paga; sem ele, fica a receber, e atrasada quando o "pagamento previsto até" já passou.

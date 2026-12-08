@@ -1,6 +1,6 @@
 import { bancoDemandas as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
-import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { anexarValoresDasDemandas } from './PedidoValores';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
@@ -1141,17 +1141,19 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
               <div className="acn-quadro acn-set-texto-longo">
                 <Linkify text={modalVer.descricao?.replace('[AJUSTE] ','').replace('[SAC-DIAG] ','').replace('[SAC-EXEC] ','') || '—'} />
               </div>
+              <GrupoDeArquivos zip="Anexos da demanda">
               {Array.isArray(modalVer.anexos) && modalVer.anexos.length > 0 && (
                 <div className="acn-selos">
                   <strong>Anexos: </strong>
                   {modalVer.anexos.map((a: Livre, i: number) => (
                     <span key={i} className="acn-sd-anexo">
-                      <LinkDeArquivo valor={a.url} className="acn-tag"><Icone path={mdiPaperclip} size={12} /> {a.nome || 'arquivo'}</LinkDeArquivo>
+                      <LinkDeArquivo nome={a.nome} valor={a.url} className="acn-tag"><Icone path={mdiPaperclip} size={12} /> {a.nome || 'arquivo'}</LinkDeArquivo>
                       {a.descricao && <span className="acn-ajuda acn-sd-anexo-desc">{a.descricao}</span>}
                     </span>
                   ))}
                 </div>
               )}
+              </GrupoDeArquivos>
               {(modalVer.observacoes_execucao) && (
                 <>
                   <div className="acn-quadro-titulo">Observações de execução:</div>
@@ -1233,11 +1235,13 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
                 <div className="acn-quadro">
                   <div className="acn-label"><Icone path={mdiPaperclip} size={13} /> Anexar cotação (PDF, imagem, planilha)</div>
                   <div className="acn-selos">
+                    <GrupoDeArquivos zip="Cotacao">
                     {anexosCotacao.map((a,i) => (
-                      <LinkDeArquivo key={i} valor={a.url} className="acn-tag">
+                      <LinkDeArquivo nome={a.nome} key={i} valor={a.url} className="acn-tag">
                         <Icone path={mdiPaperclip} size={12} /> {a.nome}
                       </LinkDeArquivo>
                     ))}
+                    </GrupoDeArquivos>
                   </div>
                   {anexosCotacao.map((a,i) => (
                     <input key={'d'+i} className="acn-input" aria-label={'Descrição de ' + a.nome} placeholder={'Descrição de "' + a.nome + '" (opcional) — o que é este arquivo?'}

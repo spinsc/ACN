@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { mdiCameraOutline, mdiClose } from '@mdi/js';
 import { bancoOp as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';
-import { ImagemPrivada, LinkDeArquivo } from './ArquivoPrivadoTela';
+import { ImagemPrivada, LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { nomeSeguroDeArquivo } from './FormatosArquivo';
 import { confirmarRemocao } from './Feedback';
@@ -120,10 +120,11 @@ export function FotosDoEnvioDaOp({ opl, usuario }: { opl: Opl; usuario?: Usuario
       {erro && <div className="acn-opl-aviso erro">Não foi possível ler as fotos do envio ({erro}). Isso não quer dizer que não existam.</div>}
       {!erro && !lendo && fotos.length === 0 && <div className="acn-ajuda">Nenhuma foto do envio.</div>}
       {fotos.length > 0 && (
+        <GrupoDeArquivos zip="Fotos do envio">
         <div className="acn-fenv-grade">
           {fotos.map(f => (
             <figure key={f.id} className="acn-fenv-item">
-              <LinkDeArquivo valor={f.url} className="acn-fenv-mini" title={'Abrir ' + f.nome}><ImagemPrivada valor={f.url} alt={f.nome} /></LinkDeArquivo>
+              <LinkDeArquivo nome={f.nome} foto valor={f.url} className="acn-fenv-mini" title={'Abrir ' + f.nome}><ImagemPrivada valor={f.url} alt={f.nome} /></LinkDeArquivo>
               <figcaption>{f.nome}<br />{[f.criado_por, f.criado_em ? new Date(f.criado_em).toLocaleDateString('pt-BR') : ''].filter(Boolean).join(' · ')}</figcaption>
               {(ehAdminOuGerente(usuario) || (!!usuario?.nome && f.criado_por === usuario.nome)) && (
                 <Botao pequeno variante="perigo-sec" icone={mdiClose} className="acn-fenv-x" onClick={() => tirar(f)} aria-label={'Tirar ' + f.nome} title="Tirar esta foto" />
@@ -131,6 +132,7 @@ export function FotosDoEnvioDaOp({ opl, usuario }: { opl: Opl; usuario?: Usuario
             </figure>
           ))}
         </div>
+        </GrupoDeArquivos>
       )}
       <input ref={campo} type="file" accept="image/*" multiple hidden onChange={incluir} aria-label="Incluir fotos do envio" />
       <Botao pequeno icone={mdiCameraOutline} disabled={enviando} onClick={() => campo.current?.click()}>{enviando ? 'Enviando fotos...' : 'Incluir fotos'}</Botao>

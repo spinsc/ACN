@@ -77,3 +77,7 @@ A regra desta tela é **nunca dizer "não tem nada" quando, na verdade, não con
 **O arquivo do documento está errado.** O arquivo de um documento **nunca se troca**: anexe o documento certo e **cancele** o antigo (com motivo). O cancelado e o arquivo dele continuam guardados.
 
 **Quero registrar um reajuste de preço.** O reajuste ainda **não** existe como aditivo (só **Prazo** e **Quantidade**). Fale com o desenvolvimento se o setor precisar dele.
+
+## Baixar arquivos
+
+Todo arquivo ou foto anexada tem o botão **Baixar** (a seta para baixo), que salva direto no computador, sem abrir em outra aba. Onde há **dois ou mais** arquivos na mesma lista aparece o **Baixar todos**, que entrega um **arquivo ZIP** com todos dentro. Clicar no nome continua abrindo o arquivo.

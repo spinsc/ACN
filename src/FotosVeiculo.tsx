@@ -16,7 +16,7 @@ import React, { useState, useRef } from 'react';
 import { confirmarRemocao } from './Feedback';
 import { bancoGeral as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
-import { LinkDeArquivo, ImagemPrivada } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
+import { LinkDeArquivo, ImagemPrivada, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { Botao } from './Interface';
 import Icone from './Icone';
@@ -95,16 +95,18 @@ export default function FotosVeiculo({ valor = [], onChange, currentUser, pasta 
       </div>
 
       {fotos.length > 0 && (
+        <GrupoDeArquivos zip="Fotos do veiculo">
         <div className="acn-fv-grade">
           {fotos.map((f, i) => (
             <div key={f.url} className="acn-fv-foto">
-              <LinkDeArquivo valor={f.url} title={`${f.nome} — abrir`}>
+              <LinkDeArquivo nome={f.nome} foto valor={f.url} title={`${f.nome} — abrir`}>
                 <ImagemPrivada valor={f.url} alt={f.nome} className="acn-fv-img" />
               </LinkDeArquivo>
               <Botao variante="discreto" pequeno icone={mdiClose} className="acn-fv-x" onClick={() => remover(i)} title="Tirar esta foto" />
             </div>
           ))}
         </div>
+        </GrupoDeArquivos>
       )}
 
       <input ref={entrada} type="file" accept="image/*" capture="environment" multiple
@@ -120,13 +122,15 @@ export function FotosVeiculoVer({ fotos = [], tamanho = 64 }: { fotos?: unknown;
   const lista = Array.isArray(fotos) ? fotos : [];
   if (!lista.length) return null;
   return (
+    <GrupoDeArquivos zip="Fotos do veiculo">
     <div className="acn-fv-ver">
       {lista.map(f => (
-        <LinkDeArquivo key={f.url} valor={f.url}
+        <LinkDeArquivo nome={f.nome} foto key={f.url} valor={f.url}
           title={`${f.nome || 'foto'}${f.criado_por_nome ? ` — ${f.criado_por_nome}` : ''}`}>
           <ImagemPrivada valor={f.url} alt={f.nome || 'foto do carro'} width={tamanho} height={tamanho} className="acn-fv-ver-img" />
         </LinkDeArquivo>
       ))}
     </div>
+    </GrupoDeArquivos>
   );
 }

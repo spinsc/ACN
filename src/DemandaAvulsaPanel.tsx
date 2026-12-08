@@ -6,7 +6,7 @@ import { bancoDemandas as supabase } from './banco';
 import { anexarValoresDoPedido } from './PedidoValores';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
-import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { nomeSeguroDeArquivo } from './FormatosArquivo';
 import MencaoTextarea, { salvarMencoes, resolverMencoesDeTodos } from './MencaoTextarea';
 import Linkify from './Linkify';
@@ -1205,11 +1205,12 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
               <div className="acn-dav-det-55">
                 Arquivos ({anexos.length})
               </div>
+              <GrupoDeArquivos zip="Arquivos da demanda">
               <div className="acn-dav-det-58">
                 {anexos.map(a => (
                   <div className="acn-dav-det-59" key={a.id}>
                     <span className="acn-dav-det-60">{a.tipo === 'foto' ? '🖼️' : '📄'}</span>
-                    <LinkDeArquivo className="acn-dav-det-61" valor={a.url}>
+                    <LinkDeArquivo nome={a.nome} cheio className="acn-dav-det-61" valor={a.url}>
                       {a.nome}
                     </LinkDeArquivo>
                     <span className="acn-dav-g-8">{a.criado_por}</span>
@@ -1218,6 +1219,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
                   </div>
                 ))}
               </div>
+              </GrupoDeArquivos>
             </div>
           )}
         </div>

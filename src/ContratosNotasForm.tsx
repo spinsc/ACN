@@ -44,7 +44,7 @@ function CampoDoArquivo({ tipo, atual, escolha, erro, desligado, aoEscolher, aoM
       <span className="acn-ct-arquivo-rotulo">{tipo === 'pdf' ? 'PDF da nota (DANFE)' : 'XML da nota'}</span>
       {atual && escolha.acao === 'manter' && (
         <div className="acn-ct-arquivo-atual">
-          <LinkDeArquivo valor={atual.arquivo} className="acn-lic-link-info" title={`Abrir o ${rotulo} em outra aba`}><Icone path={mdiPaperclip} size={13} />{atual.nome || `Arquivo ${rotulo}`}</LinkDeArquivo>
+          <LinkDeArquivo nome={atual.nome} valor={atual.arquivo} className="acn-lic-link-info" title={`Abrir o ${rotulo} em outra aba`}><Icone path={mdiPaperclip} size={13} />{atual.nome || `Arquivo ${rotulo}`}</LinkDeArquivo>
           {!desligado && <Botao pequeno variante="discreto" onClick={() => aoMudarEscolha({ acao: 'retirar' })}>Retirar</Botao>}
         </div>
       )}

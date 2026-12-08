@@ -8,7 +8,7 @@
 import React, { useState, useRef } from 'react';
 import { bancoDesenvolvimento as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
-import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { nomeSeguroDeArquivo, contentTypeUpload } from './FormatosArquivo';
 import { ColaboradorSelect } from './ColaboradorSelect';
@@ -180,15 +180,17 @@ function Entregavel({ demanda, etapa, idx, ent, travado, executar, ocupado, curr
           enviar={(files: FileList | File[]) => enviarArquivos(demanda.id, etapa.nome, ent.id, files, currentUser)} />
       )}
       {(estado.anexos || []).length > 0 && (
+        <GrupoDeArquivos zip="Anexos da etapa">
         <div className="acn-dev-anexos-lista">
           {estado.anexos.map((a: ItemDev, i: number) => (
             <span key={i} className="acn-dev-anexo-grupo">
-              {a.url ? <LinkDeArquivo valor={a.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo>
+              {a.url ? <LinkDeArquivo nome={a.nome} valor={a.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo>
                 : <span className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {a.nome}</span>}
               {!travado && <BotaoTirar rotulo={`Tirar ${a.nome}`} onClick={() => tirarAnexo(a)} titulo="Tirar anexo" tamanho={13} />}
             </span>
           ))}
         </div>
+        </GrupoDeArquivos>
       )}
       {!editandoNota && estado.nota && <div className="acn-dev-nota">{estado.nota}</div>}
       {editandoNota && (

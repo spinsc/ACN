@@ -5,8 +5,12 @@
     "titulo": "Manual do SAC",
     "descricao": "Passo a passo das quatro abas do SAC (Ordens de Serviço, Chamados NFC, Garantia e Cadastros): o que cada botão faz, o que o sistema grava e para onde a OS vai.",
     "ordem": 1,
-    "atualizadoEm": "2026-12-07",
+    "atualizadoEm": "2026-12-08",
     "mudancas": [
+      {
+        "data": "2026-12-08",
+        "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova."
+      },
       {
         "data": "2026-12-07",
         "texto": "O Calendário de quem tem o SAC passa a mostrar, no dia previsto, a previsão de recebimento do veículo de cada OP. Sem foto nova."
@@ -60,8 +64,12 @@
     "titulo": "Manual das Viagens",
     "descricao": "Passo a passo completo das Viagens, com fotos: o quadro, como montar o roteiro e o orçamento, a aprovação, o que cada setor preenche em Provisionamento (com a liberação da verba pelo Financeiro e a fila de Pendências), o aviso de saída próxima e de conflito, a ficha da equipe, a volta, o custo real com comprovantes, a Agenda, o relatório de Custos e a Frota com manutenção.",
     "ordem": 2,
-    "atualizadoEm": "2026-12-04",
+    "atualizadoEm": "2026-12-08",
     "mudancas": [
+      {
+        "data": "2026-12-08",
+        "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova."
+      },
       {
         "data": "2026-12-04",
         "texto": "A parte do Financeiro ganhou o campo \"Empresa que paga a verba\" (ACN ou DETECH): o Financeiro escolhe, salva a viagem e só então libera a verba; a pergunta de liberar e o histórico dizem a empresa. Viagem liberada antes desta data não muda. As fotos da parte do Financeiro foram refeitas."
@@ -119,8 +127,12 @@
     "titulo": "Manual dos Serviços de terceiros",
     "descricao": "Passo a passo completo dos Serviços de terceiros (película, plotagem, pintura, lavagem, funilaria, mecânica, corte e dobra e pintura eletrostática), com fotos: pedir o serviço de qualquer tela, o Quadro, a Agenda e a Lista, agendar, dar como realizado, o pedido de pagamento ao Financeiro, a saída da Vistoria de pátio, a ordem de serviço em lote da pintura eletrostática, o contrato impresso, o relatório do mês por prestador (com planilha e folha para imprimir), os cadastros de prestadores e tipos, quem recebe cada aviso, quem pode o quê e as dúvidas comuns.",
     "ordem": 3,
-    "atualizadoEm": "2026-12-04",
+    "atualizadoEm": "2026-12-08",
     "mudancas": [
+      {
+        "data": "2026-12-08",
+        "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova."
+      },
       {
         "data": "2026-12-04",
         "texto": "No quadro Pagamentos de terceiros do Financeiro, programar e pagar passaram a pedir a empresa que paga (ACN ou DETECH); o cartão mostra o selo da empresa e o quadro tem o filtro Todas, ACN, DETECH. Nada muda para quem pede o pagamento."
@@ -178,8 +190,12 @@
     "titulo": "Manual da Adaptação",
     "descricao": "Passo a passo completo da tela Adaptação, com fotos: a fila de OPs e o Kanban por prazo, iniciar a produção com a equipe e o BOX do carro, pausar, trocar quem trabalha e a equipe da OP (comissão), os recados do Acompanhamento, a chegada do veículo, a viagem da OP externa, concluir com as pendências, retrabalho, devolver ao PCP, ações em lote e importação de técnicos; e as outras abas: SAC veicular (da data ao orçamento e à conclusão), Agendamentos, Voucher de serviços e Equipes.",
     "ordem": 4,
-    "atualizadoEm": "2026-12-07",
+    "atualizadoEm": "2026-12-08",
     "mudancas": [
+      {
+        "data": "2026-12-08",
+        "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova."
+      },
       {
         "data": "2026-12-07",
         "texto": "O Comercial pode pausar uma OP, com justificativa, enquanto a Adaptação não iniciou o serviço: ela fica com o selo PAUSADA e não inicia até a retomada, e os dias parados vão para o prazo. O Calendário passa a mostrar a previsão de recebimento do veículo de cada OP. Sem foto nova."
@@ -201,8 +217,12 @@
     "titulo": "Manual de Contratos e Atas (Licitações)",
     "descricao": "Passo a passo completo das atas de registro de preços e dos contratos que nascem das licitações vencidas, com fotos: a lista de Contratos e Atas e a fila A cadastrar, cadastrar o instrumento, os itens e o saldo (inclusive colar a lista do edital e puxar os itens da Formação de Preço), registrar empenhos (o saldo ao vivo e a adesão carona), as entregas, as notas fiscais com o acompanhamento do pagamento, os documentos, os aditivos de prazo e de quantidade e a vigência vencida, os quatro avisos do painel Avisos (vigência, entrega, ata sem empenho e pagamento atrasado) e como ajustar os dias deles, quem vê valores, o que trava cada passo e as dúvidas comuns.",
     "ordem": 5,
-    "atualizadoEm": "2026-12-07",
+    "atualizadoEm": "2026-12-08",
     "mudancas": [
+      {
+        "data": "2026-12-08",
+        "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova."
+      },
       {
         "data": "2026-12-07",
         "texto": "As abas da página da ata ou do contrato mudaram de ordem: Itens e saldo, Documentos, Empenhos e entregas, Notas fiscais e Histórico, e a página passa a abrir em Itens e saldo. Os avisos de prazo de entrega e de ata sem empenho continuam abrindo em Empenhos e entregas."
@@ -228,8 +248,12 @@
     "titulo": "Manual do Telecom",
     "descricao": "Como o Telecom trabalha no sistema, com fotos: a Visão geral do que está com o setor, a Separação e envio, a Instalação dos projetos de Rádio (iniciar, pausar, concluir, enviar ao controle de qualidade), a OP mista em que o Telecom e a Adaptação dividem a venda, o Campo (atendimentos e instalações fora da fábrica ligados às Viagens) e a marca \"o atendimento é do Telecom\" na OS do SAC.",
     "ordem": 6,
-    "atualizadoEm": "2026-12-07",
+    "atualizadoEm": "2026-12-08",
     "mudancas": [
+      {
+        "data": "2026-12-08",
+        "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova."
+      },
       {
         "data": "2026-12-07",
         "texto": "OP pausada pelo Comercial: selo PAUSADA e nada anda (separar, embalar, enviar, iniciar) até a retomada. Sem foto nova."

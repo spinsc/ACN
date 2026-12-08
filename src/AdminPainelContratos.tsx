@@ -22,13 +22,13 @@
 //  • duas leituras seguidas podiam terminar na ordem errada: só vale a última pedida.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { mdiClose, mdiDownload, mdiPaperclip, mdiPencilOutline, mdiPlus } from '@mdi/js';
+import { mdiClose, mdiPaperclip, mdiPencilOutline, mdiPlus } from '@mdi/js';
 import { bancoAdmin as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { nomeSeguroDeArquivo } from './FormatosArquivo';
 import { enviarArquivoPrivado, BUCKET_PRIVADO } from './ArquivoPrivado';
-import { LinkDeArquivo } from './ArquivoPrivadoTela';
+import { BotaoBaixarArquivo } from './ArquivoPrivadoTela';
 import { normalizarBusca } from './SearchUtils';
 import { mostrarAviso } from './Feedback';
 import { Botao, Faixa, Selo, Chips } from './Interface';
@@ -194,7 +194,7 @@ export function PainelContratosPadrao() {
                       <td>
                         <div className="acn-ctr-acoes">
                           {c.arquivo_url && (
-                            <LinkDeArquivo valor={c.arquivo_url} className="acn-b acn-b-secundario acn-b-p" title={c.arquivo_nome || 'Baixar o modelo'}><Icone path={mdiDownload} size={15} />Baixar</LinkDeArquivo>
+                            <BotaoBaixarArquivo valor={c.arquivo_url} nome={c.arquivo_nome} texto="Baixar" />
                           )}
                           <Botao pequeno disabled={travado} onClick={() => alternarAtivo(c)}>{ativo ? 'Desativar' : 'Ativar'}</Botao>
                           <Botao pequeno variante="discreto" icone={mdiPencilOutline} disabled={travado} aria-label={`Editar o contrato ${c.nome}`} title="Editar" onClick={() => abrirEditar(c)} />

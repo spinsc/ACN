@@ -4,8 +4,9 @@
   "titulo": "Manual das Viagens",
   "descricao": "Passo a passo completo das Viagens, com fotos: o quadro, como montar o roteiro e o orçamento, a aprovação, o que cada setor preenche em Provisionamento (com a liberação da verba pelo Financeiro e a fila de Pendências), o aviso de saída próxima e de conflito, a ficha da equipe, a volta, o custo real com comprovantes, a Agenda, o relatório de Custos e a Frota com manutenção.",
   "ordem": 2,
-  "atualizadoEm": "2026-12-04",
+  "atualizadoEm": "2026-12-08",
   "mudancas": [
+    { "data": "2026-12-08", "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova." },
     {
       "data": "2026-12-04",
       "texto": "A parte do Financeiro ganhou o campo \"Empresa que paga a verba\" (ACN ou DETECH): o Financeiro escolhe, salva a viagem e só então libera a verba; a pergunta de liberar e o histórico dizem a empresa. Viagem liberada antes desta data não muda. As fotos da parte do Financeiro foram refeitas."

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { mdiClose, mdiContentCopy } from '@mdi/js';
 import { Botao, Faixa, Selo } from './Interface';
-import { LinkDeArquivo } from './ArquivoPrivadoTela';
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { copiarTexto } from './CopiarTexto';
 import { mostrarAviso } from './Feedback';
 import { reaisDoServico } from './TerceirosFluxo';
@@ -200,12 +200,14 @@ export function ModalDoPagamento({ pagamento, anexosDaTela, hoje, verValor, curr
           {erroAnexos && <Faixa tom="erro">Não foi possível ler os arquivos agora: {erroAnexos}</Faixa>}
           {!erroAnexos && !temArquivoDaNota(anexos) && situacao !== 'devolvido' && situacao !== 'cancelado' && <Faixa tom="erro">Este pedido não tem o arquivo da nota fiscal. Anexe abaixo ou devolva a quem pediu.</Faixa>}
           {anexos.length > 0 && (
+            <GrupoDeArquivos zip={`Pagamento de terceiro - arquivos`}>
             <ul className="acn-pgt-arquivos">
               {anexos.map(a => (
                 <li key={a.id}><Selo familia={a.tipo === 'nota_fiscal' ? 'info' : a.tipo === 'comprovante' ? 'ok' : 'neutro'} ponto={false}>{ROTULO_DO_ANEXO[a.tipo] || 'Arquivo'}</Selo>{' '}
-                  <LinkDeArquivo valor={a.url} title={`Abrir ${a.nome}`}>📄 {a.nome}</LinkDeArquivo></li>
+                  <LinkDeArquivo nome={a.nome} valor={a.url} title={`Abrir ${a.nome}`}>📄 {a.nome}</LinkDeArquivo></li>
               ))}
             </ul>
+            </GrupoDeArquivos>
           )}
           <div className="acn-pgt-anexar">
             {(['nota_fiscal', 'comprovante', 'outro'] as TipoDeAnexo[]).map(tipo => (

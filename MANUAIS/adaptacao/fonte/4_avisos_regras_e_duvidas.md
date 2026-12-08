@@ -93,3 +93,7 @@ Clique na etiqueta da OP no calendário, confirme o cancelamento (a OP volta a a
 
 **Cliquei em Imprimir no voucher e nada abriu.**
 O navegador bloqueou a janela de impressão. Libere os pop-ups do sistema e clique de novo.
+
+## Baixar arquivos
+
+Todo arquivo ou foto anexada tem o botão **Baixar** (a seta para baixo), que salva direto no computador, sem abrir em outra aba. Onde há **dois ou mais** arquivos na mesma lista aparece o **Baixar todos**, que entrega um **arquivo ZIP** com todos dentro. Clicar no nome continua abrindo o arquivo.

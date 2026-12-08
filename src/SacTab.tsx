@@ -30,7 +30,7 @@ import { CampoTelefone } from './CampoTelefone';
 import { erroDeTelefone, telefoneParaMostrar } from './Telefone';
 import { gerarPdfDaOS } from './SacImpressaoOS';
 import { enviarArquivoPrivado } from './ArquivoPrivado';
-import { LinkDeArquivo, ImagemPrivada } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
+import { LinkDeArquivo, ImagemPrivada, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { formularioDaCopiaDaOs, MAX_COPIAS_OS, LEVA_DA_OS, NAO_LEVA_DA_OS } from './CopiarOpOs';
 import { Abas, Botao, Selo, Chips, MenuAcoes, Faixa, hojeISO, type Familia } from './Interface';
 import { mdiFormatListBulleted, mdiViewColumnOutline, mdiChevronUp, mdiChevronDown, mdiClipboardPlusOutline, mdiAccountWrenchOutline } from '@mdi/js';
@@ -3144,6 +3144,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
               <div className="acn-ajuda">Cliente: <strong>{modalAnexar.cliente_nome}</strong></div>
 
               {/* Anexos existentes */}
+              <GrupoDeArquivos zip={`${modalAnexar.numero_os || 'OS'} - arquivos`}>
               {Array.isArray(modalAnexar.arquivos_os) && modalAnexar.arquivos_os.length > 0 && (
                 <div className="acn-quadro">
                   <div className="acn-quadro-titulo">Arquivos já anexados</div>
@@ -3151,11 +3152,11 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                     {modalAnexar.arquivos_os.map((a,i:number)=>{
                       const isImg = a.tipo&&a.tipo.startsWith('image/');
                       return isImg ? (
-                        <LinkDeArquivo key={i} valor={a.url} title={a.nome}>
+                        <LinkDeArquivo nome={a.nome} foto key={i} valor={a.url} title={a.nome}>
                           <ImagemPrivada className="acn-sac-miniatura" valor={a.url} alt={a.nome} />
                         </LinkDeArquivo>
                       ) : (
-                        <LinkDeArquivo key={i} valor={a.url} className="acn-sac-anexo-doc">
+                        <LinkDeArquivo nome={a.nome} key={i} valor={a.url} className="acn-sac-anexo-doc">
                           <Icone path={mdiFileDocumentOutline} size={14} /> {a.nome}
                         </LinkDeArquivo>
                       );
@@ -3163,6 +3164,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                   </div>
                 </div>
               )}
+              </GrupoDeArquivos>
 
               {/* Upload novos */}
               <div className="acn-sac-envio">

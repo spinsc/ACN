@@ -8,7 +8,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { bancoGeral as supabase } from './banco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado';
-import { LinkDeArquivo } from './ArquivoPrivadoTela';
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao } from './Interface';
 import Icone from './Icone';
@@ -62,13 +62,14 @@ export function AnexosDespesa({ despesaId, currentUser, podeEditar }: Livre) {
     carregar();
   };
   return (
+    <GrupoDeArquivos zip="Anexos da despesa">
     <div className="acn-dsa">
       {erro && <div className="acn-dsa-erro">Não foi possível ler os anexos: {erro}</div>}
       {anexos === null ? <div className="acn-dsa-msg">Carregando…</div>
         : anexos.length === 0 ? <div className="acn-dsa-msg">Nenhum anexo.</div>
         : anexos.map(a => (
           <div key={a.id} className="acn-dsa-item">
-            <LinkDeArquivo valor={a.url} className="acn-dsa-nome"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo>
+            <LinkDeArquivo nome={a.nome} cheio valor={a.url} className="acn-dsa-nome"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo>
             {podeEditar && <Botao pequeno variante="discreto" icone={mdiTrashCanOutline} aria-label={`Remover ${a.nome}`} title="Remover" onClick={() => remover(a)} />}
           </div>
         ))}
@@ -79,5 +80,6 @@ export function AnexosDespesa({ despesaId, currentUser, podeEditar }: Livre) {
         </label>
       )}
     </div>
+    </GrupoDeArquivos>
   );
 }

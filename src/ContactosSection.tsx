@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { BotaoBaixarArquivo } from './ArquivoPrivadoTela';
 import { bancoCadastros as supabase } from './banco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { ehEu } from './QuemFez';   // 24/11/2026 (plano pessoa por ID, U4): "é meu" olha o ID da pessoa, não o nome
@@ -478,6 +479,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
                     <div className="acn-ctt-int-aud">
                       <a href={i.audio_url} target="_blank" rel="noreferrer"
                         className="acn-ctt-int-aud-lnk">🎵 Ouvir áudio</a>
+                      <BotaoBaixarArquivo valor={i.audio_url} nome="Audio" />
                     </div>
                   )}
                   <div className="acn-ctt-int-op">{i.operador_nome}</div>

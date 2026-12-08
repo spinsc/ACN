@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { bancoMencoes as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
-import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { ehAdminOuGerente, podeEditarParecerDaAnalise } from './utils/permissoes';
 import { pedirTexto, confirmar } from './Feedback';
@@ -845,17 +845,19 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
                         {/* ── ARQUIVOS COMUNS ── */}
                         <div className="acn-ana-bloco">
                           <div className="acn-ana-bloco-tit"><Icone path={mdiPaperclip} size={13} /> Arquivos (comuns a todos os setores)</div>
+                          <GrupoDeArquivos zip="Arquivos da analise">
                           <div className="acn-ana-arqs">
                             {anx.length === 0 && (
                               <span className="acn-ajuda">Nenhum arquivo ainda.</span>
                             )}
                             {anx.map((a:Livre) => (
-                              <LinkDeArquivo key={a.id} valor={a.url} className="acn-ana-arq">
+                              <LinkDeArquivo nome={a.nome} key={a.id} valor={a.url} className="acn-ana-arq">
                                 <Icone path={mdiFileDocumentOutline} size={13} /> {a.nome}
                                 {a.criado_por && <span className="acn-ana-arq-por">· {a.criado_por}</span>}
                               </LinkDeArquivo>
                             ))}
                           </div>
+                          </GrupoDeArquivos>
                           <label className={'acn-ana-upload' + (uploadando===solId ? ' ocupado' : '')}>
                             {uploadando===solId ? 'Enviando...' : '+ Adicionar arquivo'}
                             <input type="file" hidden multiple disabled={uploadando===solId}

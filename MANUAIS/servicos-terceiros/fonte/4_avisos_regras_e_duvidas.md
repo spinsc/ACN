@@ -118,3 +118,7 @@ Em **23/11/2026**, as OPs que estavam no PCP, no Almoxarifado e na Adaptação c
 Cada serviço tem um **endereço próprio** na barra do navegador (`#/terceiros/servico/...`). Na janela do serviço, e também na janela dos carros de um grupo, o botão de **corrente** (**Copiar o link deste serviço** ou **deste grupo de serviços**), ao lado do X, copia o endereço completo para você colar numa mensagem ou e-mail. Quem receber o link abre a tela de Serviços de terceiros já com a janela do serviço (ou do grupo de carros, se o serviço está num cartão de vários carros). O **F5** reabre a mesma janela, o **Voltar** do navegador a fecha e o **Avançar** a reabre.
 
 > **Atenção:** o serviço que está numa **ordem de serviço em lote** (montada ou enviada) abre a janela **da ordem**, que não tem link próprio; o endereço do serviço sai da barra nesse caso. Link de serviço que não existe, ou a que você não tem acesso, avisa em vermelho e volta para a tela.
+
+## Baixar arquivos
+
+Todo arquivo ou foto anexada tem o botão **Baixar** (a seta para baixo), que salva direto no computador, sem abrir em outra aba. Onde há **dois ou mais** arquivos na mesma lista aparece o **Baixar todos**, que entrega um **arquivo ZIP** com todos dentro. Clicar no nome continua abrindo o arquivo.

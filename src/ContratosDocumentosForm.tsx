@@ -220,7 +220,7 @@ export function ModalDoDocumento({ instrumento, registros, documentos, documento
             {documento ? (
               <>
                 <div className="acn-ct-arquivo-atual">
-                  {documento.arquivo ? <LinkDeArquivo valor={documento.arquivo} className="acn-lic-link-info" title="Abrir o arquivo em outra aba"><Icone path={mdiPaperclip} size={13} />{documento.arquivo_nome || 'Arquivo'}</LinkDeArquivo> : '—'}
+                  {documento.arquivo ? <LinkDeArquivo nome={documento.arquivo_nome} valor={documento.arquivo} className="acn-lic-link-info" title="Abrir o arquivo em outra aba"><Icone path={mdiPaperclip} size={13} />{documento.arquivo_nome || 'Arquivo'}</LinkDeArquivo> : '—'}
                 </div>
                 <p className="acn-ajuda">O arquivo de um documento não se troca: para trocar, anexe um documento novo e cancele este (com o motivo).</p>
               </>

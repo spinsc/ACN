@@ -6,7 +6,7 @@
 // O desgaste do veículo é um custo calculado, não sai dinheiro: aparece no orçamento, mas fica fora da comparação.
 // ─────────────────────────────────────────────────────────────────────────────
 import React from 'react';
-import { LinkDeArquivo } from './ArquivoPrivadoTela';
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { CampoNumero } from './ViagemCampos';
 import { Parte } from './ViagemProvisionamento';
 import { fmtReais, fmtKm } from './ViagemCalculo';
@@ -66,6 +66,7 @@ export function BlocoFechamento({ v, set, pode, r, aoAnexarComprovante, aoTirarC
           <div className="acn-vg-campo acn-vg-largo"><label className="acn-label">Observações da prestação de contas</label>
             <input className="acn-input" aria-label="Observações da prestação de contas" placeholder="Ex.: pedágio pago em dinheiro, nota do hotel em anexo" value={real.observacao || ''} onChange={e => setReal('observacao', e.target.value)} /></div>
         </div>
+        <GrupoDeArquivos zip="Comprovantes da viagem">
         <table className="acn-tabela acn-vg-comparacao">
           <thead><tr><th>Item</th><th className="dir">Orçado</th><th className="dir">Real</th><th className="dir">Diferença</th><th>Comprovantes</th></tr></thead>
           <tbody>
@@ -76,7 +77,7 @@ export function BlocoFechamento({ v, set, pode, r, aoAnexarComprovante, aoTirarC
                     const indice = (v.comprovantes || []).indexOf(cp);
                     return (
                       <span key={cp.path || indice} className="acn-vg-comprov-item">
-                        <LinkDeArquivo valor={cp.url} title={cp.nome}><Icone path={mdiPaperclip} size={13} /> {cp.nome}</LinkDeArquivo>
+                        <LinkDeArquivo nome={cp.nome} valor={cp.url} title={cp.nome}><Icone path={mdiPaperclip} size={13} /> {cp.nome}</LinkDeArquivo>
                         {pode.financeiro && <Botao variante="discreto" pequeno icone={mdiClose} aria-label={`Tirar o comprovante ${cp.nome}`} title="Tirar o comprovante" onClick={() => aoTirarComprovante(indice)} />}
                       </span>
                     );
@@ -87,6 +88,7 @@ export function BlocoFechamento({ v, set, pode, r, aoAnexarComprovante, aoTirarC
             <tr className="total"><td><strong>Total</strong></td><td className="dir acn-num"><strong>{fmtReais(c.totalOrcado)}</strong></td><td className="dir acn-num"><strong>{c.lancou ? fmtReais(c.totalReal) : '—'}</strong></td><td className="dir acn-num"><strong>{dif(c.diferenca)}</strong></td><td /></tr>
           </tbody>
         </table>
+        </GrupoDeArquivos>
         {semComprovante.length > 0 && <Faixa tom="erro">Falta comprovante de: {semComprovante.map(rotuloDe).join(', ')}. Anexe a nota ou o recibo na linha de cada item.</Faixa>}
         <div className="acn-ajuda">O desgaste do veículo ({fmtReais(r.desgaste)}) é custo calculado, não sai dinheiro: fica fora desta comparação.
           {c.verba !== null && c.contraVerba !== null && <> Verba liberada: {fmtReais(c.verba)} — {c.contraVerba >= 0 ? `sobra ${fmtReais(c.contraVerba)}` : <span className="acn-txt-erro">faltou {fmtReais(-c.contraVerba)}</span>}.</>}</div>

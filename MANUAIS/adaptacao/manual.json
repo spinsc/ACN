@@ -4,8 +4,9 @@
   "titulo": "Manual da Adaptação",
   "descricao": "Passo a passo completo da tela Adaptação, com fotos: a fila de OPs e o Kanban por prazo, iniciar a produção com a equipe e o BOX do carro, pausar, trocar quem trabalha e a equipe da OP (comissão), os recados do Acompanhamento, a chegada do veículo, a viagem da OP externa, concluir com as pendências, retrabalho, devolver ao PCP, ações em lote e importação de técnicos; e as outras abas: SAC veicular (da data ao orçamento e à conclusão), Agendamentos, Voucher de serviços e Equipes.",
   "ordem": 4,
-  "atualizadoEm": "2026-12-07",
+  "atualizadoEm": "2026-12-08",
   "mudancas": [
+    { "data": "2026-12-08", "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova." },
     { "data": "2026-12-07", "texto": "O Comercial pode pausar uma OP, com justificativa, enquanto a Adaptação não iniciou o serviço: ela fica com o selo PAUSADA e não inicia até a retomada, e os dias parados vão para o prazo. O Calendário passa a mostrar a previsão de recebimento do veículo de cada OP. Sem foto nova." },
     {
       "data": "2026-12-03",

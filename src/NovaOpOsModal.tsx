@@ -5,7 +5,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { bancoOp as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
-import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { EXT_PLANILHAS, contentTypeUpload } from './FormatosArquivo';
@@ -92,14 +92,16 @@ function UploadAnexosInline({ oplId, oplNumero, currentUser }: { oplId: string; 
         </div>
       )}
       {arquivos.length > 0 && (
+        <GrupoDeArquivos zip="Documentos da OP">
         <div className="acn-nop-arqs">
           {arquivos.map((a,i) => (
             <div key={i} className="acn-nop-arq">
               <span>✅</span>
-              <LinkDeArquivo valor={a.url} className="acn-nop-arq-lnk">{a.nome}</LinkDeArquivo>
+              <LinkDeArquivo nome={a.nome} valor={a.url} className="acn-nop-arq-lnk">{a.nome}</LinkDeArquivo>
             </div>
           ))}
         </div>
+        </GrupoDeArquivos>
       )}
     </div>
   );

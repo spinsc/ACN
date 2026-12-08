@@ -1,7 +1,7 @@
 import { bancoVistoria as supabase } from './banco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado, urlDoArquivo } from './ArquivoPrivado';   // 26/11/2026 (Etapa 17, onda 5b): as assinaturas moram no bucket PRIVADO
-import { ImagemPrivada, LinkDeArquivo } from './ArquivoPrivadoTela';
+import { ImagemPrivada, LinkDeArquivo, GrupoDeArquivos, BotaoBaixarArquivo } from './ArquivoPrivadoTela';
 import { confirmarRemocao } from './Feedback';
 import React, { useState, useEffect, useRef } from 'react';
 import { DemandaFooter } from './AcnTabShared';
@@ -152,32 +152,34 @@ function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }
           {Array.isArray(v.fotos_saida) && v.fotos_saida.length > 0 && (
             <div>
               <div className="acn-forte acn-vis-rotulo">Fotos de Saida:</div>
+              <GrupoDeArquivos zip="Fotos da saida">
               <div className="acn-vis-fotos">
                 {v.fotos_saida.map((url: string,i: string) => (
-                  <LinkDeArquivo key={i} valor={url}>
+                  <LinkDeArquivo key={i} valor={url} nome={`foto ${Number(i) + 1}`} foto>
                     <ImagemPrivada valor={url} alt="foto" className="acn-vis-foto" />
                   </LinkDeArquivo>
                 ))}
               </div>
+              </GrupoDeArquivos>
             </div>
           )}
           {/* Assinaturas */}
           {(v.assinatura_envio_url || v.assinatura_recebimento_url || v.assinatura_retorno_url) && <div className="acn-vis-sigs">
             {v.assinatura_envio_url && (
               <div>
-                <div className="acn-ajuda">Assinatura Envio:</div>
+                <div className="acn-ajuda">Assinatura Envio: <BotaoBaixarArquivo valor={v.assinatura_envio_url} nome="Assinatura envio" /></div>
                 <ImagemPrivada valor={v.assinatura_envio_url} alt="sig envio" className="acn-vis-sig-ver" />
               </div>
             )}
             {v.assinatura_recebimento_url && (
               <div>
-                <div className="acn-ajuda">Assinatura Recebimento:</div>
+                <div className="acn-ajuda">Assinatura Recebimento: <BotaoBaixarArquivo valor={v.assinatura_recebimento_url} nome="Assinatura recebimento" /></div>
                 <ImagemPrivada valor={v.assinatura_recebimento_url} alt="sig receb" className="acn-vis-sig-ver" />
               </div>
             )}
             {v.assinatura_retorno_url && (
               <div>
-                <div className="acn-ajuda">Assinatura Retorno:</div>
+                <div className="acn-ajuda">Assinatura Retorno: <BotaoBaixarArquivo valor={v.assinatura_retorno_url} nome="Assinatura retorno" /></div>
                 <ImagemPrivada valor={v.assinatura_retorno_url} alt="sig retorno" className="acn-vis-sig-ver" />
               </div>
             )}

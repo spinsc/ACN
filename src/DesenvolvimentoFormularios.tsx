@@ -10,7 +10,7 @@ import Icone from './Icone';
 import { bancoDesenvolvimento as supabase } from './banco';
 import type { DemandaDev, EtapaDev, DadosDev, ItemDev } from './DesenvolvimentoDominio';
 import type { UsuarioParcial } from './UsuarioLogado';
-import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { lerPaginado } from './LerPaginado';
 import { itensAtivosDoCatalogo } from './ConfigEstrutura';
 import { Botao, BotaoTirar, Selo, Faixa, hojeISO, SelectBusca, type Familia } from './Interface';
@@ -264,11 +264,13 @@ function LinhaDeRevisao({ r }: { r: ItemDev }) {
       <div className="acn-dev-revisao-corpo">
         <div>{r.descricao}</div>
         <div className="acn-ajuda">{r.por} em {r.em ? new Date(r.em).toLocaleString('pt-BR') : '—'}</div>
+        <GrupoDeArquivos zip="Anexos da revisao">
         <div className="acn-dev-anexos-lista">
           {(r.anexos || []).map((a: ItemDev, i: number) => a.url
-            ? <LinkDeArquivo key={i} valor={a.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo>
+            ? <LinkDeArquivo nome={a.nome} key={i} valor={a.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo>
             : <span key={i} className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {a.nome}</span>)}
         </div>
+        </GrupoDeArquivos>
       </div>
     </div>
   );
@@ -429,14 +431,16 @@ function CampoDeFotos({ fotos, onChange, enviar, rotulo }: { fotos: ItemDev[]; o
   return (
     <div className="acn-dev-anexos">
       {(fotos || []).length > 0 && (
+        <GrupoDeArquivos zip="Anexos">
         <div className="acn-dev-anexos-lista">
           {fotos.map((a: ItemDev, i: number) => (
             <span key={i} className="acn-dev-anexo-grupo">
-              {a.url ? <LinkDeArquivo valor={a.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo> : <span className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {a.nome}</span>}
+              {a.url ? <LinkDeArquivo nome={a.nome} valor={a.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {a.nome}</LinkDeArquivo> : <span className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {a.nome}</span>}
               <BotaoTirar rotulo={`Tirar ${a.nome}`} onClick={() => onChange(fotos.filter((_: ItemDev, k: number) => k !== i))} tamanho={13} />
             </span>
           ))}
         </div>
+        </GrupoDeArquivos>
       )}
       <input ref={ref} type="file" multiple hidden onChange={e => { if (e.target.files?.length) anexar(e.target.files); }} />
       <div><Botao pequeno icone={mdiPaperclip} disabled={enviando} onClick={() => ref.current?.click()}>{enviando ? 'Enviando…' : rotulo || 'Anexar fotos'}</Botao></div>
@@ -1011,7 +1015,7 @@ export function ResumoDoEntregavel({ id, dados, demanda }: { id: string; dados: 
             <strong>{p.numero}</strong> na Rev {p.rev_desenho || '?'} — {p.descricao}
             <span className="acn-ajuda"> ({[p.material, p.horas !== null && p.horas !== undefined ? `${p.horas} h` : '', p.custo ? brl(p.custo) : ''].filter(Boolean).join(' · ')})</span>
             {vigente && p.rev_desenho && p.rev_desenho !== vigente && <> <Selo familia="atencao" ponto={false}>desenho já está na Rev {vigente}</Selo></>}
-            {(p.fotos || []).length > 0 && <> {p.fotos.map((f: ItemDev, i: number) => f.url ? <LinkDeArquivo key={i} valor={f.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {f.nome}</LinkDeArquivo> : null)}</>}
+            {(p.fotos || []).length > 0 && <> {p.fotos.map((f: ItemDev, i: number) => f.url ? <LinkDeArquivo nome={f.nome} key={i} valor={f.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {f.nome}</LinkDeArquivo> : null)}</>}
           </li>
         ))}
       </ul>
@@ -1046,7 +1050,7 @@ export function ResumoDoEntregavel({ id, dados, demanda }: { id: string; dados: 
     <div className="acn-dev-resumo">
       <div>Veículo: <strong>{x.veiculo || '—'}</strong> · {dataBR(x.data)} · <Selo familia={x.resultado === 'aprovado' ? 'ok' : x.resultado === 'reprovado' ? 'erro' : 'neutro'} ponto={false}>{RESULTADOS_TESTE[x.resultado]}</Selo></div>
       {x.observacoes && <div className="acn-ajuda">{x.observacoes}</div>}
-      {(x.fotos || []).length > 0 && <div className="acn-dev-anexos-lista">{x.fotos.map((f: ItemDev, i: number) => f.url ? <LinkDeArquivo key={i} valor={f.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {f.nome}</LinkDeArquivo> : null)}</div>}
+      {(x.fotos || []).length > 0 && <div className="acn-dev-anexos-lista">{x.fotos.map((f: ItemDev, i: number) => f.url ? <LinkDeArquivo nome={f.nome} key={i} valor={f.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {f.nome}</LinkDeArquivo> : null)}</div>}
     </div>
   );
   if (id === 'conferencia_normas' && (x.itens || []).length) return (
@@ -1054,7 +1058,7 @@ export function ResumoDoEntregavel({ id, dados, demanda }: { id: string; dados: 
       {x.itens.map((i: ItemDev) => <li key={i.norma_id}>{i.texto} <Selo familia={i.situacao === 'atende' ? 'ok' : i.situacao === 'nao_atende' ? 'erro' : 'neutro'} ponto={false}>{SITUACOES_NORMA[i.situacao] || 'Sem resposta'}</Selo>{i.obs && <span className="acn-ajuda"> — {i.obs}</span>}</li>)}
     </ul>
   );
-  const links = (arr: ItemDev[]) => (arr || []).length > 0 && <div className="acn-dev-anexos-lista">{arr.map((f, i: number) => f.url ? <LinkDeArquivo key={i} valor={f.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {f.nome}</LinkDeArquivo> : <span key={i} className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {f.nome}</span>)}</div>;
+  const links = (arr: ItemDev[]) => (arr || []).length > 0 && <div className="acn-dev-anexos-lista">{arr.map((f, i: number) => f.url ? <LinkDeArquivo nome={f.nome} key={i} valor={f.url} className="acn-dev-anexo"><Icone path={mdiPaperclip} size={13} /> {f.nome}</LinkDeArquivo> : <span key={i} className="acn-dev-anexo sem-link"><Icone path={mdiPaperclip} size={13} /> {f.nome}</span>)}</div>;
   if (id === 'item_catalogo' && (x.item_id || x.dispensa)) return (
     <div className="acn-dev-resumo">
       {x.item_id && <div>Item do catálogo: <strong>{x.item_nome || x.item_id}</strong>{x.item_codigo ? <span className="acn-ajuda"> (código {x.item_codigo})</span> : null}</div>}

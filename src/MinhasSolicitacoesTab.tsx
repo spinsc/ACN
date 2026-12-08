@@ -34,7 +34,7 @@ import { abrirVinculo, TIPO_LABEL } from './VinculoPicker';
 import { ItensDemandaView, vinculosDaDemanda, enderecoDoLink } from './DemandaItens';
 import { membrosDe } from './DemandaExtras';
 import { caminhoDoValor } from './ArquivoPrivadoRegras';
-import { LinkDeArquivo } from './ArquivoPrivadoTela';
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { TIPOS_DE_CUSTO, FORMAS_DE_PAGAMENTO } from './PagamentoDeTerceiro';
 import { lerReservasDaDemanda } from './ViagemReservas';
 import { imprimirOrdemDoSolicitante, temOrdemParaImprimir, tituloDaOrdem } from './OrdemDoSolicitante';
@@ -378,6 +378,7 @@ function Linhas({ pares }: { pares: [string, React.ReactNode][] }) {
 
 function ListaDeArquivos({ arquivos }: { arquivos: Livre[] }) {
   return (
+    <GrupoDeArquivos zip="Arquivos da solicitacao">
     <ul className="acn-ms-itens">
       {arquivos.map((a, k: number) => {
         // arquivo de pasta que já mora no bucket privado (valor "privado:…" ou endereço público antigo dela) abre pelo endereço assinado (plano do bucket privado, B1, 26/11/2026)
@@ -385,7 +386,7 @@ function ListaDeArquivos({ arquivos }: { arquivos: Livre[] }) {
         const href = privado ? null : enderecoDoLink(a.url);
         return (
           <li key={a.id || k}>
-            {privado ? <LinkDeArquivo valor={a.url}>📎 {a.nome || 'arquivo'}</LinkDeArquivo>
+            {privado ? <LinkDeArquivo nome={a.nome} valor={a.url}>📎 {a.nome || 'arquivo'}</LinkDeArquivo>
               : href ? <a href={href} target="_blank" rel="noreferrer">📎 {a.nome || a.url}</a> : <>📎 {a.nome || a.url}</>}
             {a.descricao ? <span className="acn-fraco"> — {a.descricao}</span> : null}
             {a.criado_em ? <span className="acn-fraco"> · {dh(a.criado_em)}</span> : null}
@@ -393,6 +394,7 @@ function ListaDeArquivos({ arquivos }: { arquivos: Livre[] }) {
         );
       })}
     </ul>
+    </GrupoDeArquivos>
   );
 }
 

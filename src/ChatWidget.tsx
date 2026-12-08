@@ -1,4 +1,5 @@
 import { intervaloVisivel } from './IntervaloVisivel';
+import { BotaoBaixarArquivo } from './ArquivoPrivadoTela';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { confirmarRemocao } from './Feedback';
 import { bancoChat as supabase } from './banco';
@@ -36,9 +37,12 @@ function ImagemDoChat({ valor, nome }: { valor: string; nome?: string }) {
   if (url === undefined) return <div className="acn-chat-img"><span className="acn-fraco">…</span></div>;
   if (!url) return <div className="acn-chat-arq"><span className="acn-chat-arq-nome">Imagem indisponível agora</span></div>;
   return (
-    <a className="acn-chat-img" href={url} target="_blank" rel="noreferrer" onClick={(e) => { e.preventDefault(); abrirArquivo(valor); }}>
-      <img src={url} alt={nome} />
-    </a>
+    <span className="acn-arq acn-arq-foto">
+      <a className="acn-chat-img" href={url} target="_blank" rel="noreferrer" onClick={(e) => { e.preventDefault(); abrirArquivo(valor); }}>
+        <img src={url} alt={nome} />
+      </a>
+      <BotaoBaixarArquivo valor={valor} nome={nome} />
+    </span>
   );
 }
 
@@ -1020,12 +1024,15 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
                               ehImagem(m.anexo_tipo) ? (
                                 <ImagemDoChat valor={m.anexo_url} nome={m.anexo_nome} />
                               ) : (
+                                <span className="acn-arq">
                                 <a className="acn-chat-arq" data-proprio={meu} href="#" onClick={(e) => { e.preventDefault(); abrirArquivo(m.anexo_url); }}>
                                   <span className="acn-chat-arq-icone">📄</span>
                                   <span className="acn-chat-arq-nome">
                                     {m.anexo_nome}
                                   </span>
                                 </a>
+                                <BotaoBaixarArquivo valor={m.anexo_url} nome={m.anexo_nome} />
+                                </span>
                               )
                             )}
 

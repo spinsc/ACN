@@ -496,6 +496,10 @@ Há **três listas**, nas abas internas: **Equipamentos**, **Categorias (Tipo Pr
 
 ---
 
+## Baixar arquivos
+
+Todo arquivo ou foto anexada tem o botão **Baixar** (a seta para baixo), que salva direto no computador, sem abrir em outra aba. Onde há **dois ou mais** arquivos na mesma lista aparece o **Baixar todos**, que entrega um **arquivo ZIP** com todos dentro. Clicar no nome continua abrindo o arquivo.
+
 # Apêndice: pontos de melhoria já mapeados
 
 A análise do setor (arquivo **PLANO_SAC_MELHORIAS_UX.md**, hoje na pasta de planos concluídos) listou o que podia ficar mais claro na tela, e tudo o que era decisão do SAC já foi resolvido:

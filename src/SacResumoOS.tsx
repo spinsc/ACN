@@ -5,7 +5,7 @@ import { copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/
 import { QuadroComprasLigadas } from './ComprasLigadas';
 import { QuadroServicosLigados } from './TerceirosLigados';
 import { progressoDaOS } from './SacFluxo';
-import { LinkDeArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (Etapa 17, onda 5b): assinatura no bucket privado, aberta por endereço assinado
+import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (Etapa 17, onda 5b): assinatura no bucket privado, aberta por endereço assinado
 import { ViagensLigadas } from './ViagemVinculos';
 import type { Livre } from './LivreTipos';
 
@@ -185,13 +185,15 @@ export default function SacResumoOS({ os, onClose, onAcompanhamento, currentUser
 
             {comDocumentos && (
               <Grupo titulo="📎 Arquivos e fotos">
+                <GrupoDeArquivos zip={`${os.numero_os || 'OS'} - arquivos`}>
                 <div className="acn-srs-arquivos">
-                  {arquivos.map((a, i: number) => <LinkDeArquivo key={'a' + i} valor={a.url}>{a.nome || 'Arquivo ' + (i + 1)}</LinkDeArquivo>)}
-                  {os.assinatura_aprovacao_url && <LinkDeArquivo valor={os.assinatura_aprovacao_url}>Assinatura da aprovação</LinkDeArquivo>}
-                  {os.assinatura_saida_url && <LinkDeArquivo valor={os.assinatura_saida_url}>Assinatura da saída</LinkDeArquivo>}
-                  {lista(os.fotos_entrada).length > 0 && <span className="acn-fraco">{lista(os.fotos_entrada).length} foto(s) de entrada</span>}
-                  {lista(os.fotos_saida).length > 0 && <span className="acn-fraco">{lista(os.fotos_saida).length} foto(s) de saída</span>}
+                  {arquivos.map((a, i: number) => <LinkDeArquivo nome={a.nome} key={'a' + i} valor={a.url}>{a.nome || 'Arquivo ' + (i + 1)}</LinkDeArquivo>)}
+                  {os.assinatura_aprovacao_url && <LinkDeArquivo nome="Assinatura da aprovacao" valor={os.assinatura_aprovacao_url}>Assinatura da aprovação</LinkDeArquivo>}
+                  {os.assinatura_saida_url && <LinkDeArquivo nome="Assinatura da saida" valor={os.assinatura_saida_url}>Assinatura da saída</LinkDeArquivo>}
+                  {lista(os.fotos_entrada).map((f, i: number) => <LinkDeArquivo key={'e' + i} valor={typeof f === 'string' ? f : f?.url} nome={`foto de entrada ${i + 1}`}>Foto de entrada {i + 1}</LinkDeArquivo>)}
+                  {lista(os.fotos_saida).map((f, i: number) => <LinkDeArquivo key={'s' + i} valor={typeof f === 'string' ? f : f?.url} nome={`foto de saída ${i + 1}`}>Foto de saída {i + 1}</LinkDeArquivo>)}
                 </div>
+                </GrupoDeArquivos>
               </Grupo>
             )}
           </div>

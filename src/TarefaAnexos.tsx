@@ -18,7 +18,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { bancoGeral as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
-import { LinkDeArquivo, ImagemPrivada } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
+import { LinkDeArquivo, ImagemPrivada, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { registrarFalhaDeEnvio, motivoDoUltimoEnvio } from './ErroDeArquivo';
 import { contentTypeUpload } from './FormatosArquivo';
 import { confirmar } from './Feedback';
@@ -166,6 +166,7 @@ export function ModalAnexosTarefa({ tarefa, currentUser, onClose, onMudou }: Liv
           </div>
         </div>
 
+        <GrupoDeArquivos zip="Arquivos da tarefa">
         <div className="acn-modal-corpo acn-tan-lista">
           {carregando ? (
             <div className="acn-empty">Carregando...</div>
@@ -179,7 +180,7 @@ export function ModalAnexosTarefa({ tarefa, currentUser, onClose, onMudou }: Liv
                 <span className="acn-tan-icone"><Icone path={mdiFileDocumentOutline} size={20} /></span>
               )}
               <div className="acn-tan-info">
-                <LinkDeArquivo valor={a.url} className="acn-tan-nome">
+                <LinkDeArquivo nome={a.nome} valor={a.url} className="acn-tan-nome">
                   {a.nome}
                 </LinkDeArquivo>
                 <div className="acn-ajuda">
@@ -195,6 +196,7 @@ export function ModalAnexosTarefa({ tarefa, currentUser, onClose, onMudou }: Liv
             </div>
           ))}
         </div>
+        </GrupoDeArquivos>
 
         <div className="acn-modal-rodape">
           <Botao disabled={!!subindo} onClick={onClose}>Fechar</Botao>
