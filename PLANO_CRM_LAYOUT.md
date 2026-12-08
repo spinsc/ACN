@@ -2,7 +2,7 @@
 
 **Criado em 08/12/2026**, a pedido do usuário: revisão por um olhar de **frontend sênior** e um de **UX/UI sênior**, com foco em botões desalinhados, conteúdo cortado e responsividade errada. Acessibilidade ficou fora, a pedido do usuário.
 
-**Estado:** fatias 1, 2 e 3 feitas (08/12/2026, commits locais, sem publicar). Os botões da lista de OPs em seguida.
+**Estado (08/12/2026):** fatias 1, 2 e 3 e a lista de OPs feitas. As fatias 1 e 2 já estão no ar (foram junto numa publicação de outra sessão, às 11h21); a fatia 3 e a lista de OPs esperam o OK para publicar.
 
 ## Como foi medido
 
