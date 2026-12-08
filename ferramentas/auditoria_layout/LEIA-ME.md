@@ -27,7 +27,7 @@ Tudo em `auditoria/` (fora do git): `auditoria/<perfil>/achados.jsonl` (um regis
 
 ## Aba Comercial (CRM) com dados inventados
 
-A auditoria acima não abre o cartão do CRM nem tem lote misto na lista de OPs. `crm_medir.cjs` (08/12/2026, `PLANO_CRM_LAYOUT.md`) cobre isso: as 8 abas, as janelas e o cartão aberto nos 7 tamanhos, com o banco **todo de mentira** (`crm_dados_inventados.cjs`: não precisa de senha e nada sai do computador).
+A auditoria acima não abre o cartão do CRM nem tem lote misto na lista de OPs. `crm_medir.cjs` (08/12/2026, `PLANOS CONCLUIDOS/PLANO_CRM_LAYOUT.md`) cobre isso: as 8 abas, as janelas e o cartão aberto nos 7 tamanhos, com o banco **todo de mentira** (`crm_dados_inventados.cjs`: não precisa de senha e nada sai do computador).
 
 ```powershell
 $env:NODE_PATH = "<pasta>\node_modules"
