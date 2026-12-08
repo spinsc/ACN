@@ -1254,6 +1254,8 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
   const getContexto = (r: Livre, termo: string): { campo: string; valor: string } | null => {
     const chk = (v: string) => !!v && combinaBusca(v, termo);
     if (r._tipo === 'crm') {
+      if (chk(r.opl_ligada))    return { campo: 'OP ligada', valor: r.opl_ligada };
+      if (chk(r.numero_pv))     return { campo: 'PV', valor: r.numero_pv };
       if (chk(r.numero_edital)) return { campo: 'Edital', valor: r.numero_edital };
       if (chk(r.orgao))         return { campo: 'Órgão',  valor: r.orgao };
       if (chk(r.responsavel_nome)) return { campo: 'Responsável', valor: r.responsavel_nome };
@@ -1283,6 +1285,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
     return null;
   };
 
+  const COLUNAS_DO_CARD_NA_BUSCA = 'id,titulo,numero_edital,orgao,responsavel_nome,funil,numero_pv';
   const buscarGlobal = async (termo: string) => {
     if (!termo.trim() || termo.length < 2) { setGlobalResultados([]); setGlobalBuscando(false); return; }
     setGlobalBuscando(true);
@@ -1292,10 +1295,10 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
     // bateriam com o que foi salvo em minúsculo sem acento na coluna gerada.
     const [r1, r2, r3, r4, r5, r6, r7] = await Promise.all([
       buscarPorPalavras(supabase.from('crm_oportunidades_basico')
-        .select('id,titulo,numero_edital,orgao,responsavel_nome,funil'),
-        ['titulo_norm', 'numero_edital_norm', 'orgao_norm', 'responsavel_nome_norm'], termo).limit(6),
+        .select(COLUNAS_DO_CARD_NA_BUSCA),
+        ['titulo_norm', 'numero_edital_norm', 'orgao_norm', 'responsavel_nome_norm', 'numero_pv'], termo).limit(6),
       buscarPorPalavras(supabase.from('oples')
-        .select('id,opl,cliente_nome,modelo,veiculo,status_geral,tipo_projeto'),
+        .select('id,opl,cliente_nome,modelo,veiculo,status_geral,tipo_projeto,crm_oportunidade_id'),
         ['opl_norm', 'cliente_nome_norm', 'modelo_norm', 'veiculo_norm'], termo).limit(6),
       // colunas certas dessa tabela são veiculo_modelo/equipamento_nome (não
       // veiculo/modelo, que não existem aqui — corrigido de brinde)
@@ -1315,8 +1318,16 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
         .select('id,titulo,numero_opl,cliente_nome,descricao'),
         ['titulo_norm', 'numero_opl_norm', 'cliente_nome_norm', 'descricao_norm'], termo).limit(6),
     ]);
+    // 08/12/2026 (relato do PV 1838): o número procurado pode ser o da OP — o card ligado a ela aparece também, mesmo sem o PV no card
+    const opDoCard = new Map<string, string>();
+    for (const o of (r2.data||[]) as Livre[]) {
+      if (o.crm_oportunidade_id && combinaBusca([o.opl], termo) && !opDoCard.has(o.crm_oportunidade_id)) opDoCard.set(o.crm_oportunidade_id, o.opl);
+    }
+    const jaAchados = new Set(((r1.data||[]) as Livre[]).map(c => c.id));
+    const faltam = [...opDoCard.keys()].filter(id => !jaAchados.has(id));
+    const ligados = faltam.length ? (await supabase.from('crm_oportunidades_basico').select(COLUNAS_DO_CARD_NA_BUSCA).in('id', faltam)).data : [];
     const res = [
-      ...(r1.data||[]).map((r: Livre) => ({ _tipo:'crm', ...r })),
+      ...[...(ligados||[]), ...(r1.data||[])].map((r: Livre) => ({ _tipo:'crm', ...r, opl_ligada: opDoCard.get(r.id) })),
       ...(r2.data||[]).map((r: Livre) => ({ _tipo:'opl', ...r })),
       ...(r3.data||[]).map((r: Livre) => ({ _tipo:'os',  ...r })),
       ...(r4.data||[]).map((r: Livre) => ({ _tipo:'licitacao', ...r })),

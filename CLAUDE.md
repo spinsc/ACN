@@ -298,6 +298,7 @@ a tela em branco e o teste engana.
   item a item). Cadastro de Itens é só sugestão de partida. DIFAL começa zerado.
 - **Numeração de OP:** `A` (ACN) ou `D` (Detech) + PV + ano + mês. Número repetido é
   bloqueado.
+- **PV no card do CRM e busca por número (08/12/2026, relato "o PV 1838 sumiu"):** o card só pedia o PV ao enviar a proposta, e o que ia direto a Empenhado ficava sem o número. Agora o banco preenche sozinho (gatilho `oples_preencher_pv_do_card`: OP ligada a card SEM PV, no formato A/D, dá o número ao card, se nenhum outro card o tem; `supabase/sql/crm_pv_do_card_pela_op.sql` e `_reverter`; 59 cards antigos preenchidos, lista em `crm_pv_preenchido_20261208`). O salvar do card só grava o PV quando a pessoa o mudou na janela. **Busca de card (quadro e topo) olha o título, o órgão, o PV e as OPs ligadas: busca nova de card faz o mesmo.**
 - **Kit 100%** não fecha com demanda de Chicotes ou Compras em aberto —
   o caminho nesse caso é "liberar com pendência". **A Serralheria NÃO trava o kit** (pedido do usuário em 17/11/2026: `naoTravaOKit` / `travaKit100`, `OpPendencias.tsx`; vale também para embalar o envio e o kiting em lote): ela segue sendo pendência da OP, no checklist e na conclusão da Produção. A **Produção não conclui** enquanto
   a pendência não fechar, e cada pendência fecha em três etapas: setor conclui →

@@ -714,7 +714,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (filtResp && o.responsavel_nome !== filtResp) return false;
     if (filtTemp && o.temperatura !== filtTemp) return false;
     if (filtTipoNegocio && o.tipo_negocio !== filtTipoNegocio) return false;
-    return combinaBusca([o.titulo, o.orgao, o.numero_edital], busca);
+    // 08/12/2026 (relato do PV 1838): a busca olha também o número do PV e as OPs ligadas ao card — "1838" não achava o card que tinha a OP A1838.2612
+    return combinaBusca([o.titulo, o.orgao, o.numero_edital, o.numero_pv ? `PV ${o.numero_pv}` : '', ...(oplsPorCard[String(o.id)] || [])], busca);
   };
   const opsFiltradas   = opsFunil.filter(o => passaSemMarkup(o) && (!filtMarkup || faixaDoCard(o) === filtMarkup));
   // 08/10/2026: o número de cada faixa de markup contava o funil inteiro, ignorando responsável, temperatura, tipo e busca — não batia com o quadro. Agora conta o que o quadro mostraria (todos os filtros, menos o próprio markup).
@@ -1868,8 +1869,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // Nº do PV agora é editável direto no painel (antes só era gravado pelo
     // gate "Enviar Proposta" do Kanban) — mesma validação/checagem de
     // duplicidade daquele gate (ver confirmarEnviado).
+    // 08/12/2026: o PV só é conferido e gravado quando a pessoa o mudou nesta janela — o banco o preenche sozinho quando a OP nasce (gatilho
+    // oples_preencher_pv_do_card), e uma janela aberta antes disso o apagaria (Admin) ou ficaria sem salvar nada (vendedor)
+    const mexeuNoPv = String(formOp.numero_pv || '').trim() !== String(modalAbrir.numero_pv || '').trim();
     let numeroPvFinal: string | null = null;
-    if (String(formOp.numero_pv || '').trim()) {
+    if (mexeuNoPv && String(formOp.numero_pv || '').trim()) {
       const pv = String(formOp.numero_pv).replace(/\D/g, '').slice(0, 4);
       if (!/^\d{4}$/.test(pv)) {
         alert('Nº do PV precisa ter 4 dígitos.');
@@ -1888,7 +1892,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // Alterar (ou apagar) um PV já preenchido: só Admin e gerentes. A 1ª
     // atribuição continua livre. Confere o valor do BANCO — o da tela pode
     // estar desatualizado (outra pessoa pode ter atribuído o PV nesse meio-tempo).
-    if (!podeAlterarNumeroOplPv(currentUser)) {
+    if (mexeuNoPv && !podeAlterarNumeroOplPv(currentUser)) {
       const { data: pvBanco, error: errPvBanco } = await supabase.from('crm_oportunidades').select('numero_pv').eq('id', modalAbrir.id).maybeSingle();
       if (errPvBanco) { mostrarAviso(`Não foi possível conferir o PV gravado\n${errPvBanco.message}`, 'erro'); return; }
       const salvo = String(pvBanco?.numero_pv || '').trim();
@@ -1899,7 +1903,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     }
     setSalvando(true);
     const p: Database['public']['Tables']['crm_oportunidades']['Update'] = {
-      numero_pv:         numeroPvFinal,
+      ...(mexeuNoPv ? { numero_pv: numeroPvFinal } : {}),
       carros_previstos:  inteiroOuNull(formOp.carros_previstos),
       titulo:            formOp.titulo?.trim() || null,
       tipo_licitacao:    formOp.tipo_licitacao  || 'ordinaria',
@@ -3352,7 +3356,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
       {/* ── Filtros (são do quadro de vendas: na aba Demandas não valem) ── */}
       {abaInterna !== 'demandas' && <div className={'acn-kmeta acn-crm-filtros' + (celular && !verFiltrosCel ? ' recolhidos' : '')}>
-        <input className="acn-input acn-crm-busca" placeholder="Título, órgão ou edital" aria-label="Buscar por título, órgão ou edital"
+        <input className="acn-input acn-crm-busca" placeholder="Título, órgão, edital, PV ou OP" aria-label="Buscar por título, órgão ou edital"
           value={busca} onChange={e => setBusca(e.target.value)} />
         {celular && (() => {
           const ligados = [filtResp, filtTipoNegocio, filtMarkup, filtTemp].filter(Boolean).length;
