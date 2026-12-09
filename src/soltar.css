@@ -1,0 +1,30 @@
+/* Soltar arquivos em qualquer campo de anexo (SoltarArquivos.ts, 09/12/2026).
+   O bloco que vai receber o arquivo ganha uma moldura tracejada e um véu leve; o véu não pega o mouse, para o arrastar seguir chegando ao que está embaixo. */
+.acn-soltar-relativo { position: relative; }
+.acn-soltar-sobre::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  border: 2px dashed var(--acn-brand);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--acn-brand) 10%, transparent);
+}
+.acn-soltar-dica {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--acn-folga-flutuantes, 140px) + 12px);
+  transform: translateX(-50%);
+  z-index: 100000;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--acn-brand);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .25);
+  pointer-events: none;
+}
+/* "aqui não dá" ou "aguarde": é um aviso para a pessoa, então vai em vermelho */
+.acn-soltar-dica.acn-soltar-dica-nao { background: var(--acn-bad); }

@@ -12,6 +12,7 @@ import '@fontsource/ibm-plex-mono/latin-500.css'
 import './index.css'
 import './design.css'
 import './responsivo.css'
+import './soltar.css'
 import App from './App.tsx'
 import { iniciarTabelasResponsivas } from './TabelaCartoes'
 import { FeedbackRaiz, mostrarAviso } from './Feedback'
@@ -20,6 +21,7 @@ import { iniciarContrasteEscuro } from './ContrasteEscuro'
 import { iniciarCamposNumericos } from './CamposNumericos'
 import { iniciarProtecaoDeFundo } from './ProtecaoDeFundo'
 import { iniciarAvisoDeVersaoNova } from './VersaoNova'
+import { iniciarSoltarArquivos } from './SoltarArquivos'
 import type { Livre } from './LivreTipos';
 
 // Guard contra dupla execução no Safari 10 / iOS 10:
@@ -33,6 +35,7 @@ if (!(window as Livre).__ACN_LOADED__) {
   iniciarContrasteEscuro(); // modo escuro: mede fundo e letra reais e corrige o que ficar ilegível
   iniciarCamposNumericos(); // rolar a rodinha não altera mais campos numéricos
   iniciarProtecaoDeFundo(); // arrastar o mouse (ex.: selecionar texto) para fora da janela não a fecha mais
+  iniciarSoltarArquivos(); // arrastar arquivo para qualquer campo de anexo (o mesmo que escolher pelo seletor)
   iniciarAvisoDeVersaoNova(); // aba aberta de antes de uma publicação: explica o erro de arquivo que sumiu e oferece atualizar
   // Todo alert() do sistema vira aviso no canto da tela (mesma mensagem, sem travar a tela)
   window.alert = (mensagem) => mostrarAviso(mensagem);
