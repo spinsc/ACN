@@ -124,6 +124,8 @@ const respostaDaGravacao = (url, metodo, corpo) => {
     return { status: 200, body: { novos: (f.p_ctes || []).length, atualizados: 0, repetidos: 0, recusados: [], eventos_novos: (f.p_eventos || []).length, eventos_repetidos: 0, eventos_sem_cte: 0 } };
   }
   if (/rpc\/fiscal_entrada_classificar/.test(url)) return modoClassificar === 'erro' ? { status: 400, body: { message: 'Outra pessoa mudou o tipo desta nota. Atualize a lista e confira.', code: 'LT002' } } : { status: 200, body: { gravadas: (JSON.parse(corpo || '{}').p_linhas || []).length, ignoradas: 0 } };
+  // E7 (09/12/2026): depois de guardar notas NOVAS o sistema procura os pedidos de compra a que elas pertencem (a função só liga com prova do fornecedor)
+  if (/rpc\/compras_notas_ligar_sozinhas/.test(url)) return { status: 200, body: { ligadas: 1, ambiguas: 0, avaliadas: 3 } };
   if (!/rpc\/fiscal_entrada_guardar/.test(url)) return null;
   if (modoGravacao === 'erro') return { status: 400, body: { message: 'Sem permissão: só quem tem a aba Fiscal, Financeiro ou Compras guarda notas de entrada.', code: '42501' } };
   const c = JSON.parse(corpo || '{}');
@@ -209,6 +211,8 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     t = await textoDaTela(page);
     confere('S2: a resposta mostra o que entrou e o que foi barrado', /2 nota\(s\) nova\(s\)/.test(t) && /2 nota\(s\) barrada\(s\) pela conferência/.test(t), t.slice(0, 600));
     confere('S2: depois de guardar a área de leitura esvazia', !/Arquivos lidos/.test(t));
+    const varreduras = gravacoes.slice(antes).filter(x => /rpc\/compras_notas_ligar_sozinhas/.test(x.url));
+    confere('S2 (E7): depois de guardar notas novas o sistema procura os pedidos a que elas pertencem (uma vez, sem lista) e diz quantas ligou', varreduras.length === 1 && !('p_pedido_ids' in JSON.parse(varreduras[0].corpo || '{}')) && /1 ligada\(s\) sozinha\(s\) a pedidos de compra/.test(t), JSON.stringify(varreduras.map(x => x.corpo)) + ' ' + t.slice(0, 500));
 
     // ═══ S3: o banco recusa ═══
     modoGravacao = 'erro';
@@ -432,7 +436,7 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     await espera(300);
     confere('S9: em 390 px a janela de ligar (com o cadastro novo aberto) cabe na tela', await semRolagemLateral(page) && await page.evaluate(() => { const b = document.querySelector('.acn-fcad-box').getBoundingClientRect(); return b.left >= -1 && b.right <= window.innerWidth + 1; }));
     await fechaJanela();
-    confere('S9: nenhuma gravação fora das duas funções de ligar e desligar (e do histórico)', gravacoes.filter(g => !/rpc\/fiscal_entrada_fornecedor_(ligar|desligar)|rpc\/fiscal_entrada_guardar|rpc\/ver_como_encerrar|audit_log|\/auth\//.test(g.url)).length === 0, JSON.stringify(gravacoes.map(g => g.url).filter(u => !/rpc\/fiscal_entrada|ver_como_encerrar|audit_log|auth/.test(u))));
+    confere('S9: nenhuma gravação fora das duas funções de ligar e desligar (e do histórico)', gravacoes.filter(g => !/rpc\/fiscal_entrada_fornecedor_(ligar|desligar)|rpc\/fiscal_entrada_guardar|rpc\/compras_notas_ligar_sozinhas|rpc\/ver_como_encerrar|audit_log|\/auth\//.test(g.url)).length === 0, JSON.stringify(gravacoes.map(g => g.url).filter(u => !/rpc\/fiscal_entrada|ver_como_encerrar|audit_log|auth/.test(u))));
     modoLista = 'cheia'; ligacao = 'nenhuma';
     await page.setViewport({ width: 1280, height: 900 });
 

@@ -107,13 +107,25 @@
       "compras_cancelar_item",
       "compras_corrigir_devolucao",
       "compras_devolver",
-      "compras_dividir_pedido"
+      "compras_dividir_pedido",
+      "compras_conferencia",
+      "compras_notas_candidatas",
+      "compras_nota_ligar",
+      "compras_notas_ligar_sozinhas",
+      "compras_tolerancia_ler",
+      "compras_tolerancia_gravar"
     ],
     "retornos": {
       "compras_cancelar_item": "any",
       "compras_corrigir_devolucao": "any",
       "compras_devolver": "any",
-      "compras_dividir_pedido": "any"
+      "compras_dividir_pedido": "any",
+      "compras_conferencia": "any",
+      "compras_notas_candidatas": "any",
+      "compras_nota_ligar": "any",
+      "compras_notas_ligar_sozinhas": "any",
+      "compras_tolerancia_ler": "any",
+      "compras_tolerancia_gravar": "any"
     },
     "jsonComoAny": true
   },

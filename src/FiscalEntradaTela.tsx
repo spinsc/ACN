@@ -8,7 +8,9 @@ import { Botao, Faixa, Selo, Chips, hojeISO, type Familia, type Tom } from './In
 import { baixarPlanilha } from './ExportarPlanilha';
 import { copiarTexto } from './CopiarTexto';
 import { mostrarAviso } from './Feedback';
-import { podeLancarEntradaDeNotas, podeVerValores, podeLerNotasDeServico, podeLancarNotasDeServico, podeClassificarEntrada } from './utils/permissoes';
+import { podeLancarEntradaDeNotas, podeVerValores, podeLerNotasDeServico, podeLancarNotasDeServico, podeClassificarEntrada, podeConferirNotasDoPedido } from './utils/permissoes';
+import { ConferenciaDosPedidos } from './ComprasConferenciaTela';
+import { ligarNotasSozinho } from './ComprasConferenciaDados';
 import { formatarDocumento } from './ComprasFornecedores';
 import { lerEmitentes } from './FiscalDados';
 import { lerArquivoFiscal } from './FiscalXml';
@@ -194,7 +196,8 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   // 04/12/2026: a terceira visão cruza as notas guardadas com a planilha que o SAT gera (o que está na Fazenda e ainda não tem XML)
   // 08/12/2026: a quarta visão são os fretes (CT-e); os XMLs deles são soltos na mesma área das notas
   // 09/12/2026 (E4): "Produtos" liga o que as notas trazem ao nosso cadastro de itens
-  const [visao, setVisao] = useState<'notas' | 'ctes' | 'servicos' | 'fornecedores' | 'produtos' | 'sat'>('notas');
+  // 09/12/2026 (E7): "Pedidos" cruza cada nota com o pedido de compra e o recebimento (valor dentro ou fora da tolerância)
+  const [visao, setVisao] = useState<'notas' | 'ctes' | 'servicos' | 'fornecedores' | 'produtos' | 'pedidos' | 'sat'>('notas');
   const [fretes, setFretes] = useState<FretesGuardados | null>(null);
   const [cadastros, setCadastros] = useState<FornecedorCompras[]>([]);
   const [erroCadastros, setErroCadastros] = useState<string | null>(null);
@@ -351,11 +354,13 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
     const segue = r.ok && (!rf || rf.ok);
     const rs = segue && (servicosParaGuardar.length || eventosDeServico.length) ? await guardarServicos(servicosParaGuardar, eventosDeServico, empresas, hoje, currentUser) : null;
     const rps = segue && (!rs || rs.ok) && ligacoesDeServico.length ? await anexarPdfsDeServico(ligacoesDeServico, arquivosPdf.current, currentUser) : null;
+    // E7 (09/12/2026): nota nova que bate com o número digitado no recebimento de um pedido do mesmo fornecedor é ligada ao pedido sozinha. Nunca derruba o "Guardar": se falhar, só avisa.
+    const rl = r.ok && r.totais.novas > 0 && podeConferirNotasDoPedido(currentUser) ? await ligarNotasSozinho() : null;
     setGuardando(null);
     const t = r.totais;
     const ts = rs?.totais;
     const tf = rf?.totais;
-    const partes = [t.novas && `${t.novas} nota(s) nova(s)`, t.ligadas_auto && `${t.ligadas_auto} já entrou/entraram ligada(s) a um fornecedor que você tinha confirmado`, t.atualizadas && `${t.atualizadas} atualizada(s) com o protocolo`, t.repetidas && `${t.repetidas} já estava(m) guardada(s)`,
+    const partes = [t.novas && `${t.novas} nota(s) nova(s)`, rl?.ok && rl.ligadas && `${rl.ligadas} ligada(s) sozinha(s) a pedidos de compra`, rl && !rl.ok && `a ligação das notas aos pedidos de compra não foi feita (${rl.erro}); use "Ligar as que batem" na visão Pedidos`,t.ligadas_auto && `${t.ligadas_auto} já entrou/entraram ligada(s) a um fornecedor que você tinha confirmado`, t.atualizadas && `${t.atualizadas} atualizada(s) com o protocolo`, t.repetidas && `${t.repetidas} já estava(m) guardada(s)`,
       t.eventos_novos && `${t.eventos_novos} evento(s)`, t.eventos_sem_nota && `${t.eventos_sem_nota} evento(s) de nota que não está guardada (ignorado[s])`,
       t.barradas && `${t.barradas} nota(s) barrada(s) pela conferência`, t.recusadas.length && `${t.recusadas.length} recusada(s) pelo banco`,
       t.semDado && `${t.semDado} arquivo(s) sem chave ou número que não puderam ser guardados`,
@@ -488,12 +493,13 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
         : <>Você pode consultar as notas guardadas. Carregar XML é só de quem tem a aba Fiscal, Financeiro ou Compras e vê valores (o XML traz os valores).</>}</div>
       {erroEmpresas && <Faixa tom="erro">Não foi possível ler as empresas cadastradas ({erroEmpresas}). Sem elas a tela não sabe se a nota é nossa: não é possível guardar agora.</Faixa>}
       <div className="acn-fcad-barra">
-        <Chips rotulo="O que ver" ativo={visao} onChange={v => setVisao(v as 'notas' | 'ctes' | 'servicos' | 'fornecedores' | 'produtos' | 'sat')} itens={[
+        <Chips rotulo="O que ver" ativo={visao} onChange={v => setVisao(v as 'notas' | 'ctes' | 'servicos' | 'fornecedores' | 'produtos' | 'pedidos' | 'sat')} itens={[
           { id: 'notas', rotulo: 'Notas' },
           { id: 'ctes', rotulo: 'Fretes (CT-e)', titulo: 'Conhecimentos de frete das transportadoras guardados' },
           ...(verServicos ? [{ id: 'servicos', rotulo: 'Serviços (NFS-e)', titulo: 'Notas de serviço que a empresa tomou. Só o Fiscal e o Financeiro veem' }] : []),
           { id: 'fornecedores', rotulo: 'Fornecedores', contagem: guardadas && !guardadas.erros.notas && fornecedoresSemLigacao > 0 ? fornecedoresSemLigacao : null, titulo: 'Fornecedores das notas e o cadastro do Compras a que cada um está ligado' },
           { id: 'produtos', rotulo: 'Produtos', titulo: 'Produtos das notas e o item do nosso cadastro a que cada um está ligado' },
+          ...(podeConferirNotasDoPedido(currentUser) ? [{ id: 'pedidos', rotulo: 'Pedidos', titulo: 'Cada fornecedor dos pedidos de compra, a nota ligada a ele e se o valor está dentro da tolerância' }] : []),
           { id: 'sat', rotulo: 'Conferir com o SAT', titulo: 'Cruza a planilha de notas que o SAT gera com os XMLs guardados: mostra o que está na Fazenda e ainda não tem XML' },
         ]} />
       </div>
@@ -502,6 +508,8 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
           canceladas={canceladas} valores={verValores && guardadas && !guardadas.erros.valores ? guardadas.valores : null} empresas={empresas} verValores={verValores} onTentarDeNovo={carregar} />
       ) : visao === 'produtos' ? (
         <ProdutosDasNotas currentUser={currentUser} verValores={verValores} />
+      ) : visao === 'pedidos' ? (
+        <ConferenciaDosPedidos currentUser={currentUser} verValores={verValores} />
       ) : visao === 'fornecedores' ? (
         <FornecedoresDasNotas currentUser={currentUser} notas={guardadas?.notas || []} cadastros={cadastros} erroCadastros={erroCadastros} carregando={carregando}
           onMudou={async () => { await Promise.all([carregar(), carregarCadastros()]); }} />

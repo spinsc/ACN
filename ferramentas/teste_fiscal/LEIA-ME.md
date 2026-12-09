@@ -118,3 +118,16 @@ node ferramentas/teste_fiscal/teste_produto_tela.cjs           # 48 conferência
 ```
 
 O teste de navegador simula a leitura (`fiscal_produtos_das_notas`, o cadastro de itens e as ligações) e só confere o que SERIA gravado em `fiscal_produto_ligar`. O teste do banco é `supabase/sql/fiscal_produtos_fornecedor_teste.sql` (24 conferências, tudo desfeito).
+
+## 5. Conferência da nota de entrada com o pedido de compra e o recebimento (E7, 09/12/2026)
+
+```powershell
+node ferramentas/teste_fiscal/teste_conferencia.mjs               # 45 conferências das regras (src/ComprasConferencia.ts), só pedidos e notas inventados
+node ferramentas/teste_fiscal/plantar_defeitos_conferencia.cjs    # estraga a regra de 47 jeitos, um de cada vez, e confere que o teste acima pega todos (servidor de desenvolvimento parado)
+$env:NODE_PATH = "<pasta com puppeteer-core>
+ode_modules"; $env:BASE = "http://localhost:<porta>/ACN/"
+node ferramentas/teste_fiscal/teste_conferencia_tela.cjs          # 56 conferências no navegador: a visão "Pedidos" da aba Notas de entrada (filtros, ligar, desligar, tolerância, leitura que falha, seis larguras, sem "Ver valores")
+node ferramentas/teste_fiscal/teste_conferencia_recebimento.cjs   # 18 conferências no navegador: o quadro de notas dentro da janela de receber da Logística e o quadro no Resumo do pedido do Compras
+```
+
+O teste da tela de Pedidos usa um servidor de mentira para a conferência (`compras_conferencia`, `compras_notas_candidatas` e `compras_tolerancia_ler`, que só leem e estão na lista de leituras de `lib_enderecos.cjs`) e só confere o que SERIA gravado em `compras_nota_ligar`, `compras_notas_ligar_sozinhas` e `compras_tolerancia_gravar`. O teste do recebimento lê o banco de verdade, só leitura, com a conta ZZTESTE (abre a janela de receber de um pedido real e o Resumo de um pedido real) e **nunca confirma um recebimento**: o que acontece depois de confirmar (ligar a nota escolhida, procurar sozinho) é conferido pelo teste do banco e pelo teste da tela de Pedidos, não de ponta a ponta no navegador. O teste do banco é `supabase/sql/compras_conferencia_de_notas_teste.sql` (93 conferências, tudo desfeito).

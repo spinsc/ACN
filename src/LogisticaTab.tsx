@@ -20,7 +20,10 @@ import QuadroRetornosDePatio from './RetornosDePatio';
 import ModalChegadaDeItens from './ChegadaDeItens';
 import FretesPanel from './FretesPanel';   // 02/12/2026: o painel de fretes (agora um quadro) saiu daqui para o próprio arquivo
 import { lerDemandasQueEsperam } from './EsperaDeMaterial';
-import { podeVerValores } from './utils/permissoes';
+import { podeVerValores, podeConferirNotasDoPedido } from './utils/permissoes';
+import { NotasDoRecebimento } from './ComprasConferenciaTela';
+import { ligarNotaAoPedido, ligarNotasSozinho, lerConferenciaDosPedidos } from './ComprasConferenciaDados';
+import { avisoDoRecebimento, type Candidata } from './ComprasConferencia';
 import { CampoCep } from './CampoCep';
 import { CampoMoeda } from './CampoMoeda';
 import { useAbaNoEndereco } from './AbaNoEndereco';
@@ -228,6 +231,8 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   const esperadoDoPedido = pedido?.quantidade_comprada ?? pedido?.quantidade;
   const [form, setForm] = useState({ ...VAZIO_RECEBIMENTO, quantidade_recebida: esperadoDoPedido != null ? String(esperadoDoPedido) : '' });
   const [salvando, setSalvando] = useState(false);
+  // E7 (09/12/2026): a nota de entrada já guardada que quem recebe escolheu (opcional; sem escolha o número digitado é procurado sozinho depois)
+  const [notaEscolhida, setNotaEscolhida] = useState<Candidata | null>(null);
 
   useEffect(() => {
     if (!pedidoRecebido?.id) return;
@@ -326,6 +331,27 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
     const atualizado = await atualizarPedidoAposRecebimento(pedido, res, form.observacoes.trim() || null);
     if (atualizado.erro) { alert('Recebimento registrado, mas houve erro ao atualizar o pedido de compra: ' + atualizado.erro); setSalvando(false); return; }
 
+    // E7 (09/12/2026): liga a nota de entrada a este fornecedor do pedido e confere o valor. NUNCA trava nem desfaz o recebimento: se algo falhar, só avisa no fim.
+    let avisoDaNota = '';
+    if (podeConferirNotasDoPedido(currentUser)) {
+      const cotacao = alvo?.cotacao_id || (!varias ? pedido.vencedora_id : null) || null;
+      try {
+        if (notaEscolhida) {
+          const l = await ligarNotaAoPedido(pedido.id, cotacao, notaEscolhida.chave, currentUser, { numeroPedido: pedido.numero_pedido ?? null, fornecedor: nomeDoFornecedor, numeroNota: notaEscolhida.numero });
+          avisoDaNota = l.ok ? [avisoDoRecebimento({ situacao: l.situacao, diferenca_pct: l.diferencaPct, tolerancia_pct: l.toleranciaPct, numero: notaEscolhida.numero }), ...l.avisos].filter(Boolean).join(' ')
+            : `Não foi possível ligar a nota ${notaEscolhida.numero ?? ''} ao pedido: ${l.erro} O recebimento foi registrado; ligue a nota depois, na visão "Pedidos" das Notas de entrada.`;
+        } else {
+          const v = await ligarNotasSozinho([pedido.id]);
+          if (v.ok && v.ligadas > 0) {
+            const c = await lerConferenciaDosPedidos([pedido.id]);
+            const linha = c.conferencia?.linhas.find(x => (x.cotacao_id || null) === cotacao);
+            const nota = linha?.notas[0];
+            avisoDaNota = linha ? avisoDoRecebimento({ situacao: linha.situacao, diferenca_pct: linha.diferenca_pct, tolerancia_pct: linha.tolerancia_pct, numero: nota?.numero ?? null }) : '';
+          }
+        }
+      } catch (e) { console.warn('Falha ao ligar a nota de entrada ao pedido:', e); }
+    }
+
     const doFornecedor = varias ? ` — ${nomeDoFornecedor}` : '';
     if (res.fechouPedido) {
       // Mesmo gate de fechamento/liberação de pagamento já usado no fluxo antigo
@@ -375,6 +401,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
       }
     }
 
+    if (avisoDaNota) alert(avisoDaNota);
     setSalvando(false);
     onFeito?.({ confere: form.confere, fechou: res.fechouPedido, fornecedor: nomeDoFornecedor, varias, faltam: res.faltam });
   };
@@ -425,11 +452,16 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
             o sistema pede o restante sozinho.
           </Faixa>
         )}
+        {/* E7 (09/12/2026): se a nota que chegou com a mercadoria já foi guardada (XML), dá para usar o número dela; senão digita-se como sempre e o sistema a liga quando ela for guardada */}
+        {carregou && pedido.status_compra === 'Comprado' && podeConferirNotasDoPedido(currentUser) && (!varias || escolhida) && (
+          <NotasDoRecebimento key={`${pedido.id}|${escolhida?.cotacao_id || ''}`} pedidoId={pedido.id} cotacaoId={(escolhida?.cotacao_id || (!varias ? pedido.vencedora_id : null) || null) as string | null} escolhida={notaEscolhida?.chave ?? null}
+            onEscolher={n => { setNotaEscolhida(n); if (n?.numero != null) setForm(f => ({ ...f, numero_nf: String(n.numero) })); }} />
+        )}
         <div className="form-row">
           <div className="form-group">
             <label className="acn-label">Número da NF *</label>
             <input className="acn-input" value={form.numero_nf}
-              onChange={e => setForm(f => ({ ...f, numero_nf: e.target.value }))} placeholder="Ex: 004821" />
+              onChange={e => { setNotaEscolhida(null); setForm(f => ({ ...f, numero_nf: e.target.value })); }} placeholder="Ex: 004821" />
           </div>
           <div className="form-group">
             <label className="acn-label">Data de Recebimento</label>

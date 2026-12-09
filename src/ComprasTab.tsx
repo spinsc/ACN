@@ -39,6 +39,7 @@ import { mdiClose, mdiPencilOutline, mdiUndoVariant, mdiCloseCircleOutline, mdiR
 import { ModalReceberPedido } from './LogisticaTab';
 import { type Entrega, type DataDeFornecedor, entregasDoPedido, lerEntregas, gravarEntregas, salvarDatasDasEntregas, dataMaisProxima, temEntrega, abertasDoPedido, dataBr as diaBr } from './ComprasEntregas';
 import { PrevisaoDoPedido, QuadroDeEntregas, ModalPrazoDeEntrega } from './ComprasEntregasView';
+import { ConferenciaDaNotaNoPedido } from './ComprasConferenciaTela';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 3 do plano de endereços): o pedido aberto na Mesa de Cotações tem endereço próprio
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
@@ -944,6 +945,8 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
           <QuadroDaSolicitacao p={p} canVerValor={canVerValor} currentUser={currentUser} mostrarSolicitante={false} podeEditarAnexos={podeEditarSolicitacao(p, currentUser)} />
           {entregasResumo.length > 1 && <QuadroDeEntregas pedido={p} linhas={linhasEntregas} coleta={ehColeta(p)} />}
           {entregasResumo.length > 1 && botaoDoPrazo && <div className="acn-acoes-linha quebra">{botaoDoPrazo}</div>}
+          {/* E7 (09/12/2026): a nota de entrada ligada a cada fornecedor e se o valor está dentro da tolerância (só avisa) */}
+          <ConferenciaDaNotaNoPedido pedidoId={p.id} status={p.status_compra ?? ''} currentUser={currentUser} verValores={!!canVerValor} />
           <div>
             <Linha k="Tipo" v={origemDaRequisicao(p).label} />
             <Linha k="Quantidade" v={p.quantidade} />

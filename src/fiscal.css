@@ -124,3 +124,13 @@ html body .acn-fcus-selos .acn-selo:not(#acn), html body .acn-fcus-avisos .acn-s
 .acn-fapl-historico { margin-top: 12px; }
 .acn-fapl-historico ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
 .acn-fapl-historico li { font-size: 12px; line-height: 1.4; }
+
+/* E7 (09/12/2026): a conferência nota × pedido. Poucas colunas e curtas, para a tabela caber inteira até 768 px sem esconder a coluna "Ações" atrás da rolagem. */
+.acn-fcnf-tabela .acn-fpro-desc { min-width: 110px; }
+.acn-fcnf-tabela .acn-fcnf-curta { white-space: normal; overflow-wrap: anywhere; min-width: 80px; }
+.acn-fcnf-tabela.acn-tab-cartoes .acn-fpro-desc, .acn-fcnf-tabela.acn-tab-cartoes .acn-fcnf-curta { min-width: 0; }
+.acn-fcnf-tabela .acn-fcad-acoes { flex-direction: column; align-items: flex-end; }
+/* E7: a linha de cada fornecedor no Resumo do pedido do Compras: texto à esquerda, botão à direita, quebrando em tela estreita. */
+.acn-fcnf-linha { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 6px 0; }
+.acn-fcnf-linha + .acn-fcnf-linha { border-top: 1px solid var(--acn-line); }
+.acn-fcnf-texto { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }

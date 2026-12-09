@@ -2105,6 +2105,30 @@ export type Database = {
         }
         Returns: any
       }
+      compras_conferencia: {
+        Args: { p_pedido_ids?: string[]; p_desde?: string }
+        Returns: any
+      }
+      compras_notas_candidatas: {
+        Args: { p_pedido_id: string; p_cotacao_id?: string }
+        Returns: any
+      }
+      compras_nota_ligar: {
+        Args: { p: Json }
+        Returns: any
+      }
+      compras_notas_ligar_sozinhas: {
+        Args: { p_pedido_ids?: string[]; p_desde?: string }
+        Returns: any
+      }
+      compras_tolerancia_ler: {
+        Args: Record<PropertyKey, never>
+        Returns: any
+      }
+      compras_tolerancia_gravar: {
+        Args: { p_pct: number; p_motivo: string }
+        Returns: any
+      }
     }
     Enums: {
       [_ in never]: never
