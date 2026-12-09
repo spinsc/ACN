@@ -3381,6 +3381,18 @@ export type Database = {
         Args: { p_item_ids: string[]; p_por_item?: number }
         Returns: any
       }
+      fiscal_custo_aplicar: {
+        Args: { p: Json }
+        Returns: any
+      }
+      fiscal_custo_aplicacoes_do_item: {
+        Args: { p_item_id: string; p_limite?: number }
+        Returns: any
+      }
+      fiscal_item_em_ops_com_nota: {
+        Args: { p_item_id: string }
+        Returns: number
+      }
       fiscal_entradas_cfops: {
         Args: Record<PropertyKey, never>
         Returns: any

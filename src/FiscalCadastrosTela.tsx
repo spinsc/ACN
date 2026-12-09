@@ -339,6 +339,8 @@ function PendenciasDosItens({ currentUser }: { currentUser: UsuarioLogado }) {
   const [aberto, setAberto] = useState<Livre | null>(null);
   const [aviso, setAviso] = useState<Aviso>(null);
   const [aplicando, setAplicando] = useState(false);
+  // E6: depois de aplicar uma nota ao cadastro, o bloco fiscal da janela lê de novo (a chave muda) e o NCM e o IPI da janela passam a ser os aplicados
+  const [versaoApl, setVersaoApl] = useState(0);
   const carregar = async () => { setCarregando(true); const r = await lerPendenciasDosItens(); setD({ ...r, lido: true }); setCarregando(false); };
   useEffect(() => { carregar(); }, []);
 
@@ -426,9 +428,10 @@ function PendenciasDosItens({ currentUser }: { currentUser: UsuarioLogado }) {
         <Janela titulo={`Dados fiscais — ${aberto.nome}`} onClose={() => { setAberto(null); carregar(); }} pequena
           rodape={<Botao onClick={() => { setAberto(null); carregar(); }}>Fechar</Botao>}>
           <p className="acn-fcad-dica">{[aberto.codigo, aberto.ncm ? `NCM ${formatarNcm(aberto.ncm)}` : 'sem NCM'].filter(Boolean).join(' · ')}. O NCM e o IPI (%) se corrigem no Cadastro de itens.</p>
-          <FiscalItemCampos itemId={aberto.id} ncm={aberto.ncm} ipiPct={aberto.ipi_pct} currentUser={currentUser} podeEditar={podeEditar} />
+          <FiscalItemCampos key={versaoApl} itemId={aberto.id} ncm={aberto.ncm} ipiPct={aberto.ipi_pct} currentUser={currentUser} podeEditar={podeEditar} />
           {/* esta lista não traz o custo do cadastro (só NCM e IPI): a peça mostra o histórico e a conferência de NCM, CEST e origem, sem comparar o custo */}
-          <CustoDasEntradasDoItem itemId={aberto.id} ncm={aberto.ncm} comparar={false} />
+          <CustoDasEntradasDoItem itemId={aberto.id} ncm={aberto.ncm} comparar={false} currentUser={currentUser}
+            aoAplicar={depois => { setVersaoApl(v => v + 1); setAberto(a => (a ? { ...a, ...(depois.ncm != null ? { ncm: depois.ncm } : {}), ...(depois.ipi_pct != null ? { ipi_pct: depois.ipi_pct } : {}) } : a)); }} />
         </Janela>
       )}
     </div>

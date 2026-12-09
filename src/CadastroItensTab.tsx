@@ -198,18 +198,29 @@ const Field = ({ label, flex = 1, children }: Livre) => (
 );
 
 function ItemModal({
-  item, onSave, onClose, categorias, currentUser,
+  item, onSave, onClose, categorias, currentUser, onAplicado,
 }: {
   item: Livre | null | undefined; onSave: (data: unknown) => void; onClose: () => void;
-  categorias: string[]; currentUser: UsuarioLogado;
+  categorias: string[]; currentUser: UsuarioLogado; onAplicado?: () => void;
 }) {
   const [form, setForm] = useState<any>({ ...ITEM_VAZIO, ...item });
   const [salvando, setSalvando] = useState(false);
   const [alterado, setAlterado] = useState(false);
+  // E6 (09/12/2026): depois de aplicar uma nota ao cadastro, o bloco fiscal da ficha lê de novo (a chave muda) e o custo, o IPI, o ST e o NCM da ficha passam a ser os aplicados, sem contar como alteração por salvar
+  const [versaoFiscal, setVersaoFiscal] = useState(0);
   const fundoRef = useRef(false);
   const isEdit = !!item?.id;
 
   const set = (k: string, v: unknown) => { setAlterado(true); setForm((p: Livre) => ({ ...p, [k]: v })); };
+  const aoAplicarNota = (depois: Record<string, unknown>) => {
+    setForm((p: Livre) => ({
+      ...p,
+      ...(depois.custo_unit != null ? { custo_unit: depois.custo_unit, ipi_pct: depois.ipi_pct, st_pct: depois.st_pct } : {}),
+      ...(depois.ncm != null ? { ncm: depois.ncm } : {}),
+    }));
+    setVersaoFiscal(v => v + 1);
+    onAplicado?.();
+  };
 
   // fechar sem salvar: com alteração pendente, pergunta antes de descartar
   const fechar = async () => {
@@ -550,9 +561,11 @@ function ItemModal({
             </Field>
           </Row>
           {/* Dados fiscais (26/11/2026, preparação do módulo fiscal): peça própria, grava em fiscal_itens com o botão dela; só no item já salvo. O NCM e o IPI vêm dos campos acima */}
-          <FiscalItemCampos itemId={isEdit ? item.id : null} ncm={form.ncm} ipiPct={form.ipi_pct} currentUser={currentUser} podeEditar={podeEditarCadastroFiscal(currentUser)} />
+          <FiscalItemCampos key={versaoFiscal} itemId={isEdit ? item.id : null} ncm={form.ncm} ipiPct={form.ipi_pct} currentUser={currentUser} podeEditar={podeEditarCadastroFiscal(currentUser)} />
           {/* Custo pelas notas de entrada (09/12/2026, E5): só consulta, lê sozinha e só aparece para quem é do Fiscal, Financeiro ou Compras e vê valores. Compara com o custo da unidade que vale para o preço */}
-          <CustoDasEntradasDoItem itemId={isEdit ? item.id : null} custoUnit={custoPorUnidade} ipiPct={form.ipi_pct} stPct={form.st_pct} moeda={form.moeda} ncm={form.ncm} />
+          <CustoDasEntradasDoItem itemId={isEdit ? item.id : null} custoUnit={custoPorUnidade} ipiPct={form.ipi_pct} stPct={form.st_pct} moeda={form.moeda} ncm={form.ncm}
+            currentUser={currentUser} aoAplicar={aoAplicarNota}
+            bloqueio={alterado ? 'A ficha tem alteração por salvar: salve ou descarte antes de aplicar uma nota ao cadastro (o que fosse aplicado agora seria desfeito ao salvar).' : ''} />
         </div>
 
         {/* Footer */}
@@ -1077,6 +1090,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
           onClose={() => setModal(null)}
           categorias={categorias}
           currentUser={currentUser}
+          onAplicado={carregar}
         />
       )}
     </div>

@@ -114,3 +114,13 @@ html body .acn-fcus-selos .acn-selo:not(#acn), html body .acn-fcus-avisos .acn-s
 .acn-fcus-2a { display: block; font-size: 11px; color: var(--acn-muted); }
 html body .acn-fcus-selos .acn-selo:not(#acn), html body .acn-fcus-avisos .acn-selo:not(#acn) { line-height: 1.35; padding-top: 3px; padding-bottom: 3px; }
 .acn-fcus-tabela.acn-tab-cartoes .acn-fcus-forn { min-width: 0; }
+
+/* ── E6 (09/12/2026): aplicar ao cadastro o custo e o dado fiscal da última nota ─────────────────────────────────────────────────────────────── */
+.acn-fcus-aplicar { margin-top: 8px; }
+.acn-fapl-tabela th, .acn-fapl-tabela td { vertical-align: top; }
+.acn-fapl-tabela td:first-child, .acn-fapl-tabela th:first-child { width: 32px; text-align: center; }
+.acn-fapl-motivo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-top: 10px; }
+.acn-fapl-motivo .acn-input { width: 100%; min-width: 0; box-sizing: border-box; }
+.acn-fapl-historico { margin-top: 12px; }
+.acn-fapl-historico ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.acn-fapl-historico li { font-size: 12px; line-height: 1.4; }

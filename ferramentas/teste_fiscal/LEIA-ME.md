@@ -52,6 +52,9 @@ node ferramentas/teste_fiscal/plantar_defeitos_entrada_fornecedor.cjs   # E2: 51
 node ferramentas/teste_fiscal/teste_custo.mjs                   # E5: 54 conferências do histórico de custo (preço líquido, IPI e ST por unidade nossa, variação por empresa, comparação com o cadastro, NCM/CEST/origem; dados inventados)
 node ferramentas/teste_fiscal/plantar_defeitos_custo.cjs        # E5: 54 defeitos plantados, todos pegos (servidor de desenvolvimento parado)
 node ferramentas/teste_fiscal/teste_custo_tela.cjs              # E5: navegador, 35 conferências (a seção na ficha do item e na janela dos Cadastros fiscais, vermelho acima de 30%, leitura recusada, quem não pode não recebe a seção, três larguras; nenhuma gravação)
+node ferramentas/teste_fiscal/teste_custo_aplicar.mjs          # E6: 45 conferências das regras de aplicar a última nota ao cadastro (o que dá para aplicar, a trava de 30% com motivo, quem pode o quê, o pedido e o "antes", erros do banco, aviso das OPs com nota)
+node ferramentas/teste_fiscal/plantar_defeitos_custo_aplicar.cjs   # E6: 76 defeitos plantados, todos pegos (servidor de desenvolvimento parado)
+node ferramentas/teste_fiscal/teste_custo_aplicar_tela.cjs      # E6: navegador (a janela Aplicar ao cadastro na ficha do item e nos Cadastros fiscais, Admin e Fiscal sem ser Admin, motivo acima de 30%, recusas do banco, ficha com alteração por salvar, três larguras; a única gravação simulada é a função de aplicar)
 ```
 
 O teste de navegador usa o mesmo preparo da seção 2 (servidor de desenvolvimento desta pasta, `BASE`, `NODE_PATH` com `puppeteer-core`). As tabelas novas estão vazias no banco, então a leitura delas é simulada; a tela só lê o banco ao montar, por isso o teste recarrega a página a cada mudança de modo simulado.

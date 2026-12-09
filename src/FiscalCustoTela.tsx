@@ -10,6 +10,10 @@ import { lerFiscalDosItens } from './FiscalDados';
 import { CODIGOS_DE_EMPRESA, rotuloDaEmpresa } from './Empresas';
 import { avisosFiscais, compararComOCadastro, custosDoItem, LIMITE_DA_DIFERENCA_PCT, resumoDasEntradas, situacaoDoAcesso, ultimaPorEmpresa, chaveDaLinha, type CustoDaEntrada } from './FiscalCusto';
 import { dataCurta } from './FiscalEntradaComum';
+import { ModalAplicarAoCadastro, podeAplicarAoCadastro } from './FiscalCustoAplicarTela';
+import { lerAplicacoesDoItem, type AplicacoesLidas } from './FiscalCustoAplicarDados';
+import { descreverAplicacao, LIMITE_QUE_PEDE_MOTIVO_PCT } from './FiscalCustoAplicar';
+import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import './fiscal.css';
 
@@ -19,30 +23,51 @@ const percentual = (v: number): string => `${v > 0 ? '+' : ''}${v.toLocaleString
 const LINHAS_A_VISTA = 8;
 
 /** `comparar` falso = quem hospeda a peça não sabe o custo do cadastro (a janela dos Cadastros fiscais só traz NCM e IPI): não se compara, em vez de dizer "cadastro sem custo". */
-export default function CustoDasEntradasDoItem({ itemId, custoUnit, ipiPct, stPct, moeda, ncm, comparar = true }: { itemId: string | null; custoUnit?: unknown; ipiPct?: unknown; stPct?: unknown; moeda?: unknown; ncm?: unknown; comparar?: boolean }) {
+/** E6 (09/12/2026): com `currentUser`, quem pode aplicar algo ao cadastro ganha o botão "Aplicar ao cadastro…" em cada cartão de última entrada. `aoAplicar` avisa quem hospeda a peça (a ficha do
+ *  item, a lista dos Cadastros fiscais) para ler de novo o que mostra; `bloqueio` desliga o botão e diz por quê (a ficha com alteração por salvar: aplicar por cima a faria perder o que foi aplicado). */
+export default function CustoDasEntradasDoItem({ itemId, custoUnit, ipiPct, stPct, moeda, ncm, comparar = true, currentUser, aoAplicar, bloqueio = '' }: {
+  itemId: string | null; custoUnit?: unknown; ipiPct?: unknown; stPct?: unknown; moeda?: unknown; ncm?: unknown; comparar?: boolean;
+  currentUser?: UsuarioLogado; aoAplicar?: (depois: Record<string, unknown>) => void; bloqueio?: string;
+}) {
   const [lido, setLido] = useState<CustoLido | null>(null);
   const [fiscal, setFiscal] = useState<Livre | null>(null);
   const [erroFiscal, setErroFiscal] = useState('');
+  const [aplicadas, setAplicadas] = useState<AplicacoesLidas | null>(null);
   const [carregando, setCarregando] = useState(!!itemId);
   const [todas, setTodas] = useState(false);
+  const [aplicando, setAplicando] = useState<CustoDaEntrada | null>(null);
+  const [aplicadoAgora, setAplicadoAgora] = useState('');
+  const podeAplicar = podeAplicarAoCadastro(currentUser);
+
+  const buscar = useCallback(async (id: string) => {
+    const [c, f, a] = await Promise.all([lerCustoDosItens([id]), lerFiscalDosItens([id]), lerAplicacoesDoItem(id)]);
+    return { c, f, a };
+  }, []);
 
   const ler = useCallback(async () => {
     if (!itemId) { setCarregando(false); return; }
     setCarregando(true);
-    const [c, f] = await Promise.all([lerCustoDosItens([itemId]), lerFiscalDosItens([itemId])]);
-    setLido(c); setFiscal(f.mapa.get(itemId) || null); setErroFiscal(f.erro); setCarregando(false);
-  }, [itemId]);
+    const { c, f, a } = await buscar(itemId);
+    setLido(c); setFiscal(f.mapa.get(itemId) || null); setErroFiscal(f.erro); setAplicadas(a); setCarregando(false);
+  }, [itemId, buscar]);
+
+  // depois de aplicar: lê de novo sem trocar a seção por "Carregando…" (a faixa verde e a janela da ficha ficam como estão)
+  const recarregar = useCallback(async () => {
+    if (!itemId) return;
+    const { c, f, a } = await buscar(itemId);
+    setLido(c); setFiscal(f.mapa.get(itemId) || null); setErroFiscal(f.erro); setAplicadas(a);
+  }, [itemId, buscar]);
 
   useEffect(() => {
     let vivo = true;
     if (!itemId) { setCarregando(false); return; }
-    setCarregando(true); setTodas(false);
-    Promise.all([lerCustoDosItens([itemId]), lerFiscalDosItens([itemId])]).then(([c, f]) => {
+    setCarregando(true); setTodas(false); setAplicadoAgora('');
+    buscar(itemId).then(({ c, f, a }) => {
       if (!vivo) return;
-      setLido(c); setFiscal(f.mapa.get(itemId) || null); setErroFiscal(f.erro); setCarregando(false);
+      setLido(c); setFiscal(f.mapa.get(itemId) || null); setErroFiscal(f.erro); setAplicadas(a); setCarregando(false);
     });
     return () => { vivo = false; };
-  }, [itemId]);
+  }, [itemId, buscar]);
 
   const custos = useMemo(() => (lido && itemId ? custosDoItem(lido.linhas, itemId) : { entradas: [], semCalculo: [] }), [lido, itemId]);
   const ultimas = useMemo(() => ultimaPorEmpresa(custos.entradas, CODIGOS_DE_EMPRESA), [custos]);
@@ -71,6 +96,9 @@ export default function CustoDasEntradasDoItem({ itemId, custoUnit, ipiPct, stPc
         {resumo && <Selo familia="info" ponto={false}>{resumo.entradas} {resumo.entradas === 1 ? 'entrada' : 'entradas'}</Selo>}
       </h3>
 
+      {aplicadoAgora && <Faixa tom="ok"><span data-testid="aplicar-resumo">{aplicadoAgora}</span></Faixa>}
+      {podeAplicar && bloqueio && custos.entradas.length > 0 && <p className="acn-fcad-dica" data-testid="aplicar-bloqueio">{bloqueio}</p>}
+
       {!custos.entradas.length && !custos.semCalculo.length && (
         <p className="acn-fcad-dica" data-testid="custo-vazio">Nenhuma nota de entrada está ligada a este item ainda. O custo aparece aqui quando o produto do fornecedor for ligado a ele (Fiscal, Compras ou Financeiro › Notas de entrada › Produtos).</p>
       )}
@@ -96,6 +124,11 @@ export default function CustoDasEntradasDoItem({ itemId, custoUnit, ipiPct, stPc
                     </Selo>
                   )}
                 </div>
+                {podeAplicar && (
+                  <div className="acn-fcus-aplicar">
+                    <Botao pequeno disabled={!!bloqueio} title={bloqueio || 'Escolher o que levar desta nota ao cadastro do item (nada é aplicado sozinho)'} data-testid={`aplicar-abrir-${empresa || 'sem'}`} onClick={() => { setAplicadoAgora(''); setAplicando(entrada); }}>Aplicar ao cadastro…</Botao>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -143,8 +176,29 @@ export default function CustoDasEntradasDoItem({ itemId, custoUnit, ipiPct, stPc
       {custos.entradas.length > 0 && (
         <p className="acn-fcad-dica">
           Custo bruto por unidade do nosso item: preço da nota − desconto + frete e outras despesas da linha, mais IPI e ST, dividido pelo fator da ligação do produto. Não abate crédito de ICMS, PIS e COFINS
-          (a confirmar com a contabilidade) e não inclui o frete do CT-e. Só consulta: o cadastro não é alterado por aqui.
+          (a confirmar com a contabilidade) e não inclui o frete do CT-e. {podeAplicar ? 'O cadastro só muda se você clicar em "Aplicar ao cadastro" e marcar o que quer: nada é aplicado sozinho.' : 'Só consulta: o cadastro não é alterado por aqui.'}
         </p>
+      )}
+
+      {aplicadas?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>Não foi possível ler o que já foi aplicado ao cadastro deste item ({aplicadas.erro}).</Faixa>}
+      {aplicadas && !aplicadas.erro && aplicadas.aplicacoes.length > 0 && (
+        <div className="acn-fapl-historico" data-testid="aplicar-historico">
+          <h4 className="acn-fcad-secao-tit">Já aplicado ao cadastro</h4>
+          <ul>
+            {aplicadas.aplicacoes.slice(0, 5).map(a => (
+              <li key={a.id}>
+                <strong>{new Date(a.aplicado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</strong> · {a.aplicado_por || 'pessoa não identificada'} · nota {a.numero ?? '—'}{a.empresa ? ` da ${rotuloDaEmpresa(a.empresa)}` : ''}{a.fornecedor ? ` (${a.fornecedor})` : ''}
+                {descreverAplicacao(a).map(l => <span key={l} className="acn-fcus-2a">{l}</span>)}
+                {a.diferenca_pct != null && Math.abs(a.diferenca_pct) > LIMITE_QUE_PEDE_MOTIVO_PCT && <span className="acn-fcus-2a">Diferença de {percentual(a.diferenca_pct)} · motivo: {a.motivo || '—'}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {aplicando && currentUser && (
+        <ModalAplicarAoCadastro itemId={itemId} entrada={aplicando} currentUser={currentUser} onClose={() => setAplicando(null)} onReler={ler}
+          onAplicado={(texto, depois) => { setAplicadoAgora(texto); recarregar(); aoAplicar?.(depois); }} />
       )}
     </div>
   );
