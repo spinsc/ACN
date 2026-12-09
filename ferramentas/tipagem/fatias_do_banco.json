@@ -28,6 +28,8 @@
       "fiscal_entradas_parcelas",
       "fiscal_entradas_arquivos",
       "fiscal_entradas_eventos",
+      "fiscal_entradas_veiculos",
+      "fiscal_entradas_tipos",
       "oples",
       "op_remessas",
       "clientes",
@@ -52,7 +54,9 @@
       "fiscal_entrada_fornecedor_desligar",
       "fiscal_regras_aprovar",
       "fiscal_regras_descartar",
-      "fiscal_regras_nova_versao"
+      "fiscal_regras_nova_versao",
+      "fiscal_entrada_classificar",
+      "fiscal_entradas_cfops"
     ],
     "retornos": {
       "fiscal_guardar": "any",
@@ -64,7 +68,9 @@
       "fiscal_entrada_so_pdf": "any",
       "fiscal_entrada_fornecedor_ligar": "any",
       "fiscal_entrada_fornecedor_desligar": "any",
-      "fiscal_regras_aprovar": "any"
+      "fiscal_regras_aprovar": "any",
+      "fiscal_entrada_classificar": "any",
+      "fiscal_entradas_cfops": "any"
     },
     "jsonComoAny": true
   },

@@ -72,9 +72,17 @@ const CADASTROS = [
   { id: 'c4', nome: 'Alfa Pecas Antiga', nome_norm: 'alfa pecas antiga', razao_social: null, cnpj_cpf: null, ativo: false, categorias: [] },
   { id: 'c5', nome: 'Epsilon Com CNPJ', nome_norm: 'epsilon com cnpj', razao_social: null, cnpj_cpf: '11222333000181', ativo: true, categorias: [] },
 ];
+// ── o tipo da nota (cena S16, 08/12/2026) ──
+let modoTipos = 'vazio';     // 'vazio' | 'cheio' | 'erro'
+let modoClassificar = 'ok';  // 'ok' | 'erro'
+const TIPO_EM = '2026-12-07T15:30:00.123456+00:00';
 const simular = (url) => {
   const ok = (body) => ({ status: 200, body });
-  if (/\/rest\/v1\/fiscal_emitentes\?/.test(url)) return ok([{ id: 'e1', codigo: 'ACN', razao_social: 'ACN', cnpj: ACN, crt: 3, ativo: true }, { id: 'e2', codigo: 'DETECH', razao_social: 'DETECH', cnpj: DETECH, crt: 1, ativo: true }]);
+  if (/\/rest\/v1\/fiscal_entradas_tipos\?/.test(url)) return modoTipos === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : ok(modoTipos === 'cheio' ? [{ chave: chaveDe(FORNECEDOR, 10), tipo: 'uso_consumo', detalhe: 'combustivel', itens: {}, cfop_planilha: '2101', origem: 'planilha', confirmado_em: TIPO_EM, confirmado_por_id: null }] : []);
+  if (/rpc\/fiscal_entradas_cfops/.test(url)) return ok({ [chaveDe(FORNECEDOR, 10)]: ['5901'], [chaveDe(FORNECEDOR, 11)]: ['5102'], [chaveDe(FORNECEDOR, 12)]: ['5102'] });
+  if (/\/rest\/v1\/fiscal_entradas_veiculos\?/.test(url)) return ok([{ chave: chaveDe(FORNECEDOR, 10), chassi: '9BWZZZ377VT004251' }]);
+  if (/\/rest\/v1\/oples\?.*chassi=not/.test(url)) return ok([{ id: 'o1', opl: 'A9999.2611', chassi: '9bwzzz377vt004251', status_geral: 'Em Producao' }, { id: 'o2', opl: 'A1111.2611', chassi: '9BWZZZ377VT004251', status_geral: 'Cancelado' }]);
+  if (/\/rest\/v1\/fiscal_emitentes\?/.test(url)) return ok([{ id: 'e1', codigo: 'ACN', razao_social: 'ACN', cnpj: ACN, crt: 3, ativo: true, uf: 'SC' }, { id: 'e2', codigo: 'DETECH', razao_social: 'DETECH', cnpj: DETECH, crt: 1, ativo: true, uf: 'SC' }]);
   if (/\/rest\/v1\/fiscal_ctes\?/.test(url)) return modoFretes === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : ok(modoFretes === 'cheia' ? FRETES : []);
   if (/\/rest\/v1\/fiscal_ctes_eventos\?/.test(url)) return ok(modoFretes === 'cheia' ? [{ chave: chaveCte(702), tp_evento: '110111', sequencia: 1, data_dia: '2026-11-23', texto: 'Emitido errado', cstat: '135' }] : []);
   if (/\/rest\/v1\/fiscal_ctes_valores\?/.test(url)) return ok(modoFretes === 'cheia' ? FRETES.map(f => ({ chave: f.chave, valor_prestacao: '235.61', valor_receber: '235.61', valor_icms: '28.27', valor_carga: '200.00' })) : []);
@@ -115,6 +123,7 @@ const respostaDaGravacao = (url, metodo, corpo) => {
     const f = JSON.parse(corpo || '{}');
     return { status: 200, body: { novos: (f.p_ctes || []).length, atualizados: 0, repetidos: 0, recusados: [], eventos_novos: (f.p_eventos || []).length, eventos_repetidos: 0, eventos_sem_cte: 0 } };
   }
+  if (/rpc\/fiscal_entrada_classificar/.test(url)) return modoClassificar === 'erro' ? { status: 400, body: { message: 'Outra pessoa mudou o tipo desta nota. Atualize a lista e confira.', code: 'LT002' } } : { status: 200, body: { gravadas: (JSON.parse(corpo || '{}').p_linhas || []).length, ignoradas: 0 } };
   if (!/rpc\/fiscal_entrada_guardar/.test(url)) return null;
   if (modoGravacao === 'erro') return { status: 400, body: { message: 'Sem permissão: só quem tem a aba Fiscal, Financeiro ou Compras guarda notas de entrada.', code: '42501' } };
   const c = JSON.parse(corpo || '{}');
@@ -125,7 +134,7 @@ const clicarTexto = (page, seletor, texto) => page.evaluate((s, t) => { const el
 const textoDaTela = (page) => page.evaluate(() => (document.querySelector('.acn-main') || document.body).innerText.replace(/\s+/g, ' ').trim());
 const semRolagemLateral = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const daLista = (t) => t.slice(Math.max(0, t.indexOf('Notas guardadas')), Math.max(0, t.indexOf('Notas guardadas')) + 700);
-const fiscais = (lista) => lista.filter(g => /fiscal_entrada/.test(g.url));
+const fiscais = (lista) => lista.filter(g => /fiscal_entrada/.test(g.url) && !/fiscal_entradas_cfops/.test(g.url));
 // A tela só lê o banco ao montar: mudar só o '#' não a remonta, então recarrega a página para valer o modo simulado de agora.
 const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page); await page.waitForFunction(() => /Notas guardadas/.test(document.body.innerText), { timeout: 25000 }); };
 
@@ -773,6 +782,118 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     await page.setViewport({ width: 1280, height: 900 });
     modoServicos = 'vazia';
 
+    // ═══ S16: o tipo da nota (08/12/2026): sugestão, confirmação, a planilha antiga e a OP do chassi ═══
+    const doTipo = (lista) => lista.filter(g => /rpc\/fiscal_entrada_classificar/.test(g.url));
+    const mandado = (lista) => doTipo(lista).flatMap(g => JSON.parse(g.corpo || '{}').p_linhas || []);
+    const k10 = chaveDe(FORNECEDOR, 10), k11 = chaveDe(FORNECEDOR, 11), k12 = chaveDe(FORNECEDOR, 12);
+    const linhaDaNota = (n) => page.evaluate((num) => { const r = [...document.querySelectorAll('.acn-main table tbody tr')].find(x => (x.innerText || '').trim().startsWith(num + ' / série')); return r ? r.innerText.replace(/\s+/g, ' ') : ''; }, String(n));
+    const abrirNota = async (n) => { await page.evaluate((num) => { const r = [...document.querySelectorAll('.acn-main table tbody tr')].find(x => (x.innerText || '').trim().startsWith(num + ' / série')); [...r.querySelectorAll('button')].find(b => (b.innerText || '').trim() === 'Abrir').click(); }, String(n)); await page.waitForSelector('.acn-fcad-box select[aria-label="Tipo da nota"], .acn-fcad-box .acn-fcad-resultado', { timeout: 10000 }); await page.waitForFunction(() => /Tipo da nota/.test(document.querySelector('.acn-fcad-box')?.innerText || '') && /Itens \(/.test(document.querySelector('.acn-fcad-box')?.innerText || ''), { timeout: 15000 }); await espera(400); };
+    const janela = () => page.evaluate(() => (document.querySelector('.acn-fcad-box')?.innerText || '').replace(/\s+/g, ' '));
+    const fecharJanela = () => page.evaluate(() => document.querySelector('.acn-fcad-box button[aria-label="Fechar"]')?.click());
+    const botao = (rotulo) => page.evaluate((r) => { const b = [...document.querySelectorAll('button')].find(x => (x.innerText || '').trim() === r); return b ? { existe: true, desligado: b.disabled } : { existe: false }; }, rotulo);
+    const abrirLista = async () => { await abrirAba(page); await page.waitForFunction(() => /ALFA PECAS INVENTADA/.test(document.body.innerText), { timeout: 20000 }); await espera(900); };
+    modoLista = 'cheia'; modoTipos = 'vazio'; ligacao = 'nenhuma'; ligacaoParcial = false;
+    const antesTipo = gravacoes.length;
+    await abrirLista();
+    t = await textoDaTela(page);
+    confere('S16: a lista ganha a coluna Tipo: a remessa já vem com sugestão, a outra "A classificar" e a cancelada sem nada', /Sugestão: Remessa de cliente/.test(await linhaDaNota(10)) && /A classificar/.test(await linhaDaNota(11)) && !/Sugestão|A classificar/.test(await linhaDaNota(12)), [await linhaDaNota(10), await linhaDaNota(11), await linhaDaNota(12)].join(' | '));
+    confere('S16: o quadro conta 2 a classificar, 1 com sugestão, e o botão fala em 1', /A classificar\s*2\s*1 com sugestão/.test(t) && (await botao('Confirmar sugestões (1)')).existe, t.slice(t.indexOf('Notas na lista'), t.indexOf('Notas na lista') + 250));
+    await abrirNota(10);
+    let jt = await janela();
+    confere('S16: a janela diz a sugestão e o porquê, o CFOP de entrada (2901, fornecedor de fora) e a OP do chassi', /Sugestão: Remessa de cliente/.test(jt) && /CFOP 5901/.test(jt) && /CFOP de entrada: 2901/.test(jt) && /OP A9999\.2611/.test(jt) && /9BWZZZ377VT004251/.test(jt) && !/OP A1111/.test(jt), jt.slice(0, 900));
+    confere('S16: só abrir não grava nada', doTipo(gravacoes.slice(antesTipo)).length === 0);
+    if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, 'tipo-janela.png') });
+    await clicarTexto(page, '.acn-fcad-box button', 'Confirmar o tipo');
+    await page.waitForFunction(() => /Tipo guardado\./.test(document.body.innerText), { timeout: 15000 }).catch(() => {});
+    let m = mandado(gravacoes.slice(antesTipo));
+    confere('S16: confirmar manda o tipo sugerido, como pessoa e sem classificação anterior', m.length === 1 && m[0].chave === k10 && m[0].tipo === 'remessa_cliente' && m[0].origem === 'pessoa' && m[0].antes === null && m[0].detalhe === null, JSON.stringify(m));
+    await fecharJanela();
+
+    // com uma classificação guardada
+    modoTipos = 'cheio';
+    await abrirLista();
+    confere('S16: a nota classificada mostra o tipo com o detalhe e o CFOP calculado (2556)', /Uso e consumo · Combustível/.test(await linhaDaNota(10)) && /CFOP 2556/.test(await linhaDaNota(10)), await linhaDaNota(10));
+    await abrirNota(10);
+    jt = await janela();
+    confere('S16: a janela diz que veio da planilha e mostra o CFOP que ela trazia, diferente do calculado', /veio da planilha em 07\/12\/2026/.test(jt) && /Na planilha o CFOP era 2101/.test(jt), jt.slice(0, 700));
+    confere('S16: sem mudar nada o "Salvar o tipo" fica desligado', (await botao('Salvar o tipo')).desligado === true);
+    await page.select('.acn-fcad-box select[aria-label="Tipo da nota"]', 'revenda');
+    await page.click('.acn-fcad-box input[type="checkbox"]');
+    await page.waitForSelector('.acn-fcad-box select[aria-label="Tipo do item 2"]', { timeout: 8000 });
+    await page.select('.acn-fcad-box select[aria-label="Tipo do item 2"]', 'ativo');
+    await espera(300);
+    confere('S16: com um item diferente o CFOP mostra os dois', /CFOP de entrada: 2102, 2551/.test(await janela()), (await janela()).slice(0, 900));
+    const antesMuda = gravacoes.length;
+    await clicarTexto(page, '.acn-fcad-box button', 'Salvar o tipo');
+    await page.waitForFunction(() => /Tipo guardado\./.test(document.body.innerText), { timeout: 15000 }).catch(() => {});
+    m = mandado(gravacoes.slice(antesMuda));
+    confere('S16: mudar leva o horário que a tela leu, o item diferente e tira o detalhe do uso e consumo', m.length === 1 && m[0].tipo === 'revenda' && m[0].detalhe === null && m[0].antes === TIPO_EM && m[0].itens?.['2']?.tipo === 'ativo', JSON.stringify(m));
+    modoClassificar = 'erro';
+    await page.select('.acn-fcad-box select[aria-label="Tipo da nota"]', 'industrializacao');
+    await clicarTexto(page, '.acn-fcad-box button', 'Salvar o tipo');
+    await page.waitForFunction(() => /Outra pessoa mudou/.test(document.body.innerText), { timeout: 15000 }).catch(() => {});
+    confere('S16: a recusa do banco aparece em vermelho, sem dizer que guardou', /Outra pessoa mudou o tipo desta nota/.test(await janela()) && !/Tipo guardado/.test(await janela()) && !!(await page.$('.acn-fcad-box .acn-faixa.tom-erro')), (await janela()).slice(0, 900));
+    modoClassificar = 'ok';
+    await fecharJanela();
+
+    // filtro
+    modoTipos = 'vazio';
+    await abrirLista();
+    await page.select('.acn-main select[aria-label="Tipo da nota"]', 'a_classificar');
+    await espera(500);
+    confere('S16: o filtro "A classificar" tira a cancelada', (await linhaDaNota(10)) !== '' && (await linhaDaNota(11)) !== '' && (await linhaDaNota(12)) === '');
+    await page.select('.acn-main select[aria-label="Tipo da nota"]', 'todos');
+
+    // confirmar em lote
+    const antesLoteT = gravacoes.length;
+    await clicarTexto(page, 'button', 'Confirmar sugestões (1)');
+    await page.waitForSelector('.acn-fcad-box input[aria-label="Confirmar a nota 10"]', { timeout: 10000 });
+    jt = await janela();
+    confere('S16: a janela das sugestões traz a nota marcada, com o CFOP e o porquê', await page.evaluate(() => document.querySelector('.acn-fcad-box input[aria-label="Confirmar a nota 10"]').checked) && /2901/.test(jt) && /Remessa para industrialização/.test(jt) && !/BETA ELETRICA/.test(jt), jt.slice(0, 600));
+    await page.click('.acn-fcad-box input[aria-label="Confirmar a nota 10"]');
+    await espera(200);
+    confere('S16: desmarcando, não há o que confirmar', (await botao('Confirmar 0 nota(s)')).desligado === true);
+    await page.click('.acn-fcad-box input[aria-label="Confirmar a nota 10"]');
+    await clicarTexto(page, '.acn-fcad-box button', 'Confirmar 1 nota(s)');
+    await page.waitForFunction(() => /Tipo guardado em 1 nota/.test(document.body.innerText) && !document.querySelector('.acn-fcad-box'), { timeout: 15000 }).catch(() => {});
+    m = mandado(gravacoes.slice(antesLoteT));
+    confere('S16: o lote manda só a marcada, e a janela fecha', m.length === 1 && m[0].chave === k10 && m[0].origem === 'pessoa' && !(await page.$('.acn-fcad-box')), JSON.stringify(m));
+
+    // a planilha antiga
+    const XL = require('xlsx');
+    const planilhaTipos = (nome, linhas) => { const p = path.join(pasta, nome); const wb = XL.utils.book_new(); XL.utils.book_append_sheet(wb, XL.utils.json_to_sheet(linhas), 'Documentos'); XL.writeFile(wb, p); return p; };
+    const lt = (chave, desc, cfop) => ({ 'TIPO NF': 2001, CFOP: cfop, 'DESCRIÇÃO TIPO NF': desc, ChaveAcesso: chave, NumeroDocumento: Number(chave.slice(25, 34)) });
+    const ptipos = planilhaTipos('tipos.xlsx', [lt(k10, 'INDUSTRIALIZAÇÃO', 2101), lt(k11, 'INDUSTRIALIZAÇÃO', '1556 / 1101'), lt(k12, 'REVENDA', 2102), lt(chaveDe(FORNECEDOR, 77), 'REVENDA', 2102)]);
+    const antesPlan = gravacoes.length;
+    await clicarTexto(page, 'button', 'Trazer da planilha');
+    await page.waitForSelector('input[type="file"][aria-label="Escolher a planilha de tipos"]', { timeout: 10000 });
+    await (await page.$('input[type="file"][aria-label="Escolher a planilha de tipos"]')).uploadFile(ptipos);
+    await page.waitForFunction(() => /Nota não guardada: 1/.test(document.body.innerText), { timeout: 20000 }).catch(() => {});
+    jt = await janela();
+    confere('S16: a planilha mostra o que é pronto, o que pede conferência e o que fica de fora', /Conferir: 1/.test(jt) && /Pronta: 1/.test(jt) && /Nota cancelada: 1/.test(jt) && /Nota não guardada: 1/.test(jt) && /A planilha traz dois CFOPs/.test(jt), jt.slice(0, 900));
+    confere('S16: a que pede conferência vem desmarcada e a pronta marcada', await page.evaluate(() => document.querySelector('.acn-fcad-box input[aria-label="Guardar a nota 10"]').checked && !document.querySelector('.acn-fcad-box input[aria-label="Guardar a nota 11"]').checked));
+    confere('S16: só ler a planilha não grava', doTipo(gravacoes.slice(antesPlan)).length === 0);
+    if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, 'tipo-planilha.png') });
+    await clicarTexto(page, '.acn-fcad-box button', 'Guardar o tipo de 1 nota(s)');
+    await page.waitForFunction(() => /pela planilha./.test(document.body.innerText) && !document.querySelector('.acn-fcad-box'), { timeout: 15000 }).catch(() => {});
+    m = mandado(gravacoes.slice(antesPlan));
+    confere('S16: vai só a pronta, como "planilha", com o CFOP dela', m.length === 1 && m[0].chave === k10 && m[0].origem === 'planilha' && m[0].tipo === 'industrializacao' && m[0].cfop_planilha === '2101', JSON.stringify(m));
+    await clicarTexto(page, 'button', 'Trazer da planilha');
+    await page.waitForSelector('input[type="file"][aria-label="Escolher a planilha de tipos"]', { timeout: 10000 });
+    await (await page.$('input[type="file"][aria-label="Escolher a planilha de tipos"]')).uploadFile(sat.outra);
+    await page.waitForFunction(() => /não é a planilha com a classificação/.test(document.body.innerText), { timeout: 20000 }).catch(() => {});
+    confere('S16: planilha de outra coisa é recusada com o motivo', /não é a planilha com a classificação/.test(await janela()) && !/Guardar o tipo de/.test(await janela()));
+    await fecharJanela();
+    await page.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await abrirLista();
+    confere('S16: em 390 px a lista com a coluna Tipo não ganha rolagem lateral', await semRolagemLateral(page));
+    await page.setViewport({ width: 1280, height: 900 });
+    modoTipos = 'erro';
+    await abrirLista();
+    t = await textoDaTela(page);
+    confere('S16: leitura recusada avisa em vermelho, não diz "a classificar" nem oferece gravar', /Não foi possível ler tudo sobre o tipo/.test(t) && /não lido/.test(await linhaDaNota(10)) && /A classificar\s*—/.test(t) && !(await botao('Trazer da planilha')).existe, t.slice(0, 800));
+    modoTipos = 'vazio';
+
     // ═══ S10: a visão "Conferir com o SAT" (04/12/2026): a planilha da Fazenda cruzada com os XMLs guardados ═══
     const abrirSat = async (comLista = true) => {
       await page.goto(BASE + '#/fiscal/entrada', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page);
@@ -905,6 +1026,7 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     await esperarSistema(compras.page);
     await compras.page.waitForFunction(() => /ALFA PECAS INVENTADA/.test(document.body.innerText), { timeout: 30000 });
     let t = await textoDaTela(compras.page);
+    confere('S15: o Compras vê a coluna Tipo com a sugestão, mas não confirma nem traz planilha', /Sugestão: Remessa de cliente/.test(t) && !/Confirmar sugestões/.test(t) && !/Trazer da planilha/.test(t), t.slice(0, 900));
     confere('S15: o Compras não tem a visão "Serviços (NFS-e)" nem lê as tabelas delas', !/Serviços \(NFS-e\)/.test(t) && !/notas de serviço \(NFS-e\)/.test(t) && lidosDoBanco.length === 0, t.slice(0, 300) + ' ' + lidosDoBanco.length);
     const NF = await import(require('url').pathToFileURL(path.join(__dirname, 'nfse_inventada.mjs')).href);
     const p = path.join(pasta, 'servico-compras.pdf'); fs.writeFileSync(p, NF.pdfDasLinhas(NF.folhaV2({ numero: 15 })));

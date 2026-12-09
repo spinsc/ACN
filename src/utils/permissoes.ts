@@ -246,6 +246,8 @@ export const podeLigarFornecedorDaNota = (usuarioAtual: UsuarioParcial): boolean
 // 08/12/2026, decisão do Matheus: nota de SERVIÇO é só do Fiscal e do Financeiro (muitas são de pessoas que prestam serviço como MEI: o nome e quanto recebem). O banco confere a mesma regra.
 export const podeLerNotasDeServico = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro']);
 export const podeLancarNotasDeServico = (usuarioAtual: UsuarioParcial): boolean => podeLerNotasDeServico(usuarioAtual) && podeVerValores(usuarioAtual);
+// 08/12/2026, decisão do Matheus: o TIPO da nota de entrada é confirmado e mudado só pelo Fiscal e pelo Financeiro (o Compras vê). O banco confere a mesma regra (`fiscal_entrada_classificar`).
+export const podeClassificarEntrada = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro']);
 
 export function podeEditarCadastroFiscal(usuarioAtual: UsuarioParcial): boolean {
   if (ehAdminOuGerente(usuarioAtual)) return true;

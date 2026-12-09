@@ -21,7 +21,7 @@ const dataCurta = (iso: string | null | undefined) => { const m = /^(\d{4})-(\d{
 const FAMILIA_DO_ESTADO: Record<EstadoNaConferencia, Familia> = { falta: 'erro', guardada: 'ok', cancelada_vale: 'erro', cancelada: 'neutro', outra: 'neutro' };
 
 /** Lê a primeira folha do arquivo como linhas com os títulos das colunas. A biblioteca de planilha só é baixada aqui, no clique (não entra no pacote de abertura). */
-async function lerLinhasDaPlanilha(arquivo: File): Promise<Record<string, unknown>[]> {
+export async function lerLinhasDaPlanilha(arquivo: File): Promise<Record<string, unknown>[]> {
   const XLSX = await import('xlsx');
   const csv = /\.csv$/i.test(arquivo.name);
   // no CSV a chave de 44 dígitos viraria número e perderia os últimos dígitos: `raw` mantém o texto

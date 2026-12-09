@@ -2,13 +2,13 @@
 // e o sistema as guarda (cabeçalho, itens, parcelas e o XML). Os arquivos são lidos neste computador e NADA vai ao banco enquanto a pessoa não clicar em "Guardar". Esta fatia não cria
 // fornecedor, não mexe em item nem em estoque e não gera título: é só o arquivo das notas recebidas, com a conferência (regras puras em FiscalEntrada.ts).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { mdiMagnify, mdiRefresh, mdiDownload, mdiContentCopy, mdiFileUploadOutline, mdiDeleteOutline, mdiArchiveArrowDownOutline } from '@mdi/js';
+import { mdiMagnify, mdiRefresh, mdiDownload, mdiContentCopy, mdiFileUploadOutline, mdiDeleteOutline, mdiArchiveArrowDownOutline, mdiCheck } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, Selo, Chips, hojeISO, type Familia, type Tom } from './Interface';
 import { baixarPlanilha } from './ExportarPlanilha';
 import { copiarTexto } from './CopiarTexto';
 import { mostrarAviso } from './Feedback';
-import { podeLancarEntradaDeNotas, podeVerValores, podeLerNotasDeServico, podeLancarNotasDeServico } from './utils/permissoes';
+import { podeLancarEntradaDeNotas, podeVerValores, podeLerNotasDeServico, podeLancarNotasDeServico, podeClassificarEntrada } from './utils/permissoes';
 import { formatarDocumento } from './ComprasFornecedores';
 import { lerEmitentes } from './FiscalDados';
 import { lerArquivoFiscal } from './FiscalXml';
@@ -38,6 +38,9 @@ import { LinkDeArquivo } from './ArquivoPrivadoTela';
 import { juntarServicos, conferirServico, empresaDoServico, type NfseLida } from './FiscalNfse';
 import { guardarServicos, anexarPdfsDeServico, lerServicosGuardados, type ServicosGuardados, type ArquivoDoServico } from './FiscalNfseDados';
 import { ServicosLidos, ListaDeServicos, type ServicoLido } from './FiscalNfseTela';
+import { TIPOS, montarHistorico, sugerirTipo, passaNoTipo, rotuloDaClassificacao, cfopsDaClassificacao, type Sugestao } from './FiscalTipo';
+import { lerTiposDasNotas, type TiposGuardados } from './FiscalTipoDados';
+import { SeloDoTipo, TipoDaNota, ConfirmarSugestoes, ImportarPlanilhaDeTipos } from './FiscalTipoTela';
 import './fiscal.css';
 
 const LIMITE_NA_TELA = 200;
@@ -49,7 +52,7 @@ const FAMILIA_DA_SITUACAO: Record<SituacaoDaEntrada, Familia> = { valida: 'ok', 
 type Lido = Livre & { tipo: string; xml: string };
 
 // ═══ A janela de uma nota guardada ═══════════════════════════════════════════════════════════
-function NotaDeEntradaModal({ nota, situacao, valor, verValores, fretes, quadroDoPdf, onClose }: { nota: Livre; situacao: SituacaoDaEntrada; valor: number | null | undefined; verValores: boolean; fretes: Livre[]; quadroDoPdf: React.ReactNode; onClose: () => void }) {
+function NotaDeEntradaModal({ nota, situacao, valor, verValores, fretes, quadroDoPdf, quadroDoTipo, onClose }: { nota: Livre; situacao: SituacaoDaEntrada; valor: number | null | undefined; verValores: boolean; fretes: Livre[]; quadroDoPdf: React.ReactNode; quadroDoTipo: (itens: Livre[]) => React.ReactNode; onClose: () => void }) {
   const [d, setD] = useState<Awaited<ReturnType<typeof lerDetalheDaEntrada>> | null>(null);
   const [xml, setXml] = useState<{ texto: string; erro: string }>({ texto: '', erro: '' });
   useEffect(() => {
@@ -82,6 +85,7 @@ function NotaDeEntradaModal({ nota, situacao, valor, verValores, fretes, quadroD
       </dl>
       <div><span className="acn-fcad-dica">Chave de acesso</span> <Botao pequeno variante="discreto" icone={mdiContentCopy} aria-label="Copiar a chave" onClick={copiar} />
         <div className="acn-fcad-chave">{nota.chave}</div></div>
+      {d && quadroDoTipo(d.itens)}
       {quadroDoPdf}
       {fretes.length > 0 && <div className="acn-fcad-resultado"><h3 className="acn-fcad-secao-tit">Frete desta nota</h3>
         {fretes.map(f => <div key={f.chave} className="acn-fcad-achado"><Selo familia={f.pago_por_nos ? 'ok' : 'neutro'} ponto={false}>CT-e {f.numero}</Selo><span>{f.emitente_nome || 'transportadora'} · {dataCurta(f.emissao_dia)} · {f.pago_por_nos ? 'pago por nós' : 'pago pelo outro lado'}</span></div>)}
@@ -145,6 +149,12 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   const verServicos = podeLerNotasDeServico(currentUser);
   const lancaServicos = podeLancarNotasDeServico(currentUser);
   const [servicos, setServicos] = useState<ServicosGuardados | null>(null);
+  // 08/12/2026: o tipo da nota (industrialização, revenda, uso e consumo…)
+  const classifica = podeClassificarEntrada(currentUser);
+  const [tipos, setTipos] = useState<TiposGuardados | null>(null);
+  const [filtroTipo, setFiltroTipo] = useState('todos');
+  const [janelaDoTipo, setJanelaDoTipo] = useState<'' | 'sugestoes' | 'planilha'>('');
+  const [avisoDoTipo, setAvisoDoTipo] = useState('');
 
   const [empresas, setEmpresas] = useState<EmpresaNossa[]>([]);
   const [erroEmpresas, setErroEmpresas] = useState('');
@@ -176,8 +186,8 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
 
   const carregar = async () => {
     setCarregando(true);
-    const [n, f, p] = await Promise.all([lerEntradasGuardadas(verValores), lerFretesGuardados(verValores), verValores ? lerPdfsGuardados() : Promise.resolve({ linhas: [], erro: '' })]);
-    setGuardadas(n); setFretes(f); setPdfsGuardados(p);
+    const [n, f, p, tp] = await Promise.all([lerEntradasGuardadas(verValores), lerFretesGuardados(verValores), verValores ? lerPdfsGuardados() : Promise.resolve({ linhas: [], erro: '' }), lerTiposDasNotas()]);
+    setGuardadas(n); setFretes(f); setPdfsGuardados(p); setTipos(tp);
     if (verServicos) setServicos(await lerServicosGuardados(verValores));
     setCarregando(false);
   };
@@ -422,7 +432,26 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   const canceladas = useMemo(() => chavesCanceladas((guardadas?.eventos || []) as { chave: string; tp_evento: string; cstat?: string | null }[]), [guardadas]);
   const empresasDaLista = useMemo(() => [...new Set((guardadas?.notas || []).map(n => n.empresa as string).filter(Boolean))].sort(), [guardadas]);
   const todas = (guardadas?.notas || []) as Livre[];
-  const filtradas = useMemo(() => filtrarEntradas(todas as never[], filtro, canceladas) as Livre[], [todas, filtro, canceladas]);
+  // sem ter lido as classificações não se sugere nem se conta "a classificar"
+  const tipoNaoLido = !tipos || !!tipos.erros.classificacoes;
+  const sugestoes = useMemo(() => {
+    const m = new Map<string, Sugestao>();
+    if (!tipos || tipos.erros.classificacoes || tipos.erros.cfops) return m;
+    const base = (guardadas?.notas || []) as unknown as { chave: string; emitente_cnpj: string; fin_nfe: string | null }[];
+    const historico = montarHistorico(base, tipos.classificacoes, tipos.cfops);
+    for (const n of base) {
+      if (tipos.classificacoes.has(n.chave) || canceladas.has(n.chave)) continue;
+      const s = sugerirTipo(n, tipos.cfops[n.chave] || [], historico);
+      if (s) m.set(n.chave, s);
+    }
+    return m;
+  }, [tipos, guardadas, canceladas]);
+  const filtradas = useMemo(() => (filtrarEntradas(todas as never[], filtro, canceladas) as Livre[]).filter(n => tipoNaoLido || passaNoTipo(n.chave, filtroTipo, tipos!.classificacoes, canceladas.has(n.chave))), [todas, filtro, canceladas, tipos, tipoNaoLido, filtroTipo]);
+  const aClassificar = tipoNaoLido ? [] : todas.filter(n => passaNoTipo(n.chave, 'a_classificar', tipos!.classificacoes, canceladas.has(n.chave)));
+  const paraConfirmar = filtradas.filter(n => sugestoes.has(n.chave)).map(n => ({ nota: n, sugestao: sugestoes.get(n.chave)! }));
+  // o aviso só aparece com a lista já relida (e a janela fecha junto)
+  const depoisDoTipo = async (texto: string) => { const lido = await lerTiposDasNotas(); setTipos(lido); setAvisoDoTipo(texto); };
+  const tipoNaPlanilha = (n: Livre) => { const c = tipos?.classificacoes.get(n.chave); return c ? [rotuloDaClassificacao(c, Number(n.qtd_itens) || 0), cfopsDaClassificacao(c, Number(n.qtd_itens) || 0, n.emitente_uf, tipos!.ufDaEmpresa[n.empresa]).join(', ')] : ['', '']; };
   const resumo = useMemo(() => resumoDasEntradas(filtradas as never[], canceladas, verValores && guardadas && !guardadas.erros.valores ? guardadas.valores : null), [filtradas, canceladas, verValores, guardadas]);
   const erros = guardadas ? Object.keys(guardadas.erros).map(k => ({ notas: 'as notas', eventos: 'os cancelamentos', valores: 'os valores' } as Record<string, string>)[k] || k) : [];
   const vazio = !carregando && guardadas && !guardadas.erros.notas && todas.length === 0;
@@ -431,9 +460,9 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   const exportar = async () => {
     await baixarPlanilha('Notas_de_entrada', [{
       nome: 'Notas', colunas: [{ rotulo: 'Número' }, { rotulo: 'Série' }, { rotulo: 'Emissão', largura: 12 }, { rotulo: 'Empresa' }, { rotulo: 'Fornecedor', largura: 34 }, { rotulo: 'CNPJ do fornecedor', largura: 18 },
-        ...(verValores ? [{ rotulo: 'Valor', formato: 'moeda' as const }, { rotulo: 'PDF' }] : []), { rotulo: 'Situação', largura: 14 }, { rotulo: 'Bloqueios', formato: 'inteiro' as const }, { rotulo: 'Alertas', formato: 'inteiro' as const }, { rotulo: 'Chave', largura: 46 }],
+        ...(verValores ? [{ rotulo: 'Valor', formato: 'moeda' as const }, { rotulo: 'PDF' }] : []), { rotulo: 'Tipo', largura: 28 }, { rotulo: 'CFOP de entrada', largura: 14 }, { rotulo: 'Situação', largura: 14 }, { rotulo: 'Bloqueios', formato: 'inteiro' as const }, { rotulo: 'Alertas', formato: 'inteiro' as const }, { rotulo: 'Chave', largura: 46 }],
       linhas: filtradas.map(n => [n.numero, n.serie ?? '', dataCurta(n.emissao_dia), n.empresa, n.emitente_nome || '', formatarDocumento(n.emitente_cnpj),
-        ...(verValores ? [guardadas?.valores.get(n.chave) ?? 0, pdfsPorChave.has(n.chave) ? 'sim' : 'não'] : []), ROTULO_DA_SITUACAO_DE_ENTRADA[situacaoDaEntrada(n as { chave: string; autorizada: boolean | null }, canceladas)], n.bloqueios, n.alertas, n.chave]),
+        ...(verValores ? [guardadas?.valores.get(n.chave) ?? 0, pdfsPorChave.has(n.chave) ? 'sim' : 'não'] : []), ...tipoNaPlanilha(n), ROTULO_DA_SITUACAO_DE_ENTRADA[situacaoDaEntrada(n as { chave: string; autorizada: boolean | null }, canceladas)], n.bloqueios, n.alertas, n.chave]),
     }]);
   };
 
@@ -556,6 +585,7 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
         <>
           <div className="acn-kpis">
             <div className="acn-kpi"><span className="rot">Notas na lista</span><span className="val acn-num">{carregando && !guardadas ? '…' : resumo.notas}</span><span className="sub">{resumo.canceladas} cancelada(s){verValores && !pdfsGuardados.erro ? ` · ${filtradas.filter(n => pdfsPorChave.has(n.chave)).length} com PDF` : ''}</span></div>
+            <div className="acn-kpi"><span className="rot"><i data-acn-familia="atencao" />A classificar</span><span className="val acn-num">{tipoNaoLido ? '—' : aClassificar.length}</span><span className="sub">{tipoNaoLido ? 'tipos não lidos' : `${aClassificar.filter(n => sugestoes.has(n.chave)).length} com sugestão`}</span></div>
             <div className="acn-kpi"><span className="rot"><i data-acn-familia="atencao" />Sem protocolo</span><span className="val acn-num">{resumo.semProtocolo}</span><span className="sub">o XML não trouxe a resposta da SEFAZ</span></div>
             <div className="acn-kpi"><span className="rot"><i data-acn-familia="erro" />Com bloqueio</span><span className="val acn-num">{resumo.comBloqueio}</span><span className="sub">quando foram guardadas</span></div>
             {verValores && <div className="acn-kpi"><span className="rot">Valor da lista</span><span className="val acn-num">{resumo.total == null ? '—' : dinheiro(resumo.total)}</span><span className="sub">{resumo.total == null ? 'valores não lidos' : `sem as canceladas${resumo.semValor ? `; ${resumo.semValor} sem valor` : ''}`}</span></div>}
@@ -563,18 +593,25 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
           <div className="acn-fcad-barra">
             <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" value={filtro.busca} onChange={e => set({ busca: e.target.value })} aria-label="Buscar nota" placeholder="Número, fornecedor, CNPJ, chave…" /></div>
             <select className="acn-input acn-select-mini" value={filtro.empresa} onChange={e => set({ empresa: e.target.value })} aria-label="Empresa"><option value="todas">Todas as empresas</option>{empresasDaLista.map(x => <option key={x}>{x}</option>)}</select>
+            <select className="acn-input acn-select-mini" value={filtroTipo} onChange={e => setFiltroTipo(e.target.value)} aria-label="Tipo da nota" disabled={tipoNaoLido}><option value="todos">Todos os tipos</option><option value="a_classificar">A classificar</option>{TIPOS.map(t => <option key={t.id} value={t.id}>{t.id === 'outra' ? 'Outra' : t.rotulo}</option>)}</select>
             <label className="acn-fcad-dica">De <input className="acn-input acn-select-mini" type="date" value={filtro.de} onChange={e => set({ de: e.target.value })} aria-label="Emitidas a partir de" /></label>
             <label className="acn-fcad-dica">até <input className="acn-input acn-select-mini" type="date" value={filtro.ate} onChange={e => set({ ate: e.target.value })} aria-label="Emitidas até" /></label>
             <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
             <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
+            {classifica && !tipoNaoLido && <>
+              <Botao pequeno variante="primario" icone={mdiCheck} disabled={carregando || !paraConfirmar.length} onClick={() => { setAvisoDoTipo(''); setJanelaDoTipo('sugestoes'); }}>Confirmar sugestões ({paraConfirmar.length})</Botao>
+              <Botao pequeno icone={mdiFileUploadOutline} disabled={carregando || !todas.length} onClick={() => { setAvisoDoTipo(''); setJanelaDoTipo('planilha'); }}>Trazer da planilha</Botao>
+            </>}
           </div>
+          {tipos && Object.keys(tipos.erros).length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler tudo sobre o tipo das notas ({Object.values(tipos.erros)[0]}). {tipoNaoLido ? 'A coluna Tipo não vale agora.' : 'As sugestões ou a ligação com a OP podem estar incompletas.'}</Faixa>}
+          {avisoDoTipo && <Faixa tom="ok">{avisoDoTipo}</Faixa>}
           <div className="acn-fcad-barra"><Chips rotulo="Situação" ativo={filtro.situacao} onChange={v => set({ situacao: v })} itens={[
             { id: 'todas', rotulo: 'Todas' }, { id: 'valida', rotulo: 'Válidas' }, { id: 'cancelada', rotulo: 'Canceladas' }, { id: 'sem_protocolo', rotulo: 'Sem protocolo' }, { id: 'so_pdf', rotulo: 'Só PDF' },
           ]} /></div>
           {filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as primeiras {LIMITE_NA_TELA} de {filtradas.length} notas. Use a busca ou os filtros; a planilha leva todas.</Faixa>}
           <div className="acn-rolagem">
             <table className="acn-tabela acn-densa">
-              <thead><tr><th>Nota</th><th>Emissão</th><th>Fornecedor</th><th>Empresa</th>{verValores && <th>Valor</th>}<th>Situação</th><th>Conferência</th><th>Ações</th></tr></thead>
+              <thead><tr><th>Nota</th><th>Emissão</th><th>Fornecedor</th><th>Empresa</th>{verValores && <th>Valor</th>}<th>Tipo</th><th>Situação</th><th>Conferência</th><th>Ações</th></tr></thead>
               <tbody>
                 {filtradas.slice(0, LIMITE_NA_TELA).map(n => {
                   const sit = situacaoDaEntrada(n as never, canceladas);
@@ -586,13 +623,14 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
                         {n.fornecedor_id ? <div className="acn-fraco">Cadastro: {nomeDoCadastro.get(n.fornecedor_id) || (erroCadastros ? '—' : 'não encontrado')}</div> : !erroCadastros && <div className="acn-fraco">Sem cadastro ligado</div>}</td>
                       <td>{n.empresa}</td>
                       {verValores && <td className="acn-fcad-num">{guardadas?.erros.valores ? '—' : dinheiro(guardadas?.valores.get(n.chave))}</td>}
+                      <td><SeloDoTipo nota={n} classificacao={tipos?.classificacoes.get(n.chave)} sugestao={sugestoes.get(n.chave) || null} cancelada={canceladas.has(n.chave)} naoLido={tipoNaoLido} ufNossa={tipos?.ufDaEmpresa[n.empresa] || ''} /></td>
                       <td><Selo familia={FAMILIA_DA_SITUACAO[sit]} ponto={false}>{ROTULO_DA_SITUACAO_DE_ENTRADA[sit]}</Selo></td>
                       <td>{n.bloqueios > 0 ? <Selo familia="erro" ponto={false}>{n.bloqueios} bloqueio(s)</Selo> : n.alertas > 0 ? <Selo familia="atencao" ponto={false}>{n.alertas} alerta(s)</Selo> : <Selo familia="ok" ponto={false}>Nenhum achado</Selo>}</td>
                       <td><div className="acn-fcad-acoes"><Botao pequeno onClick={() => setAberta(n)}>Abrir</Botao>{pdfsPorChave.get(n.chave)?.[0] && <LinkDeArquivo valor={pdfsPorChave.get(n.chave)![0].arquivo} semBaixar>PDF</LinkDeArquivo>}</div></td>
                     </tr>
                   );
                 })}
-                {!filtradas.length && !carregando && <tr><td colSpan={verValores ? 8 : 7} className="acn-centro acn-fraco">Nenhuma nota com esse filtro.</td></tr>}
+                {!filtradas.length && !carregando && <tr><td colSpan={verValores ? 9 : 8} className="acn-centro acn-fraco">Nenhuma nota com esse filtro.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -603,7 +641,12 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
       </>
       )}
       {registrando && <RegistrarSoPdfModal doc={registrando} nomeSugerido={nomeSugerido(registrando.cnpj)} onClose={() => setRegistrando(null)} onRegistrar={registrar} />}
-      {aberta && <NotaDeEntradaModal nota={aberta} quadroDoPdf={quadroDoPdf(aberta.chave)} fretes={((fretes?.ctes || []) as Livre[]).filter(f => (f.nfe_chaves || []).includes(aberta.chave))} situacao={situacaoDaEntrada(aberta as never, canceladas)} valor={guardadas?.valores.get(aberta.chave)} verValores={verValores && !guardadas?.erros.valores} onClose={() => setAberta(null)} />}
+      {janelaDoTipo === 'sugestoes' && tipos && <ConfirmarSugestoes linhas={paraConfirmar} ufDaEmpresa={tipos.ufDaEmpresa} currentUser={currentUser} onClose={() => setJanelaDoTipo('')} onGravou={depoisDoTipo} />}
+      {janelaDoTipo === 'planilha' && tipos && <ImportarPlanilhaDeTipos notas={todas} canceladas={canceladas} classificacoes={tipos.classificacoes} currentUser={currentUser} onClose={() => setJanelaDoTipo('')} onGravou={depoisDoTipo} />}
+      {aberta && <NotaDeEntradaModal nota={aberta} quadroDoPdf={quadroDoPdf(aberta.chave)}
+        quadroDoTipo={itens => <TipoDaNota key={aberta.chave} nota={aberta} itens={itens} classificacao={tipos?.classificacoes.get(aberta.chave)} sugestao={sugestoes.get(aberta.chave) || null} chassis={tipos?.chassis.get(aberta.chave) || []} ops={tipos?.ops || []}
+          ufNossa={tipos?.ufDaEmpresa[aberta.empresa] || ''} erro={tipos?.erros.classificacoes || ''} podeClassificar={classifica && !tipoNaoLido && !canceladas.has(aberta.chave)} currentUser={currentUser} onGravou={async () => { setTipos(await lerTiposDasNotas()); }} />}
+        fretes={((fretes?.ctes || []) as Livre[]).filter(f => (f.nfe_chaves || []).includes(aberta.chave))} situacao={situacaoDaEntrada(aberta as never, canceladas)} valor={guardadas?.valores.get(aberta.chave)} verValores={verValores && !guardadas?.erros.valores} onClose={() => setAberta(null)} />}
     </div>
   );
 }

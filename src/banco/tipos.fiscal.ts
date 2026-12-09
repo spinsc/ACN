@@ -16,6 +16,54 @@ export type Database = {
   }
   public: {
     Tables: {
+      fiscal_entradas_tipos: {
+        Row: {
+          cfop_planilha: string | null
+          chave: string
+          confirmado_em: string
+          confirmado_por_id: string | null
+          detalhe: string | null
+          itens: Json
+          origem: string
+          tipo: string
+        }
+        Insert: {
+          cfop_planilha?: string | null
+          chave: string
+          confirmado_em?: string
+          confirmado_por_id?: string | null
+          detalhe?: string | null
+          itens?: Json
+          origem: string
+          tipo: string
+        }
+        Update: {
+          cfop_planilha?: string | null
+          chave?: string
+          confirmado_em?: string
+          confirmado_por_id?: string | null
+          detalhe?: string | null
+          itens?: Json
+          origem?: string
+          tipo?: string
+        }
+        Relationships: []
+      }
+      fiscal_entradas_veiculos: {
+        Row: {
+          chassi: string
+          chave: string
+        }
+        Insert: {
+          chassi: string
+          chave: string
+        }
+        Update: {
+          chassi?: string
+          chave?: string
+        }
+        Relationships: []
+      }
       fiscal_servicos: {
         Row: {
           arquivo: string | null
@@ -3273,6 +3321,14 @@ export type Database = {
       }
       fiscal_servico_pdf_anexar: {
         Args: { p: Json }
+        Returns: any
+      }
+      fiscal_entrada_classificar: {
+        Args: { p_linhas: Json }
+        Returns: any
+      }
+      fiscal_entradas_cfops: {
+        Args: Record<PropertyKey, never>
         Returns: any
       }
       fiscal_cte_guardar: {
