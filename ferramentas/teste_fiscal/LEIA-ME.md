@@ -98,3 +98,15 @@ node ferramentas/teste_fiscal/plantar_defeitos_entrada_sat.cjs    # 65 defeitos 
 ```
 
 No navegador é a cena S10 do `teste_entrada_tela.cjs` (planilhas inventadas, geradas na hora com os títulos de coluna do arquivo do SAT) e uma conferência a mais na S7 (quem não vê valores).
+
+## 4. De-para do produto das notas de entrada (E4, 09/12/2026)
+
+```powershell
+node ferramentas/teste_fiscal/teste_produto.mjs                # 43 conferências das regras (src/FiscalProduto.ts), só produtos e itens inventados
+node ferramentas/teste_fiscal/plantar_defeitos_produto.cjs     # estraga a regra de 40 jeitos, um de cada vez, e confere que o teste acima pega todos
+$env:NODE_PATH = "<pasta>
+ode_modules"; $env:BASE = "http://localhost:<porta>/ACN/"
+node ferramentas/teste_fiscal/teste_produto_tela.cjs           # 48 conferências no navegador, em seis larguras; FOTOS=<pasta> guarda as fotos
+```
+
+O teste de navegador simula a leitura (`fiscal_produtos_das_notas`, o cadastro de itens e as ligações) e só confere o que SERIA gravado em `fiscal_produto_ligar`. O teste do banco é `supabase/sql/fiscal_produtos_fornecedor_teste.sql` (24 conferências, tudo desfeito).

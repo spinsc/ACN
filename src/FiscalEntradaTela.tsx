@@ -41,6 +41,9 @@ import { ServicosLidos, ListaDeServicos, type ServicoLido } from './FiscalNfseTe
 import { TIPOS, montarHistorico, sugerirTipo, passaNoTipo, rotuloDaClassificacao, cfopsDaClassificacao, type Sugestao } from './FiscalTipo';
 import { lerTiposDasNotas, type TiposGuardados } from './FiscalTipoDados';
 import { SeloDoTipo, TipoDaNota, ConfirmarSugestoes, ImportarPlanilhaDeTipos } from './FiscalTipoTela';
+import { ProdutosDasNotas } from './FiscalProdutoTela';
+import { lerLigacoesDoFornecedor, type NossoItemDaNota } from './FiscalProdutoDados';
+import { fraseDoFator } from './FiscalProduto';
 import './fiscal.css';
 
 const LIMITE_NA_TELA = 200;
@@ -55,11 +58,22 @@ type Lido = Livre & { tipo: string; xml: string };
 function NotaDeEntradaModal({ nota, situacao, valor, verValores, fretes, quadroDoPdf, quadroDoTipo, onClose }: { nota: Livre; situacao: SituacaoDaEntrada; valor: number | null | undefined; verValores: boolean; fretes: Livre[]; quadroDoPdf: React.ReactNode; quadroDoTipo: (itens: Livre[]) => React.ReactNode; onClose: () => void }) {
   const [d, setD] = useState<Awaited<ReturnType<typeof lerDetalheDaEntrada>> | null>(null);
   const [xml, setXml] = useState<{ texto: string; erro: string }>({ texto: '', erro: '' });
+  // E4 (09/12/2026): a que item nosso cada produto desta nota está ligado
+  const [nossos, setNossos] = useState<{ porProduto: Map<string, NossoItemDaNota>; erro: string } | null>(null);
   useEffect(() => {
     let vivo = true;
     lerDetalheDaEntrada(nota.chave, verValores).then(r => { if (vivo) setD(r); });
+    lerLigacoesDoFornecedor(nota.emitente_cnpj).then(r => { if (vivo) setNossos(r); });
     return () => { vivo = false; };
-  }, [nota.chave, verValores]);
+  }, [nota.chave, nota.emitente_cnpj, verValores]);
+  const nossoItem = (i: Livre) => {
+    if (!nossos) return '…';
+    if (nossos.erro) return 'não lido';
+    const n = nossos.porProduto.get(`${String(i.codigo || '').trim()}|${String(i.unidade || '').trim().toUpperCase()}`);
+    if (!n) return <span className="acn-fraco">sem ligação</span>;
+    if (n.situacao === 'nao_e_item') return <span className="acn-fraco">não é item nosso</span>;
+    return <>{n.codigo || '?'} — {n.nome || 'item que não existe mais'}<div className="acn-fraco">{fraseDoFator(String(i.unidade || '').trim().toUpperCase(), n.fator, n.unidade)}</div></>;
+  };
   const baixar = async () => {
     const r = xml.texto ? { xml: xml.texto, erro: '' } : await lerXmlDaEntrada(nota.chave);
     if (r.erro) { setXml({ texto: '', erro: r.erro }); return; }
@@ -102,19 +116,19 @@ function NotaDeEntradaModal({ nota, situacao, valor, verValores, fretes, quadroD
           <div className="acn-fcad-resultado"><h3 className="acn-fcad-secao-tit">Itens ({d.itens.length})</h3>
             <div className="acn-rolagem">
               <table className="acn-tabela acn-densa">
-                <thead><tr><th>#</th><th>Código do fornecedor</th><th>Descrição</th><th>NCM</th><th>Un.</th><th>Qtd.</th>{verValores && <><th>Valor unit.</th><th>Total</th></>}</tr></thead>
+                <thead><tr><th>#</th><th>Código do fornecedor</th><th>Descrição</th><th>Nosso item</th><th>NCM</th><th>Un.</th><th>Qtd.</th>{verValores && <><th>Valor unit.</th><th>Total</th></>}</tr></thead>
                 <tbody>
                   {d.itens.map((i: Livre) => {
                     const p = d.precos.get(i.n);
                     return (
                       <tr key={i.n}>
-                        <td className="acn-fcad-num">{i.n}</td><td className="acn-fcad-num">{i.codigo || '—'}</td><td>{i.descricao || '—'}</td><td className="acn-fcad-num">{i.ncm || '—'}</td>
+                        <td className="acn-fcad-num">{i.n}</td><td className="acn-fcad-num">{i.codigo || '—'}</td><td>{i.descricao || '—'}</td><td>{nossoItem(i)}</td><td className="acn-fcad-num">{i.ncm || '—'}</td>
                         <td>{i.unidade || '—'}</td><td className="acn-fcad-num">{quantidade(i.quantidade)}</td>
                         {verValores && <><td className="acn-fcad-num">{p ? dinheiro(Number(p.valor_unitario)) : '—'}</td><td className="acn-fcad-num">{p ? dinheiro(p.valor_total == null ? null : Number(p.valor_total)) : '—'}</td></>}
                       </tr>
                     );
                   })}
-                  {!d.itens.length && !d.erros.itens && <tr><td colSpan={verValores ? 8 : 6} className="acn-centro acn-fraco">A nota não tem itens.</td></tr>}
+                  {!d.itens.length && !d.erros.itens && <tr><td colSpan={verValores ? 9 : 7} className="acn-centro acn-fraco">A nota não tem itens.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -179,7 +193,8 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   // E2 (03/12/2026): a tela tem duas visões, as notas e os fornecedores delas (ligados ao cadastro do Compras)
   // 04/12/2026: a terceira visão cruza as notas guardadas com a planilha que o SAT gera (o que está na Fazenda e ainda não tem XML)
   // 08/12/2026: a quarta visão são os fretes (CT-e); os XMLs deles são soltos na mesma área das notas
-  const [visao, setVisao] = useState<'notas' | 'ctes' | 'servicos' | 'fornecedores' | 'sat'>('notas');
+  // 09/12/2026 (E4): "Produtos" liga o que as notas trazem ao nosso cadastro de itens
+  const [visao, setVisao] = useState<'notas' | 'ctes' | 'servicos' | 'fornecedores' | 'produtos' | 'sat'>('notas');
   const [fretes, setFretes] = useState<FretesGuardados | null>(null);
   const [cadastros, setCadastros] = useState<FornecedorCompras[]>([]);
   const [erroCadastros, setErroCadastros] = useState<string | null>(null);
@@ -473,17 +488,20 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
         : <>Você pode consultar as notas guardadas. Carregar XML é só de quem tem a aba Fiscal, Financeiro ou Compras e vê valores (o XML traz os valores).</>}</div>
       {erroEmpresas && <Faixa tom="erro">Não foi possível ler as empresas cadastradas ({erroEmpresas}). Sem elas a tela não sabe se a nota é nossa: não é possível guardar agora.</Faixa>}
       <div className="acn-fcad-barra">
-        <Chips rotulo="O que ver" ativo={visao} onChange={v => setVisao(v as 'notas' | 'ctes' | 'servicos' | 'fornecedores' | 'sat')} itens={[
+        <Chips rotulo="O que ver" ativo={visao} onChange={v => setVisao(v as 'notas' | 'ctes' | 'servicos' | 'fornecedores' | 'produtos' | 'sat')} itens={[
           { id: 'notas', rotulo: 'Notas' },
           { id: 'ctes', rotulo: 'Fretes (CT-e)', titulo: 'Conhecimentos de frete das transportadoras guardados' },
           ...(verServicos ? [{ id: 'servicos', rotulo: 'Serviços (NFS-e)', titulo: 'Notas de serviço que a empresa tomou. Só o Fiscal e o Financeiro veem' }] : []),
           { id: 'fornecedores', rotulo: 'Fornecedores', contagem: guardadas && !guardadas.erros.notas && fornecedoresSemLigacao > 0 ? fornecedoresSemLigacao : null, titulo: 'Fornecedores das notas e o cadastro do Compras a que cada um está ligado' },
+          { id: 'produtos', rotulo: 'Produtos', titulo: 'Produtos das notas e o item do nosso cadastro a que cada um está ligado' },
           { id: 'sat', rotulo: 'Conferir com o SAT', titulo: 'Cruza a planilha de notas que o SAT gera com os XMLs guardados: mostra o que está na Fazenda e ainda não tem XML' },
         ]} />
       </div>
       {visao === 'sat' ? (
         <ConferenciaComOSat notasGuardadas={(guardadas?.notas || []).filter(n => !n.so_pdf) as unknown as NotaGuardada[]} erroDasGuardadas={!!guardadas?.erros.notas || !!guardadas?.erros.eventos} carregando={carregando || !guardadas}
           canceladas={canceladas} valores={verValores && guardadas && !guardadas.erros.valores ? guardadas.valores : null} empresas={empresas} verValores={verValores} onTentarDeNovo={carregar} />
+      ) : visao === 'produtos' ? (
+        <ProdutosDasNotas currentUser={currentUser} verValores={verValores} />
       ) : visao === 'fornecedores' ? (
         <FornecedoresDasNotas currentUser={currentUser} notas={guardadas?.notas || []} cadastros={cadastros} erroCadastros={erroCadastros} carregando={carregando}
           onMudou={async () => { await Promise.all([carregar(), carregarCadastros()]); }} />

@@ -248,6 +248,8 @@ export const podeLerNotasDeServico = (usuarioAtual: UsuarioParcial): boolean => 
 export const podeLancarNotasDeServico = (usuarioAtual: UsuarioParcial): boolean => podeLerNotasDeServico(usuarioAtual) && podeVerValores(usuarioAtual);
 // 08/12/2026, decisão do Matheus: o TIPO da nota de entrada é confirmado e mudado só pelo Fiscal e pelo Financeiro (o Compras vê). O banco confere a mesma regra (`fiscal_entrada_classificar`).
 export const podeClassificarEntrada = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro']);
+/** E4 (09/12/2026): ligar o produto de uma nota de entrada ao item do nosso cadastro. Os mesmos que ligam o fornecedor; o banco confere (`fiscal_produto_ligar`). */
+export const podeLigarProdutoDaNota = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras']);
 
 export function podeEditarCadastroFiscal(usuarioAtual: UsuarioParcial): boolean {
   if (ehAdminOuGerente(usuarioAtual)) return true;

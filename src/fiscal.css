@@ -89,3 +89,12 @@ html body .modal-box.acn-modal-cadastro.acn-fcad-box-p { width: min(520px, 95vw)
 /* tipo da nota de entrada (08/12/2026): os campos lado a lado, à esquerda, no tamanho deles */
 .acn-fcad-tipo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 html body .acn-fcad-tipo select.acn-input { width: auto; min-width: 0; max-width: 100%; height: 32px; box-sizing: border-box; }
+
+/* Produtos das notas de entrada (de-para, 09/12/2026) */
+.acn-fpro-forn td { background: var(--acn-surface-2); border-top: 2px solid var(--acn-line); }
+.acn-fpro-tabela .acn-fpro-desc { min-width: 160px; white-space: normal; overflow-wrap: anywhere; }
+.acn-fpro-tabela.acn-tab-cartoes .acn-fpro-desc { min-width: 0; }
+/* os dois botões um embaixo do outro: lado a lado, em tablet, a coluna "Ações" (fixa) cobria o nosso item e a situação */
+.acn-fpro-tabela .acn-fcad-acoes { flex-direction: column; align-items: flex-end; }
+.acn-fpro-fator { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 13px; max-width: 420px; }
+.acn-fpro-fator .acn-input { width: 100%; min-width: 0; box-sizing: border-box; }

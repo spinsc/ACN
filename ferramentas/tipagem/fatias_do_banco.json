@@ -30,6 +30,7 @@
       "fiscal_entradas_eventos",
       "fiscal_entradas_veiculos",
       "fiscal_entradas_tipos",
+      "fiscal_produtos_fornecedor",
       "oples",
       "op_remessas",
       "clientes",
@@ -56,7 +57,9 @@
       "fiscal_regras_descartar",
       "fiscal_regras_nova_versao",
       "fiscal_entrada_classificar",
-      "fiscal_entradas_cfops"
+      "fiscal_entradas_cfops",
+      "fiscal_produtos_das_notas",
+      "fiscal_produto_ligar"
     ],
     "retornos": {
       "fiscal_guardar": "any",

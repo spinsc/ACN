@@ -49,6 +49,48 @@ export type Database = {
         }
         Relationships: []
       }
+      fiscal_produtos_fornecedor: {
+        Row: {
+          codigo: string
+          descricao: string | null
+          emitente_cnpj: string
+          fator: number | null
+          historico: Json
+          id: string
+          item_id: string | null
+          ligado_em: string
+          ligado_por_id: string | null
+          situacao: string
+          unidade: string
+        }
+        Insert: {
+          codigo: string
+          descricao?: string | null
+          emitente_cnpj: string
+          fator?: number | null
+          historico?: Json
+          id?: string
+          item_id?: string | null
+          ligado_em?: string
+          ligado_por_id?: string | null
+          situacao: string
+          unidade?: string
+        }
+        Update: {
+          codigo?: string
+          descricao?: string | null
+          emitente_cnpj?: string
+          fator?: number | null
+          historico?: Json
+          id?: string
+          item_id?: string | null
+          ligado_em?: string
+          ligado_por_id?: string | null
+          situacao?: string
+          unidade?: string
+        }
+        Relationships: []
+      }
       fiscal_entradas_veiculos: {
         Row: {
           chassi: string
@@ -3325,6 +3367,14 @@ export type Database = {
       }
       fiscal_entrada_classificar: {
         Args: { p_linhas: Json }
+        Returns: any
+      }
+      fiscal_produto_ligar: {
+        Args: { p: Json }
+        Returns: any
+      }
+      fiscal_produtos_das_notas: {
+        Args: Record<PropertyKey, never>
         Returns: any
       }
       fiscal_entradas_cfops: {
