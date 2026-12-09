@@ -50,6 +50,10 @@ const danfeDe = (numero, extra = '') => pdfDe(['DANFE Documento Auxiliar da Nota
 let pdfsSimulados = [];         // as linhas de fiscal_entradas_pdfs
 let modoSoPdf = 'ok';           // 'ok' | 'erro'
 
+// ── notas de serviço inventadas (cena S14, 08/12/2026) ──
+let modoServicos = 'vazia';        // 'vazia' | 'cheia' | 'erro'
+let SERVICOS = [], VALORES_SERVICO = [], ARQUIVOS_SERVICO = [];
+
 // ── o banco SIMULADO ──
 let modoLista = 'vazia';        // 'vazia' | 'cheia' | 'erro'
 let modoGravacao = 'ok';        // 'ok' | 'erro'
@@ -75,6 +79,9 @@ const simular = (url) => {
   if (/\/rest\/v1\/fiscal_ctes_eventos\?/.test(url)) return ok(modoFretes === 'cheia' ? [{ chave: chaveCte(702), tp_evento: '110111', sequencia: 1, data_dia: '2026-11-23', texto: 'Emitido errado', cstat: '135' }] : []);
   if (/\/rest\/v1\/fiscal_ctes_valores\?/.test(url)) return ok(modoFretes === 'cheia' ? FRETES.map(f => ({ chave: f.chave, valor_prestacao: '235.61', valor_receber: '235.61', valor_icms: '28.27', valor_carga: '200.00' })) : []);
   if (/\/rest\/v1\/fiscal_entradas_pdfs\?/.test(url)) return ok(pdfsSimulados);
+  if (/\/rest\/v1\/fiscal_servicos\?/.test(url)) return modoServicos === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : ok(modoServicos === 'cheia' ? SERVICOS : []);
+  if (/\/rest\/v1\/fiscal_servicos_valores\?/.test(url)) return ok(modoServicos === 'cheia' ? VALORES_SERVICO : []);
+  if (/\/rest\/v1\/fiscal_servicos_arquivos\?/.test(url)) return ok(modoServicos === 'cheia' ? ARQUIVOS_SERVICO : []);
   if (/\/rest\/v1\/compras_fornecedores\?/.test(url)) return modoCadastros === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : ok(CADASTROS);
   if (/\/rest\/v1\/fiscal_entradas\?/.test(url)) return modoLista === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : ok(modoLista === 'cheia' ? notasAgora() : []);
   if (/\/rest\/v1\/fiscal_entradas_eventos\?.*select=chave/.test(url) && !/chave=eq/.test(url)) return ok(modoLista === 'cheia' ? [{ chave: chaveDe(FORNECEDOR, 12), tp_evento: '110111', sequencia: 1, data_dia: '2026-11-21', texto: 'Erro', cstat: '135' }] : []);
@@ -94,6 +101,12 @@ const respostaDaGravacao = (url, metodo, corpo) => {
     return { status: 200, body: { fornecedor_id: c.p_fornecedor_id || 'novo1', fornecedor_nome: c.p_novo ? c.p_novo.nome : 'Alfa Pecas', criado: !!c.p_novo, cnpj_gravado: true, ligadas: 2, ja_ligadas_a_outro: 0 } };
   }
   if (/rpc\/fiscal_entrada_fornecedor_desligar/.test(url)) return { status: 200, body: { desligadas: 2 } };
+  if (/\/storage\/v1\/object\/acn-privado\/notas-servico\//.test(url)) return { status: 200, body: { Key: 'acn-privado/x', Id: 'x' } };
+  if (/rpc\/fiscal_servico_pdf_anexar/.test(url)) return { status: 200, body: { anexados: (JSON.parse(corpo || '{}').p || []).length, repetidos: 0, sem_documento: [] } };
+  if (/rpc\/fiscal_servico_guardar/.test(url)) {
+    const c = JSON.parse(corpo || '{}');
+    return { status: 200, body: { novas: (c.p_notas || []).length, completadas: 0, canceladas: 0, repetidas: 0, recusadas: [], eventos_aplicados: (c.p_eventos || []).length, eventos_repetidos: 0, eventos_sem_nota: 0 } };
+  }
   if (/\/storage\/v1\/object\/acn-privado\/notas-entrada\//.test(url)) return { status: 200, body: { Key: 'acn-privado/x', Id: 'x' } };
   if (/rpc\/fiscal_entrada_pdf_anexar/.test(url)) return { status: 200, body: { anexados: (JSON.parse(corpo || '{}').p || []).length, repetidos: 0, sem_documento: [] } };
   if (/rpc\/fiscal_entrada_so_pdf/.test(url)) return modoSoPdf === 'erro' ? { status: 400, body: { message: 'LP006: a chave diz que o documento é de 11/2026; o dia informado é de outro mês.', code: 'P0001' } } : { status: 200, body: { tipo: 'frete', empresa: 'ACN' } };
@@ -648,6 +661,118 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, 'pdf-lidos.png') , fullPage: true });
     pdfsSimulados = [];
 
+    // ═══ S14: as notas de serviço (NFS-e), 08/12/2026 ═══
+    const NF = await import(require('url').pathToFileURL(path.join(__dirname, 'nfse_inventada.mjs')).href);
+    const folha = (o) => NF.pdfDasLinhas(NF.folhaV2(o));
+    const arqsNfse = {
+      boa: bin('servico15.pdf', folha({ numero: 15 })),
+      retida: bin('servico16.pdf', folha({ numero: 16, valor: 390, liquido: 382.2, iss: 7.8, descricao: ['Retirada de entulho inventado'] })),
+      cancelada: bin('servico17.pdf', folha({ numero: 17, valor: 9000, cancelada: true })),
+      fora: bin('servico18.pdf', folha({ numero: 18, toma: NF.FORA })),
+      xml15: arq('servico15.xml', NF.xmlNfse({ numero: 15 })),
+      xml19: arq('servico19.xml', NF.xmlNfse({ numero: 19 })),
+      cancelada15: bin('servico15c.pdf', folha({ numero: 15, cancelada: true })),
+    };
+    const k = (n) => NF.chaveNfse(NF.PRESTADOR, n);
+    const doServico = (lista) => lista.filter(x => /storage\/v1\/object\/acn-privado|rpc\/fiscal_/.test(x.url));
+    const verServicosDaTela = async () => { await abrirAba(page); const ok = await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-main button')].find(x => (x.innerText || '').trim() === 'Serviços (NFS-e)'); if (b) { b.click(); return true; } return false; }); await page.waitForFunction(() => /Notas de serviço guardadas/.test(document.body.innerText), { timeout: 15000 }); await espera(600); return ok; };
+    modoLista = 'cheia'; modoFretes = 'vazia'; modoServicos = 'vazia'; pdfsSimulados = [];
+    await page.setViewport({ width: 1280, height: 900 });
+    confere('S14: existe a visão "Serviços (NFS-e)"', await verServicosDaTela());
+    t = await textoDaTela(page);
+    confere('S14: sem nota guardada diz isso, com a área de soltar na mesma visão', /Nenhuma nota de serviço guardada ainda/.test(t) && !!(await page.$(campoArq)) && !/Notas guardadas/.test(t) && /notas de serviço \(NFS-e\)/.test(t), t.slice(0, 500));
+
+    let antesS = gravacoes.length;
+    await soltarPdfs(arqsNfse.boa, arqsNfse.retida, arqsNfse.cancelada, arqsNfse.fora, arqsNfse.xml15, arqsNfse.xml19);
+    t = await textoDaTela(page);
+    confere('S14: o XML e o PDF da mesma nota viram uma só: 5 notas de serviço lidas, 4 prontas, 1 barrada', /Notas de serviço lidas \(5\)/.test(t) && /Prontas para guardar\s*4/.test(t) && /Barradas\s*1/.test(t) && /XML e PDF/.test(t), t.slice(t.indexOf('Arquivos lidos'), t.indexOf('Arquivos lidos') + 500));
+    confere('S14: diz o motivo da barrada, o alerta de retenção e o de cancelada', /Quem tomou o serviço é/.test(t) && /Com imposto retido/.test(t) && /Nota cancelada/.test(t) && /líquido\s*R\$\s*382,20/.test(t), t.slice(t.indexOf('Notas de serviço lidas'), t.indexOf('Notas de serviço lidas') + 900));
+    confere('S14: o botão fala só das notas de serviço (4 novas e 3 PDFs)', /Guardar as notas de serviço/.test(t) && /Grava 4 nota\(s\) de serviço nova\(s\), e anexa 3 PDF\(s\)/.test(t), (t.match(/Guardar as notas de serviço.{0,160}/) || [''])[0]);
+    confere('S14: não aparece a tabela de notas de produto nem a lista de PDFs delas', !/PDFs lidos/.test(t) && !/Nenhuma nota entre os arquivos lidos/.test(t));
+    confere('S14: nada vai ao banco nem ao armazenamento só por ler', doServico(gravacoes.slice(antesS)).length === 0);
+    if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, 'servicos-lidos.png'), fullPage: true });
+    await clicarTexto(page, '.acn-fcad-guardar button', 'Guardar');
+    await page.waitForFunction(() => /Guardado: /.test(document.body.innerText), { timeout: 30000 });
+    let envS = doServico(gravacoes.slice(antesS));
+    const ordemS = envS.map(x => /storage/.test(x.url) ? 'arquivo' : x.url.split('rpc/')[1].split('?')[0]);
+    confere('S14: primeiro as notas, depois os 3 arquivos, depois a ligação; nada vai à função das notas de produto', JSON.stringify(ordemS) === JSON.stringify(['fiscal_servico_guardar', 'arquivo', 'arquivo', 'arquivo', 'fiscal_servico_pdf_anexar']), JSON.stringify(ordemS));
+    const corpoS = JSON.parse((envS.find(x => /servico_guardar/.test(x.url)) || {}).corpo || '{}');
+    const por = new Map((corpoS.p_notas || []).map(n => [Number(n.numero), n]));
+    confere('S14: vão as 4 (15, 16, 17 e 19); a de fora não vai', [...por.keys()].sort().join(',') === '15,16,17,19', [...por.keys()].join(','));
+    confere('S14: a 15 vai pelo XML, com o XML junto; a 16 pelo PDF, sem', por.get(15)?.origem === 'xml' && /<NFSe/.test(por.get(15)?.xml || '') && por.get(16)?.origem === 'pdf' && por.get(16)?.xml === null, JSON.stringify([por.get(15)?.origem, por.get(16)?.origem]));
+    confere('S14: a 16 leva a retenção e o líquido; a 17 vai como cancelada; o tomador é a ACN', por.get(16)?.iss_retido === true && por.get(16)?.valores.ret_iss === 7.8 && por.get(16)?.valores.valor_liquido === 382.2 && por.get(17)?.cancelada === true && por.get(15)?.cancelada === false && por.get(16)?.tomador_doc === NF.ACN, JSON.stringify(por.get(16)));
+    const ligS = JSON.parse((envS.find(x => /pdf_anexar/.test(x.url)) || {}).corpo || '{}').p || [];
+    confere('S14: os PDFs vão para a pasta privada das notas de serviço, cada um na sua nota', ligS.length === 3 && ligS.map(l => l.chave).sort().join() === [k(15), k(16), k(17)].sort().join() && ligS.every(l => l.arquivo.startsWith('privado:notas-servico/' + l.chave + '/')), JSON.stringify(ligS));
+    t = await textoDaTela(page);
+    confere('S14: a resposta conta as 4 novas, os 3 PDFs e a barrada; só a barrada fica na tela', /4 nota\(s\) de serviço nova\(s\)/.test(t) && /3 PDF\(s\) de serviço anexado\(s\)/.test(t) && /1 de serviço barrada\(s\)/.test(t) && /Notas de serviço lidas \(1\)/.test(t), t.slice(0, 900));
+
+    // a lista guardada
+    const cabS = (numero, extra = {}) => ({ chave: k(numero), numero, emissao_dia: '2026-11-05', competencia: '2026-11-05', empresa: 'ACN', prestador_doc: NF.PRESTADOR, prestador_nome: 'OFICINA INVENTADA LTDA', prestador_municipio: 'Palhoça / SC', codigo_servico: '141201', local_prestacao: 'Palhoça / SC', simples: 'MEI', iss_retido: false, cancelada: false, so_pdf: true, regras: [], arquivo: 's' + numero + '.pdf', ...extra });
+    const valS = (numero, v, extra = {}) => ({ chave: k(numero), valor_servico: String(v), total_retencoes: null, ret_iss: null, ret_irrf: null, ret_inss: null, ret_sociais: null, valor_liquido: String(v), descricao: 'Serviço inventado ' + numero, informacoes: null, ...extra });
+    SERVICOS = [cabS(15, { so_pdf: false }), cabS(16, { iss_retido: true }), cabS(17, { cancelada: true })];
+    VALORES_SERVICO = [valS(15, 1234.5), valS(16, 390, { total_retencoes: '7.80', ret_iss: '7.80', valor_liquido: '382.20' }), valS(17, 9000)];
+    ARQUIVOS_SERVICO = [{ chave: k(15), tipo: 'xml', hash: 'x15', nome: 's15.xml', arquivo: null, anexado_em: '2026-12-08T12:00:00Z' }, { chave: k(16), tipo: 'pdf', hash: 'p16', nome: 'servico-guardado.pdf', arquivo: 'privado:notas-servico/x/p16.pdf', anexado_em: '2026-12-08T12:00:00Z' }];
+    modoServicos = 'cheia';
+    await verServicosDaTela();
+    t = await textoDaTela(page);
+    confere('S14: os quadros somam sem a cancelada (1.624,50; retido 7,80; líquido 1.616,70)', /Notas na lista\s*3\s*1 cancelada/.test(t) && /Valor dos serviços\s*R\$\s*1\.624,50/.test(t) && /Impostos retidos\s*R\$\s*7,80/.test(t) && /Líquido\s*R\$\s*1\.616,70/.test(t), t.slice(t.indexOf('Notas na lista'), t.indexOf('Notas na lista') + 400));
+    confere('S14: só a linha com PDF tem o link', await page.evaluate(() => [...document.querySelectorAll('.acn-main table tbody tr')].filter(r => [...r.querySelectorAll('a')].some(a => (a.innerText || '').trim() === 'PDF')).length === 1));
+    if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, 'servicos-lista.png'), fullPage: true });
+    await clicarTexto(page, 'button', 'Com retenção'); await espera(300); t = await textoDaTela(page);
+    confere('S14: o filtro "Com retenção" deixa só a 16', /Notas na lista\s*1/.test(t) && /Serviço inventado 16/.test(t) && !/Serviço inventado 15/.test(t), t.slice(t.indexOf('Notas na lista'), t.indexOf('Notas na lista') + 300));
+    const abrirServico = async (n) => { await page.evaluate((n) => { const tr = [...document.querySelectorAll('.acn-main table tbody tr')].find(r => new RegExp('Serviço inventado ' + n).test(r.innerText)); [...tr.querySelectorAll('button')].find(x => (x.innerText || '').trim() === 'Abrir').click(); }, n); await page.waitForSelector('.acn-fcad-box', { timeout: 8000 }); await espera(300); };
+    await abrirServico(16);
+    jp = await textoDaJanela();
+    confere('S14: a janela mostra quem prestou, o ISS retido, o líquido, a descrição e o PDF; sem XML não oferece baixar', /OFICINA INVENTADA/.test(jp) && /ISS R\$\s*7,80/.test(jp) && /R\$\s*382,20/.test(jp) && /Serviço inventado 16/.test(jp) && /servico-guardado\.pdf/.test(jp) && /Lida do PDF, sem o XML/.test(jp) && !/Baixar o XML/.test(jp), jp.slice(0, 900));
+    await fechaJanela();
+    await clicarTexto(page, 'button', 'Canceladas'); await espera(300);
+    await abrirServico(17);
+    confere('S14: a janela da cancelada avisa em vermelho para não pagar', /não pague/.test(await textoDaJanela()) && !!(await page.$('.acn-fcad-box .acn-faixa.tom-erro')));
+    await fechaJanela();
+    await clicarTexto(page, 'button', 'Todas'); await espera(300);
+    await abrirServico(15);
+    confere('S14: a que tem XML oferece baixar', /Baixar o XML/.test(await textoDaJanela()));
+    const campoS = await page.$('.acn-fcad-box input[aria-label="Escolher o PDF do documento"]');
+    antesS = gravacoes.length;
+    await campoS.uploadFile(arqsNfse.retida);
+    await page.waitForFunction(() => /outra nota de serviço/.test((document.querySelector('.acn-fcad-box') || {}).innerText || ''), { timeout: 20000 }).catch(() => {});
+    confere('S14: PDF de OUTRA nota de serviço é recusado, sem subir nada', /é de outra nota de serviço \(16\)/.test(await textoDaJanela()) && doServico(gravacoes.slice(antesS)).length === 0);
+    await campoS.uploadFile(arqsNfse.cancelada15);
+    for (let i = 0; i < 40 && !gravacoes.slice(antesS).some(x => /servico_pdf_anexar/.test(x.url)); i++) await espera(300);
+    envS = doServico(gravacoes.slice(antesS));
+    const canc = JSON.parse((envS.find(x => /servico_guardar/.test(x.url)) || {}).corpo || '{}').p_notas || [];
+    confere('S14: anexar o PDF carimbado como CANCELADA manda cancelar a nota e depois anexa', canc.length === 1 && canc[0].cancelada === true && canc[0].chave === k(15) && envS.some(x => /pdf_anexar/.test(x.url)), JSON.stringify(envS.map(x => x.url.slice(-40))));
+    await fechaJanela();
+
+    await soltarPdfs(arqsNfse.retida);
+    t = await textoDaTela(page);
+    confere('S14: soltar de novo o que está guardado com outro arquivo diz "Completa a guardada"; nada de "Pronta"', /Completa a guardada/.test(t) && /Anexar os PDFs/.test(t) && /Anexa 1 PDF\(s\)/.test(t), t.slice(0, 900));
+
+    // a janela de uma nota de PRODUTO recusa o PDF de serviço
+    await abrirAba(page);
+    await page.waitForFunction(() => /ALFA PECAS INVENTADA/.test(document.body.innerText), { timeout: 20000 });
+    await abrirNota10();
+    antesS = gravacoes.length;
+    await (await page.$('.acn-fcad-box input[aria-label="Escolher o PDF do documento"]')).uploadFile(arqsNfse.boa);
+    await page.waitForFunction(() => /nota de SERVIÇO/.test((document.querySelector('.acn-fcad-box') || {}).innerText || ''), { timeout: 20000 }).catch(() => {});
+    confere('S14: a janela da nota de produto recusa o PDF de serviço', /este PDF é de uma nota de SERVIÇO \(15\)/.test(await textoDaJanela()) && doServico(gravacoes.slice(antesS)).length === 0);
+    await fechaJanela();
+
+    modoServicos = 'erro';
+    await verServicosDaTela();
+    t = await textoDaTela(page);
+    confere('S14: leitura recusada avisa em vermelho e NUNCA diz que não há nota', /Não foi possível ler as notas de serviço/.test(t) && !/Nenhuma nota de serviço guardada ainda/.test(t) && /Tentar de novo/.test(t), t.slice(0, 600));
+    modoServicos = 'cheia';
+
+    await page.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await verServicosDaTela();
+    confere('S14: em 390 px a lista de serviços não ganha rolagem lateral', await semRolagemLateral(page));
+    await soltarPdfs(arqsNfse.fora, arqsNfse.boa);
+    confere('S14: em 390 px os serviços lidos também não', await semRolagemLateral(page));
+    if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, 'servicos-celular.png'), fullPage: true });
+    await page.setViewport({ width: 1280, height: 900 });
+    modoServicos = 'vazia';
+
     // ═══ S10: a visão "Conferir com o SAT" (04/12/2026): a planilha da Fazenda cruzada com os XMLs guardados ═══
     const abrirSat = async (comLista = true) => {
       await page.goto(BASE + '#/fiscal/entrada', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page);
@@ -767,6 +892,31 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     falhas++; console.log('FALHOU (exceção do teste S7): ' + (e && e.stack || e));
   } finally {
     await semValores.browser.close();
+  }
+
+  // ═══ S15: quem só tem o Compras não vê as notas de serviço (08/12/2026) ═══
+  const compras = await abrir({ usuario: { id: '00000000-0000-0000-0000-000000000000', nome: 'ZZTESTE', email: 'zzteste@teste.local', perfil: 'Compras', ver_valores: true, abas_permitidas: ['compras'] }, simular: (url) => simular(url), escritaSimulada: (url, metodo, corpo) => respostaDaGravacao(url, metodo, corpo) });
+  try {
+    modoLista = 'cheia'; modoServicos = 'cheia';
+    const lidosDoBanco = [];
+    compras.page.on('request', (r) => { if (/rest\/v1\/fiscal_servicos/.test(r.url())) lidosDoBanco.push(r.url()); });
+    await compras.page.goto(BASE + '#/compras/entrada', { waitUntil: 'domcontentloaded' });
+    await compras.page.reload({ waitUntil: 'domcontentloaded' });
+    await esperarSistema(compras.page);
+    await compras.page.waitForFunction(() => /ALFA PECAS INVENTADA/.test(document.body.innerText), { timeout: 30000 });
+    let t = await textoDaTela(compras.page);
+    confere('S15: o Compras não tem a visão "Serviços (NFS-e)" nem lê as tabelas delas', !/Serviços \(NFS-e\)/.test(t) && !/notas de serviço \(NFS-e\)/.test(t) && lidosDoBanco.length === 0, t.slice(0, 300) + ' ' + lidosDoBanco.length);
+    const NF = await import(require('url').pathToFileURL(path.join(__dirname, 'nfse_inventada.mjs')).href);
+    const p = path.join(pasta, 'servico-compras.pdf'); fs.writeFileSync(p, NF.pdfDasLinhas(NF.folhaV2({ numero: 15 })));
+    const antes = compras.gravacoes.length;
+    await (await compras.page.$('input[type="file"][aria-label="Escolher arquivos XML"]')).uploadFile(p);
+    await compras.page.waitForFunction(() => /ficaram de fora/.test(document.body.innerText), { timeout: 30000 }).catch(() => {});
+    t = await textoDaTela(compras.page);
+    confere('S15: soltando uma, a tela diz que ficou de fora e o Guardar fica desligado', /1 nota\(s\) de serviço ficaram de fora/.test(t) && !/Notas de serviço lidas/.test(t) && await compras.page.evaluate(() => { const b = [...document.querySelectorAll('.acn-fcad-guardar button')].find(x => (x.innerText || '').trim() === 'Guardar'); return !!b && b.disabled; }) && compras.gravacoes.slice(antes).filter(g => /rpc\/fiscal_|storage/.test(g.url)).length === 0, t.slice(0, 700));
+  } catch (e) {
+    falhas++; console.log('FALHOU (exceção do teste S15): ' + (e && e.stack || e));
+  } finally {
+    await compras.browser.close();
   }
 
   console.log(`\n${ok} conferências passaram, ${falhas} falharam.`);

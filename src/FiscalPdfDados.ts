@@ -9,6 +9,7 @@ import { enviarArquivoPrivado } from './ArquivoPrivado';
 import { valorParaGravar } from './ArquivoPrivadoRegras';
 import { logChange } from './AuditSystem';
 import { pdfLido, type PdfLido } from './FiscalPdf';
+import { emLinhas, lerDanfse, type Pedaco } from './FiscalNfse';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 
@@ -42,10 +43,15 @@ export async function lerPdf(arquivo: File): Promise<PdfLido> {
     try {
       const doc = await tarefa.promise;
       let texto = '';
+      let linhas: Pedaco[][] = [];
       for (let p = 1; p <= Math.min(doc.numPages, PAGINAS_LIDAS); p++) {
         const c = await (await doc.getPage(p)).getTextContent();
         texto += c.items.map(i => ('str' in i ? i.str + (i.hasEOL ? '\n' : ' ') : '')).join('') + '\n';
+        linhas = linhas.concat(emLinhas(c.items as { str?: string; transform?: number[] }[]));
       }
+      // a nota de serviço traz os dados todos na folha: sai daqui já lida e não entra na procura das chaves de produto e frete
+      const nfse = lerDanfse(arquivo.name, linhas);
+      if (nfse) return { ...pdfLido(arquivo.name, hash, arquivo.size, ''), semTexto: false, nfse };
       return pdfLido(arquivo.name, hash, arquivo.size, texto);
     } finally { await tarefa.destroy(); }
   } catch {

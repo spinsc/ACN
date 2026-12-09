@@ -4,6 +4,7 @@ let n = 0, f = 0;
 const eq = (a, b, r) => { n++; if (JSON.stringify(a) !== JSON.stringify(b)) { f++; console.log('FALHA', r, JSON.stringify(a), '!=', JSON.stringify(b)); } };
 const P = 'https://qgemelnuqdilnggxmrdw.supabase.co/storage/v1/object/public/acn-media/';
 eq(caminhoEhPrivado('chat/abc/1_x.pdf'), true, 'chat');
+eq(caminhoEhPrivado('notas-servico/123/abc_nota.pdf'), true, 'notas de serviço');
 eq(caminhoEhPrivado('assinaturas/cq_A1.png'), true, 'assinaturas');
 eq(caminhoEhPrivado('sac/os_1_saida/assinatura_123.png'), true, 'sac assinatura');
 eq(caminhoEhPrivado('sac/os_1/123_foto.jpg'), true, 'B2: sac foto é privada');

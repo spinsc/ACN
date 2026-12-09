@@ -22,6 +22,7 @@ const PASTAS_PRIVADAS = [
   'agenda',   // 07/12/2026: fotos e vídeos dos compromissos do Calendário (pasta que já nasceu privada: não há nada antigo a copiar)
   'notas-emitidas',   // 07/12/2026: PDF das NF-e e NFS-e emitidas (nasceu privada; o banco só a abre a quem vê valores)
   'notas-entrada',    // 08/12/2026: PDF das notas e dos fretes que chegam (nasceu privada; idem)
+  'notas-servico',    // 08/12/2026: PDF das notas de serviço (nasceu privada; só Fiscal e Financeiro que veem valores)
   // B4b (26/11/2026): a imagem colada em texto formatado (`/area-livre/` e `/nota/`) também é privada; quem desenha o texto usa ImagensDeTexto.tsx
 ];
 

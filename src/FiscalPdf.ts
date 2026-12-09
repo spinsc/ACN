@@ -1,5 +1,6 @@
 // Regras PURAS do PDF de documento que chega (08/12/2026: "o que tiver o pdf e xml, lança os dois e guarda das duas formas, caso contrário, lança e guarda o que tem").
-// O PDF (DANFE, DACTE) é ligado ao documento pela CHAVE DE ACESSO escrita nele. Sem importar nada, para o teste carregar direto no Node.
+// O PDF (DANFE, DACTE) é ligado ao documento pela CHAVE DE ACESSO escrita nele. Sem importar nada, para o teste carregar direto no Node (o import abaixo é só de tipo e some).
+import type { NfseLida } from './FiscalNfse';
 
 const UFS = ['11', '12', '13', '14', '15', '16', '17', '21', '22', '23', '24', '25', '26', '27', '28', '29', '31', '32', '33', '35', '41', '42', '43', '50', '51', '52', '53'];
 export type TipoDeChave = 'nota' | 'frete';
@@ -35,6 +36,14 @@ export function chavePlausivel(c: string): boolean {
   return UFS.includes(c.slice(0, 2)) && mes >= 1 && mes <= 12 && ano >= 6 && ano <= 40 && (emitente.startsWith('000') || cnpjConfere(emitente)) && tipoDaChave(c) !== null && digitoConfere(c);
 }
 
+/** O módulo 11 da chave nacional de nota de serviço (a mesma conta de FiscalNfse.ts, repetida para este arquivo não importar nada). */
+function chaveDeServico(d: string): boolean {
+  let soma = 0, peso = 2;
+  for (let i = 48; i >= 0; i--) { soma += Number(d[i]) * peso; peso = peso === 9 ? 2 : peso + 1; }
+  const r = soma % 11;
+  return (r < 2 ? 0 : 11 - r) === Number(d[49]);
+}
+
 /**
  * Todas as chaves escritas no texto do PDF, sem repetir, na ordem em que aparecem. A chave costuma vir em blocos de 4 ("4226 1105 …") e há transportadora que a escreve pontuada
  * ("42.2611.81.560.047/0001-01-57-002-…"), por isso espaço, ponto, traço e barra são ignorados.
@@ -43,6 +52,8 @@ export function chavesNoTexto(texto: string): string[] {
   const achadas: string[] = [];
   for (const trecho of String(texto || '').match(/\d(?:[\d .\-/]*\d)?/g) || []) {
     const d = trecho.replace(/\D/g, '');
+    // 50 dígitos com o verificador certo é a chave de uma nota de SERVIÇO: não se procura chave de 44 dentro dela
+    if (d.length === 50 && chaveDeServico(d)) continue;
     // a chave pode vir colada em outro número (o protocolo, um CNPJ): anda pela sequência até achar uma que feche
     for (let i = 0; i + 44 <= d.length; i++) {
       const c = d.slice(i, i + 44);
@@ -58,7 +69,9 @@ export function ehDocumentoAuxiliar(texto: string, tipo: TipoDeChave): boolean {
 }
 
 /** O que o computador leu de um PDF. `chaves` = os documentos a que ele serve; `notasCitadas` = as notas que um DACTE diz ter transportado. */
-export type PdfLido = { arquivo: string; hash: string; tamanho: number; tipo: TipoDeChave | null; chaves: string[]; notasCitadas: string[]; auxiliar: boolean; semTexto: boolean; erro: string };
+export type PdfLido = { arquivo: string; hash: string; tamanho: number; tipo: TipoDeChave | null; chaves: string[]; notasCitadas: string[]; auxiliar: boolean; semTexto: boolean; erro: string;
+  /** preenchido quando o PDF é o documento de uma nota de SERVIÇO: ele segue por outro caminho (FiscalNfse.ts) */
+  nfse?: NfseLida | null };
 
 export function pdfLido(arquivo: string, hash: string, tamanho: number, texto: string, erro = ''): PdfLido {
   const todas = chavesNoTexto(texto);

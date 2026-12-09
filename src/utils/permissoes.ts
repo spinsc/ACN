@@ -243,6 +243,9 @@ export const podeLerEntradaDeNotas = (usuarioAtual: UsuarioParcial): boolean => 
 export const podeLancarEntradaDeNotas = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras']) && podeVerValores(usuarioAtual);
 /** E2 (03/12/2026): ligar o fornecedor de uma nota ao cadastro do Compras (e gravar o CNPJ nele). Não mexe em valores, então não pede "Ver valores"; o banco confere a mesma regra (`fiscal_entrada_fornecedor_ligar`). */
 export const podeLigarFornecedorDaNota = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras']);
+// 08/12/2026, decisão do Matheus: nota de SERVIÇO é só do Fiscal e do Financeiro (muitas são de pessoas que prestam serviço como MEI: o nome e quanto recebem). O banco confere a mesma regra.
+export const podeLerNotasDeServico = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro']);
+export const podeLancarNotasDeServico = (usuarioAtual: UsuarioParcial): boolean => podeLerNotasDeServico(usuarioAtual) && podeVerValores(usuarioAtual);
 
 export function podeEditarCadastroFiscal(usuarioAtual: UsuarioParcial): boolean {
   if (ehAdminOuGerente(usuarioAtual)) return true;

@@ -5,6 +5,8 @@
 // Ficaram de fora, de propósito, as regras que a própria especificação marca como "confirmar" com a contabilidade (12% x 17% de ICMS da ACN, DIFAL de venda a RR, SC810016) e a
 // consulta de IE baixada ao Sintegra: nenhuma dessas se decide só olhando o XML.
 
+import type { NfseLida } from './FiscalNfse';   // só o tipo: some quando o Node carrega o arquivo no teste
+
 export type No = { nome: string; attrs: Record<string, string>; filhos: No[]; texto: string };
 
 const ENTIDADES: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
@@ -96,7 +98,10 @@ export type Cte = {
   /** as chaves das NF-e que o frete transportou */
   nfeChaves: string[]; observacao: string; autorizada: boolean | null; cStat: string;
 };
-export type Arquivo = Nota | Cte | Evento | Inutilizacao | { tipo: 'outro'; arquivo: string; motivo: string };
+/** Nota de serviço no padrão nacional (NFS-e, 08/12/2026). Traz `motivo` porque nas telas de nota de produto aparece como "não é uma nota"; quem a guarda é a entrada (FiscalNfse.ts). */
+export type Nfse = NfseLida & { tipo: 'nfse'; motivo: string };
+export type NfseEvento = { tipo: 'nfse_evento'; arquivo: string; motivo: string; chave: string; texto: string };
+export type Arquivo = Nota | Nfse | NfseEvento | Cte | Evento | Inutilizacao | { tipo: 'outro'; arquivo: string; motivo: string };
 
 /**
  * 08/12/2026: há XML que não é o original assinado, e sim uma cópia remontada (as notas de novembro vieram assim): nela o número do item é um ELEMENTO (`<det><nItem>1</nItem>`),
@@ -163,11 +168,49 @@ function lerCte(arquivo: string, raiz: No, inf: No): Cte {
   };
 }
 
+const SIMPLES_DA_NFSE: Record<string, string> = { 1: 'Não optante', 2: 'Optante - Microempreendedor Individual (MEI)', 3: 'Optante - Microempresa ou Empresa de Pequeno Porte' };
+// cancelamento, cancelamento por substituição, cancelamento deferido pela fiscalização e cancelamento de ofício
+const EVENTOS_QUE_CANCELAM_NFSE = ['e101101', 'e105102', 'e105104', 'e305101'];
+
+function lerNfse(arquivo: string, inf: No): Nfse {
+  const dps = achar(inf, 'infDPS'), emit = filho(inf, 'emit'), prest = filho(dps, 'prest'), toma = filho(dps, 'toma'), serv = filho(dps, 'serv');
+  const trib = filho(dps, 'valores', 'trib'), apurado = filho(inf, 'valores');
+  const doc = (p: No | undefined) => texto(p, 'CNPJ') || texto(p, 'CPF') || texto(p, 'NIF');
+  const retencao = texto(trib, 'tribMun', 'tpRetISSQN');
+  const issRetido = retencao ? retencao !== '1' : null;
+  const dia = (s: string) => (/^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : '');
+  const uf = texto(emit, 'enderNac', 'UF');
+  return {
+    tipo: 'nfse', motivo: 'é uma nota de serviço (NFS-e): guarde pela aba "Notas de entrada"', origem: 'xml', arquivo,
+    chave: (inf.attrs.Id || '').replace(/^NFS/, ''), numero: texto(inf, 'nNFSe'), emissao: dia(texto(inf, 'dhProc') || texto(dps, 'dhEmi')), competencia: dia(texto(dps, 'dCompet')),
+    situacaoTexto: texto(inf, 'cStat'), cancelada: false,
+    prestDoc: doc(emit) || doc(prest), prestNome: limpar(texto(emit, 'xNome') || texto(prest, 'xNome')), prestMunicipio: [limpar(texto(inf, 'xLocEmi')), uf].filter(Boolean).join(' / '),
+    tomaDoc: doc(toma), tomaNome: limpar(texto(toma, 'xNome')),
+    codigoServico: texto(serv, 'cServ', 'cTribNac'), localPrestacao: limpar(texto(inf, 'xLocPrestacao')), descricao: limpar(texto(serv, 'cServ', 'xDescServ')).slice(0, 4000),
+    simples: SIMPLES_DA_NFSE[Number(texto(prest, 'regTrib', 'opSimpNac'))] || '', issRetido,
+    valorServico: numero(texto(dps, 'valores', 'vServPrest', 'vServ')), desconto: numero(texto(dps, 'valores', 'vDescCondIncond', 'vDescIncond')),
+    retencaoISS: issRetido ? numero(texto(apurado, 'vISSQN')) : null, retencaoIRRF: numero(texto(trib, 'tribFed', 'vRetIRRF')), retencaoINSS: numero(texto(trib, 'tribFed', 'vRetCP')),
+    retencaoSociais: numero(texto(trib, 'tribFed', 'vRetCSLL')), totalRetencoes: numero(texto(apurado, 'vTotalRet')), valorLiquido: numero(texto(apurado, 'vLiq')),
+    informacoes: limpar(texto(serv, 'infoCompl', 'xInfComp')).slice(0, 4000),
+  };
+}
+
 /** Lê o conteúdo de um arquivo XML (já em texto). Nunca lança: o que não se entende volta como `{ tipo: 'outro', motivo }`. */
 export function lerArquivoFiscal(arquivo: string, conteudo: string): Arquivo {
   let raiz: No;
   // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   try { raiz = lerXml(conteudo); } catch (e: any) { return { tipo: 'outro', arquivo, motivo: e?.message || 'XML ilegível' }; }
+
+  const infNFSe = achar(raiz, 'infNFSe');
+  if (infNFSe) return lerNfse(arquivo, infNFSe);
+
+  // o evento da nota de serviço também tem um `infEvento`: é reconhecido antes, pelo pedido que cita a chave nacional
+  const pedido = achar(raiz, 'infPedReg');
+  if (pedido && texto(pedido, 'chNFSe')) {
+    const cancela = EVENTOS_QUE_CANCELAM_NFSE.map(n => filho(pedido, n)).find(Boolean);
+    if (!cancela) return { tipo: 'outro', arquivo, motivo: 'é um evento de nota de serviço que não é cancelamento' };
+    return { tipo: 'nfse_evento', arquivo, motivo: 'é o cancelamento de uma nota de serviço (NFS-e): guarde pela aba "Notas de entrada"', chave: texto(pedido, 'chNFSe'), texto: limpar(texto(cancela, 'xMotivo') || texto(cancela, 'xDesc')) };
+  }
 
   const infCte = achar(raiz, 'infCte');
   if (infCte) return lerCte(arquivo, raiz, infCte);

@@ -14,6 +14,9 @@
       "fiscal_notas_valores",
       "fiscal_inutilizacoes",
       "fiscal_arquivos",
+      "fiscal_servicos",
+      "fiscal_servicos_valores",
+      "fiscal_servicos_arquivos",
       "fiscal_ctes",
       "fiscal_ctes_valores",
       "fiscal_ctes_eventos",
@@ -37,6 +40,8 @@
     "funcoes": [
       "fiscal_guardar",
       "fiscal_entrada_guardar",
+      "fiscal_servico_guardar",
+      "fiscal_servico_pdf_anexar",
       "fiscal_cte_guardar",
       "fiscal_entrada_pdf_anexar",
       "fiscal_entrada_so_pdf",
@@ -52,6 +57,8 @@
     "retornos": {
       "fiscal_guardar": "any",
       "fiscal_entrada_guardar": "any",
+      "fiscal_servico_guardar": "any",
+      "fiscal_servico_pdf_anexar": "any",
       "fiscal_cte_guardar": "any",
       "fiscal_entrada_pdf_anexar": "any",
       "fiscal_entrada_so_pdf": "any",

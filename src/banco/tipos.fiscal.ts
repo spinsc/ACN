@@ -16,6 +16,153 @@ export type Database = {
   }
   public: {
     Tables: {
+      fiscal_servicos: {
+        Row: {
+          arquivo: string | null
+          cancelada: boolean
+          cancelada_em: string | null
+          chave: string
+          codigo_servico: string | null
+          competencia: string | null
+          emissao_dia: string | null
+          empresa: string
+          guardada_em: string
+          guardada_por_id: string | null
+          iss_retido: boolean | null
+          local_prestacao: string | null
+          numero: number
+          prestador_doc: string
+          prestador_municipio: string | null
+          prestador_nome: string
+          regras: string[]
+          simples: string | null
+          so_pdf: boolean
+        }
+        Insert: {
+          arquivo?: string | null
+          cancelada?: boolean
+          cancelada_em?: string | null
+          chave: string
+          codigo_servico?: string | null
+          competencia?: string | null
+          emissao_dia?: string | null
+          empresa: string
+          guardada_em?: string
+          guardada_por_id?: string | null
+          iss_retido?: boolean | null
+          local_prestacao?: string | null
+          numero: number
+          prestador_doc: string
+          prestador_municipio?: string | null
+          prestador_nome: string
+          regras?: string[]
+          simples?: string | null
+          so_pdf?: boolean
+        }
+        Update: {
+          arquivo?: string | null
+          cancelada?: boolean
+          cancelada_em?: string | null
+          chave?: string
+          codigo_servico?: string | null
+          competencia?: string | null
+          emissao_dia?: string | null
+          empresa?: string
+          guardada_em?: string
+          guardada_por_id?: string | null
+          iss_retido?: boolean | null
+          local_prestacao?: string | null
+          numero?: number
+          prestador_doc?: string
+          prestador_municipio?: string | null
+          prestador_nome?: string
+          regras?: string[]
+          simples?: string | null
+          so_pdf?: boolean
+        }
+        Relationships: []
+      }
+      fiscal_servicos_valores: {
+        Row: {
+          chave: string
+          desconto: number | null
+          descricao: string | null
+          informacoes: string | null
+          ret_inss: number | null
+          ret_irrf: number | null
+          ret_iss: number | null
+          ret_sociais: number | null
+          total_retencoes: number | null
+          valor_liquido: number | null
+          valor_servico: number | null
+        }
+        Insert: {
+          chave: string
+          desconto?: number | null
+          descricao?: string | null
+          informacoes?: string | null
+          ret_inss?: number | null
+          ret_irrf?: number | null
+          ret_iss?: number | null
+          ret_sociais?: number | null
+          total_retencoes?: number | null
+          valor_liquido?: number | null
+          valor_servico?: number | null
+        }
+        Update: {
+          chave?: string
+          desconto?: number | null
+          descricao?: string | null
+          informacoes?: string | null
+          ret_inss?: number | null
+          ret_irrf?: number | null
+          ret_iss?: number | null
+          ret_sociais?: number | null
+          total_retencoes?: number | null
+          valor_liquido?: number | null
+          valor_servico?: number | null
+        }
+        Relationships: []
+      }
+      fiscal_servicos_arquivos: {
+        Row: {
+          anexado_em: string
+          anexado_por_id: string | null
+          arquivo: string | null
+          chave: string
+          hash: string
+          id: string
+          nome: string | null
+          tamanho: number | null
+          tipo: string
+          xml: string | null
+        }
+        Insert: {
+          anexado_em?: string
+          anexado_por_id?: string | null
+          arquivo?: string | null
+          chave: string
+          hash: string
+          id?: string
+          nome?: string | null
+          tamanho?: number | null
+          tipo: string
+          xml?: string | null
+        }
+        Update: {
+          anexado_em?: string
+          anexado_por_id?: string | null
+          arquivo?: string | null
+          chave?: string
+          hash?: string
+          id?: string
+          nome?: string | null
+          tamanho?: number | null
+          tipo?: string
+          xml?: string | null
+        }
+        Relationships: []
+      }
       fiscal_ctes: {
         Row: {
           alertas: number
@@ -3117,6 +3264,14 @@ export type Database = {
         Returns: any
       }
       fiscal_entrada_so_pdf: {
+        Args: { p: Json }
+        Returns: any
+      }
+      fiscal_servico_guardar: {
+        Args: { p_eventos?: Json; p_notas?: Json }
+        Returns: any
+      }
+      fiscal_servico_pdf_anexar: {
         Args: { p: Json }
         Returns: any
       }

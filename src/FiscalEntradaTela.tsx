@@ -8,7 +8,7 @@ import { Botao, Faixa, Selo, Chips, hojeISO, type Familia, type Tom } from './In
 import { baixarPlanilha } from './ExportarPlanilha';
 import { copiarTexto } from './CopiarTexto';
 import { mostrarAviso } from './Feedback';
-import { podeLancarEntradaDeNotas, podeVerValores } from './utils/permissoes';
+import { podeLancarEntradaDeNotas, podeVerValores, podeLerNotasDeServico, podeLancarNotasDeServico } from './utils/permissoes';
 import { formatarDocumento } from './ComprasFornecedores';
 import { lerEmitentes } from './FiscalDados';
 import { lerArquivoFiscal } from './FiscalXml';
@@ -35,6 +35,9 @@ import { planoDosPdfs, ligacoesDosPdfs, documentosSoEmPdf, type PdfLido, type Do
 import { lerPdf, lerPdfsGuardados, anexarPdfs, registrarSoPdf, type PdfGuardado, type FormSoPdf } from './FiscalPdfDados';
 import { PdfsLidos, PdfsDoDocumento, RegistrarSoPdfModal } from './FiscalPdfTela';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';
+import { juntarServicos, conferirServico, empresaDoServico, type NfseLida } from './FiscalNfse';
+import { guardarServicos, anexarPdfsDeServico, lerServicosGuardados, type ServicosGuardados, type ArquivoDoServico } from './FiscalNfseDados';
+import { ServicosLidos, ListaDeServicos, type ServicoLido } from './FiscalNfseTela';
 import './fiscal.css';
 
 const LIMITE_NA_TELA = 200;
@@ -138,6 +141,10 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   const hoje = hojeISO();
   const verValores = podeVerValores(currentUser);
   const podeLancar = podeLancarEntradaDeNotas(currentUser);
+  // nota de serviço é só do Fiscal e do Financeiro (08/12/2026)
+  const verServicos = podeLerNotasDeServico(currentUser);
+  const lancaServicos = podeLancarNotasDeServico(currentUser);
+  const [servicos, setServicos] = useState<ServicosGuardados | null>(null);
 
   const [empresas, setEmpresas] = useState<EmpresaNossa[]>([]);
   const [erroEmpresas, setErroEmpresas] = useState('');
@@ -162,7 +169,7 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   // E2 (03/12/2026): a tela tem duas visões, as notas e os fornecedores delas (ligados ao cadastro do Compras)
   // 04/12/2026: a terceira visão cruza as notas guardadas com a planilha que o SAT gera (o que está na Fazenda e ainda não tem XML)
   // 08/12/2026: a quarta visão são os fretes (CT-e); os XMLs deles são soltos na mesma área das notas
-  const [visao, setVisao] = useState<'notas' | 'ctes' | 'fornecedores' | 'sat'>('notas');
+  const [visao, setVisao] = useState<'notas' | 'ctes' | 'servicos' | 'fornecedores' | 'sat'>('notas');
   const [fretes, setFretes] = useState<FretesGuardados | null>(null);
   const [cadastros, setCadastros] = useState<FornecedorCompras[]>([]);
   const [erroCadastros, setErroCadastros] = useState<string | null>(null);
@@ -171,6 +178,7 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
     setCarregando(true);
     const [n, f, p] = await Promise.all([lerEntradasGuardadas(verValores), lerFretesGuardados(verValores), verValores ? lerPdfsGuardados() : Promise.resolve({ linhas: [], erro: '' })]);
     setGuardadas(n); setFretes(f); setPdfsGuardados(p);
+    if (verServicos) setServicos(await lerServicosGuardados(verValores));
     setCarregando(false);
   };
   const carregarCadastros = async () => {
@@ -241,6 +249,8 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
     }
     return {
       notas, ctes, repetidasNoLote,
+      servicosXml: lidos.filter(l => l.tipo === 'nfse') as unknown as (NfseLida & { xml: string })[],
+      eventosDeServico: lidos.filter(l => l.tipo === 'nfse_evento') as unknown as { chave: string; arquivo: string; xml: string }[],
       eventos: lidos.filter(l => l.tipo === 'evento' && !ehChaveDeCte(l.chave)),
       eventosDeFrete: lidos.filter(l => l.tipo === 'evento' && ehChaveDeCte(l.chave)),
       outros: lidos.filter(l => l.tipo === 'outro' || l.tipo === 'inutilizacao'),
@@ -255,7 +265,29 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   const fretesBarrados = fretesLidos.filter(l => l.barrado).length;
   const fretesRepetidos = fretesLidos.filter(l => !l.barrado && l.jaGuardado).length;
   const temFreteNoLote = lote.ctes.length > 0 || lote.eventosDeFrete.length > 0;
-  const temNotaNoLote = lote.notas.length > 0 || lote.eventos.length > 0 || (!temFreteNoLote && lidos.length > 0);
+  // ── notas de serviço: o XML e os PDFs da mesma chave viram uma nota só ──
+  const pdfsComuns = useMemo(() => pdfs.filter(p => !p.nfse), [pdfs]);
+  const doLoteDeServico = useMemo(() => juntarServicos(lote.servicosXml, pdfs.filter(p => p.nfse).map(p => ({ hash: p.hash, arquivo: p.arquivo, nfse: p.nfse! })), lote.eventosDeServico), [lote, pdfs]);
+  const temServicoNoLote = doLoteDeServico.length > 0 || lote.eventosDeServico.length > 0;
+  const arquivosDeServico = useMemo(() => new Set((servicos?.arquivos || []).map(x => `${x.chave}|${x.hash}`)), [servicos]);
+  const servicosLidos = useMemo<ServicoLido[]>(() => {
+    if (!lancaServicos) return [];
+    const porChave = new Map((servicos?.notas || []).map(n => [n.chave as string, n]));
+    const comXml = new Set((servicos?.arquivos || []).filter(x => x.tipo === 'xml').map(x => x.chave));
+    return doLoteDeServico.map(s => {
+      const achados = conferirServico(s, empresas, hoje);
+      const g = porChave.get(s.chave);
+      const novidade = g && ((s.xml && !comXml.has(s.chave)) || (s.cancelada && !g.cancelada) || s.hashes.some(h => !arquivosDeServico.has(`${s.chave}|${h}`)));
+      const situacao = achados.some(x => x.nivel === 'bloqueia') ? 'barrada' : !g ? 'pronta' : novidade ? 'completa' : 'ja_guardada';
+      return { s, achados, situacao, empresa: empresaDoServico(s.nota, empresas) };
+    });
+  }, [doLoteDeServico, servicos, arquivosDeServico, empresas, hoje, lancaServicos]);
+  const servicosParaGuardar = useMemo(() => servicosLidos.filter(l => l.situacao === 'pronta' || l.situacao === 'completa').map(l => l.s), [servicosLidos]);
+  const ligacoesDeServico = useMemo(() => servicosLidos.filter(l => l.situacao !== 'barrada').flatMap(l => l.s.hashes.filter(h => !arquivosDeServico.has(`${l.s.chave}|${h}`)).map(hash => ({ chave: l.s.chave, hash }))), [servicosLidos, arquivosDeServico]);
+  const eventosDeServico = lancaServicos ? lote.eventosDeServico : [];
+  const servicosNovos = servicosLidos.filter(l => l.situacao === 'pronta').length;
+  const servicosBarrados = servicosLidos.filter(l => l.situacao === 'barrada').length;
+  const temNotaNoLote = lote.notas.length > 0 || lote.eventos.length > 0 || (!temFreteNoLote && !temServicoNoLote && lidos.length > 0);
   const linhasLidas = useMemo(() => lote.notas.map(n => {
     const achados = conferirEntrada(n, empresas, hoje);
     return { n, achados, barrada: achados.some(a => a.nivel === 'bloqueia'), jaGuardada: guardadasPorChave.has(n.chave), empresa: empresaDoDestino(n.destDoc, empresas)?.codigo || null };
@@ -269,13 +301,18 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   }), [linhasLidas]);
 
   const chavesAnexadas = useMemo(() => new Set(pdfsGuardados.linhas.map(p => `${p.chave}|${p.hash}`)), [pdfsGuardados]);
-  const planoPdf = useMemo(() => planoDosPdfs(pdfs,
+  const planoPdf = useMemo(() => planoDosPdfs(pdfsComuns,
     new Set([...(guardadas?.notas || []), ...(fretes?.ctes || [])].map(d => d.chave as string)),
     new Set([...linhasLidas.filter(l => !l.barrada).map(l => l.n.chave), ...fretesLidos.filter(l => !l.barrado).map(l => l.c.chave)]),
-    chavesAnexadas), [pdfs, guardadas, fretes, linhasLidas, fretesLidos, chavesAnexadas]);
+    chavesAnexadas), [pdfsComuns, guardadas, fretes, linhasLidas, fretesLidos, chavesAnexadas]);
   const ligacoesPdf = useMemo(() => ligacoesDosPdfs(planoPdf), [planoPdf]);
   const soEmPdf = useMemo(() => documentosSoEmPdf(planoPdf), [planoPdf]);
   const pdfsPorChave = useMemo(() => { const m = new Map<string, PdfGuardado[]>(); for (const p of pdfsGuardados.linhas) { if (!m.has(p.chave)) m.set(p.chave, []); m.get(p.chave)!.push(p); } return m; }, [pdfsGuardados]);
+
+  const servicosJa = servicosLidos.filter(l => l.situacao === 'ja_guardada').length;
+  const soAnexar = !lidos.length && !servicosNovos;
+  const soServicos = servicosLidos.length > 0 && !lote.notas.length && !lote.ctes.length && !lote.eventos.length && !lote.eventosDeFrete.length && !ligacoesPdf.length;
+  const porTipo = (notas: number, fretesN: number, servicosN: number) => [temNotaNoLote && `${notas} nota(s)`, temFreteNoLote && `${fretesN} frete(s)`, servicosLidos.length > 0 && `${servicosN} de serviço`].filter(Boolean).join(' · ');
 
   const guardar = async () => {
     if (guardando || !podeLancar) return;
@@ -285,8 +322,13 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
     const rf = r.ok && temFreteNoLote ? await guardarFretes({ ctes: lote.ctes, eventos: lote.eventosDeFrete }, empresas, hoje, currentUser) : null;
     // e os PDFs por último: o documento precisa existir para receber o anexo
     const rp = r.ok && (!rf || rf.ok) && ligacoesPdf.length ? await anexarPdfs(ligacoesPdf, arquivosPdf.current, currentUser, (feitas, total) => setGuardando({ feitas, total })) : null;
+    // as notas de serviço, e depois os PDFs delas (a nota precisa existir para receber o anexo)
+    const segue = r.ok && (!rf || rf.ok);
+    const rs = segue && (servicosParaGuardar.length || eventosDeServico.length) ? await guardarServicos(servicosParaGuardar, eventosDeServico, empresas, hoje, currentUser) : null;
+    const rps = segue && (!rs || rs.ok) && ligacoesDeServico.length ? await anexarPdfsDeServico(ligacoesDeServico, arquivosPdf.current, currentUser) : null;
     setGuardando(null);
     const t = r.totais;
+    const ts = rs?.totais;
     const tf = rf?.totais;
     const partes = [t.novas && `${t.novas} nota(s) nova(s)`, t.ligadas_auto && `${t.ligadas_auto} já entrou/entraram ligada(s) a um fornecedor que você tinha confirmado`, t.atualizadas && `${t.atualizadas} atualizada(s) com o protocolo`, t.repetidas && `${t.repetidas} já estava(m) guardada(s)`,
       t.eventos_novos && `${t.eventos_novos} evento(s)`, t.eventos_sem_nota && `${t.eventos_sem_nota} evento(s) de nota que não está guardada (ignorado[s])`,
@@ -296,20 +338,28 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
       tf?.eventos_novos && `${tf.eventos_novos} evento(s) de frete`, tf?.eventos_sem_cte && `${tf.eventos_sem_cte} evento(s) de frete que não está guardado (ignorado[s])`,
       tf?.barrados && `${tf.barrados} frete(s) barrado(s) pela conferência`, tf?.recusados.length && `${tf.recusados.length} frete(s) recusado(s) pelo banco`,
       tf?.semDado && `${tf.semDado} frete(s) sem chave ou número que não puderam ser guardados`,
+      ts?.novas && `${ts.novas} nota(s) de serviço nova(s)`, ts?.completadas && `${ts.completadas} de serviço completada(s) com o XML`,
+      ts && (ts.canceladas + ts.eventos_aplicados) && `${ts.canceladas + ts.eventos_aplicados} de serviço marcada(s) como cancelada(s)`,
+      ts?.eventos_sem_nota && `${ts.eventos_sem_nota} cancelamento(s) de nota de serviço que não está guardada (ignorado[s])`,
+      ts?.recusadas.length && `${ts.recusadas.length} de serviço recusada(s) pelo banco`, servicosBarrados && `${servicosBarrados} de serviço barrada(s) pela conferência`,
+      rps?.anexados && `${rps.anexados} PDF(s) de serviço anexado(s)`,
       rp?.anexados && `${rp.anexados} PDF(s) anexado(s)`, rp?.repetidos && `${rp.repetidos} PDF(s) que já estavam`,
       rp?.semDocumento && `${rp.semDocumento} PDF(s) sem o documento no sistema (o XML foi barrado ou recusado)`].filter(Boolean);
     if (!r.ok) {
       setResultado({ tom: 'erro', texto: `${r.parcial ? 'A gravação parou no meio: ' : 'Falha ao guardar: '}${r.erro}${r.parcial ? ' O que já foi guardado fica; é só repetir (o que já está guardado não é regravado).' : ''} ${partes.length ? 'Até aqui: ' + partes.join(', ') + '.' : ''}` });
     } else if (rf && !rf.ok) {
       setResultado({ tom: 'erro', texto: `As notas foram, mas os fretes falharam: ${rf.erro} É só clicar em "Guardar" de novo (o que já está guardado não é regravado). ${partes.length ? 'Até aqui: ' + partes.join(', ') + '.' : ''}` });
-    } else if (rp?.erros.length) {
-      setResultado({ tom: 'erro', texto: `Falha em PDF: ${rp.erros.slice(0, 3).join('; ')}${rp.erros.length > 3 ? ` e mais ${rp.erros.length - 3}` : ''}. É só clicar em "Guardar" de novo. ${partes.length ? 'Guardado: ' + partes.join(', ') + '.' : ''}` });
+    } else if (rs && !rs.ok) {
+      setResultado({ tom: 'erro', texto: `Falha nas notas de serviço: ${rs.erro} É só clicar em "Guardar" de novo (o que já está guardado não é regravado). ${partes.length ? 'Até aqui: ' + partes.join(', ') + '.' : ''}` });
+    } else if (rp?.erros.length || rps?.erros.length) {
+      const falhas = [...(rp?.erros || []), ...(rps?.erros || [])];
+      setResultado({ tom: 'erro', texto: `Falha em PDF: ${falhas.slice(0, 3).join('; ')}${falhas.length > 3 ? ` e mais ${falhas.length - 3}` : ''}. É só clicar em "Guardar" de novo. ${partes.length ? 'Guardado: ' + partes.join(', ') + '.' : ''}` });
       setLidos([]);
     } else {
-      setResultado({ tom: t.recusadas.length || t.semDado || tf?.recusados.length || tf?.semDado || rp?.semDocumento ? 'atencao' : 'ok', texto: partes.length ? 'Guardado: ' + partes.join(', ') + '.' : 'Nada novo para guardar.' });
+      setResultado({ tom: t.recusadas.length || t.semDado || tf?.recusados.length || tf?.semDado || rp?.semDocumento || ts?.recusadas.length || rps?.semDocumento || servicosBarrados ? 'atencao' : 'ok', texto: partes.length ? 'Guardado: ' + partes.join(', ') + '.' : 'Nada novo para guardar.' });
       setLidos([]);
       // ficam na tela só os PDFs que ainda pedem alguma coisa da pessoa
-      const resolvidos = new Set(planoPdf.filter(l => l.situacao === 'vai' || l.situacao === 'ja_anexado').map(l => l.hash));
+      const resolvidos = new Set([...planoPdf.filter(l => l.situacao === 'vai' || l.situacao === 'ja_anexado').map(l => l.hash), ...servicosLidos.filter(l => l.situacao !== 'barrada').flatMap(l => l.s.hashes)]);
       setPdfs(a => a.filter(p => !resolvidos.has(p.hash)));
     }
     carregar();
@@ -330,6 +380,7 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
     for (const f of lista) {
       const p = await lerPdf(f);
       if (p.erro) { avisos.push(`${f.name}: ${p.erro}`); continue; }
+      if (p.nfse) { avisos.push(`${f.name}: este PDF é de uma nota de SERVIÇO (${p.nfse.numero}): ela fica na visão "Serviços"`); continue; }
       // PDF que diz ser de OUTRO documento não entra aqui por engano; o que é só imagem entra, porque quem escolheu foi a pessoa
       if (p.chaves.length && !p.chaves.includes(chave)) { avisos.push(`${f.name}: este PDF é de outro documento (${p.chaves.map(c => Number(c.slice(25, 34))).join(', ')})`); continue; }
       porHash.set(p.hash, f);
@@ -342,6 +393,30 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
     return avisos.join('; ');
   };
   const quadroDoPdf = (chave: string) => verValores ? <PdfsDoDocumento pdfs={pdfsPorChave.get(chave) || []} erro={pdfsGuardados.erro} podeAnexar={podeLancar} onAnexar={anexarNaJanela(chave)} /> : null;
+
+  // ── a janela da nota de serviço ──
+  const pdfsDeServico = useMemo(() => { const m = new Map<string, ArquivoDoServico[]>(); for (const x of servicos?.arquivos || []) { if (x.tipo !== 'pdf') continue; if (!m.has(x.chave)) m.set(x.chave, []); m.get(x.chave)!.push(x); } return m; }, [servicos]);
+  const anexarNoServico = (chave: string) => async (lista: File[]): Promise<string> => {
+    const porHash = new Map<string, File>(); const avisos: string[] = []; const canceladasNoPdf: { hash: string; arquivo: string; nfse: NfseLida }[] = [];
+    for (const f of lista) {
+      const p = await lerPdf(f);
+      if (p.erro) { avisos.push(`${f.name}: ${p.erro}`); continue; }
+      if (p.nfse && p.nfse.chave !== chave) { avisos.push(`${f.name}: este PDF é de outra nota de serviço (${p.nfse.numero})`); continue; }
+      if (p.chaves.length) { avisos.push(`${f.name}: este PDF é de uma nota de produto ou de um frete`); continue; }
+      porHash.set(p.hash, f);
+      if (p.nfse?.cancelada) canceladasNoPdf.push({ hash: p.hash, arquivo: p.arquivo, nfse: p.nfse });
+    }
+    if (porHash.size) {
+      // o PDF carimbado como CANCELADA cancela a nota guardada
+      if (canceladasNoPdf.length) { const c = await guardarServicos(juntarServicos([], canceladasNoPdf, []), [], empresas, hoje, currentUser); if (!c.ok) avisos.push(c.erro); }
+      const r = await anexarPdfsDeServico([...porHash.keys()].map(hash => ({ chave, hash })), porHash, currentUser);
+      avisos.push(...r.erros);
+      setServicos(await lerServicosGuardados(verValores));
+    }
+    return avisos.join('; ');
+  };
+  const quadroDoPdfDeServico = (chave: string) => verValores ? <PdfsDoDocumento erro={servicos?.erros.arquivos || ''} podeAnexar={lancaServicos} onAnexar={anexarNoServico(chave)}
+    pdfs={(pdfsDeServico.get(chave) || []).map(x => ({ chave, tipo: 'servico', arquivo: x.arquivo || '', nome: x.nome || 'documento.pdf', hash: x.hash, anexado_em: x.anexado_em }))} /> : null;
 
   // ── A lista guardada ──
   const canceladas = useMemo(() => chavesCanceladas((guardadas?.eventos || []) as { chave: string; tp_evento: string; cstat?: string | null }[]), [guardadas]);
@@ -364,14 +439,15 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
 
   return (
     <div>
-      <div className="acn-ajuda">Notas que os fornecedores emitiram <strong>contra a ACN e a DETECH</strong> e os fretes (CT-e) das transportadoras. {podeLancar
-        ? <>Solte aqui os XMLs e os PDFs (um mês inteiro de uma vez serve): <strong>os arquivos são lidos neste computador e nada é gravado enquanto você não clicar em "Guardar".</strong> Esta tela guarda e confere as notas e os fretes; ela não mexe em item nem em estoque e não gera conta a pagar. Na visão "Fornecedores" cada fornecedor é ligado ao cadastro do Compras, com a sua confirmação.</>
+      <div className="acn-ajuda">Notas que os fornecedores emitiram <strong>contra a ACN e a DETECH</strong>{verServicos ? ',' : ' e'} os fretes (CT-e) das transportadoras{verServicos ? <> e as <strong>notas de serviço</strong> (NFS-e) que a empresa tomou</> : null}. {podeLancar
+        ? <>Solte aqui os XMLs e os PDFs (um mês inteiro de uma vez serve): <strong>os arquivos são lidos neste computador e nada é gravado enquanto você não clicar em "Guardar".</strong> Esta tela só guarda e confere os documentos; ela não mexe em item nem em estoque e não gera conta a pagar. Na visão "Fornecedores" cada fornecedor é ligado ao cadastro do Compras, com a sua confirmação.</>
         : <>Você pode consultar as notas guardadas. Carregar XML é só de quem tem a aba Fiscal, Financeiro ou Compras e vê valores (o XML traz os valores).</>}</div>
       {erroEmpresas && <Faixa tom="erro">Não foi possível ler as empresas cadastradas ({erroEmpresas}). Sem elas a tela não sabe se a nota é nossa: não é possível guardar agora.</Faixa>}
       <div className="acn-fcad-barra">
-        <Chips rotulo="O que ver" ativo={visao} onChange={v => setVisao(v as 'notas' | 'ctes' | 'fornecedores' | 'sat')} itens={[
+        <Chips rotulo="O que ver" ativo={visao} onChange={v => setVisao(v as 'notas' | 'ctes' | 'servicos' | 'fornecedores' | 'sat')} itens={[
           { id: 'notas', rotulo: 'Notas' },
           { id: 'ctes', rotulo: 'Fretes (CT-e)', titulo: 'Conhecimentos de frete das transportadoras guardados' },
+          ...(verServicos ? [{ id: 'servicos', rotulo: 'Serviços (NFS-e)', titulo: 'Notas de serviço que a empresa tomou. Só o Fiscal e o Financeiro veem' }] : []),
           { id: 'fornecedores', rotulo: 'Fornecedores', contagem: guardadas && !guardadas.erros.notas && fornecedoresSemLigacao > 0 ? fornecedoresSemLigacao : null, titulo: 'Fornecedores das notas e o cadastro do Compras a que cada um está ligado' },
           { id: 'sat', rotulo: 'Conferir com o SAT', titulo: 'Cruza a planilha de notas que o SAT gera com os XMLs guardados: mostra o que está na Fazenda e ainda não tem XML' },
         ]} />
@@ -389,7 +465,7 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
         <div className="acn-fcad-soltar" data-sobre={sobre ? '1' : '0'}
           onDragOver={e => { e.preventDefault(); setSobre(true); }} onDragLeave={() => setSobre(false)} onDrop={soltar}>
           <Icone path={mdiFileUploadOutline} size={28} />
-          <div><strong>Solte os arquivos .xml e .pdf aqui</strong> (pode ser a pasta inteira) ou escolha no computador: notas, fretes CT-e e cancelamentos</div>
+          <div><strong>Solte os arquivos .xml e .pdf aqui</strong> (pode ser a pasta inteira) ou escolha no computador: notas, fretes CT-e{lancaServicos ? ', notas de serviço' : ''} e cancelamentos</div>
           <input ref={entrada} className="acn-fcad-arquivo" type="file" accept=".xml,.pdf,text/xml,application/xml,application/pdf" multiple aria-label="Escolher arquivos XML"
             onChange={e => { ler([...(e.target.files || [])]); e.target.value = ''; }} />
           <div className="acn-fcad-acoes">
@@ -409,25 +485,29 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
       {podeLancar && (lidos.length > 0 || pdfs.length > 0) && (
         <>
           <div className="acn-kpis">
-            <div className="acn-kpi"><span className="rot">Arquivos lidos</span><span className="val acn-num">{lidos.length + pdfs.length}</span><span className="sub">{pdfs.length ? `${pdfs.length} PDF(s) · ` : ''}{lote.eventos.length + lote.eventosDeFrete.length} evento(s){lote.ctes.length ? ` · ${lote.ctes.length} frete(s)` : ''} · {lote.outros.length} que não é nota{lote.ctes.length ? ' nem frete' : ''}</span></div>
-            <div className="acn-kpi"><span className="rot">Prontas para guardar</span><span className="val acn-num">{resumoLote.aguardam + fretesProntos}</span><span className="sub">{lote.ctes.length ? `${resumoLote.aguardam} nota(s) · ${fretesProntos} frete(s) · ` : ''}{resumoLote.comAlerta + fretesLidos.filter(l => !l.barrado && l.achados.length).length} com alerta</span></div>
-            <div className="acn-kpi"><span className="rot">Já guardadas</span><span className="val acn-num">{resumoLote.jaGuardadas + fretesRepetidos}</span><span className="sub">{guardadas?.erros.notas || (lote.ctes.length > 0 && fretes?.erros.ctes) ? 'não foi possível conferir' : lote.ctes.length ? `${resumoLote.jaGuardadas} nota(s) · ${fretesRepetidos} frete(s)` : 'não serão regravadas'}</span></div>
-            <div className="acn-kpi"><span className="rot"><i data-acn-familia="erro" />Barradas</span><span className="val acn-num">{resumoLote.barradas + fretesBarrados}</span><span className="sub">{lote.ctes.length ? `${resumoLote.barradas} nota(s) · ${fretesBarrados} frete(s)` : 'não são guardadas'}</span></div>
+            <div className="acn-kpi"><span className="rot">Arquivos lidos</span><span className="val acn-num">{lidos.length + pdfs.length}</span><span className="sub">{pdfs.length ? `${pdfs.length} PDF(s) · ` : ''}{lote.eventos.length + lote.eventosDeFrete.length + lote.eventosDeServico.length} evento(s){lote.ctes.length ? ` · ${lote.ctes.length} frete(s)` : ''}{servicosLidos.length ? ` · ${servicosLidos.length} nota(s) de serviço` : ''} · {lote.outros.length} que não é nota{lote.ctes.length ? ' nem frete' : ''}</span></div>
+            <div className="acn-kpi"><span className="rot">Prontas para guardar</span><span className="val acn-num">{resumoLote.aguardam + fretesProntos + servicosParaGuardar.length}</span><span className="sub">{lote.ctes.length || servicosLidos.length ? `${porTipo(resumoLote.aguardam, fretesProntos, servicosParaGuardar.length)} · ` : ''}{resumoLote.comAlerta + fretesLidos.filter(l => !l.barrado && l.achados.length).length + servicosLidos.filter(l => l.situacao !== 'barrada' && l.achados.length).length} com alerta</span></div>
+            <div className="acn-kpi"><span className="rot">Já guardadas</span><span className="val acn-num">{resumoLote.jaGuardadas + fretesRepetidos + servicosJa}</span><span className="sub">{guardadas?.erros.notas || (lote.ctes.length > 0 && fretes?.erros.ctes) || (servicosLidos.length > 0 && servicos?.erros.notas) ? 'não foi possível conferir' : lote.ctes.length || servicosLidos.length ? porTipo(resumoLote.jaGuardadas, fretesRepetidos, servicosJa) : 'não serão regravadas'}</span></div>
+            <div className="acn-kpi"><span className="rot"><i data-acn-familia="erro" />Barradas</span><span className="val acn-num">{resumoLote.barradas + fretesBarrados + servicosBarrados}</span><span className="sub">{lote.ctes.length || servicosLidos.length ? porTipo(resumoLote.barradas, fretesBarrados, servicosBarrados) : 'não são guardadas'}</span></div>
           </div>
           <div className="acn-fcad-guardar">
             <div>
-              <strong>{!lidos.length ? 'Anexar os PDFs' : temFreteNoLote ? 'Guardar as notas e os fretes' : 'Guardar as notas'}</strong>
-              {!lidos.length ? <p className="acn-fcad-dica">Anexa {ligacoesPdf.length} PDF(s) aos documentos já guardados. O mesmo arquivo não entra duas vezes.</p> : <p className="acn-fcad-dica">Grava {resumoLote.aguardam} nota(s) nova(s){temFreteNoLote ? `, ${fretesProntos} frete(s) novo(s)` : ''} e {lote.eventos.length + lote.eventosDeFrete.length} evento(s){ligacoesPdf.length ? `, e anexa ${ligacoesPdf.length} PDF(s)` : ''}. A nota barrada (chave errada, que não é para a ACN nem para a DETECH, ou que a SEFAZ não autorizou) não é guardada. O que já estava guardado não é regravado.</p>}
+              <strong>{soAnexar ? 'Anexar os PDFs' : soServicos ? 'Guardar as notas de serviço' : `Guardar ${['as notas', temFreteNoLote && 'os fretes', servicosLidos.length > 0 && 'os serviços'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' e $1')}`}</strong>
+              {soAnexar ? <p className="acn-fcad-dica">Anexa {ligacoesPdf.length + ligacoesDeServico.length} PDF(s) aos documentos já guardados. O mesmo arquivo não entra duas vezes.</p>
+                : soServicos ? <p className="acn-fcad-dica">Grava {servicosNovos} nota(s) de serviço nova(s){eventosDeServico.length ? ` e ${eventosDeServico.length} cancelamento(s)` : ''}{ligacoesDeServico.length ? `, e anexa ${ligacoesDeServico.length} PDF(s)` : ''}. A nota barrada (que não é para a ACN nem para a DETECH, ou que não se conseguiu ler) não é guardada. O que já estava guardado não é regravado.</p>
+                  : <p className="acn-fcad-dica">Grava {resumoLote.aguardam} nota(s) nova(s){temFreteNoLote ? `, ${fretesProntos} frete(s) novo(s)` : ''}{servicosLidos.length ? `, ${servicosNovos} nota(s) de serviço nova(s)` : ''} e {lote.eventos.length + lote.eventosDeFrete.length + eventosDeServico.length} evento(s){ligacoesPdf.length + ligacoesDeServico.length ? `, e anexa ${ligacoesPdf.length + ligacoesDeServico.length} PDF(s)` : ''}. A nota barrada (chave errada, que não é para a ACN nem para a DETECH, ou que a SEFAZ não autorizou) não é guardada. O que já estava guardado não é regravado.</p>}
             </div>
-            <Botao variante="primario" icone={mdiArchiveArrowDownOutline} disabled={!!guardando || !!progresso || !empresas.length || (!resumoLote.aguardam && !lote.eventos.length && !fretesProntos && !lote.eventosDeFrete.length && !ligacoesPdf.length)} onClick={guardar}>
+            <Botao variante="primario" icone={mdiArchiveArrowDownOutline} disabled={!!guardando || !!progresso || !empresas.length || (!resumoLote.aguardam && !lote.eventos.length && !fretesProntos && !lote.eventosDeFrete.length && !ligacoesPdf.length && !servicosParaGuardar.length && !eventosDeServico.length && !ligacoesDeServico.length)} onClick={guardar}>
               {guardando ? `Guardando… ${guardando.feitas} de ${guardando.total}` : 'Guardar'}
             </Botao>
           </div>
+          {!lancaServicos && temServicoNoLote && <Faixa tom="atencao">{doLoteDeServico.length || lote.eventosDeServico.length} nota(s) de serviço ficaram de fora: quem as guarda é o Fiscal ou o Financeiro.</Faixa>}
           {lote.repetidasNoLote > 0 && <Faixa tom="info">{lote.repetidasNoLote} arquivo(s) repetido(s) neste lote (a mesma chave) foram contados uma vez só.</Faixa>}
           {lote.outros.length > 0 && <Faixa tom="atencao">{lote.outros.length} arquivo(s) não foram lidos como nota, frete ou evento: {lote.outros.slice(0, 5).map(o => `${o.arquivo} (${o.motivo || 'inutilização: não vale para notas recebidas'})`).join('; ')}{lote.outros.length > 5 ? '…' : ''}</Faixa>}
           {planoPdf.length > 0 && <PdfsLidos linhas={planoPdf} semXml={soEmPdf} podeRegistrar={podeLancar} onRegistrar={setRegistrando} />}
           {fretesLidos.length > 0 && <FretesLidos linhas={fretesLidos} verValores={verValores} />}
-          {temNotaNoLote && temFreteNoLote && <h3 className="acn-fcad-secao-tit">Notas lidas ({linhasLidas.length})</h3>}
+          {servicosLidos.length > 0 && <ServicosLidos linhas={servicosLidos} verValores={verValores} />}
+          {temNotaNoLote && (temFreteNoLote || temServicoNoLote) && <h3 className="acn-fcad-secao-tit">Notas lidas ({linhasLidas.length})</h3>}
           {temNotaNoLote && <div className="acn-rolagem">
             <table className="acn-tabela acn-densa">
               <thead><tr><th>Nota</th><th>Emissão</th><th>Fornecedor</th><th>Empresa</th>{verValores && <th>Valor</th>}<th>Situação</th><th>Conferência</th></tr></thead>
@@ -462,7 +542,9 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
         </>
       )}
 
-      {visao === 'ctes' ? (
+      {visao === 'servicos' ? (
+        <ListaDeServicos dados={servicos} carregando={carregando} empresasNossas={empresas} verValores={verValores} podeLancar={lancaServicos} onAtualizar={carregar} pdfsPorChave={pdfsDeServico} quadroDoPdf={quadroDoPdfDeServico} />
+      ) : visao === 'ctes' ? (
         <ListaDeFretes dados={fretes} carregando={carregando} notasGuardadas={todas} verValores={verValores} podeLancar={podeLancar} onAtualizar={carregar} pdfsPorChave={pdfsPorChave} quadroDoPdf={quadroDoPdf} />
       ) : (
       <>
