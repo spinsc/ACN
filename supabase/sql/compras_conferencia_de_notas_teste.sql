@@ -4,7 +4,7 @@ do $teste$
 declare
   r text := ''; s text; n int; j jsonb; x jsonb;
   zz constant uuid := 'c399c9dc-db94-47c4-8943-5ef20aa2125d';
-  auth_zz constant text := 'cf31bc23-b910-4ea5-9056-a6cb2427fad7';
+  conta_zz constant text := 'cf31bc23-b910-4ea5-9056-a6cb2427fad7';
   cnpjA constant text := '99999999000199';
   cnpjB constant text := '99999999000299';
   fa uuid := gen_random_uuid(); fb uuid := gen_random_uuid();
@@ -90,8 +90,8 @@ begin
 
   -- ═══ a pessoa: ZZTESTE só com a aba Logística e sem "Ver valores" ═══
   update public.auth_usuarios set abas_permitidas = '["logistica"]'::jsonb, perfil = 'Almoxarifado', ver_valores = false where id = zz;
-  perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', auth_zz), true);
-  perform set_config('request.jwt.claim.sub', auth_zz, true);
+  perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', conta_zz), true);
+  perform set_config('request.jwt.claim.sub', conta_zz, true);
 
   -- 1) o número digitado
   r := r || public.zz_ok(public.compras_nf_numero('000.086.313') = 86313, 'número "000.086.313" vira 86313');
