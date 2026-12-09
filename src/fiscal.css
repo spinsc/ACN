@@ -98,3 +98,19 @@ html body .acn-fcad-tipo select.acn-input { width: auto; min-width: 0; max-width
 .acn-fpro-tabela .acn-fcad-acoes { flex-direction: column; align-items: flex-end; }
 .acn-fpro-fator { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 13px; max-width: 420px; }
 .acn-fpro-fator .acn-input { width: 100%; min-width: 0; box-sizing: border-box; }
+/* Histórico de custo pelas notas de entrada, dentro da janela do item (E5, 09/12/2026) */
+.acn-fcus-ultimas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+.acn-fcus-card { display: grid; gap: 4px; min-width: 0; padding: 10px 12px; border: 1px solid var(--acn-line); border-radius: var(--acn-r2); background: var(--acn-surface-2); }
+.acn-fcus-emp { font-size: 12px; font-weight: 700; color: var(--acn-muted); }
+.acn-fcus-valor { font-size: 20px; font-weight: 700; color: var(--acn-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.acn-fcus-un { font-size: 12px; font-weight: 400; color: var(--acn-muted); }
+.acn-fcus-sub { font-size: 12px; color: var(--acn-text); overflow-wrap: anywhere; }
+.acn-fcus-selos, .acn-fcus-avisos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.acn-fcus-avisos { flex-direction: column; align-items: flex-start; }
+/* o selo é de uma linha só por padrão; aqui o texto é longo e quebra dentro do cartão */
+html body .acn-fcus-selos .acn-selo:not(#acn), html body .acn-fcus-avisos .acn-selo:not(#acn) { white-space: normal; max-width: 100%; overflow-wrap: anywhere; height: auto; }
+.acn-fcus-tabela .acn-fcus-forn { min-width: 120px; white-space: normal; overflow-wrap: anywhere; }
+.acn-tabela.acn-densa.acn-fcus-tabela th, .acn-tabela.acn-densa.acn-fcus-tabela td { padding-left: 6px; padding-right: 6px; }
+.acn-fcus-2a { display: block; font-size: 11px; color: var(--acn-muted); }
+html body .acn-fcus-selos .acn-selo:not(#acn), html body .acn-fcus-avisos .acn-selo:not(#acn) { line-height: 1.35; padding-top: 3px; padding-bottom: 3px; }
+.acn-fcus-tabela.acn-tab-cartoes .acn-fcus-forn { min-width: 0; }

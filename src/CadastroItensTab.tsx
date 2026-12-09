@@ -12,6 +12,7 @@ import { lerPaginado } from './LerPaginado';
 import { CampoMoeda } from './CampoMoeda';
 import { anexarValoresAosItens, gravarValoresDoItem, gravarValoresPorCodigo, separarValores } from './CadastroItensValores';
 import FiscalItemCampos from './FiscalItemCampos';
+import CustoDasEntradasDoItem from './FiscalCustoTela';
 import { podeEditarCadastroFiscal, podeCadastrarItens } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ItemCadastro } from './DominioTipos';
@@ -550,6 +551,8 @@ function ItemModal({
           </Row>
           {/* Dados fiscais (26/11/2026, preparação do módulo fiscal): peça própria, grava em fiscal_itens com o botão dela; só no item já salvo. O NCM e o IPI vêm dos campos acima */}
           <FiscalItemCampos itemId={isEdit ? item.id : null} ncm={form.ncm} ipiPct={form.ipi_pct} currentUser={currentUser} podeEditar={podeEditarCadastroFiscal(currentUser)} />
+          {/* Custo pelas notas de entrada (09/12/2026, E5): só consulta, lê sozinha e só aparece para quem é do Fiscal, Financeiro ou Compras e vê valores. Compara com o custo da unidade que vale para o preço */}
+          <CustoDasEntradasDoItem itemId={isEdit ? item.id : null} custoUnit={custoPorUnidade} ipiPct={form.ipi_pct} stPct={form.st_pct} moeda={form.moeda} ncm={form.ncm} />
         </div>
 
         {/* Footer */}

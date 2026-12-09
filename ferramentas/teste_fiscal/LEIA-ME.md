@@ -49,6 +49,9 @@ node ferramentas/teste_fiscal/teste_tipo.mjs                    # 25 conferênci
 node ferramentas/teste_fiscal/plantar_defeitos_tipo.cjs         # 38 defeitos plantados, todos pegos (servidor de desenvolvimento parado)
 node ferramentas/teste_fiscal/teste_entrada_fornecedor.mjs      # E2: 43 conferências das regras de ligar nota ao fornecedor (nomes, sugestões, agrupar, cadastro novo, ligar em lote os de CNPJ igual)
 node ferramentas/teste_fiscal/plantar_defeitos_entrada_fornecedor.cjs   # E2: 51 defeitos plantados, todos pegos (rode com o servidor de desenvolvimento parado: ele pode travar o arquivo na hora de restaurar)
+node ferramentas/teste_fiscal/teste_custo.mjs                   # E5: 54 conferências do histórico de custo (preço líquido, IPI e ST por unidade nossa, variação por empresa, comparação com o cadastro, NCM/CEST/origem; dados inventados)
+node ferramentas/teste_fiscal/plantar_defeitos_custo.cjs        # E5: 54 defeitos plantados, todos pegos (servidor de desenvolvimento parado)
+node ferramentas/teste_fiscal/teste_custo_tela.cjs              # E5: navegador, 35 conferências (a seção na ficha do item e na janela dos Cadastros fiscais, vermelho acima de 30%, leitura recusada, quem não pode não recebe a seção, três larguras; nenhuma gravação)
 ```
 
 O teste de navegador usa o mesmo preparo da seção 2 (servidor de desenvolvimento desta pasta, `BASE`, `NODE_PATH` com `puppeteer-core`). As tabelas novas estão vazias no banco, então a leitura delas é simulada; a tela só lê o banco ao montar, por isso o teste recarrega a página a cada mudança de modo simulado.
@@ -56,6 +59,8 @@ O teste de navegador usa o mesmo preparo da seção 2 (servidor de desenvolvimen
 O teste do banco é `supabase/sql/fiscal_entradas_teste.sql` (24 conferências, tudo desfeito no fim): tudo ou nada, nota repetida não regrava, recusa de quem não vê valores e de quem não tem aba, chave inválida e a chave pública.
 
 O da E2 é `supabase/sql/fiscal_entradas_e2_teste.sql` (tudo desfeito no fim): ligar por CNPJ, gravar o CNPJ só em cadastro sem CNPJ, recusar cadastro inativo, com outro CNPJ ou CNPJ de outro cadastro, criar cadastro novo, desligar e a ligação automática de nota nova de CNPJ já ligado.
+
+O da E5 é `supabase/sql/fiscal_custo_das_entradas_teste.sql` (13 conferências, tudo desfeito no fim, relatório na mensagem de erro "TESTE CUSTO"): só entra o produto ligado, nota cancelada e remessa de cliente ficam de fora, por empresa só a mais nova, quem não vê valores ou não tem a aba recebe o motivo e nenhuma linha, a chave pública não executa.
 
 ## 5. As duas empresas (perfil único, 04/12/2026)
 

@@ -15,6 +15,7 @@ import { baixarPlanilha } from './ExportarPlanilha';
 import { podeEditarCadastroFiscal } from './utils/permissoes';
 import FiscalClienteCampos from './FiscalClienteCampos';
 import FiscalItemCampos from './FiscalItemCampos';
+import CustoDasEntradasDoItem from './FiscalCustoTela';
 import {
   lerEmitentes, salvarEmitente, lerTransportadoras, salvarTransportadora, mudarAtivoDaTransportadora, lerPendenciasDosClientes, lerPendenciasDosItens, aplicarFiscalEmLote, lerOpsParaLigar, ligarOpsAoCliente,
 } from './FiscalDados';
@@ -426,6 +427,8 @@ function PendenciasDosItens({ currentUser }: { currentUser: UsuarioLogado }) {
           rodape={<Botao onClick={() => { setAberto(null); carregar(); }}>Fechar</Botao>}>
           <p className="acn-fcad-dica">{[aberto.codigo, aberto.ncm ? `NCM ${formatarNcm(aberto.ncm)}` : 'sem NCM'].filter(Boolean).join(' · ')}. O NCM e o IPI (%) se corrigem no Cadastro de itens.</p>
           <FiscalItemCampos itemId={aberto.id} ncm={aberto.ncm} ipiPct={aberto.ipi_pct} currentUser={currentUser} podeEditar={podeEditar} />
+          {/* esta lista não traz o custo do cadastro (só NCM e IPI): a peça mostra o histórico e a conferência de NCM, CEST e origem, sem comparar o custo */}
+          <CustoDasEntradasDoItem itemId={aberto.id} ncm={aberto.ncm} comparar={false} />
         </Janela>
       )}
     </div>

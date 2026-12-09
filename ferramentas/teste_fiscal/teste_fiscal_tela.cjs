@@ -771,7 +771,8 @@ const confirmaDialogo = async (page) => { await page.waitForSelector('.acn-dialo
     confere('terminou sem erro inesperado', false, (e && e.stack) || String(e));
   } finally {
     confere('nenhuma exceção de JavaScript na página', falhasDePagina.length === 0, falhasDePagina.join(' | '));
-    const errosReais = consoleErros.filter(x => !/Failed to load resource|net::ERR_FAILED|status of 4\d\d|status of 5\d\d/.test(x));
+    // o aviso "Histórico de alterações NÃO gravado" (AuditSystem, desde 30/11/2026) é esperado aqui: o teste ABORTA toda gravação, inclusive a da auditoria
+    const errosReais = consoleErros.filter(x => !/Failed to load resource|net::ERR_FAILED|status of 4\d\d|status of 5\d\d|Histórico de alterações NÃO gravado/.test(x));
     confere('nenhum erro de console (fora as gravações abortadas)', errosReais.length === 0, errosReais.slice(0, 3).join(' | '));
     await ctx.browser.close();
     try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (e) { /* o sistema limpa a pasta temporária mais tarde */ }

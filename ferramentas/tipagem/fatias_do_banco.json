@@ -59,7 +59,8 @@
       "fiscal_entrada_classificar",
       "fiscal_entradas_cfops",
       "fiscal_produtos_das_notas",
-      "fiscal_produto_ligar"
+      "fiscal_produto_ligar",
+      "fiscal_custo_das_entradas"
     ],
     "retornos": {
       "fiscal_guardar": "any",
@@ -73,7 +74,8 @@
       "fiscal_entrada_fornecedor_desligar": "any",
       "fiscal_regras_aprovar": "any",
       "fiscal_entrada_classificar": "any",
-      "fiscal_entradas_cfops": "any"
+      "fiscal_entradas_cfops": "any",
+      "fiscal_custo_das_entradas": "any"
     },
     "jsonComoAny": true
   },

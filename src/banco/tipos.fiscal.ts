@@ -3377,6 +3377,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: any
       }
+      fiscal_custo_das_entradas: {
+        Args: { p_item_ids: string[]; p_por_item?: number }
+        Returns: any
+      }
       fiscal_entradas_cfops: {
         Args: Record<PropertyKey, never>
         Returns: any
