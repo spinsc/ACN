@@ -2,10 +2,10 @@
 
 ## Vendas e Análises e demandas
 
-Estas duas abas **não mudaram**:
+A **Vendas** não mudou, e as **análises e demandas**, que eram uma aba, passaram para a **Visão geral** (logo abaixo da lista de OPs), com o mesmo painel de sempre:
 
 - **Vendas** é o comercial enxuto do operador de vendas do setor privado: contato, proposta, pedido fechado (com a OP lançada pela janela Nova OP) e acompanhamento, tudo nos mesmos cards do CRM.
-- **Análises e demandas** traz as demandas dos outros setores para o Telecom e as análises técnicas.
+- **Análises e demandas** (na Visão geral) traz as demandas dos outros setores para o Telecom e as análises técnicas.
 
 ## Quem recebe os avisos
 

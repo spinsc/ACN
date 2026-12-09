@@ -3,12 +3,12 @@
 //
 // 22/10/2026: antes era só a tela de demandas e análises técnicas dos setores (SetorDemandaTab). Passou a ter a aba de separação e envio e, depois, as Vendas (03/11/2026).
 // 03/12/2026 (pedido do usuário): o Telecom separa e INSTALA todos os projetos de Rádio, então a tela foi refeita em seis abas, na ordem do trabalho:
-//   • "Visão geral": onde está cada OP do Telecom, do PCP ao CQ (TelecomVisaoGeral.tsx; as etapas saem de TelecomEtapas.ts);
+//   • "Visão geral": onde está cada OP do Telecom, do PCP ao CQ (TelecomVisaoGeral.tsx; as etapas saem de TelecomEtapas.ts) e, logo abaixo, as análises e demandas do setor;
 //   • "Vendas": o comercial enxuto do operador de vendas do setor privado, nos mesmos cards do CRM (VendasTelecomTab.tsx);
 //   • "Separação e envio": a fila das OPs que o Telecom separa, serializa e embala, abrindo o frete para a Logística (AlmoxarifadoTab com setor="Telecom");
 //   • "Instalação": a produção das OPs de Rádio em adaptação (ProducaoTab com setor="Telecom": iniciar com equipe e BOX, pausar, concluir e enviar ao CQ);
 //   • "Campo": as viagens que levam OP do Telecom e as OPs de instalação externa sem viagem (TelecomCampoTela.tsx; a viagem se organiza na tela Viagens);
-//   • "Análises e demandas": tudo o que o Telecom já tinha, sem mudar nada.
+// 09/12/2026 (pedido do usuário): a aba "Análises e demandas" deixou de existir; o mesmo painel (SetorDemandaTab, sem mudar nada) passou para baixo da lista da Visão geral. O endereço antigo #/telecom/demandas abre a Visão geral.
 // Quem é de quem vem de SeparacaoEnvio.ts (`estaNaFilaDe`, `instalaNoTelecom`). Uma leitura só, a cada minuto com a aba à vista, alimenta a Visão geral e os números das abas.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
@@ -76,10 +76,13 @@ export default function TelecomTab({ currentUser }: { currentUser: UsuarioLogado
           { id: 'separacao', rotulo: 'Separação e envio', contagem: sabe ? paraSeparar : undefined, titulo: 'OPs de rádio: o Telecom separa, põe o serial, embala e abre o frete' },
           { id: 'instalacao', rotulo: 'Instalação', contagem: sabe ? paraInstalar : undefined, titulo: 'OPs de rádio em adaptação: o Telecom instala (iniciar, pausar, concluir e enviar ao CQ)' },
           { id: 'campo', rotulo: 'Campo', titulo: 'Atendimentos e instalações fora da fábrica: as viagens que levam OP do Telecom (organizadas na tela Viagens)' },
-          { id: 'demandas', rotulo: 'Análises e demandas' },
         ]} />
       {aba === 'visao'
-        ? <TelecomVisaoGeral ops={ops} erro={erro} carregando={carregando} aoIrParaAba={setAba} aoAtualizar={ler} />
+        ? <>
+            <TelecomVisaoGeral ops={ops} erro={erro} carregando={carregando} aoIrParaAba={setAba} aoAtualizar={ler} />
+            <h3 className="acn-tel-titulo-demandas">Análises e demandas</h3>
+            <SetorDemandaTab currentUser={currentUser} setor="Telecom" cor="#0891b2" />
+          </>
         : aba === 'vendas'
           ? <VendasTelecomTab currentUser={currentUser} />
           : aba === 'separacao'
@@ -88,7 +91,7 @@ export default function TelecomTab({ currentUser }: { currentUser: UsuarioLogado
               ? <ProducaoTab currentUser={currentUser} setor={SETOR_TELECOM} />
               : aba === 'campo'
                 ? <TelecomCampoTela ops={ops} />
-                : <SetorDemandaTab currentUser={currentUser} setor="Telecom" cor="#0891b2" />}
+                : null}
     </div>
   );
 }

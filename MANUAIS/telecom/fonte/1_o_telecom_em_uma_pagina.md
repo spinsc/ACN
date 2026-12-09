@@ -30,18 +30,17 @@ Uma venda pode ter, na mesma OP, itens de adaptação (do Almoxarifado e da Adap
 
 > **Dica:** o item de rádio já vem marcado para o Telecom pelo Cadastro de itens; o vendedor só troca a marca se for uma exceção.
 
-## As seis abas
+## As cinco abas
 
 ![A Visão geral do Telecom: um cartão por etapa e a lista das OPs](img/01-visao-geral.jpg)
 
 | Aba | Para que serve |
 |---|---|
-| **Visão geral** | Mostra, num lugar só, **onde está cada OP do Telecom**, do PCP ao CQ. Só leitura: quem trabalha a OP é a aba da etapa |
+| **Visão geral** | Mostra, num lugar só, **onde está cada OP do Telecom**, do PCP ao CQ, e, logo abaixo da lista, as **análises e demandas** do setor. A lista é só leitura: quem trabalha a OP é a aba da etapa |
 | **Vendas** | O comercial do operador de vendas do setor privado (shoppings, condomínios, empresas), nos mesmos cards do CRM |
 | **Separação e envio** | A fila das OPs que o Telecom separa, serializa e embala |
 | **Instalação** | A produção das OPs de Rádio em adaptação: iniciar, pausar, concluir |
 | **Campo** | Atendimentos e instalações fora da fábrica, ligados às **Viagens** |
-| **Análises e demandas** | As demandas e as análises técnicas do setor (como sempre foi) |
 
 Os números ao lado de **Separação e envio** e de **Instalação** contam as OPs que estão esperando você.
 

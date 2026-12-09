@@ -16,4 +16,6 @@ html body .acn-tel-kpi .rot:not(#acn) { white-space: normal; overflow-wrap: anyw
 .acn-tel-kpi .val { font-size: 24px; font-weight: 700; line-height: 1.1; }
 .acn-tel-kpi .sub { font-size: 12px; color: var(--acn-muted); }
 .acn-tel-vazio { padding: 16px; text-align: center; color: var(--acn-muted); }
+/* 09/12/2026: as análises e demandas moram abaixo da lista da Visão geral */
+.acn-tel-titulo-demandas { margin: 28px 0 8px; font-size: 15px; font-weight: 700; color: var(--acn-text); }
 .acn-tel-acoes-etapa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

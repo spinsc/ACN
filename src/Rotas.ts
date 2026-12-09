@@ -221,7 +221,7 @@ export const ABAS_DAS_TELAS: Readonly<Record<string, QuadroDeAbas>> = {
   engenharia: { padrao: 'desenvolvimento', abas: ['analise', 'desenvolvimento', 'estruturas', 'horas'], filhas: { horas: { padrao: 'tarefas', abas: ['tarefas', 'relatorio', 'extras', 'gerencial'] } } },
   financeiro: { padrao: 'centros', abas: ['pendencias', 'pagamentos', 'centros', 'conciliacao', 'kanban', 'custoop', 'demandas', 'entrada'] },   // 'entrada' (03/12/2026): as notas que os fornecedores emitiram contra nós, a mesma peça do Fiscal
   marketing: { padrao: 'opls', abas: ['opls', 'pedidos'] },
-  telecom: { padrao: 'visao', abas: ['visao', 'vendas', 'separacao', 'instalacao', 'campo', 'demandas'], filhas: { vendas: { padrao: 'quadro', abas: ['quadro', 'lista', 'perdas'] } } },
+  telecom: { padrao: 'visao', abas: ['visao', 'vendas', 'separacao', 'instalacao', 'campo'], filhas: { vendas: { padrao: 'quadro', abas: ['quadro', 'lista', 'perdas'] } } },
   sac: { padrao: 'os', abas: ['os', 'chamados_nfc', 'garantia', 'cadastros'] },
   compras: { padrao: 'pedidos', abas: ['pedidos', 'fornecedores', 'entrada'] },   // 'entrada' (03/12/2026): as notas que os fornecedores emitiram contra nós, a mesma peça do Fiscal
   minhas_solicitacoes: { padrao: 'solicitacoes', abas: ['solicitacoes', 'devolvidas'] },

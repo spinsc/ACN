@@ -252,8 +252,12 @@
     "titulo": "Manual do Telecom",
     "descricao": "Como o Telecom trabalha no sistema, com fotos: a Visão geral do que está com o setor, a Separação e envio, a Instalação dos projetos de Rádio (iniciar, pausar, concluir, enviar ao controle de qualidade), a OP mista em que o Telecom e a Adaptação dividem a venda, o Campo (atendimentos e instalações fora da fábrica ligados às Viagens) e a marca \"o atendimento é do Telecom\" na OS do SAC.",
     "ordem": 6,
-    "atualizadoEm": "2026-12-08",
+    "atualizadoEm": "2026-12-09",
     "mudancas": [
+      {
+        "data": "2026-12-09",
+        "texto": "A aba Análises e demandas deixou de existir: o mesmo painel passou para a Visão geral, logo abaixo da lista de OPs. O endereço antigo abre a Visão geral. Foto da Visão geral refeita."
+      },
       {
         "data": "2026-12-08",
         "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova."

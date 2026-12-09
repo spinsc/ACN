@@ -257,16 +257,17 @@ t('o SQL da OP mista só mexe na coluna nova e na função nova, e a função n�
   assert.ok(sql.includes("for update"), 'a linha da OP precisa ser travada na gravação da parte');
   assert.ok(!/alter table public\.oples (alter|drop)/i.test(sql.replace(/--[^\n]*/g, '')), 'o SQL não pode mexer em outras colunas');
 });
-t('a tela do Telecom tem as seis abas e a Instalação usa a produção do setor Telecom', () => {
+t('a tela do Telecom tem as cinco abas (as análises e demandas moram na Visão geral desde 09/12/2026) e a Instalação usa a produção do setor Telecom', () => {
   const f = fonte('TelecomTab.tsx');
-  for (const id of ["id: 'visao'", "id: 'vendas'", "id: 'separacao'", "id: 'instalacao'", "id: 'campo'", "id: 'demandas'"]) assert.ok(f.includes(id), `TelecomTab perdeu ${id}`);
+  for (const id of ["id: 'visao'", "id: 'vendas'", "id: 'separacao'", "id: 'instalacao'", "id: 'campo'"]) assert.ok(f.includes(id), `TelecomTab perdeu ${id}`);
+  assert.ok(!f.includes("id: 'demandas'") && f.includes('<SetorDemandaTab currentUser={currentUser} setor="Telecom"'), 'as análises e demandas devem estar na Visão geral, sem aba própria');
   assert.ok(f.includes('<ProducaoTab currentUser={currentUser} setor={SETOR_TELECOM} />'), 'a aba Instalação não usa a produção do Telecom');
   assert.ok(f.includes("eq('tipo_projeto', 'Radio')") && f.includes("contains('itens_vendidos'"), 'a leitura do Telecom não busca o Rádio e as linhas marcadas');
   assert.ok(!/if \(esperando > 0/.test(f), 'o Telecom não deve mais abrir sozinho em outra aba');
 });
 t('o quadro de abas do Telecom (Rotas.ts) tem a Visão geral como padrão e a Instalação', () => {
   const r = fonte('Rotas.ts');
-  assert.ok(r.includes("telecom: { padrao: 'visao', abas: ['visao', 'vendas', 'separacao', 'instalacao', 'campo', 'demandas']"), 'o quadro de abas do Telecom mudou');
+  assert.ok(r.includes("telecom: { padrao: 'visao', abas: ['visao', 'vendas', 'separacao', 'instalacao', 'campo']"), 'o quadro de abas do Telecom mudou');
 });
 t('a Visão geral mostra a falha de leitura (nunca "nenhuma OP") e usa só a regra das etapas', () => {
   const f = fonte('TelecomVisaoGeral.tsx');
