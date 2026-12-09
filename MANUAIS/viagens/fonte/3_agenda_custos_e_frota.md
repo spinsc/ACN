@@ -42,6 +42,46 @@ No alto da tela, clique em **Custos**. Escolha o período: **Este ano**, **Últi
 
 > **Dica:** o desgaste do veículo não entra na comparação: ele é custo calculado, não sai dinheiro.
 
+## O Simulador de orçamento
+
+**Quando usar:** o cliente pediu um preço e você ainda não quer abrir uma viagem. O Simulador faz a mesma conta do orçamento da viagem (combustível, desgaste, hospedagem, alimentação, pedágios, margem e km rodado), **sem criar viagem nenhuma**.
+
+**Quem usa:** quem tem a aba Viagens **e** quem faz orçamento no Comercial, no CRM e nas Licitações, mesmo sem ter a aba Viagens. Para essas pessoas o item **Viagens** do menu abre a tela só com o Simulador (sem quadro, lista, agenda, custos, frota nem viagens de ninguém).
+
+![O Simulador vazio: o orçamento diz o que falta](img/36-simulador-vazio.jpg)
+
+No alto da tela, clique em **Simulador**. À esquerda ficam os dados; à direita, o **Orçamento simulado**, que se recalcula a cada letra digitada e acompanha a tela quando você rola.
+
+### Passo a passo
+
+1. Em **Dados da simulação**, dê um **título** (opcional), a **data de saída** (opcional), o **horário de saída**, as **pessoas** e, se quiser, o **veículo** (só para constar no texto: a frota não guarda o consumo do carro).
+2. Em **Roteiro**, escolha o **ponto de saída** e as **paradas** (uma a uma, ou **Colar vários endereços**), diga os **dias no local** de cada uma e marque **Ida e volta** e **Achar a melhor ordem das paradas** se for o caso. Os dias contam o da chegada como o dia 1, como na viagem.
+3. Clique em **Calcular rota**. Aparecem os trechos, o km e o tempo de direção.
+4. Em **Custos**, preencha o **consumo**, o **preço do combustível**, o **desgaste por km**, a **diária e os quartos**, a **alimentação por pessoa por dia**, a **margem** e, se houver, os **pedágios** e outros custos (**Adicionar linha**). As **Noites de hotel** em branco são automáticas (dias − 1).
+5. Leia o **Orçamento simulado** à direita: percurso, cada custo, o **Custo total**, a **Margem**, o **Valor do orçamento** e o **Km rodado**.
+
+![O Simulador preenchido: roteiro, rota calculada e custos](img/37-simulador-preenchido.jpg)
+
+![O Orçamento simulado, com os botões](img/38-simulador-orcamento.jpg)
+
+### O que cada botão faz
+
+| Botão | O que faz |
+|---|---|
+| **Copiar texto** | Copia o orçamento escrito ("SIMULAÇÃO DE ORÇAMENTO DE VIAGEM…"), com o veículo e o aviso de que os valores são estimados, para colar numa mensagem ou num e-mail |
+| **Imprimir** | Abre a folha do orçamento com o roteiro dia a dia e os trechos |
+| **Limpar simulação** | Zera a saída, as paradas, o título e as linhas de pedágio e de outros custos (pergunta antes). Os valores de partida (combustível, consumo, diária…) ficam |
+| **Criar a viagem a partir desta simulação** | Abre a **Nova viagem** já com o título, a data, as pessoas, o roteiro, a rota calculada e os custos. **Nada é gravado até você salvar a viagem.** O botão só aparece para quem pode criar viagens |
+
+### O que o Simulador guarda
+
+- **Nenhuma simulação é guardada no sistema.** Ao sair da tela ou apertar F5, ela some. Para aproveitar o trabalho, copie o texto, imprima ou crie a viagem.
+- **Os últimos valores digitados** (consumo, combustível, desgaste, direção por dia, diária, quartos, alimentação, valor do km rodado e margem) ficam lembrados **só neste computador**, para a próxima simulação já partir deles. Pedágios, outros custos, noites e o roteiro não são lembrados.
+
+> **Atenção:** se você mudar a saída, as paradas, a ordem ou "ida e volta" depois de calcular a rota, aparece uma faixa vermelha: o km, o tempo e os custos são os da rota antiga. Clique em **Calcular rota** de novo.
+
+> **Dica:** sem a rota calculada o orçamento não tem km, combustível, noites nem alimentação; uma faixa amarela diz o que falta. Os custos lançados à mão (pedágios e outros) já entram no total.
+
 ## A Frota
 
 **Quando usar:** cadastrar um veículo novo, desativar um que saiu de uso ou ver o histórico de km e as manutenções.

@@ -25,7 +25,7 @@ import {
 import { CabecalhoTela, Botao, Selo, Faixa } from './Interface';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { telaInicialDoUsuario } from './utils/telaInicial';
-import { semAcessoAoSac } from './utils/permissoes';
+import { semAcessoAoSac, soSimuladorDeViagens } from './utils/permissoes';
 import { gruposParaRecolher } from './utils/menuLateral';
 import { useNavegacao } from './useNavegacao';
 import AvisoDeEndereco from './AvisoDeEndereco';
@@ -1161,6 +1161,8 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
     // Serviços de terceiros (22/11/2026): na T1 só quem cadastra prestadores via o item; desde a T2 é de todos (todos pedem e todos veem todos os serviços; quem pode mexer em cada um é regra do módulo,
     // conferida de novo pelo banco: TerceirosFluxo.ts). Cadastrar prestador e tipo continua restrito dentro das abas (podeGerirPrestadoresDeTerceiros, podeEditarTiposDeTerceiros).
     if (id === 'terceiros') return true;
+    // Viagens (09/12/2026): quem faz orçamento no Comercial, CRM ou Licitações abre a tela só com o Simulador, mesmo sem a aba Viagens (a tela esconde o resto: ViagensTab.tsx)
+    if (id === 'viagens' && soSimuladorDeViagens(currentUser)) return true;
     const abas = currentUser?.abas_permitidas;
     if (!abas || !Array.isArray(abas) || abas.length === 0) return true;
     return abas.includes(id);

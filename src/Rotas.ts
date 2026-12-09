@@ -204,7 +204,7 @@ export type QuadroDeAbas = AbasDeUmNivel & { filhas?: Readonly<Record<string, Ab
 
 export const ABAS_DAS_TELAS: Readonly<Record<string, QuadroDeAbas>> = {
   // Fase 5, parte 2 (26/11/2026): as visões que eram fichas de chips ou botões. Viagens, Relatórios, Ponto e Cotações são visões da PRÓPRIA tela (nível 0); as de dentro de uma aba (o Relógio Ponto do RH, a forma de ver as Vendas do Telecom, Tarefas e Horas extras da Engenharia) são o segundo nível.
-  viagens: { padrao: 'quadro', abas: ['quadro', 'lista', 'agenda', 'custos'] },
+  viagens: { padrao: 'quadro', abas: ['quadro', 'lista', 'agenda', 'custos', 'simulador'] },   // 'simulador' (09/12/2026): estima o orçamento de uma viagem sem criar a viagem
   // `hoje` (a equipe hoje) é a padrão e `meu` é explícito (#/ponto/meu): o endereço do gestor que está no próprio ponto precisa dizer isso, senão o F5 o levava à equipe (achado do teste C67, 26/11/2026).
   // Quem só vê o próprio ponto só tem uma parte: a tela mostra `meu` e a barra volta a #/ponto sem passo novo.
   ponto: { padrao: 'hoje', abas: ['hoje', 'mes', 'extras', 'meu'] },

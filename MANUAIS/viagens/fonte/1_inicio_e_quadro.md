@@ -71,11 +71,11 @@ No alto ficam o título e dois botões: **Frota** (cadastro dos veículos) e **N
 
 ![A barra do alto: formas de ver, filtro de data e busca](img/02-barra-do-alto.jpg)
 
-- **Forma de ver:** **Quadro** (as colunas), **Lista** (uma linha por viagem), **Agenda** (quem está onde, por dia) e **Custos** (relatório de custo real × orçado).
+- **Forma de ver:** **Quadro** (as colunas), **Lista** (uma linha por viagem), **Agenda** (quem está onde, por dia), **Custos** (relatório de custo real × orçado) e **Simulador** (estima o orçamento de uma viagem sem criar a viagem: veja [O Simulador de orçamento](#o-simulador-de-orçamento)).
 - **Filtro de data de saída:** **Todas as datas**, **Saída atrasada** (a data passou e a equipe não saiu), **Saem em 7 dias** e **Sem data**. O número entre parênteses é quantas viagens cabem em cada filtro.
 - **Busca:** procura no título, nas cidades, na OP ou PV ligados e em quem criou a viagem.
 
-> **Dica:** o filtro de data e a busca valem para o Quadro e a Lista. Na Agenda e em Custos eles ficam escondidos.
+> **Dica:** o filtro de data e a busca valem para o Quadro e a Lista. Na Agenda, em Custos e no Simulador eles ficam escondidos.
 
 ### O cartão da viagem
 

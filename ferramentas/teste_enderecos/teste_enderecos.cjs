@@ -365,7 +365,7 @@ const comPonto = (verTodos, ehRh = verTodos) => (url) => {
 };
 const FASE5B = [
   { id: 'cotacoes', menu: 'Cotações', alvo: { tipo: 'abas', n: 0 }, rotulos: { todas: 'Todas', avulsas: 'Avulsas' } },
-  { id: 'viagens', menu: 'Viagens', alvo: { tipo: 'chips', grupo: 'Forma de ver' }, rotulos: { quadro: 'Quadro', lista: 'Lista', agenda: 'Agenda', custos: 'Custos' } },
+  { id: 'viagens', menu: 'Viagens', alvo: { tipo: 'chips', grupo: 'Forma de ver' }, rotulos: { quadro: 'Quadro', lista: 'Lista', agenda: 'Agenda', custos: 'Custos', simulador: 'Simulador' } },
   { id: 'relatorios', menu: 'Relatórios', alvo: { tipo: 'chips', grupo: 'Relatório' }, opcionais: ['custohora'],
     rotulos: { servico: 'Em Serviço', opls: 'OPs Geral', finalizadas: 'Finalizadas', porsetor: 'Por Setor', atrasadas: 'Atrasadas', paradas: 'Paradas', recebenv: 'Receb./Envios', avulsas: 'Dem. Avulsas', area: 'Por Área', producao: 'Produção', centrocusto: 'Centro Custo', comissoes: 'Comissões', markup: 'Markup Vendedor', dossie: 'Dossiê da OP', custohora: 'Custo da mão de obra' } },
   // o segundo nível: a visão de dentro de uma aba da tela (`pai` = a aba de fora, `paiRotulo` = o rótulo dela na barra de abas)

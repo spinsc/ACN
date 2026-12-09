@@ -18,6 +18,7 @@ Cada setor edita **só a sua parte** em Provisionamento. O **Admin e os gerentes
 | Parte da janela | Quem edita | Aba que libera |
 |---|---|---|
 | **Dados da viagem, Roteiro, Custos** (a base) | Quem tem a aba Viagens | Viagens |
+| **Simulador de orçamento** (não grava nada) | Quem tem a aba Viagens, o CRM, as Licitações ou o Comercial. Quem não tem a aba Viagens vê só o Simulador | Viagens, CRM, Licitações ou Comercial |
 | **Equipe e veículo** e **Volta da equipe** (km de volta) | Adaptação | Adaptação (Produção) |
 | **Serviço e contrato** | Comercial | CRM, Licitações ou Comercial |
 | **Verba, pedágio e hotel** (inclui o botão **Liberar verba**) e **Custo real × orçado** | Financeiro | Financeiro |
@@ -57,6 +58,10 @@ O que **não** trava: hotel, pedágio, descrição do serviço, contrato, o cust
 
 **Reservei o veículo por engano.** Abra a reserva (barra da Agenda ou quadro da demanda) e clique em **Cancelar a reserva**, com o motivo.
 
+**A simulação que fiz sumiu.** O Simulador não grava simulação nenhuma: ao sair da tela ou apertar F5 ela some (só os últimos valores digitados ficam lembrados neste computador). Antes de sair, use **Copiar texto**, **Imprimir** ou **Criar a viagem a partir desta simulação**.
+
+**No Simulador não vejo o botão "Criar a viagem…".** Ele só aparece para quem pode criar viagens. Copie o texto ou imprima e peça a quem monta as viagens para criar a partir do roteiro.
+
 **Aparece "O roteiro mudou depois do último cálculo".** Você mexeu na saída, nas paradas, na ordem ou em "ida e volta" depois de calcular a rota. Clique em **Calcular rota** de novo; o km, o tempo e os custos passam a valer.
 
 **Não acho o veículo na lista da viagem.** Só veículos **em uso** aparecem. Abra **Frota**: se o veículo está **Inativo**, edite-o (lápis) e marque **Em uso**; se não existe, cadastre.
@@ -93,7 +98,7 @@ Cada viagem já gravada tem um **endereço próprio** na barra do navegador (`#/
 
 ## O endereço de cada forma de ver
 
-Quadro, Lista, Agenda e Custos também têm endereço na barra do navegador: `#/viagens` é o Quadro e os outros são `#/viagens/lista`, `#/viagens/agenda` e `#/viagens/custos`. Por isso o **F5** volta para a forma de ver em que você estava (antes voltava sempre ao Quadro), o **Voltar** e o **Avançar** do navegador passam de uma forma de ver para outra, e dá para mandar o link da Agenda ou dos Custos a um colega.
+Quadro, Lista, Agenda, Custos e Simulador também têm endereço na barra do navegador: `#/viagens` é o Quadro e os outros são `#/viagens/lista`, `#/viagens/agenda`, `#/viagens/custos` e `#/viagens/simulador`. Por isso o **F5** volta para a forma de ver em que você estava (antes voltava sempre ao Quadro), o **Voltar** e o **Avançar** do navegador passam de uma forma de ver para outra, e dá para mandar o link da Agenda ou dos Custos a um colega.
 
 O filtro **Data de saída** (Todas as datas, Saída atrasada, Saem em 7 dias, Sem data) também vai para o endereço: com "Saem em 7 dias" escolhido, a barra mostra `#/viagens?saida=semana` (ou `#/viagens/lista?saida=semana`). Filtrar não é mudar de tela: o filtro não cria passo no histórico, então o **Voltar** não precisa passar por cada filtro que você experimentou. O **F5** reabre a lista já filtrada, o **Voltar** e o **Avançar** trazem o filtro de cada passo e o link colado por um colega abre do mesmo jeito. O filtro acompanha você ao trocar entre Quadro, Lista e Agenda; ao sair da tela de Viagens pelo menu e voltar, ela abre sem filtro, como sempre abriu. Um filtro que o sistema não conhece (um link digitado errado) é ignorado e a barra volta ao endereço simples.
 

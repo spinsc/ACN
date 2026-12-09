@@ -376,7 +376,7 @@ t('o serviço de terceiro aberto por cima de uma aba não muda a aba', () => ass
 
 // ── Fase 5, parte 2 (26/11/2026): as visões de chips e botões (Viagens, Relatórios, Ponto, Cotações) e as visões de DENTRO de uma aba (Relógio Ponto, Vendas do Telecom, Horas/Tarefas) ──
 const { montarEnderecoDaAbaDeFora } = R;
-const VISOES = { viagens: ['quadro', 'lista', 'agenda', 'custos'], ponto: ['hoje', 'mes', 'extras', 'meu'], cotacoes: ['todas', 'avulsas'] };
+const VISOES = { viagens: ['quadro', 'lista', 'agenda', 'custos', 'simulador'], ponto: ['hoje', 'mes', 'extras', 'meu'], cotacoes: ['todas', 'avulsas'] };
 for (const [tela, abas] of Object.entries(VISOES)) {
   t(tela + ': o quadro tem as visões esperadas e a padrão é a primeira', () => { assert.deepEqual(ABAS_DAS_TELAS[tela].abas, abas); assert.equal(ABAS_DAS_TELAS[tela].padrao, abas[0]); });
   t(tela + ': ida e volta de cada visão (a padrão não leva nome)', () => abas.forEach(a => {

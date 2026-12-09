@@ -8139,3 +8139,12 @@ html body.dark .acn-fenv-mini { border-color: #334155; }
 .acn-fenv-item > .acn-arq-foto { display: block; width: 100%; }
 html body .acn-arq-foto > .acn-b.acn-arq-baixar { position: absolute; right: 2px; bottom: 2px; background: var(--acn-surface); border: 1px solid var(--acn-line); }
 .acn-arq-todos { display: flex; justify-content: flex-end; flex-basis: 100%; grid-column: 1 / -1; margin: 2px 0 4px; }
+/* ── Viagens, Simulador de orçamento (09/12/2026): a entrada à esquerda e o orçamento ao lado, que acompanha a rolagem; em tela estreita tudo empilha ── */
+.acn-vg-sim-cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 12px; align-items: start; }
+.acn-vg-sim-entrada { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.acn-vg-sim-saida { position: sticky; top: 8px; min-width: 0; }
+.acn-vg-sim .acn-vg-resumo .acn-tabela td:last-child { text-align: right; }
+@media (max-width: 1000px) {
+  .acn-vg-sim-cols { grid-template-columns: minmax(0, 1fr); }
+  .acn-vg-sim-saida { position: static; }
+}

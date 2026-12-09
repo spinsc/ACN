@@ -14,7 +14,7 @@ import { useAbaNoEndereco } from './AbaNoEndereco';   // 26/11/2026 (Fase 5, par
 import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { logChange } from './AuditSystem';
-import { ehAdminOuGerente } from './utils/permissoes';
+import { ehAdminOuGerente, soSimuladorDeViagens } from './utils/permissoes';
 import { CabecalhoTela, Botao, ItemDeLista, Selo, Faixa, Chips, MenuAcoes, hojeISO } from './Interface';
 import { combinaBusca } from './SearchUtils';
 import Icone from './Icone';
@@ -34,6 +34,8 @@ import { anexarComprovante, tirarComprovante } from './ViagemComprovantes';
 import { conflitosDaViagem, frasesDosConflitos } from './ViagemConflitos';
 import { lerReservas, travaPorReserva } from './ViagemReservas';
 import RelatorioDeCustos from './ViagemRelatorioTela';
+import SimuladorDeViagem from './ViagemSimuladorTela';   // 09/12/2026: a visão Simulador (orçamento sem criar a viagem)
+import { BuscaDeEndereco, ColarEnderecos, ListaDeLinhas, abrirImpressao } from './ViagemEntradas';   // peças que a janela da viagem e o Simulador dividem
 import AgendaDasViagens from './ViagemAgendaTela';
 import { dadosDaCopia } from './ViagemCopia';
 import { useEnderecoDaViagem, copiarLinkDaViagemComAviso } from './ViagemNoEndereco';   // 26/11/2026 (Fase 5 do plano de endereços): a viagem aberta tem endereço (#/viagem/<código>) e o botão "Copiar link"
@@ -52,146 +54,8 @@ import {
   mdiTrashCanOutline, mdiMapMarkerPath, mdiMapMarker, mdiRefresh, mdiArrowRight, mdiOpenInNew, mdiCarOutline, mdiFileDocumentOutline, mdiLink,
 } from '@mdi/js';
 
-const novoId = () => Math.random().toString(36).slice(2, 8);
 const diaBR = (d: string) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('pt-BR') : '—');
 const viagemVazia = () => ({ titulo: '', status: 'aberta', data_saida: '', pessoas: 1, vinculo: '', vinculos: [] as Livre[], origem: null, paradas: [] as Livre[], ida_e_volta: true, otimizar_ordem: true, rota: null, custos: { ...CUSTOS_PADRAO } });
-
-// ── peças pequenas ───────────────────────────────────────────────────────────
-
-/** Procura um endereço ou cidade e deixa escolher entre os candidatos. */
-function BuscaDeEndereco({ rotulo, placeholder, onEscolher, semente }: { rotulo: string; placeholder?: string; onEscolher: (p: Livre) => unknown; semente?: Livre | null }) {
-  const [q, setQ] = useState('');
-  const [lista, setLista] = useState<Livre[] | null>(null);
-  const [erro, setErro] = useState('');
-  const [buscando, setBuscando] = useState(false);
-  const buscar = async (texto?: unknown) => {
-    if (buscando) return;
-    const consulta = typeof texto === 'string' ? texto : q;
-    setBuscando(true); setErro(''); setLista(null);
-    try {
-      const r = await buscarEndereco(consulta);
-      if (!r.length) setErro('Nada encontrado. Tente a cidade e o estado, por exemplo "Sorocaba, SP".');
-      setLista(r);
-    } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
-      setErro('Não foi possível buscar: ' + (e?.message || e)); }
-    finally { setBuscando(false); }
-  };
-  // o destino que a OP indica: o botão da faixa manda o texto para cá e a busca já roda (04/11/2026)
-  useEffect(() => { if (semente?.texto) { setQ(semente.texto); buscar(semente.texto); } }, [semente?.n]);
-  return (
-    <div className="acn-vg-busca">
-      <div className="acn-vg-busca-linha">
-        <input className="acn-input" aria-label={rotulo} placeholder={placeholder} value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') buscar(); }} />
-        <Botao pequeno variante="secundario" icone={mdiMagnify} disabled={buscando || q.trim().length < 3} onClick={() => buscar()}>{buscando ? 'Buscando…' : 'Buscar'}</Botao>
-      </div>
-      {erro && <div className="acn-vg-erro">{erro}</div>}
-      {lista && lista.length > 0 && (
-        <div className="acn-vg-cands" role="listbox" aria-label="Resultados da busca">
-          {lista.map((c, i) => (
-            <ItemDeLista key={i} tom="opcao" role="option" onClick={() => { onEscolher({ id: novoId(), texto: c.texto, lat: c.lat, lng: c.lng }); setQ(''); setLista(null); }}>
-              <Icone path={mdiMapMarker} size={14} /> {c.texto}
-            </ItemDeLista>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * Cola vários endereços de uma vez (um por linha): cada linha é procurada, a pessoa confere o resultado escolhido (pode trocar entre os candidatos) e acrescenta todos às paradas.
- * As linhas que não foram achadas voltam para a caixa, para corrigir e buscar de novo sem perder as que já deram certo.
- */
-function ColarEnderecos({ onAdicionar }: { onAdicionar: (lista: Livre[]) => unknown }) {
-  const [aberto, setAberto] = useState(false);
-  const [texto, setTexto] = useState('');
-  const [achados, setAchados] = useState<Livre[]>([]);   // { linha, candidatos, idx }
-  const [falhas, setFalhas] = useState<string[]>([]);
-  const [progresso, setProgresso] = useState<{ feitos: number; total: number } | null>(null);
-  const cancelar = React.useRef(false);
-  const linhas = linhasDeEnderecos(texto);
-  const buscando = !!progresso;
-
-  const buscar = async () => {
-    if (buscando || !linhas.length) return;
-    cancelar.current = false; setFalhas([]); setProgresso({ feitos: 0, total: linhas.length });
-    const rs = await buscarVariosEnderecos(linhas, { aoAndar: (feitos, total) => setProgresso({ feitos, total }), cancelado: () => cancelar.current });
-    const ok = rs.filter(r => !r.erro).map(r => ({ linha: r.linha, candidatos: r.candidatos, idx: 0 }));
-    const ruins = rs.filter(r => r.erro);
-    const naoFeitas = linhas.slice(rs.length);   // se a pessoa cancelou no meio, o que não foi procurado continua na caixa
-    setAchados(a => [...a, ...ok]);
-    setFalhas(ruins.map(r => `${r.linha} — ${r.erro}`));
-    setTexto([...ruins.map(r => r.linha), ...naoFeitas].join('\n'));
-    setProgresso(null);
-  };
-  const adicionar = () => {
-    onAdicionar(achados.map(a => { const c = a.candidatos[a.idx]; return { id: novoId(), texto: c.texto, lat: c.lat, lng: c.lng, dias: 0 }; }));
-    setAchados([]); setFalhas([]); setTexto(''); setAberto(false);
-  };
-  if (!aberto) return <div><Botao pequeno icone={mdiPlus} onClick={() => setAberto(true)}>Colar vários endereços</Botao></div>;
-  return (
-    <div className="acn-vg-colar">
-      <label className="acn-label" htmlFor="vg-colar-texto">Vários endereços ou cidades, um por linha</label>
-      <textarea id="vg-colar-texto" className="acn-input" rows={5} disabled={buscando} placeholder={'Campinas, SP\nRua das Flores 100, Sorocaba, SP\nRibeirão Preto, SP'} value={texto} onChange={e => setTexto(e.target.value)} />
-      <div className="acn-vg-acoes">
-        <Botao pequeno variante="secundario" icone={mdiMagnify} disabled={buscando || !linhas.length} onClick={buscar}>{buscando ? `Buscando ${progresso!.feitos} de ${progresso!.total}…` : `Buscar ${linhas.length || ''} endereço(s)`}</Botao>
-        {buscando && <Botao pequeno onClick={() => { cancelar.current = true; }}>Parar</Botao>}
-        <Botao pequeno variante="discreto" disabled={buscando} onClick={() => { setAberto(false); setTexto(''); setAchados([]); setFalhas([]); }}>Fechar</Botao>
-      </div>
-      {falhas.length > 0 && <Faixa tom="atencao">Não achei estas linhas (elas voltaram para a caixa acima; escreva a cidade e o estado, por exemplo "Sorocaba, SP", e busque de novo):<ul className="acn-vg-colar-falhas">{falhas.map((f, i) => <li key={i}>{f}</li>)}</ul></Faixa>}
-      {achados.length > 0 && (
-        <div className="acn-vg-colar-achados">
-          <div className="acn-quadro-titulo">ACHADOS ({achados.length}) — confira o local escolhido</div>
-          {achados.map((a, i) => (
-            <div key={i} className="acn-vg-colar-it">
-              <span className="acn-vg-colar-linha" title={a.linha}>{a.linha}</span>
-              <select className="acn-input" aria-label={`Local escolhido para "${a.linha}"`} value={a.idx} onChange={e => setAchados(l => l.map((x, j) => (j === i ? { ...x, idx: Number(e.target.value) } : x)))}>
-                {a.candidatos.map((c: Livre, k: number) => <option key={k} value={k}>{c.texto}</option>)}
-              </select>
-              <Botao variante="discreto" pequeno icone={mdiClose} aria-label={`Tirar "${a.linha}"`} title="Tirar" onClick={() => setAchados(l => l.filter((_, j) => j !== i))} />
-            </div>
-          ))}
-          <div className="acn-ajuda">O mapa devolve o primeiro resultado como o mais provável, mas pode ser de outra cidade com o mesmo nome: confira o texto do local escolhido.</div>
-          <div className="acn-vg-acoes"><Botao pequeno variante="primario" icone={mdiPlus} disabled={buscando} onClick={adicionar}>Adicionar {achados.length} parada(s)</Botao></div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Lista de linhas "descrição + valor" (pedágios, outros custos). */
-function ListaDeLinhas({ titulo, linhas, onChange, placeholder, ajuda }: { titulo: string; linhas: Livre[]; onChange: (l: Livre[]) => unknown; placeholder?: string; ajuda?: React.ReactNode }) {
-  const mudar = (id: string, campo: string, v: unknown) => onChange(linhas.map((l: Livre) => (l.id === id ? { ...l, [campo]: v } : l)));
-  return (
-    <div className="acn-vg-linhas">
-      <div className="acn-quadro-titulo">{titulo}</div>
-      {ajuda && <div className="acn-ajuda">{ajuda}</div>}
-      {linhas.map((l: Livre) => (
-        <div key={l.id} className="acn-vg-linha">
-          <input className="acn-input" aria-label={`${titulo}: descrição`} placeholder={placeholder} value={l.descricao} onChange={e => mudar(l.id, 'descricao', e.target.value)} />
-          <CampoNumero rotulo="" valor={l.valor} sufixo="R$" onChange={(n: number) => mudar(l.id, 'valor', n)} />
-          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Tirar esta linha" title="Tirar" onClick={() => onChange(linhas.filter((x: Livre) => x.id !== l.id))} />
-        </div>
-      ))}
-      <div><Botao pequeno icone={mdiPlus} onClick={() => onChange([...linhas, { id: novoId(), descricao: '', valor: 0 }])}>Adicionar linha</Botao></div>
-    </div>
-  );
-}
-
-// ── impressão ────────────────────────────────────────────────────────────────
-function abrirImpressao(v: Livre, r: ResultadoViagem) {
-  const esc = (t: unknown) => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
-  const texto = esc(textoDoOrcamento(v, r)).replace(/\n/g, '<br>');
-  const roteiroTexto = esc(textoDoRoteiro(v, montarRoteiro(v))).replace(/\n/g, '<br>').replace(/ {2}/g, '&nbsp;&nbsp;');
-  const pernas = (v.rota?.pernas || []).map((p: Livre) => `<tr><td>${esc(nomeCurto(p.de))}</td><td>${esc(nomeCurto(p.para))}</td><td style="text-align:right">${fmtKm(p.km)}</td><td style="text-align:right">${fmtHoras(p.horas)}</td></tr>`).join('');
-  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Orçamento de viagem</title>
-    <style>body{font-family:Arial,sans-serif;font-size:13px;color:#111;margin:24px}h2{margin:0 0 12px}table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #ccc;padding:5px 8px;text-align:left}th{background:#f1f5f9}</style></head>
-    <body><h2>Orçamento de viagem</h2><div>${texto}</div>${roteiroTexto ? `<h3>Roteiro dia a dia</h3><div>${roteiroTexto}</div>` : ''}${pernas ? `<h3>Trechos</h3><table><thead><tr><th>De</th><th>Para</th><th>Distância</th><th>Tempo</th></tr></thead><tbody>${pernas}</tbody></table>` : ''}
-    <script>window.onload=function(){window.print()}<\/script></body></html>`;
-  const w = window.open('', '_blank', 'width=820,height=700');
-  if (!w) { alert('O navegador bloqueou a janela de impressão. Libere pop-ups para este site e tente de novo.'); return; }
-  w.document.write(html); w.document.close();
-}
 
 // ── o editor ─────────────────────────────────────────────────────────────────
 // `comoSetor`: quando a viagem é aberta pela tela de UM setor (hoje, as Pendências do Financeiro), só a parte desse setor edita; o resto fica só para leitura (regra do usuário em 05/11/2026)
@@ -742,6 +606,8 @@ function CartaoDaViagem({ v, hoje, currentUser, aoAbrir, aoMover, aoDuplicar, re
 }
 
 // ── a tela: quadro, lista e busca ────────────────────────────────────────────
+/** As visões que não usam o filtro de data de saída nem a busca (09/12/2026: o Simulador não lista viagens). */
+const VISOES_SEM_FILTRO = ['custos', 'agenda', 'simulador'];
 const FILTROS_DE_SAIDA = [
   { id: 'todas', rotulo: 'Todas as datas' }, { id: 'atrasadas', rotulo: 'Saída atrasada' }, { id: 'semana', rotulo: 'Saem em 7 dias' }, { id: 'sem_data', rotulo: 'Sem data' },
 ];
@@ -750,7 +616,11 @@ export default function ViagensTab({ currentUser }: { currentUser: UsuarioLogado
   const [lista, setLista] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
-  const [visao, setVisao] = useAbaNoEndereco({ tela: 'viagens' });   // Quadro, Lista, Agenda e Custos: #/viagens/lista…
+  // 09/12/2026: quem faz orçamento no Comercial, CRM ou Licitações sem ter a aba Viagens vê só o Simulador (a tela nem lê as viagens)
+  const soSimulador = soSimuladorDeViagens(currentUser);
+  const [visaoDoEndereco, setVisao, corrigirVisao] = useAbaNoEndereco({ tela: 'viagens', permitida: (a: string) => !soSimulador || a === 'simulador' });   // Quadro, Lista, Agenda, Custos e Simulador: #/viagens/lista…
+  const visao = soSimulador ? 'simulador' : visaoDoEndereco;
+  useEffect(() => { if (soSimulador && visaoDoEndereco !== 'simulador') corrigirVisao('simulador'); }, [soSimulador, visaoDoEndereco]);
   const [busca, setBusca] = useState('');
   const [saida, setSaida] = useFiltroNoEndereco({ tela: 'viagens', chave: 'saida', padrao: 'todas', validar: v => FILTROS_DE_SAIDA.some(f => f.id === v) });   // `#/viagens/lista?saida=semana`: vale em qualquer visão (passa de Quadro a Lista sem perder)
   const [editando, setEditando] = useState<Livre | null>(null);
@@ -762,6 +632,7 @@ export default function ViagensTab({ currentUser }: { currentUser: UsuarioLogado
   const emAcao = React.useRef(false);
 
   const carregar = useCallback(async () => {
+    if (soSimulador) { setCarregando(false); return; }
     setCarregando(true);
     const { data, error } = await supabase.from('viagens').select('*').order('data_saida', { ascending: true, nullsFirst: false }).order('criado_em', { ascending: false });
     if (error) { setErro(error.message); setCarregando(false); return; }   // a lista que já estava na tela fica; a faixa diz o motivo
@@ -770,7 +641,7 @@ export default function ViagensTab({ currentUser }: { currentUser: UsuarioLogado
   useEffect(() => { carregar(); }, [carregar]);
   // 26/11/2026 (Fase 5): a viagem aberta pelo endereço (`ViagemDoEndereco`) por cima desta tela e salva avisa aqui, para a lista não mostrar a viagem de antes
   useEffect(() => { window.addEventListener('acn:viagens-mudaram', carregar); return () => window.removeEventListener('acn:viagens-mudaram', carregar); }, [carregar]);
-  const carregarReservas = useCallback(async () => { const r = await lerReservas(hojeISO()); setReservasDoCarro(r.lista); setErroReservasDoCarro(r.erro); }, []);
+  const carregarReservas = useCallback(async () => { if (soSimulador) return; const r = await lerReservas(hojeISO()); setReservasDoCarro(r.lista); setErroReservasDoCarro(r.erro); }, []);
   useEffect(() => { carregarReservas(); }, [carregarReservas]);
 
   // Menções (o aviso de que a viagem espera aprovação), o card do CRM e a licitação abrem a viagem por aqui (04/11/2026): o recado fica em window.__acnDeepLink e o evento cobre a tela já aberta
@@ -809,6 +680,8 @@ export default function ViagensTab({ currentUser }: { currentUser: UsuarioLogado
     : (() => { const d = diasParaSair(v, hoje); return d !== null && d >= 0 && d <= 7 && !['andamento', 'finalizada', 'nao_aprovada'].includes(statusDaViagem(v)); })())).length;
 
   // duplicar (04/11/2026): abre uma Nova viagem já com o roteiro e os custos da escolhida; nada é gravado até a pessoa salvar
+  // 09/12/2026: "Criar a viagem a partir desta simulação" abre a Nova viagem com o roteiro, a rota e os custos do Simulador; nada é gravado até a pessoa salvar
+  const criarDaSimulacao = (dados: Livre) => { setEditando({ ...viagemVazia(), ...dados }); mostrarAviso('Nova viagem aberta com a simulação: confira o título e a data de saída e salve para criar a viagem.', 'info'); };
   const duplicar = (v: Livre) => { setEditando({ ...viagemVazia(), ...dadosDaCopia(v) }); mostrarAviso('Cópia aberta: confira a data de saída e salve para criar a viagem.', 'info'); };
   const mover = async (v: Livre, m: Movimento) => {
     if (emAcao.current) return;
@@ -826,8 +699,8 @@ export default function ViagensTab({ currentUser }: { currentUser: UsuarioLogado
 
   return (
     <div className="acn-vg">
-      <CabecalhoTela titulo="Viagens" subtitulo="Do roteiro e orçamento à volta da equipe: cada viagem anda pelo quadro"
-        acoes={permissoesDaViagem(currentUser).base ? (
+      <CabecalhoTela titulo="Viagens" subtitulo={soSimulador ? 'Simulador: estime o orçamento de uma viagem sem criar a viagem' : 'Do roteiro e orçamento à volta da equipe: cada viagem anda pelo quadro'}
+        acoes={permissoesDaViagem(currentUser).base && !soSimulador ? (
           <>
             <Botao icone={mdiCarOutline} onClick={() => setFrotaAberta(true)}>Frota</Botao>
             <Botao variante="primario" icone={mdiPlus} onClick={() => setEditando(viagemVazia())}>Nova viagem</Botao>
@@ -835,18 +708,18 @@ export default function ViagensTab({ currentUser }: { currentUser: UsuarioLogado
         ) : undefined} />
       {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as viagens ({erro}).</Faixa>}
       <div className="acn-vg-barra">
-        <Chips ativo={visao} onChange={setVisao} rotulo="Forma de ver" itens={[{ id: 'quadro', rotulo: 'Quadro' }, { id: 'lista', rotulo: 'Lista' }, { id: 'agenda', rotulo: 'Agenda' }, { id: 'custos', rotulo: 'Custos' }]} />
-        {!['custos', 'agenda'].includes(visao) && <Chips ativo={saida} onChange={setSaida} rotulo="Data de saída" itens={FILTROS_DE_SAIDA.map(f => ({ id: f.id, rotulo: `${f.rotulo} (${contagemSaida(f.id)})` }))} />}
-        {!['custos', 'agenda'].includes(visao) && <label className="acn-vg-pesquisa">
+        {!soSimulador && <Chips ativo={visao} onChange={setVisao} rotulo="Forma de ver" itens={[{ id: 'quadro', rotulo: 'Quadro' }, { id: 'lista', rotulo: 'Lista' }, { id: 'agenda', rotulo: 'Agenda' }, { id: 'custos', rotulo: 'Custos' }, { id: 'simulador', rotulo: 'Simulador' }]} />}
+        {!VISOES_SEM_FILTRO.includes(visao) && <Chips ativo={saida} onChange={setSaida} rotulo="Data de saída" itens={FILTROS_DE_SAIDA.map(f => ({ id: f.id, rotulo: `${f.rotulo} (${contagemSaida(f.id)})` }))} />}
+        {!VISOES_SEM_FILTRO.includes(visao) && <label className="acn-vg-pesquisa">
           <Icone path={mdiMagnify} size={16} />
           <input className="acn-input" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar título, cidade, OP/PV ou quem criou" aria-label="Buscar viagem" />
         </label>}
       </div>
       {carregando && !lista.length && <div className="acn-ajuda">Carregando viagens…</div>}
-      {!['custos', 'agenda'].includes(visao) && !carregando && !erro && !lista.length && <div className="acn-ajuda">Nenhuma viagem ainda. Use "Nova viagem" para montar o roteiro e o orçamento.</div>}
-      {!['custos', 'agenda'].includes(visao) && !carregando && !erro && lista.length > 0 && !visiveis.length && <div className="acn-ajuda">Nenhuma viagem com essa busca ou filtro.</div>}
+      {!VISOES_SEM_FILTRO.includes(visao) && !carregando && !erro && !lista.length && <div className="acn-ajuda">Nenhuma viagem ainda. Use "Nova viagem" para montar o roteiro e o orçamento.</div>}
+      {!VISOES_SEM_FILTRO.includes(visao) && !carregando && !erro && lista.length > 0 && !visiveis.length && <div className="acn-ajuda">Nenhuma viagem com essa busca ou filtro.</div>}
 
-      {visao === 'custos' ? <RelatorioDeCustos viagens={lista} aoAbrir={setEditando} /> : visao === 'agenda' ? <AgendaDasViagens viagens={lista} aoAbrir={setEditando} reservas={reservasDoCarro} erroReservas={erroReservasDoCarro} aoMudarReservas={carregarReservas} currentUser={currentUser} /> : visao === 'quadro' ? (
+      {visao === 'simulador' ? <SimuladorDeViagem currentUser={currentUser} aoCriarViagem={criarDaSimulacao} /> : visao === 'custos' ? <RelatorioDeCustos viagens={lista} aoAbrir={setEditando} /> : visao === 'agenda' ? <AgendaDasViagens viagens={lista} aoAbrir={setEditando} reservas={reservasDoCarro} erroReservas={erroReservasDoCarro} aoMudarReservas={carregarReservas} currentUser={currentUser} /> : visao === 'quadro' ? (
         <div className="acn-vg-quadro">
           {COLUNAS_VIAGEM.map(col => {
             const cartoes = visiveis.filter(v => statusDaViagem(v) === col.id);

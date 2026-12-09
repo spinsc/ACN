@@ -53,7 +53,17 @@ const manut = [
   { id: 'm2', frota_id: 'f1', data: '2026-09-12', tipo: 'Pneus', descricao: 'Quatro pneus novos', km: 43000, custo: 2100, proxima_km: null, proxima_data: null, criado_em: '2026-09-12T10:00:00Z' },
   { id: 'm3', frota_id: 'f2', data: '2026-08-20', tipo: 'Revisão', descricao: 'Revisão dos 10.000 km', km: 9800, custo: 1450, proxima_km: 20000, proxima_data: emDias(200), criado_em: '2026-08-20T10:00:00Z' },
 ];
+// 09/12/2026 (Simulador): a busca de endereço e o cálculo de rota são simulados (nada sai do computador); as distâncias são as do roteiro de exemplo Itatiba → Curitiba → Florianópolis → Itatiba
+const CIDADES_DA_FOTO = { itatiba: { display_name: 'Fábrica ACN, Itatiba, São Paulo, Brasil', lat: '-23.0', lon: '-46.8' }, curitiba: { display_name: 'Curitiba, Paraná, Região Sul, Brasil', lat: '-25.4', lon: '-49.3' }, florianopolis: { display_name: 'Florianópolis, Santa Catarina, Região Sul, Brasil', lat: '-27.6', lon: '-48.5' } };
+const PERNAS_DA_FOTO = [{ km: 410, h: 5.5 }, { km: 300, h: 4 }, { km: 700, h: 9 }];
 const simular = (url) => {
+  if (url.includes('nominatim.openstreetmap.org')) { const q = decodeURIComponent(url.split('&q=')[1] || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); const k = Object.keys(CIDADES_DA_FOTO).find(c => q.includes(c)); return { body: k ? [CIDADES_DA_FOTO[k]] : [] }; }
+  if (url.includes('router.project-osrm.org')) {
+    const coords = (url.split('driving/')[1] || '').split('?')[0].split(';').length;
+    const n = url.includes('/trip/') ? coords : coords - 1;
+    const legs = Array.from({ length: n }, (_, i) => ({ distance: PERNAS_DA_FOTO[i % 3].km * 1000, duration: PERNAS_DA_FOTO[i % 3].h * 3600 }));
+    return { body: { code: 'Ok', routes: [{ legs }], trips: [{ legs }], waypoints: [] } };
+  }
   if (/\/rest\/v1\/viagens\?/.test(url) && /id=eq\.(v-[a-z0-9]+)/.test(url)) { const id = /id=eq\.(v-[a-z0-9]+)/.exec(url)[1]; return { body: viagens.find(x => x.id === id) || null }; }
   if (/\/rest\/v1\/viagens\?/.test(url)) return { body: viagens };
   if (/\/rest\/v1\/frota_veiculos/.test(url)) return { body: frota };
@@ -243,6 +253,38 @@ const visao = async (page, nome) => { await clicaTexto(page, 'button, [role=tab]
       await salvar(page, '26-custos', { clip: { x: 0, y: 55, width: 1500, height: 660 } });
       await page.setViewport({ width: 1500, height: 950, deviceScaleFactor: 1.25 });
       await visao(page, 'Quadro');
+    }
+    if (quer('simulador')) {
+      // 09/12/2026: o Simulador de orçamento, com a simulação de exemplo preenchida pelo próprio teclado (nada é gravado)
+      await visao(page, 'Simulador');
+      await page.setViewport({ width: 1500, height: 1700, deviceScaleFactor: 1 }); await espera(500);
+      const digita = async (sel, texto) => { await page.focus(sel); await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control'); await page.keyboard.type(texto); await espera(150); };
+      const acha = async (rotulo, texto) => {
+        await digita('input[aria-label="' + rotulo + '"]', texto);
+        await page.evaluate((r) => document.querySelector('input[aria-label="' + r + '"]').closest('.acn-vg-busca').querySelector('button').click(), rotulo);
+        await page.waitForSelector('.acn-vg-cands [role="option"]', { timeout: 15000 });
+        await page.evaluate(() => document.querySelector('.acn-vg-cands [role="option"]').click());
+        await espera(400);
+      };
+      await salvar(page, '36-simulador-vazio', { clip: { x: 0, y: 55, width: 1500, height: 560 } });
+      await digita('input[aria-label="Título da simulação"]', 'Treinamento — Guarda Municipal de Exemplo/RS');
+      await digita('input[aria-label="Pessoas"]', '2');
+      await page.select('#vg-sim-veiculo', 'f1');
+      await acha('Buscar o ponto de saída', 'Itatiba');
+      await acha('Buscar uma parada', 'Curitiba');
+      await acha('Buscar uma parada', 'Florianópolis');
+      for (const i of [0, 1]) { await page.evaluate((i) => document.querySelectorAll('.acn-vg-parada-dias input')[i].focus(), i); await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control'); await page.keyboard.type('2'); }
+      await clicaTexto(page, 'button', '^Calcular rota$'); await page.waitForSelector('.acn-vg-pernas', { timeout: 15000 }); await espera(600);
+      for (const [rot, v] of [['Consumo do veículo', '9'], ['Combustível', '6,2'], ['Desgaste do veículo', '0,35'], ['Diária do quarto', '220'], ['Quartos', '2'], ['Alimentação', '60'], ['Margem sobre o custo', '15']]) await digita('input[aria-label="' + rot + '"]', v);
+      await page.evaluate(() => [...document.querySelectorAll('.acn-vg-linhas')].find(x => /pedágios/i.test(x.innerText)).querySelector('button').click()); await espera(300);
+      await digita('input[aria-label="Pedágios: descrição"]', 'Pedágios da BR-116 (ida e volta)');
+      await page.evaluate(() => { const campo = [...document.querySelectorAll('.acn-vg-linhas')].find(x => /pedágios/i.test(x.innerText)).querySelector('.acn-vg-linha input[aria-label=""], .acn-vg-linha .acn-vg-campo input'); campo.focus(); });
+      await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control'); await page.keyboard.type('180'); await espera(500);
+      await page.evaluate(() => window.scrollTo(0, 0)); await page.evaluate(() => document.querySelector('.acn-main')?.scrollTo(0, 0)); await espera(300);
+      await salvar(page, '37-simulador-preenchido', { clip: { x: 0, y: 55, width: 1500, height: 1560 } });
+      await salvar(page, '38-simulador-orcamento', { el: '.acn-vg-sim-saida' });
+      await visao(page, 'Quadro');
+      await page.setViewport({ width: 1500, height: 950, deviceScaleFactor: 1.25 });
     }
     if (quer('frota')) {
       await clicaTexto(page, 'button', '^Frota$'); await espera(1500);

@@ -250,6 +250,13 @@ export const podeLancarNotasDeServico = (usuarioAtual: UsuarioParcial): boolean 
 export const podeClassificarEntrada = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro']);
 /** E4 (09/12/2026): ligar o produto de uma nota de entrada ao item do nosso cadastro. Os mesmos que ligam o fornecedor; o banco confere (`fiscal_produto_ligar`). */
 export const podeLigarProdutoDaNota = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras']);
+/** E7 (09/12/2026): conferir a nota de entrada contra o pedido de compra e ligar ou desligar a nota de um fornecedor do pedido. A Logística entra porque é ela quem digita a NF no recebimento. O banco confere a mesma regra (`compras_conferencia_pode`). */
+export const podeConferirNotasDoPedido = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras', 'logistica']);
+/** E7: mudar a tolerância da conferência (a diferença aceita entre o pedido e a nota): só o Admin e o gerente com a aba Financeiro, sempre com motivo. O banco confere (`compras_tolerancia_gravar`). */
+export const podeMudarToleranciaDaConferencia = (usuarioAtual: UsuarioParcial): boolean => {
+  const perfil = String(usuarioAtual?.perfil || '').trim();
+  return perfil === 'Admin' || (/^gerente/i.test(perfil) && temAlgumaAba(usuarioAtual, ['financeiro']));
+};
 
 export function podeEditarCadastroFiscal(usuarioAtual: UsuarioParcial): boolean {
   if (ehAdminOuGerente(usuarioAtual)) return true;
@@ -319,6 +326,17 @@ export function podeEditarAtualizacao(usuarioAtual: UsuarioParcial, autorNome?: 
  * para deixar a tela SAC abrir para ela pelo endereço, mas NÃO a põe no menu; quem decide o que ela vê lá dentro é o SacTab (só a Garantia) e a regra de cada ficha (quem abriu, o responsável, os copiados).
  * Mesma regra de visibilidade do menu (DashboardTab.isVisible): Admin e lista de abas vazia (= todas) têm a aba.
  */
+/**
+ * Simulador de viagens (pedido do usuário em 09/12/2026): quem faz orçamento no Comercial, no CRM e nas Licitações usa o Simulador mesmo sem ter a aba Viagens. Para essas pessoas a tela Viagens
+ * abre SÓ com o Simulador (não lê nem lista viagem nenhuma); a casca (DashboardTab) a põe no menu. Quem tem a aba Viagens (ou é Admin, ou tem a lista de abas vazia = todas) vê a tela inteira.
+ * As abas que contam são as mesmas que valem como "Comercial" na parte do Comercial da viagem (permissoesDaViagem).
+ */
+export const soSimuladorDeViagens = (u: Livre) => {
+  if (!u || u.perfil === 'Admin') return false;
+  const abas = u.abas_permitidas;
+  return Array.isArray(abas) && abas.length > 0 && !abas.includes('viagens') && ['crm', 'licitacoes', 'comercial'].some(a => abas.includes(a));
+};
+
 export const semAcessoAoSac = (u: Livre) => {
   if (!u || u.perfil === 'Admin') return false;
   const abas = u.abas_permitidas;
