@@ -21,6 +21,8 @@ import ModalChegadaDeItens from './ChegadaDeItens';
 import FretesPanel from './FretesPanel';   // 02/12/2026: o painel de fretes (agora um quadro) saiu daqui para o próprio arquivo
 import { lerDemandasQueEsperam } from './EsperaDeMaterial';
 import { podeVerValores, podeConferirNotasDoPedido } from './utils/permissoes';
+import { registrarHistorico } from './ComprasFluxo';
+import { registroDoRecebimento } from './RecebimentoNoHistorico';
 import { NotasDoRecebimento } from './ComprasConferenciaTela';
 import { ligarNotaAoPedido, ligarNotasSozinho, lerConferenciaDosPedidos } from './ComprasConferenciaDados';
 import { avisoDoRecebimento, type Candidata } from './ComprasConferencia';
@@ -330,6 +332,15 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
     }
     const atualizado = await atualizarPedidoAposRecebimento(pedido, res, form.observacoes.trim() || null);
     if (atualizado.erro) { alert('Recebimento registrado, mas houve erro ao atualizar o pedido de compra: ' + atualizado.erro); setSalvando(false); return; }
+
+    // 10/12/2026 (pedido do Matheus: quem recebeu tem de aparecer no histórico da requisição, para controle): a linha é escrita AQUI, e não por quem abriu a janela,
+    // porque pela Logística (o caminho de todo dia) ninguém a escrevia; só o arrastar do Compras escrevia. Falha não desfaz o recebimento, mas é dita.
+    const noHistorico = await registrarHistorico(pedido.id, registroDoRecebimento({
+      confere: form.confere, fechou: res.fechouPedido, fornecedor: nomeDoFornecedor, varias, faltam: res.faltam,
+      numeroNf: form.numero_nf.trim(), dia: form.data_recebimento_real, quantidade, divergencia: form.confere ? null : form.observacoes.trim(),
+      quemNome: currentUser?.nome || null, quemEmail: currentUser?.email || null, caminho: 'janela',
+    }), currentUser);
+    if (!noHistorico) alert('O recebimento foi registrado, mas NÃO entrou no histórico da requisição no Compras (falha ao gravar o histórico). Avise o Compras de quem recebeu.');
 
     // E7 (09/12/2026): liga a nota de entrada a este fornecedor do pedido e confere o valor. NUNCA trava nem desfaz o recebimento: se algo falhar, só avisa no fim.
     let avisoDaNota = '';
@@ -874,6 +885,15 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
         }
         if (atualizado.erro || errFat) {
           alert('Manifesto salvo, mas houve erro ao atualizar o pedido de compra/faturamento: ' + (atualizado.erro || errFat?.message) + '. Verifique manualmente.');
+        }
+        // 10/12/2026: o recebimento por este caminho também entra no histórico da requisição, com quem recebeu (ver o recebimento pela janela, acima)
+        if (!atualizado.erro) {
+          const noHistorico = await registrarHistorico(pedidoDoRecebimento.id, registroDoRecebimento({
+            confere: true, fechou: res.fechouPedido, fornecedor: entregaDoRecebimento?.fornecedor || pedidoDoRecebimento.fornecedor || null, varias: res.total > 1, faltam: res.faltam,
+            numeroNf: String(form.nf_referencia || '').trim(), dia: form.data, quantidade: informada > 0 ? informada : null,
+            quemNome: currentUser?.nome || null, quemEmail: currentUser?.email || null, caminho: 'novo_registro',
+          }), currentUser);
+          if (!noHistorico) alert('O recebimento foi registrado, mas NÃO entrou no histórico da requisição no Compras (falha ao gravar o histórico). Avise o Compras de quem recebeu.');
         }
         // Reposição de estoque recebida por este caminho também tem de entrar no saldo. Antes só a janela "Receber"
         // creditava; aqui a compra fechava e o estoque ficava parado (achado com o pedido PC-FU6DS9, 29/09/2026).

@@ -55,7 +55,7 @@ import { ETAPAS_COMPRA, DESCARTADA, COR_ETAPA_COMPRA, ETAPA_ANTERIOR, PROXIMA_ET
   podeAprovarCompra, carregarAprovadoresCompra, lerAprovadoresCompra, QuadroDaSolicitacao, ehColeta, aguardandoColeta, mencionarPerfis, ModalDevolver, ModalCorrigirDevolucao, ModalCancelarItem } from './ComprasFluxo';
 import { DEVOLVIDA, podeDevolverAoSolicitante, podeCancelarPedido, podeCancelarItem, temMarcaDeCorrigido, frasePosCancelamentoDeItem } from './ComprasDevolucao';
 import type { PedidoCompra } from './PedidoCompraTipo';
-import type { AprovadorDeCompra, OpEncontrada, ResultadoDoRecebimentoNaTela, AtualizacaoDoPedido, AtualizacaoDaCotacao, LinhaDeEntrega, AcompanhamentoDaOp, ItemDoFormDaCotacao, ItemDoPedido, ItemNumerado, ItemCotado, VencedoraDoPedido, FormDaCotacao, CotacaoDoPedido, CentroDeCusto, Alcada, DepartamentoDeCompras, AprovacaoDoPedido } from './ComprasTipos';
+import type { AprovadorDeCompra, OpEncontrada, AtualizacaoDoPedido, AtualizacaoDaCotacao, LinhaDeEntrega, AcompanhamentoDaOp, ItemDoFormDaCotacao, ItemDoPedido, ItemNumerado, ItemCotado, VencedoraDoPedido, FormDaCotacao, CotacaoDoPedido, CentroDeCusto, Alcada, DepartamentoDeCompras, AprovacaoDoPedido } from './ComprasTipos';
 
 const VAZIO_COTACAO: FormDaCotacao = {
   fornecedor_nome: '', fornecedor_id: '', valor_unitario: '', quantidade: '', condicao_pagamento: '', prazo_entrega: '',
@@ -3341,18 +3341,9 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       {modalFluxo?.tipo === 'editar' && <ModalEditarSolicitacao pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)} onFeito={()=>{ setModalFluxo(null); load(); }} />}
       {modalFluxo?.tipo === 'receber' && (
         <ModalReceberPedido pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)}
-          onFeito={async (r: ResultadoDoRecebimentoNaTela) => {
-            const p = modalFluxo.pedido;
-            // 17/11/2026 (entrega por fornecedor, E2): o recebimento é de UM fornecedor por vez; o pedido só vira "Recebido" quando o último chega.
-            // r = { confere, fechou, fornecedor, varias, faltam } (ou { erro } quando o recebimento não foi gravado no pedido: não há o que registrar no histórico)
-            if (!r?.erro) {
-              const de = r?.varias ? ` de ${r.fornecedor}` : '';
-              await registrarHistorico(p.id, r?.fechou
-                ? { tipo: 'avanco', de: 'Comprado', para: 'Recebido', motivo: r?.varias ? 'Recebimento do último fornecedor registrado e conferido: todos os fornecedores foram recebidos.' : 'Recebimento registrado e conferido.' }
-                : { tipo: 'posicao_entrega', de: 'Comprado', para: 'Comprado', motivo: r?.confere
-                  ? `Recebimento${de} registrado e conferido — ainda faltam: ${(r.faltam || []).join(', ')}. A compra continua em Comprado.`
-                  : `Recebimento${de} com divergência — a compra continua em Comprado até resolver.` }, currentUser);
-            }
+          onFeito={() => {
+            // 10/12/2026: a linha do recebimento no histórico (com quem recebeu, a NF, o dia e a quantidade) passou a ser escrita pela própria janela
+            // (ModalReceberPedido, LogisticaTab.tsx), que a Logística também usa; escrever aqui de novo duplicaria a linha.
             setModalFluxo(null); load();
           }} />
       )}
