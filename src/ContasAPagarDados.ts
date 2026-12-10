@@ -1,10 +1,16 @@
-// Leitura e gravação das contas a pagar (P1, 10/12/2026; regras em ContasAPagar.ts, banco em supabase/sql/financeiro_titulos_p1.sql).
+// Leitura e gravação das contas a pagar (P1 e P2, 10/12/2026; regras em ContasAPagar.ts, banco em supabase/sql/financeiro_titulos_p1.sql e _p2.sql).
+// P2: programar, desprogramar, desaprovar, liberar a trava, dar baixa e estornar passam pela mesma função; aprovar é em lote (`financeiro_titulos_aprovar`, tudo ou nada);
+// o comprovante sobe ANTES da baixa para a pasta privada contas-a-pagar/<título>/ (se a baixa for recusada, o arquivo fica solto no armazenamento, sem ligação).
 // A ÚNICA porta de gravação das pessoas é a função `financeiro_titulo_gravar` (vencimento, dividir, cancelar, reabrir: tudo ou nada, confere o carimbo); os títulos nascem e se cancelam
 // sozinhos pelas notas (gatilhos do banco). Leitura recusada devolve `erro`, nunca "nenhum título".
 import { bancoFinanceiro as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { logChange } from './AuditSystem';
-import { lerTitulos, traduzirErroDoTitulo, type ParcelaDigitada, type Titulo, type TitulosLidos } from './ContasAPagar';
+import { lerAlcada, lerTitulos, traduzirErroDoTitulo, type AlcadaLida, type ContaParaPagar, type ParcelaDigitada, type Titulo, type TitulosLidos } from './ContasAPagar';
+import { enviarArquivoPrivado } from './ArquivoPrivado';
+import { nomeSeguroDeArquivo } from './FormatosArquivo';
+import { explicarErroDeEnvio } from './ErroDeArquivo';
+import { lerContasBancarias } from './ContasBancariasDados';
 import type { UsuarioLogado } from './UsuarioLogado';
 
 export type LeituraDosTitulos = { lidos: TitulosLidos | null; erro: string };
@@ -24,24 +30,32 @@ export async function contarVencidos(hoje: string): Promise<number | null> {
   return error ? null : count ?? null;
 }
 
-export type ResultadoDoTitulo = { ok: true; numeros: string[] } | { ok: false; erro: string; reler: boolean };
+export type ResultadoDoTitulo = { ok: true; numeros: string[]; comprasPagas: string[] } | { ok: false; erro: string; reler: boolean };
 
-type Pedido =
+export type PedidoDoTitulo =
   | { acao: 'vencimento'; vencimento: string; motivo: string }
   | { acao: 'dividir'; parcelas: ParcelaDigitada[]; motivo: string }
   | { acao: 'cancelar'; motivo: string }
-  | { acao: 'reabrir'; motivo: string };
+  | { acao: 'reabrir'; motivo: string }
+  | { acao: 'programar'; programado_para: string; conta_id: string }
+  | { acao: 'desprogramar'; motivo: string }
+  | { acao: 'desaprovar'; motivo: string }
+  | { acao: 'liberar'; motivo: string }
+  | { acao: 'pagar'; pago_em: string; conta_id: string; juros: string; multa: string; desconto: string; valor_pago: string; comprovante: string; comprovante_nome: string }
+  | { acao: 'estornar'; motivo: string };
+type Pedido = PedidoDoTitulo;
 
 export async function gravarTitulo(t: Titulo, pedido: Pedido, usuario: UsuarioLogado): Promise<ResultadoDoTitulo> {
   const p = { ...pedido, id: t.id, atualizado_em: t.atualizado_em, ...(pedido.acao === 'dividir' ? { parcelas: pedido.parcelas.map(x => ({ vencimento: x.vencimento, valor: x.valor })) } : {}) };
   const { data, error } = await supabase.rpc('financeiro_titulo_gravar', { p: JSON.parse(JSON.stringify(p)) });
   if (error) { const tr = traduzirErroDoTitulo(error.code, error.message); return { ok: false, erro: tr.texto, reler: tr.reler }; }
-  const d = data as { ok?: unknown; numeros?: unknown } | null;
+  const d = data as { ok?: unknown; numeros?: unknown; compras_pagas?: unknown } | null;
   if (!d || d.ok !== true) return { ok: false, erro: 'O banco não confirmou a gravação. Leia de novo para conferir.', reler: true };
   const numeros = Array.isArray(d.numeros) ? d.numeros.map(String) : [];
+  const comprasPagas = Array.isArray((d as { compras_pagas?: unknown }).compras_pagas) ? ((d as { compras_pagas: unknown[] }).compras_pagas).map(String).filter(Boolean) : [];
   logChange({ module: 'financeiro', entityType: 'financeiro_titulos', entityId: t.id, changeType: 'UPDATE', user: usuario,
     oldRow: { numero: t.numero, vencimento: t.vencimento, situacao: t.situacao }, newRow: { numero: t.numero, ...pedido, ...(numeros.length ? { novos: numeros } : {}) } });
-  return { ok: true, numeros };
+  return { ok: true, numeros, comprasPagas };
 }
 
 export type ResultadoDaConferencia = { ok: true; notas: number; criados: number; cancelados: number; reabertos: number } | { ok: false; erro: string };
@@ -54,4 +68,55 @@ export async function conferirComAsNotas(): Promise<ResultadoDaConferencia> {
   const n = (k: string) => Number(d?.[k] ?? NaN);
   if (!d || [n('notas'), n('criados'), n('cancelados'), n('reabertos')].some(x => !Number.isFinite(x))) return { ok: false, erro: 'O banco não respondeu o que era esperado.' };
   return { ok: true, notas: n('notas'), criados: n('criados'), cancelados: n('cancelados'), reabertos: n('reabertos') };
+}
+
+// ═══ P2 ════════════════════════════════════════════════════════════════════════════════════
+export type ResultadoDaAprovacao = { ok: true; aprovados: number; total: number } | { ok: false; erro: string; reler: boolean };
+
+/** Aprova os títulos marcados, de uma vez (o banco aprova todos ou nenhum e diz qual barrou). */
+export async function aprovarTitulos(ts: Titulo[], usuario: UsuarioLogado): Promise<ResultadoDaAprovacao> {
+  const itens = ts.map(t => ({ id: t.id, atualizado_em: t.atualizado_em }));
+  const { data, error } = await supabase.rpc('financeiro_titulos_aprovar', { p: JSON.parse(JSON.stringify({ itens })) });
+  if (error) { const tr = traduzirErroDoTitulo(error.code, error.message); return { ok: false, erro: tr.texto, reler: tr.reler }; }
+  const d = data as { ok?: unknown; aprovados?: unknown; total?: unknown } | null;
+  const n = Number(d?.aprovados), total = Number(d?.total);
+  if (!d || d.ok !== true || !Number.isFinite(n)) return { ok: false, erro: 'O banco não confirmou a aprovação. Leia de novo para conferir.', reler: true };
+  for (const t of ts) {
+    logChange({ module: 'financeiro', entityType: 'financeiro_titulos', entityId: t.id, changeType: 'UPDATE', user: usuario,
+      oldRow: { numero: t.numero, aprovado_em: null }, newRow: { numero: t.numero, acao: 'aprovar' } });
+  }
+  return { ok: true, aprovados: n, total: Number.isFinite(total) ? total : 0 };
+}
+
+/** Sobe o comprovante para a pasta privada do título. Devolve o valor que vai ao banco ("privado:contas-a-pagar/<título>/…") ou o erro em português. */
+export async function enviarComprovante(t: Titulo, arquivo: File): Promise<{ valor: string | null; erro: string }> {
+  const caminho = `contas-a-pagar/${t.id}/${Date.now()}-${nomeSeguroDeArquivo(arquivo.name)}`;
+  const r = await enviarArquivoPrivado(caminho, arquivo, arquivo.type || undefined);
+  if (r.erro || !r.valor) return { valor: null, erro: `Não foi possível enviar o comprovante: ${explicarErroDeEnvio(r.erro, arquivo)}` };
+  return { valor: r.valor, erro: '' };
+}
+
+/** As contas bancárias para programar e pagar (as do cadastro da Conciliação). Leitura recusada devolve `erro`, nunca "nenhuma conta". */
+export async function lerContasParaPagar(): Promise<{ contas: ContaParaPagar[]; erro: string }> {
+  const r = await lerContasBancarias();
+  if (r.erro) return { contas: [], erro: r.erro };
+  return { contas: r.contas.map(c => ({ id: c.id, empresa: c.empresa, apelido: c.apelido, ativo: c.ativo })), erro: '' };
+}
+
+/** A alçada da aprovação e o histórico das mudanças. */
+export async function lerAlcadaDoBanco(): Promise<{ alcada: AlcadaLida | null; erro: string }> {
+  const { data, error } = await supabase.rpc('financeiro_alcada_ler', {});
+  if (error) return { alcada: null, erro: explicarErroDoBanco(error) };
+  const a = lerAlcada(data);
+  return a ? { alcada: a, erro: '' } : { alcada: null, erro: 'O banco não respondeu o que era esperado.' };
+}
+
+/** Muda a alçada (só o Admin; com motivo; `ultimo_id` é a linha que a janela leu: se outra pessoa mudou antes, o banco recusa). */
+export async function gravarAlcada(p: { valor_limite: string; perfis: string[]; motivo: string; ultimo_id: number | null }, usuario: UsuarioLogado): Promise<{ ok: boolean; erro: string; reler: boolean }> {
+  const { data, error } = await supabase.rpc('financeiro_alcada_gravar', { p: JSON.parse(JSON.stringify(p)) });
+  if (error) return { ok: false, erro: error.message || explicarErroDoBanco(error), reler: error.code === 'CA005' };
+  if (!(data as { ok?: unknown } | null)?.ok) return { ok: false, erro: 'O banco não confirmou a mudança. Leia de novo para conferir.', reler: true };
+  logChange({ module: 'financeiro', entityType: 'financeiro_alcadas_pagamento', entityId: String((data as { id?: unknown }).id ?? ''), changeType: 'INSERT', user: usuario,
+    oldRow: null, newRow: { valor_limite: p.valor_limite, perfis: p.perfis, motivo: p.motivo } });
+  return { ok: true, erro: '', reler: false };
 }

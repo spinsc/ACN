@@ -762,8 +762,54 @@ export type Database = {
         }
         Relationships: []
       }
+      financeiro_alcadas_pagamento: {
+        Row: {
+          definida_em: string
+          definida_por_id: string | null
+          id: number
+          motivo: string
+          perfis: string[]
+          valor_limite: number
+        }
+        Insert: {
+          definida_em?: string
+          definida_por_id?: string | null
+          motivo: string
+          perfis: string[]
+          valor_limite: number
+        }
+        Update: {
+          definida_em?: string
+          definida_por_id?: string | null
+          motivo?: string
+          perfis?: string[]
+          valor_limite?: number
+        }
+        Relationships: []
+      }
       financeiro_titulos: {
         Row: {
+          baixa_por_id: string | null
+          baixa_em: string | null
+          comprovante_nome: string | null
+          comprovante: string | null
+          desconto: number | null
+          multa: number | null
+          juros: number | null
+          valor_pago: number | null
+          pago_conta_id: string | null
+          pago_em: string | null
+          trava_liberada_assinatura: string | null
+          trava_liberada_motivo: string | null
+          trava_liberada_por_id: string | null
+          trava_liberada_em: string | null
+          aprovado_limite: number | null
+          aprovado_por_id: string | null
+          aprovado_em: string | null
+          programado_por_id: string | null
+          programado_em: string | null
+          programado_conta_id: string | null
+          programado_para: string | null
           ajustado_em: string | null
           ajustado_por_id: string | null
           antes_do_inicio: boolean | null
@@ -796,6 +842,27 @@ export type Database = {
           vencimento_original: string | null
         }
         Insert: {
+          baixa_por_id?: string | null
+          baixa_em?: string | null
+          comprovante_nome?: string | null
+          comprovante?: string | null
+          desconto?: number | null
+          multa?: number | null
+          juros?: number | null
+          valor_pago?: number | null
+          pago_conta_id?: string | null
+          pago_em?: string | null
+          trava_liberada_assinatura?: string | null
+          trava_liberada_motivo?: string | null
+          trava_liberada_por_id?: string | null
+          trava_liberada_em?: string | null
+          aprovado_limite?: number | null
+          aprovado_por_id?: string | null
+          aprovado_em?: string | null
+          programado_por_id?: string | null
+          programado_em?: string | null
+          programado_conta_id?: string | null
+          programado_para?: string | null
           ajustado_em?: string | null
           ajustado_por_id?: string | null
           atualizado_em?: string
@@ -827,6 +894,27 @@ export type Database = {
           vencimento_original?: string | null
         }
         Update: {
+          baixa_por_id?: string | null
+          baixa_em?: string | null
+          comprovante_nome?: string | null
+          comprovante?: string | null
+          desconto?: number | null
+          multa?: number | null
+          juros?: number | null
+          valor_pago?: number | null
+          pago_conta_id?: string | null
+          pago_em?: string | null
+          trava_liberada_assinatura?: string | null
+          trava_liberada_motivo?: string | null
+          trava_liberada_por_id?: string | null
+          trava_liberada_em?: string | null
+          aprovado_limite?: number | null
+          aprovado_por_id?: string | null
+          aprovado_em?: string | null
+          programado_por_id?: string | null
+          programado_em?: string | null
+          programado_conta_id?: string | null
+          programado_para?: string | null
           ajustado_em?: string | null
           ajustado_por_id?: string | null
           atualizado_em?: string
@@ -2199,6 +2287,7 @@ export type Database = {
       }
       pcp_pedidos_faturamento: {
         Row: {
+          pago_por_titulos_em: string | null
           centro_custo: string | null
           criado_em: string
           data_pagamento: string | null
@@ -2216,6 +2305,7 @@ export type Database = {
           valor: number | null
         }
         Insert: {
+          pago_por_titulos_em?: string | null
           centro_custo?: string | null
           criado_em?: string
           data_pagamento?: string | null
@@ -2233,6 +2323,7 @@ export type Database = {
           valor?: number | null
         }
         Update: {
+          pago_por_titulos_em?: string | null
           centro_custo?: string | null
           criado_em?: string
           data_pagamento?: string | null
@@ -2438,6 +2529,26 @@ export type Database = {
       }
       financeiro_titulos_refazer: {
         Args: Record<PropertyKey, never>
+        Returns: any
+      }
+      financeiro_titulos_aprovar: {
+        Args: { p: Json }
+        Returns: any
+      }
+      financeiro_titulos_travas: {
+        Args: { p_chaves: string[] }
+        Returns: any
+      }
+      financeiro_meu_poder: {
+        Args: Record<PropertyKey, never>
+        Returns: any
+      }
+      financeiro_alcada_ler: {
+        Args: Record<PropertyKey, never>
+        Returns: any
+      }
+      financeiro_alcada_gravar: {
+        Args: { p: Json }
         Returns: any
       }
       aplicar_centro_em_compras: {

@@ -20,6 +20,7 @@ const PASTAS_PRIVADAS = [
   'crm-anexos',   // B3 (26/11/2026): documentos e imagens anexados ao card do CRM
   'licitacoes', 'crm-docs',   // B4 (26/11/2026): arquivos das licitações (`crm-docs` é o que se anexa à licitação aberta pelo CRM)
   'agenda',   // 07/12/2026: fotos e vídeos dos compromissos do Calendário (pasta que já nasceu privada: não há nada antigo a copiar)
+  'contas-a-pagar',   // 10/12/2026 (P2 das contas a pagar): comprovantes de pagamento; nasceu privada e o armazenamento só a abre ao Financeiro com "Ver valores"
   'notas-emitidas',   // 07/12/2026: PDF das NF-e e NFS-e emitidas (nasceu privada; o banco só a abre a quem vê valores)
   'notas-entrada',    // 08/12/2026: PDF das notas e dos fretes que chegam (nasceu privada; idem)
   'notas-servico',    // 08/12/2026: PDF das notas de serviço (nasceu privada; só Fiscal e Financeiro que veem valores)

@@ -2266,6 +2266,7 @@ export type Database = {
       }
       pcp_pedidos_faturamento: {
         Row: {
+          pago_por_titulos_em: string | null
           centro_custo: string | null
           criado_em: string
           data_pagamento: string | null
@@ -2283,6 +2284,7 @@ export type Database = {
           valor: number | null
         }
         Insert: {
+          pago_por_titulos_em?: string | null
           centro_custo?: string | null
           criado_em?: string
           data_pagamento?: string | null
@@ -2300,6 +2302,7 @@ export type Database = {
           valor?: number | null
         }
         Update: {
+          pago_por_titulos_em?: string | null
           centro_custo?: string | null
           criado_em?: string
           data_pagamento?: string | null

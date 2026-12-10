@@ -57,14 +57,15 @@ async function abrir({ largura = 1500, altura = 900, toque = false, usuario = US
     // (as tabelas são novas e estão vazias no banco). Sem simulação elas seguem para o banco, como as outras leituras por função, e nunca contam como gravação.
     // E7 (09/12/2026): `compras_conferencia`, `compras_notas_candidatas` e `compras_tolerancia_ler` só LEEM; `compras_nota_ligar`, `compras_notas_ligar_sozinhas` e `compras_tolerancia_gravar` NÃO estão aqui de propósito: são gravação.
     // Contas a pagar (P1, 10/12/2026): `financeiro_titulos_ler` só LÊ; `financeiro_titulo_gravar` e `financeiro_titulos_refazer` NÃO estão aqui de propósito: são gravação.
+    // P2 (10/12/2026): `financeiro_alcada_ler` (a alçada da aprovação) também só LÊ; `financeiro_titulos_aprovar` e `financeiro_alcada_gravar` NÃO estão aqui de propósito: são gravação.
     // L5 (01/12/2026): `licitacao_alertas_config_ler` (os dias dos avisos das atas e dos contratos, no cartão do fim da aba Contratos e Atas) também só LÊ; a gravação (`..._gravar`) NÃO está aqui de propósito: é gravação.
-    if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/(calendario_eventos|licitacao_instrumento_detalhe|licitacao_instrumentos_saldos|licitacao_alertas_config_ler|fiscal_entradas_cfops|fiscal_produtos_das_notas|fiscal_custo_das_entradas|fiscal_custo_aplicacoes_do_item|fiscal_item_em_ops_com_nota|compras_conferencia|compras_notas_candidatas|compras_tolerancia_ler|financeiro_titulos_ler)(\?|$)/.test(url)) {
+    if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/(calendario_eventos|licitacao_instrumento_detalhe|licitacao_instrumentos_saldos|licitacao_alertas_config_ler|fiscal_entradas_cfops|fiscal_produtos_das_notas|fiscal_custo_das_entradas|fiscal_custo_aplicacoes_do_item|fiscal_item_em_ops_com_nota|compras_conferencia|compras_notas_candidatas|compras_tolerancia_ler|financeiro_titulos_ler|financeiro_alcada_ler)(\?|$)/.test(url)) {
       const resp = simular(url, r);
       if (resp && typeof resp.then === 'function') return resp.then(x => (x ? responder(x) : r.continue(comCracha(r))));
       if (resp) return responder(resp);
     }
     // leituras do banco que só LEEM (funções): passam para o banco real
-    if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/(entidades_com_alteracao_nao_vista|desde_quando_na_etapa|calendario_eventos|inicio_aniversariantes_do_mes|inicio_aniversariantes_cobertura|ponto_meu_rh_id|licitacao_instrumento_detalhe|licitacao_instrumentos_saldos|licitacao_alertas_config_ler|fiscal_entradas_cfops|fiscal_produtos_das_notas|fiscal_custo_das_entradas|fiscal_custo_aplicacoes_do_item|fiscal_item_em_ops_com_nota|compras_conferencia|compras_notas_candidatas|compras_tolerancia_ler|financeiro_titulos_ler)/.test(url)) {
+    if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/(entidades_com_alteracao_nao_vista|desde_quando_na_etapa|calendario_eventos|inicio_aniversariantes_do_mes|inicio_aniversariantes_cobertura|ponto_meu_rh_id|licitacao_instrumento_detalhe|licitacao_instrumentos_saldos|licitacao_alertas_config_ler|fiscal_entradas_cfops|fiscal_produtos_das_notas|fiscal_custo_das_entradas|fiscal_custo_aplicacoes_do_item|fiscal_item_em_ops_com_nota|compras_conferencia|compras_notas_candidatas|compras_tolerancia_ler|financeiro_titulos_ler|financeiro_alcada_ler)/.test(url)) {
       return r.continue(comCracha(r));
     }
     if (externo && !['GET', 'HEAD', 'OPTIONS'].includes(metodo)) {

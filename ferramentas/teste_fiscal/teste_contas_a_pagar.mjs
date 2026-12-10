@@ -1,4 +1,4 @@
-// Prova as regras puras das contas a pagar (src/ContasAPagar.ts, P1 de 10/12/2026), sem abrir o sistema e sem banco. Só títulos INVENTADOS.
+// Prova as regras puras das contas a pagar (src/ContasAPagar.ts, P1 e P2 de 10/12/2026), sem abrir o sistema e sem banco. Só títulos INVENTADOS.
 // Rode da raiz: node ferramentas/teste_fiscal/teste_contas_a_pagar.mjs
 import assert from 'node:assert/strict';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -22,7 +22,7 @@ const HOJE = '2026-12-10';
 
 // ── Ler a resposta ──
 t('a resposta sem a lista de títulos não vale como "nenhum título"', () => { assert.equal(C.lerTitulos({}), null); assert.equal(C.lerTitulos(null), null); assert.equal(C.lerTitulos({ titulos: 'x' }), null); });
-t('a lista vazia é lida como vazia (não como erro)', () => assert.deepEqual(C.lerTitulos({ titulos: [], hoje: HOJE, inicio: '2026-12-01' }), { titulos: [], hoje: HOJE, inicio: '2026-12-01' }));
+t('a lista vazia é lida como vazia (não como erro)', () => assert.deepEqual(C.lerTitulos({ titulos: [], hoje: HOJE, inicio: '2026-12-01' }), { titulos: [], hoje: HOJE, inicio: '2026-12-01', eu: null }));
 t('um título sem valor ou sem vencimento invalida a leitura inteira', () => {
   assert.equal(C.lerTitulos({ titulos: [bruto(), bruto({ valor: null })] }), null);
   assert.equal(C.lerTitulos({ titulos: [bruto({ vencimento: 'x' })] }), null);
@@ -185,5 +185,141 @@ t('datas: dias entre, somar dias e o dia que existe', () => {
   assert.ok(C.diaExiste('2028-02-29')); assert.ok(!C.diaExiste('2027-02-29')); assert.ok(!C.diaExiste('2026-12-1'));
   assert.equal(C.dataBR('2026-12-05'), '05/12/2026'); assert.equal(C.dataBR(null), '—');
 });
+
+// ═══ P2: programar, aprovar, travar e pagar ═══
+const ADMIN = { admin: true, gerente: false, limite: 5000, perfis: ['Gerente administrativo'], eu_id: 'U-ADMIN' };
+const GER = { admin: false, gerente: true, limite: 5000, perfis: ['Gerente administrativo'], eu_id: 'U-GER' };
+const OUTRO = { admin: false, gerente: false, limite: 5000, perfis: ['Gerente administrativo'], eu_id: 'U-FIN' };
+const CONTAS = [{ id: 'C-ACN', empresa: 'ACN', apelido: 'BB ACN', ativo: true }, { id: 'C-DET', empresa: 'DETECH', apelido: 'Sicredi DETECH', ativo: true }, { id: 'C-OFF', empresa: 'ACN', apelido: 'Antiga', ativo: false }];
+const prog = (o = {}) => tit({ programado_para: '2026-12-15', programado_conta_id: 'C-ACN', programado_por_id: 'U-FIN', ...o });
+const aprov = (o = {}) => prog({ aprovado_em: '2026-12-10T12:00:00Z', aprovado_por: 'Gerente', ...o });
+const LINHA_FORA = { pedido_id: 'P1', numero_pedido: 'PC-00101', fornecedor: 'FORN', diferenca_pct: 10, tolerancia_pct: 2 };
+const travado = (o = {}) => tit({ travado: true, trava: { linhas: [LINHA_FORA], liberada: false }, ...o });
+
+t('lê os campos da P2 e o poder de quem lê; trava só vale se o banco disser', () => {
+  const l = C.lerTitulos({ titulos: [bruto({ situacao: 'pago', pago_em: '2026-12-09', valor_pago: '100.5', comprovante: 'privado:contas-a-pagar/x/a.pdf' })], hoje: HOJE, eu: { admin: false, gerente: true, limite: '5000', perfis: ['G'], eu_id: 'U1' } });
+  assert.equal(l.titulos[0].situacao, 'pago'); assert.equal(l.titulos[0].valor_pago, 100.5); assert.equal(l.titulos[0].travado, false);
+  assert.deepEqual(l.eu, { admin: false, gerente: true, limite: 5000, perfis: ['G'], eu_id: 'U1' });
+  assert.equal(C.lerTitulo(bruto({ travado: 'true' })).travado, false);
+  assert.equal(C.lerPoder(null), null);
+});
+t('etapa: a pagar → programado → aprovado → pago; cancelado vence', () => {
+  assert.equal(C.etapaDoTitulo(tit()), 'a_pagar'); assert.equal(C.etapaDoTitulo(prog()), 'programado'); assert.equal(C.etapaDoTitulo(aprov()), 'aprovado');
+  assert.equal(C.etapaDoTitulo(aprov({ situacao: 'pago' })), 'pago'); assert.equal(C.etapaDoTitulo(aprov({ situacao: 'cancelado' })), 'cancelado');
+});
+t('o pago sai dos totais e dos vencidos; conta à parte', () => {
+  const r = C.resumoDosTitulos([tit({ vencimento: '2026-12-05' }), tit({ vencimento: '2026-12-05', situacao: 'pago', pago_em: '2026-12-05' })], HOJE, true);
+  assert.equal(r.vencidos.qtd, 1); assert.equal(r.pagos, 1); assert.equal(r.aberto.qtd, 1);
+  assert.equal(C.prazoDoTitulo(tit({ situacao: 'pago', vencimento: '2026-12-01' }), HOJE), 'pago');
+  assert.equal(C.seloDoVencimento(tit({ situacao: 'pago', pago_em: '2026-12-09' }), HOJE).familia, 'ok');
+});
+t('resumo: a aprovar, aprovados e travados', () => {
+  const r = C.resumoDosTitulos([prog({ valor: 10 }), aprov({ valor: 20 }), travado(), tit()], HOJE, true);
+  assert.equal(r.aAprovar.qtd, 1); assert.equal(r.aAprovar.centavos, 1000); assert.equal(r.aprovados.centavos, 2000); assert.equal(r.travados, 1);
+});
+t('filtros da P2: a aprovar, aprovados, travados, pagos; "em aberto" não traz o pago', () => {
+  const lista = [tit(), prog(), aprov(), travado(), tit({ situacao: 'pago', pago_em: '2026-12-09' })];
+  const f = m => C.filtrarTitulos(lista, { mostrar: m, busca: '', de: '', ate: '' }, HOJE).length;
+  assert.equal(f('a_aprovar'), 1); assert.equal(f('aprovados'), 1); assert.equal(f('travados'), 1); assert.equal(f('pagos'), 1); assert.equal(f('abertos'), 4);
+});
+t('ordem: abertos, depois pagos (mais recente primeiro), depois cancelados', () => {
+  const o = C.ordenarTitulos([tit({ situacao: 'cancelado', numero: 'C', cancelado_em: '2026-12-01' }), tit({ situacao: 'pago', numero: 'P1', pago_em: '2026-12-01' }), tit({ numero: 'A' }), tit({ situacao: 'pago', numero: 'P2', pago_em: '2026-12-08' })]);
+  assert.deepEqual(o.map(x => x.numero), ['A', 'P2', 'P1', 'C']);
+});
+t('programar: só aberto, com vencimento confirmado, do início em diante e não aprovado', () => {
+  assert.equal(C.podeProgramar(tit()), true); assert.equal(C.podeProgramar(prog()), true);
+  assert.match(C.motivoQueNaoPrograma(tit({ vencimento_a_confirmar: true })), /Confirme o vencimento/);
+  assert.match(C.motivoQueNaoPrograma(tit({ antes_do_inicio: true })), /antes de/);
+  assert.match(C.motivoQueNaoPrograma(aprov()), /tire da programação/);
+  assert.equal(C.podeProgramar(tit({ situacao: 'pago' })), false);
+});
+t('programar: o dia de hoje em diante e a conta ativa da mesma empresa', () => {
+  assert.equal(C.erroDaProgramacao(tit(), '2026-12-15', 'C-ACN', CONTAS, HOJE), '');
+  assert.match(C.erroDaProgramacao(tit(), '2026-12-09', 'C-ACN', CONTAS, HOJE), /de hoje em diante/);
+  assert.match(C.erroDaProgramacao(tit(), '2026-12-15', 'C-DET', CONTAS, HOJE), /é da DETECH/);
+  assert.match(C.erroDaProgramacao(tit(), '2026-12-15', 'C-OFF', CONTAS, HOJE), /ativa/);
+  assert.match(C.erroDaProgramacao(tit(), '2026-12-15', '', CONTAS, HOJE), /ativa/);
+  assert.deepEqual(C.contasDaEmpresa(CONTAS, 'ACN').map(c => c.id), ['C-ACN']);
+  assert.equal(C.diaSugeridoParaProgramar(tit({ vencimento: '2026-12-05' }), HOJE), HOJE);
+});
+t('aprovar: Admin qualquer valor; gerente até a alçada; quem programou não aprova o próprio', () => {
+  assert.equal(C.podeAprovar(prog({ valor: 99999 }), ADMIN), true);
+  assert.equal(C.podeAprovar(prog({ valor: 5000 }), GER), true);
+  assert.match(C.motivoQueNaoAprova(prog({ valor: 5000.01 }), GER), /alçada/);
+  assert.match(C.motivoQueNaoAprova(prog({ programado_por_id: 'U-GER' }), GER), /programou/);
+  assert.match(C.motivoQueNaoAprova(prog({ programado_por_id: 'U-ADMIN' }), ADMIN), /programou/);
+  assert.match(C.motivoQueNaoAprova(prog(), OUTRO), /não aprova/);
+  assert.match(C.motivoQueNaoAprova(prog(), null), /não aprova/);
+});
+t('aprovar: precisa estar programado, não aprovado e sem trava', () => {
+  assert.match(C.motivoQueNaoAprova(tit(), ADMIN), /Programe/);
+  assert.match(C.motivoQueNaoAprova(aprov(), ADMIN), /Já está aprovado/);
+  assert.match(C.motivoQueNaoAprova(travado({ programado_para: '2026-12-15' }), ADMIN), /Travado/);
+  assert.match(C.motivoQueNaoAprova(prog({ situacao: 'pago' }), ADMIN), /não está aberto/);
+});
+t('gerente sem alçada lida não aprova nada (alçada nula nunca libera)', () => assert.match(C.motivoQueNaoAprova(prog({ valor: 1 }), { ...GER, limite: null }), /alçada/));
+t('desaprovar: Admin qualquer; gerente só dentro da alçada', () => {
+  assert.equal(C.podeDesaprovar(aprov({ valor: 99999 }), ADMIN), true); assert.equal(C.podeDesaprovar(aprov({ valor: 6000 }), GER), false);
+  assert.equal(C.podeDesaprovar(aprov({ valor: 10 }), GER), true); assert.equal(C.podeDesaprovar(prog(), ADMIN), false);
+});
+t('tirar da programação: só programado; pede motivo se já aprovado', () => {
+  assert.equal(C.podeDesprogramar(prog()), true); assert.equal(C.podeDesprogramar(tit()), false);
+  assert.equal(C.desprogramarPedeMotivo(prog()), false); assert.equal(C.desprogramarPedeMotivo(aprov()), true);
+});
+t('programado não se divide nem se cancela (tira da programação antes)', () => {
+  assert.equal(C.podeCancelar(prog()), false); assert.equal(C.podeDividir(prog({ origem: 'nota_sem_parcela' })), false);
+  assert.equal(C.podeDividir(tit({ origem: 'nota_sem_parcela' })), true);
+});
+t('liberar a trava: só travado, Admin ou gerente; pagar: aprovado e sem trava', () => {
+  assert.equal(C.podeLiberar(travado(), ADMIN), true); assert.equal(C.podeLiberar(travado(), GER), true); assert.equal(C.podeLiberar(travado(), OUTRO), false); assert.equal(C.podeLiberar(tit(), ADMIN), false);
+  assert.equal(C.podePagar(aprov()), true); assert.equal(C.podePagar(prog()), false); assert.equal(C.podePagar(aprov({ travado: true })), false);
+});
+t('estornar: só pago, Admin ou gerente', () => {
+  assert.equal(C.podeEstornar(tit({ situacao: 'pago', pago_em: '2026-12-09' }), GER), true); assert.equal(C.podeEstornar(tit({ situacao: 'pago', pago_em: '2026-12-09' }), OUTRO), false);
+  assert.equal(C.podeEstornar(aprov(), ADMIN), false);
+});
+t('selo da etapa: travado em vermelho; aprovado verde; a aprovar âmbar; a pagar sem selo', () => {
+  assert.equal(C.seloDaEtapa(travado()).familia, 'erro'); assert.equal(C.seloDaEtapa(aprov()).familia, 'ok'); assert.equal(C.seloDaEtapa(prog()).familia, 'atencao');
+  assert.equal(C.seloDaEtapa(tit()), null); assert.equal(C.seloDaEtapa(tit({ situacao: 'pago' })), null);
+});
+t('texto da trava diz o pedido, quanto e a tolerância', () => {
+  assert.match(C.textoDaTrava(travado()), /10% acima do pedido PC-00101 \(FORN\), tolerância de 2%/);
+  assert.match(C.textoDaTrava(tit({ travado: true, trava: { linhas: [{ ...LINHA_FORA, diferenca_pct: -3.5 }], liberada: false } })), /3,5% abaixo/);
+  assert.equal(C.textoDaTrava(tit()), '');
+});
+const BX = (o = {}) => ({ pago_em: HOJE, conta_id: 'C-ACN', juros: '', multa: '', desconto: '', ...o });
+const PDF = { name: 'comprovante.pdf', size: 1000, type: 'application/pdf' };
+t('valor pago = valor + juros + multa − desconto (vazio = zero)', () => {
+  assert.equal(C.valorPagoEmCentavos(tit({ valor: 100 }), BX()), 10000);
+  assert.equal(C.valorPagoEmCentavos(tit({ valor: 100 }), BX({ juros: '1.5', multa: '2', desconto: '0.5' })), 10300);
+  assert.equal(C.valorPagoEmCentavos(tit({ valor: 100 }), BX({ juros: '1.555' })), null);
+  assert.equal(C.valorPagoEmCentavos(tit({ valor: 100 }), BX({ desconto: '-1' })), null);
+});
+t('baixa: só aprovado, sem trava, dia até hoje, conta da empresa, comprovante PDF ou imagem', () => {
+  assert.equal(C.erroDaBaixa(aprov(), BX(), CONTAS, PDF, HOJE), '');
+  assert.match(C.erroDaBaixa(prog(), BX(), CONTAS, PDF, HOJE), /não foi aprovado/);
+  assert.match(C.erroDaBaixa(aprov({ travado: true }), BX(), CONTAS, PDF, HOJE), /travado/);
+  assert.match(C.erroDaBaixa(aprov(), BX({ pago_em: '2026-12-11' }), CONTAS, PDF, HOJE), /até hoje/);
+  assert.match(C.erroDaBaixa(aprov(), BX({ conta_id: 'C-DET' }), CONTAS, PDF, HOJE), /é da DETECH/);
+  assert.match(C.erroDaBaixa(aprov(), BX(), CONTAS, null, HOJE), /Anexe o comprovante/);
+  assert.match(C.erroDaBaixa(aprov(), BX(), CONTAS, { name: 'a.zip', size: 10, type: 'application/zip' }, HOJE), /PDF ou imagem/);
+  assert.match(C.erroDaBaixa(aprov(), BX(), CONTAS, { ...PDF, size: 21 * 1024 * 1024 }, HOJE), /20 MB/);
+  assert.match(C.erroDaBaixa(aprov({ valor: 10 }), BX({ desconto: '10' }), CONTAS, PDF, HOJE), /zero ou menos/);
+  assert.match(C.erroDaBaixa(aprov(), BX({ juros: 'abc' }), CONTAS, PDF, HOJE), /Juros, multa e desconto/);
+});
+t('alçada: lê o histórico e confere valor, perfis e motivo', () => {
+  const a = C.lerAlcada({ pode_mudar: true, historico: [{ id: 2, valor_limite: '5000', perfis: ['Gerente administrativo'], motivo: 'Decisão', definida_em: '2026-12-10', definida_por: 'Matheus' }] });
+  assert.equal(a.pode_mudar, true); assert.equal(a.historico[0].valor_limite, 5000);
+  assert.equal(C.lerAlcada({ historico: 'x' }), null); assert.equal(C.lerAlcada({ historico: [{ id: 'a' }] }), null);
+  assert.equal(C.erroDaAlcada('5000', 'Gerente administrativo', 'mudança combinada'), '');
+  assert.match(C.erroDaAlcada('', 'G', 'mudança combinada'), /valor/); assert.match(C.erroDaAlcada('5000', ' , ', 'mudança combinada'), /perfil/); assert.match(C.erroDaAlcada('5000', 'G', 'abc'), /5 letras/);
+  assert.deepEqual(C.perfisDoTexto('A, B; A ,'), ['A', 'B']);
+  assert.match(C.textoDaAlcada(GER), /Até R\$\s?5\.000,00 por título aprova Gerente administrativo/); assert.match(C.textoDaAlcada(null), /não foi lida/);
+});
+t('recusas que mostram a tela desatualizada pedem reler (P2)', () => {
+  for (const c of ['CP024', 'CP032', 'CP050', 'CP057', 'CP060', 'CP061', 'CP064', 'CP065', 'CP068', 'CP071', 'CP080', 'CP081', 'CP082', 'CP090']) assert.equal(C.traduzirErroDoTitulo(c, 'x').reler, true, c);
+  for (const c of ['CP053', 'CP058', 'CP066', 'CP067', 'CP085', 'CP086']) assert.equal(C.traduzirErroDoTitulo(c, 'x').reler, false, c);
+});
+t('soma dos marcados para aprovar', () => assert.deepEqual(C.somaDosTitulos([tit({ valor: 1.1 }), tit({ valor: 2.2 })]), { qtd: 2, centavos: 330 }));
 
 console.log(`${ok} conferências OK${process.exitCode ? ' (com falhas acima)' : ''}`);

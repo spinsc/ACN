@@ -132,14 +132,16 @@ node ferramentas/teste_fiscal/teste_conferencia_recebimento.cjs   # 18 conferên
 
 O teste da tela de Pedidos usa um servidor de mentira para a conferência (`compras_conferencia`, `compras_notas_candidatas` e `compras_tolerancia_ler`, que só leem e estão na lista de leituras de `lib_enderecos.cjs`) e só confere o que SERIA gravado em `compras_nota_ligar`, `compras_notas_ligar_sozinhas` e `compras_tolerancia_gravar`. O teste do recebimento lê o banco de verdade, só leitura, com a conta ZZTESTE (abre a janela de receber de um pedido real e o Resumo de um pedido real) e **nunca confirma um recebimento**: o que acontece depois de confirmar (ligar a nota escolhida, procurar sozinho) é conferido pelo teste do banco e pelo teste da tela de Pedidos, não de ponta a ponta no navegador. O teste do banco é `supabase/sql/compras_conferencia_de_notas_teste.sql` (93 conferências, tudo desfeito).
 
-## 6. Contas a pagar (P1, 10/12/2026)
+## 6. Contas a pagar (P1 e P2, 10/12/2026)
 
 Os títulos a pagar que nascem das notas de entrada (aba Contas a pagar do Financeiro). Regras sem navegador, defeitos plantados e a tela no navegador (o mesmo preparo da seção 2):
 
 ```powershell
-node ferramentas/teste_fiscal/teste_contas_a_pagar.mjs                 # 38 conferências
-node ferramentas/teste_fiscal/plantar_defeitos_contas_a_pagar.cjs      # 58 defeitos plantados, todos pegos
-$env:BASE='http://localhost:5173/ACN/'; $env:NODE_PATH='<node_modules com puppeteer-core>'; node ferramentas/teste_fiscal/teste_contas_a_pagar_tela.cjs   # 54 conferências
+node ferramentas/teste_fiscal/teste_contas_a_pagar.mjs                 # 61 conferências (38 da P1, 23 da P2)
+node ferramentas/teste_fiscal/plantar_defeitos_contas_a_pagar.cjs      # 99 defeitos plantados (58 da P1, 41 da P2), todos pegos
+$env:BASE='http://localhost:5173/ACN/'; $env:NODE_PATH='<node_modules com puppeteer-core>'; node ferramentas/teste_fiscal/teste_contas_a_pagar_tela.cjs   # 102 conferências (cenas S1 a S21)
 ```
 
 O teste de navegador usa títulos INVENTADOS (a leitura `financeiro_titulos_ler` é simulada) e bloqueia toda gravação: confere só o que SERIA gravado pela função `financeiro_titulo_gravar` e pelo "Conferir com as notas". O teste do banco é `supabase/sql/financeiro_titulos_p1_teste.sql` (49 conferências, tudo desfeito; gasta números TP- com os títulos inventados: rode-o com a tabela vazia ou aceite o salto na numeração).
+
+**P2 (programar, aprovar, travar e pagar):** as cenas S13 a S21 simulam o poder de quem lê (o `eu` da leitura: um gerente da alçada e, depois, o Admin), as contas bancárias (`contas_bancarias`, GET), a alçada (`financeiro_alcada_ler`) e o envio do comprovante ao armazenamento (respondido pelo teste; o teste conta os envios para provar que o comprovante não sobe duas vezes quando o banco recusa a baixa). Gravações conferidas: `financeiro_titulos_aprovar` (lote e janela), `financeiro_titulo_gravar` (programar, liberar, pagar, estornar) e `financeiro_alcada_gravar`. O teste do banco é `supabase/sql/financeiro_titulos_p2_teste.sql` (53 conferências, tudo desfeito, notas e contas inventadas).

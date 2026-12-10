@@ -4,23 +4,35 @@
 //  • A NOTA MANDA: cada parcela do XML vira um título; a nota sem parcela gera UM título com o vencimento provisório no dia da emissão ("a confirmar").
 //  • O que vence antes de 01/12/2026 é "antes do início" (o Focco pagava): fica fora dos totais.
 //  • Regra dos dois CNPJ: total de cada empresa e o somado; o somado não conta o que é entre as duas (nota emitida pela outra empresa do grupo).
-//  • P1 não paga nada: pagar, aprovar e travar é a P2.
+//  • P2 (10/12/2026, decisões do Matheus): o título anda A pagar → Programado (o Financeiro escolhe o dia e a conta) → Aprovado → Pago. Quem programou não aprova o próprio;
+//    a aprovação é por ALÇADA (até R$ 5.000 o Gerente administrativo; acima, só o Admin), em lote; o valor da nota fora da tolerância do pedido TRAVA até o Admin ou o gerente
+//    liberar com motivo; a baixa exige a conta (da mesma empresa) e o comprovante. Tudo é conferido de novo pelo banco (supabase/sql/financeiro_titulos_p2.sql).
 
 export type OrigemDoTitulo = 'nota_parcela' | 'nota_sem_parcela' | 'nota_dividida';
 export type CanceladoPor = 'pessoa' | 'nota' | 'troca';
-export type EntradaDoHistorico = { em: string; por: string; acao: string; texto: string };
+export type SituacaoDoTitulo = 'aberto' | 'cancelado' | 'pago';
+export type EntradaDoHistorico = { em: string; por: string; acao: string; texto: string; comprovante: string | null; comprovante_nome: string | null };
 export type NotaDoTitulo = { emitente_nome: string | null; natureza: string | null; emissao_dia: string | null; so_pdf: boolean; valor_nf: number | null };
 export type PedidoDoTitulo = { id: string; numero: string | null };
+export type LinhaDaTrava = { pedido_id: string; numero_pedido: string | null; fornecedor: string | null; diferenca_pct: number | null; tolerancia_pct: number | null };
+export type TravaDoTitulo = { linhas: LinhaDaTrava[]; liberada: boolean; liberada_em: string | null; liberada_por: string | null; liberada_motivo: string | null };
 
 export type Titulo = {
   id: string; numero: string; empresa: string; origem: OrigemDoTitulo; chave: string; parcela_n: number; parcela_numero: string | null; parcelas_total: number | null;
   fornecedor_id: string | null; credor_nome: string; credor_doc: string | null; entre_empresas: boolean; nota_numero: number | null; nota_serie: number | null;
   emissao_dia: string | null; vencimento: string; vencimento_original: string | null; vencimento_a_confirmar: boolean; valor: number;
-  situacao: 'aberto' | 'cancelado'; antes_do_inicio: boolean; ajustado_em: string | null; cancelado_em: string | null; cancelado_motivo: string | null;
+  situacao: SituacaoDoTitulo; antes_do_inicio: boolean; ajustado_em: string | null; cancelado_em: string | null; cancelado_motivo: string | null;
   cancelado_origem: CanceladoPor | null; criado_em: string; atualizado_em: string; tipo_nota: string | null; pedidos: PedidoDoTitulo[];
   historico: EntradaDoHistorico[] | null; nota: NotaDoTitulo | null;
+  // P2
+  programado_para: string | null; programado_conta_id: string | null; programado_conta: string | null; programado_por_id: string | null; programado_por: string | null;
+  aprovado_em: string | null; aprovado_por: string | null; aprovado_limite: number | null; travado: boolean; trava: TravaDoTitulo | null;
+  pago_em: string | null; pago_conta_id: string | null; pago_conta: string | null; valor_pago: number | null; juros: number | null; multa: number | null; desconto: number | null;
+  comprovante: string | null; comprovante_nome: string | null; baixa_em: string | null; baixa_por: string | null;
 };
-export type TitulosLidos = { titulos: Titulo[]; hoje: string | null; inicio: string | null };
+/** O poder de quem lê (o banco calcula): Admin aprova qualquer valor; o gerente da alçada aprova até `limite`; `eu_id` é a pessoa real (quem programou não aprova). */
+export type PoderNasContas = { admin: boolean; gerente: boolean; limite: number | null; perfis: string[]; eu_id: string | null };
+export type TitulosLidos = { titulos: Titulo[]; hoje: string | null; inicio: string | null; eu: PoderNasContas | null };
 
 export const INICIO_DAS_CONTAS = '2026-12-01';   // a mesma data da coluna `antes_do_inicio` do banco (decisão 3 do Matheus)
 export const MOTIVO_MINIMO_DE_LETRAS = 5;
@@ -39,8 +51,9 @@ export function lerTitulo(b: unknown): Titulo | null {
   if (!ehObjeto(b)) return null;
   const id = texto(b.id), numeroT = texto(b.numero), venc = dia(b.vencimento), valor = numero(b.valor), origem = String(b.origem ?? '') as OrigemDoTitulo;
   if (!id || !numeroT || !venc || valor == null || !ORIGENS.includes(origem)) return null;
-  const situacao = b.situacao === 'cancelado' ? 'cancelado' : 'aberto';
+  const situacao: SituacaoDoTitulo = b.situacao === 'cancelado' ? 'cancelado' : b.situacao === 'pago' ? 'pago' : 'aberto';
   const canc = String(b.cancelado_origem ?? '');
+  const tr = ehObjeto(b.trava) ? b.trava : null;
   return {
     id, numero: numeroT, empresa: String(b.empresa ?? ''), origem, chave: String(b.chave ?? ''), parcela_n: numero(b.parcela_n) ?? 0, parcela_numero: texto(b.parcela_numero),
     parcelas_total: numero(b.parcelas_total), fornecedor_id: texto(b.fornecedor_id), credor_nome: String(b.credor_nome ?? '') || 'Fornecedor sem nome', credor_doc: texto(b.credor_doc),
@@ -52,9 +65,28 @@ export function lerTitulo(b: unknown): Titulo | null {
     cancelado_origem: canc === 'pessoa' || canc === 'nota' || canc === 'troca' ? canc : null,
     criado_em: String(b.criado_em ?? ''), atualizado_em: String(b.atualizado_em ?? ''), tipo_nota: texto(b.tipo_nota),
     pedidos: Array.isArray(b.pedidos) ? b.pedidos.filter(ehObjeto).map(p => ({ id: String(p.id ?? ''), numero: texto(p.numero) })).filter(p => p.id) : [],
-    historico: Array.isArray(b.historico) ? b.historico.filter(ehObjeto).map(h => ({ em: String(h.em ?? ''), por: String(h.por ?? ''), acao: String(h.acao ?? ''), texto: String(h.texto ?? '') })) : null,
+    historico: Array.isArray(b.historico) ? b.historico.filter(ehObjeto).map(h => ({ em: String(h.em ?? ''), por: String(h.por ?? ''), acao: String(h.acao ?? ''), texto: String(h.texto ?? ''),
+      comprovante: texto(h.comprovante), comprovante_nome: texto(h.comprovante_nome) })) : null,
     nota: ehObjeto(b.nota) ? { emitente_nome: texto(b.nota.emitente_nome), natureza: texto(b.nota.natureza), emissao_dia: dia(b.nota.emissao_dia), so_pdf: b.nota.so_pdf === true, valor_nf: numero(b.nota.valor_nf) } : null,
+    programado_para: dia(b.programado_para), programado_conta_id: texto(b.programado_conta_id), programado_conta: texto(b.programado_conta),
+    programado_por_id: texto(b.programado_por_id), programado_por: texto(b.programado_por),
+    aprovado_em: texto(b.aprovado_em), aprovado_por: texto(b.aprovado_por), aprovado_limite: numero(b.aprovado_limite),
+    // a trava só vale se o banco disser; resposta sem o campo = sem trava conhecida (a gravação confere de novo e recusa)
+    travado: b.travado === true,
+    trava: tr ? {
+      linhas: Array.isArray(tr.linhas) ? tr.linhas.filter(ehObjeto).map(l => ({ pedido_id: String(l.pedido_id ?? ''), numero_pedido: texto(l.numero_pedido), fornecedor: texto(l.fornecedor),
+        diferenca_pct: numero(l.diferenca_pct), tolerancia_pct: numero(l.tolerancia_pct) })) : [],
+      liberada: tr.liberada === true, liberada_em: texto(tr.liberada_em), liberada_por: texto(tr.liberada_por), liberada_motivo: texto(tr.liberada_motivo),
+    } : null,
+    pago_em: dia(b.pago_em), pago_conta_id: texto(b.pago_conta_id), pago_conta: texto(b.pago_conta), valor_pago: numero(b.valor_pago), juros: numero(b.juros), multa: numero(b.multa),
+    desconto: numero(b.desconto), comprovante: texto(b.comprovante), comprovante_nome: texto(b.comprovante_nome), baixa_em: texto(b.baixa_em), baixa_por: texto(b.baixa_por),
   };
+}
+
+/** O poder de quem lê. Nulo = o banco não disse (a tela não oferece aprovar, liberar nem estornar; o banco recusaria de qualquer jeito). */
+export function lerPoder(b: unknown): PoderNasContas | null {
+  if (!ehObjeto(b)) return null;
+  return { admin: b.admin === true, gerente: b.gerente === true, limite: numero(b.limite), perfis: Array.isArray(b.perfis) ? b.perfis.map(String) : [], eu_id: texto(b.eu_id) };
 }
 
 /** A resposta inteira. Nulo = a resposta não tem o formato esperado (nunca vale como "nenhum título"). */
@@ -62,7 +94,7 @@ export function lerTitulos(bruto: unknown): TitulosLidos | null {
   if (!ehObjeto(bruto) || !Array.isArray(bruto.titulos)) return null;
   const titulos: Titulo[] = [];
   for (const b of bruto.titulos) { const t = lerTitulo(b); if (!t) return null; titulos.push(t); }
-  return { titulos, hoje: dia(bruto.hoje), inicio: dia(bruto.inicio) };
+  return { titulos, hoje: dia(bruto.hoje), inicio: dia(bruto.inicio), eu: lerPoder(bruto.eu) };
 }
 
 // ── Datas (texto AAAA-MM-DD, nunca o fuso do navegador) ───────────────────────────────────
@@ -79,9 +111,10 @@ export function somarDias(d: string, n: number): string { const t = new Date(emU
 export const dataBR = (d: string | null | undefined): string => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d ?? '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : '—'; };
 
 // ── Onde o título está ────────────────────────────────────────────────────────────────────
-export type Prazo = 'cancelado' | 'antes' | 'vencido' | 'hoje' | 'semana' | 'mes' | 'depois';
+export type Prazo = 'cancelado' | 'pago' | 'antes' | 'vencido' | 'hoje' | 'semana' | 'mes' | 'depois';
 export function prazoDoTitulo(t: Pick<Titulo, 'situacao' | 'antes_do_inicio' | 'vencimento'>, hoje: string): Prazo {
   if (t.situacao === 'cancelado') return 'cancelado';
+  if (t.situacao === 'pago') return 'pago';
   if (t.antes_do_inicio) return 'antes';
   const d = diasEntre(hoje, t.vencimento);
   if (d < 0) return 'vencido';
@@ -96,6 +129,7 @@ export type FamiliaDoSelo = 'erro' | 'atencao' | 'ok' | 'neutro' | 'info';
 export function seloDoVencimento(t: Titulo, hoje: string): { texto: string; familia: FamiliaDoSelo } {
   const p = prazoDoTitulo(t, hoje);
   if (p === 'cancelado') return { texto: 'Cancelado', familia: 'neutro' };
+  if (p === 'pago') return { texto: `Pago em ${dataBR(t.pago_em)}`, familia: 'ok' };
   if (p === 'antes') return { texto: t.vencimento_a_confirmar ? 'Antes do início · a confirmar' : 'Antes do início', familia: 'neutro' };
   if (t.vencimento_a_confirmar) return { texto: 'Vencimento a confirmar', familia: 'erro' };
   const d = diasEntre(hoje, t.vencimento);
@@ -115,17 +149,24 @@ const somar = (s: Soma, t: Titulo) => { s.qtd += 1; s.centavos += centavos(t.val
 export type ResumoDosTitulos = {
   vencidos: Soma; hoje: Soma; semana: Soma; mes: Soma; aberto: Soma; confirmar: number; antes: number; cancelados: number;
   porEmpresa: Record<string, Soma>; somado: Soma; entreEmpresas: Soma;
+  aAprovar: Soma; aprovados: Soma; travados: number; pagos: number;   // P2: o pago sai dos totais (já não é dívida)
 };
 /**
  * Os números do alto da tela, sobre os títulos já filtrados pela empresa. `semana` = vencem de amanhã a 7 dias; `mes` = de amanhã a 30 dias (inclui a semana); "a confirmar" só conta o que
  * está dentro do período. Com "Todas" as empresas, os números de dinheiro não contam o que é ENTRE as duas (regra dos dois CNPJ); escolhida uma empresa, contam.
  */
 export function resumoDosTitulos(titulos: Titulo[], hoje: string, todasAsEmpresas: boolean): ResumoDosTitulos {
-  const r: ResumoDosTitulos = { vencidos: zero(), hoje: zero(), semana: zero(), mes: zero(), aberto: zero(), confirmar: 0, antes: 0, cancelados: 0, porEmpresa: {}, somado: zero(), entreEmpresas: zero() };
+  const r: ResumoDosTitulos = { vencidos: zero(), hoje: zero(), semana: zero(), mes: zero(), aberto: zero(), confirmar: 0, antes: 0, cancelados: 0, porEmpresa: {}, somado: zero(), entreEmpresas: zero(),
+    aAprovar: zero(), aprovados: zero(), travados: 0, pagos: 0 };
   for (const t of titulos) {
     const p = prazoDoTitulo(t, hoje);
     if (p === 'cancelado') { r.cancelados += 1; continue; }
+    if (p === 'pago') { r.pagos += 1; continue; }
     if (p === 'antes') { r.antes += 1; continue; }
+    const etapa = etapaDoTitulo(t);
+    if (etapa === 'programado') somar(r.aAprovar, t);
+    if (etapa === 'aprovado') somar(r.aprovados, t);
+    if (t.travado) r.travados += 1;
     if (!r.porEmpresa[t.empresa]) r.porEmpresa[t.empresa] = zero();
     somar(r.porEmpresa[t.empresa], t);
     if (t.entre_empresas) somar(r.entreEmpresas, t); else somar(r.somado, t);
@@ -141,8 +182,8 @@ export function resumoDosTitulos(titulos: Titulo[], hoje: string, todasAsEmpresa
 }
 
 // ── Filtro e ordem ────────────────────────────────────────────────────────────────────────
-export type Mostrar = 'abertos' | 'vencidos' | 'hoje' | 'semana' | 'mes' | 'confirmar' | 'antes' | 'cancelados' | 'todos';
-export const MOSTRAR: Mostrar[] = ['abertos', 'vencidos', 'hoje', 'semana', 'mes', 'confirmar', 'antes', 'cancelados', 'todos'];
+export type Mostrar = 'abertos' | 'vencidos' | 'hoje' | 'semana' | 'mes' | 'confirmar' | 'a_aprovar' | 'aprovados' | 'travados' | 'pagos' | 'antes' | 'cancelados' | 'todos';
+export const MOSTRAR: Mostrar[] = ['abertos', 'vencidos', 'hoje', 'semana', 'mes', 'confirmar', 'a_aprovar', 'aprovados', 'travados', 'pagos', 'antes', 'cancelados', 'todos'];
 export type FiltroDosTitulos = { mostrar: Mostrar; busca: string; de: string; ate: string };
 export const FILTRO_DE_PARTIDA: FiltroDosTitulos = { mostrar: 'abertos', busca: '', de: '', ate: '' };
 
@@ -151,13 +192,18 @@ const soDigitos = (s: string) => s.replace(/\D/g, '');
 
 export function passaNoMostrar(t: Titulo, m: Mostrar, hoje: string): boolean {
   const p = prazoDoTitulo(t, hoje);
+  const vivo = p !== 'cancelado' && p !== 'pago' && p !== 'antes';
   switch (m) {
-    case 'abertos': return p !== 'cancelado' && p !== 'antes';
+    case 'abertos': return vivo;
     case 'vencidos': return p === 'vencido';
     case 'hoje': return p === 'hoje';
     case 'semana': return p === 'semana';
     case 'mes': return p === 'semana' || p === 'mes';
-    case 'confirmar': return p !== 'cancelado' && p !== 'antes' && t.vencimento_a_confirmar;
+    case 'confirmar': return vivo && t.vencimento_a_confirmar;
+    case 'a_aprovar': return vivo && etapaDoTitulo(t) === 'programado';
+    case 'aprovados': return vivo && etapaDoTitulo(t) === 'aprovado';
+    case 'travados': return vivo && t.travado;
+    case 'pagos': return p === 'pago';
     case 'antes': return p === 'antes';
     case 'cancelados': return p === 'cancelado';
     default: return true;
@@ -179,11 +225,13 @@ export function filtrarTitulos(titulos: Titulo[], f: FiltroDosTitulos, hoje: str
     && (!f.de || t.vencimento >= f.de) && (!f.ate || t.vencimento <= f.ate));
 }
 
-/** Do vencimento mais antigo para o mais novo; no mesmo dia, o maior valor primeiro. Os cancelados, do cancelamento mais recente. */
+/** Do vencimento mais antigo para o mais novo; no mesmo dia, o maior valor primeiro. Depois os pagos (do pagamento mais recente) e os cancelados (do cancelamento mais recente). */
+const ORDEM_DA_SITUACAO: Record<SituacaoDoTitulo, number> = { aberto: 0, pago: 1, cancelado: 2 };
 export function ordenarTitulos(titulos: Titulo[]): Titulo[] {
   return [...titulos].sort((a, b) => {
-    if (a.situacao !== b.situacao) return a.situacao === 'aberto' ? -1 : 1;
+    if (a.situacao !== b.situacao) return ORDEM_DA_SITUACAO[a.situacao] - ORDEM_DA_SITUACAO[b.situacao];
     if (a.situacao === 'cancelado') return String(b.cancelado_em).localeCompare(String(a.cancelado_em));
+    if (a.situacao === 'pago') return String(b.pago_em).localeCompare(String(a.pago_em)) || a.numero.localeCompare(b.numero);
     return a.vencimento.localeCompare(b.vencimento) || b.valor - a.valor || a.numero.localeCompare(b.numero);
   });
 }
@@ -208,8 +256,9 @@ export const formatarReais = (c: number): string => reais(c).toLocaleString('pt-
 
 // ── O que a pessoa pode fazer, e o que ela digitou ────────────────────────────────────────
 export const podeMexerNoVencimento = (t: Titulo): boolean => t.situacao === 'aberto';
-export const podeDividir = (t: Titulo): boolean => t.situacao === 'aberto' && t.origem === 'nota_sem_parcela';
-export const podeCancelar = (t: Titulo): boolean => t.situacao === 'aberto';
+// P2: título programado não se divide nem se cancela sem tirar da programação antes (o banco recusa, CP024 e CP032)
+export const podeDividir = (t: Titulo): boolean => t.situacao === 'aberto' && t.origem === 'nota_sem_parcela' && !t.programado_para;
+export const podeCancelar = (t: Titulo): boolean => t.situacao === 'aberto' && !t.programado_para;
 export const podeReabrir = (t: Titulo): boolean => t.situacao === 'cancelado' && t.cancelado_origem === 'pessoa';
 /** Mudar um vencimento que já estava certo (veio do XML ou alguém já confirmou) pede motivo; confirmar o provisório, não. */
 export const vencimentoPedeMotivo = (t: Titulo): boolean => !t.vencimento_a_confirmar;
@@ -265,10 +314,165 @@ export function erroDaDivisao(totalCentavos: number, parcelas: ParcelaDigitada[]
 export const erroDoMotivo = (motivo: string, oQue: string): string =>
   motivo.trim().length < MOTIVO_MINIMO_DE_LETRAS ? `Diga o motivo de ${oQue} (${MOTIVO_MINIMO_DE_LETRAS} letras ou mais).` : '';
 
-// Recusas que pedem reler: o título não existe mais (CP003) ou mudou depois de aberto (CP004).
-export const CODIGOS_QUE_PEDEM_RELER = ['CP003', 'CP004'];
+// Recusas que pedem reler: o título não existe mais (CP003) ou mudou depois de aberto (CP004); P2: a etapa já não é a que a tela mostrava (outra pessoa programou,
+// aprovou, pagou, liberou ou cancelou antes): programado ao dividir ou cancelar (CP024, CP032), não aberto (CP050, CP060, CP073, CP080), já aprovado (CP052, CP065),
+// não programado (CP057, CP064), não aprovado (CP061, CP081), travado (CP068, CP082), sem trava (CP071) e não pago (CP090).
+export const CODIGOS_QUE_PEDEM_RELER = ['CP003', 'CP004', 'CP024', 'CP032', 'CP050', 'CP052', 'CP057', 'CP060', 'CP061', 'CP064', 'CP065', 'CP068', 'CP071', 'CP073', 'CP080', 'CP081', 'CP082', 'CP090'];
 export function traduzirErroDoTitulo(code: string | null | undefined, message: string | null | undefined): { texto: string; reler: boolean } {
   const reler = CODIGOS_QUE_PEDEM_RELER.includes(String(code || ''));
   const m = String(message || '').trim();
   return { texto: m || 'Não foi possível gravar. Tente de novo.', reler };
+}
+
+// ═══ P2: programar, aprovar, travar e pagar (10/12/2026) ═════════════════════════════════
+export type EtapaDoTitulo = 'cancelado' | 'pago' | 'a_pagar' | 'programado' | 'aprovado';
+export function etapaDoTitulo(t: Pick<Titulo, 'situacao' | 'programado_para' | 'aprovado_em'>): EtapaDoTitulo {
+  if (t.situacao === 'cancelado') return 'cancelado';
+  if (t.situacao === 'pago') return 'pago';
+  if (t.aprovado_em) return 'aprovado';
+  if (t.programado_para) return 'programado';
+  return 'a_pagar';
+}
+
+const MAXIMO_DE_DIAS_A_FRENTE = 1830;   // 5 anos, o mesmo limite do banco
+const brPct = (v: number) => Math.abs(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+/** "a nota está 10% acima do pedido PC-00101 (tolerância de 2%)", uma frase por entrega fora da tolerância. */
+export function textoDaTrava(t: Pick<Titulo, 'trava'>): string {
+  const linhas = t.trava?.linhas ?? [];
+  if (!linhas.length) return '';
+  return linhas.map(l => {
+    const d = l.diferenca_pct;
+    const lado = d == null ? 'diferente do' : d > 0 ? `${brPct(d)}% acima do` : `${brPct(d)}% abaixo do`;
+    return `a nota está ${lado} pedido ${l.numero_pedido || '—'}${l.fornecedor ? ` (${l.fornecedor})` : ''}${l.tolerancia_pct != null ? `, tolerância de ${brPct(l.tolerancia_pct)}%` : ''}`;
+  }).join('; ');
+}
+
+/** O selo da etapa (ao lado do vencimento). Vermelho = travado. */
+export function seloDaEtapa(t: Titulo): { texto: string; familia: FamiliaDoSelo } | null {
+  if (t.situacao !== 'aberto') return null;
+  if (t.travado) return { texto: 'Travado: nota × pedido', familia: 'erro' };
+  const e = etapaDoTitulo(t);
+  if (e === 'aprovado') return { texto: `Aprovado · pagar em ${dataBR(t.programado_para)}`, familia: 'ok' };
+  if (e === 'programado') return { texto: `A aprovar · programado ${dataBR(t.programado_para)}`, familia: 'atencao' };
+  return null;
+}
+
+export const ehGerenteOuAdmin = (p: PoderNasContas | null | undefined): boolean => !!p && (p.admin || p.gerente);
+
+/** A alçada em uma frase. */
+export function textoDaAlcada(p: PoderNasContas | null | undefined): string {
+  if (!p || p.limite == null) return 'A alçada da aprovação não foi lida.';
+  const quem = p.perfis.length ? p.perfis.join(', ') : 'o gerente';
+  return `Até ${formatarReais(centavos(p.limite))} por título aprova ${quem}; acima, só o Admin. Quem programou não aprova o próprio.`;
+}
+
+/** Por que a pessoa não aprova este título (vazio = aprova). As mesmas recusas do banco (CP060 a CP068). */
+export function motivoQueNaoAprova(t: Titulo, p: PoderNasContas | null | undefined): string {
+  if (t.situacao !== 'aberto') return 'O título não está aberto.';
+  if (!t.programado_para) return 'Programe o dia e a conta antes de aprovar.';
+  if (t.aprovado_em) return 'Já está aprovado.';
+  if (t.travado) return 'Travado pela diferença da nota com o pedido: libere antes.';
+  if (!ehGerenteOuAdmin(p)) return 'Você não aprova pagamentos.';
+  if (p!.eu_id && t.programado_por_id === p!.eu_id) return 'Você programou este título: quem programou não aprova o próprio.';
+  if (!p!.admin && (p!.limite == null || t.valor > p!.limite)) return `Passa da sua alçada (até ${p!.limite == null ? '—' : formatarReais(centavos(p!.limite))}): só o Admin aprova.`;
+  return '';
+}
+export const podeAprovar = (t: Titulo, p: PoderNasContas | null | undefined): boolean => !motivoQueNaoAprova(t, p);
+
+/** Por que este título não se programa (vazio = programa). As mesmas recusas do banco (CP050 a CP055). */
+export function motivoQueNaoPrograma(t: Titulo): string {
+  if (t.situacao !== 'aberto') return 'Só se programa título aberto.';
+  if (t.antes_do_inicio) return `Vence antes de ${dataBR(INICIO_DAS_CONTAS)} (quem pagava era o Focco): não se programa por aqui.`;
+  if (t.vencimento_a_confirmar) return 'Confirme o vencimento antes de programar o pagamento.';
+  if (t.aprovado_em) return 'Já está aprovado: para mudar o dia ou a conta, tire da programação antes (a aprovação é desfeita).';
+  return '';
+}
+export const podeProgramar = (t: Titulo): boolean => !motivoQueNaoPrograma(t);
+export const podeDesprogramar = (t: Titulo): boolean => t.situacao === 'aberto' && !!t.programado_para;
+/** Tirar da programação um título já aprovado desfaz a aprovação: pede motivo (CP058). */
+export const desprogramarPedeMotivo = (t: Titulo): boolean => !!t.aprovado_em;
+export const podeDesaprovar = (t: Titulo, p: PoderNasContas | null | undefined): boolean =>
+  t.situacao === 'aberto' && !!t.aprovado_em && !!p && (p.admin || (p.gerente && p.limite != null && t.valor <= p.limite));
+export const podeLiberar = (t: Titulo, p: PoderNasContas | null | undefined): boolean => t.situacao === 'aberto' && t.travado && ehGerenteOuAdmin(p);
+export const podePagar = (t: Titulo): boolean => t.situacao === 'aberto' && !!t.aprovado_em && !t.travado;
+export const podeEstornar = (t: Titulo, p: PoderNasContas | null | undefined): boolean => t.situacao === 'pago' && ehGerenteOuAdmin(p);
+
+export type ContaParaPagar = { id: string; empresa: string; apelido: string; ativo: boolean };
+/** As contas ativas da empresa do título (a conta tem de ser do mesmo CNPJ: regra dos dois CNPJ). */
+export const contasDaEmpresa = <C extends ContaParaPagar>(contas: readonly C[], empresa: string): C[] => contas.filter(c => c.ativo && c.empresa === empresa);
+function erroDaConta(t: Titulo, contaId: string, contas: readonly ContaParaPagar[]): string {
+  const c = contas.find(x => x.id === contaId);
+  if (!c || !c.ativo) return 'Escolha uma conta bancária ativa.';
+  if (c.empresa !== t.empresa) return `A conta ${c.apelido} é da ${c.empresa}; o título é da ${t.empresa}. Escolha uma conta da ${t.empresa}.`;
+  return '';
+}
+/** O dia que a janela sugere: o vencimento, ou hoje se ele já passou. */
+export const diaSugeridoParaProgramar = (t: Titulo, hoje: string): string => (t.vencimento >= hoje ? t.vencimento : hoje);
+
+/** As mesmas recusas do banco ao programar (CP050 a CP056), ditas antes de mandar. Vazio = pode mandar. */
+export function erroDaProgramacao(t: Titulo, diaDoPagamento: string, contaId: string, contas: readonly ContaParaPagar[], hoje: string): string {
+  const m = motivoQueNaoPrograma(t);
+  if (m) return m;
+  if (!diaExiste(diaDoPagamento) || diaDoPagamento < hoje || diaDoPagamento > somarDias(hoje, MAXIMO_DE_DIAS_A_FRENTE)) return 'Informe o dia do pagamento, de hoje em diante.';
+  return erroDaConta(t, contaId, contas);
+}
+
+export type BaixaDigitada = { pago_em: string; conta_id: string; juros: string; multa: string; desconto: string };   // valores: o texto canônico do CampoMoeda ("12.5", "" = zero)
+/** Centavos de um valor que pode ficar vazio (vazio = zero). Nulo = não é número de zero em diante com até dois centavos. */
+export function centavosOuZero(v: string): number | null {
+  const s = String(v ?? '').trim();
+  if (!s) return 0;
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+  return Math.round(Number(s) * 100);
+}
+/** O valor pago = valor do título + juros + multa − desconto (pagamento em parte não existe: divide-se o título antes). Nulo = algum campo inválido. */
+export function valorPagoEmCentavos(t: Pick<Titulo, 'valor'>, b: Pick<BaixaDigitada, 'juros' | 'multa' | 'desconto'>): number | null {
+  const j = centavosOuZero(b.juros), m = centavosOuZero(b.multa), d = centavosOuZero(b.desconto);
+  if (j == null || m == null || d == null) return null;
+  return centavos(t.valor) + j + m - d;
+}
+export const MAXIMO_DO_COMPROVANTE_MB = 20;
+export function erroDoComprovante(arquivo: { name: string; size: number; type: string } | null): string {
+  if (!arquivo) return 'Anexe o comprovante do pagamento.';
+  if (arquivo.size > MAXIMO_DO_COMPROVANTE_MB * 1024 * 1024) return `O comprovante passa de ${MAXIMO_DO_COMPROVANTE_MB} MB.`;
+  if (!/^(application\/pdf|image\/(png|jpe?g|webp))$/i.test(arquivo.type || '') && !/\.(pdf|png|jpe?g|webp)$/i.test(arquivo.name || '')) return 'O comprovante tem de ser PDF ou imagem (PNG, JPG, WEBP).';
+  return '';
+}
+/** As mesmas recusas do banco ao dar baixa (CP080 a CP086), ditas antes de mandar. Vazio = pode mandar. */
+export function erroDaBaixa(t: Titulo, b: BaixaDigitada, contas: readonly ContaParaPagar[], arquivo: { name: string; size: number; type: string } | null, hoje: string): string {
+  if (t.situacao !== 'aberto') return 'Só se dá baixa em título aberto.';
+  if (!t.aprovado_em) return 'Este título ainda não foi aprovado: só se paga título aprovado.';
+  if (t.travado) return 'O pagamento está travado pela diferença da nota com o pedido: peça a liberação.';
+  if (!diaExiste(b.pago_em) || b.pago_em < '2020-01-01' || b.pago_em > hoje) return 'Informe o dia em que o pagamento foi feito (até hoje).';
+  const ec = erroDaConta(t, b.conta_id, contas);
+  if (ec) return ec;
+  const v = valorPagoEmCentavos(t, b);
+  if (v == null) return 'Juros, multa e desconto: zero ou mais, com até dois centavos.';
+  if (v <= 0) return 'O desconto não pode deixar o valor pago em zero ou menos.';
+  return erroDoComprovante(arquivo);
+}
+
+/** O que foi marcado para aprovar ou programar: quantos e quanto. */
+export const somaDosTitulos = (ts: readonly Titulo[]): Soma => ts.reduce((s, t) => ({ qtd: s.qtd + 1, centavos: s.centavos + centavos(t.valor) }), { qtd: 0, centavos: 0 });
+
+// ── A alçada (só o Admin muda; o histórico é a própria tabela) ──
+export type LinhaDaAlcada = { id: number; valor_limite: number; perfis: string[]; motivo: string; definida_em: string; definida_por: string | null };
+export type AlcadaLida = { pode_mudar: boolean; historico: LinhaDaAlcada[] };
+export function lerAlcada(b: unknown): AlcadaLida | null {
+  if (!ehObjeto(b) || !Array.isArray(b.historico)) return null;
+  const historico: LinhaDaAlcada[] = [];
+  for (const h of b.historico) {
+    if (!ehObjeto(h)) return null;
+    const id = numero(h.id), v = numero(h.valor_limite);
+    if (id == null || v == null) return null;
+    historico.push({ id, valor_limite: v, perfis: Array.isArray(h.perfis) ? h.perfis.map(String) : [], motivo: String(h.motivo ?? ''), definida_em: String(h.definida_em ?? ''), definida_por: texto(h.definida_por) });
+  }
+  return { pode_mudar: b.pode_mudar === true, historico };
+}
+export const perfisDoTexto = (s: string): string[] => [...new Set(String(s ?? '').split(/[,;]/).map(x => x.trim()).filter(Boolean))];
+/** As mesmas recusas do banco (CA002 a CA004). Vazio = pode mandar. */
+export function erroDaAlcada(valorCanonico: string, perfisTexto: string, motivo: string): string {
+  if (centavosOuZero(valorCanonico) == null || !String(valorCanonico ?? '').trim()) return 'Informe o valor da alçada (zero ou mais, com até dois centavos).';
+  if (!perfisDoTexto(perfisTexto).length) return 'Escolha ao menos um perfil que aprova até esse valor.';
+  return erroDoMotivo(motivo, 'mudar a alçada');
 }

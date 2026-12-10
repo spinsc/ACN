@@ -22,3 +22,12 @@ html body button.acn-cap-link:not(#acn):disabled { color: var(--acn-ink); text-d
 .acn-cap-parcelas .acn-input { width: 100%; min-width: 0; box-sizing: border-box; }
 .acn-cap-parcelas td:first-child { white-space: nowrap; }
 .acn-cap-valor { text-align: right; }
+
+/* P2 (10/12/2026): programar, aprovar em lote, travar e dar baixa */
+.acn-cap-alcada { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; color: var(--acn-text); }
+.acn-cap-alcada > span { overflow-wrap: anywhere; min-width: 0; }
+.acn-cap-alcada-atual { font-size: 14px; }
+.acn-cap-selecao { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border-radius: 8px; background: var(--acn-brand-soft); border: 1px solid var(--acn-line); font-size: 13px; }
+.acn-cap-tabela th.acn-cap-marca, .acn-cap-tabela td.acn-cap-marca { width: 32px; text-align: center; padding-left: 6px; padding-right: 6px; }
+.acn-cap-tabela .acn-cap-marca input[type='checkbox'] { width: 18px; height: 18px; cursor: pointer; }
+.acn-cap-valor-pago { font-size: 14px; overflow-wrap: anywhere; }
