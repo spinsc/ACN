@@ -20,7 +20,7 @@ import type { Livre } from './LivreTipos';
 
 /**
  * O que falta na OP para ela poder seguir ao PCP, nas palavras de quem preenche. Lista vazia = completa.
- * `o` é a OP (linha de `oples`) ou o molde dela antes de gravar: precisa de fluxo_entrega, tipo_projeto, origem_venda, itens_vendidos, frete_responsavel e veiculo_id.
+ * `o` é a OP (linha de `oples`) ou o molde dela antes de gravar: precisa de fluxo_entrega, tipo_projeto, origem_venda, itens_vendidos, frete_responsavel, somar_frete e veiculo_id.
  */
 export async function camposQueFaltam(o: Livre): Promise<string[]> {
   const faltam: string[] = [];
@@ -55,6 +55,8 @@ export async function camposQueFaltam(o: Livre): Promise<string[]> {
   }
   // quem paga o frete importa em toda OP que sai daqui embalada
   if (fluxo && terminaEmEnvio(fluxo) && !o?.frete_responsavel) faltam.push('quem paga o frete (CIF ou FOB)');
+  // 09/12/2026 (pedido do Matheus): resposta obrigatória em toda OP com frete (CIF ou FOB): o frete cotado soma ao valor cobrado do cliente? (FreteCobrado.ts)
+  if (fluxo && terminaEmEnvio(fluxo) && (o?.somar_frete === null || o?.somar_frete === undefined)) faltam.push('se o frete cotado soma ao valor cobrado do cliente (Sim ou Não)');
   // Pedido do usuário em 15/10/2026: Venda para Envio com frete por conta da empresa — o endereço completo é do vendedor (EnderecoEntrega.ts).
   // A OP criada sozinha nunca o traz do card, então volta ao Comercial para completar, como com os outros campos.
   if (exigeEnderecoCompleto(o?.tipo_projeto, o?.fluxo_entrega, o?.frete_responsavel) && enderecoQueFalta(o).length) {

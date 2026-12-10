@@ -89,6 +89,7 @@ import type { ItemDaFormacao, ParamsDaFormacao } from './FormacaoTipos';
 import type { PedidoCompra } from './PedidoCompraTipo';
 import type { Database } from './banco/tipos.crm';
 import { fmtMoeda, diasAteADataDoCard } from './CrmFormato';
+import LiberarFiscalModal from './LiberarFiscalModal';
 import type { CardCrm, Opl, EstagioCrm, VendaCrm, FormDoCard, FormDaVenda, CardOuVazio, PassagemDeCard, ItemDeConferencia, ProgressoDeConferencia } from './CrmTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -403,6 +404,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     return novo;
   });
   const [aplicandoLoteOpls, setAplicandoLoteOpls] = useState(false);
+  // 09/12/2026 (pedido do Matheus): o "Liberar Fiscal" abre a conferência dos dados de faturamento (LiberarFiscalModal.tsx); as OPs que ela vai mostrar
+  const [liberandoAoFiscal, setLiberandoAoFiscal] = useState<string[] | null>(null);
   const [modalEntregaLote, setModalEntregaLote] = useState<Opl[] | null>(null); // OPLs selecionadas p/ confirmar entrega
   const [nomeRecebeuLote, setNomeRecebeuLote] = useState('');
 
@@ -1366,6 +1369,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       destino_destinatario:  txt(oplFormEdit.destino_destinatario),
       destino_telefone:      txt(oplFormEdit.destino_telefone),
       frete_responsavel:     txt(oplFormEdit.frete_responsavel),
+      // 09/12/2026: a seleção guarda o texto 'true'/'false'; vazio = ninguém respondeu
+      somar_frete:           String(oplFormEdit.somar_frete ?? '') === '' ? null : String(oplFormEdit.somar_frete) === 'true',
       envio_obs:             txt(oplFormEdit.envio_obs),
       // datas e prazos
       data_entrada:            txt(oplFormEdit.data_entrada) as string | undefined,   // a coluna é obrigatória: vazio é recusado pelo banco, como sempre foi
@@ -3468,23 +3473,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           'Manutenção Agendada':                         'atencao',
         };
 
-        const liberarFiscalCrm = async (o: Opl) => {
-          if (!await confirmar(`Liberar OP ${o.opl} para o Fiscal emitir a NF?`)) return;
-          const agora = new Date().toISOString();
-          const { error } = await supabase.from('oples').update({
-            status_geral: 'Aguarda Emissao NF',
-            data_liberacao_comercial: agora,
-          }).eq('id', o.id);
-          if (error) { alert('Erro: ' + error.message); return; }
-          const { error: errLog } = await supabase.from('logs_movimentacao_opl').insert([{
-            opl_id: o.id, numero_opl: o.opl, setor: 'Comercial',
-            evento: 'OP liberada para emissão de NF pelo Fiscal.',
-            status_anterior: o.status_geral, status_novo: 'Aguarda Emissao NF',
-            usuario_nome: (currentUser?.nome || null) as string, data_hora: agora,
-          }]);
-          if (errLog) mostrarAviso(`A OP foi liberada, mas o registro no histórico dela não foi gravado\n${errLog.message}`, 'atencao');   // 7.62: o erro era ignorado
-          fetchOplsEmAberto();
-        };
+        // 09/12/2026 (pedido do Matheus): o botão não libera direto: abre a conferência dos dados de faturamento, que corrige o que falta e libera (LiberarFiscalModal.tsx)
+        const liberarFiscalCrm = (o: Opl) => setLiberandoAoFiscal([o.id]);
 
         // REENVIAR OP DEVOLVIDA AO COMERCIAL (Etapa 3.1 do PLANO_UX_FLUXO_TRABALHO.md)
         //
@@ -3519,7 +3509,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           // acabado de completá-los em "Editar"). O Fiscal não passa por esta conferência: a OP dele já passou pelo PCP há tempos.
           if (d.setor === 'PCP') {
             const { data: fresca, error: errFresca } = await supabase.from('oples')
-              .select('id,status_geral,fluxo_entrega,tipo_projeto,origem_venda,itens_vendidos,frete_responsavel,veiculo_id,destino_cep,destino_cidade,destino_uf,destino_logradouro,destino_numero,destino_bairro,destino_complemento,destino_destinatario,destino_telefone').eq('id', o.id).maybeSingle();
+              .select('id,status_geral,fluxo_entrega,tipo_projeto,origem_venda,itens_vendidos,frete_responsavel,somar_frete,veiculo_id,destino_cep,destino_cidade,destino_uf,destino_logradouro,destino_numero,destino_bairro,destino_complemento,destino_destinatario,destino_telefone').eq('id', o.id).maybeSingle();
             if (errFresca || !fresca) { mostrarAviso(`Não deu para conferir os dados da OP ${o.opl} antes de reenviar\n${errFresca?.message || 'OP não encontrada'}`, 'erro'); return; }
             const faltam = await camposQueFaltam(fresca);
             if (faltam.length) {
@@ -3581,32 +3571,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             _oplDescricao: `Lote ${base} (${irmaos.length} unidades: ${nomes.length > 4 ? nomes.slice(0, 2).join(', ') + ' … ' + nomes[nomes.length - 1] : nomes.join(', ')}) — ${rep.cliente_nome || rep.modelo || ''}`.replace(/ — $/, '') });
         };
         // 08/10/2026: também serve ao botão do LOTE (idsDoLote = as unidades daquele lote, sem precisar marcar uma por uma); sem ele, vale a seleção por caixinha, como sempre
+        // 09/12/2026: o lote (e as marcadas) também passa pela conferência, numa janela só com uma linha por OP (decisão do Matheus); quem libera é a janela
         const liberarFiscalEmLote = async (idsDoLote?: Set<string>) => {
           const escopo = idsDoLote || oplsSelecionadas;
           const alvos = oplsEmAberto.filter((o) => escopo.has(o.id) && LIBERAVEIS_FISCAL.includes(o.status_geral));
           if (alvos.length === 0) { alert(idsDoLote ? 'Nenhuma unidade deste lote está pronta para liberação ao Fiscal.' : 'Nenhuma das OPs selecionadas está pronta para liberação ao Fiscal.'); return; }
-          if (!await confirmar(idsDoLote ? `Liberar as ${alvos.length} unidade(s) prontas deste lote para o Fiscal emitir a NF?` : `Liberar ${alvos.length} OP(s) selecionada(s) para o Fiscal emitir a NF?`)) return;
-          setAplicandoLoteOpls(true);
-          const agora = new Date().toISOString();
-          // 7.62: o erro de cada OP era ignorado — a barra fechava como se todas tivessem sido liberadas. Agora diz quais não foram (e só registra no histórico as que foram).
-          const falhasLib: string[] = [];
-          const semHistoricoLib: string[] = [];
-          for (const o of alvos) {
-            const { error: errLib } = await supabase.from('oples').update({ status_geral: 'Aguarda Emissao NF', data_liberacao_comercial: agora }).eq('id', o.id);
-            if (errLib) { falhasLib.push(`${o.opl}: ${errLib.message}`); continue; }
-            const { error: errLogLib } = await supabase.from('logs_movimentacao_opl').insert([{
-              opl_id: o.id, numero_opl: o.opl, setor: 'Comercial',
-              evento: 'OP liberada para emissão de NF pelo Fiscal (ação em lote).',
-              status_anterior: o.status_geral, status_novo: 'Aguarda Emissao NF',
-              usuario_nome: (currentUser?.nome || null) as string, data_hora: agora,
-            }]);
-            if (errLogLib) semHistoricoLib.push(`${o.opl}: ${errLogLib.message}`);
-          }
-          setAplicandoLoteOpls(false);
-          if (!idsDoLote) setOplsSelecionadas(new Set());
-          fetchOplsEmAberto();
-          if (falhasLib.length) mostrarAviso(`Algumas OPs não foram liberadas\n${falhasLib.join('\n')}`, 'erro');
-          if (semHistoricoLib.length) mostrarAviso(`As OPs foram liberadas, mas o registro no histórico de algumas não foi gravado\n${semHistoricoLib.join('\n')}`, 'atencao');
+          setLiberandoAoFiscal(alvos.map((o) => o.id));
         };
 
         // Confirma a entrega ao cliente — usada tanto pelo botão individual
@@ -3996,7 +3966,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               );
             })()}
             {/* ── Barra de ação em lote — seleção livre por checkbox, não precisa ser do mesmo lote/base ── */}
-            {oplsSelecionadas.size > 0 && (
+            {oplsSelecionadas.size > 0 && !liberandoAoFiscal && (
               <div className="acn-crm-lote-barra">
                 <strong>{oplsSelecionadas.size} selecionada{oplsSelecionadas.size!==1?'s':''}</strong>
                 <Botao pequeno variante="primario" icone={mdiSendOutline} disabled={aplicandoLoteOpls} onClick={() => liberarFiscalEmLote()}>
@@ -4027,6 +3997,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             )}
 
             {/* ── Modal Confirmar Entrega (individual e em lote — mesmo nome de quem recebeu para todas) ── */}
+            {liberandoAoFiscal && (
+              <LiberarFiscalModal ids={liberandoAoFiscal} currentUser={currentUser}
+                onClose={() => setLiberandoAoFiscal(null)}
+                onLiberadas={() => { setOplsSelecionadas(new Set()); fetchOplsEmAberto(); }} />
+            )}
             {modalEntregaLote && (
               <div className="modal-overlay acn-crm-overlay acn-crm-ov-entrega" onClick={e=>{if(e.target===e.currentTarget && !aplicandoLoteOpls){setModalEntregaLote(null);setNomeRecebeuLote('');}}}>
                 <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-entrega" role="dialog" aria-label="Confirmar Entrega">

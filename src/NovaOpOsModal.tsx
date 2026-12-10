@@ -25,6 +25,8 @@ import { conferirCodigosDosItens, fraseItensSemCodigo } from './ItensComCodigo';
 import { hojeISO, Botao } from './Interface';
 import { CampoTelefone } from './CampoTelefone';
 import { lerValorDigitado } from './LerValor';
+import { PerguntaSomarFrete } from './FreteCobradoTela';
+import { usePercentualDoFrete } from './FreteCobradoDados';
 import { somenteDigitos, erroDosDias, diasParaGravar, somarDias, dataBr } from './ChegadaDoVeiculo';
 import { quemExecutaValido, statusInicialDaOsDoCrm, numeroPvParaOS, demandaDeExecucaoDaOsDoCrm, ROTULOS_QUEM_EXECUTA } from './SacFluxo';
 import { mostrarAviso, confirmar } from './Feedback';
@@ -172,6 +174,8 @@ const VAZIO = {
   veiculos:               [] as {chassi:string, placa:string, modelo:string, veiculo_id?:string}[], // para desmembramento
   valor_total:            '',
   frete_responsavel:      '',   // 'CIF' (empresa paga) | 'FOB' (cliente paga) — só Venda para Envio
+  // 09/12/2026 (pedido do Matheus): o frete cotado pela Logística soma ao valor cobrado do cliente? null = ainda não respondeu (obrigatório em toda OP com frete, CIF ou FOB)
+  somar_frete:            null as boolean | null,
   valor_mao_de_obra:      '',
   valor_mao_de_obra_serralheria: '',
   prazo_entrega:          '',
@@ -281,6 +285,8 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   // se abre cotação. Antes só a venda de envio era perguntada, e as outras
   // chegavam no Almoxarifado sem resposta (corrigido em 24/09/2026).
   const precisaFrete = terminaEmEnvio(fluxoEf);
+  // 09/12/2026: a pergunta do frete cobrado vale em toda OP com frete; no fluxo misto, se algum grupo termina em envio (a resposta vale para as unidades com frete)
+  const pctFrete = usePercentualDoFrete();
 
   const [salvando, setSalvando] = useState(false);
   const itensDaVendaRef = useRef<ItemDemanda[] | null>(null);   // 03/12/2026: os itens vendidos já ligados ao cadastro pela conferência de código, para a OP gravar o vínculo
@@ -297,6 +303,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   // Lote misto: adaptações e itens diferentes entre os veículos do mesmo lote
   const [loteMisto, setLoteMisto] = useState(false);
   const [grupos, setGrupos]       = useState<GrupoLote[]>(grupoInicial(1));
+  const perguntaFrete = precisaFrete || (ehFluxoMisto && grupos.some(g => terminaEmEnvio(g.fluxo || '')));
   // Com lote misto ativo, serviços/itens/valor vêm do grupo de cada unidade —
   // os campos únicos (lá embaixo) somem pra não conviver com dois donos do
   // mesmo dado.
@@ -546,6 +553,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
       }
     }
     if (precisaFrete && !form.frete_responsavel) { setErro('Informe quem paga o frete: CIF (empresa) ou FOB (cliente).'); return; }
+    if (form.tipo === 'OP' && perguntaFrete && form.somar_frete == null) { setErro('Responda se o frete cotado soma ao valor cobrado do cliente (Sim ou Não).'); return; }
     // Pedido do usuário em 15/10/2026: Venda para Envio com frete por conta da empresa — o vendedor é o responsável por informar o endereço completo certo,
     // e é ele que a Logística vê na cotação do frete.
     if (form.tipo === 'OP' && exigeEnderecoCompleto(form.tipo_projeto, fluxoEf, form.frete_responsavel)) {
@@ -661,6 +669,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           veiculo_id:             ehVendaEnvio ? null : ((veiculo?.veiculo_id || form.veiculo_id) || null),
           quantidade:             semLote ? qty : 1,
           frete_responsavel:      precisaFrete ? (form.frete_responsavel || null) : null,
+          somar_frete:            perguntaFrete ? form.somar_frete : null,
           valor_total:            valores ? valores.total : parseMoedaOuNull(form.valor_total),
           valor_mao_de_obra:      ehVendaEnvio || soServicoDeTerceiro ? null : (valores ? valores.mo    : parseMoedaOuNull(form.valor_mao_de_obra)),
           valor_mao_de_obra_serralheria: ehVendaEnvio || soServicoDeTerceiro ? null : (valores ? valores.moSerr : parseMoedaOuNull(form.valor_mao_de_obra_serralheria)),
@@ -1184,6 +1193,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                       ? 'Cliente paga o frete: esta OP não vai para cotação da Logística — segue direto para liberação comercial depois de embalada.'
                       : 'Depois de embalada, a OP abre pedido de frete para a Logística cotar.'}
                   </div>
+                  {form.tipo === 'OP' && <PerguntaSomarFrete valor={form.somar_frete} onChange={(v) => setF('somar_frete', v)} pct={pctFrete} />}
                 </div>
               )}
 
@@ -1297,6 +1307,10 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                       <div className="acn-nop-lote-nota">
                         Um grupo com 1 veículo é o carro personalizado sozinho — crie um grupo por unidade pra deixar o lote todo diferente.
                       </div>
+                      {/* 09/12/2026: no fluxo misto o frete é de cada grupo; a resposta "somar o frete" vale para todas as unidades que terminam em envio */}
+                      {ehFluxoMisto && !precisaFrete && perguntaFrete && (
+                        <div className="acn-nop-frete-box"><PerguntaSomarFrete valor={form.somar_frete} onChange={(v) => setF('somar_frete', v)} pct={pctFrete} /></div>
+                      )}
                     </div>
                   )}
                   {/* Modelo também por unidade — carro pode variar mesmo sem lote misto

@@ -889,6 +889,7 @@ export type Database = {
       }
       oples: {
         Row: {
+          somar_frete: boolean | null
           pausa_comercial_por_pessoa_id: string | null
           pausa_comercial_por: string | null
           pausa_comercial_motivo: string | null
@@ -1156,6 +1157,7 @@ export type Database = {
           vendedor_pessoa_id: string | null
         }
         Insert: {
+          somar_frete?: boolean | null
           pausa_comercial_por_pessoa_id?: string | null
           pausa_comercial_por?: string | null
           pausa_comercial_motivo?: string | null
@@ -1423,6 +1425,7 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
+          somar_frete?: boolean | null
           pausa_comercial_por_pessoa_id?: string | null
           pausa_comercial_por?: string | null
           pausa_comercial_motivo?: string | null

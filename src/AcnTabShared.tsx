@@ -27,6 +27,7 @@ const ModalLote = lazy(() => import('./OpLote').then(m => ({ default: m.ModalLot
 // 27/11/2026 (pedido do usuário): "Solicitar compra" dentro da janela da OP; a janela de pedido é a mesma de todo o sistema e só é baixada quando a pessoa clica
 const ModalSolicitarCompra = lazy(() => import('./SolicitacaoCompra').then(m => ({ default: m.ModalSolicitarCompra })));
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
+const LiberarFiscalModal = lazy(() => import('./LiberarFiscalModal'));
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { departamentosDoSetor } from './RhDepartamentos';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
@@ -731,6 +732,8 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   const [erroOpl, setErroOpl] = useState('');
   const [erroLogs, setErroLogs] = useState('');
   const liberandoRef = useRef(false);
+  // 09/12/2026 (pedido do Matheus): o LIBERAR PARA FISCAL abre a conferência dos dados de faturamento (LiberarFiscalModal.tsx), que libera; o e-mail ao Fiscal sai depois
+  const [conferindoFiscal, setConferindoFiscal] = useState(false);
   // Seriais dos itens instalados, registrados pelo CQ na auditoria aprovada mais recente (pedido do usuário em 07/10/2026) — migração cq_seriais_dos_itens_instalados
   const [seriaisCq, setSeriaisCq] = useState<Livre | null>(null);
   const [erroSeriaisCq, setErroSeriaisCq] = useState('');
@@ -938,37 +941,21 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   // Os números de série agora são informados pelo Almoxarifado no kiting
   // (antes de liberar para o PCP), não mais aqui — o Comercial só confirma
   // a liberação e dispara o email automático ao Fiscal com os dados da OP/OS.
-  const confirmarLiberarParaFiscal = async () => {
-    // 7.x (15/10/2026): dois cliques seguidos gravavam duas vezes (duas linhas no histórico e dois e-mails) — o botão só desabilitava depois de redesenhar
+  const confirmarLiberarParaFiscal = () => setConferindoFiscal(true);
+  // Depois que a conferência liberou: relê a OP e o histórico e manda o e-mail automático ao Fiscal (como sempre foi)
+  const depoisDeLiberarAoFiscal = async () => {
     if (liberandoRef.current) return;
     liberandoRef.current = true;
-    try { await liberarParaFiscal(); } finally { liberandoRef.current = false; }
+    try {
+      const { data: lida } = await supabase.from('oples').select('*').eq('id', opl.id).maybeSingle();
+      if (lida?.status_geral !== 'Aguarda Emissao NF') return;   // não foi liberada (a janela já disse por quê)
+      const comValor = (await anexarValoresDaOp(lida)).op;
+      setOpl(comValor);
+      recarregarLogs();
+      await enviarEmailAoFiscal(comValor);
+    } finally { liberandoRef.current = false; }
   };
-  const liberarParaFiscal = async () => {
-    setLiberando(true);
-    const agora = new Date().toISOString();
-    const { error } = await supabase.from('oples').update({
-      status_geral: 'Aguarda Emissao NF',
-      data_liberacao_comercial: agora,
-    }).eq('id', opl.id);
-    if (error) { alert('Erro ao liberar: ' + error.message); setLiberando(false); return; }
-    await registrarNoHistorico({
-      opl_id: opl.id, numero_opl: opl.opl, setor: 'Comercial',
-      evento: 'OP liberada para emissão de NF pelo Fiscal.',
-      status_anterior: opl.status_geral, status_novo: 'Aguarda Emissao NF',
-      usuario_nome: (currentUser?.nome || null) as string, data_hora: agora,
-    });
-    logChange({ module: 'comercial', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
-      oldRow: { status_geral: opl.status_geral }, newRow: { status_geral: 'Aguarda Emissao NF' }, user: currentUser });
-    // Atualiza status local sem fechar o modal
-    setOpl((o) => ({ ...o, status_geral: 'Aguarda Emissao NF' }));
-    setLogs(prev => [{
-      id: 'tmp', setor: 'Comercial', evento: 'OP liberada para emissão de NF pelo Fiscal.',
-      status_anterior: opl.status_geral, status_novo: 'Aguarda Emissao NF',
-      usuario_nome: currentUser?.nome || '—', data_hora: agora,
-    }, ...prev]);
-    setLiberando(false);
-
+  const enviarEmailAoFiscal = async (opl: Opl) => {
     // Email automático ao Fiscal — não bloqueia a liberação se falhar
     try {
       const { data: cfgRows } = await supabase.from('configuracoes_sistema')
@@ -1062,6 +1049,11 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
       {abrirLote && (
         <Suspense fallback={null}>
           <ModalLote base={baseDoLote(opl.opl)} currentUser={usuario} onClose={() => setAbrirLote(false)} />
+        </Suspense>
+      )}
+      {conferindoFiscal && (
+        <Suspense fallback={null}>
+          <LiberarFiscalModal ids={[opl.id]} currentUser={usuario} onClose={() => setConferindoFiscal(false)} onLiberadas={() => { void depoisDeLiberarAoFiscal(); }} />
         </Suspense>
       )}
       {verResumoLote && <ResumoLoteModal opl={opl.opl} onClose={() => setVerResumoLote(false)} verValores={podeVerValores(usuario)} />}

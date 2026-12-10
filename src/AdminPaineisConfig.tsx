@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Admin › os quatro painéis de configuração pequenos: Config. Email, Config. Cotações, Faixas de Markup e Config. NFC.
+// Admin › os painéis de configuração pequenos: Config. Email, Config. Cotações, Faixas de Markup (com o percentual do frete cobrado, 09/12/2026) e Config. NFC.
 //
 // 12e83 (26/11/2026): saíram do AdminTab.tsx já no padrão do design system (`Botao`, `Faixa`, `mostrarAviso`, classes `acn-adm-cfg-*` do design.css, sem `style` solto).
 // A 7.x que veio antes corrigiu o que passava em silêncio (ver o plano):
@@ -21,6 +21,8 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { TIPOS_NEGOCIO_CRM, BANDA_MARKUP_PADRAO, SLUG_TIPO_NEGOCIO } from './MarkupTermometro';
 import { useConfiguracoes, FaixaDeLeituraRecusada, motivoDaFuncao } from './AdminConfig';
 import type { Livre } from './LivreTipos';
+import { CHAVE_PERCENTUAL_DO_FRETE, PERCENTUAL_DO_FRETE_PADRAO, erroDoPercentualDoFrete, lerPercentualDoFrete, textoDoPercentual } from './FreteCobrado';
+import { logChange } from './AuditSystem';
 
 const usuarioLogado = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -423,6 +425,62 @@ export function PainelNfcCfg() {
         ))}
         <div className="acn-adm-cfg-rodape">
           <Botao variante="primario" onClick={salvar} disabled={salvando || desligado}>{salvando ? 'Salvando…' : '💾 Salvar Configurações NFC'}</Botao>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FRETE COBRADO DO CLIENTE (pedido do Matheus Spinelli em 09/12/2026; regras em FreteCobrado.ts, banco em supabase/sql/op_frete_cobrado.sql)
+// O percentual que o banco soma sobre o frete cotado quando a OP responde "somar o frete". Cada OP guarda o percentual da primeira soma:
+// mudar aqui vale para as OPs cujo frete ainda não foi somado; as outras ficam como estão.
+// ─────────────────────────────────────────────────────────────────────────────
+const CHAVES_FRETE = [CHAVE_PERCENTUAL_DO_FRETE];
+
+export function PainelFreteCobradoCfg() {
+  const leitura = useConfiguracoes(CHAVES_FRETE);
+  const [pct, setPct] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => { if (leitura.dados) setPct(leitura.dados[CHAVE_PERCENTUAL_DO_FRETE] ?? String(PERCENTUAL_DO_FRETE_PADRAO)); }, [leitura.dados]);
+
+  const salvar = async () => {
+    if (salvando || !leitura.dados) return;
+    const erro = erroDoPercentualDoFrete(pct);
+    if (erro) { mostrarAviso(erro, 'atencao'); return; }
+    setSalvando(true);
+    const currentUser = usuarioLogado();
+    const antes = leitura.dados[CHAVE_PERCENTUAL_DO_FRETE] ?? null;
+    const novo = pct.trim().replace(',', '.');
+    const { error } = await supabase.from('configuracoes_sistema').upsert([{
+      chave: CHAVE_PERCENTUAL_DO_FRETE, valor: novo, descricao: 'Percentual somado sobre o frete cotado quando a OP soma o frete ao valor cobrado do cliente',
+      atualizado_por: currentUser?.email, atualizado_em: new Date().toISOString(),
+    }], { onConflict: 'chave' });
+    setSalvando(false);
+    if (error) { mostrarAviso('Não foi possível salvar o percentual do frete: ' + explicarErroDoBanco(error), 'erro'); return; }
+    logChange({ module: 'admin', entityType: 'configuracoes_sistema', entityId: CHAVE_PERCENTUAL_DO_FRETE, changeType: 'UPDATE',
+      oldRow: { valor: antes }, newRow: { valor: novo }, user: currentUser });
+    mostrarAviso(`Percentual do frete salvo: ${textoDoPercentual(lerPercentualDoFrete(novo))}.`, 'ok');
+    leitura.reler();
+  };
+
+  const desligado = !leitura.dados;
+  return (
+    <div className="sec-card acn-adm-cfg" data-teste="cfg-frete-cobrado">
+      <div className="sec-hdr no-collapse">🚚 Frete cobrado do cliente</div>
+      <div className="sec-body">
+        {leitura.erro && <FaixaDeLeituraRecusada oQue="o percentual do frete" erro={leitura.erro} onTentar={leitura.reler} />}
+        <p className="acn-adm-cfg-ajuda">
+          Quando o Comercial responde, na abertura da OP, que o frete soma ao valor cobrado do cliente, o sistema soma ao valor total da OP a cotação
+          escolhida pela Logística mais este percentual. Cada OP guarda o percentual da primeira soma: mudar aqui vale para as OPs cujo frete ainda não foi somado.
+        </p>
+        <div className="acn-adm-cot-desconto-campo">
+          <input type="text" inputMode="decimal" className="acn-input acn-adm-cot-desconto-input" value={pct} disabled={desligado}
+            onChange={e => setPct(e.target.value.replace(/[^\d.,]/g, '').slice(0, 6))} aria-label="Percentual somado sobre o frete cotado" />
+          <span className="acn-fraco">% sobre o frete cotado</span>
+        </div>
+        <div className="acn-adm-cfg-rodape">
+          <Botao variante="primario" onClick={salvar} disabled={salvando || desligado}>{salvando ? 'Salvando…' : '💾 Salvar percentual do frete'}</Botao>
         </div>
       </div>
     </div>

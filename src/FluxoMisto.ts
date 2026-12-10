@@ -75,6 +75,7 @@ export function ajustarOpPeloFluxoDoGrupo(payload: Livre, grupo: Livre, formatar
     out.frete_responsavel = d.frete_responsavel || null;
   } else {
     out.frete_responsavel = null;
+    out.somar_frete = null;   // 09/12/2026: a unidade sem frete não responde se o frete soma ao valor
   }
   if (soEnvio(fluxo)) {
     Object.assign(out, {
@@ -127,7 +128,7 @@ export function loteNasceuDoFluxoMisto(unidades: Livre[]): boolean {
 
 /** Campos que dependem de COMO a unidade é entregue: num lote com fluxos diferentes, "o lote inteiro" não pode levá-los a todas as unidades. */
 export const CAMPOS_QUE_DEPENDEM_DO_FLUXO = new Set([
-  'fluxo_entrega', 'frete_responsavel',
+  'fluxo_entrega', 'frete_responsavel', 'somar_frete',
   'destino_cep', 'destino_cidade', 'destino_uf', 'destino_logradouro', 'destino_numero', 'destino_bairro', 'destino_complemento', 'destino_destinatario', 'destino_telefone',
   'valor_mao_de_obra', 'valor_mao_de_obra_serralheria',
   'servico_terceiro', 'tipos_servico_terceiro', 'tipo_servico_terceiro', 'obs_servico_terceiro', 'fotos_veiculo',

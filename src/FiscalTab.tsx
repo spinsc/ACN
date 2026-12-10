@@ -19,6 +19,9 @@ import { CampoPdfDaNota, ModalAnexarPdfDaNota, PdfsDaOpFaturada, usePdfsDasNotas
 import { anexarPdfsDasNotas } from './FiscalNotaPdfDados';
 import { faltaDePdf, notasInformadas } from './FiscalNotaPdf';
 import { podeVerValores } from './utils/permissoes';
+import { ValorAFaturar, RecadoAoFiscal } from './FreteCobradoTela';
+import { lerComposicaoDosValores } from './FreteCobradoDados';
+import type { ComposicaoDoValor } from './FreteCobrado';
 import { equipamentoDaOsParaOFiscal, dataDeFaturamentoDaNota, STATUS_AGUARDANDO_NOTA, STATUS_OS_FATURADA } from './SacFluxo';
 import { SeloFluxosDoLote } from './FluxoMistoTela';
 import { resolverDataDaNota, avisoDaDataRetroativa, textoDaDataNoHistorico, instanteDaNota, lerFechamentosAprovadosDoMes } from './DataDaNota';
@@ -64,6 +67,8 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
   // Remessas (fatia 5, entrega 2 — 14/10/2026): OP que saiu em partes pode ter UMA NF-e para todas as remessas ou UMA POR REMESSA. `remessasPorOp` = as remessas ativas de cada OP da tela;
   // `oplsNfPorRemessa` = as OPs em que o Fiscal ligou "uma NF para cada remessa"; `nfsRemessa` = o número digitado em cada remessa. A comissão e o "faturado" seguem contando só com a OP inteira faturada.
   const [remessasPorOp, setRemessasPorOp] = useState<Map<string, Livre[]>>(() => new Map());
+  // 09/12/2026 (pedido do Matheus): o que compõe o valor a faturar (venda + frete cobrado), só para quem vê valores; leitura recusada não mostra nada
+  const [composicoes, setComposicoes] = useState<Map<string, ComposicaoDoValor>>(() => new Map());
   const [oplsNfPorRemessa, setOplsNfPorRemessa] = useState<Set<string>>(() => new Set());
   const [nfsRemessa, setNfsRemessa] = useState<Record<string, string>>({});
   const [modalVer, setModalVer] = useState<Opl | null>(null);
@@ -135,6 +140,10 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
       setOpls(oplsRes.data || []);
       // remessas ativas das OPs da tela (leitura que falha deixa as que já estavam; a lista de OPs não depende disto)
       const rem = await lerRemessasAtivasDe((oplsRes.data || []).map(o => o.id));
+      if (podeVerValores(currentUser)) {
+        const comp = await lerComposicaoDosValores((oplsRes.data || []).filter(o => o.status_geral === 'Aguarda Emissao NF').map(o => o.id));
+        if (!comp.erro) setComposicoes(comp.mapa);
+      }
       if (!rem.erro) setRemessasPorOp(rem.porOp);
       lerSituacaoDaEquipe((oplsRes.data || []).filter(o => o.status_geral === 'Aguarda Emissao NF').map(o => o.id))
         .then(r => { setFalhaEquipe(!!r.erro); if (!r.erro) setSituacaoEquipe(r.mapa); });
@@ -650,6 +659,8 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
               {codigoDaEmpresa(o.faturamento_empresa_servico) && !mesmaEmpresa(o.faturamento_empresa_servico, o.faturamento_empresa) && (
                 <div><Selo familia="atencao" ponto={false} title="A nota de serviço (NFS-e) desta OP é emitida por outra empresa, não pela que fatura o material">NFS-e pela {rotuloDaEmpresa(o.faturamento_empresa_servico)}</Selo></div>
               )}
+              <ValorAFaturar c={composicoes.get(o.id)} />
+              <RecadoAoFiscal texto={o.obs_fiscal} />
             </td>
             <td><VeiculoOuEnvio o={o} /></td>
             <td><span className={'acn-num ' + ((o.quantidade||1)>1 ? 'acn-forte' : 'acn-fraco')}>{o.quantidade||1}</span></td>
@@ -767,6 +778,8 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
               {codigoDaEmpresa(o.faturamento_empresa_servico) && !mesmaEmpresa(o.faturamento_empresa_servico, o.faturamento_empresa) && (
                 <div><Selo familia="atencao" ponto={false} title="A nota de serviço (NFS-e) desta OP é emitida por outra empresa, não pela que fatura o material">NFS-e pela {rotuloDaEmpresa(o.faturamento_empresa_servico)}</Selo></div>
               )}
+              <ValorAFaturar c={composicoes.get(o.id)} />
+              <RecadoAoFiscal texto={o.obs_fiscal} />
                     </td>
                     <td>
                       <VeiculoOuEnvio o={o} />

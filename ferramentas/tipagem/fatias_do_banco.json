@@ -189,7 +189,10 @@
     "visoes": [
       "licitacoes_basico"
     ],
-    "funcoes": ["op_pausar", "op_retomar"],
+    "funcoes": [
+      "op_pausar",
+      "op_retomar"
+    ],
     "retornos": {},
     "jsonComoAny": true
   },
@@ -771,7 +774,9 @@
       "inicio_aniversariantes_cobertura",
       "renomear_opl",
       "ver_como_iniciar",
-      "ver_como_encerrar"
+      "ver_como_encerrar",
+      "op_valores_faturamento_gravar",
+      "frete_markup_pct_atual"
     ],
     "jsonComoAny": true,
     "retornos": {

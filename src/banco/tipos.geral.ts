@@ -1205,6 +1205,7 @@ export type Database = {
       }
       oples: {
         Row: {
+          somar_frete: boolean | null
           pausa_comercial_por_pessoa_id: string | null
           pausa_comercial_por: string | null
           pausa_comercial_motivo: string | null
@@ -1472,6 +1473,7 @@ export type Database = {
           vendedor_pessoa_id: string | null
         }
         Insert: {
+          somar_frete?: boolean | null
           pausa_comercial_por_pessoa_id?: string | null
           pausa_comercial_por?: string | null
           pausa_comercial_motivo?: string | null
@@ -1739,6 +1741,7 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
+          somar_frete?: boolean | null
           pausa_comercial_por_pessoa_id?: string | null
           pausa_comercial_por?: string | null
           pausa_comercial_motivo?: string | null
@@ -2462,6 +2465,10 @@ export type Database = {
       }
       oples_valores: {
         Row: {
+          frete_calculado_em: string | null
+          frete_cobrado: number | null
+          frete_markup_pct: number | null
+          frete_cotado: number | null
           atualizado_em: string
           op_id: string
           valor_mao_de_obra: number | null
@@ -2469,6 +2476,10 @@ export type Database = {
           valor_total: number | null
         }
         Insert: {
+          frete_calculado_em?: string | null
+          frete_cobrado?: number | null
+          frete_markup_pct?: number | null
+          frete_cotado?: number | null
           atualizado_em?: string
           op_id: string
           valor_mao_de_obra?: number | null
@@ -2476,6 +2487,10 @@ export type Database = {
           valor_total?: number | null
         }
         Update: {
+          frete_calculado_em?: string | null
+          frete_cobrado?: number | null
+          frete_markup_pct?: number | null
+          frete_cotado?: number | null
           atualizado_em?: string
           op_id?: string
           valor_mao_de_obra?: number | null
@@ -3636,6 +3651,11 @@ export type Database = {
       }
     }
     Functions: {
+      op_valores_faturamento_gravar: {
+        Args: { p_op: string; p_venda: number; p_frete_cobrado: number; p_somar_frete: boolean; p_carimbo: string | null }
+        Returns: string
+      }
+      frete_markup_pct_atual: { Args: never; Returns: number }
       entidades_com_alteracao_nao_vista: {
         Args: { p_ids: string[]; p_tipo: string; p_user: string }
         Returns: string[]

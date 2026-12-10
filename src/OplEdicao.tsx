@@ -466,6 +466,12 @@ export const CAMPOS_OPL_COMERCIAL: CampoCom[] = [
              { valor: 'CIF', label: 'CIF — a empresa paga o frete' },
              { valor: 'FOB', label: 'FOB — o cliente paga o frete' }],
     dica: 'FOB pula a cotação da Logística: ao embalar, a OP vai direto para a liberação comercial' },
+  // 09/12/2026 (pedido do Matheus): resposta obrigatória em toda OP com frete (CIF ou FOB); o banco soma o frete cotado + o percentual da Administração ao valor total (FreteCobrado.ts)
+  { grupo: 'Veículo / envio', campo: 'somar_frete', rotulo: '💲 Somar o frete cotado ao valor cobrado?', tipo: 'select', soFrete: true,
+    opcoes: [{ valor: '', label: '— ninguém respondeu —' },
+             { valor: 'true', label: 'Sim: cotação da Logística + o percentual da Administração' },
+             { valor: 'false', label: 'Não somar' }],
+    dica: 'Obrigatório para a OP seguir. Com Sim, o frete entra sozinho no valor total quando a Logística escolhe a cotação (até a nota sair)' },
   { grupo: 'Veículo / envio', campo: 'envio_obs', rotulo: 'Observações do envio', tipo: 'textarea', cheio: true, soEnvio: true },
 
   // ── Datas e prazos ──
@@ -487,7 +493,7 @@ export const CAMPOS_OPL_COMERCIAL: CampoCom[] = [
   { grupo: 'Faturamento', campo: 'observacoes_faturamento', rotulo: 'Observações de faturamento', tipo: 'textarea', cheio: true },
 
   // ── Valores ──
-  { grupo: 'Valores', campo: 'valor_total', rotulo: 'Valor total (R$)', tipo: 'moeda', financeiro: true },
+  { grupo: 'Valores', campo: 'valor_total', rotulo: 'Valor total (R$)', tipo: 'moeda', financeiro: true, dica: 'Quando a OP soma o frete, o valor total já inclui o frete cobrado do cliente' },
   { grupo: 'Valores', campo: 'valor_mao_de_obra', rotulo: 'Valor M.O. (R$)', tipo: 'moeda', financeiro: true },
   { grupo: 'Valores', campo: 'valor_mao_de_obra_serralheria', rotulo: 'Valor M.O. serralheria (R$)', tipo: 'moeda', financeiro: true },
 

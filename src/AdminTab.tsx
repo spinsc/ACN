@@ -8,7 +8,7 @@ import { PainelFichasVeiculos } from './VeiculoCadastro';
 import ConfigEstruturaTela from './ConfigEstruturaTela';
 import FluxoConfigTela from './FluxoConfigTela';
 // 12e83 (26/11/2026): os painéis Config. Email, Config. Cotações, Faixas de Markup e Config. NFC moram em AdminPaineisConfig.tsx, já no padrão do design system
-import { PainelEmailCfg, PainelCotacoesCfg, PainelMarkupCfg, PainelNfcCfg } from './AdminPaineisConfig';
+import { PainelEmailCfg, PainelCotacoesCfg, PainelMarkupCfg, PainelNfcCfg, PainelFreteCobradoCfg } from './AdminPaineisConfig';
 // 12e84 (26/11/2026): o painel Logs do Sistema (log de movimentações das OPs) mora em AdminPainelLogs.tsx, já no padrão do design system
 import { PainelLogs } from './AdminPainelLogs';
 // 12e85 (26/11/2026): o painel Checklist CQ (itens que a Qualidade confere em cada veículo) mora em AdminPainelChecklist.tsx, já no padrão do design system
@@ -132,7 +132,7 @@ export default function AdminTab() {
       {abaAtiva === 'contratos_padrao' && <PainelContratosPadrao />}
       {abaAtiva === 'email_cfg' && <PainelEmailCfg />}
       {abaAtiva === 'cotacoes_cfg' && <PainelCotacoesCfg />}
-      {abaAtiva === 'markup_cfg' && <PainelMarkupCfg />}
+      {abaAtiva === 'markup_cfg' && <><PainelMarkupCfg /><PainelFreteCobradoCfg /></>}
       {abaAtiva === 'nfc_cfg'      && <PainelNfcCfg />}
       {abaAtiva === 'notificacoes' && <PainelNotificacoes perfis={PERFIS} />}
       {abaAtiva === 'feriados'     && <PainelFeriados />}

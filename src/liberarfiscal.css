@@ -1,0 +1,35 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   A JANELA DO "LIBERAR FISCAL" (09/12/2026, LiberarFiscalModal.tsx) e a pergunta do frete cobrado (FreteCobradoTela.tsx).
+   Arquivo próprio: o design.css compartilhado não é tocado. Só aparência.
+   ───────────────────────────────────────────────────────────────────────────── */
+html body .modal-box.acn-modal-cadastro.acn-lfi-jan { width: min(920px, 96vw); max-width: 920px; max-height: 92vh; }
+.acn-lfi-op { border: 1px solid var(--acn-line); border-radius: var(--acn-r3); background: var(--acn-surface, #fff); min-width: 0; }
+.acn-lfi-op.aberta { border-color: var(--acn-brand, #0f766e); }
+.acn-lfi-linha { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; }
+.acn-lfi-ident { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; min-width: 0; }
+.acn-lfi-cliente { overflow-wrap: anywhere; }
+.acn-lfi-total { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; font-size: 12px; }
+.acn-lfi-total strong { font-size: 15px; }
+.acn-lfi-situacao { display: flex; flex-wrap: wrap; gap: 4px; }
+.acn-lfi-corpo { display: grid; gap: 10px; padding: 0 12px 12px; min-width: 0; }
+.acn-lfi-grupo { border: 1px solid var(--acn-line); border-radius: var(--acn-r3); padding: 8px 10px 10px; margin: 0; min-width: 0; display: grid; gap: 8px; }
+.acn-lfi-grupo legend { padding: 0 6px; font-size: 12px; font-weight: 600; color: var(--acn-muted); }
+.acn-lfi-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.acn-lfi-grade-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 639.98px) { .acn-lfi-grade, .acn-lfi-grade-3 { grid-template-columns: minmax(0, 1fr); } }
+.acn-lfi-campo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+.acn-lfi-campo .acn-input, .acn-lfi-campo select, .acn-lfi-campo textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+.acn-lfi-leitura { display: block; padding: 7px 0; font-size: 13px; }
+.acn-lfi-final { display: block; padding: 6px 0; font-size: 17px; }
+.acn-lfi-itens { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 13px; }
+.acn-lfi-itens li { display: flex; justify-content: space-between; gap: 8px; }
+.acn-lfi-itens li span:first-child { overflow-wrap: anywhere; }
+.acn-lfi-geral { display: flex; justify-content: flex-end; gap: 12px; align-items: baseline; padding: 4px 4px 0; }
+.acn-lfi-geral strong { font-size: 17px; }
+.acn-lfi-rodape { flex-wrap: wrap; }
+
+/* a pergunta do frete cobrado (Nova OP, edição e esta janela) */
+.acn-frc-pergunta { display: grid; gap: 6px; margin-top: 8px; min-width: 0; }
+.acn-frc-faturar { font-size: 12px; margin-top: 2px; }
+.acn-frc-ajuda { color: var(--acn-muted); font-size: 12px; line-height: 1.45; }
+html body.dark .acn-lfi-op { background: #1e293b; }

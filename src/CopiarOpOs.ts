@@ -12,6 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoOp as supabase } from './banco';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
+import { lerComposicaoDosValores } from './FreteCobradoDados';
 import { hojeISO } from './Interface';
 import { soTerceiros } from './FluxoEntrega';
 import { statusInicialDaOpNova, naoPassaPeloPcp } from './RadioSemVeiculo';
@@ -28,7 +29,7 @@ export const CAMPOS_COPIADOS_DA_OP = [
   'cliente_nome', 'cliente_id', 'cliente_documento', 'cliente_final', 'responsavel_comercial', 'vendedor', 'canal_venda', 'edital', 'proposta', 'local_instalacao', 'centro_custo',
   'crm_oportunidade_id', 'licitacao_id',
   // entrega e frete (o destino é da venda, não do carro)
-  'destino_cidade', 'destino_uf', 'destino_cep', 'destino_logradouro', 'destino_numero', 'destino_bairro', 'destino_complemento', 'destino_destinatario', 'destino_telefone', 'frete_responsavel',
+  'destino_cidade', 'destino_uf', 'destino_cep', 'destino_logradouro', 'destino_numero', 'destino_bairro', 'destino_complemento', 'destino_destinatario', 'destino_telefone', 'frete_responsavel', 'somar_frete',
   // quantidade, valores e prazos
   'quantidade', 'valor_total', 'valor_mao_de_obra', 'valor_mao_de_obra_serralheria', 'data_prevista_entrega', 'prazo_dias_apos_chegada', 'prazo_entrega_comercial', 'prazo_entrega_producao', 'prazo_garantia',
   // faturamento
@@ -170,7 +171,11 @@ export async function copiarOp({ origem, numeros, usuario, crmPorNumero }: { ori
   // o valor e a mão de obra da OP vêm de `oples_valores` (V2c, 24/11/2026); leitura recusada barra a cópia, senão ela nasceria sem valor
   const comValor = await anexarValoresDaOp(lidaSemValor);
   if (comValor.erro) return vazio(`Não foi possível ler o valor da OP de origem (${comValor.erro}). Nada foi criado.`);
-  const lida = comValor.op;
+  // 09/12/2026: o valor total da origem pode levar o frete cobrado dela (FreteCobrado.ts); a cópia nasce só com o valor da venda (o frete dela é cotado de novo)
+  const composicao = await lerComposicaoDosValores([String(lidaSemValor.id)]);
+  if (composicao.erro) return vazio(`Não foi possível ler o frete cobrado da OP de origem (${composicao.erro}). Nada foi criado.`);
+  const daOrigem = composicao.mapa.get(String(lidaSemValor.id));
+  const lida = daOrigem && daOrigem.freteCobrado > 0 ? { ...comValor.op, valor_total: daOrigem.venda } : comValor.op;
   const { data: existentes, error: erroExiste } = await supabase.from('oples').select('opl').in('opl', numeros);
   if (erroExiste) return vazio(`Não foi possível conferir se os números já existem (${erroExiste.message}). Nada foi criado.`);
   if (existentes?.length) return vazio(`Já existe OP com este número: ${existentes.map((e) => e.opl).join(', ')}. Use números diferentes.`);
