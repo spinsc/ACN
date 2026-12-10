@@ -762,6 +762,103 @@ export type Database = {
         }
         Relationships: []
       }
+      financeiro_titulos: {
+        Row: {
+          ajustado_em: string | null
+          ajustado_por_id: string | null
+          antes_do_inicio: boolean | null
+          atualizado_em: string
+          cancelado_em: string | null
+          cancelado_motivo: string | null
+          cancelado_origem: string | null
+          cancelado_por_id: string | null
+          chave: string
+          credor_doc: string | null
+          credor_nome: string
+          criado_em: string
+          emissao_dia: string | null
+          empresa: string
+          entre_empresas: boolean
+          fornecedor_id: string | null
+          historico: Json
+          id: string
+          nota_numero: number | null
+          nota_serie: number | null
+          numero: string
+          origem: string
+          parcela_n: number
+          parcela_numero: string | null
+          parcelas_total: number | null
+          situacao: string
+          valor: number
+          vencimento: string
+          vencimento_a_confirmar: boolean
+          vencimento_original: string | null
+        }
+        Insert: {
+          ajustado_em?: string | null
+          ajustado_por_id?: string | null
+          atualizado_em?: string
+          cancelado_em?: string | null
+          cancelado_motivo?: string | null
+          cancelado_origem?: string | null
+          cancelado_por_id?: string | null
+          chave: string
+          credor_doc?: string | null
+          credor_nome: string
+          criado_em?: string
+          emissao_dia?: string | null
+          empresa: string
+          entre_empresas?: boolean
+          fornecedor_id?: string | null
+          historico?: Json
+          id?: string
+          nota_numero?: number | null
+          nota_serie?: number | null
+          numero?: string
+          origem: string
+          parcela_n?: number
+          parcela_numero?: string | null
+          parcelas_total?: number | null
+          situacao?: string
+          valor: number
+          vencimento: string
+          vencimento_a_confirmar?: boolean
+          vencimento_original?: string | null
+        }
+        Update: {
+          ajustado_em?: string | null
+          ajustado_por_id?: string | null
+          atualizado_em?: string
+          cancelado_em?: string | null
+          cancelado_motivo?: string | null
+          cancelado_origem?: string | null
+          cancelado_por_id?: string | null
+          chave?: string
+          credor_doc?: string | null
+          credor_nome?: string
+          criado_em?: string
+          emissao_dia?: string | null
+          empresa?: string
+          entre_empresas?: boolean
+          fornecedor_id?: string | null
+          historico?: Json
+          id?: string
+          nota_numero?: number | null
+          nota_serie?: number | null
+          numero?: string
+          origem?: string
+          parcela_n?: number
+          parcela_numero?: string | null
+          parcelas_total?: number | null
+          situacao?: string
+          valor?: number
+          vencimento?: string
+          vencimento_a_confirmar?: boolean
+          vencimento_original?: string | null
+        }
+        Relationships: []
+      }
       financeiro_tarefa_anexos: {
         Row: {
           criado_em: string
@@ -2331,6 +2428,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      financeiro_titulo_gravar: {
+        Args: { p: Json }
+        Returns: any
+      }
+      financeiro_titulos_ler: {
+        Args: { p_ids?: string[] }
+        Returns: any
+      }
+      financeiro_titulos_refazer: {
+        Args: Record<PropertyKey, never>
+        Returns: any
+      }
       aplicar_centro_em_compras: {
         Args: {
           p_itens: Json

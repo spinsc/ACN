@@ -144,6 +144,7 @@
       "conciliacao_lancamentos",
       "configuracoes_sistema",
       "contas_bancarias",
+      "financeiro_titulos",
       "financeiro_tarefa_anexos",
       "financeiro_tarefas",
       "financeiro_tipos_tarefa",
@@ -156,12 +157,18 @@
     "funcoes": [
       "aplicar_centro_em_compras",
       "centro_aviso_saldo",
+      "financeiro_titulo_gravar",
+      "financeiro_titulos_ler",
+      "financeiro_titulos_refazer",
       "renomear_codigo_centro_custo"
     ],
     "retornos": {
       "renomear_codigo_centro_custo": "{ compras?: number; faturamentos?: number; demandas_setores?: number; demandas_avulsas?: number; ops?: number } | null",
       "aplicar_centro_em_compras": "{ aplicados?: number; ja_tinham_centro?: number } | null",
-      "centro_aviso_saldo": "any"
+      "centro_aviso_saldo": "any",
+      "financeiro_titulo_gravar": "any",
+      "financeiro_titulos_ler": "any",
+      "financeiro_titulos_refazer": "any"
     },
     "jsonComoAny": true
   },

@@ -29,12 +29,16 @@ import { lerFechamentos, fechamentoVigente, nomeDoMes } from './CentroCustoFecha
 import { baixarPlanilha } from './ExportarPlanilha';
 import { mdiFileExcelOutline, mdiLockOutline, mdiTagOutline, mdiBankOutline, mdiFormatListChecks, mdiReceiptTextOutline,
   mdiCashMultiple, mdiRefresh, mdiChartBar, mdiFolderOutline, mdiFileDocumentOutline, mdiCartOutline, mdiPencilOutline,
-  mdiPrinterOutline, mdiCurrencyUsd, mdiAlertOutline, mdiClipboardCheckOutline, mdiClipboardTextOutline } from '@mdi/js';
+  mdiPrinterOutline, mdiCurrencyUsd, mdiAlertOutline, mdiClipboardCheckOutline, mdiClipboardTextOutline, mdiCashClock } from '@mdi/js';
+import { podeVerContasAPagar } from './utils/permissoes';
+import { contarVencidos } from './ContasAPagarDados';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 // 03/12/2026: a aba de notas de entrada é a mesma peça do Fiscal (`FiscalEntradaTela`); só baixa o arquivo quando a aba abre.
 const FiscalEntradaTela = telaSobDemanda(() => import('./FiscalEntradaTela'));
+// 10/12/2026 (Contas a pagar, P1): os títulos a pagar que nascem das notas de entrada; só para o Financeiro com "Ver valores" e o Admin. Só baixa o arquivo quando a aba abre.
+const ContasAPagarTela = telaSobDemanda(() => import('./ContasAPagarTela'));
 import { aoMudarEndereco, enderecoAtual } from './EnderecoDoNavegador';
 import { registroDaTelaNoEndereco } from './Rotas';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
@@ -44,8 +48,18 @@ import type { Livre } from './LivreTipos';
 // Abas do Financeiro: centros de custo (o que já existia), conciliação bancária, o kanban de tarefas e (Etapa 15e) o custo por OP.
 // Etapa 12e9 (05/10/2026): o seletor escuro escrito à mão virou as abas do guia (`Abas`); os nomes e a ordem são os de antes.
 // 04/11/2026: a aba "Pendências" (viagens que esperam o Financeiro) vem primeiro e mostra a contagem; fica em vermelho quando algo é urgente. A tela inicial continua sendo a de centros de custo.
-function AbasFinanceiro({ aba, setAba }: Livre) {
+function AbasFinanceiro({ aba, setAba, currentUser }: Livre) {
   const [pend, setPend] = useState<Livre | null>(null);
+  const verContas = podeVerContasAPagar(currentUser);
+  const [vencidos, setVencidos] = useState<number | null>(null);   // títulos a pagar já vencidos (dentro do período): o número vermelho da aba
+  useEffect(() => {
+    if (!verContas) return;
+    let vivo = true;
+    const contar = () => { void contarVencidos(hojeISO()).then(n => { if (vivo) setVencidos(n); }); };
+    contar();
+    const timer = intervaloVisivel(contar, 60000);   // uma contagem pequena por minuto, só com a aba à vista
+    return () => { vivo = false; clearInterval(timer); };
+  }, [verContas]);
   const [novosPagamentos, setNovosPagamentos] = useState<number | null>(null);   // pedidos de pagamento de terceiros esperando o Financeiro olhar (Solicitado)
   useEffect(() => {
     let vivo = true;
@@ -61,6 +75,7 @@ function AbasFinanceiro({ aba, setAba }: Livre) {
   return (
     <Abas ativa={aba} onChange={setAba} itens={[
       { id: 'pendencias', rotulo: 'Pendências', icone: mdiClipboardCheckOutline, contagem: pend?.total || null, classe: pend?.urgentes ? 'alerta' : '' },
+      ...(verContas ? [{ id: 'contas_a_pagar', rotulo: 'Contas a pagar', icone: mdiCashClock, contagem: vencidos || null, classe: vencidos ? 'alerta' : '' }] : []),   // 10/12/2026: o número é o de títulos vencidos
       { id: 'pagamentos', rotulo: 'Pagamentos de terceiros', icone: mdiCashMultiple, contagem: novosPagamentos || null },   // 02/12/2026: o número é o de pedidos novos (Solicitado)
       { id: 'centros', rotulo: 'Centros de custo', icone: mdiTagOutline },
       { id: 'conciliacao', rotulo: 'Conciliação bancária', icone: mdiBankOutline },
@@ -431,7 +446,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   const [modalCentros, setModalCentros] = useState(false);
   const [modalCompras, setModalCompras] = useState<Livre | null>(null);
   // 26/11/2026 (Fase 4 do plano de endereços): a aba tem endereço (#/financeiro/pendencias…); Centros de custo é a padrão e fica sem nome na barra
-  const [abaFin, setAbaFin] = useAbaNoEndereco({ tela: 'financeiro', inicial: () => registroDaTelaNoEndereco(enderecoAtual(), 'financeiro')?.tipo === 'tarefa' ? 'kanban' : null });
+  const [abaFin, setAbaFin] = useAbaNoEndereco({ tela: 'financeiro', permitida: a => a !== 'contas_a_pagar' || podeVerContasAPagar(currentUser), inicial: () => registroDaTelaNoEndereco(enderecoAtual(), 'financeiro')?.tipo === 'tarefa' ? 'kanban' : null });
   // Fase 6 (26/11/2026): a tarefa do Financeiro (`#/financeiro/tarefa/<código>`) mora na aba Tarefas: com a tela já aberta, um endereço de tarefa (Voltar, Avançar, link ou aviso) troca para essa aba, que lê o endereço e abre a tarefa.
   useEffect(() => {
     const sincronizar = () => { if (registroDaTelaNoEndereco(enderecoAtual(), 'financeiro')?.tipo === 'tarefa') setAbaFin('kanban'); };
@@ -602,8 +617,17 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   if (abaFin === 'pendencias') {
     return (
       <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} />
+        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
         <PendenciasDoFinanceiro currentUser={currentUser} />
+      </div>
+    );
+  }
+
+  if (abaFin === 'contas_a_pagar') {
+    return (
+      <div className="acn-fin">
+        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
+        <TelaSobDemanda><ContasAPagarTela currentUser={currentUser} /></TelaSobDemanda>
       </div>
     );
   }
@@ -611,7 +635,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   if (abaFin === 'pagamentos') {
     return (
       <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} />
+        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
         <PagamentosTerceirosTab currentUser={currentUser} />
       </div>
     );
@@ -620,7 +644,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   if (abaFin === 'entrada') {
     return (
       <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} />
+        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
         <TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda>
       </div>
     );
@@ -629,7 +653,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   if (abaFin === 'conciliacao') {
     return (
       <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} />
+        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
         <ConciliacaoBancaria currentUser={currentUser} />
       </div>
     );
@@ -638,7 +662,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   if (abaFin === 'kanban') {
     return (
       <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} />
+        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
         <FinanceiroKanban currentUser={currentUser} />
       </div>
     );
@@ -647,7 +671,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   if (abaFin === 'demandas') {
     return (
       <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} />
+        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
         <Faixa tom="info" acao={<Botao pequeno onClick={() => setAbaFin('pagamentos')}>Abrir Pagamentos de terceiros</Botao>}>
           O pedido de pagamento de serviço de terceiro não nasce mais aqui: ele chega como cartão na aba Pagamentos de terceiros, com a nota fiscal anexada.
         </Faixa>
@@ -659,7 +683,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   if (abaFin === 'custoop') {
     return (
       <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} />
+        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
         <CustoPorOpTab currentUser={currentUser} />
       </div>
     );
@@ -690,7 +714,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
 
   return (
     <div className="acn-fin">
-      <AbasFinanceiro aba={abaFin} setAba={setAbaFin} />
+      <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
 
       {/* Header */}
       <div className="sec-card">

@@ -1,0 +1,24 @@
+/* Contas a pagar (P1, 10/12/2026): a aba do Financeiro. Reaproveita as peças do Fiscal (fiscal.css: barras, dados, campos) e da conferência (acn-fcnf-*). */
+.acn-cap { display: grid; gap: 12px; min-width: 0; }
+.acn-cap-empresas { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; font-size: 13px; color: var(--acn-text); }
+.acn-cap-periodo { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--acn-muted); }
+.acn-cap-periodo .acn-input { width: auto; min-width: 0; height: 32px; }
+html body .acn-main table.acn-tabela tr.acn-cap-cancelado > td { color: var(--acn-muted); }
+html body .acn-main table.acn-tabela tr.acn-cap-cancelado > td strong { text-decoration: line-through; }
+.acn-cap-tabela .acn-fpro-desc { min-width: 180px; }
+
+/* janela do título */
+.acn-cap-irmaos, .acn-cap-historico { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.acn-cap-irmaos li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; min-width: 0; }
+.acn-cap-irmaos li > span { overflow-wrap: anywhere; }
+.acn-cap-irmaos li.acn-cap-este { font-weight: 600; }
+html body button.acn-cap-link:not(#acn) { background: none; border: 0; padding: 0; color: var(--acn-brand); font-weight: 600; cursor: pointer; text-decoration: underline; min-height: 0; }
+html body button.acn-cap-link:not(#acn):disabled { color: var(--acn-ink); text-decoration: none; cursor: default; }
+.acn-cap-historico li { display: grid; gap: 2px; font-size: 13px; padding-bottom: 6px; border-bottom: 1px solid var(--acn-line); overflow-wrap: anywhere; }
+.acn-cap-historico li:last-child { border-bottom: 0; padding-bottom: 0; }
+
+/* divisão em parcelas */
+.acn-cap-montar { align-content: end; }
+.acn-cap-parcelas .acn-input { width: 100%; min-width: 0; box-sizing: border-box; }
+.acn-cap-parcelas td:first-child { white-space: nowrap; }
+.acn-cap-valor { text-align: right; }
