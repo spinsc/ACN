@@ -165,18 +165,33 @@ export async function enviarSolicitacaoCompra({ valor, currentUser, origemSetor 
 }
 
 /** A janela da solicitação: o mesmo desenho em qualquer tela. `onCriada(resultado, valor)` roda depois de gravar. */
-export function ModalSolicitarCompra({ currentUser, titulo = 'Solicitar compra', subtitulo = '', valorInicial = {}, origemSetor, oportunidadeId = null, opl = null, contexto = '', unidadesDoLote = 0, itensVendidos = [], onClose, onCriada }: Livre) {
+export function ModalSolicitarCompra({ currentUser, titulo = 'Solicitar compra', subtitulo = '', valorInicial = {}, origemSetor, oportunidadeId = null, opl = null, contexto = '', unidadesDoLote = 0, itensVendidos = [], opsDoVendido = [], onClose, onCriada }: Livre) {
   const [valor, setValor] = useState(() => solicitacaoCompraVazia(valorInicial));
   // 27/11/2026 (pedido do usuário): quando o pedido sai de uma OP, "Sugerir pelo que foi vendido" monta a lista de itens a comprar com a mesma conta da BOM do PCP
   // (`sugerirBom`: kit abre nos itens da estrutura, item do catálogo entra direto, serviço e item genérico ficam de fora, o que vem incluso entra junto).
   const [sugerindo, setSugerindo] = useState(false);
   const [avisoSugestao, setAvisoSugestao] = useState<{ tom: 'ok' | 'atencao' | 'erro'; texto: string } | null>(null);
+  // 10/12/2026 (relato do Matheus: "ao solicitar um pedido de compra de um lote, não está dando opção de usar os itens vendidos"): a lista "OPs em aberto"
+  // do CRM não traz os itens vendidos; quem abre a janela passa só os ids das OPs (opsDoVendido) e a venda é lida aqui, na hora do clique.
+  // Cada unidade de um lote guarda a venda de UM veículo: com todas iguais, a lista vale por veículo; com listas diferentes (lote customizável), vale a soma das unidades.
+  const lerVendido = async (): Promise<{ lista: Livre[]; porVeiculo: boolean }> => {
+    if (Array.isArray(itensVendidos) && itensVendidos.length) return { lista: itensVendidos, porVeiculo: true };
+    const { bancoOp } = await import('./banco');
+    const { data, error } = await bancoOp.from('oples').select('id,itens_vendidos').in('id', opsDoVendido);
+    if (error) throw new Error(error.message);   // leitura recusada vira erro, nunca "nada vendido"
+    const listas = (data || []).map((o) => (Array.isArray(o.itens_vendidos) ? o.itens_vendidos as Livre[] : [])).filter((l) => l.length);
+    if (!listas.length) return { lista: [], porVeiculo: true };
+    const iguais = listas.every((l) => JSON.stringify(l) === JSON.stringify(listas[0]));
+    return iguais ? { lista: listas[0], porVeiculo: true } : { lista: listas.flat(), porVeiculo: false };   // o sugerirBom soma as linhas iguais
+  };
   const sugerirDoVendido = async () => {
     setSugerindo(true); setAvisoSugestao(null);
     try {
+      const { lista, porVeiculo } = await lerVendido();
+      if (!lista.length) { setAvisoSugestao({ tom: 'atencao', texto: 'Não há itens vendidos lançados para sugerir a lista.' }); return; }
       const { sugerirBom } = await import('./OpItens');   // só baixa quando a pessoa clica
       const { itensConjunto } = await import('./ConfigEstrutura');
-      const bruta: Livre = await sugerirBom(itensVendidos);
+      const bruta: Livre = await sugerirBom(lista);
       // o Conjunto Elétrico é o gatilho da estrutura de instalação, não uma peça que se compra (o PCP também o tira da BOM sugerida); leitura recusada vira erro, nunca "sem conjunto"
       const conj = await itensConjunto();
       const sug: Livre = bruta.filter((l: Livre) => !conj.some((c: Livre) => String(c.id) === String(l.item_id)));
@@ -191,16 +206,26 @@ export function ModalSolicitarCompra({ currentUser, titulo = 'Solicitar compra',
         .map((l: Livre) => ({ nome: l.nome, quantidade: l.quantidade, descricao: l.descricao || '', item_id: l.item_id || null, produto_codigo: l.codigo || null }));
       if (!novas.length) { setAvisoSugestao({ tom: 'atencao', texto: 'A lista já tem todos os itens que o vendido sugere.' + foraTxt }); return; }
       setValor((v: Livre) => ({ ...v, itens: [...atuais, ...novas] }));
-      setAvisoSugestao({ tom: fora.length ? 'atencao' : 'ok', texto: `${novas.length === 1 ? '1 item acrescentado' : `${novas.length} itens acrescentados`} pelo que foi vendido. Confira as quantidades e tire o que não precisa comprar.` + foraTxt });
+      // no lote, a sugestão por veículo só fica certa com "vale para o lote inteiro" marcada: marca sozinha se a lista estava vazia (nada digitado seria multiplicado sem querer)
+      let loteTxt = '';
+      let loteAtencao = false;
+      if (temLote && porVeiculo && !valeParaOLote) {
+        if (!atuais.length) { setValeParaOLote(true); loteTxt = ` As quantidades são de UM veículo: marquei "vale para o lote inteiro" e, ao enviar, cada uma é multiplicada por ${unidadesDoLote}.`; }
+        else { loteAtencao = true; loteTxt = ` As quantidades sugeridas são de UM veículo: marque "vale para o lote inteiro" para multiplicar por ${unidadesDoLote}, ou ajuste à mão.`; }
+      } else if (temLote && !porVeiculo) {
+        loteAtencao = valeParaOLote;
+        loteTxt = ` As unidades do lote têm vendas diferentes: a lista já é a soma das ${unidadesDoLote} unidades${valeParaOLote ? ', então desmarque "vale para o lote inteiro" para não multiplicar de novo' : ''}.`;
+      }
+      setAvisoSugestao({ tom: fora.length || loteAtencao ? 'atencao' : 'ok', texto: `${novas.length === 1 ? '1 item acrescentado' : `${novas.length} itens acrescentados`} pelo que foi vendido.${loteTxt} Confira as quantidades e tire o que não precisa comprar.` + foraTxt });
     // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) {
       setAvisoSugestao({ tom: 'erro', texto: 'Não foi possível montar a lista pelo que foi vendido: ' + (e?.message || e) });
     } finally { setSugerindo(false); }
   };
-  const botaoSugerir = (Array.isArray(itensVendidos) && itensVendidos.length > 0) ? (
+  const botaoSugerir = ((Array.isArray(itensVendidos) && itensVendidos.length > 0) || (Array.isArray(opsDoVendido) && opsDoVendido.length > 0)) ? (
     <div className="acn-sco-sugerir">
       <Botao pequeno variante="secundario" icone={mdiAutoFix} onClick={sugerirDoVendido} disabled={sugerindo}
-        title="Põe na lista os itens vendidos nesta OP (kit abre nos itens), do mesmo jeito que o PCP monta a BOM">
+        title="Põe na lista os itens vendidos (kit abre nos itens), do mesmo jeito que o PCP monta a BOM">
         {sugerindo ? 'Montando...' : 'Sugerir pelo que foi vendido'}
       </Botao>
       {avisoSugestao && <Faixa tom={avisoSugestao.tom}>{avisoSugestao.texto}</Faixa>}

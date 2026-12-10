@@ -3567,7 +3567,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           const nomes = irmaos.map((o) => o.opl).sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
           setModalCompras({ id: rep.crm_oportunidade_id || null,
             titulo: `Lote ${base} — ${irmaos.length} unidades — ${rep.cliente_nome || rep.modelo || ''}`.replace(/ — $/, ''),
-            orgao: null, _oplText: base, _oplId: rep.id, _unidadesDoLote: irmaos.length,
+            orgao: null, _oplText: base, _oplId: rep.id, _unidadesDoLote: irmaos.length, _opsDoVendido: irmaos.map((o) => String(o.id)),
             _oplDescricao: `Lote ${base} (${irmaos.length} unidades: ${nomes.length > 4 ? nomes.slice(0, 2).join(', ') + ' … ' + nomes[nomes.length - 1] : nomes.join(', ')}) — ${rep.cliente_nome || rep.modelo || ''}`.replace(/ — $/, '') });
         };
         // 08/10/2026: também serve ao botão do LOTE (idsDoLote = as unidades daquele lote, sem precisar marcar uma por uma); sem ele, vale a seleção por caixinha, como sempre
@@ -3801,7 +3801,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                 const comprar = () => {
                                   setModalCompras({ id: o.crm_oportunidade_id || null,
                                     titulo: `OP ${o.opl} — ${o.cliente_nome || o.modelo || ''}`,
-                                    orgao: null, _oplText: o.opl, _oplId: o.id,
+                                    orgao: null, _oplText: o.opl, _oplId: o.id, _opsDoVendido: [String(o.id)],
                                     _oplDescricao: `${o.opl} — ${o.cliente_nome || o.modelo || ''}`.replace(/ — $/, '') });
                                 };
                                 return (
@@ -4728,6 +4728,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           // número da OP (lista de OPs em aberto) ou do edital (card de licitação): o que o pedido sempre guardou em "opl"
           opl={modalCompras._oplText || modalCompras.numero_edital || null}
           unidadesDoLote={modalCompras._unidadesDoLote || 0}
+          // 10/12/2026: a lista de OPs não traz os itens vendidos; a janela os lê pelos ids quando a pessoa pede "Sugerir pelo que foi vendido"
+          opsDoVendido={modalCompras._opsDoVendido || []}
           contexto={[`Pedido de Compra — CRM: ${modalCompras.titulo || '—'}`, modalCompras.orgao ? `Órgão: ${modalCompras.orgao}` : ''].filter(Boolean).join('\n')}
           onClose={() => setModalCompras(null)} onCriada={aoCriarCompraCrm} />
       )}
