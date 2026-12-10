@@ -17,7 +17,8 @@ export async function lerValoresDasOps(ids: string[]) {
   const mapa = new Map<string, Livre>();
   for (let i = 0; i < unicos.length; i += 150) {
     const { data, error } = await supabase.from('oples_valores')
-      .select('op_id,' + CAMPOS_DE_VALOR_DA_OP.join(',')).in('op_id', unicos.slice(i, i + 150));
+      // o frete cobrado vem junto só para leitura (não está em CAMPOS_DE_VALOR_DA_OP, que a edição da OP grava): a comissão o tira da base
+      .select('op_id,frete_cobrado,' + CAMPOS_DE_VALOR_DA_OP.join(',')).in('op_id', unicos.slice(i, i + 150));
     if (error) return { mapa, erro: error.message || 'sem resposta' };
     // o select monta a lista de colunas em tempo de execução, então o tipo da linha não é conhecido pelo compilador
     for (const l of (data || []) as Livre[]) mapa.set(String(l.op_id), l);
@@ -33,9 +34,12 @@ export async function anexarValoresDasOps(ops: any[]) {
   return { ops: lista.map(o => {
     if (!o?.id) return o;
     const v = mapa.get(String(o.id));
-    return { ...o, valor_total: v?.valor_total ?? null, valor_mao_de_obra: v?.valor_mao_de_obra ?? null, valor_mao_de_obra_serralheria: v?.valor_mao_de_obra_serralheria ?? null };
+    return { ...o, valor_total: v?.valor_total ?? null, valor_mao_de_obra: v?.valor_mao_de_obra ?? null, valor_mao_de_obra_serralheria: v?.valor_mao_de_obra_serralheria ?? null, frete_cobrado: v?.frete_cobrado ?? null };
   }), erro: '' };
 }
+
+// 10/12/2026: a base de toda comissão (o valor sem o frete cobrado) mora em FreteCobrado.ts, regra pura; daqui é só repassada
+export { valorSemFrete } from './FreteCobrado';
 
 /** O mesmo para UMA OP (ou nenhuma). */
 export async function anexarValoresDaOp(op: Opl) {

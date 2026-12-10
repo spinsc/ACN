@@ -1,7 +1,7 @@
 // As regras do frete cobrado somado ao valor da OP (09/12/2026): `node ferramentas/teste_enderecos/teste_frete_cobrado_regras.mjs`
 import {
   lerPercentualDoFrete, erroDoPercentualDoFrete, opPedeRespostaDoFrete, freteCobradoDe, valorCongelado, composicaoDoValor,
-  textoDaRespostaDoFrete, avisoDoFrete, erroDosValores, textoDoPercentual,
+  textoDaRespostaDoFrete, avisoDoFrete, erroDosValores, textoDoPercentual, valorSemFrete,
 } from '../../src/FreteCobrado.ts';
 
 let ok = 0, falhas = 0;
@@ -52,6 +52,17 @@ eq(erroDosValores(1000, 260, true), '', 'valores bons');
 eq(erroDosValores(null, 0, false) !== '', true, 'venda vazia');
 eq(erroDosValores(1000, 10, false) !== '', true, 'frete sem somar recusa (igual ao banco, LF003)');
 eq(erroDosValores(-1, 0, true) !== '', true, 'venda negativa');
+
+// 10/12/2026 (correção do Matheus): o frete cobrado soma no valor, mas NÃO entra em comissão
+eq(valorSemFrete({ valor_total: 1260, frete_cobrado: 260 }), 1000, 'comissão: tira o frete cobrado');
+eq(valorSemFrete({ valor_total: '1260.50', frete_cobrado: '260.25' }), 1000.25, 'comissão: valores em texto');
+eq(valorSemFrete({ valor_total: 5000, frete_cobrado: null }), 5000, 'sem frete cobrado = o valor total');
+eq(valorSemFrete({ valor_total: 5000 }), 5000, 'OP sem a coluna do frete (OS do SAC) = o valor total');
+eq(valorSemFrete({ valor_total: null, frete_cobrado: 260 }), null, 'sem valor total = nulo, nunca zero ou negativo');
+eq(valorSemFrete(null), null, 'sem OP = nulo');
+eq(valorSemFrete({ valor_total: 'abc' }), null, 'valor ilegível = nulo');
+// a conta do lote compara as unidades SEM o frete: a unidade com frete somado continua igual às irmãs
+eq(new Set([{ valor_total: 46636.32, frete_cobrado: 0 }, { valor_total: 46896.32, frete_cobrado: 260 }].map(valorSemFrete)).size, 1, 'lote: unidades iguais sem o frete');
 
 console.log(`${ok} conferências certas, ${falhas} falhas`);
 process.exit(falhas ? 1 : 0);

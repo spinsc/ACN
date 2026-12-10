@@ -3,7 +3,7 @@
 //
 // Na abertura da OP o Comercial responde, em toda OP que termina em envio (CIF ou FOB: "o Comercial decide"), se o frete que a Logística vai cotar
 // SOMA ao valor cobrado do cliente. Se sim, o frete cobrado é a cotação + o percentual da Administração (30% de partida), e ENTRA no valor total da OP
-// (decisão dele em 10/12/2026: a comissão e os relatórios passam a contar o frete). Quem soma é o banco, por gatilho, quando a Logística escolhe a cotação
+// (os relatórios de faturamento contam o frete; a COMISSÃO não: correção do Matheus em 10/12/2026, a base de toda comissão é `valorSemFrete`, OpValores.ts). Quem soma é o banco, por gatilho, quando a Logística escolhe a cotação
 // (supabase/sql/op_frete_cobrado.sql: op_frete_recalcular), e a conta aqui é a MESMA — mexeu lá, mexa cá.
 // O valor da venda é o valor total menos o frete cobrado. Depois que a nota sai, nada muda (`valorCongelado`).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -113,4 +113,17 @@ export function erroDosValores(venda: number | null, frete: number | null, somar
   if (frete == null || !Number.isFinite(frete) || frete < 0) return 'Informe o frete cobrado (zero ou mais).';
   if (somar !== true && frete > 0) return 'O frete cobrado só entra no valor da OP quando a resposta é "somar o frete".';
   return '';
+}
+
+/**
+ * O valor da OP SEM o frete cobrado do cliente: é a base de TODA comissão (vendedor e técnico que incide sobre o faturamento) e a conta
+ * que reconhece o lote. Decidido pelo Matheus em 10/12/2026: o frete cotado + percentual soma no valor total cobrado (nota, relatórios de
+ * faturamento), mas é repasse, não venda nem serviço, e não entra em comissão. Sem valor total = nulo (nunca zero).
+ */
+export function valorSemFrete(o: { valor_total?: unknown; frete_cobrado?: unknown } | null | undefined): number | null {
+  if (!o || o.valor_total == null || o.valor_total === '') return null;
+  const total = Number(o.valor_total);
+  if (!Number.isFinite(total)) return null;
+  const frete = Number(o.frete_cobrado || 0);
+  return Math.round((total - (Number.isFinite(frete) ? frete : 0)) * 100) / 100;
 }

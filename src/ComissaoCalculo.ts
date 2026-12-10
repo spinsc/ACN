@@ -9,7 +9,7 @@
 import { bancoProducao as supabase } from './banco';
 import { baseOplDe, lerDivisorPorBaseDeLote } from './OpLotes';
 import { diaISO } from './Interface';
-import { anexarValoresDasOps } from './OpValores';
+import { anexarValoresDasOps, valorSemFrete } from './OpValores';
 import type { FechamentoComissao } from './RhTipos';
 import type { Livre } from './LivreTipos';
 
@@ -91,7 +91,8 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
       const unit = (v: unknown) => v != null ? Number(v) / divisor : v;
       itemById[op.id] = {
         tipo:'OP', id:op.id, numero:op.opl, cliente:op.cliente_nome,
-        valor_total:unit(op.valor_total), valor_mao_de_obra:unit(op.valor_mao_de_obra),
+        // 10/12/2026 (decisão do Matheus): o frete cobrado do cliente não entra em comissão; a base de "Faturamento" é o valor sem ele
+        valor_total:unit(valorSemFrete(op)), valor_mao_de_obra:unit(op.valor_mao_de_obra),
         valor_mao_de_obra_serralheria:unit(op.valor_mao_de_obra_serralheria),
         qtdVeiculosLote: divisor > 1 ? divisor : undefined,
         data_faturamento: modoFatura === 'faturada' ? op.data_emissao_nf : op.data_conclusao_producao,

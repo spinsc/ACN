@@ -16,7 +16,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoOp as supabase } from './banco';
 import { loteNasceuDoFluxoMisto } from './FluxoMisto';
-import { anexarValoresDasOps } from './OpValores';
+import { anexarValoresDasOps, valorSemFrete } from './OpValores';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
 
@@ -34,7 +34,8 @@ export function divisorPorBaseDeLote(todasOps: Livre[]): Record<string, number> 
     // dividir de novo pelo nº de unidades, contando as de envio, pagaria comissão a menos. Lote antigo (inclusive o que mistura envio com unidades sem fluxo) continua como estava.
     if (loteNasceuDoFluxoMisto(itens)) return;
     const mdoVals = new Set(itens.map((i) => i.valor_mao_de_obra).filter((v) => v != null));
-    const totVals = new Set(itens.map((i) => i.valor_total).filter((v) => v != null));
+    // 10/12/2026: compara o valor SEM o frete cobrado (o frete é de cada unidade e somá-lo numa só fazia o lote deixar de ser reconhecido)
+    const totVals = new Set(itens.map((i) => valorSemFrete(i)).filter((v) => v != null));
     if (mdoVals.size <= 1 && totVals.size <= 1) divisorPorBase[base] = itens.length;
   });
   return divisorPorBase;

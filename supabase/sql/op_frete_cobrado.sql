@@ -4,7 +4,7 @@
 -- "No formulário de abertura da OP, uma resposta obrigatória: a cotação do frete que será feita deve ser somada ao valor total da OP ou não; se sim, somar o valor cotado
 --  + 30% do valor do frete como markup sobre o frete."
 -- Decisões do Matheus (09 e 10/12/2026):
---   1. o frete cobrado ENTRA no valor total da OP (oples_valores.valor_total) — a comissão e os relatórios passam a contar o frete, aceito por ele;
+--   1. o frete cobrado ENTRA no valor total da OP (oples_valores.valor_total) — os relatórios de faturamento contam o frete; a comissão NÃO (correção dele em 10/12/2026: o front tira o frete_cobrado da base, OpValores.valorSemFrete);
 --   2. o percentual é editável pelo Admin (configuracoes_sistema, chave frete_markup_pct, 30 de partida) e cada OP guarda o percentual usado (frete_markup_pct);
 --   3. a pergunta aparece em toda OP com frete (CIF ou FOB): o Comercial decide; nula = ninguém respondeu (nenhuma OP existente é mexida);
 --   4. o frete entra na OP quando a Logística escolhe a cotação (gatilhos abaixo) e acompanha a recotação até a nota ser emitida; depois, congela.

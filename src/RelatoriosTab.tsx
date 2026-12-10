@@ -2,7 +2,7 @@ import { bancoOp as supabase } from './banco';
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 26/11/2026 (Fase 5, parte 2): a visão tem endereço (#/<tela>/<visão>)
 import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
 import { baseOplDe, lerDivisorPorBaseDeLote } from './OpLotes';
-import { anexarValoresDasOps } from './OpValores';
+import { anexarValoresDasOps, valorSemFrete } from './OpValores';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { VeiculoOuEnvio } from './AcnTabShared';
 import React, { useState, useEffect } from 'react';
@@ -1225,7 +1225,8 @@ function RelComissoes() {
   // Etapa 7.25 (01/10/2026, pedido do usuário): OP de lote (vários veículos) guarda em cada veículo o valor do LOTE inteiro — a base da comissão é o valor de UM veículo, como na
   // Comissão de Técnicos do RH (OpLotes.ts). Exemplo real: o lote 1560.2608 tem 16 veículos de R$ 46.636,32 e só o /15 foi faturado: a base é R$ 2.914,77, não os R$ 46.636,32.
   const divisorDe = (o: Livre) => divisorLote[baseOplDe(o.opl)] || 1;
-  const valorDe = (o: Livre) => o.valor_total != null ? Number(o.valor_total) / divisorDe(o) : o.valor_total;
+  // 10/12/2026 (decisão do Matheus): o frete cobrado do cliente soma no valor da OP, mas não entra na comissão do vendedor
+  const valorDe = (o: Livre) => { const v = valorSemFrete(o); return v != null ? v / divisorDe(o) : v; };
 
   // Calcular comissão por vendedor
   const comissoes = funcionarios.map((f): Livre => {
