@@ -40,6 +40,7 @@ import Linkify from './Linkify';
 import { CentroCustoSelect, fetchCentrosCusto } from './CentroCustoShared';
 import { AvisoSaldoCentro } from './CentroCustoUso';
 import { FormacoesDoPedidoDeCompra } from './FormacaoOrdensCompra';
+import { lerPagamentoDoPedido, oQueFazerComOPagamento, voltarPagamentoParaAguardar } from './PagamentoDaCompra';
 import { entregasPlanejadas, erroDasDatas, reabrirEntregasDoPedido, fornecedoresJaRecebidos, entregasDoPedido, abertasDoPedido, lerEntregas, chaveDaEntrega, marcarAvisoDaEntrega, registrarPosicaoDaEntrega } from './ComprasEntregas';
 import { mdiPaperclip, mdiTrashCanOutline, mdiUpload, mdiClose } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -264,6 +265,16 @@ export function ModalVoltarEtapa({ pedido, currentUser, onClose, onFeito }: { pe
       if (j.erro) { setSalvando(false); alert('Não foi possível conferir se algum fornecedor já foi recebido (' + j.erro + '). Nada foi alterado.'); return; }
       if (j.recebidos.length) { setSalvando(false); alert('Não dá para voltar esta compra: ' + j.recebidos.join(', ') + ' já foi recebido (o material entrou).\n\nReceba os demais fornecedores; se algo estiver errado, trate pelo Compras sem voltar a etapa.'); return; }
     }
+    // 10/12/2026 (PC-00274 recebido por engano; PagamentoDaCompra.ts): o pedido recebido que volta a "Comprado" devolve o pagamento ao fornecedor
+    // a "aguardando recebimento" no Financeiro (antes ficava liberado, e o Financeiro podia pagar o que voltou a esperar o material).
+    // Lido ANTES de mudar a etapa: leitura recusada não muda nada, e o pagamento já pago pede confirmação (ele fica como está).
+    let fazerComOPagamento: 'voltar' | 'ja_pago' | 'nada' = 'nada';
+    if (destino === 'Comprado' && de === 'Recebido') {
+      const lido = await lerPagamentoDoPedido(pedido.id);
+      if (lido.erro) { setSalvando(false); alert('Não foi possível conferir o pagamento desta compra no Financeiro (' + lido.erro + '). Nada foi alterado.'); return; }
+      fazerComOPagamento = oQueFazerComOPagamento(lido.pagamento);
+      if (fazerComOPagamento === 'ja_pago' && !await confirmar('O Financeiro já marcou esta compra como PAGA. Voltar para "Comprado" mesmo assim?\n\nO pagamento continua como pago: avise o Financeiro.')) { setSalvando(false); return; }
+    }
     const dados: Livre = {
       vencedora_id: pedido.vencedora_id, fornecedor: pedido.fornecedor, valor_compra: pedido.valor_compra,
       numero_oc: pedido.numero_oc, data_prevista_recebimento: pedido.data_prevista_recebimento,
@@ -295,7 +306,15 @@ export function ModalVoltarEtapa({ pedido, currentUser, onClose, onFeito }: { pe
       const reaberta = await reabrirEntregasDoPedido(pedido.id);
       if (reaberta.erro) alert('O pedido voltou para "Comprado", mas a entrega de cada fornecedor NÃO foi reaberta (' + reaberta.erro + '). Avise quem cuida do sistema.');
     }
-    await registrarHistorico(pedido.id, { tipo: 'retorno', de, para: destino, motivo: motivo.trim(), dados: { ...dados, refazer: refazer.trim(), reprocesso: upd.reprocessos } }, currentUser);
+    let situacaoDoPagamento: string | undefined;
+    if (fazerComOPagamento === 'voltar') {
+      const v = await voltarPagamentoParaAguardar(pedido.id);
+      if (v.erro || !v.voltou) {
+        situacaoDoPagamento = 'nao_voltou';
+        alert('Falha: o pedido voltou para "Comprado", mas o pagamento NÃO voltou a "aguardando recebimento" no Financeiro (' + (v.erro || 'o pagamento mudou enquanto isso') + '). Avise o Financeiro para não pagar esta compra.');
+      } else situacaoDoPagamento = 'voltou_a_aguardar';
+    } else if (fazerComOPagamento === 'ja_pago') situacaoDoPagamento = 'ja_pago';
+    await registrarHistorico(pedido.id, { tipo: 'retorno', de, para: destino, motivo: motivo.trim(), dados: { ...dados, refazer: refazer.trim(), reprocesso: upd.reprocessos, pagamento: situacaoDoPagamento } }, currentUser);
     await mencionarSolicitante(pedido, `A requisição ${pedido.numero_pedido} voltou de "${de}" para "${destino}" (reprocesso nº ${upd.reprocessos}). Motivo: ${motivo.trim()}. Será refeito: ${refazer.trim()}`, currentUser, 'reprocesso');
     setSalvando(false);
     onFeito?.();
@@ -304,6 +323,7 @@ export function ModalVoltarEtapa({ pedido, currentUser, onClose, onFeito }: { pe
   return (
     <Janela titulo={`Voltar para "${destino}"`} subtitulo="Isto conta como reprocesso. Nada é apagado: cotações, aprovações e valores ficam no histórico." onClose={onClose}>
       <ResumoPedido p={pedido} />
+      {pedido.status_compra === 'Recebido' && <Faixa tom="atencao">A entrega volta para a fila de recebimento da Logística e o pagamento ao fornecedor volta a "aguardando recebimento" no Financeiro.</Faixa>}
       <Rotulo>Por que está voltando? *</Rotulo>
       <Texto value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ex.: fornecedor não tem mais o item no preço cotado" autoFocus />
       <div className="acn-flx-esp" />
