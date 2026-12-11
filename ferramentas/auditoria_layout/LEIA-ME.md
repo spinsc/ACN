@@ -52,6 +52,20 @@ node saida_conjunta_medir.cjs celular        # ou só alguns (desktop-meia-tela 
 
 Cada parte vira uma foto e entra em `auditoria/saida_conjunta/<SAIDA>/<perfil>.json`, com os achados da auditoria e os extras do `crm_medir.cjs` (a função `EXTRAS` é lida de lá). Só as leituras de fora da tela (permissões, cadastros) vão ao banco real, com a conta ZZTESTE; uma rodada de quatro perfis é leve (um navegador por cena, um perfil de cada vez).
 
+## Aba Aguardando Recebimento (Logística) com dados inventados
+
+`recebimento_medir.cjs` (11/12/2026) mede a fila de recebimento e a janela de receber depois das melhorias da aba: a fila com e sem a coluna Valor, a nota lida sem pedido (a faixa e o "+ Novo Registro" já preenchido), a nota já recebida, e a janela de receber com a coluna de série (um pedido pequeno e outro de 9 itens com nomes compridos). Os pedidos, o cadastro de fornecedores, os comprovantes e a marca de série são inventados dentro do próprio script e toda gravação é bloqueada. Além dos extras do `crm_medir.cjs`, confere se a janela ou a tabela de conferência passa da borda, se o campo de série é pequeno demais e se algum botão sai da janela.
+
+```powershell
+$env:NODE_PATH = "<pasta>\node_modules"
+$env:BASE = "http://localhost:5173/ACN/"     # a porta do dev server DESTA pasta
+$env:SAIDA = "depois"                        # a pasta dentro de auditoria/recebimento/ (para comparar com "antes")
+node recebimento_medir.cjs                   # os 7 tamanhos
+node recebimento_medir.cjs celular tablet    # ou só alguns
+```
+
+Cada parte vira uma foto e entra em `auditoria/recebimento/<SAIDA>/<perfil>.json`. **Olhe as fotos:** a auditoria não viu o cabeçalho que passava por cima da linha de baixo nos cartões do celular; só a foto mostrou.
+
 ## Limites
 
 Usa os dados reais lidos do banco, sem gravar; tela que só mostra estado raro (erro, vazio, muitos itens) pode esconder achados. A conferência visual das fotos continua sendo necessária.

@@ -196,11 +196,11 @@ const camposDoRegistro = (page) => page.evaluate(() => {
     await esperarJanelaDeReceber(page);
     const col = await page.evaluate(() => {
       const ths = [...document.querySelectorAll('[data-conferencia-itens] th')].map(t => t.innerText.trim().toLowerCase());
-      const linhas = [...document.querySelectorAll('[data-conferencia-itens] tr[data-item-conferido]')].map(tr => ({ nome: tr.getAttribute('data-item-conferido'), campo: !!tr.querySelector('input.acn-rec-serie'), celula: tr.cells[ths.indexOf('número(s) de série')]?.innerText.trim() }));
+      const linhas = [...document.querySelectorAll('[data-conferencia-itens] tr[data-item-conferido]')].map(tr => ({ nome: tr.getAttribute('data-item-conferido'), campo: !!tr.querySelector('input.acn-rec-serie'), celula: tr.cells[ths.indexOf('série(s)')]?.innerText.trim() }));
       return { ths, linhas };
     });
-    confere('B5: a coluna "Número(s) de série" aparece e só o item marcado tem o campo (os outros mostram "—")',
-      col.ths.includes('número(s) de série') && col.linhas.find(l => l.nome === 'ZZ ROTEADOR')?.campo === true && col.linhas.filter(l => l.nome !== 'ZZ ROTEADOR').every(l => !l.campo && l.celula === '—'), JSON.stringify(col));
+    confere('B5: a coluna "Série(s)" aparece e só o item marcado tem o campo (os outros mostram "—")',
+      col.ths.includes('série(s)') && col.linhas.find(l => l.nome === 'ZZ ROTEADOR')?.campo === true && col.linhas.filter(l => l.nome !== 'ZZ ROTEADOR').every(l => !l.campo && l.celula === '—'), JSON.stringify(col));
     confere('B5: o campo geral passa a se chamar "Outros números de série"', /Outros números de série \(opcional\)/i.test(await textoDe(page, '.modal-box')));
     await digitarNoCampo(page, '.modal-box input[placeholder="Ex: 004821"]', '8800');
     await digitarNoCampo(page, '.modal-box input[aria-label="Números de série de ZZ ROTEADOR"]', 'A1, A2');

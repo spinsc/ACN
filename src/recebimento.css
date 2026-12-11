@@ -44,3 +44,13 @@ td.acn-rec-nf { font-family: monospace; white-space: nowrap; }
 /* 11/12/2026 (melhorias de baixa prioridade da aba): o número de série por item, na conferência da janela de receber */
 .acn-rec-serie { width: 100%; min-width: 120px; max-width: 220px; box-sizing: border-box; }
 .acn-rec-serie-aviso { margin-top: 2px; color: var(--acn-warn); font-size: 12px; }
+
+/* 11/12/2026 (auditoria de layout da aba, no celular): o botão de uma faixa passa para baixo do texto em vez de espremê-lo numa coluna estreita; os botões da barra e dos dias
+   têm a altura do campo ao lado; a ordem ocupa a linha inteira no celular (o texto da opção saía cortado) */
+.acn-rec-card .acn-faixa, [data-faixa-chave] .acn-faixa, .acn-rec-dia .acn-faixa { flex-wrap: wrap; }
+.acn-rec-card .acn-faixa-texto, [data-faixa-chave] .acn-faixa-texto, .acn-rec-dia .acn-faixa-texto { flex: 1 1 240px; }
+/* campo e botão da mesma linha têm a mesma altura em qualquer largura (o campo é 32 px no computador e 38 px abaixo de ~900 px; o botão pequeno é sempre 32): a linha estica os dois */
+.acn-rec-barra, .acn-rec-dias { align-items: stretch; }
+.acn-rec-barra > .acn-b.acn-b-p, .acn-rec-dias > .acn-b.acn-b-p { height: auto; }   /* o botão pequeno tem altura fixa (28 px) e não esticaria */
+.acn-rec-dias > .acn-fraco { align-self: center; }
+@media (max-width: 640px) { .acn-rec-ordem { flex: 1 1 100%; } }
