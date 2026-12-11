@@ -32,7 +32,11 @@ export type DadosDoRecebimento = {
   /** Por onde o recebimento foi registrado. */
   caminho: 'janela' | 'novo_registro';
   /** A conferência item a item (11/12/2026): cada item da entrega, o comprado e o que chegou. Só quando o pedido tem lista de itens. */
-  itens?: { posicao: number; nome: string; codigo: string | null; unidade: string | null; comprado: number; recebido: number | null }[];
+  itens?: { posicao: number; nome: string; codigo: string | null; unidade: string | null; comprado: number; recebido: number | null; ja_chegou?: number }[];
+  /** 11/12/2026 (recebimento parcial em lotes): este recebimento é um LOTE, o resto ainda vem. `falta` diz o que ainda falta; `loteId` é a linha de compras_recebimentos_parciais. */
+  parcial?: { falta: string; loteId: string | null } | null;
+  /** No recebimento final de uma entrega que teve lotes: o que os lotes já tinham trazido (a quantidade e a NF da linha já são a soma). */
+  lotesAnteriores?: string | null;
 };
 
 export type RegistroDoHistorico = {
@@ -73,19 +77,25 @@ export function registroDoRecebimento(d: DadosDoRecebimento): RegistroDoHistoric
   let tipo: RegistroDoHistorico['tipo'];
   let para: string;
   let motivo: string;
-  if (!d.confere) {
+  const lotes = String(d.lotesAnteriores || '').trim() ? ` Somando os lotes que já tinham chegado (${String(d.lotesAnteriores).trim()}).` : '';
+  if (d.parcial) {
+    tipo = 'recebimento';
+    para = 'Comprado';
+    const falta = String(d.parcial.falta || '').trim();
+    motivo = `Lote parcial recebido por ${quem}${detalhe}. O que chegou confere; o resto ainda vem${falta ? ` (falta: ${falta})` : ''}. A compra continua em Comprado.`;
+  } else if (!d.confere) {
     tipo = 'recebimento_divergencia';
     para = 'Comprado';
     const texto = String(d.divergencia || '').trim();
-    motivo = `Recebido por ${quem} com divergência${detalhe}.${texto ? ` Divergência: ${texto}.` : ''} A compra continua em Comprado até resolver.`;
+    motivo = `Recebido por ${quem} com divergência${detalhe}.${texto ? ` Divergência: ${texto}.` : ''} A compra continua em Comprado até resolver.${lotes}`;
   } else if (d.fechou) {
     tipo = 'avanco';
     para = 'Recebido';
-    motivo = `Recebido por ${quem}${detalhe}. Conferido.${d.varias ? ' Era o último fornecedor: todos foram recebidos.' : ''}`;
+    motivo = `Recebido por ${quem}${detalhe}. Conferido.${d.varias ? ' Era o último fornecedor: todos foram recebidos.' : ''}${lotes}`;
   } else {
     tipo = 'recebimento';
     para = 'Comprado';
-    motivo = `Recebido por ${quem}${detalhe}. Conferido.${faltam.length ? ` Ainda faltam: ${faltam.join(', ')}.` : ''} A compra continua em Comprado.`;
+    motivo = `Recebido por ${quem}${detalhe}. Conferido.${faltam.length ? ` Ainda faltam: ${faltam.join(', ')}.` : ''} A compra continua em Comprado.${lotes}`;
   }
   return {
     tipo, de: 'Comprado', para, motivo,
@@ -100,6 +110,8 @@ export function registroDoRecebimento(d: DadosDoRecebimento): RegistroDoHistoric
       faltam,
       caminho: d.caminho,
       ...(d.itens?.length ? { itens: d.itens } : {}),
+      ...(d.parcial ? { parcial: true, lote_id: d.parcial.loteId, falta: String(d.parcial.falta || '').trim() || null } : {}),
+      ...(String(d.lotesAnteriores || '').trim() ? { lotes_anteriores: String(d.lotesAnteriores).trim() } : {}),
     },
   };
 }

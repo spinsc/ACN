@@ -52,24 +52,31 @@ export function ConferenciaDeItens({ lista, conferencia, digitado, onDigitar, on
   onDigitar: (indice: number, texto: string) => void; onRestaurar: () => void; desligado?: boolean; erroUnidades?: string;
 }) {
   const esperadoTotal = lista.itens.reduce((s, i) => s + i.esperado, 0);
+  // 11/12/2026 (recebimento parcial): com lote anterior, o esperado de cada item é o que FALTA; a tabela mostra também o comprado e o que já chegou
+  const jaChegou = (i: ItemParaReceber) => Number((i as ItemParaReceber & { jaChegou?: number }).jaChegou) || 0;
+  const comprado = (i: ItemParaReceber) => Number((i as ItemParaReceber & { comprado?: number }).comprado ?? i.esperado);
+  const comLotes = lista.itens.some((i) => jaChegou(i) > 0);
   const mexido = lista.itens.some((i) => (digitado[i.indice] ?? '') !== quantidadeParaCampo(i.esperado));
   return (
     <div className="acn-quadro acn-rec-conf" data-conferencia-itens>
       <div className="acn-rec-conf-topo">
         <div className="acn-quadro-titulo">O que deve chegar — confira item a item</div>
-        {mexido && <Botao pequeno variante="discreto" icone={mdiRestore} onClick={onRestaurar} disabled={desligado}>Voltar ao comprado</Botao>}
+        {mexido && <Botao pequeno variante="discreto" icone={mdiRestore} onClick={onRestaurar} disabled={desligado}>{comLotes ? 'Voltar ao que falta' : 'Voltar ao comprado'}</Botao>}
       </div>
-      <div className="acn-ajuda">A quantidade comprada já vem preenchida: corrija só o que chegou diferente (0 se não chegou). O que não bater vira divergência para o Compras.</div>
+      <div className="acn-ajuda">{comLotes
+        ? 'Parte desta entrega já chegou em lote anterior: a coluna "Falta" é o que ainda devia chegar e já vem preenchida em "Chegou agora". Corrija só o que chegou diferente (0 se não chegou).'
+        : 'A quantidade comprada já vem preenchida: corrija só o que chegou diferente (0 se não chegou). O que não bater vira divergência para o Compras.'}</div>
       <AvisosDaLista lista={lista} />
       <div className="acn-rolagem">
         <table className="acn-tabela acn-densa acn-rec-tab">
-          <thead><tr><th>Código</th><th>Item</th><th>Comprado</th><th>Un</th><th>Chegou</th><th>Situação</th></tr></thead>
+          <thead><tr><th>Código</th><th>Item</th><th>Comprado</th>{comLotes && <><th>Já chegou</th><th>Falta</th></>}<th>Un</th><th>{comLotes ? 'Chegou agora' : 'Chegou'}</th><th>Situação</th></tr></thead>
           <tbody>
             {conferencia.linhas.map((l) => (
               <tr key={l.item.indice} className={l.diferenca !== 0 || l.invalido || l.vazio ? 'acn-linha-alerta' : undefined} data-item-conferido={l.item.nome}>
                 <td className="acn-fraco">{l.item.codigo || '—'}</td>
                 <td className="acn-texto-longo">{l.item.nome}{l.item.descricao && <div className="acn-fraco">{l.item.descricao}</div>}</td>
-                <td className="acn-num">{quantidadeBr(l.item.esperado)}</td>
+                <td className="acn-num">{quantidadeBr(comLotes ? comprado(l.item) : l.item.esperado)}</td>
+                {comLotes && <><td className="acn-num">{quantidadeBr(jaChegou(l.item))}</td><td className="acn-num acn-forte">{quantidadeBr(l.item.esperado)}</td></>}
                 <td>{l.item.unidade || <span className="acn-fraco">—</span>}</td>
                 <td>
                   <input className="acn-input acn-num acn-rec-qtd" inputMode="decimal" aria-label={`Quantidade que chegou de ${l.item.nome}`}
@@ -83,7 +90,7 @@ export function ConferenciaDeItens({ lista, conferencia, digitado, onDigitar, on
       </div>
       <div className="acn-rec-total" data-total-recebido>
         Total que chegou: <strong className="acn-num">{conferencia.total == null ? '—' : quantidadeBr(conferencia.total)}</strong>
-        <span className="acn-fraco"> de {quantidadeBr(esperadoTotal)} comprados{lista.itens.length > 1 ? ` em ${lista.itens.length} itens` : ''}</span>
+        <span className="acn-fraco"> de {quantidadeBr(esperadoTotal)} {comLotes ? 'que faltavam' : 'comprados'}{lista.itens.length > 1 ? ` em ${lista.itens.length} itens` : ''}</span>
       </div>
       {erroUnidades && <div className="acn-ajuda">Não foi possível ler a unidade dos itens no cadastro ({erroUnidades}). As quantidades valem do mesmo jeito.</div>}
     </div>

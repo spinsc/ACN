@@ -18,3 +18,13 @@ html body .modal-box.acn-modal-cadastro.acn-rec-jan { width: min(860px, 95vw); m
 .acn-rec-resumo { margin-top: 2px; font-size: 12px; }
 .acn-rec-para { margin-top: 2px; font-size: 12px; }
 .acn-rec-qtdun { white-space: nowrap; }
+
+/* 11/12/2026 (melhorias de alta prioridade da aba): a barra da fila (busca, chave da DANFE, filtros, ordem, imprimir) */
+.acn-rec-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.acn-rec-busca { flex: 1 1 320px; min-width: 0; box-sizing: border-box; }
+.acn-rec-ordem { flex: 0 1 260px; min-width: 0; box-sizing: border-box; }
+.acn-rec-barra .acn-chips { flex-basis: 100%; }
+
+/* as fotos escolhidas na janela de receber */
+.acn-rec-fotos { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.acn-rec-fotos li { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: 12px; overflow-wrap: anywhere; }

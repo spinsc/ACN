@@ -15,7 +15,7 @@ import { nomeDoPedido } from './NomeDoPedido';
 import { lerEntregas, entregasDoPedido, abertasDoPedido, chaveDaEntrega, itensComPosicao, esperadoDaEntrega, receberEntrega, atualizarPedidoAposRecebimento, dataBr, dataCurta, diaDe, lerEntregasDosPedidos, frasePorFornecedor } from './ComprasEntregas';
 import { hojeISO, diaISO, Botao, Abas, Chips, Selo, Faixa, type Familia } from './Interface';
 import Icone from './Icone';
-import { mdiPackageDown, mdiClipboardTextClockOutline, mdiChartBar, mdiTruckOutline, mdiTrayArrowDown, mdiCheck, mdiAlertOutline, mdiPlus, mdiEyeOutline, mdiFilePdfBox, mdiImagePlusOutline, mdiClose } from '@mdi/js';
+import { mdiPackageDown, mdiClipboardTextClockOutline, mdiChartBar, mdiTruckOutline, mdiTrayArrowDown, mdiCheck, mdiAlertOutline, mdiPlus, mdiEyeOutline, mdiFilePdfBox, mdiImagePlusOutline, mdiClose, mdiTruckDeliveryOutline, mdiPrinterOutline } from '@mdi/js';
 import QuadroRetornosDePatio from './RetornosDePatio';
 import ModalChegadaDeItens from './ChegadaDeItens';
 import FretesPanel from './FretesPanel';   // 02/12/2026: o painel de fretes (agora um quadro) saiu daqui para o próprio arquivo
@@ -29,7 +29,15 @@ import { avisoDoRecebimento, type Candidata } from './ComprasConferencia';
 import { CampoCep } from './CampoCep';
 import { CampoMoeda } from './CampoMoeda';
 import { useAbaNoEndereco } from './AbaNoEndereco';
-import { itensDaEntrega, conferir, divergenciaCompleta, textoDaDivergencia, fraseDaLinha, descricaoDoRecebido, itensParaOHistorico, erroDaConferencia, quantidadeBr, type ListaDaEntrega } from './RecebimentoItens';
+import { itensDaEntrega, conferir, descricaoDoRecebido, erroDaConferencia, quantidadeBr, textoDoItem, type ListaDaEntrega } from './RecebimentoItens';
+import { lerLotes, gravarLote, encerrarLotes, marcarChegadasDoLote, enviarFotosDoRecebimento, erroDasFotos, nomesDoCnpj } from './RecebimentoLotesDados';
+import { lotesDaEntrega, listaComFalta, totalDosLotes, totalComLotes, nfsJuntas, textoDosLotes, erroDoParcial, erroDoParcialSemItens, itensDoLote, recebidoPorPosicao,
+  fraseDaLinhaComLotes, textoDaDivergenciaComLotes, divergenciaCompletaComLotes, itensParaOHistoricoComLotes, resumoDosLotes, type Lote, type ItemComFalta } from './RecebimentoLotes';
+import { CampoFotosDoRecebimento, AvisoDosLotes, BarraDaFila, FaixaDaChave, folhaDaLinha } from './RecebimentoFilaTela';
+import { filtroDaFilaValido, ordemDaFilaValida, lerChaveDaNfe, pareceChaveErrada, linhasDaChave, passaNoFiltro, combinaComABusca, ordenarLinhas, contarFiltros, estaAtrasada, type DadosDaLinha } from './RecebimentoFila';
+import { imprimirListasDeConferencia } from './RecebimentoImpressao';
+import { useFiltroNoEndereco } from './FiltroNoEndereco';
+import { mostrarAviso } from './Feedback';
 import { lerUnidades, idsDosItens } from './RecebimentoItensDados';
 import { ConferenciaDeItens, AvisosDaLista, ModalVerPedido, ResumoDosItensNaLinha, quantidadeParaCampo, paraQuemE } from './RecebimentoItensTela';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -217,7 +225,7 @@ const VAZIO_RECEBIMENTO = {
 // arrastar um card para "Recebido" no kanban de Compras — o mesmo registro
 // (manifesto + fechamento + liberação do faturamento) nos dois caminhos.
 // `entrega` (opcional): o fornecedor da linha clicada na Logística; sem ela, e com mais de um fornecedor a receber, a janela pergunta qual (arrastar do Compras).
-export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaInicial, currentUser, onClose, onFeito }: { pedido: PedidoCompra; entrega?: Entrega | null; currentUser: UsuarioLogado; onClose: () => void; onFeito?: (r: ResultadoDoRecebimentoNaTela) => void | Promise<void> }) {
+export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaInicial, currentUser, onClose, onFeito, nfInicial }: { pedido: PedidoCompra; entrega?: Entrega | null; currentUser: UsuarioLogado; onClose: () => void; onFeito?: (r: ResultadoDoRecebimentoNaTela) => void | Promise<void>; nfInicial?: string | null }) {
   // O pedido que chega aqui pode ser uma linha PARCIAL de uma lista: a tela "Aguardando Recebimento" lia só
   // algumas colunas, sem o vínculo com o item de estoque e sem a quantidade comprada. Resultado (pedido PC-FU6DS9,
   // 29/09/2026): a janela abria com a quantidade PEDIDA (9) em vez da COMPRADA (10) e, ao confirmar, o crédito no
@@ -225,6 +233,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   // lê o pedido inteiro ao abrir e de novo ao confirmar, qualquer que seja quem a chamou.
   const [pedido, setPedido] = useState(pedidoRecebido);
   const tocouQtd = useRef(false);
+  const numOrNull = (v: unknown) => v === '' || v == null ? null : parseFloat(String(v).replace(',', '.'));
   // as entregas de cada fornecedor (compras_entregas): leitura recusada trava a confirmação, nunca vale como "sem entregas" (o pedido cairia como um fornecedor só)
   const [linhas, setLinhas] = useState<Livre[]>([]);
   const [erroEntregas, setErroEntregas] = useState('');
@@ -234,7 +243,8 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   // não com o que a requisição pediu — é o que se espera ver chegar. Pedido
   // antigo, sem quantidade_comprada, cai no pedido como antes (25/09/2026).
   const esperadoDoPedido = pedido?.quantidade_comprada ?? pedido?.quantidade;
-  const [form, setForm] = useState({ ...VAZIO_RECEBIMENTO, quantidade_recebida: esperadoDoPedido != null ? String(esperadoDoPedido) : '' });
+  // 11/12/2026: a chave da DANFE lida na fila já traz o número da NF
+  const [form, setForm] = useState({ ...VAZIO_RECEBIMENTO, numero_nf: nfInicial ? String(nfInicial) : '', quantidade_recebida: esperadoDoPedido != null ? String(esperadoDoPedido) : '' });
   const [salvando, setSalvando] = useState(false);
   // E7 (09/12/2026): a nota de entrada já guardada que quem recebe escolheu (opcional; sem escolha o número digitado é procurado sozinho depois)
   const [notaEscolhida, setNotaEscolhida] = useState<Candidata | null>(null);
@@ -244,20 +254,29 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   const [erroUnidades, setErroUnidades] = useState('');
   const [digitado, setDigitado] = useState<Record<number, string>>({});
   const marcouDivergenciaSozinha = useRef(false);
+  // 11/12/2026 (decisões do Matheus): "Chegou parte, o resto vem depois" grava um LOTE (o que chegou entra no estoque e no comprovante, sem divergência)
+  // e o próximo recebimento começa pelo que falta; as fotos são opcionais e obrigatórias na divergência por avaria ou item trocado.
+  // Leitura recusada dos lotes trava a confirmação: sem eles o recebimento pediria de novo o que já chegou e apagaria a NF dos lotes.
+  const [parcial, setParcial] = useState(false);
+  const [lotes, setLotes] = useState<Lote[]>([]);
+  const [erroLotes, setErroLotes] = useState('');
+  const [fotos, setFotos] = useState<File[]>([]);
 
   useEffect(() => {
     if (!pedidoRecebido?.id) return;
     let vivo = true;
     (async () => {
-      const [{ data }, ent] = await Promise.all([
+      const [{ data }, ent, lt] = await Promise.all([
         supabase.from('pcp_pedidos_compra').select('*').eq('id', pedidoRecebido.id).maybeSingle(),
         lerEntregas([pedidoRecebido.id]),
+        lerLotes([String(pedidoRecebido.id)]),
       ]);
       // a unidade só enfeita a lista: leitura recusada é dita na janela e não trava o recebimento
       const u = await lerUnidades(idsDosItens([data || pedidoRecebido]));
       if (!vivo) return;
       if (data) setPedido(data);
       if (ent.erro) setErroEntregas(ent.erro); else setLinhas(ent.linhas);
+      if (lt.erro) setErroLotes(lt.erro); else setLotes(lt.lotes);
       setUnidades(u.unidades); setErroUnidades(u.erro || '');
       setCarregou(true);
     })();
@@ -276,12 +295,25 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
 
   // os itens que devem chegar nesta entrega (só os do fornecedor escolhido; pedido de um fornecedor só = o pedido inteiro). Pedido sem lista de itens: um número só, como sempre foi.
   const lista: ListaDaEntrega = carregou && (!varias || escolhida) ? itensDaEntrega(pedido, escolhida, varias, unidades) : { itens: [], perdidas: [], semDivisao: false };
-  const usaItens = lista.itens.length > 0;
-  const conf = conferir(lista.itens, digitado);
+  // 11/12/2026 (recebimento parcial): os lotes que já chegaram desta entrega; com eles, o esperado de cada item é o que FALTA
+  const entregaDosLotes = escolhida || { cotacao_id: (pedido.vencedora_id as string | null | undefined) ?? null, fornecedor: String(pedido.fornecedor || '') };
+  const lotesDela: Lote[] = carregou && (!varias || escolhida) ? lotesDaEntrega(lotes, String(pedido.id), entregaDosLotes, varias) : [];
+  const listaAgora: ListaDaEntrega = { ...lista, itens: listaComFalta(lista.itens, lotesDela) };
+  const usaItens = listaAgora.itens.length > 0;
+  const conf = conferir(listaAgora.itens, digitado);
   const temDiferenca = usaItens && conf.diferentes.length > 0;
-  const preencherComOComprado = () => setDigitado(Object.fromEntries(lista.itens.map((i) => [i.indice, quantidadeParaCampo(i.esperado)])));
+  // pedido sem lista de itens: um número só, também descontado do que os lotes trouxeram
+  const esperadoAgora = esperado != null && esperado !== '' && lotesDela.length ? Math.max(0, (Math.round(Number(esperado) * 1000) - Math.round(totalDosLotes(lotesDela) * 1000)) / 1000) : esperado;
+  // avaria ou item trocado: divergência sem diferença de quantidade (a foto é obrigatória). Pedido sem lista: a diferença é a do número único.
+  const qtdUnica = numOrNull(form.quantidade_recebida);
+  const diferencaSemItens = !usaItens && esperadoAgora != null && esperadoAgora !== '' && qtdUnica != null && Number.isFinite(qtdUnica)
+    && Math.round(qtdUnica * 1000) !== Math.round(Number(esperadoAgora) * 1000);
+  const avaria = !form.confere && !parcial && !temDiferenca && !diferencaSemItens;
+  const erroDoLote = !parcial ? '' : usaItens ? erroDoParcial(conf)
+    : erroDoParcialSemItens(numOrNull(form.quantidade_recebida), esperadoAgora == null || esperadoAgora === '' ? null : Number(esperadoAgora));
+  const preencherComOComprado = () => setDigitado(Object.fromEntries(listaAgora.itens.map((i) => [i.indice, quantidadeParaCampo(i.esperado)])));
   // a lista muda quando o pedido termina de ser lido ou quando se escolhe outro fornecedor: volta ao comprado (a unidade chegar depois não apaga o que foi digitado)
-  const chaveDaLista = `${pedido?.id}|${escolhida ? chaveDaEntrega(escolhida) : ''}|${lista.itens.map((i) => `${i.indice}:${i.esperado}`).join(',')}`;
+  const chaveDaLista = `${pedido?.id}|${escolhida ? chaveDaEntrega(escolhida) : ''}|${listaAgora.itens.map((i) => `${i.indice}:${i.esperado}`).join(',')}`;
   useEffect(() => { preencherComOComprado(); }, [chaveDaLista]);
   // decidido com o Matheus em 11/12/2026: item que chega a menos, a mais ou não chega é divergência, como sempre foi; a janela a marca sozinha
   // (e desmarca, se tudo voltar a bater e ninguém tiver escolhido à mão). "Confere" continua possível, com pergunta antes de gravar.
@@ -293,8 +325,8 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   // só troca o número se a pessoa ainda não digitou nada
   useEffect(() => {
     if (!carregou || tocouQtd.current) return;
-    setForm(f => ({ ...f, quantidade_recebida: esperado != null && esperado !== '' && !(varias && Number(esperado) <= 0) ? String(esperado) : '' }));
-  }, [carregou, pedido?.id, esperado, varias, escolhida ? chaveDaEntrega(escolhida) : '']);
+    setForm(f => ({ ...f, quantidade_recebida: esperadoAgora != null && esperadoAgora !== '' && !(varias && Number(esperadoAgora) <= 0) ? String(esperadoAgora) : '' }));
+  }, [carregou, pedido?.id, esperadoAgora, varias, escolhida ? chaveDaEntrega(escolhida) : '']);
 
   // Mesmo padrão de notificarCriadorPedido (ComprasTab.tsx) / notificarCriadorFrete
   // (FretesPanel acima) — avisa quem fez a compra que a divergência precisa ser resolvida.
@@ -314,18 +346,133 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
     } catch (e) { console.warn('Falha ao notificar comprador:', e); }
   };
 
-  const numOrNull = (v: unknown) => v === '' || v == null ? null : parseFloat(String(v).replace(',', '.'));
+  // as fotos sobem ANTES de gravar: devolve os valores, ou null quando a pessoa desistiu (ou a foto obrigatória não subiu)
+  const subirFotos = async (): Promise<string[] | null> => {
+    if (!fotos.length) return [];
+    const r = await enviarFotosDoRecebimento(fotos);
+    if (r.falhas.length) {
+      if (avaria && !r.valores.length) { alert('Nenhuma foto foi enviada:\n\n' + r.falhas.join('\n') + '\n\nNa divergência por avaria a foto é obrigatória. Nada foi salvo; tente de novo.'); return null; }
+      if (!await confirmar('Estas fotos NÃO foram enviadas:\n\n' + r.falhas.join('\n') + '\n\nSalvar o recebimento mesmo assim, sem elas?')) return null;
+    }
+    return r.valores;
+  };
+
+  // Compra de reposição de estoque: o material entra no saldo pela quantidade REALMENTE recebida AGORA (o lote parcial ou o recebimento final;
+  // os lotes de antes já entraram). Devolve o texto para a pessoa, ou '' quando não se aplica.
+  const creditarNoEstoque = async (quantidadeAgora: number | null, alvoDoCredito: Entrega | null): Promise<string> => {
+    // lê o pedido de novo: o crédito depende do vínculo com o item, e uma linha parcial não o traz
+    const { data: pedidoInteiro } = await supabase.from('pcp_pedidos_compra').select('*').eq('id', pedido.id).maybeSingle();
+    const doEstoque = String((pedidoInteiro || pedido)?.vinculo_tipo || '').startsWith('estoque');
+    // com vários fornecedores a nota do extrato compara com o que ESTE fornecedor devia entregar, não com o pedido todo
+    const paraCredito = varias && alvoDoCredito ? { ...(pedidoInteiro || pedido), quantidade: esperadoDaEntrega(pedidoInteiro || pedido, alvoDoCredito) } : (pedidoInteiro || pedido);
+    const credito = await creditarCompraRecebida({ pedido: paraCredito, quantidade: quantidadeAgora, currentUser });
+    if (credito?.erro) return 'Recebimento registrado, mas não foi possível creditar o estoque: ' + credito.erro;
+    // antes isto passava em silêncio: a compra ficava Recebida e o estoque, sem a entrada
+    if (doEstoque && credito?.naoSeAplica) return 'Recebimento registrado, mas NADA entrou no estoque: ' + (credito.motivo || 'não foi possível identificar o item.') + ' Faça a entrada pela tela do Estoque.';
+    if (credito?.ok) {
+      const novo = `Estoque atualizado: entraram ${fmtQtd(quantidadeAgora)}, saldo agora ${fmtQtd(credito.saldo_depois)}.`;
+      const aindaFalta = credito.requisicao?.criada
+        ? `\n\nO saldo continua no mínimo, então uma nova reposição de ${fmtQtd(credito.requisicao.quantidade)} foi pedida ao Compras (${credito.requisicao.numero_pedido}).`
+        : '';
+      // 7.x do Estoque (15/10/2026): a reposição automática que não pôde ser aberta também é dita (antes só se dizia a que nasceu)
+      const semReposicao = avisosDaReposicao(credito).map(a => `\n\n⚠️ ${a}`).join('');
+      return novo + aindaFalta + semReposicao;
+    }
+    return '';
+  };
+
+  // E7: liga a nota escolhida a este fornecedor do pedido (nunca trava nem desfaz o recebimento; devolve o texto do aviso)
+  const ligarNotaEscolhida = async (cotacao: string | null, nomeDoFornecedor: string): Promise<string> => {
+    if (!notaEscolhida || !podeConferirNotasDoPedido(currentUser)) return '';
+    try {
+      const l = await ligarNotaAoPedido(pedido.id, cotacao, notaEscolhida.chave, currentUser, { numeroPedido: pedido.numero_pedido ?? null, fornecedor: nomeDoFornecedor, numeroNota: notaEscolhida.numero });
+      return l.ok ? [avisoDoRecebimento({ situacao: l.situacao, diferenca_pct: l.diferencaPct, tolerancia_pct: l.toleranciaPct, numero: notaEscolhida.numero }), ...l.avisos].filter(Boolean).join(' ')
+        : `Não foi possível ligar a nota ${notaEscolhida.numero ?? ''} ao pedido: ${l.erro} O recebimento foi registrado; ligue a nota depois, na visão "Pedidos" das Notas de entrada.`;
+    } catch (e) { console.warn('Falha ao ligar a nota de entrada ao pedido:', e); return ''; }
+  };
+
+  // lê de novo as entregas e os lotes antes de gravar: outra pessoa pode ter recebido este fornecedor, ou registrado outro lote, desde que a janela abriu
+  const conferirAntesDeGravar = async (nomeDoFornecedor: string): Promise<{ alvo: Entrega | null } | null> => {
+    const [fresco, ltFresco] = await Promise.all([lerEntregas([pedido.id]), lerLotes([String(pedido.id)])]);
+    if (fresco.erro || ltFresco.erro) { alert('Não foi possível conferir a entrega antes de gravar (' + (fresco.erro || ltFresco.erro) + '). Nada foi salvo.'); return null; }
+    const abertasAgora = abertasDoPedido(entregasDoPedido(pedido, fresco.linhas));
+    const alvo = varias ? abertasAgora.find((e) => escolhida && chaveDaEntrega(e) === chaveDaEntrega(escolhida)) : (abertasAgora[0] || null);
+    if (varias && !alvo) { alert(`O recebimento de ${nomeDoFornecedor} já foi registrado por outra pessoa. Atualize a tela. Nada foi salvo.`); return null; }
+    const idsAgora = lotesDaEntrega(ltFresco.lotes, String(pedido.id), alvo || entregaDosLotes, varias).map((l) => l.id).sort().join(',');
+    if (idsAgora !== lotesDela.map((l) => l.id).sort().join(',')) { alert('Outro lote desta entrega foi registrado enquanto a janela estava aberta. Nada foi salvo: feche a janela e abra de novo.'); return null; }
+    return { alvo: alvo || null };
+  };
+
+  // 11/12/2026: "Chegou parte, o resto vem depois" — grava o lote, o comprovante, o histórico, o estoque e a chegada para a Engenharia; a entrega e o pedido não mudam
+  const gravarLoteParcial = async () => {
+    if (erroDoLote) { alert(erroDoLote); return; }
+    setSalvando(true);
+    const nomeDoFornecedor = varias && escolhida ? escolhida.fornecedor : (pedido.fornecedor || 'Fornecedor');
+    const quantidadeDoLote = Number(usaItens ? conf.total : numOrNull(form.quantidade_recebida));
+    const nf = form.numero_nf.trim();
+    const conferido = await conferirAntesDeGravar(nomeDoFornecedor);
+    if (!conferido) { setSalvando(false); return; }
+    const fotosGravadas = await subirFotos();
+    if (fotosGravadas === null) { setSalvando(false); return; }
+    const cotacaoDoLote = String(conferido.alvo?.cotacao_id ?? escolhida?.cotacao_id ?? (!varias ? pedido.vencedora_id : null) ?? '') || null;
+    const g = await gravarLote({
+      pedido_id: String(pedido.id), cotacao_id: cotacaoDoLote, fornecedor: nomeDoFornecedor, numero_nf: nf, dia: form.data_recebimento_real,
+      itens: usaItens ? itensDoLote(conf) : [], quantidade: quantidadeDoLote, observacoes: form.observacoes.trim() || null, fotos: fotosGravadas,
+    }, currentUser);
+    if (g.erro || !g.lote) { alert('O lote NÃO foi registrado: ' + (g.erro || 'sem resposta do banco') + '. Nada foi salvo.'); setSalvando(false); return; }
+    const todos = [...lotesDela, g.lote];
+    // o que ainda falta, para o comprovante, o histórico e o aviso
+    const faltaTexto = usaItens
+      ? listaComFalta(lista.itens, todos).filter((i) => i.esperado > 0).map((i) => textoDoItem(i, i.esperado)).join('; ')
+      : esperado != null && esperado !== '' ? quantidadeBr(Math.max(0, (Math.round(Number(esperado) * 1000) - Math.round(totalDosLotes(todos) * 1000)) / 1000)) : '';
+    const avisos: string[] = [];
+    const { error: errManifesto } = await supabase.from('logistica_manifestos').insert([{
+      tipo: 'Recebimento', data: form.data_recebimento_real, remetente: nomeDoFornecedor, destinatario: 'ACN Sinal Verde', tipo_mercadoria: 'Materiais',
+      descricao: `Lote parcial: ${(usaItens ? itensDoLote(conf).map((i) => `${quantidadeBr(i.recebido)}× ${i.nome}`).join('; ') : pedido.descricao_material) || ''}`,
+      quantidade: quantidadeDoLote, nf_referencia: nf,
+      observacoes: [`Lote parcial: o resto ainda vem${faltaTexto ? ` (falta: ${faltaTexto})` : ''}.`, form.observacoes.trim()].filter(Boolean).join(' '),
+      pedido_compra_id: pedido.id, seriais: form.seriais.trim() || null, volume: numOrNull(form.volume), nf_conferida: true, fotos: fotosGravadas,
+      criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
+    }]);
+    if (errManifesto) avisos.push('O lote foi registrado, mas o comprovante (manifesto) não foi salvo: ' + errManifesto.message + '. Registre-o pelo "+ Novo Registro".');
+    const noHistorico = await registrarHistorico(pedido.id, registroDoRecebimento({
+      confere: true, fechou: false, fornecedor: nomeDoFornecedor, varias, faltam: [], numeroNf: nf, dia: form.data_recebimento_real, quantidade: quantidadeDoLote,
+      itens: usaItens ? itensParaOHistoricoComLotes(conf) : undefined, quemNome: currentUser?.nome || null, quemEmail: currentUser?.email || null, caminho: 'janela',
+      parcial: { falta: faltaTexto, loteId: g.lote.id },
+    }), currentUser);
+    if (!noHistorico) avisos.push('O lote foi registrado, mas NÃO entrou no histórico da requisição no Compras. Avise o Compras.');
+    // decisão do Matheus: o lote conta como "chegou" para a Engenharia (a mesma marcação da "Chegada de itens"; o banco libera e avisa)
+    const temLista = Array.isArray(pedido.itens) && pedido.itens.length > 0;
+    if (usaItens || !temLista) {
+      const chegou = usaItens ? recebidoPorPosicao(todos) : new Map([[0, totalDosLotes(todos)]]);
+      const { data: pedidoInteiro } = await supabase.from('pcp_pedidos_compra').select('*').eq('id', pedido.id).maybeSingle();
+      const erroCh = await marcarChegadasDoLote((pedidoInteiro || pedido) as PedidoCompra, chegou, currentUser);
+      if (erroCh) avisos.push('A Engenharia não foi avisada da chegada destes itens (' + erroCh + '). Marque pela "Chegada de itens".');
+    }
+    const doEstoque = await creditarNoEstoque(quantidadeDoLote, conferido.alvo);
+    if (doEstoque) avisos.push(doEstoque);
+    const daNota = await ligarNotaEscolhida(cotacaoDoLote, nomeDoFornecedor);
+    if (daNota) avisos.push(daNota);
+    setSalvando(false);
+    if (avisos.length) alert(avisos.join('\n\n'));
+    mostrarAviso(`Lote parcial de ${nomeDoFornecedor} registrado (NF ${nf}). A linha continua na fila com o que falta${faltaTexto ? `: ${faltaTexto}` : ''}.`, 'ok');
+    onFeito?.({ confere: true, fechou: false, fornecedor: nomeDoFornecedor, varias, faltam: [] });
+  };
 
   const confirmarRecebimento = async () => {
     if (!form.numero_nf.trim()) { alert('Informe o número da NF.'); return; }
     if (erroEntregas) { alert('Não foi possível ler o fornecedor de cada entrega (' + erroEntregas + '). Feche a janela e tente de novo.'); return; }
     if (varias && !escolhida) { alert('Escolha o fornecedor que está sendo recebido.'); return; }
+    if (erroLotes) { alert('Não foi possível ler os lotes que já chegaram desta entrega (' + erroLotes + '). Sem eles o recebimento somaria errado: feche a janela e tente de novo.'); return; }
+    const erroF = erroDasFotos(fotos); if (erroF) { alert(erroF); return; }
+    if (avaria && !fotos.length) { alert('Divergência por avaria ou item trocado: anexe pelo menos uma foto do que chegou.'); return; }
+    if (parcial) { await gravarLoteParcial(); return; }
     if (usaItens) { const falta = erroDaConferencia(conf); if (falta) { alert(falta); return; } }
     // com item que não bateu, a divergência já está escrita item a item; sem, a pessoa diz o que houve (avaria, item trocado)
     if (!form.confere && !temDiferenca && !form.observacoes.trim()) { alert('Descreva a divergência.'); return; }
     if (form.confere && temDiferenca) {
       const estoque = String(pedido.vinculo_tipo || '').startsWith('estoque');
-      const ok = await confirmar(`A quantidade não bate com o comprado:\n${conf.diferentes.map(fraseDaLinha).join('\n')}\n\nConfirmar como CONFERIDO mesmo assim? `
+      const ok = await confirmar(`A quantidade não bate com o comprado:\n${conf.diferentes.map(fraseDaLinhaComLotes).join('\n')}\n\nConfirmar como CONFERIDO mesmo assim? `
         + (estoque ? 'O estoque recebe o que chegou e, se o saldo continuar baixo, o sistema pede o restante sozinho.' : 'A entrega fecha com essa quantidade e o Compras não recebe pendência de divergência.'));
       if (!ok) return;
     }
@@ -334,15 +481,19 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
     const nomeDoFornecedor = varias && escolhida ? escolhida.fornecedor : (pedido.fornecedor || 'Fornecedor');
     // com a lista de itens, o total é a soma do que chegou de cada um (antes era um número só para o pedido inteiro)
     const quantidade = usaItens ? conf.total : numOrNull(form.quantidade_recebida);
+    // 11/12/2026 (recebimento parcial): com lotes antes, a entrega leva a SOMA (lotes + agora) e as NFs juntas; o estoque e o comprovante, só o de agora
+    const quantidadeTotal = lotesDela.length ? totalComLotes(lotesDela, quantidade) : quantidade;
+    const nfDaEntrega = lotesDela.length ? nfsJuntas(lotesDela, form.numero_nf.trim()) : form.numero_nf.trim();
     // o que vai para a entrega, para a pendência do Compras e para o histórico: o que não bateu item a item e, depois, o que a pessoa escreveu
-    const obs = temDiferenca ? divergenciaCompleta(conf, form.observacoes) : form.observacoes.trim();
+    const obs = temDiferenca ? divergenciaCompletaComLotes(conf, form.observacoes) : form.observacoes.trim();
+    const obsDaEntrega = [obs, lotesDela.length ? `Lotes anteriores: ${textoDosLotes(lotesDela)}` : ''].filter(Boolean).join(' — ');
 
-    // lê as entregas de novo: outra pessoa pode ter recebido este fornecedor desde que a janela abriu (nada é gravado antes desta conferência)
-    const fresco = await lerEntregas([pedido.id]);
-    if (fresco.erro) { alert('Não foi possível conferir o fornecedor antes de gravar (' + fresco.erro + '). Nada foi salvo.'); setSalvando(false); return; }
-    const abertasAgora = abertasDoPedido(entregasDoPedido(pedido, fresco.linhas));
-    const alvo = varias ? abertasAgora.find((e) => escolhida && chaveDaEntrega(e) === chaveDaEntrega(escolhida)) : (abertasAgora[0] || null);
-    if (varias && !alvo) { alert(`O recebimento de ${nomeDoFornecedor} já foi registrado por outra pessoa. Atualize a tela. Nada foi salvo.`); setSalvando(false); return; }
+    // lê as entregas e os lotes de novo (nada é gravado antes desta conferência)
+    const conferido = await conferirAntesDeGravar(nomeDoFornecedor);
+    if (!conferido) { setSalvando(false); return; }
+    const alvo = conferido.alvo;
+    const fotosGravadas = await subirFotos();
+    if (fotosGravadas === null) { setSalvando(false); return; }
 
     // Registra o recebimento como manifesto de Logística também — mesma tabela/
     // fluxo do "+ Novo Registro", garante que ele apareça no Histórico e possa
@@ -357,26 +508,32 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
       pedido_compra_id: pedido.id,
       seriais: form.seriais.trim() || null,
       volume: numOrNull(form.volume),
-      nf_conferida: form.confere,
+      nf_conferida: form.confere, fotos: fotosGravadas,
       criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
     }]);
     if (errManifesto) { alert('Erro ao registrar manifesto: ' + errManifesto.message); setSalvando(false); return; }
 
     // 17/11/2026 (E2): marca o recebimento DESTE fornecedor; quem diz se o pedido está completo é o banco, relido logo depois
     const res = await receberEntrega(pedido, alvo || { id: null, cotacao_id: pedido.vencedora_id || null, fornecedor: nomeDoFornecedor },
-      { confere: form.confere, numero_nf: form.numero_nf.trim(), data_recebimento_real: form.data_recebimento_real, quantidade_recebida: quantidade, observacoes: obs || null, user: currentUser });
+      { confere: form.confere, numero_nf: nfDaEntrega, data_recebimento_real: form.data_recebimento_real, quantidade_recebida: quantidadeTotal, observacoes: obsDaEntrega || null, user: currentUser });
     if (res.erro) {
       alert(`O comprovante (manifesto) foi salvo, mas o recebimento de ${nomeDoFornecedor} NÃO foi registrado no pedido: ${res.erro}. Não repita o recebimento; avise o Compras.`);
       setSalvando(false); onFeito?.({ confere: false, fechou: false, erro: true }); return;
     }
-    const atualizado = await atualizarPedidoAposRecebimento(pedido, res, obs || null);
+    const atualizado = await atualizarPedidoAposRecebimento(pedido, res, obsDaEntrega || null);
     if (atualizado.erro) { alert('Recebimento registrado, mas houve erro ao atualizar o pedido de compra: ' + atualizado.erro); setSalvando(false); return; }
+    // os lotes somados na entrega conferida nunca contam de novo; com divergência ficam abertos (a entrega também fica, e o próximo recebimento os soma de novo)
+    if (form.confere && lotesDela.length) {
+      const erroEnc = await encerrarLotes(lotesDela.map((l) => l.id), currentUser);
+      if (erroEnc) alert('O recebimento foi registrado, mas os lotes parciais desta entrega não foram encerrados (' + erroEnc + '). Avise o suporte: eles podem aparecer de novo na fila.');
+    }
 
     // 10/12/2026 (pedido do Matheus: quem recebeu tem de aparecer no histórico da requisição, para controle): a linha é escrita AQUI, e não por quem abriu a janela,
     // porque pela Logística (o caminho de todo dia) ninguém a escrevia; só o arrastar do Compras escrevia. Falha não desfaz o recebimento, mas é dita.
     const noHistorico = await registrarHistorico(pedido.id, registroDoRecebimento({
       confere: form.confere, fechou: res.fechouPedido, fornecedor: nomeDoFornecedor, varias, faltam: res.faltam,
-      numeroNf: form.numero_nf.trim(), dia: form.data_recebimento_real, quantidade, divergencia: form.confere ? null : obs, itens: usaItens ? itensParaOHistorico(conf) : undefined,
+      numeroNf: nfDaEntrega, dia: form.data_recebimento_real, quantidade: quantidadeTotal, divergencia: form.confere ? null : obs, itens: usaItens ? itensParaOHistoricoComLotes(conf) : undefined,
+      lotesAnteriores: lotesDela.length ? textoDosLotes(lotesDela) : null,
       quemNome: currentUser?.nome || null, quemEmail: currentUser?.email || null, caminho: 'janela',
     }), currentUser);
     if (!noHistorico) alert('O recebimento foi registrado, mas NÃO entrou no histórico da requisição no Compras (falha ao gravar o histórico). Avise o Compras de quem recebeu.');
@@ -387,9 +544,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
       const cotacao = alvo?.cotacao_id || (!varias ? pedido.vencedora_id : null) || null;
       try {
         if (notaEscolhida) {
-          const l = await ligarNotaAoPedido(pedido.id, cotacao, notaEscolhida.chave, currentUser, { numeroPedido: pedido.numero_pedido ?? null, fornecedor: nomeDoFornecedor, numeroNota: notaEscolhida.numero });
-          avisoDaNota = l.ok ? [avisoDoRecebimento({ situacao: l.situacao, diferenca_pct: l.diferencaPct, tolerancia_pct: l.toleranciaPct, numero: notaEscolhida.numero }), ...l.avisos].filter(Boolean).join(' ')
-            : `Não foi possível ligar a nota ${notaEscolhida.numero ?? ''} ao pedido: ${l.erro} O recebimento foi registrado; ligue a nota depois, na visão "Pedidos" das Notas de entrada.`;
+          avisoDaNota = await ligarNotaEscolhida(cotacao, nomeDoFornecedor);
         } else {
           const v = await ligarNotasSozinho([pedido.id]);
           if (v.ok && v.ligadas > 0) {
@@ -427,28 +582,8 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
     // NF conferida: com divergência o material pode não ser o que se pediu, e
     // aí o certo é o Almoxarifado contar a prateleira (24/09/2026).
     if (form.confere) {
-      // lê o pedido de novo: o crédito depende do vínculo com o item, e uma linha parcial não o traz
-      const { data: pedidoInteiro } = await supabase.from('pcp_pedidos_compra').select('*').eq('id', pedido.id).maybeSingle();
-      const doEstoque = String((pedidoInteiro || pedido)?.vinculo_tipo || '').startsWith('estoque');
-      // com vários fornecedores a nota do extrato compara com o que ESTE fornecedor devia entregar, não com o pedido todo
-      const paraCredito = varias && alvo ? { ...(pedidoInteiro || pedido), quantidade: esperadoDaEntrega(pedidoInteiro || pedido, alvo) } : (pedidoInteiro || pedido);
-      const credito = await creditarCompraRecebida({
-        pedido: paraCredito, quantidade, currentUser,
-      });
-      if (credito?.erro) {
-        alert('Recebimento registrado, mas não foi possível creditar o estoque: ' + credito.erro);
-      } else if (doEstoque && credito?.naoSeAplica) {
-        // antes isto passava em silêncio: a compra ficava Recebida e o estoque, sem a entrada
-        alert('Recebimento registrado, mas NADA entrou no estoque: ' + (credito.motivo || 'não foi possível identificar o item.') + ' Faça a entrada pela tela do Estoque.');
-      } else if (credito?.ok) {
-        const novo = `Estoque atualizado: entraram ${fmtQtd(quantidade)}, saldo agora ${fmtQtd(credito.saldo_depois)}.`;
-        const aindaFalta = credito.requisicao?.criada
-          ? `\n\nO saldo continua no mínimo, então uma nova reposição de ${fmtQtd(credito.requisicao.quantidade)} foi pedida ao Compras (${credito.requisicao.numero_pedido}).`
-          : '';
-        // 7.x do Estoque (15/10/2026): a reposição automática que não pôde ser aberta também é dita (antes só se dizia a que nasceu)
-        const semReposicao = avisosDaReposicao(credito).map(a => `\n\n⚠️ ${a}`).join('');
-        alert(novo + aindaFalta + semReposicao);
-      }
+      const doEstoque = await creditarNoEstoque(quantidade, alvo);
+      if (doEstoque) alert(doEstoque);
     }
 
     if (avisoDaNota) alert(avisoDaNota);
@@ -471,6 +606,9 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
         </p>
         {erroEntregas && (
           <Faixa tom="erro">Não foi possível ler o fornecedor de cada entrega ({erroEntregas}). Sem isso o recebimento não pode ser gravado: feche a janela e tente de novo.</Faixa>
+        )}
+        {erroLotes && (
+          <Faixa tom="erro">Não foi possível ler os lotes que já chegaram desta entrega ({erroLotes}). Sem eles o recebimento pediria de novo o que já chegou: feche a janela e tente de novo.</Faixa>
         )}
         {!carregou && <div className="acn-ajuda">Carregando as entregas do pedido…</div>}
         {/* 17/11/2026 (E2): vários fornecedores — cada um é recebido separado, com a sua NF, o seu dia e a sua quantidade */}
@@ -520,8 +658,9 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
               onChange={e => setForm(f => ({ ...f, data_recebimento_real: e.target.value }))} />
           </div>
         </div>
+        <AvisoDosLotes lotes={lotesDela} />
         {usaItens && (
-          <ConferenciaDeItens lista={lista} conferencia={conf} digitado={digitado} desligado={salvando} erroUnidades={erroUnidades}
+          <ConferenciaDeItens lista={listaAgora} conferencia={conf} digitado={digitado} desligado={salvando} erroUnidades={erroUnidades}
             onDigitar={(indice, texto) => setDigitado((d) => ({ ...d, [indice]: texto }))} onRestaurar={preencherComOComprado} />
         )}
         {!usaItens && carregou && (!varias || escolhida) && <AvisosDaLista lista={lista} />}
@@ -545,19 +684,29 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
             placeholder="Ex: SN12345, SN12346..."
             onChange={e => setForm(f => ({ ...f, seriais: e.target.value }))} />
         </div>
+        <CampoFotosDoRecebimento fotos={fotos} onMudar={setFotos} obrigatoria={avaria} desligado={salvando} />
 
-        <Chips rotulo="Conferência do recebimento" ativo={form.confere ? 'confere' : 'diverge'}
-          onChange={id => { marcouDivergenciaSozinha.current = false; setForm(f => ({ ...f, confere: id === 'confere' })); }}
+        <Chips rotulo="Conferência do recebimento" ativo={parcial ? 'parcial' : form.confere ? 'confere' : 'diverge'}
+          onChange={id => { marcouDivergenciaSozinha.current = false; setParcial(id === 'parcial'); setForm(f => ({ ...f, confere: id === 'confere' })); }}
           itens={[
             { id: 'confere', rotulo: 'Confere com o pedido', icone: mdiCheck },
+            { id: 'parcial', rotulo: 'Chegou parte, o resto vem depois', icone: mdiTruckDeliveryOutline },
             { id: 'diverge', rotulo: 'Tem divergência', icone: mdiAlertOutline },
           ]} />
         {form.confere && temDiferenca && (
-          <Faixa tom="erro">A quantidade não bate com o comprado em {conf.diferentes.length} {conf.diferentes.length === 1 ? 'item' : 'itens'}: {textoDaDivergencia(conf)}. Com "Confere", a entrega fecha assim mesmo (a janela pergunta antes de gravar).</Faixa>
+          <Faixa tom="erro">A quantidade não bate com o comprado em {conf.diferentes.length} {conf.diferentes.length === 1 ? 'item' : 'itens'}: {textoDaDivergenciaComLotes(conf)}. Com "Confere", a entrega fecha assim mesmo (a janela pergunta antes de gravar). Se o resto ainda vem, escolha "Chegou parte, o resto vem depois".</Faixa>
         )}
-        {!form.confere && (
+        {parcial && (
+          <div className="acn-modal-campo" data-parcial>
+            {erroDoLote && <Faixa tom="erro"><span data-erro-lote>{erroDoLote}</span></Faixa>}
+            <textarea className="acn-input" rows={2} value={form.observacoes} onChange={e => setForm(f => ({ ...f, observacoes: e.target.value }))}
+              placeholder="Observações do lote (opcional)" aria-label="Observações do lote" />
+            <Faixa tom="atencao">O que chegou entra agora como um lote: no estoque (reposição), no comprovante e no histórico, sem pendência de divergência para o Compras. A linha continua na fila com o que falta, e {varias ? 'este fornecedor só é dado como recebido' : 'o pedido só vira "Recebido"'} quando o último lote chegar.</Faixa>
+          </div>
+        )}
+        {!form.confere && !parcial && (
           <div className="acn-modal-campo">
-            {temDiferenca && <Faixa tom="erro"><span data-divergencia-automatica>O que não bateu: {textoDaDivergencia(conf)}</span></Faixa>}
+            {temDiferenca && <Faixa tom="erro"><span data-divergencia-automatica>O que não bateu: {textoDaDivergenciaComLotes(conf)}</span>{conf.diferentes.some((d) => d.diferenca < 0) ? ' Se o resto ainda vem, escolha "Chegou parte, o resto vem depois" em vez da divergência.' : ''}</Faixa>}
             <textarea className="acn-input" rows={2}
               value={form.observacoes} onChange={e => setForm(f => ({ ...f, observacoes: e.target.value }))}
               placeholder={temDiferenca ? 'Mais alguma coisa? (opcional: avaria, item trocado...)' : 'Descreva a divergência (qtd errada, item trocado, avaria...)'} />
@@ -570,9 +719,9 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
         )}
 
         <div className="acn-modal-acoes">
-          <Botao className="cresce" variante={form.confere ? 'primario' : 'perigo'} icone={form.confere ? mdiCheck : mdiAlertOutline}
-            onClick={confirmarRecebimento} disabled={salvando || !carregou || !!erroEntregas || (varias && !escolhida)}>
-            {salvando ? 'Salvando...' : form.confere ? 'Confirmar Recebimento' : 'Registrar Divergência'}
+          <Botao className="cresce" variante={form.confere || parcial ? 'primario' : 'perigo'} icone={parcial ? mdiTruckDeliveryOutline : form.confere ? mdiCheck : mdiAlertOutline}
+            onClick={confirmarRecebimento} disabled={salvando || !carregou || !!erroEntregas || !!erroLotes || (varias && !escolhida)}>
+            {salvando ? 'Salvando...' : parcial ? 'Registrar lote parcial' : form.confere ? 'Confirmar Recebimento' : 'Registrar Divergência'}
           </Botao>
           <Botao variante="secundario" onClick={() => onClose()} disabled={salvando}>Cancelar</Botao>
         </div>
@@ -587,27 +736,41 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
   const [linhasEntregas, setLinhasEntregas] = useState<Livre[]>([]);
   const [erroEntregas, setErroEntregas] = useState('');
   const [loading, setLoading] = useState(false);
-  const [modalReceber, setModalReceber] = useState<{ pedido: PedidoCompra; entrega?: Entrega | null } | null>(null);   // { pedido, entrega }
+  // `nf`: o número lido da chave da DANFE, que a janela de receber já traz preenchido
+  const [modalReceber, setModalReceber] = useState<{ pedido: PedidoCompra; entrega?: Entrega | null; nf?: string | null } | null>(null);
   const [modalChegada, setModalChegada] = useState<Livre | null>(null);   // chegada de UM item da OC: o desenvolvimento da Engenharia que espera o item é liberado e avisado (28/10/2026)
   const [esperas, setEsperas] = useState<Map<string, Livre[]>>(new Map());
   // 11/12/2026 (pedido do Matheus: "resumo insuficiente do que está chegando"): a linha mostra os itens daquela entrega, com a unidade do cadastro, e "Ver pedido" abre o pedido inteiro
   const [unidades, setUnidades] = useState<Map<string, string>>(new Map());
   const [modalVer, setModalVer] = useState<{ pedido: PedidoCompra; entrega: Entrega | null } | null>(null);
+  // 11/12/2026 (melhorias de alta prioridade da aba): os lotes parciais que já chegaram, a busca (que também lê a chave da DANFE), o filtro e a ordem.
+  // O filtro e a ordem moram no endereço (#/logistica/recebimento?fila=atrasadas&ordem=fornecedor); a busca não, porque a chave lida é de uma nota só.
+  const [lotes, setLotes] = useState<Lote[]>([]);
+  const [erroLotes, setErroLotes] = useState('');
+  const [busca, setBusca] = useState('');
+  const [filtro, setFiltro] = useFiltroNoEndereco({ tela: 'logistica', aba: 'recebimento', chave: 'fila', padrao: 'todas', validar: filtroDaFilaValido });
+  const [ordem, setOrdem] = useFiltroNoEndereco({ tela: 'logistica', aba: 'recebimento', chave: 'ordem', padrao: 'previsao', validar: ordemDaFilaValida });
+  const [doCnpj, setDoCnpj] = useState<{ cnpj: string; nomes: string[]; erro: string; lendo: boolean } | null>(null);
 
   const fetchAll = async () => {
     setLoading(true);
     const { data } = await supabase.from('pcp_pedidos_compra')
       // vinculo_* e quantidade_comprada TÊM de vir: sem eles a janela de recebimento não sabe que é reposição de
       // estoque e não credita nada (pedido PC-FU6DS9, 29/09/2026). itens, vencedoras e as colunas do recebimento vêm para montar a entrega de cada fornecedor.
-      .select('id, numero_pedido, numero_oc, descricao_material, fornecedor, quantidade, quantidade_comprada, valor_compra, data_prevista_recebimento, opl, criado_por, criado_por_nome, vinculo_tipo, vinculo_id, vinculo_descricao, forma_recebimento, coletado_em, coletado_por_nome, status_compra, itens, vencedoras, vencedora_id, tem_divergencia, numero_nf, data_recebimento_real, quantidade_recebida, alerta_entrega_mencionado_em')
+      // codigo_antigo, data_criacao e comprador_nome (11/12/2026): a busca, a ordem "mais recente" e a folha de conferência
+      .select('id, numero_pedido, numero_oc, codigo_antigo, data_criacao, comprador_nome, descricao_material, fornecedor, quantidade, quantidade_comprada, valor_compra, data_prevista_recebimento, opl, criado_por, criado_por_nome, vinculo_tipo, vinculo_id, vinculo_descricao, forma_recebimento, coletado_em, coletado_por_nome, status_compra, itens, vencedoras, vencedora_id, tem_divergencia, numero_nf, data_recebimento_real, quantidade_recebida, alerta_entrega_mencionado_em')
       .eq('status_compra', 'Comprado')
       // coleta marcada e ainda não feita não é recebimento: o Compras busca a mercadoria e registra a coleta (20/10/2026)
       .or('forma_recebimento.is.null,forma_recebimento.eq.envio,coletado_em.not.is.null')
       .order('data_prevista_recebimento', { ascending: true, nullsFirst: false });
     const comValor = await anexarValoresDosPedidos(data || []);   // V3b (24/11/2026): o valor da compra mora em `pcp_pedidos_compra_valores`; sem direito, vem nulo
     setPedidos(comValor.pedidos);
-    const ent = await lerEntregas((data || []).map((p) => p.id));
+    const ids = (data || []).map((p) => p.id);
+    const ent = await lerEntregas(ids);
     setErroEntregas(ent.erro || ''); setLinhasEntregas(ent.linhas);
+    // leitura recusada dos lotes é dita em vermelho: a linha apareceria como se nada tivesse chegado (a janela de receber confere de novo antes de gravar)
+    const lt = await lerLotes(ids.map(String));
+    setErroLotes(lt.erro); setLotes(lt.lotes);
     // leitura recusada aqui só tira o selo "Engenharia espera": a lista de recebimento segue igual
     const e = await lerDemandasQueEsperam();
     setEsperas(e.mapa);
@@ -619,23 +782,69 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
 
   useEffect(() => { fetchAll(); }, []);
 
-  const abrirReceber = (p: PedidoCompra, entrega: Entrega | null) => setModalReceber({ pedido: p, entrega });
+  // a chave da DANFE no campo de busca: o fornecedor é achado pelo CNPJ no cadastro do Compras
+  const chaveLida = lerChaveDaNfe(busca);
+  const cnpjLido = chaveLida?.cnpj || '';
+  useEffect(() => {
+    if (!cnpjLido) { setDoCnpj(null); return; }
+    let vivo = true;
+    setDoCnpj({ cnpj: cnpjLido, nomes: [], erro: '', lendo: true });
+    nomesDoCnpj(cnpjLido).then((r) => { if (vivo) setDoCnpj({ cnpj: cnpjLido, nomes: r.nomes, erro: r.erro, lendo: false }); });
+    return () => { vivo = false; };
+  }, [cnpjLido]);
 
   // R7 (13/10/2026): na tela, o valor respeita a marca "ver valores" (desligada = ***)
   const fmt = (v: number | null | undefined) => v != null ? (podeVerValores(currentUser) ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v) : '***') : '—';
   const fmtDt = (d: string | null | undefined) => d ? new Date(d.slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
-  // mercadoria coletada pelo Compras já está aqui: não está "atrasada", espera a conferência
-  const atrasado = (p: PedidoCompra, e: Entrega | null) => { const dia = diaDe(e?.data_prevista ?? p.data_prevista_recebimento); return !p.coletado_em && !!dia && dia < hojeISO(); };
+  const hoje = hojeISO();
 
   // uma linha por fornecedor a receber (pedido de um fornecedor só = uma linha, como sempre foi). Pedido "Comprado" sem entrega aberta (estado de antes da E2) volta como linha do pedido.
-  const linhasDaLista = pedidos.flatMap((p): { p: PedidoCompra; e: Entrega | null; chave: string; varias: boolean; recebidas: Entrega[] }[] => {
+  type LinhaDaFila = { p: PedidoCompra; e: Entrega | null; chave: string; varias: boolean; recebidas: Entrega[]; lista: ListaDaEntrega; lotesDela: Lote[]; itensFalta: ItemComFalta[]; dados: DadosDaLinha };
+  const linhasDaLista: LinhaDaFila[] = pedidos.flatMap((p) => {
     const todas = entregasDoPedido(p, linhasEntregas);
     const abertas = abertasDoPedido(todas);
     const recebidas = todas.filter((e) => e.situacao === 'recebida');
-    if (!abertas.length) return [{ p, e: null, chave: String(p.id), varias: false, recebidas }];
-    return abertas.map((e) => ({ p, e, chave: `${p.id}:${chaveDaEntrega(e)}`, varias: todas.length > 1, recebidas }));
+    const bases: { e: Entrega | null; chave: string; varias: boolean }[] = !abertas.length
+      ? [{ e: null, chave: String(p.id), varias: false }]
+      : abertas.map((e) => ({ e, chave: `${p.id}:${chaveDaEntrega(e)}`, varias: todas.length > 1 }));
+    return bases.map(({ e, chave, varias }) => {
+      // só os itens do fornecedor desta linha (pedido de um fornecedor só = o pedido inteiro), com a quantidade comprada e a unidade
+      const lista = itensDaEntrega(p, e, varias, unidades);
+      const lotesDela = lotesDaEntrega(lotes, String(p.id), e || { cotacao_id: (p.vencedora_id as string | null | undefined) ?? null, fornecedor: String(p.fornecedor || '') }, varias);
+      const itensFalta = listaComFalta(lista.itens, lotesDela);
+      const dados: DadosDaLinha = {
+        pedidoId: String(p.id), cotacaoId: e?.cotacao_id ? String(e.cotacao_id) : p.vencedora_id ? String(p.vencedora_id) : null,
+        numeroPedido: String(p.numero_pedido || ''), numeroOc: String(p.numero_oc || ''), codigoAntigo: String(p.codigo_antigo || ''),
+        fornecedor: varias && e ? e.fornecedor : String(p.fornecedor || ''), nome: nomeDoPedido(p) || '', itens: lista.itens.map((i) => i.nome), para: paraQuemE(p) || '',
+        previsao: diaDe(e?.data_prevista ?? p.data_prevista_recebimento) || null, coletada: !!p.coletado_em,
+        divergencia: e?.situacao === 'divergencia' || (!varias && !!p.tem_divergencia), parcial: lotesDela.length > 0, criadoEm: p.data_criacao ? String(p.data_criacao) : null,
+      };
+      return { p, e, chave, varias, recebidas, lista, lotesDela, itensFalta, dados };
+    });
   });
+
+  // com a chave lida, a fila mostra as entregas do fornecedor dela (filtro e texto ficam de lado); sem chave, o filtro e a busca de texto
+  const chaveErrada = !chaveLida && pareceChaveErrada(busca);
+  const porChave = chaveLida && doCnpj && !doCnpj.lendo && !doCnpj.erro ? linhasDaChave(linhasDaLista, (l) => l.dados, doCnpj.nomes) : null;
+  const filtradas = chaveLida ? (porChave || [])
+    : linhasDaLista.filter((l) => passaNoFiltro(l.dados, filtro, hoje) && (chaveErrada || combinaComABusca(l.dados, busca)));
+  const visiveis = ordenarLinhas(filtradas, ordem, (l) => l.dados);
+  const contagem = contarFiltros(linhasDaLista.map((l) => l.dados), hoje);
+  const nfDaChave = chaveLida ? String(chaveLida.numero) : null;
+  const abrirReceber = (p: PedidoCompra, entrega: Entrega | null) => setModalReceber({ pedido: p, entrega, nf: nfDaChave });
+  // o leitor de código de barras termina com Enter: uma entrega só do fornecedor da nota = abre o recebimento com a NF preenchida
+  const aoEnter = () => { if (chaveLida && porChave?.length === 1 && !erroEntregas) abrirReceber(porChave[0].p, porChave[0].e); };
+
   const valorDaEntrega = (p: PedidoCompra, e: Entrega | null) => (p.vencedoras || []).find((v: Livre) => String(v.cotacao_id) === String(e?.cotacao_id))?.valor;
+  // pedido sem lista de itens: um número só (o do fornecedor, ou o do pedido), descontado do que os lotes trouxeram
+  const quantidadeSemItens = (l: LinhaDaFila): number | null => {
+    const esperado = Number(l.varias && l.e ? esperadoDaEntrega(l.p, l.e) : (l.p.quantidade_comprada ?? l.p.quantidade));
+    return Number.isFinite(esperado) && esperado > 0 ? Math.max(0, (Math.round(esperado * 1000) - Math.round(totalDosLotes(l.lotesDela) * 1000)) / 1000) : null;
+  };
+  const imprimir = (ls: LinhaDaFila[]) => {
+    const folhas = ls.map((l) => folhaDaLinha(l.p, l.dados.fornecedor, l.dados.previsao, l.dados.para, l.lista, l.itensFalta, l.lotesDela, quantidadeSemItens(l)));
+    if (!imprimirListasDeConferencia(folhas)) alert('O navegador bloqueou a janela de impressão. Permita janelas deste site e tente de novo.');
+  };
 
   return (
     <div className="sec-card">
@@ -646,30 +855,54 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
             Não foi possível ler o fornecedor de cada entrega ({erroEntregas}). Sem isso o recebimento fica desligado, para não gravar o fornecedor errado.
           </Faixa>
         )}
+        {erroLotes && (
+          <Faixa tom="erro" acao={<Botao pequeno onClick={fetchAll}>Tentar de novo</Botao>}>
+            Não foi possível ler os lotes parciais que já chegaram ({erroLotes}). As linhas aparecem como se nada tivesse chegado; a janela de receber confere de novo antes de gravar.
+          </Faixa>
+        )}
+        {!loading && pedidos.length > 0 && (
+          <BarraDaFila busca={busca} onBusca={setBusca} onEnter={aoEnter} filtro={filtro} onFiltro={setFiltro} contagem={contagem}
+            ordem={ordem} onOrdem={setOrdem} visiveis={visiveis.length} onImprimir={() => imprimir(visiveis)} />
+        )}
+        {chaveLida && doCnpj && (
+          <FaixaDaChave chave={chaveLida} lendo={doCnpj.lendo} erro={doCnpj.erro} achadas={porChave?.length || 0}
+            onReceber={porChave?.length === 1 && !erroEntregas ? aoEnter : undefined} />
+        )}
+        {chaveErrada && (
+          <div data-faixa-chave="errada">
+            <Faixa tom="erro">Isto parece a chave da DANFE, mas ela não confere (são 44 números, e o último confere os outros). Leia o código de barras de novo ou digite a chave inteira.</Faixa>
+          </div>
+        )}
         {loading ? <div className="acn-empty">Carregando...</div> : pedidos.length === 0 ? (
           <div className="acn-empty">Nenhum pedido comprado aguardando recebimento.</div>
+        ) : !visiveis.length ? (
+          chaveLida ? null : <div className="acn-empty" data-fila-vazia>Nenhuma entrega {busca.trim() ? 'com esta busca' : 'neste filtro'}.</div>
         ) : (
           <table className="acn-tabela">
             <thead><tr><th>Pedido / OC</th><th>O que deve chegar</th><th>Fornecedor</th><th>Qtd</th><th>Valor</th><th>Previsão</th><th>Ação</th></tr></thead>
             <tbody>
-              {linhasDaLista.map(({ p, e, chave, varias, recebidas }) => {
-                // só os itens do fornecedor desta linha (pedido de um fornecedor só = o pedido inteiro), com a quantidade comprada e a unidade
-                const lista = itensDaEntrega(p, e, varias, unidades);
-                const para = paraQuemE(p);
-                const atr = atrasado(p, e);
+              {visiveis.map((l) => {
+                const { p, e, chave, varias, recebidas, lista, lotesDela, itensFalta, dados } = l;
+                const atr = estaAtrasada(dados, hoje);
+                // com lote parcial, a linha mostra o que FALTA chegar
+                const aMostrar = lotesDela.length ? itensFalta.filter((i) => i.esperado > 0) : lista.itens;
+                const semItens = quantidadeSemItens(l);
                 return (
                 <tr key={chave} className={atr ? 'acn-linha-alerta' : undefined} data-recebimento-pedido={p.numero_pedido} data-recebimento-fornecedor={varias ? e!.fornecedor : undefined}>
                   <td>{p.numero_pedido || '—'}{p.numero_oc ? <div className="acn-fraco">{p.numero_oc}</div> : null}
-                    {para && <div className="acn-fraco acn-rec-para" data-para-quem>Para: {para}</div>}
+                    {dados.para && <div className="acn-fraco acn-rec-para" data-para-quem>Para: {dados.para}</div>}
                     {varias && recebidas.length > 0 && <div className="acn-fraco">Já recebidos: {recebidas.map((r) => `${r.fornecedor}${r.data_recebimento_real ? ` (${dataCurta(r.data_recebimento_real)})` : ''}`).join(' · ')}</div>}
                   </td>
-                  <td className="acn-texto-longo">{nomeDoPedido(p) || '—'}<ResumoDosItensNaLinha itens={lista.itens} />
+                  <td className="acn-texto-longo">{nomeDoPedido(p) || '—'}
+                    {lotesDela.length > 0 && <div data-selo-parcial><Selo familia="atencao" ponto={false} title={resumoDosLotes(lotesDela)}>Parcial: {resumoDosLotes(lotesDela)}</Selo></div>}
+                    {lotesDela.length > 0 && aMostrar.length > 0 && <div className="acn-fraco acn-rec-resumo">Falta:</div>}
+                    <ResumoDosItensNaLinha itens={aMostrar} />
                     {lista.perdidas.length > 0 && <div><Selo familia="erro" ponto={false} title="A entrega aponta itens que não estão mais na lista do pedido: abra o pedido">Itens fora da lista do pedido</Selo></div>}{(esperas.get(String(p.id)) || []).length > 0 && <div><Selo familia="atencao" ponto={false} title={(esperas.get(String(p.id)) || []).map((x) => `${x.demanda.titulo} — espera: ${x.item.nome}`).join(' | ')}>Engenharia espera item desta compra</Selo></div>}</td>
-                  <td>{varias ? e!.fornecedor : (p.fornecedor || '—')}</td>
-                  <td className="acn-num">{lista.itens.length === 1 ? `${quantidadeBr(lista.itens[0].esperado)}${lista.itens[0].unidade ? ` ${lista.itens[0].unidade}` : ''}` : lista.itens.length > 1 ? `${lista.itens.length} itens` : varias ? (esperadoDaEntrega(p, e!) || '—') : (p.quantidade ?? '—')}</td>
+                  <td>{dados.fornecedor || '—'}</td>
+                  <td className="acn-num">{aMostrar.length === 1 ? `${quantidadeBr(aMostrar[0].esperado)}${aMostrar[0].unidade ? ` ${aMostrar[0].unidade}` : ''}` : aMostrar.length > 1 ? `${aMostrar.length} itens` : semItens != null ? quantidadeBr(semItens) : (p.quantidade ?? '—')}</td>
                   <td className="acn-num">{fmt(varias ? valorDaEntrega(p, e) : p.valor_compra)}</td>
-                  <td>{p.coletado_em ? <>Coletado em {fmtDt(p.coletado_em)}{p.coletado_por_nome ? <div className="acn-fraco">por {p.coletado_por_nome}</div> : null}</> : fmtDt(e?.data_prevista ?? p.data_prevista_recebimento)}{p.coletado_em && <> <Selo familia="info" ponto={false}>coleta</Selo></>}{atr && <> <Selo familia="erro" ponto={false}>atrasado</Selo></>}{e?.situacao === 'divergencia' && <> <Selo familia="erro" ponto={false}>divergência</Selo></>}</td>
-                  <td><div className="acn-dev-acoes"><Botao pequeno icone={mdiEyeOutline} title="Ver o pedido: os itens que devem chegar nesta entrega, para quem é, observações e anexos" onClick={() => setModalVer({ pedido: p, entrega: e })}>Ver pedido</Botao><Botao pequeno variante="primario" icone={mdiTrayArrowDown} disabled={!!erroEntregas} title={varias ? `Receber a entrega de ${e!.fornecedor}` : undefined} onClick={() => abrirReceber(p, e)}>Receber</Botao><Botao pequeno icone={mdiPackageDown} title="Marcar que chegaram unidades de um item, sem receber a OC inteira" onClick={() => setModalChegada(p)}>Chegada de itens</Botao></div></td>
+                  <td>{p.coletado_em ? <>Coletado em {fmtDt(p.coletado_em)}{p.coletado_por_nome ? <div className="acn-fraco">por {p.coletado_por_nome}</div> : null}</> : fmtDt(e?.data_prevista ?? p.data_prevista_recebimento)}{p.coletado_em && <> <Selo familia="info" ponto={false}>coleta</Selo></>}{atr && <> <Selo familia="erro" ponto={false}>atrasado</Selo></>}{dados.divergencia && <> <Selo familia="erro" ponto={false}>divergência</Selo></>}</td>
+                  <td><div className="acn-dev-acoes"><Botao pequeno icone={mdiEyeOutline} title="Ver o pedido: os itens que devem chegar nesta entrega, para quem é, observações e anexos" onClick={() => setModalVer({ pedido: p, entrega: e })}>Ver pedido</Botao><Botao pequeno variante="primario" icone={mdiTrayArrowDown} disabled={!!erroEntregas} title={varias ? `Receber a entrega de ${e!.fornecedor}` : undefined} onClick={() => abrirReceber(p, e)}>Receber</Botao><Botao pequeno icone={mdiPrinterOutline} title="Imprimir a lista de conferência desta entrega" onClick={() => imprimir([l])}>Imprimir</Botao><Botao pequeno icone={mdiPackageDown} title="Marcar que chegaram unidades de um item, sem receber a OC inteira" onClick={() => setModalChegada(p)}>Chegada de itens</Botao></div></td>
                 </tr>
                 );
               })}
@@ -681,13 +914,13 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
       {modalVer && (
         <ModalVerPedido pedido={modalVer.pedido} entrega={modalVer.entrega} currentUser={currentUser} receberDesligado={!!erroEntregas}
           onClose={() => setModalVer(null)}
-          onReceber={(pedidoInteiro, entrega) => { setModalVer(null); setModalReceber({ pedido: pedidoInteiro, entrega }); }} />
+          onReceber={(pedidoInteiro, entrega) => { setModalVer(null); setModalReceber({ pedido: pedidoInteiro, entrega, nf: nfDaChave }); }} />
       )}
       {modalChegada && <ModalChegadaDeItens pedido={modalChegada} currentUser={currentUser} onClose={() => setModalChegada(null)} onSalvo={fetchAll} />}
       {modalReceber && (
-        <ModalReceberPedido pedido={modalReceber.pedido} entrega={modalReceber.entrega} currentUser={currentUser}
+        <ModalReceberPedido pedido={modalReceber.pedido} entrega={modalReceber.entrega} currentUser={currentUser} nfInicial={modalReceber.nf}
           onClose={() => setModalReceber(null)}
-          onFeito={() => { setModalReceber(null); fetchAll(); }} />
+          onFeito={() => { setModalReceber(null); setBusca(''); fetchAll(); }} />
       )}
     </div>
   );
@@ -901,6 +1134,13 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
       const abertasDoRecebimento = abertasDoPedido(entregasDoPedido(pd, ent.linhas));
       if (abertasDoRecebimento.length > 1) {
         alert(`O pedido ${pd.numero_pedido} tem ${abertasDoRecebimento.length} fornecedores a receber (${abertasDoRecebimento.map((e) => e.fornecedor).join(', ')}). O recebimento é de um fornecedor por vez: faça-o na aba "Aguardando Recebimento", no botão Receber da linha de cada fornecedor.\n\nNada foi salvo.`);
+        setUploading(false); return;
+      }
+      // 11/12/2026: pedido com lote parcial aberto só se recebe pela janela da fila, que soma os lotes (por aqui a entrega levaria só este registro e os lotes ficariam abertos)
+      const lt = await lerLotes([String(pd.id)]);
+      if (lt.erro) { alert('Não foi possível conferir os lotes parciais do pedido (' + lt.erro + '). Nada foi salvo; tente de novo.'); setUploading(false); return; }
+      if (lt.lotes.length) {
+        alert(`Parte do pedido ${pd.numero_pedido} já chegou em lote parcial (${resumoDosLotes(lt.lotes)}). O resto se recebe na aba "Aguardando Recebimento", no botão Receber da linha do pedido, para a entrega somar os lotes.\n\nNada foi salvo.`);
         setUploading(false); return;
       }
       pedidoDoRecebimento = pd; entregaDoRecebimento = abertasDoRecebimento[0] || null;

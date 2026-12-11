@@ -94,6 +94,9 @@ const esperarHistorico = (gravacoes, n) => new Promise((ok) => { const ini = Dat
     await digitarNf(page, '555');
     await page.evaluate(() => { const b = [...document.querySelectorAll('.modal-box button, .modal-box [role="radio"], .modal-box [role="tab"]')].find(x => x.innerText.trim() === 'Tem divergência'); b?.click(); });
     await espera(300);
+    // 11/12/2026: a quantidade vai no campo do item (divergência só no texto, com o item como comprado, conta como avaria e pede foto)
+    const campoH2 = await page.$('.modal-box input[aria-label="Quantidade que chegou de ZZ PEÇA INVENTADA"]');
+    await campoH2.focus(); await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control'); await campoH2.type('5'); await espera(300);
     await page.type('.modal-box textarea', 'Vieram 5 unidades, não 6');
     await clicarBotaoDaJanela(page, 'Registrar Divergência');
     await esperarHistorico(gravacoes, 1);
@@ -101,7 +104,7 @@ const esperarHistorico = (gravacoes, n) => new Promise((ok) => { const ini = Dat
     h = historicoGravado(gravacoes);
     const l2 = h[0] || {};
     confere('H2: UMA linha de divergência, que deixa a compra em Comprado', h.length === 1 && l2.tipo === 'recebimento_divergencia' && l2.status_de === 'Comprado' && l2.status_para === 'Comprado', JSON.stringify(h));
-    confere('H2: o texto diz quem recebeu, a NF e a divergência, e não diz "Conferido"', /^Recebido por ZZTESTE com divergência — fornecedor FORNECEDOR ZZ, NF 555,/.test(l2.motivo || '') && /Divergência: Vieram 5 unidades, não 6\./.test(l2.motivo || '') && !/Conferido/.test(l2.motivo || ''), l2.motivo);
+    confere('H2: o texto diz quem recebeu, a NF e a divergência, e não diz "Conferido"', /^Recebido por ZZTESTE com divergência — fornecedor FORNECEDOR ZZ, NF 555,/.test(l2.motivo || '') && /Divergência: ZZ PEÇA INVENTADA: chegaram 5 de 6 \(faltam 1\) — Vieram 5 unidades, não 6\./.test(l2.motivo || '') && !/Conferido/.test(l2.motivo || ''), l2.motivo);
 
     // ═══ H3: o Compras abre o recebimento pelo menu do cartão: a mesma janela, e a linha sai UMA vez só ═══
     gravacoes.length = 0;

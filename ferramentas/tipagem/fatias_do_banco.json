@@ -92,6 +92,7 @@
       "compras_departamentos",
       "compras_entregas",
       "compras_fornecedores",
+      "compras_recebimentos_parciais",
       "demandas_setoriais",
       "mencoes",
       "op_acompanhamentos",

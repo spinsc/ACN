@@ -338,6 +338,71 @@ export type Database = {
           },
         ]
       }
+      compras_recebimentos_parciais: {
+        Row: {
+          cotacao_id: string | null
+          criado_em: string
+          criado_por: string | null
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          dia: string
+          encerrado_em: string | null
+          encerrado_por: string | null
+          fornecedor: string
+          fotos: any
+          id: string
+          itens: any
+          numero_nf: string
+          observacoes: string | null
+          pedido_id: string
+          quantidade: number
+        }
+        Insert: {
+          cotacao_id?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          dia: string
+          encerrado_em?: string | null
+          encerrado_por?: string | null
+          fornecedor: string
+          fotos?: any
+          id?: string
+          itens?: any
+          numero_nf: string
+          observacoes?: string | null
+          pedido_id: string
+          quantidade: number
+        }
+        Update: {
+          cotacao_id?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          dia?: string
+          encerrado_em?: string | null
+          encerrado_por?: string | null
+          fornecedor?: string
+          fotos?: any
+          id?: string
+          itens?: any
+          numero_nf?: string
+          observacoes?: string | null
+          pedido_id?: string
+          quantidade?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compras_recebimentos_parciais_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "pcp_pedidos_compra"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       compras_fornecedores: {
         Row: {
           ativo: boolean
