@@ -28,8 +28,8 @@ const OP_M1 = op(34, { status_geral: 'Kit OK - Aguardando PCP', status_almox: 'K
 const OP_M2 = op(35, { status_geral: 'Kit OK - Aguardando PCP', status_almox: 'Kit OK', kit_conferencia: { linhas: [{ item_id: ITEM, nome: 'ZZ CABO', planejado: 2, separado: 2, unidade: 'UN' }], baixa_pendente: MARCA(['ZZ CABO: sem conexão']) } });   // refazer falha de novo
 const TODAS = [OP_FALTA, OP_BOM, OP_ENVIO, OP_M1, OP_M2];
 
-const estado = { fila: [], comMarca: [], statusLido: '', patchVazio: false, recusarMovimentos: false, freteFalha: false };
-const reset = () => Object.assign(estado, { fila: [], comMarca: [], statusLido: '', patchVazio: false, recusarMovimentos: false, freteFalha: false });
+const estado = { fila: [], comMarca: [], statusLido: '', patchVazio: false, recusarMovimentos: false, freteFalha: false, baixaNegativa: false };
+const reset = () => Object.assign(estado, { fila: [], comMarca: [], statusLido: '', patchVazio: false, recusarMovimentos: false, freteFalha: false, baixaNegativa: false });
 
 const simular = (url, r) => {
   const obj = objeto(r.headers());
@@ -53,6 +53,11 @@ const simular = (url, r) => {
 const escritaSimulada = (url, metodo, corpo, headers) => {
   if (/\/rest\/v1\/oples\?/.test(url) && metodo === 'PATCH') return estado.patchVazio ? { body: [] } : { body: objeto(headers) ? { id: 'x' } : [{ id: 'x' }] };
   if (/\/rest\/v1\/pcp_fretes/.test(url) && metodo === 'POST') return estado.freteFalha ? { status: 500, body: { message: 'falha simulada do frete' } } : { status: 201, body: [{ id: uuid(777) }] };
+  if (/\/rest\/v1\/rpc\/estoque_baixar_kit/.test(url)) {
+    if (estado.recusarMovimentos) return { status: 500, body: { message: 'falha simulada do estoque' } };
+    const movimentados = estado.baixaNegativa ? [{ item_id: ITEM, nome: 'ZZ CABO', delta: 2, tipo: 'saida', saldo_anterior: 1, saldo_depois: -1, negativo: true, estoque_minimo: null, estoque_ideal: null, abaixo_do_minimo: false, tem_inacabado: false }] : [];
+    return { body: { ok: true, movimentados, negativos: estado.baixaNegativa ? [{ nome: 'ZZ CABO', saldo: -1 }] : [], nao_encontrados: [], ignorados: 0, sem_cadastro: 0, ja_estavam_certos: 0 } };
+  }
   if (/\/rest\/v1\/rpc\//.test(url)) return { body: [] };
   if (/\/rest\/v1\//.test(url)) return { status: metodo === 'POST' ? 201 : 200, body: [] };
   return null;
@@ -173,11 +178,26 @@ async function kit() {
     const pb = patchesDaOp(gravacoes);
     const reg = pb.length === 1 ? corpo(pb[0]).kit_conferencia : null;
     confere('com a baixa falhando o kit FECHA', pb.length === 1 && corpo(pb[0]).status_almox === 'Kit OK', pb.map(corpo));
-    confere('a OP leva a marca da baixa pendente com o motivo', !!reg && Array.isArray(reg.baixa_pendente?.erros) && reg.baixa_pendente.erros.length > 0 && /não foi possível conferir o que esta OP já baixou/.test(reg.baixa_pendente.erros.join(' ')), reg);
+    confere('a OP leva a marca da baixa pendente com o motivo', !!reg && Array.isArray(reg.baixa_pendente?.erros) && reg.baixa_pendente.erros.length > 0 && /a baixa do estoque não foi confirmada/.test(reg.baixa_pendente.erros.join(' ')), reg);
+    const rpcsF = gravacoes.filter(g => /\/rpc\/estoque_baixar_kit/.test(g.url));
+    confere('a baixa foi UMA chamada ao banco (estoque_baixar_kit), com a OP e a linha do item', rpcsF.length === 1 && corpo(rpcsF[0]).p_opl_id === OP_BOM.id && corpo(rpcsF[0]).p_opl_numero === OP_BOM.opl && corpo(rpcsF[0]).p_linhas?.length === 1 && corpo(rpcsF[0]).p_linhas[0].item_id === ITEM && corpo(rpcsF[0]).p_linhas[0].separado === 2, rpcsF.map(corpo));
     confere('e a conferência continua inteira (a marca não apaga as linhas)', !!reg && reg.linhas?.length === 1 && reg.linhas[0].separado === 2, reg);
     const avb = await avisos(page);
     confere('aparece o aviso vermelho e parado da falha na baixa', avb.some(a => a.tom === 'tom-erro' && /falha na baixa do estoque/.test(a.texto) && /Refazer a baixa/.test(a.texto)), avb);
     await page.screenshot({ path: path.join(FOTOS, 'almox-onda0-2-baixa-falhou.png') });
+
+    // a baixa DÁ CERTO e o saldo fica negativo: o que o banco devolveu chega à tela, e o kit fecha sem marca de falha
+    estado.recusarMovimentos = false; estado.baixaNegativa = true; gravacoes.length = 0; await limparAlertas(page);
+    confere('abre o kit de novo', await clicarNaLinha(page, OP_BOM.opl, 'KITING 100%'));
+    await page.waitForSelector('.acn-opit-chk', { timeout: 20000 });
+    await page.click('.acn-opit-chk'); await espera(300);
+    await page.type('#alm-seriais-kit', 'ZZSERIAL4');
+    await clicarEm(page, '.acn-alm-kiting', 'CONFIRMAR KITING'); await espera(4500);
+    const pn = patchesDaOp(gravacoes);
+    const regn = pn.length === 1 ? corpo(pn[0]).kit_conferencia : null;
+    confere('baixa certa: o kit fecha SEM marca de falha', pn.length === 1 && corpo(pn[0]).status_almox === 'Kit OK' && !!regn && regn.baixa_pendente === undefined, pn.map(corpo));
+    confere('e a tela avisa o saldo negativo que o banco devolveu', (await avisos(page)).some(a => /ficou negativo/.test(a.texto) && /ZZ CABO/.test(a.texto)), await avisos(page));
+    estado.baixaNegativa = false;
     confere('sem erro de página', t.falhasDePagina.length === 0, t.falhasDePagina);
   } finally { await browser.close(); }
 }
@@ -200,6 +220,8 @@ async function refazerABaixa() {
     confere('o clique duplo achou o botão', clicou); await espera(3500);
     const p1 = patchesDaOp(gravacoes);
     confere('refazer a baixa (deu certo) grava UMA vez, sem a marca e com o resto da conferência', p1.length === 1 && corpo(p1[0]).kit_conferencia && corpo(p1[0]).kit_conferencia.baixa_pendente === undefined && Array.isArray(corpo(p1[0]).kit_conferencia.linhas), p1.map(corpo));
+    const rpcsR = gravacoes.filter(g => /\/rpc\/estoque_baixar_kit/.test(g.url));
+    confere('conferência sem nenhum item cadastrado: não chama o banco à toa', rpcsR.length === 0, rpcsR.map(corpo));
     confere('e deixa o histórico dizendo que a baixa foi refeita', logs(gravacoes).length === 1 && /Baixa do estoque refeita com sucesso/.test([].concat(corpo(logs(gravacoes)[0]))[0]?.evento || ''), logs(gravacoes).map(corpo));
     confere('e avisa que deu certo', (await avisos(page)).some(a => a.tom === 'tom-ok' && /refeita com sucesso/.test(a.texto)), await avisos(page));
 
@@ -209,7 +231,9 @@ async function refazerABaixa() {
     await espera(3500);
     const p2 = patchesDaOp(gravacoes);
     const reg2 = p2.length === 1 ? corpo(p2[0]).kit_conferencia : null;
-    confere('falhou de novo: a marca FICA, com o erro novo', !!reg2 && Array.isArray(reg2.baixa_pendente?.erros) && /não foi possível conferir o que esta OP já baixou/.test(reg2.baixa_pendente.erros.join(' ')), p2.map(corpo));
+    const rpcsR2 = gravacoes.filter(g => /\/rpc\/estoque_baixar_kit/.test(g.url));
+    confere('refazer a baixa é UMA chamada ao banco, com a linha da conferência', rpcsR2.length === 1 && corpo(rpcsR2[0]).p_opl_id === OP_M2.id && corpo(rpcsR2[0]).p_linhas?.length === 1 && corpo(rpcsR2[0]).p_linhas[0].separado === 2, rpcsR2.map(corpo));
+    confere('falhou de novo: a marca FICA, com o erro novo', !!reg2 && Array.isArray(reg2.baixa_pendente?.erros) && /a baixa do estoque não foi confirmada/.test(reg2.baixa_pendente.erros.join(' ')), p2.map(corpo));
     const av2 = await avisos(page);
     confere('e avisa em vermelho', av2.some(a => a.tom === 'tom-erro' && /falha na baixa do estoque/.test(a.texto)), av2);
     confere('sem erro de página', t.falhasDePagina.length === 0, t.falhasDePagina);

@@ -685,72 +685,8 @@ async function pedirOQueFaltou({ itemIds, op, currentUser, necessidades }: { ite
   return { abertos, falhas };
 }
 
-/**
- * Consome a reserva da OP NA MEDIDA do que saiu da prateleira.
- *
- * Até 28/09/2026 encerrava a reserva inteira do item, porque a baixa acontecia
- * uma vez só ao fechar o Kit 100%. Agora que o Almoxarifado pode salvar a
- * separação pela metade, encerrar tudo faria o disponível mentir para mais:
- * saldo caindo 2, reservado caindo 6. O que ainda não saiu continua prometido.
- */
-async function consumirReserva({ oplId, itemId, quantidade, currentUser }: { oplId: string; itemId: string; quantidade: Qtd; currentUser?: UsuarioLogado | null }) {
-  let resta = num(quantidade);
-  if (resta <= 0) return {};
-  const { data, error } = await supabase.from('estoque_reservas')
-    .select('id,quantidade,quantidade_consumida')
-    .eq('opl_id', oplId).eq('item_id', itemId).eq('situacao', 'reservada')
-    .order('criado_em');
-  // 7.x (15/10/2026): leitura ou gravação recusada passava em branco — o saldo baixava e a reserva continuava de pé, e o disponível descontava a mesma peça duas vezes
-  if (error) return { erro: error.message };
-  for (const r of data || []) {
-    if (resta <= 0) break;
-    const aberto = num(r.quantidade) - num(r.quantidade_consumida);
-    if (aberto <= 0) continue;
-    const leva = Math.min(aberto, resta);
-    const consumida = num(r.quantidade_consumida) + leva;
-    // margem de centésimo: quantidade é numérica e item por metro não fecha exato
-    const fechou = consumida >= num(r.quantidade) - 0.0001;
-    const { error: erroGrava } = await supabase.from('estoque_reservas').update({
-      quantidade_consumida: consumida,
-      ...(fechou ? {
-        situacao: 'consumida', encerrada_em: new Date().toISOString(),
-        encerrada_por: currentUser?.nome || '—', motivo_encerramento: 'Baixa no kiting',
-      } : {}),
-    }).eq('id', r.id);
-    if (erroGrava) return { erro: erroGrava.message };
-    resta -= leva;
-  }
-  return {};
-}
-
-/**
- * Devolve para a reserva o que voltou para a prateleira.
- *
- * Acontece quando a conferência diminui: o Almoxarifado tinha marcado 6,
- * corrige para 4, e 2 peças voltam. Sem isto a reserva ficaria consumida por
- * material que está de volta na prateleira, e a OP perderia a fila dele.
- */
-async function devolverReserva({ oplId, itemId, quantidade }: { oplId: string; itemId: string; quantidade: Qtd }) {
-  let resta = num(quantidade);
-  if (resta <= 0) return {};
-  const { data, error } = await supabase.from('estoque_reservas')
-    .select('id,quantidade,quantidade_consumida')
-    .eq('opl_id', oplId).eq('item_id', itemId).in('situacao', ['reservada', 'consumida'])
-    .gt('quantidade_consumida', 0)
-    .order('criado_em', { ascending: false });   // desfaz a partir da mais recente
-  if (error) return { erro: error.message };
-  for (const r of data || []) {
-    if (resta <= 0) break;
-    const volta = Math.min(num(r.quantidade_consumida), resta);
-    const { error: erroGrava } = await supabase.from('estoque_reservas').update({
-      quantidade_consumida: num(r.quantidade_consumida) - volta,
-      situacao: 'reservada', encerrada_em: null, encerrada_por: null, motivo_encerramento: null,
-    }).eq('id', r.id);
-    if (erroGrava) return { erro: erroGrava.message };
-    resta -= volta;
-  }
-  return {};
-}
+// consumirReserva e devolverReserva moravam aqui até 11/12/2026. A reserva da OP agora acompanha o que saiu do estoque DENTRO da função do banco
+// `estoque_baixar_kit` (6.2 do PLANO_ALMOXARIFADO), na mesma transação da baixa: consome na medida do que saiu e devolve o que voltou à prateleira.
 
 /**
  * Solta o que a OP estava segurando. Usado quando a OP é cancelada ou quando a
@@ -944,50 +880,70 @@ export async function movimentarEstoque({
   // A compra automática mora aqui dentro de propósito: assim toda saída que
   // fura o mínimo pede reposição, venha ela do kiting, do balcão ou de uma
   // contagem que revelou menos do que se pensava. Nenhuma tela pode esquecer.
-  //
-  // A conta de "precisa repor" é refeita aqui, no disponível, em vez de confiar
-  // no abaixo_do_minimo que o banco devolve — aquele olha só a prateleira e não
-  // sabe o que já foi prometido a OPs. Item com 20 no saldo e 20 reservados
-  // está sem material, e o banco diria que está tudo bem (Etapa 4).
+  // A conta em si está em conferirReposicaoDoMovimento (a baixa atômica do kit, de
+  // 11/12/2026, usa a mesma para os itens que baixou de uma vez).
   if (r.ok) {
-    const lidaReservas = await lerReservadoPorItem([String(itemId)]);
-    const reservado = lidaReservas.mapa.get(String(itemId)) || 0;
-    // select montado em duas partes de texto: o tipo do cliente não lê a lista de colunas, então o resultado é tratado como livre
-    const { data: item, error: erroItem } = (await supabase.from('cadastro_itens')
-      .select('id,codigo,nome,unidade,estoque_atual,estoque_minimo,estoque_ideal,origem_producao,setor_fabricante,'
-        + 'tem_inacabado,estoque_inacabado,inacabado_minimo,inacabado_ideal,servico_acabamento,servico_bruto')
-      .eq('id', itemId).maybeSingle()) as unknown as { data: ItemCadastro | null; error: { message: string } | null };
-    // 7.x (15/10/2026): leitura recusada aqui cancelava a conferência do mínimo em silêncio — a saída era gravada e o pedido de reposição nunca nascia.
-    // O movimento já está gravado (e não se desfaz); o que volta é o aviso, que as telas mostram com avisosDaReposicao().
-    if (lidaReservas.erro || erroItem) {
-      r.avisoReposicao = `O movimento foi gravado, mas não foi possível conferir se o item precisa de reposição (${lidaReservas.erro || erroItem!.message}).`;
-    }
-    // Item de dois estados tem regra própria: o que repõe a prateleira não é
-    // uma compra, é um dos dois serviços da cadeia (corte e dobra → pintura).
-    // Pedir a peça a um fornecedor aqui seria comprar o que a fábrica manda fazer.
-    else if (item && temDoisEstados(item)) {
-      r.reservado = reservado;
-      r.disponivel = num(item.estoque_atual) - reservado;
-      r.servicos = await conferirDoisEstados({ item, reservado, currentUser });
-    } else if (item) {
-      const n = necessidadeDeReposicao({
-        saldo: r.saldo_depois, reservado,
-        minimo: item.estoque_minimo, ideal: item.estoque_ideal,
-      });
-      r.reservado = reservado;
-      r.disponivel = n.disponivel;
-      // movimento é da prateleira: repõe o estoque. A falta de OP tem dono e
-      // nasce na liberação, não aqui.
-      const quantidade = n.reposicao > 0 ? n.reposicao : n.faltaOp;
-      if (quantidade > 0) {
-        r.requisicao = await garantirRequisicaoReposicao({
-          item, quantidade, saldo: r.saldo_depois,
-          reservado, disponivel: n.disponivel, currentUser,
-        });
-      }
-    }
+    const leitura = await lerParaReposicao([String(itemId)]);
+    await conferirReposicaoDoMovimento(r, String(itemId), leitura, currentUser);
   }
   return r;
+}
+
+/** O que a conta de reposição precisa de cada item: o reservado e o cadastro. Lido de uma vez para vários itens (a baixa do kit move até ~19 por OP). */
+type LeituraParaReposicao = { reservado: Map<string, number>; itens: Map<string, ItemCadastro>; erro: string };
+async function lerParaReposicao(itemIds: string[]): Promise<LeituraParaReposicao> {
+  const lidaReservas = await lerReservadoPorItem(itemIds);
+  // select montado em duas partes de texto: o tipo do cliente não lê a lista de colunas, então o resultado é tratado como livre
+  const { data, error } = (await supabase.from('cadastro_itens')
+    .select('id,codigo,nome,unidade,estoque_atual,estoque_minimo,estoque_ideal,origem_producao,setor_fabricante,'
+      + 'tem_inacabado,estoque_inacabado,inacabado_minimo,inacabado_ideal,servico_acabamento,servico_bruto')
+    .in('id', itemIds)) as unknown as { data: ItemCadastro[] | null; error: { message: string } | null };
+  const itens = new Map<string, ItemCadastro>();
+  (data || []).forEach((i) => itens.set(String(i.id), i));
+  return { reservado: lidaReservas.mapa, itens, erro: lidaReservas.erro || (error ? error.message : '') };
+}
+
+/**
+ * A conta de "precisa repor?" depois de um movimento que acabou de ser gravado (a mesma de sempre, extraída de movimentarEstoque em 11/12/2026, 6.2
+ * do PLANO_ALMOXARIFADO, para a baixa atômica do kit chamar item a item). Põe em `r` o que a tela mostra: reservado, disponível, requisicao ou servicos.
+ *
+ * A conta de "precisa repor" é refeita aqui, no disponível, em vez de confiar
+ * no abaixo_do_minimo que o banco devolve — aquele olha só a prateleira e não
+ * sabe o que já foi prometido a OPs. Item com 20 no saldo e 20 reservados
+ * está sem material, e o banco diria que está tudo bem (Etapa 4).
+ */
+async function conferirReposicaoDoMovimento(r: Livre, itemId: string, leitura: LeituraParaReposicao, currentUser?: UsuarioLogado | null) {
+  const reservado = leitura.reservado.get(itemId) || 0;
+  const item = leitura.itens.get(itemId);
+  // 7.x (15/10/2026): leitura recusada aqui cancelava a conferência do mínimo em silêncio — a saída era gravada e o pedido de reposição nunca nascia.
+  // O movimento já está gravado (e não se desfaz); o que volta é o aviso, que as telas mostram com avisosDaReposicao().
+  if (leitura.erro) {
+    r.avisoReposicao = `O movimento foi gravado, mas não foi possível conferir se o item precisa de reposição (${leitura.erro}).`;
+  }
+  // Item de dois estados tem regra própria: o que repõe a prateleira não é
+  // uma compra, é um dos dois serviços da cadeia (corte e dobra → pintura).
+  // Pedir a peça a um fornecedor aqui seria comprar o que a fábrica manda fazer.
+  else if (item && temDoisEstados(item)) {
+    r.reservado = reservado;
+    r.disponivel = num(item.estoque_atual) - reservado;
+    r.servicos = await conferirDoisEstados({ item, reservado, currentUser });
+  } else if (item) {
+    const n = necessidadeDeReposicao({
+      saldo: r.saldo_depois, reservado,
+      minimo: item.estoque_minimo, ideal: item.estoque_ideal,
+    });
+    r.reservado = reservado;
+    r.disponivel = n.disponivel;
+    // movimento é da prateleira: repõe o estoque. A falta de OP tem dono e
+    // nasce na liberação, não aqui.
+    const quantidade = n.reposicao > 0 ? n.reposicao : n.faltaOp;
+    if (quantidade > 0) {
+      r.requisicao = await garantirRequisicaoReposicao({
+        item, quantidade, saldo: r.saldo_depois,
+        reservado, disponivel: n.disponivel, currentUser,
+      });
+    }
+  }
 }
 
 /** O que deu errado na reposição automática que acompanha um movimento (7.x, 15/10/2026). O movimento em si já está gravado; sem isto, o pedido que não nasceu
@@ -1013,6 +969,9 @@ export function avisosDaReposicao(r: Livre): string[] {
  *
  * Linha sem `item_id` (item fora do cadastro) e item sem controle passam
  * batido, de propósito: é o controle progressivo combinado em 24/09/2026.
+ *
+ * Desde 11/12/2026 a conta toda (o já baixado, a diferença e a reserva) é da função do banco
+ * `estoque_baixar_kit`, numa transação só; aqui sobra chamar e conferir a reposição.
  */
 /** Quanto cada item desta OP já saiu do estoque, pelo extrato. */
 async function lerJaBaixadoNaOp(oplId: string) {
@@ -1155,42 +1114,42 @@ export async function baixarKitDaOp({ opl, linhas, currentUser }: { opl: Opl; li
   resumo.semCadastro = (linhas || []).length - comItem.length;
   if (!comItem.length) return resumo;
 
-  const lidoBaixado = await lerJaBaixadoNaOp(opl.id);
-  // 7.x (15/10/2026): sem saber o que a OP já baixou, não se baixa nada — a baixa é pela diferença, e o mapa vazio fazia o kit inteiro sair do estoque de novo
-  if (lidoBaixado.erro) {
-    resumo.erros.push(`não foi possível conferir o que esta OP já baixou (${lidoBaixado.erro}); nenhuma baixa foi feita — confira o estoque antes de tentar de novo, para não baixar em dobro`);
+  // Uma chamada só, tudo ou nada (6.2 do PLANO_ALMOXARIFADO, 11/12/2026): o banco trava a OP, lê o que ela já baixou DENTRO da transação, baixa só a diferença
+  // dos itens com controle, acompanha a reserva e devolve o resumo. Antes eram ~5 idas por item e nenhuma transação: rede que caía no meio deixava metade do
+  // kit baixada, dois cliques baixavam em dobro e um lote de 27 OPs levava ~500 idas seguidas. Se a chamada falhar, NADA baixou (ou a baixa não foi
+  // confirmada): repetir é seguro, o que já baixou não baixa de novo.
+  const { data, error } = await supabase.rpc('estoque_baixar_kit', {
+    p_opl_id: opl.id,
+    p_opl_numero: String(opl.opl ?? ''),
+    p_linhas: comItem.map((l) => ({ item_id: l.item_id!, nome: l.nome ?? '', separado: num(l.separado) })),
+    p_criado_por: currentUser?.email || undefined,
+    p_criado_por_nome: currentUser?.nome || undefined,
+  });
+  if (error) {
+    resumo.erros.push(`a baixa do estoque não foi confirmada (${error.message}); é seguro tentar de novo, o que já baixou não baixa em dobro`);
     return resumo;
   }
-  const jaBaixado = lidoBaixado.mapa;
-  const vinculo = { tipo: 'op', id: opl.id, descricao: `OP ${opl.opl}` };
-  for (const l of comItem) {
-    const delta = num(l.separado) - (jaBaixado.get(l.item_id!) || 0);
-    if (delta === 0) continue;
-    const r = await movimentarEstoque({
-      itemId: l.item_id,
-      tipo: delta > 0 ? 'saida' : 'entrada',
-      quantidade: Math.abs(delta),
-      motivo: MOTIVO.KITING,
-      observacoes: delta < 0 ? 'Devolução: a conferência do kit diminuiu.' : null,
-      vinculo, currentUser,
-    });
-    if (r?.erro) { resumo.erros.push(`${l.nome}: ${r.erro}`); continue; }
-    if (r?.ignorado) { resumo.ignorados++; continue; }
-    resumo.movimentados.push({ nome: l.nome, delta, ...r });
-    if (r?.negativo) resumo.negativos.push({ nome: l.nome, saldo: r.saldo_depois });
-    if (r?.requisicao?.criada) resumo.requisicoes.push({ nome: l.nome, ...r.requisicao });
-    // 7.x: a reposição que não nasceu aparece junto do que deu errado na baixa (textoDaBaixa → "erro em: …")
-    avisosDaReposicao(r).forEach(a => resumo.erros.push(`${l.nome}: ${a}`));
+  const r = (data || {}) as Livre;
+  if (!r.ok) {
+    resumo.erros.push(r.erro ? String(r.erro) : 'o banco não respondeu à baixa do estoque; é seguro tentar de novo');
+    return resumo;
+  }
+  resumo.semCadastro += num(r.sem_cadastro);
+  resumo.ignorados = num(r.ignorados);
+  for (const n of (r.nao_encontrados || []) as Livre[]) resumo.erros.push(`${n.nome || 'item'}: Item não encontrado.`);
+  resumo.negativos = (r.negativos || []) as Livre[];
 
-    // O material saiu de verdade: a reserva cumpriu o papel dela, na medida em
-    // que cumpriu. Se ficasse de pé, o disponível descontaria a mesma peça duas
-    // vezes — uma pelo saldo que baixou, outra pela reserva que continuaria
-    // segurando. E se fosse encerrada inteira numa baixa parcial, mentiria para
-    // o outro lado (ver consumirReserva).
-    const ajusteReserva = delta > 0
-      ? await consumirReserva({ oplId: opl.id, itemId: l.item_id!, quantidade: delta, currentUser })
-      : await devolverReserva({ oplId: opl.id, itemId: l.item_id!, quantidade: -delta });
-    if (ajusteReserva?.erro) resumo.erros.push(`${l.nome}: o estoque ${delta > 0 ? 'baixou' : 'recebeu a devolução'}, mas a reserva da OP não foi atualizada (${ajusteReserva.erro})`);
+  // A reposição automática continua sendo da tela: o banco baixou, aqui se confere o mínimo de cada item que se moveu (as leituras vão de uma vez só).
+  const movidos = (r.movimentados || []) as Livre[];
+  if (movidos.length) {
+    const leitura = await lerParaReposicao(movidos.map((m) => String(m.item_id)));
+    for (const m of movidos) {
+      await conferirReposicaoDoMovimento(m, String(m.item_id), leitura, currentUser);
+      resumo.movimentados.push(m);
+      if (m.requisicao?.criada) resumo.requisicoes.push({ nome: m.nome, ...m.requisicao });
+      // 7.x: a reposição que não nasceu aparece junto do que deu errado na baixa (textoDaBaixa → "erro em: …")
+      avisosDaReposicao(m).forEach(a => resumo.erros.push(`${m.nome}: ${a}`));
+    }
   }
   return resumo;
 }

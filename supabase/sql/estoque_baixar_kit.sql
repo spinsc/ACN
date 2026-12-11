@@ -10,7 +10,7 @@
 --   2) junta as linhas por item (a mesma regra da tela: uma linha por item), ignora o que não tem cadastro e o item SEM controle de estoque (controle progressivo, 24/09/2026);
 --   3) por item, em ordem fixa (nunca há deadlock entre duas OPs): lê o que a OP JÁ baixou DENTRO da transação (motivo 'kiting', saída conta +, entrada conta -) e baixa só a
 --      DIFERENÇA, pelo mesmo `estoque_movimentar` de sempre (que trava o item e grava o extrato); a conferência que diminuiu devolve ao estoque;
---   4) consome a reserva da OP na medida do que saiu (ou devolve à reserva o que voltou): a mesma regra de `consumirReserva` e `devolverReserva` da tela;
+--   4) consome a reserva da OP na medida do que saiu (ou devolve à reserva o que voltou): a mesma regra que era de `consumirReserva` e `devolverReserva` na tela (que saíram de lá quando a tela passou a chamar esta função);
 --   5) devolve o que aconteceu (saldos, negativos, abaixo do mínimo) para a tela decidir a reposição, que continua sendo da tela (garantirRequisicaoReposicao).
 -- Qualquer falha de gravação desfaz a baixa INTEIRA (é uma função só, uma transação só). Repetir é seguro: a segunda vez acha a diferença zerada e não faz nada.
 --

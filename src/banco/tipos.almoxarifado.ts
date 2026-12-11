@@ -2363,6 +2363,16 @@ export type Database = {
       }
     }
     Functions: {
+      estoque_baixar_kit: {
+        Args: {
+          p_criado_por?: string
+          p_criado_por_nome?: string
+          p_linhas: Json
+          p_opl_id: string
+          p_opl_numero: string
+        }
+        Returns: Record<string, any>
+      }
       estoque_movimentar: {
         Args: {
           p_criado_por?: string
