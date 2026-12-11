@@ -38,6 +38,10 @@ import { formatarCep, soDigitosCep, cepComFormatoValido, consultarCep } from './
 import { faltasDoEndereco, avisarComercialDoEndereco } from './EnderecoDoComercial';
 import { caixaVazia, caixasDoForm, formComTotais, validarCaixas, descricaoDasCaixas } from './VolumesDaEmbalagem';
 import { normalizarBusca } from './SearchUtils';
+import { explicarErroDoBanco } from './ErroDoBanco';
+// Onda 0 do plano do Almoxarifado (11/12/2026): proteger o trabalho e o estoque; as regras puras moram em AlmoxarifadoSeguro.ts
+import { criarTrava, rodarUmaVez, FRASE_OP_MUDOU, deveConferirEtapa, comMarcaDaBaixa, baixaFalhou, avisoDaBaixa, baixaPendenteDaOp, semMarcaDaBaixa, textoDaBaixaPendente,
+  retratoDaConferencia, restoDoLote, frasePararDoLote, textoDoFretePorAbrir, fretesQueSobram, type FretePorAbrir } from './AlmoxarifadoSeguro';
 import { diaBR, hojeISO, Faixa, Botao, Chips, Selo, type Familia } from './Interface';
 import Icone from './Icone';
 import {
@@ -62,6 +66,21 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const doTelecom = setor === SETOR_TELECOM;
   const modulo = doTelecom ? 'telecom' : 'almoxarifado';   // módulo do histórico de alterações (AuditSystem)
   const [pedindoTerceiro, setPedindoTerceiro] = useState(false);   // janela "Solicitar serviço de terceiro" (só no Almoxarifado, T2 de Serviços de terceiros, 23/11/2026)
+  // Onda 0 (11/12/2026), item 0.1: uma ação por vez. Um clique duplo em "CONFIRMAR KITING 100%" gravava duas vezes (duas linhas de histórico, dois recados, duas baixas), porque o botão
+  // não desligava no 1º clique e a ação tem várias esperas antes de mudar a OP. A trava é por ação; `emCurso` só serve para desligar o botão e mudar o texto dele.
+  const trava = useRef(criarTrava()).current;
+  const [emCurso, setEmCurso] = useState<string[]>([]);
+  const umaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => (...args: A) => rodarUmaVez(trava, chave, () => fn(...args), setEmCurso);
+  const ocupado = (chave: string) => emCurso.includes(chave);
+  // 0.6 (decisão D1): OPs cujo kit fechou com a baixa do estoque falhando (a marca mora em kit_conferencia.baixa_pendente); ficam em vermelho no topo até alguém "refazer a baixa"
+  const [baixasAFazer, setBaixasAFazer] = useState<Opl[]>([]);
+  const [erroBaixas, setErroBaixas] = useState('');
+  // 0.4: pedido de frete que NÃO abriu depois de a OP andar para a cotação (faixa vermelha fixa com "Tentar de novo", e não um aviso que some)
+  const [fretesPorAbrir, setFretesPorAbrir] = useState<FretePorAbrir[]>([]);
+  // 0.3: retratos do que a janela mostrava ao abrir; se mudaram, fechar a janela pergunta antes de perder o digitado
+  const retratoKit = useRef('');
+  const retratoEmb = useRef('');
+  const retratoDaEmbalagem = (linhas: ItemE[], form: ItemE, nFotos: number) => retratoDaConferencia(linhas, form?.seriais) + '|' + JSON.stringify(form) + '|' + nFotos;
   const [opls, setOpls] = useState<Opl[]>([]);
   // vendas compostas em que este setor já embalou a sua parte e o outro ainda não (Telecom, T3, 22/10/2026)
   const [aguardandoOutro, setAguardandoOutro] = useState<Opl[]>([]);
@@ -233,6 +252,15 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     } else {
       setOplsPendenciaAlmox([]);
     }
+    // Onda 0, item 0.6 (11/12/2026): OPs cujo kit fechou com a baixa do estoque falhando (a marca fica em kit_conferencia.baixa_pendente): vermelho no topo até alguém refazer a baixa.
+    // Leitura recusada NÃO vale como "nenhuma": a faixa diz que não conseguiu conferir. O Telecom não tem estoque. (A tabela é pequena; a consulta roda junto da atualização da fila.)
+    if (!doTelecom) {
+      const { data: comBaixa, error: erroBx } = await supabase.from('oples').select('id,opl,cliente_nome,status_geral,kit_conferencia')
+        .not('kit_conferencia->baixa_pendente', 'is', null)
+        .not('status_geral', 'in', '("Faturado","Faturado e Disponivel para Entrega","Cancelado")');
+      if (erroBx) setErroBaixas(explicarErroDoBanco(erroBx));
+      else { setErroBaixas(''); setBaixasAFazer(((comBaixa || []) as unknown as Opl[]).filter(o => baixaPendenteDaOp(o))); }
+    }
     // o aviso vale para as OPs que estão com este setor (a fila, as que esperam o outro setor e as que já saíram mas ainda pedem o "Recebi"); leitura que falha não mostra nada
     // (melhor calar que repetir o mesmo aviso a cada abertura), e a pessoa continua vendo a pendência na própria linha da OP
     try {
@@ -248,7 +276,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const setAlmox = async (opl: Opl, statusAlmox: string, statusGeral: string, obs='', extra={}) => {
     if (await barradaPorPausa([opl])) return false;
     const agora = new Date().toISOString();
-    const { error: erroOp } = await supabase.from('oples').update({
+    let alterar = supabase.from('oples').update({
       status_almox: statusAlmox,
       status_geral: statusGeral,
       obs_almox: obs,
@@ -256,10 +284,15 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       responsavel_almox: currentUser?.nome,
       ...extra,
     }).eq('id', opl.id);
+    // Onda 0, item 0.2 (11/12/2026): só grava se a OP ainda está na etapa que a tela mostrava, e confere a linha devolvida (o banco responde "ok, 0 linhas" a uma gravação que não pegou).
+    // Sem isso, uma OP cancelada, pausada ou de fluxo trocado com a janela aberta era sobrescrita e a tela dizia que deu certo.
+    if (deveConferirEtapa(opl.status_geral)) alterar = alterar.eq('status_geral', opl.status_geral);
+    const { data: gravadas, error: erroOp } = await alterar.select('id');
     // Etapa 7.50 (06/10/2026): a gravação recusada seguia como se tivesse dado certo (aviso no WhatsApp, janela fechada, "Kit 100%"
     // dito na tela com a OP parada no banco). Agora devolve false e quem chamou para; o estoque já baixado não duplica ao repetir
     // (a baixa trabalha por diferença).
-    if (erroOp) { alert(`Não foi possível atualizar a OP ${opl.opl}: ${erroOp.message}`); return false; }
+    if (erroOp) { alert(`Não foi possível atualizar a OP ${opl.opl}: ${explicarErroDoBanco(erroOp)}`); return false; }
+    if (!gravadas?.length) { mostrarAviso(FRASE_OP_MUDOU(opl.opl), 'erro'); fetchAll(true); return false; }
     logChange({ module: modulo, entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
       oldRow: { status_almox: opl.status_almox, status_geral: opl.status_geral, obs_almox: opl.obs_almox },
       newRow: { status_almox: statusAlmox, status_geral: statusGeral, obs_almox: obs }, user: currentUser });
@@ -269,9 +302,79 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       status_anterior: opl.status_geral, status_novo: statusGeral,
       usuario_nome: currentUser?.nome, data_hora: agora,
     }]);
-    if (erroLog) mostrarAviso(`A OP ${opl.opl} foi atualizada, mas o histórico de movimentação não foi gravado: ${erroLog.message}`, 'atencao');
+    if (erroLog) mostrarAviso(`A OP ${opl.opl} foi atualizada, mas o histórico de movimentação não foi gravado: ${explicarErroDoBanco(erroLog)}`, 'atencao');
     return true;
   };
+
+  /** Onda 0, item 0.2: antes de mexer no estoque ou gravar qualquer coisa, relê a etapa da OP. Se mudou (cancelada, pausada, fluxo trocado, excluída), nada é feito. */
+  const etapaConfere = async (o: Opl): Promise<boolean> => {
+    if (!deveConferirEtapa(o.status_geral)) return true;
+    const { data, error } = await supabase.from('oples').select('status_geral').eq('id', o.id).maybeSingle();
+    if (error) { mostrarAviso(`Não foi possível conferir a etapa da OP ${o.opl} agora: ${explicarErroDoBanco(error)}. Nada foi gravado; tente de novo.`, 'erro'); return false; }
+    if (!data || data.status_geral !== o.status_geral) { mostrarAviso(FRASE_OP_MUDOU(o.opl), 'erro'); fetchAll(true); return false; }
+    return true;
+  };
+
+  /** O recado ao andamento da OP (o vendedor lê aqui): antes o erro era engolido e a tela dizia que o recado foi dado. */
+  const gravarRecado = async (o: { opl: string }, texto: string) => {
+    const { error } = await supabase.from('op_acompanhamentos').insert({
+      referencia_id: o.opl, referencia_tipo: 'op', referencia_desc: `OP ${o.opl}`, setor, texto,
+      usuario_id: String(currentUser?.id || ''), usuario_nome: currentUser?.nome || 'Sistema', criado_em: new Date().toISOString(),
+    });
+    if (error) mostrarAviso(`O recado ao andamento da OP ${o.opl} não foi gravado (${explicarErroDoBanco(error)}); avise o vendedor por outro meio.`, 'atencao');
+  };
+
+  /** Onda 0, item 0.4: tenta de novo abrir o pedido de frete que não abriu. Antes de inserir, confere se ele não abriu mesmo (resposta perdida): nunca abre dois. */
+  const abrirFreteDeNovo = (f: FretePorAbrir) => rodarUmaVez(trava, 'frete-' + f.opId, async () => {
+    const { data: jaTem, error: erroConf } = await supabase.from('pcp_fretes').select('id').eq('vinculo_id', f.opId).eq('vinculo_desc', String(f.payload.vinculo_desc ?? '')).neq('status', 'Cancelado').limit(1);
+    if (erroConf) { mostrarAviso(`Não foi possível conferir se o frete da OP ${f.numeroOp} já abriu: ${explicarErroDoBanco(erroConf)}. Tente de novo.`, 'erro'); return; }
+    let freteId: string | null = jaTem?.[0]?.id ?? null;
+    if (!freteId) {
+      const { data, error } = await supabase.from('pcp_fretes').insert([f.payload as never]).select('id');
+      if (error || !data?.[0]?.id) {
+        const motivo = explicarErroDoBanco(error) || 'sem resposta do banco';
+        setFretesPorAbrir(l => fretesQueSobram(l, f.opId, false, motivo));
+        mostrarAviso(`Não foi possível abrir o pedido de frete da OP ${f.numeroOp}: ${motivo}.`, 'erro');
+        return;
+      }
+      freteId = data[0].id;
+    }
+    if (f.remessaId) {
+      const { error: erroLig } = await supabase.from('op_remessas').update({ frete_id: freteId }).eq('id', f.remessaId);
+      if (erroLig) mostrarAviso(`O frete foi aberto, mas não consegui ligá-lo à remessa (${explicarErroDoBanco(erroLig)}).`, 'atencao');
+    }
+    setFretesPorAbrir(l => fretesQueSobram(l, f.opId, true));
+    mostrarAviso(`Pedido de frete da OP ${f.numeroOp} aberto: a Logística já pode cotar.`, 'ok');
+  }, setEmCurso);
+
+  /** Onda 0, item 0.6 (decisão D1): refaz a baixa do estoque de uma OP cujo kit fechou com a baixa falhando. É seguro repetir: a baixa trabalha por diferença (o que já baixou não baixa de novo). */
+  const refazerABaixa = (o: Opl) => rodarUmaVez(trava, 'baixa-' + o.id, async () => {
+    if (await barradaPorPausa([o])) return;
+    const { data, error } = await supabase.from('oples').select('id,opl,status_geral,kit_conferencia').eq('id', o.id).maybeSingle();
+    if (error || !data) { mostrarAviso(`Não foi possível reler a OP ${o.opl} para refazer a baixa: ${error ? explicarErroDoBanco(error) : 'a OP não foi encontrada'}.`, 'erro'); return; }
+    const reg = data.kit_conferencia as { linhas?: unknown[] } | null;
+    if (!baixaPendenteDaOp(data)) { mostrarAviso(`A OP ${o.opl} já não tem baixa de estoque pendente. A lista foi atualizada.`, 'ok'); fetchAll(true); return; }
+    const linhas = (reg?.linhas || []) as Parameters<typeof baixarKitDaOp>[0]['linhas'];
+    const baixa = await baixarKitDaOp({ opl: data as unknown as Opl, linhas, currentUser });
+    const agoraISO = new Date().toISOString();
+    const novoRegistro = baixaFalhou(baixa)
+      ? comMarcaDaBaixa({ kit_conferencia: semMarcaDaBaixa(reg) }, baixa, agoraISO, currentUser?.nome).kit_conferencia
+      : semMarcaDaBaixa(reg);
+    const { data: gravadas, error: erroGrava } = await supabase.from('oples').update({ kit_conferencia: novoRegistro }).eq('id', o.id).select('id');
+    if (erroGrava || !gravadas?.length) {
+      mostrarAviso(`A baixa foi tentada, mas não foi possível atualizar a marca da OP ${o.opl}: ${erroGrava ? explicarErroDoBanco(erroGrava) : 'a OP não foi encontrada'}. Clique em "Refazer a baixa" de novo (o estoque não baixa duas vezes).`, 'erro');
+      return;
+    }
+    const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
+      opl_id: o.id, numero_opl: o.opl, setor,
+      evento: baixaFalhou(baixa) ? `Baixa do estoque refeita, mas ainda com falha: ${baixa.erros.join(' · ')}` : 'Baixa do estoque refeita com sucesso (o kit já estava fechado)',
+      status_anterior: data.status_geral, status_novo: data.status_geral, usuario_nome: currentUser?.nome, data_hora: agoraISO,
+    }]);
+    if (erroLog) mostrarAviso(`A baixa foi refeita, mas o histórico de movimentação da OP ${o.opl} não foi gravado: ${explicarErroDoBanco(erroLog)}`, 'atencao');
+    if (baixaFalhou(baixa)) mostrarAviso(avisoDaBaixa(baixa, o.opl), 'erro');
+    else mostrarAviso(`Baixa do estoque da OP ${o.opl} refeita com sucesso. ${textoDaBaixa(baixa)}`, 'ok');
+    fetchAll(true);
+  }, setEmCurso);
 
   // ── Embalagem (Fase 2) ─────────────────────────────────────────────────────
   // Só para OP de fluxo "envio": não vai pra Produção, vai ser embalada e
@@ -281,6 +384,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [modalEmbalagem, setModalEmbalagem] = useState<Opl | null>(null);
   const [embForm, setEmbForm] = useState<ItemE>({});
   const [salvandoEmb, setSalvandoEmb] = useState(false);
+  const gravandoEmb = salvandoEmb || ocupado('embalar');
   // 07/12/2026: fotos da mercadoria (opcionais). Sobem só depois de o envio estar registrado: foto que falha nunca trava a embalagem.
   const [fotosEnvio, setFotosEnvio] = useState<File[]>([]);
   const subirFotosDoEnvio = async (o: Opl, rotulo?: string) => {
@@ -385,7 +489,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const jaGuardados = Array.isArray(opl.seriais_itens) && opl.seriais_itens.length > 0;
     const listaPronta = modeloSerial.length > 0 && (jaTemRemessa || !jaGuardados);
     const jaSerial = jaTemRemessa ? jaSerializadoPorProduto(opl.seriais_itens) : {};
-    setEmbForm({
+    const formInicial: ItemE = {
       auto: listaPronta, modeloSerial, jaSerial, totalSerial: unidadesDaOp(opl),
       itens: listaPronta ? linhasDeSerial(modeloSerial, saldo, unidadesDaOp(opl), jaSerial, [])
         : ehVendaEnvioOp(opl) && jaTemRemessa ? Array.from({ length: saldo }, () => ({ produto: '', serial: '' })) : linhasSeriaisIniciais(opl),
@@ -407,10 +511,19 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       // — antes seguia calada como CIF (regra do usuário em 24/09/2026).
       frete_responsavel: opl.frete_responsavel || '',
       observacoes: '',
-    });
+    };
+    setEmbForm(formInicial);
+    retratoEmb.current = retratoDaEmbalagem(linhas, formInicial, 0);
     setAvisoComercial({ enviando: false, feito: '', erro: '' });
     setFotosEnvio([]);
     setModalEmbalagem(opl);
+  };
+
+  // Onda 0, item 0.3: a janela de embalar tem peso, medidas, seriais e fotos; clicar fora dela fechava tudo sem perguntar. Agora só o "Cancelar" fecha, e pergunta se a janela foi mexida.
+  const fecharEmbalagem = async () => {
+    if (retratoDaEmbalagem(conferencia, embForm, fotosEnvio.length) !== retratoEmb.current
+      && !await confirmar('Fechar sem gravar?\n\nO que foi digitado nesta janela (volumes, peso, medidas, seriais, observações, fotos) será perdido.')) return;
+    setModalEmbalagem(null);
   };
 
   /** A OP FOB da saída conjunta acabou de ser embalada (a embalagem já está gravada): avisa o banco, que a deixa esperando o grupo, ou solta o grupo inteiro se era a última.
@@ -456,14 +569,14 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const { data: partes, error: erroParte } = await supabase.rpc('oples_gravar_parte_envio', { p_id: opl!.id, p_setor: setor, p_parte: parte });
     if (erroParte || !partes) {
       setSalvandoEmb(false);
-      alert(`Não foi possível gravar a parte do ${setor} da OP ${opl!.opl}: ${erroParte?.message || 'sem resposta'}\n\nNada foi enviado; tente de novo (o estoque já baixado não baixa duas vezes).`);
+      alert(`Não foi possível gravar a parte do ${setor} da OP ${opl!.opl}: ${erroParte ? explicarErroDoBanco(erroParte) : 'sem resposta'}\n\nNada foi enviado; tente de novo (o estoque já baixado não baixa duas vezes).`);
       return;
     }
     const ultima = !!partes[outro]?.concluida_em;
     // 3) dados da OP comuns aos dois casos: destino, quem paga o frete, conferência do kit e os seriais das duas partes juntos
     const serialTexto = SETORES_DE_SEPARACAO.map(s => partes[s]?.seriais).filter(Boolean).join('\n');
     const serialItens = SETORES_DE_SEPARACAO.reduce((acc, s) => mesclarSeriais(acc, partes[s]?.seriais_itens || []), [] as unknown[]);
-    const extraOp = {
+    const extraOp = comMarcaDaBaixa({
       ...(conferencia.length ? { kit_conferencia: registroConferencia(conferencia, currentUser, false, vendaEnvio ? '' : f.seriais) } : {}),
       seriais_equipamentos: serialTexto,
       ...(vendaEnvio ? { seriais_itens: serialItens } : {}),
@@ -471,13 +584,10 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       destino_logradouro: f.destino_logradouro?.trim() || null, destino_numero: f.destino_numero?.trim() || null, destino_bairro: f.destino_bairro?.trim() || null,
       destino_complemento: f.destino_complemento?.trim() || null, destino_destinatario: f.destino_destinatario?.trim() || null, destino_telefone: f.destino_telefone?.trim() || null,
       frete_responsavel: f.frete_responsavel,
-    };
+    }, baixaEmb, new Date().toISOString(), currentUser?.nome);
     const destinoTxt = [f.destino_cidade, f.destino_uf].filter(Boolean).join('/');
     const registrarRecado = async (texto: string, assunto: string) => {
-      await supabase.from('op_acompanhamentos').insert({
-        referencia_id: opl!.opl, referencia_tipo: 'op', referencia_desc: `OP ${opl!.opl}`, setor, texto,
-        usuario_id: String(currentUser?.id || ''), usuario_nome: currentUser?.nome || 'Sistema', criado_em: new Date().toISOString(),
-      });
+      await gravarRecado(opl!, texto);
       await notificarEnvolvidosOp({ ref: opl!.opl, texto, assunto, autorId: currentUser?.id ? String(currentUser.id) : null, autorNome: currentUser?.nome || null });
     };
 
@@ -486,7 +596,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       const { error: erroOp } = await supabase.from('oples').update({ obs_almox: obsEmb, responsavel_almox: currentUser?.nome, ...extraOp }).eq('id', opl!.id);
       if (erroOp) {
         setSalvandoEmb(false); fetchAll();
-        alert(`A parte do ${setor} foi gravada, mas os dados da OP ${opl!.opl} não foram atualizados: ${erroOp.message}\n\nA OP está em "aguardando o ${outro}"; use "Refazer a parte" se quiser embalar de novo.`);
+        alert(`A parte do ${setor} foi gravada, mas os dados da OP ${opl!.opl} não foram atualizados: ${explicarErroDoBanco(erroOp)}\n\nA OP está em "aguardando o ${outro}"; use "Refazer a parte" se quiser embalar de novo.`);
         return;
       }
       logChange({ module: modulo, entityType: 'oples', entityId: opl!.id, changeType: 'UPDATE', oldRow: { envio_partes: opl!.envio_partes }, newRow: { envio_partes: partes }, user: currentUser });
@@ -495,10 +605,11 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
         evento: `Parte do ${setor} embalada (${f.volumes || 1} volume(s), ${f.peso_total} kg) — a OP espera o ${outro}; o frete único abre quando ele terminar`,
         status_anterior: opl!.status_geral, status_novo: opl!.status_geral, usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
       }]);
-      if (erroLog) mostrarAviso(`A parte foi registrada, mas o histórico de movimentação da OP ${opl!.opl} não foi gravado: ${erroLog.message}`, 'atencao');
+      if (erroLog) mostrarAviso(`A parte foi registrada, mas o histórico de movimentação da OP ${opl!.opl} não foi gravado: ${explicarErroDoBanco(erroLog)}`, 'atencao');
       await registrarRecado(`Parte do ${setor} embalada: ${f.volumes || 1} volume(s), ${f.peso_total} kg. A OP espera o ${outro} para abrir o frete único.`, 'Parte da venda embalada');
       await subirFotosDoEnvio(opl, `Parte do ${setor}`);
       setSalvandoEmb(false);
+      if (baixaFalhou(baixaEmb)) mostrarAviso(avisoDaBaixa(baixaEmb, opl!.opl), 'erro');
       alert(`Parte do ${setor} registrada. A OP ${opl!.opl} sai da sua fila e espera o ${outro}; o frete único abre quando ele terminar.`);
       setModalEmbalagem(null); fetchAll();
       return;
@@ -524,7 +635,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       alert(`As duas partes estão embaladas, mas a OP ${opl!.opl} não andou. Abra "EMBALAR" de novo no ${setor} para concluir (a parte do ${outro} já está guardada).`);
       return;
     }
-    const { data: freteCriado, error } = freteComCliente ? { data: null, error: null } : await supabase.from('pcp_fretes').insert([{
+    const payloadFrete = {
       direcao: 'outbound',
       descricao: `OP ${opl!.opl} — ${opl!.cliente_nome || ''} (${fluxoLabel(opl!.fluxo_entrega)}) — venda composta: ${SETORES_DE_SEPARACAO.join(' + ')}`.trim(),
       destino: [f.destino_cidade.trim(), f.destino_uf].filter(Boolean).join(' / '),
@@ -538,7 +649,10 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       vinculo_tipo: 'op_os', vinculo_id: opl!.id, vinculo_desc: `OP ${opl!.opl}`,
       observacoes: obsFrete || null,
       criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
-    }]).select('id');
+    };
+    const { data: freteCriado, error } = freteComCliente ? { data: null, error: null } : await supabase.from('pcp_fretes').insert([payloadFrete]).select('id');
+    // 0.4: a OP já andou para a cotação; se o pedido não abriu, fica a faixa vermelha com "Tentar de novo"
+    if (error) setFretesPorAbrir(l => [...l.filter(x => x.opId !== String(opl!.id)), { opId: String(opl!.id), numeroOp: opl!.opl, payload: payloadFrete, remessaId: null, numeroRemessa: null, motivo: explicarErroDoBanco(error) }]);
     {
       const CHAVES = ['destino_cep', 'destino_cidade', 'destino_uf', ...CAMPOS_ENDERECO.map(c => c.campo)];
       const norm = (k: string, v: unknown) => (k === 'destino_cep' ? String(v ?? '').replace(/\D/g, '') : String(v ?? '').trim());
@@ -551,7 +665,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
           evento: `Endereço de entrega conferido/ajustado na embalagem por ${currentUser?.nome || '—'} — ${texto}`,
           status_anterior: opl!.status_geral, status_novo: opl!.status_geral, usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
         }]);
-        if (erroEnd) mostrarAviso(`A embalagem foi gravada, mas o histórico do ajuste de endereço da OP ${opl!.opl} não: ${erroEnd.message}`, 'atencao');
+        if (erroEnd) mostrarAviso(`A embalagem foi gravada, mas o histórico do ajuste de endereço da OP ${opl!.opl} não: ${explicarErroDoBanco(erroEnd)}`, 'atencao');
       }
     }
     logChange({ module: modulo, entityType: 'oples', entityId: opl!.id, changeType: 'UPDATE', oldRow: { envio_partes: opl!.envio_partes }, newRow: { envio_partes: partes }, user: currentUser });
@@ -560,7 +674,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     await subirFotosDoEnvio(opl, `Parte do ${setor}`);
     const fraseDoGrupo = seguraNoGrupo ? await avisarEmbaladaNoGrupo(opl!) : '';
     setSalvandoEmb(false);
-    if (error) alert(`As duas partes estão embaladas, mas houve erro ao abrir a solicitação de frete: ${error.message}`);
+    if (baixaFalhou(baixaEmb)) mostrarAviso(avisoDaBaixa(baixaEmb, opl!.opl), 'erro');
+    if (error) alert(`As duas partes estão embaladas, mas houve erro ao abrir a solicitação de frete: ${explicarErroDoBanco(error)}`);
     else if (seguraNoGrupo) mostrarAviso(fraseDoGrupo, fraseDoGrupo.startsWith('A embalagem') ? 'erro' : 'ok');
     else if (freteComCliente) alert(`Última parte registrada. Frete por conta do cliente — OP ${opl!.opl} liberada direto para o Comercial.`);
     else alert(`Última parte registrada. Solicitação de frete único aberta para a Logística cotar (OP ${opl!.opl}): ${volumesTotal || 1} volume(s), ${fmtN(pesoTotal)} kg.`);
@@ -570,23 +685,23 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // O setor que já embalou a parte dele pode desfazê-la enquanto o outro não terminou (a OP volta para a fila dele). O estoque que já deu baixa não volta sozinho: acerta-se por contagem.
   // OP mista em adaptação: a separação é dividida em duas partes (a do Almoxarifado e a do Telecom) e o kit só fecha quando as duas terminam (03/12/2026)
   const ehKitDividido = (o: Opl) => ehFluxoDeAdaptacao(o) && ehVendaComposta(o);
-  const refazerMinhaParte = async (o: Opl) => {
+  const refazerMinhaParte = (o: Opl) => rodarUmaVez(trava, 'parte-' + o.id, async () => {
     if (!await confirmar(`Refazer a parte do ${setor} da OP ${o.opl}?\n\nA parte que foi embalada é descartada e a OP volta para a sua fila. O estoque que já deu baixa não volta sozinho: se precisar, acerte por contagem.`)) return;
     // OP mista em adaptação (03/12/2026): a parte da separação é a do kit (partes_adaptacao); no envio é a embalada (envio_partes)
     const { error } = ehKitDividido(o)
       ? await supabase.rpc('oples_gravar_parte_adaptacao', { p_id: o.id, p_fase: 'kit', p_setor: setor, p_parte: null })
       : await supabase.rpc('oples_gravar_parte_envio', { p_id: o.id, p_setor: setor, p_parte: null });
-    if (error) { alert(`Não foi possível reabrir a parte do ${setor} da OP ${o.opl}: ${error.message}`); return; }
+    if (error) { alert(`Não foi possível reabrir a parte do ${setor} da OP ${o.opl}: ${explicarErroDoBanco(error)}`); return; }
     logChange({ module: modulo, entityType: 'oples', entityId: o.id, changeType: 'UPDATE', oldRow: { envio_partes: o.envio_partes, partes_adaptacao: o.partes_adaptacao }, newRow: { envio_partes: 'parte do ' + setor + ' reaberta' }, user: currentUser });
     const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
       opl_id: o.id, numero_opl: o.opl, setor, evento: `Parte do ${setor} reaberta para refazer — a OP volta para a fila do ${setor}`,
       status_anterior: o.status_geral, status_novo: o.status_geral, usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
     }]);
-    if (erroLog) mostrarAviso(`A parte foi reaberta, mas o histórico de movimentação da OP ${o.opl} não foi gravado: ${erroLog.message}`, 'atencao');
+    if (erroLog) mostrarAviso(`A parte foi reaberta, mas o histórico de movimentação da OP ${o.opl} não foi gravado: ${explicarErroDoBanco(erroLog)}`, 'atencao');
     fetchAll();
-  };
+  }, setEmCurso);
 
-  const confirmarEmbalagem = async () => {
+  const confirmarEmbalagem = umaVez('embalar', async () => {
     if (await barradaPorPausa([modalEmbalagem!])) return;
     const f = formComTotais(embForm);   // peso total, volumes e as medidas do maior volume saem das linhas de volume
     const vendaEnvio = ehVendaEnvioOp(modalEmbalagem!);
@@ -686,6 +801,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       const e = erroDaEmbalagemNaSaida({ parcial: !!parcial, comFaltando: faltandoItens.length > 0, jaSaiu, comRastreio: !!rastreio });
       if (e) { mostrarAviso(e, 'atencao'); return; }
     }
+    // 0.2 (11/12/2026): a OP pode ter mudado de etapa enquanto a janela estava aberta; confere antes de baixar o estoque e de gravar a remessa
+    if (!await etapaConfere(modalEmbalagem!)) return;
     // venda composta: a parte deste setor é gravada à parte e o frete único só nasce quando o último setor terminar (T3, 22/10/2026)
     if (composta) { await concluirParteDaVendaComposta(f, itensSeriais); return; }
     if (jaSaiu && !await confirmar(`Esta remessa já saiu em ${diaBR(dataEnvio)}.\n\nVou registrá-la com essa data e SEM abrir pedido de frete para a Logística (não há o que cotar). Confirma?`)) return;
@@ -727,7 +844,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const obsEmb = [f.observacoes, difEmb, textoDaBaixa(baixaEmb)].filter(Boolean).join(' · ');
     // seriais da OP: com remessa, o que já estava + os das remessas ativas + os desta, sem repetir serial (gravar de novo não duplica linha)
     const seriaisDaOp = comRemessa ? mesclarSeriais(mesclarSeriais(opl!.seriais_itens, remessasAtivas.flatMap(r => r.itens || [])), itensSeriais) : itensSeriais;
-    const extraOp = {
+    const extraOp = comMarcaDaBaixa({
       ...(conferencia.length ? { kit_conferencia: registroConferencia(conferencia, currentUser, false, vendaEnvio ? '' : f.seriais) } : {}),
       seriais_equipamentos: vendaEnvio ? seriaisDaOp.map((x: ItemE) => `${x.produto}: ${x.serial}`).join('\n') : seriaisDaEmbalagem(f),
       ...(vendaEnvio ? { seriais_itens: seriaisDaOp } : {}),
@@ -739,7 +856,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       // a resposta dada (ou corrigida) aqui fica na OP: da próxima vez que
       // alguém abrir esta OP, o selo mostra quem paga o frete
       frete_responsavel: f.frete_responsavel,
-    };
+    }, baixaEmb, new Date().toISOString(), currentUser?.nome);
 
     // 1a) a remessa é gravada ANTES de a OP andar: é ela que diz quantas unidades já saíram. Se esta gravação falhar, nada mais é mexido
     // (o estoque já baixado não duplica ao repetir: a baixa trabalha por diferença). O número é único por OP: janela desatualizada não grava a mesma remessa duas vezes.
@@ -759,7 +876,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
         setSalvandoEmb(false);
         alert(erroRem?.code === '23505'
           ? `A remessa ${numeroRemessa} desta OP já foi gravada (outra pessoa embalou ao mesmo tempo, ou esta janela ficou aberta). Feche a janela e abra "EMBALAR" de novo.`
-          : 'Não foi possível gravar a remessa: ' + (erroRem?.message || 'sem resposta') + '\n\nNada foi enviado; tente de novo.');
+          : 'Não foi possível gravar a remessa: ' + (erroRem ? explicarErroDoBanco(erroRem) : 'sem resposta') + '\n\nNada foi enviado; tente de novo.');
         return;
       }
       remessaId = remNova[0].id;
@@ -770,7 +887,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       const { error: erroOp } = await supabase.from('oples').update({ obs_almox: obsEmb, responsavel_almox: currentUser?.nome, ...extraOp }).eq('id', opl!.id);
       if (erroOp) {
         setSalvandoEmb(false); fetchAll();
-        alert(`A remessa ${numeroRemessa} foi gravada, mas a OP ${opl!.opl} não foi atualizada: ${erroOp.message}\n\nAbra "EMBALAR" de novo e use "Cancelar remessa ${numeroRemessa}" para refazer.`);
+        alert(`A remessa ${numeroRemessa} foi gravada, mas a OP ${opl!.opl} não foi atualizada: ${explicarErroDoBanco(erroOp)}\n\nAbra "EMBALAR" de novo e use "Cancelar remessa ${numeroRemessa}" para refazer.`);
         return;
       }
       logChange({ module: modulo, entityType: 'oples', entityId: opl!.id, changeType: 'UPDATE',
@@ -781,7 +898,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
         status_anterior: opl!.status_geral, status_novo: opl!.status_geral,
         usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
       }]);
-      if (erroLog) mostrarAviso(`A remessa foi registrada, mas o histórico de movimentação da OP ${opl!.opl} não foi gravado: ${erroLog.message}`, 'atencao');
+      if (erroLog) mostrarAviso(`A remessa foi registrada, mas o histórico de movimentação da OP ${opl!.opl} não foi gravado: ${explicarErroDoBanco(erroLog)}`, 'atencao');
     } else {
       const gravouOp = await setAlmox(opl!, 'Kit OK', statusDepois, obsEmb, extraOp);
       // 7.50: sem a OP atualizada não abre frete, não avisa ninguém e a janela fica aberta para tentar de novo
@@ -794,7 +911,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 
     // 2) nasce a solicitação de frete (status default 'Cotação') pra Logística
     //    — só quando é a empresa quem paga (CIF); com remessa, um pedido de frete por remessa
-    const { data: freteCriado, error } = semPedidoDeFrete ? { data: null, error: null } : await supabase.from('pcp_fretes').insert([{
+    const payloadFrete = {
       direcao: 'outbound',
       // 11/12/2026: o frete da OP de garantia já nasce dizendo isso, para a Logística ver no quadro que não é venda
       descricao: (ehOpDeGarantia(opl) ? 'GARANTIA — ' : '') + `OP ${opl!.opl} — ${opl!.cliente_nome || ''} (${fluxoLabel(opl!.fluxo_entrega)})`.trim() + (comRemessa ? ` — ${descricaoDaRemessa(opl!, numeroRemessa, unidadesRemessa)}` : ''),
@@ -819,10 +936,13 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       vinculo_tipo: 'op_os', vinculo_id: opl!.id, vinculo_desc: `OP ${opl!.opl}` + (comRemessa ? ` · remessa ${numeroRemessa}` : ''),
       observacoes: [f.observacoes, descricaoDasCaixas(caixasDoForm(f))].filter(Boolean).join(' · ') || null,   // com mais de um volume, cada um vai descrito para a transportadora cotar
       criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
-    }]).select('id');
+    };
+    const { data: freteCriado, error } = semPedidoDeFrete ? { data: null, error: null } : await supabase.from('pcp_fretes').insert([payloadFrete]).select('id');
+    // 0.4: a OP já andou para a cotação; se o pedido não abriu, fica a faixa vermelha com "Tentar de novo" (e não só um aviso que some)
+    if (error) setFretesPorAbrir(l => [...l.filter(x => x.opId !== String(opl!.id)), { opId: String(opl!.id), numeroOp: opl!.opl, payload: payloadFrete, remessaId, numeroRemessa: comRemessa ? numeroRemessa : null, motivo: explicarErroDoBanco(error) }]);
     if (remessaId && freteCriado?.[0]?.id) {
       const { error: erroLig } = await supabase.from('op_remessas').update({ frete_id: freteCriado[0].id }).eq('id', remessaId);
-      if (erroLig) mostrarAviso(`O frete da remessa ${numeroRemessa} foi aberto, mas não consegui ligá-lo à remessa (${erroLig.message}); o cancelamento da remessa não conseguirá cancelar o frete sozinho.`, 'atencao');
+      if (erroLig) mostrarAviso(`O frete da remessa ${numeroRemessa} foi aberto, mas não consegui ligá-lo à remessa (${explicarErroDoBanco(erroLig)}); o cancelamento da remessa não conseguirá cancelar o frete sozinho.`, 'atencao');
     }
     // o ajuste do endereço de entrega pelo Almoxarifado fica no histórico da OP (quem informou foi o vendedor; aqui só se confere e corrige)
     {
@@ -838,7 +958,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
           status_anterior: opl!.status_geral, status_novo: opl!.status_geral,
           usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
         }]);
-        if (erroEnd) mostrarAviso(`A embalagem foi gravada, mas o histórico do ajuste de endereço da OP ${opl!.opl} não: ${erroEnd.message}`, 'atencao');
+        if (erroEnd) mostrarAviso(`A embalagem foi gravada, mas o histórico do ajuste de endereço da OP ${opl!.opl} não: ${explicarErroDoBanco(erroEnd)}`, 'atencao');
       }
     }
 
@@ -859,12 +979,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       : freteComCliente
       ? `Embalado: ${f.volumes || 1} volume(s), ${f.peso_total} kg, destino ${destinoTxt}. Frete por conta do cliente (FOB) — liberado direto para o Comercial.`
       : `Embalado: ${f.volumes || 1} volume(s), ${f.peso_total} kg, destino ${destinoTxt}. Solicitação de frete aberta para a Logística cotar.`;
-    await supabase.from('op_acompanhamentos').insert({
-      referencia_id: opl!.opl, referencia_tipo: 'op', referencia_desc: `OP ${opl!.opl}`,
-      setor, texto: recado,
-      usuario_id: String(currentUser?.id || ''), usuario_nome: currentUser?.nome || 'Sistema',
-      criado_em: new Date().toISOString(),
-    });
+    await gravarRecado(opl!, recado);
     await notificarEnvolvidosOp({
       ref: opl!.opl, texto: recado, assunto: segura ? 'Remessa parcial e frete' : 'Embalagem e frete',
       autorId: currentUser?.id ? String(currentUser.id) : null,
@@ -874,19 +989,20 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const fraseDoGrupo = seguraNoGrupo ? await avisarEmbaladaNoGrupo(opl!) : '';
 
     setSalvandoEmb(false);
+    if (baixaFalhou(baixaEmb)) mostrarAviso(avisoDaBaixa(baixaEmb, opl!.opl), 'erro');
     if (segura) {
       alert(`Remessa ${numeroRemessa} registrada (${unidadesRemessa} de ${unidadesDaOp(opl!)} unidades). `
-        + (error ? `Houve erro ao abrir a solicitação de frete: ${error.message}. ` : textoDoFrete + ' ')
+        + (error ? `Houve erro ao abrir a solicitação de frete: ${explicarErroDoBanco(error)}. ` : textoDoFrete + ' ')
         + (parcial ? `A OP ${opl!.opl} continua no ${setor} com ${saldoOp - unidadesRemessa} unidade(s) por enviar.` : `Todas as unidades saíram, mas ainda falta enviar item: a OP ${opl!.opl} continua no ${setor} até o complemento (botão REGISTRAR COMPLEMENTO).`));
     }
     else if (seguraNoGrupo) { mostrarAviso(fraseDoGrupo, fraseDoGrupo.startsWith('A embalagem') ? 'erro' : 'ok'); }
-    else if (error) { alert('OP finalizada, mas houve erro ao abrir a solicitação de frete: ' + error.message); }
+    else if (error) { alert('OP finalizada, mas houve erro ao abrir a solicitação de frete: ' + explicarErroDoBanco(error)); }
     else if (irDireto) { alert(`Embalagem registrada. Frete por conta do cliente — OP ${opl!.opl} liberada direto para o Comercial.`); }
     else if (semPedidoDeFrete) { alert(`Última remessa registrada, mas ainda há frete de remessa anterior em aberto — a OP ${opl!.opl} espera ele sair para seguir para o Comercial.`); }
     else { alert(`Embalagem registrada. Solicitação de frete aberta para a Logística cotar (OP ${opl!.opl}).`); }
     setModalEmbalagem(null);
     fetchAll();
-  };
+  });
 
   // E3: o último complemento fecha a OP. Não nasce frete novo (cada remessa já tem o seu): se algum frete ainda não saiu a OP espera por ele, senão vai para a liberação comercial.
   const concluirDepoisDoComplemento = async (opl: Opl) => {
@@ -911,29 +1027,25 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (!String(motivo).trim()) { mostrarAviso('Escreva o motivo do cancelamento.', 'atencao'); return; }
     if (r.frete_id) {
       const { data: fr, error: erroFr } = await supabase.from('pcp_fretes').select('id,status,observacoes').eq('id', r.frete_id).maybeSingle();
-      if (erroFr) { alert('Não consegui conferir o frete desta remessa: ' + erroFr.message); return; }
+      if (erroFr) { alert('Não consegui conferir o frete desta remessa: ' + explicarErroDoBanco(erroFr)); return; }
       if (fr?.status === 'Entregue') { alert(`O frete da remessa ${r.numero} já foi entregue — não dá para cancelar a remessa.`); return; }
       if (fr && fr.status !== 'Cancelado') {
         const { error: erroCf } = await supabase.from('pcp_fretes').update({ status: 'Cancelado', observacoes: [fr.observacoes, `Cancelado: remessa ${r.numero} cancelada no ${setor} — ${String(motivo).trim()}`].filter(Boolean).join(' · ') }).eq('id', fr.id);
-        if (erroCf) { alert('Não consegui cancelar o frete desta remessa: ' + erroCf.message + '\n\nNada foi cancelado.'); return; }
+        if (erroCf) { alert('Não consegui cancelar o frete desta remessa: ' + explicarErroDoBanco(erroCf) + '\n\nNada foi cancelado.'); return; }
       }
     }
     const { error: erroRm } = await supabase.from('op_remessas').update({ cancelada: true, cancelada_em: new Date().toISOString(), cancelada_por_nome: currentUser?.nome || null, motivo_cancelamento: String(motivo).trim() }).eq('id', r.id);
-    if (erroRm) { alert('Não foi possível cancelar a remessa: ' + erroRm.message); return; }
+    if (erroRm) { alert('Não foi possível cancelar a remessa: ' + explicarErroDoBanco(erroRm)); return; }
     // os seriais da remessa voltam ao saldo (a OP deixa de listá-los como enviados)
     const sobraram = tirarSeriais(opl.seriais_itens, r.itens);
     const { error: erroOp } = await supabase.from('oples').update({ seriais_itens: sobraram, seriais_equipamentos: sobraram.map(x => `${x.produto}: ${x.serial}`).join('\n') }).eq('id', opl.id);
-    if (erroOp) mostrarAviso(`A remessa foi cancelada, mas não consegui tirar os seriais dela da OP: ${erroOp.message}`, 'atencao');
+    if (erroOp) mostrarAviso(`A remessa foi cancelada, mas não consegui tirar os seriais dela da OP: ${explicarErroDoBanco(erroOp)}`, 'atencao');
     logChange({ module: modulo, entityType: 'op_remessas', entityId: r.id, changeType: 'UPDATE', oldRow: { cancelada: false }, newRow: { cancelada: true, motivo_cancelamento: String(motivo).trim() }, user: currentUser });
     await supabase.from('logs_movimentacao_opl').insert([{
       opl_id: opl.id, numero_opl: opl.opl, setor, evento: `Remessa ${r.numero} cancelada (${r.unidades} unidade(s) voltam ao saldo) — ${String(motivo).trim()}`,
       status_anterior: opl.status_geral, status_novo: opl.status_geral, usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
     }]);
-    await supabase.from('op_acompanhamentos').insert({
-      referencia_id: opl.opl, referencia_tipo: 'op', referencia_desc: `OP ${opl.opl}`, setor,
-      texto: `Remessa ${r.numero} cancelada (${r.unidades} unidade(s) voltam ao saldo): ${String(motivo).trim()}.`,
-      usuario_id: String(currentUser?.id || ''), usuario_nome: currentUser?.nome || 'Sistema', criado_em: new Date().toISOString(),
-    });
+    await gravarRecado(opl, `Remessa ${r.numero} cancelada (${r.unidades} unidade(s) voltam ao saldo): ${String(motivo).trim()}.`);
     // a janela passa a mostrar o saldo novo
     const novas = await lerRemessas(opl.id); setRemessasDaOp(novas.remessas); setErroRemessas(novas.erro || '');
     const saldo = Math.max(1, saldoDeUnidades(opl, novas.remessas));
@@ -952,8 +1064,16 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     setConferencia(linhas);
     setSaldosKit({});
     setSeriaisKitForm(seriaisOutrosDaOp(opl));   // o serial de cada item volta na própria linha da conferência; aqui só os "outros" (e o texto antigo das OPs de uma caixa só)
+    retratoKit.current = retratoDaConferencia(linhas, seriaisOutrosDaOp(opl));
     setModalSeriais({ ...opl, _pendenciaSanada: pendenciaSanada });
     if (linhas.length) setSaldosKit(await saldosDoKit({ opl, linhas }));
+  };
+
+  // Onda 0, item 0.3 (11/12/2026): "Cancelar" do kit perdia a separação e os seriais digitados sem avisar; agora pergunta se a janela foi mexida (SALVAR SEPARAÇÃO guarda o que foi marcado).
+  const fecharKit = async () => {
+    if (retratoDaConferencia(conferencia, seriaisKitForm) !== retratoKit.current
+      && !await confirmar('Fechar sem gravar?\n\nO que foi marcado e digitado nesta janela (itens separados, seriais, observações) será perdido. Para guardar o que já separou, use SALVAR SEPARAÇÃO.')) return;
+    setModalSeriais(null); setSeriaisKitForm('');
   };
 
   // ── OP mista em adaptação (adaptação + rádio), a separação em duas partes — 03/12/2026 ───────────────────────────────────────────────────────────────────────────
@@ -965,7 +1085,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const opl = (opDoLote || modalSeriais)!; const outro = outroSetor(setor); const agora = new Date().toISOString();
     const { data: partes, error: erroParte } = await supabase.rpc('oples_gravar_parte_adaptacao',
       { p_id: opl.id, p_fase: 'kit', p_setor: setor, p_parte: { concluida_em: agora, por: currentUser?.nome || null, seriais: textoSeriais || null } });
-    if (erroParte || !partes) { if (!emLote) alert(`Não foi possível gravar a parte do ${setor} da OP ${opl.opl}: ${erroParte?.message || 'sem resposta'}\n\nO kit não foi fechado; tente de novo (o estoque já baixado não baixa duas vezes).`); return false; }
+    if (erroParte || !partes) { if (!emLote) alert(`Não foi possível gravar a parte do ${setor} da OP ${opl.opl}: ${erroParte ? explicarErroDoBanco(erroParte) : 'sem resposta'}\n\nO kit não foi fechado; tente de novo (o estoque já baixado não baixa duas vezes).`); return false; }
     const kit: Record<string, { concluida_em?: string; seriais?: string }> = (partes as { kit?: Record<string, { concluida_em?: string; seriais?: string }> }).kit || {};
     const seriaisJuntos = SETORES_DE_SEPARACAO.map(s => kit[s]?.seriais).filter(Boolean).join('\n');
     const extraOp: ItemE = { ...extra, ...(seriaisJuntos ? { seriais_equipamentos: seriaisJuntos } : {}) };
@@ -973,7 +1093,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       // primeira parte: a OP não anda; só recebe a conferência e os seriais, e fica "aguardando o outro setor"
       const { error: erroOp } = await supabase.from('oples').update({ obs_almox: obs, responsavel_almox: currentUser?.nome, ...extraOp }).eq('id', opl.id);
       if (erroOp) {
-        if (!emLote) { alert(`A parte do ${setor} foi gravada, mas os dados da OP ${opl.opl} não foram atualizados: ${erroOp.message}
+        if (!emLote) { alert(`A parte do ${setor} foi gravada, mas os dados da OP ${opl.opl} não foram atualizados: ${explicarErroDoBanco(erroOp)}
 
 Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSeriaisKitForm(''); fetchAll(); }
         return false;
@@ -984,7 +1104,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
         evento: `Parte do ${setor} separada (OP mista) — a OP espera o ${outro}; o kit fecha quando ele terminar`,
         status_anterior: opl.status_geral, status_novo: opl.status_geral, usuario_nome: currentUser?.nome, data_hora: agora,
       }]);
-      if (erroLog) mostrarAviso(`A parte foi registrada, mas o histórico de movimentação da OP ${opl.opl} não foi gravado: ${erroLog.message}`, 'atencao');
+      if (erroLog) mostrarAviso(`A parte foi registrada, mas o histórico de movimentação da OP ${opl.opl} não foi gravado: ${explicarErroDoBanco(erroLog)}`, 'atencao');
       if (!emLote) {
         alert(`Parte do ${setor} registrada. A OP ${opl.opl} sai da sua fila e espera o ${outro}; o kit fecha quando ele terminar.`);
         setModalSeriais(null); setSeriaisKitForm(''); fetchAll();
@@ -997,7 +1117,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     return true;
   };
 
-  const confirmarKitOkComSeriais = async () => {
+  const confirmarKitOkComSeriais = umaVez('kit', async () => {
     if (await barradaPorPausa([modalSeriais!])) return;
     const textoSeriais = textoDosSeriais(conferencia, seriaisKitForm);
     const kitDividido = ehKitDividido(modalSeriais!);
@@ -1036,8 +1156,10 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       if (!segue) return;
     }
 
-    const extra: ItemE = { seriais_equipamentos: textoSeriais };
-    if (conferencia.length) extra.kit_conferencia = registroConferencia(conferencia, currentUser, false, seriaisKitForm);
+    // 0.2 (11/12/2026): a OP pode ter mudado de etapa enquanto o kit estava aberto; confere ANTES de baixar o estoque
+    if (!await etapaConfere(modalSeriais!)) return;
+    const extraBase: ItemE = { seriais_equipamentos: textoSeriais };
+    if (conferencia.length) extraBase.kit_conferencia = registroConferencia(conferencia, currentUser, false, seriaisKitForm);
 
     // O material sai da prateleira aqui, tanto no Kit OK quanto no liberado com
     // pendência — nos dois casos o que foi separado já saiu. Só item com
@@ -1046,12 +1168,15 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     // conta o material duas vezes.
     const baixa = doTelecom ? null : await baixarKitDaOp({ opl: modalSeriais!, linhas: conferencia, currentUser });
     const recado = textoDaBaixa(baixa);
+    // 0.6 (decisão D1, 11/12/2026): se a baixa falhou o kit FECHA mesmo assim (não se trava o chão de fábrica), mas a OP leva a marca e fica em vermelho no topo até alguém "refazer a baixa"
+    const extra: ItemE = comMarcaDaBaixa(extraBase, baixa, new Date().toISOString(), currentUser?.nome);
 
     if (divergencias(conferencia).length) {
       // separado diferente da BOM: o kit segue, mas com pendência visível para PCP e Engenharia
       const texto = 'Diferença com a BOM — ' + resumoDivergencias(conferencia);
       if (!await setAlmox(modalSeriais!, 'Liberado com Pendencia', 'Aguardando Almox',
         [texto, recado].filter(Boolean).join(' · '), extra)) return;
+      if (baixaFalhou(baixa)) mostrarAviso(avisoDaBaixa(baixa, modalSeriais!.opl), 'erro');
       if (baixa?.negativos.length) {
         alert(`Kit liberado com pendência, mas o estoque ficou negativo em:\n${baixa.negativos.map(n => `• ${n.nome} (saldo ${n.saldo})`).join('\n')}\n\nVale conferir a prateleira e fazer uma contagem.`);
       }
@@ -1061,14 +1186,15 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     }
     const obs = [modalSeriais!._pendenciaSanada ? 'Pendencia sanada' : '', recado].filter(Boolean).join(' · ');
     // 01/12/2026: o Rádio sem veículo em adaptação não passa pelo PCP nem pela Adaptação: do Telecom vai para a liberação do Comercial, sem frete (RadioSemVeiculo.ts); o resto segue ao PCP como sempre
-    if (kitDividido) { await concluirParteDoKit(extra, obs, textoSeriais); return; }
+    if (kitDividido) { await concluirParteDoKit(extra, obs, textoSeriais); if (baixaFalhou(baixa)) mostrarAviso(avisoDaBaixa(baixa, modalSeriais!.opl), 'erro'); return; }
     if (!await setAlmox(modalSeriais!, 'Kit OK', statusDepoisDoKit(modalSeriais), obs, extra)) return;
+    if (baixaFalhou(baixa)) mostrarAviso(avisoDaBaixa(baixa, modalSeriais!.opl), 'erro');
     if (baixa?.negativos.length) {
       alert(`Kit confirmado, mas o estoque ficou negativo em:\n${baixa.negativos.map(n => `• ${n.nome} (saldo ${n.saldo})`).join('\n')}\n\nVale conferir a prateleira e fazer uma contagem.`);
     }
     setModalSeriais(null); setSeriaisKitForm('');
     fetchAll();
-  };
+  });
 
   /**
    * Salva a separação pela metade (Etapa 8 — 28/09/2026).
@@ -1081,29 +1207,33 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
    * não se cobra observação de diferença — item ainda não separado não é
    * divergência, é trabalho pela metade. A cobrança fica no fechamento.
    */
-  const salvarSeparacaoParcial = async () => {
+  const salvarSeparacaoParcial = umaVez('separacao', async () => {
     const opl = modalSeriais!;
     if (!conferencia.some(l => Number(l.separado) > 0)) {
       alert('Marque ao menos um item para salvar a separação.'); return;
     }
     setSalvandoSeparacao(true);
     try {
+      if (!await etapaConfere(opl)) return;   // 0.2
       const baixa = await baixarKitDaOp({ opl, linhas: conferencia, currentUser });
       const recado = textoDaBaixa(baixa);
       const prontas = conferencia.filter(l => Number(l.separado) >= Number(l.planejado)).length;
-      const { error: erroSep } = await supabase.from('oples').update({
-        kit_conferencia: registroConferencia(conferencia, currentUser, false, seriaisKitForm),   // guarda também o serial já digitado em cada item
+      const gravarSep = comMarcaDaBaixa({ kit_conferencia: registroConferencia(conferencia, currentUser, false, seriaisKitForm) }, baixa, new Date().toISOString(), currentUser?.nome);   // guarda também o serial já digitado em cada item
+      const { data: gravouSep, error: erroSep } = await supabase.from('oples').update({
+        ...gravarSep,
         responsavel_almox: currentUser?.nome,
-      }).eq('id', opl!.id);
+      }).eq('id', opl!.id).select('id');
+      if (!erroSep && !gravouSep?.length) { mostrarAviso(`O material já deu baixa no estoque, mas não foi possível gravar a separação: a OP ${opl.opl} não foi encontrada (foi excluída ou mudou). A lista foi atualizada.`, 'erro'); fetchAll(true); return; }
       // 7.50: o estoque já baixou; se a conferência não gravou, a pessoa precisa saber para salvar de novo (não baixa duas vezes)
-      if (erroSep) { alert(`O material já deu baixa no estoque, mas a separação não foi gravada na OP: ${erroSep.message}\n\nClique em SALVAR SEPARAÇÃO de novo (o estoque não baixa duas vezes).`); return; }
+      if (erroSep) { alert(`O material já deu baixa no estoque, mas a separação não foi gravada na OP: ${explicarErroDoBanco(erroSep)}\n\nClique em SALVAR SEPARAÇÃO de novo (o estoque não baixa duas vezes).`); return; }
       const { error: erroLogSep } = await supabase.from('logs_movimentacao_opl').insert([{
         opl_id: opl!.id, numero_opl: opl!.opl, setor: 'Almoxarifado',
         evento: `Separação salva: ${prontas} de ${conferencia.length} item(ns)${recado ? ' — ' + recado : ''}`,
         status_anterior: opl!.status_geral, status_novo: opl!.status_geral,
         usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
       }]);
-      if (erroLogSep) mostrarAviso(`Separação salva, mas o histórico de movimentação não foi gravado: ${erroLogSep.message}`, 'atencao');
+      if (erroLogSep) mostrarAviso(`Separação salva, mas o histórico de movimentação não foi gravado: ${explicarErroDoBanco(erroLogSep)}`, 'atencao');
+      if (baixaFalhou(baixa)) mostrarAviso(avisoDaBaixa(baixa, opl.opl), 'erro');
       if (baixa.negativos.length) {
         alert(`Separação salva, mas o estoque ficou negativo em:\n${baixa.negativos.map(n => `• ${n.nome} (saldo ${n.saldo})`).join('\n')}\n\nVale conferir a prateleira e fazer uma contagem.`);
       } else {
@@ -1112,17 +1242,20 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       setModalSeriais(null); setSeriaisKitForm('');
       fetchAll();
     } finally { setSalvandoSeparacao(false); }
-  };
+  });
 
-  const faltaMaterial = async () => {
-    if (!await setAlmox(modalFalta!, 'Falta de Material', 'Aguardando Almox', obsFalta)) return;
+  // 11/12/2026 (Onda 0): uma vez só por clique, e o que a janela pede ("Descreva… *") agora é conferido (antes gravava "Falta de Material" com a observação vazia)
+  const faltaMaterial = umaVez('falta', async () => {
+    if (!obsFalta.trim()) { mostrarAviso('Descreva o(s) material(is) em falta.', 'atencao'); return; }
+    if (!await setAlmox(modalFalta!, 'Falta de Material', 'Aguardando Almox', obsFalta.trim())) return;
     setModalFalta(null); setObsFalta(''); fetchAll();
-  };
+  });
 
-  const liberarPendencia = async () => {
-    if (!await setAlmox(modalPend!, 'Liberado com Pendencia', 'Aguardando Almox', obsPend)) return;
+  const liberarPendencia = umaVez('pend', async () => {
+    if (!obsPend.trim()) { mostrarAviso('Descreva a pendência existente.', 'atencao'); return; }
+    if (!await setAlmox(modalPend!, 'Liberado com Pendencia', 'Aguardando Almox', obsPend.trim())) return;
     setModalPend(null); setObsPend(''); fetchAll();
-  };
+  });
 
   // Pendencia sanada tambem libera o kit — passa pelo mesmo modal de seriais.
   const sanarPendencia = (opl: Opl) => abrirModalSeriais(opl, true);
@@ -1149,40 +1282,48 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
   // ordem /01../NN das que ainda não têm kit — como cada unidade leva
   // equipamento(s)/serial(is) diferentes, não dá pra casar por chassi/placa
   // como no import de técnicos; a ordem da lista é o identificador.
-  const aplicarSeriaisLote = async () => {
+  const aplicarSeriaisLote = umaVez('lote-seriais', async () => {
     const linhas = seriaisLoteTexto.split('\n').map(l => l.trim()).filter(Boolean);
     const { irmaos } = modalSeriaisLote!;
     // OP mista no Almoxarifado (03/12/2026): o serial é do rádio, que é do Telecom; a parte do Almoxarifado fecha sem ele, então o lote só dele pode seguir sem nenhuma linha
     const lotesSoDeMistaDoAlmox = !doTelecom && irmaos.every((o: Opl) => ehKitDividido(o));
     if (linhas.length === 0 && !lotesSoDeMistaDoAlmox) return;
     setAplicandoSeriaisLote(true);
+    // Onda 0, item 0.3: o lote que para no meio NÃO esvazia a janela: ficam as OPs que faltam e as linhas coladas que ainda não foram usadas (na mesma ordem)
+    let sobra = null as { irmaos: Opl[]; texto: string } | null;
     try {
-      const avisos = [];
+      const avisos: string[] = [];
+      const falhasDaBaixa: string[] = [];
       // 7.50: se uma OP não grava, o lote PARA ali (as seguintes não são tentadas) e o aviso diz até onde foi
-      let aplicadas = 0, parouEm = null;
+      let aplicadas = 0, parouEm: string | null = null;
       const quantas = lotesSoDeMistaDoAlmox ? irmaos.length : Math.min(linhas.length, irmaos.length);
       for (let i = 0; i < quantas; i++) {
+        if (!await etapaConfere(irmaos[i])) { parouEm = irmaos[i].opl; break; }   // 0.2: antes de baixar o estoque
         const baixa = await baixarNoLote(irmaos[i]);
         if (baixa?.negativos?.length) avisos.push(`${irmaos[i].opl}: ${baixa.negativos.map(n => n.nome).join(', ')}`);
+        if (baixaFalhou(baixa)) falhasDaBaixa.push(avisoDaBaixa(baixa, irmaos[i].opl));
         const mista = ehKitDividido(irmaos[i]);
+        const marcar = (x: ItemE) => comMarcaDaBaixa(x, baixa, new Date().toISOString(), currentUser?.nome);
         // OP mista: o serial é de quem serializa o rádio (o Telecom), e o Telecom não confere a BOM (o Almoxarifado, sim); cada setor fecha só a sua parte
         const gravou = mista
-          ? await concluirParteDoKit({ ...(doTelecom ? {} : conferenciaLote(irmaos[i])), ...(doTelecom ? { seriais_equipamentos: linhas[i] ?? '' } : {}) }, textoDaBaixa(baixa), doTelecom ? (linhas[i] ?? '') : '', irmaos[i])
+          ? await concluirParteDoKit(marcar({ ...(doTelecom ? {} : conferenciaLote(irmaos[i])), ...(doTelecom ? { seriais_equipamentos: linhas[i] ?? '' } : {}) }), textoDaBaixa(baixa), doTelecom ? (linhas[i] ?? '') : '', irmaos[i])
           : await setAlmox(irmaos[i], 'Kit OK', statusDepoisDoKit(irmaos[i]), textoDaBaixa(baixa),
-            { seriais_equipamentos: linhas[i], ...conferenciaLote(irmaos[i]) });
+            marcar({ seriais_equipamentos: linhas[i], ...conferenciaLote(irmaos[i]) }));
         if (!gravou) { parouEm = irmaos[i].opl; break; }
         aplicadas++;
       }
       if (avisos.length) {
         alert(`Kit fechado em lote, mas o estoque ficou negativo em:\n${avisos.join('\n')}\n\nVale conferir a prateleira e fazer uma contagem.`);
       }
-      if (parouEm) alert(`O lote parou na OP ${parouEm}: ${aplicadas} unidade(s) fecharam o kit e as demais continuam como estavam. Confira a lista e repita para as que faltam.`);
+      if (falhasDaBaixa.length) mostrarAviso(falhasDaBaixa.join('\n\n'), 'erro');
+      if (parouEm) { sobra = restoDoLote(linhas, irmaos as Opl[], aplicadas); mostrarAviso(frasePararDoLote(parouEm, aplicadas, 'fecharam o kit'), 'erro'); }
     } finally {
       setAplicandoSeriaisLote(false);
-      setModalSeriaisLote(null); setSeriaisLoteTexto('');
+      if (sobra) { setModalSeriaisLote({ ...modalSeriaisLote!, irmaos: sobra.irmaos }); setSeriaisLoteTexto(sobra.texto); }
+      else { setModalSeriaisLote(null); setSeriaisLoteTexto(''); }
       fetchAll();
     }
-  };
+  });
 
   // O kiting em lote também traz a lista de seriais pronta (27/10/2026): lê quais itens de cada unidade têm número de série antes de abrir a janela
   const abrirKitEnvioLote = async (base: string, ops: Opl[]) => {
@@ -1194,37 +1335,44 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
 
   // Kit 100% do lote de Venda para Envio: seriais produto a produto (mesmo formato da
   // embalagem) e a OP segue direto para a embalagem, como no EMBALAR E ENVIAR unitário.
-  const aplicarKitEnvioLote = async (porOp: ItemE) => {
+  const aplicarKitEnvioLote = umaVez('lote-envio', async (porOp: ItemE) => {
     const { base, ops } = modalKitEnvioLote!;
     setProcessandoLote(true);
+    // Onda 0, item 0.3: o lote que para no meio mantém a janela aberta, com o que foi digitado, só com as unidades que faltam
+    let sobraOps = null as Opl[] | null;
     try {
-      let aplicadas = 0, parouEm = null;
+      let aplicadas = 0, parouEm: string | null = null;
+      const falhasDaBaixa: string[] = [];
       for (const o of ops) {
         const itens = porOp[String(o.id)] || [];
+        if (!await etapaConfere(o)) { parouEm = o.opl; break; }   // 0.2: antes de baixar o estoque
         const baixa = await baixarNoLote(o);
+        if (baixaFalhou(baixa)) falhasDaBaixa.push(avisoDaBaixa(baixa, o.opl));
         const gravou = await setAlmox(o, 'Kit OK', STATUS_EMBALAGEM,
-          [`Kit 100% em lote (${ops.length} unidades de ${base})`, textoDaBaixa(baixa)].filter(Boolean).join(' · '), {
+          [`Kit 100% em lote (${ops.length} unidades de ${base})`, textoDaBaixa(baixa)].filter(Boolean).join(' · '), comMarcaDaBaixa({
           seriais_itens: itens,
           seriais_equipamentos: itens.map((x: ItemE) => `${x.produto}: ${x.serial}`).join('\n'),
           ...conferenciaLote(o),
-        });
+        }, baixa, new Date().toISOString(), currentUser?.nome));
         if (!gravou) { parouEm = o.opl; break; }   // 7.50: para na primeira que não grava
         aplicadas++;
       }
-      if (parouEm) alert(`O lote parou na OP ${parouEm}: ${aplicadas} unidade(s) fecharam o kit e as demais continuam como estavam. Confira a lista e repita para as que faltam.`);
+      if (falhasDaBaixa.length) mostrarAviso(falhasDaBaixa.join('\n\n'), 'erro');
+      if (parouEm) { sobraOps = (ops as Opl[]).slice(aplicadas); mostrarAviso(frasePararDoLote(parouEm, aplicadas, 'fecharam o kit'), 'erro'); }
     } finally {
       setProcessandoLote(false);
-      setModalKitEnvioLote(null);
+      if (sobraOps) setModalKitEnvioLote({ ...modalKitEnvioLote!, ops: sobraOps });
+      else setModalKitEnvioLote(null);
       fetchAll();
     }
-  };
+  });
 
   const abrirLoteAcao = (tipo: string, grupo: ItemE) => {
     setObsLoteAcao('');
     setModalLoteAcao({ tipo, base: grupo.base, irmaos: grupo.irmaos });
   };
 
-  const confirmarLoteAcao = async () => {
+  const confirmarLoteAcao = umaVez('lote-acao', async () => {
     if (!obsLoteAcao.trim()) { alert('Descreva o material/pendencia.'); return; }
     const { tipo, irmaos } = modalLoteAcao!;
     const alvo = irmaos.filter((o: Opl) => tipo === 'falta' ? o.status_almox !== 'Falta de Material' : o.status_almox !== 'Liberado com Pendencia');
@@ -1244,7 +1392,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       setModalLoteAcao(null); setObsLoteAcao('');
       fetchAll();
     }
-  };
+  });
 
   // Data de entrada da OP é coluna do tipo date: o dia vem do texto (R16, 05/10/2026). Antes era `new Date(d)`, que mostrava o dia anterior (0 de 4 batiam com o banco).
   const fmtDt = (d: string | null | undefined) => diaBR(d);
@@ -1271,6 +1419,25 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
           Não foi possível ler as OPs {doTelecom ? 'do Telecom' : 'do Almoxarifado'} ({erroLeitura}). Isso não quer dizer que não haja OP aguardando{opls.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.
         </Faixa>
       )}
+      {/* Onda 0 (11/12/2026): o que NÃO pode passar calado fica fixo e vermelho, com a ação ao lado */}
+      {fretesPorAbrir.map(f => (
+        <Faixa key={f.opId} tom="erro" acao={<Botao pequeno disabled={ocupado('frete-' + f.opId)} onClick={() => { void abrirFreteDeNovo(f); }}>{ocupado('frete-' + f.opId) ? 'Abrindo...' : 'Tentar de novo'}</Botao>}>
+          {textoDoFretePorAbrir(f)}
+        </Faixa>
+      ))}
+      {!doTelecom && erroBaixas && (
+        <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
+          Não foi possível conferir se há baixa de estoque a refazer ({erroBaixas}). Isso não quer dizer que não haja.
+        </Faixa>
+      )}
+      {!doTelecom && baixasAFazer.map(o => {
+        const m = baixaPendenteDaOp(o)!;
+        return (
+          <Faixa key={o.id} tom="erro" acao={<Botao pequeno disabled={ocupado('baixa-' + o.id)} onClick={() => { void refazerABaixa(o); }}>{ocupado('baixa-' + o.id) ? 'Refazendo...' : 'Refazer a baixa'}</Botao>}>
+            <LinkOpl opl={o} currentUser={currentUser} /> — o kit fechou, mas o material NÃO baixou por completo do estoque (falha{m.por ? ` registrada por ${m.por}` : ''}): {textoDaBaixaPendente(m)}
+          </Faixa>
+        );
+      })}
       {oplsPendenciaAlmox.length > 0 && (
         <div className="sec-card">
           {/* o ▾/▸ e o mostra/esconde do corpo são só do collapse global (clique em
@@ -1658,7 +1825,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
               </div>
             </div>
             <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="perigo" onClick={faltaMaterial}>CONFIRMAR FALTA</Botao>
+              <Botao variante="perigo" disabled={ocupado('falta')} onClick={faltaMaterial}>{ocupado('falta') ? 'Gravando...' : 'CONFIRMAR FALTA'}</Botao>
               <Botao onClick={()=>setModalFalta(null)}>Cancelar</Botao>
             </div>
           </div>
@@ -1681,7 +1848,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
               </div>
             </div>
             <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" onClick={liberarPendencia}>LIBERAR COM PENDENCIA</Botao>
+              <Botao variante="primario" disabled={ocupado('pend')} onClick={liberarPendencia}>{ocupado('pend') ? 'Gravando...' : 'LIBERAR COM PENDENCIA'}</Botao>
               <Botao onClick={()=>setModalPend(null)}>Cancelar</Botao>
             </div>
           </div>
@@ -1692,7 +1859,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       {/* Modal de embalagem — para OP de fluxo "envio" (que nem passa por
           produção) e para OP que voltou da produção só para ser embalada. */}
       {modalEmbalagem && (
-        <div className="modal-overlay" onClick={e=>{ if(e.target===e.currentTarget) setModalEmbalagem(null); }}>
+        <div className="modal-overlay">{/* 0.3: clicar fora não fecha mais (perdia peso, medidas e seriais); só o Cancelar, que pergunta */}
           <div className="modal-box acn-modal-cadastro acn-alm-emb" role="dialog" aria-label="Embalar e enviar">
             <div className="acn-modal-cab">
               <span className="modal-title"><Icone path={mdiPackageVariantClosed} size={16} /> Embalar e enviar — OP {modalEmbalagem.opl}</span>
@@ -2008,19 +2175,19 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
             </div>
 
             <div className="acn-modal-rodape">
-              <Botao onClick={()=>setModalEmbalagem(null)}>Cancelar</Botao>
-              <Botao variante="primario" icone={mdiPackageVariantClosed} disabled={salvandoEmb} onClick={confirmarEmbalagem}>
+              <Botao onClick={fecharEmbalagem} disabled={gravandoEmb}>Cancelar</Botao>
+              <Botao variante="primario" icone={mdiPackageVariantClosed} disabled={gravandoEmb} onClick={confirmarEmbalagem}>
                 {/* o botão dizia sempre "solicitar frete", inclusive em OP FOB,
                     onde nenhum frete é solicitado (24/09/2026) */}
                 {(() => {
                   // venda composta (T3): o primeiro setor só registra a parte dele; o frete único abre quando o último terminar
                   if (ehVendaComposta(modalEmbalagem) && !parteConcluida(modalEmbalagem, outroSetor(setor))) {
-                    return salvandoEmb ? 'Salvando...' : `Registrar a minha parte (o frete único abre quando o ${outroSetor(setor)} terminar)`;
+                    return gravandoEmb ? 'Salvando...' : `Registrar a minha parte (o frete único abre quando o ${outroSetor(setor)} terminar)`;
                   }
                   // remessa parcial (fatia 5): a OP não anda; só nasce a remessa (e o frete dela, se CIF)
                   const n = Math.floor(Number(embForm.unidades));
                   const parcialBtn = ehVendaEnvioOp(modalEmbalagem) && ((n >= 1 && n < Math.max(1, saldoDeUnidades(modalEmbalagem, remessasDaOp))) || (embForm.faltando || []).some((l: ItemE) => porKitDigitado(l.por_kit) > 0));
-                  return salvandoEmb ? 'Salvando...'
+                  return gravandoEmb ? 'Salvando...'
                     : parcialBtn ? (embForm.frete_responsavel === 'FOB' ? 'Registrar remessa (frete do cliente)' : 'Registrar remessa e solicitar frete')
                     : embForm.frete_responsavel === 'FOB' && modalEmbalagem.saida_conjunta_id ? 'Finalizar (espera a saída conjunta)'
                     : embForm.frete_responsavel === 'FOB' ? 'Finalizar e liberar para o Comercial'
@@ -2068,18 +2235,18 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
               </div>
             </div>
             <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" onClick={confirmarKitOkComSeriais}>
-                {divergencias(conferencia).length ? 'CONFIRMAR KIT COM PENDÊNCIA' : terminaNoComercialSemFrete(modalSeriais) ? 'CONFIRMAR E LIBERAR AO COMERCIAL' : 'CONFIRMAR KITING 100%'}
+              <Botao variante="primario" disabled={ocupado('kit')} onClick={confirmarKitOkComSeriais}>
+                {ocupado('kit') ? 'Confirmando...' : divergencias(conferencia).length ? 'CONFIRMAR KIT COM PENDÊNCIA' : terminaNoComercialSemFrete(modalSeriais) ? 'CONFIRMAR E LIBERAR AO COMERCIAL' : 'CONFIRMAR KITING 100%'}
               </Botao>
               {/* separar o que tem hoje e continuar amanhã: a OP fica onde está */}
               {conferencia.length > 0 && (
-                <Botao icone={mdiContentSaveOutline} disabled={salvandoSeparacao}
+                <Botao icone={mdiContentSaveOutline} disabled={salvandoSeparacao || ocupado('separacao')}
                   title="Dá baixa no que já foi marcado e guarda o resto para depois. A OP continua no Almoxarifado."
                   onClick={salvarSeparacaoParcial}>
-                  {salvandoSeparacao ? 'Salvando...' : 'SALVAR SEPARAÇÃO'}
+                  {salvandoSeparacao || ocupado('separacao') ? 'Salvando...' : 'SALVAR SEPARAÇÃO'}
                 </Botao>
               )}
-              <Botao onClick={()=>{setModalSeriais(null);setSeriaisKitForm('');}}>Cancelar</Botao>
+              <Botao onClick={fecharKit} disabled={ocupado('kit') || ocupado('separacao')}>Cancelar</Botao>
             </div>
           </div>
         </div>
@@ -2099,7 +2266,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       )}
 
       {modalSeriaisLote && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget && !aplicandoSeriaisLote) setModalSeriaisLote(null);}}>
+        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget && !aplicandoSeriaisLote && !seriaisLoteTexto.trim()) setModalSeriaisLote(null);}}>
           <div className="modal-box acn-modal-cadastro acn-alm-lote-jan" role="dialog" aria-label="Importar seriais em lote">
             <div className="acn-modal-cab">
               <span className="modal-title"><Icone path={mdiTrayArrowDown} size={16} /> Importar Seriais em Lote — <Icone path={mdiLinkVariant} size={16} /> {modalSeriaisLote.base}</span>
@@ -2229,7 +2396,7 @@ function ModalSolicitarReposicao({ currentUser, onClose, onSaved }: { currentUse
       criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
     }]);
     setSalvando(false);
-    if (error) { alert('Erro ao salvar: ' + error.message); return; }
+    if (error) { alert('Erro ao salvar: ' + explicarErroDoBanco(error)); return; }
     onSaved!();
   };
 

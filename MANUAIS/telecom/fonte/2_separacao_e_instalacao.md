@@ -16,7 +16,9 @@
 
 **O que acontece:** o kit fecha e a OP segue para o PCP liberar a produção. **O Telecom não tem estoque por enquanto:** nada é conferido nem dá baixa na prateleira.
 
-**Quando falta material:** use **FALTA MATERIAL** ou **LIBERAR C/ PENDENCIA**, como no Almoxarifado. **DEVOLVER** manda a OP de volta ao PCP.
+**Quando falta material:** use **FALTA MATERIAL** ou **LIBERAR C/ PENDENCIA**, como no Almoxarifado; nas duas a **descrição é obrigatória**. **DEVOLVER** manda a OP de volta ao PCP.
+
+> **Atenção:** se a OP mudar de etapa enquanto a janela estiver aberta (cancelada, pausada ou com o fluxo trocado), o sistema não grava nada e avisa em vermelho: feche a janela, confira a OP e só então repita. O clique duplo nos botões de confirmar grava uma vez só.
 
 **Passo a passo (OP de envio de material):**
 
@@ -24,6 +26,8 @@
 2. Informe volumes, peso e medidas de cada volume, e confira o endereço (o **endereço de entrega é do Comercial**: você só consulta; se faltar algo, use **Avisar o Comercial**).
 3. Se quiser, clique em **Anexar fotos** (**Fotos da mercadoria**, opcional, até 10): elas ficam guardadas na OP.
 4. Confirme: o pedido de frete vai para a Logística.
+
+> **Atenção:** a janela de **embalar** e a do **kit** não fecham com um clique fora delas: o **Cancelar** pergunta antes de descartar o que foi digitado (volumes, peso, medidas, seriais, fotos). Se o pedido de frete **não abrir**, aparece uma **faixa vermelha** no alto da tela, com **Tentar de novo**: a OP já está esperando a cotação, então não deixe passar.
 
 **Fotos tiradas no celular:** dá para incluir depois. Abra a OP (pela busca do alto da tela) no celular e, no quadro **Fotos do envio**, clique em **Incluir fotos**. É ali também que Comercial, Logística e Fiscal veem o que saiu.
 

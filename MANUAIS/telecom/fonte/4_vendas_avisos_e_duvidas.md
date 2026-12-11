@@ -38,7 +38,7 @@ Não. Ela espera a parte do outro setor e sai da sua fila de propósito. Veja em
 O Comercial parou a OP. Abra-a para ler a justificativa; ela volta a andar quando o Comercial clicar em **Retomar OP**.
 
 **Não consigo fechar o kit.**
-Falta serial (informe pelo menos um) ou há material de fabricação ou compra ainda em aberto: use **LIBERAR C/ PENDENCIA**.
+Falta serial (informe pelo menos um) ou há material de fabricação ou compra ainda em aberto: use **LIBERAR C/ PENDENCIA**. Se aparecer um aviso vermelho dizendo que a OP **mudou de etapa**, ela foi cancelada, pausada ou teve o fluxo trocado enquanto a janela estava aberta: nada foi gravado; feche, confira a OP e repita se ainda fizer sentido.
 
 **Marquei a OS e ela não aparece na aba Campo.**
 A OS **entregue ou cancelada** não aparece. Confira também se a OS já não está dentro de uma viagem (aí ela aparece em **Viagens em curso**, não em **Sem viagem**).
