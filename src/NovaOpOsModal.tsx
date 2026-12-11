@@ -1336,7 +1336,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                         <SelectVeiculo compacto className="acn-nop-veic-un"
                           valor={v.veiculo_id || ''} currentUser={currentUser}
                           recarregarEm={form.veiculo_id}
-                          onChange={(id: string, ficha: Livre) => {
+                          onChange={(id: string, ficha: Livre | null) => {
                             const veiculos = [...(form.veiculos||[])];
                             // a ficha vem do próprio seletor (inclui a que acabou de ser cadastrada no
                             // "+ Novo"); a lista carregada só no início é a reserva (29/09/2026)
@@ -1431,7 +1431,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                           : ehRadio
                             ? 'Opcional: escolha só se o rádio será instalado num veículo'
                             : 'Procure o veículo (marca, modelo ou ano)'}
-                        onChange={(id: unknown, ficha: Livre) => {
+                        onChange={(id: unknown, ficha: Livre | null) => {
                           setF('veiculo_id', id);
                           // o texto livre acompanha, para relatório antigo e
                           // busca continuarem enxergando o modelo. A ficha vem do próprio

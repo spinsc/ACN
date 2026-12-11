@@ -34,7 +34,7 @@ export default function AvisoSistemaWidget({ currentUser }: Livre) {
   minimizadoRef.current = minimizado;
   const [mostraForm, setMostraForm]   = useState(false);
   const [form, setForm]               = useState<Livre>({ ...FORM_AVISO_VAZIO });
-  const [original, setOriginal]       = useState<unknown>({ ...FORM_AVISO_VAZIO });   // o que o formulário tinha ao abrir: serve para saber se há algo digitado a perder
+  const [original, setOriginal]       = useState<Livre>({ ...FORM_AVISO_VAZIO });   // o que o formulário tinha ao abrir: serve para saber se há algo digitado a perder
   const [erro, setErro]               = useState('');
   const [lido, setLido]               = useState(false);
   const pedido = useRef(0);

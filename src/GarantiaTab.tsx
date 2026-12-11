@@ -157,7 +157,7 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Livr
 
           <div><label className="acn-label">Veículo (catálogo) *</label>
             <SelectVeiculo valor={c.veiculo_id} currentUser={currentUser}
-              onChange={(id: string, v: Livre) => setC((x: Livre) => ({ ...x, veiculo_id: id || '', veiculo_nome: v ? (v.nome_exibicao || [v.marca, v.modelo].filter(Boolean).join(' ')) : '' }))} /></div>
+              onChange={(id: string, v: Livre | null) => setC((x: Livre) => ({ ...x, veiculo_id: id || '', veiculo_nome: v ? (v.nome_exibicao || [v.marca, v.modelo].filter(Boolean).join(' ')) : '' }))} /></div>
 
           <div className="acn-gar-grade">
             <div><label className="acn-label">Placa</label>

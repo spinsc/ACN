@@ -45,7 +45,7 @@ export function PainelAvisos() {
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
   const [form, setForm] = useState<Livre>({ ...VAZIO });
-  const [original, setOriginal] = useState<unknown>({ ...VAZIO });   // o que o formulário tinha ao abrir: serve para saber se há algo digitado a perder
+  const [original, setOriginal] = useState<Livre>({ ...VAZIO });   // o que o formulário tinha ao abrir: serve para saber se há algo digitado a perder
   const [editId, setEditId] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<'todos' | 'ativos' | 'expirados'>('ativos');
   const pedido = useRef(0);

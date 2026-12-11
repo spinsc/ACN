@@ -395,12 +395,12 @@ const CSS_ITENS = `
   table.itens tr:nth-child(even) td { background:#f8fafc; }`;
 
 // 17/11/2026 (entrega por fornecedor): o papel diz a data de CADA fornecedor quando o pedido tem mais de um
-function datasParaImpressao(p: PedidoCompra, linhas: unknown[], fmtDt: (d: string | null | undefined) => string) {
+function datasParaImpressao(p: PedidoCompra, linhas: LinhaDeEntrega[], fmtDt: (d: string | null | undefined) => string) {
   const e = entregasDoPedido(p, linhas);
   if (e.length < 2) return fmtDt(p.data_prevista_recebimento);
   return e.map((x) => `${esc(x.fornecedor)}: ${fmtDt(x.data_prevista)}`).join('<br>');
 }
-function imprimirComEntregas(p: PedidoCompra, montar: (linhas: unknown[]) => string) {
+function imprimirComEntregas(p: PedidoCompra, montar: (linhas: LinhaDeEntrega[]) => string) {
   const janela = window.open('', '_blank', 'width=800,height=600');   // abre já, no clique: depois da espera o navegador bloquearia o popup
   const ler = temEntrega(p) ? lerEntregas([p.id]) : Promise.resolve({ linhas: [], erro: null });
   ler.then(r => {
@@ -413,7 +413,7 @@ function imprimirSolicitacao(p: PedidoCompra) {
   imprimirComEntregas(p, linhas => htmlDaSolicitacao(p, linhas));
 }
 
-function htmlDaSolicitacao(p: PedidoCompra, linhas: unknown[]) {
+function htmlDaSolicitacao(p: PedidoCompra, linhas: LinhaDeEntrega[]) {
   const fmt = (v: unknown) => v
     ? new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' }).format(Number(v)) : '—';
   // data_prevista_recebimento é timestamptz: colar 'T00:00:00' num valor que já
@@ -468,7 +468,7 @@ export function imprimirOrdemCompra(p: PedidoCompra) {
   });
 }
 
-export function htmlDaOrdemDeCompra(p: PedidoCompra, linhas: unknown[], perfil: PerfilDaEmpresa | null = null) {
+export function htmlDaOrdemDeCompra(p: PedidoCompra, linhas: LinhaDeEntrega[], perfil: PerfilDaEmpresa | null = null) {
   const comprador = linhasDoPerfil(perfil);
   const fmt = (v: unknown) => v
     ? new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' }).format(Number(v)) : '—';

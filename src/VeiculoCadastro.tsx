@@ -20,6 +20,7 @@ import { temPoderDeGerente } from './utils/permissoes';
 import { TIPOS_VEICULO, anosDoModelo, anosDoGrupo, carregarVeiculos, textoVeiculo, faixaDeAnos } from './Veiculos';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Database as BancoCad } from './banco/tipos.cadastros';
 
 const ANO_CORTE = 2010;   // de 2010 pra frente aparece direto; antes, sob pedido
 
@@ -71,12 +72,12 @@ export function agruparModelos(linhas: Livre[]) {
  * oferece trocar também o "Modelo" das OPs ligadas — sempre com a contagem na tela, uma confirmação
  * antes de gravar e o registro da troca no histórico de cada OP.
  */
-export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo = null }: { currentUser?: UsuarioLogado | null; aoSalvar?: (valor: Livre) => void; aoFechar: () => void; veiculo?: any }) {
+export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo = null as unknown as Livre }: { currentUser?: UsuarioLogado | null; aoSalvar?: (valor: Livre) => void; aoFechar: () => void; veiculo?: Livre }) {
   const editando = !!veiculo;
   const [tipo, setTipo] = useState(veiculo?.tipo || 'carros');
   const [marcas, setMarcas] = useState<Livre[]>([]);
   const [marcaId, setMarcaId] = useState('');
-  const [modelos, setModelos] = useState<any[]>([]);
+  const [modelos, setModelos] = useState<Livre[]>([]);
   const [modeloId, setModeloId] = useState('');
   const [anos, setAnos] = useState<Livre[]>([]);
   const [buscandoAnos, setBuscandoAnos] = useState(false);
@@ -201,7 +202,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
     }
 
     setSalvando(true);
-    const { data, error } = await supabase.from('veiculos').update(novo as any).eq('id', veiculo.id).select('*').single();
+    const { data, error } = await supabase.from('veiculos').update(novo as BancoCad['public']['Tables']['veiculos']['Update']).eq('id', veiculo.id).select('*').single();
     if (error) { setSalvando(false); alert('Não foi possível salvar: ' + error.message); return; }
 
     const vistos = ['tipo', 'marca', 'nome_exibicao', 'ano_de', 'ano_ate', 'observacoes'];
@@ -300,7 +301,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
                     valor={modeloId} onChange={escolherModelo} placeholder="Procure o modelo" />
                   {modeloEscolhido?.versoes?.length > 1 && (
                     <div className="acn-ajuda">
-                      Junta {modeloEscolhido.versoes.length} linhas da FIPE que só mudam de motor, câmbio ou portas
+                      Junta {modeloEscolhido!.versoes.length} linhas da FIPE que só mudam de motor, câmbio ou portas
                       — isso não muda onde o acessório é preso. Os anos abaixo são de todas elas.
                     </div>
                   )}
@@ -313,8 +314,8 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
                       </summary>
                       <select className="acn-input acn-vcd-versao"
                         value={versaoFipeId} onChange={e => escolherVersaoFipe(e.target.value)}>
-                        <option value="">— usar “{modeloEscolhido.nome}” —</option>
-                        {modeloEscolhido.versoes.map((v: Livre) => (
+                        <option value="">— usar “{modeloEscolhido!.nome}” —</option>
+                        {modeloEscolhido!.versoes.map((v: Livre) => (
                           <option key={v.id} value={v.id}>{v.nome.trim()}</option>
                         ))}
                       </select>
@@ -446,7 +447,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
  *  agora no "+ Novo" não estava nela, o texto "Modelo" da OP ficava em branco e as listas
  *  passavam a dizer "sem modelo" (foi o que aconteceu no lote 1673.2609). */
 export function SelectVeiculo({ valor, onChange, currentUser, style, className, compacto = false,
-                               recarregarEm, placeholder }: { valor: any; onChange: any; currentUser?: UsuarioLogado | null; style?: any; className?: string; compacto?: boolean; recarregarEm?: unknown; placeholder?: any }) {
+                               recarregarEm, placeholder }: { valor: string | null | undefined; onChange?: (id: string, ficha: Livre | null) => void; currentUser?: UsuarioLogado | null; style?: React.CSSProperties; className?: string; compacto?: boolean; recarregarEm?: unknown; placeholder?: string }) {
   const [veiculos, setVeiculos] = useState<Livre[]>([]);
   const [cadastrando, setCadastrando] = useState(false);
   const [editandoFicha, setEditandoFicha] = useState(false);
@@ -509,11 +510,11 @@ export function SelectVeiculo({ valor, onChange, currentUser, style, className, 
  * `onChange` devolve os dois de uma vez. Ficha vazia limpa só o `veiculo_id`: o texto que já estava
  * na OP não é apagado por engano.
  */
-export function VeiculoDaOp({ veiculoId, onChange, currentUser, compacto = false, placeholder = undefined, style = undefined }: { veiculoId: unknown; onChange: any; currentUser?: UsuarioLogado | null; compacto?: boolean; placeholder?: unknown; style?: unknown }) {
+export function VeiculoDaOp({ veiculoId, onChange, currentUser, compacto = false, placeholder = undefined, style = undefined }: { veiculoId: string | null | undefined; onChange?: (patch: { veiculo_id: string; modelo?: string }) => void; currentUser?: UsuarioLogado | null; compacto?: boolean; placeholder?: string; style?: React.CSSProperties }) {
   return (
     <SelectVeiculo valor={veiculoId || ''} currentUser={currentUser} compacto={compacto}
       placeholder={placeholder} style={style}
-      onChange={(id: unknown, ficha: Livre) => onChange?.({
+      onChange={(id: string, ficha: Livre | null) => onChange?.({
         veiculo_id: id || '',
         ...(ficha ? { modelo: ficha.nome_exibicao } : {}),
       })} />
@@ -536,7 +537,7 @@ export function PainelFichasVeiculos({ currentUser }: { currentUser: UsuarioLoga
   const [fichas, setFichas] = useState<Livre | null>(null);
   const [usos, setUsos] = useState<Record<string, number>>({});
   const [busca, setBusca] = useState('');
-  const [editando, setEditando] = useState(null);
+  const [editando, setEditando] = useState<Livre | null>(null);
   const pode = temPoderDeGerente(currentUser);
 
   const recarregar = async () => {
@@ -577,7 +578,7 @@ export function PainelFichasVeiculos({ currentUser }: { currentUser: UsuarioLoga
               <th>Cadastrado por</th><th>Observações</th>{pode && <th></th>}
             </tr></thead>
             <tbody>
-              {visiveis.map((v: any) => (
+              {visiveis.map((v: Livre) => (
                 <tr key={v.id}>
                   <td><strong>{v.marca}</strong> {v.nome_exibicao}</td>
                   <td>{rotuloTipo(v.tipo)}</td>

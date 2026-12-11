@@ -4,6 +4,7 @@
 import React, { useMemo, useState } from 'react';
 import { mdiClose, mdiCalendarOutline, mdiCalendarClockOutline, mdiCheckBold, mdiUndo, mdiCancel, mdiOpenInNew, mdiPrinterOutline, mdiClipboardTextOutline } from '@mdi/js';
 import { Botao, Faixa, Chips, hojeISO } from './Interface';
+import type { ItemMenu } from './Interface';
 import { pedirTexto, mostrarAviso } from './Feedback';
 import {
   movimentosDoServico, erroDoAgendamento, erroDaConclusao, conflitosDoAgendamento, motivoValido, PERIODOS, valorDigitadoOuNulo, reaisDoServico, textoDaDiferenca, veValores, totalCombinado,
@@ -14,12 +15,12 @@ import { agendarServicos, realizarServicos, atualizarVarios, descreverNumeros } 
 import { diaCompleto } from './TerceirosPecas';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
-import type { ServicoDeTerceiro } from './TerceirosFluxo';
+import type { ServicoDeTerceiro, MovimentoDoServico } from './TerceirosFluxo';
 import type { TipoDeServico } from './TerceirosModelo';
 import type { PrestadorDeTerceiros } from './TerceirosModelo';
 
 /** Os passos que a pessoa pode dar em TODOS os serviços do grupo (um passo que um deles não aceita não aparece: o banco recusaria o lote inteiro). */
-export function movimentosEmComum(servicos: any[], tipoDe: (s: any) => any, u: unknown) {
+export function movimentosEmComum(servicos: ServicoDeTerceiro[], tipoDe: (s: ServicoDeTerceiro) => TipoDeServico | null | undefined, u: unknown) {
   if (!servicos.length) return [];
   const listas = servicos.map(s => movimentosDoServico(s, tipoDe(s), u));
   return listas[0].filter(m => listas.every(l => l.some(x => x.acao === m.acao)));
@@ -28,7 +29,7 @@ export function movimentosEmComum(servicos: any[], tipoDe: (s: any) => any, u: u
 const ICONE_DO_PASSO: Record<string, string> = { agendar: mdiCalendarOutline, reagendar: mdiCalendarClockOutline, realizar: mdiCheckBold, voltar_a_definir: mdiUndo, reabrir: mdiUndo, cancelar: mdiCancel };
 
 /** Os itens do menu "⋯": primeiro o que a tela quiser (`extras`, por exemplo "Abrir"), depois "Passar para" e, separado, "Encerrar". */
-export function itensDoMenu(movimentos: Livre[], aoEscolher: (m: any) => void, extras: any[] = []) {
+export function itensDoMenu(movimentos: MovimentoDoServico[], aoEscolher: (m: MovimentoDoServico) => void, extras: ItemMenu[] = []) {
   return [
     ...extras,
     ...movimentos.map(m => ({ rotulo: m.rotulo, icone: ICONE_DO_PASSO[m.acao], perigo: !!m.perigo, grupo: m.sentido === 'cancela' ? 'Encerrar' : 'Passar para', onClick: () => aoEscolher(m) })),
@@ -39,11 +40,11 @@ export function itensDoMenu(movimentos: Livre[], aoEscolher: (m: any) => void, e
  * Os itens que todo menu "⋯" de serviço leva além dos passos (T4, 23/11/2026): "Abrir", "Abrir a ordem" (se o serviço está numa ordem de serviço em lote) e "Imprimir contrato".
  * `servicos` é o que o cartão representa (um serviço ou os carros de um grupo); as três ações são opcionais: a tela passa só as que fazem sentido onde está.
  */
-export function extrasDoServico(servicos: Livre[], { aoAbrir, aoAbrirOrdem, aoImprimir }: { aoAbrir?: () => void; aoAbrirOrdem?: (id: string) => void; aoImprimir?: (s: any[]) => void }) {
-  const l: Livre[] = [];
+export function extrasDoServico(servicos: ServicoDeTerceiro[], { aoAbrir, aoAbrirOrdem, aoImprimir }: { aoAbrir?: () => void; aoAbrirOrdem?: (id: string) => void; aoImprimir?: (s: ServicoDeTerceiro[]) => void }) {
+  const l: ItemMenu[] = [];
   if (aoAbrir) l.push({ rotulo: servicos.length > 1 ? 'Abrir os carros do grupo' : 'Abrir', icone: mdiOpenInNew, onClick: aoAbrir });
   const naOrdem = servicos.find((s) => s.ordem_id && s.ordem_status !== 'cancelada');
-  if (naOrdem && aoAbrirOrdem) l.push({ rotulo: `Abrir a ordem ${naOrdem.ordem_numero || 'de serviço'}`, icone: mdiClipboardTextOutline, onClick: () => aoAbrirOrdem(naOrdem.ordem_id) });
+  if (naOrdem && aoAbrirOrdem) l.push({ rotulo: `Abrir a ordem ${naOrdem.ordem_numero || 'de serviço'}`, icone: mdiClipboardTextOutline, onClick: () => aoAbrirOrdem(naOrdem.ordem_id!) });
   if (aoImprimir && servicos.some((s) => s.status !== 'cancelado')) l.push({ rotulo: 'Imprimir contrato', icone: mdiPrinterOutline, onClick: () => aoImprimir(servicos) });
   return l;
 }
@@ -61,7 +62,7 @@ export async function pedirMotivoValido(pergunta: string, padrao = ''): Promise<
 }
 
 /** Os prestadores que a janela oferece: os ativos que fazem o tipo e, se já há um escolhido (mesmo inativo), ele também, para a lista mostrá-lo. */
-export function opcoesDePrestador(prestadores: any[], tipoId: string, atualId = '') {
+export function opcoesDePrestador(prestadores: PrestadorDeTerceiros[], tipoId: string, atualId = '') {
   return prestadores.filter(p => (p.ativo && prestadorFazOTipo(p, tipoId)) || p.id === atualId)
     .map(p => ({ id: p.id, rotulo: p.ativo ? p.nome : `${p.nome} (inativo)` }));
 }
@@ -72,7 +73,7 @@ const comum = (servicos: Livre[], campo: string): string => {
 };
 
 /** "Película — OP A1673.2609/03" ou "Película — 39 serviços (TS-00012 a TS-00050)": o cabeçalho que diz o que está sendo mexido. */
-export function resumoDosServicos(servicos: any[], tipoDe: (s: any) => any): string {
+export function resumoDosServicos(servicos: ServicoDeTerceiro[], tipoDe: (s: ServicoDeTerceiro) => TipoDeServico | null | undefined): string {
   const t = tipoDe(servicos[0])?.nome || 'Serviço';
   if (servicos.length === 1) return `${servicos[0].numero} · ${t}${servicos[0].ligacao_rotulo ? ' — ' + servicos[0].ligacao_tipo?.toUpperCase() + ' ' + servicos[0].ligacao_rotulo : ''}`;
   // os serviços de uma ordem de serviço em lote são de vendas diferentes: o cabeçalho diz a ordem, não a venda (T4)
@@ -163,7 +164,7 @@ export function ModalAgendar({ servicos, statusAtual, todos, tipos, prestadores,
  * Dar como realizado: o dia em que foi feito, o valor final cobrado e quem conferiu (quem está agindo, o banco guarda). O valor final é obrigatório mesmo para quem não vê valores
  * (suposição minha, a confirmar: dúvida 9 do plano). Serviço sem prestador pede o prestador aqui mesmo, para a pessoa não ter de agendar só para poder dar como feito.
  */
-export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, currentUser, onClose, aoGravar, aoRecarregar }: { servicos?: any; statusAtual: string; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; currentUser: UsuarioLogado; onClose: () => void; aoGravar: (linhas: ServicoDeTerceiro[], antes: ServicoDeTerceiro[]) => void; aoRecarregar?: () => void }) {
+export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, currentUser, onClose, aoGravar, aoRecarregar }: { servicos: ServicoDeTerceiro[]; statusAtual: string; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; currentUser: UsuarioLogado; onClose: () => void; aoGravar: (linhas: ServicoDeTerceiro[], antes: ServicoDeTerceiro[]) => void; aoRecarregar?: () => void }) {
   const hoje = hojeISO();
   const base = servicos[0];
   const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);
@@ -192,7 +193,7 @@ export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, curre
       // primeiro o prestador, só nos que não tinham (o dos outros não se mexe); se o passo seguinte falhar, o prestador já escolhido fica, sem prejuízo
       const p = await atualizarVarios(semPrestador.map((s: Livre) => s.id), { prestador_id: prestadorId }, statusAtual);
       if (!p.ok) { setOcupado(false); setErro(p.erro); if (p.reler) aoRecarregar?.(); return; }
-      atuais = servicos.map((s: Livre) => p.dados!.find((x: Livre) => x.id === s.id) || s);
+      atuais = servicos.map((s) => (p.dados!.find((x: Livre) => x.id === s.id) as ServicoDeTerceiro | undefined) || s);
     }
     const r = await realizarServicos(ids, data, v!, statusAtual, observacao);
     setOcupado(false);

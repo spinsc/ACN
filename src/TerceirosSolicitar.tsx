@@ -14,6 +14,7 @@ import { opcoesDePrestador } from './TerceirosAcoes';
 import { podeGerirPrestadoresDeTerceiros } from './utils/permissoes';
 import { FORM_PEDIDO_VAZIO, ROTULO_DA_LIGACAO, erroDoPedido, pecasParaGravar, valorDigitadoOuNulo, veValores, rotuloDasPecas } from './TerceirosFluxo';
 import { lerTipos, lerPrestadores, LOCAIS_DO_SERVICO } from './TerceirosModelo';
+import type { PrestadorDeTerceiros } from './TerceirosModelo';
 // a janela abre de fora da tela de Serviços de terceiros (OP, OS, Almoxarifado…): o desenho dela vem junto, senão sai estreita e com o texto cortado (08/12/2026)
 import './terceiros.css';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -56,7 +57,7 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
   const todosPrestadores = useMemo(() => [...prestadores, ...novosPrestadores.filter(n => !prestadores.some((p: Livre) => p.id === n.id))], [prestadores, novosPrestadores]);
   const tipo = tiposAtivos.find((t: Livre) => t.id === form.tipo_id) || null;
   const adaptacao = tipo?.quem_marca_data === 'adaptacao';
-  const opcoesPrest = useMemo(() => opcoesDePrestador(todosPrestadores, form.tipo_id), [todosPrestadores, form.tipo_id]);
+  const opcoesPrest = useMemo(() => opcoesDePrestador(todosPrestadores as PrestadorDeTerceiros[], form.tipo_id), [todosPrestadores, form.tipo_id]);
 
   // a OP escolhida abre a lista das OPs da mesma venda (um serviço por carro); as outras ligações são um serviço só
   useEffect(() => {

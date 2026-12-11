@@ -7,14 +7,17 @@
 import { explicarErroDoBanco } from './ErroDoBanco';
 import type { Livre } from './LivreTipos';
 
+/** O que o banco devolveu a uma gravação: o erro (se houve) e as linhas que a gravação confirmou. */
+export type RespostaDoBanco = { error?: { message?: string } | null; data?: unknown[] | null } | null | undefined;
+
 export const CRITICIDADES = ['baixa', 'media', 'alta'];
 export const FORM_AVISO_VAZIO = { titulo: '', mensagem: '', tipo: 'admin', criticidade: 'media', permanente: false, data_expiracao: '' };
 const CAMPOS = ['titulo', 'mensagem', 'tipo', 'criticidade', 'permanente', 'data_expiracao'];
 
 /** O formulário foi mexido em relação ao que tinha ao abrir? (serve para saber se há algo digitado a perder) */
-export const mesmoFormAviso = (a: Livre, b: any) => CAMPOS.every(k => (a[k] || '') === (b[k] || '') || (k === 'permanente' && !!a[k] === !!b[k]));
+export const mesmoFormAviso = (a: Livre, b: Livre) => CAMPOS.every(k => (a[k] || '') === (b[k] || '') || (k === 'permanente' && !!a[k] === !!b[k]));
 
-export const faltaTextoNoAviso = (form: any) => !form?.titulo?.trim() || !form?.mensagem?.trim();
+export const faltaTextoNoAviso = (form: Livre | null | undefined) => !form?.titulo?.trim() || !form?.mensagem?.trim();
 
 // "2026-10-04T13:19:45+00:00" → "2026-10-04T10:19": a hora de quem usa, no formato do campo de data e hora. Antes a edição cortava o texto em UTC e a validade abria 3 h adiantada.
 export function paraCampoDataHora(iso: string): string {
@@ -40,7 +43,7 @@ export const formDoAviso = (av: Livre) => ({
 });
 
 /** A validade do formulário: `invalida` (a data não existe), `passada` (já venceu: o aviso nasce expirado e ninguém o vê) e `expira` (o que vai ao banco, com fuso). */
-export function validadeDoAviso(form: any): { invalida: boolean; passada: boolean; expira: string | null; data: Date | null } {
+export function validadeDoAviso(form: Livre): { invalida: boolean; passada: boolean; expira: string | null; data: Date | null } {
   if (form.permanente || !form.data_expiracao) return { invalida: false, passada: false, expira: null, data: null };
   const d = new Date(form.data_expiracao);
   if (isNaN(d.getTime())) return { invalida: true, passada: false, expira: null, data: null };
@@ -48,7 +51,7 @@ export function validadeDoAviso(form: any): { invalida: boolean; passada: boolea
 }
 
 /** O que vai ao banco (sem `ativo` e sem o autor: quem publica acrescenta, quem edita não mexe). */
-export const payloadDoAviso = (form: any, expira: string | null) => ({
+export const payloadDoAviso = (form: Livre, expira: string | null) => ({
   titulo: (form.titulo || '').trim(), mensagem: (form.mensagem || '').trim(), tipo: form.tipo, criticidade: form.criticidade, permanente: !!form.permanente, data_expiracao: expira,
 });
 
@@ -67,7 +70,7 @@ export const textoSucessoDeExcluir = (titulo: string) => `Aviso "${titulo}" excl
 export const textoSucessoDeAlternar = (titulo: string, estavaAtivo: boolean) => `Aviso "${titulo}" ${estavaAtivo ? 'desativado' : 'reativado'}.`;
 
 /** O banco responde "ok, 0 linhas" a uma gravação negada: só vale como feito o que devolveu a linha. */
-export const gravouAlgo = (r: any) => !r?.error && (r?.data || []).length > 0;
+export const gravouAlgo = (r: RespostaDoBanco) => !r?.error && (r?.data || []).length > 0;
 
 const SEM_LINHA = {
   salvar: 'o banco não aplicou a mudança (o aviso mudou ou você não tem permissão)',
@@ -75,4 +78,4 @@ const SEM_LINHA = {
   alternar: 'o banco não aplicou a mudança (você não tem permissão ou o aviso já não existe)',
 };
 /** "Não foi possível <ação>: <motivo em português>." — o motivo é o do erro do banco ou, se ele só não devolveu a linha, o de `SEM_LINHA`. */
-export const textoDeFalha = (acao: string, tipo: keyof typeof SEM_LINHA, r: any) => `Não foi possível ${acao}: ${r?.error ? explicarErroDoBanco(r.error) : SEM_LINHA[tipo]}.`;
+export const textoDeFalha = (acao: string, tipo: keyof typeof SEM_LINHA, r: RespostaDoBanco) => `Não foi possível ${acao}: ${r?.error ? explicarErroDoBanco(r.error) : SEM_LINHA[tipo]}.`;

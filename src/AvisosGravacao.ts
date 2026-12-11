@@ -15,6 +15,10 @@ import {
 } from './AvisosRegras';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { RespostaDoBanco } from './AvisosRegras';
+import type { Database as BancoGeral } from './banco/tipos.geral';
+
+type AvisoParaGravar = BancoGeral['public']['Tables']['avisos_sistema']['Insert'];
 
 export const TABELA_AVISOS = 'avisos_sistema';
 
@@ -35,7 +39,7 @@ export function useGravacaoTravada(aoTerminar: () => Promise<void>) {
 }
 
 /** Publica (sem `editId`) ou salva a edição. Devolve `true` só se o banco confirmou a linha; em qualquer outro caso o aviso já foi dado e o formulário deve ficar como está. */
-export async function salvarAviso({ form, editId, avisos, usuario }: { form: unknown; editId: string | null; avisos: Livre[]; usuario: UsuarioLogado }): Promise<boolean> {
+export async function salvarAviso({ form, editId, avisos, usuario }: { form: Livre; editId: string | null; avisos: Livre[]; usuario: UsuarioLogado }): Promise<boolean> {
   if (faltaTextoNoAviso(form)) return false;
   const alvo = editId ? avisos.find((x) => x.id === editId) : null;
   if (editId ? !(alvo && podeMexerNoAviso(usuario, alvo)) : !podePublicarAviso(usuario)) { mostrarAviso(MSG_SEM_PERMISSAO, 'erro'); return false; }
@@ -43,8 +47,8 @@ export async function salvarAviso({ form, editId, avisos, usuario }: { form: unk
   if (v.invalida) { mostrarAviso(MSG_VALIDADE_INVALIDA, 'atencao'); return false; }
   // aviso com validade que já passou nasce expirado: ninguém o veria (suposição minha: perguntar, não barrar)
   if (v.passada && !await confirmar(perguntaValidadePassada(v.data as Date))) return false;
-  const payload: any = payloadDoAviso(form, v.expira);
-  let r: unknown;
+  const payload: AvisoParaGravar = payloadDoAviso(form, v.expira);
+  let r: RespostaDoBanco;
   if (editId) {
     // editar NÃO mexe em "ativo": antes o payload forçava ativo:true e editar um aviso desativado o reativava
     r = await supabase.from(TABELA_AVISOS).update(payload).eq('id', editId).select('id');
