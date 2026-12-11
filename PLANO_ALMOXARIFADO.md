@@ -1,6 +1,6 @@
 # Plano — Almoxarifado: uma tela mais fácil e mais útil (11/12/2026)
 
-> **Estado: análise feita, NADA construído.** Pedido do Matheus em 11/12/2026: "analisar a aba do Almoxarifado, pensar em melhorias e montar um plano para um uso melhor e mais fácil da tela".
+> **Estado: análise feita e decisões do Matheus registradas na seção 7 (11/12/2026); NADA construído.** Pedido do Matheus em 11/12/2026: "analisar a aba do Almoxarifado, pensar em melhorias e montar um plano para um uso melhor e mais fácil da tela".
 > Origem: sete especialistas (agentes, só leitura) olharam a aba por ângulos diferentes — almoxarifado (processo), logística e expedição, frontend/UX, dados e banco, arquitetura de código, PCP e compras, jornadas e casos de borda —,
 > cada um com o código e, quando cabia, números do banco em 11/12/2026. Os achados que mais pesam foram conferidos no código antes de entrar aqui.
 > A tela do Telecom é a mesma aba (`setor="Telecom"`): **toda mudança que a afete atualiza o manual do Telecom no mesmo commit** (`MANUAIS/telecom`, texto e fotos).
@@ -111,13 +111,14 @@
 
 ## 4. Decisões já tomadas: o plano as respeita; as REVISÕES pedem o seu OK
 
-Respeitadas (não mexer): Kit 100% travado por pendência com saída "Liberar c/ pendência"; a Serralheria não trava o kit; "Recebi" em três etapas; baixa por diferença; `movimentarEstoque` como único caminho; reserva na liberação do PCP e trava pelo saldo físico (reserva alheia só avisa, 25/09); estoque opt-in progressivo (não obrigar os 4.721 itens); Telecom sem estoque; o Almoxarifado nunca escolhe empresa e o endereço de entrega é do Comercial; serial por item e a lista de seriais pronta da Venda para Envio; remessa parcial e complemento; aviso grande de "pendência sanada" com "Entendi" por pessoa; saída conjunta (publicada hoje, sem uso: observar antes de mexer); alerta novo é vermelho; `intervaloVisivel`; leitura recusada nunca vale como vazio; lista agrupada por item; busca pelo carro só se pedirem.
+Respeitadas (não mexer): Kit 100% travado por pendência com saída "Liberar c/ pendência"; a Serralheria não trava o kit; "Recebi" em três etapas; baixa por diferença; `movimentarEstoque` como único caminho; reserva na liberação do PCP e trava pelo saldo físico (reserva alheia só avisa, 25/09); Telecom sem estoque; o Almoxarifado nunca escolhe empresa e o endereço de entrega é do Comercial; serial por item e a lista de seriais pronta da Venda para Envio; remessa parcial e complemento; aviso grande de "pendência sanada" com "Entendi" por pessoa; saída conjunta (publicada hoje, sem uso: observar antes de mexer); alerta novo é vermelho; `intervaloVisivel`; leitura recusada nunca vale como vazio; lista agrupada por item; busca pelo carro só se pedirem.
 
 **Revisões de decisão que o plano propõe (cada uma só com o seu OK):**
-- **R1.** "A baixa de estoque não volta" ao cancelar ou devolver a OP (item 5.6) — só se o pessoal confirmar que o material volta de fato para a prateleira.
-- **R2.** A regra da etapa 18e, "o relógio do PCP conta da chegada ao PCP" (item 3.3) — o relógio do PCP pararia durante o kiting.
-- **R3.** "A OP segue para o Comercial quando o frete SAI" (29/10) — só se a Logística pedir que a "carga retirada" mande (item 4.6); a alternativa sem revisão é acrescentar os dados sem mudar quando a OP anda.
-- **R4.** A reposição manual passar pela liberação do PCP (item 5.8) — hoje tem zero uso.
+- **R1.** "A baixa de estoque não volta" ao cancelar ou devolver a OP (item 5.11) — só se o pessoal confirmar que o material volta de fato para a prateleira. **Em aberto.**
+- **R2.** A regra da etapa 18e, "o relógio do PCP conta da chegada ao PCP" (item 3.3) — o relógio do PCP pararia durante o kiting. **Aprovada pelo Matheus em 11/12/2026 (D3).**
+- **R3.** "A OP segue para o Comercial quando o frete SAI" (29/10) — só se a Logística pedir que a "carga retirada" mande (item 4.6); a alternativa sem revisão é acrescentar os dados sem mudar quando a OP anda. **Decidido (D9): não revisar; só acrescentar os dados.**
+- **R4.** A reposição manual passar pela liberação do PCP (item 5.12) — hoje tem zero uso. **Em aberto (D6).**
+- **R5.** O "estoque opt-in progressivo" (não obrigar os 4.721 itens) é substituído pela decisão do Matheus: no início de 2027 o estoque é contado e todos os itens entram no controle (Onda 5). **Aprovada (D7).**
 
 ---
 
@@ -132,55 +133,61 @@ Corrige risco real, é barata e destrava o resto.
 - **0.3** Não perder o digitado: a janela de embalar não fecha ao clicar fora (ou pergunta se o formulário foi mexido); "Cancelar" do kiting pergunta; o lote não limpa o texto colado quando para no meio e marca as OPs que passaram; "Reler endereço" sem fechar a janela. [P/M · baixo]
 - **0.4** Mensagens em português claro com `explicarErroDoBanco`; falha que exige ação (abrir o frete da OP que ficou sem) vira faixa vermelha fixa com "Tentar de novo", e não toast de 7 s. [P/M · baixo]
 - **0.5** Rede de segurança: teste de navegador de caracterização (ordem e corpo das gravações: kit simples, com divergência, em lote, embalagem CIF, FOB, parcial, composta, Telecom) e testes de regra para as peças sem teste, com defeitos plantados. [M · baixo]
-- **0.6** (decisão D1) Kit com a baixa de estoque falhando: aviso vermelho fixo na OP e botão "refazer a baixa" (segura, a baixa é por diferença). [P/M]
+- **0.6** (decidido, D1) Kit com a baixa de estoque falhando: aviso vermelho fixo na OP e botão "refazer a baixa" (segura, a baixa é por diferença). [P/M]
 
 ### Onda 1 — A fila passa a ajudar a decidir
 - **1.1** Colunas "Prazo de entrega" e "Na fila há N dias" (contado da liberação do PCP), selo vermelho em atrasada; o cliente aparece na linha. [P]
-- **1.2** Ordem padrão: vencidas primeiro, depois prazo crescente, com a alternativa "mais antigas" (decisão D2). [P]
+- **1.2** Ordem padrão: vencidas primeiro, depois prazo crescente, com a alternativa "mais antigas" (decidido por você, D2). [P]
 - **1.3** Chips de filtro no endereço (`useFiltroNoEndereco`): Todas · Posso fechar agora · Esperando material · Com falta · Envio · Adaptação. [P/M]
-- **1.4** Linha enxuta: UMA ação principal; "Falta material", "Liberar c/ pendência", "Devolver" e "Ver" vão para o menu ⋯; vermelho só para alerta; Obs. e Responsável aparecem só quando preenchidos (perguntar ao pessoal). [M · risco médio: tira atalhos que a equipe usa]
+- **1.4** Linha enxuta: UMA ação principal; "Falta material", "Liberar c/ pendência", "Devolver" e "Ver" vão para o menu ⋯; vermelho só para alerta; Status Kit, Obs. e Responsável aparecem só quando preenchidos (decidido por você em 11/12). [M · risco médio: tira atalhos que a equipe usa]
 - **1.5** Botão bloqueado explica em texto na própria linha ("Falta chegar: … prev. dd/mm"), sem depender do mouse. [P]
-- **1.6** Atualização sem pulo: "2 OPs novas — atualizar"; o aviso grande espera enquanto houver janela aberta. [P]
+- **1.6** Atualização sem pulo: "2 OPs novas — atualizar"; o aviso grande espera enquanto houver janela aberta; intervalo de 60 s com o motivo escrito (há uma pessoa só no Almoxarifado). [P]
 - **1.7** O PCP grava `data_liberacao_almox` ao liberar o kiting (e no lote), sem sobrescrita; preenchimento do passado pelos logs só com OK, relatando a contagem. [P/M · depende do PCP]
+- **1.8** Leitor de código de barras (o equipamento existe e o sistema não o aproveita): Enter avança para o próximo serial ou campo, autofocus no primeiro serial, aviso ao vivo de serial repetido (embalagem e checklist). [P/M]
 - *Depende de extrair a linha da fila em componente (item 6.7).*
 
 ### Onda 2 — Falta, pendência e devolução viram informação
-- **2.1** "Falta material" dentro do checklist: a linha com separado < planejado ganha "Pedir este item" (quantidade que falta); ao confirmar, menção ao PCP e ao Compras e requisição já com OP, prazo e prioridade "OP parada", com a trava de duplicidade que existe (`reposicaoEmAberto`); vira pendência da OP e o aviso de "pendência sanada" fecha o ciclo quando o material chega. Texto obrigatório. [M/G · depende de PCP e Compras]
+- **2.1** (decidido, D4, em duas etapas: primeiro itens e menção, depois o pedido) Hoje o almoxarife avisa indo à sala do PCP ou mandando uma demanda de pedido de compra ao Compras: o novo caminho reaproveita esse pedido de compra. "Falta material" dentro do checklist: a linha com separado < planejado ganha "Pedir este item" (quantidade que falta); ao confirmar, menção ao PCP e ao Compras e requisição já com OP, prazo e prioridade "OP parada", com a trava de duplicidade que existe (`reposicaoEmAberto`); vira pendência da OP e o aviso de "pendência sanada" fecha o ciclo quando o material chega. Texto obrigatório. [M/G · depende de PCP e Compras]
 - **2.2** "Liberar c/ pendência" exige o motivo e lista os itens (não só texto livre). [P]
 - **2.3** O pedido automático da falta da OP passa a levar OP, prazo e prioridade; as duas travas que dependem de `opl` passam a enxergar esses pedidos; a OP mostra "aguardando PC-…, previsão" como informação. [P/M]
 - **2.4** Sinal de falta de estoque na linha, antes de abrir o kiting, para os itens controlados (uma leitura em lote por ciclo). [M]
-- **2.5** Devolução ao PCP com categoria (quantidade, item faltando, item a mais, chicote, regra do veículo, venda, rádio→Telecom, outro) mais texto; o motivo aparece na triagem do PCP com menção ao responsável; a data original é mantida e a OP mostra "devolvida N×"; relatório por veículo para corrigir a estrutura uma vez só; aviso do que será descartado na OP mista; o Telecom devolve OP direta ao Comercial. [M · depende do PCP]
+- **2.5** (decidido, D5) Devolução ao PCP com categoria (quantidade, item faltando, item a mais, chicote, regra do veículo, venda, rádio→Telecom, outro) mais texto; o motivo aparece na triagem do PCP com menção ao responsável; a data original é mantida e a OP mostra "devolvida N×"; relatório por veículo para corrigir a estrutura uma vez só; aviso do que será descartado na OP mista; o Telecom devolve OP direta ao Comercial. [M · depende do PCP]
 - **2.6** "Reabrir meu kit" (com motivo) enquanto o PCP e a Produção não pegaram a OP. [M]
 
 ### Onda 3 — Medir o Almoxarifado
 - **3.1** Gravar `tempo_almoxarifado_horas` (em horas úteis) e `data_recebimento_almox` no Kit OK; preenchimento dos 90 dias pelo log só com OK. [M]
 - **3.2** "Motivo da espera" com lista fixa (material, BOM, aguardando Comercial, lote…), para a cauda longa ter causa. [P]
-- **3.3** (revisão R2, decisão D3) O relógio do PCP para durante o kiting; a meta de 8 h/24 h é revista com os números reais. [P/M]
+- **3.3** (revisão R2, **aprovada**, D3) O relógio do PCP para durante o kiting; a meta de 8 h/24 h é revista com os números reais. [P/M]
 - **3.4** Painel curto "Almoxarifado hoje": OPs na fila, vencidas, mediana, a mais antiga. [P]
 
 ### Onda 4 — Janela de embalar e expedição
 - **4.1** Reordenar a janela: Separar → Embalar → Fotos → Destino (recolhido quando completo), com faixa de progresso fixa; linha "Falta: …" ao lado do botão Finalizar no molde do SAC, com rolagem até o campo. [M]
-- **4.2** Teclado e leitor: Enter leva ao serial seguinte, autofocus, peso e medidas com teclado numérico, aviso ao vivo de serial repetido (embalagem e checklist), alvos de toque de 40 px, "/" foca a busca. [P/M]
+- **4.2** Teclado e toque: peso e medidas com teclado numérico (`inputMode`), alvos de toque de 40 px, "/" foca a busca (o uso é em computador na bancada; o tablet é secundário). O leitor de código de barras está no 1.8. [P]
 - **4.3** "Repetir a embalagem da unidade anterior" nos lotes. [P]
 - **4.4** Checklist neutro: sem âmbar nem vermelho enquanto o item está em zero; observação obrigatória só em separação parcial ou a mais. [P]
 - **4.5** Logística, sem revisão de decisão: menção à Logística quando nasce um frete CIF e contador "N em cotação, o mais antigo há X dias" no topo da aba Fretes; data prevista do frete vinda da cotação (`prazo_entrega`) e não da data de entrega da OP; pedir o código de rastreio ao confirmar a saída (as colunas existem); o pedido de cotação leva o detalhe dos volumes. [P cada]
-- **4.6** (revisão R3, depende da conversa com a Logística) Data/hora de coleta combinada e botão "Carga retirada" (data real, quem retirou, volumes conferidos, foto); selo vermelho "retirada sem NF"; no FOB, "retirada combinada para" e "quem retira" e a lista "Aguardando retirada". [M]
+- **4.6** (decidido, D9: sem revisão; só acrescentar os dados, a OP continua andando quando o frete sai) Data/hora de coleta combinada e botão "Carga retirada" (data real, quem retirou, volumes conferidos, foto); selo vermelho "retirada sem NF"; no FOB, "retirada combinada para" e "quem retira" e a lista "Aguardando retirada". [M]
 - **4.7** Packing list e etiqueta por volume — só se a conversa confirmar a dor (hoje 1 de 26 fretes tem mais de um volume), reaproveitando o padrão de etiquetas do recebimento. [M]
 - **4.8** Os 12 fretes antigos parados em trânsito desde 14/10: encerrar em lote **só com pedido**, relatando a contagem.
 
-### Onda 5 — Estoque que cobre mais (maior; depende da conversa)
-- **5.1** Antes de ampliar: entender por que os quatro suportes saíram do controle em out/nov.
-- **5.2** Ampliar o controle por ondas ABC (onda 1: os ~26 itens que cobrem 50% das linhas de BOM e os de maior valor) e mostrar na fila a "necessidade líquida das OPs esperando × disponível". [M/G]
-- **5.3** Local de armazenagem: coluna `local_estoque` no cadastro, mostrada no checklist, e lista de separação na ordem do caminho (migração e regeneração da fatia de tipos). [P/M]
-- **5.4** Contagem cega, lista "contar hoje" por ABC com "dias desde a última", diferença acima de X% pede observação; retirada de balcão com seletor de pessoa e destino padrão. [M]
-- **5.5** Reservas que fecham: soltar a sobra no Kit OK, na fatura e no cancelamento; ajustar por diferença quando a BOM muda; relatório de reservas órfãs. As 80 abertas (3 em OPs faturadas) só mudam com **OK explícito**, relatando a contagem. [P/M]
-- **5.6** (revisão R1) Devolução de sobra: motivo `devolucao_de_op` e a pergunta "o que já foi separado voltou à prateleira?" ao devolver ou cancelar a OP. [P/M]
-- **5.7** Etiqueta de caixa de kit e lista consolidada de várias OPs (por onda), imprimindo direto da fila. [M]
-- **5.8** (revisão R4, decisão D6) Reposição manual: esconder ou liberar direto como a varredura de mínimos faz.
+### Onda 5 — Estoque 2027: contar tudo e pôr tudo no controle
+Decisão do Matheus em 11/12/2026: **no início de 2027 o estoque é contado e todos os itens entram no controle** (hoje 17 de 4.721 têm a marca `controla_estoque`). A contagem será **em papel ou planilha, com digitação**; o **endereço de prateleira vem antes** da contagem; a **trava do kit pelo saldo físico fica, com o atalho "contar agora"**. O **escopo** (todos os itens, só o que sai, ou limpar o cadastro e contar o resto) o Matheus decide depois. O prazo é curto: o que segue é o caminho mínimo, na ordem da seção 6.
+- **5.1** Levantamento para decidir o escopo (só leitura): itens ativos que não aparecem em BOM, movimento, reserva nem demanda nos últimos 12 meses, contados por categoria, para a decisão "limpar o cadastro e contar o resto" ter números (hoje só ~356 itens aparecem em BOMs de 90 dias). Desativar em lote só com OK e relatando a contagem. [P]
+- **5.2** Local de armazenagem: coluna `local_estoque` no cadastro (migração e regeneração da fatia de tipos), preenchida durante a contagem; depois o checklist mostra o local e a lista de separação sai na ordem do caminho. [P/M]
+- **5.3** Saldo inicial em lote: importação de planilha com conferência antes de gravar (item não achado, repetido, unidade diferente, quantidade inválida), que marca `controla_estoque`, guarda o local e grava o saldo como movimento "contagem" com a diferença registrada, tudo pela função `estoque_movimentar` (um movimento por item), em blocos, fora do horário, com relatório de quantos itens mudaram. [M · risco médio, núcleo do estoque: ensaio de custo e teste com a conta ZZTESTE]
+- **5.4** Lista de contagem para imprimir, cega (sem o saldo do sistema), por local ou por grupo, com espaço para o contado e para quem contou; e a tela de contagem cega para as recontagens do dia a dia (hoje o modal já vem preenchido com o saldo do sistema). [P/M]
+- **5.5** Atalho "Contar agora" na linha do kit: quando o saldo do sistema é menor que o da BOM, a própria linha deixa conferir a peça, corrigir o saldo com a diferença registrada e seguir (mantém a trava de 25/09 sem parar o chão). [M]
+- **5.6** Reservas que fecham, **antes da contagem** (senão o "disponível" nasce errado): soltar a sobra no Kit OK, na fatura e no cancelamento; ajustar por diferença quando a BOM muda; relatório de reservas órfãs. As 80 reservas abertas só mudam com OK: listar e liberar só as 3 de OPs faturadas (decisão D8), relatando a contagem. [P/M]
+- **5.7** Retirada de balcão com seletor de pessoa e destino ou centro de custo padrão: hoje são 125 retiradas sem OP nem centro e 26 grafias do nome de quem retirou; com tudo no controle, o consumo de balcão passa a mexer no saldo de todos os itens. [P]
+- **5.8** Mínimo e ideal: a varredura de mínimos só olha itens com mínimo definido; itens controlados sem mínimo só têm saldo, sem pedido automático. Definir os mínimos por ondas depois da contagem, começando pelos mais usados (26 itens cobrem 50% das linhas de BOM). [M]
+- **5.9** Entender por que quatro suportes saíram do controle em out/nov (saldo congelado), para o abandono não se repetir: pergunta ao pessoal.
+- **5.10** Etiqueta de caixa de kit e lista consolidada de várias OPs, por onda, imprimindo direto da fila. [M]
+- **5.11** (revisão R1, em aberto) Devolução de sobra: motivo `devolucao_de_op` e a pergunta "o que já foi separado voltou à prateleira?" ao devolver ou cancelar a OP. [P/M]
+- **5.12** (revisão R4, em aberto, D6) Reposição manual: o pessoal avisa a falta indo à sala do PCP ou mandando uma demanda de pedido de compra ao Compras, o que explica o zero uso do botão; decidir junto com a Onda 2.
 
 ### Onda 6 — Banco e código (corre junto das outras)
 - **6.1** Fila leve: só as colunas que a linha usa (a BOM e as observações do Comercial só ao abrir a conferência), índice de pendências em função do banco só para as OPs da fila (sem URL de 168 ids), intervalo de 60 s com o motivo escrito ou tempo real; em ~0,8 MB por ciclo isso é o maior ganho de peso. [M · baixo]
-- **6.2** Função atômica `estoque_baixar_kit(op, linhas)`: trava a OP, lê o já baixado dentro da transação, baixa só os itens controlados (uma chamada por OP, em vez de ~19 inúteis), consome a reserva, tudo ou nada; o kit em lote passa a usá-la. Cobre baixa parcial, clique duplo e a lentidão do lote. [M/G · risco médio, núcleo do estoque: ensaio de custo e teste com a conta ZZTESTE]
+- **6.2** **Pré-requisito para ligar o controle em todos os itens (2027).** Função atômica `estoque_baixar_kit(op, linhas)`: trava a OP, lê o já baixado dentro da transação, baixa só os itens controlados (uma chamada por OP, em vez de ~19 inúteis), consome a reserva, tudo ou nada; o kit em lote passa a usá-la. Cobre baixa parcial, clique duplo e a lentidão do lote. [M/G · risco médio, núcleo do estoque: ensaio de custo e teste com a conta ZZTESTE]
 - **6.3** Função atômica de fechar a embalagem — só se aparecer incidente (hoje sem caso). [G]
 - **6.4** Proteger o extrato: gatilho que proíbe alterar ou apagar `estoque_movimentos` e `estoque_atual` só pela função. [P/M]
 - **6.5** Preencher a `empresa` dos kitings antigos pela OP — só com pedido (inventário por CNPJ).
@@ -189,34 +196,52 @@ Corrige risco real, é barata e destrava o resto.
 
 ---
 
-## 6. Ordem sugerida e o que cada onda destrava
+## 6. Ordem sugerida — com o caminho crítico até a contagem de 2027
 
-1. **Onda 0** primeiro (segurança, sem mudar o desenho) e, ao mesmo tempo, as regras puras do 6.7 que a 0.5 já exige.
-2. **Conversa de 15 minutos** com o Almoxarifado, o PCP, o Compras e a Logística (seção 8): destrava as decisões D2 a D8 antes de desenhar a fila e a falta.
-3. **Onda 1** (fila) junto com **1.7** (data de liberação), que também abre a **Onda 3** (medir).
-4. **Onda 2** (falta, pendência, devolução): a de maior ganho de processo e a que mais depende de outros setores.
-5. **Onda 4** (embalar e expedição) depois que a janela de embalar tiver sido extraída (6.7); a parte da Logística (4.5) é pequena e pode entrar antes.
-6. **Onda 5** (estoque) só depois da conversa sobre os quatro suportes e do 5.1.
-7. **Onda 6** em paralelo: 6.1 e 6.2 cedo (peso e baixa), o resto por demanda.
-8. **Uma sessão por vez mexe no `AlmoxarifadoTab`** (53 commits desde 01/10; outras sessões o tocam): combinar antes de cada onda.
+O prazo da contagem (início de 2027, daqui a poucas semanas) manda na ordem. **Caminho crítico: precisa existir antes de ligar o controle em todos os itens.**
+1. **Onda 0** (segurança): curta e sem mudar o desenho; as regras puras do 6.7 que a 0.5 exige entram junto.
+2. **6.2 baixa atômica do kit** (e a 6.1, fila leve): com tudo controlado cada kit baixa todos os itens de verdade (hoje só 138 de 410 kits tiveram baixa real); sem isso o kit em lote estoura o tempo, como já aconteceu em 24/11 com ~500 idas ao banco.
+3. **Em paralelo, prontos antes da contagem:** 5.1 (levantamento do escopo), 5.2 (endereço), 5.3 (saldo inicial em lote), 5.4 (listas de contagem), 5.6 (reservas que fecham), 5.7 (retirada de balcão).
+4. **A contagem** (Almoxarifado, em papel) e a carga do saldo inicial; ligar o controle por blocos, olhando o `/saude-banco` a cada bloco.
+5. **5.5 "contar agora"** pronto antes de a trava do kit valer para todos os itens.
+
+**O resto** corre junto, **uma sessão por vez no `AlmoxarifadoTab`** (53 commits desde 01/10; outras sessões o tocam): Onda 1 (fila) com a 1.7 (data de liberação); Onda 3 (medir); Onda 2 (falta, pendência, devolução; precisa da conversa com o PCP e o Compras); Onda 4 (embalar e expedição); 6.7 (refatoração) conforme cada fatia pede.
+
+**Aviso honesto:** o plano inteiro não cabe em três ou quatro semanas. O mínimo para a contagem de 2027 é o caminho crítico acima; a fila por prazo (Onda 1) é barata e pode entrar no meio.
 
 ---
 
-## 7. Decisões para o Matheus (com a minha recomendação)
+## 7. Decisões do Matheus (11/12/2026)
 
-- **D1 — Kit com falha na baixa de estoque:** travar o kit até dar certo, ou fechar com aviso vermelho fixo e botão "refazer a baixa"? *Recomendo fechar com aviso e refazer* (não trava o chão; a baixa é por diferença), e depois resolver de vez com a função atômica 6.2.
-- **D2 — Critério da fila:** prazo de entrega, prioridade do PCP/Produção (`prioridade_dia`) ou ordem de chegada? *Recomendo vencidas primeiro e depois prazo crescente, com a alternativa "mais antigas".*
-- **D3 — O relógio do Almoxarifado** nasce em "liberar kiting" e o do PCP para durante o kiting (revisão R2)? *Recomendo sim, depois de a data estar sendo gravada; a meta de 8 h/24 h se revê com os números (mediana de 3 a 9 h, mas um terço passa de 24 h).*
-- **D4 — "Falta material" estruturada** (itens, menção ao PCP e ao Compras, pedido com OP e prazo)? *Recomendo sim; começar pela menção e pelos itens, e só depois o pedido automático.*
-- **D5 — Devolução ao PCP com categoria e menção?** *Recomendo sim (50 devoluções em 90 dias, a maioria erro de BOM).*
-- **D6 — Reposição manual (tabela vazia desde sempre):** esconder ou liberar direto como a varredura de mínimos? *Recomendo descobrir primeiro por que ninguém usa.*
-- **D7 — Ampliar o controle de estoque** por ondas ABC? *Recomendo sim, mas só depois de entender por que os quatro suportes saíram.*
-- **D8 — Reservas já abertas** (3 em OPs faturadas; 65 linhas em OPs com Kit OK): listar primeiro e liberar só as 3 com o seu OK? *Recomendo sim.*
-- **D9 — Logística:** manter a decisão de 29/10 (a OP segue quando o frete sai) e só acrescentar os dados de coleta e retirada? *Recomendo manter.*
+| # | Decisão | O que muda no plano |
+|---|---|---|
+| D1 | Kit com a baixa de estoque falhando: **fechar com aviso vermelho fixo e botão "refazer a baixa"** | item 0.6; a função atômica 6.2 resolve de vez |
+| D2 | Ordem da fila: **vencidas primeiro, depois por prazo**, com "mais antigas" a um clique | item 1.2 |
+| D3 | **Sim, os dois:** o tempo do Almoxarifado passa a ser medido (nasce em "liberar kiting") e o relógio do PCP para durante o kiting (**revisão R2 aprovada**); a meta de 8 h/24 h se revê com os números | itens 1.7 e 3.1 a 3.3 |
+| D4 | **"Falta material" estruturada, em duas etapas:** primeiro itens e menção ao PCP e ao Compras, depois o pedido automático com OP, prazo e prioridade "OP parada" | itens 2.1 a 2.3 |
+| D5 | **Devolução ao PCP completa:** categoria, motivo visível na triagem do PCP, menção, data original mantida e selo "devolvida N×" | item 2.5 |
+| D6 | Reposição manual: **descobrir por que ninguém usa** antes de mexer (resposta parcial abaixo) | item 5.12 |
+| D7 | **No início de 2027 o estoque é contado e tudo entra no controle** (substitui o "estoque opt-in progressivo": **revisão R5 aprovada**). Escopo: o Matheus decide depois. Contagem **em papel ou planilha, com digitação**. **Endereço antes da contagem.** Trava do kit mantida, **com o atalho "contar agora"** | Onda 5 inteira e a ordem da seção 6 |
+| D8 | Reservas abertas: **listar e liberar só as 3** de OPs faturadas, com o OK dele e relatando a contagem; as 65 linhas ficam até o pessoal dizer | item 5.6 |
+| D9 | Logística: **manter** "a OP segue quando o frete sai" (R3 não revisada) e **só acrescentar** coleta combinada e carga retirada como informação | item 4.6 |
+| — | Fila: **Status Kit, Obs. Almox e Responsável aparecem só quando preenchidos** | item 1.4 |
+
+**O que o Matheus respondeu sobre o chão de fábrica:**
+- Quando falta peça, o almoxarife **vai à sala do PCP ou manda uma demanda de pedido de compra ao Compras** (não usa o botão "Falta material"). O novo desenho (2.1) reaproveita esse pedido de compra, para não criar um caminho a mais.
+- **Existe leitor de código de barras, mas o sistema hoje não o aproveita**: entra como item 1.8 (Enter avança para o próximo serial). Era a melhoria de teclado mais barata do plano.
+- **O uso é em PC fixo na bancada**: o tablet e o celular ficam secundários; a atenção de layout vai para o computador e o notebook (a janela de embalar tem 3,4 telas de altura num notebook de 1366 px).
+- **Há uma pessoa só no Almoxarifado hoje:** a atualização da fila passa a 60 s com o motivo escrito (item 1.6) e a trava "OP em uso por X" fica fora do plano. A conferência da etapa e da linha (0.2) continua, porque a OP muda por outros setores (cancelada, pausada, de fluxo trocado), e o clique duplo (0.1) também.
+
+**Ainda em aberto:**
+- O **escopo do controle de 2027** (todos os ~4.700 itens, só o que sai, ou limpar o cadastro e contar o resto): o levantamento 5.1 dá os números para decidir.
+- **R1** (devolver ao estoque o que já foi baixado ao cancelar ou devolver a OP) e **D6** (reposição manual): dependem da conversa com o pessoal.
+- Packing list e etiqueta por volume (4.7) e a limpeza dos 12 fretes antigos (4.8): só com pedido.
 
 ---
 
 ## 8. Perguntas para a conversa com o pessoal (cada uma respondível em 1 minuto)
+
+*Já respondidas pelo Matheus em 11/12/2026 (seção 7): como se avisa a falta (parte da 2), leitor e aparelho (parte da 7) e quantas pessoas trabalham na fila (uma). Seguem para o pessoal as demais e a confirmação dessas.*
 
 **Almoxarifado**
 1. Num dia normal, das ~19 OPs na fila, quantas você consegue fechar de verdade, sem "p/ chegar"? O que você olha primeiro para escolher a próxima: cliente, prazo de entrega, chegada do veículo ou ordem de chegada?
