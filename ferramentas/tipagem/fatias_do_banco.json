@@ -166,7 +166,9 @@
       "financeiro_titulos_travas",
       "financeiro_meu_poder",
       "financeiro_alcada_ler",
-      "financeiro_alcada_gravar"
+      "financeiro_alcada_gravar",
+      "financeiro_previsoes_ler",
+      "financeiro_previsao_dispensar"
     ],
     "retornos": {
       "renomear_codigo_centro_custo": "{ compras?: number; faturamentos?: number; demandas_setores?: number; demandas_avulsas?: number; ops?: number } | null",
@@ -179,7 +181,9 @@
       "financeiro_titulos_travas": "any",
       "financeiro_meu_poder": "any",
       "financeiro_alcada_ler": "any",
-      "financeiro_alcada_gravar": "any"
+      "financeiro_alcada_gravar": "any",
+      "financeiro_previsoes_ler": "any",
+      "financeiro_previsao_dispensar": "any"
     },
     "jsonComoAny": true
   },

@@ -1,4 +1,4 @@
-// Teste de NAVEGADOR da aba "Contas a pagar" do Financeiro (P1 e P2, 10/12/2026). TODA gravação é abortada ou respondida pelo próprio teste (padrão do projeto): só se confere o que SERIA gravado.
+// Teste de NAVEGADOR da aba "Contas a pagar" do Financeiro (P1, P2 e P3a, 10/12/2026). TODA gravação é abortada ou respondida pelo próprio teste (padrão do projeto): só se confere o que SERIA gravado.
 // Os títulos, as notas e os fornecedores são INVENTADOS (a leitura vem de um servidor de mentira). Como rodar: ver LEIA-ME.md ao lado (servidor de desenvolvimento DESTA pasta de pé, BASE,
 // NODE_PATH com puppeteer-core). FOTOS=<pasta> guarda as fotos.
 const path = require('path');
@@ -58,6 +58,19 @@ let modoAprovar = 'ok'; // 'ok' | 'erro'
 let modoPagar = 'ok';   // 'ok' | 'recusa1' (a primeira baixa é recusada)
 const uploads = [];
 
+// ── P3a: a previsão pelos pedidos sem nota (inventada) ──
+const prev = (o) => ({ pedido_id: 'pp', numero_pedido: 'PC-0', numero_oc: 'OC-0', status_compra: 'Recebido', empresa: 'ACN', descricao: 'PECAS INVENTADAS', cotacao_id: 'cc', fornecedor: 'F',
+  fornecedor_cadastro_id: null, cnpj: '77777777000166', valor: 100, condicao: null, situacao_entrega: 'recebida', data_recebimento: null, data_prevista: null, centro_custo: null, dispensa: null, ...o });
+const PREV = [
+  prev({ pedido_id: 'pp1', numero_pedido: 'PC-00301', numero_oc: 'OC-2026-0301', cotacao_id: 'cc1', fornecedor: 'GAMA PARAFUSOS INVENTADA', valor: 900, condicao: '28/56 dd', data_recebimento: '2026-12-05', centro_custo: 'PRODUCAO' }),
+  prev({ pedido_id: 'pp2', numero_pedido: 'PC-00302', cotacao_id: 'cc2', status_compra: 'Comprado', situacao_entrega: 'aguardando', empresa: null, fornecedor: 'DELTA ACO INVENTADA', valor: 300, data_prevista: '2026-12-15' }),
+  prev({ pedido_id: 'pp3', numero_pedido: 'PC-00303', cotacao_id: 'cc3', empresa: 'DETECH', fornecedor: 'EPSILON TINTAS INVENTADA', valor: 120, condicao: 'a vista', data_recebimento: '2026-12-03' }),
+  prev({ pedido_id: 'pp4', numero_pedido: 'PC-00304', cotacao_id: 'cc4', fornecedor: 'ZETA CABOS INVENTADA', valor: 50, condicao: 'cartão cred', data_recebimento: '2026-12-08',
+    dispensa: { id: 'dd1', motivo: 'pago no cartão da empresa', em: '2026-12-09T10:00:00Z', por: 'Pessoa do Financeiro' } }),
+];
+let modoPrev = 'ok';        // 'ok' | 'erro'
+let modoDispensa = 'ok';    // 'ok' | 'ja' (outra pessoa já dispensou)
+
 let modoLeitura = 'ok';     // 'ok' | 'erro'
 let modoGravacao = 'ok';    // 'ok' | 'mudou'
 const simular = (url, r) => {
@@ -72,7 +85,14 @@ const simular = (url, r) => {
   }
   if (/\/rest\/v1\/contas_bancarias/.test(url)) return certo(CONTAS);
   if (/rpc\/financeiro_alcada_ler/.test(url)) return certo({ pode_mudar: !!(poder && poder.admin), historico: [{ id: 1, valor_limite: 5000, perfis: ['Gerente administrativo'], motivo: 'Decisão inventada para o teste', definida_em: '2026-12-10T12:00:00Z', definida_por: 'Pessoa Inventada' }] });
-  if (/rpc\/compras_conferencia(\?|$)/.test(url)) return certo({ tolerancia_pct: 2, ver_valores: true, linhas: [LINHA_CONF] });
+  if (/rpc\/financeiro_previsoes_ler/.test(url)) return modoPrev === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : certo({ pode: true, hoje: HOJE, inicio: '2026-12-01', previsoes: PREV });
+  if (/rpc\/compras_notas_candidatas/.test(url)) return certo({ entrega: { numero_pedido: 'PC-00301', fornecedor: 'GAMA PARAFUSOS INVENTADA', nf_digitada: null, nf_numero: null, valor_pedido: 900 }, tolerancia_pct: 2,
+    candidatas: [{ chave: '4'.repeat(44), numero: 7001, serie: 1, emissao_dia: '2026-12-04', emitente_nome: 'GAMA PARAFUSOS INVENTADA', empresa: 'ACN', valor_nf: 900, pelo_numero: false, prova_do_fornecedor: true, diferenca_pct: 0, situacao_se_ligar: 'dentro', ja_ligada_em: [] }] });
+  if (/rpc\/compras_conferencia(\?|$)/.test(url)) {
+    const corpo = JSON.parse(r.postData() || '{}');
+    if ((corpo.p_pedido_ids || []).includes('pp1')) return certo({ tolerancia_pct: 2, ver_valores: true, linhas: [{ ...LINHA_CONF, pedido_id: 'pp1', numero_pedido: 'PC-00301', numero_oc: 'OC-2026-0301', cotacao_id: 'cc1', fornecedor: 'GAMA PARAFUSOS INVENTADA', situacao: 'sem_nota', notas: [], valor_nota: null, diferenca_pct: null }] });
+    return certo({ tolerancia_pct: 2, ver_valores: true, linhas: [LINHA_CONF] });
+  }
   return null;
 };
 const gravar = (url, metodo, corpo) => {
@@ -90,6 +110,11 @@ const gravar = (url, metodo, corpo) => {
   }
   if (/\/storage\/v1\/object\//.test(url)) { uploads.push(url); return { status: 200, body: { Key: 'acn-privado/x', Id: 'arq-1' } }; }
   if (/rpc\/financeiro_alcada_gravar/.test(url)) return { status: 200, body: { ok: true, id: 2 } };
+  if (/rpc\/financeiro_previsao_dispensar/.test(url)) {
+    if (modoDispensa === 'ja') return { status: 400, body: { message: 'Esta previsão do pedido PC-00301 já foi dispensada (por outra pessoa, talvez). Leia a lista de novo.', code: 'PV004' } };
+    return { status: 200, body: { ok: true, id: 'dd-novo' } };
+  }
+  if (/rpc\/compras_nota_ligar/.test(url)) return { status: 200, body: { ok: true, avisos: [], situacao: 'dentro', diferenca_pct: 0, tolerancia_pct: 2 } };
   if (/rpc\/financeiro_titulos_refazer/.test(url)) return { status: 200, body: { notas: 208, criados: 0, cancelados: 0, reabertos: 0 } };
   return null;
 };
@@ -420,6 +445,93 @@ const abrirAba = async (page, consulta = '') => {
     }
     await page.setViewport({ width: 1500, height: 900 });
     poder = null; extras = [];
+
+    // ═══ P3a: a previsão pelos pedidos sem nota ═══
+    const gravacoesAntesP3 = gravacoes.filter(g => !doSistema(g)).length;
+    const linhasPrev = () => page.evaluate(() => [...document.querySelectorAll('.acn-prev-tabela tbody tr[data-previsao]')].map(x => x.getAttribute('data-previsao').split('|')[0]));
+    const linhaPrev = (n) => page.evaluate((x) => [...document.querySelectorAll('.acn-prev-tabela tbody tr[data-previsao]')].find(tr => tr.getAttribute('data-previsao').startsWith(x + '|'))?.innerText.replace(/\s+/g, ' ') || '', n);
+    const kpiPrev = (nome) => page.evaluate((n) => (document.querySelector(`[data-kpi-prev="${n}"]`)?.innerText || '').replace(/\s+/g, ' '), nome);
+    const botaoNaLinha = (n, rotulo) => page.evaluate((x, r) => { const tr = [...document.querySelectorAll('.acn-prev-tabela tbody tr[data-previsao]')].find(t => t.getAttribute('data-previsao').startsWith(x + '|')); const b = tr && [...tr.querySelectorAll('button')].find(y => (y.innerText || '').trim().startsWith(r)); if (b) b.click(); return !!b; }, n, rotulo);
+
+    // ═══ S22: o número no alto dos títulos e a visão da previsão ═══
+    await abrirAba(page);
+    confere('S22: os títulos mostram o previsto dos próximos 30 dias, à parte', /R\$\s*750,00/.test(await kpi(page, 'previsto')) && /3 pedido\(s\) · fora dos totais/.test(await kpi(page, 'previsto')), await kpi(page, 'previsto'));
+    await chip(page, 'Previsão dos pedidos'); await page.waitForSelector('[data-previsao-dos-pedidos]'); await espera(400);
+    confere('S22: a visão vai ao endereço', /visao=previsao/.test(await page.evaluate(() => location.hash)));
+    confere('S22: "Todas" mostra as três (sem a dispensada), da primeira parcela para a última', JSON.stringify(await linhasPrev()) === JSON.stringify(['PC-00303', 'PC-00302', 'PC-00301']), JSON.stringify(await linhasPrev()));
+    confere('S22: previsto R$ 1.320,00 em 3 pedidos e 4 parcelas', /R\$\s*1\.320,00/.test(await kpiPrev('total')) && /3 pedido\(s\), 4 parcela/.test(await kpiPrev('total')), await kpiPrev('total'));
+    confere('S22: data passou R$ 120,00; 7 dias R$ 300,00; 30 dias R$ 750,00; 2 para conferir', /R\$\s*120,00/.test(await kpiPrev('atrasadas')) && /R\$\s*300,00/.test(await kpiPrev('semana')) && /R\$\s*750,00/.test(await kpiPrev('mes'))
+      && /Para conferir\s*2/.test(await kpiPrev('pendencias')) && /1 sem empresa · 1 sem condição lida/.test(await kpiPrev('pendencias')), [await kpiPrev('atrasadas'), await kpiPrev('semana'), await kpiPrev('mes'), await kpiPrev('pendencias')].join(' | '));
+    const l301 = await linhaPrev('PC-00301');
+    confere('S22: "28/56 dd" vira duas parcelas contadas do recebimento', /1\/2 · 02\/01\/2027 · R\$\s*450,00/.test(l301) && /2\/2 · 30\/01\/2027 · R\$\s*450,00/.test(l301) && /recebido/.test(l301) && /PRODUCAO/.test(l301), l301);
+    const l302 = await linhaPrev('PC-00302');
+    confere('S22: o comprado sem empresa e sem condição diz tudo isso e usa o dia previsto', /Sem empresa/.test(l302) && /Sem condição de pagamento/.test(l302) && /Ainda não recebido/.test(l302) && /previsto/.test(l302) && /15\/12\/2026/.test(l302), l302);
+    confere('S22: a data que passou sem a nota é avisada', /A data passou e a nota não chegou/.test(await linhaPrev('PC-00303')), await linhaPrev('PC-00303'));
+    const porEmp = await page.evaluate(() => document.querySelector('[data-previsto-por-empresa]')?.innerText.replace(/\s+/g, ' ') || '');
+    confere('S22: por empresa: ACN e DETECH; o sem empresa fica à parte', /ACN\s*R\$\s*900,00/.test(porEmp) && /DETECH\s*R\$\s*120,00/.test(porEmp) && /1 linha\(s\) sem empresa/.test(porEmp) && /1 dispensada/.test(porEmp), porEmp);
+    confere('S22: só olhar não grava nada', gravacoes.filter(g => !doSistema(g)).length === gravacoesAntesP3, JSON.stringify(gravacoes.slice(gravacoesAntesP3).map(g => g.url)));
+    await foto(page, 's22-previsao');
+
+    // ═══ S23: filtros e busca ═══
+    await chip(page, 'Dispensadas'); await espera(300);
+    confere('S23: "Dispensadas" mostra a dispensada, com quem e o motivo', JSON.stringify(await linhasPrev()) === JSON.stringify(['PC-00304']) && /Dispensada por Pessoa do Financeiro: pago no cartão da empresa/.test(await linhaPrev('PC-00304')), await linhaPrev('PC-00304'));
+    await chip(page, 'Sem empresa'); await espera(300);
+    confere('S23: "Sem empresa" mostra o pedido que não diz quem compra', JSON.stringify(await linhasPrev()) === JSON.stringify(['PC-00302']));
+    await chip(page, 'Todas'); await espera(200);
+    await chip(page, 'DETECH'); await espera(300);
+    confere('S23: DETECH mostra só o dela (o sem empresa não entra) e vai ao endereço', JSON.stringify(await linhasPrev()) === JSON.stringify(['PC-00303']) && /empresa=DETECH/.test(await page.evaluate(() => location.hash)), JSON.stringify(await linhasPrev()));
+    await page.evaluate(() => { const b = [...document.querySelectorAll('[data-previsao-dos-pedidos] .acn-fcad-barra button')].find(x => (x.innerText || '').trim() === 'Todas' && x.closest('[aria-label="Quem compra"]')); b && b.click(); }); await espera(300);
+    await escrever(page, 'input[aria-label="Buscar previsão"]', 'gama'); await espera(300);
+    confere('S23: a busca acha o fornecedor', JSON.stringify(await linhasPrev()) === JSON.stringify(['PC-00301']), JSON.stringify(await linhasPrev()));
+    await escrever(page, 'input[aria-label="Buscar previsão"]', ''); await espera(200);
+
+    // ═══ S24: dispensar e voltar a prever ═══
+    antes = gravacoes.length;
+    await botaoNaLinha('PC-00301', 'Dispensar'); await responderPergunta(page, 'abc');
+    confere('S24: motivo curto não grava e diz o porquê', gravadas(gravacoes, antes, 'financeiro_previsao_dispensar').length === 0 && /5 letras ou mais\): fica no histórico\. Nada foi gravado/.test(await texto(page)));
+    await botaoNaLinha('PC-00301', 'Dispensar'); await responderPergunta(page, 'nota veio em outro pedido'); await espera(600);
+    g = gravadas(gravacoes, antes, 'financeiro_previsao_dispensar');
+    confere('S24: dispensar grava o pedido, o fornecedor e o motivo', g.length === 1 && g[0].p.acao === 'dispensar' && g[0].p.pedido_id === 'pp1' && g[0].p.cotacao_id === 'cc1' && g[0].p.motivo === 'nota veio em outro pedido', JSON.stringify(g));
+    confere('S24: diz o que fez', /PC-00301 · GAMA PARAFUSOS INVENTADA: previsão dispensada/.test(await texto(page)), (await texto(page)).slice(0, 300));
+    await chip(page, 'Dispensadas'); await espera(300);
+    antes = gravacoes.length;
+    await botaoNaLinha('PC-00304', 'Voltar a prever'); await responderPergunta(page, 'dispensado por engano'); await espera(600);
+    g = gravadas(gravacoes, antes, 'financeiro_previsao_dispensar');
+    confere('S24: "Voltar a prever" grava a dispensa que desfaz e o motivo', g.length === 1 && g[0].p.acao === 'voltar' && g[0].p.id === 'dd1' && g[0].p.motivo === 'dispensado por engano', JSON.stringify(g));
+    await chip(page, 'Todas'); await espera(200);
+    modoDispensa = 'ja';
+    await botaoNaLinha('PC-00301', 'Dispensar'); await responderPergunta(page, 'outra pessoa ao mesmo tempo'); await espera(600);
+    confere('S24: a recusa do banco aparece em vermelho com "Ler de novo"', /já foi dispensada/.test(await texto(page)) && await page.evaluate(() => [...document.querySelectorAll('[data-previsao-dos-pedidos] button')].some(b => (b.innerText || '').trim() === 'Ler de novo')));
+    modoDispensa = 'ok';
+
+    // ═══ S25: ligar a nota ao pedido ═══
+    await abrirAba(page, '?visao=previsao');
+    await botaoNaLinha('PC-00301', 'Ligar a nota'); await page.waitForFunction(() => /Ligar esta nota/.test(document.body.innerText), { timeout: 15000 }); await espera(300);
+    j = await janela(page);
+    confere('S25: "Ligar a nota" abre a janela das notas do pedido daquele fornecedor, com a nota candidata', /Notas do pedido PC-00301 — GAMA PARAFUSOS INVENTADA/.test(j) && /7001/.test(j), j.slice(0, 500));
+    antes = gravacoes.length;
+    await botaoNaJanela(page, 'Ligar esta nota'); await espera(1000);
+    g = gravadas(gravacoes, antes, 'compras_nota_ligar');
+    confere('S25: liga a nota pelo caminho da conferência (pedido, fornecedor e nota)', g.length === 1 && g[0].p.pedido_id === 'pp1' && g[0].p.cotacao_id === 'cc1' && g[0].p.chave === '4'.repeat(44), JSON.stringify(g));
+    confere('S25: diz o que fez e volta à previsão', /Nota 7001\/1 ligada ao pedido PC-00301/.test(await texto(page)) && !!(await page.$('[data-previsao-dos-pedidos]')), (await texto(page)).slice(0, 300));
+
+    // ═══ S26: a leitura que falha ═══
+    modoPrev = 'erro';
+    await abrirAba(page, '?visao=previsao');
+    t = await texto(page);
+    confere('S26: a leitura que falha avisa em vermelho e não diz "nenhum pedido"', /Não foi possível ler a previsão dos pedidos/.test(t) && /sem leitura/.test(t) && /A previsão dos pedidos não foi lida/.test(t) && !/Nenhum pedido esperando nota/.test(t), t.slice(0, 400));
+    await chip(page, 'Títulos a pagar'); await espera(300);
+    confere('S26: nos títulos, o número da previsão diz que não foi lida (nunca zero)', /previsão não lida/.test(await kpi(page, 'previsto')) && !/R\$\s*0,00/.test(await kpi(page, 'previsto')), await kpi(page, 'previsto'));
+    modoPrev = 'ok';
+
+    // ═══ S27: telas estreitas ═══
+    for (const [largura, altura] of [[1280, 900], [820, 1100], [390, 800]]) {
+      await page.setViewport({ width: largura, height: altura, isMobile: largura < 500, hasTouch: largura < 900 });
+      await abrirAba(page, '?visao=previsao');
+      confere(`S27: ${largura} px: a previsão não ganha rolagem lateral`, await semRolagemLateral(page));
+      await foto(page, 's27-previsao-' + largura);
+    }
+    await page.setViewport({ width: 1500, height: 900 });
 
     // ═══ S11: telas estreitas ═══
     for (const [largura, altura] of [[1280, 900], [820, 1100], [390, 800]]) {

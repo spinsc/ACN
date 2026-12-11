@@ -2551,6 +2551,14 @@ export type Database = {
         Args: { p: Json }
         Returns: any
       }
+      financeiro_previsoes_ler: {
+        Args: Record<PropertyKey, never>
+        Returns: any
+      }
+      financeiro_previsao_dispensar: {
+        Args: { p: Json }
+        Returns: any
+      }
       aplicar_centro_em_compras: {
         Args: {
           p_itens: Json

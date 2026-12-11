@@ -365,3 +365,22 @@ export function ConferenciaDaNotaNoPedido({ pedidoId, status, currentUser, verVa
     </div>
   );
 }
+
+/** "Ligar a nota" fora da conferência (a previsão de pagamento das contas a pagar, P3a, 10/12/2026): lê a conferência SÓ deste pedido, acha o fornecedor e abre a mesma
+ *  janela "Notas deste pedido" (ligar uma nota guardada ou desligar com motivo). Leitura recusada avisa e nunca abre a janela vazia. */
+export function LigarNotaDoPedido({ pedidoId, cotacaoId, rotulo, currentUser, verValores, onClose, onMudou }: {
+  pedidoId: string; cotacaoId: string | null; rotulo: string; currentUser: UsuarioLogado; verValores: boolean; onClose: () => void; onMudou: (texto: string, tom: Tom) => void;
+}) {
+  const [lida, setLida] = useState<ConferenciaLida | null>(null);
+  const ler = useCallback(async () => { setLida(null); setLida(await lerConferenciaDosPedidos([pedidoId])); }, [pedidoId]);
+  useEffect(() => { void ler(); }, [ler]);
+  const linha = lida?.conferencia?.linhas.find(l => (l.cotacao_id || null) === (cotacaoId || null)) || null;
+  if (linha) return <NotasDaEntregaModal linha={linha} currentUser={currentUser} verValores={verValores} onClose={onClose} onMudou={onMudou} />;
+  return (
+    <Janela titulo={`Notas do pedido — ${rotulo}`} onClose={onClose} pequena rodape={<Botao onClick={onClose}>Fechar</Botao>}>
+      {!lida ? <div className="acn-ajuda">Lendo o pedido…</div>
+        : lida.erro ? <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>Não foi possível ler o pedido ({lida.erro}).</Faixa>
+          : <Faixa tom="erro">A conferência não trouxe este fornecedor do pedido (o pedido pode ter mudado). Feche e leia a lista de novo.</Faixa>}
+    </Janela>
+  );
+}

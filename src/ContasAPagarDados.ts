@@ -11,6 +11,7 @@ import { enviarArquivoPrivado } from './ArquivoPrivado';
 import { nomeSeguroDeArquivo } from './FormatosArquivo';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { lerContasBancarias } from './ContasBancariasDados';
+import { lerPrevisoes, traduzirErroDaPrevisao, type Previsao, type PrevisoesLidas } from './PrevisaoDePagamento';
 import type { UsuarioLogado } from './UsuarioLogado';
 
 export type LeituraDosTitulos = { lidos: TitulosLidos | null; erro: string };
@@ -119,4 +120,30 @@ export async function gravarAlcada(p: { valor_limite: string; perfis: string[]; 
   logChange({ module: 'financeiro', entityType: 'financeiro_alcadas_pagamento', entityId: String((data as { id?: unknown }).id ?? ''), changeType: 'INSERT', user: usuario,
     oldRow: null, newRow: { valor_limite: p.valor_limite, perfis: p.perfis, motivo: p.motivo } });
   return { ok: true, erro: '', reler: false };
+}
+
+// ═══ P3a: a previsão pelos pedidos de compra sem nota ═══════════════════════════════════════
+export type LeituraDasPrevisoes = { lidas: PrevisoesLidas | null; erro: string };
+
+/** As previsões (uma por fornecedor de cada pedido sem nota ligada). Leitura recusada devolve `erro`, nunca "nenhuma previsão". */
+export async function lerPrevisoesDoBanco(): Promise<LeituraDasPrevisoes> {
+  const { data, error } = await supabase.rpc('financeiro_previsoes_ler', {});
+  if (error) return { lidas: null, erro: explicarErroDoBanco(error) };
+  const lidas = lerPrevisoes(data);
+  return lidas ? { lidas, erro: '' } : { lidas: null, erro: 'O banco não respondeu o que era esperado.' };
+}
+
+export type ResultadoDaDispensa = { ok: true } | { ok: false; erro: string; reler: boolean };
+
+/** Dispensa a previsão de um fornecedor de um pedido (com motivo) ou desfaz a dispensa ("Voltar a prever"). Só pela função do banco. */
+export async function dispensarPrevisao(p: Previsao, motivo: string, usuario: UsuarioLogado): Promise<ResultadoDaDispensa> {
+  const voltar = !!p.dispensa;
+  const corpo = voltar ? { acao: 'voltar', id: p.dispensa!.id, motivo } : { acao: 'dispensar', pedido_id: p.pedido_id, cotacao_id: p.cotacao_id, motivo };
+  const { data, error } = await supabase.rpc('financeiro_previsao_dispensar', { p: corpo });
+  if (error) { const tr = traduzirErroDaPrevisao(error.code, error.message); return { ok: false, erro: tr.texto, reler: tr.reler }; }
+  if (!(data as { ok?: unknown } | null)?.ok) return { ok: false, erro: 'O banco não confirmou. Leia a lista de novo para conferir.', reler: true };
+  logChange({ module: 'financeiro', entityType: 'financeiro_previsoes_dispensas', entityId: String((data as { id?: unknown }).id ?? ''), changeType: voltar ? 'UPDATE' : 'INSERT', user: usuario,
+    oldRow: voltar ? { pedido: p.numero_pedido, fornecedor: p.fornecedor, dispensa: p.dispensa!.motivo } : null,
+    newRow: { pedido: p.numero_pedido, fornecedor: p.fornecedor, acao: voltar ? 'voltar a prever' : 'dispensar', motivo } });
+  return { ok: true };
 }

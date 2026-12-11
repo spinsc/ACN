@@ -2,6 +2,7 @@
 // Os títulos nascem sozinhos das notas de entrada (cada parcela do XML; a nota sem parcela gera um título "a confirmar"). Aqui o Financeiro vê o que vence, confirma ou muda o vencimento,
 // divide o título da nota sem parcela e cancela ou reabre com motivo (P1). P2: o título anda A pagar → Programado (dia e conta) → Aprovado (alçada, em lote; quem programou não aprova o
 // próprio) → Pago (baixa com conta da mesma empresa e comprovante); a nota fora da tolerância do pedido trava até o Admin ou o gerente liberar com motivo; o estorno devolve a "A pagar".
+// P3a (mesmo dia): a visão "Previsão dos pedidos" (o que ainda vamos pagar pelos pedidos de compra sem nota; PrevisaoDePagamentoTela.tsx), fora dos números dos títulos.
 // Só o Financeiro com "Ver valores" e o Admin veem (o banco confere tudo de novo). Regras em ContasAPagar.ts, leitura e gravação em ContasAPagarDados.ts.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -33,6 +34,9 @@ import {
   aprovarTitulos, conferirComAsNotas, enviarComprovante, gravarAlcada, gravarTitulo, lerAlcadaDoBanco, lerContasParaPagar, lerTitulosDoBanco,
   type LeituraDosTitulos, type PedidoDoTitulo,
 } from './ContasAPagarDados';
+import { PrevisaoDosPedidos } from './PrevisaoDePagamentoTela';
+import { resumoDaPrevisao } from './PrevisaoDePagamento';
+import { lerPrevisoesDoBanco, type LeituraDasPrevisoes } from './ContasAPagarDados';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 import './contasapagar.css';
@@ -510,6 +514,8 @@ const ROTULO_DO_MOSTRAR: Record<Mostrar, string> = {
 export default function ContasAPagarTela({ currentUser }: { currentUser: UsuarioLogado }) {
   const [lida, setLida] = useState<LeituraDosTitulos | null>(null);
   const [contas, setContas] = useState<ContasLidas | null>(null);
+  const [previsoes, setPrevisoes] = useState<LeituraDasPrevisoes | null>(null);
+  const [visaoTxt, setVisao] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'contas_a_pagar', chave: 'visao', padrao: 'titulos', validar: v => v === 'titulos' || v === 'previsao' });
   const [carregando, setCarregando] = useState(true);
   const [mostrarTxt, setMostrar] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'contas_a_pagar', chave: 'mostrar', padrao: 'abertos', validar: v => (MOSTRAR as string[]).includes(v) });
   const [empresaTxt, setEmpresa] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'contas_a_pagar', chave: 'empresa', padrao: TODAS_AS_EMPRESAS, validar: v => filtroDeEmpresaValido(v) });
@@ -527,8 +533,8 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
 
   const carregar = useCallback(async () => {
     setCarregando(true);
-    const [l, c] = await Promise.all([lerTitulosDoBanco(), lerContasParaPagar()]);
-    setLida(l); setContas(c); setCarregando(false);
+    const [l, c, pv] = await Promise.all([lerTitulosDoBanco(), lerContasParaPagar(), lerPrevisoesDoBanco()]);
+    setLida(l); setContas(c); setPrevisoes(pv); setCarregando(false);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -551,6 +557,8 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
   const aprovaveisNaTela = naTela.filter(t => podeAprovar(t, eu));
   const todosNaTelaMarcados = aprovaveisNaTela.length > 0 && aprovaveisNaTela.every(t => marcados.includes(t.id));
   const colunas = aprovaAlgo ? 7 : 6;
+  const visao = visaoTxt === 'previsao' ? 'previsao' : 'titulos';
+  const resumoPrev = useMemo(() => (previsoes?.lidas ? resumoDaPrevisao(previsoes.lidas.previsoes, previsoes.lidas.hoje || hoje) : null), [previsoes, hoje]);
 
   const alternar = (id: string) => setMarcados(m => (m.includes(id) ? m.filter(x => x !== id) : [...m, id]));
   const alternarTodos = () => setMarcados(m => (todosNaTelaMarcados ? m.filter(id => !aprovaveisNaTela.some(t => t.id === id)) : [...new Set([...m, ...aprovaveisNaTela.map(t => t.id)])]));
@@ -600,7 +608,21 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
 
   return (
     <div className="acn-cap" data-contas-a-pagar="1">
-      <div className="acn-ajuda">Os títulos nascem sozinhos das <strong>notas de entrada</strong>: cada parcela escrita no XML vira um título; a nota sem parcela gera um título com o vencimento <strong>a confirmar</strong> (o dia da emissão, até alguém confirmar ou dividir). Remessa de cliente e nota cancelada não geram título. O que vence antes de {dataBR(INICIO_DAS_CONTAS)} fica em <strong>Antes do início</strong>, fora dos totais (quem pagava era o Focco). Para pagar: <strong>programe</strong> o dia e a conta, a <strong>aprovação</strong> (pela alçada) libera e a <strong>baixa</strong> registra o pagamento com o comprovante. A nota que foge do pedido mais que a tolerância <strong>trava</strong> o pagamento até ser liberada.</div>
+      <div className="acn-fcad-barra" data-visao-das-contas="1">
+        <Chips rotulo="Visão" ativo={visao} onChange={v => { setAviso(null); setVisao(v); }} itens={[
+          { id: 'titulos', rotulo: 'Títulos a pagar' },
+          { id: 'previsao', rotulo: 'Previsão dos pedidos', contagem: resumoPrev ? resumoPrev.pedidos || null : null },
+        ]} />
+        <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
+      </div>
+      {visao === 'previsao' ? (
+        <>
+          {aviso && aviso.texto && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
+          <PrevisaoDosPedidos lida={previsoes} carregando={carregando} empresa={empresa} setEmpresa={setEmpresa} currentUser={currentUser}
+            onMudou={(texto, tom = 'ok') => { setAviso(texto ? { tom, texto } : null); void carregar(); }} onReler={() => { void carregar(); }} />
+        </>
+      ) : (<>
+      <div className="acn-ajuda">Os títulos nascem sozinhos das <strong>notas de entrada</strong>: cada parcela escrita no XML vira um título; a nota sem parcela gera um título com o vencimento <strong>a confirmar</strong> (o dia da emissão, até alguém confirmar ou dividir). Remessa de cliente e nota cancelada não geram título. O que vence antes de {dataBR(INICIO_DAS_CONTAS)} fica em <strong>Antes do início</strong>, fora dos totais (quem pagava era o Focco). Para pagar: <strong>programe</strong> o dia e a conta, a <strong>aprovação</strong> (pela alçada) libera e a <strong>baixa</strong> registra o pagamento com o comprovante. A nota que foge do pedido mais que a tolerância <strong>trava</strong> o pagamento até ser liberada. O que ainda vamos pagar pelos pedidos sem nota fica na visão <strong>Previsão dos pedidos</strong>, fora destes números.</div>
       {lida?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as contas a pagar ({lida.erro}).</Faixa>}
       {aviso && aviso.texto && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
 
@@ -612,6 +634,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
         <div className="acn-kpi" data-kpi="confirmar"><span className="rot"><i data-acn-familia={resumo.confirmar ? 'erro' : 'ok'} />A confirmar</span><span className="val acn-num">{semLeitura ? '—' : resumo.confirmar}</span><span className="sub">{semLeitura ? 'sem leitura' : 'vencimento provisório'}</span></div>
         <div className="acn-kpi" data-kpi="a_aprovar"><span className="rot"><i data-acn-familia="atencao" />A aprovar</span><span className="val acn-num">{semLeitura ? '—' : formatarReais(resumo.aAprovar.centavos)}</span><span className="sub">{semLeitura ? 'sem leitura' : `${resumo.aAprovar.qtd} programado(s)`}</span></div>
         <div className="acn-kpi" data-kpi="aprovados"><span className="rot"><i data-acn-familia="ok" />Aprovados</span><span className="val acn-num">{semLeitura ? '—' : formatarReais(resumo.aprovados.centavos)}</span><span className="sub">{semLeitura ? 'sem leitura' : `${resumo.aprovados.qtd} pronto(s) para pagar`}</span></div>
+        <div className="acn-kpi" data-kpi="previsto"><span className="rot"><i data-acn-familia="info" />Previsto (pedidos sem nota)</span><span className="val acn-num">{resumoPrev ? formatarReais(resumoPrev.mes.centavos) : '—'}</span><span className="sub">{resumoPrev ? `próximos 30 dias · ${resumoPrev.pedidos} pedido(s) · fora dos totais` : previsoes?.erro ? 'previsão não lida' : 'lendo…'}</span></div>
         <div className="acn-kpi" data-kpi="travados"><span className="rot"><i data-acn-familia={resumo.travados ? 'erro' : 'ok'} />Travados</span><span className="val acn-num">{semLeitura ? '—' : resumo.travados}</span><span className="sub">{semLeitura ? 'sem leitura' : 'nota × pedido fora da tolerância'}</span></div>
       </div>
       {!semLeitura && (
@@ -635,7 +658,6 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
         <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar título" placeholder="Fornecedor, CNPJ, nota, título, pedido…" /></div>
         <label className="acn-cap-periodo"><span>Vence de</span><input className="acn-input" type="date" value={de} onChange={e => setDe(e.target.value)} aria-label="Vencimento a partir de" /></label>
         <label className="acn-cap-periodo"><span>até</span><input className="acn-input" type="date" value={ate} onChange={e => setAte(e.target.value)} aria-label="Vencimento até" /></label>
-        <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
         <Botao pequeno icone={mdiFileDocumentCheckOutline} onClick={conferir} disabled={conferindo || carregando} title="Refaz os títulos a partir de todas as notas de entrada guardadas">{conferindo ? 'Conferindo…' : 'Conferir com as notas'}</Botao>
         <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtrados.length}>Baixar planilha</Botao>
       </div>
@@ -683,6 +705,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
         </table>
       </div>
 
+      </>)}
       {abertoTitulo && <JanelaDoTitulo key={abertoTitulo.id + abertoTitulo.atualizado_em} titulo={abertoTitulo} hoje={hoje} eu={eu} contas={contas} currentUser={currentUser}
         irmaos={ordenarTitulos(todos.filter(o => o.chave === abertoTitulo.chave))}
         onClose={() => setAberto(null)} onAbrir={id => setAberto(id)}
