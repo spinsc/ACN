@@ -43,7 +43,11 @@ import { intervaloVisivel } from './IntervaloVisivel';
 import { imprimirListasDeConferencia } from './RecebimentoImpressao';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { mostrarAviso } from './Feedback';
-import { lerUnidades, idsDosItens } from './RecebimentoItensDados';
+import { lerUnidades, idsDosItens, lerItensComSerial } from './RecebimentoItensDados';
+import { lerComprovantesDaNota } from './RecebimentoNotaSemPedidoDados';
+import { jaRecebidaComEssaNota, rascunhoDoNovoRegistro, motivoDaNotaSemPedido, type ComprovanteDaNota } from './RecebimentoNotaSemPedido';
+import { itensComSerial, textoDosSeriaisDoRecebimento } from './RecebimentoSeriais';
+import { formatarCnpj } from './Empresas';
 import { ConferenciaDeItens, AvisosDaLista, ModalVerPedido, ResumoDosItensNaLinha, quantidadeParaCampo, paraQuemE } from './RecebimentoItensTela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { PedidoCompra } from './PedidoCompraTipo';
@@ -269,6 +273,11 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   const [lotes, setLotes] = useState<Lote[]>([]);
   const [erroLotes, setErroLotes] = useState('');
   const [fotos, setFotos] = useState<File[]>([]);
+  // 11/12/2026 (melhorias de baixa prioridade, item 12; decisão do Matheus): o campo de série por item só aparece nos itens marcados "Tem número de série" no Cadastro de
+  // itens, é opcional e só avisa quando a quantidade de séries não bate; o campo geral continua para o que não é do cadastro. Leitura recusada da marca é dita e o campo geral vale.
+  const [comSerial, setComSerial] = useState<Set<string>>(new Set());
+  const [erroSerial, setErroSerial] = useState('');
+  const [seriaisPorItem, setSeriaisPorItem] = useState<Record<number, string>>({});
 
   useEffect(() => {
     if (!pedidoRecebido?.id) return;
@@ -281,7 +290,9 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
       ]);
       // a unidade só enfeita a lista: leitura recusada é dita na janela e não trava o recebimento
       const u = await lerUnidades(idsDosItens([data || pedidoRecebido]));
+      const s = await lerItensComSerial(idsDosItens([data || pedidoRecebido]));
       if (!vivo) return;
+      setComSerial(s.marcados); setErroSerial(s.erro || '');
       if (data) setPedido(data);
       if (ent.erro) setErroEntregas(ent.erro); else setLinhas(ent.linhas);
       if (lt.erro) setErroLotes(lt.erro); else setLotes(lt.lotes);
@@ -319,6 +330,9 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   const avaria = !form.confere && !parcial && !temDiferenca && !diferencaSemItens;
   const erroDoLote = !parcial ? '' : usaItens ? erroDoParcial(conf)
     : erroDoParcialSemItens(numOrNull(form.quantidade_recebida), esperadoAgora == null || esperadoAgora === '' ? null : Number(esperadoAgora));
+  // os itens da lista que levam série e o texto do comprovante (uma linha por item com série, depois o campo geral)
+  const itensDeSerie = itensComSerial(listaAgora.itens, comSerial);
+  const seriaisDoComprovante = () => textoDosSeriaisDoRecebimento(itensDeSerie.map((i) => ({ nome: i.nome, seriais: seriaisPorItem[i.indice] || '' })), form.seriais);
   const preencherComOComprado = () => setDigitado(Object.fromEntries(listaAgora.itens.map((i) => [i.indice, quantidadeParaCampo(i.esperado)])));
   // a lista muda quando o pedido termina de ser lido ou quando se escolhe outro fornecedor: volta ao comprado (a unidade chegar depois não apaga o que foi digitado)
   const chaveDaLista = `${pedido?.id}|${escolhida ? chaveDaEntrega(escolhida) : ''}|${listaAgora.itens.map((i) => `${i.indice}:${i.esperado}`).join(',')}`;
@@ -439,7 +453,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
       descricao: `Lote parcial: ${(usaItens ? itensDoLote(conf).map((i) => `${quantidadeBr(i.recebido)}× ${i.nome}`).join('; ') : pedido.descricao_material) || ''}`,
       quantidade: quantidadeDoLote, nf_referencia: nf,
       observacoes: [`Lote parcial: o resto ainda vem${faltaTexto ? ` (falta: ${faltaTexto})` : ''}.`, form.observacoes.trim()].filter(Boolean).join(' '),
-      pedido_compra_id: pedido.id, seriais: form.seriais.trim() || null, volume: numOrNull(form.volume), nf_conferida: true, fotos: fotosGravadas,
+      pedido_compra_id: pedido.id, seriais: seriaisDoComprovante() || null, volume: numOrNull(form.volume), nf_conferida: true, fotos: fotosGravadas,
       criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
     }]);
     if (errManifesto) avisos.push('O lote foi registrado, mas o comprovante (manifesto) não foi salvo: ' + errManifesto.message + '. Registre-o pelo "+ Novo Registro".');
@@ -514,7 +528,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
       nf_referencia: form.numero_nf.trim(),
       observacoes: obs || null,
       pedido_compra_id: pedido.id,
-      seriais: form.seriais.trim() || null,
+      seriais: seriaisDoComprovante() || null,
       volume: numOrNull(form.volume),
       nf_conferida: form.confere, fotos: fotosGravadas,
       criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
@@ -670,7 +684,8 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
         <AvisoDosLotes lotes={lotesDela} />
         {usaItens && (
           <ConferenciaDeItens lista={listaAgora} conferencia={conf} digitado={digitado} desligado={salvando} erroUnidades={erroUnidades}
-            onDigitar={(indice, texto) => setDigitado((d) => ({ ...d, [indice]: texto }))} onRestaurar={preencherComOComprado} />
+            onDigitar={(indice, texto) => setDigitado((d) => ({ ...d, [indice]: texto }))} onRestaurar={preencherComOComprado}
+            comSerial={comSerial} seriais={seriaisPorItem} onSeriais={(indice, texto) => setSeriaisPorItem((s) => ({ ...s, [indice]: texto }))} />
         )}
         {!usaItens && carregou && (!varias || escolhida) && <AvisosDaLista lista={lista} />}
         <div className="form-row">
@@ -687,8 +702,9 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
               onChange={e => setForm(f => ({ ...f, volume: e.target.value }))} />
           </div>
         </div>
+        {erroSerial && <Faixa tom="erro">Não foi possível saber quais itens têm número de série ({erroSerial}): use o campo "Números de Série" abaixo, que vale para qualquer item.</Faixa>}
         <div className="form-group">
-          <label className="acn-label">Números de Série (opcional)</label>
+          <label className="acn-label">{itensDeSerie.length ? 'Outros números de série (opcional)' : 'Números de Série (opcional)'}</label>
           <input className="acn-input" value={form.seriais}
             placeholder="Ex: SN12345, SN12346..."
             onChange={e => setForm(f => ({ ...f, seriais: e.target.value }))} />
@@ -739,7 +755,8 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   );
 }
 
-function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
+// `onRegistrarSemPedido`: leva ao "+ Novo Registro" do Histórico já preenchido (a nota lida que não é de nenhum pedido aberto; item 11, 11/12/2026)
+function PainelRecebimento({ currentUser, onRegistrarSemPedido }: { currentUser: UsuarioLogado; onRegistrarSemPedido: (rascunho: Record<string, string>) => void }) {
   const [pedidos, setPedidos] = useState<PedidoCompra[]>([]);
   // as entregas de cada fornecedor (compras_entregas): a lista tem UMA LINHA POR FORNECEDOR a receber (17/11/2026, E2)
   const [linhasEntregas, setLinhasEntregas] = useState<Livre[]>([]);
@@ -761,6 +778,8 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
   const [filtro, setFiltro] = useFiltroNoEndereco({ tela: 'logistica', aba: 'recebimento', chave: 'fila', padrao: 'todas', validar: filtroDaFilaValido });
   const [ordem, setOrdem] = useFiltroNoEndereco({ tela: 'logistica', aba: 'recebimento', chave: 'ordem', padrao: 'previsao', validar: ordemDaFilaValida });
   const [doCnpj, setDoCnpj] = useState<{ cnpj: string; nomes: string[]; erro: string; lendo: boolean } | null>(null);
+  // item 11: a nota lida já foi recebida antes? (os comprovantes dos últimos 180 dias, do mesmo fornecedor); `erro` = não consegui conferir
+  const [recebida, setRecebida] = useState<{ numero: number; achou: ComprovanteDaNota | null; erro: string } | null>(null);
   // 11/12/2026 (melhorias de média prioridade da aba, decisões do Matheus): a fila se atualiza sozinha a cada minuto (item 8); as linhas marcadas do mesmo
   // fornecedor se recebem EM SEQUÊNCIA, com a NF e o dia já preenchidos a partir da segunda (item 6); cada linha diz para onde levar e imprime as etiquetas
   // em folha A4 (item 9); embaixo da fila, a lista do dia, só para conferir (item 7); a "Chegada de itens" só aparece onde a Engenharia espera item (item 10).
@@ -840,11 +859,25 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
     nomesDoCnpj(cnpjLido).then((r) => { if (vivo) setDoCnpj({ cnpj: cnpjLido, nomes: r.nomes, erro: r.erro, lendo: false }); });
     return () => { vivo = false; };
   }, [cnpjLido]);
+  // com o fornecedor achado pelo CNPJ, procura a nota nos comprovantes (sem o fornecedor no cadastro não há como afirmar nada)
+  const numeroLido = chaveLida?.numero ?? 0;
+  const nomesLidos = doCnpj && !doCnpj.lendo && !doCnpj.erro ? doCnpj.nomes : null;
+  useEffect(() => {
+    if (!numeroLido || !nomesLidos || !nomesLidos.length) { setRecebida(null); return; }
+    let vivo = true;
+    lerComprovantesDaNota(numeroLido).then((r) => { if (vivo) setRecebida({ numero: numeroLido, achou: r.erro ? null : jaRecebidaComEssaNota(numeroLido, r.comprovantes, nomesLidos), erro: r.erro }); });
+    return () => { vivo = false; };
+  }, [numeroLido, (nomesLidos || []).join('|')]);
+  const registrarSemPedido = () => {
+    if (!chaveLida) return;
+    onRegistrarSemPedido(rascunhoDoNovoRegistro({ numero: chaveLida.numero, serie: chaveLida.serie, cnpjFormatado: formatarCnpj(chaveLida.cnpj), nomesDoFornecedor: doCnpj?.nomes || [] }));
+  };
 
   // R7 (13/10/2026): na tela, o valor respeita a marca "ver valores" (desligada = ***)
   const fmt = (v: number | null | undefined) => v != null ? (podeVerValores(currentUser) ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v) : '***') : '—';
   const fmtDt = (d: string | null | undefined) => d ? new Date(d.slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
   const hoje = hojeISO();
+  const verValores = podeVerValores(currentUser);   // item 13: quem não vê valores não tem a coluna Valor (antes mostrava "***")
 
   // uma linha por fornecedor a receber (pedido de um fornecedor só = uma linha, como sempre foi). Pedido "Comprado" sem entrega aberta (estado de antes da E2) volta como linha do pedido.
   type LinhaDaFila = {
@@ -971,7 +1004,9 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
         )}
         {chaveLida && doCnpj && (
           <FaixaDaChave chave={chaveLida} lendo={doCnpj.lendo} erro={doCnpj.erro} achadas={porChave?.length || 0}
-            onReceber={porChave?.length === 1 && !erroEntregas ? aoEnter : undefined} />
+            onReceber={porChave?.length === 1 && !erroEntregas ? aoEnter : undefined}
+            jaRecebida={recebida?.numero === chaveLida.numero ? recebida.achou : null} erroRecebida={recebida?.numero === chaveLida.numero ? recebida.erro : ''}
+            semFornecedorNoCadastro={!doCnpj.nomes.length} onRegistrarSemPedido={registrarSemPedido} />
         )}
         {chaveErrada && (
           <div data-faixa-chave="errada">
@@ -984,7 +1019,7 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
           chaveLida ? null : <div className="acn-empty" data-fila-vazia>Nenhuma entrega {busca.trim() ? 'com esta busca' : 'neste filtro'}.</div>
         ) : (
           <table className="acn-tabela">
-            <thead><tr><th className="acn-rec-marca" title="Marque as linhas do mesmo fornecedor que vieram na mesma NF">Mesma NF</th><th>Pedido / OC</th><th>O que deve chegar</th><th>Fornecedor</th><th>Qtd</th><th>Valor</th><th>Previsão</th><th>Ação</th></tr></thead>
+            <thead><tr><th className="acn-rec-marca" title="Marque as linhas do mesmo fornecedor que vieram na mesma NF">Mesma NF</th><th>Pedido / OC</th><th>O que deve chegar</th><th>Fornecedor</th><th>Qtd</th>{verValores && <th>Valor</th>}<th>Previsão</th><th>Ação</th></tr></thead>
             <tbody>
               {visiveis.map((l) => {
                 const { p, e, chave, varias, recebidas, lista, lotesDela, dados, destino, esperasDoPedido } = l;
@@ -1009,7 +1044,7 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
                     {lista.perdidas.length > 0 && <div><Selo familia="erro" ponto={false} title="A entrega aponta itens que não estão mais na lista do pedido: abra o pedido">Itens fora da lista do pedido</Selo></div>}{esperasDoPedido.length > 0 && <div><Selo familia="atencao" ponto={false} title={esperasDoPedido.map((x) => `${String(x.demanda.titulo ?? '')} — espera: ${String(x.item.nome ?? '')}`).join(' | ')}>Engenharia espera item desta compra</Selo></div>}</td>
                   <td>{dados.fornecedor || '—'}</td>
                   <td className="acn-num">{aMostrar.length === 1 ? `${quantidadeBr(aMostrar[0].esperado)}${aMostrar[0].unidade ? ` ${aMostrar[0].unidade}` : ''}` : aMostrar.length > 1 ? `${aMostrar.length} itens` : semItens != null ? quantidadeBr(semItens) : (p.quantidade ?? '—')}</td>
-                  <td className="acn-num">{fmt(varias ? valorDaEntrega(p, e) : p.valor_compra)}</td>
+                  {verValores && <td className="acn-num">{fmt(varias ? valorDaEntrega(p, e) : p.valor_compra)}</td>}
                   <td>{p.coletado_em ? <>Coletado em {fmtDt(p.coletado_em)}{p.coletado_por_nome ? <div className="acn-fraco">por {p.coletado_por_nome}</div> : null}</> : fmtDt(e?.data_prevista ?? p.data_prevista_recebimento)}{p.coletado_em && <> <Selo familia="info" ponto={false}>coleta</Selo></>}{atr && <> <Selo familia="erro" ponto={false}>atrasado</Selo></>}{dados.divergencia && <> <Selo familia="erro" ponto={false}>divergência</Selo></>}</td>
                   <td><div className="acn-dev-acoes">
                     <Botao pequeno icone={mdiEyeOutline} title="Ver o pedido: os itens que devem chegar nesta entrega, para quem é, observações e anexos" onClick={() => setModalVer({ pedido: p, entrega: e })}>Ver pedido</Botao>
@@ -1360,7 +1395,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
       ]} />
 
       {/* 26/10/2026: o que saiu da vistoria de pátio também volta pela Logística — o quadro de saídas aguardando retorno fica logo abaixo das compras a receber */}
-      {abaLog === 'recebimento' ? <><PainelRecebimento currentUser={currentUser} /><QuadroRetornosDePatio /></> : abaLog === 'relatorio' ? <RelatorioLogistica /> : abaLog === 'fretes' ? <FretesPanel currentUser={currentUser} /> : <>
+      {abaLog === 'recebimento' ? <><PainelRecebimento currentUser={currentUser} onRegistrarSemPedido={(rascunho) => { setForm({ ...FORM_VAZIO, data: hojeISO(), ...rascunho }); setFotos([]); setShowForm(true); setAbaLog('historico'); }} /><QuadroRetornosDePatio /></> : abaLog === 'relatorio' ? <RelatorioLogistica /> : abaLog === 'fretes' ? <FretesPanel currentUser={currentUser} /> : <>
       <div className="sec-card">
         <div className="sec-hdr">
           <span>Logistica — Controle de Envio e Recebimento de Mercadorias</span>

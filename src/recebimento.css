@@ -40,3 +40,7 @@ th.acn-rec-marca { font-size: 11px; white-space: normal; line-height: 1.2; }
 .acn-rec-dia-campo { width: auto; max-width: 170px; min-width: 0; box-sizing: border-box; }
 .acn-rec-dia-resumo { margin-bottom: 8px; font-size: 13px; }
 td.acn-rec-nf { font-family: monospace; white-space: nowrap; }
+
+/* 11/12/2026 (melhorias de baixa prioridade da aba): o número de série por item, na conferência da janela de receber */
+.acn-rec-serie { width: 100%; min-width: 120px; max-width: 220px; box-sizing: border-box; }
+.acn-rec-serie-aviso { margin-top: 2px; color: var(--acn-warn); font-size: 12px; }

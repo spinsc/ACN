@@ -34,3 +34,18 @@ export async function lerUnidades(itemIds: string[]): Promise<{ unidades: Map<st
   }
   return { unidades, erro: null };
 }
+
+/**
+ * Quais itens levam campo de série no recebimento (11/12/2026, item 12 das melhorias de baixa prioridade; decisão do Matheus): os marcados "Tem número de
+ * série" no Cadastro de itens. Leitura recusada devolve `erro`: a janela diz que não soube e o campo geral continua valendo, e nunca afirma que "nenhum item tem série".
+ */
+export async function lerItensComSerial(itemIds: string[]): Promise<{ marcados: Set<string>; erro: string | null }> {
+  const marcados = new Set<string>();
+  const ids = [...new Set((itemIds || []).filter(Boolean).map(String))];
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await supabase.from('cadastro_itens').select('id').eq('tem_serial', true).in('id', ids.slice(i, i + 100));
+    if (error) return { marcados: new Set(), erro: explicarErroDoBanco(error) };
+    for (const l of data || []) marcados.add(String(l.id));
+  }
+  return { marcados, erro: null };
+}

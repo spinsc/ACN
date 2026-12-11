@@ -14,6 +14,7 @@ import { lerEntregas, entregasDoPedido, chaveDaEntrega, dataBr, type Entrega } f
 import { nomeDoPedido } from './NomeDoPedido';
 import { AnexosCompra } from './ComprasFluxo';
 import { TIPO_LABEL } from './VinculoPicker';
+import { avisoDaContagemDeSeries } from './RecebimentoSeriais';
 import type { PedidoCompra } from './PedidoCompraTipo';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './recebimento.css';
@@ -47,9 +48,11 @@ export function AvisosDaLista({ lista }: { lista: ListaDaEntrega }) {
 }
 
 /** A conferência item a item dentro da janela de receber. */
-export function ConferenciaDeItens({ lista, conferencia, digitado, onDigitar, onRestaurar, desligado, erroUnidades }: {
+export function ConferenciaDeItens({ lista, conferencia, digitado, onDigitar, onRestaurar, desligado, erroUnidades, comSerial, seriais, onSeriais }: {
   lista: ListaDaEntrega; conferencia: Conferencia; digitado: Record<number, string>;
   onDigitar: (indice: number, texto: string) => void; onRestaurar: () => void; desligado?: boolean; erroUnidades?: string;
+  /** Os itens do cadastro marcados "Tem número de série" (item 12, 11/12/2026): só eles ganham o campo; `seriais` é o que se digitou, pela posição do item. */
+  comSerial?: Set<string>; seriais?: Record<number, string>; onSeriais?: (indice: number, texto: string) => void;
 }) {
   const esperadoTotal = lista.itens.reduce((s, i) => s + i.esperado, 0);
   // 11/12/2026 (recebimento parcial): com lote anterior, o esperado de cada item é o que FALTA; a tabela mostra também o comprado e o que já chegou
@@ -57,6 +60,8 @@ export function ConferenciaDeItens({ lista, conferencia, digitado, onDigitar, on
   const comprado = (i: ItemParaReceber) => Number((i as ItemParaReceber & { comprado?: number }).comprado ?? i.esperado);
   const comLotes = lista.itens.some((i) => jaChegou(i) > 0);
   const mexido = lista.itens.some((i) => (digitado[i.indice] ?? '') !== quantidadeParaCampo(i.esperado));
+  const levaSerie = (i: ItemParaReceber) => !!comSerial && !!onSeriais && !!i.itemId && comSerial.has(String(i.itemId));
+  const algumComSerie = lista.itens.some(levaSerie);
   return (
     <div className="acn-quadro acn-rec-conf" data-conferencia-itens>
       <div className="acn-rec-conf-topo">
@@ -69,7 +74,7 @@ export function ConferenciaDeItens({ lista, conferencia, digitado, onDigitar, on
       <AvisosDaLista lista={lista} />
       <div className="acn-rolagem">
         <table className="acn-tabela acn-densa acn-rec-tab">
-          <thead><tr><th>Código</th><th>Item</th><th>Comprado</th>{comLotes && <><th>Já chegou</th><th>Falta</th></>}<th>Un</th><th>{comLotes ? 'Chegou agora' : 'Chegou'}</th><th>Situação</th></tr></thead>
+          <thead><tr><th>Código</th><th>Item</th><th>Comprado</th>{comLotes && <><th>Já chegou</th><th>Falta</th></>}<th>Un</th><th>{comLotes ? 'Chegou agora' : 'Chegou'}</th>{algumComSerie && <th>Número(s) de série</th>}<th>Situação</th></tr></thead>
           <tbody>
             {conferencia.linhas.map((l) => (
               <tr key={l.item.indice} className={l.diferenca !== 0 || l.invalido || l.vazio ? 'acn-linha-alerta' : undefined} data-item-conferido={l.item.nome}>
@@ -82,6 +87,16 @@ export function ConferenciaDeItens({ lista, conferencia, digitado, onDigitar, on
                   <input className="acn-input acn-num acn-rec-qtd" inputMode="decimal" aria-label={`Quantidade que chegou de ${l.item.nome}`}
                     value={digitado[l.item.indice] ?? ''} disabled={desligado} onChange={(e) => onDigitar(l.item.indice, e.target.value)} />
                 </td>
+                {algumComSerie && (
+                  <td>{levaSerie(l.item) ? (() => {
+                    const aviso = avisoDaContagemDeSeries(seriais?.[l.item.indice] || '', l.vazio || l.invalido ? null : l.recebido);
+                    return <>
+                      <input className="acn-input acn-rec-serie" value={seriais?.[l.item.indice] || ''} disabled={desligado} placeholder="SN1, SN2…" aria-label={`Números de série de ${l.item.nome}`}
+                        onChange={(e) => onSeriais!(l.item.indice, e.target.value)} />
+                      {aviso && <div className="acn-ajuda acn-rec-serie-aviso" data-aviso-serie>{aviso}</div>}
+                    </>;
+                  })() : <span className="acn-fraco">—</span>}</td>
+                )}
                 <td><SituacaoDoItem l={l} /></td>
               </tr>
             ))}

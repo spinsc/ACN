@@ -2,13 +2,14 @@
 // ordem e imprimir), o aviso da chave lida, o campo de fotos da janela de receber e a montagem da folha de conferência.
 // As regras estão em RecebimentoFila.ts, RecebimentoLotes.ts e RecebimentoImpressao.ts.
 import { Botao, Faixa, Chips } from './Interface';
-import { mdiPrinterOutline, mdiTrayArrowDown } from '@mdi/js';
+import { mdiPrinterOutline, mdiTrayArrowDown, mdiPlus } from '@mdi/js';
 import { FILTROS_DA_FILA, ORDENS_DA_FILA, textoDaSequencia, type ChaveDaNfe, type FiltroDaFila } from './RecebimentoFila';
 import { FOTOS_DO_RECEBIMENTO, erroDasFotos } from './RecebimentoLotesDados';
 import { resumoDosLotes, type ItemComFalta, type Lote } from './RecebimentoLotes';
 import type { ListaDaEntrega } from './RecebimentoItens';
 import type { FolhaDeConferencia } from './RecebimentoImpressao';
 import { formatarCnpj } from './Empresas';
+import { textoDaJaRecebida, motivoDaNotaSemPedido, type ComprovanteDaNota } from './RecebimentoNotaSemPedido';
 import { nomeDoPedido } from './NomeDoPedido';
 import type { PedidoCompra } from './PedidoCompraTipo';
 
@@ -36,21 +37,33 @@ export function BarraDaFila({ busca, onBusca, onEnter, filtro, onFiltro, contage
 }
 
 /** O que a fila diz depois de ler uma chave: a nota, o fornecedor e quantas entregas dele estão na fila (nenhuma = vermelho, com o caminho). */
-export function FaixaDaChave({ chave, lendo, erro, achadas, onReceber }: { chave: ChaveDaNfe; lendo: boolean; erro: string; achadas: number; onReceber?: () => void }) {
+export function FaixaDaChave({ chave, lendo, erro, achadas, onReceber, jaRecebida, erroRecebida, semFornecedorNoCadastro, onRegistrarSemPedido }: {
+  chave: ChaveDaNfe; lendo: boolean; erro: string; achadas: number; onReceber?: () => void;
+  /** O comprovante que já recebeu esta nota (do mesmo fornecedor), quando se achou; `erroRecebida` = não consegui conferir. */
+  jaRecebida?: ComprovanteDaNota | null; erroRecebida?: string; semFornecedorNoCadastro?: boolean; onRegistrarSemPedido?: () => void;
+}) {
   const nota = `NF-e ${chave.numero} (série ${chave.serie}) do CNPJ ${formatarCnpj(chave.cnpj)}`;
   if (lendo) return <Faixa tom="info">Procurando o fornecedor da {nota}…</Faixa>;
   if (erro) return <div data-faixa-chave="erro"><Faixa tom="erro">Não foi possível procurar o fornecedor da {nota} ({erro}). Procure pelo nome do fornecedor ou pelo número do pedido.</Faixa></div>;
   if (!achadas) return (
     <div data-faixa-chave="nenhuma">
-      <Faixa tom="erro">Nenhuma entrega na fila do fornecedor da {nota}. O cadastro dele no Compras pode estar sem o CNPJ, ou o pedido ainda não foi comprado: procure pelo nome do fornecedor ou pelo número do pedido.</Faixa>
+      <Faixa tom="erro" acao={onRegistrarSemPedido ? <Botao pequeno icone={mdiPlus} onClick={onRegistrarSemPedido} data-registrar-sem-pedido>Registrar sem pedido</Botao> : undefined}>
+        Nenhuma entrega na fila do fornecedor da {nota}. {motivoDaNotaSemPedido({ fornecedorNoCadastro: !semFornecedorNoCadastro, jaRecebida: jaRecebida || null, leituraDasRecebidasFalhou: !!erroRecebida })}{' '}
+        Procure pelo nome do fornecedor ou pelo número do pedido. Se a mercadoria chegou mesmo assim, registre sem pedido: ela entra no Histórico, mas não baixa pedido nem libera pagamento.
+      </Faixa>
     </div>
   );
   return (
+    <>
+    {/* a mesma nota já recebida: receber de novo duplicaria a entrada (confere pelo fornecedor e pelo número, sem os zeros da frente) */}
+    {jaRecebida && <div data-faixa-chave="ja-recebida"><Faixa tom="erro">{textoDaJaRecebida(jaRecebida)}. Confira antes de receber de novo, para não duplicar a entrada no estoque.</Faixa></div>}
+    {erroRecebida && <div data-faixa-chave="recebida-nao-conferida"><Faixa tom="atencao">Não foi possível conferir se esta nota já foi recebida antes ({erroRecebida}).</Faixa></div>}
     <div data-faixa-chave="achou">
       <Faixa tom="ok" acao={achadas === 1 && onReceber ? <Botao pequeno variante="primario" icone={mdiTrayArrowDown} onClick={onReceber}>Receber com a NF {chave.numero}</Botao> : undefined}>
         {nota}: {achadas === 1 ? 'esta é a entrega dele na fila' : `${achadas} entregas dele na fila; escolha a que chegou`}. O número da NF já vai preenchido na janela de receber.
       </Faixa>
     </div>
+    </>
   );
 }
 

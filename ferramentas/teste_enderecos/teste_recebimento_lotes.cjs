@@ -237,7 +237,7 @@ async function buscar(page, texto) {
     await buscar(page, CHAVE_SEM);
     await page.waitForSelector('[data-faixa-chave="nenhuma"]', { timeout: 15000 }).catch(() => {});
     const f4b = await textoDe(page, '[data-faixa-chave]');
-    confere('F4: nota de fornecedor sem CNPJ no cadastro: faixa vermelha com o caminho, nenhuma linha', /Nenhuma entrega na fila do fornecedor da NF-e 777/.test(f4b) && /pode estar sem o CNPJ/.test(f4b) && !(await linhas(page)).length
+    confere('F4: nota de fornecedor sem CNPJ no cadastro: faixa vermelha com o caminho, nenhuma linha', /Nenhuma entrega na fila do fornecedor da NF-e 777/.test(f4b) && /não está no cadastro de fornecedores do Compras \(ou o cadastro está sem o CNPJ\)/.test(f4b) && !(await linhas(page)).length
       && await page.evaluate(() => !!document.querySelector('[data-faixa-chave="nenhuma"] .acn-faixa.tom-erro')), f4b);
     const errada = CHAVE_X.slice(0, 43) + String((Number(CHAVE_X[43]) + 1) % 10);
     await buscar(page, errada);
