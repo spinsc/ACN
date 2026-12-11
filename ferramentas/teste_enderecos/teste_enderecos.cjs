@@ -326,7 +326,7 @@ const FASE4 = [
   { id: 'serralheria', menu: 'Serralheria', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },
   { id: 'chicotes', menu: 'Chicotes', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },
   { id: 'laboratorio', menu: 'Laboratório', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },
-  { id: 'engenharia', menu: 'Engenharia', rotulos: { analise: 'Análise', desenvolvimento: 'Desenvolvimento', estruturas: 'Estruturas', horas: 'Horas/Tarefas' } },
+  { id: 'engenharia', menu: 'Engenharia', rotulos: { quadro: 'Quadro', analise: 'Análise', desenvolvimento: 'Desenvolvimento', estruturas: 'Estruturas', horas: 'Horas/Tarefas' } },
   { id: 'financeiro', menu: 'Financeiro', rotulos: { pendencias: 'Pendências', contas_a_pagar: 'Contas a pagar', pagamentos: 'Pagamentos de terceiros', centros: 'Centros de custo', conciliacao: 'Conciliação bancária', kanban: 'Tarefas', custoop: 'Custo por OP', entrada: 'Notas de entrada', demandas: 'Demandas' } },
   { id: 'marketing', menu: 'Marketing', rotulos: { opls: 'OPs Liberadas para Divulgação', pedidos: 'Pedidos de Registro' } },
   // Telecom (03/12/2026): a tela abre na Visão geral e não abre mais sozinha na separação; a aba Instalação é a produção do Rádio em adaptação

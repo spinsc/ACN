@@ -15,6 +15,7 @@ import AgendaWidget from './AgendaWidget';
 import DesenvolvimentoPecasTab, { criarDemandaDesenvolvimento } from './DesenvolvimentoPecasTab';
 import ConfigEstruturaTela from './ConfigEstruturaTela';
 import HorasTarefasTab from './HorasTarefasTab';
+import EngenhariaQuadroTela from './EngenhariaQuadroTela';   // 11/12/2026: aba Quadro (tudo o que a Engenharia tem para fazer, pedido da Engenharia)
 import { horasUteis } from './utils/horasUteis';
 import { BotaoPausar, BadgeForaExpediente, pausarOpl, retomarOpl } from './PausaWidget';
 import { logChange, useUnreadMap } from './AuditSystem';
@@ -37,7 +38,7 @@ import type { DiferencaDeMaterial } from './CalculoDaEstrutura';
 import {
   mdiRulerSquareCompass, mdiCogOutline, mdiPuzzleOutline, mdiTimerOutline, mdiTrayArrowUp, mdiWrenchOutline, mdiCheckCircleOutline, mdiClockAlertOutline,
   mdiPauseCircleOutline, mdiEyeOutline, mdiNoteTextOutline, mdiPowerPlugOutline, mdiArrowULeftTop, mdiLinkVariant, mdiPlayOutline, mdiClipboardTextOutline,
-  mdiChevronUp, mdiChevronDown, mdiCarOutline, mdiAlertOutline, mdiTagOutline,
+  mdiChevronUp, mdiChevronDown, mdiCarOutline, mdiAlertOutline, mdiTagOutline, mdiViewColumnOutline,
 } from '@mdi/js';
 import type { Opl } from './OpTipo';
 
@@ -589,13 +590,21 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
           pessoa vê as do seu setor) — o quadro daqui saiu a pedido. */}
       {/* SELETOR DE SUB-ABAS */}
       <Abas className="acn-eng-abas" ativa={abaEng} onChange={trocarAba} itens={[
+        { id: 'quadro', rotulo: 'Quadro', icone: mdiViewColumnOutline },
         { id: 'analise', rotulo: 'Análise', icone: mdiRulerSquareCompass },
         { id: 'desenvolvimento', rotulo: 'Desenvolvimento', icone: mdiCogOutline, contagem: pedidosAbertos! > 0 ? pedidosAbertos! : undefined },
         { id: 'estruturas', rotulo: 'Estruturas', icone: mdiPuzzleOutline },
         { id: 'horas', rotulo: 'Horas/Tarefas', icone: mdiTimerOutline },
       ]} />
 
-      {abaEng === 'desenvolvimento' ? (
+      {abaEng === 'quadro' ? (
+        <div className="acn-eng-sub">
+          {/* A OP só anda pela aba Análise: arrastar a OP abre lá a janela de iniciar a análise ou a de liberar a BOM (a OP lida aqui com todas as colunas, `opls`) */}
+          <EngenhariaQuadroTela currentUser={currentUser}
+            aoIniciarAnaliseOp={(o) => { const cheia = opls.find(x => x.id === o.id); setAbaEng('analise'); if (cheia) abrirIniciarEng(cheia); }}
+            aoLiberarBomOp={(o) => { const cheia = opls.find(x => x.id === o.id); setAbaEng('analise'); if (cheia) abrirLiberarBom(cheia); }} />
+        </div>
+      ) : abaEng === 'desenvolvimento' ? (
         <div className="acn-eng-sub">
           <DesenvolvimentoPecasTab currentUser={currentUser} />
         </div>

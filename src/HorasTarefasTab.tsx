@@ -14,7 +14,9 @@ import { DEPTOS } from './RhDepartamentos';
 import { confirmar } from './Feedback';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import { ParticipantesPicker, ModalEditarParticipantes, ListaParticipantes, participantesDe, novosParticipantes, notificarParticipantes } from './Participantes';
-import { Faixa, MenuAcoes, Botao } from './Interface';
+import { Faixa, MenuAcoes, Botao, hojeISO as diaDeHoje } from './Interface';
+import { erroDoPrazoDaTarefa, dataBR as diaBRCurto } from './EngenhariaQuadro';
+import { gravarPrazoDaTarefa } from './EngenhariaQuadroDados';
 import { mdiLink } from '@mdi/js';
 import { LinkOpl } from './AcnTabShared';
 import { ModalAnexosTarefa, contarAnexosDasTarefas } from './TarefaAnexos';
@@ -47,7 +49,8 @@ function fmtDuracao(segundos: number) {
 // Iniciar e retomar gravam atualizado_em: a pausa automática só é gravada se a
 // tarefa não mudou desde que foi lida.
 // 7.x (23/10/2026): iniciar, retomar, pausar e concluir ignoravam o erro do banco e a tela seguia como se tivesse gravado; agora devolvem o motivo da falha ('' = gravou)
-async function iniciarTarefa(tarefa: Livre): Promise<string> {
+// 11/12/2026: exportadas para o quadro da Engenharia (EngenhariaQuadroAcoes.ts), que muda a situação ao arrastar o cartão com as mesmas gravações daqui.
+export async function iniciarTarefa(tarefa: Livre): Promise<string> {
   const agora = new Date().toISOString();
   const { data, error } = await supabase.from('engenharia_horas_tarefas').update({
     status: 'em_andamento', data_inicio: agora, atualizado_em: agora,
@@ -55,7 +58,7 @@ async function iniciarTarefa(tarefa: Livre): Promise<string> {
   return error ? error.message : ((data || []).length ? '' : 'o banco não atualizou a tarefa (ela pode ter sido excluída)');
 }
 
-async function retomarTarefa(tarefa: Livre): Promise<string> {
+export async function retomarTarefa(tarefa: Livre): Promise<string> {
   const pausas = [...(tarefa.pausas || [])];
   const ultima = pausas[pausas.length - 1];
   let acumulado = tarefa.tempo_pausado_segundos || 0;
@@ -151,13 +154,17 @@ function ModalNovaTarefa({ onClose, onCriado, currentUser }: { onClose: () => vo
   const [responsavel, setResponsavel] = useState(currentUser?.nome || '');
   const [opSelecionada, setOpSelecionada] = useState<Livre | null>(null);
   const [participantes, setParticipantes] = useState<Participante[]>([]);   // pedido do usuário em 07/10/2026: quem mais participa
+  const [prazo, setPrazo] = useState('');   // 11/12/2026: prazo opcional (quadro da Engenharia e Calendário)
   const [salvando, setSalvando] = useState(false);
 
   const criar = async () => {
     if (!titulo.trim()) { alert('Informe o título da tarefa.'); return; }
+    const erroPrazo = erroDoPrazoDaTarefa(prazo);
+    if (erroPrazo) { alert(erroPrazo); return; }
     setSalvando(true);
     const { data: criada, error } = await supabase.from('engenharia_horas_tarefas').insert([{
       participantes,
+      prazo: prazo || null,
       opl_id: opSelecionada?.id || null,
       numero_opl: opSelecionada?.opl || null,
       titulo: titulo.trim(),
@@ -190,6 +197,9 @@ function ModalNovaTarefa({ onClose, onCriado, currentUser }: { onClose: () => vo
           <ColaboradorSelect departamentos={DEPTOS.engenharia} value={responsavel} onChange={setResponsavel} incluirUsuariosDaAba="engenharia" placeholder="Selecione o responsável" />
         </div>
 
+        <label className="acn-label" htmlFor="acn-ht-prazo-nova">Prazo (opcional)</label>
+        <input id="acn-ht-prazo-nova" type="date" className="acn-input acn-ht-prazo" value={prazo} onChange={e => setPrazo(e.target.value)} />
+
         <label className="acn-label">Vincular a uma OP/OS (opcional)</label>
         <BuscaOplTarefa selecionada={opSelecionada} onSelecionar={setOpSelecionada} />
 
@@ -199,6 +209,36 @@ function ModalNovaTarefa({ onClose, onCriado, currentUser }: { onClose: () => vo
           <Botao className="acn-ht-bt acn-ht-b194" disabled={salvando} onClick={criar}>
             {salvando ? 'Criando...' : '✅ Criar Tarefa'}
           </Botao>
+          <Botao className="acn-ht-bt acn-ht-b136" onClick={onClose}>Cancelar</Botao>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Modal do prazo (11/12/2026) ──────────────────────────────────────────────
+// O prazo é opcional: só serve para o quadro da Engenharia e o Calendário mostrarem a tarefa no dia certo. A gravação confere a linha devolvida.
+function ModalPrazo({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose: () => void; onSalvo: () => void }) {
+  const [prazo, setPrazo] = useState<string>(String(tarefa.prazo || '').slice(0, 10));
+  const [salvando, setSalvando] = useState(false);
+  const salvar = async (valor: string) => {
+    const erro = erroDoPrazoDaTarefa(valor);
+    if (erro) { alert(erro); return; }
+    setSalvando(true);
+    const falha = await gravarPrazoDaTarefa(String(tarefa.id), valor || null);
+    setSalvando(false);
+    if (falha) { alert('Não foi possível gravar o prazo: ' + falha + '.'); return; }
+    onSalvo();
+  };
+  return (
+    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal-box acn-ht-c223">
+        <div className="modal-title">📅 Prazo da tarefa — {tarefa.titulo}</div>
+        <label className="acn-label" htmlFor="acn-ht-prazo-edit">Prazo</label>
+        <input id="acn-ht-prazo-edit" type="date" className="acn-input acn-ht-prazo" value={prazo} onChange={e => setPrazo(e.target.value)} autoFocus />
+        <div className="acn-ht-c229">
+          <Botao className="acn-ht-bt acn-ht-b230" disabled={salvando || !prazo} onClick={() => salvar(prazo)}>{salvando ? 'Salvando...' : 'Salvar prazo'}</Botao>
+          {tarefa.prazo && <Botao className="acn-ht-bt acn-ht-b132" disabled={salvando} onClick={() => salvar('')}>Tirar o prazo</Botao>}
           <Botao className="acn-ht-bt acn-ht-b136" onClick={onClose}>Cancelar</Botao>
         </div>
       </div>
@@ -289,6 +329,7 @@ function LinhaTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHo
   const [modalOpl, setModalOpl] = useState(false);
   const [modalAnexos, setModalAnexos] = useState(false);
   const [modalParticipantes, setModalParticipantes] = useState(false);
+  const [modalPrazo, setModalPrazo] = useState(false);
   const ocupado = useRef(false);   // 7.x: clique duplo repetia a gravação
   const temObs = !!String(tarefa.observacoes || '').trim();
   // contagem vem da lista (uma consulta para todas as tarefas, não uma por linha)
@@ -372,6 +413,11 @@ function LinhaTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHo
           {participantesDe(tarefa).length > 0 && (
             <div className="acn-ht-c365"><ListaParticipantes item={tarefa} usuario={currentUser} /></div>
           )}
+          {tarefa.prazo && (
+            <div className={'acn-ht-c365' + (tarefa.status !== 'concluida' && String(tarefa.prazo).slice(0, 10) < diaDeHoje() ? ' acn-txt-erro' : '')} data-teste="prazo-tarefa">
+              📅 Prazo {diaBRCurto(tarefa.prazo)}{tarefa.status !== 'concluida' && String(tarefa.prazo).slice(0, 10) < diaDeHoje() ? ' · atrasada' : ''}
+            </div>
+          )}
           {tarefa.numero_opl && (
             <div className="acn-ht-c365">
               🔗 <LinkOpl opl={tarefa.numero_opl} currentUser={currentUser} color="#94a3b8" discreto />
@@ -415,6 +461,7 @@ function LinhaTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHo
               { rotulo: temObs ? '📝 Ver observações' : '📝 Adicionar observação', onClick: () => setModalObs(true) },
               { rotulo: `📋 ${verLog ? 'Ocultar' : 'Ver'} pausas (${(tarefa.pausas || []).length})`, onClick: () => setVerLog(v => !v), oculto: !(tarefa.pausas || []).length },
               { rotulo: '✏️ Editar descrição', onClick: () => setEditTitulo(tarefa.titulo || ''), oculto: tarefa.status === 'concluida' },
+              { rotulo: tarefa.prazo ? '📅 Mudar o prazo' : '📅 Definir prazo', onClick: () => setModalPrazo(true), oculto: tarefa.status === 'concluida' },
               { rotulo: tarefa.numero_opl ? '🔗 Trocar OP vinculada' : '🔗 Vincular a uma OP', onClick: () => setModalOpl(true) },
               // tarefa concluída também anexa: desenho e foto do resultado
               // costumam aparecer depois que ela fecha (24/09/2026)
@@ -435,6 +482,11 @@ function LinhaTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHo
             ))}
           </td>
         </tr>
+      )}
+      {modalPrazo && createPortal(
+        <ModalPrazo tarefa={tarefa} onClose={() => setModalPrazo(false)}
+          onSalvo={() => { setModalPrazo(false); onAtualizado(); }} />,
+        document.body,
       )}
       {modalOpl && createPortal(
         <ModalVincularOpl tarefa={tarefa} onClose={() => setModalOpl(false)}

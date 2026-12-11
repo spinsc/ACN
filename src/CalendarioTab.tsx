@@ -44,6 +44,12 @@ const FAMILIA_POR_FONTE: Record<string, string> = {
   contrato_vigencia: 'marca',   // fim da vigência de uma ata ou contrato das licitações (L2, 30/11/2026)
   contrato_entrega: 'atencao',   // data limite de entrega de um empenho da ata ou do contrato (L3b, 30/11/2026); o aviso de prazo mora no painel Avisos
 };
+// 11/12/2026 (pedido da Engenharia: "o Calendário filtra as datas das etapas e dos processos da Engenharia"): a demanda geral e a etapa de demanda enviadas à Engenharia entram no filtro
+// "Engenharia" (antes caíam em "Geral"). O setor da demanda vem no texto que o banco monta ("Demanda · Engenharia · Pendente", "Etapa de demanda · Engenharia"), então não foi preciso mudar a função do banco.
+function setorDaDemanda(fonte: string, detalhe: unknown): string | null {
+  if (fonte !== 'demanda_avulsa' && fonte !== 'demanda_etapa') return null;
+  return /^(Demanda|Etapa de demanda) · Engenharia(\s|$|·)/.test(String(detalhe || '')) ? 'engenharia' : null;
+}
 const SETOR_POR_FONTE: Record<string, string> = {
   crm_retorno: 'comercial', telecom_retorno: 'comercial', crm_limite: 'comercial', op_entrega: 'comercial', licitacao: 'licitacoes', contrato_vigencia: 'licitacoes', contrato_entrega: 'licitacoes', tarefa_engenharia: 'engenharia', desenvolvimento_etapa: 'engenharia', sac_prazo: 'sac', sac_chegada_veiculo: 'sac',
 };   // as demais (demanda, compra, chegada de carro, vistoria, financeiro, manutenção) entram em "Geral"
@@ -342,7 +348,7 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
     const hoje = hojeStr();
     linhas.forEach((r) => {
       const tipo = r.fonte;
-      const setorDoEvento = tipo === 'compromisso' ? (r.extra?.setor || 'geral') : (SETOR_POR_FONTE[tipo] || 'geral');
+      const setorDoEvento = tipo === 'compromisso' ? (r.extra?.setor || 'geral') : (SETOR_POR_FONTE[tipo] || setorDaDemanda(tipo, r.detalhe) || 'geral');
       if (setorFiltro !== 'todos' && setorDoEvento !== setorFiltro) return;
       const hora = r.hora ? String(r.hora).slice(0, 5) : null;
       const sit = situacaoDoPrazo(r.dia, hoje, !!r.alerta, !!r.concluido);

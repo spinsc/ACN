@@ -2666,6 +2666,7 @@ export type Database = {
       }
       engenharia_horas_tarefas: {
         Row: {
+          prazo: string | null
           atualizado_em: string
           criado_em: string
           criado_por: string | null
@@ -2688,6 +2689,7 @@ export type Database = {
           titulo: string
         }
         Insert: {
+          prazo?: string | null
           atualizado_em?: string
           criado_em?: string
           criado_por?: string | null
@@ -2710,6 +2712,7 @@ export type Database = {
           titulo: string
         }
         Update: {
+          prazo?: string | null
           atualizado_em?: string
           criado_em?: string
           criado_por?: string | null

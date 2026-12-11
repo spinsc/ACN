@@ -1,0 +1,43 @@
+/* Quadro da Engenharia (aba Engenharia › Quadro, 11/12/2026). As colunas, os cartões e a Agenda vêm das classes acn-terc-* (terceiros.css); aqui só o que é deste quadro.
+   Só cores e medidas do design system (--acn-*), então o modo escuro vem junto. Alerta é vermelho (--acn-bad), atenção é âmbar (--acn-warn). */
+
+.acn-eq-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* Os números do alto: clicáveis, cada um liga o filtro de foco. */
+.acn-eq-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; }
+html body .acn-eq-num:not(#acn) { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; text-align: left; white-space: normal; height: auto;
+  background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r2); color: var(--acn-ink); cursor: pointer; font: inherit; }
+html body .acn-eq-num:not(#acn):hover { border-color: var(--acn-ink); }
+html body .acn-eq-num.ativo:not(#acn) { border-color: var(--acn-brand); box-shadow: 0 0 0 2px var(--acn-brand-soft); }
+.acn-eq-num strong { font-size: 22px; line-height: 1.1; }
+.acn-eq-num span { font-size: 12px; color: var(--acn-muted); }
+html body .acn-eq-num.erro:not(#acn) { border-color: var(--acn-bad); background: var(--acn-bad-soft); }
+.acn-eq-num.erro strong { color: var(--acn-bad); }
+html body .acn-eq-num.atencao:not(#acn) { border-color: var(--acn-warn); }
+
+.acn-eq-dica { margin: 0; }
+
+/* O cartão: a borda vermelha diz que alguém precisa agir (atrasado ou vence hoje). */
+.acn-eq-card.critico { box-shadow: 0 0 0 1px var(--acn-bad); border-color: var(--acn-bad); }
+.acn-eq-card-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.acn-eq-titulo { font-size: 13px; color: var(--acn-ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.acn-eq-detalhe { font-size: 12px; color: var(--acn-muted); overflow-wrap: anywhere; }
+.acn-eq-pausa { font-size: 12px; color: var(--acn-warn); overflow-wrap: anywhere; }
+html body .acn-eq-card .acn-terc-card-selos .acn-selo:not(#acn), html body .acn-eq-card .acn-eq-card-topo .acn-selo:not(#acn), html body .acn-eq-card .acn-tag:not(#acn) { white-space: normal; overflow-wrap: anywhere; max-width: 100%; height: auto; line-height: 1.3; }
+
+/* A Agenda: cada item no dia do prazo; o vermelho é o atrasado ou o que vence hoje. */
+.acn-eq-visita.atrasada { border-color: var(--acn-bad); background: var(--acn-bad-soft); }
+.acn-eq-visita.pausada { opacity: .8; border-style: dashed; }
+.acn-eq-agenda .acn-terc-ag-cel.passado:not(.vazia), .acn-eq-agenda .acn-terc-ag-mdia.passado:not(.vazia) { background: var(--acn-surface-2); }
+
+/* A janela de iniciar a etapa. */
+html body .modal-box.acn-eq-modal:not(#acn) { width: min(520px, 95vw); max-width: 520px; }
+.acn-eq-modal-campos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 8px 0; }
+.acn-eq-modal-botoes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+
+/* Telas estreitas: as quatro colunas rolam de lado e cada uma cabe quase inteira. */
+@media (max-width: 720px) {
+  html body .acn-eq-num:not(#acn) { padding: 8px 10px; }
+  .acn-eq-num strong { font-size: 18px; }
+  html body .acn-eq-quadro.acn-terc-quadro:not(#acn) { grid-template-columns: repeat(4, 86vw); }
+}
