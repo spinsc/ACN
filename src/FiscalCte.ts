@@ -1,5 +1,6 @@
 // Regras PURAS do conhecimento de frete (CT-e) que chega (08/12/2026, "o que o sistema ainda não guarda... vamos desenvolver"; MODULO_FISCAL/PLANO_ENTRADA_DE_NOTAS.md, seção 7).
-// Só GUARDA e CONFERE: não cria conta a pagar nem compara com o frete cotado (fases seguintes). Sem importar nada, para o teste carregar direto no Node.
+// Só GUARDA e CONFERE: não compara com o frete cotado. Sem importar nada, para o teste carregar direto no Node.
+// P4 das contas a pagar (11/12/2026): o frete PAGO POR NÓS vira título sozinho no banco (um por duplicata do XML; sem duplicata, um título "a confirmar"), por isso as parcelas vão junto.
 // A empresa vem do próprio documento: quem PAGA o frete (tomador) se for nosso; senão o nosso CNPJ que aparecer como parte (frete pago pelo outro lado).
 
 export type EmpresaDoCte = { cnpj: string; codigo: string };
@@ -8,6 +9,8 @@ export type CteLido = {
   emitCnpj: string; emitNome: string; emitUf: string; tomadorDoc: string; tomadorNome: string; tomadorPapel: string; remDoc: string; remNome: string; destDoc: string; destNome: string;
   partes: string[]; origem: string; destino: string; valorPrestacao: number | null; valorReceber: number | null; valorICMS: number | null; valorCarga: number | null;
   nfeChaves: string[]; observacao: string; autorizada: boolean | null; cStat: string;
+  /** P4: as duplicatas do XML (opcional: o CT-e lido antes da P4 e o registrado só pelo PDF não as têm). */
+  parcelas?: { numero: string; vencimento: string; valor: number | null }[];
 };
 export type AchadoDoCte = { regra: string; nivel: 'bloqueia' | 'alerta'; texto: string };
 
@@ -80,6 +83,8 @@ export function registroDoCte(c: CteLido, empresas: EmpresaDoCte[], achados: Ach
     autorizada: c.autorizada, cstat: c.cStat || null, observacao: c.observacao || null, arquivo: c.arquivo || null,
     bloqueios: achados.filter(x => x.nivel === 'bloqueia').length, alertas: achados.filter(x => x.nivel === 'alerta').length, regras: [...new Set(achados.map(x => x.regra))],
     valores: { valor_prestacao: nulo(c.valorPrestacao), valor_receber: nulo(c.valorReceber), valor_icms: nulo(c.valorICMS), valor_carga: nulo(c.valorCarga) },
+    // P4: só a duplicata com valor; o banco numera pela ordem e ignora o vencimento que não for um dia válido
+    parcelas: (c.parcelas || []).filter(p => p.valor != null && p.valor > 0).map(p => ({ numero: p.numero || null, vencimento: diaDe(p.vencimento) || null, valor: p.valor })),
     xml,
   };
 }

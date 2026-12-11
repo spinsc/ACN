@@ -1,4 +1,4 @@
-// Planta defeitos de propósito, um de cada vez, e confere que o teste das regras das contas a pagar (P1 e P2, 10/12/2026) os pega (rode da raiz: node ferramentas/teste_fiscal/plantar_defeitos_contas_a_pagar.cjs).
+// Planta defeitos de propósito, um de cada vez, e confere que o teste das regras das contas a pagar (P1 e P2, 10/12/2026; P4, 11/12/2026) os pega (rode da raiz: node ferramentas/teste_fiscal/plantar_defeitos_contas_a_pagar.cjs).
 // Cada defeito diz o nome, o trecho que existe e o trecho estragado. O arquivo é sempre restaurado no fim, mesmo se algo falhar.
 const fs = require('fs'); const { spawnSync } = require('child_process');
 const R = 'src/ContasAPagar.ts';
@@ -44,7 +44,7 @@ const defeitos = [
   ['no mesmo dia o menor valor vem primeiro', '|| b.valor - a.valor ||', '|| a.valor - b.valor ||'],
   ['os cancelados vêm primeiro', "if (a.situacao !== b.situacao) return ORDEM_DA_SITUACAO[a.situacao] - ORDEM_DA_SITUACAO[b.situacao];", "if (a.situacao !== b.situacao) return ORDEM_DA_SITUACAO[b.situacao] - ORDEM_DA_SITUACAO[a.situacao];"],
   // ── o que a pessoa pode fazer ──
-  ['divide a parcela que veio da nota', "t.situacao === 'aberto' && t.origem === 'nota_sem_parcela'", "t.situacao === 'aberto'"],
+  ['divide a parcela que veio da nota', "t.situacao === 'aberto' && (t.origem === 'nota_sem_parcela' || t.origem === 'cte_sem_parcela')", "t.situacao === 'aberto'"],
   ['reabre o que o sistema cancelou', "t.situacao === 'cancelado' && t.cancelado_origem === 'pessoa'", "t.situacao === 'cancelado'"],
   ['mudar o vencimento da nota sem motivo', 'export const vencimentoPedeMotivo = (t: Titulo): boolean => !t.vencimento_a_confirmar;', 'export const vencimentoPedeMotivo = (t: Titulo): boolean => false;'],
   ['o mesmo dia passa', "if (!t.vencimento_a_confirmar && novo === t.vencimento) return 'O vencimento já é este dia. Nada mudou.';", ''],
@@ -63,9 +63,9 @@ const defeitos = [
   ['título que mudou não pede reler', "export const CODIGOS_QUE_PEDEM_RELER = ['CP003', 'CP004', ", "export const CODIGOS_QUE_PEDEM_RELER = ['CP003', "],
   ['todo erro pede reler', "CODIGOS_QUE_PEDEM_RELER.includes(String(code || ''))", 'true'],
   // ── textos ──
-  ['a série some do nome da nota', "${t.nota_serie != null ? `/${t.nota_serie}` : ''}", ''],
+  ['a série some do nome da nota', "string => `NF ${t.nota_numero ?? '—'}${t.nota_serie != null ? `/${t.nota_serie}` : ''}`;", "string => `NF ${t.nota_numero ?? '—'}`;"],
   ['a parcela da divisão não diz "dividida"', 'parcela ${t.parcela_n}${de} (dividida)', 'parcela ${t.parcela_n}${de}'],
-  ['o cancelamento do sistema diz "pessoa"', "t.cancelado_origem === 'pessoa' ? 'Cancelado por uma pessoa' : 'Cancelado pelo sistema, por causa da nota'", "'Cancelado por uma pessoa'"],
+  ['o cancelamento do sistema diz "pessoa"', "  const quem = t.cancelado_origem === 'pessoa'\n", "  const quem = true\n"],
   ['tipo nulo some', "(tipo ? ROTULO_DO_TIPO_DA_NOTA[tipo] || tipo : 'tipo ainda não confirmado')", "(tipo ? ROTULO_DO_TIPO_DA_NOTA[tipo] || tipo : '')"],
   // ═══ P2 ═══
   ['o pago fica como aberto na leitura', "b.situacao === 'pago' ? 'pago' : 'aberto'", "'aberto'"],
@@ -90,7 +90,7 @@ const defeitos = [
   ['programa para ontem', 'diaDoPagamento < hoje ||', ''],
   ['aceita conta de outra empresa', "  if (c.empresa !== t.empresa) return", "  if (false) return"],
   ['aceita conta desativada', "if (!c || !c.ativo) return 'Escolha uma conta bancária ativa.';", "if (!c) return 'Escolha uma conta bancária ativa.';"],
-  ['cancela o programado', "export const podeCancelar = (t: Titulo): boolean => t.situacao === 'aberto' && !t.programado_para;", "export const podeCancelar = (t: Titulo): boolean => t.situacao === 'aberto';"],
+  ['cancela o programado', "export const podeCancelar = (t: Titulo): boolean => t.situacao === 'aberto' && !t.programado_para && ", "export const podeCancelar = (t: Titulo): boolean => t.situacao === 'aberto' && "],
   ['desprogramar do aprovado sem motivo', 'export const desprogramarPedeMotivo = (t: Titulo): boolean => !!t.aprovado_em;', 'export const desprogramarPedeMotivo = (t: Titulo): boolean => false;'],
   ['o gerente desaprova acima da alçada', '(p.gerente && p.limite != null && t.valor <= p.limite)', 'p.gerente'],
   ['qualquer um libera a trava', "export const podeLiberar = (t: Titulo, p: PoderNasContas | null | undefined): boolean => t.situacao === 'aberto' && t.travado && ehGerenteOuAdmin(p);", "export const podeLiberar = (t: Titulo, p: PoderNasContas | null | undefined): boolean => t.situacao === 'aberto' && t.travado;"],
@@ -109,6 +109,24 @@ const defeitos = [
   ['alçada aceita perfil vazio', "  if (!perfisDoTexto(perfisTexto).length) return 'Escolha ao menos um perfil que aprova até esse valor.';\n", ''],
   ['alçada sem motivo', "  return erroDoMotivo(motivo, 'mudar a alçada');", "  return '';"],
   ['alçada com histórico ruim vale', '    if (id == null || v == null) return null;', '    if (id == null || v == null) continue;'],
+  // ── P4 (11/12/2026): pedido de terceiro, conhecimento de frete e verba de viagem ──
+  ['origem nova recusada na leitura', "'cte_sem_parcela', 'cte_dividida', 'viagem_verba'];", "'cte_sem_parcela', 'cte_dividida'];"],
+  ['cancelado pela viagem lido como nulo', "['pessoa', 'nota', 'troca', 'cte', 'viagem'];", "['pessoa', 'nota', 'troca', 'cte'];"],
+  ['CT-e dividido vira nota', "if (o === 'cte_parcela' || o === 'cte_sem_parcela' || o === 'cte_dividida') return 'cte';", "if (o === 'cte_parcela' || o === 'cte_sem_parcela') return 'cte';"],
+  ['verba de viagem vira nota', "  if (o === 'viagem_verba') return 'viagem';\n", ''],
+  ['o filtro de origem é ignorado', "&& (!f.origem || f.origem === 'todas' || familiaDaOrigem(t.origem) === f.origem)", ''],
+  ['a busca não acha o pedido de terceiro', "t.pedido_terceiro?.numero || '', t.pedido_terceiro?.nota_fiscal", "'', t.pedido_terceiro?.nota_fiscal"],
+  ['a busca não acha a viagem', "    t.viagem?.titulo || ''].join(' '));", "    ''].join(' '));"],
+  ['o CT-e sem parcela não se divide', "(t.origem === 'nota_sem_parcela' || t.origem === 'cte_sem_parcela')", "t.origem === 'nota_sem_parcela'"],
+  ['a verba se cancela à mão', "!t.programado_para && t.origem !== 'viagem_verba';", '!t.programado_para;'],
+  ['o pedido de terceiro reabre pelas contas', "t.cancelado_origem === 'pessoa' && t.origem !== 'terceiro';", "t.cancelado_origem === 'pessoa';"],
+  ['o cancelamento pelo CT-e fala da nota', "t.cancelado_origem === 'cte' || fam === 'cte' ? 'do conhecimento de frete' : 'da nota'", "'da nota'"],
+  ['o valor do CT-e não é lido', 'valor_prestacao: numero(v.valor_prestacao)', 'valor_prestacao: null'],
+  ['serviço que não presta entra na lista', 'servicos: Array.isArray(v.servicos) ? v.servicos.filter(ehObjeto).map(', 'servicos: Array.isArray(v.servicos) ? v.servicos.map('],
+  ['a viagem sem id é lida', 'if (!ehObjeto(v) || !texto(v.id)) return null;\n  return { id: String(v.id), titulo:', 'if (!ehObjeto(v)) return null;\n  return { id: String(v.id), titulo:'],
+  ['o CT-e sem parcela diz "parcela 1"', "  if (t.origem === 'cte_sem_parcela') return 'CT-e sem parcela no XML';\n", ''],
+  ['o nome do CT-e sai como nota', "  if (fam === 'cte') return `CT-e ", "  if (fam === 'xx') return `CT-e "],
+  ['a verba não explica por que não se cancela', "(t.origem === 'viagem_verba' ? 'O título da verba", "(t.origem === 'xx' ? 'O título da verba"],
 ];
 let pegos = 0, total = 0;
 const orig = fs.readFileSync(R, 'utf8');

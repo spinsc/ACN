@@ -445,7 +445,9 @@
       "frota_veiculos",
       "frota_manutencoes"
     ],
-    "funcoes": [],
+    "funcoes": [
+      "viagem_titulos_da_verba"
+    ],
     "retornos": {},
     "jsonComoAny": true
   },

@@ -1,4 +1,4 @@
-// Teste de NAVEGADOR da aba "Contas a pagar" do Financeiro (P1, P2 e P3a, 10/12/2026). TODA gravação é abortada ou respondida pelo próprio teste (padrão do projeto): só se confere o que SERIA gravado.
+// Teste de NAVEGADOR da aba "Contas a pagar" do Financeiro (P1, P2 e P3a, 10/12/2026; P3b e P4, 11/12/2026). TODA gravação é abortada ou respondida pelo próprio teste (padrão do projeto): só se confere o que SERIA gravado.
 // Os títulos, as notas e os fornecedores são INVENTADOS (a leitura vem de um servidor de mentira). Como rodar: ver LEIA-ME.md ao lado (servidor de desenvolvimento DESTA pasta de pé, BASE,
 // NODE_PATH com puppeteer-core). FOTOS=<pasta> guarda as fotos.
 const path = require('path');
@@ -49,6 +49,19 @@ const P2 = [
   tit(progr({ id: 'id-15', numero: 'TP-90015', chave: 'K15', vencimento: '2026-12-08', valor: 450, situacao: 'pago', programado_para: '2026-12-08', aprovado_em: '2026-12-08T10:00:00Z',
     pago_em: '2026-12-08', pago_conta_id: 'C-ACN1', pago_conta: 'BB ACN', valor_pago: 455.5, juros: 5.5, comprovante: 'privado:contas-a-pagar/id-15/comprovante.pdf',
     comprovante_nome: 'comprovante-banco.pdf', baixa_em: '2026-12-08T15:00:00Z', baixa_por: 'Pessoa do Financeiro' })),
+];
+// ── P4 (11/12/2026): o que é pago fora das notas: pedido de terceiro, conhecimento de frete e verba de viagem (tudo inventado) ──
+const P4 = [
+  tit({ id: 'id-40', numero: 'TP-90040', chave: 'terceiro:pg-1', origem: 'terceiro', credor_nome: 'PLOTAGEM INVENTADA', nota_numero: null, nota_serie: null, vencimento: '2026-12-22', valor: 640,
+    descricao: 'Pagamento de terceiro PT-00012 · NF 77', tipo_nota: null,
+    pedido_terceiro: { id: 'pg-1', numero: 'PT-00012', status: 'aceito', nota_fiscal: '77', forma: 'pix', tipo: 'servico', dados_pagamento: 'chave pix inventada', solicitante: 'PESSOA INVENTADA', documento: '12345678000190',
+      servicos: [{ numero: 'TS-00901', tipo: 'Plotagem', ligacao_tipo: 'op', ligacao_rotulo: 'A9999.2612/01', valor: 640 }], observacao: null } }),
+  tit({ id: 'id-41', numero: 'TP-90041', chave: '4'.repeat(44), origem: 'cte_sem_parcela', parcela_n: 0, parcela_numero: null, credor_nome: 'TRANSPORTADORA INVENTADA', nota_numero: 3321, nota_serie: 1,
+    vencimento: '2026-12-24', vencimento_a_confirmar: true, valor: 235.61, tipo_nota: null,
+    cte: { chave: '4'.repeat(44), numero: 3321, origem: 'BIGUACU/SC', destino: 'PALHOCA/SC', remetente: 'REMETENTE INVENTADO', destinatario: 'ACN', tomador: 'ACN', notas: ['5'.repeat(44)], so_pdf: false, valor_prestacao: 235.61, valor_receber: 235.61 } }),
+  tit({ id: 'id-42', numero: 'TP-90042', chave: 'viagem:vg-1', origem: 'viagem_verba', credor_nome: 'EQUIPE INVENTADA', credor_doc: null, nota_numero: null, nota_serie: null, vencimento: '2026-12-23', valor: 800,
+    descricao: 'Verba da viagem «Instalação inventada»', tipo_nota: null,
+    viagem: { id: 'vg-1', titulo: 'Instalação inventada', data_saida: '2026-12-23', status: 'provisionamento', verba_total: 800, verba_liberada_valor: 800, verba_liberada_por: 'PESSOA INVENTADA' } }),
 ];
 const conta = (id, empresa, apelido, ativo = true) => ({ id, empresa, apelido, banco_codigo: '000', banco_nome: 'BANCO INVENTADO', agencia: '1', conta: '1', tipo: 'corrente', chave_pix: null, observacao: null, ativo });
 const CONTAS = [conta('C-ACN1', 'ACN', 'BB ACN'), conta('C-ACN2', 'ACN', 'Sicredi ACN'), conta('C-DET', 'DETECH', 'Sicredi DETECH'), conta('C-OFF', 'ACN', 'Conta antiga', false)];
@@ -316,7 +329,7 @@ const abrirAba = async (page, consulta = '') => {
     // ═══ S9: conferir com as notas ═══
     antes = gravacoes.length;
     await chip(page, 'Conferir com as notas'); await responderPergunta(page, null); await espera(800);
-    confere('S9: "Conferir com as notas" pergunta antes e diz o resultado', gravadas(gravacoes, antes, 'financeiro_titulos_refazer').length === 1 && /208 nota\(s\) conferida\(s\): os títulos já estavam de acordo com as notas/.test(await texto(page)), (await texto(page)).slice(0, 300));
+    confere('S9: "Conferir com as notas" pergunta antes e diz o resultado', gravadas(gravacoes, antes, 'financeiro_titulos_refazer').length === 1 && /208 nota\(s\), 0 conhecimento\(s\) de frete e 0 verba\(s\) de viagem conferidos: os títulos já estavam de acordo/.test(await texto(page)), (await texto(page)).slice(0, 300));
 
     // ═══ S10: leitura que falha não vira "nenhum título" ═══
     modoLeitura = 'erro';
@@ -699,6 +712,65 @@ const abrirAba = async (page, consulta = '') => {
     await page.setViewport({ width: 1500, height: 900 });
     extras = []; poder = null;
     }
+
+    // ═══ S33: P4: a origem de cada título e o filtro "Origem" ═══
+    extras = P4; poder = ADM;
+    await abrirAba(page, '?origem=terceiro');
+    confere('S33: ?origem=terceiro mostra só o pedido de terceiro', JSON.stringify(await titulosNaTela(page)) === JSON.stringify(['TP-90040']), JSON.stringify(await titulosNaTela(page)));
+    const l40 = await page.evaluate(() => document.querySelector('tr[data-titulo="TP-90040"]')?.innerText.replace(/\s+/g, ' ') || '');
+    confere('S33: a linha diz de onde veio (selo Terceiro) e o documento é o pedido', /Terceiro/.test(l40) && /PT-00012/.test(l40), l40);
+    await abrirAba(page, '?origem=cte');
+    confere('S33: ?origem=cte mostra só o frete', JSON.stringify(await titulosNaTela(page)) === JSON.stringify(['TP-90041']), JSON.stringify(await titulosNaTela(page)));
+    const l41 = await page.evaluate(() => document.querySelector('tr[data-titulo="TP-90041"]')?.innerText.replace(/\s+/g, ' ') || '');
+    confere('S33: o frete diz "CT-e 3321/1" e que veio sem parcela no XML', /CT-e 3321\/1/.test(l41) && /CT-e sem parcela no XML/.test(l41) && /Frete/.test(l41), l41);
+    await abrirAba(page, '?origem=viagem');
+    confere('S33: ?origem=viagem mostra só a verba', JSON.stringify(await titulosNaTela(page)) === JSON.stringify(['TP-90042']), JSON.stringify(await titulosNaTela(page)));
+    await abrirAba(page, '?origem=xyz');
+    confere('S33: origem que não existe volta a "Todas" e sai do endereço', !/origem=/.test(await page.evaluate(() => location.hash)) && (await titulosNaTela(page)).includes('TP-90040'), await page.evaluate(() => location.hash));
+    await abrirAba(page, '?origem=nota');
+    confere('S33: "Notas de entrada" esconde os da P4', !(await titulosNaTela(page)).some(n => /TP-9004[012]/.test(n)) && (await titulosNaTela(page)).includes('TP-90001'), JSON.stringify(await titulosNaTela(page)));
+
+    // ═══ S34: P4: a janela do título de terceiro ═══
+    await abrirAba(page);
+    await abrirTitulo(page, 'TP-90040'); await page.waitForSelector('.acn-fcad-box [data-origem-do-titulo="terceiro"]', { timeout: 10000 }); await espera(500);
+    let jp = await janela(page);
+    confere('S34: a janela mostra o pedido de terceiro, a nota, os serviços e quem pediu', /PT-00012/.test(jp) && /NF 77|77/.test(jp) && /TS-00901/.test(jp) && /PESSOA INVENTADA/.test(jp), jp.slice(0, 500));
+    confere('S34: não mostra as linhas da nota de entrada (o título não veio de nota)', !(await page.evaluate(() => !!document.querySelector('.acn-fcad-box [data-origem-do-titulo="nota"]'))));
+    const antesCanc = gravacoes.length;
+    await botaoNaJanela(page, 'Cancelar o título');
+    await page.waitForSelector('.acn-dialogo', { timeout: 10000 }); await espera(300);
+    const perguntaCanc = await page.evaluate(() => document.querySelector('.acn-dialogo').innerText.replace(/\s+/g, ' '));
+    confere('S34: cancelar o título de terceiro avisa que DEVOLVE o pedido a quem pediu', /DEVOLVE o pedido PT-00012 a quem pediu/.test(perguntaCanc), perguntaCanc.slice(0, 300));
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-dialogo-btn')].find(x => x.classList.contains('secundario')); b && b.click(); }); await espera(400);
+    confere('S34: desistir da pergunta não grava', gravadas(gravacoes, antesCanc, 'financeiro_titulo_gravar').length === 0);
+    await botaoNaJanela(page, 'Abrir o quadro de pagamentos de terceiros'); await espera(1500);
+    confere('S34: "Abrir o quadro de pagamentos de terceiros" troca de aba pelo endereço', await page.evaluate(() => location.hash) === '#/financeiro/pagamentos' && !!(await page.$('.acn-terc-quadro, .acn-pgt')), await page.evaluate(() => location.hash));
+
+    // ═══ S35: P4: a janela do frete ═══
+    await abrirAba(page);
+    await abrirTitulo(page, 'TP-90041'); await page.waitForSelector('.acn-fcad-box [data-origem-do-titulo="cte"]', { timeout: 10000 }); await espera(500);
+    jp = await janela(page);
+    confere('S35: a janela do frete mostra o trajeto, o remetente e a nota transportada', /BIGUACU\/SC/.test(jp) && /PALHOCA\/SC/.test(jp) && /REMETENTE INVENTADO/.test(jp), jp.slice(0, 500));
+    confere('S35: o frete sem parcela no XML se divide como a nota', await existeBotao(page, 'Dividir em parcelas'));
+    await fecharJanelas(page);
+
+    // ═══ S36: P4: a janela da verba de viagem ═══
+    await abrirTitulo(page, 'TP-90042'); await page.waitForSelector('.acn-fcad-box [data-origem-do-titulo="viagem"]', { timeout: 10000 }); await espera(500);
+    jp = await janela(page);
+    confere('S36: a janela da verba mostra a viagem e leva a ela', /Instalação inventada/.test(jp) && await existeBotao(page, 'Abrir a viagem'), jp.slice(0, 400));
+    confere('S36: a verba não se cancela à mão, e a janela diz por quê', !(await existeBotao(page, 'Cancelar o título')) && /acompanha a viagem/.test(jp), jp.slice(0, 600));
+    await fecharJanelas(page);
+
+    // ═══ S37: P4: o endereço abre um título ═══
+    await abrirAba(page, '?titulo=TP-90040');
+    await page.waitForSelector('.acn-fcad-box [data-origem-do-titulo="terceiro"]', { timeout: 10000 }).catch(() => {});
+    confere('S37: ?titulo=TP-90040 abre a janela do título ao ler a lista', !!(await page.$('.acn-fcad-box [data-origem-do-titulo="terceiro"]')));
+    await fecharJanelas(page); await espera(400);
+    confere('S37: fechar a janela tira o título do endereço', !/titulo=/.test(await page.evaluate(() => location.hash)), await page.evaluate(() => location.hash));
+    await abrirAba(page, '?titulo=TP-99999');
+    confere('S37: título que não está na lista é avisado, sem abrir janela', /Não encontrei o título TP-99999/.test(await texto(page)) && !(await page.$('.acn-fcad-box')));
+    await foto(page, 's37-titulo-pelo-endereco');
+    extras = []; poder = null;
 
     // ═══ S11: telas estreitas ═══
     for (const [largura, altura] of [[1280, 900], [820, 1100], [390, 800]]) {

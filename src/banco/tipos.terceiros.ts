@@ -1986,6 +1986,8 @@ export type Database = {
       }
       terceiros_pagamentos: {
         Row: {
+          titulo_numero: string | null
+          titulo_id: string | null
           empresa: string | null
           atualizado_em: string
           atualizado_por: string | null
@@ -2019,6 +2021,8 @@ export type Database = {
           vencimento: string | null
         }
         Insert: {
+          titulo_numero?: string | null
+          titulo_id?: string | null
           empresa?: string | null
           atualizado_em?: string
           atualizado_por?: string | null
@@ -2052,6 +2056,8 @@ export type Database = {
           vencimento?: string | null
         }
         Update: {
+          titulo_numero?: string | null
+          titulo_id?: string | null
           empresa?: string | null
           atualizado_em?: string
           atualizado_por?: string | null

@@ -3,6 +3,10 @@
 // Colunas (decididas com o usuário em 02/12/2026): Solicitado → Em análise → Programado (com o dia) → Pago, mais Devolvido (com motivo). Cancelado só existe como registro (o pedido ainda não analisado,
 // cancelado por quem pediu) e não tem coluna: aparece só no filtro "Cancelados". Pago e Devolvido ficam no quadro por 30 dias; o resto fica na lista "Mostrar tudo".
 // Nota fiscal: opcional no pedido, e o cartão sem o ARQUIVO da nota leva o selo vermelho "Sem nota fiscal" (decidido em 02/12/2026; obrigar fica para quando o Financeiro pedir).
+// P4 das contas a pagar (11/12/2026, decisão do Matheus: "ao aceitar, vira título"): o quadro fica só com a TRIAGEM (Solicitado, Em análise, Devolvido). O Financeiro ACEITA o pedido
+// escolhendo a empresa que paga e nasce o título nas Contas a pagar; programar, aprovar pela alçada e pagar acontecem só lá, e as colunas "Nas contas a pagar", "Programado" e "Pago"
+// acompanham o título sozinhas (gatilho do banco). Com título, o quadro só devolve (e só com o título fora da programação: o banco recusa, TP007). O pedido pago antes da P4
+// (sem título) continua como estava e só reabre para "Em análise".
 import type { Database } from './banco/tipos.terceiros';
 import type { Familia } from './Interface';
 import { codigoDaEmpresa, empresaParaGravar, erroDaEmpresaObrigatoria, rotuloDaEmpresa } from './Empresas';
@@ -10,7 +14,7 @@ import type { CodigoDeEmpresa } from './Empresas';
 
 export type Pagamento = Database['public']['Tables']['terceiros_pagamentos']['Row'];
 export type AnexoDePagamento = Database['public']['Tables']['terceiros_pagamento_anexos']['Row'];
-export type SituacaoDoCartao = 'solicitado' | 'em_analise' | 'programado' | 'pago' | 'devolvido' | 'cancelado';
+export type SituacaoDoCartao = 'solicitado' | 'em_analise' | 'aceito' | 'programado' | 'pago' | 'devolvido' | 'cancelado';
 export type ResumoDoServico = { id: string; numero: string; tipo: string; ligacao_tipo: string | null; ligacao_rotulo: string | null; valor: number | null };
 
 export const DIAS_DO_QUADRO = 30;   // pago e devolvido saem do quadro depois disto (continuam na lista "Mostrar tudo")
@@ -19,8 +23,9 @@ export const VENCE_EM_BREVE_DIAS = 3;   // o selo "Vence em N dias" aparece a pa
 export const COLUNAS_DO_QUADRO: { id: SituacaoDoCartao; rotulo: string; ajuda: string; vazia: string }[] = [
   { id: 'solicitado', rotulo: 'Solicitado', ajuda: 'Pedidos novos, esperando o Financeiro olhar.', vazia: 'Nenhum pedido novo.' },
   { id: 'em_analise', rotulo: 'Em análise', ajuda: 'O Financeiro está conferindo a nota e os dados.', vazia: 'Nada em análise.' },
-  { id: 'programado', rotulo: 'Programado', ajuda: 'Tem dia marcado para pagar.', vazia: 'Nada programado.' },
-  { id: 'pago', rotulo: 'Pago', ajuda: 'Pago: o serviço passa sozinho para "Pago" em Serviços de terceiros.', vazia: 'Nenhum pagamento concluído nos últimos 30 dias.' },
+  { id: 'aceito', rotulo: 'Nas contas a pagar', ajuda: 'Aceito pelo Financeiro: virou título nas Contas a pagar, onde se programa, aprova e paga.', vazia: 'Nada nas contas a pagar.' },
+  { id: 'programado', rotulo: 'Programado', ajuda: 'O título tem dia marcado nas Contas a pagar (esta coluna acompanha sozinha).', vazia: 'Nada programado.' },
+  { id: 'pago', rotulo: 'Pago', ajuda: 'Pago nas Contas a pagar: o serviço passa sozinho para "Pago" em Serviços de terceiros.', vazia: 'Nenhum pagamento concluído nos últimos 30 dias.' },
   { id: 'devolvido', rotulo: 'Devolvido', ajuda: 'Devolvido a quem pediu, com o motivo. Quem pediu corrige e pede de novo (nasce outro cartão).', vazia: 'Nada devolvido nos últimos 30 dias.' },
 ];
 
@@ -36,77 +41,81 @@ export const somarDias = (iso: string, n: number): string => {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
 };
 
-export const FRASE_DA_SITUACAO: Record<SituacaoDoCartao, string> = { solicitado: 'Solicitado', em_analise: 'Em análise', programado: 'Programado', pago: 'Pago', devolvido: 'Devolvido', cancelado: 'Cancelado' };
+export const FRASE_DA_SITUACAO: Record<SituacaoDoCartao, string> = { solicitado: 'Solicitado', em_analise: 'Em análise', aceito: 'Nas contas a pagar', programado: 'Programado', pago: 'Pago', devolvido: 'Devolvido', cancelado: 'Cancelado' };
 export const situacaoDe = (p: Pick<Pagamento, 'status'>): SituacaoDoCartao => (p.status in FRASE_DA_SITUACAO ? p.status as SituacaoDoCartao : 'solicitado');
 /** O pedido ainda está com o Financeiro (não pago, devolvido nem cancelado): é o que conta para vencimento e para a "fila". */
-export const estaEmAberto = (p: Pick<Pagamento, 'status'>): boolean => ['solicitado', 'em_analise', 'programado'].includes(p.status);
+export const estaEmAberto = (p: Pick<Pagamento, 'status'>): boolean => ['solicitado', 'em_analise', 'aceito', 'programado'].includes(p.status);
+/** P4: o pedido já virou título nas Contas a pagar (o pagamento anda lá). */
+export const temTitulo = (p: Pick<Pagamento, 'titulo_id'>): boolean => !!p.titulo_id;
 
 // ═══ PARA ONDE O CARTÃO PODE IR ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-/** A mesma tabela de passos do banco (`terceiros_pagamento_mover`); devolvido e cancelado não andam mais (o pedido novo é outro cartão). */
+/** A mesma tabela de passos do banco (`terceiros_pagamento_mover`, P4) para o pedido SEM título; devolvido e cancelado não andam mais (o pedido novo é outro cartão).
+ *  "programado" e "pago" sem título só existem de antes da P4: o programado vai a "Nas contas a pagar" (aceitar) ou é devolvido; o pago reabre para "Em análise". */
 const DESTINOS: Record<SituacaoDoCartao, SituacaoDoCartao[]> = {
-  solicitado: ['em_analise', 'programado', 'pago', 'devolvido'],
-  em_analise: ['solicitado', 'programado', 'pago', 'devolvido'],
-  programado: ['em_analise', 'pago', 'devolvido'],
-  pago: ['programado'],
+  solicitado: ['em_analise', 'aceito', 'devolvido'],
+  em_analise: ['solicitado', 'aceito', 'devolvido'],
+  aceito: ['devolvido'],
+  programado: ['aceito', 'devolvido'],
+  pago: ['em_analise'],
   devolvido: [],
   cancelado: [],
 };
-export const destinosDe = (de: SituacaoDoCartao): SituacaoDoCartao[] => DESTINOS[de];
+/** Com título, o quadro só devolve, e só enquanto o título está aberto e fora da programação ("Nas contas a pagar"). */
+export const destinosDe = (de: SituacaoDoCartao, comTitulo = false): SituacaoDoCartao[] => (comTitulo ? (de === 'aceito' ? ['devolvido'] : []) : DESTINOS[de]);
 
-/** O que a tela pede antes de gravar o passo: o dia programado, o dia (e o comprovante) do pagamento, ou o motivo. `nada` = grava direto. */
-export type PedidoDoPasso = 'nada' | 'programar' | 'pagar' | 'devolver' | 'reabrir';
+/** O que a tela pede antes de gravar o passo: a empresa que paga (aceitar) ou o motivo (devolver, reabrir). `nada` = grava direto. */
+export type PedidoDoPasso = 'nada' | 'aceitar' | 'devolver' | 'reabrir';
 export type Passo = { pode: true; pede: PedidoDoPasso } | { pode: false; porque: string };
 
-export function passoAte(de: SituacaoDoCartao, para: SituacaoDoCartao): Passo {
+export const FRASE_ANDA_NAS_CONTAS = 'O pagamento deste pedido anda nas Contas a pagar: programe, aprove e pague lá. Esta coluna acompanha o título sozinha.';
+
+export function passoAte(de: SituacaoDoCartao, para: SituacaoDoCartao, comTitulo = false): Passo {
   if (de === para) return { pode: false, porque: 'O cartão já está nesta coluna.' };
   if (de === 'devolvido') return { pode: false, porque: 'Um pagamento devolvido não volta: quem pediu corrige e pede de novo, e nasce outro cartão.' };
   if (de === 'cancelado') return { pode: false, porque: 'Este pedido foi cancelado por quem pediu.' };
-  if (!DESTINOS[de].includes(para)) return { pode: false, porque: de === 'pago' ? 'Um pagamento já feito só pode ser reaberto (volta para Programado, com o motivo).' : 'Este passo não existe: leve o cartão para outra coluna.' };
+  if (comTitulo) {
+    if (para !== 'devolvido') return { pode: false, porque: FRASE_ANDA_NAS_CONTAS };
+    if (de === 'programado') return { pode: false, porque: 'O título está programado nas Contas a pagar: tire da programação lá antes de devolver.' };
+    if (de === 'pago') return { pode: false, porque: 'O título já foi pago: para devolver, a baixa precisa ser estornada nas Contas a pagar.' };
+    return { pode: true, pede: 'devolver' };
+  }
+  if (para === 'programado' || para === 'pago') return { pode: false, porque: 'Programar e pagar agora é nas Contas a pagar: aceite o pedido (leve-o para "Nas contas a pagar") e o título nasce lá.' };
+  if (!DESTINOS[de].includes(para)) return { pode: false, porque: de === 'pago' ? 'Um pagamento feito antes das Contas a pagar só pode ser reaberto para "Em análise", com o motivo.' : 'Este passo não existe: leve o cartão para outra coluna.' };
+  if (para === 'aceito') return { pode: true, pede: 'aceitar' };
   if (de === 'pago') return { pode: true, pede: 'reabrir' };
-  if (para === 'programado') return { pode: true, pede: 'programar' };
-  if (para === 'pago') return { pode: true, pede: 'pagar' };
   if (para === 'devolvido') return { pode: true, pede: 'devolver' };
   return { pode: true, pede: 'nada' };
 }
 
 // ═══ O QUE A TELA PEDE E CONFERE ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-// 04/12/2026 ("Uma operação, dois CNPJ"): programar e pagar pedem QUEM PAGA (ACN ou DETECH). O título é de um CNPJ só, e sem padrão calado.
-export type DadosDoPasso = { programado_para?: string; pago_em?: string; motivo?: string; empresa?: CodigoDeEmpresa | null };
-/** O passo pede a empresa que paga? (programar e pagar; devolver e reabrir não) */
-export const passoPedeEmpresa = (pede: PedidoDoPasso): boolean => pede === 'programar' || pede === 'pagar';
-const dataValida = (iso: string): boolean => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!m) return false;
-  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] && +m[1] >= 2020;
-};
+// 04/12/2026 ("Uma operação, dois CNPJ"): o título é de um CNPJ só, e sem padrão calado. P4: quem paga se escolhe ao ACEITAR (é quando o título nasce).
+export type DadosDoPasso = { motivo?: string; empresa?: CodigoDeEmpresa | null };
+/** O passo pede a empresa que paga? (só aceitar; devolver e reabrir não) */
+export const passoPedeEmpresa = (pede: PedidoDoPasso): boolean => pede === 'aceitar';
 
 /** O que falta para gravar o passo (null = pode). O banco confere de novo. */
-export function erroDoPasso(pede: PedidoDoPasso, d: DadosDoPasso, hoje: string): string | null {
+export function erroDoPasso(pede: PedidoDoPasso, d: DadosDoPasso): string | null {
   const motivo = String(d.motivo || '').trim();
-  if (pede === 'programar') {
-    if (!d.programado_para) return 'Diga em que dia o pagamento está programado.';
-    if (!dataValida(d.programado_para)) return 'O dia programado não é uma data válida.';
-  }
-  if (pede === 'pagar') {
-    const dia = d.pago_em || hoje;
-    if (!dataValida(dia)) return 'O dia do pagamento não é uma data válida.';
-    if (dia > hoje) return 'O dia do pagamento não pode estar no futuro.';
-  }
   if (passoPedeEmpresa(pede)) { const e = erroDaEmpresaObrigatoria(d.empresa, 'que paga'); if (e) return e; }
   if ((pede === 'devolver' || pede === 'reabrir') && motivo.length < 5) return pede === 'devolver' ? 'Diga o motivo da devolução (pelo menos 5 letras): quem pediu vai ler.' : 'Diga o motivo de reabrir o pagamento (pelo menos 5 letras).';
   return null;
 }
 
-export function dadosParaOBanco(pede: PedidoDoPasso, d: DadosDoPasso, hoje: string): Record<string, string> {
+export function dadosParaOBanco(pede: PedidoDoPasso, d: DadosDoPasso): Record<string, string> {
   const r: Record<string, string> = {};
-  if (pede === 'programar' && d.programado_para) r.programado_para = d.programado_para;
-  if (pede === 'pagar') r.pago_em = d.pago_em || hoje;
-  // a chave `empresa` só vai nos passos que a pedem: é ela que faz o banco exigir a empresa (terceiros_pagamento_mover, erro TP006)
+  // a chave `empresa` só vai no aceitar: é ela que faz o banco exigir a empresa (terceiros_pagamento_mover, erro TP006)
   if (passoPedeEmpresa(pede)) r.empresa = empresaParaGravar(d.empresa) || '';
   if ((pede === 'devolver' || pede === 'reabrir') && d.motivo) r.motivo = d.motivo.trim();
   return r;
 }
+
+/** P4: o vencimento que o título vai ter ao aceitar (a mesma conta do banco): o do pedido; sem ele, ou de antes do início das contas a pagar, hoje "a confirmar". */
+export function vencimentoDoTitulo(p: Pick<Pagamento, 'vencimento'>, hoje: string): { dia: string; aConfirmar: boolean } {
+  const v = diaDe(p.vencimento);
+  if (!v || v < INICIO_DAS_CONTAS_A_PAGAR) return { dia: hoje, aConfirmar: true };
+  return { dia: v, aConfirmar: false };
+}
+export const INICIO_DAS_CONTAS_A_PAGAR = '2026-12-01';
 
 // ═══ SELOS E LEITURA DO CARTÃO ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 export type SeloDoCartao = { texto: string; familia: Familia; dica?: string };
@@ -133,7 +142,8 @@ export function selosDoCartao(p: Pagamento, anexos: AnexoDePagamento[], hoje: st
   if (v) r.push({ texto: v.texto, familia: v.familia });
   // quem paga: o cartão programado ou pago antes da regra (sem empresa) leva o aviso, para o Financeiro completar ao marcar como pago; nunca vira ACN
   if (codigoDaEmpresa(p.empresa)) r.push({ texto: rotuloDaEmpresa(p.empresa), familia: 'neutro', dica: `Quem paga: ${rotuloDaEmpresa(p.empresa)}` });
-  else if (p.status === 'programado') r.push({ texto: 'Sem empresa', familia: 'atencao', dica: 'Este pagamento foi programado antes de o sistema pedir quem paga (ACN ou DETECH). A empresa é pedida ao marcar como pago.' });
+  else if (p.status === 'programado') r.push({ texto: 'Sem empresa', familia: 'atencao', dica: 'Este pagamento foi programado antes de o sistema pedir quem paga (ACN ou DETECH). A empresa é pedida ao aceitar.' });
+  if (p.titulo_numero) r.push({ texto: p.titulo_numero, familia: 'info', dica: 'O título deste pedido nas Contas a pagar: programar, aprovar e pagar é lá.' });
   if (p.status === 'programado' && p.programado_para) r.push({ texto: `Pagar em ${dataBR(p.programado_para)}`, familia: 'info' });
   if (p.status === 'pago' && p.pago_em) r.push({ texto: `Pago em ${dataBR(p.pago_em)}`, familia: 'ok' });
   return r;

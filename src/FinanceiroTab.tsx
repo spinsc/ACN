@@ -3,8 +3,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { bancoFinanceiro as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDoFaturamento } from './FreteValores';
-import { explicarErroDeEnvio } from './ErroDeArquivo';
-import { enviarArquivoPrivado } from './ArquivoPrivado';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';
 import { imprimirOrdemCompra } from './ComprasTab';
 import { ETAPAS_COMPRA } from './ComprasFluxo';
@@ -14,7 +12,7 @@ import { CentrosCustoManager } from './CentroCustoFicha';
 import { ModalComprasSemCentro, FAMILIA_COMPRA } from './CentroCustoUso';
 import { PainelCentroCusto, carregarOrcamentoDoAno, normalizarMovimentos, avaliarAlertasDeConsumo } from './CentroCustoPainel';
 import { lerContasAPagarDosCentros } from './ContasAPagarAvulsoDados';
-import { logChange, useUnreadMap, useMarkAsRead } from './AuditSystem';
+import { useUnreadMap, useMarkAsRead } from './AuditSystem';
 import ConciliacaoBancaria from './ConciliacaoBancaria';
 import FinanceiroKanban from './FinanceiroKanban';
 import { hojeISO, diaBR, Abas, Botao, Faixa, Selo, type Familia } from './Interface';
@@ -30,7 +28,7 @@ import { lerFechamentos, fechamentoVigente, nomeDoMes } from './CentroCustoFecha
 import { baixarPlanilha } from './ExportarPlanilha';
 import { mdiFileExcelOutline, mdiLockOutline, mdiTagOutline, mdiBankOutline, mdiFormatListChecks, mdiReceiptTextOutline,
   mdiCashMultiple, mdiRefresh, mdiChartBar, mdiFolderOutline, mdiFileDocumentOutline, mdiCartOutline, mdiPencilOutline,
-  mdiPrinterOutline, mdiCurrencyUsd, mdiAlertOutline, mdiClipboardCheckOutline, mdiClipboardTextOutline, mdiCashClock } from '@mdi/js';
+  mdiPrinterOutline, mdiAlertOutline, mdiClipboardCheckOutline, mdiClipboardTextOutline, mdiCashClock } from '@mdi/js';
 import { podeVerContasAPagar } from './utils/permissoes';
 import { contarVencidos } from './ContasAPagarDados';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
@@ -324,52 +322,12 @@ const STATUS_FAT_LABEL: Record<string, { label: string; familia: Familia }> = {
   pago:                    { label: 'Pago',                   familia: 'ok' },
 };
 
-async function uploadNfFornecedor(file: File): Promise<{ url: string; error?: string }> {
-  const nomeLimpo = file.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9.\-_]/g, '_');
-  const path = `pcp-nf-fornecedor/${Date.now()}_${nomeLimpo}`;
-  // bucket privado (plano do bucket privado, B1, 26/11/2026): o banco guarda "privado:<caminho>"
-  const { valor, erro } = await enviarArquivoPrivado(path, file, file.type || undefined);
-  if (erro || !valor) return { url: '', error: explicarErroDeEnvio(erro, file) };
-  return { url: valor };
-}
-
-function LinhaFaturamento({ f, onAtualizar, currentUser, naoLido, marcarLidoLocal }: Livre) {
-  const [nfNumero, setNfNumero] = useState(f.nf_fornecedor_numero || '');
-  const [arquivo, setArquivo]   = useState<File | null>(null);
-  const [salvando, setSalvando] = useState(false);
+// P4 das contas a pagar (11/12/2026, decisão do Matheus: "vira consulta"): o botão "Pago" desta lista saiu. Compra se paga pelos títulos que nascem das notas de entrada
+// (Contas a pagar), e a linha passa a "Pago" sozinha quando todos os títulos das notas ligadas ao pedido são pagos (`pago_por_titulos_em`). As linhas pagas antes à mão ficam como estão.
+function LinhaFaturamento({ f, currentUser, naoLido, marcarLidoLocal }: Livre) {
   const marcarComoLido = useMarkAsRead('pcp_pedidos_faturamento', f.id, currentUser);
-  // Não há tela de detalhe pra este registro (tudo é feito inline na linha),
-  // então "visto" aqui significa "o usuário interagiu com a linha" — clicar em
-  // qualquer lugar dela (exceto o próprio clique no botão/campo, que já conta
-  // como interação também) marca como lido, sem precisar de um modal pra fechar.
+  // Não há tela de detalhe pra este registro, então "visto" aqui significa "o usuário clicou na linha".
   const marcarVisto = () => { if (naoLido) { marcarComoLido(); marcarLidoLocal?.(f.id); } };
-
-  const marcarPago = async () => {
-    if (!nfNumero.trim()) { alert('Informe o número da NF do fornecedor.'); return; }
-    // Trava real, não só o botão escondido na tela — sem isso dava pra marcar
-    // como pago direto pela API sem o recebimento físico ter sido confirmado.
-    if (!f.recebimento_confirmado) { alert('Recebimento ainda não confirmado na Logística. Não é possível marcar como pago.'); return; }
-    setSalvando(true);
-    let nfUrl = f.nf_fornecedor_url || null;
-    if (arquivo) {
-      const res = await uploadNfFornecedor(arquivo);
-      if (res.error) { alert('Erro ao enviar NF: ' + res.error); setSalvando(false); return; }
-      nfUrl = res.url;
-    }
-    const novoRow = {
-      nf_fornecedor_numero: nfNumero.trim(),
-      nf_fornecedor_url: nfUrl,
-      status_faturamento: 'pago',
-      data_pagamento: hojeISO(),
-    };
-    const { error } = await supabase.from('pcp_pedidos_faturamento').update(novoRow).eq('id', f.id);
-    setSalvando(false);
-    if (error) { alert('Erro: ' + error.message); return; }
-    logChange({ module: 'financeiro', entityType: 'pcp_pedidos_faturamento', entityId: f.id, changeType: 'UPDATE',
-      oldRow: f, newRow: { ...f, ...novoRow }, user: currentUser });
-    onAtualizar();
-  };
-
   const st = STATUS_FAT_LABEL[f.status_faturamento] || STATUS_FAT_LABEL.aguardando_recebimento;
 
   return (
@@ -380,35 +338,34 @@ function LinhaFaturamento({ f, onAtualizar, currentUser, naoLido, marcarLidoLoca
       <td className="acn-fraco">{f.centro_custo || '—'}</td>
       <td className="acn-dir acn-nowrap acn-num">{fmtR(f.valor)}</td>
       <td><Selo familia={st.familia} ponto={false}>{st.label}</Selo></td>
-      <td className="acn-fin-acao">
+      <td className="acn-fin-acao" data-faturamento-situacao={f.status_faturamento}>
         {!f.recebimento_confirmado ? (
           <span className="acn-fraco">—</span>
+        ) : f.status_faturamento === 'pago' && f.pago_por_titulos_em ? (
+          <span className="acn-txt-ok">Pago pelos títulos em {fmtDt(f.pago_por_titulos_em)}</span>
         ) : f.status_faturamento === 'pago' ? (
           <span className="acn-txt-ok">
             NF {f.nf_fornecedor_numero} · pago em {fmtDt(f.data_pagamento)}
             {f.nf_fornecedor_url && <> · <LinkDeArquivo nome={`NF ${f.nf_fornecedor_numero || ''}`} valor={f.nf_fornecedor_url}>ver</LinkDeArquivo></>}
           </span>
         ) : (
-          <div className="acn-fin-nf">
-            <input className="acn-input" value={nfNumero} onChange={e => setNfNumero(e.target.value)} placeholder="Nº NF fornecedor" />
-            <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={e => setArquivo(e.target.files?.[0] || null)} />
-            <Botao pequeno variante="primario" icone={mdiCurrencyUsd} onClick={marcarPago} disabled={salvando}>
-              {salvando ? '...' : 'Pago'}
-            </Botao>
-          </div>
+          <span className="acn-fraco">Pague pelos títulos das notas nas Contas a pagar</span>
         )}
       </td>
     </tr>
   );
 }
 
-function SecaoFaturamentoCompras({ faturamentos, onAtualizar, currentUser }: Livre) {
+function SecaoFaturamentoCompras({ faturamentos, currentUser, aoAbrirContas }: Livre) {
   const [filtro, setFiltro] = useState('');
   const { naoLidoSet, marcarLidoLocal } = useUnreadMap('pcp_pedidos_faturamento', faturamentos.map((f: Livre) => f.id), currentUser);
   const filtrados = filtro ? faturamentos.filter((f: Livre) => f.status_faturamento === filtro) : faturamentos;
 
   return (
-    <div className="sec-card">
+    <div className="sec-card" data-faturamento-compras="consulta">
+      <Faixa tom="info" acao={aoAbrirContas ? <Botao pequeno onClick={aoAbrirContas}>Abrir as Contas a pagar</Botao> : undefined}>
+        Esta lista ficou só para consulta: a compra se paga pelos títulos das notas de entrada, nas Contas a pagar, e passa a "Pago" sozinha quando todos os títulos das notas ligadas ao pedido são pagos.
+      </Faixa>
       <div className="sec-hdr no-collapse">
         <span className="acn-cab-titulo"><Icone path={mdiFileDocumentOutline} size={16} /> Faturamento de Compras — NF do Fornecedor</span>
         <select className="acn-input acn-select-mini" value={filtro} onChange={e => setFiltro(e.target.value)} aria-label="Situação do faturamento">
@@ -431,7 +388,7 @@ function SecaoFaturamentoCompras({ faturamentos, onAtualizar, currentUser }: Liv
               </tr>
             </thead>
             <tbody>
-              {filtrados.map((f: Livre) => <LinhaFaturamento key={f.id} f={f} onAtualizar={onAtualizar} currentUser={currentUser}
+              {filtrados.map((f: Livre) => <LinhaFaturamento key={f.id} f={f} currentUser={currentUser}
                 naoLido={naoLidoSet.has(String(f.id))} marcarLidoLocal={marcarLidoLocal} />)}
             </tbody>
           </table>
@@ -900,7 +857,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
             )}
           </div>
 
-          <SecaoFaturamentoCompras faturamentos={faturamentos} onAtualizar={carregar} currentUser={currentUser} />
+          <SecaoFaturamentoCompras faturamentos={faturamentos} currentUser={currentUser} aoAbrirContas={podeVerContasAPagar(currentUser) ? () => setAbaFin('contas_a_pagar') : undefined} />
         </>
       )}
 

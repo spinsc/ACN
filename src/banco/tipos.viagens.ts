@@ -283,6 +283,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      viagem_titulos_da_verba: {
+        Args: { p_viagem: string }
+        Returns: any
+      }
     }
     Enums: {
       [_ in never]: never

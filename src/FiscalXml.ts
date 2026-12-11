@@ -97,6 +97,8 @@ export type Cte = {
   partes: string[]; origem: string; destino: string; valorPrestacao: number | null; valorReceber: number | null; valorICMS: number | null; valorCarga: number | null;
   /** as chaves das NF-e que o frete transportou */
   nfeChaves: string[]; observacao: string; autorizada: boolean | null; cStat: string;
+  /** P4 das contas a pagar (11/12/2026): as duplicatas da cobrança (grupo cobr/dup dentro de infCTeNorm), como as da nota. Vazio = o frete não traz parcelas. */
+  parcelas: ParcelaDaNota[];
 };
 /** Nota de serviço no padrão nacional (NFS-e, 08/12/2026). Traz `motivo` porque nas telas de nota de produto aparece como "não é uma nota"; quem a guarda é a entrada (FiscalNfse.ts). */
 export type Nfse = NfseLida & { tipo: 'nfse'; motivo: string };
@@ -165,6 +167,7 @@ function lerCte(arquivo: string, raiz: No, inf: No): Cte {
     valorICMS: numero(texto(filho(inf, 'imp', 'ICMS')?.filhos[0], 'vICMS')), valorCarga: numero(texto(norm, 'infCarga', 'vCarga')),
     nfeChaves: [...new Set(filhos(filho(norm, 'infDoc'), 'infNFe').map(n => texto(n, 'chave')).filter(Boolean))],
     observacao: limpar(texto(inf, 'compl', 'xObs')).slice(0, 2000), autorizada: cStat ? (cStat === '100' || cStat === '150') : null, cStat,
+    parcelas: filhos(filho(norm, 'cobr'), 'dup').map((d, i) => ({ n: i + 1, numero: texto(d, 'nDup'), vencimento: /^\d{4}-\d{2}-\d{2}/.test(texto(d, 'dVenc')) ? texto(d, 'dVenc').slice(0, 10) : '', valor: numero(texto(d, 'vDup')) })),
   };
 }
 

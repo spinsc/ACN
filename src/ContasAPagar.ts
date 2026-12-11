@@ -10,9 +10,14 @@
 //  • P3b (11/12/2026, decisões do Matheus): a conta lançada à mão (origem 'avulso': aluguel, imposto, tarifa) e a de conta fixa (origem 'conta_fixa', o título do mês nasce
 //    sozinho) entram nesta mesma lista, com o centro de custo (rateio opcional), o "referente a" e, na conta que muda de valor, a marca "valor a confirmar", que impede
 //    programar. Regras do formulário em ContasAPagarAvulso.ts; o banco em supabase/sql/financeiro_titulos_p3b.sql.
+//  • P4 (11/12/2026, decisões do Matheus): entram nesta lista o PEDIDO DE PAGAMENTO DE TERCEIRO aceito pelo Financeiro (origem 'terceiro'), o CONHECIMENTO DE FRETE pago por nós
+//    (origens 'cte_parcela', 'cte_sem_parcela' e 'cte_dividida', como a nota) e a VERBA DE VIAGEM liberada (origem 'viagem_verba'). O de terceiro cancelado por uma pessoa devolve
+//    o pedido e não se reabre; o da verba acompanha a viagem e não se cancela à mão. O banco em supabase/sql/financeiro_titulos_p4.sql.
 
-export type OrigemDoTitulo = 'nota_parcela' | 'nota_sem_parcela' | 'nota_dividida' | 'avulso' | 'conta_fixa';
-export type CanceladoPor = 'pessoa' | 'nota' | 'troca';
+export type OrigemDoTitulo = 'nota_parcela' | 'nota_sem_parcela' | 'nota_dividida' | 'avulso' | 'conta_fixa' | 'terceiro' | 'cte_parcela' | 'cte_sem_parcela' | 'cte_dividida' | 'viagem_verba';
+export type CanceladoPor = 'pessoa' | 'nota' | 'troca' | 'cte' | 'viagem';
+/** P4: a família da origem, para os textos, os filtros e o quadro de origem da janela do título. */
+export type FamiliaDaOrigem = 'nota' | 'conta' | 'terceiro' | 'cte' | 'viagem';
 export type SituacaoDoTitulo = 'aberto' | 'cancelado' | 'pago';
 export type EntradaDoHistorico = { em: string; por: string; acao: string; texto: string; comprovante: string | null; comprovante_nome: string | null };
 export type NotaDoTitulo = { emitente_nome: string | null; natureza: string | null; emissao_dia: string | null; so_pdf: boolean; valor_nf: number | null };
@@ -21,6 +26,20 @@ export type LinhaDaTrava = { pedido_id: string; numero_pedido: string | null; fo
 /** Uma parte do rateio da conta avulsa ou da conta fixa, com o código e o nome do centro (a leitura do banco junta). */
 export type ParteDoRateioLida = { centro_custo_id: string; percentual: number; codigo: string | null; nome: string | null };
 export type TravaDoTitulo = { linhas: LinhaDaTrava[]; liberada: boolean; liberada_em: string | null; liberada_por: string | null; liberada_motivo: string | null };
+/** P4: um serviço do pedido de pagamento de terceiro (o resumo que o pedido guarda). */
+export type ServicoDoPedido = { numero: string; tipo: string | null; ligacao_tipo: string | null; ligacao_rotulo: string | null; valor: number | null };
+/** P4: o pedido de pagamento de terceiro que gerou o título. "servicos" e "observacao" só vêm na leitura de um título (a janela). */
+export type PedidoDeTerceiro = {
+  id: string; numero: string; status: string | null; nota_fiscal: string | null; forma: string | null; tipo: string | null; dados_pagamento: string | null; solicitante: string | null;
+  documento: string | null; servicos: ServicoDoPedido[] | null; observacao: string | null;
+};
+/** P4: o conhecimento de frete que gerou o título. */
+export type CteDoTitulo = {
+  chave: string; numero: number | null; origem: string | null; destino: string | null; remetente: string | null; destinatario: string | null; tomador: string | null;
+  notas: string[]; so_pdf: boolean; valor_prestacao: number | null; valor_receber: number | null;
+};
+/** P4: a viagem da verba que gerou o título. */
+export type ViagemDoTitulo = { id: string; titulo: string | null; data_saida: string | null; status: string | null; verba_total: number | null; verba_liberada_valor: number | null; verba_liberada_por: string | null };
 
 export type Titulo = {
   id: string; numero: string; empresa: string; origem: OrigemDoTitulo; chave: string; parcela_n: number; parcela_numero: string | null; parcelas_total: number | null;
@@ -38,6 +57,8 @@ export type Titulo = {
   descricao: string | null; categoria_id: string | null; categoria: string | null; competencia: string | null; rateio: ParteDoRateioLida[] | null;
   referente_tipo: string | null; referente_id: string | null; referente_descricao: string | null; conta_fixa_id: string | null; conta_fixa_numero: string | null;
   valor_a_confirmar: boolean; anexo: string | null; anexo_nome: string | null; criado_por: string | null;
+  // P4: de onde veio o título que não é nota nem conta (nulo nos outros)
+  pedido_terceiro: PedidoDeTerceiro | null; cte: CteDoTitulo | null; viagem: ViagemDoTitulo | null;
 };
 /** O poder de quem lê (o banco calcula): Admin aprova qualquer valor; o gerente da alçada aprova até `limite`; `eu_id` é a pessoa real (quem programou não aprova). */
 export type PoderNasContas = { admin: boolean; gerente: boolean; limite: number | null; perfis: string[]; eu_id: string | null };
@@ -53,9 +74,39 @@ const ehObjeto = (v: unknown): v is Bruto => !!v && typeof v === 'object' && !Ar
 const texto = (v: unknown): string | null => (v == null || v === '' ? null : String(v));
 const numero = (v: unknown): number | null => { if (v == null || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
 const dia = (v: unknown): string | null => { const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(v ?? '')); return m ? m[1] : null; };
-const ORIGENS: OrigemDoTitulo[] = ['nota_parcela', 'nota_sem_parcela', 'nota_dividida', 'avulso', 'conta_fixa'];
+const ORIGENS: OrigemDoTitulo[] = ['nota_parcela', 'nota_sem_parcela', 'nota_dividida', 'avulso', 'conta_fixa', 'terceiro', 'cte_parcela', 'cte_sem_parcela', 'cte_dividida', 'viagem_verba'];
+const CANCELADO_POR: CanceladoPor[] = ['pessoa', 'nota', 'troca', 'cte', 'viagem'];
 /** A conta lançada à mão ou gerada pela conta fixa (não vem de nota). */
 export const ehContaAvulsa = (t: Pick<Titulo, 'origem'>): boolean => t.origem === 'avulso' || t.origem === 'conta_fixa';
+/** P4: de que família é a origem do título. */
+export function familiaDaOrigem(o: OrigemDoTitulo): FamiliaDaOrigem {
+  if (o === 'avulso' || o === 'conta_fixa') return 'conta';
+  if (o === 'terceiro') return 'terceiro';
+  if (o === 'cte_parcela' || o === 'cte_sem_parcela' || o === 'cte_dividida') return 'cte';
+  if (o === 'viagem_verba') return 'viagem';
+  return 'nota';
+}
+const lerPedidoDeTerceiro = (v: unknown): PedidoDeTerceiro | null => {
+  if (!ehObjeto(v) || !texto(v.id)) return null;
+  return {
+    id: String(v.id), numero: String(v.numero ?? ''), status: texto(v.status), nota_fiscal: texto(v.nota_fiscal), forma: texto(v.forma), tipo: texto(v.tipo),
+    dados_pagamento: texto(v.dados_pagamento), solicitante: texto(v.solicitante), documento: texto(v.documento), observacao: texto(v.observacao),
+    servicos: Array.isArray(v.servicos) ? v.servicos.filter(ehObjeto).map(x => ({ numero: String(x.numero ?? ''), tipo: texto(x.tipo), ligacao_tipo: texto(x.ligacao_tipo),
+      ligacao_rotulo: texto(x.ligacao_rotulo), valor: numero(x.valor) })) : null,
+  };
+};
+const lerCteDoTitulo = (v: unknown): CteDoTitulo | null => {
+  if (!ehObjeto(v) || !texto(v.chave)) return null;
+  return {
+    chave: String(v.chave), numero: numero(v.numero), origem: texto(v.origem), destino: texto(v.destino), remetente: texto(v.remetente), destinatario: texto(v.destinatario),
+    tomador: texto(v.tomador), notas: Array.isArray(v.notas) ? v.notas.map(String) : [], so_pdf: v.so_pdf === true, valor_prestacao: numero(v.valor_prestacao), valor_receber: numero(v.valor_receber),
+  };
+};
+const lerViagemDoTitulo = (v: unknown): ViagemDoTitulo | null => {
+  if (!ehObjeto(v) || !texto(v.id)) return null;
+  return { id: String(v.id), titulo: texto(v.titulo), data_saida: dia(v.data_saida), status: texto(v.status), verba_total: numero(v.verba_total),
+    verba_liberada_valor: numero(v.verba_liberada_valor), verba_liberada_por: texto(v.verba_liberada_por) };
+};
 
 /** Um título como o banco o manda. Sem id, número, vencimento ou valor válido, devolve nulo (a leitura toda vale como "o banco não respondeu o que era esperado"). */
 export function lerTitulo(b: unknown): Titulo | null {
@@ -73,7 +124,7 @@ export function lerTitulo(b: unknown): Titulo | null {
     // o banco calcula; se não vier, a mesma conta (a pessoa nunca vê um título fora do lugar)
     antes_do_inicio: typeof b.antes_do_inicio === 'boolean' ? b.antes_do_inicio : venc < INICIO_DAS_CONTAS,
     ajustado_em: texto(b.ajustado_em), cancelado_em: texto(b.cancelado_em), cancelado_motivo: texto(b.cancelado_motivo),
-    cancelado_origem: canc === 'pessoa' || canc === 'nota' || canc === 'troca' ? canc : null,
+    cancelado_origem: (CANCELADO_POR as string[]).includes(canc) ? canc as CanceladoPor : null,
     criado_em: String(b.criado_em ?? ''), atualizado_em: String(b.atualizado_em ?? ''), tipo_nota: texto(b.tipo_nota),
     pedidos: Array.isArray(b.pedidos) ? b.pedidos.filter(ehObjeto).map(p => ({ id: String(p.id ?? ''), numero: texto(p.numero) })).filter(p => p.id) : [],
     historico: Array.isArray(b.historico) ? b.historico.filter(ehObjeto).map(h => ({ em: String(h.em ?? ''), por: String(h.por ?? ''), acao: String(h.acao ?? ''), texto: String(h.texto ?? ''),
@@ -97,6 +148,7 @@ export function lerTitulo(b: unknown): Titulo | null {
     referente_tipo: texto(b.referente_tipo), referente_id: texto(b.referente_id), referente_descricao: texto(b.referente_descricao),
     conta_fixa_id: texto(b.conta_fixa_id), conta_fixa_numero: texto(b.conta_fixa_numero), valor_a_confirmar: b.valor_a_confirmar === true,
     anexo: texto(b.anexo), anexo_nome: texto(b.anexo_nome), criado_por: texto(b.criado_por),
+    pedido_terceiro: lerPedidoDeTerceiro(b.pedido_terceiro), cte: lerCteDoTitulo(b.cte), viagem: lerViagemDoTitulo(b.viagem),
   };
 }
 
@@ -202,8 +254,15 @@ export function resumoDosTitulos(titulos: Titulo[], hoje: string, todasAsEmpresa
 // ── Filtro e ordem ────────────────────────────────────────────────────────────────────────
 export type Mostrar = 'abertos' | 'vencidos' | 'hoje' | 'semana' | 'mes' | 'confirmar' | 'a_aprovar' | 'aprovados' | 'travados' | 'pagos' | 'antes' | 'cancelados' | 'todos';
 export const MOSTRAR: Mostrar[] = ['abertos', 'vencidos', 'hoje', 'semana', 'mes', 'confirmar', 'a_aprovar', 'aprovados', 'travados', 'pagos', 'antes', 'cancelados', 'todos'];
-export type FiltroDosTitulos = { mostrar: Mostrar; busca: string; de: string; ate: string };
-export const FILTRO_DE_PARTIDA: FiltroDosTitulos = { mostrar: 'abertos', busca: '', de: '', ate: '' };
+/** P4: de onde vem o título (o filtro "Origem" da tela; 'todas' não filtra). */
+export type FiltroDaOrigem = 'todas' | FamiliaDaOrigem;
+export const FILTROS_DA_ORIGEM: { id: FiltroDaOrigem; rotulo: string }[] = [
+  { id: 'todas', rotulo: 'Todas' }, { id: 'nota', rotulo: 'Notas de entrada' }, { id: 'conta', rotulo: 'Contas sem nota' },
+  { id: 'terceiro', rotulo: 'Serviços de terceiros' }, { id: 'cte', rotulo: 'Fretes (CT-e)' }, { id: 'viagem', rotulo: 'Verbas de viagem' },
+];
+export const filtroDaOrigemValido = (v: string): boolean => FILTROS_DA_ORIGEM.some(o => o.id === v);
+export type FiltroDosTitulos = { mostrar: Mostrar; busca: string; de: string; ate: string; origem?: FiltroDaOrigem };
+export const FILTRO_DE_PARTIDA: FiltroDosTitulos = { mostrar: 'abertos', busca: '', de: '', ate: '', origem: 'todas' };
 
 const normalizar = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const soDigitos = (s: string) => s.replace(/\D/g, '');
@@ -233,7 +292,9 @@ export function tituloCombinaComABusca(t: Titulo, busca: string): boolean {
   if (!b) return true;
   const digitos = soDigitos(busca);
   const textoDoTitulo = normalizar([t.numero, t.credor_nome, t.nota_numero != null ? `nf ${t.nota_numero}` : '', ...t.pedidos.map(p => p.numero || ''),
-    t.descricao || '', t.categoria || '', t.conta_fixa_numero || '', t.referente_descricao || '', ...(t.rateio || []).map(r => `${r.codigo || ''} ${r.nome || ''}`)].join(' '));
+    t.descricao || '', t.categoria || '', t.conta_fixa_numero || '', t.referente_descricao || '', ...(t.rateio || []).map(r => `${r.codigo || ''} ${r.nome || ''}`),
+    t.pedido_terceiro?.numero || '', t.pedido_terceiro?.nota_fiscal ? `nf ${t.pedido_terceiro.nota_fiscal}` : '', t.cte?.numero != null ? `cte ${t.cte.numero}` : '',
+    t.viagem?.titulo || ''].join(' '));
   if (textoDoTitulo.includes(b)) return true;
   if (digitos.length >= 3 && ((t.credor_doc || '').includes(digitos) || String(t.nota_numero ?? '') === digitos.replace(/^0+/, ''))) return true;
   return false;
@@ -241,6 +302,7 @@ export function tituloCombinaComABusca(t: Titulo, busca: string): boolean {
 
 export function filtrarTitulos(titulos: Titulo[], f: FiltroDosTitulos, hoje: string): Titulo[] {
   return titulos.filter(t => passaNoMostrar(t, f.mostrar, hoje) && tituloCombinaComABusca(t, f.busca)
+    && (!f.origem || f.origem === 'todas' || familiaDaOrigem(t.origem) === f.origem)
     && (!f.de || t.vencimento >= f.de) && (!f.ate || t.vencimento <= f.ate));
 }
 
@@ -257,26 +319,45 @@ export function ordenarTitulos(titulos: Titulo[]): Titulo[] {
 
 // ── Textos ────────────────────────────────────────────────────────────────────────────────
 export const nomeDaNota = (t: Pick<Titulo, 'nota_numero' | 'nota_serie'>): string => `NF ${t.nota_numero ?? '—'}${t.nota_serie != null ? `/${t.nota_serie}` : ''}`;
-/** P3b: o que o título paga, para as listas e as janelas: a nota, ou a descrição da conta lançada à mão ou da conta fixa. */
-export const nomeDoDocumento = (t: Pick<Titulo, 'origem' | 'nota_numero' | 'nota_serie' | 'descricao'>): string =>
-  (t.origem === 'avulso' || t.origem === 'conta_fixa' ? t.descricao || 'conta sem nota' : nomeDaNota(t));
-/** P3b: a segunda linha do documento: o tipo da nota, ou a categoria da conta. */
-export const tipoDoDocumento = (t: Pick<Titulo, 'origem' | 'tipo_nota' | 'categoria'>): string =>
-  (t.origem === 'avulso' || t.origem === 'conta_fixa' ? t.categoria || 'sem categoria' : rotuloDoTipoDaNota(t.tipo_nota));
-export function textoDaParcela(t: Pick<Titulo, 'origem' | 'parcela_n' | 'parcelas_total' | 'parcela_numero'> & Partial<Pick<Titulo, 'conta_fixa_numero' | 'competencia'>>): string {
+/** P3b: o que o título paga, para as listas e as janelas: a nota, ou a descrição da conta lançada à mão ou da conta fixa. P4: o pedido de terceiro, o CT-e e a verba de viagem. */
+export function nomeDoDocumento(t: Pick<Titulo, 'origem' | 'nota_numero' | 'nota_serie' | 'descricao'>): string {
+  const fam = familiaDaOrigem(t.origem);
+  if (fam === 'conta') return t.descricao || 'conta sem nota';
+  if (fam === 'terceiro') return t.descricao || 'pagamento de terceiro';
+  if (fam === 'cte') return `CT-e ${t.nota_numero ?? '—'}${t.nota_serie != null ? `/${t.nota_serie}` : ''}`;
+  if (fam === 'viagem') return t.descricao || 'verba de viagem';
+  return nomeDaNota(t);
+}
+/** P3b: a segunda linha do documento: o tipo da nota, ou a categoria da conta. P4: o que é o pagamento de terceiro, o frete e a verba. */
+export function tipoDoDocumento(t: Pick<Titulo, 'origem' | 'tipo_nota' | 'categoria'>): string {
+  const fam = familiaDaOrigem(t.origem);
+  if (fam === 'conta') return t.categoria || 'sem categoria';
+  if (fam === 'terceiro') return 'serviço de terceiro';
+  if (fam === 'cte') return 'frete (conhecimento de frete)';
+  if (fam === 'viagem') return 'verba de viagem';
+  return rotuloDoTipoDaNota(t.tipo_nota);
+}
+export function textoDaParcela(t: Pick<Titulo, 'origem' | 'parcela_n' | 'parcelas_total' | 'parcela_numero'> & Partial<Pick<Titulo, 'conta_fixa_numero' | 'competencia' | 'pedido_terceiro'>>): string {
   if (t.origem === 'nota_sem_parcela') return 'nota sem parcela no XML';
+  if (t.origem === 'cte_sem_parcela') return 'CT-e sem parcela no XML';
+  if (t.origem === 'terceiro') return `pedido de pagamento ${t.pedido_terceiro?.numero || 'de terceiro'}`;
+  if (t.origem === 'viagem_verba') return 'verba liberada';
   if (t.origem === 'conta_fixa') return `conta fixa ${t.conta_fixa_numero || ''}${t.competencia ? ` · ${t.competencia.slice(5, 7)}/${t.competencia.slice(0, 4)}` : ''}`.replace('  ', ' ');
   if (t.origem === 'avulso') return t.parcelas_total ? `conta lançada à mão · parcela ${t.parcela_n} de ${t.parcelas_total}` : 'conta lançada à mão';
   const de = t.parcelas_total ? ` de ${t.parcelas_total}` : '';
-  if (t.origem === 'nota_dividida') return `parcela ${t.parcela_n}${de} (dividida)`;
+  if (t.origem === 'nota_dividida' || t.origem === 'cte_dividida') return `parcela ${t.parcela_n}${de} (dividida)`;
   return `parcela ${t.parcela_n}${de}${t.parcela_numero && t.parcela_numero !== String(t.parcela_n) ? ` · nº ${t.parcela_numero}` : ''}`;
 }
 export const ROTULO_DO_TIPO_DA_NOTA: Record<string, string> = {
   industrializacao: 'Industrialização', revenda: 'Revenda', uso_consumo: 'Uso e consumo', ativo: 'Ativo imobilizado', remessa_cliente: 'Remessa de cliente', outra: 'Outra',
 };
 export const rotuloDoTipoDaNota = (tipo: string | null): string => (tipo ? ROTULO_DO_TIPO_DA_NOTA[tipo] || tipo : 'tipo ainda não confirmado');
-export function textoDoCancelamento(t: Pick<Titulo, 'cancelado_origem' | 'cancelado_motivo'>): string {
-  const quem = t.cancelado_origem === 'pessoa' ? 'Cancelado por uma pessoa' : 'Cancelado pelo sistema, por causa da nota';
+export function textoDoCancelamento(t: Pick<Titulo, 'cancelado_origem' | 'cancelado_motivo'> & Partial<Pick<Titulo, 'origem'>>): string {
+  const fam = t.origem ? familiaDaOrigem(t.origem) : 'nota';
+  const doDocumento = t.cancelado_origem === 'viagem' || fam === 'viagem' ? 'da viagem' : t.cancelado_origem === 'cte' || fam === 'cte' ? 'do conhecimento de frete' : 'da nota';
+  const quem = t.cancelado_origem === 'pessoa'
+    ? (fam === 'terceiro' ? 'Cancelado por uma pessoa (o pedido foi devolvido a quem pediu)' : 'Cancelado por uma pessoa')
+    : `Cancelado pelo sistema, por causa ${doDocumento}`;
   return `${quem}${t.cancelado_motivo ? `: ${t.cancelado_motivo}` : '.'}`;
 }
 export const formatarReais = (c: number): string => reais(c).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -284,9 +365,13 @@ export const formatarReais = (c: number): string => reais(c).toLocaleString('pt-
 // ── O que a pessoa pode fazer, e o que ela digitou ────────────────────────────────────────
 export const podeMexerNoVencimento = (t: Titulo): boolean => t.situacao === 'aberto';
 // P2: título programado não se divide nem se cancela sem tirar da programação antes (o banco recusa, CP024 e CP032)
-export const podeDividir = (t: Titulo): boolean => t.situacao === 'aberto' && t.origem === 'nota_sem_parcela' && !t.programado_para;
-export const podeCancelar = (t: Titulo): boolean => t.situacao === 'aberto' && !t.programado_para;
-export const podeReabrir = (t: Titulo): boolean => t.situacao === 'cancelado' && t.cancelado_origem === 'pessoa';
+export const podeDividir = (t: Titulo): boolean => t.situacao === 'aberto' && (t.origem === 'nota_sem_parcela' || t.origem === 'cte_sem_parcela') && !t.programado_para;
+// P4: o título da verba de viagem acompanha a viagem (o banco recusa, CP033); o do terceiro cancelado devolveu o pedido e não se reabre (CP045)
+export const podeCancelar = (t: Titulo): boolean => t.situacao === 'aberto' && !t.programado_para && t.origem !== 'viagem_verba';
+export const podeReabrir = (t: Titulo): boolean => t.situacao === 'cancelado' && t.cancelado_origem === 'pessoa' && t.origem !== 'terceiro';
+/** P4: por que o título não se cancela à mão (vazio = pode, se estiver aberto e fora da programação). */
+export const motivoQueNaoCancela = (t: Titulo): string =>
+  (t.origem === 'viagem_verba' ? 'O título da verba de viagem acompanha a viagem: ele se cancela sozinho quando a verba muda ou a viagem sai do provisionamento.' : '');
 /** P3b: a conta lançada à mão ou de conta fixa se edita (valor, vencimento, centro…) enquanto está em aberto e não programada (o banco recusa, CP141 e CP142). */
 export const podeEditarConta = (t: Titulo): boolean => ehContaAvulsa(t) && t.situacao === 'aberto' && !t.programado_para;
 /** Mudar um vencimento que já estava certo (veio do XML ou alguém já confirmou) pede motivo; confirmar o provisório, não. */

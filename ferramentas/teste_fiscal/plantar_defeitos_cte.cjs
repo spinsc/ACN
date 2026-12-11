@@ -50,6 +50,12 @@ const defeitos = [
   [CTE, 'resumo soma em número quebrado', "else soma += Math.round(v * 100);", "else soma += v * 100;"],
   [CTE, 'resumo mostra total a quem não vê valores', "total: valores ? soma / 100 : null", "total: soma / 100"],
   [CTE, 'resumo esconde o que está sem valor', "if (v == null) semValor++; else", "if (v == null) soma += 0; else"],
+  // ── P4 (11/12/2026): as duplicatas viram os títulos do frete ──
+  [XML, 'as duplicatas não são lidas', "parcelas: filhos(filho(norm, 'cobr'), 'dup').map(", "parcelas: [].map("],
+  [XML, 'o vencimento da duplicata leva a hora', "? texto(d, 'dVenc').slice(0, 10) : '', valor: numero(texto(d, 'vDup'))", "? texto(d, 'dVenc') : '', valor: numero(texto(d, 'vDup'))"],
+  [CTE, 'as parcelas não vão ao banco', "parcelas: (c.parcelas || []).filter(", "parcelas: [].filter("],
+  [CTE, 'a duplicata de valor zero vira título', '.filter(p => p.valor != null && p.valor > 0)', '.filter(p => p.valor != null)'],
+  [CTE, 'o dia ilegível da duplicata vai ao banco', 'vencimento: diaDe(p.vencimento) || null', 'vencimento: p.vencimento || null'],
 ];
 let pegos = 0, total = 0, semAncora = 0;
 const originais = new Map();

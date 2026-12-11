@@ -80,6 +80,20 @@ export function irParaEndereco(hash: string, opcoes: { substituir?: boolean } = 
   repassar(hash, 'sistema');
 }
 
+/**
+ * Abre um endereço COMO UM LINK (P4 das contas a pagar, 11/12/2026): passo novo no histórico e todas as telas o tratam como vindo do navegador: a tela, a aba de dentro e os
+ * filtros passam a ser os do endereço. Serve ao atalho que leva a OUTRA aba (ou outra tela) já filtrada (`#/financeiro/contas-a-pagar?titulo=TP-00012`): pelo `irParaEndereco`
+ * a aba aberta corrigiria a barra de volta (é a regra "a barra nunca mente" do `AbaNoEndereco`). A permissão continua valendo: tela sem acesso mostra o aviso de sempre.
+ */
+export function abrirComoLink(hash: string): void {
+  if (typeof window === 'undefined') return;
+  if (hash === window.location.hash) return;
+  const url = window.location.pathname + window.location.search + hash;
+  try { window.history.pushState(MARCA, '', url); } catch { window.location.hash = hash; return; }   // sem a API do histórico: o `#` novo avisa pelo próprio navegador
+  ultimoEndereco = hash;
+  repassar(hash, 'navegador');
+}
+
 /** Tira o endereço da barra (sair do sistema): a próxima pessoa que entrar neste computador não pode parar na tela da anterior. */
 export function zerarEndereco(): void {
   if (typeof window === 'undefined') return;

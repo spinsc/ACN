@@ -26,7 +26,7 @@ function cte(o = {}) {
     + `<xMunIni>BIGUACU</xMunIni><UFIni>SC</UFIni><xMunFim>PALHOCA</xMunFim><UFFim>SC</UFFim>${toma}</ide><compl><xObs>Obs &amp;amp; volumes</xObs></compl>`
     + `<emit><CNPJ>${TRANSP}</CNPJ><xNome>TRANSPORTADORA INVENTADA</xNome><enderEmit><UF>SC</UF></enderEmit></emit>${parte('rem', d.rem, 'REMETENTE INVENTADO')}${parte('dest', d.dest, 'DESTINATARIO INVENTADO')}`
     + `<vPrest>${d.valor == null ? '' : `<vTPrest>${d.valor}</vTPrest>`}<vRec>200.00</vRec></vPrest><imp><ICMS><ICMS00><CST>00</CST><vICMS>40.05</vICMS></ICMS00></ICMS></imp>`
-    + `<infCTeNorm><infCarga><vCarga>1000.50</vCarga></infCarga><infDoc><infNFe><chave>${NFE}</chave></infNFe></infDoc></infCTeNorm></infCte></CTe>`
+    + `<infCTeNorm><infCarga><vCarga>1000.50</vCarga></infCarga><infDoc><infNFe><chave>${NFE}</chave></infNFe></infDoc>${d.cobr || ''}</infCTeNorm></infCte></CTe>`
     + (d.prot ? `<protCTe><infProt><chCTe>${chave}</chCTe><cStat>${d.prot}</cStat></infProt></protCTe>` : '') + `</cteProc>`;
 }
 const le = (xml) => X.lerArquivoFiscal('c.xml', xml);
@@ -82,5 +82,18 @@ t('resumo diz quantos estão sem valor', () => assert.equal(C.resumoDosCtes(LIST
 
 t('a chave diz se é de frete (57 ou 67) ou de nota (55)', () => { assert.equal(C.ehChaveDeCte(chaveDe(TRANSP, 1)), true); assert.equal(C.ehChaveDeCte(chaveDe(TRANSP, 1, '67')), true); assert.equal(C.ehChaveDeCte(NFE), false); assert.equal(C.ehChaveDeCte(''), false); });
 t('a soma de vários fretes fecha nos centavos', () => assert.equal(C.resumoDosCtes([linha(), linha({ chave: 'k2' }), linha({ chave: 'k3' })], new Set(), new Map([['k1', 1.15], ['k2', 1.15], ['k3', 1.15]])).total, 3.45));
+
+// ── P4 das contas a pagar (11/12/2026): as duplicatas da cobrança viram os títulos do frete ──
+const COBR = '<cobr><fat><nFat>F1</nFat><vOrig>235.61</vOrig><vLiq>235.61</vLiq></fat><dup><nDup>001</nDup><dVenc>2026-12-20</dVenc><vDup>100.00</vDup></dup><dup><nDup>002</nDup><dVenc>2027-01-20T00:00:00</dVenc><vDup>135.61</vDup></dup></cobr>';
+t('P4: o CT-e sem cobrança não traz parcelas', () => assert.deepEqual(le(cte()).parcelas, []));
+t('P4: as duplicatas vêm com número, dia (sem hora) e valor', () => assert.deepEqual(le(cte({ cobr: COBR })).parcelas, [
+  { n: 1, numero: '001', vencimento: '2026-12-20', valor: 100 }, { n: 2, numero: '002', vencimento: '2027-01-20', valor: 135.61 }]));
+t('P4: duplicata com dia ilegível fica sem dia (o banco dá vencimento "a confirmar")', () => assert.equal(le(cte({ cobr: '<cobr><dup><nDup>1</nDup><dVenc>20/12/2026</dVenc><vDup>5</vDup></dup></cobr>' })).parcelas[0].vencimento, ''));
+t('P4: o registro leva as parcelas ao banco, sem a de valor zero ou sem valor', () => {
+  const r = reg({ cobr: '<cobr><dup><nDup>1</nDup><dVenc>2026-12-20</dVenc><vDup>10.00</vDup></dup><dup><nDup>2</nDup><dVenc>2026-12-21</dVenc><vDup>0</vDup></dup><dup><nDup>3</nDup><dVenc>xx</dVenc></dup><dup><dVenc>xx</dVenc><vDup>7</vDup></dup></cobr>' });
+  assert.deepEqual(r.parcelas, [{ numero: '1', vencimento: '2026-12-20', valor: 10 }, { numero: null, vencimento: null, valor: 7 }]);
+});
+t('P4: o registro guarda só o dia da duplicata e deixa nulo o dia ilegível, mesmo vindo de outra leitura', () => { const x = le(cte()); x.parcelas = [{ numero: '1', vencimento: '2026-12-20T00:00:00', valor: 5 }, { numero: '2', vencimento: '20/12/2026', valor: 6 }]; assert.deepEqual(C.registroDoCte(x, EMPRESAS, [], 'x').parcelas.map(p => p.vencimento), ['2026-12-20', null]); });
+t('P4: o CT-e lido sem a lista de parcelas (registrado só pelo PDF) manda a lista vazia', () => { const x = le(cte()); delete x.parcelas; assert.deepEqual(C.registroDoCte(x, EMPRESAS, [], 'x').parcelas, []); });
 
 console.log(`${ok} conferências passaram.`);

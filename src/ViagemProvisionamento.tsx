@@ -23,6 +23,7 @@ import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { CampoNumero } from './ViagemCampos';
 import { fmtReais } from './ViagemCalculo';
 import { situacaoDaVerba, textoDaVerba } from './ViagemVerba';
+import { TituloDaVerba } from './ViagemTituloDaVerba';
 import { codigoDaEmpresa, empresaParaGravar } from './Empresas';
 import { EscolhaDeEmpresa } from './EscolhaDeEmpresa';
 import { mdiPlus, mdiClose, mdiPaperclip, mdiContentSaveOutline, mdiPencilOutline, mdiCarOutline, mdiHistory, mdiCashCheck } from '@mdi/js';
@@ -154,6 +155,8 @@ export function BlocoProvisionamento({ v, set, pode, frota, erroFrota, orcamento
           )}
           {noProvisionamento && situacaoVerba === 'sem_verba' && <span className="acn-ajuda">Informe a verba total, salve a viagem e libere: a equipe só sai com a verba liberada.</span>}
         </div>
+        {/* P4 (11/12/2026): liberar a verba cria o título nas Contas a pagar; aqui se vê onde ele está */}
+        <TituloDaVerba v={v} podeAbrir={!!pode.financeiro} />
         <div className="acn-vg-grade">
           <div className="acn-vg-campo"><label className="acn-label">Hotel</label>
             <input className="acn-input" aria-label="Nome do hotel" placeholder="Nome do hotel" value={hotel.nome || ''} onChange={e => setHotel('nome', e.target.value)} /></div>

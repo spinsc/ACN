@@ -3,6 +3,8 @@
 // divide o título da nota sem parcela e cancela ou reabre com motivo (P1). P2: o título anda A pagar → Programado (dia e conta) → Aprovado (alçada, em lote; quem programou não aprova o
 // próprio) → Pago (baixa com conta da mesma empresa e comprovante); a nota fora da tolerância do pedido trava até o Admin ou o gerente liberar com motivo; o estorno devolve a "A pagar".
 // P3a (mesmo dia): a visão "Previsão dos pedidos" (o que ainda vamos pagar pelos pedidos de compra sem nota; PrevisaoDePagamentoTela.tsx), fora dos números dos títulos.
+// P4 (11/12/2026): entram aqui o pedido de pagamento de terceiro aceito pelo Financeiro, o conhecimento de frete pago por nós e a verba de viagem liberada; a janela do título mostra
+// de onde ele veio (o pedido e os serviços, o frete, a viagem) e o filtro "Origem" separa cada um. O título abre pelo endereço: #/financeiro/contas-a-pagar?titulo=TP-00001.
 // Só o Financeiro com "Ver valores" e o Admin veem (o banco confere tudo de novo). Regras em ContasAPagar.ts, leitura e gravação em ContasAPagarDados.ts.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -29,6 +31,7 @@ import {
   motivoQueNaoAprova, motivoQueNaoPrograma, perfisDoTexto, podeAprovar, podeDesaprovar, podeDesprogramar, podeEstornar, podeLiberar, podePagar, podeProgramar,
   seloDaEtapa, somaDosTitulos, textoDaAlcada, textoDaTrava, valorPagoEmCentavos, MAXIMO_DO_COMPROVANTE_MB,
   ehContaAvulsa, nomeDoDocumento, podeEditarConta, tipoDoDocumento,
+  familiaDaOrigem, FILTROS_DA_ORIGEM, filtroDaOrigemValido, motivoQueNaoCancela, type FiltroDaOrigem, type FamiliaDaOrigem,
   type AlcadaLida, type BaixaDigitada, type ContaParaPagar, type EtapaDoTitulo, type FiltroDosTitulos, type Mostrar, type ParcelaDigitada, type PoderNasContas,
   type Soma, type Titulo,
 } from './ContasAPagar';
@@ -37,6 +40,9 @@ import {
   type LeituraDosTitulos, type PedidoDoTitulo,
 } from './ContasAPagarDados';
 import { PrevisaoDosPedidos } from './PrevisaoDePagamentoTela';
+import { abrirViagemPeloEndereco } from './ViagemNoEndereco';
+import { abrirComoLink } from './EnderecoDoNavegador';
+import { montarEnderecoDaAba } from './Rotas';
 import { JanelaDaConta, JanelaDasContasFixas, QuadroDaConta } from './ContasAPagarAvulsoTela';
 import { resumoDaPrevisao } from './PrevisaoDePagamento';
 import { lerPrevisoesDoBanco, type LeituraDasPrevisoes } from './ContasAPagarDados';
@@ -351,6 +357,8 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
   const t = detalhe?.lidos?.titulos[0] ?? titulo;
   const etapa = etapaDoTitulo(t);
   const avulsa = ehContaAvulsa(t);   // P3b: conta sem nota (lançada à mão ou de conta fixa)
+  const familia = familiaDaOrigem(t.origem);   // P4: nota, conta, terceiro, frete (CT-e) ou verba de viagem
+  const daNota = familia === 'nota';
 
   const ler = useCallback(async () => {
     setDetalhe(null);
@@ -368,7 +376,9 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
   }, [titulo.chave, titulo.pedidos]);
 
   const PERGUNTA: Record<AcaoComMotivo, { oQue: string; pergunta: string; feito: string }> = {
-    cancelar: { oQue: 'cancelar este título', pergunta: `Por que cancelar o título ${t.numero} (${dinheiro(t.valor)})? (${MOTIVO_MINIMO_DE_LETRAS} letras ou mais; fica no histórico. O sistema não o recria sozinho.)`, feito: 'cancelado' },
+    cancelar: { oQue: 'cancelar este título', pergunta: familia === 'terceiro'
+      ? `Cancelar o título ${t.numero} (${dinheiro(t.valor)}) DEVOLVE o pedido ${t.pedido_terceiro?.numero || 'de pagamento'} a quem pediu, que pede de novo se for o caso. Por quê? (${MOTIVO_MINIMO_DE_LETRAS} letras ou mais; quem pediu lê este motivo.)`
+      : `Por que cancelar o título ${t.numero} (${dinheiro(t.valor)})? (${MOTIVO_MINIMO_DE_LETRAS} letras ou mais; fica no histórico. O sistema não o recria sozinho.)`, feito: familia === 'terceiro' ? 'cancelado (o pedido voltou a quem pediu como devolvido)' : 'cancelado' },
     reabrir: { oQue: 'reabrir este título', pergunta: `Por que reabrir o título ${t.numero}? (${MOTIVO_MINIMO_DE_LETRAS} letras ou mais; fica no histórico.)`, feito: 'reaberto' },
     desprogramar: { oQue: 'tirar da programação', pergunta: `O título ${t.numero} já foi aprovado: tirar da programação desfaz a aprovação. Por quê? (${MOTIVO_MINIMO_DE_LETRAS} letras ou mais; fica no histórico.)`, feito: 'tirado da programação' },
     desaprovar: { oQue: 'desfazer a aprovação', pergunta: `Por que desfazer a aprovação de ${t.numero} (${dinheiro(t.valor)})? Ele volta a esperar a aprovação. (${MOTIVO_MINIMO_DE_LETRAS} letras ou mais; fica no histórico.)`, feito: 'com a aprovação desfeita' },
@@ -409,6 +419,8 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
 
   const historico = detalhe?.lidos?.titulos[0]?.historico ?? null;
   const nota = detalhe?.lidos?.titulos[0]?.nota ?? null;
+  const pedidoT = detalhe?.lidos?.titulos[0]?.pedido_terceiro ?? t.pedido_terceiro;
+  const ROTULO_DO_CREDOR: Record<FamiliaDaOrigem, string> = { nota: 'Fornecedor', conta: 'Fornecedor', terceiro: 'Favorecido', cte: 'Transportadora', viagem: 'Equipe' };
   const motivoAprovar = etapa === 'programado' ? motivoQueNaoAprova(t, eu) : '';
   const motivoProgramar = t.situacao === 'aberto' && !t.aprovado_em ? motivoQueNaoPrograma(t) : '';
   return (
@@ -417,14 +429,66 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
         {erro && <Faixa tom="erro" acao={reler ? <Botao pequeno onClick={() => onMudou('', 'info')}>Fechar e ler de novo</Botao> : undefined}>{erro}</Faixa>}
         {t.situacao === 'cancelado' && <Faixa tom="erro">{textoDoCancelamento(t)}</Faixa>}
         <dl className="acn-fcad-dados">
-          <div><dt>Fornecedor</dt><dd><strong>{t.credor_nome}</strong>{t.credor_doc ? ` · ${formatarDoc(t.credor_doc)}` : ''}{t.entre_empresas ? ' · nota da outra empresa do grupo' : ''}</dd></div>
+          <div><dt>{ROTULO_DO_CREDOR[familia]}</dt><dd><strong>{t.credor_nome}</strong>{t.credor_doc ? ` · ${formatarDoc(t.credor_doc)}` : ''}{t.entre_empresas ? ' · nota da outra empresa do grupo' : ''}</dd></div>
           <div><dt>Quem deve</dt><dd>{rotuloDaEmpresa(t.empresa)}</dd></div>
           <div><dt>Valor</dt><dd><strong>{dinheiro(t.valor)}</strong></dd></div>
           <div><dt>Vencimento</dt><dd>{dataBR(t.vencimento)} <SeloDoTitulo t={t} hoje={hoje} />{t.vencimento_original && t.vencimento_original !== t.vencimento ? <div className="acn-fraco">na nota: {dataBR(t.vencimento_original)}</div> : null}</dd></div>
-          {!avulsa && <div><dt>Nota</dt><dd>{nomeDaNota(t)} · emitida em {dataBR(t.emissao_dia)}{nota?.valor_nf != null ? ` · ${dinheiro(nota.valor_nf)}` : ''}{nota?.so_pdf ? ' · registrada só pelo PDF' : ''}<div className="acn-fraco">{textoDaParcela(t)} · {rotuloDoTipoDaNota(t.tipo_nota)}</div></dd></div>}
-          {!avulsa && nota?.natureza && <div><dt>Natureza da operação</dt><dd>{nota.natureza}</dd></div>}
+          {daNota && <div><dt>Nota</dt><dd>{nomeDaNota(t)} · emitida em {dataBR(t.emissao_dia)}{nota?.valor_nf != null ? ` · ${dinheiro(nota.valor_nf)}` : ''}{nota?.so_pdf ? ' · registrada só pelo PDF' : ''}<div className="acn-fraco">{textoDaParcela(t)} · {rotuloDoTipoDaNota(t.tipo_nota)}</div></dd></div>}
+          {daNota && nota?.natureza && <div><dt>Natureza da operação</dt><dd>{nota.natureza}</dd></div>}
+          {familia === 'cte' && <div><dt>Conhecimento de frete</dt><dd>{nomeDoDocumento(t)} · emitido em {dataBR(t.emissao_dia)}{t.cte?.valor_prestacao != null ? ` · frete ${dinheiro(t.cte.valor_prestacao)}` : ''}{t.cte?.so_pdf ? ' · registrado só pelo PDF' : ''}<div className="acn-fraco">{textoDaParcela(t)}</div></dd></div>}
         </dl>
         {avulsa && <QuadroDaConta t={t} />}
+        {familia === 'terceiro' && (
+          <div className="acn-quadro" data-origem-do-titulo="terceiro">
+            <div className="acn-quadro-titulo">Pedido de pagamento de terceiro {pedidoT?.numero || ''}</div>
+            {!pedidoT ? <Faixa tom="atencao">Não foi possível ler o pedido que gerou este título.</Faixa> : (
+              <>
+                <dl className="acn-fcad-dados">
+                  <div><dt>Nota do prestador</dt><dd>{pedidoT.nota_fiscal ? `Nº ${pedidoT.nota_fiscal}` : <span className="acn-txt-erro">número não informado</span>}</dd></div>
+                  <div><dt>Forma</dt><dd>{pedidoT.forma || '—'}</dd></div>
+                  <div><dt>Dados para pagar</dt><dd>{pedidoT.dados_pagamento || <span className="acn-fraco">não informados</span>}</dd></div>
+                  <div><dt>Quem pediu</dt><dd>{pedidoT.solicitante || '—'}</dd></div>
+                  {pedidoT.observacao && <div><dt>Observações</dt><dd>{pedidoT.observacao}</dd></div>}
+                </dl>
+                {pedidoT.servicos && pedidoT.servicos.length > 0 && (
+                  <ul className="acn-cap-irmaos" data-servicos-do-pedido="1">
+                    {pedidoT.servicos.map((s, i) => <li key={`${s.numero}-${i}`}><span><strong>{s.ligacao_rotulo ? `${String(s.ligacao_tipo || '').toUpperCase()} ${s.ligacao_rotulo}` : s.numero}</strong> · {s.tipo || '—'} · {s.numero}{s.valor != null ? ` · ${dinheiro(s.valor)}` : ''}</span></li>)}
+                  </ul>
+                )}
+              </>
+            )}
+            <div className="acn-fcad-barra"><Botao pequeno variante="discreto" onClick={() => abrirComoLink(montarEnderecoDaAba('financeiro', ['pagamentos']))}>Abrir o quadro de pagamentos de terceiros</Botao></div>
+            <div className="acn-fraco">O quadro acompanha este título sozinho (Programado, Pago). Cancelar o título devolve o pedido a quem pediu.</div>
+          </div>
+        )}
+        {familia === 'cte' && (
+          <div className="acn-quadro" data-origem-do-titulo="cte">
+            <div className="acn-quadro-titulo">O frete</div>
+            {!t.cte ? <Faixa tom="atencao">Não foi possível ler o conhecimento de frete deste título.</Faixa> : (
+              <dl className="acn-fcad-dados">
+                <div><dt>De → para</dt><dd>{t.cte.origem || '—'} → {t.cte.destino || '—'}</dd></div>
+                <div><dt>Remetente</dt><dd>{t.cte.remetente || '—'}</dd></div>
+                <div><dt>Destinatário</dt><dd>{t.cte.destinatario || '—'}</dd></div>
+                <div><dt>Notas transportadas</dt><dd>{t.cte.notas.length ? t.cte.notas.map(k => `NF ${Number(k.slice(25, 34))}`).join(', ') : '—'}</dd></div>
+              </dl>
+            )}
+            <div className="acn-fraco">O título nasceu sozinho quando o conhecimento de frete pago por nós foi guardado. Se ele for cancelado na Fazenda, o título se cancela sozinho.</div>
+          </div>
+        )}
+        {familia === 'viagem' && (
+          <div className="acn-quadro" data-origem-do-titulo="viagem">
+            <div className="acn-quadro-titulo">A viagem</div>
+            {!t.viagem ? <Faixa tom="atencao">Não foi possível ler a viagem deste título.</Faixa> : (
+              <dl className="acn-fcad-dados">
+                <div><dt>Viagem</dt><dd><strong>{t.viagem.titulo || '—'}</strong></dd></div>
+                <div><dt>Saída</dt><dd>{dataBR(t.viagem.data_saida)}</dd></div>
+                <div><dt>Verba liberada</dt><dd>{dinheiro(t.viagem.verba_liberada_valor)}{t.viagem.verba_liberada_por ? ` · por ${t.viagem.verba_liberada_por}` : ''}</dd></div>
+              </dl>
+            )}
+            {t.viagem && <div className="acn-fcad-barra"><Botao pequeno variante="discreto" onClick={() => abrirViagemPeloEndereco(t.viagem!.id)}>Abrir a viagem</Botao></div>}
+            <div className="acn-fraco">O título acompanha a viagem: mudar a verba depois da liberação o cancela (o Financeiro libera de novo) e a viagem que sai do provisionamento também.</div>
+          </div>
+        )}
 
         {t.situacao !== 'cancelado' && (
           <div className="acn-quadro" data-pagamento-do-titulo="1">
@@ -459,7 +523,7 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
 
         {irmaos.length > 1 && (
           <div className="acn-quadro" data-irmaos-do-titulo="1">
-            <div className="acn-quadro-titulo">{avulsa ? 'As parcelas desta conta' : 'Os títulos desta nota'}</div>
+            <div className="acn-quadro-titulo">{avulsa ? 'As parcelas desta conta' : familia === 'cte' ? 'Os títulos deste conhecimento de frete' : familia === 'viagem' ? 'Os títulos desta verba' : 'Os títulos desta nota'}</div>
             <ul className="acn-cap-irmaos">
               {irmaos.map(o => (
                 <li key={o.id} className={o.id === t.id ? 'acn-cap-este' : undefined}>
@@ -471,7 +535,7 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
           </div>
         )}
 
-        {!avulsa && <div className="acn-quadro" data-pedido-do-titulo="1">
+        {daNota && <div className="acn-quadro" data-pedido-do-titulo="1">
           <div className="acn-quadro-titulo">Pedido de compra</div>
           {!t.pedidos.length
             ? <div className="acn-ajuda">Nenhum pedido ligado a esta nota. A ligação nota × pedido é feita na aba Notas de entrada › Pedidos (ou sozinha, quando a Logística digita o número da nota no recebimento).</div>
@@ -491,6 +555,7 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
           {podeReabrir(t) && <Botao pequeno icone={mdiUndo} onClick={() => comMotivo('reabrir')} disabled={ocupado}>Reabrir</Botao>}
         </div>
         {t.situacao === 'aberto' && t.programado_para && <div className="acn-fraco">Programado: para {avulsa ? 'editar' : 'dividir'} ou cancelar, tire da programação antes.</div>}
+        {t.situacao === 'aberto' && motivoQueNaoCancela(t) && <div className="acn-fraco" data-por-que-nao-cancela="1">{motivoQueNaoCancela(t)}</div>}
 
         <div className="acn-quadro">
           <div className="acn-quadro-titulo">Histórico</div>
@@ -513,6 +578,8 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
 }
 
 // ═══ A aba ═════════════════════════════════════════════════════════════════════════════════
+/** P4: o selo da origem na lista (a nota e a conta sem nota já se mostram pelo documento). */
+const SELO_DA_ORIGEM: Partial<Record<FamiliaDaOrigem, string>> = { terceiro: 'Terceiro', cte: 'Frete', viagem: 'Viagem' };
 const ROTULO_DO_MOSTRAR: Record<Mostrar, string> = {
   abertos: 'Em aberto', vencidos: 'Vencidos', hoje: 'Vencem hoje', semana: 'Próximos 7 dias', mes: 'Próximos 30 dias', confirmar: 'A confirmar',
   a_aprovar: 'A aprovar', aprovados: 'Aprovados', travados: 'Travados', pagos: 'Pagos', antes: 'Antes do início', cancelados: 'Cancelados', todos: 'Todos',
@@ -526,6 +593,9 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
   const [carregando, setCarregando] = useState(true);
   const [mostrarTxt, setMostrar] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'contas_a_pagar', chave: 'mostrar', padrao: 'abertos', validar: v => (MOSTRAR as string[]).includes(v) });
   const [empresaTxt, setEmpresa] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'contas_a_pagar', chave: 'empresa', padrao: TODAS_AS_EMPRESAS, validar: v => filtroDeEmpresaValido(v) });
+  const [origemTxt, setOrigem] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'contas_a_pagar', chave: 'origem', padrao: 'todas', validar: v => filtroDaOrigemValido(v) });
+  // P4: o título que o endereço pede (o quadro de terceiros e o aviso levam até ele): abre a janela quando a lista chega
+  const [tituloNoEndereco, setTituloNoEndereco] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'contas_a_pagar', chave: 'titulo', padrao: 'nenhum', validar: v => v === 'nenhum' || /^TP-\d{5,}$/.test(v) });
   const [busca, setBusca] = useState('');
   const [de, setDe] = useState('');
   const [ate, setAte] = useState('');
@@ -539,6 +609,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
   const [vendoFixas, setVendoFixas] = useState(false);
   const mostrar = mostrarTxt as Mostrar;
   const empresa = empresaTxt as FiltroDeEmpresa;
+  const origem = origemTxt as FiltroDaOrigem;
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -553,8 +624,15 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
   const todos = useMemo(() => lida?.lidos?.titulos ?? [], [lida]);
   const daEmpresa = useMemo(() => todos.filter(t => passaNoFiltroDeEmpresa(t.empresa, empresa)), [todos, empresa]);
   const resumo = useMemo(() => resumoDosTitulos(daEmpresa, hoje, empresa === TODAS_AS_EMPRESAS), [daEmpresa, hoje, empresa]);
-  const filtro: FiltroDosTitulos = { mostrar, busca, de, ate };
-  const filtrados = useMemo(() => ordenarTitulos(filtrarTitulos(daEmpresa, { mostrar, busca, de, ate }, hoje)), [daEmpresa, mostrar, busca, de, ate, hoje]);
+  const filtro: FiltroDosTitulos = { mostrar, busca, de, ate, origem };
+  const filtrados = useMemo(() => ordenarTitulos(filtrarTitulos(daEmpresa, { mostrar, busca, de, ate, origem }, hoje)), [daEmpresa, mostrar, busca, de, ate, origem, hoje]);
+  useEffect(() => {
+    if (tituloNoEndereco === 'nenhum' || !lida?.lidos) return;
+    const achado = todos.find(x => x.numero === tituloNoEndereco);
+    if (achado) setAberto(achado.id);
+    else setAviso({ tom: 'atencao', texto: `Não encontrei o título ${tituloNoEndereco} (ou você não tem acesso a ele).` });
+  }, [tituloNoEndereco, lida, todos]);
+  const fecharTitulo = () => { setAberto(null); if (tituloNoEndereco !== 'nenhum') setTituloNoEndereco('nenhum'); };
   const somaFiltrados = filtrados.reduce((s, t) => s + centavos(t.valor), 0);
   const semLeitura = !lida?.lidos;
   const abertoTitulo = aberto ? todos.find(t => t.id === aberto) || null : null;
@@ -591,24 +669,24 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
 
   const conferir = async () => {
     if (conferindo) return;
-    if (!(await confirmar('Conferir os títulos com todas as notas de entrada guardadas? O sistema cria o que faltou, cancela o que a nota não justifica mais (cancelada, remessa) e reabre o que voltou a valer. O que uma pessoa mudou não é desfeito, e título pago nunca é cancelado.'))) return;
+    if (!(await confirmar('Conferir os títulos com todas as notas de entrada, os conhecimentos de frete guardados e as verbas de viagem que já têm título? O sistema cria o que faltou, cancela o que o documento não justifica mais (cancelado, remessa, verba mudada) e reabre o que voltou a valer. O que uma pessoa mudou não é desfeito, e título pago nunca é cancelado.'))) return;
     setConferindo(true); setAviso(null);
     const r = await conferirComAsNotas();
     setConferindo(false);
     if (!r.ok) { setAviso({ tom: 'erro', texto: `Não foi possível conferir com as notas: ${r.erro}` }); return; }
     setAviso({ tom: 'ok', texto: r.criados || r.cancelados || r.reabertos
-      ? `${r.notas} nota(s) conferida(s): ${r.criados} título(s) criado(s), ${r.cancelados} cancelado(s) e ${r.reabertos} reaberto(s).`
-      : `${r.notas} nota(s) conferida(s): os títulos já estavam de acordo com as notas.` });
+      ? `${r.notas} nota(s), ${r.ctes} conhecimento(s) de frete e ${r.viagens} verba(s) de viagem conferidos: ${r.criados} título(s) criado(s), ${r.cancelados} cancelado(s) e ${r.reabertos} reaberto(s).`
+      : `${r.notas} nota(s), ${r.ctes} conhecimento(s) de frete e ${r.viagens} verba(s) de viagem conferidos: os títulos já estavam de acordo.` });
     await carregar();
   };
 
   const exportar = async () => {
     await baixarPlanilha('Contas_a_pagar', [{
-      nome: 'Títulos', colunas: [{ rotulo: 'Título' }, { rotulo: 'Empresa' }, { rotulo: 'Fornecedor', largura: 34 }, { rotulo: 'CNPJ/CPF', largura: 20 }, { rotulo: 'Nota ou conta', largura: 24 },
+      nome: 'Títulos', colunas: [{ rotulo: 'Título' }, { rotulo: 'Empresa' }, { rotulo: 'Origem', largura: 20 }, { rotulo: 'Credor', largura: 34 }, { rotulo: 'CNPJ/CPF', largura: 20 }, { rotulo: 'Documento', largura: 28 },
         { rotulo: 'Parcela', largura: 24 }, { rotulo: 'Tipo da nota ou categoria', largura: 20 }, { rotulo: 'Emissão', largura: 12 }, { rotulo: 'Vencimento', largura: 12 },
         { rotulo: 'Situação', largura: 26 }, { rotulo: 'Etapa', largura: 22 }, { rotulo: 'Programado para', largura: 14 }, { rotulo: 'Conta', largura: 20 }, { rotulo: 'Aprovado por', largura: 22 },
         { rotulo: 'Travado', largura: 10 }, { rotulo: 'Valor', formato: 'moeda' as const }, { rotulo: 'Pago em', largura: 12 }, { rotulo: 'Valor pago', formato: 'moeda' as const }, { rotulo: 'Pedido(s)', largura: 18 }],
-      linhas: filtrados.map(t => [t.numero, rotuloDaEmpresa(t.empresa), t.credor_nome, formatarDoc(t.credor_doc), nomeDoDocumento(t), textoDaParcela(t), tipoDoDocumento(t),
+      linhas: filtrados.map(t => [t.numero, rotuloDaEmpresa(t.empresa), FILTROS_DA_ORIGEM.find(o => o.id === familiaDaOrigem(t.origem))?.rotulo || '', t.credor_nome, formatarDoc(t.credor_doc), nomeDoDocumento(t), textoDaParcela(t), tipoDoDocumento(t),
         dataBR(t.emissao_dia), dataBR(t.vencimento), seloDoVencimento(t, hoje).texto, ROTULO_DA_ETAPA[etapaDoTitulo(t)], t.programado_para ? dataBR(t.programado_para) : '',
         t.situacao === 'pago' ? t.pago_conta || '' : t.programado_conta || '', t.aprovado_por || '', t.travado ? 'Sim' : '', t.valor,
         t.pago_em ? dataBR(t.pago_em) : '', t.valor_pago ?? '', t.pedidos.map(p => p.numero || '').join(', ')]),
@@ -631,7 +709,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
             onMudou={(texto, tom = 'ok') => { setAviso(texto ? { tom, texto } : null); void carregar(); }} onReler={() => { void carregar(); }} />
         </>
       ) : (<>
-      <div className="acn-ajuda">Os títulos nascem sozinhos das <strong>notas de entrada</strong>: cada parcela escrita no XML vira um título; a nota sem parcela gera um título com o vencimento <strong>a confirmar</strong> (o dia da emissão, até alguém confirmar ou dividir). Remessa de cliente e nota cancelada não geram título. O que vence antes de {dataBR(INICIO_DAS_CONTAS)} fica em <strong>Antes do início</strong>, fora dos totais (quem pagava era o Focco). Para pagar: <strong>programe</strong> o dia e a conta, a <strong>aprovação</strong> (pela alçada) libera e a <strong>baixa</strong> registra o pagamento com o comprovante. A nota que foge do pedido mais que a tolerância <strong>trava</strong> o pagamento até ser liberada. O que ainda vamos pagar pelos pedidos sem nota fica na visão <strong>Previsão dos pedidos</strong>, fora destes números. A conta <strong>sem nota</strong> (aluguel, imposto, tarifa) se lança à mão, com o centro de custo, e o que se repete todo mês vai em <strong>Contas fixas</strong>: paga, ela vira sozinha a despesa do centro.</div>
+      <div className="acn-ajuda">Os títulos nascem sozinhos das <strong>notas de entrada</strong>: cada parcela escrita no XML vira um título; a nota sem parcela gera um título com o vencimento <strong>a confirmar</strong> (o dia da emissão, até alguém confirmar ou dividir). Remessa de cliente e nota cancelada não geram título. Também nascem sozinhos o título do <strong>pedido de pagamento de terceiro</strong> que o Financeiro aceita no quadro, o do <strong>conhecimento de frete</strong> pago por nós e o da <strong>verba de viagem</strong> liberada. O que vence antes de {dataBR(INICIO_DAS_CONTAS)} fica em <strong>Antes do início</strong>, fora dos totais (quem pagava era o Focco). Para pagar: <strong>programe</strong> o dia e a conta, a <strong>aprovação</strong> (pela alçada) libera e a <strong>baixa</strong> registra o pagamento com o comprovante. A nota que foge do pedido mais que a tolerância <strong>trava</strong> o pagamento até ser liberada. O que ainda vamos pagar pelos pedidos sem nota fica na visão <strong>Previsão dos pedidos</strong>, fora destes números. A conta <strong>sem nota</strong> (aluguel, imposto, tarifa) se lança à mão, com o centro de custo, e o que se repete todo mês vai em <strong>Contas fixas</strong>: paga, ela vira sozinha a despesa do centro.</div>
       {lida?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as contas a pagar ({lida.erro}).</Faixa>}
       {aviso && aviso.texto && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
 
@@ -681,6 +759,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
             : m === 'a_aprovar' ? resumo.aAprovar.qtd || null : m === 'aprovados' ? resumo.aprovados.qtd || null : m === 'travados' ? resumo.travados || null : null,
         }))} />
         <Chips rotulo="Quem deve" ativo={empresa} onChange={v => setEmpresa(v)} itens={OPCOES_DO_FILTRO_DE_EMPRESA.map(o => ({ id: o.id, rotulo: o.rotulo }))} />
+        <Chips rotulo="Origem" ativo={origem} onChange={v => setOrigem(v)} itens={FILTROS_DA_ORIGEM.map(o => ({ id: o.id, rotulo: o.rotulo }))} />
       </div>
       {aprovaAlgo && marcadosValidos.length > 0 && (
         <div className="acn-cap-selecao" data-barra-de-aprovacao="1">
@@ -695,7 +774,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
         <table className="acn-tabela acn-densa acn-cap-tabela">
           <thead><tr>
             {aprovaAlgo && <th className="acn-cap-marca"><input type="checkbox" aria-label="Marcar todos os que posso aprovar" checked={todosNaTelaMarcados} disabled={!aprovaveisNaTela.length} onChange={alternarTodos} title={aprovaveisNaTela.length ? 'Marca os títulos desta lista que você pode aprovar' : 'Nenhum título desta lista espera a sua aprovação'} /></th>}
-            <th>Título</th><th>Fornecedor</th><th>Nota ou conta</th><th>Vencimento</th><th className="acn-dir">Valor</th><th>Ações</th>
+            <th>Título</th><th>Credor</th><th>Documento</th><th>Vencimento</th><th className="acn-dir">Valor</th><th>Ações</th>
           </tr></thead>
           <tbody>
             {naTela.map(t => {
@@ -705,7 +784,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
                   {aprovaAlgo && <td className="acn-cap-marca">{aprova ? <input type="checkbox" aria-label={`Marcar ${t.numero} para aprovar`} checked={marcados.includes(t.id)} onChange={() => alternar(t.id)} /> : null}</td>}
                   <td className="acn-nowrap"><strong>{t.numero}</strong> <Selo familia="neutro" ponto={false}>{rotuloDaEmpresa(t.empresa)}</Selo>{t.pedidos.length ? <div className="acn-fraco">{t.pedidos.map(p => p.numero || '—').join(', ')}</div> : null}</td>
                   <td className="acn-fpro-desc">{t.credor_nome}<div className="acn-fraco">{formatarDoc(t.credor_doc)}{t.entre_empresas ? ' · entre as empresas do grupo' : ''}</div></td>
-                  <td className="acn-fpro-desc">{nomeDoDocumento(t)}{ehContaAvulsa(t) && <> <Selo familia="neutro" ponto={false}>{t.origem === 'conta_fixa' ? 'Conta fixa' : 'Sem nota'}</Selo></>}<div className="acn-fraco">{textoDaParcela(t)} · {tipoDoDocumento(t)}</div></td>
+                  <td className="acn-fpro-desc">{nomeDoDocumento(t)}{ehContaAvulsa(t) && <> <Selo familia="neutro" ponto={false}>{t.origem === 'conta_fixa' ? 'Conta fixa' : 'Sem nota'}</Selo></>}{SELO_DA_ORIGEM[familiaDaOrigem(t.origem)] && <> <Selo familia="neutro" ponto={false}>{SELO_DA_ORIGEM[familiaDaOrigem(t.origem)]}</Selo></>}<div className="acn-fraco">{textoDaParcela(t)} · {tipoDoDocumento(t)}</div></td>
                   <td className="acn-nowrap">{dataBR(t.vencimento)}<div><SeloDoTitulo t={t} hoje={hoje} /></div><div><SeloDaEtapa t={t} /></div></td>
                   <td className="acn-dir acn-num acn-nowrap">{dinheiro(t.valor)}{t.situacao === 'pago' && t.valor_pago != null && centavos(t.valor_pago) !== centavos(t.valor) ? <div className="acn-fraco">pago {dinheiro(t.valor_pago)}</div> : null}</td>
                   <td><div className="acn-fcad-acoes"><Botao pequeno variante={t.vencimento_a_confirmar && t.situacao === 'aberto' && !t.antes_do_inicio ? 'primario' : 'secundario'} onClick={() => { setAviso(null); setAberto(t.id); }}>{t.vencimento_a_confirmar && t.situacao === 'aberto' ? 'Confirmar…' : 'Abrir…'}</Botao></div></td>
@@ -721,8 +800,8 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
       </>)}
       {abertoTitulo && <JanelaDoTitulo key={abertoTitulo.id + abertoTitulo.atualizado_em} titulo={abertoTitulo} hoje={hoje} eu={eu} contas={contas} currentUser={currentUser}
         irmaos={ordenarTitulos(todos.filter(o => o.chave === abertoTitulo.chave))}
-        onClose={() => setAberto(null)} onAbrir={id => setAberto(id)}
-        onMudou={(texto, tom = 'ok') => { setAberto(null); setAviso(texto ? { tom, texto } : null); void carregar(); }} />}
+        onClose={fecharTitulo} onAbrir={id => setAberto(id)}
+        onMudou={(texto, tom = 'ok') => { fecharTitulo(); setAviso(texto ? { tom, texto } : null); void carregar(); }} />}
       {lancando && <JanelaDaConta original={null} hoje={hoje} currentUser={currentUser} onClose={() => setLancando(false)} onReler={() => { setLancando(false); void carregar(); }}
         onGravado={texto => { setLancando(false); setAviso({ tom: 'ok', texto }); void carregar(); }} />}
       {vendoFixas && <JanelaDasContasFixas hoje={hoje} currentUser={currentUser} onClose={() => { setVendoFixas(false); void carregar(); }} onMudou={() => { /* a lista relê ao fechar */ }} />}

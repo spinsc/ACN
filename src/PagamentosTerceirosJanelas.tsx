@@ -1,7 +1,8 @@
 // Pagamentos de terceiros no Financeiro (02/12/2026): as janelas do quadro: o cartão aberto (tudo o que o Financeiro precisa para pagar, num lugar só) e a janela do passo que pede um dado
-// (o dia programado, o dia do pagamento com o comprovante, o motivo de devolver ou de reabrir). Quem grava é a tela de fora (`PagamentosTerceirosTab.tsx`), que conhece o quadro: aqui só se pede e se confere.
+// (P4, 11/12/2026: a empresa que paga, ao aceitar; o motivo de devolver ou de reabrir). Programar e pagar saíram daqui: é nas Contas a pagar, no título que nasce ao aceitar.
+// Quem grava é a tela de fora (`PagamentosTerceirosTab.tsx`), que conhece o quadro: aqui só se pede e se confere.
 import React, { useEffect, useState } from 'react';
-import { mdiClose, mdiContentCopy } from '@mdi/js';
+import { mdiClose, mdiContentCopy, mdiOpenInNew } from '@mdi/js';
 import { Botao, Faixa, Selo } from './Interface';
 import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { copiarTexto } from './CopiarTexto';
@@ -12,7 +13,10 @@ import { anexarAoPagamento, lerAnexosDoPagamento, erroDosArquivos, LIMITE_DE_ARQ
 import type { TipoDeAnexo } from './PagamentosTerceirosDados';
 import {
   FRASE_DA_SITUACAO, dataBR, destinosDe, erroDoPasso, dadosParaOBanco, passoAte, ligacoesDoPedido, resumoDosServicos, selosDoCartao, situacaoDe, temArquivoDaNota,
+  temTitulo, vencimentoDoTitulo, FRASE_ANDA_NAS_CONTAS,
 } from './PagamentosTerceiros';
+import { abrirTituloNasContas } from './ContasAPagarEndereco';
+import { podeVerContasAPagar } from './utils/permissoes';
 import type { AnexoDePagamento, DadosDoPasso, Pagamento, PedidoDoPasso, SituacaoDoCartao } from './PagamentosTerceiros';
 import type { UsuarioLogado } from './UsuarioLogado';
 import { codigoDaEmpresa, rotuloDaEmpresa } from './Empresas';
@@ -23,27 +27,27 @@ const ROTULO_DO_TIPO = Object.fromEntries(TIPOS_DE_CUSTO.map(t => [t.id, t.rotul
 const ROTULO_DA_FORMA = Object.fromEntries(FORMAS_DE_PAGAMENTO.map(t => [t.id, t.rotulo]));
 const ROTULO_DO_ANEXO: Record<string, string> = { nota_fiscal: 'Nota fiscal', comprovante: 'Comprovante', outro: 'Arquivo' };
 
-const SELO_DA_SITUACAO: Record<SituacaoDoCartao, 'neutro' | 'info' | 'atencao' | 'ok' | 'erro'> = { solicitado: 'neutro', em_analise: 'info', programado: 'atencao', pago: 'ok', devolvido: 'erro', cancelado: 'neutro' };
+const SELO_DA_SITUACAO: Record<SituacaoDoCartao, 'neutro' | 'info' | 'atencao' | 'ok' | 'erro'> = { solicitado: 'neutro', em_analise: 'info', aceito: 'info', programado: 'atencao', pago: 'ok', devolvido: 'erro', cancelado: 'neutro' };
 
 // ═══ O PASSO QUE PEDE UM DADO ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-const TITULO_DO_PASSO: Record<Exclude<PedidoDoPasso, 'nada'>, string> = { programar: 'Programar o pagamento', pagar: 'Marcar como pago', devolver: 'Devolver a quem pediu', reabrir: 'Reabrir o pagamento' };
+const TITULO_DO_PASSO: Record<Exclude<PedidoDoPasso, 'nada'>, string> = { aceitar: 'Aceitar: vira título nas Contas a pagar', devolver: 'Devolver a quem pediu', reabrir: 'Reabrir o pagamento' };
 
 export function ModalDoPasso({ pagamento, pede, para, hoje, onClose, aoConfirmar }: {
   pagamento: Pagamento; pede: Exclude<PedidoDoPasso, 'nada'>; para: SituacaoDoCartao; hoje: string; onClose: () => void;
-  aoConfirmar: (dados: Record<string, string>, comprovantes: File[]) => Promise<string | null>;   // devolve a frase do erro, ou null quando gravou (a tela de fora fecha a janela)
+  aoConfirmar: (dados: Record<string, string>) => Promise<string | null>;   // devolve a frase do erro, ou null quando gravou (a tela de fora fecha a janela)
 }) {
-  const [d, setD] = useState<DadosDoPasso>({ programado_para: pagamento.programado_para || pagamento.vencimento || '', pago_em: hoje, motivo: '', empresa: codigoDaEmpresa(pagamento.empresa) });
-  const [comprovantes, setComprovantes] = useState<File[]>([]);
+  const [d, setD] = useState<DadosDoPasso>({ motivo: '', empresa: codigoDaEmpresa(pagamento.empresa) });
+  const venc = vencimentoDoTitulo(pagamento, hoje);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const titulo = `${TITULO_DO_PASSO[pede]} · ${pagamento.numero}`;
 
   const confirmar = async () => {
     if (ocupado) return;
-    const e = erroDoPasso(pede, d, hoje) || erroDosArquivos(comprovantes);
+    const e = erroDoPasso(pede, d);
     if (e) { setErro(e); return; }
     setErro(''); setOcupado(true);
-    const falha = await aoConfirmar(dadosParaOBanco(pede, d, hoje), comprovantes);
+    const falha = await aoConfirmar(dadosParaOBanco(pede, d));
     setOcupado(false);
     if (falha) setErro(falha);
   };
@@ -57,55 +61,29 @@ export function ModalDoPasso({ pagamento, pede, para, hoje, onClose, aoConfirmar
         </div>
         <div className="acn-modal-corpo acn-form-cheio">
           <p className="acn-terc-dica">{pagamento.favorecido} · de "{FRASE_DA_SITUACAO[situacaoDe(pagamento)]}" para "{FRASE_DA_SITUACAO[para]}"</p>
-          {pede === 'programar' && (
-            <div className="acn-terc-campo"><label className="acn-label" htmlFor="pgt-prog">Dia programado para pagar *</label>
-              <input id="pgt-prog" className="acn-input" type="date" value={d.programado_para || ''} onChange={e => setD(a => ({ ...a, programado_para: e.target.value }))} autoFocus />
-              {pagamento.vencimento && <p className="acn-terc-dica">Vencimento do pedido: {dataBR(pagamento.vencimento)}.</p>}
+          {pede === 'aceitar' && (
+            <div className="acn-terc-campo" data-aceitar="1">
+              <p className="acn-terc-dica">Ao aceitar, nasce o título nas <strong>Contas a pagar</strong> com o valor do pedido e vencimento <strong>{dataBR(venc.dia)}</strong>{venc.aConfirmar ? ' ("a confirmar": o pedido não traz um vencimento que valha)' : ''}. Programar, aprovar pela alçada e pagar (com o comprovante) é lá; este cartão acompanha sozinho.</p>
             </div>
-          )}
-          {pede === 'pagar' && (
-            <>
-              <div className="acn-terc-campo"><label className="acn-label" htmlFor="pgt-pago">Dia em que foi pago *</label>
-                <input id="pgt-pago" className="acn-input" type="date" max={hoje} value={d.pago_em || ''} onChange={e => setD(a => ({ ...a, pago_em: e.target.value }))} autoFocus />
-                <p className="acn-terc-dica">Ao confirmar, o serviço passa sozinho para "Pago" em Serviços de terceiros.</p>
-              </div>
-              <div className="acn-terc-campo"><span className="acn-label">Comprovante (opcional)</span>
-                <label className="acn-b acn-b-secundario acn-b-p acn-flx-anexar">
-                  <input type="file" multiple className="acn-cmp-oculto" aria-label="Anexar o comprovante do pagamento"
-                    onChange={e => { const novos = Array.from(e.target.files || []); if (novos.length) setComprovantes(a => [...a, ...novos]); e.target.value = ''; }} />
-                  📎 Anexar o comprovante
-                </label>
-                {comprovantes.length > 0 && (
-                  <div className="acn-flx-arquivos">
-                    {comprovantes.map((a, i) => (
-                      <div key={`${a.name}-${a.size}-${i}`} className="acn-flx-arquivo">
-                        <span className="acn-flx-arquivo-nome" title={a.name}>📄 {a.name}</span>
-                        <Botao pequeno variante="discreto" icone={mdiClose} aria-label={`Tirar ${a.name} da lista`} disabled={ocupado} onClick={() => setComprovantes(l => l.filter((_, j) => j !== i))} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </>
           )}
           {passoPedeEmpresa(pede) && (
             <div className="acn-terc-campo">
               <EscolhaDeEmpresa rotulo="Empresa que paga *" valor={d.empresa ?? null} onChange={v => setD(a => ({ ...a, empresa: v }))} desabilitado={ocupado}
-                ajuda="O CNPJ de quem sai o dinheiro: é para ele que o prestador emite a nota." />
+                ajuda="O CNPJ de quem sai o dinheiro: é para ele que o prestador emite a nota. O título nasce nesta empresa." />
             </div>
           )}
           {(pede === 'devolver' || pede === 'reabrir') && (
             <div className="acn-terc-campo"><label className="acn-label" htmlFor="pgt-motivo">{pede === 'devolver' ? 'Motivo da devolução *' : 'Motivo de reabrir *'}</label>
               <textarea id="pgt-motivo" className="acn-input acn-flx-texto" rows={3} value={d.motivo || ''} onChange={e => setD(a => ({ ...a, motivo: e.target.value }))} autoFocus
                 placeholder={pede === 'devolver' ? 'Ex.: falta a nota fiscal; o CNPJ da nota não é o do prestador…' : 'Ex.: pagamento feito em duplicidade…'} />
-              <p className="acn-terc-dica">{pede === 'devolver' ? 'Quem pediu lê este motivo no histórico do serviço, corrige e pede de novo (nasce outro cartão).' : 'O pagamento volta para "Programado" e o serviço deixa de aparecer como pago.'}</p>
+              <p className="acn-terc-dica">{pede === 'devolver' ? `Quem pediu lê este motivo no histórico do serviço, corrige e pede de novo (nasce outro cartão).${temTitulo(pagamento) ? ` O título ${pagamento.titulo_numero || ''} das Contas a pagar é cancelado junto.` : ''}` : 'O pagamento volta para "Em análise" e o serviço deixa de aparecer como pago.'}</p>
             </div>
           )}
           {erro && <Faixa tom="erro">{erro}</Faixa>}
         </div>
         <div className="acn-modal-rodape">
           <Botao variante="secundario" onClick={onClose} disabled={ocupado}>Cancelar</Botao>
-          <Botao variante={pede === 'devolver' ? 'perigo' : 'primario'} disabled={ocupado} onClick={confirmar}>{ocupado ? 'Gravando…' : pede === 'pagar' ? 'Confirmar o pagamento' : pede === 'programar' ? 'Programar' : pede === 'devolver' ? 'Devolver' : 'Reabrir'}</Botao>
+          <Botao variante={pede === 'devolver' ? 'perigo' : 'primario'} disabled={ocupado} onClick={confirmar}>{ocupado ? 'Gravando…' : pede === 'aceitar' ? 'Aceitar e criar o título' : pede === 'devolver' ? 'Devolver' : 'Reabrir'}</Botao>
         </div>
       </div>
     </div>
@@ -154,8 +132,10 @@ export function ModalDoPagamento({ pagamento, anexosDaTela, hoje, verValor, curr
   const servicos = resumoDosServicos(p);
   const ligacoes = ligacoesDoPedido(p);
   const selos = selosDoCartao(p, anexos, hoje, !erroAnexos || anexosDaTela.length > 0);
-  const destinos = destinosDe(situacao).filter(d => passoAte(situacao, d).pode);
-  const rotuloDoBotao = (d: SituacaoDoCartao): string => situacao === 'pago' ? 'Reabrir o pagamento' : d === 'em_analise' ? 'Levar para Em análise' : d === 'solicitado' ? 'Voltar para Solicitado' : d === 'programado' ? 'Programar' : d === 'pago' ? 'Marcar como pago' : 'Devolver';
+  const comTitulo = temTitulo(p);
+  const destinos = destinosDe(situacao, comTitulo).filter(d => passoAte(situacao, d, comTitulo).pode);
+  const rotuloDoBotao = (d: SituacaoDoCartao): string => situacao === 'pago' ? 'Reabrir o pagamento' : d === 'em_analise' ? 'Levar para Em análise' : d === 'solicitado' ? 'Voltar para Solicitado' : d === 'aceito' ? 'Aceitar (vira título)' : 'Devolver';
+  const veContas = podeVerContasAPagar(currentUser);
   const historico = Array.isArray(p.historico) ? (p.historico as { em?: string; por?: string; detalhe?: string }[]) : [];
 
   return (
@@ -170,6 +150,11 @@ export function ModalDoPagamento({ pagamento, anexosDaTela, hoje, verValor, curr
             <Selo familia={SELO_DA_SITUACAO[situacao]}>{FRASE_DA_SITUACAO[situacao]}</Selo>
             {selos.map((s, i) => <Selo key={i} familia={s.familia} title={s.dica}>{s.texto}</Selo>)}
           </div>
+          {comTitulo && situacao !== 'devolvido' && (
+            <Faixa tom="info" acao={veContas && p.titulo_numero ? <Botao pequeno icone={mdiOpenInNew} onClick={() => abrirTituloNasContas(p.titulo_numero!)}>Abrir o título {p.titulo_numero}</Botao> : undefined}>
+              {FRASE_ANDA_NAS_CONTAS}{p.titulo_numero ? ` Título ${p.titulo_numero}.` : ''}
+            </Faixa>
+          )}
           {situacao === 'devolvido' && p.motivo_retorno && <Faixa tom="erro">Devolvido. Motivo: {p.motivo_retorno}. Quem pediu corrige e pede de novo; nasce outro cartão.</Faixa>}
           {situacao === 'cancelado' && p.motivo_retorno && <Faixa tom="atencao">Cancelado por quem pediu. Motivo: {p.motivo_retorno}.</Faixa>}
 
@@ -180,7 +165,7 @@ export function ModalDoPagamento({ pagamento, anexosDaTela, hoje, verValor, curr
             <Linha rotulo="Vencimento">{dataBR(p.vencimento)}</Linha>
             {p.programado_para && <Linha rotulo="Programado para">{dataBR(p.programado_para)}</Linha>}
             {p.pago_em && <Linha rotulo="Pago em">{dataBR(p.pago_em)}{p.pago_por ? ` · ${p.pago_por}` : ''}</Linha>}
-            <Linha rotulo="Quem paga">{codigoDaEmpresa(p.empresa) ? rotuloDaEmpresa(p.empresa) : <span className="acn-fraco">Ainda não informado (pedido ao programar ou pagar)</span>}</Linha>
+            <Linha rotulo="Quem paga">{codigoDaEmpresa(p.empresa) ? rotuloDaEmpresa(p.empresa) : <span className="acn-fraco">Ainda não informado (pedido ao aceitar)</span>}</Linha>
             <Linha rotulo="Forma">{ROTULO_DA_FORMA[p.forma] || p.forma}</Linha>
             <Linha rotulo="Tipo de custo">{ROTULO_DO_TIPO[p.tipo] || p.tipo}</Linha>
             <Linha rotulo="Dados para pagar">{p.dados_pagamento ? <>{p.dados_pagamento} <Botao pequeno variante="discreto" icone={mdiContentCopy} aria-label="Copiar os dados para pagar" onClick={() => void copiar(p.dados_pagamento || '', 'Dado para pagar')} /></> : <span className="acn-fraco">Não informados</span>}</Linha>
@@ -231,7 +216,7 @@ export function ModalDoPagamento({ pagamento, anexosDaTela, hoje, verValor, curr
           {situacao === 'solicitado' && <Botao variante="discreto" onClick={aoCancelar}>Cancelar o pedido</Botao>}
           <Botao variante="secundario" onClick={onClose}>Fechar</Botao>
           {destinos.map(d => (
-            <Botao key={d} variante={d === 'devolvido' ? 'perigo' : d === 'pago' ? 'primario' : 'secundario'} onClick={() => aoMover(d)}>{rotuloDoBotao(d)}</Botao>
+            <Botao key={d} variante={d === 'devolvido' ? 'perigo' : d === 'aceito' ? 'primario' : 'secundario'} onClick={() => aoMover(d)}>{rotuloDoBotao(d)}</Botao>
           ))}
         </div>
       </div>

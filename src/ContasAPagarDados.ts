@@ -59,7 +59,7 @@ export async function gravarTitulo(t: Titulo, pedido: Pedido, usuario: UsuarioLo
   return { ok: true, numeros, comprasPagas };
 }
 
-export type ResultadoDaConferencia = { ok: true; notas: number; criados: number; cancelados: number; reabertos: number } | { ok: false; erro: string };
+export type ResultadoDaConferencia = { ok: true; notas: number; ctes: number; viagens: number; criados: number; cancelados: number; reabertos: number } | { ok: false; erro: string };
 
 /** Refaz o acerto de todas as notas guardadas (o botão "Conferir com as notas"): cria o que faltou, cancela o que a nota não justifica mais e reabre o que voltou a valer. */
 export async function conferirComAsNotas(): Promise<ResultadoDaConferencia> {
@@ -68,7 +68,9 @@ export async function conferirComAsNotas(): Promise<ResultadoDaConferencia> {
   const d = data as Record<string, unknown> | null;
   const n = (k: string) => Number(d?.[k] ?? NaN);
   if (!d || [n('notas'), n('criados'), n('cancelados'), n('reabertos')].some(x => !Number.isFinite(x))) return { ok: false, erro: 'O banco não respondeu o que era esperado.' };
-  return { ok: true, notas: n('notas'), criados: n('criados'), cancelados: n('cancelados'), reabertos: n('reabertos') };
+  // P4: os conhecimentos de frete e as viagens com título também passam pelo acerto (o banco de antes da P4 não manda esses dois: vira zero)
+  const ou0 = (k: string) => (Number.isFinite(n(k)) ? n(k) : 0);
+  return { ok: true, notas: n('notas'), ctes: ou0('ctes'), viagens: ou0('viagens'), criados: n('criados'), cancelados: n('cancelados'), reabertos: n('reabertos') };
 }
 
 // ═══ P2 ════════════════════════════════════════════════════════════════════════════════════

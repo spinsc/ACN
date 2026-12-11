@@ -322,4 +322,69 @@ t('recusas que mostram a tela desatualizada pedem reler (P2)', () => {
 });
 t('soma dos marcados para aprovar', () => assert.deepEqual(C.somaDosTitulos([tit({ valor: 1.1 }), tit({ valor: 2.2 })]), { qtd: 2, centavos: 330 }));
 
+// ── P4 (11/12/2026): o que é pago fora das notas entra nas contas a pagar: pedido de terceiro, conhecimento de frete e verba de viagem ──
+const PEDIDO = { id: 'PG1', numero: 'PT-00012', status: 'aceito', nota_fiscal: '77', forma: 'pix', tipo: 'servico', dados_pagamento: 'chave 1', solicitante: 'FULANO', documento: '12345678000190',
+  servicos: [{ numero: 'TS-00010', tipo: 'Plotagem', ligacao_tipo: 'op', ligacao_rotulo: 'A1000.2612/01', valor: '300' }, 'lixo'], observacao: 'obs' };
+const CTE = { chave: '4226…', numero: '55', origem: 'BIGUACU/SC', destino: 'PALHOCA/SC', remetente: 'REM', destinatario: 'DEST', tomador: 'ACN', notas: ['n1'], so_pdf: false, valor_prestacao: '235.61', valor_receber: '200' };
+const VIAGEM = { id: 'V1', titulo: 'Instalação em Chapecó', data_saida: '2026-12-20T00:00:00', status: 'provisionamento', verba_total: 800, verba_liberada_valor: 800, verba_liberada_por: 'MATHEUS SPINELLI' };
+t('P4: as origens novas são aceitas na leitura (uma desconhecida derruba a leitura)', () => {
+  for (const o of ['terceiro', 'cte_parcela', 'cte_sem_parcela', 'cte_dividida', 'viagem_verba']) assert.ok(tit({ origem: o }), o);
+  assert.equal(C.lerTitulos({ titulos: [bruto({ origem: 'cte_qualquer' })] }), null);
+  assert.equal(tit({ situacao: 'cancelado', cancelado_origem: 'cte' }).cancelado_origem, 'cte'); assert.equal(tit({ situacao: 'cancelado', cancelado_origem: 'viagem' }).cancelado_origem, 'viagem');
+});
+t('P4: cada origem tem a sua família (o filtro "Origem")', () => {
+  const f = o => C.familiaDaOrigem(o);
+  assert.deepEqual(['nota_parcela', 'nota_sem_parcela', 'nota_dividida', 'avulso', 'conta_fixa', 'terceiro', 'cte_parcela', 'cte_sem_parcela', 'cte_dividida', 'viagem_verba'].map(f),
+    ['nota', 'nota', 'nota', 'conta', 'conta', 'terceiro', 'cte', 'cte', 'cte', 'viagem']);
+  assert.deepEqual(C.FILTROS_DA_ORIGEM.map(o => o.id), ['todas', 'nota', 'conta', 'terceiro', 'cte', 'viagem']);
+  assert.equal(C.filtroDaOrigemValido('cte'), true); assert.equal(C.filtroDaOrigemValido('frete'), false);
+});
+t('P4: o pedido de terceiro, o CT-e e a viagem são lidos; o que não presta vira nulo', () => {
+  const x = tit({ origem: 'terceiro', pedido_terceiro: PEDIDO });
+  assert.equal(x.pedido_terceiro.numero, 'PT-00012'); assert.equal(x.pedido_terceiro.servicos.length, 1); assert.equal(x.pedido_terceiro.servicos[0].valor, 300);
+  assert.equal(tit({ pedido_terceiro: { numero: 'sem id' } }).pedido_terceiro, null);
+  assert.equal(tit({ pedido_terceiro: { ...PEDIDO, servicos: undefined } }).pedido_terceiro.servicos, null);   // a lista só vem na janela
+  const y = tit({ origem: 'cte_parcela', cte: CTE }); assert.equal(y.cte.numero, 55); assert.equal(y.cte.valor_prestacao, 235.61); assert.deepEqual(y.cte.notas, ['n1']);
+  const z = tit({ origem: 'viagem_verba', viagem: VIAGEM }); assert.equal(z.viagem.data_saida, '2026-12-20'); assert.equal(z.viagem.verba_total, 800);
+  assert.equal(tit({ viagem: { titulo: 'sem id' } }).viagem, null);
+});
+t('P4: o filtro de origem separa os títulos', () => {
+  const l = [tit({ origem: 'nota_parcela' }), tit({ origem: 'terceiro' }), tit({ origem: 'cte_sem_parcela' }), tit({ origem: 'viagem_verba' }), tit({ origem: 'avulso', descricao: 'Aluguel' })];
+  const so = o => C.filtrarTitulos(l, { ...C.FILTRO_DE_PARTIDA, origem: o }, HOJE).map(x => x.origem);
+  assert.deepEqual(so('terceiro'), ['terceiro']); assert.deepEqual(so('cte'), ['cte_sem_parcela']); assert.deepEqual(so('viagem'), ['viagem_verba']);
+  assert.deepEqual(so('nota'), ['nota_parcela']); assert.equal(so('todas').length, 5); assert.equal(C.filtrarTitulos(l, { ...C.FILTRO_DE_PARTIDA, origem: undefined }, HOJE).length, 5);
+});
+t('P4: a busca acha pelo pedido de terceiro, pela nota dele, pelo CT-e e pela viagem', () => {
+  const l = [tit({ origem: 'terceiro', pedido_terceiro: PEDIDO }), tit({ origem: 'cte_parcela', cte: CTE }), tit({ origem: 'viagem_verba', viagem: VIAGEM })];
+  const achados = b => C.filtrarTitulos(l, { ...C.FILTRO_DE_PARTIDA, busca: b }, HOJE).map(x => x.origem);
+  assert.deepEqual(achados('pt-00012'), ['terceiro']); assert.deepEqual(achados('nf 77'), ['terceiro']); assert.deepEqual(achados('cte 55'), ['cte_parcela']); assert.deepEqual(achados('chapeco'), ['viagem_verba']);
+});
+t('P4: o nome e o tipo do documento dizem de onde o título veio', () => {
+  assert.equal(C.nomeDoDocumento(tit({ origem: 'terceiro', descricao: 'Pagamento de terceiro PT-00012 · NF 77' })), 'Pagamento de terceiro PT-00012 · NF 77');
+  assert.equal(C.nomeDoDocumento(tit({ origem: 'cte_parcela', nota_numero: 55, nota_serie: 1 })), 'CT-e 55/1');
+  assert.equal(C.nomeDoDocumento(tit({ origem: 'viagem_verba', descricao: null })), 'verba de viagem');
+  assert.equal(C.tipoDoDocumento(tit({ origem: 'terceiro' })), 'serviço de terceiro'); assert.match(C.tipoDoDocumento(tit({ origem: 'cte_dividida' })), /frete/);
+  assert.equal(C.tipoDoDocumento(tit({ origem: 'viagem_verba' })), 'verba de viagem'); assert.equal(C.tipoDoDocumento(tit({ origem: 'nota_parcela', tipo_nota: 'revenda' })), 'Revenda');
+});
+t('P4: o texto da parcela de cada origem nova', () => {
+  assert.equal(C.textoDaParcela(tit({ origem: 'cte_sem_parcela' })), 'CT-e sem parcela no XML');
+  assert.equal(C.textoDaParcela(tit({ origem: 'terceiro', pedido_terceiro: PEDIDO })), 'pedido de pagamento PT-00012');
+  assert.equal(C.textoDaParcela(tit({ origem: 'viagem_verba' })), 'verba liberada');
+  assert.equal(C.textoDaParcela(tit({ origem: 'cte_dividida', parcela_n: 2, parcelas_total: 3 })), 'parcela 2 de 3 (dividida)');
+});
+t('P4: o cancelamento diz se foi a nota, o CT-e, a viagem ou o pedido devolvido', () => {
+  assert.match(C.textoDoCancelamento({ cancelado_origem: 'cte', cancelado_motivo: 'conhecimento de frete cancelado', origem: 'cte_parcela' }), /por causa do conhecimento de frete: conhecimento de frete cancelado/);
+  assert.match(C.textoDoCancelamento({ cancelado_origem: 'viagem', cancelado_motivo: 'a verba mudou', origem: 'viagem_verba' }), /por causa da viagem: a verba mudou/);
+  assert.match(C.textoDoCancelamento({ cancelado_origem: 'pessoa', cancelado_motivo: 'falta a nota', origem: 'terceiro' }), /devolvido a quem pediu\): falta a nota/);
+  assert.match(C.textoDoCancelamento({ cancelado_origem: 'nota', cancelado_motivo: null }), /por causa da nota\./);
+});
+t('P4: dividir vale para o CT-e sem parcela; a verba não se cancela à mão; o terceiro não reabre', () => {
+  assert.equal(C.podeDividir(tit({ origem: 'cte_sem_parcela' })), true); assert.equal(C.podeDividir(tit({ origem: 'cte_parcela' })), false);
+  assert.equal(C.podeCancelar(tit({ origem: 'viagem_verba' })), false); assert.match(C.motivoQueNaoCancela(tit({ origem: 'viagem_verba' })), /acompanha a viagem/);
+  assert.equal(C.podeCancelar(tit({ origem: 'terceiro' })), true); assert.equal(C.motivoQueNaoCancela(tit({ origem: 'terceiro' })), '');
+  assert.equal(C.podeReabrir(tit({ origem: 'terceiro', situacao: 'cancelado', cancelado_origem: 'pessoa' })), false);
+  assert.equal(C.podeReabrir(tit({ origem: 'cte_parcela', situacao: 'cancelado', cancelado_origem: 'pessoa' })), true);
+  assert.equal(C.podeReabrir(tit({ origem: 'cte_parcela', situacao: 'cancelado', cancelado_origem: 'cte' })), false);
+});
+
 console.log(`${ok} conferências OK${process.exitCode ? ' (com falhas acima)' : ''}`);
