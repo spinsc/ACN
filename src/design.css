@@ -2943,8 +2943,11 @@ body.dark .acn-opl-texto.azul, body.dark .acn-opl-texto.verde, body.dark .acn-op
    toda logo abaixo. Só a janela da OP (a do lote, que usa as mesmas classes, não ganhou botão e fica como estava). */
 @media (max-width: 640px) {
   .acn-opl-cab.acn-opl-cab-op { row-gap: 6px; }
-  .acn-opl-cab.acn-opl-cab-op .acn-opl-cab-acoes { order: -1; flex: 0 0 100%; justify-content: flex-end; }
+  .acn-opl-cab.acn-opl-cab-op .acn-opl-cab-acoes { order: -1; flex: 0 0 100%; flex-wrap: wrap; justify-content: flex-end; }
   .acn-opl-cab.acn-opl-cab-op .acn-opl-cab-txt { flex: 1 1 100%; }
+  /* 11/12/2026 (medido na auditoria de layout): o "Pausar" de 07/12 levou a barra a 381 px e, no celular de 360 a 390 px, o X de fechar ficou 9 a 39 px fora da tela (no de 360, inteiro invisível). O "Copiar link"
+     vira só o ícone (o nome continua no aria-label e na dica) e a barra passa a quebrar linha se ainda faltar espaço, como a do card do CRM. */
+  .acn-opl-cab.acn-opl-cab-op .acn-opl-cab-rot { display: none; }
 }
 /* 26/11/2026 (Fase 3 do plano de endereços): o botão "Copiar link" alargou a barra de ações do card do CRM e do resumo da OS do SAC e, no celular, o "Fechar" ficou ainda mais longe da
    borda da tela (o teste C43 mediu a borda direita do X em 406 px numa tela de 375; sem o botão eram 366, e no resumo da OS o X já estava fora da tela: 481 px). Abaixo de 640 px as

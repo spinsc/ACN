@@ -1134,7 +1134,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
               title="Tudo que está ligado a esta OP: demandas, compras, frete, engenharia, qualidade e linha do tempo — com PDF">Dossiê</Botao>
             <BotaoPausarOp op={opl} currentUser={usuario} onMudou={() => { recarregarOpl(); recarregarLogs(); }} />
             {/* o link desta OP, para colar numa mensagem ou e-mail (Fase 2 do plano de endereços, 25/11/2026): abre direto nesta janela, em qualquer tela */}
-            <Botao variante="discreto" icone={mdiLink} onClick={() => copiarLinkDaOpComAviso(opl)} title="Copiar o link desta OP para colar numa mensagem ou e-mail" aria-label="Copiar o link desta OP">Copiar link</Botao>
+            <Botao variante="discreto" icone={mdiLink} onClick={() => copiarLinkDaOpComAviso(opl)} title="Copiar o link desta OP para colar numa mensagem ou e-mail" aria-label="Copiar o link desta OP"><span className="acn-opl-cab-rot">Copiar link</span></Botao>
             <MenuAcoes rotulo="Mais ações da OP" itens={[
               { rotulo: 'Editar OP', icone: mdiPencilOutline, onClick: () => setEditando(true), oculto: !podeEditarTudo },
               { rotulo: 'Editar lote', icone: mdiPencilBoxMultipleOutline, onClick: abrirEdicaoLote, oculto: !(podeEditarTudo && qtdLote > 1) },
