@@ -616,7 +616,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
 
   return (
     <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-larga acn-form-cheio">
+      <div className="modal-box acn-modal-larga acn-form-cheio acn-rec-modal">
         <div className="modal-title">Receber Pedido — {pedido.numero_pedido || pedido.numero_oc || '—'}{varias && escolhida ? ` · ${escolhida.fornecedor}` : ''}</div>
         <p className="acn-modal-sub">
           {(varias || usaItens ? nomeDoPedido(pedido) : pedido.descricao_material) || '—'} · Fornecedor: {varias && escolhida ? escolhida.fornecedor : (pedido.fornecedor || '—')}

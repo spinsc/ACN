@@ -55,3 +55,8 @@ body.dark .acn-rec-serie-aviso { color: #f3c178; }   /* o âmbar do modo escuro 
 .acn-rec-barra > .acn-b.acn-b-p, .acn-rec-dias > .acn-b.acn-b-p { height: auto; }   /* o botão pequeno tem altura fixa (28 px) e não esticaria */
 .acn-rec-dias > .acn-fraco { align-self: center; }
 @media (max-width: 640px) { .acn-rec-ordem { flex: 1 1 100%; } }
+
+/* 11/12/2026 (espaço entre os campos da janela de receber): o .form-group fora de um .form-row não tem margem embaixo, então o rótulo do campo seguinte (Outros números de série, Fotos) ficava colado no campo de cima, e a conferência colada na dica das fotos */
+.acn-rec-modal > .form-group { margin-bottom: 12px; }
+.acn-rec-modal > .acn-ajuda { margin-bottom: 8px; }   /* o texto das notas do fornecedor ficava colado no rótulo do número da NF */
+.acn-rec-modal > .acn-quadro { margin-bottom: 10px; }
