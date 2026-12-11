@@ -875,6 +875,8 @@ export type Database = {
       }
       oples: {
         Row: {
+          saida_conjunta_pronta_em: string | null
+          saida_conjunta_id: string | null
           garantia_id: string | null
           somar_frete: boolean | null
           pausa_comercial_por_pessoa_id: string | null
@@ -1144,6 +1146,8 @@ export type Database = {
           vendedor_pessoa_id: string | null
         }
         Insert: {
+          saida_conjunta_pronta_em?: string | null
+          saida_conjunta_id?: string | null
           garantia_id?: string | null
           somar_frete?: boolean | null
           pausa_comercial_por_pessoa_id?: string | null
@@ -1413,6 +1417,8 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
+          saida_conjunta_pronta_em?: string | null
+          saida_conjunta_id?: string | null
           garantia_id?: string | null
           somar_frete?: boolean | null
           pausa_comercial_por_pessoa_id?: string | null
@@ -2513,6 +2519,15 @@ export type Database = {
     Functions: {
       op_pausar: { Args: { p_ids: string[]; p_motivo: string }; Returns: number }
       op_retomar: { Args: { p_ids: string[]; p_obs?: string }; Returns: number }
+      // saída conjunta de OPs de envio (11/12/2026, supabase/sql/op_saida_conjunta.sql): as respostas são jsonb, lidas em SaidaConjuntaDados.ts
+      op_saidas_conjuntas_ler: { Args: { p_ids?: string[] | null; p_op?: string | null }; Returns: Json }
+      op_saida_conjunta_candidatas: { Args: Record<PropertyKey, never>; Returns: Json }
+      op_saida_conjunta_criar: { Args: { p_ops: string[]; p_observacao?: string | null }; Returns: Json }
+      op_saida_conjunta_incluir: { Args: { p_grupo: string; p_ops: string[] }; Returns: Json }
+      op_saida_conjunta_tirar: { Args: { p_grupo: string; p_op: string; p_motivo: string }; Returns: Json }
+      op_saida_conjunta_desfazer: { Args: { p_grupo: string; p_motivo: string }; Returns: Json }
+      op_saida_conjunta_embalada: { Args: { p_op: string }; Returns: Json }
+      op_saida_conjunta_registrar: { Args: { p_grupo: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never

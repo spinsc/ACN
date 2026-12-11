@@ -231,7 +231,8 @@ export async function lerRemessasAtivasDe(oplIds: string[]): Promise<{ porOp: Ma
 }
 
 /** Frete que ainda não saiu: está sendo cotado ou espera a aprovação da alçada. Depois disso ("Em Trânsito", "Entregue") a OP não espera mais por ele. */
-export const FRETE_AINDA_NAO_SAIU = ['Cotação', 'Aguardando Aprovação'];
+// 11/12/2026: "Pronto para Sair" (saída conjunta) também ainda não saiu: espera a Logística registrar a saída do grupo.
+export const FRETE_AINDA_NAO_SAIU = ['Cotação', 'Aguardando Aprovação', 'Pronto para Sair'];
 
 /** Quantos fretes da OP ainda não SAÍRAM (cotação ou aprovação; cancelado não conta). Antes de 29/10/2026 a conta era "ainda não entregues": a OP esperava o canhoto de todos. Agora o que segura a OP é o frete
  *  que ainda nem saiu (ver FreteDaOp.ts). O frete que acabou de sair (`ignorarFreteId`) pode ser ignorado. */

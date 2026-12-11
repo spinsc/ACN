@@ -17,11 +17,12 @@ import type { FreteLog } from './LogisticaTipos';
 import type { Familia } from './Interface';
 
 // ═══ A COLUNA DO FRETE ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-export type SituacaoDoFrete = 'cotacao' | 'aprovacao' | 'transito' | 'entregue' | 'cancelado';
+// 11/12/2026 (saída conjunta, SaidaConjunta.ts): 'pronto' = a transportadora foi escolhida (e aprovada), mas o frete sai junto com o das outras OPs do grupo.
+export type SituacaoDoFrete = 'cotacao' | 'aprovacao' | 'pronto' | 'transito' | 'entregue' | 'cancelado';
 
 /** O texto que fica gravado em `pcp_fretes.status` para cada coluna (não mudou desde a Fase 4 da Logística). */
 export const STATUS_DO_BANCO: Record<SituacaoDoFrete, string> = {
-  cotacao: 'Cotação', aprovacao: 'Aguardando Aprovação', transito: 'Em Trânsito', entregue: 'Entregue', cancelado: 'Cancelado',
+  cotacao: 'Cotação', aprovacao: 'Aguardando Aprovação', pronto: 'Pronto para Sair', transito: 'Em Trânsito', entregue: 'Entregue', cancelado: 'Cancelado',
 };
 
 export const DIAS_DO_QUADRO = 30;   // entregue sai do quadro depois disto (continua na lista, em "Mostrar encerrados antigos")
@@ -34,11 +35,18 @@ export const COLUNAS_DOS_FRETES: ColunaDoFrete[] = [
   { id: 'transito', rotulo: 'Em trânsito', ajuda: 'A transportadora já coletou. Falta confirmar a entrega com o canhoto.', vazia: 'Nenhum frete em trânsito.' },
   { id: 'entregue', rotulo: 'Entregue', ajuda: 'Entrega confirmada com o canhoto. Fica no quadro por 30 dias.', vazia: 'Nenhuma entrega nos últimos 30 dias.' },
 ];
+/** A coluna "Pronto para sair" só aparece quando algum frete está nela (saída conjunta, 11/12/2026): sem grupo em uso, o quadro fica como sempre foi. */
+export const COLUNA_PRONTO_PARA_SAIR: ColunaDoFrete = { id: 'pronto', rotulo: 'Pronto para sair', ajuda: 'A transportadora já foi escolhida, mas a OP sai no mesmo dia que outras (saída conjunta): o frete sai quando a Logística registrar a saída do grupo.', vazia: 'Nenhum frete esperando a saída do grupo.' };
+export function colunasDoQuadro(temPronto: boolean): ColunaDoFrete[] {
+  if (!temPronto) return COLUNAS_DOS_FRETES;
+  const i = COLUNAS_DOS_FRETES.findIndex(c => c.id === 'transito');
+  return [...COLUNAS_DOS_FRETES.slice(0, i), COLUNA_PRONTO_PARA_SAIR, ...COLUNAS_DOS_FRETES.slice(i)];
+}
 export const COLUNA_DOS_CANCELADOS: ColunaDoFrete = { id: 'cancelado', rotulo: 'Cancelados', ajuda: 'Fretes cancelados, com o motivo nas observações.', vazia: 'Nenhum frete cancelado.' };
-export const FRASE_DA_SITUACAO: Record<SituacaoDoFrete, string> = { cotacao: 'Em cotação', aprovacao: 'Aguardando aprovação', transito: 'Em trânsito', entregue: 'Entregue', cancelado: 'Cancelado' };
+export const FRASE_DA_SITUACAO: Record<SituacaoDoFrete, string> = { cotacao: 'Em cotação', aprovacao: 'Aguardando aprovação', pronto: 'Pronto para sair', transito: 'Em trânsito', entregue: 'Entregue', cancelado: 'Cancelado' };
 
 const POR_STATUS: Record<string, SituacaoDoFrete> = {
-  'Cotação': 'cotacao', 'Aguardando Aprovação': 'aprovacao', 'Em Trânsito': 'transito', 'Entregue': 'entregue', 'Cancelado': 'cancelado',
+  'Cotação': 'cotacao', 'Aguardando Aprovação': 'aprovacao', 'Pronto para Sair': 'pronto', 'Em Trânsito': 'transito', 'Entregue': 'entregue', 'Cancelado': 'cancelado',
 };
 /** A coluna do frete. Status que o quadro não conhece (ou vazio) cai em "Em cotação": o frete nunca some do quadro por causa de um texto estranho. */
 export const situacaoDoFrete = (f: Pick<FreteLog, 'status'>): SituacaoDoFrete => POR_STATUS[String(f?.status ?? '')] ?? 'cotacao';
@@ -78,7 +86,7 @@ export function idadeDoFrete(f: FreteLog, hoje: string): { dias: number; frase: 
 
 // ═══ PARA ONDE O CARTÃO PODE IR ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** A janela que o passo abre. Nenhum passo grava ao soltar o cartão: a janela pede o dado e quem grava é a tela. */
-export type JanelaDoPasso = 'cotacoes' | 'aprovacao' | 'canhoto';
+export type JanelaDoPasso = 'cotacoes' | 'aprovacao' | 'saida' | 'canhoto';
 export type PassoDoFrete = { pode: true; abre: JanelaDoPasso; dica: string } | { pode: false; porque: string };
 
 export function passoAte(de: SituacaoDoFrete, para: SituacaoDoFrete): PassoDoFrete {
@@ -87,13 +95,17 @@ export function passoAte(de: SituacaoDoFrete, para: SituacaoDoFrete): PassoDoFre
   if (de === 'entregue') return { pode: false, porque: 'Este frete já foi entregue e está encerrado.' };
   if (para === 'cancelado') return { pode: false, porque: 'Para cancelar um frete use "Cancelar frete" no menu do cartão: o motivo é obrigatório.' };
   if (de === 'cotacao') {
-    if (para === 'aprovacao' || para === 'transito') return { pode: true, abre: 'cotacoes', dica: 'Escolha a transportadora vencedora e confirme. Se o valor passar da alçada, o frete vai para "Aguardando aprovação"; senão já sai em trânsito.' };
+    if (para === 'aprovacao' || para === 'transito' || para === 'pronto') return { pode: true, abre: 'cotacoes', dica: 'Escolha a transportadora vencedora e confirme. Se o valor passar da alçada, o frete vai para "Aguardando aprovação"; senão já sai em trânsito (ou fica "pronto para sair", se a OP sai junto com outras).' };
     return { pode: false, porque: 'Antes de entregar, o frete precisa ter a transportadora escolhida e sair em trânsito.' };
   }
   if (de === 'aprovacao') {
-    if (para === 'transito') return { pode: true, abre: 'aprovacao', dica: 'Aprovar o último nível libera o frete para sair em trânsito.' };
+    if (para === 'transito' || para === 'pronto') return { pode: true, abre: 'aprovacao', dica: 'Aprovar o último nível libera o frete para sair em trânsito (ou o deixa "pronto para sair", se a OP sai junto com outras).' };
     if (para === 'cotacao') return { pode: true, abre: 'aprovacao', dica: 'Rejeitar a aprovação devolve o frete para a cotação, com o motivo.' };
     return { pode: false, porque: 'O frete ainda precisa ser aprovado e sair em trânsito antes de ser entregue.' };
+  }
+  if (de === 'pronto') {
+    if (para === 'transito') return { pode: true, abre: 'saida', dica: 'Registre a saída: na saída conjunta, todos os fretes do grupo saem juntos, quando todas as OPs estiverem prontas.' };
+    return { pode: false, porque: 'O frete já tem a transportadora e espera a saída do grupo. Para trocar a transportadora, cancele o frete (com o motivo) e abra outro.' };
   }
   // de === 'transito'
   if (para === 'entregue') return { pode: true, abre: 'canhoto', dica: 'Anexe o canhoto para marcar o frete como entregue.' };
@@ -104,6 +116,7 @@ export function passoAte(de: SituacaoDoFrete, para: SituacaoDoFrete): PassoDoFre
 export function acaoPrincipalDoFrete(s: SituacaoDoFrete, euAprovo: boolean): { rotulo: string; abre: JanelaDoPasso | 'ver' } {
   if (s === 'cotacao') return { rotulo: 'Cotar', abre: 'cotacoes' };
   if (s === 'aprovacao') return { rotulo: euAprovo ? 'Aprovar' : 'Ver aprovação', abre: 'aprovacao' };
+  if (s === 'pronto') return { rotulo: 'Registrar saída', abre: 'saida' };
   if (s === 'transito') return { rotulo: 'Canhoto', abre: 'canhoto' };
   return { rotulo: 'Ver', abre: 'ver' };
 }
@@ -124,6 +137,8 @@ export type ContextoDoFrete = {
   euAprovo: (f: FreteLog) => boolean;
   /** O frete saiu e a entrega ninguém confirmou (`freteSemEntrega`, FreteDaOp.ts): a tela passa o texto pronto. */
   semEntrega: (f: FreteLog) => SemEntrega;
+  /** O frete é de uma OP que está numa saída conjunta aberta (11/12/2026): o selo pronto, ou null. A tela passa a conta (SaidaConjunta.ts). */
+  saidaConjunta?: (f: FreteLog) => SeloDoFrete | null;
 };
 
 const temNumero = (v: unknown): boolean => v != null && v !== '' && Number(v) > 0;
@@ -145,7 +160,7 @@ export function selosDoFrete(f: FreteLog, ctx: ContextoDoFrete): SeloDoFrete[] {
   const selos: SeloDoFrete[] = [];
   const dp = diasParaAPrevista(f, ctx.hoje);
 
-  if (s === 'cotacao' || s === 'aprovacao') {
+  if (s === 'cotacao' || s === 'aprovacao' || s === 'pronto') {
     if (dp != null && dp < 0) selos.push({ chave: 'prazo', texto: `Prazo vencido há ${pluralDias(-dp)}`, familia: 'erro', dica: `A entrega estava prevista para ${dataBR(f.data_prevista)} e o frete ainda não saiu.` });
     else if (dp != null && dp <= PRAZO_CURTO_DIAS) selos.push({ chave: 'prazo', texto: dp === 0 ? 'Entrega prevista hoje' : `Entrega em ${pluralDias(dp)}`, familia: 'erro', dica: `A entrega está prevista para ${dataBR(f.data_prevista)} e o frete ainda não saiu: feche a transportadora logo.` });
     else if (dp == null) selos.push({ chave: 'sem-previsao', texto: 'Sem data prevista', familia: 'atencao', dica: 'Sem a data prevista não dá para saber a urgência nem juntar este envio com outros (aproveitamento de frete).' });
@@ -181,6 +196,8 @@ export function selosDoFrete(f: FreteLog, ctx: ContextoDoFrete): SeloDoFrete[] {
         : { chave: 'prazo', texto: 'No prazo', familia: 'ok', dica: `Previsto para ${dataBR(prevista)}, entregue em ${dataBR(entregou)}.` });
     }
   }
+  const sc = s !== 'entregue' && s !== 'cancelado' && s !== 'transito' ? ctx.saidaConjunta?.(f) ?? null : null;
+  if (sc) selos.push(sc);
   if (f.grupo_envio_id) selos.push({ chave: 'carga', texto: 'Carga agrupada', familia: 'info', dica: String(f.grupo_envio_obs || 'Agrupado com outros envios: cote uma vez só para a carga inteira.') });
   return selos;
 }

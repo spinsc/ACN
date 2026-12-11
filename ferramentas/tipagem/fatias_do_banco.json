@@ -221,7 +221,15 @@
     ],
     "funcoes": [
       "op_pausar",
-      "op_retomar"
+      "op_retomar",
+      "op_saidas_conjuntas_ler",
+      "op_saida_conjunta_candidatas",
+      "op_saida_conjunta_criar",
+      "op_saida_conjunta_incluir",
+      "op_saida_conjunta_tirar",
+      "op_saida_conjunta_desfazer",
+      "op_saida_conjunta_embalada",
+      "op_saida_conjunta_registrar"
     ],
     "retornos": {},
     "jsonComoAny": true

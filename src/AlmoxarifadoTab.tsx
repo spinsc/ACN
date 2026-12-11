@@ -26,6 +26,9 @@ import AvisoPendenciaSanada from './AvisoPendenciaSanada';
 import { modeloDeSeriais, modelosDasOps, linhasDeSerial, jaSerializadoPorProduto, type ModeloSerial } from './SerialDosItens';
 import { vaiDiretoAoTelecom, terminaNoComercialSemFrete, statusDepoisDoKit } from './RadioSemVeiculo';   // 01/12/2026
 import { ehOpDeGarantia } from './FluxoEntrega';   // 11/12/2026: OP de garantia (material sem cobrança, sem serial obrigatório)
+// 11/12/2026: saída conjunta (OPs de envio que saem no mesmo dia): a OP do grupo embala inteira e, com frete do cliente, fica embalada esperando o grupo
+import { erroDaEmbalagemNaSaida } from './SaidaConjunta';
+import { marcarEmbaladaNaSaida, type ResultadoDaEmbalada } from './SaidaConjuntaDados';
 import { lerRemessas, lerRemessasAtivasDe, saldoDeUnidades, unidadesDaOp, proximoNumeroDeRemessa, resumoDeRemessas, mesclarSeriais, tirarSeriais, statusDepoisDaUltimaRemessa, contarFretesQueNaoSairam, descricaoDaRemessa,
   itensEscolhiveisDaBom, montarFaltando, erroDoFaltando, faltandoDaRemessa, textoDoQueFalta, erroDaDataDeEnvio, dataDaRemessa, porKitDigitado,
   lerComplementos, lerComplementosAtivosDe, pendenteDaOp, textoDoPendente, diasComPendencia, PRAZO_PENDENCIA_ENVIO_DIAS } from './Remessas';
@@ -410,6 +413,22 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     setModalEmbalagem(opl);
   };
 
+  /** A OP FOB da saída conjunta acabou de ser embalada (a embalagem já está gravada): avisa o banco, que a deixa esperando o grupo, ou solta o grupo inteiro se era a última.
+   *  Devolve a frase para quem embalou. Se o banco recusar, a OP fica com o kit fechado e o botão "CONCLUIR NA SAÍDA CONJUNTA" da fila tenta de novo. */
+  const avisarEmbaladaNoGrupo = async (o: Opl): Promise<string> => {
+    const r = await marcarEmbaladaNaSaida(String(o.id));
+    if (!r.ok) return `A embalagem da OP ${o.opl} foi gravada, mas não consegui avisar a saída conjunta (${r.erro}). Use "CONCLUIR NA SAÍDA CONJUNTA" na fila para tentar de novo.`;
+    const d = r.dados as ResultadoDaEmbalada;
+    return d.saiu
+      ? `Embalagem registrada. Era a última OP da saída conjunta ${d.numero}: ${(d.liberadas || []).join(', ')} seguiram juntas para a liberação comercial.`
+      : `Embalagem registrada. A OP ${o.opl} sai no mesmo dia que as outras OPs da saída conjunta ${d.numero}: ela fica embalada esperando o grupo${d.pendentes ? ` (faltam: ${d.pendentes})` : ''}.`;
+  };
+  const concluirNaSaidaConjunta = async (o: Opl) => {
+    const frase = await avisarEmbaladaNoGrupo(o);
+    mostrarAviso(frase, frase.startsWith('A embalagem') ? 'erro' : 'ok');
+    fetchAll();
+  };
+
   // ── Venda composta, fatia T3 (22/10/2026): uma OP, duas separações, um só frete ─────────────────────────────────────────────────────────────────────────────────
   // Cada setor embala a parte dele (as linhas vendidas dele). A parte é gravada em oples.envio_partes pela função do banco `oples_gravar_parte_envio` (uma gravação só, com a linha travada:
   // os dois podem embalar ao mesmo tempo sem um apagar a parte do outro); a resposta traz as partes de agora e é ela que diz quem é o ÚLTIMO. Quem não é o último deixa a OP "aguardando o
@@ -496,7 +515,9 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       ? `Caixas ${c.s} (${c.p.caixas.length} volumes): ${descricaoDasCaixas(c.p.caixas)}`   // 03/11/2026: cada volume com as suas medidas
       : `Caixa ${c.s}: ${fmtN(c.p.altura)} × ${fmtN(c.p.largura)} × ${fmtN(c.p.comprimento)} cm, ${fmtN(c.p.peso_total)} kg, ${c.p.volumes || 1} volume(s)`)).join(' · ');
     const obsFrete = [descCaixas, ...caixas.map(c => c.p.observacoes && `${c.s}: ${c.p.observacoes}`)].filter(Boolean).join(' · ');
-    const statusDepois = freteComCliente ? statusDeLiberacaoComercial(opl) : 'Aguardando Cotacao Frete';
+    // saída conjunta (11/12/2026): com frete do cliente, a OP do grupo não segue sozinha: fica embalada esperando o grupo
+    const seguraNoGrupo = !!opl!.saida_conjunta_id && freteComCliente;
+    const statusDepois = seguraNoGrupo ? String(opl!.status_geral) : freteComCliente ? statusDeLiberacaoComercial(opl) : 'Aguardando Cotacao Frete';
     const gravouOp = await setAlmox(opl!, 'Kit OK', statusDepois, obsEmb, extraOp);
     if (!gravouOp) {
       setSalvandoEmb(false); fetchAll();
@@ -537,8 +558,10 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     await registrarRecado(`Última parte embalada (${setor}): ${volumesTotal || 1} volume(s) no total, ${fmtN(pesoTotal)} kg, destino ${destinoTxt}. ${descCaixas}. `
       + (freteComCliente ? 'Frete por conta do cliente (FOB) — liberado direto para o Comercial.' : 'Solicitação de frete único aberta para a Logística cotar.'), 'Embalagem e frete único');
     await subirFotosDoEnvio(opl, `Parte do ${setor}`);
+    const fraseDoGrupo = seguraNoGrupo ? await avisarEmbaladaNoGrupo(opl!) : '';
     setSalvandoEmb(false);
     if (error) alert(`As duas partes estão embaladas, mas houve erro ao abrir a solicitação de frete: ${error.message}`);
+    else if (seguraNoGrupo) mostrarAviso(fraseDoGrupo, fraseDoGrupo.startsWith('A embalagem') ? 'erro' : 'ok');
     else if (freteComCliente) alert(`Última parte registrada. Frete por conta do cliente — OP ${opl!.opl} liberada direto para o Comercial.`);
     else alert(`Última parte registrada. Solicitação de frete único aberta para a Logística cotar (OP ${opl!.opl}): ${volumesTotal || 1} volume(s), ${fmtN(pesoTotal)} kg.`);
     setModalEmbalagem(null); fetchAll();
@@ -657,6 +680,12 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       mostrarAviso(`Não é possível embalar e enviar a OP ${modalEmbalagem!.opl}: ${faltaEnvio.length} item(ns) de fabricação/compra ainda não foram sanados.\n\n${textoFaltando(faltaEnvio)}`, 'erro');
       return;
     }
+    // saída conjunta (11/12/2026): a OP do grupo sai inteira, numa embalagem só, no mesmo dia que as outras (sem remessa parcial, sem item faltando, sem envio de data passada)
+    const naSaidaConjunta = !!modalEmbalagem!.saida_conjunta_id;
+    if (naSaidaConjunta) {
+      const e = erroDaEmbalagemNaSaida({ parcial: !!parcial, comFaltando: faltandoItens.length > 0, jaSaiu, comRastreio: !!rastreio });
+      if (e) { mostrarAviso(e, 'atencao'); return; }
+    }
     // venda composta: a parte deste setor é gravada à parte e o frete único só nasce quando o último setor terminar (T3, 22/10/2026)
     if (composta) { await concluirParteDaVendaComposta(f, itensSeriais); return; }
     if (jaSaiu && !await confirmar(`Esta remessa já saiu em ${diaBR(dataEnvio)}.\n\nVou registrá-la com essa data e SEM abrir pedido de frete para a Logística (não há o que cotar). Confirma?`)) return;
@@ -680,7 +709,9 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       fretesAbertosAntes = ab.abertos;
     }
     // para onde a OP vai depois desta embalagem: pra cotação de frete (CIF) ou já pra liberação comercial (FOB, sem cotação); a remessa parcial NÃO muda a etapa da OP
-    const statusDepois = comRemessa && !segura
+    // saída conjunta (11/12/2026): com frete do cliente, a OP do grupo fica embalada esperando o grupo (a etapa não muda; quem a solta é o banco)
+    const seguraNoGrupo = naSaidaConjunta && freteComCliente;
+    const statusDepois = seguraNoGrupo ? String(opl!.status_geral) : comRemessa && !segura
       ? statusDepoisDaUltimaRemessa({ freteComCliente: semPedidoDeFrete, fretesAbertos: fretesAbertosAntes, statusLiberacao: statusDeLiberacaoComercial(opl) })
       : (semPedidoDeFrete ? statusDeLiberacaoComercial(opl) : 'Aguardando Cotacao Frete');
 
@@ -815,7 +846,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     //    ninguém: "embalado, foi para cotação de frete" é exatamente o
     //    recado que falta hoje. Registra no acompanhamento e notifica.
     const destinoTxt = [f.destino_cidade, f.destino_uf].filter(Boolean).join('/');
-    const irDireto = semPedidoDeFrete && statusDepois !== 'Aguardando Cotacao Frete';
+    const irDireto = !seguraNoGrupo && semPedidoDeFrete && statusDepois !== 'Aguardando Cotacao Frete';
     const textoDoFrete = jaSaiu ? `Remessa que já saiu em ${diaBR(dataEnvio)}: sem pedido de frete à Logística.` : freteComCliente ? 'Frete por conta do cliente (FOB).' : 'Solicitação de frete aberta para a Logística cotar.';
     const recado = comRemessa
       ? `Remessa ${numeroRemessa} embalada (${unidadesRemessa} de ${unidadesDaOp(opl!)} unidade(s)): ${f.volumes || 1} volume(s), ${f.peso_total} kg, destino ${destinoTxt}. `
@@ -823,6 +854,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
         + textoDoFrete
         + (rastreio ? ` Rastreio: ${rastreio}.` : '')
         + (faltandoItens.length ? ` Faltam em cada kit: ${textoDoQueFalta(faltandoItens)}.` : '')
+      : seguraNoGrupo
+      ? `Embalado: ${f.volumes || 1} volume(s), ${f.peso_total} kg, destino ${destinoTxt}. Frete por conta do cliente (FOB). Saída conjunta: a OP espera as outras OPs do grupo e segue junto com elas.`
       : freteComCliente
       ? `Embalado: ${f.volumes || 1} volume(s), ${f.peso_total} kg, destino ${destinoTxt}. Frete por conta do cliente (FOB) — liberado direto para o Comercial.`
       : `Embalado: ${f.volumes || 1} volume(s), ${f.peso_total} kg, destino ${destinoTxt}. Solicitação de frete aberta para a Logística cotar.`;
@@ -838,6 +871,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       autorNome: currentUser?.nome || null,
     });
     await subirFotosDoEnvio(opl, comRemessa ? `Remessa ${numeroRemessa}` : undefined);
+    const fraseDoGrupo = seguraNoGrupo ? await avisarEmbaladaNoGrupo(opl!) : '';
 
     setSalvandoEmb(false);
     if (segura) {
@@ -845,6 +879,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
         + (error ? `Houve erro ao abrir a solicitação de frete: ${error.message}. ` : textoDoFrete + ' ')
         + (parcial ? `A OP ${opl!.opl} continua no ${setor} com ${saldoOp - unidadesRemessa} unidade(s) por enviar.` : `Todas as unidades saíram, mas ainda falta enviar item: a OP ${opl!.opl} continua no ${setor} até o complemento (botão REGISTRAR COMPLEMENTO).`));
     }
+    else if (seguraNoGrupo) { mostrarAviso(fraseDoGrupo, fraseDoGrupo.startsWith('A embalagem') ? 'erro' : 'ok'); }
     else if (error) { alert('OP finalizada, mas houve erro ao abrir a solicitação de frete: ' + error.message); }
     else if (irDireto) { alert(`Embalagem registrada. Frete por conta do cliente — OP ${opl!.opl} liberada direto para o Comercial.`); }
     else if (semPedidoDeFrete) { alert(`Última remessa registrada, mas ainda há frete de remessa anterior em aberto — a OP ${opl!.opl} espera ele sair para seguir para o Comercial.`); }
@@ -1362,12 +1397,20 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                       <td>{o.responsavel_almox || '—'}</td>
                       <td className="acn-alm-celula-acoes">
                         <div className="acn-acoes-linha quebra">
+                          {/* saída conjunta (11/12/2026): a embalagem FOB foi gravada mas o aviso ao grupo falhou: tenta de novo */}
+                          {o.saida_conjunta_id && !o.saida_conjunta_pronta_em && o.status_almox === 'Kit OK' && o.frete_responsavel === 'FOB' && (o.status_geral === 'Aguardando Almox' || o.status_geral === STATUS_EMBALAGEM) && (
+                            <Botao variante="primario" pequeno icone={mdiPackageVariantClosed} onClick={() => { void concluirNaSaidaConjunta(o); }}
+                              title="A embalagem já foi gravada; falta avisar a saída conjunta para a OP ficar esperando o grupo.">CONCLUIR NA SAÍDA CONJUNTA</Botao>
+                          )}
                           {/* OP que voltou da produção só para embalar não tem
                               kiting nem falta de material: o material já virou
                               produto. A única ação é fechar a caixa — e o
                               status_almox dela já é 'Kit OK' desde a primeira
                               passagem, então essa checagem não serve aqui. */}
-                          {o.status_geral === STATUS_EMBALAGEM ? (
+                          {/* saída conjunta (11/12/2026): a OP FOB já embalada espera o grupo; não se embala de novo */}
+                          {o.saida_conjunta_pronta_em ? (
+                            <span className="acn-ajuda" title="Frete do cliente: embalada, segue junto com as outras OPs da saída conjunta.">Embalada, espera o grupo</span>
+                          ) : o.status_geral === STATUS_EMBALAGEM ? (
                             <Botao variante="primario" pequeno icone={mdiPackageVariantClosed}
                               disabled={!!faltandoPara(o).length && !soComplemento(o)}
                               title={tituloEmbalar(o, 'Produção concluída: pesar, medir e abrir a cotação de frete')}
@@ -1660,6 +1703,15 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                 {modalEmbalagem.status_geral === STATUS_EMBALAGEM ? 'produção concluída' : 'não passa por produção'}
               </div>
 
+              {/* Saída conjunta (11/12/2026): a OP sai no mesmo dia que outras; embala inteira */}
+              {modalEmbalagem.saida_conjunta_id && (
+                <Faixa tom="info">
+                  <strong>Saída conjunta:</strong> esta OP sai no mesmo dia que outras OPs (cada uma com a sua embalagem e o seu frete). Embale tudo de uma vez, sem remessa parcial.{' '}
+                  {embForm.frete_responsavel === 'FOB'
+                    ? 'Com o frete do cliente, ela fica embalada esperando o grupo e segue junto com as outras.'
+                    : 'O pedido de frete abre como sempre; quando a Logística escolher a transportadora, o frete fica "pronto para sair" e sai junto com os das outras OPs.'}
+                </Faixa>
+              )}
               {/* Venda composta (T3, 22/10/2026): cada setor embala só as linhas dele; o frete é um só */}
               {ehVendaComposta(modalEmbalagem) && (
                 <Faixa tom="info">
@@ -1685,7 +1737,9 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                     { id: 'FOB', rotulo: 'FOB — o cliente paga' },
                   ]} />
                 <div className="acn-ajuda">
-                  {embForm.frete_responsavel === 'FOB'
+                  {embForm.frete_responsavel === 'FOB' && modalEmbalagem.saida_conjunta_id
+                    ? 'Ao concluir, esta OP fica embalada esperando as outras OPs da saída conjunta e segue junto com elas para a liberação comercial — a Logística não coteia nada.'
+                    : embForm.frete_responsavel === 'FOB'
                     ? 'Ao concluir, esta OP vai direto para a liberação comercial — a Logística não coteia nada.'
                     : embForm.frete_responsavel === 'CIF'
                     ? 'Ao concluir, nasce o pedido de frete para a Logística cotar.'
@@ -1830,7 +1884,9 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
               <div className="acn-quadro-titulo acn-alm-secao">
                 {/* o destino depende do CIF/FOB — o texto fixo "vai para a cotação
                     de frete" mentia em OP FOB, que não passa pela Logística */}
-                {embForm.frete_responsavel === 'FOB'
+                {embForm.frete_responsavel === 'FOB' && modalEmbalagem.saida_conjunta_id
+                  ? 'Embalagem (espera a saída conjunta)'
+                  : embForm.frete_responsavel === 'FOB'
                   ? 'Embalagem (segue direto para a liberação comercial)'
                   : embForm.frete_responsavel === 'CIF'
                   ? 'Embalagem (vai para a cotação de frete)'
@@ -1966,6 +2022,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                   const parcialBtn = ehVendaEnvioOp(modalEmbalagem) && ((n >= 1 && n < Math.max(1, saldoDeUnidades(modalEmbalagem, remessasDaOp))) || (embForm.faltando || []).some((l: ItemE) => porKitDigitado(l.por_kit) > 0));
                   return salvandoEmb ? 'Salvando...'
                     : parcialBtn ? (embForm.frete_responsavel === 'FOB' ? 'Registrar remessa (frete do cliente)' : 'Registrar remessa e solicitar frete')
+                    : embForm.frete_responsavel === 'FOB' && modalEmbalagem.saida_conjunta_id ? 'Finalizar (espera a saída conjunta)'
                     : embForm.frete_responsavel === 'FOB' ? 'Finalizar e liberar para o Comercial'
                     : 'Finalizar e solicitar frete';
                 })()}

@@ -359,6 +359,8 @@ export type Database = {
       }
       oples: {
         Row: {
+          saida_conjunta_pronta_em: string | null
+          saida_conjunta_id: string | null
           garantia_id: string | null
           somar_frete: boolean | null
           pausa_comercial_por_pessoa_id: string | null
@@ -628,6 +630,8 @@ export type Database = {
           vendedor_pessoa_id: string | null
         }
         Insert: {
+          saida_conjunta_pronta_em?: string | null
+          saida_conjunta_id?: string | null
           garantia_id?: string | null
           somar_frete?: boolean | null
           pausa_comercial_por_pessoa_id?: string | null
@@ -897,6 +901,8 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
+          saida_conjunta_pronta_em?: string | null
+          saida_conjunta_id?: string | null
           garantia_id?: string | null
           somar_frete?: boolean | null
           pausa_comercial_por_pessoa_id?: string | null

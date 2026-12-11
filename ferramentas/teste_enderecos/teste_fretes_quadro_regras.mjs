@@ -275,6 +275,35 @@ t('o módulo não importa tela nem banco (só tipos e a busca)', () => {
   const imports = [...fonte('FretesQuadro.ts').matchAll(/^import (?!type)[^\n]*from '([^']+)'/gm)].map(m => m[1]);
   assert.deepEqual(imports, ['./SearchUtils']);
 });
-t('o estado do banco de cada coluna não mudou (o resto do sistema lê estes textos)', () => assert.deepEqual(Q.STATUS_DO_BANCO, { cotacao: 'Cotação', aprovacao: 'Aguardando Aprovação', transito: 'Em Trânsito', entregue: 'Entregue', cancelado: 'Cancelado' }));
+// 11/12/2026 (saída conjunta): acrescentou-se o 'Pronto para Sair'; os textos de antes não mudaram
+t('o estado do banco de cada coluna não mudou (o resto do sistema lê estes textos)', () => assert.deepEqual(Q.STATUS_DO_BANCO, { cotacao: 'Cotação', aprovacao: 'Aguardando Aprovação', pronto: 'Pronto para Sair', transito: 'Em Trânsito', entregue: 'Entregue', cancelado: 'Cancelado' }));
+
+// ── saída conjunta (11/12/2026): o frete pronto para sair espera o grupo ──
+t('o frete "Pronto para Sair" cai na coluna própria e ainda está em aberto', () => {
+  assert.equal(Q.situacaoDoFrete({ status: 'Pronto para Sair' }), 'pronto');
+  assert.equal(Q.estaEmAberto({ status: 'Pronto para Sair' }), true);
+});
+t('a coluna só aparece quando algum frete está nela, entre aprovação e trânsito', () => {
+  assert.deepEqual(Q.colunasDoQuadro(false).map(c => c.id), ['cotacao', 'aprovacao', 'transito', 'entregue']);
+  assert.deepEqual(Q.colunasDoQuadro(true).map(c => c.id), ['cotacao', 'aprovacao', 'pronto', 'transito', 'entregue']);
+});
+t('do pronto só se vai ao trânsito (registrar a saída); voltar pede cancelar', () => {
+  assert.deepEqual(Q.passoAte('pronto', 'transito').pode && Q.passoAte('pronto', 'transito').abre, 'saida');
+  assert.equal(Q.passoAte('pronto', 'cotacao').pode, false);
+  assert.equal(Q.passoAte('pronto', 'entregue').pode, false);
+  assert.equal(Q.passoAte('cotacao', 'pronto').pode, true);
+  assert.equal(Q.passoAte('aprovacao', 'pronto').pode, true);
+  assert.equal(Q.acaoPrincipalDoFrete('pronto', false).abre, 'saida');
+});
+t('o selo da saída conjunta vem da tela (contexto) e o prazo vale também no pronto', () => {
+  const sc = { chave: 'saida', texto: 'Grupo SC-00001 pronto: registre a saída', familia: 'erro', dica: '' };
+  const c = ctx({ saidaConjunta: () => sc });
+  assert.ok(chaves(frete({ status: 'Pronto para Sair' }), c).includes('saida'));
+  assert.ok(chaves(frete({ status: 'Cotação' }), c).includes('saida'));
+  assert.ok(!chaves(frete({ status: 'Em Trânsito', data_coleta: '2026-12-02T10:00:00-03:00' }), c).includes('saida'), 'o frete que já saiu não leva o selo');
+  assert.equal(Q.pedeAtencao(frete({ status: 'Pronto para Sair' }), c), true, 'grupo pronto pede ação (vermelho)');
+  assert.ok(chaves(frete({ status: 'Pronto para Sair', data_prevista: '2026-11-30' })).includes('prazo'), 'prazo vencido também no pronto');
+  assert.deepEqual(chaves(frete({ status: 'Pronto para Sair' })).includes('saida'), false, 'sem o contexto, sem o selo');
+});
 
 console.log(ok + ' conferências passaram' + (process.exitCode ? ' (com falhas acima)' : ''));

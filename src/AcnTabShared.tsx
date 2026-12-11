@@ -1,5 +1,8 @@
 import { nomeDoPedido } from './NomeDoPedido';
 import { BotaoPausarOp, FaixaOpPausada, SeloPausa } from './PausaDaOpTela';
+// 11/12/2026: saída conjunta (OPs de envio que saem no mesmo dia): o selo, a faixa e a janela do Comercial
+import { FaixaSaidaConjunta, JanelaDaSaidaConjunta, SeloSaidaConjunta } from './SaidaConjuntaTela';
+import { podeAbrirSaidaConjunta } from './SaidaConjunta';
 import { SeloGarantia } from './SeloGarantia';
 import { ehOpDeGarantia } from './FluxoEntrega';   // 11/12/2026: a OP de garantia leva o selo ao lado do número, em toda fila
 import { formatarDocumento } from './ClienteDocumentoOp';   // 27/11/2026
@@ -10,7 +13,7 @@ import { anexarValoresDosPedidos } from './PedidoValores';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { confirmar, pedirTexto } from './Feedback';
 import { diaBR, hojeISO, Botao, BotaoFechar, BotaoLink, MenuAcoes, Selo } from './Interface';
-import { mdiBookOpenPageVariantOutline, mdiPencilOutline, mdiFormatListNumbered, mdiPencilBoxMultipleOutline, mdiLinkVariant, mdiLink, mdiContentCopy, mdiSwapHorizontal, mdiDeleteOutline, mdiMessageTextOutline, mdiAccountWrenchOutline, mdiCartOutline } from '@mdi/js';
+import { mdiBookOpenPageVariantOutline, mdiPencilOutline, mdiFormatListNumbered, mdiPencilBoxMultipleOutline, mdiLinkVariant, mdiLink, mdiContentCopy, mdiSwapHorizontal, mdiDeleteOutline, mdiMessageTextOutline, mdiAccountWrenchOutline, mdiCartOutline, mdiTruckFastOutline } from '@mdi/js';
 import Icone from './Icone';
 import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import type { Opl } from './OpTipo';
@@ -45,7 +48,7 @@ import { ehEnvioDeMaterial, ehFluxoDeAdaptacao, setorPadraoDaVenda, ehRadioSemVe
 import { textoVeiculo } from './Veiculos';
 import { etapaDaOp } from './EtapasOp';
 import { OndeEstaAgoraAuto } from './OndeEstaAgora';
-import { podeAlterarNumeroOplPv, podeVerValores, temPoderDeGerente, podeCopiarOp } from './utils/permissoes';
+import { podeAlterarNumeroOplPv, podeVerValores, temPoderDeGerente, podeCopiarOp, podePedirSaidaConjunta } from './utils/permissoes';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
 import { useEnderecoDaOp, copiarLinkDaOpComAviso } from './OpNoEndereco';
 import CopiarOpModal from './CopiarOpModal';
@@ -869,6 +872,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   const [copiando, setCopiando] = useState(false);
   // Trocar o fluxo da unidade (fluxo misto, M3, 27/10/2026): uma unidade de lote passa de adaptação para envio, ou o contrário, até o Almoxarifado fechar o kit
   const [trocandoFluxo, setTrocandoFluxo] = useState(false);
+  const [vendoSaidaConjunta, setVendoSaidaConjunta] = useState(false);   // janela da saída conjunta (11/12/2026)
   const [pedindoTerceiro, setPedindoTerceiro] = useState(false);   // janela "Solicitar serviço de terceiro" desta OP (T2 de Serviços de terceiros, 23/11/2026)
   // 16/11/2026 (pedido do usuário): as atualizações do andamento (com @menção, como a "Nova atualização" das Licitações) abrem de qualquer tela onde a OP é aberta, não só da fila da Produção
   const [atualizando, setAtualizando] = useState(false);
@@ -1085,6 +1089,9 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
             onCriada={(r: Livre) => { setAvisoCompra(`Requisição ${r.numero_pedido} enviada ao Compras, ligada à OP ${opl.opl}.`); setTickCompras(t => t + 1); }} />
         </Suspense>
       )}
+      {vendoSaidaConjunta && (
+        <JanelaDaSaidaConjunta op={opl} currentUser={usuario} onClose={() => setVendoSaidaConjunta(false)} onMudou={() => { recarregarOpl(); recarregarLogs(); }} />
+      )}
       {pedindoTerceiro && (
         <Suspense fallback={null}>
           <SolicitarServicoDeTerceiro currentUser={usuario} preset={presetDoServico} onClose={() => setPedindoTerceiro(false)} aoPedido={() => setPedindoTerceiro(false)} />
@@ -1137,6 +1144,9 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
               // quem abre OP (Admin, gerentes e a equipe de Comercial/CRM e Licitações, que valem como gerente do setor); a cópia nasce como OP nova, no PCP
               { rotulo: 'Copiar OP', icone: mdiContentCopy, onClick: () => setCopiando(true), oculto: !podeCopiarOp(usuario) },
               // só a unidade de um lote (o fluxo misto nasce no lote) e quem tem poder de gerente; a janela confere a etapa e explica quando não dá
+              // saída conjunta (11/12/2026): o Comercial pede que esta OP de envio saia no mesmo dia que outras (cada uma com o seu frete); quem já está num grupo vê o grupo
+              { rotulo: opl?.saida_conjunta_id ? 'Ver a saída conjunta' : 'Sair no mesmo dia com outras OPs', icone: mdiTruckFastOutline, onClick: () => setVendoSaidaConjunta(true),
+                oculto: !podeAbrirSaidaConjunta(opl) || (!opl?.saida_conjunta_id && !podePedirSaidaConjunta(usuario)) },
               { rotulo: 'Trocar o fluxo desta unidade', icone: mdiSwapHorizontal, onClick: () => setTrocandoFluxo(true), oculto: !(temPoderDeGerente(usuario) && qtdLote > 1 && ehUnidadeDeLote(opl?.opl)) },
               // qualquer pessoa pede (decidido em 22/11/2026): película, plotagem, pintura, lavagem e afins feitos por quem é de fora; o quadro está em Serviços de terceiros
               { rotulo: 'Solicitar serviço de terceiro', icone: mdiAccountWrenchOutline, onClick: () => setPedindoTerceiro(true), oculto: !podePedirTerceiro },
@@ -1152,6 +1162,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
         <div className="acn-opl-situacao">
           {erroOpl && <div className="acn-opl-aviso erro">Não foi possível atualizar os dados desta OP ({erroOpl}). Estão aparecendo os da lista, que podem estar desatualizados.</div>}
           <FaixaOpPausada op={opl} currentUser={usuario} onMudou={() => { recarregarOpl(); recarregarLogs(); }} />
+          <FaixaSaidaConjunta op={opl} currentUser={usuario} onMudou={() => { recarregarOpl(); recarregarLogs(); }} />
           {/* 11/12/2026: OP de garantia: quem abre precisa saber logo que não é venda */}
           {ehOpDeGarantia(opl) && <div className="acn-opl-aviso erro" data-teste="faixa-op-de-garantia"><strong>OP de GARANTIA:</strong> material enviado ao cliente sem cobrança (valor zero, não gera comissão). Depois do frete vai direto ao Fiscal, que emite a nota de remessa em garantia; não passa pela liberação do Comercial.</div>}
           <OndeEstaAgoraAuto op={opl} onAbrirDossie={() => setVerDossie(true)} />
@@ -1580,6 +1591,7 @@ export function LinkOpl({ opl, currentUser, color, discreto = false }: { opl: Op
         {loading ? '...' : numero}
       </span>
       {typeof opl === 'object' && <SeloPausa op={opl} />}
+      {typeof opl === 'object' && <SeloSaidaConjunta op={opl} />}
       {typeof opl === 'object' && <SeloGarantia op={opl} />}
       {open && obj && (
         <OplDetalheModal opl={obj} onClose={() => setOpen(false)} currentUser={currentUser} />

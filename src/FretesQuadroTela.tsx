@@ -70,10 +70,12 @@ const ETAPAS: { id: SituacaoDoFrete; rotulo: string }[] = [
 /** Onde o frete está no caminho. A aprovação só existe quando o valor passa da alçada, então fica "pulada" (traço) se o frete já saiu sem ter passado por ela. */
 export function EtapasDoFrete({ situacao, passouPelaAprovacao }: { situacao: SituacaoDoFrete; passouPelaAprovacao: boolean }) {
   if (situacao === 'cancelado') return null;
-  const posicao = ETAPAS.findIndex(e => e.id === situacao);
+  // 11/12/2026: o passo "Pronto para sair" (saída conjunta) só aparece no frete que está nele
+  const etapas = situacao === 'pronto' ? [...ETAPAS.slice(0, 2), { id: 'pronto' as SituacaoDoFrete, rotulo: 'Pronto para sair' }, ...ETAPAS.slice(2)] : ETAPAS;
+  const posicao = etapas.findIndex(e => e.id === situacao);
   return (
     <ol className="acn-fre-etapas" aria-label="Etapas do frete">
-      {ETAPAS.map((e, i) => {
+      {etapas.map((e, i) => {
         const pulada = e.id === 'aprovacao' && i < posicao && !passouPelaAprovacao;
         const estado = i === posicao ? 'atual' : i < posicao ? (pulada ? 'pulada' : 'feita') : 'falta';
         return (
@@ -143,7 +145,7 @@ function CartaoDoFrete({ f, ctx, verValor, novo, arrastavel, aoAbrir, aoComecar,
       {selos.length > 0 && <div className="acn-terc-card-selos">{selos.map(x => <Selo key={x.chave} familia={x.familia} ponto={false} title={x.dica}>{x.texto}</Selo>)}</div>}
       <div className="acn-terc-card-pe">
         <span title={f.criado_por_nome ? `Aberto por ${f.criado_por_nome}` : undefined}>{idade?.frase || ''}</span>
-        <Botao pequeno variante={s === 'cotacao' || (s === 'aprovacao' && euAprovo) ? 'primario' : 'secundario'} onClick={e => { e.stopPropagation(); aoAbrir(f); }}>{acao.rotulo}</Botao>
+        <Botao pequeno variante={s === 'cotacao' || s === 'pronto' || (s === 'aprovacao' && euAprovo) ? 'primario' : 'secundario'} onClick={e => { e.stopPropagation(); aoAbrir(f); }}>{acao.rotulo}</Botao>
       </div>
     </div>
   );
@@ -162,7 +164,7 @@ export function QuadroDeFretes({ colunas, fretes, ctx, verValor, naoLidos, aoAbr
     if (f && situacaoDoFrete(f) !== coluna) aoSoltar(f, coluna);
   };
   return (
-    <div className={'acn-terc-quadro acn-fre-quadro' + (colunas.length === 4 ? ' c4' : colunas.length === 1 ? ' c1' : '')} data-colunas={colunas.length}>
+    <div className={'acn-terc-quadro acn-fre-quadro' + (colunas.length === 5 ? ' c5' : colunas.length === 4 ? ' c4' : colunas.length === 1 ? ' c1' : '')} data-colunas={colunas.length}>
       {colunas.map(col => {
         const cartoes = ordenarDaColuna(fretes.filter(f => situacaoDoFrete(f) === col.id), col.id, ctx);
         const soma = verValor ? somaDoValor(cartoes) : null;
@@ -178,7 +180,7 @@ export function QuadroDeFretes({ colunas, fretes, ctx, verValor, naoLidos, aoAbr
             <div className="acn-terc-col-corpo">
               {cartoes.map(f => (
                 <CartaoDoFrete key={f.id} f={f} ctx={ctx} verValor={verValor} novo={naoLidos.has(String(f.id))}
-                  arrastavel={col.id === 'cotacao' || col.id === 'aprovacao' || col.id === 'transito'}
+                  arrastavel={col.id === 'cotacao' || col.id === 'aprovacao' || col.id === 'pronto' || col.id === 'transito'}
                   aoAbrir={aoAbrir} aoComecar={x => { arrastando.current = x; }} aoTerminar={() => { arrastando.current = null; setSoltarEm(null); }} itensDoMenu={itensDoMenu} />
               ))}
               {cartoes.length === 0 && <div className="acn-terc-col-vazia">{col.vazia}</div>}
@@ -194,7 +196,7 @@ export function QuadroDeFretes({ colunas, fretes, ctx, verValor, naoLidos, aoAbr
 export function ListaDeFretes({ fretes, ctx, verValor, naoLidos, aoAbrir, itensDoMenu }: {
   fretes: FreteLog[]; ctx: ContextoDoFrete; verValor: boolean; naoLidos: Set<string>; aoAbrir: (f: FreteLog) => void; itensDoMenu: (f: FreteLog) => ItemMenu[];
 }) {
-  const ordem: SituacaoDoFrete[] = ['cotacao', 'aprovacao', 'transito', 'entregue', 'cancelado'];
+  const ordem: SituacaoDoFrete[] = ['cotacao', 'aprovacao', 'pronto', 'transito', 'entregue', 'cancelado'];
   const linhas = ordem.flatMap(s => ordenarDaColuna(fretes.filter(f => situacaoDoFrete(f) === s), s, ctx));
   if (!linhas.length) return null;
   return (

@@ -33,10 +33,14 @@ import { intervaloVisivel } from './IntervaloVisivel';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { copiarTexto } from './CopiarTexto';
 import { lerPaginado } from './LerPaginado';
-import { COLUNAS_DOS_FRETES, COLUNA_DOS_CANCELADOS, DIRECOES, DIRECOES_VALIDAS, FILTROS_DO_QUADRO, FILTROS_VALIDOS, dataBR, diaDe, estaEmAberto, estaNaJanelaDoQuadro, freteCombinaComABusca, idDaCotacaoMaisBarata, passaNaDirecao, passaNoFiltro, passoAte, resumoDoQuadro, selosDoFrete, situacaoDoFrete, textoParaPedirCotacao } from './FretesQuadro';
+import { colunasDoQuadro, COLUNA_DOS_CANCELADOS, DIRECOES, DIRECOES_VALIDAS, FILTROS_DO_QUADRO, FILTROS_VALIDOS, dataBR, diaDe, estaEmAberto, estaNaJanelaDoQuadro, freteCombinaComABusca, idDaCotacaoMaisBarata, passaNaDirecao, passaNoFiltro, passoAte, resumoDoQuadro, selosDoFrete, situacaoDoFrete, textoParaPedirCotacao } from './FretesQuadro';
 import type { ContextoDoFrete, FiltroDoQuadro, NivelPendente, SituacaoDoFrete } from './FretesQuadro';
 import { EtapasDoFrete, ListaDeFretes, QuadroDeFretes, ResumoDosFretes, TagDoSentido } from './FretesQuadroTela';
 import { NovoFreteModal } from './FretesNovo';
+// 11/12/2026: saída conjunta (OPs de envio que saem no mesmo dia): o frete da OP do grupo fica "Pronto para sair" e sai com o grupo
+import { membrosDoGrupo, prontidaoDaSaida, seloDoFreteNaSaida, statusAoLiberarOFrete, STATUS_PRONTO_PARA_SAIR, type SaidaConjunta } from './SaidaConjunta';
+import { grupoAbertoDaOp, lerSaidaPorId, lerSaidasAbertas } from './SaidaConjuntaDados';
+import { registrarSaidaComPergunta, SaidasConjuntasNaLogistica } from './SaidaConjuntaTela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import { codigoDaEmpresa, rotuloDaEmpresa } from './Empresas';
 import type { Opl } from './OpTipo';
@@ -66,6 +70,8 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
   const [erroDeLeitura, setErroDeLeitura] = useState<string | null>(null);   // leitura recusada: o quadro mantém o que já tinha e diz (nunca "nenhum frete")
   const [cotacoesPorFrete, setCotacoesPorFrete] = useState<Map<string, number> | null>(new Map());   // null = leitura recusada
   const [aprovacoesPendentes, setAprovacoesPendentes] = useState<Map<string, NivelPendente> | null>(new Map());   // null = leitura recusada
+  const [saidas, setSaidas] = useState<{ lista: SaidaConjunta[]; erro: string }>({ lista: [], erro: '' });   // saídas conjuntas abertas (11/12/2026)
+  const [registrandoSaida, setRegistrandoSaida] = useState(false);
   const [novoAberto, setNovoAberto] = useState<false | 'inbound' | 'outbound'>(false);
   const [busca, setBusca] = useState('');
   const [mostrarAntigos, setMostrarAntigos] = useState(false);
@@ -161,10 +167,11 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
   const fetchAll = useCallback(async (silenciosa = false) => {
     if (!silenciosa) setLoading(true);
     try {
-      const [lista, { data: pData }, { data: aData, error: erroAlcadas }] = await Promise.all([
+      const [lista, { data: pData }, { data: aData, error: erroAlcadas }, saidasLidas] = await Promise.all([
         lerPaginado(() => supabase.from('pcp_fretes').select('*').order('criado_em', { ascending: false }).order('id')),
         supabase.from('pcp_pedidos_compra').select('id, numero_pedido, descricao_material').eq('status_compra', 'Comprado'),
         supabase.from('fretes_alcadas_aprovacao').select('*').eq('ativo', true).order('nivel'),
+        lerSaidasAbertas(),
       ]);
       if (!montada.current) return;
       // V4b do "ver valores no banco" (26/11/2026): o valor do frete e o da nota moram em `pcp_fretes_valores`; quem não pode ver recebe nulo
@@ -196,6 +203,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
       setCotacoesPorFrete(contagem);
       setAprovacoesPendentes(pendentes);
       setPedidosCompra(pData || []);
+      setSaidas({ lista: saidasLidas.saidas, erro: saidasLidas.erro });
       if (!erroAlcadas) setAlcadasFrete((aData || []) as AlcadaFrete[]);
       setErroDeLeitura(erroAlcadas ? 'não consegui ler as alçadas de aprovação' : null);
     } catch (e) {
@@ -469,6 +477,11 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
     mostrarAviso(r.avancou ? `Frete em trânsito: a OP ${r.opl} seguiu para a liberação comercial.` : `Frete em trânsito. A OP ${r.opl} ainda tem ${r.abertos} frete(s) sem sair e segue quando todos saírem.`, r.avancou ? 'ok' : 'atencao');
   };
 
+  /** O frete é de uma OP numa saída conjunta aberta? Lido NA HORA (o grupo pode ter nascido depois de o quadro ser lido). `erro` = não deu para saber: quem chama não grava. */
+  const grupoDoFrete = async (f: FreteLog) => (f.vinculo_tipo === 'op_os' || f.vinculo_tipo === 'opl') && f.vinculo_id
+    ? grupoAbertoDaOp(String(f.vinculo_id)) : { grupoId: null, numero: null, erro: '' };
+  const avisoDoFreteNoGrupo = (numero: string | null) => mostrarAviso(`Transportadora confirmada. A OP sai no mesmo dia que outras (saída conjunta ${numero || ''}): o frete fica "Pronto para sair" e sai quando a Logística registrar a saída do grupo.`, 'ok');
+
   const confirmarFreteComVencedora = async () => {
     if (!modalFrete || confirmando) return;
     // 3 cotações é o recomendado, não mais obrigatório — nem sempre dá pra
@@ -488,21 +501,25 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
       .sort((a,b) => a.nivel - b.nivel);
 
     if (niveis.length === 0) {
-      // Sem alçada aplicável — comportamento de sempre, vai direto pra Em Trânsito.
+      // Sem alçada aplicável — comportamento de sempre, vai direto pra Em Trânsito. Na saída conjunta (11/12/2026) fica "Pronto para Sair" e sai com o grupo.
+      const grupo = await grupoDoFrete(modalFrete);
+      if (grupo.erro) { setConfirmando(false); mostrarAviso(`Não foi possível conferir se a OP sai junto com outras (${grupo.erro}). Nada foi gravado: tente de novo.`, 'erro'); return; }
+      const emGrupo = !!grupo.grupoId;
       const novoRow = {
         transportadora: vencedora.transportadora_nome,
         valor_frete: vencedora.valor,
         vencedora_id: vencedoraId,
         justificativa_vencedora: justificativa.trim(),
-        status: 'Em Trânsito',
-        data_coleta: new Date().toISOString(),
+        status: statusAoLiberarOFrete(emGrupo),
+        ...(emGrupo ? {} : { data_coleta: new Date().toISOString() }),
       };
       const falha = await gravarEtapa(modalFrete, 'Cotação', novoRow);
       setConfirmando(false);
       if (falha) { mostrarAviso(falha, 'erro'); return; }
       logChange({ module: 'logistica', entityType: 'pcp_fretes', entityId: modalFrete.id, changeType: 'UPDATE',
         oldRow: modalFrete, newRow: { ...modalFrete, ...novoRow }, user: currentUser });
-      await liberarOpAoSairOFrete({ ...modalFrete, ...novoRow });
+      if (emGrupo) avisoDoFreteNoGrupo(grupo.numero);
+      else await liberarOpAoSairOFrete({ ...modalFrete, ...novoRow });
       fecharModalFrete();
       fetchAll();
       return;
@@ -579,18 +596,28 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
       if (proximaAlcada) await notificarAprovadoresNivelFrete(modalFrete, proximaAlcada);
       mostrarAviso(`Nível ${nivelAtivo.nivel} aprovado. O frete segue para o nível ${restantes[0].nivel}.`, 'ok');
     } else {
-      const novoRow = { status: 'Em Trânsito', data_coleta: new Date().toISOString() };
+      // 11/12/2026: na saída conjunta o frete aprovado fica "Pronto para Sair" e sai com o grupo
+      const grupo = await grupoDoFrete(modalFrete);
+      if (grupo.erro) {
+        setRespondendoAprovacao(false);
+        mostrarAviso(`Todos os níveis aprovaram, mas não foi possível conferir se a OP sai junto com outras (${grupo.erro}). O frete continua em "Aguardando aprovação": abra e aprove de novo.`, 'erro');
+        fecharModalFrete(); fetchAll();
+        return;
+      }
+      const emGrupo = !!grupo.grupoId;
+      const novoRow = emGrupo ? { status: STATUS_PRONTO_PARA_SAIR } : { status: 'Em Trânsito', data_coleta: new Date().toISOString() };
       const falha = await gravarEtapa(modalFrete, 'Aguardando Aprovação', novoRow);
       if (falha) {
         setRespondendoAprovacao(false);
-        mostrarAviso('Todos os níveis aprovaram, mas o frete não passou para "Em trânsito": ' + falha, 'erro');
+        mostrarAviso('Todos os níveis aprovaram, mas o frete não passou para "' + (emGrupo ? 'Pronto para sair' : 'Em trânsito') + '": ' + falha, 'erro');
         fecharModalFrete();
         return;
       }
       logChange({ module: 'logistica', entityType: 'pcp_fretes', entityId: modalFrete.id, changeType: 'UPDATE',
         oldRow: modalFrete, newRow: { ...modalFrete, ...novoRow }, user: currentUser });
       await notificarCriadorFrete(modalFrete, `Frete aprovado e liberado — ${modalFrete.descricao}.`);
-      await liberarOpAoSairOFrete({ ...modalFrete, ...novoRow });
+      if (emGrupo) avisoDoFreteNoGrupo(grupo.numero);
+      else await liberarOpAoSairOFrete({ ...modalFrete, ...novoRow });
     }
     setRespondendoAprovacao(false);
     fecharModalFrete();
@@ -739,6 +766,33 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
     fetchAll();
   };
 
+  /** O frete está "Pronto para Sair" (saída conjunta, 11/12/2026): com a OP ainda no grupo, registra a saída do GRUPO (todos os fretes juntos); se a OP saiu do grupo
+   *  (tirada, ou o grupo foi desfeito), registra a saída só deste frete, que segue o caminho de sempre (a OP vai para a liberação comercial). */
+  const registrarSaidaDoFrete = async () => {
+    if (!modalFrete || registrandoSaida) return;
+    setRegistrandoSaida(true);
+    try {
+      const grupo = await grupoDoFrete(modalFrete);
+      if (grupo.erro) { mostrarAviso(`Não foi possível conferir a saída conjunta da OP (${grupo.erro}). Nada foi gravado: tente de novo.`, 'erro'); return; }
+      if (grupo.grupoId) {
+        const lida = await lerSaidaPorId(grupo.grupoId);
+        if (lida.erro || !lida.saida) { mostrarAviso(`Não foi possível ler a saída conjunta ${grupo.numero || ''} (${lida.erro || 'não encontrada'}). Nada foi gravado.`, 'erro'); return; }
+        const p = prontidaoDaSaida(lida.saida);
+        if (!p.podeSair) { mostrarAviso(`O frete sai junto com o grupo ${lida.saida.numero}, e o grupo ainda não está pronto: ${p.frase}.`, 'atencao'); return; }
+        if (await registrarSaidaComPergunta(lida.saida)) { fecharModalFrete(); fetchAll(); }
+        return;
+      }
+      if (!await confirmar(`Registrar a saída do frete "${modalFrete.descricao}"? Ele passa a "Em trânsito" agora.\n\nA OP não está mais numa saída conjunta: o frete sai sozinho.`)) return;
+      const novoRow = { status: 'Em Trânsito', data_coleta: new Date().toISOString() };
+      const falha = await gravarEtapa(modalFrete, STATUS_PRONTO_PARA_SAIR, novoRow);
+      if (falha) { mostrarAviso(falha, 'erro'); return; }
+      logChange({ module: 'logistica', entityType: 'pcp_fretes', entityId: modalFrete.id, changeType: 'UPDATE',
+        oldRow: modalFrete, newRow: { ...modalFrete, ...novoRow }, user: currentUser });
+      await liberarOpAoSairOFrete({ ...modalFrete, ...novoRow });
+      fecharModalFrete(); fetchAll();
+    } finally { setRegistrandoSaida(false); }
+  };
+
   /** Cancela um frete que ainda não foi entregue, sempre com o motivo. Devolve se cancelou. */
   const cancelarFrete = async (f: FreteLog): Promise<boolean> => {
     if (!estaEmAberto(f)) { mostrarAviso('Este frete já está encerrado: não há o que cancelar.', 'atencao'); return false; }
@@ -799,13 +853,21 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
   // ── O que o quadro precisa para decidir selos, filtros e ordem ───────────────────────────────────────────────
   const hoje = hojeISO();
   const perfil = currentUser?.perfil;
+  // qual saída conjunta aberta cada OP tem (o selo do cartão do frete)
+  const saidaDaOp = useMemo(() => { const m = new Map<string, SaidaConjunta>(); for (const sc of saidas.lista) for (const mb of membrosDoGrupo(sc)) m.set(mb.id, sc); return m; }, [saidas.lista]);
   const ctx = useMemo<ContextoDoFrete>(() => ({
     hoje,
     cotacoes: cotacoesPorFrete,
     aprovacoes: aprovacoesPendentes,
     euAprovo: (f) => { const p = aprovacoesPendentes?.get(String(f.id)); return !!p && (p.perfis.includes(String(perfil)) || perfil === 'Admin'); },
     semEntrega: (f) => { const a = freteSemEntrega(f); return a ? { texto: rotuloSemEntrega(a), dica: explicacaoSemEntrega(a) } : null; },
-  }), [hoje, cotacoesPorFrete, aprovacoesPendentes, perfil]);
+    saidaConjunta: (f) => {
+      const sc = f.vinculo_id && (f.vinculo_tipo === 'op_os' || f.vinculo_tipo === 'opl') ? saidaDaOp.get(String(f.vinculo_id)) : undefined;
+      if (!sc) return situacaoDoFrete(f) === 'pronto' && saidas.erro ? { chave: 'saida', texto: 'Saída conjunta não conferida', familia: 'atencao', dica: 'Não foi possível ler as saídas conjuntas. Atualize o quadro.' } : null;
+      const x = seloDoFreteNaSaida(sc);
+      return { chave: 'saida', texto: x.texto, familia: x.familia, dica: x.dica };
+    },
+  }), [hoje, cotacoesPorFrete, aprovacoesPendentes, perfil, saidaDaOp, saidas.erro]);
 
   const doSentido = useMemo(() => fretes.filter(f => passaNaDirecao(f, direcao)), [fretes, direcao]);
   const resumo = useMemo(() => resumoDoQuadro(doSentido, ctx), [doSentido, ctx]);
@@ -822,7 +884,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
     return c;
   }, [fretes, hoje, mostrarAntigos]);
   const semEntregaLista = useMemo(() => doSentido.filter(f => situacaoDoFrete(f) === 'transito').map(f => ({ f, a: freteSemEntrega(f) })).filter(x => x.a), [doSentido]);
-  const colunas = filtro === 'cancelados' ? [COLUNA_DOS_CANCELADOS] : COLUNAS_DOS_FRETES;
+  const colunas = filtro === 'cancelados' ? [COLUNA_DOS_CANCELADOS] : colunasDoQuadro(fretes.some(f => situacaoDoFrete(f) === 'pronto'));
   const transportadoras = useMemo(() => {
     const s = new Set<string>();
     for (const f of fretes) { const t = String(f.transportadora ?? '').trim(); if (t) s.add(t); }
@@ -908,6 +970,9 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
           </Faixa>
         );
       })()}
+
+      {/* Saídas conjuntas abertas (11/12/2026): OPs de envio que saem no mesmo dia; a Logística registra a saída do grupo quando todas estão prontas */}
+      {lido && <SaidasConjuntasNaLogistica saidas={saidas.lista} erro={saidas.erro} currentUser={currentUser} aoMudar={() => { void fetchAll(true); }} />}
 
       {/* ── APROVEITAMENTO DE FRETE ──
           Aparece só quando existe oportunidade real. Envio sem data prevista fica
@@ -1259,6 +1324,24 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
                 </>
               )}
 
+              {/* ── PRONTO PARA SAIR (saída conjunta, 11/12/2026) ── */}
+              {sitModal === 'pronto' && (() => {
+                const sc = m.vinculo_id ? saidaDaOp.get(String(m.vinculo_id)) : undefined;
+                const p = sc ? prontidaoDaSaida(sc) : null;
+                return (
+                  <>
+                    <div className="acn-quadro tom-info acn-resumo">
+                      <div><strong>Transportadora:</strong> {m.transportadora}</div>
+                      <div><strong>Valor:</strong> {fmt(m.valor_frete)}</div>
+                      {m.justificativa_vencedora && <div><strong>Justificativa:</strong> {m.justificativa_vencedora}</div>}
+                    </div>
+                    {sc && p
+                      ? <Faixa tom={p.podeSair ? 'erro' : 'info'} icone={mdiTruckFastOutline}><strong>Saída conjunta {sc.numero}:</strong> este frete sai no mesmo dia que os das outras OPs do grupo. {p.frase}. {p.podeSair ? 'Registre a saída do grupo: todos os fretes saem juntos.' : 'O grupo sai quando todas estiverem prontas.'}</Faixa>
+                      : <Faixa tom="atencao">A OP deste frete não está mais numa saída conjunta (foi tirada do grupo ou o grupo foi desfeito){saidas.erro ? ', ou não foi possível ler as saídas conjuntas' : ''}. Registre a saída quando o frete sair.</Faixa>}
+                  </>
+                );
+              })()}
+
               {/* ── EM TRÂNSITO ── */}
               {sitModal === 'transito' && (
                 <>
@@ -1336,6 +1419,11 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
                     {respondendoAprovacao ? 'Processando...' : 'Aprovar'}
                   </Botao>
                 </>
+              )}
+              {sitModal === 'pronto' && (
+                <Botao variante="primario" icone={mdiTruckFastOutline} disabled={registrandoSaida} onClick={() => { void registrarSaidaDoFrete(); }}>
+                  {registrandoSaida ? 'Registrando…' : m.vinculo_id && saidaDaOp.get(String(m.vinculo_id)) ? 'Registrar a saída do grupo' : 'Registrar a saída'}
+                </Botao>
               )}
               {sitModal === 'transito' && (
                 <Botao variante="primario" icone={mdiCheck} onClick={() => { void marcarEntregue(); }} disabled={!canhotoFile || enviandoCanhoto}>
