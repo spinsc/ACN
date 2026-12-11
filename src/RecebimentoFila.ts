@@ -127,3 +127,24 @@ export function linhasDaChave<T>(lista: T[], dados: (t: T) => DadosDaLinha, nome
   const nomes = new Set((nomesDoCnpj || []).map((n) => normal(n).trim()).filter(Boolean));
   return lista.filter((t) => nomes.has(normal(dados(t).fornecedor).trim()));
 }
+
+// ── 11/12/2026 (melhorias de média prioridade da aba, item 6; decisão do Matheus: "em sequência") ──
+// O mesmo fornecedor entrega vários pedidos de compra com UMA nota: quem recebe marca as linhas e recebe uma de cada vez, com a NF e o dia já
+// preenchidos a partir da segunda. Cada pedido continua conferindo os seus itens na janela de sempre; nada é gravado junto.
+
+/** O motivo que impede receber as linhas marcadas em sequência, ou '' se pode. Uma NF é de um fornecedor só (nome comparado sem acento nem maiúscula). */
+export function motivoQueNaoRecebeJuntos(dados: DadosDaLinha[]): string {
+  if (dados.length < 2) return 'Marque duas ou mais linhas do mesmo fornecedor.';
+  if (dados.some((d) => !normal(d.fornecedor).trim())) return 'Há linha marcada sem fornecedor: receba-a sozinha.';
+  const nomes = [...new Set(dados.map((d) => normal(d.fornecedor).trim()))];
+  if (nomes.length > 1) {
+    // cada fornecedor uma vez, escrito como na PRIMEIRA linha marcada dele
+    const escritos: string[] = [], vistos = new Set<string>();
+    for (const d of dados) { const k = normal(d.fornecedor).trim(); if (!vistos.has(k)) { vistos.add(k); escritos.push(d.fornecedor.trim()); } }
+    return `As linhas marcadas são de fornecedores diferentes (${escritos.join(', ')}). Uma NF é de um fornecedor só: marque só as dele.`;
+  }
+  return '';
+}
+
+/** O título que a janela de receber mostra no meio de uma sequência. */
+export const textoDaSequencia = (posicao: number, total: number) => `Recebimento em sequência: ${posicao} de ${total} (mesma NF)`;

@@ -181,7 +181,7 @@ async function buscar(page, texto) {
     confere('F1: a ordem de partida é a previsão, a mais antiga primeiro', JSON.stringify(ls.map(rotulo)) === JSON.stringify(['PC-ZZ901', 'PC-ZZ903', 'ZZ FORNECEDOR X', 'ZZ FORNECEDOR Y']), JSON.stringify(ls.map(rotulo)));
     const a1 = ls.find(l => l.pedido === 'PC-ZZ901');
     confere('F1: a linha com lote parcial tem o selo com a NF e o dia', a1?.parcial === `Parcial: 1 lote já chegou (NF 5001 em ${diaBr(diaMais(-1))})`, a1?.parcial);
-    confere('F1: a linha com lote mostra o que FALTA (6 dos 12 parafusos)', /Falta:/.test(a1?.celulas[1] || '') && a1?.resumo === '6 un ZZ PARAFUSO M6 · 5× ZZ CABO PP 2X1 · 2 pç ZZ SUPORTE DE TETO', JSON.stringify(a1));
+    confere('F1: a linha com lote mostra o que FALTA (6 dos 12 parafusos)', /Falta:/.test(a1?.celulas[2] || '') && a1?.resumo === '6 un ZZ PARAFUSO M6 · 5× ZZ CABO PP 2X1 · 2 pç ZZ SUPORTE DE TETO', JSON.stringify(a1));
     confere('F1: o botão imprime todas as que estão na tela', /Imprimir as 4 listas/.test(await textoDe(page, '[data-barra-fila]')));
 
     // ═══ F2: filtros e ordem no endereço ═══

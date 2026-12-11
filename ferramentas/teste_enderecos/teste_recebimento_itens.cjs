@@ -138,12 +138,12 @@ const esperarGravacao = (gravacoes, tabela, metodo) => new Promise((ok) => { con
     const x = ls.find(l => l.fornecedor === 'ZZ FORNECEDOR X'), y = ls.find(l => l.fornecedor === 'ZZ FORNECEDOR Y'), z = ls.find(l => l.fornecedor === 'ZZ FORNECEDOR Z');
     confere('R1: o pedido de três fornecedores tem uma linha por fornecedor', ls.filter(l => l.pedido === 'PC-ZZ802').length === 3, JSON.stringify(ls.map(l => l.fornecedor)));
     confere('R1: a linha do pedido de um fornecedor mostra todos os itens, com quantidade comprada e unidade do cadastro', a?.resumo === '12 un ZZ PARAFUSO M6 · 5× ZZ CABO PP 2X1 · 2 pç ZZ SUPORTE DE TETO', a?.resumo);
-    confere('R1: o nome do pedido não repete a linha do item ("12× ZZ PARAFUSO M6")', /^ZZ MATERIAL DA OP/.test(a?.celulas[1] || '') && !/12× ZZ PARAFUSO/.test((a?.celulas[1] || '').split('12 un')[0]), a?.celulas[1]);
+    confere('R1: o nome do pedido não repete a linha do item ("12× ZZ PARAFUSO M6")', /^ZZ MATERIAL DA OP/.test(a?.celulas[2] || '') && !/12× ZZ PARAFUSO/.test((a?.celulas[2] || '').split('12 un')[0]), a?.celulas[2]);
     confere('R1: a linha diz para quem é (a OP)', a?.para === 'Para: OP ZZA1749.2611', a?.para);
-    confere('R1: a coluna Qtd diz quantos itens (não soma unidades diferentes)', a?.celulas[3] === '3 itens', a?.celulas[3]);
-    confere('R1: a linha do fornecedor X mostra só os itens dele', x?.resumo === '20 un ZZ RESISTOR 10K · 5× ZZ DIODO 15V' && x?.celulas[3] === '2 itens', JSON.stringify(x));
-    confere('R1: a linha do fornecedor Y mostra o item dele e avisa o item que saiu da lista', y?.resumo === '5 un ZZ TRANSISTOR' && /Itens fora da lista do pedido/.test(y?.celulas[1] || '') && y?.celulas[3] === '5 un', JSON.stringify(y));
-    confere('R1: a linha do fornecedor Z (só itens que saíram da lista) não inventa item e avisa', z?.resumo === '' && /Itens fora da lista do pedido/.test(z?.celulas[1] || ''), JSON.stringify(z));
+    confere('R1: a coluna Qtd diz quantos itens (não soma unidades diferentes)', a?.celulas[4] === '3 itens', a?.celulas[4]);
+    confere('R1: a linha do fornecedor X mostra só os itens dele', x?.resumo === '20 un ZZ RESISTOR 10K · 5× ZZ DIODO 15V' && x?.celulas[4] === '2 itens', JSON.stringify(x));
+    confere('R1: a linha do fornecedor Y mostra o item dele e avisa o item que saiu da lista', y?.resumo === '5 un ZZ TRANSISTOR' && /Itens fora da lista do pedido/.test(y?.celulas[2] || '') && y?.celulas[4] === '5 un', JSON.stringify(y));
+    confere('R1: a linha do fornecedor Z (só itens que saíram da lista) não inventa item e avisa', z?.resumo === '' && /Itens fora da lista do pedido/.test(z?.celulas[2] || ''), JSON.stringify(z));
     confere('R1: toda linha tem o botão "Ver pedido"', ls.length >= 4 && (await page.evaluate(() => [...document.querySelectorAll('.acn-main tr[data-recebimento-pedido]')].every(tr => [...tr.querySelectorAll('button')].some(b => b.innerText.trim() === 'Ver pedido')))));
 
     // ═══ R2: "Ver pedido" mostra só os itens do fornecedor da linha e leva ao recebimento ═══

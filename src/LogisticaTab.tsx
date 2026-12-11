@@ -15,7 +15,7 @@ import { nomeDoPedido } from './NomeDoPedido';
 import { lerEntregas, entregasDoPedido, abertasDoPedido, chaveDaEntrega, itensComPosicao, esperadoDaEntrega, receberEntrega, atualizarPedidoAposRecebimento, dataBr, dataCurta, diaDe, lerEntregasDosPedidos, frasePorFornecedor } from './ComprasEntregas';
 import { hojeISO, diaISO, Botao, Abas, Chips, Selo, Faixa, type Familia } from './Interface';
 import Icone from './Icone';
-import { mdiPackageDown, mdiClipboardTextClockOutline, mdiChartBar, mdiTruckOutline, mdiTrayArrowDown, mdiCheck, mdiAlertOutline, mdiPlus, mdiEyeOutline, mdiFilePdfBox, mdiImagePlusOutline, mdiClose, mdiTruckDeliveryOutline, mdiPrinterOutline } from '@mdi/js';
+import { mdiPackageDown, mdiClipboardTextClockOutline, mdiChartBar, mdiTruckOutline, mdiTrayArrowDown, mdiCheck, mdiAlertOutline, mdiPlus, mdiEyeOutline, mdiFilePdfBox, mdiImagePlusOutline, mdiClose, mdiTruckDeliveryOutline, mdiPrinterOutline, mdiTagOutline } from '@mdi/js';
 import QuadroRetornosDePatio from './RetornosDePatio';
 import ModalChegadaDeItens from './ChegadaDeItens';
 import FretesPanel from './FretesPanel';   // 02/12/2026: o painel de fretes (agora um quadro) saiu daqui para o próprio arquivo
@@ -33,8 +33,13 @@ import { itensDaEntrega, conferir, descricaoDoRecebido, erroDaConferencia, quant
 import { lerLotes, gravarLote, encerrarLotes, marcarChegadasDoLote, enviarFotosDoRecebimento, erroDasFotos, nomesDoCnpj } from './RecebimentoLotesDados';
 import { lotesDaEntrega, listaComFalta, totalDosLotes, totalComLotes, nfsJuntas, textoDosLotes, erroDoParcial, erroDoParcialSemItens, itensDoLote, recebidoPorPosicao,
   fraseDaLinhaComLotes, textoDaDivergenciaComLotes, divergenciaCompletaComLotes, itensParaOHistoricoComLotes, resumoDosLotes, type Lote, type ItemComFalta } from './RecebimentoLotes';
-import { CampoFotosDoRecebimento, AvisoDosLotes, BarraDaFila, FaixaDaChave, folhaDaLinha } from './RecebimentoFilaTela';
-import { filtroDaFilaValido, ordemDaFilaValida, lerChaveDaNfe, pareceChaveErrada, linhasDaChave, passaNoFiltro, combinaComABusca, ordenarLinhas, contarFiltros, estaAtrasada, type DadosDaLinha } from './RecebimentoFila';
+import { CampoFotosDoRecebimento, AvisoDosLotes, BarraDaFila, FaixaDaChave, folhaDaLinha, BarraDasMarcadas, FaixaDaSequencia } from './RecebimentoFilaTela';
+import { filtroDaFilaValido, ordemDaFilaValida, lerChaveDaNfe, pareceChaveErrada, linhasDaChave, passaNoFiltro, combinaComABusca, ordenarLinhas, contarFiltros, estaAtrasada, motivoQueNaoRecebeJuntos, type DadosDaLinha } from './RecebimentoFila';
+import { destinoDaCompra, destinoDoItem, esperasDoItem, textoDoDestino, type DestinoDaCompra, type EsperaDoPedido } from './RecebimentoDestino';
+import { lerSetoresDasOps, setoresDoPedido } from './RecebimentoDestinoDados';
+import { etiquetasDaEntrega, imprimirEtiquetas } from './RecebimentoEtiquetas';
+import { RecebidosDoDia } from './RecebidosDoDiaTela';
+import { intervaloVisivel } from './IntervaloVisivel';
 import { imprimirListasDeConferencia } from './RecebimentoImpressao';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { mostrarAviso } from './Feedback';
@@ -225,7 +230,9 @@ const VAZIO_RECEBIMENTO = {
 // arrastar um card para "Recebido" no kanban de Compras — o mesmo registro
 // (manifesto + fechamento + liberação do faturamento) nos dois caminhos.
 // `entrega` (opcional): o fornecedor da linha clicada na Logística; sem ela, e com mais de um fornecedor a receber, a janela pergunta qual (arrastar do Compras).
-export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaInicial, currentUser, onClose, onFeito, nfInicial }: { pedido: PedidoCompra; entrega?: Entrega | null; currentUser: UsuarioLogado; onClose: () => void; onFeito?: (r: ResultadoDoRecebimentoNaTela) => void | Promise<void>; nfInicial?: string | null }) {
+// 11/12/2026 (melhorias de média prioridade, item 6): `diaInicial` e `sequencia` = recebimento em sequência de várias linhas com a mesma NF (a NF e o dia
+// do pedido anterior já vêm preenchidos; cada pedido confere os seus itens como sempre).
+export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaInicial, currentUser, onClose, onFeito, nfInicial, diaInicial, sequencia }: { pedido: PedidoCompra; entrega?: Entrega | null; currentUser: UsuarioLogado; onClose: () => void; onFeito?: (r: ResultadoDoRecebimentoNaTela) => void | Promise<void>; nfInicial?: string | null; diaInicial?: string | null; sequencia?: { posicao: number; total: number; feitos: string[] } | null }) {
   // O pedido que chega aqui pode ser uma linha PARCIAL de uma lista: a tela "Aguardando Recebimento" lia só
   // algumas colunas, sem o vínculo com o item de estoque e sem a quantidade comprada. Resultado (pedido PC-FU6DS9,
   // 29/09/2026): a janela abria com a quantidade PEDIDA (9) em vez da COMPRADA (10) e, ao confirmar, o crédito no
@@ -244,7 +251,8 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   // antigo, sem quantidade_comprada, cai no pedido como antes (25/09/2026).
   const esperadoDoPedido = pedido?.quantidade_comprada ?? pedido?.quantidade;
   // 11/12/2026: a chave da DANFE lida na fila já traz o número da NF
-  const [form, setForm] = useState({ ...VAZIO_RECEBIMENTO, numero_nf: nfInicial ? String(nfInicial) : '', quantidade_recebida: esperadoDoPedido != null ? String(esperadoDoPedido) : '' });
+  // o dia vem de hoje (lido ao abrir a janela, não ao carregar o sistema) ou do pedido anterior da sequência
+  const [form, setForm] = useState({ ...VAZIO_RECEBIMENTO, data_recebimento_real: diaInicial || hojeISO(), numero_nf: nfInicial ? String(nfInicial) : '', quantidade_recebida: esperadoDoPedido != null ? String(esperadoDoPedido) : '' });
   const [salvando, setSalvando] = useState(false);
   // E7 (09/12/2026): a nota de entrada já guardada que quem recebe escolheu (opcional; sem escolha o número digitado é procurado sozinho depois)
   const [notaEscolhida, setNotaEscolhida] = useState<Candidata | null>(null);
@@ -456,7 +464,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
     setSalvando(false);
     if (avisos.length) alert(avisos.join('\n\n'));
     mostrarAviso(`Lote parcial de ${nomeDoFornecedor} registrado (NF ${nf}). A linha continua na fila com o que falta${faltaTexto ? `: ${faltaTexto}` : ''}.`, 'ok');
-    onFeito?.({ confere: true, fechou: false, fornecedor: nomeDoFornecedor, varias, faltam: [] });
+    onFeito?.({ confere: true, fechou: false, fornecedor: nomeDoFornecedor, varias, faltam: [], nf, dia: form.data_recebimento_real });
   };
 
   const confirmarRecebimento = async () => {
@@ -588,7 +596,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
 
     if (avisoDaNota) alert(avisoDaNota);
     setSalvando(false);
-    onFeito?.({ confere: form.confere, fechou: res.fechouPedido, fornecedor: nomeDoFornecedor, varias, faltam: res.faltam });
+    onFeito?.({ confere: form.confere, fechou: res.fechouPedido, fornecedor: nomeDoFornecedor, varias, faltam: res.faltam, nf: form.numero_nf.trim(), dia: form.data_recebimento_real });
   };
 
 
@@ -604,6 +612,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
           )}
           {paraQuemE(pedido) && <> · Para: {paraQuemE(pedido)}</>}
         </p>
+        {sequencia && <FaixaDaSequencia posicao={sequencia.posicao} total={sequencia.total} feitos={sequencia.feitos} />}
         {erroEntregas && (
           <Faixa tom="erro">Não foi possível ler o fornecedor de cada entrega ({erroEntregas}). Sem isso o recebimento não pode ser gravado: feche a janela e tente de novo.</Faixa>
         )}
@@ -742,7 +751,8 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
   const [esperas, setEsperas] = useState<Map<string, Livre[]>>(new Map());
   // 11/12/2026 (pedido do Matheus: "resumo insuficiente do que está chegando"): a linha mostra os itens daquela entrega, com a unidade do cadastro, e "Ver pedido" abre o pedido inteiro
   const [unidades, setUnidades] = useState<Map<string, string>>(new Map());
-  const [modalVer, setModalVer] = useState<{ pedido: PedidoCompra; entrega: Entrega | null } | null>(null);
+  // `soLeitura`: aberto pela lista "Recebidos hoje" (o pedido já foi recebido: a janela não oferece "Receber")
+  const [modalVer, setModalVer] = useState<{ pedido: PedidoCompra; entrega: Entrega | null; soLeitura?: boolean } | null>(null);
   // 11/12/2026 (melhorias de alta prioridade da aba): os lotes parciais que já chegaram, a busca (que também lê a chave da DANFE), o filtro e a ordem.
   // O filtro e a ordem moram no endereço (#/logistica/recebimento?fila=atrasadas&ordem=fornecedor); a busca não, porque a chave lida é de uma nota só.
   const [lotes, setLotes] = useState<Lote[]>([]);
@@ -751,10 +761,23 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
   const [filtro, setFiltro] = useFiltroNoEndereco({ tela: 'logistica', aba: 'recebimento', chave: 'fila', padrao: 'todas', validar: filtroDaFilaValido });
   const [ordem, setOrdem] = useFiltroNoEndereco({ tela: 'logistica', aba: 'recebimento', chave: 'ordem', padrao: 'previsao', validar: ordemDaFilaValida });
   const [doCnpj, setDoCnpj] = useState<{ cnpj: string; nomes: string[]; erro: string; lendo: boolean } | null>(null);
+  // 11/12/2026 (melhorias de média prioridade da aba, decisões do Matheus): a fila se atualiza sozinha a cada minuto (item 8); as linhas marcadas do mesmo
+  // fornecedor se recebem EM SEQUÊNCIA, com a NF e o dia já preenchidos a partir da segunda (item 6); cada linha diz para onde levar e imprime as etiquetas
+  // em folha A4 (item 9); embaixo da fila, a lista do dia, só para conferir (item 7); a "Chegada de itens" só aparece onde a Engenharia espera item (item 10).
+  const [erroPedidos, setErroPedidos] = useState('');
+  const [atualizadaEm, setAtualizadaEm] = useState('');
+  const [versaoDoDia, setVersaoDoDia] = useState(0);
+  const leituraAtual = useRef(0);
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
+  const [sequencia, setSequencia] = useState<{ fila: { p: PedidoCompra; e: Entrega | null; numero: string }[]; indice: number; nf: string; dia: string; feitos: string[] } | null>(null);
+  const [setoresOps, setSetoresOps] = useState<{ mapa: Map<string, string[]>; erro: string }>({ mapa: new Map(), erro: '' });
 
-  const fetchAll = async () => {
-    setLoading(true);
-    const { data } = await supabase.from('pcp_pedidos_compra')
+  // `silencioso`: a atualização de cada minuto e a de depois de receber não trocam a tabela por "Carregando…" (a pessoa não perde o lugar na lista).
+  // Uma leitura que termina depois de outra mais nova é jogada fora (a resposta velha não apaga a nova).
+  const fetchAll = async (silencioso = false) => {
+    const minha = ++leituraAtual.current;
+    if (!silencioso) setLoading(true);
+    const { data, error } = await supabase.from('pcp_pedidos_compra')
       // vinculo_* e quantidade_comprada TÊM de vir: sem eles a janela de recebimento não sabe que é reposição de
       // estoque e não credita nada (pedido PC-FU6DS9, 29/09/2026). itens, vencedoras e as colunas do recebimento vêm para montar a entrega de cada fornecedor.
       // codigo_antigo, data_criacao e comprador_nome (11/12/2026): a busca, a ordem "mais recente" e a folha de conferência
@@ -763,24 +786,49 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
       // coleta marcada e ainda não feita não é recebimento: o Compras busca a mercadoria e registra a coleta (20/10/2026)
       .or('forma_recebimento.is.null,forma_recebimento.eq.envio,coletado_em.not.is.null')
       .order('data_prevista_recebimento', { ascending: true, nullsFirst: false });
+    // leitura recusada não esvazia a fila: a lista que estava na tela fica, com o aviso de que não foi atualizada
+    if (error) { if (minha === leituraAtual.current) { setErroPedidos(error.message); setLoading(false); } return; }
     const comValor = await anexarValoresDosPedidos(data || []);   // V3b (24/11/2026): o valor da compra mora em `pcp_pedidos_compra_valores`; sem direito, vem nulo
-    setPedidos(comValor.pedidos);
     const ids = (data || []).map((p) => p.id);
-    const ent = await lerEntregas(ids);
+    const [ent, lt, e, u] = await Promise.all([
+      lerEntregas(ids),
+      // leitura recusada dos lotes é dita em vermelho: a linha apareceria como se nada tivesse chegado (a janela de receber confere de novo antes de gravar)
+      lerLotes(ids.map(String)),
+      // leitura recusada aqui só tira o selo "Engenharia espera": a lista de recebimento segue igual
+      lerDemandasQueEsperam(),
+      // a unidade só enfeita o resumo da linha: leitura recusada deixa a quantidade sem unidade (a janela de receber diz que não leu)
+      lerUnidades(idsDosItens(data || [])),
+    ]);
+    if (minha !== leituraAtual.current) return;
+    setPedidos(comValor.pedidos); setErroPedidos('');
     setErroEntregas(ent.erro || ''); setLinhasEntregas(ent.linhas);
-    // leitura recusada dos lotes é dita em vermelho: a linha apareceria como se nada tivesse chegado (a janela de receber confere de novo antes de gravar)
-    const lt = await lerLotes(ids.map(String));
     setErroLotes(lt.erro); setLotes(lt.lotes);
-    // leitura recusada aqui só tira o selo "Engenharia espera": a lista de recebimento segue igual
-    const e = await lerDemandasQueEsperam();
     setEsperas(e.mapa);
-    // a unidade só enfeita o resumo da linha: leitura recusada deixa a quantidade sem unidade (a janela de receber diz que não leu)
-    const u = await lerUnidades(idsDosItens(data || []));
     setUnidades(u.unidades);
     setLoading(false);
+    setAtualizadaEm(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+    // a lista "Recebidos hoje" relê junto na atualização de cada minuto e depois de receber (a primeira leitura ela faz sozinha, ao abrir)
+    if (silencioso) setVersaoDoDia((v) => v + 1);
   };
 
-  useEffect(() => { fetchAll(); }, []);
+  useEffect(() => {
+    fetchAll();
+    // Item 8: a fila se relê a cada minuto, só com a aba à vista (intervaloVisivel). São mais leituras que a regra de "uma consulta por minuto por tela",
+    // DE PROPÓSITO: duas ou três pessoas recebem na doca ao mesmo tempo e uma não pode trabalhar com a lista que a outra já recebeu. Cada leitura é pequena
+    // (os pedidos "Comprado", dezenas de linhas, e o que pertence só a eles) e a lista do dia é uma consulta de um dia de comprovantes.
+    const t = intervaloVisivel(() => { fetchAll(true); }, 60000);
+    return () => clearInterval(t);
+  }, []);
+
+  // quem separa cada OP ligada (Almoxarifado ou Telecom): lido só quando muda o conjunto de OPs da fila, não a cada minuto
+  const opsDaFila = [...new Set(pedidos.filter((p) => p.vinculo_tipo === 'op' || p.opl).map((p) => `${p.vinculo_tipo === 'op' ? String(p.vinculo_id || '') : ''}|${String(p.opl || '')}`))].sort().join(',');
+  useEffect(() => {
+    if (!opsDaFila) { setSetoresOps({ mapa: new Map(), erro: '' }); return; }
+    let vivo = true;
+    lerSetoresDasOps(pedidos.filter((p) => p.vinculo_tipo === 'op').map((p) => String(p.vinculo_id || '')), pedidos.map((p) => String(p.opl || '')))
+      .then((r) => { if (vivo) setSetoresOps({ mapa: r.setores, erro: r.erro }); });
+    return () => { vivo = false; };
+  }, [opsDaFila]);
 
   // a chave da DANFE no campo de busca: o fornecedor é achado pelo CNPJ no cadastro do Compras
   const chaveLida = lerChaveDaNfe(busca);
@@ -799,7 +847,10 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
   const hoje = hojeISO();
 
   // uma linha por fornecedor a receber (pedido de um fornecedor só = uma linha, como sempre foi). Pedido "Comprado" sem entrega aberta (estado de antes da E2) volta como linha do pedido.
-  type LinhaDaFila = { p: PedidoCompra; e: Entrega | null; chave: string; varias: boolean; recebidas: Entrega[]; lista: ListaDaEntrega; lotesDela: Lote[]; itensFalta: ItemComFalta[]; dados: DadosDaLinha };
+  type LinhaDaFila = {
+    p: PedidoCompra; e: Entrega | null; chave: string; varias: boolean; recebidas: Entrega[]; lista: ListaDaEntrega; lotesDela: Lote[]; itensFalta: ItemComFalta[]; dados: DadosDaLinha;
+    destino: DestinoDaCompra; esperasDoPedido: EsperaDoPedido[];
+  };
   const linhasDaLista: LinhaDaFila[] = pedidos.flatMap((p) => {
     const todas = entregasDoPedido(p, linhasEntregas);
     const abertas = abertasDoPedido(todas);
@@ -807,6 +858,12 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
     const bases: { e: Entrega | null; chave: string; varias: boolean }[] = !abertas.length
       ? [{ e: null, chave: String(p.id), varias: false }]
       : abertas.map((e) => ({ e, chave: `${p.id}:${chaveDaEntrega(e)}`, varias: todas.length > 1 }));
+    // para onde levar: pelo vínculo do pedido (a OP pelo setor que a separa); o item que a Engenharia espera vai para a Engenharia
+    const destino = destinoDaCompra({
+      vinculoTipo: (p.vinculo_tipo as string | null) ?? null, vinculoDescricao: (p.vinculo_descricao as string | null) ?? null, opl: (p.opl as string | null) ?? null,
+      quemPediu: (p.criado_por_nome as string | null) ?? null, setoresDaOp: setoresDoPedido(p, setoresOps.mapa),
+    });
+    const esperasDoPedido = (esperas.get(String(p.id)) || []) as EsperaDoPedido[];
     return bases.map(({ e, chave, varias }) => {
       // só os itens do fornecedor desta linha (pedido de um fornecedor só = o pedido inteiro), com a quantidade comprada e a unidade
       const lista = itensDaEntrega(p, e, varias, unidades);
@@ -819,7 +876,7 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
         previsao: diaDe(e?.data_prevista ?? p.data_prevista_recebimento) || null, coletada: !!p.coletado_em,
         divergencia: e?.situacao === 'divergencia' || (!varias && !!p.tem_divergencia), parcial: lotesDela.length > 0, criadoEm: p.data_criacao ? String(p.data_criacao) : null,
       };
-      return { p, e, chave, varias, recebidas, lista, lotesDela, itensFalta, dados };
+      return { p, e, chave, varias, recebidas, lista, lotesDela, itensFalta, dados, destino, esperasDoPedido };
     });
   });
 
@@ -841,28 +898,76 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
     const esperado = Number(l.varias && l.e ? esperadoDaEntrega(l.p, l.e) : (l.p.quantidade_comprada ?? l.p.quantidade));
     return Number.isFinite(esperado) && esperado > 0 ? Math.max(0, (Math.round(esperado * 1000) - Math.round(totalDosLotes(l.lotesDela) * 1000)) / 1000) : null;
   };
+  // com lote parcial, a linha (e a etiqueta) mostra o que FALTA chegar
+  const itensAMostrar = (l: LinhaDaFila) => (l.lotesDela.length ? l.itensFalta.filter((i) => i.esperado > 0) : l.lista.itens);
   const imprimir = (ls: LinhaDaFila[]) => {
     const folhas = ls.map((l) => folhaDaLinha(l.p, l.dados.fornecedor, l.dados.previsao, l.dados.para, l.lista, l.itensFalta, l.lotesDela, quantidadeSemItens(l)));
     if (!imprimirListasDeConferencia(folhas)) alert('O navegador bloqueou a janela de impressão. Permita janelas deste site e tente de novo.');
   };
+  const imprimirEtiquetasDa = (l: LinhaDaFila) => {
+    const semItens = quantidadeSemItens(l);
+    const etiquetas = etiquetasDaEntrega({
+      pedido: String(l.p.numero_pedido || '—'), oc: String(l.p.numero_oc || ''), fornecedor: l.dados.fornecedor, quemPediu: String(l.p.criado_por_nome || ''),
+      itens: itensAMostrar(l).map((i) => ({ nome: i.nome, quantidade: `${quantidadeBr(i.esperado)}${i.unidade ? ` ${i.unidade}` : ''}`, destino: destinoDoItem(l.destino, esperasDoItem(l.esperasDoPedido, i)) })),
+      nomeDoPedido: nomeDoPedido(l.p) || '', quantidadeSemItens: semItens != null ? quantidadeBr(semItens) : '', destino: l.destino,
+    });
+    if (!imprimirEtiquetas(etiquetas)) alert('O navegador bloqueou a janela de impressão. Permita janelas deste site e tente de novo.');
+  };
+
+  // item 6: as linhas marcadas (de qualquer filtro) e o motivo que impede recebê-las juntas
+  const marcadasLinhas = ordenarLinhas(linhasDaLista.filter((l) => marcadas.has(l.chave)), ordem, (l) => l.dados);
+  const motivoDaSequencia = motivoQueNaoRecebeJuntos(marcadasLinhas.map((l) => l.dados));
+  const marcar = (chave: string, sim: boolean) => setMarcadas((s) => { const n = new Set(s); if (sim) n.add(chave); else n.delete(chave); return n; });
+  const iniciarSequencia = () => {
+    if (motivoDaSequencia || erroEntregas) return;
+    setSequencia({ fila: marcadasLinhas.map((l) => ({ p: l.p, e: l.e, numero: String(l.p.numero_pedido || l.p.numero_oc || '—') })), indice: 0, nf: nfDaChave || '', dia: '', feitos: [] });
+  };
+  const aoFeitoNaSequencia = (r: ResultadoDoRecebimentoNaTela) => {
+    const s = sequencia;
+    if (!s) return;
+    if (r.erro) { setSequencia(null); fetchAll(true); return; }   // a janela já disse o erro; o que foi recebido antes fica
+    const feitos = [...s.feitos, s.fila[s.indice].numero];
+    const nf = r.nf || s.nf, dia = r.dia || s.dia;
+    if (s.indice + 1 < s.fila.length) { setSequencia({ ...s, indice: s.indice + 1, nf, dia, feitos }); fetchAll(true); return; }
+    setSequencia(null); setMarcadas(new Set()); setBusca(''); fetchAll(true);
+    mostrarAviso(`Sequência concluída: ${feitos.length} pedidos recebidos com a NF ${nf} (${feitos.join(', ')}).`, 'ok');
+  };
+  const aoFecharNaSequencia = () => {
+    const s = sequencia;
+    setSequencia(null);
+    if (s && s.feitos.length) mostrarAviso(`Sequência interrompida: ${s.feitos.length} de ${s.fila.length} recebidos (${s.feitos.join(', ')}). Os outros continuam marcados na fila.`, 'info');
+    fetchAll(true);
+  };
 
   return (
+    <>
     <div className="sec-card">
-      <div className="sec-hdr"><span>Pedidos Aguardando Recebimento ({pedidos.length}{linhasDaLista.length > pedidos.length ? ` · ${linhasDaLista.length} entregas de fornecedores` : ''})</span></div>
+      <div className="sec-hdr"><span>Pedidos Aguardando Recebimento ({pedidos.length}{linhasDaLista.length > pedidos.length ? ` · ${linhasDaLista.length} entregas de fornecedores` : ''})</span>
+        {atualizadaEm && <span className="acn-fraco acn-rec-atualizada" data-fila-atualizada>atualizada às {atualizadaEm}</span>}</div>
       <div className="sec-body acn-rolagem">
+        {erroPedidos && (
+          <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
+            Não foi possível {pedidos.length ? 'atualizar' : 'ler'} a fila ({erroPedidos}).{pedidos.length && atualizadaEm ? ` A lista abaixo é a das ${atualizadaEm}.` : ''}
+          </Faixa>
+        )}
         {erroEntregas && (
-          <Faixa tom="erro" acao={<Botao pequeno onClick={fetchAll}>Tentar de novo</Botao>}>
+          <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
             Não foi possível ler o fornecedor de cada entrega ({erroEntregas}). Sem isso o recebimento fica desligado, para não gravar o fornecedor errado.
           </Faixa>
         )}
         {erroLotes && (
-          <Faixa tom="erro" acao={<Botao pequeno onClick={fetchAll}>Tentar de novo</Botao>}>
+          <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
             Não foi possível ler os lotes parciais que já chegaram ({erroLotes}). As linhas aparecem como se nada tivesse chegado; a janela de receber confere de novo antes de gravar.
           </Faixa>
         )}
+        {setoresOps.erro && <Faixa tom="erro">Não foi possível ler as OPs dos pedidos ({setoresOps.erro}): "Levar para" das compras de OP diz "Quem separa a OP — confira".</Faixa>}
         {!loading && pedidos.length > 0 && (
           <BarraDaFila busca={busca} onBusca={setBusca} onEnter={aoEnter} filtro={filtro} onFiltro={setFiltro} contagem={contagem}
             ordem={ordem} onOrdem={setOrdem} visiveis={visiveis.length} onImprimir={() => imprimir(visiveis)} />
+        )}
+        {marcadasLinhas.length > 0 && (
+          <BarraDasMarcadas quantas={marcadasLinhas.length} fornecedor={motivoDaSequencia ? '' : marcadasLinhas[0].dados.fornecedor} motivo={motivoDaSequencia}
+            desligado={!!erroEntregas} onReceber={iniciarSequencia} onDesmarcar={() => setMarcadas(new Set())} />
         )}
         {chaveLida && doCnpj && (
           <FaixaDaChave chave={chaveLida} lendo={doCnpj.lendo} erro={doCnpj.erro} achadas={porChave?.length || 0}
@@ -874,35 +979,46 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
           </div>
         )}
         {loading ? <div className="acn-empty">Carregando...</div> : pedidos.length === 0 ? (
-          <div className="acn-empty">Nenhum pedido comprado aguardando recebimento.</div>
+          erroPedidos ? null : <div className="acn-empty">Nenhum pedido comprado aguardando recebimento.</div>
         ) : !visiveis.length ? (
           chaveLida ? null : <div className="acn-empty" data-fila-vazia>Nenhuma entrega {busca.trim() ? 'com esta busca' : 'neste filtro'}.</div>
         ) : (
           <table className="acn-tabela">
-            <thead><tr><th>Pedido / OC</th><th>O que deve chegar</th><th>Fornecedor</th><th>Qtd</th><th>Valor</th><th>Previsão</th><th>Ação</th></tr></thead>
+            <thead><tr><th className="acn-rec-marca" title="Marque as linhas do mesmo fornecedor que vieram na mesma NF">Mesma NF</th><th>Pedido / OC</th><th>O que deve chegar</th><th>Fornecedor</th><th>Qtd</th><th>Valor</th><th>Previsão</th><th>Ação</th></tr></thead>
             <tbody>
               {visiveis.map((l) => {
-                const { p, e, chave, varias, recebidas, lista, lotesDela, itensFalta, dados } = l;
+                const { p, e, chave, varias, recebidas, lista, lotesDela, dados, destino, esperasDoPedido } = l;
                 const atr = estaAtrasada(dados, hoje);
-                // com lote parcial, a linha mostra o que FALTA chegar
-                const aMostrar = lotesDela.length ? itensFalta.filter((i) => i.esperado > 0) : lista.itens;
+                const aMostrar = itensAMostrar(l);
                 const semItens = quantidadeSemItens(l);
+                const itensDaEngenharia = lista.itens.filter((i) => esperasDoItem(esperasDoPedido, i).length > 0).length;
                 return (
                 <tr key={chave} className={atr ? 'acn-linha-alerta' : undefined} data-recebimento-pedido={p.numero_pedido} data-recebimento-fornecedor={varias ? e!.fornecedor : undefined}>
+                  <td className="acn-rec-marca"><input type="checkbox" checked={marcadas.has(chave)} onChange={(ev) => marcar(chave, ev.target.checked)} data-marcar-linha
+                    aria-label={`Marcar ${p.numero_pedido || 'o pedido'} de ${dados.fornecedor || 'fornecedor sem nome'} para receber em sequência com a mesma NF`} /></td>
                   <td>{p.numero_pedido || '—'}{p.numero_oc ? <div className="acn-fraco">{p.numero_oc}</div> : null}
                     {dados.para && <div className="acn-fraco acn-rec-para" data-para-quem>Para: {dados.para}</div>}
+                    <div className="acn-rec-levar" data-levar-para={destino.setor}>Levar para: <strong>{textoDoDestino(destino, itensDaEngenharia)}</strong>
+                      {!destino.certo && <> <Selo familia="atencao" ponto={false} title={destino.detalhe}>confira</Selo></>}</div>
                     {varias && recebidas.length > 0 && <div className="acn-fraco">Já recebidos: {recebidas.map((r) => `${r.fornecedor}${r.data_recebimento_real ? ` (${dataCurta(r.data_recebimento_real)})` : ''}`).join(' · ')}</div>}
                   </td>
                   <td className="acn-texto-longo">{nomeDoPedido(p) || '—'}
                     {lotesDela.length > 0 && <div data-selo-parcial><Selo familia="atencao" ponto={false} title={resumoDosLotes(lotesDela)}>Parcial: {resumoDosLotes(lotesDela)}</Selo></div>}
                     {lotesDela.length > 0 && aMostrar.length > 0 && <div className="acn-fraco acn-rec-resumo">Falta:</div>}
                     <ResumoDosItensNaLinha itens={aMostrar} />
-                    {lista.perdidas.length > 0 && <div><Selo familia="erro" ponto={false} title="A entrega aponta itens que não estão mais na lista do pedido: abra o pedido">Itens fora da lista do pedido</Selo></div>}{(esperas.get(String(p.id)) || []).length > 0 && <div><Selo familia="atencao" ponto={false} title={(esperas.get(String(p.id)) || []).map((x) => `${x.demanda.titulo} — espera: ${x.item.nome}`).join(' | ')}>Engenharia espera item desta compra</Selo></div>}</td>
+                    {lista.perdidas.length > 0 && <div><Selo familia="erro" ponto={false} title="A entrega aponta itens que não estão mais na lista do pedido: abra o pedido">Itens fora da lista do pedido</Selo></div>}{esperasDoPedido.length > 0 && <div><Selo familia="atencao" ponto={false} title={esperasDoPedido.map((x) => `${String(x.demanda.titulo ?? '')} — espera: ${String(x.item.nome ?? '')}`).join(' | ')}>Engenharia espera item desta compra</Selo></div>}</td>
                   <td>{dados.fornecedor || '—'}</td>
                   <td className="acn-num">{aMostrar.length === 1 ? `${quantidadeBr(aMostrar[0].esperado)}${aMostrar[0].unidade ? ` ${aMostrar[0].unidade}` : ''}` : aMostrar.length > 1 ? `${aMostrar.length} itens` : semItens != null ? quantidadeBr(semItens) : (p.quantidade ?? '—')}</td>
                   <td className="acn-num">{fmt(varias ? valorDaEntrega(p, e) : p.valor_compra)}</td>
                   <td>{p.coletado_em ? <>Coletado em {fmtDt(p.coletado_em)}{p.coletado_por_nome ? <div className="acn-fraco">por {p.coletado_por_nome}</div> : null}</> : fmtDt(e?.data_prevista ?? p.data_prevista_recebimento)}{p.coletado_em && <> <Selo familia="info" ponto={false}>coleta</Selo></>}{atr && <> <Selo familia="erro" ponto={false}>atrasado</Selo></>}{dados.divergencia && <> <Selo familia="erro" ponto={false}>divergência</Selo></>}</td>
-                  <td><div className="acn-dev-acoes"><Botao pequeno icone={mdiEyeOutline} title="Ver o pedido: os itens que devem chegar nesta entrega, para quem é, observações e anexos" onClick={() => setModalVer({ pedido: p, entrega: e })}>Ver pedido</Botao><Botao pequeno variante="primario" icone={mdiTrayArrowDown} disabled={!!erroEntregas} title={varias ? `Receber a entrega de ${e!.fornecedor}` : undefined} onClick={() => abrirReceber(p, e)}>Receber</Botao><Botao pequeno icone={mdiPrinterOutline} title="Imprimir a lista de conferência desta entrega" onClick={() => imprimir([l])}>Imprimir</Botao><Botao pequeno icone={mdiPackageDown} title="Marcar que chegaram unidades de um item, sem receber a OC inteira" onClick={() => setModalChegada(p)}>Chegada de itens</Botao></div></td>
+                  <td><div className="acn-dev-acoes">
+                    <Botao pequeno icone={mdiEyeOutline} title="Ver o pedido: os itens que devem chegar nesta entrega, para quem é, observações e anexos" onClick={() => setModalVer({ pedido: p, entrega: e })}>Ver pedido</Botao>
+                    <Botao pequeno variante="primario" icone={mdiTrayArrowDown} disabled={!!erroEntregas} title={varias ? `Receber a entrega de ${e!.fornecedor}` : undefined} onClick={() => abrirReceber(p, e)}>Receber</Botao>
+                    <Botao pequeno icone={mdiPrinterOutline} title="Imprimir a lista de conferência desta entrega" onClick={() => imprimir([l])}>Imprimir</Botao>
+                    <Botao pequeno icone={mdiTagOutline} title="Imprime as etiquetas para colar nas caixas (para onde levar), em folha A4 para recortar" onClick={() => imprimirEtiquetasDa(l)}>Etiquetas</Botao>
+                    {/* item 10 (decisão do Matheus): a "Chegada de itens" só aparece na linha do fornecedor que traz o item que um desenvolvimento da Engenharia espera; no resto, o lote parcial já avisa */}
+                    {esperasDoPedido.length > 0 && (itensDaEngenharia > 0 || !lista.itens.length) && <Botao pequeno icone={mdiPackageDown} title="Diz à Engenharia que chegaram unidades do item que ela espera, sem receber a compra (o lote parcial, em Receber, também avisa)" onClick={() => setModalChegada(p)} data-avisar-engenharia>Avisar a Engenharia</Botao>}
+                  </div></td>
                 </tr>
                 );
               })}
@@ -914,15 +1030,23 @@ function PainelRecebimento({ currentUser }: { currentUser: UsuarioLogado }) {
       {modalVer && (
         <ModalVerPedido pedido={modalVer.pedido} entrega={modalVer.entrega} currentUser={currentUser} receberDesligado={!!erroEntregas}
           onClose={() => setModalVer(null)}
-          onReceber={(pedidoInteiro, entrega) => { setModalVer(null); setModalReceber({ pedido: pedidoInteiro, entrega, nf: nfDaChave }); }} />
+          onReceber={modalVer.soLeitura ? undefined : (pedidoInteiro, entrega) => { setModalVer(null); setModalReceber({ pedido: pedidoInteiro, entrega, nf: nfDaChave }); }} />
       )}
-      {modalChegada && <ModalChegadaDeItens pedido={modalChegada} currentUser={currentUser} onClose={() => setModalChegada(null)} onSalvo={fetchAll} />}
+      {modalChegada && <ModalChegadaDeItens pedido={modalChegada} currentUser={currentUser} onClose={() => setModalChegada(null)} onSalvo={() => fetchAll(true)} />}
       {modalReceber && (
         <ModalReceberPedido pedido={modalReceber.pedido} entrega={modalReceber.entrega} currentUser={currentUser} nfInicial={modalReceber.nf}
           onClose={() => setModalReceber(null)}
-          onFeito={() => { setModalReceber(null); setBusca(''); fetchAll(); }} />
+          onFeito={() => { setModalReceber(null); setBusca(''); fetchAll(true); }} />
+      )}
+      {sequencia && (
+        <ModalReceberPedido key={`seq-${sequencia.indice}`} pedido={sequencia.fila[sequencia.indice].p} entrega={sequencia.fila[sequencia.indice].e} currentUser={currentUser}
+          nfInicial={sequencia.nf} diaInicial={sequencia.dia || null} sequencia={{ posicao: sequencia.indice + 1, total: sequencia.fila.length, feitos: sequencia.feitos }}
+          onClose={aoFecharNaSequencia} onFeito={aoFeitoNaSequencia} />
       )}
     </div>
+    <RecebidosDoDia versao={versaoDoDia} esperas={esperas as Map<string, EsperaDoPedido[]>}
+      onVerPedido={(id, numero) => setModalVer({ pedido: { id, numero_pedido: numero } as PedidoCompra, entrega: null, soLeitura: true })} />
+    </>
   );
 }
 

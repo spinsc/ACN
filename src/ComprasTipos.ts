@@ -67,7 +67,8 @@ export type AprovadorDeCompra = { id: string; nome: string; email: string };
 /** Uma OP achada na busca do centro de custo. */
 export type OpEncontrada = { id: string; opl: string; cliente_nome: string | null; tipo_projeto: string | null };
 /** O que a janela de recebimento devolve ao fechar (a Logística recebe UM fornecedor por vez). */
-export type ResultadoDoRecebimentoNaTela = { confere?: boolean; fechou?: boolean; fornecedor?: string; varias?: boolean; faltam?: string[]; erro?: boolean };
+// `nf` e `dia` (11/12/2026): o recebimento em sequência leva a NF e o dia do pedido recebido para o próximo da mesma nota
+export type ResultadoDoRecebimentoNaTela = { confere?: boolean; fechou?: boolean; fornecedor?: string; varias?: boolean; faltam?: string[]; erro?: boolean; nf?: string; dia?: string };
 
 /** objeto montado pela tela (alerta, histórico, anexo, formulário de edição): cada parte lê por nome as chaves que precisa, por isso chave aberta de propósito (leva 32, 01/12/2026) */
 export interface Livre { [campo: string]: any } // any-ok: objeto lido de coluna jsonb ou montado em tempo de execução

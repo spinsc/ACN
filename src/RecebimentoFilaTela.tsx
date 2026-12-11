@@ -3,7 +3,7 @@
 // As regras estão em RecebimentoFila.ts, RecebimentoLotes.ts e RecebimentoImpressao.ts.
 import { Botao, Faixa, Chips } from './Interface';
 import { mdiPrinterOutline, mdiTrayArrowDown } from '@mdi/js';
-import { FILTROS_DA_FILA, ORDENS_DA_FILA, type ChaveDaNfe, type FiltroDaFila } from './RecebimentoFila';
+import { FILTROS_DA_FILA, ORDENS_DA_FILA, textoDaSequencia, type ChaveDaNfe, type FiltroDaFila } from './RecebimentoFila';
 import { FOTOS_DO_RECEBIMENTO, erroDasFotos } from './RecebimentoLotesDados';
 import { resumoDosLotes, type ItemComFalta, type Lote } from './RecebimentoLotes';
 import type { ListaDaEntrega } from './RecebimentoItens';
@@ -100,3 +100,37 @@ export function AvisoDosLotes({ lotes }: { lotes: Lote[] }) {
   );
 }
 
+/**
+ * Item 6 (decisão do Matheus em 11/12/2026: "em sequência"): a barra das linhas marcadas para receber com a mesma NF. Marcar uma só diz o que falta;
+ * fornecedores diferentes é vermelho (uma NF é de um fornecedor só).
+ */
+export function BarraDasMarcadas({ quantas, fornecedor, motivo, desligado, onReceber, onDesmarcar }: {
+  quantas: number; fornecedor: string; motivo: string; desligado: boolean; onReceber: () => void; onDesmarcar: () => void;
+}) {
+  return (
+    <div data-barra-marcadas>
+      <div className="acn-rec-marcadas">
+        <span><strong>{quantas}</strong> {quantas === 1 ? 'linha marcada' : 'linhas marcadas'}{fornecedor ? ` · ${fornecedor}` : ''}</span>
+        <Botao pequeno variante="primario" icone={mdiTrayArrowDown} disabled={!!motivo || desligado} onClick={onReceber}
+          title="Abre a janela de receber de cada pedido, um depois do outro, com a NF e o dia do primeiro já preenchidos">
+          {quantas > 1 ? `Receber os ${quantas} em sequência (mesma NF)` : 'Receber em sequência (mesma NF)'}
+        </Botao>
+        <Botao pequeno variante="discreto" onClick={onDesmarcar}>Desmarcar</Botao>
+      </div>
+      {motivo && (quantas > 1 ? <Faixa tom="erro">{motivo}</Faixa> : <div className="acn-ajuda">{motivo}</div>)}
+    </div>
+  );
+}
+
+/** O aviso no alto da janela de receber durante uma sequência: em que pedido se está e o que já foi recebido. */
+export function FaixaDaSequencia({ posicao, total, feitos }: { posicao: number; total: number; feitos: string[] }) {
+  return (
+    <div data-faixa-sequencia={`${posicao}/${total}`}>
+      <Faixa tom="info">
+        <strong>{textoDaSequencia(posicao, total)}.</strong>{' '}
+        {posicao > 1 ? 'A NF e o dia vieram do pedido anterior: confira os itens deste.' : 'A NF e o dia que você informar aqui seguem para os próximos pedidos.'}
+        {feitos.length > 0 && <> Já recebidos nesta sequência: {feitos.join(', ')}.</>} Fechar a janela para a sequência; o que já foi recebido fica.
+      </Faixa>
+    </div>
+  );
+}

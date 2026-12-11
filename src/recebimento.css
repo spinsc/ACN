@@ -28,3 +28,15 @@ html body .modal-box.acn-modal-cadastro.acn-rec-jan { width: min(860px, 95vw); m
 /* as fotos escolhidas na janela de receber */
 .acn-rec-fotos { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
 .acn-rec-fotos li { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: 12px; overflow-wrap: anywhere; }
+
+/* 11/12/2026 (melhorias de média prioridade da aba): linhas marcadas para receber com a mesma NF, "levar para", atualização e a lista do dia */
+.acn-rec-marcadas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; padding: 8px 10px; border: 1px solid var(--acn-line-soft); border-radius: 8px; background: var(--acn-surface-2, transparent); }
+th.acn-rec-marca, td.acn-rec-marca { width: 56px; text-align: center; }
+th.acn-rec-marca { font-size: 11px; white-space: normal; line-height: 1.2; }
+.acn-rec-levar { margin-top: 2px; font-size: 12px; }
+.acn-rec-atualizada { margin-left: 8px; font-size: 12px; font-weight: normal; }
+.acn-rec-dia { margin-top: 14px; }
+.acn-rec-dias { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.acn-rec-dia-campo { width: auto; max-width: 170px; min-width: 0; box-sizing: border-box; }
+.acn-rec-dia-resumo { margin-bottom: 8px; font-size: 13px; }
+td.acn-rec-nf { font-family: monospace; white-space: nowrap; }
