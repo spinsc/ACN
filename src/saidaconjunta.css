@@ -1,5 +1,7 @@
 /* Saída conjunta de OPs de envio (11/12/2026): o selo das filas, a janela do Comercial e o quadro dos grupos abertos na Logística. */
-.acn-sc-selo { display: inline-block; margin-left: 4px; vertical-align: middle; }
+.acn-sc-selo { display: inline-block; max-width: 100%; margin-left: 4px; vertical-align: middle; }
+/* "EMBALADA · SAI COM O GRUPO" é longo: dentro do cartão de celular passava 25 px da coluna (medido em 11/12/2026); quebra em duas linhas */
+.acn-sc-selo .acn-selo { max-width: 100%; white-space: normal; text-align: left; line-height: 1.25; padding-top: 3px; padding-bottom: 3px; border-radius: var(--acn-r1, 11px); }
 /* o .acn-modal-cadastro do design.css (500 px) pesa mais: a janela precisa de largura para a tabela das OPs */
 html body .modal-box.acn-modal-cadastro.acn-sc-jan { width: min(860px, 96vw); }
 .acn-sc-escolha { display: grid; gap: 8px; min-width: 0; }
@@ -11,6 +13,19 @@ html body .modal-box.acn-modal-cadastro.acn-sc-jan { width: min(860px, 96vw); }
 .acn-sc-hist summary { cursor: pointer; display: inline-flex; align-items: center; gap: 4px; color: var(--acn-muted); }
 .acn-sc-hist ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
 .acn-sc-rodape-esq { margin-right: auto; }
+/* o rodapé tem até quatro botões: no celular (322 px úteis) passavam da borda esquerda (medido em 11/12/2026); quebra em linhas e, no celular, cada um ocupa a sua parte */
+html body .modal-box.acn-sc-jan .acn-modal-rodape { flex-wrap: wrap; }
+@media (max-width: 639.98px) {
+  html body .modal-box.acn-sc-jan .acn-modal-rodape { justify-content: stretch; }
+  html body .modal-box.acn-sc-jan .acn-modal-rodape > * { flex: 1 1 auto; }
+  html body .modal-box.acn-sc-jan .acn-modal-rodape > .acn-sc-rodape-esq { flex-basis: 100%; margin-right: 0; }
+}
+/* a faixa da OP que já está num grupo: no celular o botão dividia a linha com o texto e o espremia numa coluna de 13 linhas (medido em 11/12/2026); o botão desce para baixo do texto */
+@media (max-width: 639.98px) {
+  [data-teste="faixa-saida-conjunta"] .acn-faixa { flex-wrap: wrap; align-items: flex-start; }
+  [data-teste="faixa-saida-conjunta"] .acn-faixa-texto { flex: 1 1 calc(100% - 32px); }
+  [data-teste="faixa-saida-conjunta"] .acn-faixa > button { margin-left: 28px; }
+}
 .acn-sc-grupos { display: grid; gap: 8px; }
 .acn-sc-grupo { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--acn-line); border-radius: var(--acn-r, 8px); background: var(--acn-surface); min-width: 0; }
 .acn-sc-grupo.pronto { border-color: var(--acn-bad); background: var(--acn-bad-soft); }

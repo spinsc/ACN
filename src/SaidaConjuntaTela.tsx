@@ -62,7 +62,7 @@ function EscolhaDeOps({ candidatas, marcadas, fixas, aoMudar, base }: {
         ? <div className="acn-empty">{candidatas.length ? 'Nenhuma OP com esta busca.' : 'Nenhuma outra OP de envio de material pode entrar agora.'}</div>
         : (
           <div className="acn-rolagem acn-sc-lista">
-            <table className="acn-tabela acn-densa acn-tab-livre">
+            <table className="acn-tabela acn-densa">
               <thead><tr><th aria-label="Escolher" /><th>OP</th><th>Cliente</th><th>Destino</th><th>Etapa</th><th>Frete</th></tr></thead>
               <tbody>
                 {lista.map(c => (
@@ -241,7 +241,7 @@ export function JanelaDaSaidaConjunta({ op, grupoId, currentUser, onClose, onMud
               {saida.situacao === 'desfeita' && saida.desfeita_motivo && <Faixa tom="atencao">Desfeita: {saida.desfeita_motivo}</Faixa>}
               {saida.observacao && <div className="acn-ajuda"><strong>Observação:</strong> {saida.observacao}</div>}
               <div className="acn-rolagem">
-                <table className="acn-tabela acn-densa acn-tab-livre acn-sc-membros">
+                <table className="acn-tabela acn-densa acn-sc-membros">
                   <thead><tr><th>OP</th><th>Cliente</th><th>Destino</th><th>Frete</th><th>Situação no grupo</th>{aberta && podePedir && <th>Ações</th>}</tr></thead>
                   <tbody>
                     {membrosDoGrupo(saida).map(m => {

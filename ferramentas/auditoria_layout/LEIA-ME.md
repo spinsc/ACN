@@ -38,6 +38,20 @@ node crm_medir.cjs celular tablet  # ou só alguns
 
 Cada tela vira uma foto e entra em `auditoria/crm/<SAIDA>/<perfil>.json`, com os achados da auditoria e mais quatro: conteúdo fora do botão, texto cortado, controles da mesma linha com alturas diferentes e rótulo quebrado em duas linhas. Dado novo que a tela passar a ler entra em `crm_dados_inventados.cjs` (a lista `semTabela` do resultado diz o que ficou sem resposta).
 
+## Saída conjunta (celular, tablet e computador) com dados inventados
+
+`saida_conjunta_medir.cjs` (11/12/2026) mede o que a saída conjunta trouxe de tela nova: o painel dos grupos e a coluna "Pronto para sair" na Logística, a janela "Sair no mesmo dia" e a faixa na janela da OP, a fila e a janela de embalar do Almoxarifado com a OP FOB que espera o grupo. A auditoria geral não pega isso porque só vê dados reais e hoje não há grupo nenhum no banco. Usa as OPs, os fretes e os grupos inventados de `../teste_enderecos/saida_conjunta_dados.cjs` (os mesmos do teste de navegador) e bloqueia toda gravação.
+
+```powershell
+$env:NODE_PATH = "<pasta>\node_modules"
+$env:BASE = "http://localhost:5173/ACN/"     # a porta do dev server DESTA pasta
+$env:SAIDA = "depois"                        # a pasta dentro de auditoria/saida_conjunta/ (para comparar com "antes")
+node saida_conjunta_medir.cjs                # celular, celular-pequeno, tablet e tablet-paisagem
+node saida_conjunta_medir.cjs celular        # ou só alguns (desktop-meia-tela também existe)
+```
+
+Cada parte vira uma foto e entra em `auditoria/saida_conjunta/<SAIDA>/<perfil>.json`, com os achados da auditoria e os extras do `crm_medir.cjs` (a função `EXTRAS` é lida de lá). Só as leituras de fora da tela (permissões, cadastros) vão ao banco real, com a conta ZZTESTE; uma rodada de quatro perfis é leve (um navegador por cena, um perfil de cada vez).
+
 ## Limites
 
 Usa os dados reais lidos do banco, sem gravar; tela que só mostra estado raro (erro, vazio, muitos itens) pode esconder achados. A conferência visual das fotos continua sendo necessária.
