@@ -31,6 +31,8 @@ export type DadosDoRecebimento = {
   quemEmail: string | null;
   /** Por onde o recebimento foi registrado. */
   caminho: 'janela' | 'novo_registro';
+  /** A conferência item a item (11/12/2026): cada item da entrega, o comprado e o que chegou. Só quando o pedido tem lista de itens. */
+  itens?: { posicao: number; nome: string; codigo: string | null; unidade: string | null; comprado: number; recebido: number | null }[];
 };
 
 export type RegistroDoHistorico = {
@@ -97,6 +99,7 @@ export function registroDoRecebimento(d: DadosDoRecebimento): RegistroDoHistoric
       conferido: d.confere,
       faltam,
       caminho: d.caminho,
+      ...(d.itens?.length ? { itens: d.itens } : {}),
     },
   };
 }
