@@ -5,7 +5,8 @@
 //   • o botão "Copiar" fica na OP aberta (menu "Mais ações da OP") e na OS do SAC (menu ⋯ da OS);
 //   • na OP, quem copia DIGITA o número de cada cópia (o pedido de venda de 4 dígitos, ou o número completo); na OS o número vem sozinho, na sequência;
 //   • a cópia leva TUDO da venda e da configuração, menos o que identifica UM veículo ou UM equipamento: chassi, placa, seriais dos itens e o que é do carro que chegou
-//     ("informações de identificação individual não entram").
+//     ("informações de identificação individual não entram");
+//   • desde 11/12/2026 quem copia escolhe se os ITENS VENDIDOS vão junto (CopiarOpItens.ts): sem eles saem também a lista de material (BOM), o kit e as respostas sobre o carro.
 //
 // Por que uma lista do que COPIA (e não do que deixa de fora): a OP tem mais de 200 colunas, a maioria é andamento (status, datas de cada setor, tempos, NF, CQ, equipe da produção).
 // Uma coluna nova de andamento que alguém criar amanhã nunca pode vir junto por esquecimento; a dos dados da venda entra aqui de propósito, com a decisão registrada.
@@ -17,6 +18,7 @@ import { hojeISO } from './Interface';
 import { soTerceiros } from './FluxoEntrega';
 import { statusInicialDaOpNova, naoPassaPeloPcp } from './RadioSemVeiculo';
 import { abrirServicosDaOp } from './TerceirosDaOp';
+import { semItensSeForOCaso, copiaAsRespostas, eventoDaCopia, levaDaOp, naoLevaDaOp } from './CopiarOpItens';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 
@@ -43,19 +45,9 @@ export const CAMPOS_COPIADOS_DA_OP = [
   'veiculo_id', 'modelo', 'veiculo',
 ];
 
-/** Texto para a janela: o que a cópia da OP leva e o que não leva. */
-export const LEVA_DA_OP = [
-  'cliente, empresa, tipo de projeto, fluxo de entrega, origem da venda, responsável comercial e vínculo com o card do CRM ou a licitação',
-  'itens vendidos (com quem separa cada linha), resumo dos serviços, especificações, serviço de terceiro e observações',
-  'lista de material (BOM) e as respostas sobre o carro',
-  'quantidade, valores, prazo de entrega, garantia, frete, endereço de entrega e dados de faturamento',
-  'o veículo do catálogo (o modelo) e os documentos anexados (proposta, orçamento e outros arquivos)',
-];
-export const NAO_LEVA_DA_OP = [
-  'chassi, placa, seriais dos itens e a data de chegada do veículo',
-  'as fotos do veículo e as fotos e o checklist anexados',
-  'o andamento: status, liberações, kit separado, embalagem, qualidade, nota fiscal, equipe da produção, notas e histórico — a cópia nasce como OP nova, "Em Espera PCP" (a OP "Somente serviço de terceiro" nasce em "Aguardando serviço de terceiro", com os serviços já abertos, e a de Rádio sem veículo em envio de material nasce direto na fila do Telecom, sem passar pelo PCP)',
-];
+/** Texto para a janela: o que a cópia da OP leva e o que não leva (com os itens vendidos, o de sempre). Sem eles o texto muda: ver `levaDaOp` e `naoLevaDaOp` em CopiarOpItens.ts. */
+export const LEVA_DA_OP = levaDaOp(true);
+export const NAO_LEVA_DA_OP = naoLevaDaOp(true);
 
 const clonar = (v: unknown) => (v === undefined ? v : JSON.parse(JSON.stringify(v ?? null)));
 
@@ -93,13 +85,14 @@ export function numerosDasCopias(texto: string, origem: unknown, agora: Date = n
 // ── a cópia da OP ────────────────────────────────────────────────────────────
 
 /** Os dados da OP nova: as colunas copiadas + o que faz dela uma OP nova (número, data, status, quem criou). `crmId` é o card do CRM da cópia, escolhido por quem copia (ver `cardDaCopia`):
- *  não informado (undefined) mantém o card da OP de origem; null deixa a cópia sem card. */
-export function payloadDaCopiaDaOp(origem: Livre, numero: string, usuario: UsuarioLogado, agora: Date = new Date(), crmId?: string | null) {
+ *  não informado (undefined) mantém o card da OP de origem; null deixa a cópia sem card. `copiarItens` (11/12/2026): false = a OP nasce SEM os itens vendidos, a lista de material
+ *  (BOM) e o kit (CopiarOpItens.ts); não informado vale "copiar", como sempre foi. */
+export function payloadDaCopiaDaOp(origem: Livre, numero: string, usuario: UsuarioLogado, agora: Date = new Date(), crmId?: string | null, copiarItens?: boolean) {
   const p: Livre = {};
   for (const c of CAMPOS_COPIADOS_DA_OP) if (origem?.[c] !== undefined) p[c] = clonar(origem[c]);
   if (crmId !== undefined) p.crm_oportunidade_id = crmId;
   return {
-    ...p,
+    ...semItensSeForOCaso(p, copiarItens),
     opl: numero,
     tipo_op: origem?.tipo_op || 'OPL',
     data_entrada: hojeISO(),
@@ -160,7 +153,7 @@ type Resultado = { criadas: { id: string; numero: string }[]; avisos: string[]; 
 
 /** Cria uma OP por número, todas de uma vez: as OPs entram numa gravação só (ou entram todas, ou nenhuma), depois vêm as respostas sobre o carro, os anexos e o histórico.
  *  Tudo o que pode falhar na LEITURA é lido antes de gravar qualquer coisa: leitura recusada não vira cópia sem as respostas ou sem os anexos. */
-export async function copiarOp({ origem, numeros, usuario, crmPorNumero }: { origem: Livre; numeros: string[]; usuario: UsuarioLogado; crmPorNumero?: Record<string, string | null> }): Promise<Resultado> {
+export async function copiarOp({ origem, numeros, usuario, crmPorNumero, copiarItens }: { origem: Livre; numeros: string[]; usuario: UsuarioLogado; crmPorNumero?: Record<string, string | null>; copiarItens?: boolean }): Promise<Resultado> {
   const vazio = (erro: string): Resultado => ({ criadas: [], avisos: [], erro });
   if (!origem?.id) return vazio('Não achei a OP de origem.');
   if (!numeros.length) return vazio('Informe o número de pelo menos uma cópia.');
@@ -179,14 +172,17 @@ export async function copiarOp({ origem, numeros, usuario, crmPorNumero }: { ori
   const { data: existentes, error: erroExiste } = await supabase.from('oples').select('opl').in('opl', numeros);
   if (erroExiste) return vazio(`Não foi possível conferir se os números já existem (${erroExiste.message}). Nada foi criado.`);
   if (existentes?.length) return vazio(`Já existe OP com este número: ${existentes.map((e) => e.opl).join(', ')}. Use números diferentes.`);
-  const { data: respostas, error: erroRespostas } = await supabase.from('op_configuracao_respostas').select('*').eq('opl_id', lida.id);
+  // 11/12/2026: sem os itens vendidos as respostas sobre o carro também não vão (respondem às perguntas dos itens), então nem se leem
+  const { data: respostas, error: erroRespostas } = copiaAsRespostas(copiarItens)
+    ? await supabase.from('op_configuracao_respostas').select('*').eq('opl_id', lida.id)
+    : { data: null, error: null };
   if (erroRespostas) return vazio(`Não foi possível ler as respostas sobre o carro da OP de origem (${erroRespostas.message}). Nada foi criado.`);
   const { data: anexos, error: erroAnexos } = await supabase.from('opl_anexos').select('*').eq('opl_id', lida.id);
   if (erroAnexos) return vazio(`Não foi possível ler os anexos da OP de origem (${erroAnexos.message}). Nada foi criado.`);
 
   const agora = new Date();
   const { data: novas, error: erroInsere } = await supabase.from('oples')
-    .insert(numeros.map(n => payloadDaCopiaDaOp(lida, n, usuario, agora, crmPorNumero ? crmPorNumero[n] : undefined))).select('id,opl');
+    .insert(numeros.map(n => payloadDaCopiaDaOp(lida, n, usuario, agora, crmPorNumero ? crmPorNumero[n] : undefined, copiarItens))).select('id,opl');
   if (erroInsere || !novas?.length) {
     return vazio(erroInsere?.code === '23505'
       ? 'Algum destes números acabou de ser usado por outra OP. Nada foi criado: confira os números e tente de novo.'
@@ -212,7 +208,7 @@ export async function copiarOp({ origem, numeros, usuario, crmPorNumero }: { ori
   const agoraIso = new Date().toISOString();
   const quem = { usuario_nome: (usuario?.nome || null) as string, usuario_email: usuario?.email || null, data_hora: agoraIso };
   const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([
-    ...criadas.map(c => ({ opl_id: c.id, numero_opl: c.numero, setor: usuario?.perfil || 'Comercial', evento: `OP criada como cópia da OP ${lida.opl}`, status_anterior: null as string | null, status_novo: statusInicialDaOpNova(lida), ...quem })),
+    ...criadas.map(c => ({ opl_id: c.id, numero_opl: c.numero, setor: usuario?.perfil || 'Comercial', evento: eventoDaCopia(lida.opl, copiarItens), status_anterior: null as string | null, status_novo: statusInicialDaOpNova(lida), ...quem })),
     { opl_id: lida.id, numero_opl: lida.opl, setor: usuario?.perfil || 'Comercial', evento: `OP copiada ${criadas.length === 1 ? 'para' : `${criadas.length} vezes, para`}: ${criadas.map(c => c.numero).join(', ')}`, status_anterior: lida.status_geral, status_novo: lida.status_geral, ...quem },
   ]);
   if (erroLog) avisos.push(`o histórico das OPs não foi gravado (${erroLog.message})`);
