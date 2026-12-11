@@ -66,6 +66,10 @@ node recebimento_medir.cjs celular tablet    # ou só alguns
 
 Cada parte vira uma foto e entra em `auditoria/recebimento/<SAIDA>/<perfil>.json`. **Olhe as fotos:** a auditoria não viu o cabeçalho que passava por cima da linha de baixo nos cartões do celular; só a foto mostrou.
 
+**Modo escuro e contraste (11/12/2026):** `TEMA=escuro node recebimento_medir.cjs …` liga o modo escuro (`localStorage acn-dark`) e grava em `auditoria/recebimento/<SAIDA>-escuro/`. Cada parte traz também `contraste`: o texto com razão abaixo de 4,5 (3 para letra grande) contra o fundo de verdade (camadas translúcidas somadas; botão desligado fica de fora). Para investigar uma cena: `SO_CENA=<nome>` roda só ela, `LOG_CONSOLE=1` mostra o console da página e, quando uma cena dá erro, a foto do que estava na tela fica em `ERRO__<perfil>__<cena>.jpg`.
+
+**Limite conhecido:** em celular (≤ 480 px) + modo escuro a página **trava** nas telas de tabela (Histórico da Logística, Relatório IN/OUT, Compras; a tela Início não); no claro, ou no escuro a partir de 820 px, responde. Os dois observadores de DOM, `ContrasteEscuro.ts` e `TabelaCartoes.ts`, precisam estar ligados juntos (desligando qualquer um a página responde). Por isso a parte `novo-registro` da cena `chave-sem-pedido` é pulada nesse caso (aparece como `pulada` no `.json`).
+
 ## Limites
 
 Usa os dados reais lidos do banco, sem gravar; tela que só mostra estado raro (erro, vazio, muitos itens) pode esconder achados. A conferência visual das fotos continua sendo necessária.

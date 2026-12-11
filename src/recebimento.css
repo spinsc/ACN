@@ -22,7 +22,7 @@ html body .modal-box.acn-modal-cadastro.acn-rec-jan { width: min(860px, 95vw); m
 /* 11/12/2026 (melhorias de alta prioridade da aba): a barra da fila (busca, chave da DANFE, filtros, ordem, imprimir) */
 .acn-rec-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
 .acn-rec-busca { flex: 1 1 320px; min-width: 0; box-sizing: border-box; }
-.acn-rec-ordem { flex: 0 1 260px; min-width: 0; box-sizing: border-box; }
+.acn-rec-ordem { flex: 0 1 300px; min-width: 0; box-sizing: border-box; }   /* 300: no tablet (letra de 16 px) o texto "Previsão: a mais antiga primeiro" saía cortado em 260 */
 .acn-rec-barra .acn-chips { flex-basis: 100%; }
 
 /* as fotos escolhidas na janela de receber */
@@ -44,6 +44,7 @@ td.acn-rec-nf { font-family: monospace; white-space: nowrap; }
 /* 11/12/2026 (melhorias de baixa prioridade da aba): o número de série por item, na conferência da janela de receber */
 .acn-rec-serie { width: 100%; min-width: 120px; max-width: 220px; box-sizing: border-box; }
 .acn-rec-serie-aviso { margin-top: 2px; color: var(--acn-warn); font-size: 12px; }
+body.dark .acn-rec-serie-aviso { color: #f3c178; }   /* o âmbar do modo escuro das faixas (design.css): sem isto a guarda de contraste o deixava quase branco */
 
 /* 11/12/2026 (auditoria de layout da aba, no celular): o botão de uma faixa passa para baixo do texto em vez de espremê-lo numa coluna estreita; os botões da barra e dos dias
    têm a altura do campo ao lado; a ordem ocupa a linha inteira no celular (o texto da opção saía cortado) */

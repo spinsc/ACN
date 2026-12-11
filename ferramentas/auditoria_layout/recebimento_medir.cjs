@@ -19,7 +19,9 @@ const PERFIS = {
   notebook: { largura: 1366, altura: 768, toque: false },
   desktop: { largura: 1920, altura: 1080, toque: false },
 };
-const SAIDA = path.join(__dirname, 'auditoria', 'recebimento', process.env.SAIDA || 'agora');
+// TEMA=escuro liga o modo escuro do sistema (localStorage 'acn-dark'); a pasta de saída ganha o sufixo -escuro
+const ESCURO = process.env.TEMA === 'escuro';
+const SAIDA = path.join(__dirname, 'auditoria', 'recebimento', (process.env.SAIDA || 'agora') + (ESCURO ? '-escuro' : ''));
 fs.mkdirSync(SAIDA, { recursive: true });
 
 // as medições extras moram em crm_medir.cjs (que roda sozinho ao ser carregado): pego o texto da função e a uso aqui
@@ -101,6 +103,40 @@ async function esperarJanela(page) {
   await page.waitForFunction(() => /Receber Pedido/.test(document.body.innerText) && !/Carregando as entregas do pedido/.test(document.body.innerText), { timeout: 30000 });
   await espera(1200);
 }
+// contraste do texto (WCAG: 4,5 para texto comum, 3 para texto grande) contra o fundo de verdade, somando as camadas translúcidas; botão desligado fica de fora (a norma o isenta)
+const CONTRASTE = () => {
+  const out = [];
+  const raiz = (window.__janelasAbertas && window.__janelasAbertas().slice(-1)[0]) || document.querySelector('.acn-main') || document.body;
+  const rgba = (s) => { const m = /rgba?\(([^)]+)\)/.exec(s || ''); if (!m) return null; const p = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+  const sobre = (cima, baixo) => ({ r: cima.r * cima.a + baixo.r * (1 - cima.a), g: cima.g * cima.a + baixo.g * (1 - cima.a), b: cima.b * cima.a + baixo.b * (1 - cima.a), a: 1 });
+  const fundoDe = (el) => {
+    const camadas = [];
+    for (let e = el; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { camadas.push(c); if (c.a >= 0.99) break; } }
+    let f = camadas.length && camadas[camadas.length - 1].a >= 0.99 ? camadas.pop() : { r: 255, g: 255, b: 255, a: 1 };
+    while (camadas.length) f = sobre(camadas.pop(), f);
+    return f;
+  };
+  const vistos = new Set();
+  for (const e of raiz.querySelectorAll('*')) {
+    if (![...e.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim())) continue;
+    const st = getComputedStyle(e); if (st.display === 'none' || st.visibility === 'hidden') continue;
+    const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    if (e.closest('button:disabled, [disabled], script, style')) continue;
+    const cor = rgba(st.color); if (!cor) continue;
+    const fundo = fundoDe(e); const texto = sobre({ ...cor, a: cor.a * (+st.opacity || 1) }, fundo);
+    const L1 = lum(texto), L2 = lum(fundo); const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    const px = parseFloat(st.fontSize), negrito = (+st.fontWeight || 400) >= 700; const grande = px >= 24 || (px >= 18.66 && negrito);
+    if (ratio < (grande ? 3 : 4.5)) {
+      const txt = (e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      const chave = e.tagName + '|' + String(e.className).slice(0, 40) + '|' + txt; if (vistos.has(chave)) continue; vistos.add(chave);
+      out.push({ t: 'contraste-baixo', ratio: +ratio.toFixed(2), min: grande ? 3 : 4.5, txt, onde: e.tagName.toLowerCase() + '.' + String(e.className).split(/\s+/).slice(0, 3).join('.'), cor: st.color, fundo: 'rgb(' + [fundo.r, fundo.g, fundo.b].map(Math.round).join(',') + ')' });
+      if (out.length >= 30) break;
+    }
+  }
+  return out;
+};
+
 // o que esta medição acrescenta: a janela e a tabela de conferência saindo da borda, e o campo de série pequeno demais para tocar
 const MEDIDAS_DA_JANELA = () => {
   const out = [];
@@ -127,19 +163,26 @@ const MEDIDAS_DA_JANELA = () => {
     const achados = [];
     const erros = new Set();
     const cena = async (nome, conteudo, usuario) => {
+      if (process.env.SO_CENA && process.env.SO_CENA !== nome) return;   // SO_CENA=<nome>: roda só uma cena (para investigar)
       const t = await abrir({ largura: P.largura, altura: P.altura, toque: P.toque, simular, escritaSimulada, ...(usuario ? { usuario } : {}) });
       const { page, browser } = t;
       page.on('pageerror', e => erros.add(String(e.message || e).slice(0, 200)));
+      if (process.env.LOG_CONSOLE) page.on('console', m => console.log('  [console]', m.type(), m.text().slice(0, 200)));
       await page.evaluateOnNewDocument(DOM);
+      if (ESCURO) await page.evaluateOnNewDocument(() => { try { localStorage.setItem('acn-dark', '1'); } catch (e) { /* sem armazenamento */ } });
       const medir = async (rotulo, cheia = false) => {
         await espera(600);
         const a = await page.evaluate((o) => window.__auditar(o), { toque: P.toque });
         const e = await page.evaluate(EXTRAS);
         const j = await page.evaluate(MEDIDAS_DA_JANELA);
+        const c = await page.evaluate(CONTRASTE);
         await page.screenshot({ path: path.join(SAIDA, `${perfil}__${nome}__${rotulo}.jpg`), type: 'jpeg', quality: 72, fullPage: cheia });
-        achados.push({ cena: nome, parte: rotulo, main: e.main, auditoria: a.issues, extras: e.out, janela: j });
+        achados.push({ cena: nome, parte: rotulo, escuro: ESCURO, main: e.main, auditoria: a.issues, extras: e.out, janela: j, contraste: c });
       };
-      try { await conteudo(page, medir, t); } catch (err) { achados.push({ cena: nome, erro: String(err.stack || err).slice(0, 500) }); }
+      try { await conteudo(page, medir, t); } catch (err) {
+        achados.push({ cena: nome, erro: String(err.stack || err).slice(0, 500) });
+        try { await page.screenshot({ path: path.join(SAIDA, `ERRO__${perfil}__${nome}.jpg`), type: 'jpeg', quality: 72 }); } catch (e2) { console.error('sem foto do erro:', String(e2.message || e2).slice(0, 120)); }
+      }
       await browser.close();
     };
     const abrirFila = async (page) => {
@@ -159,6 +202,9 @@ const MEDIDAS_DA_JANELA = () => {
       await abrirFila(page); await buscar(page, CHAVE_W);
       await page.waitForSelector('[data-faixa-chave="nenhuma"]', { timeout: 15000 }); await espera(900);
       await medir('faixa');
+      // ACHADO de 11/12/2026 (fora desta aba): em celular + modo escuro a página trava ao abrir uma tela de tabelas (Histórico da Logística, Relatório IN/OUT, Compras): os dois
+      // observadores de DOM, o ContrasteEscuro e o TabelaCartoes, precisam estar ligados juntos; desligando qualquer um a página responde. Por isso esta parte não é medida ali.
+      if (ESCURO && P.largura <= 480) { achados.push({ cena: 'chave-sem-pedido', parte: 'novo-registro', escuro: true, pulada: 'a página trava em celular + modo escuro (ContrasteEscuro × TabelaCartoes)' }); return; }
       await page.evaluate(() => document.querySelector('[data-registrar-sem-pedido]')?.click());
       await page.waitForFunction(() => [...document.querySelectorAll('.acn-main label')].some(x => /NF Referencia/i.test(x.innerText)), { timeout: 15000 });
       await medir('novo-registro', true);
@@ -195,6 +241,7 @@ const MEDIDAS_DA_JANELA = () => {
     const altas = achados.flatMap(a => (a.auditoria || []).filter(i => i.sev === 'alta'));
     const extras = achados.reduce((n, a) => n + (a.extras || []).length, 0);
     const janela = achados.reduce((n, a) => n + (a.janela || []).length, 0);
-    console.log(perfil, 'partes:', achados.length, '· "alta":', altas.length, '· extras:', extras, '· da janela:', janela, '· erros de página:', erros.size, '· erros de cena:', achados.filter(a => a.erro).length);
+    const contraste = achados.reduce((n, a) => n + (a.contraste || []).length, 0);
+    console.log(perfil, 'partes:', achados.length, '· "alta":', altas.length, '· extras:', extras, '· da janela:', janela, '· contraste baixo:', contraste, '· erros de página:', erros.size, '· erros de cena:', achados.filter(a => a.erro).length);
   }
 })().catch(e => { console.error('ERRO GERAL', e); process.exit(2); });
