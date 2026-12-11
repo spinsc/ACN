@@ -8128,6 +8128,8 @@ html body.dark .acn-fenv-mini { border-color: #334155; }
 
 /* 07/12/2026 — a OP pausada pelo Comercial */
 .acn-pausa-selo { display: inline-block; margin-left: 4px; vertical-align: middle; }
+/* 11/12/2026: o selo GARANTIA ao lado do número da OP de garantia (SeloGarantia.tsx) */
+.acn-garantia-selo { display: inline-block; margin-left: 4px; vertical-align: middle; }
 .acn-pausa-lote { display: block; margin: 4px 0 8px; }
 
 /* 08/12/2026 — Baixar ao lado de cada arquivo e "Baixar todos" */

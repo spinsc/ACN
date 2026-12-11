@@ -21,7 +21,7 @@ import RegistrarAtendimentoModal from './RegistrarAtendimentoModal';
 import PassagemEmLoteModal from './PassagemEmLoteModal';
 import { passagensEmLote, patchDaPassagem, faltaNaNovaOS } from './SacFluxo';
 import { podeRegistrarAtendimentoRealizado, motivoQueNaoRegistraAtendimento, patchDoRegistroDoAtendimento, recadoDoRegistro } from './SacFluxo';
-import { PRAZO_CHAMADO_NFC_DIAS, diasDoChamado, chamadoEsquecido, formularioDoChamadoNfc, textoDoFechamentoDoChamado, osSemCobranca, STATUS_AGUARDANDO_NOTA, statusInicialDaOS, podeGerarOsDaGarantia, formularioDaOsDeGarantia, faltaFichaDaGarantia, rotuloDaFicha, cotacaoSemSentido, ROTULOS_COBRANCA } from './SacFluxo';
+import { PRAZO_CHAMADO_NFC_DIAS, diasDoChamado, chamadoEsquecido, formularioDoChamadoNfc, textoDoFechamentoDoChamado, osSemCobranca, STATUS_AGUARDANDO_NOTA, statusInicialDaOS, podeGerarOsDaGarantia, formularioDaOsDeGarantia, faltaFichaDaGarantia, rotuloDaFicha, cotacaoSemSentido, ROTULOS_COBRANCA, QUEM_EXECUTA_TERCEIRO } from './SacFluxo';
 import { logChange, useUnreadMap } from './AuditSystem';
 import { lerPaginado } from './LerPaginado';
 import { explicarErroDoBanco } from './ErroDoBanco';
@@ -225,6 +225,9 @@ const FORM_VAZIO = {
   garantia_id: null as string|null,
   cobranca: '' as ''|'garantia'|'cobrada',
   _garantia_numero: '',
+  // 11/12/2026: a ficha diz que quem executa é um terceiro ('terceiro'; '' = não): a OS fica com o SAC, fora da fila da Adaptação, e não pede previsão de chegada do veículo
+  quem_executa: '' as ''|'terceiro',
+  _terceiro_nome: '',
   // Viagens (05/11/2026): a OS aberta a partir de uma viagem nasce ligada a ela (sac_ordens_servico.viagem_id) e não cria demanda no Laboratório: quem atende é o técnico, no cliente
   _viagem_id: null as string|null,
   _viagem_titulo: '',
@@ -670,7 +673,9 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     const isGarantia = form.tipo_servico === 'Garantia';
     const ehVeicular = form.is_veiculo || isVeicular(form.tipo_projeto);
     // 12/11/2026: a previsão de chegada só vale para o veículo que vem à fábrica (não na avaliação remota) e não pode ser de um dia que já passou; quem já está com o veículo deixa em branco
-    const previsaoChegada = ehVeicular && form.tipo_avaliacao !== 'Remota' ? (form.previsao_chegada_veiculo || null) : null;
+    // 11/12/2026: a garantia feita por um terceiro no cliente não traz o carro à fábrica: sem previsão de chegada (senão o Calendário avisaria a Produção de um carro que não vem)
+    const porTerceiro = isGarantia && form.quem_executa === QUEM_EXECUTA_TERCEIRO;
+    const previsaoChegada = ehVeicular && form.tipo_avaliacao !== 'Remota' && !porTerceiro ? (form.previsao_chegada_veiculo || null) : null;
     if (previsaoChegada && previsaoChegada < hojeISO()) { setSalvando(false); alert('A previsão de chegada do veículo não pode ser de um dia que já passou. Corrija a data ou deixe em branco se o veículo já está aqui.'); return; }
     // cobrada ou sem cobrança: a OS de garantia diz na abertura (a ficha sugere); toda outra OS é cobrada
     const cobranca: 'garantia' | 'cobrada' = isGarantia ? (form.cobranca === 'cobrada' ? 'cobrada' : 'garantia') : 'cobrada';
@@ -731,6 +736,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
       status: statusInicialDaOS({ ehVeicular, tipoAvaliacao: form.tipo_avaliacao, cobranca }),
       cobranca,
       garantia_id: isGarantia ? (form.garantia_id || null) : null,
+      ...(porTerceiro ? { quem_executa: QUEM_EXECUTA_TERCEIRO } : {}),
       aprovado: semCobrar && !ehVeicular ? true : null,
       is_manutencao_veicular: ehVeicular,
       tipo_avaliacao: ehVeicular ? (semCobrar ? 'Presencial' : form.tipo_avaliacao) : null,
@@ -2609,7 +2615,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                   <>
                     <div className="acn-sac-crm-escolhido">
                       <span className="acn-txt-ok acn-sac-icone-texto"><Icone path={mdiCheck} size={15} /> {form._garantia_numero || 'Ficha escolhida'}</span>
-                      <Botao pequeno variante="discreto" icone={mdiClose} onClick={()=>setForm(f=>({...f,garantia_id:null,cobranca:'' as const,_garantia_numero:''}))}>Trocar</Botao>
+                      <Botao pequeno variante="discreto" icone={mdiClose} onClick={()=>setForm(f=>({...f,garantia_id:null,cobranca:'' as const,_garantia_numero:'',quem_executa:'' as const,_terceiro_nome:''}))}>Trocar</Botao>
                     </div>
                     <div className="form-group">
                       <label className="acn-label">Esta OS será *</label>
@@ -2621,6 +2627,12 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                           : 'Fora da cobertura e cobrada do cliente: segue o fluxo pago (cotação ou orçamento, aprovação, execução e Fiscal).'}
                       </div>
                     </div>
+                    {form.quem_executa === QUEM_EXECUTA_TERCEIRO && (
+                      <Faixa tom="info">
+                        A ficha diz que quem executa é um terceiro{form._terceiro_nome ? <> (<strong>{form._terceiro_nome}</strong>)</> : null}: esta OS fica com o SAC e não entra na fila da Adaptação (o veículo não vem à fábrica).
+                        Quando o terceiro terminar, use <strong>Registrar atendimento já realizado</strong> no menu da OS. O material a enviar sai pela ficha, em <strong>Enviar material ao cliente</strong>.
+                      </Faixa>
+                    )}
                   </>
                 ) : (
                   <>
@@ -2751,7 +2763,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                     <input type="date" className="acn-input" value={form.data_prevista_entrega}
                       onChange={e=>setForm(f=>({...f,data_prevista_entrega:e.target.value}))} /></div>
                 )}
-                {(form.is_veiculo || isVeicular(form.tipo_projeto)) && form.tipo_avaliacao !== 'Remota' && (
+                {(form.is_veiculo || isVeicular(form.tipo_projeto)) && form.tipo_avaliacao !== 'Remota' && !(form.tipo_servico === 'Garantia' && form.quem_executa === QUEM_EXECUTA_TERCEIRO) && (
                   <div className="form-group"><label className="acn-label">Previsão de chegada do veículo</label>
                     <input type="date" className="acn-input" min={hojeISO()} value={form.previsao_chegada_veiculo}
                       title="Dia em que o veículo deve chegar à fábrica: o Calendário avisa a Produção e o SAC por ela. Deixe em branco se o veículo já está aqui."

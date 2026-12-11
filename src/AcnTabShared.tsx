@@ -1,5 +1,7 @@
 import { nomeDoPedido } from './NomeDoPedido';
 import { BotaoPausarOp, FaixaOpPausada, SeloPausa } from './PausaDaOpTela';
+import { SeloGarantia } from './SeloGarantia';
+import { ehOpDeGarantia } from './FluxoEntrega';   // 11/12/2026: a OP de garantia leva o selo ao lado do número, em toda fila
 import { formatarDocumento } from './ClienteDocumentoOp';   // 27/11/2026
 import { lerEntregasDosPedidos, temEntrega, chegadaDoPedido } from './ComprasEntregas';
 import { PrevisaoDoPedido } from './ComprasEntregasView';
@@ -1150,6 +1152,8 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
         <div className="acn-opl-situacao">
           {erroOpl && <div className="acn-opl-aviso erro">Não foi possível atualizar os dados desta OP ({erroOpl}). Estão aparecendo os da lista, que podem estar desatualizados.</div>}
           <FaixaOpPausada op={opl} currentUser={usuario} onMudou={() => { recarregarOpl(); recarregarLogs(); }} />
+          {/* 11/12/2026: OP de garantia: quem abre precisa saber logo que não é venda */}
+          {ehOpDeGarantia(opl) && <div className="acn-opl-aviso erro" data-teste="faixa-op-de-garantia"><strong>OP de GARANTIA:</strong> material enviado ao cliente sem cobrança (valor zero, não gera comissão). Depois do frete vai direto ao Fiscal, que emite a nota de remessa em garantia; não passa pela liberação do Comercial.</div>}
           <OndeEstaAgoraAuto op={opl} onAbrirDossie={() => setVerDossie(true)} />
           {opl.status_geral !== 'Cancelado' && <OplProgressBar status={opl.status_geral} op={opl} />}
 
@@ -1576,6 +1580,7 @@ export function LinkOpl({ opl, currentUser, color, discreto = false }: { opl: Op
         {loading ? '...' : numero}
       </span>
       {typeof opl === 'object' && <SeloPausa op={opl} />}
+      {typeof opl === 'object' && <SeloGarantia op={opl} />}
       {open && obj && (
         <OplDetalheModal opl={obj} onClose={() => setOpen(false)} currentUser={currentUser} />
       )}

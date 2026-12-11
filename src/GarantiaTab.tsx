@@ -14,6 +14,8 @@ import { CampoTelefone } from './CampoTelefone';
 import { Botao, Chips, Faixa, ItemDeLista, Selo, hojeISO, diaBR, type Familia } from './Interface';
 import { SelectVeiculo } from './VeiculoCadastro';
 import { SecoesGarantia } from './GarantiaEtapas';
+import { useMaterialDaFicha } from './GarantiaMaterialTela';
+import { bloqueiosDoMaterial } from './GarantiaMaterial';
 import { avisosDaGravacao, descricaoDoAviso } from './GarantiaAvisos';
 import GarantiaRelatorioTela from './GarantiaRelatorioTela';
 import { podeVerRelatorioGarantia } from './GarantiaRelatorio';
@@ -233,7 +235,9 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
   const mexe = podeMexerNaGarantia(g, currentUser);
   const conduz = podeConduzirGarantia(g, currentUser);
   const hoje = hojeISO();
-  const falta = g.situacao === 'aberto' ? bloqueiosParaEncerrar(g, hoje) : [];
+  // 11/12/2026: as OPs de garantia (material ao cliente) e as OS desta ficha também seguram o encerramento: a ficha só fecha com o material entregue e o atendimento executado
+  const material = useMaterialDaFicha(g);
+  const falta = g.situacao === 'aberto' ? [...bloqueiosParaEncerrar(g, hoje), ...bloqueiosDoMaterial(material)] : [];
   const [ocupado, setOcupado] = useState(false);
   const executar = async (operacao: any) => {
     if (ocupado) return;
@@ -278,7 +282,7 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
           </div>
           {campo('Descrição da falha', <span className="acn-gar-texto">{g.descricao_falha}</span>)}
           {campo('Copiados', (g.copiados || []).map((p: Livre) => p.nome).join(', '))}
-          <SecoesGarantia g={g} currentUser={currentUser} executar={executar} ocupado={ocupado} onGerarOS={onGerarOS} />
+          <SecoesGarantia g={g} currentUser={currentUser} executar={executar} ocupado={ocupado} onGerarOS={onGerarOS} material={material} />
           <details className="acn-dev-historico" open>
             <summary>Histórico do atendimento ({(g.historico || []).length})</summary>
             <ul>

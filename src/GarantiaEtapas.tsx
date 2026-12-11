@@ -20,7 +20,11 @@ import {
 import { SecaoCustos, SecaoCliente, SecaoDirecao } from './GarantiaCustos';
 import { SecaoPecasGarantia, SecaoApontamentos } from './GarantiaPecas';
 import { ProjetoDeOrigem } from './GarantiaProjeto';
-import { mdiClose, mdiCartOutline, mdiClipboardPlusOutline } from '@mdi/js';
+import { mdiClose, mdiCartOutline, mdiClipboardPlusOutline, mdiTruckDeliveryOutline } from '@mdi/js';
+import { podeEnviarMaterial } from './GarantiaMaterial';
+import { ModalEnviarMaterial } from './GarantiaMaterialTela';
+import { etapaDaOp } from './EtapasOp';
+import { abrirOpPeloEndereco } from './OpNoEndereco';
 import { podeGerarOsDaGarantia, cobrancaDaOS, ROTULOS_COBRANCA } from './SacFluxo';
 import { CampoMoeda } from './CampoMoeda';
 import type { Livre } from './LivreTipos';
@@ -321,7 +325,38 @@ function SecaoOrdens({ g, currentUser, onGerarOS }: Livre) {
   );
 }
 
-export function SecoesGarantia({ g, currentUser, executar, ocupado, onGerarOS }: Livre) {
+// ─── Material enviado ao cliente: a OP de garantia (pedido do Matheus em 11/12/2026, GarantiaMaterial.ts) ───────────────────────────────────────────────────────────
+// O material (as peças que o fornecedor mandou e o que a gente manda junto) vai ao cliente por uma OP de garantia, que anda como a OP de envio: Almoxarifado, frete, Fiscal
+// (nota de remessa em garantia) e entrega. Aqui aparecem as OPs desta ficha, com a etapa de cada uma, e o botão que abre a janela que gera a OP.
+function SecaoMaterial({ g, currentUser, executar, ocupado, material }: Livre) {
+  const [abrindo, setAbrindo] = useState(false);
+  const pode = podeEnviarMaterial(g, currentUser);
+  const ops = material?.ops || [];
+  return (
+    <Secao id="material" titulo="Material enviado ao cliente" selo={<Selo familia="neutro" ponto={false}>{material?.lido ? ops.length : '…'}</Selo>}>
+      {material?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={material.recarregar}>Tentar de novo</Botao>}>Não foi possível ler as OPs de garantia desta ficha ({material.erro}).</Faixa>}
+      {material?.lido && ops.length === 0 && <div className="acn-ajuda">Nenhum material enviado por esta ficha. Quando for preciso mandar peças ou material ao cliente, gere a OP de garantia: ela vai ao Almoxarifado, ao frete e ao Fiscal (nota de remessa em garantia), sem cobrança.</div>}
+      {ops.length > 0 && (
+        <ul className="acn-gar-lista-os" data-teste="ops-de-garantia">
+          {ops.map((o: Livre) => (
+            <li key={o.id} data-op={o.opl}>
+              <strong>{o.opl}</strong> — {etapaDaOp(o.status_geral).label}{o.data_prevista_entrega ? <span className="acn-ajuda"> · chegar até {diaBR(o.data_prevista_entrega)}</span> : null}{' '}
+              <Botao pequeno variante="discreto" onClick={() => abrirOpPeloEndereco(o.opl)}>Abrir a OP</Botao>
+            </li>
+          ))}
+        </ul>
+      )}
+      {g.situacao === 'aberto' && (
+        pode.ok
+          ? <div><Botao pequeno variante="primario" icone={mdiTruckDeliveryOutline} disabled={ocupado} onClick={() => setAbrindo(true)}>Enviar material ao cliente</Botao></div>
+          : <div className="acn-ajuda" data-teste="material-bloqueado">Para enviar material: {pode.motivo}</div>
+      )}
+      {abrindo && <ModalEnviarMaterial g={g} currentUser={currentUser} executar={executar} onFechar={() => setAbrindo(false)} onGerada={() => material?.recarregar?.()} />}
+    </Secao>
+  );
+}
+
+export function SecoesGarantia({ g, currentUser, executar, ocupado, onGerarOS, material }: Livre) {
   const conduz = g.situacao === 'aberto' && podeConduzirGarantia(g, currentUser);
   const comum = { g, conduz, executar, ocupado, currentUser };
   // G3: fora da garantia o atendimento não segue sem o alinhamento aceito pelo cliente e a autorização da direção; "a confirmar" não trava, mas avisa
@@ -338,6 +373,7 @@ export function SecoesGarantia({ g, currentUser, executar, ocupado, onGerarOS }:
       <SecaoDirecao {...comum} />
       <SecaoExecucao {...comum} />
       <SecaoOrdens {...comum} onGerarOS={onGerarOS} />
+      <SecaoMaterial {...comum} material={material} />
       <SecaoPecas {...comum} />
       <SecaoPecasGarantia {...comum} />
       <SecaoApontamentos {...comum} />

@@ -25,6 +25,7 @@ import { pendenciasSanadas, lerVistos, chaveDoUsuario, resumoDaFalta } from './P
 import AvisoPendenciaSanada from './AvisoPendenciaSanada';
 import { modeloDeSeriais, modelosDasOps, linhasDeSerial, jaSerializadoPorProduto, type ModeloSerial } from './SerialDosItens';
 import { vaiDiretoAoTelecom, terminaNoComercialSemFrete, statusDepoisDoKit } from './RadioSemVeiculo';   // 01/12/2026
+import { ehOpDeGarantia } from './FluxoEntrega';   // 11/12/2026: OP de garantia (material sem cobrança, sem serial obrigatório)
 import { lerRemessas, lerRemessasAtivasDe, saldoDeUnidades, unidadesDaOp, proximoNumeroDeRemessa, resumoDeRemessas, mesclarSeriais, tirarSeriais, statusDepoisDaUltimaRemessa, contarFretesQueNaoSairam, descricaoDaRemessa,
   itensEscolhiveisDaBom, montarFaltando, erroDoFaltando, faltandoDaRemessa, textoDoQueFalta, erroDaDataDeEnvio, dataDaRemessa, porKitDigitado,
   lerComplementos, lerComplementosAtivosDe, pendenteDaOp, textoDoPendente, diasComPendencia, PRAZO_PENDENCIA_ENVIO_DIAS } from './Remessas';
@@ -574,7 +575,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (vendaEnvio && erroRemessas) { mostrarAviso(`Não consegui ler as remessas desta OP (${erroRemessas}). Sem isso não dá para saber o que já foi enviado — feche a janela e tente de novo.`, 'atencao'); return; }
     // venda composta (Telecom, T3, 22/10/2026): cada setor embala a parte dele, sem remessas; o serial é de quem serializa (o Telecom) e a parte do Almoxarifado pode seguir sem ele
     const composta = ehVendaComposta(modalEmbalagem);
-    const serialObrig = !(composta && !doTelecom);
+    // 11/12/2026: a OP de garantia leva material avulso (terminal, borracha, peça de reposição) que não tem número de série: o serial não é exigido
+    const serialObrig = !(composta && !doTelecom) && !ehOpDeGarantia(modalEmbalagem);
     const saldoOp = vendaEnvio ? (composta ? unidadesDaOp(modalEmbalagem!) : Math.max(1, saldoDeUnidades(modalEmbalagem!, remessasDaOp))) : 0;
     const unidadesRemessa = vendaEnvio ? (composta ? saldoOp : Math.floor(Number(f.unidades))) : 0;
     if (vendaEnvio && !(unidadesRemessa >= 1 && unidadesRemessa <= saldoOp)) { alert(`Informe quantas unidades vão nesta remessa: de 1 a ${saldoOp}.`); return; }
@@ -763,7 +765,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     //    — só quando é a empresa quem paga (CIF); com remessa, um pedido de frete por remessa
     const { data: freteCriado, error } = semPedidoDeFrete ? { data: null, error: null } : await supabase.from('pcp_fretes').insert([{
       direcao: 'outbound',
-      descricao: `OP ${opl!.opl} — ${opl!.cliente_nome || ''} (${fluxoLabel(opl!.fluxo_entrega)})`.trim() + (comRemessa ? ` — ${descricaoDaRemessa(opl!, numeroRemessa, unidadesRemessa)}` : ''),
+      // 11/12/2026: o frete da OP de garantia já nasce dizendo isso, para a Logística ver no quadro que não é venda
+      descricao: (ehOpDeGarantia(opl) ? 'GARANTIA — ' : '') + `OP ${opl!.opl} — ${opl!.cliente_nome || ''} (${fluxoLabel(opl!.fluxo_entrega)})`.trim() + (comRemessa ? ` — ${descricaoDaRemessa(opl!, numeroRemessa, unidadesRemessa)}` : ''),
       destino: [f.destino_cidade.trim(), f.destino_uf].filter(Boolean).join(' / '),
       cep_destino: formatarCep(f.destino_cep),
       // endereço completo, tirado da OP no momento da embalagem: é o que a Logística lê na cotação

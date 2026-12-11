@@ -266,6 +266,26 @@ Quem pediu, o responsável e a gerência ainda podem usar **Cancelar o pedido** 
 
 **O que acontece:** a seção mostra **a lista das OS geradas**, com a **etapa de cada uma** e se é **sem cobrança** ou **cobrada**. O histórico da ficha registra "Ordem de serviço gerada: OS-0130/2026 (sem cobrança)". Na OS, o selo **Ficha GAR-...** leva de volta à ficha com um clique.
 
+> **Atenção:** se em **Quem executa** a ficha diz **Terceiro**, a OS nasce **marcada como feita por terceiro**: ela **fica com o SAC** e **não entra na fila da Adaptação** (o veículo não vem à fábrica), e a Nova OS **não pede a previsão de chegada do veículo**. Quando o terceiro terminar, abra o menu **⋯** da OS e use **Registrar atendimento já realizado** (data, quem fez e o que foi feito): a OS vai a **Concluído** e depois à **Entrega**.
+
+### 8a. Material enviado ao cliente (OP de garantia)
+
+**Quando usar:** é preciso **mandar material ao cliente** (ou ao terceiro que faz o atendimento): as peças que o fornecedor mandou para a troca e o que a gente manda junto (terminais, borrachas, fusíveis...).
+
+FLUXO: Ficha > Almoxarifado separa e embala > Logística cota e despacha o frete > Fiscal emite a nota de remessa em garantia > Entregue
+
+1. Na seção **Material enviado ao cliente**, clique **Enviar material ao cliente**.
+2. Confira o **Número da OP de garantia\***: vem sugerido como **a OP de origem + G + o número da ficha** (por exemplo **A1562.2610-G0002**). Sem OP de origem, digite (comece com **A** para ACN ou **D** para DETECH). O número não pode ter "/".
+3. Confira a **Empresa que emite a nota de remessa\*** (vem a da OP de origem).
+4. Em **Material a enviar\***, escolha **cada item do cadastro** (com código) e a **quantidade**. As peças cadastradas na ficha aparecem acima, para lembrar. Item sem código não passa: o Almoxarifado só separa e dá baixa do que tem código.
+5. Preencha a **Entrega**: **Quem recebe\***, **CPF ou CNPJ de quem recebe\*** (a Logística cota o frete com ele), **Telefone\*** (com DDD), **CEP\*** (preenche cidade, UF, rua e bairro), **Número\***, **Complemento\*** (se não houver, escreva "sem complemento") e **Chegar ao cliente até\***.
+6. Se quiser, escreva um **Recado ao Almoxarifado** (por exemplo, onde estão as peças que o fornecedor mandou).
+7. Clique **Gerar OP de garantia** e confirme.
+
+**O que acontece:** nasce uma **OP do tipo Garantia, de valor zero**, que vai **direto para a fila do Almoxarifado** (sem passar pelo PCP), já com a lista de material. Daí ela anda sozinha: o Almoxarifado separa (o estoque baixa) e embala, o **pedido de frete vai à Logística** (frete por nossa conta) e, quando o frete sai, a OP vai **direto ao Fiscal** para a **nota de remessa em garantia** (não passa pela liberação do Comercial: não há venda). Em todas as filas a OP leva o selo vermelho **GARANTIA**, e a descrição do frete começa com "GARANTIA —". A OP não gera comissão. A seção da ficha lista as OPs de garantia com a etapa de cada uma e o botão **Abrir a OP**; o histórico da ficha registra "Material enviado ao cliente (OP de garantia)".
+
+> **Atenção:** o botão só libera para o **responsável pelo atendimento** e a **gerência**, com a **avaliação técnica registrada** (e, fora da garantia, o alinhamento aceito e a autorização). Quando não libera, a frase diz o que falta ("Para enviar material: ...").
+
 ### 9. Compra de peça (reposição)
 
 **Quando usar:** é preciso **comprar** uma peça para repor.
@@ -283,6 +303,8 @@ Quem pediu, o responsável e a gerência ainda podem usar **Cancelar o pedido** 
 ### 10. Peça defeituosa (envio ao fornecedor e retorno)
 
 **Quando usar:** a **peça defeituosa** vai ao fornecedor para análise ou troca, e depois **volta** (ou é reposta ou descartada). É diferente do "Pedir peça ao Compras": aqui você acompanha **a peça que saiu**.
+
+> **Atenção:** esta seção é para a peça **com defeito que vai ao fornecedor**. O material que vai **ao cliente** sai pela **OP de garantia** (seção 8a), não por aqui.
 
 **Cadastrar a peça:**
 
@@ -348,7 +370,9 @@ A lista de **tudo que aconteceu na ficha**, com **data, hora e quem fez** (abert
 1. a **avaliação técnica** registrada;
 2. **nenhuma peça em garantia que ainda não voltou** (todas **Retornou, Reposta ou Descartada**);
 3. **nenhum pedido de autorização esperando** a direção (decida ou cancele);
-4. **ao menos um apontamento com a solução adotada**.
+4. **ao menos um apontamento com a solução adotada**;
+5. **as OPs de garantia entregues** (ou canceladas): enquanto o material está a caminho, a ficha não fecha;
+6. **as OS da ficha executadas** (Concluído, no Fiscal, Entregue ou cancelada).
 
 Enquanto faltar algo, o botão fica desligado e a frase ao lado diz **o que falta** ("Para encerrar falta: dar fim a 1 peça em garantia que ainda não voltou...").
 

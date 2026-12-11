@@ -13,7 +13,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoFiscal as supabase } from './banco';
 import { logChange } from './AuditSystem';
-import { STATUS_COTACAO_FRETE, statusDeLiberacaoComercial } from './FluxoEntrega';
+import { STATUS_COTACAO_FRETE, statusDeLiberacaoComercial, TIPO_GARANTIA_OP } from './FluxoEntrega';
 import { opTemRemessas, contarFretesQueNaoSairam, oFreteLiberaAOp } from './Remessas';
 import { diaISO, hojeISO } from './Interface';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -82,7 +82,8 @@ export type ResultadoLiberacaoPeloFrete = {
 export async function liberarOpQuandoOFreteSai({ frete, quando, usuario }: { frete: Livre; quando: 'saida' | 'entrega'; usuario: UsuarioLogado }): Promise<ResultadoLiberacaoPeloFrete> {
   if (!frete || (frete.vinculo_tipo !== 'op_os' && frete.vinculo_tipo !== 'opl') || !frete.vinculo_id) return { avancou: false };
   // fat_antecipado_em e data_emissao_nf: com o faturamento antecipado a OP não espera o Comercial (statusDeLiberacaoComercial lê esses dois campos)
-  const { data: opl, error: erroLeitura } = await supabase.from('oples').select('id,opl,status_geral,fat_antecipado_em,data_emissao_nf').eq('id', frete.vinculo_id).maybeSingle();
+  // tipo_projeto (11/12/2026): a OP de garantia não espera o Comercial, vai direto ao Fiscal (nota de remessa em garantia)
+  const { data: opl, error: erroLeitura } = await supabase.from('oples').select('id,opl,status_geral,fat_antecipado_em,data_emissao_nf,tipo_projeto').eq('id', frete.vinculo_id).maybeSingle();
   if (erroLeitura) return { avancou: false, erro: erroLeitura.message };
   if (!opl) return { avancou: false };
   if (opl.status_geral !== STATUS_COTACAO_FRETE) return { avancou: false, opl: opl.opl };
@@ -100,7 +101,8 @@ export async function liberarOpQuandoOFreteSai({ frete, quando, usuario }: { fre
   if (!gravou || gravou.length === 0) return { avancou: false, opl: opl.opl };
 
   logChange({ module: 'logistica', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE', oldRow: { status_geral: opl.status_geral }, newRow: { status_geral: statusNovo }, user: usuario });
-  const evento = quando === 'saida' ? 'Frete saiu (em trânsito) — segue para liberação comercial' : 'Frete entregue — segue para liberação comercial';
+  const destino = opl.tipo_projeto === TIPO_GARANTIA_OP ? 'segue para o Fiscal (nota de remessa em garantia)' : 'segue para liberação comercial';
+  const evento = quando === 'saida' ? `Frete saiu (em trânsito) — ${destino}` : `Frete entregue — ${destino}`;
   const { error: erroHistorico } = await supabase.from('logs_movimentacao_opl').insert({
     opl_id: opl.id, numero_opl: opl.opl, setor: 'Logística', evento,
     status_anterior: opl.status_geral, status_novo: statusNovo,

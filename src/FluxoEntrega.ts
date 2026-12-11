@@ -176,9 +176,19 @@ export function statusAposCqAprovado(o: unknown): string {
 /** Para onde a OP vai quando chega a hora de a liberação comercial acontecer. Normalmente espera o Comercial liberar; com FATURAMENTO ANTECIPADO (08/10/2026, oples.fat_antecipado_em)
  *  o Comercial já liberou antes: com a nota já registrada pelo Fiscal vai direto para a entrega; sem nota, direto para a fila do Fiscal. */
 export function statusDeLiberacaoComercial(o: any): string {
+  // OP de garantia (pedido do Matheus em 11/12/2026, GarantiaMaterial.ts): não há venda a liberar, então ela vai direto ao Fiscal para a nota de remessa em garantia.
+  // Quem lê esta conta precisa trazer o `tipo_projeto` da OP (sem ele a OP de garantia cairia na liberação do Comercial, como uma venda).
+  if (o?.tipo_projeto === TIPO_GARANTIA_OP) return o.data_emissao_nf ? 'Faturado e Disponivel para Entrega' : 'Aguarda Emissao NF';
   if (!o?.fat_antecipado_em) return STATUS_AGUARDANDO_LIBERACAO_COMERCIAL;
   return o.data_emissao_nf ? 'Faturado e Disponivel para Entrega' : 'Aguarda Emissao NF';
 }
+
+/** Tipo de Projeto da OP que leva ao cliente, sem cobrança, o material de um atendimento em garantia (11/12/2026). Nasce da ficha de garantia, no Almoxarifado, e vai ao
+ *  Fiscal (nota de remessa em garantia) sem passar pela liberação do Comercial. Grafado como já estava na lista de tipos da Nova OP. */
+export const TIPO_GARANTIA_OP = 'Garantia';
+/** É OP de garantia? Mora aqui (e não em GarantiaMaterial.ts) porque o selo ao lado do número da OP está no pacote de abertura do sistema: importar as regras da garantia
+ *  para lá levaria junto a ficha inteira. */
+export const ehOpDeGarantia = (op: unknown): boolean => (op as Livre | null | undefined)?.tipo_projeto === TIPO_GARANTIA_OP;
 
 /** Tipo de Projeto que JÁ define a rota: kit vendido para envio. Com ele o
  *  Fluxo de Entrega é sempre 'envio_material', e perguntar seria redundante. */

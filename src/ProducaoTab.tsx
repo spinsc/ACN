@@ -252,6 +252,7 @@ function CalendarioManutencao({ currentUser }: { currentUser: UsuarioLogado }) {
       supabase.from('sac_ordens_servico').select('id,numero_os,cliente_nome,veiculo_modelo,numero_serie,data_provisionamento,periodo_provisionamento,status')
         .eq('is_manutencao_veicular', true)
         .in('status', STATUSES_VEICULAR_ATIVAS)
+        .or('quem_executa.is.null,quem_executa.neq.terceiro')   // 11/12/2026: a OS feita por terceiro no cliente não ocupa a agenda da Adaptação
         .not('data_provisionamento', 'is', null),
     ]);
     const erroLer = agRes.error || aguRes.error || sacRes.error;
@@ -635,6 +636,8 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
     const { data, error } = await supabase.from('sac_ordens_servico').select('*')
       .eq('is_manutencao_veicular', true)
       .in('status', STATUSES_VEICULAR_ATIVAS)
+      // 11/12/2026: a OS de garantia feita por um terceiro no cliente não é da Adaptação (o carro não vem): fica com o SAC até ele registrar o atendimento
+      .or('quem_executa.is.null,quem_executa.neq.terceiro')
       .order('data_abertura', { ascending: false });
     if (error) { setErroLeitura(error.message); if (!silent) setLoading(false); return; }
     setErroLeitura('');

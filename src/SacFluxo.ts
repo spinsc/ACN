@@ -99,6 +99,9 @@ export function formularioDaOsDeGarantia(g: FichaG) {
     garantia_id: g?.id || null,
     cobranca: cobrancaSugeridaDaGarantia(g) as Cobranca,
     _garantia_numero: String(g?.numero || ''),
+    // 11/12/2026: a ficha diz que quem executa é um terceiro: a OS nasce com essa marca (fora da fila da Adaptação, sem previsão de chegada do veículo)
+    quem_executa: (g?.execucao?.tipo === 'terceiro' ? QUEM_EXECUTA_TERCEIRO : '') as '' | typeof QUEM_EXECUTA_TERCEIRO,
+    _terceiro_nome: g?.execucao?.tipo === 'terceiro' ? String(g?.execucao?.terceiro?.nome || '') : '',
   };
   const equip = { marca: '', modelo: String(g?.veiculo_nome || ''), numero_serie: '', chassi: String(g?.chassi || ''), defeito: String(g?.descricao_falha || ''), veiculo_id: String(g?.veiculo_id || '') };
   return { form, equipLista: [equip] };
@@ -167,6 +170,11 @@ export function equipamentoDaOsParaOFiscal(os: OrdemSac): { titulo: string; deta
 // de execução, como a garantia) ou "o SAC conclui" (nasce "Em Execução", para o serviço feito fora do Laboratório). Concluída, a OS COBRADA vai ao Fiscal pelo botão de sempre (S2).
 export type QuemExecuta = 'laboratorio' | 'sac';
 export const ROTULOS_QUEM_EXECUTA: Record<QuemExecuta, string> = { laboratorio: 'Laboratório', sac: 'O SAC conclui' };
+
+/** OS de garantia feita por um TERCEIRO no cliente (pedido do Matheus em 11/12/2026, OS-0075/2026): a marca nasce da ficha, quando quem executa é um terceiro.
+ *  A OS não entra na fila da Adaptação (o carro não vem à fábrica) nem pede previsão de chegada; fica com o SAC até ele registrar o atendimento já realizado. */
+export const QUEM_EXECUTA_TERCEIRO = 'terceiro' as const;
+export const executadaPorTerceiro = (os: { quem_executa?: unknown } | null | undefined): boolean => os?.quem_executa === QUEM_EXECUTA_TERCEIRO;
 
 /** Qualquer coisa que não seja 'sac' vale como Laboratório (o padrão da tela). */
 export const quemExecutaValido = (v: unknown): QuemExecuta => (v === 'sac' ? 'sac' : 'laboratorio');
@@ -237,6 +245,8 @@ export function osParada(os: OrdemSac, limite: number = PRAZO_OS_PARADA_DIAS, ag
 export function quemTemQueAgir(os: OrdemSac): { quem: QuemAge; oque: string } | null {
   if (!os || STATUS_OS_ENCERRADOS.includes(os.status!)) return null;
   const veicular = !!os.is_manutencao_veicular;
+  // 11/12/2026: a OS feita por terceiro no cliente não passa pela Produção nem pelo Laboratório: até o atendimento ser registrado, quem age é o SAC (acompanha o terceiro)
+  if (executadaPorTerceiro(os) && ETAPAS_ANTES_DA_EXECUCAO.includes(os.status!)) return { quem: 'SAC', oque: 'Acompanhar o terceiro e registrar o atendimento já realizado quando ele terminar' };
   switch (os.status) {
     case 'Aberta': return { quem: 'SAC', oque: 'OS sem caminho: decidir se segue, cancela ou cobra' };
     case 'Diagnóstico': return { quem: veicular ? 'Produção' : 'Laboratório', oque: 'Terminar o diagnóstico e o orçamento' };

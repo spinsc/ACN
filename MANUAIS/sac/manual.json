@@ -4,8 +4,9 @@
   "titulo": "Manual do SAC",
   "descricao": "Passo a passo das quatro abas do SAC (Ordens de Serviço, Chamados NFC, Garantia e Cadastros): o que cada botão faz, o que o sistema grava e para onde a OS vai.",
   "ordem": 1,
-  "atualizadoEm": "2026-12-08",
+  "atualizadoEm": "2026-12-11",
   "mudancas": [
+    { "data": "2026-12-11", "texto": "Ficha de garantia: nova seção Material enviado ao cliente, que gera a OP de garantia (valor zero) e a manda ao Almoxarifado, ao frete e ao Fiscal (nota de remessa em garantia), com o selo GARANTIA em todas as filas. A OS feita por terceiro fica com o SAC, fora da fila da Adaptação, até o registro do atendimento. A ficha só encerra com o material entregue e as OS executadas. Sem foto nova." },
     { "data": "2026-12-08", "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova." },
     { "data": "2026-12-07", "texto": "O Calendário de quem tem o SAC passa a mostrar, no dia previsto, a previsão de recebimento do veículo de cada OP. Sem foto nova." },
     { "data": "2026-11-26", "texto": "O sistema deixou de avisar por WhatsApp (nova OS, orçamento, cotação, aprovação, reprovação, aceite da data, envio ao Fiscal, entrega e cancelamento): saíram do manual os trechos \"avisa por WhatsApp\" e a seção \"O que o sistema avisa por WhatsApp\". O registro da OS, o histórico e as menções continuam como antes. Sem foto nova." },
