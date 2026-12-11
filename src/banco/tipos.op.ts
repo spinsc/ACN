@@ -4036,6 +4036,7 @@ export type Database = {
       }
       centro_custo_despesas: {
         Row: {
+          titulo_id: string | null
           empresa: string | null
           categoria_id: string | null
           centro_custo_id: string
@@ -4060,6 +4061,7 @@ export type Database = {
           valor_total_negociado: number | null
         }
         Insert: {
+          titulo_id?: string | null
           empresa?: string | null
           categoria_id?: string | null
           centro_custo_id: string
@@ -4084,6 +4086,7 @@ export type Database = {
           valor_total_negociado?: number | null
         }
         Update: {
+          titulo_id?: string | null
           empresa?: string | null
           categoria_id?: string | null
           centro_custo_id?: string

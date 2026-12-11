@@ -24,6 +24,8 @@ import { bancoFinanceiro as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDoFaturamento } from './FreteValores';
 import { lerPaginado } from './LerPaginado';
+import { itensDasContasAPagar } from './ContasAPagarAvulso';
+import { lerContasAPagarDosCentros } from './ContasAPagarAvulsoDados';
 import Icone from './Icone';
 import { Botao, Selo, Faixa, diaBR, diaISO, type Familia } from './Interface';
 import type { Livre } from './LivreTipos';
@@ -49,11 +51,13 @@ export { lerPaginado };
 
 /** Compras, pagamentos e despesas — o que alimenta a conta. Lança erro se alguma leitura falhar (quem chama avisa). */
 export async function carregarMovimentosCentros() {
-  const [compras, faturamentos, despesas] = await Promise.all([
+  const [compras, faturamentos, despesas, contas] = await Promise.all([
     // vinculo_*: a OP a que a compra está ligada (Etapa 15e, custo por OP)
     lerPaginado(() => supabase.from('pcp_pedidos_compra').select('id,numero_pedido,descricao_material,fornecedor,status_compra,valor_compra,centro_custo_id,data_criacao,vinculo_tipo,vinculo_id,vinculo_descricao').order('id')),
     lerPaginado(() => supabase.from('pcp_pedidos_faturamento').select('id,pedido_id,valor,data_pagamento').order('id')),
-    lerPaginado(() => supabase.from('centro_custo_despesas').select('id,centro_custo_id,valor,descricao,data,parcelado,valor_total_negociado,despesa_pai_id,num_parcelas,categoria_id,competencia,fornecedor,numero_nf').order('id')),
+    lerPaginado(() => supabase.from('centro_custo_despesas').select('id,centro_custo_id,valor,descricao,data,parcelado,valor_total_negociado,despesa_pai_id,num_parcelas,categoria_id,competencia,fornecedor,numero_nf,titulo_id').order('id')),
+    // P3b das contas a pagar (11/12/2026): a conta lançada à mão ou de conta fixa, em aberto, é comprometido do centro (paga, ela já virou despesa)
+    lerContasAPagarDosCentros(),
   ]);
 // V3b do "ver valores no banco" (24/11/2026): o dinheiro do pedido mora em `pcp_pedidos_compra_valores`; quem não pode ver recebe nulo
   const comValor = await anexarValoresDosPedidos(compras, true);
@@ -61,7 +65,7 @@ export async function carregarMovimentosCentros() {
   // V4b (26/11/2026): o valor do pagamento mora em `pcp_pedidos_faturamento_valores`; quem não pode ver recebe nulo
   const fatComValor = await anexarValoresDoFaturamento(faturamentos, true);
   if (fatComValor.erro) throw new Error('Não foi possível ler os valores dos pagamentos: ' + fatComValor.erro);
-  return { compras: comValor.pedidos, faturamentos: fatComValor.faturamentos, despesas };
+  return { compras: comValor.pedidos, faturamentos: fatComValor.faturamentos, despesas, contas };
 }
 
 /** As linhas de orçamento de um ano (todos os centros). */
@@ -114,7 +118,7 @@ export function normalizarComprasDeOp({ compras, faturamentos }: Livre) {
  * Transforma compras, pagamentos e despesas em lançamentos com os três valores já separados
  * (realizado, comprometido, previsto). Compra sem centro_custo_id fica de fora (é o assunto da tela "Compras sem centro", 15c).
  */
-export function normalizarMovimentos({ compras, faturamentos, despesas }: Livre) {
+export function normalizarMovimentos({ compras, faturamentos, despesas, contas }: Livre) {
   const pagoPorPedido = pagoDosPedidos(faturamentos);
   const itens: Livre[] = [];
   for (const p of compras || []) {
@@ -135,9 +139,11 @@ export function normalizarMovimentos({ compras, faturamentos, despesas }: Livre)
       itens.push({ ...base, chave: 'd' + d.id, tipo: 'contrato', status: 'Contrato parcelado', valor: Number(d.valor_total_negociado) || 0, realizado: 0, comprometido: r2(falta) });
     } else {
       const v = Number(d.valor) || 0;
-      itens.push({ ...base, chave: 'd' + d.id, tipo: d.despesa_pai_id ? 'medicao' : 'despesa', status: d.despesa_pai_id ? 'Medição paga' : 'Despesa', valor: v, realizado: r2(v), comprometido: 0 });
+      itens.push({ ...base, chave: 'd' + d.id, tipo: d.despesa_pai_id ? 'medicao' : 'despesa', status: d.despesa_pai_id ? 'Medição paga' : d.titulo_id ? 'Conta paga' : 'Despesa', valor: v, realizado: r2(v), comprometido: 0 });
     }
   }
+  // P3b: as contas a pagar em aberto (no mês da competência); sem a leitura (`contas` ausente), nada é somado
+  for (const it of itensDasContasAPagar(contas || [])) itens.push(it as Livre);
   return itens.filter(i => i.ano && i.mes);
 }
 

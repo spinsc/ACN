@@ -168,7 +168,11 @@
       "financeiro_alcada_ler",
       "financeiro_alcada_gravar",
       "financeiro_previsoes_ler",
-      "financeiro_previsao_dispensar"
+      "financeiro_previsao_dispensar",
+      "financeiro_titulo_avulso_gravar",
+      "financeiro_conta_fixa_gravar",
+      "financeiro_contas_fixas_ler",
+      "centro_custo_contas_a_pagar"
     ],
     "retornos": {
       "renomear_codigo_centro_custo": "{ compras?: number; faturamentos?: number; demandas_setores?: number; demandas_avulsas?: number; ops?: number } | null",
@@ -183,7 +187,11 @@
       "financeiro_alcada_ler": "any",
       "financeiro_alcada_gravar": "any",
       "financeiro_previsoes_ler": "any",
-      "financeiro_previsao_dispensar": "any"
+      "financeiro_previsao_dispensar": "any",
+      "financeiro_titulo_avulso_gravar": "any",
+      "financeiro_conta_fixa_gravar": "any",
+      "financeiro_contas_fixas_ler": "any",
+      "centro_custo_contas_a_pagar": "any"
     },
     "jsonComoAny": true
   },

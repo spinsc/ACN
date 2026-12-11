@@ -23,7 +23,7 @@ import {
   ordenarArvore, idsComDescendentes, sugerirCodigoCentro, siglaDoCodigo, foraDaVigencia, orcamentoDoCentro,
   lerValorBR, dividirAnualIgual, EMPRESAS_CENTRO,
 } from './CentroCustoShared';
-import { ModalLancarDespesa, ModalRecorrencias } from './CentroCustoLancamento';
+import { ModalLancarDespesa } from './CentroCustoLancamento';
 import { ListaConfiguravelModal } from './ListaConfiguravel';
 import { lerCentroObrigatorio, gravarCentroObrigatorio, contarComprasSemCentro, ModalComprasSemCentro } from './CentroCustoUso';
 import { PainelCentroCusto, carregarMovimentosCentros, normalizarMovimentos, calcularCentro, somarPeriodo, faixaDoConsumo } from './CentroCustoPainel';
@@ -61,11 +61,10 @@ export function CentrosCustoManager({ embutido = false, currentUser }: Livre = {
   const [salvandoRegra, setSalvandoRegra] = useState(false);
   const [semCentro, setSemCentro] = useState<number | null>(null);
   const [semCentroAberto, setSemCentroAberto] = useState(false);
-  // Etapa 15d: categorias de despesa (lista configurável) e as despesas recorrentes
+  // Etapa 15d: categorias de despesa (lista configurável); a despesa recorrente virou conta fixa nas Contas a pagar (P3b, 11/12/2026)
   const [categoriasAberto, setCategoriasAberto] = useState(false);
   const [categorias, setCategorias] = useState<Livre[]>([]);
   const [usosCategorias, setUsosCategorias] = useState<Record<string, number>>({});
-  const [recorrenciasAberto, setRecorrenciasAberto] = useState(false);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -148,7 +147,6 @@ export function CentrosCustoManager({ embutido = false, currentUser }: Livre = {
       <Botao pequeno icone={mdiShapeOutline} onClick={() => setTiposAberto(true)}>Tipos de centro</Botao>
       <MenuAcoes rotulo="Despesas" itens={[
         { rotulo: 'Categorias de despesa', onClick: abrirCategorias },
-        { rotulo: 'Despesas recorrentes (e lançar as do mês)', onClick: () => setRecorrenciasAberto(true) },
       ]} />
       <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => setFicha({ centro: null })}>Novo centro de custo</Botao>
     </>
@@ -271,7 +269,6 @@ export function CentrosCustoManager({ embutido = false, currentUser }: Livre = {
       {modalDespesa && <ModalLancarDespesa centro={modalDespesa} currentUser={currentUser} onClose={() => setModalDespesa(null)} onSalvo={carregar} />}
       {categoriasAberto && <ListaConfiguravelModal tabela="centro_custo_categorias" entidade="centro_custo_categorias" itens={categorias} usosPorId={usosCategorias} textos={TEXTOS_CATEGORIA}
         currentUser={currentUser} onClose={() => setCategoriasAberto(false)} onMudou={carregar} />}
-      {recorrenciasAberto && <ModalRecorrencias currentUser={currentUser} onClose={() => setRecorrenciasAberto(false)} onMudou={carregar} />}
     </>
   );
 

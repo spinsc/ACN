@@ -13,6 +13,7 @@ import { labelHierarquico, ModalLancarMedicao,
 import { CentrosCustoManager } from './CentroCustoFicha';
 import { ModalComprasSemCentro, FAMILIA_COMPRA } from './CentroCustoUso';
 import { PainelCentroCusto, carregarOrcamentoDoAno, normalizarMovimentos, avaliarAlertasDeConsumo } from './CentroCustoPainel';
+import { lerContasAPagarDosCentros } from './ContasAPagarAvulsoDados';
 import { logChange, useUnreadMap, useMarkAsRead } from './AuditSystem';
 import ConciliacaoBancaria from './ConciliacaoBancaria';
 import FinanceiroKanban from './FinanceiroKanban';
@@ -214,6 +215,9 @@ function ModalComprasCentro({ centro, compras, todasDespesas, onClose, currentUs
                           })()
                         ) : p.despesa_pai_id ? (
                           <Selo familia="neutro" ponto={false}>Medição</Selo>
+                        ) : p.titulo_id ? (
+                          // P3b das contas a pagar (11/12/2026): a despesa nasceu da baixa de uma conta a pagar; corrige-se pela conta (estorno), não aqui
+                          <Selo familia="neutro" ponto={false} title="Nasceu da baixa de uma conta a pagar (Financeiro › Contas a pagar)">Conta paga</Selo>
                         ) : (
                           <Selo familia="atencao" ponto={false}>Despesa avulsa</Selo>
                         )}
@@ -230,9 +234,10 @@ function ModalComprasCentro({ centro, compras, todasDespesas, onClose, currentUs
                           )}
                           {/* corrigir valor, descrição, data ou centro errado —
                               só Admin e gerente, e tudo vai para a auditoria */}
-                          {podeEditarLancamento(currentUser) && (
+                          {podeEditarLancamento(currentUser) && !p.titulo_id && (
                             <Botao pequeno icone={mdiPencilOutline} onClick={() => setModalEditar(p)} title="Editar ou excluir este lançamento">Editar</Botao>
                           )}
+                          {p.titulo_id && <span className="acn-fraco" title="Para corrigir, estorne a baixa da conta em Contas a pagar">pela conta a pagar</span>}
                         </div>
                       </td>
                     </tr>
@@ -516,7 +521,8 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
       if ((cData || []).some((c: Livre) => c.ativo && c.responsavel_email)) {
         const orcLinhas = await carregarOrcamentoDoAno(hoje.getFullYear());
         // 26/11/2026: o aviso lia `pData`/`fData` (sem o dinheiro, que saiu das colunas antigas na V3d) e subestimava o consumo do orçamento; lê as listas com os valores recolocados
-        const itens = normalizarMovimentos({ compras: comValor.pedidos, faturamentos: fatComValor.faturamentos, despesas: dData || [] });
+        const contas = await lerContasAPagarDosCentros();   // P3b: a conta a pagar em aberto é comprometido do centro
+        const itens = normalizarMovimentos({ compras: comValor.pedidos, faturamentos: fatComValor.faturamentos, despesas: dData || [], contas });
         await avaliarAlertasDeConsumo({ centros: cData || [], itens, orcLinhas, ano: hoje.getFullYear(), mes: hoje.getMonth() + 1 });
       }
     } catch (e) { console.warn('Aviso de consumo do orçamento não avaliado:', e); }

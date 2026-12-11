@@ -152,6 +152,7 @@ export type Database = {
       }
       centro_custo_despesas: {
         Row: {
+          titulo_id: string | null
           empresa: string | null
           categoria_id: string | null
           centro_custo_id: string
@@ -176,6 +177,7 @@ export type Database = {
           valor_total_negociado: number | null
         }
         Insert: {
+          titulo_id?: string | null
           empresa?: string | null
           categoria_id?: string | null
           centro_custo_id: string
@@ -200,6 +202,7 @@ export type Database = {
           valor_total_negociado?: number | null
         }
         Update: {
+          titulo_id?: string | null
           empresa?: string | null
           categoria_id?: string | null
           centro_custo_id?: string
@@ -2557,6 +2560,22 @@ export type Database = {
       }
       financeiro_previsao_dispensar: {
         Args: { p: Json }
+        Returns: any
+      }
+      financeiro_titulo_avulso_gravar: {
+        Args: { p: Json }
+        Returns: any
+      }
+      financeiro_conta_fixa_gravar: {
+        Args: { p: Json }
+        Returns: any
+      }
+      financeiro_contas_fixas_ler: {
+        Args: Record<PropertyKey, never>
+        Returns: any
+      }
+      centro_custo_contas_a_pagar: {
+        Args: Record<PropertyKey, never>
         Returns: any
       }
       aplicar_centro_em_compras: {

@@ -31,11 +31,11 @@ const defeitos = [
   ['o mês não conta a semana', "if (p === 'semana') { somar(r.semana, t); somar(r.mes, t); }", "if (p === 'semana') { somar(r.semana, t); }"],
   ['antes do início entra no total', "    if (p === 'antes') { r.antes += 1; continue; }\n", "    if (p === 'antes') { r.antes += 1; }\n"],
   ['cancelado entra no total', "    if (p === 'cancelado') { r.cancelados += 1; continue; }\n", "    if (p === 'cancelado') { r.cancelados += 1; }\n"],
-  ['a confirmar não é contado', '    if (t.vencimento_a_confirmar) r.confirmar += 1;\n', ''],
+  ['a confirmar não é contado', '    if (t.vencimento_a_confirmar || t.valor_a_confirmar) r.confirmar += 1;\n', ''],
   // ── filtro e ordem ──
   ['"Em aberto" mostra o antes do início', "const vivo = p !== 'cancelado' && p !== 'pago' && p !== 'antes';", "const vivo = p !== 'cancelado' && p !== 'pago';"],
   ['"Próximos 30 dias" sem a semana', "case 'mes': return p === 'semana' || p === 'mes';", "case 'mes': return p === 'mes';"],
-  ['"A confirmar" traz o antes do início', "case 'confirmar': return vivo && t.vencimento_a_confirmar;", "case 'confirmar': return t.vencimento_a_confirmar;"],
+  ['"A confirmar" traz o antes do início', "case 'confirmar': return vivo && (t.vencimento_a_confirmar || t.valor_a_confirmar);", "case 'confirmar': return t.vencimento_a_confirmar || t.valor_a_confirmar;"],
   ['a busca não tira o acento', ".normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')", ''],
   ['a busca não acha o CNPJ', "(t.credor_doc || '').includes(digitos) || ", ''],
   ['a busca não acha o pedido', ", ...t.pedidos.map(p => p.numero || '')", ''],

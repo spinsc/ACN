@@ -36,3 +36,18 @@ html body button.acn-cap-link:not(#acn):disabled { color: var(--acn-ink); text-d
 .acn-prev-parcelas { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; font-size: 13px; }
 .acn-prev-selos { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .acn-prev-tabela .acn-fpro-desc { min-width: 200px; }
+
+/* P3b (11/12/2026): a conta sem nota (rateio entre centros, parcelas) e as contas fixas */
+.acn-cap-rateio { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.acn-cap-rateio li { display: grid; grid-template-columns: minmax(0, 1fr) 84px auto minmax(70px, auto) auto; align-items: center; gap: 8px; }
+.acn-cap-rateio li > select.acn-input { width: 100%; min-width: 0; box-sizing: border-box; height: 32px; }
+.acn-cap-rateio .acn-cap-pct { width: 100%; min-width: 0; box-sizing: border-box; text-align: right; }
+.acn-cap-rateio-lido { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.acn-cap-parcelas-previstas { list-style: none; margin: 0; padding: 8px 12px; display: grid; gap: 2px; font-size: 13px; border-radius: 8px; background: var(--acn-surface-2, var(--acn-brand-soft)); }
+.acn-cap-anexo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; overflow-wrap: anywhere; }
+.acn-cap-fixas td { vertical-align: top; }
+@media (max-width: 560px) {
+  /* no celular, o centro ocupa a linha e o percentual e o valor vão embaixo */
+  .acn-cap-rateio li { grid-template-columns: 84px auto minmax(0, 1fr) auto; }
+  .acn-cap-rateio li > select.acn-input { grid-column: 1 / -1; }
+}

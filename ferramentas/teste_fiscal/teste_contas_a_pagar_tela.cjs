@@ -71,6 +71,34 @@ const PREV = [
 let modoPrev = 'ok';        // 'ok' | 'erro'
 let modoDispensa = 'ok';    // 'ok' | 'ja' (outra pessoa já dispensou)
 
+// ── P3b: a conta sem nota, a conta fixa e o que o formulário lê (tudo inventado) ──
+const CENTROS = [
+  { id: 'cc-adm', codigo: '1.01', nome: 'ADMINISTRATIVO INVENTADO', parent_id: null, ativo: true, recebe_lancamento: true, vigencia_inicio: null, vigencia_fim: null, empresa: null },
+  { id: 'cc-prod', codigo: '1.02', nome: 'PRODUCAO INVENTADA', parent_id: null, ativo: true, recebe_lancamento: true, vigencia_inicio: null, vigencia_fim: null, empresa: null },
+  { id: 'cc-grupo', codigo: '2', nome: 'GRUPO INVENTADO', parent_id: null, ativo: true, recebe_lancamento: false, vigencia_inicio: null, vigencia_fim: null, empresa: null },
+];
+const CATEGORIAS = [{ id: 'cat-alug', nome: 'Aluguel inventado', ativo: true }];
+const FORNECEDORES = [{ id: 'fo1', nome: 'IMOBILIARIA INVENTADA', nome_norm: 'imobiliaria inventada', razao_social: null, cnpj_cpf: '11222333000181', contato_nome: null, telefone: null, email: null,
+  cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null, condicao_pagamento: null, categorias: [], observacao: null, ativo: true }];
+const semNota = { parcela_n: 0, parcela_numero: null, parcelas_total: null, nota_numero: null, nota_serie: null, emissao_dia: null, tipo_nota: null };
+const AVULSOS = [
+  tit({ ...semNota, numero: 'TP-90501', origem: 'avulso', chave: 'avulso:x1', credor_nome: 'IMOBILIARIA INVENTADA', credor_doc: '11222333000181', vencimento: '2026-12-28', vencimento_original: '2026-12-28',
+    valor: 3500, descricao: 'Aluguel do galpão inventado', categoria_id: 'cat-alug', categoria: 'Aluguel inventado', competencia: '2026-12-01',
+    rateio: [{ centro_custo_id: 'cc-adm', percentual: 60, codigo: '1.01', nome: 'ADMINISTRATIVO INVENTADO' }, { centro_custo_id: 'cc-prod', percentual: 40, codigo: '1.02', nome: 'PRODUCAO INVENTADA' }],
+    referente_tipo: 'op', referente_id: 'A9999.2612', referente_descricao: 'OP A9999.2612', conta_fixa_id: null, conta_fixa_numero: null, valor_a_confirmar: false,
+    anexo: 'privado:contas-a-pagar/avulsos/x/boleto.pdf', anexo_nome: 'boleto.pdf', criado_por: 'Pessoa do Financeiro' }),
+  tit({ ...semNota, numero: 'TP-90502', origem: 'conta_fixa', chave: 'fixa:f1:2026-12', empresa: 'DETECH', credor_nome: 'ENERGIA INVENTADA', credor_doc: null, vencimento: '2026-12-20', vencimento_original: '2026-12-20',
+    valor: 612.4, descricao: 'Energia inventada — 12/2026', categoria_id: null, categoria: null, competencia: '2026-12-01',
+    rateio: [{ centro_custo_id: 'cc-prod', percentual: 100, codigo: '1.02', nome: 'PRODUCAO INVENTADA' }], referente_tipo: null, referente_id: null, referente_descricao: null,
+    conta_fixa_id: 'f1', conta_fixa_numero: 'CF-001', valor_a_confirmar: true, anexo: null, anexo_nome: null, criado_por: null }),
+];
+const FIXAS = { hoje: HOJE, contas: [{ id: 'f1', numero: 'CF-001', descricao: 'Energia inventada', empresa: 'DETECH', credor_nome: 'ENERGIA INVENTADA', credor_doc: null, fornecedor_id: null, valor: 500,
+  valor_muda: true, dia_vencimento: 20, inicio: '2026-12-01', fim: null, categoria_id: null, categoria: null, ativo: true, referente_tipo: null, referente_id: null, referente_descricao: null,
+  rateio: [{ centro_custo_id: 'cc-prod', percentual: 100, codigo: '1.02', nome: 'PRODUCAO INVENTADA' }],
+  ultimo: { numero: 'TP-90502', competencia: '2026-12-01', situacao: 'aberto', valor: 612.4, valor_a_confirmar: true }, titulos: 1, criado_em: '2026-12-11T09:00:00Z',
+  criado_por: 'Pessoa do Financeiro', atualizado_em: '2026-12-11T09:00:00.5+00:00', historico: [] }] };
+let modoConta = 'ok';       // 'ok' | 'mudou'
+
 let modoLeitura = 'ok';     // 'ok' | 'erro'
 let modoGravacao = 'ok';    // 'ok' | 'mudou'
 const simular = (url, r) => {
@@ -80,10 +108,14 @@ const simular = (url, r) => {
     const corpo = JSON.parse(r.postData() || '{}');
     const lista = [...TITULOS, ...extras];
     const eu = poder ? { eu: poder } : {};
-    if (corpo.p_ids && corpo.p_ids.length) return certo({ hoje: HOJE, inicio: '2026-12-01', ...eu, titulos: lista.filter(t => corpo.p_ids.includes(t.id)).map(t => ({ ...t, historico: HISTORICO, nota: { emitente_nome: t.credor_nome, natureza: 'VENDA DE MERCADORIA', emissao_dia: t.emissao_dia, so_pdf: false, valor_nf: t.valor } })) });
+    if (corpo.p_ids && corpo.p_ids.length) return certo({ hoje: HOJE, inicio: '2026-12-01', ...eu, titulos: lista.filter(t => corpo.p_ids.includes(t.id)).map(t => ({ ...t, historico: HISTORICO, nota: /^(avulso|conta_fixa)$/.test(t.origem) ? null : { emitente_nome: t.credor_nome, natureza: 'VENDA DE MERCADORIA', emissao_dia: t.emissao_dia, so_pdf: false, valor_nf: t.valor } })) });
     return certo({ hoje: HOJE, inicio: '2026-12-01', ...eu, titulos: lista });
   }
   if (/\/rest\/v1\/contas_bancarias/.test(url)) return certo(CONTAS);
+  if (/\/rest\/v1\/centros_custo(\?|$)/.test(url)) return certo(CENTROS);
+  if (/\/rest\/v1\/centro_custo_categorias/.test(url)) return certo(CATEGORIAS);
+  if (/\/rest\/v1\/compras_fornecedores/.test(url)) return certo(FORNECEDORES);
+  if (/rpc\/financeiro_contas_fixas_ler/.test(url)) return certo(FIXAS);
   if (/rpc\/financeiro_alcada_ler/.test(url)) return certo({ pode_mudar: !!(poder && poder.admin), historico: [{ id: 1, valor_limite: 5000, perfis: ['Gerente administrativo'], motivo: 'Decisão inventada para o teste', definida_em: '2026-12-10T12:00:00Z', definida_por: 'Pessoa Inventada' }] });
   if (/rpc\/financeiro_previsoes_ler/.test(url)) return modoPrev === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : certo({ pode: true, hoje: HOJE, inicio: '2026-12-01', previsoes: PREV });
   if (/rpc\/compras_notas_candidatas/.test(url)) return certo({ entrega: { numero_pedido: 'PC-00301', fornecedor: 'GAMA PARAFUSOS INVENTADA', nf_digitada: null, nf_numero: null, valor_pedido: 900 }, tolerancia_pct: 2,
@@ -115,6 +147,12 @@ const gravar = (url, metodo, corpo) => {
     return { status: 200, body: { ok: true, id: 'dd-novo' } };
   }
   if (/rpc\/compras_nota_ligar/.test(url)) return { status: 200, body: { ok: true, avisos: [], situacao: 'dentro', diferenca_pct: 0, tolerancia_pct: 2 } };
+  if (/rpc\/financeiro_titulo_avulso_gravar/.test(url)) {
+    const p = JSON.parse(corpo).p;
+    if (p.acao === 'editar' && modoConta === 'mudou') return { status: 400, body: { message: 'Este título mudou depois que você o abriu (outra pessoa, ou o sistema). Leia de novo e confira.', code: 'CP004' } };
+    return { status: 200, body: { ok: true, ids: ['n1'], numeros: p.acao === 'lancar' ? Array.from({ length: p.parcelas || 1 }, (_, i) => 'TP-9060' + (i + 1)) : ['TP-90501'] } };
+  }
+  if (/rpc\/financeiro_conta_fixa_gravar/.test(url)) { const p = JSON.parse(corpo).p; return { status: 200, body: { ok: true, id: p.id || 'f2', numero: p.id ? 'CF-001' : 'CF-002', gerados: p.acao === 'criar' ? 1 : 0 } }; }
   if (/rpc\/financeiro_titulos_refazer/.test(url)) return { status: 200, body: { notas: 208, criados: 0, cancelados: 0, reabertos: 0 } };
   return null;
 };
@@ -532,6 +570,135 @@ const abrirAba = async (page, consulta = '') => {
       await foto(page, 's27-previsao-' + largura);
     }
     await page.setViewport({ width: 1500, height: 900 });
+
+    { // P3b: um bloco, para os nomes das cenas não chocarem com os de cima
+    // ═══ S28: a conta sem nota e a conta fixa na lista e na janela do título ═══
+    poder = GER; extras = AVULSOS;
+    await abrirAba(page);
+    const linhaT = (n) => page.evaluate((x) => (document.querySelector(`tr[data-titulo="${x}"]`)?.innerText || '').replace(/\s+/g, ' '), n);
+    let l = await linhaT('TP-90501');
+    confere('S28: a conta lançada à mão aparece com a descrição, o selo "Sem nota", a parcela e a categoria', /Aluguel do galpão inventado/.test(l) && /Sem nota/.test(l) && /conta lançada à mão/.test(l) && /Aluguel inventado/.test(l), l);
+    l = await linhaT('TP-90502');
+    confere('S28: a conta fixa aparece com o selo "Conta fixa" e o vermelho "Valor a confirmar"', /Conta fixa/.test(l) && /Valor a confirmar/.test(l) && /conta fixa CF-001/.test(l), l);
+    confere('S28: o "a confirmar" conta também o valor a confirmar (2)', /A confirmar\s*2/.test(await kpi(page, 'confirmar')), await kpi(page, 'confirmar'));
+    await abrirTitulo(page, 'TP-90501'); await page.waitForSelector('[data-quadro-da-conta]'); await espera(600);
+    let j = await janela(page);
+    confere('S28: a janela mostra a conta, a competência, o rateio, o referente, o boleto e quem lançou', /Aluguel do galpão inventado/.test(j) && /12\/2026/.test(j) && /1\.01 — ADMINISTRATIVO INVENTADO · 60%/.test(j)
+      && /1\.02 — PRODUCAO INVENTADA · 40%/.test(j) && /OP A9999\.2612/.test(j) && /boleto\.pdf/.test(j) && /Lançada à mão por Pessoa do Financeiro/.test(j), j.slice(0, 700));
+    confere('S28: a conta sem nota não mostra nota, natureza nem pedido de compra', !(await page.$('[data-pedido-do-titulo]')) && !/Natureza da operação/.test(j) && !/NF —/.test(j));
+    confere('S28: a conta tem "Editar a conta" e não "Mudar o vencimento" nem "Dividir"', await existeBotao(page, 'Editar a conta') && !(await existeBotao(page, 'Mudar o vencimento')) && !(await existeBotao(page, 'Dividir em parcelas')));
+    await fecharJanelas(page);
+    await abrirTitulo(page, 'TP-90502'); await page.waitForSelector('[data-quadro-da-conta]'); await espera(600);
+    j = await janela(page);
+    confere('S28: a conta fixa que muda diz de onde veio e pede para confirmar o valor', /Conta fixa CF-001/.test(j) && /Valor a confirmar/.test(j) && await existeBotao(page, 'Confirmar o valor'), j.slice(0, 600));
+    confere('S28: sem confirmar o valor não se programa, e a tela diz por quê', !(await existeBotao(page, 'Programar o pagamento')) && /Confirme o valor da conta antes de programar/.test(j));
+    await foto(page, 's28-conta-fixa');
+    // confirmar o valor: não pede motivo
+    let antes = gravacoes.length;
+    await botaoNaJanela(page, 'Confirmar o valor'); await page.waitForSelector('#cav-valor'); await espera(500);
+    await escrever(page, '#cav-valor', '648,90');   // o campo é em reais: a vírgula separa os centavos
+    confere('S28: confirmar o valor não pede motivo', !(await page.$('#cav-motivo')));
+    await botaoNaJanela(page, 'Confirmar o valor'); await espera(1500);
+    let g = gravadas(gravacoes, antes, 'financeiro_titulo_avulso_gravar');
+    confere('S28: o valor confirmado vai pela porta da conta (editar, com o carimbo, sem motivo)', g.length === 1 && g[0].p.acao === 'editar' && g[0].p.id === AVULSOS[1].id && /^648\.90?$/.test(g[0].p.valor)
+      && g[0].p.atualizado_em === AVULSOS[1].atualizado_em && g[0].p.motivo === '' && g[0].p.empresa === 'DETECH' && g[0].p.rateio[0].centro_custo_id === 'cc-prod', JSON.stringify(g));
+    confere('S28: diz o que fez', /Valor de TP-90502 confirmado: R\$\s*648,90/.test(await texto(page)), (await texto(page)).slice(0, 300));
+
+    // ═══ S29: lançar uma conta em três parcelas, dividida entre dois centros ═══
+    await abrirAba(page);
+    antes = gravacoes.length;
+    await chip(page, 'Lançar conta a pagar'); await page.waitForSelector('#cav-desc'); await espera(800);
+    await botaoNaJanela(page, 'Lançar a conta'); await espera(400);
+    confere('S29: sem a empresa não grava e diz o porquê', gravadas(gravacoes, antes, 'financeiro_titulo_avulso_gravar').length === 0 && /Escolha a empresa que paga a conta/.test(await janela(page)));
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-emp-escolha button')].find(x => x.innerText.trim() === 'ACN'); b && b.click(); });
+    await escrever(page, '#cav-credor', 'IMOBILIARIA INVENTADA'); await espera(200);
+    confere('S29: escolher o fornecedor do cadastro traz o CNPJ', (await page.$eval('#cav-doc', e => e.value)) === '11222333000181', await page.$eval('#cav-doc', e => e.value));
+    await escrever(page, '#cav-desc', 'IPTU inventado'); await escrever(page, '#cav-valor', '100');
+    await porData(page, '#cav-venc', '2027-01-31'); await espera(200);
+    confere('S29: a competência acompanha o mês do vencimento', (await page.$eval('#cav-comp', e => e.value)) === '2027-01', await page.$eval('#cav-comp', e => e.value));
+    await escrever(page, '#cav-parc', '3'); await espera(300);
+    const prevParc = await page.evaluate(() => document.querySelector('[data-parcelas-da-conta]')?.innerText.replace(/\s+/g, ' ') || '');
+    confere('S29: a prévia das parcelas: 31/01, 28/02 e 31/03, com o centavo na última', /1\/3 · vence 31\/01\/2027 · competência 01\/2027 · R\$\s*33,33/.test(prevParc) && /2\/3 · vence 28\/02\/2027/.test(prevParc) && /3\/3 · vence 31\/03\/2027 · competência 03\/2027 · R\$\s*33,34/.test(prevParc), prevParc);
+    confere('S29: o centro que só agrupa não se escolhe (nem aparece, sem filhos)', await page.evaluate(() => { const o = [...document.querySelectorAll('#cav-centro-0 option')]; return o.some(x => /ADMINISTRATIVO INVENTADO/.test(x.textContent)) && !o.some(x => /GRUPO INVENTADO/.test(x.textContent) && !x.disabled); }));
+    await page.select('#cav-centro-0', 'cc-adm');
+    await chip(page, 'Dividir entre centros'); await espera(300);
+    await page.select('#cav-centro-1', 'cc-prod');
+    await escrever(page, '[aria-label="Percentual 1"]', '60'); await escrever(page, '[aria-label="Percentual 2"]', '30'); await espera(200);
+    await botaoNaJanela(page, 'Lançar 3 parcelas'); await espera(400);
+    confere('S29: percentuais que não somam 100 não gravam', gravadas(gravacoes, antes, 'financeiro_titulo_avulso_gravar').length === 0 && /somam 90%/.test(await janela(page)));
+    await escrever(page, '[aria-label="Percentual 2"]', '40'); await espera(200);
+    await foto(page, 's29-lancar');
+    await botaoNaJanela(page, 'Lançar 3 parcelas'); await espera(1500);
+    g = gravadas(gravacoes, antes, 'financeiro_titulo_avulso_gravar');
+    confere('S29: lança pela porta da conta: empresa, credor, CNPJ só dígitos, valor, 1º vencimento, competência no dia 1, 3 parcelas e o rateio 60/40', g.length === 1 && g[0].p.acao === 'lancar' && g[0].p.empresa === 'ACN'
+      && g[0].p.credor_doc === '11222333000181' && g[0].p.fornecedor_id === 'fo1' && g[0].p.valor === '100' && g[0].p.vencimento === '2027-01-31' && g[0].p.competencia === '2027-01-01' && g[0].p.parcelas === 3
+      && JSON.stringify(g[0].p.rateio) === JSON.stringify([{ centro_custo_id: 'cc-adm', percentual: 60 }, { centro_custo_id: 'cc-prod', percentual: 40 }]), JSON.stringify(g));
+    confere('S29: diz os números das parcelas', /Conta lançada em 3 parcelas: TP-90601, TP-90602, TP-90603/.test(await texto(page)), (await texto(page)).slice(0, 300));
+
+    // ═══ S30: editar a conta: mudar o valor pede motivo; a tela velha pede ler de novo ═══
+    await abrirAba(page);
+    await abrirTitulo(page, 'TP-90501'); await page.waitForSelector('[data-quadro-da-conta]'); await espera(500);
+    await botaoNaJanela(page, 'Editar a conta'); await page.waitForSelector('#cav-valor'); await espera(800);
+    confere('S30: a edição vem preenchida com a conta (dois centros, 60 e 40)', (await page.$eval('#cav-desc', e => e.value)) === 'Aluguel do galpão inventado' && (await page.$eval('[aria-label="Percentual 1"]', e => e.value)) === '60');
+    antes = gravacoes.length;
+    await escrever(page, '#cav-valor', '3700'); await espera(300);
+    confere('S30: mudar um valor já certo abre o campo do motivo', !!(await page.$('#cav-motivo')));
+    await botaoNaJanela(page, 'Gravar'); await espera(400);
+    confere('S30: sem o motivo não grava', gravadas(gravacoes, antes, 'financeiro_titulo_avulso_gravar').length === 0 && /motivo de mudar um valor/.test(await janela(page)));
+    await escrever(page, '#cav-motivo', 'reajuste do contrato inventado');
+    modoConta = 'mudou';
+    await botaoNaJanela(page, 'Gravar'); await espera(1200);
+    g = gravadas(gravacoes, antes, 'financeiro_titulo_avulso_gravar');
+    confere('S30: grava o id, o carimbo, o valor novo e o motivo, e mantém o boleto', g.length === 1 && g[0].p.acao === 'editar' && g[0].p.valor === '3700' && g[0].p.motivo === 'reajuste do contrato inventado'
+      && g[0].p.anexo === 'privado:contas-a-pagar/avulsos/x/boleto.pdf' && g[0].p.parcelas === undefined, JSON.stringify(g));
+    confere('S30: a recusa por tela velha aparece em vermelho com "Fechar e ler de novo"', /mudou depois que você o abriu/.test(await janela(page)) && await existeBotao(page, 'Fechar e ler de novo'));
+    modoConta = 'ok';
+    await fecharJanelas(page);
+
+    // ═══ S31: as contas fixas ═══
+    await abrirAba(page);
+    await chip(page, 'Contas fixas'); await page.waitForSelector('[data-conta-fixa="CF-001"]'); await espera(500);
+    j = await janela(page);
+    confere('S31: a lista mostra a conta fixa, o dia, que muda todo mês, o centro e o último título', /CF-001/.test(j) && /todo dia 20/.test(j) && /muda todo mês/.test(j) && /1\.02 — PRODUCAO INVENTADA/.test(j) && /TP-90502/.test(j) && /valor a confirmar/.test(j), j.slice(0, 600));
+    await foto(page, 's31-contas-fixas');
+    antes = gravacoes.length;
+    await botaoNaJanela(page, 'Nova conta fixa'); await page.waitForSelector('#cfx-desc'); await espera(800);
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-emp-escolha button')].find(x => x.innerText.trim() === 'ACN'); b && b.click(); });
+    await escrever(page, '#cfx-desc', 'Internet inventada'); await escrever(page, '#cfx-credor', 'PROVEDOR INVENTADO'); await escrever(page, '#cfx-valor', '199,90');
+    await escrever(page, '#cfx-dia', '31'); await espera(200);
+    confere('S31: o primeiro mês é sugerido pelo dia (31 ainda vem em dezembro)', (await page.$eval('#cfx-ini', e => e.value)) === '2026-12', await page.$eval('#cfx-ini', e => e.value));
+    await page.select('#cfx-centro-0', 'cc-adm');
+    await botaoNaJanela(page, 'Criar a conta fixa'); await espera(1500);
+    g = gravadas(gravacoes, antes, 'financeiro_conta_fixa_gravar');
+    confere('S31: cria pela porta da conta fixa: dia, primeiro mês no dia 1, valor e o centro', g.length === 1 && g[0].p.acao === 'criar' && g[0].p.dia_vencimento === 31 && g[0].p.inicio === '2026-12-01'
+      && g[0].p.valor === '199.9' && g[0].p.valor_muda === false && JSON.stringify(g[0].p.rateio) === JSON.stringify([{ centro_custo_id: 'cc-adm', percentual: 100 }]), JSON.stringify(g));
+    confere('S31: diz que criou e que o título deste mês nasceu', /Conta fixa CF-002 criada\. O título deste mês nasceu/.test(await janela(page)), (await janela(page)).slice(0, 300));
+    antes = gravacoes.length;
+    await page.evaluate(() => { const tr = document.querySelector('[data-conta-fixa="CF-001"]'); const b = tr && [...tr.querySelectorAll('button')].find(x => /Desativar/.test(x.innerText)); b && b.click(); });
+    await responderPergunta(page, 'abc');
+    await espera(400);
+    confere('S31: desativar com motivo curto não grava', gravadas(gravacoes, antes, 'financeiro_conta_fixa_gravar').length === 0 && /motivo de desativar/.test(await janela(page)));
+    await page.evaluate(() => { const tr = document.querySelector('[data-conta-fixa="CF-001"]'); const b = tr && [...tr.querySelectorAll('button')].find(x => /Desativar/.test(x.innerText)); b && b.click(); });
+    await responderPergunta(page, 'trocamos de fornecedor inventado');
+    await espera(1200);
+    g = gravadas(gravacoes, antes, 'financeiro_conta_fixa_gravar');
+    confere('S31: desativar grava o id, o carimbo e o motivo', g.length === 1 && g[0].p.acao === 'desativar' && g[0].p.id === 'f1' && g[0].p.atualizado_em === FIXAS.contas[0].atualizado_em && g[0].p.motivo === 'trocamos de fornecedor inventado', JSON.stringify(g));
+    await fecharJanelas(page);
+
+    // ═══ S32: telas estreitas com a janela de lançar ═══
+    for (const [largura, altura] of [[1280, 900], [820, 1100], [390, 800]]) {
+      await page.setViewport({ width: largura, height: altura, isMobile: largura < 500, hasTouch: largura < 900 });
+      await abrirAba(page);
+      await chip(page, 'Lançar conta a pagar'); await page.waitForSelector('#cav-desc'); await espera(600);
+      await chip(page, 'Dividir entre centros').catch(() => {}); await espera(300);
+      const fora = await page.evaluate(() => { const caixas = [...document.querySelectorAll('.acn-fcad-box, .acn-fcad-box-p')]; return caixas.flatMap(cx => { const c = cx.getBoundingClientRect(); return [...cx.querySelectorAll('button, input, select')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > c.right + 1 || r.left < c.left - 1); }).map(e => (e.id || e.getAttribute('aria-label') || e.innerText || '').slice(0, 30)); }); });
+      confere(`S32: ${largura} px: nada da janela de lançar passa da borda`, fora.length === 0 && await semRolagemLateral(page), JSON.stringify(fora));
+      await foto(page, 's32-lancar-' + largura);
+      await fecharJanelas(page);
+    }
+    await page.setViewport({ width: 1500, height: 900 });
+    extras = []; poder = null;
+    }
 
     // ═══ S11: telas estreitas ═══
     for (const [largura, altura] of [[1280, 900], [820, 1100], [390, 800]]) {
