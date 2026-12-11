@@ -10,7 +10,9 @@ import {
   DIAS_DA_SEMANA, janelaDaAgenda, andarNaAgenda, rotuloDaJanela, diaDeOutroMes, visitasDaAgenda, visitasDaJanela, linhasDaAgenda, visitasPorDia, resumoDaAgenda, choquesDaJanela,
   nomeDoTipoDaVisita, nomeDoPrestadorDaVisita, textoDoPeriodoDaVisita, detalheDaVisita, veiculoEPecasDaVisita,
 } from './TerceirosAgenda';
-import type { PeriodoDaAgenda, AgrupamentoDaAgenda } from './TerceirosAgenda';
+import type { PeriodoDaAgenda, AgrupamentoDaAgenda, VisitaDaAgenda } from './TerceirosAgenda';
+
+type MapasDaAgenda = { tipos: Map<string, TipoDeServico>; prestadores: Map<string, PrestadorDeTerceiros>; choques: Map<string, string[]> };
 import type { Livre } from './LivreTipos';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
 import type { TipoDeServico } from './TerceirosModelo';
@@ -31,7 +33,7 @@ function guardarEscolha(periodo: PeriodoDaAgenda, agrupar: AgrupamentoDaAgenda) 
 }
 
 /** Uma visita: o período, o nome (o do que NÃO é a linha: na semana por prestador, o tipo), os carros e os alertas. Clicar abre o serviço, ou os carros do grupo. */
-function VisitaNaAgenda({ v, principal, mapas, hoje, verValor, aoAbrir, aoAbrirGrupo }: { v?: any; principal?: string; mapas?: any; hoje: string; verValor?: any; aoAbrir?: any; aoAbrirGrupo?: any }) {
+function VisitaNaAgenda({ v, principal, mapas, hoje, verValor, aoAbrir, aoAbrirGrupo }: { v: VisitaDaAgenda; principal?: string; mapas: MapasDaAgenda; hoje: string; verValor?: boolean; aoAbrir: (s: ServicoDeTerceiro) => void; aoAbrirGrupo: (g: { servicos: ServicoDeTerceiro[]; base: ServicoDeTerceiro }) => void }) {
   const abrir = () => (v.carros > 1 ? aoAbrirGrupo({ servicos: v.servicos, base: v.base }) : aoAbrir(v.servicos[0]));
   const selos = v.servicos.flatMap((s: ServicoDeTerceiro) => selosDoServico(s, hoje, mapas.tipos.get(s.tipo_id), mapas.choques, verValor)).filter((s: Livre) => s.id === 'choque' || s.id === 'atrasado');
   const choque = selos.find((s: Livre) => s.id === 'choque');
@@ -52,7 +54,7 @@ function VisitaNaAgenda({ v, principal, mapas, hoje, verValor, aoAbrir, aoAbrirG
   );
 }
 
-export function AgendaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, verValor, ver, aoAbrir, aoAbrirGrupo }: { servicos: ServicoDeTerceiro[]; mapaTipos: Map<string, TipoDeServico>; mapaPrestadores: Map<string, PrestadorDeTerceiros>; choques: Map<string, string[]>; hoje: string; verValor?: unknown; ver?: unknown; aoAbrir?: unknown; aoAbrirGrupo?: unknown }) {
+export function AgendaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques, hoje, verValor, ver, aoAbrir, aoAbrirGrupo }: { servicos: ServicoDeTerceiro[]; mapaTipos: Map<string, TipoDeServico>; mapaPrestadores: Map<string, PrestadorDeTerceiros>; choques: Map<string, string[]>; hoje: string; verValor?: boolean; ver?: unknown; aoAbrir: (s: ServicoDeTerceiro) => void; aoAbrirGrupo: (g: { servicos: ServicoDeTerceiro[]; base: ServicoDeTerceiro }) => void }) {
   const [escolha, setEscolha] = useState(escolhaGuardada);
   const [ancora, setAncora] = useState(hoje);
   const { periodo, agrupar } = escolha;
@@ -68,7 +70,7 @@ export function AgendaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choque
   const choquesDoPeriodo = useMemo(() => choquesDaJanela(visitas, mapas), [visitas, mapas]);
 
   const irParaASemanaDe = (dia: string) => { setAncora(dia); mudar({ periodo: 'semana' }); };
-  const chip = (v: any, naLinha: boolean) => {
+  const chip = (v: VisitaDaAgenda, naLinha: boolean) => {
     // Na semana a linha já diz o prestador (ou o tipo), então o chip diz o outro; no mês não há linha e o chip diz os dois, na ordem do agrupamento.
     const tipo = nomeDoTipoDaVisita(v, mapas); const prestador = nomeDoPrestadorDaVisita(v, mapas);
     const principal = naLinha ? (agrupar === 'prestador' ? tipo : prestador) : (agrupar === 'prestador' ? `${prestador} · ${tipo}` : `${tipo} · ${prestador}`);
@@ -150,7 +152,7 @@ export function AgendaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choque
                   <div key={d} data-dia={d} data-rotulo={`${DIAS_DA_SEMANA[i % 7]} ${diaCurto(d)}`}
                     className={'acn-terc-ag-mdia' + marcaDoDia(d) + (outro ? ' outro' : '') + (doDia.length ? '' : ' vazia') + (doDia.some((v: Livre) => v.choque) ? ' choque' : '')}>
                     <span className="acn-terc-ag-mdia-num">{Number(d.slice(8))}</span>
-                    {aparecem.map((v: unknown) => chip(v, false))}
+                    {aparecem.map((v: VisitaDaAgenda) => chip(v, false))}
                     {doDia.length > aparecem.length && (
                       <Botao pequeno variante="discreto" className="acn-terc-ag-mais" onClick={() => irParaASemanaDe(d)} title="Abrir a semana deste dia">mais {doDia.length - aparecem.length}</Botao>
                     )}

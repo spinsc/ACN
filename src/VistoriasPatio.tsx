@@ -47,7 +47,7 @@ const formVazio = (usuario: UsuarioLogado) => ({
 const fmtDia = (d: unknown) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
 const AVISO_ASSINATURA = 'Há uma assinatura desenhada que ainda não foi salva (botão "Salvar" logo abaixo do quadro). Registrar mesmo assim, sem ela?';
 
-function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: string; onSave?: any; savedUrl?: string | null; onRascunho: (v: unknown) => void }) {
+function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: string; onSave?: (url: string) => void; savedUrl?: string | null; onRascunho: (v: boolean) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [has, setHas] = useState(false);
@@ -73,7 +73,7 @@ function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: stri
   const move = (e: Livre) => { e.preventDefault(); if(!drawing.current)return; const{x,y}=getXY(e); const ctx=ref.current!.getContext('2d'); ctx!.lineTo(x,y); ctx!.stroke(); setHas(true); };
   const end = () => { drawing.current=false; };
   const clear = () => { ref.current!.getContext('2d')!.clearRect(0,0,ref.current!.width,ref.current!.height); setHas(false); };
-  const save = () => { if(has) onSave(ref.current!.toDataURL('image/png')); };
+  const save = () => { if(has) onSave!(ref.current!.toDataURL('image/png')); };
 
   if (savedUrl) {
     return (
@@ -104,7 +104,7 @@ function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: stri
 // destaque quando o campo mudou e ainda não foi visto por este usuário,
 // mesma receita do CRM/Licitações/RH.
 // ─────────────────────────────────────────────────────────────────────────────
-function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }: { vistoria?: any; onClose: () => void; currentUser: UsuarioLogado; fmtDt: (d: string) => string; gerarPDF: (v: Livre) => Promise<void> }) {
+function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }: { vistoria: Livre; onClose: () => void; currentUser: UsuarioLogado; fmtDt: (d: string) => string; gerarPDF: (v: Livre) => Promise<void> }) {
   const { campoDestaque, marcarComoLido } = useFieldHighlight('vistorias_patio', v?.id, currentUser);
   const fechar = () => { marcarComoLido(); onClose(); };
 
@@ -154,7 +154,7 @@ function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }
               <div className="acn-forte acn-vis-rotulo">Fotos de Saida:</div>
               <GrupoDeArquivos zip="Fotos da saida">
               <div className="acn-vis-fotos">
-                {v.fotos_saida.map((url: string,i: string) => (
+                {v.fotos_saida.map((url: string,i: number) => (
                   <LinkDeArquivo key={i} valor={url} nome={`foto ${Number(i) + 1}`} foto>
                     <ImagemPrivada valor={url} alt="foto" className="acn-vis-foto" />
                   </LinkDeArquivo>
@@ -200,20 +200,20 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(() => formVazio(currentUser));
-  const [fotos, setFotos] = useState<any[]>([]);
-  const [sigEnvio, setSigEnvio] = useState(null);
-  const [sigRecebimento, setSigRecebimento] = useState(null);
+  const [fotos, setFotos] = useState<File[]>([]);
+  const [sigEnvio, setSigEnvio] = useState<string | null>(null);
+  const [sigRecebimento, setSigRecebimento] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [modalVer, setModalVer] = useState<Livre | null>(null);
-  const [modalRetorno, setModalRetorno] = useState<any>(null);
+  const [modalRetorno, setModalRetorno] = useState<Livre | null>(null);
   const [retornoForm, setRetornoForm] = useState({ km_retorno:'', obs_retorno:'', responsavel_recebimento:'' });
-  const [sigRet, setSigRet] = useState(null);
+  const [sigRet, setSigRet] = useState<string | null>(null);
   const [retornando, setRetornando] = useState(false);
   // leitura da lista que falhou: sem isso a tela ficava em branco e parecia "nenhum veículo em campo"
   const [erroLista, setErroLista] = useState('');
   // assinatura desenhada e ainda não salva, por quadro (envio, recebimento no destino, retorno)
   const [rascunho, setRascunho] = useState<Record<string, boolean>>({ envio: false, receb: false, ret: false });
-  const marcaRascunho = (qual: any) => (v: unknown) => setRascunho(r => r[qual] === v ? r : { ...r, [qual]: v });
+  const marcaRascunho = (qual: string) => (v: boolean) => setRascunho(r => r[qual] === v ? r : { ...r, [qual]: v });
   // trava de clique duplo (o estado só vale depois do próximo desenho da tela; a trava vale na hora)
   const salvandoRef = useRef(false);
   const retornandoRef = useRef(false);
@@ -249,7 +249,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
     setShowForm(true);
   }, []);
 
-  const abrirRetorno = (v: unknown) => { setModalRetorno(v); setRetornoForm({ km_retorno: '', obs_retorno: '', responsavel_recebimento: currentUser?.nome || '' }); setSigRet(null); };
+  const abrirRetorno = (v: Livre) => { setModalRetorno(v); setRetornoForm({ km_retorno: '', obs_retorno: '', responsavel_recebimento: currentUser?.nome || '' }); setSigRet(null); };
   // 26/10/2026: a Logística (aba "Aguardando Recebimento") lista as saídas que ainda não voltaram e o botão "Registrar retorno" de lá chega aqui com o id da saída em
   // window.__acnDeepLink (a aba monta depois do clique, então o recado fica no global e é lido quando a lista já carregou, como nas outras abas).
   useEffect(() => {
@@ -272,7 +272,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
 
   // Foto ou assinatura que não sobe NÃO é mais descartada em silêncio (Etapa 7.41, 05/10/2026): o envio
   // para e o motivo aparece, em vez de registrar a saída "sem foto" sem ninguém saber.
-  const uploadFotos = async (files: any, prefix: unknown) => {
+  const uploadFotos = async (files: Iterable<File>, prefix: unknown) => {
     const urls = []; const falhas = [];
     for (const f of files) {
       const ext = f.name.split('.').pop();
@@ -349,7 +349,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
     if (retornandoRef.current) return;
     retornandoRef.current = true; setRetornando(true);
     try {
-      const v = modalRetorno;
+      const v = modalRetorno!;
       // o rótulo já dizia "Responsavel pelo Recebimento *", mas nada exigia
       if (!retornoForm.responsavel_recebimento.trim()) { alert('Preencha o responsavel pelo recebimento!'); return; }
       if (rascunho.ret && !(await confirmar(AVISO_ASSINATURA))) return;

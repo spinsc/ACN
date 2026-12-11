@@ -333,7 +333,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   }, [ordens.lista]);
   const imprimirDaOrdem = useCallback((p: PedidoDeImpressao) => setImprimindo(p), []);
   // `chave` = o serviço que o endereço nomeia (o do aviso, ou o que o endereço pediu): o grupo guarda qual é, para a janela do grupo não escrever outro endereço por cima do que a pessoa abriu
-  const abrirGrupo = useCallback((cartao: Extract<CartaoDoQuadro, { tipo: 'grupo' }>, chave?: string) => setGrupo({ ids: cartao.servicos.map((s) => s.id), status: cartao.base.status, chave: chave || '' }), []);
+  const abrirGrupo = useCallback((cartao: Pick<Extract<CartaoDoQuadro, { tipo: 'grupo' }>, 'servicos' | 'base'>, chave?: string) => setGrupo({ ids: cartao.servicos.map((s) => s.id), status: cartao.base.status, chave: chave || '' }), []);
 
   // ── T5 (23/11/2026): o pagamento ao prestador e a saída da vistoria de pátio ──
   const tipoDoServico = useCallback((s: ServicoDeTerceiro) => mapaTipos.get(s.tipo_id), [mapaTipos]);

@@ -43,6 +43,7 @@ import { FLUXO_MISTO, ROTULO_FLUXO_MISTO, validarFluxosDosGrupos, ajustarOpPeloF
 import { CampoMoeda } from './CampoMoeda';
 import { fluxoPedeDocumentoDoCliente, formatarDocumento, documentoParaGravar, erroDoDocumentoDoCliente } from './ClienteDocumentoOp';   // 27/11/2026
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
 
 // ─── Upload inline de anexos (pós-criação da OP) ─────────────────────────────
@@ -193,7 +194,7 @@ const VAZIO = {
   // ── Resumo dos Serviços ───────────────────────────────────────────────────
   resumo_servicos:        '',
   // O que foi vendido (obrigatório na OP): informa o PCP (a Engenharia só recebe pedidos de desenvolvimento, desde a Etapa 18). No lote, por unidade.
-  itens_vendidos:         [] as any[],
+  itens_vendidos:         [] as ItemDemanda[],
   fotos_veiculo:          [] as Livre[],   // como o carro chegou
   licitacao_id:           null as string | null,   // vem do prefill da Licitação (formação ligada a ela)
 
@@ -217,8 +218,8 @@ const VAZIO = {
 interface Props {
   isOpen:            boolean;
   onClose:           () => void;
-  onSaved?:          (record: any, tipo: 'op' | 'os') => void;
-  currentUser:       any;
+  onSaved?:          (record: Opl, tipo: 'op' | 'os') => void;
+  currentUser:       UsuarioLogado;
   crmCard?:          Livre | null; // card CRM para pré-preenchimento e vínculo
   // 03/11/2026 (aba Vendas do Telecom): o que a OP já vem escolhida (ex.: tipo Rádio e fluxo de envio de material). Vale por cima dos dados do card e abaixo do prefill de licitação; sem isto o modal abre como sempre.
   padroes?:          unknown;
@@ -449,7 +450,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   }, [form.pedido_venda, semPv, isOpen, crmCard?.id, tentativaPv]);
   const oportunidadeVinculada = crmCard || pvCard;
 
-  const setF = (k: string, v: any) => setForm(f => {
+  const setF = (k: string, v: unknown) => setForm(f => {
     const next = { ...f, [k]: v };
     // Ao digitar pedido_venda, deriva o número da OP automaticamente
     // Número da OP: A (ACN) ou D (Detech) + PV + "." + ano + mês (ex.: A1651.2609).
@@ -459,12 +460,12 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
       const now = new Date();
       const yy = String(now.getFullYear()).slice(-2);
       const mm = String(now.getMonth() + 1).padStart(2,'0');
-      const letra = /detech/i.test(k === 'empresa' ? v : next.empresa) ? 'D' : 'A';
+      const letra = /detech/i.test(k === 'empresa' ? v as string : next.empresa) ? 'D' : 'A';
       next.opl = pv ? `${letra}${pv.padStart(4,'0')}.${yy}${mm}` : '';
     }
     // Ao mudar quantidade, ajusta o array veiculos
     if (k === 'quantidade') {
-      const qty = Math.max(1, parseInt(v) || 1);
+      const qty = Math.max(1, parseInt(v as string) || 1);
       const prev = f.veiculos || [];
       const veiculos = Array.from({ length: qty }, (_, i) => prev[i] || { chassi:'', placa:'', modelo:'', veiculo_id:'' });
       next.veiculos = veiculos;
@@ -530,7 +531,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
     if (form.tipo === 'OP' && veiculoObrigatorio && !ehVendaEnvio) {
       const faltaNoCabecalho = !form.veiculo_id;
       const qtdVeic = Math.max(1, parseInt(String(form.quantidade)) || 1);
-      const unidades: any[] = qtdVeic > 1 && !soEnvio(fluxoEf) ? Array.from({ length: qtdVeic }, (_, i) => (form.veiculos || [])[i]) : [undefined];
+      const unidades: (Livre | undefined)[] = qtdVeic > 1 && !soEnvio(fluxoEf) ? Array.from({ length: qtdVeic }, (_, i) => (form.veiculos || [])[i]) : [undefined];
       const faltaEmAlguma = unidades.some(u => !(u?.veiculo_id || form.veiculo_id));
       if (faltaNoCabecalho && faltaEmAlguma) {
         setErro('Este tipo de venda exige o veículo. Escolha o veículo do catálogo (ou cadastre no "+ Novo").');
@@ -722,7 +723,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
         };
         const avisosHistorico: string[] = [];
         let firstData: unknown;
-        const criadasComId: any[] = [];   // 25/11/2026: as OPs gravadas (id e número), para abrir os serviços de terceiro depois
+        const criadasComId: Opl[] = [];   // 25/11/2026: as OPs gravadas (id e número), para abrir os serviços de terceiro depois
         const criadas: string[] = [];   // 7.x: o lote é gravado uma OP por vez; se uma falha no meio, a pessoa precisa saber quais já existem
         const avisosConfig: string[] = [];
         if (desmembrar) {
@@ -737,17 +738,17 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           const valoresMOSerr = ehFluxoMisto && produz ? dividirSoEntreElegiveis(parseMoedaOuNull(form.valor_mao_de_obra_serralheria), produz, dividirValorEmUnidades) : dividirValorEmUnidades(parseMoedaOuNull(form.valor_mao_de_obra_serralheria), qty);
           for (let i = 0; i < qty; i++) {
             const suf = String(i + 1).padStart(2, '0');
-            let payload: any = makePayload(`${baseOpl}/${suf}`, veiculos[i], { total: valoresTotal[i], mo: valoresMO[i], moSerr: valoresMOSerr[i] });
+            let payload = makePayload(`${baseOpl}/${suf}`, veiculos[i], { total: valoresTotal[i], mo: valoresMO[i], moSerr: valoresMOSerr[i] });
             // fluxo misto: a OP nasce com o fluxo (e o destino/frete) do grupo da unidade
             if (ehFluxoMisto && unidades) {
-              payload = ajustarOpPeloFluxoDoGrupo(payload, grupos[unidades[i].grupo], cepParaGravar);
+              payload = ajustarOpPeloFluxoDoGrupo(payload, grupos[unidades[i].grupo], cepParaGravar) as typeof payload;
               // 24/11/2026: a unidade de envio não espera carro nenhum: leva a DATA de entrega; a de adaptação leva os DIAS depois da chegada
               if (grupoEhDeEnvio(grupos[unidades[i].grupo])) { payload.prazo_dias_apos_chegada = null; payload.data_prevista_entrega = form.prazo_entrega || null; }
             }
             if (unidades) {
               // lote misto: serviços, itens vendidos (e valor, se informado por grupo) da unidade vêm do grupo
               payload.resumo_servicos = unidades[i].servicos;
-              payload.itens_vendidos = unidades[i].itens;
+              payload.itens_vendidos = unidades[i].itens as ItemDemanda[];
               if (unidades[i].valor != null) payload.valor_total = unidades[i].valor;
             }
             const { data, error } = await supabase.from('oples')
@@ -773,7 +774,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
             if (falhaHistorico) avisosHistorico.push(`${data.opl} (${falhaHistorico})`);
             if (i === 0) firstData = data;
           }
-          onSaved?.(firstData, 'op');
+          onSaved?.(firstData as Opl, 'op');
           // 25/11/2026: OP só de serviço de terceiro: um serviço por tipo e por unidade, ligado a cada OP /NN
           let avisoDosServicos = '';
           if (soServicoDeTerceiro) {
@@ -862,7 +863,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           })]);
           if (errDem) mostrarAviso(`A OS ${data.numero_os} foi aberta, mas não foi possível criar a demanda de execução para o Laboratório (${errDem.message}). Avise o PCP ou a TI: a OS existe e precisa dessa demanda para seguir.`, 'erro');
         }
-        onSaved?.(data, 'os');
+        onSaved?.(data as Opl, 'os');
       }
       onClose();
     } catch (e: unknown) {

@@ -310,7 +310,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
   const [orcPronto, setOrcPronto] = useState(!centro);      // centro novo não tem o que ler
   const [orcErro, setOrcErro] = useState('');
   const [anualTxt, setAnualTxt] = useState('');
-  const [linhasFilhos, setLinhasFilhos] = useState<unknown[]>([]);
+  const [linhasFilhos, setLinhasFilhos] = useState<Livre[]>([]);
 
   const temFilhos = !!centro && centros.some((c: Livre) => c.parent_id === centro.id);
   const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));

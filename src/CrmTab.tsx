@@ -85,6 +85,7 @@ import { diasParaGravar } from './ChegadaDoVeiculo';
 import { CampoMoeda } from './CampoMoeda';
 import { numeroOuNulo } from './LerValor';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 import type { ItemDaFormacao, ParamsDaFormacao } from './FormacaoTipos';
 import type { PedidoCompra } from './PedidoCompraTipo';
 import type { Database } from './banco/tipos.crm';
@@ -457,7 +458,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [veiculosConv, setVeiculosConv]     = useState<{chassi:string,placa:string}[]>([]);
   // ── compras ──
   const [modalCompras, setModalCompras]     = useState<CardOuVazio | null>(null); // op para criar pedido compra
-  const [centrosCusto, setCentrosCusto]     = useState<Parameters<typeof centroDisponivel>[0][]>([]); // cadastrados em Admin > Centros de Custo
+  const [centrosCusto, setCentrosCusto]     = useState<(Livre & { codigo: string; nome: string })[]>([]); // cadastrados em Admin > Centros de Custo
   const [pedidosCompra, setPedidosCompra]   = useState<PedidoCompra[]>([]);
   // E4 (17/11/2026): a data de cada fornecedor dos pedidos com mais de um (leitura que falha: o botão cai na data mais distante do pedido e avisa na dica)
   const [entregasCompras, setEntregasCompras] = useState<Awaited<ReturnType<typeof lerEntregasDosPedidos>>>({ linhas: [], erro: null });

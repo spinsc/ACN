@@ -21,6 +21,7 @@ import { AnexosDespesa } from './DespesaAnexos';
 import { conferirMesesAbertos, mesDe, mesDoLancamento, mesDaCompra } from './CentroCustoFechamento';
 import { CampoMoeda } from './CampoMoeda';
 import type { Livre } from './LivreTipos';
+import type { Database as BancoFin } from './banco/tipos.financeiro';
 
 export async function fetchCentrosCusto(incluirInativos = false) {
   let q = supabase.from('centros_custo').select('*').order('codigo');
@@ -56,7 +57,7 @@ export function sugerirCodigoCentro(centros: Livre[], parentId: string | null, s
 export function ordenarArvore(centros: Livre[]) {
   const porPai: Record<string, Livre[]> = {};
   centros.forEach(c => { const p = c.parent_id || 'raiz'; (porPai[p] ||= []).push(c); });
-  const resultado: any[] = [];
+  const resultado: Livre[] = [];
   const visitar = (paiId: string | null, nivel: number, visitados: Set<string>) => {
     (porPai[paiId || 'raiz'] || []).forEach(c => {
       if (visitados.has(c.id)) return; // guarda contra ciclo acidental
@@ -109,7 +110,7 @@ export function foraDaVigencia(c: Livre, hoje: string = hojeISO()): boolean {
 }
 
 /** O centro pode receber um apontamento novo (compra, despesa, demanda)? Só agrupa → não; fora da vigência → não; inativo → não. */
-export function centroDisponivel(c: any, hoje: string = hojeISO()): boolean {
+export function centroDisponivel(c: Livre | null | undefined, hoje: string = hojeISO()): boolean {
   if (!c || c.ativo === false) return false;
   if (c.recebe_lancamento === false) return false;
   return !foraDaVigencia(c, hoje);
@@ -119,7 +120,7 @@ export function centroDisponivel(c: any, hoje: string = hojeISO()): boolean {
 //  • centro que só AGRUPA ou fora da vigência não é oferecido;
 //  • o que JÁ está gravado no registro continua aparecendo (senão a tela mostraria outro centro no lugar);
 //  • um pai que só agrupa continua na lista, desativado, quando algum filho pode receber — senão o filho perderia o recuo.
-export function centrosParaApontar(centros: any[], valorAtual: string | null = null) {
+export function centrosParaApontar(centros: Livre[], valorAtual: string | null = null) {
   const hoje = hojeISO();
   const porId = Object.fromEntries(centros.map(c => [c.id, c]));
   const pode = (c: Livre) => centroDisponivel(c, hoje) || c.id === valorAtual;
@@ -129,7 +130,7 @@ export function centrosParaApontar(centros: any[], valorAtual: string | null = n
     let a = c, guarda = 0;
     while (a && !visivel.has(a.id) && guarda++ < 12) { visivel.add(a.id); a = a.parent_id ? porId[a.parent_id] : null; }
   }
-  return ordenarArvore(centros.filter(c => visivel.has(c.id))).map(c => ({ ...c, bloqueado: !pode(c) }));
+  return ordenarArvore(centros.filter(c => visivel.has(c.id))).map((c): Livre => ({ ...c, bloqueado: !pode(c) }));
 }
 /** Por que um centro aparece desativado na lista de escolha. */
 export const motivoBloqueio = (c: Livre) => c.recebe_lancamento === false ? 'só agrupa' : 'fora da vigência';
@@ -157,13 +158,13 @@ export function dividirAnualIgual(total: number): number[] {
  * Centro com orçamento próprio usa o que está digitado nele; pai em "soma dos filhos" soma os filhos ATIVOS (recursivo,
  * e cada filho vale pelo seu próprio modo). Mês sem linha conta como zero — e centro sem nenhuma linha fica sem alerta (15b).
  */
-export function orcamentoDoCentro(centro: unknown, centros: Livre[], linhas: any[]): number[] {
+export function orcamentoDoCentro(centro: Livre, centros: Livre[], linhas: Livre[]): number[] {
   const proprio: Record<string, number[]> = {};
   for (const l of linhas || []) {
     const m = Number(l.mes);
     if (m >= 1 && m <= 12) (proprio[l.centro_id] ||= Array(12).fill(0))[m - 1] = Number(l.valor) || 0;
   }
-  const calc = (c: any, visitados: Set<string>): number[] => {
+  const calc = (c: Livre, visitados: Set<string>): number[] => {
     if (visitados.has(c.id)) return Array(12).fill(0); // guarda contra ciclo acidental
     if (c.orcamento_modo !== 'soma_filhos') return proprio[c.id] ? [...proprio[c.id]] : Array(12).fill(0);
     const soma = Array(12).fill(0);
@@ -481,7 +482,7 @@ export function ModalEditarLancamento({ lancamento, jaPago = 0, medicoes = 0, cu
     };
     // no contrato o dinheiro mora em valor_total_negociado e `valor` fica 0 —
     // é o que faz o contrato não inflar a soma do centro (ver ModalLancarDespesa)
-    const depois: any = { descricao: descricao.trim(), data, centro_custo_id: centroId };
+    const depois: BancoFin['public']['Tables']['centro_custo_despesas']['Update'] = { descricao: descricao.trim(), data, centro_custo_id: centroId };
     // só o que a pessoa mexeu (campo novo vazio fica como está; o texto vazio vira null)
     const compNova = competencia ? `${competencia}-01` : null, compAntiga = lancamento.competencia ? String(lancamento.competencia).slice(0, 10) : null;
     if ((categoriaId || null) !== (lancamento.categoria_id || null)) depois.categoria_id = categoriaId || null;
@@ -712,7 +713,7 @@ export function ModalEditarPedidoCompra({ pedido, currentUser, onClose, onSalvo 
       descricao_material: pedido.descricao_material, valor_compra: pedido.valor_compra,
       data_solicitacao: pedido.data_solicitacao, centro_custo_id: pedido.centro_custo_id,
     };
-    const depois: any = {
+    const depois: BancoFin['public']['Tables']['pcp_pedidos_compra']['Update'] = {
       descricao_material: descricao.trim(),
       valor_compra: valor === '' ? null : v,
       centro_custo_id: centroId || null,

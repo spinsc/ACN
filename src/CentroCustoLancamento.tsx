@@ -76,7 +76,7 @@ export function montarLinhasDespesa({ base, valor, centroId, partes }: { base: a
   return ratearValor(valor, partes).map(p => ({ ...base, centro_custo_id: p.centroId, valor: p.valor, rateio_grupo_id: grupo, rateio_percentual: p.percentual }));
 }
 
-const opcoesCentro = (centros: unknown[], atual: string | null) => centrosParaApontar(centros, atual || null);
+const opcoesCentro = (centros: Livre[], atual: string | null) => centrosParaApontar(centros, atual || null);
 const rotuloOpcao = (c: Livre) => `${'　'.repeat(c.nivel)}${c.nivel > 0 ? '└ ' : ''}${c.codigo} — ${c.nome}${c.bloqueado ? ` (${motivoBloqueio(c)})` : ''}`;
 
 // ─── A JANELA DE LANÇAR DESPESA ───────────────────────────────────────────────
