@@ -512,6 +512,8 @@ body.dark .acn-b-perigo { background-color: #b9302a !important; }
 }
 
 /* ── Modo escuro: correções medidas por ContrasteEscuro.ts ───────────────── */
+/* 11/12/2026: durante uma rodada do guarda, a(s) raiz(es) medida(s) não animam: a cor lida é a final (ver o item d do cabeçalho de ContrasteEscuro.ts) */
+.acn-medindo, .acn-medindo *, .acn-medindo *::before, .acn-medindo *::after { transition: none !important; }
 html body.dark [data-acn-escuro-fundo]:not(#acn) { background-color: var(--acn-escuro-fundo) !important; background-image: none !important; }
 html body.dark [data-acn-escuro-texto]:not(#acn) { color: var(--acn-escuro-texto) !important; -webkit-text-fill-color: var(--acn-escuro-texto); }
 /* rótulos e textos de apoio: o cinza #64748b some no fundo escuro */

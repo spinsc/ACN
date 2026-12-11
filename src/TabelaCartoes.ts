@@ -6,6 +6,12 @@
 //
 // No computador isto não faz nada: sem aparelho de toque o observador nem liga.
 // Não reescreve as tabelas das telas — funciona em todas, inclusive as novas.
+//
+// 11/12/2026 (a página travava em celular + modo escuro nas telas de tabela grande): duas mudanças aqui.
+//  - Só se escreve o que muda de verdade. `classList.add` de uma classe que já existe e `classList.remove` de uma que não existe CONTAM como
+//    mudança para quem observa a página (o guarda de contraste do modo escuro), então cada varredura, mesmo sem nada novo, mandava o guarda
+//    remedir a tabela inteira.
+//  - A varredura olha só as tabelas em que algo mudou, não todas as tabelas da página a cada nó que a tela acrescenta.
 
 const CELULAR = '(hover: none) and (pointer: coarse) and (max-width: 639.98px)';
 
@@ -37,6 +43,10 @@ function ehPlanilha(tabela: HTMLTableElement): boolean {
   return celulas > 0 && comCampo / celulas > 0.3;
 }
 
+// só escreve a classe quando ela ainda não está (ou ainda está) lá: escrita repetida é mudança falsa para quem observa a página
+function por(el: Element, classe: string) { if (!el.classList.contains(classe)) el.classList.add(classe); }
+function tirar(el: Element, classe: string) { if (el.classList.contains(classe)) el.classList.remove(classe); }
+
 function marcarTabela(tabela: HTMLTableElement) {
   if (tabela.closest('.acn-main-tv')) return;
   // quadro que cuida do próprio layout no celular (comparativo de cotações, 08/12/2026: virar cartões desfaz a comparação lado a lado)
@@ -45,19 +55,19 @@ function marcarTabela(tabela: HTMLTableElement) {
   // sem cabeçalho (tabelas "campo: valor") ou só 1-2 colunas: já cabem, ficam como estão
   if (!rotulos || rotulos.length < 3) return;
   if (ehPlanilha(tabela)) {
-    tabela.classList.add('acn-tab-planilha');
-    tabela.classList.remove('acn-tab-cartoes');
+    por(tabela, 'acn-tab-planilha');
+    tirar(tabela, 'acn-tab-cartoes');
     return;
   }
-  tabela.classList.add('acn-tab-cartoes');
-  tabela.classList.remove('acn-tab-planilha');
+  por(tabela, 'acn-tab-cartoes');
+  tirar(tabela, 'acn-tab-planilha');
   for (const corpo of Array.from(tabela.tBodies)) {
     for (const tr of Array.from(corpo.rows)) {
       let col = 0;
       const cells = Array.from(tr.cells);
       // linha de uma célula só ocupando a tabela toda (vazio, "carregando", grupo)
       if (cells.length === 1 && (cells[0].colSpan || 1) > 1) {
-        tr.classList.add('acn-linha-inteira');
+        por(tr, 'acn-linha-inteira');
         continue;
       }
       for (const td of cells) {
@@ -75,12 +85,31 @@ function marcarTabela(tabela: HTMLTableElement) {
 }
 
 let agendado = 0;
+const sujas = new Set<HTMLTableElement>();
 function varrer() {
   agendado = 0;
-  document.querySelectorAll('table').forEach(t => marcarTabela(t as HTMLTableElement));
+  const lista = [...sujas];
+  sujas.clear();
+  for (const t of lista) if (t.isConnected) marcarTabela(t);
 }
 function agendar() {
   if (!agendado) agendado = requestAnimationFrame(varrer);
+}
+// a tabela da mudança (e as que a contêm): o alvo está dentro de uma tabela, ou o nó acrescentado é/traz tabelas
+function juntarTabelas(lista: MutationRecord[]) {
+  const dentroDe = (el: Element | null) => {
+    for (let t = el?.closest('table') ?? null; t; t = t.parentElement?.closest('table') ?? null) sujas.add(t as HTMLTableElement);
+  };
+  for (const m of lista) {
+    dentroDe(m.target.nodeType === 1 ? (m.target as Element) : m.target.parentElement);
+    m.addedNodes.forEach(n => {
+      if (n.nodeType !== 1) return;
+      const e = n as Element;
+      if (e.tagName === 'TABLE') sujas.add(e as HTMLTableElement);
+      e.querySelectorAll('table').forEach(x => sujas.add(x as HTMLTableElement));
+    });
+  }
+  if (sujas.size) agendar();
 }
 
 function desmarcarTudo() {
@@ -95,8 +124,9 @@ export function iniciarTabelasResponsivas() {
   let obs: MutationObserver | null = null;
   const aplicar = () => {
     if (mq.matches && !obs) {
-      obs = new MutationObserver(agendar);
+      obs = new MutationObserver(juntarTabelas);
       obs.observe(document.body, { childList: true, subtree: true });
+      document.querySelectorAll('table').forEach(x => sujas.add(x as HTMLTableElement));
       agendar();
     } else if (!mq.matches && obs) {
       obs.disconnect(); obs = null;

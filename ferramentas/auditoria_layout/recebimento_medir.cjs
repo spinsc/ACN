@@ -202,9 +202,6 @@ const MEDIDAS_DA_JANELA = () => {
       await abrirFila(page); await buscar(page, CHAVE_W);
       await page.waitForSelector('[data-faixa-chave="nenhuma"]', { timeout: 15000 }); await espera(900);
       await medir('faixa');
-      // ACHADO de 11/12/2026 (fora desta aba): em celular + modo escuro a página trava ao abrir uma tela de tabelas (Histórico da Logística, Relatório IN/OUT, Compras): os dois
-      // observadores de DOM, o ContrasteEscuro e o TabelaCartoes, precisam estar ligados juntos; desligando qualquer um a página responde. Por isso esta parte não é medida ali.
-      if (ESCURO && P.largura <= 480) { achados.push({ cena: 'chave-sem-pedido', parte: 'novo-registro', escuro: true, pulada: 'a página trava em celular + modo escuro (ContrasteEscuro × TabelaCartoes)' }); return; }
       await page.evaluate(() => document.querySelector('[data-registrar-sem-pedido]')?.click());
       await page.waitForFunction(() => [...document.querySelectorAll('.acn-main label')].some(x => /NF Referencia/i.test(x.innerText)), { timeout: 15000 });
       await medir('novo-registro', true);

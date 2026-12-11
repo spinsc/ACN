@@ -68,7 +68,7 @@ Cada parte vira uma foto e entra em `auditoria/recebimento/<SAIDA>/<perfil>.json
 
 **Modo escuro e contraste (11/12/2026):** `TEMA=escuro node recebimento_medir.cjs …` liga o modo escuro (`localStorage acn-dark`) e grava em `auditoria/recebimento/<SAIDA>-escuro/`. Cada parte traz também `contraste`: o texto com razão abaixo de 4,5 (3 para letra grande) contra o fundo de verdade (camadas translúcidas somadas; botão desligado fica de fora). Para investigar uma cena: `SO_CENA=<nome>` roda só ela, `LOG_CONSOLE=1` mostra o console da página e, quando uma cena dá erro, a foto do que estava na tela fica em `ERRO__<perfil>__<cena>.jpg`.
 
-**Limite conhecido:** em celular (≤ 480 px) + modo escuro a página **trava** nas telas de tabela (Histórico da Logística, Relatório IN/OUT, Compras; a tela Início não); no claro, ou no escuro a partir de 820 px, responde. Os dois observadores de DOM, `ContrasteEscuro.ts` e `TabelaCartoes.ts`, precisam estar ligados juntos (desligando qualquer um a página responde). Por isso a parte `novo-registro` da cena `chave-sem-pedido` é pulada nesse caso (aparece como `pulada` no `.json`).
+**Celular + modo escuro (11/12/2026):** a página travava nas telas de tabela grande (Histórico da Logística, Relatório IN/OUT, Compras, ~10 mil peças) e por isso a parte `novo-registro` da cena `chave-sem-pedido` era pulada; **já não trava** (causa e conserto: linha "Modo escuro: guarda de contraste…" do `CLAUDE.md`), então todas as partes são medidas em todos os tamanhos. Para conferir de novo, sem esta auditoria: `node ../teste_enderecos/teste_escuro_celular.cjs` (a página responde em celular + escuro e o guarda não se realimenta).
 
 ## Limites
 

@@ -185,8 +185,13 @@
   /* Com uma janela aberta, pin de avisos e botão do chat saem da frente.
      18/11/2026 (plano de layout, L2): entraram na lista as camadas de tela cheia que trocaram o estilo solto por classe sem entrar aqui — a janela "Nova Demanda Avulsa" (`acn-dav-nova-1`) e o painel da demanda (`acn-dav-det-1`),
      a janela da OP (`acn-opl-overlay`), a do card do CRM (`acn-crm-ab-fundo`) e as gavetas (`acn-gav`, `acn-kb-lateral`, `acn-flx-gaveta`). Sem isto o 💬 ficava em cima do botão "+ Criar" da nova demanda (achado da auditoria de layout).
-     Camada de tela cheia NOVA com classe própria entra nesta lista. */
-  html body:has(:is(.modal-overlay, .acn-chat-ov, .acn-ctt-ov, .acn-nop-ov, .acn-cit-fundo, .acn-nfc-fundo, .acn-cp-fundo, .acn-dav-nova-1, .acn-dav-det-1, .acn-opl-overlay, .acn-crm-ab-fundo, .acn-gav, .acn-kb-lateral, .acn-flx-gaveta, .acn-cal-lateral, [style*="position: fixed"][style*="inset: 0px"]):not(.acn-chat-raiz *)) :is(.aviso-widget, .acn-chat-raiz) {
+     Camada de tela cheia NOVA com classe própria entra nesta lista.
+     11/12/2026: saiu da lista a alternativa `[style*="position: fixed"][style*="inset: 0px"]` (janela com o estilo solto, que já não existe em nenhuma tela: todas trocaram por classe).
+     Um atributo `style` dentro de um `:has()` obriga o navegador a refazer a conferência da página inteira a CADA mudança de estilo de qualquer peça: com ~10 mil peças na tela
+     (Histórico da Logística, Relatório, Compras) cada escrita de estilo custava ~170 ms no celular, e o guarda de contraste do modo escuro, que escreve estilo em centenas de peças,
+     travava a página. Medido em 11/12/2026: 60 escritas levavam 10,3 s com a regra e 6 ms sem ela. NÃO pôr atributo (`[style*=…]`, `[class*=…]`…) dentro de `:has()` nesta folha:
+     só classes e estrutura. */
+  html body:has(:is(.modal-overlay, .acn-chat-ov, .acn-ctt-ov, .acn-nop-ov, .acn-cit-fundo, .acn-nfc-fundo, .acn-cp-fundo, .acn-dav-nova-1, .acn-dav-det-1, .acn-opl-overlay, .acn-crm-ab-fundo, .acn-gav, .acn-kb-lateral, .acn-flx-gaveta, .acn-cal-lateral):not(.acn-chat-raiz *)) :is(.aviso-widget, .acn-chat-raiz) {
     display: none !important;
   }
 
@@ -257,7 +262,7 @@
 
 /* 19/11/2026 (plano de layout, L3): a regra acima valia só até 639 px; no tablet em pé (820 px, toque) o 💬 ainda cobria o "+ Criar" da Nova Demanda Avulsa. Mesma lista, faixa do tablet. */
 @media (hover: none) and (pointer: coarse) and (min-width: 640px) and (max-width: 1023.98px) {
-  html body:has(:is(.modal-overlay, .acn-chat-ov, .acn-ctt-ov, .acn-nop-ov, .acn-cit-fundo, .acn-nfc-fundo, .acn-cp-fundo, .acn-dav-nova-1, .acn-dav-det-1, .acn-opl-overlay, .acn-crm-ab-fundo, .acn-gav, .acn-kb-lateral, .acn-flx-gaveta, .acn-cal-lateral, [style*="position: fixed"][style*="inset: 0px"]):not(.acn-chat-raiz *)) :is(.aviso-widget, .acn-chat-raiz) {
+  html body:has(:is(.modal-overlay, .acn-chat-ov, .acn-ctt-ov, .acn-nop-ov, .acn-cit-fundo, .acn-nfc-fundo, .acn-cp-fundo, .acn-dav-nova-1, .acn-dav-det-1, .acn-opl-overlay, .acn-crm-ab-fundo, .acn-gav, .acn-kb-lateral, .acn-flx-gaveta, .acn-cal-lateral):not(.acn-chat-raiz *)) :is(.aviso-widget, .acn-chat-raiz) {
     display: none !important;
   }
 }
