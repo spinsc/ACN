@@ -1,0 +1,200 @@
+// Mede o layout da aba "Aguardando Recebimento" da Logística (e da janela de receber) nos 7 tamanhos, com dados inventados (11/12/2026, depois das melhorias de baixa prioridade:
+// a coluna "Série(s)" na conferência, a faixa "nenhuma entrega" com o botão "Registrar sem pedido", o aviso de nota já recebida e a fila sem a coluna Valor).
+// Nada vai ao banco: toda gravação é bloqueada pela lib_enderecos e os pedidos, o cadastro de fornecedores, os comprovantes e a marca de série são inventados aqui.
+//
+// Uso:  BASE=http://localhost:5173/ACN/ NODE_PATH=<node_modules com puppeteer-core> node recebimento_medir.cjs [perfis…]
+// Perfis: celular, celular-pequeno, tablet, tablet-paisagem, desktop-meia-tela, notebook, desktop (sem argumento: todos).
+// Saída (fora do git): auditoria/recebimento/<SAIDA ou "agora">/<perfil>__<cena>__<parte>.jpg e <perfil>.json com os achados da auditoria
+// e os extras de crm_medir.cjs (conteúdo fora do botão, texto cortado, linha desalinhada, rótulo em várias linhas), mais o que esta medição acrescenta
+// (a janela de receber e a tabela de conferência passando da borda).
+const fs = require('fs'), path = require('path');
+const { abrir, espera, esperarSistema, BASE, USUARIO_ADMIN } = require('../teste_enderecos/lib_enderecos.cjs');
+
+const PERFIS = {
+  celular: { largura: 390, altura: 844, toque: true },
+  'celular-pequeno': { largura: 360, altura: 740, toque: true },
+  tablet: { largura: 820, altura: 1180, toque: true },
+  'tablet-paisagem': { largura: 1180, altura: 820, toque: true },
+  'desktop-meia-tela': { largura: 960, altura: 900, toque: false },
+  notebook: { largura: 1366, altura: 768, toque: false },
+  desktop: { largura: 1920, altura: 1080, toque: false },
+};
+const SAIDA = path.join(__dirname, 'auditoria', 'recebimento', process.env.SAIDA || 'agora');
+fs.mkdirSync(SAIDA, { recursive: true });
+
+// as medições extras moram em crm_medir.cjs (que roda sozinho ao ser carregado): pego o texto da função e a uso aqui
+const fonteCrm = fs.readFileSync(path.join(__dirname, 'crm_medir.cjs'), 'utf8').replace(/\r\n/g, '\n');
+const i0 = fonteCrm.indexOf('const EXTRAS = () => {');
+const i1 = fonteCrm.indexOf('\n};\n', i0);
+if (i0 < 0 || i1 < 0) { console.error('não achei a função EXTRAS em crm_medir.cjs'); process.exit(2); }
+const EXTRAS = eval('(' + fonteCrm.slice(i0 + 'const EXTRAS = '.length, i1 + 2) + ')');
+const DOM = fs.readFileSync(path.join(__dirname, 'auditoria_dom.js'), 'utf8');
+
+// ───── os dados inventados ─────
+const diaMais = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const comDv = (base43) => { let s = 0, p = 2; for (let i = 42; i >= 0; i--) { s += Number(base43[i]) * p; p = p === 9 ? 2 : p + 1; } const r = s % 11; return base43 + (r < 2 ? 0 : 11 - r); };
+const chaveDe = (cnpj, numero) => comDv('42' + '2612' + cnpj + '55' + '001' + String(numero).padStart(9, '0') + '1' + '12345678');
+const CNPJ_X = '12345678000195', CNPJ_W = '22345678000195';
+const CADASTRO = { [CNPJ_X]: 'ZZ FORNECEDOR X', [CNPJ_W]: 'ZZ FORNECEDOR W' };
+const CHAVE_X = chaveDe(CNPJ_X, 4321), CHAVE_W = chaveDe(CNPJ_W, 555);
+const PID_S = 'cccccccc-0000-4000-8000-000000000c01', PID_L = 'cccccccc-0000-4000-8000-000000000c02', PID_VELHO = 'cccccccc-0000-4000-8000-000000000c03';
+const ID = (n) => `dddddddd-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
+const MARCADOS = [ID(1), ID(11), ID(12), ID(13)];
+const BASE_PEDIDO = {
+  codigo_antigo: null, valor_compra: 1500, status_compra: 'Comprado', status_execucao: 'Pendente', forma_recebimento: 'envio', coletado_em: null, coletado_por_nome: null,
+  criado_por: 'pessoa.zz@teste.invalid', criado_por_nome: 'Pessoa ZZ', criado_por_setor: 'Teste', vinculo_id: null, data_criacao: '2026-11-18T10:00:00Z',
+  ultima_movimentacao_em: '2026-11-19T10:00:00Z', reprocessos: 0, tem_divergencia: false, numero_nf: null, data_recebimento_real: null, quantidade_recebida: null,
+  alerta_entrega_mencionado_em: null, observacoes: null, link_url: null, comprador_nome: 'Comprador ZZ', empresa: 'ACN', centro_custo: 'ZZ CENTRO', prazo_entrega: '2026-12-15',
+  vinculo_tipo: null, vinculo_descricao: null, opl: null, observacoes_compra: null, vencedora_id: null, vencedoras: null,
+};
+const item = (nome, q, id) => ({ nome, quantidade: q, quantidade_comprada: q, descricao: '', ...(id ? { produto_codigo: id.slice(-2), item_id: id } : {}) });
+const PEDIDO_S = { ...BASE_PEDIDO, id: PID_S, numero_pedido: 'PC-ZZB01', numero_oc: 'OC-ZZ-B01', descricao_material: 'ZZ REDE', fornecedor: 'ZZ FORNECEDOR X', quantidade: 9, quantidade_comprada: 9,
+  data_prevista_recebimento: diaMais(1), itens: [item('ZZ ROTEADOR', 3, ID(1)), item('ZZ CABO', 4), item('ZZ ANTENA', 2, ID(2))] };
+// o pedido comprido: nomes longos, muitos itens, três marcados com série
+const PEDIDO_L = { ...BASE_PEDIDO, id: PID_L, numero_pedido: 'PC-ZZB02', numero_oc: 'OC-ZZ-B02', descricao_material: 'ZZ REDE GRANDE', fornecedor: 'ZZ FORNECEDOR COM UM NOME BEM COMPRIDO DE INDÚSTRIA E COMÉRCIO LTDA', quantidade: 40, quantidade_comprada: 40,
+  data_prevista_recebimento: diaMais(2), itens: [
+    item('ZZ ROTEADOR WIRELESS DUPLA BANDA COM ANTENAS EXTERNAS DE 5 DBI MODELO LONGO', 10, ID(11)), item('ZZ RÁDIO COMUNICADOR DIGITAL PORTÁTIL COM CARREGADOR DE BANCADA', 6, ID(12)),
+    item('ZZ CENTRAL DE SIRENE E SINALIZAÇÃO COM CONTROLE REMOTO SEM FIO', 4, ID(13)), item('ZZ CABO DE REDE CAT6 BLINDADO AZUL 305 M', 3, ID(14)), item('ZZ PARAFUSO SEXTAVADO INOX M8 X 40', 100, ID(15)),
+    item('ZZ ARRUELA LISA INOX M8', 100), item('ZZ TERMINAL OLHAL 6 MM', 50), item('ZZ FITA ISOLANTE', 20), item('ZZ ABRAÇADEIRA DE NYLON 200 MM', 200)] };
+const PEDIDO_VELHO = { ...BASE_PEDIDO, id: PID_VELHO, numero_pedido: 'PC-ZZB00', status_compra: 'Recebido', fornecedor: 'ZZ FORNECEDOR X', itens: [] };
+const TODOS = [PEDIDO_S, PEDIDO_L, PEDIDO_VELHO];
+const MANIFESTOS = [{ id: 'mb-1', tipo: 'Recebimento', data: diaMais(-2), data_criacao: new Date(Date.now() - 2 * 86400e3).toISOString(), remetente: 'ZZ FORNECEDOR X', nf_referencia: '0004321', pedido_compra_id: PID_VELHO }];
+
+const idsDaUrl = (url, campo) => { const m = new RegExp(campo + '=in\\.\\(([^)]*)\\)').exec(url); if (m) return m[1].split(',').map(s => s.replace(/"/g, '')); const e = new RegExp(campo + '=eq\\.([^&]+)').exec(url); return e ? [e[1]] : null; };
+const ehObjeto = (r) => /pgrst\.object/.test(String(r?.headers?.()?.accept || ''));
+const simular = (url, r) => {
+  if (/\/rest\/v1\/pcp_pedidos_compra\?/.test(url)) {
+    if (/status_compra=eq\.Comprado/.test(url)) return { body: [PEDIDO_S, PEDIDO_L] };
+    const ids = idsDaUrl(url, 'id');
+    if (ids) { const achados = TODOS.filter(p => ids.includes(p.id)); if (!achados.length && !/cccccccc/.test(url)) return null; return { body: ehObjeto(r) ? (achados[0] || null) : achados }; }
+    return null;
+  }
+  if (/\/rest\/v1\/pcp_pedidos_compra_valores\?/.test(url)) return { body: [{ pedido_id: PID_S, valor_compra: 1500, vencedoras_valores: {}, itens_valores: {} }, { pedido_id: PID_L, valor_compra: 48250.5, vencedoras_valores: {}, itens_valores: {} }] };
+  if (/\/rest\/v1\/compras_entregas\?/.test(url)) return { body: [] };
+  if (/\/rest\/v1\/compras_recebimentos_parciais\?/.test(url)) return { body: [] };
+  if (/\/rest\/v1\/oples\?select=id,/.test(url)) return { body: [] };
+  if (/\/rest\/v1\/engenharia_desenvolvimento\?select=id,titulo/.test(url)) return { body: [] };
+  if (/\/rest\/v1\/compras_fornecedores\?select=nome,cnpj_cpf/.test(url)) {
+    const cnpjs = (idsDaUrl(url, 'cnpj_cpf') || []).map(c => c.replace(/\D/g, ''));
+    return { body: [...new Set(cnpjs)].filter(c => CADASTRO[c]).map(c => ({ nome: CADASTRO[c], cnpj_cpf: c })) };
+  }
+  if (/\/rest\/v1\/logistica_manifestos\?/.test(url) && /nf_referencia=ilike/.test(url)) {
+    const n = (/nf_referencia=ilike\.%?(\d+)%?/.exec(url) || [])[1] || '';
+    return { body: MANIFESTOS.filter(m => String(m.nf_referencia).includes(n)) };
+  }
+  if (/\/rest\/v1\/logistica_manifestos\?/.test(url) && /tipo=eq\.Recebimento/.test(url)) return { body: [] };
+  if (/\/rest\/v1\/cadastro_itens\?select=id,unidade/.test(url)) return { body: (idsDaUrl(url, 'id') || []).filter(i => /^dddddddd/.test(i)).map(i => ({ id: i, unidade: 'un' })) };
+  if (/\/rest\/v1\/cadastro_itens\?select=id&/.test(url) && /tem_serial=eq\.true/.test(url)) return { body: (idsDaUrl(url, 'id') || []).filter(i => MARCADOS.includes(i)).map(i => ({ id: i })) };
+  if (/\/rest\/v1\/(pcp_pedidos_compra_anexos|compras_chegadas_itens)\?/.test(url) && /cccccccc/.test(url)) return { body: [] };
+  if (/rpc\/compras_notas_candidatas/.test(url)) return { body: { entrega: { numero_pedido: 'PC-ZZ', fornecedor: 'ZZ', nf_digitada: null, nf_numero: null, valor_pedido: null }, tolerancia_pct: 2, candidatas: [] } };
+  return null;
+};
+const escritaSimulada = () => ({ status: 201, body: [] });
+
+const clicarReceber = (page, pedido) => page.evaluate((p) => { const b = [...document.querySelectorAll(`.acn-main tr[data-recebimento-pedido="${p}"] button`)].find(x => x.innerText.trim() === 'Receber'); b?.click(); return !!b; }, pedido);
+async function digitar(page, seletor, valor) {
+  const c = await page.$(seletor); if (!c) return false;
+  await c.focus(); await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control'); await page.keyboard.press('Backspace');
+  if (valor) await c.type(valor); await espera(250); return true;
+}
+async function esperarJanela(page) {
+  await page.waitForFunction(() => /Receber Pedido/.test(document.body.innerText) && !/Carregando as entregas do pedido/.test(document.body.innerText), { timeout: 30000 });
+  await espera(1200);
+}
+// o que esta medição acrescenta: a janela e a tabela de conferência saindo da borda, e o campo de série pequeno demais para tocar
+const MEDIDAS_DA_JANELA = () => {
+  const out = [];
+  const jan = [...document.querySelectorAll('.modal-box, [role=dialog]')].filter(e => e.getBoundingClientRect().width > 1).slice(-1)[0];
+  if (!jan) return out;
+  const jr = jan.getBoundingClientRect();
+  if (jr.right > window.innerWidth + 1 || jr.left < -1) out.push({ t: 'janela-fora-da-tela', left: Math.round(jr.left), right: Math.round(jr.right), vw: window.innerWidth });
+  const conf = jan.querySelector('[data-conferencia-itens]');
+  if (conf) {
+    const cr = conf.getBoundingClientRect();
+    if (cr.right > jr.right + 1 || cr.left < jr.left - 1) out.push({ t: 'conferencia-passa-da-janela', conf: [Math.round(cr.left), Math.round(cr.right)], janela: [Math.round(jr.left), Math.round(jr.right)] });
+    let r = conf; while (r && r !== jan) { if (r.scrollWidth > r.clientWidth + 2 && getComputedStyle(r).overflowX !== 'visible' && r.getBoundingClientRect().width > 1) { out.push({ t: 'conferencia-rola-para-o-lado', classe: String(r.className).slice(0, 40), sw: r.scrollWidth, cw: r.clientWidth }); break; } r = r.parentElement; }
+    for (const i of conf.querySelectorAll('input')) { const b = i.getBoundingClientRect(); if (b.width > 1 && (b.height < 30 || b.width < 60)) out.push({ t: 'campo-pequeno', aria: i.getAttribute('aria-label') || i.placeholder, w: Math.round(b.width), h: Math.round(b.height) }); }
+    for (const i of conf.querySelectorAll('input')) { const b = i.getBoundingClientRect(); if (b.width > 1 && (b.right > jr.right + 1 || b.left < jr.left - 1)) out.push({ t: 'campo-fora-da-janela', aria: i.getAttribute('aria-label') || i.placeholder, right: Math.round(b.right), janelaRight: Math.round(jr.right) }); }
+  }
+  for (const b of jan.querySelectorAll('button')) { const r = b.getBoundingClientRect(); if (r.width > 1 && (r.right > jr.right + 1 || r.left < jr.left - 1)) out.push({ t: 'botao-fora-da-janela', txt: b.innerText.trim().slice(0, 40), right: Math.round(r.right) }); }
+  return out;
+};
+
+(async () => {
+  const quais = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(PERFIS);
+  for (const perfil of quais) {
+    const P = PERFIS[perfil]; if (!P) { console.error('perfil?', perfil); continue; }
+    const achados = [];
+    const erros = new Set();
+    const cena = async (nome, conteudo, usuario) => {
+      const t = await abrir({ largura: P.largura, altura: P.altura, toque: P.toque, simular, escritaSimulada, ...(usuario ? { usuario } : {}) });
+      const { page, browser } = t;
+      page.on('pageerror', e => erros.add(String(e.message || e).slice(0, 200)));
+      await page.evaluateOnNewDocument(DOM);
+      const medir = async (rotulo, cheia = false) => {
+        await espera(600);
+        const a = await page.evaluate((o) => window.__auditar(o), { toque: P.toque });
+        const e = await page.evaluate(EXTRAS);
+        const j = await page.evaluate(MEDIDAS_DA_JANELA);
+        await page.screenshot({ path: path.join(SAIDA, `${perfil}__${nome}__${rotulo}.jpg`), type: 'jpeg', quality: 72, fullPage: cheia });
+        achados.push({ cena: nome, parte: rotulo, main: e.main, auditoria: a.issues, extras: e.out, janela: j });
+      };
+      try { await conteudo(page, medir, t); } catch (err) { achados.push({ cena: nome, erro: String(err.stack || err).slice(0, 500) }); }
+      await browser.close();
+    };
+    const abrirFila = async (page) => {
+      await page.goto(BASE + '#/logistica/recebimento', { waitUntil: 'domcontentloaded' });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await esperarSistema(page);
+      await page.waitForFunction(() => !!document.querySelector('[data-barra-fila]'), { timeout: 40000 }); await espera(1200);
+    };
+    const buscar = async (page, texto) => { const c = await page.$('[data-busca-fila]'); await c.focus(); await c.type(texto, { delay: 2 }); await espera(900); };
+
+    // 1) a fila (com a coluna Valor) e a mesma fila de quem não vê valores
+    await cena('fila', async (page, medir) => { await abrirFila(page); await medir('tela', true); });
+    await cena('fila-sem-valores', async (page, medir) => { await abrirFila(page); await medir('tela', true); }, { ...USUARIO_ADMIN, ver_valores: false });
+
+    // 2) a nota lida: sem entrega aberta (faixa + "Registrar sem pedido" + o Novo Registro preenchido) e já recebida (aviso vermelho)
+    await cena('chave-sem-pedido', async (page, medir) => {
+      await abrirFila(page); await buscar(page, CHAVE_W);
+      await page.waitForSelector('[data-faixa-chave="nenhuma"]', { timeout: 15000 }); await espera(900);
+      await medir('faixa');
+      await page.evaluate(() => document.querySelector('[data-registrar-sem-pedido]')?.click());
+      await page.waitForFunction(() => [...document.querySelectorAll('.acn-main label')].some(x => /NF Referencia/i.test(x.innerText)), { timeout: 15000 });
+      await medir('novo-registro', true);
+    });
+    await cena('chave-ja-recebida', async (page, medir) => {
+      await abrirFila(page); await buscar(page, CHAVE_X);
+      await page.waitForSelector('[data-faixa-chave="ja-recebida"]', { timeout: 15000 }); await espera(900);
+      await medir('faixas');
+    });
+
+    // 3) a janela de receber com a coluna de série: o pedido pequeno (um item marcado) e o comprido (nomes longos, três marcados)
+    await cena('receber-serie', async (page, medir) => {
+      await abrirFila(page);
+      if (!(await clicarReceber(page, 'PC-ZZB01'))) throw new Error('não achei o Receber do PC-ZZB01');
+      await esperarJanela(page);
+      await medir('janela');
+      await digitar(page, '.modal-box input[aria-label="Números de série de ZZ ROTEADOR"]', 'A1, A2');
+      await medir('com-aviso-da-contagem');
+      await page.evaluate(() => { const c = document.querySelector('.modal-box .acn-modal-corpo') || document.querySelector('.modal-box'); if (c) c.scrollTop = c.scrollHeight; });
+      await medir('rolada-ao-fim');
+    });
+    await cena('receber-longo', async (page, medir) => {
+      await abrirFila(page);
+      if (!(await clicarReceber(page, 'PC-ZZB02'))) throw new Error('não achei o Receber do PC-ZZB02');
+      await esperarJanela(page);
+      await medir('janela');
+      await digitar(page, '.modal-box input[aria-label^="Números de série de ZZ ROTEADOR"]', 'R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11');
+      await medir('serie-comprida');
+      await page.evaluate(() => { const c = document.querySelector('.modal-box .acn-modal-corpo') || document.querySelector('.modal-box'); if (c) c.scrollTop = c.scrollHeight; });
+      await medir('rolada-ao-fim');
+    });
+
+    fs.writeFileSync(path.join(SAIDA, `${perfil}.json`), JSON.stringify({ perfil, erros: [...erros], achados }, null, 1));
+    const altas = achados.flatMap(a => (a.auditoria || []).filter(i => i.sev === 'alta'));
+    const extras = achados.reduce((n, a) => n + (a.extras || []).length, 0);
+    const janela = achados.reduce((n, a) => n + (a.janela || []).length, 0);
+    console.log(perfil, 'partes:', achados.length, '· "alta":', altas.length, '· extras:', extras, '· da janela:', janela, '· erros de página:', erros.size, '· erros de cena:', achados.filter(a => a.erro).length);
+  }
+})().catch(e => { console.error('ERRO GERAL', e); process.exit(2); });

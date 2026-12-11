@@ -74,7 +74,7 @@ export function ConferenciaDeItens({ lista, conferencia, digitado, onDigitar, on
       <AvisosDaLista lista={lista} />
       <div className="acn-rolagem">
         <table className="acn-tabela acn-densa acn-rec-tab">
-          <thead><tr><th>Código</th><th>Item</th><th>Comprado</th>{comLotes && <><th>Já chegou</th><th>Falta</th></>}<th>Un</th><th>{comLotes ? 'Chegou agora' : 'Chegou'}</th>{algumComSerie && <th>Número(s) de série</th>}<th>Situação</th></tr></thead>
+          <thead><tr><th>Código</th><th>Item</th><th>Comprado</th>{comLotes && <><th>Já chegou</th><th>Falta</th></>}<th>Un</th><th>{comLotes ? 'Chegou agora' : 'Chegou'}</th>{algumComSerie && <th>Série(s)</th>}<th>Situação</th></tr></thead>
           <tbody>
             {conferencia.linhas.map((l) => (
               <tr key={l.item.indice} className={l.diferenca !== 0 || l.invalido || l.vazio ? 'acn-linha-alerta' : undefined} data-item-conferido={l.item.nome}>

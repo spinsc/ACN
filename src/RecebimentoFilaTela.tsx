@@ -22,13 +22,13 @@ export function BarraDaFila({ busca, onBusca, onEnter, filtro, onFiltro, contage
   return (
     <div className="acn-rec-barra" data-barra-fila>
       <input className="acn-input acn-rec-busca" value={busca} onChange={(e) => onBusca(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onEnter(); }}
-        placeholder="Buscar pedido, OC, fornecedor, item ou para quem — ou leia a chave da DANFE" aria-label="Buscar na fila ou ler a chave da DANFE" data-busca-fila />
+        placeholder="Buscar ou ler a chave da DANFE" title="Busca por pedido, OC, fornecedor, item ou para quem; também lê a chave da DANFE (44 dígitos) do leitor de código de barras" aria-label="Buscar na fila ou ler a chave da DANFE" data-busca-fila />
       <select className="acn-input acn-rec-ordem" value={ordem} onChange={(e) => onOrdem(e.target.value)} aria-label="Ordem da fila">
         {ORDENS_DA_FILA.map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
       </select>
       <Botao pequeno icone={mdiPrinterOutline} disabled={!visiveis} onClick={onImprimir}
         title="Imprime a lista de conferência de cada entrega que está na tela, uma folha por entrega">
-        {visiveis === 1 ? 'Imprimir a lista' : `Imprimir as ${visiveis} listas`}
+        {visiveis === 1 ? 'Imprimir a lista' : visiveis > 1 ? `Imprimir as ${visiveis} listas` : 'Imprimir as listas'}
       </Botao>
       <Chips rotulo="Mostrar" ativo={filtro} onChange={onFiltro}
         itens={FILTROS_DA_FILA.map((f) => ({ id: f.id, rotulo: `${f.rotulo} (${contagem[f.id] ?? 0})` }))} />

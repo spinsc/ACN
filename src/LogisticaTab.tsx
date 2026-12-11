@@ -974,7 +974,7 @@ function PainelRecebimento({ currentUser, onRegistrarSemPedido }: { currentUser:
 
   return (
     <>
-    <div className="sec-card">
+    <div className="sec-card acn-rec-card">
       <div className="sec-hdr"><span>Pedidos Aguardando Recebimento ({pedidos.length}{linhasDaLista.length > pedidos.length ? ` · ${linhasDaLista.length} entregas de fornecedores` : ''})</span>
         {atualizadaEm && <span className="acn-fraco acn-rec-atualizada" data-fila-atualizada>atualizada às {atualizadaEm}</span>}</div>
       <div className="sec-body acn-rolagem">
