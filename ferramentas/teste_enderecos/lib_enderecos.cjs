@@ -13,6 +13,7 @@ const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, accept, accept-profile, content-profile, prefer, range, x-supabase-api-version',
   'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
+  'Access-Control-Expose-Headers': 'content-range',   // 11/12/2026: a contagem (count: 'exact') vem neste cabeçalho
 };
 const ID_ZZTESTE = '00000000-0000-0000-0000-000000000000';
 const USUARIO_ADMIN = { id: ID_ZZTESTE, nome: 'ZZTESTE', email: 'zzteste@teste.local', perfil: 'Admin' };
@@ -51,7 +52,7 @@ async function abrir({ largura = 1500, altura = 900, toque = false, usuario = US
     const url = decodeURIComponent(r.url().replace(/\+/g, ' '));
     const metodo = r.method();
     const externo = vaiAoBancoOuParaFora(r.url());   // vai ao banco (em qualquer endereço) ou sai do computador
-    const responder = (x) => r.respond({ status: x.status || 200, headers: { ...CORS, 'content-type': x.tipo || 'application/json' }, body: x.bruto || JSON.stringify(x.body) });   // `bruto` + `tipo`: para simular um arquivo (foto de um anexo)
+    const responder = (x) => r.respond({ status: x.status || 200, headers: { ...CORS, ...(x.headers || {}), 'content-type': x.tipo || 'application/json' }, body: x.bruto || JSON.stringify(x.body) });   // `bruto` + `tipo`: para simular um arquivo (foto de um anexo)
     // Fase 5, parte 4 (26/11/2026): as datas do Calendário podem ser simuladas (a leitura é POST e nunca passava pela simulação)
     // L3a (30/11/2026): o mesmo vale para as duas leituras da ata ou do contrato (itens e empenhos de uma ata; o resumo de saldo da lista): são POST, só leem, e os testes as simulam
     // (as tabelas são novas e estão vazias no banco). Sem simulação elas seguem para o banco, como as outras leituras por função, e nunca contam como gravação.
@@ -75,6 +76,11 @@ async function abrir({ largura = 1500, altura = 900, toque = false, usuario = US
       const resp = escritaSimulada(url, metodo, r.postData(), r.headers());
       if (resp && typeof resp.then === 'function') return resp.then(x => (x ? responder(x) : r.abort('failed')));
       return resp ? responder(resp) : r.abort('failed');
+    }
+    // 11/12/2026: a contagem (count: 'exact', head: true) é um HEAD; só é simulada quando a simulação devolve o cabeçalho dela (os outros testes seguem indo ao banco)
+    if (metodo === 'HEAD' && externo) {
+      const resp = simular(url, r);
+      if (resp && typeof resp.then !== 'function' && resp.headers) return r.respond({ status: resp.status || 200, headers: { ...CORS, ...resp.headers, 'content-type': 'application/json' }, body: '' });
     }
     if (metodo === 'GET' && externo) {
       const resp = simular(url, r);

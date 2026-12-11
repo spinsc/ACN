@@ -26,6 +26,7 @@ import type { ItemDemanda } from './DemandaItens';
 import type { DataDeFornecedor } from './ComprasEntregas';
 import type { Familia } from './Interface';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { listaDeItensMudou, fraseDaListaTravada } from './CotacaoNaLista';
 import { confirmarRemocao } from './Feedback';
 import { bancoCompras as supabase } from './banco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
@@ -873,6 +874,17 @@ export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito, 
   const umaVez = useUmaVez();
   const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
   const temCotacaoOuCompra = ['Aprovado', 'Comprado', 'Recebido'].includes(pedido.status_compra!);
+  // 11/12/2026 (decisão do Matheus, depois do PC-00300: a lista foi editada depois da cotação e dois fretes viraram "Pintura de rampas" na mesma posição):
+  // cada cotação aponta para a POSIÇÃO do item, então depois da primeira cotação a lista (nome, quantidade e detalhe de cada item) não muda mais por aqui.
+  // Valor, fornecedor sugerido e link seguem editáveis. Para mudar um item, o Compras remove as cotações (ou usa "Cancelar item", que acerta as cotações).
+  const [cotacoesNoPedido, setCotacoesNoPedido] = useState<number | null>(null);   // null = ainda lendo, ou a leitura falhou
+  const [erroCotacoes, setErroCotacoes] = useState('');
+  useEffect(() => {
+    let vivo = true;
+    supabase.from('pcp_cotacoes_fornecedores').select('id', { count: 'exact', head: true }).eq('pedido_id', pedido.id)
+      .then(({ count, error }) => { if (!vivo) return; if (error || count == null) setErroCotacoes(error?.message || 'o banco não disse quantas cotações há'); else setCotacoesNoPedido(count); });
+    return () => { vivo = false; };
+  }, [pedido.id]);
 
   const salvar = umaVez(async () => {
     if (!form.descricao_material.trim()) { alert('A descrição não pode ficar vazia.'); return; }
@@ -882,6 +894,13 @@ export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito, 
     if (!(qtd > 0)) { alert('Informe uma quantidade maior que zero.'); return; }
     const chave = (l: Livre[]) => JSON.stringify((l || []).filter((i) => String(i?.nome || '').trim()).map((i) => [String(i.nome).trim(), Number(i.quantidade) || 1, String(i.descricao || '').trim(), i.valor_unitario ?? null, String(i.fornecedor_sugerido || '').trim(), String(i.link_url || '').trim()]));
     const itensMudaram = chave(itensNovos) !== chave(pedido.itens);
+    if (itensMudaram && listaDeItensMudou(pedido.itens, itensNovos)) {
+      // conferido de novo na hora de salvar: alguém pode ter lançado a primeira cotação com esta janela aberta
+      const { count, error } = await supabase.from('pcp_cotacoes_fornecedores').select('id', { count: 'exact', head: true }).eq('pedido_id', pedido.id);
+      // a contagem que não veio vale como "não conferi", nunca como "nenhuma cotação"
+      if (error || count == null) { alert('Não foi possível conferir se o pedido já tem cotação (' + (error?.message || 'o banco não disse quantas há') + '). Nada foi salvo.'); return; }
+      if (count > 0) { alert(fraseDaListaTravada(count) + ' Nada foi salvo.'); return; }
+    }
     // Etapa 15c (05/10/2026): o centro de custo também se corrige aqui (antes só no Financeiro); o texto antigo acompanha o código
     const centroMudou = (form.centroId || null) !== (pedido.centro_custo_id || null);
     let centroTexto = pedido.centro_custo ?? null;
@@ -922,6 +941,14 @@ export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito, 
       )}
       <Rotulo>Descrição do material / serviço *</Rotulo>
       <Texto value={form.descricao_material} onChange={e => set('descricao_material', e.target.value)} rows={3} />
+      {!!cotacoesNoPedido && (
+        <div data-lista-travada="">
+          <Faixa tom="erro">{fraseDaListaTravada(cotacoesNoPedido)} Valor, fornecedor sugerido e link continuam editáveis.</Faixa>
+        </div>
+      )}
+      {!!erroCotacoes && (
+        <Faixa tom="erro">Não foi possível conferir se o pedido já tem cotação ({erroCotacoes}). A lista de itens só será salva depois dessa conferência, na hora de salvar.</Faixa>
+      )}
       <div className="acn-flx-bloco">
         <ItensDemandaEditor itens={itens} onChange={setItens} titulo="Itens a comprar" comValor comFornecedor semRemover={semRemoverItens}
           dica="Valor, fornecedor sugerido e link são opcionais: se não souber, o comprador completa." />

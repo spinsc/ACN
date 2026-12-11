@@ -19,6 +19,7 @@ import KanbanColuna from './KanbanColuna';
 import { combinaBusca } from './SearchUtils';
 import { pedidoCombinaComBusca, ordenarPedidos, ordensDisponiveis, type OrdemDeCompras } from './ComprasBuscaOrdem';
 import { situacaoDaDivisao, renumerarVencedoras, dividirPedido, listaAlteradaDepoisDeCotar } from './DivisaoDoPedido';
+import { problemasDasPosicoes, posicoesQueNaoExistem, fraseDosProblemas, listaDeItensMudou, FRASE_MESA_VELHA } from './CotacaoNaLista';
 import { valorDaFatia, trocarVencedoras, donosDosItens } from './ComparativoDeCotacoes';
 import ComparativoDeCotacoesTela from './ComparativoDeCotacoesTela';
 import { useCelular, SeletorEtapas, etapaInicial } from './Celular';
@@ -1613,6 +1614,19 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     return data || [];
   };
 
+  // 11/12/2026 (PC-00354): a Mesa do Luiz estava aberta desde antes de o pedido ser dividido em outro computador (14:27); às 14:32 ela gravou
+  // uma cotação para as posições 14, 15 e 16, que já tinham saído para o PC-00354-B, e essa cotação foi aprovada no dia seguinte: uma entrega
+  // que nunca chega e R$ 25,88 contados duas vezes. Antes de gravar, corrigir ou aprovar uma cotação, a lista é lida de novo no banco.
+  // Devolve a lista de agora, ou o motivo para não gravar (leitura recusada, pedido sumido ou lista diferente da que a Mesa mostra).
+  const lerListaNoBanco = async (pedido: PedidoCompra): Promise<{ itens: unknown } | { erro: string }> => {
+    const { data, error } = await supabase.from('pcp_pedidos_compra').select('itens').eq('id', pedido.id).maybeSingle();
+    if (error) return { erro: 'Não foi possível conferir a lista de itens do pedido (' + error.message + '). Nada foi gravado.' };
+    if (!data) return { erro: 'O pedido não foi encontrado. Nada foi gravado.' };
+    if (listaDeItensMudou(pedido.itens, data.itens)) return { erro: FRASE_MESA_VELHA };
+    return { itens: data.itens };
+  };
+  const FRASE_COTACAO_FORA_DA_LISTA = 'remova esta cotação na Mesa e lance de novo para os itens de agora (corrigir os valores ligaria os preços aos itens errados).';
+
   const adicionarCotacao = umaVez('cotacao', async () => {
     if (!modalCotacoes) return;
     if (erroMesa) { alert('A mesa não conseguiu ler ' + erroMesa + '. Feche e abra a mesa de novo antes de lançar cotação.'); return; }   // 7.57: a contagem de cotações decide a aprovação do departamento
@@ -1625,6 +1639,11 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       alert(`Anexo muito grande (${(novoAnexoCotacao.size/1024/1024).toFixed(1)} MB). O limite é 10 MB.`);
       return;
     }
+    const payloadNovo = payloadDaCotacao(novaCotacao);
+    const naLista = await lerListaNoBanco(modalCotacoes);
+    if ('erro' in naLista) { alert(naLista.erro); return; }
+    const foraDaLista = problemasDasPosicoes(naLista.itens, payloadNovo.itens);
+    if (foraDaLista.length) { alert(`Esta cotação aponta itens que não batem com a lista do pedido: ${fraseDosProblemas(foraDaLista)}. Nada foi gravado: feche a Mesa e abra de novo.`); return; }
     setEnviandoCotacao(true);
     let anexo: { url:string; nome:string } | null = null;
     if (novoAnexoCotacao) {
@@ -1634,7 +1653,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     }
     const { error } = await supabase.from('pcp_cotacoes_fornecedores').insert([{
       pedido_id: modalCotacoes.id,
-      ...payloadDaCotacao(novaCotacao),
+      ...payloadNovo,
       anexo_url: anexo?.url || null,
       anexo_nome: anexo?.nome || null,
       criado_por: currentUser?.email,
@@ -1748,6 +1767,8 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   })();
 
   const iniciarEdicaoCotacao = (c: CotacaoDoPedido) => {
+    const foraDaLista = problemasDasPosicoes(modalCotacoes?.itens, c.itens);
+    if (foraDaLista.length) { alert(`Esta cotação foi lançada para itens que não batem com a lista do pedido: ${fraseDosProblemas(foraDaLista)}. Para acertar, ${FRASE_COTACAO_FORA_DA_LISTA}`); return; }
     setEditandoCotacaoId(c.id);
     setEditCotacaoForm(formDaCotacao(c, modalCotacoes?.quantidade, modalCotacoes));
   };
@@ -1770,6 +1791,10 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
         alert('Esta cotação já foi escolhida para estes itens. Desfaça a escolha dela antes de desmarcar um deles (os preços podem ser corrigidos).'); return;
       }
     }
+    const naLista = await lerListaNoBanco(modalCotacoes!);
+    if ('erro' in naLista) { alert(naLista.erro); return; }
+    const foraDaLista = problemasDasPosicoes(naLista.itens, c.itens);
+    if (foraDaLista.length) { alert(`Esta cotação foi lançada para itens que não batem com a lista do pedido: ${fraseDosProblemas(foraDaLista)}. Nada foi gravado: ${FRASE_COTACAO_FORA_DA_LISTA}`); return; }
     setSalvandoEdicaoCotacao(true);
     const payload: AtualizacaoDaCotacao = { ...payloadDaCotacao(editCotacaoForm), atualizado_em: new Date().toISOString(), atualizado_por_nome: currentUser?.nome || null };
     const novoValorTotal = payload.valor;
@@ -1996,6 +2021,11 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     // 04/12/2026 ("Uma operação, dois CNPJ"): a compra não fecha sem dizer QUEM COMPRA (o CNPJ da ordem de compra e da nota do fornecedor). A janela já barra; aqui é a trava de quem chama por outro caminho.
     const quemCompra = empresaParaGravar(empresa);
     if (!quemCompra) { alert(erroDaEmpresaObrigatoria(empresa, 'que compra') || 'Escolha a empresa que compra.'); return false; }
+    const vencedorasFora = vencedorasDoPedido(pedido).filter((v) => posicoesQueNaoExistem(pedido.itens, v.itens).length);
+    if (vencedorasFora.length) {
+      alert(`A cotação vencedora de ${vencedorasFora.map((v) => v.fornecedor).join(' e ')} aponta itens que não estão na lista do pedido. A compra não foi confirmada: volte o pedido para "Em Andamento", remova essa cotação na Mesa e escolha de novo.`);
+      return false;
+    }
     const upd: AtualizacaoDoPedido = { status_compra: 'Comprado', empresa: quemCompra };
     if (prazo) upd.data_prevista_recebimento = prazo;
     // 20/10/2026: o fornecedor envia ou o Compras coleta; na coleta a data é o dia da coleta e ela ainda não foi feita
@@ -2141,6 +2171,8 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   // obrigatório — nem sempre dá pra conseguir 3 fornecedores pro mesmo item.
   const aprovarCotacaoComoVencedora = (cotacao: CotacaoDoPedido) => {
     if (!modalCotacoes) return;
+    const foraDaLista = problemasDasPosicoes(modalCotacoes.itens, cotacao.itens);
+    if (foraDaLista.length) { alert(`Esta cotação não pode ser aprovada: ela aponta itens que não batem com a lista do pedido (${fraseDosProblemas(foraDaLista)}). Para acertar, ${FRASE_COTACAO_FORA_DA_LISTA}`); return; }
     if (erroMesa) { alert('A mesa não conseguiu ler ' + erroMesa + '. Feche e abra a mesa de novo antes de aprovar.'); return; }   // 7.57: sem a leitura não dá para saber se há aprovação pendente
     // A previsão de recebimento saiu daqui em 24/09/2026: quem aprova decide a
     // cotação e se libera, só isso. O prazo é combinado com o fornecedor e quem
@@ -2188,9 +2220,14 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     const { data: jaPendentes, error: erroJa } = await supabase.from('pcp_aprovacoes').select('id,tipo')
       .eq('pedido_id', modalCotacoes.id).eq('status', 'pendente');
     const { data: pedidoVenc, error: erroVenc } = await supabase.from('pcp_pedidos_compra')
-      .select('id,vencedora_id,vencedoras').eq('id', modalCotacoes.id).maybeSingle();
+      .select('id,vencedora_id,vencedoras,itens').eq('id', modalCotacoes.id).maybeSingle();
     // 7.57: falha de leitura aqui criava uma segunda linha de aprovação pendente para o mesmo nível
     if (erroJa || erroVenc) { setVerificandoSenha(false); setErroSenha('Não foi possível conferir as aprovações do pedido: ' + (erroJa || erroVenc)!.message); return; }
+    // 11/12/2026 (PC-00354): a lista pode ter mudado desde que a Mesa abriu (divisão, edição, outra aba); a escolha só vale sobre a lista de agora
+    if (!pedidoVenc) { setVerificandoSenha(false); setErroSenha('O pedido não foi encontrado. Nada foi gravado.'); return; }
+    if (listaDeItensMudou(modalCotacoes.itens, pedidoVenc.itens)) { setVerificandoSenha(false); setErroSenha(FRASE_MESA_VELHA); return; }
+    const foraDaLista = problemasDasPosicoes(pedidoVenc.itens, cotacao.itens);
+    if (foraDaLista.length) { setVerificandoSenha(false); setErroSenha(`Esta cotação aponta itens que não batem com a lista do pedido (${fraseDosProblemas(foraDaLista)}). Nada foi gravado: ${FRASE_COTACAO_FORA_DA_LISTA}`); return; }
     // V3c (24/11/2026): o valor das vencedoras já escolhidas mora na tabela nova; sem ele a SOMA gravada em valor_compra sairia menor
     const pedidoVencBruto = pedidoVenc;
     const venc3 = await anexarValoresDoPedido(pedidoVencBruto);
@@ -3127,6 +3164,8 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                   {cotacoes.map((c) => {
                     const compraDecidida = ['Aprovado','Comprado'].includes(modalCotacoes?.status_compra ?? '');
                     const emEdicao = editandoCotacaoId === c.id;
+                    // 11/12/2026: cotação lançada para uma lista que mudou depois (PC-00354, PC-00300): fica à vista e não se aprova
+                    const foraDaLista = problemasDasPosicoes(modalCotacoes?.itens, c.itens);
                     return (
                     <div key={c.id} className={'acn-cmp-cot' + (vencedoraId===c.id || vencedoras.some((v)=>v.cotacao_id===c.id) ? ' venc' : '')}>
                       {emEdicao ? (
@@ -3146,7 +3185,13 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                           <div className="acn-forte">
                             {c.fornecedor_nome}
                             {(vencedoraId===c.id || vencedoras.some((v)=>v.cotacao_id===c.id)) && <span className="acn-txt-ok acn-cmp-venc">✓ VENCEDORA{Array.isArray(c.itens) && c.itens.length ? ' DOS ITENS' : ''}</span>}
+                            {foraDaLista.length > 0 && <> <Selo familia="erro" title={fraseDosProblemas(foraDaLista, 10)}>Itens fora da lista</Selo></>}
                           </div>
+                          {foraDaLista.length > 0 && (
+                            <div data-cotacao-fora-da-lista={c.id}>
+                              <Faixa tom="erro">Esta cotação aponta itens que não batem com a lista do pedido: {fraseDosProblemas(foraDaLista)}. Ela não pode ser aprovada nem corrigida: {FRASE_COTACAO_FORA_DA_LISTA}</Faixa>
+                            </div>
+                          )}
                           <div className="acn-ajuda">
                             {textoComposicao(c) ? `${textoComposicao(c)} · ` : ''}
                             <strong className="acn-forte">{c.valor ? fmt(c.valor) : '—'}</strong>
@@ -3167,7 +3212,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                       </div>
                       <CotacaoAreaLivre cotacao={c}
                         onSaved={(html:string)=>setCotacoes(prev=>prev.map(x=>x.id===c.id?{...x,area_livre:html}:x))} />
-                      {!compraDecidida && !aprovacoesPedido.some(a => a.status === 'pendente' && a.tipo !== 'departamento')
+                      {!compraDecidida && !foraDaLista.length && !aprovacoesPedido.some(a => a.status === 'pendente' && a.tipo !== 'departamento')
                         && !vencedoras.some((v)=>v.cotacao_id===c.id) && (
                         <Botao variante="primario" icone={mdiCheck} className="acn-cmp-largo"
                           onClick={()=>aprovarCotacaoComoVencedora(c)}>
@@ -3182,7 +3227,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                           ✅ Aprovar na cotação vencedora", mas o botão acima some quando há pendência — e não havia
                           outro. A compra ficava parada sem ninguém conseguir aprovar. Agora quem aprova vê o botão
                           na cotação que já é a vencedora (só nela: a escolha da vencedora já foi feita). */}
-                      {!compraDecidida && ehVencedora({ vencedora_id: vencedoraId, vencedoras }, c.id) && !!vencedoraId && podeAprovarCompra(currentUser)
+                      {!compraDecidida && !foraDaLista.length && ehVencedora({ vencedora_id: vencedoraId, vencedoras }, c.id) && !!vencedoraId && podeAprovarCompra(currentUser)
                         && aprovacoesPedido.some(a => a.status === 'pendente' && a.tipo !== 'departamento') && (
                         <Botao variante="primario" icone={mdiCheck} className="acn-cmp-largo"
                           onClick={()=>aprovarCotacaoComoVencedora(c)}>
