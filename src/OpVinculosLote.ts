@@ -75,6 +75,33 @@ async function comValorEmLote(
   return { valorada: (l: Livre) => porId.get(String(l.id)) || l, recusou: !!r.erro };
 }
 
+/** "A1704.2610/05" → "A1704.2610" (o número do lote). */
+export const baseDoLote = (opl: unknown) => txt(opl).replace(/\/\d+$/, '');
+
+export type LoteDaBusca = { base: string; unidades: number | null };
+
+/**
+ * Os lotes que aparecem num resultado de busca, com as unidades de CADA UM contadas no banco (14/12/2026). Antes o botão "Dossiê do lote inteiro"
+ * contava só o que a busca trouxe, e a busca para em 30: um lote de 90 aparecia como "(30 unidades)", e o lote com uma unidade só na lista nem ganhava botão.
+ * Conta como o dossiê conta: o número do lote e os `número/NN`. Contagem recusada: `unidades` nulo (o botão sai sem número, nunca com número errado),
+ * só para os lotes que a busca já mostrava com duas unidades ou mais.
+ */
+export async function lotesDaBusca(opcoes: { opl?: unknown }[]): Promise<LoteDaBusca[]> {
+  const vistas = new Map<string, number>();
+  opcoes.forEach((o) => { if (/\/\d+$/.test(txt(o.opl))) vistas.set(baseDoLote(o.opl), (vistas.get(baseDoLote(o.opl)) || 0) + 1); });
+  const bases = [...vistas.keys()];
+  if (!bases.length) return [];
+  try {
+    const filtro = bases.map((b) => `opl.eq.${naLista([b])},opl.like.${naLista([`${b}/%`])}`).join(',');
+    const lidas: { opl?: unknown }[] = await lerPaginado(() => supabase.from('oples').select('opl').or(filtro).order('id'));
+    const total = new Map<string, number>();
+    lidas.forEach((o) => total.set(baseDoLote(o.opl), (total.get(baseDoLote(o.opl)) || 0) + 1));
+    return bases.map((base) => ({ base, unidades: total.get(base) || 0 })).filter((l) => l.unidades > 1);
+  } catch {
+    return bases.filter((b) => vistas.get(b)! > 1).map((base) => ({ base, unidades: null }));
+  }
+}
+
 /** O mesmo que `carregarDossie` para cada OP da lista, lendo cada tabela uma vez. `base` é o número do lote e `sufixadas` as OPs `base/…` (as "demais unidades"). */
 export async function carregarDossiesDoLote(base: string, ops: Opl[], sufixadas: Livre[]): Promise<Dossie[]> {
   if (!ops.length) return [];

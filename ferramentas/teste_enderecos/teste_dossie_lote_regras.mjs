@@ -43,7 +43,7 @@ function condicao(termo) {
   if (!m) throw new Error('filtro que o banco falso não entende: ' + termo);
   const [, col, op, bruto] = m;
   if (op === 'eq') { const v = semAspas(bruto); return (l) => l[col] != null && String(l[col]) === v; }
-  if (op === 'ilike') { const re = comoLike(semAspas(bruto), true); return (l) => l[col] != null && re.test(String(l[col])); }
+  if (op === 'like' || op === 'ilike') { const re = comoLike(semAspas(bruto), op === 'ilike'); return (l) => l[col] != null && re.test(String(l[col])); }
   if (op === 'in') { const vs = partir(bruto.slice(1, -1)).map(semAspas); return (l) => l[col] != null && vs.includes(String(l[col])); }
   if (op === 'cs' && bruto.startsWith('{')) { const vs = partir(bruto.slice(1, -1)).map(semAspas); return (l) => Array.isArray(l[col]) && vs.every((v) => l[col].includes(v)); }
   if (op === 'cs') { const parte = JSON.parse(bruto); return (l) => contido(l[col], parte); }
@@ -86,7 +86,7 @@ function consulta(tabela) {
 globalThis.__banco = { from: consulta };
 
 const { carregarDossie } = await import('../../src/OpVinculos.ts');
-const { carregarDossiesDoLote } = await import(process.env.LOTE || '../../src/OpVinculosLote.ts');   // LOTE: cópia com defeito plantado
+const { carregarDossiesDoLote, lotesDaBusca } = await import(process.env.LOTE || '../../src/OpVinculosLote.ts');   // LOTE: cópia com defeito plantado
 const antigo = process.env.ANTES ? (await import(pathToFileURL(process.env.ANTES + '/OpVinculos.ts').href)).carregarDossie : null;
 
 // ─── os dados (inventados) ───────────────────────────────────────────────────
@@ -205,6 +205,28 @@ const tabelas = ['oples_valores', 'crm_oportunidades_basico', 'licitacao_pedidos
 for (const tabela of tabelas) {
   const r = await comparar(`recusa de ${tabela}`, pequeno, 'ZZT.2611', [tabela]);
   conferir(`recusa de ${tabela} aparece em falhas`, r.emLote.some((d) => d.falhas.length > 0));
+}
+
+// 4) o botão "Dossiê do lote inteiro" da busca: conta as unidades no banco, não as que a busca trouxe (que para em 30)
+{
+  const linhas = (base, n, extra = []) => [...extra, ...Array.from({ length: n }, (_, i) => ({ id: `${base}-${i}`, opl: `${base}/${String(i + 1).padStart(2, '0')}` }))];
+  const grande = linhas('A1419.2607', 90);
+  const esquisito = linhas('OP A1517.2607 - (TESTE), 2', 3, [{ id: 'semsufixo', opl: 'OP A1517.2607 - (TESTE), 2' }]);
+  TABELAS = { oples: [...grande, ...esquisito, ...linhas('A1419.26070', 5), ...linhas('A2000.2611', 1)] }; RECUSADAS = new Set();
+  pedidos = [];
+  const daBusca = await lotesDaBusca(grande.slice(0, 30));
+  conferir('busca: 30 na lista, 90 no lote', texto(daBusca) === texto([{ base: 'A1419.2607', unidades: 90 }]), texto(daBusca));
+  conferir('busca: um pedido só', pedidos.length === 1, `${pedidos.length}`);
+  const uma = await lotesDaBusca([...grande.slice(0, 29), esquisito[1]]);
+  conferir('busca: lote com uma unidade só na lista também ganha botão, com o número sem sufixo contado',
+    texto(uma) === texto([{ base: 'A1419.2607', unidades: 90 }, { base: 'OP A1517.2607 - (TESTE), 2', unidades: 4 }]), texto(uma));
+  conferir('busca: lote de uma unidade não ganha botão', (await lotesDaBusca(linhas('A2000.2611', 1))).length === 0);
+  pedidos = [];
+  conferir('busca: OP sem sufixo não pergunta nada ao banco', (await lotesDaBusca([{ opl: 'D0800.2610' }])).length === 0 && pedidos.length === 0);
+  RECUSADAS = new Set(['oples']);
+  const recusada = await lotesDaBusca([...grande.slice(0, 30), esquisito[1]]);
+  conferir('busca: contagem recusada não inventa número', texto(recusada) === texto([{ base: 'A1419.2607', unidades: null }]), texto(recusada));
+  RECUSADAS = new Set();
 }
 
 console.log(falhou ? `FALHOU ${falhou} de ${feitas}` : `OK: ${feitas} conferências`);

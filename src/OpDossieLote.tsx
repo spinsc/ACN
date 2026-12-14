@@ -12,7 +12,7 @@
 import React, { useState, useEffect } from 'react';
 import { bancoOp as supabase } from './banco';
 import { pendenciasEmAberto, type Dossie as DossieLido } from './OpVinculos';
-import { carregarDossiesDoLote } from './OpVinculosLote';
+import { carregarDossiesDoLote, baseDoLote } from './OpVinculosLote';
 import { etapaDaOp, desdeQuandoNaEtapa, diasDesde, textoDias } from './EtapasOp';
 import { fluxoLabel, fluxoEfetivo } from './FluxoEntrega';
 import { fluxoDaOp, ehUnidadeDeEnvio, resumoDosFluxosDoLote } from './FluxoMisto';
@@ -35,8 +35,7 @@ const fmtD  = (d: Parameters<typeof diaBR>[0]) => diaBR(d);
 const fmtDH = (d: string | null | undefined) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
 const fmtR  = (v: unknown) => (v == null || v === '' ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 
-/** "A1704.2610/05" → "A1704.2610" (o número do lote). */
-export const baseDoLote = (opl: unknown) => String(opl || '').trim().replace(/\/\d+$/, '');
+export { baseDoLote };
 /** "A1704.2610/05" → "05" (o número da unidade; "—" se a OP não tiver sufixo). */
 import { textosDasOps, legendaDasUnidades } from './TextosDaOp';
 const sufixoDe = (opl: unknown) => (String(opl || '').match(/\/(\d+)$/) || [])[1] || '—';

@@ -27,6 +27,7 @@ import { mostrarAviso } from './Feedback';
 import { textosDasOps } from './TextosDaOp';
 import { OndeEstaAgora } from './OndeEstaAgora';
 import { DossieLote, baseDoLote } from './OpDossieLote';
+import { lotesDaBusca, type LoteDaBusca } from './OpVinculosLote';
 import { QuadroComprasLigadas, podePedirCompraDaOp, usuarioAtual } from './ComprasLigadas';
 import { QuadroServicosLigados } from './TerceirosLigados';
 import { QuadroFiscalDaOp } from './FiscalProntidaoTela';
@@ -494,22 +495,20 @@ export function RelDossieOp() {
   const [erro, setErro] = useState('');   // a busca ou a leitura da OP recusada pelo banco: nunca vale como "nenhuma OP"
   const ocupado = useRef(false);
   // lote inteiro (pedido do usuário em 16/10/2026): quando o número digitado casa com várias unidades de um mesmo lote, a busca oferece o dossiê dele
-  const [lote, setLote] = useState(null);
-  const lotesAchados = (() => {
-    const porBase = new Map();
-    (opcoes || []).forEach((op: Opl) => { if (/\/\d+$/.test(String(op.opl || '').trim())) porBase.set(baseDoLote(op.opl), (porBase.get(baseDoLote(op.opl)) || 0) + 1); });
-    return [...porBase.entries()].filter(([, n]) => n > 1);
-  })();
+  const [lote, setLote] = useState<string | null>(null);
+  const [lotes, setLotes] = useState<LoteDaBusca[]>([]);
 
   const buscar = async (e?: React.FormEvent) => {
     e?.preventDefault?.();
     if (!termo.trim() || ocupado.current) return;
     ocupado.current = true;
-    setBuscando(true); setDossie(null); setLote(null); setErro('');
+    setBuscando(true); setDossie(null); setLote(null); setErro(''); setLotes([]);
     try {
       const falhas: string[] = [];
       const ops = await buscarOps(termo, falhas);
       if (!ops.length && falhas.length) { setOpcoes(null); setErro('Não foi possível buscar agora: o banco não respondeu. Isso não quer dizer que a OP não exista — tente de novo.'); return; }
+      // as unidades de cada lote são contadas no banco: a busca traz no máximo 30 OPs
+      setLotes(ops.length > 1 ? await lotesDaBusca(ops) : []);
       setOpcoes(ops);
       if (ops.length === 1) await abrir(ops[0]);
     } catch {
@@ -551,9 +550,9 @@ export function RelDossieOp() {
       {lote && <DossieLote base={lote} onVoltar={() => setLote(null)} />}
       {opcoes && opcoes.length > 1 && !dossie && !lote && (
         <div className="acn-dos-opcoes">
-          {lotesAchados.map(([base, n]) => (
+          {lotes.map(({ base, unidades }) => (
             <Botao key={base} className="acn-dos-lote-btn" onClick={() => setLote(base)}>
-              📦 Dossiê do lote inteiro: {base} ({n} unidades)
+              📦 Dossiê do lote inteiro: {base}{unidades != null ? ` (${unidades} unidades)` : ''}
             </Botao>
           ))}
           <div className="acn-dos-opcoes-tit">{opcoes.length} OPs encontradas — escolha uma:</div>
