@@ -60,7 +60,7 @@ const TITULOS = [
     viagem: { id: 'vg-1', titulo: 'Instalação de exemplo', data_saida: '2026-12-23', status: 'provisionamento', verba_total: 800, verba_liberada_valor: 800, verba_liberada_por: 'Marina Exemplo' } }),
 ];
 const HISTORICO = [{ em: '2026-12-01T10:00:00Z', por: 'Sistema', acao: 'criado', texto: 'Nasceu da parcela 001 da nota guardada em Notas de entrada.' }];
-const PODER = { admin: true, gerente: false, limite: 5000, perfis: ['Gerente administrativo'], eu_id: 'U-ADM' };
+const PODER = { admin: true, gerente: false, limite: 5000, perfis: ['Gerente administrativo'], eu_id: 'U-ADM', pagos_fora_ate: '2026-12-31' };
 const conta = (id, empresa, apelido, banco, ativo = true) => ({ id, empresa, apelido, banco_codigo: '000', banco_nome: banco, agencia: '0001', conta: '12345-6', tipo: 'corrente', chave_pix: null, observacao: null, ativo });
 const CONTAS = [conta('C-ACN1', 'ACN', 'Banco do Exemplo ACN', 'BANCO DO EXEMPLO'), conta('C-ACN2', 'ACN', 'Cooperativa Exemplo ACN', 'COOPERATIVA EXEMPLO'), conta('C-DET', 'DETECH', 'Banco do Exemplo DETECH', 'BANCO DO EXEMPLO')];
 
@@ -294,6 +294,15 @@ const abrirTitulo = async (page, nome) => { const ok = await page.evaluate((n) =
       const arquivo = await page.$('.acn-fcad-box input[type=file], .acn-fcad-box-p input[type=file]');
       if (arquivo) await arquivo.uploadFile(pdf);
       await espera(600); await salvarJanela(page, '08-baixa'); await fecharJanelas(page);
+
+      // registrar o que já foi pago fora do sistema (só abre a janela: nada é gravado)
+      await ir(page, '#/financeiro/contas-a-pagar');
+      await page.waitForSelector('.acn-cap-tabela', { timeout: 30000 }); await espera(600);
+      await page.evaluate(() => { ['PARAFUSOS EXEMPLO', 'ELÉTRICA MODELO'].forEach(n => { const tr = [...document.querySelectorAll('.acn-cap-tabela tbody tr[data-titulo]')].find(x => x.innerText.includes(n)); const c = tr && tr.querySelector('td.acn-cap-marca input'); if (c && !c.checked) c.click(); }); });
+      await espera(500); await clicarTexto(page, '[data-barra-de-aprovacao] button', 'Registrar 2'); await espera(900);
+      await page.evaluate(() => { const s = document.querySelector('#cap-ja-conta-ACN'); if (s && !s.value && s.options.length > 1) { s.value = s.options[1].value; s.dispatchEvent(new Event('change', { bubbles: true })); } });
+      await escrever(page, '#cap-ja-motivo', 'Pagos pelo banco antes de o sistema entrar em uso'); await espera(500);
+      await salvarJanela(page, '21-ja-pago'); await fecharJanelas(page);
 
       // conta sem nota com rateio
       await clicarTexto(page, '.acn-main button', 'Lançar conta a pagar'); await espera(900);

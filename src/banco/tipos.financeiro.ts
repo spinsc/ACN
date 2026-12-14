@@ -2547,6 +2547,10 @@ export type Database = {
         Args: { p: Json }
         Returns: any
       }
+      financeiro_titulos_registrar_pagos: {
+        Args: { p: Json }
+        Returns: any
+      }
       financeiro_titulos_travas: {
         Args: { p_chaves: string[] }
         Returns: any

@@ -8,6 +8,10 @@
   "mudancas": [
     {
       "data": "2026-12-14",
+      "texto": "Contas a pagar: Registrar como já pago, para o que foi pago fora do sistema (vários de uma vez, sem programar nem aprovar; vale até 31/12/2026)."
+    },
+    {
+      "data": "2026-12-14",
       "texto": "Primeira versão do manual: as contas a pagar (conta bancária, programar, aprovar, dar baixa, conta sem nota, contas fixas e previsão) e as outras abas do Financeiro."
     }
   ]

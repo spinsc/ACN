@@ -169,6 +169,32 @@ Se a nota que gerou o título está ligada a um pedido de compra e o **valor** f
 
 > **Dica:** não existe pagamento pela metade. Se vai pagar só uma parte, **divida** o título em parcelas antes.
 
+## Registrar o que já foi pago fora do sistema
+
+**Quando usar:** para o que foi pago enquanto o contas a pagar ainda não estava em uso, e que por isso aparece como vencido. **Só para o que já foi pago:** o que ainda vai ser pago segue o caminho normal (programar, aprovar, dar baixa).
+
+**Quem faz:** quem aprova pagamentos, ou seja, o **Admin** e, até o limite da alçada por título, o **Gerente administrativo**.
+
+**Até quando vale:** até **31/12/2026**. Depois disso o botão deixa de aparecer.
+
+**Passo a passo**
+
+1. Na lista, marque a caixa de cada título que **já foi pago** (ou abra um título só).
+2. Clique em **Registrar como já pago**.
+3. Escolha a **conta bancária** de onde saiu, uma para cada empresa.
+4. Em cada título, confira **Pago em**. O dia já vem com o vencimento; para o que ainda não venceu, você digita.
+5. Se houve **juros e multa** ou **desconto**, preencha. O **valor pago** se calcula sozinho.
+6. Escreva o **motivo** (vale para todos). O **comprovante** é opcional: um arquivo, como o extrato do banco, vale para o lote.
+7. Confirme.
+
+![A janela Registrar como já pago](img/21-ja-pago.jpg)
+
+**O que acontece:** os títulos vão direto para **Pago**, sem programação nem aprovação, com o selo **Pago fora do sistema** e o nome de quem registrou. É tudo ou nada: se um deles não puder, nenhum é registrado, e a tela diz qual.
+
+**O que fica de fora:** título programado (dê a baixa normal ou tire da programação), travado (libere antes), antes do início e conta com **valor a confirmar**.
+
+> **Atenção:** confira o título antes de marcar. A caixa do alto da lista marca **todos** os que aparecem, inclusive os que ainda não foram pagos. Se errar, o Admin ou o gerente usa **Estornar a baixa**.
+
 ## Desfazer um passo
 
 | Você quer | O que fazer | Quem |

@@ -53,6 +53,8 @@ export type Titulo = {
   aprovado_em: string | null; aprovado_por: string | null; aprovado_limite: number | null; travado: boolean; trava: TravaDoTitulo | null;
   pago_em: string | null; pago_conta_id: string | null; pago_conta: string | null; valor_pago: number | null; juros: number | null; multa: number | null; desconto: number | null;
   comprovante: string | null; comprovante_nome: string | null; baixa_em: string | null; baixa_por: string | null;
+  /** O motivo, quando o título foi registrado como já pago fora do sistema (nulo = baixa normal ou não pago). */
+  pago_fora: string | null;
   // P3b: a conta lançada à mão e a de conta fixa (no título de nota tudo vem nulo)
   descricao: string | null; categoria_id: string | null; categoria: string | null; competencia: string | null; rateio: ParteDoRateioLida[] | null;
   referente_tipo: string | null; referente_id: string | null; referente_descricao: string | null; conta_fixa_id: string | null; conta_fixa_numero: string | null;
@@ -61,7 +63,7 @@ export type Titulo = {
   pedido_terceiro: PedidoDeTerceiro | null; cte: CteDoTitulo | null; viagem: ViagemDoTitulo | null;
 };
 /** O poder de quem lê (o banco calcula): Admin aprova qualquer valor; o gerente da alçada aprova até `limite`; `eu_id` é a pessoa real (quem programou não aprova). */
-export type PoderNasContas = { admin: boolean; gerente: boolean; limite: number | null; perfis: string[]; eu_id: string | null };
+export type PoderNasContas = { admin: boolean; gerente: boolean; limite: number | null; perfis: string[]; eu_id: string | null; pagos_fora_ate: string | null };
 export type TitulosLidos = { titulos: Titulo[]; hoje: string | null; inicio: string | null; eu: PoderNasContas | null };
 
 export const INICIO_DAS_CONTAS = '2026-12-01';   // a mesma data da coluna `antes_do_inicio` do banco (decisão 3 do Matheus)
@@ -142,6 +144,7 @@ export function lerTitulo(b: unknown): Titulo | null {
     } : null,
     pago_em: dia(b.pago_em), pago_conta_id: texto(b.pago_conta_id), pago_conta: texto(b.pago_conta), valor_pago: numero(b.valor_pago), juros: numero(b.juros), multa: numero(b.multa),
     desconto: numero(b.desconto), comprovante: texto(b.comprovante), comprovante_nome: texto(b.comprovante_nome), baixa_em: texto(b.baixa_em), baixa_por: texto(b.baixa_por),
+    pago_fora: texto(b.pago_fora),
     descricao: texto(b.descricao), categoria_id: texto(b.categoria_id), categoria: texto(b.categoria), competencia: dia(b.competencia),
     rateio: Array.isArray(b.rateio) ? b.rateio.filter(ehObjeto).map(r => ({ centro_custo_id: String(r.centro_custo_id ?? ''), percentual: numero(r.percentual) ?? 0,
       codigo: texto(r.codigo), nome: texto(r.nome) })).filter(r => r.centro_custo_id) : null,
@@ -155,7 +158,7 @@ export function lerTitulo(b: unknown): Titulo | null {
 /** O poder de quem lê. Nulo = o banco não disse (a tela não oferece aprovar, liberar nem estornar; o banco recusaria de qualquer jeito). */
 export function lerPoder(b: unknown): PoderNasContas | null {
   if (!ehObjeto(b)) return null;
-  return { admin: b.admin === true, gerente: b.gerente === true, limite: numero(b.limite), perfis: Array.isArray(b.perfis) ? b.perfis.map(String) : [], eu_id: texto(b.eu_id) };
+  return { admin: b.admin === true, gerente: b.gerente === true, limite: numero(b.limite), perfis: Array.isArray(b.perfis) ? b.perfis.map(String) : [], eu_id: texto(b.eu_id), pagos_fora_ate: dia(b.pagos_fora_ate) };
 }
 
 /** A resposta inteira. Nulo = a resposta não tem o formato esperado (nunca vale como "nenhum título"). */
@@ -430,8 +433,9 @@ export const erroDoMotivo = (motivo: string, oQue: string): string =>
 
 // Recusas que pedem reler: o título não existe mais (CP003) ou mudou depois de aberto (CP004); P2: a etapa já não é a que a tela mostrava (outra pessoa programou,
 // aprovou, pagou, liberou ou cancelou antes): programado ao dividir ou cancelar (CP024, CP032), não aberto (CP050, CP060, CP073, CP080), já aprovado (CP052, CP065),
-// não programado (CP057, CP064), não aprovado (CP061, CP081), travado (CP068, CP082), sem trava (CP071) e não pago (CP090).
-export const CODIGOS_QUE_PEDEM_RELER = ['CP003', 'CP004', 'CP024', 'CP032', 'CP050', 'CP052', 'CP057', 'CP060', 'CP061', 'CP064', 'CP065', 'CP068', 'CP071', 'CP073', 'CP080', 'CP081', 'CP082', 'CP090', 'CP131', 'CP141', 'CP142'];
+// não programado (CP057, CP064), não aprovado (CP061, CP081), travado (CP068, CP082), sem trava (CP071) e não pago (CP090); no registro do já pago: passou a data (CP161),
+// já não está aberto (CP166), foi programado (CP167) ou travou (CP170).
+export const CODIGOS_QUE_PEDEM_RELER = ['CP003', 'CP004', 'CP024', 'CP032', 'CP050', 'CP052', 'CP057', 'CP060', 'CP061', 'CP064', 'CP065', 'CP068', 'CP071', 'CP073', 'CP080', 'CP081', 'CP082', 'CP090', 'CP131', 'CP141', 'CP142', 'CP161', 'CP166', 'CP167', 'CP170'];
 export function traduzirErroDoTitulo(code: string | null | undefined, message: string | null | undefined): { texto: string; reler: boolean } {
   const reler = CODIGOS_QUE_PEDEM_RELER.includes(String(code || ''));
   const m = String(message || '').trim();
@@ -463,6 +467,7 @@ export function textoDaTrava(t: Pick<Titulo, 'trava'>): string {
 
 /** O selo da etapa (ao lado do vencimento). Vermelho = travado. */
 export function seloDaEtapa(t: Titulo): { texto: string; familia: FamiliaDoSelo } | null {
+  if (t.situacao === 'pago' && t.pago_fora) return { texto: 'Pago fora do sistema', familia: 'info' };
   if (t.situacao !== 'aberto') return null;
   if (t.travado) return { texto: 'Travado: nota × pedido', familia: 'erro' };
   const e = etapaDoTitulo(t);
@@ -565,6 +570,54 @@ export function erroDaBaixa(t: Titulo, b: BaixaDigitada, contas: readonly ContaP
   if (v == null) return 'Juros, multa e desconto: zero ou mais, com até dois centavos.';
   if (v <= 0) return 'O desconto não pode deixar o valor pago em zero ou menos.';
   return erroDoComprovante(arquivo);
+}
+
+// ═══ Registrar como já pago fora do sistema (14/12/2026) ═══════════════════════════════════
+// Para o que foi pago enquanto o contas a pagar não estava em uso: vai direto a "Pago", sem programar nem aprovar. Usa quem aprova (o Admin e, até a alçada por título,
+// o gerente), até a data que o banco diz (31/12/2026); o comprovante é opcional. As mesmas recusas do banco (CP160 a CP174), ditas antes de mandar.
+export const MAXIMO_POR_REGISTRO = 200;
+/** O atalho ainda vale para esta pessoa hoje? (Sem a data do banco, não se oferece.) */
+export const atalhoDoJaPagoValendo = (p: PoderNasContas | null | undefined, hoje: string): boolean => ehGerenteOuAdmin(p) && !!p!.pagos_fora_ate && hoje <= p!.pagos_fora_ate;
+/** Por que este título não se registra como já pago (vazio = registra). */
+export function motivoQueNaoRegistraPago(t: Titulo, p: PoderNasContas | null | undefined, hoje: string): string {
+  if (!ehGerenteOuAdmin(p)) return 'Registrar como já pago é de quem aprova.';
+  if (!atalhoDoJaPagoValendo(p, hoje)) return 'O registro do que foi pago fora do sistema não vale mais: programe, aprove e dê a baixa.';
+  if (t.situacao !== 'aberto') return 'O título não está aberto.';
+  if (t.programado_para) return 'Está programado: dê a baixa normal ou tire da programação.';
+  if (t.antes_do_inicio) return `Vence antes de ${dataBR(INICIO_DAS_CONTAS)} (quem pagava era o Focco): não se registra por aqui.`;
+  if (t.valor_a_confirmar) return 'Confirme o valor da conta antes.';
+  if (t.travado) return 'Travado pela diferença da nota com o pedido: libere antes de registrar.';
+  const teto = p!.limite;
+  if (!p!.admin && (teto == null || t.valor > teto)) return `Passa da sua alçada (até ${teto == null ? '—' : formatarReais(centavos(teto))}): só o Admin registra.`;
+  return '';
+}
+export const podeRegistrarPago = (t: Titulo, p: PoderNasContas | null | undefined, hoje: string): boolean => !motivoQueNaoRegistraPago(t, p, hoje);
+/** O dia que a janela sugere: o vencimento, se já passou ou é hoje. O que ainda não venceu vem VAZIO de propósito: quem pagou antes tem de dizer o dia. */
+export const diaSugeridoDoJaPago = (t: Pick<Titulo, 'vencimento'>, hoje: string): string => (t.vencimento <= hoje ? t.vencimento : '');
+export type LinhaJaPaga = { pago_em: string; juros: string; desconto: string };   // valores: o texto canônico do CampoMoeda ("" = zero)
+/** O valor pago da linha = título + juros e multa − desconto. Nulo = algum campo inválido. */
+export const valorDaLinhaJaPaga = (t: Pick<Titulo, 'valor'>, l: Pick<LinhaJaPaga, 'juros' | 'desconto'>): number | null => valorPagoEmCentavos(t, { juros: l.juros, multa: '', desconto: l.desconto });
+export type RegistroDigitado = {
+  titulos: Titulo[]; linhas: Record<string, LinhaJaPaga>; contaPorEmpresa: Record<string, string>; motivo: string; arquivo: { name: string; size: number; type: string } | null;
+};
+/** A primeira coisa que falta para registrar (vazio = pode mandar). */
+export function erroDoRegistro(r: RegistroDigitado, contas: readonly ContaParaPagar[], p: PoderNasContas | null | undefined, hoje: string): string {
+  if (!r.titulos.length) return 'Nenhum título para registrar.';
+  if (r.titulos.length > MAXIMO_POR_REGISTRO) return `Registre até ${MAXIMO_POR_REGISTRO} títulos de uma vez.`;
+  for (const t of r.titulos) {
+    const m = motivoQueNaoRegistraPago(t, p, hoje);
+    if (m) return `${t.numero}: ${m}`;
+    const ec = erroDaConta(t, r.contaPorEmpresa[t.empresa] ?? '', contas);
+    if (ec) return `${t.numero}: ${ec}`;
+    const l = r.linhas[t.id];
+    if (!l || !diaExiste(l.pago_em) || l.pago_em < '2020-01-01' || l.pago_em > hoje) return `${t.numero}: informe o dia em que o pagamento foi feito (até hoje).`;
+    const v = valorDaLinhaJaPaga(t, l);
+    if (v == null) return `${t.numero}: juros, multa e desconto são zero ou mais, com até dois centavos.`;
+    if (v <= 0) return `${t.numero}: o desconto não pode deixar o valor pago em zero ou menos.`;
+  }
+  const em = erroDoMotivo(r.motivo, 'registrar como já pago');
+  if (em) return em;
+  return r.arquivo ? erroDoComprovante(r.arquivo) : '';
 }
 
 /** O que foi marcado para aprovar ou programar: quantos e quanto. */

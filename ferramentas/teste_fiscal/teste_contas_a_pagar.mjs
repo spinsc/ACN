@@ -199,7 +199,7 @@ const travado = (o = {}) => tit({ travado: true, trava: { linhas: [LINHA_FORA], 
 t('lê os campos da P2 e o poder de quem lê; trava só vale se o banco disser', () => {
   const l = C.lerTitulos({ titulos: [bruto({ situacao: 'pago', pago_em: '2026-12-09', valor_pago: '100.5', comprovante: 'privado:contas-a-pagar/x/a.pdf' })], hoje: HOJE, eu: { admin: false, gerente: true, limite: '5000', perfis: ['G'], eu_id: 'U1' } });
   assert.equal(l.titulos[0].situacao, 'pago'); assert.equal(l.titulos[0].valor_pago, 100.5); assert.equal(l.titulos[0].travado, false);
-  assert.deepEqual(l.eu, { admin: false, gerente: true, limite: 5000, perfis: ['G'], eu_id: 'U1' });
+  assert.deepEqual(l.eu, { admin: false, gerente: true, limite: 5000, perfis: ['G'], eu_id: 'U1', pagos_fora_ate: null });
   assert.equal(C.lerTitulo(bruto({ travado: 'true' })).travado, false);
   assert.equal(C.lerPoder(null), null);
 });
@@ -385,6 +385,79 @@ t('P4: dividir vale para o CT-e sem parcela; a verba não se cancela à mão; o 
   assert.equal(C.podeReabrir(tit({ origem: 'terceiro', situacao: 'cancelado', cancelado_origem: 'pessoa' })), false);
   assert.equal(C.podeReabrir(tit({ origem: 'cte_parcela', situacao: 'cancelado', cancelado_origem: 'pessoa' })), true);
   assert.equal(C.podeReabrir(tit({ origem: 'cte_parcela', situacao: 'cancelado', cancelado_origem: 'cte' })), false);
+});
+
+// ── Registrar como já pago fora do sistema (14/12/2026) ──
+const PODE = { admin: false, gerente: true, limite: 5000, perfis: ['Gerente administrativo'], eu_id: 'U-GER', pagos_fora_ate: '2026-12-31' };
+const PODE_ADM = { ...PODE, admin: true, gerente: false };
+const CONTAS_JA = [{ id: 'C1', empresa: 'ACN', apelido: 'BB ACN', ativo: true }, { id: 'C2', empresa: 'DETECH', apelido: 'Sicredi DETECH', ativo: true }, { id: 'C3', empresa: 'ACN', apelido: 'Antiga', ativo: false }];
+const linha = (o = {}) => ({ pago_em: '2026-12-08', juros: '', desconto: '', ...o });
+const reg = (ts, o = {}) => ({ titulos: ts, linhas: Object.fromEntries(ts.map(x => [x.id, linha()])), contaPorEmpresa: { ACN: 'C1', DETECH: 'C2' }, motivo: 'pago pelo banco', arquivo: null, ...o });
+t('já pago: a leitura traz a marca do título e a data do poder', () => {
+  assert.equal(tit({ pago_fora: 'pago por fora' }).pago_fora, 'pago por fora'); assert.equal(tit({}).pago_fora, null);
+  assert.equal(C.lerPoder(PODE).pagos_fora_ate, '2026-12-31'); assert.equal(C.lerPoder({ admin: true }).pagos_fora_ate, null);
+});
+t('já pago: o atalho vale para quem aprova, até o dia da data de corte, inclusive', () => {
+  assert.equal(C.atalhoDoJaPagoValendo(PODE, HOJE), true); assert.equal(C.atalhoDoJaPagoValendo(PODE_ADM, HOJE), true);
+  assert.equal(C.atalhoDoJaPagoValendo(PODE, '2026-12-31'), true); assert.equal(C.atalhoDoJaPagoValendo(PODE, '2027-01-01'), false);
+  assert.equal(C.atalhoDoJaPagoValendo({ ...PODE, pagos_fora_ate: null }, HOJE), false);
+  assert.equal(C.atalhoDoJaPagoValendo({ ...PODE, gerente: false }, HOJE), false); assert.equal(C.atalhoDoJaPagoValendo(null, HOJE), false);
+});
+t('já pago: quem fica de fora e por quê', () => {
+  assert.equal(C.motivoQueNaoRegistraPago(tit({}), PODE, HOJE), '');
+  assert.equal(C.motivoQueNaoRegistraPago(tit({ vencimento_a_confirmar: true }), PODE, HOJE), '');
+  assert.match(C.motivoQueNaoRegistraPago(tit({}), { ...PODE, gerente: false }, HOJE), /de quem aprova/);
+  assert.match(C.motivoQueNaoRegistraPago(tit({}), PODE, '2027-01-02'), /não vale mais/);
+  assert.match(C.motivoQueNaoRegistraPago(tit({ situacao: 'pago' }), PODE, HOJE), /não está aberto/);
+  assert.match(C.motivoQueNaoRegistraPago(tit({ situacao: 'cancelado' }), PODE, HOJE), /não está aberto/);
+  assert.match(C.motivoQueNaoRegistraPago(tit({ programado_para: '2026-12-20' }), PODE, HOJE), /programado/);
+  assert.match(C.motivoQueNaoRegistraPago(tit({ antes_do_inicio: true }), PODE, HOJE), /antes de 01\/12\/2026/);
+  assert.match(C.motivoQueNaoRegistraPago(tit({ valor_a_confirmar: true }), PODE, HOJE), /Confirme o valor/);
+  assert.match(C.motivoQueNaoRegistraPago(tit({ travado: true }), PODE, HOJE), /Travado/);
+  assert.match(C.motivoQueNaoRegistraPago(tit({ valor: 5000.01 }), PODE, HOJE), /só o Admin registra/);
+  assert.equal(C.motivoQueNaoRegistraPago(tit({ valor: 5000 }), PODE, HOJE), '');
+  assert.match(C.motivoQueNaoRegistraPago(tit({ valor: 10 }), { ...PODE, limite: null }, HOJE), /só o Admin registra/);
+  assert.equal(C.podeRegistrarPago(tit({ valor: 99999 }), PODE_ADM, HOJE), true);
+});
+t('já pago: o dia sugerido é o vencimento que já passou; o que ainda não venceu vem vazio', () => {
+  assert.equal(C.diaSugeridoDoJaPago(tit({ vencimento: '2026-12-05' }), HOJE), '2026-12-05');
+  assert.equal(C.diaSugeridoDoJaPago(tit({ vencimento: HOJE }), HOJE), HOJE);
+  assert.equal(C.diaSugeridoDoJaPago(tit({ vencimento: '2026-12-11' }), HOJE), '');
+});
+t('já pago: o valor pago da linha é título + juros e multa − desconto', () => {
+  assert.equal(C.valorDaLinhaJaPaga(tit({ valor: 100 }), linha()), 10000);
+  assert.equal(C.valorDaLinhaJaPaga(tit({ valor: 100 }), linha({ juros: '2.5', desconto: '1' })), 10150);
+  assert.equal(C.valorDaLinhaJaPaga(tit({ valor: 100 }), linha({ juros: 'x' })), null);
+});
+t('já pago: o que falta antes de mandar', () => {
+  const a = tit({ valor: 100 }), b = tit({ valor: 50, empresa: 'DETECH' });
+  const erro = r => C.erroDoRegistro(r, CONTAS_JA, PODE, HOJE);
+  assert.equal(erro(reg([a, b])), '');
+  assert.match(erro(reg([])), /Nenhum título/);
+  assert.match(erro(reg(Array.from({ length: 201 }, () => tit({})))), /até 200/);
+  assert.equal(erro(reg(Array.from({ length: 200 }, () => tit({})))), '');
+  assert.match(erro(reg([a, tit({ programado_para: '2026-12-20' })])), /programado/);
+  assert.match(erro(reg([a], { contaPorEmpresa: {} })), /conta bancária ativa/);
+  assert.match(erro(reg([a], { contaPorEmpresa: { ACN: 'C3' } })), /conta bancária ativa/);
+  assert.match(erro(reg([a], { contaPorEmpresa: { ACN: 'C2' } })), /é da DETECH; o título é da ACN/);
+  assert.match(erro(reg([a, b], { contaPorEmpresa: { ACN: 'C1' } })), new RegExp(b.numero + ': Escolha'));
+  assert.match(erro(reg([a], { linhas: { [a.id]: linha({ pago_em: '' }) } })), /informe o dia/);
+  assert.match(erro(reg([a], { linhas: { [a.id]: linha({ pago_em: '2026-12-11' }) } })), /informe o dia/);
+  assert.match(erro(reg([a], { linhas: { [a.id]: linha({ pago_em: '2019-12-31' }) } })), /informe o dia/);
+  assert.match(erro(reg([a], { linhas: {} })), /informe o dia/);
+  assert.match(erro(reg([a], { linhas: { [a.id]: linha({ juros: 'x' }) } })), /juros, multa e desconto/);
+  assert.match(erro(reg([a], { linhas: { [a.id]: linha({ desconto: '100' }) } })), /zero ou menos/);
+  assert.match(erro(reg([a], { motivo: ' abc ' })), /motivo de registrar como já pago/);
+  assert.match(erro(reg([a], { arquivo: { name: 'x.exe', size: 10, type: 'application/x-msdownload' } })), /PDF ou imagem/);
+  assert.equal(erro(reg([a], { arquivo: { name: 'x.pdf', size: 10, type: 'application/pdf' } })), '');
+});
+t('já pago: o pago fora do sistema tem selo próprio; a baixa normal não', () => {
+  assert.deepEqual(C.seloDaEtapa(tit({ situacao: 'pago', pago_fora: 'por fora' })), { texto: 'Pago fora do sistema', familia: 'info' });
+  assert.equal(C.seloDaEtapa(tit({ situacao: 'pago' })), null);
+});
+t('já pago: as recusas que pedem reler', () => {
+  for (const c of ['CP161', 'CP166', 'CP167', 'CP170']) assert.equal(C.traduzirErroDoTitulo(c, 'x').reler, true, c);
+  assert.equal(C.traduzirErroDoTitulo('CP171', 'x').reler, false);
 });
 
 console.log(`${ok} conferências OK${process.exitCode ? ' (com falhas acima)' : ''}`);

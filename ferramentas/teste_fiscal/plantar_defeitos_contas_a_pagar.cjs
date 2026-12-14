@@ -127,7 +127,35 @@ const defeitos = [
   ['o CT-e sem parcela diz "parcela 1"', "  if (t.origem === 'cte_sem_parcela') return 'CT-e sem parcela no XML';\n", ''],
   ['o nome do CT-e sai como nota', "  if (fam === 'cte') return `CT-e ", "  if (fam === 'xx') return `CT-e "],
   ['a verba não explica por que não se cancela', "(t.origem === 'viagem_verba' ? 'O título da verba", "(t.origem === 'xx' ? 'O título da verba"],
+  // ── registrar como já pago fora do sistema ──
+  ['já pago: a marca não é lida', 'pago_fora: texto(b.pago_fora),', 'pago_fora: null,'],
+  ['já pago: a data do poder não é lida', 'pagos_fora_ate: dia(b.pagos_fora_ate) };', 'pagos_fora_ate: null };'],
+  ['já pago: o atalho vale depois da data', 'hoje <= p!.pagos_fora_ate', 'true'],
+  ['já pago: o dia da data de corte fica de fora', 'hoje <= p!.pagos_fora_ate', 'hoje < p!.pagos_fora_ate'],
+  ['já pago: qualquer um usa o atalho', "if (!ehGerenteOuAdmin(p)) return 'Registrar como já pago é de quem aprova.';", ''],
+  ['já pago: o fora da data não é dito', "  if (!atalhoDoJaPagoValendo(p, hoje)) return 'O registro", "  if (false) return 'O registro"],
+  ['já pago: o pago se registra de novo', "if (t.situacao !== 'aberto') return 'O título não está aberto.';\n  if (t.programado_para) return 'Está programado", "if (t.programado_para) return 'Está programado"],
+  ['já pago: o programado entra', "if (t.programado_para) return 'Está programado: dê a baixa normal ou tire da programação.';", ''],
+  ['já pago: o de antes do início entra', "return `Vence antes de ${dataBR(INICIO_DAS_CONTAS)} (quem pagava era o Focco): não se registra por aqui.`;", "return '';"],
+  ['já pago: a conta de valor a confirmar entra', "if (t.valor_a_confirmar) return 'Confirme o valor da conta antes.';", ''],
+  ['já pago: o travado entra', "if (t.travado) return 'Travado pela diferença da nota com o pedido: libere antes de registrar.';", ''],
+  ['já pago: o gerente passa da alçada', '(teto == null || t.valor > teto)', '(teto == null)'],
+  ['já pago: sem alçada o gerente registra', '(teto == null || t.valor > teto)', '(teto != null && t.valor > teto)'],
+  ['já pago: o dia do que não venceu vem preenchido', "(t.vencimento <= hoje ? t.vencimento : '')", '(t.vencimento <= hoje ? t.vencimento : hoje)'],
+  ['já pago: o desconto soma', "valorPagoEmCentavos(t, { juros: l.juros, multa: '', desconto: l.desconto });", "valorPagoEmCentavos(t, { juros: l.juros, multa: l.desconto, desconto: '' });"],
+  ['já pago: passa de 200', 'if (r.titulos.length > MAXIMO_POR_REGISTRO)', 'if (r.titulos.length > 100000)'],
+  ['já pago: a lista não confere cada título', "    const m = motivoQueNaoRegistraPago(t, p, hoje);\n    if (m) return", "    const m = '';\n    if (m) return"],
+  ['já pago: a conta não é conferida', "const ec = erroDaConta(t, r.contaPorEmpresa[t.empresa] ?? '', contas);", "const ec = '';"],
+  ['já pago: dia no futuro passa', "|| l.pago_em < '2020-01-01' || l.pago_em > hoje)", "|| l.pago_em < '2020-01-01')"],
+  ['já pago: dia muito antigo passa', "|| l.pago_em < '2020-01-01' || l.pago_em > hoje)", "|| l.pago_em > hoje)"],
+  ['já pago: desconto que zera passa', "if (v <= 0) return `${t.numero}: o desconto", "if (v < 0) return `${t.numero}: o desconto"],
+  ['já pago: sem motivo passa', "const em = erroDoMotivo(r.motivo, 'registrar como já pago');", "const em = '';"],
+  ['já pago: o arquivo errado passa', "return r.arquivo ? erroDoComprovante(r.arquivo) : '';", "return '';"],
+  ['já pago: sem o selo', "if (t.situacao === 'pago' && t.pago_fora) return", "if (false) return"],
+  ['já pago: a recusa não pede reler', "'CP161', 'CP166', 'CP167', 'CP170'];", "];"],
 ];
+// no Windows outro programa (antivírus, servidor de desenvolvimento) pode segurar o arquivo por um instante: sem repetir, o defeito ficaria plantado
+const gravar = (texto) => { for (let i = 1; ; i++) { try { fs.writeFileSync(R, texto); return; } catch (e) { if (i >= 40) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); } } };
 let pegos = 0, total = 0;
 const orig = fs.readFileSync(R, 'utf8');
 try {
@@ -135,12 +163,12 @@ try {
     const partes = orig.split(de).length - 1;
     if (partes !== 1) { console.log(`ÂNCORA ${partes === 0 ? 'NÃO ACHADA' : 'REPETIDA (' + partes + ')'}:`, nome); total++; continue; }
     total++;
-    fs.writeFileSync(R, orig.replace(de, () => para));
+    gravar(orig.replace(de, () => para));
     const r = spawnSync('node', ['ferramentas/teste_fiscal/teste_contas_a_pagar.mjs'], { encoding: 'utf8' });
-    fs.writeFileSync(R, orig);
+    gravar(orig);
     const pego = r.status !== 0; if (pego) pegos++;
     console.log((pego ? 'PEGO   ' : 'PASSOU!!') + ' ' + nome);
   }
-} finally { fs.writeFileSync(R, orig); }
+} finally { gravar(orig); }
 console.log(`\n${pegos} de ${total} defeitos pegos.`);
 process.exitCode = pegos === total ? 0 : 1;

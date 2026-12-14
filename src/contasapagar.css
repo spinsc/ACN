@@ -51,3 +51,11 @@ html body button.acn-cap-link:not(#acn):disabled { color: var(--acn-ink); text-d
   .acn-cap-rateio li { grid-template-columns: 84px auto minmax(0, 1fr) auto; }
   .acn-cap-rateio li > select.acn-input { grid-column: 1 / -1; }
 }
+
+/* Registrar como já pago: um bloco por título (serve igual no celular) */
+.acn-cap-japagos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.acn-cap-japagos > li { border: 1px solid var(--acn-line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.acn-cap-japago-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.acn-cap-japago-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px 10px; align-items: end; }
+.acn-cap-japago-campos > .acn-fcad-campo { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.acn-cap-japago-campos .acn-input { width: 100%; min-width: 0; box-sizing: border-box; }

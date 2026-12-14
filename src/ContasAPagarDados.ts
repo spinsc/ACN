@@ -99,6 +99,36 @@ export async function enviarComprovante(t: Titulo, arquivo: File): Promise<{ val
   return { valor: r.valor, erro: '' };
 }
 
+// ═══ Registrar como já pago fora do sistema (14/12/2026; supabase/sql/financeiro_titulos_pagos_fora.sql) ═══
+/** Um comprovante para o lote inteiro (opcional). Sobe antes; se o registro for recusado, o arquivo fica solto no armazenamento, sem ligação. */
+export async function enviarComprovanteDoLote(arquivo: File): Promise<{ valor: string | null; erro: string }> {
+  const caminho = `contas-a-pagar/pagos-fora/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${nomeSeguroDeArquivo(arquivo.name)}`;
+  const r = await enviarArquivoPrivado(caminho, arquivo, arquivo.type || undefined);
+  if (r.erro || !r.valor) return { valor: null, erro: `Não foi possível enviar o comprovante: ${explicarErroDeEnvio(r.erro, arquivo)}` };
+  return { valor: r.valor, erro: '' };
+}
+
+export type ItemJaPago = { titulo: Titulo; conta_id: string; pago_em: string; juros: string; desconto: string; valor_pago: string };
+export type ResultadoDoRegistro = { ok: true; registrados: number; comprasPagas: string[] } | { ok: false; erro: string; reler: boolean };
+
+/** Registra os títulos como já pagos, de uma vez (o banco registra todos ou nenhum e diz qual barrou). */
+export async function registrarJaPagos(itens: ItemJaPago[], motivo: string, comprovante: { valor: string; nome: string } | null, usuario: UsuarioLogado): Promise<ResultadoDoRegistro> {
+  const p = {
+    motivo, comprovante: comprovante?.valor ?? '', comprovante_nome: comprovante?.nome ?? '',
+    itens: itens.map(i => ({ id: i.titulo.id, atualizado_em: i.titulo.atualizado_em, conta_id: i.conta_id, pago_em: i.pago_em, juros: i.juros, desconto: i.desconto, valor_pago: i.valor_pago })),
+  };
+  const { data, error } = await supabase.rpc('financeiro_titulos_registrar_pagos', { p: JSON.parse(JSON.stringify(p)) });
+  if (error) { const tr = traduzirErroDoTitulo(error.code, error.message); return { ok: false, erro: tr.texto, reler: tr.reler }; }
+  const d = data as { ok?: unknown; registrados?: unknown; compras_pagas?: unknown } | null;
+  const n = Number(d?.registrados);
+  if (!d || d.ok !== true || !Number.isFinite(n)) return { ok: false, erro: 'O banco não confirmou o registro. Leia de novo para conferir.', reler: true };
+  for (const i of itens) {
+    logChange({ module: 'financeiro', entityType: 'financeiro_titulos', entityId: i.titulo.id, changeType: 'UPDATE', user: usuario,
+      oldRow: { numero: i.titulo.numero, situacao: i.titulo.situacao }, newRow: { numero: i.titulo.numero, acao: 'registrar como já pago', pago_em: i.pago_em, valor_pago: i.valor_pago, motivo } });
+  }
+  return { ok: true, registrados: n, comprasPagas: Array.isArray(d.compras_pagas) ? d.compras_pagas.map(String).filter(Boolean) : [] };
+}
+
 /** As contas bancárias para programar e pagar (as do cadastro da Conciliação). Leitura recusada devolve `erro`, nunca "nenhuma conta". */
 export async function lerContasParaPagar(): Promise<{ contas: ContaParaPagar[]; erro: string }> {
   const r = await lerContasBancarias();
