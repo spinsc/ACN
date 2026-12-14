@@ -5223,7 +5223,6 @@ html body table td.acn-est-mr-fica:not(#acn) { color: #b45309; font-weight: 700;
 .acn-est-mr-obs { margin-top: 10px; }
 .acn-est-mr-resumo { margin-bottom: 10px; color: #64748b; font-size: 12px; line-height: 1.45; }
 .acn-est-mr-rolagem { overflow: auto; flex-grow: 1; flex-basis: 0%; }
-.acn-est-mr-sem-destino { margin-bottom: 10px; color: #6b7280; font-size: 12px; line-height: 1.45; }
 html body .modal-overlay.acn-est-mr-sobre2 { z-index: 2200; }
 html body table td.acn-est-mr-td-saldo:not(#acn) { color: #64748b; white-space: nowrap; }
 .acn-est-pe-achado { display: flex; padding-top: 4px; padding-bottom: 4px; border-top-width: 1px; border-top-style: solid; border-top-color: #f1f5f9; align-items: center; gap: 8px; }
@@ -5375,7 +5374,6 @@ html body.dark .acn-est-mr-aviso-saldo { color: #fdba74; }
 html body.dark .acn-est-mr-forte { color: #94a3b8; }
 html body.dark .acn-est-mr-nota { color: #94a3b8; }
 html body.dark .acn-est-mr-resumo { color: #94a3b8; }
-html body.dark .acn-est-mr-sem-destino { color: #94a3b8; }
 html body.dark .acn-est-pe-acoes { color: #f1f5f9; }
 html body.dark .sec-hdr.acn-est-pe-cab { color: #f1f5f9 !important; background-color: #1e293b !important; }
 html body.dark .acn-est-pe-filtro-rot { color: #cbd5e1; }

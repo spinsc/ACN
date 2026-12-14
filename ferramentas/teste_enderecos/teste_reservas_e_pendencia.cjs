@@ -150,13 +150,13 @@ async function reservas() {
     await page.screenshot({ path: path.join(FOTOS, 'reservas-3-janela.png') });
 
     gravacoes.length = 0;
-    await clicarNaLinha(page, 'ZZ PECA 3', 'Soltar'); await page.waitForSelector('.acn-dialogo-campo', { timeout: 8000 });
+    await clicarNaLinha(page, 'ZZ PECA 3', 'Soltar'); await page.waitForSelector('.acn-dialogo-campo', { timeout: 8000 }); await espera(200);   // a janela seleciona o campo 30 ms depois de abrir: digitar antes disso perdia o começo do texto
     await page.type('.acn-dialogo-campo', 'ab'); await page.evaluate(() => document.querySelector('.acn-dialogo-btn.primario').click()); await espera(700);
     confere('sem um motivo de verdade não grava', patches(gravacoes, 'estoque_reservas').length === 0, patches(gravacoes, 'estoque_reservas'));
     confere('e diz por quê, em vermelho', /pelo menos 5 letras/.test(await page.evaluate(() => document.querySelector('.acn-carga-jan').innerText)));
     if (await page.$('.acn-dialogo')) await clicar(page, '.acn-dialogo', 'Cancelar');
     await espera(300);
-    await clicarNaLinha(page, 'ZZ PECA 3', 'Soltar'); await page.waitForSelector('.acn-dialogo-campo', { timeout: 8000 });
+    await clicarNaLinha(page, 'ZZ PECA 3', 'Soltar'); await page.waitForSelector('.acn-dialogo-campo', { timeout: 8000 }); await espera(200);   // a janela seleciona o campo 30 ms depois de abrir: digitar antes disso perdia o começo do texto
     await page.type('.acn-dialogo-campo', 'kit entregue, sobra não usada'); await page.evaluate(() => document.querySelector('.acn-dialogo-btn.primario').click()); await espera(1500);
     let p = patches(gravacoes, 'estoque_reservas');
     confere('parte já baixada vira consumida no que saiu, com quem e o motivo', p.length === 1 && p[0].corpo.situacao === 'consumida' && p[0].corpo.quantidade === 1 && p[0].corpo.encerrada_por === 'ZZTESTE' && /sobra/.test(p[0].corpo.motivo_encerramento), p.map(x => x.corpo));

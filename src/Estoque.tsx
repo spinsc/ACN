@@ -25,6 +25,8 @@ import { CelulaDoLocal } from './LocalDeEstoqueTela';   // 14/12/2026
 import { ModalCargaDeSaldo } from './CargaDeSaldoTela';   // 14/12/2026
 import { ModalListaDeContagem } from './ListaDeContagemTela';   // 14/12/2026
 import { ModalReservas } from './ReservasAbertasTela';   // 14/12/2026
+import { useColaboradores } from './ColaboradorSelect';
+import { centroSugerido, faltaNaRetirada, nomeDeQuemRetirou, CODIGO_USO_GERAL, OUTRA_PESSOA } from './RetiradaDeBalcao';   // 14/12/2026
 import { ehAdminOuGerente } from './utils/permissoes';
 import { combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { lerValorDigitado } from './LerValor';
@@ -1508,24 +1510,31 @@ const linhaRetiradaVazia = () => ({ chave: ++contadorLinhaRetirada, item: null a
 
 export function ModalRetirada({ currentUser, onClose, onFeito }: { currentUser?: UsuarioLogado | null; onClose: () => void; onFeito: () => void }) {
   const [linhas, setLinhas] = useState<LinhaDeRetirada[]>([linhaRetiradaVazia()]);
-  const [quemRetirou, setQuemRetirou] = useState('');
+  // 5.7 (14/12/2026): a pessoa vem da lista do RH; "outra pessoa" abre o campo para digitar (RetiradaDeBalcao.ts)
+  const [pessoa, setPessoa] = useState('');
+  const [nomeDeFora, setNomeDeFora] = useState('');
+  const { list: colaboradores, loaded: listaLida } = useColaboradores();
+  const semLista = listaLida && !colaboradores.length;
+  const quemRetirou = nomeDeQuemRetirou(semLista ? OUTRA_PESSOA : pessoa, nomeDeFora);
   const [observacoes, setObservacoes] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [disponiveis, setDisponiveis] = useState<ItemCadastro[]>([]);
   // PARA ONDE FOI O MATERIAL (28/09/2026)
   //
   // Saber quem levou não diz para que serviu. Sem isso, o material que sai
-  // pelo balcão some da conta: não aparece no custo da OP nem no do setor, e
-  // no fim do mês ninguém sabe explicar o consumo. Amarrar a retirada a uma OP
-  // ou a um centro de custo é o que fecha essa conta.
+  // pelo balcão some da conta, e no fim do mês ninguém sabe explicar o consumo.
   //
-  // Continua opcional: material de uso geral (fita, pano, parafuso avulso)
-  // sai sem destino, como sempre saiu.
-  const [destino, setDestino] = useState<'nenhum' | 'op' | 'centro'>('nenhum');
+  // Obrigatório desde 14/12/2026 (decisão do Matheus, 5.7): o centro de custo já
+  // vem sugerido pelo setor de quem retira; "Uso geral" é um centro como os outros.
+  const [destino, setDestino] = useState<'op' | 'centro'>('centro');
   const [opls, setOpls] = useState<Opl[]>([]);
   const [centros, setCentros] = useState<Record<string, any>[]>([]); // any-ok: linha de centros_custo lida só por nome (código, nome, vigência)
   const [oplId, setOplId] = useState('');
   const [centroId, setCentroId] = useState('');
+  const [centroNaMao, setCentroNaMao] = useState(false);   // quem escolheu o centro não o vê trocado quando muda a pessoa
+  const setoresDaPessoa: (string | null | undefined)[] = colaboradores.find(c => c.nome === pessoa)?.departamentos || [];
+  const sugerido = quemRetirou ? centroSugerido(centros, setoresDaPessoa) : null;
+  useEffect(() => { if (!centroNaMao) setCentroId(sugerido?.id || ''); }, [sugerido?.id, centroNaMao]);
 
   // 7.x (15/10/2026): as três leituras desta janela (itens, OPs e centros) ignoravam o erro — a lista vinha vazia e a janela dizia "nenhum item" ou deixava
   // o destino sem opção, sem explicar. Agora a falha aparece com "Tentar de novo".
@@ -1580,10 +1589,8 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: { currentUser?:
 
   /** Confere antes de gravar: valida o que é obrigatório e abre a revisão. */
   const revisar = () => {
-    if (!quemRetirou.trim()) { alert('Informe quem retirou o material.'); return; }
-    if (!preenchidas.length) { alert('Informe ao menos um item e a quantidade.'); return; }
-    if (destino === 'op' && !oplId) { alert('Escolha a OP para onde o material foi.'); return; }
-    if (destino === 'centro' && !centroId) { alert('Escolha o centro de custo.'); return; }
+    const falta = faltaNaRetirada({ quem: quemRetirou, itens: preenchidas.length, destino, oplId, centroId });
+    if (falta) { alert(falta); return; }
     const repetidos = preenchidas.map(l => l.item!.id).filter((id, i, a) => a.indexOf(id) !== i);
     if (repetidos.length) {
       const nomes = [...new Set(repetidos)].map(id => disponiveis.find(d => d.id === id)?.nome).join(', ');
@@ -1604,7 +1611,7 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: { currentUser?:
       const r = await movimentarEstoque({
         itemId: l.item!.id, tipo: 'saida', quantidade: l.quantidade,
         motivo: MOTIVO.RETIRADA, observacoes: observacoes.trim() || null,
-        vinculo, retiradoPor: quemRetirou.trim(), currentUser,
+        vinculo, retiradoPor: quemRetirou, currentUser,
       });
       if (r?.erro) { falhas.push(`${l.item!.nome}: ${r.erro}`); continue; }
       // 7.x (15/10/2026): o item que deixou de ser controlado entre a lista e o registro volta "ignorado" — nada foi movimentado, mas passava por registrado
@@ -1648,12 +1655,22 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: { currentUser?:
         </div>
 
         <label className="acn-label">Quem retirou *</label>
-        <input className="acn-input acn-est-mr-campo" value={quemRetirou} autoFocus
-          onChange={e => setQuemRetirou(e.target.value)} placeholder="Nome de quem levou o material" />
+        {!semLista && (
+          <div className="acn-est-mr-bloco">
+            <SelectBusca valor={pessoa} onChange={setPessoa} autoFocus placeholder={listaLida ? '— procure a pessoa —' : 'Lendo a lista do RH…'} vazio="— ninguém —"
+              opcoes={[...colaboradores.map(c => ({ valor: String(c.nome), rotulo: String(c.nome), detalhe: (c.departamentos || []).join(', ') || c.cargo || '', busca: [c.nome] })),
+                { valor: OUTRA_PESSOA, rotulo: 'Outra pessoa (de fora)', busca: ['outra pessoa de fora'] }]} />
+          </div>
+        )}
+        {semLista && <div className="acn-est-mr-erro">A lista do RH não veio: digite o nome de quem levou.</div>}
+        {(semLista || pessoa === OUTRA_PESSOA) && (
+          <input className="acn-input acn-est-mr-campo" value={nomeDeFora} aria-label="Nome de quem levou"
+            onChange={e => setNomeDeFora(e.target.value)} placeholder="Nome de quem levou o material" />
+        )}
 
-        <label className="acn-label">Para onde foi</label>
+        <label className="acn-label">Para onde foi *</label>
         <div className="acn-est-mr-chips">
-          {[{ v: 'nenhum', r: 'Uso geral' }, { v: 'op', r: 'Uma OP' }, { v: 'centro', r: 'Centro de custo' }].map(o => (
+          {[{ v: 'centro', r: 'Centro de custo' }, { v: 'op', r: 'Uma OP' }].map(o => (
             <Botao key={o.v} type="button" onClick={() => setDestino(o.v as typeof destino)}
               className={'acn-est-b ' + ('acn-est-mr-chip' + (destino === o.v ? ' on' : ''))}>
               {o.r}
@@ -1669,20 +1686,21 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: { currentUser?:
         )}
         {destino === 'centro' && (
           <div className="acn-est-mr-bloco">
-            <SelectBusca valor={centroId} onChange={setCentroId} placeholder="— procure o centro de custo —" vazio="— nenhum —"
+            <SelectBusca valor={centroId} onChange={v => { setCentroId(v); setCentroNaMao(!!v); }} placeholder="— procure o centro de custo —" vazio="— nenhum —"
               opcoes={centros.map(c => ({ valor: c.id, rotulo: `${c.codigo ? c.codigo + ' · ' : ''}${c.nome}`,
                 busca: [c.codigo, c.nome] }))} />
+            <div className="acn-ajuda">
+              {!quemRetirou ? 'Escolha quem retirou: o centro de custo vem pelo setor.'
+                : centroNaMao || !sugerido ? 'O destino fica registrado no extrato do item.'
+                : sugerido.codigo === CODIGO_USO_GERAL ? 'Quem retirou não tem setor com centro próprio: vai em uso geral. Troque se precisar.'
+                : 'Sugerido pelo setor de quem retirou. Troque se o material foi para outro lugar.'}
+            </div>
           </div>
         )}
-        {destino !== 'nenhum' && erroDestino && (
+        {erroDestino && (
           <div className="acn-est-mr-erro">
             {erroDestino}{' '}
             <Botao className="acn-est-b acn-est-erro-bt" type="button" onClick={() => carregarDestino(destino)}>Tentar de novo</Botao>
-          </div>
-        )}
-        {destino === 'nenhum' && (
-          <div className="acn-est-mr-sem-destino">
-            Sem destino o material sai do saldo mas não entra no custo de nenhuma OP nem de nenhum setor.
           </div>
         )}
 
@@ -1741,7 +1759,7 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: { currentUser?:
         <div className="acn-est-botoes">
           <Botao className={'acn-est-b ' + ('acn-est-bt teal cresce' + (salvando ? ' ocupado' : ''))}
             disabled={salvando} onClick={revisar}>
-            {salvando ? 'Registrando...' : `Conferir e registrar (${preenchidas.length} item${preenchidas.length === 1 ? '' : 's'})`}
+            {salvando ? 'Registrando...' : `Conferir e registrar (${preenchidas.length} ${preenchidas.length === 1 ? 'item' : 'itens'})`}
           </Botao>
           <Botao className="acn-est-b acn-est-bt cinza" disabled={salvando} onClick={onClose}>Cancelar</Botao>
         </div>
@@ -1754,8 +1772,8 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: { currentUser?:
           <div className="modal-box acn-est-mr-caixa-conf">
             <div className="modal-title">Confirmar a baixa no estoque</div>
             <div className="acn-est-mr-resumo">
-              Retirado por <b className="acn-est-mr-forte">{quemRetirou.trim()}</b>
-              {vinculoDaRetirada() ? <> · para <b className="acn-est-mr-forte">{vinculoDaRetirada()?.descricao}</b></> : <> · uso geral</>}
+              Retirado por <b className="acn-est-mr-forte">{quemRetirou}</b>
+              {' · para '}<b className="acn-est-mr-forte">{vinculoDaRetirada()?.descricao}</b>
               {observacoes.trim() ? <> · {observacoes.trim()}</> : null}
             </div>
 
