@@ -12,7 +12,7 @@
 import { SeloPausa } from './PausaDaOpTela';
 import React, { useState, useEffect } from 'react';
 import { bancoGeral as supabase } from './banco';
-import { vinculosDaOp, linhaDoTempo, pendenciasEmAberto } from './OpVinculos';
+import { vinculosDaOp, linhaDoTempo, pendenciasEmAberto, type ItemVinculo } from './OpVinculos';
 import { etapaDaOp, desdeQuandoNaEtapa, diasDesde, textoDias, textoData } from './EtapasOp';
 import { Selo } from './Interface';
 import { NumeroComPdf, usePdfsDasNotas } from './FiscalNotaPdfTela';
@@ -24,7 +24,7 @@ import type { Opl } from './OpTipo';
 
 /** A faixa, com os dados já em mãos (o Dossiê carrega os seus e repassa). */
 /** 12e80 (25/11/2026): `falhas` = nomes do que não se conseguiu ler (vêm de `carregarDossie().falhas`). A faixa nunca afirma "sem pendência", "sem frete" ou "sem registro" quando foi a leitura que falhou. */
-export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = null, carregando = false, falhas = [] }: { op: Opl; vinculos?: any; logs?: Livre[]; onAbrirDossie?: any; carregando?: unknown; falhas?: Livre }) {
+export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = null, carregando = false, falhas = [] }: { op: Opl; vinculos?: ItemVinculo[]; logs?: Livre[]; onAbrirDossie?: (() => void) | null; carregando?: unknown; falhas?: Livre }) {
   // 07/12/2026 (pedido do Comercial): o número da nota abre o PDF. O banco só entrega o PDF a quem vê valores; para os demais fica o número, como antes.
   const pdfs = usePdfsDasNotas(op && (op.numero_nf || op.numero_nf_servico) ? [String(op.id)] : []);
   if (!op) return null;
@@ -155,7 +155,7 @@ export function OndeEstaCelula({ op, desde = null, pendencias = [], pendenciasNa
 
 /** Versão que busca os próprios dados: para o detalhe da OP, que pode receber uma linha
  *  parcial de uma lista (sem as datas dos marcos) — por isso relê a OP inteira. */
-export function OndeEstaAgoraAuto({ op, onAbrirDossie = null }: { op: Opl; onAbrirDossie?: unknown }) {
+export function OndeEstaAgoraAuto({ op, onAbrirDossie = null }: { op: Opl; onAbrirDossie?: (() => void) | null }) {
   const [dados, setDados] = useState<Livre | null>(null);
   useEffect(() => {
     if (!op?.id) return;

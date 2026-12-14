@@ -28,10 +28,11 @@ import Icone from './Icone';
 import { mdiCarOutline, mdiCheck } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { PerguntaE } from './EstruturaDominio';
 
 export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteMisto = false,
-                                   respostas, onChange, onPendentes }: { itensVendidos: Livre[]; veiculoId?: unknown; unidades?: number; loteMisto?: boolean; respostas?: Livre; onChange?: (valor: Livre) => void; onPendentes?: any }) {
-  const [perguntas, setPerguntas] = useState<any[]>([]);
+                                   respostas, onChange, onPendentes }: { itensVendidos: Livre[]; veiculoId?: unknown; unidades?: number; loteMisto?: boolean; respostas?: Livre; onChange?: (valor: Livre) => void; onPendentes?: (faltam: number) => void }) {
+  const [perguntas, setPerguntas] = useState<PerguntaE[]>([]);
   const [temConjunto, setTemConjunto] = useState(false);
   const [carregando, setCarregando] = useState(false);
   const [abertas, setAbertas] = useState<Record<string, Livre>>({});   // unidades destacadas do padrão

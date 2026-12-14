@@ -54,9 +54,9 @@ function mudar(novo: EstadoDaConexao) {
 async function sondar(): Promise<boolean> {
   if (!sonda) return true;
   try {
-    const r: any = await Promise.race([
+    const r: Response = await Promise.race([
       fetch(sonda.url, { cache: 'no-store' }),
-      new Promise((_, recusar) => window.setTimeout(() => recusar(new Error('a sonda passou do tempo')), SONDA_LIMITE_MS)),
+      new Promise<never>((_, recusar) => window.setTimeout(() => recusar(new Error('a sonda passou do tempo')), SONDA_LIMITE_MS)),
     ]);
     return r.status < 500;
   } catch { return false; }
@@ -87,9 +87,9 @@ export function registrarResposta(status: number) {
 }
 
 /** Chamado pelo fetch do supabaseClient quando o pedido nem chegou a ter resposta. Pedido cancelado de propósito não conta. */
-export function registrarFalhaDeRede(erro: any) {
+export function registrarFalhaDeRede(erro: unknown) {
   if (!FAIXAS_DE_CONEXAO_LIGADAS) return;
-  if (erro && erro.name === 'AbortError') return;
+  if (erro && (erro as { name?: string }).name === 'AbortError') return;
   if (semInternetNoAparelho()) { mudar('sem_internet'); return; }
   conferirServidor();
 }

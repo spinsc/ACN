@@ -11,6 +11,7 @@ import { registrarFalhaDeEnvio } from './ErroDeArquivo';
 import { caminhoDaImagem, proximaOrdem, ordenarSlides } from './InicioModelo';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.geral';
 
 const BUCKET = 'acn-inicio';
 export const VALIDADE_DO_ENDERECO_S = 3600;
@@ -32,7 +33,7 @@ export async function enderecosDasImagens(caminhos: string[]): Promise<{ mapa: R
   return { mapa };
 }
 
-const camposDoSlide = (f: any, usuario: UsuarioLogado) => ({
+const camposDoSlide = (f: Livre, usuario: UsuarioLogado) => ({
   titulo: String(f.titulo || '').trim(),
   legenda: String(f.legenda || '').trim() || null,
   area: String(f.area || '').trim() || null,
@@ -48,7 +49,7 @@ const camposDoSlide = (f: any, usuario: UsuarioLogado) => ({
 const removerImagem = async (caminho: string) => { if (!caminho) return; try { await supabase.storage.from(BUCKET).remove([caminho]); } catch { /* sobra de arquivo não atrapalha: o slide já está certo */ } };
 
 /** Slide novo: sobe a imagem primeiro; se gravar a linha falhar, tira a imagem de volta (nada fica solto). */
-export async function criarSlide(f: unknown, arquivo: File, todos: Livre[], usuario: UsuarioLogado): Promise<{ erro?: string; slide?: unknown }> {
+export async function criarSlide(f: Livre, arquivo: File, todos: Livre[], usuario: UsuarioLogado): Promise<{ erro?: string; slide?: unknown }> {
   const id = crypto.randomUUID();
   const caminho = caminhoDaImagem(id, arquivo.name);
   const up = await supabase.storage.from(BUCKET).upload(caminho, arquivo, { contentType: arquivo.type, upsert: false });
@@ -60,16 +61,16 @@ export async function criarSlide(f: unknown, arquivo: File, todos: Livre[], usua
 }
 
 /** Edita um slide; `arquivoNovo` troca a imagem (a antiga só sai depois que a gravação deu certo). */
-export async function editarSlide(slide: Livre, f: unknown, arquivoNovo: File | null, usuario: UsuarioLogado): Promise<{ erro?: string }> {
+export async function editarSlide(slide: Livre, f: Livre, arquivoNovo: File | null, usuario: UsuarioLogado): Promise<{ erro?: string }> {
   let caminhoNovo = '';
-  const mudanca: any = camposDoSlide(f, usuario);
+  const mudanca: Livre = camposDoSlide(f, usuario);
   if (arquivoNovo) {
     caminhoNovo = caminhoDaImagem(slide.id, arquivoNovo.name);
     const up = await supabase.storage.from(BUCKET).upload(caminhoNovo, arquivoNovo, { contentType: arquivoNovo.type, upsert: false });
     if (up.error) return { erro: 'Não foi possível enviar a imagem: ' + registrarFalhaDeEnvio(up.error, arquivoNovo) };
     mudanca.imagem_path = caminhoNovo; mudanca.imagem_nome = arquivoNovo.name;
   }
-  const { data, error } = await supabase.from('inicio_slides').update(mudanca).eq('id', slide.id).select('id');
+  const { data, error } = await supabase.from('inicio_slides').update(mudanca as Database['public']['Tables']['inicio_slides']['Update']).eq('id', slide.id).select('id');
   if (error || !data?.length) {
     if (caminhoNovo) await removerImagem(caminhoNovo);
     return { erro: 'Não foi possível salvar o slide: ' + (error ? explicarErroDoBanco(error) : 'o slide não foi encontrado ou você não tem permissão para mudá-lo.') };

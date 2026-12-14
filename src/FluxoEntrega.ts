@@ -156,7 +156,7 @@ export function terminaEmEnvio(v: string | null | undefined): boolean {
  *  EMBALAGEM → frete. (Antes, em 10/09, a serralheria concluída ia direto
  *  para a embalagem.) Quando a serralheria é só uma etapa dentro de uma
  *  adaptação, nada disso muda: a OP continua na adaptação até acabar. */
-export function serralheriaSegueParaAdaptacao(o: any): boolean {
+export function serralheriaSegueParaAdaptacao(o: Livre | null | undefined): boolean {
   return o?.fluxo_entrega === 'fabricacao_serralheria_envio';
 }
 
@@ -169,13 +169,13 @@ export function filaDaOp(o: Livre): DestinoFila {
 
 /** Depois do CQ aprovado: fluxo que termina em envio vai para a embalagem
  *  (que abre a cotação de frete) em vez de esperar liberação comercial. */
-export function statusAposCqAprovado(o: unknown): string {
+export function statusAposCqAprovado(o: Livre | null | undefined): string {
   return serralheriaSegueParaAdaptacao(o) ? STATUS_EMBALAGEM : statusDeLiberacaoComercial(o);
 }
 
 /** Para onde a OP vai quando chega a hora de a liberação comercial acontecer. Normalmente espera o Comercial liberar; com FATURAMENTO ANTECIPADO (08/10/2026, oples.fat_antecipado_em)
  *  o Comercial já liberou antes: com a nota já registrada pelo Fiscal vai direto para a entrega; sem nota, direto para a fila do Fiscal. */
-export function statusDeLiberacaoComercial(o: any): string {
+export function statusDeLiberacaoComercial(o: Livre | null | undefined): string {
   // OP de garantia (pedido do Matheus em 11/12/2026, GarantiaMaterial.ts): não há venda a liberar, então ela vai direto ao Fiscal para a nota de remessa em garantia.
   // Quem lê esta conta precisa trazer o `tipo_projeto` da OP (sem ele a OP de garantia cairia na liberação do Comercial, como uma venda).
   if (o?.tipo_projeto === TIPO_GARANTIA_OP) return o.data_emissao_nf ? 'Faturado e Disponivel para Entrega' : 'Aguarda Emissao NF';

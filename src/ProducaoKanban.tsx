@@ -37,7 +37,7 @@ export const COLUNAS = [
   { id: 'sem_prazo', titulo: 'Sem prazo',    cor: '#64748b', fundo: '#f8fafc' },
 ];
 
-export function colunaDe(o: any) {
+export function colunaDe(o: Livre) {
   const d = o?.data_prevista_entrega;
   if (!d) return 'sem_prazo';
   const hoje = hojeISO();
@@ -83,12 +83,12 @@ function agruparLotes(lista: Livre[]) {
 }
 
 export default function ProducaoKanban({ opls, onAction, onPrioridade, currentUser, onImportarLote }: Livre) {
-  const porColuna = (id: unknown) => opls.filter((o: unknown) => colunaDe(o) === id).sort(ordenar);
+  const porColuna = (id: unknown) => opls.filter((o: Livre) => colunaDe(o) === id).sort(ordenar);
   const celular = useCelular();
   const [etapaCel, setEtapaCel] = useState(null);
   const [lotesAbertos, setLotesAbertos] = useState<Record<string, boolean>>({});
 
-  const card = (o: any) => {
+  const card = (o: Opl) => {
     const emProd     = o.status_geral === 'Em Producao';
     const retrabalho = o.status_geral === 'Retrabalho' || o.status_geral === 'Em Retrabalho';
     const semDono    = !o.responsavel_producao && !o.equipe_nome;
@@ -195,7 +195,7 @@ export default function ProducaoKanban({ opls, onAction, onPrioridade, currentUs
       </div>
     );
   };
-  const renderDaColuna = (colId: unknown) => (x: Livre) => (x._lote ? cardLote(x, colId) : card(x));
+  const renderDaColuna = (colId: unknown) => (x: Livre) => (x._lote ? cardLote(x, colId) : card(x as Opl));
 
   // Celular: uma coluna por vez, escolhida na faixa de etapas
   if (celular) {

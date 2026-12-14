@@ -5,13 +5,13 @@
 // Cada cartão é também um filtro da lista (clicar de novo desliga). A conta de cada alerta é uma só (alertasDaDemanda, em DesenvolvimentoModelo.ts), a mesma dos selos que aparecem no cartão da demanda.
 // ─────────────────────────────────────────────────────────────────────────────
 import React from 'react';
-import { Selo } from './Interface';
+import { Selo, type Familia } from './Interface';
 import { DIAS_PARADA, alertasDaDemanda, dadosDoEntregavel, custoEstimado, modeloGuiado } from './DesenvolvimentoModelo';
 import type { Livre } from './LivreTipos';
 
 const brl = (v: unknown) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export const ALERTAS: { id: string; rotulo: string; tom: string; vale: (a: any) => boolean }[] = [
+export const ALERTAS: { id: string; rotulo: string; tom: string; vale: (a: ReturnType<typeof alertasDaDemanda>) => boolean }[] = [
   // 28/10/2026: o material de uma compra chegou e o desenvolvimento ainda não começou (vermelho: é o que a Engenharia não pode deixar passar); esperar o material é só informação
   { id: 'material', rotulo: 'Material chegou', tom: 'erro', vale: a => a.materialChegouDias !== null },
   { id: 'espera', rotulo: 'Aguardando material', tom: 'atencao', vale: a => a.esperandoMaterial },
@@ -22,7 +22,7 @@ export const ALERTAS: { id: string; rotulo: string; tom: string; vale: (a: any) 
   { id: 'custo', rotulo: 'Custo acima da meta', tom: 'erro', vale: a => a.custoAcima },
   { id: 'ressalva', rotulo: 'Com ressalva em aberto', tom: 'marca', vale: a => a.ressalvas > 0 },
 ];
-export const passaNoAlerta = (al: unknown, alerta: string) => alerta === 'todos' || !!ALERTAS.find(a => a.id === alerta)?.vale(al);
+export const passaNoAlerta = (al: ReturnType<typeof alertasDaDemanda>, alerta: string) => alerta === 'todos' || !!ALERTAS.find(a => a.id === alerta)?.vale(al);
 
 const SUB: Record<string, (n: number, itens: Livre[]) => string> = {
   material: (n) => (n ? 'falta iniciar o desenvolvimento' : 'nenhum esperando início'),
@@ -60,7 +60,7 @@ export function PainelDaEngenharia({ itens, alerta, onAlerta }: Livre) {
 /** Os selos de alerta no alto do cartão de uma demanda. */
 export function SelosDeAlerta({ al }: Livre) {
   const pl = (n: number, s: string, p: string) => `${n} ${n === 1 ? s : p}`;
-  const itens: any[] = [];
+  const itens: [Familia, string][] = [];
   if (al.materialChegouDias !== null && al.materialChegouDias !== undefined) itens.push(['erro', al.materialChegouDias === 0 ? 'Material chegou hoje: pode iniciar' : `Material chegou há ${pl(al.materialChegouDias, 'dia', 'dias')} e o desenvolvimento não começou`]);
   if (al.esperandoMaterial) itens.push(['atencao', 'Aguardando material']);
   if (al.atrasadaEtapa > 0) itens.push(['erro', `Etapa atrasada há ${pl(al.atrasadaEtapa, 'dia', 'dias')}`]);

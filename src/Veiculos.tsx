@@ -128,7 +128,7 @@ export async function sincronizarFipe({ currentUser, onProgresso }: { currentUse
  * Anos de um modelo. Procura no banco; se nunca foi buscado, pede à FIPE uma
  * vez e guarda. Depois disso aquele modelo nunca mais depende da internet.
  */
-export async function anosDoModelo(modelo: any, tipo: unknown) {
+export async function anosDoModelo(modelo: Livre, tipo: unknown) {
   const { data: guardados } = await supabase.from('veiculos_fipe_anos')
     .select('id,codigo_fipe,nome,ano').eq('modelo_id', modelo.id).order('ano', { ascending: false });
   if (guardados?.length) return { anos: guardados, deOnde: 'banco' };
@@ -176,7 +176,7 @@ export async function anosDoModelo(modelo: any, tipo: unknown) {
  * representante. Cada versão é consultada uma vez e fica guardada no banco, então
  * a segunda abertura é instantânea.
  */
-export async function anosDoGrupo(grupo: Livre, tipo: unknown, aoAndar: any = null) {
+export async function anosDoGrupo(grupo: Livre, tipo: unknown, aoAndar: ((parcial: Livre) => void) | null = null) {
   const versoes = grupo?.versoes?.length ? grupo.versoes : [grupo];
   const porAno = new Map();
   const erros = [];
@@ -188,7 +188,7 @@ export async function anosDoGrupo(grupo: Livre, tipo: unknown, aoAndar: any = nu
   const BLOCO = 10;
   for (let i = 0; i < versoes.length; i += BLOCO) {
     const bloco = versoes.slice(i, i + BLOCO);
-    const res = await Promise.all(bloco.map((v: unknown) => anosDoModelo(v, tipo).then(r => ({ v, r }))));
+    const res = await Promise.all(bloco.map((v: Livre) => anosDoModelo(v, tipo).then(r => ({ v, r }))));
     for (const { v, r } of res) {
       if (r.erro) { erros.push(r.erro); continue; }
       for (const a of r.anos || []) {

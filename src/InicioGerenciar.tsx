@@ -22,7 +22,7 @@ import type { Livre } from './LivreTipos';
 
 const FAMILIA_DA_SITUACAO: Record<string, Familia> = { no_ar: 'ok', agendado: 'info', encerrado: 'neutro', rascunho: 'atencao' };
 const formVazio = (usuario: UsuarioLogado) => ({ titulo: '', legenda: '', area: usuario?.perfil && usuario.perfil !== 'Admin' ? usuario.perfil : '', exibir_de: '', exibir_ate: '', link_tipo: 'nenhum', link_destino: '', rascunho: false });
-const formDoSlide = (s: any) => ({ titulo: s.titulo || '', legenda: s.legenda || '', area: s.area || '', exibir_de: String(s.exibir_de || '').slice(0, 10), exibir_ate: String(s.exibir_ate || '').slice(0, 10), link_tipo: s.link_tipo || 'nenhum', link_destino: s.link_destino || '', rascunho: !!s.rascunho });
+const formDoSlide = (s: Livre) => ({ titulo: s.titulo || '', legenda: s.legenda || '', area: s.area || '', exibir_de: String(s.exibir_de || '').slice(0, 10), exibir_ate: String(s.exibir_ate || '').slice(0, 10), link_tipo: s.link_tipo || 'nenhum', link_destino: s.link_destino || '', rascunho: !!s.rascunho });
 
 // ── os slides ────────────────────────────────────────────────────────────────────────────────────────────
 function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: Livre) {
@@ -30,7 +30,7 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: Livre) {
   const [dados, setDados] = useState<Livre>({ lista: [], carregando: true, erro: '' });
   const [enderecos, setEnderecos] = useState<Record<string, string>>({});
   const [filtro, setFiltro] = useState('todos');
-  const [editando, setEditando] = useState<any>(null);          // o slide aberto na edição (null = slide novo)
+  const [editando, setEditando] = useState<Livre | null>(null);          // o slide aberto na edição (null = slide novo)
   const [f, setF] = useState<Livre>(() => formVazio(currentUser));
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [previa, setPrevia] = useState('');
@@ -66,7 +66,7 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: Livre) {
     img.onload = () => setDimensao({ l: img.naturalWidth, a: img.naturalHeight });
     img.src = url;
   };
-  const abrirEdicao = (s: unknown) => { setEditando(s); setF(formDoSlide(s)); setArquivo(null); setPrevia(''); setDimensao(null); if (entrada.current) entrada.current.value = ''; };
+  const abrirEdicao = (s: Livre) => { setEditando(s); setF(formDoSlide(s)); setArquivo(null); setPrevia(''); setDimensao(null); if (entrada.current) entrada.current.value = ''; };
 
   const proporcaoFora = dimensao && Math.abs(dimensao.l / dimensao.a - 8 / 3) / (8 / 3) > 0.15;
   const imagemMostrada = previa || (editando && enderecos[editando.imagem_path]) || '';

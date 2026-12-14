@@ -20,7 +20,7 @@ import type { TipoDeServico } from './TerceirosModelo';
 import type { PrestadorDeTerceiros } from './TerceirosModelo';
 
 /** Janela de cadastro/edição. `aoSalvar(prestador)` recebe o registro gravado (a janela de pedir, na T2, a usa para já escolher o prestador recém-cadastrado). */
-export function ModalPrestador({ prestador = null, existentes, tipos, onClose, aoSalvar, currentUser }: { prestador?: Livre | null; existentes?: any; tipos: Livre; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
+export function ModalPrestador({ prestador = null, existentes, tipos, onClose, aoSalvar, currentUser }: { prestador?: Livre | null; existentes: PrestadorDeTerceiros[]; tipos: Livre; onClose: () => void; aoSalvar?: (prestador: Livre) => void; currentUser: UsuarioLogado }) {
   const [form, setForm] = useState(() => formDoPrestador(prestador));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -48,7 +48,7 @@ export function ModalPrestador({ prestador = null, existentes, tipos, onClose, a
       // no histórico os tipos aparecem pelo nome, não pelo código
       formatters: { tipos_ids: (v) => (Array.isArray(v) && v.length ? v.map((id: string) => nomeDoTipo[id] || id).join(', ') : 'qualquer serviço') },
     });
-    aoSalvar(r.prestador);
+    aoSalvar!(r.prestador as Livre);
   };
 
   return (

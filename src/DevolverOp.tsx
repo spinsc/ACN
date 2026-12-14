@@ -18,8 +18,9 @@ import { logChange } from './AuditSystem';
 import { liberarReservaDaOp } from './Estoque';
 import { Botao } from './Interface';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.fiscal';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 export const DESTINOS_DEVOLUCAO: Record<string, Livre> = {
   almox: {
@@ -44,11 +45,13 @@ export const DESTINOS_DEVOLUCAO: Record<string, Livre> = {
   },
 };
 
-export async function devolverOp({ opl, destino, motivo, setorOrigem, currentUser }: { opl: Opl; destino: string; motivo?: unknown; setorOrigem?: any; currentUser: UsuarioLogado }) {
+type MudancaDaOp = Database['public']['Tables']['oples']['Update'];
+
+export async function devolverOp({ opl, destino, motivo, setorOrigem, currentUser }: { opl: Opl; destino: string; motivo?: string; setorOrigem: string; currentUser: UsuarioLogado }) {
   const d = DESTINOS_DEVOLUCAO[destino];
   const agora = new Date().toISOString();
   const texto = `${setorOrigem}: ${motivo}`;
-  const upd: any = { status_geral: d.status, obs_devolucao_pcp: texto };
+  const upd: MudancaDaOp = { status_geral: d.status, obs_devolucao_pcp: texto };
   // OP mista (adaptação + rádio, 03/12/2026): a OP devolvida refaz a separação e a instalação, então as partes já concluídas não valem mais
   if (opl.partes_adaptacao) upd.partes_adaptacao = null;
   if (destino === 'almox') Object.assign(upd, { status_almox: null, obs_almox: `Devolvida para refazer o kit — ${motivo}` });
@@ -80,7 +83,7 @@ export async function devolverOp({ opl, destino, motivo, setorOrigem, currentUse
   return null;
 }
 
-export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], currentUser, onClose, onFeito }: { opl: Opl; setorOrigem?: unknown; destinos?: Livre; currentUser: UsuarioLogado; onClose: () => void; onFeito: () => void }) {
+export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], currentUser, onClose, onFeito }: { opl: Opl; setorOrigem: string; destinos?: Livre; currentUser: UsuarioLogado; onClose: () => void; onFeito: () => void }) {
   const [destino, setDestino] = useState(destinos[0]);
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);

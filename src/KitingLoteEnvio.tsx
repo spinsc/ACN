@@ -12,14 +12,14 @@ import React, { useState } from 'react';
 import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPackageVariantClosed, mdiCheckCircleOutline } from '@mdi/js';
-import { linhasDeSerial } from './SerialDosItens';
+import { linhasDeSerial, type ModeloSerial } from './SerialDosItens';
 import type { Livre } from './LivreTipos';
 
 type Linha = { opId: string; opl: string; produto: string; serial: string; fixo?: boolean };
 
 // Lista de seriais pronta (27/10/2026): a unidade sem serial gravado ganha uma linha por item vendido com a marca "Tem serial" do Cadastro de itens (o Conjunto Elétrico não),
 // com o produto já escrito; só o serial é digitado. Sem item marcado, ou com serial já gravado, segue como sempre foi.
-const linhasIniciais = (ops: Livre[], modelos: Record<string, any[]> = {}): Linha[] => ops.flatMap(o => {
+const linhasIniciais = (ops: Livre[], modelos: Record<string, ModeloSerial[]> = {}): Linha[] => ops.flatMap(o => {
   const ja = Array.isArray(o.seriais_itens) ? o.seriais_itens : [];
   const modelo = modelos[String(o.id)] || [];
   if (!ja.length && modelo.length) {
@@ -31,7 +31,7 @@ const linhasIniciais = (ops: Livre[], modelos: Record<string, any[]> = {}): Linh
 });
 
 export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar }: {
-  base: string; ops: Livre[]; modelos?: Record<string, Livre[]>; onClose: () => void;
+  base: string; ops: Livre[]; modelos?: Record<string, ModeloSerial[]>; onClose: () => void;
   onConfirmar: (porOp: Record<string, { produto: string; serial: string }[]>) => Promise<void>;
 }) {
   const [linhas, setLinhas] = useState<Linha[]>(() => linhasIniciais(ops, modelos));
@@ -62,7 +62,7 @@ export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar 
     const seriais = linhas.map(l => l.serial.trim().toUpperCase());
     const repetido = seriais.find((s, i) => seriais.indexOf(s) !== i);
     if (repetido) { alert(`O serial ${repetido} aparece mais de uma vez.`); return; }
-    const porOp: Record<string, any[]> = {};
+    const porOp: Record<string, { produto: string; serial: string }[]> = {};
     linhas.forEach(l => { (porOp[l.opId] ||= []).push({ produto: l.produto.trim(), serial: l.serial.trim() }); });
     setSalvando(true);
     await onConfirmar(porOp);

@@ -66,7 +66,7 @@ const interacaoVazia = (): unknown => ({
 // passando de 1.000 mensagens, interações ou contatos a tela mostraria só as primeiras 1.000, sem avisar. Agora lê em blocos de 1.000 até acabar (o desempate por "id"
 // mantém a ordem estável entre um bloco e outro) e devolve no mesmo formato { data, error } do resto da tela; se qualquer bloco falhar, a leitura inteira conta como falha
 // (melhor a faixa "Não foi possível carregar" do que uma lista pela metade que parece completa).
-const lerTudo = async (montar: () => unknown) => {
+const lerTudo = async (montar: Parameters<typeof lerPaginado>[0]) => {
   try { return { data: await lerPaginado(montar), error: null }; }
   // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   catch (e: any) { return { data: null, error: { message: e?.message || String(e) } }; }

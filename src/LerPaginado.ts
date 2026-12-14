@@ -3,8 +3,10 @@
 // Nasceu dentro do CentroCustoPainel e foi para um arquivo próprio em 14/10/2026, quando os Contatos do CRM passaram a usá-la (12e63); o CentroCustoPainel
 // continua reexportando, para quem já importava de lá. Quem chama passa uma função que monta a consulta do zero (cada bloco precisa de uma consulta nova)
 // e deve pôr um desempate estável na ordem (ex.: .order('id')), senão uma linha pode aparecer em dois blocos ou em nenhum.
-export async function lerPaginado(montar: () => any) {
-  const saida: any[] = [];
+import type { Livre } from './LivreTipos';
+
+export async function lerPaginado<T = Livre>(montar: () => { range: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }> }): Promise<T[]> {
+  const saida: T[] = [];
   for (let de = 0; ; de += 1000) {
     const { data, error } = await montar().range(de, de + 999);
     if (error) throw error;

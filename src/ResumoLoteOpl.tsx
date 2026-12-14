@@ -55,7 +55,7 @@ export default function ResumoLoteOpl({ base, irmaos: irmaosDaTela, onClose, onC
     const gruposOrdenados = Object.values(grupos).sort((a, b) => b.length - a.length);
     const previsoes = irmaos.map((o: Livre) => o.data_prevista_entrega).filter(Boolean).sort();
     // fluxo misto (M2, 27/10/2026): a unidade de envio não tem chassi nem placa, então não entra na conta do que falta cadastrar
-    const comVeiculo = loteTemEnvioEProducao(irmaos) ? irmaos.filter((o: unknown) => !ehUnidadeDeEnvio(o)) : irmaos;
+    const comVeiculo = loteTemEnvioEProducao(irmaos) ? irmaos.filter((o: Livre) => !ehUnidadeDeEnvio(o)) : irmaos;
     return {
       n, porStatus, totalLote, porVeiculo, gruposOrdenados,
       semChassi: comVeiculo.filter((o: Livre) => vazio(o.chassi)).length, semPlaca: comVeiculo.filter((o: Livre) => vazio(o.placa)).length, semModelo: comVeiculo.filter((o: Livre) => vazio(o.modelo)).length,

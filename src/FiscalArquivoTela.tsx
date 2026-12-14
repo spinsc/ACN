@@ -19,6 +19,7 @@ import { Janela } from './FiscalCadastrosTela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 import type { Livre } from './LivreTipos';
+import type { EmitenteCadastrado } from './FiscalXml';
 
 const LIMITE_NA_TELA = 200;
 const dinheiro = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
@@ -32,7 +33,7 @@ function baixarTexto(nome: string, texto: string) {
 }
 
 // ═══ A janela de uma nota ═════════════════════════════════════════════════════════════════════
-function NotaModal({ linha, eventos, emitentes, verValores, onClose }: { linha: Livre; eventos: Livre; emitentes?: any; verValores?: boolean; onClose: () => void }) {
+function NotaModal({ linha, eventos, emitentes, verValores, onClose }: { linha: Livre; eventos: Livre; emitentes?: EmitenteCadastrado[]; verValores?: boolean; onClose: () => void }) {
   const { n, sit, valor, ops, empresa } = linha;
   const [xml, setXml] = useState<{ texto: string; erro: string; lido: boolean }>({ texto: '', erro: '', lido: !verValores });
   useEffect(() => {
@@ -92,7 +93,7 @@ export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { c
   const verValores = podeVerValores(currentUser);
   const [visao, setVisao] = useAbaNoEndereco({ tela: 'fiscal', nivel: 1, pai: 'arquivo' });
   const [d, setD] = useState<Livre | null>(null);
-  const [emitentes, setEmitentes] = useState<Livre[]>([]);
+  const [emitentes, setEmitentes] = useState<(EmitenteCadastrado & { codigo: string })[]>([]);
   const [erroEmit, setErroEmit] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState('');
@@ -105,14 +106,14 @@ export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { c
   const carregar = async () => {
     setCarregando(true);
     const [r, em] = await Promise.all([lerArquivoDeNotas(verValores), lerEmitentes()]);
-    setD(r); setEmitentes((em.lista || []).map((e: Livre) => ({ cnpj: e.cnpj, crt: e.crt, codigo: e.codigo }))); setErroEmit(em.erro || '');
+    setD(r); setEmitentes((em.lista || []).map((e: Livre) => ({ cnpj: e.cnpj, crt: e.crt, codigo: e.codigo })) as (EmitenteCadastrado & { codigo: string })[]); setErroEmit(em.erro || '');
     setCarregando(false);
   };
   useEffect(() => { carregar(); }, []);
 
   const codigos = useMemo(() => new Map(emitentes.map(e => [soDigitos(e.cnpj), e.codigo])), [emitentes]);
   const canc = useMemo(() => canceladas(d?.eventos || []), [d]);
-  const linhas = useMemo(() => (d?.notas || []).map((n: any) => ({
+  const linhas = useMemo(() => (d?.notas || []).map((n: Livre & Parameters<typeof situacaoDaNota>[0] & Parameters<typeof opsDaNota>[0]) => ({
     n, sit: situacaoDaNota(n, canc), valor: d!.valores.get(n.chave), ops: opsDaNota(n, d!.ops, codigos),
     empresa: codigos.get(soDigitos(n.emitente_cnpj)) || formatarDocumento(n.emitente_cnpj),
   })), [d, canc, codigos]);

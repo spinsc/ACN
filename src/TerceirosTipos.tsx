@@ -15,7 +15,7 @@ import type { TipoDeServico } from './TerceirosModelo';
 import type { PrestadorDeTerceiros } from './TerceirosModelo';
 
 /** Janela de cadastro/edição de um tipo. */
-export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }: { tipo?: Livre | null; tipos: TipoDeServico[]; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
+export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }: { tipo?: Livre | null; tipos: TipoDeServico[]; onClose: () => void; aoSalvar?: (tipo?: unknown) => void; currentUser: UsuarioLogado }) {
   const [form, setForm] = useState(() => formDoTipo(tipo, tipos));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -34,7 +34,7 @@ export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }
     setOcupado(false);
     if (r.erro) { setErro(r.erro); return; }
     logChange({ module: 'terceiros', entityType: 'terceiros_tipos', entityId: r.tipo!.id, changeType: tipo ? 'UPDATE' : 'CREATE', oldRow: r.antes || undefined, newRow: r.tipo, user: currentUser });
-    aoSalvar(r.tipo);
+    aoSalvar!(r.tipo);
   };
 
   return (
@@ -97,7 +97,7 @@ export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar
     return mapa;
   }, [prestadores]);
 
-  const mudarAtivo = async (t: any, ativo: boolean) => {
+  const mudarAtivo = async (t: TipoDeServico, ativo: boolean) => {
     if (!ativo && !await confirmar(`Desativar o tipo "${t.nome}"?\n\nEle deixa de aparecer para pedir serviços novos. Os serviços já pedidos desse tipo continuam como estão. Dá para reativar depois.`)) return;
     const e = await mudarAtivoDoTipo(t, ativo, currentUser);
     if (e) { setAviso(e); return; }
@@ -126,7 +126,7 @@ export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Tipo</th><th>Quem marca a data</th><th>Onde costuma ser feito</th><th title="Usa ordem de serviço em lote: vários carros ou peças vão juntos numa só ordem, assinada pelo prestador">Ordem em lote</th><th>Prestadores</th>{podeEditar && <th>Posição</th>}{podeEditar && <th>Ações</th>}</tr></thead>
           <tbody>
-            {tipos.map((t: Livre) => (
+            {tipos.map(t => (
               <tr key={t.id} className={t.ativo ? '' : 'acn-terc-inativo'}>
                 <td><strong>{t.nome}</strong>{!t.ativo && <> <Selo familia="neutro" ponto={false}>Inativo</Selo></>}</td>
                 <td>{rotuloDeQuemMarca(t.quem_marca_data)}</td>

@@ -27,13 +27,13 @@ const ehContaDeTeste = (u: Livre) => /^ZZTESTE/i.test(String(u?.nome || ''));
  * O que falta ou está errado no endereço de entrega, nas palavras de quem lê. `o` é a OP (ou o molde da janela). Lista vazia = pode embalar.
  * CEP, cidade e UF valem para toda OP de envio; rua, número, bairro, complemento, destinatário e telefone só com frete por conta da empresa (CIF).
  */
-export function faltasDoEndereco(o: Livre, tipoProjeto?: any, fluxo?: any): string[] {
+export function faltasDoEndereco(o: Livre, tipoProjeto?: string | null, fluxo?: string | null): string[] {
   const faltas: string[] = [];
   if (!soDigitosCep(o?.destino_cep)) faltas.push('CEP de entrega');
   else if (!cepComFormatoValido(o?.destino_cep)) faltas.push('CEP de entrega inválido (precisa de 8 dígitos e não vale só zeros)');
   if (!String(o?.destino_cidade ?? '').trim()) faltas.push('cidade de entrega');
   if (!String(o?.destino_uf ?? '').trim()) faltas.push('UF de entrega');
-  if (exigeEnderecoCompleto(tipoProjeto, fluxo, o?.frete_responsavel)) {
+  if (exigeEnderecoCompleto(tipoProjeto!, fluxo!, o?.frete_responsavel)) {
     for (const f of enderecoQueFalta(o)) {
       // o CEP, a cidade e a UF já foram ditos acima, na forma mais precisa
       if (/^(CEP|cidade|UF) de entrega$/.test(f)) continue;

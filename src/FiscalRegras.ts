@@ -210,9 +210,9 @@ export const FISCAL_EMITENTE_VAZIO: FiscalEmitente = {
 };
 
 export function formDoEmitente(linha: Livre): FiscalEmitente {
-  const f: any = { ...FISCAL_EMITENTE_VAZIO };
+  const f = { ...FISCAL_EMITENTE_VAZIO } as Record<string, string>;
   if (linha) for (const k of Object.keys(f)) f[k] = linha[k] === null || linha[k] === undefined ? '' : String(linha[k]);
-  return f;
+  return f as unknown as FiscalEmitente;
 }
 
 export function erroDoEmitente(f: FiscalEmitente): string | null {
@@ -264,9 +264,9 @@ export const FISCAL_TRANSPORTADORA_VAZIA: FiscalTransportadora = {
 };
 
 export function formDaTransportadora(linha: Livre | null | undefined): FiscalTransportadora {
-  const f: any = { ...FISCAL_TRANSPORTADORA_VAZIA };
+  const f = { ...FISCAL_TRANSPORTADORA_VAZIA } as Record<string, string>;
   if (linha) for (const k of Object.keys(f)) f[k] = linha[k] === null || linha[k] === undefined ? '' : String(linha[k]);
-  return f;
+  return f as unknown as FiscalTransportadora;
 }
 
 export function erroDaTransportadora(f: FiscalTransportadora): string | null {

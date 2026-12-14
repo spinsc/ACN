@@ -30,6 +30,7 @@ import { CampoMoeda } from './CampoMoeda';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { ItemDemanda } from './DemandaItens';
 
 const usuarioDaSessao = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 /** Quem muda o lote inteiro: Admin, Gerente e Comercial (decidido com o usuário em 16/10/2026). */
@@ -40,7 +41,7 @@ const lotePorBase = (base: string) => ({ id: null as string | null, opl: base })
 /** O número do lote, clicável: abre a janela do lote. `tag` mantém o elemento que cada lista já usava. */
 export function LinkLote({ base, currentUser, className = 'acn-alm-lote', tag = 'strong', tamanho = 14 }: { base: string; currentUser: UsuarioLogado; className?: string; tag?: string; tamanho?: number }) {
   const [aberto, setAberto] = useState(false);
-  const Etiqueta: any = tag;
+  const Etiqueta = tag as React.ElementType;
   const abrir = (e: Livre) => { e.stopPropagation(); setAberto(true); };
   return (
     <>
@@ -92,7 +93,7 @@ function SituacaoDoPainel({ unidades, erro, tentarDeNovo, base }: Livre) {
 function PainelItensDoLote({ base, usuario, aoFechar, aoSalvar }: Livre) {
   const lido = useUnidadesDoLote(base);
   const { unidades } = lido as typeof lido & { unidades: Livre[] };
-  const [itens, setItens] = useState<any[]>([]);
+  const [itens, setItens] = useState<ItemDemanda[]>([]);
   const [salvando, setSalvando] = useState(false);
   const travado = useRef(false);   // a trava vale na hora: o `disabled` só pega depois do desenho
   useEffect(() => {

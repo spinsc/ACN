@@ -38,7 +38,7 @@ export type LeituraDeServicos = { lista: ServicoDeTerceiro[]; erro: string | nul
 export async function lerServicos(hoje: string, todos: boolean, contarEscondidos = true): Promise<LeituraDeServicos> {
   const desde = todos ? null : somarDiasISO(hoje, -DIAS_DA_JANELA_DE_LEITURA);
   try {
-    const linhas = await lerPaginado(() => {
+    const linhas = await lerPaginado<Livre>(() => {
       const q = supabase.from('terceiros_servicos').select(COLUNAS_DO_SERVICO).order('id');
       return desde ? q.or(`status.in.(solicitado,agendado),atualizado_em.gte.${desde}`) : q;
     });
@@ -84,9 +84,9 @@ export const falhou = <T>(erro: string, codigo = ''): RespostaDoBanco<T> => {
  * A frase que a pessoa lê. As funções `terceiros_*` escrevem a mensagem já em português ("raise exception": P0001, o duplicado TS001 e a falta de permissão 42501), e ela vale como veio.
  * O resto (e o 42501 do próprio Postgres, que vem em inglês) passa pelo tradutor geral do sistema.
  */
-export function fraseDoErroDeServico(erro: any): string {
-  const codigo = String(erro?.code ?? '');
-  const msg = String(erro?.message ?? '').trim();
+export function fraseDoErroDeServico(erro: unknown): string {
+  const codigo = String((erro as Livre)?.code ?? '');
+  const msg = String((erro as Livre)?.message ?? '').trim();
   const doPostgres = /permission denied|row-level security|violates|must be owner/i.test(msg);
   if (msg && (codigo === 'P0001' || codigo === 'TS001' || (codigo === '42501' && !doPostgres))) return msg;
   return explicarErroDoBanco(erro);
@@ -106,8 +106,8 @@ export async function chamar<T>(funcao: string, args: Record<string, unknown>): 
 const NAO_CONFIRMOU = 'O banco não confirmou a gravação de todos os serviços. Atualize a tela para ver como ficou antes de tentar de novo.';
 
 /** O banco devolve as linhas gravadas; se alguma das pedidas não veio, a gravação não foi confirmada. */
-function conferirLinhas(dados: any, ids: string[]): RespostaDoBanco<ServicoDeTerceiro[]> {
-  const linhas: Livre[] = Array.isArray(dados) ? dados : (dados && dados.id ? [dados] : []);
+function conferirLinhas(dados: unknown, ids: string[]): RespostaDoBanco<ServicoDeTerceiro[]> {
+  const linhas: Livre[] = Array.isArray(dados) ? dados : (dados && (dados as Livre).id ? [dados as Livre] : []);
   const achados = new Set(linhas.map(l => l?.id));
   if (!ids.length || !ids.every(id => achados.has(id))) return falhou<ServicoDeTerceiro[]>(NAO_CONFIRMOU);
   return deu(linhas as ServicoDeTerceiro[]);

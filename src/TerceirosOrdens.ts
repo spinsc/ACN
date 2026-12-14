@@ -20,6 +20,7 @@ import type { ServicoDeTerceiro, AnexoDoServico, EventoDoServico, SituacaoDaOrde
 import type { TipoDeServico } from './TerceirosModelo';
 import { podeMontarOrdemDeTerceiros } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Livre } from './LivreTipos';
 
 export type OrdemDeServico = {
   id: string; numero: string; prestador_id: string; status: SituacaoDaOrdem; status_desde: string;
@@ -105,7 +106,7 @@ export function anexarOrdens(servicos: ServicoDeTerceiro[], ordens: OrdemDeServi
 }
 
 // ═══ QUEM PODE E O QUE ENTRA ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-export const podeMexerNaOrdem = (u: any): boolean => podeMontarOrdemDeTerceiros(u);
+export const podeMexerNaOrdem = (u: unknown): boolean => podeMontarOrdemDeTerceiros(u as Parameters<typeof podeMontarOrdemDeTerceiros>[0]);
 
 /** Os serviços que podem entrar numa ordem agora: tipo com ordem em lote, "A definir" ou "Agendado" e fora de qualquer ordem ativa (mesma conta de `terceiros_validar_para_ordem`). */
 export function candidatosParaOrdem(servicos: ServicoDeTerceiro[], tipos: Map<string, TipoDeServico>): ServicoDeTerceiro[] {
@@ -172,10 +173,10 @@ const NAO_CONFIRMOU_SERVICOS = 'O banco não confirmou a gravação de todos os 
  * Confere a resposta: a linha da ordem (e a situação que ela devia ter ficado) e, se `ids` foi dado, uma linha para cada serviço pedido.
  * `idDaOrdem` vazio = a ordem é nova (montar): qualquer id serve.
  */
-function conferirOrdem(dados: any, idDaOrdem: string, situacao: SituacaoDaOrdem | null, ids: string[]): RespostaDoBanco<RespostaDaOrdem> {
-  const o = dados?.ordem;
+function conferirOrdem(dados: unknown, idDaOrdem: string, situacao: SituacaoDaOrdem | null, ids: string[]): RespostaDoBanco<RespostaDaOrdem> {
+  const o = (dados as Livre)?.ordem;
   if (!o || !o.id || (idDaOrdem && o.id !== idDaOrdem) || (situacao && o.status !== situacao)) return falhou<RespostaDaOrdem>(NAO_CONFIRMOU);
-  const servicos: ServicoDeTerceiro[] = Array.isArray(dados?.servicos) ? dados.servicos : [];
+  const servicos: ServicoDeTerceiro[] = Array.isArray((dados as Livre)?.servicos) ? (dados as Livre).servicos : [];
   const achados = new Set(servicos.map(s => s?.id));
   if (ids.length && !ids.every(id => achados.has(id))) return falhou<RespostaDaOrdem>(NAO_CONFIRMOU_SERVICOS);
   return deu({ ordem: o as OrdemDeServico, servicos });

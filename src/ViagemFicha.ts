@@ -17,7 +17,7 @@ const comQuebra = (t: unknown) => esc(t).replace(/\n/g, '<br>');
 const linha = (rotulo: string, valor: string) => (valor ? `<tr><th>${rotulo}</th><td>${valor}</td></tr>` : '');
 
 /** O HTML da ficha. Pura (sem janela), para o teste conferir o que sai na folha. */
-export function htmlDaFicha(v: any, veiculos: any[] = []): string {
+export function htmlDaFicha(v: Livre, veiculos: Livre[] = []): string {
   const r = calcularViagem(v);
   // 05/11/2026 (pedido do usuário): os veículos a atender, das OS e das OPs da viagem; chassi e placa que o cadastro não tem saem como linha em branco, para o técnico escrever à mão
   const emBranco = '<span style="display:inline-block;min-width:120px;height:16px;border-bottom:1px solid #111"></span>';
@@ -63,7 +63,7 @@ export function htmlDaFicha(v: any, veiculos: any[] = []): string {
 }
 
 /** Abre a janela de impressão da ficha. Devolve falso se o navegador bloqueou a janela. */
-export function abrirFicha(v: unknown, veiculos: unknown[] = []): boolean {
+export function abrirFicha(v: Livre, veiculos: Livre[] = []): boolean {
   const w = window.open('', '_blank', 'width=860,height=720');
   if (!w) return false;
   w.document.write(htmlDaFicha(v, veiculos)); w.document.close();

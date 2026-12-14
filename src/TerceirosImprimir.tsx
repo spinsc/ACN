@@ -15,12 +15,14 @@ import type { Livre } from './LivreTipos';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
 import type { TipoDeServico } from './TerceirosModelo';
 import type { PrestadorDeTerceiros } from './TerceirosModelo';
+import type { OrdemDeServico } from './TerceirosOrdens';
+import type { EmpresaDoContrato } from './TerceirosConfig';
 
 /**
  * `tipo` = 'contrato' (um contrato para os serviços dados) ou 'ordem' (a ordem de serviço em lote, que precisa de `ordem`).
  * `config` é o estado da leitura do modelo: { config, erro, lido }. Sem o modelo lido a janela não imprime: a folha sem cláusulas seria um contrato vazio.
  */
-export function ModalImprimir({ tipo, servicos, ordem, config, tipos, prestadores, currentUser, onClose }: { tipo?: unknown; servicos: ServicoDeTerceiro[]; ordem?: any; config?: Livre; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; currentUser: UsuarioLogado; onClose: () => void }) {
+export function ModalImprimir({ tipo, servicos, ordem, config, tipos, prestadores, currentUser, onClose }: { tipo?: unknown; servicos: ServicoDeTerceiro[]; ordem?: OrdemDeServico | null; config?: Livre; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; currentUser: UsuarioLogado; onClose: () => void }) {
   const modelo = config?.config || null;
   const ativos = useMemo(() => servicos.filter((s: Livre) => s.status !== 'cancelado'), [servicos]);
   const [empresaId, setEmpresaId] = useState(() => empresaDePartida(ativos[0]?.ligacao_rotulo, modelo?.empresas || [])?.id || '');
@@ -37,7 +39,7 @@ export function ModalImprimir({ tipo, servicos, ordem, config, tipos, prestadore
     if (!modelo || !empresa) { setErro('Escolha a empresa que contrata o serviço.'); return; }
     setErro(''); setOcupado(true);
     const base = { empresa, clausulas: modelo.clausulas, aprovada: !!modelo.aprovada, prestador, tipos, servicos: ativos, veValores: veValores(currentUser), emitidoEm: hojeISO() };
-    const promessa = tipo === 'ordem' ? imprimirOrdemDeServico({ ...base, ordem }) : imprimirContrato({ ...base, ordem: ordem || null });
+    const promessa = tipo === 'ordem' ? imprimirOrdemDeServico({ ...base, ordem: ordem! }) : imprimirContrato({ ...base, ordem: ordem || null });
     promessa.then(r => {
       setOcupado(false);
       if (!r.ok) { setErro(r.erro || 'Não foi possível preparar a folha.'); return; }
@@ -69,7 +71,7 @@ export function ModalImprimir({ tipo, servicos, ordem, config, tipos, prestadore
             <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-im-emp">Empresa que contrata *</label>
               <select id="terc-im-emp" className="acn-input" value={empresaId} onChange={e => setEmpresaId(e.target.value)}>
                 <option value="">Escolha a empresa…</option>
-                {modelo.empresas.map((e: any) => <option key={e.id} value={e.id}>{nomeNoContrato(e)}</option>)}
+                {modelo.empresas.map((e: EmpresaDoContrato) => <option key={e.id} value={e.id}>{nomeNoContrato(e)}</option>)}
               </select>
               <p className="acn-terc-dica">Já vem a empresa da OP (OP que começa com D é da DETECH, com A é da ACN). Troque se o contrato for de outra.</p>
             </div>

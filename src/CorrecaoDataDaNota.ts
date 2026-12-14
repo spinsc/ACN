@@ -159,14 +159,14 @@ const COLUNAS = 'id,opl,cliente_nome,numero_nf,numero_nf_servico,data_emissao_nf
 export const textoDeBuscaSeguro = (t: unknown): string => String(t ?? '').replace(/[,()"'*%\\]/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** Procura notas já emitidas por OP, número da nota (NF-e ou NFS-e) ou cliente. Só OPs com data de emissão; as mais recentes primeiro. Leitura que falha devolve o erro, nunca "nada achado". */
-export async function buscarNotasEmitidas(termo: unknown, limite = 30): Promise<{ lista: unknown[]; erro: string }> {
+export async function buscarNotasEmitidas(termo: unknown, limite = 30): Promise<{ lista: Opl[]; erro: string }> {
   const t = textoDeBuscaSeguro(termo);
   if (t.length < 2) return { lista: [], erro: '' };
   const { data, error } = await supabase.from('oples').select(COLUNAS).not('data_emissao_nf', 'is', null)
     .or(`opl.ilike.%${t}%,numero_nf.ilike.%${t}%,numero_nf_servico.ilike.%${t}%,cliente_nome.ilike.%${t}%`)
     .order('data_emissao_nf', { ascending: false }).limit(limite);
   if (error) return { lista: [], erro: error.message };
-  return { lista: data || [], erro: '' };
+  return { lista: (data || []) as Opl[], erro: '' };
 }
 
 /** As OPs que têm o mesmo número de nota da OP escolhida (a conferência de empresa e dia é de `dasMesmaNota`). Leitura que falha devolve o erro. */

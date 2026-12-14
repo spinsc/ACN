@@ -32,7 +32,7 @@ export const SEM_DEPARTAMENTO = 'Sem departamento';
  * Conta: saída − entrada, descontando 1 hora de intervalo só quando o dia passa de 6 horas (acima disso a lei pede intervalo de 1 hora; no padrão 8:00–17:48 dá os mesmos
  * 8h48). Jornada de até 6 horas não desconta nada. Suposição minha, a confirmar com o RH. Sem horário próprio (ou terceiro) vale o padrão.
  */
-export function horasPorDiaDaPessoa(f: unknown): { horas: number; proprio: boolean; texto: string } {
+export function horasPorDiaDaPessoa(f: Livre): { horas: number; proprio: boolean; texto: string } {
   const h = ehTerceiro(f) ? null : horarioDaPessoa(f);
   if (!h || !h.proprio) return { horas: JORNADA_HORAS_POR_DIA, proprio: false, texto: '' };
   const bruto = minutosDoRelogio(h.saida) - minutosDoRelogio(h.entrada);
@@ -74,7 +74,7 @@ export function diasUteisEntre(ini: string, fim: string, feriados: Set<string>):
 const num = (v: unknown): number => (v !== null && v !== undefined && String(v).trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : 0);
 const temValor = (v: unknown): boolean => v !== null && v !== undefined && String(v).trim() !== '' && Number.isFinite(Number(v));
 const dia = (v: unknown): string => (v ? String(v).slice(0, 10) : '');
-export const ehTerceiro = (f: any): boolean => f?.tipo_colaborador === 'Terceiro';
+export const ehTerceiro = (f: Livre): boolean => f?.tipo_colaborador === 'Terceiro';
 
 /**
  * O custo do MÊS INTEIRO da pessoa e de onde ele veio. `custo: null` = nada cadastrado (a pessoa fica fora do custo da hora).
@@ -138,7 +138,7 @@ function somar(b: Bloco, l: LinhaPessoa) {
 }
 
 /** Tudo do relatório, de um mês. `funcionarios` já com os departamentos anexados (`anexarDepartamentos`). `ordemDosDepartamentos` põe os departamentos na ordem da lista do RH. */
-export function montarRelatorio(funcionarios: any[], mes: string, ordemDosDepartamentos: string[] = []): Resultado | null {
+export function montarRelatorio(funcionarios: Livre[], mes: string, ordemDosDepartamentos: string[] = []): Resultado | null {
   const periodo = periodoDoMes(mes);
   if (!periodo) return null;
   const feriados = feriadosDoPeriodo(periodo);

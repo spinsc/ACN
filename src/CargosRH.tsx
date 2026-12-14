@@ -5,12 +5,12 @@ import { mdiClose, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
 import { Botao, Faixa } from './Interface';
 import { confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
-import { criarCargo, excluirCargo } from './RhCargos';
+import { criarCargo, excluirCargo, type CargoRH } from './RhCargos';
 import { resetColaboradoresCache } from './ColaboradorSelect';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 
-export function ModalCargos({ cargos, funcionarios, erroCargos, onClose, onMudou, currentUser }: { cargos?: any; funcionarios: Livre; erroCargos?: string; onClose: () => void; onMudou: () => void; currentUser: UsuarioLogado }) {
+export function ModalCargos({ cargos, funcionarios, erroCargos, onClose, onMudou, currentUser }: { cargos: CargoRH[]; funcionarios: Livre; erroCargos?: string; onClose: () => void; onMudou: () => void; currentUser: UsuarioLogado }) {
   const [novo, setNovo] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
@@ -26,7 +26,7 @@ export function ModalCargos({ cargos, funcionarios, erroCargos, onClose, onMudou
     setNovo(''); resetColaboradoresCache(); onMudou();
   };
 
-  const excluir = async (c: any) => {
+  const excluir = async (c: CargoRH) => {
     const pessoas = pessoasDe(c.id);
     const n = pessoas.length;
     if (!await confirmar(`Excluir o cargo "${c.nome}"?` + (n ? `\n\n${n} pessoa${n !== 1 ? 's ficam' : ' fica'} sem ele (o cadastro ${n !== 1 ? 'delas não é apagado' : 'dela não é apagado'}).` : ''))) return;
@@ -52,7 +52,7 @@ export function ModalCargos({ cargos, funcionarios, erroCargos, onClose, onMudou
           {erro && <Faixa tom="erro">{erro}</Faixa>}
           <div className="acn-dpr-lista">
             {cargos.length === 0 && <div className="acn-empty">Nenhum cargo cadastrado.</div>}
-            {cargos.map((c: Livre) => {
+            {cargos.map(c => {
               const pessoas = pessoasDe(c.id);
               return (
                 <div key={c.id} className="acn-dpr-linha">

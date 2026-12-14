@@ -55,8 +55,8 @@ export async function lerServicosDoMes(mes: string): Promise<LeituraDoRelatorio>
   const { de, ate } = limitesDoMes(mes);
   let linhas: ServicoDeTerceiro[];
   try {
-    linhas = await lerPaginado(() => supabase.from('terceiros_servicos').select(COLUNAS_DO_RELATORIO)
-      .or(`and(status.eq.realizado,data_realizada.gte.${de},data_realizada.lte.${ate}),and(status.eq.agendado,data_agendada.lte.${ate})`).order('id'));
+    linhas = await lerPaginado<Livre>(() => supabase.from('terceiros_servicos').select(COLUNAS_DO_RELATORIO)
+      .or(`and(status.eq.realizado,data_realizada.gte.${de},data_realizada.lte.${ate}),and(status.eq.agendado,data_agendada.lte.${ate})`).order('id')) as ServicoDeTerceiro[];
   } catch (e: unknown) {
     return { lista: [], erro: explicarErroDoBanco(e), erroDosPagamentos: null };
   }
@@ -186,7 +186,7 @@ export const ligacaoDoServico = (s: ServicoDeTerceiro): string => rotuloDaLigaca
 
 // ═══ A PLANILHA (a mesma tabela da tela; o dinheiro vai como NÚMERO, para somar no Excel) ═════════════════════════════════════════════════════════════
 export type ColunaDaPlanilha = { rotulo: string; formato?: 'texto' | 'moeda' | 'inteiro' | 'percentual'; largura?: number };
-export type FolhaDaPlanilha = { nome: string; colunas: ColunaDaPlanilha[]; linhas: Livre[][] };
+export type FolhaDaPlanilha = { nome: string; colunas: ColunaDaPlanilha[]; linhas: unknown[][] };
 
 const diaBR = (iso: unknown): string => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
 
@@ -195,7 +195,7 @@ function folhaDeLinhas(nome: string, rotuloDaChave: string, linhas: LinhaDoRelat
   if (verValor) colunas.push({ rotulo: 'Combinado', formato: 'moeda' }, { rotulo: 'Cobrado', formato: 'moeda' }, { rotulo: 'Diferença', formato: 'moeda' },
     { rotulo: 'Pagamento pedido (aberto)', formato: 'moeda', largura: 24 }, { rotulo: 'Pago', formato: 'moeda' }, { rotulo: 'A pedir ao Financeiro', formato: 'moeda', largura: 22 });
   colunas.push({ rotulo: 'Ainda a fazer (agendados no mês)', formato: 'inteiro', largura: 30 });
-  const linha = (l: LinhaDoRelatorio, rotulo: string): any[] => [rotulo, l.realizados, ...(verValor ? [l.combinado, l.cobrado, l.diferenca, l.valorPedido, l.valorPago, l.valorAPedir] : []), l.aFazer];
+  const linha = (l: LinhaDoRelatorio, rotulo: string): unknown[] => [rotulo, l.realizados, ...(verValor ? [l.combinado, l.cobrado, l.diferenca, l.valorPedido, l.valorPago, l.valorAPedir] : []), l.aFazer];
   return { nome, colunas, linhas: [...linhas.map(l => linha(l, l.nome)), linha(total, 'TOTAL')] };
 }
 
@@ -207,7 +207,7 @@ export function folhasDaPlanilha(r: ResumoDoMes, verValor: boolean): FolhaDaPlan
   if (verValor) colunasServico.push({ rotulo: 'Combinado', formato: 'moeda' }, { rotulo: 'Cobrado', formato: 'moeda' }, { rotulo: 'Diferença', formato: 'moeda' }, { rotulo: 'Pagamento', largura: 22 });
   const tipoDe = new Map<string, string>();
   for (const l of r.porTipo) tipoDe.set(l.chave, l.nome);
-  const linhasServico: any[][] = [];
+  const linhasServico: unknown[][] = [];
   for (const p of r.porPrestador) {
     for (const s of r.servicosDoPrestador.get(p.chave)?.realizados || []) {
       linhasServico.push([nomes.get(p.chave) || '', s.numero, tipoDe.get(s.tipo_id) || '', s.descricao || '', ligacaoDoServico(s), s.venda_base || '', diaBR(s.data_realizada),

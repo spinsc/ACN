@@ -16,6 +16,7 @@ import { bancoCompras as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { lerPaginado } from './LerPaginado';
 import { Botao, Faixa, Selo, type Familia } from './Interface';
+import type { Livre } from './LivreTipos';
 
 // As mesmas metas do Dashboard (METRICAS_CONFIG, DashboardTab.tsx): mudar uma exige mudar as duas.
 const METRICAS = [
@@ -54,8 +55,8 @@ export function PainelKPI() {
     const meu = ++pedido.current;
     const camposOpl = METRICAS.filter(m => OPL_CAMPOS.includes(m.nome)).map(m => m.campo).join(', ');
     const [ops, dem] = await Promise.allSettled([
-      lerPaginado(() => supabase.from('oples').select(camposOpl).order('id')),
-      lerPaginado(() => supabase.from('demandas_setoriais').select('setor_destino, tempo_execucao_horas').eq('status', 'Concluido').gt('tempo_execucao_horas', 0).order('id')),
+      lerPaginado<Livre>(() => supabase.from('oples').select(camposOpl).order('id')),
+      lerPaginado<Livre>(() => supabase.from('demandas_setoriais').select('setor_destino, tempo_execucao_horas').eq('status', 'Concluido').gt('tempo_execucao_horas', 0).order('id')),
     ]);
     if (meu !== pedido.current) return;   // chegou depois de uma leitura mais nova: não vale
     const m: Record<string, number | null> = {}, c: Record<string, number> = {};

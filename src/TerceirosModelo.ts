@@ -156,7 +156,7 @@ export async function contarServicosDosPrestadores(): Promise<Record<string, num
   try {
     const linhas = await lerPaginado(() => supabase.from('terceiros_servicos').select('prestador_id').not('prestador_id', 'is', null).neq('status', 'cancelado').order('id'));
     const mapa: Record<string, number> = {};
-    for (const l of linhas) mapa[l.prestador_id] = (mapa[l.prestador_id] || 0) + 1;
+    for (const l of linhas) mapa[l.prestador_id!] = (mapa[l.prestador_id!] || 0) + 1;
     return mapa;
   } catch {
     return null;

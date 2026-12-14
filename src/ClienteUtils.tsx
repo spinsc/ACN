@@ -7,6 +7,7 @@ import Icone from './Icone';
 import { mdiMagnify, mdiPlus, mdiAccountOutline, mdiDomain, mdiCheck, mdiAlertOutline, mdiFileDocumentOutline, mdiCellphone, mdiMapMarkerOutline, mdiEmailOutline, mdiContentSaveOutline, mdiRefresh } from '@mdi/js';
 import type { Cliente } from './DominioTipos';
 import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.cadastros';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 export const fmtTelefones = (t: Livre[]) =>
@@ -248,7 +249,7 @@ export function ClienteAutocomplete({
     timerRef.current = setTimeout(() => buscar(v), 300);
   };
 
-  const selecionar = (c: any) => {
+  const selecionar = (c: Livre) => {
     onChange(c.nome);
     onSelect(c);
     setSugestoes([]);
@@ -323,7 +324,7 @@ export function ClienteAutocomplete({
       {modalBusca && (
         <ClienteBuscaModal
           tipoFilter={tipoFilter}
-          onSelect={c => { selecionar(c); setModalBusca(false); }}
+          onSelect={c => { selecionar(c as Livre); setModalBusca(false); }}
           onClose={() => setModalBusca(false)}
           permitirCriar={permitirCriar}
           onCriar={() => { setModalBusca(false); setModalCriar(true); }}
@@ -335,7 +336,7 @@ export function ClienteAutocomplete({
         <ClienteCriarRapidoModal
           nomeInicial={value}
           tipoInicial={tipoFilter || 'PF'}
-          onSelect={c => { selecionar(c); }}
+          onSelect={c => { selecionar(c as Livre); }}
           onClose={() => setModalCriar(false)}
         />
       )}
@@ -476,7 +477,7 @@ export async function salvarClienteAuto(formData: Livre, clienteId?: string | nu
       ? [...telExist, { numero: tel, tipo: 'Adicional' }] : telExist;
     const emlNovos = eml && !emlExist.some((e) => (e.email || e) === eml)
       ? [...emlExist, { email: eml, tipo: 'Adicional' }] : emlExist;
-    const update: any = { atualizado_em: agora, telefones: telNovos, emails: emlNovos };
+    const update: Database['public']['Tables']['clientes']['Update'] = { atualizado_em: agora, telefones: telNovos, emails: emlNovos };
     if (!existente.documento && formData.cpf_cnpj)      update.documento = formData.cpf_cnpj;
     if (!existente.empresa && (formData.empresa_orgao || formData.empresa)) update.empresa = formData.empresa_orgao || formData.empresa;
     if (!existente.empresa_id && formData.empresa_id)   update.empresa_id = formData.empresa_id;

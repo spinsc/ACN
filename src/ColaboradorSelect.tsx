@@ -11,8 +11,9 @@ import { ehAdminOuGerente } from './utils/permissoes';
 import type { Livre } from './LivreTipos';
 
 // ── Cache de módulo (única requisição por sessão) ──────────────────────────
-let _cache: Livre[] | null = null;
-let _promise: Promise<Livre[]> | null = null;
+export type Colaborador = Livre & { id: string; nome: string };
+let _cache: Colaborador[] | null = null;
+let _promise: Promise<Colaborador[]> | null = null;
 // 14/10/2026 (fatia 2 dos departamentos): cada colaborador do cache traz `departamentos` (nomes; sem a propriedade se a leitura falhou); _gerentes = Admin e perfis "Gerente …"
 let _gerentes: PromiseLike<Livre[]> | null = null;
 
@@ -24,7 +25,7 @@ export function resetColaboradoresCache() {
 }
 
 // PromiseLike e não Promise: o que o Supabase devolve com .then() é "thenable", sem .catch/.finally próprios
-function lerBase(): PromiseLike<any[]> {
+function lerBase(): PromiseLike<Colaborador[]> {
   // Busca apenas colunas que sempre existem; tipo_colaborador é opcional
   // 14/10/2026 (Etapa 17b): lê a visão rh_funcionarios_basico (só nome, cargo, departamento, situação e comissão) em vez da tabela inteira, que traz CPF e salário e vai fechar para quem não é do RH
   return supabase
@@ -40,13 +41,13 @@ function lerBase(): PromiseLike<any[]> {
           .select('id,nome,cargo')
           .eq('ativo', true)
           .order('nome')
-          .then(({ data: d2 }) => d2 || []);
+          .then(({ data: d2 }) => (d2 || []) as Colaborador[]);
       }
-      return data || [];
+      return (data || []) as Colaborador[];
     });
 }
 
-function loadColaboradores(): Promise<Livre[]> {
+function loadColaboradores(): Promise<Colaborador[]> {
   if (_cache) return Promise.resolve(_cache);
   if (!_promise) {
     _promise = Promise.all([lerBase(), lerDepartamentos()]).then(([lista, dep]) => {
@@ -83,7 +84,7 @@ function loadUsuariosDaAba(aba: string): PromiseLike<Livre[]> {
 const _chaveNome = (n: string) => normalizarBusca(String(n || '').trim());
 
 export function useColaboradores() {
-  const [list, setList] = useState<any[]>(_cache || []);
+  const [list, setList] = useState<Colaborador[]>(_cache || []);
   const [loaded, setLoaded] = useState(!!_cache);
 
   useEffect(() => {
@@ -138,7 +139,7 @@ export function ColaboradorSelect({
     .map(u => ({ id: 'u-' + u.id, nome: u.nome, cargo: u.perfil }));
   extras.forEach(u => vistos.add(_chaveNome(u.nome)));
   if (value && !vistos.has(_chaveNome(value))) extras.push({ id: 'v-atual', nome: value, cargo: '' });
-  const list = [...base, ...extras].sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
+  const list: Livre[] = [...base, ...extras].sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
 
   // 12e58 (09/10/2026): só aparência — o estilo que era montado aqui (`baseStyle`: largura cheia, 11 px, borda e fundo) virou a classe do campo do guia com o tamanho
   // pequeno de antes (`acn-cols`, no design.css); o `style` e a `className` de quem chama seguem valendo, repassados como antes.

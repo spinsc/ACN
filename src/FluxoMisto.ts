@@ -12,7 +12,7 @@ export const ROTULO_FLUXO_MISTO = 'Misto — cada grupo do lote escolhe o seu fl
 /** Os campos de destino que cada grupo de envio guarda (os mesmos da OP) e o frete. */
 export const CAMPOS_DESTINO = ['destino_cidade', 'destino_uf', 'destino_cep', 'destino_logradouro', 'destino_numero', 'destino_bairro', 'destino_complemento', 'destino_destinatario', 'destino_telefone'] as const;
 export type DestinoDoGrupo = Record<typeof CAMPOS_DESTINO[number], string> & { frete_responsavel: string };
-export const destinoVazio = (): DestinoDoGrupo => ({ ...Object.fromEntries(CAMPOS_DESTINO.map(c => [c, ''])), frete_responsavel: '' } as any);
+export const destinoVazio = (): DestinoDoGrupo => ({ ...Object.fromEntries(CAMPOS_DESTINO.map(c => [c, ''])), frete_responsavel: '' } as DestinoDoGrupo);
 
 const limpo = (v: unknown) => String(v ?? '').trim();
 const LETRA = (i: number) => String.fromCharCode(65 + (i % 26));
@@ -91,12 +91,12 @@ export function ajustarOpPeloFluxoDoGrupo(payload: Livre, grupo: Livre, formatar
 // ─── M2 (27/10/2026): as telas que falam do lote inteiro precisam saber quando o lote tem fluxos diferentes ──────────────────────────────────────────────────────────────────────────────
 
 /** O fluxo que vale de fato para a OP (o tipo "Venda para Envio" já diz que é envio de material). Vazio = OP anterior à regra do fluxo. */
-export const fluxoDaOp = (o: any): string => fluxoEfetivo(o?.tipo_projeto, o?.fluxo_entrega) || '';
+export const fluxoDaOp = (o: Livre | null | undefined): string => fluxoEfetivo(o?.tipo_projeto, o?.fluxo_entrega) || '';
 /** A unidade sai daqui sem passar pela produção (envio de material ou envio para adaptação de terceiro): não tem chassi nem placa. */
-export const ehUnidadeDeEnvio = (o: unknown): boolean => !!fluxoDaOp(o) && soEnvio(fluxoDaOp(o));
+export const ehUnidadeDeEnvio = (o: Livre | null | undefined): boolean => !!fluxoDaOp(o) && soEnvio(fluxoDaOp(o));
 
 /** A unidade tem um fluxo conhecido e passa pela produção (adaptação ou fabricação). Unidade SEM fluxo é de antes da regra e não conta como produção: lote antigo não vira "misto". */
-export const ehUnidadeDeProducao = (o: unknown): boolean => !!fluxoDaOp(o) && !soEnvio(fluxoDaOp(o));
+export const ehUnidadeDeProducao = (o: Livre | null | undefined): boolean => !!fluxoDaOp(o) && !soEnvio(fluxoDaOp(o));
 
 /** O lote tem unidades de envio E unidades que passam pela produção? É o caso em que "o lote inteiro" deixa de ser uma coisa só. */
 export function loteTemEnvioEProducao(unidades: Livre[]): boolean {
@@ -141,7 +141,7 @@ export const CAMPOS_QUE_DEPENDEM_DO_FLUXO = new Set([
  *  • sem `fluxoAlvo` (a tela do lote não sabe de quem se trata) eles NÃO vão para ninguém e a tela diz como escolher.
  * Lote de um fluxo só: devolve os campos como vieram, para todas (comportamento de sempre).
  */
-export function camposQueChegamNaUnidade(campos: string[], unidade: unknown, todas: Livre[], fluxoAlvo: string | null | undefined): { aplicar: string[]; deixou: string[] } {
+export function camposQueChegamNaUnidade(campos: string[], unidade: Livre | null | undefined, todas: Livre[], fluxoAlvo: string | null | undefined): { aplicar: string[]; deixou: string[] } {
   if (!resumoDosFluxosDoLote(todas).misto) return { aplicar: campos, deixou: [] };
   const aplicar: string[] = [], deixou: string[] = [];
   for (const k of campos) {

@@ -11,13 +11,14 @@ import { imprimirExemploDoContrato } from './TerceirosContrato';
 import { momentoBR } from './TerceirosPecas';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { EmpresaDoContrato } from './TerceirosConfig';
 
 const MAXIMO_DE_EMPRESAS = 6;
 const mesmaEmpresa = (a: Livre, b: Livre) => CAMPOS_DA_EMPRESA.every(c => String(a[c.id] || '') === String(b[c.id] || '')) && a.id === b.id;
 
 export function ModeloDoContrato({ config, podeEditar, aoSalvar, aoRecarregar, currentUser }: { config?: Livre; podeEditar?: boolean; aoSalvar: (dados: unknown) => void; aoRecarregar?: () => void; currentUser: UsuarioLogado }) {
   const modelo = config?.config || null;
-  const [empresas, setEmpresas] = useState<any[]>(() => modelo?.empresas || []);
+  const [empresas, setEmpresas] = useState<EmpresaDoContrato[]>(() => modelo?.empresas || []);
   const [clausulas, setClausulas] = useState<string>(() => modelo?.clausulas || '');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -45,7 +46,7 @@ export function ModeloDoContrato({ config, podeEditar, aoSalvar, aoRecarregar, c
   const salvar = async (aprovar: boolean) => {
     if (ocupado) return;
     // empresa nova ganha o código do nome que a pessoa digitou (o código é o que o banco guarda; "acn" e "detech" já existem e não mudam)
-    let usadas: any[] = [...modelo.empresas];
+    let usadas: EmpresaDoContrato[] = [...modelo.empresas];
     const prontas = empresas.map(e => {
       if (modelo.empresas.some((m: Livre) => m.id === e.id)) return e;
       const nova = { ...e, id: codigoNovoDeEmpresa(e.nome, usadas) };

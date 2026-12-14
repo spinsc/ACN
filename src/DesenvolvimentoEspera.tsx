@@ -16,6 +16,8 @@ import { itensDaOC, numeroDaOC, chegadaDoItem, situacaoDaEspera, lerEsperaAgora,
 import { mdiPackageVariantClosed, mdiLinkVariantPlus, mdiLockOpenVariantOutline, mdiClose } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 import type { DemandaDev } from './DesenvolvimentoDominio';
+import type { ItemEsperado } from './EsperaDeMaterial';
+import type { Participante } from './Participantes';
 
 const dataBR = (iso: string) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
 const dia = (d: unknown) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
@@ -139,9 +141,9 @@ function ModalItensEsperados({ demanda, currentUser, executar, onClose }: Livre)
   const [busca, setBusca] = useState('');
   const [buscaAplicada, setBuscaAplicada] = useState('');
   const [estado, setEstado] = useState<Livre>({ carregando: true, lista: [], chegadas: [], entregas: [], erro: '' });
-  const [escolhidos, setEscolhidos] = useState<Record<string, any>>(() => Object.fromEntries((atual?.itens || []).map((i: Livre) => [`${i.pedido_id}|${i.chave}`, i])));
+  const [escolhidos, setEscolhidos] = useState<Record<string, ItemEsperado>>(() => Object.fromEntries((atual?.itens || []).map((i: Livre) => [`${i.pedido_id}|${i.chave}`, i])));
   const sol = solicitanteDaDemanda(demanda);
-  const [avisar, setAvisar] = useState<any[]>(() => atual?.avisar?.length ? atual.avisar : [currentUser, sol].filter(p => p?.email).map(p => ({ email: p.email, nome: p.nome || p.email })).filter((p, i, a) => a.findIndex(x => String(x.email).toLowerCase() === String(p.email).toLowerCase()) === i));
+  const [avisar, setAvisar] = useState<Participante[]>(() => atual?.avisar?.length ? atual.avisar : [currentUser, sol].filter(p => p?.email).map(p => ({ email: p.email, nome: p.nome || p.email })).filter((p, i, a) => a.findIndex(x => String(x.email).toLowerCase() === String(p.email).toLowerCase()) === i));
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
 

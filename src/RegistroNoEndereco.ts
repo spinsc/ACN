@@ -20,7 +20,7 @@ import { copiarTexto } from './CopiarTexto';
 import type { Livre } from './LivreTipos';
 
 /** O resultado de ler um registro pelo código: `erro` preenchido = a leitura falhou; os dois vazios = não achou (não existe ou a pessoa não lê). */
-export type LeituraDoRegistro = { registro: any | null; erro: string };
+export type LeituraDoRegistro = { registro: any | null; erro: string };   // any-ok: o gancho serve a qualquer tabela; quem abre a janela diz o tipo
 
 /** Transforma uma consulta do banco (`.maybeSingle()`) no resultado do gancho. Leitura recusada é `erro`, nunca "não achei". */
 export async function lerPorCodigo(consulta: PromiseLike<{ data: unknown; error: Livre | null }>): Promise<LeituraDoRegistro> {
@@ -64,7 +64,7 @@ export type EntradaDoRegistro = {
   rotulo: string;                                         // para as mensagens, com o artigo: "o card", "a licitação", "o pedido de compra", "a OS"
   aberto: string | null;                                  // o código do registro que a janela mostra agora (`null` = nenhuma janela)
   ler: (chave: string) => Promise<LeituraDoRegistro>;     // lê o registro pelo código (a tela sabe a tabela e o que anexar)
-  mostrar: (registro: any) => void;                       // abre a janela com o registro lido (o mesmo que o clique na lista faz)
+  mostrar: (registro: any) => void;   // any-ok: idem     // abre a janela com o registro lido (o mesmo que o clique na lista faz)
   fechar: () => void;                                     // fecha a janela (a mesma ação do X, com o que ela faz ao fechar)
 };
 

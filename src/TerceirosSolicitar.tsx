@@ -302,7 +302,7 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
         </div>
       </div>
       {cadastrando && (
-        <ModalPrestador prestador={null} existentes={todosPrestadores} tipos={tipos} currentUser={currentUser} onClose={() => setCadastrando(false)}
+        <ModalPrestador prestador={null} existentes={todosPrestadores as PrestadorDeTerceiros[]} tipos={tipos} currentUser={currentUser} onClose={() => setCadastrando(false)}
           aoSalvar={(p: Livre) => {
             setCadastrando(false);
             setNovosPrestadores(l => [...l, p]);

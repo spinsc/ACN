@@ -14,6 +14,8 @@ import FiscalLevantamentoTela from './FiscalLevantamentoTela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 import type { Livre } from './LivreTipos';
+import type { Arquivo, EmitenteCadastrado } from './FiscalXml';
+import type { FiscalEmitente } from './FiscalRegras';
 
 const LIMITE_NA_TELA = 300;
 const BLOCO = 25;           // arquivos lidos por vez, para a tela não congelar com milhares de XMLs
@@ -22,8 +24,8 @@ const dinheiro = (v: number | null) => (v == null ? '—' : v.toLocaleString('pt
 const dataCurta = (iso: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso || '—'); };
 
 export default function FiscalConferidorTela({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [arquivos, setArquivos] = useState<any[]>([]);       // o que foi lido (nota, evento, inutilização, outro)
-  const [emitentes, setEmitentes] = useState<any[]>([]);
+  const [arquivos, setArquivos] = useState<(Arquivo & { xml?: string })[]>([]);       // o que foi lido (nota, evento, inutilização, outro)
+  const [emitentes, setEmitentes] = useState<EmitenteCadastrado[]>([]);
   const [erroEmit, setErroEmit] = useState('');
   const [progresso, setProgresso] = useState<{ feitos: number; total: number } | null>(null);
   const [sobre, setSobre] = useState(false);
@@ -36,7 +38,7 @@ export default function FiscalConferidorTela({ currentUser }: { currentUser: Usu
   const cancelar = useRef(false);
 
   useEffect(() => {
-    lerEmitentes().then(r => { setEmitentes((r.lista || []).filter((e) => e.ativo !== false).map((e) => ({ cnpj: e.cnpj, crt: e.crt, codigo: e.codigo }))); setErroEmit(r.erro || ''); });
+    lerEmitentes().then(r => { setEmitentes((r.lista || []).filter((e) => e.ativo !== false).map((e) => ({ cnpj: e.cnpj, crt: e.crt, codigo: e.codigo })) as EmitenteCadastrado[]); setErroEmit(r.erro || ''); });
   }, []);
 
   const ler = async (lista: File[]) => {
@@ -44,7 +46,7 @@ export default function FiscalConferidorTela({ currentUser }: { currentUser: Usu
     if (!xmls.length) return;
     cancelar.current = false;
     setProgresso({ feitos: 0, total: xmls.length });
-    const lidos: Livre[] = [];
+    const lidos: (Arquivo & { xml?: string })[] = [];
     for (let i = 0; i < xmls.length; i += BLOCO) {
       if (cancelar.current) break;
       const bloco = xmls.slice(i, i + BLOCO);
@@ -139,7 +141,7 @@ export default function FiscalConferidorTela({ currentUser }: { currentUser: Usu
           <div className="acn-fcad-barra">
             <Chips rotulo="Ver" ativo={visao} onChange={setVisao} itens={[{ id: 'conferencia', rotulo: 'Conferência das notas' }, { id: 'levantamento', rotulo: 'Levantamento do histórico' }]} />
           </div>
-          {visao === 'levantamento' && <FiscalLevantamentoTela notas={lote.notas} emitentes={emitentes} canceladas={canceladas} currentUser={currentUser} />}
+          {visao === 'levantamento' && <FiscalLevantamentoTela notas={lote.notas} emitentes={emitentes as unknown as FiscalEmitente[]} canceladas={canceladas} currentUser={currentUser} />}
           {visao === 'conferencia' && (<>
           <div className="acn-kpis">
             <div className="acn-kpi"><span className="rot">Arquivos lidos</span><span className="val acn-num">{resumo.arquivos}</span><span className="sub">{resumo.eventos} evento(s) · {resumo.ilegiveis} ilegível(is)</span></div>

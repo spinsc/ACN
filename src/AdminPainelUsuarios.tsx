@@ -45,7 +45,7 @@ import { resumoDosExtras, IDS_DAS_ABAS, ligarExtrasDoModelo } from './Permissoes
 import type { Livre } from './LivreTipos';
 
 export type PadroesDePerfil = { abas: Record<string, string[]>; rh: Record<string, boolean>; fixos: string[] };
-type Usuario = Record<string, any>;
+type Usuario = Livre;
 
 // só conta as abas que a tela de permissões mostra (24/11/2026): ids guardados fora do catálogo, como comissoes_tecnicos, não entram na conta
 const contarAbas = (abas: string[]) => IDS_DAS_ABAS.filter(id => abas.includes(id)).length;
@@ -109,7 +109,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
   const [visao, setVisao] = useState('lista');   // 24/11/2026: 'lista' (editar), 'matriz' (quem tem o quê, só leitura) ou 'historico'
   const [histPessoa, setHistPessoa] = useState('');   // 24/11/2026: pessoa do botão "Histórico" da linha
   const [modal, setModal] = useState<{ mode: 'novo' | 'editar'; u?: Usuario } | null>(null);
-  const [form, setForm] = useState<Record<string, any>>(formVazio());
+  const [form, setForm] = useState<Livre>(formVazio());
   // Etapa 16c (10/10/2026): definir a senha de OUTRA pessoa exige a senha de quem está definindo (um Admin) — conferida no servidor, que guarda só o resumo da nova.
   const [senhaAdmin, setSenhaAdmin] = useState('');
   const [ocupado, setOcupado] = useState(false);

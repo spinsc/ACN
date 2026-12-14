@@ -28,6 +28,8 @@ import { abrirOpPeloEndereco } from './OpNoEndereco';
 import { podeGerarOsDaGarantia, cobrancaDaOS, ROTULOS_COBRANCA } from './SacFluxo';
 import { CampoMoeda } from './CampoMoeda';
 import type { Livre } from './LivreTipos';
+import type { OrdemSac } from './SacTipos';
+import type { RegistroG } from './GarantiaDominio';
 
 const fmtDtHr = (d: string) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
 const brl = (v: unknown) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -71,7 +73,7 @@ function SecaoAvaliacao({ g, conduz, executar, ocupado, currentUser }: Livre) {
   const [editando, setEditando] = useState(false);
   const [parecer, setParecer] = useState(a?.parecer || '');
   const [cobertura, setCobertura] = useState(a?.cobertura || '');
-  const [apoio, setApoio] = useState<any>(a?.apoio || null);
+  const [apoio, setApoio] = useState<RegistroG | null>(a?.apoio || null);
   // o apoio é lido da OP na hora de avaliar (só quando a origem é uma OP); o que fica gravado é o apoio daquele momento
   useEffect(() => {
     if (!editando || g.origem_tipo !== 'op' || !g.opl_id) return;
@@ -85,7 +87,7 @@ function SecaoAvaliacao({ g, conduz, executar, ocupado, currentUser }: Livre) {
     return () => { vivo = false; };
   }, [editando]);
   const salvar = async () => {
-    const r = await executar((x: FichaG, agora: string) => registrarAvaliacao(x, currentUser, { parecer, cobertura }, apoio && !apoio.erro ? apoio : null, agora));
+    const r = await executar((x: FichaG, agora: string) => registrarAvaliacao(x, currentUser, { parecer, cobertura }, apoio && !apoio.erro ? apoio : null!, agora));
     if (r) setEditando(false);
   };
   return (
@@ -296,12 +298,12 @@ function SecaoProjeto({ g, currentUser, executar, ocupado }: Livre) {
 // A ficha é a porta de entrada da OS de garantia: aqui aparecem as OS de execução já geradas (com a etapa de cada uma) e o botão que abre a Nova OS do SAC já preenchida com os dados da ficha.
 // O botão só existe onde a aba Garantia está dentro do SAC (`onGerarOS`); quem vê só a Garantia, sem a aba SAC, não abre OS.
 function SecaoOrdens({ g, currentUser, onGerarOS }: Livre) {
-  const [ordens, setOrdens] = useState<any[] | null>(null);
+  const [ordens, setOrdens] = useState<OrdemSac[] | null>(null);
   const [erro, setErro] = useState('');
   useEffect(() => {
     let vivo = true;
     supabase.from('sac_ordens_servico').select('id,numero_os,status,cobranca,tipo_servico,data_abertura,equipamento_nome').eq('garantia_id', g.id).order('data_abertura', { ascending: true })
-      .then(({ data, error }: Livre) => { if (!vivo) return; if (error) { setErro(error.message); setOrdens([]); } else { setErro(''); setOrdens(data || []); } });
+      .then(({ data, error }: Livre) => { if (!vivo) return; if (error) { setErro(error.message); setOrdens([]); } else { setErro(''); setOrdens((data || []) as OrdemSac[]); } });
     return () => { vivo = false; };
   }, [g.id, g.atualizado_em]);
   const pode = podeGerarOsDaGarantia(g, currentUser);

@@ -42,7 +42,7 @@ export async function lerValoresDosItens(ids: string[]) {
 export async function lerTodosOsValores() {
   const mapa = new Map<string, Livre>();
   try {
-    const linhas = await lerPaginado(() => supabase.from('cadastro_itens_valores')
+    const linhas = await lerPaginado<Livre>(() => supabase.from('cadastro_itens_valores')
       .select('item_id,' + CAMPOS_DE_VALOR.join(',')).order('item_id'));
     for (const l of linhas) mapa.set(l.item_id, l);
     return { mapa, erro: '' };
