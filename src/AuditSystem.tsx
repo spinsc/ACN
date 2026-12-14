@@ -65,7 +65,7 @@ export type MudancaParaAuditar = {
   entityId: unknown;
   changeType: string; // 'CREATE' | 'UPDATE' | 'DELETE'
   oldRow?: Livre | null;
-  newRow?: any;
+  newRow?: Livre | null;
   user: UsuarioParcial;
   formatters?: Record<string, (valorCru: string) => string>;
   metadata?: unknown;
@@ -94,7 +94,7 @@ export async function logChange({ module, entityType, entityId, changeType, oldR
     if (CAMPOS_IGNORADOS.has(campo)) continue;
     if (!Object.prototype.hasOwnProperty.call(newRow || {}, campo)) continue; // só campos que o form realmente gerencia
     const antes = oldRow ? oldRow[campo] : undefined;
-    const depois = newRow[campo];
+    const depois = newRow![campo];
     const antesNorm = antes === undefined ? null : antes;
     const depoisNorm = depois === undefined ? null : depois;
     if (JSON.stringify(antesNorm) === JSON.stringify(depoisNorm)) continue;
@@ -127,7 +127,7 @@ async function gravarHistorico(linhas: LinhaDeHistorico[]): Promise<boolean> {
 // tempo real do banco, que era o maior gasto de CPU). Relê ao voltar para a aba do
 // navegador, no máximo uma vez por minuto; nenhuma consulta periódica nova.
 // ─────────────────────────────────────────────────────────────────────────────
-export function useUnreadChanges(entityType: any, entityId: unknown, currentUser: UsuarioLogado) {
+export function useUnreadChanges(entityType: string, entityId: unknown, currentUser: UsuarioLogado) {
   const [naoLidos, setNaoLidos] = useState<Livre[]>([]); // linhas de audit_log não vistas
   const [loading, setLoading] = useState(true);
 
@@ -177,7 +177,7 @@ export function useUnreadChanges(entityType: any, entityId: unknown, currentUser
 // usuário atual. 26/11/2026 (alívio de CPU do Supabase, F0.4 do plano de migração): não escuta mais o audit_log ao vivo; recalcula
 // quando a lista muda ou quando a pessoa volta para a aba (no máximo uma vez por minuto).
 // ─────────────────────────────────────────────────────────────────────────────
-export function useUnreadMap(entityType: any, entityIds: Livre, currentUser: UsuarioLogado) {
+export function useUnreadMap(entityType: string, entityIds: Livre, currentUser: UsuarioLogado) {
   const [naoLidoSet, setNaoLidoSet] = useState(() => new Set());
   const [releitura, setReleitura] = useState(0);
   const idsKey = (entityIds || []).filter(Boolean).map(String).sort().join(',');
@@ -238,7 +238,7 @@ export function useUnreadMap(entityType: any, entityIds: Livre, currentUser: Usu
     if (!entityType || !currentUser?.id) return;
     const ch = supabase.channel(`views-map-${entityType}-${currentUser.id}-${idCanal()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'entity_views', filter: `user_id=eq.${currentUser.id}` }, (payload) => {
-        const row = payload.new as Record<string, Livre>; // o tipo do realtime é genérico; as colunas de entity_views são conhecidas
+        const row = payload.new as Record<string, unknown>; // o tipo do realtime é genérico; as colunas de entity_views são conhecidas
         if (!row || row.entity_type !== entityType) return;
         setNaoLidoSet(prev => { const next = new Set(prev); next.delete(String(row.entity_id)); return next; });
       })
@@ -259,7 +259,7 @@ export function useUnreadMap(entityType: any, entityIds: Livre, currentUser: Usu
 // useMarkAsRead — expõe marcarComoLido(), pra chamar explicitamente ao SAIR da
 // tela (fechar modal) — nunca automaticamente só porque os dados carregaram.
 // ─────────────────────────────────────────────────────────────────────────────
-export function useMarkAsRead(entityType: any, entityId: unknown, currentUser: UsuarioLogado) {
+export function useMarkAsRead(entityType: string, entityId: unknown, currentUser: UsuarioLogado) {
   const marcarComoLido = useCallback(async () => {
     if (!entityType || !entityId || !currentUser?.id) return;
     await supabase.from('entity_views').upsert({
@@ -284,7 +284,7 @@ export function useMarkAsRead(entityType: any, entityId: unknown, currentUser: U
 //   <div style={itemNaoLido(item.id) ? {background:'#fefce8', border:'1px solid #fde047'} : {}}>...</div>
 //   const fechar = () => { marcarComoLido(); setModal(null); };
 // ─────────────────────────────────────────────────────────────────────────────
-export function useFieldHighlight(entityType: unknown, entityId: unknown, currentUser: UsuarioLogado) {
+export function useFieldHighlight(entityType: string, entityId: unknown, currentUser: UsuarioLogado) {
   const { camposNaoLidos, naoLidos, temNaoLidos, limparLocal } = useUnreadChanges(entityType, entityId, currentUser);
   const marcarComoLidoBase = useMarkAsRead(entityType, entityId, currentUser);
   // Marca no banco E limpa o destaque local na hora — importante pra telas

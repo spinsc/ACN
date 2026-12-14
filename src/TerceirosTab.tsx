@@ -55,7 +55,7 @@ import type { VeiculoDaLigacao } from './TerceirosServicos';
 type Lido<T> = { lista: T[]; erro: string | null; lido: boolean };
 type ServicosLidos = Lido<ServicoDeTerceiro> & { escondidos: number | null | undefined; desde: string | null };
 type MapaLido<V> = { mapa: Map<string, V>; erro: string | null; lido: boolean };
-type PedidoDeImpressao = { tipo: string; servicos: ServicoDeTerceiro[]; ordem: OrdemDeServico | null };
+export type PedidoDeImpressao = { tipo: string; servicos: ServicoDeTerceiro[]; ordem: OrdemDeServico | null };
 /** o recado que outra tela deixa em `window.__acnDeepLink` para abrir um registro (ver `useNavegacao.ts`) */
 type RecadoDeAbrir = { contexto?: string; contextoId?: string | number; [campo: string]: unknown };
 type JanelaComRecado = { __acnDeepLink?: RecadoDeAbrir | null };

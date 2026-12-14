@@ -29,7 +29,7 @@ const Campo = ({ id, rotulo, largo = false, dica = undefined, children }: { id: 
   </div>
 );
 /** A moldura de janela (a mesma do resto dos cadastros; copiada aqui para esta tela não depender da tela que a hospeda). */
-function Janela({ titulo, onClose, children, rodape }: { titulo?: string; onClose: () => void; children: ReactNode; rodape?: any }) {
+function Janela({ titulo, onClose, children, rodape }: { titulo?: string; onClose: () => void; children: ReactNode; rodape?: ReactNode }) {
   return (
     <div className="modal-overlay">
       <div className="modal-box acn-modal-cadastro acn-fcad-box" role="dialog" aria-label={titulo}>
@@ -157,10 +157,10 @@ function Simulador({ regras, emitentes, versao }: { regras: Livre[]; emitentes: 
 export default function FiscalRegrasTela({ currentUser }: { currentUser: UsuarioLogado }) {
   const podeEditar = podeEditarCadastroFiscal(currentUser);
   const podeAprovar = ehAdminOuGerente(currentUser);
-  const [v, setV] = useState<Record<string, any>>({ lido: false, versoes: [], erro: '' });
+  const [v, setV] = useState<Livre>({ lido: false, versoes: [], erro: '' });
   const [emitentes, setEmitentes] = useState<Livre[]>([]);
   const [escolhida, setEscolhida] = useState<string | null>(null);
-  const [rg, setRg] = useState<Record<string, any>>({ id: null, regras: [], base: null, erro: '', lendo: false });
+  const [rg, setRg] = useState<Livre>({ id: null, regras: [], base: null, erro: '', lendo: false });
   const [janela, setJanela] = useState<Livre | null>(null);   // { regra } (regra null = nova)
   const [aviso, setAviso] = useState<{ tom: Tom; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);

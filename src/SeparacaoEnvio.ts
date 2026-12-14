@@ -60,25 +60,25 @@ export function ehRadioSemVeiculoEmAdaptacao(o: { tipo_projeto?: unknown; fluxo_
 export const ehProjetoDeRadio = (o: OpOuNada): boolean => o?.tipo_projeto === TIPO_RADIO;
 
 /** O setor de uma linha sem marca: Telecom em qualquer OP de Rádio, Almoxarifado em qualquer outra. */
-export const setorPadraoDaVenda = (o: any): SetorDaSeparacao => (ehProjetoDeRadio(o) ? SETOR_TELECOM : SETOR_ALMOXARIFADO);
+export const setorPadraoDaVenda = (o: OpOuNada): SetorDaSeparacao => (ehProjetoDeRadio(o) ? SETOR_TELECOM : SETOR_ALMOXARIFADO);
 
 /** Linhas vendidas com nome (a linha em branco do editor não conta). */
-export const linhasVendidas = (o: any): Livre[] => (Array.isArray(o?.itens_vendidos) ? o.itens_vendidos : []).filter((l: Livre) => String(l?.nome || '').trim());
+export const linhasVendidas = (o: OpOuNada): Livre[] => (Array.isArray(o?.itens_vendidos) ? o.itens_vendidos : []).filter((l: Livre) => String(l?.nome || '').trim());
 
 /** Quem separa esta linha: a marca da própria linha, ou o padrão da venda. */
-export function setorDaLinha(linha: Livre, o: unknown): SetorDaSeparacao {
+export function setorDaLinha(linha: Livre, o: OpOuNada): SetorDaSeparacao {
   return linha?.setor === SETOR_TELECOM || linha?.setor === SETOR_ALMOXARIFADO ? linha.setor : setorPadraoDaVenda(o);
 }
 
 /** As linhas vendidas que um setor separa. */
-export const linhasDoSetor = (o: unknown, setor: string): Livre[] => linhasVendidas(o).filter(l => setorDaLinha(l, o) === setor);
+export const linhasDoSetor = (o: OpOuNada, setor: string): Livre[] => linhasVendidas(o).filter(l => setorDaLinha(l, o) === setor);
 
 /** Quais setores separam alguma coisa desta OP, na ordem fixa Almoxarifado → Telecom. Na venda de envio de material e na adaptação (matriz ou externa) vale a marca de cada linha vendida
  *  (a OP mista, 03/12/2026: viatura com um rádio, ou Rádio com material de adaptação); nos outros fluxos a OP é inteira de um setor só (o Rádio, do Telecom; o resto, do Almoxarifado). OP sem
  *  linhas vendidas segue o padrão da venda (assim a OP de rádio em envio de antes da T2, sem marca nas linhas, continua no Telecom). */
-export function setoresDaSeparacao(o: any): SetorDaSeparacao[] {
+export function setoresDaSeparacao(o: OpOuNada): SetorDaSeparacao[] {
   if (ehRadioSemVeiculoEmAdaptacao(o)) return [SETOR_TELECOM];   // a OP inteira é do Telecom, sem venda composta (01/12/2026)
-  if (!ehEnvioDeMaterial(o) && !ehFluxoDeAdaptacao(o)) return [ehProjetoDeRadio(o) ? SETOR_TELECOM : SETOR_ALMOXARIFADO];
+  if (!ehEnvioDeMaterial(o as Livre) && !ehFluxoDeAdaptacao(o)) return [ehProjetoDeRadio(o) ? SETOR_TELECOM : SETOR_ALMOXARIFADO];
   const linhas = linhasVendidas(o);
   if (!linhas.length) return [setorPadraoDaVenda(o)];
   const usados = new Set(linhas.map(l => setorDaLinha(l, o)));
@@ -86,16 +86,16 @@ export function setoresDaSeparacao(o: any): SetorDaSeparacao[] {
 }
 
 /** Venda composta: linhas dos dois setores na mesma OP (rádio + material de adaptação). */
-export const ehVendaComposta = (o: unknown): boolean => setoresDaSeparacao(o).length > 1;
+export const ehVendaComposta = (o: OpOuNada): boolean => setoresDaSeparacao(o).length > 1;
 
 /** O setor que separa, embala e abre o frete desta OP quando ela tem um setor só. Na venda composta são os dois (use `setoresPendentes`); aqui devolve o Almoxarifado,
  *  que é quem fecha a OP no caso de ela ser lida sem as partes. */
-export function setorDaSeparacao(o: unknown): SetorDaSeparacao {
+export function setorDaSeparacao(o: OpOuNada): SetorDaSeparacao {
   const setores = setoresDaSeparacao(o);
   return setores.length === 1 ? setores[0] : SETOR_ALMOXARIFADO;
 }
 
-export const separaNoTelecom = (o: unknown): boolean => setorDaSeparacao(o) === SETOR_TELECOM;
+export const separaNoTelecom = (o: OpOuNada): boolean => setorDaSeparacao(o) === SETOR_TELECOM;
 
 // ── Quem INSTALA (03/12/2026) ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Depois que o PCP libera e o kit fecha, a OP vai para a produção. O Rádio em adaptação é instalado pelo TELECOM (aba Instalação do Telecom, a mesma tela de produção da Adaptação, filtrada);
@@ -148,13 +148,13 @@ export const partesEmbaladas = (o: Livre): Record<string, Livre> => (o?.envio_pa
 /** Quem tem a separação desta OP agora, para os textos das telas de OUTROS setores (PCP etc.): "Telecom", "Almoxarifado" ou, na venda composta com as duas partes
  *  esperando, "Almoxarifado e Telecom". Pedido do usuário em 30/11/2026: a OP D0834 era do Telecom e a triagem do PCP ainda escrevia "Aguardando Almox", porque
  *  mostrava o status cru, que é o mesmo para os dois setores. */
-export function nomeDeQuemSepara(o: unknown): string {
+export function nomeDeQuemSepara(o: OpOuNada): string {
   const pendentes = setoresPendentes(o);
   return pendentes.length > 1 ? `${SETOR_ALMOXARIFADO} e ${SETOR_TELECOM}` : pendentes[0];
 }
 
 /** O status "Aguardando Almox" escrito com o setor certo ("Aguardando Telecom", "Aguardando Almox e Telecom"); qualquer outro status volta como está. */
-export function statusComQuemSepara(status: string, o: unknown): string {
+export function statusComQuemSepara(status: string, o: OpOuNada): string {
   if (status !== 'Aguardando Almox') return status;
   const nome = nomeDeQuemSepara(o);
   return nome === SETOR_ALMOXARIFADO ? status : `Aguardando ${nome.replace(SETOR_ALMOXARIFADO, 'Almox')}`;
@@ -169,12 +169,12 @@ export function partesDaAdaptacao(o: OpOuNada): { kit: Record<string, ParteDoSet
 
 /** A parte deste setor já foi concluída na separação? Só conta na venda composta (se a venda deixou de ser composta, a marca antiga não segura a OP). No envio é a parte embalada
  *  (`envio_partes`); na adaptação é a parte do kit (`partes_adaptacao.kit`, 03/12/2026). */
-export const parteConcluida = (o: any, setor: string): boolean =>
-  ehVendaComposta(o) && !!(ehFluxoDeAdaptacao(o) ? partesDaAdaptacao(o).kit : partesEmbaladas(o))[setor]?.concluida_em;
+export const parteConcluida = (o: OpOuNada, setor: string): boolean =>
+  ehVendaComposta(o) && !!(ehFluxoDeAdaptacao(o) ? partesDaAdaptacao(o).kit : partesEmbaladas(o as Livre))[setor]?.concluida_em;
 
 /** Os setores que ainda têm a separar nesta OP. Fora da venda composta é o setor da OP; na composta, os que ainda não embalaram a parte. Se as duas partes constam como embaladas
  *  e a OP ainda está na separação (não deveria acontecer), a OP volta para os dois, em vez de ficar sem dono. */
-export function setoresPendentes(o: unknown): SetorDaSeparacao[] {
+export function setoresPendentes(o: OpOuNada): SetorDaSeparacao[] {
   const setores = setoresDaSeparacao(o);
   if (setores.length < 2) return setores;
   const faltam = setores.filter(s => !parteConcluida(o, s));
@@ -182,10 +182,10 @@ export function setoresPendentes(o: unknown): SetorDaSeparacao[] {
 }
 
 /** A OP está na fila deste setor? (o filtro da tela do Almoxarifado e da do Telecom) */
-export const estaNaFilaDe = (o: unknown, setor: string): boolean => setoresPendentes(o).includes(setor as SetorDaSeparacao);
+export const estaNaFilaDe = (o: OpOuNada, setor: string): boolean => setoresPendentes(o).includes(setor as SetorDaSeparacao);
 
 /** A parte deste setor já está embalada e o outro setor ainda não terminou: a OP fica "aguardando o outro setor" (painel de cada tela). */
-export const aguardaOutroSetor = (o: unknown, setor: string): boolean =>
+export const aguardaOutroSetor = (o: OpOuNada, setor: string): boolean =>
   ehVendaComposta(o) && parteConcluida(o, setor) && !parteConcluida(o, outroSetor(setor));
 
 // ── A instalação dividida da OP mista (03/12/2026) ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────

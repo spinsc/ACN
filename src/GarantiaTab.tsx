@@ -36,7 +36,7 @@ const fmtDtHr = (d: string) => (d ? new Date(d).toLocaleString('pt-BR') : '—')
 const FAMILIA_SITUACAO: Record<string, Familia> = { aberto: 'info', encerrado: 'ok', cancelado: 'neutro' };
 
 /** Manda os avisos de uma gravação para a caixa de Menções (o sino), levando direto à ficha (G5, 20/10/2026). Falha de aviso não desfaz a gravação: devolve a lista do que não foi possível avisar. */
-async function avisarGarantia(antes: unknown, depois: Livre, autor: UsuarioLogado): Promise<string[]> {
+async function avisarGarantia(antes: Livre | null | undefined, depois: Livre, autor: UsuarioLogado): Promise<string[]> {
   try {
     const { data, error } = await supabase.from('auth_usuarios').select('id, nome, email, perfil, ativo');
     if (error) return [`não foi possível ler os usuários (${error.message})`];

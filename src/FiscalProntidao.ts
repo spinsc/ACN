@@ -44,7 +44,7 @@ export function linhasVendidas(op: Opl): Livre[] {
 /** Serviço de instalação, frete e afins têm a categoria "GENERICO" no cadastro: não são mercadoria da NF-e. */
 export const ehGenerico = (item: Livre): boolean => chaveDoNome(item?.categoria) === 'GENERICO';
 
-export type AcheiOCliente = { situacao: 'achado' | 'sem_nome' | 'sem_cadastro' | 'ambiguo'; cliente: any | null; por: 'id' | 'documento' | 'nome' | '' };
+export type AcheiOCliente = { situacao: 'achado' | 'sem_nome' | 'sem_cadastro' | 'ambiguo'; cliente: Livre | null; por: 'id' | 'documento' | 'nome' | '' };
 
 /** Liga a OP a UM cliente do cadastro. Ordem (27/11/2026): 1) a ligação gravada na OP (`cliente_id`, escolhida na Nova OP ou pelo Fiscal) manda sobre tudo;
  *  2) o CPF/CNPJ da OP, quando tem e acha um só; 3) o nome idêntico (sem acento nem caixa). Dois iguais não se chuta.
@@ -67,7 +67,7 @@ export function acharCliente(op: Opl, clientes: Livre[]): AcheiOCliente {
   return { situacao: porNome.length > 1 ? 'ambiguo' : 'sem_cadastro', cliente: null, por: 'nome' };
 }
 
-export type AcheiOItem = { situacao: 'achado' | 'sem_cadastro' | 'ambiguo'; item: any | null };
+export type AcheiOItem = { situacao: 'achado' | 'sem_cadastro' | 'ambiguo'; item: Livre | null };
 
 /** Liga a linha vendida a UM item do cadastro: pelo `item_id`; sem ele, pelo nome idêntico entre os itens ATIVOS (a mesma regra da BOM sugerida: dois iguais não se chuta). */
 export function acharItem(linha: Livre, catalogo: Livre[]): AcheiOItem {
@@ -82,7 +82,7 @@ export function acharItem(linha: Livre, catalogo: Livre[]): AcheiOItem {
   return { situacao: iguais.length > 1 ? 'ambiguo' : 'sem_cadastro', item: null };
 }
 
-export type AcheiAEmpresa = { situacao: 'achada' | 'sem_empresa' | 'desconhecida'; emitente: any | null };
+export type AcheiAEmpresa = { situacao: 'achada' | 'sem_empresa' | 'desconhecida'; emitente: Livre | null };
 
 /** A empresa que fatura: o `faturamento_empresa` da OP é o `codigo` do emitente ("ACN", "DETECH"), sem acento nem caixa. */
 export function acharEmitente(op: Opl, emitentes: Livre[]): AcheiAEmpresa {
@@ -103,8 +103,8 @@ export function prontidaoDaOp(op: Opl, ctx: ContextoDaProntidao): Prontidao {
   if (emp.situacao === 'sem_empresa') pendencias.push({ grupo: 'empresa', titulo: 'Empresa que fatura', faltas: ['a OP não diz qual empresa fatura (ACN ou DETECH)'] });
   else if (emp.situacao === 'desconhecida') pendencias.push({ grupo: 'empresa', titulo: `Empresa "${op?.faturamento_empresa}"`, faltas: ['não existe em Cadastros fiscais › Empresas'] });
   else {
-    const f = faltasDoEmitente(emp.emitente);
-    if (f.length) pendencias.push({ grupo: 'empresa', titulo: `Empresa ${emp.emitente.codigo}`, faltas: f });
+    const f = faltasDoEmitente(emp.emitente!);
+    if (f.length) pendencias.push({ grupo: 'empresa', titulo: `Empresa ${emp.emitente!.codigo}`, faltas: f });
   }
 
   // ── cliente ──
@@ -113,9 +113,9 @@ export function prontidaoDaOp(op: Opl, ctx: ContextoDaProntidao): Prontidao {
   else if (cli.situacao === 'sem_cadastro') pendencias.push({ grupo: 'cliente', titulo: `Cliente "${String(op?.cliente_nome || '').trim()}"`, faltas: [cli.por === 'id' ? 'não achei no cadastro de clientes o cliente a que a OP está ligada (a leitura do cadastro pode estar incompleta): tente de novo' : 'não achei no cadastro de clientes com este nome: ligue a OP ao cliente em Cadastros fiscais › OPs sem cliente'] });
   else if (cli.situacao === 'ambiguo') pendencias.push({ grupo: 'cliente', titulo: `Cliente "${String(op?.cliente_nome || '').trim()}"`, faltas: [cli.por === 'documento' ? 'há mais de um cadastro com este CPF/CNPJ' : 'há mais de um cadastro com este nome: não sei qual é'] });
   else {
-    const f: string[] = faltasDoCliente(ctx.fiscaisDosClientes.get(cli.cliente.id)).map(c => textoDeFalta(c, rotuloDoCliente));
-    if (!documentoValido(cli.cliente.documento)) f.unshift('CPF/CNPJ do cadastro');
-    if (f.length) pendencias.push({ grupo: 'cliente', titulo: `Cliente ${cli.cliente.nome}`, faltas: f });
+    const f: string[] = faltasDoCliente(ctx.fiscaisDosClientes.get(cli.cliente!.id)).map(c => textoDeFalta(c, rotuloDoCliente));
+    if (!documentoValido(cli.cliente!.documento)) f.unshift('CPF/CNPJ do cadastro');
+    if (f.length) pendencias.push({ grupo: 'cliente', titulo: `Cliente ${cli.cliente!.nome}`, faltas: f });
   }
 
   // ── itens vendidos ──
@@ -127,12 +127,12 @@ export function prontidaoDaOp(op: Opl, ctx: ContextoDaProntidao): Prontidao {
     const nome = String(l.nome || l.produto_codigo || 'item sem nome').trim();
     if (ach.situacao === 'sem_cadastro') { pendencias.push({ grupo: 'item', titulo: nome, faltas: ['não achei este item no cadastro de itens'] }); conferidos++; continue; }
     if (ach.situacao === 'ambiguo') { pendencias.push({ grupo: 'item', titulo: nome, faltas: ['há mais de um item com este nome no cadastro: ligue a linha ao item certo'] }); conferidos++; continue; }
-    if (ehGenerico(ach.item)) { ignorados++; continue; }
-    if (vistos.has(String(ach.item.id))) continue;
-    vistos.add(String(ach.item.id));
+    if (ehGenerico(ach.item!)) { ignorados++; continue; }
+    if (vistos.has(String(ach.item!.id))) continue;
+    vistos.add(String(ach.item!.id));
     conferidos++;
-    const f = faltasDoItem(ach.item, ctx.fiscaisDosItens.get(ach.item.id)).map(c => textoDeFalta(c, rotuloDoItem));
-    if (f.length) pendencias.push({ grupo: 'item', titulo: `${ach.item.codigo ? ach.item.codigo + ' · ' : ''}${ach.item.nome}`, faltas: f });
+    const f = faltasDoItem(ach.item!, ctx.fiscaisDosItens.get(ach.item!.id)).map(c => textoDeFalta(c, rotuloDoItem));
+    if (f.length) pendencias.push({ grupo: 'item', titulo: `${ach.item!.codigo ? ach.item!.codigo + ' · ' : ''}${ach.item!.nome}`, faltas: f });
   }
   // Sem nenhuma linha de produto não há como provar que a OP está pronta: "ninguém respondeu" nunca vale como "pronta".
   if (conferidos === 0) {
@@ -144,9 +144,9 @@ export function prontidaoDaOp(op: Opl, ctx: ContextoDaProntidao): Prontidao {
 }
 
 /** Os ids de cliente e de item que a leitura precisa buscar para conferir estas OPs: o que cada OP cita, e os nomes das linhas sem vínculo. */
-export function oQueAsOpsCitam(ops: any[]) {
+export function oQueAsOpsCitam(ops: unknown[]) {
   const itemIds = new Set<string>(); const nomes = new Set<string>();
-  for (const o of ops || []) for (const l of linhasVendidas(o)) {
+  for (const o of ops || []) for (const l of linhasVendidas(o as Opl)) {
     if (l.item_id) itemIds.add(String(l.item_id)); else { const n = chaveDoNome(l.nome); if (n) nomes.add(n); }
   }
   return { itemIds: [...itemIds], nomes: [...nomes] };

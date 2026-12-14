@@ -34,7 +34,7 @@ import type { Livre } from './LivreTipos';
 const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const reais = (v: unknown) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const paraCampo = (v: unknown) => (Number(v) || 0).toFixed(2).replace('.', ',');
-const somar = (arr: any[]) => Math.round(arr.reduce((s, x) => s + (Number(x) || 0), 0) * 100) / 100;
+const somar = (arr: unknown[]) => Math.round(arr.reduce<number>((s, x) => s + (Number(x) || 0), 0) * 100) / 100;
 const vazio12 = () => Array(12).fill('');
 
 // ─── PAINEL DE GESTÃO ─────────────────────────────────────────────────────────
@@ -397,7 +397,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
     if (form.vigencia_inicio && form.vigencia_fim && form.vigencia_fim < form.vigencia_inicio) { setErro('A vigência termina antes de começar: confira as duas datas.'); return; }
     // orçamento: só os anos mexidos, e só no modo próprio (em "soma dos filhos" o que está digitado fica guardado, sem uso)
     const anosParaGravar = form.orcamento_modo === 'proprio' && orcPronto ? sujos : [];
-    const linhas: any[] = [], apagar: Array<{ ano: number; meses: number[] }> = [];
+    const linhas: { ano: number; mes: number; valor: number }[] = [], apagar: Array<{ ano: number; meses: number[] }> = [];
     for (const a of anosParaGravar) {
       const meses: number[] = [];
       for (let i = 0; i < 12; i++) {
@@ -411,7 +411,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
 
     setSalvando(true);
     const resp = usuarios.find((u) => u.email === form.responsavel_email);
-    const payload: any = {
+    const payload = {
       nome: form.nome.trim(), descricao: form.descricao.trim() || null, parent_id: form.parent_id || null,
       tipo_id: form.tipo_id || null, empresa: form.empresa || null,
       responsavel_email: form.responsavel_email || null,
@@ -436,7 +436,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
       if (centro) {
         const antes: Livre = {}, depois: Livre = {};
         ['nome', 'descricao', 'parent_id', 'tipo_id', 'empresa', 'responsavel_email', 'vigencia_inicio', 'vigencia_fim', 'recebe_lancamento', 'orcamento_modo']
-          .forEach(k => { antes[k] = centro[k] ?? null; depois[k] = payload[k]; });
+          .forEach(k => { antes[k] = centro[k] ?? null; depois[k] = payload[k as keyof typeof payload]; });
         logChange({ module: 'centros_custo', entityType: 'centros_custo', entityId: gravado.id, changeType: 'UPDATE', oldRow: antes, newRow: depois, user: currentUser });
       }
     } else {
@@ -491,7 +491,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
                 <input id="cc-sigla" className="acn-input" list="siglas-centro-custo" placeholder="Ex: PROD, ADM, ATV" autoFocus
                   value={sigla} onChange={e => { setSigla(e.target.value.toUpperCase().replace(/[^A-Z]/g, '')); setCodigoManual(false); }} />
                 <datalist id="siglas-centro-custo">
-                  {[...new Set(centros.map((c: Livre) => siglaDoCodigo(c.codigo)).filter(Boolean))].sort().map((s: any) => <option key={s} value={s} />)}
+                  {[...new Set<string>(centros.map((c: Livre) => siglaDoCodigo(c.codigo)).filter(Boolean))].sort().map((s) => <option key={s} value={s} />)}
                 </datalist>
               </div>
             )}

@@ -41,49 +41,49 @@ async function lerLinhas(t: Tabela, ids: string[], todos = false) {
 }
 
 /** Recoloca os campos de dinheiro numa linha, a partir da linha da tabela nova (indefinida = pessoa sem direito ou valor nunca informado → nulo). */
-function comValores(t: Tabela, linha: any, guardada: Livre | null | undefined) {
+function comValores(t: Tabela, linha: Livre, guardada: Livre | null | undefined) {
   if (!linha) return linha;
   const novo = { ...linha };
   for (const c of t.campos) if (c in linha) novo[c] = guardada?.[c] ?? null;
   return novo;
 }
 
-async function anexar(t: Tabela, lista: Livre[], todos = false) {
+async function anexar<T>(t: Tabela, lista: T[], todos = false) {
   const linhas = lista || [];
-  const temCampo = linhas.some(l => l && t.campos.some(c => c in l));
+  const temCampo = linhas.some(l => l && t.campos.some(c => c in (l as Livre)));
   if (!linhas.length || !temCampo) return { linhas, erro: '' };
-  const { mapa, erro } = await lerLinhas(t, linhas.map(l => l?.id), todos);
+  const { mapa, erro } = await lerLinhas(t, linhas.map(l => (l as Livre)?.id), todos);
   if (erro) return { linhas, erro };
-  return { linhas: linhas.map(l => (l?.id ? comValores(t, l, mapa.get(String(l.id))) : l)), erro: '' };
+  return { linhas: linhas.map(l => ((l as Livre)?.id ? comValores(t, l as Livre, mapa.get(String((l as Livre).id))) as T : l)), erro: '' };
 }
 
 /** Fretes (`pcp_fretes`): `valor_frete` e `valor_nota`. */
-export async function anexarValoresDosFretes(fretes: any[]) {
+export async function anexarValoresDosFretes<T>(fretes: T[]) {
   const r = await anexar(FRETE, fretes);
   return { fretes: r.linhas, erro: r.erro };
 }
 
 /** Um frete (ou nenhum). */
-export async function anexarValoresDoFrete(frete: unknown) {
+export async function anexarValoresDoFrete<T>(frete: T) {
   if (!frete) return { frete, erro: '' };
   const r = await anexarValoresDosFretes([frete]);
   return { frete: r.fretes[0], erro: r.erro };
 }
 
 /** Cotações de transportadora (`pcp_cotacoes_fretes`): `valor`. */
-export async function anexarValoresDasCotacoesDeFrete(cotacoes: any[]) {
+export async function anexarValoresDasCotacoesDeFrete<T>(cotacoes: T[]) {
   const r = await anexar(COTACAO, cotacoes);
   return { cotacoes: r.linhas, erro: r.erro };
 }
 
 /** Aprovações de frete (`pcp_aprovacoes_fretes`): `valor_no_momento`. */
-export async function anexarValoresDasAprovacoesDeFrete(aprovacoes: Livre[]) {
+export async function anexarValoresDasAprovacoesDeFrete<T>(aprovacoes: T[]) {
   const r = await anexar(APROVACAO, aprovacoes);
   return { aprovacoes: r.linhas, erro: r.erro };
 }
 
 /** Pedidos de faturamento (`pcp_pedidos_faturamento`): `valor`. `todos` lê a tabela de valores inteira (uma consulta, para listas completas). */
-export async function anexarValoresDoFaturamento(linhas: any[], todos = false) {
+export async function anexarValoresDoFaturamento<T>(linhas: T[], todos = false) {
   const r = await anexar(FATURAMENTO, linhas, todos);
   return { faturamentos: r.linhas, erro: r.erro };
 }

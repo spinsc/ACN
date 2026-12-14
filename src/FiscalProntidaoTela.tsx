@@ -20,7 +20,7 @@ const FAMILIA_DA_SITUACAO: Record<string, Familia> = { emitida: 'ok', cancelada:
  * `mapa` = id da OP → prontidão; `erro` = o banco recusou alguma leitura (nenhuma OP é dada como pronta nem como incompleta); `carregando` = ainda não leu.
  */
 export function useProntidaoDasOps(ops: Opl[]) {
-  const [estado, setEstado] = useState<Record<string, any>>({ ctx: null, erro: '', lido: false });
+  const [estado, setEstado] = useState<Livre>({ ctx: null, erro: '', lido: false });
   const [tentativa, setTentativa] = useState(0);
   const chave = useMemo(() => {
     const c = oQueAsOpsCitam(ops || []);
@@ -88,13 +88,13 @@ export function DetalheDaProntidao({ p, aoIrAosCadastros }: { p: Livre; aoIrAosC
  * O quadro "Nota fiscal" do Dossiê da OP: se a OP ainda não tem nota, a prontidão (cada OP mostra cedo o que vai travar a nota); se tem, a nota guardada no arquivo do Fiscal
  * (número, série, empresa, dia, situação e chave). O arquivo só é lido por quem tem a aba Fiscal: para os outros a tela não afirma nem "tem" nem "não tem" XML guardado.
  */
-export function QuadroFiscalDaOp({ op, currentUser }: { op?: any; currentUser: UsuarioLogado }) {
+export function QuadroFiscalDaOp({ op, currentUser }: { op: Opl; currentUser: UsuarioLogado }) {
   const numeros = useMemo(() => [...new Set(numerosDaNotaDaOp(op?.numero_nf))], [op?.numero_nf]);
   const temNota = numeros.length > 0;
   const verArquivo = podeVerArquivoFiscal(currentUser);
   const ops = useMemo(() => [op], [op]);
   const pront = useProntidaoDasOps(temNota ? [] : ops);
-  const [arq, setArq] = useState<Record<string, any>>({ lido: false, notas: [], eventos: [], codigoDoCnpj: new Map(), erro: '' });
+  const [arq, setArq] = useState<Livre>({ lido: false, notas: [], eventos: [], codigoDoCnpj: new Map(), erro: '' });
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     if (!temNota || !verArquivo) return undefined;
@@ -117,7 +117,7 @@ export function QuadroFiscalDaOp({ op, currentUser }: { op?: any; currentUser: U
   }, [op, temNota, cat, pront.catalogo]);
   const confere = useMemo(() => (pedeDaOp && temNota ? conferirNotasInformadas(pedeDaOp, op) : null), [pedeDaOp, op, temNota]);
   const canc = useMemo(() => canceladas(arq.eventos || []), [arq]);
-  const guardadas = useMemo<any[]>(() => (arq.lido && !arq.erro ? notasDaOp(op, arq.notas, arq.codigoDoCnpj) : []), [arq, op]);
+  const guardadas = useMemo<Livre[]>(() => (arq.lido && !arq.erro ? notasDaOp(op as unknown as Parameters<typeof notasDaOp>[0], arq.notas, arq.codigoDoCnpj) : []), [arq, op]);
   const tentarDeNovo = (aoClicar: () => void) => <Botao pequeno onClick={aoClicar}>Tentar de novo</Botao>;
 
   if (!temNota) {
@@ -150,7 +150,7 @@ export function QuadroFiscalDaOp({ op, currentUser }: { op?: any; currentUser: U
             : guardadas.length === 0
               ? <div className="acn-fcad-achado"><Selo familia="atencao" ponto={false}>Sem XML guardado</Selo><span>Nenhuma nota com este número e esta empresa no arquivo. Solte o XML no Conferidor de XML e use "Guardar no arquivo".</span></div>
               : guardadas.map(n => {
-                const sit = situacaoDaNota(n, canc);
+                const sit = situacaoDaNota(n as Parameters<typeof situacaoDaNota>[0], canc);
                 const empresa = arq.codigoDoCnpj.get(soDigitos(n.emitente_cnpj)) || n.emitente_nome || '—';
                 return (
                   <div key={n.chave} className="acn-fcad-nota">

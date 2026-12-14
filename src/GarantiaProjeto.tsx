@@ -17,6 +17,7 @@ import {
 } from './GarantiaDesenvolvimento';
 import { mdiOpenInNew, mdiPlus } from '@mdi/js';
 import type { Livre } from './LivreTipos';
+import type { FichaG } from './GarantiaDominio';
 
 const fmtDt = (d: string) => (d ? new Date(d).toLocaleDateString('pt-BR') : '—');
 const COLUNAS_DEV = 'id,titulo,tipo_desenvolvimento,situacao,veiculo_id,veiculo_nome,etapas,mudancas,atualizado_em';
@@ -80,7 +81,7 @@ export function ProjetoDeOrigem({ g, currentUser, executar, ocupado }: Livre) {
       const numero = r.patch.mudancas[r.patch.mudancas.length - 1].numero;
       setPedindoPara(null);
       // o pedido já nasceu no projeto: se a ficha não gravou o registro no histórico, a pessoa precisa saber o número
-      const x = await executar((gg: unknown, agora: string) => registrarPedidoDeMudancaNaFicha(gg, currentUser, { projeto_titulo: projeto.titulo, numero }, agora));
+      const x = await executar((gg: FichaG, agora: string) => registrarPedidoDeMudancaNaFicha(gg, currentUser, { projeto_titulo: projeto.titulo, numero }, agora));
       if (!x) alert(`O pedido de mudança ${numero} FOI aberto no projeto "${projeto.titulo}", mas não foi possível registrá-lo no histórico deste atendimento. Não peça de novo.`);
     } finally { setGravando(false); }
   };

@@ -10,6 +10,7 @@
 // Quem entra ou sai da ficha numa edição das partes (responsável/copiados) também é avisado, com a frase própria dizendo o que mudou para ele.
 // ─────────────────────────────────────────────────────────────────────────────
 import { fraseDoEvento, ehAdminG } from './GarantiaModelo';
+import type { UsuarioParcial } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 
 const chave = (e: unknown) => String(e || '').trim().toLowerCase();
@@ -25,7 +26,7 @@ export function partesDaGarantia(g: Livre): { email: string; nome: string }[] {
 }
 
 /** Os eventos que a gravação acrescentou ao histórico (o histórico só cresce). */
-export const eventosNovos = (antes: any, depois: any): Livre[] => {
+export const eventosNovos = (antes: Livre | null | undefined, depois: Livre | null | undefined): Livre[] => {
   const a = Array.isArray(antes?.historico) ? antes.historico.length : 0;
   return (Array.isArray(depois?.historico) ? depois.historico : []).slice(a);
 };
@@ -37,7 +38,7 @@ export const descricaoDoAviso = (g: Livre) => `Garantia ${g?.numero || ''} — $
  *  - antes: a ficha antes da gravação (null na abertura); depois: a ficha como ficou; autor: quem gravou;
  *  - usuarios: os usuários ativos do sistema, com `perfil` (só para achar a direção e quem fez o pedido de autorização).
  */
-export function avisosDoEvento(antes: unknown, depois: any, ev: Livre, autor: any, usuarios: Livre[] = []): { email: string; nome: string; texto: string }[] {
+export function avisosDoEvento(antes: Livre | null | undefined, depois: Livre, ev: Livre, autor: UsuarioParcial, usuarios: Livre[] = []): { email: string; nome: string; texto: string }[] {
   const alvos: { email: string; nome: string; texto: string }[] = [];
   const frase = fraseDoEvento(ev);
   const poe = (p: Livre, texto: string = frase) => { if (p?.email && !alvos.some(x => chave(x.email) === chave(p.email))) alvos.push({ email: String(p.email), nome: p.nome || p.email, texto }); };
@@ -70,7 +71,7 @@ export function avisosDoEvento(antes: unknown, depois: any, ev: Livre, autor: an
 }
 
 /** Todos os avisos que uma gravação gera: um por pessoa e por evento novo. */
-export function avisosDaGravacao(antes: unknown, depois: unknown, autor: unknown, usuarios: Livre[] = []) {
+export function avisosDaGravacao(antes: Livre | null | undefined, depois: Livre, autor: UsuarioParcial, usuarios: Livre[] = []) {
   const saida: Livre[] = [];
   for (const ev of eventosNovos(antes, depois)) {
     for (const a of avisosDoEvento(antes, depois, ev, autor, usuarios)) saida.push({ ...a, evento: ev.tipo, por: ev.por });

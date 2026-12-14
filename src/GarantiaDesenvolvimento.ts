@@ -26,19 +26,19 @@ export function veiculosDoProjeto(d: DemandaDev): string[] {
 }
 
 /** O projeto vale para a Garantia: tem o modelo guiado, não foi cancelado e o veículo está entre os de aplicação. */
-export const projetoServeAoVeiculo = (d: any, veiculoId: unknown) => !!veiculoId && modeloGuiado(d) && d?.situacao !== 'cancelada' && veiculosDoProjeto(d).includes(String(veiculoId));
+export const projetoServeAoVeiculo = (d: DemandaDev, veiculoId: unknown) => !!veiculoId && modeloGuiado(d) && d?.situacao !== 'cancelada' && veiculosDoProjeto(d).includes(String(veiculoId));
 
 /** Os projetos do Desenvolvimento ligados ao veículo da ficha, já resumidos para a tela. Os liberados vêm primeiro. */
 export function projetosDoVeiculo(demandas: Livre[], veiculoId: unknown) {
-  return (demandas || []).filter(d => projetoServeAoVeiculo(d, veiculoId)).map(resumoDoProjeto)
+  return ((demandas || []) as DemandaDev[]).filter(d => projetoServeAoVeiculo(d, veiculoId)).map(resumoDoProjeto)
     .sort((a, b) => Number(b.liberada) - Number(a.liberada) || String(a.titulo).localeCompare(String(b.titulo), 'pt-BR'));
 }
 
-export function resumoDoProjeto(d: any) {
+export function resumoDoProjeto(d: DemandaDev) {
   const item = dadosDoEntregavel(d, 'item_catalogo') || {};
   const licoes = dadosDoEntregavel(d, 'licoes') || {};
   return {
-    id: d.id, titulo: t(d.titulo, 300), tipo: rotuloDoTipoDev(d.tipo_desenvolvimento), situacao: d.situacao || 'ativa',
+    id: d.id, titulo: t(d.titulo, 300), tipo: rotuloDoTipoDev(d.tipo_desenvolvimento!), situacao: d.situacao || 'ativa',
     item: item.item_nome ? `${item.item_nome}${item.item_codigo ? ` (${item.item_codigo})` : ''}` : '',
     rev: revisaoVigente(d)?.rev || null, liberada: liberada(d),
     paraGarantia: t(dadosDoEntregavel(d, 'pacote_tecnico')?.garantia),
@@ -48,7 +48,7 @@ export function resumoDoProjeto(d: any) {
 }
 
 /** Os atendimentos de garantia do veículo do projeto que `u` pode ver (aberto ou encerrado; o cancelado não conta). Os abertos vêm primeiro, os mais recentes antes. */
-export function atendimentosDoProjeto(fichas: any[], d: DemandaDev, u: Livre) {
+export function atendimentosDoProjeto(fichas: FichaG[], d: DemandaDev, u: Livre) {
   const vs = new Set(veiculosDoProjeto(d));
   if (!modeloGuiado(d) || !vs.size) return [];
   return (fichas || []).filter(g => g.situacao !== 'cancelado' && vs.has(String(g.veiculo_id || '')) && podeVerGarantia(g, u))
@@ -73,7 +73,7 @@ export function motivoInicialDoPedido(g: Livre) {
 }
 
 /** A ficha guarda no histórico que pediu a mudança (o número M1, M2… vem do projeto). A ligação em si fica no próprio pedido, no campo `garantia` do pedido de mudança: a ficha lê de lá, sem coluna nova nem dado repetido. */
-export function registrarPedidoDeMudancaNaFicha(g: any, u: Livre, { projeto_titulo, numero }: Livre, agora: string) {
+export function registrarPedidoDeMudancaNaFicha(g: FichaG, u: Livre, { projeto_titulo, numero }: Livre, agora: string) {
   if (g?.situacao !== 'aberto') return { erro: 'Só o atendimento aberto recebe registros.' };
   if (!podeConduzirGarantia(g, u)) return { erro: 'Só o responsável pelo atendimento ou a gerência faz este registro.' };
   if (!numero) return { erro: 'Faltou o número do pedido de mudança.' };

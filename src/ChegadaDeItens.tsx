@@ -16,6 +16,7 @@ import { itensDaOC, numeroDaOC, mesmoNome, marcarChegada, lerChegadasDe, lerDema
 import { dataCurta, entregasDoPedido } from './ComprasEntregas';
 import { mdiPackageDown, mdiClose } from '@mdi/js';
 import type { Livre } from './LivreTipos';
+import type { ItemDaOC } from './EsperaDeMaterial';
 
 const qtd = (n: unknown) => (n == null ? '' : Number(n).toLocaleString('pt-BR'));
 
@@ -42,14 +43,14 @@ export default function ModalChegadaDeItens({ pedido: pedidoRecebido, currentUse
     return () => { ativo = false; };
   }, [pedidoRecebido?.id]);
 
-  const guardado = (it: any) => { const ch = estado.chegadas.find((x: Livre) => x.chave === it.chave && mesmoNome(x.nome, it.nome)); return ch ? Number(ch.quantidade) : 0; };
-  const lido = (it: any) => { const l = lerValorDigitado(digitado[it.chave] ?? ''); return l.vazio ? { valor: 0 } : l; };
-  const invalido = estado.itens.some((it: unknown) => lido(it).invalido || (lido(it).valor ?? 0) < 0);
-  const mudou = estado.itens.filter((it: unknown) => !lido(it).invalido && (lido(it).valor ?? 0) !== guardado(it));
+  const guardado = (it: ItemDaOC) => { const ch = estado.chegadas.find((x: Livre) => x.chave === it.chave && mesmoNome(x.nome, it.nome)); return ch ? Number(ch.quantidade) : 0; };
+  const lido = (it: ItemDaOC) => { const l = lerValorDigitado(digitado[it.chave] ?? ''); return l.vazio ? { valor: 0 } : l; };
+  const invalido = estado.itens.some((it: ItemDaOC) => lido(it).invalido || (lido(it).valor ?? 0) < 0);
+  const mudou = estado.itens.filter((it: ItemDaOC) => !lido(it).invalido && (lido(it).valor ?? 0) !== guardado(it));
   const recebida = estado.pedido?.status_compra === 'Recebido';
   // E4 (17/11/2026): o item que o fornecedor já entregou (entrega recebida) conta como chegado: não se digita de novo
-  const pelaEntrega = (it: any) => chegadaDoItem(estado.pedido, [], it, estado.entregas).pelaEntrega;
-  const entregaDe = (it: any) => entregaQueTrazOItem(estado.pedido, estado.entregas, it);
+  const pelaEntrega = (it: ItemDaOC) => chegadaDoItem(estado.pedido, [], it, estado.entregas).pelaEntrega;
+  const entregaDe = (it: ItemDaOC) => entregaQueTrazOItem(estado.pedido, estado.entregas, it);
   const varias = entregasDoPedido(estado.pedido, estado.entregas).length > 1;
 
   const salvar = async () => {
@@ -96,7 +97,7 @@ export default function ModalChegadaDeItens({ pedido: pedidoRecebido, currentUse
               <table className="acn-tabela acn-densa">
                 <thead><tr><th>Item</th><th>Pedido</th>{varias && <th>Entrega do fornecedor</th>}<th>Chegou</th><th>Quem espera</th></tr></thead>
                 <tbody>
-                  {estado.itens.map((it: Livre) => {
+                  {estado.itens.map((it: ItemDaOC) => {
                     const l = lido(it); const espera = esperaDe(it);
                     return (
                       <tr key={it.chave}>

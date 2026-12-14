@@ -463,7 +463,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
     const comValor = await anexarValoresDosPedidos(pData || [], true);   // V3b: o valor da compra mora em `pcp_pedidos_compra_valores`
     if (comValor.erro) { setErroCarga('Não foi possível ler os valores das compras: ' + comValor.erro); setLoading(false); return; }
     // V4b (26/11/2026): idem o valor de cada pagamento (`pcp_pedidos_faturamento_valores`)
-    const fatComValor = await anexarValoresDoFaturamento(fData || [], true);
+    const fatComValor = await anexarValoresDoFaturamento<Livre>(fData || [], true);
     if (fatComValor.erro) { setErroCarga('Não foi possível ler os valores dos pagamentos: ' + fatComValor.erro); setLoading(false); return; }
     setCompras(comValor.pedidos);
     setFaturamentos(fatComValor.faturamentos);

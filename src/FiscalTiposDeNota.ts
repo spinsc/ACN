@@ -56,8 +56,8 @@ export function notasQueAOpPede(op: Opl, catalogo: Livre[]): NotasQueAOpPede {
   for (const l of linhas) {
     const a = acharItem(l, catalogo);
     if (a.situacao !== 'achado') { naoSei++; continue; }
-    if (!ehGenerico(a.item)) { produtos++; continue; }
-    if (ehFrete(a.item.nome)) fretes++; else servicos++;
+    if (!ehGenerico(a.item!)) { produtos++; continue; }
+    if (ehFrete(a.item!.nome)) fretes++; else servicos++;
   }
   const soTerceiro = op?.fluxo_entrega === 'somente_servico_terceiro';
   const material = produtos > 0;

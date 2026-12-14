@@ -13,7 +13,7 @@ import { bancoOp as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 import { avaliarRegras, ehQuantidade, ehPerguntaDaOp } from './ConfigEstrutura';
 import type { Livre } from './LivreTipos';
-import type { PerguntaE } from './EstruturaDominio';
+import type { PerguntaE, RegraE } from './EstruturaDominio';
 
 /** Mais combinações que isto a tabela não mostra (4 perguntas de 4 respostas já são 256): a pessoa usa o simulador. */
 export const LIMITE_DE_COMBINACOES = 64;
@@ -22,7 +22,7 @@ const ehPorOpcoes = (p: PerguntaE) => !ehQuantidade(p);
 
 /** Mapa opcao_id → pergunta (para saber a que pergunta pertence cada resposta usada numa condição). */
 function perguntaDaOpcao(perguntas: Livre[]) {
-  const mapa = new Map<string, any>();
+  const mapa = new Map<string, Livre>();
   (perguntas || []).forEach(p => (p.opcoes || []).forEach((o: Livre) => mapa.set(String(o.id), p)));
   return mapa;
 }
@@ -35,7 +35,7 @@ export function perguntasUsadasPelasRegras(regras: Livre[], perguntas: Livre[]):
   const dona = perguntaDaOpcao(perguntas);
   const usadas = new Set<string>();
   (regras || []).forEach(r => (r.condicoes || []).forEach((c: Livre) => {
-    if (c.tipo === 'resposta' && dona.has(String(c.opcao_id))) usadas.add(String(dona.get(String(c.opcao_id)).id));
+    if (c.tipo === 'resposta' && dona.has(String(c.opcao_id))) usadas.add(String(dona.get(String(c.opcao_id))!.id));
     if (c.tipo === 'quantidade' && c.pergunta_id) usadas.add(String(c.pergunta_id));
   }));
   return usadas;
@@ -45,7 +45,7 @@ export function perguntasUsadasPelasRegras(regras: Livre[], perguntas: Livre[]):
  * Perguntas da OP (e de quantidade) que NENHUMA regra do veículo usa: qualquer que seja a resposta, a OP mostra "chicote/suporte a definir" para elas
  * (é a mesma regra do `semRegra` de `avaliarRegras`). Pergunta de item por opções não entra: essa segue pelo material do item no veículo.
  */
-export function perguntasSemRegra(regras: Livre[], perguntas: any[], perguntasDoMaterial: Set<string> = new Set()) {
+export function perguntasSemRegra(regras: Livre[], perguntas: PerguntaE[], perguntasDoMaterial: Set<string> = new Set()) {
   // pergunta de quantidade que o material de um item do veículo usa para multiplicar (Slimled: "Quantos na frente?", 22/10/2026) também tem o que fazer
   const usadas = new Set([...perguntasUsadasPelasRegras(regras, perguntas), ...perguntasDoMaterial]);
   return (perguntas || []).filter(p => (ehPerguntaDaOp(p) || ehQuantidade(p)) && !usadas.has(String(p.id)));
@@ -63,7 +63,7 @@ export type LinhaDeCobertura = {
  * Eixos = perguntas por opções que alguma regra usa. Pergunta-filha só entra na combinação em que a resposta-pai (se também for eixo) foi escolhida.
  * Regra que depende de item ou de quantidade fica de fora (`condicionais`): a conta é "só pelas respostas".
  */
-export function coberturaDoVeiculo(regras: any[], perguntas: any[], limite = LIMITE_DE_COMBINACOES) {
+export function coberturaDoVeiculo(regras: RegraE[], perguntas: PerguntaE[], limite = LIMITE_DE_COMBINACOES) {
   const usadas = perguntasUsadasPelasRegras(regras, perguntas);
   // pergunta usada por uma condição "a resposta foi…" tem, por definição, ao menos essa resposta: não precisa de guarda para "sem respostas"
   const eixos = (perguntas || []).filter(p => ehPorOpcoes(p) && usadas.has(String(p.id)));

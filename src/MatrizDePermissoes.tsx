@@ -6,14 +6,15 @@ import { Botao, Chips } from './Interface';
 import { GRUPOS_DE_ABAS, TODOS_OS_EXTRAS, extraLigada } from './PermissoesCatalogo';
 import { ehAdminOuGerente, temPoderDeGerente } from './utils/permissoes';
 import type { Livre } from './LivreTipos';
+import type { UsuarioParcial } from './UsuarioLogado';
 
 type Celula = 'sim' | 'perfil' | '';   // 'perfil' = a pessoa pode pelo perfil ou por outra regra, sem a caixa marcada
 
-const abasDe = (u: any): string[] => Array.isArray(u?.abas_permitidas) ? u.abas_permitidas : [];
-const ehAdmin = (u: any) => u?.perfil === 'Admin';
+const abasDe = (u: UsuarioParcial): string[] => Array.isArray(u?.abas_permitidas) ? u.abas_permitidas : [];
+const ehAdmin = (u: UsuarioParcial) => u?.perfil === 'Admin';
 
 // Mesma regra do menu (DashboardTab.isVisible): Admin vê tudo; lista de abas vazia = todas.
-function celulaDaAba(u: unknown, id: string): Celula {
+function celulaDaAba(u: UsuarioParcial, id: string): Celula {
   if (id === 'dashboard') return 'sim';
   if (abasDe(u).includes(id)) return 'sim';
   if (ehAdmin(u) || abasDe(u).length === 0) return 'perfil';
@@ -21,7 +22,7 @@ function celulaDaAba(u: unknown, id: string): Celula {
 }
 
 // Extras: a caixa marcada vale 'sim'; o que a pessoa pode por outro caminho vale 'perfil' (as mesmas regras de permissoes.ts e do banco).
-function celulaDoExtra(u: any, e: any): Celula {
+function celulaDoExtra(u: UsuarioParcial, e: (typeof TODOS_OS_EXTRAS)[number]): Celula {
   if (extraLigada(u, e)) return 'sim';
   if (e.chave === 'postar_inicio' && ehAdmin(u)) return 'perfil';
   // ações sensíveis: o que já vale pelo perfil (mesmas regras de permissoes.ts)
@@ -36,7 +37,7 @@ const COLUNAS = [
   ...GRUPOS_DE_ABAS.flatMap(g => g.abas.map(a => ({ id: 'aba:' + a.id, rotulo: a.rotulo, grupo: g.titulo, tipo: 'aba', ref: a.id }))),
   ...TODOS_OS_EXTRAS.filter(e => !e.ligadaPorPadrao).map(e => ({ id: 'extra:' + e.chave, rotulo: e.rotulo.replace(/ \(.*$/, ''), grupo: 'Permissões extras', tipo: 'extra', ref: e })),
 ];
-const valorDe = (u: unknown, c: Livre): Celula => c.tipo === 'aba' ? celulaDaAba(u, c.ref) : celulaDoExtra(u, c.ref);
+const valorDe = (u: UsuarioParcial, c: Livre): Celula => c.tipo === 'aba' ? celulaDaAba(u, c.ref) : celulaDoExtra(u, c.ref);
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Livre)[ch]);
 
 export default function MatrizDePermissoes({ usuarios }: { usuarios: Livre[] }) {

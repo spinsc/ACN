@@ -27,6 +27,7 @@ import { mdiCheck, mdiAlertOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
+import type { DiferencaDeMaterial } from './CalculoDaEstrutura';
 import type { ReactNode } from 'react';
 
 const num = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
@@ -55,8 +56,8 @@ export async function previsaoDeFalta(linhas: Livre[]) {
  * `opsParaResponder`: as OPs que o botão "Responder agora" atende de uma vez. Na liberação individual é só a própria
  * OP; na liberação em LOTE são todas as marcadas (a tela de resposta em lote existe justamente para elas).
  */
-export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUser, opsParaResponder = undefined, onRespondido = undefined, onSolicitarDesenvolvimento = undefined, onAjustarBom = undefined }: { opl: Opl; onUsar?: any; currentUser: UsuarioLogado; opsParaResponder?: any; onRespondido?: () => void; onSolicitarDesenvolvimento?: (itens: unknown[]) => void | undefined; onAjustarBom?: any }) {
-  const [estado, setEstado] = useState<Record<string, any>>({ carregando: true });
+export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUser, opsParaResponder = undefined, onRespondido = undefined, onSolicitarDesenvolvimento = undefined, onAjustarBom = undefined }: { opl: Opl; onUsar?: (novas: Livre[], idsConj?: string[]) => void; currentUser: UsuarioLogado; opsParaResponder?: Opl[]; onRespondido?: () => void; onSolicitarDesenvolvimento?: (itens: unknown[]) => void | undefined; onAjustarBom?: (dif: DiferencaDeMaterial[], nomeConj: string) => void }) {
+  const [estado, setEstado] = useState<Livre>({ carregando: true });
   // etapa 4 (15/10/2026): o material da primeira conta desta janela — o que a BOM em edição representa. `onAjustarBom(diferenca, nomeDoConjunto)` aplica na BOM
   // da janela só o que mudou depois que uma resposta foi trocada (quem abre o painel dentro de um editor de BOM passa esse retorno).
   const linhasBase = useRef<Livre[] | null>(null);
@@ -223,7 +224,7 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
           pelo vendedor na abertura da OP. O material pode sair incompleto.
           <div className="acn-aep-acoes">
             <Botao pequeno variante="primario" onClick={() => setResponder(true)}>
-              Responder agora{(opsParaResponder || []).length > 1 ? ` (${opsParaResponder.length} OPs)` : ''}
+              Responder agora{(opsParaResponder || []).length > 1 ? ` (${opsParaResponder!.length} OPs)` : ''}
             </Botao>
           </div>
         </Caixa>
