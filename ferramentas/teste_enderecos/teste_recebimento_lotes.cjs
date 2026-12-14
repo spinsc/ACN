@@ -136,6 +136,17 @@ const clicarNaLinha = (page, pedido, fornecedor, botao) => page.evaluate((p, f, 
   const tr = [...document.querySelectorAll('.acn-main tr[data-recebimento-pedido]')].find(t => t.getAttribute('data-recebimento-pedido') === p && (!f || t.getAttribute('data-recebimento-fornecedor') === f));
   const bt = tr && [...tr.querySelectorAll('button')].find(x => x.innerText.trim() === b); if (bt) bt.click(); return !!bt;
 }, pedido, fornecedor, botao);
+// 14/12/2026: imprimir a lista de uma linha ficou no menu ⋯
+async function clicarNoMenu(page, pedido, fornecedor, item) {
+  const abriu = await clicarNoBotaoDoMenu(page, pedido, fornecedor);
+  if (!abriu) return false;
+  await espera(350);
+  return page.evaluate((t) => { const b = [...document.querySelectorAll('.acn-menu [role="menuitem"]')].find(x => x.innerText.trim() === t); if (b) b.click(); return !!b; }, item);
+}
+const clicarNoBotaoDoMenu = (page, pedido, fornecedor) => page.evaluate((p, f) => {
+  const tr = [...document.querySelectorAll('.acn-main tr[data-recebimento-pedido]')].find(t => t.getAttribute('data-recebimento-pedido') === p && (!f || t.getAttribute('data-recebimento-fornecedor') === f));
+  const bt = tr && tr.querySelector('button[aria-label^="Mais ações"]'); if (bt) bt.click(); return !!bt;
+}, pedido, fornecedor);
 async function esperarJanelaDeReceber(page) {
   await page.waitForFunction(() => /Receber Pedido/.test(document.body.innerText) && !/Carregando as entregas do pedido/.test(document.body.innerText), { timeout: 30000 });
   await espera(800);
@@ -372,7 +383,7 @@ async function buscar(page, texto) {
     confere('F8: a folha do pedido com lote mostra o que já chegou e avisa', /Já chegou parte desta entrega: 1 lote já chegou/.test(h8) && /<th class="q">Já chegou<\/th>/.test(h8));
     confere('F8: a folha não leva valor em reais', !/R\$/.test(h8));
     await page.evaluate(() => { window.__folhas = []; });
-    await clicarNaLinha(page, 'PC-ZZ902', 'ZZ FORNECEDOR Y', 'Imprimir');
+    await clicarNoMenu(page, 'PC-ZZ902', 'ZZ FORNECEDOR Y', 'Imprimir a lista');
     await espera(300);
     const h8b = await page.evaluate(() => window.__folhas.join(''));
     confere('F8: o "Imprimir" da linha imprime só aquela entrega, com os itens do fornecedor', (h8b.match(/<section class="folha/g) || []).length === 1 && /ZZ TRANSISTOR/.test(h8b) && !/ZZ RESISTOR/.test(h8b), h8b.slice(0, 200));

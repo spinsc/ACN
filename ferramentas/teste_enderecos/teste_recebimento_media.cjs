@@ -132,6 +132,13 @@ async function abrirFila(page, consulta = '') {
 const esperarLinhas = (page, n) => page.waitForFunction((k) => document.querySelectorAll('.acn-main tr[data-recebimento-pedido]').length === k, { timeout: 15000 }, n).then(() => true, () => false);
 const acharLinha = (pedido, fornecedor) => `[...document.querySelectorAll('.acn-main tr[data-recebimento-pedido]')].find(t => t.getAttribute('data-recebimento-pedido') === ${JSON.stringify(pedido)} && (${JSON.stringify(fornecedor)} === null || t.getAttribute('data-recebimento-fornecedor') === ${JSON.stringify(fornecedor)}))`;
 const clicarNaLinha = (page, pedido, fornecedor, botao) => page.evaluate(`(() => { const tr = ${acharLinha(pedido, fornecedor)}; const b = tr && [...tr.querySelectorAll('button')].find(x => x.innerText.trim() === ${JSON.stringify(botao)}); if (b) b.click(); return !!b; })()`);
+// 14/12/2026: imprimir ficou no menu ⋯ da linha
+async function clicarNoMenu(page, pedido, fornecedor, item) {
+  const abriu = await page.evaluate(`(() => { const tr = ${acharLinha(pedido, fornecedor)}; const b = tr && tr.querySelector('button[aria-label^="Mais ações"]'); if (b) b.click(); return !!b; })()`);
+  if (!abriu) return false;
+  await espera(350);
+  return page.evaluate((t) => { const b = [...document.querySelectorAll('.acn-menu [role="menuitem"]')].find(x => x.innerText.trim() === t); if (b) b.click(); return !!b; }, item);
+}
 const marcarLinha = (page, pedido, fornecedor) => page.evaluate(`(() => { const tr = ${acharLinha(pedido, fornecedor)}; const c = tr && tr.querySelector('[data-marcar-linha]'); if (c) c.click(); return !!c; })()`);
 const clicarNaJanela = (page, texto) => page.evaluate((t) => { const b = [...document.querySelectorAll('.modal-box button')].find(x => x.innerText.replace(/\s+/g, ' ').trim() === t); if (b) b.click(); return !!b; }, texto);
 const clicarEm = (page, sel, texto) => page.evaluate((s, t) => { const b = [...document.querySelectorAll(s + ' button')].find(x => x.innerText.replace(/\s+/g, ' ').trim() === t); if (b) b.click(); return !!b; }, sel, texto);
@@ -165,19 +172,19 @@ const recebidos = (page) => page.evaluate(() => [...document.querySelectorAll('[
     confere('M1: a linha do fornecedor que traz o item esperado diz a Engenharia', por['PC-ZZA02/ZZ FORNECEDOR Y']?.levar === 'Levar para: Pessoa ZZ (e Engenharia: 1 item)', por['PC-ZZA02/ZZ FORNECEDOR Y']?.levar);
     confere('M1: "Avisar a Engenharia" só na linha do item esperado', ls.filter(l => l.avisarEng).map(chaveDe).join() === 'PC-ZZA02/ZZ FORNECEDOR Y', JSON.stringify(ls.map(l => [chaveDe(l), l.avisarEng])));
     confere('M1: o botão antigo "Chegada de itens" saiu das linhas', !ls.some(l => l.botoes.includes('Chegada de itens')), JSON.stringify(ls.map(l => l.botoes)));
-    confere('M1: toda linha tem "Etiquetas" e a caixa de marcar', ls.every(l => l.botoes.includes('Etiquetas')) && await page.evaluate(() => document.querySelectorAll('.acn-main tr[data-recebimento-pedido] [data-marcar-linha]').length) === 5);
+    confere('M1: toda linha tem o menu ⋯ e a caixa de marcar, sem os botões soltos de imprimir', ls.every(l => !l.botoes.includes('Etiquetas') && !l.botoes.includes('Imprimir')) && await page.evaluate(() => [...document.querySelectorAll('.acn-main tr[data-recebimento-pedido]')].every(t => !!t.querySelector('button[aria-label^="Mais ações"]'))) && await page.evaluate(() => document.querySelectorAll('.acn-main tr[data-recebimento-pedido] [data-marcar-linha]').length) === 5);
     confere('M1: o cabeçalho diz a hora da última atualização', /atualizada às \d{2}:\d{2}/.test(await textoDe(page, '[data-fila-atualizada]')));
     await foto(page, 'm1-fila');
 
     // ═══ M2: as etiquetas ═══
     await prenderImpressao(page);
-    await clicarNaLinha(page, 'PC-ZZA01', null, 'Etiquetas');
+    await clicarNoMenu(page, 'PC-ZZA01', null, 'Imprimir etiquetas');
     await espera(300);
     let imp = await impressoes(page);
     const etq = imp[0] || '';
     confere('M2: uma etiqueta por item, com o setor, o item e a quantidade com unidade', (etq.match(/class="etq"/g) || []).length === 2 && /<div class="setor">Telecom<\/div>/.test(etq) && /<b>5 m<\/b> ZZ CABO RG58/.test(etq) && /<b>2<\/b> ZZ ANTENA VHF/.test(etq), etq.slice(0, 300));
     confere('M2: a etiqueta tem o pedido, a OC, a linha para a NF e não leva dinheiro', /PC-ZZA01<\/b> · OC-ZZ-A01/.test(etq) && /NF __________/.test(etq) && !/R\$/.test(etq));
-    await clicarNaLinha(page, 'PC-ZZA02', 'ZZ FORNECEDOR Y', 'Etiquetas');
+    await clicarNoMenu(page, 'PC-ZZA02', 'ZZ FORNECEDOR Y', 'Imprimir etiquetas');
     await espera(300);
     imp = await impressoes(page);
     confere('M2: o item que a Engenharia espera sai com "Engenharia" e o projeto', /<div class="setor">Engenharia<\/div>/.test(imp[1] || '') && /Desenvolvimento espera: ZZ Suporte da barra/.test(imp[1] || ''), (imp[1] || '').slice(0, 400));

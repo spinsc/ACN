@@ -194,7 +194,23 @@ const MEDIDAS_DA_JANELA = () => {
     const buscar = async (page, texto) => { const c = await page.$('[data-busca-fila]'); await c.focus(); await c.type(texto, { delay: 2 }); await espera(900); };
 
     // 1) a fila (com a coluna Valor) e a mesma fila de quem não vê valores
-    await cena('fila', async (page, medir) => { await abrirFila(page); await medir('tela', true); });
+    await cena('fila', async (page, medir) => {
+      await abrirFila(page); await medir('tela', true);
+      // a tabela da fila cabe na largura? se sobra, a coluna fixa "Ação" cobre o que está antes dela (a Previsão)
+      const larguras = await page.evaluate(() => {
+        const t = document.querySelector('.acn-main tr[data-recebimento-pedido]')?.closest('table'); if (!t) return null;
+        let c = t.parentElement; while (c && !/(auto|scroll)/.test(getComputedStyle(c).overflowX)) c = c.parentElement;
+        if (!c || getComputedStyle(t.querySelector('tbody tr')).display !== 'table-row') return { cartoes: true };
+        return { sobra: Math.max(0, c.scrollWidth - c.clientWidth), caixa: c.clientWidth, colunas: [...t.querySelectorAll('thead th')].map((th) => th.innerText.trim() + ':' + Math.round(th.getBoundingClientRect().width)).join(' ') };
+      });
+      console.log('  largura da fila', perfil, JSON.stringify(larguras));
+      // o menu ⋯ da linha (imprimir a lista e etiquetas): rola até ele antes de clicar, porque rolar fecha o menu
+      await page.evaluate(() => document.querySelector('.acn-main tr[data-recebimento-pedido] button[aria-label^="Mais ações"]')?.scrollIntoView({ block: 'center', inline: 'center' }));
+      await espera(500);
+      await page.evaluate(() => document.querySelector('.acn-main tr[data-recebimento-pedido] button[aria-label^="Mais ações"]')?.click());
+      await page.waitForSelector('.acn-menu [role="menuitem"]', { timeout: 10000 });
+      await medir('menu');
+    });
     await cena('fila-sem-valores', async (page, medir) => { await abrirFila(page); await medir('tela', true); }, { ...USUARIO_ADMIN, ver_valores: false });
 
     // 2) a nota lida: sem entrega aberta (faixa + "Registrar sem pedido" + o Novo Registro preenchido) e já recebida (aviso vermelho)

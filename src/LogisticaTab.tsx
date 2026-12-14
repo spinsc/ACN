@@ -13,7 +13,7 @@ import { confirmar } from './Feedback';
 import { creditarCompraRecebida, fmtQtd, avisosDaReposicao } from './Estoque';
 import { nomeDoPedido } from './NomeDoPedido';
 import { lerEntregas, entregasDoPedido, abertasDoPedido, chaveDaEntrega, itensComPosicao, esperadoDaEntrega, receberEntrega, atualizarPedidoAposRecebimento, dataBr, dataCurta, diaDe, lerEntregasDosPedidos, frasePorFornecedor } from './ComprasEntregas';
-import { hojeISO, diaISO, Botao, Abas, Chips, Selo, Faixa, type Familia } from './Interface';
+import { hojeISO, diaISO, Botao, Abas, Chips, Selo, Faixa, MenuAcoes, type Familia } from './Interface';
 import Icone from './Icone';
 import { mdiPackageDown, mdiClipboardTextClockOutline, mdiChartBar, mdiTruckOutline, mdiTrayArrowDown, mdiCheck, mdiAlertOutline, mdiPlus, mdiEyeOutline, mdiFilePdfBox, mdiImagePlusOutline, mdiClose, mdiTruckDeliveryOutline, mdiPrinterOutline, mdiTagOutline } from '@mdi/js';
 import QuadroRetornosDePatio from './RetornosDePatio';
@@ -1049,8 +1049,11 @@ function PainelRecebimento({ currentUser, onRegistrarSemPedido }: { currentUser:
                   <td><div className="acn-dev-acoes">
                     <Botao pequeno icone={mdiEyeOutline} title="Ver o pedido: os itens que devem chegar nesta entrega, para quem é, observações e anexos" onClick={() => setModalVer({ pedido: p, entrega: e })}>Ver pedido</Botao>
                     <Botao pequeno variante="primario" icone={mdiTrayArrowDown} disabled={!!erroEntregas} title={varias ? `Receber a entrega de ${e!.fornecedor}` : undefined} onClick={() => abrirReceber(p, e)}>Receber</Botao>
-                    <Botao pequeno icone={mdiPrinterOutline} title="Imprimir a lista de conferência desta entrega" onClick={() => imprimir([l])}>Imprimir</Botao>
-                    <Botao pequeno icone={mdiTagOutline} title="Imprime as etiquetas para colar nas caixas (para onde levar), em folha A4 para recortar" onClick={() => imprimirEtiquetasDa(l)}>Etiquetas</Botao>
+                    {/* 14/12/2026 (pedido do Matheus): à vista só "Ver pedido" e "Receber"; imprimir ficou no menu ⋯ (com quatro botões a coluna fixa "Ação" cobria a "Previsão" no tablet) */}
+                    <MenuAcoes rotulo={`Mais ações do pedido ${p.numero_pedido || p.numero_oc || ''}`} itens={[
+                      { rotulo: 'Imprimir a lista', titulo: 'Imprimir a lista de conferência desta entrega', icone: mdiPrinterOutline, onClick: () => imprimir([l]) },
+                      { rotulo: 'Imprimir etiquetas', titulo: 'Imprime as etiquetas para colar nas caixas (para onde levar), em folha A4 para recortar', icone: mdiTagOutline, onClick: () => imprimirEtiquetasDa(l) },
+                    ]} />
                     {/* item 10 (decisão do Matheus): a "Chegada de itens" só aparece na linha do fornecedor que traz o item que um desenvolvimento da Engenharia espera; no resto, o lote parcial já avisa */}
                     {esperasDoPedido.length > 0 && (itensDaEngenharia > 0 || !lista.itens.length) && <Botao pequeno icone={mdiPackageDown} title="Diz à Engenharia que chegaram unidades do item que ela espera, sem receber a compra (o lote parcial, em Receber, também avisa)" onClick={() => setModalChegada(p)} data-avisar-engenharia>Avisar a Engenharia</Botao>}
                   </div></td>
@@ -1459,7 +1462,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
               </div>
               <div className="form-group acn-campo-largo">
                 <label className="acn-label">Observacoes</label>
-                <input className="acn-input" value={form.observacoes} onChange={e=>setForm({...form,observacoes:e.target.value})} />
+                <textarea className="acn-input" rows={3} value={form.observacoes} onChange={e=>setForm({...form,observacoes:e.target.value})} />
               </div>
             </div>
 

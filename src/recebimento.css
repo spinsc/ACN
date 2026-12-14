@@ -58,5 +58,17 @@ body.dark .acn-rec-serie-aviso { color: #f3c178; }   /* o âmbar do modo escuro 
 
 /* 11/12/2026 (espaço entre os campos da janela de receber): o .form-group fora de um .form-row não tem margem embaixo, então o rótulo do campo seguinte (Outros números de série, Fotos) ficava colado no campo de cima, e a conferência colada na dica das fotos */
 .acn-rec-modal > .form-group { margin-bottom: 12px; }
+/* 14/12/2026: no celular as três opções da conferência saíam empilhadas com larguras diferentes (só a marcada tinha caixa, do tamanho do texto) */
+@media (max-width: 640px) {
+  .acn-rec-modal .acn-chips { display: flex; flex-direction: column; }
+  .acn-rec-modal .acn-chips button { width: 100%; justify-content: center; }
+}
 .acn-rec-modal > .acn-ajuda { margin-bottom: 8px; }   /* o texto das notas do fornecedor ficava colado no rótulo do número da NF */
 .acn-rec-modal > .acn-quadro { margin-bottom: 10px; }
+
+/* 14/12/2026: no tablet em pé a fila passava 49 px da largura e a coluna fixa "Ação" cobria a "Previsão" (o menu ⋯ sozinho não bastou). Só nessa faixa: menos espaço dos lados das células e "Mesma NF" em duas linhas */
+@media (min-width: 640px) and (max-width: 900px) {
+  html body .acn-main .acn-rec-card table:not(.acn-tab-cartoes) th,
+  html body .acn-main .acn-rec-card table:not(.acn-tab-cartoes) td { padding-left: 5px !important; padding-right: 5px !important; }
+  html body .acn-main .acn-rec-card table:not(.acn-tab-cartoes) thead th:first-child { white-space: normal !important; width: 1%; }
+}
