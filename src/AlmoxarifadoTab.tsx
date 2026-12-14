@@ -42,13 +42,14 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 // Onda 0 do plano do Almoxarifado (11/12/2026): proteger o trabalho e o estoque; as regras puras moram em AlmoxarifadoSeguro.ts
 import { criarTrava, rodarUmaVez, FRASE_OP_MUDOU, deveConferirEtapa, comMarcaDaBaixa, baixaFalhou, avisoDaBaixa, baixaPendenteDaOp, semMarcaDaBaixa, textoDaBaixaPendente,
   retratoDaConferencia, restoDoLote, frasePararDoLote, textoDoFretePorAbrir, fretesQueSobram, type FretePorAbrir } from './AlmoxarifadoSeguro';
-import { diaBR, hojeISO, Faixa, Botao, Chips, Selo, type Familia } from './Interface';
+import { diaBR, hojeISO, Faixa, Botao, Chips, Selo, Abas, type Familia } from './Interface';
+import { useAbaNoEndereco } from './AbaNoEndereco';   // 14/12/2026: a tela em abas
 import Icone from './Icone';
 import {
   mdiToolboxOutline, mdiPackageVariantClosed, mdiArrowULeftTop, mdiEyeOutline, mdiLinkVariant, mdiTrayArrowDown,
   mdiCloseCircleOutline, mdiAlertOutline, mdiChevronUp, mdiChevronDown, mdiTruckOutline, mdiClose, mdiNumeric,
   mdiContentSaveOutline, mdiCheckCircleOutline, mdiSendOutline, mdiPlus, mdiDeleteOutline, mdiAccountWrenchOutline,
-  mdiBellOutline,
+  mdiBellOutline, mdiFormatListChecks, mdiWarehouse, mdiInboxArrowDownOutline, mdiHistory,
 } from '@mdi/js';
 import type { Opl } from './OpTipo';
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, aberta pelo botão do Almoxarifado (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
@@ -65,6 +66,19 @@ const semDado = (v: unknown) => !v || !String(v).trim();
 export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFADO }: { currentUser: UsuarioLogado; setor?: string }) {
   const doTelecom = setor === SETOR_TELECOM;
   const modulo = doTelecom ? 'telecom' : 'almoxarifado';   // módulo do histórico de alterações (AuditSystem)
+  // Abas (14/12/2026, pedido do Matheus: nove assuntos empilhados obrigavam a rolar muito). Só o Almoxarifado: o Telecom usa esta tela só com a fila, dentro da aba dele.
+  // Quem chega por um aviso de demanda cai direto na aba Demandas (o recado é lido aqui ANTES de os quadros o consumirem).
+  const [abaDoEndereco, setAba] = useAbaNoEndereco({
+    tela: doTelecom ? '' : 'almoxarifado',
+    inicial: () => (window.__acnDeepLink?.contexto === 'demanda' || window.__acnDeepLink?.contexto === 'demanda_avulsa' ? 'demandas' : null),
+  });
+  const aba = doTelecom ? 'fila' : (abaDoEndereco || 'fila');
+  const irParaDemandas = () => setAba('demandas');
+  const [nDemandasSetor, setNDemandasSetor] = useState(0);
+  const [nDemandasGerais, setNDemandasGerais] = useState(0);
+  // O painel de estoque só é montado na primeira visita à aba (menos leituras ao abrir a tela) e depois fica, para não perder a busca e o filtro
+  const [viuEstoque, setViuEstoque] = useState(false);
+  if (aba === 'estoque' && !viuEstoque) setViuEstoque(true);
   const [pedindoTerceiro, setPedindoTerceiro] = useState(false);   // janela "Solicitar serviço de terceiro" (só no Almoxarifado, T2 de Serviços de terceiros, 23/11/2026)
   // Onda 0 (11/12/2026), item 0.1: uma ação por vez. Um clique duplo em "CONFIRMAR KITING 100%" gravava duas vezes (duas linhas de histórico, dois recados, duas baixas), porque o botão
   // não desligava no 1º clique e a ação tem várias esperas antes de mudar a OP. A trava é por ação; `emCurso` só serve para desligar o botão e mudar o texto dele.
@@ -1438,6 +1452,17 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
           </Faixa>
         );
       })}
+      {!doTelecom && (
+        <Abas className="acn-set-abas" ativa={aba} onChange={setAba} itens={[
+          { id: 'fila', rotulo: 'Fila', icone: mdiFormatListChecks, contagem: loading || (erroLeitura && !opls.length) ? null : opls.length },
+          { id: 'estoque', rotulo: 'Estoque', icone: mdiWarehouse },
+          { id: 'demandas', rotulo: 'Demandas', icone: mdiInboxArrowDownOutline, contagem: nDemandasSetor + nDemandasGerais || null },
+          { id: 'historico', rotulo: 'Histórico', icone: mdiHistory },
+        ]} />
+      )}
+
+      {/* ── Aba Fila: o que há para confirmar fica no alto, junto do trabalho (só aparece quando há) ── */}
+      <div hidden={aba !== 'fila'}>
       {oplsPendenciaAlmox.length > 0 && (
         <div className="sec-card">
           {/* o ▾/▸ e o mostra/esconde do corpo são só do collapse global (clique em
@@ -1467,6 +1492,9 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
           </div>
         </div>
       )}
+
+      {/* FABRICAÇÃO PRONTA — peça feita aqui dentro esperando a conferência que faz o saldo subir. É fila de balcão, tem gente esperando do outro lado. */}
+      {!doTelecom && <PainelFabricacaoRecebimento currentUser={currentUser} onCreditou={() => fetchAll(true)} />}
 
       <div className="sec-card">
         <div className="sec-hdr">
@@ -1746,17 +1774,14 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
           </div>
         </div>
       )}
+      </div>
 
       {/* Telecom (22/10/2026): só a fila de separar e embalar. Estoque, reposição, fabricação pronta e as demandas do setor não existem para o Telecom por enquanto
           (as demandas e as análises dele vivem na outra aba da tela do Telecom). */}
       {!doTelecom && (<>
-      {/* FABRICAÇÃO PRONTA — peça feita aqui dentro esperando a conferência que
-          faz o saldo subir. Vem antes do painel de estoque de propósito: é fila
-          de balcão, tem gente esperando do outro lado. */}
-      <PainelFabricacaoRecebimento currentUser={currentUser} onCreditou={() => fetchAll(true)} />
-
-      {/* ESTOQUE SOB CONTROLE — a lista dos itens que já têm saldo contado, o
-          mínimo definido e a contagem. Ver Estoque.tsx para a regra do opt-in. */}
+      {/* ── Aba Estoque: a lista dos itens que já têm saldo contado (Estoque.tsx) e a reposição ── */}
+      {viuEstoque && (
+      <div hidden={aba !== 'estoque'}>
       <PainelEstoque currentUser={currentUser} />
 
       {/* SOLICITAÇÃO DE REPOSIÇÃO DE ESTOQUE — pede fabricação interna (OFI) ao
@@ -1797,11 +1822,18 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
           onClose={() => setModalReposicao(false)}
           onSaved={() => { setModalReposicao(false); fetchSolicitacoes(); }} />
       )}
+      </div>
+      )}
 
-      <DemandasSetorWidget setor="Almoxarifado" cor="#78716c" currentUser={currentUser} />
-      <DemandaAvulsaPanel currentUser={currentUser} setor="Almoxarifado" />
-      <OplMovimentadas setor="Almoxarifado" />
+      {/* ── Aba Demandas: os dois quadros ficam sempre montados (o número da aba e os avisos que abrem uma demanda dependem deles) ── */}
+      <div hidden={aba !== 'demandas'}>
+      <DemandasSetorWidget setor="Almoxarifado" cor="#78716c" currentUser={currentUser} onContagem={setNDemandasSetor} aoAbrirPorRecado={irParaDemandas} />
+      <DemandaAvulsaPanel currentUser={currentUser} setor="Almoxarifado" onContagem={setNDemandasGerais} aoAbrirPorRecado={irParaDemandas} />
       <DemandaFooter setor="Almoxarifado" />
+      </div>
+
+      {/* ── Aba Histórico: só monta (e lê) quando a pessoa abre ── */}
+      {aba === 'historico' && <OplMovimentadas setor="Almoxarifado" aberto />}
       </>)}
 
       {modalVer && <OplDetalheModal opl={modalVer} onClose={()=>setModalVer(null)} currentUser={currentUser} />}

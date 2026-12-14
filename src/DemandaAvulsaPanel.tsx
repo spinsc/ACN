@@ -1729,7 +1729,7 @@ function DemandaCard({ d, onClick, grupo, agora }: { d: Livre; onClick: () => vo
 // ─────────────────────────────────────────────────────────────────────────────
 // PAINEL PRINCIPAL
 // ─────────────────────────────────────────────────────────────────────────────
-export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino, abrirComVinculo, onAbrirComVinculoConsumido }: {
+export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino, abrirComVinculo, onAbrirComVinculoConsumido, onContagem, aoAbrirPorRecado }: {
   currentUser: UsuarioLogado;
   setor: string;
   // Quando presente, o "+ Nova Demanda" ganha um seletor de setor de destino
@@ -1739,6 +1739,8 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
   // OPL em PCPTab.tsx) pode abrir a Nova Demanda já com um vínculo pronto.
   abrirComVinculo?: VinculoValue | null;
   onAbrirComVinculoConsumido?: () => void;
+  onContagem?: (n: number) => void;      // quantas demandas em aberto há (o número da aba)
+  aoAbrirPorRecado?: () => void;         // um aviso abriu uma demanda: a tela que usa abas vai para a aba certa
 }) {
   const agoraDaLista = useAgora(60000);   // pausa e horas úteis (16/10/2026): o cartão troca ▶ por ⏸ às 17:48 sem recarregar
   const [demandas, setDemandas] = useState<Livre[]>([]);
@@ -1750,6 +1752,7 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
   const [vinculoParaNova, setVinculoParaNova] = useState<VinculoValue | null>(null);
   const [selected, setSelected] = useState<Livre | null>(null);
   const [grupos, setGrupos] = useState<Record<string, { total: number; concluidas: number }>>({});   // demanda composta: quantas partes já concluíram
+  useEffect(() => { onContagem?.(demandas.filter(d => !ENCERRADA(d.status)).length); }, [demandas]);
   const [erroLista, setErroLista] = useState('');   // 7.x (16/10/2026): leitura recusada não pode parecer "nenhuma demanda"
 
   // Abre "Nova Demanda" já com um vínculo pronto quando disparado de fora.
@@ -1792,6 +1795,7 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
       const pend = window.__acnDeepLink;
       if (!pend || pend.contexto !== 'demanda_avulsa') return;
       window.__acnDeepLink = null;
+      aoAbrirPorRecado?.();
       supabase.from('demandas_avulsas').select('*').eq('id', pend.contextoId).maybeSingle()
         .then(({ data }) => { if (data) setSelected(data); });
     };

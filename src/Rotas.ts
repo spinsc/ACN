@@ -215,6 +215,8 @@ export const ABAS_DAS_TELAS: Readonly<Record<string, QuadroDeAbas>> = {
   crm: { padrao: 'kanban', abas: ['kanban', 'agenda', 'recentes', 'relatorio', 'opls', 'faturamentos', 'demandas', 'contatos'] },
   producao: { padrao: 'producao', abas: ['producao', 'veicular', 'agenda', 'voucher', 'equipes'] },
   rh: { padrao: 'geral', abas: ['geral', 'colaboradores', 'ponto', 'comissoes', 'relatorios', 'autorizacoes'], filhas: { ponto: { padrao: 'hoje', abas: ['hoje', 'tratar', 'mes', 'extras', 'horas', 'vinculos'] } } },
+  // Almoxarifado (14/12/2026): a tela empilhava nove assuntos. Só o Almoxarifado; o Telecom usa a mesma tela só com a fila, dentro da aba dele.
+  almoxarifado: { padrao: 'fila', abas: ['fila', 'estoque', 'demandas', 'historico'] },
   serralheria: { padrao: 'demandas', abas: ['demandas', 'relatorios'] },
   chicotes: { padrao: 'demandas', abas: ['demandas', 'relatorios'] },
   laboratorio: { padrao: 'demandas', abas: ['demandas', 'relatorios'] },

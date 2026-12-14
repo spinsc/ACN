@@ -250,8 +250,8 @@ export function BotaoPendencias({ opl, opl_id }: { opl: string; opl_id?: string 
   );
 }
 
-export function OplMovimentadas({ setor }: { setor: string }) {
-  const [open, setOpen]     = useState(false);
+export function OplMovimentadas({ setor, aberto }: { setor: string; aberto?: boolean }) {
+  const [open, setOpen]     = useState(!!aberto);   // `aberto`: quem tem aba própria para o histórico o mostra já aberto
   const [aba, setAba]       = useState<'logs'|'processo'>('logs');
   const [logs, setLogs]     = useState<Livre[]>([]);
   const [opls, setOpls]     = useState<Livre[]>([]);
@@ -1665,7 +1665,9 @@ function dentroHorarioComercial(): boolean {
   return dentroDoExpediente();
 }
 
-export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string; cor?: string; currentUser: UsuarioLogado }) {
+export function DemandasSetorWidget({ setor, cor, currentUser, onContagem, aoAbrirPorRecado }: { setor: string; cor?: string; currentUser: UsuarioLogado;
+  onContagem?: (n: number) => void;      // quantas demandas abertas há (o número da aba)
+  aoAbrirPorRecado?: () => void }) {      // um aviso abriu uma demanda: a tela que usa abas vai para a aba certa
   const [demandas, setDemandas] = useState<Livre[]>([]);
   const [modalIniciar, setModalIniciar] = useState<Livre | null>(null);
   const [modalObs, setModalObs] = useState<Livre | null>(null);
@@ -1677,6 +1679,7 @@ export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string
   // 7.x (15/10/2026): leitura da lista que falha aparece (antes a lista sumia ou ficava velha, sem aviso) e as gravações passam a conferir o erro
   const [erroDemandas, setErroDemandas] = useState('');
   const gravandoRef = useRef(false);
+  useEffect(() => { onContagem?.(demandas.length); }, [demandas]);
 
   useEffect(() => {
     fetchDemandas();
@@ -1696,6 +1699,7 @@ export function DemandasSetorWidget({ setor, cor, currentUser }: { setor: string
       const pend = (window as Livre).__acnDeepLink;
       if (!pend || pend.contexto !== 'demanda') return;
       (window as Livre).__acnDeepLink = null;
+      aoAbrirPorRecado?.();
       supabase.from('demandas_setoriais').select('*').eq('id', pend.contextoId).maybeSingle()
         .then(({ data }) => { if (data) setModalVer(data); });
     };
