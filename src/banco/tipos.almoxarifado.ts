@@ -2366,6 +2366,13 @@ export type Database = {
       }
     }
     Functions: {
+      almox_fila_marcas: {
+        Args: { p_status: string[] }
+        Returns: {
+          id: string
+          marca: string
+        }[]
+      }
       estoque_baixar_kit: {
         Args: {
           p_criado_por?: string

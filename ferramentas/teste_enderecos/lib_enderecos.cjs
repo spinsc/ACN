@@ -62,6 +62,8 @@ async function abrir({ largura = 1500, altura = 900, toque = false, usuario = US
       if (metodo === 'HEAD') return r.respond({ status: 200, headers: { ...CORS, 'content-range': '*/0', 'content-type': 'application/json' }, body: '' });
       return responder({ body: /pgrst\.object/.test(String(r.headers().accept || '')) ? null : [] });
     };
+    // Fila leve do Almoxarifado (6.1, 14/12/2026): sem simulação responde vazio (nulo), e a tela lê a fila inteira como antes (os testes que inventam as OPs seguem valendo)
+    if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/almox_fila_marcas/.test(url)) return responder(simular(url, r) || { body: null });
     // Fase 5, parte 4 (26/11/2026): as datas do Calendário podem ser simuladas (a leitura é POST e nunca passava pela simulação)
     // L3a (30/11/2026): o mesmo vale para as duas leituras da ata ou do contrato (itens e empenhos de uma ata; o resumo de saldo da lista): são POST, só leem, e os testes as simulam
     // (as tabelas são novas e estão vazias no banco). Sem simulação elas seguem para o banco, como as outras leituras por função, e nunca contam como gravação.

@@ -2,6 +2,7 @@ import { bancoAlmoxarifado as supabase } from './banco';
 import type { Livre } from './LivreTipos';
 import { barradaPorPausa } from './PausaDaOp';
 import { intervaloVisivel } from './IntervaloVisivel';
+import { idsQueMudaram, atualizarGuardadas, montarFila, type Guardadas } from './FilaLeve';   // 14/12/2026
 import { confirmarRemocao } from './Feedback';
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { OplMovimentadas, DemandaFooter, DemandasSetorWidget, OplDetalheModal, LinkOpl, BuscaOplInput, filtrarOpls, VeiculoOuEnvio } from './AcnTabShared';
@@ -180,7 +181,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [modalReposicao, setModalReposicao] = useState(false);
   const [minhasSolicitacoes, setMinhasSolicitacoes] = useState<ItemE[]>([]);
 
-  useEffect(() => { fetchAll(); const t = intervaloVisivel(()=>fetchAll(true),30000); return ()=>clearInterval(t); }, []);
+  // 6.1 (14/12/2026, escolha do Matheus): a cada 1 minuto (era 30 s; há uma pessoa só no Almoxarifado, e cada ação relê na hora) e só as OPs que mudaram (FilaLeve.ts)
+  useEffect(() => { fetchAll(); const t = intervaloVisivel(()=>fetchAll(true),60000); return ()=>clearInterval(t); }, []);
   useEffect(() => { if (!doTelecom) fetchSolicitacoes(); }, []);   // reposição de estoque é do Almoxarifado
 
   // Etapa 7.50: leitura que falha não pode parecer "nenhuma OP aguardando" nem "nenhuma solicitação ainda"
@@ -222,20 +224,36 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // O aviso grande de pendência sanada (27/10/2026): compra recebida ou fabricação concluída de OP que está com este setor; cada pessoa vê até clicar "Entendi" (PendenciasSanadas.ts)
   const [avisosSanados, setAvisosSanados] = useState<PendenciaSanada[]>([]);
 
+  // as OPs da fila já baixadas, com a impressão digital de cada uma; se a função do banco não responder, lê a fila inteira como antes
+  const filaGuardada = useRef<Guardadas<Opl>>(new Map());
+  const lerFila = async (): Promise<{ linhas: Opl[]; erro: string }> => {
+    const { data: marcas, error: erroMarcas } = await supabase.rpc('almox_fila_marcas', { p_status: [...STATUS_DE_SEPARACAO] });
+    if (erroMarcas || !marcas) {
+      filaGuardada.current = new Map();
+      // 'Aguardando Embalagem' = OP que já foi produzida e voltou só para ser pesada, medida e embalada (ver FluxoEntrega.ts)
+      const { data, error } = await supabase.from('oples').select('*').in('status_geral', STATUS_DE_SEPARACAO).order('data_entrada', { ascending: false });
+      return { linhas: (data || []) as Opl[], erro: error ? error.message : '' };
+    }
+    const ids = idsQueMudaram(marcas, filaGuardada.current);
+    let baixadas: Opl[] = [];
+    if (ids.length) {
+      const { data, error } = await supabase.from('oples').select('*').in('id', ids);
+      if (error) return { linhas: [], erro: error.message };
+      baixadas = (data || []) as Opl[];
+    }
+    filaGuardada.current = atualizarGuardadas(marcas, filaGuardada.current, baixadas);
+    return { linhas: montarFila(filaGuardada.current, STATUS_DE_SEPARACAO), erro: '' };
+  };
+
   const fetchAll = async (silent=false) => {
+    if (!silent) filaGuardada.current = new Map();   // "Tentar de novo" e a primeira leitura trazem tudo
     if (!silent) setLoading(true);
     const mapa = await indicePendencias();
     setPendPorOp(mapa);
     setPendNaoLidas(mapa.falhas || []);
-    const { data, error: erroOpls } = await supabase.from('oples').select('*')
-      // 'Aguardando Embalagem' = OP que JA foi produzida (hoje: fabricação da
-      // serralheria com envio) e voltou só para ser pesada, medida e embalada.
-      // É uma segunda passagem pelo Almoxarifado, com trabalho diferente do
-      // kiting — por isso status próprio (ver FluxoEntrega.ts).
-      .in('status_geral', STATUS_DE_SEPARACAO)
-      .order('data_entrada', { ascending: false });
+    const { linhas: data, erro: erroOpls } = await lerFila();
     // se a leitura falhou, fica a lista que já estava na tela (em vez de esvaziar e dizer "nenhuma OP aguardando")
-    if (erroOpls) { setErroLeitura(erroOpls.message); if (!silent) setLoading(false); return; }
+    if (erroOpls) { setErroLeitura(erroOpls); if (!silent) setLoading(false); return; }
     setErroLeitura('');
     // cada setor vê só as OPs que são dele (22/10/2026): rádio em envio é do Telecom, o resto do Almoxarifado (SeparacaoEnvio.ts)
     // (venda composta, T3, 22/10/2026: a OP entra na fila dos dois setores até cada um embalar a sua parte; quem já embalou a dele vê a OP no painel "aguardando o outro setor")
