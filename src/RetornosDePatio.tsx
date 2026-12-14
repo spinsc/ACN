@@ -3,6 +3,7 @@ import { bancoGeral as supabase } from './banco';
 import { Botao, Selo, Faixa, hojeISO } from './Interface';
 import { mdiCarArrowRight } from '@mdi/js';
 import type { Livre } from './LivreTipos';
+import './recebimento.css';
 
 // Pedido do usuário em 26/10/2026: "tudo que sai em vistoria de pátio tem que voltar". Toda saída da vistoria que ainda não retornou (status "Saiu", de qualquer tipo de serviço)
 // aparece na tela de recebimentos da Logística, com a data prevista de retorno, para a Logística esperar a volta como espera uma compra. O retorno em si (km, quem recebeu,
@@ -40,7 +41,7 @@ export default function QuadroRetornosDePatio() {
 
   const hoje = hojeISO();
   return (
-    <div className="sec-card">
+    <div className="sec-card acn-rec-patio">
       <div className="sec-hdr"><span>Saídas da vistoria de pátio aguardando retorno{erro && lista.length === 0 ? '' : ` (${lista.length})`}</span></div>
       <div className="sec-body acn-rolagem">
         {erro && (

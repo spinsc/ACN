@@ -33,6 +33,7 @@ import { itensDaEntrega, conferir, descricaoDoRecebido, erroDaConferencia, quant
 import { lerLotes, gravarLote, encerrarLotes, marcarChegadasDoLote, enviarFotosDoRecebimento, erroDasFotos, nomesDoCnpj } from './RecebimentoLotesDados';
 import { lotesDaEntrega, listaComFalta, totalDosLotes, totalComLotes, nfsJuntas, textoDosLotes, erroDoParcial, erroDoParcialSemItens, itensDoLote, recebidoPorPosicao,
   fraseDaLinhaComLotes, textoDaDivergenciaComLotes, divergenciaCompletaComLotes, itensParaOHistoricoComLotes, resumoDosLotes, type Lote, type ItemComFalta } from './RecebimentoLotes';
+import { SEM_NF, ehSemNf, ehNumeroZerado, erroDoNumeroDaNf, numeroParaGravar, rotuloDaNf } from './RecebimentoNf';
 import { CampoFotosDoRecebimento, AvisoDosLotes, BarraDaFila, FaixaDaChave, folhaDaLinha, BarraDasMarcadas, FaixaDaSequencia } from './RecebimentoFilaTela';
 import { filtroDaFilaValido, ordemDaFilaValida, lerChaveDaNfe, pareceChaveErrada, linhasDaChave, passaNoFiltro, combinaComABusca, ordenarLinhas, contarFiltros, estaAtrasada, motivoQueNaoRecebeJuntos, type DadosDaLinha } from './RecebimentoFila';
 import { destinoDaCompra, destinoDoItem, esperasDoItem, textoDoDestino, type DestinoDaCompra, type EsperaDoPedido } from './RecebimentoDestino';
@@ -256,10 +257,13 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   const esperadoDoPedido = pedido?.quantidade_comprada ?? pedido?.quantidade;
   // 11/12/2026: a chave da DANFE lida na fila já traz o número da NF
   // o dia vem de hoje (lido ao abrir a janela, não ao carregar o sistema) ou do pedido anterior da sequência
-  const [form, setForm] = useState({ ...VAZIO_RECEBIMENTO, data_recebimento_real: diaInicial || hojeISO(), numero_nf: nfInicial ? String(nfInicial) : '', quantidade_recebida: esperadoDoPedido != null ? String(esperadoDoPedido) : '' });
+  const [form, setForm] = useState({ ...VAZIO_RECEBIMENTO, data_recebimento_real: diaInicial || hojeISO(), numero_nf: nfInicial && !ehSemNf(nfInicial) ? String(nfInicial) : '', quantidade_recebida: esperadoDoPedido != null ? String(esperadoDoPedido) : '' });
   const [salvando, setSalvando] = useState(false);
   // E7 (09/12/2026): a nota de entrada já guardada que quem recebe escolheu (opcional; sem escolha o número digitado é procurado sozinho depois)
   const [notaEscolhida, setNotaEscolhida] = useState<Candidata | null>(null);
+  // 14/12/2026 (pedido do Matheus): zeros não são número de nota; quem não tem o número marca esta caixa e grava "SEM NF" (RecebimentoNf.ts)
+  const [semNf, setSemNf] = useState(() => ehSemNf(nfInicial));
+  const nfInformada = numeroParaGravar(form.numero_nf, semNf);
   // 11/12/2026 (pedido do Matheus: "poder dar um recebimento mais assertivo"): a conferência é ITEM A ITEM. A unidade de cada item vem do cadastro
   // (a lista do pedido não a guarda); `digitado` é o que chegou de cada item, pela posição na lista; a divergência é marcada sozinha quando um item não bate.
   const [unidades, setUnidades] = useState<Map<string, string>>(new Map());
@@ -431,7 +435,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
     setSalvando(true);
     const nomeDoFornecedor = varias && escolhida ? escolhida.fornecedor : (pedido.fornecedor || 'Fornecedor');
     const quantidadeDoLote = Number(usaItens ? conf.total : numOrNull(form.quantidade_recebida));
-    const nf = form.numero_nf.trim();
+    const nf = nfInformada;
     const conferido = await conferirAntesDeGravar(nomeDoFornecedor);
     if (!conferido) { setSalvando(false); return; }
     const fotosGravadas = await subirFotos();
@@ -477,12 +481,12 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
     if (daNota) avisos.push(daNota);
     setSalvando(false);
     if (avisos.length) alert(avisos.join('\n\n'));
-    mostrarAviso(`Lote parcial de ${nomeDoFornecedor} registrado (NF ${nf}). A linha continua na fila com o que falta${faltaTexto ? `: ${faltaTexto}` : ''}.`, 'ok');
+    mostrarAviso(`Lote parcial de ${nomeDoFornecedor} registrado (${rotuloDaNf(nf)}). A linha continua na fila com o que falta${faltaTexto ? `: ${faltaTexto}` : ''}.`, 'ok');
     onFeito?.({ confere: true, fechou: false, fornecedor: nomeDoFornecedor, varias, faltam: [], nf, dia: form.data_recebimento_real });
   };
 
   const confirmarRecebimento = async () => {
-    if (!form.numero_nf.trim()) { alert('Informe o número da NF.'); return; }
+    const erroNf = erroDoNumeroDaNf(form.numero_nf, semNf); if (erroNf) { alert(erroNf); return; }
     if (erroEntregas) { alert('Não foi possível ler o fornecedor de cada entrega (' + erroEntregas + '). Feche a janela e tente de novo.'); return; }
     if (varias && !escolhida) { alert('Escolha o fornecedor que está sendo recebido.'); return; }
     if (erroLotes) { alert('Não foi possível ler os lotes que já chegaram desta entrega (' + erroLotes + '). Sem eles o recebimento somaria errado: feche a janela e tente de novo.'); return; }
@@ -505,7 +509,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
     const quantidade = usaItens ? conf.total : numOrNull(form.quantidade_recebida);
     // 11/12/2026 (recebimento parcial): com lotes antes, a entrega leva a SOMA (lotes + agora) e as NFs juntas; o estoque e o comprovante, só o de agora
     const quantidadeTotal = lotesDela.length ? totalComLotes(lotesDela, quantidade) : quantidade;
-    const nfDaEntrega = lotesDela.length ? nfsJuntas(lotesDela, form.numero_nf.trim()) : form.numero_nf.trim();
+    const nfDaEntrega = lotesDela.length ? nfsJuntas(lotesDela, nfInformada) : nfInformada;
     // o que vai para a entrega, para a pendência do Compras e para o histórico: o que não bateu item a item e, depois, o que a pessoa escreveu
     const obs = temDiferenca ? divergenciaCompletaComLotes(conf, form.observacoes) : form.observacoes.trim();
     const obsDaEntrega = [obs, lotesDela.length ? `Lotes anteriores: ${textoDosLotes(lotesDela)}` : ''].filter(Boolean).join(' — ');
@@ -525,7 +529,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
       remetente: nomeDoFornecedor, destinatario: 'ACN Sinal Verde',
       tipo_mercadoria: 'Materiais', descricao: (usaItens ? descricaoDoRecebido(conf) : varias && itensDela.length ? itensDela.map((i) => i.nome).join(', ') : pedido.descricao_material) || '',
       quantidade,
-      nf_referencia: form.numero_nf.trim(),
+      nf_referencia: nfInformada,
       observacoes: obs || null,
       pedido_compra_id: pedido.id,
       seriais: seriaisDoComprovante() || null,
@@ -591,7 +595,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
     } else {
       await supabase.from('demandas_setoriais').insert([{
         setor_destino: 'Compras', numero_opl: pedido.opl || null,
-        descricao: `[DIVERGÊNCIA NO RECEBIMENTO] Pedido ${pedido.numero_pedido}${pedido.numero_oc ? ` (${pedido.numero_oc})` : ''} — ${pedido.descricao_material || ''} — Fornecedor: ${nomeDoFornecedor} — NF ${form.numero_nf.trim()}: ${obs}`,
+        descricao: `[DIVERGÊNCIA NO RECEBIMENTO] Pedido ${pedido.numero_pedido}${pedido.numero_oc ? ` (${pedido.numero_oc})` : ''} — ${pedido.descricao_material || ''} — Fornecedor: ${nomeDoFornecedor} — ${rotuloDaNf(nfInformada)}: ${obs}`,
         status: 'Pendente', tipo_solicitacao: 'divergencia_recebimento',
         criado_por: currentUser?.email, criado_por_nome: currentUser?.nome, data_abertura: agora,
         logs_demanda: [{ texto: `Divergência no recebimento${varias ? ` (${nomeDoFornecedor})` : ''}: ${obs}`, usuario: currentUser?.nome, hora: agora }],
@@ -610,7 +614,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
 
     if (avisoDaNota) alert(avisoDaNota);
     setSalvando(false);
-    onFeito?.({ confere: form.confere, fechou: res.fechouPedido, fornecedor: nomeDoFornecedor, varias, faltam: res.faltam, nf: form.numero_nf.trim(), dia: form.data_recebimento_real });
+    onFeito?.({ confere: form.confere, fechou: res.fechouPedido, fornecedor: nomeDoFornecedor, varias, faltam: res.faltam, nf: nfInformada, dia: form.data_recebimento_real });
   };
 
 
@@ -667,13 +671,17 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
         {/* E7 (09/12/2026): se a nota que chegou com a mercadoria já foi guardada (XML), dá para usar o número dela; senão digita-se como sempre e o sistema a liga quando ela for guardada */}
         {carregou && pedido.status_compra === 'Comprado' && podeConferirNotasDoPedido(currentUser) && (!varias || escolhida) && (
           <NotasDoRecebimento key={`${pedido.id}|${escolhida?.cotacao_id || ''}`} pedidoId={pedido.id} cotacaoId={(escolhida?.cotacao_id || (!varias ? pedido.vencedora_id : null) || null) as string | null} escolhida={notaEscolhida?.chave ?? null}
-            onEscolher={n => { setNotaEscolhida(n); if (n?.numero != null) setForm(f => ({ ...f, numero_nf: String(n.numero) })); }} />
+            onEscolher={n => { setNotaEscolhida(n); if (n?.numero != null) { setSemNf(false); setForm(f => ({ ...f, numero_nf: String(n.numero) })); } }} />
         )}
         <div className="form-row">
           <div className="form-group">
             <label className="acn-label">Número da NF *</label>
-            <input className="acn-input" value={form.numero_nf}
-              onChange={e => { setNotaEscolhida(null); setForm(f => ({ ...f, numero_nf: e.target.value })); }} placeholder="Ex: 004821" />
+            <input className="acn-input" value={semNf ? '' : form.numero_nf} disabled={semNf} aria-label="Número da NF"
+              onChange={e => { setNotaEscolhida(null); setForm(f => ({ ...f, numero_nf: e.target.value })); }} placeholder={semNf ? SEM_NF : 'Ex: 004821'} />
+            <label className="acn-check acn-rec-semnf">
+              <input type="checkbox" checked={semNf} onChange={e => { setSemNf(e.target.checked); if (e.target.checked) setNotaEscolhida(null); }} />
+              Chegou sem o número da nota
+            </label>
           </div>
           <div className="form-group">
             <label className="acn-label">Data de Recebimento</label>
@@ -963,7 +971,7 @@ function PainelRecebimento({ currentUser, onRegistrarSemPedido }: { currentUser:
     const nf = r.nf || s.nf, dia = r.dia || s.dia;
     if (s.indice + 1 < s.fila.length) { setSequencia({ ...s, indice: s.indice + 1, nf, dia, feitos }); fetchAll(true); return; }
     setSequencia(null); setMarcadas(new Set()); setBusca(''); fetchAll(true);
-    mostrarAviso(`Sequência concluída: ${feitos.length} pedidos recebidos com a NF ${nf} (${feitos.join(', ')}).`, 'ok');
+    mostrarAviso(`Sequência concluída: ${feitos.length} pedidos recebidos ${ehSemNf(nf) ? 'sem número de NF' : `com a NF ${nf}`} (${feitos.join(', ')}).`, 'ok');
   };
   const aoFecharNaSequencia = () => {
     const s = sequencia;
@@ -1282,6 +1290,8 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
 
   const salvar = async () => {
     if (!form.descricao || !form.remetente) { alert('Preencha remetente e descricao!'); return; }
+    // 14/12/2026: também por aqui zeros não valem como número de nota (o campo pode ficar em branco, como sempre)
+    if (form.tipo === 'Recebimento' && ehNumeroZerado(form.nf_referencia)) { alert(`"${form.nf_referencia.trim()}" não é um número de nota. Digite o número, marque "Chegou sem o número da nota" ou deixe em branco.`); return; }
     setUploading(true);
 
     // 17/11/2026 (entrega por fornecedor, E2): recebimento ligado a um pedido de VÁRIOS fornecedores não se registra por aqui — cada fornecedor é recebido
@@ -1454,7 +1464,13 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
             <div className="form-row">
               <div className="form-group">
                 <label className="acn-label">NF Referencia</label>
-                <input className="acn-input" value={form.nf_referencia} onChange={e=>setForm({...form,nf_referencia:e.target.value})} />
+                <input className="acn-input" value={ehSemNf(form.nf_referencia) ? '' : form.nf_referencia} disabled={ehSemNf(form.nf_referencia)} placeholder={ehSemNf(form.nf_referencia) ? SEM_NF : ''} aria-label="NF de referência" onChange={e=>setForm({...form,nf_referencia:e.target.value})} />
+                {form.tipo === 'Recebimento' && (
+                  <label className="acn-check acn-rec-semnf">
+                    <input type="checkbox" checked={ehSemNf(form.nf_referencia)} onChange={e=>setForm({...form,nf_referencia: e.target.checked ? SEM_NF : ''})} />
+                    Chegou sem o número da nota
+                  </label>
+                )}
               </div>
               <div className="form-group">
                 <label className="acn-label">Placa do Veiculo</label>

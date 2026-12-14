@@ -1,6 +1,8 @@
 // Mede o layout da aba "Aguardando Recebimento" da Logística (e da janela de receber) nos 7 tamanhos, com dados inventados (11/12/2026, depois das melhorias de baixa prioridade:
 // a coluna "Série(s)" na conferência, a faixa "nenhuma entrega" com o botão "Registrar sem pedido", o aviso de nota já recebida e a fila sem a coluna Valor).
-// Nada vai ao banco: toda gravação é bloqueada pela lib_enderecos e os pedidos, o cadastro de fornecedores, os comprovantes e a marca de série são inventados aqui.
+// Nada vai ao banco: toda gravação é bloqueada pela lib_enderecos, os pedidos, o cadastro de fornecedores, os comprovantes, a marca de série e as saídas da vistoria são
+// inventados aqui, e qualquer OUTRA leitura volta vazia (14/12/2026: as medições em horário de uso estavam somando milhares de pedidos ao banco da fábrica; só o crachá da
+// conta de teste é pedido de verdade). COM_BANCO=1 deixa as leituras não inventadas passarem, como era antes.
 //
 // Uso:  BASE=http://localhost:5173/ACN/ NODE_PATH=<node_modules com puppeteer-core> node recebimento_medir.cjs [perfis…]
 // Perfis: celular, celular-pequeno, tablet, tablet-paisagem, desktop-meia-tela, notebook, desktop (sem argumento: todos).
@@ -59,21 +61,35 @@ const PEDIDO_L = { ...BASE_PEDIDO, id: PID_L, numero_pedido: 'PC-ZZB02', numero_
     item('ZZ CENTRAL DE SIRENE E SINALIZAÇÃO COM CONTROLE REMOTO SEM FIO', 4, ID(13)), item('ZZ CABO DE REDE CAT6 BLINDADO AZUL 305 M', 3, ID(14)), item('ZZ PARAFUSO SEXTAVADO INOX M8 X 40', 100, ID(15)),
     item('ZZ ARRUELA LISA INOX M8', 100), item('ZZ TERMINAL OLHAL 6 MM', 50), item('ZZ FITA ISOLANTE', 20), item('ZZ ABRAÇADEIRA DE NYLON 200 MM', 200)] };
 const PEDIDO_VELHO = { ...BASE_PEDIDO, id: PID_VELHO, numero_pedido: 'PC-ZZB00', status_compra: 'Recebido', fornecedor: 'ZZ FORNECEDOR X', itens: [] };
-const TODOS = [PEDIDO_S, PEDIDO_L, PEDIDO_VELHO];
+// 30 itens (o "pedido real grande" que faltava testar): nomes de tamanhos variados, um deles com número de série
+const PID_T = 'cccccccc-0000-4000-8000-000000000c04';
+const NOMES_30 = ['ZZ PARAFUSO SEXTAVADO INOX M6 X 20', 'ZZ PORCA AUTOTRAVANTE M6', 'ZZ ARRUELA LISA M6', 'ZZ CONECTOR SUPERSEAL 2 VIAS MACHO', 'ZZ CHICOTE DE ALIMENTAÇÃO COM PORTA-FUSÍVEL 5 M'];
+const PEDIDO_30 = { ...BASE_PEDIDO, id: PID_T, numero_pedido: 'PC-ZZB30', numero_oc: 'OC-ZZ-B30', descricao_material: 'ZZ MATERIAL DE MONTAGEM', fornecedor: 'ZZ FORNECEDOR W', quantidade: 300, quantidade_comprada: 300,
+  data_prevista_recebimento: diaMais(3), itens: Array.from({ length: 30 }, (_, i) => item(`${NOMES_30[i % NOMES_30.length]} (${String(i + 1).padStart(2, '0')})`, 10, ID(i === 0 ? 1 : 20 + i))) };
+const TODOS = [PEDIDO_S, PEDIDO_L, PEDIDO_30, PEDIDO_VELHO];
+// as saídas da vistoria de pátio ainda na rua (o quadro embaixo da fila): texto comprido, uma atrasada e uma sem previsão
+const saida = (n, mais) => ({ id: `eeeeeeee-0000-4000-8000-0000000000${n}`, tipo_servico: 'Servico Externo (Terceiro)', tipo_documento: 'OP', numero_documento: 'A1801.2610', veiculo_placa: 'ABC1D23', veiculo_modelo: 'TOYOTA HILUX CD SRV 4X4',
+  destino: 'ZZ OFICINA DE PINTURA E FUNILARIA SÃO JOSÉ', data_saida: new Date(Date.now() - 3 * 86400e3).toISOString(), previsao_retorno: diaMais(2), responsavel_envio: 'PESSOA ZZ DA SILVA', solicitante: 'PESSOA ZZ DA SILVA', ...mais });
+const SAIDAS = [saida('01', { previsao_retorno: diaMais(-4) }), saida('02', { previsao_retorno: null, tipo_servico: 'Funilaria/Pintura' }), saida('03', { tipo_servico: 'Lavagem', tipo_documento: 'OS', numero_documento: 'OS-0075/2026', destino: 'Lavagem do Zé' })];
+const COM_BANCO = !!process.env.COM_BANCO;
+// lotes parciais já chegados (a cena 'receber-lote' liga e desliga): com eles a conferência ganha as colunas Comprado, Já chegou e Falta
+let LOTES = [];
+const LOTE_ZZ = { id: 'ffffffff-0000-4000-8000-000000000f01', pedido_id: PID_S, cotacao_id: null, fornecedor: 'ZZ FORNECEDOR X', numero_nf: '4000', dia: diaMais(-1), quantidade: 3, observacoes: null, fotos: [], encerrado_em: null,
+  itens: [{ posicao: 0, nome: 'ZZ ROTEADOR', recebido: 1 }, { posicao: 1, nome: 'ZZ CABO', recebido: 2 }] };
 const MANIFESTOS = [{ id: 'mb-1', tipo: 'Recebimento', data: diaMais(-2), data_criacao: new Date(Date.now() - 2 * 86400e3).toISOString(), remetente: 'ZZ FORNECEDOR X', nf_referencia: '0004321', pedido_compra_id: PID_VELHO }];
 
 const idsDaUrl = (url, campo) => { const m = new RegExp(campo + '=in\\.\\(([^)]*)\\)').exec(url); if (m) return m[1].split(',').map(s => s.replace(/"/g, '')); const e = new RegExp(campo + '=eq\\.([^&]+)').exec(url); return e ? [e[1]] : null; };
 const ehObjeto = (r) => /pgrst\.object/.test(String(r?.headers?.()?.accept || ''));
 const simular = (url, r) => {
   if (/\/rest\/v1\/pcp_pedidos_compra\?/.test(url)) {
-    if (/status_compra=eq\.Comprado/.test(url)) return { body: [PEDIDO_S, PEDIDO_L] };
+    if (/status_compra=eq\.Comprado/.test(url)) return { body: [PEDIDO_S, PEDIDO_L, PEDIDO_30] };
     const ids = idsDaUrl(url, 'id');
     if (ids) { const achados = TODOS.filter(p => ids.includes(p.id)); if (!achados.length && !/cccccccc/.test(url)) return null; return { body: ehObjeto(r) ? (achados[0] || null) : achados }; }
     return null;
   }
   if (/\/rest\/v1\/pcp_pedidos_compra_valores\?/.test(url)) return { body: [{ pedido_id: PID_S, valor_compra: 1500, vencedoras_valores: {}, itens_valores: {} }, { pedido_id: PID_L, valor_compra: 48250.5, vencedoras_valores: {}, itens_valores: {} }] };
   if (/\/rest\/v1\/compras_entregas\?/.test(url)) return { body: [] };
-  if (/\/rest\/v1\/compras_recebimentos_parciais\?/.test(url)) return { body: [] };
+  if (/\/rest\/v1\/compras_recebimentos_parciais\?/.test(url)) return { body: LOTES };
   if (/\/rest\/v1\/oples\?select=id,/.test(url)) return { body: [] };
   if (/\/rest\/v1\/engenharia_desenvolvimento\?select=id,titulo/.test(url)) return { body: [] };
   if (/\/rest\/v1\/compras_fornecedores\?select=nome,cnpj_cpf/.test(url)) {
@@ -89,6 +105,12 @@ const simular = (url, r) => {
   if (/\/rest\/v1\/cadastro_itens\?select=id&/.test(url) && /tem_serial=eq\.true/.test(url)) return { body: (idsDaUrl(url, 'id') || []).filter(i => MARCADOS.includes(i)).map(i => ({ id: i })) };
   if (/\/rest\/v1\/(pcp_pedidos_compra_anexos|compras_chegadas_itens)\?/.test(url) && /cccccccc/.test(url)) return { body: [] };
   if (/rpc\/compras_notas_candidatas/.test(url)) return { body: { entrega: { numero_pedido: 'PC-ZZ', fornecedor: 'ZZ', nf_digitada: null, nf_numero: null, valor_pedido: null }, tolerancia_pct: 2, candidatas: [] } };
+  if (/\/rest\/v1\/vistorias_patio\?/.test(url)) return { body: SAIDAS };
+  // o resto: vazio, sem ir ao banco (o HEAD de contagem precisa do cabeçalho)
+  if (!COM_BANCO && /\/(rest|storage)\/v1\//.test(url)) {
+    if (r.method() === 'HEAD') return { headers: { 'content-range': '*/0' }, body: [] };
+    return { body: ehObjeto(r) ? null : [] };
+  }
   return null;
 };
 const escritaSimulada = () => ({ status: 201, body: [] });
@@ -163,7 +185,8 @@ const MEDIDAS_DA_JANELA = () => {
     const achados = [];
     const erros = new Set();
     const cena = async (nome, conteudo, usuario) => {
-      if (process.env.SO_CENA && process.env.SO_CENA !== nome) return;   // SO_CENA=<nome>: roda só uma cena (para investigar)
+      if (process.env.SO_CENA && !process.env.SO_CENA.split(',').includes(nome)) return;   // SO_CENA=<nome>[,<nome>]: roda só essas cenas (para investigar)
+      LOTES = nome === 'receber-lote' ? [LOTE_ZZ] : [];
       const t = await abrir({ largura: P.largura, altura: P.altura, toque: P.toque, simular, escritaSimulada, ...(usuario ? { usuario } : {}) });
       const { page, browser } = t;
       page.on('pageerror', e => erros.add(String(e.message || e).slice(0, 200)));
@@ -204,6 +227,15 @@ const MEDIDAS_DA_JANELA = () => {
         return { sobra: Math.max(0, c.scrollWidth - c.clientWidth), caixa: c.clientWidth, colunas: [...t.querySelectorAll('thead th')].map((th) => th.innerText.trim() + ':' + Math.round(th.getBoundingClientRect().width)).join(' ') };
       });
       console.log('  largura da fila', perfil, JSON.stringify(larguras));
+      // o quadro das saídas da vistoria, embaixo da fila: quanto passa da largura (em cartões, no celular, não há o que medir)
+      console.log('  largura das saídas', perfil, JSON.stringify(await page.evaluate(() => {
+        const t = [...document.querySelectorAll('.acn-main .sec-card')].find((c) => /Saídas da vistoria/.test(c.innerText))?.querySelector('table'); if (!t) return null;
+        if (getComputedStyle(t.querySelector('tbody tr')).display !== 'table-row') return { cartoes: true };
+        const caixa = t.parentElement; return { sobra: Math.max(0, caixa.scrollWidth - caixa.clientWidth), caixa: caixa.clientWidth, colunas: [...t.querySelectorAll('thead th')].map((th) => th.innerText.trim() + ':' + Math.round(th.getBoundingClientRect().width)).join(' ') };
+      })));
+      await page.evaluate(() => [...document.querySelectorAll('.acn-main .sec-card')].find((c) => /Saídas da vistoria/.test(c.innerText))?.scrollIntoView({ block: 'start' }));
+      await medir('saidas');
+      await page.evaluate(() => document.querySelector('.acn-main')?.scrollTo(0, 0));
       // o menu ⋯ da linha (imprimir a lista e etiquetas): rola até ele antes de clicar, porque rolar fecha o menu
       await page.evaluate(() => document.querySelector('.acn-main tr[data-recebimento-pedido] button[aria-label^="Mais ações"]')?.scrollIntoView({ block: 'center', inline: 'center' }));
       await espera(500);
@@ -248,6 +280,33 @@ const MEDIDAS_DA_JANELA = () => {
       await medir('serie-comprida');
       await page.evaluate(() => { const c = document.querySelector('.modal-box .acn-modal-corpo') || document.querySelector('.modal-box'); if (c) c.scrollTop = c.scrollHeight; });
       await medir('rolada-ao-fim');
+    });
+
+    // 5) com um lote parcial já chegado
+    await cena('receber-lote', async (page, medir) => {
+      await abrirFila(page);
+      if (!(await clicarReceber(page, 'PC-ZZB01'))) throw new Error('não achei o Receber do PC-ZZB01');
+      await esperarJanela(page);
+      await medir('janela');
+      await page.evaluate(() => document.querySelector('.modal-box [data-conferencia-itens]')?.scrollIntoView({ block: 'start' }));
+      await medir('conferencia');
+    });
+
+    // 4) o pedido de 30 itens: quanto a conferência ocupa de altura (no celular cada item é um cartão)
+    await cena('receber-30', async (page, medir) => {
+      await abrirFila(page);
+      if (!(await clicarReceber(page, 'PC-ZZB30'))) throw new Error('não achei o Receber do PC-ZZB30');
+      await esperarJanela(page);
+      console.log('  conferência de 30 itens', perfil, JSON.stringify(await page.evaluate(() => {
+        const conf = document.querySelector('.modal-box [data-conferencia-itens]'); if (!conf) return null;
+        const linhas = [...conf.querySelectorAll('tbody tr')].map((tr) => Math.round(tr.getBoundingClientRect().height));
+        return { itens: linhas.length, alturaDaConferencia: Math.round(conf.getBoundingClientRect().height), alturaPorItem: Math.round(linhas.reduce((a, b) => a + b, 0) / Math.max(1, linhas.length)), janela: window.innerHeight };
+      })));
+      await medir('janela');
+      // dois itens diferentes do comprado, para ver a linha em alerta
+      await digitar(page, '.modal-box input[aria-label^="Quantidade que chegou de ZZ PARAFUSO"]', '7');
+      await page.evaluate(() => document.querySelector('.modal-box [data-conferencia-itens] tbody tr')?.scrollIntoView({ block: 'start' }));
+      await medir('com-diferenca');
     });
 
     fs.writeFileSync(path.join(SAIDA, `${perfil}.json`), JSON.stringify({ perfil, erros: [...erros], achados }, null, 1));

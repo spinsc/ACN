@@ -6,6 +6,7 @@
 // A janela de impressão abre antes de qualquer espera (senão o navegador a bloqueia), o mesmo jeito da lista de conferência.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { DestinoDaCompra } from './RecebimentoDestino';
+import { rotuloDaNf } from './RecebimentoNf';
 
 export const ETIQUETAS_POR_FOLHA = 8;
 
@@ -43,7 +44,7 @@ function etiquetaHtml(e: Etiqueta): string {
         <div class="item"><b>${esc(e.quantidade)}</b> ${esc(e.item)}</div>
         <div class="lin"><b>${esc(e.pedido)}</b>${e.oc ? ` · ${esc(e.oc)}` : ''}</div>
         <div class="lin">${esc(e.fornecedor)}</div>
-        <div class="lin">NF ${e.nf ? esc(e.nf) : '__________'} · Chegou ${e.dia ? esc(diaBr(e.dia)) : '___/___/______'}</div>
+        <div class="lin">${e.nf ? esc(rotuloDaNf(e.nf)) : 'NF __________'} · Chegou ${e.dia ? esc(diaBr(e.dia)) : '___/___/______'}</div>
         ${e.quemPediu ? `<div class="lin">Pedido por: ${esc(e.quemPediu)}</div>` : ''}
       </div>`;
 }

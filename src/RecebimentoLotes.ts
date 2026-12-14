@@ -10,6 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type { ItemParaReceber, Conferencia, LinhaConferida } from './RecebimentoItens';
 import { quantidadeBr, fraseDaLinha, erroDaConferencia } from './RecebimentoItens';
+import { rotuloDaNf } from './RecebimentoNf';
 
 export type ItemDoLote = { posicao: number; nome: string; recebido: number };
 export type Lote = {
@@ -119,13 +120,13 @@ export function nfsJuntas(lotes: Lote[], nfAgora: string): string {
 
 /** "NF 123 em 09/12: 8× Parafuso, 2× Cabo" para cada lote: vai para as observações da entrega e para o histórico no recebimento final. */
 export function textoDosLotes(lotes: Lote[]): string {
-  return (lotes || []).map((l) => `NF ${l.numero_nf} em ${diaBr(l.dia)}: ${l.itens.length ? l.itens.map((i) => `${quantidadeBr(i.recebido)}× ${i.nome}`).join(', ') : quantidadeBr(l.quantidade)}`).join('; ');
+  return (lotes || []).map((l) => `${rotuloDaNf(l.numero_nf)} em ${diaBr(l.dia)}: ${l.itens.length ? l.itens.map((i) => `${quantidadeBr(i.recebido)}× ${i.nome}`).join(', ') : quantidadeBr(l.quantidade)}`).join('; ');
 }
 
 /** O selo da fila: "Parcial: 2 lotes (NF 123 em 09/12, NF 456 em 10/12)". */
 export function resumoDosLotes(lotes: Lote[]): string {
   if (!lotes?.length) return '';
-  return `${lotes.length === 1 ? '1 lote já chegou' : `${lotes.length} lotes já chegaram`} (${lotes.map((l) => `NF ${l.numero_nf} em ${diaBr(l.dia)}`).join(', ')})`;
+  return `${lotes.length === 1 ? '1 lote já chegou' : `${lotes.length} lotes já chegaram`} (${lotes.map((l) => `${rotuloDaNf(l.numero_nf)} em ${diaBr(l.dia)}`).join(', ')})`;
 }
 
 /** A conferência guardada no histórico, com o comprado de verdade e o que os lotes já tinham trazido (sem lote, igual a itensParaOHistorico). */

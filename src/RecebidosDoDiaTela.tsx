@@ -10,6 +10,7 @@ import { ROTULO_DA_SITUACAO, resumoDoDia, diaDoFiltro, diaDoFiltroValido, diaAnt
 import { lerRecebidosDoDia, lerSetoresDasOps, setoresDoPedido, type PedidoDoDestino } from './RecebimentoDestinoDados';
 import { destinoDaCompra } from './RecebimentoDestino';
 import { etiquetasDaEntrega, imprimirEtiquetas } from './RecebimentoEtiquetas';
+import { rotuloDaNf } from './RecebimentoNf';
 
 const FAMILIA_DA_SITUACAO: Record<SituacaoDoRecebido, Familia> = { confere: 'ok', divergencia: 'erro', parcial: 'atencao', avulso: 'info' };
 const diaBr = (d: string) => /^\d{4}-\d{2}-\d{2}/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d;
@@ -123,7 +124,7 @@ export function RecebidosDoDia({ versao, esperas, onVerPedido }: {
         <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setFotosDe(null); }}>
           <div className="modal-box acn-modal-media" role="dialog" aria-label="Fotos do recebimento">
             <div className="acn-modal-cab">
-              <span className="modal-title">Fotos — {fotosDe.numeroPedido || fotosDe.fornecedor} · NF {fotosDe.nf || '—'}</span>
+              <span className="modal-title">Fotos — {fotosDe.numeroPedido || fotosDe.fornecedor} · {rotuloDaNf(fotosDe.nf) || 'NF —'}</span>
               <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" onClick={() => setFotosDe(null)} />
             </div>
             <GrupoDeArquivos zip={`Fotos do recebimento ${fotosDe.numeroPedido || ''}`}>

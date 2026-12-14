@@ -19,7 +19,9 @@
   --acn-surface-2: #f8fafb;
   --acn-ink: #17212b;
   --acn-text: #3b4856;
-  --acn-muted: #6b7886;
+  /* 14/12/2026 (pedido do Matheus): o cinza do texto apagado era #6b7886, que sobre o fundo das telas dava 4,1 a 4,4:1, abaixo do mínimo de leitura (4,5).
+     Passa a ser o mesmo que a tela de Licitações já usava. O modo escuro tem o seu (mais abaixo) e não muda. */
+  --acn-muted: #5d6a78;
   --acn-line: #dee4ea;
   --acn-line-soft: #edf1f4;
   --acn-brand: #0e7068;

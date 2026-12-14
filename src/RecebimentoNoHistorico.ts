@@ -9,6 +9,8 @@
 //
 // Regras puras (sem banco): quem grava é `registrarHistorico` (ComprasFluxo.tsx).
 
+import { rotuloDaNf } from './RecebimentoNf';
+
 export type DadosDoRecebimento = {
   /** NF conferida (sem divergência). */
   confere: boolean;
@@ -67,7 +69,7 @@ export function registroDoRecebimento(d: DadosDoRecebimento): RegistroDoHistoric
   const fornecedor = nomeDeFornecedor(d.fornecedor);
   const partes = [
     fornecedor ? `fornecedor ${fornecedor}` : '',
-    String(d.numeroNf || '').trim() ? `NF ${String(d.numeroNf).trim()}` : '',
+    rotuloDaNf(d.numeroNf),
     diaBr(d.dia) ? `chegada em ${diaBr(d.dia)}` : '',
     quantidadeBr(d.quantidade) ? `quantidade ${quantidadeBr(d.quantidade)}` : '',
   ].filter(Boolean).join(', ');

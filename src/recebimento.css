@@ -72,3 +72,42 @@ body.dark .acn-rec-serie-aviso { color: #f3c178; }   /* o âmbar do modo escuro 
   html body .acn-main .acn-rec-card table:not(.acn-tab-cartoes) td { padding-left: 5px !important; padding-right: 5px !important; }
   html body .acn-main .acn-rec-card table:not(.acn-tab-cartoes) thead th:first-child { white-space: normal !important; width: 1%; }
 }
+
+/* 14/12/2026 (pedido do Matheus): no celular cada item da conferência ocupava sete linhas (242 px; um pedido de 30 itens passava de 7.600 px de rolagem).
+   Agora o cartão tem o nome, uma linha de código e unidade e, embaixo, comprado, chegou e a situação lado a lado; a série só aparece no item que a tem. */
+.acn-rec-so-cel { display: none; }
+.acn-rec-semnf { margin-top: 6px; min-height: 28px; font-weight: 500; }
+.acn-rec-semnf input { width: 18px; height: 18px; flex: 0 0 auto; margin: 0; }
+@media (hover: none) and (pointer: coarse) and (max-width: 639.98px) {
+  html body .acn-rec-conf table.acn-tab-cartoes > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) 92px; column-gap: 10px; row-gap: 4px; align-items: end; }
+  html body .acn-rec-conf table.acn-tab-cartoes > tbody > tr > td { padding: 0 !important; min-height: 0; }
+  html body .acn-main .acn-rec-conf table.acn-tab-cartoes > tbody > tr > td { border: 0 !important; }
+  html body .acn-main .acn-rec-conf table.acn-tab-cartoes > tbody > tr > td.acn-rec-c-item { border-bottom: 1px solid var(--acn-line-soft) !important; padding-bottom: 4px !important; }
+  html body .acn-rec-conf table.acn-tab-cartoes > tbody > tr > td.acn-num { padding-bottom: 10px !important; font-size: 16px; }
+  html body .acn-rec-conf table.acn-tab-cartoes > tbody > tr > td::before { position: static; display: block; width: auto; margin-bottom: 2px; }
+  html body .acn-rec-conf table.acn-tab-cartoes > tbody > tr > td.acn-rec-c-item { grid-column: 1 / -1; grid-row: 1; font-weight: 600; }
+  html body .acn-rec-conf table.acn-tab-cartoes > tbody > tr > td.acn-rec-c-item > div { font-weight: 400; font-size: 12px; }
+  html body .acn-rec-conf table.acn-tab-cartoes > tbody > tr > td.acn-rec-c-item::before,
+  html body .acn-rec-conf table.acn-tab-cartoes > tbody > tr > td.acn-rec-c-sit::before { display: none; }
+  html body .acn-rec-conf table.acn-tab-cartoes > tbody > tr > td.acn-rec-c-cod,
+  html body .acn-rec-conf table.acn-tab-cartoes > tbody > tr > td.acn-rec-c-un,
+  html body .acn-rec-conf table.acn-tab-cartoes > tbody > tr > td.acn-rec-c-sem-serie { display: none; }
+  html body .acn-rec-conf .acn-rec-so-cel { display: block; }
+  html body .acn-rec-conf table.acn-tab-cartoes > tbody > tr > td.acn-rec-c-sit { grid-column: 3; justify-self: end; align-self: center; }
+  html body .acn-rec-conf table.acn-tab-cartoes > tbody > tr > td.acn-rec-c-serie { grid-column: 1 / -1; order: 1; }
+  html body .acn-rec-conf .acn-rec-qtd { max-width: none; }
+  /* a linha que não bate: o fundo e a barra vermelha vão no cartão inteiro (por célula ficava em pedaços, e a barra sumia com a coluna Código) */
+  html body .acn-main .acn-rec-conf table.acn-tab-cartoes > tbody > tr.acn-linha-alerta { background: #fdf5f4; box-shadow: inset 3px 0 0 var(--acn-bad); }
+  body.dark .acn-main .acn-rec-conf table.acn-tab-cartoes > tbody > tr.acn-linha-alerta { background: rgba(185, 48, 42, .12) !important; }
+  html body .acn-main .acn-rec-conf table.acn-tab-cartoes > tbody > tr.acn-linha-alerta > td { background: transparent !important; box-shadow: none; }
+}
+
+/* 14/12/2026 (pedido do Matheus): no tablet e na meia tela o quadro das saídas da vistoria passava da largura e a coluna fixa "Ação" cobria a previsão de retorno,
+   que é o que a Logística olha ali. Colunas mais justas, com data e botão em duas linhas; no computador e no celular (cartões) nada muda. */
+@media (min-width: 640px) and (max-width: 1100px) {
+  html body .acn-main .acn-rec-patio table th,
+  html body .acn-main .acn-rec-patio table td { padding-left: 5px !important; padding-right: 5px !important; white-space: normal !important; }
+  html body .acn-main .acn-rec-patio table th { vertical-align: bottom; }
+  html body .acn-main .acn-rec-patio table td strong { white-space: nowrap; }   /* o número da OP ou da OS e a placa não se partem */
+  html body .acn-rec-patio table td .acn-b.acn-b-p:not(#acn) { white-space: normal; height: auto; min-height: 36px; max-width: 112px; line-height: 1.25; text-align: left; }
+}

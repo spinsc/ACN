@@ -78,17 +78,19 @@ export function ConferenciaDeItens({ lista, conferencia, digitado, onDigitar, on
           <tbody>
             {conferencia.linhas.map((l) => (
               <tr key={l.item.indice} className={l.diferenca !== 0 || l.invalido || l.vazio ? 'acn-linha-alerta' : undefined} data-item-conferido={l.item.nome}>
-                <td className="acn-fraco">{l.item.codigo || '—'}</td>
-                <td className="acn-texto-longo">{l.item.nome}{l.item.descricao && <div className="acn-fraco">{l.item.descricao}</div>}</td>
+                {/* 14/12/2026: no celular o cartão do item é compacto (recebimento.css): nome, código e unidade numa linha e as quantidades lado a lado */}
+                <td className="acn-fraco acn-rec-c-cod">{l.item.codigo || '—'}</td>
+                <td className="acn-texto-longo acn-rec-c-item">{l.item.nome}{l.item.descricao && <div className="acn-fraco">{l.item.descricao}</div>}
+                  {(l.item.codigo || l.item.unidade) && <div className="acn-fraco acn-rec-so-cel">{[l.item.codigo ? `Cód. ${l.item.codigo}` : '', l.item.unidade].filter(Boolean).join(' · ')}</div>}</td>
                 <td className="acn-num">{quantidadeBr(comLotes ? comprado(l.item) : l.item.esperado)}</td>
                 {comLotes && <><td className="acn-num">{quantidadeBr(jaChegou(l.item))}</td><td className="acn-num acn-forte">{quantidadeBr(l.item.esperado)}</td></>}
-                <td>{l.item.unidade || <span className="acn-fraco">—</span>}</td>
-                <td>
+                <td className="acn-rec-c-un">{l.item.unidade || <span className="acn-fraco">—</span>}</td>
+                <td className="acn-rec-c-chegou">
                   <input className="acn-input acn-num acn-rec-qtd" inputMode="decimal" aria-label={`Quantidade que chegou de ${l.item.nome}`}
                     value={digitado[l.item.indice] ?? ''} disabled={desligado} onChange={(e) => onDigitar(l.item.indice, e.target.value)} />
                 </td>
                 {algumComSerie && (
-                  <td>{levaSerie(l.item) ? (() => {
+                  <td className={levaSerie(l.item) ? 'acn-rec-c-serie' : 'acn-rec-c-sem-serie'}>{levaSerie(l.item) ? (() => {
                     const aviso = avisoDaContagemDeSeries(seriais?.[l.item.indice] || '', l.vazio || l.invalido ? null : l.recebido);
                     return <>
                       <input className="acn-input acn-rec-serie" value={seriais?.[l.item.indice] || ''} disabled={desligado} placeholder="SN1, SN2…" aria-label={`Números de série de ${l.item.nome}`}
@@ -97,7 +99,7 @@ export function ConferenciaDeItens({ lista, conferencia, digitado, onDigitar, on
                     </>;
                   })() : <span className="acn-fraco">—</span>}</td>
                 )}
-                <td><SituacaoDoItem l={l} /></td>
+                <td className="acn-rec-c-sit"><SituacaoDoItem l={l} /></td>
               </tr>
             ))}
           </tbody>

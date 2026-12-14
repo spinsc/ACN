@@ -48,11 +48,20 @@ async function abrir({ largura = 1500, altura = 900, toque = false, usuario = US
   page.on('console', m => { if (m.type() === 'error') consoleErros.push(m.text()); });
   page.on('pageerror', e => falhasDePagina.push(String(e && e.message || e)));
   await page.setRequestInterception(true);
+  // 14/12/2026: SEM_BANCO=1 = a leitura que o teste não inventou volta vazia, sem ir ao banco (os testes em horário de uso somavam milhares de pedidos ao banco da fábrica).
+  // Só serve para o teste que inventa tudo o que confere; o que depende de dado real continua sem a variável. A gravação é bloqueada do mesmo jeito.
+  const semBanco = !!process.env.SEM_BANCO;
   page.on('request', r => {
     const url = decodeURIComponent(r.url().replace(/\+/g, ' '));
     const metodo = r.method();
     const externo = vaiAoBancoOuParaFora(r.url());   // vai ao banco (em qualquer endereço) ou sai do computador
     const responder = (x) => r.respond({ status: x.status || 200, headers: { ...CORS, ...(x.headers || {}), 'content-type': x.tipo || 'application/json' }, body: x.bruto || JSON.stringify(x.body) });   // `bruto` + `tipo`: para simular um arquivo (foto de um anexo)
+    const seguirParaOBanco = () => {
+      // a pergunta prévia do navegador (OPTIONS) não toca o banco e vai para o servidor: respondida aqui, faltariam cabeçalhos e o envio de arquivo seria barrado
+      if (!semBanco || !externo || metodo === 'OPTIONS' || !/\/(rest|storage)\/v1\//.test(url)) return r.continue(comCracha(r));
+      if (metodo === 'HEAD') return r.respond({ status: 200, headers: { ...CORS, 'content-range': '*/0', 'content-type': 'application/json' }, body: '' });
+      return responder({ body: /pgrst\.object/.test(String(r.headers().accept || '')) ? null : [] });
+    };
     // Fase 5, parte 4 (26/11/2026): as datas do Calendário podem ser simuladas (a leitura é POST e nunca passava pela simulação)
     // L3a (30/11/2026): o mesmo vale para as duas leituras da ata ou do contrato (itens e empenhos de uma ata; o resumo de saldo da lista): são POST, só leem, e os testes as simulam
     // (as tabelas são novas e estão vazias no banco). Sem simulação elas seguem para o banco, como as outras leituras por função, e nunca contam como gravação.
@@ -66,12 +75,12 @@ async function abrir({ largura = 1500, altura = 900, toque = false, usuario = US
     // L5 (01/12/2026): `licitacao_alertas_config_ler` (os dias dos avisos das atas e dos contratos, no cartão do fim da aba Contratos e Atas) também só LÊ; a gravação (`..._gravar`) NÃO está aqui de propósito: é gravação.
     if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/(calendario_eventos|viagem_titulos_da_verba|licitacao_instrumento_detalhe|licitacao_instrumentos_saldos|licitacao_alertas_config_ler|fiscal_entradas_cfops|fiscal_produtos_das_notas|fiscal_custo_das_entradas|fiscal_custo_aplicacoes_do_item|fiscal_item_em_ops_com_nota|compras_conferencia|compras_notas_candidatas|compras_tolerancia_ler|financeiro_titulos_ler|financeiro_alcada_ler|financeiro_previsoes_ler|financeiro_contas_fixas_ler|centro_custo_contas_a_pagar|op_saidas_conjuntas_ler|op_saida_conjunta_candidatas)(\?|$)/.test(url)) {
       const resp = simular(url, r);
-      if (resp && typeof resp.then === 'function') return resp.then(x => (x ? responder(x) : r.continue(comCracha(r))));
+      if (resp && typeof resp.then === 'function') return resp.then(x => (x ? responder(x) : seguirParaOBanco()));
       if (resp) return responder(resp);
     }
     // leituras do banco que só LEEM (funções): passam para o banco real
     if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/(entidades_com_alteracao_nao_vista|viagem_titulos_da_verba|desde_quando_na_etapa|calendario_eventos|inicio_aniversariantes_do_mes|inicio_aniversariantes_cobertura|ponto_meu_rh_id|licitacao_instrumento_detalhe|licitacao_instrumentos_saldos|licitacao_alertas_config_ler|fiscal_entradas_cfops|fiscal_produtos_das_notas|fiscal_custo_das_entradas|fiscal_custo_aplicacoes_do_item|fiscal_item_em_ops_com_nota|compras_conferencia|compras_notas_candidatas|compras_tolerancia_ler|financeiro_titulos_ler|financeiro_alcada_ler|financeiro_previsoes_ler|financeiro_contas_fixas_ler|centro_custo_contas_a_pagar|op_saidas_conjuntas_ler|op_saida_conjunta_candidatas)/.test(url)) {
-      return r.continue(comCracha(r));
+      return seguirParaOBanco();
     }
     if (externo && !['GET', 'HEAD', 'OPTIONS'].includes(metodo)) {
       gravacoes.push({ metodo, url, corpo: r.postData() });
@@ -86,10 +95,10 @@ async function abrir({ largura = 1500, altura = 900, toque = false, usuario = US
     }
     if (metodo === 'GET' && externo) {
       const resp = simular(url, r);
-      if (resp && typeof resp.then === 'function') return resp.then(x => (x ? responder(x) : r.continue(comCracha(r))));
+      if (resp && typeof resp.then === 'function') return resp.then(x => (x ? responder(x) : seguirParaOBanco()));
       if (resp) return responder(resp);
     }
-    return r.continue(comCracha(r));
+    return seguirParaOBanco();
   });
   return { browser, page, gravacoes, alertas, consoleErros, falhasDePagina, sessao };
 }
