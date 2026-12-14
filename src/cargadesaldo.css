@@ -9,5 +9,11 @@ html body .modal-box.acn-modal-cadastro.acn-carga-jan { width: min(980px, 96vw);
 html body .acn-carga-jan table.acn-tabela td.acn-carga-ruim, html body .acn-carga-jan table.acn-tabela td.acn-carga-ruim * { color: var(--acn-bad) !important; }
 .acn-carga-resultado { white-space: pre-line; }
 .acn-carga-rodape { flex-wrap: wrap; }
+/* lista de contagem (5.4) */
+html body .modal-box.acn-modal-cadastro.acn-carga-jan.acn-contagem-jan { width: min(640px, 96vw); max-width: 640px; }
+.acn-contagem-filtros { display: flex; flex-wrap: wrap; gap: 12px; }
+.acn-contagem-filtros label { flex: 1 1 200px; display: grid; gap: 4px; margin: 0; }
+.acn-contagem-local { text-transform: uppercase; }
+.acn-contagem-local::placeholder { text-transform: none; }
 /* as tabelas não encolhem dentro da coluna da janela */
 .acn-carga-jan .acn-rolagem { flex-shrink: 0; }

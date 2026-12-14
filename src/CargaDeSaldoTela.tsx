@@ -5,7 +5,7 @@ import { mdiDownload, mdiMagnify, mdiCheck } from '@mdi/js';
 import { Botao, BotaoFechar, Faixa } from './Interface';
 import { confirmar } from './Feedback';
 import { baixarPlanilha } from './ExportarPlanilha';
-import { ordenarPorLocal } from './LocalDeEstoque';
+import { COLUNAS_DA_CONTAGEM, emOrdemDeContagem, linhasDaPlanilhaDeContagem } from './ListaDeContagem';
 import { celulasDoTexto, conferir, lerLinhas, resumoDaConferencia, textoDoResultado, type Conferencia, type LinhaGravada } from './CargaDeSaldo';
 import { gravarCarga, lerItensDaCarga } from './CargaDeSaldoDados';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -15,7 +15,7 @@ const LINHAS_A_VISTA = 200;
 const numero = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 const comSinal = (n: number) => (n > 0 ? '+' : '') + numero(n);
 
-export type ItemDoModelo = { codigo?: string | null; nome?: string | null; unidade?: string | null; local_estoque?: string | null };
+import type { ItemDaContagem } from './ListaDeContagem';
 
 async function celulasDoArquivo(arquivo: File): Promise<unknown[][]> {
   const nome = arquivo.name.toLowerCase();
@@ -32,7 +32,7 @@ async function celulasDoArquivo(arquivo: File): Promise<unknown[][]> {
 }
 
 export function ModalCargaDeSaldo({ currentUser, controlados, onClose, onFeito }: {
-  currentUser?: UsuarioLogado | null; controlados: ItemDoModelo[]; onClose: () => void; onFeito: () => void;
+  currentUser?: UsuarioLogado | null; controlados: ItemDaContagem[]; onClose: () => void; onFeito: () => void;
 }) {
   const [texto, setTexto] = useState('');
   const [conferencia, setConferencia] = useState<Conferencia | null>(null);
@@ -54,11 +54,7 @@ export function ModalCargaDeSaldo({ currentUser, controlados, onClose, onFeito }
     setOcupado(false);
   };
 
-  const baixarModelo = () => baixarPlanilha('Contagem do estoque', [{
-    nome: 'Contagem',
-    colunas: [{ rotulo: 'Código', largura: 12 }, { rotulo: 'Item', largura: 60 }, { rotulo: 'Unidade', largura: 10 }, { rotulo: 'Local', largura: 14 }, { rotulo: 'Quantidade contada', largura: 20 }],
-    linhas: ordenarPorLocal(controlados, i => i.local_estoque).map(i => [i.codigo || '', i.nome || '', i.unidade || 'UN', i.local_estoque || '', '']),
-  }]);
+  const baixarModelo = () => baixarPlanilha('Contagem do estoque', [{ nome: 'Contagem', colunas: COLUNAS_DA_CONTAGEM, linhas: linhasDaPlanilhaDeContagem(emOrdemDeContagem(controlados)) }]);
 
   /** A conferência (ou o que foi gravado) em planilha, para corrigir as linhas com problema e guardar o registro da contagem. */
   const baixarConferencia = () => {

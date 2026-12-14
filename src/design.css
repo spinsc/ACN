@@ -5232,7 +5232,6 @@ html body table td.acn-est-mr-td-saldo:not(#acn) { color: #64748b; white-space: 
 .acn-est-pe-cat-sel { padding: 2px 4px; border-radius: 4px; border-top-color: #cbd5e1; border-right-color: #cbd5e1; border-bottom-color: #cbd5e1; border-left-color: #cbd5e1; font-size: 12px; max-width: 150px; }
 html body table td.acn-est-pe-cod:not(#acn) { font-weight: 700; white-space: nowrap; }
 .acn-est-pe-contagem-nota { margin-bottom: 8px; color: #64748b; font-size: 12px; line-height: 1.45; }
-.acn-est-pe-diferenca { color: #b45309; font-size: 12px; line-height: 1.45; }
 html body table td.acn-est-pe-disp:not(#acn) { color: #0f766e; font-weight: 700; white-space: nowrap; }
 .acn-est-pe-extrato { margin-top: 10px; padding-top: 8px; border-top-width: 1px; border-top-style: solid; border-top-color: #e2e8f0; }
 html body table.acn-est-pe-extrato-tab:not(#acn) { margin-top: 6px; }

@@ -23,6 +23,7 @@ import { confirmarRemocao } from './Feedback';
 import { bancoAlmoxarifado as supabase } from './banco';
 import { CelulaDoLocal } from './LocalDeEstoqueTela';   // 14/12/2026
 import { ModalCargaDeSaldo } from './CargaDeSaldoTela';   // 14/12/2026
+import { ModalListaDeContagem } from './ListaDeContagemTela';   // 14/12/2026
 import { ehAdminOuGerente } from './utils/permissoes';
 import { combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { lerValorDigitado } from './LerValor';
@@ -2086,6 +2087,7 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
   const [achados, setAchados] = useState<ItemCadastro[]>([]);
   const [retirando, setRetirando] = useState(false);
   const [carregandoPlanilha, setCarregandoPlanilha] = useState(false);
+  const [listandoContagem, setListandoContagem] = useState(false);
   const [varrendo, setVarrendo] = useState(false);
   const [definindo, setDefinindo] = useState<ItemCadastro | null>(null);   // item ajustando mínimo/ideal
   const [formLimites, setFormLimites] = useState({ minimo: '', ideal: '' });
@@ -2207,7 +2209,14 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
 
   const gravarContagem = async () => {
     if (valorContagem === '' || !Number.isFinite(Number(valorContagem)) || Number(valorContagem) < 0) { alert('Informe a quantidade contada.'); return; }
+    // Contagem cega (Almoxarifado 5.4, 14/12/2026): a janela não mostra o saldo. Só depois de digitar o sistema compara, com o saldo de AGORA, e manda conferir de novo se diferir.
     setSalvando(true);
+    const { data: atual, error: erroSaldo } = await supabase.from('cadastro_itens').select('estoque_atual,unidade').eq('id', contando!.id).single();
+    if (erroSaldo || !atual) { setSalvando(false); alert('Não foi possível conferir o saldo agora, então a contagem não foi gravada. Tente de novo.'); return; }
+    const diferenca = Math.round((Number(valorContagem) - Number(atual.estoque_atual || 0)) * 1000) / 1000;
+    if (diferenca !== 0 && !await confirmar(
+      'O sistema tinha ' + fmtQtd(atual.estoque_atual) + ' ' + (atual.unidade || 'UN') + ' e você contou ' + fmtQtd(valorContagem) + ' (diferença de ' + (diferenca > 0 ? '+' : '') + fmtQtd(diferenca) + ').\n\n' +
+      'Conte de novo para ter certeza. Gravar ' + fmtQtd(valorContagem) + ' como saldo?')) { setSalvando(false); return; }
     const r = await movimentarEstoque({
       itemId: contando!.id, tipo: 'contagem', quantidade: valorContagem,
       motivo: MOTIVO.CONTAGEM, observacoes: obsContagem.trim() || null, currentUser,
@@ -2269,6 +2278,12 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
             <Botao className="acn-est-b acn-est-pe-categorias" onClick={e => { e.stopPropagation(); setGerindoCats(true); }}
               title="Criar, renomear, ordenar e apagar as categorias do estoque">
               🗂️ Categorias
+            </Botao>
+          )}
+          {pode && (
+            <Botao className="acn-est-b acn-est-pe-categorias" onClick={e => { e.stopPropagation(); setListandoContagem(true); }}
+              title="Imprimir ou baixar a lista para contar a prateleira, sem o saldo do sistema">
+              🖨️ Lista de contagem
             </Botao>
           )}
           {pode && (
@@ -2425,7 +2440,7 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
                       <td className="acn-est-pe-td-dir">
                         {pode && (
                           <div className="acn-est-pe-acoes-linha">
-                            <Botao className="acn-est-b acn-est-pe-contar" onClick={() => { setContando(i); setValorContagem(String(i.estoque_atual ?? '')); setObsContagem(''); }}>
+                            <Botao className="acn-est-b acn-est-pe-contar" onClick={() => { setContando(i); setValorContagem(''); setObsContagem(''); }}>
                               Contar
                             </Botao>
                             <MenuAcoes itens={[
@@ -2488,6 +2503,9 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
         )}
       </div>
 
+      {listandoContagem && (
+        <ModalListaDeContagem controlados={itens} grupos={categorias} onClose={() => setListandoContagem(false)} />
+      )}
       {carregandoPlanilha && (
         <ModalCargaDeSaldo currentUser={currentUser} controlados={itens} onClose={() => setCarregandoPlanilha(false)} onFeito={recarregar} />
       )}
@@ -2549,12 +2567,7 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
             <input type="number" min={0} step="any" autoFocus className="acn-input acn-est-pe-obs-campo"
               value={valorContagem} onChange={e => setValorContagem(e.target.value)} />
             <div className="acn-est-pe-contagem-nota">
-              Sistema diz {fmtQtd(contando.estoque_atual)} {contando.unidade || 'UN'}
-              {valorContagem !== '' && Number(valorContagem) !== Number(contando.estoque_atual || 0) && (
-                <b className="acn-est-pe-diferenca">
-                  {' '}· diferença de {fmtQtd(Number(valorContagem) - Number(contando.estoque_atual || 0))}
-                </b>
-              )}
+              Em {contando.unidade || 'UN'}. Se a contagem não bater com o sistema, a tela avisa antes de gravar.
             </div>
             <label className="acn-label">Observação</label>
             <input className="acn-input acn-est-pe-obs" value={obsContagem}
