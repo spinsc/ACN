@@ -86,6 +86,15 @@ async function tentar<D>(p: PromiseLike<{ data: D | null; error: unknown }>, fal
   }
 }
 
+// ── AS COLUNAS DE CADA LEITURA ───────────────────────────────────────────────
+// As MESMAS para o dossiê de uma OP (aqui) e para o do lote (OpVinculosLote.ts, uma leitura por tabela para todas as unidades): os dois não podem se afastar.
+export const COLUNAS_CRM = 'id,titulo,numero_pv,responsavel_nome,orgao,valor_registrado,estagio_id,licitacao_processo_id';
+export const COLUNAS_PEDIDO_LICITACAO = 'id,licitacao_id,item_id,quantidade,data_pedido,prazo_entrega,documento,opl,opl_id';
+// 04/11/2026: a visão básica (a tabela cheia fica vazia sem a aba Licitações/CRM, onda 3c) tem
+// `numero` e `objeto_principal`; `numero_processo` e `objeto` não existem e a consulta falhava calada
+export const COLUNAS_LICITACAO = 'id,numero,nome_projeto,orgao,objeto_principal,status,operador,analista_nome';
+export const COLUNAS_FORMACAO = 'id,nome,versao,status,vencedora,criado_em,criado_por';
+
 // ── ORIGEM DA VENDA ──────────────────────────────────────────────────────────
 // De onde a OP veio: card do CRM, empenho de licitação, ou nenhum dos dois
 // (OP digitada à mão). Junto vem a formação de preços do processo, que é onde
@@ -94,11 +103,11 @@ export async function origemDaOp(op: Opl, falhas?: string[]) {
   const [crm, pedidos] = await Promise.all([
     op?.crm_oportunidade_id
       ? tentar(supabase.from('crm_oportunidades_basico')
-          .select('id,titulo,numero_pv,responsavel_nome,orgao,valor_registrado,estagio_id,licitacao_processo_id')
+          .select(COLUNAS_CRM)
           .eq('id', op.crm_oportunidade_id).maybeSingle(), falhas, 'card do CRM')
       : Promise.resolve([] as Livre[]),
     tentar(supabase.from('licitacao_pedidos')
-      .select('id,licitacao_id,item_id,quantidade,data_pedido,prazo_entrega,documento,opl,opl_id')
+      .select(COLUNAS_PEDIDO_LICITACAO)
       .or(`opl_id.eq.${op.id},opl.eq.${txt(op.opl)}`), falhas, 'pedido da licitação'),
   ]);
   const oportunidade: Record<string, any> | null = crm[0] || null;
@@ -107,9 +116,7 @@ export async function origemDaOp(op: Opl, falhas?: string[]) {
 
   const [licitacoes, vinculosFormacao] = await Promise.all([
     licitacaoId
-      // 04/11/2026: a visão básica (a tabela cheia fica vazia sem a aba Licitações/CRM, onda 3c) tem
-      // `numero` e `objeto_principal`; `numero_processo` e `objeto` não existem e a consulta falhava calada
-      ? tentar(supabase.from('licitacoes_basico').select('id,numero,nome_projeto,orgao,objeto_principal,status,operador,analista_nome')
+      ? tentar(supabase.from('licitacoes_basico').select(COLUNAS_LICITACAO)
           .eq('id', licitacaoId).maybeSingle(), falhas, 'licitação')
       : Promise.resolve([] as Livre[]),
     // a formação de preços se liga ao PROCESSO (card do CRM ou licitação), não à OP
@@ -122,13 +129,18 @@ export async function origemDaOp(op: Opl, falhas?: string[]) {
   const idsFormacao = vinculosFormacao.map((v: Livre) => v.cotacao_id).filter(Boolean);
   const formacoes = idsFormacao.length
     ? await tentar(supabase.from('cotacoes_precos')
-        .select('id,nome,versao,status,vencedora,criado_em,criado_por').in('id', idsFormacao), falhas, 'formação de preços')
+        .select(COLUNAS_FORMACAO).in('id', idsFormacao), falhas, 'formação de preços')
     : [];
 
+  return montarOrigem(oportunidade, pedido, licitacoes[0] || null, formacoes);
+}
+
+/** A origem da venda a partir do que foi lido (pura: serve ao dossiê de uma OP e ao do lote). */
+export function montarOrigem<O, P, L, F extends Livre>(oportunidade: O, pedido: P, licitacao: L, formacoes: F[]) {
   return {
     oportunidade,
     pedido,
-    licitacao: licitacoes[0] || null,
+    licitacao,
     // a oficial primeiro; é a que valeu na proposta
     formacoes: [...formacoes].sort((a: Livre, b: Livre) =>
       Number(!!b.vencedora) - Number(!!a.vencedora) || (b.versao || 1) - (a.versao || 1)),
@@ -149,6 +161,7 @@ const comValorDoFrete = async (lista: Promise<Livre[]>, falhas?: string[]) => {
   if (r.erro) falhas?.push('valor dos fretes');
   return r.fretes;
 };
+// consulta, filtro ou tabela nova aqui (e em `origemDaOp`, `linhaDoTempo`, `acompanhamentos`) se repete em OpVinculosLote.ts
 export async function vinculosDaOp(op: Opl, falhas?: string[]): Promise<ItemVinculo[]> {
   const id = op?.id;
   const num = txt(op?.opl);
@@ -184,6 +197,21 @@ export async function vinculosDaOp(op: Opl, falhas?: string[]): Promise<ItemVinc
     ? await tentar(supabase.from('engenharia_horas_tarefas').select('*').is('opl_id', null).ilike('titulo', `%${num}%`), falhas, 'tarefas da Engenharia')
     : [];
 
+  return montarVinculos({
+    setoriais, setoriaisTexto, avulsasDiretas, avulsasLista, compras, comprasTexto, fretes, cqs, devs, tarefas, tarefasPorMencao, ajustes, anexos, agendas,
+  });
+}
+
+/** As linhas de cada tabela que pertencem a UMA OP (lidas uma a uma em `vinculosDaOp`, ou todas de uma vez pelo lote em OpVinculosLote.ts). */
+export type LinhasDaOp = {
+  setoriais: Livre[]; setoriaisTexto: Livre[]; avulsasDiretas: Livre[]; avulsasLista: Livre[]; compras: Livre[]; comprasTexto: Livre[];
+  fretes: Livre[]; cqs: Livre[]; devs: Livre[]; tarefas: Livre[]; tarefasPorMencao: Livre[]; ajustes: Livre[]; anexos: Livre[]; agendas: Livre[];
+};
+
+/** A lista de vínculos a partir das linhas lidas (pura: não lê nada do banco). */
+export function montarVinculos({
+  setoriais, setoriaisTexto, avulsasDiretas, avulsasLista, compras, comprasTexto, fretes, cqs, devs, tarefas, tarefasPorMencao, ajustes, anexos, agendas,
+}: LinhasDaOp): ItemVinculo[] {
   const out: ItemVinculo[] = [];
   const jaTem = new Set<string>();
   const push = (v: ItemVinculo) => {
@@ -384,8 +412,16 @@ export async function carregarDossie(opOuId: unknown) {
       .ilike('opl', `${txt(op.opl).replace(/\/\d+$/, '')}/%`).order('opl'), falhas, 'demais unidades do lote'),
   ]);
 
+  return montarDossie(op, { origem, vinculos, logs, acompanhamentos: acomps, irmas, falhas });
+}
+
+/** O dossiê a partir das partes já lidas (pura: serve ao dossiê de uma OP e ao do lote). */
+export function montarDossie<Op extends Opl, O, G, A, I extends { opl?: unknown }>(op: Op, partes: {
+  origem: O; vinculos: ItemVinculo[]; logs: G[]; acompanhamentos: A[]; irmas: I[]; falhas: string[];
+}) {
+  const { origem, vinculos, logs, acompanhamentos, irmas, falhas } = partes;
   return {
-    op, origem, vinculos, logs, acompanhamentos: acomps,
+    op, origem, vinculos, logs, acompanhamentos,
     falhas: [...new Set(falhas)],
     irmas: irmas.filter((x) => !igual(x.opl, op.opl)),
     pendencias: pendenciasEmAberto(vinculos),

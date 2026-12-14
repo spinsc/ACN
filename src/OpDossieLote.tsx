@@ -11,7 +11,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
 import { bancoOp as supabase } from './banco';
-import { carregarDossie, pendenciasEmAberto } from './OpVinculos';
+import { pendenciasEmAberto, type Dossie as DossieLido } from './OpVinculos';
+import { carregarDossiesDoLote } from './OpVinculosLote';
 import { etapaDaOp, desdeQuandoNaEtapa, diasDesde, textoDias } from './EtapasOp';
 import { fluxoLabel, fluxoEfetivo } from './FluxoEntrega';
 import { fluxoDaOp, ehUnidadeDeEnvio, resumoDosFluxosDoLote } from './FluxoMisto';
@@ -25,7 +26,7 @@ import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
 
 /** O dossiê de UMA OP, como `carregarDossie` o devolve (sem o `null` de OP que não existe). */
-type Dossie = NonNullable<Awaited<ReturnType<typeof carregarDossie>>>;
+type Dossie = NonNullable<DossieLido>;
 /** O lote lido: o número base e o dossiê de cada unidade. */
 type LoteLido = { base: string; dossies: Dossie[] };
 type FalhaDoLote = { rotulo: string; unidades: string[] };
@@ -46,8 +47,8 @@ const TITULO_GRUPO: Record<string, string> = {
 };
 const ORDEM_GRUPOS = ['demanda', 'compra', 'engenharia', 'ajuste', 'qualidade', 'frete', 'agendamento', 'anexo'];
 
-/** Lê todas as OPs do lote e o dossiê de cada uma (de 4 em 4, para não afogar o banco). `aoProgresso(feitas, total)` avisa a tela. */
-export async function carregarLote(base: unknown, aoProgresso: (feitas: number, total: number) => void = () => {}): Promise<LoteLido> {
+/** Lê todas as OPs do lote e o dossiê de cada uma, com UMA leitura por tabela para o lote inteiro (14/12/2026; antes era um dossiê por unidade e um lote grande disparava milhares de pedidos). `aoContar(total)` avisa a tela de quantas são. */
+export async function carregarLote(base: unknown, aoContar: (total: number) => void = () => {}): Promise<LoteLido> {
   const b = baseDoLote(base);
   // o próprio número do lote (OP sem sufixo) também entra, caso exista
   const [sufixadas, avulsa] = await Promise.all([
@@ -58,12 +59,8 @@ export async function carregarLote(base: unknown, aoProgresso: (feitas: number, 
   // 12e77 (25/11/2026): a frase do erro vem em português (antes ia o texto técnico do banco)
   if (erroLeitura) throw new Error('Não foi possível ler as OPs do lote. ' + explicarErroDoBanco(erroLeitura));
   const lista = [...(avulsa.data || []), ...(sufixadas.data || [])].filter(o => baseDoLote(o.opl) === b);
-  const dossies: Dossie[] = [];
-  for (let i = 0; i < lista.length; i += 4) {
-    const bloco = await Promise.all(lista.slice(i, i + 4).map(o => carregarDossie(o)));
-    dossies.push(...(bloco.filter(Boolean) as Dossie[]));
-    aoProgresso(Math.min(i + 4, lista.length), lista.length);
-  }
+  aoContar(lista.length);
+  const dossies = (await carregarDossiesDoLote(b, lista, sufixadas.data || [])) as Dossie[];
   return { base: b, dossies };
 }
 
@@ -248,7 +245,7 @@ const Secao = ({ titulo, tom = undefined, children }: { titulo: React.ReactNode;
 export function DossieLote({ base, onVoltar = null, semTitulo = false }: { base?: string; onVoltar?: (() => void) | null; semTitulo?: boolean }) {
   const [dados, setDados] = useState<LoteLido | null>(null);
   const [erro, setErro] = useState('');
-  const [progresso, setProgresso] = useState({ feitas: 0, total: 0 });
+  const [total, setTotal] = useState(0);
   const [comHistorico, setComHistorico] = useState(true);
   const [gerando, setGerando] = useState(false);
   const [tentativa, setTentativa] = useState(0);   // 12e77: "Tentar de novo" refaz a leitura do lote inteiro
@@ -257,8 +254,8 @@ export function DossieLote({ base, onVoltar = null, semTitulo = false }: { base?
 
   useEffect(() => {
     let vivo = true;
-    setDados(null); setErro(''); setProgresso({ feitas: 0, total: 0 });
-    carregarLote(base, (feitas, total) => { if (vivo) setProgresso({ feitas, total }); })
+    setDados(null); setErro(''); setTotal(0);
+    carregarLote(base, n => { if (vivo) setTotal(n); })
       .then(d => { if (vivo) setDados(d); })
       .catch(e => { if (vivo) setErro(e?.message || String(e)); });
     return () => { vivo = false; };
@@ -277,7 +274,7 @@ export function DossieLote({ base, onVoltar = null, semTitulo = false }: { base?
 
   const tentarDeNovo = <Botao pequeno onClick={() => setTentativa(t => t + 1)}>Tentar de novo</Botao>;
   if (erro) return <div className="acn-dlote-estado"><Faixa tom="erro" acao={tentarDeNovo}>{erro}</Faixa></div>;
-  if (!dados) return <div className="acn-dlote-estado">Montando o dossiê do lote{progresso.total ? ` — ${progresso.feitas} de ${progresso.total} OPs lidas` : ''}...</div>;
+  if (!dados) return <div className="acn-dlote-estado">Montando o dossiê do lote{total ? ` — ${total} OPs` : ''}...</div>;
   if (!dados.dossies.length) return <div className="acn-dlote-estado">Nenhuma OP encontrada para o lote {base}.</div>;
 
   const r = resumirLote(dados);
