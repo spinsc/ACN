@@ -70,6 +70,13 @@ const clicarNaLinha = (page, opl, texto) => page.evaluate((o, t) => {
   if (!b || b.disabled) return false;
   b.click(); return true;
 }, opl, texto);
+// Onda 1 (14/12/2026): 'Falta material' e 'Liberar com pendência' moram no menu ⋯ da linha
+const noMenuDaLinha = async (page, opl, texto) => {
+  const abriu = await page.evaluate((o) => { const tr = [...document.querySelectorAll('tr')].find(x => x.innerText.includes(o)); const b = tr && tr.querySelector('button[aria-label^="Mais ações"]'); if (!b) return false; b.click(); return true; }, opl);
+  if (!abriu) return false;
+  await espera(300);
+  return page.evaluate((t) => { const b = [...document.querySelectorAll('.acn-menu-item')].find(x => x.innerText.trim().toUpperCase().includes(t.toUpperCase())); if (!b || b.disabled) return false; b.click(); return true; }, texto);
+};
 const clicarEm = (page, dentro, texto) => page.evaluate((d, t) => {
   const b = [...document.querySelectorAll(d + ' button')].find(x => x.innerText.trim().toUpperCase().includes(t.toUpperCase()));
   if (!b || b.disabled) return false;
@@ -96,7 +103,7 @@ async function faltaEPendencia() {
   const t = await abrirAlmox([OP_FALTA]);
   const { page, gravacoes, browser } = t;
   try {
-    confere('a OP inventada está na fila', await clicarNaLinha(page, OP_FALTA.opl, 'FALTA MATERIAL'));
+    confere('a OP inventada está na fila', await noMenuDaLinha(page, OP_FALTA.opl, 'Falta material'));
     await page.waitForSelector('#alm-falta', { timeout: 15000 });
     gravacoes.length = 0;
     await clicarEm(page, '.modal-box', 'CONFIRMAR FALTA'); await espera(800);
@@ -114,7 +121,7 @@ async function faltaEPendencia() {
 
     // a OP mudou: o banco responde "ok, 0 linhas"
     estado.patchVazio = true; gravacoes.length = 0;
-    await clicarNaLinha(page, OP_FALTA.opl, 'LIBERAR C/ PENDENCIA');
+    await noMenuDaLinha(page, OP_FALTA.opl, 'Liberar com pendência');
     await page.waitForSelector('#alm-pend', { timeout: 15000 });
     await page.type('#alm-pend', 'Falta parafuso M10');
     await clicarEm(page, '.modal-box', 'LIBERAR COM PENDENCIA'); await espera(2500);

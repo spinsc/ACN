@@ -8,15 +8,21 @@
 
 **Quem faz:** o Telecom.
 
+**Como a fila se organiza:** por **prazo de entrega**, a vencida primeiro; o botão **Mais antigas na fila** mostra quem espera há mais tempo. Cada linha diz o **prazo** (vermelho quando venceu ou vence hoje, âmbar quando faltam até 3 dias), **há quantos dias** a OP está na fila e o cliente; situação, observação e responsável aparecem só quando preenchidos. Os botões **Todas**, **Posso fechar agora**, **Esperando material**, **Com falta**, **Envio** e **Adaptação** filtram a lista. A OP **pausada** vai para o fim.
+
+> **Dica:** quando chega uma OP nova, a lista **não se mexe sozinha**: aparece o aviso de OP nova com o botão **Atualizar a lista**. Quando o botão da linha está desligado, o **motivo aparece escrito embaixo dele**.
+
 **Passo a passo (OP de rádio com veículo ou em adaptação):**
 
 1. Na aba **Separação e envio**, ache a OP e clique em **KITING 100%**.
 2. Na janela, confira cada item da lista e preencha o **número de série** de pelo menos um item (ou em **Outros números de série**).
 3. Confirme.
 
+**Leitor de código de barras:** com o cursor num campo de série, cada leitura já passa para o **campo seguinte**. Série repetida aparece em vermelho na hora. Na janela de embalar o mesmo vale para as séries e para o peso e as medidas.
+
 **O que acontece:** o kit fecha e a OP segue para o PCP liberar a produção. **O Telecom não tem estoque por enquanto:** nada é conferido nem dá baixa na prateleira.
 
-**Quando falta material:** use **FALTA MATERIAL** ou **LIBERAR C/ PENDENCIA**, como no Almoxarifado; nas duas a **descrição é obrigatória**. **DEVOLVER** manda a OP de volta ao PCP.
+**Quando falta material:** no menu **⋯** da linha, use **Falta material** ou **Liberar com pendência**, como no Almoxarifado; nas duas a **descrição é obrigatória**. **Devolver** (no mesmo menu) manda a OP de volta ao PCP, e **Ver detalhes** abre a OP.
 
 **Quando a pendência chega:** o PCP clica em **Pendência sanada** e isso só avisa o setor: a OP ganha o selo vermelho **PCP: feche o kit**, e o kit só fecha quando o setor conferir. Se a OP já saiu da fila (está na instalação ou adiante), ela aparece no alto da tela, no quadro **Pendência sanada pelo PCP: fechar o kit**; ao conferir, a OP continua na etapa em que está.
 
@@ -35,7 +41,7 @@
 
 ### Kit em lote
 
-Quando uma venda tem várias unidades (OP /01, /02…), o **Kiting 100% em lote** fecha o kit de todas de uma vez. Cole os seriais do Excel, **um por linha, na ordem das unidades**. O lote também vale para a **OP mista**: cada setor fecha a **sua parte** de cada unidade (o Almoxarifado fecha a dele sem precisar de serial; o serial é do rádio, do Telecom).
+Quando uma venda tem várias unidades (OP /01, /02…), o **Kiting 100% em lote** fecha o kit de todas de uma vez. Cole os seriais do Excel, **um por linha, na ordem das unidades**. As ações de falta e de pendência do lote ficam no menu **⋯** da linha do lote. O lote também vale para a **OP mista**: cada setor fecha a **sua parte** de cada unidade (o Almoxarifado fecha a dele sem precisar de serial; o serial é do rádio, do Telecom).
 
 ### OP pausada pelo Comercial
 

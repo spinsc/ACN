@@ -300,6 +300,10 @@
     "mudancas": [
       {
         "data": "2026-12-14",
+        "texto": "A fila de Separação e envio passou a vir por prazo de entrega, com filtros, há quantos dias a OP espera e o cliente na linha. Cada linha tem um botão principal; Falta material, Liberar com pendência, Devolver e Ver detalhes ficam no menu de três pontos. OP nova é avisada sem mexer na lista, e o leitor de código de barras passa sozinho para a série seguinte."
+      },
+      {
+        "data": "2026-12-14",
         "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova."
       },
       {

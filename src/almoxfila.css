@@ -1,0 +1,11 @@
+/* A fila do Almoxarifado por prazo (Onda 1 do plano do Almoxarifado, 14/12/2026). */
+.acn-alm-filtros { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 8px 12px 0; }
+.acn-alm-prazo { white-space: nowrap; }
+.acn-alm-cliente { font-size: 12px; color: var(--acn-muted); }
+.acn-alm-acao { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.acn-alm-porque { margin-top: 4px; max-width: 340px; font-size: 12px; line-height: 1.35; color: var(--acn-bad); white-space: normal; overflow-wrap: anywhere; }
+.acn-serial-repetido { display: block; font-size: 12px; font-weight: 600; color: var(--acn-bad); }
+/* no cartão do celular as ações ficam à esquerda: à direita o menu ⋯ caía embaixo dos botões flutuantes (📌 e 💬) */
+@media (hover: none) and (pointer: coarse) and (max-width: 639.98px) {
+  html body table.acn-tab-cartoes > tbody > tr > td.acn-cel-acoes.acn-alm-celula-acoes { justify-content: flex-start; }
+}

@@ -12,9 +12,11 @@
 //      somada, desde 06/11/2026 — ver ItensAgrupados.ts). Diferença exige
 //      observação e o kit sai "com pendência".
 // ─────────────────────────────────────────────────────────────────────────────
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { confirmar, confirmarRemocao, mostrarAviso } from './Feedback';
 import { lerMarcasDeSerial, gravarMarcaDeSerial } from './SerialDosItens';
+import { aoEnterNoCampo, focarPrimeiroSerial } from './LeitorDeSerial';   // Onda 1, 14/12/2026
+import { seriaisRepetidos, estaRepetido } from './AlmoxFila';
 import { imprimirListaDeSeparacao } from './ListaDeSeparacao';
 import { useLocaisDosItens } from './LocalDeEstoqueDados';   // 14/12/2026: endereço de prateleira
 import { SeloDoLocal } from './LocalDeEstoqueTela';
@@ -579,6 +581,10 @@ export const situacaoDaLinha = (l: Livre, saldos: Livre = {}) => {
 export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = false, comSerial = false, opl = null, setor = 'Almoxarifado', onContar }: { linhas: Livre[]; onChange: (v: Livre[]) => void; saldos?: Livre; semEstoque?: boolean; comSerial?: boolean; opl?: Opl | null; setor?: string; onContar?: (linha: Livre) => void }) {
   // onde cada item fica na prateleira (só no Almoxarifado: o setor sem estoque não usa). Leitura antes do retorno abaixo: gancho não pode ficar depois dele
   const { locais, erro: erroLocais } = useLocaisDosItens((linhas || []).map(l => l.item_id as string | null | undefined), !semEstoque);
+  // Onda 1, item 1.8: o leitor repete fácil a mesma peça (aviso na hora), e o cursor já começa no primeiro serial (os ganchos ficam antes do retorno abaixo)
+  const repetidos = seriaisRepetidos(comSerial ? (linhas || []).flatMap(l => listaDeSeriais(l.seriais)) : []);
+  const raizDoKit = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (comSerial) focarPrimeiroSerial(raizDoKit.current); }, [!!linhas?.length]);
   if (!linhas?.length) return null;
   const set = (i: number, patch: Livre) => onChange(linhas.map((l, j) => j === i ? { ...l, ...patch } : l));
   const div = divergencias(linhas).length;
@@ -589,7 +595,7 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
     return situacaoDaLinha(l, saldos).semSaldo ? l : { ...l, separado: num(l.planejado) };
   }));
   return (
-    <div className={'acn-quadro acn-opit-quadro ' + (tudo ? 'tom-ok' : 'pendente')}>
+    <div ref={raizDoKit} className={'acn-quadro acn-opit-quadro ' + (tudo ? 'tom-ok' : 'pendente')}>
       <div className="acn-opit-cab entre">
         <div className={'acn-opit-tit ' + (tudo ? 'ok' : 'atencao')}>
           <Icone path={mdiPackageVariantClosed} size={15} />Separação — {prontas} de {linhas.length} {tudo ? 'itens separados' : 'itens separados, faltam ' + (linhas.length - prontas)}
@@ -652,6 +658,7 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
                   <td className="acn-opit-ser" data-rot="Serial(is)">
                     <input className="acn-input acn-alm-mono acn-opit-serial" value={l.seriais || ''} aria-label={`Serial de ${l.nome}`}
                       placeholder={num(l.planejado) > 1 ? 'ex.: SN1, SN2' : 'nº de série, se tiver'}
+                      data-enter="serial" onKeyDown={aoEnterNoCampo}
                       onChange={e => set(i, { seriais: e.target.value })}
                       onPaste={e => {
                         // colar uma coluna do Excel (um serial por linha) vira "SN1, SN2, SN3" na mesma caixa
@@ -666,6 +673,7 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
                         {listaDeSeriais(l.seriais).length}{ehUnidadeContada(l.unidade) ? ` de ${fmtQ(l.planejado)}` : ''} serial(is)
                       </span>
                     )}
+                    {listaDeSeriais(l.seriais).some(s => estaRepetido(s, repetidos)) && <span className="acn-serial-repetido">serial repetido: {[...new Set(listaDeSeriais(l.seriais).filter(s => estaRepetido(s, repetidos)))].join(', ')}</span>}
                   </td>
                 )}
                 <td data-rot="Observação">

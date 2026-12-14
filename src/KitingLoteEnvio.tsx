@@ -8,7 +8,10 @@
 // unidades. Confirmar dá Kit OK em todas de uma vez; a embalagem continua sendo
 // por unidade e já abre com estes seriais.
 // ─────────────────────────────────────────────────────────────────────────────
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { aoEnterNoCampo, focarPrimeiroSerial } from './LeitorDeSerial';   // Onda 1, 14/12/2026
+import { seriaisRepetidos, estaRepetido } from './AlmoxFila';
+import './almoxfila.css';
 import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPackageVariantClosed, mdiCheckCircleOutline } from '@mdi/js';
@@ -38,7 +41,7 @@ export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar 
   const [produtoPadrao, setProdutoPadrao] = useState('');
   const [salvando, setSalvando] = useState(false);
   const set = (i: number, k: 'produto' | 'serial', v: string) => setLinhas(ls => ls.map((l, j) => j === i ? { ...l, [k]: v } : l));
-  const colar = (i: number, e: Livre) => {
+  const colar = (i: number, e: React.ClipboardEvent<HTMLInputElement>) => {
     const txt = e.clipboardData?.getData('text') || '';
     if (!txt.includes('\n') && !txt.includes('\t')) return;
     e.preventDefault();
@@ -56,6 +59,10 @@ export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar 
     setLinhas(ls => ls.map(l => l.fixo || l.produto.trim() ? l : { ...l, produto: produtoPadrao.trim() }));
   };
   const completas = linhas.filter(l => l.produto.trim() && l.serial.trim()).length;
+  // Onda 1, item 1.8: leitor de código de barras (Enter passa ao próximo serial) e aviso de repetido na hora
+  const repetidos = seriaisRepetidos(linhas.map(l => l.serial));
+  const janela = useRef<HTMLDivElement>(null);
+  useEffect(() => { focarPrimeiroSerial(janela.current); }, []);
   const confirmar = async () => {
     const faltando = linhas.filter(l => !l.produto.trim() || !l.serial.trim());
     if (faltando.length) { alert(`Faltam produto ou serial em ${faltando.length} linha(s). Preencha todas para dar o kit 100% do lote.`); return; }
@@ -73,7 +80,7 @@ export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar 
   // vermelho por classe (antes a cor era escolhida dentro do JSX). Colar do Excel, a conta de preenchidas e as duas conferências não mudaram.
   return (
     <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-klt-jan" role="dialog" aria-label={`Kiting 100% em lote ${base}`}>
+      <div ref={janela} className="modal-box acn-modal-cadastro acn-klt-jan" role="dialog" aria-label={`Kiting 100% em lote ${base}`}>
         <div className="acn-modal-cab">
           <span className="modal-title"><Icone path={mdiPackageVariantClosed} size={18} />Kiting 100% em lote — {base}</span>
         </div>
@@ -117,7 +124,8 @@ export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar 
                       </td>
                       <td>
                         <input className={'acn-input acn-klt-campo acn-klt-serial' + (l.serial.trim() ? '' : ' vazio')} value={l.serial} onChange={e => set(i, 'serial', e.target.value)} onPaste={e => colar(i, e)}
-                          aria-label={`Serial ${l.opl} linha ${i + 1}`} />
+                          data-enter="serial" onKeyDown={aoEnterNoCampo} aria-label={`Serial ${l.opl} linha ${i + 1}`} />
+                        {estaRepetido(l.serial, repetidos) && <span className="acn-serial-repetido">serial repetido</span>}
                       </td>
                     </tr>
                   );

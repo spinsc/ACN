@@ -1,0 +1,105 @@
+// A fila do Almoxarifado (Onda 1 do PLANO_ALMOXARIFADO.md, 14/12/2026): prazo, há quantos dias espera, ordem e filtros. Regras puras, sem banco e sem tela.
+// Decisão D2 do Matheus (11/12/2026): vencidas primeiro e depois por prazo, com "mais antigas" a um clique.
+
+/** O que as regras olham de uma OP da fila. */
+export type OpNaFila = {
+  data_liberacao_almox?: string | null;
+  data_liberacao_pcp?: string | null;
+  data_entrada?: string | null;
+  data_prevista_entrega?: string | null;
+  pausa_comercial_em?: string | null;
+};
+
+export const ORDENS_DA_FILA = [{ id: 'prazo', rotulo: 'Por prazo' }, { id: 'antigas', rotulo: 'Mais antigas na fila' }] as const;
+export const FILTROS_DA_FILA = [
+  { id: 'todas', rotulo: 'Todas' },
+  { id: 'posso', rotulo: 'Posso fechar agora' },
+  { id: 'esperando', rotulo: 'Esperando material' },
+  { id: 'falta', rotulo: 'Com falta' },
+  { id: 'envio', rotulo: 'Envio' },
+  { id: 'adaptacao', rotulo: 'Adaptação' },
+] as const;
+export type FiltroDaFila = typeof FILTROS_DA_FILA[number]['id'];
+export const ehFiltroDaFila = (v: string): boolean => FILTROS_DA_FILA.some((f) => f.id === v);
+export const ehOrdemDaFila = (v: string): boolean => ORDENS_DA_FILA.some((o) => o.id === v);
+
+const dois = (n: number) => String(n).padStart(2, '0');
+/** O dia (AAAA-MM-DD) no horário daqui. Data pura fica como está; carimbo com hora é convertido (o banco grava em UTC). */
+export function diaDe(valor: string | null | undefined): string | null {
+  if (!valor) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) return valor;
+  const d = new Date(valor);
+  return Number.isNaN(d.getTime()) ? null : `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
+}
+const numeroDoDia = (dia: string) => Date.UTC(Number(dia.slice(0, 4)), Number(dia.slice(5, 7)) - 1, Number(dia.slice(8, 10))) / 86400000;
+/** Dias corridos de um dia a outro (negativo quando `ate` vem antes). */
+export const diasEntre = (de: string, ate: string): number => numeroDoDia(ate) - numeroDoDia(de);
+
+/** Quando a OP entrou na fila desta vez: o que o PCP grava ao liberar; antes disso (ou na OP que nasce direto na fila), a data de entrada dela. */
+export const entradaNaFila = (o: OpNaFila): string | null => o.data_liberacao_almox || o.data_liberacao_pcp || o.data_entrada || null;
+
+export function textoNaFila(o: OpNaFila, hoje: string): string {
+  const dia = diaDe(entradaNaFila(o));
+  if (!dia) return '—';
+  const n = Math.max(0, diasEntre(dia, hoje));
+  return n === 0 ? 'hoje' : n === 1 ? '1 dia' : `${n} dias`;
+}
+
+export type SituacaoDoPrazo = { dia: string | null; tom: 'erro' | 'atencao' | 'neutro'; aviso: string };
+/** Vermelho quando venceu ou vence hoje; âmbar quando faltam até 3 dias. */
+export function situacaoDoPrazo(prazo: string | null | undefined, hoje: string): SituacaoDoPrazo {
+  const dia = diaDe(prazo);
+  if (!dia) return { dia: null, tom: 'neutro', aviso: 'sem prazo' };
+  const falta = diasEntre(hoje, dia);
+  if (falta < 0) return { dia, tom: 'erro', aviso: falta === -1 ? 'atrasada 1 dia' : `atrasada ${-falta} dias` };
+  if (falta === 0) return { dia, tom: 'erro', aviso: 'vence hoje' };
+  if (falta <= 3) return { dia, tom: 'atencao', aviso: falta === 1 ? 'vence amanhã' : `vence em ${falta} dias` };
+  return { dia, tom: 'neutro', aviso: '' };
+}
+
+const menor = (valores: (string | null)[]): string | null => valores.reduce<string | null>((m, v) => (v && (!m || v < m) ? v : m), null);
+/** Sem data vai para o fim. */
+const porData = (a: string | null, b: string | null): number => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1);
+
+/**
+ * Ordena os itens da fila (cada item é uma OP ou um lote). "Por prazo": o prazo mais antigo primeiro (as vencidas saem na frente sozinhas); "antigas": quem espera há mais tempo.
+ * O que o Comercial pausou vai para o fim, porque não dá para mexer. No lote vale a unidade mais apertada.
+ */
+export function ordenarFila<T>(itens: readonly T[], unidadesDe: (item: T) => readonly OpNaFila[], ordem: string): T[] {
+  const chaves = new Map(itens.map((item) => {
+    const todas = unidadesDe(item);
+    const ativas = todas.filter((o) => !o.pausa_comercial_em);
+    const unidades = ativas.length ? ativas : todas;
+    return [item, { pausada: ativas.length ? 0 : 1, prazo: menor(unidades.map((o) => diaDe(o.data_prevista_entrega))), entrada: menor(unidades.map((o) => diaDe(entradaNaFila(o)))) }];
+  }));
+  return [...itens].sort((a, b) => {
+    const x = chaves.get(a)!, y = chaves.get(b)!;
+    if (x.pausada !== y.pausada) return x.pausada - y.pausada;
+    return ordem === 'antigas' ? porData(x.entrada, y.entrada) || porData(x.prazo, y.prazo) : porData(x.prazo, y.prazo) || porData(x.entrada, y.entrada);
+  });
+}
+
+/** O que a tela já sabe de cada OP, para os filtros. */
+export type SinaisDaOp = { pausada: boolean; esperandoMaterial: boolean; statusAlmox: string | null | undefined; envio: boolean; semBom: boolean; feita: boolean };
+
+export function passaNoFiltro(filtro: string, s: SinaisDaOp): boolean {
+  const comFalta = s.statusAlmox === 'Falta de Material' || s.statusAlmox === 'Liberado com Pendencia';
+  if (filtro === 'posso') return !s.pausada && !s.esperandoMaterial && !s.semBom && !s.feita && s.statusAlmox !== 'Falta de Material';
+  if (filtro === 'esperando') return s.esperandoMaterial;
+  if (filtro === 'falta') return comFalta;
+  if (filtro === 'envio') return s.envio;
+  if (filtro === 'adaptacao') return !s.envio;
+  return true;
+}
+
+/** Serial que aparece mais de uma vez na janela (sem olhar maiúscula nem espaço sobrando): aviso na hora, porque o leitor de código de barras repete fácil. */
+export function seriaisRepetidos(seriais: readonly string[]): Set<string> {
+  const vistos = new Set<string>(), repetidos = new Set<string>();
+  for (const bruto of seriais) {
+    const s = String(bruto || '').trim().toUpperCase();
+    if (!s) continue;
+    if (vistos.has(s)) repetidos.add(s); else vistos.add(s);
+  }
+  return repetidos;
+}
+export const estaRepetido = (serial: string, repetidos: ReadonlySet<string>): boolean => repetidos.has(String(serial || '').trim().toUpperCase());

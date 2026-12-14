@@ -45,7 +45,11 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 // Onda 0 do plano do Almoxarifado (11/12/2026): proteger o trabalho e o estoque; as regras puras moram em AlmoxarifadoSeguro.ts
 import { criarTrava, rodarUmaVez, FRASE_OP_MUDOU, deveConferirEtapa, comMarcaDaBaixa, baixaFalhou, avisoDaBaixa, baixaPendenteDaOp, semMarcaDaBaixa, textoDaBaixaPendente,
   retratoDaConferencia, restoDoLote, frasePararDoLote, textoDoFretePorAbrir, fretesQueSobram, type FretePorAbrir } from './AlmoxarifadoSeguro';
-import { diaBR, hojeISO, Faixa, Botao, Chips, Selo, Abas, type Familia } from './Interface';
+import { diaBR, hojeISO, Faixa, Botao, Chips, Selo, Abas, MenuAcoes, type Familia, type ItemMenu } from './Interface';
+import { FILTROS_DA_FILA, ORDENS_DA_FILA, ehFiltroDaFila, ehOrdemDaFila, ordenarFila, passaNoFiltro, situacaoDoPrazo, textoNaFila, seriaisRepetidos, estaRepetido, type SinaisDaOp } from './AlmoxFila';   // Onda 1, 14/12/2026
+import { aoEnterNoCampo } from './LeitorDeSerial';
+import { useFiltroNoEndereco } from './FiltroNoEndereco';
+import './almoxfila.css';
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 14/12/2026: a tela em abas
 import Icone from './Icone';
 import {
@@ -113,6 +117,12 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [modalVer, setModalVer] = useState<Opl | null>(null);
   const [obsFalta, setObsFalta] = useState('');
   const [busca, setBusca] = useState('');
+  // Onda 1 (14/12/2026): filtro e ordem da fila no endereço (no Telecom a tela não tem endereço próprio e eles valem só na tela)
+  const [filtroFila, setFiltroFila] = useFiltroNoEndereco({ tela: doTelecom ? '' : 'almoxarifado', aba: 'fila', chave: 'fila', padrao: 'todas', validar: ehFiltroDaFila });
+  const [ordemFila, setOrdemFila] = useFiltroNoEndereco({ tela: doTelecom ? '' : 'almoxarifado', aba: 'fila', chave: 'ordem', padrao: 'prazo', validar: ehOrdemDaFila });
+  // item 1.6: a atualização de 1 minuto não mexe na lista debaixo do mouse; a OP que chegou é avisada e entra quando a pessoa clica
+  const idsNaTela = useRef<Set<string>>(new Set());
+  const [opsNovas, setOpsNovas] = useState<Opl[]>([]);
   // OPs desmembradas (mesmo numero base, sufixo /01../NN) agrupadas numa
   // linha de lote — mesmo padrao de EngenhariaTab.tsx / PCPTab.tsx.
   const [lotesExpandidos, setLotesExpandidos] = useState<Record<string, boolean>>({});
@@ -182,7 +192,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [minhasSolicitacoes, setMinhasSolicitacoes] = useState<ItemE[]>([]);
 
   // 6.1 (14/12/2026, escolha do Matheus): a cada 1 minuto (era 30 s; há uma pessoa só no Almoxarifado, e cada ação relê na hora) e só as OPs que mudaram (FilaLeve.ts)
-  useEffect(() => { fetchAll(); const t = intervaloVisivel(()=>fetchAll(true),60000); return ()=>clearInterval(t); }, []);
+  useEffect(() => { fetchAll(); const t = intervaloVisivel(()=>fetchAll(true, true),60000); return ()=>clearInterval(t); }, []);
   useEffect(() => { if (!doTelecom) fetchSolicitacoes(); }, []);   // reposição de estoque é do Almoxarifado
 
   // Etapa 7.50: leitura que falha não pode parecer "nenhuma OP aguardando" nem "nenhuma solicitação ainda"
@@ -245,7 +255,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     return { linhas: montarFila(filaGuardada.current, STATUS_DE_SEPARACAO), erro: '' };
   };
 
-  const fetchAll = async (silent=false) => {
+  const fetchAll = async (silent=false, segurarNovas=false) => {
     if (!silent) filaGuardada.current = new Map();   // "Tentar de novo" e a primeira leitura trazem tudo
     if (!silent) setLoading(true);
     const mapa = await indicePendencias();
@@ -258,7 +268,13 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // cada setor vê só as OPs que são dele (22/10/2026): rádio em envio é do Telecom, o resto do Almoxarifado (SeparacaoEnvio.ts)
     // (venda composta, T3, 22/10/2026: a OP entra na fila dos dois setores até cada um embalar a sua parte; quem já embalou a dele vê a OP no painel "aguardando o outro setor")
     const daFila = (data || []).filter(o => estaNaFilaDe(o, setor));
-    setOpls(daFila);
+    const novas = segurarNovas ? daFila.filter(o => !idsNaTela.current.has(String(o.id))) : [];
+    // sem nenhuma linha antiga para proteger, mostra tudo de uma vez
+    const segura = novas.length > 0 && novas.length < daFila.length;
+    const mostrar = segura ? daFila.filter(o => idsNaTela.current.has(String(o.id))) : daFila;
+    idsNaTela.current = new Set(mostrar.map(o => String(o.id)));
+    setOpls(mostrar);
+    setOpsNovas(segura ? novas : []);
     setAguardandoOutro((data || []).filter(o => aguardaOutroSetor(o, setor)));
     // remessas ativas das Vendas para Envio da fila; leitura que falha deixa a que já estava na tela (a lista de OPs não depende disto)
     const rem = await lerRemessasAtivasDe(daFila.filter(o => o.tipo_projeto === TIPO_VENDA_ENVIO).map(o => o.id));
@@ -317,7 +333,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       const unicas = [...new Map(doSetor.map(o => [String(o.id), o])).values()];
       const vistos = await lerVistos(chaveDoUsuario(currentUser));
       if (vistos.erro) console.error('Avisos de pendência sanada (leitura dos já vistos):', vistos.erro);
-      else setAvisosSanados(pendenciasSanadas(mapa, unicas, vistos.ids));
+      else if (!document.querySelector('.modal-overlay')) setAvisosSanados(pendenciasSanadas(mapa, unicas, vistos.ids));   // com janela aberta, espera a próxima atualização (item 1.6)
     } catch (e) { console.error('Avisos de pendência sanada:', e); }
     if (!silent) setLoading(false);
   };
@@ -1446,6 +1462,32 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
 
   // Data de entrada da OP é coluna do tipo date: o dia vem do texto (R16, 05/10/2026). Antes era `new Date(d)`, que mostrava o dia anterior (0 de 4 batiam com o banco).
   const fmtDt = (d: string | null | undefined) => diaBR(d);
+  // ── Onda 1: a fila por prazo ──
+  /** O que ainda falta chegar para ESTA linha (no Telecom a OP mista não trava o kit pela pendência da outra parte, como sempre foi). */
+  const faltandoNaLinha = (o: Opl) => (ehKitDividido(o) && doTelecom ? [] : soComplemento(o) ? [] : faltandoPara(o));
+  const sinaisDa = (o: Opl): SinaisDaOp => ({
+    pausada: !!o.pausa_comercial_em,
+    esperandoMaterial: faltandoNaLinha(o).length > 0,
+    statusAlmox: o.status_almox,
+    envio: o.status_geral === STATUS_EMBALAGEM || ehEnvio(o),
+    semBom: o.status_bom !== 'BOM Liberado' && !vaiDiretoAoTelecom(o),
+    feita: !!o.saida_conjunta_pronta_em || (o.status_almox === 'Kit OK' && o.status_geral !== STATUS_EMBALAGEM),
+  });
+  const hoje = hojeISO();
+  const celulaDoPrazo = (prazo: string | null | undefined) => {
+    const p = situacaoDoPrazo(prazo, hoje);
+    return (
+      <td className="acn-alm-prazo">
+        {p.dia && <div>{fmtDt(p.dia)}</div>}
+        {p.aviso && (p.tom === 'neutro' ? <span className="acn-ajuda">{p.aviso}</span> : <Selo familia={p.tom} ponto={false}>{p.aviso}</Selo>)}
+      </td>
+    );
+  };
+  const mostrarOpsNovas = () => {
+    opsNovas.forEach(o => idsNaTela.current.add(String(o.id)));
+    setOpls(atual => [...atual, ...opsNovas]);
+    setOpsNovas([]);
+  };
 
   // Etapa 12e12 (06/10/2026): a tela inteira no molde do guia (tabela, selos, botões, janelas). Nenhum campo, texto, consulta,
   // gravação ou regra foi mexido: só a aparência. A cor de cada situação vem da família do guia, não de hex escrito à mão.
@@ -1567,23 +1609,32 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       <div hidden={aba !== 'fila'}>
       <div className="sec-card">
         <div className="sec-hdr">
-          <span>{doTelecom ? 'Separação e envio — OPs de rádio aguardando o Telecom' : 'Kiting — OPs Aguardando Conferencia'} ({filtrarOpls(opls, busca).length})</span>
+          <span>{doTelecom ? 'Separação e envio — OPs de rádio aguardando o Telecom' : 'Kiting — OPs Aguardando Conferencia'} ({filtrarOpls(opls, busca).filter(o => passaNoFiltro(filtroFila, sinaisDa(o))).length})</span>
           {/* qualquer pessoa pede (decidido em 22/11/2026): película, pintura, lavagem… feitos por quem é de fora; o quadro está em Serviços de terceiros */}
           {!doTelecom && <Botao pequeno variante="secundario" icone={mdiAccountWrenchOutline} onClick={() => setPedindoTerceiro(true)}>Solicitar serviço de terceiro</Botao>}
         </div>
         <BuscaOplInput busca={busca} setBusca={setBusca} />
+        <div className="acn-alm-filtros">
+          <Chips rotulo="Mostrar" ativo={filtroFila} onChange={setFiltroFila}
+            itens={FILTROS_DA_FILA.map(f => ({ id: f.id, rotulo: f.rotulo, contagem: loading ? null : filtrarOpls(opls, busca).filter(o => passaNoFiltro(f.id, sinaisDa(o))).length }))} />
+          <Chips rotulo="Ordem" ativo={ordemFila} onChange={setOrdemFila} itens={ORDENS_DA_FILA.map(o => ({ id: o.id, rotulo: o.rotulo }))} />
+        </div>
+        {opsNovas.length > 0 && (
+          <Faixa tom="info" acao={<Botao pequeno variante="primario" onClick={mostrarOpsNovas}>Atualizar a lista</Botao>}>
+            {opsNovas.length === 1 ? `Chegou 1 OP nova na fila (${opsNovas[0].opl}).` : `Chegaram ${opsNovas.length} OPs novas na fila.`}
+          </Faixa>
+        )}
         <div className="sec-body acn-rolagem">
           {loading ? <div className="acn-empty">Carregando...</div> : opls.length === 0 ? (
             <div className="acn-empty">Nenhuma OP aguardando {doTelecom ? 'o Telecom' : 'Almoxarifado'}.</div>
           ) : (
             <table className="acn-tabela acn-densa">
               <thead><tr>
-                <th>Data</th><th>OP</th><th>Veículo</th><th>Qtd</th><th>Tipo Projeto</th><th>BOM</th>
-                <th>Status Kit</th><th>Obs. Almox</th><th>Responsavel</th><th>Acoes</th>
+                <th title="Prazo de entrega">Prazo</th><th>Na fila há</th><th>OP e cliente</th><th>Veículo</th><th>Qtd</th><th>Tipo Projeto</th><th>BOM</th><th>Ações</th>
               </tr></thead>
               <tbody>
                 {(() => {
-                  const listaFiltrada = filtrarOpls(opls, busca);
+                  const listaFiltrada = filtrarOpls(opls, busca).filter(o => passaNoFiltro(filtroFila, sinaisDa(o)));
                   const basesJaRenderizadas = new Set();
                   const itens = [];
                   for (const o of listaFiltrada) {
@@ -1598,11 +1649,37 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                     }
                   }
 
-                  const renderLinhaOpl = (o: Opl) => (
+                  if (!itens.length) return (
+                    <tr><td colSpan={8}>
+                      <div className="acn-empty">Nenhuma OP neste filtro{busca.trim() ? ' e nesta busca' : ''}.</div>
+                      {filtroFila !== 'todas' && <Botao pequeno onClick={() => setFiltroFila('todas')}>Mostrar todas</Botao>}
+                    </td></tr>
+                  );
+                  const ordenados = ordenarFila(itens, item => (item.tipo === 'lote' ? item.irmaos! : [item.row!]), ordemFila);
+
+                  const renderLinhaOpl = (o: Opl) => {
+                    const falta = faltandoNaLinha(o);
+                    const porque = falta.length ? resumoDaFalta(falta) : null;
+                    const embalar = o.status_geral === STATUS_EMBALAGEM;
+                    const semKit = embalar || !!o.saida_conjunta_pronta_em;   // só embalar, ou já embalada esperando a saída conjunta: não há falta nem pendência a apontar
+                    const menu: ItemMenu[] = [
+                      { rotulo: 'Falta material', oculto: semKit, onClick: () => { setModalFalta(o); setObsFalta(''); } },
+                      { rotulo: 'Liberar com pendência', oculto: semKit, onClick: () => { setModalPend(o); setObsPend(''); } },
+                      { rotulo: 'Sanar pendência', oculto: semKit || o.status_almox !== 'Liberado com Pendencia', onClick: () => sanarPendencia(o) },
+                      { rotulo: 'Devolver', icone: mdiArrowULeftTop, titulo: 'Devolver para refazer o kit ou para o PCP rever a BOM', onClick: () => setModalDevolver(o) },
+                      { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
+                    ];
+                    return (
                     <tr key={o.id} className={oplsNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
-                      <td>{fmtDt(o.data_entrada!)}</td>
+                      {celulaDoPrazo(o.data_prevista_entrega)}
+                      <td className="acn-alm-prazo">{textoNaFila(o, hoje)}</td>
                       <td>
                         <LinkOpl opl={o} currentUser={currentUser} />
+                        {o.cliente_nome && <div className="acn-alm-cliente">{o.cliente_nome}</div>}
+                        {/* 1.4: situação, observação e responsável só aparecem quando preenchidos */}
+                        {o.status_almox && FAMILIA_STATUS_KIT[o.status_almox] && <div className="acn-alm-embalar"><Selo familia={FAMILIA_STATUS_KIT[o.status_almox]} ponto={false}>{ROTULO_STATUS_KIT[o.status_almox]}</Selo></div>}
+                        {(foiAvisado(o) || o.obs_almox) && <div className="acn-alm-obs acn-texto-medio">{foiAvisado(o) && <><Selo familia="erro" ponto={false}>PCP: feche o kit</Selo>{' '}</>}{o.obs_almox}</div>}
+                        {o.responsavel_almox && <div className="acn-ajuda">Responsável: {o.responsavel_almox}</div>}
                         {/* Sem isto a linha fica idêntica a uma de kiting — e
                             o "Status Kit" dela já é Kit 100% da primeira
                             passagem, o que faria parecer que não há o que fazer. */}
@@ -1618,12 +1695,6 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                             VENDA COMPOSTA — você separa {linhasDoSetor(o, setor).length} linha(s){parteConcluida(o, outroSetor(setor)) ? `; o ${outroSetor(setor)} já embalou a dele` : `; o ${outroSetor(setor)} separa as outras`}
                           </Selo></div>
                         )}
-                        {/* OP de envio não trava na pendência (só avisa na hora de embalar, para não impedir envio parcial): sem este selo a fila não mostrava que faltava chegar algo (D0797, 27/10/2026) */}
-                        {faltandoPara(o).length > 0 && (() => { const r = resumoDaFalta(faltandoPara(o)); return (
-                          <div className="acn-alm-embalar"><Selo familia="atencao" ponto={false} title={r.title}>
-                            <Icone path={mdiAlertOutline} size={13} /> {r.texto}
-                          </Selo></div>
-                        ); })()}
                         {(remessasPorOp.get(String(o.id)) || []).length > 0 && (
                           <div className="acn-alm-embalar"><Selo familia="atencao" ponto={false} title="Envio parcial: cada remessa tem o seu frete; a OP só segue quando tudo tiver saído">
                             <Icone path={mdiTruckOutline} size={13} /> ENVIO PARCIAL — {resumoDeRemessas(o, remessasPorOp.get(String(o.id))!)}
@@ -1653,14 +1724,8 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                             ? <Selo familia="neutro" ponto={false} title="Rádio sem veículo: vai direto para o Telecom, sem passar pelo PCP. Não tem BOM e não precisa de uma.">Sem BOM</Selo>
                             : <Selo familia="atencao" ponto={false}>Aguard. BOM</Selo>}
                       </td>
-                      <td>
-                        {!o.status_almox && <Selo familia="neutro" ponto={false}>Pendente</Selo>}
-                        {FAMILIA_STATUS_KIT[o.status_almox] && <Selo familia={FAMILIA_STATUS_KIT[o.status_almox]} ponto={false}>{ROTULO_STATUS_KIT[o.status_almox]}</Selo>}
-                      </td>
-                      <td className="acn-texto-medio acn-alm-obs">{foiAvisado(o) && <><Selo familia="erro" ponto={false}>PCP: feche o kit</Selo>{' '}</>}{o.obs_almox || '—'}</td>
-                      <td>{o.responsavel_almox || '—'}</td>
                       <td className="acn-alm-celula-acoes">
-                        <div className="acn-acoes-linha quebra">
+                        <div className="acn-alm-acao">
                           {/* saída conjunta (11/12/2026): a embalagem FOB foi gravada mas o aviso ao grupo falhou: tenta de novo */}
                           {o.saida_conjunta_id && !o.saida_conjunta_pronta_em && o.status_almox === 'Kit OK' && o.frete_responsavel === 'FOB' && (o.status_geral === 'Aguardando Almox' || o.status_geral === STATUS_EMBALAGEM) && (
                             <Botao variante="primario" pequeno icone={mdiPackageVariantClosed} onClick={() => { void concluirNaSaidaConjunta(o); }}
@@ -1697,7 +1762,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                                   <Botao variante="primario" pequeno
                                     disabled={!!falta.length}
                                     title={falta.length
-                                      ? `Esperando material de fabricação/compra:\n${textoFaltando(falta)}\n\nUse LIBERAR C/ PENDENCIA.`
+                                      ? `Esperando material de fabricação/compra:\n${textoFaltando(falta)}\n\nUse o menu ⋯ › Liberar com pendência.`
                                       : terminaNoComercialSemFrete(o) ? 'Separar, informar os seriais e liberar a OP para o Comercial (não passa pelo PCP e não abre frete)' : 'Fechar o kit: tudo separado e conferido'}
                                     onClick={()=>abrirModalSeriais(o)}>
                                     {terminaNoComercialSemFrete(o) ? 'SEPARAR E LIBERAR' : 'KITING 100%'}{falta.length ? ` (${falta.length} p/ chegar)` : ''}
@@ -1706,29 +1771,17 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                               })()
                             )
                           )}
-                          <Botao variante="perigo-sec" pequeno onClick={()=>{setModalFalta(o);setObsFalta('');}}>
-                            FALTA MATERIAL
-                          </Botao>
-                          <Botao pequeno onClick={()=>{setModalPend(o);setObsPend('');}}>
-                            LIBERAR C/ PENDENCIA
-                          </Botao>
-                          {o.status_almox === 'Liberado com Pendencia' && (
-                            <Botao pequeno onClick={()=>sanarPendencia(o)}>
-                              SANAR PENDENCIA
-                            </Botao>
-                          )}
                           </>)}
-                          <Botao variante="perigo-sec" pequeno icone={mdiArrowULeftTop} title="Devolver para refazer o kit ou para o PCP rever a BOM"
-                            onClick={()=>setModalDevolver(o)}>
-                            DEVOLVER
-                          </Botao>
-                          <Botao variante="discreto" pequeno icone={mdiEyeOutline} onClick={()=>setModalVer(o)}>Ver</Botao>
+                          <MenuAcoes itens={menu} rotulo={`Mais ações da OP ${o.opl}`} />
                         </div>
+                        {/* 1.5: o motivo do botão desligado aparece na própria linha, sem precisar passar o mouse */}
+                        {porque && <div className="acn-alm-porque"><strong>{porque.texto}</strong> {porque.title.split('\n').slice(1, 3).map(l => <div key={l}>{l}</div>)}</div>}
                       </td>
                     </tr>
-                  );
+                    );
+                  };
 
-                  return itens.map(item => {
+                  return ordenados.map(item => {
                     if (item.tipo === 'single') return renderLinhaOpl(item.row!);
 
                     const { base, irmaos } = item as { base: string; irmaos: Opl[] };
@@ -1746,9 +1799,11 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                     return (
                       <React.Fragment key={base}>
                         <tr className="acn-linha-marca">
-                          <td>{fmtDt(rep.data_entrada)}</td>
+                          {celulaDoPrazo(irmaos.map(o => o.data_prevista_entrega).filter(Boolean).sort()[0])}
+                          <td className="acn-alm-prazo">{textoNaFila(ordenarFila(irmaos, o => [o], 'antigas')[0], hoje)}</td>
                           <td>
                             <LinkLote base={base} currentUser={currentUser} />
+                            {rep.cliente_nome && <div className="acn-alm-cliente">{rep.cliente_nome}</div>}
                             <div className="acn-alm-lote-selo">
                               <Selo familia="marca" ponto={false}>
                                 LOTE — {irmaos.length} unidades
@@ -1759,7 +1814,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                           <td>—</td>
                           <td><span className="acn-txt-info">{irmaos.length}</span></td>
                           <td className="acn-texto-medio">{rep.tipo_projeto}</td>
-                          <td colSpan={2}>
+                          <td>
                             <div className="acn-selos">
                               {mistoNoLote && <Selo familia="info" ponto={false} title="As unidades de envio deste lote são separadas e embaladas uma a uma; as ações em lote abaixo valem só para as de produção">{irmaos.length - alvoLote.length} de envio (uma a uma)</Selo>}
                               {qtdPendente > 0 && <Selo familia="neutro" ponto={false}>{qtdPendente} pendente</Selo>}
@@ -1768,9 +1823,6 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                               {qtdComPendencia > 0 && <Selo familia="atencao" ponto={false}>{qtdComPendencia} c/ pendência</Selo>}
                             </div>
                           </td>
-                          <td>—</td>
-                          {/* 12e12: a linha do lote tinha uma coluna a menos e os botões caíam sob "Responsavel"; esta célula os põe sob "Acoes" */}
-                          <td>—</td>
                           <td className="acn-alm-celula-acoes">
                             <div className="acn-acoes-linha quebra">
                               {(qtdPendente + qtdFalta + qtdComPendencia) > 0 && (irmaos.every(ehVendaEnvioOp) ? (
@@ -1794,15 +1846,13 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                                   IMPORTAR SERIAIS EM LOTE ({qtdPendente + qtdFalta + qtdComPendencia})
                                 </Botao>
                               ))}
-                              <Botao variante="perigo-sec" pequeno icone={mdiCloseCircleOutline} disabled={processandoLote} onClick={()=>abrirLoteAcao('falta', itemAlvo)}>
-                                FALTA MATERIAL EM LOTE
-                              </Botao>
-                              <Botao pequeno icone={mdiAlertOutline} disabled={processandoLote} onClick={()=>abrirLoteAcao('pendencia', itemAlvo)}>
-                                C/ PENDÊNCIA EM LOTE
-                              </Botao>
                               <Botao variante="discreto" pequeno icone={expandido ? mdiChevronUp : mdiChevronDown} onClick={()=>setLotesExpandidos(s=>({...s,[base]:!expandido}))}>
                                 {expandido ? 'Ocultar unidades' : `Ver ${irmaos.length} unidades`}
                               </Botao>
+                              <MenuAcoes rotulo={`Mais ações do lote ${base}`} itens={[
+                                { rotulo: 'Falta material em lote', icone: mdiCloseCircleOutline, desativado: processandoLote, onClick: () => abrirLoteAcao('falta', itemAlvo) },
+                                { rotulo: 'Com pendência em lote', icone: mdiAlertOutline, desativado: processandoLote, onClick: () => abrirLoteAcao('pendencia', itemAlvo) },
+                              ]} />
                             </div>
                           </td>
                         </tr>
@@ -2116,8 +2166,9 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                         <input className={'acn-input' + (embForm.auto ? ' acn-alm-produto-fixo' : '')} placeholder="Produto" value={x.produto} readOnly={!!embForm.auto} tabIndex={embForm.auto ? -1 : undefined}
                           aria-label={`Produto da linha ${i + 1}`}
                           onPaste={e => colarSeriais(i, e)} onChange={e => setLinhaSerial(i, 'produto', e.target.value)} />
-                        <input className="acn-input" placeholder="Serial ACN" value={x.serial}
+                        <input className="acn-input" placeholder="Serial ACN" value={x.serial} data-enter="serial" onKeyDown={aoEnterNoCampo} aria-label={`Serial da linha ${i + 1}`}
                           onPaste={e => colarSeriais(i, e)} onChange={e => setLinhaSerial(i, 'serial', e.target.value)} />
+                        {estaRepetido(x.serial, seriaisRepetidos((embForm.itens || []).map((y: ItemE) => String(y.serial || '')))) && <span className="acn-serial-repetido">serial repetido</span>}
                         {!embForm.auto && (
                         <Botao variante="perigo-sec" pequeno icone={mdiClose} title="Remover linha" aria-label="Remover linha"
                           onClick={async () => { if (!await confirmarRemocao('esta linha do volume', !(x.produto || x.serial))) return; setEmbForm((f) => ({ ...f, itens: f.itens.length > 1 ? f.itens.filter((_: ItemE, j: number) => j !== i) : [{ produto:'', serial:'' }] })); }} />
@@ -2168,19 +2219,19 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                   <div key={i} className="acn-alm-grade5">
                     <div className="form-group">
                       <label className="acn-label" htmlFor={`alm-peso-${i}`}>{`Peso${rot} (kg) *`}</label>
-                      <input id={`alm-peso-${i}`} className="acn-input" value={c.peso || ''} onChange={e => muda('peso', e.target.value)} placeholder="Ex: 12,5" />
+                      <input id={`alm-peso-${i}`} className="acn-input" data-enter="volume" onKeyDown={aoEnterNoCampo} value={c.peso || ''} onChange={e => muda('peso', e.target.value)} placeholder="Ex: 12,5" />
                     </div>
                     <div className="form-group">
                       <label className="acn-label" htmlFor={`alm-alt-${i}`}>Altura (cm) *</label>
-                      <input id={`alm-alt-${i}`} className="acn-input" value={c.altura || ''} onChange={e => muda('altura', e.target.value)} />
+                      <input id={`alm-alt-${i}`} className="acn-input" data-enter="volume" onKeyDown={aoEnterNoCampo} value={c.altura || ''} onChange={e => muda('altura', e.target.value)} />
                     </div>
                     <div className="form-group">
                       <label className="acn-label" htmlFor={`alm-larg-${i}`}>Largura (cm) *</label>
-                      <input id={`alm-larg-${i}`} className="acn-input" value={c.largura || ''} onChange={e => muda('largura', e.target.value)} />
+                      <input id={`alm-larg-${i}`} className="acn-input" data-enter="volume" onKeyDown={aoEnterNoCampo} value={c.largura || ''} onChange={e => muda('largura', e.target.value)} />
                     </div>
                     <div className="form-group">
                       <label className="acn-label" htmlFor={`alm-comp-${i}`}>Comprimento (cm) *</label>
-                      <input id={`alm-comp-${i}`} className="acn-input" value={c.comprimento || ''} onChange={e => muda('comprimento', e.target.value)} />
+                      <input id={`alm-comp-${i}`} className="acn-input" data-enter="volume" onKeyDown={aoEnterNoCampo} value={c.comprimento || ''} onChange={e => muda('comprimento', e.target.value)} />
                     </div>
                     <div className="form-group">
                       {lista.length > 1 && <Botao variante="discreto" pequeno icone={mdiDeleteOutline} aria-label={`Tirar o volume ${i + 1}`} title={`Tirar o volume ${i + 1}`}

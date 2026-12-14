@@ -38,7 +38,7 @@ const ciclo = async () => { lidas = []; await espera(63000); return lidas.slice(
   try {
     await page.goto(BASE + '#/almoxarifado', { waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(4500);
     let f = await fila(page);
-    confere('a fila abre com as duas OPs, a mais recente primeiro', f.length === 2 && f[0].includes('A9761') && f[1].includes('A9762'), f);
+    confere('a fila abre com as duas OPs; com o mesmo prazo, a que espera há mais tempo primeiro (Onda 1)', f.length === 2 && f[0].includes('A9762') && f[1].includes('A9761'), f);
     confere('baixou pelas marcas, sem ler a fila inteira', lidas.includes('marcas') && lidas.some(x => x.startsWith('por id: ')) && !lidas.includes('inteira'), lidas);
     lidas = []; await espera(40000);
     confere('não relê antes de 1 minuto', !lidas.includes('marcas'), lidas);
@@ -48,13 +48,16 @@ const ciclo = async () => { lidas = []; await espera(63000); return lidas.slice(
     c = await ciclo();
     confere('mudou uma: baixa só ela', c.filter(x => x.startsWith('por id')).length === 1 && c.includes('por id: 62') && !c.includes('inteira'), c);
     f = await fila(page);
-    confere('e a linha mostra o que mudou, sem perder a outra', f.length === 2 && f[1].includes('ZZ NOVA OBSERVACAO'), f);
+    confere('e a linha mostra o que mudou, sem perder a outra', f.length === 2 && f[0].includes('ZZ NOVA OBSERVACAO'), f);
     estado.linhas = [estado.linhas[1]];
     c = await ciclo(); f = await fila(page);
     confere('a que saiu da fila some, sem baixar nada', f.length === 1 && f[0].includes('A9762') && !c.some(x => x.startsWith('por id')), { f, c });
     estado.semFuncao = true; estado.linhas = [A, B]; lidas = [];
     c = await ciclo(); f = await fila(page);
-    confere('se a função do banco não responde, lê a fila inteira como antes', c.includes('inteira') && f.length === 2, { c, f });
+    const faixa = await page.evaluate(() => /Chegou 1 OP nova na fila/.test(document.body.innerText));
+    confere('se a função do banco não responde, lê a fila inteira como antes (a que voltou é avisada, sem mexer na lista)', c.includes('inteira') && faixa && f.length === 1, { c, f, faixa });
+    await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /Atualizar a lista/i.test(b.innerText)).click()); await espera(600); f = await fila(page);
+    confere('e entra ao clicar', f.length === 2, f);
     confere('sem erro de página', t.falhasDePagina.length === 0, t.falhasDePagina);
   } finally { await browser.close(); }
   console.log(`\n${ok} certas, ${falhas} falha(s)`);
