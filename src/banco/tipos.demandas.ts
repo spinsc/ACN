@@ -2441,6 +2441,7 @@ export type Database = {
       }
       cadastro_itens: {
         Row: {
+          local_estoque: string | null
           ativo: boolean
           atualizado_em: string
           categoria: string | null
@@ -2488,6 +2489,7 @@ export type Database = {
           unidade: string
         }
         Insert: {
+          local_estoque?: string | null
           ativo?: boolean
           atualizado_em?: string
           categoria?: string | null
@@ -2535,6 +2537,7 @@ export type Database = {
           unidade?: string
         }
         Update: {
+          local_estoque?: string | null
           ativo?: boolean
           atualizado_em?: string
           categoria?: string | null

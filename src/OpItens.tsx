@@ -16,6 +16,8 @@ import React, { useState, useEffect } from 'react';
 import { confirmar, confirmarRemocao, mostrarAviso } from './Feedback';
 import { lerMarcasDeSerial, gravarMarcaDeSerial } from './SerialDosItens';
 import { imprimirListaDeSeparacao } from './ListaDeSeparacao';
+import { useLocaisDosItens } from './LocalDeEstoqueDados';   // 14/12/2026: endereço de prateleira
+import { SeloDoLocal } from './LocalDeEstoqueTela';
 import { bancoOp as supabase } from './banco';
 import { BuscaCadastro, ItensDemandaEditor, itemVazio, itensPreenchidos, estruturaParaDemanda, type ItemDemanda } from './DemandaItens';
 import { SelectBusca, Botao, Selo } from './Interface';
@@ -575,6 +577,8 @@ export const situacaoDaLinha = (l: Livre, saldos: Livre = {}) => {
 // `comSerial` (23/10/2026): cada linha ganha o seu campo de serial (kiting e embalagem de envio); sem ele a tabela é a de sempre
 // `opl` (27/10/2026): com a OP à mão o cabeçalho ganha o botão "Imprimir lista" (item, código e quantidade a separar — ListaDeSeparacao.ts); `setor` é o nome que sai no papel
 export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = false, comSerial = false, opl = null, setor = 'Almoxarifado' }: { linhas: Livre[]; onChange: (v: Livre[]) => void; saldos?: Livre; semEstoque?: boolean; comSerial?: boolean; opl?: Opl | null; setor?: string }) {
+  // onde cada item fica na prateleira (só no Almoxarifado: o setor sem estoque não usa). Leitura antes do retorno abaixo: gancho não pode ficar depois dele
+  const { locais, erro: erroLocais } = useLocaisDosItens((linhas || []).map(l => l.item_id as string | null | undefined), !semEstoque);
   if (!linhas?.length) return null;
   const set = (i: number, patch: Livre) => onChange(linhas.map((l, j) => j === i ? { ...l, ...patch } : l));
   const div = divergencias(linhas).length;
@@ -593,7 +597,7 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
         <span className="acn-opit-acoes">
           {opl && (
             <Botao pequeno icone={mdiPrinterOutline} title="Imprimir a lista do que separar: item, código e quantidade"
-              onClick={() => { if (!imprimirListaDeSeparacao(opl, linhas, setor)) mostrarAviso('Não foi possível abrir a janela de impressão: o navegador bloqueou. Libere as janelas deste site e tente de novo.', 'atencao'); }}>
+              onClick={() => { if (!imprimirListaDeSeparacao(opl, linhas, setor, locais)) mostrarAviso('Não foi possível abrir a janela de impressão: o navegador bloqueou. Libere as janelas deste site e tente de novo.', 'atencao'); }}>
               Imprimir lista
             </Botao>
           )}
@@ -630,6 +634,7 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
                 </td>
                 <td>
                   {l.nome}{l.codigo && <span className="acn-opit-peq">{l.codigo}</span>}
+                  <SeloDoLocal local={l.item_id ? locais[String(l.item_id)] : null} />
                   {!l.item_id && <span className="acn-opit-peq aviso">não cadastrado</span>}
                   {l.descricao && <span className="acn-opit-peq">{l.descricao}</span>}
                   {st.semSaldo && <div className="acn-opit-semsaldo">
@@ -677,6 +682,7 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
           ? 'Ainda não há estoque neste setor: marcar só registra o que foi separado, nada dá baixa.'
           : 'Marcar e desmarcar não mexem no estoque. A baixa acontece quando você salva a separação.'}
       </div>
+      {erroLocais && <div className="acn-ajuda">Não foi possível ler os endereços de prateleira ({erroLocais}). A lista impressa sai sem eles.</div>}
       {linhas.some(l => l.ocorrencias > 1) && <div className="acn-ajuda" data-aviso="itens-juntos">O que aparece mais de uma vez na BOM vem junto, numa linha só, com a quantidade somada (passe o mouse na quantidade para ver de onde veio).</div>}
       {comSerial && <div className="acn-ajuda">O número de série vai na linha do próprio item (nem todo item tem). Item com mais de uma unidade: um serial por unidade, separados por vírgula; dá para colar uma coluna do Excel.</div>}
     </div>

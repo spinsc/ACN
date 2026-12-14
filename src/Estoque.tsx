@@ -21,6 +21,7 @@
 import React, { useState, useEffect } from 'react';
 import { confirmarRemocao } from './Feedback';
 import { bancoAlmoxarifado as supabase } from './banco';
+import { CelulaDoLocal } from './LocalDeEstoqueTela';   // 14/12/2026
 import { ehAdminOuGerente } from './utils/permissoes';
 import { combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { lerValorDigitado } from './LerValor';
@@ -1206,7 +1207,7 @@ export function textoDaBaixa(resumo: { movimentados?: Livre[]; negativos?: Livre
 export async function lerItensControlados() {
   const { data, error } = await supabase.from('cadastro_itens')
     .select('id,codigo,nome,unidade,estoque_atual,estoque_minimo,estoque_ideal,ativo,origem_producao,setor_fabricante,'
-      + 'tem_inacabado,estoque_inacabado,inacabado_minimo,inacabado_ideal,servico_acabamento,servico_bruto,categoria_estoque_id')
+      + 'tem_inacabado,estoque_inacabado,inacabado_minimo,inacabado_ideal,servico_acabamento,servico_bruto,categoria_estoque_id,local_estoque')
     .eq('controla_estoque', true).order('nome');
   // 7.x (15/10/2026): leitura recusada virava lista vazia — o painel dizia "Nenhum item sob controle ainda" e a janela de retirada, "nenhum item"
   return { itens: (data || []) as unknown as ItemCadastro[], erro: error ? error.message : '' };
@@ -1832,7 +1833,9 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: { currentUser?:
  * material de uma OP específica, que vai direto para o kit; este trata de
  * reposição de prateleira, que não tem OP nenhuma amarrada.
  */
-export function PainelFabricacaoRecebimento({ currentUser, onCreditou }: { currentUser?: UsuarioLogado | null; onCreditou: () => void }) {
+export function PainelFabricacaoRecebimento({ currentUser, onCreditou, onContagem }: { currentUser?: UsuarioLogado | null; onCreditou: () => void;
+  onContagem?: (n: number | 'erro' | null) => void }) {   // o número da aba; nulo = ainda não lido
+  const [lido, setLido] = useState(false);
   const [fila, setFila] = useState<DemandaDoSetor[]>([]);
   const [conferindo, setConferindo] = useState<DemandaDoSetor | null>(null);
   const [qtd, setQtd] = useState('');
@@ -1848,8 +1851,11 @@ export function PainelFabricacaoRecebimento({ currentUser, onCreditou }: { curre
     const lida = await lerFabricacoesAguardandoCredito();
     // 7.x (15/10/2026): leitura recusada virava fila vazia e o painel inteiro sumia; agora mantém a última fila lida e mostra a faixa de erro
     if (lida.erro) setErroFila(lida.erro); else { setErroFila(''); setFila(lida.fila); }
+    setLido(true);
   };
   useEffect(() => { recarregar(); }, []);
+  // quem não gere o estoque não vê o painel, então a aba também não conta para ele
+  useEffect(() => { onContagem?.(!pode ? 0 : erroFila ? 'erro' : !lido ? null : fila.length); }, [pode, lido, erroFila, fila]);
 
   // a quantidade vai para o campo com vírgula ("0,125"): com ponto, o mesmo número seria lido como milhar
   const textoDaQuantidade = (v: unknown) => (v == null ? '' : String(v).replace('.', ','));
@@ -2230,7 +2236,7 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
     setItens(lista => lista.map(x => x.id === item.id ? { ...x, categoria_estoque_id: novo } : x));
   };
 
-  const filtradaPorBusca = itens.filter(i => combinaBusca([i.nome, i.codigo], busca));
+  const filtradaPorBusca = itens.filter(i => combinaBusca([i.nome, i.codigo, i.local_estoque], busca));   // digitar o endereço ("A-03") lista a prateleira
   const lista = filtradaPorBusca.filter(i => !filtroCat || (filtroCat === 'sem' ? !i.categoria_estoque_id : i.categoria_estoque_id === filtroCat));
   // grupos da tabela: cada categoria na ordem escolhida pelo Almoxarifado, e "Sem categoria" por último; sem nenhuma categoria criada, a tabela segue sem cabeçalhos de grupo como antes
   const nomeDaCategoria = (id: string) => categorias.find(c => c.id === id)?.nome;
@@ -2324,7 +2330,7 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
           </div>
         )}
         {itens.length > 6 && (
-          <input className="acn-est-pe-filtra" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Filtrar a lista..." />
+          <input className="acn-est-pe-filtra" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Filtrar por nome, código ou endereço..." />
         )}
 
         {carregando ? (
@@ -2341,19 +2347,19 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
             <table className="acn-est-pe-tab">
               <thead>
                 <tr className="acn-est-tr-cab">
-                  {['Código', 'Item', ...(pode && categorias.length ? ['Categoria'] : []), 'Saldo', 'Reservado', 'Disponível', 'Mínimo', 'Ideal', 'Situação', ''].map(h => (
+                  {['Código', 'Item', 'Local', ...(pode && categorias.length ? ['Categoria'] : []), 'Saldo', 'Reservado', 'Disponível', 'Mínimo', 'Ideal', 'Situação', ''].map(h => (
                     <th key={h}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {grupos.length === 0 && (
-                  <tr><td className="acn-est-pe-vazio-td" colSpan={10}>Nenhum item nesta categoria{busca.trim() ? ' com esse filtro' : ''}.</td></tr>
+                  <tr><td className="acn-est-pe-vazio-td" colSpan={11}>Nenhum item nesta categoria{busca.trim() ? ' com esse filtro' : ''}.</td></tr>
                 )}
                 {grupos.map(g => (<React.Fragment key={g.id || 'todos'}>
                 {g.nome && (
                   <tr>
-                    <td className="acn-est-pe-grupo" colSpan={10}>
+                    <td className="acn-est-pe-grupo" colSpan={11}>
                       {g.nome} <span className="acn-est-pe-grupo-n">· {g.itens.length} {g.itens.length === 1 ? 'item' : 'itens'}
                         {g.itens.filter(x => ['abaixo', 'zerado', 'negativo'].includes(situacaoEstoque(x).chave)).length > 0
                           && <b className="acn-est-pe-grupo-rep"> · {g.itens.filter(x => ['abaixo', 'zerado', 'negativo'].includes(situacaoEstoque(x).chave)).length} precisando de reposição</b>}
@@ -2378,6 +2384,11 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
                               && <b> · no mínimo</b>}
                           </div>
                         )}
+                      </td>
+                      {/* endereço de prateleira (14/12/2026): anota-se aqui mesmo */}
+                      <td>
+                        <CelulaDoLocal item={{ id: i.id, nome: i.nome, local_estoque: i.local_estoque }} pode={!!pode}
+                          onGravado={local => setItens(lista => lista.map(x => x.id === i.id ? { ...x, local_estoque: local } : x))} />
                       </td>
                       {pode && categorias.length > 0 && (
                         <td>

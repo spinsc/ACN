@@ -49,7 +49,7 @@ import {
   mdiToolboxOutline, mdiPackageVariantClosed, mdiArrowULeftTop, mdiEyeOutline, mdiLinkVariant, mdiTrayArrowDown,
   mdiCloseCircleOutline, mdiAlertOutline, mdiChevronUp, mdiChevronDown, mdiTruckOutline, mdiClose, mdiNumeric,
   mdiContentSaveOutline, mdiCheckCircleOutline, mdiSendOutline, mdiPlus, mdiDeleteOutline, mdiAccountWrenchOutline,
-  mdiBellOutline, mdiFormatListChecks, mdiWarehouse, mdiInboxArrowDownOutline, mdiHistory,
+  mdiBellOutline, mdiClipboardCheckOutline, mdiFormatListChecks, mdiWarehouse, mdiInboxArrowDownOutline, mdiHistory,
 } from '@mdi/js';
 import type { Opl } from './OpTipo';
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, aberta pelo botão do Almoxarifado (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
@@ -76,6 +76,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const irParaDemandas = () => setAba('demandas');
   const [nDemandasSetor, setNDemandasSetor] = useState(0);
   const [nDemandasGerais, setNDemandasGerais] = useState(0);
+  const [nFabricacao, setNFabricacao] = useState<number | 'erro' | null>(null);   // peças prontas esperando a conferência; nulo = ainda não lido
   // O painel de estoque só é montado na primeira visita à aba (menos leituras ao abrir a tela) e depois fica, para não perder a busca e o filtro
   const [viuEstoque, setViuEstoque] = useState(false);
   if (aba === 'estoque' && !viuEstoque) setViuEstoque(true);
@@ -1455,14 +1456,16 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       {!doTelecom && (
         <Abas className="acn-set-abas" ativa={aba} onChange={setAba} itens={[
           { id: 'fila', rotulo: 'Fila', icone: mdiFormatListChecks, contagem: loading || (erroLeitura && !opls.length) ? null : opls.length },
+          { id: 'conferir', rotulo: 'A conferir', icone: mdiClipboardCheckOutline,   // "!" = não deu para ler a fabricação pronta (a aba mostra o erro)
+            contagem: nFabricacao === 'erro' ? '!' : oplsPendenciaAlmox.length + (nFabricacao || 0) || null },
           { id: 'estoque', rotulo: 'Estoque', icone: mdiWarehouse },
           { id: 'demandas', rotulo: 'Demandas', icone: mdiInboxArrowDownOutline, contagem: nDemandasSetor + nDemandasGerais || null },
           { id: 'historico', rotulo: 'Histórico', icone: mdiHistory },
         ]} />
       )}
 
-      {/* ── Aba Fila: o que há para confirmar fica no alto, junto do trabalho (só aparece quando há) ── */}
-      <div hidden={aba !== 'fila'}>
+      {/* ── Aba A conferir (14/12/2026): o que chegou e espera a conferência do Almoxarifado. No Telecom, que não tem abas, a pendência segue no alto da fila, como sempre ── */}
+      <div hidden={!doTelecom && aba !== 'conferir'}>
       {oplsPendenciaAlmox.length > 0 && (
         <div className="sec-card">
           {/* o ▾/▸ e o mostra/esconde do corpo são só do collapse global (clique em
@@ -1476,7 +1479,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
               <div className="acn-ajuda acn-alm-espaco">
                 O setor concluiu o item — falta só confirmar aqui que o material chegou.
                 Vale para OP que já está em produção (liberada com pendência) e também para a que
-                ainda está na fila de kiting acima: sem esta confirmação, o Kit 100% não fecha.
+                ainda está na fila de kiting: sem esta confirmação, o Kit 100% não fecha.
               </div>
               {oplsPendenciaAlmox.map(o => (
                 <div key={o.id} className="acn-alm-pend">
@@ -1494,8 +1497,12 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       )}
 
       {/* FABRICAÇÃO PRONTA — peça feita aqui dentro esperando a conferência que faz o saldo subir. É fila de balcão, tem gente esperando do outro lado. */}
-      {!doTelecom && <PainelFabricacaoRecebimento currentUser={currentUser} onCreditou={() => fetchAll(true)} />}
+      {!doTelecom && <PainelFabricacaoRecebimento currentUser={currentUser} onCreditou={() => fetchAll(true)} onContagem={setNFabricacao} />}
+      {!doTelecom && !loading && !oplsPendenciaAlmox.length && nFabricacao === 0 && <div className="acn-empty">Nada esperando conferência agora.</div>}
+      </div>
 
+      {/* ── Aba Fila: os kits ── */}
+      <div hidden={aba !== 'fila'}>
       <div className="sec-card">
         <div className="sec-hdr">
           <span>{doTelecom ? 'Separação e envio — OPs de rádio aguardando o Telecom' : 'Kiting — OPs Aguardando Conferencia'} ({filtrarOpls(opls, busca).length})</span>

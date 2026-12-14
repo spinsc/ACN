@@ -22,8 +22,10 @@ const COM_MARCA = op(44, { status_geral: 'Kit OK - Aguardando PCP', status_almox
 const demanda = (n, descricao) => ({ id: uuid(n), setor_destino: 'Almoxarifado', status: 'Pendente', descricao, numero_opl: 'A9941.2612', opl_id: FILA[0].id, data_abertura: '2026-12-10T12:00:00Z', logs_demanda: [], segundos_pausados: 0, pausado: false });
 const DEMANDAS = [demanda(51, 'ZZ separar cabo de teste'), demanda(52, 'ZZ conferir parafuso de teste')];
 
+const FABRICADA = { id: uuid(61), numero_demanda: 'ZZ-1', descricao: 'ZZ peça fabricada de teste', setor_destino: 'Chicotes', quantidade: 2, quantidade_produzida: 2, unidade: 'UN', data_conclusao: '2026-12-10T12:00:00Z', item_id: uuid(900), numero_opl: 'A9941.2612' };
 const simular = (url, r) => {
   const obj = objeto(r.headers());
+  if (/\/rest\/v1\/demandas_setoriais\?/.test(url) && /estoque_creditado_em=is\.null/.test(url)) return { body: [FABRICADA] };
   if (/\/rest\/v1\/oples\?/.test(url)) {
     if (/pausa_comercial_em=not\.is\.null/.test(url)) return { body: [] };
     if (/baixa_pendente=not\.is\.null/.test(url)) return { body: [COM_MARCA] };
@@ -77,7 +79,7 @@ async function abas(largura, altura, toque) {
   try {
     await page.goto(BASE + '#/almoxarifado', { waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(4500);
     let v = await ver(page);
-    confere('tem as abas Fila, Estoque, Demandas e Histórico, nessa ordem', v.abas.join() === 'Fila,Estoque,Demandas,Histórico', v.abas);
+    confere('tem as abas Fila, A conferir, Estoque, Demandas e Histórico, nessa ordem', v.abas.join() === 'Fila,A conferir,Estoque,Demandas,Histórico', v.abas);
     confere('abre na Fila, com o endereço de sempre', v.ativa === 'Fila' && v.hash === '#/almoxarifado', { a: v.ativa, h: v.hash });
     confere('o número da Fila é o de OPs na fila (3)', v.numeros.Fila === '3', v.numeros);
     confere('o número de Demandas já aparece sem abrir a aba (2 do setor + as gerais em aberto)', Number(v.numeros.Demandas) >= 2, v.numeros);
@@ -85,6 +87,16 @@ async function abas(largura, altura, toque) {
     confere('o aviso vermelho da baixa que falhou aparece na Fila', v.faixa);
     confere('nada estoura para o lado na Fila', v.sobra <= 1, v.sobra);
     await foto('1-fila');
+
+    confere('o número de A conferir já aparece (1 peça fabricada)', v.numeros['A conferir'] === '1', v.numeros);
+    confere('a Fila fica só com os kits: a fabricação pronta não está nela', !/Fabricação pronta/.test(v.texto), v.texto);
+
+    await clicarAba(page, 'A conferir'); v = await ver(page);
+    confere('A conferir: endereço próprio', v.ativa === 'A conferir' && v.hash === '#/almoxarifado/conferir', { a: v.ativa, h: v.hash });
+    confere('A conferir: mostra a fabricação pronta e não a fila', /Fabricação pronta para conferir \(1\)/.test(v.texto) && !/Kiting/.test(v.texto), v.texto);
+    confere('o aviso vermelho continua à vista em A conferir', v.faixa);
+    confere('nada estoura para o lado em A conferir', v.sobra <= 1, v.sobra);
+    await foto('1b-conferir');
 
     await clicarAba(page, 'Estoque'); v = await ver(page);
     confere('Estoque: endereço próprio', v.ativa === 'Estoque' && v.hash === '#/almoxarifado/estoque', { a: v.ativa, h: v.hash });

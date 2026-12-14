@@ -323,7 +323,7 @@ const FASE4 = [
   { id: 'crm', menu: 'Comercial / CRM', rotulos: { kanban: 'Kanban', agenda: 'Agenda', recentes: 'Últimas visualizadas', relatorio: 'Relatório', opls: 'OPs em aberto', faturamentos: 'Faturamentos', demandas: 'Demandas', contatos: 'Contatos' } },
   { id: 'producao', menu: 'Adaptação', rotulos: { producao: 'Produção', veicular: 'SAC veicular', agenda: 'Agendamentos', voucher: 'Voucher', equipes: 'Equipes' } },
   { id: 'rh', menu: 'RH', rotulos: { geral: 'Visão geral', colaboradores: 'Colaboradores', ponto: 'Relógio Ponto', comissoes: 'Comissões', relatorios: 'Relatórios', autorizacoes: 'Autorizações' } },
-  { id: 'almoxarifado', menu: 'Almoxarifado', rotulos: { fila: 'Fila', estoque: 'Estoque', demandas: 'Demandas', historico: 'Histórico' } },
+  { id: 'almoxarifado', menu: 'Almoxarifado', rotulos: { fila: 'Fila', conferir: 'A conferir', estoque: 'Estoque', demandas: 'Demandas', historico: 'Histórico' } },
   { id: 'serralheria', menu: 'Serralheria', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },
   { id: 'chicotes', menu: 'Chicotes', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },
   { id: 'laboratorio', menu: 'Laboratório', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },

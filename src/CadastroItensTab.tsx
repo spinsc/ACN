@@ -7,6 +7,7 @@ import { lerPlanilha, primeiraAbaComDados } from './LerPlanilha';
 import { EXT_PLANILHAS_IMPORTACAO } from './FormatosArquivo';
 import { confirmar } from './Feedback';
 import { CamposEstoqueItem, CamposEstruturaChicote } from './Estoque';
+import { normalizarLocal, TAMANHO_DO_LOCAL } from './LocalDeEstoque';   // 14/12/2026: endereço de prateleira
 import { hojeISO, Faixa, Botao, Selo } from './Interface';
 import { lerPaginado } from './LerPaginado';
 import { CampoMoeda } from './CampoMoeda';
@@ -41,7 +42,7 @@ const ITEM_VAZIO: Record<string, unknown> = {
   // Controle de estoque é opt-in (ver Estoque.tsx): item nasce sem controle e
   // só passa a dar baixa, conferir mínimo e travar liberação quando alguém do
   // Almoxarifado ligar o checkbox — decidido com o usuário em 24/09/2026.
-  controla_estoque: false, estoque_atual: 0, estoque_minimo: null, estoque_ideal: null,
+  controla_estoque: false, estoque_atual: 0, estoque_minimo: null, estoque_ideal: null, local_estoque: '',
   tem_inacabado: false, estoque_inacabado: 0, inacabado_minimo: null, inacabado_ideal: null,
   servico_acabamento: '', servico_bruto: '',
 };
@@ -269,6 +270,7 @@ function ItemModal({
       setor_separacao: form.setor_separacao === 'Telecom' ? 'Telecom' : null,
       // o Conjunto Elétrico (gatilho da estrutura) nunca tem serial, mesmo que alguém marque
       tem_serial: !!form.tem_serial && !form.eh_conjunto_instalacao,
+      local_estoque: normalizarLocal(form.local_estoque),
       // `estoque_atual` de propósito fora daqui: saldo só muda por contagem,
       // baixa ou entrada, pela função do banco (ver Estoque.tsx). Se saísse
       // neste payload, salvar o cadastro sobrescreveria o saldo real.
@@ -446,6 +448,16 @@ function ItemModal({
           </div>
 
           <Section title="📦 Estoque" />
+          {/* endereço de prateleira (14/12/2026): vale com ou sem controle de estoque */}
+          <Row>
+            <Field label="Local na prateleira" flex={1.3}>
+              <input className="acn-cit-inp" value={form.local_estoque || ''} maxLength={TAMANHO_DO_LOCAL} placeholder="ex.: A-03-02" aria-label="Local na prateleira"
+                onChange={e => set('local_estoque', e.target.value.toUpperCase())} />
+            </Field>
+            <Field label=" " flex={2}>
+              <div className="acn-cit-origem-ajuda">Aparece na conferência do kit, e a lista de separação sai na ordem do caminho. Vazio = ninguém anotou.</div>
+            </Field>
+          </Row>
           <CamposEstoqueItem form={form} set={set} currentUser={currentUser} />
 
           <Section title="🏭 Origem do item" />

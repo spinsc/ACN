@@ -16,6 +16,8 @@ const escritaSimulada = (url, metodo) => {
   if (/\/rest\/v1\/(audit_log|mencoes)/.test(url)) return { status: 201, body: [] };
   return null;
 };
+// A ficha é real, mas as OPs de garantia dela não: desde 13/12/2026 existe uma de verdade (A1562.2610-G0002), e o teste parte da ficha ainda sem nenhuma
+const SEM_OP_DE_GARANTIA = (url) => (/\/rest\/v1\/oples\?/.test(url) && (url.includes('garantia_id=eq.') || /opl=(like|eq)\.A1562\.2610-G/.test(url)) ? { body: [] } : null);
 const texto = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : null; }, sel);
 const clicarBotao = (page, dentro, t) => page.evaluate((d, t) => {
   const b = [...document.querySelectorAll(d + ' button')].find(x => x.innerText.trim().includes(t));
@@ -32,7 +34,7 @@ const vazando = (page) => page.evaluate((s) => {
 
 async function ficha() {
   console.log('Ficha GAR-0002 e a janela, 1500 px');
-  const t = await abrir({ largura: 1500, altura: 950, usuario: USUARIO_ADMIN, escritaSimulada });
+  const t = await abrir({ largura: 1500, altura: 950, usuario: USUARIO_ADMIN, simular: SEM_OP_DE_GARANTIA, escritaSimulada });
   const { page, gravacoes } = t;
   try {
     await page.goto(BASE + '#/sac/ficha/' + FICHA, { waitUntil: 'domcontentloaded' });
@@ -118,7 +120,7 @@ async function ficha() {
 
 async function celular() {
   console.log('Janela no celular, 390 px');
-  const t = await abrir({ largura: 390, altura: 844, toque: true, usuario: USUARIO_ADMIN, escritaSimulada });
+  const t = await abrir({ largura: 390, altura: 844, toque: true, usuario: USUARIO_ADMIN, simular: SEM_OP_DE_GARANTIA, escritaSimulada });
   const { page } = t;
   try {
     await page.goto(BASE + '#/sac/ficha/' + FICHA, { waitUntil: 'domcontentloaded' });
