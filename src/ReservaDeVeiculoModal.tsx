@@ -26,7 +26,7 @@ const em = (iso: string) => new Date(String(iso).slice(0, 10) + 'T12:00:00').toL
 export function CamposDaReserva({ f, setF, desabilitado, aoConflitar }: Livre) {
   const hoje = hojeISO();
   const [frota, setFrota] = useState<Livre[]>([]);
-  const [viagens, setViagens] = useState<unknown[]>([]);
+  const [viagens, setViagens] = useState<Livre[]>([]);
   const [outras, setOutras] = useState<Livre[]>([]);
   const [erroLeitura, setErroLeitura] = useState('');
   const set = (k: string, v: unknown) => setF((x: Livre) => ({ ...x, [k]: v }));

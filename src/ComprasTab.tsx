@@ -1,4 +1,5 @@
 import { nomeDoPedido } from './NomeDoPedido';
+import type { Livre } from './LivreTipos';
 import { bancoCompras as supabase } from './banco';
 import { anexarValoresDosPedidos, anexarValoresDoPedido, vencedorasSemValor, AVISO_SEM_VALORES } from './PedidoValores';
 import { intervaloVisivel } from './IntervaloVisivel';
@@ -1067,7 +1068,7 @@ function PainelEsperandoMinhaAprovacao({ lista, outros, canVerValor, fmt, onAbri
             {/* R6 (13/10/2026): a alçada que ainda falta (por valor ou por departamento), e a etapa da compra quando ela ainda não chegou à aprovação */}
             {(p._alcadas || []).length > 0 && (
               <div className="acn-ajuda atencao acn-cmp-aprov-alc">
-                Pendente: {(p._alcadas || []).map((a: unknown) => rotuloDaAlcada(a, canVerValor)).join(' · ')}
+                Pendente: {(p._alcadas || []).map((a: Livre) => rotuloDaAlcada(a, canVerValor)).join(' · ')}
                 {p.status_compra !== 'Aguardando Aprovação' ? ` — compra em "${p.status_compra}"` : ''}
               </div>
             )}
@@ -1428,7 +1429,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     const desdeDaAlcada = (id: string) => (alcadas[id] || []).map((a) => a.solicitado_em || a.criado_em).filter(Boolean).sort()[0];
     setEsperando((peds || [])
       .map((p) => ({ ...p, _desde: desde[p.id] || desdeDaAlcada(p.id) || p.ultima_movimentacao_em || p.data_criacao, _cotacoes: nCot[p.id] || 0, _alcadas: alcadas[p.id] || [] }))
-      .sort((a, b) => String(a._desde).localeCompare(String(b._desde))));
+      .sort((a, b) => String(a._desde).localeCompare(String(b._desde))) as unknown as PedidoCompra[]);
   };
 
   const load = async (silent=false) => {
@@ -2415,8 +2416,8 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     return ordem === 'padrao' ? achados : ordenarPedidos(achados, ordem as OrdemDeCompras, entregasLinhas);
   })();
   const agruparPorStatus  = filtro === '';
-  const pedidosAtivos     = agruparPorStatus ? pedidosVista.filter((p) => !['Recebido', DESCARTADA].includes(p.status_compra)) : pedidos;
-  const pedidosConcluidos = agruparPorStatus ? pedidosVista.filter((p) => ['Recebido', DESCARTADA].includes(p.status_compra)) : [];
+  const pedidosAtivos     = agruparPorStatus ? pedidosVista.filter((p) => !['Recebido', DESCARTADA].includes(p.status_compra!)) : pedidos;
+  const pedidosConcluidos = agruparPorStatus ? pedidosVista.filter((p) => ['Recebido', DESCARTADA].includes(p.status_compra!)) : [];
 
   const renderPedidoRow = (p: PedidoCompra) => {
     const row   = inline[p.id] || {valor:'',prazo:'',salvando:false};

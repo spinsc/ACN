@@ -15,6 +15,7 @@
 //  • a sobra de centavos do rateio vai para a parte de MAIOR percentual (a primeira, se empatar), para a soma fechar exata.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
+import type { Database as BancoDespesas } from './banco/tipos.financeiro';
 import { confirmarRemocao } from './Feedback';
 import { bancoFinanceiro as supabase } from './banco';
 import { logChange } from './AuditSystem';
@@ -37,6 +38,7 @@ const paraCampo = (v: unknown) => String(v).replace('.', ',');
 export const ultimoDiaDoMes = (ano: number, mes: number) => new Date(ano, mes, 0).getDate();
 
 // ─── RATEIO ───────────────────────────────────────────────────────────────────
+type LinhaDeDespesa = BancoDespesas['public']['Tables']['centro_custo_despesas']['Insert'];
 export type ParteRateio = { centroId: string; percentual: number };
 
 /** Divide `total` entre as partes, em centavos: cada uma leva o seu percentual (para baixo) e a SOBRA vai para a de maior percentual. A soma fecha exata. */
@@ -70,7 +72,7 @@ export function percentuaisIguais(n: number): string[] {
 const novoUuid = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); }));
 
 /** As linhas de despesa que um lançamento gera: uma, ou uma por parte do rateio (todas no mesmo grupo). `base` = os campos comuns. */
-export function montarLinhasDespesa({ base, valor, centroId, partes }: { base: any; valor: number; centroId: string; partes?: ParteRateio[] | null }) {
+export function montarLinhasDespesa({ base, valor, centroId, partes }: { base: Livre; valor: number; centroId: string; partes?: ParteRateio[] | null }) {
   if (!partes || !partes.length) return [{ ...base, centro_custo_id: centroId, valor: r2(valor) }];
   const grupo = novoUuid();
   return ratearValor(valor, partes).map(p => ({ ...base, centro_custo_id: p.centroId, valor: p.valor, rateio_grupo_id: grupo, rateio_percentual: p.percentual }));
@@ -140,10 +142,10 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: Li
       categoria_id: categoriaId || null, fornecedor: fornecedor.trim() || null, numero_nf: numeroNf.trim() || null,
       empresa: empresaParaGravar(empresa), ...quem,
     };
-    let linhas: any[];
+    let linhas: Livre[];
     if (ehParcelado) linhas = [{ ...base, centro_custo_id: centro.id, valor: 0, valor_total_negociado: v, parcelado: true, num_parcelas: parcelasLidas.n }];
     else linhas = montarLinhasDespesa({ base, valor: v as number, centroId: centro.id, partes: ratear ? partesNum as ParteRateio[] : null });
-    const { data: criadas, error } = await supabase.from('centro_custo_despesas').insert(linhas).select('id,centro_custo_id');
+    const { data: criadas, error } = await supabase.from('centro_custo_despesas').insert(linhas as LinhaDeDespesa[]).select('id,centro_custo_id');
     if (error || !criadas?.length) {
       setSalvando(false); setErro('Erro ao lançar a despesa: ' + (error?.message || 'o banco não devolveu o registro')); return;
     }
@@ -165,7 +167,7 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: Li
         <div className="acn-modal-cab"><span className="modal-title">Lançar despesa — {centro.codigo}</span></div>
         <div className="acn-modal-corpo acn-form-cheio">
           <div className="acn-ajuda">{centro.nome}</div>
-          <Chips rotulo="Forma de pagamento" ativo={forma} onChange={f => trocarForma(f as any)} itens={[{ id: 'vista', rotulo: 'À vista' }, { id: 'parcelado', rotulo: 'Parcelado' }]} />
+          <Chips rotulo="Forma de pagamento" ativo={forma} onChange={f => trocarForma(f as 'vista' | 'parcelado')} itens={[{ id: 'vista', rotulo: 'À vista' }, { id: 'parcelado', rotulo: 'Parcelado' }]} />
 
           <div className="acn-cc-linha">
             <div className="form-group">

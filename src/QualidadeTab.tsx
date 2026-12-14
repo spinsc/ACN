@@ -1,4 +1,5 @@
 import { bancoOp as supabase } from './banco';
+import type { OrdemSac } from './SacTipos';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (Etapa 17, onda 5b): a assinatura do CQ mora no bucket PRIVADO
@@ -13,13 +14,14 @@ import Icone from './Icone';
 import { mdiClipboardCheckOutline, mdiWrenchOutline, mdiEyeOutline, mdiCheck, mdiClose } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Opl } from './OpTipo';
 
 const semDado = (v: unknown) => !v || !String(v).trim();
 
 // 10/11/2026 (pedido do usuário): o CQ NÃO pede mais os seriais dos itens instalados na vistoria do carro. Serial é informado só pelo Almoxarifado (separação/embalagem).
 // A regra de 07/10/2026 (CQ obrigava um serial por item vendido) saiu; as auditorias antigas que já guardam `cq_auditorias.seriais_instalados` continuam sendo mostradas no dossiê.
 
-function SignatureCanvas({ onSave }: { onSave?: any }) {
+function SignatureCanvas({ onSave }: { onSave: (assinatura: string) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [hasStrokes, setHasStrokes] = useState(false);
@@ -60,16 +62,16 @@ function SignatureCanvas({ onSave }: { onSave?: any }) {
 }
 
 export default function QualidadeTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [opls, setOpls] = useState<any[]>([]);
+  const [opls, setOpls] = useState<Opl[]>([]);
   const [ordensOS, setOrdensOS] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(false);
   const [checklist, setChecklist] = useState<Livre[]>([]);
-  const [modalAudit, setModalAudit] = useState<any>(null);
-  const [modalVer, setModalVer] = useState(null);
+  const [modalAudit, setModalAudit] = useState<Livre | null>(null);
+  const [modalVer, setModalVer] = useState<Opl | null>(null);
   const [checkStates, setCheckStates] = useState<Record<string, unknown>>({});
   const [busca, setBusca] = useState('');
   const [obsAudit, setObsAudit] = useState('');
-  const [signData, setSignData] = useState(null);
+  const [signData, setSignData] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   // Etapa 7.35 (02/10/2026): leitura que falha avisa em vez de parecer "Nenhuma OP aguardando auditoria"
   const [erroLeitura, setErroLeitura] = useState('');
@@ -97,7 +99,7 @@ export default function QualidadeTab({ currentUser }: { currentUser: UsuarioLoga
   };
 
   // checkStates: null=PENDENTE, true=OK, false=NOK, 'na'=N/A
-  const abrirAuditoria = (row: unknown) => {
+  const abrirAuditoria = (row: Livre) => {
     const states: Record<string, unknown> = {};
     checklist.forEach(it => states[it.id] = null);
     setCheckStates(states);
@@ -113,7 +115,7 @@ export default function QualidadeTab({ currentUser }: { currentUser: UsuarioLoga
   const aprovar = async () => {
     if (!signData) { alert('Assine o checklist antes de aprovar!'); return; }
     setUploading(true);
-    const row = modalAudit;
+    const row = modalAudit!;
     const ehOS = row._tipo === 'os';
     const numero = ehOS ? row.numero_os : row.opl;
     const agora = new Date().toISOString();
@@ -153,7 +155,7 @@ export default function QualidadeTab({ currentUser }: { currentUser: UsuarioLoga
     if (ehOS) {
       const novoRow = {
         // S1 (27/10/2026): a OS cobrada vai ao SAC enviar ao Fiscal; a OS sem cobrança (garantia dentro da cobertura ou cortesia) já está concluída e vai à entrega, sem Fiscal
-        status: statusAposCQ(row),
+        status: statusAposCQ(row as OrdemSac),
         resultado_cq: 'Aprovado',
         cq_auditor: currentUser?.nome,
         data_cq: agora,
@@ -197,7 +199,7 @@ export default function QualidadeTab({ currentUser }: { currentUser: UsuarioLoga
 
   const reprovar = async () => {
     if (!obsAudit.trim()) { alert('Informe o motivo da reprovacao!'); return; }
-    const row = modalAudit;
+    const row = modalAudit!;
     const ehOS = row._tipo === 'os';
     const numero = ehOS ? row.numero_os : row.opl;
     const agora = new Date().toISOString();

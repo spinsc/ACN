@@ -54,11 +54,11 @@ const clonar = (v: unknown) => (v === undefined ? v : JSON.parse(JSON.stringify(
 // ── número de cada cópia ─────────────────────────────────────────────────────
 
 /** A letra do número da OP: A (ACN) ou D (Detech), a mesma regra da Nova OP. */
-export const letraDaEmpresa = (origem: any) => (/detech/i.test(String(origem?.faturamento_empresa || '')) ? 'D' : 'A');
+export const letraDaEmpresa = (origem: Livre) => (/detech/i.test(String(origem?.faturamento_empresa || '')) ? 'D' : 'A');
 
 /** O que a pessoa digitou vira o número da OP: 1 a 4 dígitos é o pedido de venda (vira "A1801.2610", com a letra da empresa e o ano e o mês de hoje, como na Nova OP);
  *  qualquer outra coisa é o número completo, como foi digitado (maiúsculo, sem espaço). */
-export function numeroDaCopia(digitado: string, origem: unknown, agora: Date = new Date()): { numero: string; erro?: string } {
+export function numeroDaCopia(digitado: string, origem: Livre, agora: Date = new Date()): { numero: string; erro?: string } {
   const t = String(digitado || '').trim().toUpperCase();
   if (/^\d{1,4}$/.test(t)) {
     const yy = String(agora.getFullYear()).slice(-2), mm = String(agora.getMonth() + 1).padStart(2, '0');
@@ -69,7 +69,7 @@ export function numeroDaCopia(digitado: string, origem: unknown, agora: Date = n
 }
 
 /** A lista digitada (um número por linha; vírgula, ponto e vírgula e espaço também separam) vira uma linha por cópia, com o número que será criado e o problema, se houver. */
-export function numerosDasCopias(texto: string, origem: unknown, agora: Date = new Date()) {
+export function numerosDasCopias(texto: string, origem: Livre, agora: Date = new Date()) {
   const itens = String(texto || '').split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
   const vistos = new Map<string, number>();
   const linhas = itens.map(digitado => {
@@ -129,10 +129,10 @@ export async function buscarCardsPorPv(pvs: string[]): Promise<{ porPv: Record<s
   return { porPv };
 }
 
-const nomeDoCard = (c: any) => String(c?.titulo || c?.orgao || 'card sem título');
+const nomeDoCard = (c: Livre | null) => String(c?.titulo || c?.orgao || 'card sem título');
 
 /** Qual card a cópia recebe, e o que a janela escreve sobre isso. `cardOrigem` é o card da OP de origem (ou null); `porPv`, o que o CRM respondeu para os pedidos de venda. */
-export function cardDaCopia(escolha: EscolhaDeCard, numero: string, origem: Livre, cardOrigem: unknown, porPv: Record<string, Livre[]>): { id: string | null; texto: string; atencao: boolean } {
+export function cardDaCopia(escolha: EscolhaDeCard, numero: string, origem: Livre, cardOrigem: Livre | null, porPv: Record<string, Livre[]>): { id: string | null; texto: string; atencao: boolean } {
   if (escolha === 'nenhum') return { id: null, texto: 'sem card', atencao: false };
   if (escolha === 'mesmo') {
     return origem?.crm_oportunidade_id
@@ -269,7 +269,7 @@ export function formularioDaCopiaDaOs(origem: Livre, quantidade: number) {
     cliente_nome: textoOuVazio(origem?.cliente_nome), empresa_orgao: textoOuVazio(origem?.empresa_orgao), endereco: textoOuVazio(origem?.endereco),
     cpf_cnpj: textoOuVazio(origem?.cpf_cnpj), telefone: textoOuVazio(origem?.telefone), email: textoOuVazio(origem?.email),
     prazo_orcamento: diaOuVazio(origem?.prazo_orcamento), data_prevista_entrega: diaOuVazio(origem?.data_prevista_entrega),
-    acessorios: [] as any[],
+    acessorios: [] as { descricao: string; presente: boolean }[],
     despesa_deslocamento: dinheiroEmTexto(origem?.despesa_deslocamento), despesa_hospedagem: dinheiroEmTexto(origem?.despesa_hospedagem), despesa_alimentacao: dinheiroEmTexto(origem?.despesa_alimentacao),
     atendimento_setor: (origem?.atendimento_setor === 'Telecom' ? 'Telecom' : '') as ''|'Telecom',   // 03/12/2026: a cópia segue sendo atendimento do Telecom
     is_veiculo: !!origem?.is_manutencao_veicular,

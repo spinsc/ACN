@@ -49,7 +49,7 @@ export type ItemVinculo = {
   /** de onde o pedido nasceu (hoje só o desenvolvimento usa: 'pcp' = pedido do PCP à Engenharia, que segura a OP — Etapa 18c) */
   origem?: string | null;
   /** só no Dossiê do lote: as unidades (sufixos /NN) a que o mesmo registro está ligado */
-  unidades?: any;
+  unidades?: string[];
 };
 
 const txt = (v: unknown) => (v == null ? '' : String(v).trim());
@@ -110,7 +110,7 @@ export async function origemDaOp(op: Opl, falhas?: string[]) {
       .select(COLUNAS_PEDIDO_LICITACAO)
       .or(`opl_id.eq.${op.id},opl.eq.${txt(op.opl)}`), falhas, 'pedido da licitação'),
   ]);
-  const oportunidade: Record<string, any> | null = crm[0] || null;
+  const oportunidade: Livre | null = crm[0] || null;
   const pedido = pedidos[0] || null;
   const licitacaoId = pedido?.licitacao_id || oportunidade?.licitacao_processo_id || null;
 
@@ -389,13 +389,13 @@ export async function buscarOps(termo: string, falhas?: string[], achadas?: { to
 
 /** Quando recebe o id (texto) e o banco recusa a leitura da OP, LANÇA o erro: "OP não encontrada" é só para OP que não existe (12e80, 25/11/2026). */
 export async function carregarDossie(opOuId: unknown) {
-  let opLida: any;
+  let opLida: Opl | null | undefined;
   if (typeof opOuId === 'string') {
     const falhaDaOp: string[] = [];
     opLida = (await tentar(supabase.from('oples').select('*').eq('id', opOuId).maybeSingle(), falhaDaOp, 'a OP'))[0];
     if (!opLida && falhaDaOp.length) throw new Error('O banco não respondeu à leitura da OP.');
   } else {
-    opLida = opOuId;
+    opLida = opOuId as Opl;
   }
   if (!opLida) return null;
   // o valor da OP mora em `oples_valores` (V2b do "ver valores no banco", 24/11/2026); leitura recusada deixa a OP como veio

@@ -3,6 +3,7 @@
 // Regras que a janela cuida (o banco confere de novo, ao gravar): um serviço POR CARRO (a OP escolhida abre a lista das OPs da mesma venda e cada carro marcado vira um serviço), o carro que já tem
 // serviço do mesmo tipo em aberto fica de fora (a não ser que a pessoa marque "pedir mesmo assim"), os anexos sobem ANTES do pedido e saem do armazenamento se o pedido não for gravado.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { AnexoDoServico } from './TerceirosFluxo';
 import { mdiClose, mdiPlus, mdiPaperclip, mdiTrashCanOutline, mdiLinkVariant } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, hojeISO } from './Interface';
@@ -31,7 +32,7 @@ const UNIDADES_VAZIAS = { lista: [] as Livre[], base: '', erro: null as string |
  * pode vir travada (`bloquearLigacao`): quem pede dali não troca o carro, mas ainda escolhe quais carros do lote levam o serviço.
  * `aoPedido(servicosPedidos)` é chamado depois de gravar (a janela já mostrou o aviso de sucesso); `aoCadastrarPrestador(prestador)` avisa a tela de trás que a lista de prestadores mudou.
  */
-export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null, onClose, aoPedido, aoCadastrarPrestador }: { tipos: Livre; prestadores: Livre[]; currentUser: UsuarioLogado; preset?: any; onClose: () => void; aoPedido: any; aoCadastrarPrestador?: (valor: Livre) => void }) {
+export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null, onClose, aoPedido, aoCadastrarPrestador }: { tipos: Livre; prestadores: Livre[]; currentUser: UsuarioLogado; preset?: Livre | null; onClose: () => void; aoPedido: (feito: Livre) => void; aoCadastrarPrestador?: (valor: Livre) => void }) {
   const hoje = hojeISO();
   const veValor = veValores(currentUser);
   const tiposAtivos = useMemo(() => tipos.filter((t: Livre) => t.ativo), [tipos]);
@@ -122,7 +123,7 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
     const e = erroDoPedido(form, hoje, { veValor, quantidadeDeServicos: quantidade });
     if (e) { setErro(e); return; }
     setErro(''); setOcupado(true);
-    let enviados = { anexos: [] as any[], caminhos: [] as string[], erros: [] as string[] };
+    let enviados = { anexos: [] as AnexoDoServico[], caminhos: [] as string[], erros: [] as string[] };
     if (arquivos.length) {
       enviados = await enviarAnexos(arquivos, novaPastaDeAnexos());
       if (enviados.erros.length) {
@@ -317,7 +318,7 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
  * A janela de pedir para quem chama de OUTRA tela (OP, OS, Engenharia, Serralheria, Almoxarifado): lê os tipos e os prestadores sozinha e abre o pedido já com o `preset`.
  * Leitura que falha mostra o aviso vermelho em vez de uma janela com listas vazias (a falha não pode parecer "não há tipos").
  */
-export function SolicitarServicoDeTerceiro({ currentUser, preset = null, onClose, aoPedido }: { currentUser: UsuarioLogado; preset?: unknown; onClose: () => void; aoPedido?: unknown }) {
+export function SolicitarServicoDeTerceiro({ currentUser, preset = null, onClose, aoPedido }: { currentUser: UsuarioLogado; preset?: Livre | null; onClose: () => void; aoPedido?: (feito: Livre) => void }) {
   const [dados, setDados] = useState<Livre | null>(null);
   useEffect(() => {
     let vivo = true;
@@ -336,5 +337,5 @@ export function SolicitarServicoDeTerceiro({ currentUser, preset = null, onClose
       </div>
     );
   }
-  return <ModalSolicitar tipos={dados.tipos} prestadores={dados.prestadores} currentUser={currentUser} preset={preset} onClose={onClose} aoPedido={aoPedido} />;
+  return <ModalSolicitar tipos={dados.tipos} prestadores={dados.prestadores} currentUser={currentUser} preset={preset} onClose={onClose} aoPedido={aoPedido!} />;
 }

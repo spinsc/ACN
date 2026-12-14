@@ -81,7 +81,7 @@ const fmtDT = (v: string) => {
 // aqui pra garantir uma única verdade, igual fizemos com
 // resolverMencoesRespondidas em MencaoTextarea.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
-export async function concluirAnaliseSetor(setor: Livre, solicitacao: any, opts: { notas?: string | null; usuario: string }) {
+export async function concluirAnaliseSetor(setor: Livre, solicitacao: Livre, opts: { notas?: string | null; usuario: string }) {
   const agora = new Date().toISOString();
   const notas = opts.notas?.trim() || null;
   await supabase.from('analise_setores').update({
@@ -135,7 +135,7 @@ export function podeCancelarAnalise(sol: Livre, usuario: UsuarioLogado): boolean
 }
 
 /** Pergunta o motivo e cancela. Devolve true se cancelou. */
-export async function cancelarSolicitacaoAnalise(sol: any, usuario: UsuarioLogado): Promise<boolean> {
+export async function cancelarSolicitacaoAnalise(sol: Livre, usuario: UsuarioLogado): Promise<boolean> {
   if (!podeCancelarAnalise(sol, usuario)) {
     alert('Só quem pediu a análise, administradores e gerentes podem cancelá-la.');
     return false;
@@ -172,7 +172,7 @@ export async function contarAnalisesPendentesPorSetor(): Promise<Record<string, 
   return cont;
 }
 
-export async function reabrirAnaliseSetor(setor: any) {
+export async function reabrirAnaliseSetor(setor: Livre) {
   await supabase.from('analise_setores').update({
     status: 'pendente', analisado_por: null, analisado_em: null, notas: null, notas_editado_em: null, notas_editado_por: null,
   }).eq('id', setor.id);
@@ -470,7 +470,7 @@ export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, orige
     return () => { supabase.removeChannel(ch); };
   }, [load]);
 
-  const concluirSetor = async (setor: Livre, sol: unknown) => {
+  const concluirSetor = async (setor: Livre, sol: Livre) => {
     if (!await confirmar(`Concluir a análise do setor ${setor?.setor || setor?.nome || ''}?`)) return;
     setFinalizando(setor.id);
     const usuario = currentUser?.nome || currentUser?.email || 'Sistema';
@@ -485,7 +485,7 @@ export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, orige
   const ativas = solicitacoes.filter(s => s.status === 'em_andamento');
   const finalizadas = solicitacoes.filter(s => s.status === 'finalizada');
   const canceladas = solicitacoes.filter(s => s.status === 'cancelada');
-  const cancelar = async (sol: unknown) => { if (await cancelarSolicitacaoAnalise(sol, currentUser)) load(); };
+  const cancelar = async (sol: Livre) => { if (await cancelarSolicitacaoAnalise(sol, currentUser)) load(); };
 
   return (
     <div className="acn-ana-painel">

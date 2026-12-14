@@ -44,7 +44,7 @@ export const Carregando = () => <div className="acn-empty">Carregando…</div>;
 // ── O mês de UMA pessoa: totais e dia a dia ──────────────────────────────────────────────────────────────────────────────────────────────
 export function PontoDaPessoa({ rhId, mes, versao, ehMeu = false }: { rhId: string; mes: string; versao?: unknown; ehMeu?: unknown }) {
   const hoje = hojeISO();
-  const [estado, setEstado] = useState<Record<string, any>>({ carregando: true, erro: '', totais: null, dias: [] });
+  const [estado, setEstado] = useState<Livre>({ carregando: true, erro: '', totais: null, dias: [] });
   useEffect(() => {
     let vivo = true;
     setEstado(e => ({ ...e, carregando: true }));
@@ -118,7 +118,7 @@ const PESO_DA_SITUACAO: Record<string, number> = { ainda_nao_bateu: 0, antes_do_
 
 function EquipeHoje({ versao, abrirPessoa }: { versao?: unknown; abrirPessoa: (id: unknown, nome: unknown) => void }) {
   const hoje = hojeISO();
-  const [estado, setEstado] = useState<Record<string, any>>({ carregando: true, erro: '', linhas: [], atualizadoEm: null });
+  const [estado, setEstado] = useState<Livre>({ carregando: true, erro: '', linhas: [], atualizadoEm: null });
   const agoraMin = useMinutoAgora();   // 30/11/2026: o horário de cada pessoa decide se ela "ainda não bateu" ou se ainda não é a hora dela
   useEffect(() => {
     let vivo = true;
@@ -177,7 +177,7 @@ function EquipeHoje({ versao, abrirPessoa }: { versao?: unknown; abrirPessoa: (i
 
 // ── Resumo do mês e horas extras (a mesma leitura, duas tabelas) ──────────────────────────────────────────────────────────────────────────
 function EquipeNoMes({ mes, versao, abrirPessoa, soExtras = false }: { mes: string; versao?: unknown; abrirPessoa: (id: unknown, nome: unknown) => void; soExtras?: boolean }) {
-  const [estado, setEstado] = useState<Record<string, any>>({ carregando: true, erro: '', linhas: [] });
+  const [estado, setEstado] = useState<Livre>({ carregando: true, erro: '', linhas: [] });
   useEffect(() => {
     let vivo = true;
     setEstado(e => ({ ...e, carregando: true }));

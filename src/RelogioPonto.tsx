@@ -7,6 +7,7 @@
 // As "Horas lançadas" são as que o RH digita à mão (RHTab.tsx, tabela rh_lancamentos): não se misturam com o ponto da Secullum, por isso vêm de fora (`horasLancadas`).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Livre } from './LivreTipos';
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 26/11/2026 (Fase 5, parte 2): a visão tem endereço (#/<tela>/<visão>)
 import { mdiRefresh, mdiDownload, mdiPlus } from '@mdi/js';
 import { Chips, Botao, BotaoLink, Faixa, Selo, hojeISO } from './Interface';
@@ -515,7 +516,7 @@ export default function RelogioPonto({ funcionarios, desligados, currentUser, on
   const ultimaComDetalhe = rodadas.find(r => r.terminada_em && r.detalhes);
   const semParIds = ultimaComDetalhe?.detalhes?.sem_par || [];
   const idsComPonto = useMemo(() => new Set([...dadosAtuais.totais.keys()]), [dadosAtuais]);
-  const pendenciasVinculo = useMemo(() => devem.filter((p: unknown) => situacaoNaSecullum(p, semParIds, idsComPonto).id !== 'ok' && situacaoNaSecullum(p, semParIds, idsComPonto).id !== 'sem_leitura' || !ligacaoDoUsuario(p, usuarios).usuario).length, [devem, semParIds, idsComPonto, usuarios]);
+  const pendenciasVinculo = useMemo(() => devem.filter((p: Livre) => situacaoNaSecullum(p, semParIds, idsComPonto).id !== 'ok' && situacaoNaSecullum(p, semParIds, idsComPonto).id !== 'sem_leitura' || !ligacaoDoUsuario(p, usuarios).usuario).length, [devem, semParIds, idsComPonto, usuarios]);
 
   if (!perm) return <Carregando />;
   if (perm.erro) return <Faixa tom="erro">Não foi possível conferir as suas permissões do ponto: {perm.erro}</Faixa>;

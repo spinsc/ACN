@@ -41,7 +41,7 @@ export function fraseDaReserva(r: Livre): string {
 }
 
 /** As reservas ativas do mesmo veículo que caem nos dias da viagem (a viagem como está na tela, não a gravada). */
-export function reservasQueConflitam(v: any, reservas: any[], hoje?: string): Livre[] {
+export function reservasQueConflitam(v: Livre, reservas: Livre[], hoje?: string): Livre[] {
   if (!v?.frota_id) return [];
   const meu = periodoDaViagem(v, hoje);
   if (!meu) return [];
@@ -49,7 +49,7 @@ export function reservasQueConflitam(v: any, reservas: any[], hoje?: string): Li
 }
 
 /** As viagens que ainda ocupam o carro (Aberta até Andamento) nos dias da reserva. */
-export function viagensQueConflitam(r: { frota_id: unknown; data_inicio: unknown; data_fim: unknown }, viagens: any[], hoje?: string): Livre[] {
+export function viagensQueConflitam(r: { frota_id: unknown; data_inicio: unknown; data_fim: unknown }, viagens: Livre[], hoje?: string): Livre[] {
   if (!r?.frota_id || !r.data_inicio || !r.data_fim || dia(r.data_fim) < dia(r.data_inicio)) return [];
   const per = periodoDaReserva(r);
   return (viagens || []).filter(v => v && String(v.frota_id || '') === String(r.frota_id) && OCUPAM.includes(statusDaViagem(v)) && (() => { const p = periodoDaViagem(v, hoje); return !!p && seSobrepoem(per, p); })());
@@ -63,10 +63,10 @@ export function reservasQueSeSobrepoem(r: { id?: unknown; frota_id: unknown; dat
 }
 
 /** As frases do aviso de conflito da viagem por causa das reservas (vão junto das frases das outras viagens). */
-export const frasesDeReserva = (v: unknown, reservas: unknown[], hoje?: string): string[] => reservasQueConflitam(v, reservas, hoje).map(fraseDaReserva);
+export const frasesDeReserva = (v: Livre, reservas: Livre[], hoje?: string): string[] => reservasQueConflitam(v, reservas, hoje).map(fraseDaReserva);
 
 /** O que a trava de saída da viagem lista por causa das reservas (vazio = nenhuma reserva em cima). Vai como 3º argumento de faltaParaMover / saidaPertoComFalta. */
-export function travaPorReserva(v: unknown, reservas: unknown[], hoje?: string): string[] {
+export function travaPorReserva(v: Livre, reservas: Livre[], hoje?: string): string[] {
   return reservasQueConflitam(v, reservas, hoje).map(r => `liberar o veículo, que está reservado para uso interno (${rotuloDaReserva(r)}) de ${textoDoPeriodo(periodoDaReserva(r))} (Adaptação: trocar o veículo ou a data)`);
 }
 

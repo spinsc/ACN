@@ -4,6 +4,7 @@ import React from 'react';
 import { Selo } from './Interface';
 import { rotuloDoPeriodo, corDoTipo } from './TerceirosFluxo';
 import type { Livre } from './LivreTipos';
+import type { SeloDoServico } from './TerceirosFluxo';
 
 const PARTES_DA_DATA = /^(\d{4})-(\d{2})-(\d{2})/;
 
@@ -36,14 +37,14 @@ export function EtiquetaDoTipo({ nome }: { nome?: string | null }) {
 }
 
 /** Os selos calculados do serviço (a cor é a família do design system: erro = vermelho, atenção = âmbar). */
-export function SelosDoServico({ selos }: { selos: { id: string; rotulo: string; familia: any; title?: string }[] }) {
+export function SelosDoServico({ selos }: { selos: SeloDoServico[] }) {
   if (!selos?.length) return null;
   return <>{selos.map(s => <Selo key={s.id} familia={s.familia} title={s.title}>{s.rotulo}</Selo>)}</>;
 }
 
 /** Junta os selos de vários serviços (o cartão de grupo): o mesmo selo uma vez só, com a contagem quando não é de todos. */
-export function juntarSelos(listas: { id: string; rotulo: string; familia: unknown; title?: string }[][]): { id: string; rotulo: string; familia: any; title?: string }[] {
-  const por = new Map<string, any>();
+export function juntarSelos(listas: SeloDoServico[][]): SeloDoServico[] {
+  const por = new Map<string, SeloDoServico & { n: number }>();
   for (const l of listas) {
     for (const s of l) {
       const g = por.get(s.id);

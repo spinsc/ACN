@@ -202,7 +202,7 @@ export async function montarPdfDossieLote(dados: LoteLido, { comHistorico = true
   if (r.pendencias.length) {
     titulo(`PENDÊNCIAS EM ABERTO (${r.pendencias.length})`, [180, 83, 9]);
     tabela(['Unid.', 'Setor', 'O quê', 'Situação', 'Responsável', 'Aberto em'],
-      r.pendencias.map(p => [textoUnidades(p.unidades, r.n), p.setor || p.grupo, p.titulo, p.status || '—', p.responsavel || '—', fmtD(p.data)]));
+      r.pendencias.map(p => [textoUnidades(p.unidades!, r.n), p.setor || p.grupo, p.titulo, p.status || '—', p.responsavel || '—', fmtD(p.data)]));
   }
   ORDEM_GRUPOS.forEach(g => {
     const itens = r.vinculos.filter(v => v.grupo === g);
@@ -376,7 +376,7 @@ export function DossieLote({ base, onVoltar = null, semTitulo = false }: { base?
         <div className="acn-dlote-faixa">
           <Faixa tom="atencao">
             <strong>{r.pendencias.length} pendência(s) em aberto no lote</strong>
-            <div>{r.pendencias.map(p => `${p.setor || p.grupo}: ${p.titulo} (${textoUnidades(p.unidades, r.n)})`).join(' · ')}</div>
+            <div>{r.pendencias.map(p => `${p.setor || p.grupo}: ${p.titulo} (${textoUnidades(p.unidades!, r.n)})`).join(' · ')}</div>
           </Faixa>
         </div>
       )}

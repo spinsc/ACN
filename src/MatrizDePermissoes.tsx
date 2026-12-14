@@ -23,7 +23,7 @@ function celulaDaAba(u: UsuarioParcial, id: string): Celula {
 
 // Extras: a caixa marcada vale 'sim'; o que a pessoa pode por outro caminho vale 'perfil' (as mesmas regras de permissoes.ts e do banco).
 function celulaDoExtra(u: UsuarioParcial, e: (typeof TODOS_OS_EXTRAS)[number]): Celula {
-  if (extraLigada(u, e)) return 'sim';
+  if (extraLigada(u as Livre, e)) return 'sim';
   if (e.chave === 'postar_inicio' && ehAdmin(u)) return 'perfil';
   // ações sensíveis: o que já vale pelo perfil (mesmas regras de permissoes.ts)
   if (['excluir_op', 'excluir_formacao', 'data_nota'].includes(e.chave) && ehAdminOuGerente(u)) return 'perfil';

@@ -135,7 +135,7 @@ export type LigacaoDoUsuario = { usuario: UsuarioLogado | null; como: '' | 'marc
  * Com quem o cadastro do RH está ligado no sistema, na mesma ordem do banco (`ponto_usuario_de`): a marca `usuario_id`, depois o e-mail, depois o nome inteiro,
  * e só vale se o casamento for ÚNICO. `usuarios` = os usuários ativos ({ id, nome, email }).
  */
-export function ligacaoDoUsuario(rh: any, usuarios: any[]): LigacaoDoUsuario {
+export function ligacaoDoUsuario(rh: Livre, usuarios: UsuarioLogado[]): LigacaoDoUsuario {
   const ativos = usuarios || [];
   if (rh?.usuario_id) {
     const u = ativos.find(x => x.id === rh.usuario_id);
@@ -165,7 +165,7 @@ export function usuariosParecidos(rh: Livre, usuarios: Livre[]): Livre[] {
 
 export type SituacaoNaSecullum = { id: 'ok' | 'sem_cpf' | 'sem_par' | 'sem_leitura'; rotulo: string; familia: Familia; dica: string };
 /** Onde a pessoa está na Secullum: lida (tem ponto guardado), CPF faltando, CPF que a Secullum não conhece, ou cadastro certo que ainda não foi lido. */
-export function situacaoNaSecullum(rh: any, semParIds: string[], idsComPonto: Set<string>): SituacaoNaSecullum {
+export function situacaoNaSecullum(rh: Livre, semParIds: string[], idsComPonto: Set<string>): SituacaoNaSecullum {
   if (!cpfValido(rh?.cpf)) return { id: 'sem_cpf', rotulo: 'CPF não cadastrado', familia: 'erro', dica: 'A ficha do RH não tem um CPF de 11 dígitos: é ele que liga a pessoa à Secullum. Preencher na ficha.' };
   if ((semParIds || []).includes(rh.id)) return { id: 'sem_par', rotulo: 'CPF não achado na Secullum', familia: 'erro', dica: 'O CPF da ficha não existe no cadastro da Secullum (digitado diferente ou pessoa ainda não cadastrada lá).' };
   if (idsComPonto?.has(rh.id)) return { id: 'ok', rotulo: 'Ligada', familia: 'ok', dica: 'O CPF foi achado na Secullum e o ponto está sendo lido.' };

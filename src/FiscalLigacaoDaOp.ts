@@ -14,7 +14,7 @@ export function opPrecisaDeLigacao(op: Opl): boolean {
   return !String(op.numero_nf || '').trim();
 }
 
-export type SugestaoDeLigacao = { situacao: 'achado' | 'ambiguo' | 'sem_cadastro' | 'sem_nome'; cliente: any | null; por: 'documento' | 'nome' | '' };
+export type SugestaoDeLigacao = { situacao: 'achado' | 'ambiguo' | 'sem_cadastro' | 'sem_nome'; cliente: Livre | null; por: 'documento' | 'nome' | '' };
 
 export type GrupoDeLigacao = {
   chave: string;                 // o nome do cliente sem acento nem caixa
@@ -24,8 +24,8 @@ export type GrupoDeLigacao = {
 };
 
 /** Junta as OPs pelo nome do cliente e diz, para cada grupo, o cadastro que bate sozinho (CPF/CNPJ da OP ou nome idêntico, um só). Dois iguais ou divergência dentro do grupo = nada sugerido. */
-export function agruparParaLigar(ops: any[], clientes: Livre[]): GrupoDeLigacao[] {
-  const porChave = new Map<string, any[]>();
+export function agruparParaLigar(ops: Opl[], clientes: Livre[]): GrupoDeLigacao[] {
+  const porChave = new Map<string, Opl[]>();
   for (const op of (ops || []).filter(opPrecisaDeLigacao)) {
     const k = chaveDoNome(op.cliente_nome);
     if (!porChave.has(k)) porChave.set(k, []);

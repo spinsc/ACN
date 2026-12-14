@@ -10,17 +10,17 @@ import type { Livre } from './LivreTipos';
 export const CAMPOS_DE_VALOR = ['custo_unit', 'custo_embalagem', 'custo_fixo_pct', 'markup_pct'];
 
 /** Separa de uma linha de item o que é valor (vai para a tabela-irmã) do resto (continua em `cadastro_itens`). */
-export function separarValores(linha: unknown) {
-  const resto: any = {}; const valores: Livre = {};
+export function separarValores<T = Livre>(linha: unknown) {
+  const resto: Livre = {}; const valores: Livre = {};
   for (const [k, v] of Object.entries(linha || {})) {
     if (CAMPOS_DE_VALOR.includes(k)) valores[k] = v; else resto[k] = v;
   }
-  return { resto, valores };
+  return { resto, valores } as { resto: T; valores: Livre };
 }
 
-function valoresParaGravar(v: any) {
+function valoresParaGravar(v: unknown) {
   const saida: Livre = {};
-  for (const k of CAMPOS_DE_VALOR) if (k in (v || {})) saida[k] = v[k];
+  for (const k of CAMPOS_DE_VALOR) if (k in ((v || {}) as Livre)) saida[k] = (v as Livre)[k];
   return saida;
 }
 
@@ -51,10 +51,10 @@ export async function lerTodosOsValores() {
 }
 
 /** Devolve os itens com custo_unit, custo_embalagem, custo_fixo_pct e markup_pct preenchidos; `erro` diz se a leitura dos valores foi recusada. */
-export async function anexarValoresAosItens(itens: any[], todos = false) {
+export async function anexarValoresAosItens<T extends Livre>(itens: T[], todos = false) {
   const lista = itens || [];
   const { mapa, erro } = todos ? await lerTodosOsValores() : await lerValoresDosItens(lista.map(i => i?.id));
-  return { itens: lista.map(i => (i && mapa.has(i.id) ? { ...i, ...mapa.get(i.id), item_id: undefined } : i)), erro };
+  return { itens: lista.map(i => (i && mapa.has(i.id) ? { ...i, ...mapa.get(i.id), item_id: undefined } : i)) as T[], erro };
 }
 
 /** O mesmo para linhas que trazem o item embutido (`cadastro_itens(*)` dentro de outra tabela). */

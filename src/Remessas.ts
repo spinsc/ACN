@@ -35,7 +35,7 @@ export function resumoDeRemessas(opl: Opl, remessas: Livre[]): string {
 }
 
 /** Junta os seriais já gravados na OP com os de uma remessa SEM repetir serial: gravar de novo a mesma remessa (janela que ficou aberta, tentativa repetida) não duplica linha. */
-export function mesclarSeriais(atuais: any[], novos: Livre[]): { produto: string; serial: string }[] {
+export function mesclarSeriais(atuais: Livre[], novos: Livre[]): { produto: string; serial: string }[] {
   const lista = (atuais || []).map(x => ({ produto: String(x?.produto || ''), serial: String(x?.serial || '') }));
   const tem = new Set(lista.map(x => x.serial.trim().toLowerCase()).filter(Boolean));
   for (const n of novos || []) {
@@ -76,7 +76,7 @@ export type ItemFaltando = { item_id: string | null; nome: string; codigo: strin
 
 /** O que a pessoa pode escolher como "faltando": os itens da BOM da OP (um por nome; a BOM guarda a quantidade da OP inteira, aqui só importa o nome e o código). */
 export function itensEscolhiveisDaBom(opl: Opl): { chave: string; item_id: string | null; nome: string; codigo: string | null }[] {
-  const vistos = new Set<string>(); const lista: any[] = [];
+  const vistos = new Set<string>(); const lista: { chave: string; item_id: string | null; nome: string; codigo: string | null }[] = [];
   for (const b of Array.isArray(opl?.bom_itens) ? opl.bom_itens : []) {
     const nome = String(b?.nome || '').trim(); if (!nome) continue;
     const chave = String(b?.item_id || '') || nome.toLowerCase();
@@ -144,7 +144,7 @@ export type PendenteDaRemessa = ItemFaltando & { remessa_id: string; remessa_num
 export const chaveDoItemFaltando = (i: Livre): string => (i?.item_id ? String(i.item_id) : String(i?.nome || '').trim().toLowerCase());
 
 /** O que ainda falta enviar de UMA remessa (só os itens com saldo maior que zero). */
-export function pendenteDaRemessa(remessa: any, complementos: Livre[]): PendenteDaRemessa[] {
+export function pendenteDaRemessa(remessa: Livre, complementos: Livre[]): PendenteDaRemessa[] {
   if (!remessa || remessa.cancelada) return [];
   const enviado = new Map<string, number>();
   for (const c of complementos || []) {

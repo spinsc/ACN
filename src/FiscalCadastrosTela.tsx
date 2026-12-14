@@ -1,6 +1,7 @@
 // A aba "Cadastros fiscais" do Fiscal (preparação do módulo fiscal, 26/11/2026): as empresas que emitem a nota, as transportadoras e o relatório do que falta preencher nos clientes e nos itens.
 // As regras estão em FiscalRegras.ts, a leitura e a gravação em FiscalDados.ts e as tabelas em supabase/sql/fiscal_cadastros.sql. Nada aqui emite nota: é a preparação.
 import React, { useEffect, useMemo, useState } from 'react';
+import type { Opl } from './OpTipo';
 import { mdiClose, mdiPlus, mdiMagnify, mdiPencilOutline, mdiCancel, mdiRestore, mdiRefresh, mdiDownload } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, Selo, Chips } from './Interface';
@@ -453,7 +454,7 @@ function OpsSemCliente({ currentUser }: { currentUser: UsuarioLogado }) {
   const carregar = async () => { setCarregando(true); const r = await lerOpsParaLigar(); setD(r); setCarregando(false); };
   useEffect(() => { carregar(); }, []);
 
-  const grupos = useMemo(() => agruparParaLigar(d.ops, d.clientes), [d]);
+  const grupos = useMemo(() => agruparParaLigar(d.ops as Opl[], d.clientes), [d]);
   const resumo = useMemo(() => resumoDasLigacoes(grupos), [grupos]);
   const filtrados = useMemo(() => grupos.filter(g => {
     if (mostrar === 'com' && g.sugestao.situacao !== 'achado') return false;
@@ -485,7 +486,7 @@ function OpsSemCliente({ currentUser }: { currentUser: UsuarioLogado }) {
     setGravando(true); setAviso(null);
     let ligadas = 0, clientes = 0;
     for (const g of lista) {
-      const r = await ligarOpsAoCliente(g.ops, g.sugestao.cliente, currentUser);
+      const r = await ligarOpsAoCliente(g.ops, g.sugestao.cliente!, currentUser);
       ligadas += r.ligadas;
       if (r.ligadas) clientes++;
       if (!r.ok) { setGravando(false); setAviso({ tom: 'erro', texto: `${r.erro} Antes de parar: ${ligadas} OP(s) de ${clientes} cliente(s) já tinham sido ligadas.` }); await carregar(); return; }
@@ -501,7 +502,7 @@ function OpsSemCliente({ currentUser }: { currentUser: UsuarioLogado }) {
   };
 
   const rotuloSugestao = (g: GrupoDeLigacao) => g.sugestao.situacao === 'achado'
-    ? <div><strong>{g.sugestao.cliente.nome}</strong>{g.sugestao.cliente.documento && <div className="acn-fraco acn-fcad-num">{formatarDocumento(g.sugestao.cliente.documento)}</div>}<Selo familia="ok" ponto={false}>{g.sugestao.por === 'documento' ? 'achado pelo CPF/CNPJ' : 'nome idêntico'}</Selo></div>
+    ? <div><strong>{g.sugestao.cliente!.nome}</strong>{g.sugestao.cliente!.documento && <div className="acn-fraco acn-fcad-num">{formatarDocumento(g.sugestao.cliente!.documento)}</div>}<Selo familia="ok" ponto={false}>{g.sugestao.por === 'documento' ? 'achado pelo CPF/CNPJ' : 'nome idêntico'}</Selo></div>
     : g.sugestao.situacao === 'ambiguo' ? <Selo familia="atencao" ponto={false}>Mais de um cadastro: escolha</Selo>
     : g.sugestao.situacao === 'sem_nome' ? <Selo familia="atencao" ponto={false}>OP sem nome de cliente</Selo>
     : <Selo familia="atencao" ponto={false}>Não achei no cadastro</Selo>;
@@ -538,7 +539,7 @@ function OpsSemCliente({ currentUser }: { currentUser: UsuarioLogado }) {
                 <td><span className="acn-num">{g.ops.length}</span><div className="acn-fraco acn-fcad-num">{g.ops.slice(0, 4).map(o => o.opl).join(', ')}{g.ops.length > 4 ? ` e mais ${g.ops.length - 4}` : ''}</div></td>
                 <td>{rotuloSugestao(g)}</td>
                 <td><div className="acn-fcad-acoes">
-                  {podeEditar && g.sugestao.situacao === 'achado' && <Botao pequeno variante="primario" disabled={gravando} onClick={() => ligar(g, g.sugestao.cliente)}>Ligar</Botao>}
+                  {podeEditar && g.sugestao.situacao === 'achado' && <Botao pequeno variante="primario" disabled={gravando} onClick={() => ligar(g, g.sugestao.cliente!)}>Ligar</Botao>}
                   {podeEditar && g.chave && <Botao pequeno disabled={gravando} onClick={() => { setBuscaCadastro(''); setEscolhendo(g); }}>{g.sugestao.situacao === 'achado' ? 'Outro cliente…' : 'Escolher o cliente…'}</Botao>}
                 </div></td>
               </tr>

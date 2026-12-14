@@ -33,7 +33,7 @@ export function grupoPreenchido(grupo: GrupoDoFinanceiro, salvo: Livre): boolean
 }
 
 /** O valor do grupo em uma frase curta, para o histórico ("R$ 1.000,00", "reembolso", "Hotel X"). */
-export function textoDoGrupo(grupo: GrupoDoFinanceiro, v: any): string {
+export function textoDoGrupo(grupo: GrupoDoFinanceiro, v: Livre): string {
   if (grupo === 'verba') return lancado(v?.verba_total) ? fmtReais(Number(v.verba_total)) : 'vazia';
   if (grupo === 'pedagio') return v?.pedagio_modo === 'reembolso' ? 'reembolso' : v?.pedagio_modo === 'convenio' ? 'convênio' : 'não definido';
   if (grupo === 'hotel') {
@@ -56,7 +56,7 @@ const numeroDoItem = (x: unknown) => (lancado(x) ? Number(x) : null);
  * o hotel e o custo real são preenchidos em partes (o telefone do hotel depois do nome, a alimentação depois do combustível), e pedir motivo
  * a cada acréscimo atrapalharia o Financeiro sem proteger nada (ajuste feito no mesmo dia, 05/11/2026, ao testar o custo real).
  */
-function houveCorrecao(grupo: GrupoDoFinanceiro, salvo: any, atual: any): boolean {
+function houveCorrecao(grupo: GrupoDoFinanceiro, salvo: Livre, atual: Livre): boolean {
   if (!grupoPreenchido(grupo, salvo)) return false;
   if (grupo === 'verba' || grupo === 'pedagio') return textoDoGrupo(grupo, salvo) !== textoDoGrupo(grupo, atual);
   if (grupo === 'hotel') return ['nome', 'endereco', 'telefone', 'observacao'].some(k => aparado(salvo.hotel?.[k]) && aparado(salvo.hotel?.[k]) !== aparado(atual?.hotel?.[k]));
@@ -65,7 +65,7 @@ function houveCorrecao(grupo: GrupoDoFinanceiro, salvo: any, atual: any): boolea
 }
 
 /** Os grupos que já estavam preenchidos no que está GRAVADO e em que algum valor já gravado mudou ou foi apagado: são as correções que pedem motivo. */
-export function gruposAlterados(salvo: unknown, atual: unknown): GrupoDoFinanceiro[] {
+export function gruposAlterados(salvo: Livre, atual: Livre): GrupoDoFinanceiro[] {
   return (Object.keys(GRUPOS_DO_FINANCEIRO) as GrupoDoFinanceiro[]).filter(g => houveCorrecao(g, salvo, atual));
 }
 
@@ -76,7 +76,7 @@ export const pedidoDeMotivo = (grupos: GrupoDoFinanceiro[]) =>
   `Por que corrigir ${juntar(grupos.map(g => GRUPOS_DO_FINANCEIRO[g].rotulo))}? O motivo é obrigatório e fica no histórico da viagem, junto do valor de antes.`;
 
 /** Uma nota no histórico por grupo corrigido: quem, o quê, de quanto para quanto e por quê. */
-export function notasDasCorrecoes(grupos: GrupoDoFinanceiro[], motivo: string, salvo: unknown, atual: unknown, por: string): string[] {
+export function notasDasCorrecoes(grupos: GrupoDoFinanceiro[], motivo: string, salvo: Livre, atual: Livre, por: string): string[] {
   return grupos.map(g => `${por || 'Alguém'} corrigiu ${GRUPOS_DO_FINANCEIRO[g].rotulo} (já estava preenchido). Antes: ${textoDoGrupo(g, salvo)}. Agora: ${textoDoGrupo(g, atual)}. Motivo: ${motivo || 'não informado'}.`);
 }
 

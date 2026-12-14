@@ -1,4 +1,6 @@
 import { nomeDoPedido } from './NomeDoPedido';
+import type { Fechamento } from './CentroCustoFechamento';
+import type { PedidoCompra } from './PedidoCompraTipo';
 import React, { useState, useEffect, useCallback } from 'react';
 import { bancoFinanceiro as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
@@ -132,9 +134,9 @@ function ModalCentros({ onClose, onAtualizar, currentUser }: Livre) {
 // ─── Modal: compras de um centro de custo ─────────────────────────────────────
 function ModalComprasCentro({ centro, compras, todasDespesas, onClose, currentUser, onAtualizar }: Livre) {
   const total = compras.reduce((s: number, p: Livre) => s + (Number(p.despesaAvulsa ? p.valor : p.valor_compra) || 0), 0);
-  const [modalMedicao, setModalMedicao] = useState<unknown>(null); // contrato "Parcelado" selecionado
-  const [modalEditar, setModalEditar] = useState<any>(null);   // lançamento sendo corrigido
-  const [modalPedido, setModalPedido] = useState<unknown>(null);   // pedido de compra sendo corrigido
+  const [modalMedicao, setModalMedicao] = useState<Livre | null>(null); // contrato "Parcelado" selecionado
+  const [modalEditar, setModalEditar] = useState<Livre | null>(null);   // lançamento sendo corrigido
+  const [modalPedido, setModalPedido] = useState<Livre | null>(null);   // pedido de compra sendo corrigido
   // soma de medições por contrato — feito no cliente. Antes somava só as medições que estavam nesta lista, e a
   // lista respeita o filtro de mês: um contrato com parcelas pagas em outros meses aparecia com o "pago" menor
   // (e o aviso de "total abaixo do já pago" ao editar também). Agora soma TODAS as medições do contrato, em
@@ -172,7 +174,7 @@ function ModalComprasCentro({ centro, compras, todasDespesas, onClose, currentUs
                   </tr>
                 </thead>
                 <tbody>
-                  {compras.map((p: any) => p.despesaAvulsa ? (
+                  {compras.map((p: Livre) => p.despesaAvulsa ? (
                     <tr key={p.id}>
                       <td className="acn-forte">—</td>
                       {/* A DESCRIÇÃO NÃO PODE ESTICAR A LINHA (28/09/2026)
@@ -251,7 +253,7 @@ function ModalComprasCentro({ centro, compras, todasDespesas, onClose, currentUs
                         {p.numero_oc ? (
                           <div className="acn-fin-oc">
                             <span className="acn-forte">✓ {p.numero_oc}</span>
-                            <Botao pequeno variante="discreto" icone={mdiPrinterOutline} onClick={() => imprimirOrdemCompra(p)} title="Imprimir Ordem de Compra" aria-label="Imprimir Ordem de Compra" />
+                            <Botao pequeno variante="discreto" icone={mdiPrinterOutline} onClick={() => imprimirOrdemCompra(p as PedidoCompra)} title="Imprimir Ordem de Compra" aria-label="Imprimir Ordem de Compra" />
                           </div>
                         ) : (
                           <span className="acn-fraco">— aguardando aprovação</span>
@@ -418,7 +420,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   const [painelCentro, setPainelCentro] = useState<string | null>(null); // Etapa 15b: id do centro com o painel aberto
   const [semCentroAberto, setSemCentroAberto] = useState(false);            // Etapa 15c: tela "Compras sem centro"
   const [modalFechamento, setModalFechamento] = useState(false);            // Etapa 15e-2: janela "Fechamento do mês"
-  const [fechamentos, setFechamentos] = useState<any[]>([]);                // Etapa 15e-2: para a faixa "mês fechado" (a trava de verdade é conferida no banco, ao gravar)
+  const [fechamentos, setFechamentos] = useState<Fechamento[]>([]);                // Etapa 15e-2: para a faixa "mês fechado" (a trava de verdade é conferida no banco, ao gravar)
   const [erroCarga, setErroCarga] = useState('');                           // Etapa 7.46: mensagem da leitura que falhou ('' = a última deu certo)
   const [carregouUmaVez, setCarregouUmaVez] = useState(false);              // Etapa 7.46: já houve uma leitura boa? (sem ela, não se mostram zeros no lugar dos números)
 

@@ -33,7 +33,7 @@ const diaBR = (d: unknown) => { const m = String(d ?? '').match(/^(\d{4})-(\d{2}
 
 /** Todo o texto do card em que a busca procura: as colunas simples do pedido (menos as de dinheiro, para quem não vê valores), o nome do departamento, as datas também no formato
  *  dia/mês/ano e o nome, a descrição e o fornecedor sugerido de cada item da lista. Colunas com lista ou objeto (cotações, vencedoras) ficam de fora. */
-export function textoDeBuscaDoPedido(p: any, podeVerValor: boolean, departamentos: Livre[] = [], linhasEntregas: Livre[] = []): string[] {
+export function textoDeBuscaDoPedido(p: Livre, podeVerValor: boolean, departamentos: Livre[] = [], linhasEntregas: Livre[] = []): string[] {
   const partes: string[] = [];
   for (const [k, v] of Object.entries(p || {})) {
     if (v == null || typeof v === 'object' || typeof v === 'boolean') continue;
@@ -54,7 +54,7 @@ export function textoDeBuscaDoPedido(p: any, podeVerValor: boolean, departamento
   return partes;
 }
 
-export const pedidoCombinaComBusca = (p: unknown, busca: string, podeVerValor: boolean, departamentos: Livre[] = [], linhasEntregas: Livre[] = []) =>
+export const pedidoCombinaComBusca = (p: Livre, busca: string, podeVerValor: boolean, departamentos: Livre[] = [], linhasEntregas: Livre[] = []) =>
   !String(busca || '').trim() || combinaBusca(textoDeBuscaDoPedido(p, podeVerValor, departamentos, linhasEntregas), busca);
 
 const ms = (d: unknown) => { const t = Date.parse(String(d ?? '')); return Number.isFinite(t) ? t : null; };
@@ -71,9 +71,9 @@ function comparar(a: number | string | null, b: number | string | null, crescent
 }
 
 /** Devolve uma lista nova na ordem escolhida. "Padrão" é a ordem de sempre (mais recente criado primeiro) e empata pelo número, para a ordem não pular entre leituras. */
-export function ordenarPedidos(lista: Livre[], ordem: OrdemDeCompras, linhasEntregas: Livre[] = []): any[] {
+export function ordenarPedidos<T extends Livre>(lista: T[], ordem: OrdemDeCompras, linhasEntregas: Livre[] = []): T[] {
   const criado = (p: Livre) => ms(p?.data_criacao);
-  const chave: Record<OrdemDeCompras, (p: any) => number | string | null> = {
+  const chave: Record<OrdemDeCompras, (p: Livre) => number | string | null> = {
     padrao: criado, criacao_antiga: criado,
     movimentacao: p => ms(p?.ultima_movimentacao_em) ?? ms(p?.data_atualizacao) ?? criado(p),
     // E4 (17/11/2026): a entrega mais próxima ainda a chegar (por fornecedor); pedido sem entrega aberta (recebido, ou ainda não comprado) cai na data do pedido

@@ -130,7 +130,7 @@ export const TODOS_OS_EXTRAS: Extra[] = GRUPOS_DE_EXTRAS.flatMap(g => g.extras);
 export const LISTAS_DE_PERMISSAO = ['permissoes_crm', 'permissoes_rh', 'permissoes_terceiros'] as const;
 
 /** A caixa está marcada para esta pessoa (`u` = o formulário ou a linha de auth_usuarios)? */
-export function extraLigada(u: any, e: Extra): boolean {
+export function extraLigada(u: Livre, e: Extra): boolean {
   if (e.lista) return Array.isArray(u?.[e.lista]) && u[e.lista].includes(e.valor);
   const v = u?.[e.campo as string];
   return e.ligadaPorPadrao ? v !== false : v === true;
@@ -146,7 +146,7 @@ export function mudarExtra(u: Livre, e: Extra, ligar: boolean): Record<string, u
 }
 
 /** Os nomes curtos do que a pessoa tem além das abas, para a lista de usuários. */
-export function resumoDosExtras(u: unknown): string[] {
+export function resumoDosExtras(u: Livre): string[] {
   return TODOS_OS_EXTRAS.filter(e => e.ligadaPorPadrao ? !extraLigada(u, e) : extraLigada(u, e)).map(e => e.ligadaPorPadrao ? 'Sem ver valores' : e.rotulo.replace(/ \(.*$/, ''));
 }
 
@@ -157,8 +157,8 @@ export function resumoDosExtras(u: unknown): string[] {
 const EXTRAS_DO_MODELO = TODOS_OS_EXTRAS.filter(e => !e.ligadaPorPadrao);
 
 /** As caixas marcadas no formulário do modelo, no formato guardado. */
-export function extrasMarcadosDoForm(form: Livre): Record<string, Livre> {
-  const r: Record<string, any> = {};
+export function extrasMarcadosDoForm(form: Livre): Livre {
+  const r: Livre = {};
   for (const e of EXTRAS_DO_MODELO) {
     if (e.lista) { const v = Array.isArray(form?.[e.lista]) ? form[e.lista] : []; if (v.length) r[e.lista] = Array.from(new Set([...(r[e.lista] || []), ...v])); }
     else if (form?.[e.campo as string] === true) r[e.campo as string] = true;
@@ -167,8 +167,8 @@ export function extrasMarcadosDoForm(form: Livre): Record<string, Livre> {
 }
 
 /** O formulário do modelo a partir do que está guardado. */
-export function formDosExtras(extras: Livre): Record<string, Livre> {
-  const f: Record<string, any> = { permissoes_crm: [], permissoes_rh: [], permissoes_terceiros: [] };
+export function formDosExtras(extras: Livre): Livre {
+  const f: Livre = { permissoes_crm: [], permissoes_rh: [], permissoes_terceiros: [] };
   for (const e of EXTRAS_DO_MODELO) if (!e.lista) f[e.campo as string] = extras?.[e.campo as string] === true;
   for (const lista of LISTAS_DE_PERMISSAO) if (Array.isArray(extras?.[lista])) f[lista] = extras[lista];
   return f;

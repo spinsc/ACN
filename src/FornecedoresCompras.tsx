@@ -1,6 +1,7 @@
 // Aba "Fornecedores" do Compras e a janela de cadastro (pedido do usuário em 16/11/2026; regras em ComprasFornecedores.ts): o fornecedor de uma cotação tem de estar cadastrado aqui.
 // A janela de cadastro também abre pela própria cotação ("Cadastrar fornecedor"), para o comprador não perder o que já preencheu.
 import React, { useEffect, useMemo, useState } from 'react';
+import type { FornecedorCompras } from './ComprasFornecedores';
 import { mdiClose, mdiPlus, mdiMagnify, mdiPencilOutline, mdiCancel, mdiRestore } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, Selo, SelectMultiplo, Chips } from './Interface';
@@ -17,7 +18,7 @@ import {
 import type { Livre } from './LivreTipos';
 
 /** Janela de cadastro/edição. `aoSalvar(fornecedor)` recebe o registro gravado (a cotação o usa para já escolher o fornecedor). `nomeInicial` vem do que a pessoa digitou na cotação. */
-export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '', onClose, aoSalvar, currentUser }: { fornecedor?: Livre | null; existentes?: any; nomeInicial?: string; onClose: () => void; aoSalvar?: any; currentUser: UsuarioLogado }) {
+export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '', onClose, aoSalvar, currentUser }: { fornecedor?: Livre | null; existentes?: FornecedorCompras[]; nomeInicial?: string; onClose: () => void; aoSalvar?: (fornecedor: FornecedorCompras) => void; currentUser: UsuarioLogado }) {
   const [form, setForm] = useState(() => ({ ...formDoFornecedor(fornecedor), ...(fornecedor ? {} : { nome: nomeInicial }) }));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -30,12 +31,12 @@ export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '
     // o CEP só barra se foi mexido agora (um CEP antigo inválido não trava a edição de outro campo)
     const recusaCep = await conferirCepAntesDeSalvar(form.cep, 'CEP', fornecedor?.cep);
     if (recusaCep) { setOcupado(false); setErro(recusaCep); return; }
-    const r = await salvarFornecedor(form, existentes, currentUser, fornecedor?.id || null);
+    const r = await salvarFornecedor(form, existentes!, currentUser, fornecedor?.id || null);
     setOcupado(false);
     if (r.erro) { setErro(r.erro); return; }
     logChange({ module: 'compras', entityType: 'compras_fornecedores', entityId: r.fornecedor!.id, changeType: fornecedor ? 'UPDATE' : 'CREATE',
       oldRow: r.antes || undefined, newRow: r.fornecedor, user: currentUser });
-    aoSalvar(r.fornecedor);
+    aoSalvar!(r.fornecedor!);
   };
 
   return (
@@ -94,7 +95,7 @@ export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '
 }
 
 /** A aba "Fornecedores": lista, busca, filtro por situação, cadastrar, editar, desativar e reativar. */
-export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }: { fornecedores: Livre; erro?: string; onMudou: () => void; currentUser: UsuarioLogado }) {
+export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }: { fornecedores: FornecedorCompras[]; erro?: string; onMudou: () => void; currentUser: UsuarioLogado }) {
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('ativos');
   const [modal, setModal] = useState<Livre | null>(null);       // { fornecedor } | {}
@@ -109,7 +110,7 @@ export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }
     return !busca.trim() || combinaBusca([f.nome, f.razao_social, f.cnpj_cpf, f.contato_nome, f.email, f.cidade, f.uf, (f.categorias || []).join(' ')].join(' '), busca);
   }), [fornecedores, busca, situacao]);
 
-  const mudarAtivo = async (f: any, ativo: boolean) => {
+  const mudarAtivo = async (f: FornecedorCompras, ativo: boolean) => {
     const n = usos?.[f.id] || 0;
     if (!ativo && !await confirmar(`Desativar o fornecedor "${f.nome}"?\n\nEle deixa de aparecer para escolher em cotações novas.${n ? ` As ${n} cotação${n !== 1 ? 'ões' : ''} já feita${n !== 1 ? 's' : ''} com ele não mudam.` : ''} Dá para reativar depois.`)) return;
     const e = await mudarAtivoDoFornecedor(f, ativo, currentUser);
@@ -141,7 +142,7 @@ export function FornecedoresCompras({ fornecedores, erro, onMudou, currentUser }
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Fornecedor</th><th>CNPJ / CPF</th><th>Contato</th><th>Cidade</th><th>Fornece</th><th>Cotações</th><th /></tr></thead>
           <tbody>
-            {lista.map((f: Livre) => (
+            {lista.map((f: FornecedorCompras) => (
               <tr key={f.id} className={f.ativo ? '' : 'acn-forn-inativo'}>
                 <td>
                   <strong>{f.nome}</strong>{!f.ativo && <> <Selo familia="neutro" ponto={false}>Inativo</Selo></>}

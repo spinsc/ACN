@@ -126,7 +126,7 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
   useEffect(() => { load(); }, [load]);
   useEffect(() => { refreshCount(); }, [refreshCount]);
 
-  const concluirSetor = async (solicitacao: unknown, setor: Livre) => {
+  const concluirSetor = async (solicitacao: Livre, setor: Livre) => {
     if (!await confirmar(`Concluir a análise do setor ${setor?.setor || setor?.nome || ''}?`)) return;
     const key = setor.id;
     setSalvando(prev => ({ ...prev, [key]: true }));
@@ -141,7 +141,7 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
     setSalvando(prev => ({ ...prev, [key]: false }));
   };
 
-  const reabrirSetor = async (setor: unknown) => {
+  const reabrirSetor = async (setor: Livre) => {
     await reabrirAnaliseSetor(setor);
     await load();
     await refreshCount();

@@ -151,8 +151,8 @@ async function carregarCandidatos() {
   // idem o pagamento da compra (V4b, 26/11/2026): o valor mora em `pcp_pedidos_faturamento_valores`, então o filtro "tem valor" também passa para cá
   const fatsComValor = await anexarValoresDoFaturamento(fats.data || [], true);
   const fatsLidas = fatsComValor.faturamentos.filter((f) => f.valor != null);
-  const falhas = [['as OPs faturadas', ops], ['os faturamentos de compra', fats], ['os pedidos de compra', compras], ['as despesas', despesas], ['os valores das OPs', { error: opsComValor.erro ? { message: opsComValor.erro } : null }], ['os valores das compras', { error: comprasComValor.erro ? { message: comprasComValor.erro } : null }], ['os valores dos pagamentos', { error: fatsComValor.erro ? { message: fatsComValor.erro } : null }], ['as datas de cada fornecedor', { error: entregasDasCompras.erro ? { message: entregasDasCompras.erro } : null }]]
-    .filter(([, r]: any) => r.error).map(([nome, r]: any) => `${nome} (${r.error.message})`);
+  const falhas = ([['as OPs faturadas', ops], ['os faturamentos de compra', fats], ['os pedidos de compra', compras], ['as despesas', despesas], ['os valores das OPs', { error: opsComValor.erro ? { message: opsComValor.erro } : null }], ['os valores das compras', { error: comprasComValor.erro ? { message: comprasComValor.erro } : null }], ['os valores dos pagamentos', { error: fatsComValor.erro ? { message: fatsComValor.erro } : null }], ['as datas de cada fornecedor', { error: entregasDasCompras.erro ? { message: entregasDasCompras.erro } : null }]] as [string, Livre][])
+    .filter(([, r]) => r.error).map(([nome, r]) => `${nome} (${r.error.message})`);
   const lista = [
     ...opsFaturadas.map((o) => ({ sentido: 1, tipo: 'opl', id: String(o.id), valor: Number(o.valor_total), data: diaDoRegistro(o.data_emissao_nf || o.data_nf),
       descricao: `OP ${o.opl} — ${o.cliente_nome || ''}${o.numero_nf ? ` · NF ${o.numero_nf}` : ''}${o.numero_nf_servico ? ` · NFS-e ${o.numero_nf_servico}` : ''}` })),
@@ -177,12 +177,12 @@ async function carregarCandidatos() {
 }
 const ROTULO_TIPO: Record<string, string> = { opl: 'OP faturada', faturamento_compra: 'Faturamento de compra', compra: 'Pedido de compra', despesa: 'Despesa', centro_custo: 'Centro de custo' };
 
-function sugestoes(l: Livre, candidatos: any[], jaUsados: Set<string>) {
+function sugestoes(l: Livre, candidatos: Livre[], jaUsados: Set<string>) {
   const alvo = Math.abs(Number(l.valor));
   const sentido = l.valor > 0 ? 1 : -1;
   return candidatos
     .filter(c => c.sentido === sentido && !jaUsados.has(c.tipo + ':' + c.id) && !(c.grupo && jaUsados.has('compra:' + c.grupo)))
-    .map(c => ({ ...c, difValor: Math.abs(c.valor - alvo), difDias: c.data ? diasEntre(c.data, l.data) : 999 }))
+    .map((c): Livre => ({ ...c, difValor: Math.abs(c.valor - alvo), difDias: c.data ? diasEntre(c.data, l.data) : 999 }))
     .filter(c => c.difValor <= Math.max(0.05, alvo * 0.02))
     .sort((a, b) => a.difValor - b.difValor || a.difDias - b.difDias)
     .slice(0, 5);

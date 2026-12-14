@@ -100,13 +100,13 @@ export async function estruturaParaDemanda(produtoId: string) {
 }
 
 // ── Busca no cadastro (produtos e itens do catálogo) ─────────────────────────
-export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categoriaPreferida = '' }: { valor?: string; onTexto: (v: string) => void; onEscolher?: any; placeholder?: string; categoriaPreferida?: unknown }) {
+export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categoriaPreferida = '' }: { valor?: string; onTexto: (v: string) => void; onEscolher?: (item: Livre) => void; placeholder?: string; categoriaPreferida?: unknown }) {
   const [sugestoes, setSugestoes] = useState<Livre[]>([]);
   const [aberto, setAberto] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(null!);
-  const wrap = useRef<any>(null);
+  const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const fora = (e: MouseEvent) => { if (wrap.current && !wrap.current.contains(e.target)) setAberto(false); };
+    const fora = (e: MouseEvent) => { if (wrap.current && !wrap.current.contains(e.target as Node)) setAberto(false); };
     document.addEventListener('mousedown', fora);
     return () => document.removeEventListener('mousedown', fora);
   }, []);
@@ -141,7 +141,7 @@ export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categor
       {aberto && sugestoes.length > 0 && (
         <div className="acn-dmi-sugestoes">
           {sugestoes.map(s => (
-            <div key={s.tipo + s.id} className="acn-dmi-sug" onMouseDown={() => { setAberto(false); onEscolher(s); }}>
+            <div key={s.tipo + s.id} className="acn-dmi-sug" onMouseDown={() => { setAberto(false); onEscolher!(s); }}>
               <span className={'acn-dmi-tipo ' + s.tipo}>
                 {s.tipo === 'produto' ? (categoriaPreferida && s.categoria === categoriaPreferida ? <><Icone path={mdiPuzzleOutline} size={12} />MODELO</> : s.temEstrutura ? <><Icone path={mdiPuzzleOutline} size={12} />PRODUTO</> : 'PRODUTO') : 'ITEM'}
               </span>
@@ -161,7 +161,7 @@ export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categori
   const set = (i: number, patch: Partial<ItemDemanda>) => onChange(itens.map((x, j) => j === i ? { ...x, ...patch } : x));
   // Telecom, T2 (22/10/2026): escolher um item do cadastro traz o "Quem separa" dele; sem marca no cadastro a linha volta a valer o padrão da venda (e some a marca do item anterior da linha)
   const marcaDoCadastro = (s: Livre) => (comSetor ? { setor: s.tipo === 'item' && s.setor_separacao ? s.setor_separacao : undefined } : {});
-  const escolher = async (i: number, s: any) => {
+  const escolher = async (i: number, s: Livre) => {
     if (s.tipo === 'produto') {
       set(i, { nome: s.nome, produto_id: s.id, produto_codigo: s.codigo || null, item_id: null, estrutura: [], ...marcaDoCadastro(s) });
       const estrutura = s.temEstrutura ? await estruturaParaDemanda(s.id) : [];
@@ -187,7 +187,7 @@ export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categori
               <BuscaCadastro valor={it.nome} categoriaPreferida={categoriaPreferida}
                 placeholder={categoriaPreferida ? `Modelo (${categoriaPreferida}) ou nome do item` : 'Nome do item — digite ou busque no cadastro'}
                 onTexto={(v: string) => set(i, { nome: v, ...(it.produto_id || it.item_id ? { produto_id: null, item_id: null, produto_codigo: null, estrutura: [] } : {}) })}
-                onEscolher={(s: unknown) => escolher(i, s)} />
+                onEscolher={(s: Livre) => escolher(i, s)} />
               <input type="number" min="0" step="any" value={it.quantidade} aria-label="Quantidade" className="acn-input acn-dmi-qtd"
                 onChange={e => set(i, { quantidade: e.target.value })} />
               {comSetor && (

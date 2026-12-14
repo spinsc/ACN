@@ -96,7 +96,7 @@ async function lerColunaFresca(id: string, coluna: string) {
   const { data, error } = await supabase.from('engenharia_desenvolvimento').select(coluna).eq('id', id).maybeSingle();
   if (error) return { erro: error.message };
   if (!data) return { erro: 'a demanda não existe mais' };
-  return { valor: (data as Record<string, any>)[coluna] };
+  return { valor: (data as Livre)[coluna] };
 }
 
 // ─── Anexos inline (armazenados no próprio registro, coluna `anexos`) ────────
@@ -602,7 +602,7 @@ function ModalNovaDemanda({ onClose, onCriado, currentUser }: Livre) {
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [demandas, setDemandas] = useState<any[] | null>(null);   // null = ainda não leu; depois da primeira leitura a lista fica na tela enquanto recarrega
+  const [demandas, setDemandas] = useState<DemandaDev[] | null>(null);   // null = ainda não leu; depois da primeira leitura a lista fica na tela enquanto recarrega
   const [erroLista, setErroLista] = useState('');
   const [filtro, setFiltro] = useState<'todas' | 'andamento' | 'concluidas' | 'canceladas'>('todas');
   const [busca, setBusca] = useState('');
@@ -675,7 +675,7 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
           <Botao variante="primario" pequeno icone={mdiPlus} onClick={() => setModalNova(true)}>Nova demanda</Botao>
         </div>
         <div className="acn-filtros">
-          <Chips rotulo="Situação" ativo={filtro} onChange={id => setFiltro(id as any)}
+          <Chips rotulo="Situação" ativo={filtro} onChange={id => setFiltro(id as 'todas' | 'andamento' | 'concluidas' | 'canceladas')}
             itens={[
               { id: 'todas', rotulo: 'Todas', contagem: demandas ? baseBusca.length : null },
               { id: 'andamento', rotulo: 'Em andamento', contagem: demandas ? nAndamento : null },

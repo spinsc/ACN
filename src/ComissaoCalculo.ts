@@ -85,7 +85,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
 
     // Mapa auxiliar id -> dados do item (OP ou OS), pra resolver cada linha de
     // responsaveis_producao de volta pro item de onde ela veio.
-    const itemById: Record<string, any> = {};
+    const itemById: Record<string, Livre> = {};
     ops.forEach(op => {
       const divisor = divisorPorBase[baseOplDe(op.opl)] || 1;
       const unit = (v: unknown) => v != null ? Number(v) / divisor : v;
@@ -129,7 +129,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
       vistosResp.add(k); return true;
     });
 
-    const mapa: Record<string, any> = {};
+    const mapa: Record<string, Livre> = {};
     const addItem = (tecId: string, item: Livre) => {
       if (!mapa[tecId]) {
         const func = funcionarios.find((f:Livre) => f.id === tecId);
@@ -196,7 +196,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
       return null;
     };
 
-    const mapaGrupos: Record<string, any> = {};
+    const mapaGrupos: Record<string, Livre> = {};
     Object.values(mapa).forEach((tec) => {
       [...tec.ops, ...tec.oss].forEach((item) => {
         if (item.papel === 'apoio' || item.papel === 'serralheria') return; // apoio e serralheria não definem o grupo, só são contabilizados dentro dele
@@ -238,13 +238,13 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     const cobertos = new Set<string>();
     Object.values(mapa).forEach((tec) => [...tec.ops, ...tec.oss].forEach((i) => cobertos.add(i.id)));
     const semTecnico: ItemDaComissao[] = (Object.values(itemById).filter((i) => !cobertos.has(i.id))
-      .sort((a, b) => String(a.tipo).localeCompare(String(b.tipo)) || String(a.numero).localeCompare(String(b.numero), 'pt-BR', { numeric: true })));
-    const dados: TecnicoDaComissao[] = Object.values(mapa);
+      .sort((a, b) => String(a.tipo).localeCompare(String(b.tipo)) || String(a.numero).localeCompare(String(b.numero), 'pt-BR', { numeric: true }))) as ItemDaComissao[];
+    const dados: TecnicoDaComissao[] = Object.values(mapa) as TecnicoDaComissao[];
     // Empate em nº de OP/OS: desempata pelo nome (30/09/2026). Antes a ordem dos cartões empatados era a
     // ordem em que o banco devolvia as linhas da equipe — que muda sozinha quando a consulta muda — e
     // dois cartões com a mesma contagem trocavam de lugar entre uma abertura e outra.
     const grupos: GrupoDaComissao[] = (Object.values(mapaGrupos).sort((a, b) =>
-      b.qtdTotal - a.qtdTotal || String(a.label).localeCompare(String(b.label), 'pt-BR')));
+      b.qtdTotal - a.qtdTotal || String(a.label).localeCompare(String(b.label), 'pt-BR'))) as GrupoDaComissao[];
 
     // 06/10/2026: o erro do banco vai junto — o Relatório de Comissões avisa em vez de mostrar uma tela vazia (mesma regra da Etapa 7.19). O RH ignora, como antes.
     const erro = opRes.error?.message || osRes.error?.message || respErro?.message || null;

@@ -15,7 +15,7 @@ import type { Livre } from './LivreTipos';
 export const STATUS_SEM_ESPERA = ['Descartada', 'Recebido', 'Comprado'];
 
 /** Texto da alçada pendente. O valor só entra para quem vê valores. */
-export function rotuloDaAlcada(a: any, verValor = false): string {
+export function rotuloDaAlcada(a: Livre, verValor = false): string {
   if (a?.tipo === 'departamento') return `Aprovação do departamento${a.aprovador_nome ? ` (${a.aprovador_nome})` : ''}`;
   const nome = a?.nivel_nome ? ` — ${a.nivel_nome}` : '';
   const valor = verValor && a?.valor_no_momento != null && a.valor_no_momento !== ''
@@ -27,7 +27,7 @@ export function rotuloDaAlcada(a: any, verValor = false): string {
  * As compras que esperam quem aprova: as da etapa "Aguardando Aprovação" mais as que têm alçada pendente (por valor ou por departamento) em outra etapa, cada uma uma vez só.
  * Devolve também as alçadas pendentes de cada compra (por id). Em caso de falha devolve `erro` e listas vazias — quem chama não pode tratar isso como "nada espera".
  */
-export async function listarEsperandoAprovacao(): Promise<{ pedidos: any[]; alcadas: Record<string, any[]>; erro?: string; erroAlcadas?: string }> {
+export async function listarEsperandoAprovacao(): Promise<{ pedidos: Livre[]; alcadas: Record<string, Livre[]>; erro?: string; erroAlcadas?: string }> {
   const [{ data: aguardando, error: erroPed }, { data: pendentes, error: erroAlc }] = await Promise.all([
     supabase.from('pcp_pedidos_compra').select('*').eq('status_compra', 'Aguardando Aprovação').order('data_criacao', { ascending: true }),
     supabase.from('pcp_aprovacoes').select('*').eq('status', 'pendente').order('nivel', { ascending: true }),
@@ -36,11 +36,11 @@ export async function listarEsperandoAprovacao(): Promise<{ pedidos: any[]; alca
   // As alçadas são um complemento: se só a leitura delas falhar, a lista das compras em "Aguardando Aprovação" continua valendo (como era antes da R6) e quem chama avisa
   // que as compras que esperam só por uma alçada podem estar faltando — não some o painel inteiro nem vira "nada espera".
   if (erroAlc) return { pedidos: aguardando || [], alcadas: {}, erroAlcadas: erroAlc.message };
-  const alcadas: Record<string, unknown[]> = {};
+  const alcadas: Record<string, Livre[]> = {};
   (pendentes || []).forEach((a) => { (alcadas[a.pedido_id] = alcadas[a.pedido_id] || []).push(a); });
   const jaTenho = new Set((aguardando || []).map((p) => p.id));
   const faltam = Object.keys(alcadas).filter(id => !jaTenho.has(id));
-  let extras: unknown[] = [];
+  let extras: Livre[] = [];
   if (faltam.length) {
     const { data, error } = await supabase.from('pcp_pedidos_compra').select('*').in('id', faltam);
     // sem os pedidos das alçadas, vale o que já temos, com o aviso (mesma regra de acima)

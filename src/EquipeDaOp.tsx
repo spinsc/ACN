@@ -21,6 +21,7 @@
 //   • nada é apagado em silêncio: cada troca vira linha no histórico da OP, com quem mexeu.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
+import type { Database as BancoEquipe } from './banco/tipos.op';
 import { mdiTrashCanOutline, mdiPlus, mdiPencilOutline, mdiAccountGroupOutline } from '@mdi/js';
 import Icone from './Icone';
 import { bancoOp as supabase } from './banco';
@@ -106,10 +107,10 @@ export function faltaApontar(op: Opl, situacao: Livre) {
 export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }: { opl: Opl; currentUser: UsuarioLogado; aoFechar: () => void; aoMudar?: () => void }) {
   const usuario = currentUser || lerUsuario();
   const { list: colaboradores } = useColaboradores();
-  const [op, setOp] = useState<any>(null);
+  const [op, setOp] = useState<Opl | null>(null);
   const [linhas, setLinhas] = useState<Livre[]>([]);
   const [cadastroRh, setCadastroRh] = useState<Record<string, Livre>>({});
-  const [unidades, setUnidades] = useState<any[]>([]);
+  const [unidades, setUnidades] = useState<Opl[]>([]);
   const [valeParaLote, setValeParaLote] = useState(false);
   const [novo, setNovo] = useState<Record<string, string>>({ responsavel: '', apoio: '', serralheria: '' });
   const [ocupado, setOcupado] = useState(false);
@@ -126,12 +127,12 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
   useEffect(() => { carregar(); }, [oplProp?.id]);
   useEffect(() => { unidadesDoLote(oplProp?.opl).then(setUnidades); }, [oplProp?.opl]);
 
-  const travada = equipeTravada(op);
+  const travada = equipeTravada(op!);
   const temPermissao = podeEditarEquipeDaOp(usuario);
   const pode = temPermissao && !travada && !!op;
   const livresDoLote = unidades.filter(u => !equipeTravada(u));
   const temLote = unidades.length > 1;
-  const falta = faltaApontar(op, {
+  const falta = faltaApontar(op!, {
     responsavel: linhas.filter(l => l.papel === 'responsavel').length,
     serralheria: linhas.filter(l => l.papel === 'serralheria').length,
   });
@@ -139,7 +140,7 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
   // As OPs que a troca atinge: só esta, ou as unidades do lote. Lê o banco AGORA e deixa de fora a que
   // foi faturada entre a janela abrir e o clique — a trava vale no momento de gravar, não de abrir.
   const alvos = async () => {
-    const ids = valeParaLote && temLote ? unidades.map(u => u.id) : [op.id];
+    const ids = valeParaLote && temLote ? unidades.map(u => u.id) : [op!.id];
     const { data } = await supabase.from('oples').select('id,opl,status_geral,data_emissao_nf').in('id', ids);
     return (data || []).filter(o => !equipeTravada(o));
   };
@@ -337,7 +338,8 @@ export function EquipeDaOpResumo({ opl, currentUser }: { opl: Opl; currentUser: 
  * Grava linhas em responsaveis_producao SEM repetir quem já está na lista da mesma OP/OS (mesmo tipo, referência, técnico e função).
  * 08/10/2026: a semeadura ao iniciar a produção podia rodar duas vezes e duplicar a linha (PV 1325: 6 casos no banco), o que dobrava a comissão do técnico.
  */
-export async function inserirResponsaveisSemRepetir(linhas: any[]): Promise<{ error: Livre | null }> {
+type ResponsavelNovo = BancoEquipe['public']['Tables']['responsaveis_producao']['Insert'];
+export async function inserirResponsaveisSemRepetir(linhas: Livre[]): Promise<{ error: Livre | null }> {
   if (!linhas || !linhas.length) return { error: null };
   const ids = [...new Set(linhas.map(l => l.referencia_id))];
   const { data: ja, error: erroLer } = await supabase.from('responsaveis_producao').select('tipo,referencia_id,tecnico_id,papel').in('referencia_id', ids);
@@ -348,6 +350,6 @@ export async function inserirResponsaveisSemRepetir(linhas: any[]): Promise<{ er
   const novas = linhas.filter(l => { const k = chave(l); if (existentes.has(k) || vistas.has(k)) return false; vistas.add(k); return true; });
   if (!novas.length) return { error: null };
   // upsert que ignora repetição: com a trava do banco (responsaveis_producao_unica) um clique duplo ou duas abas ao mesmo tempo não dão erro nem linha repetida
-  const { error } = await supabase.from('responsaveis_producao').upsert(novas, { onConflict: 'tipo,referencia_id,tecnico_id,papel', ignoreDuplicates: true });
+  const { error } = await supabase.from('responsaveis_producao').upsert(novas as ResponsavelNovo[], { onConflict: 'tipo,referencia_id,tecnico_id,papel', ignoreDuplicates: true });
   return { error };
 }

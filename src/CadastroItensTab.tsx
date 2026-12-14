@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import type { Database as BancoItens } from './banco/tipos.cadastros';
+type ItemNovo = BancoItens['public']['Tables']['cadastro_itens']['Insert'];
 import * as XLSX from 'xlsx';
 import { bancoCadastros as supabase } from './banco';
 import { normalizarBusca, combinaBusca } from './SearchUtils';
@@ -670,13 +672,13 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
     if (!podeCadastrar) { alert('Por enquanto só o Admin cadastra e altera itens. Peça o cadastro ao Admin.'); return; }
     let error: Livre | null = null;
     let codigoNovo = '';
-    const { resto, valores } = separarValores(data);
+    const { resto, valores } = separarValores<ItemNovo>(data);
     if (data.id) {
       const { id, ...payload } = resto;
-      ({ error } = await supabase.from('cadastro_itens').update(payload).eq('id', id));
+      ({ error } = await supabase.from('cadastro_itens').update(payload).eq('id', id!));
       // com a leitura dos valores recusada a janela abriu com zeros: gravar por cima apagaria o custo de verdade
       if (!error && !itens.find((i) => i.id === id)?._valoresIlegiveis) {
-        const gv = await gravarValoresDoItem(id, valores);
+        const gv = await gravarValoresDoItem(id!, valores);
         if (gv.erro) error = { message: 'os dados do item foram salvos, mas o custo e o markup não (' + gv.erro + ')' };
       }
     } else {
@@ -764,7 +766,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
           if (!codigosExistentes.has(it.codigo) && CONJUNTO_POR_PEDIDO.test(it.nome || '')) { conjuntosInativos++; return { ...base, ativo: false }; }
           return base;
         });
-        const { error } = await supabase.from('cadastro_itens').upsert(lote.map((l) => separarValores(l).resto), { onConflict: 'codigo' });
+        const { error } = await supabase.from('cadastro_itens').upsert(lote.map((l) => separarValores<ItemNovo>(l).resto), { onConflict: 'codigo' });
         if (error) throw error;
         const gv = await gravarValoresPorCodigo(lote);
         if (gv.erro) throw new Error('Os itens deste bloco foram gravados, mas os custos e markups não (' + gv.erro + ').');
@@ -774,7 +776,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
       // Itens sem código: sempre insert (não há como identificar duplicata)
       for (let i = 0; i < semCodigo.length; i += TAM_LOTE) {
         const lote = semCodigo.slice(i, i + TAM_LOTE).map(it => ({ ...it, criado_por: currentUser?.email || '' }));
-        const sep = lote.map((l) => separarValores(l));
+        const sep = lote.map((l) => separarValores<ItemNovo>(l));
         const { data: criados, error } = await supabase.from('cadastro_itens').insert(sep.map((s) => s.resto)).select('id');
         if (error) throw error;
         novos += lote.length;

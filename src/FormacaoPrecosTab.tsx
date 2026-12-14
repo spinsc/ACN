@@ -734,7 +734,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: stri
       // custo e markup do item moram na tabela de valores (V1 do "ver valores no banco", 24/11/2026)
       const comValores = errItens ? { itens: [], erro: '' } : await anexarValoresAosItens(itens || []);
       setErroBusca((errItens || errProdutos)?.message || (comValores.erro ? 'não foi possível ler os custos (' + comValores.erro + ')' : ''));
-      setRes({ itens: comValores.itens, produtos: produtos || [] });
+      setRes({ itens: comValores.itens as ItemDoCatalogo[], produtos: produtos || [] });
       setOpen(true);
       setBuscando(false);
     }, 260);
