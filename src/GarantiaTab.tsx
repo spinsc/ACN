@@ -13,16 +13,17 @@ import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { CampoTelefone } from './CampoTelefone';
 import { Botao, Chips, Faixa, ItemDeLista, Selo, hojeISO, diaBR, type Familia } from './Interface';
 import { SelectVeiculo } from './VeiculoCadastro';
+import { carregarVeiculos } from './Veiculos';
 import { SecoesGarantia } from './GarantiaEtapas';
 import { useMaterialDaFicha } from './GarantiaMaterialTela';
 import { bloqueiosDoMaterial } from './GarantiaMaterial';
 import { avisosDaGravacao, descricaoDoAviso } from './GarantiaAvisos';
 import GarantiaRelatorioTela from './GarantiaRelatorioTela';
 import { podeVerRelatorioGarantia } from './GarantiaRelatorio';
-import { ParticipantesPicker, useUsuariosParticipar } from './Participantes';
+import { ParticipantesPicker, useUsuariosParticipar, type Participante } from './Participantes';
 import {
   ORIGENS_GARANTIA, SITUACOES_GARANTIA, normalizarPlaca, normalizarChassi, podeAbrirGarantia, podeVerGarantia, podeMexerNaGarantia,
-  validarGarantia, cargaDaGarantia, aplicarEdicao, cancelarGarantia, reabrirGarantia, fraseDoEvento, etapaDaGarantia, ROTULOS_ETAPA_GARANTIA,
+  validarGarantia, cargaDaGarantia, aplicarEdicao, preencherPelaOrigem, semOQueVeioDaOrigem, cancelarGarantia, reabrirGarantia, fraseDoEvento, etapaDaGarantia, ROTULOS_ETAPA_GARANTIA,
   podeConduzirGarantia, encerrarGarantia, bloqueiosParaEncerrar, estaParada, diasParada, ultimaMovimentacao, PRAZO_PARADO_DIAS, proximoPassoDaGarantia,
 } from './GarantiaModelo';
 import { mdiShieldCheckOutline, mdiPlus, mdiMagnify, mdiRefresh, mdiPencilOutline, mdiCancel, mdiBackupRestore, mdiClose, mdiLockCheckOutline, mdiFileChartOutline, mdiLink } from '@mdi/js';
@@ -76,10 +77,19 @@ export async function gravarGarantia(id: string, operacao: (g: FichaG, agora: st
 }
 
 // ─── Janela de abertura e de edição ───────────────────────────────────────────────────────────────────────────
-function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Livre) {
+type FormDaFicha = {
+  cliente_nome: string; cliente_contato: string; veiculo_id: string; veiculo_nome: string; placa: string; chassi: string; origem_tipo: string; origem_ref: string; opl_id: string; os_id: string;
+  descricao_falha: string; data_ocorrencia: string; responsavel: Participante | null; copiados: Participante[]; _vindo?: Record<string, string>;
+};
+/** A venda achada na busca da origem: OP (com veículo, placa e chassi) ou OS do SAC (com contato e chassi). */
+type VendaAchada = { id: string; opl?: string | null; numero_os?: string | null; cliente_nome?: string | null; veiculo_id?: string | null; placa?: string | null; chassi?: string | null; telefone?: string | null; email?: string | null };
+const nomeDoVeiculo = (v: { nome_exibicao?: unknown; marca?: unknown; modelo?: unknown }) => String(v.nome_exibicao || [v.marca, v.modelo].filter(Boolean).join(' '));
+type PropsDaJanela = { modo: string; inicial?: FichaG; currentUser: UsuarioLogado; onFechar: () => void; onGravou: (id: string) => void };
+
+function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: PropsDaJanela) {
   const editando = modo === 'editar';
   const { usuarios } = useUsuariosParticipar();
-  const [c, setC] = useState<Livre>(() => inicial ? {
+  const [c, setC] = useState<FormDaFicha>(() => inicial ? {
     cliente_nome: inicial.cliente_nome, cliente_contato: inicial.cliente_contato, veiculo_id: inicial.veiculo_id || '', veiculo_nome: inicial.veiculo_nome,
     placa: inicial.placa || '', chassi: inicial.chassi || '', origem_tipo: inicial.origem_tipo, origem_ref: inicial.origem_ref, opl_id: inicial.opl_id || '', os_id: inicial.os_id || '',
     descricao_falha: inicial.descricao_falha, data_ocorrencia: inicial.data_ocorrencia, responsavel: inicial.responsavel, copiados: inicial.copiados || [],
@@ -90,32 +100,39 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Livr
   const [salvando, setSalvando] = useState(false);
   const trava = useRef(false);
   const [busca, setBusca] = useState('');
-  const [resultados, setResultados] = useState<Livre[]>([]);
+  const [resultados, setResultados] = useState<VendaAchada[]>([]);
   const [erroBusca, setErroBusca] = useState('');
   const ultima = useRef(0);   // a resposta de uma busca antiga não sobrescreve a da letra seguinte
-  const mudar = (campo: string, v: unknown) => setC((x: Livre) => ({ ...x, [campo]: v }));
+  const [semVeiculo, setSemVeiculo] = useState(false);   // a OP escolhida tem veículo que não foi achado no catálogo
+  const mudar = (campo: keyof FormDaFicha, v: unknown) => setC((x) => ({ ...x, [campo]: v }));
 
   const buscarOrigem = async (q: string) => {
     setBusca(q);
     const minha = ++ultima.current;
     if (!q.trim()) { setResultados([]); setErroBusca(''); return; }
     const consulta = c.origem_tipo === 'op'
-      ? supabase.from('oples').select('id,opl,cliente_nome').ilike('opl', `%${q.trim()}%`).order('opl', { ascending: false }).limit(8)
+      ? supabase.from('oples').select('id,opl,cliente_nome,veiculo_id,placa,chassi').ilike('opl', `%${q.trim()}%`).order('opl', { ascending: false }).limit(8)
       : supabase.from('sac_ordens_servico').select('id,numero_os,cliente_nome,telefone,email,chassi,veiculo_modelo').ilike('numero_os', `%${q.trim()}%`).order('numero_os', { ascending: false }).limit(8);
     const { data, error } = await consulta;
     if (minha !== ultima.current) return;
     if (error) { setResultados([]); setErroBusca(error.message); return; }
     setErroBusca(''); setResultados(data || []);
   };
-  const escolherOrigem = (o: Livre) => {
+  const escolherOrigem = async (o: VendaAchada) => {
     ultima.current++;
-    setResultados([]); setBusca('');
-    setC((x: Livre) => c.origem_tipo === 'op'
-      ? { ...x, origem_ref: o.opl, opl_id: o.id, os_id: '', cliente_nome: x.cliente_nome || o.cliente_nome || '' }
-      // da OS vêm o cliente, o contato e o chassi — só preenche o que ainda está em branco
-      : { ...x, origem_ref: o.numero_os, os_id: o.id, opl_id: '', cliente_nome: x.cliente_nome || o.cliente_nome || '', cliente_contato: x.cliente_contato || o.telefone || o.email || '', chassi: x.chassi || o.chassi || '' });
+    setResultados([]); setBusca(''); setSemVeiculo(false);
+    const ehOp = c.origem_tipo === 'op';
+    // preenche só o que está em branco: da OP vêm cliente, veículo, placa e chassi; da OS, cliente, contato e chassi
+    setC((x) => preencherPelaOrigem(
+      { ...semOQueVeioDaOrigem(x), origem_ref: String((ehOp ? o.opl : o.numero_os) || ''), opl_id: ehOp ? o.id : '', os_id: ehOp ? '' : o.id },
+      ehOp ? { cliente_nome: o.cliente_nome, placa: o.placa, chassi: o.chassi } : { cliente_nome: o.cliente_nome, cliente_contato: o.telefone || o.email, chassi: o.chassi }));
+    if (!ehOp || !o.veiculo_id) return;
+    // o nome do veículo vem do catálogo (o mesmo da lista "Veículo"); se a pessoa já trocou de OP, a resposta atrasada é ignorada
+    const v = (await carregarVeiculos()).find((x) => x.id === o.veiculo_id);
+    if (!v) { setSemVeiculo(true); return; }
+    setC((x) => x.opl_id === o.id ? preencherPelaOrigem(x, { veiculo_id: v.id, veiculo_nome: nomeDoVeiculo(v) }) : x);
   };
-  const trocarTipo = (tipo: string) => { ultima.current++; setResultados([]); setBusca(''); setC((x: Livre) => ({ ...x, origem_tipo: tipo, origem_ref: '', opl_id: '', os_id: '' })); };
+  const tirarOrigem = (tipo: string) => { ultima.current++; setResultados([]); setBusca(''); setSemVeiculo(false); setC((x) => ({ ...semOQueVeioDaOrigem(x), origem_tipo: tipo, origem_ref: '', opl_id: '', os_id: '' })); };
 
   const gravar = async () => {
     if (trava.current) return;
@@ -124,8 +141,8 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Livr
     trava.current = true; setSalvando(true);
     try {
       if (editando) {
-        const r = await gravarGarantia(inicial.id, (g, agora) => aplicarEdicao(g, c, currentUser, hojeISO(), agora), currentUser);
-        if (r) { onGravou(inicial.id); onFechar(); }
+        const r = await gravarGarantia(inicial!.id, (g, agora) => aplicarEdicao(g, c, currentUser, hojeISO(), agora), currentUser);
+        if (r) { onGravou(inicial!.id); onFechar(); }
         return;
       }
       const carga = { ...cargaDaGarantia(c), aberto_por_nome: currentUser?.nome || '', aberto_por_email: currentUser?.email || '' };
@@ -146,7 +163,7 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Livr
     <div className="modal-overlay">
       <div className="modal-box acn-modal-cadastro acn-gar-jan acn-gar-form-jan" role="dialog" aria-label={editando ? 'Editar atendimento em garantia' : 'Novo atendimento em garantia'}>
         <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiShieldCheckOutline} size={18} /> {editando ? `Editar ${inicial.numero}` : 'Novo atendimento em garantia'}</span>
+          <span className="modal-title"><Icone path={mdiShieldCheckOutline} size={18} /> {editando ? `Editar ${inicial!.numero}` : 'Novo atendimento em garantia'}</span>
         </div>
         <div className="acn-modal-corpo acn-gar-form">
           <div className="acn-ajuda">Tudo com * é obrigatório.{editando ? '' : ' O número (GAR-0001/2026) é dado ao gravar e quem abre entra sozinho como autor.'}</div>
@@ -155,7 +172,7 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Livr
             <div className="acn-quadro-titulo">1. Venda de origem</div>
             <div className="acn-gar-origem">
               <div className="acn-gar-f"><label className="acn-label">Origem da venda *</label>
-                <select className="acn-input" aria-label="Origem da venda" value={c.origem_tipo} onChange={e => trocarTipo(e.target.value)}>
+                <select className="acn-input" aria-label="Origem da venda" value={c.origem_tipo} onChange={e => tirarOrigem(e.target.value)}>
                   {Object.entries(ORIGENS_GARANTIA).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
                 </select></div>
               {c.origem_tipo === 'nf'
@@ -164,7 +181,7 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Livr
                 : <div className="acn-gar-f"><label className="acn-label">{c.origem_tipo === 'op' ? 'OP de origem' : 'OS de origem'} *</label>
                   {c.origem_ref
                     ? <div className="acn-gar-escolhida"><Selo familia="ok" ponto={false}>{c.origem_ref}</Selo>
-                      <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Trocar a origem" onClick={() => setC((x: Livre) => ({ ...x, origem_ref: '', opl_id: '', os_id: '' }))}>Trocar</Botao></div>
+                      <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Trocar a origem" onClick={() => tirarOrigem(c.origem_tipo)}>Trocar</Botao></div>
                     : <>
                       <input className="acn-input" aria-label="Buscar a origem" placeholder={c.origem_tipo === 'op' ? 'Digite o número da OP…' : 'Digite o número da OS…'} value={busca} onChange={e => buscarOrigem(e.target.value)} />
                       {erroBusca && <div className="acn-ajuda atencao">Não foi possível buscar ({erroBusca}).</div>}
@@ -181,7 +198,7 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Livr
                 </div>}
             </div>
             {c.origem_tipo !== 'nf' && <div className="acn-ajuda">{c.origem_tipo === 'op'
-              ? 'Escolher a OP preenche o nome do cliente, se estiver em branco.'
+              ? 'Escolher a OP preenche o cliente, o veículo, a placa e o chassi que estiverem em branco.'
               : 'Escolher a OS preenche o cliente, o contato e o chassi que estiverem em branco.'}</div>}
           </div>
 
@@ -199,7 +216,8 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Livr
             <div className="acn-quadro-titulo">3. Veículo</div>
             <div className="acn-gar-f"><label className="acn-label">Veículo (catálogo) *</label>
               <SelectVeiculo valor={c.veiculo_id} currentUser={currentUser}
-                onChange={(id: string, v: Livre | null) => setC((x: Livre) => ({ ...x, veiculo_id: id || '', veiculo_nome: v ? (v.nome_exibicao || [v.marca, v.modelo].filter(Boolean).join(' ')) : '' }))} /></div>
+                onChange={(id, v) => { setSemVeiculo(false); setC((x) => ({ ...x, veiculo_id: id || '', veiculo_nome: v ? nomeDoVeiculo(v) : '' })); }} />
+              {semVeiculo && !c.veiculo_id && <div className="acn-ajuda atencao">O veículo da OP não está na lista do catálogo: escolha aqui.</div>}</div>
             <div className="acn-gar-dupla">
               <div className="acn-gar-f"><label className="acn-label">Placa</label>
                 <input className="acn-input" aria-label="Placa" placeholder="ABC1D23" value={c.placa} onChange={e => mudar('placa', normalizarPlaca(e.target.value).slice(0, 7))} /></div>
@@ -223,10 +241,10 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Livr
                 <select className="acn-input" aria-label="Responsável pelo atendimento" value={c.responsavel?.email || ''}
                   onChange={e => { const u = usuarios.find((x) => x.email === e.target.value); mudar('responsavel', u ? { email: u.email, nome: u.nome } : null); }}>
                   <option value="">Escolha…</option>
-                  {c.responsavel?.email && !usuarios.some((u) => u.email === c.responsavel.email) && <option value={c.responsavel.email}>{c.responsavel.nome}</option>}
+                  {c.responsavel?.email && !usuarios.some((u) => u.email === c.responsavel!.email) && <option value={c.responsavel.email}>{c.responsavel.nome}</option>}
                   {usuarios.map((u) => <option key={u.id} value={u.email}>{u.nome}</option>)}
                 </select></div>
-            <ParticipantesPicker value={c.copiados} onChange={(v: Livre[]) => mudar('copiados', v)} donoEmail={c.responsavel?.email} rotulo="Quem é copiado (recebe os avisos) *" />
+            <ParticipantesPicker value={c.copiados} onChange={(v) => mudar('copiados', v)} donoEmail={c.responsavel?.email} rotulo="Quem é copiado (recebe os avisos) *" />
           </div>
         </div>
         <div className="acn-modal-rodape">
@@ -348,7 +366,7 @@ export default function GarantiaTab({ currentUser, onGerarOS }: Livre) {
   const [busca, setBusca] = useState('');
   // M7 (03/11/2026): por padrão os abertos vêm do mais parado para o menos parado; "Mais recentes" volta à ordem de abertura
   const [ordem, setOrdem] = useState('parados');
-  const [janela, setJanela] = useState<null | { modo: string; g?: unknown }>(null);
+  const [janela, setJanela] = useState<null | { modo: string; g?: FichaG }>(null);
   const [detalheId, setDetalheId] = useState<string | null>(null);
   const [fichaLida, setFichaLida] = useState<FichaG | null>(null);
   const [relatorio, setRelatorio] = useState(false);

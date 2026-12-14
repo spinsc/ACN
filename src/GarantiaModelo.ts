@@ -90,6 +90,41 @@ export function cargaDaGarantia(c: RegistroG) {
   };
 }
 
+// ── o que a venda escolhida preenche na ficha (14/12/2026, pedido do Matheus) ──────────────────────────────
+// Só preenche o que está em branco. O que veio da venda fica anotado em `_vindo` (não vai ao banco: a carga só leva os campos da ficha), para que
+// trocar de OP ou de OS não deixe na ficha o veículo, a placa ou o chassi da venda anterior.
+export type VindoDaOrigem = { cliente_nome?: unknown; cliente_contato?: unknown; veiculo_id?: unknown; veiculo_nome?: unknown; placa?: unknown; chassi?: unknown };
+
+export function preencherPelaOrigem<T extends RegistroG>(c: T, o: VindoDaOrigem): T {
+  const novo: RegistroG = { ...c };
+  const vindo: Record<string, string> = { ...(c._vindo || {}) };
+  const por = (campo: string, valor: unknown) => {
+    const v = String(valor ?? '').trim();
+    if (!v || String(novo[campo] ?? '').trim()) return;
+    novo[campo] = v; vindo[campo] = v;
+  };
+  por('cliente_nome', o.cliente_nome);
+  por('cliente_contato', o.cliente_contato);
+  // placa e chassi só entram se estiverem num formato válido (a OP às vezes guarda "A DEFINIR")
+  const placa = normalizarPlaca(o.placa), chassi = normalizarChassi(o.chassi);
+  por('placa', PLACA_VALIDA.test(placa) ? placa : '');
+  por('chassi', CHASSI_VALIDO.test(chassi) ? chassi : '');
+  // o veículo vai em par: o código do catálogo e o nome
+  const id = String(o.veiculo_id ?? '').trim(), nome = String(o.veiculo_nome ?? '').trim();
+  if (id && nome && !String(novo.veiculo_id ?? '').trim()) { novo.veiculo_id = id; novo.veiculo_nome = nome; vindo.veiculo_id = id; vindo.veiculo_nome = nome; }
+  novo._vindo = vindo;
+  return novo as T;
+}
+
+/** Ao trocar de venda: tira o que a anterior preencheu e a pessoa não mexeu. */
+export function semOQueVeioDaOrigem<T extends RegistroG>(c: T): T {
+  const vindo: Record<string, string> = c._vindo || {};
+  const novo: RegistroG = { ...c, _vindo: {} };
+  for (const campo of ['cliente_nome', 'cliente_contato', 'placa', 'chassi']) if (vindo[campo] && novo[campo] === vindo[campo]) novo[campo] = '';
+  if (vindo.veiculo_id && novo.veiculo_id === vindo.veiculo_id) { novo.veiculo_id = ''; novo.veiculo_nome = ''; }
+  return novo as T;
+}
+
 // ── histórico e edição ──────────────────────────────────────────────────────────────────────────────────────
 export const evento = (tipo: string, u: UsuarioParcial, texto: string | null, agora: string) => ({ em: agora, por: u?.nome || '', tipo, texto: texto || null });
 export const FRASES_GARANTIA: Record<string, string> = { aberto: 'Atendimento aberto', os_gerada: 'Ordem de serviço gerada', editado: 'Dados alterados', cancelado: 'Atendimento cancelado', reaberto: 'Atendimento reaberto', encerrado: 'Atendimento encerrado',

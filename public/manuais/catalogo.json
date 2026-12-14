@@ -9,6 +9,10 @@
     "mudancas": [
       {
         "data": "2026-12-14",
+        "texto": "Garantia: escolher a OP de origem agora preenche também o veículo, a placa e o chassi (só o que está em branco); trocar a OP tira o que veio da anterior. Foto 51 refeita."
+      },
+      {
+        "data": "2026-12-14",
         "texto": "Janela Novo atendimento em garantia (e Editar) reorganizada em cinco blocos, na ordem em que se preenche: venda de origem (que já preenche o cliente), cliente, veículo, o que aconteceu e quem acompanha. Os campos ocupam a largura toda e a janela se ajusta a celular e tablet. Foto 51 refeita."
       },
       {
