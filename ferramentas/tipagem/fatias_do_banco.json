@@ -260,6 +260,7 @@
     ],
     "funcoes": [
       "estoque_baixar_kit",
+      "estoque_carregar_saldo",
       "estoque_movimentar",
       "oples_gravar_parte_adaptacao",
       "oples_gravar_parte_envio"

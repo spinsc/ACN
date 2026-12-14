@@ -2376,6 +2376,14 @@ export type Database = {
         }
         Returns: Record<string, any>
       }
+      estoque_carregar_saldo: {
+        Args: {
+          p_criado_por?: string
+          p_criado_por_nome?: string
+          p_linhas: Json
+        }
+        Returns: Json
+      }
       estoque_movimentar: {
         Args: {
           p_criado_por?: string

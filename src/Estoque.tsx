@@ -22,6 +22,7 @@ import React, { useState, useEffect } from 'react';
 import { confirmarRemocao } from './Feedback';
 import { bancoAlmoxarifado as supabase } from './banco';
 import { CelulaDoLocal } from './LocalDeEstoqueTela';   // 14/12/2026
+import { ModalCargaDeSaldo } from './CargaDeSaldoTela';   // 14/12/2026
 import { ehAdminOuGerente } from './utils/permissoes';
 import { combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { lerValorDigitado } from './LerValor';
@@ -2084,6 +2085,7 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
   const [procurarNovo, setProcurarNovo] = useState('');
   const [achados, setAchados] = useState<ItemCadastro[]>([]);
   const [retirando, setRetirando] = useState(false);
+  const [carregandoPlanilha, setCarregandoPlanilha] = useState(false);
   const [varrendo, setVarrendo] = useState(false);
   const [definindo, setDefinindo] = useState<ItemCadastro | null>(null);   // item ajustando mínimo/ideal
   const [formLimites, setFormLimites] = useState({ minimo: '', ideal: '' });
@@ -2267,6 +2269,12 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
             <Botao className="acn-est-b acn-est-pe-categorias" onClick={e => { e.stopPropagation(); setGerindoCats(true); }}
               title="Criar, renomear, ordenar e apagar as categorias do estoque">
               🗂️ Categorias
+            </Botao>
+          )}
+          {pode && (
+            <Botao className="acn-est-b acn-est-pe-categorias" onClick={e => { e.stopPropagation(); setCarregandoPlanilha(true); }}
+              title="Gravar de uma vez o saldo contado, por planilha, com conferência antes">
+              📥 Carregar planilha
             </Botao>
           )}
           {pode && itens.length > 0 && (
@@ -2480,6 +2488,9 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
         )}
       </div>
 
+      {carregandoPlanilha && (
+        <ModalCargaDeSaldo currentUser={currentUser} controlados={itens} onClose={() => setCarregandoPlanilha(false)} onFeito={recarregar} />
+      )}
       {retirando && (
         <ModalRetirada currentUser={currentUser} onClose={() => setRetirando(false)} onFeito={recarregar} />
       )}

@@ -1,0 +1,13 @@
+/* Carga do saldo por planilha (Almoxarifado, 14/12/2026) */
+html body .modal-box.acn-modal-cadastro.acn-carga-jan { width: min(980px, 96vw); max-width: 980px; }
+.acn-carga-texto { margin: 0; font-size: 13px; line-height: 1.5; }
+.acn-carga-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.acn-carga-colar { width: 100%; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; resize: vertical; }
+.acn-carga-resumo { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; }
+.acn-carga-resumo b { font-size: 15px; }
+.acn-carga-ruim { color: var(--acn-bad); font-weight: 700; }
+html body .acn-carga-jan table.acn-tabela td.acn-carga-ruim, html body .acn-carga-jan table.acn-tabela td.acn-carga-ruim * { color: var(--acn-bad) !important; }
+.acn-carga-resultado { white-space: pre-line; }
+.acn-carga-rodape { flex-wrap: wrap; }
+/* as tabelas não encolhem dentro da coluna da janela */
+.acn-carga-jan .acn-rolagem { flex-shrink: 0; }
