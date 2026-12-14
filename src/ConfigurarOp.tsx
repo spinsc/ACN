@@ -17,6 +17,7 @@ import { itensConjunto } from './ConfigEstrutura';
 import ModalSolicitarDesenvolvimento from './SolicitarDesenvolvimento';
 import { AvisoRespostasDiferentes } from './RespostasEmLote';
 import { aplicarDiferencaNaBom, avisoDoQueNaoFoiTirado } from './CalculoDaEstrutura';
+import type { DiferencaDeMaterial } from './CalculoDaEstrutura';
 import { BomEditor, CopiarBomDeOutraOp, bomPreenchida, sugerirBom } from './OpItens';
 import { Faixa, Botao } from './Interface';
 import { logChange } from './AuditSystem';
@@ -24,11 +25,11 @@ import Icone from './Icone';
 import { mdiTrayArrowUp, mdiTagOutline, mdiWrenchOutline, mdiCogOutline } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 
-const chaveLinha = (l: any) => `${l?.pai_item_id || ''}|${l?.item_id || `txt:${l?.nome}`}`;   // com o pai (BOM em árvore, 29/10/2026)
+const chaveLinha = (l: Livre) => `${l?.pai_item_id || ''}|${l?.item_id || `txt:${l?.nome}`}`;   // com o pai (BOM em árvore, 29/10/2026)
 const temConteudo = (l: Livre) => l?.item_id || String(l?.nome || '').trim();
 
 /** Soma por item: a mesma peça em duas linhas vira uma só, com a quantidade somada (o que a janela da Engenharia já fazia). */
-export function somarLinhas(atuais: Livre[], novas: any[], idsConjunto: string[] = []) {
+export function somarLinhas(atuais: Livre[], novas: Livre[], idsConjunto: string[] = []) {
   const mapa = new Map();
   [...(atuais || []).filter(l => temConteudo(l) && !idsConjunto.includes(String(l?.item_id))), ...novas].forEach(l => {
     const k = chaveLinha(l);
@@ -40,14 +41,14 @@ export function somarLinhas(atuais: Livre[], novas: any[], idsConjunto: string[]
 }
 
 /** Monta a BOM inicial da janela: a que a OP já tem; senão a sugerida a partir do que foi vendido. */
-async function prepararBom(o: Livre, setter: (v: any) => void) {
+async function prepararBom(o: Livre, setter: (v: Livre[] | ((atuais: Livre[]) => Livre[])) => void) {
   if ((o?.bom_itens || []).length) { setter(o.bom_itens); return; }
   setter([]);
   if ((o?.itens_vendidos || []).length) {
     const sugerida = await sugerirBom(o.itens_vendidos);
     // a sugestão chega DEPOIS de a janela abrir (uma consulta por item vendido): ela só soma o que ainda não está na lista, para
     // não apagar o que a pessoa já digitou nesse intervalo (mesmo cuidado de 29/09/2026 na janela da Engenharia)
-    setter((atuais: unknown[]) => {
+    setter((atuais: Livre[]) => {
       const ja = new Set((atuais || []).map(chaveLinha));
       return [...(atuais || []), ...sugerida.filter((l) => !ja.has(chaveLinha(l)))];
     });
@@ -156,8 +157,8 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   };
 
   // quando as marcadas não têm o mesmo veículo e os mesmos itens vendidos, a mesma BOM iria para todas (aviso de 29/09/2026)
-  const chaveVenda = (o: any) => `${o.veiculo_id || ''}|${(o.itens_vendidos || []).map((v: Livre) => `${v.item_id}x${Number(v.quantidade) || 1}`).sort().join(',')}`;
-  const iguais = selecionadas.every((o: unknown) => chaveVenda(o) === chaveVenda(ref));
+  const chaveVenda = (o: Livre) => `${o.veiculo_id || ''}|${(o.itens_vendidos || []).map((v: Livre) => `${v.item_id}x${Number(v.quantidade) || 1}`).sort().join(',')}`;
+  const iguais = selecionadas.every((o: Livre) => chaveVenda(o) === chaveVenda(ref));
 
   return (
     <div className="modal-overlay">
@@ -229,8 +230,8 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
               opsParaResponder={lote ? selecionadas : undefined}
               onRespondido={lote ? () => setVersaoRespostas(v => v + 1) : undefined}
               onSolicitarDesenvolvimento={(itens: unknown[]) => setSolicitar({ itens })}
-              onUsar={(novas: unknown[], idsConj: string[] = []) => setLinhas(atuais => somarLinhas(atuais, novas, idsConj))}
-              onAjustarBom={(dif: any[], nomeConj?: string) => {
+              onUsar={(novas: Livre[], idsConj: string[] = []) => setLinhas(atuais => somarLinhas(atuais, novas, idsConj))}
+              onAjustarBom={(dif: DiferencaDeMaterial[], nomeConj?: string) => {
                 // etapa 4 (15/10/2026): uma resposta mudou; entra na BOM desta janela só a diferença (o que foi ajustado à mão fica)
                 const r = aplicarDiferencaNaBom(linhas, dif, nomeConj);
                 setLinhas(r.bom);

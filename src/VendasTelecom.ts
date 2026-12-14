@@ -102,7 +102,7 @@ const limpo = (v: unknown) => { const t = String(v ?? '').trim(); return t === '
 
 // 03/11/2026: o valor estimado vai em `valor_registrado` (a coluna que o CRM mostra, soma no funil e leva para a OP); `valor_acn` é só a parte da ACN em venda com parceiro ou Detech. A primeira versão da aba gravava em `valor_acn` (corrigido antes de existir qualquer card).
 /** As colunas do card que a tela edita (a etapa e a marca ficam de fora: mudam só pelas ações próprias). */
-export function camposDoCard(f: any) {
+export function camposDoCard(f: Livre) {
   const v = lerValorDigitado(f?.valor);
   return {
     orgao: limpo(f.orgao), titulo: limpo(f.titulo), objeto_principal: limpo(f.objeto_principal),
@@ -113,7 +113,7 @@ export function camposDoCard(f: any) {
 }
 
 /** O card novo: nasce em Lead, no funil de venda direta, marcado do Telecom, com a mesma base que o CRM grava (tipo de licitação e situação padrão, faturamento ACN). */
-export function payloadDoCardNovo(f: unknown, estagioLeadId: string, usuario: UsuarioLogado) {
+export function payloadDoCardNovo(f: Livre, estagioLeadId: string, usuario: UsuarioLogado) {
   return {
     ...camposDoCard(f), funil: 'venda_direta', setor_venda: SETOR_VENDA_TELECOM, estagio_id: estagioLeadId,
     tipo_licitacao: 'ordinaria', sub_status: 'andamento', faturamento_empresa: 'ACN', tipo_negocio: 'Venda',
@@ -132,7 +132,7 @@ export function erroDoEnvioDaProposta({ pv, temperatura, data }: Livre): string 
 }
 
 /** Contato combinado que já passou (o dia do próximo contato é anterior a hoje): alerta vermelho no card. Card encerrado não alerta. */
-export function contatoAtrasado(card: any, hoje: string, tipo: unknown): boolean {
+export function contatoAtrasado(card: Livre, hoje: string, tipo: unknown): boolean {
   if (ehEncerrado(tipo) || ['ganho', 'faturado'].includes(String(tipo || ''))) return false;
   const d = String(card?.prox_contato || '').slice(0, 10);
   return !!d && d < hoje;
@@ -164,7 +164,7 @@ const TIPOS_EM_ABERTO = ['estimativa', 'lead', 'enviado', 'aguardando_empenho'];
 export const estaEmAberto = (tipo: unknown) => TIPOS_EM_ABERTO.includes(String(tipo || ''));
 
 const emDias = (dia: string) => { const [a, m, d] = dia.split('-').map(Number); return Math.round(Date.UTC(a, m - 1, d) / 86400000); };
-const diaDaData = (v: string): string => { const d = new Date(v); return isNaN(d.getTime()) ? '' : diaISO(d); };
+const diaDaData = (v: string | null): string => { const d = new Date(v!); return isNaN(d.getTime()) ? '' : diaISO(d); };
 
 /** Há quantos dias o card não é mexido (última gravação do card; a anotação do andamento também a renova). null = sem data para contar. */
 export function diasSemMovimento(card: Livre, hoje: string): number | null {
@@ -173,7 +173,7 @@ export function diasSemMovimento(card: Livre, hoje: string): number | null {
 }
 
 /** Card parado: em aberto, sem movimento há 7 dias ou mais e SEM retorno combinado daqui para a frente (quem marcou o próximo contato não esqueceu o cliente). */
-export function cardParado(card: any, hoje: string, tipo: unknown): boolean {
+export function cardParado(card: Livre, hoje: string, tipo: unknown): boolean {
   if (!estaEmAberto(tipo)) return false;
   const d = String(card?.prox_contato || '').slice(0, 10);
   if (d && d >= hoje) return false;
@@ -182,7 +182,7 @@ export function cardParado(card: any, hoje: string, tipo: unknown): boolean {
 }
 
 /** Retorno de hoje: card em aberto com o próximo contato marcado para o dia de hoje. */
-export const retornoDeHoje = (card: any, hoje: string, tipo: unknown) => estaEmAberto(tipo) && String(card?.prox_contato || '').slice(0, 10) === hoje;
+export const retornoDeHoje = (card: Livre, hoje: string, tipo: unknown) => estaEmAberto(tipo) && String(card?.prox_contato || '').slice(0, 10) === hoje;
 
 export const FOCOS = [
   { id: 'todos', rotulo: 'Todos' },
@@ -191,7 +191,7 @@ export const FOCOS = [
   { id: 'parados', rotulo: `Parados há ${PRAZO_CARD_PARADO_DIAS}+ dias` },
 ];
 
-export function passaNoFoco(foco: string, card: unknown, hoje: string, tipo: unknown): boolean {
+export function passaNoFoco(foco: string, card: Livre, hoje: string, tipo: unknown): boolean {
   if (foco === 'hoje') return retornoDeHoje(card, hoje, tipo);
   if (foco === 'atrasados') return contatoAtrasado(card, hoje, tipo);
   if (foco === 'parados') return cardParado(card, hoje, tipo);
@@ -202,7 +202,7 @@ export function passaNoFoco(foco: string, card: unknown, hoje: string, tipo: unk
 export const motivoDoEncerramento = (card: Livre, tipo: unknown) => String((String(tipo) === 'desistencia' ? card?.motivo_desistencia : card?.motivo_perda) ?? '').trim();
 
 /** Relatório de perdas: as linhas do período (pelo dia em que o card foi encerrado), o valor que se deixou de vender e o total por motivo (mesmo texto, sem diferença de caixa). `dias` 0 = sem limite. */
-export function resumoDasPerdas(cards: Livre[], tipoDe: (c: any) => Livre, hoje: string, dias: number) {
+export function resumoDasPerdas(cards: CardCrm[], tipoDe: (c: CardCrm) => unknown, hoje: string, dias: number) {
   const corte = dias > 0 ? emDias(hoje) - dias : null;
   const linhas = cards.filter(c => ehEncerrado(tipoDe(c))).filter(c => {
     if (corte == null) return true;

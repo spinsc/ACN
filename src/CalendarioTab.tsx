@@ -8,7 +8,7 @@ import Icone from './Icone';
 import { mdiCalendarMonthOutline, mdiAccountGroupOutline, mdiAccountOutline } from '@mdi/js';
 import { ehAdminOuGerente } from './utils/permissoes';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
-import { ParticipantesPicker, ListaParticipantes, participantesDe, ehDonoDoItem, filtroDonoOuParticipante, novosParticipantes, notificarParticipantes } from './Participantes';
+import { ParticipantesPicker, ListaParticipantes, participantesDe, ehDonoDoItem, filtroDonoOuParticipante, novosParticipantes, notificarParticipantes, type Participante } from './Participantes';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import { CampoDeAnexos, AnexosDoCompromisso, enviarAnexosDaAgenda } from './AgendaAnexos';
@@ -122,8 +122,8 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
   // 02/12/2026 (pedido do SAC): ao editar um compromisso dá para mudar também o DIA, sem excluir e criar de novo. Texto AAAA-MM-DD; só vale na edição (compromisso novo nasce no dia aberto).
   const [dia, setDia] = useState('');
   const [salvando, setSalvando] = useState(false);
-  const [participantes, setParticipantes] = useState<any[]>([]);          // pedido do usuário em 07/10/2026
-  const [participantesAntes, setParticipantesAntes] = useState<any[]>([]); // para avisar só quem entrou agora
+  const [participantes, setParticipantes] = useState<Participante[]>([]);          // pedido do usuário em 07/10/2026
+  const [participantesAntes, setParticipantesAntes] = useState<Participante[]>([]); // para avisar só quem entrou agora
   // 07/12/2026: fotos e vídeos. `anexos` já estão guardados; `novos` sobem na hora de salvar.
   const [anexos, setAnexos] = useState<AnexoDaAgenda[]>([]);
   const [novos, setNovos] = useState<File[]>([]);
@@ -398,7 +398,7 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
               {verTodos ? 'Todos os usuários' : 'Meus compromissos'}
             </Botao>
           )}
-          <Chips rotulo="Visão" ativo={modo} onChange={setModo as any}
+          <Chips rotulo="Visão" ativo={modo} onChange={setModo as (v: string) => void}
             itens={[{ id: 'mes', rotulo: 'Mês' }, { id: 'semana', rotulo: 'Semana' }]} />
         </div>
       </div>
@@ -428,10 +428,10 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
         </div>
 
         {modo === 'mes' ? (
-          <MesGrid dias={dias} cursor={cursor} eventosPorDia={eventosPorDia} onDiaClick={(d: any) => setDiaAberto({ data: d })} />
+          <MesGrid dias={dias} cursor={cursor} eventosPorDia={eventosPorDia} onDiaClick={(d: Date) => setDiaAberto({ data: d })} />
         ) : (
           <SemanaGrid dias={dias} eventosPorDia={eventosPorDia}
-            onSlotClick={(d: any, h: string) => setDiaAberto({ data: d, hora: h })} />
+            onSlotClick={(d: Date, h: string) => setDiaAberto({ data: d, hora: h })} />
         )}
       </div>
 

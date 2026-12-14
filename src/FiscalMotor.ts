@@ -19,7 +19,7 @@ export const CAMPOS_DA_CONDICAO: { campo: CampoDaCondicao; rotulo: string }[] = 
   { campo: 'monofasico', rotulo: 'PIS/COFINS monofásico' },
 ];
 const CAMPOS = CAMPOS_DA_CONDICAO.map(c => c.campo);
-export const ROTULO_DO_CAMPO: Record<CampoDaCondicao, string> = Object.fromEntries(CAMPOS_DA_CONDICAO.map(c => [c.campo, c.rotulo])) as any;
+export const ROTULO_DO_CAMPO: Record<CampoDaCondicao, string> = Object.fromEntries(CAMPOS_DA_CONDICAO.map(c => [c.campo, c.rotulo])) as Record<CampoDaCondicao, string>;
 
 export const OPCOES_DESTINO = [
   { valor: 'dentro_uf', rotulo: 'Dentro do estado da empresa (operação interna)' },
@@ -32,7 +32,7 @@ const ROTULO_DA_IE: Record<string, string> = { contribuinte: 'Contribuinte do IC
 
 const vazio = (v: unknown) => v === null || v === undefined || v === '';
 /** O valor da condição, ou null quando a regra diz "qualquer". */
-export const condicao = (r: any, c: CampoDaCondicao): string | null => (vazio(r?.[c]) ? null : String(r[c]));
+export const condicao = (r: unknown, c: CampoDaCondicao): string | null => (vazio((r as Livre)?.[c]) ? null : String((r as Livre)[c]));
 const mesmo = (a: string, b: string) => a === b;
 
 /** As duas regras podem valer ao mesmo tempo? (em cada condição, uma é "qualquer" ou as duas dizem o mesmo; no NCM, um prefixo contém o outro) */
@@ -74,8 +74,8 @@ export function mesmoResultado(a: Livre, b: Livre): boolean {
 export const chaveDasCondicoes = (r: unknown): string => CAMPOS.map(c => condicao(r, c) ?? '').join('|');
 
 /** Pares de regras que valem juntas, nenhuma é mais específica que a outra e mandam coisas diferentes. */
-export function conflitosDaVersao(regras: Livre[]): { a: any; b: any }[] {
-  const pares: { a: unknown; b: unknown }[] = [];
+export function conflitosDaVersao(regras: Livre[]): { a: Livre; b: Livre }[] {
+  const pares: { a: Livre; b: Livre }[] = [];
   for (let i = 0; i < regras.length; i++) for (let j = i + 1; j < regras.length; j++) {
     const a = regras[i], b = regras[j];
     if (compativeis(a, b) && !refina(a, b) && !refina(b, a) && !mesmoResultado(a, b)) pares.push({ a, b });
@@ -91,8 +91,8 @@ export function problemasParaAprovar(regras: Livre[]): string[] {
   if (naoConfirmadas.length) p.push(`${naoConfirmadas.length} regra(s) ainda a confirmar com a contabilidade: ${naoConfirmadas.slice(0, 4).map(r => r.rotulo).join(', ')}${naoConfirmadas.length > 4 ? '…' : ''}.`);
   const semFonte = regras.filter(r => r.confirmada && textoOuVazio(r.fonte).length < 3);
   if (semFonte.length) p.push(`${semFonte.length} regra(s) confirmada(s) sem dizer a fonte (onde está escrito): ${semFonte.slice(0, 4).map(r => r.rotulo).join(', ')}.`);
-  const vistas = new Map<string, any>();
-  for (const r of regras) { const k = chaveDasCondicoes(r); if (vistas.has(k)) p.push(`As regras "${vistas.get(k).rotulo}" e "${r.rotulo}" têm as mesmas condições.`); else vistas.set(k, r); }
+  const vistas = new Map<string, Livre>();
+  for (const r of regras) { const k = chaveDasCondicoes(r); if (vistas.has(k)) p.push(`As regras "${vistas.get(k)!.rotulo}" e "${r.rotulo}" têm as mesmas condições.`); else vistas.set(k, r); }
   for (const { a, b } of conflitosDaVersao(regras)) p.push(`"${a.rotulo}" e "${b.rotulo}" valem ao mesmo tempo, mandam coisas diferentes e nenhuma é mais específica que a outra.`);
   return p;
 }

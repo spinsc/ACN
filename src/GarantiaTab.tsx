@@ -28,6 +28,7 @@ import {
 import { mdiShieldCheckOutline, mdiPlus, mdiMagnify, mdiRefresh, mdiPencilOutline, mdiCancel, mdiBackupRestore, mdiClose, mdiLockCheckOutline, mdiFileChartOutline, mdiLink } from '@mdi/js';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';
 import type { Livre } from './LivreTipos';
+import type { UsuarioLogado } from './UsuarioLogado';
 import type { FichaG } from './GarantiaDominio';   // 26/11/2026 (Fase 6 do plano de endereços): a ficha aberta tem endereço próprio
 
 const TABELA = 'garantia_atendimentos';
@@ -35,7 +36,7 @@ const fmtDtHr = (d: string) => (d ? new Date(d).toLocaleString('pt-BR') : '—')
 const FAMILIA_SITUACAO: Record<string, Familia> = { aberto: 'info', encerrado: 'ok', cancelado: 'neutro' };
 
 /** Manda os avisos de uma gravação para a caixa de Menções (o sino), levando direto à ficha (G5, 20/10/2026). Falha de aviso não desfaz a gravação: devolve a lista do que não foi possível avisar. */
-async function avisarGarantia(antes: unknown, depois: Livre, autor: any): Promise<string[]> {
+async function avisarGarantia(antes: unknown, depois: Livre, autor: UsuarioLogado): Promise<string[]> {
   try {
     const { data, error } = await supabase.from('auth_usuarios').select('id, nome, email, perfil, ativo');
     if (error) return [`não foi possível ler os usuários (${error.message})`];
@@ -59,7 +60,7 @@ async function avisarGarantia(antes: unknown, depois: Livre, autor: any): Promis
 const dizerFalhasDeAviso = (falhas: string[]) => { if (falhas.length) mostrarAviso(`Gravado, mas não foi possível avisar: ${falhas.join('; ')}.`, 'atencao'); };
 
 /** Lê a ficha, aplica a operação do modelo e grava num UPDATE que só pega se ninguém mexeu desde a leitura (confere `atualizado_em`). Devolve o resultado, ou null (e já avisou o motivo). */
-export async function gravarGarantia(id: string, operacao: (g: FichaG, agora: string) => Livre, autor: unknown) {
+export async function gravarGarantia(id: string, operacao: (g: FichaG, agora: string) => Livre, autor: UsuarioLogado) {
   const agora = new Date().toISOString();
   const { data: g, error } = await supabase.from(TABELA).select('*').eq('id', id).maybeSingle();
   if (error || !g) { alert(`Não foi possível ler o atendimento antes de gravar (${error?.message || 'ele não existe mais'}). Nada foi alterado.`); return null; }
@@ -239,7 +240,7 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
   const material = useMaterialDaFicha(g);
   const falta = g.situacao === 'aberto' ? [...bloqueiosParaEncerrar(g, hoje), ...bloqueiosDoMaterial(material)] : [];
   const [ocupado, setOcupado] = useState(false);
-  const executar = async (operacao: any) => {
+  const executar = async (operacao: Parameters<typeof gravarGarantia>[1]) => {
     if (ocupado) return;
     setOcupado(true);
     try {
@@ -248,7 +249,7 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
       return r === 'conflito' ? null : r;     // quem chamou só fecha o formulário se gravou de verdade
     } finally { setOcupado(false); }
   };
-  const campo = (rotulo: string, valor: any) => <div className="acn-gar-campo"><div className="acn-pdp-rotulo">{rotulo}</div><div>{valor || '—'}</div></div>;
+  const campo = (rotulo: string, valor: React.ReactNode) => <div className="acn-gar-campo"><div className="acn-pdp-rotulo">{rotulo}</div><div>{valor || '—'}</div></div>;
   return (
     <div className="modal-overlay">
       <div className="modal-box acn-modal-cadastro acn-gar-jan" role="dialog" aria-label={`Atendimento ${g.numero}`}>
@@ -325,7 +326,7 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
 // ─── A aba ──────────────────────────────────────────────────────────────────────────────────────────────────────
 // `onGerarOS` (S1 do PLANO_SAC_FLUXO.md, 27/10/2026): só vem quando a aba está dentro do SAC; é ele que abre a Nova OS preenchida com a ficha. Sem ele a ficha não mostra o botão.
 export default function GarantiaTab({ currentUser, onGerarOS }: Livre) {
-  const [lista, setLista] = useState<any[] | null>(null);
+  const [lista, setLista] = useState<FichaG[] | null>(null);
   const [erro, setErro] = useState('');
   const [filtro, setFiltro] = useState('aberto');
   const [busca, setBusca] = useState('');
@@ -333,7 +334,7 @@ export default function GarantiaTab({ currentUser, onGerarOS }: Livre) {
   const [ordem, setOrdem] = useState('parados');
   const [janela, setJanela] = useState<null | { modo: string; g?: unknown }>(null);
   const [detalheId, setDetalheId] = useState<string | null>(null);
-  const [fichaLida, setFichaLida] = useState<any | null>(null);
+  const [fichaLida, setFichaLida] = useState<FichaG | null>(null);
   const [relatorio, setRelatorio] = useState(false);
   const abre = podeAbrirGarantia(currentUser);
 

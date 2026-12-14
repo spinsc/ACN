@@ -103,7 +103,7 @@ MAPA_IMPORT[normalizarCabecalho('Nome/Produto')] = 'nome';
 MAPA_IMPORT[normalizarCabecalho('Custo Unit.')]  = 'custo_unit';
 MAPA_IMPORT[normalizarCabecalho('Custo Unitario')] = 'custo_unit';
 
-function itemParaLinhaExport(it: any) {
+function itemParaLinhaExport(it: Livre) {
   const linha: Record<string, string> = {};
   TEMPLATE_COLS.forEach(c => {
     if (c.key === 'ativo') { linha[c.label] = it.ativo ? 'Sim' : 'Não'; return; }
@@ -112,7 +112,7 @@ function itemParaLinhaExport(it: any) {
   return linha;
 }
 
-function exportarItens(itens: unknown[], nomeArquivo: string) {
+function exportarItens(itens: Livre[], nomeArquivo: string) {
   const linhas = itens.map(itemParaLinhaExport);
   const ws = XLSX.utils.json_to_sheet(linhas, { header: TEMPLATE_COLS.map(c => c.label) });
   ws['!cols'] = TEMPLATE_COLS.map(() => ({ wch: 16 }));
@@ -146,7 +146,7 @@ function parseNumero(v: unknown) {
 
 // Lê a planilha (qualquer formato — ver LerPlanilha.ts) e retorna os itens já
 // mapeados para o schema de cadastro_itens
-async function lerArquivoItens(file: File): Promise<any[]> {
+async function lerArquivoItens(file: File): Promise<Livre[]> {
   const wb = await lerPlanilha(file);
   const aba = primeiraAbaComDados(wb);
   const linhas: Livre[] = aba ? XLSX.utils.sheet_to_json(aba, { defval: '' }) : [];
@@ -201,10 +201,10 @@ const Field = ({ label, flex = 1, children }: Livre) => (
 function ItemModal({
   item, onSave, onClose, categorias, currentUser, onAplicado,
 }: {
-  item: Livre | null | undefined; onSave: (data: unknown) => void; onClose: () => void;
+  item: Livre | null | undefined; onSave: (data: Livre) => void; onClose: () => void;
   categorias: string[]; currentUser: UsuarioLogado; onAplicado?: () => void;
 }) {
-  const [form, setForm] = useState<any>({ ...ITEM_VAZIO, ...item });
+  const [form, setForm] = useState<Livre>({ ...ITEM_VAZIO, ...item });
   const [salvando, setSalvando] = useState(false);
   const [alterado, setAlterado] = useState(false);
   // E6 (09/12/2026): depois de aplicar uma nota ao cadastro, o bloco fiscal da ficha lê de novo (a chave muda) e o custo, o IPI, o ST e o NCM da ficha passam a ser os aplicados, sem contar como alteração por salvar
@@ -458,7 +458,7 @@ function ItemModal({
               <div className="acn-cit-origem-ajuda">Aparece na conferência do kit, e a lista de separação sai na ordem do caminho. Vazio = ninguém anotou.</div>
             </Field>
           </Row>
-          <CamposEstoqueItem form={form} set={set} currentUser={currentUser} />
+          <CamposEstoqueItem form={form as ItemCadastro} set={set} currentUser={currentUser} />
 
           <Section title="🏭 Origem do item" />
           <Row>
@@ -492,7 +492,7 @@ function ItemModal({
           {form.origem_producao === 'interna' && form.setor_fabricante === 'Chicotes' && (
             <>
               <Section title="🧵 Estrutura do chicote (Etapa 9)" />
-              <CamposEstruturaChicote item={form} currentUser={currentUser} />
+              <CamposEstruturaChicote item={form as ItemCadastro} currentUser={currentUser} />
             </>
           )}
 
@@ -597,7 +597,7 @@ function ItemModal({
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 export default function CadastroItensTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [itens, setItens]           = useState<any[]>([]);
+  const [itens, setItens]           = useState<Livre[]>([]);
   const [loading, setLoading]       = useState(true);
   const [busca, setBusca]           = useState('');
   const [filtCat, setFiltCat]       = useState('');
@@ -666,7 +666,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
   // calada e a janela fechava como se tivesse salvo.
   // 03/12/2026: só o Admin cadastra e altera item (a tela esconde os botões; as funções abaixo também recusam, para um atalho esquecido não furar a regra)
   const podeCadastrar = podeCadastrarItens(currentUser);
-  const salvarItem = async (data: any) => {
+  const salvarItem = async (data: Livre) => {
     if (!podeCadastrar) { alert('Por enquanto só o Admin cadastra e altera itens. Peça o cadastro ao Admin.'); return; }
     let error: Livre | null = null;
     let codigoNovo = '';
@@ -756,7 +756,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
           .from('itens_unificacoes').select('codigo_duplicado').in('codigo_duplicado', codigosLote);
         if (erroUnificados) throw new Error(`Não foi possível conferir os itens já unificados (${erroUnificados.message}); a importação parou antes de gravar este bloco, para não reativar item repetido.`);
         const jaUnificados = new Set((unificados || []).map((u) => u.codigo_duplicado));
-        const lote = comCodigo.slice(i, i + TAM_LOTE).map(it => {
+        const lote = comCodigo.slice(i, i + TAM_LOTE).map((it): Livre => {
           const base = { ...it, criado_por: currentUser?.email || '' };
           if (jaUnificados.has(it.codigo)) { mantidosInativos++; return { ...base, ativo: false }; }
           // O ERP cria um "CONJUNTO ELETRICO PV ..." novo a cada pedido. O gatilho do Conjunto Elétrico é UM item só
@@ -1033,7 +1033,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
                     <td className="acn-cit-td centro">
                       {podeCadastrar ? (
                       <Botao className={'acn-cit-b acn-cit-tog ' + (it.ativo ? 'ativo' : 'inativo')}
-                        onClick={() => toggleAtivo(it)}
+                        onClick={() => toggleAtivo(it as ItemCadastro)}
                         title={it.ativo ? 'Desativar item' : 'Reativar item'}
                       >
                         {it.ativo ? '✅ Ativo' : '⛔ Inativo'}

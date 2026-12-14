@@ -44,7 +44,7 @@ function Item({ rotulo, children, largo = false }: { rotulo: string; children: R
  * T5 (23/11/2026): `aoPedirPagamento(servicos)` pede UM pagamento para a ordem (ao fechar, os serviços ficam realizados com o valor final de cada um); `aoRegistrarSaida`, `aoLigarSaida`
  * e `aoDesligarSaida` cuidam da saída da Vistoria de pátio das peças.
  */
-export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestadores, prestadores, hoje, currentUser, verValor, onClose, aoAbrirServico, aoImprimir, aoMudou, aoRecarregar, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }: { ordemId?: unknown; ordens: OrdemDeServico[]; servicos: ServicoDeTerceiro[]; mapaTipos?: any; mapaPrestadores: Livre; prestadores: PrestadorDeTerceiros[]; hoje: string; currentUser: UsuarioLogado; verValor?: boolean; onClose: () => void; aoAbrirServico?: any; aoImprimir?: any; aoMudou?: any; aoRecarregar?: () => void; aoPedirPagamento?: unknown; aoRegistrarSaida?: unknown; aoLigarSaida?: unknown; aoDesligarSaida?: unknown }) {
+export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestadores, prestadores, hoje, currentUser, verValor, onClose, aoAbrirServico, aoImprimir, aoMudou, aoRecarregar, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }: { ordemId?: unknown; ordens: OrdemDeServico[]; servicos: ServicoDeTerceiro[]; mapaTipos?: any; mapaPrestadores: Livre; prestadores: PrestadorDeTerceiros[]; hoje: string; currentUser: UsuarioLogado; verValor?: boolean; onClose: () => void; aoAbrirServico?: any; aoImprimir?: any; aoMudou?: any; aoRecarregar?: () => void; aoPedirPagamento?: unknown; aoRegistrarSaida?: (escolhidos: ServicoDeTerceiro[]) => void; aoLigarSaida?: (escolhidos: ServicoDeTerceiro[]) => void; aoDesligarSaida?: (escolhidos: ServicoDeTerceiro[]) => void }) {
   const ordem = ordens.find((o: Livre) => o.id === ordemId) || null;
   const doBanco = useMemo(() => (ordem ? servicosDaOrdem(servicos, ordem.id) : []), [servicos, ordem?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const podeMexer = podeMexerNaOrdem(currentUser);
@@ -273,7 +273,7 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
       )}
       {passo === 'incluir' && (
         <ModalIncluirNaOrdem ordem={ordem} todos={servicos} mapaTipos={mapaTipos} prestador={prestador} onClose={() => setPasso(null)} aoRecarregar={aoRecarregar}
-          aoGravar={(r: unknown, escolhidos: any[]) => gravou(r, escolhidos, `${descreverNumeros(escolhidos)} incluído${escolhidos.length > 1 ? 's' : ''} na ordem ${ordem.numero}.`)} />
+          aoGravar={(r: unknown, escolhidos: ServicoDeTerceiro[]) => gravou(r, escolhidos, `${descreverNumeros(escolhidos)} incluído${escolhidos.length > 1 ? 's' : ''} na ordem ${ordem.numero}.`)} />
       )}
     </>
   );

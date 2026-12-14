@@ -82,8 +82,8 @@ export function ModalLigarSaida({ servicos, tipos, onClose, aoGravar, aoRecarreg
 
 // ═══ A CAIXA DA SAÍDA ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** Os serviços ligados à mesma saída, na ordem em que aparecem (cada saída vira uma linha da caixa). */
-function porSaida(ligados: Livre[]): { id: string; base: any; quantos: number }[] {
-  const mapa = new Map<string, { id: string; base: unknown; quantos: number }>();
+function porSaida(ligados: Livre[]): { id: string; base: Livre; quantos: number }[] {
+  const mapa = new Map<string, { id: string; base: Livre; quantos: number }>();
   for (const s of ligados) {
     const g = mapa.get(s.vistoria_id);
     if (g) g.quantos++; else mapa.set(s.vistoria_id, { id: s.vistoria_id, base: s, quantos: 1 });
@@ -95,7 +95,7 @@ function porSaida(ligados: Livre[]): { id: string; base: any; quantos: number }[
  * Como está a saída da vistoria do que a janela mostra e o que dá para fazer: `aoRegistrar(servicos)` leva à Vistoria já preenchida, `aoLigar(servicos)` abre a janela de escolha e
  * `aoDesligar(servicos)` pede o motivo e desliga. Cada botão recebe só os serviços que a pessoa pode mexer e que a regra aceita (cancelados e já ligados ficam de fora do que liga).
  */
-export function CaixaDaSaida({ servicos, currentUser, tipoDe, hoje, aoRegistrar, aoLigar, aoDesligar }: { servicos: ServicoDeTerceiro[]; currentUser: UsuarioLogado; tipoDe?: any; hoje: string; aoRegistrar?: any; aoLigar?: any; aoDesligar?: any }) {
+export function CaixaDaSaida({ servicos, currentUser, tipoDe, hoje, aoRegistrar, aoLigar, aoDesligar }: { servicos: ServicoDeTerceiro[]; currentUser: UsuarioLogado; tipoDe: (s: ServicoDeTerceiro) => TipoDeServico | null | undefined; hoje: string; aoRegistrar?: (servicos: ServicoDeTerceiro[]) => void; aoLigar?: (servicos: ServicoDeTerceiro[]) => void; aoDesligar?: (servicos: ServicoDeTerceiro[]) => void }) {
   const ativos = servicos.filter((s: Livre) => s.status !== 'cancelado');
   if (!ativos.length) return null;
   const ligados = ativos.filter((s: Livre) => s.vistoria_id);

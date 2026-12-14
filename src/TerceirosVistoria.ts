@@ -14,8 +14,10 @@ import { podeMexerNoServico } from './TerceirosFluxo';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
 import { podeMexerNaOrdem } from './TerceirosOrdens';
 import { temAbaDe } from './ViagemFluxo';
-import type { PrestadorDeTerceiros } from './TerceirosModelo';
+import type { PrestadorDeTerceiros, TipoDeServico } from './TerceirosModelo';
 import type { Livre } from './LivreTipos';
+
+type TipoDoServico = (s: ServicoDeTerceiro) => TipoDeServico | null | undefined;
 
 /** Só o que a tela precisa da saída (nada de fotos nem assinaturas, que pesam). */
 export const COLUNAS_DA_SAIDA = 'id,status,data_saida,data_retorno,previsao_retorno,destino,tipo_servico,veiculo_placa,tipo_documento,numero_documento';
@@ -85,14 +87,14 @@ export function anexarVistorias(servicos: ServicoDeTerceiro[], saidas: LeituraDe
 }
 
 // ═══ QUEM PODE LIGAR, E O PORQUÊ QUANDO NÃO PODE ═══════════════════════════════════════════════════════════════════════════════════════════════════
-const podeMexerNaSaidaDe = (s: ServicoDeTerceiro, u: unknown, tipoDe: (s: ServicoDeTerceiro) => any): boolean => podeMexerNoServico(u, s, tipoDe(s), 'saida') || !!(s.ordem_id && podeMexerNaOrdem(u));
+const podeMexerNaSaidaDe = (s: ServicoDeTerceiro, u: unknown, tipoDe: TipoDoServico): boolean => podeMexerNoServico(u, s, tipoDe(s), 'saida') || !!(s.ordem_id && podeMexerNaOrdem(u));
 
 /** Os serviços que esta pessoa pode ligar a uma saída agora: não cancelados, ainda sem saída ligada e que ela pode mexer (a conta de `terceiros_vistoria_ligar`). */
-export const servicosQueLigamSaida = (servicos: ServicoDeTerceiro[], u: unknown, tipoDe: (s: ServicoDeTerceiro) => Livre): ServicoDeTerceiro[] =>
+export const servicosQueLigamSaida = (servicos: ServicoDeTerceiro[], u: unknown, tipoDe: TipoDoServico): ServicoDeTerceiro[] =>
   servicos.filter(s => s.status !== 'cancelado' && !s.vistoria_id && podeMexerNaSaidaDe(s, u, tipoDe)).slice(0, MAXIMO_POR_LIGACAO);
 
 /** Os serviços que esta pessoa pode desligar de uma saída (os ligados, que ela pode mexer). */
-export const servicosQueDesligamSaida = (servicos: ServicoDeTerceiro[], u: unknown, tipoDe: (s: ServicoDeTerceiro) => Livre): ServicoDeTerceiro[] =>
+export const servicosQueDesligamSaida = (servicos: ServicoDeTerceiro[], u: unknown, tipoDe: TipoDoServico): ServicoDeTerceiro[] =>
   servicos.filter(s => !!s.vistoria_id && podeMexerNaSaidaDe(s, u, tipoDe)).slice(0, MAXIMO_POR_LIGACAO);
 
 /** Só quem tem a aba da Vistoria de pátio chega até ela (o botão "Registrar a saída" leva para lá). Ligar a uma saída que já existe não precisa da aba. */
@@ -117,7 +119,7 @@ export type SaidaPreenchida = {
 };
 
 /** O que a Vistoria recebe já preenchido: quem pede só confere e completa (placa, responsável, fotos e assinaturas são da Vistoria). */
-export function saidaPreenchida(servicos: ServicoDeTerceiro[], prestador: Pick<PrestadorDeTerceiros, 'nome'> | null | undefined, tipoDe: (s: ServicoDeTerceiro) => any, u: Livre): SaidaPreenchida {
+export function saidaPreenchida(servicos: ServicoDeTerceiro[], prestador: Pick<PrestadorDeTerceiros, 'nome'> | null | undefined, tipoDe: TipoDoServico, u: Livre): SaidaPreenchida {
   const base = servicos[0];
   const tipo = tipoDe(base);
   const daOp = servicos.find(s => s.ligacao_tipo === 'op' && s.ligacao_rotulo);
