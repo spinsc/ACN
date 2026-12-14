@@ -4,8 +4,9 @@
   "titulo": "Manual de Contratos e Atas (Licitações)",
   "descricao": "Passo a passo completo das atas de registro de preços e dos contratos que nascem das licitações vencidas, com fotos: a lista de Contratos e Atas e a fila A cadastrar, cadastrar o instrumento, os itens e o saldo (inclusive colar a lista do edital e puxar os itens da Formação de Preço), registrar empenhos (o saldo ao vivo e a adesão carona), as entregas, as notas fiscais com o acompanhamento do pagamento, os documentos, os aditivos de prazo e de quantidade e a vigência vencida, os quatro avisos do painel Avisos (vigência, entrega, ata sem empenho e pagamento atrasado) e como ajustar os dias deles, quem vê valores, o que trava cada passo e as dúvidas comuns.",
   "ordem": 5,
-  "atualizadoEm": "2026-12-08",
+  "atualizadoEm": "2026-12-14",
   "mudancas": [
+    { "data": "2026-12-14", "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova." },
     { "data": "2026-12-08", "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova." },
     {
       "data": "2026-12-07",

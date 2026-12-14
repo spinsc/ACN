@@ -62,7 +62,7 @@ export default function PassagemEmLoteModal({ oss, passagemInicial, onConfirmar,
           <div className="acn-modal-campo">
             <div className="acn-registro-cab">
               <span className="acn-label">{lista.length === 1 ? 'OS que passará' : `OS que passarão (${escolhidas.length} de ${lista.length})`}</span>
-              {lista.length > 1 && <Botao pequeno variante="discreto" disabled={salvando} onClick={() => setMarcadas(todasMarcadas ? new Set() : new Set(lista.map((o) => o.id)))}>{todasMarcadas ? 'Desmarcar todas' : 'Marcar todas'}</Botao>}
+              {lista.length > 1 && <Botao data-acn-altera pequeno variante="discreto" disabled={salvando} onClick={() => setMarcadas(todasMarcadas ? new Set() : new Set(lista.map((o) => o.id)))}>{todasMarcadas ? 'Desmarcar todas' : 'Marcar todas'}</Botao>}
             </div>
             <div className="acn-registro-lista">
               {lista.map((o) => (

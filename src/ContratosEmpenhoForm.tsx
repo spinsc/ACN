@@ -289,7 +289,7 @@ export function ModalDoEmpenho({ instrumento, itens, empenhos, empenho, verValor
           {editando && aoVerNotas && !cancelado && <Botao icone={mdiReceiptTextOutline} onClick={verNotas} disabled={salvando}>{nNotas ? `Notas (${nNotas})` : 'Notas'}</Botao>}
           <span className="acn-ct-rodape-espaco" />
           <Botao onClick={aoFechar}>{somenteLeitura ? 'Fechar' : 'Cancelar'}</Botao>
-          {!somenteLeitura && <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || !itensDaJanela.length}>{salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Registrar empenho'}</Botao>}
+          {!somenteLeitura && <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || !itensDaJanela.length}>{salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Registrar empenho'}</Botao>}
         </div>
       </div>
     </div>

@@ -138,7 +138,7 @@ function ModalDosAvisos({ config, aoConcluir, aoAtualizar, aoFechar }: PropsDaJa
         </div>
 
         <div className="acn-modal-rodape acn-ct-rodape-empenho">
-          {!nosPadroes && <Botao variante="discreto" icone={mdiRestore} onClick={() => { setForm(formDosAvisos(PADRAO_DOS_AVISOS)); setErro(''); setReleitura(''); }} disabled={salvando} title="Põe no formulário os dias de partida (60, 30 e 7 · 15 e 5 · 15 · 60 · 0); só vale depois de salvar">Voltar aos padrões</Botao>}
+          {!nosPadroes && <Botao data-acn-altera variante="discreto" icone={mdiRestore} onClick={() => { setForm(formDosAvisos(PADRAO_DOS_AVISOS)); setErro(''); setReleitura(''); }} disabled={salvando} title="Põe no formulário os dias de partida (60, 30 e 7 · 15 e 5 · 15 · 60 · 0); só vale depois de salvar">Voltar aos padrões</Botao>}
           <span className="acn-ct-rodape-espaco" />
           <Botao onClick={pedirFechar}>Cancelar</Botao>
           <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar os avisos'}</Botao>

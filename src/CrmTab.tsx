@@ -4342,7 +4342,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
       {/* ══════ AVISO — BLOQUEIO DO ESTÁGIO FATURADO ══════ */}
       {avisoFaturadoBloq && (
-        <div className="modal-overlay acn-crm-overlay acn-crm-ov-fat"
+        <div data-acn-nao-fecha className="modal-overlay acn-crm-overlay acn-crm-ov-fat"
           onClick={() => setAvisoFaturadoBloq(null)}>
           <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-fatbloq" role="dialog" aria-label="Ainda não pode ir para Faturado"
             onClick={e => e.stopPropagation()}>

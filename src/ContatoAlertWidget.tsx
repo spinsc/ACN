@@ -50,7 +50,7 @@ function dismiss(id: string, tipo: string) {
 // 12e48 (09/10/2026): só a aparência (classes acn-cta-* em design.css); a janela de 15 minutos e o banner de 2 dias dizem e fazem o mesmo de antes
 function Popup15Min({ contatos, onClose }: { contatos: Livre; onClose: () => void }) {
   return (
-    <div className="modal-overlay acn-cta-ov">
+    <div className="modal-overlay acn-cta-ov" data-acn-nao-fecha>
       <div className="modal-box acn-modal-cadastro acn-cta-jan" role="alertdialog" aria-label="Contato em 15 minutos">
         {/* Header */}
         <div className="acn-cta-cab">

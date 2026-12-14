@@ -206,7 +206,7 @@ function ModalNovaTarefa({ onClose, onCriado, currentUser }: { onClose: () => vo
         <ParticipantesPicker value={participantes} onChange={setParticipantes} donoEmail={currentUser?.email} />
 
         <div className="acn-ht-c193">
-          <Botao className="acn-ht-bt acn-ht-b194" disabled={salvando} onClick={criar}>
+          <Botao data-acn-salvar className="acn-ht-bt acn-ht-b194" disabled={salvando} onClick={criar}>
             {salvando ? 'Criando...' : '✅ Criar Tarefa'}
           </Botao>
           <Botao className="acn-ht-bt acn-ht-b136" onClick={onClose}>Cancelar</Botao>
@@ -237,7 +237,7 @@ function ModalPrazo({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose: () =
         <label className="acn-label" htmlFor="acn-ht-prazo-edit">Prazo</label>
         <input id="acn-ht-prazo-edit" type="date" className="acn-input acn-ht-prazo" value={prazo} onChange={e => setPrazo(e.target.value)} autoFocus />
         <div className="acn-ht-c229">
-          <Botao className="acn-ht-bt acn-ht-b230" disabled={salvando || !prazo} onClick={() => salvar(prazo)}>{salvando ? 'Salvando...' : 'Salvar prazo'}</Botao>
+          <Botao data-acn-salvar className="acn-ht-bt acn-ht-b230" disabled={salvando || !prazo} onClick={() => salvar(prazo)}>{salvando ? 'Salvando...' : 'Salvar prazo'}</Botao>
           {tarefa.prazo && <Botao className="acn-ht-bt acn-ht-b132" disabled={salvando} onClick={() => salvar('')}>Tirar o prazo</Botao>}
           <Botao className="acn-ht-bt acn-ht-b136" onClick={onClose}>Cancelar</Botao>
         </div>
@@ -307,7 +307,7 @@ function ModalObs({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose: () => 
           aria-label="Observações da tarefa" value={texto} onChange={e => setTexto(e.target.value)} autoFocus
           onFocus={e => { const n = e.target.value.length; e.target.setSelectionRange(n, n); }} />
         <div className="acn-ht-c229">
-          <Botao className="acn-ht-bt acn-ht-b265" disabled={salvando || texto === (tarefa.observacoes || '')} onClick={salvar}>
+          <Botao data-acn-salvar className="acn-ht-bt acn-ht-b265" disabled={salvando || texto === (tarefa.observacoes || '')} onClick={salvar}>
             {salvando ? 'Salvando...' : temAntes ? 'Salvar alterações' : 'Salvar observação'}
           </Botao>
           <Botao className="acn-ht-bt acn-ht-b136" onClick={onClose}>Fechar</Botao>

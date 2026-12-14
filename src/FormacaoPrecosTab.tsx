@@ -363,7 +363,7 @@ function ModalSalvar({ onSalvar, onClose, salvando, nomeInicial, tipoInicial, ed
           </div>
         </div>
         <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" disabled={salvando}
+          <Botao data-acn-salvar variante="primario" disabled={salvando}
             onClick={() => { if (!nome.trim()) { alert('Informe o nome.'); return; } if (!tipo) { alert('Selecione a categoria.'); return; } onSalvar(nome.trim(), tipo); }}>
             {salvando ? 'Salvando...' : editando ? 'ATUALIZAR' : 'SALVAR'}
           </Botao>
@@ -3425,7 +3425,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                     <Botao icone={mdiUndo} className="acn-fp-conf-btn" disabled={resolvendoConflito} onClick={descartarERecarregar}>
                       Descartar o meu e abrir a versão de {conflito.dono}
                     </Botao>
-                    <Botao variante="discreto" disabled={resolvendoConflito} onClick={() => setConflito(null)}>
+                    <Botao data-acn-fechar variante="discreto" disabled={resolvendoConflito} onClick={() => setConflito(null)}>
                       Cancelar e continuar editando
                     </Botao>
                   </div>

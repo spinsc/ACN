@@ -6,6 +6,7 @@
   "ordem": 7,
   "atualizadoEm": "2026-12-14",
   "mudancas": [
+    { "data": "2026-12-14", "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova." },
     {
       "data": "2026-12-14",
       "texto": "Contas a pagar: Registrar como já pago, para o que foi pago fora do sistema (vários de uma vez, sem programar nem aprovar; vale até 31/12/2026)."

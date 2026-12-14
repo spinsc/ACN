@@ -200,8 +200,8 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
                   {unidades.lista.length > 1 && (
                     <>
                       <div className="acn-terc-un-acoes">
-                        <Botao pequeno variante="discreto" onClick={() => setMarcadas(new Set(unidades.lista.map(u => u.id)))}>Marcar todos</Botao>
-                        <Botao pequeno variante="discreto" onClick={() => setMarcadas(new Set())}>Desmarcar todos</Botao>
+                        <Botao data-acn-altera pequeno variante="discreto" onClick={() => setMarcadas(new Set(unidades.lista.map(u => u.id)))}>Marcar todos</Botao>
+                        <Botao data-acn-altera pequeno variante="discreto" onClick={() => setMarcadas(new Set())}>Desmarcar todos</Botao>
                         <span className="acn-terc-dica">Venda {unidades.base}: um serviço para cada carro marcado; no quadro eles aparecem juntos num cartão só.</span>
                       </div>
                       <ul className="acn-terc-un-lista">
@@ -325,7 +325,7 @@ export function SolicitarServicoDeTerceiro({ currentUser, preset = null, onClose
     Promise.all([lerTipos(), lerPrestadores()]).then(([t, p]) => { if (vivo) setDados({ tipos: t.lista, prestadores: p.lista, erro: t.erro || p.erro || '' }); });
     return () => { vivo = false; };
   }, []);
-  if (!dados) return <div className="modal-overlay"><div className="modal-box acn-modal-cadastro menor" role="status"><div className="acn-modal-corpo">Carregando os tipos de serviço…</div></div></div>;
+  if (!dados) return <div className="modal-overlay" data-acn-nao-fecha><div className="modal-box acn-modal-cadastro menor" role="status"><div className="acn-modal-corpo">Carregando os tipos de serviço…</div></div></div>;
   if (dados.erro) {
     return (
       <div className="modal-overlay">

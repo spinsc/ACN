@@ -2615,7 +2615,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
                   <>
                     <div className="acn-sac-crm-escolhido">
                       <span className="acn-txt-ok acn-sac-icone-texto"><Icone path={mdiCheck} size={15} /> {form._garantia_numero || 'Ficha escolhida'}</span>
-                      <Botao pequeno variante="discreto" icone={mdiClose} onClick={()=>setForm(f=>({...f,garantia_id:null,cobranca:'' as const,_garantia_numero:'',quem_executa:'' as const,_terceiro_nome:''}))}>Trocar</Botao>
+                      <Botao data-acn-altera pequeno variante="discreto" icone={mdiClose} onClick={()=>setForm(f=>({...f,garantia_id:null,cobranca:'' as const,_garantia_numero:'',quem_executa:'' as const,_terceiro_nome:''}))}>Trocar</Botao>
                     </div>
                     <div className="form-group">
                       <label className="acn-label">Esta OS será *</label>
@@ -2985,7 +2985,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
             </div>
 
             <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" onClick={criarOS} disabled={salvando}>{salvando?'Salvando...':'ABRIR OS'}</Botao>
+              <Botao data-acn-salvar variante="primario" onClick={criarOS} disabled={salvando}>{salvando?'Salvando...':'ABRIR OS'}</Botao>
               <Botao onClick={()=>setModalNova(false)}>Cancelar</Botao>
               {faltaNaNovaOS(form, equipLista).length > 0 && <span className="acn-txt-erro acn-sac-falta" data-teste="falta-nova-os">Falta: {faltaNaNovaOS(form, equipLista).join(' · ')}</span>}
             </div>

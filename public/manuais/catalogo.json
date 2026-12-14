@@ -5,8 +5,12 @@
     "titulo": "Manual do SAC",
     "descricao": "Passo a passo das quatro abas do SAC (Ordens de Serviço, Chamados NFC, Garantia e Cadastros): o que cada botão faz, o que o sistema grava e para onde a OS vai.",
     "ordem": 1,
-    "atualizadoEm": "2026-12-11",
+    "atualizadoEm": "2026-12-14",
     "mudancas": [
+      {
+        "data": "2026-12-14",
+        "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova."
+      },
       {
         "data": "2026-12-11",
         "texto": "Ficha de garantia: nova seção Material enviado ao cliente, que gera a OP de garantia (valor zero) e a manda ao Almoxarifado, ao frete e ao Fiscal (nota de remessa em garantia), com o selo GARANTIA em todas as filas. A OS feita por terceiro fica com o SAC, fora da fila da Adaptação, até o registro do atendimento. A ficha só encerra com o material entregue e as OS executadas. Sem foto nova."
@@ -70,6 +74,10 @@
     "ordem": 2,
     "atualizadoEm": "2026-12-14",
     "mudancas": [
+      {
+        "data": "2026-12-14",
+        "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova."
+      },
       {
         "data": "2026-12-14",
         "texto": "Liberar a verba passou a criar um título nas Contas a pagar (vence no dia da saída, na empresa que paga a verba): a parte do Financeiro mostra o título e o botão Abrir nas Contas a pagar, e é lá que se programa, aprova e paga. A foto da parte do Financeiro foi refeita."
@@ -143,6 +151,10 @@
     "mudancas": [
       {
         "data": "2026-12-14",
+        "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova."
+      },
+      {
+        "data": "2026-12-14",
         "texto": "O quadro Pagamentos de terceiros do Financeiro passou a ser só a triagem: o Financeiro aceita o pedido, ele vira um título nas Contas a pagar (coluna Nas contas a pagar) e é lá que se programa, aprova e paga; Programado e Pago no cartão acompanham o título sozinhos."
       },
       {
@@ -210,8 +222,12 @@
     "titulo": "Manual da Adaptação",
     "descricao": "Passo a passo completo da tela Adaptação, com fotos: a fila de OPs e o Kanban por prazo, iniciar a produção com a equipe e o BOX do carro, pausar, trocar quem trabalha e a equipe da OP (comissão), os recados do Acompanhamento, a chegada do veículo, a viagem da OP externa, concluir com as pendências, retrabalho, devolver ao PCP, ações em lote e importação de técnicos; e as outras abas: SAC veicular (da data ao orçamento e à conclusão), Agendamentos, Voucher de serviços e Equipes.",
     "ordem": 4,
-    "atualizadoEm": "2026-12-08",
+    "atualizadoEm": "2026-12-14",
     "mudancas": [
+      {
+        "data": "2026-12-14",
+        "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova."
+      },
       {
         "data": "2026-12-08",
         "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova."
@@ -237,8 +253,12 @@
     "titulo": "Manual de Contratos e Atas (Licitações)",
     "descricao": "Passo a passo completo das atas de registro de preços e dos contratos que nascem das licitações vencidas, com fotos: a lista de Contratos e Atas e a fila A cadastrar, cadastrar o instrumento, os itens e o saldo (inclusive colar a lista do edital e puxar os itens da Formação de Preço), registrar empenhos (o saldo ao vivo e a adesão carona), as entregas, as notas fiscais com o acompanhamento do pagamento, os documentos, os aditivos de prazo e de quantidade e a vigência vencida, os quatro avisos do painel Avisos (vigência, entrega, ata sem empenho e pagamento atrasado) e como ajustar os dias deles, quem vê valores, o que trava cada passo e as dúvidas comuns.",
     "ordem": 5,
-    "atualizadoEm": "2026-12-08",
+    "atualizadoEm": "2026-12-14",
     "mudancas": [
+      {
+        "data": "2026-12-14",
+        "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova."
+      },
       {
         "data": "2026-12-08",
         "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova."
@@ -270,6 +290,10 @@
     "ordem": 6,
     "atualizadoEm": "2026-12-14",
     "mudancas": [
+      {
+        "data": "2026-12-14",
+        "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova."
+      },
       {
         "data": "2026-12-14",
         "texto": "Pendência sanada: o PCP passou a só avisar. A OP ganha o selo PCP: feche o kit e quem fecha é o setor, conferindo; a OP que já saiu da fila aparece num quadro no alto da tela. Sem foto nova."
@@ -313,6 +337,10 @@
     "ordem": 7,
     "atualizadoEm": "2026-12-14",
     "mudancas": [
+      {
+        "data": "2026-12-14",
+        "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova."
+      },
       {
         "data": "2026-12-14",
         "texto": "Contas a pagar: Registrar como já pago, para o que foi pago fora do sistema (vários de uma vez, sem programar nem aprovar; vale até 31/12/2026)."

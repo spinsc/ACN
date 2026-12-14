@@ -176,6 +176,11 @@ html body .acn-main:not(.acn-main-tv) h3 { font-size: 14px !important; font-weig
 .acn-dialogo-btn.primario:hover { background: var(--acn-brand-hover); }
 .acn-dialogo-btn.perigo { background: var(--acn-bad); color: #fff; }
 .acn-dialogo-btn.perigo:hover { background: #9c2621; }
+/* A pergunta do clique fora (JanelaFecharFora.ts, 14/12/2026): três botões, que quebram a linha em telas estreitas */
+.acn-dialogo-saida { max-width: 500px; }
+.acn-dialogo-saida .acn-dialogo-rodape { flex-wrap: wrap; }
+.acn-dialogo-btn:disabled { opacity: .5; cursor: not-allowed; }
+.acn-dialogo .acn-dialogo-falta { margin-top: 8px; color: var(--acn-bad); font-weight: 600; }
 @keyframes acn-fundo-entra { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .acn-aviso, .acn-dialogo-fundo { animation: none; } }
 @media (max-width: 639.98px) {

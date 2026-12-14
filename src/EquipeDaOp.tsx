@@ -203,7 +203,7 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
 
   return (
     <div className="modal-overlay" onClick={() => !ocupado && aoFechar?.()}>
-      <div className="modal-box acn-modal-cadastro acn-eqp-jan" role="dialog" aria-label="Equipe da OP" onClick={e => e.stopPropagation()}>
+      <div className="modal-box acn-modal-cadastro acn-eqp-jan" role="dialog" aria-label="Equipe da OP" data-acn-imediato onClick={e => e.stopPropagation()}>
         <div className="acn-modal-cab">
           <span className="modal-title"><Icone path={mdiAccountGroupOutline} size={18} />Equipe — OP {oplProp?.opl}</span>
         </div>

@@ -759,7 +759,7 @@ function ModalRecebidos({ lista, canVerValor, onAbrir, onClose }: { lista: Pedid
     ? lista.filter((p) => combinaBusca([p.numero_pedido, p.codigo_antigo, p.numero_oc, p.descricao_material, p.fornecedor, p.opl], busca))
     : lista;
   return (
-    <div className="modal-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal-box acn-modal-cadastro acn-cmp-recebidos" role="dialog" aria-label="Recebidos">
         <div className="acn-modal-cab acn-cmp-recebidos-cab">
           <span className="modal-title acn-prod-ic"><Icone path={mdiClipboardTextOutline} size={16} /> Recebidos ({lista.length})</span>

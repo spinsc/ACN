@@ -2,7 +2,7 @@
 // 1) FALTA MATERIAL: clique duplo grava UMA vez; sem descrição não grava; com a OP mudada (0 linhas) não diz que deu certo e a janela fica;
 // 2) KITING 100%: clique duplo grava UMA vez; a etapa mudou (lida antes de baixar) não grava nada; com a baixa do estoque falhando o kit FECHA, a OP leva a marca e o aviso vermelho aparece;
 // 3) a faixa vermelha das OPs com baixa pendente e o "Refazer a baixa" (deu certo: tira a marca; falhou de novo: mantém e avisa);
-// 4) EMBALAR: clicar fora não fecha, "Cancelar" só pergunta se a janela foi mexida; o pedido de frete que NÃO abriu vira faixa vermelha com "Tentar de novo" (e nunca abre dois).
+// 4) EMBALAR: clicar fora fecha a janela intacta e, com algo digitado, pergunta antes (14/12/2026), "Cancelar" só pergunta se a janela foi mexida; o pedido de frete que NÃO abriu vira faixa vermelha com "Tentar de novo" (e nunca abre dois).
 // BASE=http://localhost:5173/ACN/ NODE_PATH=<node_modules com puppeteer-core> node ferramentas/teste_enderecos/teste_almox_onda0.cjs [pasta das fotos]    (SO=1,2,3,4 roda só alguns)
 const os = require('os');
 const path = require('path');
@@ -256,9 +256,10 @@ async function embalar() {
   try {
     confere('abre EMBALAR', await clicarNaLinha(page, OP_ENVIO.opl, 'EMBALAR'));
     await page.waitForSelector('.acn-alm-emb', { timeout: 20000 }); await espera(800);
-    // clicar FORA não fecha
-    await page.mouse.click(5, 5); await espera(500);
-    confere('clicar fora da janela NÃO fecha', !!(await page.$('.acn-alm-emb')));
+    // 14/12/2026: clicar fora fecha a janela que ninguém mexeu
+    await page.mouse.click(5, 5); await espera(600);
+    confere('clicar fora da janela intacta fecha sem pergunta', !(await page.$('.acn-alm-emb')) && !(await page.$('.acn-dialogo')));
+    await clicarNaLinha(page, OP_ENVIO.opl, 'EMBALAR'); await page.waitForSelector('.acn-alm-emb', { timeout: 20000 }); await espera(800);
     // janela intacta: Cancelar fecha sem perguntar
     await clicarEm(page, '.acn-alm-emb .acn-modal-rodape', 'Cancelar'); await espera(600);
     confere('janela que ninguém mexeu fecha sem pergunta', !(await page.$('.acn-alm-emb')) && !(await page.$('.acn-dialogo')));
@@ -269,6 +270,10 @@ async function embalar() {
     confere('janela mexida: Cancelar pergunta antes', /Fechar sem gravar/.test(await page.$eval('.acn-dialogo', e => e.innerText)));
     await page.click('.acn-dialogo-btn.secundario'); await espera(500);
     confere('responder "Cancelar" mantém a janela e o digitado', !!(await page.$('.acn-alm-emb')) && (await page.$eval('#alm-obs', e => e.value)) === 'obs de teste');
+    await page.mouse.click(5, 5); await page.waitForSelector('.acn-dialogo-saida', { timeout: 10000 });
+    confere('janela mexida: clicar fora pergunta antes, sem "Salvar e fechar" (embalar é uma ação)', !(await page.$eval('.acn-dialogo-saida', e => e.innerText)).includes('Salvar e fechar'));
+    await page.click('.acn-dialogo-btn.secundario'); await espera(500);
+    confere('"Continuar na janela" mantém o digitado', (await page.$eval('#alm-obs', e => e.value)) === 'obs de teste');
 
     // preenche e finaliza com o pedido de frete falhando
     const campos = await page.$$('.acn-alm-emb input:not([type=file]):not([readonly])');

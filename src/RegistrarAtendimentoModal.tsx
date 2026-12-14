@@ -42,7 +42,7 @@ export default function RegistrarAtendimentoModal({ candidatas, marcadasInicio, 
           <div className="acn-modal-campo">
             <div className="acn-registro-cab">
               <span className="acn-label">{lista.length === 1 ? 'OS que será registrada' : `OS que serão registradas (${escolhidas.length} de ${lista.length})`}</span>
-              {lista.length > 1 && <Botao pequeno variante="discreto" onClick={() => setMarcadas(todasMarcadas ? new Set() : new Set(lista.map(o => o.id)))}>{todasMarcadas ? 'Desmarcar todas' : 'Marcar todas'}</Botao>}
+              {lista.length > 1 && <Botao data-acn-altera pequeno variante="discreto" onClick={() => setMarcadas(todasMarcadas ? new Set() : new Set(lista.map(o => o.id)))}>{todasMarcadas ? 'Desmarcar todas' : 'Marcar todas'}</Botao>}
             </div>
             <div className="acn-registro-lista">
               {lista.map(o => (

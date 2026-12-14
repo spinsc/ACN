@@ -116,7 +116,7 @@ export function ModalContasBancarias({ currentUser, onClose, aoMudar }: { curren
               </div>
               {erro && <Faixa tom="erro">{erro}</Faixa>}
               <div className="acn-acoes-linha">
-                <Botao variante="primario" disabled={ocupado} onClick={() => void salvar()}>{ocupado ? 'Salvando…' : editando.id ? 'Salvar conta' : 'Cadastrar conta'}</Botao>
+                <Botao data-acn-salvar variante="primario" disabled={ocupado} onClick={() => void salvar()}>{ocupado ? 'Salvando…' : editando.id ? 'Salvar conta' : 'Cadastrar conta'}</Botao>
                 <Botao disabled={ocupado} onClick={() => { setEditando(null); setErro(''); }}>Cancelar</Botao>
               </div>
             </div>

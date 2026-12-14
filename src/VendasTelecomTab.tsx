@@ -472,7 +472,7 @@ function JanelaDoContato({ card, encerrado, currentUser, umaVez, estagioLeadId, 
         </div>
         <div className="acn-modal-rodape">
           <Botao onClick={onFechar} disabled={salvando}>Fechar</Botao>
-          <Botao variante="primario" icone={mdiCheck} onClick={gravar} disabled={salvando}>{salvando ? 'Gravando…' : card ? 'Gravar' : 'Lançar contato'}</Botao>
+          <Botao data-acn-salvar variante="primario" icone={mdiCheck} onClick={gravar} disabled={salvando}>{salvando ? 'Gravando…' : card ? 'Gravar' : 'Lançar contato'}</Botao>
         </div>
       </div>
     </div>

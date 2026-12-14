@@ -102,7 +102,7 @@ export function ModalDoItem({ instrumento, item, empenhada, dosAditivos, verValo
 
         <div className="acn-modal-rodape">
           <Botao onClick={aoFechar}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Adicionar item'}</Botao>
+          <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Adicionar item'}</Botao>
         </div>
       </div>
     </div>
@@ -215,7 +215,7 @@ export function ModalColarItens({ instrumento, existentes, verValores, inicial, 
 
         <div className="acn-modal-rodape">
           <Botao onClick={aoFechar}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || !boas || demais}>
+          <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || !boas || demais}>
             {salvando ? 'Salvando...' : boas ? `Adicionar ${qtdBR(boas)} ${boas === 1 ? 'item' : 'itens'}` : 'Adicionar itens'}
           </Botao>
         </div>

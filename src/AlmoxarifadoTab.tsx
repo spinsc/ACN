@@ -1938,7 +1938,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       {/* Modal de embalagem — para OP de fluxo "envio" (que nem passa por
           produção) e para OP que voltou da produção só para ser embalada. */}
       {modalEmbalagem && (
-        <div className="modal-overlay">{/* 0.3: clicar fora não fecha mais (perdia peso, medidas e seriais); só o Cancelar, que pergunta */}
+        <div className="modal-overlay">{/* clicar fora: fecha se intacta e, com peso, medidas ou seriais digitados, pergunta antes (JanelaFecharFora.ts, 14/12/2026) */}
           <div className="modal-box acn-modal-cadastro acn-alm-emb" role="dialog" aria-label="Embalar e enviar">
             <div className="acn-modal-cab">
               <span className="modal-title"><Icone path={mdiPackageVariantClosed} size={16} /> Embalar e enviar — OP {modalEmbalagem.opl}</span>

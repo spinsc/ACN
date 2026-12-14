@@ -696,7 +696,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
               <div className="acn-ctt-rot acn-ctt-rot-g">Tipo de Interação</div>
               <div className="acn-ctt-pilulas">
                 {['ligacao','whatsapp','email','reuniao','visita','outro'].map(t => (
-                  <Botao key={t} className={'acn-ctt-b acn-ctt-pilula' + (formI.tipo===t ? ' ativa' : '')} data-tipo={t}
+                  <Botao data-acn-altera key={t} className={'acn-ctt-b acn-ctt-pilula' + (formI.tipo===t ? ' ativa' : '')} data-tipo={t}
                     onClick={() => setFormI((f: Livre) => ({...f, tipo:t}))}>
                     {TIPO_ICON[t]} {t.charAt(0).toUpperCase()+t.slice(1)}
                   </Botao>
@@ -709,7 +709,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
               <div className="acn-ctt-rot acn-ctt-rot-g">Resultado</div>
               <div className="acn-ctt-pilulas">
                 {[['positivo','✅'],['neutro','➖'],['negativo','❌']].map(([r, icon]) => (
-                  <Botao key={r} className={'acn-ctt-b acn-ctt-pilula' + (formI.resultado===r ? ' ativa' : '')} data-res={r}
+                  <Botao data-acn-altera key={r} className={'acn-ctt-b acn-ctt-pilula' + (formI.resultado===r ? ' ativa' : '')} data-res={r}
                     onClick={() => setFormI((f: Livre) => ({...f, resultado:r}))}>
                     {icon} {r.charAt(0).toUpperCase()+r.slice(1)}
                   </Botao>

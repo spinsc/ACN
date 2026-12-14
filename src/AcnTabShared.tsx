@@ -241,7 +241,7 @@ export function BotaoPendencias({ opl, opl_id }: { opl: string; opl_id?: string 
               </>
             )}
             <div className="acn-ats-pend-rod">
-              <Botao className="acn-ats-b acn-ats-mbt" onClick={() => setOpen(false)}>Fechar</Botao>
+              <Botao data-acn-fechar className="acn-ats-b acn-ats-mbt" onClick={() => setOpen(false)}>Fechar</Botao>
             </div>
           </div>
         </div>
@@ -1209,7 +1209,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
                     <ItensVendidosEditor itens={editandoVendido} onChange={setEditandoVendido} crmId={opl.crm_oportunidade_id || null} unidades={qtdLote > 1 ? qtdLote : 1}
                       comSetor={ehEnvioDeMaterial(opl) || ehFluxoDeAdaptacao(opl)} setorPadrao={setorPadraoDaVenda(opl)} />
                     <div className="acn-opl-botoes">
-                      <Botao variante="primario" onClick={salvarVendido}>{escopoVendido === 'lote' && qtdLote > 1 ? `Salvar nas ${qtdLote} unidades` : 'Salvar itens vendidos'}</Botao>
+                      <Botao data-acn-parte variante="primario" onClick={salvarVendido}>{escopoVendido === 'lote' && qtdLote > 1 ? `Salvar nas ${qtdLote} unidades` : 'Salvar itens vendidos'}</Botao>
                       <Botao onClick={() => { setEscopoVendido('unidade'); setEditandoVendido(null); }}>Cancelar</Botao>
                     </div>
                   </div>
@@ -1946,7 +1946,7 @@ export function DemandasSetorWidget({ setor, cor, currentUser, onContagem, aoAbr
               autoFocus onKeyDown={e => e.key === 'Enter' && iniciar()} />
             <div className="acn-ats-dm-mrod">
               <Botao className="acn-ats-b acn-ats-mbt pri grande" onClick={iniciar}>INICIAR</Botao>
-              <Botao className="acn-ats-b acn-ats-mbt" onClick={() => setModalIniciar(null)}>Cancelar</Botao>
+              <Botao data-acn-fechar className="acn-ats-b acn-ats-mbt" onClick={() => setModalIniciar(null)}>Cancelar</Botao>
             </div>
           </div>
         </div>
@@ -1963,8 +1963,8 @@ export function DemandasSetorWidget({ setor, cor, currentUser, onContagem, aoAbr
               value={obsTexto} onChange={setObsTexto} rows={3}
               placeholder="Adicione uma observação... @Nome para mencionar" />
             <div className="acn-ats-dm-mrod obs">
-              <Botao className="acn-ats-b acn-ats-mbt pri grande" onClick={salvarObs}>SALVAR</Botao>
-              <Botao className="acn-ats-b acn-ats-mbt" onClick={() => setModalObs(null)}>Fechar</Botao>
+              <Botao data-acn-salvar className="acn-ats-b acn-ats-mbt pri grande" onClick={salvarObs}>SALVAR</Botao>
+              <Botao data-acn-fechar className="acn-ats-b acn-ats-mbt" onClick={() => setModalObs(null)}>Fechar</Botao>
             </div>
           </div>
         </div>
@@ -2052,7 +2052,7 @@ export function DemandasSetorWidget({ setor, cor, currentUser, onContagem, aoAbr
               )}
 
               <div className="acn-ats-dm-ver-rod">
-                <Botao className="acn-ats-b acn-ats-mbt larga" onClick={() => setModalVer(null)}>Fechar</Botao>
+                <Botao data-acn-fechar className="acn-ats-b acn-ats-mbt larga" onClick={() => setModalVer(null)}>Fechar</Botao>
               </div>
             </div>
           </div>

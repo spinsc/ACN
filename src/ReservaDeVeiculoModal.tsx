@@ -142,7 +142,7 @@ export default function ReservaDeVeiculoModal({ reserva, demanda, veiculoInicial
           <CamposDaReserva f={f} setF={setF} desabilitado={!pode || cancelada} aoConflitar={(frases: string[]) => setFrasesDoConflito(frases)} />
         </div>
         <div className="acn-modal-rodape">
-          {pode && !cancelada && <Botao variante="primario" icone={mdiContentSaveOutline} disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : nova ? 'Reservar veículo' : 'Salvar reserva'}</Botao>}
+          {pode && !cancelada && <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : nova ? 'Reservar veículo' : 'Salvar reserva'}</Botao>}
           {pode && !nova && !cancelada && <Botao variante="perigo-sec" disabled={salvando} onClick={cancelar}>Cancelar a reserva</Botao>}
           <Botao onClick={aoFechar}>Fechar</Botao>
         </div>

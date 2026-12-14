@@ -283,8 +283,8 @@ export default function OplAcompModal({
                   Esta OP faz parte de um lote. Marque as outras OPs que devem receber <b>a mesma nota</b> ({marcadas.size} de {outras.length} marcada(s)); quem for mencionado recebe um aviso só.
                 </div>
                 <div className="acn-aco-edicao-botoes">
-                  <Botao pequeno disabled={salvando} onClick={() => setMarcadas(new Set(outras.map(o => String(o.numero))))}>Marcar todas</Botao>
-                  <Botao pequeno disabled={salvando} onClick={() => setMarcadas(new Set())}>Limpar</Botao>
+                  <Botao data-acn-altera pequeno disabled={salvando} onClick={() => setMarcadas(new Set(outras.map(o => String(o.numero))))}>Marcar todas</Botao>
+                  <Botao data-acn-altera pequeno disabled={salvando} onClick={() => setMarcadas(new Set())}>Limpar</Botao>
                 </div>
                 <div className="acn-aco-lote-lista">
                   {outras.map(o => (

@@ -215,7 +215,7 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Livr
         </div>
         <div className="acn-modal-rodape">
           <Botao onClick={onFechar} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="primario" onClick={gravar} disabled={salvando}>{salvando ? 'Gravando…' : editando ? 'Salvar alterações' : 'Abrir atendimento'}</Botao>
+          <Botao data-acn-salvar variante="primario" onClick={gravar} disabled={salvando}>{salvando ? 'Gravando…' : editando ? 'Salvar alterações' : 'Abrir atendimento'}</Botao>
         </div>
       </div>
     </div>

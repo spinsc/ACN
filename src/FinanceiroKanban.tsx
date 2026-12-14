@@ -163,7 +163,7 @@ function JanelaVencidasObrigatoria({ tarefas, currentUser, onMudou }: { tarefas:
   const minhas = avisosDoUsuario(calcularAvisosFinanceiro(tarefas), currentUser).filter((a: Livre) => a.tipo === 'vencida');
   if (!minhas.length) return null;
   return (
-    <div className="modal-overlay">
+    <div className="modal-overlay" data-acn-nao-fecha>
       <div className="modal-box acn-modal-cadastro acn-kb-jan acn-kb-jan-vencidas" role="dialog" aria-label="Tarefas vencidas">
         <div className="acn-modal-cab">
           <span className="modal-title"><Icone path={mdiAlertOutline} size={16} /> {minhas.length} tarefa(s) sua(s) vencida(s) no Financeiro</span>

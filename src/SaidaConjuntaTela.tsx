@@ -185,7 +185,7 @@ export function JanelaDaSaidaConjunta({ op, grupoId, currentUser, onClose, onMud
 
   return (
     <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-sc-jan" role="dialog" aria-label={titulo} data-teste="janela-saida-conjunta">
+      <div className="modal-box acn-modal-cadastro acn-sc-jan" role="dialog" aria-label={titulo} data-acn-imediato data-teste="janela-saida-conjunta">
         <div className="acn-modal-cab">
           <span className="modal-title"><Icone path={mdiTruckFastOutline} size={16} /> {titulo}</span>
           <BotaoFechar onClick={onClose} />

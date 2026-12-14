@@ -26,7 +26,7 @@ export default function AvisoPendenciaSanada({ avisos, currentUser, onEntendi }:
   };
 
   return (
-    <div className="modal-overlay">
+    <div className="modal-overlay" data-acn-nao-fecha>
       <div className="modal-box acn-modal-cadastro acn-alm-sanada" role="alertdialog" aria-label="Pendências sanadas">
         <div className="acn-modal-cab">
           <span className="modal-title acn-alm-sanada-tit">

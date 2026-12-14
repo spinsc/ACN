@@ -181,7 +181,7 @@ function ModalAnexos({ op, currentUser, onClose }: { op: Livre; currentUser: Usu
 
         {/* Filtro por tipo */}
         {anexos.length > 0 && (
-          <div className="acn-anx-filtro">
+          <div className="acn-anx-filtro" data-acn-nao-suja>
             <Chips ativo={filtroTipo} onChange={setFiltroTipo} rotulo="Filtrar por tipo"
               itens={[{ id: 'todos', rotulo: `Todos (${anexos.length})` },
                 ...TIPOS.filter(t => anexos.some(a => a.tipo === t.id)).map(t => ({ id: t.id, rotulo: `${t.label} (${anexos.filter(a => a.tipo === t.id).length})`, icone: t.icone }))]} />

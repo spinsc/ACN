@@ -118,7 +118,7 @@ A **ficha de garantia** é o **prontuário** de um atendimento em garantia: do r
 - Você entra como **autor**. A abertura **avisa** o responsável e os copiados (na caixa de **Menções**, o sino).
 - A janela fica aberta? Se faltar algo, ela diz **o que falta**, em português.
 
-> **Atenção:** a janela **não fecha ao clicar fora**: um clique solto não perde o que você digitou. Para sair, **Cancelar**.
+> **Atenção:** ao **clicar fora** da janela, ela fecha. Se você digitou ou mudou algo, o sistema pergunta antes: **Salvar e fechar**, **Fechar sem salvar** ou **Continuar na janela**.
 
 ## A ficha por dentro
 

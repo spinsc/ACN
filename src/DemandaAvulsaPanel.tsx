@@ -1090,7 +1090,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
                   <label className="acn-dav-det-31">PRIORIDADE</label>
                   <div className="acn-dav-g-7">
                     {['Alta','Média','Baixa'].map(p => (
-                      <Botao key={p} onClick={() => setEditForm(f=>({...f,prioridade:p}))}
+                      <Botao data-acn-altera key={p} onClick={() => setEditForm(f=>({...f,prioridade:p}))}
                         className={'acn-dav-b ' + ('acn-dav-prio-ed prio-' + chavePrio(p) + (editForm.prioridade === p ? ' sel' : ''))}>
                         {p}
                       </Botao>

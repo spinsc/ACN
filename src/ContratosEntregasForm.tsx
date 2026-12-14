@@ -146,8 +146,8 @@ export function ModalDaEntrega({ instrumento, itens, empenho, entrega, podeEdita
             <legend>O que foi entregue de cada item</legend>
             {!somenteLeitura && (
               <div className="acn-filtros" role="group" aria-label="Atalhos das quantidades">
-                <Botao pequeno icone={mdiCheckAll} onClick={() => setForm(f => ({ ...f, quantidades: quantidadesDeTudoQueFalta(ctx) }))} title="Preenche cada item com o que ainda falta entregar dele">Entregou tudo o que faltava</Botao>
-                <Botao pequeno variante="discreto" onClick={() => setForm(f => ({ ...f, quantidades: {} }))} disabled={!escolhidos}>Limpar quantidades</Botao>
+                <Botao data-acn-altera pequeno icone={mdiCheckAll} onClick={() => setForm(f => ({ ...f, quantidades: quantidadesDeTudoQueFalta(ctx) }))} title="Preenche cada item com o que ainda falta entregar dele">Entregou tudo o que faltava</Botao>
+                <Botao data-acn-altera pequeno variante="discreto" onClick={() => setForm(f => ({ ...f, quantidades: {} }))} disabled={!escolhidos}>Limpar quantidades</Botao>
                 <span className="acn-ajuda">{escolhidos} {escolhidos === 1 ? 'item' : 'itens'} nesta entrega</span>
               </div>
             )}
@@ -214,7 +214,7 @@ export function ModalDaEntrega({ instrumento, itens, empenho, entrega, podeEdita
           {editando && !somenteLeitura && <Botao variante="perigo-sec" icone={mdiCancel} onClick={cancelar} disabled={salvando}>Cancelar esta entrega</Botao>}
           <span className="acn-ct-rodape-espaco" />
           <Botao onClick={aoFechar}>{somenteLeitura ? 'Fechar' : 'Cancelar'}</Botao>
-          {!somenteLeitura && <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || nenhumItemComFalta}>{salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Registrar entrega'}</Botao>}
+          {!somenteLeitura && <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || nenhumItemComFalta}>{salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Registrar entrega'}</Botao>}
         </div>
       </div>
     </div>

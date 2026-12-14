@@ -494,6 +494,8 @@ export function SelectBusca({
   };
 
   const escolher = (o: OpcaoBusca | null) => {
+    // a lista mora fora da janela: avisa a janela do campo que o valor mudou (clique fora pergunta antes, JanelaFecharFora.ts)
+    caixaRef.current?.dispatchEvent(new CustomEvent('acn:alterado', { bubbles: true, detail: { antes: valor || '', agora: o ? o.valor : '' } }));
     onChange(o ? o.valor : '');
     fechar(true);
   };
@@ -614,7 +616,10 @@ export function SelectMultiplo({ opcoes, valores, onChange, placeholder = 'Selec
   const alternar = (v: string) => {
     const novo = new Set(marcados);
     if (novo.has(v)) novo.delete(v); else novo.add(v);
-    onChange(opcoes.filter(o => novo.has(o.valor)).map(o => o.valor));
+    const escolhidos = opcoes.filter(o => novo.has(o.valor)).map(o => o.valor);
+    // a lista mora fora da janela: avisa a janela do campo (clique fora pergunta antes, JanelaFecharFora.ts)
+    caixaRef.current?.dispatchEvent(new CustomEvent('acn:alterado', { bubbles: true, detail: { antes: opcoes.filter(o => marcados.has(o.valor)).map(o => o.valor).join(','), agora: escolhidos.join(',') } }));
+    onChange(escolhidos);
   };
 
   return (

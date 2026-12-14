@@ -348,7 +348,7 @@ export function ModalLancarMedicao({ contrato, currentUser, onClose, onSaved }: 
           </div>
         </div>
         <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || !!erroLeitura}>
+          <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || !!erroLeitura}>
             {salvando ? 'Salvando...' : 'Lançar Medição'}
           </Botao>
           <Botao onClick={onClose}>Cancelar</Botao>

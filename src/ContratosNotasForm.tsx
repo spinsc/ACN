@@ -326,7 +326,7 @@ export function ModalDaNota({ instrumento, empenhos, notas, nota, empenhoInicial
           <span className="acn-ct-rodape-espaco" />
           <Botao onClick={aoFechar}>{somenteLeitura ? 'Fechar' : 'Cancelar'}</Botao>
           {!somenteLeitura && (
-            <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || (!editando && !!semEmpenho)}>
+            <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || (!editando && !!semEmpenho)}>
               {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Lançar nota'}
             </Botao>
           )}

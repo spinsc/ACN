@@ -1923,7 +1923,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                     registro. Os demais "salvar" (Área Livre, nota de andamento,
                     contato) ficam discretos de propósito: cada um grava um
                     sub-recurso à parte (Área Livre já autosalva sozinha). */}
-                <Botao variante="primario" icone={mdiContentSaveOutline} className="acn-lic-salvar" onClick={salvarForm} disabled={salvandoForm}>
+                <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} className="acn-lic-salvar" onClick={salvarForm} disabled={salvandoForm}>
                   {salvandoForm ? 'Salvando...' : 'Salvar Alterações'}
                 </Botao>
 

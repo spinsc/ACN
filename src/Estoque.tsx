@@ -1815,7 +1815,7 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: { currentUser?:
                 disabled={salvando} onClick={gravar}>
                 {salvando ? 'Registrando...' : 'Confirmar baixa'}
               </Botao>
-              <Botao className="acn-est-b acn-est-bt cinza" disabled={salvando}
+              <Botao data-acn-fechar className="acn-est-b acn-est-bt cinza" disabled={salvando}
                 onClick={() => setConferindo(false)}>Voltar e ajustar</Botao>
             </div>
           </div>

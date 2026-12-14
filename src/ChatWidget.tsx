@@ -1142,7 +1142,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
       {modalInfoGrupo && salaAtiva?.tipo === 'grupo' && (
         <div className="acn-chat-ov"
           onClick={e => { if (e.target === e.currentTarget) setModalInfoGrupo(false); }}>
-          <div className="acn-chat-caixa">
+          <div className="acn-chat-caixa" data-acn-imediato>
             <div className="acn-chat-info-cab">
               <GroupIcon size={36} />
               <div className="acn-chat-info-quem">

@@ -329,7 +329,7 @@ export function ModalDoAditivo({ instrumento, itens, empenhos, aditivos, aditivo
           <span className="acn-ct-rodape-espaco" />
           <Botao onClick={aoFechar}>{somenteLeitura ? 'Fechar' : 'Cancelar'}</Botao>
           {!somenteLeitura && (
-            <Botao variante="primario" icone={mdiContentSaveOutline} onClick={editando ? salvarEdicao : salvarNovo} disabled={salvando || (!editando && (!!encerrado || !form.tipo))}>
+            <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={editando ? salvarEdicao : salvarNovo} disabled={salvando || (!editando && (!!encerrado || !form.tipo))}>
               {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Registrar aditivo'}
             </Botao>
           )}

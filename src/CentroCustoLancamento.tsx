@@ -264,7 +264,7 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: Li
           {erro && <Faixa tom="erro">{erro}</Faixa>}
         </div>
         <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : ehParcelado ? 'Criar contrato' : 'Lançar despesa'}</Botao>
+          <Botao data-acn-salvar variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : ehParcelado ? 'Criar contrato' : 'Lançar despesa'}</Botao>
           <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
         </div>
       </div>

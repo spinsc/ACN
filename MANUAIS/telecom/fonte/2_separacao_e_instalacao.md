@@ -29,7 +29,7 @@
 3. Se quiser, clique em **Anexar fotos** (**Fotos da mercadoria**, opcional, até 10): elas ficam guardadas na OP.
 4. Confirme: o pedido de frete vai para a Logística.
 
-> **Atenção:** a janela de **embalar** e a do **kit** não fecham com um clique fora delas: o **Cancelar** pergunta antes de descartar o que foi digitado (volumes, peso, medidas, seriais, fotos). Se o pedido de frete **não abrir**, aparece uma **faixa vermelha** no alto da tela, com **Tentar de novo**: a OP já está esperando a cotação, então não deixe passar.
+> **Atenção:** ao **clicar fora** da janela de **embalar** ou da do **kit**, ela fecha; se você digitou ou mudou algo (volumes, peso, medidas, seriais, fotos), o sistema pergunta antes. Na janela do kit a pergunta oferece **Salvar e fechar** (salva a separação); o **Cancelar** continua perguntando antes de descartar. Se o pedido de frete **não abrir**, aparece uma **faixa vermelha** no alto da tela, com **Tentar de novo**: a OP já está esperando a cotação, então não deixe passar.
 
 **Fotos tiradas no celular:** dá para incluir depois. Abra a OP (pela busca do alto da tela) no celular e, no quadro **Fotos do envio**, clique em **Incluir fotos**. É ali também que Comercial, Logística e Fiscal veem o que saiu.
 

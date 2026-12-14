@@ -317,7 +317,7 @@ export function NovoFreteModal({ pedidosCompra, currentUser, direcaoInicial, onC
         </div>
         <div className="acn-modal-rodape">
           <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiContentSaveOutline} onClick={criar} disabled={salvando}>{salvando ? 'Salvando…' : 'Registrar frete'}</Botao>
+          <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={criar} disabled={salvando}>{salvando ? 'Salvando…' : 'Registrar frete'}</Botao>
         </div>
       </div>
     </div>

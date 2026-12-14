@@ -271,7 +271,7 @@ export function ModalDoDocumento({ instrumento, registros, documentos, documento
           <span className="acn-ct-rodape-espaco" />
           <Botao onClick={aoFechar}>{somenteLeitura ? 'Fechar' : 'Cancelar'}</Botao>
           {!somenteLeitura && (
-            <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando}>
+            <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando}>
               {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Anexar documento'}
             </Botao>
           )}

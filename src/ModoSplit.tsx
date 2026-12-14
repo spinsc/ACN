@@ -67,7 +67,7 @@ const OPCOES_ESTREITA: { valor: ModoSplit; icone: string; titulo: string }[] = [
 
 export function SeletorModoSplit({ modo, onModo, escuro = false, estreita = false }: { modo: ModoSplit; onModo: (m: ModoSplit) => void; escuro?: boolean; estreita?: boolean }) {
   return (
-    <div role="group" aria-label="Modo de exibição" className={'acn-msp' + (escuro ? ' escuro' : '') + (estreita ? ' estreita' : '')}>
+    <div role="group" aria-label="Modo de exibição" data-acn-nao-suja className={'acn-msp' + (escuro ? ' escuro' : '') + (estreita ? ' estreita' : '')}>
       {(estreita ? OPCOES_ESTREITA : OPCOES).map(o => {
         const ativo = modo === o.valor;
         return (

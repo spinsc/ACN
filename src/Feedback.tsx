@@ -6,6 +6,7 @@
 //               quem chama: mostrarAviso(texto, 'erro' | 'atencao' | 'ok' | 'info')
 //   confirm() → await confirmar(msg): janela do sistema, devolve true/false
 //   prompt()  → await pedirTexto(msg, padrao): janela com campo, devolve texto ou null
+//   clique fora de janela com algo por salvar → perguntarSaida (JanelaFecharFora.ts)
 // As perguntas e decisões são exatamente as mesmas de antes; muda só a aparência
 // (e a janela não trava mais a tela inteira do navegador).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -13,8 +14,10 @@ import { useEffect, useRef, useState } from 'react';
 
 export type Tom = 'ok' | 'erro' | 'atencao' | 'info';
 type Aviso = { id: number; texto: string; tom: Tom };
+export type RespostaDeSaida = 'continuar' | 'descartar' | 'salvar';
 type Pedido = {
-  id: number; tipo: 'confirmar' | 'texto'; texto: string; padrao?: string;
+  id: number; tipo: 'confirmar' | 'texto' | 'saida'; texto: string; padrao?: string;
+  podeSalvar?: boolean; salvarDesligado?: boolean; parte?: string;
   perigo: boolean; resolver: (v: any) => void;
   foco: Element | null; selecao: Range[];
 };
@@ -53,6 +56,12 @@ export function tomDe(texto: string): Tom {
 // o que falhou. Atenção (7 s) e sucesso/informação seguem como antes. Para o erro parado não cobrir a tela: o MESMO erro repetido (clicou duas vezes) aparece uma vez só,
 // ficam no máximo os 3 erros mais recentes, e com 2 ou mais avisos aparece o "Fechar todos".
 const MAX_ERROS = 3;
+// quem precisa saber como terminou uma ação (o "Salvar e fechar" do clique fora, JanelaFecharFora.ts) ouve o tom de cada aviso
+const ouvintesDeAviso = new Set<(tom: Tom) => void>();
+export function ouvirAvisos(f: (tom: Tom) => void): () => void {
+  ouvintesDeAviso.add(f);
+  return () => { ouvintesDeAviso.delete(f); };
+}
 export function mostrarAviso(mensagem: unknown, tom?: Tom) {
   const texto = String(mensagem ?? '').trim();
   if (!texto) return;
@@ -64,6 +73,7 @@ export function mostrarAviso(mensagem: unknown, tom?: Tom) {
   }
   avisos = [...avisos, aviso].slice(-5);
   avisar();
+  ouvintesDeAviso.forEach(f => f(aviso.tom));
   if (aviso.tom === 'erro') return; // só fecha pelo ✕ (ou por "Fechar todos")
   const duracao = aviso.tom === 'atencao' ? 7000 : Math.min(9000, 4000 + texto.length * 25);
   setTimeout(() => fecharAviso(aviso.id), duracao);
@@ -100,7 +110,24 @@ function devolverFoco(p: Pedido) {
 // antigo) ficavam de fora e saíam com o botão azul de confirmação normal — Etapa 7, 29/09/2026.
 const RE_PERIGO = /(exclu|apag|remov|cancel|devolv|descart|desvincul|reprov|limpar|desativ|sobrescrev|substitu|perd|delet|invalida)/i;
 
+// A pessoa já respondeu "Fechar sem salvar" na pergunta do clique fora: a janela que costuma perguntar "Fechar mesmo assim?" não pergunta de novo.
+// Vale só durante o clique no botão de fechar (as perguntas feitas na hora do clique).
+let jaRespondido = false;
+export function semPerguntarDeNovo(fazer: () => void) {
+  jaRespondido = true;
+  try { fazer(); } finally { jaRespondido = false; }
+}
+
+/** A pergunta do clique fora de uma janela com algo por salvar. Sem um salvar (janela de ação), só há "continuar" e "descartar". */
+export function perguntarSaida(o: { podeSalvar: boolean; salvarDesligado: boolean; parte?: string }): Promise<RespostaDeSaida> {
+  return new Promise(resolve => {
+    pedidos = [...pedidos, { id: ++seq, tipo: 'saida', texto: '', perigo: true, podeSalvar: o.podeSalvar, salvarDesligado: o.salvarDesligado, parte: o.parte, resolver: resolve, ...guardarFoco() }];
+    avisar();
+  });
+}
+
 export function confirmar(mensagem: unknown): Promise<boolean> {
+  if (jaRespondido) return Promise.resolve(true);
   return new Promise(resolve => {
     const texto = String(mensagem ?? '');
     pedidos = [...pedidos, { id: ++seq, tipo: 'confirmar', texto, perigo: RE_PERIGO.test(texto), resolver: resolve, ...guardarFoco() }];
@@ -143,6 +170,39 @@ const ICONE: Record<Tom, string> = {
 const Svg = ({ d, size = 18 }: { d: string; size?: number }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style={{ flexShrink: 0, display: 'block' }}><path d={d} fill="currentColor" /></svg>
 );
+
+function JanelaSaida({ p }: { p: Pedido }) {
+  const refContinuar = useRef<HTMLButtonElement>(null);
+  useEffect(() => { const t = setTimeout(() => refContinuar.current?.focus(), 30); return () => clearTimeout(t); }, [p.id]);
+  const continuar = () => responder(p, 'continuar');
+  const titulo = p.podeSalvar ? 'Salvar antes de fechar?' : 'Fechar sem salvar?';
+  return (
+    <div className="acn-dialogo-fundo" onMouseDown={e => { if (e.target === e.currentTarget) continuar(); }}
+      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); continuar(); } }}>
+      <div className="acn-dialogo acn-dialogo-saida" role="dialog" aria-modal="true" aria-label={titulo}>
+        <div className="acn-dialogo-corpo">
+          <div className="acn-dialogo-icone perigo"><Svg d={ICONE.atencao} size={20} /></div>
+          <div className="acn-dialogo-texto">
+            <h4>{titulo}</h4>
+            <p>{p.podeSalvar
+              ? 'O que você digitou ou mudou nesta janela ainda não foi salvo.'
+              : p.parte
+                ? `O que você escreveu em um bloco com botão próprio (“${p.parte}”) ainda não foi gravado e se perde. Continue na janela e grave esse bloco antes.`
+                : 'O que você digitou ou mudou nesta janela ainda não foi gravado e se perde. Para gravar, continue na janela e use o botão dela.'}</p>
+            {p.podeSalvar && p.salvarDesligado && <p className="acn-dialogo-falta">Para salvar falta preencher algo obrigatório: continue na janela.</p>}
+          </div>
+        </div>
+        <div className="acn-dialogo-rodape">
+          <button type="button" ref={refContinuar} className="acn-dialogo-btn secundario" onClick={continuar}>Continuar na janela</button>
+          <button type="button" className="acn-dialogo-btn perigo" onClick={() => responder(p, 'descartar')}>Fechar sem salvar</button>
+          {p.podeSalvar && (
+            <button type="button" className="acn-dialogo-btn primario" disabled={p.salvarDesligado} onClick={() => responder(p, 'salvar')}>Salvar e fechar</button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function JanelaPedido({ p }: { p: Pedido }) {
   const [valor, setValor] = useState(p.padrao || '');
@@ -209,7 +269,9 @@ export function FeedbackRaiz() {
           </div>
         ))}
       </div>
-      {pedidos.length > 0 && <JanelaPedido key={pedidos[0].id} p={pedidos[0]} />}
+      {pedidos.length > 0 && (pedidos[0].tipo === 'saida'
+        ? <JanelaSaida key={pedidos[0].id} p={pedidos[0]} />
+        : <JanelaPedido key={pedidos[0].id} p={pedidos[0]} />)}
     </>
   );
 }
