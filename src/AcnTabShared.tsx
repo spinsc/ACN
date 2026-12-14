@@ -790,7 +790,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
         setLinhasEntregasCompras(ent.linhas);
         const comValor = await anexarValoresDosPedidos(data || []);   // V3b: o valor da compra mora em `pcp_pedidos_compra_valores`
         if (comValor.erro) setErroCompras('Não foi possível ler os valores das compras: ' + comValor.erro);
-        setComprasVinculadas(comValor.pedidos);
+        setComprasVinculadas(comValor.pedidos as PedidoCompra[]);
       });
   }, [opl?.id, opl?.opl, opl?.crm_oportunidade_id, tickCompras]);
 

@@ -72,7 +72,7 @@ export function PainelAvisos() {
     if (await excluirAviso({ av, usuario: currentUser }) && editId === av.id) zerarForm();   // o formulário apontava para uma linha que acabou de sair
   });
 
-  const alternarAtivo = (av: unknown) => comTrava(async () => { await alternarAtivoDoAviso({ av, usuario: currentUser }); });
+  const alternarAtivo = (av: Livre) => comTrava(async () => { await alternarAtivoDoAviso({ av, usuario: currentUser }); });
 
   const iniciarEdicao = async (av: Livre) => {
     if (trava.current || !podeMexerNoAviso(currentUser, av) || editId === av.id) return;
@@ -148,7 +148,7 @@ export function PainelAvisos() {
 
       {/* ── LISTA ── */}
       <div className="acn-avsa-lista">
-        <Chips rotulo="Mostrar avisos" ativo={filtro} onChange={(f: any) => setFiltro(f)}
+        <Chips rotulo="Mostrar avisos" ativo={filtro} onChange={f => setFiltro(f as typeof filtro)}
           itens={[
             { id: 'ativos', rotulo: 'Ativos', contagem: lido && !erro ? avisos.filter(ehAtivo).length : undefined },
             { id: 'todos', rotulo: 'Todos', contagem: lido && !erro ? avisos.length : undefined },

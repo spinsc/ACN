@@ -40,11 +40,11 @@ export function useUsuariosParticipar() {
 }
 
 /** Lista de participantes como vem do banco → sempre um array de { email, nome }. */
-export const participantesDe = (item: any): Participante[] =>
+export const participantesDe = (item: Livre | null | undefined): Participante[] =>
   (Array.isArray(item?.participantes) ? item.participantes : []).filter((p: Livre) => p?.email).map((p: Livre) => ({ email: String(p.email), nome: p.nome || p.email }));
 
 const igual = (a: unknown, b: unknown) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-export const ehParticipante = (item: unknown, usuario: UsuarioLogado) => participantesDe(item).some(p => igual(p.email, usuario?.email));
+export const ehParticipante = (item: Livre | null | undefined, usuario: UsuarioLogado) => participantesDe(item).some(p => igual(p.email, usuario?.email));
 export const ehDonoDoItem = (item: Livre, usuario: UsuarioLogado, campoEmail = 'usuario_email') => igual(item?.[campoEmail], usuario?.email);
 
 /** Filtro para o `.or(...)` do supabase-js: itens do usuário (coluna do dono) OU em que ele é participante. */
@@ -127,7 +127,7 @@ export function ParticipantesPicker({ value, onChange, donoEmail, rotulo = 'Quem
 }
 
 /** Mostra "👥 Fulano, Beltrano" (e, para quem só participa, a indicação). */
-export function ListaParticipantes({ item, usuario }: { item: unknown; usuario?: UsuarioLogado }) {
+export function ListaParticipantes({ item, usuario }: { item: Livre | null | undefined; usuario?: UsuarioLogado }) {
   const ps = participantesDe(item);
   if (!ps.length) return null;
   return (

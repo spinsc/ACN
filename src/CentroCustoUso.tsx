@@ -24,6 +24,7 @@ import { lerFechamentos, fechamentoVigente, conferirMesesAbertos, mesDaCompra } 
 import { mdiMagnify, mdiRefresh } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Fechamento } from './CentroCustoFechamento';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const reais = (v: unknown) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -147,7 +148,7 @@ export function ModalComprasSemCentro({ currentUser, onClose, onGravou }: Livre)
   const [aviso, setAviso] = useState('');
   const [salvando, setSalvando] = useState(false);
   // Etapa 15e-2 (05/10/2026): compra criada num mês FECHADO não recebe centro por aqui (mudaria o centro de um mês já fechado). O Admin reabre o mês se precisar.
-  const [fechamentos, setFechamentos] = useState<any[]>([]);
+  const [fechamentos, setFechamentos] = useState<Fechamento[]>([]);
   const escolhasRef = useRef<Record<string, string>>({});
   const sugeridosRef = useRef<Record<string, boolean>>({});
   escolhasRef.current = escolhas; sugeridosRef.current = sugeridos;

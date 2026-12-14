@@ -59,6 +59,7 @@ const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').the
 import { PainelEstoque, PainelFabricacaoRecebimento, baixarKitDaOp, textoDaBaixa, faltaDeEstoqueNoKit, textoFaltaEstoque, reservaDeOutrasNoKit, textoReservaDeOutras, saldosDoKit } from './Estoque';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ItemE } from './EstruturaDominio';
+import type { PendenciaSanada } from './PendenciasSanadas';
 
 const semDado = (v: unknown) => !v || !String(v).trim();
 
@@ -216,7 +217,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [oplsSanadas, setOplsSanadas] = useState<Opl[]>([]);   // o PCP avisou e a OP já saiu da fila (14/12/2026)
   const [erroSanadas, setErroSanadas] = useState('');
   // O aviso grande de pendência sanada (27/10/2026): compra recebida ou fabricação concluída de OP que está com este setor; cada pessoa vê até clicar "Entendi" (PendenciasSanadas.ts)
-  const [avisosSanados, setAvisosSanados] = useState<ItemE[]>([]);
+  const [avisosSanados, setAvisosSanados] = useState<PendenciaSanada[]>([]);
 
   const fetchAll = async (silent=false) => {
     if (!silent) setLoading(true);

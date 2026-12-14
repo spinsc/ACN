@@ -37,7 +37,7 @@ async function lerOpDoEndereco(chave: string): Promise<{ op: Opl | null; erro: s
 
 export default function OpDoEndereco({ currentUser, tela }: { currentUser: UsuarioLogado; tela?: string }) {
   const [chave, setChave] = useState<string | null>(() => chaveDaOpNoEndereco());
-  const [op, setOp] = useState<any | null>(null);
+  const [op, setOp] = useState<Opl | null>(null);
   const [carregando, setCarregando] = useState(false);
 
   // a tela que fica por baixo: num link colado, fechar a janela troca o endereço por esta
@@ -73,7 +73,7 @@ export default function OpDoEndereco({ currentUser, tela }: { currentUser: Usuar
   return (
     <>
       {carregando && chave && <div className="acn-op-endereco-carregando" role="status">Abrindo a OP {chave}…</div>}
-      {op && <OplDetalheModal opl={op} currentUser={currentUser} onClose={() => setOp((atual: unknown) => (atual === op ? null : atual))} />}
+      {op && <OplDetalheModal opl={op} currentUser={currentUser} onClose={() => setOp((atual) => (atual === op ? null : atual))} />}
     </>
   );
 }

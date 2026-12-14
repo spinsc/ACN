@@ -376,7 +376,7 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
 
           {/* Filtro */}
           <div className="acn-gav-filtros">
-            <Chips ativo={filtro} onChange={id => setFiltro(id as any)} rotulo="Situação das menções"
+            <Chips ativo={filtro} onChange={id => setFiltro(id as typeof filtro)} rotulo="Situação das menções"
               itens={[{ id: 'pendentes', rotulo: 'Pendentes' }, { id: 'resolvidas', rotulo: 'Resolvidas' }, { id: 'todas', rotulo: 'Todas' }]} />
             {setorOpcoes.length > 1 && (
               <select value={setorFiltro} onChange={e => setSetorFiltro(e.target.value)} className="acn-input acn-gav-sel">

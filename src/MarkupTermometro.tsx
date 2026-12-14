@@ -184,7 +184,7 @@ export type MarkupProcesso = { pct: number; min: number; max: number; total?: nu
 export type ResultadoDoMarkup = { mapa: Record<string, MarkupProcesso>; erro: string };
 const COTACOES_POR_LEITURA = 80;
 
-export async function carregarMarkupPorProcesso(tipo: 'crm' | 'licitacao', totalDe?: (cotacao: unknown) => number | null): Promise<ResultadoDoMarkup> {
+export async function carregarMarkupPorProcesso(tipo: 'crm' | 'licitacao', totalDe?: (cotacao: Livre) => number | null): Promise<ResultadoDoMarkup> {
   try {
     const vinc = await lerPaginado(() => supabase
       .from('cotacoes_precos_vinculos')
@@ -231,7 +231,7 @@ export async function carregarMarkupPorProcesso(tipo: 'crm' | 'licitacao', total
 // sem tratar erro (7.x de 09/11/2026, ver acima); agora é um gancho só:
 //  • leitura que falha NÃO apaga o que já estava na tela — o `erro` sobe para a faixa vermelha (FaixaDoMarkup) e o mapa e a régua da última leitura boa ficam;
 //  • vale sempre a leitura MAIS NOVA: uma resposta antiga e lenta, que chega depois da nova, é descartada (a tela recarrega várias vezes e as respostas não chegam na ordem em que saíram).
-export function useMarkupDaTela(tipo: 'crm' | 'licitacao', totalDe?: (cotacao: any) => number | null, comBandas = false) {
+export function useMarkupDaTela(tipo: 'crm' | 'licitacao', totalDe?: (cotacao: Livre) => number | null, comBandas = false) {
   const [markup, setMarkup] = useState<Record<string, MarkupProcesso>>({});
   const [bandas, setBandas] = useState<Record<string, BandaMarkupConfig>>({});
   const [erro, setErro] = useState('');

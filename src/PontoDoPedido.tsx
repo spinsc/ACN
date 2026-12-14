@@ -10,7 +10,7 @@ import type { Livre } from './LivreTipos';
 
 /** Quem pode ver o ponto dos outros, e as fichas básicas do RH (sem CPF nem salário) para achar a pessoa do pedido. */
 export function usePontoParaAprovar(ativo: boolean) {
-  const [estado, setEstado] = useState<{ pronto: boolean; verTodos: boolean; fichas: unknown[]; erro: string }>({ pronto: false, verTodos: false, fichas: [], erro: '' });
+  const [estado, setEstado] = useState<{ pronto: boolean; verTodos: boolean; fichas: Livre[]; erro: string }>({ pronto: false, verTodos: false, fichas: [], erro: '' });
   useEffect(() => {
     if (!ativo) return;
     let vivo = true;
@@ -28,7 +28,7 @@ export function usePontoParaAprovar(ativo: boolean) {
 }
 
 /** Uma linha com o que o ponto diz do dia do pedido. Some sozinha quando a pessoa não tem ficha ligada ou quando quem olha não pode ver o ponto. */
-export default function PontoDoPedido({ pedido, ponto }: { pedido: Livre; ponto: { pronto: boolean; verTodos: boolean; fichas: any[]; erro: string } }) {
+export default function PontoDoPedido({ pedido, ponto }: { pedido: Livre; ponto: { pronto: boolean; verTodos: boolean; fichas: Livre[]; erro: string } }) {
   const [leitura, setLeitura] = useState<{ carregando: boolean; erro: string; valores: unknown }>({ carregando: true, erro: '', valores: null });
   const ficha = ponto.pronto && ponto.verTodos ? fichaDoPedido(pedido, ponto.fichas) : null;
   const dia = diaDoPedido(pedido.inicio);

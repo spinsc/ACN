@@ -99,7 +99,7 @@ export async function marcarVistos(usuarioChave: string, lista: PendenciaSanada[
   // (pessoa, pendência). Mandar as 15 linhas juntas faz o banco recusar ("ON CONFLICT DO UPDATE command cannot affect row a second time"), o "Entendi"
   // nunca gravava e a janela não saía. Grava UMA linha por pendência; como `lerVistos` também lê por pendência, todas as OPs dela somem juntas.
   const vistaEm = new Date().toISOString();
-  const porPendencia = new Map<string, any>();
+  const porPendencia = new Map<string, { usuario_chave: string; pendencia_id: string; opl_id: string; visto_em: string }>();
   for (const p of lista) {
     if (!porPendencia.has(p.pendenciaId)) porPendencia.set(p.pendenciaId, { usuario_chave: usuarioChave, pendencia_id: p.pendenciaId, opl_id: p.opId, visto_em: vistaEm });
   }

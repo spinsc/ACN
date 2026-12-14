@@ -7,6 +7,7 @@ import { logChange } from './AuditSystem';
 import { erroDaRegra, regraParaGravar, chaveDasCondicoes } from './FiscalMotor';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { FormDaRegra } from './FiscalMotor';
 
 /** Todas as versões (a mais nova primeiro), com o nome de quem aprovou. */
 export async function lerVersoesDasRegras() {
@@ -29,7 +30,7 @@ export async function lerRegrasDaVersao(versaoId: string) {
 }
 
 /** Grava (ou refaz) UMA regra de um rascunho. Devolve `{ ok, erro, linha }`. */
-export async function salvarRegra(form: any, versaoId: string, usuario: UsuarioLogado, antes: Livre | null | undefined = null) {
+export async function salvarRegra(form: FormDaRegra, versaoId: string, usuario: UsuarioLogado, antes: Livre | null | undefined = null) {
   const recusa = erroDaRegra(form);
   if (recusa) return { ok: false, erro: recusa, linha: null };
   const dados = regraParaGravar(form, versaoId);
@@ -94,7 +95,7 @@ export async function gravarPropostasNoRascunho(propostas: { chave: string; form
   let gravadas = 0, puladas = 0;
   for (const p of propostas) {
     if (jaTem.has(p.chave)) { puladas++; continue; }
-    const r = await salvarRegra(p.form, rascunho.id, usuario);
+    const r = await salvarRegra(p.form as FormDaRegra, rascunho.id, usuario);
     if (!r.ok) return { ok: false, erro: r.erro, gravadas, puladas, criou, versaoId: rascunho.id };
     jaTem.add(p.chave); gravadas++;
   }

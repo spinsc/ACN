@@ -18,7 +18,7 @@ export type RespostaDeSaida = 'continuar' | 'descartar' | 'salvar';
 type Pedido = {
   id: number; tipo: 'confirmar' | 'texto' | 'saida'; texto: string; padrao?: string;
   podeSalvar?: boolean; salvarDesligado?: boolean; parte?: string;
-  perigo: boolean; resolver: (v: any) => void;
+  perigo: boolean; resolver(v: unknown): void;
   foco: Element | null; selecao: Range[];
 };
 

@@ -6,9 +6,10 @@ import { bancoGeral as supabase } from './banco';
 import { useMarkupDaTela } from './MarkupTermometro';
 import { COLUNAS_LISTA_LICITACOES } from './LicitacoesComum';
 import type { Livre } from './LivreTipos';
+import type { Licitacao } from './DominioTipos';
 
 export function useLicitacoes() {
-  const [licitacoes, setLicitacoes] = useState<any[]>([]);
+  const [licitacoes, setLicitacoes] = useState<Licitacao[]>([]);
   const [loading, setLoading] = useState(true);
   const [erroLista, setErroLista] = useState('');   // 7.61: leitura que falha não pode parecer "nenhuma licitação"
   const [analisesPendentesPorLicit, setAnalisesPendentesPorLicit] = useState<Record<string, string[]>>({});
@@ -28,7 +29,7 @@ export function useLicitacoes() {
       .order('criado_em', { ascending: false });
     if (error) { setErroLista(error.message); setLoading(false); return; }   // mantém a lista que já estava na tela
     setErroLista('');
-    setLicitacoes((data as unknown[]) || []);
+    setLicitacoes((data as unknown as Licitacao[]) || []);
     // Termômetro de markup — busca em lote (1x por tela), não bloqueia o load principal
     recarregarMarkup();
     setLoading(false);

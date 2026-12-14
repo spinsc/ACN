@@ -273,7 +273,7 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: Livre; curren
     } finally { ocupado.current = false; setSalvando(false); }
   };
 
-  const remover = async (tabela: any, reg: Livre, descricao: unknown, pergunta: unknown = undefined) => {
+  const remover = async (tabela: 'licitacao_contrato_itens' | 'licitacao_pedidos' | 'licitacao_aditivos', reg: Livre, descricao: unknown, pergunta: unknown = undefined) => {
     if (tabela === 'licitacao_pedidos' && reg.opl && !await confirmar(`Este pedido já gerou a OP ${reg.opl}. Remover o pedido NÃO apaga a OP.\n\nRemover o pedido mesmo assim?`)) return;
     if (tabela !== 'licitacao_pedidos' || !reg.opl) { if (!await confirmar(pergunta || `Remover ${descricao}?`)) return; }
     const { data, error } = await supabase.from(tabela).delete().eq('id', reg.id).select('id');

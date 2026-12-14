@@ -27,13 +27,14 @@ import { FluxoDoGrupo } from './FluxoMistoTela';
 import { destinoVazio } from './FluxoMisto';
 import { CampoMoeda } from './CampoMoeda';
 import type { Livre } from './LivreTipos';
+import type { ItemDemanda } from './DemandaItens';
 
 // `fluxo` e `destino` só existem quando a venda é de FLUXO MISTO (26/10/2026, PLANO_FLUXO_MISTO.md): cada grupo escolhe o seu fluxo de entrega e, se ele termina em envio, o seu destino e frete.
-export type GrupoLote = { qtd: number; servicos: string; valor: string; itens: any[]; fluxo?: string; destino?: Livre };
+export type GrupoLote = { qtd: number; servicos: string; valor: string; itens: ItemDemanda[]; fluxo?: string; destino?: Livre };
 
 export const LETRA = (i: number) => String.fromCharCode(65 + (i % 26));
 
-export const grupoInicial = (quantidade: number, servicos = '', itens: Livre[] = []): GrupoLote[] =>
+export const grupoInicial = (quantidade: number, servicos = '', itens: ItemDemanda[] = []): GrupoLote[] =>
   [{ qtd: Math.max(1, quantidade || 1), servicos, valor: '', itens }];
 
 const parseValor = (v: unknown): number | null => {

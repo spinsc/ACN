@@ -28,9 +28,9 @@ export async function lerValoresDosPedidos(ids: string[], todos = false) {
 }
 
 /** Recoloca o dinheiro de UM pedido a partir da linha da tabela nova (`linha` pode ser indefinida: pessoa sem direito ou pedido sem valor). */
-export function pedidoComValores(p: any, linha: Livre | null | undefined) {
+export function pedidoComValores<T extends Livre>(p: T, linha: Livre | null | undefined): T {
   if (!p) return p;
-  const novo = { ...p };
+  const novo: Livre = { ...p };
   // Só enquanto as colunas antigas ainda existem (antes da V3d): diz se a lista de itens TINHA preço, para o editor de itens não gravar a lista sem eles (V3c, 24/11/2026)
   if (Array.isArray(p.itens)) novo._itens_com_preco = p.itens.some((it: Livre) => it && typeof it === 'object' && it.valor_unitario != null) || (Array.isArray(linha?.itens_valores) && linha.itens_valores.some((x: unknown) => x != null));
   if ('valor_compra' in p) novo.valor_compra = linha?.valor_compra ?? null;
@@ -51,11 +51,11 @@ export function pedidoComValores(p: any, linha: Livre | null | undefined) {
       return porPosicao[i] != null ? { ...resto, valor_unitario: porPosicao[i] } : resto;
     });
   }
-  return novo;
+  return novo as T;
 }
 
 /** Devolve os pedidos com o dinheiro recolocado. `erro` diz se a leitura foi recusada; nesse caso os pedidos voltam como vieram. */
-export async function anexarValoresDosPedidos(pedidos: Livre[], todos = false) {
+export async function anexarValoresDosPedidos<T extends Livre>(pedidos: T[], todos = false) {
   const lista = pedidos || [];
   if (!lista.length) return { pedidos: lista, erro: '' };
   const { mapa, erro } = await lerValoresDosPedidos(lista.map(p => p?.id), todos);
@@ -72,9 +72,9 @@ export function vencedorasSemValor(p: Livre) {
 export const AVISO_SEM_VALORES = 'Esta ação soma os valores das cotações escolhidas, e a sua conta não os vê (ou a leitura falhou). Peça a quem tem a permissão "Ver valores".';
 
 /** O mesmo para UM pedido (ou nenhum). */
-export async function anexarValoresDoPedido(pedido: unknown) {
+export async function anexarValoresDoPedido<T>(pedido: T) {
   if (!pedido) return { pedido, erro: '' };
-  const r = await anexarValoresDosPedidos([pedido]);
+  const r = await anexarValoresDosPedidos([pedido as T & Livre]);
   return { pedido: r.pedidos[0], erro: r.erro };
 }
 

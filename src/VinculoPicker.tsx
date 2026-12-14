@@ -14,6 +14,7 @@ import Icone from './Icone';
 import { abrirOpPeloEndereco } from './OpNoEndereco';
 import { ehCodigoInterno } from './Rotas';
 import { mdiLinkVariant, mdiClose } from '@mdi/js';
+import type { Livre } from './LivreTipos';
 
 export interface VinculoValue { tipo: string; id: string; descricao: string; }
 
@@ -153,7 +154,7 @@ export function VinculoPicker({ value, onSelect, onClear, tipos = TIPOS_PADRAO }
   // com um tipo só (o bloco "Formação de preço" da demanda), ele já vem escolhido e a fileira de tipos some
   const [tipo, setTipo]           = useState(tipos.length === 1 ? tipos[0] : '');
   const [q, setQ]                 = useState('');
-  const [sugestoes, setSugestoes] = useState<any[]>([]);
+  const [sugestoes, setSugestoes] = useState<(Livre & { id: string; descricao: string })[]>([]);
   const [aberto, setAberto]       = useState(false);
   const [buscando, setBuscando]   = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(null!);

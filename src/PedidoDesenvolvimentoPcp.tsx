@@ -28,6 +28,7 @@ import { mdiEyeOutline, mdiPuzzleOutline } from '@mdi/js';
 import { abrirTrecho, fecharTrecho, situacaoDoRelogio, type ItemComRelogio } from './HorarioDemanda';
 import { useAgora, confirmarAbertura, descricaoDoRelogio, tempoEmTexto, tempoDasEtapas } from './PausaDaDemanda';
 import type { Livre } from './LivreTipos';
+import type { Opl } from './OpTipo';
 
 const SITUACAO: Record<string, { rotulo: string; familia: Familia }> = {
   pendente: { rotulo: 'Pendente', familia: 'atencao' },
@@ -43,7 +44,7 @@ export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: Livr
   const [estrutura, setEstrutura] = useState<Map<string, boolean> | null>(null);   // item vendido → a estrutura no veículo existe? (null = não dá para saber)
   const [emAcao, setEmAcao] = useState<string | null>(null);   // id do item em gravação (desliga os botões dele)
   const trava = useRef(false);                                 // clique duplo em "Entregar"/"Cancelar" gravava duas vezes (cuidado da 7.51/7.52)
-  const [opAberta, setOpAberta] = useState<any>(null);
+  const [opAberta, setOpAberta] = useState<Opl | null>(null);
   const agora = useAgora();
 
   const carregar = async () => {

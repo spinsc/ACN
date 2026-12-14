@@ -199,12 +199,12 @@ export function podePublicarAviso(usuarioAtual: UsuarioParcial): boolean {
 export function ehDev(usuarioAtual: UsuarioParcial): boolean {
   return usuarioAtual?.eh_dev === true;
 }
-export function ehAutorDoAviso(usuarioAtual: UsuarioParcial, aviso: any): boolean {
+export function ehAutorDoAviso(usuarioAtual: UsuarioParcial, aviso: Livre | null | undefined): boolean {
   const eu = String(usuarioAtual?.email || '').trim().toLowerCase();
   const autor = String(aviso?.criado_por || '').trim().toLowerCase();
   return !!eu && !!autor && eu === autor;
 }
-export function podeMexerNoAviso(usuarioAtual: UsuarioParcial, aviso: unknown): boolean {
+export function podeMexerNoAviso(usuarioAtual: UsuarioParcial, aviso: Livre | null | undefined): boolean {
   return podePublicarAviso(usuarioAtual) && (ehDev(usuarioAtual) || ehAutorDoAviso(usuarioAtual, aviso));
 }
 

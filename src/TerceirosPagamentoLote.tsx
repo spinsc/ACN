@@ -10,6 +10,7 @@ import { reaisDoServico, estaAPagar } from './TerceirosFluxo';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
 import { resumoDoLoteDePagamento, somaDosValoresFinais } from './TerceirosPagamento';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { TipoDeServico } from './TerceirosModelo';
 
 /** Os serviços que se podem marcar para pagamento: realizado, com valor final maior que zero e sem pedido (a mesma conta do contador "A pagar"). */
 export const podeMarcarParaPagamento = (s: ServicoDeTerceiro): boolean => estaAPagar(s);
@@ -24,7 +25,7 @@ export function CaixaDeMarcar({ marcado, parcial = false, rotulo, aoMudar }: { m
 }
 
 export function BarraDoPagamentoEmLote({ marcados, currentUser, tipoDe, verValor, nomeDoPrestador, aoPedir, aoLimpar }: {
-  marcados: ServicoDeTerceiro[]; currentUser: UsuarioLogado; tipoDe: (s: ServicoDeTerceiro) => unknown; verValor: boolean;
+  marcados: ServicoDeTerceiro[]; currentUser: UsuarioLogado; tipoDe: (s: ServicoDeTerceiro) => TipoDeServico | null | undefined; verValor: boolean;
   nomeDoPrestador: (id: string | null) => string; aoPedir: (servicos: ServicoDeTerceiro[]) => void; aoLimpar: () => void;
 }) {
   if (!marcados.length) return null;

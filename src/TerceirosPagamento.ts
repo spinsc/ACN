@@ -19,6 +19,7 @@ import type { ServicoDeTerceiro, SituacaoDoPagamento } from './TerceirosFluxo';
 import { podeMexerNaOrdem } from './TerceirosOrdens';
 import type { PrestadorDeTerceiros } from './TerceirosModelo';
 import type { Livre } from './LivreTipos';
+import type { TipoDeServico } from './TerceirosModelo';
 
 /** Os tipos de custo e as formas de pagamento são os da demanda do Financeiro (PagamentoDeTerceiro.tsx) e os do banco; repetidos aqui só como ids, para a tela de pedido não importar a tela da demanda. */
 export const TIPOS_DE_CUSTO_DO_PEDIDO = ['servico', 'material', 'frete', 'diaria', 'outro'];
@@ -84,7 +85,7 @@ export function anexarPagamentos(servicos: ServicoDeTerceiro[], demandas: { mapa
 
 // ═══ QUEM PODE PEDIR, E O PORQUÊ QUANDO NÃO PODE ═══════════════════════════════════════════════════════════════════════════════════════════════════
 /** Tudo o que impede o pedido, em palavras (null = pode pedir). A mesma conta de `terceiros_pagamento_pedir`; o banco confere de novo. */
-export function motivoQueNaoPedePagamento(servicos: ServicoDeTerceiro[], u: unknown, tipoDe: (s: ServicoDeTerceiro) => any): string | null {
+export function motivoQueNaoPedePagamento(servicos: ServicoDeTerceiro[], u: unknown, tipoDe: (s: ServicoDeTerceiro) => TipoDeServico | null | undefined): string | null {
   if (!servicos.length) return 'Escolha os serviços.';
   if (servicos.length > MAXIMO_POR_PEDIDO) return `Peça o pagamento de no máximo ${MAXIMO_POR_PEDIDO} serviços de uma vez.`;
   const nao = servicos.find(s => s.status !== 'realizado');
@@ -104,14 +105,14 @@ export function motivoQueNaoPedePagamento(servicos: ServicoDeTerceiro[], u: unkn
 }
 
 /** Os serviços entre os dados que podem pedir pagamento agora (para o botão de uma janela que mostra vários). */
-export const servicosQuePedemPagamento = (servicos: ServicoDeTerceiro[], u: unknown, tipoDe: (s: ServicoDeTerceiro) => unknown): ServicoDeTerceiro[] =>
+export const servicosQuePedemPagamento = (servicos: ServicoDeTerceiro[], u: unknown, tipoDe: (s: ServicoDeTerceiro) => TipoDeServico | null | undefined): ServicoDeTerceiro[] =>
   servicos.filter(s => motivoQueNaoPedePagamento([s], u, tipoDe) === null);
 
 /**
  * Os serviços MARCADOS para um pedido só (01/12/2026: o prestador é pago por período e emite uma nota só com tudo): só entram os que ainda podem ser pedidos (realizado, valor final maior
  * que zero, sem pedido); devolve também o que impede o pedido dos marcados juntos (null = pode pedir). O banco confere de novo.
  */
-export function resumoDoLoteDePagamento(marcados: ServicoDeTerceiro[], u: unknown, tipoDe: (s: ServicoDeTerceiro) => unknown): { servicos: ServicoDeTerceiro[]; motivo: string | null; ops: number; prestadores: number } {
+export function resumoDoLoteDePagamento(marcados: ServicoDeTerceiro[], u: unknown, tipoDe: (s: ServicoDeTerceiro) => TipoDeServico | null | undefined): { servicos: ServicoDeTerceiro[]; motivo: string | null; ops: number; prestadores: number } {
   const servicos = marcados.filter(estaAPagar);
   const ops = new Set(servicos.map(s => s.ligacao_id || s.id)).size;
   const prestadores = new Set(servicos.map(s => s.prestador_id || '')).size;

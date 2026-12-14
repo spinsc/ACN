@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // Tradução dos erros de envio de arquivo para o que a pessoa precisa saber. Pedido do usuário em 16/10/2026: um arquivo não entrava na demanda avulsa da Engenharia e ninguém sabia por quê —
 // o armazenamento recusa nome com caractere especial ("Invalid key") e as telas ou calavam, ou mostravam a mensagem técnica em inglês. É uma tradução só, usada por todos os pontos de envio.
 // O texto técnico original vai para o console (para o suporte) e só aparece na tela quando o erro não é um dos conhecidos.
@@ -7,10 +8,10 @@ const LIMITE_MB = 50;   // limite do próprio armazenamento (bucket acn-media)
 const tamanhoBR = (bytes: number) => bytes >= 1024 * 1024 ? (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
 
 /** Frase em português com o motivo da falha de envio. `arquivo` (opcional) deixa a frase de tamanho mais exata. */
-export function explicarErroDeEnvio(erro: any, arquivo?: { size?: number } | null): string {
-  const bruto = String(erro?.message || erro?.error || (typeof erro === 'string' ? erro : '') || '').trim();
+export function explicarErroDeEnvio(erro: unknown, arquivo?: { size?: number } | null): string {
+  const bruto = String((erro as Livre)?.message || (erro as Livre)?.error || (typeof erro === 'string' ? erro : '') || '').trim();
   const baixo = bruto.toLowerCase();
-  const status = Number(erro?.statusCode ?? erro?.status ?? 0);
+  const status = Number((erro as Livre)?.statusCode ?? (erro as Livre)?.status ?? 0);
   if (erro) console.warn('Falha no envio de arquivo:', erro);
 
   if (/invalid key|invalidkey/.test(baixo))

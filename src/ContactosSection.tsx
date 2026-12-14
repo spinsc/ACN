@@ -56,7 +56,7 @@ const VAZIO_CONTATO: Livre = {
 // 7.x (13/10/2026): o campo "Data e Hora" (datetime-local) é a hora de quem está olhando. Antes o padrão era a hora de Londres (3 h à frente de Brasília) calculada UMA vez, quando a página abriu, e o que a pessoa digitava ia ao banco sem fuso — o banco lia como Londres e a hora aparecia 3 h atrás no histórico.
 const agoraLocalInput = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const localParaIso = (v: string) => { const d = v ? new Date(v) : null; return d && !isNaN(d.getTime()) ? d.toISOString() : new Date().toISOString(); };
-const interacaoVazia = (): unknown => ({
+const interacaoVazia = (): Livre => ({
   tipo: 'whatsapp', descricao: '', resultado: 'positivo',
   data_interacao: agoraLocalInput(),
   oportunidade_id: null, audio_url: null, transcricao: '',
@@ -98,7 +98,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
   const [modalContato, setModalContato]     = useState<Livre | null>(null); // null=fechado, {}=novo, obj=editar
   const [modalInteracao, setModalInteracao] = useState<Livre | null>(null); // {contato}
   const [formC, setFormC]   = useState({ ...VAZIO_CONTATO });
-  const [formI, setFormI]   = useState<any>(interacaoVazia);
+  const [formI, setFormI]   = useState<Livre>(interacaoVazia);
   const [salvando, setSalvando] = useState(false);
   const [transcrevendo, setTranscrevendo] = useState(false);
   const [enviandoAudio, setEnviandoAudio] = useState(false);

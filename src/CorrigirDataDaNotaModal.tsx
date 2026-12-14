@@ -80,10 +80,10 @@ export default function CorrigirDataDaNotaModal({ currentUser, inicial = null, o
     trava.current = true; setSalvando(true);
     try {
       const n = plano.aplicar.length;
-      const ok = await confirmar(`Corrigir a data da nota ${n === 1 ? 'da OP ' + plano.aplicar[0].opl : `de ${n} OPs (${plano.aplicar.map(o => o.opl).join(', ')})`} para ${dataBR(plano.nova.dia)}?${plano.iguais.length ? `\n(${plano.iguais.map(o => o.opl).join(', ')} já ${plano.iguais.length > 1 ? 'estão' : 'está'} nesse dia e não ${plano.iguais.length > 1 ? 'mudam' : 'muda'}.)` : ''}\n\n${aviso}`);
+      const ok = await confirmar(`Corrigir a data da nota ${n === 1 ? 'da OP ' + plano.aplicar[0].opl : `de ${n} OPs (${plano.aplicar.map(o => o.opl).join(', ')})`} para ${dataBR(plano.nova!.dia!)}?${plano.iguais.length ? `\n(${plano.iguais.map(o => o.opl).join(', ')} já ${plano.iguais.length > 1 ? 'estão' : 'está'} nesse dia e não ${plano.iguais.length > 1 ? 'mudam' : 'muda'}.)` : ''}\n\n${aviso}`);
       if (!ok) return;
       const r = await corrigirDataDaNota({ plano, motivo, usuario: currentUser });
-      mostrarAviso(textoDoResultadoCorrecao(r, plano.nova), correcaoComProblema(r) ? 'erro' : 'ok');
+      mostrarAviso(textoDoResultadoCorrecao(r, plano.nova!), correcaoComProblema(r) ? 'erro' : 'ok');
       if (r.corrigidas.length) { onCorrigida?.(); onClose(); }
     } finally { trava.current = false; setSalvando(false); }
   };

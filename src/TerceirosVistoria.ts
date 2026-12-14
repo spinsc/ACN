@@ -98,7 +98,7 @@ export const servicosQueDesligamSaida = (servicos: ServicoDeTerceiro[], u: unkno
   servicos.filter(s => !!s.vistoria_id && podeMexerNaSaidaDe(s, u, tipoDe)).slice(0, MAXIMO_POR_LIGACAO);
 
 /** Só quem tem a aba da Vistoria de pátio chega até ela (o botão "Registrar a saída" leva para lá). Ligar a uma saída que já existe não precisa da aba. */
-export const podeIrParaAVistoria = (u: any): boolean => temAbaDe(u, 'vistorias');
+export const podeIrParaAVistoria = (u: unknown): boolean => temAbaDe(u as Parameters<typeof temAbaDe>[0], 'vistorias');
 
 // ═══ A SAÍDA NOVA: o que a Vistoria recebe já preenchido ═══════════════════════════════════════════════════════════════════════════════════════════
 /** O tipo de serviço da Vistoria que mais se parece com o tipo do serviço de terceiros (a lista da Vistoria é fixa; o que não casa vai como "Servico Externo (Terceiro)"). */

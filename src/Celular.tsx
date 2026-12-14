@@ -51,7 +51,7 @@ export function useCelular(): boolean {
  * etapas: [{ id, titulo, cor, total }]
  */
 export function SeletorEtapas({ etapas, ativa, onChange }: Livre) {
-  const ref = React.useRef<any>(null);
+  const ref = React.useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current?.querySelector('[data-ativa="1"]');
     el?.scrollIntoView?.({ block: 'nearest', inline: 'center' });

@@ -4,6 +4,7 @@ import Icone from './Icone';
 import { mdiClose } from '@mdi/js';
 import { CAMPOS_DO_REGISTRO, validarDadosDoRegistro, osSemCobranca } from './SacFluxo';
 import type { Livre } from './LivreTipos';
+import type { OrdemSac } from './SacTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // REGISTRAR ATENDIMENTO JÁ REALIZADO (pedido do SAC em 30/10/2026; as regras estão em SacFluxo.ts)
@@ -14,7 +15,7 @@ export default function RegistrarAtendimentoModal({ candidatas, marcadasInicio, 
   const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set(marcadasInicio));
   const [dados, setDados] = useState<Livre>(() => ({ data: hojeISO(), executor: '', observacao: '' }));
   const [faltas, setFaltas] = useState<string[]>([]);
-  const lista = (candidatas || []) as any[];
+  const lista = (candidatas || []) as OrdemSac[];
   if (!lista.length) return null;
   const escolhidas = lista.filter(o => marcadas.has(o.id));
   const cobradas = escolhidas.filter(o => !osSemCobranca(o)).length;

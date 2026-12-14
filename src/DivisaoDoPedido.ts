@@ -55,7 +55,7 @@ export function situacaoDaDivisao({ pedido, cotacoes, vencedoras, escolhidos, co
 }
 
 /** Troca a posição antiga dos itens pela nova (o mapa vem do banco) nas vencedoras. */
-export function renumerarVencedoras(vencedoras: any[], mapa: Record<string, number>) {
+export function renumerarVencedoras<T extends Livre>(vencedoras: T[], mapa: Record<string, number>) {
   return (vencedoras || []).map((v) => ({ ...v, itens: (v.itens || []).map((ix: number) => mapa[String(ix)]) }));
 }
 

@@ -102,7 +102,7 @@ export function planejarTroca({ op, irmas = [], novoFluxo, destino, moNova = nul
     return vazio(`O fluxo "${fluxoLabel(novoFluxo)}" exige o veículo cadastrado e esta unidade não tem. Informe o veículo em "Editar OP" e tente de novo.`);
   }
 
-  const patch: Record<string, any> = ajustarOpPeloFluxoDoGrupo({}, { fluxo: novoFluxo, destino: d }, cepParaGravar);
+  const patch: Livre = ajustarOpPeloFluxoDoGrupo({}, { fluxo: novoFluxo, destino: d }, cepParaGravar);
   const perde: Perda[] = [];
   const avisos: string[] = [];
   let moQueSai = 0;

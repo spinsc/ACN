@@ -6,11 +6,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Faixa, Botao } from './Interface';
 import { lerFormacoesExcluidas } from './ExclusaoDeFormacao';
+import type { Livre } from './LivreTipos';
 
 const quando = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 
 export default function FormacoesExcluidas({ recarregar = 0 }: { recarregar?: number }) {
-  const [estado, setEstado] = useState<{ lista: any[]; erro: string; carregando: boolean }>({ lista: [], erro: '', carregando: true });
+  const [estado, setEstado] = useState<{ lista: Livre[]; erro: string; carregando: boolean }>({ lista: [], erro: '', carregando: true });
   const ler = useCallback(async () => {
     setEstado(e => ({ ...e, carregando: true }));
     const r = await lerFormacoesExcluidas();

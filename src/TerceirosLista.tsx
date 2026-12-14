@@ -24,7 +24,7 @@ const ORDENS = [
 const RANK_SITUACAO: Record<string, number> = { solicitado: 0, agendado: 1, realizado: 2, cancelado: 3 };
 const nulosPorUltimo = (a: unknown, b: unknown) => (!a && !b ? 0 : !a ? 1 : !b ? -1 : (a < b ? -1 : a > b ? 1 : 0));
 
-function ordenar(lista: any[], ordem: string, mapaTipos: Map<string, Livre>, mapaPrestadores: Map<string, Livre>) {
+function ordenar(lista: ServicoDeTerceiro[], ordem: string, mapaTipos: Map<string, Livre>, mapaPrestadores: Map<string, Livre>) {
   const nomeDoPrestador = (s: Livre) => (s.prestador_id ? mapaPrestadores.get(s.prestador_id)?.nome || '' : '');
   const c = [...lista];
   c.sort((a, b) => {

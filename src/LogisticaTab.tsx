@@ -827,7 +827,7 @@ function PainelRecebimento({ currentUser, onRegistrarSemPedido }: { currentUser:
       lerUnidades(idsDosItens(data || [])),
     ]);
     if (minha !== leituraAtual.current) return;
-    setPedidos(comValor.pedidos); setErroPedidos('');
+    setPedidos(comValor.pedidos as PedidoCompra[]); setErroPedidos('');
     setErroEntregas(ent.erro || ''); setLinhasEntregas(ent.linhas);
     setErroLotes(lt.erro); setLotes(lt.lotes);
     setEsperas(e.mapa);

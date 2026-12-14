@@ -64,7 +64,7 @@ export type EntradaDoRegistro = {
   rotulo: string;                                         // para as mensagens, com o artigo: "o card", "a licitação", "o pedido de compra", "a OS"
   aberto: string | null;                                  // o código do registro que a janela mostra agora (`null` = nenhuma janela)
   ler: (chave: string) => Promise<LeituraDoRegistro>;     // lê o registro pelo código (a tela sabe a tabela e o que anexar)
-  mostrar: (registro: any) => void;   // any-ok: idem     // abre a janela com o registro lido (o mesmo que o clique na lista faz)
+  mostrar: (registro: any) => void;   // any-ok: idem; abre a janela com o registro lido (o mesmo que o clique na lista faz)
   fechar: () => void;                                     // fecha a janela (a mesma ação do X, com o que ela faz ao fechar)
 };
 

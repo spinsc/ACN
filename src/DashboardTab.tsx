@@ -667,7 +667,7 @@ body.dark a[style*="color:#2563eb"], body.dark a[style*="color:rgb(37, 99, 235)"
 
 export default function DashboardTab({ currentUser: currentUserProp, onLogout }: Props) {
   // currentUser pode não ter campos novos (localStorage antigo) — recarrega do banco
-  const [currentUser, setCurrentUser] = useState<any>(currentUserProp);
+  const [currentUser, setCurrentUser] = useState<UsuarioLogado>(currentUserProp);
 
   // "Ver como" (AdminTab.tsx > Painel de Usuários): quando o admin está
   // visualizando o sistema com a sessão de outro usuário, admin_sessao_original
@@ -720,7 +720,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
         try { guardado = JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch (_) {}
         const merged = { ...currentUserProp, ...(guardado.id === currentUserProp.id ? guardado : {}), ...data };
         // só troca o estado quando algo mudou de fato (nome, perfil, abas…): evita refazer a tela toda a cada volta à aba
-        setCurrentUser((prev: unknown) => JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged);
+        setCurrentUser((prev: UsuarioLogado) => JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged as UsuarioLogado);
         // Atualiza localStorage para próximo login não precisar recarregar
         try { localStorage.setItem('user', JSON.stringify(merged)); } catch(_) {}
       });

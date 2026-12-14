@@ -72,7 +72,7 @@ export async function excluirAviso({ av, usuario }: { av: Livre; usuario: Usuari
 }
 
 /** Desativa ou reativa. `true` = o banco confirmou. */
-export async function alternarAtivoDoAviso({ av, usuario }: { av: any; usuario: UsuarioLogado }): Promise<boolean> {
+export async function alternarAtivoDoAviso({ av, usuario }: { av: Livre; usuario: UsuarioLogado }): Promise<boolean> {
   if (!podeMexerNoAviso(usuario, av)) return false;
   const r = await supabase.from(TABELA_AVISOS).update({ ativo: !av.ativo }).eq('id', av.id).select('id');
   if (!gravouAlgo(r)) { mostrarAviso(textoDeFalha(`${av.ativo ? 'desativar' : 'reativar'} o aviso "${av.titulo}"`, 'alternar', r), 'erro'); return false; }

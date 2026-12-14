@@ -14,6 +14,7 @@ import { podeVerValores } from './utils/permissoes';
 import { resolverDataDaNota, avisoDaDataRetroativa, textoDaDataNoHistorico, instanteDaNota, lerFechamentosAprovadosDoMes } from './DataDaNota';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Opl } from './OpTipo';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FATURAMENTO ANTECIPADO — faturar sem terminar a adaptação (08/10/2026)
@@ -58,7 +59,7 @@ const dia = (d: string) => d ? new Date(d).toLocaleDateString('pt-BR') : '—';
 
 /** Quadro do Fiscal: OPs com faturamento antecipado liberado e a adaptação ainda em andamento. */
 export function FiscalAntecipadas({ currentUser }: Livre) {
-  const [lista, setLista] = useState<any[]>([]);
+  const [lista, setLista] = useState<Opl[]>([]);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [nf, setNf] = useState('');
   const [nfServ, setNfServ] = useState('');

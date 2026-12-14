@@ -1,11 +1,12 @@
+import type { Livre } from './LivreTipos';
 // Frase em português para o erro que o banco devolve (PLANO_SAC_MELHORIAS_UX.md, B3, 03/11/2026).
 // Antes, vários avisos do SAC terminavam em "Erro: " + o texto técnico do banco, às vezes em inglês ("duplicate key value violates unique constraint…"); quem lê decide pelo processo, não pelo código.
 // Os casos mais comuns viram uma frase que diz o que fazer; o que não é conhecido volta como veio (a TI precisa do texto original para achar a causa), com a dica de avisar a TI.
 // Serve a qualquer tela: recebe o objeto de erro do supabase-js (ou um texto) e devolve só a frase, sem prefixo.
-export function explicarErroDoBanco(erro: any): string {
-  const msg = String(erro?.message ?? erro ?? '').trim();
-  const codigo = String(erro?.code ?? '');
-  const detalhe = String(erro?.details ?? '');
+export function explicarErroDoBanco(erro: unknown): string {
+  const msg = String((erro as Livre)?.message ?? erro ?? '').trim();
+  const codigo = String((erro as Livre)?.code ?? '');
+  const detalhe = String((erro as Livre)?.details ?? '');
   const tudo = `${msg} ${detalhe}`;
 
   if (codigo === '23505' || /duplicate key|already exists/i.test(tudo)) {

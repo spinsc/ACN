@@ -1,4 +1,5 @@
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 // BOX do carro na Adaptação (pedido do usuário em 16/11/2026): quem inicia o trabalho informa em qual BOX o carro está.
 // Regras decididas com o usuário: BOX 01 a 09 e um BOX EXTRA (para quando o carro não está em nenhum BOX); uma OP pode ocupar mais de um (veículo grande);
 // o BOX pode ser trocado durante o trabalho e fica guardado por onde o carro já passou (oples.boxes_historico).
@@ -31,7 +32,7 @@ export function erroDosBoxes(boxes: string[]): string | null {
 }
 
 /** BOX → OPs que o ocupam agora. `exceto` = a OP que está escolhendo (ela não conta como "outra"). O BOX EXTRA fica de fora: pode ter vários carros. */
-export function ocupacaoDosBoxes(ops: any[], exceto?: string | null): Record<string, string[]> {
+export function ocupacaoDosBoxes(ops: Opl[], exceto?: string | null): Record<string, string[]> {
   const mapa: Record<string, string[]> = {};
   for (const o of ops || []) {
     if (!estaNoBox(o) || (exceto && String(o.id) === String(exceto))) continue;

@@ -10,6 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
+import type { Livre } from './LivreTipos';
 
 export const HORARIO_PADRAO = { entrada: '08:00', saida: '17:48' } as const;
 
@@ -37,7 +38,7 @@ export const agoraEmMinutos = (d: Date = new Date()): number => d.getHours() * 6
  * O horário que vale para a pessoa: o cadastrado na ficha, se estiver inteiro (as duas horas, saída depois da entrada), senão o padrão.
  * Cadastro pela metade ou invertido nunca vira horário próprio: é tratado como "sem horário cadastrado".
  */
-export function horarioDaPessoa(p: any): Horario {
+export function horarioDaPessoa(p: Livre | null | undefined): Horario {
   const e = horaCurta(p?.jornada_entrada), s = horaCurta(p?.jornada_saida);
   if (e && s && minutosDoRelogio(s) > minutosDoRelogio(e)) return { entrada: e, saida: s, proprio: true };
   return { entrada: HORARIO_PADRAO.entrada, saida: HORARIO_PADRAO.saida, proprio: false };

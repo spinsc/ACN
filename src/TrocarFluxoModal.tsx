@@ -30,7 +30,7 @@ const moeda = (v: unknown) => Number(v || 0).toLocaleString('pt-BR', { style: 'c
 
 export default function TrocarFluxoModal({ op, currentUser, onClose, onTrocada }: { op: Opl; currentUser: UsuarioLogado; onClose: () => void; onTrocada?: () => void }) {
   // a OP e as irmãs são lidas de novo ao abrir: a troca depende do que está gravado agora (etapa, chassi, mão de obra), não do que a lista mostrava
-  const [carga, setCarga] = useState<{ pronto: boolean; erro: string; op: any; irmas: Livre[]; remessas: number; erroRemessas: string }>({ pronto: false, erro: '', op: null, irmas: [], remessas: 0, erroRemessas: '' });
+  const [carga, setCarga] = useState<{ pronto: boolean; erro: string; op: Opl | null; irmas: Livre[]; remessas: number; erroRemessas: string }>({ pronto: false, erro: '', op: null, irmas: [], remessas: 0, erroRemessas: '' });
   const [novoFluxo, setNovoFluxo] = useState('');
   const [destino, setDestino] = useState<Livre>(destinoVazio());
   const [moTexto, setMoTexto] = useState('');
@@ -88,9 +88,9 @@ export default function TrocarFluxoModal({ op, currentUser, onClose, onTrocada }
     if (trava.current || !pronto) return;
     trava.current = true; setSalvando(true); setErro('');
     try {
-      const r = await trocarFluxoDaUnidade({ op: o, plano, novoFluxo, motivo, usuario: currentUser });
+      const r = await trocarFluxoDaUnidade({ op: o!, plano, novoFluxo, motivo, usuario: currentUser });
       if (!r.ok) { setErro(r.erro || 'Não foi possível trocar o fluxo.'); return; }
-      mostrarAviso(`Fluxo da unidade ${o.opl} trocado: ${fluxoLabel(atual || null)} → ${fluxoLabel(novoFluxo)}.${r.notificados ? ` ${r.notificados} pessoa(s) avisada(s) na caixa de Menções.` : ''}`, 'ok');
+      mostrarAviso(`Fluxo da unidade ${o!.opl} trocado: ${fluxoLabel(atual || null)} → ${fluxoLabel(novoFluxo)}.${r.notificados ? ` ${r.notificados} pessoa(s) avisada(s) na caixa de Menções.` : ''}`, 'ok');
       if (r.semHistorico) mostrarAviso(`O fluxo foi trocado, mas houve falha ao registrar no histórico da OP (${r.semHistorico}). Anote a troca no acompanhamento da OP.`, 'erro');
       onTrocada?.();
       onClose();

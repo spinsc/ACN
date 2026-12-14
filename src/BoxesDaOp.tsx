@@ -32,7 +32,7 @@ export function SeletorDeBoxes({ valores, onChange, ocupacao = {} }: { valores: 
 }
 
 /** Janela "BOX do carro": informa ou troca o BOX de uma OP em produção, guardando por onde o carro já passou. */
-export function ModalBoxDaOp({ opl, opls = [], currentUser, onClose, onSaved }: { opl: Opl; opls?: Livre[]; currentUser: UsuarioLogado; onClose: () => void; onSaved?: () => void }) {
+export function ModalBoxDaOp({ opl, opls = [], currentUser, onClose, onSaved }: { opl: Opl; opls?: Opl[]; currentUser: UsuarioLogado; onClose: () => void; onSaved?: () => void }) {
   const [boxes, setBoxes] = useState<string[]>(boxesDaOp(opl));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);

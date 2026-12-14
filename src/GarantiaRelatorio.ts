@@ -42,8 +42,8 @@ export function montarRelatorio(fichas: FichaG[], qualquerDia: string, hoje: str
   const { inicio, fim } = semanaDe(qualquerDia);
   const naSemana = (d: string) => !!d && d >= inicio && d <= fim;
   const todas = lista(fichas);
-  const doEvento = (e: any) => diaLocalDoCarimbo(e?.em);
-  const eventosDaSemana = (g: Livre) => lista(g.historico).filter((e: unknown) => naSemana(doEvento(e)));
+  const doEvento = (e: Livre) => diaLocalDoCarimbo(e?.em);
+  const eventosDaSemana = (g: Livre) => lista(g.historico).filter((e: Livre) => naSemana(doEvento(e)));
 
   const abertosNaSemana = todas.filter(g => naSemana(diaLocalDoCarimbo(g.criado_em)));
   const encerradosNaSemana = todas.filter(g => g.situacao === 'encerrado' && naSemana(diaLocalDoCarimbo(g.encerramento?.em)));

@@ -9,6 +9,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import { CampoDeAnexos, AnexosDoCompromisso, enviarAnexosDaAgenda } from './AgendaAnexos';
 import type { AnexoDaAgenda } from './AgendaAnexosRegras';
+import type { Participante } from './Participantes';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -83,7 +84,7 @@ function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor:
   const [titulo, setTitulo] = useState('');
   const [descricao, setDescricao] = useState('');
   const [dataHora, setDataHora] = useState('');
-  const [participantes, setParticipantes] = useState<any[]>([]);   // pedido do usuário em 07/10/2026: quem mais participa
+  const [participantes, setParticipantes] = useState<Participante[]>([]);   // pedido do usuário em 07/10/2026: quem mais participa
   const [salvando, setSalvando] = useState(false);
   const emAndamento = useRef(false);   // Etapa 7.x (12/10/2026): um clique duplo em Salvar gravava o compromisso e os avisos duas vezes
   // 07/12/2026: fotos e vídeos. `novos` sobem na hora de salvar; o que já subiu fica em `anexos` se a gravação precisar ser repetida.

@@ -176,7 +176,7 @@ export async function lerItensDaFormacao(licitacaoId: string): Promise<LeituraDa
 }
 
 function lerResultadoDoEmpenho(data: unknown): ResultadoDoEmpenho {
-  const r: any = data;
+  const r = data as Livre;
   if (!r || r.ok !== true) return { ok: false, erro: String(r?.erro || semResposta), codigo: r?.codigo, reler: !!r?.reler };
   const avisos: AvisoDoEmpenho[] = Array.isArray(r.avisos) ? r.avisos.map((a: Livre) => ({ codigo: String(a?.codigo ?? ''), texto: String(a?.texto ?? '') })).filter((a: AvisoDoEmpenho) => a.texto) : [];
   return { ok: true, id: r.id ? String(r.id) : undefined, atualizado_em: r.atualizado_em ? String(r.atualizado_em) : undefined, semMudanca: !!r.sem_mudanca, avisos };

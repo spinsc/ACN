@@ -18,6 +18,7 @@ import { abrirRegistroDoAviso, rotuloDoAvisoDoCalendario, situacaoDoAvisoDoCalen
 import { mdiBullhornOutline, mdiTrashCanOutline, mdiClose, mdiWrenchOutline, mdiOpenInNew, mdiCheck } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Opl } from './OpTipo';
 
 export const CONTEXTO_AVISO_OP = 'op_adaptacao';
 // 17/11/2026 (pedido do usuário, bug da Renata): os avisos de data do calendário (rotina `calendario_avisar`) não são menções; ficam aqui, em "Datas para cuidar".
@@ -60,7 +61,7 @@ export default function AvisosOpPanel({ currentUser, onClose, onCountChange, onC
   const [loading, setLoading] = useState(true);
   const [limpando, setLimpando] = useState(false);
   const [dispensando, setDispensando] = useState(false);
-  const [opAberta, setOpAberta] = useState<any>(null);
+  const [opAberta, setOpAberta] = useState<Opl | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);

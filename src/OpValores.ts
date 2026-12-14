@@ -27,22 +27,22 @@ export async function lerValoresDasOps(ids: string[]) {
 }
 
 /** Devolve as OPs com os três valores preenchidos pela tabela nova (nulos se não houver linha). `erro` diz se a leitura foi recusada; nesse caso as OPs voltam como vieram. */
-export async function anexarValoresDasOps(ops: any[]) {
+export async function anexarValoresDasOps<T extends Livre>(ops: T[]) {
   const lista = ops || [];
   const { mapa, erro } = await lerValoresDasOps(lista.map(o => o?.id));
-  if (erro) return { ops: lista, erro };
+  if (erro) return { ops: lista as (T & Livre)[], erro };
   return { ops: lista.map(o => {
     if (!o?.id) return o;
     const v = mapa.get(String(o.id));
     return { ...o, valor_total: v?.valor_total ?? null, valor_mao_de_obra: v?.valor_mao_de_obra ?? null, valor_mao_de_obra_serralheria: v?.valor_mao_de_obra_serralheria ?? null, frete_cobrado: v?.frete_cobrado ?? null };
-  }), erro: '' };
+  }) as (T & Livre)[], erro: '' };
 }
 
 // 10/12/2026: a base de toda comissão (o valor sem o frete cobrado) mora em FreteCobrado.ts, regra pura; daqui é só repassada
 export { valorSemFrete } from './FreteCobrado';
 
 /** O mesmo para UMA OP (ou nenhuma). */
-export async function anexarValoresDaOp(op: Opl) {
+export async function anexarValoresDaOp<T extends Livre>(op: T) {
   if (!op) return { op, erro: '' };
   const r = await anexarValoresDasOps([op]);
   return { op: r.ops[0], erro: r.erro };

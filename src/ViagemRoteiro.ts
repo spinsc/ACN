@@ -50,7 +50,7 @@ function somarDias(data: string, n: number) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function montarRoteiro(v: any): Roteiro | null {
+export function montarRoteiro(v: Livre): Roteiro | null {
   const pernas: Livre[] = v?.rota?.pernas;
   if (!Array.isArray(pernas) || !pernas.length) return null;
   const c = v?.custos || {};

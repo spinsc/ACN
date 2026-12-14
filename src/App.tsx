@@ -4,9 +4,10 @@ import DashboardTab from './DashboardTab';
 import { limparSessao, temSessao, EXIGIR_CRACHA } from './SessaoBanco';
 import { estaVendoComo, iniciarVerComo, encerrarVerComo } from './VerComo';
 import { zerarEndereco } from './EnderecoDoNavegador';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 export default function App() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<UsuarioLogado | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

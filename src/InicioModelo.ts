@@ -68,7 +68,7 @@ export type SituacaoDoSlide = 'rascunho' | 'agendado' | 'no_ar' | 'encerrado';
 export const ROTULO_DA_SITUACAO: Record<SituacaoDoSlide, string> = { rascunho: 'Rascunho', agendado: 'Agendado', no_ar: 'No ar', encerrado: 'Encerrado' };
 
 /** Rascunho nunca aparece; antes da data inicial está agendado; depois da data final está encerrado (sai do ar sozinho, mas a imagem fica guardada). */
-export function situacaoDoSlide(slide: any, hoje: string): SituacaoDoSlide {
+export function situacaoDoSlide(slide: Livre, hoje: string): SituacaoDoSlide {
   if (slide?.rascunho) return 'rascunho';
   const de = String(slide?.exibir_de || '').slice(0, 10);
   const ate = String(slide?.exibir_ate || '').slice(0, 10);
@@ -213,7 +213,7 @@ export const nomeDoMes = (iso: string): string => MESES[+String(iso).slice(5, 7)
  * não aparece no cartão parece defeito dele, em vez de "falta o dado no cadastro".
  * Vazio quando todas têm a data ou quando a leitura não trouxe número que se possa usar (nunca inventa).
  */
-export function avisoDaCoberturaDosAniversarios(cobertura: Livre): string {
+export function avisoDaCoberturaDosAniversarios(cobertura: Livre | null | undefined): string {
   // vazio, nulo ou texto que não é número NÃO vale como zero: o aviso diria que ninguém tem a data sem ninguém ter lido isso
   const numero = (v: unknown) => (v === null || v === undefined || String(v).trim() === '' ? NaN : Number(v));
   const ativos = numero(cobertura?.ativos), com = numero(cobertura?.com_nascimento);

@@ -20,7 +20,7 @@ const SITUACOES = [
   { id: 'canceladas', rotulo: 'Canceladas' },
   { id: 'todas', rotulo: 'Todas' },
 ];
-const passaNaSituacao = (o: any, f: string): boolean => (f === 'todas' ? true : f === 'andamento' ? ordemEstaAtiva(o) : f === 'fechadas' ? o.status === 'fechada' : o.status === 'cancelada');
+const passaNaSituacao = (o: OrdemDeServico, f: string): boolean => (f === 'todas' ? true : f === 'andamento' ? ordemEstaAtiva(o) : f === 'fechadas' ? o.status === 'fechada' : o.status === 'cancelada');
 
 const semAcento = (t: unknown): string => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -51,7 +51,7 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
   const lista = useMemo(() => {
     const atrasada = (o: Livre) => o.status === 'enviada' && !!o.previsao_retorno && o.previsao_retorno < hoje;
     return ordens
-      .filter((o: unknown) => passaNaSituacao(o, situacao))
+      .filter((o: OrdemDeServico) => passaNaSituacao(o, situacao))
       .filter((o: Livre) => !q || semAcento(`${o.numero} ${mapaPrestadores.get(o.prestador_id)?.nome || ''} ${rotuloDaOrdem(o.status)} ${o.observacao || ''}`).includes(q))
       .sort((a, b) => {
         if (ordemEstaAtiva(a) && ordemEstaAtiva(b)) return Number(atrasada(b)) - Number(atrasada(a)) || String(a.previsao_retorno).localeCompare(String(b.previsao_retorno)) || a.numero.localeCompare(b.numero);
@@ -119,7 +119,7 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
       <section className="acn-terc-modelo">
         <h3 className="acn-terc-modelo-t">Ordens de serviço</h3>
         <div className="acn-terc-filtros">
-          <Chips rotulo="Ver" ativo={situacao} onChange={setSituacao} itens={SITUACOES.map(x => ({ ...x, contagem: ordens.filter((o: unknown) => passaNaSituacao(o, x.id)).length }))} />
+          <Chips rotulo="Ver" ativo={situacao} onChange={setSituacao} itens={SITUACOES.map(x => ({ ...x, contagem: ordens.filter((o: OrdemDeServico) => passaNaSituacao(o, x.id)).length }))} />
           <div className="acn-cmp-busca-geral">
             <Icone path={mdiMagnify} size={14} />
             <input className="acn-input" type="search" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar ordem" placeholder="Número da ordem, prestador…" />

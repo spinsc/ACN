@@ -83,7 +83,7 @@ export function OpExcluidaModal({ op, onClose }: { op: Opl; onClose: () => void 
 /** O quadro das excluídas, logo abaixo da lista de OPs em aberto. Recebe a lista já filtrada pelos filtros da tela. */
 export function QuadroOpsExcluidas({ lista, erro, onTentarDeNovo }: { lista: Livre[]; erro?: string; onTentarDeNovo?: () => void }) {
   const [aberta, setAberta] = useState(true);
-  const [ver, setVer] = useState<any>(null);
+  const [ver, setVer] = useState<Opl | null>(null);
   if (!erro && lista.length === 0) return null;
   return (
     <div className="acn-crm-excluidas" data-teste="ops-excluidas">
@@ -107,7 +107,7 @@ export function QuadroOpsExcluidas({ lista, erro, onTentarDeNovo }: { lista: Liv
                       <td className="acn-lic-nowrap">{txt(o.excluida_por)}</td>
                       <td className="acn-lic-nowrap acn-fraco">{quando(o.excluida_em)}</td>
                       <td>{txt(o.excluida_motivo)}</td>
-                      <td><Botao pequeno icone={mdiEyeOutline} onClick={() => setVer(o)}>Ver</Botao></td>
+                      <td><Botao pequeno icone={mdiEyeOutline} onClick={() => setVer(o as Opl)}>Ver</Botao></td>
                     </tr>
                   ))}
                 </tbody>

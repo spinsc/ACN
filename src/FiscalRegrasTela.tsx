@@ -42,7 +42,7 @@ function Janela({ titulo, onClose, children, rodape }: { titulo?: string; onClos
 }
 
 // ═══ A janela de uma regra ═══════════════════════════════════════════════════════════════════
-function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }: { regra: Livre; versao: Livre; emitentes: Livre; currentUser: UsuarioLogado; onClose: () => void; aoSalvar?: any }) {
+function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }: { regra: Livre; versao: Livre; emitentes: Livre; currentUser: UsuarioLogado; onClose: () => void; aoSalvar?: (linha: unknown) => void }) {
   const [form, setForm] = useState(() => formDaRegra(regra));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -53,7 +53,7 @@ function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }
     const r = await salvarRegra(form, versao.id, currentUser, regra);
     setOcupado(false);
     if (!r.ok) { setErro(r.erro); return; }
-    aoSalvar(r.linha);
+    aoSalvar!(r.linha);
   };
   const faltaAlgo = erroDaRegra(form);
   return (

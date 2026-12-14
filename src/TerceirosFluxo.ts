@@ -188,7 +188,7 @@ export function ehDaAdaptacao(u: Livre): boolean {
 /** Valores (combinado e final) só para quem já vê valores no sistema: o campo vazio vale "vê" (decisão do usuário em 22/11/2026, o mesmo padrão do Compras). */
 export const veValores = (u: Livre): boolean => u?.ver_valores !== false;
 
-const foiPedidoPor = (u: any, s: Pick<ServicoDeTerceiro, 'solicitante_id'>): boolean => !!(u?.id && s?.solicitante_id && String(s.solicitante_id) === String(u.id));
+const foiPedidoPor = (u: { id?: unknown } | null | undefined, s: Pick<ServicoDeTerceiro, 'solicitante_id'>): boolean => !!(u?.id && s?.solicitante_id && String(s.solicitante_id) === String(u.id));
 
 /** Altera os dados, dá como realizado, reabre e cancela: diretoria, quem pediu e, nos tipos da Adaptação, a Adaptação.
  *  02/12/2026: `acao` diz qual permissão fina (Admin → Usuários) também vale para esta conta: realizar (dar como realizado e reabrir), cancelar, editar (alterar dados e anexos),
@@ -598,7 +598,7 @@ export function passaNosFiltros(s: ServicoDeTerceiro, f: FiltrosDeTerceiros, ctx
   if (!ctx.semContador && !passaNoContador(s, f.contador, ctx.hoje, ctx.choques)) return false;
   if (f.tipo_id && s.tipo_id !== f.tipo_id) return false;
   if (f.prestador_id && s.prestador_id !== f.prestador_id) return false;
-  if (f.quem === 'meus') { if (!foiPedidoPor(ctx.u, s)) return false; } else if (f.quem && String(s.solicitante_id || '') !== f.quem) return false;
+  if (f.quem === 'meus') { if (!foiPedidoPor(ctx.u as { id?: unknown }, s)) return false; } else if (f.quem && String(s.solicitante_id || '') !== f.quem) return false;
   if (f.setor && (s.solicitante_perfil || '') !== f.setor) return false;
   if (f.de || f.ate) {
     const d = dataDeReferencia(s);

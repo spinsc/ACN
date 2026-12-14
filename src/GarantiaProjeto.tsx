@@ -69,7 +69,7 @@ export function ProjetoDeOrigem({ g, currentUser, executar, ocupado }: Livre) {
   const projetos = projetosDoVeiculo(demandas, g.veiculo_id);
   const feitos = mudancasDaFicha(demandas, g);
 
-  const enviar = async (projeto: Livre, campos: any) => {
+  const enviar = async (projeto: Livre, campos: Livre) => {
     if (gravando) return;
     setGravando(true);
     try {
@@ -120,7 +120,7 @@ export function ProjetoDeOrigem({ g, currentUser, executar, ocupado }: Livre) {
               )}
             </div>
             {pode && !pode.ok && <div className="acn-ajuda atencao" data-trava>{pode.motivo}</div>}
-            {pedindoPara === p.id && <FormularioDoPedido g={g} ocupado={gravando} onCancelar={() => setPedindoPara(null)} onEnviar={(campos: unknown) => enviar(p, campos)} />}
+            {pedindoPara === p.id && <FormularioDoPedido g={g} ocupado={gravando} onCancelar={() => setPedindoPara(null)} onEnviar={(campos: Livre) => enviar(p, campos)} />}
           </div>
         );
       })}

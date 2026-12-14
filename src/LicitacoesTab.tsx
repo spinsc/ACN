@@ -646,7 +646,7 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
   // "Últimas Visualizadas" — ignora os demais filtros/ordenação, mostra
   // exatamente as 20 mais recentes do usuário, na ordem em que foram vistas.
   const listaRecentes = modoRecentes
-    ? recentesLicit.map(r => licitacoes.find(l => l.id === r.registro_id)).filter(Boolean)
+    ? recentesLicit.map(r => licitacoes.find(l => l.id === r.registro_id)).filter(Boolean) as Licitacao[]
     : null;
 
   /**
@@ -774,7 +774,7 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
           {(() => {
             const base = licitacoes.filter(l => filtroStatus === 'todas' || l.status === filtroStatus);
             const cont: Record<string, number> = { frio: 0, morno: 0, quente: 0 };
-            base.forEach(l => { if (cont[l.temperatura] !== undefined) cont[l.temperatura]++; });
+            base.forEach(l => { if (cont[l.temperatura!] !== undefined) cont[l.temperatura!]++; });
             const max = Math.max(1, cont.frio, cont.morno, cont.quente);
             return (
               <div title="Temperatura das propostas — clique numa barra para filtrar" className="acn-temp-barras">
@@ -877,7 +877,7 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
               verValores={verValores}
               erroValores={erroValoresInstr}
               aoVoltar={() => setContratoAberto(null)} podeEditar={isAnalista} aoRelerInstrumento={relerInstrumentoAberto}
-              aoEditar={() => setFormInstrumento({ licitacao: licitacoes.find(l => l.id === contratoAberto.licitacao_id) || null, instrumento: contratoAberto })}
+              aoEditar={() => setFormInstrumento({ licitacao: licitacoes.find(l => l.id === contratoAberto.licitacao_id) || null!, instrumento: contratoAberto })}
               aoCadastrarOutro={() => { const l = licitacoes.find(x => x.id === contratoAberto.licitacao_id); if (l) setFormInstrumento({ licitacao: l }); }}
               aoAbrirLicitacao={() => { const l = licitacoes.find(x => x.id === contratoAberto.licitacao_id); if (l) setSelected(l); }}
             />

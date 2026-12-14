@@ -12,6 +12,7 @@
 import { lerTipos, chaveDoNome } from './TerceirosModelo';
 import { pedirServicos } from './TerceirosServicos';
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 
 /** Os nomes dos tipos de serviço marcados na OP, sem repetir, na ordem em que foram marcados. */
 export function tiposDaOp(op: Opl): string[] {
@@ -46,7 +47,7 @@ export type ResultadoDosServicos = { abertos: number; avisos: string[] };
  *  `ops`: as OPs gravadas, com `id` e `opl`; `modelo`: a OP de onde saem os tipos, o cliente, a descrição do "Outro" e o prazo.
  * Cada tipo vira UM pedido ao banco (um serviço por OP); tipo que falha não impede os outros.
  */
-export async function abrirServicosDaOp({ ops, modelo }: { ops: { id: string; opl?: string }[]; modelo: any }): Promise<ResultadoDosServicos> {
+export async function abrirServicosDaOp({ ops, modelo }: { ops: { id: string; opl?: string }[]; modelo: Opl }): Promise<ResultadoDosServicos> {
   const avisos: string[] = [];
   const nomes = tiposDaOp(modelo);
   const ids = (ops || []).map(o => o?.id).filter(Boolean);

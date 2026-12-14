@@ -44,7 +44,7 @@ export function combinaBusca(texto: unknown, busca: string | null | undefined): 
  * Passe as colunas …_norm para ignorar acento; com `cru` as palavras vão como
  * foram digitadas (colunas sem versão normalizada).
  */
-export function buscarPorPalavras(query: Livre, colunas: string[], busca: string | null | undefined, opcoes: { cru?: boolean } = {}): any {
+export function buscarPorPalavras<Q extends Livre>(query: Q, colunas: string[], busca: string | null | undefined, opcoes: { cru?: boolean } = {}): Q {
   const palavras = opcoes.cru
     ? String(busca || '').trim().split(/\s+/).filter(Boolean)
     : palavrasDaBusca(busca);

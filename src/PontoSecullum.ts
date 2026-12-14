@@ -174,7 +174,7 @@ export const HORAS_PARA_AVISAR_QUE_NAO_RODOU = 15;
 
 // ── Leitura da cópia (o banco filtra por pessoa; leitura recusada devolve `erro`, nunca "vazio") ──────────────────────────────────────────
 type Lido<T> = { erro: string | null; dados: T };
-const falha = (e: any) => explicarErroDoBanco(e) || String(e?.message || e || 'o banco não respondeu');
+const falha = (e: unknown) => explicarErroDoBanco(e) || String((e as Livre)?.message || e || 'o banco não respondeu');
 
 export async function lerPermissoes(): Promise<{ verTodos: boolean; ehRh: boolean; meuRhId: string | null; erro: string | null }> {
   const [a, b, c] = await Promise.all([supabase.rpc('ponto_pode_ver_todos'), supabase.rpc('pode_ver_rh'), supabase.rpc('ponto_meu_rh_id')]);

@@ -11,7 +11,7 @@ export function quemFez(currentUser: UsuarioLogado): { id: string | null; nome: 
   return { id: currentUser?.id || null, nome: String(currentUser?.nome || '') };
 }
 
-const mesmoTexto = (a: any, b: string) => !!normalizarBusca(a) && normalizarBusca(a) === normalizarBusca(b);
+const mesmoTexto = (a: unknown, b: string) => !!normalizarBusca(a as string) && normalizarBusca(a as string) === normalizarBusca(b);
 
 /**
  * A linha é da pessoa `currentUser`? O ID manda: se a linha traz `<colunaNome>_pessoa_id`, vale ele (renomear a pessoa não muda a resposta);

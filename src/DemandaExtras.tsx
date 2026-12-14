@@ -5,6 +5,7 @@ import Icone from './Icone';
 import { mdiAccountGroupOutline, mdiPuzzleOutline, mdiAccountOutline, mdiPencilOutline, mdiPlus } from '@mdi/js';
 import { ModalEditarParticipantes, notificarParticipantes, novosParticipantes } from './Participantes';
 import type { Livre } from './LivreTipos';
+import type { Participante } from './Participantes';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PEÇAS NOVAS DAS DEMANDAS — 08/10/2026 (pedidos do usuário, desenhos aprovados por ele)
@@ -31,7 +32,7 @@ export function MembrosResumo({ d }: Livre) {
 export function MembrosDaDemanda({ demanda, tabela = 'demandas_avulsas', contexto = 'demanda_avulsa', abaDestino, currentUser, podeEditar, onSaved }: Livre) {
   const [aberto, setAberto] = useState(false);
   const ms = membrosDe(demanda);
-  const salvar = async (lista: any[]) => {
+  const salvar = async (lista: Participante[]) => {
     const upd: Livre = { membros: lista };
     if (tabela === 'demandas_avulsas') upd.atualizado_em = new Date().toISOString();
     const { error } = await supabase.from(tabela).update(upd).eq('id', demanda.id);

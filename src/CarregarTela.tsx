@@ -13,8 +13,8 @@ import type { Livre } from './LivreTipos';
 import type { ReactNode } from 'react';
 
 /** Carrega a tela na primeira vez que ela é desenhada. `pegar` extrai a peça certa quando a tela não é a exportação padrão. */
-export function telaSobDemanda(importar: () => Promise<any>, pegar?: (modulo: Livre) => Livre) {
-  return lazy(() => importar().then(m => (pegar ? { default: pegar(m) } : m)));
+export function telaSobDemanda(importar: () => Promise<Livre>, pegar?: (modulo: Livre) => Livre) {
+  return lazy(() => importar().then(m => (pegar ? { default: pegar(m) } : m) as { default: React.ComponentType<Livre> }));
 }
 
 /** Enquanto o arquivo da tela vem, uma linha discreta (o menu e o cabeçalho já estão na tela). */

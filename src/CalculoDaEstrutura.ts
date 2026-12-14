@@ -119,7 +119,7 @@ export type DiferencaDeMaterial = { item_id: string | null; nome: string; codigo
 
 /** O que mudou entre o material calculado antes e depois: só os itens cuja quantidade é diferente. */
 export function diferencaDeMaterial(antes: Livre[], depois: Livre[]): DiferencaDeMaterial[] {
-  const mapa = new Map<string, any>();
+  const mapa = new Map<string, Omit<DiferencaDeMaterial, 'delta'>>();
   const somar = (lista: Livre[], campo: 'antes' | 'depois') => (lista || []).forEach(l => {
     const k = chaveComPai(l);
     const x = mapa.get(k) || { item_id: l.item_id || null, nome: l.nome, codigo: l.codigo || '', unidade: l.unidade || 'UN', antes: 0, depois: 0, ...(l.pai_item_id ? { pai_item_id: l.pai_item_id, pai_nome: l.pai_nome || '' } : {}) };

@@ -74,7 +74,7 @@ export async function pedirDocumentoAoVendedor({ op, usuario, setor }: { op: Opl
   }));
   const { error: erroMenc } = await supabase.from('mencoes').insert(linhas);
   if (erroMenc) return { ok: false, erro: `Não foi possível avisar o vendedor: ${erroMenc.message}` };
-  const r: any = { ok: true, avisados: alvos.map(a => a.nome) };
+  const r: { ok: boolean; erro?: string; avisados?: string[]; semHistorico?: string } = { ok: true, avisados: alvos.map(a => a.nome) };
   try {
     const { error } = await supabase.from('op_acompanhamentos').insert({
       referencia_id: op.opl, referencia_tipo: 'op', referencia_desc: `OP ${op.opl}`, setor: setor || usuario?.perfil || 'Logística', texto,

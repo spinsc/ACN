@@ -22,7 +22,7 @@ import type { Livre } from './LivreTipos';
 
 const linhaVazia = () => ({ tipo: 'suporte', descricao: '', origem: '' });
 // a lista de "item vendido de origem": item do cadastro vale pelo id; item digitado à mão (sem id) vale pelo nome
-const chaveVendido = (v: any) => (v?.item_id ? String(v.item_id) : `txt:${v?.nome}`);
+const chaveVendido = (v: Livre) => (v?.item_id ? String(v.item_id) : `txt:${v?.nome}`);
 
 /**
  * `ops`: a OP (ou as unidades do lote) a que o pedido se aplica. `itensSugeridos`: itens que o painel de estrutura apontou como "nunca
@@ -54,7 +54,7 @@ export default function ModalSolicitarDesenvolvimento({ ops, base = null, itensS
     try {
       const agora = new Date().toISOString();
       const resolver = (l: Livre) => {
-        const v = vendidos.find((x: unknown) => chaveVendido(x) === l.origem);
+        const v = vendidos.find((x: Livre) => chaveVendido(x) === l.origem);
         return { id: v?.item_id || null, nome: v?.nome || null };
       };
       const resumo = validas.map(l => `• ${rotuloDoTipo(l.tipo)}: ${String(l.descricao).trim()}${resolver(l).nome ? ` (de ${resolver(l).nome})` : ''}`).join('\n');

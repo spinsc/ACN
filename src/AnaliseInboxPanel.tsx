@@ -174,7 +174,7 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
 
           {/* Filtro */}
           <div className="acn-gav-filtros">
-            <Chips ativo={filtro} onChange={id => setFiltro(id as any)} rotulo="Situação das análises"
+            <Chips ativo={filtro} onChange={id => setFiltro(id as typeof filtro)} rotulo="Situação das análises"
               itens={[{ id: 'pendente', rotulo: 'Pendentes' }, { id: 'concluidas', rotulo: 'Concluídas' }, { id: 'tudo', rotulo: 'Todas' }]} />
             {setorOpcoes.length > 1 && (
               <select value={setorFiltro} onChange={e => setSetorFiltro(e.target.value)} className="acn-input acn-gav-sel">

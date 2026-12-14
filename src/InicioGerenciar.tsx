@@ -51,7 +51,7 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: Livre) {
   useEffect(() => () => { if (previa) URL.revokeObjectURL(previa); }, [previa]);
 
   const lista = useMemo(() => ordenarSlides(dados.lista), [dados.lista]);
-  const situacao = (s: unknown) => situacaoDoSlide(s, hoje);
+  const situacao = (s: Livre) => situacaoDoSlide(s, hoje);
   const contagem = (sit: string) => lista.filter(s => situacao(s) === sit).length;
   const visiveis = lista.filter(s => filtro === 'todos' || (filtro === 'no_ar' && situacao(s) === 'no_ar') || (filtro === 'agendado' && situacao(s) === 'agendado') || (filtro === 'outros' && ['rascunho', 'encerrado'].includes(situacao(s))));
 

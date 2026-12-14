@@ -14,6 +14,7 @@ import { carregarMovimentosCentros, normalizarMovimentos, reais } from './Centro
 import { lerFechamentos, fechamentoVigente, podeFecharMes, podeReabrirMes, nomeDoMes, mesDaCompra } from './CentroCustoFechamento';
 import { mdiLockOutline, mdiLockOpenVariantOutline } from '@mdi/js';
 import type { Livre } from './LivreTipos';
+import type { Fechamento } from './CentroCustoFechamento';
 
 const r2 = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
 const quando = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
@@ -22,7 +23,7 @@ export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: Li
   const agora = new Date();
   const anoAtual = agora.getFullYear(), mesAtual = agora.getMonth() + 1;
   const [ano, setAno] = useState(anoAtual);
-  const [lista, setLista] = useState<any[]>([]);
+  const [lista, setLista] = useState<Fechamento[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState<number | null>(null);
@@ -154,7 +155,7 @@ export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: Li
                       <tr key={f.id}>
                         <td className="acn-nowrap">{nomeDoMes({ ano: f.ano, mes: f.mes })}</td>
                         <td className="acn-texto-longo">{f.fechado_por_nome || '—'}<div className="acn-fraco">{quando(f.fechado_em)}</div></td>
-                        <td className="acn-texto-longo">{f.reaberto_por_nome || '—'}<div className="acn-fraco">{quando(f.reaberto_em)}</div></td>
+                        <td className="acn-texto-longo">{f.reaberto_por_nome || '—'}<div className="acn-fraco">{quando(f.reaberto_em!)}</div></td>
                         <td className="acn-texto-longo">{f.motivo_reabertura}</td>
                       </tr>
                     ))}

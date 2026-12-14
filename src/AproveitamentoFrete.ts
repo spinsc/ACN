@@ -1,4 +1,5 @@
 import type { Livre } from './LivreTipos';
+import type { FreteLog } from './LogisticaTipos';
 // ─────────────────────────────────────────────────────────────────────────────
 // APROVEITAMENTO DE FRETE
 // Acha envios que dá pra mandar juntos: mesma região, entrega no mesmo período.
@@ -44,7 +45,7 @@ function diasEntre(a: string, b: string): number {
 export type GrupoAproveitamento = {
   chave: string;
   regiao: string;
-  fretes: any[];
+  fretes: FreteLog[];
   dataMin: string;
   dataMax: string;
   pesoTotal: number;
@@ -57,11 +58,11 @@ export type GrupoAproveitamento = {
  * Fretes sem data prevista ficam de fora: sem data não dá pra afirmar que é o
  * mesmo período, e sugerir junção errada custa mais caro que não sugerir.
  */
-export function acharAproveitamentos(fretes: Livre[], janelaDias = 7): GrupoAproveitamento[] {
+export function acharAproveitamentos(fretes: FreteLog[], janelaDias = 7): GrupoAproveitamento[] {
   const candidatos = (fretes || []).filter(f =>
     f && f.status === 'Cotação' && f.data_prevista && regiaoDe(f) && !f.grupo_envio_id);
 
-  const porRegiao = new Map<string, Livre[]>();
+  const porRegiao = new Map<string, FreteLog[]>();
   for (const f of candidatos) {
     const r = regiaoDe(f)!;
     if (!porRegiao.has(r)) porRegiao.set(r, []);
@@ -72,8 +73,8 @@ export function acharAproveitamentos(fretes: Livre[], janelaDias = 7): GrupoApro
   for (const [regiao, lista] of porRegiao) {
     if (lista.length < 2) continue;
     // ordena por data e vai formando blocos enquanto couberem na janela
-    const ord = [...lista].sort((a, b) => a.data_prevista.localeCompare(b.data_prevista));
-    let bloco: Livre[] = [ord[0]];
+    const ord = [...lista].sort((a, b) => a.data_prevista!.localeCompare(b.data_prevista!));
+    let bloco: FreteLog[] = [ord[0]];
     const fecharBloco = () => {
       if (bloco.length < 2) return;
       const datas = bloco.map(f => f.data_prevista).sort();
@@ -81,14 +82,14 @@ export function acharAproveitamentos(fretes: Livre[], janelaDias = 7): GrupoApro
         chave: `${regiao}|${datas[0]}`,
         regiao: rotuloRegiao(bloco[0]),
         fretes: [...bloco],
-        dataMin: datas[0],
-        dataMax: datas[datas.length - 1],
+        dataMin: datas[0]!,
+        dataMax: datas[datas.length - 1]!,
         pesoTotal:    bloco.reduce((s, f) => s + (Number(f.peso_total) || 0), 0),
         volumesTotal: bloco.reduce((s, f) => s + (Number(f.quantidade_volumes) || 0), 0),
       });
     };
     for (let i = 1; i < ord.length; i++) {
-      if (diasEntre(ord[i].data_prevista, bloco[0].data_prevista) <= janelaDias) bloco.push(ord[i]);
+      if (diasEntre(ord[i].data_prevista!, bloco[0].data_prevista!) <= janelaDias) bloco.push(ord[i]);
       else { fecharBloco(); bloco = [ord[i]]; }
     }
     fecharBloco();

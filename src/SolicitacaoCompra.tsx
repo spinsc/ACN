@@ -28,7 +28,7 @@ import { Botao, Faixa } from './Interface';
 import { mdiAutoFix } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 
-export const solicitacaoCompraVazia = (inicial: any = {}) => ({
+export const solicitacaoCompraVazia = (inicial: Livre = {}): Livre => ({
   titulo: '', descricao: '', itens: [itemVazio()], prioridade: 'Média', prazo: '',
   centroCustoId: null as string | null, vinculo: null, fornecedor: '', linkUrl: '',
   comprador: '', anexos: [] as File[], observacoes: '',
@@ -50,7 +50,7 @@ export function validarSolicitacaoCompra(v: Livre, centroObrigatorio = false): s
 const PRIORIDADES = ['Alta', 'Média', 'Baixa'];
 
 /** Os campos da solicitação, iguais em qualquer lugar. Controlado: `valor` e `onChange` vêm de quem usa. */
-export function CamposSolicitacaoCompra({ valor, onChange, acaoItens = null }: { valor: Livre; onChange: (v: unknown) => void; acaoItens?: React.ReactNode }) {
+export function CamposSolicitacaoCompra({ valor, onChange, acaoItens = null }: { valor: Livre; onChange: (v: Livre) => void; acaoItens?: React.ReactNode }) {
   const set = (k: string, v: unknown) => onChange({ ...valor, [k]: v });
   const centroObrigatorio = useCentroObrigatorio();
   return (

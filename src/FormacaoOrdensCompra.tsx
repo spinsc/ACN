@@ -112,7 +112,7 @@ export function OrdensDeCompraDaFormacao({ cotacaoId, currentUser }: Livre) {
 
 // ─── NO COMPRAS: a(s) formação(ões) ligada(s) a este pedido (resumo da requisição e Mesa de Cotações) ─
 export function FormacoesDoPedidoDeCompra({ pedidoId }: Livre) {
-  const [formacoes, setFormacoes] = useState<unknown[]>([]);
+  const [formacoes, setFormacoes] = useState<Livre[]>([]);
   const [erro, setErro] = useState('');
   useEffect(() => {
     let vivo = true;
@@ -137,7 +137,7 @@ export function FormacoesDoPedidoDeCompra({ pedidoId }: Livre) {
     <div className="acn-ficha-linha acn-cmp-ficha" data-teste="formacao-do-pedido">
       <span>Formação de preço</span>
       <span>{erro ? <span className="acn-txt-erro">não foi possível ler ({erro})</span>
-        : formacoes.map(({ raiz, cot }: any) => <div key={raiz}>{cot.nome || 'Formação sem nome'} · v{cot.versao || 1}{cot.orgao_cliente ? ' · ' + cot.orgao_cliente : ''}</div>)}</span>
+        : formacoes.map(({ raiz, cot }: Livre) => <div key={raiz}>{cot.nome || 'Formação sem nome'} · v{cot.versao || 1}{cot.orgao_cliente ? ' · ' + cot.orgao_cliente : ''}</div>)}</span>
     </div>
   );
 }

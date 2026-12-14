@@ -360,7 +360,7 @@ export function DossieLote({ base, onVoltar = null, semTitulo = false }: { base?
             <thead><tr><th>Unid.</th>{r.fluxos.misto && <th>Fluxo</th>}<th>Modelo</th><th>Chassi</th><th>Placa</th><th>Situação</th><th>Onde está</th><th>Há</th><th>Pend.</th></tr></thead>
             <tbody>{r.unidades.map((u) => (
               <tr key={u.id}>
-                <td><LinkOpl opl={u.opl} currentUser={usuario} /></td>{r.fluxos.misto && <td>{u.fluxo}</td>}<td>{u.modelo || '—'}</td>
+                <td><LinkOpl opl={u.opl as unknown as Opl} currentUser={usuario} /></td>{r.fluxos.misto && <td>{u.fluxo}</td>}<td>{u.modelo || '—'}</td>
                 {r.fluxos.misto && u.envio
                   ? <td colSpan={2}><span className="acn-dlote-mudo">envio: sem chassi nem placa</span></td>
                   : <><td>{u.chassi || '—'}</td><td>{u.placa || '—'}</td></>}

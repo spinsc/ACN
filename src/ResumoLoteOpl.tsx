@@ -19,16 +19,16 @@ const dia = (d: string) => !d ? '' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? Str
 const vazio = (v: unknown) => v == null || String(v).trim() === '' || String(v).trim() === '—';
 
 /** Assinatura dos itens vendidos de uma unidade: dois carros com a mesma assinatura têm exatamente os mesmos itens (nome, código e quantidade). */
-export const assinaturaDeItens = (o: any): string => JSON.stringify(
+export const assinaturaDeItens = (o: Livre): string => JSON.stringify(
   (Array.isArray(o?.itens_vendidos) ? o.itens_vendidos : [])
     .map((i: Livre) => [String(i.produto_codigo || i.item_id || '').trim(), String(i.nome || '').trim().toLowerCase(), Number(i.quantidade) || 0])
     .sort((a: Livre, b: Livre) => String(a[0] + a[1]).localeCompare(String(b[0] + b[1]))));
 
 /** Todas as unidades têm os mesmos itens vendidos? (usado também pelo Engenharia/PCP para tratar o lote como uma coisa só) */
-export const lotePedidoIgual = (irmaos: unknown[]): boolean => {
+export const lotePedidoIgual = (irmaos: Livre[]): boolean => {
   if (!irmaos?.length) return false;
   const a = assinaturaDeItens(irmaos[0]);
-  return irmaos.every(o => assinaturaDeItens(o) === a);
+  return irmaos.every((o: Livre) => assinaturaDeItens(o) === a);
 };
 
 export default function ResumoLoteOpl({ base, irmaos: irmaosDaTela, onClose, onCompra, onLiberarFiscal, onAbrirUnidade, desde, currentUser }: Livre) {

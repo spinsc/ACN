@@ -352,11 +352,11 @@ export function hojeISO(): string {
 // (data de entrada, previsão de entrega, prazos, aceite...) usa esta função e nunca `new Date(texto)`.
 // Data COM hora (coluna timestamptz, ex.: "2026-09-30T02:00:00+00:00") passa pelo `new Date`, que converte certo para o
 // fuso de quem usa — por isso dá para usar a função também onde a mesma célula mistura as duas (ex.: vínculos da OP).
-export function diaBR(d: any): string {
+export function diaBR(d: unknown): string {
   if (d == null || d === '') return '—';
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d).trim());
   if (m) return `${m[3]}/${m[2]}/${m[1]}`;
-  const dt = new Date(d);
+  const dt = new Date(d as string);
   return isNaN(dt.getTime()) ? '—' : dt.toLocaleDateString('pt-BR');
 }
 

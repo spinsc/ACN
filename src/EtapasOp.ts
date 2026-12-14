@@ -197,7 +197,7 @@ export function desdeQuandoDaLista(op: Opl, dataDoEvento?: string | null) {
  * quando alguma unidade está em retrabalho/devolvida.
  * `ops` traz, por OP, o número, o status e o "desde quando" (desdeQuandoDaLista).
  */
-export function resumoDasOps(ops: Array<{ opl: string; status_geral: string; desde: any; tipo_projeto?: string | null; fluxo_entrega?: string | null; itens_vendidos?: unknown; envio_partes?: unknown }>) {
+export function resumoDasOps(ops: Array<{ opl: string; status_geral: string; desde: ReturnType<typeof desdeQuandoDaLista> | null | undefined; tipo_projeto?: string | null; fluxo_entrega?: string | null; itens_vendidos?: unknown; envio_partes?: unknown }>) {
   if (!ops || !ops.length) return null;
   const encerrada = (o: Livre) => o.status_geral === 'Cancelado' || !!etapaDaOp(o.status_geral, o).concluida;
   const abertas = ops.filter(o => !encerrada(o));
@@ -217,9 +217,9 @@ export function resumoDasOps(ops: Array<{ opl: string; status_geral: string; des
   const setores = Array.from(new Set(abertas.map(o => { const e = etapaDaOp(o.status_geral, o); return e.setor || e.label; })));
   const setor = setores.length === 1 ? setores[0] : `${setores.length} setores`;
   const maisParada = abertas.filter(o => o.desde)
-    .sort((a, b) => new Date(a.desde.data).getTime() - new Date(b.desde.data).getTime())[0];
-  const dias = maisParada ? diasDesde(maisParada.desde.data) : null;
-  const texto = dias == null ? setor : `${setor} · ${maisParada.desde.fonte === 'marco' ? '≈ ' : ''}${textoDias(dias)}`;
+    .sort((a, b) => new Date(a.desde!.data).getTime() - new Date(b.desde!.data).getTime())[0];
+  const dias = maisParada ? diasDesde(maisParada.desde!.data) : null;
+  const texto = dias == null ? setor : `${setor} · ${maisParada.desde!.fonte === 'marco' ? '≈ ' : ''}${textoDias(dias)}`;
   const familia = (abertas.some(o => etapaDaOp(o.status_geral, o).retrabalho) ? 'atencao' : 'info') as 'atencao' | 'info';
   const rodape = ops.length > 1 ? '\n(o número do selo é o da unidade há mais tempo na etapa)' : '';
   return { texto, familia, titulo: `${dica}${rodape}\nClique para abrir ${ops.length > 1 ? 'a primeira unidade' : 'a OP'}.` };

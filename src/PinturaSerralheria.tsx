@@ -45,13 +45,13 @@ export const pinturaJaPedida = (d: Livre) => !!(d?.pintura_pedido_id || d?.pintu
 
 /** Campos de pintura no formulário da demanda (só aparece para Serralheria) */
 // 12e51 (09/10/2026): só aparência — a cor laranja da pintura mora no design.css (--acn-pin-cor), com tom mais claro no tema escuro
-export function PinturaCampos({ valor, onChange, somenteLeitura = false }: { valor?: Livre; onChange?: any; somenteLeitura?: boolean }) {
+export function PinturaCampos({ valor, onChange, somenteLeitura = false }: { valor?: Livre; onChange?: (valor: Livre) => void; somenteLeitura?: boolean }) {
   const tem = !!valor?.pintura;
   return (
     <div className="acn-pin">
       <label className={'acn-pin-marca' + (somenteLeitura ? ' leitura' : '')}>
         <input type="checkbox" checked={tem} disabled={somenteLeitura}
-          onChange={e => onChange({ pintura: e.target.checked, pintura_tipo: e.target.checked ? (valor?.pintura_tipo || '') : '' })} />
+          onChange={e => onChange!({ pintura: e.target.checked, pintura_tipo: e.target.checked ? (valor?.pintura_tipo || '') : '' })} />
         <span><Icone path={mdiPalette} size={14} />Esta peça vai precisar de pintura</span>
       </label>
       {tem && (
@@ -60,7 +60,7 @@ export function PinturaCampos({ valor, onChange, somenteLeitura = false }: { val
             Tipo da pintura — quem cuida do serviço de pintura vai ler isto
           </div>
           <textarea rows={2} className="acn-input acn-pin-texto" disabled={somenteLeitura} value={valor?.pintura_tipo || ''}
-            onChange={e => onChange({ pintura: true, pintura_tipo: e.target.value })}
+            onChange={e => onChange!({ pintura: true, pintura_tipo: e.target.value })}
             placeholder="ex.: pintura eletrostática preta; precisa de jato de areia antes" />
           <div className="acn-pin-ajuda">
             Quando a Serralheria concluir esta demanda, nasce sozinho um serviço de pintura em Serviços de terceiros (a Adaptação confere o tipo e escolhe o prestador).

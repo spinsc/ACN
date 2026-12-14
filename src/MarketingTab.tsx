@@ -115,7 +115,7 @@ function LinhaPedido({ p, fmtDtHr, atualizarStatusPedido, naoLido, marcarLidoLoc
 }
 
 // Card de uma OPL com intervenções
-function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervencao }: { opl?: any; currentUser: UsuarioLogado; intervencoes: Livre; leituraFalhou?: unknown; onAddIntervencao: (silent?: boolean) => Promise<void> }) {
+function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervencao }: { opl: Opl; currentUser: UsuarioLogado; intervencoes: Livre; leituraFalhou?: unknown; onAddIntervencao: (silent?: boolean) => Promise<void> }) {
   const [expanded, setExpanded] = useState(false);
   const [novaObs, setNovaObs] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -223,7 +223,7 @@ function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervenc
 }
 
 export default function MarketingTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [opls, setOpls] = useState<Livre[]>([]);
+  const [opls, setOpls] = useState<Opl[]>([]);
   const [intervencoes, setIntervencoes] = useState<Livre[]>([]);
   const [pedidos, setPedidos] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(false);

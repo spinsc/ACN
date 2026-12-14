@@ -2158,7 +2158,7 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
         ['nome_norm', 'codigo_norm'], termo.replace(/[,()]/g, ' ')).limit(8);   // "fio 2,5" vira as palavras "fio", "2" e "5" (o utilitário descartaria a vírgula e juntaria "25")
       if (!vale) return;
       if (error) { setErroBusca(error.message); setAchados([]); setBuscou(false); return; }
-      setErroBusca(''); setAchados(data || []); setBuscou(true);
+      setErroBusca(''); setAchados((data || []) as ItemCadastro[]); setBuscou(true);
     }, 350);
     return () => { vale = false; clearTimeout(t); };
   }, [procurarNovo]);

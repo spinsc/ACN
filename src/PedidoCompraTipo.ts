@@ -11,7 +11,7 @@ type LinhaDoPedido = Database['public']['Tables']['pcp_pedidos_compra']['Row'];
 
 export interface PedidoCompra extends LinhaDoPedido {
   // as duas colunas jsonb são listas que a tela lê item a item: com o tipo `Json` cada uso pediria um cast
-  itens: any;
+  itens: any;   // any-ok: lista montada pelas telas (jsonb do pedido), lida campo a campo; tipar aqui obriga a converter em todo lugar que a usa
   vencedoras: Livre | null;
   // any-ok: chave aberta de propósito, as telas leem colunas por nome
   [campo: string]: any;

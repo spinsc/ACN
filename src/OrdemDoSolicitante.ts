@@ -28,7 +28,7 @@ export function tituloDaOrdem(item: Livre): string {
 export const temOrdemParaImprimir = (item: Livre) => item?.tipo === 'compra' || item?.tipo === 'demanda';
 
 /** O HTML do papel (separado da janela para poder ser conferido sem abrir nada). */
-export function htmlDaOrdem(item: any, solicitante = '', agora: Date = new Date()): string {
+export function htmlDaOrdem(item: Livre, solicitante = '', agora: Date = new Date()): string {
   const b = item?.bruto || {};
   const titulo = tituloDaOrdem(item);
   const itens = (Array.isArray(b.itens) ? b.itens : []).filter((x: Livre) => String(x?.nome || '').trim());
@@ -79,7 +79,7 @@ export function htmlDaOrdem(item: any, solicitante = '', agora: Date = new Date(
 }
 
 /** Abre a janela de impressão. Devolve false quando o navegador bloqueou a janela (o chamador avisa). */
-export function imprimirOrdemDoSolicitante(item: unknown, solicitante = ''): boolean {
+export function imprimirOrdemDoSolicitante(item: Livre, solicitante = ''): boolean {
   const w = window.open('', '_blank', 'width=820,height=700');
   if (!w) return false;
   w.document.write(htmlDaOrdem(item, solicitante));

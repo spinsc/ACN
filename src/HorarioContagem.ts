@@ -98,7 +98,7 @@ function fimDaTarefa(t: Livre, agora: number) {
 }
 
 /** Trechos em que a tarefa ficou rodando e em que ficou pausada, pelo que foi registrado */
-export function trechosDaTarefa(t: any, agora: number) {
+export function trechosDaTarefa(t: Livre, agora: number) {
   const vazio = { rodando: [] as Intervalo[], pausada: [] as Intervalo[] };
   if (!t?.data_inicio) return vazio;
   const ini = new Date(t.data_inicio).getTime();
@@ -156,7 +156,7 @@ export function segundosPorDia(intervalos: Intervalo[]) {
 }
 
 /** Segundos contados de uma tarefa (cronômetro da lista e total gravado na conclusão) */
-export function segundosContados(t: unknown, agora: number, feriados: Set<string>, extras: Intervalo[]) {
+export function segundosContados(t: Livre, agora: number, feriados: Set<string>, extras: Intervalo[]) {
   const { contados } = aplicarHorario(trechosDaTarefa(t, agora).rodando, feriados, extras);
   return Math.round(somaMs(contados) / 1000);
 }

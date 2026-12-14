@@ -127,7 +127,7 @@ export default function InicioTab({ currentUser, podeAbrir, irPara, contagens = 
   const [enderecos, setEnderecos] = useState<Record<string, string>>({});
   const [datas, setDatas] = useState<Livre>({ lista: [], erro: '' });
   const [aniv, setAniv] = useState<Livre>({ lista: [], erro: '', carregando: true });
-  const [cobertura, setCobertura] = useState<any>(null);   // quantas pessoas ativas têm a data de nascimento (só quem edita a lê: o aviso é para o RH)
+  const [cobertura, setCobertura] = useState<{ ativos: number; com_nascimento: number } | null | undefined>(null);   // quantas pessoas ativas têm a data de nascimento (só quem edita a lê: o aviso é para o RH)
   const [clima, setClima] = useState<Livre>({ carregando: true });
   const [gerenciando, setGerenciando] = useState(false);
 

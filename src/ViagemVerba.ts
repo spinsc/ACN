@@ -18,7 +18,7 @@ export type SituacaoDaVerba = 'sem_verba' | 'a_liberar' | 'mudou' | 'liberada';
 const centavos = (n: unknown) => Math.round((Number(n) || 0) * 100);
 const fmt = (n: unknown) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export function situacaoDaVerba(v: any): SituacaoDaVerba {
+export function situacaoDaVerba(v: Livre): SituacaoDaVerba {
   if (!(Number(v?.verba_total) > 0)) return 'sem_verba';
   if (v?.verba_liberada_em) return centavos(v.verba_liberada_valor) === centavos(v.verba_total) ? 'liberada' : 'mudou';
   if (['andamento', 'finalizada'].includes(String(v?.status))) return 'liberada';   // lançada antes de a liberação existir
@@ -26,7 +26,7 @@ export function situacaoDaVerba(v: any): SituacaoDaVerba {
 }
 
 /** O que a trava de saída diz que falta da parte do Financeiro; vazio = a verba está liberada. */
-export function faltaDaVerba(v: unknown): string {
+export function faltaDaVerba(v: Livre): string {
   const s = situacaoDaVerba(v);
   if (s === 'sem_verba') return 'a verba total (Financeiro)';
   if (s === 'a_liberar') return 'a liberação da verba (Financeiro)';

@@ -7,6 +7,7 @@
 // Não recarrega sozinho: a pessoa pode estar no meio de um formulário e perderia o que digitou.
 // ─────────────────────────────────────────────────────────────────────────────
 import { confirmar } from './Feedback';
+import type { Livre } from './LivreTipos';
 
 let perguntando = false;
 const ehFalhaDeArquivoNovo = (m: unknown) =>
@@ -31,8 +32,8 @@ export function iniciarAvisoDeVersaoNova() {
 }
 
 /** Para quem já captura o erro (try/catch) e mostra a própria mensagem: reconhece a falha de arquivo novo e oferece atualizar. Devolve true se era esse erro. */
-export function tratarFalhaDeArquivoNovo(erro: any): boolean {
-  if (!ehFalhaDeArquivoNovo(erro?.message || erro)) return false;
+export function tratarFalhaDeArquivoNovo(erro: unknown): boolean {
+  if (!ehFalhaDeArquivoNovo((erro as Livre)?.message || erro)) return false;
   oferecerAtualizar();
   return true;
 }

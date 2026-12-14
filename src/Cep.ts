@@ -1,3 +1,4 @@
+import type { Livre } from './LivreTipos';
 // ─────────────────────────────────────────────────────────────────────────────
 // CEP — formato, consulta e o que ele consegue preencher (cidade e UF)
 //
@@ -40,14 +41,14 @@ export function cepComFormatoValido(v: unknown): boolean {
 // Só guarda resposta definitiva: se o serviço estava fora, a próxima tentativa consulta de novo.
 const guardado = new Map<string, ResultadoCep>();
 
-async function pedir(url: string): Promise<{ status: number; json: any } | null> {
+async function pedir(url: string): Promise<{ status: number; json: Livre } | null> {
   const controle = new AbortController();
   const relogio = setTimeout(() => controle.abort(), 6000);
   try {
     const r = await fetch(url, { signal: controle.signal });
     let json: unknown = null;
     try { json = await r.json(); } catch { /* corpo que não é JSON conta como sem resposta útil */ }
-    return { status: r.status, json };
+    return { status: r.status, json: json as Livre };
   } catch {
     return null;
   } finally {

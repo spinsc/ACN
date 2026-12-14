@@ -1,4 +1,5 @@
 import type { Opl } from './OpTipo';
+import type { Livre } from './LivreTipos';
 // ─────────────────────────────────────────────────────────────────────────────
 // OS TEXTOS DA OP (descrição e observações) — 22/10/2026
 //
@@ -18,7 +19,7 @@ const limpo = (v: unknown) => String(v ?? '').trim();
 export type TextoDaOp = { campo: string; rotulo: string; atencao: boolean; grupos: { texto: string; unidades: string[]; todas: boolean }[] };
 
 /** Os textos preenchidos de uma lista de OPs. `rotuloDaUnidade` devolve como chamar cada unidade (ex.: "/01"); numa OP só, o texto vem num grupo só. */
-export function textosDasOps(ops: any[], rotuloDaUnidade: (op: Opl) => string = (o) => String(o?.opl || '')): TextoDaOp[] {
+export function textosDasOps(ops: Opl[], rotuloDaUnidade: (op: Opl) => string = (o) => String(o?.opl || '')): TextoDaOp[] {
   const lista = Array.isArray(ops) ? ops.filter(Boolean) : [];
   const saida: TextoDaOp[] = [];
   for (const c of CAMPOS_TEXTO_OP) {

@@ -12,7 +12,7 @@ import React, { useEffect, useState, lazy, Suspense } from 'react';
 import { bancoTerceiros as supabase } from './banco';
 import { Botao, Selo, Faixa } from './Interface';
 import { explicarErroDoBanco } from './ErroDoBanco';
-import { rotuloDaSituacao, colunaDoServico, veValores } from './TerceirosFluxo';
+import { rotuloDaSituacao, colunaDoServico, veValores, type ServicoDeTerceiro } from './TerceirosFluxo';
 import { textoDoDia } from './TerceirosPecas';
 import { lerTipos, lerPrestadores } from './TerceirosModelo';
 import { usuarioAtual } from './ComprasLigadas';
@@ -51,7 +51,7 @@ export async function lerServicosLigados(ligacaoTipo: string, ligacaoId: unknown
  * O quadro. `podePedir` esconde só o botão (a lista fica sempre); `aoAbrir` é chamado quando a pessoa vai para o serviço (a tela de cima fecha a janela, se for uma janela).
  */
 export function QuadroServicosLigados({ ligacaoTipo, ligacaoId, descricao, currentUser = null, podePedir = true, aoAbrir = null, titulo = 'Serviços de terceiros', exigeServico = false }: Livre) {
-  const [estado, setEstado] = useState<Livre>({ carregando: true, lista: [], tipos: new Map(), prestadores: new Map(), erro: '' });
+  const [estado, setEstado] = useState<Awaited<ReturnType<typeof lerServicosLigados>> & { carregando: boolean }>({ carregando: true, lista: [], tipos: new Map(), prestadores: new Map(), erro: '' });
   const [tick, setTick] = useState(0);
   const [pedindo, setPedindo] = useState(false);
   const [aviso, setAviso] = useState('');
@@ -61,7 +61,7 @@ export function QuadroServicosLigados({ ligacaoTipo, ligacaoId, descricao, curre
 
   useEffect(() => {
     let vivo = true;
-    setEstado((e: Livre) => ({ ...e, carregando: true }));
+    setEstado(e => ({ ...e, carregando: true }));
     lerServicosLigados(ligacaoTipo, ligacaoId).then(r => { if (vivo) setEstado({ carregando: false, ...r }); });
     return () => { vivo = false; };
   }, [ligacaoTipo, ligacaoId, tick]);
@@ -94,8 +94,8 @@ export function QuadroServicosLigados({ ligacaoTipo, ligacaoId, descricao, curre
         <div className="acn-rolagem">
           <table className="acn-tabela acn-compacta">
             <thead><tr><th>Serviço</th><th>O que foi pedido</th><th>Situação</th>{verValor && <th className="acn-dir">Valor</th>}<th></th></tr></thead>
-            <tbody>{estado.lista.map((s: any) => {
-              const col = colunaDoServico(s);
+            <tbody>{estado.lista.map(s => {
+              const col = colunaDoServico(s as ServicoDeTerceiro);
               const prestador = s.prestador_id ? (estado.prestadores.get(s.prestador_id) || '—') : '';
               const valor = s.status === 'realizado' ? (s.valor_final ?? s.valor_combinado) : s.valor_combinado;
               return (

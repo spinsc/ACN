@@ -34,7 +34,7 @@ export function totaisDasCaixas(caixas: Caixa[]): { peso_total: string; volumes:
 }
 
 /** O formulário com os campos de total e de medida já preenchidos a partir das caixas — é o que o resto da gravação lê. */
-export const formComTotais = (f: any) => ({ ...f, ...totaisDasCaixas(caixasDoForm(f)) });
+export const formComTotais = <T extends Livre>(f: T) => ({ ...f, ...totaisDasCaixas(caixasDoForm(f)) });
 
 /** Mensagem do que falta (vazia se está tudo certo). Cada volume pede o peso e as três medidas: é com elas que a Logística cota o frete. */
 export function validarCaixas(caixas: Caixa[]): string {

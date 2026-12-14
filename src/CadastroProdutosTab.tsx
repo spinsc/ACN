@@ -14,6 +14,7 @@ import { custoComImpostos, precoUnitario } from './FormacaoCalculo';
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.cadastros';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const CATEGORIAS_DEFAULT = [
@@ -658,7 +659,7 @@ function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: Li
           && !await confirmar(`Este kit tem ${idsAntigos.length} item(ns) na estrutura e a lista está vazia.\n\nSalvar assim APAGA a estrutura inteira. Confirmar?`)) return;
     }
 
-    const payload: any = {
+    const payload: Database['public']['Tables']['cadastro_produtos']['Insert'] = {
       codigo:        form.codigo?.trim() || null,
       nome:          form.nome.trim(),
       descricao:     form.descricao?.trim() || null,

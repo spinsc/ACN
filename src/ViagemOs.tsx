@@ -42,7 +42,7 @@ export function juntarLigacoesAutomaticas(vinculos: Livre[], automaticas: Livre[
 }
 
 /** Os veículos a atender, para a folha da equipe: um por equipamento de cada OS e um por OP da viagem. Chassi e placa que o cadastro não tem ficam vazios (a folha deixa a linha para escrever à mão). */
-export async function lerVeiculosDaViagem(v: any): Promise<{ lista: Livre[]; erro: string }> {
+export async function lerVeiculosDaViagem(v: Livre): Promise<{ lista: Livre[]; erro: string }> {
   const lista: Livre[] = [];
   const os = await lerOsDaViagem(v);
   if (os.erro) return { lista: [], erro: os.erro };

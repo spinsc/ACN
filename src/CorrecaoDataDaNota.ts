@@ -14,6 +14,7 @@ import { resolverDataDaNota, diaLocal, dataBR, mesPorExtenso } from './DataDaNot
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
+import type { DataDaNota } from './DataDaNota';
 
 const limpo = (v: unknown) => String(v ?? '').trim();
 
@@ -54,7 +55,7 @@ export const descricaoDasNotas = (o: Livre): string => [limpo(o?.numero_nf) && `
 
 export type PlanoDaCorrecao = {
   erro?: string;
-  nova?: any;                    // a data resolvida (DataDaNota.ts)
+  nova?: DataDaNota;                    // a data resolvida (DataDaNota.ts)
   instante?: string;             // o que vai para `data_emissao_nf`
   aplicar: Livre[];                // as OPs que mudam
   iguais: Livre[];                 // as que já estão nesse dia (nada a fazer)

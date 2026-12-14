@@ -84,7 +84,7 @@ export async function excluirFormacao(p: { id: string; escopo: Escopo; motivo: s
 }
 
 /** As formações excluídas, só para Admin e gerentes (o banco confere). Leitura recusada devolve `erro`. */
-export async function lerFormacoesExcluidas(): Promise<{ lista: unknown[]; erro?: string }> {
+export async function lerFormacoesExcluidas(): Promise<{ lista: Livre[]; erro?: string }> {
   const { data, error } = await supabase.rpc('formacoes_excluidas');
   if (error) return { lista: [], erro: explicarErroDoBanco(error) };
   return { lista: data || [] };

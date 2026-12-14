@@ -87,7 +87,7 @@ export async function lerOutrasUnidadesDoLote(op: Livre): Promise<{ lista: Livre
  * `somenteFluxo` (fluxo misto, 27/10/2026): num lote com fluxos diferentes (parte adaptada, parte enviada), o que depende de COMO a unidade é entregue — o fluxo, o frete, o destino e a mão de obra —
  *   só vai para as unidades do mesmo fluxo. Por padrão é o fluxo da unidade aberta (`op`); a tela do lote, que não tem unidade aberta, escolhe (ou deixa `null`: aí esses campos não vão para ninguém).
  */
-export async function aplicarNoLote({ op, mudados, usuario, ehGerente, origem, somenteFluxo }: { op: Livre; mudados: Record<string, any>; usuario: UsuarioLogado; ehGerente: boolean; origem: string; somenteFluxo?: string | null }): Promise<ResultadoLote> {
+export async function aplicarNoLote({ op, mudados, usuario, ehGerente, origem, somenteFluxo }: { op: Livre; mudados: Livre; usuario: UsuarioLogado; ehGerente: boolean; origem: string; somenteFluxo?: string | null }): Promise<ResultadoLote> {
   const r: ResultadoLote = { atualizadas: [], iguais: 0, puladas: [], falhas: [], semHistorico: [], deOutroFluxo: [] };
   const campos = camposDoLote(mudados);
   if (!campos.length) return r;

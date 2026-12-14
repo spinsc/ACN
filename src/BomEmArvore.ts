@@ -24,7 +24,7 @@ export type GrupoDaArvore = {
 export const chaveDaLinhaBom = (l: Livre) => `${l?.pai_item_id || ''}|${l?.item_id || `txt:${l?.nome}`}`;
 
 /** Agrupa as linhas da BOM em árvore, sem mexer na lista: devolve os grupos na ordem em que aparecem, cada um com o índice do pai (se houver) e os índices dos filhos. */
-export function agruparEmArvore(linhas: any[]): GrupoDaArvore[] {
+export function agruparEmArvore(linhas: Livre[]): GrupoDaArvore[] {
   const lista = linhas || [];
   const grupos: GrupoDaArvore[] = [];
   const porPai = new Map<string, GrupoDaArvore>();   // pai_item_id → grupo
@@ -48,7 +48,7 @@ export function agruparEmArvore(linhas: any[]): GrupoDaArvore[] {
 }
 
 /** A lista na ordem de leitura da árvore: pai, filhos, pai, filhos… Cada item diz se é filho e de quem. Serve a quem só precisa percorrer (impressão). */
-export function linhasEmOrdemDeArvore(linhas: unknown[]): { idx: number; filha: boolean; paiNome: string }[] {
+export function linhasEmOrdemDeArvore(linhas: Livre[]): { idx: number; filha: boolean; paiNome: string }[] {
   const saida: { idx: number; filha: boolean; paiNome: string }[] = [];
   for (const g of agruparEmArvore(linhas)) {
     if (g.idx !== null) saida.push({ idx: g.idx, filha: false, paiNome: '' });

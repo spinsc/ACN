@@ -261,7 +261,7 @@ const CHAVES_MARKUP = Object.values(SLUG_TIPO_NEGOCIO).flatMap(s => [`markup_reg
 
 export function PainelMarkupCfg() {
   const leitura = useConfiguracoes(CHAVES_MARKUP);
-  const [cfg, setCfg] = useState<Record<string, any>>({});
+  const [cfg, setCfg] = useState<Livre>({});
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
