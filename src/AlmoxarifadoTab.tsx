@@ -8,7 +8,8 @@ import { OplMovimentadas, DemandaFooter, DemandasSetorWidget, OplDetalheModal, L
 import { LinkLote } from './OpLote';
 import { exigeEnderecoCompleto, enderecoQueFalta, enderecoEmLinha, CAMPOS_ENDERECO } from './EnderecoEntrega';
 import { soEnvio, fluxoLabel, fluxoEfetivo, UFS, STATUS_EMBALAGEM, TIPO_VENDA_ENVIO, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, statusDeLiberacaoComercial } from './FluxoEntrega';
-import { ehFluxoDeAdaptacao, partesDaAdaptacao, estaNaFilaDe, aguardaOutroSetor, ehVendaComposta, linhasDoSetor, outroSetor, parteConcluida, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_ALMOXARIFADO, SETOR_TELECOM, STATUS_DE_SEPARACAO } from './SeparacaoEnvio';
+import { ehFluxoDeAdaptacao, partesDaAdaptacao, estaNaFilaDe, aguardaOutroSetor, ehVendaComposta, linhasDoSetor, outroSetor, parteConcluida, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_ALMOXARIFADO, SETOR_TELECOM, STATUS_DE_SEPARACAO, setoresDaSeparacao } from './SeparacaoEnvio';
+import { foiAvisado, foraDaFilaDoKit, etapaAoFecharOKit, MARCA_DO_PCP, PENDENCIAS_DO_KIT, ETAPAS_SEM_KIT } from './PendenciaSanadaPeloPcp';   // 14/12/2026
 import { notificarEnvolvidosOp } from './NotificarEnvolvidos';
 import { logChange, useUnreadMap } from './AuditSystem';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
@@ -212,6 +213,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // ninguém consegue mais confirmar o recebimento — a pendência trava a
   // Produção para sempre. Achado em 23/09/2026 com as OPs 1653.2609/01 e /02.
   const [oplsPendenciaAlmox, setOplsPendenciaAlmox] = useState<Opl[]>([]);
+  const [oplsSanadas, setOplsSanadas] = useState<Opl[]>([]);   // o PCP avisou e a OP já saiu da fila (14/12/2026)
+  const [erroSanadas, setErroSanadas] = useState('');
   // O aviso grande de pendência sanada (27/10/2026): compra recebida ou fabricação concluída de OP que está com este setor; cada pessoa vê até clicar "Entendi" (PendenciasSanadas.ts)
   const [avisosSanados, setAvisosSanados] = useState<ItemE[]>([]);
 
@@ -255,6 +258,14 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     //
     // Aparecer nos dois lugares é de propósito: em cima é a fila de separar,
     // aqui embaixo é o que dá para resolver agora.
+    // 14/12/2026: o PCP avisou que a pendência foi sanada, mas a OP já saiu da fila (está na produção ou adiante): o kit ainda precisa ser conferido para o estoque baixar
+    const { data: sanadas, error: erroAviso } = await supabase.from('oples').select('*')
+      .in('status_almox', PENDENCIAS_DO_KIT).like('obs_almox', MARCA_DO_PCP + '%')
+      .not('status_geral', 'in', '(' + [...STATUS_DE_SEPARACAO, ...ETAPAS_SEM_KIT].map(s => '"' + s + '"').join(',') + ')');
+    // leitura recusada não vale como "nenhum aviso": fica a lista de antes e a faixa vermelha diz que não conferiu
+    if (erroAviso) setErroSanadas(explicarErroDoBanco(erroAviso));
+    else { setErroSanadas(''); setOplsSanadas((sanadas || []).filter(o => foiAvisado(o) && (setoresDaSeparacao(o) as string[]).includes(setor))); }
+
     let pendAlmox: Opl[] = [];
     const ids = doTelecom ? [] : [...mapa.keys()];   // o painel de recebimento de pendência (fabricação/compra) é do Almoxarifado
     if (ids.length) {
@@ -1190,7 +1201,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     if (divergencias(conferencia).length) {
       // separado diferente da BOM: o kit segue, mas com pendência visível para PCP e Engenharia
       const texto = 'Diferença com a BOM — ' + resumoDivergencias(conferencia);
-      if (!await setAlmox(modalSeriais!, 'Liberado com Pendencia', 'Aguardando Almox',
+      if (!await setAlmox(modalSeriais!, 'Liberado com Pendencia', etapaAoFecharOKit(modalSeriais!, 'Aguardando Almox'),
         [texto, recado].filter(Boolean).join(' · '), extra)) return;
       if (baixaFalhou(baixa)) mostrarAviso(avisoDaBaixa(baixa, modalSeriais!.opl), 'erro');
       if (baixa?.negativos.length) {
@@ -1202,8 +1213,9 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     }
     const obs = [modalSeriais!._pendenciaSanada ? 'Pendencia sanada' : '', recado].filter(Boolean).join(' · ');
     // 01/12/2026: o Rádio sem veículo em adaptação não passa pelo PCP nem pela Adaptação: do Telecom vai para a liberação do Comercial, sem frete (RadioSemVeiculo.ts); o resto segue ao PCP como sempre
-    if (kitDividido) { await concluirParteDoKit(extra, obs, textoSeriais); if (baixaFalhou(baixa)) mostrarAviso(avisoDaBaixa(baixa, modalSeriais!.opl), 'erro'); return; }
-    if (!await setAlmox(modalSeriais!, 'Kit OK', statusDepoisDoKit(modalSeriais), obs, extra)) return;
+    // OP que já saiu da fila (pendência sanada com o carro na produção): fecha o kit sem mudar a etapa
+    if (kitDividido && !foraDaFilaDoKit(modalSeriais)) { await concluirParteDoKit(extra, obs, textoSeriais); if (baixaFalhou(baixa)) mostrarAviso(avisoDaBaixa(baixa, modalSeriais!.opl), 'erro'); return; }
+    if (!await setAlmox(modalSeriais!, 'Kit OK', etapaAoFecharOKit(modalSeriais!, statusDepoisDoKit(modalSeriais)), obs, extra)) return;
     if (baixaFalhou(baixa)) mostrarAviso(avisoDaBaixa(baixa, modalSeriais!.opl), 'erro');
     if (baixa?.negativos.length) {
       alert(`Kit confirmado, mas o estoque ficou negativo em:\n${baixa.negativos.map(n => `• ${n.nome} (saldo ${n.saldo})`).join('\n')}\n\nVale conferir a prateleira e fazer uma contagem.`);
@@ -1441,6 +1453,11 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
           {textoDoFretePorAbrir(f)}
         </Faixa>
       ))}
+      {erroSanadas && (
+        <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
+          Não foi possível conferir se o PCP avisou pendência sanada em OPs que já saíram da fila ({erroSanadas}). Isso não quer dizer que não haja.
+        </Faixa>
+      )}
       {!doTelecom && erroBaixas && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
           Não foi possível conferir se há baixa de estoque a refazer ({erroBaixas}). Isso não quer dizer que não haja.
@@ -1458,7 +1475,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
         <Abas className="acn-set-abas" ativa={aba} onChange={setAba} itens={[
           { id: 'fila', rotulo: 'Fila', icone: mdiFormatListChecks, contagem: loading || (erroLeitura && !opls.length) ? null : opls.length },
           { id: 'conferir', rotulo: 'A conferir', icone: mdiClipboardCheckOutline,   // "!" = não deu para ler a fabricação pronta (a aba mostra o erro)
-            contagem: nFabricacao === 'erro' ? '!' : oplsPendenciaAlmox.length + (nFabricacao || 0) || null },
+            contagem: nFabricacao === 'erro' ? '!' : oplsPendenciaAlmox.length + oplsSanadas.length + (nFabricacao || 0) || null },
           { id: 'estoque', rotulo: 'Estoque', icone: mdiWarehouse },
           { id: 'demandas', rotulo: 'Demandas', icone: mdiInboxArrowDownOutline, contagem: nDemandasSetor + nDemandasGerais || null },
           { id: 'historico', rotulo: 'Histórico', icone: mdiHistory },
@@ -1467,6 +1484,28 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
 
       {/* ── Aba A conferir (14/12/2026): o que chegou e espera a conferência do Almoxarifado. No Telecom, que não tem abas, a pendência segue no alto da fila, como sempre ── */}
       <div hidden={!doTelecom && aba !== 'conferir'}>
+      {oplsSanadas.length > 0 && (
+        <div className="sec-card">
+          <div className="sec-hdr acn-eng-hdr-erro">
+            <span className="acn-alm-titulo"><Icone path={mdiToolboxOutline} size={16} /> Pendência sanada pelo PCP: fechar o kit ({oplsSanadas.length})</span>
+          </div>
+          <div className="sec-body">
+            <div className="acn-ajuda acn-alm-espaco">
+              Estas OPs já saíram da fila (estão na produção ou adiante). Confira o material que faltava para o estoque baixar; a OP continua na etapa em que está.
+            </div>
+            {oplsSanadas.map(o => (
+              <div key={o.id} className="acn-alm-pend">
+                <div className="acn-alm-pend-titulo">
+                  <LinkOpl opl={o} currentUser={currentUser} />
+                  <span className="acn-ajuda">{o.cliente_nome || '—'} · {o.status_geral}</span>
+                </div>
+                <div className="acn-ajuda acn-alm-espaco">{o.obs_almox}</div>
+                <Botao variante="primario" pequeno onClick={() => sanarPendencia(o)}>CONFERIR O KIT</Botao>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {oplsPendenciaAlmox.length > 0 && (
         <div className="sec-card">
           {/* o ▾/▸ e o mostra/esconde do corpo são só do collapse global (clique em
@@ -1499,7 +1538,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
 
       {/* FABRICAÇÃO PRONTA — peça feita aqui dentro esperando a conferência que faz o saldo subir. É fila de balcão, tem gente esperando do outro lado. */}
       {!doTelecom && <PainelFabricacaoRecebimento currentUser={currentUser} onCreditou={() => fetchAll(true)} onContagem={setNFabricacao} />}
-      {!doTelecom && !loading && !oplsPendenciaAlmox.length && nFabricacao === 0 && <div className="acn-empty">Nada esperando conferência agora.</div>}
+      {!doTelecom && !loading && !oplsPendenciaAlmox.length && !oplsSanadas.length && nFabricacao === 0 && <div className="acn-empty">Nada esperando conferência agora.</div>}
       </div>
 
       {/* ── Aba Fila: os kits ── */}
@@ -1596,7 +1635,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                         {!o.status_almox && <Selo familia="neutro" ponto={false}>Pendente</Selo>}
                         {FAMILIA_STATUS_KIT[o.status_almox] && <Selo familia={FAMILIA_STATUS_KIT[o.status_almox]} ponto={false}>{ROTULO_STATUS_KIT[o.status_almox]}</Selo>}
                       </td>
-                      <td className="acn-texto-medio acn-alm-obs">{o.obs_almox || '—'}</td>
+                      <td className="acn-texto-medio acn-alm-obs">{foiAvisado(o) && <><Selo familia="erro" ponto={false}>PCP: feche o kit</Selo>{' '}</>}{o.obs_almox || '—'}</td>
                       <td>{o.responsavel_almox || '—'}</td>
                       <td className="acn-alm-celula-acoes">
                         <div className="acn-acoes-linha quebra">

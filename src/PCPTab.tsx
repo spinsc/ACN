@@ -19,6 +19,7 @@ import { ModalDevolverOp } from './DevolverOp';
 import ModalConfigurarOp, { ModalLiberacaoParcialSerralheria } from './ConfigurarOp';
 import ModalSolicitarDesenvolvimento from './SolicitarDesenvolvimento';
 import { confirmar } from './Feedback';
+import { foiAvisado, obsAoAvisar, PENDENCIAS_DO_KIT } from './PendenciaSanadaPeloPcp';   // 14/12/2026
 import { MenuAcoes, Botao, Faixa, Selo, Chips, diaBR, type Familia } from './Interface';
 import Icone from './Icone';
 import {
@@ -152,7 +153,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       supabase.from('oples').select('*')
         .in('status_geral', ['Em Espera PCP','Aguardando Almox','Kit OK - Aguardando PCP','Devolvida PCP','Retrabalho'])
         .order('data_entrada', { ascending: false }),
-      supabase.from('oples').select('id,opl,chassi,modelo,placa,tipo_projeto,status_almox,obs_almox,responsavel_almox,data_kiting,fluxo_entrega,quantidade')
+      supabase.from('oples').select('id,opl,chassi,modelo,placa,tipo_projeto,status_geral,status_almox,obs_almox,responsavel_almox,data_kiting,fluxo_entrega,quantidade')
         .in('status_almox', ['Falta de Material','Liberado com Pendencia']),
       supabase.from('oples').select('id,opl,chassi,modelo,cliente_nome,status_geral,serralheria_status,fluxo_entrega,quantidade,tipo_projeto,itens_vendidos,envio_partes')
         .in('serralheria_status', ['Pendente','Concluido']).order('data_entrada', { ascending: false }),
@@ -569,20 +570,20 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     }
   };
 
+  // 14/12/2026 (decisão do Matheus, Almoxarifado 5.6): o PCP só AVISA. Quem fecha o kit é o Almoxarifado, conferindo (PendenciaSanadaPeloPcp.ts); a OP não muda de etapa aqui.
   const sanarPendenciaPCP = async (opl: Opl) => {
     if (await barradaPorPausa([opl])) return;
-    const agora = new Date().toISOString();
-    const { error: erroSanar } = await supabase.from('oples').update({
-      status_almox: 'Kit OK',
-      status_geral: 'Kit OK - Aguardando PCP',
-      obs_almox: 'Pendencia/falta sanada pelo PCP.',
-    }).eq('id', opl.id);
-    if (erroSanar) { alert(`Não foi possível sanar a pendência da OP ${opl.opl}: ${erroSanar.message}`); return; }   // 7.52
+    if (!await confirmar(`Avisar o Almoxarifado que a pendência da OP ${opl.opl} foi sanada?\n\nO kit só fecha quando o Almoxarifado conferir: é aí que o material sai do estoque. A OP continua na etapa em que está.`)) return;
+    const agora = new Date();
+    const { data: gravadas, error: erroSanar } = await supabase.from('oples').update({ obs_almox: obsAoAvisar(opl.obs_almox, currentUser?.nome, agora) })
+      .eq('id', opl.id).in('status_almox', PENDENCIAS_DO_KIT).select('id');
+    if (erroSanar) { alert(`Não foi possível avisar o Almoxarifado sobre a OP ${opl.opl}: ${erroSanar.message}`); return; }   // 7.52
+    if (!gravadas?.length) { alert(`A OP ${opl.opl} mudou enquanto a tela estava aberta: nada foi gravado. A lista foi atualizada.`); fetchAll(); return; }
     await supabase.from('logs_movimentacao_opl').insert([{
       opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
-      evento: `Pendencia/falta de material sanada. Kit liberado. PCP: ${currentUser?.nome}`,
-      status_anterior: opl.status_geral, status_novo: 'Kit OK - Aguardando PCP',
-      usuario_nome: currentUser?.nome, data_hora: agora,
+      evento: `Pendencia/falta de material sanada: Almoxarifado avisado para fechar o kit. PCP: ${currentUser?.nome}`,
+      status_anterior: opl.status_geral, status_novo: opl.status_geral,
+      usuario_nome: currentUser?.nome, data_hora: agora.toISOString(),
     }]);
     fetchAll();
   };
@@ -673,8 +674,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
           <div className="acn-pcp-chips">
             <ChipPrioridade icone={mdiClipboardTextOutline} nome="Triagem de OPs" total={opls.length} acao={nTriagemAgir} alvo="pcp-bloco-triagem"
               textoAcao="pedem ação" textoAcomp="nada a liberar agora" />
-            {oplsFalta.length > 0 && <ChipPrioridade icone={mdiCancel} nome="Material em falta / com pendência" total={oplsFalta.length} acao={oplsFalta.length}
-              alvo="pcp-bloco-falta" textoAcao="para sanar" textoAcomp="" />}
+            {oplsFalta.length > 0 && <ChipPrioridade icone={mdiCancel} nome="Material em falta / com pendência" total={oplsFalta.length} acao={oplsFalta.filter(o => !foiAvisado(o)).length}
+              alvo="pcp-bloco-falta" textoAcao="para avisar" textoAcomp="com o Almoxarifado" />}
             {solicitacoesAlmox.length > 0 && <ChipPrioridade icone={mdiPackageVariantClosed} nome="Reposição de estoque" total={solicitacoesAlmox.length} acao={solicitacoesAlmox.length}
               alvo="pcp-bloco-reposicao" textoAcao="para liberar" textoAcomp="" />}
             {oplsSerralheria.length > 0 && <ChipPrioridade icone={mdiWrenchOutline} nome="Serralheria (liberação parcial)" total={oplsSerralheria.length} acao={nSerralheriaSanar}
@@ -900,7 +901,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         <div className="sec-card" id="pcp-bloco-falta">
           <div className="sec-hdr acn-eng-hdr-erro">
             <span className="acn-alm-titulo">Alertas Almoxarifado — Materiais em Falta / Com Pendencia ({oplsFalta.length})
-              <PilulaAcao acao={oplsFalta.length} textoAcao="para sanar" textoAcomp="" /></span>
+              <PilulaAcao acao={oplsFalta.filter(o => !foiAvisado(o)).length} textoAcao="para avisar" textoAcomp="com o Almoxarifado" /></span>
           </div>
           <div className="sec-body acn-rolagem">
             <table className="acn-tabela acn-densa">
@@ -926,10 +927,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                     <td>{fmtDtHr(o.data_kiting)}</td>
                     <td>
                       <div className="acn-acoes-linha">
-                        <Botao variante="primario" pequeno
-                          onClick={()=>sanarPendenciaPCPUmaVez(o)}>
-                          SANAR PENDENCIA
-                        </Botao>
+                        {foiAvisado(o) ? <Selo familia="atencao" ponto={false}>Almoxarifado avisado</Selo> : (
+                          <Botao variante="primario" pequeno title="Avisa o Almoxarifado, que confere e fecha o kit"
+                            onClick={()=>sanarPendenciaPCPUmaVez(o)}>
+                            PENDÊNCIA SANADA
+                          </Botao>
+                        )}
                         <MenuAcoes rotulo="Mais ações da OP" itens={[{ rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) }]} />
                       </div>
                     </td>

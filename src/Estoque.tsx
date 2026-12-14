@@ -24,6 +24,7 @@ import { bancoAlmoxarifado as supabase } from './banco';
 import { CelulaDoLocal } from './LocalDeEstoqueTela';   // 14/12/2026
 import { ModalCargaDeSaldo } from './CargaDeSaldoTela';   // 14/12/2026
 import { ModalListaDeContagem } from './ListaDeContagemTela';   // 14/12/2026
+import { ModalReservas } from './ReservasAbertasTela';   // 14/12/2026
 import { ehAdminOuGerente } from './utils/permissoes';
 import { combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { lerValorDigitado } from './LerValor';
@@ -2088,6 +2089,7 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
   const [retirando, setRetirando] = useState(false);
   const [carregandoPlanilha, setCarregandoPlanilha] = useState(false);
   const [listandoContagem, setListandoContagem] = useState(false);
+  const [vendoReservas, setVendoReservas] = useState(false);
   const [varrendo, setVarrendo] = useState(false);
   const [definindo, setDefinindo] = useState<ItemCadastro | null>(null);   // item ajustando mínimo/ideal
   const [formLimites, setFormLimites] = useState({ minimo: '', ideal: '' });
@@ -2280,6 +2282,10 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
               🗂️ Categorias
             </Botao>
           )}
+          <Botao className="acn-est-b acn-est-pe-categorias" onClick={e => { e.stopPropagation(); setVendoReservas(true); }}
+            title="O que cada OP está segurando, e as reservas presas">
+            📌 Reservas
+          </Botao>
           {pode && (
             <Botao className="acn-est-b acn-est-pe-categorias" onClick={e => { e.stopPropagation(); setListandoContagem(true); }}
               title="Imprimir ou baixar a lista para contar a prateleira, sem o saldo do sistema">
@@ -2503,6 +2509,9 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
         )}
       </div>
 
+      {vendoReservas && (
+        <ModalReservas currentUser={currentUser} pode={pode} onClose={() => setVendoReservas(false)} onMudou={recarregar} />
+      )}
       {listandoContagem && (
         <ModalListaDeContagem controlados={itens} grupos={categorias} onClose={() => setListandoContagem(false)} />
       )}
