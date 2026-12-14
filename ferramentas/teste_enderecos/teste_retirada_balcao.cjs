@@ -86,6 +86,10 @@ async function principal() {
     await escolher(page, 'item', 'ZZ FITA');
     await page.type(CAIXA + ' .acn-est-mr-inp', '2');
     await page.screenshot({ path: path.join(FOTOS, 'retirada-1.png') });
+    // 14/12/2026: "clicar fora fecha toda janela" (JanelaFecharFora.ts): com algo preenchido, tem de perguntar antes
+    await page.mouse.click(5, 5); await espera(700);
+    confere('clicar fora com a retirada preenchida pergunta antes e não perde nada', !!(await page.$(CAIXA)) && /sem salvar/i.test(await page.evaluate(() => document.querySelector('.acn-dialogo')?.innerText || '')));
+    await clicar(page, '.acn-dialogo', 'Continuar na janela'); await espera(500);
     await clicar(page, CAIXA, 'Conferir e registrar'); await page.waitForSelector('.acn-est-mr-caixa-conf', { timeout: 8000 });
     const conf = await page.evaluate(() => document.querySelector('.acn-est-mr-caixa-conf .acn-est-mr-resumo').innerText.replace(/\s+/g, ' '));
     confere('a confirmação diz quem e para onde', /ZZ SERRALHEIRO · para PROD-006 · ZZ TELECOM/.test(conf), conf);
