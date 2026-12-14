@@ -311,8 +311,9 @@ export function pendenciasEmAberto(vinculos: ItemVinculo[]): ItemVinculo[] {
 
 // ── LINHA DO TEMPO E TEMPOS POR SETOR ────────────────────────────────────────
 export async function linhaDoTempo(op: Opl, falhas?: string[]) {
+  // 14/12/2026: linhas gravadas no mesmo instante saíam em ordem qualquer (o banco não promete ordem no empate); `criado_em` e `id` desempatam, igual no dossiê do lote
   return tentar(supabase.from('logs_movimentacao_opl').select('*')
-    .eq('opl_id', op.id).order('data_hora', { ascending: true }), falhas, 'histórico');
+    .eq('opl_id', op.id).order('data_hora', { ascending: true }).order('criado_em', { ascending: true }).order('id', { ascending: true }), falhas, 'histórico');
 }
 
 export async function acompanhamentos(op: Opl, falhas?: string[]) {
@@ -369,12 +370,14 @@ export type Dossie = Awaited<ReturnType<typeof carregarDossie>>;
 
 /** Acha a OP pelo número (exato) ou pelo PV, e devolve as candidatas. */
 /** 12e80 (25/11/2026): quem passa a lista `falhas` fica sabendo quando a busca foi recusada pelo banco (antes valia como "nenhuma OP encontrada"). */
-export async function buscarOps(termo: string, falhas?: string[]) {
+/** 14/12/2026: a busca pelo número para em 30; quem passa `achadas` recebe em `total` quantas OPs o número casa, para a tela avisar que a lista está cortada. */
+export async function buscarOps(termo: string, falhas?: string[], achadas?: { total: number }) {
   const t = txt(termo);
   if (!t) return [];
   const porNumero = await tentar(supabase.from('oples')
-    .select('id,opl,cliente_nome,modelo,status_geral,data_entrada')
-    .ilike('opl', `%${t}%`).order('opl').limit(30), falhas, 'busca de OPs');
+    .select('id,opl,cliente_nome,modelo,status_geral,data_entrada', { count: 'exact' })
+    .ilike('opl', `%${t}%`).order('opl').limit(30)
+    .then((r) => { if (achadas) achadas.total = r.count ?? 0; return r; }), falhas, 'busca de OPs');
   if (porNumero.length) return porNumero;
   // não achou por número: tenta como Pedido de Venda (card do CRM)
   const cards = await tentar(supabase.from('crm_oportunidades_basico').select('id').eq('numero_pv', t.replace(/\D/g, '')), falhas, 'busca de OPs');

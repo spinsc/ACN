@@ -497,19 +497,22 @@ export function RelDossieOp() {
   // lote inteiro (pedido do usuário em 16/10/2026): quando o número digitado casa com várias unidades de um mesmo lote, a busca oferece o dossiê dele
   const [lote, setLote] = useState<string | null>(null);
   const [lotes, setLotes] = useState<LoteDaBusca[]>([]);
+  const [achadas, setAchadas] = useState(0);   // quantas OPs o número casa; a lista traz no máximo 30
 
   const buscar = async (e?: React.FormEvent) => {
     e?.preventDefault?.();
     if (!termo.trim() || ocupado.current) return;
     ocupado.current = true;
-    setBuscando(true); setDossie(null); setLote(null); setErro(''); setLotes([]);
+    setBuscando(true); setDossie(null); setLote(null); setErro(''); setLotes([]); setAchadas(0);
     try {
       const falhas: string[] = [];
-      const ops = await buscarOps(termo, falhas);
+      const contagem = { total: 0 };
+      const ops = await buscarOps(termo, falhas, contagem);
       if (!ops.length && falhas.length) { setOpcoes(null); setErro('Não foi possível buscar agora: o banco não respondeu. Isso não quer dizer que a OP não exista — tente de novo.'); return; }
       // as unidades de cada lote são contadas no banco: a busca traz no máximo 30 OPs
       setLotes(ops.length > 1 ? await lotesDaBusca(ops) : []);
       setOpcoes(ops);
+      setAchadas(contagem.total);
       if (ops.length === 1) await abrir(ops[0]);
     } catch {
       setOpcoes(null); setErro('Não foi possível buscar agora: o banco não respondeu. Tente de novo.');
@@ -555,7 +558,10 @@ export function RelDossieOp() {
               📦 Dossiê do lote inteiro: {base}{unidades != null ? ` (${unidades} unidades)` : ''}
             </Botao>
           ))}
-          <div className="acn-dos-opcoes-tit">{opcoes.length} OPs encontradas — escolha uma:</div>
+          {achadas > opcoes.length && (
+            <div className="acn-dos-faixa"><Faixa tom="atencao">A busca achou <b>{achadas} OPs</b> e a lista mostra só as {opcoes.length} primeiras. Para achar outra, digite o número mais completo.</Faixa></div>
+          )}
+          <div className="acn-dos-opcoes-tit">{achadas > opcoes.length ? `${opcoes.length} de ${achadas} OPs` : `${opcoes.length} OPs encontradas`} — escolha uma:</div>
           <div className="acn-dos-opcoes-lista">
             {opcoes.map((op: Opl) => (
               <Botao key={op.id} className="acn-dos-opcao" onClick={() => abrir(op)}>

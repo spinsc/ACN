@@ -53,9 +53,9 @@ function condicao(termo) {
 
 function consulta(tabela) {
   const filtros = [], ordens = [];
-  let colunas = '*', faixa = null, umSo = false;
+  let colunas = '*', faixa = null, umSo = false, limite = null, contar = false;
   const q = {
-    select(c) { colunas = c; return q; },
+    select(c, o) { colunas = c; contar = o?.count === 'exact'; return q; },
     eq(c, v) { filtros.push((l) => l[c] != null && String(l[c]) === String(v)); return q; },
     in(c, vs) { const s = vs.map(String); filtros.push((l) => l[c] != null && s.includes(String(l[c]))); return q; },
     is(c, v) { filtros.push((l) => (l[c] ?? null) === v); return q; },
@@ -65,7 +65,7 @@ function consulta(tabela) {
     or(s) { const cs = partir(s).map(condicao); filtros.push((l) => cs.some((f) => f(l))); return q; },
     order(c, o) { ordens.push([c, o?.ascending === false ? -1 : 1]); return q; },
     range(a, b) { faixa = [a, b]; return q; },
-    limit() { return q; },
+    limit(n) { limite = n; return q; },
     maybeSingle() { umSo = true; return q; },
     then(ok, falha) {
       return Promise.resolve().then(() => {
@@ -73,11 +73,12 @@ function consulta(tabela) {
         if (RECUSADAS.has(tabela)) return { data: null, error: { message: 'recusado de propósito' } };
         let linhas = (TABELAS[tabela] || []).filter((l) => filtros.every((f) => f(l)));
         if (ordens.length) linhas = [...linhas].sort((x, y) => { for (const [c, s] of ordens) { const a = x[c] ?? '￿', b = y[c] ?? '￿'; if (a !== b) return (a < b ? -1 : 1) * s; } return 0; });
-        const [de, ate] = faixa || [0, 999];
+        const casam = linhas.length;   // o que o banco conta antes de cortar
+        const [de, ate] = faixa || [0, (limite ?? 1000) - 1];
         linhas = linhas.slice(de, Math.min(ate + 1, de + 1000));   // o banco nunca entrega mais de 1.000 por pedido
         const cols = colunas === '*' ? null : colunas.split(',');
         const data = linhas.map((l) => (cols ? Object.fromEntries(cols.map((c) => [c, l[c] ?? null])) : structuredClone(l)));
-        return { data: umSo ? data[0] ?? null : data, error: null };
+        return { data: umSo ? data[0] ?? null : data, error: null, count: contar ? casam : null };
       }).then(ok, falha);
     },
   };
@@ -85,7 +86,7 @@ function consulta(tabela) {
 }
 globalThis.__banco = { from: consulta };
 
-const { carregarDossie } = await import('../../src/OpVinculos.ts');
+const { carregarDossie, buscarOps } = await import('../../src/OpVinculos.ts');
 const { carregarDossiesDoLote, lotesDaBusca } = await import(process.env.LOTE || '../../src/OpVinculosLote.ts');   // LOTE: cópia com defeito plantado
 const antigo = process.env.ANTES ? (await import(pathToFileURL(process.env.ANTES + '/OpVinculos.ts').href)).carregarDossie : null;
 
@@ -226,6 +227,39 @@ for (const tabela of tabelas) {
   RECUSADAS = new Set(['oples']);
   const recusada = await lotesDaBusca([...grande.slice(0, 30), esquisito[1]]);
   conferir('busca: contagem recusada não inventa número', texto(recusada) === texto([{ base: 'A1419.2607', unidades: null }]), texto(recusada));
+  RECUSADAS = new Set();
+}
+
+// 5) histórico no mesmo instante: o banco não promete ordem no empate, então os dois dossiês desempatam por criado_em e depois por id
+{
+  const d = montarDados('ZZE.2611', 3);
+  const op = d.ops[0];
+  const linha = (idFixo, criado, evento) => d.tabelas.logs_movimentacao_opl.push({ id: idFixo, opl_id: op.id, data_hora: hora(5000), criado_em: criado, evento });
+  // entram de propósito na ordem errada
+  linha('ffff', hora(5002), 'terceira (criada depois)');
+  linha('bbbb', hora(5001), 'segunda (mesmo criado_em, id maior)');
+  linha('aaaa', hora(5001), 'primeira (mesmo criado_em, id menor)');
+  const r = await comparar('histórico empatado', d, 'ZZE.2611');
+  for (const [nome, dossies] of [['uma OP', r.sozinhas], ['lote', r.emLote]]) {
+    const ordem = dossies.find((x) => x.op.id === op.id).logs.slice(-3).map((l) => l.evento.split(' ')[0]).join(', ');
+    conferir(`histórico empatado (${nome}): ordem definida`, ordem === 'primeira, segunda, terceira', ordem);
+  }
+}
+
+// 6) a busca para em 30 e diz quantas o número casa
+{
+  TABELAS = { oples: Array.from({ length: 90 }, (_, i) => ({ id: `b${i}`, opl: `A1419.2607/${String(i + 1).padStart(2, '0')}` })) }; RECUSADAS = new Set();
+  pedidos = [];
+  let achadas = { total: 0 };
+  const lista = await buscarOps('A1419', [], achadas);
+  conferir('busca cortada: 30 na lista', lista.length === 30, `${lista.length}`);
+  conferir('busca cortada: diz que são 90', achadas.total === 90, `${achadas.total}`);
+  conferir('busca cortada: um pedido só', pedidos.length === 1, `${pedidos.length}`);
+  achadas = { total: 0 };
+  conferir('busca inteira: total igual à lista', (await buscarOps('A1419.2607/0', [], achadas)).length === 9 && achadas.total === 9, `${achadas.total}`);
+  RECUSADAS = new Set(['oples']);
+  achadas = { total: 0 }; const falhas = [];
+  conferir('busca recusada: nada na lista, sem total inventado e a falha dita', (await buscarOps('A1419', falhas, achadas)).length === 0 && achadas.total === 0 && falhas.length > 0);
   RECUSADAS = new Set();
 }
 

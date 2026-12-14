@@ -146,7 +146,7 @@ export async function carregarDossiesDoLote(base: string, ops: Opl[], sufixadas:
     porOp(alvos, OPS_POR_PEDIDO, (b) => supabase.from('opl_anexos').select('*').in('opl_id', ids(b)), porId('opl_id')),
     porOp(alvos, OPS_POR_PEDIDO, (b) => supabase.from('agendamentos_manutencao').select('*').in('opl_id', ids(b)), porId('opl_id')),
     porOp(alvos, OPS_POR_PEDIDO,
-      (b) => supabase.from('logs_movimentacao_opl').select('*').in('opl_id', ids(b)).order('data_hora', { ascending: true }),
+      (b) => supabase.from('logs_movimentacao_opl').select('*').in('opl_id', ids(b)).order('data_hora', { ascending: true }).order('criado_em', { ascending: true }).order('id', { ascending: true }),
       porId('opl_id')),
     porOp(alvos, OPS_POR_PEDIDO_LONGO,
       (b) => supabase.from('op_acompanhamentos').select('*')
