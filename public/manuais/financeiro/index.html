@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manual do Financeiro</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap">
+<style>
+:root{
+  --bg:#f6f7f4; --painel:#ffffff; --fg:#1d2a22; --suave:#56645b; --linha:#dfe4dc;
+  --verde:#1f7a43; --verde-forte:#145a30; --verde-claro:#e3f1e8;
+  --dica-bg:#e8f2fb; --dica-bd:#2f6fa8; --atencao-bg:#fdeceb; --atencao-bd:#c0352b; --nota-bg:#fbf4df; --nota-bd:#b0841a;
+  --codigo:#eef1ec; --sombra:0 1px 2px rgba(20,40,28,.08),0 6px 20px rgba(20,40,28,.06);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101612; --painel:#17201a; --fg:#e6eee8; --suave:#9fb0a5; --linha:#2a372e;
+  --verde:#5cc283; --verde-forte:#8fdcab; --verde-claro:#183a26;
+  --dica-bg:#12273a; --dica-bd:#5aa0dc; --atencao-bg:#3a1714; --atencao-bd:#ef6a5e; --nota-bg:#33290e; --nota-bd:#d9b04a;
+  --codigo:#1f2b23; --sombra:0 1px 2px rgba(0,0,0,.4);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101612; --painel:#17201a; --fg:#e6eee8; --suave:#9fb0a5; --linha:#2a372e;
+  --verde:#5cc283; --verde-forte:#8fdcab; --verde-claro:#183a26;
+  --dica-bg:#12273a; --dica-bd:#5aa0dc; --atencao-bg:#3a1714; --atencao-bd:#ef6a5e; --nota-bg:#33290e; --nota-bd:#d9b04a;
+  --codigo:#1f2b23; --sombra:0 1px 2px rgba(0,0,0,.4);
+  color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{background:var(--bg);color:var(--fg);font:17px/1.65 "Atkinson Hyperlegible","Segoe UI",system-ui,sans-serif;margin:0;
+  padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pagina{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding-block:24px 64px}
+@media(min-width:960px){.pagina{grid-template-columns:270px minmax(0,1fr);gap:48px}}
+nav.sum{min-width:0}
+@media(min-width:960px){nav.sum{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;padding-right:8px}}
+nav.sum h2{font:700 13px/1.2 "Bricolage Grotesque","Segoe UI",sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--suave);margin:0 0 10px}
+nav.sum ul{list-style:none;margin:0;padding:0}
+nav.sum li.parte-sum{margin:0 0 8px}
+nav.sum li.parte-sum>a{display:block;font-weight:700;color:var(--fg);padding:6px 0;text-decoration:none}
+nav.sum li.parte-sum>a span{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--verde)}
+nav.sum li.parte-sum>ul{border-left:2px solid var(--linha);margin-left:2px}
+nav.sum li li a{display:block;font-size:14.5px;line-height:1.35;color:var(--suave);text-decoration:none;padding:3px 0 3px 12px}
+nav.sum li li a:hover,nav.sum a.atual{color:var(--verde)}
+nav.sum a.atual{font-weight:700}
+@media(max-width:959px){
+  nav.sum details>summary{cursor:pointer;font-weight:700;padding:10px 14px;background:var(--painel);border:1px solid var(--linha);border-radius:10px}
+  nav.sum .conteudo{padding:12px 4px 0}
+}
+@media(min-width:960px){nav.sum details>summary{display:none}}
+main{min-width:0}
+.capa{padding:28px 0 8px}
+.capa .selo{display:inline-block;font:700 12px/1 "Bricolage Grotesque",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--verde-forte);background:var(--verde-claro);padding:6px 10px;border-radius:999px}
+.capa h1.titulo{font:800 clamp(34px,6vw,54px)/1.05 "Bricolage Grotesque","Segoe UI",sans-serif;margin:14px 0 10px;text-wrap:balance;letter-spacing:-.02em}
+.capa p{color:var(--suave);max-width:60ch;margin:0}
+.embutido .imprimir{display:none}
+.tema{float:right;margin-left:8px;background:var(--painel);color:var(--fg);border:1px solid var(--linha);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
+h1,h2,h3,h4{font-family:"Bricolage Grotesque","Segoe UI",sans-serif;line-height:1.2;text-wrap:balance}
+main h1{font-size:clamp(28px,4.4vw,40px);font-weight:800;margin:72px 0 18px;padding-top:28px;border-top:3px solid var(--verde);letter-spacing:-.015em}
+main h1 .parte{display:block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--verde);font-weight:700;margin-bottom:6px}
+main h2{font-size:clamp(23px,3.2vw,29px);font-weight:700;margin:52px 0 12px}
+main h3{font-size:20px;font-weight:700;margin:34px 0 8px;color:var(--verde-forte)}
+main h4{font-size:17px;margin:24px 0 6px}
+p{margin:0 0 14px;max-width:72ch}
+a{color:var(--verde);text-underline-offset:2px}
+code{background:var(--codigo);padding:1px 6px;border-radius:5px;font-size:.92em}
+hr{border:0;border-top:1px solid var(--linha);margin:36px 0}
+figure{margin:18px 0 22px;max-width:100%}
+figure img,li>img,p>img{display:block;max-width:100%;height:auto;border:1px solid var(--linha);border-radius:10px;box-shadow:var(--sombra);background:#fff;cursor:zoom-in}
+li>img{margin:10px 0 6px}
+figcaption{font-size:14px;color:var(--suave);margin-top:6px}
+ol.passos,ul.lista{margin:0 0 16px;padding:0;max-width:78ch}
+ul.lista{list-style:none}
+ul.lista>li{position:relative;padding-left:22px;margin:6px 0}
+ul.lista>li::before{content:"";position:absolute;left:4px;top:.7em;width:7px;height:7px;border-radius:50%;background:var(--verde)}
+ol.passos{list-style:none;counter-reset:p}
+ol.passos>li{counter-increment:p;position:relative;padding:2px 0 10px 46px;margin:0}
+ol.passos>li::before{content:counter(p);position:absolute;left:0;top:1px;width:32px;height:32px;border-radius:50%;background:var(--verde);color:#fff;font:700 15px/32px "Bricolage Grotesque",sans-serif;text-align:center}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) ol.passos>li::before{color:#0c1a11}}
+:root[data-theme="dark"] ol.passos>li::before{color:#0c1a11}
+ol.passos ul.lista{margin:6px 0 4px}
+ol.fluxo{list-style:none;counter-reset:f;display:flex;flex-wrap:wrap;gap:8px 0;margin:14px 0 20px;padding:0}
+ol.fluxo li{counter-increment:f;display:flex;align-items:center;background:var(--painel);border:1px solid var(--linha);border-radius:8px;padding:6px 11px;font-size:14.5px;line-height:1.3;box-shadow:var(--sombra);min-width:0}
+ol.fluxo li:not(:last-child)::after{content:"→";color:var(--verde);font-weight:700;margin:0 0 0 11px;position:absolute;transform:translateX(calc(100% + 0px));display:none}
+ol.fluxo li{margin-right:22px;position:relative}
+ol.fluxo li:not(:last-child)::before{content:"›";position:absolute;right:-17px;top:50%;transform:translateY(-52%);color:var(--verde);font-weight:800;font-size:22px}
+.caixa{margin:16px 0 20px;padding:12px 16px 12px 16px;border-left:5px solid var(--nota-bd);background:var(--nota-bg);border-radius:0 10px 10px 0;max-width:78ch}
+.caixa.dica{border-color:var(--dica-bd);background:var(--dica-bg)}
+.caixa.atencao{border-color:var(--atencao-bd);background:var(--atencao-bg)}
+.caixa strong:first-child{display:inline-block;margin-right:2px}
+.tabela{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--linha);border-radius:10px;background:var(--painel)}
+table{border-collapse:collapse;width:100%;font-size:15.5px;line-height:1.45}
+th{text-align:left;background:var(--verde-claro);color:var(--verde-forte);font:700 13px/1.2 "Bricolage Grotesque",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:10px 14px;white-space:nowrap}
+td{padding:10px 14px;border-top:1px solid var(--linha);vertical-align:top;min-width:120px}
+tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--verde-claro) 28%,transparent)}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;padding:16px;z-index:50;cursor:zoom-out}
+.zoom.on{display:flex}
+.zoom img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
+@media print{
+  :root{--bg:#fff;--painel:#fff;--fg:#111;--suave:#444;--linha:#cfd5cc;--verde:#1f7a43;--verde-forte:#145a30;--verde-claro:#e3f1e8;--sombra:none}
+  body{font-size:11.5pt;padding:0}
+  .pagina{display:block;padding:0}
+  nav.sum,.tema{display:none}
+  main h1{break-before:page;margin-top:0}
+  main h2,main h3{break-after:avoid}
+  figure,li,.caixa,tr{break-inside:avoid}
+  img{max-height:20cm;box-shadow:none!important}
+  .capa{break-after:page;padding-top:30%}
+}
+@media(max-width:600px){body{font-size:16.5px}ol.passos>li{padding-left:42px}td{min-width:96px}}
+</style></head><body>
+<div class="pagina">
+<nav class="sum"><details open><summary>Sumário</summary><div class="conteudo"><h2>Sumário</h2><ul><li class="parte-sum"><a href="#antes-de-começar"><span>Parte 1</span>Antes de começar</a><ul><li><a href="#para-quem-é-este-manual">Para quem é este manual</a></li><li><a href="#o-financeiro-em-uma-página">O Financeiro em uma página</a></li><li><a href="#quem-vê-o-quê">Quem vê o quê</a></li><li><a href="#palavras-que-aparecem-na-tela">Palavras que aparecem na tela</a></li></ul></li><li class="parte-sum"><a href="#contas-a-pagar"><span>Parte 2</span>Contas a pagar</a><ul><li><a href="#o-caminho-de-um-título">O caminho de um título</a></li><li><a href="#antes-de-tudo-cadastrar-as-contas-bancárias">Antes de tudo: cadastrar as contas bancárias</a></li><li><a href="#a-tela-contas-a-pagar">A tela Contas a pagar</a></li><li><a href="#de-onde-os-títulos-vêm">De onde os títulos vêm</a></li><li><a href="#abrir-um-título">Abrir um título</a></li><li><a href="#programar-o-pagamento">Programar o pagamento</a></li><li><a href="#aprovar-o-pagamento">Aprovar o pagamento</a></li><li><a href="#título-travado-a-nota-não-bate-com-o-pedido">Título travado (a nota não bate com o pedido)</a></li><li><a href="#dar-baixa-registrar-que-foi-pago">Dar baixa (registrar que foi pago)</a></li><li><a href="#desfazer-um-passo">Desfazer um passo</a></li><li><a href="#confirmar-o-vencimento-dividir-cancelar">Confirmar o vencimento, dividir, cancelar</a></li><li><a href="#conta-sem-nota">Conta sem nota</a></li><li><a href="#contas-fixas">Contas fixas</a></li><li><a href="#previsão-dos-pedidos">Previsão dos pedidos</a></li></ul></li><li class="parte-sum"><a href="#pendências-e-pagamentos-de-terceiros"><span>Parte 3</span>Pendências e pagamentos de terceiros</a><ul><li><a href="#pendências">Pendências</a></li><li><a href="#pagamentos-de-terceiros">Pagamentos de terceiros</a></li></ul></li><li class="parte-sum"><a href="#conciliação-bancária-e-centros-de-custo"><span>Parte 4</span>Conciliação bancária e centros de custo</a><ul><li><a href="#conciliação-bancária">Conciliação bancária</a></li><li><a href="#centros-de-custo">Centros de custo</a></li><li><a href="#fechamento-do-mês">Fechamento do mês</a></li><li><a href="#compras-sem-centro">Compras sem centro</a></li><li><a href="#custo-por-op">Custo por OP</a></li></ul></li><li class="parte-sum"><a href="#notas-de-entrada-demandas-e-tarefas"><span>Parte 5</span>Notas de entrada, demandas e tarefas</a><ul><li><a href="#notas-de-entrada">Notas de entrada</a></li><li><a href="#demandas">Demandas</a></li><li><a href="#tarefas">Tarefas</a></li></ul></li><li class="parte-sum"><a href="#regras-e-dúvidas"><span>Parte 6</span>Regras e dúvidas</a><ul><li><a href="#o-que-trava-cada-passo">O que trava cada passo</a></li><li><a href="#quem-pode-o-quê">Quem pode o quê</a></li><li><a href="#dúvidas-comuns">Dúvidas comuns</a></li></ul></li><li class="parte-sum"><a href="#historico-do-manual"><span>Fim</span>Histórico deste manual</a></li></ul></div></details></nav>
+<main>
+<header class="capa">
+  <button class="tema" type="button">Claro / escuro</button>
+  <button class="tema imprimir" type="button">Imprimir / salvar em PDF</button>
+  <span class="selo">ACN Sinal Verde · Financeiro</span>
+  <h1 class="titulo">Manual do Financeiro</h1>
+  <p>Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e previsão dos pedidos), pendências, pagamentos de terceiros, conciliação bancária, centros de custo, notas de entrada, demandas e tarefas. Atualizado em 14/12/2026.</p>
+</header><h1 id="antes-de-começar"><span class="parte">Parte 1</span>Antes de começar</h1>
+<h2 id="para-quem-é-este-manual">Para quem é este manual</h2>
+<p>Este manual é para <strong>quem cuida do Financeiro</strong>: paga as contas, confere o que foi pago, acompanha o que ainda vai ser pago e separa os gastos por centro de custo. Ele começa pelas <strong>Contas a pagar</strong>, que é a tela mais usada, e depois mostra as outras abas do Financeiro.</p>
+<p>Todas as fotos usam <strong>dados de exemplo</strong> (fornecedores, valores, contas bancárias e nomes inventados). Nenhum pagamento real aparece aqui.</p>
+<p><strong>Como cada passo a passo está escrito</strong></p>
+<ul class="lista"><li><strong>Quando usar:</strong> a situação em que você precisa daquele passo.</li><li><strong>Quem faz:</strong> quem tem o botão.</li><li><strong>Passo a passo:</strong> os cliques, na ordem.</li><li><strong>O que acontece:</strong> o que o sistema grava depois.</li></ul>
+<aside class="caixa dica"><strong>Dica:</strong> os botões aparecem em <strong>negrito</strong>, do jeito que estão escritos na tela.</aside>
+<aside class="caixa atencao"><strong>Atenção:</strong> quando o texto vier numa caixa vermelha como esta, é algo que trava o trabalho ou que não se desfaz sozinho. Leia antes de clicar.</aside>
+<h2 id="o-financeiro-em-uma-página">O Financeiro em uma página</h2>
+<p>No menu lateral, <strong>Financeiro</strong>. No alto da tela há uma fileira de abas:</p>
+<div class="tabela"><table><thead><tr><th>Aba</th><th>Para que serve</th></tr></thead><tbody><tr><td data-rotulo="Aba"><strong>Pendências</strong></td><td data-rotulo="Para que serve">O que as viagens ainda esperam do Financeiro (verba a liberar, custo real, comprovantes)</td></tr><tr><td data-rotulo="Aba"><strong>Contas a pagar</strong></td><td data-rotulo="Para que serve">Todo o dinheiro que temos a pagar: programar, aprovar e dar baixa</td></tr><tr><td data-rotulo="Aba"><strong>Pagamentos de terceiros</strong></td><td data-rotulo="Para que serve">Os pedidos de pagamento de serviços de fora, que você aceita ou devolve</td></tr><tr><td data-rotulo="Aba"><strong>Centros de custo</strong></td><td data-rotulo="Para que serve">Quanto cada centro gastou (é a aba que abre primeiro)</td></tr><tr><td data-rotulo="Aba"><strong>Conciliação bancária</strong></td><td data-rotulo="Para que serve">O extrato do banco conferido com o que o sistema sabe</td></tr><tr><td data-rotulo="Aba"><strong>Tarefas</strong></td><td data-rotulo="Para que serve">O quadro de tarefas do setor</td></tr><tr><td data-rotulo="Aba"><strong>Custo por OP</strong></td><td data-rotulo="Para que serve">As compras ligadas a cada OP</td></tr><tr><td data-rotulo="Aba"><strong>Notas de entrada</strong></td><td data-rotulo="Para que serve">As notas fiscais emitidas contra a empresa</td></tr><tr><td data-rotulo="Aba"><strong>Demandas</strong></td><td data-rotulo="Para que serve">As demandas que outros setores abrem para o Financeiro</td></tr></tbody></table></div>
+<figure><img src="img/01-abas.jpg" alt="A tela do Financeiro, com as abas no alto" loading="lazy"><figcaption>A tela do Financeiro, com as abas no alto</figcaption></figure>
+<p>As bolinhas com número nas abas dizem quanta coisa está esperando: pendências, títulos vencidos e pedidos de pagamento novos.</p>
+<h2 id="quem-vê-o-quê">Quem vê o quê</h2>
+<div class="tabela"><table><thead><tr><th>O que</th><th>Quem vê</th></tr></thead><tbody><tr><td data-rotulo="O que">A aba <strong>Contas a pagar</strong></td><td data-rotulo="Quem vê">Quem tem a aba Financeiro <strong>e</strong> a permissão <strong>Ver valores</strong> (e o Admin)</td></tr><tr><td data-rotulo="O que">Os valores em reais das outras abas</td><td data-rotulo="Quem vê">Quem tem a permissão <strong>Ver valores</strong></td></tr><tr><td data-rotulo="O que">As outras abas</td><td data-rotulo="Quem vê">Quem tem a aba Financeiro</td></tr></tbody></table></div>
+<p>Se a aba <strong>Contas a pagar</strong> não aparece para você, peça ao Admin a permissão <strong>Ver valores</strong>.</p>
+<aside class="caixa atencao"><strong>Atenção:</strong> existem <strong>duas empresas</strong> (ACN e DETECH). Todo pagamento é de <strong>uma</strong> delas: a conta bancária, o título e a despesa dizem qual é. Se o sistema pede &quot;Empresa que paga&quot; e não há resposta certa, pergunte antes de escolher.</aside>
+<h2 id="palavras-que-aparecem-na-tela">Palavras que aparecem na tela</h2>
+<div class="tabela"><table><thead><tr><th>Palavra</th><th>O que significa</th></tr></thead><tbody><tr><td data-rotulo="Palavra"><strong>Título</strong></td><td data-rotulo="O que significa">Uma conta a pagar, com número próprio (<strong>TP-00012</strong>), valor e vencimento</td></tr><tr><td data-rotulo="Palavra"><strong>Parcela</strong></td><td data-rotulo="O que significa">Cada vencimento de uma mesma nota ou conta; cada parcela é um título</td></tr><tr><td data-rotulo="Palavra"><strong>Programar</strong></td><td data-rotulo="O que significa">Marcar o dia em que vamos pagar e de qual conta bancária</td></tr><tr><td data-rotulo="Palavra"><strong>Aprovar</strong></td><td data-rotulo="O que significa">Autorizar o pagamento programado (quem programou não aprova)</td></tr><tr><td data-rotulo="Palavra"><strong>Dar baixa</strong></td><td data-rotulo="O que significa">Registrar que foi pago, com o comprovante</td></tr><tr><td data-rotulo="Palavra"><strong>Alçada</strong></td><td data-rotulo="O que significa">O valor até o qual o gerente aprova; acima dele, só o Admin</td></tr><tr><td data-rotulo="Palavra"><strong>Travado</strong></td><td data-rotulo="O que significa">A nota foge do pedido de compra mais do que o tolerado; precisa ser liberada</td></tr><tr><td data-rotulo="Palavra"><strong>A confirmar</strong></td><td data-rotulo="O que significa">O vencimento ou o valor é provisório e ninguém confirmou ainda</td></tr><tr><td data-rotulo="Palavra"><strong>Antes do início</strong></td><td data-rotulo="O que significa">Vence antes de 01/12/2026: aparece na lista, mas não entra nos totais (quem pagava era o sistema antigo)</td></tr><tr><td data-rotulo="Palavra"><strong>Estornar</strong></td><td data-rotulo="O que significa">Desfazer uma baixa lançada errada</td></tr></tbody></table></div>
+<h1 id="contas-a-pagar"><span class="parte">Parte 2</span>Contas a pagar</h1>
+<h2 id="o-caminho-de-um-título">O caminho de um título</h2>
+<p>Todo título anda por quatro situações:</p>
+<ol class="fluxo"><li>A pagar</li><li>Programado</li><li>Aprovado</li><li>Pago</li></ol>
+<div class="tabela"><table><thead><tr><th>Situação</th><th>O que significa</th><th>Quem faz o próximo passo</th></tr></thead><tbody><tr><td data-rotulo="Situação"><strong>A pagar</strong></td><td data-rotulo="O que significa">O título existe, mas ainda não tem dia marcado</td><td data-rotulo="Quem faz o próximo passo">O Financeiro programa</td></tr><tr><td data-rotulo="Situação"><strong>Programado</strong></td><td data-rotulo="O que significa">Dia e conta escolhidos; falta aprovar</td><td data-rotulo="Quem faz o próximo passo">O Admin ou o gerente da alçada</td></tr><tr><td data-rotulo="Situação"><strong>Aprovado</strong></td><td data-rotulo="O que significa">Pode pagar no banco</td><td data-rotulo="Quem faz o próximo passo">O Financeiro paga e dá a baixa</td></tr><tr><td data-rotulo="Situação"><strong>Pago</strong></td><td data-rotulo="O que significa">A baixa foi registrada, com o comprovante</td><td data-rotulo="Quem faz o próximo passo">Ninguém</td></tr><tr><td data-rotulo="Situação"><strong>Cancelado</strong></td><td data-rotulo="O que significa">Não vamos pagar; fica o motivo</td><td data-rotulo="Quem faz o próximo passo">Ninguém (quem cancelou pode reabrir)</td></tr></tbody></table></div>
+<aside class="caixa atencao"><strong>Atenção:</strong> o sistema <strong>não paga</strong> nada no banco. Você faz o pagamento no banco e depois registra a <strong>baixa</strong> aqui, com o comprovante.</aside>
+<h2 id="antes-de-tudo-cadastrar-as-contas-bancárias">Antes de tudo: cadastrar as contas bancárias</h2>
+<p><strong>Quando usar:</strong> antes do primeiro pagamento. Sem conta cadastrada o sistema não deixa programar nem dar baixa.</p>
+<p><strong>Quem faz:</strong> quem tem a aba Financeiro.</p>
+<p><strong>Passo a passo</strong></p>
+<ol class="passos"><li>Abra a aba <strong>Conciliação bancária</strong>.</li><li>Clique em <strong>Contas bancárias</strong>.</li><li>Clique em <strong>Cadastrar conta</strong>.</li><li>Preencha: <strong>Empresa dona da conta</strong> (ACN ou DETECH), <strong>Nome da conta</strong> (como você quer ver na lista, por exemplo &quot;Banco do Exemplo ACN&quot;), <strong>Banco</strong> (escreva &quot;Caixa&quot; para o dinheiro em espécie), agência, <strong>número da conta</strong> com o dígito e o tipo.</li><li>Clique em <strong>Cadastrar conta</strong> para gravar.</li></ol>
+<figure><img src="img/02-conta-bancaria.jpg" alt="A janela Contas bancárias, com o formulário de cadastro" loading="lazy"><figcaption>A janela Contas bancárias, com o formulário de cadastro</figcaption></figure>
+<p><strong>O que acontece:</strong> a conta passa a aparecer na hora de programar e de dar baixa, <strong>só para os títulos da mesma empresa</strong>. Conta que não se usa mais se <strong>desativa</strong> (nada se apaga).</p>
+<aside class="caixa dica"><strong>Dica:</strong> cadastre todas as contas das duas empresas de uma vez. A mesma conta do banco não entra duas vezes.</aside>
+<h2 id="a-tela-contas-a-pagar">A tela Contas a pagar</h2>
+<figure><img src="img/03-contas-a-pagar.jpg" alt="A tela Contas a pagar: os números no alto e a lista dos títulos" loading="lazy"><figcaption>A tela Contas a pagar: os números no alto e a lista dos títulos</figcaption></figure>
+<p>No alto há duas visões: <strong>Títulos a pagar</strong> (o que já é dívida) e <strong>Previsão dos pedidos</strong> (o que ainda vem, veja adiante). O botão <strong>Atualizar</strong> lê tudo de novo.</p>
+<p><strong>Os números</strong> são sobre os títulos em aberto:</p>
+<div class="tabela"><table><thead><tr><th>Número</th><th>O que mostra</th></tr></thead><tbody><tr><td data-rotulo="Número"><strong>Vencidos</strong></td><td data-rotulo="O que mostra">Já passaram do vencimento</td></tr><tr><td data-rotulo="Número"><strong>Vencem hoje</strong></td><td data-rotulo="O que mostra">Vencem hoje</td></tr><tr><td data-rotulo="Número"><strong>Próximos 7 dias</strong> e <strong>30 dias</strong></td><td data-rotulo="O que mostra">O que está chegando</td></tr><tr><td data-rotulo="Número"><strong>A confirmar</strong></td><td data-rotulo="O que mostra">Vencimento ou valor provisório</td></tr><tr><td data-rotulo="Número"><strong>A aprovar</strong></td><td data-rotulo="O que mostra">Programados, esperando aprovação</td></tr><tr><td data-rotulo="Número"><strong>Aprovados</strong></td><td data-rotulo="O que mostra">Prontos para pagar no banco</td></tr><tr><td data-rotulo="Número"><strong>Previsto (pedidos sem nota)</strong></td><td data-rotulo="O que mostra">Previsão pelos pedidos de compra; <strong>não entra nos totais</strong></td></tr><tr><td data-rotulo="Número"><strong>Travados</strong></td><td data-rotulo="O que mostra">A nota não bate com o pedido</td></tr></tbody></table></div>
+<p>Logo abaixo vem o <strong>em aberto de cada empresa</strong> e o <strong>somado</strong> (o que é de uma empresa para a outra não conta no somado), e a linha da <strong>alçada</strong>.</p>
+<p><strong>Para achar um título:</strong> use a busca (fornecedor, CNPJ, número da nota, do título ou do pedido), as datas <strong>Vence de</strong> e <strong>até</strong>, e os botões <strong>Mostrar</strong> (Em aberto, Vencidos, Vencem hoje, Próximos 7 e 30 dias, A confirmar, A aprovar, Aprovados, Travados, Pagos, Antes do início, Cancelados, Todos), <strong>Quem deve</strong> (ACN, DETECH) e <strong>Origem</strong>.</p>
+<p><strong>Baixar planilha</strong> gera o que está na tela. <strong>Conferir com as notas</strong> refaz os títulos a partir das notas e dos conhecimentos de frete (não desfaz o que uma pessoa mudou e nunca cancela um título pago).</p>
+<p>Cada linha tem o botão <strong>Abrir</strong> (ou <strong>Confirmar</strong>, quando algo está a confirmar), e os selos dizem o que merece atenção: <strong>Vencido há N dias</strong>, <strong>Vence hoje</strong>, <strong>Vence em N dias</strong>, <strong>Vencimento a confirmar</strong>, <strong>Travado</strong>.</p>
+<h2 id="de-onde-os-títulos-vêm">De onde os títulos vêm</h2>
+<p>Você quase nunca digita um título: eles nascem sozinhos.</p>
+<div class="tabela"><table><thead><tr><th>Origem</th><th>Quando nasce</th></tr></thead><tbody><tr><td data-rotulo="Origem"><strong>Nota de entrada</strong></td><td data-rotulo="Quando nasce">Cada parcela escrita na nota vira um título quando a nota é guardada. Nota <strong>sem parcela</strong> gera um título com o vencimento <strong>a confirmar</strong></td></tr><tr><td data-rotulo="Origem"><strong>Conta sem nota</strong></td><td data-rotulo="Quando nasce">Quando você lança (aluguel, imposto, tarifa) ou quando uma <strong>conta fixa</strong> gera o mês</td></tr><tr><td data-rotulo="Origem"><strong>Serviço de terceiro</strong></td><td data-rotulo="Quando nasce">Quando o Financeiro <strong>aceita</strong> o pedido no quadro de pagamentos de terceiros</td></tr><tr><td data-rotulo="Origem"><strong>Frete</strong></td><td data-rotulo="Quando nasce">Quando um conhecimento de frete <strong>pago por nós</strong> é guardado</td></tr><tr><td data-rotulo="Origem"><strong>Verba de viagem</strong></td><td data-rotulo="Quando nasce">Quando o Financeiro <strong>libera a verba</strong> da viagem</td></tr></tbody></table></div>
+<p>Remessa de cliente e nota cancelada não geram título. O filtro <strong>Origem</strong> separa os cinco tipos.</p>
+<h2 id="abrir-um-título">Abrir um título</h2>
+<p>Clique em <strong>Abrir</strong>. A janela mostra quem recebe, a empresa que deve, o valor, o vencimento, de onde veio e o quadro <strong>Pagamento</strong>, com os botões que valem <strong>agora</strong> para aquele título.</p>
+<figure><img src="img/04-titulo.jpg" alt="A janela de um título, com o quadro Pagamento" loading="lazy"><figcaption>A janela de um título, com o quadro Pagamento</figcaption></figure>
+<p>No fim da janela fica o <strong>Histórico</strong>: quem fez o quê e quando.</p>
+<h2 id="programar-o-pagamento">Programar o pagamento</h2>
+<p><strong>Quando usar:</strong> para marcar o dia em que vamos pagar.</p>
+<p><strong>Quem faz:</strong> quem tem a aba Financeiro e <strong>Ver valores</strong>.</p>
+<p><strong>Passo a passo</strong></p>
+<ol class="passos"><li>Abra o título.</li><li>Clique em <strong>Programar o pagamento</strong>.</li><li>Escolha o <strong>dia</strong> (de hoje em diante) e a <strong>conta bancária</strong>. Só aparecem as contas da <strong>mesma empresa</strong> do título; se houver uma só, ela já vem escolhida.</li><li>Confirme.</li></ol>
+<figure><img src="img/05-programar.jpg" alt="A janela Programar o pagamento" loading="lazy"><figcaption>A janela Programar o pagamento</figcaption></figure>
+<p><strong>O que acontece:</strong> o título vai para <strong>Programado</strong> e espera a aprovação.</p>
+<p><strong>O que impede programar:</strong></p>
+<ul class="lista"><li>o vencimento ou o valor ainda está <strong>a confirmar</strong> (confirme antes);</li><li>o título é <strong>Antes do início</strong>;</li><li>não há conta bancária cadastrada para aquela empresa.</li></ul>
+<aside class="caixa atencao"><strong>Atenção:</strong> para <strong>mudar</strong> o dia ou a conta de um título já <strong>aprovado</strong>, primeiro use <strong>Tirar da programação</strong> (pede o motivo e desfaz a aprovação) e programe de novo.</aside>
+<h2 id="aprovar-o-pagamento">Aprovar o pagamento</h2>
+<p><strong>Quando usar:</strong> quando há títulos programados esperando autorização.</p>
+<p><strong>Quem faz:</strong> o <strong>Admin</strong> (qualquer valor) ou o perfil da <strong>alçada</strong> (até o limite por título; hoje o sistema nasce com R$ 5.000,00 para o <strong>Gerente administrativo</strong>, com a aba Financeiro e Ver valores).</p>
+<aside class="caixa atencao"><strong>Atenção:</strong> <strong>quem programou não aprova o próprio título</strong>, nem o Admin. Outra pessoa tem que aprovar.</aside>
+<p><strong>Passo a passo, um título</strong></p>
+<ol class="passos"><li>Abra o título programado.</li><li>Clique em <strong>Aprovar o pagamento</strong>.</li></ol>
+<p><strong>Passo a passo, vários de uma vez</strong></p>
+<ol class="passos"><li>Na lista, marque a caixa de cada título programado (a caixa só aparece para quem aprova).</li><li>Clique em <strong>Aprovar N título(s)</strong>.</li></ol>
+<figure><img src="img/06-aprovar-lote.jpg" alt="A lista com títulos marcados e o botão de aprovar em lote" loading="lazy"><figcaption>A lista com títulos marcados e o botão de aprovar em lote</figcaption></figure>
+<p>São até 200 de uma vez, e é <strong>tudo ou nada</strong>: se um deles não puder ser aprovado, nenhum é aprovado, e a tela diz por quê.</p>
+<p><strong>A alçada:</strong> o botão <strong>Ver a alçada…</strong> (o Admin vê <strong>Ver ou mudar a alçada…</strong>) mostra o limite, os perfis e o histórico. Só o Admin muda, com motivo.</p>
+<h2 id="título-travado-a-nota-não-bate-com-o-pedido">Título travado (a nota não bate com o pedido)</h2>
+<p>Se a nota que gerou o título está ligada a um pedido de compra e o <strong>valor</strong> foge do pedido mais do que a tolerância, o título fica <strong>Travado</strong>: dá para programar, mas não aprovar nem pagar. A quantidade sozinha não trava.</p>
+<p><strong>Quem libera:</strong> o Admin ou o gerente da alçada, com o <strong>motivo</strong> (por exemplo: o fornecedor cobrou frete na nota).</p>
+<p><strong>Passo a passo</strong></p>
+<ol class="passos"><li>Abra o título travado. O quadro do pedido de compra mostra a diferença.</li><li>Resolva o que der (nota errada, pedido errado) ou clique em <strong>Liberar a trava</strong> e escreva o motivo.</li></ol>
+<figure><img src="img/07-travado.jpg" alt="Um título travado, com o botão Liberar a trava" loading="lazy"><figcaption>Um título travado, com o botão Liberar a trava</figcaption></figure>
+<aside class="caixa atencao"><strong>Atenção:</strong> a liberação vale para a diferença daquele momento. Se a conferência mudar (outra nota ligada, pedido alterado), o título trava de novo.</aside>
+<h2 id="dar-baixa-registrar-que-foi-pago">Dar baixa (registrar que foi pago)</h2>
+<p><strong>Quando usar:</strong> depois de fazer o pagamento no banco.</p>
+<p><strong>Quem faz:</strong> quem tem a aba Financeiro e <strong>Ver valores</strong>. O título precisa estar <strong>Aprovado</strong> e sem trava.</p>
+<p><strong>Passo a passo</strong></p>
+<ol class="passos"><li>Abra o título e clique em <strong>Dar baixa (pago)</strong>.</li><li>Informe <strong>Pago em</strong> (hoje ou um dia que já passou) e a <strong>conta</strong> de onde saiu.</li><li>Se houve <strong>juros</strong>, <strong>multa</strong> ou <strong>desconto</strong>, preencha. O <strong>valor pago</strong> é o título + juros + multa − desconto.</li><li>Anexe o <strong>comprovante</strong> (PDF ou foto, até 20 MB). <strong>É obrigatório.</strong></li><li>Confirme.</li></ol>
+<figure><img src="img/08-baixa.jpg" alt="A janela Dar baixa, com o comprovante" loading="lazy"><figcaption>A janela Dar baixa, com o comprovante</figcaption></figure>
+<p><strong>O que acontece:</strong> o título vai para <strong>Pago</strong>. Se for conta sem nota, ela vira sozinha a <strong>despesa do centro de custo</strong>. Se for de uma compra, o pagamento do pedido passa a &quot;pago&quot; quando <strong>todos</strong> os títulos dele estiverem pagos.</p>
+<aside class="caixa dica"><strong>Dica:</strong> não existe pagamento pela metade. Se vai pagar só uma parte, <strong>divida</strong> o título em parcelas antes.</aside>
+<h2 id="desfazer-um-passo">Desfazer um passo</h2>
+<div class="tabela"><table><thead><tr><th>Você quer</th><th>O que fazer</th><th>Quem</th></tr></thead><tbody><tr><td data-rotulo="Você quer">Mudar o dia ou a conta antes de aprovar</td><td data-rotulo="O que fazer"><strong>Mudar a programação</strong></td><td data-rotulo="Quem">Financeiro</td></tr><tr><td data-rotulo="Você quer">Tirar um título da programação</td><td data-rotulo="O que fazer"><strong>Tirar da programação</strong> (com aprovado, pede o motivo)</td><td data-rotulo="Quem">Financeiro</td></tr><tr><td data-rotulo="Você quer">Voltar atrás numa aprovação</td><td data-rotulo="O que fazer"><strong>Desfazer a aprovação</strong></td><td data-rotulo="Quem">Admin; o gerente até o limite da alçada</td></tr><tr><td data-rotulo="Você quer">Corrigir uma baixa errada</td><td data-rotulo="O que fazer"><strong>Estornar a baixa</strong> (pede o motivo; o título volta a <strong>A pagar</strong>, sem programação nem aprovação; o comprovante fica no histórico)</td><td data-rotulo="Quem">Admin ou gerente</td></tr></tbody></table></div>
+<h2 id="confirmar-o-vencimento-dividir-cancelar">Confirmar o vencimento, dividir, cancelar</h2>
+<p>Na janela do título aberto:</p>
+<ul class="lista"><li><strong>Confirmar o vencimento</strong> (quando está a confirmar) ou <strong>Mudar o vencimento</strong> (pede o motivo). Na conta sem nota, o vencimento se muda em <strong>Editar a conta</strong>.</li><li><strong>Dividir em parcelas</strong> (só para o título de nota ou frete que veio <strong>sem parcela</strong>, e antes de programar): de 2 a 36 parcelas que somem <strong>exatamente</strong> o valor. O sistema sugere uma parcela a cada 30 dias.</li><li><strong>Cancelar o título</strong> (antes de programar; pede o motivo). Cancelar o de um serviço de terceiro <strong>devolve o pedido</strong> a quem pediu. O título de <strong>verba de viagem</strong> não se cancela aqui: a mudança é na viagem.</li><li><strong>Reabrir:</strong> só o que uma <strong>pessoa</strong> cancelou (o de serviço de terceiro não se reabre: o pedido voltou a quem pediu). O que o sistema cancelou porque a nota mudou volta sozinho se a nota voltar a valer.</li></ul>
+<h2 id="conta-sem-nota">Conta sem nota</h2>
+<p><strong>Quando usar:</strong> aluguel, imposto, tarifa do banco, taxa, qualquer conta que não tem nota de entrada.</p>
+<p><strong>Passo a passo</strong></p>
+<ol class="passos"><li>Na tela Contas a pagar, clique em <strong>Lançar conta a pagar</strong>.</li><li>Escolha a <strong>Empresa que paga</strong> (ACN ou DETECH).</li><li>Preencha <strong>A quem se paga</strong>, o CPF ou CNPJ (se tiver), a <strong>Descrição</strong>, a categoria, o <strong>Valor</strong>, o <strong>Vencimento</strong> e a <strong>Competência</strong> (o mês a que o gasto se refere).</li><li>Se for parcelado, informe <strong>Parcelas mensais</strong> (até 36). O sistema mostra os vencimentos antes de gravar.</li><li>Informe o <strong>Centro de custo</strong> (um só, ou <strong>Dividir entre centros</strong>, com os percentuais somando 100).</li><li>Se quiser, ligue a uma <strong>OP, OS, pedido de venda ou licitação</strong> e anexe o boleto.</li></ol>
+<figure><img src="img/09-conta-sem-nota.jpg" alt="A janela Lançar conta a pagar, com o rateio entre centros" loading="lazy"><figcaption>A janela Lançar conta a pagar, com o rateio entre centros</figcaption></figure>
+<p><strong>O que acontece:</strong> nasce um título (ou um por parcela) que segue o mesmo caminho: programar, aprovar, dar baixa. Enquanto está em aberto, o valor aparece como <strong>comprometido</strong> no centro de custo; pago, vira a <strong>despesa</strong> dele.</p>
+<aside class="caixa atencao"><strong>Atenção:</strong> o <strong>mês já fechado</strong> nos centros de custo não aceita lançar, mudar, cancelar nem reabrir conta daquela competência.</aside>
+<p>Para corrigir, abra o título e clique em <strong>Editar a conta</strong> (só enquanto não está programada). Mudar um valor ou um vencimento que já estava certo pede o motivo.</p>
+<h2 id="contas-fixas">Contas fixas</h2>
+<p><strong>Quando usar:</strong> a conta que se repete <strong>todo mês</strong> (aluguel, internet, luz, água).</p>
+<p><strong>Passo a passo</strong></p>
+<ol class="passos"><li>Clique em <strong>Contas fixas</strong>.</li><li>Clique em <strong>Nova conta fixa</strong>.</li><li>Preencha como a conta sem nota, mais o <strong>dia do vencimento</strong>, o <strong>primeiro mês</strong> e, se souber, o <strong>último mês</strong>.</li><li>Se o valor muda todo mês (luz, água, telefone), marque a caixa <strong>O valor muda todo mês</strong>.</li><li>Grave.</li></ol>
+<figure><img src="img/10-contas-fixas.jpg" alt="A janela Contas fixas, com as contas cadastradas" loading="lazy"><figcaption>A janela Contas fixas, com as contas cadastradas</figcaption></figure>
+<p><strong>O que acontece:</strong> todo dia o sistema confere e cria o título do mês (no começo do mês). O título da conta de valor que muda nasce com o <strong>último valor</strong> e o selo <strong>valor a confirmar</strong>: abra, clique em <strong>Confirmar o valor</strong> e digite o da fatura. <strong>Sem confirmar, não se programa.</strong></p>
+<p><strong>Desativar</strong> para a conta fixa (pede o motivo); nada se apaga. Mudar a conta fixa vale para os meses seguintes, não para o título que já nasceu.</p>
+<h2 id="previsão-dos-pedidos">Previsão dos pedidos</h2>
+<p><strong>Quando usar:</strong> para saber o que ainda <strong>vamos</strong> pagar pelos pedidos de compra que ainda não têm nota.</p>
+<p>Clique em <strong>Previsão dos pedidos</strong>, no alto da aba.</p>
+<figure><img src="img/11-previsao.jpg" alt="A visão Previsão dos pedidos" loading="lazy"><figcaption>A visão Previsão dos pedidos</figcaption></figure>
+<p>Cada linha é um fornecedor de um pedido comprado ou recebido a partir de 01/12/2026. As parcelas saem da <strong>condição de pagamento da cotação</strong>, contada do recebimento (o real ou o previsto): &quot;30/60/90&quot; são três parcelas iguais; &quot;à vista&quot; e &quot;Pix&quot; são no dia do recebimento; &quot;cartão&quot; também, com o aviso de conferir a fatura. Quando o sistema não entende a condição, a linha diz <strong>condição não lida</strong>.</p>
+<aside class="caixa atencao"><strong>Atenção:</strong> previsão <strong>não é dívida</strong> e não entra nos totais. Ela sai sozinha quando a nota é ligada ao pedido.</aside>
+<div class="tabela"><table><thead><tr><th>Botão</th><th>Para que serve</th></tr></thead><tbody><tr><td data-rotulo="Botão"><strong>Ligar a nota…</strong></td><td data-rotulo="Para que serve">A nota já chegou: ligue ao pedido e a previsão sai (o título vem da nota)</td></tr><tr><td data-rotulo="Botão"><strong>Dispensar…</strong></td><td data-rotulo="Para que serve">Não haverá nota para pagar (pago no cartão, nota de outro pedido); pede o motivo</td></tr><tr><td data-rotulo="Botão"><strong>Voltar a prever…</strong></td><td data-rotulo="Para que serve">Desfaz a dispensa</td></tr></tbody></table></div>
+<p>Os botões <strong>Mostrar</strong> separam: Data passou, Próximos 7 e 30 dias, Sem data, Condição não lida, Sem empresa (o pedido que não diz de quem é a compra) e Dispensadas. <strong>Baixar planilha</strong> gera a lista.</p>
+<h1 id="pendências-e-pagamentos-de-terceiros"><span class="parte">Parte 3</span>Pendências e pagamentos de terceiros</h1>
+<h2 id="pendências">Pendências</h2>
+<p>A aba <strong>Pendências</strong> mostra o que <strong>as viagens</strong> esperam do Financeiro. Nada se preenche aqui: clicar numa linha abre a viagem, onde só a parte do Financeiro fica liberada.</p>
+<figure><img src="img/12-pendencias.jpg" alt="A aba Pendências, com os três grupos" loading="lazy"><figcaption>A aba Pendências, com os três grupos</figcaption></figure>
+<div class="tabela"><table><thead><tr><th>Grupo</th><th>O que falta</th><th>Quando fica vermelho</th></tr></thead><tbody><tr><td data-rotulo="Grupo"><strong>Verba a liberar</strong></td><td data-rotulo="O que falta">A viagem está em Provisionamento e a verba ainda não foi liberada</td><td data-rotulo="Quando fica vermelho">Sai em até 2 dias, ou o dia já passou</td></tr><tr><td data-rotulo="Grupo"><strong>Custo real a lançar</strong></td><td data-rotulo="O que falta">A viagem terminou e o custo real não foi lançado</td><td data-rotulo="Quando fica vermelho">Terminou há 7 dias ou mais</td></tr><tr><td data-rotulo="Grupo"><strong>Comprovantes a anexar</strong></td><td data-rotulo="O que falta">A viagem terminou com custo sem comprovante</td><td data-rotulo="Quando fica vermelho">Não fica vermelho (lembrete)</td></tr></tbody></table></div>
+<p><strong>Liberar a verba</strong></p>
+<ol class="passos"><li>Clique na linha da viagem.</li><li>Confira a <strong>verba total</strong>, escolha a <strong>Empresa que paga a verba</strong> (ACN ou DETECH) e salve.</li><li>Clique em <strong>Liberar verba</strong>.</li></ol>
+<p><strong>O que acontece:</strong> a verba liberada gera um <strong>título nas Contas a pagar</strong> (quem recebe é a equipe; vence no dia da saída). Programar, aprovar e pagar a verba é nas Contas a pagar. Se a verba mudar depois, o título é cancelado e uma nova liberação cria outro.</p>
+<aside class="caixa atencao"><strong>Atenção:</strong> corrigir um valor que já estava preenchido na viagem (verba, pedágio, hotel, custo real) pede o <strong>motivo</strong> e fica no histórico.</aside>
+<h2 id="pagamentos-de-terceiros">Pagamentos de terceiros</h2>
+<p>Os pedidos de pagamento dos <strong>serviços de fora</strong> (película, pintura, lavagem…) chegam como <strong>cartões</strong> neste quadro. Aqui você só faz a <strong>triagem</strong>: confere, aceita ou devolve. <strong>O pagamento em si é nas Contas a pagar.</strong></p>
+<ol class="fluxo"><li>Solicitado</li><li>Em análise</li><li>Nas contas a pagar</li><li>Programado</li><li>Pago</li></ol>
+<figure><img src="img/13-terceiros.jpg" alt="O quadro de pagamentos de terceiros" loading="lazy"><figcaption>O quadro de pagamentos de terceiros</figcaption></figure>
+<div class="tabela"><table><thead><tr><th>Coluna</th><th>O que significa</th><th>Quem move</th></tr></thead><tbody><tr><td data-rotulo="Coluna"><strong>Solicitado</strong></td><td data-rotulo="O que significa">Pedido novo</td><td data-rotulo="Quem move">Você leva para <strong>Em análise</strong> ou aceita</td></tr><tr><td data-rotulo="Coluna"><strong>Em análise</strong></td><td data-rotulo="O que significa">Você está conferindo (nota, dados para pagar)</td><td data-rotulo="Quem move">Você aceita ou devolve</td></tr><tr><td data-rotulo="Coluna"><strong>Nas contas a pagar</strong></td><td data-rotulo="O que significa">Aceito: já virou título</td><td data-rotulo="Quem move">O título (nas Contas a pagar)</td></tr><tr><td data-rotulo="Coluna"><strong>Programado</strong></td><td data-rotulo="O que significa">O título tem dia marcado</td><td data-rotulo="Quem move">Sozinho, pelo título</td></tr><tr><td data-rotulo="Coluna"><strong>Pago</strong></td><td data-rotulo="O que significa">O título foi baixado</td><td data-rotulo="Quem move">Sozinho, pelo título</td></tr><tr><td data-rotulo="Coluna"><strong>Devolvido</strong></td><td data-rotulo="O que significa">Falta algo; volta a quem pediu</td><td data-rotulo="Quem move">Quem pediu pede de novo</td></tr></tbody></table></div>
+<p><strong>Aceitar um pedido</strong></p>
+<ol class="passos"><li>Abra o cartão. Confira o valor, os serviços, os <strong>dados para pagar</strong> (há botões de copiar) e a <strong>nota fiscal</strong> anexada. O selo vermelho <strong>Sem nota fiscal</strong> avisa quando não há.</li><li>Clique em <strong>Aceitar (vira título)</strong>.</li><li>Escolha a <strong>Empresa que paga</strong> e confirme.</li></ol>
+<figure><img src="img/14-aceitar.jpg" alt="A janela de aceitar o pedido" loading="lazy"><figcaption>A janela de aceitar o pedido</figcaption></figure>
+<p><strong>O que acontece:</strong> nasce o título nas Contas a pagar, com o vencimento do pedido (sem vencimento, ou antes de 01/12/2026, ele fica para hoje, <strong>a confirmar</strong>). O cartão passa sozinho a <strong>Programado</strong> e a <strong>Pago</strong> conforme o título anda, e o serviço, na tela de Serviços de terceiros, mostra <strong>Pago</strong>. O botão <strong>Abrir o título</strong> leva até ele.</p>
+<p><strong>Devolver</strong> pede o motivo. Se o pedido já tinha virado título, devolver só é possível enquanto o título está aberto e não programado, e o título é cancelado.</p>
+<p>Os filtros <strong>Sem nota fiscal</strong>, <strong>Vencidos e de hoje</strong>, <strong>Vencem em 7 dias</strong> e <strong>Cancelados</strong> e os botões de empresa ajudam a achar. Pagos e devolvidos há mais de 30 dias saem do quadro (<strong>Mostrar tudo</strong> traz de volta).</p>
+<aside class="caixa dica"><strong>Dica:</strong> arquivos podem ser anexados em qualquer coluna: <strong>Nota fiscal</strong>, <strong>Comprovante</strong> ou outro.</aside>
+<h1 id="conciliação-bancária-e-centros-de-custo"><span class="parte">Parte 4</span>Conciliação bancária e centros de custo</h1>
+<h2 id="conciliação-bancária">Conciliação bancária</h2>
+<p><strong>Quando usar:</strong> para conferir o extrato do banco com o que o sistema sabe: cada entrada e saída é ligada a uma venda, a uma compra ou a um centro de custo, ou é ignorada.</p>
+<figure><img src="img/15-conciliacao.jpg" alt="A tela de Conciliação bancária" loading="lazy"><figcaption>A tela de Conciliação bancária</figcaption></figure>
+<p><strong>Importar o extrato</strong></p>
+<ol class="passos"><li>Clique em <strong>Importar extrato</strong>.</li><li>Escolha o arquivo do banco (<strong>OFX</strong>, ou CSV com data, histórico e valor).</li><li>Escolha a <strong>conta cadastrada</strong>. Sem conta escolhida o botão <strong>Importar</strong> fica desligado.</li><li>Clique em <strong>Importar</strong>. Lançamento que já foi importado não entra de novo.</li></ol>
+<p><strong>Conciliar</strong></p>
+<ol class="passos"><li>Em cada lançamento pendente, clique em <strong>Conciliar</strong>. O sinal ✨ quer dizer que o sistema achou um registro com o mesmo valor.</li><li>Escolha a sugestão (venda ou nota faturada, fornecedor, pedido de compra ou despesa) ou procure pelo número.</li><li>Se não houver registro, escolha um <strong>Centro de custo</strong> e use <strong>Conciliar só com o centro de custo</strong>.</li><li>Tarifa ou transferência entre as contas: <strong>Ignorar</strong>.</li></ol>
+<figure><img src="img/16-conciliar.jpg" alt="A janela de conciliar um lançamento" loading="lazy"><figcaption>A janela de conciliar um lançamento</figcaption></figure>
+<p><strong>Desfazer</strong> volta o lançamento a pendente. Os filtros do alto separam mês, empresa, conta e situação (Pendentes, Conciliados, Ignorados, Todos). Lançamento sem empresa só aparece em <strong>Todas as empresas</strong>.</p>
+<aside class="caixa atencao"><strong>Atenção:</strong> os títulos das Contas a pagar <strong>não</strong> aparecem na lista de sugestões. O pagamento de conta sem nota aparece como <strong>despesa</strong> do centro depois da baixa; o resto, concilie pelo fornecedor, pedido ou pelo centro de custo.</aside>
+<h2 id="centros-de-custo">Centros de custo</h2>
+<p>É a aba que abre primeiro. Ela mostra quanto cada centro gastou no mês.</p>
+<figure><img src="img/17-centros.jpg" alt="A tela de Centros de custo" loading="lazy"><figcaption>A tela de Centros de custo</figcaption></figure>
+<div class="tabela"><table><thead><tr><th>O que há na tela</th><th>Para que serve</th></tr></thead><tbody><tr><td data-rotulo="O que há na tela"><strong>Filtros</strong> de mês, ano e etapa</td><td data-rotulo="Para que serve">Escolher o período</td></tr><tr><td data-rotulo="O que há na tela">Os números do alto</td><td data-rotulo="Para que serve">Total gasto, centros ativos, compras recebidas, pendentes e <strong>Sem centro</strong></td></tr><tr><td data-rotulo="O que há na tela">O gráfico</td><td data-rotulo="Para que serve">Despesas por centro</td></tr><tr><td data-rotulo="O que há na tela"><strong>Consolidado por Centro de Custo</strong></td><td data-rotulo="Para que serve">Uma linha por centro. Clique na linha para abrir o <strong>painel</strong> do centro; <strong>Ver</strong> lista as compras</td></tr><tr><td data-rotulo="O que há na tela"><strong>Exportar para Excel</strong></td><td data-rotulo="Para que serve">A planilha</td></tr><tr><td data-rotulo="O que há na tela"><strong>Faturamento de Compras</strong></td><td data-rotulo="Para que serve">Só consulta: quais compras esperam recebimento, estão liberadas ou foram <strong>pagas pelos títulos</strong>. O pagamento é nas Contas a pagar</td></tr></tbody></table></div>
+<p><strong>No painel do centro</strong> aparecem o <strong>Orçado</strong>, o <strong>Realizado</strong> (o que já foi pago ou lançado), o <strong>Comprometido</strong> (aprovado e ainda não pago, inclusive as contas em aberto) e o <strong>Saldo</strong>, do mês e do ano. Com 80% do orçamento o painel fica amarelo e com 100%, vermelho (avisa, não impede).</p>
+<p>O botão <strong>Gerenciar Centros</strong> (cadastro dos centros, tipos, categorias e orçamento) aparece para quem tem perfil Admin, Gerente ou Compras.</p>
+<p><strong>Lançar uma despesa</strong> direto no centro é para o que <strong>já foi pago por fora</strong> das contas a pagar (cartão, caixa). O que ainda vai ser pago entra pela conta sem nota. Se a despesa se repete todo mês, use <strong>Contas fixas</strong>.</p>
+<aside class="caixa atencao"><strong>Atenção:</strong> a despesa que veio de uma conta paga tem o selo <strong>Conta paga</strong> e não se edita nem se apaga no centro: o conserto é nas Contas a pagar (estornar a baixa).</aside>
+<h2 id="fechamento-do-mês">Fechamento do mês</h2>
+<p><strong>Quando usar:</strong> quando o mês está conferido e ninguém mais deve mexer.</p>
+<ol class="passos"><li>Clique em <strong>Fechamento do mês</strong>.</li><li>Confira o total do mês e o aviso das compras <strong>sem centro</strong>.</li><li>Feche. <strong>O Admin e os gerentes fecham; só o Admin reabre, com o motivo.</strong></li></ol>
+<p>Mês fechado não aceita despesa nova, medição nem correção de compra daquele mês.</p>
+<h2 id="compras-sem-centro">Compras sem centro</h2>
+<p>A contagem <strong>Sem Centro</strong>, no alto, abre a lista das compras que ninguém ligou a um centro. Escolha o centro em cada linha (ou marque várias e use <strong>Aplicar às marcadas</strong>) e <strong>Conferir e gravar</strong>. Só o Admin e os gerentes gravam.</p>
+<h2 id="custo-por-op">Custo por OP</h2>
+<p>A aba <strong>Custo por OP</strong> soma as compras <strong>ligadas</strong> a cada OP: o realizado, o comprometido e o previsto. <strong>Abrir OP</strong> leva à OP; a planilha sai pelo botão de exportar. Compra sem ligação com a OP não entra.</p>
+<h1 id="notas-de-entrada-demandas-e-tarefas"><span class="parte">Parte 5</span>Notas de entrada, demandas e tarefas</h1>
+<h2 id="notas-de-entrada">Notas de entrada</h2>
+<p>São as notas fiscais que os fornecedores emitem <strong>contra a empresa</strong>. A mesma tela aparece no Fiscal e no Compras.</p>
+<figure><img src="img/18-notas.jpg" alt="A aba Notas de entrada" loading="lazy"><figcaption>A aba Notas de entrada</figcaption></figure>
+<p><strong>Lançar os arquivos</strong></p>
+<ol class="passos"><li>Solte na área da tela os arquivos <strong>XML</strong> e <strong>PDF</strong> das notas (pode ser a pasta inteira).</li><li>Confira o que o sistema mostra: o que está pronto e o que foi <strong>barrado</strong> (chave errada, nota que não é nossa, nota não autorizada).</li><li>Clique em <strong>Guardar</strong>. <strong>Nada é gravado antes disso.</strong></li></ol>
+<p><strong>Quem lança:</strong> Fiscal, Financeiro e Compras, com <strong>Ver valores</strong>.</p>
+<p><strong>O que acontece:</strong> cada parcela da nota vira um <strong>título nas Contas a pagar</strong>. Por isso, guardar a nota certa é o primeiro passo do pagamento.</p>
+<aside class="caixa atencao"><strong>Atenção:</strong> a frase no alto da tela que diz que ela &quot;não gera conta a pagar&quot; é antiga. Desde 10/12/2026, as parcelas da nota guardada <strong>viram títulos</strong> nas Contas a pagar.</aside>
+<p>As visões no alto: <strong>Notas</strong>, <strong>Fretes (CT-e)</strong>, <strong>Serviços (NFS-e)</strong> (só Fiscal e Financeiro), <strong>Fornecedores</strong>, <strong>Produtos</strong>, <strong>Pedidos</strong> e <strong>Conferir com o SAT</strong> (a planilha da Fazenda, para saber de quais notas ainda falta o XML).</p>
+<p>Em <strong>Pedidos</strong>, a nota se liga ao pedido de compra: é o que confere o valor e é o que pode <strong>travar</strong> um título. Classificar o <strong>tipo</strong> da nota é do Fiscal e do Financeiro.</p>
+<h2 id="demandas">Demandas</h2>
+<p>São as demandas que outros setores abrem para o Financeiro. Cada uma passa por <strong>Pendente</strong>, <strong>Em Andamento</strong> e <strong>Concluída</strong>, com os botões <strong>Iniciar Execução</strong>, <strong>Pausar</strong> e <strong>Concluir</strong>. O relógio conta de segunda a sexta, das 8:00 às 17:48.</p>
+<figure><img src="img/19-demandas.jpg" alt="A aba Demandas do Financeiro" loading="lazy"><figcaption>A aba Demandas do Financeiro</figcaption></figure>
+<aside class="caixa dica"><strong>Dica:</strong> pedido de pagamento de <strong>serviço de fora</strong> não é mais uma demanda: ele chega no quadro <strong>Pagamentos de terceiros</strong>.</aside>
+<h2 id="tarefas">Tarefas</h2>
+<p>É o quadro das tarefas do próprio setor: <strong>A Fazer</strong>, <strong>Em Andamento</strong> e <strong>Concluído</strong>.</p>
+<figure><img src="img/20-tarefas.jpg" alt="O quadro de tarefas do Financeiro" loading="lazy"><figcaption>O quadro de tarefas do Financeiro</figcaption></figure>
+<ul class="lista"><li><strong>+ Nova tarefa</strong> cria; a tarefa pode se <strong>repetir</strong> (diária, semanal, quinzenal, mensal ou anual): ao concluir, nasce a próxima.</li><li>Você vê as tarefas de que é responsável. Quem coordena o setor vê todas, e essa permissão é marcada pelo Admin.</li><li>O sistema avisa um dia antes, no dia e depois do prazo. <strong>Tarefa vencida</strong> abre uma janela que pede o motivo e a nova data.</li><li><strong>Agenda</strong> mostra por data; <strong>Tipos</strong> organiza as categorias.</li></ul>
+<h1 id="regras-e-dúvidas"><span class="parte">Parte 6</span>Regras e dúvidas</h1>
+<h2 id="o-que-trava-cada-passo">O que trava cada passo</h2>
+<div class="tabela"><table><thead><tr><th>Passo</th><th>O que impede</th></tr></thead><tbody><tr><td data-rotulo="Passo"><strong>Programar</strong></td><td data-rotulo="O que impede">Vencimento ou valor a confirmar; título antes do início; sem conta bancária ativa da empresa; título já aprovado (tire da programação antes)</td></tr><tr><td data-rotulo="Passo"><strong>Aprovar</strong></td><td data-rotulo="O que impede">Título sem programação; travado; quem programou é a mesma pessoa; valor acima da sua alçada</td></tr><tr><td data-rotulo="Passo"><strong>Dar baixa</strong></td><td data-rotulo="O que impede">Título não aprovado; travado; sem comprovante; dia no futuro</td></tr><tr><td data-rotulo="Passo"><strong>Dividir</strong></td><td data-rotulo="O que impede">Título programado; título que já veio com parcela escrita na nota; soma diferente do valor</td></tr><tr><td data-rotulo="Passo"><strong>Cancelar</strong></td><td data-rotulo="O que impede">Título programado (tire antes); verba de viagem (mude na viagem)</td></tr><tr><td data-rotulo="Passo"><strong>Aceitar pedido de terceiro</strong></td><td data-rotulo="O que impede">Sem Ver valores; sem escolher a empresa</td></tr><tr><td data-rotulo="Passo"><strong>Liberar a verba</strong></td><td data-rotulo="O que impede">Viagem fora do Provisionamento; verba não salva; sem a empresa que paga</td></tr></tbody></table></div>
+<h2 id="quem-pode-o-quê">Quem pode o quê</h2>
+<div class="tabela"><table><thead><tr><th>Ação</th><th>Quem</th></tr></thead><tbody><tr><td data-rotulo="Ação">Ver as Contas a pagar</td><td data-rotulo="Quem">Aba Financeiro e Ver valores; o Admin</td></tr><tr><td data-rotulo="Ação">Programar, dar baixa, lançar conta sem nota, contas fixas</td><td data-rotulo="Quem">Aba Financeiro e Ver valores</td></tr><tr><td data-rotulo="Ação">Aprovar e liberar a trava</td><td data-rotulo="Quem">Admin; ou o perfil da alçada, até o limite por título</td></tr><tr><td data-rotulo="Ação">Desfazer a aprovação</td><td data-rotulo="Quem">Admin; o gerente até o limite da alçada</td></tr><tr><td data-rotulo="Ação">Estornar a baixa</td><td data-rotulo="Quem">Admin e o gerente da alçada</td></tr><tr><td data-rotulo="Ação">Mudar a alçada</td><td data-rotulo="Quem">Só o Admin</td></tr><tr><td data-rotulo="Ação">Fechar o mês dos centros</td><td data-rotulo="Quem">Admin e gerentes</td></tr><tr><td data-rotulo="Ação">Reabrir o mês</td><td data-rotulo="Quem">Só o Admin</td></tr></tbody></table></div>
+<h2 id="dúvidas-comuns">Dúvidas comuns</h2>
+<p><strong>Paguei no banco e a tela continua mostrando como aprovado. Por quê?</strong> O sistema não conversa com o banco. Dê a <strong>baixa</strong> com o comprovante.</p>
+<p><strong>Não consigo aprovar um título que eu mesmo programei.</strong> É de propósito: quem programou não aprova. Peça a outra pessoa que aprova.</p>
+<p><strong>O título aparece como &quot;Antes do início&quot; e não posso programar.</strong> Ele vence antes de 01/12/2026, quando o pagamento era feito no sistema antigo. Fica na lista para consulta, fora dos totais.</p>
+<p><strong>A nota chegou, mas não vejo o título.</strong> Confira se a nota foi <strong>guardada</strong> (aba Notas de entrada) e se não é remessa ou cancelada. Se estiver certa, use <strong>Conferir com as notas</strong>.</p>
+<p><strong>Guardei a nota e o título saiu com o vencimento de hoje.</strong> A nota não trazia parcela: o título nasce <strong>a confirmar</strong>. Abra e confirme o vencimento (ou divida em parcelas).</p>
+<p><strong>Cancelei um título por engano.</strong> Abra o título cancelado e use <strong>Reabrir</strong> (só vale para o que uma pessoa cancelou).</p>
+<p><strong>Lancei a baixa errada.</strong> O Admin ou o gerente usa <strong>Estornar a baixa</strong>; o título volta a <strong>A pagar</strong>.</p>
+<p><strong>A conta de luz apareceu com &quot;valor a confirmar&quot;.</strong> Abra o título, clique em <strong>Confirmar o valor</strong> e digite o da fatura. Só então dá para programar.</p>
+<p><strong>Pediram o pagamento ao prestador errado.</strong> No quadro de terceiros, abra o cartão e use <strong>Devolver</strong> com o motivo (se já virou título, ele é cancelado) para pedirem de novo.</p>
+<p><strong>Vi um valor em reais como &quot;</strong><em>&quot; ou a aba sumiu.<strong> Falta a permissão </strong>Ver valores</em>*. Peça ao Admin.</p><h1 id="historico-do-manual"><span class="parte">Fim</span>Histórico deste manual</h1><ul class="lista"><li><strong>14/12/2026</strong> — Primeira versão do manual: as contas a pagar (conta bancária, programar, aprovar, dar baixa, conta sem nota, contas fixas e previsão) e as outras abas do Financeiro.</li></ul></main>
+</div>
+<script>
+(function(){
+  try{
+    var z=document.createElement('div');z.className='zoom';z.innerHTML='<img alt="">';document.body.appendChild(z);
+    document.addEventListener('click',function(e){
+      var t=e.target;
+      if(t.tagName==='IMG'&&t.closest('main')){z.firstChild.src=t.src;z.classList.add('on');}
+      else if(z.classList.contains('on')){z.classList.remove('on');}
+    });
+    document.addEventListener('keydown',function(e){if(e.key==='Escape')z.classList.remove('on');});
+    var links=[].slice.call(document.querySelectorAll('nav.sum a'));
+    var alvo=links.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));});
+    function marca(){
+      var atual=-1;
+      for(var i=0;i<alvo.length;i++){if(alvo[i]&&alvo[i].getBoundingClientRect().top<120)atual=i;}
+      links.forEach(function(a,i){a.classList.toggle('atual',i===atual);});
+    }
+    window.addEventListener('scroll',marca,{passive:true});marca();
+    var b=document.querySelector('.tema');
+    if(b)b.addEventListener('click',function(){
+      var r=document.documentElement;
+      var escuro=r.getAttribute('data-theme')==='dark'||(!r.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme: dark)').matches);
+      r.setAttribute('data-theme',escuro?'light':'dark');
+    });
+  
+  var im=document.querySelector('.imprimir');if(im)im.addEventListener('click',function(){window.print();});
+  if(window.top!==window.self)document.documentElement.classList.add('embutido');}catch(e){}
+})();
+</script>
+</body></html>

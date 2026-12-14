@@ -52,6 +52,8 @@ O que **não** trava: hotel, pedágio, descrição do serviço, contrato, o cust
 
 **Abri a viagem pelas Pendências e não consigo mexer no roteiro, na equipe ou no contrato.** É de propósito: aberta pelo Financeiro, a viagem só deixa alterar a parte do Financeiro. Quem tem a aba Viagens altera o resto por lá.
 
+**Liberei a verba: onde faço o pagamento?** Nas **Contas a pagar** (aba do Financeiro): a liberação criou o título da verba. Na parte do Financeiro da viagem, o botão **Abrir nas Contas a pagar** leva até ele.
+
 **Não sei quais viagens esperam o Financeiro.** Abra **Financeiro > Pendências**: a lista reúne verba a liberar, custo real a lançar e comprovantes a anexar, com o prazo de cada uma.
 
 **O botão "A equipe saiu" diz "liberar o veículo, que está reservado para uso interno".** O carro da viagem está reservado fora de viagem nos mesmos dias. Veja a **Agenda** (barra cinza hachurada): troque o veículo da viagem, mude a data ou peça a quem fez a reserva para mudá-la ou cancelá-la.

@@ -101,7 +101,7 @@ Em **23/11/2026**, as OPs que estavam no PCP, no Almoxarifado e na Adaptação c
 
 **O "A pagar" não baixou depois de pedir o pagamento.** O contador baixa quando o pedido **nasce** como cartão no Financeiro. Se o selo do serviço diz **situação não lida**, a tela não conseguiu ler o cartão: clique em **Atualizar**. Se o Financeiro **devolveu** o pedido (veja o motivo no cartão) ou ele foi cancelado, o serviço **volta a "A pagar"**: corrija e peça de novo.
 
-**Pedi o pagamento do prestador errado.** Cancele o pedido (cartão em **Solicitado**, na aba **Pagamentos de terceiros** do Financeiro) ou peça ao Financeiro que o **devolva**; o serviço volta a "A pagar" e você pede de novo, já com o prestador certo.
+**Pedi o pagamento do prestador errado.** Cancele o pedido (cartão em **Solicitado**, na aba **Pagamentos de terceiros** do Financeiro) ou peça ao Financeiro que o **devolva** (se o pedido já virou título e foi programado, o Financeiro tira da programação antes); o serviço volta a "A pagar" e você pede de novo, já com o prestador certo.
 
 **Cancelei por engano.** O cancelado **não volta**: peça o serviço de novo. O pedido antigo continua no filtro **Cancelados**, com o motivo.
 

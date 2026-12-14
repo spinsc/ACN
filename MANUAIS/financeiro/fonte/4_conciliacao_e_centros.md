@@ -1,0 +1,68 @@
+# Conciliação bancária e centros de custo
+
+## Conciliação bancária
+
+**Quando usar:** para conferir o extrato do banco com o que o sistema sabe: cada entrada e saída é ligada a uma venda, a uma compra ou a um centro de custo, ou é ignorada.
+
+![A tela de Conciliação bancária](img/15-conciliacao.jpg)
+
+**Importar o extrato**
+
+1. Clique em **Importar extrato**.
+2. Escolha o arquivo do banco (**OFX**, ou CSV com data, histórico e valor).
+3. Escolha a **conta cadastrada**. Sem conta escolhida o botão **Importar** fica desligado.
+4. Clique em **Importar**. Lançamento que já foi importado não entra de novo.
+
+**Conciliar**
+
+1. Em cada lançamento pendente, clique em **Conciliar**. O sinal ✨ quer dizer que o sistema achou um registro com o mesmo valor.
+2. Escolha a sugestão (venda ou nota faturada, fornecedor, pedido de compra ou despesa) ou procure pelo número.
+3. Se não houver registro, escolha um **Centro de custo** e use **Conciliar só com o centro de custo**.
+4. Tarifa ou transferência entre as contas: **Ignorar**.
+
+![A janela de conciliar um lançamento](img/16-conciliar.jpg)
+
+**Desfazer** volta o lançamento a pendente. Os filtros do alto separam mês, empresa, conta e situação (Pendentes, Conciliados, Ignorados, Todos). Lançamento sem empresa só aparece em **Todas as empresas**.
+
+> **Atenção:** os títulos das Contas a pagar **não** aparecem na lista de sugestões. O pagamento de conta sem nota aparece como **despesa** do centro depois da baixa; o resto, concilie pelo fornecedor, pedido ou pelo centro de custo.
+
+## Centros de custo
+
+É a aba que abre primeiro. Ela mostra quanto cada centro gastou no mês.
+
+![A tela de Centros de custo](img/17-centros.jpg)
+
+| O que há na tela | Para que serve |
+|---|---|
+| **Filtros** de mês, ano e etapa | Escolher o período |
+| Os números do alto | Total gasto, centros ativos, compras recebidas, pendentes e **Sem centro** |
+| O gráfico | Despesas por centro |
+| **Consolidado por Centro de Custo** | Uma linha por centro. Clique na linha para abrir o **painel** do centro; **Ver** lista as compras |
+| **Exportar para Excel** | A planilha |
+| **Faturamento de Compras** | Só consulta: quais compras esperam recebimento, estão liberadas ou foram **pagas pelos títulos**. O pagamento é nas Contas a pagar |
+
+**No painel do centro** aparecem o **Orçado**, o **Realizado** (o que já foi pago ou lançado), o **Comprometido** (aprovado e ainda não pago, inclusive as contas em aberto) e o **Saldo**, do mês e do ano. Com 80% do orçamento o painel fica amarelo e com 100%, vermelho (avisa, não impede).
+
+O botão **Gerenciar Centros** (cadastro dos centros, tipos, categorias e orçamento) aparece para quem tem perfil Admin, Gerente ou Compras.
+
+**Lançar uma despesa** direto no centro é para o que **já foi pago por fora** das contas a pagar (cartão, caixa). O que ainda vai ser pago entra pela conta sem nota. Se a despesa se repete todo mês, use **Contas fixas**.
+
+> **Atenção:** a despesa que veio de uma conta paga tem o selo **Conta paga** e não se edita nem se apaga no centro: o conserto é nas Contas a pagar (estornar a baixa).
+
+## Fechamento do mês
+
+**Quando usar:** quando o mês está conferido e ninguém mais deve mexer.
+
+1. Clique em **Fechamento do mês**.
+2. Confira o total do mês e o aviso das compras **sem centro**.
+3. Feche. **O Admin e os gerentes fecham; só o Admin reabre, com o motivo.**
+
+Mês fechado não aceita despesa nova, medição nem correção de compra daquele mês.
+
+## Compras sem centro
+
+A contagem **Sem Centro**, no alto, abre a lista das compras que ninguém ligou a um centro. Escolha o centro em cada linha (ou marque várias e use **Aplicar às marcadas**) e **Conferir e gravar**. Só o Admin e os gerentes gravam.
+
+## Custo por OP
+
+A aba **Custo por OP** soma as compras **ligadas** a cada OP: o realizado, o comprometido e o previsto. **Abrir OP** leva à OP; a planilha sai pelo botão de exportar. Compra sem ligação com a OP não entra.

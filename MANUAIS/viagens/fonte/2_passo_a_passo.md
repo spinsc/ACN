@@ -154,6 +154,8 @@ Cada pessoa grava **só o grupo que pode editar**, e cada setor deixa uma linha 
 
 A parte mostra sempre o estado da verba: **"Verba liberada por Fulano em dd/mm"** (verde) ou **"Verba ainda não liberada"** (vermelho, com o botão). Se o Financeiro **mudar o valor depois de liberar**, a liberação **deixa de valer sozinha**: o aviso passa a dizer **"A verba mudou depois de liberada"** e é preciso liberar de novo. Se houver alteração ainda não salva na viagem, o botão pede que você salve antes (a liberação vale o valor que está gravado). **Sem a empresa que paga escolhida e salva, a verba não é liberada**: o sistema avisa e nada é gravado.
 
+**Depois de liberar, a verba vira um título nas Contas a pagar** (quem recebe é a equipe; vence no dia da saída; é da empresa que paga a verba). A própria parte do Financeiro mostra o título (**TP-…**) e onde ele está (**A pagar**, programado, aprovado ou pago), com o botão **Abrir nas Contas a pagar** para quem vê as contas. **Programar, aprovar e pagar a verba é nas Contas a pagar.** Se a verba ou a empresa mudar, ou a viagem voltar para antes do Provisionamento, o título é cancelado sozinho, e uma nova liberação cria outro (se parte já foi paga, o novo vale só a diferença). O título de verba não se cancela à mão. Verbas liberadas antes de 12/12/2026 não têm título.
+
 > **Atenção:** a viagem **só pode sair para Andamento** com a **equipe, o veículo, o km de saída e a verba total liberada**. Hotel, pedágio, serviço e contrato **não travam** a saída.
 
 > **Dica:** o Financeiro não precisa procurar as viagens: elas aparecem sozinhas na aba **Pendências** do Financeiro (veja abaixo).
