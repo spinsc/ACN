@@ -6,6 +6,7 @@
   "ordem": 1,
   "atualizadoEm": "2026-12-14",
   "mudancas": [
+    { "data": "2026-12-14", "texto": "Janela Novo atendimento em garantia (e Editar) reorganizada em cinco blocos, na ordem em que se preenche: venda de origem (que já preenche o cliente), cliente, veículo, o que aconteceu e quem acompanha. Os campos ocupam a largura toda e a janela se ajusta a celular e tablet. Foto 51 refeita." },
     { "data": "2026-12-14", "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova." },
     { "data": "2026-12-11", "texto": "Ficha de garantia: nova seção Material enviado ao cliente, que gera a OP de garantia (valor zero) e a manda ao Almoxarifado, ao frete e ao Fiscal (nota de remessa em garantia), com o selo GARANTIA em todas as filas. A OS feita por terceiro fica com o SAC, fora da fila da Adaptação, até o registro do atendimento. A ficha só encerra com o material entregue e as OS executadas. Sem foto nova." },
     { "data": "2026-12-08", "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova." },

@@ -99,15 +99,12 @@ A **ficha de garantia** é o **prontuário** de um atendimento em garantia: do r
 **Passo a passo:**
 
 1. Aba **Garantia** > **Novo atendimento**.
-2. Preencha (tudo com **\*** é obrigatório):
-   - **Cliente\*** e **Contato do cliente (telefone ou e-mail)\***;
-   - **Veículo (catálogo)\***: procure por marca, modelo ou ano. Se não existir, **+ Novo** cadastra;
-   - **Placa** ou **Chassi**: **ao menos um dos dois**. A placa é conferida (formato ABC1234 ou ABC1D23); o chassi tem 17 letras e números, sem I, O e Q. O sistema tira espaços e traços e deixa em maiúscula;
-   - **Origem da venda\***: **OP**, **OS do SAC** ou **Nota fiscal da venda**. Para OP e OS, **digite o número e escolha na lista**; para nota fiscal, digite o número. Escolher a **OS** de origem já preenche cliente, contato e chassi (só o que está em branco);
-   - **Descrição da falha\***: o que o cliente relata, quando começou, o que já foi tentado;
-   - **Data da ocorrência\***: o dia da falha (**não pode ser futura**);
-   - **Responsável pelo atendimento\***: vem você; troque se for outra pessoa;
-   - **Quem é copiado\***: **ao menos uma pessoa**. Quem é copiado **recebe os avisos** do atendimento (**Selecionar todos** coloca todos).
+2. Preencha os cinco blocos da janela, de cima para baixo (tudo com **\*** é obrigatório):
+   - **1. Venda de origem\***: **OP**, **OS do SAC** ou **Nota fiscal da venda**. Para OP e OS, **digite o número e escolha na lista**; para nota fiscal, digite o número. Escolher a **OP** preenche o nome do cliente; escolher a **OS** preenche cliente, contato e chassi (nos dois casos, só o que está em branco);
+   - **2. Cliente\***: o nome e o **telefone ou e-mail**;
+   - **3. Veículo\***: o veículo do **catálogo** (procure por marca, modelo ou ano; se não existir, **+ Novo** cadastra) e a **placa** ou o **chassi**, **ao menos um dos dois**. A placa é conferida (formato ABC1234 ou ABC1D23); o chassi tem 17 letras e números, sem I, O e Q. O sistema tira espaços e traços e deixa em maiúscula;
+   - **4. O que aconteceu\***: a **data da ocorrência** (o dia da falha, **não pode ser futura**) e a **descrição da falha** (o que o cliente relata, quando começou, o que já foi tentado);
+   - **5. Quem acompanha\***: o **responsável pelo atendimento** (vem você; troque se for outra pessoa) e **quem é copiado** (**ao menos uma pessoa**; recebe os avisos do atendimento; **Selecionar todos** coloca todos).
 3. Clique **Abrir atendimento**.
 
 ![Janela Novo atendimento em garantia](img/51-garantia-nova-ficha.jpg)

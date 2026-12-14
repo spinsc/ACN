@@ -50,6 +50,11 @@ const diaValido = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) &&
 export function validarGarantia(c: RegistroG, hoje: string): string[] {
   const erros: string[] = [];
   const vazio = (v: unknown) => !String(v ?? '').trim();
+  // a lista sai na ordem dos blocos da janela (14/12/2026): venda de origem, cliente, veículo, o que aconteceu, quem acompanha
+  if (!ORIGENS_GARANTIA[c.origem_tipo]) erros.push('a origem da venda (OP, OS do SAC ou nota fiscal)');
+  else if (vazio(c.origem_ref)) erros.push(c.origem_tipo === 'nf' ? 'o número da nota fiscal' : `a ${ORIGENS_GARANTIA[c.origem_tipo]} de origem (escolha na lista)`);
+  else if (c.origem_tipo === 'op' && vazio(c.opl_id)) erros.push('a OP de origem (escolha na lista)');
+  else if (c.origem_tipo === 'os' && vazio(c.os_id)) erros.push('a OS de origem (escolha na lista)');
   if (vazio(c.cliente_nome)) erros.push('o nome do cliente');
   if (vazio(c.cliente_contato)) erros.push('o contato do cliente (telefone ou e-mail)');
   // 04/11/2026: contato só com números é telefone e precisa ser completo (DDD + número); com "@" ou letras vale como e-mail e não é conferido aqui
@@ -59,13 +64,9 @@ export function validarGarantia(c: RegistroG, hoje: string): string[] {
   if (!placa && !chassi) erros.push('a placa ou o chassi');
   if (placa && !PLACA_VALIDA.test(placa)) erros.push(`uma placa válida (a digitada, "${c.placa}", não tem o formato ABC1234 nem ABC1D23)`);
   if (chassi && !CHASSI_VALIDO.test(chassi)) erros.push('um chassi válido (17 letras e números, sem I, O e Q)');
-  if (!ORIGENS_GARANTIA[c.origem_tipo]) erros.push('a origem da venda (OP, OS do SAC ou nota fiscal)');
-  else if (vazio(c.origem_ref)) erros.push(c.origem_tipo === 'nf' ? 'o número da nota fiscal' : `a ${ORIGENS_GARANTIA[c.origem_tipo]} de origem (escolha na lista)`);
-  else if (c.origem_tipo === 'op' && vazio(c.opl_id)) erros.push('a OP de origem (escolha na lista)');
-  else if (c.origem_tipo === 'os' && vazio(c.os_id)) erros.push('a OS de origem (escolha na lista)');
-  if (vazio(c.descricao_falha)) erros.push('a descrição da falha');
   if (!diaValido(c.data_ocorrencia)) erros.push('a data da ocorrência');
   else if (String(c.data_ocorrencia) > hoje) erros.push('a data da ocorrência (não pode ser no futuro)');
+  if (vazio(c.descricao_falha)) erros.push('a descrição da falha');
   if (!c.responsavel?.email || vazio(c.responsavel?.nome)) erros.push('o responsável pelo atendimento');
   const copiados = Array.isArray(c.copiados) ? c.copiados.filter((p: ItemG) => p?.email) : [];
   if (!copiados.length) erros.push('quem é copiado (ao menos uma pessoa)');

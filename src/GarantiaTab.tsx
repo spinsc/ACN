@@ -140,78 +140,94 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Livr
   };
 
   // sem fechar ao clicar fora: um clique solto perdia a ficha inteira já digitada
+  // Ordem dos blocos (14/12/2026, pedido do Matheus: "a ordem não faz sentido"): a venda de origem vem primeiro porque escolhê-la preenche o cliente (a OS também o contato e o chassi);
+  // depois o cliente, o veículo, o que aconteceu e quem acompanha. A lista "Falta ou está errado" (GarantiaModelo) segue a mesma ordem.
   return (
     <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-gar-jan" role="dialog" aria-label={editando ? 'Editar atendimento em garantia' : 'Novo atendimento em garantia'}>
+      <div className="modal-box acn-modal-cadastro acn-gar-jan acn-gar-form-jan" role="dialog" aria-label={editando ? 'Editar atendimento em garantia' : 'Novo atendimento em garantia'}>
         <div className="acn-modal-cab">
           <span className="modal-title"><Icone path={mdiShieldCheckOutline} size={18} /> {editando ? `Editar ${inicial.numero}` : 'Novo atendimento em garantia'}</span>
         </div>
-        <div className="acn-modal-corpo">
-          <div className="acn-ajuda">Tudo com * é obrigatório. Quem abre o atendimento entra sozinho como autor; o número (GAR-0001/2026) é dado ao gravar.</div>
+        <div className="acn-modal-corpo acn-gar-form">
+          <div className="acn-ajuda">Tudo com * é obrigatório.{editando ? '' : ' O número (GAR-0001/2026) é dado ao gravar e quem abre entra sozinho como autor.'}</div>
 
-          <div className="acn-gar-grade">
-            <div><label className="acn-label">Cliente *</label>
-              <input className="acn-input" aria-label="Cliente" value={c.cliente_nome} onChange={e => mudar('cliente_nome', e.target.value)} /></div>
-            <div><label className="acn-label">Contato do cliente (telefone ou e-mail) *</label>
-              <CampoTelefone aceitaEmail aria-label="Contato do cliente" placeholder="(51) 98644-0747 ou e-mail" valor={c.cliente_contato} onChange={v => mudar('cliente_contato', v)} /></div>
+          <div className="acn-quadro">
+            <div className="acn-quadro-titulo">1. Venda de origem</div>
+            <div className="acn-gar-origem">
+              <div className="acn-gar-f"><label className="acn-label">Origem da venda *</label>
+                <select className="acn-input" aria-label="Origem da venda" value={c.origem_tipo} onChange={e => trocarTipo(e.target.value)}>
+                  {Object.entries(ORIGENS_GARANTIA).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+                </select></div>
+              {c.origem_tipo === 'nf'
+                ? <div className="acn-gar-f"><label className="acn-label">Número da nota fiscal *</label>
+                  <input className="acn-input" aria-label="Número da nota fiscal" value={c.origem_ref} onChange={e => mudar('origem_ref', e.target.value)} /></div>
+                : <div className="acn-gar-f"><label className="acn-label">{c.origem_tipo === 'op' ? 'OP de origem' : 'OS de origem'} *</label>
+                  {c.origem_ref
+                    ? <div className="acn-gar-escolhida"><Selo familia="ok" ponto={false}>{c.origem_ref}</Selo>
+                      <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Trocar a origem" onClick={() => setC((x: Livre) => ({ ...x, origem_ref: '', opl_id: '', os_id: '' }))}>Trocar</Botao></div>
+                    : <>
+                      <input className="acn-input" aria-label="Buscar a origem" placeholder={c.origem_tipo === 'op' ? 'Digite o número da OP…' : 'Digite o número da OS…'} value={busca} onChange={e => buscarOrigem(e.target.value)} />
+                      {erroBusca && <div className="acn-ajuda atencao">Não foi possível buscar ({erroBusca}).</div>}
+                      {resultados.length > 0 && (
+                        <div className="acn-dev-op-lista">
+                          {resultados.map(o => (
+                            <ItemDeLista key={o.id} onClick={() => escolherOrigem(o)}>
+                              <strong>{c.origem_tipo === 'op' ? o.opl : o.numero_os}</strong> — {o.cliente_nome || '—'}
+                            </ItemDeLista>
+                          ))}
+                        </div>
+                      )}
+                    </>}
+                </div>}
+            </div>
+            {c.origem_tipo !== 'nf' && <div className="acn-ajuda">{c.origem_tipo === 'op'
+              ? 'Escolher a OP preenche o nome do cliente, se estiver em branco.'
+              : 'Escolher a OS preenche o cliente, o contato e o chassi que estiverem em branco.'}</div>}
           </div>
 
-          <div><label className="acn-label">Veículo (catálogo) *</label>
-            <SelectVeiculo valor={c.veiculo_id} currentUser={currentUser}
-              onChange={(id: string, v: Livre | null) => setC((x: Livre) => ({ ...x, veiculo_id: id || '', veiculo_nome: v ? (v.nome_exibicao || [v.marca, v.modelo].filter(Boolean).join(' ')) : '' }))} /></div>
-
-          <div className="acn-gar-grade">
-            <div><label className="acn-label">Placa</label>
-              <input className="acn-input" aria-label="Placa" placeholder="ABC1D23" value={c.placa} onChange={e => mudar('placa', normalizarPlaca(e.target.value).slice(0, 7))} /></div>
-            <div><label className="acn-label">Chassi</label>
-              <input className="acn-input" aria-label="Chassi" placeholder="17 caracteres" value={c.chassi} onChange={e => mudar('chassi', normalizarChassi(e.target.value).slice(0, 17))} /></div>
-          </div>
-          <div className="acn-ajuda">Placa ou chassi: ao menos um dos dois.</div>
-
-          <div className="acn-gar-grade">
-            <div><label className="acn-label">Origem da venda *</label>
-              <select className="acn-input" aria-label="Origem da venda" value={c.origem_tipo} onChange={e => trocarTipo(e.target.value)}>
-                {Object.entries(ORIGENS_GARANTIA).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
-              </select></div>
-            {c.origem_tipo === 'nf'
-              ? <div><label className="acn-label">Número da nota fiscal *</label>
-                <input className="acn-input" aria-label="Número da nota fiscal" value={c.origem_ref} onChange={e => mudar('origem_ref', e.target.value)} /></div>
-              : <div><label className="acn-label">{c.origem_tipo === 'op' ? 'OP de origem' : 'OS de origem'} *</label>
-                {c.origem_ref
-                  ? <div className="acn-gar-escolhida"><Selo familia="ok" ponto={false}>{c.origem_ref}</Selo>
-                    <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Trocar a origem" onClick={() => setC((x: Livre) => ({ ...x, origem_ref: '', opl_id: '', os_id: '' }))}>Trocar</Botao></div>
-                  : <>
-                    <input className="acn-input" aria-label="Buscar a origem" placeholder={c.origem_tipo === 'op' ? 'Digite o número da OP…' : 'Digite o número da OS…'} value={busca} onChange={e => buscarOrigem(e.target.value)} />
-                    {erroBusca && <div className="acn-ajuda atencao">Não foi possível buscar ({erroBusca}).</div>}
-                    {resultados.length > 0 && (
-                      <div className="acn-dev-op-lista">
-                        {resultados.map(o => (
-                          <ItemDeLista key={o.id} onClick={() => escolherOrigem(o)}>
-                            <strong>{c.origem_tipo === 'op' ? o.opl : o.numero_os}</strong> — {o.cliente_nome || '—'}
-                          </ItemDeLista>
-                        ))}
-                      </div>
-                    )}
-                  </>}
-              </div>}
+          <div className="acn-quadro">
+            <div className="acn-quadro-titulo">2. Cliente</div>
+            <div className="acn-gar-dupla">
+              <div className="acn-gar-f"><label className="acn-label">Cliente *</label>
+                <input className="acn-input" aria-label="Cliente" value={c.cliente_nome} onChange={e => mudar('cliente_nome', e.target.value)} /></div>
+              <div className="acn-gar-f"><label className="acn-label">Telefone ou e-mail *</label>
+                <CampoTelefone aceitaEmail aria-label="Contato do cliente" placeholder="(51) 98644-0747 ou e-mail" valor={c.cliente_contato} onChange={v => mudar('cliente_contato', v)} /></div>
+            </div>
           </div>
 
-          <div><label className="acn-label">Descrição da falha *</label>
-            <textarea className="acn-input" rows={3} aria-label="Descrição da falha" placeholder="O que o cliente relata: o que acontece, quando começou, o que já foi tentado" value={c.descricao_falha} onChange={e => mudar('descricao_falha', e.target.value)} /></div>
+          <div className="acn-quadro">
+            <div className="acn-quadro-titulo">3. Veículo</div>
+            <div className="acn-gar-f"><label className="acn-label">Veículo (catálogo) *</label>
+              <SelectVeiculo valor={c.veiculo_id} currentUser={currentUser}
+                onChange={(id: string, v: Livre | null) => setC((x: Livre) => ({ ...x, veiculo_id: id || '', veiculo_nome: v ? (v.nome_exibicao || [v.marca, v.modelo].filter(Boolean).join(' ')) : '' }))} /></div>
+            <div className="acn-gar-dupla">
+              <div className="acn-gar-f"><label className="acn-label">Placa</label>
+                <input className="acn-input" aria-label="Placa" placeholder="ABC1D23" value={c.placa} onChange={e => mudar('placa', normalizarPlaca(e.target.value).slice(0, 7))} /></div>
+              <div className="acn-gar-f"><label className="acn-label">Chassi</label>
+                <input className="acn-input" aria-label="Chassi" placeholder="17 caracteres" value={c.chassi} onChange={e => mudar('chassi', normalizarChassi(e.target.value).slice(0, 17))} /></div>
+            </div>
+            <div className="acn-ajuda">Informe ao menos um dos dois: placa ou chassi.</div>
+          </div>
 
-          <div className="acn-gar-grade">
-            <div><label className="acn-label">Data da ocorrência *</label>
+          <div className="acn-quadro">
+            <div className="acn-quadro-titulo">4. O que aconteceu</div>
+            <div className="acn-gar-f acn-gar-data"><label className="acn-label">Data da ocorrência *</label>
               <input type="date" className="acn-input" aria-label="Data da ocorrência" max={hojeISO()} value={c.data_ocorrencia} onChange={e => mudar('data_ocorrencia', e.target.value)} /></div>
-            <div><label className="acn-label">Responsável pelo atendimento *</label>
-              <select className="acn-input" aria-label="Responsável pelo atendimento" value={c.responsavel?.email || ''}
-                onChange={e => { const u = usuarios.find((x) => x.email === e.target.value); mudar('responsavel', u ? { email: u.email, nome: u.nome } : null); }}>
-                <option value="">Escolha…</option>
-                {c.responsavel?.email && !usuarios.some((u) => u.email === c.responsavel.email) && <option value={c.responsavel.email}>{c.responsavel.nome}</option>}
-                {usuarios.map((u) => <option key={u.id} value={u.email}>{u.nome}</option>)}
-              </select></div>
+            <div className="acn-gar-f"><label className="acn-label">Descrição da falha *</label>
+              <textarea className="acn-input" rows={4} aria-label="Descrição da falha" placeholder="O que o cliente relata: o que acontece, quando começou, o que já foi tentado" value={c.descricao_falha} onChange={e => mudar('descricao_falha', e.target.value)} /></div>
           </div>
 
-          <ParticipantesPicker value={c.copiados} onChange={(v: Livre[]) => mudar('copiados', v)} donoEmail={c.responsavel?.email} rotulo="Quem é copiado (recebe os avisos do atendimento) *" />
+          <div className="acn-quadro">
+            <div className="acn-quadro-titulo">5. Quem acompanha</div>
+            <div className="acn-gar-f"><label className="acn-label">Responsável pelo atendimento *</label>
+                <select className="acn-input" aria-label="Responsável pelo atendimento" value={c.responsavel?.email || ''}
+                  onChange={e => { const u = usuarios.find((x) => x.email === e.target.value); mudar('responsavel', u ? { email: u.email, nome: u.nome } : null); }}>
+                  <option value="">Escolha…</option>
+                  {c.responsavel?.email && !usuarios.some((u) => u.email === c.responsavel.email) && <option value={c.responsavel.email}>{c.responsavel.nome}</option>}
+                  {usuarios.map((u) => <option key={u.id} value={u.email}>{u.nome}</option>)}
+                </select></div>
+            <ParticipantesPicker value={c.copiados} onChange={(v: Livre[]) => mudar('copiados', v)} donoEmail={c.responsavel?.email} rotulo="Quem é copiado (recebe os avisos) *" />
+          </div>
         </div>
         <div className="acn-modal-rodape">
           <Botao onClick={onFechar} disabled={salvando}>Cancelar</Botao>

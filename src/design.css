@@ -6173,6 +6173,23 @@ body.dark .acn-link-b:not(#acn):focus-visible { outline-color: var(--acn-brand-i
 .acn-gar-pedido { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border: 1px solid var(--acn-line); border-radius: var(--acn-r1); background: var(--acn-neutral-soft); }
 /* as janelas da Garantia são largas: o quadro de custos e a ficha não cabem em 500 px */
 html body .modal-box.acn-modal-cadastro.acn-gar-jan { width: min(880px, 96vw); max-width: 880px; }
+/* Janela de abrir e editar a ficha (14/12/2026): blocos na ordem em que se preenche; o campo ocupa a coluna inteira (sem isso cada caixa ficava na largura natural) */
+html body .modal-box.acn-modal-cadastro.acn-gar-jan.acn-gar-form-jan { width: min(760px, 96vw); max-width: 760px; }
+.acn-gar-form > .acn-quadro { grid-template-columns: minmax(0, 1fr); flex-shrink: 0; gap: 10px; }
+.acn-gar-dupla { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; align-items: start; }
+.acn-gar-origem { display: grid; grid-template-columns: minmax(0, 210px) minmax(0, 1fr); gap: 10px; align-items: start; }
+@media (max-width: 560px) { .acn-gar-origem { grid-template-columns: minmax(0, 1fr); } }
+.acn-gar-f { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-width: 0; }
+.acn-gar-f > .acn-input { width: 100%; min-width: 0; box-sizing: border-box; }
+.acn-gar-f > input.acn-input, .acn-gar-f > select.acn-input, .acn-gar-f > .acn-gar-escolhida { height: 34px; }
+.acn-gar-f > textarea.acn-input { min-height: 96px; resize: vertical; }
+.acn-gar-data { max-width: 210px; }
+html body .acn-gar-form .acn-item-linha:not(#acn) { white-space: normal; overflow-wrap: anywhere; }
+/* no celular a regra geral das janelas acrescenta 16 px em volta: somados ao corpo e ao bloco, sobrava pouco para o campo */
+@media (hover: none) and (pointer: coarse) and (max-width: 639.98px) {
+  html body .modal-overlay .modal-box.acn-gar-form-jan { padding: 0 !important; }
+  .acn-gar-form { padding: 12px 10px; }
+}
 
 /* ══ SAC > Garantia (G6, 20/10/2026) — relatório semanal ══ */
 .acn-gar-rel-semana { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
