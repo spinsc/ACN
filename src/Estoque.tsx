@@ -2093,14 +2093,93 @@ function ModalCategoriasEstoque({ categorias, itens, currentUser, onClose, onMud
     </div>
   );
 }
+/**
+ * A janela de contagem de um item: cega (não mostra o saldo do sistema); só depois de digitar compara com o saldo de agora e, se diferir, manda conferir de novo.
+ * Usada na aba Estoque e no "Contar agora" da linha do kit (Almoxarifado 5.5, 14/12/2026).
+ */
+export function ModalContagem({ item, currentUser, onClose, onGravado, dica, marca, vinculo }: {
+  item: { id: string; nome?: string | null; unidade?: string | null };
+  currentUser?: UsuarioLogado | null;
+  onClose: () => void;
+  onGravado: () => void;
+  /** instrução a mais, dita na janela */
+  dica?: string;
+  /** texto que vai no extrato antes da observação */
+  marca?: string;
+  vinculo?: { tipo: string; id: string; descricao: string } | null;
+}) {
+  const [valor, setValor] = useState('');
+  const [obs, setObs] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  const gravar = async () => {
+    if (valor === '' || !Number.isFinite(Number(valor)) || Number(valor) < 0) { alert('Informe a quantidade contada.'); return; }
+    // Contagem cega (Almoxarifado 5.4, 14/12/2026): a janela não mostra o saldo. Só depois de digitar o sistema compara, com o saldo de AGORA, e manda conferir de novo se diferir.
+    setSalvando(true);
+    const { data: atual, error: erroSaldo } = await supabase.from('cadastro_itens').select('estoque_atual,unidade').eq('id', item.id).single();
+    if (erroSaldo || !atual) { setSalvando(false); alert('Não foi possível conferir o saldo agora, então a contagem não foi gravada. Tente de novo.'); return; }
+    const diferenca = Math.round((Number(valor) - Number(atual.estoque_atual || 0)) * 1000) / 1000;
+    if (diferenca !== 0 && !await confirmar(
+      'O sistema tinha ' + fmtQtd(atual.estoque_atual) + ' ' + (atual.unidade || 'UN') + ' e você contou ' + fmtQtd(valor) + ' (diferença de ' + (diferenca > 0 ? '+' : '') + fmtQtd(diferenca) + ').\n\n' +
+      'Conte de novo para ter certeza. Gravar ' + fmtQtd(valor) + ' como saldo?')) { setSalvando(false); return; }
+    const r = await movimentarEstoque({
+      itemId: item.id, tipo: 'contagem', quantidade: valor,
+      motivo: MOTIVO.CONTAGEM, observacoes: [marca, obs.trim()].filter(Boolean).join(' · ') || null, vinculo, currentUser,
+    });
+    setSalvando(false);
+    if (r?.erro) { alert('Não foi possível gravar a contagem: ' + r.erro); return; }
+    if (r?.ignorado) { alert('Este item não está sob controle de estoque.'); return; }
+    // contagem que revela menos do que se pensava também pede reposição
+    let aviso = '';
+    if (r?.requisicao?.criada) {
+      aviso = `Contagem gravada. O saldo ficou em ${fmtQtd(r.saldo_depois)}, no mínimo ou abaixo dele, então a reposição de ${fmtQtd(r.requisicao.quantidade)} foi pedida sozinha — ${paraQuem(r.requisicao)}.`;
+    } else if (r?.requisicao?.jaExistia) {
+      aviso = `Contagem gravada. O saldo está no mínimo, mas já existe reposição em aberto — ${paraQuem(r.requisicao)}. Nenhum pedido novo foi criado.`;
+    }
+    // 7.x (15/10/2026): a reposição que não nasceu (pedido recusado, conferência dos pedidos abertos ou do mínimo que falhou) não era avisada — a contagem fechava como se tudo tivesse ido bem
+    const semReposicao = avisosDaReposicao(r);
+    if (semReposicao.length) aviso += `${aviso ? '\n\n' : 'Contagem gravada.\n\n'}⚠️ ${semReposicao.join('\n⚠️ ')}`;
+    if (aviso) alert(aviso);
+    onGravado();
+  };
+
+  return (
+    <div className="modal-overlay acn-est-sobre">
+      <div className="modal-box acn-est-pe-modal">
+        <div className="modal-title">📦 Contagem — {item.nome}</div>
+        <div className="acn-est-dica">
+          O saldo passa a ser exatamente o que você contar. A diferença fica registrada no extrato,
+          com o saldo de antes e o de depois — nada é apagado.
+        </div>
+        {dica && <div className="acn-est-dica"><b>{dica}</b></div>}
+        <label className="acn-label">Quantidade contada na prateleira *</label>
+        <input type="number" min={0} step="any" autoFocus className="acn-input acn-est-pe-obs-campo"
+          value={valor} onChange={e => setValor(e.target.value)} />
+        <div className="acn-est-pe-contagem-nota">
+          Em {item.unidade || 'UN'}. Se a contagem não bater com o sistema, a tela avisa antes de gravar.
+        </div>
+        <label className="acn-label">Observação</label>
+        <input className="acn-input acn-est-pe-obs" value={obs}
+          onChange={e => setObs(e.target.value)} placeholder="Ex.: sobrou caixa fechada no fundo" />
+        <div className="acn-est-botoes">
+          <Botao className={'acn-est-b ' + ('acn-est-bt verde cresce' + (salvando ? ' ocupado' : ''))}
+            disabled={salvando} onClick={gravar}>
+            {salvando ? 'Gravando...' : 'Gravar contagem'}
+          </Botao>
+          <Botao className="acn-est-b acn-est-bt cinza" disabled={salvando}
+            onClick={onClose}>Cancelar</Botao>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 
 export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | null }) {
   const [itens, setItens] = useState<ItemCadastro[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [busca, setBusca] = useState('');
   const [contando, setContando] = useState<ItemCadastro | null>(null);   // item em contagem
-  const [valorContagem, setValorContagem] = useState('');
-  const [obsContagem, setObsContagem] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [procurarNovo, setProcurarNovo] = useState('');
   const [achados, setAchados] = useState<ItemCadastro[]>([]);
@@ -2224,38 +2303,6 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
     const { error } = await supabase.from('cadastro_itens')
       .update({ controla_estoque: false }).eq('id', item.id);
     if (error) { alert('Não foi possível desabilitar: ' + error.message); return; }
-    recarregar();
-  };
-
-  const gravarContagem = async () => {
-    if (valorContagem === '' || !Number.isFinite(Number(valorContagem)) || Number(valorContagem) < 0) { alert('Informe a quantidade contada.'); return; }
-    // Contagem cega (Almoxarifado 5.4, 14/12/2026): a janela não mostra o saldo. Só depois de digitar o sistema compara, com o saldo de AGORA, e manda conferir de novo se diferir.
-    setSalvando(true);
-    const { data: atual, error: erroSaldo } = await supabase.from('cadastro_itens').select('estoque_atual,unidade').eq('id', contando!.id).single();
-    if (erroSaldo || !atual) { setSalvando(false); alert('Não foi possível conferir o saldo agora, então a contagem não foi gravada. Tente de novo.'); return; }
-    const diferenca = Math.round((Number(valorContagem) - Number(atual.estoque_atual || 0)) * 1000) / 1000;
-    if (diferenca !== 0 && !await confirmar(
-      'O sistema tinha ' + fmtQtd(atual.estoque_atual) + ' ' + (atual.unidade || 'UN') + ' e você contou ' + fmtQtd(valorContagem) + ' (diferença de ' + (diferenca > 0 ? '+' : '') + fmtQtd(diferenca) + ').\n\n' +
-      'Conte de novo para ter certeza. Gravar ' + fmtQtd(valorContagem) + ' como saldo?')) { setSalvando(false); return; }
-    const r = await movimentarEstoque({
-      itemId: contando!.id, tipo: 'contagem', quantidade: valorContagem,
-      motivo: MOTIVO.CONTAGEM, observacoes: obsContagem.trim() || null, currentUser,
-    });
-    setSalvando(false);
-    if (r?.erro) { alert('Não foi possível gravar a contagem: ' + r.erro); return; }
-    if (r?.ignorado) { alert('Este item não está sob controle de estoque.'); return; }
-    // contagem que revela menos do que se pensava também pede reposição
-    let aviso = '';
-    if (r?.requisicao?.criada) {
-      aviso = `Contagem gravada. O saldo ficou em ${fmtQtd(r.saldo_depois)}, no mínimo ou abaixo dele, então a reposição de ${fmtQtd(r.requisicao.quantidade)} foi pedida sozinha — ${paraQuem(r.requisicao)}.`;
-    } else if (r?.requisicao?.jaExistia) {
-      aviso = `Contagem gravada. O saldo está no mínimo, mas já existe reposição em aberto — ${paraQuem(r.requisicao)}. Nenhum pedido novo foi criado.`;
-    }
-    // 7.x (15/10/2026): a reposição que não nasceu (pedido recusado, conferência dos pedidos abertos ou do mínimo que falhou) não era avisada — a contagem fechava como se tudo tivesse ido bem
-    const semReposicao = avisosDaReposicao(r);
-    if (semReposicao.length) aviso += `${aviso ? '\n\n' : 'Contagem gravada.\n\n'}⚠️ ${semReposicao.join('\n⚠️ ')}`;
-    if (aviso) alert(aviso);
-    setContando(null); setValorContagem(''); setObsContagem('');
     recarregar();
   };
 
@@ -2464,7 +2511,7 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
                       <td className="acn-est-pe-td-dir">
                         {pode && (
                           <div className="acn-est-pe-acoes-linha">
-                            <Botao className="acn-est-b acn-est-pe-contar" onClick={() => { setContando(i); setValorContagem(''); setObsContagem(''); }}>
+                            <Botao className="acn-est-b acn-est-pe-contar" onClick={() => setContando(i)}>
                               Contar
                             </Botao>
                             <MenuAcoes itens={[
@@ -2583,32 +2630,8 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
       )}
 
       {contando && (
-        <div className="modal-overlay acn-est-sobre">
-          <div className="modal-box acn-est-pe-modal">
-            <div className="modal-title">📦 Contagem — {contando.nome}</div>
-            <div className="acn-est-dica">
-              O saldo passa a ser exatamente o que você contar. A diferença fica registrada no extrato,
-              com o saldo de antes e o de depois — nada é apagado.
-            </div>
-            <label className="acn-label">Quantidade contada na prateleira *</label>
-            <input type="number" min={0} step="any" autoFocus className="acn-input acn-est-pe-obs-campo"
-              value={valorContagem} onChange={e => setValorContagem(e.target.value)} />
-            <div className="acn-est-pe-contagem-nota">
-              Em {contando.unidade || 'UN'}. Se a contagem não bater com o sistema, a tela avisa antes de gravar.
-            </div>
-            <label className="acn-label">Observação</label>
-            <input className="acn-input acn-est-pe-obs" value={obsContagem}
-              onChange={e => setObsContagem(e.target.value)} placeholder="Ex.: sobrou caixa fechada no fundo" />
-            <div className="acn-est-botoes">
-              <Botao className={'acn-est-b ' + ('acn-est-bt verde cresce' + (salvando ? ' ocupado' : ''))}
-                disabled={salvando} onClick={gravarContagem}>
-                {salvando ? 'Gravando...' : 'Gravar contagem'}
-              </Botao>
-              <Botao className="acn-est-b acn-est-bt cinza" disabled={salvando}
-                onClick={() => setContando(null)}>Cancelar</Botao>
-            </div>
-          </div>
-        </div>
+        <ModalContagem item={contando} currentUser={currentUser} onClose={() => setContando(null)}
+          onGravado={() => { setContando(null); recarregar(); }} />
       )}
     </div>
   );

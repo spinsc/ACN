@@ -56,7 +56,7 @@ import {
 import type { Opl } from './OpTipo';
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, aberta pelo botão do Almoxarifado (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
-import { PainelEstoque, PainelFabricacaoRecebimento, baixarKitDaOp, textoDaBaixa, faltaDeEstoqueNoKit, textoFaltaEstoque, reservaDeOutrasNoKit, textoReservaDeOutras, saldosDoKit } from './Estoque';
+import { PainelEstoque, PainelFabricacaoRecebimento, baixarKitDaOp, textoDaBaixa, faltaDeEstoqueNoKit, textoFaltaEstoque, reservaDeOutrasNoKit, textoReservaDeOutras, ModalContagem, podeGerirEstoque, saldosDoKit } from './Estoque';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ItemE } from './EstruturaDominio';
 import type { PendenciaSanada } from './PendenciasSanadas';
@@ -170,6 +170,9 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
   // saldo de cada item da lista, para o checklist saber o que dá para marcar
   const [saldosKit, setSaldosKit] = useState({});
+  // 5.5 (14/12/2026): "Contar agora" na linha sem saldo do kit (mantém a trava do Kit 100% sem parar o chão); o Telecom não tem estoque
+  const [contandoNoKit, setContandoNoKit] = useState<{ linha: ItemE; opl: Opl } | null>(null);
+  const podeContar = !doTelecom && podeGerirEstoque(currentUser);
   const [salvandoSeparacao, setSalvandoSeparacao] = useState(false);
   const [modalDevolver, setModalDevolver] = useState<Opl | null>(null);
   // Solicitação de reposição de estoque (nova) — pedido de compra/fabricação
@@ -1169,7 +1172,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     // Telecom: ainda não há estoque (22/10/2026), então nada se confere nem se baixa aqui (a separação do Rádio sem veículo em adaptação, 01/12/2026, também passa por este caminho)
     const semSaldo = doTelecom ? [] : await faltaDeEstoqueNoKit({ opl: modalSeriais!, linhas: conferencia });
     if (semSaldo.length) {
-      alert(`Não dá para fechar o Kit 100%: ${semSaldo.length} item(ns) sob controle sem saldo no estoque.\n\n${textoFaltaEstoque(semSaldo)}\n\nConfira a prateleira — se o material estiver lá, faça uma contagem no painel de estoque. Se não estiver, use LIBERAR C/ PENDÊNCIA.`);
+      alert(`Não dá para fechar o Kit 100%: ${semSaldo.length} item(ns) sob controle sem saldo no estoque.\n\n${textoFaltaEstoque(semSaldo)}\n\nConfira a prateleira ${podeContar ? 'e, se o material estiver lá, use "Contar agora" na linha do item' : '— se o material estiver lá, faça uma contagem no painel de estoque'}. Se não estiver, use LIBERAR C/ PENDÊNCIA.`);
       return;
     }
 
@@ -2237,7 +2240,8 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                 );
               })()}
 
-              <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={doTelecom} comSerial={!ehVendaEnvioOp(modalEmbalagem)} opl={modalEmbalagem} setor={setor} />
+              <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={doTelecom} comSerial={!ehVendaEnvioOp(modalEmbalagem)} opl={modalEmbalagem} setor={setor}
+                onContar={podeContar ? linha => setContandoNoKit({ linha, opl: modalEmbalagem! }) : undefined} />
               {/* o serial de cada item vai na linha dele (coluna Serial da separação, logo acima); esta caixa é só para serial de algo que NÃO está na lista (e guarda o texto de OPs antigas) */}
               {conferencia.length > 0 && !ehVendaEnvioOp(modalEmbalagem) && (
                 <div className="form-group">
@@ -2302,7 +2306,8 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                   Informe o número de série de cada equipamento na linha do próprio item (coluna Serial) antes de liberar para o PCP. O produto já sai do Almoxarifado com o serial aplicado.
                 </div>
               )}
-              <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={doTelecom} comSerial opl={modalSeriais} setor={setor} />
+              <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={doTelecom} comSerial opl={modalSeriais} setor={setor}
+                onContar={podeContar ? linha => setContandoNoKit({ linha, opl: modalSeriais! }) : undefined} />
               <ChecklistPendencias op={modalSeriais} vinculos={pendenciasDe(modalSeriais).map((p: ItemE) => ({ ...p, grupo: 'demanda' }))}
                 modo="almox" currentUser={currentUser}
                 onMudou={(novo: ItemE) => setModalSeriais((m) => ({ ...m!, pendencias_kit: novo }))} />
@@ -2330,6 +2335,18 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
             </div>
           </div>
         </div>
+      )}
+
+      {contandoNoKit && (
+        <ModalContagem
+          item={{ id: String(contandoNoKit.linha.item_id), nome: contandoNoKit.linha.nome, unidade: (saldosKit as Record<string, { unidade?: string }>)[String(contandoNoKit.linha.item_id)]?.unidade || contandoNoKit.linha.unidade }}
+          currentUser={currentUser}
+          dica="Conte a prateleira e some o que você já separou para este kit e ainda não salvou."
+          marca={`Contado na separação da OP ${contandoNoKit.opl.opl}`}
+          vinculo={{ tipo: 'op', id: contandoNoKit.opl.id, descricao: `OP ${contandoNoKit.opl.opl}` }}
+          onClose={() => setContandoNoKit(null)}
+          onGravado={async () => { const { opl } = contandoNoKit; setContandoNoKit(null); setSaldosKit(await saldosDoKit({ opl, linhas: conferencia })); }}
+        />
       )}
 
       {/* MODAL IMPORTAR SERIAIS EM LOTE — cada linha colada = uma unidade, na ordem /01..NN */}

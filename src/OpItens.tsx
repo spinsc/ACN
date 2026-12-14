@@ -576,7 +576,7 @@ export const situacaoDaLinha = (l: Livre, saldos: Livre = {}) => {
 // `semEstoque` (22/10/2026): o Telecom usa o mesmo checklist, mas ainda não tem estoque — o texto de rodapé não pode prometer baixa
 // `comSerial` (23/10/2026): cada linha ganha o seu campo de serial (kiting e embalagem de envio); sem ele a tabela é a de sempre
 // `opl` (27/10/2026): com a OP à mão o cabeçalho ganha o botão "Imprimir lista" (item, código e quantidade a separar — ListaDeSeparacao.ts); `setor` é o nome que sai no papel
-export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = false, comSerial = false, opl = null, setor = 'Almoxarifado' }: { linhas: Livre[]; onChange: (v: Livre[]) => void; saldos?: Livre; semEstoque?: boolean; comSerial?: boolean; opl?: Opl | null; setor?: string }) {
+export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = false, comSerial = false, opl = null, setor = 'Almoxarifado', onContar }: { linhas: Livre[]; onChange: (v: Livre[]) => void; saldos?: Livre; semEstoque?: boolean; comSerial?: boolean; opl?: Opl | null; setor?: string; onContar?: (linha: Livre) => void }) {
   // onde cada item fica na prateleira (só no Almoxarifado: o setor sem estoque não usa). Leitura antes do retorno abaixo: gancho não pode ficar depois dele
   const { locais, erro: erroLocais } = useLocaisDosItens((linhas || []).map(l => l.item_id as string | null | undefined), !semEstoque);
   if (!linhas?.length) return null;
@@ -639,6 +639,7 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
                   {l.descricao && <span className="acn-opit-peq">{l.descricao}</span>}
                   {st.semSaldo && <div className="acn-opit-semsaldo">
                     sem saldo: precisa de {fmtQ(st.aTirar)} e tem {fmtQ(st.saldo)} {st.unidade || l.unidade}
+                    {onContar && l.item_id && <>{' '}<Botao pequeno data-acn-nao-suja title="Conte a peça na prateleira e corrija o saldo sem sair do kit" onClick={() => onContar(l)}>Contar agora</Botao></>}
                   </div>}
                 </td>
                 <td className="dir sem-quebra" title={l.ocorrencias > 1 ? `Soma de ${l.ocorrencias} linhas da BOM${l.instala?.length ? ` — instala: ${l.instala.join(', ')}` : ''}` : undefined}>{fmtQ(l.planejado)} {l.unidade}</td>
