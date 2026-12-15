@@ -1,11 +1,11 @@
 ---
 name: saude-banco
-description: Checar a saúde do banco (Supabase) e medir o custo de uma mudança antes e depois de publicar. Use depois de qualquer deploy ou migração, quando o sistema estiver lento ou com timeout, ou quando o usuário digitar /saude-banco.
+description: Checar a saúde do banco (Supabase) e medir o custo de uma mudança antes e depois de publicar, e conferir a segurança (RLS, políticas e scripts .sql fora do git). Use depois de qualquer deploy ou migração, quando o sistema estiver lento ou com timeout, quando uma tabela nova for criada, ou quando o usuário digitar /saude-banco.
 ---
 
 # Saúde do banco — ensaio antes, checagem depois
 
-Criada em 13/11/2026, depois que a migração "Ver como" (12/11) encareceu ~10x a conferência de acesso que as regras chamam por linha e o sistema deu timeout (instância pequena, CPU compartilhada que estoura e é limitada). Projeto Supabase: `qgemelnuqdilnggxmrdw`. **Só lê e mede; não grava nada.** Responda em português, em linguagem de processo.
+Criada em 13/11/2026, depois que a migração "Ver como" (12/11) encareceu ~10x a conferência de acesso que as regras chamam por linha e o sistema deu timeout (instância pequena, CPU compartilhada que estoura e é limitada). Projeto Supabase: `qgemelnuqdilnggxmrdw`. **Só lê e mede; não grava nada.** Responda em português, em linguagem de processo. A parte C (segurança) foi acrescentada em 15/12/2026 (`PLANO_BLINDAGEM_AMBIENTE.md`, etapa 3).
 
 As ferramentas do Supabase (`execute_sql`, `query_logs`) são deferidas: carregue-as numa só chamada de `ToolSearch` (`select:mcp__0efd1d0a-c7df-4fc5-86ed-4fd92cf82fc5__execute_sql,mcp__0efd1d0a-c7df-4fc5-86ed-4fd92cf82fc5__query_logs`).
 
@@ -25,6 +25,18 @@ Faça as quatro medidas e dê o veredito em poucas linhas:
 4. **Consultas mais caras** (`execute_sql`): `select calls, round(mean_exec_time::numeric,1) mean_ms, round(max_exec_time::numeric) max_ms, left(regexp_replace(query,'\s+',' ','g'),150) q from pg_stat_statements where query not ilike '%pg_stat%' and query not ilike 'SELECT wal%' order by total_exec_time desc limit 8;` — média acima de 100 ms numa consulta que roda muitas vezes é suspeita. `pg_stat_statements_reset()` só com pedido, porque zera o histórico.
 
 Se algo estiver fora do normal: diga qual das quatro, o que mudou por último (`select version, name from supabase_migrations.schema_migrations order by version desc limit 10` e `git log`), e proponha a correção — **não aplique migração sem o OK do usuário**. O último recurso, que é do usuário, é subir a instância no painel do Supabase (Settings → Compute and Disk).
+
+## C) SEGURANÇA — RLS, políticas e scripts SQL fora do git (rode junto da parte B, depois de criar tabela nova e, se ninguém pedir, uma vez por semana)
+
+Duas conferências, **as duas só de leitura**. Responda com o veredito das duas em poucas linhas.
+
+1. **RLS e políticas do `public`.** Rode `supabase/sql/checagem_rls_e_politicas.sql` pelo `execute_sql` (projeto `qgemelnuqdilnggxmrdw`) e leia a coluna `severidade`:
+   - **`1-PROBLEMA`** = tabela SEM RLS, ou o gatilho `ensure_rls` sumiu/foi desligado (a cópia dele está em `supabase/sql/00_ensure_rls.sql`). **Abra a resposta com isto, em destaque**, diga qual tabela e proponha a correção (`alter table … enable row level security` + a política do padrão do projeto, ver CLAUDE.md, Banco). **Não aplique sem o OK do usuário.**
+   - **`2-REVISAR`** = RLS ligado e nenhuma política: a tabela está invisível para o sistema. Compare com a linha de base abaixo; tabela que não estava lá é tabela nova esquecida (a causa comum: o gatilho liga o RLS, mas não cria a política). Liste os nomes e pergunte o que fazer (política, ou apagar com confirmação; CLAUDE.md, regra 5).
+   - **`3-ESPERADO`** (só o servidor toca: `configuracoes_email_smtp`, `nfc_pin_tentativas`, `pessoa_colunas_lista`, `ponto_rotina_segredo`, `ver_como_sessoes`) e **`4-COPIA`** (cópia de segurança de correção em massa): só conte. Tabela nova que for proposital sem política entra na lista `so_servidor` do próprio arquivo SQL.
+   - **Linha de base de 15/12/2026:** 312 tabelas no `public`, 312 com RLS, **0 problemas**; 55 sem política = **8 a revisar** (`chicotes_fabricacao`, `expedicao_envios`, `kiting_checklist`, `kpis_setores`, `pcp_pedidos_chicotes`, `sac_os_sequence`, `serralheria_demandas`, `serralheria_trabalhos`: em 15/12/2026 o código do sistema não cita nenhuma delas, só o Painel de dados do Admin cita `pcp_pedidos_chicotes`), 5 esperadas e 42 cópias de segurança. **Cópia de segurança é dado real parado (valores, nomes, telefones): proteger já está, mas o prazo para apagar é decisão do usuário.**
+2. **Scripts `.sql` fora do git** (Bash, da raiz do projeto): `git status --short -- '*.sql'` — `??` = o script nunca foi versionado, `M` = foi alterado e não commitado. Em seguida compare o que o banco aplicou com o que o repositório tem: `select version, name from supabase_migrations.schema_migrations order by version desc limit 15` e `ls -t supabase/sql | head -20`; migração aplicada pelo MCP cujo SQL não está em `supabase/sql/` é **deriva** (o repositório não consegue recriar o banco). Diga quantos e quais; **não commite sozinha**, peça ao usuário (o commit dos scripts é decisão dele).
+
 
 ## Regras que evitam o problema desde o começo
 
