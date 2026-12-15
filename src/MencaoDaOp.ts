@@ -9,7 +9,8 @@ import type { Opl } from './OpTipo';
 export type AlvoDaMencao = { id: string; nome: string; aba: string };
 export type ResultadoDaMencao = { avisados: string[]; erro?: string; semHistorico?: string };
 
-export async function mencionarNaOp({ op, alvos, texto, usuario, setorOrigem }: { op: Opl; alvos: readonly AlvoDaMencao[]; texto: string; usuario: UsuarioLogado; setorOrigem: string }): Promise<ResultadoDaMencao> {
+/** `semAndamento`: só a caixa de Menções recebe a linha; o andamento da OP não ganha o mesmo texto (o aviso da Logística, que vem junto de um recado que o Almoxarifado já gravou no andamento). */
+export async function mencionarNaOp({ op, alvos, texto, usuario, setorOrigem, semAndamento = false }: { op: Opl; alvos: readonly AlvoDaMencao[]; texto: string; usuario: UsuarioLogado; setorOrigem: string; semAndamento?: boolean }): Promise<ResultadoDaMencao> {
   if (!alvos.length) return { avisados: [], erro: 'Não achei ninguém para avisar.' };
   const quem = usuario?.nome || setorOrigem;
   const quando = new Date().toISOString();
@@ -23,6 +24,7 @@ export async function mencionarNaOp({ op, alvos, texto, usuario, setorOrigem }: 
   const { error: erroMenc } = await supabase.from('mencoes').insert(linhas);
   if (erroMenc) return { avisados: [], erro: `Não foi possível avisar (${erroMenc.message}).` };
   const r: ResultadoDaMencao = { avisados: alvos.map(a => a.nome) };
+  if (semAndamento) return r;
   try {
     const { error } = await supabase.from('op_acompanhamentos').insert({
       referencia_id: opNumero, referencia_tipo: 'op', referencia_desc: `OP ${opNumero}`, setor: setorOrigem, texto,

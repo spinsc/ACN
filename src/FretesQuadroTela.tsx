@@ -8,7 +8,7 @@ import { Botao, MenuAcoes, Selo } from './Interface';
 import type { ItemMenu } from './Interface';
 import type { FreteLog } from './LogisticaTipos';
 import {
-  acaoPrincipalDoFrete, COLUNA_DOS_CANCELADOS, dataBR, ehDeSaida, FRASE_DA_SITUACAO, idadeDoFrete, ordenarDaColuna, selosDoFrete, situacaoDoFrete, somaDoValor,
+  acaoPrincipalDoFrete, COLUNA_DOS_CANCELADOS, dataBR, ehDeSaida, FRASE_DA_SITUACAO, fraseDoMaisAntigo, idadeDoFrete, ordenarDaColuna, PRAZO_COTACAO_LONGA_DIAS, selosDoFrete, situacaoDoFrete, somaDoValor,
 } from './FretesQuadro';
 import type { ColunaDoFrete, ContextoDoFrete, FiltroDoQuadro, ResumoDoQuadro, SituacaoDoFrete } from './FretesQuadro';
 
@@ -27,13 +27,15 @@ export function TagDoSentido({ f }: { f: FreteLog }) {
 }
 
 // ═══ OS NÚMEROS DO TOPO ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-type Cartao = { id: string; rotulo: string; valor: number | string; sub?: string; subFamilia?: 'erro' | 'atencao' | 'ok'; filtro?: FiltroDoQuadro; familia: 'neutro' | 'info' | 'atencao' | 'erro' | 'ok' };
+type Cartao = { id: string; rotulo: string; valor: number | string; sub?: string; subFamilia?: 'erro' | 'atencao' | 'ok'; sub2?: string; sub2Familia?: 'erro' | 'atencao' | 'ok'; filtro?: FiltroDoQuadro; familia: 'neutro' | 'info' | 'atencao' | 'erro' | 'ok' };
 
 export function ResumoDosFretes({ resumo, carregando, filtro, aoFiltrar }: { resumo: ResumoDoQuadro; carregando: boolean; filtro: string; aoFiltrar: (f: FiltroDoQuadro) => void }) {
   const noPrazo = resumo.entreguesComPrevisao > 0 ? Math.round((resumo.entreguesNoPrazo / resumo.entreguesComPrevisao) * 100) : null;
   const cartoes: Cartao[] = [
     { id: 'cotacao', rotulo: 'Em cotação', valor: resumo.emCotacao, familia: 'neutro', filtro: resumo.semCotacao > 0 ? 'sem-cotacao' : undefined,
-      sub: resumo.naoConferidas ? 'cotações não conferidas' : resumo.semCotacao > 0 ? `${resumo.semCotacao} sem nenhuma cotação` : undefined, subFamilia: resumo.naoConferidas ? 'atencao' : 'atencao' },
+      sub: resumo.naoConferidas ? 'cotações não conferidas' : resumo.semCotacao > 0 ? `${resumo.semCotacao} sem nenhuma cotação` : undefined, subFamilia: resumo.naoConferidas ? 'atencao' : 'atencao',
+      // 15/12/2026 (4.5): há quanto tempo o mais antigo espera cotação (vermelho a partir de PRAZO_COTACAO_LONGA_DIAS)
+      sub2: resumo.maisAntigoEmCotacao != null ? fraseDoMaisAntigo(resumo.maisAntigoEmCotacao) : undefined, sub2Familia: resumo.maisAntigoEmCotacao != null && resumo.maisAntigoEmCotacao >= PRAZO_COTACAO_LONGA_DIAS ? 'erro' : undefined },
     { id: 'aprovacao', rotulo: 'Aguardando aprovação', valor: resumo.emAprovacao, familia: 'atencao', filtro: resumo.minhaVez > 0 ? 'para-mim' : undefined,
       sub: resumo.minhaVez > 0 ? `${resumo.minhaVez} esperando você` : undefined, subFamilia: 'erro' },
     { id: 'transito', rotulo: 'Em trânsito', valor: resumo.emTransito, familia: 'info', filtro: resumo.semEntrega > 0 ? 'sem-entrega' : undefined,
@@ -52,6 +54,7 @@ export function ResumoDosFretes({ resumo, carregando, filtro, aoFiltrar }: { res
             <span className="rot"><i data-acn-familia={c.familia} />{c.rotulo}</span>
             <span className="val acn-num">{carregando ? '…' : c.valor}</span>
             {c.sub && !carregando && <span className={'sub' + (c.subFamilia ? ' ' + c.subFamilia : '')}>{c.sub}</span>}
+            {c.sub2 && !carregando && <span className={'sub' + (c.sub2Familia ? ' ' + c.sub2Familia : '')} data-teste="mais-antigo">{c.sub2}</span>}
           </>
         );
         return c.filtro

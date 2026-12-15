@@ -30,6 +30,10 @@
     {
       "data": "2026-12-03",
       "texto": "Manual novo. Cobre a tela do Telecom refeita em seis abas (Visão geral, Vendas, Separação e envio, Instalação, Campo e Análises e demandas), o projeto de Rádio que passa a ser separado e instalado só pelo Telecom, a OP mista com a parte de cada setor (cada um com o seu relógio e o seu responsável na instalação) e a aba Campo ligada às Viagens, com o botão Criar viagem e a marca \"O atendimento em campo é do Telecom\" na OS do SAC."
+    },
+    {
+      "data": "2026-12-15",
+      "texto": "Ao confirmar a embalagem de uma OP de envio, a Logística passa a ser avisada na caixa de Menções de que o pedido de frete abriu (quem recebe: os responsáveis da Logística ou, sem nenhum cadastrado, quem cotou frete nos últimos 90 dias). Sem foto nova."
     }
   ]
 }

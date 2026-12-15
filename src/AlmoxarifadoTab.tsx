@@ -34,6 +34,7 @@ import { resumoDoSinalDeEstoque, type FaltaNoEstoque } from './SinalDeEstoque';
 import { lerAguardandoDasOps } from './PedidoDaFaltaDaOpDados';
 import { textoDoAguardando, type Aguardando } from './PedidoDaFaltaDaOp';
 import { avisarDaFalta } from './FaltaDeMaterialAviso';
+import { avisarLogisticaDoFrete } from './FreteNovoAvisoDados';   // 4.5 (15/12/2026)
 import { textoDaFalta, type TipoDaFalta } from './FaltaDeMaterial';   // Onda 2 (2.1 e 2.2), 15/12/2026
 import { vaiDiretoAoTelecom, nasceuDiretoNoTelecom, terminaNoComercialSemFrete, statusDepoisDoKit } from './RadioSemVeiculo';   // 01/12/2026
 import { ehOpDeGarantia } from './FluxoEntrega';   // 11/12/2026: OP de garantia (material sem cobrança, sem serial obrigatório)
@@ -436,6 +437,12 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (error) mostrarAviso(`O recado ao andamento da OP ${o.opl} não foi gravado (${explicarErroDoBanco(error)}); avise o vendedor por outro meio.`, 'atencao');
   };
 
+  /** 4.5 (15/12/2026): o pedido de frete abriu, então a Logística é avisada na caixa de Menções (quem recebe e o texto: FreteNovoAviso.ts). Falha do aviso nunca desfaz o pedido: vira aviso na tela. */
+  const avisarLogisticaDoFreteNovo = async (op: Opl, payload: Record<string, unknown>, remessa: number | null) => {
+    const r = await avisarLogisticaDoFrete({ op, usuario: currentUser, setorOrigem: setor, carga: { volumes: payload.quantidade_volumes, pesoKg: payload.peso_total, destino: payload.destino, dataPrevista: payload.data_prevista, remessa } });
+    if (r.erro) mostrarAviso(`O pedido de frete da OP ${op.opl} abriu, mas a Logística não foi avisada: ${r.erro}`, 'atencao');
+  };
+
   /** Onda 0, item 0.4: tenta de novo abrir o pedido de frete que não abriu. Antes de inserir, confere se ele não abriu mesmo (resposta perdida): nunca abre dois. */
   const abrirFreteDeNovo = (f: FretePorAbrir) => rodarUmaVez(trava, 'frete-' + f.opId, async () => {
     const { data: jaTem, error: erroConf } = await supabase.from('pcp_fretes').select('id').eq('vinculo_id', f.opId).eq('vinculo_desc', String(f.payload.vinculo_desc ?? '')).neq('status', 'Cancelado').limit(1);
@@ -450,6 +457,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
         return;
       }
       freteId = data[0].id;
+      await avisarLogisticaDoFreteNovo({ id: f.opId, opl: f.numeroOp }, f.payload, f.numeroRemessa);
     }
     if (f.remessaId) {
       const { error: erroLig } = await supabase.from('op_remessas').update({ frete_id: freteId }).eq('id', f.remessaId);
@@ -782,6 +790,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const { data: freteCriado, error } = freteComCliente ? { data: null, error: null } : await supabase.from('pcp_fretes').insert([payloadFrete]).select('id');
     // 0.4: a OP já andou para a cotação; se o pedido não abriu, fica a faixa vermelha com "Tentar de novo"
     if (error) setFretesPorAbrir(l => [...l.filter(x => x.opId !== String(opl!.id)), { opId: String(opl!.id), numeroOp: opl!.opl, payload: payloadFrete, remessaId: null, numeroRemessa: null, motivo: explicarErroDoBanco(error) }]);
+    else if (freteCriado?.[0]?.id) await avisarLogisticaDoFreteNovo(opl!, payloadFrete, null);
     {
       const CHAVES = ['destino_cep', 'destino_cidade', 'destino_uf', ...CAMPOS_ENDERECO.map(c => c.campo)];
       const norm = (k: string, v: unknown) => (k === 'destino_cep' ? String(v ?? '').replace(/\D/g, '') : String(v ?? '').trim());
@@ -1060,6 +1069,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const { data: freteCriado, error } = semPedidoDeFrete ? { data: null, error: null } : await supabase.from('pcp_fretes').insert([payloadFrete]).select('id');
     // 0.4: a OP já andou para a cotação; se o pedido não abriu, fica a faixa vermelha com "Tentar de novo" (e não só um aviso que some)
     if (error) setFretesPorAbrir(l => [...l.filter(x => x.opId !== String(opl!.id)), { opId: String(opl!.id), numeroOp: opl!.opl, payload: payloadFrete, remessaId, numeroRemessa: comRemessa ? numeroRemessa : null, motivo: explicarErroDoBanco(error) }]);
+    else if (freteCriado?.[0]?.id) await avisarLogisticaDoFreteNovo(opl!, payloadFrete, comRemessa ? numeroRemessa : null);
     if (remessaId && freteCriado?.[0]?.id) {
       const { error: erroLig } = await supabase.from('op_remessas').update({ frete_id: freteCriado[0].id }).eq('id', remessaId);
       if (erroLig) mostrarAviso(`O frete da remessa ${numeroRemessa} foi aberto, mas não consegui ligá-lo à remessa (${explicarErroDoBanco(erroLig)}); o cancelamento da remessa não conseguirá cancelar o frete sozinho.`, 'atencao');

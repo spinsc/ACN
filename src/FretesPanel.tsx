@@ -37,6 +37,7 @@ import { colunasDoQuadro, COLUNA_DOS_CANCELADOS, DIRECOES, DIRECOES_VALIDAS, FIL
 import type { ContextoDoFrete, FiltroDoQuadro, NivelPendente, SituacaoDoFrete } from './FretesQuadro';
 import { EtapasDoFrete, ListaDeFretes, QuadroDeFretes, ResumoDosFretes, TagDoSentido } from './FretesQuadroTela';
 import { NovoFreteModal } from './FretesNovo';
+import { previsaoPelaCotacao, rastreioParaGravar } from './FretePrazoDaCotacao';   // 4.5 (15/12/2026)
 // 11/12/2026: saída conjunta (OPs de envio que saem no mesmo dia): o frete da OP do grupo fica "Pronto para sair" e sai com o grupo
 import { membrosDoGrupo, prontidaoDaSaida, seloDoFreteNaSaida, statusAoLiberarOFrete, STATUS_PRONTO_PARA_SAIR, type SaidaConjunta } from './SaidaConjunta';
 import { grupoAbertoDaOp, lerSaidaPorId, lerSaidasAbertas } from './SaidaConjuntaDados';
@@ -494,6 +495,12 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
     // Só para a ação, até as telas de gravação passarem pelas tabelas novas (V4c).
     // (quem vê valores e tem uma cotação antiga sem valor segue como sempre: o valor do frete fica vazio)
     if (valorDaCotacaoOuNulo(vencedora) == null && !podeVerValores(currentUser)) { mostrarAviso(AVISO_SEM_VALOR_DO_FRETE, 'atencao'); return; }
+    // 4.5 (15/12/2026): o prazo da cotação vencedora vira a data prevista do frete (contado de hoje, o dia em que a transportadora é escolhida; a data da OP era a do CLIENTE) e o rastreio, se já houver, entra junto.
+    // Prazo que não dá para ler em dias NÃO muda a data (a janela já avisou antes de confirmar); campo de rastreio vazio nunca apaga o que o frete já tem.
+    const rastreio = rastreioParaGravar(codigoRastreio, urlRastreio);
+    if (rastreio.erro) { mostrarAviso(rastreio.erro, 'atencao'); return; }
+    const prazo = previsaoPelaCotacao(vencedora.prazo_entrega, hojeISO());
+    const dadosDaCotacao = { ...rastreio.patch, ...(prazo.ok ? { data_prevista: prazo.previsao.data } : {}) };
     setConfirmando(true);
 
     const niveis = alcadasFrete
@@ -511,6 +518,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
         vencedora_id: vencedoraId,
         justificativa_vencedora: justificativa.trim(),
         status: statusAoLiberarOFrete(emGrupo),
+        ...dadosDaCotacao,
         ...(emGrupo ? {} : { data_coleta: new Date().toISOString() }),
       };
       const falha = await gravarEtapa(modalFrete, 'Cotação', novoRow);
@@ -533,6 +541,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
       vencedora_id: vencedoraId,
       justificativa_vencedora: justificativa.trim(),
       status: 'Aguardando Aprovação',
+      ...dadosDaCotacao,
     };
     const falha = await gravarEtapa(modalFrete, 'Cotação', novoRowAprov);
     if (falha) { setConfirmando(false); mostrarAviso(falha, 'erro'); return; }
@@ -1293,6 +1302,41 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
                         placeholder="Ex: Melhor prazo, apesar de não ser o menor valor..." />
                     </div>
                   )}
+                  {cotacoes.length >= 1 && vencedoraId && (() => {
+                    // 4.5 (15/12/2026): a data prevista passa a ser a da cotação vencedora (o prazo que a transportadora prometeu, contado de hoje) e o rastreio, se já houver, entra junto
+                    const escolhida = cotacoes.find(c => c.id === vencedoraId);
+                    const prev = escolhida ? previsaoPelaCotacao(escolhida.prazo_entrega, hojeISO()) : null;
+                    const daOp = diaDe(m.data_prevista);
+                    return (
+                      <>
+                        {prev && (
+                          <div data-teste="previsao-da-cotacao">
+                            {prev.ok ? (
+                              <Faixa tom={daOp && prev.previsao.data > daOp ? 'atencao' : 'info'} icone={mdiCalendarOutline}>
+                                <strong>Entrega prevista pela cotação: {prev.previsao.frase}.</strong>{' '}
+                                {daOp ? (prev.previsao.data > daOp ? `Passa do dia que a OP pediu (${dataBR(daOp)}). ` : `A OP pediu até ${dataBR(daOp)}. `) : ''}
+                                Ao confirmar, esta passa a ser a data prevista do frete.
+                              </Faixa>
+                            ) : (
+                              <Faixa tom="atencao" icone={mdiAlertOutline}>
+                                {prev.motivo} A data prevista continua {daOp ? `a da OP (${dataBR(daOp)})` : 'sem data'}; use "Reprogramar" depois se precisar.
+                              </Faixa>
+                            )}
+                          </div>
+                        )}
+                        <div className="acn-grade-2" data-teste="rastreio-na-saida">
+                          <div>
+                            <label className="acn-label" htmlFor="fre-rastreio-codigo">Código de rastreio (se a transportadora já passou)</label>
+                            <input id="fre-rastreio-codigo" className="acn-input" value={codigoRastreio} onChange={e => setCodigoRastreio(e.target.value)} />
+                          </div>
+                          <div>
+                            <label className="acn-label" htmlFor="fre-rastreio-link">Link de rastreio (se tiver)</label>
+                            <input id="fre-rastreio-link" className="acn-input" value={urlRastreio} placeholder="https://" onChange={e => setUrlRastreio(e.target.value)} />
+                          </div>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </>
               )}
 

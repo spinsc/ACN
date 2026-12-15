@@ -26,6 +26,8 @@ export const STATUS_DO_BANCO: Record<SituacaoDoFrete, string> = {
 };
 
 export const DIAS_DO_QUADRO = 30;   // entregue sai do quadro depois disto (continua na lista, em "Mostrar encerrados antigos")
+/** Frete em cotação há esta quantidade de dias ou mais: o "o mais antigo há N dias" do topo fica vermelho (suposição minha, a confirmar com a Logística). */
+export const PRAZO_COTACAO_LONGA_DIAS = 3;
 export const PRAZO_CURTO_DIAS = 2;   // frete que ainda não saiu e tem a entrega prevista em até 2 dias ganha o selo vermelho "Prazo curto" (suposição minha, a confirmar com a Logística)
 
 export type ColunaDoFrete = { id: SituacaoDoFrete; rotulo: string; ajuda: string; vazia: string };
@@ -280,6 +282,8 @@ export function somaDoValor(lista: FreteLog[]): number | null {
 
 export type ResumoDoQuadro = {
   emCotacao: number; semCotacao: number; naoConferidas: boolean;
+  /** Há quantos dias está aberto o frete mais antigo que ainda espera cotação (`null` = nenhum em cotação). */
+  maisAntigoEmCotacao: number | null;
   emAprovacao: number; minhaVez: number;
   emTransito: number; semEntrega: number;
   entreguesNoMes: number; entreguesNoPrazo: number; entreguesComPrevisao: number;
@@ -288,10 +292,14 @@ export type ResumoDoQuadro = {
 
 /** Os números do topo, sobre TODOS os fretes em aberto (o filtro e a busca da tela não mexem neles) e as entregas dos últimos 30 dias. */
 export function resumoDoQuadro(fretes: FreteLog[], ctx: ContextoDoFrete): ResumoDoQuadro {
-  const r: ResumoDoQuadro = { emCotacao: 0, semCotacao: 0, naoConferidas: ctx.cotacoes == null, emAprovacao: 0, minhaVez: 0, emTransito: 0, semEntrega: 0, entreguesNoMes: 0, entreguesNoPrazo: 0, entreguesComPrevisao: 0, pedemAcao: 0 };
+  const r: ResumoDoQuadro = { emCotacao: 0, semCotacao: 0, naoConferidas: ctx.cotacoes == null, maisAntigoEmCotacao: null, emAprovacao: 0, minhaVez: 0, emTransito: 0, semEntrega: 0, entreguesNoMes: 0, entreguesNoPrazo: 0, entreguesComPrevisao: 0, pedemAcao: 0 };
   for (const f of fretes) {
     const s = situacaoDoFrete(f);
-    if (s === 'cotacao') { r.emCotacao++; if (semCotacaoNenhuma(f, ctx)) r.semCotacao++; }
+    if (s === 'cotacao') {
+      r.emCotacao++; if (semCotacaoNenhuma(f, ctx)) r.semCotacao++;
+      const idade = idadeDoFrete(f, ctx.hoje);
+      if (idade && (r.maisAntigoEmCotacao == null || idade.dias > r.maisAntigoEmCotacao)) r.maisAntigoEmCotacao = idade.dias;
+    }
     else if (s === 'aprovacao') { r.emAprovacao++; if (ctx.euAprovo(f)) r.minhaVez++; }
     else if (s === 'transito') { r.emTransito++; if (ctx.semEntrega(f)) r.semEntrega++; }
     else if (s === 'entregue') {
@@ -307,6 +315,9 @@ export function resumoDoQuadro(fretes: FreteLog[], ctx: ContextoDoFrete): Resumo
   return r;
 }
 
+/** "o mais antigo há 54 dias" (ou "o mais antigo aberto hoje"): a frase do contador de fretes em cotação. */
+export const fraseDoMaisAntigo = (dias: number): string => `o mais antigo ${dias <= 0 ? 'aberto hoje' : `há ${pluralDias(dias)}`}`;
+
 // ═══ COTAÇÕES ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** O id da cotação de MENOR valor (só entre as que têm valor maior que zero); `null` se nenhuma tem ou se há empate no menor (não há "a mais barata"). Quem não vê valores recebe tudo nulo: então nenhuma é destacada. */
 export function idDaCotacaoMaisBarata(cotacoes: { id: string; valor?: unknown }[]): string | null {
@@ -318,6 +329,15 @@ export function idDaCotacaoMaisBarata(cotacoes: { id: string; valor?: unknown }[
 }
 
 // ═══ TEXTO PARA PEDIR COTAÇÃO ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+/** Os volumes de uma embalagem de mais de um volume, um por linha, como a embalagem os descreveu nas observações do frete ("Volume 1: 40 × 30 × 20 cm, 5 kg · Volume 2: …"; na venda composta cada setor traz os seus, e o que é de caixa única vem como "Caixa Telecom: …"). Vazio com menos de dois: as colunas do frete já dizem tudo. */
+export function volumesDoFrete(observacoes: unknown): string[] {
+  const RE = /Volume\s+\d+:\s*([^·]+?)\s*(?=·|$)|Caixa\s+([^:·]+):\s*(?=[\d.,]+\s*×)([^·]+?)\s*(?=·|$)/g;
+  const linhas: string[] = [];
+  let k = 0;
+  for (const m of String(observacoes ?? '').matchAll(RE)) linhas.push(m[1] != null ? `Volume ${++k}: ${m[1].trim()}` : `Caixa ${String(m[2]).trim()}: ${String(m[3]).trim()}`);
+  return linhas.length >= 2 ? linhas : [];
+}
+
 export type DadosParaCotar = { frete: FreteLog; documentoDoCliente?: string | null; valorDaNota?: string | null };
 const medida = (v: unknown): string => { const n = numeroOuNulo(v); return n != null && n > 0 ? String(n).replace('.', ',') : '—'; };
 
@@ -334,7 +354,9 @@ export function textoParaPedirCotacao({ frete: f, documentoDoCliente, valorDaNot
   if (String(f.destino_destinatario ?? '').trim() || String(f.destino_telefone ?? '').trim()) linhas.push(`Quem recebe: ${[f.destino_destinatario, f.destino_telefone].map(x => String(x ?? '').trim()).filter(Boolean).join(' · ')}`);
   const n = numeroOuNulo(f.quantidade_volumes), peso = numeroOuNulo(f.peso_total);
   if ((n != null && n > 0) || (peso != null && peso > 0)) linhas.push(`Carga: ${n != null && n > 0 ? `${n} volume${n === 1 ? '' : 's'}` : 'volumes não informados'} · ${peso != null && peso > 0 ? `${medida(peso)} kg` : 'peso não informado'}`);
-  if (numeroOuNulo(f.medida_altura) || numeroOuNulo(f.medida_largura) || numeroOuNulo(f.medida_comprimento)) linhas.push(`Medidas (A x L x C): ${medida(f.medida_altura)} x ${medida(f.medida_largura)} x ${medida(f.medida_comprimento)} cm`);
+  const volumes = volumesDoFrete(f.observacoes);   // 15/12/2026 (4.5): com mais de um volume, cada um vai descrito; as medidas de cima passam a ser as do maior
+  if (volumes.length) { linhas.push('Detalhe dos volumes:'); for (const v of volumes) linhas.push(`  ${v}`); }
+  if (numeroOuNulo(f.medida_altura) || numeroOuNulo(f.medida_largura) || numeroOuNulo(f.medida_comprimento)) linhas.push(`Medidas ${volumes.length ? 'do maior volume ' : ''}(A x L x C): ${medida(f.medida_altura)} x ${medida(f.medida_largura)} x ${medida(f.medida_comprimento)} cm`);
   if (valorDaNota) linhas.push(`Valor da nota: ${valorDaNota}`);
   if (String(documentoDoCliente ?? '').trim()) linhas.push(`CPF/CNPJ do destinatário: ${String(documentoDoCliente).trim()}`);
   else if (String(f.cnpj_cpf_destinatario ?? '').trim()) linhas.push(`CPF/CNPJ do destinatário: ${String(f.cnpj_cpf_destinatario).trim()}`);
