@@ -24,25 +24,17 @@ import { logChange } from './AuditSystem';
 import Icone from './Icone';
 import { mdiTrayArrowUp, mdiTagOutline, mdiWrenchOutline, mdiCogOutline } from '@mdi/js';
 import type { Livre } from './LivreTipos';
+import type { UsuarioLogado } from './UsuarioLogado';
 import { frasePcpVe, seloDaDevolucao, type ResumoDaDevolucao } from './Devolucao';   // Onda 2 do Almoxarifado, 15/12/2026
-
-const chaveLinha = (l: Livre) => `${l?.pai_item_id || ''}|${l?.item_id || `txt:${l?.nome}`}`;   // com o pai (BOM em árvore, 29/10/2026)
-const temConteudo = (l: Livre) => l?.item_id || String(l?.nome || '').trim();
-
-/** Soma por item: a mesma peça em duas linhas vira uma só, com a quantidade somada (o que a janela da Engenharia já fazia). */
-export function somarLinhas(atuais: Livre[], novas: Livre[], idsConjunto: string[] = []) {
-  const mapa = new Map();
-  [...(atuais || []).filter(l => temConteudo(l) && !idsConjunto.includes(String(l?.item_id))), ...novas].forEach(l => {
-    const k = chaveLinha(l);
-    const ja = mapa.get(k);
-    if (ja) ja.quantidade = Number(ja.quantidade || 0) + Number(l.quantidade || 0);
-    else mapa.set(k, { ...l });
-  });
-  return [...mapa.values()];
-}
+import { confirmar, mostrarAviso } from './Feedback';
+import { explicarErroDoBanco } from './ErroDoBanco';
+import { gravarSeAindaEstiver, gravarHistoricoDaOp } from './PcpSeguroDados';
+// Onda 0 do PCP (15/12/2026): as regras da BOM da janela (soma, o que foi mexido, o que mudou no banco) moram em PcpSeguro.ts, onde o teste as exercita
+import type { Opl } from './OpTipo';
+import { chaveLinha, somarLinhas, retratoDaBom, retratoDasLinhas, bomFoiMexida, bomMudouNoBanco, repetidasNaSoma, fraseBomMudou, fraseBomNaoSalva, fraseSomaDobra, fraseDaFalhaDeGravacao, fraseDoLoteQueParou, type LinhaDaBom } from './PcpSeguro';
 
 /** Monta a BOM inicial da janela: a que a OP já tem; senão a sugerida a partir do que foi vendido. */
-async function prepararBom(o: Livre, setter: (v: Livre[] | ((atuais: Livre[]) => Livre[])) => void) {
+async function prepararBom(o: Opl, setter: (v: Livre[] | ((atuais: Livre[]) => Livre[])) => void) {
   if ((o?.bom_itens || []).length) { setter(o.bom_itens); return; }
   setter([]);
   if ((o?.itens_vendidos || []).length) {
@@ -57,7 +49,7 @@ async function prepararBom(o: Livre, setter: (v: Livre[] | ((atuais: Livre[]) =>
 }
 
 const TIPOS_ENVIO_DIRETO = ['Envio de Material para Terceiro', 'Envio de Produto Vendido', 'Demanda Direta para Engenharia'];
-const isEnvioDireto = (o: Livre) => o.item_envio === true || TIPOS_ENVIO_DIRETO.some(t => (o.tipo_projeto || '').includes(t));
+const isEnvioDireto = (o: Opl) => o.item_envio === true || TIPOS_ENVIO_DIRETO.some(t => (o.tipo_projeto || '').includes(t));
 
 /**
  * `ops`: as OPs que a janela atende — uma só, ou as unidades de um lote desmembrado ainda em "Em Espera PCP".
@@ -65,20 +57,32 @@ const isEnvioDireto = (o: Livre) => o.item_envio === true || TIPOS_ENVIO_DIRETO.
  * `onPedido`: o PCP enviou um pedido de desenvolvimento por aqui (Etapa 18c); quem chama atualiza a lista, e esta janela continua aberta.
  * `devolucoes` (Onda 2, D5): por OP, quantas vezes voltou ao PCP e o motivo da última; a janela o põe no topo para quem vai refazer a BOM ver o que foi apontado.
  */
-export default function ModalConfigurarOp({ ops, base = null, currentUser, onClose, onSalvo, onPedido, devolucoes }: Livre) {
+type PropsDoConfigurarOp = {
+  ops: Opl[]; base?: string | null; currentUser: UsuarioLogado; onClose: () => void;
+  onSalvo?: (salvas: Opl[], completo: boolean) => void; onPedido?: () => void; devolucoes?: Map<string, ResumoDaDevolucao>;
+};
+export default function ModalConfigurarOp({ ops, base = null, currentUser, onClose, onSalvo, onPedido, devolucoes }: PropsDoConfigurarOp) {
   const devolvidas = (ops as { id: unknown; opl: unknown }[]).map((o) => ({ opl: String(o.opl), r: (devolucoes as Map<string, ResumoDaDevolucao> | undefined)?.get(String(o.id)) })).filter((x) => x.r) as { opl: string; r: ResumoDaDevolucao }[];
   const lote = ops.length > 1;
-  const [marcadas, setMarcadas] = useState<Livre>(() => Object.fromEntries(ops.map((o: Livre) => [o.id, true])));
+  const [marcadas, setMarcadas] = useState<Record<string, boolean>>(() => Object.fromEntries(ops.map((o) => [o.id, true])));
   const [linhas, setLinhas] = useState<Livre[]>([]);
   const [obs, setObs] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [versaoRespostas, setVersaoRespostas] = useState(0);   // sobe quando as respostas mudam: refaz o aviso de respostas diferentes
   const [solicitar, setSolicitar] = useState<Livre | null>(null);          // { itens }: a janela do pedido de desenvolvimento, por cima desta
   const emAcao = useRef(false);                                // clique duplo em "Salvar" gravava duas vezes (cuidado da 7.51/7.52)
+  // 0.2 (Onda 0 do PCP): o que a janela viu ao abrir, para saber se há trabalho a perder (a BOM mexida) e se outra pessoa mexeu na BOM gravada
+  const linhasRef = useRef<LinhaDaBom[]>([]);
+  const obsRef = useRef('');
+  linhasRef.current = linhas;
+  obsRef.current = obs;
+  const [bomPronta, setBomPronta] = useState(false);               // a sugestão da BOM chega depois de a janela abrir: ela não é trabalho da pessoa
+  const retratoDeQuandoAbriu = useRef<string | null>(null);
+  const bomDasOpsAoAbrir = useRef<Map<string, string>>(new Map(ops.map((o) => [String(o.id), retratoDasLinhas(o.bom_itens)])));
 
-  const selecionadas = ops.filter((o: Livre) => marcadas[o.id]);
+  const selecionadas = ops.filter((o) => marcadas[o.id]);
   // a OP de referência da estrutura é a primeira marcada com itens vendidos (no lote, em ordem de número)
-  const ref = selecionadas.find((o: Livre) => (o.itens_vendidos || []).length) || selecionadas[0] || ops[0];
+  const ref = selecionadas.find((o) => (o.itens_vendidos || []).length) || selecionadas[0] || ops[0];
 
   // "Sem estrutura" por linha vendida (29/10/2026): decidido pelo PCP aqui. As marcas valem na hora (a janela e o painel recalculam) e são gravadas na venda de cada OP igual.
   const [marcas, setMarcas] = useState<Record<number, boolean>>({});
@@ -95,54 +99,82 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
     setGravandoMarca(true);
     try {
       // vale para as OPs marcadas que têm a MESMA linha na mesma posição (lote: a mesma BOM vai para todas); as diferentes ficam como estavam e a janela diz quais
-      const alvos = selecionadas.filter((o: Livre) => (o.itens_vendidos || [])[i]?.nome === linhaRef.nome && (o.itens_vendidos || [])[i]?.item_id === linhaRef.item_id);
-      const fora = selecionadas.filter((o: unknown) => !alvos.includes(o)).map((o: Livre) => o.opl);
+      const alvos = selecionadas.filter((o) => (o.itens_vendidos || [])[i]?.nome === linhaRef.nome && (o.itens_vendidos || [])[i]?.item_id === linhaRef.item_id);
+      const fora = selecionadas.filter((o) => !alvos.includes(o)).map((o) => o.opl);
       const falhas: string[] = [];
       for (const o of alvos) {
         if (!!(o.itens_vendidos || [])[i]?.sem_estrutura === valor) continue;   // essa OP já está como foi pedido: nada a gravar
         const novos = (o.itens_vendidos || []).map((v: Livre, j: number) => (j === i ? { ...v, sem_estrutura: valor ? true : undefined } : v));
         const { data, error } = await supabase.from('oples').update({ itens_vendidos: novos }).eq('id', o.id).select('id');
-        if (error || !data?.length) { falhas.push(`${o.opl} (${error?.message || 'a OP não foi encontrada'})`); continue; }
+        if (error || !data?.length) { falhas.push(`${o.opl} (${error ? explicarErroDoBanco(error) : 'a OP não foi encontrada'})`); continue; }
         logChange({ module: 'pcp', entityType: 'oples', entityId: o.id, changeType: 'UPDATE', oldRow: { itens_vendidos: o.itens_vendidos }, newRow: { itens_vendidos: novos, sem_estrutura: valor ? linhaRef.nome : null }, user: currentUser });
         o.itens_vendidos = novos;   // a lista que a tela guarda acompanha, para a próxima marcação partir do que está gravado
       }
-      if (falhas.length) alert(`Não foi possível gravar a marca "Sem estrutura" em: ${falhas.join('; ')}. As demais foram gravadas.`);
-      else if (fora.length) alert(`A marca não foi aplicada em ${fora.join(', ')}: a venda delas não tem essa linha na mesma posição.`);
+      if (falhas.length) mostrarAviso(`Não foi possível gravar a marca "Sem estrutura" em: ${falhas.join('; ')}. As demais foram gravadas.`, 'erro');
+      else if (fora.length) mostrarAviso(`A marca não foi aplicada em ${fora.join(', ')}: a venda delas não tem essa linha na mesma posição.`, 'atencao');
       setMarcas(m => ({ ...m, [i]: valor }));
     } finally { setGravandoMarca(false); }
   };
 
   useEffect(() => {
-    const inicial = ops.find((o: Livre) => (o.bom_itens || []).length) || ops.find((o: Livre) => (o.itens_vendidos || []).length) || ops[0];
-    prepararBom(inicial, setLinhas);
+    const inicial = ops.find((o) => (o.bom_itens || []).length) || ops.find((o) => (o.itens_vendidos || []).length) || ops[0];
+    prepararBom(inicial, setLinhas).finally(() => setBomPronta(true));
   }, []);
+  useEffect(() => { if (bomPronta && retratoDeQuandoAbriu.current === null) retratoDeQuandoAbriu.current = retratoDaBom(linhasRef.current, obsRef.current); }, [bomPronta]);
+
+  // 0.2 (Onda 0 do PCP): sair com a BOM mexida e não salva pergunta antes (o "Cancelar" e o clicar fora passam por aqui; "Fechar sem salvar" do clicar fora já é a resposta)
+  const cancelar = async () => {
+    if (bomFoiMexida(retratoDeQuandoAbriu.current, linhasRef.current, obsRef.current) && !await confirmar(fraseBomNaoSalva)) return;
+    onClose();
+  };
+
+  // "Jogar na BOM" e "Somar" ACRESCENTAM as quantidades: o que já está na lista com o mesmo item e o mesmo pai ficaria em dobro. Avisa antes (0.2); a conta idempotente é a 2.1 do plano.
+  const somarNaBom = async (novas: LinhaDaBom[], idsConj: string[] = []) => {
+    const repetidas = repetidasNaSoma(linhasRef.current, novas, idsConj);
+    if (repetidas > 0 && !await confirmar(fraseSomaDobra(repetidas))) return;
+    setLinhas(atuais => somarLinhas(atuais, novas, idsConj));
+  };
 
   const salvar = async () => {
     if (emAcao.current) return;
-    if (!selecionadas.length) { alert('Selecione ao menos uma OP.'); return; }
+    if (!selecionadas.length) { mostrarAviso('Selecione ao menos uma OP.', 'atencao'); return; }
     const bom = bomPreenchida(linhas);
-    if (!bom.length) { alert('Preencha a BOM com pelo menos 1 item: o material ' + (lote ? 'de cada unidade.' : 'que será usado nesta OP.')); return; }
+    if (!bom.length) { mostrarAviso('Preencha a BOM com pelo menos 1 item: o material ' + (lote ? 'de cada unidade.' : 'que será usado nesta OP.'), 'atencao'); return; }
     emAcao.current = true;
     setSalvando(true);
     try {
+      // 0.1 (Onda 0 do PCP): a BOM que está gravada AGORA pode não ser a que a janela viu ao abrir (outra pessoa a mexeu, ou a Engenharia): gravar a SUBSTITUI. Pergunta antes.
+      const { data: atuais, error: erroLeitura } = await supabase.from('oples').select('id,opl,status_geral,bom_itens').in('id', selecionadas.map((o) => String(o.id)));
+      if (erroLeitura || !atuais) {
+        mostrarAviso('Não foi possível conferir a BOM que está gravada antes de salvar (' + explicarErroDoBanco(erroLeitura) + '). Nada foi gravado: tente de novo.', 'erro');
+        return;
+      }
+      const mudadas = selecionadas.filter((o) => { const a = atuais.find(x => String(x.id) === String(o.id)); return !!a && bomMudouNoBanco(bomDasOpsAoAbrir.current.get(String(o.id)), a.bom_itens); });
+      if (mudadas.length && !await confirmar(fraseBomMudou(mudadas.map((o) => String(o.opl))))) return;
       const agora = new Date().toISOString();
-      const salvas: Livre[] = [];
+      const salvas: Opl[] = [];
+      let algumaMudou = false;
       for (const o of selecionadas) {
-        // `data_liberacao_bom` é o ponto de partida do relógio do PCP (tempo_pcp_horas): quem já tinha a data (BOM da Engenharia) a mantém
-        const { error } = await supabase.from('oples').update({
+        // `data_liberacao_bom` é o ponto de partida do relógio do PCP (tempo_pcp_horas): quem já tinha a data (BOM da Engenharia) a mantém.
+        // Só vale se a OP ainda está na etapa que a janela mostrava e a linha devolvida é conferida (0.1).
+        const r = await gravarSeAindaEstiver(o, 'status_geral', o.status_geral, {
           status_bom: 'BOM Liberado', obs_liberacao_bom: obs, bom_itens: bom, data_liberacao_bom: o.data_liberacao_bom || agora,
-        }).eq('id', o.id);
-        if (error) {
-          alert(`Não foi possível gravar a BOM da OP ${o.opl}: ${error.message}` +
-            (lote ? `\n\nO lote parou aqui: ${salvas.length} unidade(s) foram gravadas e as demais ficaram como estavam. A janela continua aberta para tentar de novo.` : ''));
+        });
+        if (r.resultado !== 'gravou') {
+          algumaMudou = algumaMudou || r.resultado === 'mudou';
+          mostrarAviso(lote
+            ? fraseDoLoteQueParou(String(o.opl), r.resultado, r.erro, salvas.length, 'foram gravadas') + ' A janela continua aberta para tentar de novo.'
+            : fraseDaFalhaDeGravacao(r.resultado, String(o.opl), `gravar a BOM da OP ${o.opl}`, r.erro), 'erro');
           break;
         }
+        bomDasOpsAoAbrir.current.set(String(o.id), retratoDasLinhas(bom));   // a próxima gravação desta janela parte do que acabou de ser gravado
         salvas.push(o);
         logChange({ module: 'pcp', entityType: 'oples', entityId: o.id, changeType: 'UPDATE',
           oldRow: { status_bom: o.status_bom, obs_liberacao_bom: o.obs_liberacao_bom }, newRow: { status_bom: 'BOM Liberado', obs_liberacao_bom: obs }, user: currentUser });
       }
       if (salvas.length) {
-        const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert(salvas.map(o => ({
+        retratoDeQuandoAbriu.current = retratoDaBom(linhasRef.current, obsRef.current);   // o que está na janela agora está gravado: fechar não perde nada
+        const motivoDoHistorico = await gravarHistoricoDaOp(salvas.map(o => ({
           opl_id: o.id, numero_opl: o.opl, setor: 'PCP',
           evento: lote
             ? `BOM configurada pelo PCP em lote (${salvas.length} OPs do grupo ${base}): ${bom.length} item(ns). Obs: ${obs || 'sem observações'}.`
@@ -150,8 +182,10 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           status_anterior: o.status_geral, status_novo: o.status_geral,
           usuario_nome: currentUser?.nome, data_hora: agora,
         })));
-        if (erroLog) alert(`A BOM foi gravada, mas o histórico de movimentação não: ${erroLog.message}`);
+        if (motivoDoHistorico) mostrarAviso(`A BOM foi gravada, mas o histórico de movimentação não: ${motivoDoHistorico}`, 'erro');
         onSalvo?.(salvas, salvas.length === selecionadas.length);
+      } else if (algumaMudou) {
+        onSalvo?.([], false);   // a OP já não está onde a lista a mostrava: a tela do PCP atualiza a lista (a janela segue aberta; nada foi gravado)
       }
     } finally {
       emAcao.current = false;
@@ -160,8 +194,8 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   };
 
   // quando as marcadas não têm o mesmo veículo e os mesmos itens vendidos, a mesma BOM iria para todas (aviso de 29/09/2026)
-  const chaveVenda = (o: Livre) => `${o.veiculo_id || ''}|${(o.itens_vendidos || []).map((v: Livre) => `${v.item_id}x${Number(v.quantidade) || 1}`).sort().join(',')}`;
-  const iguais = selecionadas.every((o: Livre) => chaveVenda(o) === chaveVenda(ref));
+  const chaveVenda = (o: Opl) => `${o.veiculo_id || ''}|${(o.itens_vendidos || []).map((v: Livre) => `${v.item_id}x${Number(v.quantidade) || 1}`).sort().join(',')}`;
+  const iguais = selecionadas.every((o) => chaveVenda(o) === chaveVenda(ref));
 
   return (
     <div className="modal-overlay">
@@ -189,9 +223,9 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
                 (ex.: alguma unidade com especificação diferente das demais).
               </div>
               <div className="acn-quadro acn-eng-selecao">
-                {ops.map((o: Livre) => (
+                {ops.map((o) => (
                   <label key={o.id} className="acn-eng-selecao-linha">
-                    <input type="checkbox" checked={!!marcadas[o.id]} onChange={e => setMarcadas((s: Livre) => ({ ...s, [o.id]: e.target.checked }))} />
+                    <input type="checkbox" checked={!!marcadas[o.id]} onChange={e => setMarcadas((s) => ({ ...s, [o.id]: e.target.checked }))} />
                     <span className="acn-kb-cresce">{o.opl}</span>
                     <span className="acn-ajuda">{o.status_bom === 'BOM Liberado' ? 'BOM já configurada' : 'sem BOM'}</span>
                   </label>
@@ -239,17 +273,17 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
               opsParaResponder={lote ? selecionadas : undefined}
               onRespondido={lote ? () => setVersaoRespostas(v => v + 1) : undefined}
               onSolicitarDesenvolvimento={(itens: unknown[]) => setSolicitar({ itens })}
-              onUsar={(novas: Livre[], idsConj: string[] = []) => setLinhas(atuais => somarLinhas(atuais, novas, idsConj))}
+              onUsar={(novas: LinhaDaBom[], idsConj: string[] = []) => somarNaBom(novas, idsConj)}
               onAjustarBom={(dif: DiferencaDeMaterial[], nomeConj?: string) => {
                 // etapa 4 (15/10/2026): uma resposta mudou; entra na BOM desta janela só a diferença (o que foi ajustado à mão fica)
                 const r = aplicarDiferencaNaBom(linhas, dif, nomeConj);
                 setLinhas(r.bom);
                 const aviso = avisoDoQueNaoFoiTirado(r.naoAchou);
-                if (aviso) alert(aviso);
+                if (aviso) mostrarAviso(aviso, 'atencao');
               }} />
           )}
           {!lote && (
-            <CopiarBomDeOutraOp oplAtual={ops[0]} onCopiar={(novas: Livre[], modo: string) => setLinhas(atuais => modo === 'substituir' ? novas : somarLinhas(atuais, novas))} />
+            <CopiarBomDeOutraOp oplAtual={ops[0]} onCopiar={(novas: LinhaDaBom[], modo: string) => { if (modo === 'substituir') setLinhas(novas); else somarNaBom(novas); }} />
           )}
           <BomEditor linhas={linhas} onChange={setLinhas} vendidos={ref?.itens_vendidos || []} currentUser={currentUser} permiteLimpar />
           {lote && <div className="acn-ajuda">A mesma BOM (por unidade) vai para todas as OPs selecionadas; ajuste uma unidade diferente depois, no detalhe dela.</div>}
@@ -268,7 +302,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
             title="Algo que nunca foi adaptado e precisa de projeto: pede à Engenharia, com esta OP anexada">
             Solicitar desenvolvimento
           </Botao>
-          <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
+          <Botao disabled={salvando} onClick={cancelar}>Cancelar</Botao>
         </div>
       </div>
       {solicitar && (
@@ -292,7 +326,7 @@ export function ModalLiberacaoParcialSerralheria({ opl, currentUser, onClose, on
   const emAcao = useRef(false);
   const enviar = async () => {
     if (emAcao.current) return;
-    if (!obs.trim()) { alert('Descreva o que a Serralheria precisa fazer!'); return; }
+    if (!obs.trim()) { mostrarAviso('Descreva o que a Serralheria precisa fazer.', 'atencao'); return; }
     if (await barradaPorPausa([opl])) return;
     emAcao.current = true;
     setEnviando(true);
@@ -305,10 +339,10 @@ export function ModalLiberacaoParcialSerralheria({ opl, currentUser, onClose, on
         data_abertura: agora,
         logs_demanda: [{ texto: `Liberação parcial (PCP): ${obs.trim()}`, usuario: currentUser?.nome, hora: agora }],
       }]);
-      if (errDemanda) { alert('Erro ao criar demanda para Serralheria: ' + errDemanda.message); return; }
+      if (errDemanda) { mostrarAviso('Não foi possível criar a demanda para a Serralheria: ' + explicarErroDoBanco(errDemanda), 'erro'); return; }
       // a demanda já nasceu; se a marca na OP não gravar, o selo "Liberado Parcial" não aparece e a conclusão da Serralheria não sincroniza
       const { error: erroMarca } = await supabase.from('oples').update({ serralheria_status: 'Pendente' }).eq('id', opl.id);
-      if (erroMarca) alert(`A demanda foi aberta para a Serralheria, mas a OP não foi marcada como "Liberado Parcial": ${erroMarca.message}\n\nAvise o Admin: não envie de novo (abriria uma segunda demanda).`);
+      if (erroMarca) mostrarAviso(`A demanda foi aberta para a Serralheria, mas a OP não foi marcada como "Liberado Parcial": ${explicarErroDoBanco(erroMarca)}\n\nAvise o Admin: não envie de novo (abriria uma segunda demanda).`, 'erro');
       await supabase.from('logs_movimentacao_opl').insert([{
         opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
         evento: `Liberação parcial para Serralheria. Obs: ${obs.trim()}`,

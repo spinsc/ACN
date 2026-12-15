@@ -345,10 +345,10 @@ export function CopiarBomDeOutraOp({ oplAtual, onCopiar }: { oplAtual: Opl; onCo
                 {origem.bom_itens.length > 4 ? ` … e mais ${origem.bom_itens.length - 4}` : ''}
               </div>
               <div className="acn-opit-botoes">
-                <Botao variante="primario" pequeno onClick={() => { onCopiar(linhasCopiadas(), 'somar'); setAberto(false); }}>
+                <Botao variante="primario" pequeno data-acn-altera onClick={() => { onCopiar(linhasCopiadas(), 'somar'); setAberto(false); }}>
                   Somar à lista atual
                 </Botao>
-                <Botao pequeno onClick={() => { onCopiar(linhasCopiadas(), 'substituir'); setAberto(false); }}>
+                <Botao pequeno data-acn-altera onClick={() => { onCopiar(linhasCopiadas(), 'substituir'); setAberto(false); }}>
                   Substituir a lista
                 </Botao>
               </div>
@@ -433,13 +433,13 @@ export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permit
         {(vendidos.length > 0 || mostrarLimpar) && (
           <div className="acn-opit-acoes">
             {mostrarLimpar && (
-              <Botao pequeno icone={mdiDeleteSweepOutline} onClick={limpar} disabled={sugerindo} data-teste="bom-limpar"
+              <Botao pequeno data-acn-altera icone={mdiDeleteSweepOutline} onClick={limpar} disabled={sugerindo} data-teste="bom-limpar"
                 title="Tira todas as linhas da lista desta janela para recomeçar a BOM do zero (só grava quando você salvar)">
                 Limpar a BOM
               </Botao>
             )}
             {vendidos.length > 0 && (
-              <Botao pequeno icone={mdiAutoFix} onClick={sugerir} disabled={sugerindo}>
+              <Botao pequeno data-acn-altera icone={mdiAutoFix} onClick={sugerir} disabled={sugerindo}>
                 {sugerindo ? 'Montando...' : 'Sugerir pelo que foi vendido'}
               </Botao>
             )}
