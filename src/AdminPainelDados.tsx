@@ -53,7 +53,6 @@ const TABELAS_CONFIG = [
   // ── Fretes / Chicotes / Serralheria ─────────────────────────────────────
   { id:'pcp_fretes',               label:'Fretes',                   desc:'Cotações e contratação de frete' },
   { id:'pcp_cotacoes_fretes',      label:'Fretes — Cotações',        desc:'Cotações de transportadoras' },
-  { id:'pcp_pedidos_chicotes',     label:'Chicotes — Pedidos',       desc:'Pedidos internos de chicotes' },
   { id:'pcp_pedidos_serralheria',  label:'Serralheria — Pedidos',    desc:'Pedidos internos de serralheria' },
   // ── Outros ───────────────────────────────────────────────────────────────
   { id:'clientes',              label:'Cadastro Clientes',         desc:'Base unificada de clientes PF/PJ' },
@@ -84,7 +83,7 @@ function colunaDeOrdem(tabela: string): string {
     : tabela === 'crm_interacoes'                    ? 'data_interacao'
     : tabela === 'licitacoes'                        ? 'criado_em'
     // tabelas com data_criacao
-    : ['pcp_pedidos_compra','pcp_pedidos_chicotes','pcp_pedidos_serralheria','vistorias_patio']
+    : ['pcp_pedidos_compra','pcp_pedidos_serralheria','vistorias_patio']
       .includes(tabela) ? 'data_criacao'
     : tabela === 'ajustes_trabalhos'                 ? 'data_abertura'
     // tabelas com criado_em
@@ -142,8 +141,6 @@ function resumoDoRegistro(tabela: string, r: Livre) {
       return `${r.descricao?.substring(0,60) || '?'} — ${r.status || '?'} — por ${r.criado_por_nome || '?'}`;
     if (tabela === 'pcp_cotacoes_fretes')
       return `Cotação Frete — ${r.transportadora_nome || '?'} — R$ ${r.valor ? Number(r.valor).toLocaleString('pt-BR') : '—'}`;
-    if (tabela === 'pcp_pedidos_chicotes')
-      return `Pedido ${r.numero_pedido || r.id} — ${r.descricao_chicote?.substring(0,50) || '?'} — OP ${r.opl || '?'} — ${r.status_chicote || '?'}`;
     if (tabela === 'pcp_pedidos_serralheria')
       return `Pedido ${r.numero_pedido || r.id} — ${r.descricao_trabalho?.substring(0,50) || '?'} — OP ${r.opl || '?'} — ${r.status_serralheria || '?'}`;
     if (tabela === 'vistorias_patio')
